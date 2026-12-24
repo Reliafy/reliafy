@@ -140,6 +140,10 @@ from backend.routers.maintenance.people import (
     list_people, hand_over, set_usual_rate, my_work, get_usual, set_usual, assign_work_orders,
     take_work_order, prioritise_work_orders, plan_work_orders,
 )
+from backend.routers.maintenance.jobs import (
+    get_job_sheets, get_order_views, add_order_view, update_order_view, remove_order_view, copy_work_order,
+    link_work_orders, unlink_work_orders,
+)
 from backend.routers.maintenance.parts import (
     list_parts, create_part, part_levels, set_part_levels, import_bom, part_structure, add_component,
     update_component, remove_component, positions_from_structure, where_used, set_part_level, get_part,

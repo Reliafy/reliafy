@@ -835,7 +835,7 @@ class ReadingOps:
         # Open with its due date passed (the same rule as its task's row, and every count).
         out["overdue"] = self._wo_overdue(w)
         out |= self._who_and_priority(w)
-        return out
+        return out | self.waits_on(w)  # the open jobs it waits for (job_links.py)
 
     _MAX_INSIDE = 60
 
@@ -1060,4 +1060,5 @@ class ReadingOps:
         # the one raised, and what this one was raised from (follow_ups.py).
         # What closing it most likely records (close_preset.py), and when its asset was stopped (stops.py).
         out |= self._work_order_stops(out, position_id)
+        out["related"] = self.related_jobs(w)  # the jobs linked with it, and the one it's a copy of (job_links.py)
         return out | self._wo_restarts(w) | self._follow_up_view(out) | close_preset.with_preset(self, out, task)

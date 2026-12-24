@@ -19,9 +19,9 @@ Group = tuple[str, str]
 
 
 def in_bulk(m):
-    """A performance read's own bulk read (``Maintenance._read_in_bulk``): with where each package was made, so a
+    """A performance read's own bulk read (``Maintenance._read_in_bulk``): with where each package was made and what each repair found, so a
     store in another process is asked the same number of times however many jobs there are."""
-    return m._read_in_bulk(types=(*m.BULK_TYPES, "PLANNED_FOR", "PLANNED_AT"))
+    return m._read_in_bulk(types=(*m.BULK_TYPES, "PLANNED_FOR", "PLANNED_AT", "FOUND"))
 
 
 class Facts:

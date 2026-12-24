@@ -12,6 +12,7 @@ from datetime import date, datetime, timedelta, timezone
 
 from backend.maintenance.core.dates_costs import date_text
 from backend.maintenance.core.terms import OPEN_STATUSES
+from backend.maintenance.performance.availability import Availability
 from backend.maintenance.performance.facts import Facts
 from backend.maintenance.performance.overdue import band, overdue
 from backend.maintenance.performance.visits import SKIPPED, Row, Visits, due_words
@@ -38,6 +39,7 @@ class Rows:
         self.f, self.m = facts, facts.m
         self._kept: dict[str, list[Row]] = {}
         self._visits: Visits | None = None
+        self._availability: Availability | None = None
         self._entries: dict[str, dict[str, list[dict]]] | None = None
         self._by_id: dict[str, dict] | None = None
 
@@ -51,6 +53,12 @@ class Rows:
         if self._visits is None:
             self._visits = Visits(self.f)
         return self._visits
+
+    @property
+    def availability(self) -> Availability:
+        if self._availability is None:
+            self._availability = Availability(self)
+        return self._availability
 
     def finished(self) -> list[dict]:
         """The jobs closed in the period."""
@@ -210,35 +218,39 @@ class Rows:
         for x in f.r.nodes("Stop"):
             if not x.get("removed") and f.group(x["position_id"]) is not None:
                 at_each.setdefault(x["position_id"], []).append(x)
-        months = self._month_windows()
         raw_at: dict[str, Spans] = {}
         for at in sorted(at_each, key=lambda p: len(f.chain(p))):
-            laid_up = m._laid_up(at)
             above = merged([s for p in f.chain(at)[1:] for s in raw_at.get(p, [])])
-            taken: Spans = above
             mine: Spans = []
-            stops = sorted(at_each[at], key=lambda x: (bool(x["planned"]), x.get("started") or f"{x['day']}T", x["id"]))
-            for x in stops:
-                spans, plain = m._stop_time(x, laid_up, window)
-                whole, all_plain = m._stop_time(x, [], window)
-                stopped = hours_of(whole) + all_plain
-                if not stopped:
-                    continue  # not in the period
-                counted = without(spans, taken)
-                taken, mine = merged([*taken, *spans]), [*mine, *spans]
-                by_month = {key: hours_of(_within_window(counted, a, b)) for key, a, b in months}
-                if plain:
-                    by_month[x["day"][:7]] = by_month.get(x["day"][:7], 0.0) + plain
-                part = PLANNED if x["planned"] else UNPLANNED
-                total = hours_of(counted) + plain
-                shared = hours_of(spans) + plain - total
-                first = next((k for k, h in by_month.items() if h), (x.get("day") or self._local(x["started"]))[:7])
-                for key, h in by_month.items():
-                    if h or key == max(first, months[0][0]):
-                        yield {"id": x["id"], "stop": x, "job": None, "at": at, "group": f.group(at), "month": key,
-                               "date": max(f.start, (x.get("day") or self._local(x["started"]))[:10]), "adds": {part: h},
-                               "text": self._stop_words(x, stopped, stopped - hours_of(spans) - plain, shared)}
+            yield from self.stops_counted(at, at_each[at], window, above, mine)
             raw_at[at] = merged(mine)
+
+    def stops_counted(self, at: str, stops: list[dict], window: tuple[datetime, datetime], taken: Spans, mine: Spans) -> Iterator[Row]:
+        """One asset's stops, each with the hours none before it has counted (``taken``: those already counted
+        elsewhere), a row for each month. ``mine`` gathers all the time it was stopped."""
+        f, m = self.f, self.m
+        months, laid_up = self._month_windows(), m._laid_up(at)
+        for x in sorted(stops, key=lambda x: (bool(x["planned"]), x.get("started") or f"{x['day']}T", x["id"])):
+            spans, plain = m._stop_time(x, laid_up, window)
+            whole, all_plain = m._stop_time(x, [], window)
+            stopped = hours_of(whole) + all_plain
+            if not stopped:
+                continue  # not in the period
+            counted = without(spans, taken)
+            taken = merged([*taken, *spans])
+            mine += spans
+            by_month = {key: hours_of(_within_window(counted, a, b)) for key, a, b in months}
+            if plain:
+                by_month[x["day"][:7]] = by_month.get(x["day"][:7], 0.0) + plain
+            part = PLANNED if x["planned"] else UNPLANNED
+            total = hours_of(counted) + plain
+            shared = hours_of(spans) + plain - total
+            first = next((k for k, h in by_month.items() if h), (x.get("day") or self._local(x["started"]))[:7])
+            for key, h in by_month.items():
+                if h or key == max(first, months[0][0]):
+                    yield {"id": x["id"], "stop": x, "job": None, "at": at, "group": f.group(at), "month": key,
+                           "date": max(f.start, (x.get("day") or self._local(x["started"]))[:10]), "adds": {part: h},
+                           "text": self._stop_words(x, stopped, stopped - hours_of(spans) - plain, shared)}
 
     def _local(self, value: str) -> str:
         return f"{_utc(value).astimezone(self.m.tz or timezone.utc):%Y-%m-%d %H:%M}"
@@ -272,5 +284,5 @@ def _within_window(spans: Spans, a: datetime, b: datetime) -> Spans:
 
 FIGURES: dict[str, Callable[[Rows], Iterator[Row]]] = {
     "visits": Rows._visit_rows, "overdue": Rows._overdue_rows, "work": Rows._work_rows, "repair": Rows._repair_rows,
-    "downtime": Rows._downtime_rows, "cost": Rows._cost_rows, "deferred": Rows._deferred_rows, "parts": Rows._part_rows,
+    "downtime": Rows._downtime_rows, "availability": lambda rows: rows.availability.rows(), "cost": Rows._cost_rows, "deferred": Rows._deferred_rows, "parts": Rows._part_rows,
     "people": Rows._people_rows}

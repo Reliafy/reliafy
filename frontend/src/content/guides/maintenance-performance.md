@@ -31,7 +31,9 @@ it to someone or keep it as a bookmark.
 
 Two visits done on time out of two isn't 100% on time in any useful sense. A
 percentage or an average is given from five of what it's of. Under that, the page
-says **Not enough yet**, with how many there are.
+says **Not enough yet**, with how many there are. One asset seldom fails five times
+in a year, so the averages under **Availability and failures** are given from three,
+as on the failure ranking.
 
 ## Who did the work
 
@@ -93,6 +95,36 @@ failure times the hours set on its failure mode, whether or not a stop was
 recorded. With one asset picked, the page shows both, so you can see how far apart
 they are.
 
+## Availability and failures
+
+This has a row for each asset with a stop or a failure recorded. It counts what
+happened in the period. It isn't a forecast of what will.
+
+- **Availability** is the share of the time it wasn't stopped, by the stops
+  recorded on it. The second column leaves out planned stops. It counts from when the
+  asset was first fitted, and leaves out time it was out of service. With no stop
+  recorded there's no availability to give.
+- **Failures** are its own and those of everything inside it, counted as the failure
+  ranking does: failure reports, items taken off or found failed, and repairs where
+  somebody named what failed. One failure recorded two ways counts once.
+  Repairs that named no failure mode aren't counted; a line under the table says how
+  many, and its number opens them.
+- **Mean time between failures** is its running time over its failures. The running
+  time is its operating plan's or its hours counter's, if it has one. If not, it's all
+  the time it wasn't stopped.
+- **Mean time stopped** is how long each unplanned stop was.
+
+With one or two failures, or stops, the average says **Too few to say**.
+
+**A repair that named no failure mode** can still be counted. Once a job is closed, what
+it says was done can't be changed. [Report the failure](/guides/failure-reports-on-your-asset-tree)
+on the asset instead, with its failure mode and the day it failed. A report within two
+weeks of the repair is taken as the same failure, so it counts once and the line goes.
+Next time, pick the failure mode as you close the job.
+
+A pump that stops doesn't say the line did. If the whole line stopped, record the
+stop on the line.
+
 ## Cost, deferred and skipped, and parts
 
 **Cost** is each work order finished in the period at the total on its own page:
@@ -106,5 +138,5 @@ parts on those work orders, the dearest first.
 
 ## Take it with you
 
-**Export to Excel** makes a workbook with the figures, the months, the assets, the
-people, and a sheet for each figure with every row it counts.
+**Export to Excel** makes a workbook with the figures, the months, the assets, their
+availability, the people, and a sheet for each figure with every row it counts.

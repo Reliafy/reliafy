@@ -90,6 +90,7 @@ const MaintenancePosition = lazy(() => import("./views/MaintenancePosition.jsx")
 const FmeaPrint = lazy(() => import("./views/FmeaPrint.jsx"));
 const FailureReportPrint = lazy(() => import("./views/FailureReportPrint.jsx"));
 const MaintenanceWorkOrder = lazy(() => import("./views/MaintenanceWorkOrder.jsx"));
+const JobSheets = lazy(() => import("./views/JobSheets.jsx"));
 const MaintenanceItem = lazy(() => import("./views/MaintenanceItem.jsx"));
 const AssetExplorer = lazy(() => import("./views/AssetExplorer.jsx"));
 const MaintenanceProducts = lazy(() => import("./views/MaintenanceProducts.jsx"));
@@ -308,6 +309,14 @@ function Shell() {
             {maintenanceEnabled && (
               <Route path="/maintenance/work-orders"
                      element={<MaintenanceDoor title="Orders" workOrders><MaintenanceOrders /></MaintenanceDoor>} />
+            )}
+            {maintenanceEnabled && (
+              <Route path="/maintenance/work-orders/print"
+                     element={<MaintenanceDoor title="Work orders to print" workOrders><JobSheets /></MaintenanceDoor>} />
+            )}
+            {maintenanceEnabled && (
+              <Route path="/maintenance/work-orders/:id/print"
+                     element={<MaintenanceDoor title="Work order" workOrders><JobSheets /></MaintenanceDoor>} />
             )}
             {maintenanceEnabled && (
               <Route path="/maintenance/my-work"

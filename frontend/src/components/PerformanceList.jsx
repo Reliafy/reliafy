@@ -6,6 +6,7 @@ import { getPerformanceRows } from "../api.js";
 import { formatCount } from "../format.js";
 import { OUTCOMES, amountColumns, listCount, rowText } from "../maintenancePerformance.js";
 import { packagePath, workOrderPath } from "../maintenanceOrders.js";
+import { reportLink } from "../failureReports.js";
 import usePhone from "../usePhone.js";
 import { subjectPath } from "../maintenanceSubjects.js";
 import { explorerPath } from "../assetTree.js";
@@ -20,16 +21,17 @@ import Loading from "./ui/Loading.jsx";
 
 const PAGE = 100;
 
-const DATE = { visits: "Due", overdue: "Due", deferred: "Due", cost: "Finished", parts: "Finished", work: "Closed", repair: "Closed", people: "Finished" };
+const DATE = { visits: "Due", overdue: "Due", deferred: "Due", cost: "Finished", parts: "Finished", work: "Closed", repair: "Closed", people: "Finished", availability: "Day" };
 
 // The page a row's name opens: its work order, else the task or package it's owed for.
 function rowPath(r) {
   if (r.work_order) return workOrderPath(r.work_order.id);
+  if (r.report) return reportLink({ ...r.report, position_id: r.at.id });
   if (r.plan?.kind === "package") return packagePath(r.plan.id);
   if (r.plan && r.at.kind === "position") return explorerPath("positions", { sel: r.at.id, tab: "maintenance", mtask: r.plan.id });
   return subjectPath(r.at);
 }
-const rowName = (r) => (r.work_order ? `#${r.work_order.number} ${r.work_order.title}` : r.plan?.name || r.at.name);
+const rowName = (r) => (r.work_order ? `#${r.work_order.number} ${r.work_order.title}` : r.report ? `${r.report.label} ${r.report.title}` : r.plan?.name || r.at.name);
 
 //   query    the period and the place, as the summary was asked
 //   list     { figure, part, month, asset_id, key, person }
@@ -66,7 +68,7 @@ export default function PerformanceList({ query, list, figures }) {
       <div className="lib list-rows">
         <table className="table">
           <thead><tr>
-            <th>{named || "Work order"}</th>
+            <th>{named || (found.figure === "availability" ? "Recorded on" : "Work order")}</th>
             {named && <th>Work order</th>}
             <th>On</th>{dated && <th>{DATE[found.figure]}</th>}
             {outcomes && <th>Outcome</th>}

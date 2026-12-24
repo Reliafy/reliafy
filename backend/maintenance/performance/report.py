@@ -19,7 +19,7 @@ from backend.maintenance.core.helpers import _day
 from backend.maintenance.core.terms import OPEN_STATUSES
 from backend.maintenance.performance.facts import Facts, in_bulk
 from backend.maintenance.performance.figures import (
-    ENOUGH, PARTS, TITLES, WHOLE, Figures, _tidy, add_up, by_asset, month_label, plural,
+    ASIDE, ENOUGH, PARTS, TITLES, WHOLE, Figures, _tidy, add_up, by_asset, month_label, plural,
 )
 from backend.maintenance.performance.people import BY_PERSON, as_named_now, matches, rates_seen
 from backend.maintenance.performance.rows import Rows, months_of
@@ -52,9 +52,9 @@ def listed(m, figure, start=None, end=None, position_id=None, location_id=None, 
     if figure not in TITLES:
         raise Invalid(f"figure is one of {', '.join(TITLES)}.")
     parts = [k for k, _ in PARTS[figure]]
-    whole = WHOLE.get(figure, {})
-    if part and part not in parts and part not in whole:
-        raise Invalid(f"part of {figure} is one of {', '.join([*parts, *whole])}.")
+    whole, aside = WHOLE.get(figure, {}), ASIDE.get(figure, ())
+    if part and part not in (*parts, *whole, *aside):
+        raise Invalid(f"part of {figure} is one of {', '.join([*parts, *whole, *aside])}.")
     kinds = whole.get(part, (part,)) if part else ()
     if month and month not in months_of(first, last):
         raise Invalid("month is a month in the period, like 2026-11.")
@@ -63,7 +63,13 @@ def listed(m, figure, start=None, end=None, position_id=None, location_id=None, 
     scope = _scope(m, position_id, location_id)
     with in_bulk(m):
         f = Facts(m, first, last, scope)
-        found = [r for r in Rows(f).of(figure) if (not kinds or any(k in r["adds"] for k in kinds)) and (not month or r["month"] == month)
+        every = Rows(f)
+        # One asset's failures and stops are its own list: those inside it count for it too.
+        if part in aside:
+            source = every.availability.rows_unnamed(key and str(key))
+        else:
+            source = every.availability.rows_of(str(key)) if figure == "availability" and key else every.of(figure)
+        found = [r for r in source if (not kinds or any(k in r["adds"] for k in kinds)) and (not month or r["month"] == month)
                  and (not asset_id or r["group"][1] == asset_id) and (not key or _same(r.get("key"), key))
                  and (not person or matches(r, str(person)))]
         rows = sorted(_once(found, kinds), key=_order(figure, part), reverse=True)
@@ -173,6 +179,9 @@ def shown(f: Facts, r: Row) -> dict:
                              "open": w["status"] in OPEN_STATUSES, "opened": w["opened"], "closed": w.get("closed")},
         "plan": target and {"kind": f.r.kind(target), "id": target, "name": f.name(target)},
         "adds": _tidy(r["adds"]), "text": r["text"]}
+    if r.get("failure"):
+        report = r["failure"]["report"]
+        out["report"] = report and {"id": report["id"], "label": f.m._report_label(report), "title": report["title"]}
     if "outcome" in r:
         out |= {k: r[k] for k in ("outcome", "due", "until", "done_on", "moved_to", "reason", "days_late", "missed_new")}
     if "days" in r:

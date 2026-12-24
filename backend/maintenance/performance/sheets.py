@@ -17,6 +17,7 @@ from backend.services.table_files import XLSX, XlsxWriter
 MEDIA_TYPE = XLSX
 #: What each figure's amounts are in ("" for a plain count; money is in the workspace's currency).
 UNITS = {"repair": {"hours": "h", "days": "days"}, "downtime": {"unplanned": "h", "planned": "h"},
+         "availability": {"unplanned": "h", "planned": "h"},
          "people": {"hours": "h"}}
 #: Each list's own columns, after the ones every list has: (heading, the row's key).
 OWN: dict[str, tuple[tuple[str, str], ...]] = {
@@ -42,6 +43,10 @@ def write(m, start=None, end=None, position_id=None, location_id=None) -> tuple[
                                 "Not planned work", "Other work", "Repairs", "Repairs with hours", "Repair hours",
                                 "Downtime not planned, h", "Downtime planned, h", "Labour", "Parts", "Other costs", "Total cost"],
                    (_asset(f, x) for x in read["assets"]), [34, 44, *[14] * 15])
+        book.sheet("Availability by asset", ["Asset", "Where", "Counted from", "Hours in service", "Stops", "Stops not planned",
+                                             "Stopped not planned, h", "Stopped planned, h", "Availability", "Availability, unplanned stops only",
+                                             "Failures", "Running hours", "Mean time between failures, h", "Mean time stopped, h"],
+                   (_available(f, x) for x in read["figures"]["availability"]["listed"]), [34, 44, *[14] * 12])
         book.sheet("By person", ["Person", "Hours logged", "Visits due", "On time", "Overdue now", "Work orders closed"],
                    ([x["name"] + (f" ({x['note']})" if x["note"] else ""), x["hours"], x["visits"]["of"], x["visits"]["on_time"], x["overdue"], x["closed"]]
                     for x in read["figures"]["people"]["listed"]), [34, *[16] * 5])
@@ -81,10 +86,16 @@ def _asset(f: Facts, x: dict) -> list[Any]:
             x["cost"]["parts"], x["cost"]["other"], x["cost"]["total"]]
 
 
+def _available(f: Facts, x: dict) -> list[Any]:
+    return [x["name"], f.path(x["id"]), x["since"], x["in_service_hours"], x["stops"], x["unplanned_stops"], x["stopped"]["unplanned"],
+            x["stopped"]["planned"], *(None if x[k] is None else round(x[k], 6) for k in ("availability", "availability_unplanned")),
+            x["failures"], x["running_hours"], x["mean_between"], x["mean_stopped"]]
+
+
 def _list(f: Facts, rows: Rows, figure: str) -> Iterator[list[Any]]:
     for r in sorted(report._once(rows.of(figure)), key=lambda r: (r["date"], r["id"]), reverse=True):
         x = report.shown(f, r)
-        w = x["work_order"] or {}
-        yield [x["date"], x["at"]["name"], f.path(r["at"]), w.get("number"), w.get("title") or (x["plan"] or {}).get("name"),
+        w, failed = x["work_order"] or {}, x.get("report") or {}
+        yield [x["date"], x["at"]["name"], f.path(r["at"]), w.get("number"), w.get("title") or (x["plan"] or {}).get("name") or " ".join(failed[k] for k in ("label", "title") if failed),
                w.get("type"), *(x.get(k) for _, k in OWN.get(figure, ())), *(x["adds"].get(k) for k, _ in PARTS[figure]),
                x["text"]]

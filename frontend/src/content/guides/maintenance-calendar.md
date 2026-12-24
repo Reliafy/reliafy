@@ -31,6 +31,9 @@ work is given to people, narrow it to a person, a group, nobody, or a priority.
 It starts at this week: work that's done is in **Orders**.
 On a phone the days are a list.
 
+Showing a week, **Print…** puts its jobs on paper: a page that lists them by day,
+then a sheet for each, narrowed as the calendar is.
+
 ## Move something
 
 Drag it to another day. Or open its **⋯** menu and choose **Plan for…** (a job) or

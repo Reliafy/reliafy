@@ -11,7 +11,7 @@ from typing import Annotated, Any
 from pydantic import Field
 
 from backend.maintenance.calendar_tables import CALENDAR, GUIDE_ONLY as CALENDAR_ACTIONS, TRADE_HOURS
-from backend.maintenance import people_tables, store_tables
+from backend.maintenance import job_tables, people_tables, store_tables
 from backend.maintenance.plan_tables import PLAN_DATA, PLANS
 from backend.maintenance.store_tables import STORE_DATA, STORES
 from backend.maintenance.progression import PROGRESSION
@@ -263,9 +263,10 @@ LIST_KINDS: Table = {
     "performance": ("", "since until position_id location_id figure part month asset_id key person limit offset", """How
         maintenance went from since to until (days; default the last 12 months), for everything or a position (and
         what's inside it) or a place: figures visits (done on time), overdue, work (planned, unplanned), repair,
-        downtime, cost, deferred (and skipped), parts, people (who did it), each with its answer, its parts and how it's counted; months; assets
-        (limit, default 50). figure: the rows behind that one, which add up to it; part (one of its parts), month
-        ('2026-11'), asset_id (a row of assets), key (a reason, or a part used) and person (the key of a row of
+        downtime, availability (each asset's share of the time not stopped, failures and the mean time between them), cost, deferred (and skipped), parts, people (who did it), each with its answer, its parts and how it's counted; months; assets
+        (limit, default 50). figure: the rows behind that one, which add up to it; part (one of its parts, or availability's
+        unnamed: repairs that named no failure mode, so not counted as failures), month
+        ('2026-11'), asset_id (a row of assets), key (a reason, a part used, or an asset of availability's listed) and person (the key of a row of
         people's listed) narrow them."""),
     "approvals": ("", "status limit", """A team's requests for approval, newest first, or those with one status:
         waiting, approved, rejected, sent_back, withdrawn."""),
@@ -687,7 +688,7 @@ WORK_ORDERS: Table = {
         was answered (default today)."""),
     "mark": ("work_order_id task_id state", "reason finding", """A work package's line, saved at once: done,
         not_done (reason), problem (finding, recorded at close) or todo."""),
-}
+} | job_tables.WORK_ORDERS
 
 PACKAGES: Table = {
     "propose": ("", "position_id location_id weekday", """Drafts grouping the tasks in no package by cadence, area
@@ -1097,7 +1098,7 @@ WORKSPACE: Table = {
 # Every work_orders.* action is one too. FRACAS (failure reports, their corrective
 # actions, verification and closing) is reliability work and stays.
 WORK_MANAGEMENT_ACTIONS = frozenset({"get.work_order", "list.work_orders", "list.performance", *people_tables.GUIDE_ONLY,
-                                     *store_tables.WORK_MANAGEMENT}) | CALENDAR_ACTIONS
+                                     *store_tables.WORK_MANAGEMENT}) | CALENDAR_ACTIONS | job_tables.WORK_MANAGEMENT
 
 TABLES: dict[str, tuple[str, Table]] = {
     "maintenance_get": ("kind", GET_KINDS), "maintenance_list": ("kind", LIST_KINDS),
@@ -1122,4 +1123,5 @@ TABLES: dict[str, tuple[str, Table]] = {
     "maintenance_people": ("action", people_tables.PEOPLE),
     "maintenance_people_data": ("action", people_tables.PEOPLE_DATA),
     "maintenance_stores": ("action", STORES), "maintenance_store_data": ("action", STORE_DATA),
+    "maintenance_order_views": ("action", job_tables.ORDER_VIEWS), "maintenance_job_data": ("action", job_tables.JOB_DATA),
 }

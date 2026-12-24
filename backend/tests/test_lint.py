@@ -74,6 +74,12 @@ MYPY_MODULES = [
     "backend/maintenance/write_classes.py",
     "backend/maintenance/mcp_tools/gate.py",
     "backend/maintenance/calendar_tables.py",
+    "backend/maintenance/job_copy.py",
+    "backend/maintenance/job_links.py",
+    "backend/maintenance/job_sheets.py",
+    "backend/maintenance/job_tables.py",
+    "backend/maintenance/order_views.py",
+    "backend/routers/maintenance/jobs.py",
     "backend/maintenance/kept_year.py",
     "backend/maintenance/plan_jobs.py",
     "backend/maintenance/plan_tables.py",
@@ -113,7 +119,7 @@ MYPY_MODULES = [
     "backend/maintenance/close_preset.py",
     "backend/maintenance/stops.py",
     *(f"backend/maintenance/performance/{name}.py" for name in (
-        "facts", "figures", "ops", "overdue", "people", "report", "rows", "sheets", "visits")),
+        "availability", "facts", "figures", "ops", "overdue", "people", "report", "rows", "sheets", "visits")),
     "backend/maintenance/action_causes.py",
     "backend/routers/maintenance/restarts.py",
 ]

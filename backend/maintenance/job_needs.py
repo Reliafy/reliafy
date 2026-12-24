@@ -79,10 +79,11 @@ class JobNeedsOps:
         order), each ``copied`` when it was raised (``copied_on``) or read from the task as it is now;
         ``together``, the lot added up (labour by trade, tools once each, parts and consumables summed,
         permits once each). None for a work order raised from no task."""
+        # A copy of a job is for no task: what it says is its own (job_copy.py).
+        rows = [{**entry, "copied": True} for entry in wo.get("needs") or []] if wo.get("copied_from") else []
         held = {entry["task_id"]: entry for entry in wo.get("needs") or []}
         nodes = {t["id"]: t for t in tasks}
         ids = list(dict.fromkeys([line["task_id"] for line in wo.get("lines") or []] or [*nodes]))
-        rows = []
         for tid in ids:
             task = nodes.get(tid) or self.s.node(self.org, tid, "Task")
             if tid not in held:

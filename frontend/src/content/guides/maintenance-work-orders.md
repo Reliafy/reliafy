@@ -30,7 +30,13 @@ or one person, and **Urgent** to **Low**. Type in the search box to find one by
 its number, title, who it's assigned to or what it's on.
 
 To change several at once, tick them. A bar at the bottom of the window offers
-**Assign…**, **Priority…** and **Planned date…**.
+**Assign…**, **Priority…**, **Planned date…** and **Print…**.
+
+To come back to the same list, choose **Save this view…** once you've narrowed
+it, and give it a name. It keeps the tab, the filters and the search. In a team
+you can tick **Everyone in the workspace has it**; otherwise it's yours alone.
+Pick it from **Saved views** any time. The page's address holds the filters too,
+so you can send somebody the link.
 
 **Export to Excel** downloads the list as it's filtered, with each work order's
 hours, costs and id.
@@ -62,6 +68,24 @@ for your approval, a line at the top takes you to them.
 
 When somebody leaves the team, Orders says what is still in their name and
 offers to give all of it to somebody else at once.
+
+## Print a job, copy it, or link it to another
+
+On a work order, open **⋯**.
+
+- **Print…** puts the job on paper: what must be in place first, what to do with
+  a box for each step and a blank for each number, the tools, the parts with
+  their shelf, and room to write what was done and sign. The square code opens
+  the job's page on a phone. To print several, tick them in Orders, choose
+  **Print…** on a week of the calendar, or use the link at the top of My work: a
+  page in front lists them by day. The print dialog can save a PDF instead.
+- **Copy…** opens a new job like this one, on the same asset, with the same
+  words, steps, parts, priority and people. Give it a new date. If the first one
+  was a visit of the plan, the copy isn't: the plan's dates don't move.
+- **Link another job…** says how two jobs go together: one **waits for** the
+  other, both have the **same cause**, or one **repairs** what the other found.
+  Each then shows the other. Starting a job that waits for one that isn't done
+  asks you first, and lets you go on.
 
 ## What's due
 

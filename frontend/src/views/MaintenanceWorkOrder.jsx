@@ -22,6 +22,9 @@ import { StopsSection } from "../components/AssetStops.jsx";
 import LabourFields from "../components/LabourFields.jsx";
 import { AssignedTo, PeopleField, PriorityChip, PriorityField, usePeople } from "../components/PeopleParts.jsx";
 import { JobNeeds, JobSafety } from "../components/JobNeeds.jsx";
+import RelatedJobs, { CopyJob, LinkJob } from "../components/RelatedJobs.jsx";
+import { raisedFrom, startWarning, waitsText } from "../relatedJobs.js";
+import { sheetPath } from "../jobSheet.js";
 import { mergeValues, progressText, readingRows, readingsToSend } from "../workOrderReadings.js";
 import { partChoices } from "../maintenanceSpares.js";
 import { followUpText, itemAtText, subjectPath } from "../maintenanceSubjects.js";
@@ -64,6 +67,8 @@ const STATUS_LABELS = {
 export default function MaintenanceWorkOrder() {
   const viewOnly = useViewOnly();
   const { id } = useParams();
+  const navigate = useNavigate();
+  const confirm = useConfirm();
   const [wo, setWo] = useState(null);
   const [error, setError] = useState(null);
   const [modal, setModal] = useState(null);
@@ -88,6 +93,13 @@ export default function MaintenanceWorkOrder() {
     }
   };
 
+  // Starting one that waits for another says so first.
+  const setStatus = async (status) => {
+    const warning = status === "in_progress" ? startWarning(wo) : null;
+    if (warning && !(await confirm(warning))) return;
+    setWo(await setWorkStatus(wo.id, status));
+  };
+
   if (error && !wo) return <div className="app"><LoadFailed header onRetry={() => { setError(null); refresh(); }} error={error} notFound="Work order not found." to={ORDERS_PATH} label="Back to Orders" /></div>;
   if (!wo) return <div className="app"><Loading card /></div>;
   const late = orderLateText(wo, workspaceToday()); // as Orders says it
@@ -105,12 +117,15 @@ export default function MaintenanceWorkOrder() {
           wo.external_id && `${wo.external_id} in the other system`,
           wo.location && `at ${wo.location.display}`].filter(Boolean).join(" · ")}
         id={wo.id}
-        menu={isOpenOrder(wo) && !viewOnly ? (
+        menu={(
           <>
-            <button className="ovm-item" onClick={() => setModal("edit")}>Edit work order…</button>
-            <button className="ovm-item" onClick={() => setModal("cancel")}>Cancel work order…</button>
+            {isOpenOrder(wo) && !viewOnly && <button className="ovm-item" onClick={() => setModal("edit")}>Edit work order…</button>}
+            <button className="ovm-item" onClick={() => navigate(sheetPath(wo.id))}>Print…</button>
+            {!viewOnly && <button className="ovm-item" onClick={() => setModal("copy")}>Copy…</button>}
+            {!viewOnly && <button className="ovm-item" onClick={() => setModal("link")}>Link another job…</button>}
+            {isOpenOrder(wo) && !viewOnly && <button className="ovm-item" onClick={() => setModal("cancel")}>Cancel work order…</button>}
           </>
-        ) : null}
+        )}
       />
       <ViewOnlyNote />
       {error && <Callout tone="danger">{error}</Callout>}
@@ -119,6 +134,8 @@ export default function MaintenanceWorkOrder() {
       <Panel mode="inline" bare className="maint-record" ariaLabel={`Work order ${wo.number}`}>
       {modal === "edit" && <EditWorkOrder wo={wo} onClose={() => setModal(null)} onDone={(d) => { setWo(d); setModal(null); }} onMoved={refresh} />}
       {modal === "cancel" && <CancelWorkOrder wo={wo} onClose={() => setModal(null)} onDone={(d) => { setWo(d); setModal(null); }} />}
+      {modal === "copy" && <CopyJob wo={wo} onClose={() => setModal(null)} onDone={(made) => { setModal(null); navigate(workOrderPath(made.id)); }} />}
+      {modal === "link" && <LinkJob wo={wo} onClose={() => setModal(null)} onDone={(d) => { setModal(null); if (d) setWo(d); else refresh(); }} />}
       {/* First: what must be in place before the work starts. */}
       <JobSafety wo={wo} />
       {wo.subject?.kind === "item" && (
@@ -131,7 +148,7 @@ export default function MaintenanceWorkOrder() {
       )}
       <PlanChangeNotes wo={wo} />
       {wo.task && <p className="text-muted">From the task “{wo.task.name}”.</p>}
-      {wo.raised_from && (
+      {raisedFrom(wo) && (
         <p className="text-muted">Raised from <Link to={workOrderPath(wo.raised_from.id)}>#{wo.raised_from.number} {wo.raised_from.title}</Link>,
           for what was found there.</p>
       )}
@@ -153,13 +170,14 @@ export default function MaintenanceWorkOrder() {
         <Panel.Section label="Status">
           <div className="maint-row mt-0">
             <label className="maint-row mt-0 gap-1-5">Status
-              <Select value={wo.status} disabled={!!viewOnly} onChange={async (e) => setWo(await setWorkStatus(wo.id, e.target.value))}>
+              <Select value={wo.status} disabled={!!viewOnly} onChange={(e) => setStatus(e.target.value)}>
                 <option value="open">Open</option><option value="planned">Planned</option>
                 <option value="in_progress">In progress</option><option value="waiting">Waiting (parts or access)</option>
               </Select>
             </label>
             <span className="text-muted"><AssignedTo people={wo.people} />
-              {wo.planned_for ? ` · planned for ${fmtDate(wo.planned_for)}` : ""}</span>
+              {wo.planned_for ? ` · planned for ${fmtDate(wo.planned_for)}` : ""}
+              {waitsText(wo) ? ` · ${waitsText(wo).toLowerCase()}` : ""}</span>
             {!viewOnly && groupToTakeFrom(wo) && <Button variant="secondary" size="sm" onClick={take}>Take it</Button>}
             <Button disabled={!!viewOnly} variant="link" size="sm" className="quiet" onClick={() => setModal("edit")}>Change</Button>
           </div>
@@ -183,6 +201,7 @@ export default function MaintenanceWorkOrder() {
       )}
       <JobNeeds wo={wo} />
       <JobParts wo={wo} />
+      <RelatedJobs wo={wo} editable={!viewOnly} onChanged={setWo} />
       <NotesCard notes={wo.notes} history={wo.note_history} canAppend={!viewOnly}
                  onAppend={async (text) => setWo(await updateWorkOrder(wo.id, { append_note: text }))} />
       <CostsCard wo={wo} onChanged={setWo} />

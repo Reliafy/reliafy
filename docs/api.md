@@ -813,7 +813,7 @@ while it's out of service isn't downtime (`counted_hours`).
 **Performance.** `list.performance` (`GET /api/maintenance/performance?start=&end=`,
 days, by default the last 12 months; `since` and `until` in the tool) says how
 maintenance went, for everything, a `position_id` (and all inside it) or a
-`location_id`. `figures` has nine, each with an `answer` in words, its `parts`
+`location_id`. `figures` has ten, each with an `answer` in words, its `parts`
 `[{key, label, value}]`, `months` `{"2026-11": {part: value}}`, `how` it's counted
 (with `more`) and `notes`:
 
@@ -824,6 +824,7 @@ maintenance went, for everything, a `position_id` (and all inside it) or a
 | `work` | `planned`, `unplanned`, `other` | work orders closed |
 | `repair` | `hours`, `days` | hours logged on corrective work orders, and days from raised to closed; `basis` says which `value` is |
 | `downtime` | `unplanned`, `planned` | hours stopped, an overlap once |
+| `availability` | `failures`, `unplanned`, `planned` | failures, and hours stopped; with `listed`, a row for each asset |
 | `cost` | `labour`, `parts`, `other` | work orders finished |
 | `deferred` | `deferred`, `skipped`, `left_off` | with `reasons` |
 | `parts` | `quantity`, `cost` | with `listed`, a row for each part |
@@ -838,13 +839,28 @@ lead (the first person named; `nobody` for none). Hours at a private rate are in
 the cost only for whoever runs the workspace; for anyone else `cost` says in its
 `notes` how many hours it leaves out.
 
+`availability`'s `listed` counts what happened to each asset; it isn't a forecast. It
+has a row for each one with a stop or a failure recorded on it, for each of `assets` with a
+failure inside it, and for the one asked about. `availability` is the
+share of its `in_service_hours` it wasn't stopped, and `availability_unplanned` the same
+leaving out planned stops, by the stops recorded on it (`null` when there are none);
+`stopped` is `{unplanned, planned}` in hours. `failures` are its own and those of
+everything inside it, counted as the failure ranking does. `mean_between` is its
+`running_hours` over them (`running_from`: its `duty`, its counter's `readings`, or
+`continuous`, all the time it wasn't stopped) and `mean_stopped` the hours of each
+unplanned stop; both are `null` under 3 (`fewest`). The figure's
+`unnamed` is how many repairs in the period named no failure mode, so aren't among its
+`failures`, and whose failure nobody reported either; `notes` says so too.
+
 `GET /api/maintenance/performance/rows?figure=…` (`list.performance` with
 `figure`) lists what's behind one: `rows`, each with what it `adds`, `total` of
 them, and `adds`, what they all come to, which is the figure. `part`, `month`
-(`2026-11`), `asset_id` (a row of `assets`), `key` (a reason, or a part used) and
+(`2026-11`), `asset_id` (a row of `assets`), `key` (a reason, a part used, or for `availability` an asset: its own stops and every
+failure in it) and
 `person` (the `key` of a row of `people`'s `listed`; not of `downtime`, `cost` or
 `parts`) narrow it; as `part`, `due` is every visit judged and `either` all work planned or
-not, which is what `of` counts; `limit` (up to 500) and `offset` page it.
+not, which is what `of` counts, and for `availability` `unnamed` is the repairs that
+named no failure mode (in no other list); `limit` (up to 500) and `offset` page it.
 `GET /api/maintenance/performance/export` is an Excel workbook of all of it. While
 work orders are turned off these answer `409`.
 
@@ -1249,6 +1265,23 @@ window).
 `POST /products/{product_id}/apply` takes `spread_from`: a date to spread the new
 tasks' first dates from, over the items; a dry run lists them (`spread`). The new actions answer everywhere but
 aren't in the tool's action list either.
+
+**Jobs on paper, copied and linked, and saved views.** These aren't in the tool's action list either, and are
+refused where work orders are off.
+
+| Route (`/api/maintenance` before it) | Action | What it takes and gives |
+|---|---|---|
+| `GET /work-orders/sheets?ids=` or `?start=&end=&on=&trade=&person=&priority=&late=` | `job_data.sheets` | What printed jobs show: `sheets`, 50 at most, in the order they'd be done (work whose day has gone first, then by day and priority). `ids`: these jobs, open or done, a comma between them (`work_order_ids`, a list, for the tool). Or the open jobs planned, else due, from `start` to `end`, narrowed as the calendar is; `late` adds those whose day has gone (left out: when today is one of the days). `more`: how many of those days' jobs it left out; `visits`: how many visits on those days have no job yet. Each sheet is the work order's `instructions`, `checklist`, `lines`, `needs`, `notes`, `related` and the rest that's about doing the work, with `within` (what its asset is inside, from the top), `tag`, `item`, `day`, `passed` and `parts` [{`part_number`, `name`, `quantity`, `unit`, `store`, `shelf`, `used`}]. Reading it changes nothing |
+| `POST /work-orders/{id}/copy` | `work_orders.copy` | A new job like this one, whatever became of it: its asset, words, steps (none answered), permits and tools, parts, priority and people. `title` and `notes` left out: as they are there; `due` and `planned_for` left out: none. It's for none of the job's tasks, so closing it renews nothing and it isn't a plan's visit. Returns it; its `related` says what it's a copy of |
+| `POST /work-orders/{id}/links` | `work_orders.link` | `other_id`, `how`: `waits_for`, `same_cause` or `repair_from` (this one repairs what the other found; one a job, and the link a finding's repair job has already). 20 a job at most; two jobs can't wait for each other |
+| `DELETE /work-orders/{id}/links/{other_id}?how=` | `work_orders.unlink` | Takes it off, from either job. One raised from a finding stays |
+| `GET /work-orders/views` | `job_data.views` | The Orders page's saved `views`, yours and everyone's: `id`, `name`, `tab`, `filters`, `everyone` |
+| `POST /work-orders/views`, `PATCH`, `DELETE /work-orders/views/{id}` | `order_views.save`, `order_views.remove` | `name`, `tab` (`open`, `due` or `closed`), `filters` (`open`: `location`, `kind`, `q`, `person`, `priority`; `due`: `location`, `q`, `days`, `weeks`; `closed`: `q`, `person`, `priority`), `everyone` (left out: yours). `person: "me"` is whoever opens it |
+
+A work order's `related` lists the jobs linked with it: [{`how`, `id`, `number`, `title`, `status`, `due`,
+`planned_for`, `closed`, `subject`, `by_hand`}], where `how` is `waits_for`, `waited_for_by`, `repair_from`, `repair`,
+`same_cause` or `copy_of`. An open job that waits for others has `waits_for`, those not done yet, on its row in every
+list too, and in the answer to `work_orders.status`: starting it anyway is allowed, so say so before you do.
 
 **The calendar** puts the open jobs and the visits to come on their days, and adds up the hours each week
 needs. Its dates are the plan's own (12 months ahead). To move something, plan the job (`PATCH

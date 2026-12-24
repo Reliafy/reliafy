@@ -27,7 +27,7 @@ def _figure(m, name, **asked):
             by_month = [m.performance_rows(name, part=key, month=x["key"], **asked)["adds"].get(key, 0) for x in read["months"]]
             assert round(sum(by_month), 2) == value == round(sum(x.get(key, 0) for x in figure["months"].values()), 2)
         by_asset = [m.performance_rows(name, part=key, asset_id=a["id"], **asked)["adds"].get(key, 0) for a in read["assets"]]
-        if name not in ("deferred", "parts", "people"):
+        if name not in ("deferred", "parts", "people", "availability"):
             assert round(sum(by_asset), 2) == value
     if name in ("visits", "work"):  # "3 of 6" opens those six
         share = {"visits": "due", "work": "either"}[name]
@@ -60,6 +60,11 @@ def test_a_store_in_another_process_is_asked_the_same_number_of_times_whatever_t
             m.add_stop(None, job, on="2026-09-02", hours=2)
             m.log_labour(job, 2, who="Sam", rate=50)
             m.close_work_order(job)
+            today.set("2026-09-10")
+            m.fit(p, new_item={"name": "Unit"}, on="2026-09-01")
+            for day in ("2026-09-02", "2026-09-05"):
+                m.file_failure_report(p, "Leak", occurred_on=day)
+            m.remove(p, on="2026-09-10", reason="failure", failure_mode_text="Bearing seized")  # a third nobody reported
         today.set("2026-11-15")
 
     def asked():
@@ -74,7 +79,7 @@ def test_a_store_in_another_process_is_asked_the_same_number_of_times_whatever_t
         try:
             m.s.bulk_reads = True
             m.performance()
-            for figure in ("visits", "cost", "people"):
+            for figure in ("visits", "cost", "people", "availability"):
                 m.performance_rows(figure, limit=1)
         finally:
             for k in (*kept, "bulk_reads"):
@@ -374,6 +379,7 @@ def test_nothing_recorded_says_so_and_never_nought_or_a_hundred_per_cent(m, toda
         "visits": "No visits were due in this period.", "overdue": "Nothing is overdue.",
         "work": "No work orders were closed in this period.",
         "repair": "No corrective work orders were closed in this period.", "downtime": "No stops were recorded in this period.",
+        "availability": "No stops or failures were recorded in this period.",
         "cost": "No costs were recorded on work finished in this period.",
         "deferred": "Nothing due in this period was deferred, skipped or left off.",
         "parts": "No parts were used on work finished in this period.",

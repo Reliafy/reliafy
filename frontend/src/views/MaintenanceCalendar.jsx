@@ -21,6 +21,7 @@ import Tabs, { panelId, tabId } from "../components/ui/Tabs.jsx";
 import Toast from "../components/ui/Toast.jsx";
 import { saveErrorText } from "../confirm.js";
 import { formatDate } from "../dates.js";
+import { sheetsPath } from "../jobSheet.js";
 import {
   CARRY_HELP, FILTERS, PER_DAY, PER_STRIP, TABS, VIEWS, canMove, canStepBack, carriedTo, carryText, countLine, entryKey, entryName, moreText, plannedText,
   plusDays, rangeOf, rangeTitle, readCalendar, stepOf, stripsOf, withJobOn,
@@ -133,6 +134,9 @@ function Days({ view, day, today, narrow, filters, viewOnly, go, onChoices, onSa
       <Button variant="secondary" onClick={() => go({ day: "" })}>Today</Button>
       <IconButton label={`The ${view} after`} variant="secondary" onClick={() => go({ day: stepOf(view, day, 1) })}>›</IconButton>
       <SegmentedControl label="Show" options={VIEWS} value={view} onChange={(v) => go({ view: v === "week" ? v : "" })} />
+      {view === "week" && (
+        <Button variant="secondary" onClick={() => navigate(sheetsPath({ ...range, ...narrow }), { state: { back: `${window.location.pathname}${window.location.search}` } })}>Print…</Button>
+      )}
     </Cluster>
   );
   return (

@@ -17,9 +17,9 @@ def maintenance_work_orders(
         position_id: str | None = None, item_id: str | None = None, location_id: str | None = None,
         type: Literal["corrective", "preventive", "inspection", "other"] | None = None,
         task_id: str | None = None, due: Annotated[str | None, Field(description=(
-            "open: a date (default: none). update: a date, or '' to clear it."))] = None,
+            "open / copy: a date (default: none). update: a date, or '' to clear it."))] = None,
         notes: Annotated[str | None, Field(description=(
-            "open / close: notes. update: replaces the WHOLE note (to add, use append_note)."))] = None,
+            "open / close / copy: notes. update: replaces the WHOLE note (to add, use append_note)."))] = None,
         append_note: AppendNote = None, trade: str | None = None, include_positions: bool | None = None,
         assignee: str | None = None, planned_for: str | None = None,
         package_id: Annotated[str | None, Field(description=(
@@ -72,6 +72,9 @@ def maintenance_work_orders(
             "found_failed, new_item? or item_id?, part_id?, notes?}."))] = None,
         key: Annotated[str | None, Field(description=(
             "raise_follow_up: the finding, follow_ups[].key on maintenance get.work_order."))] = None,
+        other_id: Annotated[str | None, Field(description="link / unlink: the other work order.")] = None,
+        how: Annotated[Literal["waits_for", "same_cause", "repair_from", "waited_for_by", "repair"] | None, Field(description=(
+            "link: waits_for, same_cause or repair_from (work_order_id is the repair). unlink: as related says it."))] = None,
         restarts: Annotated[dict[str, Any] | None, Field(description=(
             "close / close_preview: {also_did?: [ids of planned tasks this job did as well: recorded as done], "
             "choices?: {task_id: 'wait' | 'visit' | 'own_job'} for a packaged task no visit fits in time, "
@@ -116,6 +119,12 @@ def maintenance_work_orders(
         return run(m.remove_entry, entry_id)
     if action == "raise_follow_up":
         return run(m.raise_follow_up, work_order_id, key)
+    if action == "copy":
+        return run(m.copy_work_order, work_order_id, title, due, planned_for, notes)
+    if action == "link":
+        return run(m.link_jobs, work_order_id, other_id, how)
+    if action == "unlink":
+        return run(m.unlink_jobs, work_order_id, other_id, how)
     if action == "mark":
         return run(m.mark_line, work_order_id, task_id, state, reason, finding)
     return run(m.check_item, work_order_id, index, _d(done, True), value, note, on)

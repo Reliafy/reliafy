@@ -1,9 +1,10 @@
 import { useCallback, useEffect, useState } from "react";
-import { Link } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 import { getMyWork, setWorkStatus, takeWorkOrder } from "../api.js";
 import { APPROVALS_PATH } from "../approvals.js";
 import LoadFailed from "../components/LoadFailed.jsx";
 import { SectionHeader } from "../components/SectionPage.jsx";
+import { useConfirm } from "../components/ConfirmProvider.jsx";
 import { ViewOnlyNote, useViewOnly } from "../components/MaintenanceDoor.jsx";
 import { fmtDate } from "../components/MaintenanceParts.jsx";
 import { PriorityChip } from "../components/PeopleParts.jsx";
@@ -14,9 +15,11 @@ import EmptyState from "../components/ui/EmptyState.jsx";
 import Loading from "../components/ui/Loading.jsx";
 import Section from "../components/ui/Section.jsx";
 import { formatDate } from "../dates.js";
-import { MY_WORK_LISTS, approvalsText, canStart, groupName, groupToTakeFrom, myWorkText, plannedText } from "../maintenancePeople.js";
+import { MY_WORK_LISTS, MY_WORK_PATH, approvalsText, canStart, groupName, groupToTakeFrom, myWorkText, plannedText } from "../maintenancePeople.js";
 import { linesText, orderCardMeta, workOrderPath } from "../maintenanceOrders.js";
 import { MY_WORK_LABEL, ORDERS_PATH } from "../navigation.js";
+import { MAX_SHEETS, sheetsPath } from "../jobSheet.js";
+import { startWarning, waitsText } from "../relatedJobs.js";
 import { useRoles } from "../RolesProvider.jsx";
 import { shortPartsText } from "../stores.js";
 import { useWorkspace } from "../WorkspaceProvider.jsx";
@@ -30,6 +33,8 @@ const HELP = { guide: "maintenance-work-orders" };
 export default function MyWork() {
   const { workspace, activeTeam } = useWorkspace();
   const viewOnly = useViewOnly();
+  const navigate = useNavigate();
+  const confirm = useConfirm();
   const { waiting = 0 } = useRoles() || {};
   const team = workspace !== "personal";
   const [work, setWork] = useState(null);
@@ -57,13 +62,20 @@ export default function MyWork() {
     await refresh(); // refused too: somebody else may have just taken it
     setBusy(null);
   };
+  // Starting one that waits for another says so first.
+  const start = async (w) => {
+    const warning = startWarning(w);
+    if (!warning || await confirm(warning)) await change(w, (id) => setWorkStatus(id, "in_progress"));
+  };
   // What a row's button does: takes a group's, starts mine.
   const next = (w) => {
     if (viewOnly) return null;
     if (groupToTakeFrom(w)) return { label: "Take it", doing: "Taking…", go: () => change(w, takeWorkOrder) };
-    return canStart(w) ? { label: "Start", doing: "Starting…", go: () => change(w, (id) => setWorkStatus(id, "in_progress")) } : null;
+    return canStart(w) ? { label: "Start", doing: "Starting…", go: () => start(w) } : null;
   };
 
+  // On paper: what's late, and this week's.
+  const soon = [...(work?.late || []), ...(work?.this_week || [])].slice(0, MAX_SHEETS).map((w) => w.id);
   const lists = MY_WORK_LISTS.map((l) => ({ ...l, rows: work?.[l.key] || [] })).filter((l) => l.rows.length);
   return (
     <div className="app">
@@ -81,7 +93,13 @@ export default function MyWork() {
                     body={<>Work orders assigned to you show here. Everyone&apos;s are on <Link to={ORDERS_PATH}>Orders</Link>.</>} />
       ) : (
         <>
-          <p className="maint-answer">{myWorkText(work)}</p>
+          <div className="cluster justify-between items-baseline">
+            <p className="maint-answer">{myWorkText(work)}</p>
+            {soon.length > 0 && (
+              <Button variant="link" className="quiet" onClick={() => navigate(sheetsPath({ ids: soon }), { state: { back: MY_WORK_PATH } })}>
+                {work.late.length ? "Print what's late and this week's" : "Print this week's"}</Button>
+            )}
+          </div>
           {failed && <Callout tone="danger">{failed}</Callout>}
           {lists.map((l) => (
             <Section key={l.key} className="ruled" label={l.title} headingLevel={2} count={l.rows.length}
@@ -112,6 +130,7 @@ function Row({ w, today, next, busy }) {
           {w.status === "in_progress" && <> <Chip tone="accent">In progress</Chip></>}
           {w.status === "waiting" && <> <Chip>Waiting</Chip></>}
           {w.short_parts?.length > 0 && <> <Chip tone="danger">Short of parts</Chip></>}
+          {waitsText(w) && <> <Chip tone="warning">{waitsText(w)}</Chip></>}
         </span>
         <span className="maint-card-meta text-muted sm">
           <span className={m.late ? "maint-card-late" : undefined}>{m.when}</span>

@@ -243,6 +243,14 @@ POST /api/maintenance/work-orders/assign
 POST /api/maintenance/work-orders/{work_order_id}/take
 POST /api/maintenance/work-orders/priority
 POST /api/maintenance/work-orders/planned
+GET /api/maintenance/work-orders/sheets
+GET /api/maintenance/work-orders/views
+POST /api/maintenance/work-orders/views
+PATCH /api/maintenance/work-orders/views/{view_id}
+DELETE /api/maintenance/work-orders/views/{view_id}
+POST /api/maintenance/work-orders/{work_order_id}/copy
+POST /api/maintenance/work-orders/{work_order_id}/links
+DELETE /api/maintenance/work-orders/{work_order_id}/links/{other_id}
 GET /api/maintenance/parts
 POST /api/maintenance/parts
 GET /api/maintenance/parts/levels

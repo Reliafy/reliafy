@@ -668,10 +668,19 @@ usually does a task or a package and how urgent it is, which each job raised fro
 open jobs not started too: ask first. people.hand_over gives somebody's jobs to another when they leave. The lead can be \
 {group_id}, one of the team's groups (people_data.team): anyone in it may take the job (people.take). None of these \
 are in the tool's action list.
+- Jobs that go together: maintenance work_orders.link (work_order_id, other_id, how waits_for, same_cause or \
+repair_from; unlink takes it off) puts each on the other, in get.work_order's related. waits_for on an open job is what \
+it waits for that isn't done: say so before starting it, it isn't stopped. work_orders.copy opens a new one like a job, \
+open or done, for none of its tasks: the plan's visits come from generate, never from a copy.
+- On paper: maintenance job_data.sheets (work_order_ids, or start and end) is what printed jobs show, up to 50 in the \
+order they'd be done; the app prints one at /maintenance/work-orders/<id>/print, several at \
+/maintenance/work-orders/print?ids=<id>,<id>. The Orders page's saved views: job_data.views, order_views.save (name, \
+tab, filters, everyone) and order_views.remove. None of these are in the tool's action list.
 - How long the asset was stopped: maintenance stops.add (work_order_id, started and ended, or hours and on). Ask \
 once; get.work_order's stops already has a linked failure report's. get.downtime adds an asset's up over a period.
 - How maintenance went: maintenance list.performance (since, until: days, default the last 12 months; position_id or \
-location_id), figures visits (done on time), overdue, work (planned or not), repair, downtime, cost, deferred (and skipped), parts, people. \
+location_id), figures visits (done on time), overdue, work (planned or not), repair, downtime, availability (listed: each asset's share of the time not stopped, its failures, \
+the mean time between them; a count of what happened, never a forecast), cost, deferred (and skipped), parts, people. \
 Each has answer, how (how it's counted) and notes: pass them on with the number. Under 5 there's no percentage or \
 average (share null): say it's not enough yet. figure lists what's behind one, with part, month, asset_id, key or person.
 - What it took: labour (hours, who, rate; or uid for a member, priced at their usual rate: people.set_rate), part_used (pick part_id from maintenance get.work_order's \

@@ -119,6 +119,10 @@ from backend.maintenance import package_drafts as _package_drafts
 from backend.maintenance.plan_drafts import PlanDraftOps
 from backend.maintenance.plans import PlanOps
 from backend.maintenance.work_calendar import CalendarOps
+from backend.maintenance.job_copy import JobCopyOps
+from backend.maintenance.job_links import JobLinkOps
+from backend.maintenance.job_sheets import JobSheetOps
+from backend.maintenance.order_views import OrderViewOps
 from backend.maintenance import operations as _operations
 from backend.maintenance import purge as _purge  # noqa: F401
 from backend.maintenance.core import errors as _errors
@@ -288,7 +292,7 @@ class Maintenance(PositionOps, ItemOps, FailureModeOps, RcmOps, RcmTaskOps, Task
                   _stock_places.StockPlaceOps, _part_orders.PartOrderOps, _part_needs.PartNeedOps,
                   _workspace_settings.WorkspaceSettingsOps, ImportProfileOps, _decision_timing.DecisionTimingOps,
                   _job_lines.JobLineOps, _assigned.AssignedOps, _task_impact.TaskImpactOps, _report_plan.ReportPlanOps,
-                  PlanDraftOps, PlanOps, CalendarOps, ApprovalOps):
+                  PlanDraftOps, PlanOps, CalendarOps, JobCopyOps, JobLinkOps, JobSheetOps, OrderViewOps, ApprovalOps):
     """One organisation's maintenance graph, acted on by one person."""
 
     def __init__(self, store: GraphStore, org: str, actor: str | None = None, limited: bool = True,
