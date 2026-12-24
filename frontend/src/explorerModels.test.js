@@ -441,3 +441,17 @@ test("Assign: until the uses are read, no model is said to be on no position", (
   const read = assignGroups(list, { uses: [{ model_id: "a", model_type: "model", position_name: "Pump A", here: true }], top: { name: "PS-2" } });
   assert.deepEqual(read.map(([h]) => h), ["On PS-2", "Samples"]);
 });
+
+test("a stale model says what changed, with the button that puts it right", async () => {
+  const { staleSaid } = await import("./explorerModels.js");
+  const stale = "Out of date: fitted on 8 failures, 4 suspensions; records now 9 failures, 3 suspensions. Refit it";
+  assert.deepEqual(staleSaid({ role: "fitted", stale }), {
+    text: "Out of date: fitted on 8 failures, 4 suspensions; records now 9 failures, 3 suspensions", action: { id: "model-refit", label: "Refit it…" } });
+  assert.deepEqual(staleSaid({ role: "bayesian", stale: "2 failures since it was updated: update it with them" }),
+    { text: "2 failures since it was updated", action: { id: "model-bayes", label: "Update it…" } });
+  // The class's model is refitted on the class; and with no button, the words say what to do.
+  const cls = "Out of date: the class model is fitted on 8 failures; records now 9 failures. Refit the class's model";
+  assert.deepEqual(staleSaid({ role: "class", stale: cls }), { text: cls, action: null });
+  assert.deepEqual(staleSaid({ role: "fitted", stale }, { canEdit: false }), { text: stale, action: null });
+  assert.equal(staleSaid({ role: "fitted", stale: null }), null);
+});
