@@ -256,6 +256,8 @@ class PackageVisitOps:
             out["cadence"]["by_hours"] = self._hours_view(pkg)
         # A shutdown: its visits take the position (or a set inside it) off-line (shutdowns.py).
         out["shutdown"] = self._shutdown_view(pkg)
+        if pkg.get("visit_cost") is not None:  # charged once a visit, besides its tasks (visit_costs.py)
+            out["visit_cost"] = pkg["visit_cost"]
         # How its visits relate to other packages on the asset, recorded only (package_overlap.py).
         out["overlap"] = self._overlap_view(pkg)
         if status == "retired":

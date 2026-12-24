@@ -281,7 +281,7 @@ LIST_KINDS: Table = {
         failure-finding task, evidence to check; empty functions, standards, functional failures. target_id: a
         branch (default: all)."""),
     "packages": ("", "status", """Work packages with next visit and open work order, or owed_visit when its
-        day passed with none raised (late, days_late, visits_missed), and rollup (what a visit needs: labour by trade, tools, spares, consumables); counts open
+        day passed with none raised (late, days_late, visits_missed), and rollup (what a visit needs: labour by trade, tools, spares, consumables), visit_cost when set; counts open
         and late. status active, paused, retired or all (default: not retired)."""),
     "events": ("", "limit since type", """What changed, newest first: each event's seq, type, at, actor and
         payload (the ids it touched: what to restore or undo). limit up to 500 (default 100); since: a seq to

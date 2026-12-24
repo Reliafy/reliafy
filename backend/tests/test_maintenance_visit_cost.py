@@ -103,3 +103,12 @@ def test_a_shut_with_a_visit_cost_adds_both_once(m):
     m.set_package_shutdown(x["package"], {"duration_hours": 24, "cost": 5000})
     fc = position_forecast(m, x["station"], periods=12)
     assert fc["totals"]["visits"] == 1 and fc["totals"]["visits_cost"] == 5200
+
+
+def test_the_list_says_a_packages_visit_cost_only_when_it_has_one(m):
+    pump = m.create_position("Pump")["id"]
+    task = m.create_task(pump, "Look it over", 12, "months")["id"]
+    pkg = m.create_package("Yearly service", position_id=pump, every=12, unit="months", tasks=[task])["id"]
+    assert "visit_cost" not in next(p for p in m.packages()["packages"] if p["id"] == pkg)
+    m.set_package_visit_cost(pkg, 165)
+    assert next(p for p in m.packages()["packages"] if p["id"] == pkg)["visit_cost"] == 165

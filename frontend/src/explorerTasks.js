@@ -41,10 +41,10 @@ export const isMaintRow = (r) => isTaskRow(r) || isPackageRow(r) || isPackageRef
 
 // Next due is the first column (a level's roll-up runs on after its soonest next due) and sorts.
 export const TASK_COLUMNS = [
-  { id: "due", label: "Next due", width: 132, min: 112, sort: true, sortWords: ["soonest first", "latest first"],
+  { id: "due", label: "Next due", width: 162, min: 112, sort: true, sortWords: ["soonest first", "latest first"],
     title: "When it's next due, only when that's known: blank when there's no record to count from (overdue in red)" },
   { id: "interval", label: "Interval", width: 140, min: 112, title: "How often it's done, or what raises it" },
-  { id: "cost", label: "Cost each time", width: 120, min: 112, num: true, title: "What it costs each time it's done: typed on the task, or from its LSA" },
+  { id: "cost", label: "Cost each time", width: 140, min: 112, num: true, title: "What it costs each time it's done: typed on the task, or from its LSA" },
   { id: "trade", label: "Trade", width: 110, min: 90, title: "Who does it" },
   // Derryn, 22 Nov 2026: "There should be a 'packaged' column": the package it's in, a link to it.
   { id: "package", label: "Packaged", width: 170, min: 116, title: "The work package it's in (click to open it), or blank when it's in none" },
@@ -511,8 +511,8 @@ export function packageHomes(display, tasks = [], packages = []) {
 // A package's next visit (an ISO day), or null.
 export const nextVisit = (pkg) => (typeof pkg?.next_visit === "string" ? pkg.next_visit : pkg?.next_visit?.on || null);
 
-// What a package row says in the table's columns: how often, its next visit, what a visit costs
-// (its tasks' costs each time, added up), its trade, and how many tasks it holds.
+// What a package row says in the table's columns: how often, its next visit, what a visit costs (its
+// tasks' costs each time, its call-out and a shutdown's cost, added up), its trade, and how many tasks it holds.
 export function packageCell(r, col) {
   const p = r.ref.pkg;
   const tasks = r.ref.tasks || [];
@@ -521,10 +521,14 @@ export function packageCell(r, col) {
     case "due": return dueCell(packageNext(p));
     case "cost": {
       const priced = tasks.filter((t) => t.cost?.amount != null);
-      if (!priced.length) return { text: "", blank: "Not set", title: "None of its tasks has a cost each time yet" };
+      const own = [["its call-out", p.visit_cost], ["the shutdown", p.shutdown?.cost]].filter(([, v]) => v != null);
+      if (!priced.length && !own.length) return { text: "", blank: "Not set", title: "None of its tasks has a cost each time yet" };
       const sum = priced.reduce((n, t) => n + Number(t.cost.amount), 0);
+      const total = money(own.reduce((n, [, v]) => n + Number(v), sum));
       const part = priced.length < tasks.length ? ` (${priced.length} of its ${tasks.length} tasks priced)` : "";
-      return { text: money(sum), title: `${money(sum)} a visit if every task is on it: its tasks' costs each time added up${part}` };
+      const says = own.length ? `: ${[...(priced.length ? [`its tasks ${money(sum)}`] : []), ...own.map(([what, v]) => `${what} ${money(Number(v))}`)].join(", ")}`
+        : ": its tasks' costs each time added up";
+      return { text: total, title: `${total} a visit if every task is on it${says}${part}` };
     }
     case "trade": return { text: p.trade || "" };
     case "package": {
