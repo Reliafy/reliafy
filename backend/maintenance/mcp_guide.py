@@ -667,6 +667,7 @@ usually does a task or a package and how urgent it is, which each job raised fro
 open jobs not started too: ask first. people.hand_over gives somebody's jobs to another when they leave. The lead can be \
 {group_id}, one of the team's groups (people_data.team): anyone in it may take the job (people.take). None of these \
 are in the tool's action list.
+- A problem somebody reports: maintenance requests.make (words; on_id the position, item or location; priority). First request_data.already (on_id): it may be on an open work order. Answering one: requests.raise_job (its words, priority and photos go on the work order), requests.link (work_order_id, one that's open already) or requests.decline (reason, which whoever asked reads). request_data.list state 'new' is what waits; request_data.mine what became of the user's own. Decline or raise only when the user says so.
 - How long the asset was stopped: maintenance stops.add (work_order_id, started and ended, or hours and on). Ask \
 once; get.work_order's stops already has a linked failure report's. get.downtime adds an asset's up over a period.
 - How maintenance went: maintenance list.performance (since, until: days, default the last 12 months; position_id or \
