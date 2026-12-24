@@ -492,12 +492,14 @@ test("at 400 px the dialogs a sheet opens come up on top of it", async ({ page, 
     await sheet.getByRole("button", { name: "Close the details" }).click();
     await expect(sheet).toHaveCount(0);
   };
-  // A button in the sheet, or with `menu` a choice in its ⋯.
-  const check = async (button, label, { menu = false } = {}) => {
+  // A button in the sheet, or with `menu` a choice in its ⋯. `loaded`: words the dialog shows once its
+  // list is in, and it's its full height.
+  const check = async (button, label, { menu = false, loaded = "" } = {}) => {
     if (menu) await sheet.getByRole("button", { name: /^More/ }).click();
     await (menu ? page.getByRole("menuitem", { name: button }) : sheet.getByRole("button", { name: button })).click();
     const dialog = page.getByRole("dialog").or(page.getByRole("alertdialog")).last();
     await expect(dialog).toBeVisible();
+    if (loaded) await expect(dialog).toContainText(loaded);
     expect(await onTop(dialog), `${label}: on top of the sheet`).toBe(true);
     await shot(page, `sheet-dialog-${label}-400`);
     await page.keyboard.press("Escape");
@@ -514,7 +516,9 @@ test("at 400 px the dialogs a sheet opens come up on top of it", async ({ page, 
   await sheet.getByRole("radiogroup", { name: "Why run to failure?" }).getByRole("radio", { name: "Failures are random" }).click();
   await expect(sheet.locator(".pnl-status")).toContainText("Run to failure");
   expect((await overflow(page)).side).toBe(0);
-  await check("Link evidence…", "link-evidence");
+  // "Saved the decision." is still showing: the dialog goes over it too, so its buttons are clear.
+  await expect(page.locator(".toast-screen")).toContainText("Saved the decision.");
+  await check("Link evidence…", "link-evidence", { loaded: "On this position" });
   await expect(sheet.getByRole("button", { name: /^Delete this/ })).toHaveCount(0); // not fixed under a thumb
   await check(/^Delete this failure mode/, "delete", { menu: true });
   // A functional failure: Link to a cause… (the link picker, a sheet itself on a phone).

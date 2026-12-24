@@ -557,6 +557,8 @@ test("a task's labour, spare and tools are filled in from its details on the RCM
   await part.getByLabel("Cost each").fill("180");
   await part.getByRole("button", { name: "Add", exact: true }).click();
   await expect(needs.getByText("$180 each", { exact: true })).toBeVisible();
+  // Kept before the saves are refused below, so the one refused is the tool's.
+  await expect.poll(async () => (await onTask()).resources.spares.filter((x) => x.part_id).length, { timeout: 20_000 }).toBe(1);
   await needs.getByRole("button", { name: /^Tools, permits and method/ }).click();
   await needs.getByRole("button", { name: "+ Add a tool" }).click();
   await needs.getByLabel("Tool, line 1").fill("pH meter");

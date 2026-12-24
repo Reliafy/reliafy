@@ -257,9 +257,9 @@
   --z-drawer: 70;
   --z-sheet: 90;
   --z-sheet-menu: 95;
+  --z-toast: 98;
   --z-overlay: 100;
   --z-overlay-menu: 200;
-  --z-toast: 900;
   --z-fullscreen: 1000;
   --z-top: 1100;
   --control-sm: 28px;
