@@ -1,22 +1,36 @@
 import { useEffect, useMemo, useState } from "react";
+import { Link } from "react-router-dom";
 import { declineRequest, getAlreadyReported, linkRequest, listMaintenanceWorkOrders, raiseRequestJob } from "../api.js";
+import { approvalPath, requestLine } from "../approvals.js";
 import { peopleToSend } from "../maintenancePeople.js";
-import { jobChoices, jobFrom } from "../maintenanceRequests.js";
+import { insteadText, jobChoices, jobFrom, jobWaiting } from "../maintenanceRequests.js";
 import { LONG_TEXT, tooLong } from "../maintenanceText.js";
 import { Field } from "./MaintenanceParts.jsx";
 import { PeopleField, PriorityField, usePeople } from "./PeopleParts.jsx";
 import { usePlaces } from "./ReportProblem.jsx";
 import Select from "./Select.jsx";
+import Callout from "./ui/Callout.jsx";
 import { TextArea, TextInput } from "./ui/Controls.jsx";
 import { DateInput } from "./ui/DateTimeInput.jsx";
 import FormModal from "./ui/FormModal.jsx";
 
 // The three answers to a request, each its own dialog: raise a job for it, add it to a job that's open already, or
-// decline it. `how`: which ("raise", "link", "decline"); null for none. onDone(said, job) once it's saved.
-export default function RequestAnswer({ how, request, onClose, onDone }) {
+// decline it. `how`: which ("raise", "link", "decline"); null for none. `job`: the id of the one already picked to add
+// it to. onDone(said, job) once it's saved.
+export default function RequestAnswer({ how, request, job, onClose, onDone }) {
   if (!how) return null;
   const Dialog = { raise: RaiseJob, link: AddToJob, decline: Decline }[how];
-  return <Dialog key={request.id} request={request} onClose={onClose} onDone={onDone} />;
+  return <Dialog key={request.id} request={request} picked={job} onClose={onClose} onDone={onDone} />;
+}
+
+// Before another answer: that a job raised from the request waits for approval already, and what becomes of it.
+function JobWaits({ request, how }) {
+  const waits = jobWaiting(request);
+  return waits && (
+    <Callout tone="warning" role={null} title="A job for this is waiting for approval already">
+      <p className="m-0"><Link className="link" to={approvalPath(waits.id)}>{requestLine(waits)}</Link>. {insteadText(how)}</p>
+    </Callout>
+  );
 }
 
 function RaiseJob({ request, onClose, onDone }) {
@@ -39,7 +53,7 @@ function RaiseJob({ request, onClose, onDone }) {
     <FormModal title={`Raise a job from request #${request.number}`} submitLabel="Raise the job" pendingLabel="Raising…" onClose={onClose}
                canSubmit={!!title.trim() && !tooLong(title) && !!on}
                missing={!title.trim() ? "Say what needs doing." : !on ? "Choose the asset or place the job is on." : null}
-               note={`What was written${photos ? ` and the ${photos === 1 ? "photo" : `${photos} photos`}` : ""} go onto the job.`}
+               note={`What was written${photos ? ` and the ${photos === 1 ? "photo" : `${photos} photos`} go` : " goes"} onto the job.`}
                onSubmit={async () => {
                  const given = peopleToSend(people);
                  const job = await raiseRequestJob(request.id, { title: title.trim(), on_id: on, priority, ...(due ? { due } : {}), ...(given.length ? { people: given } : {}) });
@@ -55,9 +69,9 @@ function RaiseJob({ request, onClose, onDone }) {
 }
 
 // Reported already: the open jobs on the same asset first, then every other open one.
-function AddToJob({ request, onClose, onDone }) {
+function AddToJob({ request, picked, onClose, onDone }) {
   const [jobs, setJobs] = useState(null);
-  const [job, setJob] = useState("");
+  const [job, setJob] = useState(picked || "");
   useEffect(() => {
     let live = true;
     const here = request.on ? getAlreadyReported(request.on.id).then((d) => d.jobs).catch(() => []) : Promise.resolve([]);
@@ -68,11 +82,12 @@ function AddToJob({ request, onClose, onDone }) {
   return (
     <FormModal title={`Add request #${request.number} to an open job`} submitLabel="Add to the job" onClose={onClose} canSubmit={!!job}
                missing={job ? null : jobs && !jobs.length ? "There are no open jobs. Raise one instead." : "Choose the job."}
-               note={`What was written${request.photos.length ? " and the photos" : ""} go onto the job.`}
+               note={`What was written${request.photos.length ? " and the photos go" : " goes"} onto the job.`}
                onSubmit={async () => {
                  const w = await linkRequest(request.id, job);
                  onDone(`Request #${request.number} added to job #${w.number}.`, w);
                }}>
+      <JobWaits request={request} how="link" />
       <Field label="Which job?">
         <Select value={job} onChange={setJob} searchable disabled={!jobs?.length}
                 options={[{ value: "", label: !jobs ? "Loading…" : jobs.length ? "Choose a job…" : "No open jobs" }, ...(jobs || [])]} />
@@ -90,6 +105,7 @@ function Decline({ request, onClose, onDone }) {
                  await declineRequest(request.id, reason.trim());
                  onDone(`Request #${request.number} declined.`, null);
                }}>
+      <JobWaits request={request} how="decline" />
       <Field label="Why?" text={reason} max={LONG_TEXT} help={`${request.by_name || "Whoever reported it"} will read this.`}>
         <TextArea autoFocus rows={3} value={reason} onChange={(e) => setReason(e.target.value)} />
       </Field>

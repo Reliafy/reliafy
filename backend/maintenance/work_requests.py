@@ -28,6 +28,7 @@ import hashlib
 from typing import Any
 
 from backend.maintenance import captures as _captures
+from backend.maintenance.approvals.people import is_team
 from backend.maintenance.assigned import PRIORITIES, priority_of
 from backend.maintenance.captures import Captures, _plus, unusable_id
 from backend.maintenance.core.dates_costs import _day, date_text
@@ -255,7 +256,9 @@ class RequestOps:
         due = _day(due, "due date") if due else None
         given = None if people is None else self._people_given(people)
 
-        def write(_approval) -> dict:
+        def write(approval) -> dict:
+            if approval is None:  # no rule holds this one, but one raised another way may be waiting
+                self._no_job_waits(node)
             return self._raise(node, subject, title, pieces, urgency, due, given)
 
         self.try_before_asking("raise_job", lambda copy: copy._raise(node, subject, title, pieces, urgency, due, given))
@@ -267,6 +270,20 @@ class RequestOps:
             where: [subject["id"]], "still": {"answers": node.get("answers") or 0},
             "says": [f"Raise a job on {subject['name']} from request {node['number']}: “{title}”"]},
             change, {"id": node["id"], "name": title}, write)
+
+    def jobs_waiting(self, request_ids) -> dict[str, dict]:
+        """The jobs raised from these requests that wait for approval, so aren't open yet: by request, what each waits
+        for (the approval's row). Not one made already and approved after."""
+        ids = set(request_ids)
+        waiting = [r for r in self._waiting_requests() if r["kind"] == "raise_job" and r["subject"]["id"] in ids and not r["after"]]
+        return {r["subject"]["id"]: self._request_row(r) for r in waiting} if is_team(self.org) else {}
+
+    def _no_job_waits(self, node: dict) -> None:
+        """Refused while a job raised from this request waits for approval."""
+        waits = self.jobs_waiting([node["id"]]).get(node["id"])
+        if waits and waits["id"] != self.sending_again:
+            raise Changed(f"A job for this request is waiting for approval already, sent by {waits['asked_by']['name']}. "
+                          "Withdraw that request for approval first.")
 
     def _raise(self, asked: dict, subject: dict, title: str, pieces: list[str], priority: str | None, due: str | None,
                people: list[dict] | None) -> dict:
@@ -588,7 +605,9 @@ class Requests:
 
     def _rows(self, nodes: list[dict]) -> list[dict]:
         said = self.captures.files.contents([n["id"] for n in nodes if not n.get("expired")], self.m.org)
-        return [self._row(n, str((said.get(n["id"]) or {}).get("notes") or "")) for n in nodes]
+        waiting = self.m.jobs_waiting(n["id"] for n in nodes)
+        return [{**self._row(n, str((said.get(n["id"]) or {}).get("notes") or "")), "approval": waiting.get(n["id"])}
+                for n in nodes]
 
     def mine(self) -> list[dict]:
         """What became of what the reader reported, for My work: all that wait, those on a job that's open, and the

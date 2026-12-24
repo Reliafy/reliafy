@@ -12,8 +12,10 @@ import pytest
 from PIL import Image
 
 from backend.maintenance import captures, photos
+from backend.maintenance.approvals import gate
+from backend.maintenance.core.errors import Changed
 from backend.maintenance.work_requests import Requests
-from backend.tests.approvals_support import Crew, sent
+from backend.tests.approvals_support import Crew, asking, sent
 
 SAID = "Seal weeping\nWorse when it's hot"
 
@@ -61,6 +63,65 @@ def test_a_job_held_for_approval_is_nowhere_until_it_is_approved(crew, ask, aske
     assert entry["id"] == sheet["id"] == mine["id"] == ask("sam").get(id)["answer"]["work_order"]["id"]
     assert (sheet["day"], sheet["priority"], sheet["within"], sheet["subject"]["name"]) == (
         "2027-01-06", "high", [], "Feed pump")
+    crew.same_after_rebuild()
+
+
+def test_while_its_job_waits_a_request_has_no_second_one_whatever_it_is_on(crew, ask, asked):
+    pump, id = asked
+    m = crew.on("alex")
+    fan, motor = (m.create_position(name)["id"] for name in ("Fan", "Motor"))
+    other = ask("sam").make(uuid.uuid4().hex, "Loose guard", pump, "low", "Sam")["id"]
+    crew.rule("raise_job", [(["eli", "dana"], 1)], when={"at": [pump]})
+    held = sent(lambda: ask("alex").raise_job(id))
+    jobs = lambda: [w["title"] for w in crew.store.nodes("team:plant", "WorkOrder")]  # noqa: E731
+
+    # Pressed again, by anybody: told what waits, and sending it as well is refused.
+    with pytest.raises(gate.Held) as asked_again:
+        ask("sam").raise_job(id)
+    assert asked_again.value.answer["waiting"]["id"] == held["id"]
+    with asking("Mine too"), pytest.raises(Changed, match="already waiting for approval, sent by Alex. Withdraw that"):
+        ask("sam").raise_job(id)
+    # On an asset the rule leaves out it needs no approval, and still isn't a way to have two on the go.
+    with pytest.raises(Changed, match="waiting for approval already, sent by Alex. Withdraw that request for approval first"):
+        ask("sam").raise_job(id, on_id=fan)
+    assert jobs() == [] and ask("sam").get(id)["answer"] is None
+    # The list says which of them has one waiting.
+    rows = {r["id"]: r["approval"] for r in ask("sam").list()["requests"]}
+    assert rows[other] is None and (rows[id]["id"], rows[id]["asked_by"]["name"]) == (held["id"], "Alex")
+    assert rows[id] == ask("sam").get(id)["approval"]
+
+    # Withdrawn, another can be raised; and only that one is.
+    crew.on("alex").withdraw_approval(held["id"], "Wrong asset")
+    assert ask("sam").list()["requests"][0]["approval"] is None
+    assert ask("sam").raise_job(id, on_id=motor)["already_raised"] is False and len(jobs()) == 1
+    crew.same_after_rebuild()
+
+
+def test_sent_again_while_it_waits_and_done_now_to_be_approved_after(crew, ask, asked):
+    pump, id = asked
+    crew.rule("raise_job", [(["eli", "dana"], 1)], after=True)
+    held = sent(lambda: ask("alex").raise_job(id))
+    again = crew.on("alex").ask_approval_again(held["id"], "By Friday")
+    assert ask("sam").list()["requests"][0]["approval"]["id"] == again["id"]
+    crew.on("alex").withdraw_approval(again["id"])
+    with asking("The pit is filling", now=True):
+        job = ask("alex").raise_job(id)
+    # It's raised: what waits is only its approval, and pressed again it's the same job.
+    assert ask("sam").list()["requests"][0]["approval"] is None
+    assert ask("sam").raise_job(id)["id"] == job["id"] and len(crew.store.nodes("team:plant", "WorkOrder")) == 1
+    crew.same_after_rebuild()
+
+
+@pytest.mark.parametrize("answer", ["link", "decline"])
+def test_answered_another_way_while_its_job_waits_that_job_is_never_raised(crew, ask, asked, answer):
+    pump, id = asked
+    open_already = crew.on("alex").open_work_order(pump, "Replace the seal")["id"]
+    crew.rule("raise_job", [(["eli", "dana"], 1)])
+    held = sent(lambda: ask("alex").raise_job(id))
+    ask("sam").link(id, open_already) if answer == "link" else ask("sam").decline(id, "Known")
+    done = crew.on("eli").answer_approval(held["id"], "approve")
+    assert done["done"] is False and ("on job #1 already" if answer == "link" else "declined this") in done["why_not_done"]
+    assert [w["id"] for w in crew.store.nodes("team:plant", "WorkOrder")] == [open_already]
     crew.same_after_rebuild()
 
 

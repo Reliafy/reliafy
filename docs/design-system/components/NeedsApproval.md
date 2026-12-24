@@ -33,7 +33,9 @@ Once it has been sent, `asOneSave` throws `SentForApproval`, so "Saved" isn't sa
 
 ## ApprovalLine
 
-`<ApprovalLine about={task.id} at={task} />`, at the top of a task, a package or a job: what waits (an info `Callout`, linked to the request), then how the latest request ended ("Approved by Eli Fox, 4 Jan 2027: …"), with the earlier ones a press away. It draws nothing for a record nobody was ever asked about, and reads nothing for a team with no approvals.
+`<ApprovalLine about={task.id} at={task} />`, at the top of a task, a package, a job or a request: what waits (an info `Callout`, linked to the request), then how the latest request ended ("Approved by Eli Fox, 4 Jan 2027: …"), with the earlier ones a press away. It draws nothing for a record nobody was ever asked about, and reads nothing for a team with no approvals. It has `space-3` above and below, as a `Callout` has, and in a pane the pane's own gap.
+
+Where only one such change can ever be made (a request's job), its button is greyed while one waits, with a `Reason`, and any other answer's dialog says first what waits and what becomes of it.
 
 ## Don't
 

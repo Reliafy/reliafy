@@ -46,7 +46,7 @@ export function jobStep(job, fmt) {
 // `text` follows it: "Job #12" + "planned for 4 Jan 2027". Work orders off, or marked done with no job: `text` alone.
 export function outcome(r, fmt) {
   const a = r.answer;
-  if (r.state === "new") return { text: "", job: null, tone: "accent", label: "Waiting" };
+  if (r.state === "new") return { text: jobWaiting(r) ? "job waiting for approval" : "", job: null, tone: "accent", label: "Waiting" };
   if (r.state === "declined") return { text: a?.reason || "", job: null, tone: "neutral", label: "Declined" };
   const job = a?.work_order || null;
   if (!job) {
@@ -160,14 +160,22 @@ export function jobChoices(near, all, name = "") {
   ];
 }
 
-// What can be done with a request now: {raise, link, decline, reopen}. `canEdit`, `workOrders` (the module's on). An
-// answer holds until it's opened again; one whose job was cancelled can be answered another way at once.
+// An answer holds until it's opened again; one whose job was cancelled can be answered another way at once.
+const holds = (a) => !!a && a.work_order?.status !== "cancelled";
+
+// What can be done with a request now: {raise, link, decline, reopen}. `canEdit`, `workOrders` (the module's on).
 export function answersFor(r, { canEdit, workOrders }) {
   if (!canEdit || r.expired) return {};
-  const a = r.answer;
-  const holds = !!a && a.work_order?.status !== "cancelled";
+  const answered = holds(r.answer);
   return {
-    raise: !holds && workOrders, link: !holds && workOrders, decline: !holds,
-    reopen: holds ? a.kind !== "raised" : r.state !== "new",
+    raise: !answered && workOrders, link: !answered && workOrders, decline: !answered,
+    reopen: answered ? r.answer.kind !== "raised" : r.state !== "new",
   };
 }
+
+// The request for approval that a job raised from this one waits for (approvals.js's rows), or null: one that's made
+// already and approved after isn't waited for. While there is one, no second job is raised (JOB_WAITS says why), and
+// either other answer means that one never will be (insteadText).
+export const jobWaiting = (r) => (r.approval?.status === "waiting" && !r.approval.after && !holds(r.answer) ? r.approval : null);
+export const JOB_WAITS = "Its job is waiting for approval";
+export const insteadText = (how) => `${how === "link" ? "Add this to an open job" : "Decline this"} and the one waiting won't be raised, even if it's approved.`;

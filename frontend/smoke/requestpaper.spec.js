@@ -7,6 +7,13 @@ import { asks, day, healthy, sendIt, sideways, team } from "./team.js";
 const SHOTS = process.env.SMOKE_SHOTS_DIR || "";
 const PNG = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADElEQVR4nGP4z8AAAAMBAQDJ/pLvAAAAAElFTkSuQmCC", "base64");
 
+// What a request waits for stands clear of the lines above it and below it.
+async function spaced(page) {
+  const [above, notice, below] = await Promise.all([".page-header", ".appr-line", ".maint-record > .pnl-sec"].map((s) => page.locator(s).first().boundingBox()));
+  expect(notice.y - above.y - above.height).toBeGreaterThanOrEqual(12);
+  expect(below.y - notice.y - notice.height).toBeGreaterThanOrEqual(12);
+}
+
 for (const width of [1280, 400]) {
   test(`a reported problem's job, held, planned, printed, copied and linked, at ${width} px`, async ({ page, request, problems }) => {
     const shot = async (name) => {
@@ -30,6 +37,7 @@ for (const width of [1280, 400]) {
       await expect(asks(page)).toBeVisible();
       await sendIt(page);
       await expect(page.getByText("New", { exact: true })).toBeVisible();
+      await spaced(page);
       await shot("held");
       expect((await t.send("get", "/work-orders")).work_orders).toEqual([]);
       await t.approve();

@@ -21,7 +21,7 @@ import { PageTitle } from "../components/usePageTitle.js";
 import { useWorkManagementOn } from "../ConfigProvider.jsx";
 import { arrivingText, keepText, takenText } from "../fieldReports.js";
 import { workOrderPath } from "../maintenanceOrders.js";
-import { REQUESTS_PATH, answeredText, answersFor, goesNotice, jobStep, outcome, requestPath, requestState } from "../maintenanceRequests.js";
+import { JOB_WAITS, REQUESTS_PATH, answeredText, answersFor, goesNotice, jobStep, jobWaiting, outcome, requestPath, requestState } from "../maintenanceRequests.js";
 import { subjectPath } from "../maintenanceSubjects.js";
 import { REQUESTS_LABEL } from "../navigation.js";
 import { requestsChanged } from "../useRequestCount.js";
@@ -41,6 +41,7 @@ export default function MaintenanceRequest() {
   const [failed, setFailed] = useState(null);
   const [busy, setBusy] = useState(false);
   const [how, setHow] = useState(null);
+  const [picked, setPicked] = useState(null); // the open job to add it to, picked before the dialog
   const [said, setSaid] = useState(null);
 
   const load = useCallback(() => {
@@ -81,6 +82,7 @@ export default function MaintenanceRequest() {
   };
   // Everything somebody could do with it, greyed for a person who may only read.
   const can = answersFor(r, { canEdit: true, workOrders });
+  const waits = can.raise && jobWaiting(r); // one job from it at a time
   const keep = () => act(() => keepFieldReport(r.id, !r.keep), r.keep ? "It goes on its day again." : "Kept until you say otherwise.");
   const goes = goesNotice(r, { today: today(), fmt: fmtDate, workOrders });
   const markDone = () => act(() => setFieldReportStatus(r.id, "done"), "Marked done.");
@@ -100,15 +102,15 @@ export default function MaintenanceRequest() {
           <>
             {can.reopen && <Button variant="secondary" disabled={off} onClick={() => act(() => reopenRequest(r.id), "Back with the new ones.")}>Open again</Button>}
             {can.decline && <Button variant="secondary" disabled={off} onClick={() => setHow("decline")}>Decline…</Button>}
-            {can.link && <Button variant="secondary" disabled={off} onClick={() => setHow("link")}>Add to an open job…</Button>}
+            {can.link && <Button variant="secondary" disabled={off} onClick={() => { setPicked(null); setHow("link"); }}>Add to an open job…</Button>}
           </>
         )}
-        primary={can.raise ? <Button disabled={off} onClick={() => setHow("raise")}>Raise a job…</Button>
+        primary={can.raise ? <Button disabled={off || !!waits} reason={waits && JOB_WAITS} onClick={() => setHow("raise")}>Raise a job…</Button>
           : can.decline && r.status !== "done" ? <Button disabled={off} onClick={markDone}>Mark it done</Button> : null}
         menu={r.expired || (viewOnly && cantKeep) ? null : (
           <>
             {!viewOnly && can.raise && !r.answer && r.status !== "done" && (
-              <button className="ovm-item" onClick={markDone}>Mark it done</button>
+              <button className="ovm-item" disabled={!!waits} onClick={markDone}>Mark it done{waits && <span className="ovm-why">{JOB_WAITS}</span>}</button>
             )}
             {!cantKeep && <button className="ovm-item" onClick={keep}>{r.keep ? "Stop keeping it" : "Keep it"}</button>}
             {!cantKeep && <button className="ovm-item danger" onClick={remove}>Delete what it says…</button>}
@@ -148,9 +150,12 @@ export default function MaintenanceRequest() {
           </div>
         </Panel.Section>
         {r.on && !r.on.retired && can.decline && <OpenThere request={r} canLink={can.link && !viewOnly} busy={busy}
-          onLink={(job) => act(() => linkRequest(r.id, job.id), (w) => `Request #${r.number} added to job #${w.number}.`)} />}
+          onLink={(job) => {
+            if (waits) { setPicked(job.id); setHow("link"); } // said first, in its dialog
+            else act(() => linkRequest(r.id, job.id), (w) => `Request #${r.number} added to job #${w.number}.`);
+          }} />}
       </Panel>
-      <RequestAnswer how={how} request={r} onClose={() => setHow(null)} onDone={answered} />
+      <RequestAnswer how={how} request={r} job={picked} onClose={() => setHow(null)} onDone={answered} />
       {said && <Toast key={said.at} message={said.text} onClose={() => setSaid(null)}
                       action={said.job && workOrders ? { label: "Open the job", onSelect: () => navigate(workOrderPath(said.job.id)) } : null} />}
     </div>

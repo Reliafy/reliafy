@@ -56,7 +56,9 @@ the menu is how many are new. Open one to read it and see its photos, or use its
 - **Decline…** asks why. Whoever reported it reads your reason.
 
 If a rule holds new jobs for approval, a job raised from a request waits like any
-other. Declining never waits.
+other, and no second one can be raised meanwhile. The request says who it waits for.
+Declining never waits, and nor does adding it to an open job: do either and the job
+that was waiting isn't raised, even if it's approved.
 
 Answered by mistake? **Open again** puts it back with the new ones. If its job is
 cancelled, the request can be answered another way.

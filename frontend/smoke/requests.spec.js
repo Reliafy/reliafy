@@ -7,6 +7,7 @@ import { test, expect, open, expectHealthy, postOk } from "./health.js";
 import { choose } from "./select.js";
 import { asks, day, healthy, sendIt, sideways, team } from "./team.js";
 
+const SHOTS = process.env.SMOKE_SHOTS_DIR || "";
 const M = "/api/maintenance";
 const PHONE = { width: 400, height: 860 }, DESK = { width: 1280, height: 900 };
 // A one pixel image, for a photo.
@@ -168,6 +169,70 @@ test("a rule on new jobs holds one raised from a request", async ({ page, reques
   await healthy(page, problems, "a request whose job was approved");
   await t.gone();
 });
+
+for (const [width, size] of [[1280, DESK], [400, PHONE]]) {
+  test(`while a request's job waits for approval no second one is raised, and any other answer says so, at ${width} px`, async ({ page, request, problems }) => {
+    const shot = async (name) => {
+      expect(await sideways(page), `${name} scrolls sideways`).toBeLessThanOrEqual(0);
+      if (SHOTS) await page.screenshot({ path: `${SHOTS}/requestheld-${name}-${width}.png`, fullPage: true });
+    };
+    const t = await team(page, request, ["raise_job"]);
+    const job = await t.send("post", "/work-orders", { position_id: t.position.id, title: "Replace the seal", due: day(3) });
+    const made = await t.send("post", "/requests", { key: `smoke-${width}-${Date.now()}`, words: "Seal leaking", on_id: t.position.id });
+    await page.setViewportSize(size);
+    await open(page, `/maintenance/inbox/${made.id}`);
+    await page.getByRole("button", { name: "Raise a job…" }).click();
+    await page.getByRole("dialog").getByRole("button", { name: "Raise the job" }).click();
+    await sendIt(page);
+
+    // Raising another is greyed, and says why; so is marking it done.
+    await expect(page.getByRole("button", { name: "Raise a job…" })).toBeDisabled();
+    await expect(page.getByRole("button", { name: "Raise a job…" })).toHaveAccessibleDescription("Its job is waiting for approval");
+    await page.getByRole("button", { name: "More actions" }).click();
+    await expect(page.getByRole("button", { name: /^Mark it done/ })).toBeDisabled();
+    await shot("menu");
+    await page.keyboard.press("Escape");
+
+    // The other two answers say what's waiting first. So does the short way onto a job that's open.
+    const waiting = "A job for this is waiting for approval already";
+    const no = page.getByRole("dialog", { name: `Decline request #${made.number}` });
+    await page.getByRole("button", { name: "Decline…" }).click();
+    await expect(no).toContainText(waiting);
+    await expect(no.getByRole("link", { name: /^Waiting for .+, sent .+ by .+/ })).toBeVisible();
+    await expect(no).toContainText("Decline this and the one waiting won't be raised, even if it's approved.");
+    await shot("decline");
+    await no.getByRole("button", { name: "Cancel" }).click();
+    const add = page.getByRole("dialog", { name: `Add request #${made.number} to an open job` });
+    await page.getByRole("button", { name: "Add to an open job…" }).click();
+    await expect(add).toContainText(waiting);
+    await expect(add.getByRole("button", { name: "Add to the job" })).toBeDisabled();
+    await add.getByRole("button", { name: "Cancel" }).click();
+    await page.getByRole("button", { name: `Add to job #${job.number}` }).click();
+    await expect(add).toContainText(waiting);
+    await expect(add.getByRole("combobox", { name: "Which job?" })).toContainText("Replace the seal");
+    await shot("add");
+    await add.getByRole("button", { name: "Cancel" }).click();
+
+    // The list says it, and so does its row's menu.
+    await open(page, "/maintenance/inbox");
+    const row = page.getByRole("row", { name: /Seal leaking/ });
+    await expect(row).toContainText("job waiting for approval");
+    await row.getByRole("button", { name: /^Actions for/ }).click();
+    await expect(page.getByRole("menuitem", { name: /^Raise a job…/ })).toBeDisabled();
+    await shot("list");
+    await page.getByRole("menuitem", { name: "Add to an open job…" }).click();
+    await expect(add).toContainText(waiting);
+    await choose(add.getByRole("combobox", { name: "Which job?" }), job.id);
+    await add.getByRole("button", { name: "Add to the job" }).click();
+    await expect(page.getByText(`Request #${made.number} added to job #${job.number}.`)).toBeVisible();
+
+    // Approved after that, it raises nothing.
+    await t.approve();
+    expect((await t.send("get", "/work-orders")).work_orders.map((w) => w.id)).toEqual([job.id]);
+    await healthy(page, problems, "requests, one with a job waiting");
+    await t.gone();
+  });
+}
 
 test("somebody who may only view reports a problem, and is offered nothing else", async ({ page, request, problems }) => {
   const pump = await postOk(request, `${M}/positions`, { name: `Pump v${Date.now()}` });

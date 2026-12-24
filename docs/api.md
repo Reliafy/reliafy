@@ -1486,12 +1486,12 @@ Each is an action of the maintenance tool, `POST /api/v1/maintenance/requests.ma
 | Action | Does |
 |---|---|
 | `requests.make` | Reports a problem: `words`, what's wrong; optionally `on_id` (a position, an item or a location), `priority` and `key` (8 to 100 characters you make up: sent again, it answers the same request). |
-| `requests.raise_job` | Raises the corrective job it asks for. Left out, `title`, `notes`, `on_id` and `priority` are as the request says; `due` and `people` are yours to give. Its photos go on the job. One request has one job: asked again, that job comes back with `already_raised`. An approval rule may hold it. |
+| `requests.raise_job` | Raises the corrective job it asks for. Left out, `title`, `notes`, `on_id` and `priority` are as the request says; `due` and `people` are yours to give. Its photos go on the job. One request has one job: asked again, that job comes back with `already_raised`. An approval rule may hold it; while it waits, asking again is refused, whatever it's on. |
 | `requests.link` | It's about a job that's open already (`work_order_id`): what it says is added to the job's notes, with its photos. |
 | `requests.decline` | Says no, with a `reason` that whoever made it reads. |
 | `requests.reopen` | Puts it back with the new ones: declined, added to the wrong job, or its job was cancelled. |
 | `request_data.list` | Requests with `counts` of each state: `state`, `on_id`, `limit`. One nobody has answered has `deletes_soon_on`, the day its words and photos are deleted, from 14 days before (null until then, and while it's kept); `deletes_soon` is how many (`count`) and the first day (`first_on`). |
-| `request_data.get` | One request: all it says, its photos and what became of it. |
+| `request_data.get` | One request: all it says, its photos and what became of it. While its job waits for approval, here and in the list, `approval` is what it waits for (`id`, `waiting_for`, `asked_by`, `on`); linked or declined meanwhile, that job isn't raised even if it's approved. |
 | `request_data.already` | What's open on an asset or place already (`on_id`): its jobs, and the requests waiting. |
 | `request_data.mine` | What you reported, and what became of each. |
 

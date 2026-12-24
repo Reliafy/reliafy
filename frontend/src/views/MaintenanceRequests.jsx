@@ -17,7 +17,7 @@ import Toast from "../components/ui/Toast.jsx";
 import { useWorkManagementOn } from "../ConfigProvider.jsx";
 import { contentsText } from "../fieldReports.js";
 import { workOrderPath } from "../maintenanceOrders.js";
-import { STATE_FILTER, answersFor, countsLine, goesText, outcome, requestMatches, requestPath, soonText } from "../maintenanceRequests.js";
+import { JOB_WAITS, STATE_FILTER, answersFor, countsLine, goesText, jobWaiting, outcome, requestMatches, requestPath, soonText } from "../maintenanceRequests.js";
 import { REQUESTS_LABEL } from "../navigation.js";
 import { requestsChanged } from "../useRequestCount.js";
 import "./Maintenance.css";
@@ -60,7 +60,7 @@ export default function MaintenanceRequests() {
   const actions = (r) => {
     const can = answersFor(r, { canEdit: !viewOnly, workOrders });
     const ask = (how) => () => setAnswering({ how, request: r });
-    return [can.raise && { id: "raise", label: "Raise a job…", onSelect: ask("raise") }, can.link && { id: "link", label: "Add to an open job…", onSelect: ask("link") },
+    return [can.raise && { id: "raise", label: "Raise a job…", onSelect: ask("raise"), ...(jobWaiting(r) ? { disabled: true, reason: JOB_WAITS } : {}) }, can.link && { id: "link", label: "Add to an open job…", onSelect: ask("link") },
       can.decline && { id: "decline", label: "Decline…", onSelect: ask("decline") }].filter(Boolean);
   };
   return (

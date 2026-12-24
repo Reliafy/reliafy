@@ -963,6 +963,10 @@ it was sent. New events add how urgent it is and what became of it to the
 - `request.raised` is written just before its job's `work_order.opened`, with
   the job's id. A claim whose job never opened, or was cancelled, doesn't
   stand: the request can be answered again.
+- A job that waits for approval has no event of its own yet: the request for
+  approval is about the `Capture`. While one waits, no second is raised from
+  the same request, whatever it's on; linked or declined meanwhile, the
+  approved job isn't raised (its approval says why).
 - What it says is copied onto the job as it's raised (into the notes; the
   photos by `photo.linked`), so the report's content can go on its day.
 - **The one thing somebody who may only view can write.** `Access.report` lets

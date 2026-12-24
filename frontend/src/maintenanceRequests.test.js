@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {
-  answeredText, answersFor, anyAlready, countsLine, goesNotice, goesText, jobChoices, jobFrom, jobStep, mayStart, outcome, reportMissing, requestMatches, requestPath,
+  answeredText, answersFor, anyAlready, countsLine, goesNotice, goesText, insteadText, jobChoices, jobFrom, jobStep, jobWaiting, mayStart, outcome, reportMissing, requestMatches, requestPath,
   sentText, soonText, withPhotos, workHere,
 } from "./maintenanceRequests.js";
 
@@ -58,6 +58,19 @@ test("what can be done with one: any answer while it waits, or once its job is c
   assert.deepEqual(can(asked(), { workOrders: false }), ["decline"]);
   assert.deepEqual(can(asked(), { canEdit: false }), []);
   assert.deepEqual(can(asked({ expired: true })), []);
+});
+
+test("a job that waits for approval is said while the request has no other answer", () => {
+  const approval = { id: "a1", status: "waiting", after: false };
+  assert.equal(jobWaiting(asked({ approval })), approval);
+  assert.equal(outcome(asked({ approval }), day).text, "job waiting for approval");
+  assert.equal(jobWaiting(raised(job({ status: "cancelled" }), { approval })), approval);
+  for (const r of [asked(), asked({ approval: null }), asked({ approval: { ...approval, status: "approved" } }),
+    asked({ approval: { ...approval, after: true } }), raised(job(), { approval }), asked({ state: "declined", answer: { kind: "declined" }, approval })]) {
+    assert.equal(jobWaiting(r), null);
+  }
+  assert.equal(insteadText("decline"), "Decline this and the one waiting won't be raised, even if it's approved.");
+  assert.equal(insteadText("link"), "Add this to an open job and the one waiting won't be raised, even if it's approved.");
 });
 
 test("the day a request's words go is said once the server says it's near, and not before", () => {
