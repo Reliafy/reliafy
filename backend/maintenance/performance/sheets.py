@@ -32,15 +32,15 @@ def write(m, start=None, end=None, position_id=None, location_id=None) -> tuple[
     first, last, scope = read["start"], read["end"], report._scope(m, position_id, location_id)
     out = tempfile.SpooledTemporaryFile(max_size=SPILL)
     with m._read_in_bulk(), XlsxWriter(out) as book:
+        f = Facts(m, first, last, scope)
+        rows = Rows(f)
         book.sheet("Summary", ["Figure", "Part", "Amount", "Unit", "In words"], _figures(read), [30, 42, 14, 10, 110])
         book.sheet("By month", ["Figure", "Part", *(x["label"] for x in read["months"])], _months(read),
                    [30, 42, *[12] * len(read["months"])])
         book.sheet("By asset", ["Asset or place", "Where", "Visits due", "On time", "Overdue now", "Planned work",
-                                "Unplanned work", "Other work", "Repairs", "Repairs with hours", "Repair hours",
-                                "Unplanned downtime h", "Planned downtime h", "Labour", "Parts", "Other costs", "Total cost"],
-                   (_asset(x) for x in read["assets"]), [34, 44, *[14] * 15])
-        f = Facts(m, first, last, scope)
-        rows = Rows(f)
+                                "Not planned work", "Other work", "Repairs", "Repairs with hours", "Repair hours",
+                                "Downtime not planned, h", "Downtime planned, h", "Labour", "Parts", "Other costs", "Total cost"],
+                   (_asset(f, x) for x in read["assets"]), [34, 44, *[14] * 15])
         for figure, title in TITLES.items():
             own = OWN.get(figure, ())
             book.sheet(title, ["Date", "On", "Where", "Work order", "Title", "Type", *(h for h, _ in own),
@@ -58,7 +58,7 @@ def _figures(read: dict) -> Iterator[list[Any]]:
         yield [x["title"], "", None, None, x["answer"]]
         for p in x["parts"]:
             yield [x["title"], p["label"], p["value"], UNITS.get(key, {}).get(p["key"], ""), ""]
-        yield [x["title"], "How it's counted", None, None, " ".join([x["how"], *x["notes"]])]
+        yield [x["title"], "How it's counted", None, None, " ".join([x["how"], x["more"], *x["notes"]])]
         if x.get("ranking"):
             yield [x["title"], "Beside the failure ranking", x["ranking"]["hours"], "h", x["ranking"]["text"]]
 
@@ -70,8 +70,8 @@ def _months(read: dict) -> Iterator[list[Any]]:
                 yield [x["title"], p["label"], *(x["months"].get(k["key"], {}).get(p["key"], 0) for k in read["months"])]
 
 
-def _asset(x: dict) -> list[Any]:
-    return [x["name"], x["path"], x["visits"]["of"], x["visits"]["on_time"], x["overdue"], x["work"]["planned"],
+def _asset(f: Facts, x: dict) -> list[Any]:
+    return [x["name"], f.path(x["id"]), x["visits"]["of"], x["visits"]["on_time"], x["overdue"], x["work"]["planned"],
             x["work"]["unplanned"], x["work"]["other"], x["repair"]["repairs"], x["repair"]["with_hours"],
             x["repair"]["hours"], x["downtime"]["unplanned"], x["downtime"]["planned"], x["cost"]["labour"],
             x["cost"]["parts"], x["cost"]["other"], x["cost"]["total"]]
@@ -81,6 +81,6 @@ def _list(f: Facts, rows: Rows, figure: str) -> Iterator[list[Any]]:
     for r in sorted(report._once(rows.of(figure), None), key=lambda r: (r["date"], r["id"]), reverse=True):
         x = report.shown(f, r)
         w = x["work_order"] or {}
-        yield [x["date"], x["at"]["name"], x["at"]["path"], w.get("number"), w.get("title") or (x["plan"] or {}).get("name"),
+        yield [x["date"], x["at"]["name"], f.path(r["at"]), w.get("number"), w.get("title") or (x["plan"] or {}).get("name"),
                w.get("type"), *(x.get(k) for _, k in OWN.get(figure, ())), *(x["adds"].get(k) for k, _ in PARTS[figure]),
                x["text"]]

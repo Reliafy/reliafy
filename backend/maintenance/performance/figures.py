@@ -19,39 +19,44 @@ from backend.maintenance.performance.visits import JUDGED, Row
 ENOUGH = 5
 
 #: Each figure's title, and its parts in order: (key, label).
-TITLES = {"visits": "Done on time", "overdue": "Overdue now", "work": "Planned and unplanned work", "repair": "Repair time",
+TITLES = {"visits": "Done on time", "overdue": "Overdue now", "work": "Planned work", "repair": "Repair time",
           "downtime": "Downtime", "cost": "Cost", "put_off": "Put off and skipped", "parts": "Parts used"}
 PARTS: dict[str, tuple[tuple[str, str], ...]] = {
     "visits": (("on_time", "On time"), ("late", "Late"), ("deferred", "Deferred, done after its original window"),
                ("skipped", "Skipped"), ("waiting", "Still inside its window"), ("unjudged", "Couldn't be judged")),
     "overdue": (("to_7", "1 to 7 days"), ("to_30", "8 to 30 days"), ("to_90", "31 to 90 days"), ("over_90", "Over 90 days")),
-    "work": (("planned", "Planned"), ("unplanned", "Unplanned"), ("other", "Neither")),
+    "work": (("planned", "Planned"), ("unplanned", "Not planned"), ("other", "Neither")),
     "repair": (("hours", "Hours logged"), ("days", "Days from raised to finished")),
-    "downtime": (("unplanned", "Unplanned"), ("planned", "Planned")),
+    "downtime": (("unplanned", "Not planned"), ("planned", "Planned")),
     "cost": (("labour", "Labour"), ("parts", "Parts"), ("other", "Other")),
     "put_off": (("deferred", "Put off"), ("skipped", "Skipped"), ("left_off", "Left off a visit")),
     "parts": (("quantity", "Quantity"), ("cost", "Cost"))}
 
-#: How each is counted, in a line.
+#: How each is counted, in a line, and what to know beside it.
 HOW = {
-    "visits": "Every visit due in the period: a task on its own, or a work package. On time is done inside its own window, "
-              "as that window was on the day it was due. One put off and done after that window isn't on time, whoever "
-              "agreed to it; one skipped was missed.",
-    "overdue": "As it stands today, whatever the period: open work orders past their due date or their package's window, and "
-               "tasks overdue with no work order open for them yet. The same count as Home. Its age is the days since it "
-               "became late.",
-    "work": "Work orders closed in the period. Planned is work from the plan's dates, and any other preventive or inspection "
-            "work order. Unplanned is corrective work, and work raised by an alarm, an event or a reading.",
-    "repair": "Corrective work orders closed in the period. The hours are the ones logged as labour on them: people's hours, so "
-              "two people for 3 hours is 6. The days are from the day each was raised to the day it was closed.",
-    "downtime": "The stops recorded in the period. Time counts once where two stops of the same thing, or of something it's inside, "
-                "overlap, and as unplanned if either is. Two assets stopped at once count for each. A stop while it was out of "
-                "service doesn't count.",
-    "cost": "Work orders finished in the period, each at the total on its own page, in the month it was finished: labour "
-            "(hours at their rate), parts (quantity at their price) and other costs. Consumables used in the period are in other.",
-    "put_off": "Visits due in the period that were put off or skipped, and tasks left off a visit when it was closed, by the "
-               "reason given.",
-    "parts": "The parts on work orders finished in the period. Their cost is the parts figure above."}
+    "visits": ("Visits due in the period and done inside their own window, as it was on the day.",
+               "A visit is a task on its own, or a work package. One put off and done after its original window isn't on "
+               "time, whoever agreed to it; one skipped was missed."),
+    "overdue": ("Late today, whatever the period: the same count as Home.",
+                "Open work orders past their due date or their package's window, and tasks overdue with no work order open "
+                "for them yet. The age is the days since each became late."),
+    "work": ("Work orders closed in the period: planned, or not.",
+             "Planned is work from the plan's dates, and any other preventive or inspection work order. Not planned is "
+             "corrective work, and work raised by an alarm, an event or a reading."),
+    "repair": ("Corrective work orders closed in the period, by the hours logged on them.",
+               "They're people's hours: two people for 3 hours is 6. The days are from the day each was raised to the day it "
+               "was closed, so one written up after the work was done is 0 days."),
+    "downtime": ("Hours stopped in the period, from the stops recorded, counted once where they overlap.",
+                 "An hour is not planned if either stop is. Time when something it's inside was stopped too counts there. Two "
+                 "assets stopped at once count for each. A stop while it was out of service doesn't count."),
+    "cost": ("Work orders finished in the period, each at the total on its own page.",
+             "In the month it was finished: labour is hours at their rate, parts are quantity at their price. Consumables used "
+             "in the period are in Other."),
+    "put_off": ("Visits due in the period that were put off or skipped, and tasks left off one when it was closed.",
+                "By the reason given. One put off and still done inside its original window is on time all the same."),
+    "parts": ("Parts on the work orders finished in the period.", "Their cost is the Parts in the cost above.")}
+#: The line for repair time when nobody logged any hours.
+BY_DAYS = "Corrective work orders closed in the period, by the days from raised to finished: none have hours logged."
 RANKING_NOTE = ("The failure ranking's downtime is a different figure: each failure times the downtime set on its failure mode or "
                 "its class, whether or not a stop was recorded.")
 
@@ -103,7 +108,8 @@ class Figures:
                 for k, v in r["adds"].items():
                     into[k] = into.get(k, 0) + v
         parts = [{"key": k, "label": label, "value": _tidy(sums).get(k, 0)} for k, label in PARTS[figure]]
-        out: dict[str, Any] = {"key": figure, "title": TITLES[figure], "how": HOW[figure], "parts": parts, "notes": [],
+        out: dict[str, Any] = {"key": figure, "title": TITLES[figure], "how": HOW[figure][0],
+                               "more": HOW[figure][1], "parts": parts, "notes": [],
                "count": len({r["id"] for r in found}), "months": {k: _tidy(v) for k, v in sorted(by_month.items())}}
         out |= getattr(self, f"_{figure}")(found, sums)
         out["notes"] = [n for n in out["notes"] if n]
@@ -157,7 +163,7 @@ class Figures:
         if not rows:
             answer = "No work orders were closed in this period."
         elif of < ENOUGH:
-            answer = (f"Not enough yet: {number(planned)} planned and {number(unplanned)} unplanned. A percentage is given "
+            answer = (f"Not enough yet: {number(planned)} planned and {number(unplanned)} not planned. A percentage is given "
                       f"from {ENOUGH}.")
         else:
             answer = f"{number(planned)} of {plural(of, 'work order')} planned: {share_words(planned, of)}."
@@ -181,16 +187,14 @@ class Figures:
                       if n < ENOUGH else f"{number(days / n)} days a repair from raised to finished, over {plural(n, 'repair')}: "
                                          "none have hours logged.")
         enough = len(timed) >= ENOUGH if timed else n >= ENOUGH
-        return {"answer": answer, "basis": basis, "repairs": n, "with_hours": len(timed),
+        return {"answer": answer, "how": BY_DAYS if basis == "days" else HOW["repair"][0], "basis": basis, "repairs": n, "with_hours": len(timed),
                 "average_hours": round(hours / len(timed), 2) if len(timed) >= ENOUGH else None,
                 "average_days": round(days / n, 2) if n >= ENOUGH else None, "of": len(timed) if timed else n,
                 "value": (hours / len(timed) if timed else days / n) if enough else None,
                 "notes": [f"{plural(none, 'repair has', 'repairs have')} no hours logged: not in the average of hours."
                           if none and timed else "",
                           f"From raised to finished: {number(days / n)} days a repair, over {plural(n, 'repair')}."
-                          if timed and n >= ENOUGH else "",
-                          "A work order written up after the work was done, raised and closed on one day, counts as 0 days."
-                          if rows else ""]}
+                          if timed and n >= ENOUGH else ""]}
 
     def _downtime(self, rows: list[Row], sums: dict) -> dict:
         unplanned, planned = sums.get("unplanned", 0), sums.get("planned", 0)
@@ -198,7 +202,7 @@ class Figures:
         going = len({r["id"] for r in rows if r["stop"].get("started") and not r["stop"].get("ended")})
         untimed = len({r["id"] for r in rows if r["stop"].get("hours")})
         answer = "No stops were recorded in this period." if not stops else (
-            f"{number(unplanned)} h unplanned and {number(planned)} h planned, from {plural(stops, 'stop')}.")
+            f"{number(unplanned)} h not planned and {number(planned)} h planned, from {plural(stops, 'stop')}.")
         return {"answer": answer, "stops": stops, "notes": [
             f"{plural(going, 'is', 'are')} still going, counted to now." if going else "",
             f"{plural(untimed, 'stop gives', 'stops give')} hours but no times, so an overlap with another can't be seen."

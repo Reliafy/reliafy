@@ -57,7 +57,7 @@ def test_planned_is_the_plan_and_preventive_work_unplanned_is_corrective_and_wha
     figure = _figure(m, "work")
     assert figure["is"] == {"planned": 2, "unplanned": 2, "other": 1}
     assert figure["share"] is None and figure["answer"] == (
-        "Not enough yet: 2 planned and 2 unplanned. A percentage is given from 5.")
+        "Not enough yet: 2 planned and 2 not planned. A percentage is given from 5.")
     assert figure["notes"] == ["1 work order is of the type Other, so neither: not in the percentage."]
     _job(m, today, p, "2026-09-13", "2026-09-13", type="preventive")
     figure = _figure(m, "work")
@@ -113,7 +113,7 @@ def test_stops_that_overlap_count_once_and_as_unplanned(m, today):
     c = _stop(m, p, "2026-09-10T06:00", "2026-09-10T18:00", planned=True)  # 4 h more: 6:00 to 8:00, 16:00 to 18:00
     figure = _figure(m, "downtime")
     assert figure["is"] == {"unplanned": 8, "planned": 4} and figure["stops"] == 3
-    assert figure["answer"] == "8 h unplanned and 4 h planned, from 3 stops."
+    assert figure["answer"] == "8 h not planned and 4 h planned, from 3 stops."
     rows = {r["id"]: r for r in m.performance_rows("downtime")["rows"]}
     assert [rows[x]["adds"] for x in (a, b, c)] == [{"unplanned": 6}, {"unplanned": 2}, {"planned": 4}]
     assert rows[b]["text"] == "2026-09-10 12:00 to 2026-09-10 16:00; 2 h counted on another stop at the same time"
@@ -283,7 +283,8 @@ def test_an_asset_is_it_and_everything_inside_and_a_place_everything_there(m, to
     assert split(location_id=north) == {"Line": 6, "North": 1}
     assert split(position_id=line) == {"Line": 1, "Pump A": 5}
     assert split(position_id=a) == {"Pump A": 2, "Seal": 3}
-    assert m.performance(position_id=a)["scope"] == {"kind": "position", "id": a, "name": "Pump A", "path": "Line > Pump A"}
+    assert m.performance(position_id=a)["scope"] == {"kind": "position", "id": a, "name": "Pump A", "path": "Line › Pump A",
+                                                       "above": [{"kind": "position", "id": line, "name": "Line"}]}
     # Retired since: what was done on it still counts.
     m.retire_position(b)
     assert split() == {"Line": 6, "Pump B": 4, "North": 1}

@@ -104,7 +104,8 @@ def _summary(m, first: str, last: str, scope: dict | None) -> dict:
         return {
             "start": first, "end": last, "today": f.today, "enough": ENOUGH,
             "scope": {"kind": scope["label"].lower() if scope else "all", "id": scope and scope["id"],
-                      "name": scope["name"] if scope else "Everything", "path": f.path(scope["id"]) if scope else ""},
+                      "name": scope["name"] if scope else "Everything", "path": f.words(scope["id"]) if scope else "",
+                      "above": f.above(scope["id"]) if scope else []},
             "months": [{"key": k, "label": month_label(k), "whole": _whole(k, first, last)} for k in months],
             "figures": {k: figures.one(k) for k in TITLES},
             "assets": assets[:MOST_ASSETS], "assets_total": len(assets),
@@ -156,7 +157,7 @@ def shown(f: Facts, r: Row) -> dict:
             w = f.m.s.node(f.m.org, stop["work_order_id"], "WorkOrder")
     out: dict[str, Any] = {
         "id": r["id"], "date": r["date"], "date_text": date_text(r["date"], "exact"),
-        "at": {"kind": f.r.kind(r["at"]), "id": r["at"], "name": f.name(r["at"]), "path": f.path(r["at"])},
+        "at": {"kind": f.r.kind(r["at"]), "id": r["at"], "name": f.name(r["at"]), "path": f.words(r["at"])},
         "work_order": w and {"id": w["id"], "number": w["number"], "title": w["title"], "type": w["type"], "status": w["status"],
                              "open": w["status"] in OPEN_STATUSES, "opened": w["opened"], "closed": w.get("closed")},
         "plan": target and {"kind": f.r.kind(target), "id": target, "name": f.name(target)},

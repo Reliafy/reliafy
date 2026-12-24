@@ -162,9 +162,23 @@ class Facts:
             return SEP.join(self.name(p) for p in reversed(self.chain(at)))
         return self.r.path(at) or self.name(at)
 
+    def words(self, at: str | None) -> str:
+        """The same as the app's pages write it."""
+        return self.path(at).replace(SEP, " › ")
+
+    def above(self, at: str) -> list[dict]:
+        """What something is inside, the outermost first: [{kind, id, name}]."""
+        up = list(self.chain(at)[1:]) if self.r.kind(at) == "position" else []
+        if self.r.kind(at) == "location":
+            on = self.r.one(at, "PART_OF")
+            while on and on not in up:
+                up.append(on)
+                on = self.r.one(on, "PART_OF")
+        return [{"kind": self.r.kind(x), "id": x, "name": self.name(x)} for x in reversed(up)]
+
     def place(self, group: Group) -> dict:
         kind, id = group
-        return {"kind": kind, "id": id, "name": self.name(id), "path": self.path(id), "retired": self.retired(id)}
+        return {"kind": kind, "id": id, "name": self.name(id), "path": self.words(id), "retired": self.retired(id)}
 
     # -- when tasks are due --
 

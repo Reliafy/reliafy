@@ -814,7 +814,7 @@ days, by default the last 12 months; `since` and `until` in the tool) says how
 maintenance went, for everything, a `position_id` (and all inside it) or a
 `location_id`. `figures` has eight, each with an `answer` in words, its `parts`
 `[{key, label, value}]`, `months` `{"2026-11": {part: value}}`, `how` it's counted
-and `notes`:
+(with `more`) and `notes`:
 
 | Figure | Its parts | Counts |
 |---|---|---|

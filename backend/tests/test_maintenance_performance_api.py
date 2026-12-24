@@ -74,7 +74,7 @@ def test_the_workbook_adds_up(m, today):
     file, name = sheets.write(m)
     assert name == "Performance 2025-11-01 to 2026-10-12.xlsx"
     book = load_workbook(io.BytesIO(file.read()))
-    assert book.sheetnames == ["Summary", "By month", "By asset", "Done on time", "Overdue now", "Planned and unplanned work",
+    assert book.sheetnames == ["Summary", "By month", "By asset", "Done on time", "Overdue now", "Planned work",
                                "Repair time", "Downtime", "Cost", "Put off and skipped", "Parts used"]
 
     def rows(sheet):
@@ -91,7 +91,7 @@ def test_the_workbook_adds_up(m, today):
     months = [r for r in rows("By month") if r["Figure"] == "Done on time" and r["Part"] == "On time"]
     assert months[0]["Sep 2026"] == 1 and months[0]["Oct 2026"] == 0
     [pump] = [r for r in rows("By asset") if r["Asset or place"] == "Feed pump"]
-    assert (pump["Unplanned downtime h"], pump["Total cost"], pump["Unplanned work"]) == (2, 300, 1)
+    assert (pump["Downtime not planned, h"], pump["Total cost"], pump["Not planned work"]) == (2, 300, 1)
     [cost] = rows("Cost")
     assert cost["Work order"] == m.work_order(done)["number"] and cost["Labour"] == 240
     said = [r["In words"] for r in rows("Summary") if r["Part"] == "How it's counted"]
@@ -109,7 +109,7 @@ def test_the_tool_reads_the_same_and_says_how(env):
         guide = await _do(client, "maintenance", "guide", topic="run")
         return read, rows, refused, _ok(guide), job
     read, rows, refused, guide, job = _session(env["token"], flow)
-    assert read["figures"]["work"]["answer"].startswith("Not enough yet: 0 planned and 1 unplanned.")
+    assert read["figures"]["work"]["answer"].startswith("Not enough yet: 0 planned and 1 not planned.")
     assert read["figures"]["work"]["how"] and read["assets"][0]["name"] == "Feed pump"
     assert rows["adds"] == {"unplanned": 1} and rows["rows"][0]["work_order"]["id"] == job
     assert refused.is_error and "say which figure" in refused.content[0].text
