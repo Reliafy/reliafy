@@ -34,7 +34,8 @@ def test_what_is_kept_until_somebody_agrees_says_the_day_it_happened():
 
     dated = {f"{area}.{verb}" for area, (_, table, *_) in write_actions._areas().items()
              for verb, (_, optional, _) in table.items() if "on" in optional.split()}
-    dated = {do for do in dated if wc.ACTIONS.get(do) in (wc.RECORD, wc.WORK)} - {"measurements.correct", "items.create"}
+    dated = {do for do in dated if wc.ACTIONS.get(do) in (wc.RECORD, wc.WORK)} - {
+        "measurements.correct", "items.create", "stops.update"}
     assert dated | {"tasks.restart"} == {do for do, name in wc.DAY_OF.items() if name == "on"}
 
     def said(do, **args):

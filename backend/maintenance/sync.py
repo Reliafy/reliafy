@@ -104,7 +104,7 @@ def _check(m: Maintenance, a: dict, op: dict) -> dict:
     index = a["index"]
     if isinstance(index, bool) or not isinstance(index, int):
         raise Invalid("index is the checklist line's number, from 0.")
-    return m.check_item(a["work_order_id"], index, bool(a.get("done", True)))
+    return m.check_item(a["work_order_id"], index, bool(a.get("done", True)), a.get("value"), a.get("note"))
 
 
 def _mark(m: Maintenance, a: dict, op: dict) -> dict:
@@ -127,6 +127,11 @@ def _close(m: Maintenance, a: dict, op: dict) -> dict:
                               count_from_done=a.get("count_from_done") or ())
 
 
+def _stop(m: Maintenance, a: dict, op: dict) -> dict:
+    return m.add_stop(a.get("position_id"), a["work_order_id"], None, a.get("started"), a.get("ended"), a.get("on"),
+                      a.get("hours"), a.get("planned"), a.get("note") or "")
+
+
 def _reading(m: Maintenance, a: dict, op: dict) -> dict:
     # Taken at a work order: linked to it, unless it has been cancelled since (the
     # reading is the point's, and is still true).
@@ -146,13 +151,14 @@ def _photo(m: Maintenance, a: dict, op: dict) -> dict:
 COMMANDS: dict[str, tuple[tuple[str, ...], tuple[str, ...], object]] = {
     "work_orders.status": (("work_order_id", "status"), ("note",), _status),
     "work_orders.update": (("work_order_id", "append_note"), ("at",), _note),
-    "work_orders.check": (("work_order_id", "index"), ("done",), _check),
+    "work_orders.check": (("work_order_id", "index"), ("done", "value", "note"), _check),
     "work_orders.mark": (("work_order_id", "task_id", "state"), ("reason", "finding"), _mark),
     "work_orders.labour": (("work_order_id", "hours"), ("who", "on", "note"), _labour),
     "work_orders.part_used": (("work_order_id",), ("part", "part_id", "quantity", "note", "from_location_id"),
                               _part_used),
     "work_orders.close": (("work_order_id",), ("actions", "on", "notes", "readings", "not_done", "restarts",
                                                "count_from_done"), _close),
+    "stops.add": (("work_order_id",), ("started", "ended", "hours", "on", "planned", "note", "position_id"), _stop),
     "measurements.record": (("point_id", "value"), ("work_order_id", "task_id", "on", "at", "precision", "note"),
                             _reading),
     # Only through the photo route: the image is the request's body.

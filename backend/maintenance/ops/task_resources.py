@@ -468,6 +468,21 @@ class TaskResourceOps:
         rain gauge), at most 200."""
         task = self._get(task_id, "Task")
         subject = _subject(self.s, self.org, task)
+        out: list[dict] = []
+        for nid in self._nodes_around(subject, area=False):
+            node = self.s.node(self.org, nid) or {}
+            for mp in sorted(self.s.inn(self.org, nid, "ON"), key=lambda m: (m.get("name") or "").lower()):
+                if mp["label"] == "MeasurementPoint" and mp.get("kind") == "condition" and not mp.get("retired"):
+                    out.append({"id": mp["id"], "name": mp["name"], "unit": mp.get("unit", ""),
+                                "alarm_above": mp.get("alarm_above"), "alarm_below": mp.get("alarm_below"),
+                                "on": {"id": nid, "name": node.get("name", "")}})
+                    if len(out) >= 200:
+                        return out
+        return out
+
+    def _nodes_around(self, subject: dict | None, area: bool = True) -> list[str]:
+        """What a task's measurements can be on, nearest first: what it's on, then the positions above it and
+        the rest of its asset; for a location (``area``), the positions there."""
         if subject is None:
             return []
         start = subject["id"]
@@ -479,20 +494,10 @@ class TaskResourceOps:
             above = self._ancestor_ids(start)
             top = above[-1] if above else start
             order += [start, *above, top, *self._below_ids(top)]
-        out, seen = [], set()
-        for nid in order:
-            if nid in seen:
-                continue
-            seen.add(nid)
-            node = self.s.node(self.org, nid) or {}
-            for mp in sorted(self.s.inn(self.org, nid, "ON"), key=lambda m: (m.get("name") or "").lower()):
-                if mp["label"] == "MeasurementPoint" and mp.get("kind") == "condition" and not mp.get("retired"):
-                    out.append({"id": mp["id"], "name": mp["name"], "unit": mp.get("unit", ""),
-                                "alarm_above": mp.get("alarm_above"), "alarm_below": mp.get("alarm_below"),
-                                "on": {"id": nid, "name": node.get("name", "")}})
-                    if len(out) >= 200:
-                        return out
-        return out
+        elif area and subject["label"] == "Location":
+            order += [p["id"] for p in self.s.nodes(self.org, "Position")
+                      if not p.get("retired") and self._in_area(subject, p)]
+        return list(dict.fromkeys(order))
 
     def retire_task(self, task_id: str, reason="") -> None:
         task = self._get(task_id, "Task")

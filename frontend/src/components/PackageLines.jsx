@@ -1,18 +1,20 @@
 import { useState } from "react";
 import { Link } from "react-router-dom";
-import { checkWorkItem, markWorkOrderLine } from "../api.js";
+import { markWorkOrderLine } from "../api.js";
 import ChoiceChips from "./ui/ChoiceChips.jsx";
 import { subjectPath } from "../maintenanceSubjects.js";
 import { progressText } from "../workOrderReadings.js";
 import {
-  LINE_CHOICES, PROBLEM_FINDINGS, asksMode, choiceAsks, draftOf, draftReady, groupLines, lineChoice, lineSaid, markBody, takenOffText,
+  LINE_CHOICES, PROBLEM_FINDINGS, asksCause, asksMode, choiceAsks, draftOf, draftReady, groupLines, lineChoice, lineSaid, markBody, takenOffText,
 } from "../packageLines.js";
 import { needsOf } from "../jobNeeds.js";
-import { Checkbox, TextInput } from "./ui/Controls.jsx";
+import { TextInput } from "./ui/Controls.jsx";
 import Chip from "./ui/Chip.jsx";
 import ClampLines from "./ui/ClampLines.jsx";
 import { FailureModePicker, Field } from "./MaintenanceParts.jsx";
 import { LineNeeds } from "./JobNeeds.jsx";
+import ChecklistLine from "./ChecklistLine.jsx";
+import CauseField from "./CauseField.jsx";
 import Panel from "./Panel.jsx";
 import { useViewOnly } from "./MaintenanceDoor.jsx";
 
@@ -76,14 +78,7 @@ function Line({ wo, line, open, onChanged }) {
         <p className="m-0 wrap-anywhere"><Chip tone={open ? "warning" : "neutral"}>Isolation</Chip> {safety.isolation}</p>
       )}
       <ClampLines text={line.instructions} lines={4} what="the instructions" />
-      {(line.steps || []).map((i) => {
-        const step = wo.checklist[i];
-        return (
-          <Checkbox key={i} className="maint-row pkg-step" checked={!!step?.done} disabled={!open}
-                    onChange={async (e) => onChanged(await checkWorkItem(wo.id, i, e.target.checked))}
-                    label={step?.text} />
-        );
-      })}
+      {(line.steps || []).map((i) => <ChecklistLine key={i} className="pkg-step" wo={wo} index={i} open={open} onChanged={onChanged} />)}
       <ChoiceChips label={`${line.name}: was it done?`} options={LINE_CHOICES} value={draft ? draft.choice : saved}
                    onChange={(v) => (v ? choose(v) : save(""))} clearable disabled={!open || busy} />
       {ask ? (
@@ -99,6 +94,7 @@ function Line({ wo, line, open, onChanged }) {
                   <FailureModePicker modes={line.failure_modes} value={draft.mode} onChange={(mode) => setDraft({ ...draft, mode })} />
                 </Field>
               )}
+              {asksCause(draft.found) && <CauseField value={draft.cause} onChange={(cause) => setDraft({ ...draft, cause })} />}
               {draft.found === "found_failed" && line.failure_modes && (
                 <p className="text-muted sm m-0">Life data counts what&apos;s fitted here as failed, some time since its last good check.</p>
               )}

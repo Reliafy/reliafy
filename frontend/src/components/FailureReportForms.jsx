@@ -5,7 +5,7 @@ import {
 } from "../api.js";
 import { useWorkspace } from "../WorkspaceProvider.jsx";
 import { ATTACH_KINDS, attachAsk, giveStart, positionPath } from "../reportHandover.js";
-import { SHORT_TEXT, tooLong } from "../maintenanceText.js";
+import { LONG_TEXT, SHORT_TEXT, tooLong } from "../maintenanceText.js";
 import { positionChoices } from "../positionChoices.js";
 import { Field, PositionPicker } from "./MaintenanceParts.jsx";
 import { DateInput } from "./ui/DateTimeInput.jsx";
@@ -19,7 +19,7 @@ import { Radio, Select, TextArea, TextInput } from "./ui/Controls.jsx";
 // say what will show the fix worked, and move it to another position. Each sends once and gives the
 // report as the server now has it to `onDone(view, said)`.
 
-export const LONG_TEXT = 4000;
+export { LONG_TEXT };
 const SOMEONE_ELSE = "+";
 
 // The people in the active team, to pick one from; null in a personal workspace (a name is typed).

@@ -7,6 +7,7 @@
 
 import { readingValueText as numberText } from "./measuringPoint.js";
 import { withUnit } from "./measurementsTab.js";
+import { pointsAsked } from "./checklistAnswers.js";
 
 const WHY = {
   tool: "a tool the task uses reads it",
@@ -26,7 +27,9 @@ export function readingRows(wo) {
     task: p.task?.name || "", why: whyText(p.why), recorded: p.recorded || null, group: "asked",
     range: [p.range_min, p.range_max],
   }));
-  const seen = new Set(asked.map((r) => r.id));
+  // A measurement the checklist asks for is typed there, once: it isn't asked for again here.
+  const onList = pointsAsked(wo);
+  const seen = new Set([...asked.map((r) => r.id), ...onList]);
   // A point here whose name the task's own words name (a "Vibration check" and the pump's
   // "Vibration" point) is what the check reads: asked for, next to the task's own points,
   // not folded under "Other measurements here".
@@ -41,7 +44,7 @@ export function readingRows(wo) {
     if (named) asked.push(row);
     else other.push(row);
   }
-  return [...asked, ...other];
+  return [...asked.filter((r) => !onList.has(r.id)), ...other];
 }
 
 // Words that say what a task does, not what it reads: never enough to tie a point to it.

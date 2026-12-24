@@ -975,7 +975,8 @@ class RestartLinkOps:
         return after
 
     def close_preview(self, work_order_id: str, actions=(), on=None, not_done=(), restarts=None, count_from_done=()) -> dict:
-        """What closing a job would restart, before it's closed (nothing is written): {day, restarted:
+        """What closing a job would restart, before it's closed (nothing is written): {day, closes_as (the
+        action it most likely records, close_preset.py), restarted:
         [{kind, id, name, how, before, after, visits?, coming?, note?}], also_did (the planned tasks there
         that aren't on the job, to tick), later (of those ticked, the ones required by law whose next date
         on the plan's dates is more than an interval after it, as after_closing's: count_from_done takes
@@ -992,7 +993,8 @@ class RestartLinkOps:
         day = _day(on, today=self.today())
         subject = self.s.out(self.org, wo["id"], "ON")[0]
         on_job = {t["id"] for t in self.s.out(self.org, wo["id"], "FOR")}
-        out = {"day": day, "restarted": [], "also_did": self._also_did_rows(subject, on_job, day),
+        out = {"day": day, "closes_as": self.work_order(wo["id"])["closes_as"],
+               "restarted": [], "also_did": self._also_did_rows(subject, on_job, day),
                "later": self.later_also_did(wo["id"], restarts, day), "open_jobs": [], "kept": [], "skipped": [], "quiet": [], "error": None}
         # A form half filled in: a replacement with no item named yet, lines not answered yet.
         actions = [{**a, "new_item": a.get("new_item") or {"name": "New item"}} if a.get("kind") == "replace"

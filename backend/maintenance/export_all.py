@@ -27,6 +27,7 @@ import zipfile
 from typing import IO, Any, Callable, Iterator, NamedTuple
 
 from backend.maintenance import fmea, how_often, task_season
+from backend.maintenance.checklist_answers import limits_text
 from backend.maintenance.core.measurements import _is_calendar, _on_event_only
 from backend.maintenance.core.errors import work_management_on
 from backend.maintenance.core.terms import OPEN_STATUSES
@@ -373,7 +374,16 @@ def _order_lines(r: Reader) -> Iterator[Row]:
                    "done": bool(c.get("done")), "step": bool(c.get("step")), "task_id": c.get("task_id"),
                    "position_id": c.get("position_id"), "position": r.path(c.get("position_id")),
                    "state": mark.get("state") or ("done" if c.get("done") else ""), "reason": mark.get("reason"),
-                   "finding": mark.get("finding")}
+                   "finding": mark.get("finding"), **_line_answer(c)}
+
+
+def _line_answer(line: dict) -> Row:
+    """What a line that asks for more than a tick was answered with (checklist_answers.py)."""
+    ask, answer = line.get("ask") or {}, line.get("answer") or {}
+    ok = answer.get("ok")
+    return {"asks": ask.get("kind"), "value": answer.get("value"), "unit": ask.get("unit"),
+            "should_be": limits_text(ask) or None, "all_right": ok if ask else None,
+            "note": answer.get("note"), "answered_on": answer.get("on"), "reading_id": answer.get("reading_id")}
 
 
 def _actions(r: Reader) -> Iterator[Row]:
@@ -382,6 +392,14 @@ def _actions(r: Reader) -> Iterator[Row]:
         yield {**a, "work_order_id": order, "number": r.number(order), "failure_mode_id": mode,
                "failure_mode": r.name(mode), "ended_fitment_id": r.one(a["id"], "ENDS"),
                "started_fitment_id": r.one(a["id"], "STARTS")}
+
+
+def _stops(r: Reader) -> Iterator[Row]:
+    for x in r.nodes("Stop"):
+        if not x.get("removed"):
+            report = x.get("report_id") and r.s.node(r.org, x["report_id"])
+            yield {**x, "position": r.path(x["position_id"]), "number": r.number(x.get("work_order_id")),
+                   "report_number": report.get("number") if report else None, "hours": r.m._stop_view(x)["hours"]}
 
 
 def _entries(label: str, more: Callable[[dict], Row]) -> Callable[[Reader], Iterator[Row]]:
@@ -525,6 +543,7 @@ def _reports(r: Reader) -> Iterator[Row]:
         closed = x.get("closed") or {}
         yield {**x, "position": r.path(x.get("position_id")), "failure_mode": r.name(x.get("failure_mode_id")),
                "closed_on": closed.get("on") if isinstance(closed, dict) else closed,
+               "without_check": closed.get("without_check") if isinstance(closed, dict) else None,
                "with_name": (x.get("with") or {}).get("name"), "with_note": (x.get("with") or {}).get("note"),
                "with_due": (x.get("with") or {}).get("due"), "to_look_at": bool(x.get("to_look_at"))}
 
@@ -604,6 +623,7 @@ TABLES: tuple[Table, ...] = (
         ("Last done at reading", "last_done_reading"), ("Next due", "next_due"), ("Overdue", "overdue"),
         ("Package", "package"), ("Package id", "package_id"), ("Kind", "outcome"), ("Source", "source"),
         ("Reference", "reference"), ("Trade", "trade"), ("Instructions", "instructions"), ("Checklist", "checklist"),
+        ("What its lines ask for", "checklist_answers"),
         ("Cost each time", "cost_each"), ("Needs", "resources"), ("Failure mode", "failure_modes"),
         ("Failure mode ids", "failure_mode_ids"),
         *_RETIRED), _tasks),
@@ -630,11 +650,17 @@ TABLES: tuple[Table, ...] = (
     Table("Work order lines", "work_order_lines", "Each work order's checklist, a row a line.", (
         ("Work order id", "work_order_id"), ("Line", "line"), ("Work order", "number"), ("Text", "text"),
         ("Done", "done"), ("Answer", "state"), ("Reason", "reason"), ("Finding", "finding"),
-        ("Step of the task above", "step"), ("Task id", "task_id"), *_POSITION), _order_lines, True),
+        ("Step of the task above", "step"), ("Task id", "task_id"), *_POSITION, ("Asks for", "asks"),
+        ("Value", "value"), ("Unit", "unit"), ("Should be", "should_be"), ("All right", "all_right"),
+        ("Note", "note"), ("Answered", "answered_on"), ("Reading id", "reading_id")), _order_lines, True),
     Table("Work done", "work_done", "What was done on each work order: replaced, repaired, inspected.", (
         _ID, *_ORDER, ("On", "on"), ("Done", "kind"), ("Finding", "finding"), ("Failure mode", "failure_mode"),
-        ("Failure mode id", "failure_mode_id"), ("Notes", "notes"), ("Fitment ended", "ended_fitment_id"),
+        ("Failure mode id", "failure_mode_id"), ("Cause", "cause"), ("Notes", "notes"), ("Fitment ended", "ended_fitment_id"),
         ("Fitment started", "started_fitment_id")), _actions, True),
+    Table("Stops", "stops", "When each asset was stopped, planned or not, and what for.", (
+        _ID, *_POSITION, ("Stopped (UTC)", "started"), ("Ran again (UTC)", "ended"), ("Day", "day"), ("Hours", "hours"),
+        ("Planned", "planned"), ("Note", "note"), *_ORDER, ("Report", "report_number"), ("Report id", "report_id"),
+        ("Recorded on", "on")), _stops),
     Table("Labour", "labour", "Hours booked to work orders.", (
         _ID, *_ORDER, ("On", "on"), ("Who", "who"), ("Hours", "hours"), ("Rate", "rate"), ("Cost", "cost"),
         ("Note", "note")), _labour, True),
@@ -698,7 +724,8 @@ TABLES: tuple[Table, ...] = (
         ("Answer due", "with_due"), ("Notes", "notes"), ("Attached", "links"), ("Investigation", "investigation"),
         ("Planned check", "check"), ("Check", "verification"), ("Earlier checks", "earlier_checks"),
         ("No fault found", "no_fault_found"),
-        ("Closed on", "closed_on"), ("Closing", "closed"), ("Rejected", "rejected"), ("Reference", "reference")),
+        ("Closed on", "closed_on"), ("Closing", "closed"),
+        ("Closed without a check that worked", "without_check"), ("Rejected", "rejected"), ("Reference", "reference")),
         _reports),
     Table("Report actions", "report_actions", "The corrective actions on failure reports.", (
         _ID, ("Report", "report_number"), ("Report id", "report_id"), ("Action", "what"), ("Owner", "owner"),

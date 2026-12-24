@@ -70,6 +70,10 @@ Closing a job can also change what the next one counts from. That part is a plan
 change, so with a rule on plan changes the close waits with it. Leave it as it
 is to close the job now, and change it on the task.
 
+With a rule on closing jobs, answers on the checklist and when the asset was
+stopped are saved as you give them. What was done, what failed and why wait with
+the close.
+
 A draft of plan changes works the same way. **Issue** it, and if a rule covers
 anything in it, the whole draft is sent.
 

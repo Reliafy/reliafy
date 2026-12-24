@@ -114,6 +114,9 @@ position…**.
 The report opens with its stage shown across the top. Each stage has a card
 under the facts, and the card for the current stage is open.
 
+- **Asset stopped** — when it stopped and when it ran again, or just how many
+  hours. A work order that carries out one of the corrective actions shows the
+  same record, so it's said once.
 - **Investigation** — write what was found, pick a root cause category and say
   the cause in a line. The *whys* are a short list: add one each time you ask
   why, up to seven.
@@ -130,14 +133,22 @@ under the facts, and the card for the current stage is open.
   adds a later check and keeps the earlier one with its own name and date.
 - **Close** — a table of who did what and when, so the person signing can see
   it's all there, then their note. It says whose name the sign-off will carry,
-  and what of it they did themselves. A report can't be closed until it's
-  verified and every corrective action is done or dropped (the Close card
-  lists any still open). If the verification says the fix didn't work, add
-  another action and verify again, or reject the report. Rejecting a report,
-  or recording no fault found, doesn't need the actions finished.
+  and what of it they did themselves. A report can't be closed until a check
+  says the fix worked and every corrective action is done or dropped. The card
+  lists what's still open, and **Too early to say** leaves the check on that
+  list. To close it without a check that worked (the pump is being scrapped,
+  say), write why: the reason stays on the report.
 
-- **No fault found** — when the removed item was tested and nothing was
-  wrong, record what the test found and how it was tested.
+The Close card has three ends. Choose the one that's true:
+
+- **Close it** — it failed, and it's dealt with.
+- **No fault found** — an item was taken off and tested, and nothing was wrong
+  with it. Record what the test found and how it was tested. It counts as a
+  removal, never as a failure.
+- **Reject it** — it shouldn't be a report: nothing failed and nothing came
+  off, or it repeats another report. Say why, and name the other one.
+
+The last two don't need the actions finished.
 
 A closed, rejected or no-fault-found report can be reopened at any stage; its sign-off stays in
 the history.
@@ -160,7 +171,7 @@ when, how often the task is done now, and whether it's been done since.
 
 ## Rank what fails most
 
-On a position's **History** tab, switch **Reports · Ranking** to **Ranking**. It
+On a position's **History** tab, switch **Reports · Ranking · Downtime** to **Ranking**. It
 counts every failure at that position and everything inside it over the
 **last 12 months**,
 or **All**, or your own **Dates**, and ranks them:
@@ -189,7 +200,8 @@ ranking never calls anything good or bad: you decide what the numbers mean.
 Operating hours come from each position's duty (its operating plan), else the
 recent rate of its hours readings, else running all the time (24 h a day); the
 fold **How this is counted** says which. Downtime and cost are each failure's
-figures from its failure mode (or its position's class), where they're set.
+figures from its failure mode (or its position's class), where they're set: the
+stops you record are under **Downtime**, beside Ranking.
 
 For a year's figures, pick **All** on the **Reports** list, set **Since** and
 **Until**, and press **Export CSV**: every report in those dates with its stage,

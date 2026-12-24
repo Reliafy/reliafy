@@ -128,6 +128,20 @@ class FailureReportOps:
         return snapshot
 
     @staticmethod
+    def _not_checked(r: dict) -> str:
+        """Why a report of a failure can't close on its latest verification: there's none, or it doesn't say
+        it worked ('' when it does). A reason closes it all the same (without_check)."""
+        result = (r.get("verification") or {}).get("result")
+        if result == "worked":
+            return ""
+        if result == "unclear":
+            return "The verification says it's too early to say. Verify again once there's been time to tell."
+        if result:
+            return ("The verification says it didn't work. Add another corrective action and verify again, or reject "
+                    "the report.")
+        return "Record a verification first: did the corrective action work?"
+
+    @staticmethod
     def _actions_still_open(r: dict) -> str:
         """Why a report can't close while corrective actions on it are open ('' when none
         are): closed means every action is done or dropped. Rejecting a report, or
@@ -242,10 +256,10 @@ class FailureReportOps:
 
     @one_at_a_time
     def set_failure_report_status(self, report_id: str, status, note="", duplicate_of=None, tested_with="",
-                                  by=None) -> dict:
+                                  by=None, without_check="") -> dict:
         """Move a report along. Among the open statuses: any direction. closed needs a
-        verification that worked or was unclear (the note is the sign-off). rejected
-        needs a note, the reason; duplicate_of names the other report. no_fault_found
+        verification that worked, or without_check: why it's closed without one (kept
+        on the report); the note is the sign-off. rejected needs a note, the reason; duplicate_of names the other report. no_fault_found
         (the removal was tested and nothing was wrong) needs a note, the finding;
         tested_with says how (a test set, a bench test): kept as a removal, never
         counted as a failure. From closed, rejected or no_fault_found the only move is
@@ -265,6 +279,10 @@ class FailureReportOps:
         tested_with = _text(tested_with, "how it was tested")
         if tested_with and status != "no_fault_found":
             raise Invalid("tested_with goes with status no_fault_found: how the removal was tested.")
+        without_check = _text(without_check, "why it's closed without a verification")
+        if without_check and (status != "closed" or r.get("to_look_at")):
+            raise Invalid("without_check goes with status closed, on a report of a failure: why it's closed without a "
+                          "verification that worked.")
         if status == "no_fault_found":
             if not note:
                 raise Invalid("Say what the test found (e.g. 'Bench tested, no fault found'): the note is the "
@@ -277,15 +295,21 @@ class FailureReportOps:
             if not note:
                 raise Invalid("Say what was found or done about it: the note is what the next person reads.")
         elif status == "closed":
-            verification = r.get("verification")
-            if not verification:
-                raise Invalid("Record a verification first (did the corrective action work?), then close the report.")
-            if verification["result"] == "not_worked":
-                raise Invalid("The verification says it didn't work. Add another corrective action and verify "
-                              "again, or reject the report.")
+            unchecked = self._not_checked(r)
+            if unchecked and not without_check:
+                raise Invalid(f"{unchecked} Or say why it's closed without one that worked.",
+                              agent=f"{unchecked} To close it anyway, give without_check: why.")
+            if without_check and not unchecked:
+                raise Invalid("Its verification says it worked, so it closes on that: put anything else in the sign-off note.",
+                              agent="Its verification says it worked, so it closes on that: leave without_check out.")
             still_open = self._actions_still_open(r)
             if still_open:
                 raise Invalid(still_open)
+            if without_check:
+                self._emit("failure_report.closed_without_check", {
+                    "id": report_id, "note": note, "why": without_check,
+                    "result": (r.get("verification") or {}).get("result"), **self._report_stamp(by)})
+                return self.failure_report(report_id)
         elif status == "rejected":
             if not note:
                 raise Invalid("Say why the report is rejected (not a failure, or a duplicate): the note is the reason.")

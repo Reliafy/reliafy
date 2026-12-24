@@ -3,6 +3,7 @@
 import { formatCount } from "./format.js";
 
 export const SHORT_TEXT = 200;
+export const LONG_TEXT = 4000; // descriptions, notes, reasons
 
 // Characters as the server counts them: trimmed, by code point (an emoji is one).
 export function textLength(value) {

@@ -5,6 +5,7 @@ from __future__ import annotations
 from datetime import date, timedelta
 
 from backend.maintenance import how_often, task_season as _task_season
+from backend.maintenance.checklist_answers import with_asks
 from backend.maintenance.store import GraphStore
 from backend.maintenance.core import meter_life as _meter_life
 from backend.maintenance.core.dates_costs import add_interval
@@ -197,7 +198,7 @@ def _work_order_opened(s: GraphStore, org: str, p: dict) -> None:
         "note_history": _note_entry([], p["on"], "set", p.get("notes", "")),
         # A task's instructions and checklist travel with the work it raises.
         "instructions": (task or {}).get("instructions", ""),
-        "checklist": [{"text": t, "done": False} for t in (task or {}).get("checklist") or []]
+        "checklist": with_asks(task, [{"text": t, "done": False} for t in (task or {}).get("checklist") or []])
         # A round (a location's work order): a line for each position there, to check in turn.
         + [{"text": r["text"], "done": False, "position_id": r["position_id"]} for r in p.get("round") or []],
         "status_history": [{"status": "open", "on": p["on"]}],

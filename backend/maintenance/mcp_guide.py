@@ -656,7 +656,11 @@ degraded for wear): it's recorded \
 at the line's position when the work order closes, and its task renews. At close, lines marked not_done needn't \
 be listed again; every other line not ticked still must be.
 - Along the way: status (planned, in_progress, waiting), update (assignee, planned_for, due, trade), \
-append_note for a finding, check to tick a checklist line.
+append_note for a finding, check to tick a checklist line. A line whose ask says so takes an answer instead: \
+check with value ('pass' or 'fail', a number, or one of its choices) and a note. Set what a task's lines ask with \
+tasks.create or tasks.update checklist: [{text: 'Vibration, drive end', kind: 'number', unit: 'mm/s', highest: 4.5}].
+- How long the asset was stopped: maintenance stops.add (work_order_id, started and ended, or hours and on). Ask \
+once; get.work_order's stops already has a linked failure report's. get.downtime adds an asset's up over a period.
 - What it took: labour (hours, who, rate), part_used (pick part_id from maintenance get.work_order's \
 suggested_parts; from_location_id issues it from stock there), cost (a contractor, hire, call-out).
 - close, with the actions in order: replace (it failed: name failure_mode_id, or failure_mode_text when none \
@@ -671,7 +675,7 @@ reading_points lists what it asks for: its tasks' tools' points, a trigger's poi
 there). Example: the seasonal change-over work order records the new chlorinator output, {action: \
 'work_orders.close', work_order_id, actions: [{kind: 'other'}], readings: [{point_id: <CHL-SET>, value: 60}]}: \
 the point's changes then say "60 from 45, WO #123". update with readings records them before closing. Read \
-maintenance get.work_order first for the failure-mode ids. Never record a failure as planned: it corrupts the life data. Nothing is saved if any action is \
+maintenance get.work_order first for the failure-mode ids. Never record a failure as planned, or a replacement when nothing was replaced (an oil change is other): it corrupts the life data. get.work_order's closes_as is the action it most likely is; ask when unsure. Nothing is saved if any action is \
 invalid. A location's work order (a round) takes only repair, inspect and other: open a work order on the \
 position for anything to replace.
 - What closing it restarts: maintenance work_orders.close_preview takes close's actions, on and not_done and saves \
@@ -1068,9 +1072,9 @@ the earlier check in earlier_checks. The report's \
 repeat_check then says how many failures at the same position occurred after the fix (since the latest action \
 done, else the verification, else the report), and how many of the same failure mode; waiting is how many actions \
 are still open, so no repeat yet isn't the whole fix's doing.
-- Close: set_status closed, note = the sign-off. Refused without a verification, after one that didn't \
-work (add another action and verify again, or reject the report), or while any corrective action is still open \
-(mark each done or dropped first). Rejecting and no_fault_found don't need the actions finished.
+- Close: set_status closed, note = the sign-off. Refused while any corrective action is still open (mark each \
+done or dropped first), and until a verification says it worked. When the user closes it without one (none yet, too \
+early to say, or it didn't work), without_check = why, in their words: it's kept on the report (closed.without_check). Rejecting and no_fault_found don't need the actions finished.
 - Reading: maintenance get.failure_report (everything, with history: who, when, what); list.failure_reports by \
 position_id (below true: everything inside it; each row's level names the way down), by location_id, by \
 item_id or by part_id, with status (open by default in the app; all here), consequence, failure_mode_id, \

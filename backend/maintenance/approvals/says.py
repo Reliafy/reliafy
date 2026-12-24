@@ -15,7 +15,7 @@ _THINGS = {"Task": "task", "WorkPackage": "package", "FailureMode": "failure mod
            "Location": "location", "Item": "item", "Function": "function", "FunctionalFailure": "functional failure",
            "MeasurementPoint": "measurement point", "OperatingPlan": "operating plan", "WorkOrder": "job"}
 # A field as people know it; one not here is said as it's stored.
-_FIELDS = {"trade": "who may do it", "checklist": "steps", "text": "name", "outcome": "kind of task", "cost": "cost",
+_FIELDS = {"trade": "who may do it", "checklist": "steps", "checklist_answers": "steps", "text": "name", "outcome": "kind of task", "cost": "cost",
            "resources": "what it needs", "tolerance": "window", "tolerance_unit": "window", "source": "where it comes from",
            "decision": "decision", "last_done": "last done", "first_due": "first due date", "notice_days": "notice",
            "rule": "calendar rule", "non_working": "what a non-working day does"}

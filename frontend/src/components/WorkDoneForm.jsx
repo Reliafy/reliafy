@@ -6,13 +6,15 @@ import { closeBlocker, closePayload, unanswered } from "../packageLines.js";
 import { partChoices, stockText } from "../maintenanceSpares.js";
 import {
   actionKinds, closeActionKind, closeTarget, defaultCloseKind, defaultFailed, foundFailedText, newItemBody,
-  replaceReason, replaceRecordText, subjectPath, closeActionBlocker,
+  replaceReason, replaceRecordText, subjectPath, causeAsked, closeActionBlocker,
 } from "../maintenanceSubjects.js";
 import { DateInput } from "./ui/DateTimeInput.jsx";
 import { Select, TextArea, TextInput } from "./ui/Controls.jsx";
 import Panel from "./Panel.jsx";
 import Callout from "./ui/Callout.jsx";
 import CloseRestarts from "./CloseRestarts.jsx";
+import CauseField from "./CauseField.jsx";
+import { unansweredLines } from "../checklistAnswers.js";
 import { NO_RESTARTS, closeRestarts } from "../restarts.js";
 import AfterClosing from "./AfterClosing.jsx";
 
@@ -50,7 +52,7 @@ export default function WorkDoneForm({
   const kinds = actionKinds(KINDS, wo);
   // A replacement can only be recorded at a position (an item's: where it's fitted now).
   const atPosition = wo.can_replace !== false;
-  // Starts from the task's kind: a check is "Checked, nothing done", a fixed-interval task a replacement.
+  // Starts from what the work order most likely records (closes_as): a replacement only where its task replaces the item.
   // A work package's work order: its lines say what was done (a problem is recorded at its line's
   // position), so it starts with no action of its own.
   const lines = wo.package ? wo.lines || [] : null;
@@ -67,6 +69,7 @@ export default function WorkDoneForm({
       atPosition, modeReady: a.kind === "checked" || a.kind === "other" || (a.kind === "replace" && !a.failed) || failureModeReady(a.mode),
     })).find(Boolean) || "";
   const left = lines ? unanswered(lines) : [];
+  const blank = unansweredLines(wo); // checklist lines that ask for more than a tick, still without an answer
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState(null);
   const [restarts, setRestarts] = useState(NO_RESTARTS); // what's ticked under "This also did", and chosen for what it restarts
@@ -86,6 +89,7 @@ export default function WorkDoneForm({
     ...(a.kind === "replace" ? { reason: replaceReason(a) } : {}),
     finding: a.kind === "inspect" ? a.finding || null : null,
     ...closeActionKind(a.kind),
+    ...(a.cause && causeAsked(a) ? { cause: a.cause } : {}),
     notes: a.notes || "",
     new_item: newItemBody(a, closeTarget(wo, a.where).fitted),
     ...(a.where ? { position_id: a.where } : {}),
@@ -165,6 +169,7 @@ export default function WorkDoneForm({
                                    noneLabel={a.kind === "replace" ? "Not known" : "None"} />
               </Field>
             )}
+            {atPosition && causeAsked(a) && <CauseField value={a.cause} onChange={(cause) => update(i, { cause })} />}
             {a.kind === "replace" && listed.length > 0 && (
               <>
                 <Field label="Part fitted (from the parts list)">
@@ -226,6 +231,9 @@ export default function WorkDoneForm({
         </button>
         {back && wo.subject && <Link to={subjectPath(wo.subject)} className="text-muted">Back to {wo.subject.name}</Link>}
       </div>
+      {blank.length > 0 && (
+        <p className="text-muted" role="status">No answer yet on the checklist: {blank.slice(0, 5).join("; ")}{blank.length > 5 ? ` and ${blank.length - 5} more` : ""}. You can still close it.</p>
+      )}
       {left.length > 0 && (
         <p className="text-muted">Still to answer under Lines: {left.slice(0, 5).join("; ")}{left.length > 5 ? ` and ${left.length - 5} more` : ""}.</p>
       )}

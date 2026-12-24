@@ -9,7 +9,8 @@ from backend.maintenance import (
     shutdowns as _shutdowns, supporting as _supporting, task_costs as _task_costs, task_season as _task_season,
     visit_costs as _visit_costs, package_overlap as _package_overlap, visit_moves as _visit_moves,
     plan_dates as _plan_dates, working_days as _working_days, service_return as _service_return, job_needs as _job_needs,
-    part_returns as _part_returns, follow_ups as _follow_ups, workspace_settings as _workspace_settings,
+    part_returns as _part_returns, follow_ups as _follow_ups, checklist_answers as _checklist_answers,
+    stops as _stops, action_causes as _action_causes, workspace_settings as _workspace_settings,
     job_lines as _job_lines, report_plan as _report_plan,
     package_limits as _package_limits, plan_drafts as _plan_drafts, plan_jobs as _plan_jobs, plans as _plans,
     work_calendar as _work_calendar,
@@ -32,7 +33,7 @@ from backend.maintenance.projectors.classes_conditions import (
 )
 from backend.maintenance.projectors.failure_reports import (
     _failure_report_action_added, _failure_report_action_updated, _failure_report_filed, _failure_report_imported,
-    _failure_report_investigated, _failure_report_no_fault_found, _failure_report_status,
+    _failure_report_closed_without_check, _failure_report_investigated, _failure_report_no_fault_found, _failure_report_status,
     _failure_report_updated, _failure_report_verified,
 )
 from backend.maintenance.projectors.notes import (
@@ -299,6 +300,7 @@ PROJECTORS = {
     "failure_report.updated": _failure_report_updated,
     "failure_report.status": _failure_report_status,
     "failure_report.no_fault_found": _failure_report_no_fault_found,
+    "failure_report.closed_without_check": _failure_report_closed_without_check,
     "failure_report.investigated": _failure_report_investigated,
     "failure_report.action_added": _failure_report_action_added,
     "failure_report.action_updated": _failure_report_action_updated,
@@ -359,6 +361,12 @@ PROJECTORS.update(_job_needs.PROJECTORS)
 PROJECTORS.update(_part_returns.PROJECTORS)
 # The repair job raised for a closed job's finding, once (Dec 2026, follow_ups.py).
 PROJECTORS.update(_follow_ups.PROJECTORS)
+# What a checklist's lines ask for, and the answers given on a job (Dec 2026, checklist_answers.py).
+PROJECTORS.update(_checklist_answers.PROJECTORS)
+# When an asset was stopped, on a job or a failure report (Dec 2026, stops.py).
+PROJECTORS.update(_stops.PROJECTORS)
+# Why something failed, said at the close of the job that fixed it (Dec 2026, action_causes.py).
+PROJECTORS.update(_action_causes.PROJECTORS)
 # Whether the workspace uses work orders (Dec 2026, workspace_settings.py).
 PROJECTORS.update(_workspace_settings.PROJECTORS)
 # Restarts: links between tasks, restarts by a job or by hand, "This also did" (Dec 2026, restart_links.py).

@@ -7,6 +7,7 @@ import { workspaceToday } from "../workspaceDate.js";
 import { useWorkspace } from "../WorkspaceProvider.jsx";
 import usePageTitle from "../components/usePageTitle.js";
 import { Actions, Attached, Investigation, Notes, Verification, WhoDidWhat } from "../components/FailureReportCards.jsx";
+import { StopList } from "../components/AssetStops.jsx";
 import { PanelFacts } from "../components/Panel.jsx";
 import { fmtDate } from "../components/MaintenanceParts.jsx";
 import Button from "../components/ui/Button.jsx";
@@ -67,6 +68,9 @@ export default function FailureReportPrint() {
               {report.description && <p className="fr-pre">{report.description}</p>}
               {life && <p className="text-muted m-0">{life}</p>}
             </Section>
+          )}
+          {report.stops?.length > 0 && (
+            <Section title="Asset stopped"><StopList of={{ report_id: report.id }} stops={report.stops} usual={report.position?.id} /></Section>
           )}
           <Section title="Investigation"><Investigation report={report} /></Section>
           {report.links?.length > 0 && <Section title="Analyses"><Attached report={report} /></Section>}

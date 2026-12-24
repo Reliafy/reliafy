@@ -58,8 +58,8 @@ def test_filing_defaults_today_the_fitted_item_and_a_mode_in_words(m):
                              "path": [{"id": ids["plant"], "name": "Plant"}, {"id": ids["area"], "name": "Area"}]}
     assert r["history"] == [{"at": r["history"][0]["at"], "by": "Sam", "change": "Reported"}]
     assert r["history"][0]["at"].endswith("+00:00")
-    assert r["can"] == {"close": False, "reasons": ["No verification yet: record whether the corrective action "
-                                                     "worked."]}
+    assert r["can"] == {"close": False, "without_check": True,
+                        "reasons": ["Record a verification first: did the corrective action work?"]}
     assert r["open_actions"] == 0 and r["actions"] == [] and r["investigation"] is None
     # The same words name the same mode; the next report is FR-2, by the acting uid when nobody is named.
     again = _file(m, ids["pump"], "Leaking again", failure_mode_text="seal  worn")
@@ -292,14 +292,14 @@ def test_every_status_rule(m):
     assert m.set_failure_report_status(rid, "verifying")["status"] == "verifying"
     assert m.set_failure_report_status(rid, "reported", by="Ana")["history"][-1]["change"] == "Reported"
     assert len(m.set_failure_report_status(rid, "reported")["history"]) == 3
-    # Close only with a verification, and not one that says it didn't work.
+    # Close only on a verification that says it worked, or with why there isn't one.
     with pytest.raises(Invalid, match="Record a verification first"):
         m.set_failure_report_status(rid, "closed")
     m.verify_failure_report(rid, "not_worked", notes="Still leaking")
     with pytest.raises(Invalid, match="didn't work"):
         m.set_failure_report_status(rid, "closed")
     assert m.failure_report(rid)["can"]["close"] is False
-    m.verify_failure_report(rid, "unclear")
+    m.verify_failure_report(rid, "worked")
     assert m.failure_report(rid)["can"] == {"close": True}
     closed = m.set_failure_report_status(rid, "closed", note="Signed off", by="Ana")
     assert closed["status"] == "closed" and closed["closed"] == {"on": m.today(), "by": "Ana", "note": "Signed off"}

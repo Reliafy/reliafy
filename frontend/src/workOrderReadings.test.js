@@ -69,3 +69,13 @@ test("boxProblem: a counter below its last reading is flagged as typed", () => {
   assert.equal(boxProblem(r, ""), "");
   assert.equal(boxProblem({ kind: "condition", range: [0, 50] }, "60"), "Above its range (at most 50).");
 });
+
+test("a measurement the checklist asks for isn't asked for again under Readings", () => {
+  const wo = {
+    reading_points: [{ id: "mp-1", name: "Vibration", unit: "mm/s", kind: "condition", why: ["trigger"] }],
+    measurements: [{ id: "mp-1", name: "Vibration", unit: "mm/s", kind: "condition" }, { id: "mp-2", name: "Level", unit: "L", kind: "condition" }],
+    checklist: [{ text: "Vibration", ask: { kind: "number", point_id: "mp-1" } }],
+  };
+  assert.deepEqual(readingRows(wo).map((r) => r.id), ["mp-2"]);
+  assert.deepEqual(readingRows({ ...wo, checklist: [] }).map((r) => r.id), ["mp-1", "mp-2"]);
+});

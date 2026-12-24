@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import logging
 
+from backend.maintenance.action_causes import cause_of
 from backend.maintenance.store import new_id
 from backend.maintenance.core.dates_costs import _end_reason, _flag_value, date_text
 from backend.maintenance.core.errors import Invalid, work_management_on
@@ -293,6 +294,7 @@ class WorkOrderOps:
                 a = {**a, "reason": _end_reason(a.get("reason"), fm)}
             elif a.get("reason") not in (None, ""):
                 raise Invalid("Only a replacement takes a reason (failure, planned or other).")
+            cause_of(a)  # why it failed, when it says (action_causes.py)
             finding = a.get("finding") or None
             if kind == "inspect" and finding not in FINDINGS:
                 raise Invalid("An inspection's finding is ok, degraded or found_failed.")
@@ -396,6 +398,8 @@ class WorkOrderOps:
                 "failure_mode_id": fm, "notes": _text(a.get("notes"), "notes"), "on": day,
                 "ends": ends, "starts": starts, "on_fitment": on_fitment,
             })
+            if a.get("cause"):
+                self._emit("action.cause_set", {"id": action_id, "cause": a["cause"]})
             if kind == "inspect" and finding == "found_failed" and at in found_failed:
                 fitment, last_good = found_failed.pop(at)
                 self._emit("fitment.found_failed", {"fitment_id": fitment["id"], "position_id": at, "on": day,
@@ -489,6 +493,7 @@ class WorkOrderOps:
             self._mode_ref(at, finding.get("failure_mode_id") or None, finding.get("failure_mode_text"))
         if finding.get("part_id"):
             self._get(finding["part_id"], "Part")
+        cause_of(finding)
         if finding.get("notes") is not None:
             finding["notes"] = _text(finding["notes"], "notes")
         return finding

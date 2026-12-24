@@ -77,10 +77,13 @@ export function whoDidWhat(report) {
   const v = report.verification;
   if (v) add("Checked by", RESULT_SHORT[v.result], v.by, v.verified_on);
   const end = report.closed || report.rejected || report.no_fault_found;
-  if (end && !isOpen(report.status)) add(report.status === "closed" ? "Signed off by" : `${statusLabel(report.status)} by`, end.note, end.by, end.on);
+  if (end && !isOpen(report.status)) add(report.status === "closed" ? "Signed off by" : `${statusLabel(report.status)} by`,
+    [end.note, end.without_check && `Closed without a check that worked: ${end.without_check}`].filter(Boolean).join("\n"), end.by, end.on);
   if (isOpen(report.status) && !report.to_look_at) {
     const n = (report.actions || []).filter((a) => a.status === "open").length;
-    rows.push({ step: "Signed off by", what: n ? `${formatCount(n)} ${n === 1 ? "action" : "actions"} still open` : "", who: "Nobody yet", on: null });
+    // What's left before it can be signed: its actions, and a check that says it worked.
+    const left = [n > 0 && `${formatCount(n)} ${n === 1 ? "action" : "actions"} still open`, v?.result !== "worked" && "no check that it worked yet"];
+    rows.push({ step: "Signed off by", what: left.filter(Boolean).join(", "), who: "Nobody yet", on: null });
   }
   return rows;
 }

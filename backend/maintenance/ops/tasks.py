@@ -6,7 +6,7 @@ import logging
 import re
 from datetime import date, datetime, timedelta, timezone
 
-from backend.maintenance import how_often, next_due as _next_due, plan_dates, task_season as _task_season
+from backend.maintenance import checklist_answers, how_often, next_due as _next_due, plan_dates, task_season as _task_season
 from backend.maintenance.rcm_decisions import norm_unit as _norm_unit
 from backend.services import time_zones
 from backend.maintenance.core.cadence import _meter_map, meter_words
@@ -385,6 +385,7 @@ class TaskOps:
             "season_text": _task_season.describe(task),
             "also_interval": task.get("also_interval"), "also_unit": task.get("also_unit"),
             "instructions": task.get("instructions", ""), "checklist": task.get("checklist") or [],
+            **checklist_answers.task_view(task),  # what its lines ask besides a tick, only when some do
             "trade": task.get("trade", ""), "external_id": task.get("external_id", ""), **self.last_doing(task),
             # True when the last-done reading was worked out from the date (a measurement changed).
             "last_done_reading_estimated": bool(task.get("last_done_reading_estimated")),

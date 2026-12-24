@@ -5,7 +5,7 @@ from __future__ import annotations
 from backend.maintenance import how_often, plan_dates
 from backend.maintenance.rcm_decisions import norm_unit as _norm_unit
 from backend.maintenance.store import new_id
-from backend.maintenance.core.dates_costs import _WEEKDAY_NAMES, _checklist, _flag_value, _unit
+from backend.maintenance.core.dates_costs import _WEEKDAY_NAMES, _flag_value, _unit
 from backend.maintenance.core.errors import Invalid
 from backend.maintenance.core.helpers import _day, _interval, _list, _text, shortened
 from backend.maintenance.core.limits import MAX_TASKS, _DAYS_PER
@@ -479,10 +479,11 @@ class PackageProposalOps:
             raise Invalid(f"The outcome is one of {', '.join(SCHEDULED_OUTCOMES)}, or none.")
         if source not in TASK_SOURCES:
             raise Invalid(f"The source is one of {', '.join(TASK_SOURCES)}.")
+        steps, answers = self._checklist_given(checklist, node)  # what each line takes (checklist_answers.py)
         payload = {"id": new_id(), **ref, "name": name, "outcome": outcome,
                    "interval": interval, "unit": unit, "start": self.today(),
                    "source": source, "reference": _text(reference, "reference"),
-                   "instructions": _text(instructions, "instructions"), "checklist": _checklist(checklist),
+                   "instructions": _text(instructions, "instructions"), "checklist": steps,
                    "trade": _text(trade, "trade")}
         payload |= {k: v for k, v in self._also_limit(also_interval, also_unit).items() if v is not None}
         payload |= self._subject_checks(node, unit, payload.get("also_unit"), failure_mode_id, while_stored,
@@ -510,6 +511,7 @@ class PackageProposalOps:
                 raise Invalid("Last done can't be in the future.")
         self._quota("Task", MAX_TASKS)
         self._emit("task.added", payload)
+        self._set_checklist_answers(payload["id"], answers)
         if checked_trigger:
             self._emit("task.trigger_set", {"id": payload["id"], "trigger": checked_trigger})
         if rule not in (None, "", {}):
@@ -544,7 +546,7 @@ class PackageProposalOps:
         if instructions is not None:
             changes["instructions"] = _text(instructions, "instructions")[:4000]
         if checklist is not None:
-            changes["checklist"] = _checklist(checklist)
+            changes["checklist"], answers = self._checklist_given(checklist, subject, task)
         if trade is not None:
             changes["trade"] = _text(trade, "trade")
         if name is not None:
@@ -604,6 +606,8 @@ class PackageProposalOps:
                 rescheduled = ...
         if changes:
             self._emit("task.updated", {"id": task_id, "changes": changes})
+        if checklist is not None:
+            self._set_checklist_answers(task_id, answers)
         if start is not None and rescheduled is not ...:
             self._emit("task.rescheduled", {"id": task_id, "first_due": rescheduled, "on": self.today()})
         if checked_trigger is not ... and checked_trigger != (task.get("trigger") or None):

@@ -95,6 +95,7 @@ closed GET /api/maintenance/trade-rates
 closed PUT /api/maintenance/trade-rates
 closed GET /api/maintenance/tasks/{task_id}/twins
 closed GET /api/maintenance/tasks/{task_id}/lsa
+closed GET /api/maintenance/checklist-points
 closed GET /api/maintenance/tasks/{task_id}/trigger-points
 closed POST /api/maintenance/positions/{position_id}/events
 closed POST /api/maintenance/tasks/{task_id}/move
@@ -298,6 +299,10 @@ closed POST /api/maintenance/work-orders/{work_order_id}/close
 closed GET /api/maintenance/work-orders/{work_order_id}/after-closing
 closed POST /api/maintenance/work-orders/{work_order_id}/follow-ups
 closed PUT /api/maintenance/work-orders/{work_order_id}/lines/{task_id}
+open GET /api/maintenance/positions/{position_id}/downtime
+open POST /api/maintenance/stops
+open PATCH /api/maintenance/stops/{stop_id}
+open DELETE /api/maintenance/stops/{stop_id}
 closed GET /api/maintenance/tasks/{task_id}/restarts
 closed PUT /api/maintenance/tasks/{task_id}/restarts
 closed GET /api/maintenance/packages/{package_id}/steps

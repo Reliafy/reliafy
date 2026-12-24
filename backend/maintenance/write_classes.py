@@ -73,6 +73,7 @@ ACTIONS: dict[str, str] = {"apply": EACH} | _by_name({
     "approvals": {FREE: "answer withdraw", EACH: "send"},
     "work_orders": {WORK: "open update status close cancel generate labour part_used cost remove_entry check mark "
                           "raise_follow_up", FREE: "close_preview"},
+    "stops": {WORK: "add update remove"},
     # A report proposes a change to the plan; making it is one.
     "failure_reports": {PLAN: "make_change",
                         RECORD: "file update set_status investigate add_action update_action verify give add_note "
@@ -158,6 +159,7 @@ _ROUTES = _by_name({
                                 "detach_from_failure_report plan_failure_report_check confirm_failure_report "
                                 "move_failure_report"},
     "report_plan": {PLAN: "make_plan_change", RECORD: "propose_plan_change withdraw_plan_change"},
+    "stops": {WORK: "add_stop update_stop remove_stop"},
     "restarts": {PLAN: "set_task_restarts restart_schedule", FREE: "close_preview",
                  RECORD: "replace_meter correct_meter_replacement undo_meter_replacement"},
     "task_impact": {PLAN: "settle_task", FREE: "task_change_impact plan_impact"},
@@ -234,7 +236,7 @@ if len(ROUTES) != len(_ROUTES):
     raise ValueError("two routes share a name: a change kept until it's approved is found by it")
 
 EVENTS: dict[str, str] = _by_name({
-    "action": {RECORD: "recorded"},
+    "action": {RECORD: "cause_set recorded"},
     "approval": {FREE: "answered finished moved_on reminded requested withdrawn"},
     "approval_group": {SETUP: "removed saved"},
     "approval_rule": {SETUP: "removed saved"},
@@ -256,8 +258,8 @@ EVENTS: dict[str, str] = _by_name({
     "failure_mode": {PLAN: "added assigned merged moved outcomes_set placed restored retired updated",
                      RECORD: "analysed costs_set decision_notes_merged scored"},
     # plan_made says a report's change was made; the change is its own events.
-    "failure_report": {RECORD: "action_added action_updated check_planned checked_again confirmed filed given imported "
-                               "investigated linked moved no_fault_found noted noticed plan_made plan_proposed plan_withdrawn "
+    "failure_report": {RECORD: "action_added action_updated check_planned checked_again closed_without_check confirmed "
+                               "filed given imported investigated linked moved no_fault_found noted noticed plan_made plan_proposed plan_withdrawn "
                                "status to_look_at unlinked updated verified"},
     "fitment": {RECORD: "added corrected found_failed reinstated voided"},
     "function": {PLAN: "moved removed restored", RECORD: "added notes_set updated working_merged"},
@@ -300,7 +302,9 @@ EVENTS: dict[str, str] = _by_name({
     "signal_settings": {SETUP: "set"},
     "standard": {RECORD: "added moved notes_set removed restored updated"},
     "stock": {RECORD: "adjusted counted reorder_set"},
-    "task": {PLAN: "added basis_set counts_from_set linked moved non_working_set notice_set on_replace_set rescheduled resources_set "
+    "stop": {WORK: "added changed removed"},
+    # What a checklist line asks for, and the limits an answer is judged by, are what the work says to do.
+    "task": {PLAN: "added basis_set checklist_answers_set counts_from_set linked moved non_working_set notice_set on_replace_set rescheduled resources_set "
                    "restoration_set restored retired rule_set season_set shutdown_age_set support_set trigger_set "
                    "unlinked updated",
              RECORD: "cost_set visit_cost_set", WORK: "credited done_before_fit done_for overdue_carried"},
@@ -308,7 +312,7 @@ EVENTS: dict[str, str] = _by_name({
     "tree": {PLAN: "deleted restored"},
     "visit": {WORK: "deferred put_back skipped"},
     "work_order": {RECORD: "imported",
-                   WORK: "cancelled check closed cost entry_removed follow_up_raised labour line_marked line_taken_off moved "
+                   WORK: "cancelled check closed cost entry_removed follow_up_raised labour line_answered line_marked line_taken_off moved "
                          "needs_copied opened package_lines_added package_opened part_issued part_returned part_used "
                          "plan_changed status task_released uncancelled updated visit_set"},
     "workspace": {PLAN: "working_days_cleared working_days_set"},
@@ -330,7 +334,7 @@ def class_of_route(name: str, given: dict) -> str:
 DAY_OF: dict[str, str] = {
     **dict.fromkeys(("work_orders.close", "work_orders.labour", "fitments.fit", "fitments.remove", "fitments.move",
                      "items.place", "measurements.record", "measurements.meter_replaced", "parts.stock", "parts.count",
-                     "positions.log_event"), "on"),
+                     "positions.log_event", "work_orders.check", "stops.add"), "on"),
     "positions.out_of_service": "start", "items.out_of_service": "start", "tasks.restart": "on"}
 #: The app's own that say a day in their body.
 _DAY_IN_BODY = frozenset({f"{SCREEN_AREA}.close_work_order", f"{SCREEN_AREA}.restart_schedule", f"{SCREEN_AREA}.replace_meter"})

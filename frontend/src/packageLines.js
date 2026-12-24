@@ -3,6 +3,7 @@
 // what closing it sends. Pure functions, tested in packageLines.test.js.
 import { failureModeBody, failureModeNamed, failureModeReady } from "./maintenanceModes.js";
 import { dayText } from "./measuringPoint.js";
+import { rootCauseLabel } from "./failureReports.js";
 
 export const LINE_CHOICES = [
   { value: "done", label: "Done" },
@@ -23,6 +24,9 @@ export const PROBLEM_FINDINGS = [
 ];
 const FINDING_WORDS = { found_failed: "Found failed", degraded: "Degraded" };
 
+// Whether saying why makes sense: something that failed or was on its way to.
+export const asksCause = (found) => found in FINDING_WORDS;
+
 // Whether naming a failure mode makes sense: a finding, at a position (a line on a place has none).
 export const asksMode = (line, found) => found in FINDING_WORDS && Array.isArray(line?.failure_modes);
 
@@ -33,7 +37,7 @@ export function draftOf(line, choice) {
   const f = line.finding || {};
   const mode = f.failure_mode_id ? { choice: `id:${f.failure_mode_id}`, typed: "" }
     : f.failure_mode_text ? { choice: "new", typed: f.failure_mode_text } : null;
-  return { choice, text: lineText(line), found: choice === "problem" ? findingOf(f) : "", mode };
+  return { choice, text: lineText(line), found: choice === "problem" ? findingOf(f) : "", mode, ...(f.cause ? { cause: f.cause } : {}) };
 }
 
 // A saved finding as one of the answers above ("" for a replacement or repair saved another way).
@@ -78,7 +82,7 @@ export function lineSaid(line) {
   if (line?.state !== "problem") return text && `Not done: ${text}`;
   const f = line.finding || {};
   const mode = (line.failure_modes || []).find((m) => m.id === f.failure_mode_id)?.text || f.failure_mode_text || "";
-  const said = [mode, text].filter(Boolean).join(". ");
+  const said = [mode, text, f.cause && `Cause: ${rootCauseLabel(f.cause).toLowerCase()}`].filter(Boolean).join(". ");
   const what = f.kind === "inspect" ? FINDING_WORDS[f.finding] : "";
   return what ? (said ? `${what}: ${said}` : what) : said && `Problem: ${said}`;
 }
@@ -86,14 +90,14 @@ export function lineSaid(line) {
 // The body that marks a line: a reason for not done; for a problem, a finding at the line's position
 // (recorded when it closes): an inspection's, found failed or degraded and by which failure mode, or
 // for something else the note alone.
-export function markBody(choice, text = "", { found = "other", mode = null } = {}) {
+export function markBody(choice, text = "", { found = "other", mode = null, cause = "" } = {}) {
   const t = String(text || "").trim();
   if (choice === "done") return { state: "done" };
   if (choice === "not_done") return { state: "not_done", reason: t };
   if (choice !== "problem") return { state: "todo" };
   if (!(found in FINDING_WORDS)) return { state: "problem", finding: { kind: "other", notes: t } };
   const named = Object.fromEntries(Object.entries(failureModeBody(mode)).filter(([, v]) => v));
-  return { state: "problem", finding: { kind: "inspect", finding: found, ...named, notes: t } };
+  return { state: "problem", finding: { kind: "inspect", finding: found, ...named, ...(cause ? { cause } : {}), notes: t } };
 }
 
 // Lines with no answer yet: their names, in order.

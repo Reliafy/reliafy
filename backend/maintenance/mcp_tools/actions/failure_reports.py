@@ -29,6 +29,8 @@ def maintenance_failure_reports(
             "set_status: the report's (reported, investigating, corrective_action, verifying, closed, "
             "rejected, no_fault_found). update_action: the action's (open, done, dropped)."))] = None,
         note: str | None = None, duplicate_of: str | None = None, tested_with: str | None = None,
+        without_check: Annotated[str | None, Field(description=(
+            "set_status closed: why it's closed with no verification that says it worked, in the user's words."))] = None,
         notes: str | None = None,
         root_cause_category: Literal["design", "material", "installation", "operation", "maintenance", "wear",
                                      "environment", "unknown", "other"] | str | None = None,
@@ -73,7 +75,7 @@ def maintenance_failure_reports(
         return run(m.update_failure_report, report_id, by=who, **fields) if fields or out is None else out
     if action == "set_status":
         return run(m.set_failure_report_status, report_id, status, note or "", duplicate_of, tested_with or "",
-                   by=who)
+                   by=who, without_check=without_check or "")
     if action == "investigate":
         return run(m.investigate_failure_report, report_id, notes, root_cause_category, root_cause, whys, by=who)
     if action == "add_action":

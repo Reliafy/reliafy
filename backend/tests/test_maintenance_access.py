@@ -179,6 +179,11 @@ def test_what_a_free_account_makes_never_reads_as_a_plan_that_ended(on):
     assert client.post(f"{M}/positions/{pump}/backup", json={}).status_code == 200
     report = client.post(f"{M}/failure-reports", json={"position_id": pump, "title": "Leak"}).json()["id"]
     assert client.post(f"{M}/failure-reports/{report}/actions", json={"what": "New seal"}).status_code == 200
+    stop = client.post(f"{M}/stops", json={"report_id": report, "hours": 3, "on": "2026-02-01"}).json()["id"]
+    assert client.patch(f"{M}/stops/{stop}", json={"hours": 4}).json()["hours"] == 4
+    assert client.get(f"{M}/positions/{pump}/downtime?start=2026-01-01&end=2026-03-01").json()["unplanned_hours"] == 4
+    refused = client.post(f"{M}/stops", json={"work_order_id": "w1", "hours": 3, "on": "2026-02-01"})
+    assert refused.status_code == 422 and "aren't available on your account" in refused.json()["detail"]
     assert not holds_records(FREE)
     assert access_of(user_of(FREE)).code == "pro_required"
 

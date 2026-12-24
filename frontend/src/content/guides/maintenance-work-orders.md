@@ -160,6 +160,45 @@ changed since, the box says what the task says now: check which applies before
 starting. An older work order, raised before these copies were kept, shows its
 task as it is now, and says so.
 
+## The checklist
+
+A task's checklist is a line per step, and each step is a tick on its work
+order. A step can ask for more. On the task, open **Checklist** (or **Ask for
+more than a tick** under it) and choose for each line:
+
+- **Pass or fail**.
+- **A number**, with its unit and, if you like, the lowest and highest it should
+  be. Under **Also a reading of**, pick one of the asset's own measurements and
+  the number is recorded there too, so it's typed once.
+- **One of a few choices**, which you list.
+
+On the work order each line takes its answer as you go, and it's saved at once.
+A line that fails, or a number outside its limits, says so, asks what was wrong
+and offers **Raise a repair job**: one for each line, and only when you ask.
+Once it's raised, the line shows its number. A line with no answer doesn't stop
+you closing; the form lists those still blank.
+
+A work order keeps what its lines asked when it was raised, so changing the task
+later doesn't change a job already out.
+
+## When the asset was stopped
+
+Under **Asset stopped** on a work order, **Add a stop** records when it stopped
+and when it ran again, or just how many hours and on which day. Add as many as
+there were. A breakdown's stop starts as **Not planned**, and planned work's as
+**Planned**; change it if that's wrong. Leave **Ran again** empty while it's
+still stopped, and use **It ran again…** when it does. If what stopped is the
+whole set, not the pump you worked on, pick it under **What stopped**.
+
+A stop is kept once. If the work order is a corrective action on a failure
+report, both show the same one, and a change on either is a change on both.
+
+To see an asset's downtime, open its **History** tab in the Explorer and choose
+**Downtime**: the hours it was stopped between two days, planned and not, and
+each stop. Two stops at the same time count once. Time while the asset was out
+of service isn't downtime. A stop on something inside it is listed under it, not
+added to it: record one on the asset too if that stopped.
+
 ## Change it or cancel it
 
 Until it's closed, a work order can be changed or cancelled, whether it's open,
@@ -187,12 +226,13 @@ work order came from:
 
 - a check (an on-condition task, a failure-finding test, or a task that asks
   for a reading) starts at **Checked, nothing done**;
-- a fixed-interval task starts at **Replaced it**;
+- a task that replaces the item (**Replace at age**, and it leaves the item as
+  new) starts at **Replaced it**;
 - a corrective (breakdown) work order starts at nothing: choose what was done,
   and **Close work order** stays greyed out, saying what's missing, until you
   do;
-- other work with no task starts at a replacement on a position, or a repair
-  elsewhere.
+- anything else, such as an oil change, greasing or work with no task, starts
+  at **Other work**: done, with nothing replaced.
 
 Change it to what really happened: **Replaced it**, **Repaired it**,
 **Inspected it** (with what you found: OK, degraded or found failed) or
@@ -203,6 +243,10 @@ it starts at **No, a planned replacement**. A line under the action says
 what closing will record: a failure (counted as failed in life fits) or a
 planned replacement (counted as still running). Add another
 action when you did more than one thing.
+
+A repair, a failure or something found failed or degraded also asks for its
+**Cause**, from the same list a failure report uses. It's optional, like the
+failure mode.
 
 When what failed is inside the work order's position (the seal inside the pump
 whose check this is), pick it under **On** for each action: the finding, the

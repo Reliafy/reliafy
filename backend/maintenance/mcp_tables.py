@@ -178,6 +178,9 @@ GET_KINDS: Table = {
         days. can false, with why, when there's nothing to move."""),
     "visit_history": ("id", "", """id = a task or a work package. Its visits, newest first: done, skipped or
         open, each with its original date, deferrals and whether it was done inside its original window."""),
+    "downtime": ("id", "start end", """id = a position. The hours it was stopped from start to end (days; default the
+        last year): planned, unplanned, each stop, and each position inside it that stopped, not added in. Time out
+        of service isn't downtime."""),
     "service_return": ("id", "", """id = a position or an item out of service. Each task on it or inside it, with
         its date kept, carried on (the time out doesn't count) or started again (positions.in_service)."""),
     "working_days": ("", "id", """The working days, holidays and what a visit on a non-working day does; id = a
@@ -489,9 +492,9 @@ FAILURE_REPORTS: Table = {
                "item_id position_id to_look_at", """Change a report's own fields while it's open ('' clears the failure mode or
         item). position_id moves it to the position it's really about, with the item fitted there that day;
         to_look_at false says something reported to look at was a failure: from here it counts as one."""),
-    "set_status": ("report_id status", "note duplicate_of tested_with", """Move it along: reported, investigating,
-        corrective_action, verifying (any direction), closed (needs a verification that worked or was unclear;
-        note = the sign-off), rejected (note = the reason; duplicate_of = the other report's id) or
+    "set_status": ("report_id status", "note duplicate_of tested_with without_check", """Move it along: reported,
+        investigating, corrective_action, verifying (any direction), closed (needs a verification that worked, or
+        without_check: why it's closed without one; note = the sign-off), rejected (note = the reason; duplicate_of = the other report's id) or
         no_fault_found (tested, nothing wrong: note = the finding, tested_with = how; kept as a removal, never a
         failure). From closed, rejected or no_fault_found the only move is back to an open status."""),
     "investigate": ("report_id", "notes root_cause_category root_cause whys", """The investigation, saved whole (a
@@ -662,10 +665,14 @@ WORK_ORDERS: Table = {
     "cost": ("work_order_id description amount", "", "Any other cost (a contractor, hire, call-out)."),
     "remove_entry": ("entry_id", "", """Remove a labour, part or cost entry made by mistake (ids on the work order).
         Parts taken from stock go back to the store they came from (removed.stock says)."""),
-    "raise_follow_up": ("work_order_id key", "", """The corrective work order a closed one's finding still needs (key: from
-        get.work_order's follow_ups), linked both ways. Raised once: asked again, it gives the job already raised
+    "raise_follow_up": ("work_order_id key", "", """The corrective work order a closed one's finding still needs, or a
+        checklist line that failed on an open one (key: from get.work_order's follow_ups), linked both ways. Raised once: asked again, it gives the job already raised
         (already_raised, message)."""),
-    "check": ("work_order_id index", "done", "Tick (done true, default) or untick a checklist line, numbered from 0."),
+    "check": ("work_order_id index", "done value note on", """Tick (done true, default) or untick a checklist line, numbered
+        from 0. One with an ask on get.work_order takes value instead: pass or fail, a number in its unit, or one of
+        its choices, and a note (ask for one when it fails or is outside its limits). A number that names a
+        measurement is recorded as a reading of it. A line that fails is in follow_ups: offer raise_follow_up. on: the day it
+        was answered (default today)."""),
     "mark": ("work_order_id task_id state", "reason finding", """A work package's line, saved at once: done,
         not_done (reason), problem (finding, recorded at close) or todo."""),
 }
@@ -712,6 +719,15 @@ VISITS: Table = {
         moves later)."""),
     "spread": ("ids", "start dry_run", """The same tasks or packages on several assets, begun evenly across their
         interval. dry_run (default true) only gives the dates."""),
+}
+
+STOPS: Table = {
+    "add": ("", "work_order_id report_id position_id started ended hours on planned note", """Record when an asset
+        was stopped: started and ended (none: still stopped), or hours and on. One stop is recorded once: a failure
+        report and the jobs of its corrective actions show each other's, so read get.work_order or
+        get.failure_report (stops) first."""),
+    "update": ("stop_id", "started ended hours on planned note position_id", "Change one: ended says when it ran again."),
+    "remove": ("stop_id", "", "Take one off, recorded by mistake."),
 }
 
 MEASUREMENTS: Table = {
@@ -1077,7 +1093,7 @@ TABLES: dict[str, tuple[str, Table]] = {
     "maintenance_tasks": ("action", TASKS), "maintenance_proposals": ("action", PROPOSALS),
     "maintenance_approvals": ("action", APPROVALS),
     "maintenance_work_orders": ("action", WORK_ORDERS), "maintenance_packages": ("action", PACKAGES),
-    "maintenance_visits": ("action", VISITS),
+    "maintenance_visits": ("action", VISITS), "maintenance_stops": ("action", STOPS),
     "maintenance_failure_reports": ("action", FAILURE_REPORTS), "maintenance_products": ("action", PRODUCTS),
     "maintenance_measurements": ("action", MEASUREMENTS), "maintenance_signals": ("action", SIGNALS),
     "maintenance_signal_data": ("action", SIGNAL_DATA),

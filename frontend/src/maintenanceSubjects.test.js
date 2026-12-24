@@ -3,7 +3,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
-  actionKinds, closeActionBlocker, closeActionKind, closeTarget, defaultCloseKind, defaultFailed, followUpText, foundFailedText, itemAtText, newItemBody, replaceReason, replaceRecordText, subjectApiPath, subjectBadge, subjectPath, taskUnits, whileStoredText,
+  actionKinds, causeAsked, closeActionBlocker, closeActionKind, closeTarget, defaultCloseKind, defaultFailed, followUpText, foundFailedText, itemAtText, newItemBody, replaceReason, replaceRecordText, subjectApiPath, subjectBadge, subjectPath, taskUnits, whileStoredText,
 } from "./maintenanceSubjects.js";
 
 test("each subject has its own page and API path", () => {
@@ -52,25 +52,14 @@ test("a replacement is offered only where it can be recorded", () => {
   assert.deepEqual(actionKinds(kinds, {}), kinds);
 });
 
-test("a close form starts from what the work order's task is", () => {
-  const pos = { can_replace: true, subject: { kind: "position" } };
-  // A weekly pH check (on condition) or a failure-finding test: checked, nothing replaced.
-  assert.equal(defaultCloseKind({ ...pos, task: { id: "t", outcome: "on_condition" } }), "checked");
-  assert.equal(defaultCloseKind({ ...pos, task: { id: "t", outcome: "failure_finding" } }), "checked");
-  // A task that asks for a reading (its tool reads a point) is a check too.
-  assert.equal(defaultCloseKind({ ...pos, task: { id: "t" }, reading_points: [{ task_id: "t", why: ["tool"] }] }), "checked");
-  // A setting where it is doesn't make the task a check.
-  assert.equal(defaultCloseKind({ ...pos, task: { id: "t" }, reading_points: [{ task_id: "t", why: ["setting"] }] }), "replace");
-  // A fixed-interval replacement: replaced.
-  assert.equal(defaultCloseKind({ ...pos, task: { id: "t", outcome: "fixed_interval" } }), "replace");
-  // A package of checks only: checked; a replacement among them: replaced.
-  assert.equal(defaultCloseKind({ ...pos, tasks: [{ outcome: "on_condition" }, { outcome: "failure_finding" }] }), "checked");
-  assert.equal(defaultCloseKind({ ...pos, tasks: [{ outcome: "on_condition" }, { outcome: "fixed_interval" }] }), "replace");
-  // No task: as before (a replacement at a position, a repair elsewhere); rounds and inspections inspect.
-  assert.equal(defaultCloseKind(pos), "replace");
-  assert.equal(defaultCloseKind({ can_replace: false, subject: { kind: "item" } }), "repair");
-  assert.equal(defaultCloseKind({ subject: { kind: "location" }, can_replace: false }), "inspect");
-  assert.equal(defaultCloseKind({ ...pos, type: "inspection", task: { outcome: "fixed_interval" } }), "inspect");
+test("the close form starts at what the work order says it most likely records", () => {
+  const starts = (closes_as) => defaultCloseKind({ can_replace: true, closes_as });
+  assert.equal(starts({ kind: "inspect", finding: "ok" }), "checked"); // a check
+  assert.equal(starts({ kind: "inspect" }), "inspect"); // a round: its finding still to say
+  assert.equal(starts({ kind: "replace" }), "replace"); // a replacement
+  assert.equal(starts({ kind: "other" }), "other"); // an oil change: done, nothing replaced
+  assert.equal(starts(null), ""); // a breakdown, a package's visit
+  assert.equal(defaultCloseKind({ can_replace: true }), ""); // never guessed here
 });
 
 test("checked, nothing done is sent as an inspection that found it OK", () => {
@@ -83,7 +72,6 @@ test("a breakdown's close starts at nothing: the person says what was done and w
   const breakdown = { ...fitted, type: "corrective" };
   // No preset action and no preset answer: a hurried close can't record a failure nobody saw.
   assert.equal(defaultCloseKind(breakdown), "");
-  assert.equal(defaultCloseKind({ ...breakdown, task: { id: "t", outcome: "fixed_interval" } }), "");
   assert.equal(defaultFailed(breakdown), null);
   assert.match(replaceRecordText({ failed: null }, breakdown), /^Say whether it failed: a failure ends Pump P1's time at Pump 3 as failed/);
   // The Close button says what's missing, in order.
@@ -155,4 +143,11 @@ test("followUpText: what was found and where, beside the button", () => {
     "Found degraded on Valve (Work the valve), and nothing was fixed here.",
     "Found degraded, and nothing was fixed here.",
   ]);
+});
+
+test("a cause is asked for what failed, and for nothing else", () => {
+  for (const a of [{ kind: "repair" }, { kind: "replace", failed: true }, { kind: "inspect", finding: "found_failed" },
+    { kind: "inspect", finding: "degraded" }]) assert.equal(causeAsked(a), true, JSON.stringify(a));
+  for (const a of [null, { kind: "" }, { kind: "replace", failed: false }, { kind: "replace", failed: null }, { kind: "inspect", finding: "ok" },
+    { kind: "checked" }, { kind: "other" }]) assert.equal(causeAsked(a), false, JSON.stringify(a));
 });

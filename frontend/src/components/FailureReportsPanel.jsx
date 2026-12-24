@@ -11,6 +11,7 @@ import { PRODUCTS_GUIDE } from "../products.js";
 import FailureReportDetail from "./FailureReportDetail.jsx";
 import Panel from "./Panel.jsx";
 import FailureRanking from "./FailureRanking.jsx";
+import DowntimePanel from "./DowntimePanel.jsx";
 import { VIEWS, viewAsked } from "../failureRanking.js";
 import { choiceAsk } from "../urlAsks.js";
 import SegmentedControl from "./ui/SegmentedControl.jsx";
@@ -176,7 +177,8 @@ export default function FailureReportsPanel({ row, display, today, version, repo
   // The failure modes seen in this scope's reports, for the filter.
   const [modes, setModes] = useState(new Map());
   const seq = useRef(0);
-  // Reports (the list) or Ranking (FRACAS: the failures below, ranked), on a position's row.
+  // Reports (the list), Ranking (FRACAS: the failures below, ranked) or Downtime (when it was stopped), on a
+  // position's row.
   const navigate = useNavigate();
   const location = useLocation();
   const [view, setView] = useState(() => viewAsked(typeof window !== "undefined" ? window.location.search : ""));
@@ -253,11 +255,12 @@ export default function FailureReportsPanel({ row, display, today, version, repo
   }, [around, filters.since, filters.until, version]);
 
   const set = (k, v) => setFilters((f) => ({ ...f, [k]: v }));
-  // Reports or Ranking is in the address, as a link asks for it (urlAsks.js), so Back comes to it.
+  // Which is shown is in the address, as a link asks for it (urlAsks.js), so Back comes to it.
   const showView = (v) => {
     setView(v);
     const q = new URLSearchParams(window.location.search);
-    if (v === "ranking") q.set("fview", v); else for (const k of ["fview", "group", "rank", "window", "since", "until"]) q.delete(k);
+    if (v !== "ranking") for (const k of ["fview", "group", "rank", "window", "since", "until"]) q.delete(k);
+    if (v !== "reports") q.set("fview", v);
     navigate({ pathname: location.pathname, search: `?${q}`, hash: location.hash }, { replace: true, state: location.state });
   };
   // Every report the filters leave, not just the page shown, then the failures nobody reported.
@@ -307,7 +310,7 @@ export default function FailureReportsPanel({ row, display, today, version, repo
     setView("reports");
   };
   const switcher = canRank && (
-    <SegmentedControl options={VIEWS} value={view} onChange={showView} label="Failure reports or ranking" size="sm" />
+    <SegmentedControl options={design ? VIEWS.filter((v) => v.value !== "downtime") : VIEWS} value={view} onChange={showView} label="Failure reports or ranking" size="sm" />
   );
 
   if (reports.id) {
@@ -379,6 +382,15 @@ export default function FailureReportsPanel({ row, display, today, version, repo
         <div className="cluster justify-between">{switcher}</div>
         <FailureRanking positionId={row.key} version={version} onOpenReports={openReports} onSelect={onSelect}
                         onAdd={canAdd ? addHere : null} />
+      </div>
+    );
+  }
+
+  if (canRank && !design && view === "downtime") {
+    return (
+      <div className="fr-panel stack">
+        <div className="cluster justify-between">{switcher}</div>
+        <DowntimePanel row={row} today={today} version={version} viewOnly={reports.viewOnly} onSelect={onSelect} />
       </div>
     );
   }

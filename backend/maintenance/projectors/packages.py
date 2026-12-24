@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from backend.maintenance.checklist_answers import ask_steps
 from backend.maintenance.store import GraphStore
 from backend.maintenance.projectors.notes import _note_entry, _patch
 from backend.maintenance.projectors.tasks import _subject_id
@@ -107,16 +108,16 @@ def _back_in_service(s: GraphStore, org: str, p: dict) -> None:
     s.patch_node(org, p["id"], {"out_of_service": None, "service_history": history})
 
 
-def _package_lines(lines: list[dict]) -> list[dict]:
+def _package_lines(s: GraphStore, org: str, lines: list[dict]) -> list[dict]:
     """A package work order's checklist lines for ``lines`` (one per task): the
-    task's line, then its own steps."""
+    task's line, then its own steps, each with what it asks (checklist_answers.py)."""
     out = []
     for line in lines:
         out.append({"text": line["name"], "done": False, "task_id": line["task_id"]}
                    | ({"position_id": line["position_id"]} if line.get("position_id") else {}))
         out += [{"text": t, "done": False, "task_id": line["task_id"], "step": True}
                 for t in line.get("checklist") or []]
-    return out
+    return ask_steps(s, org, out)
 
 
 def _line_record(line: dict) -> dict:
@@ -130,7 +131,7 @@ def _work_order_package_opened(s: GraphStore, org: str, p: dict) -> None:
         "number": p["number"], "title": p["title"], "type": p["type"], "status": "open",
         "opened": p["on"], "due": p.get("due"), "closed": None, "notes": p.get("notes", ""),
         "note_history": _note_entry([], p["on"], "set", p.get("notes", "")),
-        "instructions": "", "checklist": _package_lines(lines),
+        "instructions": "", "checklist": _package_lines(s, org, lines),
         "status_history": [{"status": "open", "on": p["on"]}],
         "visit_on": p["visit_on"], "visit_number": p.get("visit_number"), "covers_to": p["visit_on"],
         "lines": [_line_record(line) for line in lines], "released": [],
@@ -151,7 +152,7 @@ def _work_order_package_lines_added(s: GraphStore, org: str, p: dict) -> None:
     wo = s.node(org, p["id"])
     lines = p.get("lines") or []
     s.patch_node(org, p["id"], {
-        "checklist": [dict(c) for c in wo.get("checklist") or []] + _package_lines(lines),
+        "checklist": [dict(c) for c in wo.get("checklist") or []] + _package_lines(s, org, lines),
         "lines": list(wo.get("lines") or []) + [_line_record(line) for line in lines],
         "covers_to": max(wo.get("covers_to") or "", p["through"]),
     })

@@ -20,9 +20,12 @@ from __future__ import annotations
 
 import time
 
+from backend.maintenance.checklist_answers import line_findings
+from backend.maintenance.core.dates_costs import date_text
 from backend.maintenance.core.errors import Changed, Invalid
 from backend.maintenance.core.helpers import shortened
 from backend.maintenance.core.limits import LONG_TEXT
+from backend.maintenance.core.terms import OPEN_STATUSES
 from backend.maintenance.store import GraphStore
 
 #: What an inspection found, in words. Anything else marked on a visit's line is "a problem".
@@ -57,7 +60,13 @@ def findings(wo: dict) -> list[dict]:
     * each line of a package's work order marked as a problem (found failed, degraded, or something
       else), unless the line's own answer or an action given at the close replaced or repaired it;
     * each inspection that found something failed or degraded, at a position where nothing was replaced
-      or repaired on the same work order (one a position)."""
+      or repaired on the same work order (one a position);
+    * each checklist line that failed, or whose number was outside its limits (checklist_answers.py), at a
+      position nothing was done at. These are there while the job is still open too."""
+    on = next(({"kind": k, **{x: wo[k].get(x) for x in ("id", "name")}} for k in ("position", "item", "location")
+               if wo.get(k)), None)
+    if wo.get("status") in OPEN_STATUSES:
+        return line_findings(wo, set(), f"Raised from work order #{wo['number']}", on)
     if wo.get("status") != "closed":
         return []
     own = (wo.get("position") or {}).get("id")
@@ -77,7 +86,7 @@ def findings(wo: dict) -> list[dict]:
         if same:
             actions.remove(next((a for a in same if a.get("position")), same[0]))
     fixed = {at(a) for a in actions if a["kind"] in FIXES}
-    source = f"Raised from work order #{wo['number']}, closed {wo.get('closed') or ''}"
+    source = f"Raised from work order #{wo['number']}, closed {date_text(wo.get('closed'), 'exact') or ''}"
     out: list[dict] = []
     seen: set = set()
     for line in problems:
@@ -101,7 +110,7 @@ def findings(wo: dict) -> list[dict]:
         mode = (a.get("failure_mode") or {}).get("text")
         out.append(_finding(pid, {"kind": "position", "id": pid, "name": where.get("name") or ""}, a["finding"],
                             a.get("notes") or "", mode or FOUND[a["finding"]], source))
-    return out
+    return out + line_findings(wo, fixed, source, on)
 
 
 def _finding(key: str, subject: dict, found: str, notes: str, what: str, source: str, line: str | None = None) -> dict:
@@ -126,7 +135,15 @@ class FollowUpOps:
             job = self._repair_job(node, f["key"])[1]
             live = job is not None and job["status"] != "cancelled"
             rows.append({**f, "work_order": {k: job[k] for k in ("id", "number", "title", "status")} if live else None})
-        return {"follow_ups": rows,
+        # A checklist line keeps the repair job raised for it, whatever it's answered with after.
+        raised = {}
+        for c in wo.get("checklist") or []:
+            job = self._repair_job(node, f"check:{c['key']}")[1] if c.get("key") else None
+            if job is not None and job["status"] != "cancelled":
+                raised[c["key"]] = {k: job[k] for k in ("id", "number", "title", "status")}
+        lines = {"checklist": [{**c, "work_order": raised[c["key"]]} if c.get("key") in raised else c
+                               for c in wo["checklist"]]} if raised else {}
+        return {**lines, "follow_ups": rows,
                 "raised_from": {k: source[0][k] for k in ("id", "number", "title")} if source else None}
 
     def _repair_job(self, closed: dict, key: str) -> tuple[str | None, dict | None]:
@@ -135,17 +152,17 @@ class FollowUpOps:
         return held, self.s.node(self.org, held, "WorkOrder") if held else None
 
     def raise_follow_up(self, work_order_id: str, key) -> dict:
-        """Raise the corrective work order one finding of a closed work order still needs (``key``: one of
-        its read's ``follow_ups``), linked both ways. A finding has one repair job: asked again, or by two
+        """Raise the corrective work order one finding of a closed work order still needs, or a checklist line
+        that failed on one still open (``key``: one of its read's ``follow_ups``), linked both ways. A finding has one repair job: asked again, or by two
         people at once, the first is given back, with ``already_raised`` true and a ``message`` saying so.
         One that was cancelled doesn't count. Returns the repair job."""
         self._need_work_management()
         closed = self.work_order(work_order_id)
-        if closed["status"] != "closed":
+        found = next((f for f in closed["follow_ups"] if f["key"] == key), None)
+        if closed["status"] != "closed" and found is None:
             raise Invalid("A repair job is raised from a closed work order's findings. Close this one first, with "
                           "what was found." if closed["status"] != "cancelled" else
                           "This work order was cancelled, so it has no findings to raise a repair job for.")
-        found = next((f for f in closed["follow_ups"] if f["key"] == key), None)
         if found is None:
             raise Invalid("That isn't one of this work order's findings that still needs work. Reload the page to see "
                           "them.", agent="key is one of follow_ups[].key on maintenance get.work_order.")

@@ -76,6 +76,20 @@ def _failure_report_status(s: GraphStore, org: str, p: dict) -> None:
     s.patch_node(org, p["id"], changes | {"history": _report_history(r, p, _report_line(word, note))})
 
 
+def _failure_report_closed_without_check(s: GraphStore, org: str, p: dict) -> None:
+    """failure_report.closed_without_check (Dec 2026): closed with no verification that says it worked.
+    Why is kept beside the sign-off (without_check), with what the last one said (check; null: there was none)."""
+    r = s.node(org, p["id"])
+    closed = {"on": p["on"], "by": p["by"], "note": p.get("note", ""), "without_check": p["why"],
+              "check": p.get("result")}
+    line = _report_line("Closed without a verification that worked", p["why"])
+    if p.get("note"):
+        line += f" ({shortened(p['note'], 80)[0]})"
+    s.patch_node(org, p["id"], {"status": "closed", "closed": closed, "rejected": None,
+                                **({"no_fault_found": None} if r.get("no_fault_found") is not None else {}),
+                                "history": _report_history(r, p, line)})
+
+
 def _failure_report_no_fault_found(s: GraphStore, org: str, p: dict) -> None:
     """failure_report.no_fault_found (Nov 2026): the removal was tested and nothing was
     wrong. The report ends there (like a rejection) but stays as a removal: the
