@@ -164,3 +164,42 @@ test("A failure report proposes a change to the plan, makes it, and says what ca
   expect(JSON.stringify((await read(request, `/packages/${p.pkg.id}`)).tasks)).not.toContain(p.oil);
   await expectHealthy(page, problems, { label: "a report's change to the plan, at 400 px", root: ".tx-detail" });
 });
+
+for (const width of [1280, 400]) {
+  test(`a line off a visit it's still due on says the visit is skipped, and asks about the law, at ${width} px`, async ({ page, request, problems }) => {
+    const tag = `l${width}x${Date.now()}`;
+    const post = (path, data) => postOk(request, `${M}${path}`, data);
+    const pos = await post("/positions", { name: `Pressure vessel ${tag}` });
+    const valve = await post(`/positions/${pos.id}/tasks`, { name: `Test the relief valve ${tag}`, interval: 1, unit: "months", source: "statutory" });
+    const gauge = await post(`/positions/${pos.id}/tasks`, { name: `Read the gauge ${tag}`, interval: 1, unit: "months" });
+    const pkg = await post("/packages", { name: `Monthly round ${tag}`, position_id: pos.id, every: 1, unit: "months", anchor: daysAgo(-5), tasks: [valve.id, gauge.id] });
+    const { work_order: job } = await post(`/packages/${pkg.id}/raise`, {});
+    await page.setViewportSize({ width, height: 860 });
+    await open(page, `/asset-register/explorer?root=${pos.id}&sel=${pos.id}&tab=maintenance&mtask=${valve.id}`);
+    const form = page.getByRole("form", { name: /^Task: / });
+    await form.getByRole("spinbutton").first().fill("2");
+    await form.getByRole("button", { name: "Save", exact: true }).click();
+    const ask = page.getByRole("dialog", { name: `Change how often “Test the relief valve ${tag}” is done?` });
+    await ask.getByRole("radio", { name: /Leave it as it is/ }).check();
+    const line = ask.getByRole("checkbox", { name: `Take the task off work order #${job.number}` });
+    if (!(await line.isChecked())) await line.check();
+    await expect(ask).toContainText(/Its visit on .+ is then skipped\./);
+    await expect(ask).toContainText("A law, a regulation or a standard requires this");
+    const save = ask.getByRole("button", { name: "Save the change" });
+    await expect(save).toBeDisabled();
+    await expect(ask).toContainText("Tick that it may be skipped first.");
+    await expect.poll(() => sideways(page)).toBeLessThanOrEqual(0);
+    await shot(page, `task-change-law-${width}`);
+    // Left on the job, nothing is skipped and nothing is asked.
+    await line.uncheck();
+    await expect(ask).not.toContainText("A law, a regulation");
+    await expect(save).toBeEnabled();
+    await line.check();
+    await ask.getByRole("checkbox", { name: "I've checked that it may be skipped" }).check();
+    await save.click();
+    await expect(ask).toHaveCount(0);
+    expect(JSON.stringify((await read(request, `/work-orders/${job.id}`)).taken_off)).toContain(`Test the relief valve ${tag}`);
+    expect((await read(request, `/tasks/${valve.id}/lsa`)).task.interval).toBe(2);
+    await expectHealthy(page, problems, { label: `a skip a law asks about, at ${width} px` });
+  });
+}

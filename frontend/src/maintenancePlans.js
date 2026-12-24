@@ -192,7 +192,7 @@ function timing(args) {
 const ARG_WORDS = {
   trade: "who may do it", instructions: "instructions", checklist: "steps", reference: "reference", source: "where it comes from",
   notes: "notes", season: "season", excluding: "excluded dates", start: "first due date", tolerance: "window", tasks: "which visits",
-  resources: "what it needs", cost: "cost", visit_cost: "visit cost", outcome: "kind of task", failure_mode_id: "failure mode",
+  counts_from: "what the next one counts from", resources: "what it needs", cost: "cost", visit_cost: "visit cost", outcome: "kind of task", failure_mode_id: "failure mode",
 };
 const TIMING_ARGS = new Set(["interval", "unit", "also_interval", "also_unit", "rule", "every", "weekday", "nth", "day", "month",
   "anchor", "clear_pattern", "timing", "counts_from", "tolerance_unit", "name"]);
@@ -216,23 +216,43 @@ function editWords(args, what) {
   return [...new Set(said.filter(Boolean))].join("; ");
 }
 
+// A change made on a screen and held for approval is kept as that screen sent it: the action it's the
+// same as, for the words.
+const ON_A_SCREEN = {
+  "app.update_task": "tasks.update", "app.create_task": "tasks.create", "app.create_item_task": "tasks.create",
+  "app.create_location_task": "tasks.create", "app.add_failure_mode_task": "tasks.create", "app.retire_task": "tasks.retire",
+  "app.restore_task": "tasks.restore", "app.create_package": "packages.create", "app.update_package": "packages.update",
+  "app.add_package_task": "packages.add_task", "app.remove_package_task": "packages.remove_task",
+};
+// Those whose own name says too little, from a screen or as an action.
+const SAID_AS = Object.fromEntries([
+  ["Change what goes with a task", "app.settle_task", "tasks.settle"],
+  ["Change what finishing a task restarts", "app.set_task_restarts", "tasks.set_restarts"],
+  ["Start a schedule again", "app.restart_schedule", "tasks.restart"],
+  ["Make a failure report's change", "app.make_plan_change", "failure_reports.make_change"],
+  ["Import a sheet", "app.import_sheet", "workspace.import_history"],
+  ["Close a work order", "app.close_work_order", "work_orders.close"],
+].flatMap(([what, ...actions]) => actions.map((a) => [a, what])));
 // One change of a draft, for people: {what (the action), subject (its name), detail}. names: {id: name}
-// from the draft; a record the draft itself makes is named by the change that makes it (@ref).
-export function changeWords(op, names = {}, changes = []) {
-  const args = op?.args || {};
+// from the draft; a record the draft itself makes is named by the change that makes it (@ref). An
+// edit is told by says, what the preview found it changes. Without that, one a screen made is told by how
+// often it's done, as a screen sends its whole form.
+export function changeWords(op, names = {}, changes = [], says = "") {
+  const { body, _ids, ...given } = op?.args || {};
+  const args = { ...given, ...(body && typeof body === "object" ? body : {}) };
   const named = (id) => {
     if (typeof id !== "string") return "";
     if (id[0] !== "@") return names[id] || "";
     return changes.find((c) => c.ref === id.slice(1).split(".")[0])?.args?.name || "";
   };
   const place = named(args.position_id || args.location_id || args.item_id);
-  const [area, action] = String(op?.do || "").split(".");
+  const [area, action] = (ON_A_SCREEN[op?.do] || String(op?.do || "")).split(".");
   const kind = { tasks: "task", packages: "package" }[area];
   if (kind) {
     const subject = named(args[`${kind}_id`]) || args.name || "";
     switch (action) {
       case "create": return { what: `Add a ${kind}`, subject: args.name || "", detail: [place && `on ${place}`, timing(args), countsWords(args)].filter(Boolean).join(", ") };
-      case "update": return { what: `Change a ${kind}`, subject, detail: editWords(args, `${kind}_id`) };
+      case "update": return { what: `Change a ${kind}`, subject, detail: says || (ON_A_SCREEN[op.do] ? timing(args) : editWords(args, `${kind}_id`)) };
       case "retire": return { what: `Take a ${kind} off the plan`, subject, detail: args.reason || "" };
       case "restore": return { what: `Put a ${kind} back`, subject, detail: "" };
       case "add_task": return { what: "Put in a package", subject: named(args.task_id), detail: `into ${subject || "a package"}` };
@@ -242,7 +262,8 @@ export function changeWords(op, names = {}, changes = []) {
   }
   const first = Object.entries(args).find(([k, v]) => k.endsWith("_id") && named(v));
   const words = (t) => t.replaceAll("_", " ");
-  return { what: `${words(area || "")}: ${words(action || "")}`.replace(/^./, (c) => c.toUpperCase()), subject: args.name || (first ? named(first[1]) : ""),
+  if (SAID_AS[op?.do]) return { what: SAID_AS[op.do], subject: args.file?.file || (first ? named(first[1]) : ""), detail: "" };
+  return { what: (area === "app" ? words(action || "") : `${words(area || "")}: ${words(action || "")}`).replace(/^./, (c) => c.toUpperCase()), subject: args.name || (first ? named(first[1]) : ""),
     detail: "" };
 }
 
@@ -258,7 +279,7 @@ export function valueText(v) {
 const FIELD_WORDS = {
   counts_from: COUNTS_HEADING, timing: COUNTS_HEADING, interval: "How often", unit: "Unit", every: "How often", also_interval: "Or every", also_unit: "Or every (unit)", on: "On",
   rule: "Calendar rule", cadence: "Timing", trade: "Who may do it", checklist: "Steps", instructions: "Instructions", text: "Name",
-  source: "Where it comes from", outcome: "Kind of task", kind: "Kind of task", steps: "Steps", needs: "What it needs", retired: "Taken off the plan",
+  limit_accepted: "Later than its own limit, accepted", source: "Where it comes from", outcome: "Kind of task", kind: "Kind of task", steps: "Steps", needs: "What it needs", retired: "Taken off the plan",
   due: "Due", hours: "Hours each time", cost: "Cost each time", tasks: "Tasks", links: "Linked to", window: "Window", package: "Package",
 };
 export const fieldWords = (f) => FIELD_WORDS[f] || String(f).replaceAll("_", " ").replace(/^./, (c) => c.toUpperCase());

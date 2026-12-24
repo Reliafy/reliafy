@@ -21,5 +21,7 @@ Every place that changes a task's timing uses it: the task's own page, the RCM t
 - Now and After side by side in one `table table-compact`; the package's fixes are `Radio`s, each work order's line a `Checkbox`. Visited more often than it's wanted, every Nth visit is picked to start with, never moving it or taking it out. Visited less often, the first fix that gives the interval asked for is, even out of its package; "Leave it as it is" says it's less often than was asked. It opens on the figures with that fix, so nothing on show changes until the person picks something.
 - The figures are those of what will be saved: they're worked out again with each fix and each work order picked.
 - A work order that has started keeps the line and says why. There's no box to tick.
+- Taking the line off a visit the plan still has the task on skips that visit for it, and says which. Where a law requires the task, a `Callout` says so and the button waits for "I've checked that it may be skipped", as skipping a visit does.
+- The change and what goes with it are one save. Held by a team's rule, all of it goes for approval together: `change()` rejects with `SentForApproval`, and a part that's refused stops the rest. Where only skipping a visit needs approval, the change is saved and the skip waits.
 - Closing it saves nothing and rejects with `Cancelled`, which `saveErrorText` and `useSendOnce` leave unsaid.
 - The question is a help, not a gate: if the answer can't be read, the change is saved as it always was.

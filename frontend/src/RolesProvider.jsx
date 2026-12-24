@@ -5,6 +5,7 @@ import { WorkspaceWorkOrders, useAppConfig, useWorkManagementOn } from "./Config
 import { useWorkspace } from "./WorkspaceProvider.jsx";
 import { buildMenu, crumbsFor, liveEntries, rolesInUse } from "./navigation.js";
 import { setExplorerCmms } from "./explorerTabs.js";
+import useApprovalCount from "./useApprovalCount.js";
 import { NO_ANSWER, accessFrom } from "./maintenanceAccess.js";
 
 const RolesContext = createContext({
@@ -15,6 +16,7 @@ const RolesContext = createContext({
   saveRoles: () => Promise.resolve(),
   dismissOffer: () => Promise.resolve(),
   has: {},
+  waiting: 0,
   access: NO_ANSWER,
   refreshAccess: () => Promise.resolve(),
   accessLoaded: false,
@@ -82,6 +84,9 @@ export function RolesProvider({ children }) {
   }, [maintenanceEnabled, workspace, readAccess, applyAccess]);
   const refreshAccess = useCallback(() => readAccess(true).then(applyAccess), [readAccess, applyAccess]);
 
+  // The requests for approval waiting for this person (a team that uses approvals only).
+  const approvals = useApprovalCount({ allowed: !!(maintenanceEnabled && access.allowed), workspace });
+
   const saveRoles = useCallback(
     (roles) => setMyRoles(roles).then((d) => setState({ roles: d.roles || [], offer: false, loaded: true })),
     [],
@@ -98,18 +103,20 @@ export function RolesProvider({ children }) {
       tree: !!(maintenanceEnabled && access.tree),
       risk: !!(uses.risk || previewOn),
       graph: !!(maintenanceEnabled && access.graph),
+      approvals: !!(maintenanceEnabled && access.allowed && (approvals.on || uses.approvals)),
       work_orders: orders,
       my_work: orders && !!workspace && workspace !== "personal",
     };
     const inUse = rolesInUse(state, !!rolesOn);
     return {
       ...state, ...inUse, saveRoles, dismissOffer, has, access, refreshAccess, noteUse,
+      waiting: approvals.count,
       accessLoaded: access.loaded || (!!configLoaded && !maintenanceEnabled),
       live: liveEntries(has),
       menu: buildMenu({ roles: inUse.roles, has }),
     };
   }, [state, saveRoles, dismissOffer, noteUse, uses, maintenanceEnabled, access, refreshAccess, agentEnabled, configLoaded,
-    previewOn, rolesOn, workOrders, workspace]);
+    previewOn, rolesOn, workOrders, workspace, approvals.on, approvals.count]);
   return (
     <RolesContext.Provider value={value}>
       <WorkspaceWorkOrders on={access.workOrders}>{children}</WorkspaceWorkOrders>

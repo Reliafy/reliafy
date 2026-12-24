@@ -303,8 +303,11 @@ _RCM_OPTION_KEYS = ("mapping", "consequence_map", "outcome_map", "extra_columns"
 def _excel_rcm_position(db, user, doc, data, sheet, mapping, header_row, position_id, dry_run=False) -> dict:
     """An FMEA / RCM worksheet added to a maintenance position's RCM (only adds;
     backend/maintenance/rcm_sheet.py)."""
-    from backend.maintenance import rcm_sheet
+    from backend.maintenance import rcm_sheet, write_classes
+    from backend.maintenance.approvals import gate
+    from backend.maintenance.approvals.files import packed
     from backend.maintenance.core.errors import ReadOnly
+    from backend.maintenance.mcp_tools.gate import held_error
     from backend.maintenance.service import Invalid, NotFound
     from backend.maintenance.runtime import own_maintenance
     from backend.services import excel, rcm_import
@@ -331,8 +334,23 @@ def _excel_rcm_position(db, user, doc, data, sheet, mapping, header_row, positio
             f"{{field: column}} with fields {', '.join(rcm_import.FIELD_IDS)} (mode is required). Its "
             "columns: " + ", ".join(table.header) + ".")
     options.setdefault("extra_columns", rcm_import.default_extra_columns(table.header, options["mapping"]))
+
+    def ops() -> list[dict]:  # as the app's own import is kept, for a rule that holds it
+        return [{"do": "app.import_rcm_sheet", "args": {
+            "position_id": position_id, "sheet": sheet, "header_row": str(table.header_row),
+            "options": json.dumps(options),
+            "file": packed(doc["filename"], data)}}]
     try:
-        result = rcm_sheet.run(m, position_id, table, options, dry_run=bool(dry_run))
+        if dry_run:
+            result = rcm_sheet.run(m, position_id, table, options, dry_run=True)
+        else:
+            result = gate.through(m, gate.Change(
+                write_classes.PLAN, lambda on: rcm_sheet.run(on, position_id, table, options, dry_run=False), ops,
+                lambda answer: not answer["ok"]))
+    except gate.Sent as sent:
+        return {"target": "rcm", "position_id": position_id, "written": False, **sent.answer}
+    except gate.Held as err:
+        raise held_error(err) from None
     except NotFound:
         raise ToolError("Position not found in your maintenance workspace (maintenance overview has the tree)."
                         ) from None

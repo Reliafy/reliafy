@@ -75,3 +75,21 @@ test("a package has the same choice, and its tasks follow it", async ({ page, re
   await postOk(request, `${M}/packages/${pkg.id}/retire`, { reason: "smoke test" });
   await postOk(request, `${M}/positions/${position.id}/retire`, { reason: "smoke test" });
 });
+
+test("a repair that did a legally required task as well says its next one is late, and can count from today", async ({ page, request, problems }) => {
+  const { tag, position, task } = await pump(request, { counts_from: "plan" });
+  const wo = await postOk(request, `${M}/work-orders`, { position_id: position.id, title: `Valve sticking ${tag}`, type: "corrective" });
+  await page.setViewportSize({ width: 400, height: 900 });
+  await open(page, `/maintenance/work-orders/${wo.id}`);
+  await choose(page.getByLabel("What was done"), "repair");
+  await page.getByRole("checkbox", { name: new RegExp(`^Test the valve ${tag}`) }).check();
+  await expect(page.getByText(/Next due .*: 40 days after it was done\./)).toBeVisible();
+  expect(await sideways(page)).toBeLessThanOrEqual(0);
+  await page.getByRole("button", { name: LATER }).click();
+  await expect(page.getByText(/from now on it counts from the day it was done/)).toBeVisible();
+  await page.getByRole("button", { name: "Close work order" }).click();
+  await expect.poll(async () => (await read(request, task.id)).counts_from.value).toBe("done");
+  expect((await read(request, task.id)).next_due).toBe(day(30));
+  await expectHealthy(page, problems, { label: "a repair that did a required task as well" });
+  await postOk(request, `${M}/positions/${position.id}/retire`, { reason: "smoke test" });
+});

@@ -25,9 +25,10 @@ whether it was done inside its original window (``in_window``).
 A task from a law, a regulation or a standard (source ``statutory``) can be put off or skipped only by
 someone who says they know it is (``legal_ok``).
 
-Two doors are left for what comes later, each one function: :meth:`VisitMoveOps._past_limit` (a
-task's "never more than") and :meth:`VisitMoveOps._approval_for` (who has to agree first). Both
-answer None now.
+Both go through one place, :meth:`VisitMoveOps._agreed`, just before they're written: a limit the task has
+(:meth:`VisitMoveOps._past_limit`, a task's "never more than": none yet), and an approval rule, which can
+hold the change until somebody agrees (approvals/gate.py). ``approval`` on the event is the request it was
+agreed on.
 
 New events (older logs replay unchanged; who did it is the signed-in person):
 
@@ -48,6 +49,7 @@ once that changes, the change is history and no longer moves anything.
 from __future__ import annotations
 
 from datetime import date, timedelta
+from itertools import islice
 
 from backend.maintenance.core.dates_costs import _flag_value, date_text
 from backend.maintenance.core.errors import Invalid, NotFound, work_management_on, work_orders_off
@@ -310,6 +312,33 @@ class VisitMoveOps:
                  "through_reading": e.get("through_reading"), "missed": int(e.get("missed") or 0),
                  "reason": e["reason"], "on": e["on"], "by": e.get("by")}
                 for e in _standing(root.get("visit_changes")) if e["what"] == "skipped"]
+
+    def skipped_on_visits(self, root: dict, task_ids) -> dict[str, dict]:
+        """Before tasks leave a package (``root``: its top one): the last visit each was on that was skipped,
+        while that skip stands: {task id: {on (the visit's own date), reading, skip (its entry)}}."""
+        state, tree, wanted, out = self._package_state(root), self._package_tree(root), set(task_ids), {}
+        skips = [e for e in _standing(root.get("visit_changes"), _package_basis(root, state["last"]))
+                 if e["what"] == "skipped"]
+        raised = state["raised"] - bool(state["open"]) - sum(1 + int(e.get("missed") or 0) for e in skips)
+        for e in skips:
+            count = 1 + int(e.get("missed") or 0)
+            days = [e["original_due"], *(islice(self._visits_since(root, e["original_due"]), count - 1))]
+            for i, day in enumerate(d for d in days if d <= e["through"]):
+                reading = e.get("original_reading") if i == 0 else e.get("through_reading") if day == e["through"] \
+                    else self._cadence(root).hours_on(day) if root["unit"] == "hours" else None
+                on = self._visit_tasks(root, tree, day, self._visit_number(root, day, raised + i), owed=False, with_covered=True)
+                out |= {t["id"]: {"on": day, "reading": reading, "skip": e} for t, _, _ in on if t["id"] in wanted}
+            raised += count
+        return out
+
+    def carry_skip(self, task_id: str, was: dict) -> None:
+        """A task that has left its package has the visit of it that was skipped (``was``: from
+        skipped_on_visits) skipped as its own: it isn't due again for that one."""
+        task, skip = self._get(task_id, "Task"), was["skip"]
+        self._emit("visit.skipped", {
+            "task_id": task_id, "basis": _task_basis(task), "original_due": was["on"], "original_reading": was["reading"],
+            "through": was["on"], "through_reading": was["reading"], "missed": 0, "reason": skip["reason"],
+            "on": skip["on"], "by": skip.get("by"), "work_order_id": None, "approval": skip.get("approval")})
 
     def skipped_marks(self, root: dict) -> set:
         """The visits of a package on fixed dates that were skipped on the timing it has now, as the rule for
@@ -790,19 +819,32 @@ class VisitMoveOps:
                 out.append((day, hours))
         return out
 
-    # -- the two doors
+    # -- limits, and who has to agree
 
     def _past_limit(self, what: str, context: dict) -> str | None:
         """Why this visit can't be put off (``what`` "defer_visit") or skipped ("skip_visit") past a limit its
         task has ("never more than"), or None. The one place that check goes; no task has a limit yet.
         ``context``: kind, node, tasks, original_due, to (the new date, or the next visit's after a
-        skip), reason."""
+        skip), reason. An approval rule on going past a limit is the one thing that allows it."""
         return None
 
-    def _approval_for(self, what: str, context: dict) -> dict | None:
-        """Who has to agree before ``what`` ("defer_visit" or "skip_visit") is done, or None: nobody does
-        yet. With an answer nothing is written, so the visit stays due on its original date."""
-        return None
+    def _agreed(self, what: str, visit: dict, to: str | None, reason: str, change: dict, write) -> dict:
+        """Put a visit off or skip it (``write(approval)``, with the request that allowed it, or None), or hold it
+        until those a rule names agree (approvals/gate.py): nothing is written then, so the visit stays due
+        on its first date and the work goes on."""
+        past = self._past_limit(what, {"kind": visit["kind"], "node": visit["node"], "tasks": visit["tasks"],
+                                       "original_due": visit["original_due"], "to": to, "reason": reason})
+        due, name = visit["due"], visit["name"]
+        context = {"task_ids": [t["id"] for t in visit["tasks"]],
+                   "package_ids": [visit["node"]["id"]] if visit["kind"] == "package" else [],
+                   "still": {"due": due, "original_due": visit["original_due"], "basis": visit["basis"]}}
+        if what == "defer_visit":
+            later = (date.fromisoformat(to) - date.fromisoformat(visit["original_due"])).days
+            context |= {"deferred_days": max(later, 0), "says": [f"“{name}”: due {_long(to)}, was {_long(due)}"]}
+        else:
+            context["says"] = [f"“{name}”: the visit due {_long(due)} isn't held" + (
+                f"; the next is {_long(to)}" if to else "")]
+        return self.decide_one(what, context, change, visit["node"]["id"], write, past)
 
     def _law_check(self, visit: dict, legal_ok, verb: str) -> None:
         if not visit["law"] or legal_ok is True:
@@ -851,28 +893,32 @@ class VisitMoveOps:
         why. Its original date is kept, with every deferral. Returns the visit as it is after."""
         self._need_work_management()
         visit = self._visit_at(target_id)
-        change, waiting = self._deferral_checked(visit, to, reason, to_reading, legal_ok)
-        if waiting is not None:
-            return {**self.visit(target_id), "waiting": waiting}
-        self._emit("visit.deferred", {**change, "work_order_id": visit["work_order"] and visit["work_order"]["id"]})
-        return self.visit(target_id)
+        wo = visit["work_order"]
+        return self._put_visit_off(
+            visit, to, reason, to_reading, legal_ok, lambda when: {"do": "visits.defer", "args": {
+                "target_id": str(target_id), **when, "reason": reason, "legal_ok": legal_ok is True}},
+            lambda: wo and wo["id"], lambda job: self.visit(target_id))
 
-    def _deferral_checked(self, visit: dict, to, reason, to_reading, legal_ok) -> tuple[dict, dict | None]:
-        """Putting a visit off, checked: (the event, all but its job; who has to agree first, or None).
-        Refused, saying what to do, when it can't be."""
+    def _put_visit_off(self, visit: dict, to, reason, to_reading, legal_ok, op, job, answer) -> dict:
+        """Put a visit off, checked: refused, saying what to do, when it can't be. ``op(when)``: the change as it's
+        kept while somebody has to agree; ``job()``: the id of the job it's put off on, if any, raised first where
+        it has to be; ``answer(that id)``: what to give back."""
         reason = _text(reason, "reason", required=True)
         day, reading = self._new_date(visit, to, to_reading)
         self._law_check(visit, legal_ok, "put off")
-        context = {"kind": visit["kind"], "node": visit["node"], "tasks": visit["tasks"],
-                   "original_due": visit["original_due"], "to": day, "reason": reason}
-        over = self._past_limit("defer_visit", context)
-        if over:
-            raise Invalid(over)
-        return {**self._visit_ref(visit), "basis": visit["basis"], "original_due": visit["original_due"],
+
+        def write(approval: str | None) -> dict:
+            job_id = job()
+            self._emit("visit.deferred", {
+                **self._visit_ref(visit), "basis": visit["basis"], "original_due": visit["original_due"],
                 "original_reading": visit["reading"] and visit["reading"]["original"],
                 "on_time_until": visit["on_time_until"], "from": visit["due"], "to": day, "to_reading": reading,
                 "reason": reason, "number": len(visit["deferrals"]) + 1, "on": self.today(), "by": self.actor,
-                "approval": None}, self._approval_for("defer_visit", context)
+                "approval": approval, "work_order_id": job_id})
+            return answer(job_id)
+
+        when = {"to": day} if reading is None else {"to_reading": reading}
+        return self._agreed("defer_visit", visit, day, reason, op(when), write)
 
     # -- raising its job by hand
 
@@ -886,16 +932,18 @@ class VisitMoveOps:
         rest = (notes, trade, item_id, location_id, include_positions)
         visit = self._visit_put_off_by(task_id, due)
         if visit is None:
+            self.not_asked_for()  # approved to be put off, but its job has been raised or the visit held since
             return self.open_work_order(*given, due, *rest)
         if not str(reason or "").strip():
             raise Invalid(f"{visit['name']} is due on {_long(visit['due'])}. A later date puts that visit off, which keeps "
                           "its original date: say why it's later, or use its date.", agent="reason: why it's put off.")
-        change, waiting = self._deferral_checked(visit, due, reason, None, legal_ok)
-        wo = self.open_work_order(*given, visit["due"], *rest)
-        if waiting is not None:
-            return {**wo, "waiting": waiting}
-        self._emit("visit.deferred", {**change, "work_order_id": wo["id"]})
-        return self.work_order(wo["id"])
+        self.try_before_asking("defer_visit", lambda m: m.open_work_order(*given, visit["due"], *rest))
+        kept = {"position_id": position_id, "type": type, "task_id": task_id, "due": due, "notes": notes,
+                "trade": trade, "item_id": item_id, "location_id": location_id, "include_positions": include_positions}
+        return self._put_visit_off(
+            visit, due, reason, None, legal_ok, lambda when: {"do": "work_orders.open", "args": {
+                "title": str(title or ""), **{k: v for k, v in kept.items() if v not in (None, "")}, "reason": reason, "legal_ok": legal_ok is True}},
+            lambda: self.open_work_order(*given, visit["due"], *rest)["id"], self.work_order)
 
     def _visit_put_off_by(self, task_id, due) -> dict | None:
         """The visit that raising a task's job by hand for ``due`` would put off, or None: it's due no earlier,
@@ -935,25 +983,23 @@ class VisitMoveOps:
         if started:
             raise Invalid(f"Job #{wo['number']} has started ({started}): close it with what was done, and mark what "
                           "wasn't.")
-        through, reading, missed, following = self._skip_through(visit, _flag_value(passed_too, "passed_too"))
-        context = {"kind": visit["kind"], "node": visit["node"], "tasks": visit["tasks"],
-                   "original_due": visit["original_due"], "to": following, "reason": reason}
-        over = self._past_limit("skip_visit", context)
-        if over:
-            raise Invalid(over)
-        waiting = self._approval_for("skip_visit", context)
-        if waiting is not None:
-            return {**self.visit(target_id), "waiting": waiting}
-        self._emit("visit.skipped", {
-            **self._visit_ref(visit), "basis": visit["basis"], "original_due": visit["original_due"],
-            "original_reading": visit["reading"] and visit["reading"]["original"], "through": through,
-            "through_reading": reading, "missed": missed, "reason": reason, "on": self.today(), "by": self.actor,
-            "work_order_id": wo and wo["id"], "approval": None})
-        if wo:
-            self._emit("work_order.cancelled", {"id": wo["id"], "on": self.today(), "reason": f"Skipped: {reason}"})
-        return {**self.visit(visit["node"]["id"]), "skipped": {
-            "original_due": visit["original_due"], "missed": missed, "reason": reason,
-            "work_order": wo and {"id": wo["id"], "number": wo["number"]}}}
+        passed_too = _flag_value(passed_too, "passed_too")
+        through, reading, missed, following = self._skip_through(visit, passed_too)
+
+        def write(approval: str | None) -> dict:
+            self._emit("visit.skipped", {
+                **self._visit_ref(visit), "basis": visit["basis"], "original_due": visit["original_due"],
+                "original_reading": visit["reading"] and visit["reading"]["original"], "through": through,
+                "through_reading": reading, "missed": missed, "reason": reason, "on": self.today(), "by": self.actor,
+                "work_order_id": wo and wo["id"], "approval": approval})
+            if wo:
+                self._emit("work_order.cancelled", {"id": wo["id"], "on": self.today(), "reason": f"Skipped: {reason}"})
+            return {**self.visit(visit["node"]["id"]), "skipped": {
+                "original_due": visit["original_due"], "missed": missed, "reason": reason,
+                "work_order": wo and {"id": wo["id"], "number": wo["number"]}}}
+
+        return self._agreed("skip_visit", visit, following, reason, {"do": "visits.skip", "args": {
+            "target_id": str(target_id), "reason": reason, "legal_ok": legal_ok is True, "passed_too": passed_too}}, write)
 
     @staticmethod
     def _visit_ref(visit: dict) -> dict:

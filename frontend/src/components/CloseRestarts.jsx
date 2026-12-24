@@ -5,12 +5,15 @@ import Section from "./ui/Section.jsx";
 import Fold from "./ui/Fold.jsx";
 import { Checkbox } from "./ui/Controls.jsx";
 import RestartRows, { OpenJobs } from "./RestartRows.jsx";
+import { LaterNote } from "./CountsFrom.jsx";
+import { formatDate } from "../dates.js";
 import {
-  alsoDidMeta, alsoDidOpen, alsoDidSummary, chooseVisit, hasRestarts, previewBody, restNotes, stillOffered, tickAlsoDid, tickCancel,
+  alsoDidMeta, alsoDidOpen, alsoDidSummary, chooseVisit, countFromDone, hasRestarts, previewBody, restNotes, stillOffered, tickAlsoDid, tickCancel,
 } from "../restarts.js";
 
 // What closing this job does to other work, in the close form (WorkDoneForm.jsx), before it's closed:
-// the planned tasks here it may have done as well, to tick ("This also did"); what it restarts, each
+// the planned tasks here it may have done as well, to tick ("This also did"), with the choice to count
+// from the day it was done for one required by law whose next date falls late; what it restarts, each
 // with the date before and after; and the open jobs of those, to cancel at the same time. Nothing
 // shows when there's nothing to say. The server's preview runs the same close on a throwaway copy.
 //
@@ -54,7 +57,7 @@ export default function CloseRestarts({ wo, body, value, onChange, busy = false 
         <Fold title="This also did" summary={alsoDidSummary(rows, ticked)} defaultOpen={alsoDidOpen(wo, rows)}>
           <div className="stack gap-1">
             <p className="text-muted sm m-0">
-              Planned tasks here that aren&apos;t on this job. Tick any it did as well: each is recorded as done by this job and counts from its day.
+              Planned tasks here that aren&apos;t on this job. Tick any it did as well: each is recorded as done by this job, on its day.
             </p>
             {list.map((r) => (
               <Checkbox key={r.id} checked={value.also_did.includes(r.id)} onChange={(e) => onChange(tickAlsoDid(value, r.id, e.target.checked))}
@@ -64,6 +67,11 @@ export default function CloseRestarts({ wo, body, value, onChange, busy = false 
           </div>
         </Fold>
       )}
+      {(shown.later || []).filter((x) => value.also_did.includes(x.task_id)).map((x) => (
+        <LaterNote key={x.task_id} later={x} named chosen={value.from_done.includes(x.task_id)} disabled={busy}
+                   after={`Next due ${formatDate(x.if_done)}: from now on it counts from the day it was done.`}
+                   onChoose={(yes) => onChange(countFromDone(value, x.task_id, yes))} />
+      ))}
       {hasRestarts(shown) && (
         <Section title="Closing this moves" count={shown.restarted.length || null}>
           {shown.restarted.length > 0 && (

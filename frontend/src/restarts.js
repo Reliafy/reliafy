@@ -66,10 +66,14 @@ export function openJobLabel(o) {
 
 // ---- closing a job ----------------------------------------------------------------------------
 
-export const NO_RESTARTS = { also_did: [], choices: {}, cancel: [] };
+// from_done: of those it also did, the ones to count from the day it was done (required by law, on the plan's dates).
+export const NO_RESTARTS = { also_did: [], choices: {}, cancel: [], from_done: [] };
 
 const toggled = (list, x, on) => (on ? [...list.filter((y) => y !== x), x] : list.filter((y) => y !== x));
-export const tickAlsoDid = (value, id, on) => ({ ...value, also_did: toggled(value.also_did, id, on) });
+export const tickAlsoDid = (value, id, on) => ({
+  ...value, also_did: toggled(value.also_did, id, on), from_done: on ? value.from_done : toggled(value.from_done, id, false),
+});
+export const countFromDone = (value, id, on) => ({ ...value, from_done: toggled(value.from_done, id, on) });
 export const tickCancel = (value, job, on) => ({
   ...value,
   cancel: on ? [...value.cancel.filter((x) => jobKey(x) !== jobKey(job)), { work_order_id: job.work_order_id, task_id: job.task_id || null }]
@@ -82,10 +86,12 @@ export const chooseVisit = (value, id, choice) => ({ ...value, choices: { ...val
 export function stillOffered(value, shown) {
   const did = new Set((shown?.also_did || []).map((r) => r.id));
   const jobs = new Set((shown?.open_jobs || []).map(jobKey));
+  const later = new Set((shown?.later || []).map((x) => x.task_id));
   const alsoDid = value.also_did.filter((id) => did.has(id));
+  const fromDone = value.from_done.filter((id) => did.has(id) && later.has(id));
   const cancel = shown?.error ? value.cancel : value.cancel.filter((x) => jobs.has(jobKey(x)));
-  if (alsoDid.length === value.also_did.length && cancel.length === value.cancel.length) return value;
-  return { ...value, also_did: alsoDid, cancel };
+  if (alsoDid.length === value.also_did.length && cancel.length === value.cancel.length && fromDone.length === value.from_done.length) return value;
+  return { ...value, also_did: alsoDid, cancel, from_done: fromDone };
 }
 
 // What's sent with the close: undefined when nothing was ticked or chosen, so an ordinary close is as before.
@@ -102,7 +108,8 @@ export function closeRestarts(value) {
 export function previewBody(body, value) {
   const { also_did, choices } = closeRestarts(value) || {};
   const restarts = { ...(also_did ? { also_did } : {}), ...(choices ? { choices } : {}) };
-  return { actions: body.actions, on: body.on, not_done: body.not_done || [], ...(Object.keys(restarts).length ? { restarts } : {}) };
+  return { actions: body.actions, on: body.on, not_done: body.not_done || [], ...(Object.keys(restarts).length ? { restarts } : {}),
+    ...(value?.from_done?.length ? { count_from_done: value.from_done } : {}) };
 }
 
 // A planned task the job may have done as well: "due 23 Jun 2027 · Engine · in Yearly visit".

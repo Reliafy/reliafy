@@ -291,6 +291,8 @@ Before you close a work order, the form shows what closing it moves:
 
 - **This also did** lists the planned tasks at that position and inside it that
   aren't on the job. Tick any it did as well: they're recorded as done by it.
+  If a law requires one and its next date would be more than an interval away,
+  the form says so, and you can count from the day it was done instead.
 - **Closing this moves** gives each task and package that restarts, with its
   date before and after. When a task's limit falls between two visits, choose:
   its own job, wait for the later visit, or do it again on the earlier one. If

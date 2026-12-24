@@ -171,6 +171,8 @@ GET_KINDS: Table = {
         months (default 12), before and after. id = the task, change = its new timing ({interval, unit,
         rule, ...} or {retire: true}); or changes = a list, each with its task_id, or {failure_mode_id,
         consequence, decision}, or {proposal_id}. Saves nothing; tasks.settle does the follow-up."""),
+    "approval": ("id", "", """id = a request for approval (list.approvals): what it asks, its steps, who has
+        answered and who hasn't, and whether the change was made."""),
     "visit": ("id", "", """id = a task, a work package or an open work order. Its next visit: due, its original
         date, every time it was put off, the next after a skip, what a law requires on it, notice and non-working
         days. can false, with why, when there's nothing to move."""),
@@ -251,6 +253,8 @@ LIST_KINDS: Table = {
     "manufacturers": ("", "", "The manufacturer register: each maker, its aliases and how many items and parts."),
     "conditions": ("", "format", """The condition register as a tree, with where each is applied (format json or
         csv: for import)."""),
+    "approvals": ("", "status limit", """A team's requests for approval, newest first, or those with one status:
+        waiting, approved, rejected, sent_back, withdrawn."""),
     "photos": ("target_id", "", "The photos of a position, location, item or work order (ids, captions, dates)."),
     "proposals": ("", "status", """Changes the non-repairable models propose (a task's interval, or retiring a task),
         each with its reason; status pending (default), accepted, rejected, superseded or all. Show them to the
@@ -503,7 +507,7 @@ FAILURE_REPORTS: Table = {
         add_task: {name, outcome, interval, unit, ...}} (a new task) or {failure_mode_id, consequence?, decision}
         (a new decision). On an open action (action_id), else a new one (what; default the change in words).
         Refused now if the plan would refuse it; nothing in the plan changes until make_change."""),
-    "make_change": ("report_id action_id", "", """Make the change an action proposes. Read get.task_impact with
+    "make_change": ("report_id action_id", "change", """Make the change an action proposes. Read get.task_impact with
         changes [the action's plan.change] first; tasks.settle after for its package and open work orders. The
         action's plan then says when, by whom, and how its tasks stand."""),
     "withdraw_change": ("report_id action_id", "", "Take a proposed change off its action (the action stays)."),
@@ -581,10 +585,11 @@ TASKS: Table = {
     "set_last_done": ("task_id on", "last_done_reading", """When it was last done: a plan input the forecasts
         and simulations count from (no work is recorded). on 'none' clears it (then they count from when the
         task was added or a new item fitted since). last_done_reading: a task by use's counter then."""),
-    "settle": ("task_id", "package take_off reason", """The follow-up to a change (get.task_impact offers it): how
+    "settle": ("task_id", "package take_off reason legal_ok", """The follow-up to a change (get.task_impact offers it): how
         the task sits in its package, package {do: every_nth, every_nth: 2} (every 2nd visit), {do: move,
         package_id, every_nth?} or {do: own} (out of it); take_off: ids of open work orders to take its line
-        off (one that's only for it is cancelled; refused once the work has started). All or nothing."""),
+        off (one that's only for it is cancelled; refused once the work has started; off a visit it's still
+        due on, that visit is skipped for it: legal_ok when a law requires it). All or nothing."""),
     "set_resources": ("task_id resources", "trade_rates", """What doing it needs (its LSA record): labour, tools, spares,
         consumables, access, method, duration_hours. Each section given replaces that one (null clears it).
         Read it back with get position (each of its tasks has resources);
@@ -604,6 +609,16 @@ PROPOSALS: Table = {
     "accept": ("proposal_id", "note", """Apply a change the non-repairable models proposed (maintenance list.proposals
         ). Only when the user says so."""),
     "reject": ("proposal_id", "note", "Turn a proposed change down, optionally saying why."),
+}
+
+APPROVALS: Table = {
+    "send": ("changes", "reason now", """Send a change that was held (“This needs approval”), so those its rules name
+        are asked: changes, the same action and arguments again (several: as apply's operations), and reason, why it's
+        wanted. Nothing changes until the last of them approves it in the app; then it's made as sent. now true: make
+        it at once and have it approved after, only where the held answer's now said so."""),
+    "answer": ("request_id answer", "text", """Approve, reject or send back a request. Always refused here: only a
+        person signed in to the app can answer (guide topic approvals)."""),
+    "withdraw": ("request_id", "reason", "Take back a request of yours that's still waiting."),
 }
 
 WORK_ORDERS: Table = {
@@ -629,7 +644,7 @@ WORK_ORDERS: Table = {
         readings: values read or set during the work (a new chlorinator setting), linked to it. restarts: planned tasks
         this job did as well, and how what it restarts is settled (work_orders.close_preview). Nothing is saved
         if any action or reading is invalid."""),
-    "close_preview": ("work_order_id", "actions on not_done restarts", """What closing it with these would restart, saving
+    "close_preview": ("work_order_id", "actions on not_done restarts count_from_done", """What closing it with these would restart, saving
         nothing: each with its date before and after, what needs a choice, open jobs that could be cancelled, and the
         planned tasks here it may have done as well (also_did). Guide topic run."""),
     "cancel": ("work_order_id", "reason", """Cancel one that won't be done (a duplicate, raised by mistake);
@@ -1061,6 +1076,7 @@ TABLES: dict[str, tuple[str, Table]] = {
     "maintenance_positions": ("action", POSITIONS), "maintenance_fitments": ("action", FITMENTS),
     "maintenance_items": ("action", ITEMS), "maintenance_failure_modes": ("action", FAILURE_MODES),
     "maintenance_tasks": ("action", TASKS), "maintenance_proposals": ("action", PROPOSALS),
+    "maintenance_approvals": ("action", APPROVALS),
     "maintenance_work_orders": ("action", WORK_ORDERS), "maintenance_packages": ("action", PACKAGES),
     "maintenance_visits": ("action", VISITS),
     "maintenance_failure_reports": ("action", FAILURE_REPORTS), "maintenance_products": ("action", PRODUCTS),

@@ -29,11 +29,12 @@ from backend.maintenance.core.errors import Invalid
 from backend.maintenance.runtime import get_store
 from backend.maintenance.service import Maintenance
 from backend.routers.maintenance import tree_maintenance
+from backend.routers.maintenance._gate import WriteRoute
 from backend.services import compute_queue, oidc
 from backend.services.access import is_team_owner
 
 logger = logging.getLogger(__name__)
-router = APIRouter()
+router = APIRouter(route_class=WriteRoute)
 
 #: How long one API call waits for the file before it answers "still making it".
 WAIT_S = 20.0

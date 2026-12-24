@@ -5,7 +5,7 @@ The area functions (backend/maintenance/mcp_tools/actions/) and what they share
 (mcp_tools/shared.py) use these; ``backend.maintenance.mcp_tools`` exposes every name here too.
 """
 
-from backend.maintenance import apply as apply_mod
+from backend.maintenance.approvals import gate
 
 
 def _d(value, default):
@@ -130,8 +130,8 @@ def rcm_apply_interval(m, failure_mode_id: str, task_id, action: str, inputs: di
     one line on how it was worked out goes at the end of the mode's notes and
     rationale; the calculation is saved as a strategy analysis and linked as
     evidence where the decision has none (a combination: on the task's member,
-    when it has none of its own; every other member keeps its own). Inside a maintenance apply batch's dry pass
-    nothing is saved outside the graph (the analysis is only named)."""
+    when it has none of its own; every other member keeps its own). On a copy the analysis is
+    only named: it's saved when the change is made for real (Maintenance.afterwards)."""
     from backend.maintenance.service import Invalid
     from backend.services import strategy_store
 
@@ -164,36 +164,34 @@ def rcm_apply_interval(m, failure_mode_id: str, task_id, action: str, inputs: di
     m.update_failure_mode(failure_mode_id, notes=f"{notes}\n\n{line}" if notes else line)
     text = str(mode.get("text") or "Failure mode").strip()
     name = f"{text}: {word}" if len(text) + len(word) + 2 <= 120 else f"{text[:120 - len(word) - 3]}…: {word}"
-    if apply_mod.DRY.get():
-        analysis_id = None
-    else:
-        analysis_id = strategy_store.save_analysis(_db_handle(), name, kind, inputs, owner_id).id
+    analysis = strategy_store.new_analysis(name, kind, inputs, owner_id)
+    m.afterwards(lambda on: strategy_store.insert_analysis(_db_handle(), analysis))
     linked = False
-    if analysis_id:
-        evidence = {"type": "strategy_analysis", "id": analysis_id}
-        members = decision.get("outcomes") or []
-        body, adopt = None, None
-        if members:
-            from backend.maintenance.rcm_decisions import task_evidence, with_task_evidence
+    evidence = {"type": "strategy_analysis", "id": analysis.id}
+    members = decision.get("outcomes") or []
+    body, adopt = None, None
+    if members:
+        from backend.maintenance.rcm_decisions import task_evidence, with_task_evidence
 
-            mine = next((o for o in members if o.get("task_id") == task["id"]), None)
-            # The task's own working (an older record's decision-level one is its first task's only).
-            if mine is not None and not task_evidence(decision, task["id"]):
-                body = with_task_evidence(decision, task["id"], evidence)
-        elif decision.get("outcome") and not decision.get("evidence") and decision.get("task_id") == task["id"]:
-            body = {"outcome": decision["outcome"], "evidence": evidence}
-            adopt = task["id"]  # the decision's own task, named so decide keeps it
-        if body is not None:
-            if decision.get("rtf_basis"):
-                body["rtf_basis"] = decision["rtf_basis"]
-            try:
-                m.decide_failure_mode(failure_mode_id, decision=body, task_id=adopt)
-                linked = True
-            except Invalid:
-                linked = False  # a decision the rules now refuse keeps its evidence as it was
+        mine = next((o for o in members if o.get("task_id") == task["id"]), None)
+        # The task's own working (an older record's decision-level one is its first task's only).
+        if mine is not None and not task_evidence(decision, task["id"]):
+            body = with_task_evidence(decision, task["id"], evidence)
+    elif decision.get("outcome") and not decision.get("evidence") and decision.get("task_id") == task["id"]:
+        body = {"outcome": decision["outcome"], "evidence": evidence}
+        adopt = task["id"]  # the decision's own task, named so decide keeps it
+    if body is not None:
+        if decision.get("rtf_basis"):
+            body["rtf_basis"] = decision["rtf_basis"]
+        try:
+            m.decide_failure_mode(failure_mode_id, decision=body, task_id=adopt)
+            linked = True
+        except Invalid:
+            linked = False  # a decision the rules now refuse keeps its evidence as it was
     return m.with_package_fit(
         {"task_id": task["id"], "interval": rec["value"], "unit": rec["unit"], "notes_added": line,
-         "analysis": {"id": analysis_id, "name": name, "kind": kind}, "evidence_linked": linked}, task["id"])
+         "analysis": {"id": None if gate.rehearsing(m) else analysis.id, "name": name, "kind": kind},
+         "evidence_linked": linked}, task["id"])
 
 
 def _db_handle():

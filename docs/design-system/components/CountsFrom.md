@@ -21,7 +21,7 @@ Where it goes: on a task, inside **More scheduling options**, before **When the 
 
 For a task required by law on the plan's dates, when its next one falls more than an interval after the day it was done: an info `Callout` ("Next due 2 Jan 2028: 12 months and 2 days after it was done.") with one link button under it, **Count from the day it was done instead** (a link, so it wraps in a narrow panel). Once chosen it says what happens, and the button is **Keep the plan's dates**.
 
-It informs. It's never a warning or an error, it never greys a button, and it needs no tick. It shows on the task and on the close form (`AfterClosing`), before the button that closes the job. For a task in a package it links to the package, whose setting it is.
+It informs. It's never a warning or an error, it never greys a button, and it needs no tick. It shows on the task and on the close form, before the button that closes the job: for the job's own tasks (`AfterClosing`) and for one ticked under This also did (`CloseRestarts`). For a task in a package it links to the package, whose setting it is.
 
 ## Words
 

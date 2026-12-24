@@ -30,7 +30,9 @@ def merge(store, org: str | None = None, apply: bool = False) -> dict:
     orgs = [org] if org else store.orgs_with("Function")
     out = {}
     for o in orgs:
-        result = Maintenance(store, o, "merge_function_workings", limited=False).merge_workings(dry_run=not apply)
+        m = Maintenance(store, o, "merge_function_workings", limited=False)
+        m.system = True  # an operator tidying records, not a change a rule holds
+        result = m.merge_workings(dry_run=not apply)
         if result["functions"]:
             out[o] = result
     return {"dry_run": not apply, "orgs": out, "functions": sum(r["functions"] for r in out.values())}

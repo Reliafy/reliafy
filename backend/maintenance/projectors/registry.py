@@ -13,6 +13,7 @@ from backend.maintenance import (
     job_lines as _job_lines, report_plan as _report_plan, assigned as _assigned,
     package_limits as _package_limits, plan_drafts as _plan_drafts, plan_jobs as _plan_jobs, plans as _plans,
 )
+from backend.maintenance.approvals import PROJECTORS as _APPROVAL_PROJECTORS
 from backend.maintenance.captures import PROJECTORS as _CAPTURE_PROJECTORS
 from backend.maintenance.imports import events as _import_events, profiles as _import_profiles
 from backend.maintenance.position_models import PROJECTORS as _POSITION_MODEL_PROJECTORS
@@ -363,6 +364,8 @@ PROJECTORS.update(_workspace_settings.PROJECTORS)
 PROJECTORS.update(_restart_links.PROJECTORS)
 # A counter's meter replaced: its use goes on from the old one's (Dec 2026, meter_swap.py).
 PROJECTORS.update(_meter_swap.PROJECTORS)
+# A team's approval groups, rules and requests (Dec 2026, approvals/).
+PROJECTORS.update(_APPROVAL_PROJECTORS)
 # Plan records and their versions, drafts of changes written in one go, and what a change does to jobs
 # already raised (Dec 2026, plans.py, plan_drafts.py, plan_jobs.py).
 PROJECTORS.update(_plans.PROJECTORS | _plan_drafts.PROJECTORS | _plan_jobs.PROJECTORS)

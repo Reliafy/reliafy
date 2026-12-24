@@ -89,6 +89,7 @@ def sqlite_scratch_copy(graph_store_cls):
         nodes, edges = store.snapshot(org)
         copy = graph_store_cls(":memory:", store._projectors, version=getattr(store, "version", 1))
         copy.load_snapshot(nodes, edges)
+        copy.scratch = True
         return copy
 
     return scratch_copy

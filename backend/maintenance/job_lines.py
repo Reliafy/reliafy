@@ -6,7 +6,9 @@ with the reason kept. Once it has started it's left as it is: whoever is doing i
 job.
 
 This isn't ``work_order.task_released`` (a line not done at a visit, taken off at close): that task
-is owed from the visit. One taken off here isn't owed: it's due by its own schedule again.
+is owed from the visit. One taken off here isn't owed: it's due by its own schedule again. Where the
+plan still has it on that visit, that's the visit skipped for this one task: its next one is the visit
+after (:meth:`JobLineOps.visit_missed_by`), and it's asked about as any skip is (task_impact.py).
 
 New event (older logs replay unchanged): ``work_order.line_taken_off {id, task_id, name, reason, on,
 by}``. It removes the task's line and its steps from the work order, and keeps who, when and why
@@ -97,7 +99,8 @@ class JobLineOps:
         """Take a task's line off an open work order that hasn't started: the plan changed, so it
         isn't wanted on this visit. A work order for that task alone is cancelled. Refused once the
         work has started (in progress or waiting, a line ticked, or labour, parts, costs or readings
-        recorded), saying which. Returns {work_order: {id, number}, task: {id, name}, cancelled}."""
+        recorded), saying which. Returns {work_order: {id, number}, task: {id, name}, cancelled, skips (the day
+        of the visit it's skipped on, or None: it stays due, or the plan hasn't got it on this one)}."""
         self._need_work_management()
         wo = self._open_wo(work_order_id)
         task = self._get(task_id, "Task")
@@ -109,10 +112,28 @@ class JobLineOps:
             raise Invalid(f"Work order #{wo['number']} has started ({started}), so {task['name']} stays on it. "
                           "Whoever is doing it can mark the line not done.")
         reason = _text(reason, "reason") or "The plan changed"
+        skips = self.visit_missed_by(task["id"], wo) if len(on) > 1 else None
         if len(on) == 1:
             self.cancel_work_order(wo["id"], reason)
         else:
             self._emit("work_order.line_taken_off", {"id": wo["id"], "task_id": task["id"], "name": task["name"],
                                                      "reason": reason, "on": self.today(), "by": self.actor})
         return {"work_order": {"id": wo["id"], "number": wo["number"]}, "task": {"id": task["id"], "name": task["name"]},
-                "cancelled": len(on) == 1}
+                "cancelled": len(on) == 1, "skips": skips}
+
+    def visit_missed_by(self, task_id: str, wo: dict) -> str | None:
+        """The day of the visit an open job was raised for, when the plan as it stands has the task on it:
+        with its line off, that visit isn't held for the task and its next is the one after. None: the plan
+        hasn't got it there (it's on every 2nd now, or out of the package), or no package raised the job."""
+        root = next(iter(self.s.out(self.org, wo["id"], "RAISED_FROM")), None)
+        entry = self._package_index().get(task_id)
+        if root is None or root["label"] != "WorkPackage" or entry is None or entry["root"]["id"] != root["id"]:
+            return None
+        root, tree = entry["root"], self._package_tree(entry["root"], active_only=True)
+        first, last = wo["visit_on"], wo.get("covers_to") or wo["visit_on"]
+        later = [day for day in self._visits_since(root, first) if day <= last] if last > first else []
+        for day in (first, *later):
+            number = wo.get("visit_number") or 1
+            if any(t["id"] == task_id for t, _, _ in self._visit_lines(root, tree, day, number)):
+                return day
+        return None

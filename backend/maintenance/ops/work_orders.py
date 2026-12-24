@@ -5,7 +5,7 @@ from __future__ import annotations
 import logging
 
 from backend.maintenance.store import new_id
-from backend.maintenance.core.dates_costs import _end_reason, _flag_value
+from backend.maintenance.core.dates_costs import _end_reason, _flag_value, date_text
 from backend.maintenance.core.errors import Invalid, work_management_on
 from backend.maintenance.core.helpers import _day, _dicts, _list, _text, _with_first, derived_title, shortened
 from backend.maintenance.core.measurements import _subject
@@ -220,18 +220,23 @@ class WorkOrderOps:
         ``restarts`` {also_did, choices, cancel}: planned tasks this job did as well, and how what
         it restarts is settled (restart_links.py; ``rehearse``: its preview's).
 
-        ``count_from_done``: ids of its tasks on the plan's dates whose next one is to count from
-        the day this was done instead, from now on (plan_dates.py)."""
+        ``count_from_done``: ids of its tasks (or ones it also did) on the plan's dates whose next one is
+        to count from the day this was done instead, from now on (plan_dates.py)."""
         self._need_work_management()
         wo = self._get(work_order_id, "WorkOrder")
         if wo["status"] not in OPEN_STATUSES:
             raise Invalid("This work order is already closed.")
         day = _day(on, today=self.today())
+        change = {"do": "work_orders.close", "args": {
+            "work_order_id": work_order_id, "actions": list(actions or ()), "on": day, "notes": notes,
+            "readings": list(readings or ()), "not_done": list(not_done or ()),
+            **({"restarts": restarts} if restarts else {}),
+            **({"count_from_done": list(count_from_done)} if count_from_done else {})}}
         subject = self.s.out(self.org, work_order_id, "ON")[0]
         position_id = self._work_position(subject)
         actions, readings = _dicts(actions, "actions"), _dicts(readings, "readings")
         released = self._not_done(wo, not_done)
-        as_done = self._counted_as_done(work_order_id, count_from_done)
+        as_done = self._counted_as_done(work_order_id, count_from_done, restarts)
         # Problems marked during the visit are recorded now, after the actions given, each at
         # its line's position, through the same action recording.
         actions += [{**c["mark"]["finding"], **({"position_id": c["position_id"]} if c.get("position_id") else {})}
@@ -335,6 +340,27 @@ class WorkOrderOps:
         restart_plan = self._close_restarts(wo, day, released, [
             (kind, at, finding, kind == "replace" and bool(a.get("item_id") or (a.get("new_item") or {}).get("name")))
             for kind, _, finding, a, _, at in plans], restarts)
+
+        def write(_approval: str | None) -> dict:
+            return self._record_close(wo, day, position_id, plans, reading_plans, found_failed, released, notes, as_done,
+                                      restart_plan, rehearse)
+
+        if wo["id"] in self.replacing:  # a replacement, recorded as a job opened and closed at once
+            self.settled.add("close_job")
+            return write(None)
+        # An approval rule may ask for somebody's yes before a job is closed (approvals/gate.py).
+        parts = sum((used[0].get("unit_cost") or 0) * used[1] for *_, used, _ in plans if used)
+        done = [f"{len(plans)} action{'s' if len(plans) != 1 else ''} recorded"] if plans else []
+        return self.decide_one("close_job", {
+            "work_order_ids": [wo["id"]], "cost": self._wo_costs(wo["id"])["totals"]["total"] + parts,
+            "job_type": wo.get("type"), "says": [", ".join([f"Close job #{wo['number']} “{wo['title']}”, done "
+                                                            f"{date_text(day, 'exact')}", *done])]}, change, wo["id"], write)
+
+    def _record_close(self, wo: dict, day: str, position_id: str | None, plans: list, reading_plans: list,
+                      found_failed: dict, released: dict, notes, as_done, restart_plan: dict,
+                      rehearse: dict | None) -> dict:
+        """Write a close that close_work_order has checked."""
+        work_order_id = wo["id"]
         for task_id in as_done:
             self.set_task_counts_from(task_id, "done")
         planned = self.plan_visits(work_order_id, restart_plan["credited"])
