@@ -303,6 +303,9 @@ open GET /api/maintenance/positions/{position_id}/downtime
 open POST /api/maintenance/stops
 open PATCH /api/maintenance/stops/{stop_id}
 open DELETE /api/maintenance/stops/{stop_id}
+closed GET /api/maintenance/performance
+closed GET /api/maintenance/performance/rows
+closed GET /api/maintenance/performance/export
 closed GET /api/maintenance/tasks/{task_id}/restarts
 closed PUT /api/maintenance/tasks/{task_id}/restarts
 closed GET /api/maintenance/packages/{package_id}/steps

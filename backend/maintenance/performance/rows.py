@@ -9,7 +9,6 @@ from __future__ import annotations
 
 from collections.abc import Callable, Iterator
 from datetime import date, datetime, timedelta, timezone
-from typing import Any
 
 from backend.maintenance.core.terms import OPEN_STATUSES
 from backend.maintenance.performance.facts import Facts
@@ -196,7 +195,8 @@ class Rows:
         for x in f.r.nodes("Stop"):
             if not x.get("removed") and f.group(x["position_id"]) is not None:
                 at_each.setdefault(x["position_id"], []).append(x)
-        months, raw_at = self._month_windows(), {}
+        months = self._month_windows()
+        raw_at: dict[str, Spans] = {}
         for at in sorted(at_each, key=lambda p: len(f.chain(p))):
             laid_up = m._laid_up(at)
             above = merged([s for p in f.chain(at)[1:] for s in raw_at.get(p, [])])

@@ -1314,13 +1314,13 @@ When things are due, worked out on read (nothing about visits is projected):
   dated the day the work order closes.
 
 Events (all new; no existing event changed meaning or shape;
-`PROJECTION_VERSION` 7 is the package's `timing_changed` and `joined`, kept from
-events that always carried them):
+`PROJECTION_VERSION` 7 is the package's `timing_changed` and `joined`, and 8 its
+`windows`, both kept from events that always carried them):
 
 | Event | Payload | Projects |
 |---|---|---|
 | `package.created` | id, name, timing, every, unit, pattern, anchor, tolerance?, season?, trade, notes, tasks, on; position_id, subject {kind: location, id} or parent_id | the node, its `PLANNED_FOR` / `PLANNED_AT` or `LAYERED_ON` edge, a `BUNDLES` per task |
-| `package.updated` | id, changes, on | a plain patch (members' visit rules as the whole `members` list); `timing_changed` when its cadence, anchor, hours or season changed |
+| `package.updated` | id, changes, on | a plain patch (members' visit rules as the whole `members` list); `timing_changed` when its cadence, anchor, hours or season changed; a `windows` entry {until: on, tolerance, season} with the ones it had, when either changed |
 | `package.task_added` / `package.task_removed` | id, task_id, visit_rule?, every_nth?, suppresses?, on | `BUNDLES` and `members`; `joined` {task_id: on} |
 | `package.task_limit_accepted` | id, task_id, reason, basis, on, by? | the task's `limit_accepted` {package_id, reason, basis, on, by?} |
 | `package.task_limit_reopened` | id, task_id, on, by? | the task's `limit_accepted` cleared |

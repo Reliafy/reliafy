@@ -103,7 +103,7 @@ class Figures:
                 for k, v in r["adds"].items():
                     into[k] = into.get(k, 0) + v
         parts = [{"key": k, "label": label, "value": _tidy(sums).get(k, 0)} for k, label in PARTS[figure]]
-        out = {"key": figure, "title": TITLES[figure], "how": HOW[figure], "parts": parts, "notes": [],
+        out: dict[str, Any] = {"key": figure, "title": TITLES[figure], "how": HOW[figure], "parts": parts, "notes": [],
                "count": len({r["id"] for r in found}), "months": {k: _tidy(v) for k, v in sorted(by_month.items())}}
         out |= getattr(self, f"_{figure}")(found, sums)
         out["notes"] = [n for n in out["notes"] if n]
@@ -250,7 +250,8 @@ class Figures:
         waiting = sum(1 for r in rows if r.get("times_put_off") and r.get("outcome") == "waiting")
         answer = "Nothing due in this period was put off, skipped or left off." if not rows else (
             f"{plural(deferred, 'visit')} put off, {skipped} skipped, and {plural(left, 'task')} left off a visit.")
-        listed = [{"key": k, "reason": said[k], **{p: n.get(p, 0) for p, _ in PARTS["put_off"]}} for k, n in reasons.items()]
+        listed: list[dict[str, Any]] = [
+            {"key": k, "reason": said[k], **{p: n.get(p, 0) for p, _ in PARTS["put_off"]}} for k, n in reasons.items()]
         listed.sort(key=lambda x: (-sum(x[p] for p, _ in PARTS["put_off"]), x["reason"].lower()))
         return {"answer": answer, "reasons": listed, "notes": [
             f"{plural(anyway, 'was', 'were')} put off and done inside the original window all the same, so on time." if anyway else "",

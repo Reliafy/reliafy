@@ -143,6 +143,19 @@ def test_put_off_and_done_after_its_own_window_is_deferred_not_on_time_and_not_p
     _same_after_rebuild(m)
 
 
+def test_putting_one_visit_off_does_not_excuse_a_later_one_that_passed(m, today):
+    x = _pump(m)
+    wo = _raise(m, today, x, "2026-09-10")
+    m.defer_visit(wo, to="2026-10-05", reason="Harvest")
+    today.set("2026-11-15")
+    # Only September's was put off: October's and November's were simply missed.
+    assert _visits(m) == {"deferred": 1, "late": 2}
+    assert _row(m, "2026-11-10")["moved_to"] is None
+    _do(m, today, wo, "2026-11-16")
+    assert _visits(m) == {"deferred": 1, "late": 2}
+    _same_after_rebuild(m)
+
+
 def test_put_off_with_its_new_date_still_to_come_is_deferred_once_its_own_window_is_over(m, today):
     x = _pump(m, tolerance=2)
     wo = _raise(m, today, x, "2026-09-10")

@@ -655,6 +655,10 @@ check with value ('pass' or 'fail', a number, or one of its choices) and a note.
 tasks.create or tasks.update checklist: [{text: 'Vibration, drive end', kind: 'number', unit: 'mm/s', highest: 4.5}].
 - How long the asset was stopped: maintenance stops.add (work_order_id, started and ended, or hours and on). Ask \
 once; get.work_order's stops already has a linked failure report's. get.downtime adds an asset's up over a period.
+- How maintenance went: maintenance list.performance (since, until: days, default the last 12 months; position_id or \
+location_id), figures visits (done on time), overdue, work (planned or not), repair, downtime, cost, put_off, parts. \
+Each has answer, how (how it's counted) and notes: pass them on with the number. Under 5 there's no percentage or \
+average (share null): say it's not enough yet. figure lists what's behind one, with part, month, asset_id or key.
 - What it took: labour (hours, who, rate), part_used (pick part_id from maintenance get.work_order's \
 suggested_parts; from_location_id issues it from stock there), cost (a contractor, hire, call-out).
 - close, with the actions in order: replace (it failed: name failure_mode_id, or failure_mode_text when none \

@@ -1,14 +1,10 @@
 """Reliafy Maintenance: how maintenance went over a period (backend/maintenance/performance/): each figure worked by
 hand, and its list adding up to it. All synthetic data."""
 
-import io
-from datetime import date, datetime, time, timezone
 
 import pytest
 
-from backend.maintenance import service
-from backend.maintenance.service import PROJECTORS, Invalid, Maintenance, NotFound
-from backend.maintenance.store import GraphStore
+from backend.maintenance.service import Invalid, NotFound
 from backend.tests.test_maintenance_performance_visits import _do, _pump, _raise, m, today  # noqa: F401
 
 

@@ -13,8 +13,6 @@ Read-only: worked out from the graph, with no event of its own. A figure is neve
 from its list, so the list always adds up to it.
 """
 
-
-
 from backend.maintenance.performance.ops import PerformanceOps
 
 __all__ = ["PerformanceOps"]

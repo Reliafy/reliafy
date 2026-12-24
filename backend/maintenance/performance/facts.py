@@ -164,7 +164,7 @@ class Facts:
 
     def place(self, group: Group) -> dict:
         kind, id = group
-        return {"kind": kind, "id": id, "name": self.name(id), "retired": self.retired(id)}
+        return {"kind": kind, "id": id, "name": self.name(id), "path": self.path(id), "retired": self.retired(id)}
 
     # -- when tasks are due --
 

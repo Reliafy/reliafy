@@ -165,7 +165,7 @@ class Visits:
         through = done or next_day(self.today, -1)
         if through > own and self._period_reaches(through):
             for day in self._task_dates(task, own, through):
-                self._judged(task["id"], day, w, done, day, more, passed=True)
+                self._judged(task["id"], day, w, done, day, _reaching(more, day), passed=True)
 
     def _period_reaches(self, through: str) -> bool:
         return through >= self.f.start
@@ -211,7 +211,7 @@ class Visits:
         if root["timing"] != "fixed" or through <= own or not self._period_reaches(through):
             return
         for day, hours in self._passed(w, root, own, through):
-            self._one_package_visit(w, root, day, hours, done, None, more, passed=True)
+            self._one_package_visit(w, root, day, hours, done, None, _reaching(more, day), passed=True)
 
     def _passed(self, w: dict, root: dict, own: str, through: str) -> list[tuple[str, float | None]]:
         """The visits of a package on fixed dates that passed while its job for ``own`` was open: (day, reading)."""
@@ -358,7 +358,7 @@ class Visits:
             until = None if put_off else max(next_day(day, tol), m.held_to(root, day))  # moved off a day off
             self._one_package_visit(None, root, day, hours, None, until, more, **where)
             for later, reading in m._passed_since(root, day, hours):
-                self._one_package_visit(None, root, later, reading, None, None, more, passed=True, **where)
+                self._one_package_visit(None, root, later, reading, None, None, _reaching(more, later), passed=True, **where)
         index = m._package_index()
         for task in self.f.tasks.values():
             if task.get("retired") or _on_event_only(task) or not self._on_its_own(task, index.get(task["id"])):
@@ -370,7 +370,7 @@ class Visits:
             if own is None or own > self.today:
                 continue
             for i, day in enumerate([own, *self._task_dates(task, own, next_day(self.today, -1))]):
-                self._judged(task["id"], day, None, None, day if i else window or day, moved, passed=i > 0,
+                self._judged(task["id"], day, None, None, day if i else window or day, _reaching(moved, day), passed=i > 0,
                              at=at, group=group)
 
     def _on_its_own(self, task: dict, entry: dict | None) -> bool:
@@ -391,6 +391,11 @@ class Visits:
         put_off = self.f.counted(task).get("deferral")
         return own, until, {"moved_to": put_off["to"], "reason": put_off["entries"][-1]["reason"],
                             "times_put_off": len(put_off["entries"])} if own and put_off else {}
+
+
+def _reaching(more: dict, day: str) -> dict:
+    """What a visit was put off to, for another that passed meanwhile: one due after the new date wasn't put off."""
+    return more if more and day <= more["moved_to"] else {}
 
 
 def due_words(row: Row) -> str:
