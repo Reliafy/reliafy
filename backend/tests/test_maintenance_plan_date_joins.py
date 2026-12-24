@@ -8,6 +8,7 @@ import pytest
 
 from backend.maintenance import importer, sync
 from backend.maintenance.mcp_tools import write_actions
+from backend.maintenance.core.errors import Invalid
 from backend.maintenance.service import PROJECTORS, Maintenance
 from backend.maintenance.store import GraphStore
 from backend.tests.test_maintenance_visit_moves import _same_after_rebuild, clock  # noqa: F401
@@ -111,6 +112,31 @@ def test_done_with_another_job_counts_as_on_its_own(m, x, clock, day, after):  #
     [row] = m.close_preview(wo["id"], CLOSE, restarts={"also_did": [x["inspect"]]})["restarted"]
     done = m.close_work_order(wo["id"], CLOSE, restarts={"also_did": [x["inspect"]]})
     assert row["after"]["on"] == done["restarts"]["restarted"][0]["next"]["on"] == _due(m, x["inspect"]) == after
+    _same_after_rebuild(m)
+
+
+def test_a_task_required_by_law_that_a_job_did_as_well_says_its_next_is_late(m, x, clock):  # noqa: F811
+    """As its own job does when it's closed: the date, and the choice to count from the day it was done."""
+    m.update_task(x["inspect"], source="statutory", reference="AS 3788")
+    clock("2027-06-01")
+    wo = m.open_work_order(x["engine"], "Oil leak")["id"]
+    did = {"also_did": [x["inspect"]]}
+    assert m.close_preview(wo, CLOSE)["later"] == []  # not ticked: nothing to say
+    shown = m.close_preview(wo, CLOSE, restarts=did)
+    [later] = shown["later"]
+    assert later == {"task_id": x["inspect"], "name": "Inspect engine", "package": None, "next_due": "2027-12-23",
+                     "if_done": "2027-12-01", "text": "Next due 23 Dec 2027: 6 months and 22 days after it was done."}
+    assert shown["restarted"][0]["after"]["on"] == "2027-12-23"
+    own = m.open_work_order(None, None, "preventive", x["inspect"])["id"]
+    assert m.after_closing(own)["later"] == [later]
+    m.cancel_work_order(own, "Not needed")
+    # Chosen: the preview and the close count from that day.
+    instead = m.close_preview(wo, CLOSE, restarts=did, count_from_done=[x["inspect"]])
+    assert (instead["restarted"][0]["after"]["on"], instead["later"]) == ("2027-12-01", [later])
+    with pytest.raises(Invalid, match="or ones it also did"):
+        m.close_work_order(wo, CLOSE, count_from_done=[x["inspect"]])
+    m.close_work_order(wo, CLOSE, restarts=did, count_from_done=[x["inspect"]])
+    assert _due(m, x["inspect"]) == "2027-12-01" and m.counts_from(m._get(x["inspect"], "Task"))["value"] == "done"
     _same_after_rebuild(m)
 
 
@@ -220,6 +246,49 @@ def test_a_task_out_of_a_restarted_package_keeps_the_restart(m, x, clock, timing
     assert "Overhaul engine" in m._task_view(m._get(x["oil"], "Task"))["restart"]["words"]
     assert m._get(wo, "WorkOrder")["restarted"] == restarted == [{"kind": "task", "id": x["inspect"]},
                                                                  {"kind": "package", "id": x["service"]}]
+    _same_after_rebuild(m)
+
+
+@pytest.mark.parametrize("done", [True, False])
+@pytest.mark.parametrize("timing, due", [("fixed", "2027-07-10"), ("from_last_visit", "2027-07-14")])
+def test_a_visit_skipped_on_its_package_isnt_owed_by_a_task_taken_out(m, x, clock, timing, due, done):  # noqa: F811
+    m.update_package(x["service"], timing=timing)
+    if done:
+        _visit_done(m, clock, x, "2027-01-14")
+    else:  # never done: its first visit is the one that's skipped
+        clock("2027-01-05")
+        due = "2027-04-10"
+    m.skip_visit(x["service"], "Engine away")
+    assert _next(m, x["service"], 1) == [due]
+    was = "2027-01-10" if not done else "2027-04-10" if timing == "fixed" else "2027-04-14"
+    m.remove_package_task(x["service"], x["oil"])
+    task = m.visit(x["oil"])
+    assert (_due(m, x["oil"]), task["last_skipped"]["reason"], task["last_skipped"]["original_due"]) == (due, "Engine away", was)
+    # Its own visit now: taken back, it's due when it was (never done and counted from when it's done, an
+    # interval from when it was made).
+    m.put_visit_back(x["oil"])
+    assert _due(m, x["oil"]) == (was if done or timing == "fixed" else "2027-03-23")
+    _same_after_rebuild(m)
+
+
+def test_only_a_task_on_the_skipped_visit_carries_it(m, x, clock):  # noqa: F811
+    """A task on every 2nd visit, and one done since on a job of its own, keep their own dates."""
+    filters = m.create_task(x["engine"], "Change filters", 6, "months")["id"]
+    wash = m.create_task(x["engine"], "Wash engine", 3, "months")["id"]
+    m.add_package_task(x["service"], filters, visit_rule="nth", every_nth=2)
+    m.add_package_task(x["service"], wash)
+    clock("2027-01-10")
+    wo = m.raise_package_visit(x["service"])["work_order"]
+    for i in range(len(wo["checklist"])):
+        m.check_item(wo["id"], i, True)
+    m.close_work_order(wo["id"], CLOSE)
+    clock("2027-04-01")
+    m.skip_visit(x["service"], "Engine away")
+    clock("2027-04-20")
+    m.close_work_order(m.open_work_order(None, None, "preventive", wash)["id"], CLOSE)
+    m.retire_package(x["service"])
+    assert [bool(m.visit(t).get("last_skipped")) for t in (filters, wash, x["oil"])] == [False, False, True]
+    assert [_due(m, t) for t in (filters, wash, x["oil"])] == ["2027-07-10", "2027-07-20", "2027-07-10"]
     _same_after_rebuild(m)
 
 

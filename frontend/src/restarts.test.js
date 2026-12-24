@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import {
-  NO_RESTARTS, alsoDidMeta, alsoDidOpen, alsoDidSummary, canReplaceMeter, chooseVisit, closeRestarts, comingVisits, correctForm, dueWords,
+  NO_RESTARTS, alsoDidMeta, alsoDidOpen, alsoDidSummary, canReplaceMeter, chooseVisit, closeRestarts, comingVisits, correctForm, countFromDone, dueWords,
   earlierUse, hasRestarts, jobKey, lifeSentence, linkChoices, linksBody, linksForm, linksProblem, linksSentence, meterBody, meterForm,
   meterProblem, meterReading, moveOf, openJobLabel, previewBody, replacedWords, restNotes, restartBody, restartForm, restartProblem,
   stepOptions, stillOffered, tickAlsoDid, tickCancel, lifeBefore, visitChoice,
@@ -64,14 +64,14 @@ test("ticks and choices go with the close; the jobs to cancel aren't in the prev
   assert.deepEqual(closeRestarts(v), { also_did: ["t9"], choices: { t2: "wait" }, cancel: [{ work_order_id: "w1", task_id: null }] });
   assert.deepEqual(previewBody({ actions: [], on: "d", not_done: [] }, v).restarts, { also_did: ["t9"], choices: { t2: "wait" } });
   assert.equal(closeRestarts(tickCancel(chooseVisit(tickAlsoDid(NO_RESTARTS, "t9", false), "t2", "wait"), JOB, false)).cancel, undefined);
-  assert.deepEqual(NO_RESTARTS, { also_did: [], choices: {}, cancel: [] });
+  assert.deepEqual(NO_RESTARTS, { also_did: [], choices: {}, cancel: [], from_done: [] });
 });
 
 test("ticks the preview no longer offers go", () => {
-  const v = { also_did: ["a", "b"], choices: {}, cancel: [{ work_order_id: "w1", task_id: null }] };
+  const v = { also_did: ["a", "b"], choices: {}, cancel: [{ work_order_id: "w1", task_id: null }], from_done: [] };
   const same = stillOffered(v, { also_did: [{ id: "a" }, { id: "b" }], open_jobs: [JOB] });
   assert.equal(same, v);
-  assert.deepEqual(stillOffered(v, { also_did: [{ id: "a" }], open_jobs: [] }), { also_did: ["a"], choices: {}, cancel: [] });
+  assert.deepEqual(stillOffered(v, { also_did: [{ id: "a" }], open_jobs: [] }), { also_did: ["a"], choices: {}, cancel: [], from_done: [] });
   // An answer that couldn't work the close out says nothing about its jobs.
   assert.equal(stillOffered(v, { also_did: [{ id: "a" }, { id: "b" }], open_jobs: [], error: "Which way did it fail?" }), v);
 });
@@ -200,4 +200,15 @@ test("each call uses the method its route takes", async () => {
   assert.deepEqual(["setTaskRestarts", "correctMeterReplaced", "recordMeterReplaced", "restartSchedule", "previewClose",
     "undoMeterReplaced", "getTaskRestarts"].map(helper),
   ["putJson", "patchJson", "postJson", "postJson", "postJson", "postJson", "request"]);
+});
+
+test("a task it also did that a law requires: counted from the day it was done while that's still asked", () => {
+  const v = countFromDone(tickAlsoDid(tickAlsoDid(NO_RESTARTS, "a", true), "b", true), "a", true);
+  assert.deepEqual(previewBody({ actions: [], on: "d" }, v), { actions: [], on: "d", not_done: [], restarts: { also_did: ["a", "b"] }, count_from_done: ["a"] });
+  const shown = { also_did: [{ id: "a" }, { id: "b" }], later: [{ task_id: "a" }], open_jobs: [] };
+  assert.equal(stillOffered(v, shown), v);
+  assert.deepEqual(stillOffered(v, { ...shown, later: [] }).from_done, []); // done on another day: its date isn't late
+  assert.deepEqual(tickAlsoDid(v, "a", false).from_done, []);
+  assert.deepEqual(countFromDone(v, "a", false).from_done, []);
+  assert.equal("count_from_done" in previewBody({ actions: [], on: "d" }, NO_RESTARTS), false);
 });

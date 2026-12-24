@@ -628,7 +628,7 @@ WORK_ORDERS: Table = {
         readings: values read or set during the work (a new chlorinator setting), linked to it. restarts: planned tasks
         this job did as well, and how what it restarts is settled (work_orders.close_preview). Nothing is saved
         if any action or reading is invalid."""),
-    "close_preview": ("work_order_id", "actions on not_done restarts", """What closing it with these would restart, saving
+    "close_preview": ("work_order_id", "actions on not_done restarts count_from_done", """What closing it with these would restart, saving
         nothing: each with its date before and after, what needs a choice, open jobs that could be cancelled, and the
         planned tasks here it may have done as well (also_did). Guide topic run."""),
     "cancel": ("work_order_id", "reason", """Cancel one that won't be done (a duplicate, raised by mistake);
