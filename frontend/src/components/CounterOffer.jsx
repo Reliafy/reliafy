@@ -8,13 +8,14 @@ import { counterOfferWords } from "../addCounter.js";
 // place: Add an hours counter… opens the same form as the Summary's (AddCounter) under the line.
 //   unit      the task's unit ("hours")
 //   position  {id, name}: where the counter goes, the task's own position
+//   byDate    the task's other limit is by the calendar, so it still comes due: said instead
 //   lead      the line before the button; default "No hours counter on <position>, so it has no due date."
 //   rows      the tree's rows, for the line saying which lives the counter ages
 //   inForm    inside a form of its own (AddCounter)
 //   onAdded(text)
-export default function CounterOffer({ unit, position, lead = null, rows = null, inForm = false, open: startOpen = false, onAdded }) {
+export default function CounterOffer({ unit, position, lead = null, byDate = false, rows = null, inForm = false, open: startOpen = false, onAdded }) {
   const [open, setOpen] = useState(startOpen);
-  const words = counterOfferWords(unit, position.name);
+  const words = counterOfferWords(unit, position.name, { byDate });
   return (
     <div className="stack gap-2">
       <p className="field-help" role="note">

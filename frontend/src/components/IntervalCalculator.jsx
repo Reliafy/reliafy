@@ -321,7 +321,7 @@ export default function IntervalCalculator({ r, task, kind, onClose, onUse, inli
           <Result k={calc.key} out={result.out} task={task} use={use} leftOut={result.leftOut} meter={meter}
                   acts={inline && (use || cheapest) ? <>{use && useIt}{useCheapest}</> : null} />
           {replaces && <p className="field-help mt-2" role="note">{replaces}</p>}
-          {use && <CounterCheck positionId={task?.position_id || r.ref.position_id} unit={use.unit} className="mt-2" />}
+          {use && <CounterCheck positionId={task?.position_id || r.ref.position_id} unit={use.unit} taskId={task?.id} className="mt-2" />}
         </div>
       )}
       <form className="stack" onSubmit={(e) => { e.preventDefault(); work(); }}>
