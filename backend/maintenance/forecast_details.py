@@ -315,10 +315,9 @@ def _hours(m: Maintenance, position_id: str, root, horizon, every, reading, only
                     models.append(found["row"])
 
     # Visits: a package's visit cost once each time its tasks are done together.
-    keyed = [{**t, "dates": t["_keys"], "moments": []} for t in tasks_out]
     visit_cost, visit_count = z(), z()
     by_key = {(t["position"]["id"], key): h for t in tasks_out for key, h in zip(t["_keys"], t["hours"])}
-    for (pid, key), (cost, _day) in pf.visit_list(m, keyed).items():
+    for (pid, key), (cost, _day) in pf.visit_list(m, tasks_out).items():
         h = by_key.get((pid, key), 0.0)
         i = min(n - 1, int(np.searchsorted(edges, h - 1e-9, side="left")))
         visit_cost[i] += cost

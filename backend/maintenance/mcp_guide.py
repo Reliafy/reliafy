@@ -217,7 +217,8 @@ and failure_cost (expected), with failures_range / cost_range when one model is 
 done that period. totals: the same for the whole forecast, with its range. Ranges are 90%: the 5th to 95th \
 percentile of outcomes; with several positions the total's range assumes they fail independently.
 - Cost split (rows and totals): planned_cost = labour_cost + materials_cost (each task's LSA lines) + \
-visits_cost (visits x the package's visit_cost, or a lone task's; same position and time = one visit) + \
+visits_cost (visits x the package's visit_cost, or a lone task's; a package's visit is one however many \
+positions it's on, and visits to one position at the same time are one) + \
 other_planned_cost (a typed cost its LSA doesn't explain); unplanned_cost (= failure_cost) = failures x what a \
 failure costs (failure_cost + downtime_hours x downtime_rate, on the failure mode, else its position class: \
 failure_modes.update, reliability.class_costs); downtime_hours, downtime_cost; total_cost; total_complete \
