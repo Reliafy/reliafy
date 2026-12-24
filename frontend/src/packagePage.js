@@ -6,6 +6,8 @@ import { lateBy, lateVisit } from "./visitLate.js";
 import { taskEveryText } from "./taskEvery.js";
 import { doneText } from "./maintenanceOrders.js";
 import { formatDay } from "./dates.js";
+import { formatDecimals } from "./format.js";
+import { exactCost } from "./money.js";
 import { visitHeldOn } from "./visitMoves.js";
 import { CALENDAR, cadenceOf, formFromPackage, howOftenProblem, packageBody } from "./howOften.js";
 
@@ -74,8 +76,8 @@ export function onTimeText(pkg) {
     : `${n} after the visit date (not counted: its visits are on dates)`;
 }
 
-// A task's own interval, with its second limit: "every 500 hours or 6 months", "the first Saturday of every month".
-export const everyText = (task) => (task.rule_text ? taskEveryText(task) : `every ${taskEveryText(task)}`);
+// A task's own interval, with its second limit: "every 500 hours or 6 months", "every month", "the first Saturday of every month".
+export const everyText = (task) => (task.rule_text ? taskEveryText(task) : `every ${taskEveryText(task).replace(/^1 /, "")}`);
 
 // A visit rule in words, for a task's row: "every visit", "every 4th visit (the first, then every 4th)".
 export function ruleOf(task) {
@@ -102,6 +104,13 @@ export function initialForm(pkg) {
     shutIdle: pkg?.shutdown ? pkg.shutdown.idle_ageing !== false : true,
   };
 }
+
+// What each shutdown visit takes: "Off-line 72 h each time · costs $18,000 · idle items don't age".
+export const shutdownWords = (sd) => [
+  `Off-line ${formatDecimals(sd.duration_hours)} h each time`,
+  sd.cost != null ? `costs ${exactCost(sd.cost)}` : null,
+  sd.idle_ageing === false ? "idle items don't age" : null,
+].filter(Boolean).join(" · ");
 
 // The shutdown the form says (null: an ordinary package); its scope and dates are kept as they are.
 export function shutdownOf(pkg, form) {

@@ -267,6 +267,14 @@ test("a package's row sits at the meeting point, one row with nothing under it; 
   assert.equal(out.rows.get("mw").tall.tasks, 3);
   assert.equal(rollupText(out.rows.get("mw")), "3 tasks at and below · 2 packages");
   assert.equal(packageCell(p, "package").text, "2 tasks");
+  // A visit costs its tasks, its call-out and its shutdown.
+  const costing = (pkg, ...amounts) => packageCell({ ref: { pkg, tasks: amounts.map((amount) => ({ cost: { amount } })) } }, "cost");
+  assert.equal(costing({}, 14, 14, 14).text, "$42");
+  assert.equal(costing({}, 14).title, "$14 a visit if every task is on it: its tasks' costs each time added up");
+  assert.equal(costing({ visit_cost: 240 }, 14, 14, 14).text, "$282");
+  assert.equal(costing({ visit_cost: 240 }, 14, null).title, "$254 a visit if every task is on it: its tasks $14, its call-out $240 (1 of its 2 tasks priced)");
+  assert.equal(costing({ shutdown: { cost: 18000 } }, null).text, "$18,000");
+  assert.equal(costing({ shutdown: { cost: null } }, null).blank, "Not set");
   assert.equal(packageCell(p, "interval").text, "Every 50 h");
   assert.equal(packageCell(p, "due").words, "10 Dec 2026");
   assert.match(packageCell(p, "due").title, /Due at 1,250 h/);

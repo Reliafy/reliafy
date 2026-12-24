@@ -211,7 +211,8 @@ def _days(m, t: dict, root: dict | None, package: dict | None, held: _Held) -> l
 def before_after(before: dict, after: dict) -> dict:
     """Two years side by side: the totals of each, and every task and package whose dates, hours or cost
     differ (``before`` None: it's new; ``after`` None: it has gone). A task that doesn't fall on dates has
-    no count."""
+    no count. ``dates_move``: its dates in the year differ, which its next one alone may not show (that visit's
+    job may be raised already)."""
     was, now = ({**side["tasks"], **side["undated"]} for side in (before, after))
     rows = []
     for tid in {*was, *now}:
@@ -220,7 +221,7 @@ def before_after(before: dict, after: dict) -> dict:
             continue
         named = now[tid] if tid in now else was[tid]
         rows.append({"id": tid, "name": named["name"], "position": named["position"], "before": _line(a),
-                     "after": _line(b)})
+                     "after": _line(b), "dates_move": bool(a and b and a.get("dates") != b.get("dates"))})
     packs = []
     for pid in {*before["packages"], *after["packages"]}:
         a, b = before["packages"].get(pid), after["packages"].get(pid)

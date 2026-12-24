@@ -19,8 +19,8 @@ import "./ExplorerStrategy.css";
 // joins, needs, and the other way round), and the read's flags as notes on their rows. A
 // package's name opens it beside the Tasks table (?tab=maintenance&mpkg=), as everywhere else in
 // the Explorer. The read is per asset, so a position inside an asset shows its asset's packages
-// and says whose they are; a place has none of its own and says so. No dates: the visits and the
-// totals aren't worked out here yet, and their card says so without a made-up figure.
+// and says whose they are; a place has none of its own and says so. No dates: the visits and what
+// they come to are on the asset's plan, a link away.
 
 const GUIDE = { guide: "lsa" };
 
@@ -91,10 +91,6 @@ export default function ExplorerStrategy({ row, version = 0 }) {
 
   const read = mine.read;
   const rows = strategyRows(read);
-  const visits = (
-    <EmptyState title="Visits and totals" level={3}
-                body="The calendar of visits, and the strategy's cost, hours and time out of use, will show here after the next update." />
-  );
   if (!rows.length) {
     return (
       <div className="stack gap-4 explorer-strategy">
@@ -156,8 +152,8 @@ export default function ExplorerStrategy({ row, version = 0 }) {
             </tbody>
           </table>
         </div>
+        <p className="text-muted sm mt-3 mb-0">The visits to come, with their hours and cost, are on its plan.</p>
       </Card>
-      {visits}
     </div>
   );
 }

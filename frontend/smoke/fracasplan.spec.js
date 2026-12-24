@@ -48,8 +48,8 @@ test("FRACAS: report, analyse, change the plan, verify and close", async ({ page
   await page.setViewportSize({ width: 1280, height: 800 });
   await open(page, `/asset-register/explorer?arrange=positions&sel=${pump.id}&tab=reports&report=${report.id}`);
   const detail = page.locator(".fr-detail");
-  await expect(detail.locator(".fr-detail .pnl-status .td-pill")).toHaveText("Closed");
-  await detail.getByRole("button", { name: "Corrective actions" }).click();
+  await expect(page.locator(".fr-detail .pnl-status .td-pill")).toHaveText("Closed");
+  await detail.getByRole("button", { name: "Corrective actions", exact: true }).click();
   await expect(detail).toContainText("Grease every 3 months");
   if (off) await expect(detail).not.toContainText(/work order/i);
   await expectHealthy(page, problems, { label: "FRACAS report" });

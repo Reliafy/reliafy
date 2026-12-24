@@ -41,9 +41,9 @@ def _planned_split(planned, lab, mat, visits=0.0) -> dict:
 
 def _visits(m: Maintenance, tasks_out: list[dict], starts: list, n: int) -> tuple[np.ndarray, np.ndarray]:
     """Each visit's cost besides its tasks (visit_costs.py), by period: (cost, count). A package's
-    visit_cost at each time one of its tasks falls due; a task in no package with a visit_cost, each
-    time it does. Tasks due on the same position at the same time (or the same day, on the
-    calendar) are one visit, charged the largest visit cost among them once."""
+    visit_cost once each time its tasks fall due together, whatever positions they're on; a task in no
+    package with a visit_cost, each time it does. Visits to the same position at the same time (or the
+    same day, on the calendar) are one, charged the largest visit cost among them once."""
     visits = visit_list(m, tasks_out)
     cost_arr, count_arr = np.zeros(n), np.zeros(n)
     day_starts = np.array(starts)
@@ -66,12 +66,14 @@ def _shutdown_of(entry: dict | None) -> tuple[str, float] | None:
 
 
 def visit_list(m: Maintenance, tasks_out: list[dict]) -> dict:
-    """The visits with a cost of their own: {(position id, moment or day): (cost, day)} (see _visits).
-    A shutdown package's cost each shut (shutdowns.py) is charged once a shut, on the first visit of
-    that day among its tasks, whatever positions they're on (PLN-J13: May's 77,275 was left out)."""
+    """The visits with a cost of their own: {(position id, moment or day): (cost, day)}, one entry a visit
+    (see _visits), named by one of its tasks. A package's visit is one visit however many positions its
+    tasks are on. Where visits meet on a position at the same time (two packages, or a task's own), they're
+    one, charged the largest cost among them. A shutdown package's cost each shut (shutdowns.py) is charged
+    once a shut, on the first visit of that day among its tasks (PLN-J13: May's 77,275 was left out)."""
     index = m._package_index()
-    visits: dict = {}
-    shuts: dict = {}
+    found: list[tuple] = []  # (its position and time, its package or None, day, cost, shutdown)
+    at: dict = {}  # (package, position, day): the times that day its tasks there fall due
     for t in tasks_out:
         entry = index.get(t["id"])
         if entry:
@@ -82,13 +84,38 @@ def visit_list(m: Maintenance, tasks_out: list[dict]) -> dict:
         shut = _shutdown_of(entry)
         if not cost and shut is None:
             continue
+        root = entry["root"]["id"] if entry else None
         keys = t["moments"] if len(t["moments"]) == len(t["dates"]) else t["dates"]
         for key, day in zip(keys, t["dates"]):
             k = (t["position"]["id"], key or day)
-            if cost:
-                visits[k] = (max(cost, visits.get(k, (0.0, day))[0]), day)
-            if shut is not None:
-                shuts.setdefault((shut[0], day), (k, shut[1], day))
+            found.append((k, root, day, cost, shut))
+            if root and k[1] != day:
+                at.setdefault((root, k[0], day), set()).add(k[1])
+    one: dict = {}  # which visit each position and time is part of, by one of them
+
+    def visit(k):
+        while one.setdefault(k, k) != k:
+            k = one[k]
+        return k
+
+    # A package's first time that day at one position is the visit that's its first at another, its
+    # second is their second (a round done twice a day): meters reach a limit at slightly different times.
+    same: dict = {}
+    for k, root, day, _cost, _shut in found:
+        mine = visit(k)
+        if root:
+            times = sorted(at.get((root, k[0], day), ()))
+            first = visit(same.setdefault((root, day, times.index(k[1]) if k[1] in times else 0), k))
+            if first != mine:
+                one[mine] = first
+    visits: dict = {}
+    shuts: dict = {}
+    for k, _root, day, cost, shut in found:
+        k = visit(k)
+        if cost:
+            visits[k] = (max(cost, visits.get(k, (0.0, day))[0]), day)
+        if shut is not None:
+            shuts.setdefault((shut[0], day), (k, shut[1], day))
     for k, extra, day in shuts.values():
         visits[k] = (visits.get(k, (0.0, day))[0] + extra, day)
     return visits

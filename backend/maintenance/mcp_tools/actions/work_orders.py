@@ -77,7 +77,7 @@ def maintenance_work_orders(
             "choices?: {task_id: 'wait' | 'visit' | 'own_job'} for a packaged task no visit fits in time, "
             "cancel?: [{work_order_id, task_id?}] from close_preview's open_jobs}."))] = None,
         legal_ok: Annotated[bool | None, Field(description=(
-            "open, a task's visit put off (due later than it): a law, regulation or standard requires the task, and "
+            "open, a task's visit deferred (due later than it): a law, regulation or standard requires the task, and "
             "the person responsible says it may be. Ask; never assume."))] = None) -> dict[str, Any]:
     """Work orders: the work itself, on a position, an item or a location, from open to closed with
     its labour, parts and costs. Closing one with a replace is what builds the life data. The whole

@@ -23,7 +23,7 @@ import { NewPositionModal, SubjectCell, TimeZoneNudge } from "./MaintenanceHome.
 import {
   DUE_HORIZON_KEY, ORDER_TABS, createDetail, createLabel, createPlan, doneText, dueDays, dueHorizon, dueHorizonParams,
   dueSearchText, groupDue,
-  inArea, isOpenOrder, linesText, orderCardMeta, orderKind, orderLateText, orderTab, ordersSummary, packagePath, splitOpen, undatedRows, workOrderPath,
+  inArea, isOpenOrder, linesText, orderCardMeta, orderKind, orderLateText, orderPackage, orderTab, ordersSummary, packagePath, splitOpen, undatedRows, workOrderPath,
 } from "../maintenanceOrders.js";
 import { lateBy, missedText, owedOf } from "../visitLate.js";
 import Chip from "../components/ui/Chip.jsx";
@@ -353,7 +353,7 @@ function OpenTable({ rows, today, navigate, actionsOf, pick, people }) {
                   {w.priority && <> <span><PriorityChip priority={w.priority} /></span></>}
                   {w.under_warranty && <span className="maint-badge">warranty</span>}
                 </div>
-                {w.package && <div className="text-muted sm">{w.package.name}</div>}
+                {orderPackage(w) && <div className="text-muted sm">{orderPackage(w)}</div>}
               </td>
               <td><SubjectCell subject={w.subject} at={w.item_at} link={false} /></td>
               <td className="text-muted sm">{w.location?.name || "—"}</td>
@@ -394,7 +394,7 @@ function OpenCards({ rows, today, actionsOf, pick }) {
                 {w.under_warranty && <> <span className="maint-badge">warranty</span></>}</span>
               <span className="maint-card-meta text-muted sm">
                 <span className={m.late ? "maint-card-late" : undefined}>{m.when}</span>
-                {[m.where, w.package?.name, leadText(w.people), linesText(w)].filter(Boolean).map((t) => ` · ${t}`).join("")}
+                {[m.where, orderPackage(w), leadText(w.people), linesText(w)].filter(Boolean).map((t) => ` · ${t}`).join("")}
               </span>
             </Link>
             <RowMore name={a.name} actions={[{ id: "open", label: "Open", onSelect: a.open }, ...a.actions]}
@@ -574,7 +574,7 @@ function DueTab({ rows, undated, horizon, days, onHorizon, locations, locationId
                     <td className="maint-nowrap"><DueChip task={t} /></td>
                     <td>{t.open_work_order
                       ? <Link to={workOrderPath(t.open_work_order.id)}>#{t.open_work_order.number}</Link>
-                      : <span className="text-muted sm">none yet</span>}</td>
+                      : <span className="text-muted sm">not raised yet</span>}</td>
                     <RowActions name={t.name} to={on || undefined} actions={dueRowActions(t, g.package, navigate)} />
                   </tr>
                 );
@@ -635,7 +635,7 @@ function ClosedTab({ navigate, who, onWho, team }) {
                 <td>
                   <RowLink to={workOrderPath(w.id)}>{w.title}</RowLink>
                   {w.priority && <> <span><PriorityChip priority={w.priority} /></span></>}
-                  {w.package && <div className="text-muted sm">{w.package.name}</div>}
+                  {orderPackage(w) && <div className="text-muted sm">{orderPackage(w)}</div>}
                 </td>
                 <td><SubjectCell subject={w.subject} at={w.item_at} link={false} /></td>
                 {people && <td className="text-muted sm" title={peopleText(w.people)}>{leadText(w.people) || "—"}</td>}

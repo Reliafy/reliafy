@@ -4,7 +4,7 @@
 import { formatDate } from "./dates.js";
 import { formatCount, formatDecimals } from "./format.js";
 import { STORES_PATH, daysBetween } from "./maintenanceOrders.js";
-import { formatCost } from "./money.js";
+import { exactCost } from "./money.js";
 import { validHorizon } from "./horizon.js";
 
 export { STORES_PATH };
@@ -53,7 +53,7 @@ export function amount(v, part = null) {
   return EACH.includes(unit.toLowerCase()) ? n : `${n} ${unit}`;
 }
 // Money that was typed in, added up: whole units past 100, in full.
-export const stockMoney = (v) => (v == null ? "—" : formatCost(Math.abs(v) >= 100 ? Math.round(v) : v, undefined, { sig: 9 }));
+export const stockMoney = (v) => exactCost(Math.abs(v) >= 100 ? Math.round(v) : v);
 export const partTitle = (part) => `${part.part_number} ${part.name}`.trim();
 const noCost = (n, end) => (n ? ` ${plural(n, "part")} ${end} ${n === 1 ? "has" : "have"} no cost.` : "");
 
@@ -156,12 +156,12 @@ export function elsewhereText(r) {
 export const ORDER_SHOWS = [{ value: "open", label: "Still to come" }, { value: "closed", label: "Arrived or cancelled" }, { value: "", label: "All orders" }];
 export const isOpenPartOrder = (o) => o.to_come > 0 && o.status !== "cancelled" && o.status !== "received";
 
-// {tone, text}: "On order", "Late by 4 days", "2 of 5 arrived", "Arrived", "Cancelled".
+// {tone, text}: "On order", "4 days late", "2 of 5 arrived", "Arrived", "Cancelled".
 export function orderStatus(o, today) {
   const some = `${amount(o.received, o.part)} of ${amount(o.quantity, o.part)} arrived`;
   if (o.status === "received") return { tone: "success", text: "Arrived" };
   if (o.status === "cancelled") return { tone: "neutral", text: o.received ? `${some}, the rest cancelled` : "Cancelled" };
-  if (o.late) return { tone: "danger", text: `Late by ${plural(daysBetween(o.expected, today), "day")}` };
+  if (o.late) return { tone: "danger", text: `${plural(daysBetween(o.expected, today), "day")} late` };
   return o.received ? { tone: "accent", text: some } : { tone: "neutral", text: "On order" };
 }
 
@@ -234,8 +234,8 @@ export function receiveMissing(f, order) {
 export function costOffer(price, part) {
   const paid = good(price) ? numberOf(price) : null;
   if (paid == null || (part.unit_cost != null && Math.abs(paid - part.unit_cost) < 1e-9)) return null;
-  return part.unit_cost == null ? `Make ${stockMoney(paid)} the part's cost (it has none)`
-    : `Make ${stockMoney(paid)} the part's cost (now ${stockMoney(part.unit_cost)})`;
+  return part.unit_cost == null ? `Make ${exactCost(paid)} the part's cost (it has none)`
+    : `Make ${exactCost(paid)} the part's cost (now ${exactCost(part.unit_cost)})`;
 }
 export const receiveBody = (f, order) => ({
   quantity: numberOf(f.quantity), on: f.on || null, unit_cost: numberOf(f.price), note: f.note.trim(),
@@ -285,6 +285,13 @@ export function shortPartsText(parts = []) {
   return visitShortText({ parts: parts.slice(0, 2) }) + (more > 0 ? ` and ${plural(more, "more part")}` : "");
 }
 export const visitShortText = (v) => v.parts.map((p) => `${p.part.part_number} short by ${amount(p.short, p.part)}`).join(", ");
+// The same, saying which store runs short, where there's more than one: "S-100 short by 1 in Main store".
+export function visitShortWhere(v, stores = 0) {
+  if (!(stores > 1)) return visitShortText(v);
+  const by = new Map();
+  for (const p of v.parts) by.set(p.location?.name, [...(by.get(p.location?.name) || []), p]);
+  return [...by].map(([name, parts]) => visitShortText({ parts }) + (name ? ` in ${name}` : "")).join("; ");
+}
 
 // ---- the store a place draws on -------------------------------------------------------------------------
 

@@ -10,7 +10,7 @@ from backend.maintenance import kept_year, part_needs, plan_year
 from backend.maintenance.core.errors import Invalid, NotFound
 from backend.maintenance.part_needs import buy_csv
 from backend.maintenance.service import PROJECTORS, Maintenance
-from backend.maintenance.spares_year import spares_year
+from backend.maintenance.spares_year import package_parts, spares_year
 from backend.maintenance.store import GraphStore
 from backend.services import time_zones
 
@@ -396,6 +396,34 @@ def test_a_plans_and_a_packages_visits_say_whats_short(m, w):
     assert m.visits_short(w.site)["visits"] == out
     with pytest.raises(NotFound):
         m.visits_short("nope")
+
+
+def test_a_packages_parts_say_what_its_own_store_holds(m, w):
+    """Its page counts what's usable in every store, and says how much of it is where the visit takes its
+    parts from, so it agrees with the visit that's short there."""
+    tasks = [w.task(f"Seal {i}", parts={w.seal: 1}) for i in range(2)]
+    pkg = m.create_package("Monthly visit", position_id=w.pump, every=1, unit="months", anchor="2026-11-25",
+                           tasks=[{"task_id": t} for t in tasks])["id"]
+    m.adjust_stock(w.seal, w.store, 1, "received")
+
+    def seen():
+        out = package_parts(m, pkg)
+        [row] = out["parts"]
+        return out["stores"], row["usable_now"], row["draws_on"]
+
+    main = {"id": w.store, "name": "Main store"}
+    assert seen() == (1, 1, [{"location": main, "quantity": 1}])  # the only store
+    depot = m.create_location("Depot")["id"]
+    m.adjust_stock(w.seal, depot, 5, "received")
+    assert seen() == (2, 6, [])  # none is set for the site
+    m.set_place_store(w.site, w.store)
+    assert seen() == (2, 6, [{"location": main, "quantity": 1}])
+    [first, *_] = m.visits_short(package_id=pkg)["visits"]
+    assert (first["on"], first["parts"][0]["short"], first["parts"][0]["location"]) == ("2026-11-25", 1, main)
+    # The job's own choice, once it's raised.
+    job = m.raise_package_visit(pkg)["work_order"]["id"]
+    m.set_job_store(job, depot)
+    assert seen()[2] == [{"location": {"id": depot, "name": "Depot"}, "quantity": 5}]
 
 
 # ---- to buy ------------------------------------------------------------------------------------------------

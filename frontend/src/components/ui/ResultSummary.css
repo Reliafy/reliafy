@@ -5,3 +5,9 @@
    wraps inside the line rather than pushing it wider. */
 .rs-details > .fold-head { flex-wrap: nowrap; }
 .rs-details > .fold-head > .fold-title { flex: 1 1 auto; min-width: 0; white-space: normal; overflow-wrap: anywhere; }
+
+/* Three short figures in one row, in a pane too narrow for three whole tiles: wrapped, the third
+   leaves an empty cell beside it. A phone keeps two to a row (styles/phone.css). */
+@media (min-width: 721px) {
+  .result-summary.rs-three .stats { grid-template-columns: repeat(3, minmax(0, 232px)); }
+}

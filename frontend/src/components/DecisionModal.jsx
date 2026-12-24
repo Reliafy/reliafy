@@ -290,7 +290,7 @@ export default function DecisionModal({ options, mode, onSave, onClose, limits =
                     <Select value={picked} onChange={setPicked} ariaLabel="Existing task" placeholder="Choose a task…"
                             options={[...available.map((t) => ({
                               value: t.id,
-                              label: `${t.name}${t.interval ? ` · every ${t.interval} ${t.unit || ""}`.trimEnd() : ""}${t.position?.id && t.position.id !== mode.position_id ? ` · on ${t.position.name}` : ""}`,
+                              label: `${t.name}${t.interval ? ` · ${everyText(t)}` : ""}${t.position?.id && t.position.id !== mode.position_id ? ` · on ${t.position.name}` : ""}`,
                             }))]} />
                     <p className="option-hint text-muted xs">It keeps its own interval and cost for every failure mode it serves.</p>
                   </>

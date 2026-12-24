@@ -140,9 +140,13 @@ export function tiles(read) {
 
 // A figure's own line under its title: what it comes to, with the counts it's from.
 export function answerText(x) {
-  if (x.key !== "cost" || !x.total) return x.answer;
+  if (x.key !== "cost" || !x.total) return moneySaid(x.key, x.answer);
   return `${wholeMoney(x.total)} in all.`; // the parts, in the workspace's money, are in the table beside it
 }
+
+// The server's sentences give money as a plain number; on screen it has the workspace's symbol, as every other cost does.
+const MONEY_SAID = { cost: /^[\d,]+(?= (?:so far on|of it is) )/, parts: /[\d,]+(?= in all\.$)/ };
+export const moneySaid = (key, text) => (MONEY_SAID[key] ? text.replace(MONEY_SAID[key], (n) => prefixCurrency(n)) : text);
 
 // The rows beside a figure's chart: {key, label, text, value, share}. The share of the whole only where the figure
 // has enough to give one, and never for what isn't part of it (still inside its window, couldn't be judged).

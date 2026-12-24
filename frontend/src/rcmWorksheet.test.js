@@ -230,7 +230,7 @@ test("a decision's tasks: its own first, how many more, the tooltip, and an olde
   assert.equal(tasksOf(d).length, 2);
   assert.equal(moreTasks(d), "+1 task");
   assert.equal(moreTasks({ ...d, tasks: [...d.tasks, { id: "t3", name: "Look", interval: 1, unit: "months" }] }), "+2 tasks");
-  assert.equal(tasksTip(d), "Weekly pH check · every 1 week (serves 2 failure modes here)\nReplace the acid pump · every 24 months");
+  assert.equal(tasksTip(d), "Weekly pH check · every week (serves 2 failure modes here)\nReplace the acid pump · every 24 months");
   const old = { outcome: "on_condition", task: "Weekly pH check", interval: 1, interval_unit: "weeks" };
   assert.deepEqual(tasksOf(old), [{ id: null, name: "Weekly pH check", text: "Weekly pH check", interval: 1, unit: "weeks", shared_with: 0 }]);
   assert.equal(moreTasks(old), "");
@@ -276,12 +276,12 @@ test("the decision card's lines: the decision in words with its task, one line p
   const text = (d, tasks) => decisionCardLines(d, tasks).map(cardLineText);
   // One task (the Explorer's, with an id): its kind, name and how often.
   assert.deepEqual(text({ outcome: "on_condition", task_id: "t1" }, [{ id: "t1", name: "Weekly level check", interval: 1, unit: "weeks" }]),
-    ["On condition · Weekly level check · every 1 week"]);
+    ["On condition · Weekly level check · every week"]);
   // A combination: one line per member, a member with no task now said so, then any other task.
   const tasks = [{ id: "t1", name: "Vibration check", interval: 1, unit: "months" }, { id: "t3", name: "Grease", interval: 3, unit: "months" }];
   const combo = { outcomes: [{ outcome: "on_condition", task_id: "t1" }, { outcome: "fixed_interval", task_id: "gone" }, { outcome: "redesign" }] };
   assert.deepEqual(text(combo, tasks),
-    ["On condition · Vibration check · every 1 month", "Replace at age · no task now", "Redesign · until the change is made", "Grease · every 3 months"]);
+    ["On condition · Vibration check · every month", "Replace at age · no task now", "Redesign · until the change is made", "Grease · every 3 months"]);
   // Run to failure: the decision and its action on failure.
   assert.deepEqual(text({ outcome: "rtf", task: "Replace on failure" }, []), ["Run to failure · Replace on failure"]);
   assert.deepEqual(text({ outcome: "accept" }, []), ["Accept"]);
@@ -289,7 +289,7 @@ test("the decision card's lines: the decision in words with its task, one line p
   assert.deepEqual(text({ outcome: "fixed_interval", task: "Replace the seal", interval: 2, interval_unit: "years" }, tasksOf({ outcome: "fixed_interval", task: "Replace the seal", interval: 2 })),
     ["Replace at age · Replace the seal · every 2 years"]);
   assert.deepEqual(text({ outcomes: [{ outcome: "on_condition", task: "Listen", interval: 1, interval_unit: "weeks" }, { outcome: "redesign" }] }, []),
-    ["On condition · Listen · every 1 week", "Redesign · until the change is made"]);
+    ["On condition · Listen · every week", "Redesign · until the change is made"]);
   // A scheduled decision with no task yet: the decision alone.
   assert.deepEqual(text({ outcome: "failure_finding" }, []), ["Failure finding"]);
   assert.deepEqual(decisionCardLines(null, tasks), []);
@@ -370,7 +370,7 @@ test("each task card leads with what it's for, and a check says what's done when
   // On condition: "Check:" the task, and its on_found as "Then, if found:".
   const single = { outcome: "on_condition", task_id: "t1", on_found: "Replace within 2 weeks", evidence: { type: "report", id: "r1", name: "x" } };
   const [one] = decisionCardLines(single, [t1]);
-  assert.equal(roleLineText(one), "Check: Vibration check · every 1 month");
+  assert.equal(roleLineText(one), "Check: Vibration check · every month");
   assert.deepEqual(one.found, { at: 0, text: "Replace within 2 weeks" });
   assert.equal(ROLE.on_condition.then, "Then, if found:");
   assert.equal(ROLE.failure_finding.then, "Then, if failed:");

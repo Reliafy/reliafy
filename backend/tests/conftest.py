@@ -1,6 +1,7 @@
 """Suite-wide test settings."""
 
 import os
+import threading
 import time
 
 import pytest
@@ -318,14 +319,29 @@ def _maintenance_classes_hold(request, monkeypatch):
 
 
 @pytest.fixture(params=["mongomock", "mongodb"])
-def shared_mongo(request):
+def shared_mongo(request, monkeypatch):
     """A database for a maintenance event log shared by several processes: as a
     function returning a handle on it (call it once per simulated process). On
     mongomock always; on a real MongoDB too when MONGO_TEST_URI is set
-    (backend/tests/mongo_support.py), where each call is a client of its own."""
+    (backend/tests/mongo_support.py), where each call is a client of its own.
+
+    MongoDB changes and returns a document in one step, and the log's counters
+    rely on it. mongomock reads it, writes it and reads it again, so two threads
+    could be given the same number: here one waits for the other."""
     if request.param == "mongomock":
         import mongomock
 
+        one_at_a_time = threading.RLock()
+
+        def in_one_step(real):
+            def step(self, *args, **kwargs):
+                with one_at_a_time:
+                    return real(self, *args, **kwargs)
+            return step
+
+        for name in ("_update", "_find_and_modify"):
+            monkeypatch.setattr(mongomock.collection.Collection, name,
+                                in_one_step(getattr(mongomock.collection.Collection, name)))
         client = mongomock.MongoClient()
         yield lambda: client["maint_log"]
         return

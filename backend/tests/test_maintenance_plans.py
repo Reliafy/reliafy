@@ -433,6 +433,10 @@ def test_a_task_has_one_next_due_wherever_a_plan_is_shown(m, clock):
     d = m.open_draft("Second issue", changes, plan["id"])
     rows = m.preview_draft(d["id"])["year"]["tasks"]
     assert {r["id"]: r["before"]["next"] for r in rows if r["before"]} == due
+    # The next visit's job is raised, so its date stays; the row still says that dates move. A new name moves none.
+    of = {r["id"]: r for r in rows}
+    assert of[p["job"]]["before"]["next"] == of[p["job"]]["after"]["next"] and of[p["job"]]["dates_move"]
+    assert {r["id"] for r in rows if r["dates_move"]} == {p[k] for k in ("job", "alone", "back in March")}
     m.issue_draft(d["id"])
     _, after = shown()
     assert {r["name"]: r["after"]["next"] for r in rows} == {m.s.node(ORG, tid)["name"]: on for tid, on in after.items()}

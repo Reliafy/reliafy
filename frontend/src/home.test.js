@@ -252,7 +252,7 @@ test("one count, one wording: Home, Orders and Assets say the late work the same
   assert.equal(lateWorkText(HOUSE.late), words);
   assert.equal(lateSummary(HOUSE), words);
   assert.match(ordersSummary({ open: HOUSE.open_work_orders, late: HOUSE.late, today: HOUSE.today }),
-    /^5 open work orders\. 3 work orders late \(the latest by 33 days\) · 1 task overdue with no work order\.$/);
+    /^5 open work orders\. 3 work orders late \(by up to 33 days\) · 1 task overdue with no work order\.$/);
   assert.equal(dueText({ due: 2, overdue: 2, late: HOUSE.late }).overdue, words);
   assert.deepEqual(lateFigures(HOUSE).map((f) => [f.label, f.n]),
     [["work orders late", 3], ["tasks overdue with no work order", 1]]);

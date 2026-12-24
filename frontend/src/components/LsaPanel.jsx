@@ -32,6 +32,7 @@ import {
 } from "../lsaTab.js";
 import { addedNote, leftOffText } from "../packageLimits.js";
 import { missedText } from "../visitLate.js";
+import { everyText } from "../rcmWorksheet.js";
 import { saveText } from "../sparesPlan.js";
 import { exportFilename } from "../rcmImport.js";
 import LsaTask from "./LsaTask.jsx";
@@ -420,7 +421,7 @@ function AddTasksDialog({ pkg, onClose, onDone }) {
           {tasks.map((t) => (
             <li key={t.id}>
               <Checkbox className="pk-check" checked={picked.has(t.id)} onChange={() => flip(t.id)}
-                        label={<>{t.name} <span className="text-muted sm">· {[t.subject?.within, t.subject?.name].filter(Boolean).join(" › ")} · every {t.interval} {t.unit}</span></>} />
+                        label={<>{t.name} <span className="text-muted sm">· {[t.subject?.within, t.subject?.name].filter(Boolean).join(" › ")} · {everyText(t)}</span></>} />
             </li>
           ))}
         </ul>

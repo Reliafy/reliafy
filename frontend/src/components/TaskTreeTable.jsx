@@ -103,12 +103,16 @@ export function PackageCell({ r, col }) {
   return <span className={col.num ? "ml-num" : "ml-src mt-cell-text"} title={c.title || c.text}>{c.text}</span>;
 }
 
+const DueChip = ({ due, word }) => (
+  <Chip tone={due.overdue ? "danger" : "neutral"} title={due.title || undefined}>{due.overdue ? "Overdue" : word} {due.words}</Chip>
+);
+
 // A row's second line on a phone: a task's interval, next due and cost; a level's roll-up.
 export function taskPhoneRow(r, rollup) {
   if (r.type === PKG_TYPE) {
     const due = packageCell(r, "due");
     return { line: [packageCell(r, "interval").text, packageCell(r, "package").text, packageCell(r, "cost").text].filter(Boolean).join(" · "),
-      status: <Chip tone="neutral" title={due.title || undefined}>{due.words ? `Next ${due.words}` : "Package"}</Chip> };
+      status: due.words ? <DueChip due={due} word="Next" /> : <Chip tone="neutral" title={due.title || undefined}>Package</Chip> };
   }
   if (r.type === PKG_REF_TYPE) return { line: `On ${r.ref.on}`, status: null };
   if (r.type === EXTRA_TYPE) return { line: "", status: null };
@@ -121,7 +125,7 @@ export function taskPhoneRow(r, rollup) {
   const cost = taskCell(t, "cost");
   return {
     line: [taskCell(t, "interval").text, cost.text ? `${cost.text} each time` : null, t.package?.name, t.support?.text].filter(Boolean).join(" · "),
-    status: due.words ? <Chip tone={due.overdue ? "danger" : "neutral"} title={due.title || undefined}>{due.overdue ? "Overdue " : "Due "}{due.words}</Chip> : null,
+    status: due.words ? <DueChip due={due} word="Due" /> : null,
   };
 }
 

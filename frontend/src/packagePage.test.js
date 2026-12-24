@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import {
+import { shutdownWords,
   editBody, everyText, formProblem, initialForm, outcomeText, packageSentence, taskLabel, visitDay, visitTasksText,
 } from "./packagePage.js";
 
@@ -51,7 +51,7 @@ test("packageSentence: late by its hour meter, in hours", () => {
 test("everyText: both of a task's limits, with the thousands comma", () => {
   assert.equal(everyText({ interval: 500, unit: "hours", also_interval: 6, also_unit: "months" }), "every 500 hours or 6 months");
   assert.equal(everyText({ interval: 1000, unit: "hours", also_interval: null }), "every 1,000 hours");
-  assert.equal(everyText({ interval: 1, unit: "months" }), "every 1 month");
+  assert.equal(everyText({ interval: 1, unit: "months" }), "every month");
   assert.equal(everyText({ interval: 1, unit: "months", rule_text: "the first Saturday of every month" }), "the first Saturday of every month");
 });
 
@@ -168,4 +168,9 @@ test("a visit's call-out and setup: sent when changed, cleared when emptied", ()
   assert.equal(editBody(pkg, { ...form, visitCost: "" }).visit_cost, null);
   assert.equal(editBody(pkg, form).visit_cost, undefined);
   assert.equal(formProblem({ ...form, visitCost: "-5" }, pkg), "A visit's cost is 0 or more.");
+});
+
+test("a shutdown's words say its cost in the workspace's money", () => {
+  assert.equal(shutdownWords({ duration_hours: 72, cost: 18000 }), "Off-line 72 h each time · costs $18,000");
+  assert.equal(shutdownWords({ duration_hours: 7.5, cost: null, idle_ageing: false }), "Off-line 7.5 h each time · idle items don't age");
 });
