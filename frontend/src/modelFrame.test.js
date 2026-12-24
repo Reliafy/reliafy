@@ -214,6 +214,13 @@ test("effects read as labelled ratios with their intervals", () => {
   assert.match(effectText(joint[0], "hazard ratio"), /^vibration, per \+1 mm\/s: hazard ratio 3 /);
 });
 
+test("an effect the data can't pin down shows its ratio with no range", () => {
+  const [row] = forestRows({ kind: "regression", ratio_label: "hazard ratio", effect: "hazard", ci_level: 0.9,
+    coefficients: [{ name: "dusty", value: 0, ci: [-9e7, 9e7] }] });
+  assert.deepEqual([row.ratio, row.lo, row.hi], [1, null, null]);
+  assert.doesNotMatch(effectText(row), /Infinity|∞|two-sided/);
+});
+
 test("the P-P check gives the largest gap in words", () => {
   const e = { x: [100, 200, 300], F: [0.1, 0.4, 0.7], model_F: [0.12, 0.3, 0.69] };
   const s = ppSummary(e, "Hours");

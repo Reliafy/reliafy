@@ -258,7 +258,9 @@ def _effect_lines(entry: dict, distribution: str, results: dict) -> list[str]:
         lines += [
             f"    # The {ratio_label}: {meaning}.",
             f"    ratio = math.exp({sign!r} * value)",
-            "    ends = sorted(math.exp(" + repr(sign) + " * v) for v in wald_cis[j]) if wald_cis[j] else (None, None)",
+            "    wide = wald_cis[j] and max(map(abs, wald_cis[j])) > 709  # no finite ratio: the data can't pin it down",
+            "    ends = (sorted(math.exp(" + repr(sign) + " * v) for v in wald_cis[j])",
+            "            if wald_cis[j] and not wide else (None, None))",
             f'    print_interval(f"{words} {{label(name)}}", ratio, *ends)',
         ]
     frailty = results.get("frailty")

@@ -30,6 +30,7 @@ import surpyval
 
 from backend.fitting import FitError, _json_safe, surpyval_unit
 from backend.method_labels import note_fit
+from backend.numbers import exp_interval
 from backend.units import canonical_unit
 from surpyval.recurrent import (
     ARA,
@@ -733,7 +734,10 @@ def _ratio_reading(name: str, meta: list, ratio: float, ci) -> tuple[str, str]:
     effect = "unclear"
     if ci:
         effect = "higher" if ci[0] > 1 else "lower" if ci[1] < 1 else "unclear"
-    # Labelled numbers only: the ratio and its 90% two-sided range, no reading of them.
+    # Labelled numbers only: the ratio and its 90% two-sided range, no reading of them. A range with no
+    # finite upper end isn't written out.
+    if ci and not np.isfinite(ci[1]):
+        ci = None
     if col and col["kind"] == "category":
         text = f"Rate ratio at {subject}{versus}: {ratio:.2g}×"
         if ci:
@@ -797,10 +801,11 @@ def regression_payload(np_model, live, inputs: dict, Z: np.ndarray, meta: list, 
                                                                "(it is constant or duplicates another)."})
             continue
         ratio = float(np.exp(est))
-        ci = [float(np.exp(lo)), float(np.exp(hi))] if lo is not None else None
+        with np.errstate(over="ignore"):
+            ci = [float(np.exp(lo)), float(np.exp(hi))] if lo is not None else None
         reading, effect = _ratio_reading(name, meta, ratio, ci)
         coefs.append({"name": name, "coef": est, "coef_ci": [lo, hi] if lo is not None else None,
-                      "ratio": ratio, "ratio_ci": ci, "effect": effect, "reading": reading})
+                      "ratio": ratio, "ratio_ci": exp_interval([lo, hi]), "effect": effect, "reading": reading})
     avg, groups = _profiles(meta, names, Z, np.asarray(inputs["i"]))
     t_end = out["end_of_observation"]
     grid = np.linspace(0.0, float(np.max(inputs["x"])) if len(inputs["x"]) else 1.0, _GRID)
