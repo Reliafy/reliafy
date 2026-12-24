@@ -119,4 +119,5 @@ _add("past_limit", "Going past a limit", "Going past a limit", "go past a limit"
      also=lambda f: ("defer_visit",) if f["deferred_days"] is not None else ())
 _add("change_legal_or_safety_task", "Changing or retiring a legal or safety task", "Legal and safety tasks",
      "change a legal or safety task", _EVERY | {COST}, also=lambda f: ("plan_change",), all_or_nothing=True)
+_add("raise_job", "Raising a job from a request", "Jobs from requests", "raise a job from a request", frozenset({AT}))
 _add("close_job", "Closing a job", "Closing a job", "close a job", _EVERY | {COST, JOB_TYPES})

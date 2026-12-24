@@ -61,6 +61,7 @@ NO_DATE = frozenset(f"{area}.{name}" for area, names in {
     "approval": "answered finished moved_on reminded requested withdrawn", "approval_group": "removed saved",
     "approval_rule": "removed saved", "approval_stand_in": "removed set",
     "capture": "created expired kept media_added status", "note": "appended",
+    "request": "declined linked made raised reopened",
     "document": "added removed restored updated uploaded", "photo": "added linked removed unlinked updated",
     "plan": "created issued retired updated", "plan_draft": "edited opened previewed returned sent withdrawn",
     "work_order": "cost entry_removed labour labour_by line_answered needs_copied part_issued part_planned part_returned "

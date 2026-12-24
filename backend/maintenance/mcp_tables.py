@@ -11,7 +11,7 @@ from typing import Annotated, Any
 from pydantic import Field
 
 from backend.maintenance.calendar_tables import CALENDAR, GUIDE_ONLY as CALENDAR_ACTIONS, TRADE_HOURS
-from backend.maintenance import people_tables, store_tables
+from backend.maintenance import people_tables, request_tables, store_tables
 from backend.maintenance.plan_tables import PLAN_DATA, PLANS
 from backend.maintenance.store_tables import STORE_DATA, STORES
 from backend.maintenance.progression import PROGRESSION
@@ -1089,7 +1089,7 @@ WORKSPACE: Table = {
 # Every work_orders.* action is one too. FRACAS (failure reports, their corrective
 # actions, verification and closing) is reliability work and stays.
 WORK_MANAGEMENT_ACTIONS = frozenset({"get.work_order", "list.work_orders", *people_tables.GUIDE_ONLY,
-                                     *store_tables.WORK_MANAGEMENT}) | CALENDAR_ACTIONS
+                                     *store_tables.WORK_MANAGEMENT, *request_tables.WORK_MANAGEMENT}) | CALENDAR_ACTIONS
 
 TABLES: dict[str, tuple[str, Table]] = {
     "maintenance_get": ("kind", GET_KINDS), "maintenance_list": ("kind", LIST_KINDS),
@@ -1113,5 +1113,7 @@ TABLES: dict[str, tuple[str, Table]] = {
     "maintenance_trade_hours": ("action", TRADE_HOURS),
     "maintenance_people": ("action", people_tables.PEOPLE),
     "maintenance_people_data": ("action", people_tables.PEOPLE_DATA),
+    "maintenance_requests": ("action", request_tables.REQUESTS),
+    "maintenance_request_data": ("action", request_tables.REQUEST_DATA),
     "maintenance_stores": ("action", STORES), "maintenance_store_data": ("action", STORE_DATA),
 }

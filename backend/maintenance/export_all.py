@@ -20,6 +20,7 @@ are made and kept is in ``export_jobs.py``; how cells are written in
 from __future__ import annotations
 
 import io
+import itertools
 import json
 import sys
 import time
@@ -613,6 +614,27 @@ def _files(r: Reader) -> Iterator[Row]:
                    "target_ids": [x["id"]]}
 
 
+# ---- requests ---------------------------------------------------------------------------
+
+def _requests(r: Reader) -> Iterator[Row]:
+    """Problems people reported. What each says is kept beside the graph until its last day, so it's read here in
+    batches."""
+    from backend.maintenance.runtime import get_capture_store
+
+    states = {"new": "waiting", "taken_up": "taken up", "declined": "declined"}
+    nodes, files, jobs = r.nodes("Capture"), get_capture_store(), work_management_on(r.m)
+    while batch := list(itertools.islice(nodes, 200)):
+        said = files.contents([x["id"] for x in batch if not x.get("expired")])
+        for x in batch:
+            answer = x.get("answer") or {}
+            job = answer.get("work_order_id") if jobs else None
+            subject = r.m._request_subject(x)
+            yield {**x, **r.subject(subject and subject["id"]), "words": (said.get(x["id"]) or {}).get("notes"),
+                   "state": states[r.m.request_state(x)], "answered_on": answer.get("on"),
+                   "answered_by": answer.get("by_name"), "declined_because": answer.get("reason"),
+                   "work_order": r.number(job), "work_order_id": job}
+
+
 # ---- the list ---------------------------------------------------------------------------
 
 # Names are the app's own exports' where the content is the same: the tasks table's (lsaTab.js) and
@@ -781,6 +803,12 @@ TABLES: tuple[Table, ...] = (
         _ID, ("Report", "report_number"), ("Report id", "report_id"), ("Action", "what"), ("Owner", "owner"),
         ("Due", "due"), ("Status", "status"), ("Done on", "done_on"), ("What was done", "done_note"),
         ("Work order id", "work_order_id"), ("Work order elsewhere", "work_order_ref")), _report_actions),
+    Table("Requests", "requests", "Problems people reported, and what became of each.", (
+        _ID, ("Number", "number"), ("Reported on", "created_on"), ("Reported by", "by_name"), ("Priority", "priority"),
+        ("What it says", "words"), *SUBJECT, ("State", "state"), ("Answered on", "answered_on"),
+        ("Answered by", "answered_by"), ("Declined because", "declined_because"), ("Work order", "work_order"),
+        ("Work order id", "work_order_id"), ("Its words are deleted on", "expires_on"),
+        ("Words deleted on", "expired_on")), _requests),
     Table("Files", "files", "The documents, photos and links attached (the files aren't in here).", (
         _ID, ("What", "what"), ("Name", "name"), ("File", "file_name"), ("Kind", "kind"), ("Address", "url"),
         ("Size (bytes)", "size"), ("SHA-256", "sha256"), ("Added", "added_on"), ("Taken", "taken_on"), *SUBJECT,

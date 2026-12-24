@@ -33,6 +33,8 @@ EVENT_TYPES = {
     "alarm.raised": "Alarm raised",
     "proposal.made": "Proposal made",
     "proposal.decided": "Proposal decided",
+    "request.made": "Problem reported",
+    "request.answered": "Request taken up or declined",
     "part_order.placed": "Parts ordered",
     "part_order.changed": "Parts order changed",
     "part_order.received": "Parts received",
@@ -44,6 +46,8 @@ _OPENED = ("work_order.opened", "work_order.package_opened")
 #: The log's events that hold others, and what names each once, however often it's logged: a phone
 #: may send its change again, and two people may issue one draft at the same moment (the first counts).
 _HOLDS = {"op.applied": "op_id", "plan_draft.issued": "draft_id"}
+#: What answers a request (work_requests.py), as "request.answered" says it.
+_ANSWERS = {"request.raised": "job_raised", "request.linked": "added_to_job", "request.declined": "declined"}
 MAX_LINES = 100   # of a work package's tasks, in a body
 MAX_TEXT = 4000   # characters of notes and instructions, in a body
 
@@ -79,6 +83,8 @@ def _of_one(id: str, type: str, at: str, payload: dict) -> list[dict]:
         name = payload["changes"]["assignee"]
         return [{"id": id, "type": "work_order.assigned", "at": at,
                  "payload": {"id": payload["id"], "people": [{"uid": None, "name": name}] if name else []}}]
+    if type in _ANSWERS:
+        return [{"id": id, "type": "request.answered", "at": at, "payload": {**payload, "answer": _ANSWERS[type]}}]
     if type == "part_order.received":  # two people may receive one delivery at the same moment: the first counts
         id = f"{payload['id']}.{payload['n']}"
     elif type == "part_order.receipt_undone":  # what was received is still to come after all
@@ -101,6 +107,7 @@ def body(m: Maintenance, workspace: dict, event: dict) -> dict:
             "work_order.assigned": _changed, "work_order.priority_set": _changed,
             "asset.stopped": _stopped, "asset.running": _stopped,
             "alarm.raised": _alarm, "proposal.made": _proposal, "proposal.decided": _proposal,
+            "request.made": _request, "request.answered": _request,
             "part_order.placed": _part_order, "part_order.changed": _part_order, "part_order.received": _received,
             "part_order.cancelled": _part_order}[event["type"]]
     return _wrap(event["id"], event["type"], event["at"], workspace, make(m, event["payload"]))
@@ -222,6 +229,24 @@ def _changed(m: Maintenance, p: dict) -> dict:
     """A work order given to somebody, or its priority changed."""
     status = (m.s.node(m.org, p["id"], "WorkOrder") or {}).get("status")
     return {"work_order": _work_order(m, p["id"], p) | {"status": status}}
+
+
+def _request(m: Maintenance, p: dict) -> dict:
+    """A problem somebody reported, and, once it's answered, how. What it says is kept until its delete-by day, so
+    one sent again after that has no words."""
+    from backend.maintenance.runtime import requests_for
+
+    r = requests_for(m).get(p["id"])
+    answer = p.get("answer")
+    out = {"id": r["id"], "number": r["number"], "words": _clip(r["words"]), "priority": r["priority"],
+           "reported_by": {"id": r["by"], "name": r["by_name"]}, "reported_at": r["made_at"], "photos": len(r["photos"]),
+           "subject": _on(m, m.s.node(m.org, r["on"]["id"]) if r["on"] else None),
+           "url": _url(f"/maintenance/inbox/{r['id']}")}
+    if answer:
+        out |= {"answer": answer, "answered_by": p.get("by_name") or "", "reason": _clip(p.get("reason"))}
+        if p.get("work_order_id"):
+            out["work_order"] = _work_order(m, p["work_order_id"], {})
+    return {"request": out}
 
 
 def _alarm(m: Maintenance, p: dict) -> dict:

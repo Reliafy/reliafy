@@ -48,7 +48,7 @@ from backend.routers.maintenance._base import (
     ingest_document, remove_document, remove_function, served_document, document_links, document_link,
     _read_document_body, ingest_photo, remove_photo, served_photo, _read_body, _make_store, get_store, link_payload, maintenance_or_none,
     maintenance, WriteDenied, write_denied_handler, maintenance_write, _run, _work_management_on,
-    maintenance_keep_reports,
+    maintenance_keep_reports, maintenance_report,
     tree_maintenance, tree_maintenance_write,
     WORK_ORDERS,
 )
@@ -206,6 +206,10 @@ from backend.routers.maintenance.restore import (
 from backend.routers.maintenance.phone_upload import (
     create_photo_link, _link_or_none, _creator_may_write, _open_link, upload_page,
     open_document_link, _reserve, _by_link, _store_by_link, upload_by_link, answer_location,
+)
+from backend.routers.maintenance.work_requests import (
+    already_reported, count_requests, decline_request, get_request, link_request, list_requests, make_request,
+    my_requests, raise_request_job, reopen_request, scanned, send_request_photo,
 )
 from backend.routers.maintenance.approvals import (
     approval_settings, approval_history, add_approval_group, save_approval_group, remove_approval_group,

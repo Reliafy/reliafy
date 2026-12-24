@@ -14,7 +14,7 @@ import os
 import sys
 import threading
 
-from backend import config
+from backend import config, read_only
 from backend.db import get_db, is_simulated
 from backend.maintenance import captures as captures_mod
 from backend.maintenance import documents as documents_mod
@@ -24,6 +24,7 @@ from backend.maintenance.access import access_of
 from backend.maintenance.people import People
 from backend.maintenance.service import PROJECTORS, Maintenance, NotFound
 from backend.maintenance.store import GraphStore, MongoEventLog, new_id
+from backend.maintenance.work_requests import Requests, reporter_may
 
 # The stores, made when first asked for (tests put their own in their place).
 _store: GraphStore | None = None
@@ -76,6 +77,10 @@ def get_capture_store():
 
 def captures_for(m: Maintenance) -> captures_mod.Captures:
     return captures_mod.Captures(m, get_capture_store(), get_photo_store(), get_db())
+
+
+def requests_for(m: Maintenance) -> Requests:
+    return Requests(m, captures_for(m))
 
 
 def retention_run(db, store) -> dict:
@@ -270,6 +275,20 @@ def maintenance_or_none(ctx, tree: bool = False, write: bool = False,
     m = Maintenance(get_store(), ctx.write_owner, ctx.uid, time_zone=ctx.time_zone)
     m.cmms = False
     m.free_caps = free_caps_of(ctx)
+    return m
+
+
+def to_report_in(ctx) -> Maintenance | None:
+    """The caller's Maintenance to report a problem with, or None where they may not open it. Somebody who may
+    only view the workspace, by their plan or by their account's role, gets one that writes a request of their
+    own and its photos, and refuses everything else (work_requests.reporter_may)."""
+    m = maintenance_or_none(ctx)
+    if m is None:
+        return None
+    if ctx.user.get("org_role") == "read_only":
+        m.read_only = m.read_only or (read_only.READ_ONLY_MESSAGE, "read_only")
+    if m.read_only and access_of(ctx).report:
+        m.may_still = reporter_may
     return m
 
 

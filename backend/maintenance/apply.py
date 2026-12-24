@@ -28,7 +28,7 @@ import re
 from datetime import datetime, timedelta, timezone
 from typing import Any
 
-from backend.maintenance import calendar_tables, plan_tables, store_tables
+from backend.maintenance import calendar_tables, plan_tables, request_tables, store_tables
 from backend.maintenance.write_classes import SCREEN_AREA
 
 MAX_OPS = 200
@@ -56,7 +56,7 @@ EXCLUDED = {
     "failure_modes.split_standard", "signals.add_snapshot", "signals.add_band", "signals.add_level", "signals.update_band",
     "signals.storage_cap", "products.build", "models.link", "positions.add_many", "visits.spread",
     "fitments.fit_empty", "approvals.send", "approvals.answer", "approvals.withdraw", "people.set_rate",
-    *plan_tables.NOT_IN_A_BATCH, *calendar_tables.NOT_IN_A_BATCH,
+    *plan_tables.NOT_IN_A_BATCH, *calendar_tables.NOT_IN_A_BATCH, *request_tables.NOT_IN_A_BATCH,
 }
 
 #: Delete-type actions: the argument naming what goes, for the confirm check.
@@ -96,7 +96,7 @@ CREATES = {
     "manufacturers.create": ("manufacturers.retire", "manufacturer_id"),
     "attachments.add_document": ("attachments.remove_document", "document_id"),
     "packages.create": ("packages.retire", "package_id"), "stops.add": ("stops.remove", "stop_id"),
-    **store_tables.CREATES,
+    **store_tables.CREATES, **request_tables.CREATES,
 }
 
 #: Retires and the restore that undoes each (and back).
@@ -427,10 +427,10 @@ def _undo_for(op: dict, result) -> dict | None:
     do = op["do"]
     if do in CREATES:
         reverse, arg = CREATES[do]
-        if not isinstance(result, dict) or not result.get("id"):
+        if not isinstance(result, dict) or not result.get("id") or result.get("already_raised"):
             return None
         name = result.get("name") or result.get("text") or result.get("title") or result.get("part_number")
-        if do == "work_orders.open" and result.get("number") is not None:
+        if reverse == "work_orders.cancel" and result.get("number") is not None:
             name = f"#{result['number']}"
         return {"do": reverse, "args": {arg: result["id"]}, **({"confirm": name} if name else {})}
     if do in RESTORES:

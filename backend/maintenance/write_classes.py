@@ -68,6 +68,7 @@ ACTIONS: dict[str, str] = {"apply": EACH} | _by_name({
     # Who usually does a task and how urgent it is move no date and change nothing it says to do, and each job
     # raised with them can be given to somebody else: not a plan change.
     "people": {WORK: "assign take set_priority plan hand_over", RECORD: "set_usual", SETUP: "set_rate"},
+    "requests": {WORK: "raise_job link", FREE: "make decline reopen"},
     "plans": {EACH: "issue_draft", RECORD: "create update retire mark_version",
               FREE: "open_draft edit_draft preview_draft withdraw_draft"},
     # The days a place works, and how early a job is raised, decide when each visit is held.
@@ -235,6 +236,9 @@ _ROUTES = _by_name({
                 SETUP: "restore_item_class restore_condition retire_manufacturer restore_manufacturer"},
     "phone_upload": {FREE: "create_photo_link", RECORD: "upload_by_link answer_location"},
     "field_reports": {FREE: "report_status report_keep report_delete"},
+    # Raising the job a request asks for is work, as any other job is; asking, and saying no, change nothing.
+    "requests": {WORK: "raise_request_job link_request",
+                 FREE: "make_request send_request_photo decline_request reopen_request"},
     "approvals": {SETUP: "add_approval_group save_approval_group remove_approval_group add_approval_rule "
                          "save_approval_rule remove_approval_rule set_stand_in remove_stand_in",
                   FREE: "try_approval answer_approval withdraw_approval ask_approval_again retry_approved"},
@@ -307,6 +311,7 @@ EVENTS: dict[str, str] = _by_name({
     "proposal": {RECORD: "decided made"},
     "rcm": {PLAN: "deleted restored"},
     "reading": {RECORD: "added corrected voided"},
+    "request": {WORK: "linked raised", FREE: "declined made reopened"},
     "restart": {PLAN: "links_set"},
     "schedule": {PLAN: "restarted"},
     "service": {WORK: "dates_set resumed stopped"},

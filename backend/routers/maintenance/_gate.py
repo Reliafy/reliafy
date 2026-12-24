@@ -224,7 +224,8 @@ def _supply(call, m: Maintenance):
     from backend.routers.maintenance import _base
     from backend.services.access import get_access
 
-    if call in (_base.maintenance, _base.maintenance_write, _base.tree_maintenance, _base.tree_maintenance_write):
+    if call in (_base.maintenance, _base.maintenance_write, _base.maintenance_report, _base.tree_maintenance,
+                _base.tree_maintenance_write):
         return m
     if call is get_session:
         return get_db()

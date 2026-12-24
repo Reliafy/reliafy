@@ -18,6 +18,7 @@ from backend.maintenance import (
 )
 from backend.maintenance.approvals import PROJECTORS as _APPROVAL_PROJECTORS
 from backend.maintenance.captures import PROJECTORS as _CAPTURE_PROJECTORS
+from backend.maintenance.work_requests import PROJECTORS as _REQUEST_PROJECTORS
 from backend.maintenance.imports import events as _import_events, profiles as _import_profiles
 from backend.maintenance.position_models import PROJECTORS as _POSITION_MODEL_PROJECTORS
 from backend.maintenance.products import PROJECTORS as _PRODUCT_PROJECTORS
@@ -328,6 +329,8 @@ PROJECTORS.update(_RCM_DELETE_PROJECTORS)
 PROJECTORS.update(_POSITION_MODEL_PROJECTORS)
 # Field reports (Nov 2026, captures.py): notes, photos and sound from the field.
 PROJECTORS.update(_CAPTURE_PROJECTORS)
+# How urgent what they ask for is, and what became of it (Dec 2026, work_requests.py).
+PROJECTORS.update(_REQUEST_PROJECTORS)
 # What a task costs each time (typed, or from its LSA at trade rates; Nov 2026, task_costs.py).
 PROJECTORS.update(_task_costs.PROJECTORS)
 # What a fixed-interval task leaves the item as (Kijima restoration, every Nth a replacement), how

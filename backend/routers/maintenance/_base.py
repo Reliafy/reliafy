@@ -15,7 +15,7 @@ from backend.maintenance import photos as photos_mod
 from backend.maintenance.runtime import (  # noqa: F401 - re-exported for the route modules
     _make_store, _store_lock, _use_mongo, document_link, document_links, get_document_store, get_photo_store,
     get_store, ingest_document, ingest_photo, link_payload, maintenance_or_none, photo_links, remove_document,
-    remove_function, remove_photo, served_document, served_photo,
+    remove_function, remove_photo, served_document, served_photo, to_report_in,
 )
 from backend.maintenance.service import (
     Invalid, LimitReached, Maintenance, NeedsChoice, NotFound, WorkManagementOff, work_management_on,
@@ -110,6 +110,18 @@ def maintenance_keep_reports(ctx: AccessCtx = Depends(get_access)) -> Maintenanc
     denied = access_service.workspace_write_denial(ctx) or access_of(ctx).refusal(keep_reports=True)
     if denied is not None:
         raise WriteDenied(*denied)
+    return m
+
+
+def maintenance_report(ctx: AccessCtx = Depends(get_access)) -> Maintenance:
+    """For a route that makes a request, or sends a photo with one: open to everyone who may open the
+    workspace, those who may only view it too. Theirs writes that and nothing else (runtime.to_report_in)."""
+    m = to_report_in(ctx)
+    if m is None:
+        raise _closed(ctx)
+    denied = access_of(ctx)
+    if not denied.report:
+        raise WriteDenied(*(access_service.workspace_write_denial(ctx) or denied.refusal()))
     return m
 
 
