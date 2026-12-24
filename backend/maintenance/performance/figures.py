@@ -12,6 +12,7 @@ from typing import Any
 
 from backend.maintenance.core.dates_costs import date_text
 from backend.maintenance.performance.facts import Facts
+from backend.maintenance.performance.people import by_person, key_of
 from backend.maintenance.performance.rows import Rows
 from backend.maintenance.performance.visits import JUDGED, Row
 
@@ -20,7 +21,8 @@ ENOUGH = 5
 
 #: Each figure's title, and its parts in order: (key, label).
 TITLES = {"visits": "Done on time", "overdue": "Overdue now", "work": "Planned work", "repair": "Repair time",
-          "downtime": "Downtime", "cost": "Cost", "put_off": "Put off and skipped", "parts": "Parts used"}
+          "downtime": "Downtime", "cost": "Cost", "put_off": "Put off and skipped", "parts": "Parts used",
+          "people": "Who did the work"}
 PARTS: dict[str, tuple[tuple[str, str], ...]] = {
     "visits": (("on_time", "On time"), ("late", "Late"), ("deferred", "Deferred, done after its original window"),
                ("skipped", "Skipped"), ("waiting", "Still inside its window"), ("unjudged", "Couldn't be judged")),
@@ -30,7 +32,10 @@ PARTS: dict[str, tuple[tuple[str, str], ...]] = {
     "downtime": (("unplanned", "Not planned"), ("planned", "Planned")),
     "cost": (("labour", "Labour"), ("parts", "Parts"), ("other", "Other")),
     "put_off": (("deferred", "Put off"), ("skipped", "Skipped"), ("left_off", "Left off a visit")),
-    "parts": (("quantity", "Quantity"), ("cost", "Cost"))}
+    "parts": (("quantity", "Quantity"), ("cost", "Cost")),
+    "people": (("hours", "Hours logged"),)}
+#: The parts a share is of, asked for as one: "3 of 6 visits" opens those six, and not what's beside them.
+WHOLE: dict[str, dict[str, tuple[str, ...]]] = {"visits": {"due": JUDGED}, "work": {"either": ("planned", "unplanned")}}
 
 #: How each is counted, in a line, and what to know beside it.
 HOW = {
@@ -54,7 +59,10 @@ HOW = {
              "in the period are in Other."),
     "put_off": ("Visits due in the period that were put off or skipped, and tasks left off one when it was closed.",
                 "By the reason given. One put off and still done inside its original window is on time all the same."),
-    "parts": ("Parts on the work orders finished in the period.", "Their cost is the Parts in the cost above.")}
+    "parts": ("Parts on the work orders finished in the period.", "Their cost is the Parts in the cost above."),
+    "people": ("Hours logged on the work orders finished in the period, by who worked them.",
+               "On time, overdue and closed go by who a work order is assigned to, the first person named. Work with nobody "
+               "named, or no work order yet, is nobody's. What each person's hours cost isn't shown.")}
 #: The line for repair time when nobody logged any hours.
 BY_DAYS = "Corrective work orders closed in the period, by the days from raised to finished: none have hours logged."
 RANKING_NOTE = ("The failure ranking's downtime is a different figure: each failure times the downtime set on its failure mode or "
@@ -225,6 +233,7 @@ class Figures:
         total = sum(sums.values())
         jobs = [r for r in rows if "hours_no_rate" in r]
         no_rate = sum(r["hours_no_rate"] for r in jobs)
+        private = sum(r["hours_private"] for r in jobs)
         no_price = sum(r["parts_no_price"] for r in jobs)
         so_far = [sum(self.rows.job_costs(w)[k] for k in ("labour", "parts", "other")) for w in self.f.jobs
                   if w["status"] not in ("closed", "cancelled")]
@@ -236,6 +245,7 @@ class Figures:
         return {"answer": answer, "total": round(total, 2), "notes": [
             f"{number(used, 0)} of it is consumables, which aren't in a work order's own total." if used else "",
             f"{number(no_rate)} h have no rate, so they add nothing." if no_rate else "",
+            f"Leaves out {number(private)} h at private rates, which only whoever runs the workspace is told." if private else "",
             f"{plural(no_price, 'line of parts has', 'lines of parts have')} no price, so {'it adds' if no_price == 1 else 'they add'} "
             "nothing." if no_price else "",
             f"{number(sum(so_far), 0)} so far on {plural(len(so_far), 'work order')} still open isn't in here." if so_far else ""]}
@@ -279,6 +289,17 @@ class Figures:
             f"{plural(len(listed), 'different part')} on {plural(len({r['job']['id'] for r in rows}), 'work order')}, "
             f"{number(sums.get('cost', 0), 0)} in all.")
         return {"answer": answer, "listed": listed, "total": round(sums.get("cost", 0), 2)}
+
+    def _people(self, rows: list[Row], sums: dict) -> dict:
+        listed = by_person(self.rows.of)
+        named = {key_of(r["person"]) for r in rows if r["person"]}
+        by_nobody = sum(r["adds"]["hours"] for r in rows if not r["person"])
+        jobs = len({r["job"]["id"] for r in rows})
+        answer = "No hours were logged on work finished in this period." if not rows else (
+            f"{number(sums['hours'])} h logged on {plural(jobs, 'work order')}"
+            + (f" by {plural(len(named), 'person', 'people')}." if named else ", by nobody named."))
+        return {"answer": answer, "listed": listed, "notes": [
+            f"{number(by_nobody)} h have no name with them." if by_nobody and named else ""]}
 
 
 def by_asset(f: Facts, rows: Rows) -> list[dict]:

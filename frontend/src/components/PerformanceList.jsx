@@ -20,7 +20,7 @@ import Loading from "./ui/Loading.jsx";
 
 const PAGE = 100;
 
-const DATE = { visits: "Due", overdue: "Due", put_off: "Due", cost: "Finished", parts: "Finished", work: "Closed", repair: "Closed" };
+const DATE = { visits: "Due", overdue: "Due", put_off: "Due", cost: "Finished", parts: "Finished", work: "Closed", repair: "Closed", people: "Finished" };
 
 // The page a row's name opens: its work order, else the task or package it's owed for.
 function rowPath(r) {
@@ -32,7 +32,7 @@ function rowPath(r) {
 const rowName = (r) => (r.work_order ? `#${r.work_order.number} ${r.work_order.title}` : r.plan?.name || r.at.name);
 
 //   query    the period and the place, as the summary was asked
-//   list     { figure, part, month, asset_id, key }
+//   list     { figure, part, month, asset_id, key, person }
 //   figures  the summary's, for the names of the parts
 export default function PerformanceList({ query, list, figures }) {
   const [found, setFound] = useState(null);
@@ -57,15 +57,16 @@ export default function PerformanceList({ query, list, figures }) {
   const outcomes = found.rows.some((r) => r.outcome);
   const dated = found.figure !== "downtime"; // a stop's own words say when
   const words = found.rows.some((r) => rowText(r));
-  const parts = found.figure === "parts";
+  // A part used and an hour worked are named themselves, with their work order beside them.
+  const named = { parts: "Part", people: "Person" }[found.figure];
   return (
     <>
       <SectionToolbar count={listCount(found, figures[found.figure])} />
       <div className="lib list-rows">
         <table className="table">
           <thead><tr>
-            <th>{parts ? "Part" : "Work order"}</th>
-            {parts && <th>Work order</th>}
+            <th>{named || "Work order"}</th>
+            {named && <th>Work order</th>}
             <th>On</th>{dated && <th>{DATE[found.figure]}</th>}
             {outcomes && <th>Outcome</th>}
             {amounts.map((c) => <th key={c.key} className="num">{c.label}</th>)}
@@ -74,8 +75,8 @@ export default function PerformanceList({ query, list, figures }) {
           <tbody>
             {found.rows.map((r) => (
               <tr key={r.id}>
-                <td>{parts ? <span className="lib-name">{r.name}{r.number ? ` ${r.number}` : ""}</span> : <RowLink to={rowPath(r)}>{rowName(r)}</RowLink>}</td>
-                {parts && <td><Link to={rowPath(r)}>{rowName(r)}</Link></td>}
+                <td>{named ? <span className="lib-name">{r.name || "Nobody named"}{r.number ? ` ${r.number}` : ""}</span> : <RowLink to={rowPath(r)}>{rowName(r)}</RowLink>}</td>
+                {named && <td><Link to={rowPath(r)}>{rowName(r)}</Link></td>}
                 <td title={r.at.path}>{subjectPath(r.at) ? <Link to={subjectPath(r.at)}>{r.at.name}</Link> : r.at.name}</td>
                 {dated && <td className="perf-date" data-label={DATE[found.figure]}>{r.date_text}</td>}
                 {outcomes && <td>{r.outcome && <Chip tone={OUTCOMES[r.outcome].tone}>{OUTCOMES[r.outcome].label}</Chip>}</td>}
@@ -86,7 +87,7 @@ export default function PerformanceList({ query, list, figures }) {
           </tbody>
           {amounts.length > 0 && !phone && ( // on a phone the count line says it
             <tfoot><tr>
-              <td colSpan={2 + (parts ? 1 : 0) + (dated ? 1 : 0) + (outcomes ? 1 : 0)}>In all{found.total > found.rows.length ? `, ${formatCount(found.total)} of them` : ""}</td>
+              <td colSpan={2 + (named ? 1 : 0) + (dated ? 1 : 0) + (outcomes ? 1 : 0)}>In all{found.total > found.rows.length ? `, ${formatCount(found.total)} of them` : ""}</td>
               {amounts.map((c) => <td key={c.key} className="num">{c.text(found.adds[c.key] || 0)}</td>)}
               {words && <td />}
             </tr></tfoot>

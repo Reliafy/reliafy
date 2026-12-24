@@ -15,19 +15,21 @@ def get_performance(start: str | None = None, end: str | None = None, position_i
                     location_id: str | None = None, m: Maintenance = Depends(maintenance)) -> JSONResponse:
     """The figures from start to end (days; by default the last 12 months) for everything, or a position and what's
     inside it, or a place: done on time, overdue, planned and unplanned, repair time, downtime, cost, put off and
-    skipped, parts used; by month and by asset, each saying how it's counted."""
+    skipped, parts used, who did the work; by month and by asset, each saying how it's counted."""
     return _run(m.performance, start, end, position_id or None, location_id or None)
 
 
 @router.get("/performance/rows", dependencies=WORK_ORDERS)
 def get_performance_rows(figure: str, start: str | None = None, end: str | None = None, position_id: str | None = None,
                          location_id: str | None = None, part: str | None = None, month: str | None = None,
-                         asset_id: str | None = None, key: str | None = None, limit: int = 100, offset: int = 0,
-                         m: Maintenance = Depends(maintenance)) -> JSONResponse:
+                         asset_id: str | None = None, key: str | None = None, person: str | None = None,
+                         limit: int = 100, offset: int = 0, m: Maintenance = Depends(maintenance)) -> JSONResponse:
     """What's behind a figure: its jobs, visits, stops or parts, which add up to it; one part of it, one month, one row
-    of the table by asset, or one reason or part used (key)."""
+    of the table by asset, one reason or part used (key), or one person (person: a member's id, name:<as typed>,
+    group:<id> or nobody)."""
     return _run(m.performance_rows, figure, start, end, position_id or None, location_id or None, part=part or None,
-                month=month or None, asset_id=asset_id or None, key=key or None, limit=limit, offset=offset)
+                month=month or None, asset_id=asset_id or None, key=key or None, person=person or None, limit=limit,
+                offset=offset)
 
 
 @router.get("/performance/export", dependencies=WORK_ORDERS)

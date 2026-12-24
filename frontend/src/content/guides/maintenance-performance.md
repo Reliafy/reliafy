@@ -33,6 +33,17 @@ Two visits done on time out of two isn't 100% on time in any useful sense. A
 percentage or an average is given from five of what it's of. Under that, the page
 says **Not enough yet**, with how many there are.
 
+## Who did the work
+
+**Who did the work** has a row for each person: the hours they logged, and the
+visits on time, the overdue jobs and the closed work orders that are theirs. A
+work order counts for the first person named on it, so one done by two people isn't
+counted twice; the hours always go to whoever worked them. Work with nobody named
+has a row of its own, so every column adds up. The table isn't there until somebody
+is named on a work order or on its hours.
+
+It doesn't say what each person's hours cost.
+
 ## Done on time
 
 This counts the visits due in the period: a task on its own, or a work package.
@@ -84,12 +95,14 @@ they are.
 
 **Cost** is each work order finished in the period at the total on its own page:
 labour, parts and other costs, with consumables under other. Hours with no rate and
-parts with no price add nothing, and the page says how many there are.
+parts with no price add nothing, and the page says how many there are. Someone's
+usual rate is private to whoever runs the workspace, so for anyone else the cost
+leaves those hours out, and says how many.
 
 **Put off and skipped** lists the reasons people gave. **Parts used** lists the
 parts on those work orders, the dearest first.
 
 ## Take it with you
 
-**Export to Excel** makes a workbook with the figures, the months, the assets, and
-a sheet for each figure with every row it counts.
+**Export to Excel** makes a workbook with the figures, the months, the assets, the
+people, and a sheet for each figure with every row it counts.

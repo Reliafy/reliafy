@@ -109,7 +109,9 @@ class Rows:
             self._entries = {}
             for kind in ("Labour", "PartUse", "Cost"):
                 found: dict[str, list[dict]] = {}
-                for e in self.f.r.nodes(kind):
+                nodes = self.f.r.nodes(kind)
+                # Hours at a private rate have it only for whoever runs the workspace (assigned.py).
+                for e in self.m.with_rates(nodes) if kind == "Labour" else nodes:
                     on = None if e.get("removed") else self.f.r.one(e["id"], "OF")
                     if on:
                         found.setdefault(on, []).append(e)
@@ -117,13 +119,14 @@ class Rows:
         return self._entries[label].get(job_id) or []
 
     def job_costs(self, w: dict) -> dict:
-        """What a job came to, as its own page adds it up: {labour, parts, other}, with the hours that have no rate
-        and the parts that have no price."""
+        """What a job came to, as its own page adds it up for the same reader: {labour, parts, other}, with the hours
+        that have no rate, those at a rate that's private to whoever runs the workspace, and the parts with no price."""
         labour, parts, other = (self.entries(k, w["id"]) for k in ("Labour", "PartUse", "Cost"))
         return {"labour": sum((e.get("rate") or 0) * e["hours"] for e in labour),
                 "parts": sum((e.get("unit_cost") or 0) * e["quantity"] for e in parts),
                 "other": sum(e["amount"] for e in other),
-                "hours_no_rate": sum(e["hours"] for e in labour if e.get("rate") is None),
+                "hours_no_rate": sum(e["hours"] for e in labour if e.get("rate") is None and not e.get("rate_private")),
+                "hours_private": sum(e["hours"] for e in labour if e.get("rate") is None and e.get("rate_private")),
                 "parts_no_price": sum(1 for e in parts if e.get("unit_cost") is None)}
 
     def _cost_rows(self) -> Iterator[Row]:
@@ -133,11 +136,12 @@ class Rows:
             c = self.job_costs(w)
             adds = {k: c[k] for k in ("labour", "parts", "other") if c[k]}
             missing = [f"{c['hours_no_rate']:g} h with no rate" if c["hours_no_rate"] else "",
+                       f"{c['hours_private']:g} h at a private rate" if c["hours_private"] else "",
                        f"{c['parts_no_price']} part line{'s' if c['parts_no_price'] != 1 else ''} with no price"
                        if c["parts_no_price"] else ""]
             text = ", ".join(x for x in missing if x)
             if adds or text:
-                yield self._of_job(w, adds, text) | {k: c[k] for k in ("hours_no_rate", "parts_no_price")}
+                yield self._of_job(w, adds, text) | {k: c[k] for k in ("hours_no_rate", "hours_private", "parts_no_price")}
         for u in self.f.r.nodes("ConsumableUse"):
             at = self.f.r.one(u["id"], "USED_AT")
             group = self.f.group(at)
@@ -175,6 +179,15 @@ class Rows:
                                    "" if priced else "No price") | {
                     "id": e["id"], "key": e.get("part_id") or f"{name.lower()}|{number.lower()}", "name": name,
                     "number": number, "part_id": e.get("part_id"), "priced": priced}
+
+    def _people_rows(self) -> Iterator[Row]:
+        for w in self.f.jobs:
+            if w["status"] in OPEN_STATUSES or not self.f.within(w.get("closed")):
+                continue
+            for e in self.entries("Labour", w["id"]):
+                who = " ".join(str(e.get("who") or "").split())
+                yield self._of_job(w, {"hours": e["hours"]}, f"Worked {date_text(e['on'], 'exact')}") | {
+                    "id": e["id"], "person": {"uid": e.get("uid"), "name": who} if e.get("uid") or who else None, "name": who}
 
     # -- downtime --
 
@@ -258,4 +271,5 @@ def _within_window(spans: Spans, a: datetime, b: datetime) -> Spans:
 
 FIGURES: dict[str, Callable[[Rows], Iterator[Row]]] = {
     "visits": Rows._visit_rows, "overdue": Rows._overdue_rows, "work": Rows._work_rows, "repair": Rows._repair_rows,
-    "downtime": Rows._downtime_rows, "cost": Rows._cost_rows, "put_off": Rows._put_off_rows, "parts": Rows._part_rows}
+    "downtime": Rows._downtime_rows, "cost": Rows._cost_rows, "put_off": Rows._put_off_rows, "parts": Rows._part_rows,
+    "people": Rows._people_rows}

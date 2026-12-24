@@ -27,8 +27,14 @@ def _figure(m, name, **asked):
             by_month = [m.performance_rows(name, part=key, month=x["key"], **asked)["adds"].get(key, 0) for x in read["months"]]
             assert round(sum(by_month), 2) == value == round(sum(x.get(key, 0) for x in figure["months"].values()), 2)
         by_asset = [m.performance_rows(name, part=key, asset_id=a["id"], **asked)["adds"].get(key, 0) for a in read["assets"]]
-        if name not in ("put_off", "parts"):
+        if name not in ("put_off", "parts", "people"):
             assert round(sum(by_asset), 2) == value
+    if name in ("visits", "work"):  # "3 of 6" opens those six
+        share = {"visits": "due", "work": "either"}[name]
+        assert m.performance_rows(name, part=share, **asked)["total"] == figure["of"]
+        for a in read["assets"]:
+            of = a["visits"]["of"] if name == "visits" else a["work"]["planned"] + a["work"]["unplanned"]
+            assert m.performance_rows(name, part=share, asset_id=a["id"], **asked)["total"] == of
     return figure | {"is": {k: v for k, v in parts.items() if v}}
 
 
@@ -331,7 +337,8 @@ def test_nothing_recorded_says_so_and_never_nought_or_a_hundred_per_cent(m, toda
         "repair": "No corrective work orders were closed in this period.", "downtime": "No stops were recorded in this period.",
         "cost": "No costs were recorded on work finished in this period.",
         "put_off": "Nothing due in this period was put off, skipped or left off.",
-        "parts": "No parts were used on work finished in this period."}
+        "parts": "No parts were used on work finished in this period.",
+        "people": "No hours were logged on work finished in this period."}
     assert all(v.get("share") is None and v["how"] for v in read["figures"].values())
     for k in read["figures"]:
         assert m.performance_rows(k)["rows"] == []

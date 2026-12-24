@@ -22,7 +22,7 @@ export function firstDay(today, months) {
   return `${Math.floor(at / 12)}-${String((at % 12) + 1).padStart(2, "0")}-01`;
 }
 
-// The address as what it asks: { period, start, end, at: {kind, id} | null, list: {figure, part, month, asset_id, key} | null }.
+// The address as what it asks: { period, start, end, at: {kind, id} | null, list: {figure, part, month, asset_id, key, person} | null }.
 export function asked(params, today) {
   const from = params.get("from") || "";
   const to = params.get("to") || "";
@@ -37,6 +37,7 @@ export function asked(params, today) {
     at: id && (kind === "position" || kind === "location") ? { kind, id } : null,
     list: figure in FIGURES ? {
       figure, part: params.get("part") || "", month: params.get("month") || "", asset_id: params.get("asset") || "", key: params.get("key") || "",
+      person: params.get("person") || "",
     } : null,
   };
 }
@@ -44,7 +45,7 @@ export function asked(params, today) {
 // What the server is sent for it, without the list.
 export const query = (a) => ({ start: a.start, end: a.end, ...(a.at ? { [`${a.at.kind}_id`]: a.at.id } : {}) });
 
-const LIST = ["list", "part", "month", "asset", "key"];
+const LIST = ["list", "part", "month", "asset", "key", "person"];
 // The address with something changed. A list belongs to the figures it was opened from: changing the period or the
 // place closes it, and opening one keeps both.
 export function withPeriod(params, period, dates = null) {
@@ -62,10 +63,10 @@ export function withPlace(params, at) {
   else q.delete("at");
   return q;
 }
-export function withList(params, figure, { part, month, asset_id, key } = {}) {
+export function withList(params, figure, { part, month, asset_id, key, person } = {}) {
   const q = bare(params);
   q.set("list", figure);
-  for (const [k, v] of Object.entries({ part, month, asset: asset_id, key })) if (v) q.set(k, v);
+  for (const [k, v] of Object.entries({ part, month, asset: asset_id, key, person })) if (v) q.set(k, v);
   return q;
 }
 export function bare(params) {
@@ -110,6 +111,7 @@ export const FIGURES = {
   cost: { rows: ["entry", "entries"], amount: money, chart: ["labour", "parts", "other"], sums: ["labour", "parts", "other"] },
   put_off: { rows: ["entry", "entries"], amount: count },
   parts: { rows: ["part used", "parts used"], amount: { quantity: count, cost: money }, sums: ["quantity", "cost"] },
+  people: { rows: ["entry", "entries"], amount: hours, sums: ["hours"] },
 };
 
 export function amountText(figure, part, value) {
@@ -225,10 +227,12 @@ const repeats = (m, months) => months.length > 12 && months.some((x) => x.key !=
 // ---- by asset -------------------------------------------------------------------------------------------
 
 // The columns of the table by asset: {key, label, unit, part?, text(row), value(row)}. A dash where there's nothing.
+const onTime = (v) => (v.of ? `${formatCount(v.on_time)} of ${formatCount(v.of)}` : "");
+const added = (rows, of) => rows.reduce((s, r) => s + of(r), 0);
 export const ASSET_COLUMNS = [
-  { key: "visits", label: "On time", unit: "of visits due", text: (r) => (r.visits.of ? `${formatCount(r.visits.on_time)} of ${formatCount(r.visits.of)}` : "") },
+  { key: "visits", part: "due", label: "On time", unit: "of visits due", text: (r) => onTime(r.visits) },
   { key: "overdue", label: "Overdue", unit: "now", text: (r) => (r.overdue ? formatCount(r.overdue) : "") },
-  { key: "work", label: "Planned work", unit: "of closed", text: (r) => {
+  { key: "work", part: "either", label: "Planned work", unit: "of closed", text: (r) => {
     const of = r.work.planned + r.work.unplanned;
     return of ? `${formatCount(r.work.planned)} of ${formatCount(of)}` : "";
   } },
@@ -237,12 +241,29 @@ export const ASSET_COLUMNS = [
   { key: "cost", label: "Cost", unit: "in all", text: (r) => (r.cost.total ? wholeMoney(r.cost.total) : "") },
 ];
 
+// ---- by person ------------------------------------------------------------------------------------------
+
+// Whether anyone is named on the work, or on its hours: with nobody, there's no table to show.
+export const hasPeople = (x) => x.listed.some((r) => r.key !== "nobody");
+
+// Hours by who worked them; the rest by who leads each work order. Every column adds up to its own figure.
+export const PERSON_COLUMNS = [
+  { key: "people", label: "Hours", unit: "logged", text: (r) => (r.hours ? hours(r.hours) : ""), sum: (rows) => hours(added(rows, (r) => r.hours)) },
+  { key: "visits", part: "due", label: "On time", unit: "of visits due", text: (r) => onTime(r.visits),
+    sum: (rows) => onTime({ on_time: added(rows, (r) => r.visits.on_time), of: added(rows, (r) => r.visits.of) }) },
+  { key: "overdue", label: "Overdue", unit: "now", text: (r) => (r.overdue ? formatCount(r.overdue) : ""), sum: (rows) => formatCount(added(rows, (r) => r.overdue)) },
+  { key: "work", label: "Closed", unit: "work orders", text: (r) => (r.closed ? formatCount(r.closed) : ""), sum: (rows) => formatCount(added(rows, (r) => r.closed)) },
+];
+
 // ---- a list ----------------------------------------------------------------------------------------------
 
-// "Done on time: Late, Mar 2026" for the page a figure opens.
+// What a share is of ("5 of 6"), opened as one list.
+const WHOLE = { due: "All that were due", either: "Planned and not planned" };
+
+// "Done on time: Late" for the page a figure opens.
 export function listTitle(list, read) {
   const x = read?.figures?.[list.figure];
-  const part = x?.parts.find((p) => p.key === list.part)?.label;
+  const part = x?.parts.find((p) => p.key === list.part)?.label || WHOLE[list.part];
   return `${x?.title || "Performance"}${part ? `: ${part}` : ""}`;
 }
 
@@ -255,14 +276,15 @@ export const amountColumns = (found, x) => (FIGURES[found.figure].sums || [])
 export const listCount = (found, x) => [plural(found.total, ...FIGURES[found.figure].rows),
   ...amountColumns(found, x).filter((c) => found.adds?.[c.key]).map((c) => `${c.label} ${c.text(found.adds[c.key])}`)].join(" · ");
 
-// What a list is of, under its title: the days, the place, and which month, asset, reason or part was opened.
+// What a list is of, under its title: the days, the place, and which month, asset, person, reason or part was opened.
 export function listScope(list, read, fmtDate = (d) => d) {
   const month = read.months.find((m) => m.key === list.month)?.label;
   const x = read.figures[list.figure];
   return [list.figure === "overdue" ? `As of ${fmtDate(read.today)}` : month || `${fmtDate(read.start)} to ${fmtDate(read.end)}`,
     read.scope.kind !== "all" && read.scope.name,
     read.assets.find((r) => r.id === list.asset_id && r.id !== read.scope.id)?.name,
-    list.key && (x.reasons?.find((r) => r.key === list.key)?.reason || x.listed?.find((p) => p.key === list.key)?.name || list.key)].filter(Boolean);
+    list.key && (x.reasons?.find((r) => r.key === list.key)?.reason || x.listed?.find((p) => p.key === list.key)?.name || list.key),
+    list.person && (read.figures.people?.listed.find((p) => p.key === list.person)?.name || list.person)].filter(Boolean);
 }
 
 export const OUTCOMES = {

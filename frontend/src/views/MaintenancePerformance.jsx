@@ -3,7 +3,7 @@ import { useSearchParams } from "react-router-dom";
 import { downloadPerformance, getMaintenanceOverview, getPerformance, listMaintenanceLocations } from "../api.js";
 import LoadFailed from "../components/LoadFailed.jsx";
 import { fmtDate, flatten, today as workspaceDay } from "../components/MaintenanceParts.jsx";
-import { AssetTable, FigureCard, PartsUsed, Reasons } from "../components/PerformanceFigures.jsx";
+import { AssetTable, FigureCard, PartsUsed, PeopleTable, Reasons } from "../components/PerformanceFigures.jsx";
 import { PageTitle } from "../components/usePageTitle.js";
 import PerformanceList from "../components/PerformanceList.jsx";
 import { SectionHeader } from "../components/SectionPage.jsx";
@@ -21,7 +21,7 @@ import Toast from "../components/ui/Toast.jsx";
 import { locationOptions } from "../maintenanceLocations.js";
 import { PERFORMANCE_PATH } from "../maintenanceOrders.js";
 import {
-  PERIODS, asked as askedFor, bare, listScope, listTitle, placeOptions, query, tiles, withList, withPeriod, withPlace,
+  PERIODS, asked as askedFor, bare, hasPeople, listScope, listTitle, placeOptions, query, tiles, withList, withPeriod, withPlace,
 } from "../maintenancePerformance.js";
 import { PERFORMANCE_LABEL } from "../navigation.js";
 import "./MaintenancePerformance.css";
@@ -32,7 +32,7 @@ const PURPOSE = "How maintenance went over a period. Every number opens the jobs
 const CARDS = ["visits", "overdue", "work", "repair", "downtime", "cost", "put_off", "parts"];
 
 // Maintenance › Performance: done on time, overdue, planned work, repair time, downtime, cost, put off and skipped,
-// and parts used, over a period. The period, the place and the list open are all in the address.
+// parts used and who did it, over a period. The period, the place and the list open are all in the address.
 export default function MaintenancePerformance() {
   const [params, setParams] = useSearchParams();
   const today = workspaceDay();
@@ -135,6 +135,11 @@ export default function MaintenancePerformance() {
                   <CardHeader id="perf-assets" title="By asset" subtitle="The same figures for each. A name opens it on its own." />
                   <AssetTable assets={data.assets} total={data.assets_total} within={data.scope} listTo={listTo} placeTo={placeTo} />
                 </Card>
+              )}
+              {hasPeople(data.figures.people) && (
+                <FigureCard x={data.figures.people} months={data.months} listTo={listTo}>
+                  <PeopleTable people={data.figures.people.listed} listTo={listTo} />
+                </FigureCard>
               )}
               {CARDS.map((k) => {
                 const x = data.figures[k];

@@ -813,7 +813,7 @@ while it's out of service isn't downtime (`counted_hours`).
 **Performance.** `list.performance` (`GET /api/maintenance/performance?start=&end=`,
 days, by default the last 12 months; `since` and `until` in the tool) says how
 maintenance went, for everything, a `position_id` (and all inside it) or a
-`location_id`. `figures` has eight, each with an `answer` in words, its `parts`
+`location_id`. `figures` has nine, each with an `answer` in words, its `parts`
 `[{key, label, value}]`, `months` `{"2026-11": {part: value}}`, `how` it's counted
 (with `more`) and `notes`:
 
@@ -827,17 +827,24 @@ maintenance went, for everything, a `position_id` (and all inside it) or a
 | `cost` | `labour`, `parts`, `other` | work orders finished |
 | `put_off` | `deferred`, `skipped`, `left_off` | with `reasons` |
 | `parts` | `quantity`, `cost` | with `listed`, a row for each part |
+| `people` | `hours` | hours logged on work orders finished, by who worked them; with `listed`, a row for each person |
 
 A visit put off and done after its original window is `deferred`, not on time; one
 skipped was missed. A share or an average is `null` under 5 (`enough`), and the
 `answer` says "Not enough yet" and how much there is. `assets` has the same for
-each asset or place just under the one asked about.
+each asset or place just under the one asked about. `people`'s `listed` has
+each person's `hours`, and `visits`, `overdue` and `closed` of the work orders they
+lead (the first person named; `nobody` for none). Hours at a private rate are in
+the cost only for whoever runs the workspace; for anyone else `cost` says in its
+`notes` how many hours it leaves out.
 
 `GET /api/maintenance/performance/rows?figure=…` (`list.performance` with
 `figure`) lists what's behind one: `rows`, each with what it `adds`, `total` of
 them, and `adds`, what they all come to, which is the figure. `part`, `month`
-(`2026-11`), `asset_id` (a row of `assets`) and `key` (a reason, or a part used)
-narrow it; `limit` (up to 500) and `offset` page it.
+(`2026-11`), `asset_id` (a row of `assets`), `key` (a reason, or a part used) and
+`person` (the `key` of a row of `people`'s `listed`; not of `downtime`, `cost` or
+`parts`) narrow it; as `part`, `due` is every visit judged and `either` all work planned or
+not, which is what `of` counts; `limit` (up to 500) and `offset` page it.
 `GET /api/maintenance/performance/export` is an Excel workbook of all of it. While
 work orders are turned off these answer `409`.
 

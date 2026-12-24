@@ -8,6 +8,6 @@ const query = (asked) => {
 };
 
 export const getPerformance = (asked) => request(`/api/maintenance/performance${query(asked)}`);
-// What's behind a figure: {figure, part?, month?, asset_id?, key?, limit?, offset?} with the same period and place.
+// What's behind a figure: {figure, part?, month?, asset_id?, key?, person?, limit?, offset?} with the same period and place.
 export const getPerformanceRows = (asked) => request(`/api/maintenance/performance/rows${query(asked)}`);
 export const downloadPerformance = (asked) => downloadFile(`/api/maintenance/performance/export${query(asked)}`, "Performance.xlsx");

@@ -300,7 +300,8 @@ def maintenance_list(kind: _choice(LIST_KINDS), ctx: Context,
                          "product."))] = None,
                      figure: Literal["visits", "overdue", "work", "repair", "downtime", "cost", "put_off", "parts"] | None = None,
                      part: Annotated[str | None, Field(description="performance: one part of the figure (on_time, late...).")] = None,
-                     month: str | None = None, asset_id: str | None = None, key: str | None = None) -> dict[str, Any]:
+                     month: str | None = None, asset_id: str | None = None, key: str | None = None,
+                     person: str | None = None) -> dict[str, Any]:
     """Lists and reports across the maintenance workspace, by kind."""
     m = m_for(ctx)
     statuses = {"work_orders": ("open", "planned", "in_progress", "waiting", "closed", "cancelled"),
@@ -347,12 +348,12 @@ def maintenance_list(kind: _choice(LIST_KINDS), ctx: Context,
     if kind == "performance":
         work_orders_gate(ctx)
         if figure is None:
-            if part or month or asset_id or key:
-                raise ToolError("part, month, asset_id and key narrow a figure's rows: say which figure.")
+            if part or month or asset_id or key or person:
+                raise ToolError("part, month, asset_id, key and person narrow a figure's rows: say which figure.")
             read = run(m.performance, since, until, position_id, location_id)
             return {**read, "assets": read["assets"][:_d(limit, 50)]}
         return run(m.performance_rows, figure, since, until, position_id, location_id, part=part, month=month,
-                   asset_id=asset_id, key=key, limit=_d(limit, 100), offset=_d(offset, 0))
+                   asset_id=asset_id, key=key, person=person, limit=_d(limit, 100), offset=_d(offset, 0))
     if kind == "products":
         return run(m.products)
     if kind == "import_profiles":

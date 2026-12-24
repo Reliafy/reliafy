@@ -16,14 +16,15 @@ from backend.services.table_files import XLSX, XlsxWriter
 
 MEDIA_TYPE = XLSX
 #: What each figure's amounts are in ("" for a plain count; money is in the workspace's currency).
-UNITS = {"repair": {"hours": "h", "days": "days"}, "downtime": {"unplanned": "h", "planned": "h"}}
+UNITS = {"repair": {"hours": "h", "days": "days"}, "downtime": {"unplanned": "h", "planned": "h"},
+         "people": {"hours": "h"}}
 #: Each list's own columns, after the ones every list has: (heading, the row's key).
 OWN: dict[str, tuple[tuple[str, str], ...]] = {
     "visits": (("Due", "due"), ("On time until", "until"), ("Done", "done_on"), ("Days late", "days_late"),
                ("Put off to", "moved_to"), ("Reason", "reason")),
     "overdue": (("Due", "due"), ("Days overdue", "days_late")),
     "put_off": (("Due", "due"), ("Put off to", "moved_to"), ("Reason", "reason")),
-    "parts": (("Part", "name"), ("Part number", "number"))}
+    "parts": (("Part", "name"), ("Part number", "number")), "people": (("Person", "name"),)}
 
 
 def write(m, start=None, end=None, position_id=None, location_id=None) -> tuple[IO[bytes], str]:
@@ -41,6 +42,9 @@ def write(m, start=None, end=None, position_id=None, location_id=None) -> tuple[
                                 "Not planned work", "Other work", "Repairs", "Repairs with hours", "Repair hours",
                                 "Downtime not planned, h", "Downtime planned, h", "Labour", "Parts", "Other costs", "Total cost"],
                    (_asset(f, x) for x in read["assets"]), [34, 44, *[14] * 15])
+        book.sheet("By person", ["Person", "Hours logged", "Visits due", "On time", "Overdue now", "Work orders closed"],
+                   ([x["name"], x["hours"], x["visits"]["of"], x["visits"]["on_time"], x["overdue"], x["closed"]]
+                    for x in read["figures"]["people"]["listed"]), [34, *[16] * 5])
         for figure, title in TITLES.items():
             own = OWN.get(figure, ())
             book.sheet(title, ["Date", "On", "Where", "Work order", "Title", "Type", *(h for h, _ in own),
@@ -78,7 +82,7 @@ def _asset(f: Facts, x: dict) -> list[Any]:
 
 
 def _list(f: Facts, rows: Rows, figure: str) -> Iterator[list[Any]]:
-    for r in sorted(report._once(rows.of(figure), None), key=lambda r: (r["date"], r["id"]), reverse=True):
+    for r in sorted(report._once(rows.of(figure)), key=lambda r: (r["date"], r["id"]), reverse=True):
         x = report.shown(f, r)
         w = x["work_order"] or {}
         yield [x["date"], x["at"]["name"], f.path(r["at"]), w.get("number"), w.get("title") or (x["plan"] or {}).get("name"),

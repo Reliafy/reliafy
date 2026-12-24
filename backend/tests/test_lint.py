@@ -110,7 +110,7 @@ MYPY_MODULES = [
     "backend/maintenance/close_preset.py",
     "backend/maintenance/stops.py",
     *(f"backend/maintenance/performance/{name}.py" for name in (
-        "facts", "figures", "ops", "overdue", "report", "rows", "sheets", "visits")),
+        "facts", "figures", "ops", "overdue", "people", "report", "rows", "sheets", "visits")),
     "backend/maintenance/action_causes.py",
     "backend/routers/maintenance/restarts.py",
 ]

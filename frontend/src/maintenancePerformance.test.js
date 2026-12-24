@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {
-  ASSET_COLUMNS, amountColumns, amountText, answerText, asked, bare, firstDay, listCount, listScope, listTitle, money, monthChart, partRows, placeOptions, query,
+  ASSET_COLUMNS, PERSON_COLUMNS, amountColumns, amountText, answerText, asked, bare, firstDay, hasPeople, listCount, listScope, listTitle, money, monthChart, partRows, placeOptions, query,
   rowText, shortMonth, tiles, withList, withPeriod, withPlace,
 } from "./maintenancePerformance.js";
 
@@ -38,7 +38,7 @@ test("the address keeps the period, the place and the list, and opens on them", 
   const q = withList(withPlace(withPeriod(Q(""), "3"), { kind: "position", id: "p1" }), "visits", { part: "late", month: "2026-11" });
   const a = asked(q, TODAY);
   assert.deepEqual(query(a), { start: "2026-10-01", end: TODAY, position_id: "p1" });
-  assert.deepEqual(a.list, { figure: "visits", part: "late", month: "2026-11", asset_id: "", key: "" });
+  assert.deepEqual(a.list, { figure: "visits", part: "late", month: "2026-11", asset_id: "", key: "", person: "" });
   // Changing what's asked closes the list; closing the list keeps what was asked.
   assert.equal(asked(withPeriod(q, "1"), TODAY).list, null);
   assert.equal(asked(withPlace(q, null), TODAY).list, null);
@@ -129,6 +129,25 @@ test("the table by asset gives counts, not percentages, and nothing where there'
     downtime: { unplanned: 12.5, planned: 3 }, cost: { total: 0 },
   };
   assert.deepEqual(ASSET_COLUMNS.map((c) => c.text(row)), ["5 of 6", "", "3 of 5", "None logged", "12.5 h", ""]);
+});
+
+test("the table by person: each column adds up, and nobody named is no table", () => {
+  const people = [
+    { key: "u1", name: "Ben", hours: 9.5, visits: { on_time: 2, of: 3 }, overdue: 0, closed: 1204 },
+    { key: "name:acme", name: "Acme", hours: 6, visits: { on_time: 0, of: 0 }, overdue: 0, closed: 0 },
+    { key: "nobody", name: "Nobody named", hours: 0, visits: { on_time: 1, of: 1 }, overdue: 2, closed: 1 }];
+  assert.deepEqual(people.map((r) => PERSON_COLUMNS.map((c) => c.text(r))), [["9.5 h", "2 of 3", "", "1,204"], ["6 h", "", "", ""], ["", "1 of 1", "2", "1"]]);
+  assert.deepEqual(PERSON_COLUMNS.map((c) => c.sum(people)), ["15.5 h", "3 of 4", "2", "1,205"]);
+  assert.equal(hasPeople({ listed: people }), true);
+  assert.equal(hasPeople({ listed: people.slice(2) }), false);
+  assert.equal(hasPeople({ listed: [] }), false);
+  // One person's list says whose it is, and its address opens on them.
+  const q = withList(Q("period=3"), "visits", { part: "due", person: "name:acme" });
+  assert.equal(asked(q, TODAY).list.person, "name:acme");
+  assert.equal(bare(q).toString(), "period=3");
+  const read = { start: "2026-01-01", end: "2026-12-24", scope: { kind: "all" }, months: [], assets: [], figures: { visits, people: { listed: people } } };
+  assert.equal(listScope(asked(q, TODAY).list, read).at(-1), "Acme");
+  assert.equal(listTitle(asked(q, TODAY).list, read), "Done on time: All that were due");
 });
 
 test("a list says what it's of, how many, and adds up only what adds up", () => {

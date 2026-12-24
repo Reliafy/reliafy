@@ -183,7 +183,7 @@ def test_a_rate_is_given_to_nobody_but_whoever_runs_the_workspace(on):
     # The same walk as the owner does find it, so it would have found it for a member too.
     seen = {path for path, text in _every_answer(on, OWNER, ids).items() if tells(text)}
     assert {f"{M}/people", f"{M}/work-orders/{ids['work_order_id']}", f"{M}/work-orders/export?status=open&format=csv",
-            f"{M}/work-orders/export?status=done&format=xlsx"} <= seen
+            f"{M}/work-orders/export?status=done&format=xlsx", f"{M}/performance", f"{M}/performance/export"} <= seen
 
     # The file of everything is made once and any member may download it: nobody's rates are in it.
     quiet = Maintenance(on["store"], TEAM, None)

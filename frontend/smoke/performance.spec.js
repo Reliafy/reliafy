@@ -69,6 +69,17 @@ test("a line's figures, and the jobs behind each", async ({ page, request, probl
   await page.goBack();
   await expect(page.locator("tfoot")).toContainText("$240");
 
+  // Who did it: Sam's three hours, and the six work orders nobody is named on.
+  await open(page, at);
+  const people = card(page, "people");
+  await expect(people.getByRole("row", { name: /^Nobody named/ })).toContainText("3 of 5");
+  await expect(people.getByRole("row", { name: "In all" })).toContainText("3 h");
+  await shot(page, "performance-people");
+  await people.getByRole("link", { name: "Sam, hours: 3 h. See the list" }).click();
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Who did the work");
+  await expect(page.getByText("1 entry · Hours logged 3 h")).toBeVisible();
+  await expect(page.locator("tbody tr")).toContainText(["Sam"]);
+
   // By asset: the fan on its own, with too little to give a percentage of.
   await open(page, at);
   await card(page, "assets").getByRole("link", { name: `Fan ${tag}`, exact: true }).click();

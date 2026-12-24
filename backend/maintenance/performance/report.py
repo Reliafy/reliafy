@@ -19,8 +19,9 @@ from backend.maintenance.core.helpers import _day
 from backend.maintenance.core.terms import OPEN_STATUSES
 from backend.maintenance.performance.facts import Facts
 from backend.maintenance.performance.figures import (
-    ENOUGH, PARTS, TITLES, Figures, _tidy, add_up, by_asset, month_label, plural,
+    ENOUGH, PARTS, TITLES, WHOLE, Figures, _tidy, add_up, by_asset, month_label, plural,
 )
+from backend.maintenance.performance.people import BY_PERSON, as_named_now, matches, rates_seen
 from backend.maintenance.performance.rows import Rows, months_of
 from backend.maintenance.performance.visits import Row
 
@@ -35,28 +36,37 @@ def summary(m, start=None, end=None, position_id=None, location_id=None) -> dict
     first, last = period(m, start, end)
     scope = _scope(m, position_id, location_id)
     if _stop_going(m):  # its hours grow by the minute, so an answer isn't kept
-        return _summary(m, first, last, scope)
-    key = ("performance", m.org, m.today(), str(m.tz), first, last, scope and scope["id"])
-    return read_cache.cached(m.s, key, lambda: _summary(m, first, last, scope), series=True)
+        read = _summary(m, first, last, scope)
+    else:
+        key = ("performance", m.org, m.today(), str(m.tz), first, last, scope and scope["id"], rates_seen(m))
+        read = read_cache.cached(m.s, key, lambda: _summary(m, first, last, scope), series=True)
+    people = read["figures"]["people"]
+    people["listed"] = as_named_now(m, people["listed"])
+    return read
 
 
 def listed(m, figure, start=None, end=None, position_id=None, location_id=None, part=None, month=None, asset_id=None,
-           key=None, limit=PAGE, offset=0) -> dict:
+           key=None, person=None, limit=PAGE, offset=0) -> dict:
     """:meth:`~backend.maintenance.performance.ops.PerformanceOps.performance_rows`."""
     first, last = period(m, start, end)
     if figure not in TITLES:
         raise Invalid(f"figure is one of {', '.join(TITLES)}.")
     parts = [k for k, _ in PARTS[figure]]
-    if part and part not in parts:
-        raise Invalid(f"part of {figure} is one of {', '.join(parts)}.")
+    whole = WHOLE.get(figure, {})
+    if part and part not in parts and part not in whole:
+        raise Invalid(f"part of {figure} is one of {', '.join([*parts, *whole])}.")
+    kinds = whole.get(part, (part,)) if part else ()
     if month and month not in months_of(first, last):
         raise Invalid("month is a month in the period, like 2026-11.")
+    if person and figure not in BY_PERSON:
+        raise Invalid(f"person narrows {', '.join(BY_PERSON)}.")
     scope = _scope(m, position_id, location_id)
     with m._read_in_bulk():
         f = Facts(m, first, last, scope)
-        found = [r for r in Rows(f).of(figure) if (not part or part in r["adds"]) and (not month or r["month"] == month)
-                 and (not asset_id or r["group"][1] == asset_id) and (not key or _same(r.get("key"), key))]
-        rows = sorted(_once(found, part), key=_order(figure, part), reverse=True)
+        found = [r for r in Rows(f).of(figure) if (not kinds or any(k in r["adds"] for k in kinds)) and (not month or r["month"] == month)
+                 and (not asset_id or r["group"][1] == asset_id) and (not key or _same(r.get("key"), key))
+                 and (not person or matches(r, str(person)))]
+        rows = sorted(_once(found, kinds), key=_order(figure, part), reverse=True)
         size, at = max(1, min(int(limit or PAGE), MOST_ROWS)), max(0, int(offset or 0))
         return {"figure": figure, "title": TITLES[figure], "part": part or None, "month": month or None, "start": first,
                 "end": last, "total": len(rows), "offset": at, "limit": size, "adds": _tidy(add_up(rows)),
@@ -126,12 +136,12 @@ def _same(a, b) -> bool:
     return " ".join(str(a or "").lower().split()) == " ".join(str(b or "").lower().split())
 
 
-def _once(rows: list[Row], part: str | None) -> list[Row]:
+def _once(rows: list[Row], kinds: tuple[str, ...] = ()) -> list[Row]:
     """A row for each thing: a stop over two months is one, with the hours of both."""
     out: dict[str, Row] = {}
     for r in rows:
         was = out.get(r["id"])
-        adds = {k: v for k, v in r["adds"].items() if not part or k == part}
+        adds = {k: v for k, v in r["adds"].items() if not kinds or k in kinds}
         if was is None:
             out[r["id"]] = {**r, "adds": dict(adds)}
             continue
@@ -170,4 +180,7 @@ def shown(f: Facts, r: Row) -> dict:
     for k in ("name", "number"):
         if k in r:
             out[k] = r[k]
+    if r.get("person"):
+        [now] = f.m._people_view([r["person"]])  # by the name they have now
+        out["name"] = now["name"]
     return out

@@ -1,8 +1,8 @@
-// Maintenance › Performance: one figure on its card, and the table by asset. Every number is a link to the
+// Maintenance › Performance: one figure on its card, and the tables by asset and by person. Every number is a link to the
 // jobs, visits or stops it counts (PerformanceList.jsx).
 import { useState } from "react";
 import { Link } from "react-router-dom";
-import { ASSET_COLUMNS, amountText, answerText, money, monthChart, partRows, plural } from "../maintenancePerformance.js";
+import { ASSET_COLUMNS, PERSON_COLUMNS, amountText, answerText, money, monthChart, partRows, plural } from "../maintenancePerformance.js";
 import { formatCount, formatDecimals } from "../format.js";
 import usePhone from "../usePhone.js";
 import Plot from "./Plot.jsx";
@@ -18,7 +18,7 @@ function Behind({ to, label, children }) {
 }
 
 //   x        the figure, as the server gives it; months, the period's
-//   listTo   (figure, {part, month, asset_id, key}) → the address of its list
+//   listTo   (figure, {part, month, asset_id, key, person}) → the address of its list
 export function FigureCard({ x, months, listTo, children }) {
   const tip = useTip();
   const phone = usePhone();
@@ -34,7 +34,7 @@ export function FigureCard({ x, months, listTo, children }) {
                   </>} />
       <TipText tip={x.more} state={tip} />
       <p className="perf-answer">{answerText(x)}</p>
-      {x.count > 0 && (children || (
+      {(x.count > 0 || x.key === "people") && (children || (
         <div className={"perf-body" + (chart ? " has-chart" : "")}>
           <table className="table table-numbers table-compact">
             <thead><tr><th>{x.key === "overdue" ? "Late for" : "In the period"}</th><th>{UNIT[x.key] || "Number"}</th>
@@ -147,6 +147,31 @@ export function PartsUsed({ x, listTo }) {
             ))}
           </tbody>
           <tfoot><tr><td>In all</td><td /><td /><td>{money(x.total)}</td></tr></tfoot>
+        </table>
+      </div>
+      {more}
+    </>
+  );
+}
+
+// Who did the work: each person's hours, and the work orders they lead. Work with nobody named comes last.
+export function PeopleTable({ people, listTo }) {
+  const [rows, more] = useFirst(people);
+  return (
+    <>
+      <div className="maint-scroll">
+        <table className="table table-numbers">
+          <thead><tr><th>Person</th>{PERSON_COLUMNS.map((c) => <th key={c.key}>{c.label}<span className="th-unit">{c.unit}</span></th>)}</tr></thead>
+          <tbody>
+            {rows.map((r) => (
+              <tr key={r.key}>
+                <td className="perf-words">{r.key === "nobody" ? <span className="text-muted">{r.name}</span> : r.name}
+                  {r.left && <span className="text-muted"> ({r.is_group ? "no longer a group" : "left the team"})</span>}</td>
+                {PERSON_COLUMNS.map((c) => <td key={c.key}><Behind to={listTo(c.key, { part: c.part, person: r.key })} label={`${r.name}, ${c.label.toLowerCase()}`}>{c.text(r)}</Behind></td>)}
+              </tr>
+            ))}
+          </tbody>
+          <tfoot><tr><td>In all</td>{PERSON_COLUMNS.map((c) => <td key={c.key}>{c.sum(people)}</td>)}</tr></tfoot>
         </table>
       </div>
       {more}
