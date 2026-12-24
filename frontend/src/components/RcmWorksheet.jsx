@@ -2,7 +2,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { portalHost } from "../fullScreen.js";
 import useAutoGrow from "./ui/useAutoGrow.js";
-import { Link, useLocation } from "react-router-dom";
+import { Link } from "react-router-dom";
 import RcmStatusBadge from "./RcmStatusBadge.jsx";
 import { PlusIcon } from "./icons.jsx";
 import Chip from "./ui/Chip.jsx";
@@ -16,7 +16,7 @@ import { Highlight } from "./OutlineBits.jsx";
 import { ancestorsOf } from "../outlineTree.js";
 import {
   CATEGORY_LABEL, COLUMN, COLUMNS, CONSEQUENCE_LABEL, DEFAULT_COLUMNS, EVIDENT_LABEL, consequenceText, FUNCTION_MAX, FUNCTION_NUDGE, LEVEL_OF, NAME_COLUMN, functionCount,
-  belowDecisionText, belowOf, decisionBody, belowPending, phoneLine, consequenceWords, checkCounts, decisionText, insideWords,
+  belowCellText, belowOf, decidedWords, decisionBody, belowPending, phoneLine, consequenceWords, checkCounts, decisionText, insideWords,
   intervalText, isCombination, memberEvidenceLine, moreTasks, nameOf, shownStatus, tasksOf, tasksTip, taskSumTip, checkValue,
   decisionWithMemberEvidence, everyText, taskKindText, taskServesTip, taskSharedText,
 } from "../rcmWorksheet.js";
@@ -26,12 +26,9 @@ import RcmFunctionStandards from "./RcmFunctionStandards.jsx";
 import { COMPARATORS, COMPARATOR_LABEL, addedFailureText, limitReads, limitWords, onlyStandard } from "../rcmStandards.js";
 import RcmModeTasks, { IntervalBasis, RcmTaskSections, StepLabel, removeTaskFromMode } from "./RcmModeTasks.jsx";
 import ModeResponseLinks from "./ModeResponseLinks.jsx";
+import Fold from "./ui/Fold.jsx";
 import { foundNote } from "../failureCosts.js";
-import TaskExtras from "./TaskExtras.jsx";
-import { costWords, labourWords, partWords } from "../taskExtras.js";
-import { getTaskLsa } from "../api.js";
-import { explorerHere } from "../products.js";
-import { costWhere, money } from "../lsaTab.js";
+import RcmTaskNeeds from "./RcmTaskNeeds.jsx";
 import FormModal from "./ui/FormModal.jsx";
 import EvidencePicker from "./EvidencePicker.jsx";
 import { evidenceBody } from "../evidenceCandidates.js";
@@ -53,8 +50,8 @@ import Panel, { PanelFooter } from "./Panel.jsx";
 import { panelMode } from "./panel.js";
 import { DateInput } from "./ui/DateTimeInput.jsx";
 import { formatCount } from "../format.js";
-import Loading from "./ui/Loading.jsx";
 import Breadcrumbs from "./ui/Breadcrumbs.jsx";
+import useFoldedCrumbs from "./useFoldedCrumbs.js";
 import { RowMore } from "./LibRows.jsx";
 
 // The RCM worksheet's pieces, drawn by the Explorer's RCM tab (the asset tree
@@ -74,6 +71,7 @@ export { LevelIcon };
 export { phoneLine };
 const CHECK_MARK = { contradicted: "✗", unsure: "?", differs: "!", stale: "–", supported: "✓" };
 
+const STEP_GAP = 12; // px kept clear around the step in hand as it's brought into view
 const n = (count, one, many = `${one}s`) => `${formatCount(count)} ${count === 1 ? one : many}`;
 
 // A cell's tooltip: its whole text (a long one is cut short in the cell),
@@ -108,7 +106,8 @@ export function NotesMark({ r }) {
 // One cell's content (desktop).
 // onWorking(functionId): open a decision's linked function notes (evidence
 // type "working") in place (the Explorer); without it the link goes to their address.
-export function Cell({ col, r, query, onDecision, readOnly, linkChecks, onWorking = null }) {
+// onToDecide(r): "2 to decide" on a row that holds failure modes goes to the first of them.
+export function Cell({ col, r, query, onDecision, readOnly, linkChecks, onWorking = null, onToDecide = null }) {
   if (r.type === "task") return <TaskCell col={col} r={r} />;
   const d = r.ref.decision;
   const mode = r.type === "mode";
@@ -132,19 +131,28 @@ export function Cell({ col, r, query, onDecision, readOnly, linkChecks, onWorkin
         return <span className="rw-txt" title={[decisionText(d), d.notes].filter(Boolean).join(": ")}>{decisionText(d)}</span>;
       }
       {
+        // "2 to decide" where there's somewhere to go: a press goes to the first of them.
+        const goChip = (text, tip) => (
+          <button type="button" className="rw-todo rw-todo-btn" title={`${tip}: go to the first`} onDoubleClick={(e) => e.stopPropagation()}
+                  onClick={(e) => { e.stopPropagation(); if (e.detail < 2) onToDecide(r); }}>{text}</button>
+        );
+        const waiting = `${formatCount(r.sum.undecided)} to decide`;
+        const waitingTip = `${n(r.sum.undecided, "failure mode")} inside with no decision yet`;
         const own = r.sum.modes ? (r.sum.undecided
-          ? <span className="rw-sum text-muted xs rw-todo" title={`${n(r.sum.undecided, "failure mode")} inside with no decision yet`}>{formatCount(r.sum.undecided)} to decide</span>
+          ? onToDecide ? goChip(waiting, waitingTip) : <span className="rw-sum text-muted xs rw-todo" title={waitingTip}>{waiting}</span>
           : r.sum.review
           ? <span className="rw-sum text-muted xs rw-todo" title={`${n(r.sum.review, "decision")} inside that break${r.sum.review === 1 ? "s" : ""} the decision rules: look again`}>{formatCount(r.sum.review)} to review</span>
+          : r.sum.open
+          ? <span className="rw-sum text-muted xs rw-todo" title={`${n(r.sum.open, "functional failure")} inside with no failure mode yet, or explained by one that has none`}>{decidedWords(r.sum)}</span>
           : <span className="rw-sum text-muted xs rw-done">All decided</span>) : null;
         // A functional failure caused by lower ones (the Explorer): what's decided
         // below, beside its own, never added into it. Short beside its own (the
         // column is narrow); the whole words are in its tooltip.
         const bp = belowOf(r) ? belowPending(r) : false;
         const bb = belowOf(r);
-        const below = bb ? (
+        const below = bb ? !own && bb.undecided && onToDecide ? goChip(belowCellText(r), cellTip(col, r, false)) : (
           <span className={"rw-sum text-muted xs rw-below" + (bp ? " rw-todo" : "")} title={cellTip(col, r, false)}>
-            {own ? `· ${bp ? (bb.undecided ? `${formatCount(bb.undecided)} below` : "not done below") : "below"}` : belowDecisionText(r)}
+            {own ? `· ${bp ? (bb.undecided ? `${formatCount(bb.undecided)} below` : "not done below") : "below"}` : belowCellText(r)}
           </span>
         ) : null;
         if (!own && !below) return null;
@@ -273,7 +281,7 @@ function TaskCell({ col, r }) {
 // with that text, to try again or Escape. `onTab(1 | -1)` gives what opens
 // the row's next (previous) cell, or null; `onLost(reason)` says why a value
 // left with Tab wasn't saved.
-export function CellEditor({ col, r, onCommit, onCancel, onTab = null, onLost = null }) {
+export function CellEditor({ col, r, onCommit, onCancel, onTab = null, onLost = null, onPasteCells = null }) {
   const d = r.ref.decision || {};
   // The column itself says which field it edits (the RCM's and the FME(C)A's
   // columns alike): a decision's field, or the mode's own.
@@ -292,7 +300,17 @@ export function CellEditor({ col, r, onCommit, onCancel, onTab = null, onLost = 
   const commit = (v = value) => {
     if (done.current) return;
     if (String(v) === String(start)) { done.current = true; onCancel(); return; }
-    const out = onCommit(v);
+    return settle(onCommit(v));
+  };
+  // Several cells copied from a sheet go across the row (onPasteCells: null for one value, which the
+  // box takes itself), not run together in this one.
+  const paste = (e) => {
+    const out = done.current ? null : onPasteCells?.(e.clipboardData?.getData("text") || "");
+    if (out == null) return;
+    e.preventDefault();
+    settle(out);
+  };
+  const settle = (out) => {
     if (out === true) done.current = true;
     else if (typeof out === "string") { setRefused(out); field.current?.focus({ preventScroll: true }); return false; }
     else if (out && typeof out.then === "function") {
@@ -360,7 +378,7 @@ export function CellEditor({ col, r, onCommit, onCancel, onTab = null, onLost = 
   const range = col.range || (col.id === "interval" ? { min: 0 } : null);
   return (
     <span className="rw-edit-wrap">
-      <Edit className="rw-edit" autoFocus ref={field} aria-label={label} value={value} onKeyDown={keys} readOnly={busy} aria-busy={busy || undefined}
+      <Edit className="rw-edit" autoFocus ref={field} aria-label={label} value={value} onKeyDown={keys} onPaste={onPasteCells ? paste : undefined} readOnly={busy} aria-busy={busy || undefined}
              maxLength={count ? FUNCTION_MAX : undefined} title={count ? FUNCTION_NUDGE : col.title || undefined}
              aria-description={count ? `${count.n} of ${count.max} characters. ${FUNCTION_NUDGE}` : refused || undefined}
              aria-invalid={count?.over || refused ? "true" : undefined}
@@ -470,7 +488,7 @@ const toneOf = (text) => (/to decide|to review|not analysed|no functional failur
 export function Details({
   r, display, whole = display, readOnly, onCommit, onAdd, onDelete, onClose, onSelect, phone, headingRef, ops, links,
   expanded = false, onExpand = null, onCollapse = null, addStart = null, onSaid = null, onMove = null, fmea = null,
-  options = null, workings = [],
+  options = null, workings = [], dirtyRef = null,
 }) {
   const level = LEVEL_OF[r.type];
   // With the asset tree alone (explorerTabs.js), the FME(C)A tab's rows are the FME(C)A's: no
@@ -638,9 +656,45 @@ export function Details({
       </div>
     </>
   );
+  // Beside the table, the steps already answered are one line each once the third is begun or decided, with
+  // their answer on it and a press to open them: the task form, then the decision's evidence, were under a
+  // screenful of answers. A step with no answer stays open, as does everything across the table.
+  const [stepOpen, setStepOpen] = useState({});
+  const [begun, setBegun] = useState(false);
+  useEffect(() => { setStepOpen({}); setBegun(false); }, [r.key]);
+  const folds = !expanded && !fmea?.on && !readOnly && (!!d || begun);
+  // The step in hand comes into view, whole when there's room for it, else from its top.
+  const steps = useRef(null);
+  useEffect(() => {
+    if (!begun || expanded) return;
+    const card = steps.current?.querySelector(".rim-one");
+    const box = card?.closest(".pnl");
+    if (!box) return;
+    // Clear of the panel's foot, which stays over the end of what scrolls (scrollIntoView goes under it).
+    const c = card.getBoundingClientRect();
+    const foot = box.querySelector(":scope > .pnl-foot")?.getBoundingClientRect().top ?? box.getBoundingClientRect().bottom;
+    const under = c.bottom + STEP_GAP - foot;
+    if (under > 0) box.scrollTop += Math.min(under, c.top - STEP_GAP - box.getBoundingClientRect().top);
+  }, [begun, expanded, r.key]);
+  const effectsSaid = String(r.ref.effects || "").trim();
+  const stepFold = (key, n, title, summary, body, kept, label = title) => (
+    <div className="rw-stepline">
+      <Fold className="rw-stepfold" label={label} title={<><span className="rw-stepn">{n}</span> · {title}</>} summary={summary}
+            open={!!stepOpen[key]} onToggle={(o) => setStepOpen((x) => ({ ...x, [key]: o }))}>{body}</Fold>
+      <SavedMark saved={kept} />
+    </div>
+  );
+  // Which are folded is settled as the row opens, and as the third step begins: one answered since then
+  // stays as it is, its "✓ Saved" beside it, rather than closing under the pointer.
+  const foldsAt = `${r.key}:${folds}`;
+  const [folded, setFolded] = useState({ at: null });
+  if (folded.at !== foldsAt) {
+    setFolded({ at: foldsAt, effects: folds && !!effectsSaid, consequence: folds && !!answers?.consequence && answers.hidden != null });
+  }
   // Link evidence… (step 3's Evidence): the evidence picker alone, in a small dialog.
   // {at}: a combination's member's own evidence (its index), or the decision's (at null).
   const [linkingEvidence, setLinkingEvidence] = useState(null);
+  const [toolsAt, setToolsAt] = useState(0); // a task's tools changed in one of the two places that hold them
   useEffect(() => setLinkingEvidence(null), [r.key]);
   // A failure mode's Rationale row (Derryn, 9 Nov 2026): its first line "Based on:" the
   // evidence as citations (the linked model, analysis, report or function notes, with Link… /
@@ -701,6 +755,22 @@ export function Details({
   // is a task card, or the task form while it has none: RcmModeTasks).
   const ownBlock = r.type === "mode" && !readOnly && d?.outcome === "rtf" && COLUMN.task.can(r)
     ? field("What's done on failure", "task", { area: true, optional: true, labelHidden: true, placeholder: "Corrective action on failure" }) : null;
+  // Evidence that contradicts the decision says why under the title, beside its chip; the rest of what it's
+  // based on is at the foot, with the rationale.
+  const against = r.type === "mode" && d?.status === "contradicted" ? d.summary || d.reason : null;
+  const rationale = r.type === "mode" && cmms && (
+    <section className="rw-sg rw-rationale" aria-label="Rationale">
+      <StepLabel>Rationale</StepLabel>
+      <div className="rw-sc">
+        <RcmNotes key={`${r.key}:notes`} r={r} readOnly={readOnly} bare lead={basedOn}
+                  onSave={(value) => keep("notes", onCommit(r, "notes", value))} />
+      </div>
+    </section>
+  );
+  const effectsField = r.type === "mode" && field("Failure effects", "effects", { area: true, labelHidden: true, placeholder: "What's seen, what stops, what it costs" });
+  // The folded step 2's answer: "Evident · Operational".
+  const consequenceSaid = r.type === "mode" ? [EVIDENT_LABEL[hiddenValue], CATEGORY_LABEL[answers.consequence]].filter(Boolean).join(" · ") : "";
+  const responses = r.type === "mode" && <ModeResponseLinks key={`${r.key}:resp`} modeId={r.ref.id} positionId={r.ref.position_id} noted={foundNote(r.ref.decision)} />;
   // The FME(C)A's two groups on a failure mode (FmeaPanels.jsx): each field
   // kept as you go, as the others are; the RPN and action priority previewed
   // from the scores as they're typed.
@@ -713,10 +783,12 @@ export function Details({
     </>
   );
   // The footer: the add where there's no list (left); the one destructive action last, in
-  // outline. Each button acts on its first click only: a double-click opens one dialog.
-  const footer = !readOnly && ((isTask && modeRow && ops?.removeTask) || (level.child && !insideList) || EDITABLE.has(r.type)) && (
+  // outline. Each button acts on its first click only: a double-click opens one dialog. On a phone
+  // Delete is in the ⋯ alone: fixed under the fields, it was what a thumb met first.
+  const deletes = EDITABLE.has(r.type) && !phone;
+  const footer = !readOnly && ((isTask && modeRow && ops?.removeTask) || (level.child && !insideList) || deletes) && (
     <PanelFooter danger={isTask && modeRow && ops?.removeTask ? { label: removeTaskLabel, onClick: removeTask }
-      : EDITABLE.has(r.type) ? { label: deleteLabel, onClick: () => onDelete(r) } : null}>
+      : deletes ? { label: deleteLabel, onClick: () => onDelete(r) } : null}>
       {/* The add lives at the end of its list (above); here only where there's no list. */}
       {level.child && !insideList && (
         <button type="button" className="secondary sm" onClick={(e) => { if (e.detail < 2) onAdd(r); }}>
@@ -742,7 +814,8 @@ export function Details({
              {chips.map((c) => <Chip key={c.text} tone={c.tone} title={c.title}>{c.text}</Chip>)}
              {d?.status && shownStatus(d.status) && <RcmStatusBadge status={d.status} kind={d.evidence_kind} />}
              <SavedMark saved={saved.name} />
-           </> : null}>
+           </> : null}
+           answer={against}>
       {((r.type === "mode" && (r.ref.advice || ops)) || (cmms && hasNotesField(r) && r.type !== "mode")) && <Panel.Section className="rw-lead">
         {/* The note the guide promises on a decision the rules wouldn't make now (and a hidden
             mode's missing category): kept as saved, with what to look at. */}
@@ -793,19 +866,27 @@ export function Details({
         {/* A failure mode on the RCM tab: its three steps as one grid, "step | choice", a row
             per question (Derryn, 9 Nov 2026). Each step is still a region of its own. */}
         {r.type === "mode" && !fmea?.on && (
-          <section className="rw-sg rw-steps-first" aria-label="Failure effects">
-            <StepLabel n={1} saved={saved.effects}>Failure effects</StepLabel>
-            <div className="rw-sc">
-              {field("Failure effects", "effects", { area: true, labelHidden: true, placeholder: "What's seen, what stops, what it costs" })}
-            </div>
-          </section>
+          folded.effects ? stepFold("effects", 1, "Failure effects", effectsSaid, effectsField, saved.effects) : (
+            <section className="rw-sg rw-steps-first" aria-label="Failure effects">
+              <StepLabel n={1} saved={saved.effects}>Failure effects</StepLabel>
+              <div className="rw-sc">{effectsField}</div>
+            </section>
+          )
         )}
+        {/* Under the consequence, what's done if it fails (and when it's found), read-only: edited on
+            the Maintenance tab. It stays on show with the step folded. */}
         {r.type === "mode" && !fmea?.on && (
-          <section className="rw-sg" aria-label="Failure consequences">
-            {consequenceRows}
-            {/* What's done if it fails (and when it's found), read-only: edited on the Maintenance tab. */}
-            {ops && r.ref.id && <ModeResponseLinks key={`${r.key}:resp`} modeId={r.ref.id} positionId={r.ref.position_id} noted={foundNote(r.ref.decision)} />}
-          </section>
+          folded.consequence ? (
+            <>
+              {stepFold("consequence", 2, "Consequence", consequenceSaid, <div className="rw-sg rw-steps-first">{consequenceRows}</div>, 0, "Failure consequences")}
+              {ops && r.ref.id && <div className="rw-sg">{responses}</div>}
+            </>
+          ) : (
+            <section className="rw-sg" aria-label="Failure consequences">
+              {consequenceRows}
+              {ops && r.ref.id && responses}
+            </section>
+          )
         )}
         {(r.type === "mode" || isTask) && linkingEvidence && (isTask ? modeRow?.ref.decision : d) && (
           <EvidenceDialog r={isTask ? modeRow : r} at={linkingEvidence.at} options={options} workings={workings} ops={ops}
@@ -813,27 +894,20 @@ export function Details({
                           onDone={() => { setLinkingEvidence(null); said("Saved the evidence."); }} />
         )}
         {r.type === "mode" && cmms && (
-          <section className={"rw-sgwrap" + (fmea?.on ? " rw-steps-first" : "")} aria-label="Proactive task or default action">
+          <section ref={steps} className={"rw-sgwrap" + (fmea?.on ? " rw-steps-first" : "")} aria-label="Proactive task or default action">
             <RcmModeTasks key={`${r.key}:tasks`} r={r} ops={ops} readOnly={readOnly} addStart={startOf("task")} onSaid={said}
-                          options={options} own={ownBlock} onPick={onSelect ? (k) => onSelect(k) : null}
+                          options={options} own={ownBlock} onBegin={setBegun} onPick={onSelect ? (k) => onSelect(k) : null}
                           n={fmea?.on ? null : 3} />
           </section>
         )}
         {/* The foot of a failure mode's grid: its rationale, based on its evidence (Derryn,
             9 Nov 2026), in place of the notes over the steps and the separate Evidence row. */}
-        {r.type === "mode" && cmms && (
-          <section className="rw-sg rw-rationale" aria-label="Rationale">
-            <StepLabel>Rationale</StepLabel>
-            <div className="rw-sc">
-              <RcmNotes key={`${r.key}:notes`} r={r} readOnly={readOnly} bare lead={basedOn}
-                        onSave={(value) => keep("notes", onCommit(r, "notes", value))} />
-            </div>
-          </section>
-        )}
+        {rationale}
         {/* A task (the tree's fifth level): what it is and how often, what's done when its check
             finds it, its instructions, then its evidence, the failure modes it serves and what doing
             it needs (its LSA record, changed on the LSA tab). */}
-        {isTask && modeRow && <RcmTaskSections key={`${r.key}:task`} r={r} mode={modeRow} ops={ops} readOnly={readOnly} onSaid={said} basis={taskBasis} />}
+        {isTask && modeRow && <RcmTaskSections key={`${r.key}:task`} r={r} mode={modeRow} ops={ops} readOnly={readOnly} onSaid={said} basis={taskBasis} rows={whole.rows}
+                                                 toolsAt={toolsAt} onTools={() => setToolsAt((n) => n + 1)} />}
         {isTask && (
           <section className="rw-sg rw-serves" aria-label="Serves">
             <StepLabel>Serves</StepLabel>
@@ -868,7 +942,9 @@ export function Details({
             </div>
           </section>
         )}
-        {isTask && <TaskLogistics taskId={r.ref.task_id} positionId={r.ref.task?.position_id || r.ref.position_id} />}
+        {isTask && <RcmTaskNeeds key={r.ref.task_id} taskId={r.ref.task_id} positionId={r.ref.task?.position_id || r.ref.position_id}
+                                 ops={ops} readOnly={readOnly} onLost={(why) => onSaid?.(`Cost and needs not saved: ${why}`, "error")} dirtyRef={dirtyRef}
+                                 toolsAt={toolsAt} onSaved={() => setToolsAt((n) => n + 1)} />}
         {/* 3. The quieter things, last. */}
         {/* Which standard a failure breaches is where it sits in the tree (moved by drag or Move
             to…); said here only when the way up doesn't show it (a pinned branch, say). */}
@@ -989,7 +1065,7 @@ function InsideList({ r, kids, ops, readOnly, addLabel, addStart, status = null,
           {add.open && (
             <InlineAddRow add={add} as="li" className="rw-knew" lead={<LevelIcon type={kind} />}
                           label={failures ? "New functional failure" : "New failure mode"}
-                          placeholder={failures ? (r.type === "std" ? "e.g. pH above 7.8" : "e.g. No flow at all") : "e.g. Impeller worn"} />
+                          placeholder={failures ? (r.type === "std" ? "e.g. pH above 7.8" : "e.g. No flow at all") : "e.g. Fan belt worn"} />
           )}
         </ul>
       )}
@@ -1115,28 +1191,11 @@ function LimitGroup({ r, readOnly, onComparator, onField, failed, saved }) {
 // into "…" when they don't fit (the whole path in its tooltip; a click on it
 // shows them all, wrapped).
 function Crumbs({ up, onSelect }) {
-  const box = useRef(null);
-  const [skip, setSkip] = useState(0);
   const [all, setAll] = useState(false);
   const path = up.map((a) => nameOf(a) || LEVEL_OF[a.type].label).join(" › ");
   const key = up.map((a) => a.key).join("/");
-  useEffect(() => { setSkip(0); setAll(false); }, [key]);
-  // Fold one more each pass until it fits (or only the nearest is left).
-  useLayoutEffect(() => {
-    const el = box.current;
-    if (el && !all && el.scrollWidth > el.clientWidth + 1 && skip < up.length - 1) setSkip(skip + 1);
-  }, [skip, all, up.length, key]);
-  // A new width: start again from the whole path.
-  useEffect(() => {
-    const el = box.current;
-    if (!el || typeof ResizeObserver !== "function") return undefined;
-    let w = el.clientWidth;
-    const ro = new ResizeObserver(() => {
-      if (el.clientWidth !== w) { w = el.clientWidth; setSkip(0); }
-    });
-    ro.observe(el);
-    return () => ro.disconnect();
-  }, []);
+  useEffect(() => setAll(false), [key]);
+  const { ref: box, skip } = useFoldedCrumbs(key, up.length, all);
   const shown = all ? up : up.slice(skip);
   return (
     <Breadcrumbs ref={box} label="Inside" title={path} fit={all ? "wrap" : "fold"}
@@ -1221,7 +1280,7 @@ function EvidenceDialog({ r, at = null, options, workings, ops, onClose, onDone 
     const evidence = evidenceBody(value);
     try {
       await ops.decide(r, { consequence: r.ref.consequence || null,
-        decision: member ? decisionWithMemberEvidence(d, at, evidence) : decisionBody(d, { evidence }) });
+        decision: member ? decisionWithMemberEvidence(d, at, evidence) : decisionBody(d, { evidence }) }, { noted: true }); // chosen here, in sight of the one before
     } catch (e) {
       throw new Error(saveErrorText(e, { offline: navigator.onLine === false }));
     }
@@ -1233,61 +1292,5 @@ function EvidenceDialog({ r, at = null, options, workings, ops, onClose, onDone 
       <EvidencePicker expectedType={expected} analysisKind={analysisKind} value={value} onChange={setValue} workings={workings}
                       positionId={r.ref.position_id || null} modeId={r.ref.id || null} />
     </FormModal>
-  );
-}
-
-// A task's cost and what it needs, in its details (Derryn, 23 Nov 2026: "Logistics and Cost must
-// also be in the Maintenance task panel: the same data and the same component"): its Cost, Labour
-// and Parts as the Maintenance tab's task panel has them (TaskExtras), read here, each with the way
-// to change it there (?msec=), then the rest of what it needs in a line.
-function TaskLogistics({ taskId, positionId }) {
-  // On a product's page the link stays there (its design's LSA); elsewhere the Explorer's.
-  const location = useLocation();
-  const [state, setState] = useState({ id: null, data: null, error: null });
-  const [open, setOpen] = useState({});
-  useEffect(() => {
-    let on = true;
-    getTaskLsa(taskId).then((data) => { if (on) setState({ id: taskId, data, error: null }); },
-      (e) => { if (on) setState({ id: taskId, data: null, error: e.message || "It didn't load." }); });
-    return () => { on = false; };
-  }, [taskId]);
-  const here = state.id === taskId;
-  const task = here ? state.data?.task || null : null;
-  const res = task?.resources || {};
-  const go = (section) => explorerHere(location.pathname, location.search, { sel: positionId, tab: "maintenance", mtask: taskId,
-    ...(section === "needs" ? { needs: "1" } : section ? { msec: section } : {}) });
-  const change = (section, words) => <Link className="rim-quietgo" to={go(section)}>{words} in Maintenance ›</Link>;
-  const lsaCost = task?.cost?.lsa?.amount;
-  const costSum = costWords(task?.cost?.typed) || (lsaCost != null ? `${money(lsaCost)} each time, from its LSA` : "");
-  const method = String(res.method || "").split("\n").map((l) => l.trim()).find(Boolean) || "";
-  const tools = (res.tools || []).length;
-  const rest = [tools ? n(tools, "tool") : null, (res.consumables || []).length ? n(res.consumables.length, "consumable") : null,
-    method ? `Method: ${method}` : null].filter(Boolean);
-  return (
-    <section className="rw-sg rw-logistics" aria-label="Cost and needs">
-      <StepLabel>Cost and needs</StepLabel>
-      <div className="rw-sc rim-tcell">
-        {!here ? <Loading inline as="p" label="Reading…" /> : state.error ? <p className="text-muted sm wrap-anywhere m-0">Couldn&apos;t read it: {state.error}</p> : (
-          <>
-            <TaskExtras open={open} onToggle={(k, o) => setOpen((x) => ({ ...x, [k]: o }))} items={[
-              { key: "cost", title: "Cost", summary: costSum, body: (
-                <p className="text-muted sm rim-tline wrap-anywhere">
-                  {task.cost?.amount != null ? `${money(task.cost.amount)} each time. ` : ""}{costWhere(task.cost)} {change("cost", "Change")}
-                </p>
-              ) },
-              { key: "labour", title: "Labour", summary: labourWords(res.labour), body: (
-                <p className="text-muted sm rim-tline wrap-anywhere">{labourWords(res.labour) || "None set yet."} {change("labour", labourWords(res.labour) ? "Change" : "Add")}</p>
-              ) },
-              { key: "parts", title: "Parts", summary: partWords(res.spares), body: (
-                <p className="text-muted sm rim-tline wrap-anywhere">{partWords(res.spares) || "None set yet."} {change("parts", partWords(res.spares) ? "Change" : "Add")}</p>
-              ) },
-              { key: "needs", title: "Tools and method", summary: rest.join(" · "), body: (
-                <p className="text-muted sm rim-tline wrap-anywhere">{rest.length ? rest.join(" · ") : "None set yet."} {change("needs", rest.length ? "Change" : "Add")}</p>
-              ) },
-            ]} />
-          </>
-        )}
-      </div>
-    </section>
   );
 }

@@ -14,6 +14,7 @@ import "../components/Datasets.css";
 import { StorageCapNotice } from "../components/StorageCap.jsx";
 import { useAskText, useConfirm } from "../components/ConfirmProvider.jsx";
 import { changedText, deleteOrRemoveConfirm, renamePrompt } from "../confirm.js";
+import { keptInIssues } from "../issuesHolding.js";
 import { formatCount } from "../format.js";
 import { unitsNamed } from "../components/unitText.js";
 import Button from "../components/ui/Button.jsx";
@@ -82,7 +83,7 @@ export default function DatasetsHome() {
   const confirm = useConfirm();
   const askText = useAskText();
   const onDelete = async (d) => {
-    if (!(await confirm(deleteOrRemoveConfirm(d, "dataset", { name: itemName(d) })))) return;
+    if (!(await confirm(deleteOrRemoveConfirm(d, "dataset", { name: itemName(d), also: keptInIssues("datasets", d.id) })))) return;
     try {
       await deleteDataset(d.id);
       refresh();
@@ -123,7 +124,7 @@ export default function DatasetsHome() {
           </p>
         </Callout>
       )}
-      <StorageCapNotice kind="datasets" one="saved dataset" many="saved datasets" refreshKey={datasets} />
+      <StorageCapNotice kind="datasets" one="saved dataset" many="saved datasets" rows={datasets} />
 
       <SectionList
         loadError={loadError}

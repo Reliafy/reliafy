@@ -159,7 +159,7 @@ function RoleCard({ card, recent, attention, maintenance, rcm, has, failedParts,
       return (
         <HomeList id={id} title="Your fleets" all={{ to: "/forecasts", label: "Forecasts" }}
                   rows={first(fleetRows(attention, recent))} failed={listFailed}
-                  empty={<>No fleets of your own yet. <Link to="/forecasts?new=1">Forecast one</Link>.</>} />
+                  empty={<>No fleet forecasts of your own yet. <Link to="/forecasts?new=1">Forecast one</Link>.</>} />
       );
     case "due": {
       if (!has.maintenance) return null;
@@ -334,6 +334,12 @@ export default function HomePage() {
   const forYou = attention.filter((r) => r.mine);
   const needs = attention.filter((r) => !r.mine && !cardShows(r));
   const rest = otherRecent(cards, recent);
+  const recentWork = rest.length > 0 && (
+    <HomeList id="home-recent" title={rest.length < recent.length ? "Other recent work" : "Recent"}
+              rows={rest.slice(0, RECENT_ROWS)}
+              failed={cardFailed("recent", failedParts) ? { text: "Couldn't load all of your work.", onRetry: retry } : null}
+              note="Your work, most recently opened or edited first" />
+  );
 
   return (
     <div className="app home">
@@ -356,6 +362,9 @@ export default function HomePage() {
       ) : (
         <>
           {forYou.length > 0 && <HomeList id="home-for-you" title="Waiting for you" rows={forYou} />}
+
+          {/* A few things saved already: they come before the ways to start another. */}
+          {place === "large" && ownCount > 0 && recentWork}
 
           {place === "large" && (firstRun === null
             ? <div className="wc-card home-start-wait"><Loading label="Loading the ways to start…" /></div>
@@ -401,12 +410,7 @@ export default function HomePage() {
             {attentionIn && late && <p className="home-note home-late">{late}</p>}
           </HomeList>
 
-          {rest.length > 0 && (
-            <HomeList id="home-recent" title={rest.length < recent.length ? "Other recent work" : "Recent"}
-                      rows={rest.slice(0, RECENT_ROWS)}
-                      failed={cardFailed("recent", failedParts) ? { text: "Couldn't load all of your work.", onRetry: retry } : null}
-                      note="Your work, most recently opened or edited first" />
-          )}
+          {place !== "large" && recentWork}
 
           {place === "last" && <StartHereCompact sampleModelId={sampleModelId} />}
         </>

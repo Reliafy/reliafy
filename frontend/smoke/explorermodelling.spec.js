@@ -157,7 +157,7 @@ test("update a baseline with a position's one failure, and save it as the positi
   await choose(dialog.getByRole("combobox", { name: "Prior model" }), { label: /Bearing life — Weibull/ });
   // A fit with a prior runs on SurPyval's grid: on a shared CI runner it can still be
   // "Calculating…" after an expect's 10 s (release PR #884), so wait for the answer as saveFit does.
-  await expect(dialog.getByRole("status")).toContainText("90% one-sided credible)", { timeout: 60_000 }); // B-life bounds are one-sided (#818)
+  await expect(dialog.locator(".fit2-numbers tr", { hasText: "B10 life" }).locator("td").nth(1)).toContainText("90% one-sided", { timeout: 60_000 }); // B-life bounds are one-sided (#818)
   await expect(dialog.locator(".js-plotly-plot")).toBeVisible();
   await expect(dialog.getByRole("checkbox")).toHaveCount(2);
   await saveFit(page, dialog, pump.id);
@@ -399,6 +399,8 @@ test("an RBD row opens in the table area: reload, edit and save, unsaved changes
   const addBlock = async () => {
     await pane.getByRole("button", { name: "Add block" }).click();
     await pane.locator(".ovm-item").and(page.getByRole("button", { name: "Component", exact: true })).click();
+    // Its own dialog opens: left empty here.
+    await page.getByRole("dialog").getByRole("button", { name: "Cancel" }).click();
   };
   // An edit saves itself (autosave), so × closes without asking.
   await addBlock();
@@ -546,7 +548,7 @@ test("a Bayesian update from numbers I know, on a position whose class has no mo
   await choose(dialog.getByLabel("Unit"), "years");
   // A fit with a prior runs on SurPyval's grid: on a shared CI runner it can still be
   // "Calculating…" after an expect's 10 s (release PR #884), so wait for the answer as saveFit does.
-  await expect(dialog.getByRole("status")).toContainText("90% one-sided credible)", { timeout: 60_000 }); // B-life bounds are one-sided (#818)
+  await expect(dialog.locator(".fit2-numbers tr", { hasText: "B10 life" }).locator("td").nth(1)).toContainText("90% one-sided", { timeout: 60_000 }); // B-life bounds are one-sided (#818)
   await expect(dialog.getByRole("status")).toContainText("1 failure at");
   await expect(dialog.locator(".js-plotly-plot")).toBeVisible();
   await expect(dialog.getByRole("checkbox")).toHaveCount(2);
@@ -632,6 +634,36 @@ test("Add a life model… from the Summary opens the parameters form beside the 
   }
 });
 
+// A life already in Models goes on from the same place, not only from the row's ⋯ menu; with nothing on the
+// position its Spares forecast says a life is what's missing, and leads here.
+test("Add a life model… takes a saved model, from an empty Spares forecast's own link", async ({ page, request, problems }) => {
+  const tag = `v${Date.now()}`;
+  const cart = await postOk(request, `${M}/positions`, { name: `Cart ${tag}` });
+  const tyre = await postOk(request, `${M}/positions`, { name: `Tyre ${tag}`, parent_id: cart.id });
+  await postOk(request, "/api/models/from-params", { name: `Tyre life ${tag}`, distribution: "weibull", params: [3010, 2.2], unit: "hours" });
+  for (const width of [1440, 400]) {
+    await page.setViewportSize({ width, height: 900 });
+    await open(page, `/forecasts/spares?from=position:${tyre.id}&root=${cart.id}`);
+    const hold = page.locator(".ft-hold");
+    if (width > 720) {
+      await expect(hold).toContainText(`Tyre ${tag} has no life model on it or on anything inside it`, { timeout: 30_000 });
+      await hold.getByRole("link", { name: "Add a life model" }).click();
+      await page.getByRole("button", { name: "Add a life model…" }).first().click();
+      const form = page.locator(".ml-add-life");
+      await form.getByRole("radio", { name: "Saved model" }).click();
+      await expect(form.getByRole("button", { name: "Attach" })).toBeDisabled();
+      await form.getByRole("radio", { name: new RegExp(`Tyre life ${tag}`) }).click();
+      await form.getByRole("button", { name: "Attach" }).click();
+      await expect(page.getByText(`Attached Tyre life ${tag} to Tyre ${tag}.`).first()).toBeVisible();
+    } else {
+      // With the life on it, an item is what's missing.
+      await expect(hold).toContainText("has a life model and no item fitted", { timeout: 30_000 });
+    }
+    expect(await sideways(page)).toBeLessThanOrEqual(width);
+    await expectHealthy(page, problems, { label: "a saved life" });
+  }
+});
+
 // On a phone the tree is the screen, with no empty state beside it (#1012): the picked position with
 // no model of its own has Add a life model… on its row, opening the same form.
 test("Add a life model… on a phone: on the picked position's row in the Models tab", async ({ page, request, problems }) => {
@@ -647,6 +679,9 @@ test("Add a life model… on a phone: on the picked position's row in the Models
   await expect(form.getByLabel(/^Scale η/)).toBeVisible();
   await expect(form.getByLabel("Shape β")).toBeVisible();
   await expect(form.getByLabel("Name")).toHaveValue(`Phone life ${tag}`);
+  // A sheet over the page, not a column of it under the shade: it can be pressed.
+  await form.getByRole("radio", { name: "Saved model" }).click();
+  await expect(form.getByLabel("Kind of model")).toBeVisible();
   expect(await sideways(page)).toBeLessThanOrEqual(400);
   await expectHealthy(page, problems, { label: "Add a life model on a phone" });
 });
@@ -715,7 +750,7 @@ test("Fit a life model… through each Data choice on a class of two positions",
   await expect(dialog).toContainText(`2 positions of ${klass}: 5 failures, 2 suspensions`);
   await expect(dialog.getByRole("status")).toContainText("5 failures and 2 suspensions in the class");
   await choose(dialog.getByRole("combobox", { name: "Data" }), "both");
-  await expect(dialog.getByRole("status")).toContainText("counted as half of its evidence");
+  await expect(dialog.locator(".fit2-how")).toContainText("counted as half of its evidence");
   await expect(dialog.locator(".fit2-numbers thead")).toContainText("90% credible interval");
   await expect(dialog.locator(".js-plotly-plot")).toBeVisible();
   await saveFit(page, dialog, b.id);
@@ -778,7 +813,7 @@ test("the fit beside the tree at 1280 px stacks its two parts, neither over the 
   // The tallest the inputs get: a prior, typed as ranges.
   await dialog.getByRole("radio", { name: "With a prior" }).click();
   await choose(dialog.getByRole("combobox", { name: "Prior", exact: true }), "around");
-  await expect(dialog.getByRole("group", { name: "Around a value, between two bounds" })).toBeVisible();
+  await expect(dialog.getByRole("group", { name: "Numbers, each with its own range or spread" })).toBeVisible();
   const save = dialog.getByRole("button", { name: "Save as this position's model" });
   const parts = () => dialog.evaluate((el) => {
     const box = (sel) => { const e = el.querySelector(sel); const r = e.getBoundingClientRect(); return { top: r.top, bottom: r.bottom, left: r.left, spills: e.scrollHeight - e.clientHeight }; };
@@ -858,14 +893,14 @@ test("Fit a life model… with a prior around a value, between two bounds", asyn
   await dialog.getByRole("radio", { name: "With a prior" }).click();
   await choose(dialog.getByRole("combobox", { name: "Prior", exact: true }), "around");
   await expect(dialog.getByRole("radiogroup", { name: "How much to trust the prior" })).toHaveCount(0);
-  const rows = dialog.getByRole("group", { name: "Around a value, between two bounds" });
+  const rows = dialog.getByRole("group", { name: "Numbers, each with its own range or spread" });
   await rows.getByLabel("Characteristic life (alpha) about").fill("400");
   await rows.getByLabel("Characteristic life (alpha) between").fill("300");
   await rows.getByLabel("Characteristic life (alpha) and").fill("600");
   await rows.getByLabel("Shape (beta) between").fill("1.5");
   await rows.getByLabel("Shape (beta) and").fill("4");
   await choose(rows.getByLabel("Unit"), "days");
-  await expect(dialog.getByRole("status")).toContainText("(as stated)");
+  await expect(dialog.getByRole("status")).toContainText("1 failure at 350 days, 1 unit still running");
   await expect(dialog.locator(".fit2-how")).toContainText("alpha about 400, 90% between 267 and 600 (widened from 300–600 to keep 400 in the middle); beta 90% between 1.5 and 4");
   // A bound the wrong way round is refused in words, before asking.
   await rows.getByLabel("Shape (beta) and").fill("1");

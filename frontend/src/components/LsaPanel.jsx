@@ -33,6 +33,7 @@ import {
 import { addedNote, leftOffText } from "../packageLimits.js";
 import { missedText } from "../visitLate.js";
 import { everyText } from "../rcmWorksheet.js";
+import { costCellText } from "../taskCosts.js";
 import { saveText } from "../sparesPlan.js";
 import { exportFilename } from "../rcmImport.js";
 import LsaTask from "./LsaTask.jsx";
@@ -351,7 +352,7 @@ export function AddPackageDialog({ scope, where, tasks = [], onClose, onDone, Fr
       <CountsFrom value={countsOfTiming(timing)} onChange={(v) => setTiming(timingOfCounts(v))}
                   example={problem ? "" : countsExample({ value: countsOfTiming(timing), every: step.every, unit: step.unit, today, planned: dates.dates })} />
       <div className="pk-dialog-row">
-        <Field label="Trade (optional)" text={trade}><TextInput value={trade} maxLength={200} onChange={(e) => setTrade(e.target.value)} placeholder="e.g. Fitter" /></Field>
+        <Field label="Trade (optional)" text={trade}><TextInput value={trade} maxLength={200} onChange={(e) => setTrade(e.target.value)} placeholder="e.g. Welder" /></Field>
         <Field label="On time up to">
           <QuantityInput label="On time up to" min="0" step="1" inputMode="numeric" value={tolerance} onChange={setTolerance} suffix="days after" chars={4} />
         </Field>
@@ -702,10 +703,9 @@ function TaskCell({ t, col, onPackage, onTask, maint = false }) {
   if (col === "cost") {
     const c = t.cost;
     if (c?.amount == null) return <span className="rw-blank" title={costWhere(c)}>Not set</span>;
-    const partial = c.source === "lsa" && !c.lsa?.complete;
     return (
       <span className="rw-txt pk-num" title={`${money(c.amount)} each time. ${costWhere(c)}`}>
-        {money(c.amount)}{partial ? <span className="rw-sum text-muted xs" aria-label="partial"> *</span> : null}
+        {costCellText(c, money)}
       </span>
     );
   }

@@ -7,6 +7,9 @@ holds no results of its own: the public page renders each section through
 the item's normal public view, live, so a report always shows the items as
 they are now.
 
+What was sent stays the same only in an issue of the report, a numbered copy
+that never changes (:mod:`backend.services.report_issues`).
+
 Publishing reuses the public share links unchanged (``public_links``): a
 report is one more linkable collection, so it gets the same owner-only
 creation, expiry, passphrase, revocation and noindex as any other share.
@@ -35,6 +38,8 @@ from datetime import datetime, timezone
 
 from backend.config import SAMPLE_OWNER
 from backend.services import access
+from backend.services import public_links
+from backend.services import rbd_one_shot
 from backend.services import samples as samples_service
 from backend.clock import utc_now as _now
 from backend.numbers import finite_or_none
@@ -183,16 +188,29 @@ def update(db, owner: str, report_id: str, body: dict) -> dict | None:
 
 
 def delete(db, owner: str, report_id: str) -> bool:
-    """Delete a report and every public link to it (they'd show nothing)."""
+    """Delete a report, its issues, and every public link to any of them (they'd show nothing)."""
+    from backend.services import report_issues
+
     result = db[COLLECTION].delete_one({"_id": report_id, "owner_id": owner})
     if not result.deleted_count:
         return False
     db.public_links.delete_many({"collection": COLLECTION, "artifact_id": report_id})
+    report_issues.delete_for_report(db, owner, report_id)
     return True
 
 
 def list_reports(db, owner: str) -> list[dict]:
     return list(db[COLLECTION].find({"owner_id": owner}).sort("updated_at", -1))
+
+
+def shown_on(db, collection: str, doc: dict) -> dict:
+    """Where an item can be read by somebody it was sent to: ``{"links"}``, its own live public links, and
+    ``{"reports"}``, the reports holding it (a diagram's section with a time of its own left out: it doesn't
+    follow the diagram's)."""
+    owner, item = doc["owner_id"], doc["_id"]
+    held = [r for r in list_reports(db, owner) if any(
+        s["collection"] == collection and s["artifact_id"] == item and not s.get("at") for s in r.get("sections") or [])]
+    return {"links": len(public_links.list_links(db, owner, collection, item)), "reports": len(held)}
 
 
 def _names(db, sections: list[dict]) -> dict:
@@ -237,6 +255,18 @@ def public(db, doc: dict) -> dict:
     }
 
 
+# What says whether a diagram's figures change with time (rbd_one_shot.same_at_any_time).
+_TIME_KEYS = ("id", "type", "data.repeat_of", "data.model.kind", "data.model.demand_rate", "data.model.demands")
+
+
+def _any_time(graph: dict) -> bool:
+    """One-shot blocks alone: the diagram has one figure, whatever the time, so none is asked for."""
+    try:
+        return rbd_one_shot.same_at_any_time(graph)
+    except rbd_one_shot.OneShotError:
+        return False
+
+
 def pickable_items(db, owner: str, hidden: set | None = None) -> list[dict]:
     """Everything that could go in a report of the workspace ``owner``: its
     own items (newest first) and then the samples the user hasn't hidden.
@@ -249,7 +279,7 @@ def pickable_items(db, owner: str, hidden: set | None = None) -> list[dict]:
             {"owner_id": {"$in": [owner, SAMPLE_OWNER]}},
             {"name": 1, "kind": 1, "owner_id": 1, "updated_at": 1, "created_at": 1,
              **({"graph.unit": 1, "graph.repairable": 1, "graph.network": 1, "graph.tab_settings.network": 1,
-                 "calc": 1} if coll == "rbds" else {})},
+                 "calc": 1, **{f"graph.nodes.{k}": 1 for k in _TIME_KEYS}} if coll == "rbds" else {})},
         )
         for doc in cursor:
             sample = samples_service.is_sample(doc.get("owner_id"))
@@ -268,7 +298,8 @@ def pickable_items(db, owner: str, hidden: set | None = None) -> list[dict]:
                 # What the composer asks a time for: the diagram's unit, and the time it's read at if none is set.
                 graph = doc.get("graph") or {}
                 row["reads_at"] = {"unit": graph.get("unit") or "", "t": saved_calc(doc)["evaluate_at"],
-                                   **({"network": True} if graph.get("network") else {})}
+                                   **({"network": True} if graph.get("network") else {}),
+                                   **({"any_time": True} if _any_time(graph) else {})}
             (samples if sample else own).append(row)
     own.sort(key=lambda r: str(r["updated_at"] or ""), reverse=True)
     return own + samples

@@ -19,7 +19,7 @@ export function endOptions(report) {
 
 // What stands in the way of closing it, a line each: the server's reasons (its check stays on the list until one
 // says it worked, whatever else is finished), else our own. [] when nothing does.
-export function stillOpen(report) {
+export function inTheWay(report) {
   const given = report?.can?.reasons;
   if (!report || report.can?.close) return [];
   return Array.isArray(given) && given.length ? given : [closeBlock(report)].filter(Boolean);
@@ -27,7 +27,7 @@ export function stillOpen(report) {
 
 // The same in a few words, for the card's heading while it's folded: "Still open: 2 actions and the check".
 export function closeSummary(report) {
-  if (!report || report.can?.close || !stillOpen(report).length) return "Ready to close";
+  if (!report || report.can?.close || !inTheWay(report).length) return "Ready to close";
   const n = (report.actions || []).filter((a) => a.status === "open").length;
   const parts = [
     n > 0 && `${formatCount(n)} ${n === 1 ? "action" : "actions"}`,

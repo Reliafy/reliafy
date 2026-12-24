@@ -1,12 +1,13 @@
 /* The interval calculator on an RCM task card, and a saved calculation (IntervalCalculator.jsx, IntervalAnalysisResult.jsx). */
 .ivc-dialog { width: min(640px, calc(100vw - 32px)); }
 .ivc-what { margin: 0 0 var(--space-3); }
-.ivc-row { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: var(--space-2); }
+/* Side by side where they fit, whatever the panel's width. */
+.ivc-fields { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 11rem), 1fr)); gap: var(--space-3); align-items: start; }
 .ivc-model { margin: 0; }
-.ivc-go { display: flex; justify-content: flex-start; }
-.ivc-result { margin-top: var(--space-3); }
-.ivc-answer { margin: 0 0 var(--space-2); font-weight: 600; }
-.ivc-facts { display: grid; grid-template-columns: max-content 1fr; gap: var(--space-1) var(--space-3); margin: 0; font-size: var(--fs-13); line-height: var(--lh-13); }
+.ivc-answer { margin: 0 0 var(--space-2); font-weight: 600; flex: 1 1 14rem; min-width: 0; }
+.cluster > .ivc-answer { margin: 0; }
+.cluster > .ivc-facts { flex: 1 1 14rem; min-width: 0; }
+.ivc-facts { display: grid; grid-template-columns: minmax(0, max-content) 1fr; gap: var(--space-1) var(--space-3); margin: 0; font-size: var(--fs-13); line-height: var(--lh-13); }
 .ivc-facts dt { color: var(--text-secondary); }
 .ivc-facts dd { margin: 0; overflow-wrap: anywhere; }
 @media (max-width: 720px) {
@@ -16,8 +17,8 @@
 .ivc-saved .ivc-fact { display: contents; }
 .ivc-costs { margin: var(--space-1) 0 0; }
 
-/* Inline (a task's "Interval based on"): the same calculator in place, no dialog; its actions
-   under it, the one primary last. */
-.ivc-inline { display: flex; flex-direction: column; gap: var(--space-3); padding: var(--space-3); border: 1px solid var(--border-subtle); border-radius: var(--radius-md); min-width: 0; }
+/* Inline (a task's "Interval based on"): the same calculator in place, no dialog and no box of its
+   own (it's in the task's card already), a hairline over it. */
+.ivc-inline { display: flex; flex-direction: column; gap: var(--space-3); padding-top: var(--space-3); border-top: 1px solid var(--border-subtle); min-width: 0; }
 .ivc-inline .ivc-what { margin: 0; }
 .ivc-why { font-size: inherit; }

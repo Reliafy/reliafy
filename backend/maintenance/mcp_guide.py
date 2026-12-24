@@ -180,7 +180,8 @@ much. Leave it out for all of it.
 - maintenance get.operating_plan (id: a position or an item; root: the asset opened) gives its plan or the \
 nearest above it inside root (inherited_from), its own plans past and planned, hours_per_week (the background's \
 ordinary week), days: the next 14 days' runs and hours (real hours in the plan's time zone; where set runs hand \
-over to a rate, the rate fills only the time they leave), and against_actual: over the last 90 days, the hours \
+over to a rate, the rate fills only the time they leave), months: its hours in each of 12 months from this one \
+(this month whole, the days gone included), and against_actual: over the last 90 days, the hours \
 the position's hours counter ran as a share of the plan, with a proposal {utilisation} when they differ. Offer \
 it to the user; never save it unasked. meter: the hours counter its ages and dates by use count on (its own, \
 else the nearest above it: meter.on) with its latest reading, read_on and rate_per_day. An item has no plan of its own: it runs as the position it's fitted to.
@@ -1135,7 +1136,7 @@ position and mode is the same one. A logged one lasts from when it's found until
 work order found and repaired is one, and what fails after a repair is another; two failure modes are two.
 - Photos go on a report like on a work order (maintenance attachments, target_id = the report's id)."""),
     "products": ("Products: design trees, building items from them by serial, and the design roll-up.", """\
-Products: for a user who designs and builds things (a drone, a pump skid) rather than only running a plant.
+Products: for a user who designs and builds things (a packing machine, a gearbox) rather than only running a plant.
 - A product is a design: a top-level position tree (its functional hierarchy: Airframe > Propulsion > Motor 1) \
 flagged as a design, with the catalogue part it is (its bill of materials: topic structure). It's a template: \
 nothing is fitted to a design's positions and no failure is reported there.

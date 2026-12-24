@@ -4,6 +4,7 @@ description: "Availability is the fraction of time a repairable system is up. He
 cta_text: "Reliafy computes steady-state availability for a repairable RBD — give each block a failure and a repair distribution and read the uptime, mean up/down time, and which components drive the downtime."
 cta_label: "Model system availability"
 cta_href: "/reliability-block-diagram-software"
+cta_start: "/systems/b"
 ---
 
 **Availability is the fraction of time a repairable system is doing its job** —

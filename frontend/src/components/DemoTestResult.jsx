@@ -71,7 +71,7 @@ function OcCurve({ result }) {
         is the consumer’s risk; one minus it at the good design is the producer’s risk.
       </p>
       <WhenShown>
-        <Plot data={traces} layout={layout} />
+        <Plot data={traces} layout={layout} download="Demonstration test — chance of passing" />
       </WhenShown>
     </>
   );
@@ -276,7 +276,7 @@ function DemoTestPlan({ result, actions = null, timeNote = null }) {
       </ResultSummary>
       {actions && <div className="rs-actions">{actions}</div>}
 
-      <Plot data={traces} layout={layout} />
+      <Plot data={traces} layout={layout} download={`Demonstration test — ${String(t.value_label).toLowerCase()} by failures allowed`} />
 
       <ResultDetails rows={details}>
         <CardHeader level={3} spaced title="Trade-off" />

@@ -10,7 +10,7 @@ import { SHEETS } from "./dataStepSheets.js";
 import { FAMILY_SHEETS } from "./dataStepFamilySheets.js";
 import { columnFacts, dataStepIssues, mappingFields, startingMapping } from "./lifeData.js";
 import {
-  datasetReading, setOneStream, withItem, emptyReading, fitFromReading, eventsReading, guessReading, lateEntryNote, itemRows, missingFor, notUsedReason, otherLives, readingIssues,
+  datasetReading, setOneStream, spareMode, withItem, emptyReading, fitFromReading, eventsReading, guessReading, lateEntryNote, itemRows, missingFor, notUsedReason, otherLives, readingIssues,
   oneUnitNote, readingNotes, readingParts, readingPayload, readingText, readingWaiting, setRole, toggleZ, withoutColumn, zLine,
   READINGS_MAIN, READINGS_MORE, failedValues, lifeMapping,
 } from "./datasetReading.js";
@@ -433,6 +433,9 @@ test("the status says which of its values counted as failed", () => {
   assert.match(read({}), /\(c\) = failure_mode$/);
   assert.equal(failedValues({ c_map: { a: 0, b: 0, c: 0, d: 0, e: 1 } }), "4 values = failed");
   assert.equal(failedValues({ c_map: { a: 1 } }), "");
+  assert.equal(failedValues({ c_map: { clear: 1, crack: -1 } }), "crack = found failed");
+  assert.equal(failedValues({ c_map: { a: 0, b: -1 } }), "a = failed, b = found failed");
+  assert.equal(failedValues({ c_map: { Failed: 0, b: -1 } }), "b = found failed");
   assert.equal(failedValues({ c_map: { Failed: 0, Running: 1 } }), "");
   assert.equal(failedValues(undefined), "");
 });
@@ -496,7 +499,9 @@ test("one stream's failure modes are read as an item's would be", () => {
   const facts = { test_hours: { dtype: "float64", nUnique: 6 }, failure_mode: { dtype: "str", nUnique: 4, values: { A: 1, B: 1, C: 3, D: 1 } } };
   const r = guessReading(["test_hours", "failure_mode"], facts, 6);
   assert.deepEqual([r.e, r.not_used], ["", ["failure_mode"]]);
+  assert.equal(spareMode(r, facts), "failure_mode"); // so the item, with the tick under it, is in the open
   const one = setOneStream(r, true, facts);
+  assert.equal(spareMode(one, facts), "");
   assert.deepEqual([one.one_stream, one.e, one.not_used], [true, "failure_mode", []]);
   // Taken off again, the column stays where it is on show: nothing is undone behind the reader's back.
   assert.equal(setOneStream(one, false, facts).e, "failure_mode");

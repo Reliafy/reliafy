@@ -21,13 +21,13 @@ import Loading from "./ui/Loading.jsx";
 // Read again when what it counts from changes, the date on show kept until the new one is in.
 //
 // Under it, what the next one counts from (CountsFrom.jsx; `onCounts(value)` saves it), kept as you choose,
-// and the last work order that did it and what it came to. `dates`: a task by the calendar; one by use
-// falls due on its counter, so it has only those two.
+// and the last work order that did it and what it came to. `dates`: a task by the calendar, whose date can
+// be set; one by use falls due on its counter, so its date is only read, once something counts it.
 export default function RcmTaskDue({ task: light, can, busy, onSave, onCounts = null, dates = true }) {
   const [{ view, work }, setView] = useTaskRead(light);
   return (
     <>
-      {dates && <DueLine view={view} light={light} can={can} busy={busy} onSave={onSave} />}
+      <DueLine view={view} light={light} can={can && dates} busy={busy} onSave={onSave} />
       {view?.id && <CountsRow task={view} can={can && !!onCounts} busy={busy}
                               onCounts={(value) => onCounts(value).then((ok) => ok && getTaskLsa(light.id).then(setView, () => {}))} />}
       <LastWork work={work} />

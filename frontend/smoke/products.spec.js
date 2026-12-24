@@ -185,14 +185,17 @@ for (const [width, height] of [[1440, 900], [400, 860]]) {
     await shot(page, `${w}-product-parts`);
     expect(await sideways(page)).toBeLessThanOrEqual(0);
 
-    // The item's own page, from the product's Built items: under Items, with its product.
+    // An item built from it, from the product's Built items: its tree, with its hours and missions, and its own
+    // page (Its details) beside it: under Items, with its product.
     await open(page, `/products/${product.id}?tab=items`);
     await expect(page).not.toHaveURL(/tab=items/);
     if (phone) await page.getByRole("treeitem", { name: NAME }).first().click();
-    await page.getByRole("region", { name: "Built items", exact: true }).getByRole("link", { name: "0007", exact: true }).click();
+    const own = page.getByRole("region", { name: "Built items", exact: true }).getByRole("row", { name: /0007/ });
+    await expect(own.getByRole("link", { name: "0007", exact: true })).toHaveAttribute("href", /\/asset-register\/explorer\?arrange=positions&root=/);
+    await own.getByRole("link", { name: "Its details" }).click();
     await expect(page).toHaveURL(/\/asset-register\/items\//);
     await expect(page.getByRole("heading", { level: 1 })).toContainText("· 0007");
-    await expect(page.getByRole("link", { name: "Its tree" })).toBeVisible();
+    await expect(page.getByRole("link", { name: "Its tree", exact: true })).toBeVisible();
     await shot(page, `${w}-item-page`);
     expect(await sideways(page)).toBeLessThanOrEqual(0);
     await expectHealthy(page, problems, { label: `products ${w}` });
@@ -233,7 +236,7 @@ for (const [width, height] of [[1440, 900], [400, 860]]) {
     const menu = page.getByRole("menu", { name: new RegExp(`^Actions for ${SMOKE_PRODUCT}`) });
     // As on the Explorer's FME(C)A tab: the general section, Add function, Import worksheet… (Export CSV and
     // Print view under More ›), Delete… last.
-    await expect(menu.getByRole("menuitem")).toHaveText(["Open", /^Rename…/, /^Move to…/, "Focus", "Pin this branch", "Copy link", "Add function", "Import worksheet…", "More", "Delete…"]);
+    await expect(menu.getByRole("menuitem")).toHaveText(["Open", /^Rename…/, /^Move to…/, "Focus", "Pin this branch", "Copy link", "Add function", /^Import worksheet…/, "More", "Delete…"]);
     await page.keyboard.press("Escape");
     // The RCM tab: Focus on incomplete rows on the design (the winding mode has no decision, on purpose).
     await page.getByRole("tab", { name: "RCM" }).click();

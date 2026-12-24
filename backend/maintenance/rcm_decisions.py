@@ -418,7 +418,8 @@ def _with_conversion(result: dict, decision: dict, evidence_unit, amount=None) -
         amount = _as_shown(amount) if amount is not None else None
     except (TypeError, ValueError):
         amount = None
-    note = running_clock.note(conv, amount if conv.get("clock") is not None else None, "task interval", "evidence")
+    note = (running_clock.built_note(evidence_unit, decision.get("interval_unit"), decision.get("_built_clock"), amount)
+            or running_clock.note(conv, amount if conv.get("clock") is not None else None, "task interval", "evidence"))
     out = {**result, "unit_conversion": note}
     if out.get("summary"):
         out["summary"] = f"{out['summary']} ({note[:1].upper()}{note[1:]}.)"
@@ -850,14 +851,15 @@ def finish_rollup(rollup: dict) -> dict:
     return {**rollup, "undecided": max(0, rollup["modes"] - rollup["decided"]), "state": rollup_state(rollup)}
 
 
-def resolve_decision(decision: dict, fetch, clock=None) -> dict:
+def resolve_decision(decision: dict, fetch, clock=None, built=None) -> dict:
     """A decision's evidence status ({status, reason or summary, artifact_name,
     artifact_link_path, expected_evidence, evidence_kind}) against what
     ``fetch`` finds. A combination of tasks is checked member by member
     (_resolve_combination). ``clock``: the position's (running_clock.for_position),
-    so running hours meet a calendar interval at its duty; None off a position."""
+    so running hours meet a calendar interval at its duty; None off a position. ``built``:
+    on a design, the duty of the items built from it (running_clock.for_built), said beside it."""
     if clock is not None:
-        decision = {**decision, "_clock": clock}
+        decision = {**decision, "_clock": clock, "_built_clock": built}
     if len(decision.get("outcomes") or []) > 1:
         return _resolve_combination(decision, fetch)
     out = _resolve_decision(decision, fetch)
@@ -984,7 +986,8 @@ def _resolve_member(member: dict, decision: dict, fetch) -> dict:
     if outcome == "redesign" and not (evidence and evidence["type"] in LINKED_TYPES):
         return {"status": None}
     as_one = {"outcome": outcome, "interval": member.get("interval"), "interval_unit": member.get("interval_unit"),
-              "evidence": evidence, "working": working, "linked": linked, "_clock": _clock(decision)}
+              "evidence": evidence, "working": working, "linked": linked, "_clock": _clock(decision),
+              "_built_clock": decision.get("_built_clock")}
     out = _resolve_decision(as_one, fetch)
     if evidence:
         out |= {"evidence_kind": evidence_kind(evidence["type"]), "evidence_from": source}
@@ -1125,6 +1128,10 @@ def _resolve_decision_core(decision: dict, fetch) -> dict:
 
     if outcome == "on_condition" and evidence["type"] == "strategy_analysis":
         base = {"artifact_name": artifact.name, "artifact_link_path": _link_path(evidence["type"], artifact.id)}
+        given = getattr(artifact, "inputs", None) or {}
+        if artifact.kind == "on_condition_interval" and given.get("pf_interval") not in (None, ""):
+            # What the interval was worked out from, as typed: the worksheet's own columns.
+            base["check_from"] = {k: given[k] for k in ("pf_interval", "pf_unit", "act_time") if given.get(k) not in (None, "")}
         return {**base, **_check_on_condition_interval(decision, artifact)}
 
     if evidence["type"] == "model" and expected == "strategy_analysis":
@@ -1158,7 +1165,12 @@ def _resolve_decision_core(decision: dict, fetch) -> dict:
         if mismatch:
             return {**base, **mismatch}
         conv = _unit_conversion(decision, (artifact.results or {}).get("unit"))
-        checked = _check_replacement(artifact, want_beneficial=True, conv=conv)
+        from backend.services import running_clock
+
+        # A design's hours meet the calendar at the duty its items run to, when they share one.
+        at_built = running_clock.built_conversion((artifact.results or {}).get("unit"), decision.get("interval_unit"),
+                                                  decision.get("_built_clock"))
+        checked = _check_replacement(artifact, want_beneficial=True, conv=at_built or conv)
         if checked.get("status") == "supported":
             r = artifact.results or {}
             # Far from the cost-optimal age is a fact about the interval, not a verdict on

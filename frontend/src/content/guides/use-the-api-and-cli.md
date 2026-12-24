@@ -210,6 +210,12 @@ reliafy change model_fit_degradation --name "Liner wear" --dataset-id DATASET_ID
     --unit-id-column pump --age-column hours --value-column thickness_mm --threshold 10
 ```
 
+With Reliafy Maintenance, `rf.call("maintenance", "get.position", id=…)` reads a
+product's or an asset's tasks with the labour, tools, spares and consumables
+each one needs.
+[Every task on a product, and what each needs](/api-docs/examples#needs) is a
+short script that writes them one per row.
+
 A refused call raises `reliafy.ReliafyError` with Reliafy's reason in plain
 words. If you fit with [SurPyval](https://github.com/derrynknife/SurPyval) in
 your own code, `reliafy.push(model, name=...)` saves that fit, data and all.

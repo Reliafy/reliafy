@@ -90,7 +90,7 @@ function StressSoFar({ blocks, value, onChange }) {
   const set = (id, key, x) => onChange({ ...value, [id]: { ...(value[id] || {}), [key]: x } });
   return (
     <ResultDetails summary={`Stress so far (${blocks.length} aged block${blocks.length === 1 ? "" : "s"})`}>
-      <p className="text-muted sm">What each block ran at over its age, before the mission. Blank takes the first phase&apos;s values. Type a temperature with its unit (75 °C).</p>
+      <p className="text-muted sm">What each block ran at over its age, before the mission. Blank takes the first phase&apos;s values. Type a temperature with its unit (45 °C).</p>
       <ScrollCue>
         <table className="table table-compact">
           <thead><tr><th>Block</th><th className="num">Age</th><th>Stress so far</th></tr></thead>

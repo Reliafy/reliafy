@@ -15,7 +15,7 @@ import Section from "./ui/Section.jsx";
 
 // The meters on a product's design, on its Summary: the counters each item built from it gets (an hour meter on
 // the whole truck, one on the engine), so nobody adds them item by item. The items built already keep the
-// counters they have; the Readings table under this gives them the same meters to fill in.
+// counters they have; the Readings table over this gives them the same meters to fill in.
 //   productId   table (GET …/readings: design_meters, parts, items)   onChanged(design_meters)
 export default function DesignMeters({ productId, table, onChanged }) {
   const viewOnly = useViewOnly();
@@ -70,7 +70,8 @@ export default function DesignMeters({ productId, table, onChanged }) {
           </table>
         </div>
       ) : !adding && (
-        <EmptyState inline>No meters yet. Add one, such as an hour meter on the whole item, and each item built from this design gets it.</EmptyState>
+        <EmptyState inline>No meters yet. Add one, such as an hour meter on the whole item, and each item built from this design gets it. A
+          part whose life counts use needs none: once an item is built, its box is under Readings here.</EmptyState>
       )}
       {adding && (
         <form className="stack gap-3" onSubmit={add} aria-label="Add a meter to the design">

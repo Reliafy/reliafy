@@ -6,7 +6,7 @@ import { useAuth } from "../AuthProvider.jsx";
 import ResultView from "../components/ResultView.jsx";
 import JointResultView from "../components/JointResultView.jsx";
 import ModelFrame, { AnswerLine } from "../components/model/ModelFrame.jsx";
-import { answerParts } from "../modelFrame.js";
+import { answerParts, sharedFigures } from "../modelFrame.js";
 import AltResultView from "../components/AltResultView.jsx";
 import FaultTreeResult from "../components/FaultTreeResult.jsx";
 import PredictionResult from "../components/PredictionResult.jsx";
@@ -34,14 +34,18 @@ import ReportView from "./PublicReport.jsx";
 import { PYTHON_EXPORT_TIP, downloadPublicModelPython, downloadPublicRbdPython, getPublicArtifact, unlockPublicLink } from "../api.js";
 import DownloadPythonItem from "../components/model/DownloadPythonItem.jsx";
 import { installPrintFit } from "../printFit.js";
+import { drawChartAt } from "../chartRedraw.js";
 import { rangeLevelText } from "../levels.js";
 import "./Predictions.css";
 import "./Maintainability.css";
 import "./PublicPage.css";
 import Loading from "../components/ui/Loading.jsx";
-import { formatCount, formatFailureChance, formatNumber, formatRange } from "../format.js";
-import { forecastAssumptions, carriedUseText, warrantyLeftOutText } from "../fleetAssumptions.js";
-import { chartBars } from "../fleetStrategy.js";
+import { expectedTitle, formatCount, formatExpected, formatFailureChance, formatNumber, formatRange } from "../format.js";
+import { forecastAssumptions, carriedUseText, modelDataText, warrantyLeftOutText } from "../fleetAssumptions.js";
+import { formatCost, workspaceCurrency } from "../money.js";
+import { showAsIssued } from "../asIssued.js";
+import { issueName } from "../reportIssues.js";
+import { chartBars, firstYear, rangeText } from "../fleetStrategy.js";
 import { workspaceToday } from "../workspaceDate.js";
 import { formatDate } from "../dates.js";
 import Callout from "../components/ui/Callout.jsx";
@@ -84,13 +88,24 @@ const KIND_LABEL = {
   maintainability_predictions: "Maintainability prediction",
   reports: "Report",
 };
+// A report as it is now, and an issue of one, as it was: the same page.
+const REPORTS = new Set(["reports", "report_issues"]);
 
-// The answer line: the model's figures and bounds, labelled (no sentence reading them).
+// The model's figures and bounds, labelled (no sentence reading them): the lives first and large, in words, since
+// whoever was sent the link may not know a B10; the distribution, its shape and the data on the line under them.
 function ModelAnswer({ result, split = null }) {
-  return <AnswerLine parts={answerParts(result, { split })} />;
+  const { stats, rest } = sharedFigures(answerParts(result, { split }));
+  return (
+    <>
+      {stats.length > 0 && <ResultSummary className="mt-3 mb-2" stats={stats} />}
+      <AnswerLine parts={rest} />
+    </>
+  );
 }
 
 const art = (data) => data.artifact || {};
+
+const LONG_LIST = 12; // the rows a report lists before "Show them all"
 
 // ``inApp``: a report read in the workspace, which has the forecast's cost and planned replacements as its
 // own page does. The share page leaves them out, and the card says so.
@@ -102,6 +117,17 @@ function FleetView({ a, inApp }) {
   const returns = f.out_of_warranty != null; // a warranty limit applied: the failures counted are returns
   // How many units each row stands for, when any stands for more than one.
   const counted = (a.items || []).some((it) => Number(it.count) > 1);
+  // Rates that differ between the items: each row says its own.
+  const ownRates = new Set((f.per_item || []).map((r) => r.rate_used).filter((v) => v != null)).size > 1;
+  // Next year's budget first, then the whole horizon. The cost only where the cost table is.
+  const year = f.status === "ok" ? firstYear(f) : null;
+  const money = (v) => formatCost(v, workspaceCurrency(), { sig: 3 });
+  const level = rangeLevelText(f.interval_level ?? "P10–P90");
+  // A long list starts with the items most likely to fail.
+  const [allItems, setAllItems] = useState(false);
+  const chance = Object.fromEntries((f.per_item || []).map((p) => [p.id, p.prob_any ?? 0]));
+  const long = (a.items || []).length > LONG_LIST + 5;
+  const items = long && !allItems ? [...a.items].sort((p, q) => (chance[q.id] ?? 0) - (chance[p.id] ?? 0)).slice(0, LONG_LIST) : a.items || [];
   return (
     <>
       {f.status === "stale" && (
@@ -111,17 +137,26 @@ function FleetView({ a, inApp }) {
         <ResultSummary
           className="mt-4"
           stats={[
-            { label: returns ? "Expected warranty returns" : "Expected failures", value: formatNumber(f.expected) },
-            { label: `Likely range (${rangeLevelText(f.interval_level ?? "P10–P90")} two-sided)`, value: formatRange(f.interval?.[0], f.interval?.[1]) },
-            { label: "Horizon", value: `${f.periods} ${f.period_label}` },
+            year?.planned && { label: `Planned replacements, ${year.when}`, value: formatExpected(year.planned.expected, { approx: true }),
+                               hint: rangeText(year.planned, formatExpected) && `${level}: ${rangeText(year.planned, formatExpected)}` },
+            year?.failures && { label: `Failures, ${year.when}`, value: formatExpected(year.failures.expected, { approx: true }),
+                                hint: rangeText(year.failures, formatExpected) && `${level}: ${rangeText(year.failures, formatExpected)}` },
+            inApp && year?.cost && { label: `Cost, ${year.when}`, value: `≈ ${money(year.cost.expected)}`, hint: `${level}: ${rangeText(year.cost, money)}` },
+            year ? { label: `${returns ? "Expected warranty returns" : "Expected failures"}, ${f.periods} ${f.period_label}`,
+                     value: formatExpected(f.expected), title: expectedTitle(f.expected),
+                     hint: `${level}: ${formatRange(f.interval?.[0], f.interval?.[1], formatExpected)}` }
+              : { label: returns ? "Expected warranty returns" : "Expected failures", value: formatExpected(f.expected), title: expectedTitle(f.expected) },
+            !year && { label: `Likely range (${level} two-sided)`, value: formatRange(f.interval?.[0], f.interval?.[1], formatExpected) },
+            !year && { label: "Horizon", value: `${f.periods} ${f.period_label}` },
           ]}
         >
           {warrantyLeftOutText(f)}
         </ResultSummary>
       )}
+      {/* The life it was worked out from, by name and data: beside a report's other models it may not be the same one. */}
+      {f.status === "ok" && f.model_name && <p className="text-muted mb-0" data-testid="forecast-model">Model: <b>{f.model_name}</b>{modelDataText(f.model_split)}</p>}
       {f.status === "ok" && (
-        <p className="text-muted">
-          {f.model_name ? `Model: ${f.model_name}. ` : ""}
+        <p className="text-muted mt-0">
           Assumes {forecastAssumptions({ settings: a.settings, items: a.items, repairable: a.model_kind === "recurrent", unit, today }).join(" · ")}
           {f.start_date ? `. From ${formatDate(f.start_date)}` : ""}
         </p>
@@ -129,9 +164,10 @@ function FleetView({ a, inApp }) {
       {f.status === "ok" && (f.warnings || []).map((w) => <Callout key={w} tone="warning" role={null}>{w}</Callout>)}
       {f.status === "ok" && (f.per_period || []).some((v) => v > 0) && (
         <Card className="mt-4">
-          <h2>Expected {returns ? "returns" : "failures"} per {chartBars(f).word}</h2>
-          <ForecastChart forecast={f} returns={returns} height={300} />
-          <ForecastPeriods forecast={f} returns={returns} />
+          <h2>Expected {returns ? "returns" : chartBars(f).planned ? "failures and planned replacements" : "failures"} per {chartBars(f).word}</h2>
+          <ForecastChart forecast={f} returns={returns} ranges height={300} />
+          {/* Open: on paper a folded table is left out, and its figures are what a reader copies. */}
+          <ForecastPeriods forecast={f} returns={returns} open />
         </Card>
       )}
       {inApp && f.status === "ok" && (f.strategy?.kind === "age" || f.strategy?.total?.cost) && (
@@ -148,26 +184,34 @@ function FleetView({ a, inApp }) {
         <Card className="mt-4">
           <h2>Items</h2>
           {carried && <p className="text-muted">{carried}</p>}
+          {long && (
+            <p className="text-muted">
+              {allItems ? `All ${formatCount(a.items.length)} items.` : `The ${LONG_LIST} most likely to fail, of ${formatCount(a.items.length)}.`}{" "}
+              <button type="button" className="link" onClick={() => setAllItems(!allItems)}>{allItems ? "Show fewer" : "Show them all"}</button>
+            </p>
+          )}
           <ScrollCue className="table-scroll"><table className="table">
             <thead>
               <tr>
                 <th>Item</th>
                 {counted && <th>Units</th>}
                 <th>Current use{unit ? ` (${unit})` : ""}</th>
+                {ownRates && <th>Use a {String(f.period_label || "periods").replace(/s$/i, "")}{unit ? ` (${unit})` : ""}</th>}
                 <th>P(failure)</th>
                 <th>Expected {returns ? "returns" : "failures"}</th>
               </tr>
             </thead>
             <tbody>
-              {a.items.map((it) => {
+              {items.map((it) => {
                 const r = (f.per_item || []).find((p) => p.id === it.id) || {};
                 return (
                   <tr key={it.id} className="is-clickable">
                     <td>{it.name}</td>
                     {counted && <td className="lib-n">{formatCount(it.count ?? 1)}</td>}
                     <td className="lib-n">{formatCount(it.current_use)}</td>
+                    {ownRates && <td className="lib-n">{r.rate_used == null ? "—" : formatNumber(r.rate_used, { sig: 6 })}</td>}
                     <td className="lib-n">{formatFailureChance(r.prob_any)}</td>
-                    <td className="lib-n">{formatNumber(r.expected, { sig: 3 })}</td>
+                    <td className="lib-n" title={expectedTitle(r.expected)}>{formatExpected(r.expected)}</td>
                   </tr>
                 );
               })}
@@ -186,9 +230,13 @@ export function Body({ collection, a, framed = false, inApp = false }) {
       // A condition and life model is shared from the models collection too.
       const view = a.kind === "joint"
         ? <JointResultView results={a.results} name={a.name} />
-        : <ResultView result={a.results} name={a.name} split={a.results?.split || null} />;
-      if (framed) return view;
-      // A model in a report: the same tabs, in a card of their own height.
+        // On a page of its own a fitted life opens on the Calculator, its reliability by age: whoever was sent the
+        // link reads that first, and the probability plot (is it a good fit?) is a tab away.
+        : <ResultView result={a.results} name={a.name} split={a.results?.split || null}
+                      tab={framed && (a.results?.kind || "distribution") === "distribution" ? "calc" : undefined} />;
+      // A model in a report: the same tabs, in a card of their own height. A chance per check has no
+      // tabs and is only as tall as its figures.
+      if (framed || a.results?.kind === "per_demand") return view;
       return <div className="mf-standalone">{view}</div>;
     }
     case "alt_models":
@@ -204,9 +252,9 @@ export function Body({ collection, a, framed = false, inApp = false }) {
     case "reliability_predictions":
       return <Card><PredictionResult results={a.results} name={a.name} /></Card>;
     case "maintainability_predictions":
-      return <Card><MaintainabilityResult result={a.results} /></Card>;
+      return <Card><MaintainabilityResult result={a.results} shared /></Card>;
     case "degradation_models": {
-      const view = <DegradationResultView results={a.results} name={a.name} />;
+      const view = <DegradationResultView results={a.results} name={a.name} timeZero={a.time_zero} />;
       // A shared page: the model frame's tabs; a model in a report: the same
       // tabs, in a card of their own height.
       return framed ? view : <div className="mf-standalone">{view}</div>;
@@ -343,7 +391,11 @@ export default function PublicArtifact() {
     setError(null);
     setLocked(false);
     getPublicArtifact(token, unlock)
-      .then((d) => live && setData(d))
+      .then((d) => {
+        if (!live) return;
+        showAsIssued(d.artifact?.as_of);
+        setData(d);
+      })
       .catch((e) => {
         if (!live) return;
         if (e.passwordRequired) {
@@ -359,6 +411,7 @@ export default function PublicArtifact() {
       });
     return () => {
       live = false;
+      showAsIssued(null);
     };
   }, [token, unlock]);
 
@@ -377,13 +430,14 @@ export default function PublicArtifact() {
   }, []);
 
   // Charts and diagrams fit the paper when the page is printed.
-  useEffect(() => installPrintFit(".public-page"), []);
+  useEffect(() => installPrintFit(".public-page", drawChartAt), []);
 
   // Name the tab after the shared artifact (the SPA shell's title is generic).
   useEffect(() => {
     if (!data?.artifact?.name) return undefined;
     const previous = document.title;
-    document.title = `${data.artifact.name} — ${KIND_LABEL[data.collection] || "Analysis"} · Reliafy`;
+    const kind = data.artifact.issue ? issueName(data.artifact.issue) : KIND_LABEL[data.collection] || "Analysis";
+    document.title = `${data.artifact.name} — ${kind} · Reliafy`;
     return () => {
       document.title = previous;
     };
@@ -412,7 +466,7 @@ export default function PublicArtifact() {
           <div style={{ margin: "3rem auto", maxWidth: 520 }}><Loading card /></div>
         )}
         {dates.length > 0 && <p className="text-muted sm public-app share-dates">{dates.join(" · ")}</p>}
-        {data?.collection === "reports" && (
+        {data && REPORTS.has(data.collection) && (
           <div className="app public-app">
             <ReportView report={data.artifact} sharedBy={data.shared_by} Item={Body} />
           </div>
@@ -436,7 +490,7 @@ export default function PublicArtifact() {
             className="public-app"
             crumbs={[{ label: `${KIND_LABEL.degradation_models} · shared by ${data.shared_by} · view only` }]}
             title={data.artifact.name}
-            answer={degradationAnswer(data.artifact.results)}
+            answer={degradationAnswer(data.artifact.results, { timeZero: data.artifact.time_zero })}
             menu={<DownloadPythonItem download={() => downloadPublicModelPython(token, unlock)} />}
           >
             <Body collection={data.collection} a={data.artifact} framed />
@@ -454,7 +508,7 @@ export default function PublicArtifact() {
             <Body collection={data.collection} a={data.artifact} framed />
           </ModelFrame>
         )}
-        {data && data.collection !== "reports" && data.collection !== "models" && data.collection !== "degradation_models" && data.collection !== "recurrent_models" && (
+        {data && !REPORTS.has(data.collection) && data.collection !== "models" && data.collection !== "degradation_models" && data.collection !== "recurrent_models" && (
           <div className="app public-app">
             <PageHeader
               title={data.artifact.name}

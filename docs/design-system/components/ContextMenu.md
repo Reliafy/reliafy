@@ -35,10 +35,11 @@ A long press (500 ms) opens the menu under the finger; lifting the finger leaves
 
 ## Props
 
-- `items` — `[{id, label, danger?, disabled?, reason?, pro?, items?, checked?} | {separator: true} | {heading: true, label}]`.
+- `items` — `[{id, label, danger?, disabled?, reason?, note?, pro?, items?, checked?} | {separator: true} | {heading: true, label}]`.
   - `pro` — a Pro-only action (making libraries, for example): the small `pro-tag` after its label, shown only to users without Pro (`ProTag`). The item still opens; what it opens explains Pro.
   - `danger` — a destructive action in `danger-text`, last in the menu.
   - `disabled` + `reason` — the item stays in the menu, greyed, with the reason in `help` type under it (and as its description to a screen reader). Don't hide what can't be used now; say why.
+  - `note` — a few words under an item that can be used, in the same `help` type (and as its description to a screen reader): what else it takes, where the name can't say it (**Import worksheet…**: "A sheet you have, or a like position's export"). Rare: a label that says it all has none.
   - `items` — a submenu ("Focus to a depth ›"). It opens beside the menu on a wide screen, in place under its item on a phone.
   - `checked` (true | false) — a radio in a submenu, ticked with ✓.
   - `separator` — a `border` line between groups; the arrow keys pass over it.
@@ -56,7 +57,7 @@ The same menu lists the tabs folded into a tab row's "⋯ N" (`Tabs` with `overf
 Every list row ends with one ⋯ button (design system role 10; Derryn, 2 Dec 2026): `RowActions` in `components/LibRows.jsx` for a table row (it renders the last `<td>`), `RowMore` for anything else (a list item, a chip, a tree row). Both open this menu through `MoreMenu`, built by `rowMenuItems` (`rowLinks.js`). A `MoreMenu` item may carry `items`, a submenu (the failure ranking's **Open in › Failure reports**); choosing a submenu item runs its own `onSelect`.
 
 - Pass `to` (or `onOpen`) for Open (`RowActions` only), `actions` for the row's own actions (`[{id, label, onSelect, disabled?, reason?}]`; falsy entries are skipped, so `!r.read_only && {…}` works), and `onDelete`.
-- The menu reads: Open (or Edit… where a row is edited rather than opened), the actions, a line, then the one destructive item: "Delete…" by default, "Remove from my view" for a shared sample or an item shared with you, or what `deleteLabel` says when it isn't a delete (Remove…, Remove from team…, Revoke…, Stop watching…, Disconnect…, Unlink). `deleteReason` greys it with why, rather than hiding it.
+- The menu reads: Open (or Edit… where a row is edited rather than opened), the actions, a line, then the one destructive item: "Delete…" by default, "Remove from my view" for a shared sample or an item shared with you, or what `deleteLabel` says when it isn't a delete (Remove…, Remove from team…, Revoke…, Stop watching…, Disconnect…, Unlink). `deleteReason` greys it with why, rather than hiding it. In a team the user can only view, the team's own items say "Delete…", greyed with why: nobody shared them, and the server takes no change (`deleteEntry` in `confirm.js` decides, for `RowActions` and for a page's ⋯, whose last entry is `components/DeleteMenuItem.jsx`).
 - The destructive item asks first: `useConfirm`, or the `useDeleteTree` / `useDeleteRcm` / `useDeleteItem` hooks, keeping any Undo toast.
 - **The row opens on a double-click, or Enter while it has the focus**: spread `rowOpenProps(open)` (`rowLinks.js`) on the `<tr>` or `<li>` (it adds `tabIndex={0}`; a double-click on a control inside the row stays that control's). `open` is the menu's first item (Open, or Edit…).
 - A row with Open as its only action keeps a plain Open button rather than a menu of one.

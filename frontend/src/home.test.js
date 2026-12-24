@@ -375,7 +375,7 @@ test("Recent lists maintenance packages and tasks changed or opened, newest firs
 
 test("Recent puts a record opened since at the top, and What changed leaves out one's own new items it lists", async () => {
   const { forgetPages, forgetRecord, notePage, pagesOpened } = await import("./recentOpened.js");
-  const { changeRows, homeChangeRows } = await import("./changes.js");
+  const { changeRows, homeChangeRows, leftOutText } = await import("./changes.js");
   const { recentGroup } = await import("./globalSearch.js");
   // As localStorage: its keys are its own properties.
   const storage = Object.create({ getItem(k) { return this[k] ?? null; }, setItem(k, v) { this[k] = v; }, removeItem(k) { delete this[k]; } });
@@ -394,6 +394,13 @@ test("Recent puts a record opened since at the top, and What changed leaves out 
     { collection: "rbds", id: "r1", type: "RBD", name: "Skid rev B", url: "/systems/b/r1", by: "Ana" }] });
   assert.deepEqual(homeChangeRows(news, rows.map((r) => r.url)).map((r) => r.name), ["Skid rev B"]);
   assert.equal(homeChangeRows(news).length, 2);
+  // "2 items were added" over a list of one: the line under it says where the other is.
+  const two = { counts: { new: 2 }, new: [{}, {}] };
+  const home = homeChangeRows(news, rows.map((r) => r.url));
+  assert.equal(leftOutText(two, news, home, 1), "Not listed here: 1 new item that Recent shows.");
+  assert.equal(leftOutText(two, news, news, 2), "");
+  assert.equal(leftOutText(two, news, [], 0), "Recent shows them.");
+  assert.equal(leftOutText({ counts: { new: 60 }, new: Array(50) }, Array(50), Array(48), 4), "Not listed here: 54 more changes and 2 new items that Recent shows.");
 
   // The search box, before anything is typed: not the page on screen.
   const [group] = recentGroup(pagesOpened("personal", storage), "/data/d1", () => "RBDs");
@@ -405,12 +412,13 @@ test("Recent puts a record opened since at the top, and What changed leaves out 
   assert.deepEqual(recentGroup([]), []);
 });
 
-test("a report you have says what you're asked, then your own actions, each with its own date", () => {
+test("a report you have says your own actions, then what you're asked, each with its own date", () => {
   const [row] = reportRows([{ id: "r1", name: "FR-4 · Seal leaking", path: "/asset-register?report=r1", position: "Mechanical seal", status: "corrective_action", mine: true, given: true,
     asked: "Is it rewritten?", overdue: 1, next_due: "2027-01-20", given_due: { on: "2027-08-11", late: false },
     own_actions: [{ what: "Tell the night shift", due: { on: "2027-01-20", late: true } }, { what: "Rewrite the procedure", due: null }], actions: 4, actions_late: 2 }]);
   const day = (d) => dayText(d);
-  assert.equal(row.detail, `For you: Is it rewritten? · due ${day("2027-08-11")} · Your action: Tell the night shift, was due ${day("2027-01-20")}`
-    + " · Your action: Rewrite the procedure · Mechanical seal · Corrective action · 4 open actions, 2 past their dates");
+  assert.equal(row.detail, `Your action: Tell the night shift · was due ${day("2027-01-20")}\nYour action: Rewrite the procedure`
+    + `\nFor you: Is it rewritten? · due ${day("2027-08-11")}`
+    + "\nMechanical seal · Corrective action · 4 actions still open, 2 overdue");
   assert.equal(row.tone, "warning");
 });

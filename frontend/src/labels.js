@@ -5,10 +5,9 @@
 export const LABELS_PATH = "/asset-register/labels";
 export const MAX_LABELS = 500; // printed at once: more would hold the browser up
 
-// The addresses a label's code opens, and which signed-out visitors come back to once they've signed in.
+// The addresses a label's code opens. Signed out, somebody who scanned one comes back to it (signIn.js).
 export const scanPath = (id) => `/a/${encodeURIComponent(id)}`;
 export const scanAddress = (origin, id) => `${String(origin || "").replace(/\/+$/, "")}${scanPath(id)}`;
-export const signInPath = (pathname) => (/^\/a\/[^/]+\/?$/.test(pathname || "") ? `/login?next=${encodeURIComponent(pathname)}` : "/login");
 
 // A part where a store keeps it, by the start of each one's id: what its shelf's label has in its code.
 export const shelfId = (partId, locationId) => `${String(partId).slice(0, 12)}-${String(locationId).slice(0, 12)}`;

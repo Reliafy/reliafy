@@ -16,7 +16,7 @@ import { altAnswerParts } from "../altFrame.js";
 import {
   getAltOptions, listDatasets, getDataset, fitAlt, saveAltModel, SPREADSHEET_ACCEPT,
 } from "../api.js";
-import { ErrorNotice, NewCapNotice, usePlaces } from "../components/StorageCap.jsx";
+import { ErrorNotice, LastPlaceNote, NewCapNotice, usePlaces } from "../components/StorageCap.jsx";
 import Button from "../components/ui/Button.jsx";
 import { capReason } from "../plan.js";
 import {
@@ -266,7 +266,6 @@ export default function AltNewPage() {
       </button></>);
   } else {
     nav = (<><button className="secondary" onClick={goBack} disabled={saving}>Back</button>
-      {room.last && <span className="text-muted sm">{room.last}</span>}
       <Button onClick={onSave} disabled={!!room.hit || !name.trim() || saving} reason={capReason("models", room.hit) || null}>{saving ? "Saving…" : "Save model"}</Button></>);
   }
 
@@ -452,6 +451,7 @@ export default function AltNewPage() {
 
         <ErrorNotice error={error} onRetry={retry?.error === error ? () => onFit(retry.pick) : null} busy={loading} />
 
+        {step === 3 && <LastPlaceNote last={room.last} />}
         <div className="fit-flow-foot">
           <div className="row m-0">{nav}</div>
         </div>

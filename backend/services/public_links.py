@@ -55,6 +55,7 @@ PUBLIC_COLLECTIONS = {
     "rbds",
     "recurrent_models",
     "reports",  # several of the above on one page (services/reports.py)
+    "report_issues",  # one issue of a report, as it was (services/report_issues.py)
 }
 
 # Fields stripped (recursively) from public payloads: identities and
@@ -428,6 +429,26 @@ def without_prices(collection: str, payload):
         return [drop(v) for v in value] if isinstance(value, list) else value
 
     return drop(payload) if collection == "fleets" else payload
+
+
+def report_page(page: dict, *, shared: bool) -> dict:
+    """A report's page (:func:`backend.routers.report_view.build`) by the rules on what its reader may
+    see: no identities, no ids of saved work, and through a link (``shared``) no prices. A live report
+    and an issue of one both go out through here as they're opened, so a rule added later holds for the
+    issues already made."""
+    from backend.services import rbds as rbds_service
+
+    sections = []
+    for section in page.get("sections") or []:
+        artifact = sanitize(section.get("artifact"))
+        if section.get("collection") == "rbds" and isinstance((artifact or {}).get("graph"), dict):
+            artifact = {**artifact, "graph": rbds_service.public_graph(artifact["graph"])}
+        section = {**section, "artifact": artifact}
+        if shared:
+            section["artifact"] = without_prices(section.get("collection"), artifact)
+            section.pop("item_id", None)
+        sections.append(section)
+    return {**page, "sections": sections}
 
 
 def _iso(value):

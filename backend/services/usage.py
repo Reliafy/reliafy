@@ -386,6 +386,8 @@ APP_ROUTES: tuple[tuple[str, str, str], ...] = (
     # Reports (the draft is an AI step)
     ("POST", "/api/reports/draft", "report_draft"),
     ("POST", "/api/reports", "report_save"),
+    ("POST", "/api/reports/{id}/issues", "report_issue"),
+    ("DELETE", "/api/reports/{id}/issues/{id}", "report_issue_delete"),
     # Accounts in a self-hosted install (operator)
     ("POST", "/api/org/users", "org_user_add"),
     ("PATCH", "/api/org/users/{id}", "org_user_update"),
@@ -423,6 +425,7 @@ APP_ROUTES: tuple[tuple[str, str, str], ...] = (
     ("POST", "/api/excel/inspect", "excel_inspect"),
     ("POST", "/api/excel/table", "excel_import"),
     ("POST", "/api/excel/csv", "excel_import"),
+    ("POST", "/api/excel/workbook", "excel_export"),
     # MCP file uploads: the PUT carries no user auth (its token is the
     # credential), so the route records its own upload_put event on the mcp
     # channel; listed here so the name is the same if it's ever attributed.
@@ -445,6 +448,8 @@ APP_ROUTES: tuple[tuple[str, str, str], ...] = (
     ("DELETE", "/api/public-links/{id}", "share_link_revoke"),
     ("POST", "/api/teams", "team_create"),
     ("POST", "/api/teams/{id}/members", "team_invite"),
+    ("POST", "/api/teams/{id}/offer", "team_offer"),
+    ("POST", "/api/teams/{id}/offer/accept", "team_owner_change"),
     ("POST", "/api/tokens", "api_token_create"),
     ("DELETE", "/api/me/oauth-grants/{id}", "mcp_disconnect"),
     # Billing

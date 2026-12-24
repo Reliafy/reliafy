@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
+import DeleteMenuItem from "../components/DeleteMenuItem.jsx";
 import LoadFailed from "../components/LoadFailed.jsx";
 import MaintainabilityResult from "../components/MaintainabilityResult.jsx";
 import Chip from "../components/ui/Chip.jsx";
@@ -97,9 +98,7 @@ export default function MaintainabilityPage() {
               Add to a report…
             </button>
             {!doc.read_only && <button type="button" className="ovm-item" onClick={onRename}>Rename…</button>}
-            <button type="button" className="ovm-item danger" onClick={onDelete}>
-              {doc.read_only ? "Remove from my list" : "Delete"}
-            </button>
+            <DeleteMenuItem item={doc} onDelete={onDelete} />
           </>
         }
       />

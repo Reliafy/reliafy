@@ -767,9 +767,15 @@ ordinary events and no new event type.
 
 It only adds. A function with the same text (case and spacing aside) is used
 as it is, and so is a functional failure with the same text under it; a
-failure mode already on the position is left as it is, wherever it is. So the
+failure mode already on the position is left as it is, wherever it is, except
+that one with no decision takes the sheet's, and one under nothing yet (from the
+failure history) goes under the functional failure its row names. So the
 same sheet imported twice adds nothing the second time, and the RCM tab's
-Export CSV (named as the import reads it) imports back adding nothing. Every
+Export CSV (named as the import reads it) imports back adding nothing. Its last
+columns say how each task is done (labour, trade, tools, spares, consumables,
+permits, downtime, the cost typed on it: `services/task_needs.py`), so a like
+position given the file gets the same tasks, done the same way; a task that has
+some of its own keeps them. Every
 row is checked first; a row in error (an interval over the task limits) means
 nothing is written. Limits: 5,000 rows read, 500 new failure modes per import
 (each is a few events); a failure mode over 200 characters gets a shortened
@@ -1924,10 +1930,12 @@ rather than asking for it again (`backend/maintenance/task_costs.py`).
   a `TradeRate` node (id from the trade's name, case and spacing aside, so a
   trade has one rate; `rate: null` clears it). The hours a week a trade has are a
   record of their own (`trade.hours_set`, under The calendar). What can't be priced is listed
-  (`missing_rates`, `missing_prices`) and the figure is marked partial.
+  (`missing_rates`, `missing_prices`, and `unpriced_labour`: the hours of each
+  trade with no rate) and the figure is marked partial.
 - **Reads:** every task view and task-table row has `cost` {amount, source
   (`typed` | `lsa` | null), typed, lsa}. A failure mode's tasks in the RCM
-  reads carry `cost` {amount, source, complete}. A decision whose linked
+  reads carry `cost` {amount, source, complete}, with `unpriced_labour` and
+  `missing_prices` where the amount leaves something out. A decision whose linked
   saved calculation (on-condition, failure-finding, optimal replacement) used
   another figure for its task than the task has now gets `cost_changed`; the
   decision keeps its saved figures until it's calculated again.

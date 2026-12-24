@@ -6,7 +6,7 @@
 // out there, the same rule every calculation uses). An item runs as the position it's fitted to.
 
 import { formatDate, formatDay } from "./dates.js";
-import { bookedWords, hoursWords, planWords } from "./operatingPlan.js";
+import { bookedWords, dutyWords, hoursWords, onlyByUse } from "./operatingPlan.js";
 import { EXPLORER_PATH } from "./navigation.js";
 import { formatDecimals, formatNumber } from "./format.js";
 
@@ -39,8 +39,8 @@ export function dutyText(op) {
   const plan = op?.duty?.plan;
   if (!plan) return meterDutyText(op?.duty?.meter?.rate_per_day) || "All the time (no duty set)";
   // The booked runs have their own column (bookedText), so they're left out here.
-  const words = plan.plan ? planWords(plan.plan, { runs: false }) : plan.text;
-  return plan.hours_per_week != null ? `${words} · ${hoursWords(plan.hours_per_week)}` : words;
+  const words = plan.plan ? dutyWords(plan.plan, { runs: false }) : plan.text;
+  return plan.hours_per_week != null && !onlyByUse(plan.plan) ? `${words} · ${hoursWords(plan.hours_per_week)}` : words;
 }
 
 // Where it comes from: "Own", "From Site A", "None here or above".

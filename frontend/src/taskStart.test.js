@@ -6,6 +6,10 @@ test("dueText says the first due date set for a task, else the next due date", (
   assert.equal(dueText({ first_due: "2027-10-01", next_due: "2027-10-01" }), "first due 1 Oct 2027");
   assert.equal(dueText({ next_due: "2027-11-09" }), "next due 9 Nov 2027");
   assert.equal(dueText({ next_due: "2027-11-09", next: { on: null, counted: "2027-11-09" } }), "next due 9 Nov 2027, counted from the day it was added");
+  // By use, with one reading and no duty: what the date assumes.
+  assert.equal(dueText({ next_due: "2027-04-22", limits: [{ next_due: "2027-04-22", basis: { kind: "continuous" } }] }),
+    "next due 22 Apr 2027, if it runs 24 hours a day: no duty is set");
+  assert.equal(dueText({ next_due: "2027-04-22", limits: [{ next_due: "2027-04-22", basis: { kind: "plan" } }] }), "next due 22 Apr 2027");
   const late = { next_due: "2026-08-06", overdue: true, next: { on: "2026-08-06", basis: "12 months after the item there was fitted" } };
   assert.equal(dueText(late), "next due 6 Aug 2026 (overdue), 12 months after the item there was fitted");
   assert.equal(dueText(late, { plan: true }), "next planned 6 Aug 2026, 12 months after the item there was fitted");

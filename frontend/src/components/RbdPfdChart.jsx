@@ -6,7 +6,9 @@ import { bandsIn, pfdRange, silLimit } from "../rbdOwnership.js";
 // A safety function's PFD(t) (#322): RePyability's own point unavailability
 // (``exact.curve.unavailability``), which keeps the digits 1 − A(t) loses near
 // 1, on a log axis with the low-demand SIL bands behind it, the PFDavg dashed
-// (its value is the answer card's) and the target band's limit dotted. A
+// (its value is the answer card's) and the target band's limit dotted, both
+// named in the legend: the curve runs over the whole plot, through any label
+// inside it. A
 // result saved before #322 has only A(t): its PFD(t) is 1 − A(t) there.
 
 const BAND_FILLS = [withAlpha(INK, 0.035), withAlpha(INK, 0.07)];
@@ -33,24 +35,14 @@ export default function RbdPfdChart({ exact, safety, unit }) {
       type: "rect", xref: "paper", x0: 0, x1: 1, y0: 10 ** -(n + 1), y1: 10 ** -n,
       fillcolor: BAND_FILLS[n % 2], line: { width: 0 }, layer: "below",
     })),
-    ...(safety.pfd_avg != null ? [referenceShape({ y: safety.pfd_avg })] : []),
-    ...(limit ? [referenceShape({ y: silLimit(limit), line: { color: DANGER, dash: "dot", width: 1 } })] : []),
+    ...(safety.pfd_avg != null ? [referenceShape({ y: safety.pfd_avg, name: "PFDavg", showlegend: true })] : []),
+    ...(limit ? [referenceShape({ y: silLimit(limit), name: `SIL ${limit} limit`, showlegend: true, line: { color: DANGER, dash: "dot", width: 1 } })] : []),
   ];
   // Annotations on a log axis take the log of the value.
-  const annotations = [
-    ...bands.map((n) => ({
-      xref: "paper", x: 1, xanchor: "left", xshift: 6, y: -(n + 0.5), yanchor: "middle", showarrow: false,
-      text: `SIL ${n}`, font: { size: 12, color: MUTED },
-    })),
-    ...(safety.pfd_avg != null ? [{
-      xref: "paper", x: 0, xanchor: "left", xshift: 4, y: Math.log10(safety.pfd_avg), yanchor: "bottom", showarrow: false,
-      text: "PFDavg", font: { size: 12, color: MUTED },
-    }] : []),
-    ...(limit ? [{
-      xref: "paper", x: 1, xanchor: "right", y: Math.log10(silLimit(limit)), yanchor: "bottom", showarrow: false,
-      text: `SIL ${limit} limit`, font: { size: 12, color: DANGER },
-    }] : []),
-  ];
+  const annotations = bands.map((n) => ({
+    xref: "paper", x: 1, xanchor: "left", xshift: 6, y: -(n + 0.5), yanchor: "middle", showarrow: false,
+    text: `SIL ${n}`, font: { size: 12, color: MUTED },
+  }));
   return (
     <Plot
       download="PFD over time"
@@ -60,13 +52,13 @@ export default function RbdPfdChart({ exact, safety, unit }) {
         hovertemplate: `t = %{x:,.4~g}${u}<br>PFD(t) = %{customdata:.3~e}<extra></extra>`,
       })]}
       layout={{
-        height: 300,
+        height: 320,
         xaxis: { title: { text: xTitle } },
         yaxis: { title: { text: "PFD(t)" }, type: "log", range, dtick: 1, exponentformat: "power" },
         shapes,
         annotations,
         margin: { r: 48 },
-        showlegend: false,
+        showlegend: true,
       }}
     />
   );

@@ -241,14 +241,16 @@ main.content:focus { outline: none; }
 .fleet-import-acts { margin-top: var(--space-3); }
 .fleet-import-acts .text-muted { margin: 0; }
 .fleet-compare { margin-top: var(--space-4); }
-.fleet-compare table { min-width: 560px; }
-.fleet-compare td.num, .fleet-compare th.num { text-align: right; font-variant-numeric: tabular-nums; }
+/* Four long names fit the card: every column the same width, its name and its range on lines of their own. */
+.fleet-compare table { min-width: 640px; table-layout: fixed; }
+.fleet-compare td.num, .fleet-compare th.num { text-align: right; font-variant-numeric: tabular-nums; white-space: normal; overflow-wrap: break-word; }
+.fleet-compare thead th { vertical-align: bottom; }
 @media (max-width: 720px) {
   .fleet-import-map .alt-map-row { flex-wrap: wrap; }
   .fleet-import-map .alt-map-k { flex: 1 1 100%; }
 }
 .table .fleet-items-sel { width: 36px; text-align: center; }
-.fleet-compare .table th[scope="row"] { font-weight: 600; white-space: nowrap; }
+.fleet-compare .table th[scope="row"] { font-weight: 600; white-space: normal; }
 .fleet-items-tools button { white-space: normal; text-align: left; max-width: 100%; }
 
 /* Select's search box (searchable): the first row of the open list. */
@@ -388,6 +390,8 @@ main.content:focus { outline: none; }
 
 /* A greyed menu item's reason, under its label ("Save first"). */
 .ovm-item:has(> .ovm-why) { display: block; text-align: left; }
+/* Greyed, but not so far that its reason can't be read. */
+.ovm-item:disabled:has(> .ovm-why) { opacity: 0.7; color: var(--text); }
 .ovm-item .ovm-why { display: block; margin-top: var(--space-0-5); font-size: var(--fs-12); font-weight: 400; color: var(--text-secondary); white-space: normal; line-height: var(--lh-12); }
 
 /* "Download CSV" on a card (CsvButton): the chart download buttons' look, at

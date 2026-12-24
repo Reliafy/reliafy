@@ -15,6 +15,7 @@ import SafetyStarterCard from "../components/RbdSafetyStarter.jsx";
 import { PlusIcon, RowActions, RowLink, itemName, rowOpen } from "../components/LibRows.jsx";
 import { useAskText, useConfirm } from "../components/ConfirmProvider.jsx";
 import { changedText, deleteOrRemoveConfirm, renamePrompt } from "../confirm.js";
+import { keptInIssues } from "../issuesHolding.js";
 import { RBDS_TITLE } from "../navigation.js";
 import { ErrorNotice, StorageCapNotice, usePlaces } from "../components/StorageCap.jsx";
 import { capReason, isCapRefusal } from "../plan.js";
@@ -84,7 +85,7 @@ export default function RbdHome() {
   const confirm = useConfirm();
   const askText = useAskText();
   const onDelete = async (r) => {
-    if (!(await confirm(deleteOrRemoveConfirm(r, "diagram", { name: itemName(r) })))) return;
+    if (!(await confirm(deleteOrRemoveConfirm(r, "diagram", { name: itemName(r), also: keptInIssues("rbds", r.id) })))) return;
     try {
       await deleteRbd(r.id);
       refresh();
@@ -181,14 +182,13 @@ export default function RbdHome() {
         />
       ) : (
       <>
-      <SafetyStarterCard />
-
       <ErrorNotice error={error} />
       {/* At the Free limit: what it is and the upgrade link (the refusal card
           above says the same after a refused copy, so one card at a time). */}
       {!isCapRefusal(error) && (
-        <StorageCapNotice kind="rbds" one="saved RBD" many="saved RBDs" refreshKey={rbds} />
+        <StorageCapNotice kind="rbds" one="saved RBD" many="saved RBDs" rows={rbds} />
       )}
+      <SafetyStarterCard />
 
       {imported && (
         <Card>

@@ -33,12 +33,14 @@ export function unsavedFitRecord({ name, distribution, mapping, opts, datasetId,
 // Can the reminder save it in one click (it has the data, or the dataset)?
 export const canSaveAgain = (rec) => !!(rec && rec.distribution && rec.name && (rec.datasetId || rec.csv));
 
+// True when it's there to come back to (the page says so only then).
 export function rememberUnsavedFit(scope, record) {
   try {
     store()?.setItem(keyFor(scope), JSON.stringify(record));
   } catch {
     /* full or blocked: the reminder is a nicety */
   }
+  return loadUnsavedFit(scope)?.at === record.at;
 }
 
 export function loadUnsavedFit(scope) {

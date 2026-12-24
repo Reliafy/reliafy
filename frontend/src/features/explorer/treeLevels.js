@@ -7,8 +7,9 @@ import { DEFAULT_LEVEL, changedFromUsual, levelShown } from "../../treeControls.
 import {
   CHIPS, ancestorsOf, assetOf, scopedArrangeQuery, carryOver, explorerPath, filterOpen, flatten, levelSet, saveTreeState,
 } from "../../assetTree.js";
-import { keepLevel } from "../../outlineTree.js";
+import { keepLevel, levelUnder } from "../../outlineTree.js";
 import { levelMatches, pinCoversAll } from "../../treePin.js";
+import { evidenceGone, goneSaid } from "../../evidenceGone.js";
 
 // The decision saved, a row opened or closed, the level the tree is open to, the arrangement switched, and the view reset.
 export function useTreeLevels(scope) {
@@ -26,8 +27,11 @@ export function useTreeLevels(scope) {
     const out = await ops.decide(deciding, answer);
     const made = cost != null ? madeTask(before, out, answer.decision?.task) : null;
     if (made) await ops.editTask(made.id, { cost });
-    setDeciding(null);
-    say(cost != null && !made ? "Saved the decision. No task was made, so the cost wasn't kept." : "Saved the decision.");
+    // Once the save is over, so "Saved" isn't said of one sent for approval (useSendOnce.js).
+    return () => {
+      setDeciding(null);
+      say(cost != null && !made ? "Saved the decision. No task was made, so the cost wasn't kept." : `Saved the decision.${goneSaid(evidenceGone(deciding.ref.decision, answer.decision))}`);
+    };
   };
   const loadDecisionTasks = useCallback(() => (deciding ? ops.modeTasks(deciding) : Promise.resolve({ available: [] })), [deciding]); // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -58,8 +62,7 @@ export function useTreeLevels(scope) {
   const setLevel = (n) => {
     dropFocus(); // a level chosen for the whole tree: no focus any more
     setLevelBy((l) => ({ ...l, [mode]: n }));
-    let next = levelsOnly(display, levelSet(display, n));
-    if (filter) next = new Set([...next].filter((k) => filter.keep.has(k)));
+    const next = levelsOnly(display, levelUnder(display, n, filter));
     setOpenSet(next);
     if (focus != null) {
       const { index: shown } = flatten(display, next, filter);

@@ -15,6 +15,7 @@ The one template for a page that works out an answer from what you type: the Dec
 
 - **One verb: Calculate.** "Calculating…" while it runs; **"Calculate again"** once an input changed since the answer on show (pass `stale`). Never Compute, Work it out, Work out, Recalculate (Derryn, 5 Dec 2026). `runLabel({ busy, stale })` gives the same words where the button can't be a `RunButton` (a row that holds other messages, the Prediction page's `pred-actions`, a model's Optimal overhaul panel).
 - **Where:** at the end of the inputs, on the left, on a row of its own (`actions`, a field's gap under the last input) — not inside the row of fields, not at the right. Notes that explain the inputs sit above it; the answer below.
+- **The answer comes into view.** On a page whose form is taller than the window, a new answer landing below its foot scrolls just far enough to show the figures and the chart (`src/useAnswerInView.js`: put its ref on the answer's card); nothing moves when they already show.
 - **Why it's greyed:** `reason` (the tool's `…Missing()` sentence, "Enter both costs."), shown beside it while it can't run (`Button`'s `reason`, `Reason.md`). `disabled` greys it without a sentence where each field already says what's wrong (a percent out of range).
 - **Inside a form:** `type="submit"`, so Enter in any field calculates (the forecast tool).
 - **Cancel:** a long run's Cancel goes in as `children`, after it on the row (the shutdown calendar).

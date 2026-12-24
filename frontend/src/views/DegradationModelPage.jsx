@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
+import DeleteMenuItem from "../components/DeleteMenuItem.jsx";
 import ErrorBoundary from "../components/ErrorBoundary.jsx";
 import ModelNotFound, { ModelDrawFailed } from "../components/ModelNotFound.jsx";
 import DegradationResultView from "../components/DegradationResultView.jsx";
@@ -15,6 +16,7 @@ import { itemName } from "../components/LibRows.jsx";
 import { relativeTime } from "../instrument.js";
 import { useAskText, useConfirm } from "../components/ConfirmProvider.jsx";
 import { changedText, deleteOrRemoveConfirm, renamePrompt } from "../confirm.js";
+import { keptInIssues } from "../issuesHolding.js";
 import { PageTitle } from "../components/usePageTitle.js";
 import Loading from "../components/ui/Loading.jsx";
 import Callout from "../components/ui/Callout.jsx";
@@ -40,7 +42,7 @@ export default function DegradationModelPage() {
   const confirm = useConfirm();
   const askText = useAskText();
   const onDelete = async () => {
-    if (!(await confirm(deleteOrRemoveConfirm(model, "model", { name: itemName(model), extra: "with its tracked items" })))) return;
+    if (!(await confirm(deleteOrRemoveConfirm(model, "model", { name: itemName(model), extra: "with its tracked items", also: keptInIssues("degradation_models", id) })))) return;
     try {
       await deleteDegradationModel(id);
       navigate("/models/degradation");
@@ -62,7 +64,7 @@ export default function DegradationModelPage() {
       crumbs={[{ label: "Models", to: "/models" }, { label: "Degradation", to: "/models/degradation" }]}
       title={model ? itemName(model) : error ? "Degradation model" : "Model"}
       badges={model?.is_sample && <Chip>Sample</Chip>}
-      answer={model ? degradationAnswer(model.results, { saved: `saved ${relativeTime(model.updated_at || model.created_at)}` }) : null}
+      answer={model ? degradationAnswer(model.results, { timeZero: model.time_zero, saved: `saved ${relativeTime(model.updated_at || model.created_at)}` }) : null}
       id={model?.id}
       primary={model && model.results?.model_type !== "process" && (
         <button type="button" onClick={() => navigate(`/risk?model=${encodeURIComponent(model.id)}`)}
@@ -77,9 +79,7 @@ export default function DegradationModelPage() {
         <>
           <DownloadPythonItem download={() => downloadModelPython("degradation", model.id)} onError={setError} />
           {!model.read_only && <button className="ovm-item" onClick={onRename}>Rename…</button>}
-          <button className="ovm-item danger" onClick={onDelete}>
-            {model.read_only ? "Remove from my view" : "Delete"}
-          </button>
+          <DeleteMenuItem item={model} onDelete={onDelete} />
         </>
       )}
       notice={(
@@ -93,7 +93,8 @@ export default function DegradationModelPage() {
         // A model this page can't draw shows a card here, not the whole-app error page.
         <ErrorBoundary key={model.id} fallback={<ModelDrawFailed />}>
           <DegradationResultView results={model.results} modelId={model.id || id} name={model.name}
-                                 datasetId={model.dataset_id} tab={tab} onTab={(t) => setTab(t, "paths")} />
+                                 datasetId={model.dataset_id} timeZero={model.time_zero} readOnly={model.read_only}
+                                 tab={tab} onTab={(t) => setTab(t, "paths")} />
         </ErrorBoundary>
       ) : missing ? <ModelNotFound id={id} kind="degradation" />
         : !error && <div className="mf-body mf-single"><Loading /></div>}

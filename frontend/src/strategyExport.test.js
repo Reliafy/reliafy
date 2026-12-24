@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { currentInterval, ffiCsvRows, optimumInterval, pythonBody, replacementCsvRows, sensitivityRange } from "./strategyExport.js";
+import { currentInterval, savingsAYear, ffiCsvRows, optimumInterval, pythonBody, replacementCsvRows, sensitivityRange } from "./strategyExport.js";
 
 test("the optimum's interval reads as a 90% two-sided range, with run to failure at an end", () => {
   assert.equal(optimumInterval({ lower: 317.2, upper: 438.9 }, "hours"), "317–439 hours · 90% two-sided");
@@ -34,6 +34,13 @@ test("the Python download takes only the fields its route knows", () => {
   assert.deepEqual(pythonBody("optimal-replacement", { distribution_id: "weibull", params: [], planned_cost: 1,
     unplanned_cost: 2, current_interval: 1000, position_id: "p", model_id: "m", extras: null }),
   { distribution_id: "weibull", params: [], planned_cost: 1, unplanned_cost: 2, current_interval: 1000, model_id: "m" });
+});
+
+test("a year's saving is against run to failure, and against the interval in use now when there is one", () => {
+  const result = { yearly: { saving_per_year: 680, cost_per_year: 3927 } };
+  assert.deepEqual(savingsAYear(result, 60), { rtf: 40800, now: null });
+  assert.deepEqual(savingsAYear({ ...result, current: { cost_per_year: 4287 } }, 60), { rtf: 40800, now: 21600 });
+  assert.deepEqual(savingsAYear({}), { rtf: null, now: null });
 });
 
 test("the interval in use now reads as its cost rate and its share above the lowest", () => {

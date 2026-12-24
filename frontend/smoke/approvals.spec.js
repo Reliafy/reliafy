@@ -206,7 +206,7 @@ test("a failure report's change waits as one with what it does to the package an
     const detail = page.locator(".fr-detail");
     const plan = detail.getByRole("region", { name: "Changes to the plan" });
     const show = async () => {
-      const card = detail.getByRole("button", { name: "Corrective actions" });
+      const card = detail.getByRole("button", { name: "Corrective actions", exact: true });
       await expect(card).toBeVisible();
       if ((await card.getAttribute("aria-expanded")) === "false") await card.click();
     };

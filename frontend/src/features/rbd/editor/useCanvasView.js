@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { useReactFlow } from "reactflow";
 import useFullScreen from "../../../components/useFullScreen.js";
-import { CANVAS_MIN, FRAME_BOTTOM, fitOptionsFor } from "./constants.js";
+import { CANVAS_MIN, FRAME_BOTTOM, PHONE_CANVAS, fitOptionsFor } from "./constants.js";
 
 export default function useCanvasView({ embedded, phasesOpen, phone, tab }) {
   const wrapper = useRef(null);
@@ -113,21 +113,26 @@ export default function useCanvasView({ embedded, phasesOpen, phone, tab }) {
   // In a pane beside the tree the canvas changes size after the diagram is first fitted (the tree
   // takes its width once its rows are read), which left the diagram fitted to a canvas that was
   // no longer there: part of it off one side. So there it is fitted again whenever the canvas
-  // changes size, until the reader moves the view themselves.
+  // changes size, until the reader moves the view themselves. On its own page the canvas is only ever made
+  // narrower or wider by the window (a phone turned, a window shrunk): the same, for its width. On a phone its
+  // height is what the page leaves it, so a notice above that loads later takes from it: fitted to the taller
+  // canvas, a new diagram sat along the bottom, under the zoom buttons.
   const movedRef = useRef(false);
   useEffect(() => {
     const el = wrapper.current;
-    if (!embedded || !el || typeof ResizeObserver === "undefined") return undefined;
+    if (!el || typeof ResizeObserver === "undefined") return undefined;
     let w = el.clientWidth;
     let h = el.clientHeight;
     let timer = 0;
     const ro = new ResizeObserver(() => {
-      if (el.clientWidth === w && el.clientHeight === h) return;
+      const byHeight = embedded || el.clientWidth <= PHONE_CANVAS;
+      if (el.clientWidth === w && (!byHeight || el.clientHeight === h)) return;
+      const hidden = !w; // shown again on its own tab: the view is as it was left
       w = el.clientWidth;
       h = el.clientHeight;
-      if (movedRef.current || !w || !h) return;
+      if (movedRef.current || !w || !h || (hidden && !embedded)) return;
       window.clearTimeout(timer);
-      timer = window.setTimeout(() => fitViewRef.current({ ...fitOptionsFor(w, true), duration: 0 }), 60);
+      timer = window.setTimeout(() => fitViewRef.current({ ...fitOptionsFor(w, embedded), duration: 0 }), 60);
     });
     ro.observe(el);
     return () => {

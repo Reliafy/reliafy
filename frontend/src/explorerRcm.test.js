@@ -2,13 +2,13 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { buildDisplay, computeFilter, flatten, levelSet, markersOf } from "./assetTree.js";
 import {
-  NARROW_TABLE, TASK_WITH_INTERVAL, functionSummary, causeKey, cellRow, failureRows, failureStatusWords, itemWrites, legacyKey, newStandardRows, noStdKey, opensItem, opensPanel, filterChoices, fitWidths, graftRcm, linkChoices, linkSectionTitle, unlinkEmptiesFailure, hasLinkedEvidence, isRcmRow, openFor, positionOf, rowActions, secondTaskHint, newFailureAt, standardKeys, tableCols,
-  taskWithInterval, usualCols, withTableCols, modeTaskRows, taskKey, taskServes,
+  NARROW_TABLE, TASK_WITH_INTERVAL, functionSummary, causeKey, cellRow, firstToDecide, functionModesText, failureRows, failureStatusWords, itemWrites, legacyKey, newStandardRows, noStdKey, opensItem, opensPanel, filterChoices, fitWidths, graftRcm, linkChoices, linkSectionTitle, unlinkEmptiesFailure, hasLinkedEvidence, isRcmRow, openFor, positionOf, rowActions, secondTaskHint, newFailureAt, standardKeys, tableCols,
+  taskWithInterval, treeBeside, usualCols, withTableCols, modeTaskRows, taskKey, taskServes,
 } from "./explorerRcm.js";
 import { isolateOpen, levelsBelow } from "./treeIsolate.js";
 import { isolateItems } from "./treeRowMenu.js";
 import { dropZones } from "./rcmDrag.js";
-import { COLUMN, DEFAULT_COLUMNS, taskSumTip, belowDecisionText, checkValue, insideWords, phoneLine, failuresOn, loadPrefs, savePrefs } from "./rcmWorksheet.js";
+import { COLUMN, DEFAULT_COLUMNS, taskSumTip, belowCellText, belowDecisionText, checkValue, insideWords, phoneLine, failuresOn, loadPrefs, savePrefs } from "./rcmWorksheet.js";
 
 const DATA = {
   positions: [
@@ -159,6 +159,14 @@ test("the Evidence check column: hidden until evidence is linked somewhere, unle
   assert.equal("explorerCheck" in loadPrefs({ getItem: () => JSON.stringify({ cols: DEFAULT_COLUMNS }) }), false);
 });
 
+test("with a row's details open the tree gives the columns their room, never under its least nor over its own width", () => {
+  assert.equal(treeBeside({ width: 512, frame: 1235, win: 1440, least: 320 }), 365);
+  assert.equal(treeBeside({ width: 340, frame: 1235, win: 1440, least: 320 }), 340);
+  assert.equal(treeBeside({ width: 320, frame: 1075, win: 1280, least: 320 }), 320);
+  assert.equal(treeBeside({ width: 660, frame: 1700, win: 1920, least: 320 }), 660);
+  assert.equal(treeBeside({ width: 512, frame: undefined, win: 1440, least: 320 }), 512);
+});
+
 test("the usual columns by the window's width: under 1400 px, no Interval (it's in the Task cell) and no Evidence check", () => {
   assert.equal(NARROW_TABLE, 1400);
   const fresh = loadPrefs({ getItem: () => null });
@@ -168,6 +176,11 @@ test("the usual columns by the window's width: under 1400 px, no Interval (it's 
   assert.deepEqual(tableCols(fresh, false, { narrow: false }), ["effects", "consequence", "decision", "task", "interval"]);
   assert.deepEqual(tableCols(fresh, true, { narrow: false }), ["effects", "consequence", "decision", "task", "interval", "check"]);
   assert.deepEqual(usualCols({ narrow: true }), ["effects", "consequence", "decision", "task"]);
+  // A row's details open beside it: what they don't say. A chosen set stays.
+  assert.deepEqual(tableCols(fresh, true, { beside: true }), ["decision", "task", "interval", "check"]);
+  assert.deepEqual(tableCols(fresh, true, { narrow: true, beside: true }), ["decision", "task", "interval", "check"]);
+  assert.deepEqual(tableCols(fresh, false, { beside: true }), ["decision", "task", "interval"]);
+  assert.deepEqual(tableCols({ ...fresh, colsChosen: true, cols: ["effects", "decision"] }, false, { beside: true }), ["effects", "decision"]);
   // Saved before as the usual set (the page saves its prefs as it opens): still the usual ones, by width.
   const saved = loadPrefs({ getItem: () => JSON.stringify({ cols: DEFAULT_COLUMNS }) });
   assert.equal(saved.colsChosen, undefined);
@@ -209,6 +222,8 @@ test("the columns narrow to fit the pane before the table scrolls sideways, neve
   // The side panel open at 1280 px: the four main columns still fit.
   const mins = ids.reduce((t, id) => t + COLUMN[id].min, 0);
   assert.ok(mins <= 410, `the four columns at their least: ${mins} px`);
+  // Room for the longest thing said there: "12 to decide" as a chip, "Explained below".
+  assert.ok(COLUMN.decision.min >= 112);
   // A width already under its least (chosen narrower before) isn't widened.
   assert.equal(fitWidths(["task"], { task: 80 }, 60).task, 80);
   assert.deepEqual(fitWidths(ids, w, NaN), w);
@@ -319,6 +334,10 @@ test("the Decision and Task cells say what is below, and the panel and phone lin
   assert.equal(COLUMN.decision.text(cell("py")), "Explained below");
   assert.equal(COLUMN.task.text(cell("py")), "2 with a task below");
   assert.equal(belowDecisionText(cell("py")), "Explained below");
+  // In its cell, words that fit the column.
+  assert.equal(belowCellText(cell("py")), "Explained below");
+  const pending = { type: "fail", ref: { ...cell("py").ref, below: { ...cell("py").ref.below, undecided: 2 } }, sum: cell("py").sum };
+  assert.equal(belowCellText(pending), "2 to decide");
   assert.equal(insideWords(cell("py")), "Explained below");
   assert.equal(phoneLine(cell("py")), "Explained below");
   assert.equal(phoneLine(cell("px")), "1 failure mode · all decided · 1 to decide below");
@@ -329,6 +348,27 @@ test("the Decision and Task cells say what is below, and the panel and phone lin
   const ref = cell(causeKey("px", "x1"));
   assert.equal(phoneLine(ref), "on Pump · 2 to decide");
   assert.equal(COLUMN.decision.text(ref), "2 to decide");
+});
+
+test("a position isn't All decided while a functional failure in it has nothing under it", () => {
+  // The pump's failure comes from the seal's, whose failure mode sits outside it: both say so.
+  const done = mode("mb", "Bearing spalls", { outcome: "on_condition" });
+  const at = (seal) => ({ positions: [
+    { id: "plant", functions: [{ id: "pf", text: "Pump water", failures: [
+      { id: "px", text: "Delivers less", modes: [], effects: [], below: roll(1, 0, 1), explained_below: false,
+        causes: [cause("x1", "Runs rough", "pump", "Pump"), cause("x2", "Leaks", "pump", "Pump", { covered: !!seal.modes.length, chain: roll(0, 0, 0) })] }] }], unassigned: [] },
+    { id: "pump", functions: [{ id: "f1", text: "Turn", failures: [{ id: "x1", text: "Runs rough", modes: [done], causes: [], effects: [] },
+      { id: "x2", text: "Leaks", modes: seal.modes, causes: [], effects: [] }] }], unassigned: seal.loose },
+  ] });
+  const worn = mode("ms", "Faces worn", { outcome: "on_condition" });
+  const says = (d, key) => COLUMN.decision.text(cellRow(d.rows.get(key)));
+  const loose = graftRcm(buildDisplay(DATA, "positions"), at({ modes: [], loose: [worn] }));
+  assert.equal(says(loose, "px"), "Explained below · not finished");
+  assert.deepEqual([says(loose, "plant"), says(loose, "pump"), says(loose, "f1")], ["1 not finished", "1 not finished", "1 not finished"]);
+  assert.match(failureStatusWords(loose.rows.get("px")), /some of them have no failure mode yet/);
+  // Under its failure, every row says it's done.
+  const whole = graftRcm(buildDisplay(DATA, "positions"), at({ modes: [worn], loose: [] }));
+  assert.deepEqual(["px", "plant", "pump", "f1"].map((k) => says(whole, k)), ["Explained below", "All decided", "All decided", "All decided"]);
 });
 
 test("a failure shows ↑ n for the failures above it that it causes (and only there)", () => {
@@ -405,6 +445,15 @@ test("the picker's filter matches the position, function or failure text", () =>
   assert.deepEqual(filterChoices(down, "motor").map((g) => g.name), ["Motor"]);
   assert.equal(filterChoices(down, "pump")[0].items.length, 2); // the position's name keeps all its failures
   assert.deepEqual(filterChoices(down, "zzz"), []);
+  // A position with no failures yet is found by its name or its tag, with what's inside it; nothing
+  // typed, it's listed only where a cause is likely (not elsewhere on the tree).
+  const bare = (id, name, section, over = {}) => ({ id, name, tag: "", section, items: [], above: [], ...over });
+  const groups = [bare("p1", "Pump", "here"), bare("s1", "Seal", "inside"),
+    bare("p2", "High-lift pump", "rest", { tag: "HLP-02" }), bare("s2", "Seal", "rest", { above: [{ name: "High-lift pump", tag: "HLP-02" }] })];
+  assert.deepEqual(filterChoices(groups, "").map((g) => g.id), ["p1", "s1"]);
+  assert.deepEqual(filterChoices(groups, "HLP-02").map((g) => g.id), ["p2", "s2"]);
+  assert.deepEqual(filterChoices(groups, "hlp02").map((g) => g.id), ["p2", "s2"]);
+  assert.deepEqual(filterChoices(groups, "seal").map((g) => g.id), ["s1", "s2"]);
 });
 
 test("unlinking asks only when it would leave the higher failure with nothing explaining it", () => {
@@ -697,6 +746,44 @@ test("functionSummary: a position's functions with standards, failures and decid
   assert.deepEqual([s[0].standards, s[0].standardTexts, s[0].failures, s[0].modes, s[0].decided], [2, ["50 L/s"], 1, 2, 1]);
   assert.deepEqual([s[1].text, s[1].standards, s[1].modes], ["(no text yet)", 1, 0]);
   assert.deepEqual(functionSummary(display, null), []);
+});
+
+// A pump whose failure is explained by its motor's (on the position inside it).
+const EXPLAINED = (motorModes) => ({
+  positions: [
+    { id: "pump", functions: [{ id: "f1", text: "Pump water", failures: [
+      { id: "x1", text: "No flow", modes: [], causes: [{ id: "y1", text: "Doesn't turn", position: { id: "motor", name: "Motor" }, inside: true, covered: false, chain: [] }],
+        below: { modes: motorModes.length, undecided: 0, tasks: 0, mode_ids: motorModes.map((m) => m.id) } },
+    ] }] },
+    { id: "motor", functions: [{ id: "g1", text: "Turn the pump", failures: [{ id: "y1", text: "Doesn't turn", modes: motorModes }] }] },
+  ],
+});
+
+test("a function explained by linked failures below says their failure modes, not that it has none yet", () => {
+  const of = (modes) => {
+    const d = graftRcm(buildDisplay(DATA, "positions"), EXPLAINED(modes));
+    return functionSummary(d, d.rows.get("pump"))[0];
+  };
+  const two = of([mode("m1", "Winding burns out", { outcome: "rtf" }), mode("m2", "Bearing seizes")]);
+  assert.deepEqual([two.modes, two.below], [0, { modes: 2, decided: 1 }]);
+  assert.equal(functionModesText(two), "explained by 2 failure modes below, 1 decided");
+  assert.equal(functionModesText(of([])), "explained below, no failure modes there yet");
+  assert.equal(functionModesText({ modes: 1, decided: 1, below: { modes: 1, decided: 0 } }), "1 failure mode, 1 decided · explained by 1 failure mode below, 0 decided");
+  assert.equal(functionModesText({ modes: 0, decided: 0, below: null }), "no failure modes yet");
+  assert.equal(functionModesText({ modes: 2, decided: 1, below: null }), "2 failure modes, 1 decided");
+});
+
+test("firstToDecide: the first failure mode with no decision under a row, then the lower failures linked as causes", () => {
+  const done = { outcome: "rtf" };
+  const d = graftRcm(buildDisplay(DATA, "positions"), RCM);
+  assert.equal(d.rows.get(firstToDecide(d, "plant")).ref.decision, null);
+  assert.equal(firstToDecide(d, "pump"), "m1");
+  const linked = graftRcm(buildDisplay(DATA, "positions"), EXPLAINED([mode("m1", "Winding burns out", done), mode("m2", "Bearing seizes")]));
+  assert.equal(firstToDecide(linked, "plant"), "m2");
+  assert.equal(firstToDecide(linked, "x1"), "m2"); // the failure itself, through its link
+  const all = graftRcm(buildDisplay(DATA, "positions"), EXPLAINED([mode("m1", "Winding burns out", done)]));
+  assert.equal(firstToDecide(all, "plant"), null);
+  assert.equal(firstToDecide(all, "gone"), null);
 });
 
 // ---- tasks: the tree's fifth level -------------------------------------------------------

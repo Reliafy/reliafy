@@ -17,6 +17,7 @@ from backend.services import samples as samples_service
 from backend.services import access as access_service
 from backend.services.access import AccessCtx
 from backend.schema import Dataset
+from backend.library.entries import came_from
 
 # The name the one file had, so log lines read as before. A module that logs gets the same
 # object with the same getLogger call.
@@ -41,7 +42,6 @@ def _model_summary(model, ctx: AccessCtx) -> dict:
         "created_at": model.created_at.isoformat(),
         "dataset_id": model.dataset_id,
         "is_sample": samples_service.is_sample(model.owner_id),
-        **({"from_library": model.from_library} if model.from_library else {}),
         "read_only": not access_service.can_write(ctx, model.owner_id),
         "updated_by": (model.updated_by or {}).get("name"),
         # Randomness verdict (weibull beta CI / exponential), used when picking
@@ -111,7 +111,6 @@ def _dataset_summary(dataset, ctx: AccessCtx, n_models: int = 0, last_mapping: d
         "measurements": _measurements_summary(dataset),
         "created_at": dataset.created_at.isoformat(),
         "is_sample": samples_service.is_sample(dataset.owner_id),
-        **({"from_library": dataset.from_library} if dataset.from_library else {}),
         "read_only": not access_service.can_write(ctx, dataset.owner_id),
     }
 
@@ -155,6 +154,7 @@ def _dataset_detail(dataset, session, ctx: AccessCtx) -> dict:
         reading, reading_source = None, "guessed"
     return {
         **summary,
+        **came_from(session, dataset.from_library, ctx),
         # How the columns are read for modelling (dataset_reading): kept from
         # upload ("saved"), or derived for an older dataset from its newest
         # model ("last_model") or a guess ("guessed"), never written back.
@@ -174,6 +174,7 @@ def _dataset_detail(dataset, session, ctx: AccessCtx) -> dict:
         "years": preview.get("years"),
         "nonpositive": preview.get("nonpositive"),
         "low_rows": preview.get("low_rows"),
+        "totals": preview.get("totals"),
         "bad_numbers": preview.get("bad_numbers"),
         # Wholly blank rows, skipped by every fit (n_rows still counts them).
         "blank_rows": preview.get("blank_rows", 0),

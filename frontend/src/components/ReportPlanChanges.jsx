@@ -37,7 +37,7 @@ import "./ReportPlanChanges.css";
 //
 //   report     the report as the server has it (its actions carry `plan`)
 //   editable   whether this person can change it
-//   onSaved    (the report as it is now, what to say) after a change
+//   onSaved    (the report as it is now, what to say, whether a change was added) after a change
 export default function ReportPlanChanges({ report, editable, busy = false, onSaved }) {
   const change = useTaskChange();
   const [adding, setAdding] = useState(false);
@@ -81,7 +81,7 @@ export default function ReportPlanChanges({ report, editable, busy = false, onSa
           ))}
         </ul>
       )}
-      {adding && <ProposeChange report={report} onClose={() => setAdding(false)} onDone={(view) => { setAdding(false); onSaved(view, "Proposed the change."); }} />}
+      {adding && <ProposeChange report={report} onClose={() => setAdding(false)} onDone={(view) => { setAdding(false); onSaved(view, "Proposed the change.", true); }} />}
     </Section>
   );
 }

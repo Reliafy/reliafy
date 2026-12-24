@@ -5,7 +5,7 @@ import { LIBRARY_PATH, recordPath, sourcePath } from "../libraryModels.js";
 import { otherWorkspaceOf } from "../libraries.js";
 import { useWorkspace } from "../WorkspaceProvider.jsx";
 import { relativeTime } from "../instrument.js";
-import { TYPE_LABEL, TYPE_FILTERS, deleteAnyModel, loadAllModels } from "../allModels.js";
+import { MODEL_COLLECTIONS, TYPE_LABEL, TYPE_FILTERS, deleteAnyModel, loadAllModels } from "../allModels.js";
 import Chip from "../components/ui/Chip.jsx";
 import { PlusIcon, RowActions, RowLink, itemName, rowOpen } from "../components/LibRows.jsx";
 import { SectionHeader, SectionList } from "../components/SectionPage.jsx";
@@ -14,6 +14,7 @@ import { useActivation } from "../components/FirstRun.jsx";
 import UnsavedFitReminder from "../components/UnsavedFitReminder.jsx";
 import { useConfirm } from "../components/ConfirmProvider.jsx";
 import { deleteOrRemoveConfirm } from "../confirm.js";
+import { keptInIssues } from "../issuesHolding.js";
 import Panel from "../components/Panel.jsx";
 import "./AllModelsPage.css";
 import Callout from "../components/ui/Callout.jsx";
@@ -39,7 +40,7 @@ export default function AllModelsPage() {
 
   const confirm = useConfirm();
   const onDelete = async (row) => {
-    if (!(await confirm(deleteOrRemoveConfirm(row, "model", { name: itemName(row) })))) return;
+    if (!(await confirm(deleteOrRemoveConfirm(row, "model", { name: itemName(row), also: keptInIssues(MODEL_COLLECTIONS[row.type], row.id) })))) return;
     try {
       await deleteAnyModel(row);
       load();
@@ -62,7 +63,7 @@ export default function AllModelsPage() {
 
       {error && <Callout tone="danger">{error}</Callout>}
       {/* The Free limit counts every saved model kind (the server's "models"). */}
-      <StorageCapNotice kind="models" one="saved model" many="saved models" refreshKey={rows} />
+      <StorageCapNotice kind="models" one="saved model" many="saved models" rows={rows} />
 
       <SectionList
         loadError={loadError}

@@ -7,7 +7,7 @@ import ClampLines from "./ui/ClampLines.jsx";
 import { fmtDate, fmtDated } from "./MaintenanceParts.jsx";
 import { RowIcon } from "./TreePane.jsx";
 import { FailedLine, OpenReports } from "./ReportedFailure.jsx";
-import { TreeCapNotice } from "./StorageCap.jsx";
+import { TreeFullLine, useCapReached } from "./StorageCap.jsx";
 import OperatingContextCard from "./OperatingContextCard.jsx";
 import ForecastLinks from "./ForecastLinks.jsx";
 import { byName, insideWords, positionClassesIn, summaryStatus } from "../assetTree.js";
@@ -22,7 +22,7 @@ import { getMaintenanceLocation, getOperatingPlan, getPositionCondition, getRoll
 import { headline, inUseWords } from "../explorerModels.js";
 import { builtAsTitle, carriedAsTitle, classLabel, isDesignClass } from "../positionClass.js";
 import { useWorkManagementOn } from "../ConfigProvider.jsx";
-import { bookedRuns, hoursWords, planWords } from "../operatingPlan.js";
+import { bookedRuns, dutyWords, hoursWords, onlyByUse } from "../operatingPlan.js";
 import { meterDutyText } from "../explorerOperations.js";
 import Loading from "./ui/Loading.jsx";
 import { formatCount, formatDecimals } from "../format.js";
@@ -125,8 +125,9 @@ function StatusChips({ r, position, version }) {
 }
 
 // The counts here and below (GET /rollup), read once for the row: the Here and below chips and the
-// Measurements list (the points below it, each with where it lives) both use them.
-function useRollup(r, on = true) {
+// Measurements list (the points below it, each with where it lives) both use them. `version`: counted again
+// when the tree is read again (five parts added under it); the last counts stand until then.
+function useRollup(r, on = true, version = null) {
   const { search } = useLocation();
   const root = new URLSearchParams(search).get("root");
   const wanted = on && (r.type === "pos" || r.type === "loc");
@@ -138,7 +139,7 @@ function useRollup(r, on = true) {
     getRollup(r.key, root).then((d) => live && setState({ key, data: d, error: null }),
       (e) => live && setState({ key, data: null, error: e.message }));
     return () => { live = false; };
-  }, [key, wanted]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [key, wanted, version]); // eslint-disable-line react-hooks/exhaustive-deps
   return wanted && state.key === key ? state : null;
 }
 
@@ -183,7 +184,9 @@ function Facts({ r, display, fittedFrom, fitments = null, lives = null, reports 
   if (r.type === "pos" && !design) {
     // Built from a product's design: its design position is its class (by product and path).
     rows.push(["Position class", isDesignClass(p) ? (
-      <>{classLabel(p)}<span className="text-muted xs td-sub">From its product's design</span></>
+      <>{classLabel(p)}<span className="text-muted xs td-sub">
+        {/* The class typed on the design is only its text: like positions go by the design's own place, so it's said beside it. */}
+        From its product&apos;s design{p.position_class?.trim() ? `, where its class reads ${p.position_class.trim()}` : ""}</span></>
     ) : p.position_class && !explorerCmms() ? p.position_class : p.position_class ? (
       <Link to={positionClassPath(p.position_class)} title="Its class: the class's forecast, spares and how many to hold">{p.position_class}</Link>
     ) : quiet("None")]);
@@ -193,7 +196,8 @@ function Facts({ r, display, fittedFrom, fitments = null, lives = null, reports 
         {(p.item.serial || fittedFrom?.from) && (
           <span className="text-muted xs td-sub">
             {[p.item.serial && `Serial ${p.item.serial}`,
-              fittedFrom?.from && `fitted since ${fmtDated(fittedFrom.from, fittedFrom.from_precision)}`].filter(Boolean).join(" · ")}
+              fittedFrom?.from && `fitted since ${fmtDated(fittedFrom.from, fittedFrom.from_precision)}`,
+              fittedFrom?.recorded_by && `recorded by ${fittedFrom.recorded_by}`].filter(Boolean).join(" · ")}
           </span>
         )}
         {failure && <span className="td-sub maint-overdue"><FailedLine row={failure} positionId={r.key} capital /></span>}
@@ -226,8 +230,9 @@ function Facts({ r, display, fittedFrom, fitments = null, lives = null, reports 
       rows.push(["", (
         <span className="cluster items-stretch">
           {fitting.map((a) => (
-            <button key={a.kind} type="button" className="secondary sm" onClick={() => openFitting(a.kind)}>{a.label}</button>
+            <button key={a.kind} type="button" className="secondary sm" disabled={!!a.why} onClick={() => openFitting(a.kind)}>{a.label}</button>
           ))}
+          {fitting.some((a) => a.why) && <Reason under>{fitting.find((a) => a.why).why}</Reason>}
         </span>
       )]);
     }
@@ -500,7 +505,7 @@ function insideChips(k) {
   );
 }
 
-function Inside({ r, display, onSelect, version = 0, add, here = null, design = false, more = [], redundancy = null }) {
+function Inside({ r, display, onSelect, add, here = null, design = false, more = [], redundancy = null, full = null }) {
   const [sort, setSort] = useState("tree");
   // Work management off (workManagement.js): no sort by overdue or open work.
   const workOrders = useWorkManagementOn();
@@ -565,13 +570,14 @@ function Inside({ r, display, onSelect, version = 0, add, here = null, design = 
       {kids.length > SHOWN_INSIDE && (
         <p className="text-muted sm m-0">Showing the first {SHOWN_INSIDE} of {formatCount(kids.length)}. Filter the tree to find the rest.</p>
       )}
-      {(add || here) && !design && <TreeCapNotice refreshKey={version} />}
-      {here && (
+      {/* All the plan's lines used: one line in place of the add rows, which would all be greyed. */}
+      {(add || here) && full && <TreeFullLine hit={full} />}
+      {here && !full && (
         <AddRow onClick={here.onSelect} disabled={here.disabled}>
           {here.label}{here.disabled && here.reason ? <span className="sr-only">: {here.reason}</span> : null}
         </AddRow>
       )}
-      {[add, ...more].filter(Boolean).map((a) => (
+      {!full && [add, ...more].filter(Boolean).map((a) => (
         <AddRow key={a.label} onClick={a.onSelect} disabled={a.disabled}>
           {a.label}{a.disabled && a.reason ? <span className="sr-only">: {a.reason}</span> : null}
         </AddRow>
@@ -619,7 +625,7 @@ function LifeModel({ r, add, open, version, onChanged = null, ages = null }) {
       ) : null}
       {link && age ? <p className="text-muted sm m-0">Age now: {age}</p> : null}
       {!link ? (
-        <p className="text-muted sm m-0">None yet. Add one from numbers you have (a data sheet, an MTBF) or fit one from its failure history.</p>
+        <p className="text-muted sm m-0">None yet. Add one: a saved model, or numbers you have (a data sheet, an MTBF). Or fit one from its failure history.</p>
       ) : null}
     </Section>
   );
@@ -633,7 +639,7 @@ function Forecast({ r }) {
   const root = new URLSearchParams(search).get("root");
   return (
     <Section title="Forecast" tip="Failures, spares, labour hours and costs to expect, from the models, ages, operating plan and costs recorded here and below. Opens the forecast tool filled in; nothing here changes.">
-      <ForecastLinks row={r} root={root} lead={false} />
+      <ForecastLinks row={r} root={root} lead={false} tab="summary" />
     </Section>
   );
 }
@@ -659,7 +665,7 @@ function OperatingPlanLine({ r }) {
   q.set("arrange", "positions");
   q.set("sel", r.key);
   if (kind === "position") q.set("plan", r.key);
-  const words = plan ? `${planWords(plan.plan, { runs: false })}${plan.hours_per_week != null ? ` · ${hoursWords(plan.hours_per_week)}` : ""}` : null;
+  const words = plan ? `${dutyWords(plan.plan, { runs: false })}${plan.hours_per_week != null && !onlyByUse(plan.plan) ? ` · ${hoursWords(plan.hours_per_week)}` : ""}` : null;
   const meter = data.meter;
   // No duty, but readings with a rate: dates by use come from that rate, so say it (a duty-less
   // position isn't treated as running all day when its readings say otherwise).
@@ -878,7 +884,12 @@ export default function TreeSummary({
     });
   }, [row.key]);
   const fitData = row.type === "pos" && !design ? position?.data : null;
-  const fitKinds = fitData && canFit && !canFit.disabled ? fittedActions(fitData) : [];
+  // The Free plan's lines all used: said beside Fit or Replace before it's pressed (taking an item out
+  // still works), and in place of the add rows.
+  const cap = useCapReached("tree_lines", version);
+  const full = design || cap?.viewOnly ? null : cap; // in a team only to view, each add says why itself
+  const fitKinds = (fitData && canFit && !canFit.disabled ? fittedActions(fitData) : [])
+    .map((a) => (full && a.kind !== "remove" ? { ...a, why: `A new item takes a line of its own, and all ${full.cap} are in use` } : a));
   const fitKind = fitting?.key === row.key && fitKinds.some((a) => a.kind === fitting.kind) ? fitting.kind : null;
   const bulkKind = bulk?.key === row.key ? bulk.kind : null;
   const blocked = add?.disabled ? { disabled: true, reason: add.reason } : {};
@@ -892,7 +903,7 @@ export default function TreeSummary({
   // alone), the Summary is what the row is, what's fitted and what's inside it: no status, roll-up,
   // costs, work, plans, forecasts, counters or documents (each read is the rest of Maintenance's).
   const cmms = explorerCmms();
-  const rolled = useRollup(row, cmms);
+  const rolled = useRollup(row, cmms, version);
   return (
     <div className="td-sum">
       {!design && cmms && <StatusChips r={row} position={row.type === "pos" ? position : null} version={version} />}
@@ -931,7 +942,7 @@ export default function TreeSummary({
       {cmms && row.type === "pos" && (
         <OperatingContextCard positionId={row.key} state={position} onSaved={onContextSaved} />
       )}
-      <Inside r={row} display={display} onSelect={onSelect} version={version} add={add} here={here} design={design} more={more} redundancy={redundancy} />
+      <Inside r={row} display={display} onSelect={onSelect} add={add} here={here} design={design} more={more} redundancy={redundancy} full={full} />
       {bulkKind === "several" && (
         <AddSeveral key={`${row.key}:several`} parent={{ id: row.key, name: row.ref.name || "this position" }}
                     onChanged={bulkChanged} onClose={bulkClose} />

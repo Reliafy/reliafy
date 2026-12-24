@@ -3,11 +3,12 @@ import { NavLink, useLocation, useNavigate } from "react-router-dom";
 import Logo from "./Logo.jsx";
 import FormModal from "./ui/FormModal.jsx";
 import Select from "./Select.jsx";
-import HelpButton from "./HelpButton.jsx";
+import HelpButton, { openGuide } from "./HelpButton.jsx";
 import GlobalSearch from "./GlobalSearch.jsx";
 import { useWorkspace } from "../WorkspaceProvider.jsx";
 import { askToLeave } from "../useLeaveGuard.js";
-import { placeAfterSwitch } from "../workspaceSwitch.js";
+import { nameEnds, placeAfterSwitch } from "../workspaceSwitch.js";
+import { waitingChip } from "../teamOffers.js";
 import { createTeam } from "../api.js";
 import Chip from "./ui/Chip.jsx";
 import Field from "./ui/Field.jsx";
@@ -68,6 +69,11 @@ export function CreateTeamModal({ onClose, onCreated }) {
             editing needs their own Pro plan. Your personal workspace stays
             private.
           </p>
+          <p className="text-muted m-0">
+            You&rsquo;ll be its owner. If your Pro plan ends, the team is read-only for everyone. You can hand it to
+            another member later, such as a client whose work it is.{" "}
+            <button type="button" className="link" onClick={() => openGuide("work-as-a-team", "hand-a-team-to-someone-else")}>Handing a team over</button>
+          </p>
         </>
       )}
     </FormModal>
@@ -80,8 +86,12 @@ const MenuIcon = () => (
   </svg>
 );
 
+// A workspace's long name, cut in its middle where the bar has no room for it.
+const CutName = ({ start, end }) => <span className="nav-cut"><span className="nav-cut-start">{start}</span><span className="nav-cut-end">{end}</span></span>;
+
 export default function NavBar({ menuOpen = false, onMenu, menuButtonRef }) {
-  const { workspace, setWorkspaceId, teams, activeTeam, refreshTeams, invites } = useWorkspace();
+  const { workspace, setWorkspaceId, teams, activeTeam, refreshTeams, invites, offers } = useWorkspace();
+  const waiting = waitingChip(invites, offers);
   const navigate = useNavigate();
   const { pathname, search } = useLocation();
   const [creatingTeam, setCreatingTeam] = useState(false);
@@ -101,7 +111,7 @@ export default function NavBar({ menuOpen = false, onMenu, menuButtonRef }) {
   };
 
   return (
-    <nav className={"navbar" + (activeTeam || invites.length > 0 ? " needs-room" : "")}>
+    <nav className={"navbar" + (activeTeam || waiting ? " needs-room" : "") + (waiting ? " is-asked" : "")}>
       <div className="navbar-inner">
         {/* Phone only (CSS): opens the sidebar as an off-canvas drawer. */}
         {onMenu && (
@@ -125,21 +135,14 @@ export default function NavBar({ menuOpen = false, onMenu, menuButtonRef }) {
         <div className="nav-workspace">
           <GlobalSearch />
           <HelpButton />
-          {invites.length > 0 && (
-            <Chip
-              tone="accent"
-              onClick={() => navigate("/home")}
-              title="Team invitations waiting for your answer: accept or decline them on Home."
-            >
-              {invites.length === 1 ? "Team invitation" : `${invites.length} team invitations`}
-            </Chip>
-          )}
+          {waiting && <Chip tone="accent" onClick={() => navigate("/home")} title={waiting.title}>{waiting.label}</Chip>}
           {activeTeam && (activeTeam.frozen || activeTeam.can_edit === false) && (
             <Chip
               tone="warning"
+              className="nav-view-only"
               onClick={() => navigate("/team")}
               title={activeTeam.frozen
-                ? "The team owner's Pro plan has lapsed — the workspace is read-only until it's renewed."
+                ? `This team is read-only until ${activeTeam.role === "owner" ? "you have" : "its owner has"} Pro.`
                 : "You can view everything in this team. Editing needs a Pro plan."}
             >
               View only
@@ -152,7 +155,7 @@ export default function NavBar({ menuOpen = false, onMenu, menuButtonRef }) {
             title={`Workspace: ${activeTeam?.name || "Personal"}`}
             options={[
               { value: "personal", label: "Personal" },
-              ...teams.map((t) => ({ value: t.id, label: t.name })),
+              ...teams.map((t) => ({ value: t.id, label: t.name, shown: <CutName {...nameEnds(t.name)} /> })),
               { value: "__create__", label: "＋ New team…" },
             ]}
           />

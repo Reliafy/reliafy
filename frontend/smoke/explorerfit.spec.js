@@ -105,11 +105,11 @@ test("at 1280x720 the RCM table fits: no column cut off, the interval in the Tas
   expect(rows).toBeGreaterThanOrEqual(Math.min(18, await page.locator(".tp-body .tp-row").count()));
   await shot(page, "fit-1-1280-usual-columns");
 
-  // The side panel open: the four main columns still show, whole.
+  // The side panel open: the columns it doesn't say itself still show, whole.
   await basket.locator(".tt-tree").click();
   await expect(page.getByRole("complementary", { name: "Details" })).toBeVisible();
   const open4 = await headers(page);
-  for (const name of ["Failure effects", "Consequence", "Decision", "Task"]) {
+  for (const name of ["Decision", "Task", "Interval"]) {
     expect(open4.find((h) => h.name === name), name).toEqual({ name, clipped: false });
   }
   await shot(page, "fit-2-1280-panel-open");
@@ -226,10 +226,10 @@ test("offline, a save says so in plain words and keeps what was typed: the dialo
   // Add function (the position's row menu): the dialog stays open with the text, and says what to do.
   await rcmRowMenu(page, `Yard pump ${tag}`, "Add function");
   const dialog = page.getByRole("dialog", { name: "Add a function" });
-  await dialog.getByRole("textbox").fill(`Hold the water ${tag}`);
+  await dialog.getByRole("textbox").first().fill(`Hold the water ${tag}`);
   await dialog.getByRole("button", { name: "Add function" }).click();
-  await expect(dialog.getByRole("alert")).toHaveText("Couldn't save. Check your connection and try again.");
-  await expect(dialog.getByRole("textbox")).toHaveValue(`Hold the water ${tag}`);
+  await expect(dialog.getByRole("alert")).toContainText("Couldn't save. Check your connection and try again.");
+  await expect(dialog.getByRole("textbox").first()).toHaveValue(`Hold the water ${tag}`);
   await expect(page.getByText("Failed to fetch")).toHaveCount(0);
   await shot(page, "offline-1-add-function");
   await dialog.getByRole("button", { name: "Cancel" }).click();

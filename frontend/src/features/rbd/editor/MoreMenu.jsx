@@ -5,6 +5,7 @@ import { JSON_EXPORT_TIP, PYTHON_EXPORT_TIP } from "../../../api.js";
 import { unitInText } from "../../../components/unitText.js";
 import { formatNumber } from "../../../format.js";
 import { canRedo, canUndo } from "../../../rbdHistory.js";
+import { SAVE_AS_NEW_HINT } from "../../../rbdSaveState.js";
 import { MoreIcon } from "./icons.jsx";
 import ToolbarMenu from "./ToolbarMenu.jsx";
 
@@ -12,7 +13,7 @@ export default function MoreMenu({
   moreBtnRef, full, toggleFull, undo, redo, history, dirtySinceStep, saveStatus, savedRbdId, setModal, autosavePref,
   autosaveHeld, autosave, toggleAutosave, autoLayout, network, repairable, setPhasesOpen, mission, everyInstant,
   toggleAllInstant, diagramCosts, rbdUnit, policies, exportAs, exporting, exportPicture,
-  pane,
+  pane, unitsItems = [],
 }) {
   return (
     <ToolbarMenu label={<MoreIcon />} title="More for the diagram: costs, crews, phases, auto-arrange" aria="More" caret={false} look="ghost sm" triggerRef={moreBtnRef}>
@@ -28,7 +29,10 @@ export default function MoreMenu({
       )}
       <div className="rbd-menu-sep rbd-mi-tight" role="separator" />
       {savedRbdId && saveStatus.action !== "view" && (
-        <button className="ovm-item" onClick={() => setModal("saveasnew")}>Save as new…</button>
+        <button className="ovm-item" onClick={() => setModal("saveasnew")}>
+          Save as new…
+          <span className="ovm-why">{SAVE_AS_NEW_HINT}</span>
+        </button>
       )}
       {/* Autosave starts once the diagram has been saved and named: before that the item says so,
           rather than a tick beside "Not saved yet". */}
@@ -42,6 +46,7 @@ export default function MoreMenu({
       </button>
       <div className="rbd-menu-sep" role="separator" />
       <button className="ovm-item" onClick={autoLayout}>Auto-arrange</button>
+      {unitsItems.map((it) => <button key={it.id} className="ovm-item" onClick={it.onSelect}>{it.label}</button>)}
       {!network && (
         <button
           className="ovm-item"

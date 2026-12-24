@@ -44,6 +44,7 @@ export const GUIDE_COVERAGE = [
   { feature: "Test planning: life test precision", href: "/strategy/test-planning/life" },
   { feature: "Test planning: accelerated test", href: "/strategy/test-planning/accelerated" },
   { feature: "Test planning: comparison", href: "/strategy/test-planning/comparison" },
+  { feature: "Test planning: reliability growth", href: "/strategy/test-planning/growth" },
   // Fleets.
   { feature: "Fleet failure and spares forecasts", href: "/forecasts" },
   { feature: "Spares forecast (quick, not saved)", href: "/forecasts/spares" },

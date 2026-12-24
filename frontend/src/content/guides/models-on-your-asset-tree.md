@@ -183,8 +183,8 @@ working. **It can fail** takes the mark off.
 What a failure and a planned replacement cost is on the position's class, so like
 positions share it. Open **Failure and replacement costs** under a position's facts on
 its **Summary**, or under **Costs** in a life model's details, to see or change them. A
-position with no class gets one right there (pick one or type a new name, such as Dredge
-impeller), or in **Fit an item**. A
+position with no class gets one right there (pick one or type a new name, such as Escalator
+handrail), or in **Fit an item**. A
 failure mode's own costs, on the RCM tab, win over the class's.
 
 ## Accelerated-life and covariate models

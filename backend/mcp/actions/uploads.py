@@ -193,7 +193,7 @@ def create_upload(
         "(CSV or .xlsx, then change rbd_upload_outage_log); document (a PDF to keep in the workspace, where your account "
         "can, at most 20 MB)."))],
     filename: Annotated[str, Field(min_length=1, max_length=255, description=(
-        "The file's name with its extension, e.g. pump-skid.rsgz or fmea.xlsx."))],
+        "The file's name with its extension, e.g. packing-line.rsgz or fmea.xlsx."))],
     size_bytes: Annotated[Optional[int], Field(ge=1, description=(
         "The file's size if known — refused here at once if it's over the limit."))] = None,
 ) -> dict[str, Any]:

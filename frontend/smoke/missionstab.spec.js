@@ -18,6 +18,13 @@ const WORKED_OUT = { timeout: 30_000 };
 const sideways = (page) => page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
 const nameRow = (page, text) => page.locator(".tp-row", { has: page.locator(".tp-nm", { hasText: text }) });
 
+// How the answers were worked out is folded to a line: opened, if it isn't yet.
+async function openHow(page) {
+  const how = page.getByRole("button", { name: "How it's worked out" });
+  await expect(how).toBeVisible();
+  if ((await how.getAttribute("aria-expanded")) !== "true") await how.click();
+}
+
 test("missions tab: empty, New mission…, its setup and two answers, at desktop and 400 px", async ({ page, request, problems }) => {
   const tag = `mt${Date.now()}`;
   const site = await postOk(request, `${M}/positions`, { name: `Water site ${tag}` });
@@ -65,6 +72,7 @@ test("missions tab: empty, New mission…, its setup and two answers, at desktop
   await expect(cards.getByRole("heading", { name: "Chance of completing" })).toBeVisible(WORKED_OUT);
   await expect(cards.getByRole("heading", { name: "Failures to expect" })).toBeVisible();
   await expect(cards).toContainText(/Mission length: /);
+  await openHow(page);
   await expect(page.locator(".mission-assumed")).toContainText("Planned maintenance isn't counted yet");
   await expect(page.locator(".mission-assumed")).toContainText("Calendar time: 12 months ≈ 2,087 operating hours at 8 h a day, 5 days a week");
   await expect(page.locator(".mission-cards")).toContainText("chance of completing a 12-month mission");
@@ -126,6 +134,7 @@ test("missions tab: phases, their covariates and a schedule within a phase, as b
   // phases, and the phases as a compact table.
   await mission.locator(".tp-nm").click();
   await expect(page.locator(".mission-cards")).toContainText("Chance of completing", WORKED_OUT);
+  await openHow(page);
   await expect(page.locator(".mission-assumed")).toContainText("2 phases");
   const table = page.locator(".mission-phase-scroll .table tbody tr");
   await expect(table).toHaveCount(2);
@@ -206,6 +215,7 @@ test("missions tab: a 10-flight-hour sortie on operating time, its phases in fli
   await expect(cards.locator(".mission-card").first()).toContainText("Mission length: 10 flight hours", WORKED_OUT);
   await expect(cards.locator(".mission-card").nth(1)).toContainText("Mission length: 10 flight hours");
   await expect(cards).toContainText("chance of completing a 10-flight-hour mission");
+  await openHow(page);
   await expect(page.locator(".mission-assumed")).toContainText("Operating time: 10 flight hours, no calendar needed");
   // Small figures read plainly: no scientific notation and no range of "0–0".
   await expect(cards).not.toContainText(/\de-\d/);

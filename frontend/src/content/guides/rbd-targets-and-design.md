@@ -1,6 +1,6 @@
 ---
 title: "Set a system target and design to meet it"
-task: "My system must reach 99% at 500 hours: what does each block need, and where should the redundancy go?"
+task: "There's a target for the whole system: what does each block need, and where should the redundancy go?"
 category: "Reliability block diagrams"
 prerequisites: "A diagram whose blocks all have non-repairable models (and, for a repairable one, repair times)."
 related_href: "/systems/rbds"
@@ -8,8 +8,8 @@ related_label: "Open your RBDs"
 order: 34
 ---
 
-A requirement is usually written for the whole system: "99% reliable over a
-500-hour mission", or "99.9% available". The diagram tells you whether the
+A requirement is usually written for the whole system: "97% reliable over a
+2,000-hour season", or "99.9% available". The diagram tells you whether the
 design meets it. Two tabs then tell you how to close the gap:
 
 - **Targets** splits the system target into a target for each block. It
@@ -20,21 +20,21 @@ design meets it. Two tabs then tell you how to close the gap:
   one that reaches the target.
 
 Both are exact and work on the diagram as it stands, saved or not. This
-guide uses a cooling-water train: a controller, a pair of duty pumps and a
-heat exchanger, in series.
+guide uses a greenhouse's ventilation: a power supply, a pair of extract fans
+(either one is enough) and the motor that opens the louvres, in series.
 
 ## Give each block a target (Targets tab)
 
 Open the diagram from **Modelling → System models → RBDs** and choose the **Targets** tab. Enter the
-**Target reliability** (a percentage, e.g. 99) and the **Mission time**, pick a **Method** and
+**Target reliability** (a percentage, e.g. 97) and the **Mission time**, pick a **Method** and
 press **Allocate**.
 
-![The Targets tab: a 99% target at 500 hours, and what each block needs](/guides/img/targets-01-allocate.png)
+![The Targets tab: a 97% target at 2,000 hours, and what each block needs](/guides/img/targets-01-allocate.png)
 
-For the train, a 99% target at 500 hours needs all three blocks to improve.
-The system is at 93.9% today. The controller has to go from 95.1% to 99.27%,
-the pump pair from 98.9% to 99.78% and the heat exchanger from 99.83% to
-99.945%. Meet those and the system meets 99.0%.
+For the greenhouse, a 97% target at 2,000 hours needs all three blocks to
+improve. The system is at 89.8% today. The power supply has to go from 94.2% to
+98.6%, the louvre motor from 97.3% to 99.15% and the pair of fans from 98.0% to
+99.32%. Meet those and the system meets 97.0%.
 
 The method decides how the improvement is shared out. **How the methods
 compare** under the form explains each one; in short:
@@ -49,25 +49,33 @@ compare** under the form explains each one; in short:
   works on series systems only.
 - **Simple (weighted)** starts from the diagram alone, before you have block
   data. A weight makes a block take more or less of the change.
-- **Equal** gives every block the same reliability: a quick first budget.
+- **Equal** gives every block the same reliability: a quick first budget. Fix
+  a block at what it is, and the rest share what's left equally.
 
 **Equal** and **Simple (weighted)** need no life on any block and no mission
 time, so you can split a target as soon as the diagram is drawn. With a
 mission time, each target is also given as a mean life at a constant failure
-rate: 99.75% over 500 hours is a mean life of about 199,000 hours, a figure a
+rate: 98.5% over 2,000 hours is a mean life of about 132,000 hours, a figure a
 supplier can quote against.
 
-**Advanced: per-block settings** lets you **Fix** a block you can't change
-(a bought-in unit, say), give it a weight, cap how good it can get (**Best
-(%)**) or say how easily it improves (**Feasibility**, 0 to 0.99). Which
-columns appear depends on the method.
+**Settings for each block** lets you tick a block you can't change as **Fixed**
+(one that's already ordered, say), give it a **Weight** (blank counts as 1), cap how good
+it can get (**Best (%)**) or say how easily it improves (**Feasibility**, 0 to
+0.99). Which columns appear depends on the method. Under **Equal** only the
+block you fix needs a figure of its own, so the rest can still be blank.
 
 If the target can't be reached that way, the answer says so, gives the
-range the system can reach and names the blocks you fixed, limited or gave a
-weight of 0. Where the highest can be reached, a link tries it.
+range the system can reach and names the blocks you fixed (and what at),
+limited or gave a weight of 0. Where the highest can be reached, a link tries
+it; another goes to the **Design** tab, where a copy of a block may do it.
 
-**CSV** by the table saves it as a file, to send a supplier. The target, the
-method and what you typed under **Advanced** are saved with the diagram, as are
+The answer is drawn on the diagram as well, each block with what it needs.
+The figures go together: the target is met when every block meets its own. They
+are rounded to the side that meets it, a reliability or mean life up and a repair
+time down, so a block that just meets the figure shown is good enough.
+**CSV** by the table saves it as a file, to send a supplier, with the target,
+the mission time and the method beside each block. The target, the
+method and what you typed for each block are saved with the diagram, as are
 the prices and limits on the **Design** tab.
 
 ### A repairable diagram: availability targets
@@ -82,9 +90,10 @@ only one of them.
 
 ![Availability targets: the mean life or repair time each block needs](/guides/img/targets-02-availability.png)
 
-In the repairable train, a 99.9% target needs two blocks to improve. The heat
-exchanger needs 99.929%: a mean life of 78,300 hours instead of 40,000, or a
-repair time of 28.6 hours instead of 56. The pumps are marked **keeps its
+The repairable example is a sawmill: a log loader, two saws side by side (either
+one keeps the mill going) and a drying kiln. A 99.9% target needs two blocks to
+improve. The kiln needs 99.929%: a mean life of 78,300 hours instead of 40,000, or a
+repair time of 28.6 hours instead of 56. The saws are marked **keeps its
 own**: blocks with scheduled maintenance, proof tests, standby, instant
 repair or a common-cause group keep their figures, because a single mean
 life and repair time can't describe them.
@@ -100,7 +109,7 @@ second unit. On a non-repairable diagram the **Design** tab works this out.
    cost of the design**: the blocks as drawn plus any copies, so to spend
    $120,000 more on a design that costs $265,000 now, enter 385,000; the
    field shows both), or **Cheapest to reach a target** (and a **Target reliability**,
-   such as 99%).
+   such as 97%).
 3. In the table, give each block its **Unit cost**, the **Max copies** to
    consider and how many copies **Must work** (2 for a 2-out-of-3).
    **Redundancy** chooses **Active** copies, **Cold standby** (with the
@@ -108,21 +117,22 @@ second unit. On a non-repairable diagram the **Design** tab works this out.
    leave it as drawn. Tick **Weight** or **Volume** to add those limits.
 4. Press **Find design**.
 
-![The cheapest design reaching 99% at 500 hours, and the cost–reliability trade-off](/guides/img/targets-03-design.png)
+![The cheapest design reaching 97% at 2,000 hours, and the cost–reliability trade-off](/guides/img/targets-03-design.png)
 
-With unit costs of 4,000 for the controller, 6,000 for a pump and 15,000
-for the heat exchanger, the cheapest design that reaches 99% adds a second
-controller and a third pump. Reliability at 500 hours goes from 0.9388 to
-0.9947, and the cost from 31,000 to 41,000. The heat exchanger is already
-good enough on its own.
+With unit costs of 250 for the power supply, 900 for a fan and 400 for the
+louvre motor, the cheapest design that reaches 97% adds a second power supply
+and a second louvre motor. Reliability at 2,000 hours goes from 0.8980 to
+0.9759, and the cost from 2,450 to 3,100. The pair of fans is good enough as it
+is.
 
 The **Cost–reliability trade-off** chart shows the most reliable design for
-every cost. The diamond is the design as drawn. Click any point to inspect
+every cost. The diamond is the design as drawn, and a hollow point falls short
+of the target. Click any point to inspect
 that design instead. It is often worth paying a little more for a big step
 up, or saving a lot for a small step down.
 
 **+ type** adds an alternative model for a block, such as a dearer but
-longer-lived pump. With **Mix types within a block** ticked, a block's
+longer-lived fan. With **Mix types within a block** ticked, a block's
 copies can be of different types.
 
 Press **Apply to diagram** to draw the design on the canvas. Review it on the
@@ -134,7 +144,8 @@ is open.
 
 Only single components and parallel blocks of identical units can be given
 copies. The tab lists any other blocks (standby, k-out-of-n, sub-systems)
-as staying as drawn.
+as staying as drawn, and says when the cost leaves them out. A target can be out
+of reach because of one of them: the answer names it and what it holds the system to.
 
 ### A repairable diagram: the cheapest design to own
 
@@ -147,8 +158,8 @@ press **Find the cheapest design**. This part is in Pro.
 
 ![The cheapest design to own over 10 years, at 7% a year](/guides/img/targets-04-cheapest.png)
 
-For the train, owned for 87,600 hours (10 years) at 7% a year, a second heat
-exchanger pays for itself. It costs 60,000 more to buy, but it lifts the
+For the sawmill, owned for 87,600 hours (10 years) at 7% a year, a second
+kiln pays for itself. It costs 60,000 more to buy, but it lifts the
 availability from 99.83% to 99.97% and cuts the total cost of ownership from
 618,534 to 526,339. The table under it repeats the choice for other
 horizons: here the answer is the same from 5 years to for ever.

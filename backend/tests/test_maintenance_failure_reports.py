@@ -163,9 +163,14 @@ def test_updating_a_reports_own_fields(m):
     assert out["history"][-1] == {"at": out["history"][-1]["at"], "by": "Ana",
                                   "change": f"Changed what happened: Seal leaking → Seal leaking badly; when: {m.today()} → 2026-10-01; "
                                             "who found it: not said → Ana; the consequence: not said → safety; the details"}
+    # Written over: the words it had stay in the history. Added to: only what's new is.
+    out = m.update_failure_report(r["id"], description="Oil and water on the floor")
+    assert out["history"][-1]["change"] == "Changed the details, which were: Oil on the floor"
+    out = m.update_failure_report(r["id"], description="Oil and water on the floor. Stopped at 06:40")
+    assert out["history"][-1]["change"] == "Changed the details, adding: Stopped at 06:40"
     # The mode in other words: a new ad-hoc mode; '' clears it; the same value again changes nothing.
     other = m.update_failure_report(r["id"], failure_mode_text="Impeller cracked")
-    assert other["failure_mode"]["text"] == "Impeller cracked" and len(other["history"]) == 3
+    assert other["failure_mode"]["text"] == "Impeller cracked" and len(other["history"]) == 5
     assert [x["id"] for x in m.s.out(ORG, r["id"], "FOUND")] == [other["failure_mode"]["id"]]
     none = m.update_failure_report(r["id"], failure_mode_id=None)
     assert none["failure_mode"] is None and m.s.out(ORG, r["id"], "FOUND") == []
@@ -418,6 +423,26 @@ def test_verification_and_the_repeat_check(m):
     _file(m, ids["fan"], "Belt snapped", occurred_on="2026-10-20")
     assert m.failure_report(rid)["repeat_check"] == {"since": "2026-10-04", "repeats": 2, "waiting": 0, "same_mode_repeats": 1,
                                                      "latest": "2026-10-12"}
+
+
+def test_a_report_names_the_failures_reported_before_it_at_the_same_position(m):
+    ids = _plant(m)
+    first = _file(m, ids["pump"], "Seal leaking", occurred_on="2026-05-24")
+    assert first["earlier_here"] == {"count": 0, "latest": []}
+    for title, day in (("Leaking again", "2026-07-01"), ("Third leak", "2026-08-01"), ("Fourth leak", "2026-09-01")):
+        _file(m, ids["pump"], title, occurred_on=day)
+    # Not a failure, another position, and one after it: none of them came before it here.
+    rejected = _file(m, ids["pump"], "Not a failure", occurred_on="2026-09-02")["id"]
+    m.set_failure_report_status(rejected, "rejected", note="Planned stop")
+    _file(m, ids["fan"], "Belt snapped", occurred_on="2026-06-01")
+    last = _file(m, ids["pump"], "Fifth leak", occurred_on="2026-09-10")
+    _file(m, ids["pump"], "After it", occurred_on="2026-10-01")
+    earlier = m.failure_report(last["id"])["earlier_here"]
+    assert earlier["count"] == 4
+    assert [(x["title"], x["occurred_on"]) for x in earlier["latest"]] == [
+        ("Fourth leak", "2026-09-01"), ("Third leak", "2026-08-01"), ("Leaking again", "2026-07-01")]
+    assert earlier["latest"][0]["position_id"] == ids["pump"]
+    assert m.failure_report(first["id"])["earlier_here"]["count"] == 0
 
 
 def test_history_names_who_and_when_for_every_change(m):

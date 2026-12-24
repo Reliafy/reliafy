@@ -11,7 +11,7 @@ import numpy as np
 from backend.maintenance import service as svc
 from backend.maintenance.service import Maintenance
 from backend.maintenance.forecasting.counts import AtAges, by_windows
-from backend.maintenance.forecasting.hours import _counter_at, _start_of, _use_map, _use_now
+from backend.maintenance.forecasting.hours import _counter_at, _start_of, _use_map, _use_now, runs_words
 from backend.maintenance.forecasting.windows import SAMPLES, _LIB_UNITS, _money, _num, _short
 from backend.maintenance.forecasting.lives import _cost_per_failure, _in_life_unit, _task_effects
 
@@ -120,6 +120,7 @@ def _model_forecast(m: Maintenance, fetch, pos: dict, hours_map, start: date, en
     placeholder = not getattr(doc, "dataset_id", "")
     use_basis = None  # how a unit of use that isn't hours is laid on dates, in words
     assumes_24h = False
+    runs = None  # how it runs ahead, in words, beside the figure that rests on it (a life on the calendar: none)
     lib_unit = _LIB_UNITS.get(unit)
     today = date.fromisoformat(m.today())
     later = carry is not None and not carry.get("working")
@@ -163,6 +164,7 @@ def _model_forecast(m: Maintenance, fetch, pos: dict, hours_map, start: date, en
         usage, hours_text = hours_map["usage"], hours_map["basis"]["text"]
         # No duty and no hours counter: its hours ahead, and its age since fitted, are 24 h a day (#1010).
         assumes_24h = hours_map["basis"].get("kind") == "continuous" or use.get("basis") == "continuous"
+        runs = runs_words(hours_map["basis"])
         age_text = f"{age:,.0f} h {svc.fitted_words(fitment)}"
         lib_unit = "hours"
         added = float(carry["hours"]) if carry else 0.0
@@ -189,6 +191,7 @@ def _model_forecast(m: Maintenance, fetch, pos: dict, hours_map, start: date, en
             return None, {**brief, "reason": f"this life is in {unit}: {now['reason']}"}
         usage, hours_text, age, lib_unit = mapped["usage"], mapped["basis"]["text"], now["age"], mapped["unit"]
         use_basis = {"unit": unit, "text": hours_text}
+        runs = {"kind": mapped["basis"]["kind"], "text": hours_text[0].upper() + hours_text[1:]}
         age_text = f"{age:,.6g} {unit}{now['note']} {svc.fitted_words(fitment)}"
         added = 0.0
         if carry and not later:
@@ -295,7 +298,7 @@ def _model_forecast(m: Maintenance, fetch, pos: dict, hours_map, start: date, en
     row = {
         **brief, "position": {"id": pos["id"], "name": pos.get("name", "")},
         "distribution": label, "unit": unit, "age": _num(age), "placeholder": placeholder,
-        "assumes_24h": assumes_24h,
+        "assumes_24h": assumes_24h, "runs": runs,
         "age_today": _num(age_now) if carry else None,
         "fitted_date_unknown": fitment.get("from_precision") == svc.UNKNOWN,
         "cost_per_failure": cost, "cost_basis": cost_basis,

@@ -1,10 +1,11 @@
 // The RBD canvas: the diagram (React Flow), the common-cause button over a selection, the
-// right-click menu and the hint on how to connect. Its children are the dialogs drawn over it.
+// right-click menu and the hint on how to connect. ``nodes`` and ``edges`` are the diagram as it's drawn
+// (useFoldedUnits). Its children are the dialogs drawn over it.
 import { useMemo } from "react";
 import ReactFlow, { Background, Controls, MiniMap, Panel } from "reactflow";
 import "reactflow/dist/style.css";
 import RowMenu from "../../../components/RowMenu.jsx";
-import { RBD_NODE_TYPES } from "../../../components/RbdNodes.jsx";
+import { BUILDER_NODE_TYPES } from "../../../components/RbdUnitsNode.jsx";
 import { RBD_EDGE_TYPES } from "../../../components/NetworkLink.jsx";
 import { TipButton, TipText } from "../../../components/ui/Tip.jsx";
 import Button from "../../../components/ui/Button.jsx";
@@ -18,6 +19,8 @@ export default function EditorCanvas({
   closeMenu, movedRef, fitWhenMeasured, menu, canvasMenuFor, ccfOffered, openCcfForSelection, editTogether, selectedComponentIds,
   ccfTip, onSafety = null, idle = [], children,
 }) {
+  const picked = nodes.filter((n) => n.selected);
+  const one = picked.length === 1 && !["input", "output"].includes(picked[0].type) ? picked[0] : null;
   const bare = nodes.every((n) => n.type === "input" || n.type === "output"); // nothing to connect yet
   // A network's connections are drawn without arrows (#160).
   const flowEdges = useMemo(() => (network ? undirectedEdges(edges) : edges), [network, edges]);
@@ -34,7 +37,7 @@ export default function EditorCanvas({
         nodes={flowNodes}
         defaultMarkerColor="var(--border-control)"
         edges={flowEdges}
-        nodeTypes={RBD_NODE_TYPES}
+        nodeTypes={BUILDER_NODE_TYPES}
         edgeTypes={RBD_EDGE_TYPES}
         onNodesChange={handleNodesChange}
         onEdgesChange={onEdgesChangeVotes}
@@ -83,7 +86,7 @@ export default function EditorCanvas({
         <Background gap={22} />
         <Controls showInteractive={false} onFitView={() => fitWhenMeasured()} />
         {/* Only for a large diagram (#314): on a small one it covers blocks. */}
-        {nodes.length > 15 && <MiniMap pannable zoomable />}
+        {nodes.filter((n) => !n.hidden).length > 15 && <MiniMap pannable zoomable />}
       </ReactFlow>
 
       {menu && (
@@ -102,7 +105,8 @@ export default function EditorCanvas({
                  }} />
       )}
 
-      {/* How to connect, while anything isn't (#314): until the first line, and
+      {/* With one block selected, how to open it: a click only outlines it.
+          Else how to connect, while anything isn't (#314): until the first line, and
           for as long as a block is left unwired. It names both ways with a mouse
           (drag from a dot; select two and press C) and the way on a touch screen
           (tap a dot, then another). What an action did flashes in the toolbar,
@@ -115,6 +119,13 @@ export default function EditorCanvas({
           {network && !embedded && <>{" · "}<NetworkImport /></>}
           {/* Its switch is in the diagram settings, which nobody starting one knows to open. */}
           {onSafety && <>{" · "}<Button variant="link" size="sm" onClick={onSafety}>Make it a safety function (SIL)</Button></>}
+        </div>
+      ) : one ? (
+        <div className="rbd-hint text-muted sm" role="note">
+          <span className="rbd-hint-mouse">Double-click {one.data?.label || "the block"} to open it · right-click for more</span>
+          <span className="rbd-hint-touch">
+            <Button variant="link" size="sm" onClick={(e) => onNodeDoubleClick(e, one)}>Open {one.data?.label || "this block"}</Button>
+          </span>
         </div>
       ) : (edges.length === 0 || unwired.length > 0) && (
         <div className="rbd-hint text-muted sm" role="note">

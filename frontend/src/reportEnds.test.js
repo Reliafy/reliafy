@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { closeReady, closeSummary, endOptions, stillOpen, withoutCheckText } from "./reportEnds.js";
+import { closeReady, closeSummary, endOptions, inTheWay, withoutCheckText } from "./reportEnds.js";
 import { whoDidWhat } from "./reportHandover.js";
 
 const EARLY = "The verification says it's too early to say.";
@@ -18,15 +18,15 @@ test("the three ends say what each is for, and only one of them is for something
 });
 
 test("the check stays on the list of what's open until one says it worked", () => {
-  assert.deepEqual(stillOpen(early), [EARLY]);
+  assert.deepEqual(inTheWay(early), [EARLY]);
   assert.equal(closeSummary(early), "Still open: a check that it worked");
   const both = { ...early, actions: [{ status: "open" }, { status: "done" }], can: { close: false, reasons: [EARLY, "1 action"] } };
-  assert.deepEqual(stillOpen(both), [EARLY, "1 action"]);
+  assert.deepEqual(inTheWay(both), [EARLY, "1 action"]);
   assert.equal(closeSummary(both), "Still open: 1 action and a check that it worked");
   const done = { status: "verifying", verification: { result: "worked" }, can: { close: true } };
-  assert.deepEqual(stillOpen(done), []);
+  assert.deepEqual(inTheWay(done), []);
   assert.equal(closeSummary(done), "Ready to close");
-  assert.deepEqual(stillOpen(null), []);
+  assert.deepEqual(inTheWay(null), []);
 });
 
 test("closing without a check that worked needs why, and nothing else open", () => {

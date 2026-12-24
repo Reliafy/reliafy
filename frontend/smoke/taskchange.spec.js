@@ -120,7 +120,7 @@ test("A failure report proposes a change to the plan, makes it, and says what ca
   const detail = page.locator(".fr-detail");
   const plan = detail.getByRole("region", { name: "Changes to the plan" });
   const showPlan = async () => { // the card opens by itself once the report has an action
-    const card = detail.getByRole("button", { name: "Corrective actions" });
+    const card = detail.getByRole("button", { name: "Corrective actions", exact: true });
     await expect(card).toBeVisible();
     if ((await card.getAttribute("aria-expanded")) === "false") await card.click();
   };

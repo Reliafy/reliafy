@@ -14,7 +14,9 @@ export function dueText(task, { plan = false } = {}) {
   if (!task) return "";
   const word = plan ? "planned" : "due";
   if (task.first_due) return `first ${word} ${dayText(task.first_due)}`;
-  const basis = dueBasisText(task);
+  // An hours counter with no duty and no rate yet: the date is only as good as "it runs all the time", so it's said.
+  const assumed = (task.limits || []).some((l) => l.basis?.kind === "continuous" && l.next_due === task.next_due);
+  const basis = assumed ? "if it runs 24 hours a day: no duty is set" : dueBasisText(task);
   const late = task.overdue && !plan ? " (overdue)" : "";
   return task.next_due ? `next ${word} ${dayText(task.next_due)}${late}${basis ? `, ${basis}` : ""}` : "";
 }

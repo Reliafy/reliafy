@@ -1,9 +1,10 @@
-import { useId, useState } from "react";
+import { useEffect, useId, useState } from "react";
+import { holdTip } from "../../openTips.js";
 
 // The one "?" tip (docs/design-system/components/Tip.md): a few words of
 // guidance behind a small "?" disc beside a heading, shown on press (so it
 // works on a phone and from the keyboard, where a hover title doesn't), as a
-// help line under the heading. `Section` and `Panel.Section` both draw it from
+// help line under the heading, until it's pressed again or Escape is. `Section` and `Panel.Section` both draw it from
 // here, so it looks and behaves the same everywhere.
 //
 //   const tip = useTip();
@@ -12,6 +13,7 @@ import { useId, useState } from "react";
 export function useTip() {
   const [open, setOpen] = useState(false);
   const id = useId();
+  useEffect(() => (open ? holdTip(id, () => setOpen(false)) : undefined), [open, id]);
   return { open, id, toggle: () => setOpen((o) => !o) };
 }
 

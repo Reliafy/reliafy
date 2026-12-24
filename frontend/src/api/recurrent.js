@@ -20,7 +20,8 @@ function recurrentForm(file, { datasetId, mapping, model, unit, name, options, w
   if (options?.dist) form.append("dist", options.dist);
   if (windows && String(windows).trim()) form.append("windows", windows);
   // One end of test for every system with no end of record of its own.
-  if (recordEnd != null && String(recordEnd).trim()) form.append("record_end", String(recordEnd).trim());
+  if (recordEnd && typeof recordEnd === "object") form.append("record_end", JSON.stringify(recordEnd)); // each system's own
+  else if (recordEnd != null && String(recordEnd).trim()) form.append("record_end", String(recordEnd).trim());
   // Only these systems, fitted by themselves (none: every system).
   (systems || []).forEach((sid) => form.append("systems", sid));
   if (model) form.append("model", model);
@@ -98,6 +99,12 @@ export function recurrentNextFailure(id, { age, within = null, quantiles = null 
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ age, within, quantiles }),
   });
+}
+
+// The MTBF against time with its 90% range, and when it gets to ``target``. ``until``: how far the curve goes;
+// ``at``: a time to give the MTBF at too. Read-only.
+export function recurrentMtbfTarget(id, { target = null, until = null, at = null } = {}) {
+  return postJson(`/api/recurrent/models/${id}/mtbf-target`, { target, until, at });
 }
 
 // Optimal overhaul interval (minimal repair between overhauls) — read-only.

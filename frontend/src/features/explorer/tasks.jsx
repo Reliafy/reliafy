@@ -10,11 +10,12 @@ import {
 } from "../../explorerTasks.js";
 import { PANE_PARAMS } from "../../tablePane.js";
 import { isModelRow } from "../../explorerModels.js";
-import { changePackage, removePackageTask, retireMaintenanceTask } from "../../api.js";
+import { changePackage, listTradeRates, removePackageTask, retireMaintenanceTask } from "../../api.js";
 import { exportFilename } from "../../rcmImport.js";
 import { saveText } from "../../sparesPlan.js";
 import { lsaCsv } from "../../lsaTab.js";
 import { needsCsv, toolsCsv } from "../../lsaExports.js";
+import { whereFromTree } from "../../exportWhere.js";
 import { isRcmRow, opensItem, positionOf } from "../../explorerRcm.js";
 import { panelRow } from "../../assetTree.js";
 import { explorerRowMenu } from "../../explorerMenu.js";
@@ -286,7 +287,7 @@ export function buildTaskTable(scope) {
 
 // The Maintenance tab's heading menu.
 export function buildTaskMenu(scope) {
-  const { tasksOn, setQuery_, setPanel, ptasks, whole, display, viewOnly, addTaskAt, addResponseAt, openDraft, draftItem, posRow } = scope;
+  const { tasksOn, setQuery_, setPanel, ptasks, whole, display, viewOnly, say, addTaskAt, addResponseAt, openDraft, draftItem, posRow } = scope;
   // The Maintenance tab's "…": the row's own (Add task…, Open in ›, Package the tasks…, Import maintenance
   // plan…), then Add response…, Export CSV, Trade rates….
   const taskHolder = tasksOn && posRow && (posRow.type === "pos" || posRow.type === "loc") ? (display.rows.get(posRow.key) || posRow) : null;
@@ -299,14 +300,18 @@ export function buildTaskMenu(scope) {
     ...[
       { id: "mt-csv", label: "Export CSV", what: "Maintenance", csv: lsaCsv,
         title: "Every task here and below, one row each, with what it needs (labour, tools, spares, method), for Excel" },
-      { id: "mt-needs", label: "Export needs, one per row", what: "Maintenance needs", csv: needsCsv,
+      { id: "mt-needs", label: "Export needs, one per row", what: "Maintenance needs", csv: needsCsv, priced: true,
         title: "One row for each trade, tool, spare and consumable each task needs, with its quantity, unit and part number in their own columns" },
       { id: "mt-tools", label: "Export support equipment", what: "Support equipment", csv: toolsCsv,
-        title: "Each tool once, with the tasks that use it and how many times a year" },
-    ].map(({ what, csv, ...it }) => ({ ...it, disabled: !ptasks.tasks?.length, onSelect: () => {
+        title: "Each tool once, with the tasks that use it and how many times a year, and what that's for" },
+    ].map(({ what, csv, priced = false, ...it }) => ({ ...it, disabled: !ptasks.tasks?.length, onSelect: () => {
       const at = taskHolder.key;
       const under = (t) => { for (let k = t.subject?.id; k != null; k = whole.rows.get(k)?.parent) if (k === at) return true; return false; };
-      saveText(csv((ptasks.tasks || []).filter(under)), exportFilename(taskHolder.ref.name, { what, rev: scope.designRev }));
+      const where = whereFromTree(whole.rows, at, !!scope.designScope);
+      const save = (rates) => saveText(csv((ptasks.tasks || []).filter(under), rates, where), exportFilename(taskHolder.ref.name, { what, rev: scope.designRev }));
+      // The needs price their labour at the trades' rates.
+      if (priced) listTradeRates().then((r) => save(r.rates), (e) => say(e.message, "error"));
+      else save();
     } })),
     { id: "mt-rates", label: "Trade rates…", title: "The hourly rate of each trade: it prices every task's labour",
       onSelect: () => { setPanel(false); setQuery_((q) => { q.set("rates", "1"); q.delete("addtask"); }); } },
@@ -346,7 +351,7 @@ export function buildTaskSide(scope) {
       <TaskSide holder={sideHolder} taskId={taskRow ? taskRow.ref.task.id : null} taskName={taskRow ? taskRow.ref.task.name : ""} rates={ratesOn} phone={phone}
                 expanded={wideDetails} onExpand={expandDetails} onCollapse={collapseDetails}
                 needs={needsOn} section={taskRow ? params.get("msec") : null} respond={taskRow ? null : respondAdd}
-                headingRef={detailsHeading} onClose={closeTaskSide} dirtyRef={taskDirty}
+                headingRef={detailsHeading} onClose={closeTaskSide} dirtyRef={taskDirty} rows={whole.rows}
                 onOptimise={taskRow && !viewOnly ? () => openOptimise(taskRow.ref.task.id, taskRow.ref.position_id) : null}
                 onChanged={() => ptasks.load()}
                 onDone={(text) => {

@@ -170,6 +170,29 @@ export function importanceOrder(importance) {
   return ids.map((id, i) => [id, i]).sort((a, b) => (v(b[0]) - v(a[0]) || 0) || a[1] - b[1]).map(([id]) => id);
 }
 
+// The line for the folded importance table: the block with the most to gain, and how much. "" when no
+// block has any.
+export function mostToGain(importance, labels = {}) {
+  const gain = importance?.improvement_potential || {};
+  const [top] = importanceOrder(importance);
+  if (!top || !(gain[top] > 0)) return "";
+  const ties = Object.values(gain).filter((v) => Math.abs(v - gain[top]) <= 1e-9 * gain[top]).length;
+  const by = `+${formatNumber(gain[top], { sig: 3 })}`;
+  return ties > 1 ? `Most to gain: ${ties} blocks alike, ${by} each` : `Most to gain: ${labels[top] || top}, ${by}`;
+}
+
+// The line for the folded path and cut sets: how many of each, and the single points of failure (the
+// server's own list), at most ``most`` of them named.
+export function setsInShort(structure, most = 3) {
+  const many = (n, word) => `${formatCount(n)} ${word}${n === 1 ? "" : "s"}`;
+  const alone = Array.isArray(structure?.single_points) ? structure.single_points : [];
+  const named = alone.slice(0, most).join(", ") + (alone.length > most ? ` and ${formatCount(alone.length - most)} more` : "");
+  return [
+    many(structure?.n_min_path_sets ?? structure?.min_path_sets?.length ?? 0, "path set"),
+    structure?.cut_sets_complete === false ? `cut sets of up to ${structure.cut_sets_max_order} blocks` : many(structure?.min_cut_sets?.length ?? 0, "cut set"),
+  ].join(", ") + (alone.length ? ` · ${alone.length === 1 ? "Single point" : "Single points"} of failure: ${named}` : "");
+}
+
 // The importance table's heading: the time it's at, and why that time —
 // the "Running time" asked for, or (none typed) where the system
 // reliability falls to 90%. ``shared``: on a page with no Evaluate box (a shared link), so it isn't
@@ -321,6 +344,10 @@ export function reliabilityPct(v) {
 }
 
 const KEY_FIGURES = 4;
+const NO_REPAIRS = "with no repairs";
+// A non-repairable diagram's answer assumes this, and it moves the number most: a line of its own under the figures.
+export const NO_REPAIRS_NOTE = "Nothing is repaired: a block that fails stays failed.";
+export const REPAIRS_WHERE = "For a system that's mended, set A block that fails to Is repaired on the Builder tab.";
 
 // A non-repairable diagram's key figures (docs/design-system/components/StatTile.md): labelled
 // numbers only, at most four tiles; the figures past the fourth, and the secondary ones, go to
@@ -334,12 +361,14 @@ const KEY_FIGURES = 4;
 //                    ({ value, level }, reliabilityBoundOf)
 //   ccf         result.ccf ({ time, reliability_with, reliability_without, groups, mttf_without? }); with
 //               one, every life is labelled "with common cause" and the one without goes to Details
-//   timeChosen  false: ``t`` is a default nobody chose (a shared page), so the lives lead
+//   timeChosen  false: ``t`` is a default nobody chose (a shared page): a Details row, not a key figure
 //   mttf, blife, band, designLife, counts, shot ({ low, blocks, level }) as on the result
-// Returns { tiles: [{ key, label, value, hint? }], rows: [{ label, value }] }.
+//   before      the answer the diagram had before its last change ({ label, value, hint? }), beside the answer
+// Returns { tiles: [{ key, label, value, hint? }], rows: [{ label, value }], figures: every key figure in
+// order, the ones past the tiles too }.
 export function rbdKeyFigures({ kind = null, unit = "", now = false, survived = 0, t = null, r = null, bound = null,
                                 ccf = null, mttf = null, blife = null, band = null, designLife = null,
-                                counts = null, shot = null, anyTime = false, timeChosen = true } = {}) {
+                                counts = null, shot = null, anyTime = false, timeChosen = true, before = null } = {}) {
   const u = unitInText(unit || "");
   const time = (v) => `${formatNumber(v, { sig: 4 })}${u ? ` ${u}` : ""}`;
   const level = band?.level;
@@ -361,11 +390,16 @@ export function rbdKeyFigures({ kind = null, unit = "", now = false, survived = 
     const both = relBound(bound) || (shot?.low != null ? relBound({ value: shot.low, level: shot.level }) : null);
     const tiles = [{ key: "answer", label: "Reliability", value: reliabilityPct(r), hint: both }];
     if (hasCcf) tiles[0].label += ", with common cause";
+    if (before) tiles.push({ key: "before", ...before });
     if (hasCcf) tiles.push({ key: "ccf-without", label: "Reliability, without common cause", value: reliabilityPct(ccf.reliability_without) });
     return { tiles, rows: [{ label: "Failure probability", value: formatChanceSig(1 - r) }] };
   }
   if (a) {
-    cands.push({ key: "answer", label: `${chance} over ${a.over}${ccfAtT ? ", with common cause" : ""}`, value: reliabilityPct(r), hint: relBound(bound) });
+    // No repairs, said with the number: a pump that's put back within the day is available far more of the
+    // time than this. (A first stoppage has its repairs in it.)
+    cands.push({ key: "answer", label: `${chance} over ${a.over}${ccfAtT ? ", with common cause" : ""}`, value: reliabilityPct(r),
+      hint: relBound(bound), basis: kind === "first_failure" ? null : NO_REPAIRS });
+    if (before) cands.push({ key: "before", ...before });
   }
   if (hasCcf) {
     if (!ccfAtT) cands.push({ key: "ccf-with", label: `${chance} over ${ccfOver}, with common cause`, value: reliabilityPct(ccf.reliability_with) });
@@ -389,13 +423,14 @@ export function rbdKeyFigures({ kind = null, unit = "", now = false, survived = 
   if (blife?.b50 != null) cands.push({ key: "b50", label: `B50 life${from}${withCc}`, value: time(blife.b50), hint: lifeHint(band?.blife?.b50) });
 
   // Nobody chose the time (a shared page of a diagram not calculated at one): the lives, which need
-  // none, come first, and the reliability says how its time came about. A customer's page led with
-  // "Reliability over the first 28,430 hours 6.876%".
+  // none, are the key figures, and the reliability is a Details row that says how its time came about.
+  // A customer's page had "Reliability over the first 28,430 hours 6.876%" among its answers.
   if (!timeChosen && cands[0]?.key === "answer" && cands.length > 1) {
     const answer = cands.shift();
-    cands.push({ ...answer, hint: ["no time was chosen: this is the middle of the chart", answer.hint].filter(Boolean).join(" · ") });
+    rows.push({ label: answer.label, value: `${answer.value} (${["no time was chosen: this is the middle of the chart", answer.hint, answer.basis].filter(Boolean).join(" · ")})` });
   }
-  const tiles = cands.slice(0, KEY_FIGURES);
+  // What an answer rests on is said with its tile; a table of several designs has it once, in their sections.
+  const tiles = cands.slice(0, KEY_FIGURES).map(({ basis, ...c }) => (basis ? { ...c, hint: [c.hint, basis].filter(Boolean).join(" · ") } : c));
   const more = cands.slice(KEY_FIGURES).map((c) => ({ label: c.label, value: c.hint ? `${c.value} (${c.hint})` : c.value }));
   if (a) {
     const f = 1 - Number(r);
@@ -426,23 +461,47 @@ export function rbdKeyFigures({ kind = null, unit = "", now = false, survived = 
     });
   }
   if (counts) rows.push({ label: "Blocks", value: `${formatCount(counts.blocks)}${counts.text ? ` (${counts.text})` : ""}` });
-  return { tiles, rows };
+  return { tiles, rows, figures: cands.map(({ basis: _basis, ...c }) => c) };
 }
 
 // The time a shared diagram's R(t) is read at (PublicRbd): the time its owner calculated it at
 // (``evaluated_at`` from the server), else the middle of the computed axis, as the builder
-// prefills. Either way the figure is labelled with its time; one nobody chose doesn't lead.
+// prefills. Either way the figure is labelled with its time; one nobody chose is under Details.
 export const timeWasChosen = (evaluatedAt) => Number.isFinite(evaluatedAt) && evaluatedAt > 0;
+// A report's section (as its readers get it) whose key figures are its lives alone, because no time was
+// chosen for its reliability here or on the diagram.
+export function noTimeChosen({ collection, artifact: a }) {
+  return collection === "rbds" && !!a?.analysis?.system?.sf && a.analysis.kind !== "repairable" && !a.analysis.any_time
+    && !timeWasChosen(a.evaluated_at);
+}
 export function publicEvalTime(evaluatedAt, time) {
   if (timeWasChosen(evaluatedAt)) return evaluatedAt;
   if (!time?.length) return null;
   return roundSig(time[time.length - 1] / 2, 4);
 }
 
+// A shared non-repairable diagram's key figures (rbdKeyFigures' ``{ tiles, rows }``, with the time ``t``
+// chosen for them, or null), each with its bound where the result has one; null for any other diagram, and where
+// nothing could be calculated.
+export function publicRbdFigures(a) {
+  const r = a?.analysis;
+  if (!r || r.kind === "repairable" || r.kind === "network" || !r.system?.sf) return null;
+  const t = publicEvalTime(a.evaluated_at, r.time);
+  const i = (r.time || []).findIndex((x) => Math.abs(x - t) <= 1e-9 * Math.max(1, Math.abs(t)));
+  const at = (ys) => (r.any_time ? ys[0] : i < 0 ? null : ys[i]);
+  const band = r.band || null;
+  const bounded = Array.isArray(band?.sf_lower) && Array.isArray(band?.sf_upper);
+  return { t: i < 0 || !timeWasChosen(a.evaluated_at) ? null : t, r: at(r.system.sf), ...rbdKeyFigures({
+    kind: r.kind, unit: r.unit, now: !!r.current_state, survived: r.conditional_age || 0,
+    t: i < 0 ? null : t, r: at(r.system.sf), bound: bounded ? reliabilityBoundOf(band, at) : null, ccf: r.ccf, mttf: r.mttf, blife: r.blife, band,
+    anyTime: !!r.any_time, timeChosen: timeWasChosen(a.evaluated_at),
+  }) };
+}
+
 // A shared diagram's answer line under its name (views/PublicArtifact.jsx), as a shared model's: the
 // reliability at the time it's read at, then its mean life and B10 life (the lives alone when nobody
-// chose a time). Empty for a repairable
-// diagram (its availability leads its own card) and where nothing could be calculated.
+// chose a time). Empty for a repairable diagram (its availability leads its own card) and where nothing
+// could be calculated.
 export function publicRbdAnswer(a) {
   const r = a?.analysis;
   if (r?.kind === "network") {
@@ -450,22 +509,14 @@ export function publicRbdAnswer(a) {
     return [`Reliability at ${time(r.t)} ${reliabilityPercent(r.reliability)}`,
       ...(r.mttf == null ? [] : [`Mean time until its points part ${time(r.mttf)}`])];
   }
-  if (!r || r.kind === "repairable" || !r.system?.sf) return [];
-  const t = publicEvalTime(a.evaluated_at, r.time);
-  const i = (r.time || []).findIndex((x) => Math.abs(x - t) <= 1e-9 * Math.max(1, Math.abs(t)));
-  const { tiles } = rbdKeyFigures({
-    kind: r.kind, unit: r.unit, now: !!r.current_state, survived: r.conditional_age || 0,
-    t: i < 0 ? null : t, r: r.any_time ? r.system.sf[0] : i < 0 ? null : r.system.sf[i], ccf: r.ccf, mttf: r.mttf, blife: r.blife,
-    anyTime: !!r.any_time, timeChosen: timeWasChosen(a.evaluated_at),
-  });
-  return tiles.slice(0, 3).map((f) => `${f.label} ${f.value}`);
+  return (publicRbdFigures(a)?.tiles || []).slice(0, 3).map((f) => `${f.label} ${f.value}`);
 }
 
 // A non-repairable diagram's result card: how its figures were found, and whether that's free, said
 // on the card as other results say it (EDU-J05). Exact R(t) from each block's exact reliability, with
 // the MTTF and B-lives read numerically off that curve; a standby block with no exact answer is
 // simulated (Pro), and named. ``{ method, text }``, or null where the result says it its own way
-// (a repairable diagram's first failure).
+// (a repairable diagram's first failure). That nothing is repaired is its own line (NO_REPAIRS_NOTE).
 export function reliabilityMethod(result) {
   if (!result || result.first_failure) return null;
   if (result.any_time) {
@@ -482,7 +533,7 @@ export function reliabilityMethod(result) {
     };
   }
   return { method: "exact", text: "R(t) from each block's exact reliability; MTTF and B-lives worked out from that "
-    + "curve. No simulation. Free. Nothing is repaired: a failed block stays failed." };
+    + "curve. No simulation. Free." };
 }
 
 // "106 h", "17.3 min": a downtime per year (or a gain in it) to three

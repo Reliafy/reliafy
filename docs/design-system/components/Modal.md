@@ -28,6 +28,7 @@ A question before an action ("Delete this diagram?", "Remove this PDF?") is the 
 - `other` (`{label, value}`) adds a third button after them, the way out that loses nothing ("Save…" beside "Leave without saving"); the question then answers with `value`. Only for a question about leaving unsaved work.
 - A delete names what goes and what goes with it: `lines` (one each, counts in words), a quiet `note` (it can be undone, the history is kept) and an amber `warning`.
 - When the server has to be asked first (a dry run), pass `load`: the dialog opens at once saying `loadingLabel` ("Counting what's inside it…"), then shows the answer's `title`, `body`, `lines`, `note`, `warning` and `confirmLabel`; its `blocked` (why it can't go yet) or a refusal keeps the action greyed, with the reason.
+- `also`: something worth knowing that nobody has to wait for ("Issue 1 of … keeps its own copy"). The question can be answered at once; what it finds is added as a `note` when it comes, and nothing is said if it can't be read. `load` is for what the person has to know first.
 - `run` (with `pendingLabel`) does the work in the dialog: it stays open, the button saying "Deleting…", until it settles; a refusal shows in it.
 - `typeToConfirm` ({label, value}): a delete that takes a whole workspace waits for its name, typed.
 
@@ -35,6 +36,6 @@ The agent chat's confirm (a tool asking for the go-ahead) is the one exception: 
 
 ## Look
 
-`radius-lg`, `shadow-lg`, over the `scrim`. The close button is the × at the top right.
+`radius-lg`, `shadow-lg`, over the `scrim`. The close button is the × at the top right, on every dialog with something to fill in or read: a name asked for with `useAskText()` ("Rename this diagram") has it too. A question (`useConfirm()`) is answered with its buttons and has none. A dialog that only asks for a name before a save (Save RBD, Save fault tree, a rename) is `modal-sm`, with any notice first and then the "Name" field.
 
 Source: `frontend/src/components/Modal.jsx`.

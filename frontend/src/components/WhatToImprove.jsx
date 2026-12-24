@@ -1,3 +1,4 @@
+import { spareSteps } from "../standbyWords.js";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { getRbdJob, rbdSensitivity } from "../api.js";
 import { pollJob } from "../jobPolling.js";
@@ -9,7 +10,8 @@ import { formatBound, formatCount, formatNumber } from "../format.js";
 import { intervalWords } from "../levels.js";
 import { hasCapacity } from "../rbdCapacity.js";
 import { meanMovesText } from "../rbdImportance.js";
-import { alikeGroups, leversOnce } from "../rbdAlike.js";
+import { plainWhy } from "../features/rbd/calculator/availabilityText.js";
+import { alikeGroups, leversOnce, withTogether } from "../rbdAlike.js";
 import Callout from "./ui/Callout.jsx";
 import { TextInput } from "./ui/Controls.jsx";
 import QuantityInput from "./ui/QuantityInput.jsx";
@@ -39,7 +41,7 @@ const per = (unit) => (unit ? `/${unit.toLowerCase().replace(/s$/, "")}` : "/uni
 
 const BASIS_TEXT = {
   exact:
-    "Each effect is the diagram's exact long-run availability (and cost) recomputed with the lever moved — no simulation. " +
+    "Each effect is the diagram's exact long-run figure (and cost) recomputed with the lever moved — no simulation. " +
     "The slopes are RePyability's central differences of the same exact values.",
   numerical:
     "Each effect is RePyability's numerical (deterministic, to about 1e-7) value recomputed with the lever moved — no simulation.",
@@ -63,15 +65,19 @@ function jobText(job) {
   return `Queued — ${ahead} ahead of you…`;
 }
 
-// "8.37 → 7.54 h", "720 → 648 h", "1 → 2".
+// "8.37 → 7.54 h", "720 → 648 h", "1 → 2"; a whole number in full, as it was typed ("17,520 → 15,768 h").
+const whole = (v) => (Number.isInteger(v) ? formatCount(v) : formatNumber(v));
 // A time lever's unit: running hours for a task counted in them (#365).
 const leverUnit = (row, unit) => (row.kind === "mean" || row.kind === "time")
   ? (row.running ? `running ${unit ? unit.toLowerCase() : "time"}` : unit ? unit.toLowerCase() : "") : "";
 
-function span(row, unit) {
+function span(row, unit, graph) {
   if (row.shown_value == null || row.shown_to == null) return null;
+  // A standby group's count is its units, running and spare: read here as the spares it holds.
+  const spares = spareSteps(row, graph?.nodes);
+  if (spares) return `${formatNumber(spares[0])} → ${formatNumber(spares[1])}`;
   const u = leverUnit(row, unit) ? ` ${leverUnit(row, unit)}` : "";
-  return `${formatNumber(row.shown_value)} → ${formatNumber(row.shown_to)}${u}`;
+  return `${whole(row.shown_value)} → ${whole(row.shown_to)}${u}`;
 }
 
 // ``onTop`` hears the top lever for the calculator's answer card (#311):
@@ -176,9 +182,10 @@ export default function WhatToImprove({ graph, rbdId = null, result: availabilit
     });
   }, [jobId]);
 
-  // Blocks that are alike are one row: any one of them does the same, and ranking them ranks nothing.
+  // Blocks that are alike are one row: any one of them does the same, and ranking them ranks nothing. All of them
+  // moved together is a row beside it.
   const alike = useMemo(() => alikeGroups(graph), [graph]);
-  const rows = useMemo(() => (data?.status === "ok" ? leversOnce(data.levers, alike) : []), [data, alike]);
+  const rows = useMemo(() => (data?.status === "ok" ? withTogether(leversOnce(data.levers, alike), data.together, data.order) : []), [data, alike]);
   const ranked = rows.filter((r) => r.effect);
   const visible = showAll ? rows : ranked.slice(0, SHOWN);
   const withCosts = rows.some((r) => r.cost_to_change);
@@ -201,6 +208,7 @@ export default function WhatToImprove({ graph, rbdId = null, result: availabilit
   const hasSentCosts = positive(sentCosts);
   const hasTypedCosts = positive(costs);
   const basis = data?.basis;
+  const windowText = `${WINDOW_TEXT}${data?.together?.length ? " Alike blocks moved together are worked out again with them moved." : ""}`;
   const sim = basis === "simulation" && data?.status === "ok";
   const topLever = ranked.find((r) => r.rank === 1) || ranked[0] || null;
   const busy = phase === "running" || !!job;
@@ -307,7 +315,7 @@ export default function WhatToImprove({ graph, rbdId = null, result: availabilit
 
       {data?.status === "pro_required" && (
         <ProPrompt title="This diagram's effects need the simulation.">
-          {data.basis_reason}{data.basis_reason ? " " : ""}Each lever's step is simulated against the diagram as it
+          {plainWhy(data.basis_reason)}{data.basis_reason ? " " : ""}Each lever's step is simulated against the diagram as it
           is — that's part of Pro.
         </ProPrompt>
       )}
@@ -335,13 +343,13 @@ export default function WhatToImprove({ graph, rbdId = null, result: availabilit
                   <th>
                     <span className="rbd-improve-wide">{data.of === "window" ? "Mean PFD change" : "PFDavg change"}</span>
                     <span className="rbd-improve-narrow">PFD</span>
-                    <ColumnTip about="PFD change">{`Change in the average probability of failure on demand (PFD = 1 − availability; lower is better). ${data.of === "window" && !sim ? WINDOW_TEXT : BASIS_TEXT[basis] || ""}`}</ColumnTip>
+                    <ColumnTip about="PFD change">{`Change in the average probability of failure on demand (PFD = 1 − availability; lower is better). ${data.of === "window" && !sim ? windowText : BASIS_TEXT[basis] || ""}`}</ColumnTip>
                   </th>
                 ) : (
                   <th>
                     <span className="rbd-improve-wide">{gainHead}</span>
                     <span className="rbd-improve-narrow">{byTime ? "Any output (pp)" : "Avail. (pp)"}</span>
-                    <ColumnTip about="Availability change">{`Change in ${byTime ? "the share of time with any output at all" : "availability"}, in percentage points (pp). ${data.of === "window" && !sim ? WINDOW_TEXT : BASIS_TEXT[basis] || ""}`}</ColumnTip>
+                    <ColumnTip about="Availability change">{`Change in ${byTime ? "the share of time with any output at all" : "availability"}, in percentage points (pp). ${data.of === "window" && !sim ? windowText : BASIS_TEXT[basis] || ""}`}</ColumnTip>
                   </th>
                 )}
                 {priced && (
@@ -376,11 +384,11 @@ export default function WhatToImprove({ graph, rbdId = null, result: availabilit
                   <tr key={r.id} className={r.kind === "shape" ? "is-shape" : ""}>
                     <td className="rbd-improve-rank">{r.rank}</td>
                     <td className="lbl rbd-improve-lever">
-                      <div><b>{r.block}</b> · {r.name}</div>
+                      <div><b>{r.block}</b> · {spareSteps(r, graph?.nodes) ? "Spares" : r.name}</div>
                       {r.change && (
                         <div className="text-muted xs">
                           {r.change[0].toUpperCase() + r.change.slice(1)}
-                          {span(r, unit) ? ` (${span(r, unit)})` : ""}
+                          {span(r, unit, graph) ? ` (${span(r, unit, graph)})` : ""}
                           {r.mean_moves && `, which takes the mean ${meanMovesText(r, unit)}`}
                         </div>
                       )}

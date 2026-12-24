@@ -147,7 +147,9 @@ def test_owner_composes_saves_and_edits_a_report(client):
     r = client.put(f"/api/reports/{rep['id']}", json={
         "title": "Renamed", "sections": [{"collection": "models", "artifact_id": model_id}]})
     assert r.status_code == 200 and r.json()["title"] == "Renamed" and len(r.json()["sections"]) == 1
-    assert [x["id"] for x in client.get("/api/reports").json()["reports"]] == [rep["id"]]
+    (row,) = client.get("/api/reports").json()["reports"]
+    assert row["id"] == rep["id"] and row["updated_by"] == rep["updated_by"] == "Alice"  # who saved it last
+    assert client.get(f"/api/reports/{rep['id']}/view").json()["updated_by"] == "Alice"
 
 
 def test_composer_validates_its_input(client):
@@ -249,7 +251,7 @@ def test_public_report_page_and_revoked_link(client):
     first, second = page["sections"]
     assert first["note"] == "Fitted to 40 failures." and first["artifact"]["results"]["distribution"] == "Weibull"
     assert second["artifact"]["kind"] == "optimal_replacement"
-    assert "owner_id" not in set(_strings(page))
+    assert "owner_id" not in set(_strings(page)) and "updated_by" not in page
 
     # The owner revokes it: gone at once.
     client.act_as(A)
@@ -417,6 +419,25 @@ def test_a_section_shows_its_diagram_at_the_time_set_for_it(client):
     for bad in (0, -5, "soon", float("1e999")):
         body = json.dumps({"title": "x", "sections": [{**section, "at": bad}]})
         assert client.post("/api/reports", content=body, headers={"content-type": "application/json"}).status_code == 400, bad
+
+
+def test_a_diagram_of_one_chance_blocks_is_offered_with_no_time_to_ask_for(client):
+    client.act_as(A)
+    here = {"position": {"x": 0, "y": 0}}
+
+    def picked(model):
+        graph = {"unit": "Hours", "nodes": [{"id": "in", "type": "input", "data": {"label": "Input"}, **here},
+                                            {"id": "out", "type": "output", "data": {"label": "Output"}, **here},
+                                            {"id": "a", "type": "component", "data": {"label": "Squib", "model": model}, **here}],
+                 "edges": [{"id": "e1", "source": "in", "target": "a"}, {"id": "e2", "source": "a", "target": "out"}]}
+        saved = client.post("/api/rbds", json={"name": "Skid", "graph": graph})
+        assert saved.status_code == 200, saved.text
+        (pick,) = [i for i in client.get("/api/reports/items").json()["items"] if i["artifact_id"] == saved.json()["id"]]
+        return pick["reads_at"]
+
+    chance = {"kind": "per_demand", "source": "params", "reliability": 0.98}
+    assert picked(chance) == {"unit": "Hours", "t": None, "any_time": True}
+    assert picked({**chance, "demand_rate": 2, "demand_rate_unit": "Hours"}) == {"unit": "Hours", "t": None}
 
 
 def test_a_repairable_diagram_in_a_report_shows_only_the_saved_result(client):
@@ -596,3 +617,577 @@ def test_a_section_read_in_the_app_names_its_item_the_share_page_doesn_t(client)
     client.act_as(A)
     assert client.delete(f"/api/models/{model_id}").status_code == 200
     assert "item_id" not in client.get(f"/api/reports/{rep['id']}/view").json()["sections"][0]
+
+
+# ---- issues: numbered copies that never change ------------------------------------------
+
+def _issue(client, report_id, note="", expect=200):
+    r = client.post(f"/api/reports/{report_id}/issues", json={"note": note})
+    assert r.status_code == expect, r.text
+    return r.json()
+
+
+def _issues(client, report_id):
+    r = client.get(f"/api/reports/{report_id}/issues")
+    assert r.status_code == 200, r.text
+    return r.json()
+
+
+def _changed(client, report_id):
+    return _issues(client, report_id)["changed"]["changes"]
+
+
+def _issue_page(client, issue):
+    r = client.get(f"/api/reports/{issue['report_id']}/issues/{issue['id']}")
+    assert r.status_code == 200, r.text
+    return r.json()
+
+
+def _issue_link(client, issue):
+    r = client.post("/api/public-links", json={"collection": "report_issues", "artifact_id": issue["id"]})
+    assert r.status_code == 200, r.text
+    return r.json()
+
+
+def _every_kind(client):
+    """{collection: id}: one of every kind of item a report holds, Alice's own."""
+    ids = {coll: _own_copy(client.db, coll, sid) for coll, sid in {**SAMPLES, "alt_models": REPORT_ONLY["alt_models"]}.items()}
+    tree = {"unit": "hours", "top": "top", "nodes": [
+        {"id": "top", "type": "gate", "gate": "or", "label": "No water", "inputs": ["a", "b"]},
+        {"id": "a", "type": "event", "label": "Pump A fails", "probability": 0.1},
+        {"id": "b", "type": "event", "label": "Pump B fails", "probability": 0.2}]}
+    lines = [{"name": "D1", "record_id": "mil-hdbk-217f-n2:6-1-general-purpose-analog", "quantity": 2}]
+    skid = [{"name": "Pump", "quantity": 2, "failure_rate": 135, "mttr": 4}]
+    for coll, path, body in (
+            ("fault_trees", "/api/fault-trees", {"name": "Water supply", "tree": tree}),
+            ("reliability_predictions", "/api/predictions", {"name": "Box", "inputs": {"lines": lines, "environment": "GF"}}),
+            ("maintainability_predictions", "/api/maintainability/predictions", {"name": "Skid", "inputs": {"lines": skid}})):
+        r = client.post(path, json=body)
+        assert r.status_code == 200, r.text
+        ids[coll] = r.json()["id"]
+    return ids
+
+
+def test_an_issue_stays_as_it_was_when_everything_under_it_has_gone(client):
+    client.act_as(A)
+    model_id = _fit_model(client)
+    rep = _report(client, [{"collection": "models", "artifact_id": model_id, "note": "Fitted to 40 failures."}]).json()
+    live = client.get(f"/api/reports/{rep['id']}/view").json()
+    issue = _issue(client, rep["id"], "  Rev B,  sent to the customer ")
+    assert issue["number"] == 1 and issue["note"] == "Rev B, sent to the customer" and issue["by"] == "Alice"
+    assert issue["title"] == "Pump reliability review" and len(issue["date"]) == 10
+    link = _issue_link(client, issue)
+    was = _issue_page(client, issue)
+    assert was["issue"] == {"number": 1, "date": issue["date"], "note": "Rev B, sent to the customer"}
+    assert was["name"] == live["name"] and was["introduction"] == live["introduction"]
+    assert was["sections"][0]["artifact"]["results"]["params"] == live["sections"][0]["artifact"]["results"]["params"]
+    shared = _view(client, link["token"]).json()
+    assert shared["collection"] == "report_issues" and shared["artifact"]["issue"] == was["issue"]
+    assert "Alice" not in json.dumps(shared["artifact"]["sections"]) and "by" not in shared["artifact"]["issue"]
+    assert was["by"] == "Alice" and "by" not in shared["artifact"]  # who made it is said in the app alone
+
+    # The report is rewritten and its model deleted: the live page shows it, the issue doesn't.
+    client.act_as(A)
+    assert client.put(f"/api/reports/{rep['id']}", json={"title": "Rewritten", "sections": [
+        {"collection": "models", "artifact_id": model_id, "note": "New words."}]}).status_code == 200
+    assert client.delete(f"/api/models/{model_id}").status_code == 200
+    assert client.get(f"/api/reports/{rep['id']}/view").json()["sections"][0]["artifact"] is None
+    assert _issue_page(client, issue) == was
+    assert _view(client, link["token"]).json() == shared
+
+
+def test_numbers_count_up_and_a_deleted_one_isn_t_used_again(client):
+    client.act_as(A)
+    sections = [{"collection": "models", "artifact_id": SAMPLES["models"]}]
+    rep, other = (_report(client, sections).json()["id"] for _ in range(2))
+    first, second = _issue(client, rep), _issue(client, rep)
+    assert [first["number"], second["number"]] == [1, 2]
+    link = _issue_link(client, second)
+    assert client.delete(f"/api/reports/{rep}/issues/{second['id']}").status_code == 200
+    assert _view(client, link["token"]).status_code == 404  # its links end with it
+    client.act_as(A)
+    assert client.db.public_links.count_documents({}) == 0
+    assert _issue(client, rep)["number"] == 3 and _issue(client, other)["number"] == 1  # each report counts its own
+    assert [i["number"] for i in _issues(client, rep)["issues"]] == [3, 1]  # newest first
+    # Saving the report keeps the count.
+    assert client.put(f"/api/reports/{rep}", json={"title": "Again", "sections": sections}).status_code == 200
+    assert _issue(client, rep)["number"] == 4
+    row = next(r for r in client.get("/api/reports").json()["reports"] if r["id"] == rep)
+    assert row["issues"]["count"] == 3 and row["issues"]["number"] == 4 and "issues_made" not in row
+
+
+def test_what_an_issue_holds_is_found_before_it_is_deleted(client):
+    client.act_as(A)
+    data, model, spare = _own_copy(client.db, "datasets", SAMPLES["datasets"]), _fit_model(client), _fit_model(client, "Unused")
+    client.db.models.update_one({"_id": model}, {"$set": {"dataset_id": data}})
+    diagram = _own_copy(client.db, "rbds", SAMPLES["rbds"])
+    block = next(n for n in client.db.rbds.find_one({"_id": diagram})["graph"]["nodes"] if n.get("type") == "component")
+    client.db.rbds.update_one({"_id": diagram, "graph.nodes.id": block["id"]}, {"$set": {"graph.nodes.$.data.model": {
+        "source": "saved", "kind": "distribution", "modelId": model, "distribution_id": "weibull", "params": [1000, 2]}}})
+    # Two reports, one on the model and one on the diagram whose block reads it.
+    first = _report(client, [{"collection": "models", "artifact_id": model}, {"collection": "datasets", "artifact_id": SAMPLES["datasets"]}]).json()["id"]
+    second = _report(client, [{"collection": "rbds", "artifact_id": diagram}], title="Station").json()["id"]
+
+    def holding(collection, item, **headers):
+        r = client.get("/api/reports/issues/holding", params={"collection": collection, "artifact_id": item}, headers=headers)
+        assert r.status_code == 200, r.text
+        return [(i["title"], i["number"]) for i in r.json()["issues"]]
+
+    assert holding("models", model) == []  # in a report isn't in an issue
+    _issue(client, first)
+    _issue(client, second)
+    assert holding("models", model) == holding("datasets", data) == [("Station", 1), ("Pump reliability review", 1)]
+    assert holding("rbds", diagram) == [("Station", 1)] and holding("models", spare) == []
+    assert holding("datasets", SAMPLES["datasets"]) == []  # a sample isn't anybody's to delete
+    # By the report's name now, and still once the report has dropped it.
+    assert client.put(f"/api/reports/{first}", json={"title": "Renamed", "sections": [
+        {"collection": "models", "artifact_id": spare}]}).status_code == 200
+    _issue(client, first, "Sent in June")
+    assert holding("models", model) == [("Station", 1), ("Renamed", 1)] and holding("models", spare) == [("Renamed", 2)]
+    # Only whoever can see the report is told of it.
+    client.act_as(B)
+    assert holding("models", model) == []
+    client.act_as(A)
+    assert "holds" not in json.dumps(_issues(client, first))
+    named = next(r for r in client.get("/api/reports").json()["reports"] if r["id"] == first)["issues"]["named"]
+    assert named == [{"number": 2, "title": "Renamed", "note": "Sent in June"},
+                     {"number": 1, "title": "Pump reliability review", "note": ""}]
+    assert client.delete(f"/api/reports/{second}").status_code == 200
+    assert holding("rbds", diagram) == []
+
+
+def test_two_people_issuing_at_once_get_two_numbers(client):
+    """Both read the report before either took a number: the count and the number are one step."""
+    from datetime import date
+
+    from backend.services import report_issues
+
+    client.act_as(A)
+    rep = _report(client, [{"collection": "models", "artifact_id": SAMPLES["models"]}]).json()
+    read_by_both = client.db.reports.find_one({"_id": rep["id"]})
+    page = {"name": "x", "sections": []}
+    made = [report_issues.make(client.db, A, read_by_both, page, {}, "", date(2026, 1, 1), {"name": n}) for n in "ab"]
+    assert [d["number"] for d in made] == [1, 2]
+    # The report deleted while an issue was being made: nothing is left behind.
+    client.db.reports.delete_one({"_id": rep["id"]})
+    with pytest.raises(report_issues.ReportError, match="Report not found"):
+        report_issues.make(client.db, A, read_by_both, page, {}, "", date(2026, 1, 1), None)
+    assert client.db.report_issues.count_documents({}) == 2
+
+
+def test_a_report_too_big_to_issue_says_so_and_takes_no_number(client, monkeypatch):
+    from backend.services import report_issues
+
+    client.act_as(A)
+    rep = _report(client, [{"collection": "models", "artifact_id": SAMPLES["models"]}]).json()["id"]
+    for limit in ("MAX_BYTES", "MAX_RAW"):
+        with monkeypatch.context() as m:
+            m.setattr(report_issues, limit, 100)
+            assert "too big to issue" in _issue(client, rep, expect=413)["detail"]
+    assert "under 200 characters" in _issue(client, rep, "x" * 201, expect=400)["detail"]
+    monkeypatch.setattr(report_issues, "MAX_ISSUES", 1)
+    assert _issue(client, rep)["number"] == 1
+    assert "up to 1 issues" in _issue(client, rep, expect=400)["detail"]
+
+
+def test_deleting_a_report_deletes_its_issues_and_their_links(client):
+    client.act_as(A)
+    rep, kept = (_report(client, [{"collection": "models", "artifact_id": SAMPLES["models"]}]).json()["id"] for _ in range(2))
+    links = [_issue_link(client, _issue(client, rep)) for _ in range(2)]
+    stays = _issue_link(client, _issue(client, kept))
+    assert client.delete(f"/api/reports/{rep}").status_code == 200
+    assert [d["report_id"] for d in client.db.report_issues.find({})] == [kept]
+    assert [_view(client, x["token"]).status_code for x in (*links, stays)] == [404, 404, 200]
+
+
+def test_a_link_says_which_issue_it_is_to(client):
+    client.act_as(A)
+    rep = _report(client, [{"collection": "models", "artifact_id": SAMPLES["models"]}]).json()["id"]
+    live, issue = _link(client, rep), _issue(client, rep)
+    link = _issue_link(client, issue)
+    rows = {x["token"]: x for x in client.get("/api/public-links").json()["links"]}
+    assert rows[link["token"]]["issue"] == {"report_id": rep, "number": 1, "date": issue["date"],
+                                            "title": "Pump reliability review"}
+    assert "issue" not in rows[live["token"]]
+    # Nobody else can link it, read it or delete it.
+    client.act_as(B)
+    body = {"collection": "report_issues", "artifact_id": issue["id"]}
+    assert client.post("/api/public-links", json=body).status_code == 404
+    for method, path in (("get", ""), ("post", ""), ("get", f"/{issue['id']}"), ("delete", f"/{issue['id']}")):
+        assert getattr(client, method)(f"/api/reports/{rep}/issues{path}").status_code == 404
+
+
+PRICES = 9_770_213, 1_880_417, 6_650_291
+
+
+def _private_items(client):
+    """Alice's items holding everything a shared page leaves out: prices on a forecast and on a diagram's
+    Design tab, a teammate's name, and the ids of saved work inside a diagram."""
+    ids = {c: _own_copy(client.db, c, SAMPLES[c]) for c in ("models", "fleets", "rbds")}
+    for coll, item in ids.items():
+        client.db[coll].update_one({"_id": item}, {"$set": {"updated_by": {"uid": "user-z", "name": "Zelda"}}})
+    client.db.fleets.update_one({"_id": ids["fleets"]}, {"$set": {f"settings.{k}": v for k, v in {
+        "strategy": "age", "replace_at": 6000, "failure_cost": PRICES[0], "planned_cost": PRICES[1]}.items()}})
+    graph = client.db.rbds.find_one({"_id": ids["rbds"]})["graph"]
+    graph["tab_settings"] = {"design": {"price": PRICES[2]}}
+    block = next(n for n in graph["nodes"] if n["type"] == "component")
+    block["data"]["model"].update({"source": "saved", "modelId": ids["models"]})
+    client.db.rbds.update_one({"_id": ids["rbds"]}, {"$set": {"graph": graph}})
+    return ids
+
+
+def test_an_issue_s_link_leaves_out_what_a_live_link_leaves_out(client, monkeypatch):
+    from backend.services import report_issues
+
+    client.act_as(A)
+    ids = _private_items(client)
+    rep = _report(client, [{"collection": c, "artifact_id": i} for c, i in ids.items()]).json()["id"]
+    issue = _issue(client, rep)
+    tokens = _link(client, rep)["token"], _issue_link(client, issue)["token"]
+    live, kept = (_view(client, t).json()["artifact"] for t in tokens)
+    for page in (live, kept):
+        assert not {"owner_id", "updated_by", "item_id", "modelId", "tab_settings"} & set(_strings(page))
+        assert not [x for x in ("Zelda", *map(str, PRICES)) if x in json.dumps(page["sections"])]
+        assert "cost" not in json.dumps(next(s for s in page["sections"] if s["collection"] == "fleets"))
+    # Section for section the same page, but for what would ask the server again.
+    for a, b in zip(live["sections"], kept["sections"]):
+        functions = ((a["artifact"].get("results") or {}).get("functions")) or {}
+        if functions.get("confidence_path"):  # and in place of bounds at any level, why there are none
+            functions["bands_note"] = report_issues.NO_BOUNDS_HERE
+        for key in [k for k in functions if k.endswith("_path") or k == "model_id"]:
+            del functions[key]
+        assert a == b, a["collection"]
+    # Read in the app, an issue has the prices its own people see there, and still no identities.
+    client.act_as(A)
+    inside = _issue_page(client, issue)
+    assert str(PRICES[1]) in json.dumps(inside["sections"]) and "Zelda" not in json.dumps(inside["sections"])
+    assert next(s for s in inside["sections"] if s["collection"] == "fleets")["artifact"]["forecast"]["strategy"]["total"]["cost"]
+
+    # A stricter rule made later covers the issues already there.
+    from backend.services import public_links
+
+    monkeypatch.setattr(public_links, "PRIVATE_KEYS", public_links.PRIVATE_KEYS | {"distribution_id"})
+    assert "distribution_id" in set(_strings(kept))
+    assert "distribution_id" not in set(_strings(_view(client, tokens[1]).json()["artifact"]))
+
+
+def test_an_issue_has_nothing_left_to_ask_the_server_with(client):
+    """A model's page works out a new time from the live model; in an issue that model may have changed."""
+    client.act_as(A)
+    ids = _every_kind(client)
+    rep = _report(client, [{"collection": c, "artifact_id": i} for c, i in ids.items()]).json()["id"]
+    live = json.dumps(client.get(f"/api/reports/{rep}/view").json())
+    assert "/api/models/" in live and "/api/alt/models/" in live
+    client.db.users.update_one({"_id": A}, {"$set": {"currency_symbol": "€", "time_zone": "Australia/Brisbane"}})
+    page = _issue_page(client, _issue(client, rep))
+    assert "/api/" not in json.dumps(page)
+    assert all(s["artifact"] for s in page["sections"]) and len(page["sections"]) == len(ids)
+    # And it keeps the day, zone and currency it was read with, for what a page works out as it's drawn.
+    assert page["as_of"] == {"today": page["issue"]["date"], "time_zone": "Australia/Brisbane", "currency": "€"}
+
+
+def test_nothing_is_said_to_have_changed_when_nothing_has(client, monkeypatch):
+    """Not a day going by, a simulation run again, a number rounded, the page's own words for it, or a
+    save that changed nothing."""
+    from datetime import datetime, timezone
+
+    from backend.services import access, rbds, workspace_changes
+
+    client.act_as(A)
+    ids = _every_kind(client)
+    ids["rbds"] = _own_copy(client.db, "rbds", "sample-rbd-instrument-air-availability", owner=A, name="Air") \
+        if client.db.rbds.delete_one({"_id": ids["rbds"]}) else None
+    sections = [{"collection": c, "artifact_id": i, "note": "As agreed."} for c, i in ids.items()]
+    rep = _report(client, sections).json()["id"]
+    assert _issues(client, rep)["changed"] is None  # never issued
+    issue = _issue(client, rep)
+    assert _changed(client, rep) == []
+
+    # The date alone, and items heard from again with nothing new.
+    later = datetime(2031, 5, 1, tzinfo=timezone.utc)
+    monkeypatch.setattr(access.AccessCtx, "today", lambda self: later.date())
+    for coll, item in ids.items():
+        client.db[coll].update_one({"_id": item}, {"$set": {"updated_at": later, "updated_by": {"uid": "z", "name": "Zed"}}})
+    client.db.fleets.update_one({"_id": ids["fleets"]}, {"$set": {"items.0.last_reading_at": later.isoformat()}})
+    # The simulation run again: other figures, over the same window.
+    doc = client.db.rbds.find_one({"_id": ids["rbds"]})
+    assert doc["availability_cache"]["result"]
+    client.db.rbds.update_one({"_id": ids["rbds"]}, {"$set": {
+        "availability_cache.result.mean_availability": 0.5, "availability_cache.result.steady_state_availability": 0.5,
+        "availability_cache.computed_at": later.isoformat()}})
+    rbds.clear_exact_lru()
+    # The fit done again, a hair apart, with an interval worked out another way.
+    model = client.db.models.find_one({"_id": ids["models"]})
+    params = [{**p, "value": p["value"] * (1 + 3e-7), "ci": [0, 1]} for p in model["results"]["params"]]
+    client.db.models.update_one({"_id": ids["models"]}, {"$set": {"results.params": params, "results.gof": []}})
+    # Saved with nothing changed, and settings the app has added since, left empty.
+    assert client.put(f"/api/reports/{rep}", json={
+        "title": " Pump reliability review ", "author": "Alice, Acme Mining", "introduction": "Quarterly review.",
+        "sections": sections}).status_code == 200
+    client.db.rbds.update_one({"_id": ids["rbds"]}, {"$set": {"graph.new_setting": None, "graph.nodes.1.data.off": False,
+                                                              "graph.nodes.1.selected": True}})
+    client.db.strategy_analyses.update_one({"_id": ids["strategy_analyses"]}, {"$set": {"inputs.new_setting": ""}})
+    # Read a few times over, as people do.
+    assert client.get(f"/api/reports/{rep}/view").status_code == 200
+    assert _changed(client, rep) == []
+    assert workspace_changes.COLLECTIONS["report_issues"]
+    assert _issues(client, rep)["issues"][0]["id"] == issue["id"]
+
+
+def _edit_model(db, item):
+    model = db.models.find_one({"_id": item})
+    params = [{**p, "value": p["value"] * 1.01} for p in model["results"]["params"]]
+    db.models.update_one({"_id": item}, {"$set": {"results.params": params}})
+
+
+def _set(coll, **fields):
+    return lambda db, item: db[coll].update_one({"_id": item}, {"$set": {k.replace("__", "."): v for k, v in fields.items()}})
+
+
+EDITS = [
+    ("models", _edit_model),
+    ("models", _set("models", spec__unit="days")),
+    ("models", _set("models", name="Renamed")),
+    ("recurrent_models", _set("recurrent_models", results__params__0__value=2000.0)),
+    ("degradation_models", _set("degradation_models", spec__threshold=9.0)),
+    ("alt_models", _set("alt_models", results__coefficients__0__value=6.0e-26)),
+    ("datasets", _set("datasets", checksum="other", n_rows=31)),
+    ("rbds", _set("rbds", graph__nodes__1__data__model__params__0__value=1501.0)),
+    ("rbds", _set("rbds", graph__nodes__1__data__label="Controller")),
+    ("rbds", _set("rbds", graph__nodes__1__position__x=260)),
+    ("rbds", _set("rbds", graph__edges=[])),
+    ("rbds", _set("rbds", calc={"evaluate_at": 750})),
+    ("fleets", _set("fleets", items__0__current_use=5300.0)),
+    ("fleets", _set("fleets", settings__periods=24)),
+    ("strategy_analyses", _set("strategy_analyses", inputs__planned_cost=250.0)),
+    ("fault_trees", _set("fault_trees", tree__nodes__1__probability=0.11)),
+    ("reliability_predictions", _set("reliability_predictions", inputs__environment="GB")),
+    ("maintainability_predictions", _set("maintainability_predictions", inputs__lines__0__mttr=5)),
+]
+
+
+def test_an_edit_to_anything_in_a_report_says_it_has_changed(client):
+    client.act_as(A)
+    ids = _every_kind(client)
+    sections = [{"collection": c, "artifact_id": i} for c, i in ids.items()]
+    rep = _report(client, sections).json()["id"]
+    _issue(client, rep)
+    assert {c for c, _ in EDITS} == set(ids)
+    for coll, edit in EDITS:
+        before = client.db[coll].find_one({"_id": ids[coll]})
+        edit(client.db, ids[coll])
+        name = client.db[coll].find_one({"_id": ids[coll]})["name"]
+        assert _changed(client, rep) == [{"what": "section", "name": name, "how": "changed"}], (coll, before["name"])
+        client.db[coll].replace_one({"_id": ids[coll]}, before)
+        assert _changed(client, rep) == []  # put back as it was: nothing has changed
+
+    # The report's own words, order and sections.
+    base = {"title": "Pump reliability review", "author": "Alice, Acme Mining", "introduction": "Quarterly review.",
+            "sections": sections}
+    model = client.db.models.find_one({"_id": ids["models"]})["name"]
+    dataset = client.db.datasets.find_one({"_id": ids["datasets"]})["name"]
+    for edit, told in (
+            ({"title": "Another"}, [{"what": "title"}]),
+            ({"author": ""}, [{"what": "author"}]),
+            ({"introduction": "Rewritten."}, [{"what": "introduction"}]),
+            ({"sections": [{**sections[0], "note": "Look here."}, *sections[1:]]},
+             [{"what": "section", "name": model, "how": "changed"}]),
+            ({"sections": [s for s in sections if s["collection"] != "datasets"]},
+             [{"what": "section", "name": dataset, "how": "removed"}]),
+            ({"sections": [*sections, {"collection": "models", "artifact_id": "sample-model-pumps-weibull"}]},
+             [{"what": "section", "name": client.db.models.find_one({"_id": "sample-model-pumps-weibull"})["name"],
+               "how": "added"}]),
+            ({"sections": sections[::-1]}, [{"what": "order"}])):
+        assert client.put(f"/api/reports/{rep}", json={**base, **edit}).status_code == 200
+        assert _changed(client, rep) == told
+    assert client.put(f"/api/reports/{rep}", json=base).status_code == 200
+    assert _changed(client, rep) == []
+    # An item gone since; and a new issue starts again from here.
+    client.db.datasets.delete_one({"_id": ids["datasets"]})
+    assert _changed(client, rep) == [{"what": "section", "name": dataset, "how": "changed"}]
+    _issue(client, rep)
+    assert _issues(client, rep)["changed"] == {"number": 2, "changes": []}
+
+
+def test_an_edit_behind_a_diagram_or_a_forecast_says_the_report_has_changed(client):
+    """A diagram's blocks follow the saved models they're linked to, and a diagram drawn inside it; a
+    forecast follows its model. None of them is itself in the report."""
+    client.act_as(A)
+    model = _own_copy(client.db, "models", SAMPLES["models"])
+    regression = copy.deepcopy(client.db.models.find_one({"_id": "sample-model-seal-weibull-ph"}))
+    client.db.models.insert_one({**regression, "_id": "alice-ph", "owner_id": A, "name": "Seal"})
+    inner = _own_copy(client.db, "rbds", SAMPLES["rbds"], name="Skid")
+    outer = copy.deepcopy(client.db.rbds.find_one({"_id": inner}))
+    parts = [n for n in outer["graph"]["nodes"] if n["type"] == "component"]
+    parts[0]["data"]["model"] = {"source": "saved", "kind": "distribution", "modelId": model, "distribution_id": "weibull",
+                                 "params": [{"name": "alpha", "value": 1.0}, {"name": "beta", "value": 1.0}]}
+    parts[1]["data"]["model"] = {"source": "saved", "kind": "regression", "modelId": "alice-ph", "covariates": {}}
+    parts[2].update({"type": "subsystem", "data": {"label": "Skid", "rbd": {"id": inner, "name": "Skid"}}})
+    client.db.rbds.insert_one({**outer, "_id": "alice-outer", "name": "Plant"})
+    fleet = _own_copy(client.db, "fleets", SAMPLES["fleets"])
+    client.db.fleets.update_one({"_id": fleet}, {"$set": {"model_id": model}})
+    rep = _report(client, [{"collection": "rbds", "artifact_id": "alice-outer"},
+                           {"collection": "fleets", "artifact_id": fleet}]).json()["id"]
+    _issue(client, rep)
+    assert _changed(client, rep) == []
+    names = {"rbds": "Plant", "fleets": client.db.fleets.find_one({"_id": fleet})["name"]}
+    for coll, item, edit, moved in (
+            ("models", model, _edit_model, ["rbds", "fleets"]),
+            ("models", "alice-ph", _set("models", results__coefficients__0__value=0.2), ["rbds"]),
+            ("rbds", inner, _set("rbds", graph__nodes__1__data__label="Other"), ["rbds"])):
+        before = client.db[coll].find_one({"_id": item})
+        edit(client.db, item)
+        assert [c["name"] for c in _changed(client, rep)] == [names[c] for c in moved], item
+        client.db[coll].replace_one({"_id": item}, before)
+        assert _changed(client, rep) == []
+
+
+def test_a_chance_per_demand_is_issued_like_a_life(client):
+    """A one-shot model has no curves and no time, and a diagram of one-shot blocks one figure at any time."""
+    client.act_as(A)
+    data = _own_copy(client.db, "datasets", SAMPLES["datasets"])
+    saved = client.post("/api/models/per-demand", json={"name": "Squib", "demands": 400, "failures": 3})
+    assert saved.status_code == 200, saved.text
+    model = saved.json()["id"]
+    client.db.models.update_one({"_id": model}, {"$set": {"spec.source_dataset_id": data}})
+    here = {"position": {"x": 0, "y": 0}}
+    graph = {"unit": "Hours", "nodes": [
+        {"id": "in", "type": "input", "data": {"label": "Input"}, **here}, {"id": "out", "type": "output", "data": {"label": "Output"}, **here},
+        {"id": "a", "type": "component", "data": {"label": "Squib", "model": {
+            "kind": "per_demand", "source": "saved", "modelId": model, "reliability": 0.9925, "demands": 1}}, **here}],
+        "edges": [{"id": "e1", "source": "in", "target": "a"}, {"id": "e2", "source": "a", "target": "out"}]}
+    diagram = client.post("/api/rbds", json={"name": "Skid", "graph": graph}).json()["id"]
+    rep = _report(client, [{"collection": "models", "artifact_id": model}, {"collection": "rbds", "artifact_id": diagram}]).json()["id"]
+    issue = _issue(client, rep)
+    assert _changed(client, rep) == []
+    page = _issue_page(client, issue)
+    assert page["sections"][0]["artifact"]["results"]["per_demand"]["failures"] == 3
+    found = client.get("/api/reports/issues/holding", params={"collection": "datasets", "artifact_id": data}).json()["issues"]
+    assert [i["number"] for i in found] == [1]  # its counts came from the dataset's rows
+    # Counted again with one more failure: the model, and the diagram whose block reads it.
+    again = client.post("/api/models/per-demand", json={"name": "Squib", "demands": 400, "failures": 4}).json()["id"]
+    kept = client.db.models.find_one({"_id": again})
+    client.db.models.update_one({"_id": model}, {"$set": {"spec.per_demand": kept["spec"]["per_demand"], "results": kept["results"]}})
+    assert [c["name"] for c in _changed(client, rep)] == ["Squib", "Skid"]
+    assert _issue_page(client, issue) == page
+
+
+def test_a_part_one_side_doesn_t_know_is_no_change():
+    """Next year's app compares what an old issue kept with what it keeps then."""
+    from backend.services import report_basis
+
+    def basis(**item):
+        return {"v": 1, "words": {"title": "T"}, "sections": [
+            {"collection": "models", "artifact_id": "m", "note": "", "item": {"name": "M", **item}}]}
+
+    assert report_basis.changes(basis(fit={"unit": "Hours"}), basis(fit={"unit": "Hours"}, added_next_year=1)) == []
+    assert report_basis.changes(basis(fit={"unit": "Hours"}), basis(fit={"unit": "Days"}, added_next_year=1)) == [
+        {"what": "section", "name": "M", "how": "changed"}]
+    assert report_basis.same({"a": 1000}, {"a": 1000.001}) and not report_basis.same({"a": 1000}, {"a": 1000.1})
+    assert not report_basis.same(True, 1.5) and report_basis.same([1, "x"], [1.0, "x"])
+
+
+def test_issuing_is_pro_and_what_was_issued_outlives_it(client, monkeypatch):
+    from backend import config
+    from backend.services import billing
+
+    client.act_as(A)
+    rep = _report(client, [{"collection": "models", "artifact_id": SAMPLES["models"]}]).json()["id"]
+    answer = _issues(client, rep)
+    assert answer["can_issue"] and answer["can_delete"] and not answer["pro_needed"]  # no billing: simply there
+    kept, spare = _issue(client, rep), _issue(client, rep)
+    link = _issue_link(client, kept)
+
+    monkeypatch.setattr(config, "BILLING_ENABLED", True)
+    monkeypatch.setattr(config, "ADMIN_EMAILS", set())
+    assert not billing.account(client.db, A)["is_pro"]
+    answer = _issues(client, rep)
+    assert answer["pro_needed"] and not answer["can_issue"] and answer["can_delete"]
+    refused = _issue(client, rep, expect=402)
+    assert refused["code"] == "pro_required" and refused["feature"] == "report_issues" and refused["upgrade"] is True
+    assert "Reports and their live links stay free" in refused["detail"]
+    # What was made on Pro still opens, its link still works, and it can be deleted.
+    assert _issue_page(client, kept)["issue"]["number"] == 1
+    assert _view(client, link["token"]).status_code == 200
+    client.act_as(A)
+    assert client.delete(f"/api/reports/{rep}/issues/{spare['id']}").status_code == 200
+    # On Pro, the next number.
+    monkeypatch.setattr(billing, "premium_compute_allowed", lambda db, user: True)
+    assert _issue(client, rep)["number"] == 3
+
+
+def test_a_team_s_members_share_its_issues_and_they_go_with_the_team(client, monkeypatch):
+    from backend import config
+    from backend.services import teams
+
+    client.act_as(A)
+    team = teams.create_team(client.db, "Night shift", USERS[A])
+    client.db.teams.update_one({"_id": team["_id"]}, {"$push": {"members": {"uid": B, "email": USERS[B]["email"], "role": "member"}}})
+    here = {"X-Workspace-Id": team["_id"]}
+    rep = client.post("/api/reports", headers=here, json={
+        "title": "Team report", "sections": [{"collection": "models", "artifact_id": SAMPLES["models"]}]}).json()["id"]
+    assert client.post(f"/api/reports/{rep}/issues", headers=here, json={"note": "First"}).status_code == 200
+    assert client.get(f"/api/reports/{rep}/issues").status_code == 404  # not Personal's
+    client.act_as(B)
+    second = client.post(f"/api/reports/{rep}/issues", headers=here, json={"note": "Second"})
+    assert second.status_code == 200 and second.json()["by"] == "Bob" and second.json()["number"] == 2
+    got = client.get(f"/api/reports/{rep}/issues", headers=here).json()
+    assert [(i["number"], i["by"]) for i in got["issues"]] == [(2, "Bob"), (1, "Alice")]
+    assert client.get(f"/api/reports/{rep}/issues/{second.json()['id']}", headers=here).json()["issue"]["note"] == "Second"
+    r = client.post("/api/public-links", headers=here, json={"collection": "report_issues", "artifact_id": second.json()["id"]})
+    assert r.status_code == 400 and "Team" in r.json()["detail"]  # as a team's report: read in the app
+
+    # The team's list of what changed, opening each issue at its report.
+    client.act_as(A)
+    new = client.get("/api/changes", headers=here).json()["new"]
+    rows = {r["name"]: r for r in new if r["collection"] == "report_issues"}
+    assert set(rows) == {"Team report, issue 1", "Team report, issue 2"}
+    assert rows["Team report, issue 2"]["url"] == f"/reports?open={rep}&issue={second.json()['id']}"
+    assert rows["Team report, issue 2"]["by"] == "Bob" and rows["Team report, issue 2"]["type"] == "Report issue"
+
+    # The owner's Pro ends: the team is read-only, so its issues open, none is made or deleted, and the
+    # answers say why. A member without Pro of their own can't either, and it's their plan that's said.
+    monkeypatch.setattr(config, "BILLING_ENABLED", True)
+    monkeypatch.setattr(config, "ADMIN_EMAILS", set())
+    one = f"/api/reports/{rep}/issues/{second.json()['id']}"
+    listed, page = client.get(f"/api/reports/{rep}/issues", headers=here).json(), client.get(one, headers=here).json()
+    assert len(listed["issues"]) == 2 and listed["delete_blocked"] == page["delete_blocked"] == "team_frozen"
+    assert page["read_only"] and not listed["can_delete"] and not listed["can_issue"] and not listed["pro_needed"]
+    refused = client.delete(one, headers=here)
+    assert refused.status_code == 402 and refused.json()["code"] == "team_frozen"
+    client.db.users.update_one({"_id": A}, {"$set": {"plan": "pro", "subscription_status": "active"}}, upsert=True)
+    assert client.get(one, headers=here).json()["delete_blocked"] is None
+    client.act_as(B)
+    assert client.get(one, headers=here).json()["delete_blocked"] == "member_pro_required"
+
+    teams.delete_team(client.db, client.db.teams.find_one({"_id": team["_id"]}))
+    assert client.db.report_issues.count_documents({}) == 0
+
+
+def test_an_issue_saved_by_an_earlier_version_still_opens(client):
+    """The stored document of an issue made on 23 December 2026, one of every kind in it (its page is drawn from the
+    same file in frontend/smoke/reportissues.spec.js)."""
+    import base64
+    import zlib
+    from datetime import datetime
+    from pathlib import Path
+
+    kept = json.loads((Path(__file__).parent / "fixtures" / "report_issue_v1.json").read_text())["document"]
+    page = json.loads(zlib.decompress(base64.b64decode(kept["page"])))
+    doc = {**kept, "created_at": datetime.fromisoformat(kept["created_at"]),
+           "page": base64.b64decode(kept["page"]), "basis": base64.b64decode(kept["basis"])}
+    client.act_as(A)
+    assert client.get("/api/reports").status_code == 200
+    client.db.reports.insert_one({"_id": doc["report_id"], "owner_id": A, "name": doc["name"], "author": "", "introduction": "",
+                                  "sections": [], "issues_made": 1, "created_at": doc["created_at"], "updated_at": doc["created_at"]})
+    client.db.report_issues.insert_one(doc)
+    issue = {"report_id": doc["report_id"], "id": doc["_id"]}
+    inside = _issue_page(client, issue)
+    shared = _view(client, _issue_link(client, issue)["token"]).json()["artifact"]
+    for read in (inside, shared):
+        assert read["issue"] == {"number": 1, "date": "2026-12-23", "note": "Rev A"} and read["as_of"] == page["as_of"]
+        assert [s["collection"] for s in read["sections"]] == [s["collection"] for s in page["sections"]]
+        assert all(s["artifact"] for s in read["sections"])
+    client.act_as(A)
+    listed = _issues(client, doc["report_id"])
+    assert listed["issues"][0]["note"] == "Rev A" and listed["changed"]["number"] == 1 and listed["changed"]["changes"]

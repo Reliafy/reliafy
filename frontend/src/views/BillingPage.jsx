@@ -3,12 +3,13 @@ import { useLocation } from "react-router-dom";
 import { getBilling, buyCredits, subscribePro, billingPortal } from "../api.js";
 import { ENTERPRISE_CONTACT, PRO_PRICE } from "../pricing.js";
 import { useAppConfig } from "../ConfigProvider.jsx";
+import { useRoles } from "../RolesProvider.jsx";
 import McpOnRequest from "../components/McpOnRequest.jsx";
 import Chip from "../components/ui/Chip.jsx";
 import Card, { CardHeader } from "../components/ui/Card.jsx";
 import PageHeader from "../components/ui/PageHeader.jsx";
 import ScrollCue from "../components/ui/ScrollCue.jsx";
-import { CAPPED_KINDS, whenProEnds } from "../plan.js";
+import { CAPPED_KINDS, PRO_FEATURES, whenProEnds } from "../plan.js";
 import LoadFailed from "../components/LoadFailed.jsx";
 import Loading from "../components/ui/Loading.jsx";
 import { formatCount } from "../format.js";
@@ -25,6 +26,7 @@ const ARTIFACTS = CAPPED_KINDS.map(([key, label]) => [label, key]);
 
 export default function BillingPage() {
   const location = useLocation();
+  const maintenance = !!useRoles()?.has?.maintenance;
   const { ai, reliability_agent: agentEnabled, mcp: mcpOn } = useAppConfig();
   const [data, setData] = useState(null);
   const [error, setError] = useState(null);
@@ -107,6 +109,9 @@ export default function BillingPage() {
     data.run_days && data.run_days.free !== data.run_days.pro && {
       label: "Simulation runs kept for", free: `${num(data.run_days.free)} days`, pro: `${num(data.run_days.pro)} days`,
     },
+    ...PRO_FEATURES,
+    // Only where Settings has its tab (SettingsPage.jsx).
+    maintenance && { label: "Webhooks: work orders, alarms and proposed changes sent to your other systems", free: "—", pro: "Included" },
     {
       label: mcpOn ? "Use Reliafy from AI agents (MCP)" : "Use Reliafy from AI agents (MCP connector, on request)",
       free: data.mcp_free_monthly_calls > 0
@@ -116,6 +121,7 @@ export default function BillingPage() {
     },
     { label: "Programmatic API & data ingestion", free: "—", pro: "Included, for your personal workspace" },
     { label: "Team workspaces", free: "Join teams (view-only)", pro: "Create teams and edit together" },
+    { label: "Reports", free: "Make, share and print them", pro: "Issue them too: numbered, dated copies that never change" },
     { label: "Libraries", free: "Browse public libraries and copy from them", pro: "Make your own, share and publish them" },
   ].filter(Boolean);
   // Pro exists (pricing.js); it can only be bought where Stripe is set up.

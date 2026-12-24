@@ -29,11 +29,11 @@ Every change is kept with who made it and when, so the history is the record.
 ## Start with a position
 
 A report sits at a position: a slot in your asset tree that something fills,
-such as "Duty pump" or the motor inside it.
+such as "Supply fan" or the motor inside it.
 
 1. Open **Assets** and choose **New asset**. Give it the name of the site
-   (for example "Riverside pumping station").
-2. Add a position at it (for example "Pump set 1"), and positions inside that
+   (for example "North Road greenhouses").
+2. Add a position at it (for example "Greenhouse 2 fan"), and positions inside that
    one with **New position inside** from its row's menu (right-click, or its
    **⋯**).
 3. To record what's fitted, pick the position and choose **Fit an item…** on
@@ -53,10 +53,9 @@ the row you picked. Pick a higher row to see more of the tree; pick a location
 to see the reports at the positions there; pick an item to see the failures it
 was involved in.
 
-The chips above the list narrow it to one stage, or show everything that has
-ever been reported. Search finds a report by what happened, who found it, the
-failure mode or the position. The tree marks each position with the number of
-open reports at it and inside it, so a branch with trouble stands out.
+The chips above the list narrow it to one of the stages reports are at, or show
+everything that has ever been reported. Search finds a report by what happened, who
+found it, the failure mode or the position.
 
 ## Report a failure
 
@@ -65,6 +64,10 @@ choose **New failure report…**, or choose it from the **⋯** menu at the top
 right of the panel (on a location or an item it asks which position first).
 Say what happened in a line, and add the detail if there is any. The
 date is today unless you change it, and the person signed in is who found it.
+**Which part** starts on the position you picked and lists what's inside it, so a fault
+found at the fan can be put on its belt. If a report is already open there, on what
+it's in or inside it, the form names it with a link. Tick **The same failure as…** and what
+you write goes on that report as a note, under your name.
 The item fitted at the position is recorded with the report, so the report
 still says what was there even if the item is replaced later. A position with
 nothing fitted takes a report too: it's kept at the position, with no item.
@@ -73,10 +76,11 @@ Choose the consequence in the same words RCM uses (safety, environmental,
 operational, non-operational, or hidden), so a report can be compared with
 what the RCM expected of that failure mode. Pick the failure mode from the
 position's own list, from the modes analysed on the positions above it, or
-describe a new one. A report made at the wrong position moves with its history:
-**Edit…** has **Move it to another position…**.
+describe a new one. **Give it to** hands it on as it's filed, with what you're asking;
+left blank, nobody has it yet. A report made at the wrong position moves with its
+history: **Edit…** has **Move it to another position…**.
 
-Something noticed that may not be a failure (a rattle, a smell, a warm bearing)
+Something noticed that may not be a failure (a smell, a flickering lamp, a gauge that sticks)
 can be reported too: choose **Something to look at**. It takes the same path,
 but isn't counted as a failure anywhere until somebody presses **It was a
 failure** on it. If it turns out to be nothing, close it with a note.
@@ -100,8 +104,9 @@ anyone who isn't in the workspace yourself. The report says who has it now and
 what they're asked; **Give to…** again opens on that, to put it right. Home's *What changed* lists every report that changed and who
 changed it.
 
-**Notes** are dated and carry the writer's name; nobody edits anyone else's.
-Under **Analyses**, **Attach an analysis…** keeps the model, comparison or data
+**Notes and questions** keeps what people wrote and what each was asked, dated and
+under the writer's name; nobody edits anyone else's. In **Investigation**,
+**Attach an analysis…** keeps the model, comparison or data
 behind the cause with the report: find it by name, or paste its address (a
 comparison open on your screen: copy the address from your browser). It opens
 for everyone in the workspace.
@@ -111,8 +116,12 @@ position…**.
 
 ## Follow the loop
 
-The report opens with its stage shown across the top. Each stage has a card
-under the facts, and the card for the current stage is open.
+The report opens with who has it and what they're asked, then where it stands: the
+five stages in a row, each with who did it and when, or what's still to come and what's
+past its date. Press one to open its part below. What happened is next, then one card with
+the notes, the investigation, the actions, the verification, the finish and the history;
+the part for the current stage is open. The stage moves on as the work is recorded, or
+pick it yourself from the drop-down beside **Give to…**.
 
 - **Asset stopped** — when it stopped and when it ran again, or just how many
   hours. A work order that carries out one of the corrective actions shows the
@@ -124,14 +133,15 @@ under the facts, and the card for the current stage is open.
   number or link kept in another system (the job that carries it out, say)
   goes in the reference box. **Done…** asks for the day the work was done (often
   not today: repeat failures are counted from it) and what was done; **Drop it**,
-  in the action's **⋯**, is for one that isn't needed after all.
+  in the action's **⋯**, is for one that isn't needed any more: say why, and it
+  stays on the report as dropped.
 - **Verification** — first say what will show it worked: how long it must run
   without failing again, the day that's counted from, and when to look. Reliafy
   shows the repeat check beside it: whether the same position has failed again
   since, whether it was the same failure mode, and how many days it has run. Then
   record what you found. **Too early to say** is an answer too; **Check again**
   adds a later check and keeps the earlier one with its own name and date.
-- **Close** — a table of who did what and when, so the person signing can see
+- **Finish** — a table of who did what and when, so the person signing can see
   it's all there, then their note. It says whose name the sign-off will carry,
   and what of it they did themselves. A report can't be closed until a check
   says the fix worked and every corrective action is done or dropped. The card
@@ -139,7 +149,7 @@ under the facts, and the card for the current stage is open.
   list. To close it without a check that worked (the pump is being scrapped,
   say), write why: the reason stays on the report.
 
-The Close card has three ends. Choose the one that's true:
+The Finish card has three ends. Choose the one that's true:
 
 - **Close it** — it failed, and it's dealt with.
 - **No fault found** — an item was taken off and tested, and nothing was wrong
@@ -150,12 +160,14 @@ The Close card has three ends. Choose the one that's true:
 
 The last two don't need the actions finished.
 
-A closed, rejected or no-fault-found report can be reopened at any stage; its sign-off stays in
+A closed, rejected or no-fault-found report can be reopened at any stage (**Reopen
+at…**, where its stage was); its sign-off stays in
 the history.
 
 To hand a report to somebody with no account here (an auditor, a supplier), choose
 **Print or save as PDF…** from its **⋯** menu: one document with what failed, who
-did what and when, the investigation, the actions, the checks and every change.
+did what and when, the investigation, the actions, the checks and every change. Untick
+**Notes and every change** at the top to leave out what people wrote to each other.
 
 ## Change the maintenance plan from a report
 
@@ -227,4 +239,5 @@ from report to sign-off.
 
 Under the list, **Failed, with no report** shows the failures in the history that
 nobody reported (an item removed for a failure, say). **Report it…** opens the form
-on that position and day.
+with what the history says already: the item that failed, the day, how it failed and who
+recorded it.

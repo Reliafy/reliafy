@@ -24,6 +24,10 @@ import TaskSchedule from "./TaskSchedule.jsx";
 import CountsFrom, { LaterNote } from "./CountsFrom.jsx";
 import VisitActions from "./VisitMoves.jsx";
 import { useRoles } from "../RolesProvider.jsx";
+import CounterCheck from "./CounterCheck.jsx";
+import CounterOffer from "./CounterOffer.jsx";
+import RateBoxes from "./RateBoxes.jsx";
+import { needsCounter, unitKey } from "../addCounter.js";
 import TaskExtras from "./TaskExtras.jsx";
 import ChecklistField from "./ChecklistField.jsx";
 import { checklistBody, checklistForm, checklistSummary, formProblem } from "../checklistAnswers.js";
@@ -39,6 +43,7 @@ import { taskKey as rcmTaskKey } from "../explorerRcm.js";
 import { useTaskChange } from "./TaskChange.jsx";
 import { timingChange } from "../taskImpact.js";
 import { costWhere, fromRcm, fromText, money, SOURCE_WORDS, typedLabour } from "../lsaTab.js";
+import { workedCostLine } from "../taskCosts.js";
 import { taskUnits } from "../maintenanceSubjects.js";
 import { AGE_NOTE, lengthNote, tooLong } from "../maintenanceText.js";
 import { explorerHere } from "../products.js";
@@ -135,26 +140,16 @@ function onReplaceOptions(task) {
   ];
 }
 
-// The trades this task's labour uses with no rate yet: a box each, saved with the task.
-function RateBoxes({ trades, rates, onRates, disabled }) {
-  if (!trades.length) return null;
-  return (
-    <div className="mt-rates stack" role="group" aria-label="Trade rates">
-      <p className="field-help">No rate yet for {trades.join(", ")}: an hourly rate prices that trade on every task.</p>
-      {trades.map((t) => (
-        <Field key={t} label={`${t} (${workspaceCurrency()} an hour)`} className="mt-rate">
-          <TextInput type="number" min="0" step="any" inputMode="decimal" value={rates[t] ?? ""} disabled={disabled}
-                     aria-label={`Hourly rate for ${t}`} onChange={(e) => onRates({ ...rates, [t]: e.target.value })} />
-        </Field>
-      ))}
-    </div>
-  );
-}
-
 // When a saved task is next due, the same as its Next due cell in the table (Derryn, 23 Nov 2026:
 // blank when we don't know, never a date from today or from running 24 h a day): one plain line.
-function DueBasis({ task, positionId = null, root = null }) {
+// By use with nothing to count it: a counter can be added there and then (`onCounter`).
+function DueBasis({ task, positionId = null, root = null, onCounter = null, rows = null }) {
   const n = nextOf(task);
+  const unit = positionId && onCounter ? needsCounter(task) : null;
+  if (unit) {
+    return <CounterOffer unit={unit} position={{ id: positionId, name: task.subject.name }} rows={rows} inForm onAdded={onCounter}
+                         lead={<><strong>Next due:</strong> not known. No {unit} counter on {task.subject.name} yet.</>} />;
+  }
   const c = dueCell(n);
   const byUse = (task.limits || []).find((l) => l.basis);
   const noDuty = byUse && noDutyBasis(byUse.basis) && positionId;
@@ -177,7 +172,7 @@ function DueBasis({ task, positionId = null, root = null }) {
 const counterUnits = (pos) => (pos?.measurements || []).filter((p) => p.kind === "counter").map((p) => p.unit);
 
 export default function MaintenanceTask({ row, taskId = null, taskName = "", head = null, headingRef = null, uses = null, onBack, onDone,
-  onChanged = null, onOptimise = null, needsOpen = false, section = null, respond = null, dirtyRef = null }) {
+  onChanged = null, onOptimise = null, needsOpen = false, section = null, respond = null, dirtyRef = null, rows = null }) {
   const location = useLocation();
   const change = useTaskChange(); // a new timing, or retiring it, asks about its package and open work orders
   // Reliafy Maintenance's operators (the roles' check): "All dates in a window" is theirs (SUP-SCH-01).
@@ -328,7 +323,14 @@ export default function MaintenanceTask({ row, taskId = null, taskName = "", hea
       // Keeps it on its life: after its failure modes are linked (it supports only modes it serves).
       const sup = supportable ? supportBody(null, f, { modes: subject.kind === "position" ? ids : [], unit: f.unit }) : {};
       if (Object.keys(sup).length) await updateMaintenanceTask(made.id, sup);
-      return () => onDone(`Added ${made.name}.`, made.id);
+      // By use, on a position nothing counts in its unit: no date until something does, so it's asked now.
+      const uncounted = subject.kind === "position" ? needsCounter(made) : null;
+      return () => {
+        if (!uncounted) { onDone(`Added ${made.name}.`, made.id); return; }
+        opened.current = formText(f); // saved: leaving asks nothing
+        setCounterCheck({ taskId: made.id, name: made.name, unit: uncounted });
+        onChanged?.();
+      };
     }
     const edit = {
       ...fields, ...needed, ...(rcm || resp ? {} : { source: f.source, reference: f.docRef }),
@@ -370,10 +372,13 @@ export default function MaintenanceTask({ row, taskId = null, taskName = "", hea
     return () => onDone(`Saved ${f.name.trim()}.`, task.id);
   }, can);
   const [twinCheck, setTwinCheck] = useState(null);
+  const [counterCheck, setCounterCheck] = useState(null);
 
   // The task as it is now, what's typed in the form kept.
   const freshTask = (failed) => getTaskLsa(task.id)
     .then((d) => setLoaded((x) => (x.key === key ? { ...x, task: d.task } : x))).catch(() => failed?.());
+  // A counter added from the task: its date is read again, and what's typed in the form stays.
+  const counterAdded = () => { onChanged?.(); return freshTask(); };
   // Its package's visits against its own limits, answered here (PackageLimits.jsx).
   const [limitSaid, setLimitSaid] = useState(null);
   const limitsSaved = (_pkg, said) => {
@@ -411,6 +416,21 @@ export default function MaintenanceTask({ row, taskId = null, taskName = "", hea
           <TaskTwins {...twinCheck}
                      onDone={(said) => onDone(said ? `Saved ${twinCheck.name}. ${said}` : `Saved ${twinCheck.name}.`, twinCheck.taskId)} />
         </div></div>
+      </div>
+    );
+  }
+  if (counterCheck) {
+    return (
+      <div className="mt-form">
+        {top(counterCheck.name)}
+        <div className="pnl-body"><div className="pnl-sec pnl-sec-bare rw-pbody pk-panel mt-pane">
+          <CounterOffer unit={counterCheck.unit} position={subject} rows={rows}
+                        lead={<><strong>Added {counterCheck.name}.</strong> No {counterCheck.unit} counter on {subject.name} yet, so it has no due date.</>}
+                        onAdded={(text) => onDone(`Added ${counterCheck.name}. ${text}`, counterCheck.taskId)} />
+        </div></div>
+        <PanelFooter className="mt-acts">
+          <button type="button" className="secondary" onClick={() => onDone(`Added ${counterCheck.name}.`, counterCheck.taskId)}>Not now</button>
+        </PanelFooter>
       </div>
     );
   }
@@ -492,7 +512,7 @@ export default function MaintenanceTask({ row, taskId = null, taskName = "", hea
   const partSum = needs.ready ? partWords(needs.draft.spares) : partWords(f.spare.trim() ? [{ name: f.spare, qty: f.spareQty }] : []);
   // The cost in force while folded: typed, or (nothing typed) its LSA's, said so.
   const costSum = costWords(f.cost, task?.package ? null : f.visitCost)
-    || (lsaCost != null ? `${money(lsaCost)} each time, from its LSA` : "");
+    || workedCostLine(task?.cost, money);
   const failSum = resp === "failure" ? usedText(loaded.costs?.used) && Object.values(f.fail).some((v) => v !== "")
     ? Object.entries(f.fail).filter(([, v]) => v !== "").map(([k, v]) => figureText(k, Number(v))).join(" · ") : "" : "";
   return (
@@ -537,6 +557,7 @@ export default function MaintenanceTask({ row, taskId = null, taskName = "", hea
                           problem={howShown} preview={preview} counts={countsField} replace={replaceField} fromToday={!!task && !f.lastDone} seasons
                           allDates={operator}
                           trigger={task ? { task, state: f.trig, set: (trig) => setF((x) => ({ ...x, trig })) } : null} />
+            {onPosition && !eventOnly && unitKey(f.how.unit) !== unitKey(task?.unit) && <CounterCheck positionId={subject.id} unit={f.how.unit} rows={rows} />}
             {trigProblem && f.trig.mode === "event" && <p className="field-error" role="alert">{trigProblem}</p>}
             {task && !eventOnly && (
               <Field label="Last done" optional className="mt-last-done"
@@ -548,7 +569,7 @@ export default function MaintenanceTask({ row, taskId = null, taskName = "", hea
             )}
             {task && <LastWork work={loaded.data?.last_work} className="field-help mt-due-line" />}
             {task && <DueBasis task={task} positionId={task.subject?.kind === "position" ? task.subject.id : null}
-                               root={new URLSearchParams(location.search).get("root")} />}
+                               root={new URLSearchParams(location.search).get("root")} onCounter={counterAdded} rows={rows} />}
             {countsChoice && task?.counts_from?.later && (f.countsFrom === "plan" || task.counts_from.value === "plan") && (
               <LaterNote later={task.counts_from.later} chosen={f.countsFrom === "done"} disabled={send.busy}
                          after={`Next due ${formatDate(task.counts_from.later.if_done)} once saved, counted from the day it was done.`}

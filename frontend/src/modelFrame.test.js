@@ -2,8 +2,8 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
-  SHARED_SHAPE_NOTE, answerParts, baseLevels, bothWaysRows, chartRow, countsSummary, sharesShape, curveSummary, dataWords, effectText, forestRows, hazardShape, modelTabs,
-  groupTestWords, intervalLevel, listN, nextTabIndex, oddUnits, ppSummary, ratioSign, resolveTab, termName,
+  SHARED_SHAPE_NOTE, answerFigure, answerParts, baseLevels, bothWaysRows, chartRow, countsSummary, sharesShape, curveSummary, dataWords, effectText, forestRows, hazardShape, modelTabs,
+  groupTestWords, intervalLevel, listN, nextTabIndex, oddUnits, ppSummary, ratioSign, resolveTab, sharedFigures, termName,
 } from "./modelFrame.js";
 
 const labels = (tabs) => tabs.map((t) => t.label);
@@ -87,7 +87,7 @@ test("the arrow keys move between tabs and wrap round", () => {
 
 test("the answer line gives the distribution, the shape, B10 with its bound, the mean and the data", () => {
   assert.deepEqual(answerParts(weibull, { saved: "saved 3 min ago" }), [
-    "Weibull", "β 2.50 (1.88 to 3.32, 95% two-sided)", "B10 582 hours (at least 467, 90% one-sided)", "mean 1,270 hours (at least 1,150, 90% one-sided)", "30 failed",
+    "Weibull", "shape β 2.50 (1.88 to 3.32, 95% two-sided)", "B10 582 hours (at least 467, 90% one-sided)", "mean 1,270 hours (at least 1,150, 90% one-sided)", "30 failed",
     "saved 3 min ago",
   ]);
 });
@@ -121,15 +121,19 @@ test("no mean life where it can be infinite", () => {
 
 test("other kinds answer in their own terms", () => {
   assert.deepEqual(answerParts({ kind: "per_demand", per_demand: { p: 0.0075, ci: [0.00155, 0.0218], reliability: 0.9925,
-    demands: 400, failures: 3 } }), ["failure probability per demand 0.75% (0.155% to 2.18%, 95% two-sided)", "reliability 99.25%", "3 failed in 400 demands"]);
+    demands: 400, failures: 3 } }), ["chance of a failure or finding per check or demand 0.75% (0.155% to 2.18%, 95% two-sided)", "reliability 99.25%", "3 failures or findings in 400 checks or demands"]);
   // One finding in 46 checks: the range as the page's card has it, 11.5% and not 12%.
   assert.equal(answerParts({ kind: "per_demand", per_demand: { p: 1 / 46, ci: [0.00055, 0.11525], reliability: 45 / 46, method: "exact",
-    confidence: 0.95, demands: 46, failures: 1 } })[0], "failure probability per demand 2.17% (0.055% to 11.5%, 95% two-sided)");
+    confidence: 0.95, demands: 46, failures: 1 } })[0], "chance of a failure or finding per check or demand 2.17% (0.055% to 11.5%, 95% two-sided)");
   const joint = answerParts({ kind: "joint", n_items: 40, n_events: 22, n_running: 18, n_readings: 300,
     marker: "vibration", risk: [{ id: "P6", risk: [0.1, 0.92] }], horizons: { labels: ["7 days", "30 days"] }, fit_ok: true });
   assert.deepEqual(joint, ["40 units (22 failed, 18 running)", "300 readings of vibration",
     "highest risk: unit P6, 92% in the next 30 days"]);
   // Near certain reads as the Risk now table says it: "> 99.9%", not "100%".
+  // The table set to a stretch of the reader's own: the line names that one.
+  const own = answerParts({ kind: "joint", horizons: { labels: ["2,160 hours"] }, risk: [{ id: "GB-60", risk: [0.9999] }] },
+    { ranked: { labels: ["1,000 hours"], col: 0, rows: [{ id: "GB-60", risk: [0.92] }, { id: "GB-53", risk: [0.86] }] } });
+  assert.ok(own.includes("highest risk: unit GB-60, 92% in the next 1,000 hours"), own.join(" | "));
   const sure = answerParts({ kind: "joint", risk: [{ id: "P-19", risk: [0.5, 0.9999] }],
     horizons: { labels: ["30 days", "90 days"] } });
   assert.deepEqual(sure, ["highest risk: unit P-19, > 99.9% in the next 90 days"]);
@@ -270,7 +274,7 @@ test("a Bayesian update: credible intervals at its level, Model characteristics,
   // Saved before it carried its life figures: the tab still shows (they come from the life path).
   assert.ok(labels(modelTabs({ ...bayes, life: undefined })).includes("Model characteristics"));
   const parts = answerParts(bayes);
-  assert.ok(parts.includes("β 3.03 (2.33 to 3.93, 90% two-sided credible)"), parts.join(" | "));
+  assert.ok(parts.includes("shape β 3.03 (2.33 to 3.93, 90% two-sided credible)"), parts.join(" | "));
   // Which of a posterior's figures the B10 is: the Calculator's curve is the average over it.
   assert.ok(parts.some((p) => /^posterior median B10 .* \(at least .*, 90% one-sided credible\)/.test(p)), parts.join(" | "));
   assert.ok(answerParts(weibull).some((p) => /^B10 /.test(p)));
@@ -402,4 +406,32 @@ test("a model whose life was scaled for its conditions carries the factor, and t
   assert.equal(lifeFactorFact({ adjusted: { hazard_ratio: 1.5 } }), null); // a ratio has its own row
   assert.deepEqual(lifeFactorFact({ adjusted: { life_scale: 8, total_life_scale: 8, reason: "Rate doubles every 10 °C" } }),
     { key: "life-factor", label: "Life factor", value: "×8, assumed", bound: "Rate doubles every 10 °C" });
+});
+
+test("a plain fit made from one failure: the counts, not the shape, the B10 and the mean", () => {
+  const one = { ...weibull, n: 46, split: { failed: 0, running: 45, other: 1 } };
+  assert.deepEqual(answerParts(one), ["Weibull", "1 found failed, 45 running"]);
+  // Two failures, or a prior beside the one: the figures as usual.
+  assert.ok(answerParts({ ...one, split: { failed: 1, running: 45, other: 1 } }).length > 3);
+  assert.ok(answerParts({ ...one, method: "bayesian_update" }).length > 3);
+});
+
+test("a phrase of the answer line splits into its figure and its range", () => {
+  assert.deepEqual(answerFigure("B10 582 hours (at least 467, 90% one-sided)"), ["B10 582 hours", "at least 467, 90% one-sided", ""]);
+  assert.deepEqual(answerFigure("mean 1,270 hours (at least 1,150, 90% one-sided), past the data's oldest age of 900 hours"),
+    ["mean 1,270 hours", "at least 1,150, 90% one-sided", ", past the data's oldest age of 900 hours"]);
+  // No figure before the bracket, no bracket, or several: the phrase stays whole.
+  for (const p of ["Crow-AMSAA (NHPP)", "11 failed, 4 running", "record ends at the last failure (983 days): failure-terminated",
+    "inland vs coastal: 0.5 (0.4 to 0.6); coastal vs inland: 2 (1.6 to 2.5)", null]) assert.equal(answerFigure(p), null);
+});
+
+test("a shared page names the lives in words, and keeps the rest for the line under them", () => {
+  const { stats, rest } = sharedFigures(["Weibull", "shape β 3.62 (2.1 to 5.2, 90% two-sided)", "B10 2,810 hours (at least 2,180, 90% one-sided)",
+    "mean 4,710 hours (at least 4,170, 90% one-sided)", "9 failed, 3 running"]);
+  assert.deepEqual(stats, [
+    { label: "1 in 10 failed by (B10 life)", value: "2,810 hours", hint: "at least 2,180, 90% one-sided" },
+    { label: "Average life (mean)", value: "4,710 hours", hint: "at least 4,170, 90% one-sided" }]);
+  assert.deepEqual(rest, ["Weibull", "shape β 3.62 (2.1 to 5.2, 90% two-sided)", "9 failed, 3 running"]);
+  // A life that isn't a figure stays as it's said.
+  assert.deepEqual(sharedFigures(["B10 never reached"]), { stats: [], rest: ["B10 never reached"] });
 });

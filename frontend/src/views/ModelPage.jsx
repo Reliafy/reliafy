@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { Link, useLocation, useNavigate, useParams, useSearchParams } from "react-router-dom";
+import DeleteMenuItem from "../components/DeleteMenuItem.jsx";
 import ErrorBoundary from "../components/ErrorBoundary.jsx";
 import ModelNotFound, { ModelDrawFailed } from "../components/ModelNotFound.jsx";
 import ResultView from "../components/ResultView.jsx";
@@ -27,6 +28,7 @@ import { otherModelPage } from "../modelRoute.js";
 import { answerParts, modelTabs } from "../modelFrame.js";
 import { useAskText, useConfirm } from "../components/ConfirmProvider.jsx";
 import { changedText, deleteOrRemoveConfirm, renamePrompt } from "../confirm.js";
+import { keptInIssues } from "../issuesHolding.js";
 import { PageTitle } from "../components/usePageTitle.js";
 import LoadFailed from "../components/LoadFailed.jsx";
 import ModelSetsInterval from "../components/ModelSetsInterval.jsx";
@@ -94,7 +96,7 @@ export default function ModelPage() {
     } catch (e) { setError(e.message); }
   };
   const onDelete = async () => {
-    if (!(await confirm(deleteOrRemoveConfirm(model, "model", { name: itemName(model) })))) return;
+    if (!(await confirm(deleteOrRemoveConfirm(model, "model", { name: itemName(model), also: keptInIssues("models", id) })))) return;
     await deleteModel(id);
     navigate("/models/life");
   };
@@ -144,9 +146,7 @@ export default function ModelPage() {
           {entered && <button className="ovm-item" onClick={() => setEditingParams(true)}>Edit parameters</button>}
           {canAdjust && <button className="ovm-item" onClick={() => setAdjust(true)}>Adjust for conditions…</button>}
           {canAddToLibrary && <button className="ovm-item" onClick={() => setAdding(true)}>Add to library… <ProTag /></button>}
-          <button className="ovm-item danger" onClick={onDelete}>
-            {model.read_only ? "Remove from my view" : "Delete"}
-          </button>
+          <DeleteMenuItem item={model} onDelete={onDelete} />
         </>
       )}
       notice={(
@@ -154,7 +154,7 @@ export default function ModelPage() {
           {model && <SameItemsNote datasetId={model.dataset_id} after />}
           {model && <ModelSetsInterval modelId={model.id} />}
           {model && <ModelUsedIn modelId={model.id} />}
-          {model?.from_library && <FromLibrary from={model.from_library} className="mf-notice" />}
+          {model?.from_library && <FromLibrary from={model.from_library} open={model.library_open} className="mf-notice" />}
           {savedNote && <p className="mf-notice adj-from" role="status">{savedNote}</p>}
           {adjusted && (
             <p className="mf-notice adj-from">

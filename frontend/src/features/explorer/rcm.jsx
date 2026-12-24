@@ -20,7 +20,7 @@ import { PRODUCTS_PATH } from "../../products.js";
 // An RCM row added, removed, deleted, linked and unlinked.
 export function rcmRowActions(scope) {
   const {
-    rootProp, navigate, root, rcmOn, pending, load, confirm, deleteTree, deleteRcm, loadRcm, ops, setRcmFocus, setPanel, setLinking, say, setToast,
+    rootProp, navigate, root, rcmOn, pending, load, confirm, deleteTree, deleteRcm, loadRcm, ops, setRcmFocus, setPanel, setLinking, setAddingFn, say, setToast,
     announce, whole, display,
   } = scope;
 
@@ -29,6 +29,7 @@ export function rcmRowActions(scope) {
   // read again.
   const runAdd = (r) => {
     const kind = r.ref.add;
+    if (kind === "fn") { setAddingFn({ id: r.ref.position_id, name: display.rows.get(r.ref.position_id)?.ref?.name || "" }); return; }
     ops.add(kind, {
       positionId: r.ref.position_id, functionId: r.ref.function_id, failureId: r.ref.functional_failure_id ?? null,
       standardId: r.ref.standard_id ?? null,
@@ -37,8 +38,18 @@ export function rcmRowActions(scope) {
         if (!id) return;
         pending.current = id;
         setPanel(true);
-        say(`Added the ${kind === "fn" ? "function" : kind === "std" ? "performance standard" : kind === "fail" ? "functional failure" : "failure mode"}.`);
+        say(`Added the ${kind === "std" ? "performance standard" : kind === "fail" ? "functional failure" : "failure mode"}.`);
       }, (e) => say(saveErrorText(e, { offline: navigator.onLine === false }), "error"));
+  };
+  // Add function…: the dialog's fields written together, then the row to go on from
+  // opened (ops.addFunction says which).
+  const functionAdded = async (positionId, values, made) => {
+    const id = await ops.addFunction(positionId, values, made);
+    pending.current = id;
+    setAddingFn(null);
+    setPanel(true);
+    const with_ = [values.standard && "performance standard", values.failure && "functional failure", values.mode && "failure mode"].filter(Boolean);
+    say(`Added the function${with_.length ? ` and its ${with_.join(", ").replace(/, ([^,]*)$/, " and $1")}` : ""}.`);
   };
   // Inside a function: a functional failure (under its one standard, else under none); inside a
   // standard's row: one that breaches it; inside the "No standard" row: one
@@ -117,7 +128,7 @@ export function rcmRowActions(scope) {
     }
     ops.unlink(effectId, causeId).then(() => say("Unlinked."), (e) => say(saveErrorText(e, { what: "unlink it", offline: navigator.onLine === false }), "error"));
   };
-  Object.assign(scope, { runAdd, addInside, removeRow, deleteTreeRow, openLink, unlinkPair });
+  Object.assign(scope, { runAdd, functionAdded, addInside, removeRow, deleteTreeRow, openLink, unlinkPair });
 }
 
 // The RCM and FME(C)A tabs' details beside the table.
@@ -125,7 +136,7 @@ export function useRcmSide(scope) {
   const {
     phone, fmeaOn, rcmOn, version, detailsHeading, ops, rcm, notesAt, setNotesAt, panel, setPanel, setDeciding, addStart, options, fopts, say,
     setMoving, whole, display, focus, focusRow, reveal, openNew, setNewTick, pick, runAdd, addInside, removeRow, openLink, unlinkPair, commit,
-    expandDetails, collapseDetails, wideDetails, detailsRow, viewOnly,
+    expandDetails, collapseDetails, wideDetails, detailsRow, taskDirty, leaveTask, viewOnly,
   } = scope;
   // The FME(C)A tab with a position picked: its criticality matrix beside the table.
   const fmeaPosRow = fmeaOn && panel && !detailsRow && focusRow?.type === "pos" ? focusRow : null;
@@ -153,7 +164,9 @@ export function useRcmSide(scope) {
   // the FME(C)A tab), with the action priority table and the RCM read for the
   // "Under" choice.
   const fmeaPanel = rcm ? { on: fmeaOn, opts: fopts, rcm } : null;
-  const closeDetails = () => {
+  // What a task needs, typed in its details and not saved: leaving them asks first.
+  const closeDetails = async () => {
+    if (!(await leaveTask())) return;
     setPanel(false);
     document.getElementById(`tp-${focus}`)?.focus({ preventScroll: true });
   };
@@ -166,9 +179,9 @@ export function useRcmSide(scope) {
                expanded={wideDetails} onExpand={expandDetails} onCollapse={collapseDetails}
                addStart={addStart} onSaid={say}
                onMove={fmeaOn ? null : (r, { task = false } = {}) => (task ? setMoving({ taskFrom: r.key }) : setMoving({ src: dragSource(whole, r.key) }))}
-               onClose={closeDetails} fmea={fmeaPanel}
+               onClose={closeDetails} fmea={fmeaPanel} dirtyRef={taskDirty}
                options={options} workings={detailsRow.type === "mode" ? workingsFor(rcm, detailsRow.ref.id) : []}
-               onSelect={(k, o) => (o?.notes ? openNotes(k) : reveal(k))} />
+               onSelect={async (k, o) => { if (await leaveTask()) { if (o?.notes) openNotes(k); else reveal(k); } }} />
     </div>
   ) : fmeaPosRow && fmeaPos ? (
     // The FME(C)A tab with a position picked: its criticality matrix, Cr and

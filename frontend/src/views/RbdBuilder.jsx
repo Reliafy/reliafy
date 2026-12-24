@@ -12,14 +12,18 @@ import { plainLoadError } from "../components/loadFailed.js";
 import { useAskText, useConfirm } from "../components/ConfirmProvider.jsx";
 import { changedText, renamePrompt } from "../confirm.js";
 import { PYTHON_EXPORT_TIP, deleteRbd, downloadRbdPython } from "../api.js";
+import DeleteMenuItem from "../components/DeleteMenuItem.jsx";
 import DownloadPythonItem from "../components/model/DownloadPythonItem.jsx";
 import { RBD_EVALUATE_AT_EVENT, RBD_PICTURE_EVENT } from "../rbdBuilderOps.js";
-import { rbdDeleteConfirm, rbdDeleteLabel } from "../rbdDelete.js";
-import { lastEditedText } from "../rbdSaveState.js";
+import { keptInIssues } from "../issuesHolding.js";
+import { rbdDeleteConfirm, rbdItem } from "../rbdDelete.js";
+import { SAVE_AS_NEW_HINT, lastEditedText } from "../rbdSaveState.js";
 
+import { useWorkspace } from "../WorkspaceProvider.jsx";
 import Card from "../components/ui/Card.jsx";
 import Callout from "../components/ui/Callout.jsx";
 import { NewCapNotice } from "../components/StorageCap.jsx";
+import { useViewOnly } from "../components/ViewOnlyNote.jsx";
 // Design › Systems › an RBD (/systems/b/:id, /systems/b for a new one): the page around the RBD
 // editor. The editor itself (components/RbdEditor.jsx) is the one the Explorer's table area shows
 // for a position's RBD, so a change to the builder is a change to both. This page adds what only
@@ -80,7 +84,7 @@ export default function RbdBuilder() {
   const [deleting, setDeleting] = useState(false);
   const onDelete = async () => {
     if (!meta.id || deleting) return;
-    if (!(await confirm(rbdDeleteConfirm(meta, SAMPLE_SUFFIX)))) return;
+    if (!(await confirm(rbdDeleteConfirm(meta, SAMPLE_SUFFIX, keptInIssues("rbds", meta.id))))) return;
     setRenameError(null);
     setDeleting(true);
     try {
@@ -98,6 +102,10 @@ export default function RbdBuilder() {
     window.addEventListener(RBD_EVALUATE_AT_EVENT, onAt);
     return () => window.removeEventListener(RBD_EVALUATE_AT_EVENT, onAt);
   }, []);
+  // Share pressed on a diagram not saved yet: it's saved first, then the Share box opens by itself.
+  const { workspace } = useWorkspace();
+  const viewOnly = useViewOnly();
+  const [shareOnSave, setShareOnSave] = useState(false);
   const [tab, setTab] = useState("builder");
   const [loadError, setLoadError] = useState(null); // { id, missing, message }
   const onLoadError = useCallback((err) => setLoadError({
@@ -147,8 +155,11 @@ export default function RbdBuilder() {
         badges={SAMPLE_SUFFIX.test(meta.name || "") && <Chip>Sample</Chip>}
         id={meta.id || id}
         meta={meta.id ? lastEditedText(meta.edited?.at, meta.edited?.by) || null : null}
-        actions={meta.id && (
-          <ShareButton collection="rbds" artifactId={meta.id} name={meta.name || "Untitled RBD"} readOnly={meta.readOnly} />
+        actions={meta.id ? (
+          <ShareButton key={meta.id} collection="rbds" artifactId={meta.id} name={meta.name || "Untitled RBD"} readOnly={meta.readOnly}
+                       startOpen={shareOnSave} />
+        ) : meta.saveToShare && workspace === "personal" && (
+          <button type="button" className="secondary" onClick={meta.saveToShare}>Share</button>
         )}
         menu={meta.id && (
           <>
@@ -156,13 +167,18 @@ export default function RbdBuilder() {
             <DownloadPythonItem download={() => downloadRbdPython(meta.id, evaluateAt.current)} onError={setRenameError} title={PYTHON_EXPORT_TIP} />
             <button type="button" className="ovm-item"
                     onClick={() => window.dispatchEvent(new CustomEvent(RBD_PICTURE_EVENT, { detail: "png" }))}>Download picture (PNG)</button>
-            {meta.saveAsNew && <button type="button" className="ovm-item" onClick={meta.saveAsNew}>Save as new…</button>}
-            <button type="button" className="ovm-item danger" onClick={onDelete} disabled={deleting}>{rbdDeleteLabel(meta)}</button>
+            {meta.saveAsNew && (
+              <button type="button" className="ovm-item" onClick={meta.saveAsNew} disabled={!!viewOnly}>
+                Save as new…
+                <span className="ovm-why">{viewOnly || SAVE_AS_NEW_HINT}</span>
+              </button>
+            )}
+            <DeleteMenuItem item={rbdItem(meta, SAMPLE_SUFFIX)} onDelete={onDelete} disabled={deleting} />
           </>
         )}
       />
       {renameError && <Callout tone="danger">{renameError}</Callout>}
-      {!id && !meta.id && <NewCapNotice kind="rbds" can="draw one and calculate it here" />}
+      {!id && !meta.id && <NewCapNotice kind="rbds" can="draw one and calculate it here" sayLast />}
       {imported && !notesHidden && (
         <Card className="note rbd-import-note">
           {imported.starter ? (
@@ -212,8 +228,9 @@ export default function RbdBuilder() {
         rbdId={id}
         imported={imported}
         onDraft={keepKey ? onDraft : null}
-        onSaved={(savedId, { auto = false } = {}) => {
+        onSaved={(savedId, { auto = false, share = false } = {}) => {
           clearDraft(keepKey);
+          setShareOnSave(share);
           // Saved: the "added as a block — not saved yet" note no longer holds.
           setAdded(null);
           // An autosave keeps the diagram already at this address.

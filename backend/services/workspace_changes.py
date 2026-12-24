@@ -66,6 +66,7 @@ COLLECTIONS = {
     "degradation_models": ("Degradation model", "/models/degradation/"),
     "datasets": ("Dataset", "/data/"),
     "reports": ("Report", "/reports?open="),
+    "report_issues": ("Report issue", "/reports?open="),  # opened at its report: _issue_row
     "rbds": ("RBD", "/systems/b/"),  # as the menu names them ("RBDs")
     "fleets": ("Failure forecast", "/forecasts/"),
     "tracked_fleets": ("Tracked fleet", "/risk/"),
@@ -211,6 +212,8 @@ def note_forecast(db, fleet, forecast: dict | None, now=None, stamp=None) -> Non
             same = abs(float(last.get("expected") or 0.0) - expected) <= 1e-9 * max(1.0, abs(expected))
             same_model = not stamp or last.get("model_key") == stamp["key"]
             if same and same_model and now - _aware(last["at"]) < FORECAST_LOG_EVERY:
+                # The same figure again (its spares saved, say): no new row, but it's as new as this.
+                db.fleet_forecasts.update_one({"_id": last["_id"]}, {"$set": {"seen_at": now}})
                 return
         settings = fleet.settings or {}
         row = {
@@ -249,6 +252,27 @@ def last_forecasts(db, fleet_ids) -> dict:
     except Exception:  # noqa: BLE001 - the list shows no figures rather than failing
         logger.warning("last forecasts read failed", exc_info=True)
         return {}
+
+
+def keep_forecast(db, fleet_id: str, was, now) -> None:
+    """A change that leaves the figure as it was (the forecast renamed, ``was`` its stamp before and ``now``
+    after): a figure worked out since the change before it still holds. Best-effort."""
+    try:
+        last = last_forecasts(db, [fleet_id]).get(fleet_id)
+        if last is not None and was is not None and figure_holds_to(last) >= _aware(was):
+            db.fleet_forecasts.update_one({"_id": last["_id"]}, {"$set": {"holds_to": now}})
+    except Exception:  # noqa: BLE001
+        logger.warning("forecast figure not kept fleet=%s", fleet_id, exc_info=True)
+
+
+def figure_at(row: dict):
+    """When a logged figure was last worked out."""
+    return max(t for t in (_aware(row.get("at")), _aware(row.get("seen_at"))) if t)
+
+
+def figure_holds_to(row: dict):
+    """The latest change a logged figure still answers for."""
+    return max(t for t in (figure_at(row), _aware(row.get("holds_to"))) if t)
 
 
 def model_change(db, fleet, last: dict | None, stamp: dict | None) -> dict | None:
@@ -377,11 +401,29 @@ def _in_period(value, since, until) -> bool:
     return value is not None and since <= value <= until
 
 
+# Saves this soon after an item was made are its making (a diagram saves itself as it's drawn), not an edit.
+FIRST_SAVES = timedelta(minutes=1)
+
+
 def _who(doc: dict, uid: str):
     by = doc.get("updated_by") or {}
     if not by or by.get("uid") == uid:
         return None
     return by.get("name")
+
+
+def _saved_by(doc: dict, uid: str) -> dict:
+    """Who saved it last, on its row: ``by``, a teammate's name, or ``by_you``."""
+    who = _who(doc, uid)
+    if who:
+        return {"by": who}
+    return {"by_you": True} if (doc.get("updated_by") or {}).get("uid") == uid else {}
+
+
+def _issue_row(doc: dict) -> dict:
+    """An issue of a report, named as its report was then ("Pump review, issue 2") and opened from there."""
+    return {"name": f"{doc.get('name') or 'Untitled'}, issue {doc.get('number')}",
+            "url": f"{COLLECTIONS['report_issues'][1]}{doc.get('report_id')}&issue={doc['_id']}"}
 
 
 def _items(db, owners, since, until, uid) -> tuple[list, list, dict]:
@@ -391,7 +433,8 @@ def _items(db, owners, since, until, uid) -> tuple[list, list, dict]:
     for coll in COLLECTIONS:
         ids[coll] = {}
         for doc in db[coll].find({"owner_id": {"$in": owners}},
-                                 {"name": 1, "created_at": 1, "updated_at": 1, "updated_by": 1, "kind": 1, "edited": 1}):
+                                 {"name": 1, "created_at": 1, "updated_at": 1, "updated_by": 1, "kind": 1, "edited": 1,
+                                  "report_id": 1, "number": 1}):
             ids[coll][doc["_id"]] = doc
             label, prefix = _label_and_prefix(coll, doc)
             if doc.get("edited"):  # a save that only kept a diagram's Design settings is no change to it
@@ -401,14 +444,16 @@ def _items(db, owners, since, until, uid) -> tuple[list, list, dict]:
                 doc = {**doc, "updated_at": at, "updated_by": by}
             created, updated = _aware(doc.get("created_at")), _aware(doc.get("updated_at"))
             row = {"collection": coll, "type": label, "id": doc["_id"], "name": doc.get("name") or "Untitled",
-                   "url": prefix + doc["_id"]}
-            who = _who(doc, uid)
+                   "url": prefix + doc["_id"], **(_issue_row(doc) if coll == "report_issues" else {})}
+            who = _saved_by(doc, uid)
             if created and since <= created <= until:
-                # Whoever saved it last: its maker, unless it's been saved again since.
-                new.append({**row, "at": created.isoformat(),
-                            **({"by": who, "saved_again": bool(updated and updated > created)} if who else {})})
+                # Whoever saved it last: its maker, unless it's been saved again since. A later edit is
+                # dated (``saved_at``): the row is the item's only one, and "new" alone hid the edit.
+                again = bool(updated and updated > created)
+                new.append({**row, "at": created.isoformat(), **who, **({"saved_again": again} if who else {}),
+                            **({"saved_at": updated.isoformat()} if again and updated - created > FIRST_SAVES else {})})
             elif updated and since <= updated <= until and (created is None or updated > created):
-                changed.append({**row, "at": updated.isoformat(), **({"by": who} if who else {})})
+                changed.append({**row, "at": updated.isoformat(), **who})
     # Tracked fleets change when readings arrive on their items.
     tracked = ids["tracked_fleets"]
     if tracked:

@@ -4,6 +4,7 @@
 import { formatBound, formatCount, formatNumber, formatPercentDecimals, formatRange, formatWithUnit, roundSig } from "./format.js";
 import { ciLevelOf, ciPct, levelPct } from "./levels.js";
 import { checkFigure } from "./modelChecks.js";
+import { apart, systemNoun } from "./systemNames.js";
 
 // "Hours" → "hour", for "per hour"; any other unit as written, lower case.
 export function perUnit(unit) {
@@ -237,11 +238,19 @@ export function boundsWords(r) {
 // words ("hours").
 export function beyondDataWords(beyond, unit = "") {
   if (!beyond?.data_end) return null;
-  const end = `${formatNumber(beyond.data_end)}${unit ? ` ${unit}` : ""}`;
+  const end = `${endNumber(beyond.data_end)}${unit ? ` ${unit}` : ""}`;
   // Not "1×": an answer a little past the end is said to be just that.
   const past = beyond.times < 1.05 ? "just past" : `${formatNumber(beyond.times, { sig: 2 })}×`;
   return `This is ${past} the longest record in the data (${end}). The data stop `
     + "there, so the answer assumes the fitted trend carries on unchanged past them.";
+}
+
+// How long a unit that's never renewed is costed over: "3 intervals (2,840 days)" where it's a whole number of
+// them, else the time alone.
+export function horizonWords(horizon, interval, unit = "") {
+  const times = Number(horizon) / Number(interval);
+  const whole = Math.round(times);
+  return whole >= 2 && Math.abs(times - whole) < 0.01 ? `${whole} intervals (${formatWithUnit(horizon, unit)})` : formatWithUnit(horizon, unit);
 }
 
 // An optimal interval's 90% range from the fit: "18,500 hours to no upper limit"; null without one.
@@ -255,6 +264,7 @@ export function intervalRangeText(range, unit = "") {
 export function dataText(r) {
   if (r?.n_systems == null) return null;
   const f = r.n_events === 1 ? "1 failure" : `${formatCount(r.n_events ?? 0)} failures`;
+  if (r.trials?.blocks?.length) return `${f} in ${formatCount(r.end_of_observation)} trials, ${formatCount(r.trials.blocks.length)} blocks`;
   const sub = r.subset;
   if (sub?.systems?.length) {
     const of = sub.of ? ` of ${formatCount(sub.of)}` : "";
@@ -301,7 +311,7 @@ export const endWords = (v, r) => `${endNumber(v)}${unitWord(r) ? ` ${unitWord(r
 // last failure (940 hours): failure-terminated". A fit saved before this was said
 // shows it only when its warning tells (null otherwise).
 export function terminationText(r) {
-  if (!r || r.from_params) return null;
+  if (!r || r.from_params || r.trials) return null; // trials are counted, not timed: their record has no end to say
   const term = r.termination
     || ((r.warnings || []).some((w) => w.id === "no_record_end") ? { kind: "failure", end: r.end_of_observation } : null);
   if (!term) return null;
@@ -339,8 +349,20 @@ export const REC_TAB_LABELS = {
   data: "Data",
 };
 
-export const PLAN_LABELS = { next: "Next failure", release: "Release time", projection: "Growth projection", overhaul: "Overhaul interval",
+export const PLAN_LABELS = { reach: "MTBF and target", next: "Next failure", release: "Release time", projection: "Growth projection", overhaul: "Overhaul interval",
   replace: "Overhaul and replace" };
+
+// What each view gives you, in a line, for "Use this model" (RepairableNextSteps.jsx).
+export const PLAN_STEPS = {
+  reach: ["Check it against a target", "When its MTBF, or a trial's reliability, reaches the figure you need."],
+  next: ["See when each system fails next", "Each system's next failure from where it is now, with its range."],
+  release: ["Find when to stop testing", "The cheapest time to release, from the cost of testing and of a fault found in use."],
+  projection: ["Project the growth", "Failures expected from here if the trend carries on, against a target."],
+  overhaul: ["Find the best overhaul interval", "How long to run between overhauls for the lowest cost, from a repair's cost and an overhaul's."],
+  replace: ["Plan overhauls and a replacement", "How often to overhaul, and after how many to replace, when an overhaul doesn't make it as good as new."],
+};
+
+const isTrialsClock = (r) => String(r?.unit || "").trim().toLowerCase() === "trials";
 
 // Whether the model was fitted to event data (not built from parameters).
 export const fittedToData = (r) => !r?.from_params && !!r?.mcf?.observed?.x?.length;
@@ -362,12 +384,16 @@ export function planViews(r, { modelId: savedId = null, paramsOnly = false, unsa
   const replace = overhaul && "replace";
   // A software growth Poisson process (not a fault-count model): the cheapest time to stop testing.
   const release = modelId && isSoftwareGrowth(r) && !r?.fault_count && "release";
+  // The MTBF against time and when it gets to a target: a rate that changes with time, so not a constant one.
+  const reach = modelId && familyOf(r) === "nhpp" && !r?.fault_count && r?.model?.id !== "hpp" && "reach";
+  const worse = r?.growth === "deteriorating" || (r?.growth === "stable" && r?.growth_basis?.estimate > r?.growth_basis?.no_trend);
   const ids = [
     familyOf(r) === "renewal" && (r?.next_failure?.units || []).length > 0 && "next",
     release,
-    ...(r?.growth === "deteriorating" || (r?.growth === "stable" && r?.growth_basis?.estimate > r?.growth_basis?.no_trend) ? [overhaul, replace, projection] : [projection, overhaul, replace]),
+    // Blocks of success or failure trials have no modes to project from and nothing to overhaul.
+    ...(r?.trials ? [reach] : worse ? [overhaul, replace, projection, reach] : [reach, projection, overhaul, replace]),
   ].filter(Boolean);
-  return ids.map((value) => ({ value, label: PLAN_LABELS[value] }));
+  return ids.map((value) => ({ value, label: value === "reach" && isTrialsClock(r) ? "Reliability and target" : PLAN_LABELS[value] }));
 }
 
 // The tabs of a repairable model's page, in order: [{ id, label }].
@@ -381,7 +407,8 @@ export function recurrentTabs(r, ctx = {}) {
     fittedToData(r) && "diag",
     "data",
   ].filter(Boolean);
-  return ids.map((id) => ({ id, label: REC_TAB_LABELS[id] }));
+  // Success or failure trials open on the reliability of each block, not on failures against time.
+  return ids.map((id) => ({ id, label: id === "failures" && r?.trials ? "Reliability by block" : REC_TAB_LABELS[id] }));
 }
 
 // The tabs' ids before the frame (and their old names), to the tab that holds
@@ -389,7 +416,7 @@ export function recurrentTabs(r, ctx = {}) {
 const REC_ALIASES = {
   mcf: ["failures", "all"], cause: ["failures", "cause"], "by cause": ["failures", "cause"],
   cov: ["effects"], covariates: ["effects"],
-  next: ["plan", "next"], "next failure": ["plan", "next"], release: ["plan", "release"], "release time": ["plan", "release"],
+  reach: ["plan", "reach"], target: ["plan", "reach"], next: ["plan", "next"], "next failure": ["plan", "next"], release: ["plan", "release"], "release time": ["plan", "release"],
   overhaul: ["plan", "overhaul"], projection: ["plan", "projection"], replace: ["plan", "replace"], "growth projection": ["plan", "projection"],
   gof: ["diag"], stats: ["diag"], trend: ["diag"], diagnostics: ["diag"], calculator: ["calc"],
 };
@@ -453,6 +480,13 @@ function shapeWords(r) {
   return `${growthSymbol(r)} ${withCi(`${formatNumber(d.value, { sig: 3 })}${per}`, ciText(d.ci) ? d.ci : null, ciLevelOf(r))}`;
 }
 
+// The same with the parameter's name before its symbol, for the line under a model's name.
+function namedShape(r) {
+  const words = shapeWords(r);
+  const name = { cox_lewis: "log-linear slope", duane: "growth shape" }[r?.model?.id] || "shape";
+  return words && `${name} ${words}`;
+}
+
 // The covariate with the largest effect: "site Inland: failures ×2.2 (1.37 to 3.4, 90% two-sided)", its
 // range rounded as on the Effects tab.
 function strongestCoefficient(r) {
@@ -462,9 +496,18 @@ function strongestCoefficient(r) {
   return `${top.name.replace(": ", " ")}: failures ${withCi(ratioText(top.ratio), top.ratio_ci, ciLevelOf(r))}`;
 }
 
+// One system's failures in each half of its record: whether they come closer together, as two counts to compare
+// ("8 failures in the first half of the record, 15 in the second"). Null for a fleet: its records are averaged.
+export function halvesWords(r) {
+  const halves = r?.n_systems === 1 ? (r.trend_tests || []).find((t) => t.halves)?.halves : null;
+  return halves ? `${formatCount(halves[0])} failure${halves[0] === 1 ? "" : "s"} in the first half of the record, ${formatCount(halves[1])} in the second` : null;
+}
+
 // The answer line under the model's name: the model, the shape, the rate
 // now and the data, as short phrases. ``saved`` ends it.
-export function recurrentAnswer(r, { saved = null } = {}) {
+// ``afterFirst``: the times count from the first failure (recurrentMapping.js fromFirstFailure), so the count is of
+// those after it, and agrees with a list that has the first one too.
+export function recurrentAnswer(r, { saved = null, afterFirst = false } = {}) {
   const parts = [];
   const add = (p) => p && parts.push(p);
   const fam = familyOf(r);
@@ -488,17 +531,23 @@ export function recurrentAnswer(r, { saved = null } = {}) {
     if (soon?.median != null) add(`next failure: ${soon.system} in about ${withUnitR(soon.median, r)} (median)`);
   } else {
     add(r?.model?.id === "hpp" || r?.baseline?.id === "hpp" ? "Constant failure rate" : r?.model?.name);
-    add(fam === "regression" ? strongestCoefficient(r) : shapeWords(r));
-    if (r?.faults?.finite && r.faults.remaining != null) {
+    add(fam === "regression" ? strongestCoefficient(r) : namedShape(r));
+    if (r?.faults?.finite && r.faults.remaining != null && !r.trials) {
       add(`about ${withCi(`${formatNumber(r.faults.remaining, { sig: 3 })} faults left${r.faults.per_system ? " per system" : ""}`,
         ciText(r.faults.remaining_ci) ? r.faults.remaining_ci : null, ciLevelOf(r))}`);
     }
-    add(mtbfWords(r));
+    // Different things (five parts, twelve months): each one's rate first, then the one rate of them all.
+    const each = apartWords(r);
+    add(each);
+    const now = mtbfWords(r);
+    add(each && now ? `all together: ${now}` : now);
   }
   const ranked = r?.selection?.candidates?.length;
   if (ranked) add(`chosen by Fit best: lowest ${r.selection.criterion_label || "AIC"} of ${ranked} models`);
-  add(r?.from_params ? "made from parameters" : dataText(r));
+  const data = dataText(r);
+  add(r?.from_params ? "made from parameters" : data && afterFirst ? `${data} after the first` : data);
   if (!r?.from_params) add(terminationText(r));
+  add(halvesWords(r));
   add(saved);
   return parts.filter(Boolean);
 }
@@ -525,6 +574,19 @@ export function trendCheck(r) {
     words: `${rows.join("; ")}. Null hypothesis: a constant failure rate.${split}`,
   };
 }
+
+// Why there's no trend test: both tests read when each failure came.
+export function trendMissing(r) {
+  if (r?.panel) {
+    return `No trend test: the Laplace and MIL-HDBK-189C tests need the time of each failure, and these are counted ${
+      r.trials ? "a block of trials at a time" : "between inspections"}.`;
+  }
+  return r?.from_params ? "No trend test: this model was made from parameters, so there are no failures to test." : "No trend test for this model.";
+}
+
+// What AIC compares, under a table of growth models.
+export const AIC_NOTE = "AIC, the fit for the number of parameters: lower fits better, and models under 2 apart fit about "
+  + "equally well, so the data can’t choose between them.";
 
 // The data's step, carried on flat to the end of the record: hours with no failure are data too, and a line that
 // stops at the last failure reads as if they weren't there. The added end has no marker. { x, y, sizes }.
@@ -636,6 +698,68 @@ export function systemsCheck(r) {
     rows,
     words: `Largest excess: ${top.system}, ${what} (${pw}; Bonferroni 5% level for ${n} systems: `
       + `${formatNumber(0.05 / n, { sig: 2 })}).`,
+    covers: systemsCovered(r),
+  };
+}
+
+// Which systems a repairable fit counts: with every one of them failing, the data is a failure log and any system
+// that never failed is missing from it, so each one's expected failures (and the rate a system) are too high.
+// { text, missing } (missing: some may be left out), or null where the data names systems with no failures.
+export function systemsCovered(r) {
+  const rows = r?.system_rates || r?.system_residuals || [];
+  const free = Number(r?.event_free?.n) || 0;
+  if (free) {
+    return { missing: false,
+      text: `${formatCount(rows.length)} systems with a row in the data and ${formatCount(free)} more with no failures.` };
+  }
+  if (rows.length < 2 || r?.subset || rows.some((s) => !(Number(s.failures) > 0))) return null;
+  return { missing: true,
+    text: `It counts only the ${formatCount(rows.length)} systems that failed. Any that never did aren't in the data, and without them the model expects too many failures of each.` };
+}
+
+// Each system by itself (``system_rates``): its failures, how long it was watched, its own rate with the exact
+// interval of a constant rate, and its Laplace trend test, all in one scale so they compare down the column. The
+// systems added by number are one row. { rows, unit, per }, or null.
+export function systemRates(r) {
+  const list = r?.system_rates || [];
+  if (!list.length) return null;
+  const unit = String(r.unit || "").trim().toLowerCase();
+  const top = Math.max(...list.map((s) => Number(s.rate) || 0));
+  const { k, per } = rateWords(top, unit, 3);
+  // Units of one kind: the highest rate first (a table in a report shows its first rows). Parts and months keep the
+  // file's order.
+  const shown = apart(r) ? list : [...list].sort((a, b) => b.rate - a.rate);
+  const rows = shown.map((s) => ({
+    system: s.system, failures: s.failures, time: s.time,
+    rate: formatNumber(s.rate * k, { sig: 3 }),
+    range: ciText([s.ci[0] * k, s.ci[1] * k], 3),
+    p: s.p_value ?? null, halves: s.halves || null,
+  }));
+  return { rows, unit, per, free: Number(r.event_free?.n) || 0 };
+}
+
+// "failure rate by part 0.147 to 0.359 per 1,000 flight hours": the lowest and the highest, for the answer line.
+export function apartWords(r) {
+  if (!apart(r)) return null;
+  const s = systemRates(r);
+  const by = [...r.system_rates].map((x, i) => ({ v: Number(x.rate), shown: s.rows[i].rate })).sort((a, b) => a.v - b.v);
+  return `failure rate by ${systemNoun(r)} ${by[0].shown} to ${by.at(-1).shown} ${s.per}`;
+}
+
+// The chart's points: each system's rate with its range, and the average of all of them together (their failures over
+// their time), on the table's scale. Null with fewer than two systems, or more than a chart can name.
+export function ratePoints(r) {
+  const list = r?.system_rates || [];
+  if (list.length < 2 || list.length > 24) return null;
+  const unit = String(r.unit || "").trim().toLowerCase();
+  const { k, per } = rateWords(Math.max(...list.map((s) => Number(s.rate) || 0)), unit, 3);
+  const free = Number(r.event_free?.n) || 0;
+  const time = list.reduce((sum, s) => sum + Number(s.time), 0) + free * Number(list[0].time);
+  return {
+    per, names: list.map((s) => String(s.system)),
+    rate: list.map((s) => s.rate * k), lo: list.map((s) => s.ci[0] * k), hi: list.map((s) => s.ci[1] * k),
+    words: list.map((s) => `${formatCount(s.failures)} in ${formatNumber(s.time, { sig: 6 })}, ${ciText([s.ci[0] * k, s.ci[1] * k], 3)}`),
+    all: (list.reduce((sum, s) => sum + Number(s.failures), 0) / time) * k,
   };
 }
 
@@ -739,14 +863,14 @@ export function covariateScale(server, avgAtT) {
 // time over the failures only without BC modes; with them it is Crow-AMSAA's at T with the
 // bias-corrected shape, and is labelled so. Where the A and BC term came out negative and was
 // taken as 0 (``limit``), the projected MTBF and growth potential are upper limits: "at most".
-export function projectionStats(result, unit, fmt) {
+export function projectionStats(result, unit, fmt, fitted = null) {
   const u = unit ? ` (${unit})` : "";
   const crow = result?.demonstrated_basis === "crow_amsaa";
   const most = (part) => (result?.[part]?.at_most ? ", at most" : "");
   return [
     crow
-      ? { label: `Demonstrated at T${u}`, value: fmt(result?.demonstrated?.mtbf),
-          hint: "Crow-AMSAA at T, bias-corrected shape (BC modes fixed in the test)" }
+      ? { label: `Demonstrated at T, shape corrected for bias${u}`, value: fmt(result?.demonstrated?.mtbf),
+          hint: `Crow-AMSAA at T, as BC modes are fixed in the test.${fitted == null ? "" : ` The model’s MTBF now, ${fmt(fitted)}, uses the shape as fitted.`}` }
       : { label: `Average over the test${u}`, value: fmt(result?.demonstrated?.mtbf), hint: "Test time ÷ failures" },
     { label: `Projected MTBF${most("projected")}${u}`, value: fmt(result?.projected?.mtbf) },
     { label: `Growth potential${most("growth_potential")}${u}`, value: fmt(result?.growth_potential?.mtbf) },

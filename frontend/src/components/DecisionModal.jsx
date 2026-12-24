@@ -223,7 +223,7 @@ export default function DecisionModal({ options, mode, onSave, onClose, limits =
       || evidence === existing.evidence) ? { type: evidence.type, id: evidence.id } : null;
     const typedCost = asksTask && !existingTask && String(cost).trim() !== "" ? Number(cost) : null;
     try {
-      await onSave({ hidden, consequence, decision, ...(typedCost != null ? { cost: typedCost } : {}) });
+      return await onSave({ hidden, consequence, decision, ...(typedCost != null ? { cost: typedCost } : {}) });
     } catch (e) {
       if (e?.cancelled) throw e; // the question about its work orders was closed: the dialog stays, as typed
       throw new Error(saveErrorText(e, { offline: navigator.onLine === false }));
@@ -405,7 +405,7 @@ export default function DecisionModal({ options, mode, onSave, onClose, limits =
               </div>
               <div className="field-row">
                 <TextInput id={`${id}-x-${x.key}`} value={x.task}
-                       placeholder={x.outcome === "fixed_interval" ? "e.g. Replace the bearing" : "e.g. Vibration check"}
+                       placeholder={x.outcome === "fixed_interval" ? "e.g. Replace the lamp" : "e.g. Thermal scan"}
                        onChange={(e) => setExtra(x.key, { task: e.target.value })} />
                 <QuantityInput label={`${labelOf(x.outcome)} interval (needed)`} value={x.interval} min="0" placeholder="Interval"
                                aria-required="true" invalid={check.extraErrors?.[i] ? true : undefined}

@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { listFailureReports } from "../api.js";
-import { closeReady, ENDS, endOptions, stillOpen } from "../reportEnds.js";
+import { closeReady, ENDS, endOptions, inTheWay } from "../reportEnds.js";
 import { ownPart } from "../reportHandover.js";
 import { SHORT_TEXT, tooLong } from "../maintenanceText.js";
 import { Field, fmtDate } from "./MaintenanceParts.jsx";
@@ -30,26 +30,26 @@ function Close({ report, user, today, busy, onGive, onEnd }) {
   const [note, setNote] = useState("");
   const [why, setWhy] = useState("");
   const look = report.to_look_at;
-  const open = stillOpen(report);
+  const open = inTheWay(report);
   const unchecked = !!report.can?.without_check;
   const own = ownPart(report, user);
   const who = user?.displayName || user?.email || "you";
   return (
     <div className="rcm-form fr-form">
-      {!look && <WhoDidWhat report={report} />}
       {open.length > 0 && (
         <div role="note">
           <p className="fr-block">Still open:</p>
           <ul className="fr-still-open">{open.map((line) => <li key={line}>{line}</li>)}</ul>
         </div>
       )}
+      {!look && (open.length === 0 || unchecked) && <WhoDidWhat report={report} today={today} />}
       {unchecked && (
         <Field label="Why it's closed without a check that worked" text={why} max={LONG_TEXT} help="Kept on the report. Leave it empty to check first.">
           <TextArea rows={2} value={why} placeholder="e.g. The pump is being replaced in March" onChange={(e) => setWhy(e.target.value)} />
         </Field>
       )}
       <Field label={look ? "What was found or done" : "Sign-off note"} optional={!look} text={note} max={LONG_TEXT}>
-        <TextArea rows={2} value={note} placeholder={look ? "e.g. One loose bolt on the guard, tightened" : "e.g. Coupling replaced and aligned; no leak in 60 days"}
+        <TextArea rows={2} value={note} placeholder={look ? "e.g. A blown lamp in the panel, changed" : "e.g. Belt and pulleys changed; no stop in 60 days"}
                   onChange={(e) => setNote(e.target.value)} />
       </Field>
       <p className="text-muted m-0">Closing it signs it off as <strong>{who}</strong>, {fmtDate(today)}.{own && !look ? ` You also ${own}.` : ""}</p>
@@ -106,7 +106,7 @@ function NoFaultFound({ busy, onEnd }) {
         <TextArea value={finding} placeholder="e.g. Passed every test, no fault found" onChange={(e) => setFinding(e.target.value)} />
       </Field>
       <Field label="How it was tested" optional text={tested} max={SHORT_TEXT}>
-        <TextInput value={tested} placeholder="e.g. Depot test set TS-2, with thermal soak" onChange={(e) => setTested(e.target.value)} />
+        <TextInput value={tested} placeholder="e.g. Bench rig 4, switched on cold, then run for two hours" onChange={(e) => setTested(e.target.value)} />
       </Field>
       <p className="text-muted m-0">In the life data, a life it ended is counted as still working when it came off.</p>
       <div className="actions flex-nowrap items-stretch justify-end">

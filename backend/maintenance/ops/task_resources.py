@@ -206,6 +206,16 @@ class TaskResourceOps:
                           if costs.get("planned_cost") is not None else None)
         return memo[name]
 
+    def _task_reads(self, task: dict) -> dict | None:
+        """The measuring point a check reads (the point one of its tool lines names): {id, name, unit,
+        alarm_above?, alarm_below?}; None when it reads none, or that one has gone."""
+        for line in (task.get("resources") or {}).get("tools") or []:
+            point = self.s.node(self.org, line["point_id"], "MeasurementPoint") if line.get("point_id") else None
+            if point is not None and not point.get("retired"):
+                return {"id": point["id"], "name": point["name"], "unit": point.get("unit") or ""} | {
+                    k: point[k] for k in ("alarm_above", "alarm_below") if point.get(k) is not None}
+        return None
+
     def task_cost(self, task_id: str) -> dict:
         """One task's cost per occurrence ({task_id, name, amount, source, typed, lsa})."""
         task = self._get(str(task_id or ""), "Task")

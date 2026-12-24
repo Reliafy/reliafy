@@ -114,6 +114,12 @@ for (const [width, height] of [[1440, 900], [400, 860]]) {
     await expect(dialog).toHaveCount(0);
     await expect(page.getByRole("dialog", { name: "Help" })).toBeVisible();
 
+    // A way to copy an RCM is a section of its guide: the drawer opens at it.
+    await page.keyboard.press("Escape");
+    await search("copy rcm");
+    await dialog.getByRole("option", { name: /Copy an RCM to a like position/ }).click();
+    await expect(page.getByRole("dialog", { name: "Help" }).getByRole("heading", { name: "Copy an RCM: the same analysis on like positions" })).toBeInViewport();
+
     // A near spelling still finds the part.
     await page.keyboard.press("Escape");
     await search("oil filtr element");

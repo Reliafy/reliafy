@@ -17,7 +17,11 @@ on-condition or failure-finding check finds it. Next one counts from: what a
 task's next one counts from, when it's the plan's dates (blank: the day it was
 done). A function's notes hold the
 working behind its standard, so the Standard working column stays blank (it
-is kept so older files and this one line up).
+is kept so older files and this one line up). The last columns say how each task is
+done (backend.services.task_needs): labour, trade, tools, spares, consumables, permits,
+downtime and its cost each time; then the measuring point a check reads, with its alarm limits, and the
+P-F interval and time to act its interval was worked out from; then the cost worked out for a task with
+none typed, and what that leaves out (an import reads neither).
 """
 
 from __future__ import annotations
@@ -26,6 +30,7 @@ import io
 import re
 
 from backend.maintenance import decision_timing, fmea, plan_dates, rcm_decisions
+from backend.services import task_needs
 from backend.services.excel import text_cells
 
 HEADER = [
@@ -37,7 +42,8 @@ HEADER = [
     "Time unit", "Rate source", "Mode ratio", "Loss probability", "Operating time", "Mode criticality",
     "Severity class",
     "Decision", "Run-to-failure basis", "Task", "Interval", "Interval unit", "On found", "Next one counts from",
-    "Evidence check", "Failure mode notes", "Evidence", "What the evidence shows",
+    "Evidence check", "Failure mode notes", "Evidence", "What the evidence shows", *task_needs.COLUMNS,
+    *task_needs.CHECK_COLUMNS, *task_needs.COST_COLUMNS,
 ]
 SHEET = "FMECA"
 XLSX = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
@@ -54,6 +60,7 @@ _STATUS = {"supported": "Supported", "contradicted": "Contradicted", "inconclusi
 _LINKED = {"report": "Report linked", "working": "Notes linked", "history": "History linked",
            "point": "Readings linked", "failure_report": "Failure report linked"}
 _AP = fmea.AP_LABELS
+_ACTION_STATUS = {x["id"]: x["label"] for x in fmea.ACTION_STATUS_OPTIONS}
 _FILENAME_BAD = re.compile(r'[\\/:*?"<>|\x00-\x1f]+')
 
 
@@ -88,7 +95,9 @@ def _scores(m: dict) -> list:
         m.get("cause") or "", m.get("effect_local") or "", m.get("effect_next") or "",
         m.get("detection_method") or "", m.get("severity"), m.get("occurrence"), m.get("detection"), m.get("rpn"),
         _AP.get(m.get("ap") or "", ""), m.get("action") or "", m.get("action_owner") or "", m.get("action_due") or "",
-        (m.get("action_status") or "").replace("_", " "), _rate(m), m.get("time_unit") or "",
+        # An action nobody has given a status is still to do: open, as the tab counts it.
+        _ACTION_STATUS.get(m.get("action_status") or ("open" if m.get("action") else ""), ""),
+        _rate(m), m.get("time_unit") or "",
         _rate_source(m), m.get("mode_ratio"), m.get("loss_probability"), m.get("operating_time"),
         # A product of four figures: 0.012, not the 0.012000000000000002 of floating point.
         m.get("cm") if m.get("cm") is None else float(f"{m['cm']:.6g}"), m.get("severity_class") or "",
@@ -105,12 +114,18 @@ def _interval_cells(x: dict, unit) -> list:
     return [said, x.get("interval") if x.get("interval") is not None else "", (unit or "") if x.get("interval") else ""]
 
 
+def _task_cells(task: dict | None, holder: dict | None) -> list:
+    """How a row's task is done, what it reads, what its interval was worked out from (``holder``: the
+    decision, or its member), and its cost where that's worked out."""
+    return [*task_needs.write(task), *task_needs.write_check(task, (holder or {}).get("check_from")), *task_needs.write_cost(task)]
+
+
 # The columns that are the RCM's, left out for an account with the FME(C)A alone (fmea_read.py).
 RCM_COLUMNS = frozenset((
     "Function notes", "Performance standard", "Standard notes", "Standard working", "Functional failure notes",
     "Caused by (below)", "Consequence", "Decision", "Run-to-failure basis", "Task", "How often",
     "Interval", "Interval unit", "On found", "Next one counts from", "Evidence check", "Failure mode notes", "Evidence",
-    "What the evidence shows",
+    "What the evidence shows", *task_needs.COLUMNS, *task_needs.CHECK_COLUMNS, *task_needs.COST_COLUMNS,
 ))
 
 
@@ -148,6 +163,10 @@ def _rows(worksheet: dict) -> list[list]:
             written.add(fn["id"])
             return True
 
+        def task_of(m: dict, task_id) -> dict | None:
+            """A failure mode's task as the read lists it (how it's done goes in its row's last cells)."""
+            return next((t for t in (m.get("decision") or {}).get("tasks") or [] if task_id and t.get("id") == task_id), None)
+
         def mode_row(fn, fail, m) -> list:
             first = first_row(fn)
             first_fail = first_row(fail)
@@ -170,6 +189,7 @@ def _rows(worksheet: dict) -> list[list]:
                 (m or {}).get("notes") or "",
                 # What's linked to the decision and what it shows, as the RCM tab's columns say them.
                 d.get("artifact_name") or "", d.get("summary") or d.get("reason") or "",
+                *_task_cells(task_of(m or {}, d.get("task_id")), (d.get("outcomes") or [d])[0]),
             ]
 
         def task_row(fn, fail, m, t) -> list:
@@ -178,7 +198,8 @@ def _rows(worksheet: dict) -> list[list]:
                 (fail or {}).get("text") or "", "", _caused_by(fail or {}), m.get("text") or "", "", "", *blank_scores,
                 _OUTCOME.get(t.get("outcome") or (m.get("decision") or {}).get("outcome") or "", ""), "",
                 t.get("text") or t.get("name") or "", *_interval_cells(t, t.get("unit")), t.get("on_found") or "",
-                _counts_cell(m.get("decision") or {}, t.get("id")), "", "", "", "",
+                _counts_cell(m.get("decision") or {}, t.get("id") or t.get("task_id")), "", "", "", "",
+                *_task_cells(t if t.get("id") else task_of(m, t.get("task_id")), t),
             ]
 
         def mode_rows(fn, fail, m) -> None:
@@ -191,7 +212,8 @@ def _rows(worksheet: dict) -> list[list]:
             for o in members[1:]:
                 out.append(task_row(fn, fail, m, {"outcome": o["outcome"], "text": o.get("task") or "",
                                                   "interval": o.get("interval"), "unit": o.get("interval_unit"),
-                                                  "on_found": o.get("on_found"), "id": o.get("task_id"),
+                                                  "on_found": o.get("on_found"), "task_id": o.get("task_id"),
+                                                  "check_from": o.get("check_from"),
                                                   **{k: o[k] for k in decision_timing.FIELDS if o.get(k)}}))
             in_members = {o.get("task_id") for o in members}
             for t in (d.get("tasks") or [])[1:]:
@@ -207,7 +229,7 @@ def _rows(worksheet: dict) -> list[list]:
                     out.append([where, fn.get("text") or "", (first and i == 0 and fn.get("notes")) or "",
                                 st.get("text") or "", st.get("notes") or "",
                                 "", "", "", "", "", "", "",
-                                *blank_scores, *[""] * 11])
+                                *blank_scores])
             for m in fn.get("modes") or []:  # directly under the function: no functional failure yet
                 mode_rows(fn, None, m)
             if not fn.get("failures") and not fn.get("modes") and not fn.get("standards"):

@@ -9,6 +9,7 @@
 // RCM grafted in, which position a row is on, what each row's menu offers
 // (right-click, ⋯ or Shift+F10), and the RCM chips.
 
+import { codeMatches } from "./outlineTree.js";
 import {
   COLUMN, COLUMNS, DEFAULT_COLUMNS, blank as rcmBlank, decidedWords, decisionCardLines, decisionRows, everyText, intervalText,
   isCombination, modeCounts, moreTasks, isHidden, rowText as rcmText, tasksOf, addModeTasks, addTasks, blankTasks,
@@ -18,6 +19,7 @@ import { standardsShown } from "./rcmStandards.js";
 import { withPositionDelete } from "./rcmDelete.js";
 import { FIELDS as FMEA_FIELDS } from "./fmeaWorksheet.js";
 import { formatCount } from "./format.js";
+import { IMPORT_SHEET } from "./rcmImport.js";
 
 export const RCM_TYPES = new Set(["fn", "std", "nostd", "fail", "mode", "unassigned", "cause", "nofail", "task"]);
 export const isRcmRow = (r) => !!r && RCM_TYPES.has(r.type);
@@ -148,6 +150,14 @@ export function graftRcm(display, rcm) {
           }, ff.id, depth + 1);
           if (row) row.rsum = chainCounts(c.chain, modeById);
         }
+        // Not finished though every failure mode is decided: nothing under it, or a failure below it that
+        // isn't covered. Said on the rows above it; the position counts only those with nothing under them,
+        // as the lower one is on a position inside it and rolls up from there (each once).
+        const empty = !(ff.modes || []).length && !(ff.causes || []).length;
+        if (empty) rsum.open += 1;
+        if (empty || (ff.causes || []).some((c) => c.inside !== false && !c.covered)) {
+          for (let up = parent; up != null && up !== r.key; up = rows.get(up).parent) rows.get(up).rsum.open += 1;
+        }
         if (under?.type === "std") under.ref.failures_here = (under.ref.failures_here || 0) + 1;
       };
       const loose = [];
@@ -208,7 +218,7 @@ export function rollUpPositions(rows) {
   for (const r of pos) if (r.tk) { const tk = blankTasks(); addTasks(tk, r.tk); r.tk = tk; }
   for (const r of pos) {
     const own = r.ownSum;
-    if (!own.modes) continue;
+    if (!own.modes && !own.open) continue;
     const seen = new Set([r.key]);
     for (let up = rows.get(r.parent); up && up.type === "pos" && !seen.has(up.key); up = rows.get(up.parent)) {
       seen.add(up.key);
@@ -346,7 +356,7 @@ export function rowActions(r, { canRename = true, moves = true, viewOnly = null 
   if (r.type === "pos") {
     return withPositionDelete([
       { id: "add-fn", label: "Add function" },
-      { id: "import-sheet", label: "Import worksheet…" },
+      IMPORT_SHEET,
       { id: "export-csv", label: "Export CSV" },
     ], { viewOnly });
   }
@@ -492,10 +502,25 @@ export function usualCols({ narrow = false } = {}) {
 // remembered set), else the usual ones for the window's width; with the
 // Evidence check as chosen in the Columns menu, else only when evidence is
 // linked somewhere (and the window isn't narrow).
-export function tableCols(prefs, linked, { narrow = false } = {}) {
-  const want = typeof prefs.explorerCheck === "boolean" ? prefs.explorerCheck : linked && !narrow;
-  const rest = prefs.colsChosen ? (prefs.cols || DEFAULT_COLUMNS).filter((id) => id !== "check") : usualCols({ narrow });
+//
+// `beside`: a row's details are open beside the table. Its effects and consequence are in them, so
+// those two columns give way until they close, and the decision, its task, how often and the evidence
+// check read whole. A set somebody chose is theirs: it stays.
+export function tableCols(prefs, linked, { narrow = false, beside = false } = {}) {
+  const want = typeof prefs.explorerCheck === "boolean" ? prefs.explorerCheck : linked && (!narrow || beside);
+  const rest = prefs.colsChosen ? (prefs.cols || DEFAULT_COLUMNS).filter((id) => id !== "check") : beside ? BESIDE_COLUMNS : usualCols({ narrow });
   return inOrder(want ? [...rest, "check"] : rest);
+}
+export const BESIDE_COLUMNS = ["decision", "task", "interval"];
+
+// The tree column's width with a row's details open beside the table: what the columns above leave of the
+// frame, never wider than it was (`width`), nor narrower than `least`. `frame` and `win`: the Explorer's
+// width and the window's; the details' own is AssetExplorer.css's (.tt-main > .tt-side).
+const BESIDE_ROOM = 470; // the four columns at their least (426), and a little for the task's name
+export function treeBeside({ width, frame, win, least }) {
+  if (!(frame > 0)) return width;
+  const details = Math.min(440, Math.max(300, win * 0.5 - 320));
+  return Math.max(Math.min(width, least), Math.min(width, Math.round(frame - details - BESIDE_ROOM)));
 }
 
 // The prefs after the Columns menu changed what's shown (`next`, from `shown`).
@@ -693,12 +718,23 @@ export function linkChoices(whole, ffKey, direction) {
         });
       }
     }
-    // Its failure modes under no functional failure (found in history, say): one written here can take them.
-    const loose = p.kids.map((k) => rows.get(k)).filter((x) => x?.type === "unassigned")
-      .flatMap((x) => x.kids).map((k) => rows.get(k)).filter((m) => m?.type === "mode")
-      .map((m) => ({ id: m.ref.id, text: m.ref.text || "" }));
-    return { id: p.key, name: p.ref.name || "(no name)", depth: Math.max(0, depth), section, functions, items, loose };
+    const loose = looseModes(whole, p.key);
+    // What it's inside, nearest last, less the tree's own top: "High-lift pump HLP-02 › Pump".
+    const above = [];
+    for (let at = p.ref.parent_id, seen = 0; at && isPos(at) && seen < 40; at = rows.get(at).ref.parent_id, seen += 1) above.unshift(rows.get(at));
+    return {
+      id: p.key, name: p.ref.name || "(no name)", tag: p.ref.tag || "", depth: Math.max(0, depth), section, functions, items, loose,
+      path: above.slice(1).map((r) => r.ref.name || "").join(" › "), above: above.map((r) => ({ name: r.ref.name || "", tag: r.ref.tag || "" })),
+    };
   });
+}
+
+// A position's failure modes under no functional failure (found in history, say): one written there can take them.
+export function looseModes(whole, positionId) {
+  const rows = whole?.rows;
+  return (rows?.get(positionId)?.kids || []).map((k) => rows.get(k)).filter((x) => x?.type === "unassigned")
+    .flatMap((x) => x.kids).map((k) => rows.get(k)).filter((m) => m?.type === "mode")
+    .map((m) => ({ id: m.ref.id, text: m.ref.text || "" }));
 }
 
 // Where the picker's "New functional failure…" starts: for a cause, the first position inside with
@@ -739,14 +775,18 @@ export function phonePositionLine(r) {
   return r.ref?.not_analysed && expected ? "Not analysed yet" : "";
 }
 
-// The groups narrowed to a typed filter (position, function or failure text):
-// a position whose own name matches keeps all its failures.
+// The groups narrowed to a typed filter (position, tag, function or failure text):
+// a position whose own name or tag matches, or one it's inside, keeps all its failures,
+// and shows with none (a new one can be written there).
 export function filterChoices(groups, query) {
   const q = String(query || "").trim().toLowerCase();
-  if (!q) return groups;
+  // Nothing typed: elsewhere on the tree, only the positions with something to tick.
+  if (!q) return groups.filter((g) => g.section !== "rest" || g.items.length);
   const has = (t) => String(t || "").toLowerCase().includes(q);
-  return groups.map((g) => (has(g.name) ? g : { ...g, items: g.items.filter((i) => has(i.text) || has(i.function)) }))
-    .filter((g) => g.items.length > 0);
+  const named = (x) => has(x.name) || has(x.tag) || codeMatches([x.tag, x.name], q);
+  return groups.map((g) => (named(g) || (g.above || []).some(named) ? g
+    : { ...g, items: g.items.filter((i) => has(i.text) || has(i.function)), partly: true }))
+    .filter((g) => !g.partly || g.items.length > 0);
 }
 
 // Would unlinking make the higher failure not analysed? It has no failure
@@ -833,7 +873,7 @@ export function failureStatusWords(r) {
   if (causes.length) {
     return r.ref.explained_below
       ? "Covered: it is explained by the failures linked below, and their failure modes are decided there."
-      : "Not finished: it is linked to failures below, but some of their failure modes still need a decision.";
+      : `Not finished: it is linked to failures below, but some of ${r.ref.below?.undecided ? "their failure modes still need a decision" : "them have no failure mode yet"}.`;
   }
   return "Not analysed yet: it has no failure modes and nothing linked below.";
 }
@@ -841,7 +881,9 @@ export function failureStatusWords(r) {
 // A position's functions for its panel on the RCM tab: one entry per function
 // row below it, in table order, with what the table's row would say (its
 // performance standards, functional failures and failure modes, how many of
-// those are decided).
+// those are decided). `below`: the failure modes of the lower failures linked
+// as causes of its own (each once), or null with none linked: a pump explained
+// by its bearing and its seal has been analysed.
 export function functionSummary(display, posRow) {
   const out = [];
   for (const k of posRow?.kids || []) {
@@ -857,9 +899,50 @@ export function functionSummary(display, posRow) {
       failures: (r.ref.failures || []).length,
       modes: s.modes,
       decided: Math.max(0, s.modes - s.undecided),
+      below: explainedBelow(display, r.ref.failures),
     });
   }
   return out;
+}
+
+function explainedBelow(display, failures) {
+  const linked = (failures || []).filter((f) => (f.causes || []).some((c) => c.inside !== false));
+  if (!linked.length) return null;
+  const ids = [...new Set(linked.flatMap((f) => f.below?.mode_ids || []))];
+  return { modes: ids.length, decided: ids.filter((id) => display.rows.get(id)?.ref.decision).length };
+}
+
+// What a function's line on its position's card says of its failure modes: its own, and the ones
+// below that explain it.
+export function functionModesText({ modes, decided, below }) {
+  const count = (n) => `${formatCount(n)} failure mode${n === 1 ? "" : "s"}`;
+  const own = modes ? `${count(modes)}, ${formatCount(decided)} decided` : "";
+  if (!below) return own || "no failure modes yet";
+  const under = below.modes ? `explained by ${count(below.modes)} below, ${formatCount(below.decided)} decided` : "explained below, no failure modes there yet";
+  return own ? `${own} · ${under}` : under;
+}
+
+// The first failure mode under a row with no decision yet, in the order the table shows them, or null:
+// where "2 to decide" goes. What's inside the row first, then the lower failures linked as its causes.
+export function firstToDecide(display, key) {
+  const seen = new Set();
+  const linked = [];
+  const walk = (k) => {
+    if (seen.has(k)) return null;
+    seen.add(k);
+    const r = display?.rows?.get(k);
+    if (!r) return null;
+    if (r.type === "mode") return r.ref.decision ? null : k;
+    if (r.type === "cause") { linked.push(r.ref.cause_id); return null; }
+    for (const kid of r.kids || []) {
+      const found = walk(kid);
+      if (found) return found;
+    }
+    return null;
+  };
+  let found = walk(key);
+  while (!found && linked.length) found = walk(linked.shift());
+  return found;
 }
 
 // A failure mode's failure reports in its panel (ModeFailureReports.jsx): the words and

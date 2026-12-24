@@ -1,9 +1,8 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import {
-  contextLine, featureHref, featureList, flatResults, highlight, matchTier, mergeGroups, moveActive, near,
-  searchFeatures, searchGuides, SYNONYMS,
-  noRecordsLine,
+  contextLine, featureHref, featureList, flatResults, highlight, matchTier, mergeGroups, moveActive, near, searchFeatures, searchGuides, SYNONYMS, noRecordsLine, pageAnswers,
 } from "./globalSearch.js";
 import { flatEntries, liveEntries } from "./navigation.js";
 import { OFFERED_TABS } from "./explorerTabs.js";
@@ -58,6 +57,8 @@ test("the pages come from the live menu, so a page this workspace lacks isn't of
   assert.equal(searchFeatures(plain, "which supplier").results[0].path, "/data?compare=1");
   assert.equal(searchFeatures(plain, "PFDavg formula").results[0].path, "/systems/rbds");
   assert.equal(searchFeatures(plain, "proof test results").results[0].path, "/models/life");
+  // Failures and hours added up: the form that takes them, not the list of models.
+  assert.equal(searchFeatures(plain, "failure rate from proof tests").results[0].path, "/models/new?mode=params&life=counts");
   // One entry per page: RBDs and System models share one.
   assert.equal(features.filter((f) => f.path === "/systems/rbds").length, 1);
 });
@@ -83,12 +84,23 @@ test("a feature is found by the words people use for it", () => {
   const features = featureList({ live: liveEntries(ALL), has: ALL, billing: true });
   const top = (q) => searchFeatures(features, q).results[0];
   assert.equal(top("test planning").path, "/strategy/test-planning");
+  assert.equal(top("target mtbf").path, "/strategy/test-planning/growth");
   for (const q of ["critical spares", "stock on hand", "spares availability"]) assert.equal(top(q)?.id, "/forecasts/spares", q);
-  for (const q of ["spares short", "critical spares short"]) assert.equal(top(q)?.path, "/home", q); // its card
+  // The page that works it out, then Home's own list of them, which says why it's Home.
+  for (const q of ["critical spares short", "spares short", "short"]) assert.equal(top(q)?.id, "/forecasts/spares", q);
+  for (const q of ["critical spares short", "spares short"]) {
+    const home = searchFeatures(features, q).results[1];
+    assert.equal(home.path, "/home", q);
+    assert.match(home.context, /^On Home: the parts marked critical/);
+  }
   assert.ok(!searchFeatures(featureList({ live: liveEntries({}), has: {} }), "spares short").results.some((r) => r.path === "/home"));
   assert.equal(top("spares to hold").path, "/forecasts/spares");
   assert.equal(top("spares").tier, 0);
-  assert.ok(["/forecasts", "tab:spares"].includes(top("spares").id));
+  // The page that opens as it is, before the Explorer's Spares tab, which needs an item class picked first.
+  assert.equal(top("spares").id, "/forecasts/spares");
+  // What's on the shelf is the Stores page's; how much to hold comes next.
+  for (const q of ["stock", "inventory"]) assert.deepEqual(searchFeatures(features, q).results.slice(0, 2).map((r) => r.id), ["/maintenance/stores", "/forecasts/spares"], q);
+  assert.deepEqual(searchFeatures(features, "spares").results.slice(0, 3).map((r) => r.id), ["/forecasts/spares", "/forecasts", "tab:spares"]);
   // An airline's words for repeat failures, and a check's findings.
   for (const q of ["removal rate", "unscheduled removals", "MTBUR", "mean time between unscheduled removals"]) assert.equal(top(q).path, "/models/recurrent", q);
   assert.equal(top("chance per check").path, "/models/life");
@@ -114,6 +126,15 @@ test("a feature is found by the words people use for it", () => {
   for (const [q, path] of [["stress-strength", "/models/life"], ["Kaplan-Meier", "/models/life"], ["cox", "/models/life"],
     ["standby", "/systems/rbds"], ["2oo3", "/systems/rbds"], ["common cause", "/systems/rbds"], ["upgrade", "/billing"],
     ["import readings", "/data"], ["warranty table", "/data"]]) assert.equal(top(q)?.path, path, q);
+  // A report kept as it was: said as what it is, a copy.
+  for (const q of ["version", "versions", "frozen copy", "issue a report"]) {
+    const hit = top(q);
+    assert.equal(hit.label, "Issue a report", q);
+    assert.equal(hit.path, "/reports", q);
+    assert.match(hit.context, /^A dated copy that doesn't change/);
+  }
+  assert.equal(top("reports").label, "Reports");
+  assert.ok(searchFeatures(features, "design review").results.some((r) => r.label === "Reports"));
   assert.equal(top("tset planning").path, "/strategy/test-planning"); // a typo
   assert.equal(searchFeatures(features, "zzzz").results.length, 0);
 });
@@ -179,7 +200,7 @@ import { featureList as featuresFor } from "./globalSearch.js";
 test("a tab only an item class has says so in its context line", () => {
   const tabs = featuresFor({ has: { maintenance: true } }).filter((f) => f.tab);
   const spares = tabs.find((f) => f.tab === "spares");
-  assert.equal(spares.context, "Tab in the Explorer, on an item class (an asset arranged by Classes)");
+  assert.equal(spares.context, "Tab in the Explorer, on an item class (an asset arranged by Classes) whose positions have a position class");
   assert.equal(tabs.find((f) => f.tab === "rcm").context, "Tab in the Explorer, on an asset");
   // Tabs switched off (Parts and stock, Classes) aren't offered at all.
   assert.ok(!tabs.some((f) => f.tab === "parts" || f.tab === "classes"));
@@ -206,4 +227,75 @@ test("words from aviation find the page that does the work", () => {
   for (const q of ["soft life", "opportunity", "shop visit"]) assert.equal(first(q), "/strategy/replacement", q);
   assert.equal(first("alert level"), "/models/recurrent");
   assert.equal(first("prior"), "/models/life");
+});
+
+test("outages and a mission profile are found on the diagrams that hold them", () => {
+  const features = featureList({ live: liveEntries(ALL), has: ALL, billing: true });
+  for (const q of ["outage", "outages", "outage history", "mission profile", "phased mission"]) {
+    assert.ok(searchFeatures(features, q).results.some((r) => r.path === "/systems/rbds"), q);
+  }
+});
+
+test("a page found by another word says which, and the note on saved records goes under a page that answers", () => {
+  const features = featureList({ live: liveEntries(ALL), has: ALL });
+  const [page] = searchFeatures(features, "provisioning").results;
+  assert.equal(contextLine(page), "Page in Decisions · provisioning");
+  assert.equal(contextLine(searchFeatures(features, "products").results[0]), "Page"); // its own name: nothing to add
+  const groups = (q) => mergeGroups([], searchFeatures(features, q), { kind: "guide", label: "Guides", results: [{ tier: 3, name: "A guide" }] });
+  assert.ok(pageAnswers(groups("provisioning")));
+  assert.ok(!pageAnswers(groups("Client A"))); // a name nothing here has: said first
+  assert.ok(!pageAnswers([]));
+});
+
+test("signing off and accepting: what there is, and that a report records neither", () => {
+  const features = featureList({ live: liveEntries(ALL), has: ALL });
+  for (const q of ["approve", "acceptance", "sign off"]) {
+    const { results } = searchFeatures(features, q);
+    const hit = results.find((r) => r.id === "/reports#issue");
+    assert.match(contextLine(hit), /^A dated copy that doesn't change.*\. No sign-off or acceptance is recorded, except on a failure report$/, q);
+    assert.ok(!results.some((r) => r.path === "/reports" && r.id !== "/reports#issue"), q); // one answer, never the bare page
+  }
+  assert.equal(searchFeatures(featureList({ live: liveEntries({}), has: {} }), "approval").results[0].id, "/reports#issue");
+});
+
+test("provisioning: the forecasts that size spares, then the product's parts list", () => {
+  const ids = searchFeatures(featureList({ live: liveEntries(ALL), has: ALL }), "provisioning").results.map((r) => r.id);
+  assert.ok(ids.indexOf("export:parts") > 0, ids.join());
+  assert.equal(searchFeatures(featureList({ live: liveEntries(ALL), has: ALL }), "provisioning").results[0].path, "/forecasts");
+});
+
+test("a support-data standard finds what can be taken out, and says it isn't that format", () => {
+  const features = featureList({ live: liveEntries(ALL), has: ALL });
+  for (const q of ["S3000L", "GEIA-STD-0007", "LSAR", "exchange format"]) {
+    const [r] = searchFeatures(features, q).results;
+    assert.equal(r.id, "export:support", q);
+    assert.match(contextLine(r), /CSV.* or the API\. No S3000L or GEIA-STD-0007 file/, q);
+  }
+  assert.deepEqual(searchFeatures(features, "LSA").results.slice(0, 2).map((r) => r.id), ["tab:maintenance", "export:support"]);
+  assert.ok(!searchFeatures(featureList({ live: liveEntries({}), has: {} }), "S3000L").results.length);
+});
+
+test("stock and lead times lead to the stores, the Spares forecast and a product's parts, never first to a tab that needs classes", () => {
+  const list = featureList({ live: liveEntries(ALL), has: ALL });
+  const paths = (q) => searchFeatures(list, q).results.map((r) => r.path);
+  assert.deepEqual(paths("stock").slice(0, 3), ["/maintenance/stores", "/forecasts/spares", "/products"]);
+  assert.deepEqual(paths("lead time").slice(0, 2).sort(), ["/forecasts/spares", "/products"]);
+  for (const q of ["stocking", "reorder level", "reorder point", "service level"]) assert.equal(paths(q)[0], "/forecasts/spares", q);
+  assert.equal(paths("stocking settings")[0], "/products");
+  assert.deepEqual(paths("inventory").slice(0, 3), ["/maintenance/stores", "/forecasts/spares", "/products"]);
+  // It says where they are, not only "Products": the way there is the part's own name in this box.
+  assert.match(contextLine(searchFeatures(list, "parts and stock").results[0]), /search its part number or name here/);
+});
+
+test("someone after a way to copy an RCM finds the guide's section that says how, with Maintenance on", () => {
+  const list = featureList({ live: liveEntries(ALL), has: ALL });
+  for (const q of ["copy RCM", "same analysis", "like pump", "duplicate rcm"]) {
+    assert.equal(searchFeatures(list, q).results[0]?.label, "Copy an RCM to a like position", q);
+  }
+  const hit = list.find((f) => f.guide);
+  assert.equal(hit.path, "/guides/rcm-on-your-asset-tree#same-analysis");
+  // The section is there to open at.
+  const guide = readFileSync(new URL("./content/guides/rcm-on-your-asset-tree.md", import.meta.url), "utf8");
+  assert.ok(guide.includes(`<a id="${hit.anchor}"></a>`));
+  assert.ok(!featureList({ live: liveEntries({}), has: {} }).some((f) => f.guide));
 });

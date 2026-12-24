@@ -1,6 +1,7 @@
 import { lazy, Suspense, useCallback, useEffect, useRef, useState } from "react";
 import { Navigate, Route, Routes, useLocation, useParams } from "react-router-dom";
 import { applyPageTitle } from "./components/usePageTitle.js";
+import "./openTips.js"; // before any pane: the first to hear Escape
 import NavBar from "./components/NavBar.jsx";
 import ErrorBoundary from "./components/ErrorBoundary.jsx";
 import Sidebar from "./components/Sidebar.jsx";
@@ -418,6 +419,7 @@ function Shell() {
             <Route path="/strategy/test-planning/life" element={<StrategyTestPlanning />} />
             <Route path="/strategy/test-planning/accelerated" element={<StrategyTestPlanning />} />
             <Route path="/strategy/test-planning/comparison" element={<StrategyTestPlanning />} />
+            <Route path="/strategy/test-planning/growth" element={<StrategyTestPlanning />} />
             <Route path="/strategy/analyses/:id" element={<StrategyAnalysisPage />} />
             {/* Reliability prediction: the saved parts counts, the builder and each one's page. */}
             <Route path="/predictions" element={<ReliabilityPredictions />} />

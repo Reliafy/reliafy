@@ -8,9 +8,9 @@ related_label: "Open your RBDs"
 order: 36
 ---
 
-An average can meet a guarantee that single months miss. A truck that fails
-every 120 hours on average and takes 8 hours to repair is available 93.75% of
-the time in the long run: 120 ÷ (120 + 8). A dealer who guarantees 92% *every
+An average can meet a guarantee that single months miss. An escalator that fails
+every 200 hours on average and takes 10 hours to repair is available 95.24% of
+the time in the long run: 200 ÷ (200 + 10). A service company that guarantees 93% *every
 month* still misses it often, because some months hold more breakdowns than
 others.
 
@@ -18,10 +18,10 @@ others.
 
 1. Go to **System models › RBDs** and press **New diagram**. Choose
    **Repairable**.
-2. Add a block for the truck. Under its life, give a mean time between failures
-   of 120 hours; under its repair, a mean of 8 hours.
+2. Add a block for the escalator. Under its life, give a mean time between failures
+   of 200 hours; under its repair, a mean of 10 hours.
 3. Open the **Calculator** tab and press **Calculate**. **In the long run** reads
-   93.75%.
+   95.24%.
 
 A machine with several parts works the same way: one block for each part that
 can stop it.
@@ -30,7 +30,7 @@ can stop it.
 
 1. In the answer, on the **Guaranteed availability** line, press **Check a target
    for each month or period**.
-2. Type the **Target availability** (92) and the **Contract period**: 720 hours
+2. Type the **Target availability** (93) and the **Contract period**: 720 hours
    for a 30-day month. Leave the penalty empty unless you want it priced.
 3. Press **Set target**. The availability stays as it was.
 
@@ -43,8 +43,8 @@ Nothing exact gives the spread from month to month, so the line now offers
 **Run simulation**. It plays out thousands of months and counts the ones below
 the target. A full run is Pro; a quick estimate is free a few times a day.
 
-The answer then reads **Chance a month falls below 92%**: about 27%, with its 90%
-one-sided upper bound, or a little over 3 months a year. Under it, the months are
+The answer then reads **Chance a month falls below 93%**: about 22%, with its 90%
+one-sided upper bound, or between 2 and 3 months a year. Under it, the months are
 drawn either side of the target, with the median month and its 90% band.
 
 Each month starts from the same state: every block new, or the blocks' states
@@ -54,8 +54,8 @@ one.
 ## 4. A guarantee on output or energy
 
 With no capacities on the blocks, the target counts the hours the system is up.
-A solar farm with one inverter of four down is up, but short of power, so a
-contract on energy needs the output counted instead.
+A paper mill with one stock pump of three down is up, but short of stock, so a
+contract on output needs the output counted instead.
 
 1. Give each block its **Capacity**, as in
    [Measure production, not just uptime](/guides/production-availability).
@@ -64,15 +64,19 @@ contract on energy needs the output counted instead.
 
 The answer then has two chances, each saying what it counts:
 
-- **Chance a year falls below 97%, by output**: what the year delivers, as a
+- **Chance a year falls below 98%, by output**: what the year delivers, as a
   share of the demand (of the full output with no demand set). An hour at half
   output counts as half.
-- **Chance a year falls below 97%, by hours**: the hours with any output at all.
+- **Chance a year falls below 98%, by hours**: the hours with any output at all.
   An hour at half output counts in full.
 
-They can be far apart. Four inverters failing every 4,380 hours and repaired in
-66.7, feeding a transformer that fails every 43,800 hours and is repaired in
-87.8, miss 97% in about 8.4% of years by output and about 1.2% by hours. A
+The years are drawn by output; **Hours with any output against 98%**, under them, opens the
+same picture by hours. **Compare with…** counts the chance on the same simulated years as the answer, so
+this diagram's figure is the same in both.
+
+They can be far apart. Three pumps, each failing every 2,900 hours and repaired in
+29, feeding a cleaner that fails every 26,000 hours and is repaired in 65, miss 98%
+in about 12% of years by output, against all three pumps' output, and about 3% by hours. A
 penalty is priced on the hours.
 
 ## 5. Price it, or change it

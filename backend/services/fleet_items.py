@@ -186,7 +186,7 @@ def _recurrent_units(db, doc) -> dict:
         raise NoModelData("This model's dataset is gone, so there are no systems to list.")
     df = datasets_service.load_dataframe(dataset)
     try:
-        inputs = recurrent_fit.build_inputs(df, spec.get("mapping") or {})
+        inputs = recurrent_fit.build_inputs(*recurrent_fit.one_stream(df, spec.get("mapping") or {}))
     except FitError as exc:
         raise NoModelData(str(exc)) from None
     ends = np.asarray(inputs["x"], dtype=float)

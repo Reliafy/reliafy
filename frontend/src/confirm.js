@@ -45,6 +45,9 @@ export function normaliseConfirm(opts = {}) {
     // dialog and the button stays greyed.
     ...(typeof opts.load === "function"
       ? { load: opts.load, loadingLabel: String(opts.loadingLabel || "").trim() || "Checking what goes with it…" } : {}),
+    // Something worth knowing that isn't needed to answer (an issue keeps a copy): `also()` resolves to the
+    // same details and is added when it comes. The button never waits for it, and with no answer nothing is said.
+    ...(typeof opts.also === "function" ? { also: opts.also } : {}),
     // A big delete: the button waits until the name is typed exactly.
     ...(typed ? { typeToConfirm: typed } : {}),
     // The dialog does the work itself (ConfirmProvider.jsx), its button saying
@@ -120,12 +123,13 @@ export function afterRename(record, updated) {
 const quoted = (name) => `“${name || "Untitled"}”`;
 
 // Deleting something you own: it's gone for good.
-export function deleteConfirm({ kind, name, extra }) {
+export function deleteConfirm({ kind, name, extra, also }) {
   return {
     title: `Delete this ${kind}?`,
     body: `${quoted(name)} will be deleted${extra ? `, ${extra}` : ""}. This can't be undone.`,
     confirmLabel: `Delete ${kind}`,
     destructive: true,
+    ...(also ? { also } : {}),
   };
 }
 
@@ -150,13 +154,24 @@ export function removeSharedConfirm({ name }) {
   };
 }
 
+// What a ⋯ menu's last entry says, and why it can't be used: {label, reason}. Your own is deleted; a
+// sample, or something shared with you, leaves your view. ``viewOnly``: why this team's workspace can't
+// be changed (treeRowMenu.js viewOnlyReason). There a team's own work reads as read-only too, but nobody
+// shared it, and the server refuses the delete: so it's Delete…, greyed. (It said "was shared with you" to
+// the team's owner.)
+export function deleteEntry(item, viewOnly = null) {
+  if (!item?.read_only) return { label: "Delete…", reason: null };
+  if (viewOnly && !item.is_sample) return { label: "Delete…", reason: viewOnly };
+  return { label: "Remove from my view", reason: null };
+}
+
 // The usual delete: a sample is removed (hidden), something shared with you is
-// hidden from your view, and your own is deleted.
-export function deleteOrRemoveConfirm(item, kind, { name, extra } = {}) {
+// hidden from your view, and your own is deleted. `also`: what to add to that last question alone (issuesHolding.js).
+export function deleteOrRemoveConfirm(item, kind, { name, extra, also } = {}) {
   const label = name ?? item.name;
   if (item.is_sample) return removeSampleConfirm({ name: label });
   if (item.read_only) return removeSharedConfirm({ name: label });
-  return deleteConfirm({ kind, name: label, extra });
+  return deleteConfirm({ kind, name: label, extra, also });
 }
 
 // ---- a change that didn't save, in plain words -------------------------------
@@ -170,6 +185,7 @@ const OFFLINE = /^(failed to fetch|load failed)$|networkerror|network request fa
 // fetch", "Request failed (500)" or "[object Object]".
 export function saveErrorText(err, { what = "save", offline = false } = {}) {
   if (err?.cancelled) return ""; // the person closed the question themselves (taskImpact.js Cancelled)
+  if (err?.sentForApproval) return err.message; // not refused: it waits for somebody else (approvalAsk.js)
   const msg = String((typeof err === "string" ? err : err?.message) || "").trim();
   if (offline || !msg || OFFLINE.test(msg)) return `Couldn't ${what}. Check your connection and try again.`;
   // FastAPI's own refusals list what's wrong ([{msg, loc}]).

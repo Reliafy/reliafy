@@ -100,8 +100,8 @@ const sizeOf = (n) => ({
   w: n.width ?? (isJunction(n) ? JUNCTION_W : BLOCK.w),
   h: n.height ?? BLOCK.h,
 });
-const boxOf = (n) => ({ ...n.position, ...sizeOf(n) });
-const overlap = (a, b) =>
+export const boxOf = (n) => ({ ...n.position, ...sizeOf(n) });
+export const overlap = (a, b) =>
   a.x < b.x + b.w + PAD && b.x < a.x + a.w + PAD && a.y < b.y + b.h + PAD && b.y < a.y + a.h + PAD;
 
 // An edge id that isn't taken yet.
@@ -113,7 +113,7 @@ function edgeId(source, target, taken) {
 }
 
 // A new edge, keeping the look (type, arrow) of the one it replaces.
-function link(like, source, target, taken) {
+export function link(like, source, target, taken) {
   const { id: _id, selected: _sel, source: _s, target: _t, sourceHandle: _sh, targetHandle: _th, ...look } = like || {};
   return { ...look, id: edgeId(source, target, taken), source, target };
 }
@@ -154,7 +154,7 @@ export function downstreamOf(edges, ids) {
 // right a step if the new block covers anything, and as many steps as it
 // takes to keep each of them to the right of the new block, whatever row
 // they're on: otherwise Output is left behind and the line to it loops back.
-function place(nodes, node, pos, shift = new Set()) {
+export function place(nodes, node, pos, shift = new Set()) {
   let moved = nodes;
   const others = () => moved.filter((n) => n.id !== node.id);
   const box = { ...pos, ...sizeOf(node) };
@@ -244,7 +244,7 @@ export function inPlaceItems(nodes, edges, { repeats = true } = {}) {
         { key: "after", label: "New block after it (in series)", reason: end },
         { key: "beside", label: "New block beside it (in parallel)", reason: beside },
         { key: "alongside", label: copyBesideLabel(voteFedBy(nodes, edges, n.id)), reason: beside,
-          title: "Another unit like it, with its own failures: two pumps where either is enough" },
+          title: "Another unit like it, with its own failures: a second lamp, say, where one lights the room" },
         { key: "repeat", label: "Repeat it elsewhere (the same unit)",
           reason: end || (n.type !== "component" ? "Only a component can be repeated."
             : !repeats ? "A repairable or network diagram can't draw one unit twice: each block is its own unit." : null),
@@ -810,4 +810,20 @@ export function togetherWith(nodes, id) {
   const key = (n) => JSON.stringify([n.data?.model ?? null, n.data?.repair ?? null, !!n.data?.instant_repair]);
   const like = me.data?.model ? blocks.filter((n) => key(n) === key(me)) : [];
   return { ids: like.length > 1 ? like.map((n) => n.id) : [], selected: false };
+}
+
+// How many different failure models these blocks have: an edit together puts one on all of them.
+export function modelsAmong(nodes, ids) {
+  const what = (m) => JSON.stringify(m?.modelId ? m.modelId : [m?.distribution_id ?? null, m?.params ?? null, m?.kind ?? null]);
+  return new Set(nodes.filter((n) => ids.includes(n.id)).map((n) => what(n.data?.model))).size;
+}
+
+// A new block's own name while it isn't given one: "Standby", then "Standby 2" and on, so two unnamed groups can
+// be told apart on the canvas and in the results.
+export function nextLabel(nodes, base) {
+  const taken = new Set((nodes || []).map((n) => n.data?.label));
+  if (!taken.has(base)) return base;
+  let k = 2;
+  while (taken.has(`${base} ${k}`)) k += 1;
+  return `${base} ${k}`;
 }

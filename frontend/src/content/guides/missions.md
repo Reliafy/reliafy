@@ -167,7 +167,8 @@ the set-up they come from:
   edge of it, and the card says so ("50% is held at 60%, the lowest in the
   model's data").
 - **Failures to expect:** the part failures during the mission when each failed
-  part is replaced at once with a like new one, with a **90% two-sided range**
+  part is replaced at once with a like new one, whether or not it stops the
+  mission, with a **90% two-sided range**
   of outcomes ("0–2 part failures · 90% two-sided": in 90 of 100 missions like
   this, between 0 and 2 parts fail). The range
   comes from simulated missions, which is Pro. When the range is 0 part
@@ -196,7 +197,9 @@ tab), a mission that has items built from the design shows **Built items**
 above its answers: one table with each built item's chance of completing, each
 flown on its own copy of the mission from its own starting state (as today, with
 that copy's renewals and stress so far), the lowest chance first, and the
-design's own figure (from new) after them. For a mission of one phase it also
+design's own figure (from new) after them. Once the items have ages, the design's
+own answers are folded under the table, to that figure; press **Answers for the
+design** to open them. For a mission of one phase it also
 names each item's **Weakest part**: the one behind most of its failures, with
 its share, and any part level with it (within one percentage point).
 

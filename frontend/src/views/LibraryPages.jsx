@@ -57,7 +57,7 @@ function Actions({ rec, inline = false }) {
   const whyPrior = whyNot(rec, "prior");
   const why = [...new Set([whyModel, whyPrior].filter(Boolean))];
   const buttons = (
-    <span className="lib-actions">
+    <span className="cluster">
       <button type="button" className="secondary sm" disabled={!!whyModel} onClick={() => setOpen("model")}>Use as a model…</button>
       <button type="button" className="secondary sm" disabled={!!whyPrior} onClick={() => setOpen("prior")}>Use as a prior…</button>
       {open === "model" && <UseAsModelDialog record={rec} onClose={() => setOpen(null)} />}
@@ -468,7 +468,7 @@ export function LibraryRecord() {
       <PageHeader crumbs={crumbsFor(source || { id: sourceId }, true)} title={rec?.label || "Record"}
                   meta={rec ? `${KIND[rec.kind] || rec.kind} · ${lib ? "Your library" : BASIS[rec.basis] || rec.basis}` : null}
                   primary={brief ? (
-                    <span className="lib-actions">
+                    <span className="cluster">
                       <Actions rec={brief} inline />
                       {lib && !lib.read_only && <button type="button" className="secondary sm danger" onClick={onRemove}>Remove from library</button>}
                     </span>

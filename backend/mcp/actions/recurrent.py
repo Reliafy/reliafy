@@ -102,7 +102,7 @@ def growth_projection(
         "Crow-AMSAA fit's at T). Every mode not in fef/bd_modes/bc_modes is an A mode (not fixed)."))] = None,
     test_end: Annotated[Optional[float], Field(gt=0, description=(
         "The time the test stopped, T — every system run from 0 to T (time-terminated). Needed when the "
-        "data has no end-of-test rows (c = 1) or observation window."))] = None,
+        "data has no end-of-test rows (c = 1) or observation window; a saved model's own end of test is used when left out."))] = None,
     mode_column: Annotated[Optional[str], Field(description=(
         "With model_id: the dataset column holding each failure's mode, when the model has none mapped."))] = None,
     x: Annotated[Optional[list[float]], Field(max_length=5000, description=(

@@ -39,16 +39,16 @@ starts, cycles), each phase also has a box for each of those measures: how
 many the phase uses. A block whose life is in landings wears only by the
 landings the phases count (none in a phase that counts none, whatever usage
 rate the block has for the Calculator); every other block wears by the
-phases' durations. A phase of landings alone can last no time: a spray drone's
-day is *Spraying* for 10 hours, then *Landings* for 0 hours with 50 landings.
-Each part's age from **As of now** is in its own measure too (a leg's
+phases' durations. A phase of landings alone can last no time: a training plane's
+day is *Flying* for 6 hours, then *Landings* for 0 hours with 24 landings.
+Each part's age from **As of now** is in its own measure too (a tyre's
 landings since it was fitted).
 
 A block on a life on two clocks (hours and starts, say) is counted the same
 way: each phase has a **Starts** box (or Landings, Cycles: the model's second
 clock), and the block wears by the phase's hours plus what its starts are
-worth. Six starts a day in a 14-day peak is 84 starts; two a day over the next
-76 days is 152. Its wear is followed on its combined clock, so the starts of
+worth. Eight starts a day in a 9-day festival is 72 starts; three a day over the next
+50 days is 150. Its wear is followed on its combined clock, so the starts of
 the busy phase are still in its age when the quiet one begins. One average rate
 for the whole mission gives a different, wrong answer. The block needs no usage
 rate: a rate on the block only fills in a phase that counts none. With no
@@ -65,16 +65,16 @@ age (in its own measure) and a part marked failed or down stays failed. The
 result then adds **If renewed before the mission**: the mission's chance with
 each aged or failed part renewed on its own and the rest as they are, best
 first. It answers "which one replacement gets us back above the target?": on a
-survey aircraft at 61.4%, a new brake lining brings it to 80.4%, a new engine
-to only 63.8%.
+touring coach at 60.4%, new brake pads bring it to 91.5%, a new battery to
+only 64.4%.
 
 An aged block's past is taken at the first phase's values. Where the phases
 set a block's covariates (a temperature, a load), the **Phased mission**
 section has **Stress so far** under its heading: for each aged block, what it
-ran at over its age (a temperature typed with its unit, "75 °C"; blank keeps
+ran at over its age (a temperature typed with its unit, "45 °C"; blank keeps
 the first phase's). It matters to a block whose covariates count as wear (an
 accelerated failure time model), whose wear at one stress counts at the next: a
-seal of 3,000 hours run at 75 °C is more worn than one run at 60 °C. A proportional-hazards block's answer doesn't
+drive belt with 1,200 hours at 45 °C is more worn than one with 1,200 at 20 °C. A proportional-hazards block's answer doesn't
 change, because its past cancels out. The notes under **Each phase** say what
 was used.
 

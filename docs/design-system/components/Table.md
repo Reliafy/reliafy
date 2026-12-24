@@ -21,11 +21,12 @@ A `table` in a record table can still have a column of figures: mark it `num`. A
 | `table-numbers` | `<table>` | Tabular digits throughout; every column after the first right-aligned and kept on one line. |
 | `table-compact` | `<table>` | 26px rows. |
 | `table-sticky` | `<table>` | The header stays put while the rows scroll under it (inside a scrolling box). |
+| `table-pin` | `<table>` | The first column stays put while the rest scrolls sideways under it, so a phone reads each figure beside its month. Inside a `ScrollCue`; for a short first column (a month, a name), never one that takes most of a phone. |
 | `num` | `<th>`, `<td>` | A column of figures: right, tabular digits, one line. Put it on the heading too. |
 | `lbl` | `<th>`, `<td>` | A text column in a numbers table that isn't the first: left. |
 | `tfoot` (element) | `<table>` | A totals row ("In all"): bold, a line over it. No class needed. |
 | `th-unit` | `<span>` in a `<th>` | The column's unit (or level) on its own line under the heading: "Failure rate" / "per million hours", "Lower" / "90% two-sided". |
-| `cell-range` | `<span>` in a cell | A figure's interval (or a row label's unit) on its own line under it: "2,433" / "(2,426–2,440)". For a table of several figures with intervals, so the columns fit beside a panel and on a phone. Add `text-muted sm`. |
+| `cell-range` | `<span>` in a cell | A figure's interval (or a row label's unit) on its own line under it: "2,433" / "(2,426–2,440)". For a table of several figures with intervals, so the columns fit beside a panel and on a phone. Add `text-muted sm`. Designs side by side (`designs-box`) wrap their cells on a phone, so an interval never widens the column past its figure. |
 | `is-clickable` | `<tr>` | A row that opens something: pointer, the hover tint, a keyboard focus ring drawn inside the row. Give it `onClick` (and a link or `tabIndex` for the keyboard). |
 | `is-selected` | `<tr>` | The row picked: `accent-subtle` with the 3px accent bar on its first cell. `aria-current="true"` draws the same. |
 | `is-highlighted` | `<tr>` | The row the arrow keys are on in a picker (the hover tint). |

@@ -10,7 +10,7 @@ A page's header: breadcrumb, the item's own name, one muted meta line, and actio
 - `meta` — one muted line (kind, unit, when saved).
 - `primary` — the one primary button, if this view has a next step.
 - `actions` — secondary buttons, shown before the primary.
-- `menu` — `.ovm-item` buttons for the ⋯ menu (delete last). It opens leftwards, or rightwards where that would run off the screen, and stays within it (`OverflowMenu.jsx`). Share is a button in `actions`, not in here.
+- `menu` — `.ovm-item` buttons for the ⋯ menu (delete last). It opens leftwards, or rightwards where that would run off the screen, and stays within it (`OverflowMenu.jsx`). Share is a button in `actions`, not in here. A download with more than one form is a labelled menu in `actions` (`OverflowMenu` with `label="Export CSV" look="secondary"`), each choice with a line saying what it is.
 - `id` — adds "Copy ID" to the menu.
 - `children` — extra content under the meta line.
 

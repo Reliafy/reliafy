@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { reportHref } from "../reportComposer.js";
 import Modal from "./Modal.jsx";
@@ -6,18 +6,21 @@ import Button from "./ui/Button.jsx";
 import { useWorkspace } from "../WorkspaceProvider.jsx";
 import {
   createShare, listShares, revokeShare,
-  createPublicLink, listPublicLinks, updatePublicLink, revokePublicLink, getRbd, getRbdCalc,
+  createPublicLink, listPublicLinks, updatePublicLink, revokePublicLink, getRbd, getRbdCalc, setRbdCalc,
 } from "../api.js";
 import Chip from "./ui/Chip.jsx";
 import { reportTimeText } from "../features/rbd/calculator/calcInputs.js";
+import { sharedChanged } from "../sharedChanged.js";
+import { unitInText } from "./unitText.js";
+import QuantityInput from "./ui/QuantityInput.jsx";
 import { formatDate } from "../dates.js";
+import { issueName } from "../reportIssues.js";
+import { sameAtAnyTime } from "../oneShot.js";
 import { useConfirm } from "./ConfirmProvider.jsx";
 import { RowMore } from "./LibRows.jsx";
 import { Checkbox, Select, TextInput } from "./ui/Controls.jsx";
 import Field from "./ui/Field.jsx";
 import Callout from "./ui/Callout.jsx";
-
-
 import Card from "./ui/Card.jsx";
 // Collections with a public read-only renderer at /p/:token.
 const PUBLIC_LINKABLE = new Set([
@@ -77,14 +80,33 @@ function PassphraseNote({ phrase, onDismiss }) {
   );
 }
 
+// What of the data itself a page shows besides the result, said before a link is made: a result is easy to share
+// without thinking of the records under it. Each is what the page has (views/PublicArtifact.jsx).
+const DATA_SHOWN = {
+  models: "the failure times it was fitted to (for a condition and life model, each unit by name)",
+  recurrent_models: "each system by name with its failures",
+  alt_models: "the test results it was fitted to",
+  degradation_models: "each item by name with its readings",
+  datasets: "the data's own rows (up to the first 1,000)",
+  fleets: "each item by name with its use so far",
+  reports: "the data behind its items (a life model's failure times, a dataset's rows, a forecast's items by name)",
+};
+
+// That, in the words about a link: "the failure times it was fitted to and ". An issue shows what its report does.
+export function SharedData({ collection }) {
+  if (!DATA_SHOWN[collection]) return null;
+  return <><span data-testid="share-page-data">{DATA_SHOWN[collection]}</span> and </>;
+}
+
 // One existing public link: its URL, label, expiry and password state, with
-// copy, password changes and revoke.
-function LinkRow({ link, phrase, busy, onCopy, copied, onChange, onRevoke, onDismissPhrase, openable }) {
+// copy, password changes and revoke. ``of``: what it opens, where that isn't the item alone ("Live report", "Issue 2").
+function LinkRow({ link, of = null, phrase, busy, onCopy, copied, onChange, onRevoke, onDismissPhrase, openable }) {
   const url = `${window.location.origin}${link.path}`;
   return (
     <Card size="inner" pad="sm" className="pl-link">
       <div className="pl-link-head">
         <span className="pl-link-label">{link.label || "Public link"}</span>
+        {of && <Chip>{of}</Chip>}
         {link.protected && (
           <Chip tone="accent" title="Viewers need the password">
             <LockIcon /> Password
@@ -114,32 +136,75 @@ function LinkRow({ link, phrase, busy, onCopy, copied, onChange, onRevoke, onDis
 }
 
 // A diagram's shared page reads its reliability at one time (features/rbd/calculator/ReportTime.jsx keeps
-// it): which one, said before the link is sent. An availability diagram has none: its page shows the
+// it): which one, before the link is sent, and changed here too. A link showed 1,000 hours, the last time
+// tried, when the question was a year. An availability diagram has none: its page shows the
 // figures last calculated for it, so with none that match it as it is now, that's said here too.
 const NO_FIGURES = {
   none: "The page shows the diagram without results: its availability hasn't been calculated yet.",
   changed: "The page shows the diagram without results: it has changed since its availability was last calculated.",
 };
-function DiagramTime({ rbdId }) {
-  const [text, setText] = useState(null);
+function DiagramTime({ rbdId, saveRef }) {
+  const [found, setFound] = useState(null); // { graph, kept }
+  const [typed, setTyped] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState(null);
   useEffect(() => {
     let live = true;
     Promise.all([getRbd(rbdId), getRbdCalc(rbdId)]).then(([rbd, kept]) => {
       const graph = rbd.graph || {};
-      if (!live) return;
-      if (!graph.repairable) setText(`${reportTimeText(kept, graph.unit, formatDate, !!graph.network)} To change it, calculate at another time on the Calculator tab.`);
-      else if (NO_FIGURES[kept.availability]) setText(`${NO_FIGURES[kept.availability]} Press Calculate on the Calculator tab and the page shows them.`);
+      if (!live || (!graph.repairable && sameAtAnyTime(graph.nodes))) return; // one figure, whatever the time
+      setFound({ graph, kept });
+      setTyped(kept.evaluate_at ? String(kept.evaluate_at) : "");
     }).catch(() => {});
     return () => { live = false; };
   }, [rbdId]);
-  return text && <p className="text-muted">{text}</p>;
+  if (!found) return null;
+  const { graph, kept } = found;
+  if (graph.repairable) {
+    return NO_FIGURES[kept.availability]
+      && <p className="text-muted">{NO_FIGURES[kept.availability]} Press Calculate on the Calculator tab and the page shows them.</p>;
+  }
+  const said = reportTimeText(kept, graph.unit, formatDate, !!graph.network);
+  // A network's is the time typed on its Calculator, saved with it.
+  if (graph.network) return <p className="text-muted">{said} To change it, type another time on the Calculator tab and save.</p>;
+  const t = Number(typed);
+  const ok = typed.trim() !== "" && Number.isFinite(t) && t > 0;
+  // Whether the page shows what's in the box: false when it couldn't be kept.
+  const use = async () => {
+    if (typed.trim() === "" || t === kept.evaluate_at) return true;
+    if (!ok) { setError("Type a time above 0."); return false; }
+    setBusy(true);
+    setError(null);
+    try {
+      setFound({ graph, kept: await setRbdCalc(rbdId, t, kept.band) });
+      sharedChanged();
+      return true;
+    } catch (err) {
+      setError(err.message);
+      return false;
+    } finally {
+      setBusy(false);
+    }
+  };
+  saveRef.current = use;
+  return (
+    <Field label="Running time on the shared page" help={said} error={error}>
+      <div className="cluster">
+        <QuantityInput unit={unitInText(graph.unit || "") || null} min="0" chars={8} value={typed} onChange={(v) => { setTyped(v); setError(null); }}
+                       invalid={typed.trim() !== "" && !ok} onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); use(); } }} />
+        <Button variant="secondary" onClick={use} disabled={!ok || busy || t === kept.evaluate_at}>Show this time</Button>
+      </div>
+    </Field>
+  );
 }
 
 // Public links: anyone with the URL can view, no account needed. An
 // artifact can have several (one per recipient), each with an optional
 // label, expiry and password, each revocable on its own. A report's Share
-// uses it too (`openable` adds an "Open page" link to each).
-export function PublicLinks({ collection, artifactId, onError, openable = false }) {
+// uses it too (`openable` adds an "Open page" link to each). `onReport`: put it in a report instead, where it
+// can have a title and a note. `about`: what's said about the links in place of the usual words, and `of`, what each
+// one opens (a report's are to the live report; an issue's to that issue). `below`: what goes under those words.
+export function PublicLinks({ collection, artifactId, onError, onReport = null, openable = false, about = null, of = null, below = null }) {
   const [links, setLinks] = useState(null);
   const [busy, setBusy] = useState(false);
   const [copied, setCopied] = useState(null); // token
@@ -148,6 +213,7 @@ export function PublicLinks({ collection, artifactId, onError, openable = false 
   const [expires, setExpires] = useState("");
   const [requirePassword, setRequirePassword] = useState(false);
   const [ownPassword, setOwnPassword] = useState("");
+  const saveTime = useRef(null);
 
   const refresh = useCallback(() => {
     listPublicLinks(collection, artifactId).then((d) => setLinks(d.links || [])).catch(() => setLinks([]));
@@ -168,6 +234,8 @@ export function PublicLinks({ collection, artifactId, onError, openable = false 
 
   const onCreate = () =>
     run(async () => {
+      // A running time typed but not pressed goes with the link it was typed for.
+      if (saveTime.current && !(await saveTime.current())) return;
       const typed = ownPassword.trim();
       const link = await createPublicLink(collection, artifactId, {
         label: label.trim() || null,
@@ -180,6 +248,7 @@ export function PublicLinks({ collection, artifactId, onError, openable = false 
       setRequirePassword(false);
       setOwnPassword("");
       refresh();
+      sharedChanged();
     });
 
   const onChange = (link, changes) =>
@@ -191,11 +260,12 @@ export function PublicLinks({ collection, artifactId, onError, openable = false 
 
   const confirm = useConfirm();
   const onRevoke = async (link) => {
-    if (!(await confirm({ title: "Revoke this link?", body: `Anyone holding “${link.label || "this link"}” can't open it any more. You can make a new link later.`, confirmLabel: "Revoke link" }))) return;
+    if (!(await confirm({ title: "Revoke this link?", body: `Anyone holding ${link.label ? `“${link.label}”` : `the link ending ${link.token.slice(-5)}`} can't open it any more. You can make a new link later.`, confirmLabel: "Revoke link" }))) return;
     await run(async () => {
       await revokePublicLink(link.token);
       if (phrase?.token === link.token) setPhrase(null);
       refresh();
+      sharedChanged();
     });
   };
 
@@ -212,16 +282,19 @@ export function PublicLinks({ collection, artifactId, onError, openable = false 
     <div className="pl-section">
       <label className="field-label">Public links</label>
       <p className="text-muted" style={{ margin: "0.2rem 0 0.5rem" }}>
-        Anyone with a link can view it, no account needed; a link with a password asks for that
-        first. They can't change it, and you can revoke a link at any time. It shows the analyses this one relies on too,
-        and it always shows the latest version: your later changes appear on it.
+        {about || <>
+        Anyone with a link can view it, no account needed, and can't change it. It shows{" "}
+        <SharedData collection={collection} />the analyses it relies on too, always as they
+        are now: your later changes appear on it. You can revoke a link at any time.</>}
       </p>
-      {collection === "rbds" && <DiagramTime rbdId={artifactId} />}
+      {below}
+      {collection === "rbds" && <DiagramTime rbdId={artifactId} saveRef={saveTime} />}
 
       {(links || []).map((link) => (
         <LinkRow
           key={link.token}
           link={link}
+          of={of}
           busy={busy}
           copied={copied === link.token}
           phrase={phrase?.token === link.token ? phrase.passphrase : null}
@@ -266,9 +339,14 @@ export function PublicLinks({ collection, artifactId, onError, openable = false 
           </Field>
         )}
         {tooShort && <p className="text-muted xs pl-hint">Use at least 8 characters, or leave it blank.</p>}
-        <button type="button" className="secondary" onClick={onCreate} disabled={busy || tooShort}>
-          {busy ? "Working…" : links?.length ? "Create another link" : "Create public link"}
-        </button>
+        <div className="cluster gap-3">
+          <button type="button" className="secondary" onClick={onCreate} disabled={busy || tooShort}>
+            {busy ? "Working…" : links?.length ? "Create another link" : "Create public link"}
+          </button>
+          {/* Beside the link, before one is made: a link with a sentence on it is a report's, and finding that out
+              after making the first left two. */}
+          {onReport && <Button variant="link" onClick={onReport}>Send it with a note, in a report…</Button>}
+        </div>
       </div>
     </div>
   );
@@ -330,14 +408,7 @@ export default function ShareDialog({ collection, artifactId, name, notice, onCl
       onClose={onClose}
       footer={
         <>
-          {linkable ? (
-            // "Add to a report…" opens Reports with a new report holding this item (#30).
-            <Button variant="link"
-              onClick={() => { onClose(); navigate(reportHref({ add: { collection, artifact_id: artifactId } })); }}
-              title="Put this and other items on one page, with a title and notes, ready to print">
-              Add to a report…
-            </Button>
-          ) : <span />}
+          <span />
           <Button variant="secondary" onClick={onClose}>Done</Button>
         </>
       }
@@ -345,7 +416,11 @@ export default function ShareDialog({ collection, artifactId, name, notice, onCl
       {notice && <Callout tone="info">{notice}</Callout>}
       {/* The link first: it needs no account, and is what most people come for. */}
       {error && <Callout tone="danger" className="mt-2">{error}</Callout>}
-      {linkable && <PublicLinks collection={collection} artifactId={artifactId} onError={setError} />}
+      {linkable && (
+        // Opens Reports with a new report holding this item (#30).
+        <PublicLinks collection={collection} artifactId={artifactId} onError={setError}
+                     onReport={() => { onClose(); navigate(reportHref({ add: { collection, artifact_id: artifactId } })); }} />
+      )}
       <div className="pl-section">
         <label className="field-label">By email</label>
         <p className="text-muted mt-0">
@@ -386,25 +461,27 @@ export default function ShareDialog({ collection, artifactId, name, notice, onCl
   );
 }
 
-// A report's Share: its public links alone (a report has no sharing by email). Beside Print on the report
-// and in its row's ⋯ on Reports.
-export function ReportShareDialog({ reportId, title, unsaved = false, onClose }) {
+// An issue's own links, on its page and in its row on the report: `issue` is { id, number, date, title }.
+export function IssueShareDialog({ issue, onClose }) {
   const [error, setError] = useState(null);
+  const name = issueName(issue);
   return (
-    <Modal title={`Share — ${title || "Untitled report"}`} className="modal-sm share-modal" onClose={onClose}
+    <Modal title={`Share — ${issue.title || "Untitled report"}, issue ${issue.number}`} className="modal-sm share-modal" onClose={onClose}
            footer={<><span /><Button variant="secondary" onClick={onClose}>Done</Button></>}>
-      {unsaved && <Callout tone="warning">Your last changes aren't saved, so a link doesn't show them yet.</Callout>}
       {error && <Callout tone="danger" className="mt-2">{error}</Callout>}
-      <PublicLinks collection="reports" artifactId={reportId} onError={setError} openable />
+      <PublicLinks collection="report_issues" artifactId={issue.id} onError={setError} openable of={name} about={<>
+        These links open issue {issue.number}, as it was on {formatDate(issue.date)}: later changes to the report don't appear on it. Anyone with a
+        link can view it, no account needed, and can't change it. It shows <SharedData collection="reports" />the analyses it relies
+        on too, as they were then. You can revoke a link at any time, and deleting the issue ends them all.</>} />
     </Modal>
   );
 }
 
 // The share button that opens the dialog — render on detail pages when the
 // artifact is the user's own (not read-only, personal workspace).
-export function ShareButton({ collection, artifactId, name, readOnly, notice, className = "secondary" }) {
+export function ShareButton({ collection, artifactId, name, readOnly, notice, startOpen = false, className = "secondary" }) {
   const { workspace } = useWorkspace();
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useState(startOpen);
   // Only your own personal artifacts are sharable (team artifacts are already
   // shared with the team; read-only means it isn't yours).
   if (readOnly || workspace !== "personal") return null;

@@ -106,7 +106,7 @@ from backend.routers.maintenance.sheet_imports import (
     import_columns, list_import_profiles, save_import_profile, remove_import_profile,
 )
 from backend.routers.maintenance.imports import (
-    list_proposals, decide_proposal, explain_task, task_measurement, import_sheet, export_hierarchy,
+    list_proposals, decide_proposal, explain_task, task_measurement, counter_need, import_sheet, export_hierarchy,
     import_hierarchy, position_classes, class_life_data,
 )
 from backend.routers.maintenance.measurements import (

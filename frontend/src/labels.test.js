@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {
   ALL_STORES, LABEL_SIZES, MAX_LABELS, labelLayout, labelMatches, labelSize, labelsPath, printText, scanAddress, scannedPage, sheetsOf, shelfId, shelfLabels,
-  signInPath, sizeFor, tickedFirst, treeLabels,
+  sizeFor, tickedFirst, treeLabels,
 } from "./labels.js";
 
 const TREE = {
@@ -17,12 +17,6 @@ const TREE = {
 test("a label's address has an id in it and nothing else", () => {
   assert.equal(scanAddress("https://app.example.com/", "0a1b"), "https://app.example.com/a/0a1b");
   assert.equal(shelfId("0123456789abcdef", "fedcba9876543210"), "0123456789ab-fedcba987654");
-});
-
-test("signed out, somebody who scanned one comes back to it; every other page is as it was", () => {
-  assert.equal(signInPath("/a/0a1b"), "/login?next=%2Fa%2F0a1b");
-  assert.equal(signInPath("/a/0a1b/"), "/login?next=%2Fa%2F0a1b%2F");
-  for (const p of ["/maintenance/work-orders", "/a", "/a/", "/a/b/c", "/agent", "", null]) assert.equal(signInPath(p), "/login", String(p));
 });
 
 test("it opens the page of what it's on", () => {

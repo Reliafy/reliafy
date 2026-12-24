@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { allInstant, chainPairs, clearSpot, setInstantRepair, togetherWith, trackSelection } from "./rbdBuilderOps.js";
+import { allInstant, chainPairs, clearSpot, modelsAmong, nextLabel, setInstantRepair, togetherWith, trackSelection } from "./rbdBuilderOps.js";
 
 test("trackSelection: clicks keep their order; a box select has none", () => {
   let s = trackSelection(undefined, ["c3"]);
@@ -92,4 +92,19 @@ test("edit together: the selected blocks, or those with the same model and repai
   const picked = nodes.map((n) => (["b", "c"].includes(n.id) ? { ...n, selected: true } : n));
   assert.deepEqual(togetherWith(picked, "b"), { ids: ["b", "c"], selected: true });
   assert.deepEqual(togetherWith(picked, "a").ids, ["a", "b"]); // not one of those selected
+});
+
+test("edit together: how many different failure models the blocks have", () => {
+  const rate = (value, more = {}) => ({ data: { model: { source: "params", distribution_id: "exponential", params: [{ name: "failure_rate", value }], ...more } } });
+  const nodes = [{ id: "a", ...rate(2e-6) }, { id: "b", ...rate(2e-6, { source: "mean" }) }, { id: "c", ...rate(1e-7) },
+    { id: "d", data: { model: { source: "saved", modelId: "m1", name: "Valve" } } }, { id: "e", data: {} }];
+  assert.equal(modelsAmong(nodes, ["a", "b"]), 1); // the same life, entered two ways
+  assert.equal(modelsAmong(nodes, ["a", "b", "c", "d", "e"]), 4);
+});
+
+test("a second unnamed block gets a number, so the two can be told apart", () => {
+  const nodes = (...labels) => labels.map((label, i) => ({ id: `n${i}`, data: { label } }));
+  assert.equal(nextLabel(nodes("Pump"), "Standby"), "Standby");
+  assert.equal(nextLabel(nodes("Standby", "Pump"), "Standby"), "Standby 2");
+  assert.equal(nextLabel(nodes("Standby", "Standby 2"), "Standby"), "Standby 3");
 });

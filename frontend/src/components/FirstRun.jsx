@@ -8,15 +8,19 @@ import { PasteIcon, RbdIcon, UploadIcon, WaveIcon } from "./icons.jsx";
 import { SAMPLE_MODEL } from "../firstRun.js";
 import { ShowMeHow } from "./Walkthrough.jsx";
 import Card from "./ui/Card.jsx";
+import Reason from "./ui/Reason.jsx";
+import { useViewOnly } from "./ViewOnlyNote.jsx";
 
 // First-run starts (#194). Each start reports one client event (allowlisted in
 // backend/routers/telemetry.py), so first actions can be counted against
-// signups. ``upload`` (#312) is only on Home's "Start here".
+// signups. ``upload`` (#312) is only on Home's "Start here". ``saves``: it starts by saving a dataset,
+// which a team you can only view doesn't take, so it's greyed there with the reason.
 function starts({ sampleModelId }, { upload = false } = {}) {
   const list = [];
   if (upload) {
     list.push({
       key: "upload",
+      saves: true,
       to: "/models/new?mode=data",
       icon: <UploadIcon />,
       title: "Upload a CSV or Excel file",
@@ -27,6 +31,7 @@ function starts({ sampleModelId }, { upload = false } = {}) {
   }
   list.push({
     key: "paste",
+    saves: true,
     to: "/models/new?mode=paste",
     onClick: () => trackEvent("first_run_paste"),
     icon: <PasteIcon />,
@@ -65,6 +70,18 @@ function starts({ sampleModelId }, { upload = false } = {}) {
   return list;
 }
 
+// The other ways in, under the starts: each named, with what you'd bring to it.
+const others = ({ assets }) => [
+  { to: "/models/recurrent/new", name: "Repairable models", what: "Equipment that fails, is repaired and runs again" },
+  ...(assets ? [{ to: "/asset-register", name: "Assets", what: "An equipment list, or a failure to record" }] : []),
+  { to: "/forecasts", name: "Forecasts", what: "A fleet's failures, and the spares to hold" },
+  { to: "/strategy/test-planning", name: "Test planning", what: "How many units to test, and for how long" },
+  { to: "/models/recurrent/new?start=trials", name: "Success or failure trials", what: "A design tried version by version" },
+  { to: "/models/alt/new", name: "Accelerated life", what: "Units tested harder or hotter than in use" },
+  { to: "/models/degradation", name: "Degradation", what: "Readings on their way to a limit" },
+  { to: "/models/joint/new", name: "Condition and life", what: "Readings and failures of the same units" },
+];
+
 function AgentLine() {
   const { mcp } = useAppConfig();
   if (!mcp) {
@@ -91,6 +108,7 @@ function AgentLine() {
 // starts stay, without the first-run line and the agent line.
 export function StartHere({ info, sampleModelId = null }) {
   const { has } = useRoles();
+  const viewOnly = useViewOnly();
   if (info === null) return null;
   const first = !!info;
   const ids = first ? info : { sampleModelId };
@@ -99,7 +117,15 @@ export function StartHere({ info, sampleModelId = null }) {
       <h2 id="first-run-title">Start here</h2>
       {first && <p className="first-run-sub text-muted">Nothing saved yet. Pick one to get going.</p>}
       <div className="first-run-starts">
-        {starts(ids, { upload: true }).map((s) => (
+        {starts(ids, { upload: true }).map((s) => (viewOnly && s.saves ? (
+          <Card size="inner" key={s.key} className="first-run-start is-off">
+            <span className="first-run-ic">{s.icon}</span>
+            <span className="first-run-start-body">
+              <b>{s.title}</b>
+              <Reason>{viewOnly}</Reason>
+            </span>
+          </Card>
+        ) : (
           <Card as={Link} size="inner" key={s.key} className="first-run-start" to={s.to} onClick={s.onClick}>
             <span className="first-run-ic">{s.icon}</span>
             <span className="first-run-start-body">
@@ -108,26 +134,13 @@ export function StartHere({ info, sampleModelId = null }) {
             </span>
             <span className="first-run-cta">{s.cta} →</span>
           </Card>
-        ))}
+        )))}
       </div>
-      <p className="first-run-more text-muted sm">
-        Equipment that fails, is repaired and runs again?{" "}
-        <Link to="/models/recurrent/new">Repairable models</Link> give its MTBF, and whether failures are coming faster or slower.
-      </p>
-      {(has.tree || has.maintenance) && (
-        <p className="first-run-more text-muted sm">
-          An equipment list, or a failure to record? <Link to="/asset-register">Assets</Link> holds the equipment, what's
-          fitted where, and its failure reports.
-        </p>
-      )}
-      <p className="first-run-more text-muted sm">
-        Other models:{" "}
-        <Link to="/models/alt/new">Accelerated life</Link> ·{" "}
-        <Link to="/models/degradation">Degradation</Link> ·{" "}
-        <Link to="/models/joint/new">Condition and life</Link>
-      </p>
-      <p className="first-run-more text-muted sm">Sizing spares? <Link to="/forecasts">Forecasts</Link> gives the failures of a fleet from a life or a supplier's rate, and how many to hold.</p>
-      <p className="first-run-more text-muted sm">Planning a test? <Link to="/strategy/test-planning">Test planning</Link> works out how many units to test, and for how long.</p>
+      <ul className="first-run-others">
+        {others({ assets: has.tree || has.maintenance }).map((o) => (
+          <li key={o.to} className="stack items-start gap-0"><Link to={o.to}>{o.name}</Link><span className="text-muted sm">{o.what}</span></li>
+        ))}
+      </ul>
       {first && (
         <p className="first-run-more text-muted sm">
           Take a tour, on a sample:{" "}
@@ -145,17 +158,24 @@ export function StartHere({ info, sampleModelId = null }) {
 // Home's compact version, once the workspace has work of its own: the same
 // starts as one row of links.
 export function StartHereCompact({ sampleModelId = null }) {
+  const viewOnly = useViewOnly();
   return (
     <Card as="section" size="inner" pad="sm" className="first-run first-run-lite start-compact" aria-label="Start something new">
       <div className="cluster">
         <span className="first-run-lite-label">Start something new</span>
-        {starts({ sampleModelId }, { upload: true }).map((s) => (
+        {starts({ sampleModelId }, { upload: true }).map((s) => (viewOnly && s.saves ? (
+          <span key={s.key} role="link" aria-disabled="true" aria-describedby="start-view-only" className="first-run-chip is-off">
+            {s.icon}
+            {s.short || s.title}
+          </span>
+        ) : (
           <Link key={s.key} className="first-run-chip" to={s.to} onClick={s.onClick}>
             {s.icon}
             {s.short || s.title}
           </Link>
-        ))}
+        )))}
       </div>
+      {viewOnly && <Reason id="start-view-only" under>{viewOnly} A file or pasted times can&rsquo;t be added here.</Reason>}
     </Card>
   );
 }

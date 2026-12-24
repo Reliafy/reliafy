@@ -14,7 +14,9 @@ for (const width of [1440, 400]) {
     await page.getByText("Upload a file", { exact: true }).first().click();
     await page.locator('input[type="file"]').first().setInputFiles(DATED);
     const dialog = page.getByRole("dialog");
-    await dialog.getByRole("combobox", { name: /^Time .* \(x\)$/ }).click({ timeout: 20_000 });
+    // The columns wait behind a link while the days are still to be added.
+    await dialog.getByRole("button", { name: "Or pick the columns yourself" }).click({ timeout: 20_000 });
+    await dialog.getByRole("combobox", { name: /^Time .* \(x\)$/ }).click();
     await page.getByRole("option", { name: "Failure date" }).click();
     // Beside the column, whole, and scrolled to; the footer names it before asking for the next column.
     const note = dialog.locator(".xcn-issue", { hasText: "holds dates" });
@@ -56,6 +58,7 @@ for (const width of [1440, 400]) {
     const name = `Dated ${width} ${Date.now()}`;
     await dialog.getByLabel("Dataset name").fill(name);
     await dialog.getByRole("button", { name: "Create dataset" }).click();
+    await expect(dialog).toHaveCount(0, { timeout: 20_000 }); // saved: the form says the same reading before it is
     // The reading it leaves is a repairable one: one item, its days, the record's end.
     await expect(page.getByText("Record ends at = 365 days")).toBeVisible({ timeout: 20_000 });
     await expectHealthy(page, problems, { label: `days from dates at ${width}` });
@@ -111,13 +114,13 @@ test("days since the one before: the life fit says they're all one machine, and 
     + ["2024-02-26", "2024-07-20", "2024-08-21", "2024-11-14", "2024-11-15", "2025-01-30"].map((d) => `K-101,${d}`).join("\n")));
   const dialog = page.getByRole("dialog");
   const days = panel(dialog);
-  await days.getByRole("combobox", { name: "Counted from" }).click({ timeout: 20_000 });
-  await page.getByRole("option", { name: "The failure before it, for the same Item" }).click();
-  await days.getByRole("button", { name: "Add the days" }).click();
-  await expect(dialog.getByText("1 row with nothing to count from is left out.")).toBeVisible({ timeout: 20_000 });
+  // One date column and one machine down the file: counted from the failure before it, with nothing to set.
+  await expect(days.getByRole("combobox", { name: "Counted from" })).toContainText("The failure before it, for the same Item", { timeout: 20_000 });
+  await expect(days.getByText("The first failure has nothing before it, so it's left out.")).toBeVisible();
   const name = `Gaps ${Date.now()}`;
   await dialog.getByLabel("Dataset name").fill(name);
-  await dialog.getByRole("button", { name: "Create dataset" }).click();
+  // The form's own button adds them on the way.
+  await dialog.getByRole("button", { name: "Add the days and create" }).click();
   const note = page.getByText("All 5 rows are K-101");
   await expect(note).toBeVisible({ timeout: 20_000 });
   // The note stays on the result, and its button carries the data across (leaving a fit asks first
@@ -127,8 +130,15 @@ test("days since the one before: the life fit says they're all one machine, and 
   await expect(note).toBeVisible();
   await page.getByRole("button", { name: "Fit a repairable model" }).click();
   await expect(page).toHaveURL(/\/models\/recurrent\/new\?dataset=/);
-  await page.getByRole("button", { name: "Sum the gaps" }).click();
+  // The app made that column, so it adds the days up without asking, and says so.
   await expect(page.getByText("Days since the failure before summed").first()).toBeVisible({ timeout: 20_000 });
+  await expect(page.getByText(/^The times between failures were added up/)).toBeVisible();
+  await expect(page.getByText(/^Counted from: \d{1,2} \w{3} \d{4}, the first failure, which is day 0\. The 5 failures after it/)).toBeVisible();
+  await expect(page.getByRole("button", { name: "Sum the gaps" })).toHaveCount(0);
+  // One machine: no systems to choose between, and the usual model is a line to open.
+  await expect(page.getByRole("radiogroup", { name: "Which systems" })).toHaveCount(0);
+  await expect(page.getByRole("radiogroup", { name: "Kind of model" })).toHaveCount(0);
+  await expect(page.getByRole("button", { name: /^How it's modelled/ })).toBeVisible();
   // The dates run beside the days, so the end of the record can be given as a date.
   await page.getByLabel("Or the date it ended").fill("31 Mar 2025");
   await page.keyboard.press("Tab");
@@ -142,7 +152,10 @@ test("days since the one before: the life fit says they're all one machine, and 
   await expect(page).toHaveURL(/\/models\/recurrent\/new/);
   await expectHealthy(page, problems, { label: "one machine's gaps" });
   const sets = await (await request.get("/api/datasets")).json();
-  for (const d of (sets.datasets || sets).filter((x) => x.name.startsWith(name))) await request.delete(`/api/datasets/${d.id}`);
+  // Once: the file's dataset and the one with its gaps added up.
+  const made = (sets.datasets || sets).filter((x) => x.name.startsWith(name));
+  expect(made.map((d) => d.name).sort()).toEqual([name, `${name} (gaps summed)`]);
+  for (const d of made) await request.delete(`/api/datasets/${d.id}`);
 });
 
 test("three columns to read: the item is in the open, and what a date list doesn't need stays folded", async ({ page, problems }) => {
@@ -150,7 +163,8 @@ test("three columns to read: the item is in the open, and what a date list doesn
   await page.getByText("Upload a file", { exact: true }).first().click();
   await page.locator('input[type="file"]').first().setInputFiles(DATED);
   const dialog = page.getByRole("dialog");
-  await expect(dialog.getByRole("combobox", { name: /\(i\)$/ })).toBeVisible({ timeout: 20_000 });
+  await dialog.getByRole("button", { name: "Or pick the columns yourself" }).click({ timeout: 20_000 });
+  await expect(dialog.getByRole("combobox", { name: /\(i\)$/ })).toBeVisible();
   await expect(dialog.getByRole("button", { name: /^More columns/ })).toHaveAttribute("aria-expanded", "false");
   await expect(dialog.getByRole("button", { name: /^Or (a range|each row)/ })).toHaveAttribute("aria-expanded", "false");
   await expectHealthy(page, problems, { label: "three columns" });
@@ -234,6 +248,7 @@ test("the condition and life page's upload dialog says it too, and under the lim
   await open(page, "/models/joint/new");
   await page.getByRole("button", { name: "Upload or paste a new dataset…" }).click();
   await expect(page.getByRole("dialog").locator(".pro-prompt", { hasText: LIMIT })).toBeVisible();
+  await expect(page.getByRole("dialog").getByRole("textbox")).toHaveCount(0); // no form that can't be sent
   await page.unrouteAll({ behavior: "wait" });
   await freePlan(page, 2);
   await uploadStep(page, FITS[0]);
@@ -256,11 +271,56 @@ test("a new model and a new diagram say up front that they can't be saved at the
   await open(page, "/systems/b");
   await expect(page.locator(".pro-prompt")).toContainText("limit of 1 RBD, so a new one can't be saved");
   await page.getByRole("button", { name: /^Save/ }).first().click();
-  const dialog = page.getByRole("dialog");
-  await dialog.getByRole("textbox").fill("Skid");
-  await expect(dialog.getByRole("button", { name: "Save RBD" })).toBeDisabled();
-  await expect(dialog).toContainText("The Free plan keeps 1 RBD, and you have 1");
+  // The ways on, not a form that can't be sent.
+  const dialog = page.getByRole("dialog", { name: "Save RBD" });
+  await expect(dialog.locator(".pro-prompt")).toContainText("limit of 1 RBD, so a new one can't be saved");
+  await expect(dialog.getByRole("textbox")).toHaveCount(0);
+  await expect(dialog.getByRole("link", { name: "Open your RBDs to delete one" })).toHaveAttribute("href", "/systems/rbds");
+  await expect(dialog.getByRole("button", { name: "Download picture" })).toBeVisible();
+  await dialog.getByRole("button", { name: "Keep working" }).click();
+  await expect(dialog).toHaveCount(0);
   await expectHealthy(page, problems, { label: "a new diagram at the limit" });
+});
+
+// The same words in the same place, with the way to the plans, whichever dialog takes the last place.
+test("the save that takes the Free plan's last place says so first in its dialog", async ({ page, problems }) => {
+  await page.route("**/api/config", async (route) => {
+    const res = await route.fetch();
+    await route.fulfill({ response: res, json: { ...(await res.json()), billing: true } });
+  });
+  const caps = { datasets: 3, rbds: 1, fault_trees: 1, fleets: 1 };
+  await page.route("**/api/billing", (route) => route.fulfill({ json: {
+    billing_enabled: true, admin: false, plan: "free", plan_caps: caps, caps, usage: { datasets: 2, rbds: 0, fault_trees: 0, fleets: 0 },
+  } }));
+  for (const [path, button, name, words] of [
+    ["/systems/b", /^Save/, "Save RBD", "The Free plan keeps 1 RBD"],
+    ["/systems/fault-trees/new", "Save", "Save fault tree", "The Free plan keeps 1 fault tree"],
+    ["/forecasts", "New forecast", "New fleet forecast", "The Free plan keeps 1 fleet forecast"],
+    ["/data", "New dataset", "New dataset", "the last of the 3 datasets the Free plan keeps"],
+  ]) {
+    await open(page, path);
+    await page.getByRole("button", { name: button }).first().click();
+    const dialog = page.getByRole("dialog", { name });
+    const note = dialog.locator(".modal-body .pro-prompt");
+    await expect(note, name).toContainText(words);
+    await expect(note.getByRole("link", { name: "See what Pro adds" }), name).toBeVisible();
+    await expect(dialog.getByRole("button", { name: "Close", exact: true }), name).toBeVisible();
+    await page.keyboard.press("Escape");
+    await expect(dialog, name).toHaveCount(0);
+  }
+  await expectHealthy(page, problems, { label: "the last place" });
+});
+
+test("a run that isn't there says how long runs are kept, and Try again isn't offered", async ({ page }) => {
+  const retention = { days: 7, plan: "free", free_days: 7, pro_days: 90,
+    text: "Runs are kept for 7 days on the free plan. Pro keeps them for 90 days." };
+  await page.route("**/api/rbd-runs?*", (route) => route.fulfill({ json: { runs: [], more: false, kept_days: 7, retention } }));
+  await open(page, "/systems/runs/gone-123");
+  await expect(page.getByText("This run isn't there any more, or isn't yours.")).toBeVisible();
+  await expect(page.locator(".pro-prompt")).toContainText(retention.text);
+  await expect(page.locator(".pro-prompt").getByRole("link", { name: "See what Pro adds" })).toHaveAttribute("href", "/billing");
+  await expect(page.getByRole("link", { name: "See all simulation runs" })).toHaveAttribute("href", "/systems/runs");
+  await expect(page.getByRole("button", { name: "Try again" })).toHaveCount(0);
 });
 
 // Asked for less at once: the time, its unit and how each row ended; a count or an inspection range
@@ -476,14 +536,14 @@ test("a supplier column leads from the fit to a comparison, kept on coming back 
   const card = page.locator(".cg-card");
   await expect(card.getByText("Log-rank p-value")).toBeVisible({ timeout: 30_000 });
   // A shorter window, compared: that's the comparison to come back to.
-  await card.getByLabel("Window").fill("30");
+  await card.getByLabel("Compare up to").fill("30");
   await card.getByRole("button", { name: "Compare again" }).click();
   await expect(card.getByText(/Failed by 30 months, B/).first()).toBeVisible({ timeout: 30_000 });
   await page.getByRole("link", { name: "Reports" }).first().click();
   await expect(page).toHaveURL(/\/reports/);
   await page.goBack();
   await expect(card.getByText(/Failed by 30 months, B/).first()).toBeVisible({ timeout: 30_000 });
-  await expect(card.getByLabel("Window")).toHaveValue("30");
+  await expect(card.getByLabel("Compare up to")).toHaveValue("30");
   await page.getByRole("button", { name: "More actions" }).first().click();
   await page.locator(".ovm-item", { hasText: "Share" }).first().click();
   await expect(page.getByRole("dialog")).toContainText("The comparison isn't included");
@@ -519,7 +579,7 @@ test("comparing groups counts each unit from the age it was first watched, and s
   await expect(line).toContainText("with “count” units a row, each watched from “entry_age_days”", { timeout: 30_000 });
   // A model's drives run side by side: the column is their group, not one unit's stretches of life.
   await expect(card.getByText("has several rows here")).toHaveCount(0);
-  await expect(card.getByRole("columnheader", { name: "Failures a year (90% CI)" })).toBeVisible();
+  await expect(card.getByRole("rowheader", { name: /^Failures a year\s*\(90% CI\)$/ })).toBeVisible();
   const before = await card.getByTestId("cg-weibull").innerText();
   await card.getByRole("combobox", { name: "Observed from" }).click();
   await page.getByRole("option", { name: "— all from new —" }).click();
@@ -548,7 +608,8 @@ test("groups whose failures were found at inspections are compared by the window
   const card = page.locator(".cg-card");
   await expect(card.getByText("Read as 72 found failed between “km_last_clear” and “km_found_cracked”, 8 still running.")).toBeVisible({ timeout: 30_000 });
   await expect(card.getByText("Log-rank p-value")).toBeVisible();
-  await expect(card.getByRole("columnheader", { name: /Average life/ })).toHaveCount(0);
+  await expect(card.getByRole("rowheader", { name: /^Failed by/ }).first()).toBeVisible();
+  await expect(card.getByRole("rowheader", { name: /Average life/ })).toHaveCount(0);
   await expectHealthy(page, problems, { label: "compare inspections", chart: true });
   // By the found age alone, the boxes still running have none: the answer says how many it left out.
   await card.getByRole("combobox", { name: "Found failed by" }).click();
@@ -573,6 +634,7 @@ test("install and replaced years become ages, and a blank one is still running",
   const ages = dialog.getByRole("region", { name: "Get the ages from the years" });
   await expect(ages.getByText("2 rows have no replaced_year: read as still running in this year.")).toBeVisible({ timeout: 20_000 });
   // No year is taken for an age: the time waits to be picked.
+  await dialog.getByRole("button", { name: "Or pick the columns yourself" }).click();
   await expect(dialog.getByRole("combobox", { name: /^Time .* \(x\)$/ })).toContainText("pick a column");
   await ages.getByLabel("Still running in").fill("2026");
   await ages.getByRole("button", { name: "Add the ages" }).click();

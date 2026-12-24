@@ -2,7 +2,7 @@ import { Suspense, lazy, useEffect, useRef, useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import { getClassForecasts, getPositionClasses } from "../api.js";
 import { useRoles } from "../RolesProvider.jsx";
-import { formatCount, formatExpected } from "../format.js";
+import { formatExpected } from "../format.js";
 import { EXPLORER_PARTS_CLASSES_TABS, tabPlace } from "../explorerTabs.js";
 import { classesPath } from "../redirects.js";
 import Loading from "./ui/Loading.jsx";
@@ -12,7 +12,7 @@ import { RowActions } from "./LibRows.jsx";
 import "./ClassForecastList.css";
 import EmptyState from "./ui/EmptyState.jsx";
 import { familyName } from "../libraryModels.js";
-import Panel from "./Panel.jsx";
+import ClassOwnLives from "./ClassOwnLives.jsx";
 // The class's whole forecast (the class page's own card), read only when a row is opened.
 const ForecastCard = lazy(() => import("../views/MaintenanceLists.jsx").then((mod) => ({ default: mod.ForecastCard })));
 
@@ -117,7 +117,7 @@ export default function ClassForecastList() {
                     </td>
                     <td className="lib-n lib-opt">{c.positions}</td>
                     <td className="lib-n">{c.model ? cell(c.class_key || c.position_class)
-                      : <span className="text-muted sm">On its positions, not the class</span>}</td>
+                      : <span className="text-muted sm">Forecast by position: open it</span>}</td>
                     <td className="text-muted sm lib-opt">{c.model ? familyName(c.model.distribution) || "—" : c.own_lives.lives[0].name || "—"}</td>
                     <RowActions name={c.position_class}
                                 onOpen={() => setOpen(c.class_key || c.position_class)}
@@ -137,37 +137,14 @@ export default function ClassForecastList() {
               Close {opened?.position_class || open}
             </button>
           </div>
-          {opened && !opened.model ? <OwnLives cls={opened} /> : (
+          {opened && !opened.model ? <ClassOwnLives cls={opened} /> : (
             <Suspense fallback={<Loading card />}>
-              <ForecastCard key={open} name={open} label={opened?.position_class || open} />
+              <ForecastCard key={open} name={open} label={opened?.position_class || open}
+                            refused={<p>With an MTBF or a data-sheet life, the <Link to="/forecasts/spares">Spares forecast</Link> works out its failures and how many to hold.</p>} />
             </Suspense>
           )}
         </div>
       )}
     </Section>
-  );
-}
-
-// A class with no model fitted to its pooled history, whose positions each carry a saved life: which, on how
-// many, and the way to their forecast (failures and spares), from the asset that holds them.
-function OwnLives({ cls }) {
-  const { positions, lives, from, root } = cls.own_lives;
-  const q = from ? `?from=position:${from.id}${root ? `&root=${root.id}` : ""}` : "";
-  return (
-    <Panel.Section title={`${cls.position_class}: life models on its positions`} headingLevel={2} page>
-      <ul className="m-0">
-        {lives.slice(0, 6).map((l) => (
-          <li key={l.model_id}><Link to={`/models/${l.model_id}`}>{l.name || "A saved model"}</Link>: {formatCount(l.positions)} of {formatCount(cls.positions)} positions</li>
-        ))}
-        {lives.length > 6 && <li className="text-muted sm">and {formatCount(lives.length - 6)} more models</li>}
-      </ul>
-      {from ? (
-        <p className="mt-2 mb-0">
-          Forecast for {from.name} and everything in it: <Link to={`/forecasts/spares${q}`}>Failures and spares</Link>{" · "}
-          <Link to={`/forecasts/hours${q}`}>Hours</Link>{" · "}<Link to={`/forecasts/costs${q}`}>Costs</Link>
-        </p>
-      ) : <p className="mt-2 mb-0">Its {formatCount(positions)} positions sit under no one asset: open Forecast on each asset for its failures and spares.</p>}
-      <p className="text-muted sm mt-2 mb-0">No model is fitted to the class&apos;s own pooled history, so there is no forecast for the class as one.</p>
-    </Panel.Section>
   );
 }

@@ -8,7 +8,7 @@ import { unitInText } from "./components/unitText.js";
 // again (an RBD block's Two failure modes ticked, then unticked) keeps the tab the user chose
 // (NET-J04: it used to fall back to Mean, so a failure rate typed next was taken as an MTBF).
 export function pickerStartSource({ value = null, initialSource = null, oneShot = false, wear = false, joint = null,
-  initialSavedId = "", preferSaved = false, meanEntry = null } = {}) {
+  initialSavedId = "", preferSaved = false, meanEntry = null, rateFirst = false } = {}) {
   if (initialSource) return initialSource;
   value = typedModel(value);
   const hasParams = value?.source === "params" && (value.params || []).length > 0;
@@ -19,8 +19,9 @@ export function pickerStartSource({ value = null, initialSource = null, oneShot 
   // An exponential where Mean is offered reopens as its mean (MTBF or MTTR), the form it was most
   // likely typed in (NET-J07: a repair saved as MTTR 240 reopened as "Failure rate λ", so 72 typed
   // next was saved as a rate, MTTR 0.0139 h).
-  if (hasParams && meanEntry && exponentialMean(value) != null) return "mean";
-  return hasParams || !meanEntry ? "params" : "mean";
+  // ``rateFirst``: a safety function's block, whose constant rate (λDU) is what a certificate gives.
+  if (hasParams && meanEntry && !rateFirst && exponentialMean(value) != null) return "mean";
+  return hasParams || !meanEntry || rateFirst ? "params" : "mean";
 }
 
 // A model written by a script or another tool may hold a distribution and its parameters without
@@ -34,14 +35,22 @@ export function typedModel(value) {
 // A block with no model yet starts on the form the diagram's last filled block used: a diagram of
 // one-shot chances asked for the same choice again on every block. null where no other
 // block says. ``nodes``: the diagram's, ``id``: the block being filled.
-export function sourceLikeOthers(nodes, id, meanEntry = null) {
+export function sourceLikeOthers(nodes, id, meanEntry = null, rateFirst = false) {
   const block = (nodes || []).find((n) => n.id === id);
   if (!block || block.data?.model) return null;
   const last = (nodes || []).filter((n) => n.id !== id && n.type === block.type && n.data?.model && !n.data?.repeat_of).at(-1);
   const model = last?.data.model;
   if (!model || !["params", "saved"].includes(model.source)) return null;
   if (model.kind && !["distribution", "per_demand"].includes(model.kind)) return null;
-  return pickerStartSource({ value: model, oneShot: true, meanEntry });
+  return pickerStartSource({ value: model, oneShot: true, meanEntry, rateFirst });
+}
+
+// A block given another life keeps the note of where the last one's figures came from until it's changed: said beside
+// the note, so a datasheet isn't named as the source of a rate from the field. null when nothing needs checking.
+export function staleSource({ source, before, model, wasModel }) {
+  const life = (m) => (m ? JSON.stringify([m.source, m.modelId, m.distribution_id, (m.params || []).map((p) => [p.name, Number(p.value)])]) : null);
+  if (!String(source || "").trim() || source !== before || !model || !wasModel || life(model) === life(typedModel(wasModel))) return null;
+  return "This was given for the life the block had before: change it if the new one came from somewhere else.";
 }
 
 // The mean (1/λ) of a typed exponential model, else null.
@@ -98,6 +107,20 @@ export function readEntry(text, unit = "", kind = null) {
   return rate > 0 ? { value: 1 / rate, note: `${t} = a mean life of ${formatNumber(1 / rate, { sig: 5 })} ${u}` } : null;
 }
 
+// The unit a figure's own words carry, for a form whose unit box is still empty: "40 per million hours" and
+// "412 FIT" are in hours, "0.002 per cycle" in cycles, a mean of "12 years" in years. null for a bare number,
+// or words that name none of these (half a word while it's typed).
+const WORDED_UNITS = { hour: "Hours", day: "Days", week: "Weeks", month: "Months", year: "Years", cycle: "Cycles", start: "Starts",
+  landing: "Landings", kilometre: "Kilometres", km: "Kilometres", mile: "Miles", operation: "Operations", round: "Rounds" };
+export function unitFromWords(text, kind = "rate") {
+  const m = /^[\d.,]*\d(?:e[+-]?\d+)? ?([a-z/][a-z\d ^/]*)\.?$/i.exec(String(text ?? "").trim());
+  if (!m) return null;
+  const words = m[1].toLowerCase().replace(/\s+/g, " ").trim();
+  if (MILLION.test(words) || BILLION.test(words)) return "Hours";
+  const named = PER.exec(words)?.[1] || (kind === "rate" ? null : words);
+  return (named && WORDED_UNITS[singular(named)]) || null;
+}
+
 // A lognormal's log-mean box from a median typed (24, or "1 day"), "" while it isn't one; and the
 // median a log-mean gives, as the box shows it.
 export function logMeanOf(median, unit = "") {
@@ -109,9 +132,9 @@ export const medianOf = (mu) => (mu == null || !Number.isFinite(mu) ? "" : Strin
 // Why a typed number box isn't a number, else null (blank is "not given yet", not an error).
 export function numberEntryError(text, unit = "", kind = null) {
   if (!String(text ?? "").trim() || readEntry(text, unit, kind)) return null;
-  if (!kind || !calendarUnit(unit)) return "Type a number only (like 105120 or 1.2e5), in the unit shown.";
-  return kind === "rate" ? "Type a number (like 0.000035), or one with its unit (like 35 per million hours)."
-    : "Type a number (like 105120), or one with its unit (like 12 years).";
+  if (!kind || !calendarUnit(unit)) return "Type a number only (like 26500 or 2.65e4), in the unit shown.";
+  return kind === "rate" ? "Type a number (like 0.000085), or one with its unit (like 85 per million hours)."
+    : "Type a number (like 26500), or one with its unit (like 11 years).";
 }
 
 // What a half-typed distribution still needs, in its boxes' own words ("Spread σ (log-std)"), or null

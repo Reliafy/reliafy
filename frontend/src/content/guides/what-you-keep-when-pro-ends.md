@@ -18,6 +18,8 @@ account is on Free again, with everything still in it.
   however many there are. You can open them, change them, download them and
   share them.
 - **Links you've shared.** They keep working, and show your later changes.
+- **Issues of your reports.** Each still opens as it was, and its links still work.
+  You can delete them; a team's, once it has Pro again.
 - **Simulation runs made on Pro.** Each is kept for the time it was made with
   (90 days). Its page says **Kept until**, with the date.
 - **Your libraries.** You can read them and copy from them, make them private or
@@ -36,10 +38,12 @@ account is on Free again, with everything still in it.
 - **API tokens.** They stop working but aren't deleted: the same tokens work
   again with Pro.
 - **Adding to or sharing your libraries.**
+- **Issuing a report** (a numbered, dated copy that doesn't change).
 
 ## Before you cancel
 
-1. Open each team you own and check that nobody needs to edit it.
+1. Open each team you own and check that nobody needs to edit it. If somebody
+   does, [make a member who has Pro its owner](/guides/work-as-a-team#hand-a-team-to-someone-else).
 2. Stop any script that uses an API token, or move it.
 3. Download the runs you want for longer: on a run's page, open the **⋯** menu
    and choose **Download CSV** or **Download JSON**.

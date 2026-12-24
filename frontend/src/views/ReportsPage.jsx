@@ -1,6 +1,6 @@
 import { lazy, Suspense, useCallback, useEffect, useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
-import { listAllPublicLinks, listReportItems, listReports, listStrategyAnalyses } from "../api.js";
+import { listAllPublicLinks, listReportItems, listReports, listStrategyAnalyses, viewReportIssue } from "../api.js";
 import { formatDate } from "../dates.js";
 import { relativeTime } from "../instrument.js";
 import { itemPath } from "../navigation.js";
@@ -8,15 +8,19 @@ import Chip from "../components/ui/Chip.jsx";
 import { SectionHeader, SectionToolbar, countText } from "../components/SectionPage.jsx";
 import { matches } from "../components/ListSearch.jsx";
 import LoadFailed from "../components/LoadFailed.jsx";
-import { PlusIcon, RowActions, RowLink, SampleGroups, itemName, rowOpen } from "../components/LibRows.jsx";
+import { PlusIcon, RowActions, RowLink, RowMore, SampleGroups, itemName, rowOpen } from "../components/LibRows.jsx";
 import { useWorkspace } from "../WorkspaceProvider.jsx";
 import Button from "../components/ui/Button.jsx";
 import SegmentedControl from "../components/ui/SegmentedControl.jsx";
 import { parseAdd, reportHref } from "../reportComposer.js";
+import { lastEditedText } from "../rbdSaveState.js";
 import Loading from "../components/ui/Loading.jsx";
 import Section from "../components/ui/Section.jsx";
 import EmptyState from "../components/ui/EmptyState.jsx";
-import { ReportShareDialog } from "../components/ShareDialog.jsx";
+import ReportShareDialog from "../components/ReportShare.jsx";
+import { IssueShareDialog } from "../components/ShareDialog.jsx";
+import ReportIssues, { IssueButton, useDeleteIssue, useReportIssues } from "../components/ReportIssues.jsx";
+import { deleteBlocked, issuedText, issueLine, issueName, searchReport } from "../reportIssues.js";
 import { ANALYSIS_KINDS } from "../analysisKinds.js";
 
 const ReportComposer = lazy(() => import("../components/ReportComposer.jsx"));
@@ -37,7 +41,8 @@ const LINK_KIND = {
   strategy_analyses: "Strategy analysis",
   fleets: "Failure forecast",
   datasets: "Dataset",
-  reports: "Report",
+  reports: "Report (live)",
+  report_issues: "Issue of a report",
 };
 
 const plural = (n, one, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
@@ -71,7 +76,9 @@ function YourReports({ rows, error, onRetry, onNew, onShare, team }) {
                   action={<button type="button" onClick={onNew}><PlusIcon /> New report</button>} help={HELP} />
     );
   }
-  const shown = rows.filter((r) => matches(query, r.title, r.author, r.id));
+  const found = new Map(rows.map((r) => [r.id, searchReport(r, (...text) => matches(query, ...text))]));
+  const shown = rows.filter((r) => found.get(r.id).shown);
+  const issued = rows.some((r) => r.issues);
   return (
     <>
       <SectionToolbar count={countText(shown.length, rows.length, ["report", "reports"])}
@@ -82,6 +89,7 @@ function YourReports({ rows, error, onRetry, onNew, onShare, team }) {
             <tr>
               <th style={{ width: "44%" }}>Report</th>
               <th>Holds</th>
+              {issued && <th>Last issue</th>}
               <th className="lib-opt">Saved</th>
               <th><span className="sr-only">Actions</span></th>
             </tr>
@@ -92,8 +100,10 @@ function YourReports({ rows, error, onRetry, onNew, onShare, team }) {
                 <td>
                   <RowLink to={pathOf(r)}>{r.title || "Untitled report"}</RowLink>
                   {r.author && <div className="text-muted sm">{r.author}</div>}
+                  {found.get(r.id).by && <div className="text-muted sm">{found.get(r.id).by}</div>}
                 </td>
                 <td className="text-muted sm">{plural((r.sections || []).length, "item")}</td>
+                {issued && <td className="text-muted sm">{r.issues && issueLine(r.issues)}</td>}
                 <td className="text-muted sm lib-opt">{relativeTime(r.updated_at || r.created_at)}</td>
                 <RowActions item={r} name={r.title || "Untitled report"} to={pathOf(r)}
                             actions={r.read_only ? [] : [
@@ -179,9 +189,12 @@ function SharedLinks({ reports, inTeam }) {
       setNames(out);
     }).catch(() => {});
   }, [attempt]);
-  const nameOf = (l) => (l.collection === "reports"
-    ? (reports || []).find((r) => r.id === l.artifact_id)?.title || "Untitled report"
-    : names[`${l.collection}:${l.artifact_id}`] || "Untitled");
+  const nameOf = (l) => {
+    if (l.issue) return `${l.issue.title || "Untitled report"}, issue ${l.issue.number}`;
+    return l.collection === "reports"
+      ? (reports || []).find((r) => r.id === l.artifact_id)?.title || "Untitled report"
+      : names[`${l.collection}:${l.artifact_id}`] || "Untitled";
+  };
   return (
     <ReportsSection title="Shared links">
       {error ? <LoadFailed what="Couldn't load your shared links." error={error} onRetry={() => setAttempt((n) => n + 1)} />
@@ -207,7 +220,7 @@ function SharedLinks({ reports, inTeam }) {
             </thead>
             <tbody>
               {links.map((l) => {
-                const inApp = itemPath(l.collection, l.artifact_id);
+                const inApp = l.issue ? reportHref({ open: l.issue.report_id, issue: l.artifact_id }) : itemPath(l.collection, l.artifact_id);
                 return (
                   <tr key={l.token} className={inApp ? "is-clickable" : undefined} onClick={inApp ? rowOpen(navigate, inApp) : undefined}>
                     <td>
@@ -237,10 +250,56 @@ function SharedLinks({ reports, inTeam }) {
   );
 }
 
+// The bar over a report or an issue of one: the way back, its name, what can be done with it, and a line about it.
+function ReportBar({ back, backTo, onBack, title, chip = null, actions, line = null }) {
+  return (
+    <div className="rc-bar">
+      <Link to={backTo} onClick={(e) => { e.preventDefault(); onBack(); }}>‹ {back}</Link>
+      <h2 className="rc-bar-title">{title}{chip && <> <Chip>{chip}</Chip></>}</h2>
+      {actions && <div className="cluster">{actions}</div>}
+      {line && <p className="rc-bar-saved text-muted sm">{line}</p>}
+    </div>
+  );
+}
+
+// An issue as it was the day it was made, read (and printed) in the app.
+function IssuePage({ reportId, issueId, canShare, onBack, onChanged }) {
+  const [page, setPage] = useState(null); // once it's in
+  const [sharing, setSharing] = useState(false);
+  const askDelete = useDeleteIssue(reportId);
+  const load = useCallback(() => viewReportIssue(reportId, issueId), [reportId, issueId]);
+  const issue = page && { id: issueId, title: page.name, ...page.issue };
+  const onDelete = async () => {
+    if (!(await askDelete(issue))) return;
+    onChanged();
+    onBack();
+  };
+  return (
+    <div className="rc-page">
+      <ReportBar back="Back to the report" backTo={reportHref({ open: reportId })} onBack={onBack}
+                 title={issue ? issue.title : "Issue"} chip={issue && issueName(issue)}
+                 actions={issue && (
+                   <>
+                     {canShare && <Button variant="secondary" size="sm" onClick={() => setSharing(true)}>Share</Button>}
+                     <Button variant="secondary" size="sm" onClick={() => window.print()}>Print</Button>
+                     <RowMore name={`issue ${issue.number}`} deleteLabel="Delete…" onDelete={onDelete}
+                              deleteReason={deleteBlocked(page.delete_blocked)} />
+                   </>
+                 )}
+                 line={issue && issuedText(issue.date, page.by)} />
+      <Suspense fallback={<Loading card />}>
+        <ReportPreview load={load} onLoaded={setPage} />
+      </Suspense>
+      {sharing && issue && <IssueShareDialog issue={issue} onClose={() => setSharing(false)} />}
+    </div>
+  );
+}
+
 // One report, in the page (not a dialog): View reads it as its readers will
 // (and prints it); Edit is the composer. ``?open=<id>`` views it (an RCM
 // decision's evidence links here), ``&edit=1`` edits it, ``?new=1`` (with
-// ``&add=<collection>:<id>`` from an item's Share) starts a new one.
+// ``&add=<collection>:<id>`` from an item's Share) starts a new one. Its issues are listed above it, and
+// ``&issue=<id>`` opens one as it was (ReportIssues.jsx).
 function OneReport({ reports, openId, editing, add, inTeam, onBack, onChanged }) {
   const navigate = useNavigate();
   const report = openId ? (reports || []).find((r) => r.id === openId) : null;
@@ -248,29 +307,38 @@ function OneReport({ reports, openId, editing, add, inTeam, onBack, onChanged })
   const go = (href) => navigate(href, { replace: true });
   const [sharing, setSharing] = useState(false);
   const [unsaved, setUnsaved] = useState(false);
+  const issues = useReportIssues(editing ? null : openId);
+  const [pro, setPro] = useState(false); // Issue… pressed without Pro: what it adds, on the page
+  const [made, setMade] = useState(null); // the issue just made
   return (
     <div className="rc-page">
-      <div className="rc-bar">
-        <Link to="/reports" onClick={(e) => { e.preventDefault(); onBack(); }}>‹ All reports</Link>
-        <h2 className="rc-bar-title">{title}</h2>
-        {openId && (
-          <div className="cluster">
-            <SegmentedControl
-              label="Read or change the report"
-              value={editing ? "edit" : "view"}
-              onChange={(v) => go(reportHref({ open: openId, edit: v === "edit" }))}
-              options={[
-                { value: "view", label: "View" },
-                { value: "edit", label: report?.read_only ? "Details" : "Edit" },
-              ]}
-            />
-            {report && !report.read_only && !inTeam && (
-              <Button variant="secondary" size="sm" onClick={() => setSharing(true)}>Share</Button>
-            )}
-            {!editing && <button type="button" className="secondary sm" onClick={() => window.print()}>Print</button>}
-          </div>
-        )}
-      </div>
+      <ReportBar back="All reports" backTo="/reports" onBack={onBack} title={title}
+                 actions={openId && (
+                   <>
+                     <SegmentedControl
+                       label="Read or change the report"
+                       value={editing ? "edit" : "view"}
+                       onChange={(v) => go(reportHref({ open: openId, edit: v === "edit" }))}
+                       options={[
+                         { value: "view", label: "View" },
+                         { value: "edit", label: report?.read_only ? "Details" : "Edit" },
+                       ]}
+                     />
+                     {report && !report.read_only && !inTeam && (
+                       <Button variant="secondary" size="sm" onClick={() => setSharing(true)}>Share</Button>
+                     )}
+                     {!editing && (
+                       <IssueButton reportId={openId} issues={issues} onPro={() => setPro(true)}
+                                    onIssued={(issue) => { setMade(issue); issues.reload(); onChanged(); }} />
+                     )}
+                     {!editing && <button type="button" className="secondary sm" onClick={() => window.print()}>Print</button>}
+                   </>
+                 )}
+                 line={report && lastEditedText(report.updated_at, report.updated_by, "Report last edited")} />
+      {openId && !editing && (
+        <ReportIssues reportId={openId} issues={issues} expected={report?.issues?.count} canShare={!inTeam} pro={pro}
+                      made={made} onMadeClosed={() => setMade(null)} onChanged={onChanged} />
+      )}
       <Suspense fallback={<Loading card />}>
         {openId && !editing ? (
           <ReportPreview id={openId} />
@@ -288,7 +356,8 @@ function OneReport({ reports, openId, editing, add, inTeam, onBack, onChanged })
         )}
       </Suspense>
       {sharing && report && (
-        <ReportShareDialog reportId={report.id} title={report.title} unsaved={editing && unsaved} onClose={() => setSharing(false)} />
+        <ReportShareDialog reportId={report.id} title={report.title} unsaved={editing && unsaved} onClose={() => setSharing(false)}
+                           onIssued={() => { issues.reload(); onChanged(); }} />
       )}
     </div>
   );
@@ -315,6 +384,15 @@ export default function ReportsPage() {
   const adding = params.get("new") === "1";
   const add = adding ? parseAdd(params.get("add")) : null;
   const back = () => { navigate("/reports"); load(); };
+  const issueId = openId && params.get("issue");
+  if (issueId) {
+    return (
+      <div className="app">
+        <IssuePage key={issueId} reportId={openId} issueId={issueId} canShare={!inTeam}
+                   onBack={() => navigate(reportHref({ open: openId }))} onChanged={load} />
+      </div>
+    );
+  }
   if (openId || adding) {
     return (
       <div className="app">
@@ -339,7 +417,7 @@ export default function ReportsPage() {
       <SharedLinks key={linksRead} reports={reports} inTeam={inTeam} />
       {sharing && (
         <ReportShareDialog reportId={sharing.id} title={sharing.title}
-                           onClose={() => { setSharing(null); setLinksRead((n) => n + 1); }} />
+                           onIssued={load} onClose={() => { setSharing(null); setLinksRead((n) => n + 1); }} />
       )}
     </div>
   );
