@@ -18,8 +18,8 @@ is saved: it's worked out from the work orders each time you open it.
 
 ## Pick the period and the place
 
-The page opens on the last 12 months. **This month**, **Last 3 months** and
-**Last 12 months** start on the first of a month; **Custom** takes any two days,
+The page opens on the last 12 months. **This month**, **3 months** and
+**12 months** start on the first of a month, up to today; **Custom** takes any two days,
 up to five years apart.
 
 Pick an asset to see it with everything inside it, or a place to see everything

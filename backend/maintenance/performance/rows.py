@@ -161,7 +161,7 @@ class Rows:
                 name = self.f.name(x["task_id"]) or "A task"
                 yield {"id": f"{w['id']}:{x['task_id']}", "job": w, "target": x["task_id"], "at": w["at"], "group": w["group"],
                        "due": on, "month": on[:7], "date": on, "adds": {"left_off": 1}, "key": x.get("reason") or NO_REASON,
-                       "text": f"{name} not done on this visit"}
+                       "text": f"{name} not done on this visit" + (f": {x['reason']}" if x.get("reason") else "")}
 
     def _part_rows(self) -> Iterator[Row]:
         for w in self.f.jobs:

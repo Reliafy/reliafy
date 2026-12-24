@@ -26,7 +26,7 @@
 @container perfcard (min-width: 760px) {
   .perf-body.has-chart { grid-template-columns: minmax(260px, 2fr) minmax(0, 5fr); align-items: start; }
 }
-.perf-body:not(.has-chart) > .table { width: auto; min-width: 300px; max-width: 100%; }
+.perf-body:not(.has-chart) > .table { max-width: 420px; }
 .perf-chart { min-width: 0; }
 
 /* Words wrap; numbers and dates don't. */
@@ -35,5 +35,6 @@
 
 @media (max-width: 720px) {
   .perf-place { width: 100%; }
-  .perf-body:not(.has-chart) > .table { width: 100%; min-width: 0; }
+  .perf-day { width: 100%; }
+  .perf-day > :first-child { width: 40px; }
 }

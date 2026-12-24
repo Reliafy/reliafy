@@ -2,7 +2,7 @@
 // jobs, visits or stops it counts (PerformanceList.jsx).
 import { useState } from "react";
 import { Link } from "react-router-dom";
-import { ASSET_COLUMNS, FIGURES, amountText, answerText, money, monthChart, partRows, plural } from "../maintenancePerformance.js";
+import { ASSET_COLUMNS, amountText, answerText, money, monthChart, partRows, plural } from "../maintenancePerformance.js";
 import { formatCount, formatDecimals } from "../format.js";
 import usePhone from "../usePhone.js";
 import Plot from "./Plot.jsx";
@@ -81,7 +81,7 @@ function MonthTable({ x, months, listTo }) {
         <tbody>
           {months.map((m) => (
             <tr key={m.key}>
-              <td>{m.label}{!m.whole && <span className="text-muted"> so far</span>}</td>
+              <td className="perf-date">{m.label}{!m.whole && <span className="text-muted"> so far</span>}</td>
               {parts.map((p) => {
                 const v = x.months[m.key]?.[p.key] || 0;
                 return <td key={p.key}><Behind to={listTo(x.key, { part: p.key, month: m.key })} label={`${p.label}, ${m.label}`}>{v ? amountText(x.key, p.key, v) : "0"}</Behind></td>;
@@ -183,5 +183,3 @@ export function AssetTable({ assets, total, within, listTo, placeTo }) {
     </>
   );
 }
-
-export const hasMonths = (key) => !!FIGURES[key].chart;

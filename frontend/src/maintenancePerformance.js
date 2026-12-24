@@ -10,7 +10,7 @@ import { COLORWAY, INK, SURFACE } from "./plotTheme.js";
 
 // The periods a click away; "custom" shows the two days. Every one ends today and starts on the first of a month.
 export const PERIODS = [
-  { value: "1", label: "This month" }, { value: "3", label: "Last 3 months" }, { value: "12", label: "Last 12 months" },
+  { value: "1", label: "This month" }, { value: "3", label: "3 months" }, { value: "12", label: "12 months" },
   { value: "custom", label: "Custom" },
 ];
 const USUAL = "12";
@@ -185,7 +185,7 @@ export function monthChart(x, months, { phone = false } = {}) {
     const color = COLORWAY[i];
     const name = x.parts.find((p) => p.key === k).label;
     return {
-      type: "bar", name, ...bar(at.map((m) => m[k] || 0)),
+      type: "bar", name, ...bar(at.map((m) => m[k] || null)),
       marker: { color, line: { color: i ? color : SURFACE, width: i ? 1 : 0 },
         ...(i ? { pattern: { shape: SHAPES[i], size: 6, solidity: 0.45, bgcolor: SURFACE, fgcolor: color } } : {}) },
       customdata: at.map((m) => amountText(x.key, k, m[k])),
@@ -195,18 +195,20 @@ export function monthChart(x, months, { phone = false } = {}) {
   const written = phone || months.length <= MOST_LABELS;
   if (written) {
     const tops = at.map((m) => keys.reduce((s, k) => s + (m[k] || 0), 0));
-    data.push({ type: "scatter", mode: "text", ...(phone ? { y: labels, x: tops } : { x: labels, y: tops }), text: at.map((m) => overText(x, m)),
+    data.push({ type: "scatter", mode: "text", ...(phone ? { y: labels, x: tops } : { x: labels, y: tops }), text: at.map((m) => (phone ? " " : "") + overText(x, m)),
       textposition: phone ? "middle right" : "top center", textfont: { color: INK, size: 12 }, hoverinfo: "skip", showlegend: false, cliponaxis: false });
   }
   const top = Math.max(...at.map((m) => keys.reduce((s, k) => s + (m[k] || 0), 0)));
-  const amount = { title: { text: AXES[x.key] }, range: [0, top * (phone ? 1.25 : 1.15)], fixedrange: false };
+  // A handful of jobs: whole numbers up the side.
+  const whole = isWhole(x) && top <= 5 ? { dtick: 1 } : {};
+  const amount = { ...whole, title: { text: AXES[x.key] }, range: [0, top * (phone ? 1.25 : 1.15)], fixedrange: false };
   const names = { type: "category", automargin: true };
   return {
     written,
     data,
     layout: {
       barmode: "stack", bargap: 0.35, showlegend: drawn.length > 1,
-      height: phone ? 110 + 30 * months.length : 260,
+      height: phone ? 110 + 30 * months.length : 260, legend: { traceorder: "normal" },
       ...(phone ? { yaxis: { ...names, autorange: "reversed" }, xaxis: amount } : { xaxis: names, yaxis: amount }),
     },
     caption: written && isWhole(x) ? `Written on each bar: ${x.key === "visits" ? "done on time / due" : "planned / planned and not"}.` : "",
@@ -232,7 +234,7 @@ export const ASSET_COLUMNS = [
   } },
   { key: "repair", label: "Repairs", unit: "hours logged", text: (r) => (r.repair.repairs ? (r.repair.with_hours ? hours(r.repair.hours) : "None logged") : "") },
   { key: "downtime", part: "unplanned", label: "Stopped", unit: "not planned", text: (r) => (r.downtime.unplanned ? hours(r.downtime.unplanned) : "") },
-  { key: "cost", label: "Cost", unit: "in all", text: (r) => (r.cost.total ? money(r.cost.total) : "") },
+  { key: "cost", label: "Cost", unit: "in all", text: (r) => (r.cost.total ? wholeMoney(r.cost.total) : "") },
 ];
 
 // ---- a list ----------------------------------------------------------------------------------------------
@@ -249,8 +251,19 @@ export const amountColumns = (found, x) => (FIGURES[found.figure].sums || [])
   .filter((k) => !found.part || found.part === k)
   .map((k) => ({ key: k, label: x.parts.find((p) => p.key === k).label, text: (v) => (v == null ? "" : amountText(found.figure, k, v)) }));
 
-// "14 visits, which is the figure" in the words of what's listed.
-export const listCount = (found) => plural(found.total, ...FIGURES[found.figure].rows);
+// "14 visits", or "7 stops · Not planned 46 h · Planned 6.5 h": how many are listed, and what they come to.
+export const listCount = (found, x) => [plural(found.total, ...FIGURES[found.figure].rows),
+  ...amountColumns(found, x).filter((c) => found.adds?.[c.key]).map((c) => `${c.label} ${c.text(found.adds[c.key])}`)].join(" · ");
+
+// What a list is of, under its title: the days, the place, and which month, asset, reason or part was opened.
+export function listScope(list, read, fmtDate = (d) => d) {
+  const month = read.months.find((m) => m.key === list.month)?.label;
+  const x = read.figures[list.figure];
+  return [list.figure === "overdue" ? `As of ${fmtDate(read.today)}` : month || `${fmtDate(read.start)} to ${fmtDate(read.end)}`,
+    read.scope.kind !== "all" && read.scope.name,
+    read.assets.find((r) => r.id === list.asset_id && r.id !== read.scope.id)?.name,
+    list.key && (x.reasons?.find((r) => r.key === list.key)?.reason || x.listed?.find((p) => p.key === list.key)?.name || list.key)].filter(Boolean);
+}
 
 export const OUTCOMES = {
   on_time: { label: "On time", tone: "success" }, late: { label: "Late", tone: "danger" }, deferred: { label: "Deferred", tone: "warning" },
@@ -264,6 +277,8 @@ export function rowText(row, fmtDate = (d) => d) {
     bits.push(row.done_on ? `Done ${fmtDate(row.done_on)}` : row.outcome === "on_time" ? "" : "Not done yet");
   }
   if (row.days_late > 0) bits.push(`${plural(row.days_late, "day")} late`);
-  bits.push(row.text || "");
-  return bits.filter(Boolean).join("; ");
+  const last = bits.filter(Boolean).join(", ");
+  // The chip beside it has said "Skipped".
+  const text = row.outcome === "skipped" ? (row.text || "").replace(/^Skipped(: )?/, "") : row.text;
+  return [last, text].filter(Boolean).join(". ");
 }

@@ -6,6 +6,7 @@ import { getPerformanceRows } from "../api.js";
 import { formatCount } from "../format.js";
 import { OUTCOMES, amountColumns, listCount, rowText } from "../maintenancePerformance.js";
 import { packagePath, workOrderPath } from "../maintenanceOrders.js";
+import usePhone from "../usePhone.js";
 import { subjectPath } from "../maintenanceSubjects.js";
 import { explorerPath } from "../assetTree.js";
 import { RowLink } from "./LibRows.jsx";
@@ -19,7 +20,7 @@ import Loading from "./ui/Loading.jsx";
 
 const PAGE = 100;
 
-const DATE = { visits: "Due", overdue: "Due", put_off: "Due", downtime: "Stopped", cost: "Finished", parts: "Finished", work: "Closed", repair: "Closed" };
+const DATE = { visits: "Due", overdue: "Due", put_off: "Due", cost: "Finished", parts: "Finished", work: "Closed", repair: "Closed" };
 
 // The page a row's name opens: its work order, else the task or package it's owed for.
 function rowPath(r) {
@@ -38,6 +39,7 @@ export default function PerformanceList({ query, list, figures }) {
   const [error, setError] = useState(null);
   const [busy, setBusy] = useState(false);
   const seq = useRef(0);
+  const phone = usePhone();
   const wanted = JSON.stringify({ ...query, ...list });
   const load = useCallback((offset = 0) => {
     const n = ++seq.current;
@@ -53,19 +55,21 @@ export default function PerformanceList({ query, list, figures }) {
   if (!found.rows.length) return <EmptyState title="Nothing here" body="Nothing was counted here in this period." />;
   const amounts = amountColumns(found, figures[found.figure]);
   const outcomes = found.rows.some((r) => r.outcome);
+  const dated = found.figure !== "downtime"; // a stop's own words say when
+  const words = found.rows.some((r) => rowText(r));
   const parts = found.figure === "parts";
   return (
     <>
-      <SectionToolbar count={listCount(found)} />
+      <SectionToolbar count={listCount(found, figures[found.figure])} />
       <div className="lib list-rows">
         <table className="table">
           <thead><tr>
             <th>{parts ? "Part" : "Work order"}</th>
             {parts && <th>Work order</th>}
-            <th>On</th><th>{DATE[found.figure]}</th>
+            <th>On</th>{dated && <th>{DATE[found.figure]}</th>}
             {outcomes && <th>Outcome</th>}
             {amounts.map((c) => <th key={c.key} className="num">{c.label}</th>)}
-            <th>What happened</th>
+            {words && <th>{dated ? "What happened" : "Stopped"}</th>}
           </tr></thead>
           <tbody>
             {found.rows.map((r) => (
@@ -73,18 +77,18 @@ export default function PerformanceList({ query, list, figures }) {
                 <td>{parts ? <span className="lib-name">{r.name}{r.number ? ` ${r.number}` : ""}</span> : <RowLink to={rowPath(r)}>{rowName(r)}</RowLink>}</td>
                 {parts && <td><Link to={rowPath(r)}>{rowName(r)}</Link></td>}
                 <td title={r.at.path}>{subjectPath(r.at) ? <Link to={subjectPath(r.at)}>{r.at.name}</Link> : r.at.name}</td>
-                <td className="perf-date">{r.date_text}</td>
+                {dated && <td className="perf-date" data-label={DATE[found.figure]}>{r.date_text}</td>}
                 {outcomes && <td>{r.outcome && <Chip tone={OUTCOMES[r.outcome].tone}>{OUTCOMES[r.outcome].label}</Chip>}</td>}
                 {amounts.map((c) => <td key={c.key} className="num" data-label={amounts.length > 1 ? c.label : undefined}>{c.text(r.adds[c.key])}</td>)}
-                <td className="perf-words text-muted">{rowText(r, fmtDate)}</td>
+                {words && <td className="perf-words text-muted">{rowText(r, fmtDate)}</td>}
               </tr>
             ))}
           </tbody>
-          {amounts.length > 0 && (
+          {amounts.length > 0 && !phone && ( // on a phone the count line says it
             <tfoot><tr>
-              <td colSpan={(parts ? 4 : 3) + (outcomes ? 1 : 0)}>In all{found.total > found.rows.length ? `, ${formatCount(found.total)} of them` : ""}</td>
+              <td colSpan={2 + (parts ? 1 : 0) + (dated ? 1 : 0) + (outcomes ? 1 : 0)}>In all{found.total > found.rows.length ? `, ${formatCount(found.total)} of them` : ""}</td>
               {amounts.map((c) => <td key={c.key} className="num">{c.text(found.adds[c.key] || 0)}</td>)}
-              <td />
+              {words && <td />}
             </tr></tfoot>
           )}
         </table>

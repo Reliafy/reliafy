@@ -1,9 +1,10 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Link, useSearchParams } from "react-router-dom";
+import { useSearchParams } from "react-router-dom";
 import { downloadPerformance, getMaintenanceOverview, getPerformance, listMaintenanceLocations } from "../api.js";
 import LoadFailed from "../components/LoadFailed.jsx";
 import { fmtDate, flatten, today as workspaceDay } from "../components/MaintenanceParts.jsx";
 import { AssetTable, FigureCard, PartsUsed, Reasons } from "../components/PerformanceFigures.jsx";
+import { PageTitle } from "../components/usePageTitle.js";
 import PerformanceList from "../components/PerformanceList.jsx";
 import { SectionHeader } from "../components/SectionPage.jsx";
 import Select from "../components/Select.jsx";
@@ -13,19 +14,20 @@ import Card, { CardHeader } from "../components/ui/Card.jsx";
 import { DateInput } from "../components/ui/DateTimeInput.jsx";
 import EmptyState from "../components/ui/EmptyState.jsx";
 import Loading from "../components/ui/Loading.jsx";
+import PageHeader from "../components/ui/PageHeader.jsx";
 import ResultSummary from "../components/ui/ResultSummary.jsx";
 import SegmentedControl from "../components/ui/SegmentedControl.jsx";
 import Toast from "../components/ui/Toast.jsx";
 import { locationOptions } from "../maintenanceLocations.js";
 import { PERFORMANCE_PATH } from "../maintenanceOrders.js";
 import {
-  PERIODS, asked as askedFor, bare, listTitle, placeOptions, query, tiles, withList, withPeriod, withPlace,
+  PERIODS, asked as askedFor, bare, listScope, listTitle, placeOptions, query, tiles, withList, withPeriod, withPlace,
 } from "../maintenancePerformance.js";
 import { PERFORMANCE_LABEL } from "../navigation.js";
 import "./MaintenancePerformance.css";
 
 const HELP = { guide: "maintenance-performance" };
-const PURPOSE = "How maintenance went over a period: for everything, or one asset or place. Every number opens the jobs behind it.";
+const PURPOSE = "How maintenance went over a period. Every number opens the jobs behind it.";
 // The order the figures are read in: what's late, then the work, then what it cost.
 const CARDS = ["visits", "overdue", "work", "repair", "downtime", "cost", "put_off", "parts"];
 
@@ -71,16 +73,13 @@ export default function MaintenancePerformance() {
 
   if (asked.list && data) {
     const { list } = asked;
-    const bits = [span, data.scope.kind !== "all" && data.scope.name, data.months.find((m) => m.key === list.month)?.label,
-      data.assets.find((x) => x.id === list.asset_id)?.name, wordsOf(data, list)];
-    const back = here(bare(params));
     return (
       <div className="app">
-        <SectionHeader section="maintenance" title={listTitle(list, data)}
-                       purpose={[...new Set(bits.filter(Boolean))].join(" · ")}
-                       actions={<Link className="btn secondary sm" to={back}>Back to {PERFORMANCE_LABEL}</Link>} />
+        <PageTitle name={listTitle(list, data)} />
+        <PageHeader crumbs={[{ label: PERFORMANCE_LABEL, to: here(bare(params)) }]} title={listTitle(list, data)}
+                    meta={listScope(list, data, fmtDate).join(" · ")} />
         <PerformanceList query={query(asked)} list={list} figures={data.figures} />
-        <p className="text-muted sm">{data.figures[list.figure].how} {data.figures[list.figure].more}</p>
+        <p className="text-muted sm mt-4">{data.figures[list.figure].how} {data.figures[list.figure].more}</p>
       </div>
     );
   }
@@ -120,9 +119,9 @@ export default function MaintenancePerformance() {
         <div className={"stack gap-5" + (fresh ? "" : " perf-stale")} aria-busy={!fresh || undefined}>
           <div className="stack gap-2">
             {data.scope.kind !== "all" && (
-              <Breadcrumbs items={[{ label: "Everything", to: placeTo(null) }, ...data.scope.above.map((x) => ({ label: x.name, to: placeTo(x) }))]} />
+              <Breadcrumbs label="Inside" items={[{ label: "Everything", to: placeTo(null) }, ...data.scope.above.map((x) => ({ label: x.name, to: placeTo(x) })), { label: data.scope.name }]} />
             )}
-            <p className="text-muted m-0" role="status">{data.scope.name}, {span}{fresh ? "" : ". Working it out again…"}</p>
+            <p className="text-muted m-0" role="status">{data.scope.kind === "all" ? "Everything, " : ""}{span}{fresh ? "" : ". Working it out again…"}</p>
             {data.notes.map((n) => <p key={n} className="text-muted sm m-0">{n}</p>)}
           </div>
           {data.empty ? (
@@ -152,12 +151,4 @@ export default function MaintenancePerformance() {
       )}
     </div>
   );
-}
-
-// The reason or the part a list is of, in words.
-function wordsOf(data, list) {
-  if (!list.key) return "";
-  if (list.figure === "put_off") return data.figures.put_off.reasons.find((r) => r.key === list.key)?.reason || list.key;
-  if (list.figure === "parts") return data.figures.parts.listed.find((p) => p.key === list.key)?.name || "";
-  return list.key;
 }

@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {
-  ASSET_COLUMNS, amountColumns, amountText, answerText, asked, bare, firstDay, listCount, listTitle, money, monthChart, partRows, placeOptions, query,
+  ASSET_COLUMNS, amountColumns, amountText, answerText, asked, bare, firstDay, listCount, listScope, listTitle, money, monthChart, partRows, placeOptions, query,
   rowText, shortMonth, tiles, withList, withPeriod, withPlace,
 } from "./maintenancePerformance.js";
 
@@ -94,7 +94,7 @@ test("each month's numbers are written over its bar, and the parts differ in fil
   const c = monthChart(visits, months(3));
   const bars = c.data.filter((t) => t.type === "bar");
   assert.deepEqual(bars.map((b) => b.name), ["On time", "Late", "Deferred, done after its original window"]); // no empty Skipped
-  assert.deepEqual(bars[0].y, [0, 1, 2]);
+  assert.deepEqual(bars[0].y, [null, 1, 2]);
   assert.equal(new Set(bars.map((b) => b.marker.pattern?.shape || "")).size, bars.length);
   const text = c.data.find((t) => t.mode === "text");
   assert.deepEqual(text.text, ["", "1/4", "2/2"]); // what's still inside its window isn't in it
@@ -135,20 +135,34 @@ test("a list says what it's of, how many, and adds up only what adds up", () => 
   const read = { figures: { visits, cost } };
   assert.equal(listTitle({ figure: "visits", part: "late" }, read), "Done on time: Late");
   assert.equal(listTitle({ figure: "visits", part: "" }, read), "Done on time");
-  assert.equal(listCount({ figure: "visits", total: 1 }), "1 visit");
-  assert.equal(listCount({ figure: "cost", total: 1200 }), "1,200 entries");
+  assert.equal(listCount({ figure: "visits", total: 1 }, visits), "1 visit");
+  assert.equal(listCount({ figure: "cost", total: 1200, adds: { labour: 90, parts: 0, other: 212 } }, cost), "1,200 entries · Labour $90 · Other $212");
   assert.deepEqual(amountColumns({ figure: "visits", part: null }, visits), []);
   assert.deepEqual(amountColumns({ figure: "cost", part: null }, cost).map((c) => c.key), ["labour", "parts", "other"]);
   const [labour] = amountColumns({ figure: "cost", part: "labour" }, cost);
   assert.deepEqual([labour.text(240), labour.text(undefined)], ["$240", ""]);
 });
 
+test("under a list's title: the month opened or the days, the place, and the asset, reason or part", () => {
+  const read = {
+    start: "2026-01-01", end: "2026-12-24", today: "2026-12-24", scope: { kind: "position", id: "p1", name: "Line" }, months: months(12),
+    assets: [{ id: "p1", name: "Line" }, { id: "p2", name: "Pump A" }],
+    figures: { visits, overdue: {}, put_off: { reasons: [{ key: "no access", reason: "No access" }] }, parts: { listed: [{ key: "k1", name: "Seal" }] } },
+  };
+  assert.deepEqual(listScope({ figure: "visits" }, read), ["2026-01-01 to 2026-12-24", "Line"]);
+  assert.deepEqual(listScope({ figure: "visits", month: "2026-11", asset_id: "p2" }, read), ["Nov 2026", "Line", "Pump A"]);
+  assert.deepEqual(listScope({ figure: "visits", asset_id: "p1" }, read), ["2026-01-01 to 2026-12-24", "Line"]);
+  assert.deepEqual(listScope({ figure: "overdue" }, { ...read, scope: { kind: "all", id: "", name: "Everything" } }), ["As of 2026-12-24"]);
+  assert.equal(listScope({ figure: "put_off", key: "no access" }, read).at(-1), "No access");
+  assert.equal(listScope({ figure: "parts", key: "k1" }, read).at(-1), "Seal");
+});
+
 test("what happened to a row, in a line", () => {
   const day = (d) => `<${d}>`;
   assert.equal(rowText({ outcome: "late", done_on: "2026-10-15", days_late: 3, text: "On time until 12 Oct 2026" }, day),
-    "Done <2026-10-15>; 3 days late; On time until 12 Oct 2026");
+    "Done <2026-10-15>, 3 days late. On time until 12 Oct 2026");
   assert.equal(rowText({ outcome: "deferred", done_on: null, days_late: 1, text: "Put off to 20 Sep 2026: Waiting for a part" }, day),
-    "Not done yet; 1 day late; Put off to 20 Sep 2026: Waiting for a part");
-  assert.equal(rowText({ outcome: "skipped", done_on: null, days_late: 0, text: "Skipped: Not needed" }, day), "Skipped: Not needed");
+    "Not done yet, 1 day late. Put off to 20 Sep 2026: Waiting for a part");
+  assert.equal(rowText({ outcome: "skipped", done_on: null, days_late: 0, text: "Skipped: Not needed" }, day), "Not needed");
   assert.equal(rowText({ text: "Corrective" }, day), "Corrective");
 });
