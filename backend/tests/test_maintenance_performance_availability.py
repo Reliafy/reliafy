@@ -163,6 +163,16 @@ def test_a_repair_that_named_no_failure_mode_is_said_and_listed_and_counts_for_n
     _same_after_rebuild(m, **SEPTEMBER)
 
 
+def test_a_repair_on_an_asset_with_nothing_fitted_is_said_too(m, today):
+    p, place = m.create_position("Pump")["id"], m.create_location("Yard")["id"]
+    today.set("2026-10-10")
+    job = _repaired(m, p, "2026-09-20")
+    m.close_work_order(m.open_work_order(None, "Fence", location_id=place)["id"], on="2026-09-20", actions=[{"kind": "repair"}])  # no asset
+    assert _figure(m, "availability", **SEPTEMBER)["unnamed"] == 1
+    [row] = m.performance_rows("availability", part="unnamed", **SEPTEMBER)["rows"]
+    assert (row["work_order"]["number"], row["at"]["name"]) == (job, "Pump")
+
+
 def test_a_repair_whose_failure_was_reported_is_not_said_to_be_left_out(m, today):
     p = m.create_position("Pump")["id"]
     m.fit(p, new_item={"name": "Pump 1", "serial": "P1"}, on="2026-01-01")

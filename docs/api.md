@@ -848,9 +848,9 @@ leaving out planned stops, by the stops recorded on it (`null` when there are no
 everything inside it, counted as the failure ranking does. `mean_between` is its
 `running_hours` over them (`running_from`: its `duty`, its counter's `readings`, or
 `continuous`, all the time it wasn't stopped) and `mean_stopped` the hours of each
-unplanned stop; both are `null` under 3 (`fewest`). `unnamed` is how many repairs named no
-failure mode, so aren't among its `failures`, and whose failure nobody reported either;
-`notes` says so.
+unplanned stop; both are `null` under 3 (`fewest`). The figure's
+`unnamed` is how many repairs in the period named no failure mode, so aren't among its
+`failures`, and whose failure nobody reported either; `notes` says so too.
 
 `GET /api/maintenance/performance/rows?figure=…` (`list.performance` with
 `figure`) lists what's behind one: `rows`, each with what it `adds`, `total` of

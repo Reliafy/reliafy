@@ -114,11 +114,14 @@ class Availability:
         return self.f.within(x["day"]) and self.f.group(x["position_id"]) is not None
 
     def _repairs_unnamed(self) -> dict[str, list[dict]]:
+        """By position: the one of the item repaired, or with nothing fitted there, the one its job is on."""
         r = self.f.r
         out: dict[str, list[dict]] = {}
         for a in r.nodes("Action"):
             if a.get("kind") == "repair" and not r.out(a["id"], "FOUND"):
-                for at in {at for on in r.out(a["id"], "ON") for at in r.out(on, "AT") if r.kind(at) == "position"}:
+                found = [at for on in r.out(a["id"], "ON") for at in r.out(on, "AT")] \
+                    or [at for job in r.inn(a["id"], "INCLUDES") for at in r.out(job, "ON")]
+                for at in {at for at in found if r.kind(at) == "position"}:
                     out.setdefault(at, []).append({"id": a["id"], "position_id": at, "day": str(a["on"])[:10]})
         return out
 
