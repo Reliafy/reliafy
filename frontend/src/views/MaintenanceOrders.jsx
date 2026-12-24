@@ -350,7 +350,7 @@ function OpenTable({ rows, today, navigate, actionsOf, pick, people }) {
               <td>
                 <div className="lib-name">
                   <RowLink to={workOrderPath(w.id)}>{w.title}</RowLink>
-                  <PriorityChip priority={w.priority} />
+                  {w.priority && <> <span><PriorityChip priority={w.priority} /></span></>}
                   {w.under_warranty && <span className="maint-badge">warranty</span>}
                 </div>
                 {w.package && <div className="text-muted sm">{w.package.name}</div>}
@@ -634,7 +634,7 @@ function ClosedTab({ navigate, who, onWho, team }) {
                 <td>{w.number}</td>
                 <td>
                   <RowLink to={workOrderPath(w.id)}>{w.title}</RowLink>
-                  {w.priority && <> <PriorityChip priority={w.priority} /></>}
+                  {w.priority && <> <span><PriorityChip priority={w.priority} /></span></>}
                   {w.package && <div className="text-muted sm">{w.package.name}</div>}
                 </td>
                 <td><SubjectCell subject={w.subject} at={w.item_at} link={false} /></td>

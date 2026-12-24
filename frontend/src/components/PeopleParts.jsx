@@ -73,8 +73,10 @@ export function PeopleField({ label = "Assigned to", value, onChange, team = {},
           <div className="stack">
             <PersonField label="With" value={person} onChange={(p) => set(i + 1, p)} emptyLabel="Choose somebody…" {...props} />
           </div>
-          <Button variant="link" size="sm" onClick={() => onChange(rows.filter((_, n) => n !== i + 1))}
-                  aria-label={`Take ${person.name || "them"} off`}>Take off</Button>
+          <span className="people-off">
+            <Button variant="link" size="sm" onClick={() => onChange(rows.filter((_, n) => n !== i + 1))}
+                    aria-label={`Take ${person.name || "them"} off`}>Take off</Button>
+          </span>
         </div>
       ))}
       {!one && (lead.uid || lead.group_id || lead.name) && rows.length < MAX_PEOPLE && (
