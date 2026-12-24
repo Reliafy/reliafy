@@ -10,6 +10,7 @@ from mcp.server.mcpserver.exceptions import ToolError
 from pydantic import BaseModel, Field
 
 from backend.services import public_links as links_service
+from backend.services import report_issues as issues_service
 from backend.services import reports as reports_service
 from backend.services import samples as samples_service
 
@@ -35,13 +36,16 @@ _SHARE_KINDS = {
     "recurrent_model": "recurrent_models",
     "report": "reports",  # several of the above on one page (change share_report)
 }
-_KIND_OF = {collection: kind for kind, collection in _SHARE_KINDS.items()}
+# Links made in the app that an agent sees and can revoke but not make: issues of a report are made and
+# listed in the app only, so an agent has no id to share.
+_LISTED_KINDS = {"report_issue": issues_service.COLLECTION}
+_KIND_OF = {collection: kind for kind, collection in {**_SHARE_KINDS, **_LISTED_KINDS}.items()}
 _ShareKind = Literal["model", "dataset", "rbd", "degradation_model", "strategy_analysis", "fleet",
                      "recurrent_model", "report"]
 
 
 def _share_brief(db, link: dict) -> dict:
-    doc = db[link["collection"]].find_one({"_id": link["artifact_id"]}, {"name": 1}) or {}
+    doc = db[link["collection"]].find_one({"_id": link["artifact_id"]}, {"name": 1, "number": 1}) or {}
     out = links_service.public(link)
     return {
         "url": _url(out["path"]),
@@ -49,6 +53,8 @@ def _share_brief(db, link: dict) -> dict:
         "kind": _KIND_OF.get(link["collection"], link["collection"]),
         "id": link["artifact_id"],
         "name": doc.get("name"),
+        # A copy of a report as it was, not the live one: which of its issues.
+        **({"issue": doc.get("number")} if link["collection"] == issues_service.COLLECTION else {}),
         "label": out["label"],
         "protected": out["protected"],
         "expires_at": out["expires_at"],
