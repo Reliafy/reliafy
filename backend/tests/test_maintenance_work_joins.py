@@ -112,6 +112,9 @@ def test_a_close_with_answers_a_stop_a_cause_and_parts_is_made_once_on_the_last_
     assert now.cost_for_everyone(job) == 240
     [row] = now.stores(part_id=seal)["rows"]
     assert row["on_hand"] == 1  # issued once; what's wanted now is the next visit's
+    [stock] = now.s.nodes(now.org, "Stock")
+    assert [(mv["on"], mv["delta"]) for mv in stock["moves"]] == [(SENT, 3), (SENT, -2)]
+    assert wo["parts"][0]["issued_on"] == SENT
     # The next visit counts from the day the work was done, and is the group's again, with no job yet.
     coming = now.calendar(SAID_YES, "2027-02-28", person=f"group:{group}")
     visits = [(e["on"], e["kind"], e["priority"]) for d in coming["days"] for e in d["entries"]]

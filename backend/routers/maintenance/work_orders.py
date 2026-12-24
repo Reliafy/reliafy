@@ -113,5 +113,7 @@ def log_labour(work_order_id: str, body: dict = Body(...), m: Maintenance = Depe
 
 @router.post("/work-orders/{work_order_id}/parts", dependencies=WORK_ORDERS)
 def add_part_used(work_order_id: str, body: dict = Body(...), m: Maintenance = Depends(maintenance_write)) -> JSONResponse:
+    """{part | part_id, quantity?, unit_cost?, part_number?, note?, from_location_id?, on? (the day it was used)}."""
     return _run(m.add_part_used, work_order_id, body.get("part"), body.get("quantity", 1), body.get("unit_cost"),
-                body.get("part_number", ""), body.get("note", ""), body.get("part_id"), body.get("from_location_id"))
+                body.get("part_number", ""), body.get("note", ""), body.get("part_id"), body.get("from_location_id"),
+                body.get("on"))

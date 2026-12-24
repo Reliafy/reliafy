@@ -314,7 +314,7 @@ EVENTS: dict[str, str] = _by_name({
     "signal_channel": {SETUP: "added restored retired updated"},
     "signal_settings": {SETUP: "set"},
     "standard": {RECORD: "added moved notes_set removed restored updated"},
-    "stock": {RECORD: "adjusted counted moved", SETUP: "kept reorder_set"},
+    "stock": {RECORD: "adjusted counted moved used_before_count", SETUP: "kept reorder_set"},
     "stop": {WORK: "added changed removed"},
     # What a checklist line asks for, and the limits an answer is judged by, are what the work says to do.
     "task": {PLAN: "added basis_set checklist_answers_set counts_from_set linked moved non_working_set notice_set on_replace_set rescheduled resources_set "
@@ -346,10 +346,10 @@ def class_of_route(name: str, given: dict) -> str:
 
 #: What records something that happened, and the argument that says on which day: left out, it's today.
 DAY_OF: dict[str, str] = {
-    **dict.fromkeys(("work_orders.close", "work_orders.labour", "fitments.fit", "fitments.remove", "fitments.move",
-                     "items.place", "measurements.record", "measurements.meter_replaced", "parts.stock", "parts.count",
-                     "stores.move", "stores.order", "stores.receive", "positions.log_event",
-                     "work_orders.check", "stops.add"), "on"),
+    **dict.fromkeys(("work_orders.close", "work_orders.labour", "work_orders.part_used", "fitments.fit",
+                     "fitments.remove", "fitments.move", "items.place", "measurements.record",
+                     "measurements.meter_replaced", "parts.stock", "parts.count", "stores.move", "stores.order", "stores.receive",
+                     "positions.log_event", "work_orders.check", "stops.add"), "on"),
     "positions.out_of_service": "start", "items.out_of_service": "start", "tasks.restart": "on"}
 #: The app's own that say a day in their body.
 _DAY_IN_BODY = frozenset({f"{SCREEN_AREA}.close_work_order", f"{SCREEN_AREA}.restart_schedule", f"{SCREEN_AREA}.replace_meter"})

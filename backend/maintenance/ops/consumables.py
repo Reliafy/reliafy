@@ -102,8 +102,7 @@ class ConsumableOps:
             self._open_or_closed(work_order_id)
         store = self._consumable_store(part["id"], position_id, amount, from_location_id) if part else None
         if store:
-            self.adjust_stock(part["id"], store, -amount, f"used at {position['name']}"[:200], on=day,
-                              work_order_id=work_order_id)
+            self._take_from_stock(part["id"], store, amount, f"used at {position['name']}"[:200], day, work_order_id)
         use_id = new_id()
         self._emit("consumable.used", {
             "id": use_id, "position_id": position_id, "part_id": part["id"] if part else None, "name": label,

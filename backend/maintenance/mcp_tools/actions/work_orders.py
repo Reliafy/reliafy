@@ -109,7 +109,7 @@ def maintenance_work_orders(
         return run(m.log_labour, work_order_id, hours, who or "", rate, on, note or "", uid)
     if action == "part_used":
         return run(m.add_part_used, work_order_id, part, _d(quantity, 1), unit_cost, part_number or "",
-                   note or "", part_id, from_location_id)
+                   note or "", part_id, from_location_id, on)
     if action == "cost":
         return run(m.add_cost, work_order_id, description, amount)
     if action == "remove_entry":

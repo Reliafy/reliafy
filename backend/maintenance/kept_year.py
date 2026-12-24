@@ -65,7 +65,7 @@ NO_DATE = frozenset(f"{area}.{name}" for area, names in {
     "plan": "created issued retired updated", "plan_draft": "edited opened previewed returned sent withdrawn",
     "work_order": "cost entry_removed labour labour_by line_answered needs_copied part_issued part_planned part_returned "
                   "part_used store_set",
-    "stock": "adjusted counted kept moved reorder_set", "location": "store_set",
+    "stock": "adjusted counted kept moved reorder_set used_before_count", "location": "store_set",
     "part_order": "cancelled changed placed receipt_undone received", "part_levels": "set", "consumable": "used",
     "manufacturer": "created linked merged restored retired updated", "trade": "rate_set hours_set",
     "task": "checklist_answers_set cost_set visit_cost_set", "package": "visit_cost_set", "import_profile": "removed saved",

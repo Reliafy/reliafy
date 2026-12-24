@@ -11,6 +11,13 @@ unchanged):
   back, in one event. The projector does nothing for a line already removed, so two people removing the
   same line put its parts back once.
 
+They leave the store on the day they were used, which may be before today: a job closed late, or a close
+somebody agreed to days after it was sent. If the shelf has been counted since, the parts had already gone
+when it was, and what the count found missing was them. ``stock.used_before_count {part_id, location_id,
+delta, reason, on, work_order_id}`` says so: the move goes in on its day, the first count after it found that
+much less missing, and what's there now is what the count left. The store is then what it would have been had
+the use been recorded on its day. A count on the same day doesn't say which came first: the parts come off.
+
 A line from before ``part_issued`` doesn't name its store. The stock's own moves name the work order that
 took each part, so the store is still known when they leave no doubt (every such line of the work order for
 that part and quantity was taken from stock, all from one store). Otherwise nothing is guessed: the line
@@ -42,15 +49,46 @@ def _part_returned(s: GraphStore, org: str, p: dict) -> None:
     _stock_adjusted(s, org, {k: p.get(k) for k in ("part_id", "location_id", "delta", "reason", "on", "work_order_id")})
 
 
-PROJECTORS = {"work_order.part_issued": _part_issued, "work_order.part_returned": _part_returned}
+def _used_before_count(s: GraphStore, org: str, p: dict) -> None:
+    sid = stock_id(p["part_id"], p["location_id"])
+    node = s.node(org, sid)
+    if node is None:
+        return
+    moves = list(node.get("moves") or [])
+    counts = [i for i, mv in enumerate(moves) if "count" in mv and mv["on"] > p["on"]]
+    at = min(counts, key=lambda i: moves[i]["on"], default=0)  # none kept that far back: before them all
+    if counts:
+        moves[at] = {**moves[at], "delta": round(moves[at]["delta"] - p["delta"], 6)}
+    moves.insert(at, {"on": p["on"], "delta": p["delta"], "reason": p["reason"], "work_order_id": p["work_order_id"]})
+    s.patch_node(org, sid, {"moves": moves[-MOVES_KEPT:]})
+
+
+PROJECTORS = {"work_order.part_issued": _part_issued, "work_order.part_returned": _part_returned,
+              "stock.used_before_count": _used_before_count}
 
 
 class PartReturnOps:
     """Mixed into :class:`~backend.maintenance.service.Maintenance`: a part line's store, and its way back."""
 
-    def _record_issue(self, entry_id: str, work_order_id: str, part_id: str, location_id: str, qty: float) -> None:
+    def _counted_since(self, part_id: str, location_id: str, day: str) -> bool:
+        """Whether the shelf was counted on a day after this one."""
+        counted = (self.s.node(self.org, stock_id(part_id, location_id)) or {}).get("counted") or {}
+        return (counted.get("on") or "") > day
+
+    def _take_from_stock(self, part_id: str, location_id: str, qty: float, reason: str, day: str,
+                         work_order_id: str | None) -> None:
+        """Parts used on ``day``, out of a store. Counted since, they were gone by then (the top of this file), and
+        there's nothing to check them against: the count has said what was left."""
+        if not self._counted_since(part_id, location_id, day):
+            self.adjust_stock(part_id, location_id, -qty, reason, on=day, work_order_id=work_order_id)
+            return
+        self._emit("stock.used_before_count", {"part_id": part_id, "location_id": location_id, "delta": -qty,
+                                               "reason": reason, "on": day, "work_order_id": work_order_id})
+
+    def _record_issue(self, entry_id: str, work_order_id: str, part_id: str, location_id: str, qty: float,
+                      day: str) -> None:
         self._emit("work_order.part_issued", {"id": entry_id, "work_order_id": work_order_id, "part_id": part_id,
-                                              "location_id": location_id, "quantity": qty, "on": self.today()})
+                                              "location_id": location_id, "quantity": qty, "on": day})
 
     def _issue_of(self, line: dict, work_order_id: str) -> tuple[str | None, str | None, bool]:
         """Where a part line's parts came from: (the store's id, the day, whether that's certain).

@@ -1674,6 +1674,18 @@ the stock down. Two events since Dec 2026 (`backend/maintenance/part_returns.py`
   projector does nothing for a line already removed, so two servers removing
   the same line put the parts back once.
 
+Parts leave the store **on the day they were used**: a close's day, or the `on`
+of `add_part_used` (and of a use at a position). That may be before today, for a
+job closed late or a close somebody agreed to days after it was sent. If the
+shelf has been counted on a day since, the parts had already gone, and what the
+count found missing was them. `stock.used_before_count {part_id, location_id,
+delta, reason, on, work_order_id}` takes the place of `stock.adjusted` then: its
+move goes in on its day, the first count after it found that much less missing,
+and the number there now stays what the count left. So the store ends as it would
+have if the use had been recorded on its day, whoever had to agree and whenever
+they did. A count on the same day doesn't say which came first: the parts come
+off, as they do when it isn't counted.
+
 A line from before `part_issued` still finds its store when the stock's own
 moves, which name the work order, leave no doubt. Otherwise nothing is guessed:
 the line comes off, stock stays as it is, and `parts[].stock.text` on the work

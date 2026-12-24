@@ -310,7 +310,7 @@ class WorkOrderOps:
                     key = (pt["id"], a["from_location_id"])
                     issues[key] = issues.get(key, 0) + qty
                     held = (self.s.node(self.org, stock_id(*key)) or {}).get("quantity", 0)
-                    if issues[key] > held:
+                    if issues[key] > held and not self._counted_since(*key, day):
                         raise Invalid(f"There are only {held:g} of {pt['part_number']} in stock there.")
                 used = (pt, qty, a.get("from_location_id") or None)
                 if kind == "replace" and not a.get("item_id"):
@@ -409,7 +409,7 @@ class WorkOrderOps:
             if used:
                 pt, qty, from_location_id = used
                 self.add_part_used(work_order_id, part_id=pt["id"], quantity=qty, from_location_id=from_location_id,
-                                   note="fitted as the replacement" if kind == "replace" else "")
+                                   note="fitted as the replacement" if kind == "replace" else "", on=day)
         task_readings = self._renewal_readings(position_id, day) if position_id else {}
         # An item's task by use records the use the item had had by today (its own
         # counter's reading, or its use where it was fitted).

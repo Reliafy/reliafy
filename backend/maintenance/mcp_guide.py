@@ -674,7 +674,7 @@ location_id), figures visits (done on time), overdue, work (planned or not), rep
 Each has answer, how (how it's counted) and notes: pass them on with the number. Under 5 there's no percentage or \
 average (share null): say it's not enough yet. figure lists what's behind one, with part, month, asset_id, key or person.
 - What it took: labour (hours, who, rate; or uid for a member, priced at their usual rate: people.set_rate), part_used (pick part_id from maintenance get.work_order's \
-suggested_parts; from_location_id issues it from stock there), cost (a contractor, hire, call-out).
+suggested_parts; from_location_id issues it from stock there, on the day used: on), cost (a contractor, hire, call-out).
 - close, with the actions in order: replace (it failed: name failure_mode_id, or failure_mode_text when none \
 fits; reason 'failure' when it failed and the mode isn't known; none named and no reason = a planned \
 replacement; new_item, item_id or part_id is what went in), repair, inspect (finding \

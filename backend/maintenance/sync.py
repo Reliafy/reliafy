@@ -118,7 +118,7 @@ def _labour(m: Maintenance, a: dict, op: dict) -> dict:
 def _part_used(m: Maintenance, a: dict, op: dict) -> dict:
     return m.add_part_used(a["work_order_id"], part=a.get("part"), quantity=a.get("quantity") or 1,
                            note=a.get("note") or "", part_id=a.get("part_id") or None,
-                           from_location_id=a.get("from_location_id") or None)
+                           from_location_id=a.get("from_location_id") or None, on=a.get("on"))
 
 
 def _close(m: Maintenance, a: dict, op: dict) -> dict:
@@ -154,7 +154,7 @@ COMMANDS: dict[str, tuple[tuple[str, ...], tuple[str, ...], object]] = {
     "work_orders.check": (("work_order_id", "index"), ("done", "value", "note"), _check),
     "work_orders.mark": (("work_order_id", "task_id", "state"), ("reason", "finding"), _mark),
     "work_orders.labour": (("work_order_id", "hours"), ("who", "on", "note"), _labour),
-    "work_orders.part_used": (("work_order_id",), ("part", "part_id", "quantity", "note", "from_location_id"),
+    "work_orders.part_used": (("work_order_id",), ("part", "part_id", "quantity", "note", "from_location_id", "on"),
                               _part_used),
     "work_orders.close": (("work_order_id",), ("actions", "on", "notes", "readings", "not_done", "restarts",
                                                "count_from_done"), _close),

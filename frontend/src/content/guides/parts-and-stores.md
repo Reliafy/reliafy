@@ -25,6 +25,10 @@ each store, with its shelf and levels if the sheet has them.
 keep up to. **Move to another store…** takes stock from one store to another in
 one step. A move isn't counted as use.
 
+Parts used on a job leave the store on the day the job was done. When a job from
+last week is closed today and you've counted the shelf since, your count stands:
+the parts had already gone when you counted.
+
 **Worth** is what's on hand at the part's own cost. The line at the top says how
 many parts have no cost, so you know what the total leaves out.
 

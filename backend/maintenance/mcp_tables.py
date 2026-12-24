@@ -669,10 +669,10 @@ WORK_ORDERS: Table = {
         visit, raised now whenever it is (nothing else). location_id: only the work in that area."""),
     "labour": ("work_order_id hours", "who uid rate on note", """Hours worked, by whom (who: a name; or uid: a member of
         the team, whose usual rate prices them), at an hourly rate if known."""),
-    "part_used": ("work_order_id", "part quantity unit_cost part_number note part_id from_location_id", """A part
+    "part_used": ("work_order_id", "part quantity unit_cost part_number note part_id from_location_id on", """A part
         or consumable used: free text (part) or a catalogue part (part_id, from the work order's
-        suggested_parts first; its cost fills in), taken from stock at from_location_id if given. quantity
-        default 1."""),
+        suggested_parts first; its cost fills in), taken from stock at from_location_id if given, on the
+        day it was used (on: today). quantity default 1."""),
     "cost": ("work_order_id description amount", "", "Any other cost (a contractor, hire, call-out)."),
     "remove_entry": ("entry_id", "", """Remove a labour, part or cost entry made by mistake (ids on the work order).
         Parts taken from stock go back to the store they came from (removed.stock says)."""),

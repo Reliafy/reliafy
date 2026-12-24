@@ -15,6 +15,7 @@ from backend.maintenance.core.measurements import (
     _manual_readings, _reading_time, _rkey, _subject, _task_point, _use_unit, _when,
 )
 from backend.maintenance.core.terms import OPEN_STATUSES, WORK_ORDER_TYPES
+from backend.maintenance.part_returns import ISSUE_REASON
 
 
 class CorrectionOps:
@@ -499,14 +500,17 @@ class CorrectionOps:
         return self.work_order(work_order_id)
 
     def add_part_used(self, work_order_id: str, part=None, quantity=1, unit_cost=None, part_number="", note="",
-                      part_id=None, from_location_id=None) -> dict:
+                      part_id=None, from_location_id=None, on=None) -> dict:
         """A part used on a work order: free text, or a catalogue part (part_id), issued from
-        stock at a location (from_location_id) if given."""
+        stock at a location (from_location_id) if given, on the day it was used (``on``: today)."""
         self._need_work_management()
         self._open_or_closed(work_order_id)
         qty = self._amount(quantity, "quantity", allow_none=False)
         if qty <= 0:
             raise Invalid("The quantity must be more than 0.")
+        day = _day(on, today=self.today())
+        if day > self.today():
+            raise Invalid(f"Parts can't be used in the future: it's {self.today()} in this workspace.")
         if part_id:
             catalogue = self._live_part(part_id)
             part = part or catalogue["name"]
@@ -514,8 +518,7 @@ class CorrectionOps:
             if unit_cost in (None, ""):
                 unit_cost = catalogue.get("unit_cost")
             if from_location_id:
-                self.adjust_stock(part_id, from_location_id, -qty, "used on a work order",
-                                  work_order_id=work_order_id)
+                self._take_from_stock(part_id, from_location_id, qty, ISSUE_REASON, day, work_order_id)
         elif from_location_id:
             raise Invalid("Stock is issued from the catalogue: give the part_id.")
         entry_id = new_id()
@@ -525,7 +528,7 @@ class CorrectionOps:
                                              "quantity": qty, "unit_cost": self._amount(unit_cost, "unit cost"),
                                              "note": _text(note, "note"), "part_id": part_id or None})
         if part_id and from_location_id:
-            self._record_issue(entry_id, work_order_id, part_id, from_location_id, qty)
+            self._record_issue(entry_id, work_order_id, part_id, from_location_id, qty, day)
         return self.work_order(work_order_id)
 
     def add_cost(self, work_order_id: str, description, amount) -> dict:
