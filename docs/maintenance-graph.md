@@ -1343,6 +1343,40 @@ When things are due, worked out on read (nothing about visits is projected):
   orders switched off a visit past its tolerance is skipped, as nobody can deal
   with it. A `from_last_visit` package's next visit is the close date plus the
   interval.
+- Where a package's visits **meet** those of a bigger one on its asset
+  (`overlap`: covers, joins, needs), each due date is worked out in turn, the
+  biggest package first (`visits_meet.py`, the one answer behind every read).
+  Its window is `early_days` before the date to its tolerance after it.
+  1. *Needs*: done at the last visit of a package it needs on or before the end
+     of the window; with none since it was last done, held on its own date and
+     marked `none_in_time`.
+  2. *Covered*: else, when a package that covers it is held in the window, this
+     visit isn't. Its tasks aren't done, and aren't overdue.
+  3. *Joined*: else it moves to the nearest visit in the window of a package it
+     joins.
+  4. *Held* on its own date.
+
+  Then its clock: `restart` counts the next one from the day it was covered or
+  done, `keep` takes the next date of its own pattern. Covered visits take a
+  number too, so "every 3rd visit" stays on its rhythm. A covered visit covers
+  nothing, and neither does one that was skipped, or whose package is paused or
+  retired: what it covered is due again. A cancelled job deals with nothing, so
+  its visit is raised again and still covers. A job nobody starts stops covering
+  when the smaller visit's window ends.
+- A covered visit is **held** all the same (`kept_for`) when leaving it out would
+  take a task past a limit of its own that has no room to spare: one set by law,
+  or that prevents a safety or environmental failure (`firm_limits.py`).
+- What a covered visit leaves on the log is `visit.covered`, written when the
+  covering job is finished, never before: until then nothing has to be taken back
+  when plans change. No work order is raised for it. An open one nobody has
+  touched is cancelled as covered once the bigger job is open; one somebody
+  started, put off or planned is left to be done.
+- A joined or needed visit is a work order of its own, due on the bigger visit's
+  day, raised with its job and following it while nobody has touched it
+  (`visit.joined`). Its lines don't go on the bigger job: the visit number, what a
+  job covers to, how late it is, what closing it restarts and who agrees to it
+  are each kept per job, for the one package it's `RAISED_FROM`. Linked packages
+  on one asset on one day count one call-out, the largest.
 - A member task is due on its package's visits by its visit rule (`every`, or
   `nth`: the first visit and every Nth after), not on its own interval, which
   stays for tasks outside a package and for a paused package's tasks. A task
@@ -1394,6 +1428,9 @@ Events (all new; no existing event changed meaning or shape;
 | `visit.deferred` | task_id or package_id, basis, original_due, original_reading?, on_time_until, from, to, to_reading?, reason, number, on, by, work_order_id?, approval | an entry on `visit_changes`; the open job's `due` and `visit` |
 | `visit.skipped` | task_id or package_id, basis, original_due, original_reading?, through, through_reading?, missed, reason, on, by, work_order_id?, approval | an entry on `visit_changes`; the job's `visit.skipped` (its cancelling is `work_order.cancelled`, after) |
 | `visit.put_back` | task_id or package_id, basis, was, due, on, by, work_order_id? | an entry on `visit_changes`; the open job's `due` and `visit` back |
+| `package.overlap_set` | id, covers, joins, needs, early_days, when_covered, on | the package's `overlap` |
+| `visit.covered` | package_id, basis, original_due, original_reading?, number, day, clock, covered_by {package_id, work_order_id, visit_on}, on, by | an entry on the package's `visits_covered`, and on the covering job's `covered_visits`. With clock `restart`, a `schedule.restarted` (cause `covered`) comes before it |
+| `visit.joined` | id, package_id, due, visit {original_due, due, on_time_until, moved: "joined", clock, with {id, how, visit_on, work_order_id}} or null, on | the job's `due` and `visit`; null puts it back on its own date |
 | `work_order.visit_set` | id, visit {original_due, due, on_time_until, moved, deferrals, by_law?} | `visit`, on a job raised for a visit that had already moved |
 | `task.counts_from_set` | id, counts_from ("plan", or null: the day it was done), plan {on, date, first, reading, unit, point_id, first_due, rescheduled_on} | `counts_from` and `plan`, where the plan's dates and readings count from |
 | `task.done_for` | id, done, date, reading | `done_for`: done on `done`, ahead of the plan's date (or reading) its work order was for |
