@@ -117,6 +117,8 @@ test("the CSV keeps a formula-looking cell as text, and the file is named after 
   assert.ok(csv.startsWith("Position,Function,Function notes,Performance standard,Standard notes,Standard working,Functional failure,"
     + "Functional failure notes,Caused by (below),Failure mode,"));
   assert.ok(csv.includes(",'=Bearing seizes,"));
+  const low = positionRcmCsv({ positions: [{ id: "p", name: "-5", depth: 0, functions: [], unassigned: [{ id: "m", text: "Alarm stuck" }] }] });
+  assert.ok(low.split("\n")[1].startsWith("-5,")); // only a number: the import reads it as it is
   assert.equal(exportFilename("Conveyor C-2"), "Conveyor C-2 RCM.csv");
   assert.equal(exportFilename('Pump "A" / B'), "Pump A B RCM.csv");
   assert.equal(exportFilename(""), "Position RCM.csv");

@@ -61,6 +61,11 @@ test("the CSV has a line a row and the totals", () => {
   assert.equal(csv[3], "In all,2026-12-01,2027-01-31,9,4.5,270,90,360,360");
 });
 
+test("the CSV's figures stay figures, below zero too", () => {
+  const less = { ...CAL, rows: [{ ...CAL.rows[0], labour_cost: -5, materials_cost: -0.5 }, ...CAL.rows.slice(1)] };
+  assert.match(detailsCsv(less).split("\n")[1], /,-5,-0\.5,/);
+});
+
 test("When next pages 20 at a time and stays in range", () => {
   const list = Array.from({ length: 45 }, (_, i) => i);
   assert.deepEqual(pageOf(list, 0), { items: list.slice(0, 20), page: 0, pages: 3, from: 1, to: 20, total: 45 });

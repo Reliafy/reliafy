@@ -5,7 +5,7 @@
 //   partsCsv   the parts list a provisioning list starts from: every part with how many go into one, its
 //              price, and what the planned tasks use of it in a year.
 // The table itself, a row a task with what it needs named in one cell, is lsaTab.js's lsaCsv.
-import { csvNumber, toCsv } from "./csv.js";
+import { csvNumber, sheetCsv } from "./csv.js";
 import { cellText, modeLine, yearlyCount } from "./lsaTab.js";
 
 // Why a task has no yearly count, in the column that would hold it.
@@ -50,7 +50,7 @@ export function needsCsv(tasks) {
     // A task with nothing recorded yet keeps a row, so it isn't lost from the hand-over.
     return lines.length ? lines : [[...task, "Nothing recorded", ...Array(8).fill("")]];
   });
-  return toCsv([NEED_COLUMNS, ...rows]);
+  return sheetCsv([NEED_COLUMNS, ...rows]);
 }
 
 // Each tool once, whatever its capitals: {name, qty (the most any one task needs), a year's uses, the
@@ -75,7 +75,7 @@ export function toolRows(tasks) {
 export const TOOL_COLUMNS = ["Tool", "Needed at once", "Uses a year", "Tasks with no yearly count", "Used by", "On"];
 
 export function toolsCsv(tasks) {
-  return toCsv([TOOL_COLUMNS, ...toolRows(tasks).map((r) => [
+  return sheetCsv([TOOL_COLUMNS, ...toolRows(tasks).map((r) => [
     r.name, csvNumber(r.qty), r.uses ? csvNumber(r.uses) : r.uncounted ? "" : 0, r.uncounted || "",
     [...new Set(r.tasks)].join("; "), [...r.positions].join("; ")])]);
 }
@@ -97,7 +97,7 @@ export function partsCsv(structure, tasks = null) {
       use.set(x.part_id, row);
     }
   }
-  return toCsv([PART_COLUMNS, ...(structure?.rollup || []).map((p) => {
+  return sheetCsv([PART_COLUMNS, ...(structure?.rollup || []).map((p) => {
     const u = use.get(p.id);
     // Only by use, or on an event: used, with no yearly figure to give.
     const year = !tasks ? "" : u ? (u.year || !u.uncounted ? csvNumber(u.year) : "by use") : 0;
