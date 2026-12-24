@@ -45,6 +45,7 @@ from backend.maintenance.imports.profiles import Mapping
 from backend.maintenance.imports.rehearsal import Rehearsal, record
 from backend.maintenance.imports.rows import Sheet
 from backend.maintenance.service import Invalid, Maintenance
+from backend.services.excel import entered_cell
 
 MAX_ROWS = 5000
 MAX_COLS = 50
@@ -113,7 +114,7 @@ def _csv_rows(data: bytes) -> SheetRows:
             if len(rows) >= MAX_ROWS:
                 raise Invalid(f"At most {MAX_ROWS} rows at a time. Split the file and import the parts one after "
                               "the other.")
-            cells = [c.strip() for c in cells]
+            cells = [entered_cell(c).strip() for c in cells]
             for extra in range(len(header), len(cells)):  # a row longer than the header
                 header.append(f"Column {extra + 1}")
             rows.append(dict(zip(header, cells + [""] * (len(header) - len(cells)))))
@@ -172,7 +173,7 @@ def rows_from_file(data: bytes, filename: str) -> SheetRows:
     if len(table.rows) > MAX_ROWS:
         raise Invalid(f"At most {MAX_ROWS} rows at a time. Split the sheet and import the parts one after the other.")
     header = _headings([str(h) for h in table.header])
-    rows = SheetRows([dict(zip(header, (excel.display(v).strip() for v in r))) for r in table.rows], header,
+    rows = SheetRows([dict(zip(header, (excel.display(entered_cell(v)).strip() for v in r))) for r in table.rows], header,
                      list(table.row_numbers))
     check_rows(rows)
     return rows
