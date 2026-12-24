@@ -24,6 +24,7 @@ import io
 import re
 
 from backend.maintenance import fmea, rcm_decisions
+from backend.services.excel import text_cells
 
 HEADER = [
     "Position", "Function", "Function notes", "Performance standard", "Standard notes", "Standard working",
@@ -212,6 +213,7 @@ def workbook(worksheet: dict) -> bytes:
     ws.title = SHEET
     for row in rows(worksheet):
         ws.append(row)
+    text_cells(ws)
     for cell in ws[1]:
         cell.font = Font(bold=True)
     ws.freeze_panes = "A2"

@@ -129,6 +129,9 @@ def workbook_table(
     except Exception as exc:
         return excel_error(exc, "table", data, file.filename or "")
     extra: dict = {}
+    # These two imports read a cell as it was entered (the ' a CSV export puts in front of
+    # "=1+1 pump" goes), so the rows shown here do too.
+    read = excel.entered_cell if target in ("rcm", "bom") else (lambda v: v)
     fields = target_fields(target or "")
     if fields is not None:
         guess = excel.guess_mapping(table.header, fields)
@@ -142,7 +145,7 @@ def workbook_table(
         "sheet": table.sheet,
         "header_row": table.header_row,
         "columns": table.header,
-        "rows": [[excel.display(v) for v in r] for r in table.rows[:TABLE_PREVIEW_ROWS]],
+        "rows": [[excel.display(read(v)) for v in r] for r in table.rows[:TABLE_PREVIEW_ROWS]],
         "row_numbers": table.row_numbers[:TABLE_PREVIEW_ROWS],
         "n_rows": len(table.rows),
         "notes": table.notes,
