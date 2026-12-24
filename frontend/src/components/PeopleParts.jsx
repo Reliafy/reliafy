@@ -55,17 +55,18 @@ const NOBODY = { uid: null, name: "" };
 // The people on a job: the lead, then up to nine others, each picked from the team or typed.
 //   value     [{uid, name}], the lead first; blank ones are left out when it's sent (peopleToSend)
 //   one       a single person: no others can be added
-export function PeopleField({ label = "Assigned to", value, onChange, members, emptyLabel = "Nobody", one = false }) {
+//   optional  false where somebody has to be chosen
+export function PeopleField({ label = "Assigned to", value, onChange, members, emptyLabel = "Nobody", one = false, optional = true }) {
   const rows = value.length ? value : [NOBODY];
   const set = (i, person) => onChange(rows.map((x, n) => (n === i ? person : x)));
   const lead = rows[0];
   const props = { members, exact: true, typedHelp: "They have no My work page here: tell them yourself." };
   return (
     <>
-      <PersonField label={label} value={lead} onChange={(p) => set(0, p)} emptyLabel={emptyLabel} optional {...props} />
+      <PersonField label={label} value={lead} onChange={(p) => set(0, p)} emptyLabel={emptyLabel} optional={optional} {...props} />
       {rows.slice(1).map((person, i) => (
         // Told apart by place: two boxes can both be empty.
-        <div key={i} className="cluster flex-nowrap items-end people-other">
+        <div key={i} className="cluster flex-nowrap items-start people-other">
           <div className="stack">
             <PersonField label="With" value={person} onChange={(p) => set(i + 1, p)} emptyLabel="Choose somebody…" {...props} />
           </div>

@@ -12,7 +12,8 @@ The lead first, then up to nine others: each is a `PersonField` (the one on a fa
 - A typed name is never taken for a member, however alike they read (`exact`).
 - Somebody who has left the team stays listed, with "(left the team)" after their name, until somebody else is chosen.
 - **Add somebody else** (`Button` link, `sm`) shows once there's a lead. **Take off** beside each of the others.
-- `one`: a single person (who to give somebody's work to).
+- `one`: a single person (who to give somebody's work to). `optional={false}` where somebody has to be chosen.
+- Taking everybody off several work orders at once is a `Checkbox` ("Assign them to nobody"), never what an empty form does.
 
 What's sent is `peopleToSend(people)`; blank boxes are left out. Send it only when `samePeople` says it changed, so saving a form never rewrites who a job is with.
 

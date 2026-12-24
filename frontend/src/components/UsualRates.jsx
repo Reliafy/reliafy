@@ -11,8 +11,8 @@ import QuantityInput from "./ui/QuantityInput.jsx";
 
 const rateText = (rate) => `${workspaceCurrency()}${formatDecimals(rate, { min: 2, max: 2 })} an hour`;
 
-// The Team page: what an hour of each member's work usually costs. Only for the team's owner and
-// administrators (the server says who, and sends nobody else a rate), and nothing without work orders.
+// The Team page: what an hour of each member's work usually costs. Only for whoever
+// runs the team (the server says who, and sends nobody else a rate), and nothing without work orders.
 export default function UsualRates({ className = "" }) {
   const { members, can_set_rates: mine, refresh } = usePeople();
   const [setting, setSetting] = useState(null);
@@ -20,7 +20,7 @@ export default function UsualRates({ className = "" }) {
   return (
     <Card className={className}>
       <CardHeader title="Usual hourly rates"
-                  subtitle="Fills in the rate when somebody's hours are logged on a work order. Only the team's owner and administrators see rates, and what those hours cost." />
+                  subtitle="Fills in the rate when somebody's hours are logged on a work order. Only the team's owner sees rates, and what those hours cost." />
       <table className="table">
         <thead><tr><th>Member</th><th>Usual rate</th><th><span className="sr-only">Change it</span></th></tr></thead>
         <tbody>

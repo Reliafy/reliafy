@@ -201,10 +201,10 @@ due, and a new work order is raised on the next run. If it won't be held, choose
 
 **Log labour**, under **Labour, parts and costs**, records the hours, who worked
 them and an hourly rate. In a team, **Who** offers its members. The team's owner
-and administrators can give each member a **usual hourly rate** on the
-[Team page](/team): it fills the rate in, and you can change it for those hours.
-Only they see a usual rate and what those hours cost. For anyone else the line
-says **Private**, and the total says how many lines it leaves out.
+can give each member a **usual hourly rate** on the [Team page](/team): it fills
+the rate in, and the owner can change it for those hours. Nobody else sees a
+usual rate, or what those hours cost: for everyone else the line says
+**Private**, and the total says how many lines it leaves out.
 
 ## Parts taken from stock
 
