@@ -20,10 +20,10 @@ UNITS = {"repair": {"hours": "h", "days": "days"}, "downtime": {"unplanned": "h"
          "people": {"hours": "h"}}
 #: Each list's own columns, after the ones every list has: (heading, the row's key).
 OWN: dict[str, tuple[tuple[str, str], ...]] = {
-    "visits": (("Due", "due"), ("On time until", "until"), ("Done", "done_on"), ("Days late", "days_late"),
-               ("Put off to", "moved_to"), ("Reason", "reason")),
+    "visits": (("Due", "due"), ("On time until", "until"), ("Done", "done_on"), ("Days past its window", "days_late"),
+               ("Deferred to", "moved_to"), ("Reason", "reason")),
     "overdue": (("Due", "due"), ("Days overdue", "days_late")),
-    "put_off": (("Due", "due"), ("Put off to", "moved_to"), ("Reason", "reason")),
+    "deferred": (("Due", "due"), ("Deferred to", "moved_to"), ("Reason", "reason")),
     "parts": (("Part", "name"), ("Part number", "number")), "people": (("Person", "name"),)}
 
 

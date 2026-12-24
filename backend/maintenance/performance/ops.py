@@ -14,7 +14,7 @@ class PerformanceOps:
 
     def performance(self, start=None, end=None, position_id=None, location_id=None) -> dict:
         """The figures for a period (days, the last 12 months when not given) and an asset or a place: done on time,
-        overdue, planned and unplanned work, repair time, downtime, cost, put off and skipped, parts used, who did it; by month
+        overdue, planned and unplanned work, repair time, downtime, cost, deferred and skipped, parts used, who did it; by month
         and by asset, each with how it's counted."""
         from backend.maintenance.performance import report
 

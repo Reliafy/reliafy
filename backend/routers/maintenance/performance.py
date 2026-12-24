@@ -14,7 +14,7 @@ from backend.routers.maintenance._base import WORK_ORDERS, _run, maintenance, ro
 def get_performance(start: str | None = None, end: str | None = None, position_id: str | None = None,
                     location_id: str | None = None, m: Maintenance = Depends(maintenance)) -> JSONResponse:
     """The figures from start to end (days; by default the last 12 months) for everything, or a position and what's
-    inside it, or a place: done on time, overdue, planned and unplanned, repair time, downtime, cost, put off and
+    inside it, or a place: done on time, overdue, planned and unplanned, repair time, downtime, cost, deferred and
     skipped, parts used, who did the work; by month and by asset, each saying how it's counted."""
     return _run(m.performance, start, end, position_id or None, location_id or None)
 

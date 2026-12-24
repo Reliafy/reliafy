@@ -20,7 +20,7 @@ import Loading from "./ui/Loading.jsx";
 
 const PAGE = 100;
 
-const DATE = { visits: "Due", overdue: "Due", put_off: "Due", cost: "Finished", parts: "Finished", work: "Closed", repair: "Closed", people: "Finished" };
+const DATE = { visits: "Due", overdue: "Due", deferred: "Due", cost: "Finished", parts: "Finished", work: "Closed", repair: "Closed", people: "Finished" };
 
 // The page a row's name opens: its work order, else the task or package it's owed for.
 function rowPath(r) {

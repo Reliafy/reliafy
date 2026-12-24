@@ -7,9 +7,9 @@ with no job yet. What came of it:
   package's is its date and the days after it the package allowed **on that date**: a window widened since
   doesn't make an old visit on time. Days the package was paused, or out of season, don't count. With a
   window in hours, its reading and the hours after it, by the counter on the day it was done;
-* ``deferred``: put off, with a reason, and done after its own window (or not done yet, and past it). Not on
+* ``deferred``: deferred, with a reason, and done after its own window (or not done yet, and past it). Not on
   time, whoever agreed to it, but told apart from work that was simply late. ``missed_new`` says it wasn't done
-  by its new date either. One put off and done inside its own window all the same was on time;
+  by its new date either. One deferred and done inside its own window all the same was on time;
 * ``late``: done after its window, or not done and past it, with nothing said about it;
 * ``skipped``: passed over, with a reason: missed;
 * ``waiting``: not done, and still inside its window. Not counted yet;
@@ -84,7 +84,7 @@ class Visits:
         if not self.f.within(own):
             return None
         row: Row = {"target": target, "due": own, "job": w, "outcome": outcome, "done_on": None, "until": None,
-                    "moved_to": None, "reason": None, "why": None, "days_late": 0, "missed_new": False, "passed": False, "times_put_off": 0,
+                    "moved_to": None, "reason": None, "why": None, "days_late": 0, "missed_new": False, "passed": False, "times_deferred": 0,
                     "at": w["at"] if w else None, "group": w["group"] if w else None} | more
         if row["group"] is None:
             return None
@@ -137,10 +137,10 @@ class Visits:
     def _done(self, w: dict) -> str | None:
         return w["closed"] if w["status"] == "closed" else None
 
-    def _put_off(self, w: dict) -> dict:
-        """What a job says about its visit having been put off."""
+    def _deferred(self, w: dict) -> dict:
+        """What a job says about its visit having been deferred."""
         moves = (w.get("visit") or {}).get("deferrals") or []
-        return {"moved_to": moves[-1]["to"], "reason": moves[-1]["reason"], "times_put_off": len(moves)} if moves else {}
+        return {"moved_to": moves[-1]["to"], "reason": moves[-1]["reason"], "times_deferred": len(moves)} if moves else {}
 
     def _not_done(self, target: str, own: str, w: dict) -> bool:
         """A cancelled job deals with nothing: its visit is judged by what was raised for it after, or skipped."""
@@ -159,7 +159,7 @@ class Visits:
             return
         if self._not_done(task["id"], own, w):
             return
-        done, more = self._done(w), self._put_off(w)
+        done, more = self._done(w), self._deferred(w)
         until = visit.get("on_time_until") or own
         self._judged(task["id"], own, w, done, until, more)
         through = done or next_day(self.today, -1)
@@ -205,7 +205,7 @@ class Visits:
         own = w["visit_on"]
         if self._not_done(root["id"], own, w):
             return
-        done, more = self._done(w), self._put_off(w)
+        done, more = self._done(w), self._deferred(w)
         self._one_package_visit(w, root, own, w.get("visit_hours"), done, (w.get("visit") or {}).get("on_time_until"), more)
         through = done or next_day(self.today, -1)
         if root["timing"] != "fixed" or through <= own or not self._period_reaches(through):
@@ -263,7 +263,7 @@ class Visits:
     def _by_meter(self, pkg: dict, own: str, hours: float, tol: float, done: str | None, moved_to: str | None,
                   to_reading: float | None) -> tuple[str, bool, str | None]:
         """The same for a window in hours, by the hours counter on the day it was done (or its latest reading):
-        what came of it, whether it missed the date or reading it was put off to, and why it can't be judged."""
+        what came of it, whether it missed the date or reading it was deferred to, and why it can't be judged."""
         cad = self.m._cadence(pkg) if pkg.get("unit") == "hours" else None
         readings = cad.readings if cad else []
         day = done or self.today
@@ -312,7 +312,7 @@ class Visits:
                 days = self._skipped_days(node, e)
                 for i, day in enumerate(days):
                     row = self._add(node["id"], day, jobs.get(e.get("work_order_id")), SKIPPED, at=at, group=group, reason=e["reason"],
-                                    done_on=None, passed=i > 0, decided_on=e["on"], times_put_off=len(moves) if not i else 0)
+                                    done_on=None, passed=i > 0, decided_on=e["on"], times_deferred=len(moves) if not i else 0)
                     if row is not None and row["outcome"] != SKIPPED and not row["done_on"]:
                         row.update(outcome=SKIPPED, reason=e["reason"])
 
@@ -350,12 +350,12 @@ class Visits:
             if state["open"] or not day or day > self.today or m._was_out(root, self.today):
                 continue
             hours = m._visit_hours(root, day) if root["unit"] == "hours" else None
-            put_off = state.get("deferral")
-            more = {"moved_to": put_off["to"], "reason": put_off["entries"][-1]["reason"],
-                    "times_put_off": len(put_off["entries"])} if put_off else {}
+            deferral = state.get("deferral")
+            more = {"moved_to": deferral["to"], "reason": deferral["entries"][-1]["reason"],
+                    "times_deferred": len(deferral["entries"])} if deferral else {}
             where = {"at": at, "group": group}
             tol = m._tolerance_days(as_it_was(root, day))
-            until = None if put_off else max(next_day(day, tol), m.held_to(root, day))  # moved off a day off
+            until = None if deferral else max(next_day(day, tol), m.held_to(root, day))  # moved off a day off
             self._one_package_visit(None, root, day, hours, None, until, more, **where)
             for later, reading in m._passed_since(root, day, hours):
                 self._one_package_visit(None, root, later, reading, None, None, _reaching(more, later), passed=True, **where)
@@ -378,7 +378,7 @@ class Visits:
         return entry is None or bool(self.m.own_job_limit(task))
 
     def _task_owed(self, task: dict, entry: dict | None) -> tuple[str | None, str | None, dict]:
-        """A task's next visit's own date, the last day it's on time, and what it was put off to."""
+        """A task's next visit's own date, the last day it's on time, and what it was deferred to."""
         m = self.m
         if entry:
             own = m.own_job_limit(task)
@@ -388,13 +388,13 @@ class Visits:
             until = own and m._task_window(task, own, m._first_limit(task)[1])
         else:
             own = until = self.f.task_due(task)
-        put_off = self.f.counted(task).get("deferral")
-        return own, until, {"moved_to": put_off["to"], "reason": put_off["entries"][-1]["reason"],
-                            "times_put_off": len(put_off["entries"])} if own and put_off else {}
+        deferral = self.f.counted(task).get("deferral")
+        return own, until, {"moved_to": deferral["to"], "reason": deferral["entries"][-1]["reason"],
+                            "times_deferred": len(deferral["entries"])} if own and deferral else {}
 
 
 def _reaching(more: dict, day: str) -> dict:
-    """What a visit was put off to, for another that passed meanwhile: one due after the new date wasn't put off."""
+    """What a visit was deferred to, for another that passed meanwhile: one due after the new date wasn't deferred."""
     return more if more and day <= more["moved_to"] else {}
 
 
@@ -406,7 +406,7 @@ def due_words(row: Row) -> str:
         return f"Skipped: {row['reason']}"
     bits = []
     if row["moved_to"]:
-        bits.append(f"put off to {date_text(row['moved_to'], 'exact')}: {row['reason']}")
+        bits.append(f"deferred to {date_text(row['moved_to'], 'exact')}: {row['reason']}")
         if row["missed_new"]:
             bits.append("not done by then either")
     if row["passed"]:

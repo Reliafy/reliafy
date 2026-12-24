@@ -21,17 +21,17 @@ ENOUGH = 5
 
 #: Each figure's title, and its parts in order: (key, label).
 TITLES = {"visits": "Done on time", "overdue": "Overdue now", "work": "Planned work", "repair": "Repair time",
-          "downtime": "Downtime", "cost": "Cost", "put_off": "Put off and skipped", "parts": "Parts used",
+          "downtime": "Downtime", "cost": "Cost", "deferred": "Deferred and skipped", "parts": "Parts used",
           "people": "Who did the work"}
 PARTS: dict[str, tuple[tuple[str, str], ...]] = {
-    "visits": (("on_time", "On time"), ("late", "Late"), ("deferred", "Deferred, done after its original window"),
+    "visits": (("on_time", "On time"), ("late", "Late"), ("deferred", "Deferred past its original window"),
                ("skipped", "Skipped"), ("waiting", "Still inside its window"), ("unjudged", "Couldn't be judged")),
     "overdue": (("to_7", "1 to 7 days"), ("to_30", "8 to 30 days"), ("to_90", "31 to 90 days"), ("over_90", "Over 90 days")),
     "work": (("planned", "Planned"), ("unplanned", "Not planned"), ("other", "Neither")),
     "repair": (("hours", "Hours logged"), ("days", "Days from raised to finished")),
     "downtime": (("unplanned", "Not planned"), ("planned", "Planned")),
     "cost": (("labour", "Labour"), ("parts", "Parts"), ("other", "Other")),
-    "put_off": (("deferred", "Put off"), ("skipped", "Skipped"), ("left_off", "Left off a visit")),
+    "deferred": (("deferred", "Deferred"), ("skipped", "Skipped"), ("left_off", "Left off a visit")),
     "parts": (("quantity", "Quantity"), ("cost", "Cost")),
     "people": (("hours", "Hours logged"),)}
 #: The parts a share is of, asked for as one: "3 of 6 visits" opens those six, and not what's beside them.
@@ -40,11 +40,11 @@ WHOLE: dict[str, dict[str, tuple[str, ...]]] = {"visits": {"due": JUDGED}, "work
 #: How each is counted, in a line, and what to know beside it.
 HOW = {
     "visits": ("Visits due in the period and done inside their own window, as it was on the day.",
-               "A visit is a task on its own, or a work package. One put off and done after its original window isn't on "
-               "time, whoever agreed to it; one skipped was missed."),
+               "A visit is a task on its own, or a work package. One deferred past its original window isn't on time, "
+               "whoever agreed to it; one skipped was missed."),
     "overdue": ("Late today, whatever the period: the same count as Home.",
                 "Open work orders past their due date or their package's window, and tasks overdue with no work order open "
-                "for them yet. The age is the days since each became late."),
+                "for them yet. One deferred is late once its new date has passed. The age is the days since each became late."),
     "work": ("Work orders closed in the period: planned, or not.",
              "Planned is work from the plan's dates, and any other preventive or inspection work order. Not planned is "
              "corrective work, and work raised by an alarm, an event or a reading."),
@@ -57,8 +57,8 @@ HOW = {
     "cost": ("Work orders finished in the period, each at the total on its own page.",
              "In the month it was finished: labour is hours at their rate, parts are quantity at their price. Consumables used "
              "in the period are in Other."),
-    "put_off": ("Visits due in the period that were put off or skipped, and tasks left off one when it was closed.",
-                "By the reason given. One put off and still done inside its original window is on time all the same."),
+    "deferred": ("Visits due in the period that were deferred or skipped, and tasks left off one when it was closed.",
+                "By the reason given. One deferred and still done inside its original window is on time all the same."),
     "parts": ("Parts on the work orders finished in the period.", "Their cost is the Parts in the cost above."),
     "people": ("Hours logged on the work orders finished in the period, by who worked them.",
                "On time, overdue and closed go by who a work order is assigned to, the first person named. Work with nobody "
@@ -130,7 +130,7 @@ class Figures:
         on_time = int(sums.get("on_time", 0))
         waiting, unjudged = int(sums.get("waiting", 0)), int(sums.get("unjudged", 0))
         missed_new = sum(1 for r in rows if r["outcome"] == "deferred" and r["missed_new"])
-        open_still = sum(1 for r in rows if r["outcome"] == "deferred" and not r["done_on"])
+        to_come = sum(1 for r in rows if r["outcome"] == "deferred" and not r["done_on"] and not r["missed_new"])
         why: dict[str, int] = {}
         for r in rows:
             if r["outcome"] == "unjudged":
@@ -149,8 +149,9 @@ class Figures:
                     f"{'its window' if waiting == 1 else 'their windows'}: counted once that's over." if waiting else "",
                     f"{plural(unjudged, 'visit')} couldn't be judged and {'isn' if unjudged == 1 else 'aren'}'t counted: "
                     + "; ".join(f"{k[0].lower() + k[1:]} ({n})" for k, n in why.items()) + "." if unjudged else "",
-                    f"Of the deferred, {plural(open_still, 'is', 'are')} not done yet." if open_still else "",
-                    f"Of the deferred, {plural(missed_new, 'missed its', 'missed their')} new date too." if missed_new else "",
+                    f"Of the deferred, {plural(to_come, 'is', 'are')} still to do, and {'its new date hasn' if to_come == 1 else 'their new dates haven'}'t "
+                    "passed." if to_come else "",
+                    f"Of the deferred, {plural(missed_new, 'missed its', 'missed their')} new {'date' if missed_new == 1 else 'dates'} too." if missed_new else "",
                     f"{plural(own_only, 'work order was', 'work orders were')} raised before the plan's dates last changed: only the "
                     "visit each was raised for is counted, not any that passed while it was open." if own_only else ""]}
 
@@ -209,9 +210,10 @@ class Figures:
         stops = len({r["id"] for r in rows})
         going = len({r["id"] for r in rows if r["stop"].get("started") and not r["stop"].get("ended")})
         untimed = len({r["id"] for r in rows if r["stop"].get("hours")})
+        sudden = len({r["id"] for r in rows if "unplanned" in r["adds"]})
         answer = "No stops were recorded in this period." if not stops else (
             f"{number(unplanned)} h not planned and {number(planned)} h planned, from {plural(stops, 'stop')}.")
-        return {"answer": answer, "stops": stops, "notes": [
+        return {"answer": answer, "stops": stops, "unplanned_stops": sudden, "notes": [
             f"{plural(going, 'is', 'are')} still going, counted to now." if going else "",
             f"{plural(untimed, 'stop gives', 'stops give')} hours but no times, so an overlap with another can't be seen."
             if untimed else ""], "ranking": self._ranking(unplanned + planned)}
@@ -250,7 +252,7 @@ class Figures:
             "nothing." if no_price else "",
             f"{number(sum(so_far), 0)} so far on {plural(len(so_far), 'work order')} still open isn't in here." if so_far else ""]}
 
-    def _put_off(self, rows: list[Row], sums: dict) -> dict:
+    def _deferred(self, rows: list[Row], sums: dict) -> dict:
         reasons: dict[str, dict[str, int]] = {}
         said: dict[str, str] = {}
         for r in rows:
@@ -260,17 +262,17 @@ class Figures:
             for k in r["adds"]:
                 into[k] = into.get(k, 0) + 1
         deferred, skipped, left = (int(sums.get(k, 0)) for k in ("deferred", "skipped", "left_off"))
-        anyway = sum(1 for r in rows if r.get("times_put_off") and r.get("outcome") == "on_time")
-        waiting = sum(1 for r in rows if r.get("times_put_off") and r.get("outcome") == "waiting")
-        said_of = [f"{plural(deferred, 'visit')} put off" if deferred else "", f"{plural(skipped, 'visit')} skipped" if skipped else "",
+        anyway = sum(1 for r in rows if r.get("times_deferred") and r.get("outcome") == "on_time")
+        waiting = sum(1 for r in rows if r.get("times_deferred") and r.get("outcome") == "waiting")
+        said_of = [f"{plural(deferred, 'visit')} deferred" if deferred else "", f"{plural(skipped, 'visit')} skipped" if skipped else "",
                    f"{plural(left, 'task')} left off a visit" if left else ""]
-        answer = "Nothing due in this period was put off, skipped or left off." if not rows else (
+        answer = "Nothing due in this period was deferred, skipped or left off." if not rows else (
             "; ".join(x for x in said_of if x) + ".")
         listed: list[dict[str, Any]] = [
-            {"key": k, "reason": said[k], **{p: n.get(p, 0) for p, _ in PARTS["put_off"]}} for k, n in reasons.items()]
-        listed.sort(key=lambda x: (-sum(x[p] for p, _ in PARTS["put_off"]), x["reason"].lower()))
+            {"key": k, "reason": said[k], **{p: n.get(p, 0) for p, _ in PARTS["deferred"]}} for k, n in reasons.items()]
+        listed.sort(key=lambda x: (-sum(x[p] for p, _ in PARTS["deferred"]), x["reason"].lower()))
         return {"answer": answer, "reasons": listed, "notes": [
-            f"{plural(anyway, 'was', 'were')} put off and done inside the original window all the same, so on time." if anyway else "",
+            f"{plural(anyway, 'was', 'were')} deferred and done inside the original window all the same, so on time." if anyway else "",
             f"{plural(waiting, 'is', 'are')} still inside the original window." if waiting else ""]}
 
     def _parts(self, rows: list[Row], sums: dict) -> dict:

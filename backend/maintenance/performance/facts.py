@@ -196,7 +196,7 @@ class Facts:
 
     def _may_restart(self, task: dict) -> bool:
         """Whether anything but its own record can move a task's schedule (as the asset tree's read asks): most have
-        never been restarted, put off or had an item fitted under them, and cost no reading of their own."""
+        never been restarted, deferred or had an item fitted under them, and cost no reading of their own."""
         if task.get("restart") or task.get("visit_changes") or task.get("counts_from") == "plan" \
                 or task.get("done_before_fit"):
             return True

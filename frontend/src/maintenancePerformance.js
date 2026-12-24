@@ -109,7 +109,7 @@ export const FIGURES = {
   repair: { rows: ["repair"], amount: { hours, days }, chart: ["hours"], sums: ["hours", "days"] },
   downtime: { rows: ["stop"], amount: hours, chart: ["unplanned", "planned"], sums: ["unplanned", "planned"] },
   cost: { rows: ["entry", "entries"], amount: money, chart: ["labour", "parts", "other"], sums: ["labour", "parts", "other"] },
-  put_off: { rows: ["entry", "entries"], amount: count },
+  deferred: { rows: ["entry", "entries"], amount: count },
   parts: { rows: ["part used", "parts used"], amount: { quantity: count, cost: money }, sums: ["quantity", "cost"] },
   people: { rows: ["entry", "entries"], amount: hours, sums: ["hours"] },
 };
@@ -134,7 +134,7 @@ export function tiles(read) {
     { label: "Done on time", value: share(visits), hint: visits.of ? `${formatCount(visits.value)} of ${plural(visits.of, "visit")}` : "No visits due" },
     { label: "Overdue now", value: formatCount(overdue.count), hint: overdue.oldest ? `Oldest ${plural(overdue.oldest.days, "day")} late` : "As of today" },
     { label: "Planned work", value: share(work), hint: work.of ? `${formatCount(work.value)} of ${plural(work.of, "work order")}` : "No work orders closed" },
-    { label: "Stopped, not planned", value: hoursText(stopped), hint: downtime.stops ? `From ${plural(downtime.stops, "stop")}, planned ones included` : "No stops recorded" },
+    { label: "Stopped, not planned", value: hoursText(stopped), hint: downtime.unplanned_stops ? `From ${plural(downtime.unplanned_stops, "stop")}` : "None recorded" },
   ];
 }
 
@@ -298,7 +298,10 @@ export function rowText(row, fmtDate = (d) => d) {
   if (row.outcome === "on_time" || row.outcome === "late" || row.outcome === "deferred") {
     bits.push(row.done_on ? `Done ${fmtDate(row.done_on)}` : row.outcome === "on_time" ? "" : "Not done yet");
   }
-  if (row.days_late > 0) bits.push(`${plural(row.days_late, "day")} late`);
+  // One deferred isn't called late: it's past the window it began with, and still to do until its new date.
+  if (row.outcome === "deferred") {
+    if (row.done_on) bits.push(`${plural(row.days_late, "day")} past its window`);
+  } else if (row.days_late > 0) bits.push(`${plural(row.days_late, "day")} late`);
   const last = bits.filter(Boolean).join(", ");
   // The chip beside it has said "Skipped".
   const text = row.outcome === "skipped" ? (row.text || "").replace(/^Skipped(: )?/, "") : row.text;

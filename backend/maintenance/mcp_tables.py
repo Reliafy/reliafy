@@ -262,7 +262,7 @@ LIST_KINDS: Table = {
     "performance": ("", "since until position_id location_id figure part month asset_id key person limit offset", """How
         maintenance went from since to until (days; default the last 12 months), for everything or a position (and
         what's inside it) or a place: figures visits (done on time), overdue, work (planned, unplanned), repair,
-        downtime, cost, put_off, parts, people (who did it), each with its answer, its parts and how it's counted; months; assets
+        downtime, cost, deferred (and skipped), parts, people (who did it), each with its answer, its parts and how it's counted; months; assets
         (limit, default 50). figure: the rows behind that one, which add up to it; part (one of its parts), month
         ('2026-11'), asset_id (a row of assets), key (a reason, or a part used) and person (the key of a row of
         people's listed) narrow them."""),

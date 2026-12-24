@@ -75,7 +75,7 @@ def test_the_workbook_adds_up(m, today):
     assert name == "Performance 2025-11-01 to 2026-10-12.xlsx"
     book = load_workbook(io.BytesIO(file.read()))
     assert book.sheetnames == ["Summary", "By month", "By asset", "By person", "Done on time", "Overdue now", "Planned work",
-                               "Repair time", "Downtime", "Cost", "Put off and skipped", "Parts used", "Who did the work"]
+                               "Repair time", "Downtime", "Cost", "Deferred and skipped", "Parts used", "Who did the work"]
 
     def rows(sheet):
         head, *found = book[sheet].iter_rows(values_only=True)

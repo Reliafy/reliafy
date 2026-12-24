@@ -17,7 +17,7 @@ from backend.maintenance.performance.visits import JUDGED, Row
 
 #: The figures there's a column for, which a list can be narrowed to one person in. (Stops, costs and parts are an
 #: asset's: who had the job didn't choose them.)
-BY_PERSON = ("visits", "overdue", "work", "repair", "put_off", "people")
+BY_PERSON = ("visits", "overdue", "work", "repair", "deferred", "people")
 NO_NAME = "Nobody named"
 
 

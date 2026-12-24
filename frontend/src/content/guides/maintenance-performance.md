@@ -52,12 +52,13 @@ Each is judged against its own window.
 - **On time**: done by the last day of its window, as that window was on the day.
   Widening a package's window today doesn't make last year's visits on time.
 - **Late**: done after its window, or not done yet with the window over.
-- **Deferred, done after its original window**: put off with a reason, and done
-  after the window it had to begin with. It's kept apart from work that was simply
-  late, but it isn't on time, even if someone approved it.
+- **Deferred past its original window**: deferred with a reason, and done after the
+  window it had to begin with, or still to do with that window over. It's kept apart
+  from work that was simply late, but it isn't on time, even if someone approved it.
+  The page says how many are still to do by a new date that hasn't passed.
 - **Skipped**: that visit was missed, with the reason given.
 
-The four add up to every visit that was due. A visit put off and still done
+The four add up to every visit that was due. A visit deferred and still done
 inside its original window is on time.
 
 Two more are shown beside them and not counted. **Still inside its window** isn't
@@ -67,7 +68,8 @@ window is in hours and nobody read the hours counter.
 ## Overdue now
 
 What's late as of today, whatever period you've picked. It's the same count as on
-Home, with how many days each has been late.
+Home, with how many days each has been late. A deferred visit isn't here until its
+new date has passed.
 
 ## Planned work, and repair time
 
@@ -91,7 +93,7 @@ failure times the hours set on its failure mode, whether or not a stop was
 recorded. With one asset picked, the page shows both, so you can see how far apart
 they are.
 
-## Cost, put off and skipped, and parts
+## Cost, deferred and skipped, and parts
 
 **Cost** is each work order finished in the period at the total on its own page:
 labour, parts and other costs, with consumables under other. Hours with no rate and
@@ -99,7 +101,7 @@ parts with no price add nothing, and the page says how many there are. Someone's
 usual rate is private to whoever runs the workspace, so for anyone else the cost
 leaves those hours out, and says how many.
 
-**Put off and skipped** lists the reasons people gave. **Parts used** lists the
+**Deferred and skipped** lists the reasons people gave. **Parts used** lists the
 parts on those work orders, the dearest first.
 
 ## Take it with you

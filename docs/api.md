@@ -825,11 +825,11 @@ maintenance went, for everything, a `position_id` (and all inside it) or a
 | `repair` | `hours`, `days` | hours logged on corrective work orders, and days from raised to closed; `basis` says which `value` is |
 | `downtime` | `unplanned`, `planned` | hours stopped, an overlap once |
 | `cost` | `labour`, `parts`, `other` | work orders finished |
-| `put_off` | `deferred`, `skipped`, `left_off` | with `reasons` |
+| `deferred` | `deferred`, `skipped`, `left_off` | with `reasons` |
 | `parts` | `quantity`, `cost` | with `listed`, a row for each part |
 | `people` | `hours` | hours logged on work orders finished, by who worked them; with `listed`, a row for each person |
 
-A visit put off and done after its original window is `deferred`, not on time; one
+A visit deferred past its original window is `deferred`, not on time (done or not yet); one
 skipped was missed. A share or an average is `null` under 5 (`enough`), and the
 `answer` says "Not enough yet" and how much there is. `assets` has the same for
 each asset or place just under the one asked about. `people`'s `listed` has

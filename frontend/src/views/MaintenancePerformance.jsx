@@ -29,9 +29,9 @@ import "./MaintenancePerformance.css";
 const HELP = { guide: "maintenance-performance" };
 const PURPOSE = "How maintenance went over a period. Every number opens the jobs behind it.";
 // The order the figures are read in: what's late, then the work, then what it cost.
-const CARDS = ["visits", "overdue", "work", "repair", "downtime", "cost", "put_off", "parts"];
+const CARDS = ["visits", "overdue", "work", "repair", "downtime", "cost", "deferred", "parts"];
 
-// Maintenance › Performance: done on time, overdue, planned work, repair time, downtime, cost, put off and skipped,
+// Maintenance › Performance: done on time, overdue, planned work, repair time, downtime, cost, deferred and skipped,
 // parts used and who did it, over a period. The period, the place and the list open are all in the address.
 export default function MaintenancePerformance() {
   const [params, setParams] = useSearchParams();
@@ -145,7 +145,7 @@ export default function MaintenancePerformance() {
                 const x = data.figures[k];
                 return (
                   <FigureCard key={k} x={x} months={data.months} listTo={listTo}>
-                    {k === "put_off" ? <Reasons x={x} listTo={listTo} /> : k === "parts" ? <PartsUsed x={x} listTo={listTo} /> : null}
+                    {k === "deferred" ? <Reasons x={x} listTo={listTo} /> : k === "parts" ? <PartsUsed x={x} listTo={listTo} /> : null}
                   </FigureCard>
                 );
               })}

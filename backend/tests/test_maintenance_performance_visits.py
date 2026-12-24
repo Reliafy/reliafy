@@ -114,14 +114,14 @@ def test_days_a_package_was_paused_do_not_make_its_visit_late(m, today):
     assert _visits(m) == {"on_time": 1}  # 13 to 19 September don't count
 
 
-# ---- put off and skipped ------------------------------------------------------------------------
+# ---- deferred and skipped ------------------------------------------------------------------------
 
-def test_put_off_and_done_after_its_own_window_is_deferred_not_on_time_and_not_plain_late(m, today):
+def test_deferred_and_done_after_its_own_window_is_neither_on_time_nor_plain_late(m, today):
     a, b, c, d = (_pump(m, name=f"Pump {n}", tolerance=2) for n in "ABCD")
     jobs = [_raise(m, today, x, "2026-09-10") for x in (a, b, c, d)]
     for wo in jobs[:3]:
         m.defer_visit(wo, to="2026-09-20", reason="Waiting for a part")
-    _do(m, today, jobs[0], "2026-09-12")  # put off, and done inside its own window all the same
+    _do(m, today, jobs[0], "2026-09-12")  # deferred, and done inside its own window all the same
     _do(m, today, jobs[1], "2026-09-18")  # by its new date
     _do(m, today, jobs[3], "2026-09-18")  # nobody said anything
     _do(m, today, jobs[2], "2026-09-25")  # not by its new date either
@@ -133,18 +133,18 @@ def test_put_off_and_done_after_its_own_window_is_deferred_not_on_time_and_not_p
     assert "Of the deferred, 1 missed its new date too." in figure["notes"]
     by_new = {r["work_order"]["id"]: r for r in m.performance_rows("visits", part="deferred")["rows"]}
     assert by_new[jobs[1]]["missed_new"] is False and by_new[jobs[2]]["missed_new"] is True
-    assert by_new[jobs[1]]["text"] == "Put off to 20 Sep 2026: Waiting for a part; on time until 12 Sep 2026"
-    # The three put off, with why, whatever came of them.
-    put_off = m.performance()["figures"]["put_off"]
-    assert put_off["reasons"] == [{"key": "waiting for a part", "reason": "Waiting for a part", "deferred": 3, "skipped": 0,
+    assert by_new[jobs[1]]["text"] == "Deferred to 20 Sep 2026: Waiting for a part; on time until 12 Sep 2026"
+    # The three deferred, with why, whatever came of them.
+    deferred = m.performance()["figures"]["deferred"]
+    assert deferred["reasons"] == [{"key": "waiting for a part", "reason": "Waiting for a part", "deferred": 3, "skipped": 0,
                                    "left_off": 0}]
-    assert "1 was put off and done inside the original window all the same, so on time." in put_off["notes"]
-    assert m.performance_rows("put_off", key="waiting for a part")["total"] == 3
+    assert "1 was deferred and done inside the original window all the same, so on time." in deferred["notes"]
+    assert m.performance_rows("deferred", key="waiting for a part")["total"] == 3
     _same_after_rebuild(m)
 
 
 def test_a_visit_moved_before_its_job_was_raised_and_a_job_planned_for_another_day(m, today):
-    """As the calendar moves them: a visit is put off, with why; a job's planned day says nothing about its window."""
+    """As the calendar moves them: a visit is deferred, with why; a job's planned day says nothing about its window."""
     moved, planned = _pump(m, name="Moved", tolerance=2), _pump(m, name="Planned", tolerance=2)
     today.set("2026-09-05")
     m.defer_visit(moved["pkg"], to="2026-09-20", reason="Two fitters away")
@@ -162,12 +162,12 @@ def test_a_visit_moved_before_its_job_was_raised_and_a_job_planned_for_another_d
     _same_after_rebuild(m)
 
 
-def test_putting_one_visit_off_does_not_excuse_a_later_one_that_passed(m, today):
+def test_deferring_one_visit_does_not_excuse_a_later_one_that_passed(m, today):
     x = _pump(m)
     wo = _raise(m, today, x, "2026-09-10")
     m.defer_visit(wo, to="2026-10-05", reason="Harvest")
     today.set("2026-11-15")
-    # Only September's was put off: October's and November's were simply missed.
+    # Only September's was deferred: October's and November's were simply missed.
     assert _visits(m) == {"deferred": 1, "late": 2}
     assert _row(m, "2026-11-10")["moved_to"] is None
     _do(m, today, wo, "2026-11-16")
@@ -175,14 +175,39 @@ def test_putting_one_visit_off_does_not_excuse_a_later_one_that_passed(m, today)
     _same_after_rebuild(m)
 
 
-def test_put_off_with_its_new_date_still_to_come_is_deferred_once_its_own_window_is_over(m, today):
-    x = _pump(m, tolerance=2)
-    wo = _raise(m, today, x, "2026-09-10")
-    m.defer_visit(wo, to="2026-09-30", reason="Harvest")
-    assert _visits(m) == {"waiting": 1}
-    today.set("2026-09-13")
-    assert _visits(m) == {"deferred": 1}
-    assert "Of the deferred, 1 is not done yet." in m.performance()["figures"]["visits"]["notes"]
+def test_deferred_to_a_date_still_ahead_is_still_to_do_and_not_overdue_until_that_has_passed(m, today):
+    # The same visit three ways: a package's with its job raised, a package's with none yet, and a task's own.
+    job, none = _pump(m, name="Job", tolerance=2), _pump(m, name="None yet", tolerance=2)
+    p = m.create_position("Fan")["id"]
+    task = m.create_task(p, "Clean the fan", 1, "months", start="2026-09-10")["id"]
+    wo = _raise(m, today, job, "2026-09-05")
+    for x in (wo, none["pkg"], task):
+        m.defer_visit(x, to="2026-09-30", reason="Harvest")
+
+    def read(day):
+        today.set(day)
+        got = m.performance(start="2026-09-01")["figures"]
+        home = m.late_counts(m.work_orders("open"), m.due_tasks(30))
+        assert got["overdue"]["count"] == home["work_orders_late"] + home["tasks_overdue_without_work_order"]
+        return _visits(m, start="2026-09-01"), got["overdue"]["count"], got["visits"]["notes"]
+
+    assert read("2026-09-10")[:2] == ({"waiting": 3}, 0)
+    # Its own window over, its new date to come: it can't be on time any more, and it isn't late work either.
+    for day in ("2026-09-13", "2026-09-30"):
+        visits, overdue, notes = read(day)
+        assert (visits, overdue) == ({"deferred": 3}, 0), day
+        assert notes == ["Of the deferred, 3 are still to do, and their new dates haven't passed."]
+    [part] = [x for x in m.performance()["figures"]["visits"]["parts"] if x["key"] == "deferred"]
+    assert part["label"] == "Deferred past its original window"  # done or not
+    rows = m.performance_rows("visits", start="2026-09-01")["rows"]
+    assert {(r["done_on"], r["moved_to"], r["missed_new"]) for r in rows} == {(None, "2026-09-30", False)}
+    assert all(r["text"].startswith("Deferred to 30 Sep 2026: Harvest") for r in rows)
+    # Its new date over too: overdue from here, and it says so.
+    assert read("2026-10-01")[:2] == ({"deferred": 3}, 3)  # the days after its date were its original window's
+    visits, overdue, notes = read("2026-10-08")
+    assert (visits["deferred"], overdue) == (3, 3)
+    assert "Of the deferred, 3 missed their new dates too." in notes and "still to do" not in " ".join(notes)
+    _same_after_rebuild(m)
 
 
 def test_a_skipped_visit_was_missed_and_each_one_passed_with_it(m, today):
@@ -195,7 +220,7 @@ def test_a_skipped_visit_was_missed_and_each_one_passed_with_it(m, today):
     assert _visits(m) == {"skipped": 3}
     assert _visits(m, start="2026-10-01", end="2026-10-31") == {"skipped": 1}
     assert _row(m, "2026-10-10")["reason"] == "Pump out on loan"
-    assert m.performance()["figures"]["put_off"]["reasons"][0]["skipped"] == 3
+    assert m.performance()["figures"]["deferred"]["reasons"][0]["skipped"] == 3
     m.put_visit_back(x["pkg"])
     assert _visits(m) == {"late": 3}
     _same_after_rebuild(m)

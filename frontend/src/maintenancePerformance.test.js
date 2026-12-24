@@ -15,7 +15,7 @@ const months = (n) => Array.from({ length: n }, (_, i) => {
 
 const visits = {
   key: "visits", title: "Done on time", answer: "3 of 6 visits on time: 50%.", of: 6, value: 3, share: 0.5, count: 8,
-  parts: [["on_time", "On time", 3], ["late", "Late", 1], ["deferred", "Deferred, done after its original window", 2], ["skipped", "Skipped", 0],
+  parts: [["on_time", "On time", 3], ["late", "Late", 1], ["deferred", "Deferred past its original window", 2], ["skipped", "Skipped", 0],
     ["waiting", "Still inside its window", 2], ["unjudged", "Couldn't be judged", 0]].map(([key, label, value]) => ({ key, label, value })),
   months: { "2026-11": { on_time: 1, late: 1, deferred: 2 }, "2026-12": { on_time: 2, waiting: 2 } },
 };
@@ -63,10 +63,10 @@ test("the picker lists places, then assets by the way down to them, and keeps th
 test("tiles give a share only where there's enough, and always what it's of", () => {
   const read = { figures: {
     visits, overdue: { count: 4, oldest: { days: 27 } }, work: { share: null, of: 2, value: 1 },
-    downtime: { stops: 3, parts: [{ key: "unplanned", value: 12.5 }, { key: "planned", value: 4 }] },
+    downtime: { stops: 3, unplanned_stops: 2, parts: [{ key: "unplanned", value: 12.5 }, { key: "planned", value: 4 }] },
   } };
   assert.deepEqual(tiles(read).map((t) => [t.value, t.hint]), [
-    ["50%", "3 of 6 visits"], ["4", "Oldest 27 days late"], ["Not enough yet", "1 of 2 work orders"], ["12.5 h", "From 3 stops, planned ones included"]]);
+    ["50%", "3 of 6 visits"], ["4", "Oldest 27 days late"], ["Not enough yet", "1 of 2 work orders"], ["12.5 h", "From 2 stops"]]);
   read.figures.visits = { ...visits, share: 0.996, of: 250, value: 249 };
   read.figures.overdue = { count: 0, oldest: null };
   read.figures.work = { share: null, of: 0, value: 0 };
@@ -93,7 +93,7 @@ test("amounts read in their own unit", () => {
 test("each month's numbers are written over its bar, and the parts differ in fill as well as colour", () => {
   const c = monthChart(visits, months(3));
   const bars = c.data.filter((t) => t.type === "bar");
-  assert.deepEqual(bars.map((b) => b.name), ["On time", "Late", "Deferred, done after its original window"]); // no empty Skipped
+  assert.deepEqual(bars.map((b) => b.name), ["On time", "Late", "Deferred past its original window"]); // no empty Skipped
   assert.deepEqual(bars[0].y, [null, 1, 2]);
   assert.equal(new Set(bars.map((b) => b.marker.pattern?.shape || "")).size, bars.length);
   const text = c.data.find((t) => t.mode === "text");
@@ -166,13 +166,13 @@ test("under a list's title: the month opened or the days, the place, and the ass
   const read = {
     start: "2026-01-01", end: "2026-12-24", today: "2026-12-24", scope: { kind: "position", id: "p1", name: "Line" }, months: months(12),
     assets: [{ id: "p1", name: "Line" }, { id: "p2", name: "Pump A" }],
-    figures: { visits, overdue: {}, put_off: { reasons: [{ key: "no access", reason: "No access" }] }, parts: { listed: [{ key: "k1", name: "Seal" }] } },
+    figures: { visits, overdue: {}, deferred: { reasons: [{ key: "no access", reason: "No access" }] }, parts: { listed: [{ key: "k1", name: "Seal" }] } },
   };
   assert.deepEqual(listScope({ figure: "visits" }, read), ["2026-01-01 to 2026-12-24", "Line"]);
   assert.deepEqual(listScope({ figure: "visits", month: "2026-11", asset_id: "p2" }, read), ["Nov 2026", "Line", "Pump A"]);
   assert.deepEqual(listScope({ figure: "visits", asset_id: "p1" }, read), ["2026-01-01 to 2026-12-24", "Line"]);
   assert.deepEqual(listScope({ figure: "overdue" }, { ...read, scope: { kind: "all", id: "", name: "Everything" } }), ["As of 2026-12-24"]);
-  assert.equal(listScope({ figure: "put_off", key: "no access" }, read).at(-1), "No access");
+  assert.equal(listScope({ figure: "deferred", key: "no access" }, read).at(-1), "No access");
   assert.equal(listScope({ figure: "parts", key: "k1" }, read).at(-1), "Seal");
 });
 
@@ -180,8 +180,10 @@ test("what happened to a row, in a line", () => {
   const day = (d) => `<${d}>`;
   assert.equal(rowText({ outcome: "late", done_on: "2026-10-15", days_late: 3, text: "On time until 12 Oct 2026" }, day),
     "Done <2026-10-15>, 3 days late. On time until 12 Oct 2026");
-  assert.equal(rowText({ outcome: "deferred", done_on: null, days_late: 1, text: "Put off to 20 Sep 2026: Waiting for a part" }, day),
-    "Not done yet, 1 day late. Put off to 20 Sep 2026: Waiting for a part");
+  assert.equal(rowText({ outcome: "deferred", done_on: null, days_late: 1, text: "Deferred to 20 Sep 2026: Waiting for a part" }, day),
+    "Not done yet. Deferred to 20 Sep 2026: Waiting for a part");
+  assert.equal(rowText({ outcome: "deferred", done_on: "2026-09-18", days_late: 6, text: "Deferred to 20 Sep 2026: Waiting for a part" }, day),
+    "Done <2026-09-18>, 6 days past its window. Deferred to 20 Sep 2026: Waiting for a part");
   assert.equal(rowText({ outcome: "skipped", done_on: null, days_late: 0, text: "Skipped: Not needed" }, day), "Not needed");
   assert.equal(rowText({ text: "Corrective" }, day), "Corrective");
 });

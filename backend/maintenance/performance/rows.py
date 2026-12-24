@@ -151,9 +151,9 @@ class Rows:
                    "date": u["on"], "adds": {"other": u["cost"]}, "text": f"Consumable: {u['qty']:g} {u.get('unit') or ''}".strip()
                    + f" of {u['name']}"}
 
-    def _put_off_rows(self) -> Iterator[Row]:
+    def _deferred_rows(self) -> Iterator[Row]:
         for v in self.visits.rows:
-            if v["outcome"] == SKIPPED or v["times_put_off"]:
+            if v["outcome"] == SKIPPED or v["times_deferred"]:
                 part = "skipped" if v["outcome"] == SKIPPED else "deferred"
                 yield {**v, "id": f"{v['target']}:{v['due']}", "month": v["due"][:7], "date": v["due"], "adds": {part: 1},
                        "key": v["reason"] or NO_REASON, "text": due_words(v)}
@@ -272,5 +272,5 @@ def _within_window(spans: Spans, a: datetime, b: datetime) -> Spans:
 
 FIGURES: dict[str, Callable[[Rows], Iterator[Row]]] = {
     "visits": Rows._visit_rows, "overdue": Rows._overdue_rows, "work": Rows._work_rows, "repair": Rows._repair_rows,
-    "downtime": Rows._downtime_rows, "cost": Rows._cost_rows, "put_off": Rows._put_off_rows, "parts": Rows._part_rows,
+    "downtime": Rows._downtime_rows, "cost": Rows._cost_rows, "deferred": Rows._deferred_rows, "parts": Rows._part_rows,
     "people": Rows._people_rows}

@@ -104,7 +104,7 @@ function useFirst(rows) {
   return [all ? rows : rows.slice(0, FIRST), more];
 }
 
-// Put off and skipped: each reason as it was given, with how many of each.
+// Deferred and skipped: each reason as it was given, with how many of each.
 export function Reasons({ x, listTo }) {
   const [rows, more] = useFirst(x.reasons);
   const parts = x.parts.filter((p) => p.value);
@@ -117,11 +117,11 @@ export function Reasons({ x, listTo }) {
             {rows.map((r) => (
               <tr key={r.key}>
                 <td className="perf-words">{r.reason}</td>
-                {parts.map((p) => <td key={p.key}><Behind to={listTo("put_off", { part: p.key, key: r.key })} label={`${r.reason}, ${p.label}`}>{formatCount(r[p.key])}</Behind></td>)}
+                {parts.map((p) => <td key={p.key}><Behind to={listTo("deferred", { part: p.key, key: r.key })} label={`${r.reason}, ${p.label}`}>{formatCount(r[p.key])}</Behind></td>)}
               </tr>
             ))}
           </tbody>
-          <tfoot><tr><td>In all</td>{parts.map((p) => <td key={p.key}><Behind to={listTo("put_off", { part: p.key })} label={p.label}>{formatCount(p.value)}</Behind></td>)}</tr></tfoot>
+          <tfoot><tr><td>In all</td>{parts.map((p) => <td key={p.key}><Behind to={listTo("deferred", { part: p.key })} label={p.label}>{formatCount(p.value)}</Behind></td>)}</tr></tfoot>
         </table>
       </div>
       {more}
