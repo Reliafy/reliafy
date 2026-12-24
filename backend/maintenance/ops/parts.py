@@ -105,6 +105,10 @@ class PartOps:
             where = ", ".join(f"{st['quantity']:g} at {at[0]['name'] if at else 'a location'}" for st, at in held[:3])
             why.append(f"{pt['part_number']} is in stock ({where}): issue or write it off first (maintenance parts.stock "
                        " with a negative quantity).")
+        coming = self.part_orders("open", part_id=part_id)
+        if coming:
+            why.append(f"{sum(o['to_come'] for o in coming):g} are on order: receive them, or cancel what isn't coming, "
+                       "first.")
         listed = self._listings_of(part_id)
         if listed:
             names = ", ".join(self.s.out(self.org, x["id"], "LISTED_AT")[0]["name"] for x in listed[:3])
@@ -249,6 +253,7 @@ class PartOps:
             loc = self.s.out(self.org, st["id"], "AT")[0]
             locs.append({"location": {"id": loc["id"], "name": loc["name"]}, "quantity": st["quantity"],
                          "reorder_point": st.get("reorder_point"), "counted": st.get("counted"),
+                         "keep_up_to": st.get("keep_up_to"), "shelf": st.get("shelf") or "",
                          "low": st.get("reorder_point") is not None and st["quantity"] <= st["reorder_point"]})
         return sorted(locs, key=lambda x: x["location"]["name"].lower())
 
@@ -262,7 +267,7 @@ class PartOps:
         today = date.fromisoformat(self.today())
         year_ago = (today - timedelta(days=365)).isoformat()
         used = sum(-mv["delta"] for st in stocks for mv in st.get("moves") or []
-                   if mv["delta"] < 0 and mv["on"] >= year_ago)
+                   if mv["delta"] < 0 and mv["on"] >= year_ago and not (mv.get("moved") or mv.get("undone")))
         on_hand = sum(st["quantity"] for st in stocks)
         monthly = used / 12 if used else 0
         by = pt.get("superseded_by") and self.s.node(self.org, pt["superseded_by"])
