@@ -106,6 +106,7 @@ from backend.maintenance import part_returns as _part_returns
 from backend.maintenance import follow_ups as _follow_ups
 from backend.maintenance import checklist_answers as _checklist_answers
 from backend.maintenance import stops as _stops
+from backend.maintenance import performance as _performance
 from backend.maintenance import workspace_settings as _workspace_settings
 from backend.maintenance.approvals import gate as _gate
 from backend.maintenance.approvals.ops import ApprovalOps
@@ -281,7 +282,7 @@ class Maintenance(PositionOps, ItemOps, FailureModeOps, RcmOps, RcmTaskOps, Task
                   _task_season.TaskSeasonOps, _plan_dates.PlanDateOps, _visit_moves.VisitMoveOps,
                   _working_days.WorkingDaysOps, _service_return.ServiceReturnOps, _first_dates.FirstDatesOps,
                   _job_needs.JobNeedsOps, _part_returns.PartReturnOps, _follow_ups.FollowUpOps,
-                  _checklist_answers.ChecklistAnswerOps, _stops.StopOps,
+                  _checklist_answers.ChecklistAnswerOps, _stops.StopOps, _performance.PerformanceOps,
                   _workspace_settings.WorkspaceSettingsOps, ImportProfileOps, _decision_timing.DecisionTimingOps,
                   _job_lines.JobLineOps, _task_impact.TaskImpactOps, _report_plan.ReportPlanOps,
                   PlanDraftOps, PlanOps, ApprovalOps):
@@ -431,5 +432,7 @@ def summary(m: Maintenance) -> dict:
 #    when (ended), from the events they already had
 # 7: a work package keeps the day its timing last changed (timing_changed) and when each task
 #    joined it (joined), from the events it already had: which passed visits are owed
+# 8: a work package keeps the windows (tolerance) and seasons it had before, and until when (windows),
+#    from the events it already had: whether a visit was on time goes by the window it had then
 
-PROJECTION_VERSION = 7
+PROJECTION_VERSION = 8
