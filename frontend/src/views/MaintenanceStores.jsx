@@ -126,7 +126,7 @@ function StockTab({ data, store, onStore, viewOnly, open }) {
       {data.stores.length > 0 ? <p className="maint-answer">{stockSentence(data, store)}</p>
         : <p className="text-muted">No part is kept in a store yet. A part&apos;s ⋯ › Received, issued or counted… says how many are on the shelf, and where.</p>}
       <SectionToolbar className="maint-filters" count={countText(rows.length, data.rows.length, ["row", "rows"])}
-                      search={{ value: query, onChange: setQuery, placeholder: "Search parts and shelves…" }}>
+                      search={{ value: query, onChange: setQuery, placeholder: "Search parts, shelves…" }}>
         {data.stores.length > 0 && <ListFilter label="Store" value={store} onChange={onStore} options={storeOptions(data)} />}
         <ListFilter label="Show" value={show} onChange={setShow} options={shows} />
       </SectionToolbar>
