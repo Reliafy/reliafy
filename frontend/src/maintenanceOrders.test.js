@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
   cancelNote, isOpenOrder, undatedRows, lateWorkText, createDetail, createLabel, createPlan, dueSearchText, inArea, daysLate, doneText, dueDays, dueHorizon, dueHorizonParams, dueWithinText, groupDue,
-  lateText, linesText, orderCardMeta, orderKind, orderTab, ordersPath, ordersSummary, packageMatches, packageNextVisit, packagePath, pauseRangeText, packageStatusText, packageStatusTone, packageTasksOn, splitOpen, orderLateText, packagesSummary,
+  lateText, linesText, orderCardMeta, orderKind, orderTab, ordersPath, ordersSummary, packageMatches, packageNextVisit, packagePath, pauseRangeText, packageStatusText, packageStatusTone, packageTasksOn, splitOpen, orderLateText, orderPackage, packagesSummary,
 } from "./maintenanceOrders.js";
 
 const TODAY = "2026-11-10";
@@ -77,11 +77,11 @@ test("ordersSummary puts the answer first, the late work in the shared wording",
   const open = [{ overdue: true, due: "2026-11-06" }, { overdue: false }, { overdue: false }];
   assert.equal(ordersSummary({ open, due: new Array(12), horizon: 30, today: TODAY,
     late: { work_orders_late: 1, tasks_overdue_without_work_order: 2 } }),
-  "3 open work orders. 1 work order late (the latest by 4 days) · 2 tasks overdue with no work order. 12 due in the next 30 days.");
+  "3 open work orders. 1 work order late (by up to 4 days) · 2 tasks overdue with no work order. 12 due in the next 30 days.");
   assert.equal(ordersSummary({ open: [], due: [1], horizon: { value: 6, unit: "weeks" } }), "No open work orders. 1 due in the next 6 weeks.");
   const two = [{ overdue: true, due: "2026-11-09" }, { overdue: true, due: "2026-11-03" }];
   assert.equal(ordersSummary({ open: two, today: TODAY, late: { work_orders_late: 2, tasks_overdue_without_work_order: 0 } }),
-    "2 open work orders. 2 work orders late (the latest by 7 days).");
+    "2 open work orders. 2 work orders late (by up to 7 days).");
   assert.equal(ordersSummary({ open: [{ overdue: false }], late: { work_orders_late: 0, tasks_overdue_without_work_order: 0 } }),
     "1 open work order. None late.");
   // No open work orders, but tasks overdue with none raised yet: still said.
@@ -96,10 +96,10 @@ test("a visit late by its hour meter is late by so many hours", () => {
   assert.equal(orderLateText({ overdue: true, due: "2026-11-06" }, TODAY), "4 days late");
   assert.equal(orderLateText({ overdue: false, due: "2026-11-06" }, TODAY), "");
   const late = { work_orders_late: 1, tasks_overdue_without_work_order: 0 };
-  assert.equal(ordersSummary({ open: [byMeter], today: TODAY, late }), "1 open work order. 1 work order late (the latest by 10 h).");
+  assert.equal(ordersSummary({ open: [byMeter], today: TODAY, late }), "1 open work order. 1 work order late (by up to 10 h).");
   // Days and hours don't compare: the latest is by the days one is, when any is.
   assert.equal(ordersSummary({ open: [byMeter, { overdue: true, due: "2026-11-06" }], today: TODAY, late: { ...late, work_orders_late: 2 } }),
-    "2 open work orders. 2 work orders late (the latest by 4 days).");
+    "2 open work orders. 2 work orders late (by up to 4 days).");
 });
 
 test("a package whose visit passed with no work order is late too", () => {
@@ -121,7 +121,7 @@ test("lateWorkText: one wording for the late work on Home, Orders and Assets", (
   assert.equal(lateWorkText({ work_orders_late: 0, tasks_overdue_without_work_order: 1 }), "1 task overdue with no work order");
   assert.equal(lateWorkText({ work_orders_late: 0, tasks_overdue_without_work_order: 0 }), "");
   assert.equal(lateWorkText(null), "");
-  assert.equal(lateWorkText({ work_orders_late: 3 }, { worst: "1 day" }), "3 work orders late (the latest by 1 day)");
+  assert.equal(lateWorkText({ work_orders_late: 3 }, { worst: "1 day" }), "3 work orders late (by up to 1 day)");
 });
 
 test("groupDue: packages by name, then the tasks in none", () => {
@@ -262,4 +262,10 @@ test("what Due soon can't list: each task, where it is and what it needs", () =>
     { id: "t2", name: "Grease it", where: "Motor", why: "counter readings", position: null }]);
   assert.deepEqual(undatedRows(rows, "l1").map((r) => r.id), ["t1"]); // one site picked
   assert.deepEqual(undatedRows(undefined), []);
+});
+
+test("a visit's package is named under its title only when the title says something else", () => {
+  assert.equal(orderPackage({ title: "Monthly pump service", package: { id: "p", name: "Monthly pump service" } }), "");
+  assert.equal(orderPackage({ title: "Pump service, with the seal", package: { id: "p", name: "Monthly pump service" } }), "Monthly pump service");
+  assert.equal(orderPackage({ title: "Bearing hot", package: null }), "");
 });

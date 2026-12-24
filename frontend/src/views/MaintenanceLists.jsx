@@ -79,7 +79,9 @@ import { modelDistId } from "../explorerModelSide.js";
 import { LEVEL_TEXT } from "../levels.js";
 import Callout from "../components/ui/Callout.jsx";
 import Button from "../components/ui/Button.jsx";
+import Chip from "../components/ui/Chip.jsx";
 import EmptyState from "../components/ui/EmptyState.jsx";
+import { orderLateText } from "../maintenanceOrders.js";
 import Section from "../components/ui/Section.jsx";
 import { useViewOnly, ViewOnlyNote } from "../components/MaintenanceDoor.jsx";
 
@@ -306,7 +308,8 @@ function OpenWorkHere({ loc }) {
                 <td><RowLink to={`/maintenance/work-orders/${w.id}`}>{w.title}</RowLink></td>
                 <td>{w.subject?.name}{subjectBadge(w.subject) && <> <span className="maint-badge">{subjectBadge(w.subject)}</span></>}
                   {w.location && ![loc.id, w.subject?.id].includes(w.location.id) && <div className="text-muted sm">{w.location.name}</div>}</td>
-                <td className="text-muted sm">{fmtDate(w.due)}</td>
+                <td className="maint-nowrap"><span className="text-muted sm">{fmtDate(w.due)}</span>
+                  {w.overdue && <> <Chip tone="danger">{orderLateText(w, workspaceToday()) || "late"}</Chip></>}</td>
               </tr>
             ))}
           </tbody>

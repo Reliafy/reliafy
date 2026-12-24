@@ -32,12 +32,13 @@ import "./Maintenance.css";
 import { tooLong } from "../maintenanceText.js";
 import { PageTitle } from "../components/usePageTitle.js";
 import { ORDERS_LABEL, ORDERS_PATH } from "../navigation.js";
-import { cancelNote, isOpenOrder, workOrderPath } from "../maintenanceOrders.js";
+import { cancelNote, isOpenOrder, orderLateText, workOrderPath } from "../maintenanceOrders.js";
 import { groupToTakeFrom, labourToSend, peopleToSend, privateRatesText, samePeople } from "../maintenancePeople.js";
 import { reportLink, rootCauseLabel } from "../failureReports.js";
 import { DateInput } from "../components/ui/DateTimeInput.jsx";
 import { Cluster } from "../components/ui/Layout.jsx";
 import Loading from "../components/ui/Loading.jsx";
+import Chip from "../components/ui/Chip.jsx";
 import ChoiceChips from "../components/ui/ChoiceChips.jsx";
 import { Select, TextInput } from "../components/ui/Controls.jsx";
 import QuantityInput from "../components/ui/QuantityInput.jsx";
@@ -89,6 +90,7 @@ export default function MaintenanceWorkOrder() {
 
   if (error && !wo) return <div className="app"><LoadFailed header onRetry={() => { setError(null); refresh(); }} error={error} notFound="Work order not found." to={ORDERS_PATH} label="Back to Orders" /></div>;
   if (!wo) return <div className="app"><Loading card /></div>;
+  const late = orderLateText(wo, workspaceToday()); // as Orders says it
 
   return (
     <div className="app">
@@ -97,7 +99,7 @@ export default function MaintenanceWorkOrder() {
         crumbs={[{ label: ORDERS_LABEL, to: ORDERS_PATH },
           ...(wo.subject ? [{ label: wo.subject.name, to: subjectPath(wo.subject) }] : [])]}
         title={`#${wo.number} ${wo.title}`}
-        badges={wo.priority ? <PriorityChip priority={wo.priority} /> : null}
+        badges={wo.priority || late ? <>{wo.priority && <PriorityChip priority={wo.priority} />}{late && <Chip tone="danger">{late}</Chip>}</> : null}
         meta={[wo.type, STATUS_LABELS[wo.status] || wo.status, `opened ${fmtDate(wo.opened)}`, wo.due && `due ${fmtDate(wo.due)}`,
           wo.closed && `closed ${fmtDate(wo.closed)}`, wo.trade && `needs: ${wo.trade}`,
           wo.external_id && `${wo.external_id} in the other system`,
@@ -199,7 +201,7 @@ export default function MaintenanceWorkOrder() {
         <Panel.Section label="Cancelled"><p>Cancelled {fmtDate(wo.closed)}{wo.cancel_reason ? `: ${wo.cancel_reason}` : ""}.</p></Panel.Section>
       ) : wo.status === "closed" ? (
         <Panel.Section title="What was done" headingLevel={2} page>
-          {wo.actions.length === 0 ? <EmptyState inline>Closed with no actions recorded.</EmptyState> : (
+          {wo.actions.length === 0 ? <EmptyState inline>{wo.lines?.length ? "Nothing recorded besides its lines." : "Closed with no actions recorded."}</EmptyState> : (
             <ul className="maint-list">
               {wo.actions.map((a) => (
                 <li key={a.id}>
