@@ -320,7 +320,13 @@ def test_try_it_says_who_would_be_asked_and_saves_nothing(crew, plant, rules):
     assert asked["Reliability"] == {"Alex": "author", "Bea": "asked", "Cam": "asked"}
     assert set(asked) == {"Reliability", "Compliance", "Fay and Gus"}
     assert said["facts"] == ["required by law", "cost $1,200"]
+    assert said["no_cost"] == []
     assert crew.on("dana").try_approval("plan_change", {"task_ids": [plant["grease"]]})["waits"] is False
+    # With no cost it doesn't meet a rule that starts at one: said, not left to be found out.
+    for more, unmet in (({}, True), ({"cost": 0}, False), ({"cost": 999}, False)):
+        said = crew.on("dana").try_approval("plan_change", {"task_ids": [plant["grease"]], **more}, written)
+        assert said["waits"] is False and [r["this"] for r in said["no_cost"]] == [True] * unmet
+    assert crew.on("dana").try_approval("close_job", {}, written)["no_cost"] == []
     assert crew.store.snapshot() == before
 
 

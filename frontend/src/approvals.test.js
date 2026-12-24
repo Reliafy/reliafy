@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {
-  answerAs, approvalPath, blankRule, blankTry, conditionsOf, groupLabel, joinNames, needText, personText, placeOptions, requestLine, whatText,
+  answerAs, approvalPath, blankRule, blankTry, conditionsOf, groupLabel, joinNames, needText, noCostNote, personText, placeOptions, requestLine, whatText,
   ruleForm, ruleMissing, ruleSent, standInText, stepText, subjectLink, trySent, waitingRows, whoOptions,
 } from "./approvals.js";
 
@@ -73,6 +73,13 @@ test("a made-up change says what a real one would", () => {
   const rule = { ...blankRule(), what: ["close_job"], places: [{ id: "k", name: "Pump skid", kind: "position" }], cost: "5000", jobTypes: ["corrective"], byLaw: true };
   assert.deepEqual(trySent(blankTry(rule), KINDS), { kind: "close_job", author: undefined,
     context: { position_ids: ["k"], sources: ["statutory"], cost: 5000, job_type: "corrective" } });
+});
+
+test("a made-up change with no cost says which rules it doesn't meet for that", () => {
+  assert.equal(noCostNote([{ title: "Plan changes", this: true }]),
+    "This rule starts at a cost, and this change has none, so it doesn't hold it. Give it a cost to see who would be asked.");
+  assert.match(noCostNote([{ title: "Plan changes, everywhere, costing $1,000 or more", this: false }, { title: "x", this: true }]),
+    /^This rule and “Plan changes, everywhere, costing \$1,000 or more” start at a cost, and this change has none, so they don't hold it/);
 });
 
 test("places and assets are found by name, with the way down to each", () => {

@@ -140,6 +140,13 @@ export function trySent(form, kinds) {
   return { kind: form.kind, context, author: form.author || undefined };
 }
 
+// Try it, where the made-up change has no cost: the rules that start at one, which it therefore doesn't meet.
+export function noCostNote(rules) {
+  const one = rules.length === 1;
+  const names = joinNames([...rules.filter((r) => r.this).map(() => "This rule"), ...rules.filter((r) => !r.this).map((r) => `“${r.title}”`)]);
+  return `${names} ${one ? "starts" : "start"} at a cost, and this change has none, so ${one ? "it doesn't" : "they don't"} hold it. Give it a cost to see who would be asked.`;
+}
+
 // ---- a request in words --------------------------------------------------------
 
 export const STATUS_TONES = { approved: "success", rejected: "danger", sent_back: "warning" };

@@ -891,7 +891,8 @@ nothing waits. A personal workspace has none.
 change, and nothing written. Tell the user, and if they want it, send it: approvals.send (changes: the same \
 [{do, args}], reason: why it's wanted, for whoever approves it). now true makes it at once and has it approved after, \
 only where the answer's now is true. waiting names a request already waiting for the same thing: one at a time.
-- A dry run (apply, plans.preview_draft) says needs_approval too: check there before a big change.
+- A dry run (apply, plans.preview_draft, workspace.import_history) says needs_approval too: check there before a \
+big change. A rule that starts at a cost doesn't hold a change with no known cost.
 - Sent, it becomes a request. It keeps the steps it was sent with; the current plan carries on \
 until the last yes, and then the change is made.
 - Reading: maintenance list.approvals (status: waiting, approved, rejected, sent_back, withdrawn) and \
