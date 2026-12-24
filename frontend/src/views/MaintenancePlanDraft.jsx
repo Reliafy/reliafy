@@ -300,7 +300,7 @@ function Year({ year, workOrders }) {
             <tbody>{tasks.map((t) => (
               <tr key={t.id}>
                 <td className="plan-name">{t.name}{t.state && <> <Chip tone={t.tone}>{t.state}</Chip></>}<div className="text-muted sm">{t.on}</div></td>
-                <td className="maint-nowrap"><Moved pair={t.next} /></td><td className="num"><Moved pair={t.times} /></td>
+                <td className="maint-nowrap"><Moved pair={t.next} />{t.later && <div className="text-muted sm">{t.later}</div>}</td><td className="num"><Moved pair={t.times} /></td>
                 <td className="num"><Moved pair={t.hours} /></td><td className="num"><Moved pair={t.cost} /></td>
               </tr>
             ))}</tbody>

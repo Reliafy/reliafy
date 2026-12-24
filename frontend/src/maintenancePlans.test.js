@@ -64,6 +64,10 @@ test("the tasks whose year changes: new, taken out, or moved", () => {
   const [c] = changedYearRows([{ id: "3", name: "Trip test", before: { next: "2027-01-10", count: 12, hours: 6, cost: 90 }, after: { next: "2027-01-10", count: null, hours: null, cost: null } }]);
   assert.deepEqual([c.state, c.next.same, c.times.now, c.cost.now], ["", true, "—", "—"]);
   assert.deepEqual([b.times.was, b.next.now, b.cost.now], ["—", "1 Feb 2027", "$200"]);
+  // The next visit's job is raised, so its date stays: the row says what moves. Nothing to add where a figure shows it.
+  const same = { next: "2027-01-10", count: 1, hours: 8, cost: 185 };
+  const later = (before, after) => changedYearRows([{ id: "4", name: "Seal", before, after, dates_move: true }])[0].later;
+  assert.deepEqual([later(same, { ...same }), later(same, { ...same, next: "2027-02-10" }), a.later, b.later], ["later dates move", "", "", ""]);
   assert.equal(changedYearRows([{ id: "k", name: "Monthly", before: { next: "2027-01-10", count: 12 }, after: null }], PACKAGE_STATES)[0].state, "Out of this plan");
 });
 
