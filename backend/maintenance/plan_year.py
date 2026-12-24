@@ -13,13 +13,19 @@ date (waiting for its trigger, or by use with no hours to go by): those are list
 **When a task is next due** has one answer, wherever a plan is shown: the task's own (``_task_view``),
 which is its open work order's date when it has one. The forecast counts from the schedule, so its first
 date can be a few days off that; it says how many times a year, and the dates after the next.
+
+**The days a task is shown on** (``days``) are those two put together: when it's next due, then the
+forecast's dates after that, each on the day it's held where the place has working days (working_days.py).
+The plan's page and the calendar (work_calendar.py) both read them from here.
 """
 
 from __future__ import annotations
 
 from datetime import date, timedelta
+from typing import NamedTuple
 
 from backend.maintenance.core.errors import Invalid
+from backend.maintenance.core.measurements import _is_calendar
 
 MONTHS = 12
 
@@ -27,6 +33,11 @@ MONTHS = 12
 def _roots(m) -> dict:
     """{task id: the top package whose visits it's done on}, for active packages."""
     return {tid: entry["root"] for tid, entry in m._package_index().items() if entry["active"]}
+
+
+def _by_use(task: dict) -> bool:
+    """Whether a task has a limit by use, which needs the hours its position runs to be put on a date."""
+    return any(unit and not _is_calendar(unit) for unit in (task.get("unit"), task.get("also_unit")))
 
 
 def hours_each(task: dict) -> float | None:
@@ -48,21 +59,38 @@ def _next_visit(m, package: dict) -> str | None:
     state = m._package_state(package)
     if state["open"]:
         return state["open"].get("due") or state["open"]["visit_on"]
-    return state["next_visit"] or (m._package_upcoming(package) or [(None, None)])[0][0]
+    return m.package_day(package, state["next_visit"] or (m._package_upcoming(package) or [(None, None)])[0][0])
 
 
-def year_of(m, ids, months: int = MONTHS) -> dict:
+def _whose(node: dict) -> dict:
+    """Who usually does a task or a package, as it's written on it, and how urgent it is: what its jobs take."""
+    return {"people": node.get("usual_people") or [], "priority": node.get("priority")}
+
+
+def _said(view: dict, task: dict) -> dict:
+    """What every task of a year says of itself, on dates or not."""
+    job = view["open_work_order"]
+    return {"id": view["id"], "name": view["name"], "next": view["next_due"], "overdue": bool(view["overdue"]),
+            "trade": view["trade"], "job": job and job["id"], **_whose(task),
+            "labour": [(x.get("trade") or view["trade"], x["people"] * x["hours"]) for x in view["resources"]["labour"]]}
+
+
+def year_of(m, ids, months: int = MONTHS, most: int | None = None) -> dict:
     """``{from, to, totals: {tasks, visits, jobs, labour_hours, cost, materials_cost, visit_cost}, tasks:
-    {id: {id, name, position, next, overdue, dates, count, hours_each, cost_each, materials_each}}, undated:
-    {id: {id, name, position, next, overdue}}, packages: {id: {id, name, next, dates}}, not_on_dates: [{task,
-    position, reason}], no_cost, no_hours}`` for the positions and locations in ``ids``, from today. ``next``
-    is when it's next due, as its own page says; ``dates`` are the forecast's."""
+    {id: {id, name, position, next, overdue, trade, labour, people, priority, job, days, dates, count, hours_each,
+    cost_each, materials_each}}, undated: {id: the same without the forecast's figures}, packages: {id: {id, name, next,
+    job, dates, people, priority}}, not_on_dates: [{task, position, reason}], no_cost, no_hours}`` for the positions,
+    locations and items in ``ids``, from today. ``people``: who usually does it. ``next`` is when it's next due, as its own page says; ``dates`` are the
+    forecast's; ``days`` the two together (above); ``job`` its open work order. Refused past ``most`` tasks
+    (MAX_TASKS, unless given)."""
     from backend.maintenance import position_forecast as pf
     from backend.maintenance.forecasting.costs import _split_each
     from backend.maintenance.forecasting.windows import MAX_TASKS, horizon
 
     start, end = horizon(m.today(), "month", months)
+    most = MAX_TASKS if most is None else most
     roots = _roots(m)
+    held: dict[str, _Held] = {}
     tasks: dict[str, dict] = {}
     undated: dict[str, dict] = {}
     not_on_dates: list[dict] = []
@@ -72,27 +100,27 @@ def year_of(m, ids, months: int = MONTHS) -> dict:
         if not on_it:
             continue
         here = {"id": nid, "name": node.get("name", ""), "kind": node["label"].lower()}
-        hours = pf._hours_map(m, node, None, start, end + timedelta(days=1)) if node["label"] == "Position" else None
+        by_use = node["label"] == "Position" and any(_by_use(t) for t in on_it)
+        hours = pf._hours_map(m, node, None, start, end + timedelta(days=1)) if by_use else None
         rows, skipped, _ = pf._task_rows(m, node, hours, start, end)
         not_on_dates += [{**s, "position": here} for s in skipped]
-        if len(tasks) + len(rows) > MAX_TASKS:
-            raise Invalid(f"More than {MAX_TASKS:,} tasks here: open a smaller part of it.")
+        if len(tasks) + len(rows) > most:
+            raise Invalid(f"More than {most:,} tasks here: open a smaller part of it.")
         for lib, view, task, _basis, first, by_use in rows:
             due = lib.due(start, end, usage=hours["usage"] if hours else None)
             dates = [d.isoformat() for d in due.done]
             moments = [x.strftime("%Y-%m-%dT%H:%M") if x else None for x in (due.moments or ())] if by_use else []
             if first:
                 dates.insert(0, max(date.fromisoformat(first), start).isoformat())
+            held[task["id"]] = _Held(task, node, tuple(due.limits) if by_use else ())
             tasks[task["id"]] = {
-                "id": task["id"], "name": task["name"], "position": here, "next": view["next_due"],
-                "overdue": bool(view["overdue"]), "dates": dates, "count": len(dates),
+                **_said(view, task), "position": here, "dates": dates, "count": len(dates),
                 "moments": moments if any(moments) else [], "hours_each": lib.duration, "cost_each": lib.cost,
                 "materials_each": _split_each(view)[1]}
         for task in on_it:
             if task["id"] not in tasks:
-                view = m._task_view(task)
-                undated[task["id"]] = {"id": task["id"], "name": task["name"], "position": here,
-                                       "next": view["next_due"], "overdue": bool(view["overdue"])}
+                said = _said(m._task_view(task), task)
+                undated[task["id"]] = {**said, "position": here, "days": [said["next"]] if said["next"] else []}
     packages: dict[str, dict] = {}
     for t in tasks.values():
         root = roots.get(t["id"])
@@ -100,9 +128,11 @@ def year_of(m, ids, months: int = MONTHS) -> dict:
         if root:
             entry = packages.get(root["id"])
             if entry is None:
-                entry = packages[root["id"]] = {"id": root["id"], "name": root["name"],
-                                                "next": _next_visit(m, root), "dates": set()}
+                job = m._package_state(root)["open"]
+                entry = packages[root["id"]] = {"id": root["id"], "name": root["name"], "next": _next_visit(m, root),
+                                                "job": job and job["id"], "dates": set(), **_whose(root)}
             entry["dates"].update(t["dates"])
+        t["days"] = _days(m, t, root, packages.get(t["package_id"]), held[t["id"]])
     for entry in packages.values():
         entry["dates"] = sorted(entry["dates"])
     visit_cost = visit_costs(m, tasks.values())
@@ -132,13 +162,41 @@ def _line(t: dict | None) -> dict | None:
             "cost": None if t["cost_each"] is None else round(t["cost_each"] * t["count"], 2)}
 
 
-def coming(t: dict, package: dict | None = None) -> list[str]:
-    """The dates a task is shown on: when it's next due, then the forecast's after that. One that was
-    already late when it went into its package is done on the package's next visit."""
+class _Held(NamedTuple):
+    """What the day a task is held goes by: itself, what it's on, and which limit set each of its dates
+    (for a task by use; ``every`` its first limit, ``also`` its second)."""
+
+    task: dict
+    on: dict
+    limits: tuple
+
+
+def _days(m, t: dict, root: dict | None, package: dict | None, held: _Held) -> list[str]:
+    """The days a task is shown on: when it's next due, then the forecast's after that, each on the day it's
+    held (once, where two of its dates come to the same day). One that was already late when it went into its
+    package is done on the package's next visit."""
     if t["next"] is None:
-        return t.get("dates") or []
-    first = max(t["next"], (package or {}).get("next") or "")
-    return [first, *(d for d in (t.get("dates") or [])[1:] if d > first)]
+        first, later = None, t["dates"]
+    else:
+        first = max(t["next"], (package or {}).get("next") or "")
+        later = [d for d in t["dates"][1:] if d > first]
+    out = [first] if first else []
+    if not m._calendars() or (held.task.get("rule") or {}).get("kind") == "shutdowns":
+        return out + later
+    limits = held.limits[-len(later):] if held.limits and later else ()
+    for i, own in enumerate(later):
+        if root:
+            day = m.package_day(root, own)
+        elif limits and not _is_calendar(held.task["unit" if limits[i] == "every" else "also_unit"]):
+            day = own  # the day a meter is expected to reach a reading is an estimate: it never moves
+        else:
+            day = m.working_date(held.on, own, held.task)
+        last = out[-1] if out else ""
+        if day < own and (day <= last or day < m.today()):
+            day = own  # brought forward to a day that's gone, or has the one before it: on its own date
+        if day > last:
+            out.append(day)
+    return out
 
 
 def before_after(before: dict, after: dict) -> dict:

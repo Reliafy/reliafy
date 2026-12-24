@@ -182,7 +182,7 @@ def test_what_runs_out_when_and_for_which_visits(m, w):
     assert [(x["kind"], x["id"], x["on"], x["short"]) for x in row["works"]] == [
         ("visit", task, "2026-11-20", 0), ("visit", task, "2026-12-20", 0), ("visit", task, "2027-01-20", 1)]
     year = plan_year.year_of(m, [w.pump])["tasks"][task]
-    assert [x["on"] for x in m.run_out(365)["short"][0]["works"]] == plan_year.coming(year)
+    assert [x["on"] for x in m.run_out(365)["short"][0]["works"]] == year["days"]
 
 
 def test_a_visit_with_its_job_raised_is_counted_once(m, w):

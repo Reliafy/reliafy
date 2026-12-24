@@ -277,7 +277,7 @@ for (const width of [1280, 400]) {
       await tried.getByRole("textbox", { name: "Cost" }).fill("");
       await tried.getByRole("button", { name: "Try it" }).click();
       await expect(tried).toContainText("This rule starts at a cost, and this change has none, so it doesn't hold it.");
-      await tried.getByRole("status").scrollIntoViewIfNeeded();
+      await tried.getByRole("status").first().scrollIntoViewIfNeeded();
       await shot(page, `rule-try-no-cost-${width}`);
       await tried.getByRole("textbox", { name: "Cost" }).fill("1000");
       await tried.getByRole("button", { name: "Try it" }).click();

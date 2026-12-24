@@ -28,7 +28,7 @@
 // Pure data and functions (no React): the Sidebar draws it, section headers
 // take their breadcrumbs from it, Home reads the roles, and the tests check it.
 import { APPROVALS_PATH } from "./approvals.js";
-import { ORDERS_PATH, PACKAGES_PATH, PERFORMANCE_PATH, PLANS_PATH, STORES_PATH } from "./maintenanceOrders.js";
+import { CALENDAR_PATH, ORDERS_PATH, PACKAGES_PATH, PERFORMANCE_PATH, PLANS_PATH, STORES_PATH } from "./maintenanceOrders.js";
 import { MY_WORK_PATH } from "./maintenancePeople.js";
 
 // System models' block diagrams: the menu's word, the list page's title
@@ -48,6 +48,8 @@ export const MY_WORK_LABEL = "My work";
 export const PACKAGES_LABEL = "Packages";
 export const APPROVALS_LABEL = "Approvals";
 export const PLANS_LABEL = "Plans";
+// The jobs and visits by day, and the hours each week needs.
+export const CALENDAR_LABEL = "Calendar";
 export const STORES_LABEL = "Stores";
 export const PERFORMANCE_LABEL = "Performance";
 export { ORDERS_PATH, PACKAGES_PATH };
@@ -121,6 +123,7 @@ export const ENTRIES = [
     children: [
       { to: ORDERS_PATH, label: ORDERS_LABEL, needs: "work_orders" },
       { to: MY_WORK_PATH, label: MY_WORK_LABEL, needs: "my_work" },
+      { to: CALENDAR_PATH, label: CALENDAR_LABEL, needs: "work_orders" },
       { to: PACKAGES_PATH, label: PACKAGES_LABEL, needs: "maintenance" },
       { to: PLANS_PATH, label: PLANS_LABEL, needs: "maintenance" },
       { to: STORES_PATH, label: STORES_LABEL, needs: "maintenance" },

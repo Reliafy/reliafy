@@ -31,6 +31,7 @@ from backend.maintenance.checklist_answers import limits_text
 from backend.maintenance.core.measurements import _is_calendar, _on_event_only
 from backend.maintenance.core.errors import work_management_on
 from backend.maintenance.core.terms import OPEN_STATUSES
+from backend.maintenance.task_costs import trade_key
 from backend.maintenance.hierarchy import SEP  # a path reads as it does in the asset tree's own export
 from backend.maintenance.part_orders import status_of, to_come
 from backend.services import time_zones
@@ -494,6 +495,16 @@ def _stock_moves(r: Reader) -> Iterator[Row]:
                    "number": r.number(move.get("work_order_id"))}
 
 
+def _trades(r: Reader) -> Iterator[Row]:
+    """The hourly rate and the hours a week set for each trade: kept apart, written side by side."""
+    found: dict[str, Row] = {}
+    for label, key in (("TradeRate", "rate"), ("TradeHours", "hours")):
+        for x in r.nodes(label):
+            if x.get(key) is not None:
+                found.setdefault(trade_key(x["trade"]), {"trade": x["trade"]})[key] = x[key]
+    yield from sorted(found.values(), key=lambda row: row["trade"].lower())
+
+
 def _part_orders(r: Reader) -> Iterator[Row]:
     for o in r.nodes("PartOrder"):
         part, at, over = r.one(o["id"], "ORDER_OF"), r.one(o["id"], "COMES_TO"), o.get("cancelled") or {}
@@ -724,6 +735,8 @@ TABLES: tuple[Table, ...] = (
     Table("Stock moves", "stock_moves", "The last 200 changes to each part's stock at each place.", (
         ("Stock id", "stock_id"), ("Part", "part"), ("Location", "location"), ("On", "on"), ("Change", "delta"),
         ("Reason", "reason"), *_ORDER), _stock_moves),
+    Table("Trades", "trades", "The hourly rate and the hours a week set for each trade.", (
+        ("Trade", "trade"), ("Hourly rate", "rate"), ("Hours a week", "hours")), _trades),
     Table("Part orders", "part_orders", "Parts ordered: from whom, for which store, and when they're expected.", (
         _ID, ("Part", "part"), ("Part id", "part_id"), ("Location", "location"), ("Location id", "location_id"),
         ("Status", "status"), ("Quantity", "quantity"), ("Received", "received"), ("Still to come", "to_come"),

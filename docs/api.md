@@ -1249,6 +1249,17 @@ window).
 tasks' first dates from, over the items; a dry run lists them (`spread`). The new actions answer everywhere but
 aren't in the tool's action list either.
 
+**The calendar** puts the open jobs and the visits to come on their days, and adds up the hours each week
+needs. Its dates are the plan's own (12 months ahead). To move something, plan the job (`PATCH
+/work-orders/{id}` with `planned_for`) or defer the visit (above): the calendar has no write for either. All of
+it is refused where work orders are off.
+
+| Route | Tool | What it does |
+|---|---|---|
+| `GET /calendar?start=&end=&on=&trade=&person=&priority=&per_day=&visits=` | `calendar.show` | `days` (up to 62; four weeks from today, left out): each day's `entries` (`kind` `job` or `visit`), `count`, whether it's a day `off` and its `shutdowns`. `late`: work whose day has gone (an entry's own `late` is false while it's inside its on-time days; `due` is when it was, or its late task was). `no_date`: open jobs with neither date. `trades`, `people`, `priorities`: those of the work at the place, to narrow it to. `on` is an asset or a place; `person` and `priority` are as on `GET /work-orders`, and a visit goes by who usually does its task or package, which its job will take; `visits=false` leaves the visits out, which is quick |
+| `GET /calendar/work-ahead?weeks=&on=&trade=&person=&priority=` | `calendar.work_ahead` | Each week's `jobs`, `visits` and `hours` by trade, from what their tasks say they need; `no_hours` counts those with a task that has none entered. `has`: the hours each trade has that week; `over`: the trades with more work than that (neither with `on`, `person` or `priority`: a trade's hours are for all the work). A job counts whole for each person on it |
+| `PUT /calendar/hours` | `trade_hours.set` | `hours`: `{"Fitter": 76}`, the hours a week each trade has in all (null clears one) |
+
 ### Approvals
 
 A team can say that some maintenance changes wait for a yes, and whose. With no rules nothing waits.
@@ -1301,7 +1312,8 @@ The app's own routes, for a team's workspace (`X-Workspace-Id`):
   `DELETE .../groups/{id}`; `POST /api/maintenance/approvals/rules {rule}`, `PUT .../rules/{id}`,
   `DELETE .../rules/{id}`. A rule is `{name, what: [kind], when: {at: [id], by_law, safety,
   cost_from, deferred_days_from, job_types}, steps: [{group_id} or {people: [uid]}, with need: "any",
-  "all" or a number], own, remind_days, then_ask, after}`; everything in `when` must be true. One that
+  "all" or a number], own, remind_days, then_ask, after}`; everything in `when` must be true. A field it doesn't
+  know, or one in the wrong place (`cost_from` outside `when`), is refused with where it goes: nothing is saved without it. One that
   could never be met is refused, with why.
 - `POST /api/maintenance/approvals/try {kind, context, rule?, author?}`: the rules a made-up change would
   meet and who would be asked, with a rule that isn't saved yet if you give one. `no_cost` lists the rules with
@@ -1825,11 +1837,11 @@ Every body has the same outside, and the record in `data`:
 - `work_order.opened` from a work package also has `lines` (its tasks, the first 100) and `lines_total`.
 - `work_order.closed` has `closed`, `close_notes` and `actions` (each with `kind`, `finding`, `failure_mode`
   and `notes`, and `cause` where one was given), and `answers` where its checklist asked for some (`text`, `value`, `unit`, `ok`, `note`); `work_order.cancelled` has `closed` and `cancel_reason`.
-- `asset.stopped` and `asset.running` have `stop`: `started`, `ended` (UTC, or null), or `day`, with `hours`, `planned`,
-  `note`, `subject`, and the `work_order` and `failure_report` it was recorded on. A correction to a stop sends nothing.
 - `assigned_to` has the lead first; `id` is null for a typed name, and for a group, which
   has `group_id`. `priority` is `urgent`, `high`, `normal`,
   `low` or null.
+- `asset.stopped` and `asset.running` have `stop`: `started`, `ended` (UTC, or null), or `day`, with `hours`, `planned`,
+  `note`, `subject`, and the `work_order` and `failure_report` it was recorded on. A correction to a stop sends nothing.
 - `alarm.raised` has `alarm` (`message`, which says the reading and the limit; `point` with its unit and
   limits; `subject`) and the `work_order` it opened.
 - `proposal.made` and `proposal.decided` have `proposal`: `kind` (`interval` or `retire`), `current`,

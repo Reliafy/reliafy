@@ -11,9 +11,10 @@ from backend.maintenance import (
     plan_dates as _plan_dates, working_days as _working_days, service_return as _service_return, job_needs as _job_needs,
     part_returns as _part_returns, follow_ups as _follow_ups, checklist_answers as _checklist_answers,
     stops as _stops, action_causes as _action_causes, workspace_settings as _workspace_settings,
-    job_lines as _job_lines, report_plan as _report_plan, assigned as _assigned,
-    part_orders as _part_orders, stock_places as _stock_places,
+    job_lines as _job_lines, report_plan as _report_plan,
+    assigned as _assigned, part_orders as _part_orders, stock_places as _stock_places,
     package_limits as _package_limits, plan_drafts as _plan_drafts, plan_jobs as _plan_jobs, plans as _plans,
+    work_calendar as _work_calendar,
 )
 from backend.maintenance.approvals import PROJECTORS as _APPROVAL_PROJECTORS
 from backend.maintenance.captures import PROJECTORS as _CAPTURE_PROJECTORS
@@ -380,6 +381,8 @@ PROJECTORS.update(_APPROVAL_PROJECTORS)
 # Plan records and their versions, drafts of changes written in one go, and what a change does to jobs
 # already raised (Dec 2026, plans.py, plan_drafts.py, plan_jobs.py).
 PROJECTORS.update(_plans.PROJECTORS | _plan_drafts.PROJECTORS | _plan_jobs.PROJECTORS)
+# The hours a week each trade has (Dec 2026, work_calendar.py).
+PROJECTORS.update(_work_calendar.PROJECTORS)
 # Who does the work, who usually does it, how urgent it is, and hours by a member (Dec 2026, assigned.py).
 PROJECTORS.update(_assigned.PROJECTORS)
 

@@ -71,6 +71,7 @@ ACTIONS: dict[str, str] = {"apply": EACH} | _by_name({
     "plans": {EACH: "issue_draft", RECORD: "create update retire mark_version",
               FREE: "open_draft edit_draft preview_draft withdraw_draft"},
     # The days a place works, and how early a job is raised, decide when each visit is held.
+    "trade_hours": {SETUP: "set"},
     "visits": {PLAN: "set_working_days set_non_working set_notice spread", WORK: "defer skip put_back"},
     "approvals": {FREE: "answer withdraw", EACH: "send"},
     "work_orders": {WORK: "open update status close cancel generate labour part_used cost remove_entry check mark "
@@ -224,6 +225,7 @@ _ROUTES = _by_name({
                RECORD: "set_usual", SETUP: "set_usual_rate"},
     "plans": {EACH: "issue_plan_draft", RECORD: "create_plan update_plan retire_plan mark_plan_version",
               FREE: "open_plan_draft edit_plan_draft preview_plan_draft withdraw_plan_draft"},
+    "calendar": {SETUP: "set_trade_hours"},
     "visits": {PLAN: "set_visit_settings spread_first_dates set_working_days", WORK: "defer_visit skip_visit put_visit_back"},
     "photos": {RECORD: "add_photo delete_photo link_photo unlink_photo move_photo set_coordinates clear_coordinates"},
     "restore": {PLAN: "restore_position retire_location restore_location retire_item delete_item undelete_item "
@@ -319,14 +321,14 @@ EVENTS: dict[str, str] = _by_name({
                    "restoration_set restored retired rule_set season_set shutdown_age_set support_set trigger_set "
                    "unlinked updated",
              RECORD: "cost_set usual_set visit_cost_set", WORK: "credited done_before_fit done_for overdue_carried"},
-    "trade": {SETUP: "rate_set"},
+    "trade": {SETUP: "hours_set rate_set"},
     "tree": {PLAN: "deleted restored"},
     "visit": {WORK: "deferred put_back skipped"},
     "work_order": {RECORD: "imported",
-                   WORK: "assigned cancelled check closed cost entry_removed follow_up_raised labour labour_by line_answered "
-                         "line_marked line_taken_off moved needs_copied opened package_lines_added package_opened part_issued "
-                         "part_planned part_returned part_used plan_changed priority_set status store_set task_released "
-                         "uncancelled updated visit_set"},
+                   WORK: "assigned cancelled check closed cost entry_removed follow_up_raised labour labour_by line_answered line_marked "
+                         "line_taken_off moved needs_copied opened package_lines_added package_opened part_issued part_planned "
+                         "part_returned part_used plan_changed priority_set status store_set task_released uncancelled updated "
+                         "visit_set"},
     "workspace": {PLAN: "working_days_cleared working_days_set"},
     "workspace_settings": {SETUP: "set"},
 })
@@ -346,8 +348,8 @@ def class_of_route(name: str, given: dict) -> str:
 DAY_OF: dict[str, str] = {
     **dict.fromkeys(("work_orders.close", "work_orders.labour", "fitments.fit", "fitments.remove", "fitments.move",
                      "items.place", "measurements.record", "measurements.meter_replaced", "parts.stock", "parts.count",
-                     "stores.move", "stores.order", "stores.receive", "positions.log_event", "work_orders.check",
-                     "stops.add"), "on"),
+                     "stores.move", "stores.order", "stores.receive", "positions.log_event",
+                     "work_orders.check", "stops.add"), "on"),
     "positions.out_of_service": "start", "items.out_of_service": "start", "tasks.restart": "on"}
 #: The app's own that say a day in their body.
 _DAY_IN_BODY = frozenset({f"{SCREEN_AREA}.close_work_order", f"{SCREEN_AREA}.restart_schedule", f"{SCREEN_AREA}.replace_meter"})

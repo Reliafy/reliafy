@@ -377,6 +377,9 @@ GET /api/maintenance/plan-drafts/{draft_id}/preview
 POST /api/maintenance/plan-drafts/{draft_id}/preview
 POST /api/maintenance/plan-drafts/{draft_id}/issue
 POST /api/maintenance/plan-drafts/{draft_id}/withdraw
+GET /api/maintenance/calendar
+GET /api/maintenance/calendar/work-ahead
+PUT /api/maintenance/calendar/hours
 GET /api/maintenance/stores
 GET /api/maintenance/stores/run-out
 GET /api/maintenance/stores/to-buy

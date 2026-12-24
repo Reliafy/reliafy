@@ -13,6 +13,7 @@ from backend.maintenance.mcp_tables import (
 )
 from backend.maintenance.mcp_tools.actions.approvals import maintenance_approvals
 from backend.maintenance.mcp_tools.actions.attachments import maintenance_attachments
+from backend.maintenance.mcp_tools.actions.calendar import maintenance_calendar, maintenance_trade_hours
 from backend.maintenance.mcp_tools.actions.failure_modes import maintenance_failure_modes
 from backend.maintenance.mcp_tools.actions.failure_reports import maintenance_failure_reports
 from backend.maintenance.mcp_tools.actions.graph import maintenance_graph_query, maintenance_graph_schema
@@ -41,6 +42,7 @@ from backend.maintenance.mcp_tools.actions.visits import maintenance_visits
 from backend.maintenance.mcp_tools.actions.work_orders import maintenance_work_orders
 from backend.maintenance.mcp_tools.actions.workspace import maintenance_apply, maintenance_workspace
 from backend.maintenance.mcp_tools.registry import _area
+from backend.maintenance.calendar_tables import CALENDAR, TRADE_HOURS
 from backend.maintenance.people_tables import PEOPLE, PEOPLE_DATA
 from backend.maintenance.plan_tables import PLAN_DATA, PLANS
 from backend.maintenance.store_tables import STORE_DATA, STORES
@@ -108,6 +110,8 @@ AREA_FUNCTIONS = (
     _area("maintenance_plans", _WRITE, "Maintenance plans, and drafts of changes to them", maintenance_plans, PLANS),
     _area("maintenance_plan_data", _READ, "Read maintenance plans, versions and drafts", maintenance_plan_data,
           PLAN_DATA),
+    _area("maintenance_calendar", _READ, "The calendar and the hours ahead", maintenance_calendar, CALENDAR),
+    _area("maintenance_trade_hours", _WRITE, "The hours each trade has", maintenance_trade_hours, TRADE_HOURS),
     # ---- who does the work
     _area("maintenance_people", _WRITE, "Who does the work, priorities, and work handed over", maintenance_people, PEOPLE),
     _area("maintenance_people_data", _READ, "The team, my work, and work orders by person", maintenance_people_data,

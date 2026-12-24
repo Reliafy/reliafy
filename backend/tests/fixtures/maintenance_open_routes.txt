@@ -377,6 +377,9 @@ closed GET /api/maintenance/plan-drafts/{draft_id}/preview
 closed POST /api/maintenance/plan-drafts/{draft_id}/preview
 closed POST /api/maintenance/plan-drafts/{draft_id}/issue
 closed POST /api/maintenance/plan-drafts/{draft_id}/withdraw
+closed GET /api/maintenance/calendar
+closed GET /api/maintenance/calendar/work-ahead
+closed PUT /api/maintenance/calendar/hours
 closed GET /api/maintenance/stores
 closed GET /api/maintenance/stores/run-out
 closed GET /api/maintenance/stores/to-buy

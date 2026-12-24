@@ -109,8 +109,9 @@ export default function VisitActions({ targetId, stamp = "", settings = false, t
 }
 
 // The same dialog opened from a row's menu, or from the Edit form of a planned visit's job: it reads the visit
-// first, and says why when there's none to move. onDone(text, visit): what was done, and the visit now.
-export function MoveVisitDialog({ targetId, name, what, onClose, onDone }) {
+// first, and says why when there's none to move. onDone(text, visit): what was done, and the visit now. `to`: the
+// new date it opens with (where it was dropped on the calendar).
+export function MoveVisitDialog({ targetId, name, what, to = "", onClose, onDone }) {
   const [read, setRead] = useState({ visit: null, error: null });
   const load = useCallback(() => {
     setRead({ visit: null, error: null });
@@ -118,7 +119,7 @@ export function MoveVisitDialog({ targetId, name, what, onClose, onDone }) {
   }, [targetId]);
   useEffect(() => { load(); }, [load]);
   const v = read.visit;
-  if (v?.can && !(what === "skip" && skipBlocked(v))) return <VisitDialog visit={v} what={what} onClose={onClose} onDone={onDone} />;
+  if (v?.can && !(what === "skip" && skipBlocked(v))) return <VisitDialog visit={v} what={what} to={to} onClose={onClose} onDone={onDone} />;
   const skip = what === "skip";
   return (
     <FormModal title={`${skip ? "Skip" : "Defer"} ${name}`} submitLabel={skip ? "Skip it" : "Defer it"} canSubmit={false} onClose={onClose}
@@ -131,8 +132,8 @@ export function MoveVisitDialog({ targetId, name, what, onClose, onDone }) {
 
 // Defer or skip the visit read (`visit`: getVisit's answer): when it's due, every deferral so far, the new
 // date (or reading, by use), why, and what it does. A task a law requires says so and is ticked first.
-export function VisitDialog({ visit: v, what, onClose, onDone }) {
-  const [f, setF] = useState(newMove);
+export function VisitDialog({ visit: v, what, to = "", onClose, onDone }) {
+  const [f, setF] = useState(() => ({ ...newMove(), to }));
   const today = workspaceToday();
   const skip = what === "skip";
   const missing = skip ? skipMissing(v, f) : deferMissing(v, f, today);

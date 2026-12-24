@@ -1576,6 +1576,29 @@ event since. Otherwise it's worked out again, three times at most, and then refu
 and taken off with the reason, or, for a job that had been started and was left,
 only the note that the plan has changed (`plan_jobs.py`).
 
+## The calendar and the hours ahead
+
+`work_calendar.py` (Dec 2026) reads what's there and writes one thing.
+
+- **Dates** are the plan year's (`plan_year.py`: a task's `days` are when it's next
+  due, then the forecast's, each on the day it's held where the place has working
+  days). Nothing here works one out again. A job is on `planned_for`, else `due`; it
+  stands for the visit it was raised for, so that visit isn't shown beside it.
+- **The year is kept** between reads (`kept_year.py`): once per workspace and day in
+  each process, then brought up to date from the events written since. `NEAR` lists the
+  types that move only what's near the asset they're on, `NO_DATE` those that move
+  nothing, and `AFRESH` those the whole year is worked out again for. **Every new event
+  type goes in one of them**, or `test_maintenance_kept_year.py` fails. When in doubt it's
+  `AFRESH`: slower, never wrong. Put it in one of the other two only when a test shows
+  the kept year still equals a fresh one.
+- **Moving** is `defer_visit` for a visit and `update_work_order(planned_for)` for a
+  job. The calendar has no write of its own for either.
+- `trade.hours_set {id, trade, hours, on}` puts a `TradeHours` node: the hours a week
+  a trade has, for everyone in it together (`hours: null` clears it; its id is from the
+  trade's name, case and spacing aside). A week with days off has that much less.
+- A new way to narrow the calendar goes in `Wanted`, once, for the calendar and the
+  hours ahead alike.
+
 ## LSA: task resources
 
 The RCM says what is done and why; the logistic support analysis (LSA) says
@@ -1807,7 +1830,8 @@ rather than asking for it again (`backend/maintenance/task_costs.py`).
   (a line with no trade takes the task's), plus spares at their part's
   `unit_cost` and consumables' `cost`. `trade.rate_set {id, trade, rate}` puts
   a `TradeRate` node (id from the trade's name, case and spacing aside, so a
-  trade has one rate; `rate: null` clears it). What can't be priced is listed
+  trade has one rate; `rate: null` clears it). The hours a week a trade has are a
+  record of their own (`trade.hours_set`, under The calendar). What can't be priced is listed
   (`missing_rates`, `missing_prices`) and the figure is marked partial.
 - **Reads:** every task view and task-table row has `cost` {amount, source
   (`typed` | `lsa` | null), typed, lsa}. A failure mode's tasks in the RCM

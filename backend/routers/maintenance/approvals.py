@@ -11,6 +11,7 @@ from fastapi import Body, Depends, HTTPException, Request
 from fastapi.responses import JSONResponse
 
 from backend.errors import client_message
+from backend.maintenance.approvals import rules
 from backend.maintenance.approvals.setup_ops import NotYours
 from backend.maintenance.service import Maintenance
 from backend.routers.maintenance._base import WriteDenied, _run, maintenance, maintenance_write, router
@@ -65,6 +66,14 @@ def _said(fn, *args, **kwargs) -> JSONResponse:
     return _run(go)
 
 
+def _with(fn, body: dict, *also: str):
+    """``fn``, refused when something in ``body`` beside the rule isn't used there: it may be meant for the rule."""
+    def go(*args):
+        rules.only(body, ("rule", "rev", *also), "The request")
+        return fn(*args)
+    return go
+
+
 # ---- setting them up -------------------------------------------------------------------------
 
 @router.get("/approvals/settings")
@@ -101,13 +110,13 @@ def remove_approval_group(group_id: str, m: Maintenance = Depends(changing)) -> 
 def add_approval_rule(body: dict = Body(...), m: Maintenance = Depends(changing)) -> JSONResponse:
     """A rule: ``{what: [kind], when: {at?, by_law?, safety?, cost_from?, deferred_days_from?, job_types?},
     steps: [{group_id or people, need: any | all | number}], own?, remind_days?, then_ask?, after?, name?}``."""
-    return _said(m.save_approval_rule, body.get("rule"))
+    return _said(_with(m.save_approval_rule, body), body.get("rule"))
 
 
 @router.put("/approvals/rules/{rule_id}", dependencies=PEOPLE)
 def save_approval_rule(rule_id: str, body: dict = Body(...), m: Maintenance = Depends(changing)) -> JSONResponse:
     """``{rule, rev}``. Requests already sent keep the steps they were sent with."""
-    return _said(m.save_approval_rule, body.get("rule"), rule_id, body.get("rev"))
+    return _said(_with(m.save_approval_rule, body), body.get("rule"), rule_id, body.get("rev"))
 
 
 @router.delete("/approvals/rules/{rule_id}", dependencies=PEOPLE)
@@ -119,7 +128,7 @@ def remove_approval_rule(rule_id: str, rev: int | None = None, m: Maintenance = 
 def try_approval(body: dict = Body(...), m: Maintenance = Depends(reading)) -> JSONResponse:
     """"Try it": the rules a made-up change would meet and who would be asked. ``{kind, context, rule?,
     rule_id?, author?}``; ``rule``: one being written, tried with the saved ones. Saves nothing."""
-    return _said(m.try_approval, body.get("kind"), body.get("context"), body.get("rule"), body.get("rule_id"),
+    return _said(_with(m.try_approval, body, "kind", "context", "rule_id", "author"), body.get("kind"), body.get("context"), body.get("rule"), body.get("rule_id"),
                  body.get("author"))
 
 

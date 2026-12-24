@@ -635,6 +635,12 @@ requires a task on it (get.visit's law), both refuse without legal_ok: ask the p
 work_orders.update refuses a later due date on a planned visit (get.work_order's is_visit): defer it. An earlier one \
 is fine. get.visit_history lists the visits done, late and skipped by their original windows. A task in a package moves with \
 its package.
+- Planning the weeks ahead: maintenance calendar.show (start, end, on: an asset or place, trade) gives each day's open \
+jobs and coming visits, days off and shutdowns, with late for work whose day has gone and no_date for jobs with none. \
+Its dates are the plan's own. Move a job with work_orders.update planned_for (its due date stays), a visit with \
+visits.defer. calendar.work_ahead gives the hours each week needs by trade (no_hours: jobs and visits with none entered, \
+so the total is at least that) against the hours each trade has, set with trade_hours.set {hours: {"Fitter": 76}} a \
+week; over names the trades with more work than hours.
 - A paused package's open work order shows paused and isn't late (list.packages counts it out); out of season \
 the same. A task on equipment out of service shows out_of_service and isn't overdue.
 - Before the work: maintenance get.work_order's needs. Each of needs.tasks has the task's permits, isolation, \

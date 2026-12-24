@@ -160,6 +160,9 @@ const SIGNED_IN = [
   ["GET", "/api/maintenance/due"], // Maintenance › Orders › Due soon, by window
   ["GET", "/api/maintenance/packages"], // work packages: tasks done on one visit
   ["GET", "/api/maintenance/packages/propose"],
+  ["GET", "/api/maintenance/calendar"], // Maintenance › Calendar: jobs and coming visits by day
+  ["GET", "/api/maintenance/calendar/work-ahead"], // the hours each week needs, by trade
+  ["PUT", "/api/maintenance/calendar/hours"],
   ["GET", "/api/maintenance/plans"], // Maintenance › Plans: the plans with a record
   ["GET", "/api/maintenance/plans/on/smoke"], // the plan of an asset or place
   ["GET", "/api/maintenance/plans/smoke/compare?version=1"],

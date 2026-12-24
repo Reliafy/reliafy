@@ -437,7 +437,7 @@ def _visit_parts(m, only: set | None) -> dict:
                 root = package and m.s.node(m.org, package["id"], "WorkPackage")
                 rows.append({**t, "at": m._package_subject(root)["id"] if root else nid,
                              "package": package and {"id": package["id"], "name": package["name"]},
-                             "dates": plan_year.coming(found, package)})
+                             "dates": found["days"]})
     return {"tasks": rows, "not_on_dates": undated, "unnamed": unnamed}
 
 

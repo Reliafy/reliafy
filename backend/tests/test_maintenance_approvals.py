@@ -242,6 +242,9 @@ def test_a_group_cant_be_emptied_under_a_rule_or_removed_while_it_is_used(crew, 
         dana.remove_approval_group(ops)
 
 
+_RULE = {"what": ["plan_change"], "steps": [{"people": ["bea", "cam"]}]}
+
+
 @pytest.mark.parametrize("rule, why", [
     ({"what": []}, "Choose what the rule covers"),
     ({"what": ["nonsense"]}, "No kind of change"),
@@ -258,11 +261,34 @@ def test_a_group_cant_be_emptied_under_a_rule_or_removed_while_it_is_used(crew, 
     ({"what": ["close_job"], "when": {"job_types": ["odd"]}, "steps": [{"people": ["bea", "cam"]}]}, "Job types are"),
     ({"what": ["plan_change"], "steps": [{"people": ["bea", "cam"]}], "remind_days": None,
       "then_ask": {"people": ["eli"]}}, "Set the days before a reminder"),
+    # A field in the wrong place, or that there isn't, is said, never left out.
+    (_RULE | {"cost_from": 500}, "“cost_from” is a condition: it goes in the rule's when"),
+    (_RULE | {"when": {"cost_form": 500}}, "A rule's when has no “cost_form”. It takes: at, by_law, safety, cost_from"),
+    (_RULE | {"when": {"cost_from": 500, "own": True}}, "“own” goes on the rule itself"),
+    (_RULE | {"need": "all"}, "“need” goes in one of the rule's steps"),
+    (_RULE | {"rev": 4}, "“rev” goes beside the rule, not in it"),
+    (_RULE | {"title": "Mine", "by": "dana"}, "A rule has no “title” or “by”. It takes: name, what, when"),
+    ({"what": ["plan_change"], "steps": [{"people": ["bea", "cam"], "by_law": True}]}, "“by_law” is a condition"),
+    ({"what": ["plan_change"], "steps": [{"people": ["bea", "cam"], "needs": "all"}]},
+     "Step 1 has no “needs”. It takes: group_id, people, need"),
+    (_RULE | {"then_ask": {"people": ["eli"], "need": "all"}}, "“need” goes in one of the rule's steps"),
 ])
 def test_a_rule_that_doesnt_make_sense_is_refused_with_what_to_do(crew, rule, why):
     with pytest.raises(Invalid, match=why):
         crew.on("dana").save_approval_rule(rule)
     assert crew.on("dana").approval_settings()["rules"] == []
+
+
+def test_a_rule_already_saved_is_kept_as_it_is(crew):
+    """What a rule may be sent with is checked as it's sent: one in the log with a field nobody knows still replays,
+    and applies, and shows."""
+    dana, id = crew.on("dana"), crew.rule("plan_change", [(["eli", "fay"], "any")])
+    logged = next(e["payload"] for e in reversed(crew.store.log.since(0)) if e["type"] == "approval_rule.saved")
+    dana._emit("approval_rule.saved", {**logged, "rule": {**logged["rule"], "colour": "red"}, "before": logged["rule"]})
+    crew.same_after_rebuild()
+    [rule] = crew.on("dana").approval_settings()["rules"]
+    assert rule["id"] == id and rule["problems"] == []
+    assert crew.on("alex").approval_needed("plan_change", {}) is not None
 
 
 def test_only_the_owner_or_an_administrator_signed_in_changes_the_setup(crew):

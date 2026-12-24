@@ -14,7 +14,7 @@ from typing import Any, Callable
 
 import anyio
 
-from backend.maintenance import mcp_guide, people_tables, plan_tables, store_tables
+from backend.maintenance import calendar_tables, mcp_guide, people_tables, plan_tables, store_tables
 from backend.maintenance.mcp_tables import HEAVY_CALLS, PRO_FIT_CALLS, WORK_MANAGEMENT_ACTIONS
 from backend.mcp_actions import Table, check
 
@@ -43,8 +43,8 @@ GUIDE_ONLY = frozenset({"products.changes", "products.apply", "products.undo", "
                         "failure_reports.withdraw_change",
                         # topic run
                         "work_orders.raise_follow_up", "stops.add", "stops.update", "stops.remove", "get.downtime",
-                        "list.performance", *plan_tables.GUIDE_ONLY, *people_tables.GUIDE_ONLY,
-                        *store_tables.GUIDE_ONLY})
+                        "list.performance", *plan_tables.GUIDE_ONLY, *people_tables.GUIDE_ONLY, *store_tables.GUIDE_ONLY,
+                        *calendar_tables.GUIDE_ONLY})
 # The one tool's table, as the REST layer and guide(action=...) read it: {"maintenance": (selector, table)}.
 TOOL_TABLES: dict = {}
 # Each area function (maintenance positions.…, ...): (function, selector or None, table or None, read?).

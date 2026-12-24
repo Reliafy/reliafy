@@ -6,7 +6,7 @@ export async function mainPages(request) {
   const j = async (p) => { try { return await (await request.get(p)).json(); } catch { return {}; } };
   const pages = {
     home: "/home", models: "/models/life", data: "/data", rbds: "/systems/rbds", runs: "/systems/runs",
-    assets: "/asset-register", rcm: "/maintenance/rcm", orders: "/maintenance/work-orders", packages: "/maintenance/packages",
+    assets: "/asset-register", rcm: "/maintenance/rcm", orders: "/maintenance/work-orders", packages: "/maintenance/packages", calendar: "/maintenance/calendar",
     settings: "/settings", team: "/team", tokens: "/tokens", reports: "/reports", forecasts: "/forecasts",
     spares: "/forecasts/spares", strategy: "/strategy", replacement: "/strategy/replacement", libraries: "/libraries",
     risk: "/risk", newModel: "/models/new", predictions: "/predictions", changes: "/changes", guides: "/guides",

@@ -148,6 +148,18 @@ def seed(m) -> dict:
     m.mark_plan_version(plan, f"{MARK} as it was")
     draft = m.open_draft(f"{MARK} changes", [{"do": "tasks.update", "args": {"task_id": inspect, "interval": 3,
                                                                               "unit": "months"}}], plan, f"{MARK} why")["id"]
+    # Who does the work, how long things stood, the stores' own records, and the hours a trade has.
+    m.assign_work_orders([order], [{"name": f"{MARK} fitter"}])
+    m.prioritise_work_orders([order], "high")
+    m.set_usual(package, [{"name": f"{MARK} rigger"}], "low")
+    stop = m.add_stop(pump, hours=3, note=f"{MARK} stood")["id"]
+    m.set_place_store(site, site)
+    m.plan_job_part(order, part, 2)
+    bought = m.place_part_order(part, site, 4, f"{MARK} supplies", note=f"{MARK} rush")["id"]
+    m.receive_part_order(bought, 1)
+    m.set_trade_hours({f"{MARK} fitters": 38})
+    m.add_cost(found, f"{MARK} crane", 15)
+    line = m.s.nodes(m.org, "Cost")[0]["id"]
     profile = m.save_import_profile(f"{MARK} mapping", "work_orders", {"title": f"{MARK} text"})["id"]
     return {"location_id": site, "position_id": pump, "item_id": item, "manufacturer_id": maker, "class_id": klass,
             "item_class_id": klass, "part_id": part, "child_id": child, "listing_id": listing,
@@ -156,6 +168,7 @@ def seed(m) -> dict:
             "work_order_id": order, "package_id": package, "point_id": point, "reading_id": reading,
             "report_id": report, "action_id": action, "group_id": group, "interface_id": interface,
             "condition_id": condition, "document_id": document, "product_id": product, "channel_id": channel,
+            "stop_id": stop, "order_id": bought, "entry_id": line, "index": 0,
             "profile_id": profile, "plan_id": plan, "draft_id": draft, "subject_id": pump, "fitment_id": m.current_fitment(pump)["id"], "node_id": pump, "target_id": pump, "root_id": plant,
             "within": plant, "of": plant, "cause_id": mode, "kind": "position", "id": pump, "about_id": pump,
             "other_part_id": child, "parent_id": plant, "position_ids": pump}
