@@ -48,7 +48,8 @@ total, so the total is at least what it says.
 Choose **Hours available…** and enter the hours a week each trade has, everyone in
 it together. A week that needs more says how much it's over. Weeks with days off
 have less, and this week counts from today. Leave a trade blank and it isn't
-compared.
+compared. Nor is anything when you've narrowed it to one asset or place: a
+trade's hours are for all your work.
 
 Choose a week to open it on the calendar and move work out of it.
 

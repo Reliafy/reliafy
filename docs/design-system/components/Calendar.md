@@ -6,7 +6,7 @@ Days with what's on them: Maintenance › Calendar (`views/MaintenanceCalendar.j
 
 `<CalendarDays days={days} view="month" list={list} board={board} onMore={openDay} />`
 
-- Whole weeks from Monday, `view` `"month"` or `"week"`. `days` is a list of `{on, off, shutdowns, count, entries}`, one for each day in order.
+- Whole weeks from Monday, `view` `"month"` or `"week"`. `days` is a list of `{on, off, shutdowns, count, entries}`, one for each day in order. A month leaves out its weeks before this one: nothing is left on them.
 - A day that isn't worked is `bg-subtle` with its reason in words: the holiday's name, or "Not worked". Today says "Today" and has its number in `accent-text`. A planned shutdown is a `Chip`. Colour is never the only sign.
 - A month lists the first few entries of a day, then "12 more" (`Button` link, `sm`), which opens the whole day in a `Modal`. A week lists more.
 - Under 700 px of its own width (`list`, from `useNarrow`) it's a list of the days with something on them, each a `Section`. Never seven columns that scroll sideways.
