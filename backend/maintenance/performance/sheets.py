@@ -43,7 +43,7 @@ def write(m, start=None, end=None, position_id=None, location_id=None) -> tuple[
                                 "Downtime not planned, h", "Downtime planned, h", "Labour", "Parts", "Other costs", "Total cost"],
                    (_asset(f, x) for x in read["assets"]), [34, 44, *[14] * 15])
         book.sheet("By person", ["Person", "Hours logged", "Visits due", "On time", "Overdue now", "Work orders closed"],
-                   ([x["name"], x["hours"], x["visits"]["of"], x["visits"]["on_time"], x["overdue"], x["closed"]]
+                   ([x["name"] + (f" ({x['note']})" if x["note"] else ""), x["hours"], x["visits"]["of"], x["visits"]["on_time"], x["overdue"], x["closed"]]
                     for x in read["figures"]["people"]["listed"]), [34, *[16] * 5])
         for figure, title in TITLES.items():
             own = OWN.get(figure, ())

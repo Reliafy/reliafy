@@ -106,7 +106,15 @@ def test_a_name_and_the_team_as_they_are_now(m, as_, today, db):
     assert _of(as_(ANA).performance())["Cam Reid"] == (4, 1, 2, 1, 1)
     _leaves(db, CAM)
     [cam] = [x for x in as_(ANA).performance()["figures"]["people"]["listed"] if x["key"] == CAM["uid"]]
-    assert cam["left"] and cam["name"] == "Cam Doyle"  # as the hours have it
+    assert cam["note"] == "left the team" and cam["name"] == "Cam Doyle"  # as the hours have it
+
+
+def test_a_typed_name_the_same_as_a_members_says_so(m, today):
+    p = m.create_position("Feed pump")["id"]
+    _job(m, today, p, None, "2026-10-05", "2026-10-05", [({"uid": BEN["uid"]}, 2), ({"name": "ben okafor"}, 1), ({"name": "Acme Pumps"}, 1)])
+    today.set("2026-11-11")
+    assert [(x["name"], x["hours"], x["note"]) for x in m.performance()["figures"]["people"]["listed"]] == [
+        ("Ben Okafor", 2, ""), ("Acme Pumps", 1, ""), ("ben okafor", 1, "typed name"), ("Nobody named", 0, "")]
 
 
 def test_hours_at_a_private_rate_cost_what_the_reader_is_told(m, as_, today, db):

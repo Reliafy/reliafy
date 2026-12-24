@@ -70,14 +70,19 @@ def by_person(of: Callable[[str], Iterable[Row]]) -> list[dict]:
 
 
 def as_named_now(m, listed: list[dict]) -> list[dict]:
-    """The same people by the name each has now, and who isn't in the team any more. Not kept with the figures: a
-    name and who's in the team aren't in the event log."""
+    """The same people by the name each has now, with a ``note`` where the name isn't enough: they've left the team, or
+    it's a typed name the same as a member's (never taken for them). Not kept with the figures: a name and who's in
+    the team aren't in the event log."""
     out = []
     for x in listed:
         if x["uid"] or x["group"]:
             [now] = m._people_view([{"uid": x["uid"], "name": x["name"], **({"group": x["group"]} if x["group"] else {})}])
             x = x | {"name": now["name"], "left": bool(now.get("left"))}
         out.append({k: v for k, v in x.items() if k != "group"} | {"is_group": bool(x["group"])})
+    members = {x["name"].casefold() for x in out if x["uid"]}
+    for x in out:
+        typed = x["key"].startswith(TYPED) and x["name"].casefold() in members
+        x["note"] = "typed name" if typed else ("no longer a group" if x["is_group"] else "left the team") if x.get("left") else ""
     return out
 
 

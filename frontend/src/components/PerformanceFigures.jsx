@@ -166,7 +166,7 @@ export function PeopleTable({ people, listTo }) {
             {rows.map((r) => (
               <tr key={r.key}>
                 <td>{r.key === "nobody" ? <span className="text-muted sm">{r.name}</span> : r.name}
-                  {r.left && <span className="text-muted sm"> ({r.is_group ? "no longer a group" : "left the team"})</span>}</td>
+                  {r.note && <span className="text-muted sm"> ({r.note})</span>}</td>
                 {PERSON_COLUMNS.map((c) => <td key={c.key}><Behind to={listTo(c.key, { part: c.part, person: r.key })} label={`${r.name}, ${c.label.toLowerCase()}`}>{c.text(r)}</Behind></td>)}
               </tr>
             ))}
