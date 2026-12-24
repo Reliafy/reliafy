@@ -1,8 +1,8 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {
-  answeredText, answersFor, anyAlready, countsLine, jobChoices, jobFrom, jobStep, mayStart, outcome, reportMissing, requestMatches, requestPath,
-  sentText, withPhotos, workHere,
+  answeredText, answersFor, anyAlready, countsLine, goesNotice, goesText, jobChoices, jobFrom, jobStep, mayStart, outcome, reportMissing, requestMatches, requestPath,
+  sentText, soonText, withPhotos, workHere,
 } from "./maintenanceRequests.js";
 
 const day = (d) => `<${d}>`;
@@ -58,6 +58,28 @@ test("what can be done with one: any answer while it waits, or once its job is c
   assert.deepEqual(can(asked(), { workOrders: false }), ["decline"]);
   assert.deepEqual(can(asked(), { canEdit: false }), []);
   assert.deepEqual(can(asked({ expired: true })), []);
+});
+
+test("the day a request's words go is said once the server says it's near, and not before", () => {
+  const near = asked({ deletes_soon_on: "2027-04-03" });
+  assert.equal(goesText(near, "2027-03-20", day), "Words deleted on <2027-04-03>");
+  assert.equal(goesText(near, "2027-04-03", day), "Words deleted today");
+  assert.equal(goesText(near, "2027-04-04", day), "Words deleted today", "the night's run hasn't been yet");
+  assert.equal(goesText(asked({ deletes_soon_on: null, expires_on: "2027-04-03" }), "2027-04-02", day), "");
+  assert.equal(goesNotice(near, { today: "2027-03-20", fmt: day, workOrders: true }),
+    "Nobody has answered this yet. Its words and photos are deleted on <2027-04-03> unless they go on a job or you keep them.");
+  assert.equal(goesNotice(near, { today: "2027-04-03", fmt: day, workOrders: false }),
+    "Nobody has answered this yet. Its words and photos are deleted today unless you keep them.");
+  assert.equal(goesNotice(asked(), { today: "2027-04-03", fmt: day, workOrders: true }), "");
+});
+
+test("above the list: how many are near their last day, and the first", () => {
+  assert.equal(soonText({ count: 0, first_on: null }, "2027-03-20", day), "");
+  assert.equal(soonText(undefined, "2027-03-20", day), "");
+  assert.equal(soonText({ count: 1, first_on: "2027-04-03" }, "2027-03-20", day),
+    "1 request nobody has answered loses its words and photos on <2027-04-03>. Open it to answer it or keep it.");
+  assert.equal(soonText({ count: 3, first_on: "2027-03-20" }, "2027-03-20", day),
+    "3 requests nobody has answered lose their words and photos soon, the first today. Open one to answer it or keep it.");
 });
 
 test("the form needs what's wrong, and nothing else", () => {

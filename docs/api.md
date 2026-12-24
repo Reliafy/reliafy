@@ -1444,7 +1444,7 @@ Each is an action of the maintenance tool, `POST /api/v1/maintenance/requests.ma
 | `requests.link` | It's about a job that's open already (`work_order_id`): what it says is added to the job's notes, with its photos. |
 | `requests.decline` | Says no, with a `reason` that whoever made it reads. |
 | `requests.reopen` | Puts it back with the new ones: declined, added to the wrong job, or its job was cancelled. |
-| `request_data.list` | Requests with `counts` of each state: `state`, `on_id`, `limit`. |
+| `request_data.list` | Requests with `counts` of each state: `state`, `on_id`, `limit`. One nobody has answered has `deletes_soon_on`, the day its words and photos are deleted, from 14 days before (null until then, and while it's kept); `deletes_soon` is how many (`count`) and the first day (`first_on`). |
 | `request_data.get` | One request: all it says, its photos and what became of it. |
 | `request_data.already` | What's open on an asset or place already (`on_id`): its jobs, and the requests waiting. |
 | `request_data.mine` | What you reported, and what became of each. |

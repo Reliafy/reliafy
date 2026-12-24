@@ -112,6 +112,46 @@ test("reported twice: the second is added to the job, a third is declined and op
   await t.gone();
 });
 
+test("near its last day a request says when its words go, and keeping it is one press", async ({ page, request, problems }) => {
+  const t = await team(page, request, null);
+  const made = await t.send("post", "/requests", { words: "Seal weeping", on_id: t.position.id, key: `soon-${Date.now()}` });
+  const last = day(9);
+  // The server says so from 14 days before (test_work_requests.py); here its answers are as they'd be then.
+  let kept = false;
+  await page.route(/\/api\/maintenance\/requests(\?|$)/, async (route) => {
+    const res = await route.fetch();
+    const body = await res.json();
+    if (!body.requests || kept) return route.fulfill({ response: res });
+    body.requests = body.requests.map((r) => ({ ...r, deletes_soon_on: last }));
+    return route.fulfill({ response: res, json: { ...body, deletes_soon: { count: 1, first_on: last } } });
+  });
+  await page.route(new RegExp(`/api/maintenance/requests/${made.id}$`), async (route) => {
+    const res = await route.fetch();
+    const body = await res.json();
+    kept = kept || body.keep;
+    return route.fulfill({ response: res, json: kept ? body : { ...body, deletes_soon_on: last } });
+  });
+  for (const size of [DESK, PHONE]) {
+    await page.setViewportSize(size);
+    await open(page, "/maintenance/inbox");
+    await expect(page.getByText(/^1 request nobody has answered loses its words and photos on .+\. Open it to answer it or keep it\.$/)).toBeVisible();
+    await expect(page.getByRole("row", { name: /Seal weeping/ })).toContainText(/Words deleted on \d/);
+    expect(await sideways(page)).toBeLessThanOrEqual(0);
+  }
+  await choose(page.getByRole("combobox", { name: "Status" }), "declined");
+  await expect(page.getByText(/loses its words/)).toHaveCount(0);
+
+  await open(page, `/maintenance/inbox/${made.id}`);
+  const notice = page.getByText(/^Nobody has answered this yet\. Its words and photos are deleted on .+ unless they go on a job or you keep them\.$/);
+  await expect(notice).toBeVisible();
+  expect(await sideways(page)).toBeLessThanOrEqual(0);
+  await page.getByRole("button", { name: "Keep it", exact: true }).click();
+  await expect(page.getByText("Kept until you say otherwise.")).toBeVisible();
+  await expect(notice).toHaveCount(0);
+  await healthy(page, problems, "a request that's kept");
+  await t.gone();
+});
+
 test("a rule on new jobs holds one raised from a request", async ({ page, request, problems }) => {
   const t = await team(page, request, ["raise_job"]);
   const made = await t.send("post", "/requests", { key: `smoke-${Date.now()}`, words: "Seal leaking", on_id: t.position.id });

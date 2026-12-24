@@ -121,6 +121,32 @@ export function workHere({ work_orders: jobs = [], tasks = [], item_tasks: itemT
 // Whether a job is this person's to start: theirs, or nobody's yet.
 export const mayStart = (w, uid) => !w.people?.length || w.people.some((p) => p.uid && p.uid === uid);
 
+// ---- its last day -----------------------------------------------------------------------------------
+// What a request says is deleted on a day (`deletes_soon_on`, from the server two weeks before) unless it's put on a job
+// or kept. Said while there's time to do either.
+
+// "on 4 Jan 2027", or "today" (the day itself, or one the night's run hasn't reached yet).
+const lastDay = (day, today, fmt) => (day <= today ? "today" : `on ${fmt(day)}`);
+
+// In its row: "Words deleted on 4 Jan 2027".
+export const goesText = (r, today, fmt) => (r.deletes_soon_on ? `Words deleted ${lastDay(r.deletes_soon_on, today, fmt)}` : "");
+
+// Above the list: `soon` is {count, first_on}.
+export function soonText(soon, today, fmt) {
+  if (!soon?.count) return "";
+  const day = lastDay(soon.first_on, today, fmt);
+  return soon.count === 1
+    ? `1 request nobody has answered loses its words and photos ${day}. Open it to answer it or keep it.`
+    : `${soon.count} requests nobody has answered lose their words and photos soon, the first ${day}. Open one to answer it or keep it.`;
+}
+
+// On the request itself. `workOrders`: the module's on, so it could go on a job.
+export function goesNotice(r, { today, fmt, workOrders }) {
+  if (!r.deletes_soon_on) return "";
+  return `Nobody has answered this yet. Its words and photos are deleted ${lastDay(r.deletes_soon_on, today, fmt)} unless ${
+    workOrders ? "they go on a job or you keep them" : "you keep them"}.`;
+}
+
 // ---- answering one ----------------------------------------------------------------------------------
 
 // The open jobs to add a request to, for a picker: those on the asset it's about, then the rest.

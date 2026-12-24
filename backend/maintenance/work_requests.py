@@ -43,6 +43,7 @@ SUBJECTS = ("Position", "Item", "Location")
 MAX_PHOTOS = 10  # sent with one request from the browser; a phone's field report holds more
 MAX_WAITING = 50  # requests one person who may only view can have waiting at once
 SHOWN_AFTER = 30  # days an answer stays on My work
+WARN_DAYS = 14  # how long before its last day a request nobody has answered says so
 MAX_ALREADY = 10  # open jobs shown while somebody types
 _RANK = {p: n for n, p in enumerate(PRIORITIES)}
 
@@ -175,6 +176,14 @@ class RequestOps:
             if self._answer_job(node) is not None:
                 return "taken_up"
         return "new" if answer or node["status"] == "new" else "taken_up"
+
+    def _deletes_soon_on(self, node: dict) -> str | None:
+        """The day a request nobody has answered loses what it says, from WARN_DAYS before it; None sooner than that,
+        once it's answered, and while it's kept."""
+        day = node.get("expires_on")
+        if not day or node.get("keep") or node.get("expired") or day > _plus(self.today(), WARN_DAYS):
+            return None
+        return day if self.request_state(node) == "new" else None
 
     def _request_subject(self, node: dict) -> dict | None:
         """The asset or place a request is about: the first it names, or what the job it names is on."""
@@ -532,6 +541,7 @@ class Requests:
             "answer": answer, "status": node["status"], "status_note": node.get("status_note") or "",
             "status_on": node.get("status_on"), "keep": bool(node.get("keep")), "expires_on": node.get("expires_on"),
             "expired": bool(node.get("expired")), "expired_on": node.get("expired_on"),
+            "deletes_soon_on": m._deletes_soon_on(node),
         }
 
     def _subject_view(self, node: dict | None) -> dict | None:
@@ -556,7 +566,8 @@ class Requests:
 
     def list(self, state: str | None = None, mine: bool = False, on_id: str | None = None, limit: int = 100) -> dict:
         """Requests: the new ones first the most urgent, then the newest; the answered ones by when they were
-        answered. ``counts``: how many of each state, whatever ``state`` was asked for."""
+        answered. ``counts``: how many of each state, and ``deletes_soon``: how many nobody has answered lose what
+        they say within WARN_DAYS, and the first day one does; both whatever ``state`` was asked for."""
         if state and state not in STATES:
             raise Invalid(f"The state is one of {', '.join(STATES)}.")
         m = self.m
@@ -569,8 +580,10 @@ class Requests:
         found.sort(key=lambda n: (STATES.index(states[n["id"]]),
                                   _RANK[n.get("priority") or "normal"] if states[n["id"]] == "new" else 0))
         limit = max(1, min(int(limit or 100), 500))
+        soon = sorted(filter(None, map(m._deletes_soon_on, nodes)))
         return {"requests": self._rows(found[:limit]), "total": len(found),
                 "counts": {s: sum(1 for x in states.values() if x == s) for s in STATES},
+                "deletes_soon": {"count": len(soon), "first_on": soon[0] if soon else None},
                 "keep_days": _captures.KEEP_DAYS, "keep_days_done": _captures.KEEP_DAYS_DONE}
 
     def _rows(self, nodes: list[dict]) -> list[dict]:

@@ -21,7 +21,7 @@ import { PageTitle } from "../components/usePageTitle.js";
 import { useWorkManagementOn } from "../ConfigProvider.jsx";
 import { arrivingText, keepText, takenText } from "../fieldReports.js";
 import { workOrderPath } from "../maintenanceOrders.js";
-import { REQUESTS_PATH, answeredText, answersFor, jobStep, outcome, requestPath, requestState } from "../maintenanceRequests.js";
+import { REQUESTS_PATH, answeredText, answersFor, goesNotice, jobStep, outcome, requestPath, requestState } from "../maintenanceRequests.js";
 import { subjectPath } from "../maintenanceSubjects.js";
 import { REQUESTS_LABEL } from "../navigation.js";
 import { requestsChanged } from "../useRequestCount.js";
@@ -81,6 +81,8 @@ export default function MaintenanceRequest() {
   };
   // Everything somebody could do with it, greyed for a person who may only read.
   const can = answersFor(r, { canEdit: true, workOrders });
+  const keep = () => act(() => keepFieldReport(r.id, !r.keep), r.keep ? "It goes on its day again." : "Kept until you say otherwise.");
+  const goes = goesNotice(r, { today: today(), fmt: fmtDate, workOrders });
   const markDone = () => act(() => setFieldReportStatus(r.id, "done"), "Marked done.");
   const state = requestState(r.state);
   const o = outcome(r, fmtDate);
@@ -108,13 +110,18 @@ export default function MaintenanceRequest() {
             {!viewOnly && can.raise && !r.answer && r.status !== "done" && (
               <button className="ovm-item" onClick={markDone}>Mark it done</button>
             )}
-            {!cantKeep && <button className="ovm-item" onClick={() => act(() => keepFieldReport(r.id, !r.keep), r.keep ? "It goes on its day again." : "Kept until you say otherwise.")}>{r.keep ? "Stop keeping it" : "Keep it"}</button>}
+            {!cantKeep && <button className="ovm-item" onClick={keep}>{r.keep ? "Stop keeping it" : "Keep it"}</button>}
             {!cantKeep && <button className="ovm-item danger" onClick={remove}>Delete what it says…</button>}
           </>
         )}
       />
       <ViewOnlyNote>{cantKeep ? null : "You can still keep or delete a request."}</ViewOnlyNote>
       {failed && <Callout tone="danger">{failed}</Callout>}
+      {goes && (
+        <Callout tone="warning" role={null} actions={!cantKeep && <Button variant="secondary" size="sm" disabled={busy} onClick={keep}>Keep it</Button>}>
+          <p className="m-0">{goes}</p>
+        </Callout>
+      )}
       <ApprovalLine about={r.id} at={r} />
       <Panel mode="inline" bare className="maint-record" ariaLabel={`Request ${r.number}`}>
         {(r.answer || r.state !== "new") && (
@@ -135,7 +142,7 @@ export default function MaintenanceRequest() {
                   <p className="text-muted">Sent from {r.location.lat}, {r.location.lon}{r.location.accuracy_m != null && ` (within ${Math.round(r.location.accuracy_m)} m)`}</p>
                 )}
                 <ReportMedia id={r.id} media={r.media} />
-                <p className="text-muted sm m-0">{retention(r)}</p>
+                {!goes && <p className="text-muted sm m-0">{retention(r)}</p>}
               </>
             )}
           </div>
