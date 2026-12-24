@@ -416,14 +416,17 @@ with np.errstate(all="ignore"):
     rocof = float(np.ravel(np.asarray(model.iif(t), dtype=float))[0])
 mtbf = 1.0 / rocof if np.isfinite(rocof) and rocof > 0 else None
 rocof_ci = mtbf_ci = demonstrated = None
-for method in (("crow", "wald") if MODEL_ID in ("crow_amsaa", "duane") else ("wald",)):
+methods = {"wald": "wald"}  # the name printed, and SurPyval's
+if MODEL_ID in ("crow_amsaa", "duane"):
+    methods = {"crow": "exact", "wald": "wald"}
+for method, theirs in methods.items():
     try:
         with warnings.catch_warnings(), np.errstate(all="ignore"):
             warnings.simplefilter("ignore")
-            mtbf_ci = np.ravel(np.asarray(rate_model.mtbf_cb(t, alpha_ci=1 - LEVEL, method=method), dtype=float))
-            rocof_ci = np.ravel(np.asarray(rate_model.iif_cb(t, alpha_ci=1 - LEVEL, method=method), dtype=float))
+            mtbf_ci = np.ravel(np.asarray(rate_model.mtbf_cb(t, alpha_ci=1 - LEVEL, method=theirs), dtype=float))
+            rocof_ci = np.ravel(np.asarray(rate_model.iif_cb(t, alpha_ci=1 - LEVEL, method=theirs), dtype=float))
             lower = float(np.ravel(np.asarray(rate_model.mtbf_cb(t, alpha_ci=1 - LEVEL, bound="lower",
-                                                                   method=method), dtype=float))[0])
+                                                                   method=theirs), dtype=float))[0])
             point = rocof  # the model's own rate; only the bounds come from rate_model
     except Exception:
         rocof_ci = mtbf_ci = None
