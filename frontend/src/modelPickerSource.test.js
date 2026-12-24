@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { exponentialMean, meanLooksLikeRate, numberEntryError, pickerStartSource, smallRateText, sourceLikeOthers, readEntry, typicalLife } from "./modelPickerSource.js";
-import { logMeanOf, medianOf, stillToEnter, typedModel } from "./modelPickerSource.js";
+import { logMeanOf, medianOf, staleSource, stillToEnter, typedModel, unitFromWords } from "./modelPickerSource.js";
 
 test("the picker reopens on the tab the user chose, not Mean (NET-J04)", () => {
   // A new RBD block: Mean first, as before.
@@ -42,11 +42,33 @@ test("a typed exponential reopens as its mean where Mean is offered (NET-J07)", 
   assert.equal(exponentialMean({ source: "params", distribution_id: "exponential", params: [{ name: "failure_rate", value: 0 }] }), null);
 });
 
+test("a safety function's block opens on its failure rate, the figure a certificate gives", () => {
+  const rate = { source: "params", distribution_id: "exponential", params: [{ name: "failure_rate", value: 3e-6 }] };
+  assert.equal(pickerStartSource({ meanEntry: "Mean time to a dangerous failure", rateFirst: true }), "params");
+  assert.equal(pickerStartSource({ meanEntry: "Mean time to a dangerous failure", rateFirst: true, value: rate }), "params");
+  assert.equal(pickerStartSource({ meanEntry: "Mean", rateFirst: true, value: { source: "saved", modelId: "m1" } }), "saved");
+  // A new block beside others with a rate typed: the rate too.
+  const nodes = [{ id: "a", type: "component", data: { model: rate } }, { id: "b", type: "component", data: {} }];
+  assert.equal(sourceLikeOthers(nodes, "b", "mean", true), "params");
+  assert.equal(sourceLikeOthers(nodes, "b", "mean"), "mean");
+});
+
+test("a source given for another life is asked about, until it's changed", () => {
+  const was = { source: "params", distribution_id: "exponential", params: [{ name: "failure_rate", value: 3e-6 }] };
+  const now = { source: "saved", modelId: "m1" };
+  const at = (more) => staleSource({ source: "Valve datasheet", before: "Valve datasheet", wasModel: was, model: now, ...more });
+  assert.match(at(), /for the life the block had before/);
+  assert.equal(at({ source: "Proof tests 2024 to 2026" }), null);
+  assert.equal(at({ model: { ...was, distribution: "Exponential" } }), null); // the same life, opened again
+  assert.equal(at({ source: "", before: "" }), null);
+  assert.equal(at({ wasModel: null }), null);
+});
+
 test("a half-typed number is refused, never read as the last number", () => {
   // "12 years" typed into the Mean box: "12e" stood there while the model kept 12 hours.
   for (const bad of ["12e", "12e+", "abc", "12 y ears", "1,00"]) {
     assert.equal(readEntry(bad, "hours", "mean"), null, bad);
-    assert.match(numberEntryError(bad, "hours", "mean"), /or one with its unit \(like 12 years\)/);
+    assert.match(numberEntryError(bad, "hours", "mean"), /or one with its unit \(like 11 years\)/);
   }
   for (const ok of ["", "  ", "105120", "105,120", "1.2e5", "0.000035", " 42 "]) assert.equal(numberEntryError(ok), null, ok);
   // A box that isn't a time or a rate (a shape), or a unit that isn't calendar time, takes the number alone.
@@ -142,4 +164,12 @@ test("a lognormal's log-mean from the median people have, and back", () => {
   assert.equal(logMeanOf("soon", "Hours"), "");
   assert.equal(medianOf(3.1780538), "24");
   assert.equal(medianOf(null), "");
+});
+
+test("a rate's own words carry its unit, for a form whose unit box is empty", () => {
+  for (const t of ["40 per million hours", "40 per million", "412 FIT", "0.00004 per hour"]) assert.equal(unitFromWords(t), "Hours", t);
+  assert.equal(unitFromWords("0.002 per cycle"), "Cycles");
+  assert.equal(unitFromWords("12 years", "mean"), "Years");
+  assert.equal(unitFromWords("12 years"), null); // a rate isn't a time
+  for (const t of ["", "40", "40 per", "40 per c", "40 per widget"]) assert.equal(unitFromWords(t), null, t);
 });

@@ -4,7 +4,7 @@ import Select from "./Select.jsx";
 import { ResultDetails } from "./ui/ResultSummary.jsx";
 import StatusMeanings from "./StatusMeanings.jsx";
 import { COMMON_UNITS } from "./Units.jsx";
-import { flagHeaderMeaning, guessUnit } from "../datasetGuess.js";
+import { flagHeaderMeaning, unitAfter } from "../datasetGuess.js";
 import {
   UNITLESS, codeReading, countProblem, isUnitless, issueRow, lateEntryWords, setMappingField, statusCodesOnly, unitColumnWords,
 } from "../lifeData.js";
@@ -87,6 +87,7 @@ export default function ColumnMapper({
   const lifeRows = lifeRules ?? !Object.keys(keys).length;
   const moreInUse = more.some((r) => mapping[keys[r] || r])
     || [...issues, ...notes].some((x) => more.includes(x.row || (lifeRows ? issueRow(x, mapping) : "x")));
+  const names = timeVarying || kind;
   const k = (role) => keys[role] || role;
   const val = (role) => mapping[k(role)] || "";
   const options = (label) => [{ value: "", label }, ...columns];
@@ -111,7 +112,8 @@ export default function ColumnMapper({
     const next = lifeKeys ? setMappingField(mapping, field, value, facts) : { ...mapping, [field]: value };
     // A unit guessed from the old value column follows the new one.
     const first = role === "x" || (role === "xl" && !val("x"));
-    if (first && onUnitChange && (!unit || unit === guessUnit(val(role)))) onUnitChange(guessUnit(value));
+    const moved = first ? unitAfter(unit, val(role), value) : unit;
+    if (onUnitChange && moved !== unit) onUnitChange(moved);
     onChange(next);
   };
 
@@ -125,7 +127,6 @@ export default function ColumnMapper({
     }),
   ];
 
-  const names = timeVarying || kind;
   const named = (role) => roleName(role, names);
   const pick = (role, noneLabel) => (
     <Select value={val(role)} onChange={(v) => setField(role, v)} ariaLabel={named(role)}
@@ -219,7 +220,8 @@ export default function ColumnMapper({
       <div className="xcn-sub">
         <span className="text-muted sm">How each value is read:</span>
         <StatusMeanings compact column={cCol} values={facts[cCol]?.values} blanks={facts[cCol]?.blanks || 0}
-                        mapping={mapping} onChange={(m) => onChange(m, { meanings: true })} />
+                        mapping={mapping} onChange={(m) => onChange(m, { meanings: true })}
+                        found={range && (names === "life" || names === "value")} />
       </div>
     );
   };

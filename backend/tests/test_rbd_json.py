@@ -11,6 +11,7 @@
 import copy
 import json
 import warnings
+from datetime import datetime, timezone
 
 import numpy as np
 import pytest
@@ -256,8 +257,23 @@ def test_round_trip_keeps_saved_model_links_only_when_they_still_match():
     rbd_import.link_references([d], lambda mid: None, subs)
     model = d.graph["nodes"][1]["data"]["model"]
     assert "modelId" not in model and model["params"] == Saved.results["params"]
-    assert "“Pump A” used saved models you can't open here" in d.warnings[0]
+    assert "“Pump A” used saved models that aren't in this workspace" in d.warnings[0]
     rbd_graph.normalize_graph(d.graph)  # valid without any resolver
+
+    # Copied here first (its own id, the same name and parameters): the block is linked to the copy, and said so.
+    [d] = _import(text)
+    rbd_import.link_references([d], lambda mid: Saved if mid == "copy" else None, subs,
+                               lambda name: ["other", "copy"] if name == "Pump fit" else [])
+    assert d.graph["nodes"][1]["data"]["model"]["modelId"] == "copy"
+    assert d.warnings == ["“Pump A”: linked to this workspace's model of the same name, which has the same parameters."]
+
+    class Refit(Saved):
+        results = {**Saved.results, "params": [{"name": "alpha", "value": 950}, {"name": "beta", "value": 1.4}]}
+
+    # The same name with other parameters isn't it.
+    [d] = _import(text)
+    rbd_import.link_references([d], lambda mid: Refit if mid == "copy" else None, subs, lambda name: ["copy"])
+    assert "modelId" not in d.graph["nodes"][1]["data"]["model"] and "without the link" in d.warnings[0]
 
 
 def test_a_subsystem_the_importer_cant_open_is_drawn_in_place():
@@ -614,6 +630,30 @@ def test_download_refuses_workspace_only_models_in_plain_words(client):
     r = client.get(f"/api/rbds/{rbd.id}/export.json")
     assert r.status_code == 422
     assert "“Bearing” uses a fitted proportional-hazards model" in r.json()["detail"]
+
+
+def test_import_links_to_the_active_workspaces_models_only(client):
+    """A consultant in two teams: a diagram brought from one to the other isn't left on the first one's model."""
+    from backend.config import SAMPLE_OWNER
+    from backend.routers import rbds as rbds_router
+    from backend.services.access import AccessCtx
+
+    results = {"kind": "distribution", "distribution": "Weibull", "distribution_id": "weibull",
+               "params": [{"name": "alpha", "value": 900.0}, {"name": "beta", "value": 1.4}]}
+    now = datetime(2026, 12, 1, tzinfo=timezone.utc)
+    for mid, owner in (("in-a", "team:a"), ("in-b", "team:b"), ("mine", USER["uid"])):
+        client.db.models.insert_one({"_id": mid, "id": mid, "name": "Pump fit", "owner_id": owner, "kind": "distribution",
+                                     "results": results, "created_at": now, "updated_at": now})
+
+    def links(workspace, owner):
+        return rbds_router.import_links(client.db, AccessCtx(
+            user=USER, uid=USER["uid"], workspace=workspace, write_owner=owner, list_owners=owner,
+            read_owners=[USER["uid"], SAMPLE_OWNER, "team:a", "team:b"]))
+
+    saved_model, _, named = links("b", "team:b")
+    assert saved_model("in-a") is None and saved_model("in-b").id == "in-b" and named("Pump fit") == ["in-b"]
+    saved_model, _, named = links("personal", USER["uid"])
+    assert saved_model("in-a") is None and named("Pump fit") == ["mine"] and named("Other") == []
 
 
 def test_import_of_someone_elses_export_draws_their_subsystem_in_place(client):

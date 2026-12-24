@@ -3,7 +3,7 @@ import { useLocation, useNavigate } from "react-router-dom";
 import { getDesignRollup, getMaintenanceTree, listFailureReports, listUnreportedFailures } from "../api.js";
 import {
   ALL_STATUSES, CONSEQUENCES, DEFAULT_FILTERS, DESIGN_FILTERS, SORTS, STATUS_CHIPS, builtItemChoices, builtItemPlace, consequenceShort,
-  countsSentence, filtering, isOpen, levelText, positionsInScope, positionsWithin, queryParams, reportsCsv, scopeOf, statusLabel,
+  countsSentence, filtering, filtersOn, isOpen, levelText, openFor, positionsInScope, positionsWithin, queryParams, reportsCsv, scopeOf, statusLabel, unreportedText,
 } from "../failureReports.js";
 import { closingText, positionPath, shortPath } from "../reportHandover.js";
 import { isDesignRow } from "../explorerTabs.js";
@@ -23,6 +23,7 @@ import { DateInput } from "./ui/DateTimeInput.jsx";
 import Loading from "./ui/Loading.jsx";
 import { Select } from "./ui/Controls.jsx";
 import { formatCount } from "../format.js";
+import usePhone from "../usePhone.js";
 import ListSearch from "./ListSearch.jsx";
 import EmptyState from "./ui/EmptyState.jsx";
 import LoadFailed from "./LoadFailed.jsx";
@@ -40,7 +41,7 @@ import Button from "./ui/Button.jsx";
 // the position picked (a location or an item: which position, first).
 //
 // `reports` is the page's: {id (the report open), open(id | null), onNew
-// (positionId, name, on), onChanged (the tree read again), viewOnly}.
+// (positionId, name, known: what the history says of the failure already), onChanged (the tree read again), viewOnly}.
 //
 // On a product's page (a design's position, the product's own row included) the
 // list is the reports raised on the items built from the product, at the position
@@ -108,11 +109,16 @@ function PickItemModal({ items, onClose, onPick }) {
   );
 }
 
-function Row({ r, scopeKind, onOpen }) {
+function Row({ r, scopeKind, today, onOpen }) {
   const level = levelText(r.level);
   const where = level || (scopeKind === "pos" ? "" : r.position?.name || "");
   const unit = r.unit && (r.unit.serial ? `Serial ${r.unit.serial}` : "(no serial)");
-  const sub = [unit, where, r.item?.name, r.failure_mode?.text, r.with && isOpen(r.status) && `with ${r.with.name}`].filter(Boolean).join(" · ");
+  // A part named after its position is said once.
+  const item = r.item?.name && r.item.name !== r.position?.name ? r.item.name : null;
+  const sub = [unit, where, item, r.failure_mode?.text, r.consequence && consequenceShort(r.consequence), r.with && isOpen(r.status) && `with ${r.with.name}`,
+    isOpen(r.status) && openFor(r.filed_on, today)]
+    .filter(Boolean).join(" · ");
+  const status = r.duplicate_of ? `The same as ${r.duplicate_of.label}` : r.to_look_at && r.status === "closed" ? "Closed, not a failure" : statusLabel(r.status);
   return (
     <li>
       <button type="button" className="plain fr-row" onClick={() => onOpen(r.id)}>
@@ -121,10 +127,9 @@ function Row({ r, scopeKind, onOpen }) {
         <span className="fr-sub text-muted sm">{sub || "At this position"}</span>
         <span className="fr-when text-muted sm">{fmtDate(r.occurred_on)}</span>
         <span className="fr-pills">
-          {r.consequence && <span className={`td-pill cons-${r.consequence}`}>{consequenceShort(r.consequence)}</span>}
-          {r.to_look_at && <span className="td-pill">To look at</span>}
-          <span className={`td-pill st-${r.status}`}>{r.duplicate_of ? `The same as ${r.duplicate_of.label}` : statusLabel(r.status)}</span>
           {r.open_actions > 0 && <span className="text-muted sm fr-open-actions">{r.open_actions} open {r.open_actions === 1 ? "action" : "actions"}</span>}
+          {r.to_look_at && isOpen(r.status) && <span className="td-pill">To look at</span>}
+          <span className={`td-pill st-${r.status}`}>{status}</span>
         </span>
       </button>
     </li>
@@ -133,7 +138,8 @@ function Row({ r, scopeKind, onOpen }) {
 
 // Failures in the history here that nobody filed a report for (a part removed for a failure, a
 // repair that found one): a reader of the list would otherwise take them for never having happened.
-// "Report it…" opens the form on that position and day.
+// "Report it…" opens the form on that position, with what the history says already: the day, how it failed and who
+// recorded it.
 function Unreported({ data, rootId, onReport }) {
   if (data?.error) return <InlineError>Couldn't check for failures with no report: {data.error}</InlineError>;
   if (!data?.total) return null;
@@ -165,6 +171,9 @@ export default function FailureReportsPanel({ row, display, today, version, repo
   const askedStatus = useRef(choiceAsk("status", STATUS_CHIPS.map((c) => c.id)));
   const [filters, setFilters] = useState(() => (askedStatus.current ? { ...defaults, status: askedStatus.current } : defaults));
   const [q, setQ] = useState("");
+  // On a phone the search, the pick-lists and the dates took the screen above a single report: a button opens them.
+  const phone = usePhone();
+  const [showFilters, setShowFilters] = useState(false);
   const [data, setData] = useState(null);
   const [error, setError] = useState(null);
   const [loading, setLoading] = useState(false);
@@ -360,7 +369,7 @@ export default function FailureReportsPanel({ row, display, today, version, repo
     body = (
       <>
         <ul className="fr-list" aria-label="Failure reports" aria-busy={loading || undefined}>
-          {list.map((r) => <Row key={r.id} r={r} scopeKind={row.type} onOpen={reports.open} />)}
+          {list.map((r) => <Row key={r.id} r={r} scopeKind={row.type} today={today} onOpen={reports.open} />)}
         </ul>
         {data.total > list.length && (
           <p className="fr-more">
@@ -405,50 +414,64 @@ export default function FailureReportsPanel({ row, display, today, version, repo
 
   return (
     <div className="fr-panel stack">
-      {switcher && <div className="cluster justify-between">{switcher}</div>}
       <div className="cluster justify-between">
-        <p className="fr-counts text-muted sm">{data ? [countsSentence(counts, data.scope, { kind: row.type, notFailures: data.not_failures }), closingText(data.closing)].filter(Boolean).join(" · ") : " "}</p>
-        {designAdd}
+        {switcher || <span />}
+        <div className="actions">
+          {!none && list.length > 0 && <Button variant="secondary" size="sm" disabled={saving} onClick={saveList}>{saving ? "Saving…" : "Export CSV"}</Button>}
+          {designAdd}
+        </div>
       </div>
+      <p className="fr-counts text-muted sm">{data ? [countsSentence(counts, data.scope, { kind: row.type, notFailures: data.not_failures, undecided: data.undecided }), closingText(data.closing), unreportedText(unreported?.total)].filter(Boolean).join(" · ") : " "}</p>
       {!none && (
       <div className="stack">
-        <div className="fr-chips cluster items-stretch gap-1-5" role="group" aria-label="Stage">
-          {STATUS_CHIPS.map((c) => {
-            const on = filters.status === c.id;
-            return (
-              <button key={c.id} type="button" className={`chip ${on ? "chip-accent" : "chip-neutral"}`} aria-pressed={on}
-                      onClick={() => set("status", c.id)}>
-                {c.label}{data ? <span className="fr-chip-n">{chipCount(c.id)}</span> : null}
-              </button>
-            );
-          })}
-        </div>
-        <div className="fr-controls cluster gap-1-5">
-          <ListSearch value={q} onChange={setQ} placeholder="Search reports" label="Search failure reports" className="fr-search" />
-          <Select value={filters.consequence} aria-label="Consequence" onChange={(e) => set("consequence", e.target.value)}>
-            <option value="">Any consequence</option>
-            {CONSEQUENCES.filter((c) => c.id).map((c) => <option key={c.id} value={c.id}>{c.label}</option>)}
-          </Select>
-          <Select value={filters.failure_mode_id} aria-label="Failure mode" onChange={(e) => set("failure_mode_id", e.target.value)}>
-            <option value="">Any failure mode</option>
-            {[...modes.entries()].sort((a, b) => a[1].localeCompare(b[1])).map(([id, text]) => <option key={id} value={id}>{text}</option>)}
-          </Select>
-          <label className="fr-date"><span>Since</span><DateInput value={filters.since} max={filters.until || undefined} onChange={(e) => set("since", e.target.value)} /></label>
-          <label className="fr-date"><span>Until</span><DateInput value={filters.until} min={filters.since || undefined} onChange={(e) => set("until", e.target.value)} /></label>
-          {filters.part_id && (
-            <button type="button" className="chip chip-accent" aria-label={`Part ${partLabel}: clear`}
-                    onClick={() => { set("part_id", ""); setPartLabel(""); }}>Part: {partLabel || "chosen"} ✕</button>
+        <div className="cluster justify-between">
+          <div className="fr-chips cluster items-stretch gap-1-5" role="group" aria-label="Stage">
+            {/* A stage nothing is at isn't offered: nine chips, most of them 0, hid the ones that matter. */}
+            {STATUS_CHIPS.filter((c) => ["open", "all", filters.status].includes(c.id) || !data || chipCount(c.id) > 0).map((c) => {
+              const on = filters.status === c.id;
+              return (
+                <button key={c.id} type="button" className={`chip ${on ? "chip-accent" : "chip-neutral"}`} aria-pressed={on}
+                        onClick={() => set("status", c.id)}>
+                  {c.label}{data ? <span className="fr-chip-n">{chipCount(c.id)}</span> : null}
+                </button>
+              );
+            })}
+          </div>
+          {phone && (
+            <Button variant="secondary" size="sm" aria-expanded={showFilters} onClick={() => setShowFilters(!showFilters)}>
+              Search and filter{filtersOn(filters, q, defaults) ? ` (${filtersOn(filters, q, defaults)} on)` : ""}
+            </Button>
           )}
-          <Select value={filters.sort} aria-label="Order" onChange={(e) => set("sort", e.target.value)}>
-            {SORTS.map((s) => <option key={s.id} value={s.id}>{s.label}</option>)}
-          </Select>
-          <Button variant="secondary" size="sm" disabled={saving || !list.length} onClick={saveList}>{saving ? "Saving…" : "Export CSV"}</Button>
         </div>
+        {(!phone || showFilters) && (
+          <div className="fr-controls cluster gap-1-5">
+            <ListSearch value={q} onChange={setQ} placeholder="Search reports" label="Search failure reports" className="fr-search" />
+            <Select value={filters.consequence} aria-label="Consequence" onChange={(e) => set("consequence", e.target.value)}>
+              <option value="">Any consequence</option>
+              {CONSEQUENCES.filter((c) => c.id).map((c) => <option key={c.id} value={c.id}>{c.label}</option>)}
+            </Select>
+            <Select value={filters.failure_mode_id} aria-label="Failure mode" onChange={(e) => set("failure_mode_id", e.target.value)}>
+              <option value="">Any failure mode</option>
+              {[...modes.entries()].sort((a, b) => a[1].localeCompare(b[1])).map(([id, text]) => <option key={id} value={id}>{text}</option>)}
+            </Select>
+            <Select value={filters.sort} aria-label="Order" onChange={(e) => set("sort", e.target.value)}>
+              {SORTS.map((s) => <option key={s.id} value={s.id}>{s.label}</option>)}
+            </Select>
+            <span className="fr-dates cluster gap-1-5">
+              <label className="fr-date"><span>Since</span><DateInput value={filters.since} max={filters.until || undefined} onChange={(e) => set("since", e.target.value)} /></label>
+              <label className="fr-date"><span>Until</span><DateInput value={filters.until} min={filters.since || undefined} onChange={(e) => set("until", e.target.value)} /></label>
+            </span>
+            {filters.part_id && (
+              <button type="button" className="chip chip-accent" aria-label={`Part ${partLabel}: clear`}
+                      onClick={() => { set("part_id", ""); setPartLabel(""); }}>Part: {partLabel || "chosen"} ✕</button>
+            )}
+          </div>
+        )}
         {saveError && <InlineError error={saveError} />}
       </div>
       )}
       {body}
-      {!error && <Unreported data={unreported} rootId={row.key} onReport={reports.viewOnly ? null : (x) => reports.onNew(x.position.id, positionPath(x.position), x.on)} />}
+      {!error && <Unreported data={unreported} rootId={row.key} onReport={reports.viewOnly ? null : (x) => reports.onNew(x.position.id, positionPath(x.position), x)} />}
       {picking && design && (
         <PickItemModal items={built || []} onClose={() => setPicking(false)}
                        onPick={(it) => { setPicking(false); fileOn(it); }} />

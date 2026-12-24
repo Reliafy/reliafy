@@ -24,6 +24,7 @@ import ProPrompt from "./ui/ProPrompt.jsx";
 //   dirty            closing asks first (a file chosen, columns matched)
 //   step             the step's name: a new step starts at the top
 //   submitLabel, pendingLabel, onSubmit, canSubmit, missing, onBack, note   the step, as FormModal's
+//   cancelLabel      "Cancel"; "Not now" once the import is in and what's left is optional
 export const IMPORT_DISCARD = {
   title: "Discard this import?",
   body: "Nothing from the file has been added yet.",
@@ -33,7 +34,7 @@ export const IMPORT_DISCARD = {
 
 export default function ImportPane({
   title, subject, phone = false, dirty = false, step = null, onClose, className = "",
-  submitLabel, pendingLabel = "Saving…", onSubmit, canSubmit = true, missing = null, onBack = null, backLabel = "Back", note = null,
+  submitLabel, pendingLabel = "Saving…", onSubmit, canSubmit = true, missing = null, onBack = null, backLabel = "Back", cancelLabel = "Cancel", note = null,
   children,
 }) {
   const confirm = useConfirm();
@@ -90,7 +91,7 @@ export default function ImportPane({
       <div className="import-pane-foot">
         {showNote && <span className="text-muted sm import-pane-note" role="status">{noteText}</span>}
         <div className="import-pane-btns">
-          <Button variant="secondary" onClick={close} disabled={f.cancelDisabled}>Cancel</Button>
+          <Button variant="secondary" onClick={close} disabled={f.cancelDisabled}>{cancelLabel}</Button>
           {onBack && <Button variant="secondary" onClick={onBack} disabled={busy}>{backLabel}</Button>}
           <Button variant="primary" onClick={submit} disabled={f.submitDisabled} aria-busy={busy || undefined}>{busy ? pendingLabel : submitLabel}</Button>
         </div>

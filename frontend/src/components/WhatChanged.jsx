@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { getWorkspaceChanges } from "../api.js";
-import { changeRows, homeChangeRows, sentenceParts } from "../changes.js";
+import { changeRows, homeChangeRows, leftOutText, sentenceParts } from "../changes.js";
 import { relativeTime } from "../instrument.js";
 import Chip from "./ui/Chip.jsx";
 import "./WhatChanged.css";
@@ -67,7 +67,9 @@ export default function WhatChangedPanel({ data: given, listed }) {
   const data = given !== undefined ? given : fetched;
   // Nothing saved in this workspace yet: "Start here" says what to do.
   if (failed || !data || !data.counts?.items) return null;
-  const rows = homeChangeRows(changeRows(data), listed);
+  const all = changeRows(data);
+  const rows = homeChangeRows(all, listed);
+  const leftOut = leftOutText(data, all, rows, Math.min(rows.length, PANEL_ROWS));
   return (
     <section className="wc-panel" aria-labelledby="wc-title">
       <div className="recent-models-head">
@@ -77,6 +79,7 @@ export default function WhatChangedPanel({ data: given, listed }) {
       <div className="wc-card">
         <ChangesSentence sentence={data.sentence} />
         {rows.length > 0 && <ChangeList rows={rows.slice(0, PANEL_ROWS)} />}
+        {leftOut && <p className="text-muted sm wc-left-out">{leftOut}</p>}
       </div>
     </section>
   );

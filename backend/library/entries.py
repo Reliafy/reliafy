@@ -336,7 +336,7 @@ def all_entries(db, principals, write_owner, entry_type: str, query: str = "", h
         if words and not all(w in hay for w in words):
             continue
         e["library"] = {"id": lib["_id"], "name": lib.get("name") or "", "builtin": False,
-                        "relation": relation(lib, write_owner, principals)}
+                        "relation": relation(lib, write_owner, principals), "made_in": made_in(lib, principals)}
         out.append(e)
     return out
 

@@ -133,18 +133,16 @@ test("a failure mode's tasks are rows of the tree; add one, use an existing one,
   await found.fill(`Dose acid by hand ${tag}`);
   await found.press("Enter");
   await expect(section(page, "Then, if found").getByRole("status").filter({ hasText: "✓ Saved" })).toBeVisible();
-  await expect(checkRow.locator(".tp-found")).toHaveText(`Then, if found: Dose acid by hand ${tag}`);
+  await expect(checkRow.locator(".tp-on")).toHaveText(`Then, if found: Dose acid by hand ${tag}`);
   await expect(section(page, "Serves").getByRole("listitem")).toHaveCount(1);
   await expect(section(page, "Serves")).toContainText("Serves 1 failure mode here");
   await expect(section(page, "Interval based on")).toContainText("Every 1 week · not worked out yet");
   await expect(section(page, "Interval based on").getByRole("button", { name: /^Calculate/ })).toBeVisible();
-  // Cost, Labour and Parts: the Maintenance tab's fold-outs, read here.
+  // Cost and needs: the Maintenance tab's fold-outs, filled in here (its own test below), and the way to the whole task.
   const needs = section(page, "Cost and needs");
-  await expect(needs.getByRole("button", { name: /^Cost/ })).toBeVisible();
-  await expect(needs.getByRole("button", { name: /^Labour/ })).toBeVisible();
-  await needs.getByRole("button", { name: /^Tools and method/ }).click();
-  await expect(needs.getByRole("region", { name: "Tools and method" }).getByRole("link", { name: "Add in Maintenance ›" }))
-    .toHaveAttribute("href", new RegExp(`tab=maintenance&mtask=${p.own}&needs=1`));
+  await expect(needs.locator(".fold-title")).toHaveText(["Labour", "Parts", "Tools, permits and method", "Cost"]);
+  await expect(needs.getByRole("button", { name: "Save", exact: true })).toHaveCount(0);
+  await expect(needs.getByRole("link", { name: "Open in Maintenance ›" })).toHaveAttribute("href", new RegExp(`tab=maintenance&mtask=${p.own}`));
 
   // Add a task (from the mode's step 3): in place, its kind first (every kind, on condition again too:
   // one kind may come more than once; it starts on one the decision doesn't have), then its name and how
@@ -448,7 +446,7 @@ test("Interval based on, in an on-condition task's details: the calculation in p
   await expect(calc.getByText("the task must make the risk tolerable whatever it costs", { exact: false })).toBeVisible();
   await expect(calc.getByRole("spinbutton", { name: "Cost of a check ($)" })).toHaveCount(0);
   await calc.getByRole("spinbutton", { name: "P-F interval" }).fill("10");
-  await choose(calc.getByRole("combobox", { name: "P-F interval unit" }), "weeks");
+  await expectChosen(calc.getByRole("combobox", { name: "P-F interval unit" }), "weeks"); // the task's own unit
   await expect(calc.getByText("Assumed: every check finds it.", { exact: false })).toBeVisible();
   await calc.getByRole("button", { name: "Calculate", exact: true }).click();
   await expect(calc.locator(".ivc-answer")).toHaveText("Check every 5 weeks: half the P-F interval of 10 weeks.");
@@ -498,7 +496,7 @@ test("how often is worked out before the task is saved, and kept with it", async
   await tasks.getByRole("button", { name: "Calculate…" }).click();
   const calc = tasks.getByRole("group", { name: "Calculate the check interval" });
   await calc.getByRole("spinbutton", { name: "P-F interval" }).fill("8");
-  await choose(calc.getByRole("combobox", { name: "P-F interval unit" }), "weeks");
+  await expectChosen(calc.getByRole("combobox", { name: "P-F interval unit" }), "weeks"); // no interval typed yet: weeks, not the form's hours
   await calc.getByRole("button", { name: "Calculate", exact: true }).click();
   await calc.getByRole("button", { name: "Use 4 weeks" }).click();
   await expect(calc).toHaveCount(0);
@@ -509,6 +507,88 @@ test("how often is worked out before the task is saved, and kept with it", async
   await expect(section(page, "Interval based on")).toContainText("Supported", { timeout: 20_000 });
   await expect(section(page, "Interval based on")).toContainText("from a P-F interval of 8 weeks");
   await expectHealthy(page, problems, { label: "worked out before saving" });
+});
+
+test("a task's labour, spare and tools are filled in from its details on the RCM tab, the spare priced there, each kept as it's left; a line not finished asks first", async ({ page, request, problems }) => {
+  const tag = `n${Date.now()}`;
+  const p = await plant(request, tag);
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await open(page, `/asset-register/explorer?arrange=positions&sel=${p.pool.id}&tab=rcm&fm=${encodeURIComponent(`T:${p.acid.id}:${p.own}`)}`);
+  await expect(titleOf(page)).toHaveText(`Weekly pH check ${tag}`);
+  const needs = section(page, "Cost and needs");
+  const kept = needs.getByRole("status").filter({ hasText: "✓ Saved" });
+  const onTask = async () => (await (await request.get(`${M}/tasks/${p.own}/lsa`)).json()).task;
+  // Opened with nothing in it, Labour starts on a line to fill in; a blank one is no change.
+  await needs.getByRole("button", { name: /^Labour/ }).click();
+  await expect(needs.getByLabel("Trade, line 1")).toHaveValue("");
+  await expect(needs.getByRole("button", { name: "Save", exact: true })).toHaveCount(0); // kept as you go
+  await needs.getByLabel("Trade, line 1").fill(`Fitter ${tag}`);
+  // No hours yet: it can't be kept, so it says what it wants, and another row asks first.
+  await expect(needs.getByRole("status").filter({ hasText: `Give the hours for Fitter ${tag} to save it.` })).toBeVisible();
+  await trow(page, `^Failure mode: Stabiliser low ${tag}`).locator(".tp-nm").click();
+  const ask = page.getByRole("alertdialog", { name: "Discard the changes to this task?" });
+  await ask.getByRole("button", { name: "Keep editing" }).click();
+  await expect(needs.getByLabel("Trade, line 1")).toHaveValue(`Fitter ${tag}`);
+  // The hours typed, then the box left: kept, "✓ Saved" by the label, the line still there to go on with.
+  await needs.getByLabel("Hours each, line 1").fill("1.5");
+  await needs.getByLabel("Hours each, line 1").press("Tab");
+  await expect(kept).toBeVisible();
+  await expect.poll(async () => (await onTask()).resources.labour.map((l) => [l.trade, l.people, l.hours])).toEqual([[`Fitter ${tag}`, 1, 1.5]]);
+  await expect(needs.getByLabel("Hours each, line 1")).toHaveValue("1.5");
+  // One left while the save before it is still going goes next, though the focus is already in another box.
+  const saving = new RegExp(`/api/maintenance/tasks/${p.own}$`);
+  await page.route(saving, async (route) => {
+    if (route.request().method() !== "GET") await new Promise((done) => { setTimeout(done, 700); });
+    await route.continue();
+  });
+  await needs.getByLabel("Hours each, line 1").fill("2");
+  await needs.getByLabel("Hours each, line 1").press("Tab");
+  await needs.getByLabel("People, line 1").fill("2");
+  await needs.getByLabel("People, line 1").press("Tab");
+  await expect(needs.getByLabel("Hours each, line 1")).toBeFocused();
+  await expect.poll(async () => (await onTask()).resources.labour.map((l) => [l.trade, l.people, l.hours])).toEqual([[`Fitter ${tag}`, 2, 2]]);
+  await page.unroute(saving);
+  // A spare typed by name has no price until it's a part: made here, from what's typed.
+  await needs.getByRole("button", { name: /^Parts/ }).click();
+  await needs.getByLabel("Spare, line 1").fill(`Probe kit PK-${tag}`);
+  await needs.getByRole("button", { name: `Give Probe kit PK-${tag} a price…` }).click();
+  const part = page.getByRole("dialog", { name: /part/i });
+  await expect(part.getByLabel("Part number")).toHaveValue(`PK-${tag}`);
+  await part.getByLabel("Cost each").fill("180");
+  await part.getByRole("button", { name: "Add", exact: true }).click();
+  await expect(needs.getByText("$180 each", { exact: true })).toBeVisible();
+  // Kept before the saves are refused below, so the one refused is the tool's.
+  await expect.poll(async () => (await onTask()).resources.spares.filter((x) => x.part_id).length, { timeout: 20_000 }).toBe(1);
+  await needs.getByRole("button", { name: /^Tools, permits and method/ }).click();
+  await needs.getByRole("button", { name: "+ Add a tool" }).click();
+  await needs.getByLabel("Tool, line 1").fill("pH meter");
+  // A refused save stays as typed, with why, and isn't sent again until something changes or Try again.
+  let sent = 0;
+  await page.route(saving, (route) => {
+    if (route.request().method() === "GET") return route.continue();
+    sent += 1;
+    return route.fulfill({ status: 422, contentType: "application/json", body: JSON.stringify({ detail: "Refused in this test: nothing was changed." }) });
+  });
+  await needs.getByLabel("Tool, line 1").press("Tab");
+  await expect(needs.getByRole("alert")).toContainText("Refused in this test");
+  await page.waitForTimeout(1200);
+  expect(sent).toBe(1);
+  await expect(needs.getByLabel("Tool, line 1")).toHaveValue("pH meter");
+  await page.unroute(saving);
+  await needs.getByRole("button", { name: "Try again" }).click();
+  await expect(needs.getByRole("alert")).toHaveCount(0);
+  problems.splice(0, problems.length, ...problems.filter((x) => !/status of 422/.test(x)));
+  // Then another row straight away: nothing to ask, it's all kept.
+  await expect.poll(async () => (await onTask()).resources.tools.length).toBe(1);
+  await trow(page, `^Failure mode: Stabiliser low ${tag}`).locator(".tp-nm").click();
+  await expect(titleOf(page)).toHaveText(`Stabiliser low ${tag}`);
+  // Kept on the task, as the Maintenance tab has it.
+  const task = await onTask();
+  expect(task.resources.labour.map((l) => [l.trade, l.people, l.hours])).toEqual([[`Fitter ${tag}`, 2, 2]]);
+  expect(task.resources.spares.map((x) => [x.part_number, x.qty])).toEqual([[`PK-${tag}`, 1]]);
+  expect(task.resources.tools.map((x) => x.name)).toEqual(["pH meter"]);
+  expect(task.cost.lsa.materials_cost).toBe(180);
+  await expectHealthy(page, problems, { label: "what a task needs, on the RCM tab" });
 });
 
 test("a check's measurement: a new measuring point is made from its Outcome, and it reads it", async ({ page, request, problems }) => {
@@ -530,6 +610,27 @@ test("a check's measurement: a new measuring point is made from its Outcome, and
   await expect(outcome).toContainText(`Reads: Pool pH ${tag}, pH`);
   const pool = await (await request.get(`${M}/positions/${p.pool.id}`)).json();
   expect(pool.tasks.find((t) => t.id === p.own).resources.tools.map((x) => x.name)).toEqual([`Pool pH ${tag}`]);
+  // Its labour and a tool filled in under it, in the same details: the check still reads its point (the point
+  // is a tool line, and an older list of tools once went over it).
+  const needs = section(page, "Cost and needs");
+  const tools = async () => (await (await request.get(`${M}/tasks/${p.own}/lsa`)).json()).task.resources.tools.map((x) => x.name);
+  await needs.getByRole("button", { name: /^Labour/ }).click();
+  await needs.getByLabel("Trade, line 1").fill(`Technician ${tag}`);
+  await needs.getByLabel("Hours each, line 1").fill("0.5");
+  await needs.getByRole("button", { name: /^Tools, permits and method/ }).click();
+  await expect(needs.getByLabel("Tool, line 1")).toHaveValue(`Pool pH ${tag}`); // it shows here too
+  await needs.getByRole("button", { name: "+ Add a tool" }).click();
+  await needs.getByLabel("Tool, line 2").fill("pH probe");
+  await needs.getByLabel("Tool, line 2").press("Tab");
+  await expect.poll(tools).toEqual([`Pool pH ${tag}`, "pH probe"]);
+  await expect(outcome).toContainText(`Reads: Pool pH ${tag}, pH`);
+  // The other way round: the point taken off leaves the tool, and the tool's box goes from here with it.
+  await outcome.getByRole("button", { name: "Change…" }).click();
+  await choose(outcome.getByRole("combobox", { name: "Measuring point it reads" }), "None: pass or fail");
+  await outcome.getByRole("button", { name: "Save", exact: true }).click();
+  await expect(outcome).toContainText("Pass or fail, found or not");
+  await expect.poll(tools).toEqual(["pH probe"]);
+  await expect(needs.getByLabel("Tool, line 1")).toHaveValue("pH probe");
   await expectHealthy(page, problems, { label: "a check's new measuring point" });
 });
 

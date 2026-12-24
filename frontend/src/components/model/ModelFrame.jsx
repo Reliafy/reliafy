@@ -16,10 +16,12 @@
 //
 // ``embedded``: a frame inside another page (the fit wizard's result): a
 // height of its own instead of the screen's.
-import { Fragment, useLayoutEffect, useRef } from "react";
+import { Fragment, useEffect, useLayoutEffect, useRef } from "react";
 import PageHeader from "../ui/PageHeader.jsx";
 import Tabs, { panelId, tabId } from "../ui/Tabs.jsx";
 import Card from "../ui/Card.jsx";
+import { answerFigure } from "../../modelFrame.js";
+import { installPrintFit } from "../../printFit.js";
 import "./ModelFrame.css";
 
 const PHONE = "(max-width: 720px)";
@@ -59,24 +61,41 @@ function useFillHeight(ref, enabled) {
   }, [ref, enabled]);
 }
 
-// The answer line: short phrases (modelFrame.js answerParts), one line where
-// it fits.
+// The answer line: short phrases (modelFrame.js answerParts), each figure in bold with its range under it.
 export function AnswerLine({ parts, children }) {
   const list = (parts || []).filter(Boolean);
   if (!list.length && !children) return null;
   return (
-    <p className="mf-answer" aria-label="The answer">
-      {/* The separator sits between the phrases, outside them, so a long line
-          wraps there (each phrase is kept whole). */}
-      {list.map((p, i) => (
-        <Fragment key={i}>
-          {i > 0 && <span className="mf-sep" aria-hidden="true"> · </span>}
-          <span className="mf-answer-part">{p}</span>
-        </Fragment>
-      ))}
+    <p className="mf-answer cluster items-start" aria-label="The answer">
+      {/* The dots and brackets are for a copy, a print and a screen reader; the layout says the same by eye. */}
+      {list.map((p, i) => {
+        const figure = typeof p === "string" ? answerFigure(p) : null;
+        return (
+          <Fragment key={i}>
+            {i > 0 && <span className="sr-only"> · </span>}
+            {figure ? (
+              <span className="mf-answer-part stack gap-0">
+                <b>{figure[0]}</b><span className="mf-answer-range text-muted xs"><span className="sr-only"> (</span>{figure[1]}<span className="sr-only">)</span>{figure[2]}</span>
+              </span>
+            ) : <span className="mf-answer-part">{p}</span>}
+          </Fragment>
+        );
+      })}
       {children}
     </p>
   );
+}
+
+// On paper a model's own page is laid out as its shared page is: the charts drawn at the paper's width,
+// over what goes with them. A shared page and a report do it for themselves.
+function usePrintFit(ref, enabled) {
+  useEffect(() => {
+    if (!enabled || ref.current?.closest(".public-page, .rc-view")) return undefined;
+    let off = null;
+    let live = true;
+    import("../../chartRedraw.js").then(({ drawChartAt }) => { if (live) off = installPrintFit(".model-frame", drawChartAt); }).catch(() => {});
+    return () => { live = false; off?.(); };
+  }, [ref, enabled]);
 }
 
 export default function ModelFrame({
@@ -84,6 +103,7 @@ export default function ModelFrame({
 }) {
   const ref = useRef(null);
   useFillHeight(ref, !embedded);
+  usePrintFit(ref, !embedded);
   return (
     <div ref={ref} className={"app model-frame" + (embedded ? " mf-embedded" : "") + (className ? " " + className : "")}>
       {(title || crumbs) && (

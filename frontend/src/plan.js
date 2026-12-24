@@ -98,6 +98,16 @@ export function whenProEnds(data = {}) {
   ].filter(Boolean);
 }
 
+// The features the app calls "part of Pro" beyond the limits, the simulations and the ways in, as rows of the
+// Free and Pro table (BillingPage). Each message in the app has its row here (plan.test.js).
+export const PRO_FEATURES = Object.freeze([
+  { label: "Comparing designs: how much more or less available another saved diagram is", free: "—", pro: "Included" },
+  { label: "The cheapest design that meets an availability target", free: "—", pro: "Included" },
+  { label: "Fitting a condition and life model", free: "Open and use saved ones", pro: "Included" },
+  { label: "Checks and answers only simulation gives: a test plan's check, a replacement calendar's sampling, bootstrap bounds, "
+      + "Sobol indices, and standby blocks, missions and fault trees with no exact answer", free: "The exact methods", pro: "Included" },
+]);
+
 // Said before a save that takes the last place the Free plan has, not only once it's gone;
 // null otherwise.
 export function lastPlaceNote(billing, kind) {
@@ -105,7 +115,10 @@ export function lastPlaceNote(billing, kind) {
   const cap = billing.plan_caps?.[kind];
   const used = billing.usage?.[kind];
   if (cap == null || used == null || used + 1 !== cap) return null;
-  return `The Free plan keeps ${capPhrase(kind, billing.plan_caps)}${cap === 1 ? ": this one" : ", and this is the last of them"}. Delete ${cap === 1 ? "it" : "one"} or go Pro to save another.`;
+  const keeps = capPhrase(kind, billing.plan_caps);
+  // That this one can be saved comes first: read before anything is, the limit alone sounds already reached.
+  return cap === 1 ? `You can save this one. The Free plan keeps ${keeps}: for another, delete this one or go Pro.`
+    : `You can save this one, the last of the ${keeps} the Free plan keeps. For another, delete one or go Pro.`;
 }
 
 // On the sub-system picker of an account whose plan keeps one diagram, the one being edited: none of

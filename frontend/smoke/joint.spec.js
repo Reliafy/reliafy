@@ -5,9 +5,10 @@ import { expect, expectHealthy, open, test } from "./health.js";
 
 const FEED = "/models/joint/sample-joint-feed-pumps";
 
-test("two files of one fleet: the id is read as the item, so the next page asks for nothing", async ({ page, problems }) => {
+// Twelve gearboxes' lives and their readings, uploaded together; ``late`` adds a reading 400 h past GB-01's life.
+async function uploadFleet(page, late = false) {
   const lives = ["gearbox,hours,status"];
-  const reads = ["gearbox,hours,vibration"];
+  const reads = ["gearbox,hours,vibration", ...(late ? ["GB-01,3537,14"] : [])];
   for (let i = 1; i <= 12; i += 1) {
     const id = `GB-${String(i).padStart(2, "0")}`;
     lives.push(`${id},${3000 + 137 * i},${i % 3 ? "failed" : "running"}`);
@@ -22,8 +23,27 @@ test("two files of one fleet: the id is read as the item, so the next page asks 
   await expect(dialog.getByText("which item (unit, pump, tag) each row belongs to")).toBeVisible();
   await dialog.getByRole("button", { name: /Create dataset/ }).click();
   await expect(page.getByRole("button", { name: /^Fit model/ })).toBeEnabled({ timeout: 20_000 });
+}
+
+test("two files of one fleet: the id is read as the item, so the next page asks for nothing", async ({ page, problems }) => {
+  await uploadFleet(page);
   await expect(page.getByText(/Pick a column for/)).toHaveCount(0);
   await expectHealthy(page, problems);
+});
+
+test("a reading after its unit's age is left out in one press, and put back", async ({ page, problems }) => {
+  await uploadFleet(page, true);
+  const refused = page.waitForResponse((r) => r.url().includes("/api/joint/check") && r.status() === 422);
+  await page.getByRole("button", { name: "Check data" }).click();
+  await refused;
+  await expect(page.getByText(/GB-01 \(a reading at 3537, its age is 3137\)/)).toBeVisible();
+  await page.getByRole("button", { name: "Leave those readings out" }).click();
+  await expect(page.getByText(/1 reading\(s\) after their unit's age left out: GB-01/)).toBeVisible({ timeout: 20_000 });
+  await page.getByRole("button", { name: "Put them back" }).click();
+  await expect(page.getByRole("button", { name: "Leave those readings out" })).toBeVisible();
+  // The browser logs the two refusals.
+  problems.splice(0, problems.length, ...problems.filter((x) => !/status of 422/.test(x)));
+  await expectHealthy(page, problems, { label: "late readings left out" });
 });
 
 test("running units ranked over a stretch of your own, and a unit looked at the same way", async ({ page, problems }) => {
@@ -37,6 +57,8 @@ test("running units ranked over a stretch of your own, and a unit looked at the 
   await expect(card.getByRole("columnheader", { name: "Fails in next 45 days" })).toBeVisible();
   await expect(card.getByRole("columnheader", { name: /^Fails in next/ })).toHaveCount(1);
   await expect(page.locator(".joint-unit-sum").getByRole("row", { name: /^45 days / })).toContainText("%");
+  // The line under the name goes by the same stretch.
+  await expect(page.getByText(/highest risk: unit \S+, .* in the next 45 days/)).toBeVisible();
   // Back to one of the usual three.
   await card.getByRole("radio", { name: "30 days" }).click();
   await expect(own).toHaveValue("");
@@ -54,4 +76,20 @@ test("running units ranked over a stretch of your own, and a unit looked at the 
   expect(left.x + left.width).toBeLessThanOrEqual(frame.x + frame.width + 1);
   expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0);
   await expectHealthy(page, problems);
+});
+
+test("a unit entered at an earlier age says what the model was fitted to, and the ? opens this model's guide", async ({ page, problems }) => {
+  await open(page, `${FEED}?tab=calc`);
+  await page.getByLabel(/^Age now/).fill("40");
+  await page.getByLabel(/^Readings so far/).fill("0 2.1\n20 2.6");
+  await page.getByRole("button", { name: "Predict" }).click();
+  await expect(page.getByText(/^Fitted to data up to [\d,.]+ days\. For what was known at this age/)).toBeVisible({ timeout: 30_000 });
+  await page.getByLabel(/^Age now/).fill("100000");
+  await page.getByLabel(/^Readings so far/).fill("");
+  await page.getByRole("button", { name: "Predict" }).click();
+  await expect(page.getByText(/^Fitted to data up to/)).toHaveCount(0, { timeout: 30_000 });
+  await page.getByRole("button", { name: /^(Help|Guides)/ }).first().click();
+  await expect(page.getByRole("dialog").getByRole("heading", { name: /condition/i }).first()).toBeVisible();
+  problems.splice(0, problems.length, ...problems.filter((x) => !/status of 422/.test(x)));
+  await expectHealthy(page, problems, { label: "an earlier age" });
 });

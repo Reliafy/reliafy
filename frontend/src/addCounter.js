@@ -28,6 +28,27 @@ export function counterName(unit) {
   return u === "hours" ? "Hour meter" : `${u[0].toUpperCase()}${u.slice(1)} counter`;
 }
 
+// "an hours counter", "a landings counter": the article goes by the sound.
+export function aCounter(unit) {
+  const u = String(unit || "").trim().toLowerCase();
+  return `${/^([aeio]|hour|hrs)/.test(u) ? "an" : "a"} ${u} counter`;
+}
+
+// What a task by use says where nothing counts its unit, and the button that puts it right. `byDate`:
+// its other limit is by the calendar, so it still comes due. `would`: the interval isn't saved yet.
+export function counterOfferWords(unit, where, { byDate = false, would = false } = {}) {
+  const u = String(unit || "").trim().toLowerCase();
+  const so = byDate ? (would ? `its ${u} wouldn't be counted and this would come due by date only` : `its ${u} aren't counted and it comes due by date only`)
+    : would ? "this would have no due date" : "it has no due date and won't come up by itself";
+  return { why: `No ${u} counter on ${where || "this position"}, so ${so}.`, add: `Add ${aCounter(unit)}…` };
+}
+
+// Whether an interval in this unit is counted by use (hours, cycles, km), not by the calendar.
+export const byUse = (unit) => !!unitKey(unit) && !CALENDAR.has(unitKey(unit));
+
+// The unit a saved task is counted in that nothing here counts yet (its limits say so), or null.
+export const needsCounter = (task) => (task?.next_due ? null : (task?.limits || []).find((l) => l.needs_counter)?.needs_counter || null);
+
 // The positions a new counter in `unit` on `rootKey` would age:
 //   rows      the tree's rows (Map key -> {type, kids, ref: {name}})
 //   models    [{position_id, unit}]: each position's life model (its unit)

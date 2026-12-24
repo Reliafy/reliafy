@@ -12,7 +12,7 @@ import ValidationPanel, { graphSignature } from "./RbdValidation.jsx";
 import RbdEmptyState from "./RbdEmptyState.jsx";
 import { diagramGap } from "../rbdReadiness.js";
 import { formatCount, formatPercent, formatPlain, formatProbability, roundSig } from "../format.js";
-import { shareText } from "../faultTree.js";
+import { cutSetSumText, shareText } from "../faultTree.js";
 import {
   AND_PATH, NODE_H, NODE_W, OR_PATH, allGateKeys, buildTree, gateText, initialCollapsed, layout, treeShape,
 } from "../faultTreeLayout.js";
@@ -319,6 +319,10 @@ export function TreeCanvas({ result, name, active }) {
   );
 }
 
+// Between events that happen together, as the Calculator writes its cut sets: a "+" reads as OR to a
+// safety engineer (it is the OR of Boolean algebra).
+const AND = " · ";
+
 export function CutSetTable({ result, name = null }) {
   const [all, setAll] = useState(false);
   const cuts = result.cut_sets;
@@ -330,9 +334,11 @@ export function CutSetTable({ result, name = null }) {
   const count = cuts.count;
   // Every cut set listed: their sum, which people add up by hand to check the top event.
   const sum = cuts.basis === "all" && count > 1 ? cuts.probability_sum : null;
+  // As a file, with what the figures come from: each event's own probability, and the top event's.
   const csv = () => [
-    ["Cut set", "Order", "Probability", "Share of top event"],
-    ...cuts.listed.map((c) => [c.events.map((id) => fullLabel(events[id] || { label: id })).join(" + "), c.order, csvNumber(c.probability, 10), csvNumber(c.share, 10)]),
+    ["Cut set", "Order", "Probability", "Share of top event", "Each event's probability", "Top event probability"],
+    ...cuts.listed.map((c) => [c.events.map((id) => fullLabel(events[id] || { label: id })).join(AND), c.order, csvNumber(c.probability, 10), csvNumber(c.share, 10),
+      c.events.map((id) => csvNumber(events[id]?.probability, 10)).join(AND), csvNumber(result.top_event_probability, 10)]),
   ];
   // The count is on the tiles above: the heading says only what's listed.
   const heading =
@@ -368,7 +374,7 @@ export function CutSetTable({ result, name = null }) {
                   <td className="lbl ft-cut">
                     {c.events.map((id, j) => (
                       <span key={id}>
-                        {j > 0 && <span className="ft-and"> + </span>}
+                        {j > 0 && <span className="ft-and">{AND}</span>}
                         {events[id]?.node_type === "ccf" && <span className="ft-cc-badge" title="A common-cause group's shared cause">CC</span>}
                         {fullLabel(events[id] || { label: id })}
                       </span>
@@ -398,7 +404,7 @@ export function CutSetTable({ result, name = null }) {
       {/* One line; the reasoning is on the "?". */}
       <p className="text-muted sm ft-note">
         {sum != null
-          ? `Added up, the cut sets come to ${fmtP(sum)}; the top event is ${fmtP(result.top_event_probability)}. Two can happen together, and adding counts that twice.`
+          ? cutSetSumText(sum, result.top_event_probability, { averaged: result.averaged, fmt: fmtP })
           : "Cut sets overlap, so their shares can add to more than 100%."}
         <span
           className="ref-link"
@@ -409,7 +415,7 @@ export function CutSetTable({ result, name = null }) {
             "A cut set's probability is the product of its events', and its share is that probability alone over " +
             "the top event's. Cut sets overlap (they share events and can happen together), so the shares don't add " +
             "up to 100%." +
-            (cuts.basis === "all"
+            (cuts.basis === "all" && !result.averaged
               ? " Their probabilities' sum is the rare-event approximation: an upper bound that can exceed the exact top event probability."
               : "")
           }
@@ -450,7 +456,7 @@ function PrimeImplicantTable({ result, events, all, setAll }) {
                 <td className="lbl ft-cut">
                   {[...c.events.map((id) => ({ id, not: false })), ...(c.not_occurred || []).map((id) => ({ id, not: true }))].map((x, j) => (
                     <span key={`${x.not ? "n" : "o"}:${x.id}`}>
-                      {j > 0 && <span className="ft-and"> + </span>}
+                      {j > 0 && <span className="ft-and">{AND}</span>}
                       {x.not && <span className="ft-not">not </span>}
                       {fullLabel(events[x.id] || { label: x.id })}
                     </span>

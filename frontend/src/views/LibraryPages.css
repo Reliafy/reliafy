@@ -8,7 +8,6 @@
 /* The records table scrolls inside its card on a phone. Maintenance.css (.maint-scroll) is loaded
    only with the maintenance pages, so this page carries its own rule. */
 .lib-scroll { overflow-x: auto; max-width: 100%; position: relative; }
-.lib-actions { display: inline-flex; gap: var(--space-1-5); flex-wrap: wrap; }
 .lib-actions-col { display: inline-flex; flex-direction: column; gap: var(--space-1); align-items: flex-end; max-width: 360px; }
 .lib-why { margin: 0; }
 .lib-actions-col .lib-why { text-align: right; }

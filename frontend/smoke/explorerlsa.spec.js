@@ -43,7 +43,7 @@ test("Package the tasks… on a level makes every draft; each package sits where
   await post(`${M}/positions/${alternator.id}/tasks`, { name: `Load bank test ${tag}`, interval: 6, unit: "months", trade: "Electrician" });
   await page.setViewportSize({ width: 1280, height: 800 });
   await open(page, `/asset-register/explorer?arrange=positions&root=${set.id}&sel=${set.id}&tab=maintenance`);
-  await expect(nameRow(page, `Battery ${tag}`)).toBeVisible();
+  await expect(page.locator(`[id="tp-${battery.id}"]`)).toBeVisible();
   await nameRow(page, `Genset ${tag}`).first().locator(".tp-nm").click({ button: "right" });
   // Package the tasks… is under More › (with Import maintenance plan…).
   await (await subItem(page, page.getByRole("menu").first(), "More", "Package the tasks…")).click();
@@ -55,8 +55,7 @@ test("Package the tasks… on a level makes every draft; each package sits where
   const made = await (await request.get(`${M}/packages?position_id=${set.id}`)).json();
   expect(made.packages).toHaveLength(2);
   // The packages are rows: one at the battery, one at the alternator (where each one's task is).
-  await nameRow(page, `Battery ${tag}`).locator(".tp-chev").click();
-  await nameRow(page, `Alternator ${tag}`).locator(".tp-chev").click();
+  // (A tree this small opened down to its tasks when the tab did.)
   const pkgRows = page.locator('[id^="tp-MP:"]');
   await expect(pkgRows).toHaveCount(2);
   await shot(page, "lsa-package-made");
@@ -91,6 +90,23 @@ test("the heading's menu exports the tasks, what each needs one per row, and the
   expect(needs.rows).toHaveLength(1 + 2 * 4);
   const tools = await file("Export support equipment");
   expect(tools.rows.slice(1).map((r) => r.split(",").slice(0, 3))).toEqual([["Alignment kit", "1", "2"], ["Torque wrench", "1", "2"]]);
+  // Each says where its task is, as the RCM worksheet's Position does, and what a year's uses are for.
+  const path = (n) => `Transfer skid ${tag} › Pump set ${n} ${tag}`;
+  expect(tasks.rows.map((r) => r.split(",").at(-1))).toEqual(["Position path", path(1), path(2)]);
+  expect(needs.rows.at(-1).split(",").at(-1)).toBe(path(2));
+  expect(tools.rows[1].split(",").slice(-2)).toEqual([`Transfer skid ${tag}`, `${path(1)}; ${path(2)}`]);
+  // The same files from Export on the heading, and all of them as one workbook.
+  const from = async (name) => {
+    await page.getByRole("button", { name: `Export Transfer skid ${tag}`, exact: true }).click();
+    const [download] = await Promise.all([page.waitForEvent("download"), page.getByRole("menuitem", { name }).click()]);
+    return { name: download.suggestedFilename(), data: readFileSync(await download.path()) };
+  };
+  expect((await from("Needs, one per row (CSV)")).data.toString("utf8").trim().split("\n")).toEqual(needs.rows);
+  const book = await from("Everything, one workbook (Excel)");
+  expect(book.name).toBe(`Transfer skid ${tag} Support data.xlsx`);
+  expect(book.data.subarray(0, 2).toString()).toBe("PK"); // a zip, as every .xlsx is
+  await page.getByRole("tab", { name: "RCM", exact: true }).click();
+  expect((await from("RCM worksheet (CSV)")).name).toBe(`Transfer skid ${tag} RCM.csv`);
   await expectHealthy(page, problems, { label: "Maintenance exports" });
 });
 
@@ -119,8 +135,13 @@ test("a part says which tasks use it and for what, an item's part opens the part
   await dialog.getByLabel("Name", { exact: true }).fill("Seal kit");
   await dialog.getByRole("button", { name: "Add", exact: true }).click();
   await expect(page.getByText(`NP-${tag}`).first()).toBeVisible();
+  // An item with the part number typed in, not linked, is counted the same in the details as in the list under them.
+  const rig = await postOk(request, `${M}/positions`, { name: `Rig ${tag}` });
+  await postOk(request, `${M}/positions/${rig.id}/fit`, { new_item: { name: `Element ${tag}`, part_number: `CE-${tag}` }, on: "2026-06-02" });
   // The same on a part's own structure.
   await open(page, `/asset-register/parts/${part.id}`);
+  await expect(page.locator(".maint-plate")).toContainText("Items of it1 · 1 with the part number typed in, not linked");
+  await expect(page.getByRole("region", { name: "Where used" })).toContainText(`Element ${tag}`);
   await page.getByRole("button", { name: "Add a part", exact: true }).click();
   const inside = page.getByRole("dialog", { name: `Add a part to CE-${tag}` });
   await inside.getByRole("combobox", { name: "Part", exact: true }).click();
@@ -149,9 +170,15 @@ test("a product's exports are named with its revision, the new one as soon as it
   };
   expect(await exported()).toContain(`Skid ${tag} rev A`);
   await open(page, `/products/${product.id}?apply=${product.id}&applyrev=1`);
+  // Naming the revision is the step in hand, so its button is the primary; then applying it is.
+  const [saveIt, applyIt] = [page.getByRole("button", { name: "Save the revision" }), page.getByRole("button", { name: /^Apply/ }).last()];
+  await expect(saveIt).not.toHaveClass(/secondary/);
+  await expect(applyIt).toHaveClass(/secondary/);
   await page.getByLabel("Revision", { exact: true }).fill("B");
-  await page.getByRole("button", { name: "Save the revision" }).click();
+  await saveIt.click();
   await expect(page.getByText("The design is on revision B now.")).toBeVisible();
+  await expect(saveIt).toHaveClass(/secondary/);
+  await expect(applyIt).not.toHaveClass(/secondary/);
   expect(await exported()).toContain(`Skid ${tag} rev B`);
   await expectHealthy(page, problems, { label: "exports by revision" });
 });
@@ -259,13 +286,12 @@ test("a task's LSA and its row on the RCM tab link to each other: Serves → the
   const table = page.getByRole("treegrid", { name: /and their RCM/ });
   const taskRow = table.getByRole("row", { name: new RegExp(`^Task: Look in the basket ${tag}`) });
   await expect(taskRow).toHaveAttribute("aria-selected", "true");
-  // Its details: Cost and needs, with What it needs back to the task's LSA.
+  // Its details: Cost and needs, with the way back to the whole task.
   await taskRow.locator(".tp-nm").dblclick();
   const logistics = page.getByRole("complementary", { name: "Details" }).getByRole("region", { name: "Cost and needs" });
   await expect(logistics.getByRole("button", { name: /^Labour/ })).toBeVisible();
-  await logistics.getByRole("button", { name: /^Tools and method/ }).click();
-  await logistics.getByRole("region", { name: "Tools and method" }).getByRole("link", { name: /in Maintenance ›/ }).click();
-  await expect.poll(() => [query(page).get("tab"), query(page).get("mtask"), query(page).get("needs")]).toEqual(["maintenance", taskId, "1"]);
+  await logistics.getByRole("link", { name: "Open in Maintenance ›" }).click();
+  await expect.poll(() => [query(page).get("tab"), query(page).get("mtask")]).toEqual(["maintenance", taskId]);
   await expect(side(page).getByRole("heading", { name: `Look in the basket ${tag}` })).toBeVisible();
   await expectHealthy(page, problems, { label: "lsa and rcm task links", root: ".tx" });
 });
@@ -327,4 +353,47 @@ test("What it needs at 400 px: the task's LSA fits, nothing scrolls sideways", a
   await side(page).getByRole("button", { name: "Save", exact: true }).click();
   await expect(page.getByRole("status").filter({ hasText: `Saved Skim well ${tag}.` })).toBeVisible();
   expect(await sideways(page)).toBeLessThanOrEqual(0);
+});
+
+test("the first time a tab opens on a small asset, the tree opens down to its tasks; what's closed after that stays closed", async ({ page, request, problems }) => {
+  const tag = `n${Date.now()}`;
+  const skid = await postOk(request, `${M}/positions`, { name: `Small skid ${tag}` });
+  const pump = await postOk(request, `${M}/positions`, { name: `Pump ${tag}`, parent_id: skid.id });
+  const motor = await postOk(request, `${M}/positions`, { name: `Motor ${tag}`, parent_id: pump.id });
+  await postOk(request, `${M}/positions`, { name: `Panel ${tag}`, parent_id: skid.id });
+  const late = await postOk(request, `${M}/positions/${motor.id}/tasks`, { name: `Grease ${tag}`, interval: 1, unit: "months" });
+  const done = await request.patch(`${M}/tasks/${late.id}`, { data: { last_done: "2026-01-10" } });
+  expect(done.ok(), await done.text()).toBeTruthy();
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await open(page, `/asset-register/explorer?arrange=positions&root=${skid.id}&sel=${skid.id}&tab=maintenance`);
+  const task = page.getByRole("row", { name: new RegExp(`Grease ${tag}`) });
+  await expect(task).toBeVisible(); // two levels down, nothing clicked
+  // Its Next due says overdue, all of the word.
+  const due = task.getByText(/10 Feb 2026 · overdue/);
+  await expect(due).toBeVisible();
+  expect(await due.evaluate((el) => { const c = el.closest(".rw-c") || el; return c.scrollWidth - c.clientWidth; })).toBeLessThanOrEqual(0);
+  // The pump closed, another tab and back: still closed.
+  await page.getByRole("row", { name: new RegExp(`Pump ${tag}`) }).locator(".tp-chev").first().click();
+  await expect(task).toHaveCount(0);
+  await page.getByRole("tab", { name: "Summary", exact: true }).click();
+  await page.getByRole("tab", { name: "Maintenance", exact: true }).click();
+  await expect(page.getByRole("row", { name: new RegExp(`Panel ${tag}`) })).toBeVisible();
+  await expect(task).toHaveCount(0);
+  await expectHealthy(page, problems, { label: "Maintenance opened down" });
+});
+
+test("a product's page opens down to its tasks and failure modes too, with no row picked yet", async ({ page, request, problems }) => {
+  const tag = `d${Date.now()}`;
+  const product = await postOk(request, `${M}/products`, { name: `Skid ${tag}`, part_number: `SD-${tag}`, rev: "A" });
+  const pump = await postOk(request, `${M}/positions`, { name: `Pump ${tag}`, parent_id: product.id });
+  const motor = await postOk(request, `${M}/positions`, { name: `Motor ${tag}`, parent_id: pump.id });
+  await postOk(request, `${M}/positions/${motor.id}/tasks`, { name: `Grease ${tag}`, interval: 1, unit: "months" });
+  await postOk(request, `${M}/positions/${motor.id}/failure-modes`, { text: `Bearing seizes ${tag}` });
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await open(page, `/products/${product.id}`);
+  await page.getByRole("tab", { name: "Maintenance", exact: true }).click();
+  await expect(page.getByRole("row", { name: new RegExp(`Grease ${tag}`) })).toBeVisible();
+  await page.getByRole("tab", { name: "RCM", exact: true }).click();
+  await expect(page.getByRole("row", { name: new RegExp(`Bearing seizes ${tag}`) }).first()).toBeVisible();
+  await expectHealthy(page, problems, { label: "A product opened down" });
 });

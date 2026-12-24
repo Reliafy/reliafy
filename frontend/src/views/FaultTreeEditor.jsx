@@ -33,9 +33,10 @@ import {
   moveRow, nodeOf, outdentRow, outlineRows, plainUnit, removeRow, rename, setDormancy, setEventData, setGate,
   rbdBlocker, treeIssues, voteWarnings, withEvaluateAt,
 } from "../faultTree.js";
-import { ErrorNotice, NewCapNotice, usePlaces } from "../components/StorageCap.jsx";
+import { ErrorNotice, LastPlaceNote, NewCapNotice, usePlaces } from "../components/StorageCap.jsx";
 import { capReason, isCapRefusal } from "../plan.js";
 import Button from "../components/ui/Button.jsx";
+import FormModal from "../components/ui/FormModal.jsx";
 import "../components/RbdFaultTree.css";
 import "./FaultTree.css";
 import Loading from "../components/ui/Loading.jsx";
@@ -492,30 +493,29 @@ export default function FaultTreeEditor() {
     },
   };
 
-  const save = async () => {
+  const [naming, setNaming] = useState(null); // the first save's dialog: the name in it
+  const send = async (saveName) => {
     const copy = readOnly || !doc;
-    let saveName = name;
+    const saved = await saveFaultTree(copy && readOnly ? `${itemName(doc)} (copy)` : saveName, tree,
+      copy ? null : doc.id, copy ? null : doc.updated_at);
+    setNaming(null);
+    setDoc(saved);
+    setName(saved.name);
+    setTree(saved.tree);
+    setDirty(false);
+    if (copy) navigate(`${FAULT_TREES_PATH}/${saved.id}`, { replace: !readOnly });
+  };
+  const save = async () => {
+    setError(null);
     if (!doc) {
-      // The first save asks for the tree's name, starting from the top event's.
+      // The first save asks for the tree's name, starting from the top event's. A refusal shows in the dialog.
       const top = nodeOf(tree, tree.top)?.label?.trim();
-      const answer = await askText({
-        title: "Save this fault tree", body: room.last || undefined, label: "Fault tree name", confirmLabel: "Save",
-        value: name === UNTITLED && top && top !== "Top event" ? top : name,
-      });
-      if (answer == null || !String(answer).trim()) return;
-      saveName = String(answer).trim().slice(0, 200);
-      setName(saveName); // kept if the save is refused
+      setNaming(name === UNTITLED && top && top !== "Top event" ? top : name);
+      return;
     }
     setSaving(true);
-    setError(null);
     try {
-      const saved = await saveFaultTree(copy && readOnly ? `${itemName(doc)} (copy)` : saveName, tree,
-        copy ? null : doc.id, copy ? null : doc.updated_at);
-      setDoc(saved);
-      setName(saved.name);
-      setTree(saved.tree);
-      setDirty(false);
-      if (copy) navigate(`${FAULT_TREES_PATH}/${saved.id}`, { replace: !readOnly });
+      await send(name);
     } catch (err) {
       setError(err); // past the Free limit: the upgrade card
     } finally {
@@ -620,6 +620,16 @@ export default function FaultTreeEditor() {
           <b>Import notes</b>
           <ul>{notes.map((n, i) => <li key={i}>{n}</li>)}</ul>
         </Card>
+      )}
+      {naming != null && (
+        <FormModal title="Save fault tree" className="modal-sm" submitLabel="Save fault tree" submitOnEnter
+                   canSubmit={!!naming.trim()} missing={naming.trim() ? null : "Give the fault tree a name to save it."}
+                   onClose={() => setNaming(null)} onSubmit={() => send(naming.trim())}>
+          <LastPlaceNote last={room.last} />
+          <Field label="Name">
+            <TextInput autoFocus value={naming} maxLength={200} onChange={(e) => setNaming(e.target.value)} />
+          </Field>
+        </FormModal>
       )}
       {doc?.rbd_id && (
         <p className="text-muted">An RBD was made from this tree: <a href={`/systems/b/${doc.rbd_id}`} onClick={(e) => { e.preventDefault(); navigate(`/systems/b/${doc.rbd_id}`); }}>open it</a>. It doesn't follow later edits to the tree.</p>

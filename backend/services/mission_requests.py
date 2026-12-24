@@ -339,8 +339,8 @@ def built_rollup(session, ctx: AccessCtx, rbd, mission_id: str) -> tuple[int, di
         as_new = [r.get("serial") or r.get("name") for r in items if r.get("taken_as_new")]
         if as_new:
             together["taken_as_new"] = as_new
-    notes = ["Each item flies its own copy of the mission from its own starting state (as today: each block at "
-             "its item's age now, with that copy's what-ifs)."]
+    notes = ["Each item is worked out from its own starting state: as today, each part at its age now, with any "
+             "what-if set on that item's own mission."]
     if len(copies) >= 50:
         notes.append("The first 50 built items are shown.")
     return 200, {"mission": {"id": mission["id"], "name": mission["name"]}, "unit": graph.get("unit") or "",

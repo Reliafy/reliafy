@@ -8,15 +8,16 @@ A spreadsheet import as work in the table's room, not a dialog: a [`TablePane`](
 ## What it gives
 
 - **The heading**, TablePane's: what it does, then what for. "Import a worksheet · Conveyor C-2", "Import a maintenance plan · Pump 1", "Import an RBD · plant.xlsx". Focus goes to it when it opens.
-- **The steps** (the file, the sheet and header row, the columns) in one body that scrolls under the heading; a new step (`step`) starts at its top. The column step opens with one line, `import-pane-lead`: the sheet in bold, its rows, then what to map. The column cards are `SheetColumnMapper`'s grid.
+- **The steps** (the file, the sheet and header row, the columns) in one body that scrolls under the heading; a new step (`step`) starts at its top. The column step opens with one line, `import-pane-lead`: the sheet in bold, its rows, then what to map. The column cards are `SheetColumnMapper`'s grid. When the worksheet import matched every column by name, they're in a `Fold`, **Columns**, "All 46 matched by name" ("Changed by you" once one is), so the step opens on what the import adds.
 - **The footer**, FormModal's: Cancel, Back (`onBack`), then the step's action, primary last; beside them the note (`note`, what it adds) or why the action is greyed (`missing`). Sent once, with `pendingLabel` while it runs. The props are FormModal's, passed per step.
 - **One error place** above the footer: the refusal in a danger `Callout`, or at the Free plan's limit the upgrade card.
 - **× and Esc** go back to the table or list; Cancel does the same. Once there's something to lose (`dirty`: a file chosen) they ask first with `useConfirm` ("Discard this import?", Keep importing). While a step sends, neither closes it. Esc leaves a list, menu or dialog open over the pane to close that first.
+- **What isn't brought** is said in the preview under "Not brought" (`ImportOwnPoints.jsx` `NotBrought`): each check's measuring point with its unit and alarm limits, and the evidence by name. A worksheet whose checks read points then has one last step once it's in: this position's own points, filled in, **Add 2 measuring points** or **Not now** (`cancelLabel`; × does the same, and nothing asks, as nothing would be lost).
 - **A phone**: it takes the screen with ‹ Back, scrolling as one; the footer stays at its foot with full-width buttons. Nothing scrolls sideways.
 
 ## Props
 
-`title`, `subject`, `phone`, `dirty`, `step`, `onClose`, `className`, and per step FormModal's `submitLabel`, `pendingLabel`, `onSubmit`, `canSubmit`, `missing`, `onBack`, `backLabel`, `note`. Children: the step's content.
+`title`, `subject`, `phone`, `dirty`, `step`, `onClose`, `className`, and per step FormModal's `submitLabel`, `pendingLabel`, `onSubmit`, `canSubmit`, `missing`, `onBack`, `backLabel`, `cancelLabel`, `note`. Children: the step's content.
 
 ## Don't
 

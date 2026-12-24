@@ -1,11 +1,12 @@
-// A diagram just opened isn't changed, whenever its answer comes in: the editor's own two hooks,
-// run by React with nothing drawn (a component that shows nothing needs only a bare container).
+// A diagram just opened isn't changed, whenever its answer comes in, and its identical units are drawn as it
+// asks: the editor's own hooks, run by React with nothing drawn (a component that shows nothing needs only a bare container).
 import test from "node:test";
 import assert from "node:assert/strict";
 import { createElement, useLayoutEffect } from "react";
 import { createRoot } from "react-dom/client";
 import useDiagramHistory from "./useDiagramHistory.js";
 import useDiagramState from "./useDiagramState.js";
+import useFoldedUnits from "./useFoldedUnits.js";
 
 const NO_OP = () => {};
 // React's work done: counted in turns of the event loop, not milliseconds, so a busy machine can't
@@ -32,7 +33,8 @@ async function editor(t) {
   let drawn = null;
   function Editor() {
     const state = useDiagramState({ startsNew: false, fitWhenMeasured: NO_OP, setAutosaveHeld: NO_OP });
-    now = { ...state, ...useDiagramHistory({ ...state, setConnectHint: NO_OP }) };
+    const units = useFoldedUnits({ ...state, fitWhenMeasured: NO_OP });
+    now = { ...state, units, ...useDiagramHistory({ ...state, setConnectHint: NO_OP }) };
     if (drawn) for (const from = performance.now(); performance.now() - from < 20;);
     useLayoutEffect(() => {
       const then = drawn;
@@ -97,4 +99,31 @@ test("a diagram opened with a block just added to it counts as changed, so it's 
   });
   assert.equal(now().dirty, true);
   assert.equal(now().history.past.length, 0);
+});
+
+// Six identical pumps side by side, their ids starting with `id`.
+const pumps = (id) => {
+  const ids = [1, 2, 3, 4, 5, 6].map((n) => `${id}${n}`);
+  return { unit: "Hours", edges: ids.flatMap((c) => [{ id: `i-${c}`, source: "input", target: c }, { id: `${c}-o`, source: c, target: "output" }]),
+    nodes: [
+      { id: "input", type: "input", position: { x: 0, y: 200 }, data: {} },
+      ...ids.map((c, i) => ({ id: c, type: "component", position: { x: 200, y: i * 80 }, data: { label: `Pump ${i + 1}`, distribution: "exponential", params: [0.001] } })),
+      { id: "output", type: "output", position: { x: 400, y: 200 }, data: {} },
+    ] };
+};
+
+test("units shown one by one stay so when the diagram is first saved, and not in the next one opened", async (t) => {
+  const { now, measured } = await editor(t);
+  const boxes = () => now().units.drawn.boxes.size;
+  now().loadGraph(pumps("a"), null, "");
+  await settled();
+  assert.equal(boxes(), 1);
+  now().units.showAll([...now().units.drawn.boxes.values()]);
+  await settled();
+  assert.equal(boxes(), 0);
+  now().setSavedRbdId("r1"); // saved: the same diagram, with an id
+  await settled();
+  assert.equal(boxes(), 0);
+  await measured(() => now().loadGraph(pumps("a"), "r2", "A copy with the same blocks"));
+  assert.equal(boxes(), 1);
 });

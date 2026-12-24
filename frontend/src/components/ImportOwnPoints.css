@@ -1,0 +1,6 @@
+/* The points a worksheet's checks read, as this position's own (ImportOwnPoints.jsx): name, unit, limits in a row. */
+.import-point-fields { display: grid; grid-template-columns: minmax(12rem, 2fr) repeat(3, minmax(7rem, 1fr)); gap: var(--space-3); align-items: start; }
+@media (max-width: 720px) {
+  .import-point-fields { grid-template-columns: 1fr 1fr; }
+  .import-point-fields > :first-child { grid-column: 1 / -1; }
+}

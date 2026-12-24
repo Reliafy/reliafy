@@ -1,6 +1,6 @@
 // What two compared repairable diagrams deliver, for Compare with… where either one's blocks have
 // capacities (result.output, backend/services/rbd_compare_output.py): the table's columns, a row a
-// design and the difference (B − A), as labelled numbers. Pure, tested in rbdCompareOutput.test.js.
+// design and this one's less the other's (rbdCompareSides.js turns the server's differences), as labelled numbers. Pure, tested in rbdCompareOutput.test.js.
 import { formatChanceSig, formatCount, formatNumber } from "./format.js";
 import { pctAt, pointsAt } from "./components/availabilityPrecision.js";
 import { periodName } from "./rbdDowntimeRisk.js";

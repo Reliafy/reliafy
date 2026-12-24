@@ -31,6 +31,7 @@ def compare_rbds(
     name: str | None = Body(default=None),
     other_name: str | None = Body(default=None),
     t_max: float | None = Body(default=None),
+    periods: int | None = Body(default=None),
     session=Depends(get_session),
     ctx: AccessCtx = Depends(get_access),
 ) -> JSONResponse:
@@ -38,7 +39,9 @@ def compare_rbds(
     ``other_graph``) against design A (``graph``, the diagram in the builder,
     saved or not): the simulated difference in availability over the window
     (B − A) with its confidence interval, from common random numbers, plus
-    both exact long-run availabilities. ``t_max`` fixes the window."""
+    both exact long-run availabilities. ``t_max`` fixes the window. ``periods``:
+    how many simulated periods to count a guarantee's chance on, by output: the
+    number behind this diagram's own answer, so the two are the same figure."""
     graph = rbd_live_models.refresh(session, graph, ctx.read_owners)  # linked blocks on their model's fit
     if not billing_service.premium_compute_allowed(session, ctx.user):
         return JSONResponse(status_code=402, content=AVAILABILITY_PRO_PAYLOAD)
@@ -58,7 +61,7 @@ def compare_rbds(
 
     try:
         result = rbd_compare.compare_graphs(
-            session, graph, other_graph, ctx.read_owners, owners_b, t_simulation=t_max,
+            session, graph, other_graph, ctx.read_owners, owners_b, t_simulation=t_max, periods=periods,
         )
     except AnalysisError as exc:
         return JSONResponse(status_code=422, content={"detail": client_message(exc)})

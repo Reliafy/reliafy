@@ -21,7 +21,7 @@ const tip = useTip();
 ## Look
 
 - A 20px disc (`radius-full`), a 1px `border`, a "?" in `fs-12` at 600, `text-secondary`; open, the disc and "?" turn `accent-border` / `accent-text`. On a phone it's a 40px target (`control-lg`) round a 24px disc: the disc is drawn inside a transparent border, and a negative margin keeps the heading row's height (`button.tip-btn` in `index.css`).
-- The words are `field-help` (`help` style: 12/16, `text-secondary`), under the heading, and stay until the "?" is pressed again.
+- The words are `field-help` (`help` style: 12/16, `text-secondary`), under the heading, and stay until the "?" is pressed again, or Escape is: that closes the tip last opened and nothing round it (a pane, a dialog), which takes a second Escape. A dialog, list or menu opened over the tip closes first (`src/openTips.js`).
 - Never a popover, never a modal, never hover-only.
 
 ## Which "?" is which

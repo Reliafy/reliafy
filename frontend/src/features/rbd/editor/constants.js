@@ -86,6 +86,9 @@ export function policyFields(policies) {
   return out;
 }
 
+// How many repairs can run at once, shared by every block; 0 when nothing limits them.
+export const crewLimit = (policies) => Number(policies?.repair_crews?.crews ?? policies?.repair_crews) || 0;
+
 // Shared samples are stored with a "(sample)" suffix; the header says so with a chip.
 export const SAMPLE_SUFFIX = /\s*\(sample\)\s*$/i;
 

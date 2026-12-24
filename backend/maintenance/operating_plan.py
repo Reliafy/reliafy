@@ -360,7 +360,7 @@ def describe(plan: dict) -> str:
     if bg["kind"] == "continuous":
         text = "All the time"
     elif bg["kind"] == "rate":
-        text = f"About {bg['amount']:g} hours a {bg['per']}"
+        text = f"About {bg['amount']:,g} hours a {bg['per']}"
     elif bg["kind"] == "roster":
         text = f"{bg['on']} days on, {bg['off']} off, {bg['start']} to {bg['stop']}"
     elif bg["kind"] == "runs":
@@ -383,7 +383,7 @@ def describe(plan: dict) -> str:
     runs = sum(len(s["runs"]) for s in plan.get("specific") or [])
     if runs:
         end = max(s["covers"][1] for s in plan["specific"])
-        text += f"; {runs} set run{'s' if runs != 1 else ''} first, to {moment_words(end)}"
+        text += f"; {runs} set run{'s' if runs != 1 else ''} on top, to {moment_words(end)}"
     return text
 
 

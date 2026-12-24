@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import Select from "./Select.jsx";
 import RefLink from "./RefLink.jsx";
 import { CRITERION_CHOICES, CRITERION_HELP, FRAILTY_FAMILIES, MORE_DESCRIPTIONS, familyApplies,
-  pickerGroups, pickerOption } from "../moreModels.js";
+  inspectionWindows, pickerGroups, pickerOption } from "../moreModels.js";
 import { Checkbox, TextInput } from "./ui/Controls.jsx";
 import Field from "./ui/Field.jsx";
 import { paramLabel } from "../paramLabels.js";
@@ -84,6 +84,10 @@ const OPTION_HELP = {
     + "parameters, decides only whether the best mixture beats the best single distribution.",
 };
 
+// How many of the advanced options are in use.
+const activeOptions = (opts) => (opts?.how && opts.how !== "MLE" ? 1 : 0)
+  + (opts?.offset ? 1 : 0) + (opts?.zi ? 1 : 0) + (opts?.lfp ? 1 : 0) + Object.keys(opts?.fixed || {}).length;
+
 // Distribution picker plus advanced fit options (offset / LFP / zero
 // inflation / fixed parameters). ``options`` come from the backend
 // ([{ id, name, params, offsetable }]); ``fitOpts``/``onFitOpts`` hold
@@ -93,7 +97,7 @@ const OPTION_HELP = {
 export default function DistributionStep({ options, value, onChange, fitOpts, onFitOpts,
                                           fitMethods = [], mppChoices = null, mapping = {}, columns = [], usedColumns = null,
                                           group = "", onGroup = null }) {
-  const [open, setOpen] = useState(() => !!fitOpts?.how); // a method asked for by the address shows
+  const [open, setOpen] = useState(() => activeOptions(fitOpts) > 0); // what the address asks for, or came back, shows
   const selected = options.find((d) => d.id === value);
   // Advanced fit options (offset/LFP/ZI/fixed) apply to continuous parametric
   // distributions only — not to discrete, non-parametric or regression models.
@@ -168,10 +172,7 @@ export default function DistributionStep({ options, value, onChange, fitOpts, on
     onFitOpts({ ...opts, fixed });
   };
 
-  const activeCount =
-    (opts.how && opts.how !== "MLE" ? 1 : 0) +
-    (opts.offset ? 1 : 0) + (opts.zi ? 1 : 0) + (opts.lfp ? 1 : 0) +
-    Object.keys(opts.fixed || {}).length;
+  const activeCount = activeOptions(opts);
 
   // Group the picker into sections when more than one group is present. The
   // covariate path lists regression models — split into proportional-hazards
@@ -191,6 +192,12 @@ export default function DistributionStep({ options, value, onChange, fitOpts, on
       <Field label="Model">
         <Select value={value} onChange={onChange} options={selectOptions} />
       </Field>
+      {isCovariateList && inspectionWindows(mapping) && (
+        <p className="dist-blurb text-muted">
+          Failures found at inspections: Cox and the shared-frailty models need each failure's exact age, so they
+          can't be fitted. <b>Compare groups</b>, on the dataset, tests the groups with no distribution assumed.
+        </p>
+      )}
       {isMixture && (
         <p className="dist-blurb text-muted">
           Several copies of one distribution fitted at once, for data holding more

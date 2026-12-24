@@ -9,6 +9,7 @@
 // label. Several comparable series (covariate combinations, stress levels,
 // items) take COLORWAY in order.
 
+import { csvFileName } from "./csv.js";
 import { formatPercent, formatPlain, formatWithUnit, roundSig } from "./format.js";
 
 export const ACCENT = "#235edf"; // accent (blue-600)
@@ -156,6 +157,22 @@ export function wrapTitle(text, most = TITLE_CHARS) {
   return lines.join("<br>");
 }
 
+// An axis of fixed percentages with the labels that would run into the one before left out. A line of labels
+// is about a fourteenth of a phone's plot. The top one is kept in place of its neighbour, so the axis still
+// says where it ends. Other fixed ticks (names, Up and Down) are left alone.
+const LABEL_GAP = 0.07;
+function spacedPercents(ax) {
+  const { tickvals: at, ticktext: words } = ax || {};
+  if (!Array.isArray(at) || at.length < 3 || !Array.isArray(words) || !words.every((w) => String(w).endsWith("%"))) return ax;
+  const [from, to] = Array.isArray(ax.range) ? ax.range : [at[0], at[at.length - 1]];
+  const gap = Math.abs(to - from) * LABEL_GAP;
+  const kept = [0];
+  for (let i = 1; i < at.length; i++) if (Math.abs(at[i] - at[kept[kept.length - 1]]) >= gap) kept.push(i);
+  const last = at.length - 1;
+  if (kept[kept.length - 1] !== last && kept.length > 1) kept[kept.length - 1] = last;
+  return { ...ax, tickvals: kept.map((i) => at[i]), ticktext: kept.map((i) => words[i]) };
+}
+
 export function themedLayout(layout = {}, { narrow = false } = {}) {
   let base = BASE_LAYOUT;
   for (const k of Object.keys(layout)) {
@@ -183,6 +200,10 @@ export function themedLayout(layout = {}, { narrow = false } = {}) {
     for (const k of Object.keys(merged)) {
       const title = AXIS_KEY.test(k) && k.startsWith("x") ? merged[k]?.title : null;
       if (title?.text) merged[k] = { ...merged[k], title: { ...title, text: wrapTitle(title.text, most) } };
+    }
+    // Probability paper's percentages up the side bunch towards the top: those a line apart or more are kept.
+    for (const k of Object.keys(merged)) {
+      if (k.startsWith("y") && AXIS_KEY.test(k)) merged[k] = spacedPercents(merged[k]);
     }
     // Fixed ticks (probability paper) ignore nticks: keep every k-th on x.
     for (const k of Object.keys(merged)) {
@@ -404,21 +425,12 @@ export function shorterBy(layout = {}, px = DOWNLOAD_ROW) {
 // An axis title from the backend in sentence case: "test length" -> "Test length".
 export const sentence = (text) => (text ? String(text).charAt(0).toUpperCase() + String(text).slice(1) : text);
 
-// "Bearings — probability plot" -> "bearings-probability-plot".
-export function slugify(text) {
-  const s = String(text || "")
-    .normalize("NFKD")
-    .replace(/[̀-ͯ]/g, "")
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, "-")
-    .replace(/^-+|-+$/g, "")
-    .slice(0, 80);
-  return s || "chart";
-}
-
-// A downloaded chart's file name: its title, slugged, with the format's extension.
+// A downloaded chart's file name, as the CSVs are named (csvFileName): what it's of, then what it is.
+// "Bearings — probability plot" -> "Bearings probability plot.png".
 export function chartFileName(title, format = "png") {
-  return `${slugify(title)}.${format}`;
+  const text = String(title || "").trim();
+  const at = text.lastIndexOf(" — ");
+  return at < 0 ? csvFileName(text || "Chart", "", format) : csvFileName(text.slice(0, at), text.slice(at + 3), format);
 }
 
 // Ticks for a log axis over [lo, hi] (values, not logs), labelled in full:

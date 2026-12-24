@@ -30,16 +30,19 @@ import { readPercents } from "../../../percentForms.js";
 import Field from "../../../components/ui/Field.jsx";
 import QuantityInput from "../../../components/ui/QuantityInput.jsx";
 import Callout from "../../../components/ui/Callout.jsx";
-import { ProLink } from "../../../components/ui/ProPrompt.jsx";
 import { savedOn } from "./availabilityText.js";
-import ReportTime from "./ReportTime.jsx";
+import ReportTime, { useReportTime } from "./ReportTime.jsx";
 import { sameAtAnyTime } from "../../../oneShot.js";
-import { AvailabilityUpgrade } from "./SimulationActions.jsx";
+import { AvailabilityUpgrade, SimulationActions } from "./SimulationActions.jsx";
 import { AvailabilityView } from "./AvailabilityView.jsx";
 import { CovariatesUsed, Results } from "./Results.jsx";
 import { AsOfToggle, AsOfPanel, CalculateAction, ReliabilityInputs, WindowControl } from "./Inputs.jsx";
 import { autoWindowText, covNodesOf, currentStatePayload, presetAt, stateBlocksOf, windowLabelOf } from "./calcInputs.js";
 import LastRun from "./LastRun.jsx";
+import { shownAnswer } from "./shownAnswer.js";
+import { quickExact } from "./quickExact.js";
+import { useAnswerBefore } from "./useAnswerBefore.js";
+import { LastAnswer, beforeFigure } from "./BeforeAnswer.jsx";
 import { askedOf, keepAsked } from "../../../calcMemory.js";
 import { useBoundNeeds, usePlaceholderNote, useSimulationJob, useTreeAges } from "./hooks.js";
 
@@ -53,7 +56,7 @@ const VIEWS = [
 export default function RbdCalculator({
   graph, validation, stale: checkStale, onValidate = null, rbdId = null, name = null, onBuild, onProduction = null,
   onNodeData = null, onConditions = null, onCurrentState = null, onTime = null, savedTime = null, onOpenBlock = null,
-  onFixVote = null, onCosts = null,
+  onFixVote = null, onCosts = null, onTargets = null, kept = null,
 }) {
   const [calculated, setResult] = useState(null);
   // The diagram the shown result is for. A result is never shown as current
@@ -143,6 +146,8 @@ export default function RbdCalculator({
   // failure). A non-repairable diagram has the reliability only. Each view keeps its own result.
   const [view, setView] = useState("availability");
   const relView = !graph.repairable || view === "reliability";
+  const timed = !graph.repairable && !sameAtAnyTime(graph.nodes);
+  const [reportTime, setReportTime] = useReportTime(timed ? rbdId : null, result);
   const viewRef = useRef(view);
   viewRef.current = view;
   const stash = useRef({});
@@ -245,6 +250,13 @@ export default function RbdCalculator({
     }
   })();
   const sentWindowLabel = windowLabelOf(sentT, hpu, graph.unit);
+  // The answer the diagram had before its last change, beside its own (this browser tab only).
+  const { before, last } = useAnswerBefore({
+    graph, sig: graphSig, rbdId, view: relView ? "reliability" : "availability",
+    shown: stale ? null : shownAnswer(result, {
+      unit: graph.unit, windowLabel: sentWindowLabel, t: evalT === "" ? null : Number(evalT), survived: result?.conditional_age || 0,
+    }),
+  });
 
   // ``simulate`` asks for the (paid) simulation; ``exact`` for the exact
   // figures of a diagram above the automatic size cap. A plain Calculate of a
@@ -294,8 +306,8 @@ export default function RbdCalculator({
                 simulate: simulate || force || quick,
                 quick,
                 currentState: now,
-                // Keep large diagrams' exact figures once asked for.
-                exact: exact || result?.exact?.status === "ok",
+                // Asked for unasked where they're quick (quickExact.js); a large diagram's are kept once asked for.
+                exact: exact || quickExact(graph) || result?.exact?.status === "ok",
                 runToken: token,
                 times: atTimeSent != null ? [atTimeSent] : null,
               }
@@ -471,11 +483,13 @@ export default function RbdCalculator({
     );
   }
 
+  // When Calculate can't be pressed, Enter in one of its boxes does nothing either.
+  const calcOff = blocked || !!countedOnly || checking || phase === "calculating";
   // The action comes after the settings it uses: settings, then Calculate,
   // then the answer.
   const action = (
     <CalculateAction
-      result={result} stale={stale} dirty={dirty} blocked={blocked} countedOnly={countedOnly}
+      result={result} stale={stale} dirty={dirty} blocked={blocked} countedOnly={countedOnly} off={calcOff}
       checking={checking} phase={phase} busy={busy} job={job}
       onCalculate={() => calculate(false)} onCancel={cancelSimulation}
     />
@@ -575,7 +589,11 @@ export default function RbdCalculator({
           asOf={asOf}
           onAsOf={setAsOf}
           action={action}
+          onEnter={calcOff ? null : () => calculate(false)}
         />
+      )}
+      {timed && (
+        <ReportTime before rbdId={rbdId} unit={graph.unit} result={stale ? null : result} kept={reportTime} onKept={setReportTime} />
       )}
 
       {relView && asOf && (
@@ -643,7 +661,8 @@ export default function RbdCalculator({
       {!result && !relView && rbdId && phase === "idle" && !checking && !job && <LastRun rbdId={rbdId} />}
 
       {result && stale && phase !== "calculating" && !checking && (
-        <p className="text-muted">The diagram has changed since these results: recalculate to update them.</p>
+        last ? <LastAnswer last={last} />
+          : <p className="text-muted">The diagram has changed since it was calculated. Calculate again for its answer now.</p>
       )}
 
       {cancelNote && phase !== "calculating" && (
@@ -675,7 +694,7 @@ export default function RbdCalculator({
           capMessage={capMessage}
           running={phase === "calculating"}
           onQuick={() => runCalculation(false, { quick: true })}
-          what={firstFailure ? "estimate of the time to the first failure" : "availability estimate"}
+          what={firstFailure ? "time to the first failure" : "availability"}
         />
       )}
 
@@ -714,6 +733,7 @@ export default function RbdCalculator({
           onFixVote={onFixVote}
           onCosts={onCosts}
           windowLabel={sentWindowLabel}
+          before={before}
           top={top}
           improve={<WhatToImprove graph={graph} rbdId={rbdId} result={result} onTop={setTop} />}
           tMax={tSent}
@@ -731,9 +751,11 @@ export default function RbdCalculator({
         <div className="rbd-saved-note text-muted sm rbd-quick-note" role="status">
           <span>
             A quick estimate
-            {quickOffer ? ` · ${quickOffer.remaining_today} of ${quickOffer.per_day} free runs left today` : ""}.
+            {quickOffer ? ` · ${quickOffer.remaining_today} of ${quickOffer.per_day} free runs left today` : ""}. The full simulation gives a tighter one.
           </span>
-          <ProLink>Pro runs the full simulation for a tighter estimate</ProLink>
+          <SimulationActions canSimulate={!!result.can_simulate} onSimulate={() => runCalculation(false, { simulate: true })}
+                             simulating={phase === "calculating" && busy === "simulate"} graph={graph} tMax={tSent}
+                             currentState={statePayload()} rbdId={rbdId} />
         </div>
       )}
 
@@ -744,9 +766,11 @@ export default function RbdCalculator({
           tMax={tSent}
           conditionalAge={result.conditional_age || 0}
           name={name}
+          kept={kept}
           bandAsked={result.band ? true : runBand ? runBand.asked : false}
           bandReason={runBand?.reason ?? null}
           covUsed={covUsed}
+          before={beforeFigure(before)}
           graphNodes={graph.nodes}
           voteNodes={validation?.vote_nodes}
           onFixVote={onFixVote}
@@ -754,16 +778,17 @@ export default function RbdCalculator({
           // Rank at the time in the box: it becomes a typed time, then the run uses it.
           onRankAt={(at) => { setEvalTAuto(false); calculate(false, { evaluateAt: at }); }}
           ranking={phase === "calculating"}
+          onTargets={onTargets}
         />
       )}
-      {result && !stale && result.kind !== "repairable" && !graph.repairable && rbdId && !result.any_time && (
-        <ReportTime rbdId={rbdId} unit={graph.unit} result={result} />
+      {result && !stale && result.kind !== "repairable" && timed && (
+        <ReportTime rbdId={rbdId} unit={graph.unit} result={result} kept={reportTime} onKept={setReportTime} />
       )}
       {result && !stale && result.kind !== "repairable" && !graph.repairable && (
         <RbdProduction graph={graph} t={evalT === "" ? null : Number(evalT)} onProduction={onProduction} />
       )}
       {result && !stale && result.kind !== "repairable" && result.kind !== "network" && !graph.repairable && (
-        <RbdCompareDesigns graph={graph} rbdId={rbdId} anyTime={!!result.any_time} t={evalT === "" ? null : Number(evalT)}
+        <RbdCompareDesigns graph={graph} rbdId={rbdId} kept={kept} anyTime={!!result.any_time} t={evalT === "" ? null : Number(evalT)}
                            covariates={covNodes.length ? covPayload() : null}
                            covariatesText={covNodes.length
                              ? covariatesInUse(covNodes, covValues).text.replace(/^Covariates used: /, "") : null} />

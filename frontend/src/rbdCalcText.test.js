@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { answerAtTime, boundsStatement, formatProbability, formatReliability, oneIn, timeInWords, importanceHeading, importanceOrder, importanceOutOfDate, publicEvalTime, publicRbdAnswer, rbdKeyFigures, reliabilityMethod, reliabilityPct } from "./rbdCalcText.js";
+import { answerAtTime, boundsStatement, formatProbability, formatReliability, oneIn, timeInWords, importanceHeading, importanceOrder, importanceOutOfDate, mostToGain, publicEvalTime, publicRbdAnswer, rbdKeyFigures, reliabilityMethod, reliabilityPct, setsInShort } from "./rbdCalcText.js";
 
 test("a reliability near 1 keeps the digits that show its gap to 1", () => {
   assert.equal(formatReliability(0.99994), "0.99994");
@@ -244,7 +244,10 @@ test("key figures carry their one-sided bounds as hints; a design life at a set 
   const band = { level: 0.9, mttf: { lower: 900, upper: 1300, bound: 950 }, design_life: { bound: 400 } };
   const f = rbdKeyFigures({ unit: "Hours", t: 100, r: 0.9359, bound: { value: 0.8921, level: 0.9 }, mttf: 1000,
                             blife: { b10: 318, b50: 900 }, band, designLife: { time: 500, target: 0.95, from: "new" } });
-  assert.equal(f.tiles[0].hint, "≥ 89.21% · 90% one-sided");
+  // The answer says it has no repairs in it: a repairable system is up far more of the time.
+  assert.equal(f.tiles[0].hint, "≥ 89.21% · 90% one-sided · with no repairs");
+  assert.equal(rbdKeyFigures({ unit: "Hours", t: 100, r: 0.9359 }).tiles[0].hint, "with no repairs");
+  assert.equal(rbdKeyFigures({ kind: "first_failure", unit: "Hours", t: 100, r: 0.9359 }).tiles[0].hint, null);
   assert.equal(f.tiles[1].hint, "≥ 950 hours · 90% one-sided");
   assert.deepEqual(f.tiles.map((x) => x.label), ["Reliability over the first 100 hours", "Mean life (MTTF)", "B10 life", "Design life at 95% reliability"]);
   assert.equal(f.rows[0].value, "6.4% · ≤ 11% · 90% one-sided");
@@ -298,12 +301,13 @@ test("a shared diagram's answer line: at the owner's time, then the lives", asyn
   assert.deepEqual(publicRbdAnswer({ analysis: null }), []);
 });
 
-test("a shared page's tiles: a reliability at a time nobody chose comes last and says so", () => {
+test("a shared page's tiles: a reliability at a time nobody chose is under Details and says so", () => {
   const given = { unit: "Hours", t: 28430, r: 0.06876, mttf: 11200, blife: { b10: 1610 } };
   assert.equal(rbdKeyFigures(given).tiles[0].label, "Reliability over the first 28,430 hours");
-  const { tiles } = rbdKeyFigures({ ...given, timeChosen: false });
-  assert.deepEqual(tiles.map((f) => f.key), ["mttf", "b10", "answer"]);
-  assert.match(tiles[2].hint, /^no time was chosen: this is the middle of the chart/);
+  const { tiles, rows } = rbdKeyFigures({ ...given, timeChosen: false });
+  assert.deepEqual(tiles.map((f) => f.key), ["mttf", "b10"]);
+  assert.deepEqual(rows.find((f) => /^Reliability/.test(f.label)), { label: "Reliability over the first 28,430 hours",
+    value: "6.876% (no time was chosen: this is the middle of the chart · with no repairs)" });
   assert.match(boundsStatement({ band: null, asked: false, reason: "shared-hand" }).text, /every block here was typed in\.$/);
 });
 
@@ -312,6 +316,23 @@ test("the importance table ranks by what there is to gain, equal blocks in the d
   assert.deepEqual(importanceOrder(imp), ["drive", "gearbox", "motor"]);
   assert.deepEqual(importanceOrder({ birnbaum: { a: 1, b: 1, c: null } }), ["a", "b", "c"]);
   assert.deepEqual(importanceOrder(null), []);
+});
+
+test("folded, the importance table says which block has the most to gain", () => {
+  const imp = { birnbaum: { a: 0.9, b: 0.2, c: 0.2 }, improvement_potential: { a: 0.05678, b: 0.0406, c: 0.0406 } };
+  assert.equal(mostToGain(imp, { a: "Controller" }), "Most to gain: Controller, +0.0568");
+  assert.equal(mostToGain({ ...imp, improvement_potential: { a: 0, b: 0.0406, c: 0.0406 } }), "Most to gain: 2 blocks alike, +0.0406 each");
+  assert.equal(mostToGain({ birnbaum: { a: 0 }, improvement_potential: { a: 0 } }), "");
+  assert.equal(mostToGain(null), "");
+});
+
+test("folded, the path and cut sets say how many and which block fails the system alone", () => {
+  const structure = { min_path_sets: [["C", "A"], ["C", "B"]], n_min_path_sets: 2, min_cut_sets: [["C"], ["A", "B"]], single_points: ["C"] };
+  assert.equal(setsInShort(structure), "2 path sets, 2 cut sets · Single point of failure: C");
+  assert.equal(setsInShort({ ...structure, single_points: ["A", "B", "C", "D", "E"] }),
+    "2 path sets, 2 cut sets · Single points of failure: A, B, C and 2 more");
+  assert.equal(setsInShort({ ...structure, n_min_path_sets: 12000, cut_sets_complete: false, cut_sets_max_order: 2, single_points: [] }),
+    "12,000 path sets, cut sets of up to 2 blocks");
 });
 
 test("a diagram of one-shot blocks alone: one chance, no time and no life", () => {

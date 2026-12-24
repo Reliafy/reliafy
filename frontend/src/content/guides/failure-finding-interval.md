@@ -9,8 +9,8 @@ order: 23
 ---
 
 Some failures announce themselves: a pump stops and the line goes quiet. Others
-don't. A relief valve that has seized, a trip that won't trip, a standby
-generator that won't start: each looks fine until the day it's needed. These
+don't. A relief valve that has seized, a trip that won't trip, a float
+switch that has stuck: each looks fine until the day it's needed. These
 are **hidden failures**, and the only way to find one before it matters is to
 test for it.
 

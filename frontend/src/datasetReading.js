@@ -432,12 +432,21 @@ export function readingNotes(r) {
 
 // Which values of the status column count as failed, where the reading says: "seal leak = failed"
 // (more than three: "5 values = failed"), "1 = failed" for a flag the other way round. "" for plain
-// 0/1 codes and for a word that says it itself ("Failed"). ``c_map``: {value: 0 failed | 1 still running}.
+// 0/1 codes and for a word that says it itself ("Failed"). ``c_map``: {value: 0 failed | 1 still running |
+// -1 found failed (at a check, some time before)}.
 export function failedValues({ c_map: map, c_invert: invert } = {}) {
-  const failed = Object.entries(map || {}).filter(([, code]) => Number(code) === 0).map(([v]) => v);
-  if (failed.length && failed.every((v) => /^\s*fail/i.test(v))) return "";
-  if (failed.length) return `${failed.length > 3 ? `${failed.length} values` : failed.join(", ")} = failed`;
-  return invert ? "1 = failed" : "";
+  const read = (as) => Object.entries(map || {}).filter(([, code]) => Number(code) === as).map(([v]) => v);
+  const said = (values, word) => (values.length ? `${values.length > 3 ? `${values.length} values` : values.join(", ")} = ${word}` : "");
+  const failed = read(0);
+  const plain = failed.every((v) => /^\s*fail/i.test(v));
+  const words = [plain ? "" : said(failed, "failed"), said(read(-1), "found failed")].filter(Boolean).join(", ");
+  return words || (invert ? "1 = failed" : "");
+}
+
+// A column of failure modes no role has taken, or "": beside times with no item and no status, the rows may be one
+// system's failures, so the dialog keeps the item (and its one-stream tick) in the open.
+export function spareMode(r, facts = {}) {
+  return [...(r?.not_used || []), ...(r?.z || [])].find((c) => facts[c] && !isNumeric(facts[c].dtype) && MODE_NAMES.test(words(c))) || "";
 }
 
 // "No item column: every row is one stream" ticked or not. One machine's (or one design's) failures by
@@ -445,7 +454,7 @@ export function failedValues({ c_map: map, c_invert: invert } = {}) {
 export function setOneStream(r, on, facts = {}) {
   const next = { ...r, one_stream: on };
   if (!on || r.e || r.i) return next;
-  const mode = [...(r.not_used || []), ...(r.z || [])].find((c) => facts[c] && !isNumeric(facts[c].dtype) && MODE_NAMES.test(words(c)));
+  const mode = spareMode(r, facts);
   if (!mode) return next;
   return { ...next, e: mode, not_used: (r.not_used || []).filter((c) => c !== mode), z: (r.z || []).filter((c) => c !== mode) };
 }
@@ -595,6 +604,7 @@ export function detailColumns(full) {
     whole: full.whole,
     nonpositive: full.nonpositive,
     low_rows: full.low_rows,
+    totals: full.totals,
   };
 }
 

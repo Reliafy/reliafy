@@ -1,6 +1,6 @@
 // What's open over the RBD canvas (the right-click menu, a block's dialog and the block it is
 // for), opening a block's own dialog, and each dialog's answer put on the diagram.
-import { useCallback, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { applyBlockExtras } from "../../../components/RbdBlockCosts.jsx";
 import { BLOCK_TYPES } from "../../../components/RbdNodes.jsx";
 import { originalId } from "../../../rbdRepeats.js";
@@ -9,7 +9,7 @@ import { fillUnits } from "../../../rbdBuilderOps.js";
 
 // ``liveRef``: the canvas as it is now (useDiagramState). The block makers are useBlockOps'.
 export default function useBlockDialogs({
-  liveRef, setTab, setNodes, getEdges, makeKNode, addKNode, makeBlock, dropBlock,
+  liveRef, setTab, setNodes, getEdges, makeKNode, addKNode, makeBlock, dropBlock, setUnits = null, unitsOf, showBlock,
 }) {
   const [menu, setMenu] = useState(null); // { kind, x, y, flow?, id? }
   const [modal, setModal] = useState(null); // 'lifemodel'|'knode'|'count'|...|null
@@ -33,6 +33,7 @@ export default function useBlockDialogs({
     const node = nodes.find((x) => x.id === id);
     if (!node) return;
     setTab("builder");
+    showBlock(id);
     if (node.type === "standby") {
       setStandbyCtx({ nodeId: id, ...node.data });
       setModal("standby");
@@ -40,14 +41,32 @@ export default function useBlockDialogs({
     }
     setModalNodeId(originalId(nodes, id));
     setModal("lifemodel");
-  }, [liveRef, setTab]);
+  }, [liveRef, setTab, showBlock]);
+
+  // A block just added, not on ``liveRef`` yet: its own dialog, for its name and life. Shut, saved or
+  // not, the keyboard is back on that block: the menu it was added from has gone.
+  const [freshId, setFreshId] = useState(null);
+  const openLife = useCallback((id) => {
+    setFreshId(id);
+    setModalNodeId(id);
+    setModal("lifemodel");
+  }, []);
+  useEffect(() => {
+    if (modal || !freshId) return;
+    setFreshId(null);
+    window.requestAnimationFrame(() => {
+      const el = [...document.querySelectorAll(".react-flow__node")].find((n) => n.dataset.id === freshId);
+      if (el && (!document.activeElement || document.activeElement === document.body)) el.focus({ preventScroll: true });
+    });
+  }, [modal, freshId]);
 
   // Apply the n/k from the modal: add a new node or update the edited one.
   const placeNewRef = useRef(null);
   const placeVoteRef = useRef(null);
   const submitKnode = useCallback(
-    ({ n, k, label }) => {
+    ({ n, k, label, units = null }) => {
       if (knodeCtx?.mode === "edit") {
+        if (units != null) setUnits?.(knodeCtx.nodeId, units);
         setNodes((nds) =>
           nds.map((node) => {
             if (node.id !== knodeCtx.nodeId) return node;
@@ -63,7 +82,7 @@ export default function useBlockDialogs({
       setModal(null);
       setKnodeCtx(null);
     },
-    [knodeCtx, setNodes, addKNode, makeKNode]
+    [knodeCtx, setNodes, addKNode, makeKNode, setUnits]
   );
 
   // Set the count n on a series/parallel block; or, for a new one, add it with that n:
@@ -78,14 +97,13 @@ export default function useBlockDialogs({
           const units = placeVoteRef.current(block, need, countCtx.flow);
           setCountCtx(null);
           setUnitIds(units);
-          setModalNodeId(units[0]);
-          setModal("lifemodel");
+          openLife(units[0]);
           return;
         }
         if (countCtx.flow) dropBlock(block, countCtx.flow);
         else placeNewRef.current?.(block, `a ${countCtx.kind} block of ${n}`);
-        setModal(null);
         setCountCtx(null);
+        openLife(block.id); // then its name and its units' life
         return;
       }
       setNodes((nds) =>
@@ -98,7 +116,7 @@ export default function useBlockDialogs({
       setModal(null);
       setCountCtx(null);
     },
-    [countCtx, setNodes, makeBlock, dropBlock]
+    [countCtx, setNodes, makeBlock, dropBlock, openLife]
   );
   // Ask for n before a Series / Parallel (n identical) block goes in: 2 to start with.
   const askCount = useCallback((kind, flow = null) => {
@@ -203,6 +221,9 @@ export default function useBlockDialogs({
           setModalNodeId(originalId(liveRef.current.nodes, node.id));
           setModal("lifemodel");
           break;
+        case "units": // identical units drawn as one
+          editTogether(unitsOf(node.id));
+          break;
         case "knode":
           setKnodeCtx({
             mode: "edit",
@@ -229,13 +250,13 @@ export default function useBlockDialogs({
           break; // input/output have nothing to edit
       }
     },
-    [closeMenu, liveRef]
+    [closeMenu, liveRef, getEdges, editTogether, unitsOf]
   );
 
   return {
     menu, setMenu, closeMenu, modal, setModal, modalNodeId, setModalNodeId, connectFrom, setConnectFrom,
     knodeCtx, setKnodeCtx, countCtx, setCountCtx, standbyCtx, setStandbyCtx, loadshareCtx, setLoadshareCtx,
-    subsystemNodeId, setSubsystemNodeId, saveFromTab, openBlockModel, unitIds, setUnitIds, togetherIds, setTogetherIds, editTogether, placeNewRef, placeVoteRef, submitKnode, submitCount,
+    subsystemNodeId, setSubsystemNodeId, saveFromTab, openBlockModel, openLife, freshId, unitIds, setUnitIds, togetherIds, setTogetherIds, editTogether, placeNewRef, placeVoteRef, submitKnode, submitCount,
     askCount, submitStandby, submitLoadshare, pickSubsystem, setNodeModel, onNodeDoubleClick,
   };
 }

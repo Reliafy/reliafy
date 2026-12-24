@@ -1,13 +1,15 @@
 import { useEffect, useState } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import { useAppConfig } from "../ConfigProvider.jsx";
-import { countActions, toolsFromSpec } from "../apiSpec.js";
+import { countActions, searchActions, toolsFromSpec } from "../apiSpec.js";
 import { API_DOCS_PAGES, apiDocsNeighbours, apiDocsPath, legacyApiDocsTarget } from "../apiDocsPages.js";
 import McpOnRequest from "./McpOnRequest.jsx";
 import Tabs from "./ui/Tabs.jsx";
 import { Select } from "./ui/Controls.jsx";
 import { LEVEL_TEXT } from "../levels.js";
 import Loading from "./ui/Loading.jsx";
+import ClampLines from "./ui/ClampLines.jsx";
+import ListSearch from "./ListSearch.jsx";
 
 import Card from "./ui/Card.jsx";
 // A copyable code block (monospace, with a copy button).
@@ -872,6 +874,7 @@ function Authentication({ base }) {
 
 // ---- The tools API ---------------------------------------------------------------
 function ToolsApi({ base }) {
+  const hasMaintenance = useLiveTools().tools.some((t) => t.name === "maintenance");
   const specUrl = `${base}/api/v1/openapi.json`;
   return (
     <div className="api-section">
@@ -904,6 +907,10 @@ function ToolsApi({ base }) {
         <a className="link" href={specUrl} target="_blank" rel="noreferrer">Open the OpenAPI spec</a>
         {" · "}
         <Link className="link" to={apiDocsPath("examples")}>Worked examples</Link>
+        {hasMaintenance && <>
+          {" · "}
+          <Link className="link" to={`${apiDocsPath("examples")}#needs`}>Read every task on a product, and what each needs</Link>
+        </>}
       </p>
 
       <h3 id="jobs">Long-running calculations</h3>
@@ -926,6 +933,7 @@ function ToolsApi({ base }) {
 // The tools and actions, read from the live OpenAPI spec.
 function LiveToolList({ specUrl }) {
   const state = useLiveTools();
+  const [q, setQ] = useState("");
   const fallback = (
     <p className="text-muted">
       The full list of tools, actions and arguments is in the{" "}
@@ -940,42 +948,57 @@ function LiveToolList({ specUrl }) {
     return <>{<p className="text-muted">The tool list couldn’t be loaded just now.</p>}{fallback}</>;
   }
   const { tools } = state;
+  const found = searchActions(tools, q);
+  const searching = !!q.trim();
   return (
     <div className="api-tools">
       <p className="text-muted">
         {tools.length} tools, {countActions(tools)} actions, read live from the spec. Open a tool for
         its actions and their arguments (<b>bold</b> ones are required); each action is{" "}
-        <code>POST /api/v1/{"{tool}"}/{"{action}"}</code>. Reliafy Maintenance users also
+        <code>POST /api/v1/{"{tool}"}/{"{action}"}</code>.
+        {!tools.some((t) => t.name === "maintenance") && <> Reliafy Maintenance users also
         have the Maintenance tools; they show in <code>/api/v1/tools</code> and the spec when you
-        call with your token.
+        call with your token.</>}
       </p>
-      {tools.map((t) => (
-        <details className="api-tool" key={t.name}>
-          <summary>
-            <code>{t.name}</code>
-            <span className="api-tool-meta text-muted xs">
-              {t.actions[0].action ? `${t.actions.length} action${t.actions.length === 1 ? "" : "s"}` : t.actions[0].summary}
-              {" · "}{t.scope}
-            </span>
-          </summary>
-          <ul className="api-list text-muted sm">
-            {t.actions.map((a) => (
-              <li key={a.path}>
-                <code className="api-path" title={`POST ${a.path}`}>{a.action ? <b>{a.action}</b> : `POST ${a.path}`}</code>
-                {a.pro && <span className="api-tag">Pro</span>}
-                {" "}— {a.summary}
-                {(a.required.length > 0 || a.optional.length > 0) && (
-                  <div className="api-args cluster items-stretch">
-                    {a.required.map((n) => <code key={n}><b>{n}</b></code>)}
-                    {a.optional.map((n) => <code key={n}>{n}</code>)}
-                  </div>
-                )}
-              </li>
-            ))}
-          </ul>
-        </details>
-      ))}
+      <ListSearch value={q} onChange={setQ} label="Search the actions" placeholder="What it does, or an argument: labour, spares, part_id…" />
+      {searching && (
+        <p className="text-muted sm" role="status">
+          {found.length ? `${countActions(found)} of ${countActions(tools)} actions` : `No action says “${q.trim()}”. Try one word of it.`}
+        </p>
+      )}
+      {found.map((t) => <ToolActions key={t.name} tool={t} searching={searching} />)}
     </div>
+  );
+}
+
+// One tool's actions, folded; open while a search is on, with each action's whole text.
+function ToolActions({ tool: t, searching }) {
+  const [open, setOpen] = useState(false);
+  return (
+    <details className="api-tool" open={searching || open} onToggle={(e) => !searching && setOpen(e.currentTarget.open)}>
+      <summary>
+        <code>{t.name}</code>
+        <span className="api-tool-meta text-muted xs">
+          {t.actions[0].action ? `${t.actions.length} action${t.actions.length === 1 ? "" : "s"}` : t.actions[0].summary}
+          {" · "}{t.scope}
+        </span>
+      </summary>
+      <ul className="api-list text-muted sm">
+        {(searching || open) && t.actions.map((a) => (
+          <li key={a.path}>
+            <code className="api-path" title={`POST ${a.path}`}>{a.action ? <b>{a.action}</b> : `POST ${a.path}`}</code>
+            {a.pro && <span className="api-tag">Pro</span>}
+            {searching ? <div>{a.text}</div> : <ClampLines text={a.text} lines={2} what={a.action || t.name} />}
+            {(a.required.length > 0 || a.optional.length > 0) && (
+              <div className="api-args cluster items-stretch">
+                {a.required.map((n) => <code key={n}><b>{n}</b></code>)}
+                {a.optional.map((n) => <code key={n}>{n}</code>)}
+              </div>
+            )}
+          </li>
+        ))}
+      </ul>
+    </details>
   );
 }
 
@@ -994,7 +1017,7 @@ function Examples({ base }) {
       </p>
       <Tabs tabs={EXAMPLE_LANGS} value={lang} onChange={setLang} label="Example language" />
       {EXAMPLES.map((ex) => (
-        <Card size="inner" pad="sm" className="api-ep" key={ex.id}>
+        <Card size="inner" pad="sm" className="api-ep" key={ex.id} id={ex.id}>
           <div className="api-ep-head"><b>{ex.label}</b></div>
           <p className="text-muted api-ep-desc">{ex.note}</p>
           <Code>{lang === "curl" ? ex.curl(base) : ex.python}</Code>
@@ -1102,7 +1125,7 @@ reliafy call get model --args '{"id": "MODEL_ID"}'`}</Code>
 reliafy push model.json                        # {distribution, params | data, name?, unit?}
 reliafy upload bearings.xlsx --name Bearings   # CSV or .xlsx as a dataset
 reliafy upload failures.csv --x-col hours --i-col truck --tr-col record_end --unit hours   # failure history of several machines, each with its own end
-reliafy upload replacements.csv --x-col fleet_hours --one-stream --record-end 216000   # one stream of events
+reliafy upload replacements.csv --x-col fleet_hours --one-stream --record-end 90000   # one stream of events
 reliafy import rbd plant.xml                   # BlockSim, Open-PSA, Galileo, RePyability, Excel
 reliafy import rbd tree.xml --as-fault-tree    # Open-PSA or Galileo top events as fault trees
 reliafy import excel fmea.xlsx --target rcm --position POSITION_ID
@@ -1251,7 +1274,7 @@ function McpDocs({ tokenNote }) {
         <p className="text-muted">
           Then run <code>/mcp</code> in Claude Code, pick <b>reliafy</b> and sign in — a browser
           window opens for you to approve access. After that, ask something like “fit a Weibull to
-          these bearing lives” or “build an RBD of my pump skid and tell me its MTTF”.{" "}
+          these bearing lives” or “build an RBD of my packing line and tell me its MTTF”.{" "}
           <code>claude mcp list</code> shows the connection.
         </p>
         <p className="text-muted">

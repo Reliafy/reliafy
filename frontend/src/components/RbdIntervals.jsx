@@ -9,7 +9,7 @@ import Chip from "./ui/Chip.jsx";
 import PercentField from "./PercentField.jsx";
 import { readPercents } from "../percentForms.js";
 import { intervalBasis } from "../rbdMaintenancePlan.js";
-import { applyIntervals, drawnApart, maintainedBlocks, savedOn, setElsewhere, unitCount, unplannedBlocks, withPlannedJobs } from "../rbdIntervals.js";
+import { applyIntervals, drawnApart, maintainedBlocks, savedOn, setElsewhere, unfinishedAge, unitCount, unitsRunning, unplannedBlocks, withPlannedJobs } from "../rbdIntervals.js";
 import "./RbdIntervals.css";
 import ScrollCue from "./ui/ScrollCue.jsx";
 import ProTag from "./ProTag.jsx";
@@ -94,7 +94,10 @@ function PlannedJobs({ blocks, jobs, onChange, unit }) {
               const name = n.data?.label || n.id;
               return (
                 <tr key={n.id}>
-                  <td>{name}{unitCount(n) > 1 && <div className="text-muted xs">each of its {unitCount(n)} units</div>}</td>
+                  <td>
+                    {name}{unitCount(n) > 1 && <div className="text-muted xs">each of its {unitCount(n)} units</div>}
+                    {unfinishedAge(n.data) && <div className="text-muted xs">set to Replace at age, no figures yet</div>}
+                  </td>
                   <td><QuantityInput label={`What replacing ${name} takes`} unit={time} min="0" chars={6}
                                      value={jobs[n.id]?.duration ?? ""} onChange={set(n.id, "duration")} /></td>
                   <td><QuantityInput label={`What replacing ${name} costs`} unit={workspaceCurrency()} min="0" chars={6}
@@ -218,7 +221,11 @@ export default function RbdIntervals({ graph: drawn, onApply, onView }) {
 
   const apply = () => {
     const prev = { nodes: drawn.nodes, edges: drawn.edges };
-    const next = applyIntervals(graph, rows);
+    // A block whose row was left blank stays as it was drawn, its unfinished task too.
+    const was = Object.fromEntries(drawn.nodes.map((n) => [n.id, n]));
+    const kept = new Set(unplanned.filter((n) => !starting.includes(n.id)).map((n) => n.id));
+    const written = applyIntervals(graph, rows);
+    const next = { ...written, nodes: written.nodes.map((n) => (kept.has(n.id) ? was[n.id] : n)) };
     onApply(next);
     setApplied({ prev, jobs, sig: graphSignature(next) });
     setJobs({}); // on the blocks now
@@ -538,6 +545,10 @@ export default function RbdIntervals({ graph: drawn, onApply, onView }) {
               </tbody>
             </table>
           </ScrollCue>
+          <p className="text-muted sm m-0">
+            {[`Lost production: ${graph.costs?.downtime_rate != null ? `${fmtMoney(Number(graph.costs.downtime_rate))}${per(unit)} the whole system is down` : "no cost set"}`,
+              ...unitsRunning(graph)].join(" · ")}
+          </p>
           {showTogether && !together.met && <p className="text-muted m-0">Tests together: {together.message}</p>}
           {result.current == null && result.current_note && (
             <p className="text-muted m-0">As drawn: {result.current_note}</p>

@@ -100,7 +100,7 @@ from backend.routers.maintenance.life_models import (
     class_economics, class_forecast, MAX_CLASS_FORECASTS, class_forecasts,
 )
 from backend.routers.maintenance.imports import (
-    list_proposals, decide_proposal, explain_task, task_measurement, import_sheet, export_hierarchy,
+    list_proposals, decide_proposal, explain_task, task_measurement, counter_need, import_sheet, export_hierarchy,
     import_hierarchy, position_classes, class_life_data,
 )
 from backend.routers.maintenance.measurements import (

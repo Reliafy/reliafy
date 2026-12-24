@@ -13,7 +13,7 @@ import {
 import { nextSheet } from "../sheetChoice.js";
 import { CONVERTIBLE_UNITS } from "../datasetGuess.js";
 import {
-  MAX_ITEMS, ROWS_NOTE, calendarUnit, capBlock, guessAgeUnit, leftOutText, mapColumn, mergeItems, readBlock, readItems, summary, targets,
+  MAX_ITEMS, ROWS_NOTE, calendarUnit, capBlock, guessAgeUnit, leftOutText, mapColumn, mergeItems, readBlock, readItems, summary, targets, yearsNotAges,
 } from "../fleetItemsImport.js";
 import { formatCount, formatNumber } from "../format.js";
 import Card, { CardHeader } from "./ui/Card.jsx";
@@ -30,6 +30,14 @@ export function runningUnitsLabel(units) {
   return units.kind === "systems"
     ? `Use the ${n} system${n === 1 ? "" : "s"} in this model's data`
     : `Use the ${n} still-running unit${n === 1 ? "" : "s"} from this model's data`;
+}
+
+// Whose units those are: the ones the model was fitted to, which may be another fleet's.
+export function runningUnitsWhose(units) {
+  const n = units.running;
+  return units.kind === "systems"
+    ? `The model was fitted to ${n} system${n === 1 ? "" : "s"}: take ${n === 1 ? "it" : "them"} only if ${n === 1 ? "it's" : "they're"} the fleet you're forecasting.`
+    : `The data the model was fitted to has ${n} unit${n === 1 ? "" : "s"} still running: take ${n === 1 ? "it" : "them"} only if ${n === 1 ? "it's" : "they're"} the fleet you're forecasting, not another one's.`;
 }
 
 // modelId: asked again when the forecast changes to another model (the units are its data's).
@@ -157,7 +165,7 @@ export default function FleetItemsImport({
         <Field className="fleet-import-paste"
                label={`Paste rows from Excel or a CSV: a name and the current use${u} for each item, and its units when a row is a batch of identical units; a header row optional`}>
           <TextArea rows={6} value={text} spellCheck={false} autoFocus
-                    placeholder={"Batch\tAge\tUnits\nJan\t12\t830\nFeb\t11\t760"}
+                    placeholder={"Batch\tAge\tUnits\nMar\t9\t240\nApr\t8\t310"}
                     onChange={(e) => { setText(e.target.value); setMapping(null); }} />
         </Field>
       )}
@@ -227,6 +235,11 @@ export default function FleetItemsImport({
               <Select value={fromUnit || modelCal} onChange={setAgeUnit}
                       options={CONVERTIBLE_UNITS.map((x) => ({ value: x, label: x, hint: x === modelCal ? "the model's unit" : undefined }))} />
             </Field>
+          )}
+          {ageCol >= 0 && yearsNotAges(block.rows.map((r) => r[ageCol]), fromUnit || modelCal) && (
+            <Callout tone="warning" data-testid="fleet-import-years">
+              {`“${block.headers[ageCol]}” holds calendar years, read here as ages of ${formatNumber(Number(block.rows.find((r) => r[ageCol])[ageCol]))} ${(fromUnit || modelCal).toLowerCase()}. Choose In service since, or last replaced, for the year each item went in.`}
+            </Callout>
           )}
           {ageCol >= 0 && !modelCal && unit && (
             <p className="text-muted">Ages are read in the model's unit ({unit}).</p>

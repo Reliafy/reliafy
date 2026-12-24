@@ -31,7 +31,8 @@ for (const width of [1280, 400]) {
     await form.getByRole("button", { name: "Add", exact: true }).click();
     await page.getByRole("link", { name: pn, exact: true }).click();
 
-    await expect(page.getByText("not set · stock levels assume 30 days")).toBeVisible();
+    // No stock level is worked out here while Parts and stock is off, so none is spoken of.
+    await expect(page.locator("dt", { hasText: "Lead time" }).locator("+ dd")).toHaveText("not set");
     await page.getByRole("button", { name: "Lead time…" }).click();
     await form.getByLabel("Lead time to replenish").fill("140");
     await form.getByRole("button", { name: "Save" }).click();
@@ -47,3 +48,25 @@ for (const width of [1280, 400]) {
     expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0);
   });
 }
+
+test("a repairable part is stocked on its turnaround, and says its cost in money", async ({ page, request }) => {
+  const made = await request.post(`${M}/parts`, { data: { part_number: `MC-${Date.now()}`, name: "Motor controller", unit_cost: 7800 } });
+  expect(made.ok(), await made.text()).toBeTruthy();
+  const { id } = await made.json();
+  const set = await request.patch(`${M}/parts/${id}`, { data: { repairable: true, turnaround_days: 60 } });
+  expect(set.ok(), await set.text()).toBeTruthy();
+  await page.setViewportSize({ width: 400, height: 850 });
+  await page.goto(`/asset-register/parts/${id}`);
+  await expect(page.getByText("60 days · failed ones are repaired and come back")).toBeVisible();
+  await expect(page.getByText("each · $7,800 each")).toBeVisible();
+  await expect(page.getByText(/stock levels assume/)).toHaveCount(0);
+  // The settings are here and the quantity isn't: it says why, and where it's worked out.
+  await expect(page.getByText("Not worked out: it's on no position's parts list, and no item of it is fitted.")).toBeVisible();
+  await expect(page.getByRole("link", { name: "Size it for a fleet, from a saved life" })).toHaveAttribute("href", "/forecasts?new=1");
+  const motor = await (await request.post(`${M}/positions`, { data: { name: `Tractor motor ${Date.now()}` } })).json();
+  const listed = await request.post(`${M}/positions/${motor.id}/parts`, { data: { part_id: id, quantity: 1 } });
+  expect(listed.ok(), await listed.text()).toBeTruthy();
+  await page.reload();
+  await page.getByRole("link", { name: motor.name, exact: true }).first().click();
+  await expect(page).toHaveURL(/\/forecasts\/spares\?from=position%3A/);
+});

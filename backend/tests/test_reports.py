@@ -147,7 +147,9 @@ def test_owner_composes_saves_and_edits_a_report(client):
     r = client.put(f"/api/reports/{rep['id']}", json={
         "title": "Renamed", "sections": [{"collection": "models", "artifact_id": model_id}]})
     assert r.status_code == 200 and r.json()["title"] == "Renamed" and len(r.json()["sections"]) == 1
-    assert [x["id"] for x in client.get("/api/reports").json()["reports"]] == [rep["id"]]
+    (row,) = client.get("/api/reports").json()["reports"]
+    assert row["id"] == rep["id"] and row["updated_by"] == rep["updated_by"] == "Alice"  # who saved it last
+    assert client.get(f"/api/reports/{rep['id']}/view").json()["updated_by"] == "Alice"
 
 
 def test_composer_validates_its_input(client):
@@ -249,7 +251,7 @@ def test_public_report_page_and_revoked_link(client):
     first, second = page["sections"]
     assert first["note"] == "Fitted to 40 failures." and first["artifact"]["results"]["distribution"] == "Weibull"
     assert second["artifact"]["kind"] == "optimal_replacement"
-    assert "owner_id" not in set(_strings(page))
+    assert "owner_id" not in set(_strings(page)) and "updated_by" not in page
 
     # The owner revokes it: gone at once.
     client.act_as(A)
@@ -417,6 +419,25 @@ def test_a_section_shows_its_diagram_at_the_time_set_for_it(client):
     for bad in (0, -5, "soon", float("1e999")):
         body = json.dumps({"title": "x", "sections": [{**section, "at": bad}]})
         assert client.post("/api/reports", content=body, headers={"content-type": "application/json"}).status_code == 400, bad
+
+
+def test_a_diagram_of_one_chance_blocks_is_offered_with_no_time_to_ask_for(client):
+    client.act_as(A)
+    here = {"position": {"x": 0, "y": 0}}
+
+    def picked(model):
+        graph = {"unit": "Hours", "nodes": [{"id": "in", "type": "input", "data": {"label": "Input"}, **here},
+                                            {"id": "out", "type": "output", "data": {"label": "Output"}, **here},
+                                            {"id": "a", "type": "component", "data": {"label": "Squib", "model": model}, **here}],
+                 "edges": [{"id": "e1", "source": "in", "target": "a"}, {"id": "e2", "source": "a", "target": "out"}]}
+        saved = client.post("/api/rbds", json={"name": "Skid", "graph": graph})
+        assert saved.status_code == 200, saved.text
+        (pick,) = [i for i in client.get("/api/reports/items").json()["items"] if i["artifact_id"] == saved.json()["id"]]
+        return pick["reads_at"]
+
+    chance = {"kind": "per_demand", "source": "params", "reliability": 0.98}
+    assert picked(chance) == {"unit": "Hours", "t": None, "any_time": True}
+    assert picked({**chance, "demand_rate": 2, "demand_rate_unit": "Hours"}) == {"unit": "Hours", "t": None}
 
 
 def test_a_repairable_diagram_in_a_report_shows_only_the_saved_result(client):

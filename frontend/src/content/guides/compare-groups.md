@@ -26,7 +26,9 @@ Reliafy answers that three ways:
 
 Open the dataset under [Data](/data) and press **Compare groups** at the
 top of the page. When you fit a model to data with a column such as *supplier*,
-the fit page has a link to the comparison too. The panel on the right asks for:
+the fit page has a link to the comparison too. The panel on the right (above the
+answer on a phone) asks for the columns below; the optional ones are under
+**More columns**, open when your data has one:
 
 - **Time column**: the time to failure or removal. It starts at the dataset's own x (the column its reading uses for time), else a column named like a time (hours, cycles); check it before you compare.
 - **Found failed by (optional)**: for failures found at inspections, the age each
@@ -50,59 +52,69 @@ the fit page has a link to the comparison too. The panel on the right asks for:
   survived.
 - **Units per row (optional)**: how many units a row stands for, when identical
   rows have been added up.
-- **Unit**, and an optional **Window** (more on that shortly).
+- **Unit**, and an optional **Compare up to**, an age (more on that shortly).
 
 Press **Compare**. Your settings are kept while the browser tab is open, so the
 comparison is there again when you come back to it. The sample *Valve seal life vs. temperature & load* grouped by
 `load` gives:
 
 > **Failed by 1,560 hours, 0.5:** 68.8% · **Failed by 1,560 hours, 0.9:** 100% ·
-> **Difference:** +31.3 points (90% CI 4.96 to 50.3) · **Log-rank p-value:** 0.02
+> **Difference:** +31.3 points (4.96 to 50.3, 90% two-sided) · **Log-rank p-value:** 0.016
 
 ![Compare groups: the tiles, each group's reliability curve and the average-life table](/guides/img/cmp-01-groups.png)
 
 No model is fitted to compare them. Each group gets its own **Kaplan–Meier curve**, the
 step curve of the fraction still running at each time, worked out straight from
-the data. Units still running count up to the time they were last seen. That
-makes the comparison safe even when no distribution fits the data well.
+the data, with its 90% two-sided band when there are two or three groups. Units
+still running count up to the time they were last seen. That
+makes the comparison safe even when no distribution fits the data well. With up to
+four groups, a Weibull fitted to each group alone is drawn over its steps as
+dashes, so you can see how well that shape follows the data.
 
 ### Read the answer
 
 With two groups, the tiles at the top give the share of each that had failed by
-the end of the window, the difference between them, for by how much, and the
+the age they're compared up to, the difference between them, for by how much, and the
 log-rank p-value, for whether the groups really differ. The table under the
-chart adds the median and the average life.
+chart adds the median and the average life. Two or three groups stand side by
+side in it, a figure on each row; more take a row each.
 
 **Is the difference real?** That's the **log-rank test**. It asks: if both
 groups had the same life, how often would chance alone give a gap this big?
 That chance is the p-value. Below 0.05, the difference is unlikely to be
-luck. Here p = 0.02, so the seals at the lower load really do last longer.
+luck. Here p = 0.016, so the seals at the lower load really do last longer.
 
-**By how much, in life?** That's the **average life within the window**, also called the
+**By how much, in life?** That's the **average life within 1,560 hours**, also called the
 restricted mean survival time (RMST). It is the area under each group's curve
-up to the window, the dotted line on the chart. In plain words: over the first
+up to that age, the dotted line on the chart. In plain words: over the first
 1,560 hours, a seal at load 0.5 runs 1,171 hours on average and one at load 0.9
 runs 865 hours. The difference is 306 hours, with a 90% interval of 94 to 517
 hours. An interval that doesn't cross zero agrees with the test.
 
-The window is needed because a curve that never reaches zero has no finite
+An age to stop at is needed because a curve that never reaches zero has no finite
 area. By default it is the latest time every group was still being watched:
 the last time seen in the group whose data ends first. The line above the
 table says which group set it, because the other groups' longer lives past it
-don't count towards their averages. Type a **Window** to ask about a period that matters to you, such as a warranty
-or an overhaul interval.
+don't count towards their averages. Type an age in **Compare up to** to ask about a
+period that matters to you, such as a warranty or an overhaul interval.
+
+When the groups were watched until nearly all had failed, nearly all have failed
+by the last age too, and the shares there say little. The button above the chart,
+**Compare at 950 hours, where half had failed**, compares at that age instead (the
+age is worked out from all the groups together). **As far as every group has data**
+goes back.
 
 **What fraction failed by then?** The tiles **Failed by 1,560 hours** give each
-group's fraction failed by the end of the window (Kaplan–Meier, 1 − R at the
-window) with its 90% one-sided upper bound, and **Difference, 0.9 − 0.5** the
+group's fraction failed by then (Kaplan–Meier, 1 − R at that
+age) with its 90% one-sided upper bound, and **Difference, 0.9 − 0.5** the
 gap in percentage points, with its 90% two-sided interval. The table has the same
 for three or more groups, each against the reference. For a warranty
-question, set the **Window** to the warranty term: the fraction failed by 24
+question, set **Compare up to** to the warranty term: the fraction failed by 24
 months is the share of units returned inside a 24-month warranty.
 
 The table lists each group's units, failures, median life, average life with
-its interval and the fraction failed by the window. With three or more groups,
-the last column's **vs** chooser picks the group every other group is measured
+its interval and the fraction failed by the same age. With three or more groups,
+the **Average life vs** chooser picks the group every other group is measured
 against. Each of those intervals is that pair on its own, not adjusted for
 multiple comparisons, and the table says so. Groups that are all numbers (30,
 32, 34 kV) are listed in numeric order; otherwise in the order they first
@@ -110,7 +122,7 @@ appear in your data, so put the rows in the order you want them shown.
 
 ### Failures found at inspections
 
-An axle box that was sound at 600,000 km and cracked at 720,000 km failed somewhere
+A smoke alarm that passed its test at 24 months and failed it at 36 months failed somewhere
 between the two. Set **Time column** to the age each unit was last seen working and
 **Found failed by** to the age it was found failed, blank for a unit still running.
 A dataset read with those two columns has them picked already.
@@ -118,12 +130,12 @@ A dataset read with those two columns has them picked already.
 The comparison then uses each unit's whole window:
 
 - The curve is Turnbull's, the Kaplan–Meier for windows. It drops at the
-  inspection a failure was found at, so a figure at 600,000 km is the share *found*
+  inspection a failure was found at, so a figure at 36 months is the share *found*
   failed by then.
 - The log-rank test is the one made for windows (Sun's scores), and each Weibull is
   fitted to the windows.
 - The median is the pair of inspections it lies between. There is no average
-  life within the window and no failure rate: both need exact ages.
+  life up to an age and no failure rate: both need exact ages.
 
 Don't use the found-failed age alone as the time. Units still running have none, so
 they would drop out and the better group would look worse than it is. When rows are
@@ -137,8 +149,10 @@ year** as a share of the units when the times are calendar time (the annualised 
 rate a fleet is tracked by), or per million hours for running hours. It's an average
 over the ages seen, so it moves as a fleet gets older unless the shape is near 1.
 
-Beside it are each group's own shape, scale and B10 life with their bounds, fitted to
-that group's rows alone: the figures you would get by splitting the file and fitting
+With it are each group's own shape, scale and B10 life with their bounds, fitted to
+that group's rows alone, and the fraction failed by the age compared up to that the
+Weibull gives. It won't match the Kaplan–Meier figure exactly: one is read off a smooth
+curve, the other off the steps of the data. The rest are the figures you would get by splitting the file and fitting
 each part. Read the shapes side by
 side. If they differ, the groups don't just last a different time, they fail in a
 different way, and a [regression](/guides/covariates-and-regression) with one
@@ -158,8 +172,8 @@ pair's rates swap.
 Two groups can have the same number of failures and very different lives: one
 fails early, the other wears out. The log-rank test adds the two halves up and
 gives a large p-value. When that happens, a line under the chart says so and at
-what age: *Failure rates swap with age … HX-8 vs TS-12: HX-8 fails faster up to
-837 days, TS-12 after.* The age is where the running count of failures, less those
+what age: *Failure rates swap with age … Halo vs Lumen: Halo fails faster up to
+334 days, Lumen after.* The age is where the running count of failures, less those
 the log-rank test expected, turns back, and it's given only when each side of it
 is beyond chance by itself. If you keep the units longer than that age, the one
 that fails faster after it is the one to look at.
@@ -236,9 +250,9 @@ the change against after it. Enter **Failures before the change**, **Operating
 time before**, and the **Drop in failure rate to detect** (a percentage). Then choose what
 to solve for:
 
-- **Operating time needed**: how long to run after the change. With 40 failures
-  in 100,000 hours before, seeing a 50% drop with 80% power at 90% confidence
-  (the default) takes about **99,800 hours** of operation after it.
+- **Operating time needed**: how long to run after the change. With 60 failures
+  in 45,000 hours before, seeing a 40% drop with 80% power at 90% confidence
+  (the default) takes about **55,200 hours** of operation after it.
 - **Smallest detectable change**: the smallest drop a given running time would
   reliably show.
 - **Chance of detecting**: the power of a plan you already have.

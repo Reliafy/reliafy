@@ -85,6 +85,20 @@ export function riskAt(curve, stock) {
   return p;
 }
 
+// The risk curve as a chart shows it: [{stock, risk}] from the last stock that's all but sure to run out (0 for
+// a small part) to the first with under a 0.1% chance, one level past the stock to hold where there is one,
+// and always the stock in hand.
+export function riskBars(curve, { hold = null, stock = null } = {}) {
+  const at = (curve || []).filter(([s]) => Number.isInteger(s)).map(([s, risk]) => ({ stock: s, risk }));
+  if (!at.length) return [];
+  const sure = at.filter((b) => b.risk > 0.995).length;
+  const first = at.length <= 14 ? 0 : Math.max(0, sure - 1);
+  const small = at.findIndex((b) => b.risk < 0.001);
+  const held = at.findIndex((b) => b.stock >= (hold ?? 0));
+  const last = Math.max(small < 0 ? at.length - 1 : small, Math.min(at.length - 1, held + 1));
+  return at.filter((b, i) => (i >= first && i <= last) || b.stock === stock);
+}
+
 // "60 days", "30 days (assumed)", "1 day".
 export function daysText(days, basis) {
   if (days == null) return "—";
@@ -129,6 +143,20 @@ export function stockingCsv(spares = [], { positionClass = "", period = "month" 
   }
   return sheetCsv(rows);
 }
+
+// When to reorder, as the tile and the table by period say it: "one for one" where the stock is reordered as
+// each is used (a reorder level equal to the hold would read as always ordering), else the level. "—" unknown.
+export function reorderText(hold, reorderAt, review) {
+  if (reorderAt == null) return "—";
+  return !review && hold > 0 && reorderAt >= hold ? "one for one" : formatNumber(reorderAt);
+}
+// The same as a rule beside the number, in the plan's file.
+const reorderRule = (p, sp) => (sp.repairable ? "each failed one goes for repair" : p.reorder_at == null || !(p.hold > 0) ? ""
+  : reorderText(p.hold, p.reorder_at, sp.review) === "one for one" ? "one for one: order each as it's used" : "order when stock falls to reorder_at");
+
+// The periods where the stock to hold or when to reorder changes, the first always: five years by month is
+// sixty rows, most the same as the one above.
+export const stockSteps = (rows = []) => rows.filter((p, i) => !i || p.hold !== rows[i - 1].hold || p.reorder_at !== rows[i - 1].reorder_at);
 
 // The fleet's headline hold: "2", or "2 → 3" when a later period needs more
 // (the server's hold_rising), so the card agrees with the table by period.
@@ -179,7 +207,7 @@ export function fleetSparesCsv(sp, { fleet = "", periodLabel = "periods", today 
   const rows = [["fleet", "period", "hold", "reorder_at", "expected_demand", "service_level",
     `lead_time_${periodLabel}`, `review_${periodLabel}`, "per_failure", "repairable", `turnaround_${periodLabel}`,
     "unit_cost", "hold_cost", "horizon_demand_mean", "horizon_demand_p95", "horizon_planned", "order_now",
-    "buy_for_horizon", "buy_high_case", "period_start"]];
+    "buy_for_horizon", "buy_high_case", "period_start", "reorder_rule"]];
   (sp.per_period || []).forEach((p, i) => {
     const first = i === 0;
     rows.push([fleet, p.period, p.hold, p.reorder_at ?? "", csvNumber(p.expected_demand), sp.service_level,
@@ -187,7 +215,7 @@ export function fleetSparesCsv(sp, { fleet = "", periodLabel = "periods", today 
       sp.unit_cost ?? "", sp.unit_cost != null ? csvNumber(p.hold * sp.unit_cost) : "",
       first ? csvNumber(y.mean) ?? "" : "", first ? y.high ?? y.p90 ?? "" : "", first ? csvNumber(y.planned) ?? "" : "",
       first ? y.order_now ?? "" : "", first ? y.buy ?? "" : "", first ? y.buy_high_case ?? "" : "",
-      periodStart(today, periodLabel, i)?.toISOString().slice(0, 10) ?? ""]);
+      periodStart(today, periodLabel, i)?.toISOString().slice(0, 10) ?? "", reorderRule(p, sp)]);
   });
   return toCsv(rows);
 }

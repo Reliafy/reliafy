@@ -37,6 +37,18 @@ export async function excelToCsvFile(file, sheet, headerRow) {
   return new File([text], `${stem}${sheet ? ` - ${sheet}` : ""}.csv`, { type: "text/csv" });
 }
 
+// Tables already worked out ([{name, rows}]) as one .xlsx, a sheet each.
+export async function tablesWorkbook(sheets) {
+  const res = await authedFetch("/api/excel/workbook", {
+    method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ sheets }),
+  });
+  if (!res.ok) {
+    const data = await res.json().catch(() => ({}));
+    throw new Error(data.detail || `Couldn't make the workbook (${res.status}). Try again.`);
+  }
+  return res.blob();
+}
+
 // Create a dataset from pasted tabular text (CSV or TSV; delimiter sniffed
 // server-side). Used by the paste-data form and the assistant. ``noHeader``
 // as for uploadDataset (null: guessed).

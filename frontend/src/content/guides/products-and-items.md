@@ -9,7 +9,7 @@ order: 28
 hidden: true
 ---
 
-A **product** is something you design and build: a pump skid, a gearbox, a
+A **product** is something you design and build: a packing machine, a gearbox, a
 control panel. In Reliafy a product is its design: the **functional
 structure** (what each part of it does, with its FME(C)A and RCM) and the
 **part** it is, whose bill of materials is the product's parts list.
@@ -52,11 +52,13 @@ under **⋯** at the end of the row):
     the serial, the revision and the day it was built (or tick **Date
     unknown**; until you do, **Check** stays greyed and says so beside it),
     check the positions it will make, then build. For several built on the
-    same day, give their serials one per line, or a run such as *ET4-001 to
-    ET4-004* (up to 50 at a time). The item is
+    same day, give their serials one per line, or a run such as *0010 to
+    0015* (up to 50 at a time). The item is
     fitted new on that day, so its age and its tasks count from it. The
     list says **build date unknown** for one built with Date unknown, until
     you correct the date on its tree.
+    A serial opens the item's own tree, with its hours and missions; **Its
+    details** opens its nameplate, notes and documents.
     To fit its parts, open the built item and use **Fit every empty
     position…** on its Summary: a new item in every empty position, on the
     date they went in (the build date to start with).
@@ -67,8 +69,9 @@ under **⋯** at the end of the row):
     **Remove…** in a meter's **⋯** takes it off the design; the items built keep theirs.
   - **Readings**: every built item's meters in one table, the items down and
     the meters across. Type what each one reads and the day it was **Read on**,
-    or paste a block from a spreadsheet: it fills right and down from the box
-    you paste in, or goes by serial when its first column has them. **Save
+    or paste a block from a spreadsheet: each row goes by serial when its first
+    column has them, and each column by part when its first row names them, in
+    any order; otherwise it fills right and down from the box you paste in. **Save
     readings** records them all, or none while one needs putting right. The
     whole item's meter ages every part with no counter of its own.
   - **Failure reports on the built items**: every report on the items built

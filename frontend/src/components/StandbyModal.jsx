@@ -11,6 +11,7 @@ import StandbySettings from "./StandbySettings.jsx";
 import { BlockNameField, MeanEcho } from "./LifeModelModal.jsx";
 import RbdMeanCheck from "./RbdMeanCheck.jsx";
 import { lifeLine, meanLifeName } from "./rbdModelText.js";
+import ViewOnlyNote, { TRY_BLOCK, useViewOnly } from "./ViewOnlyNote.jsx";
 
 // In a repairable diagram (#156) the block is a standby group of identical
 // units: the duty unit and its spares each fail by the non-repairable model and are
@@ -27,8 +28,9 @@ export { COLD_START_DEFAULT, COLD_START_HINT } from "./StandbySettings.jsx";
 
 export default function StandbyModal({ initial, onClose, onSubmit, repairable = false, crews = false }) {
   const unit = useContext(RbdUnitContext) || "";
-  // "Standby" is the new block's own name: the field starts empty.
-  const [name, setName] = useState(initial?.label && initial.label !== "Standby" ? initial.label : "");
+  // "Standby" (a later one, "Standby 2") is the new block's own name: the field starts empty.
+  const named = initial?.label && !/^Standby( \d+)?$/.test(initial.label) ? initial.label : "";
+  const [name, setName] = useState(named);
   const [model, setModel] = useState(initial?.model ?? null);
   const [repair, setRepair] = useState(initial?.repair ?? null);
   const [oneAtATime, setOneAtATime] = useState(!!initial?.repair_one_at_a_time);
@@ -47,6 +49,7 @@ export default function StandbyModal({ initial, onClose, onSubmit, repairable = 
     }
     onSubmit(config);
   };
+  const viewOnly = useViewOnly();
   const runNum = s?.k || 1;
   const spares = s?.spares ?? initial?.spares ?? 1;
 
@@ -57,10 +60,11 @@ export default function StandbyModal({ initial, onClose, onSubmit, repairable = 
   else if (!cap.valid) missing = "Fix the capacity to save the block.";
 
   return (
-    <FormModal title={initial?.label && initial.label !== "Standby" ? initial.label : "Standby redundancy"} submitLabel="Save block"
+    <FormModal title={named || "Standby redundancy"} submitLabel={viewOnly ? TRY_BLOCK : "Save block"}
                className="rbd-block-dlg" canSubmit={valid} missing={missing}
                note={`${runNum > 1 ? `${runNum} running` : "One active unit"} with ${spares} standby spare(s)${repairable ? ", each repaired after it fails" : ""}.`}
                onClose={onClose} onSubmit={submit}>
+      <ViewOnlyNote reason={viewOnly} />
       <BlockNameField value={name} onChange={setName} placeholder="e.g. Cooling pumps (duty/standby)" />
       <Panel.Section title="Failure" fold={false}>
         {model?.kind === "subsystem" ? (

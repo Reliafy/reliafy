@@ -101,6 +101,31 @@ partner already wired in (or **New block beside it** for a different one).
 
 ![A controller in series with two redundant pumps](/guides/img/availability-05-wired.png)
 
+## Spares on the shelf
+
+A spare in the store is a standby unit: it does nothing until a running one
+fails, and the failed one comes back after its repair. So each part with spares
+is one **Standby group** (**+ Add block → Standby group**):
+
+- **Units running**: how many the plant needs working at once.
+- **Spares**: how many you hold, on standby or on the shelf.
+- **Mean repair time**: the repair turnaround, from failing to back on the
+  shelf. For a part that's bought new instead, its lead time.
+
+Put one group for each part in a line, and **Calculate**. The availability is
+the plant's with those spares. **Which change gains most?** gives what one more
+spare of each part adds, the largest first, so you can add spares one at a time
+and see what each is worth. With **Add costs to change…** and a price for each,
+**Benefit per cost** orders them by gain for the money.
+
+For example, a cooling plant that needs three fans (MTBF 9,000 hours, 14 days to
+repair) and two compressors (12,000 hours, 21 days), with one spare of each, is
+available 99.10% of the time. One more fan takes it to 99.65%, one more
+compressor to 99.42%.
+
+For one part and its lead time alone, the
+[Spares forecast](/forecasts/spares) is quicker.
+
 ## A unit that gets worse with each repair
 
 Some units don't come back as good as new: each repair patches them up, and the
@@ -159,7 +184,7 @@ Then switch to **Calculator**. It asks two questions, each with its own input:
   0 to t and the failures and downtime by t under it.
 
 Times are in the diagram's unit (hours, unless you set another). Press
-**Calculate**. Both answers are exact, worked out from the failure and repair
+**Calculate**. **Times the system fails** counts the whole system stopping, not each block's failures. Both answers are exact, worked out from the failure and repair
 models with no simulation, so they carry no sampling range; **What to improve**
 shows how the fitted models' own uncertainty widens them (90% two-sided).
 
@@ -176,10 +201,10 @@ needs no simulation wherever it can be worked out exactly:
   can fail and be repaired while its partner keeps the system up.
 
 It works from new, or from **As of now** (the blocks' ages and any block in repair).
-A worn conveyor shows why the ages matter: a gearbox at 15,000 h (Weibull, scale
-20,000 h, shape 2.5) in series with a belt at 6,500 h (Weibull, scale 8,000 h, shape
-1.8) has a **54.55%** chance of no stoppage over the next 2,000 h. From new it would
-be 91.79%. A block that's down now in a series diagram makes it 0.
+A worn lathe shows why the ages matter: a spindle at 9,000 h (Weibull, scale
+14,000 h, shape 2.2) in series with a chuck at 5,000 h (Weibull, scale 7,000 h, shape
+1.7) has a **62.50%** chance of no stoppage over the next 1,500 h. From new it would
+be 92.29%. A block that's down now in a series diagram makes it 0.
 
 Wear-out lives or other repair-time models in a redundant arrangement, standby
 groups, planned work and common-cause groups have no exact answer. The answer then
@@ -187,6 +212,11 @@ says why, naming the blocks, and offers the simulation beside it (a quick one is
 free a few times a day; the full one is Pro). Once it has run, the answer gives the
 share of simulated windows with **no downtime at all**, which counts planned work
 too, and the simulated availability on a line of its own beside the exact one.
+
+The answer names what it took the **Repair crews** to be: **No limit**, or the
+number set. Every repair starts at once unless you limit the **repair crews**, which every block shares: open the
+diagram's settings in the toolbar and press **Repair crews**. The button then names the limit ("Days ·
+Repairable · 1 repair crew").
 
 Many blocks sharing busy repair crews have no exact long-run answer either. With
 **Long run** chosen, the simulation runs past its start: failed blocks queue, and the
@@ -213,11 +243,11 @@ stoppage, and the simulation. Each is worked out for every way the blocks can st
 or not, then weighted by how likely that is, so a figure that was exact stays exact.
 The answer lists the blocks under **Starts on demand**.
 
-For example, two generator sets, either one enough, each with an MTBF of 1,000 h
-and a mean repair of 12 h. The mains fail now, set B is 6 h into a repair and set A
-must start, with a 98% chance. Over the next 72 h the chance of power throughout is
-**96.73%**: the 98.71% it would be if A always started, times A's 98%. Power is on
-for **99.73%** of the 72 h, on average.
+For example, a plant nursery's two frost heaters, either one enough, each with an
+MTBF of 600 h and a mean repair of 8 h. The frost comes now, heater B is 3 h into a
+repair and heater A must light, with a 95% chance. Over the next 48 h the chance of
+heat throughout is **93.62%**: the 98.55% it would be if A always lit, times A's
+95%. The heat is on for **99.46%** of the 48 h, on average.
 
 Spares that may not start when a running unit fails are a standby group's
 **Chance a spare starts** instead: that one counts at every switch-over.
@@ -236,10 +266,10 @@ life model ([how](/guides/condition-based-risk)).
 
 Repairs count: one pump can fail and be repaired while its partner keeps the system up, so a redundant system
 lasts longer than the same diagram without repairs. In series no repair can come before the first stoppage, so
-the answer is the non-repairable one for the same lives. For example, a pump set (a controller with an MTBF of
-20,000 h and a mean repair of 8 h, then two pumps, either one enough, each with an MTBF of 2,000 h and a mean
-repair of 24 h), the chance of a week with no stoppage is **99.00%** from new, and **97.85%** with pump B 10 h
-into a repair.
+the answer is the non-repairable one for the same lives. For example, a drying room (a thermostat with an MTBF of
+30,000 h and a mean repair of 6 h, then two dehumidifiers, either one enough, each with an MTBF of 1,500 h and a
+mean repair of 36 h), the chance of 30 days with no stoppage is **95.65%** from new, and **93.50%** with
+dehumidifier B 12 h into a repair.
 
 The note under the answer says how it was worked out. Blocks in series (any life models) or exponential lives and
 repairs are exact and free. Anything else is simulated, from thousands of histories: that's Pro, and the Free plan
@@ -253,15 +283,20 @@ band on the curve is two-sided 90%.
 ![Availability results: 99.384% in the long run, the weakest link and the largest single gain](/guides/img/availability-07-results.png)
 
 The headline is the **long-run availability** — the fraction of time the system
-is up — with the downtime it means in hours a year. For the example, a
+is up — with the downtime it means in a year, in the diagram's unit or in hours. Where the
+whole diagram is one vote, what it needs is under it (*At least 17 of 20 up*). For the example, a
 controller in series with two redundant pumps, that's **99.384%**, about
 **54 hours down a year**. The chart under it is availability over time, A(t),
 settling from 100% when everything is new to its long-run value.
 
+Change the diagram and calculate again, and **Before** shows the answer it had just before, beside the new one,
+with what changed (*MTTR 2 d, not 3 d, on 20 blocks*). It's one earlier answer, kept in this browser tab only.
+
 **Weakest link** names the block behind most of the downtime: here the
 **controller, with 97%**, because it sits alone in series while the pumps cover
-for each other. **Largest single gain** names the change from **What to improve**
-with the largest effect: a 10% shorter mean repair
+for each other. It's left out
+where every block is alike, as none is weaker than the rest. **Largest single gain** names the change from **What to improve**
+with the largest effect (**Largest gain** where that's alike blocks moved together): a 10% shorter mean repair
 time on the controller lifts availability to 99.444% and saves about 5 hours of
 downtime a year.
 
@@ -270,8 +305,10 @@ life, its repair time, its proof-test interval, a common-cause β, one more repa
 crew. Blocks replaced together in a maintenance group have one interval
 lever for the group, moved together, so the group's stop is never split. A
 lever whose step changes nothing is listed as **No effect**, not ranked. Blocks that are
-alike and joined the same way (32 identical units at one vote) are one row: *any one of
-the 32*. On a
+alike and joined the same way (20 identical taxis at one vote) are one row: *any one of
+the 20*. **All 20 together** beside it is the same step on every one of them, worked out as one
+change to the diagram: a 10% shorter repair on 20 taxis (one failure every 45 days, 3 days to repair, 17 needed)
+lifts 96.70% to 97.60%, where on one of them it adds 0.05 points. On a
 simulated diagram, a step the simulation can't tell from no change goes the
 way the lever helps (a longer life, a shorter repair) and ranks below the
 gains it can tell. In the example the pumps' levers are worth about a thirtieth of the

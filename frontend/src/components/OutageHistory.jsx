@@ -27,7 +27,7 @@ import ScrollCue from "./ui/ScrollCue.jsx";
 import Loading from "./ui/Loading.jsx";
 import { Checkbox, TextArea, TextInput } from "./ui/Controls.jsx";
 import Field from "./ui/Field.jsx";
-import { formatBound, formatNumber, formatPercentDecimals } from "../format.js";
+import { formatBound, formatNumber, formatPercentDecimals, roundSig } from "../format.js";
 import Callout, { InlineError } from "./ui/Callout.jsx";
 import ColumnTip from "./ui/ColumnTip.jsx";
 
@@ -296,7 +296,7 @@ function ImportPanel({ rbdId, unit, blocks: initialBlocks, onSaved, onCancel }) 
 // Results
 // ---------------------------------------------------------------------------
 
-function TimelineChart({ history, labels }) {
+function TimelineChart({ history, labels, name }) {
   const unit = history.unit || "";
   const sec = unitSeconds(unit);
   const origin = history.window_dates?.start ? new Date(history.window_dates.start + "Z") : null;
@@ -312,6 +312,15 @@ function TimelineChart({ history, labels }) {
     return ids.sort((a, b) => (rank[b] ?? 0) - (rank[a] ?? 0));
   }, [history]);
 
+  // For the chart's table: the drawn lengths are milliseconds on a date axis (chartNumbers.js).
+  const when = dated ? "" : ` (${unit || "diagram unit"})`;
+  const columnsOf = (bars) => [
+    { name: "Block", cells: bars.map((b) => labels[b.node_id] || b.node_id) },
+    { name: `Start${when}`, cells: bars.map((b) => toX(b.start)) },
+    { name: `End${when}`, cells: bars.map((b) => (b.ongoing ? "still down" : toX(b.end))) },
+    { name: `Down${unit ? ` (${unitInText(unit)})` : ""}`, cells: bars.map((b) => roundSig(b.end - b.start, 6)) },
+  ];
+
   const barTrace = (planned) => {
     const bars = history.bars.filter((b) => b.planned === planned);
     return {
@@ -321,6 +330,7 @@ function TimelineChart({ history, labels }) {
       y: bars.map((b) => labels[b.node_id] || b.node_id),
       base: bars.map((b) => toX(b.start)),
       x: bars.map((b) => span(b.start, b.end)),
+      meta: { columns: columnsOf(bars) },
       customdata: bars.map((b) => [formatNumber(b.end - b.start, { sig: 4 }), b.ongoing ? " (still down)" : ""]),
       hovertemplate: `%{y}: down %{customdata[0]} ${unit}%{customdata[1]}<extra></extra>`,
       // Planned ones are hatched as well as coloured, so the two differ in greyscale and in print.
@@ -341,6 +351,7 @@ function TimelineChart({ history, labels }) {
       x: history.series.t.map(toX),
       y: history.series.up,
       line: { shape: "hv", color: ACCENT, width: 2 },
+      meta: { columns: [{ name: `From${when}`, cells: history.series.t.map(toX) }, { name: "System", cells: history.series.up.map((v) => (v ? "up" : "down")) }] },
       hovertemplate: "%{y:.0f}<extra>System up (1) / down (0)</extra>",
       xaxis: "x",
       yaxis: "y2",
@@ -356,6 +367,7 @@ function TimelineChart({ history, labels }) {
     <div className="outage-chart">
       <Plot
         label="Outages by block over time, with the system up or down"
+        download={`${name || "System"} — outages by block`}
         data={data}
         layout={{
           height,
@@ -406,6 +418,7 @@ function OutageTable({ history }) {
               <th>#</th>
               <th>Down</th>
               <th>Duration ({unit || "unit"})</th>
+              <th className="lbl">Kind</th>
               <th className="lbl">Caused by <ColumnTip about="Caused by">The block whose outage took the system down (RePyability's attribution)</ColumnTip></th>
               <th className="lbl">Also down <ColumnTip about="Also down">Other blocks already down when the system went down</ColumnTip></th>
             </tr>
@@ -418,8 +431,8 @@ function OutageTable({ history }) {
                 <td>
                   {formatNumber(o.duration, { sig: 4 })}
                   {o.ongoing && <Chip tone="danger" style={{ marginLeft: 6 }}>Still down</Chip>}
-                  {o.planned && <Chip style={{ marginLeft: 6 }}>Planned</Chip>}
                 </td>
+                <td className="lbl">{o.planned ? "Planned" : "Unplanned"}</td>
                 <td className="lbl"><b>{o.cause_label}</b></td>
                 <td className="lbl">{o.down_with_labels.join(", ") || "—"}</td>
               </tr>
@@ -614,7 +627,7 @@ function FitPanel({ rbdId, logId, readOnly, onApplyModels }) {
   );
 }
 
-function HistoryView({ history, labels }) {
+function HistoryView({ history, labels, name }) {
   const k = history.kpis;
   const unit = history.unit || "";
   const u = unit ? ` ${unitInText(unit)}` : "";
@@ -635,7 +648,7 @@ function HistoryView({ history, labels }) {
         <div className="alt-metric"><span className="k">Mean downtime</span><span className="v">{formatNumber(k.mean_downtime, { sig: 4 })}{k.mean_downtime != null ? u : ""}</span></div>
         <div className="alt-metric" title="Uptime per system failure"><span className="k">Observed MTBF</span><span className="v">{formatNumber(k.mtbf, { sig: 4 })}{k.mtbf != null ? u : ""}</span></div>
       </div>
-      <TimelineChart history={history} labels={labels} />
+      <TimelineChart history={history} labels={labels} name={name} />
       <OutageTable history={history} />
       <Ranking history={history} />
       {history.notes?.length > 0 && (
@@ -800,7 +813,7 @@ export default function OutageHistory({ rbdId, graph, readOnly, onApplyModels, o
               />
             </div>
           )}
-          <HistoryView history={history} labels={labels} />
+          <HistoryView history={history} labels={labels} name={logs?.find((l) => l.id === activeId)?.name} />
           <FitPanel rbdId={rbdId} logId={active.id} readOnly={readOnly} onApplyModels={onApplyModels} />
         </>
       )}

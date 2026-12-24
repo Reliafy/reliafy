@@ -1,6 +1,9 @@
 // "What changed" (#41): the server computes every fact (GET /api/changes);
 // this turns them into rows for the panel, the page and the assistant.
-import { formatNumber, formatPercent } from "./format.js";
+import { dayText } from "./dates.js";
+import { changeText } from "./failureReports.js";
+import { formatCount, formatExpected, formatNumber, formatPercent } from "./format.js";
+import { relativeTime } from "./instrument.js";
 
 export const PERIODS = [
   { value: "30", label: "Last 30 days" },
@@ -68,7 +71,7 @@ export function refitDetail(r) {
 export function forecastDetail(f) {
   const label = f.after?.period_label || "periods";
   const pct = signedPercent(f.change);
-  return `Expected failures ${formatNumber(f.before?.expected)} → ${formatNumber(f.after?.expected)} over ${f.after?.periods ?? ""} ${label}${pct ? ` (${pct})` : ""}`.replace(/\s+/g, " ");
+  return `Expected failures ${formatExpected(f.before?.expected)} → ${formatExpected(f.after?.expected)} over ${f.after?.periods ?? ""} ${label}${pct ? ` (${pct})` : ""}`.replace(/\s+/g, " ");
 }
 
 const STATUS = {
@@ -91,18 +94,32 @@ export function simulationDetail(s) {
   return `${runs}; ${move}${s.diagram_changed ? " (the diagram was edited too)" : ""}`;
 }
 
+// A line of text on one line, cut at `max`.
+export const shortened = (text, max) => {
+  const t = String(text).replace(/\s+/g, " ").trim();
+  return t.length > max ? `${t.slice(0, max - 1).trimEnd()}…` : t;
+};
+
 // "P-302 · 3 changes by Lee Carter and Alex Reid · last: Action added: …" for a failure report.
 export function reportDetail(r) {
   const by = r.by || [];
   const who = by.length > 1 ? `${by.slice(0, -1).join(", ")} and ${by.at(-1)}` : by[0] || "";
-  return [r.position, `${r.changes} ${r.changes === 1 ? "change" : "changes"}${who ? ` by ${who}` : ""}`, r.last && `last: ${r.last}`].filter(Boolean).join(" · ");
+  return [r.position, `${r.changes} ${r.changes === 1 ? "change" : "changes"}${who ? ` by ${who}` : ""}`, r.last && `last: ${shortened(changeText(r.last, dayText), 160)}`].filter(Boolean).join(" · ");
+}
+
+// Who saved an item last, and for a new one edited since it was made, when: "last saved 5 min ago by Tom".
+function savedText(item, you) {
+  const who = item.by ? `by ${item.by}` : you && item.by_you ? "by you" : "";
+  if (item.saved_at) return ["last saved", relativeTime(item.saved_at), who].filter(Boolean).join(" ");
+  return who ? `${item.saved_again && item.by ? "last saved " : ""}${who}` : null;
 }
 
 // Every fact as one row, most important first:
 // { key, kind, tone, name, url, detail, at }. tone, a chip's colour where it
 // means something: "warning" (an alert fired), "danger" (evidence now
 // contradicts the decision), else null.
-export function changeRows(data) {
+// ``you``: say "by you" too (the page; on Home every row would say it).
+export function changeRows(data, { you = false } = {}) {
   if (!data) return [];
   const rows = [];
   for (const a of data.alerts || []) {
@@ -132,11 +149,11 @@ export function changeRows(data) {
   }
   for (const n of data.new || []) {
     rows.push({ key: `new-${n.collection}-${n.id}`, kind: `New ${kindInText(n.type)}`, tone: null,
-      name: n.name, url: n.url, detail: n.by ? `${n.saved_again ? "last saved " : ""}by ${n.by}` : null, at: n.at });
+      name: n.name, url: n.url, detail: savedText(n, you), at: n.at });
   }
   for (const c of data.changed || []) {
     rows.push({ key: `changed-${c.collection}-${c.id}`, kind: `${c.type} changed`, tone: null, name: c.name,
-      url: c.url, detail: c.detail || (c.by ? `by ${c.by}` : null), at: c.at });
+      url: c.url, detail: c.detail || savedText(c, you), at: c.at });
   }
   for (const r of (data.refits || []).filter((x) => !x.moved?.length)) {
     rows.push({ key: `refit-${r.id}`, kind: "Refitted", tone: null, name: r.name, url: r.url,
@@ -154,8 +171,6 @@ export function changeRows(data) {
   return rows;
 }
 
-// The tool result the in-app assistant words its answer from: the computed
-// sentence, the counts, the rows (capped) and what couldn't be compared.
 // Home's rows: without the new items of one's own that its Recent list shows (`listed`, their
 // addresses): the same rows twice on one page. One saved by someone else is news, and stays.
 export function homeChangeRows(rows, listed = []) {
@@ -163,6 +178,21 @@ export function homeChangeRows(rows, listed = []) {
   return rows.filter((r) => !(r.key.startsWith("new-") && !r.detail && shown.has(r.url)));
 }
 
+// What Home's short list leaves out of the count above it: "Not listed here: 5 more changes and 1 new item that
+// Recent shows." ``rows``: all of them; ``home``: homeChangeRows of them; ``shown``: how many of those are listed.
+export function leftOutText(data, rows, home, shown) {
+  const unsent = ["new", "changed", "refits", "alerts", "rcm_evidence", "failure_reports"] // a long list isn't sent whole
+    .reduce((n, k) => n + Math.max(0, (data?.counts?.[k] || 0) - (data?.[k] || []).length), 0);
+  const more = home.length - shown + unsent;
+  const recent = rows.length - home.length;
+  if (recent && !more && !shown) return `Recent shows ${recent === 1 ? "it" : "them"}.`;
+  const parts = [more > 0 && `${formatCount(more)} more ${more === 1 ? "change" : "changes"}`,
+    recent > 0 && `${recent} new ${recent === 1 ? "item" : "items"} that Recent shows`].filter(Boolean);
+  return parts.length ? `Not listed here: ${parts.join(" and ")}.` : "";
+}
+
+// The tool result the in-app assistant words its answer from: the computed
+// sentence, the counts, the rows (capped) and what couldn't be compared.
 export function changesForAssistant(data, limit = 25) {
   const rows = changeRows(data);
   return {

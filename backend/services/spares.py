@@ -441,7 +441,7 @@ def sentence(ans: dict, level: float, window: str, unit: str = "", repairable: b
         held = f"{_n(ans['hold'])}{each} now, rising to {_n(rising[0])} {rising[1]}"
     if repairable:
         words = (f"Keep a pool of {held}: a {sl} chance of no shortage over {window}, "
-                 "while failed ones are repaired (one site, every unit sent comes back).")
+                 "while failed ones are repaired (one site, counting every unit sent as coming back).")
     else:
         words = f"Hold {held}: a {sl} chance of no stock-out over {window}."
         if ans.get("reorder_at") is not None and ans["hold"] > 0:

@@ -144,7 +144,7 @@ function fromReport(r) {
   };
 }
 
-// `initial`: the item it was opened from (Share › Add to a report…); `openId`:
+// `initial`: the item it was opened from (Share › Send it with a note, in a report…); `openId`:
 // a report of the workspace's to edit. `onClose` goes back (asking first if
 // there are unsaved changes), `onSaved(id)` hears each save and `onDeleted`
 // the delete.
@@ -423,7 +423,7 @@ export default function ReportComposer({ initial = null, openId = "", onClose, o
                     placeholder="Note (optional)"
                     onChange={(e) => setSections((x) => setNote(x, i, e.target.value))} />
                 </Field>
-                {known?.reads_at && (
+                {known?.reads_at && !known.reads_at.any_time && (
                   <Field label="Show its reliability at" optional={!!known.reads_at.t} help={readAtHint(known.reads_at, unitWords(known))}>
                     <QuantityInput label={`Time ${title} is shown at`} unit={unitWords(known)} min="0" chars={8} value={s.at ?? ""}
                       onChange={(v) => setSections((x) => setAt(x, i, v))} disabled={readOnly} />

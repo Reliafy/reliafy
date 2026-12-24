@@ -119,7 +119,12 @@ repair rates are left out. See [Build a fault tree](/guides/build-a-fault-tree).
 **RePyability JSON**
 
 - A file you downloaded from Reliafy comes back exactly as it was: labels,
-  positions, unit, costs, safety settings and links to your saved models.
+  positions, unit, costs, safety settings and links to the workspace's saved
+  models.
+- In another workspace, a block whose saved model isn't there is linked to that
+  workspace's model of the same name, when its parameters are the same too (one
+  you copied across). With none, it keeps its parameters without a link. The
+  import notes name the blocks either way.
 - A file written by RePyability in Python comes across block by block:
   parametric life and repair models, repeated and standby nodes, common-cause
   groups, and the maintenance settings of a repairable diagram. Models Reliafy
@@ -174,8 +179,8 @@ Once a diagram is saved, the builder's **Save** menu offers two downloads:
 
 - **Download as RePyability JSON**: the diagram in RePyability's format. Load
   it in Python with `rbd_from_json`, or import it back into Reliafy later
-  exactly as it was. (Links to saved models come back only for someone who can
-  open those models; anyone else gets the blocks with their parameters.)
+  exactly as it was. (Links to saved models come back only in a workspace that
+  has those models; anywhere else the blocks keep their parameters.)
 - **Download as Python**: a standalone script that rebuilds and runs the
   diagram (see [build a reliability block diagram](/guides/build-an-rbd)).
 

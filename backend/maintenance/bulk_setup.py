@@ -4,7 +4,8 @@ Two shortcuts for the first build of a tree, each only the existing actions run
 many times, so the event log reads exactly as if each had been done by hand:
 
 - ``add_several_positions``: positions from a name pattern and a count ("Motor
-  {n}" × 8) inside a position, an item or a product's design.
+  {n}" × 8), or from a list of names ("Engine", "Pump"), inside a position, an
+  item or a product's design.
 - ``fit_every_empty``: a new item fitted to every empty position inside a built
   item or an asset (a position or a place), all on one date: ``fit`` for each,
   a first install, never an edit of a fitment.
@@ -50,6 +51,23 @@ def several_names(pattern, count, start=1) -> list[str]:
     if not _N.search(pattern):
         pattern = f"{pattern} {{n}}"
     return [_N.sub(str(start + i), pattern) for i in range(count)]
+
+
+def listed_names(names) -> list[str]:
+    """The names given as a list, each once: blanks left out, one given twice refused (which part is which
+    couldn't be told apart after)."""
+    if not isinstance(names, (list, tuple)):
+        raise _errors.Invalid("Give the names as a list.")
+    out = [_helpers._text(n, "name") for n in names]
+    out = [n for n in out if n]
+    if not 1 <= len(out) <= MAX_SEVERAL:
+        raise _errors.Invalid(f"Add between 1 and {MAX_SEVERAL} positions at a time.")
+    seen: set[str] = set()
+    for n in out:
+        if n.lower() in seen:
+            raise _errors.Invalid(f"{n} is in the list twice: positions side by side need different names.")
+        seen.add(n.lower())
+    return out
 
 
 _TRAILING_NUMBER = re.compile(r"^(.*?)(\d+)$")
@@ -105,14 +123,14 @@ class BulkSetupOps:
     # -- Add several: positions from a pattern
 
     def add_several_positions(self, parent_id, pattern, count, start=1, position_class="", tag_pattern="",
-                              dry_run: bool = True) -> dict:
+                              dry_run: bool = True, names=None) -> dict:
         """Positions inside ``parent_id`` (a position, an item, or a product's design) named from
-        ``pattern`` ("{n}" the number, from ``start``) × ``count``. tag_pattern: their tags the same way
-        (optional). A name already used directly inside is skipped, so running it twice adds nothing
+        ``pattern`` ("{n}" the number, from ``start``) × ``count``, or as listed in ``names`` (then the
+        pattern isn't read). tag_pattern: their tags the same way (optional). A name already used directly inside is skipped, so running it twice adds nothing
         twice. dry_run (the default) only says what it would make."""
         parent = self._parent_node(str(parent_id or ""))
-        names = several_names(pattern, count, start)
-        tags = several_names(tag_pattern, count, start) if str(tag_pattern or "").strip() else [""] * len(names)
+        names = several_names(pattern, count, start) if names is None else listed_names(names)
+        tags = several_names(tag_pattern, len(names), start) if str(tag_pattern or "").strip() else [""] * len(names)
         position_class = _helpers._text(position_class, "class")
         there = {(c.get("name") or "").strip().lower() for c in self._live_children(parent["id"], "Position")}
         plan = [(n, t) for n, t in zip(names, tags) if n.strip().lower() not in there]

@@ -197,7 +197,7 @@ export function pickAssetText(carry) {
   const tab = BY_ID.get(new URLSearchParams(carry || "").get("tab"));
   const pick = "Pick an asset to open it in the Explorer";
   if (!tab || tab.id === "summary") return `${pick}. Each asset opens on its own.`;
-  if (tab.kinds.includes("pos")) return `${pick}, on its ${tab.label} tab.`;
+  if (tab.kinds.includes("pos")) return `${pick}, on its ${tabPlace(tab.id)} tab.`;
   return `${pick}. ${tab.label} is a tab on an item class: arrange the asset by Classes and pick one.`
     + (tab.id === "spares" ? " To size spares from a saved life, use Forecasts." : "");
 }
@@ -236,6 +236,10 @@ export function maintenanceRedirect(params, { tabKey = "tab" } = {}) {
 
 // The quick spares forecast in the left menu (Decisions › Forecasts › Spares forecast), started
 // from a position (and one of its tasks) in the asset opened (`root`): it fills in what's recorded.
+// The quick Spares forecast with a part's name and how many are fitted filled in: its life, lead time and stock
+// are typed there.
+export const partForecastLink = (part, units) => `/forecasts/spares?${new URLSearchParams({ part, units: String(units) })}`;
+
 export function sparesForecastLink({ position = null, task = null, root = null } = {}) {
   const q = new URLSearchParams();
   if (task) q.set("from", `task:${task}`);

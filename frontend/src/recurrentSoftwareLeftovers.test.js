@@ -10,7 +10,7 @@ const GO = { family: "nhpp", unit: "Hours", model: { id: "goel_okumoto" }, param
 const JM = { ...GO, model: { id: "jelinski_moranda" }, fault_count: true, params: [{ name: "N", value: 47 }, { name: "phi", value: 0.0074 }] };
 
 test("a software growth Poisson process offers the release time; a fault-count model doesn't", () => {
-  assert.deepEqual(planViews(GO, { modelId: "m1" }).map((p) => p.value), ["release", "projection"]);
+  assert.deepEqual(planViews(GO, { modelId: "m1" }).map((p) => p.value), ["release", "reach", "projection"]);
   assert.ok(!planViews(JM, { modelId: "m1" }).some((p) => p.value === "release" || p.value === "overhaul"));
   assert.deepEqual(planViews(GO), []); // a preview (no saved model): no server tools
 });

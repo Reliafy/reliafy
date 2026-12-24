@@ -1,5 +1,6 @@
 import { formatCount } from "./format.js";
 import { formatDate } from "./dates.js";
+import { lastEditedText } from "./rbdSaveState.js";
 
 // A shared dataset's table heading (/p/:token): every row when the page carries them all, else how many
 // of how many it shows (EDU-J04: "first 8 rows" read as if that was the whole exercise).
@@ -13,9 +14,11 @@ export function sharedRowsHeading(shown, total, noun = "rows") {
 
 // When a shared model's figures last changed: a public link shows the model as it is now, so a refit after
 // the link was sent changes what the page says. "Figures last changed 22 Dec 2026"; for a model saved before
-// that date was kept, "Saved 3 Nov 2026". null for anything but a model.
+// that date was kept, "Saved 3 Nov 2026". A diagram says when it was last edited, to the minute: a report's
+// own date doesn't move when a diagram in it does. null for anything else.
 const MODEL_KINDS = new Set(["models", "recurrent_models", "degradation_models"]);
 export function figuresDateText(collection, artifact) {
+  if (collection === "rbds") return lastEditedText(artifact?.edited_at) || null;
   if (!MODEL_KINDS.has(collection) || !artifact) return null;
   const changed = formatDate(artifact.figures_changed_at);
   if (changed) return `Figures last changed ${changed}`;

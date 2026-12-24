@@ -717,6 +717,16 @@ button.rw-cklink {
   justify-content: center;
 }
 .tt-title .tp-title { line-height: 1.25; }
+/* A long name: two lines in the title row's own 32px, so the bar and what's beside it stay put. */
+.tp-title.is-long {
+  font-size: var(--fs-12);
+  line-height: var(--lh-12);
+  white-space: normal;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+}
 /* The line under the tree's title, the switch and the fold button (TreePane
    `line2`: a message, or the locked switch's reason): across the cell, one
    line cut with an ellipsis (the whole text in its tooltip), its room kept
@@ -738,9 +748,11 @@ button.rw-cklink {
   text-overflow: ellipsis;
 }
 .tp-table .tp-body { min-width: 100%; }
+/* What was just done, read whole: the way up beside it gives way (its upper steps
+   behind "…"). One too long for the line is cut short, its Show all beside it. */
 .tt-msg {
-  flex: 0 1 auto;
-  max-width: 60%;
+  flex: 0 0 auto;
+  max-width: 100%;
   margin: 0;
   line-height: var(--lh-12);
   min-width: 0;
@@ -751,12 +763,11 @@ button.rw-cklink {
   color: var(--success-text);
 }
 .tt-msg.error { color: var(--danger-text); font-weight: 600; }
-/* A save that didn't go through: the whole of what to do comes first; the
-   way up beside it gives way (its steps are cut short, their names in their
-   tooltips). */
-.tt-msg.error { flex: 0 0 auto; max-width: 100%; }
 /* A message with one next step (#1013: "Use it on other positions too…"): never cut off. */
-.tt-msg.has-act { max-width: 100%; white-space: normal; }
+.tt-msg.has-act { white-space: normal; }
+.tt-msg.is-long { display: flex; flex: 1 1 0; gap: var(--space-2); }
+.tt-msg-t { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.tt-msg.is-long .tt-msg-act { flex: none; }
 .tt-msg .tt-msg-act { font-size: inherit; padding: 0; min-height: 0; }
 .tt-main {
   position: relative; /* the table's scroll shadows sit over it */
@@ -852,15 +863,21 @@ button.rw-cklink {
    won, and a wide table (the FME(C)A's) squeezed the panel to under 200 px. */
 .tt-main > .tt-side {
   flex: none;
-  /* A little narrower on a laptop, so the table beside it still shows its
-     main columns (failure effects, consequence, decision, task). */
-  width: clamp(300px, 25vw, 360px);
+  /* Wide enough to read (400px at 1440), and 320px on a 1280px laptop, so the table beside it still
+     shows what the details don't: the decision, its task, how often, and the evidence check
+     (explorerRcm.js treeBeside works the tree's width out from the same numbers). */
+  width: clamp(300px, 50vw - 320px, 440px);
   display: flex;
   padding: var(--space-2);
   border-left: 1px solid var(--border);
   background: var(--bg-canvas);
   min-height: 0;
 }
+/* How a position runs is a form with a chart and a strip of days: it takes more of the room, the duties
+   beside it keeping their first columns. */
+.tt-main > .tt-side.op-side { width: clamp(300px, 36vw, 640px); }
+/* Working an interval out in it takes more of the table's room, so its fields sit side by side. */
+.tt-main:not(.tt-expanded) > .tt-side:has(.ivc-inline) { width: clamp(300px, 40vw, 600px); }
 .tt-side > .rw-panel {
   flex: 1 1 auto;
   width: auto;
@@ -1161,20 +1178,24 @@ button.rw-cklink {
 .tp-row.tt.tt-cause .tp-nm { font-weight: 400; }
 .tt-cause .tp-ic { color: var(--accent-text); }
 .tp-on {
-  flex: 0 1 auto;
+  /* Gives way before the name: "Check the seal for leakage" is what the row is, not "Then, if found: …"
+     nor "in Pump" (a tag does not give way). All of it: at 1000 to 1 the name still lost a tenth of a pixel, and
+     with it three letters to an ellipsis. */
+  flex: 0 100000 auto;
   min-width: 0;
   margin-left: var(--space-1-5);
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+.tp-tag { flex-shrink: 1; }
 .tp-mini.up { background: transparent; color: var(--text-secondary); border-color: var(--border); font-weight: 500; }
 .tp-mini.up.go { cursor: pointer; }
 .tp-mini.up.go:hover { color: var(--accent-text); border-color: var(--accent-border); }
 .rw-below.rw-todo { color: inherit; }
 @media (max-width: 720px) {
-  /* Its position is on the row's second line. */
-  .tt-l1 .tp-on { display: none; }
+  /* Its position is on the row's second line; a tag isn't. */
+  .tt-l1 .tp-on:not(.tp-tag) { display: none; }
 }
 
 /* A performance standard as a level of the RCM tree: its rows, the muted

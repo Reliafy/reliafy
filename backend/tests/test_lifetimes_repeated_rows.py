@@ -69,3 +69,31 @@ def test_from_now_on_one_system_says_one_system_not_fleet():
     _, cid = rec.fit(df, {"x": "hours", "i": "truck", "c": "failed"}, "crow_amsaa", "hours", gof_test=False)
     out = rf.from_now(rec.get_live(cid), 5000)
     assert out["n_systems"] == 1 and "fleet" not in out["note"] and "HT-04" in out["note"]
+
+
+def test_a_serial_typed_two_ways_is_said_and_both_rows_still_counted():
+    df = pd.DataFrame([("P1", "BT-09", 6110, "failed"), ("P1", "bt-09", 6110, "failed"), ("P1", "BT-10", 7100, "failed"),
+                       ("P2", "BT-11", 7100, "failed")], columns=["line", "belt", "life", "status"])
+    said = ["Counted as 2 lives: rows 1 and 2, the same but for “BT-09” and “bt-09”. If they are one unit typed two "
+            "ways, take one out of the data."]
+    reading = {"x": "life", "c": "status", "c_map": {"failed": 0}}
+    for r in (reading, {**reading, "i": "belt"}, {**reading, "i": "line"}):
+        out = L.for_frame(df, r)
+        assert out["typed_two_ways"] == said and out["summary"]["units"] == 4 and out["repeated_rows"] == []
+
+
+def test_one_id_typed_two_ways_on_rows_that_differ():
+    df = pd.DataFrame({"belt": ["SN 09", "BT-10", "9", "BT-10"], "life": [10, 20, 30, 40]})
+    assert L.for_frame(df, {"x": "life", "i": "belt"})["typed_two_ways"] == [
+        "Counted as different units: “SN 09” and “9” (rows 1 and 3). If they are one unit typed two ways, make them "
+        "the same in the data."]
+    # With no column of ids, a number typed two ways isn't a unit's name; nor is a word in any column.
+    assert L.for_frame(df, {"x": "life"})["typed_two_ways"] == []
+    sites = pd.DataFrame({"site": ["North", "north"], "life": [100, 100]})
+    assert L.for_frame(sites, {"x": "life"})["typed_two_ways"] == []
+
+
+def test_many_pairs_are_named_up_to_five():
+    ids = [f"{p}{k}" for k in range(1, 9) for p in ("B-", "b")]
+    out = L.for_frame(pd.DataFrame({"belt": ids, "life": range(1, 17)}), {"x": "life", "i": "belt"})["typed_two_ways"]
+    assert len(out) == 6 and out[-1] == "And 3 more like those."

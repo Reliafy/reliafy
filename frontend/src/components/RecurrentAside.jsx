@@ -11,10 +11,10 @@ import { boundText } from "./panel.js";
 import "./RecurrentAside.css";
 import Swatch from "./ui/Swatch.jsx";
 import SegmentedControl from "./ui/SegmentedControl.jsx";
-import ColumnTip from "./ui/ColumnTip.jsx";
 import ScrollCue from "./ui/ScrollCue.jsx";
 import { pText } from "../modelChecks.js";
-import { trialsRange, trialsReliability, trialsShare,
+import { apart, systemNoun } from "../systemNames.js";
+import { AIC_NOTE, trialsRange, trialsReliability, trialsShare,
   endNumber, constantRateCheck,
   ciText, clippedPct, dataText, faultsReading, familyOf, growthReading, hasSpreadBand, lastStep, pct, ratioText, restoresRange,
   rateWords, scaledParam,
@@ -56,15 +56,19 @@ export default function RecurrentAside({ r, onStats = null, onData = null, onNex
     reading = null;
   } else if (r.renewal) {
     reading = r.renewal.method ? { title: "Method", text: r.renewal.method } : null;
-  } else if (r.faults) {
+  } else if (r.faults && !r.trials) {
     reading = faultsReading(r);
   } else {
     reading = growthReading(r);
   }
 
+  // Several systems are lined up at their own starts: the trend is inside each one's record (within a month, where
+  // each system is a month), not from one to the next.
+  const trendOver = r.n_systems > 1 ? `Trend within each ${systemNoun(r)}` : `Trend over the ${unit || "record"}`;
+
   return (
     <>
-      {r.faults?.finite && <FaultsCard r={r} unit={unit} share={share} />}
+      {r.faults?.finite && !r.trials && <FaultsCard r={r} unit={unit} share={share} />}
       {fam !== "renewal" && r.mtbf != null && <NowCard r={r} unit={unit} />}
       {fam === "renewal" && rest && <RepairCard rest={rest} level={ciPct(r)} />}
       {fam === "renewal" && r.next_failure?.units?.length > 0 && <NextCard nf={r.next_failure} unit={unit} onNext={onNext} />}
@@ -88,8 +92,8 @@ export default function RecurrentAside({ r, onStats = null, onData = null, onNex
                r.faults && r.gof_test?.p_value != null && {
                  key: "gof", label: "Fit test", value: pText(r.gof_test.p_value), bound: "Cramér-von Mises",
                  title: "The chance of failures at least this far from the model's curve, if the model were right." },
-               onStats && steady && { key: "trend", label: "Trend test (Laplace)", value: steady, onClick: onStats,
-                            ariaLabel: `Trend test (Laplace): ${steady}. Null hypothesis: a constant failure rate. Open Diagnostics` },
+               onStats && steady && { key: "trend", label: trendOver, value: steady, bound: "Laplace test", onClick: onStats,
+                            ariaLabel: `${trendOver}, Laplace test: ${steady}. Null hypothesis: a constant failure rate. Open Diagnostics` },
                onStats && { key: "stats", label: "Fit statistics", value: aic ? `AIC ${formatNumber(aic.value, { sig: 5 })}` : "Checks",
                             onClick: onStats, ariaLabel: `Fit statistics: ${aic ? `AIC ${formatNumber(aic.value, { sig: 5 })}` : "checks"}. Open Diagnostics` },
                onData && { key: "params", label: "Every parameter", value: String((r.params || []).length + (r.coefficients || []).length),
@@ -113,7 +117,7 @@ function NowCard({ r, unit }) {
   const level = Math.round((dm?.confidence || 0.9) * 100);
   const fmtT = (v) => `${formatNumber(v)}${unit ? ` ${unit}` : ""}`;
   const mtbfTitle = [
-    "MTBF now: 1 ÷ the failure rate at the end of the data",
+    `MTBF now: 1 ÷ the failure rate at the end of the data${r.model?.id === "crow_amsaa" ? ", with the shape β as fitted" : ""}`,
     dm?.lower != null ? boundWords(level, "lower", dm.lower, null, fmtT) : null,
     ciText(r.mtbf_ci) ? `${ciPct(r)} interval ${ciText(r.mtbf_ci)}` : null,
   ].filter(Boolean).join(". ");
@@ -121,7 +125,7 @@ function NowCard({ r, unit }) {
   const sub = at != null
     ? `at ${endNumber(at)}${unit ? ` ${unit}` : ""}${r.rates_at ? ", at the fleet's average covariates" : ""}` : null;
   return (
-    <Panel mode="inline" compact className="life-card" title={r.from_params ? "At the horizon" : "Now"} sub={sub}
+    <Panel mode="inline" compact className="life-card" title={r.from_params ? "At the horizon" : apart(r) ? "Now, all together" : "Now"} sub={sub}
            facts={[
              ...(trial ? [{ key: "trial", label: "Reliability, each trial", value: trialsShare(trial),
                             bound: trial.ci ? `${trialsRange(trial)} · ${ciPct(r)} two-sided` : null }] : []),
@@ -130,7 +134,8 @@ function NowCard({ r, unit }) {
                bound: g.mtbf_lower != null ? boundText({ lo: sig(g.mtbf_lower), level: 0.9, side: "lower" }) : null,
              })),
              {
-               key: "mtbf", label: `MTBF${unit ? ` (${unit})` : ""}`, value: sig(r.mtbf), title: `${mtbfTitle}.`,
+               // A tried design has trials between failures, not a time.
+               key: "mtbf", label: trial ? "Trials between failures" : `MTBF${unit ? ` (${unit})` : ""}`, value: sig(r.mtbf), title: `${mtbfTitle}.`,
                bound: dm?.lower != null ? boundText({ lo: sig(dm.lower), level, side: "lower" }) : twoSided(r.mtbf_ci, r),
              },
              {
@@ -152,6 +157,7 @@ export function GrowthModels({ r, share = 0.95, onShare = null }) {
   const u = r.unit ? ` (${unitInText(String(r.unit).toLowerCase())})` : "";
   return (
     <Panel mode="inline" compact className="mf-flex-none" title="Growth models on this data"
+           sub={r.gof_test?.p_value != null && `Fit test of this model: ${pText(r.gof_test.p_value)} (Cramér-von Mises)`}
            aside={onShare && shares.length > 1 && (
              <SegmentedControl size="sm" label="Share of the faults to find" value={share} onChange={onShare}
                                options={shares.map((s) => ({ value: s.share, label: `${pct(s.share)} found` }))} />
@@ -161,7 +167,7 @@ export function GrowthModels({ r, share = 0.95, onShare = null }) {
           <thead>
             <tr>
               <th>Model</th>
-              <th>AIC <ColumnTip about="AIC">How well each fits, for its number of parameters: lower fits better. Models under 2 apart fit about equally well, so the data can’t choose between them.</ColumnTip></th>
+              <th>AIC</th>
               <th>Faults left</th><th>{pct(share)} found by{u}</th>
             </tr>
           </thead>
@@ -177,6 +183,7 @@ export function GrowthModels({ r, share = 0.95, onShare = null }) {
           </tbody>
         </table>
       </ScrollCue>
+      <p className="text-muted xs mf-pad">{AIC_NOTE}</p>
     </Panel>
   );
 }

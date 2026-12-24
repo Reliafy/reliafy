@@ -266,6 +266,7 @@ def _analyze(db, owner_id, graph: dict, phases, covariates: Optional[dict] = Non
         out["without_placeholders"] = None
         out.pop("interval", None)
         out.pop("bound_note", None)
+        out.pop("shares", None)  # the whole mission's: not worked out yet
         out["phases"] += [_waiting(p, s) for p, s in zip(clean[gap:], starts[gap:])]
         out["needs"] = needs
     else:

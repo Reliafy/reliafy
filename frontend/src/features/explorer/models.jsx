@@ -238,7 +238,7 @@ export function buildModelSide(scope) {
   const modelLandingSide = lifeAddRow ? (
     <div className="rw tt-side">
       {phone && <div className="rw-scrim" onClick={() => setLifeAdd(null)} aria-hidden="true" />}
-      <ParamsPanel key={lifeAddRow.key} position={{ id: lifeAddRow.key, name: lifeAddRow.ref.name || "this position", above: aboveOf(whole.rows, lifeAddRow.key) }}
+      <ParamsPanel key={lifeAddRow.key} phone={phone} position={{ id: lifeAddRow.key, name: lifeAddRow.ref.name || "this position", above: aboveOf(whole.rows, lifeAddRow.key) }}
                    onCancel={() => setLifeAdd(null)}
                    onFit={() => { setLifeAdd(null); attachAt(lifeAddRow.key, "model-attach-fit-life"); }}
                    onDone={(made, text) => {
@@ -265,9 +265,9 @@ export function buildModelSide(scope) {
                       { id: "model-attach-fit-life", label: "Fit from failure history…", onSelect: () => attachAt(posRow.key, "model-attach-fit-life"), ...landingOff },
                       { id: "never-fails", label: NEVER_FAILS, onSelect: () => markNeverFails(posRow.key, true), ...landingOff },
                     ]}>
-          A life model says how this position fails over time. Add one from numbers you have (a data sheet, a handbook,
-          an MTBF), or fit one from its failure history. A part that never fails (a frame) needs none: mark it so. The
-          row's ⋯ menu has the other ways: a saved model, the data library, its class, an RBD or a parts-count prediction.
+          A life model says how this position fails over time. Add one (a saved model, or numbers you have: a data sheet, a
+          handbook, an MTBF), or fit one from its failure history. A part that never fails (a frame) needs none: mark it so.
+          The row's ⋯ menu has the other ways: the data library, its class, an RBD or a parts-count prediction.
         </EmptyState>
       )}
     </div>
