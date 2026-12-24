@@ -77,7 +77,7 @@ const MaintenancePackages = lazy(() => import("./views/MaintenancePackages.jsx")
 const MaintenanceRequests = lazy(() => import("./views/MaintenanceRequests.jsx"));
 const MaintenanceRequest = lazy(() => import("./views/MaintenanceRequest.jsx"));
 const MaintenanceLabels = lazy(() => import("./views/MaintenanceLabels.jsx"));
-const Scanned = lazy(() => import("./views/Scanned.jsx"));
+const ScannedRedirect = lazy(() => import("./views/ScannedRedirect.jsx"));
 const MaintenancePerformance = lazy(() => import("./views/MaintenancePerformance.jsx"));
 const MaintenanceApprovals = lazy(() => import("./views/MaintenanceApprovals.jsx"));
 const MaintenancePackage = lazy(() => import("./views/MaintenancePackage.jsx"));
@@ -305,7 +305,7 @@ function Shell() {
             {maintenanceEnabled && <Route path="/asset-register/parts/:id" element={<MaintenanceDoor title="Part"><MaintenancePart /></MaintenanceDoor>} />}
             {maintenanceEnabled && <Route path="/asset-register/labels" element={<MaintenanceLabels />} />}
             {/* What the code on a printed label opens: the asset's own page, in the workspace that has it. */}
-            {maintenanceEnabled && <Route path="/a/:id" element={<Scanned />} />}
+            {maintenanceEnabled && <Route path="/a/:id" element={<ScannedRedirect />} />}
             {maintenanceEnabled && <Route path="/asset-register/points/:id" element={<PointRedirect />} />}
             {maintenanceEnabled && <Route path="/asset-register/channels/:id" element={<ChannelRedirect />} />}
             {/* Maintenance opens on Orders (/maintenance redirects there, redirects.js), then Packages. */}

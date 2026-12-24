@@ -2,7 +2,7 @@
 // its own asset; one alone from an asset's page, for a label printer; a store's shelves.
 import { test, expect, open, expectHealthy, postOk } from "./health.js";
 import { choose } from "./select.js";
-import { sideways } from "./team.js";
+import { sideways, team } from "./team.js";
 import { qrPath } from "../src/qr.js";
 import { shelfId } from "../src/labels.js";
 
@@ -95,6 +95,22 @@ test("one label for a label printer, and scanning it opens the asset wherever it
   await open(page, "/a/nothing-has-this-id");
   await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
   await expect(page.getByText(/label/i).first()).toBeVisible();
+});
+
+test("a label from another of the person's workspaces opens there", async ({ page, request, problems }) => {
+  const t = await team(page, request, null);
+  // Working in their own workspace when they scan it. Only then: the switch has to last.
+  await page.addInitScript(() => {
+    if (sessionStorage.getItem("scanned")) return;
+    sessionStorage.setItem("scanned", "1");
+    localStorage.setItem("reliafy.workspace", "personal");
+  });
+  await open(page, `/a/${t.position.id}`);
+  await expect(page).toHaveURL(`/asset-register/positions/${t.position.id}`);
+  await expect(page.getByRole("heading", { level: 1, name: "Transfer pump" })).toBeVisible();
+  await expect(page.getByRole("combobox", { name: /^Workspace: Approvals/ })).toBeVisible();
+  await expectHealthy(page, problems, { label: "a label from another workspace" });
+  await t.gone();
 });
 
 test("a store's shelves", async ({ page, request, problems }) => {

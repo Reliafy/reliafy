@@ -8,7 +8,7 @@ import { useWorkspace } from "../WorkspaceProvider.jsx";
 
 // What a printed label's code opens (/a/:id): the page of whatever it's on, in whichever of the person's workspaces has
 // it. Signed out, they've signed in and come back first (App.jsx). One they can't open is told only that.
-export default function Scanned() {
+export default function ScannedRedirect() {
   const { id } = useParams();
   const navigate = useNavigate();
   const { workspace, setWorkspaceId } = useWorkspace();

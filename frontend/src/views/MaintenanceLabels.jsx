@@ -21,7 +21,7 @@ import "../components/Labels.css";
 
 // Labels to print (/asset-register/labels): a QR code, a name and a code for each thing ticked, on sheets of A4
 // labels or one to a page. Opened on an asset or place with what's in it (?inside=, &only=1 for it alone), an item
-// (?item=), a store's shelves (?store=) or, with none of those, everything. Scanning one opens its page (Scanned.jsx).
+// (?item=), a store's shelves (?store=) or, with none of those, everything. Scanning one opens its page (ScannedRedirect.jsx).
 export default function MaintenanceLabels() {
   const [params] = useSearchParams();
   const asked = useMemo(() => ({ inside: params.get("inside") || "", only: params.get("only") === "1", item: params.get("item") || "", store: params.get("store") || "" }), [params]);
