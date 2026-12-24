@@ -90,7 +90,7 @@ function Decline({ request, onClose, onDone }) {
                  await declineRequest(request.id, reason.trim());
                  onDone(`Request #${request.number} declined.`, null);
                }}>
-      <Field label="Why?" text={reason} max={LONG_TEXT} hint={`${request.by_name || "Whoever reported it"} will read this.`}>
+      <Field label="Why?" text={reason} max={LONG_TEXT} help={`${request.by_name || "Whoever reported it"} will read this.`}>
         <TextArea autoFocus rows={3} value={reason} onChange={(e) => setReason(e.target.value)} />
       </Field>
     </FormModal>

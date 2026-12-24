@@ -92,7 +92,7 @@ export function ReportProblemModal({ on = null, onClose, onDone }) {
           <Select value={about} onChange={setAbout} searchable disabled={!!made} options={[{ value: "", label: places ? "Not sure, or none of these" : "Loading…" }, ...(places || [])]} />
         </Field>
       )}
-      <Field label="What's wrong?" text={words} max={LONG_TEXT} hint="What you saw or heard, and where on it.">
+      <Field label="What's wrong?" text={words} max={LONG_TEXT} help="What you saw or heard, and where on it.">
         <TextArea rows={3} autoFocus value={words} disabled={!!made} onChange={(e) => setWords(e.target.value)}
                   aria-invalid={tooLong(words, LONG_TEXT) || undefined} />
       </Field>
