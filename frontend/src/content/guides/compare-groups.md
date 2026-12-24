@@ -100,7 +100,7 @@ period that matters to you, such as a warranty or an overhaul interval.
 
 When the groups were watched until nearly all had failed, nearly all have failed
 by the last age too, and the shares there say little. The button above the chart,
-**Compare at 700 hours, where half had failed**, compares at that age instead (the
+**Compare at 950 hours, where half had failed**, compares at that age instead (the
 age is worked out from all the groups together). **As far as every group has data**
 goes back.
 
