@@ -11,7 +11,7 @@ from typing import Annotated, Any
 from pydantic import Field
 
 from backend.maintenance.calendar_tables import CALENDAR, GUIDE_ONLY as CALENDAR_ACTIONS, TRADE_HOURS
-from backend.maintenance import people_tables, store_tables
+from backend.maintenance import job_tables, people_tables, store_tables
 from backend.maintenance.plan_tables import PLAN_DATA, PLANS
 from backend.maintenance.store_tables import STORE_DATA, STORES
 from backend.maintenance.progression import PROGRESSION
@@ -679,7 +679,7 @@ WORK_ORDERS: Table = {
         was answered (default today)."""),
     "mark": ("work_order_id task_id state", "reason finding", """A work package's line, saved at once: done,
         not_done (reason), problem (finding, recorded at close) or todo."""),
-}
+} | job_tables.WORK_ORDERS
 
 PACKAGES: Table = {
     "propose": ("", "position_id location_id weekday", """Drafts grouping the tasks in no package by cadence, area
@@ -1089,7 +1089,7 @@ WORKSPACE: Table = {
 # Every work_orders.* action is one too. FRACAS (failure reports, their corrective
 # actions, verification and closing) is reliability work and stays.
 WORK_MANAGEMENT_ACTIONS = frozenset({"get.work_order", "list.work_orders", *people_tables.GUIDE_ONLY,
-                                     *store_tables.WORK_MANAGEMENT}) | CALENDAR_ACTIONS
+                                     *store_tables.WORK_MANAGEMENT}) | CALENDAR_ACTIONS | job_tables.WORK_MANAGEMENT
 
 TABLES: dict[str, tuple[str, Table]] = {
     "maintenance_get": ("kind", GET_KINDS), "maintenance_list": ("kind", LIST_KINDS),
@@ -1114,4 +1114,5 @@ TABLES: dict[str, tuple[str, Table]] = {
     "maintenance_people": ("action", people_tables.PEOPLE),
     "maintenance_people_data": ("action", people_tables.PEOPLE_DATA),
     "maintenance_stores": ("action", STORES), "maintenance_store_data": ("action", STORE_DATA),
+    "maintenance_order_views": ("action", job_tables.ORDER_VIEWS), "maintenance_job_data": ("action", job_tables.JOB_DATA),
 }

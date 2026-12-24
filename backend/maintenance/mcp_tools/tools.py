@@ -14,6 +14,7 @@ from backend.maintenance.mcp_tables import (
 from backend.maintenance.mcp_tools.actions.approvals import maintenance_approvals
 from backend.maintenance.mcp_tools.actions.attachments import maintenance_attachments
 from backend.maintenance.mcp_tools.actions.calendar import maintenance_calendar, maintenance_trade_hours
+from backend.maintenance.mcp_tools.actions.jobs import maintenance_job_data, maintenance_order_views
 from backend.maintenance.mcp_tools.actions.failure_modes import maintenance_failure_modes
 from backend.maintenance.mcp_tools.actions.failure_reports import maintenance_failure_reports
 from backend.maintenance.mcp_tools.actions.graph import maintenance_graph_query, maintenance_graph_schema
@@ -43,6 +44,7 @@ from backend.maintenance.mcp_tools.actions.work_orders import maintenance_work_o
 from backend.maintenance.mcp_tools.actions.workspace import maintenance_apply, maintenance_workspace
 from backend.maintenance.mcp_tools.registry import _area
 from backend.maintenance.calendar_tables import CALENDAR, TRADE_HOURS
+from backend.maintenance.job_tables import JOB_DATA, ORDER_VIEWS
 from backend.maintenance.people_tables import PEOPLE, PEOPLE_DATA
 from backend.maintenance.plan_tables import PLAN_DATA, PLANS
 from backend.maintenance.store_tables import STORE_DATA, STORES
@@ -116,6 +118,9 @@ AREA_FUNCTIONS = (
     _area("maintenance_people", _WRITE, "Who does the work, priorities, and work handed over", maintenance_people, PEOPLE),
     _area("maintenance_people_data", _READ, "The team, my work, and work orders by person", maintenance_people_data,
           PEOPLE_DATA),
+    # ---- jobs on paper, and the Orders page's saved views
+    _area("maintenance_job_data", _READ, "What printed jobs show, and saved views", maintenance_job_data, JOB_DATA),
+    _area("maintenance_order_views", _WRITE, "The Orders page's saved views", maintenance_order_views, ORDER_VIEWS),
     # ---- the stores
     _area("maintenance_stores", _WRITE, "Stock between stores, its levels, and parts on order", maintenance_stores,
           STORES),

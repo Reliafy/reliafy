@@ -14,7 +14,7 @@ from backend.maintenance import (
     job_lines as _job_lines, report_plan as _report_plan,
     assigned as _assigned, part_orders as _part_orders, stock_places as _stock_places,
     package_limits as _package_limits, plan_drafts as _plan_drafts, plan_jobs as _plan_jobs, plans as _plans,
-    work_calendar as _work_calendar,
+    work_calendar as _work_calendar, job_copy as _job_copy, job_links as _job_links, order_views as _order_views,
 )
 from backend.maintenance.approvals import PROJECTORS as _APPROVAL_PROJECTORS
 from backend.maintenance.captures import PROJECTORS as _CAPTURE_PROJECTORS
@@ -385,6 +385,9 @@ PROJECTORS.update(_plans.PROJECTORS | _plan_drafts.PROJECTORS | _plan_jobs.PROJE
 PROJECTORS.update(_work_calendar.PROJECTORS)
 # Who does the work, who usually does it, how urgent it is, and hours by a member (Dec 2026, assigned.py).
 PROJECTORS.update(_assigned.PROJECTORS)
+# A job copied, jobs linked to each other, and the Orders page's saved views (Dec 2026, job_copy.py,
+# job_links.py, order_views.py).
+PROJECTORS.update(_job_copy.PROJECTORS | _job_links.PROJECTORS | _order_views.PROJECTORS)
 
 # Records the walkthroughs found wrong (Nov 2026): an inspection's found-failed finding on
 # the fitment it found (its life-data row is interval censored from the last good check),

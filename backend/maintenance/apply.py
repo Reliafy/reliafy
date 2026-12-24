@@ -28,7 +28,7 @@ import re
 from datetime import datetime, timedelta, timezone
 from typing import Any
 
-from backend.maintenance import calendar_tables, plan_tables, store_tables
+from backend.maintenance import calendar_tables, job_tables, plan_tables, store_tables
 from backend.maintenance.write_classes import SCREEN_AREA
 
 MAX_OPS = 200
@@ -56,7 +56,7 @@ EXCLUDED = {
     "failure_modes.split_standard", "signals.add_snapshot", "signals.add_band", "signals.add_level", "signals.update_band",
     "signals.storage_cap", "products.build", "models.link", "positions.add_many", "visits.spread",
     "fitments.fit_empty", "approvals.send", "approvals.answer", "approvals.withdraw", "people.set_rate",
-    *plan_tables.NOT_IN_A_BATCH, *calendar_tables.NOT_IN_A_BATCH,
+    *plan_tables.NOT_IN_A_BATCH, *calendar_tables.NOT_IN_A_BATCH, *job_tables.NOT_IN_A_BATCH,
 }
 
 #: Delete-type actions: the argument naming what goes, for the confirm check.
@@ -75,7 +75,8 @@ DELETES = {
     "attachments.remove_photo": "photo_id", "attachments.unlink_photo": "photo_id",
     "attachments.remove_document": "document_id", "attachments.clear_coords": "target_id",
     "packages.retire": "package_id", "signals.retire_channel": "channel_id", "signals.remove_band": "point_id",
-    "products.clear": "product_id", "stops.remove": "stop_id", **store_tables.DELETES,
+    "products.clear": "product_id", "stops.remove": "stop_id", "order_views.remove": "view_id",
+    **store_tables.DELETES,
 }
 
 #: Creates, and the delete that undoes each: (action, the argument it takes).
@@ -88,6 +89,7 @@ CREATES = {
     "failure_modes.add_task": ("tasks.retire", "task_id"),
     "failure_modes.add_standard": ("failure_modes.remove_standard", "standard_id"),
     "tasks.create": ("tasks.retire", "task_id"), "work_orders.open": ("work_orders.cancel", "work_order_id"),
+    "work_orders.copy": ("work_orders.cancel", "work_order_id"),
     "measurements.add_point": ("measurements.retire_point", "point_id"), "parts.create": ("parts.retire", "part_id"),
     "topology.connect": ("topology.disconnect", "interface_id"),
     "topology.create_group": ("topology.retire_group", "group_id"),

@@ -75,7 +75,9 @@ ACTIONS: dict[str, str] = {"apply": EACH} | _by_name({
     "visits": {PLAN: "set_working_days set_non_working set_notice spread", WORK: "defer skip put_back"},
     "approvals": {FREE: "answer withdraw", EACH: "send"},
     "work_orders": {WORK: "open update status close cancel generate labour part_used cost remove_entry check mark "
-                          "raise_follow_up", FREE: "close_preview"},
+                          "raise_follow_up copy link unlink", FREE: "close_preview"},
+    # A page's address by name: nothing about the plant or the work.
+    "order_views": {FREE: "save remove"},
     "stops": {WORK: "add update remove"},
     # A report proposes a change to the plan; making it is one.
     "failure_reports": {PLAN: "make_change",
@@ -221,6 +223,8 @@ _ROUTES = _by_name({
     "packages": {PLAN: "create_packages create_package update_package set_package_overlap set_operating_plan "
                        "end_operating_plan add_package_task remove_package_task change_package accept_task_limit",
                  WORK: "out_of_service back_in_service"},
+    "jobs": {WORK: "copy_work_order link_work_orders unlink_work_orders",
+             FREE: "add_order_view update_order_view remove_order_view"},
     "people": {WORK: "hand_over assign_work_orders take_work_order prioritise_work_orders plan_work_orders",
                RECORD: "set_usual", SETUP: "set_usual_rate"},
     "plans": {EACH: "issue_plan_draft", RECORD: "create_plan update_plan retire_plan mark_plan_version",
@@ -288,6 +292,7 @@ EVENTS: dict[str, str] = _by_name({
     "note": {RECORD: "appended"},
     "op": {EACH: "applied"},
     "operating_plan": {PLAN: "ended set"},
+    "order_view": {FREE: "removed saved"},
     "package": {PLAN: "created non_working_set notice_set overlap_set paused restored resumed retired shutdown_set "
                       "task_added task_limit_accepted task_limit_reopened task_removed updated", RECORD: "usual_set visit_cost_set"},
     "part": {RECORD: "component_added component_removed component_updated created restored retired superseded "
@@ -325,9 +330,9 @@ EVENTS: dict[str, str] = _by_name({
     "tree": {PLAN: "deleted restored"},
     "visit": {WORK: "deferred put_back skipped"},
     "work_order": {RECORD: "imported",
-                   WORK: "assigned cancelled check closed cost entry_removed follow_up_raised labour labour_by line_answered line_marked "
+                   WORK: "assigned cancelled check closed copied cost entry_removed follow_up_raised labour labour_by line_answered line_marked linked "
                          "line_taken_off moved needs_copied opened package_lines_added package_opened part_issued part_planned "
-                         "part_returned part_used plan_changed priority_set status store_set task_released uncancelled updated "
+                         "part_returned part_used plan_changed priority_set status store_set task_released uncancelled unlinked updated "
                          "visit_set"},
     "workspace": {PLAN: "working_days_cleared working_days_set"},
     "workspace_settings": {SETUP: "set"},
