@@ -147,10 +147,11 @@ class ReportPlanOps:
         return self.failure_report(report_id)
 
     @_alone
-    def make_plan_change(self, report_id: str, action_id: str, by=None) -> dict:
+    def make_plan_change(self, report_id: str, action_id: str, by=None, change: dict | None = None) -> dict:
         """Make the change an action proposes, with the operation it has anywhere else (checked on a copy first,
         so it's all made or none of it). Read ``task_impact`` with the action's plan.change to see what it
-        touches, and settle_task for its package and open work orders after. Returns the report."""
+        touches, and settle_task for its package and open work orders after. ``change``: refused unless it's
+        still the one the action proposes (one that waited for approval). Returns the report."""
         r = self._open_report(report_id)
         action = self._report_action(r, action_id)
         plan = action.get("plan")
@@ -160,6 +161,9 @@ class ReportPlanOps:
             raise Invalid("That change has been made already.")
         if action["status"] != "open":
             raise Invalid(f"That action is {action['status']}. Reopen it first, then make its change.")
+        if change is not None and change != plan["change"]:
+            raise Invalid(f"The action proposes something else now: {_about_line(plan)}. Look at it, and make that if "
+                          "it's wanted.")
         kind, about, change = plan["kind"], plan["about"], plan["change"]
         task_impact.make(task_impact.copy_of(self), change)
         was = {t["id"] for t in self._mode_tasks(about["id"])} if kind != "interval" else set()
@@ -173,6 +177,13 @@ class ReportPlanOps:
         self._emit("failure_report.plan_made", {"id": report_id, "action_id": action_id, "task_ids": tasks,
                                                 **self._report_stamp(by)})
         return self.with_package_fit(self.failure_report(report_id), *tasks)
+
+    def with_what_it_proposes(self, report_id: str, action_id: str, args: dict) -> dict:
+        """``args`` for make_plan_change, with the ``change`` the action proposes now: kept while it waits for
+        approval, as somebody can put another in its place."""
+        report = self.s.node(self.org, report_id, "FailureReport") or {}
+        plan = next((a.get("plan") for a in report.get("actions") or [] if a["id"] == action_id), None)
+        return {**args, "change": plan["change"]} if plan else args
 
     def _action_plan_view(self, plan: dict) -> dict:
         """An action's change to the plan as it's read: proposed or made, what it's about, from and to in

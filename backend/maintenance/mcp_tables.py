@@ -506,7 +506,7 @@ FAILURE_REPORTS: Table = {
         add_task: {name, outcome, interval, unit, ...}} (a new task) or {failure_mode_id, consequence?, decision}
         (a new decision). On an open action (action_id), else a new one (what; default the change in words).
         Refused now if the plan would refuse it; nothing in the plan changes until make_change."""),
-    "make_change": ("report_id action_id", "", """Make the change an action proposes. Read get.task_impact with
+    "make_change": ("report_id action_id", "change", """Make the change an action proposes. Read get.task_impact with
         changes [the action's plan.change] first; tasks.settle after for its package and open work orders. The
         action's plan then says when, by whom, and how its tasks stand."""),
     "withdraw_change": ("report_id action_id", "", "Take a proposed change off its action (the action stays)."),
@@ -584,10 +584,11 @@ TASKS: Table = {
     "set_last_done": ("task_id on", "last_done_reading", """When it was last done: a plan input the forecasts
         and simulations count from (no work is recorded). on 'none' clears it (then they count from when the
         task was added or a new item fitted since). last_done_reading: a task by use's counter then."""),
-    "settle": ("task_id", "package take_off reason", """The follow-up to a change (get.task_impact offers it): how
+    "settle": ("task_id", "package take_off reason legal_ok", """The follow-up to a change (get.task_impact offers it): how
         the task sits in its package, package {do: every_nth, every_nth: 2} (every 2nd visit), {do: move,
         package_id, every_nth?} or {do: own} (out of it); take_off: ids of open work orders to take its line
-        off (one that's only for it is cancelled; refused once the work has started). All or nothing."""),
+        off (one that's only for it is cancelled; refused once the work has started; off a visit it's still
+        due on, that visit is skipped for it: legal_ok when a law requires it). All or nothing."""),
     "set_resources": ("task_id resources", "trade_rates", """What doing it needs (its LSA record): labour, tools, spares,
         consumables, access, method, duration_hours. Each section given replaces that one (null clears it).
         Read it back with get position (each of its tasks has resources);

@@ -35,8 +35,12 @@ def plan_lines(trial) -> list[str]:
     live, copy = trial.live, trial.copy
     first: list[str] = []
     rest: list[str] = []
-    said = set()
+    said, noted = set(), trial.noted()
     for nid in trial.touched():
+        if nid in noted:
+            report = live.s.node(live.org, nid)
+            rest.append(f"Proposed on failure report #{report['number']} “{_name_of(report)}”")
+            continue
         was, now = live.s.node(live.org, nid), copy.s.node(copy.org, nid)
         node = now or was
         if node is None or node["label"] in _HAPPENED:
@@ -47,6 +51,7 @@ def plan_lines(trial) -> list[str]:
             (first if node["label"] in ("Task", "WorkPackage") else rest).append(line)
     for link in _links(trial, said, _name_of):
         rest.append(link)
+    rest += _taken_off(trial)
     lines = first + rest
     return lines if len(lines) <= MOST else [*lines[:MOST - 1], f"and {len(lines) - MOST + 1} more changes"]
 
@@ -94,6 +99,14 @@ def _line(m, was: dict | None, now: dict | None, name: str, fields_of) -> str | 
     if others:
         out.append(f"{joined(list(others))} changed")
     return f"“{name}”: {'; '.join(out)}" if out else f"“{name}” changed"
+
+
+def _taken_off(trial) -> list[str]:
+    """The tasks whose line comes off an open job, but one whose visit is skipped by it: that asks for itself."""
+    skipped = {t for a in trial.copy.asks if a["kind"] == "skip_visit" for t in a.get("task_ids") or []}
+    return [f"“{e['payload']['name']}” taken off job #{trial.live.s.node(trial.live.org, e['payload']['id'])['number']}"
+            for e in trial.copy.s.log.since(0) if e["type"] == "work_order.line_taken_off"
+            and e["payload"]["task_id"] not in skipped]
 
 
 def _links(trial, said: set, name_of) -> list[str]:

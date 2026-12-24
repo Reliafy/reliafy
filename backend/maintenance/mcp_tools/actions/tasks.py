@@ -70,6 +70,9 @@ def maintenance_tasks(action: _choice(TASKS), ctx: Context, task_id: str | None 
                           "{do: 'own'}."))] = None,
                       take_off: Annotated[list[str] | None, Field(description=(
                           "settle: open work order ids to take its line off."))] = None,
+                      legal_ok: Annotated[bool | None, Field(description=(
+                          "settle: a law requires the task, and the person responsible says its visit may be "
+                          "skipped. Ask; never assume."))] = None,
                       restarts: Annotated[list[dict[str, Any]] | None, Field(description=(
                           "set_restarts: what finishing it restarts, [{kind: 'task' | 'package', id}]; [] "
                           "clears."))] = None,
@@ -145,7 +148,7 @@ def maintenance_tasks(action: _choice(TASKS), ctx: Context, task_id: str | None 
     if action == "restore":
         return run(m.restore_task, task_id)
     if action == "settle":
-        return run(m.settle_task, task_id, package, take_off, reason or "")
+        return run(m.settle_task, task_id, package, take_off, reason or "", bool(legal_ok))
     if action == "set_resources":
         def set_resources():
             for trade_name, rate in (trade_rates or {}).items():
