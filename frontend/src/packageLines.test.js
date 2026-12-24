@@ -35,6 +35,10 @@ test("marking bodies match the backend's states", () => {
 
 test("what's unanswered, and what the Close button says", () => {
   assert.deepEqual(unanswered(LINES), ["Grease bearing"]);
+  // The same task on two pumps says which is left.
+  const both = [P1, P2].map((subject, i) => ({ task_id: `g${i}`, name: "Grease bearing", subject, state: "todo" }));
+  assert.deepEqual(unanswered(both), ["Grease bearing on Pump 1", "Grease bearing on Pump 2"]);
+  assert.deepEqual(unanswered([{ ...both[0], state: "done" }, both[1]]), ["Grease bearing on Pump 2"]);
   assert.equal(closeBlocker(LINES), "Answer 1 more line to close");
   assert.equal(closeBlocker([...LINES, { task_id: "t5", name: "x", state: "todo" }]), "Answer 2 more lines to close");
   assert.equal(closeBlocker(LINES.filter((l) => l.state !== "todo")), null);
