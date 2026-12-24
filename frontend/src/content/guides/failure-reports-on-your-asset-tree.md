@@ -183,9 +183,12 @@ or **All**, or your own **Dates**, and ranks them:
   operating hours), **Downtime** or **Cost**.
 
 A failure is a failure report (not rejected) or a failure recorded in the
-position's history (an item removed for a failure). A logged failure within 14 days of
-a report at the same position, with the same failure mode or none, is the same
-failure and is counted once. **No fault found** is shown beside each row but is
+position's history: an item found failed or removed for a failure, or a repair that
+names its failure mode. It lasts from when it's found until it's repaired or taken
+off. So what one work order found and repaired is one failure, and so is what a later
+one repaired. What fails after a repair is another, and two failure modes are two. One
+within 14 days of a report at the same position, with the same failure mode or none,
+is the same failure and is counted once. **No fault found** is shown beside each row but is
 never counted as a failure.
 
 Each row gives its operating hours, its rate with a **90% two-sided range**

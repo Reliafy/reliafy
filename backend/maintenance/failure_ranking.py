@@ -6,12 +6,13 @@ What's counted, in one place:
 * **failure reports** at the position and everything inside it, by when they occurred,
   except rejected ones; **no fault found** is a removal, not a failure, so it is shown as
   its own count and never ranked;
-* **corrective failures in the log**: an item taken off for a failure (``item.removed``
-  or a past fitment with reason failure), an item an inspection found failed
-  (``fitment.found_failed``) and a repair recorded against a failure mode. Each is the same
-  failure as a report when a report at the same position names the same failure mode (or
+* **corrective failures in the log** (``recorded_failures.py``, which says what is one failure): an
+  item an inspection found failed or that was taken off for a failure, a repair recorded against a
+  failure mode, and any of them on a position with nothing fitted when the failure mode is named. Each is
+  the same failure as a report when a report at the same position names the same failure mode (or
   either names none) within ``SAME_FAILURE_DAYS`` days of it (an item with several reports
-  is several failures, so the life data's one-failure-per-fitment rule isn't used here). One report
+  is several failures, and so is one that fails again after a repair: the life data's
+  one-failure-per-fitment rule isn't used here). One report
   takes the place of at most one event.
 
 Each group's **operating hours** over the window come from each position's running time,
@@ -41,14 +42,13 @@ from dateutil.relativedelta import relativedelta
 from scipy import stats
 
 from backend.maintenance import service as svc
+from backend.maintenance.recorded_failures import SAME_FAILURE_DAYS, not_reported, recorded_failures
 from backend.maintenance.service import Invalid, Maintenance, _day, counts_as_failure
 from backend.services import running_clock
 
 RANK_BY = ("failures", "rate", "downtime", "cost")
 GROUP_BY = ("position", "part", "failure_mode")
 WINDOWS = ("12m", "all", "range")
-#: A corrective event this close to a report at the same position is the same failure.
-SAME_FAILURE_DAYS = 14
 #: Fewer failures than this, with fewer expected too: "too few to tell".
 TOO_FEW = 3
 LEVEL = 0.90
@@ -237,64 +237,6 @@ def _report_part(r: dict) -> tuple[str, str, str | None] | None:
     return None
 
 
-def _events(m: Maintenance, positions: list[str]) -> list[dict]:
-    """Corrective failures recorded in the log at these positions (not yet matched to reports)."""
-    wanted = set(positions)
-    out = []
-    for pid in positions:
-        fitments = m._fitments_at(pid)
-        if not fitments:
-            continue
-        for f in fitments:
-            day, source = None, None
-            if f.get("found_failed"):
-                day, source = f["found_failed"]["on"], "found failed at an inspection"
-            elif f.get("end_reason") == "failure" and f.get("to"):
-                day, source = f["to"], "removed for a failure"
-            if day is None:
-                continue
-            item = m.s.inn(m.org, f["id"], "IN")
-            out.append({"position_id": pid, "day": day[:10], "mode_id": f.get("failure_mode_id"),
-                        "item": item[0] if item else None, "source": source, "fitment_id": f["id"]})
-    for a in m.s.nodes(m.org, "Action"):
-        if a.get("kind") != "repair":
-            continue
-        modes = m.s.out(m.org, a["id"], "FOUND")
-        on = m.s.out(m.org, a["id"], "ON")
-        fitment = next((x for x in on if x["label"] == "Fitment"), None)
-        at = fitment and m.s.out(m.org, fitment["id"], "AT")
-        pid = at[0]["id"] if at else None
-        if not modes or pid not in wanted:
-            continue
-        item = m.s.inn(m.org, fitment["id"], "IN")
-        out.append({"position_id": pid, "day": str(a["on"])[:10], "mode_id": modes[0]["id"],
-                    "item": item[0] if item else None, "source": "a repair", "action_id": a["id"]})
-    return out
-
-
-def _same(r: dict, e: dict) -> bool:
-    if r["position_id"] != e["position_id"]:
-        return False
-    gap = abs((date.fromisoformat(r["occurred_on"]) - date.fromisoformat(e["day"])).days)
-    if gap > SAME_FAILURE_DAYS:
-        return False
-    a, b = r.get("failure_mode_id"), e.get("mode_id")
-    return not a or not b or a == b
-
-
-def _not_reported(reports: list[dict], events: list[dict]) -> list[dict]:
-    """The events (oldest first) that none of these reports is about; each report answers for one."""
-    taken: set = set()
-    kept = []
-    for e in sorted(events, key=lambda e: e["day"]):
-        match = next((r for r in reports if r["id"] not in taken and _same(r, e)), None)
-        if match is None:
-            kept.append(e)
-        else:
-            taken.add(match["id"])
-    return kept
-
-
 #: How many of the newest removals are read to say who took a part off.
 REMOVALS = 1000
 
@@ -321,7 +263,7 @@ def unreported_failures(m: Maintenance, position_id, since=None, until=None, lim
     reports = sorted((r for r in m.s.nodes(m.org, "FailureReport")
                       if r.get("position_id") in wanted and r.get("occurred_on") and r.get("status") != "rejected"),
                      key=lambda r: (r["occurred_on"], r["number"]))
-    rows = [e for e in _not_reported(reports, _events(m, positions))
+    rows = [e for e in not_reported(reports, recorded_failures(m, positions).failures)
             if (not lo or e["day"] >= lo) and (not hi or e["day"] <= hi)][::-1]
     out = []
     shown = rows[:max(1, min(int(limit), 200))]
@@ -384,7 +326,7 @@ def failure_ranking(m: Maintenance, position_id, group_by="position", rank_by="f
     wanted = set(positions)
     reports = [r for r in m.s.nodes(m.org, "FailureReport")
                if r.get("position_id") in wanted and r.get("occurred_on") and r.get("status") != "rejected"]
-    events = _events(m, positions)
+    events = recorded_failures(m, positions).failures
     starts = [r["occurred_on"] for r in reports] + [e["day"] for e in events]
     if win["since"] is None:
         froms = [f["from"][:10] for pid in positions for f in m._fitments_at(pid) if f.get("from")]
@@ -418,7 +360,7 @@ def failure_ranking(m: Maintenance, position_id, group_by="position", rank_by="f
     nff = [r for r in reports if r["status"] == "no_fault_found" and inside(r["occurred_on"])]
     counted_reports = sorted((r for r in reports if counts_as_failure(r)),
                              key=lambda r: (r["occurred_on"], r["number"]))
-    kept_events = _not_reported(counted_reports, events)
+    kept_events = not_reported(counted_reports, events)
     merged = len(events) - len(kept_events)
     failures = []
     for r in counted_reports:
@@ -635,7 +577,9 @@ def failure_ranking(m: Maintenance, position_id, group_by="position", rank_by="f
     notes = [
         "Counted: failure reports (not rejected; no fault found is shown on its own and never counted as a "
         "failure) and the corrective failures in the log (items removed for a failure, found failed at an "
-        "inspection, or repaired for a failure mode). A logged failure within "
+        "inspection, or repaired for a failure mode). A logged failure lasts from when it's found until it's repaired "
+        "or taken off, so what one work order found and repaired is one failure, and what fails after a repair is "
+        "another; two failure modes are two failures. A logged failure within "
         f"{SAME_FAILURE_DAYS} days of a report at the same position, with the same failure mode or none, is "
         "the same failure and counted once" + (f" ({_plural(merged, 'was', 'were')} merged)." if merged else "."),
         "Rates are failures per 1,000 operating hours, with a 90% two-sided range (exact Poisson).",

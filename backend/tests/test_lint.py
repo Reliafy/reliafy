@@ -55,6 +55,7 @@ MYPY_MODULES = [
     "backend/maintenance/hierarchy_columns.py",
     "backend/maintenance/item_readings.py",
     "backend/maintenance/projectors/report_handover.py",
+    "backend/maintenance/recorded_failures.py",
     "backend/maintenance/report_requests.py",
     "backend/maintenance/imports/cells.py",
     "backend/maintenance/imports/events.py",

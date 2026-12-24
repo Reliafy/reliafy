@@ -1120,7 +1120,8 @@ failures, rate, downtime or cost; window 12m, all or range with since / until). 
 hours (duty, else the hours readings' rate, else 24 h a day), rate per 1,000 h with a 90% two-sided exact Poisson \
 range, expected at the pooled rate, the p-value and a sentence. Report the numbers and what they mean; never call \
 a group a "bad actor". No fault found is counted apart; a logged failure within 14 days of a report at the same \
-position and mode is the same one.
+position and mode is the same one. A logged one lasts from when it's found until it's repaired or taken off: what one \
+work order found and repaired is one, and what fails after a repair is another; two failure modes are two.
 - Photos go on a report like on a work order (maintenance attachments, target_id = the report's id)."""),
     "products": ("Products: design trees, building items from them by serial, and the design roll-up.", """\
 Products: for a user who designs and builds things (a drone, a pump skid) rather than only running a plant.

@@ -845,12 +845,16 @@ failure inside it, and for the one asked about. `availability` is the
 share of its `in_service_hours` it wasn't stopped, and `availability_unplanned` the same
 leaving out planned stops, by the stops recorded on it (`null` when there are none);
 `stopped` is `{unplanned, planned}` in hours. `failures` are its own and those of
-everything inside it, counted as the failure ranking does. `mean_between` is its
+everything inside it, counted as the failure ranking does: one lasts from when it's found until
+it's repaired or taken off, so what a work order found failed and repaired is one, what a later
+one repaired is the same one, and what fails after a repair is another; two failure modes are two.
+`mean_between` is its
 `running_hours` over them (`running_from`: its `duty`, its counter's `readings`, or
 `continuous`, all the time it wasn't stopped) and `mean_stopped` the hours of each
 unplanned stop; both are `null` under 3 (`fewest`). The figure's
-`unnamed` is how many repairs in the period named no failure mode, so aren't among its
-`failures`, and whose failure nobody reported either; `notes` says so too.
+`unnamed` is how many repairs in the period (and inspections that found something failed with
+nothing fitted) named no failure mode, so aren't among its `failures`, and whose failure
+nobody reported either; `left_out` says so in words, and so does `notes`.
 
 `GET /api/maintenance/performance/rows?figure=…` (`list.performance` with
 `figure`) lists what's behind one: `rows`, each with what it `adds`, `total` of
@@ -859,7 +863,7 @@ them, and `adds`, what they all come to, which is the figure. `part`, `month`
 failure in it) and
 `person` (the `key` of a row of `people`'s `listed`; not of `downtime`, `cost` or
 `parts`) narrow it; as `part`, `due` is every visit judged and `either` all work planned or
-not, which is what `of` counts, and for `availability` `unnamed` is the repairs that
+not, which is what `of` counts, and for `availability` `unnamed` is what
 named no failure mode (in no other list); `limit` (up to 500) and `offset` page it.
 `GET /api/maintenance/performance/export` is an Excel workbook of all of it. While
 work orders are turned off these answer `409`.
