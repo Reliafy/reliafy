@@ -4,10 +4,10 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { emptyHistory, recordHistory, redoHistory, resetHistory, undoHistory } from "../../../rbdHistory.js";
 import { rbdStepSnapshot } from "../../../rbdSaveState.js";
 
-// ``rebaseRef`` is set when a diagram has just been loaded; ``changedOnOpenRef`` when it was
+// ``opened`` goes up with each diagram loaded; ``changedOnOpenRef`` is set when it was
 // opened with a change already made (both useDiagramState's).
 export default function useDiagramHistory({
-  nodes, saveGraph, snapNow, saveGraphRef, rebaseRef, changedOnOpenRef, restoreGraph, setConnectHint,
+  nodes, saveGraph, snapNow, saveGraphRef, opened, changedOnOpenRef, restoreGraph, setConnectHint,
 }) {
   // Saved or not, for the full-screen status (the page's title is hidden there):
   // the diagram as last opened or saved, against the canvas now.
@@ -19,15 +19,20 @@ export default function useDiagramHistory({
   historyRef.current = history;
   const stepNow = useMemo(() => rbdStepSnapshot(saveGraph), [saveGraph]);
   const putHistory = useCallback((h) => { historyRef.current = h; setHistory(h); }, []);
+  // The opened diagram the snapshot is of. Compared with the count this render was given, never a
+  // flag the load sets: a render's effects can run after the next diagram has loaded (the answer
+  // came in just after the canvas measured its blocks), and would take the snapshot of the diagram
+  // before, so the new one read "Unsaved changes" with nothing touched.
+  const snapOfRef = useRef(null);
   useEffect(() => {
-    if (!rebaseRef.current) return;
-    rebaseRef.current = false;
+    if (snapOfRef.current === opened) return;
+    snapOfRef.current = opened;
     setSavedSnap(changedOnOpenRef.current ? "" : snapNow);
     changedOnOpenRef.current = false;
     putHistory(resetHistory(saveGraph, stepNow));
-  }, [saveGraph, snapNow, stepNow, putHistory, rebaseRef, changedOnOpenRef]);
+  }, [opened, saveGraph, snapNow, stepNow, putHistory, changedOnOpenRef]);
   // Not changed while a diagram just loaded waits for its snapshot (the effect above).
-  const rebasing = rebaseRef.current;
+  const rebasing = snapOfRef.current !== opened;
   // Changed since it was opened or saved.
   const dirty = !rebasing && savedSnap != null && snapNow !== savedSnap;
   // Each change is a step for Undo; a drag is one step (where it's let go), not one per frame.

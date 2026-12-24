@@ -103,7 +103,7 @@ function Builder({ rbdId, imported, embedded = false, pane = null, onSaved, onMe
     rbdUnit, setRbdUnit, askUnit, setAskUnit, repairable, setRepairable, ccfGroups, setCcfGroups,
     diagramCosts, setDiagramCosts, policies, setPolicies, setProduction, mission, setMission,
     conditions, setConditions, tabKept, setTabKept, network, countedMeasures, costsField, setMode, setSafety,
-    idRef, newId, rebaseRef, changedOnOpenRef, liveRef, saveGraph, snapNow, saveGraphRef,
+    idRef, newId, opened, changedOnOpenRef, liveRef, saveGraph, snapNow, saveGraphRef,
     loadGraph, applyGraph, restoreGraph, applyDesign,
   } = useDiagramState({ startsNew, startsNetwork: startsNew && !embedded && choiceAsk("kind", ["network"]) === "network",
     fitWhenMeasured, setAutosaveHeld });
@@ -137,7 +137,7 @@ function Builder({ rbdId, imported, embedded = false, pane = null, onSaved, onMe
   const calcData = useMemo(() => calcDataById(nodes, calcNodes), [nodes, calcNodes]);
   const idle = useMemo(() => idleEnds({ nodes, edges, network: mission.network }), [nodes, edges, mission.network]);
   const { history, savedSnap, setSavedSnap, rebasing, dirty, dirtySinceStep, stepHistory, undo, redo } = useDiagramHistory({
-    nodes, saveGraph, snapNow, saveGraphRef, rebaseRef, changedOnOpenRef, restoreGraph, setConnectHint,
+    nodes, saveGraph, snapNow, saveGraphRef, opened, changedOnOpenRef, restoreGraph, setConnectHint,
   });
   // An unsaved diagram's canvas, for the page to keep over a reload (views/RbdBuilder.jsx).
   useEffect(() => {
