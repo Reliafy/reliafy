@@ -189,6 +189,12 @@ PARTS = Kind(
         Field("reorder_point", "Reorder point", "Order more at this many.", "number",
               aliases=("reorder point", "reorder level", "minimum stock", "min stock"),
               hints=("minlevel", "minimum", "min", "min level", "minimum quantity", "rop")),
+        Field("keep_up_to", "Keep up to", "When ordering more, order enough to have this many. 0 is read as not set.",
+              "number", aliases=("keep up to", "maximum stock", "max stock"),
+              hints=("maxlevel", "maximum", "max", "max level", "maximum stock level", "maximum quantity",
+                     "order up to")),
+        Field("shelf", "Shelf", "Where in the store it is: a rack, a bin.",
+              aliases=("shelf", "bin", "bin location", "storage bin"), hints=("binnum", "bin number", "rack", "aisle")),
         Field("critical", "Critical", "Whether it's a critical spare. With the position it's for, it goes on that "
               "position's parts list as one.", "choice", aliases=("critical", "critical spare", "critical?"),
               hints=("criticality", "abc indicator", "abc", "insurance spare", "critical part"),
@@ -200,6 +206,7 @@ PARTS = Kind(
     ), needs=("part_number", "external_id"), needs_text="There's no column with the part's number.",
     counts=(("parts_created", "part", "parts"), ("stores_created", "store", "stores"),
             ("stocked", "stock quantity", "stock quantities"), ("reorder_points", "reorder point", "reorder points"),
+            ("levels", "shelf or level", "shelves and levels"),
             ("listed", "parts list entry", "parts list entries"), ("ids_added", "ID to what was here",
                                                                    "IDs to what was here")))
 

@@ -74,7 +74,8 @@ SCREENS: dict[str, Callable[[Any, dict], Any]] = {}
 
 class Held(Invalid):
     """A rule covers this change: nothing was written (HTTP 409). ``answer`` is what every way in gives:
-    ``{kind, rules: [{id, title}], steps: [[who, in words]], who, facts, says, reason, now, waiting, send}``."""
+    ``{kind, rules: [{id, title}], steps: [[who, in words]], who, facts, says, cost_note, reason, now, waiting,
+    send}``."""
 
     status = 409
 
@@ -271,7 +272,7 @@ def _held(m, kind: str, context: dict, plan: dict) -> dict:
     steps = [[_words.step_text(a, a["name"]) for a in s["asks"]] for s in plan["steps"]]
     return {"kind": kind, "rules": [{"id": r["id"], "title": _words.rule_title(r, team.currency)} for r in plan["rules"]],
             "steps": steps, "who": _words.who_in_order(plan["steps"]), "facts": _words.facts_texts(plan["facts"], team.currency),
-            "says": (context.get("says") or [])[:20], "now": plan["after"], "send": SEND_ACTION}
+            "says": (context.get("says") or [])[:20], "cost_note": _words.cost_note(plan["facts"], team.currency), "now": plan["after"], "send": SEND_ACTION}
 
 
 def _what_it_is(trial) -> dict | None:

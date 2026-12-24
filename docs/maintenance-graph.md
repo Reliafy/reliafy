@@ -1703,6 +1703,53 @@ read lists them as `follow_ups`, each with the repair job raised for it
 - **Older repair jobs** have no such event, so nothing says which finding they
   were for: the finding is still offered.
 
+## Who does the work: people, priorities and rates
+
+The people on a job, who usually does a task or a package, how urgent each is, and
+what an hour of somebody's costs (`backend/maintenance/assigned.py`,
+`backend/maintenance/people.py`, Dec 2026). All of it is optional.
+
+| Event | Payload | Projects |
+|---|---|---|
+| `work_order.assigned` | id, people (`[{uid, name, group?}]`, the lead first, at most ten; `[]` nobody), on | `people` on the work order, and `assignee`, the lead's name |
+| `work_order.priority_set` | id, priority (`urgent`, `high`, `normal`, `low` or null), on | `priority` |
+| `task.usual_set`, `package.usual_set` | id, people, priority, on | `usual_people` and `priority` on the task or package |
+| `work_order.labour_by` | id, work_order_id, hours, who, uid, rate, rate_private, on, note | a `Labour` node, as `work_order.labour`, with `uid` and `rate_private` |
+
+- **A person is a member's account id, or a typed name.** The id and the name as it
+  was are both kept; the name shown is the one they have now. A typed name is never
+  matched to a member. An id that isn't in the team any more reads `left: true`.
+- **The lead can be a group**, one of those approval rules ask (`ApprovalGroup`):
+  `group` is then `group_<its id>`, and `uid` is null. Who's in it is read when it's
+  asked, so the job is in the My work of everyone in it now, until one of them takes
+  or starts it (`work_order.assigned` again, with them as the lead). A group that's
+  gone, or that nobody is in any more, reads `left: true`. The id is never written
+  as it stands: it would tie every job the group has to one asset's history when an
+  operator erases that ("Erasing part of a workspace").
+- **`assignee` still works.** It's the lead's name, so what read one typed name
+  before reads the same. A job with an `assignee` and no `people` (every one from
+  before) has that typed name as its lead. Setting `assignee` on a job with people
+  picked for it changes its lead, as `work_order.assigned`.
+- **One event a record**, also when several jobs are ticked or a leaver's are handed
+  over: an operator erasing one asset's history couldn't take an event that names
+  another asset's job too ("Erasing part of a workspace").
+- **A job raised takes what its task or package says then**: `work_order.assigned`
+  and `work_order.priority_set` follow its opening, only where something is set. A
+  package's job takes the package's own, never its tasks'. A later change reaches
+  open jobs only when asked, and only those not started (`job_lines.py`).
+- **Rates aren't in the log or the graph.** Both are read by everyone in the
+  workspace, and by its exports and webhooks. A member's usual hourly rate is in
+  `maintenance_rates`, by the day it starts, and what each line of their hours cost
+  in `maintenance_line_rates`. The event says only `rate_private: true`, with `rate`
+  null. `with_rates` fills them in for whoever runs the workspace; for anyone else,
+  and where nobody is asking (an export's job, a webhook, the daily run), the line
+  has no rate and `totals.private_rates` counts the lines left out. Reading a
+  `Labour` node's rate anywhere else misses these lines: go through `with_rates`.
+  The one thing matched on them whoever asks is an approval rule that starts at a
+  cost (`approvals/facts.py`, `judged_cost`): it goes by the full cost, and that
+  figure is compared and dropped. A request's `facts` keep the cost without them,
+  and `cost_from`, the amounts its rules start at.
+
 ## Work order numbers
 
 A work order's number comes from the event log's counter
@@ -1735,6 +1782,42 @@ numbers from the workspace's counter too.
   item's age then; other tasks on RePyability's due dates), and a
   fixed-interval task renews the item. Reads only; nothing is stored. The
   class forecast's spares and its headline failures come from the same runs.
+
+## Stores: moves, shelves, parts on order, and what the work needs
+
+- **A store** is any location parts are kept at: one with stock, a reorder
+  point, a level or a shelf, one a place draws on, or one an order is coming to
+  (`stock_places.StoreFinder`). It's worked out, never marked.
+- **Moving stock** is one event, `stock.moved {id, part_id, from_id, to_id,
+  quantity, on, out_reason, in_reason}`: two would leave parts nowhere if the
+  second were lost. Both stores' moves carry `moved`, and the use over a year
+  leaves them out. The projector does nothing when the first store no longer
+  holds that many (two servers, one part), and the service then says so.
+- **`stock.kept {part_id, location_id, changes: {shelf?, keep_up_to?}}`** sits
+  on the stock node beside the reorder point.
+- **Which store a job draws on:** `work_order.store_set` on the job, else the
+  only store, else `(:Location)-[:DRAWS_ON]->(:Location)` (`location.store_set`)
+  on the nearest place at or above the work, else none.
+- **Parts on order:** `(:PartOrder)-[:ORDER_OF]->(:Part)` and
+  `-[:COMES_TO]->(:Location)`; not `OF` and `AT`, which readers of a part's
+  stock follow. `part_order.placed`, `.changed`, `.received`,
+  `.receipt_undone`, `.cancelled`. Receiving is one event that adds to the
+  stock and to the order. It carries `n`, which of the order's receipts it is,
+  and the projector takes only the next one: two people booking the same
+  delivery book it once. An order's status and whether it's late are worked
+  out when it's read. A price paid stays on its receipt; the part's
+  `unit_cost` changes only by a `part.updated` somebody asked for.
+- **What's needed** (`backend/maintenance/part_needs.py`) is never stored, so
+  nothing stays reserved by a job that was cancelled. Open jobs' parts come
+  from the needs copied when they were raised, or the job's own
+  `planned_parts` (`work_order.part_planned`), less what's recorded on them;
+  coming visits' from `plan_year.py`, so their dates are the plan's. Needs are
+  met in date order from what's on hand and what's due by that date. With 2,000
+  positions and 1,000 tasks that name parts, the first answer takes about 1 to 2
+  seconds, nearly all of it the plan's year, which is kept until the graph
+  changes; reads hold no lock.
+- The spares for the year and a critical spare's `min_on_hand` keep their own
+  meaning: neither counts what's needed or on order.
 
 ## A task's cost each time
 

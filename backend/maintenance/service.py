@@ -91,7 +91,7 @@ from backend.maintenance import restart_links as _restart_links
 from backend.maintenance import restart_visits as _restart_visits
 from backend.maintenance import task_season as _task_season
 from backend.maintenance import decision_timing as _decision_timing
-from backend.maintenance import job_lines as _job_lines, report_plan as _report_plan, task_impact as _task_impact
+from backend.maintenance import assigned as _assigned, job_lines as _job_lines, report_plan as _report_plan, task_impact as _task_impact
 from backend.maintenance import support_fit as _support_fit
 from backend.maintenance import visit_costs as _visit_costs
 from backend.maintenance import shutdowns as _shutdowns
@@ -102,7 +102,8 @@ from backend.maintenance import working_days as _working_days
 from backend.maintenance import service_return as _service_return
 from backend.maintenance import first_dates as _first_dates
 from backend.maintenance import job_needs as _job_needs
-from backend.maintenance import part_returns as _part_returns
+from backend.maintenance import part_needs as _part_needs, part_orders as _part_orders
+from backend.maintenance import part_returns as _part_returns, stock_places as _stock_places
 from backend.maintenance import follow_ups as _follow_ups
 from backend.maintenance import checklist_answers as _checklist_answers
 from backend.maintenance import stops as _stops
@@ -283,8 +284,9 @@ class Maintenance(PositionOps, ItemOps, FailureModeOps, RcmOps, RcmTaskOps, Task
                   _working_days.WorkingDaysOps, _service_return.ServiceReturnOps, _first_dates.FirstDatesOps,
                   _job_needs.JobNeedsOps, _part_returns.PartReturnOps, _follow_ups.FollowUpOps,
                   _checklist_answers.ChecklistAnswerOps, _stops.StopOps,
+                  _stock_places.StockPlaceOps, _part_orders.PartOrderOps, _part_needs.PartNeedOps,
                   _workspace_settings.WorkspaceSettingsOps, ImportProfileOps, _decision_timing.DecisionTimingOps,
-                  _job_lines.JobLineOps, _task_impact.TaskImpactOps, _report_plan.ReportPlanOps,
+                  _job_lines.JobLineOps, _assigned.AssignedOps, _task_impact.TaskImpactOps, _report_plan.ReportPlanOps,
                   PlanDraftOps, PlanOps, CalendarOps, ApprovalOps):
     """One organisation's maintenance graph, acted on by one person."""
 

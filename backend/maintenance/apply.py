@@ -28,7 +28,7 @@ import re
 from datetime import datetime, timedelta, timezone
 from typing import Any
 
-from backend.maintenance import plan_tables
+from backend.maintenance import calendar_tables, plan_tables, store_tables
 from backend.maintenance.write_classes import SCREEN_AREA
 
 MAX_OPS = 200
@@ -55,8 +55,8 @@ EXCLUDED = {
     "positions.adopt_placements", "attachments.photo_link",
     "failure_modes.split_standard", "signals.add_snapshot", "signals.add_band", "signals.add_level", "signals.update_band",
     "signals.storage_cap", "products.build", "models.link", "positions.add_many", "visits.spread",
-    "fitments.fit_empty", "approvals.send", "approvals.answer", "approvals.withdraw",
-    *plan_tables.NOT_IN_A_BATCH,
+    "fitments.fit_empty", "approvals.send", "approvals.answer", "approvals.withdraw", "people.set_rate",
+    *plan_tables.NOT_IN_A_BATCH, *calendar_tables.NOT_IN_A_BATCH,
 }
 
 #: Delete-type actions: the argument naming what goes, for the confirm check.
@@ -75,7 +75,7 @@ DELETES = {
     "attachments.remove_photo": "photo_id", "attachments.unlink_photo": "photo_id",
     "attachments.remove_document": "document_id", "attachments.clear_coords": "target_id",
     "packages.retire": "package_id", "signals.retire_channel": "channel_id", "signals.remove_band": "point_id",
-    "products.clear": "product_id", "stops.remove": "stop_id",
+    "products.clear": "product_id", "stops.remove": "stop_id", **store_tables.DELETES,
 }
 
 #: Creates, and the delete that undoes each: (action, the argument it takes).
@@ -96,6 +96,7 @@ CREATES = {
     "manufacturers.create": ("manufacturers.retire", "manufacturer_id"),
     "attachments.add_document": ("attachments.remove_document", "document_id"),
     "packages.create": ("packages.retire", "package_id"), "stops.add": ("stops.remove", "stop_id"),
+    **store_tables.CREATES,
 }
 
 #: Retires and the restore that undoes each (and back).
@@ -191,6 +192,7 @@ MOVES = {
     "items.out_of_service": lambda a, r: _service_undo("items", "item_id", a, r),
     "positions.in_service": lambda a, r: _service_undo("positions", "position_id", a, r),
     "items.in_service": lambda a, r: _service_undo("items", "item_id", a, r),
+    **store_tables.MOVES,
 }
 
 #: The arranging actions the app's RCM tab sends as one batch per drop (``POST
@@ -216,7 +218,7 @@ ARRANGE = {
 _UPDATE_WORDS = ("update", "set_", "assign", "decide", "move", "link", "correct", "check", "status", "place",
                  "reorder", "stock", "labour", "part_used", "cost", "accept", "reject", "apply_", "exclude_",
                  "add_to_position", "add_component", "fit", "remove", "close", "generate", "record", "photo",
-                 "coordinates", "restore", "reconnect", "unlink_cause", "link_cause", "add_past")
+                 "coordinates", "restore", "reconnect", "receive", "receipt", "plan_part", "unlink_cause", "link_cause", "add_past")
 
 
 class BatchRefused(ValueError):
@@ -387,6 +389,8 @@ def _names_of(m, node: dict) -> list[str]:
             out.append(f"{src[0]['name']} > {dst[0]['name']}")
     elif label == "Stock":
         pass
+    elif label == "PartOrder":
+        out += [node.get("reference") or "", m.s.out(m.org, node["id"], "ORDER_OF")[0]["part_number"]]
     return [x for x in out if x]
 
 

@@ -205,6 +205,32 @@ def test_a_repair_job_raised_from_a_finding_is_an_opened_event(db, m, receiver):
     assert receiver.sent[0]["json"]["data"]["work_order"]["number"] == made["number"]
 
 
+def test_parts_ordered_and_received(db, m, receiver):
+    store = m.create_location("Main store")["id"]
+    part = m.create_part("S-100", "Mechanical seal", manufacturer="Acme")["id"]
+    id = hook(db, m)["_id"]
+    order = m.place_part_order(part, store, 4, supplier="Bearing Supplies", reference="PO 881", expected="2026-05-01")["id"]
+    m.update_part_order(order, quantity=5)
+    m.receive_part_order(order, 2, unit_cost=130, note="Box damaged")
+    receipt = m.s.log.since(0)[-1]["payload"]
+    m.s.apply(ORG, "part_order.received", receipt, "somebody else")  # the same delivery, at the same moment
+    m.undo_part_receipt(order)
+    m.cancel_part_order(order, "None left")
+    webhook_runner.run(db, m.s, ORG)
+    kinds = [s["json"]["type"].removeprefix("part_order.") for s in receiver.sent]
+    assert [k for i, k in enumerate(kinds) if not i or kinds[i - 1] != k] == [
+        "placed", "changed", "received", "changed", "cancelled"]
+    got = [s["json"] for s in receiver.sent if s["json"]["type"] == "part_order.received"]
+    assert len({e["id"] for e in got}) == 1  # one id, so a receiver drops the repeat
+    assert got[0]["data"]["receipt"] == {"quantity": 2, "on": m.today(), "unit_cost": 130, "note": "Box damaged"}
+    said = receiver.sent[0]["json"]["data"]["part_order"]
+    assert said["part"] == {"id": part, "part_number": "S-100", "name": "Mechanical seal", "unit": "each",
+                            "manufacturer": "Acme"}
+    assert (said["supplier"], said["reference"], said["store"]["name"], said["url"]) == (
+        "Bearing Supplies", "PO 881", "Main store", "https://app.example/maintenance/stores?tab=orders")
+    assert state(db, id)["cursor"] == webhook_runner.position(m.s)
+
+
 def test_an_alarm_is_the_work_order_and_the_alarm(db, m, receiver):
     pump = m.create_position("Pump")["id"]
     point = m.add_point(pump, "Vibration", kind="condition", unit="mm/s", alarm_above=7.1)["id"]

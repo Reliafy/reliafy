@@ -13,7 +13,7 @@ import { appRoutes, hasParam } from "../smoke/routes.js";
 
 const ALL = { maintenance: true, tree: true, work_orders: true, agent: true, risk: true };
 const PREVIEW = { ...ALL, preview: true };
-const EVERYTHING = { ...PREVIEW, approvals: true };
+const EVERYTHING = { ...PREVIEW, approvals: true, my_work: true };
 const ids = (entries) => entries.map((e) => e.id);
 // Every page the menu links to, at every level (a group has no page of its own).
 const everyLink = (entries) => flatEntries(entries).flatMap((e) => [e.to, ...(e.children || []).map((c) => c.to)]);
@@ -64,7 +64,7 @@ test("every page in the app is in the menu or opened from a page that is", () =>
 test("Approvals is under Maintenance only where a team uses them, with a count of what waits", () => {
   assert.ok(!kids(liveEntries(ALL), "maintenance").includes("Approvals"));
   const live = liveEntries({ ...ALL, approvals: true });
-  assert.deepEqual(kids(live, "maintenance"), ["Orders", "Calendar", "Packages", "Plans", "Approvals", "RCM studies"]);
+  assert.deepEqual(kids(live, "maintenance"), ["Orders", "Calendar", "Packages", "Plans", "Stores", "Approvals", "RCM studies"]);
   assert.equal(find(live, "maintenance").children.find((c) => c.label === "Approvals").count, "waiting");
 });
 
@@ -103,7 +103,7 @@ test("Modelling and Decisions are groups: their entries, each with its children"
   // Assets is one entry with no children; Maintenance opens on Orders and lists it,
   // then Packages and the RCM studies.
   assert.deepEqual(kids(live, "assets"), []);
-  assert.deepEqual(kids(live, "maintenance"), ["Orders", "Calendar", "Packages", "Plans", "RCM studies"]);
+  assert.deepEqual(kids(live, "maintenance"), ["Orders", "Calendar", "Packages", "Plans", "Stores", "RCM studies"]);
   // Three levels at most: a group's entries have children, never entries.
   for (const e of live) for (const x of e.entries || []) assert.equal(x.entries, undefined, x.id);
 });
@@ -174,7 +174,7 @@ test("without Reliafy Maintenance: no Assets, and Maintenance opens on RCM studi
   // Reliafy Maintenance with work management off: it opens on Packages, listed first.
   const noOrders = liveEntries({ maintenance: true }).find((e) => e.id === "maintenance");
   assert.equal(noOrders.to, "/maintenance/packages");
-  assert.deepEqual(noOrders.children.map((c) => c.label), ["Packages", "Plans", "RCM studies"]);
+  assert.deepEqual(noOrders.children.map((c) => c.label), ["Packages", "Plans", "Stores", "RCM studies"]);
 });
 
 test("work management turned off: no Orders, and Maintenance opens on Packages", () => {
@@ -184,12 +184,19 @@ test("work management turned off: no Orders, and Maintenance opens on Packages",
   assert.equal(m.to, "/maintenance/packages");
   // Packages is where it opens and stays listed first: the full menu's entry only opens its list, so
   // without the line Packages could be reached only by its address (PLN-RET-01). No Orders anywhere.
-  assert.deepEqual(kids(live, "maintenance"), ["Packages", "Plans", "RCM studies"]);
+  assert.deepEqual(kids(live, "maintenance"), ["Packages", "Plans", "Stores", "RCM studies"]);
   assert.ok(!everyLink(live).includes("/maintenance/work-orders"));
   // A technician's menu opens Maintenance on Packages too.
   assert.equal(buildMenu({ roles: ["technician"], has: off }).main[2].to, "/maintenance/packages");
   // Turned back on, Orders is back.
-  assert.deepEqual(kids(liveEntries(ALL), "maintenance"), ["Orders", "Calendar", "Packages", "Plans", "RCM studies"]);
+  assert.deepEqual(kids(liveEntries(ALL), "maintenance"), ["Orders", "Calendar", "Packages", "Plans", "Stores", "RCM studies"]);
+});
+
+test("My work is in a team's menu, under Orders", () => {
+  assert.deepEqual(kids(liveEntries({ ...ALL, my_work: true }), "maintenance"), ["Orders", "My work", "Calendar", "Packages", "Plans", "Stores", "RCM studies"]);
+  const [, mine] = find(liveEntries({ ...ALL, my_work: true }), "maintenance").children;
+  assert.equal(mine.to, "/maintenance/my-work");
+  assert.ok(PAGES.has(mine.to));
 });
 
 test("Risk shows where the workspace uses it", () => {
@@ -323,6 +330,7 @@ test("a page lights its place in the menu at every level", () => {
   assert.deepEqual(at("/maintenance/calendar"), ["maintenance", null, "Calendar"]);
   assert.deepEqual(at("/maintenance/plans/p1"), ["maintenance", null, "Plans"]);
   assert.deepEqual(at("/maintenance/plans/drafts/d1"), ["maintenance", null, "Plans"]);
+  assert.deepEqual(at("/maintenance/stores"), ["maintenance", null, "Stores"]);
   assert.deepEqual(at("/reports"), ["reports", null, null]);
   assert.deepEqual(at("/settings"), [null, null, null]);
   // A prefix of a word isn't a match.
@@ -593,8 +601,8 @@ test("not-yet-built entries show only where the menu preview is on", () => {
   assert.deepEqual(kids(plain, "data"), []);
   // The library moved under Models, then to Libraries, for everyone: Data has no preview entries now.
   assert.deepEqual(kids(preview, "data"), []);
-  assert.deepEqual(kids(plain, "maintenance"), ["Orders", "Calendar", "Packages", "Plans", "RCM studies"]);
-  assert.deepEqual(kids(preview, "maintenance"), ["Orders", "Calendar", "Packages", "Plans", "RCM studies", "Requests"]);
+  assert.deepEqual(kids(plain, "maintenance"), ["Orders", "Calendar", "Packages", "Plans", "Stores", "RCM studies"]);
+  assert.deepEqual(kids(preview, "maintenance"), ["Orders", "Calendar", "Packages", "Plans", "Stores", "RCM studies", "Requests"]);
   assert.deepEqual(kids(preview, "systems"), ["RBDs", "Fault trees", "Simulation runs"]);
   assert.deepEqual(kids(preview, "assets"), []);
 });

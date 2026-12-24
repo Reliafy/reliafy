@@ -139,7 +139,7 @@ PROJECTORS = {
 
 #: Records of what happened, not of the plan: never part of a starting point.
 _HAPPENED = {"Reading", "Action", "Fitment", "Placement", "Stock", "LoggedEvent", "SyncOp", "PlanDraft", "Labour",
-             "PartUse", "Cost", "DesignApply", "Import"}
+             "PartUse", "Cost", "PartOrder", "DesignApply", "Import"}
 #: Fields that move as work is done or one visit is put off, and those kept beside another that says it
 #: (``plan``, where the plan's dates began, beside ``counts_from``), by the label they're on ("": on any).
 _MOVES = {
@@ -150,7 +150,7 @@ _MOVES = {
     "": {"out_of_service", "service_history", "note_history", "draft_id", "apply_id"},
 }
 #: A work order is worked on all the time: only what an edit of it sets counts.
-_WORK_ORDER = ("title", "due", "planned_for", "assignee", "trade", "type", "instructions", "notes")
+_WORK_ORDER = ("title", "due", "planned_for", "assignee", "people", "priority", "trade", "type", "instructions", "notes")
 
 
 def _fingerprint(value) -> str:
@@ -431,6 +431,7 @@ class PlanDraftOps:
         copy = type(self)(_store.scratch_copy(store, self.org), self.org, self.actor, limited=self.limited,
                           time_zone=self.time_zone, as_of=self.as_of)
         copy.free_caps, copy.cmms, copy.signed_in_as = self.free_caps, self.cmms, self.signed_in_as
+        copy.people = self.people and self.people.for_a_copy()
         copy._checked = True  # the caller's own limits were checked on the way in
         # Readings from feeds aren't in the graph: the copy reads the real ones.
         for shared in ("series", "snapshots"):

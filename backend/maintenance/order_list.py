@@ -57,7 +57,7 @@ def _done(r: Reader, wanted: set[str]) -> dict[str, str]:
 
 
 def rows(m, tab: str = "open", location_id: str | None = None, kind: str | None = None,
-         q: str | None = None) -> list[list[Any]]:
+         q: str | None = None, person: str | None = None, priority: str | None = None) -> list[list[Any]]:
     """The list's rows in the page's order: open ones by due date (those with none last),
     done ones newest first."""
     if tab not in TABS:
@@ -71,7 +71,9 @@ def rows(m, tab: str = "open", location_id: str | None = None, kind: str | None 
     r, needle, statuses = Reader(m), (q or "").strip().lower(), TABS[tab]
     keys = [k for _, k in COLUMNS]
     kept: list[tuple[Any, str, list[Any]]] = []
-    for row in export_all.work_order_rows(r, lambda w: w["status"] in statuses, few=tab == "open"):
+    chosen = {w["id"] for w in m._narrowed(r.nodes("WorkOrder"), person, priority)} if person or priority else None
+    for row in export_all.work_order_rows(r, lambda w: w["status"] in statuses and (chosen is None or w["id"] in chosen),
+                                          few=tab == "open"):
         if (inside is not None and row["location_id"] not in inside) or (kind and _kind(row) != kind) \
                 or not _found(r, row, tab, needle):
             continue

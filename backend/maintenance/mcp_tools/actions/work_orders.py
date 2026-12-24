@@ -54,7 +54,9 @@ def maintenance_work_orders(
             "later for those it also did, say which are required by law and later for it)."))]
         = None,
         reason: str | None = None, horizon_days: int | None = None, hours: float | None = None,
-        who: str | None = None, rate: float | None = None, part: str | None = None,
+        who: str | None = None, uid: Annotated[str | None, Field(description=(
+            "labour: a member of the team, instead of who ('me'; people_data.team)."))] = None,
+        rate: float | None = None, part: str | None = None,
         quantity: float | None = None, unit_cost: float | None = None, part_number: str | None = None,
         part_id: str | None = None, from_location_id: str | None = None, description: str | None = None,
         amount: float | None = None, entry_id: str | None = None,
@@ -104,7 +106,7 @@ def maintenance_work_orders(
             return run(m.raise_package_visit, package_id)
         return run(m.generate, max(0, min(_d(horizon_days, 30), 366)), location_id)
     if action == "labour":
-        return run(m.log_labour, work_order_id, hours, who or "", rate, on, note or "")
+        return run(m.log_labour, work_order_id, hours, who or "", rate, on, note or "", uid)
     if action == "part_used":
         return run(m.add_part_used, work_order_id, part, _d(quantity, 1), unit_cost, part_number or "",
                    note or "", part_id, from_location_id)

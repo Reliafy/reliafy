@@ -21,6 +21,9 @@ test("the last work order that did a task says when, and what the whole of it ca
   assert.match(lastWorkCost({ ...work, tasks: 1, hours: null }), /^It cost \S*200\.$/);
   assert.equal(lastWorkCost({ ...work, tasks: 1, hours: 1.25, cost: null }), "It took 1.3 h.");
   assert.equal(lastWorkCost({ ...work, hours: null, cost: null }), "");
+  // Hours at a rate this person isn't shown.
+  assert.match(lastWorkCost({ ...work, private_rates: 1 }), /cost \S*200 for its 2 tasks, without its hours at a private rate\.$/);
+  assert.equal(lastWorkCost({ ...work, tasks: 1, hours: 1, cost: null, private_rates: 1 }), "It took 1 h.");
 });
 
 test("only a calendar task takes a start date", () => {

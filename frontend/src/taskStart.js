@@ -23,11 +23,12 @@ export function dueText(task, { plan = false } = {}) {
 // a problem.". Not "last done": that date moves when the item is replaced.
 export const lastWorkDone = (work) => `did it on ${dayText(work.on)}${work.problem ? " and found a problem" : ""}.`;
 
-// What it came to, the whole work order's: "The visit took 2 h and cost $200 for its 2 tasks.", or "".
+// What it came to, the whole work order's: "The visit took 2 h and cost $200 for its 2 tasks.", or "". Hours at
+// a rate this person isn't shown (the server's private_rates) aren't in the cost, and it says so.
 export function lastWorkCost(work) {
   const came = [work.hours ? `took ${formatDecimals(work.hours, { max: 1 })} h` : "", work.cost != null ? `cost ${money(work.cost)}` : ""].filter(Boolean);
   if (!came.length) return "";
-  return `${work.tasks > 1 ? "The visit" : "It"} ${came.join(" and ")}${work.tasks > 1 ? ` for its ${work.tasks} tasks` : ""}.`;
+  return `${work.tasks > 1 ? "The visit" : "It"} ${came.join(" and ")}${work.tasks > 1 ? ` for its ${work.tasks} tasks` : ""}${work.cost != null && work.private_rates ? ", without its hours at a private rate" : ""}.`;
 }
 
 // Whether a task takes a start date: one by the calendar (a task by use falls due on its counter).

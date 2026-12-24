@@ -507,8 +507,8 @@ _MAINTENANCE_AREAS = frozenset({
     "approvals", "captures", "classes", "conditions", "coordinates", "design-applies", "documents", "export",
     "failure-modes", "failure-reports", "first-dates", "fitments", "follow-design", "functional-failures",
     "functions", "graph", "groups", "hierarchy", "import", "interfaces", "item-classes",
-    "items", "locations", "manufacturers", "packages", "parts", "photo-links", "photos", "plan",
-    "plan-drafts", "plans", "points", "position-models", "position-parts", "positions", "products", "proposals",
+    "items", "locations", "manufacturers", "packages", "part-orders", "parts", "photo-links", "photos",
+    "plan", "plan-drafts", "plans", "points", "position-models", "position-parts", "positions", "products", "proposals",
     "rbd-ages-now", "rbd-tree-plan", "rcm", "readings", "restarts", "schedule", "settings", "setup",
     "signals", "standards", "stock-counts", "stops", "tasks", "trade-rates", "visits", "webhooks",
     "work-entries", "work-orders", "working-days",
@@ -516,7 +516,7 @@ _MAINTENANCE_AREAS = frozenset({
 # A last path segment that says what a maintenance write does (in place of the
 # method's create/update/delete): /positions/{id}/retire -> maintenance_positions_retire.
 _MAINTENANCE_ACTIONS = frozenset({
-    "retire", "restore", "delete", "undelete", "remove", "move", "merge", "import",
+    "retire", "restore", "delete", "undelete", "remove", "move", "merge", "import", "receive",
     "undo", "void", "close", "cancel", "correct", "assign", "link", "unlink",
 })
 _VERBS = {"POST": "create", "PUT": "update", "PATCH": "update", "DELETE": "delete"}

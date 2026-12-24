@@ -49,8 +49,8 @@ NEAR = frozenset(f"{area}.{name}" for area, names in {
     "fitment": "added corrected reinstated voided found_failed", "item": "created fitted removed",
     "position": "created", "failure_report": "filed", "failure_mode": "added analysed",
     "task": "added updated retired restored credited done_for done_before_fit overdue_carried rescheduled "
-            "resources_set counts_from_set rule_set season_set notice_set non_working_set",
-    "package": "created updated paused resumed retired restored task_added task_removed overlap_set",
+            "resources_set counts_from_set rule_set season_set notice_set non_working_set usual_set",
+    "package": "created updated paused resumed retired restored task_added task_removed overlap_set usual_set",
 }.items() for name in names.split())
 #: Of those, what can change how much something was used in the past, which reaches every item that was ever there.
 USE = frozenset(t for t in NEAR if t.split(".")[0] in ("reading", "meter", "fitment", "item", "action")) - {"item.created"}
@@ -63,8 +63,10 @@ NO_DATE = frozenset(f"{area}.{name}" for area, names in {
     "capture": "created expired kept media_added status", "note": "appended",
     "document": "added removed restored updated uploaded", "photo": "added linked removed unlinked updated",
     "plan": "created issued retired updated", "plan_draft": "edited opened previewed returned sent withdrawn",
-    "work_order": "cost entry_removed labour needs_copied part_issued part_returned part_used",
-    "stock": "adjusted counted reorder_set", "part_levels": "set", "consumable": "used",
+    "work_order": "cost entry_removed labour labour_by line_answered needs_copied part_issued part_planned part_returned "
+                  "part_used store_set",
+    "stock": "adjusted counted kept moved reorder_set", "location": "store_set",
+    "part_order": "cancelled changed placed receipt_undone received", "part_levels": "set", "consumable": "used",
     "manufacturer": "created linked merged restored retired updated", "trade": "rate_set hours_set",
     "task": "checklist_answers_set cost_set visit_cost_set", "package": "visit_cost_set", "import_profile": "removed saved",
     # What was found and why: a reading an answer gives is an event of its own.
@@ -78,7 +80,7 @@ NO_DATE = frozenset(f"{area}.{name}" for area, names in {
     "standard": "added notes_set removed restored updated", "proposal": "decided made",
     "class": "costs_set downtime_set", "coordinates": "cleared set", "external_id": "set",
     "position_part": "listed removed updated", "parts": "interchangeable not_interchangeable",
-}.items() for name in names.split()) | {"work_order.line_answered"}
+}.items() for name in names.split()) | {"work_order.assigned", "work_order.priority_set"}  # read from the job itself
 #: What the year is worked out afresh for: it can reach any asset, or happens too seldom to be worth telling what it
 #: reaches. A type goes in NEAR or NO_DATE only once a test shows the kept year still equals a fresh one.
 AFRESH = frozenset(f"{area}.{name}" for area, names in {

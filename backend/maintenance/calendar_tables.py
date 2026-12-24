@@ -20,3 +20,5 @@ TRADE_HOURS: dict[str, tuple[str, str, str]] = {
 }
 #: Not in the maintenance tool's listing (its action list is full): guide topic run names them.
 GUIDE_ONLY = frozenset({*(f"calendar.{name}" for name in CALENDAR), *(f"trade_hours.{name}" for name in TRADE_HOURS)})
+#: The calendar only reads: nothing in it is a change for a batch.
+NOT_IN_A_BATCH = frozenset(f"calendar.{name}" for name in CALENDAR)

@@ -1,0 +1,15 @@
+/* Maintenance › Stores: words in a cell wrap to a readable width, on a table that scrolls sideways. */
+.store-part { min-width: 11rem; }
+.store-name { min-width: 7rem; }
+.store-works { min-width: 16rem; }
+.store-work-list { list-style: none; margin: 0; padding: 0; }
+.store-work-list li + li { margin-top: var(--space-1); }
+
+/* On a phone a row is a line of words: a nought says nothing there, a figure's own line runs on after it, and
+   the work a part is for goes under the rest. */
+@media (max-width: 720px) {
+  .store-list > .table > tbody > tr > td.store-zero { display: none; }
+  .store-list .cell-range { display: inline; margin-left: var(--space-1); }
+  .store-list > .table > tbody > tr > td.store-works { display: block; }
+  .list-rows.store-list > .table > tbody > tr > td.store-works:not(:empty)::before { content: none; }
+}

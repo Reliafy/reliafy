@@ -7,10 +7,12 @@ export const startMaintenanceExport = (format) => postJson("/api/maintenance/exp
 export const downloadMaintenanceExport = (format) => downloadFile(`/api/maintenance/export/${format}`, `Maintenance.${format}`);
 
 // The Orders page's list with its filters: tab "open" or "done".
-export function downloadWorkOrders({ tab, locationId, kind, query, format = "xlsx" } = {}) {
+export function downloadWorkOrders({ tab, locationId, kind, query, person, priority, format = "xlsx" } = {}) {
   const q = new URLSearchParams({ status: tab, format });
   if (locationId) q.set("location_id", locationId);
   if (kind) q.set("kind", kind);
   if (query && query.trim()) q.set("q", query.trim());
+  if (person) q.set("person", person);
+  if (priority) q.set("priority", priority);
   return downloadFile(`/api/maintenance/work-orders/export?${q}`, `Work orders.${format}`);
 }

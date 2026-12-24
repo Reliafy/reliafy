@@ -6,7 +6,8 @@ is a spare for, and whether it's a critical one: it goes on that position's part
 
 A part is found again by its ID in the other system, else by its part number and maker. What's here
 already is left as it is: a part's details, and the stock of a part in a store that has a record of
-it (a stock count is how a quantity is put right).
+it (a stock count is how a quantity is put right). A shelf, or a number to keep up to, that nobody has
+given here is taken from the sheet.
 """
 
 from __future__ import annotations
@@ -24,6 +25,7 @@ from backend.maintenance.imports.rehearsal import Rehearsal
 from backend.maintenance.imports.rows import Row as Cells
 from backend.maintenance.imports.rows import Sheet
 from backend.maintenance.projectors.records import stock_id
+from backend.maintenance.stock_places import MAX_SHELF
 
 _SAME = ("name", "manufacturer", "unit", "cost")  # what the rows of one part agree on
 
@@ -41,6 +43,8 @@ class Part:
     store: str
     on_hand: float | None
     reorder_point: float | None
+    shelf: str
+    keep_up_to: float | None
     critical: bool
     position: str
 
@@ -84,7 +88,8 @@ def _part(row: Cells) -> Part:
                 "There's a quantity but no store: say where it's kept, or don't read the quantity.")
     return Part(row.n, ext, number, row.text("name", "description") or number,
                 row.text("manufacturer", "manufacturer", 120), row.text("unit", "unit", 20), row.number("cost", "unit cost"),
-                currency, store, on_hand, reorder, row.choice("critical") == "yes", row.raw("position"))
+                currency, store, on_hand, reorder, row.text("shelf", "shelf", MAX_SHELF),
+                row.number("keep_up_to", "number to keep up to") or None, row.choice("critical") == "yes", row.raw("position"))
 
 
 def _check_together(rows: list[Part], sheet: Sheet) -> None:
@@ -137,7 +142,7 @@ class _Run:
         self.currencies = {p["currency"] for p in here if p.get("currency")}
         self.stores = _Stores(r)
         self.report = {"rows": 0, "new": 0, "already_there": 0, "parts_created": 0, "stores_created": 0, "stocked": 0,
-                       "reorder_points": 0, "listed": 0, "ids_added": 0}
+                       "reorder_points": 0, "levels": 0, "listed": 0, "ids_added": 0}
 
     def go(self, rows: list[Part]) -> dict:
         self.report["rows"] = len(rows)
@@ -158,7 +163,7 @@ class _Run:
                 self._forget(p)
                 continue
             did = any(self.report[k] != before[k] for k in ("parts_created", "stores_created", "stocked", "reorder_points",
-                                                            "listed"))
+                                                            "levels", "listed"))
             self.report["new" if did else "already_there"] += 1
         refuse(self.said)
         return self.report
@@ -218,7 +223,7 @@ class _Run:
             self.notes.add(p.n, "", "The part is here with another unit cost, left as it is: change it on the part's page.")
 
     def _stock(self, p: Part, pid: str) -> None:
-        if p.on_hand is None and p.reorder_point is None:
+        if p.on_hand is None and p.reorder_point is None and not p.shelf and p.keep_up_to is None:
             return
         lid, made = self.stores.find(p.store)
         self.report["stores_created"] += made
@@ -227,6 +232,7 @@ class _Run:
             if p.on_hand is not None and p.on_hand != held["quantity"]:
                 self.notes.add(p.n, "", "That store's stock of the part is here already with another quantity, left as it "
                                         "is: record a stock count to correct it.")
+            self._levels(p, pid, lid, held)
             return
         if p.on_hand:
             self.r.adjust_stock(pid, lid, p.on_hand, reason="On hand when brought in from another system")
@@ -234,6 +240,19 @@ class _Run:
         if p.reorder_point is not None:
             self.r.set_reorder_point(pid, lid, p.reorder_point)
             self.report["reorder_points"] += 1
+        self._levels(p, pid, lid, {"reorder_point": p.reorder_point})
+
+    def _levels(self, p: Part, pid: str, lid: str, held: dict) -> None:
+        """The shelf and the number to keep up to, where nobody has said here."""
+        given: dict = {"shelf": p.shelf} if p.shelf and not held.get("shelf") else {}
+        if p.keep_up_to is not None and held.get("keep_up_to") is None:
+            if p.keep_up_to < (held.get("reorder_point") or 0):
+                self.notes.add(p.n, "", "The number to keep up to is less than the reorder point, so it's left out.")
+            else:
+                given["keep_up_to"] = p.keep_up_to
+        if given:
+            self.r.set_stock_levels(pid, lid, **given)
+            self.report["levels"] += 1
 
     def _list(self, p: Part, pid: str) -> None:
         self.places = self.places or Places(self.r)

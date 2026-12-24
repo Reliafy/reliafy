@@ -106,6 +106,7 @@ function Ask({ held, onCancel, onAnswer }) {
         <div><p className="field-label m-0">What changes</p><Says says={held.says} /></div>
       )}
       <p className="text-muted sm m-0">{held.rules.length > 1 ? "Your team's rules" : "Your team's rule"}: {held.rules.map((r) => r.title).join(" · ")}</p>
+      {held.cost_note && <p className="text-muted sm m-0">{held.cost_note}</p>}
       {!already && (
         <Field label="Reason" optional help="Shown to whoever approves it.">
           <TextArea autoFocus rows={2} maxLength={2000} value={reason} onChange={(e) => setReason(e.target.value)} />

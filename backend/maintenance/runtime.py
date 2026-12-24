@@ -21,6 +21,7 @@ from backend.maintenance import documents as documents_mod
 from backend.maintenance import photos as photos_mod
 from backend.maintenance import webhook_runner
 from backend.maintenance.access import access_of
+from backend.maintenance.people import People
 from backend.maintenance.service import PROJECTORS, Maintenance, NotFound
 from backend.maintenance.store import GraphStore, MongoEventLog, new_id
 
@@ -263,7 +264,7 @@ def maintenance_or_none(ctx, tree: bool = False, write: bool = False,
     nothing else, which that account may do too."""
     a = access_of(ctx)
     if a.all and not (tree and write and a.edit_tree and not a.edit):
-        return workspace_of(ctx.write_owner, ctx.uid, ctx.time_zone, a, keep_reports)
+        return workspace_of(ctx.write_owner, ctx.user, ctx.time_zone, a, keep_reports)
     if not (tree and a.tree):
         return None
     m = Maintenance(get_store(), ctx.write_owner, ctx.uid, time_zone=ctx.time_zone)
@@ -272,10 +273,13 @@ def maintenance_or_none(ctx, tree: bool = False, write: bool = False,
     return m
 
 
-def workspace_of(org: str, uid: str, time_zone: str | None, a, keep_reports: bool = False) -> Maintenance:
+def workspace_of(org: str, user: dict, time_zone: str | None, a, keep_reports: bool = False,
+                 actor: str | None = None) -> Maintenance:
     """A workspace's Maintenance for someone who may open it (``a``: access.access_of), refusing
-    their changes when they may only read it. ``keep_reports``: as in :func:`maintenance_or_none`."""
-    m = Maintenance(get_store(), org, uid, time_zone=time_zone)
+    their changes when they may only read it. ``keep_reports``: as in :func:`maintenance_or_none`.
+    ``actor``: who its changes are by, when that's not ``user``."""
+    m = Maintenance(get_store(), org, actor or user["uid"], time_zone=time_zone)
+    m.people = People(get_db(), org, user)
     m.read_only = a.read_only(keep_reports)
     return m
 
@@ -284,7 +288,7 @@ def opened(user: dict, org: str, actor: str, time_zone: str | None) -> Maintenan
     """The workspace of the owner id ``org`` for this person, or None where they may not open all of
     its Maintenance."""
     a = access_of(user, org)
-    return workspace_of(org, actor, time_zone, a) if a.all else None
+    return workspace_of(org, user, time_zone, a, actor=actor) if a.all else None
 
 
 def own_maintenance(user: dict, write: bool = False, keep_reports: bool = False) -> Maintenance | None:
@@ -297,7 +301,7 @@ def own_maintenance(user: dict, write: bool = False, keep_reports: bool = False)
     a = access_of(user)
     if not a.all:
         return None
-    m = workspace_of(user["uid"], user["uid"], time_zones.of_owner(get_db(), user["uid"]), a,
+    m = workspace_of(user["uid"], user, time_zones.of_owner(get_db(), user["uid"]), a,
                      keep_reports)
     if write:
         m._may_write()

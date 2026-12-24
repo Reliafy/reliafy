@@ -10,6 +10,8 @@ through. The context's keys, all optional:
 * ``kinds``: other kinds of change it also is (:mod:`kinds`), for one made of several.
 * ``sources``, ``consequences``: of tasks not in the workspace yet, or before the change.
 * ``cost`` (one amount) or ``costs`` (several, added up).
+* ``private_labour``: with a job's ``cost``, its hours at private rates (assigned.private_labour), which that
+  cost leaves out. No rate and no figure: :func:`judged_cost` has them priced.
 * ``deferred_days``, ``past_limit``, ``job_type``.
 * ``author_ids``: who made the change, when that isn't (only) whoever asks. None of them can approve
   their own.
@@ -21,6 +23,7 @@ from __future__ import annotations
 
 import math
 
+from backend.maintenance import people as _people
 from backend.maintenance import rcm_decisions
 from backend.maintenance.approvals import kinds as _kinds
 from backend.maintenance.core.errors import Invalid
@@ -112,6 +115,25 @@ def _things(m, context: dict) -> tuple[list[dict], list[dict], list[dict]]:
     return list(tasks.values()), jobs, places
 
 
+def about_a_job(facts: dict) -> bool:
+    """Whether what a change costs is what a job has cost, which can have hours at private rates in it."""
+    return "close_job" in facts["kinds"] or bool(facts.get("job_type"))
+
+
+def judged_cost(m, facts: dict, context: dict, made_up: bool = False) -> float | None:
+    """What a rule that starts at a cost is matched on: the cost the facts say, and the job's hours at private
+    rates that it leaves out. Everyone reads the facts, so this goes nowhere but into the matching.
+    ``made_up``: a change somebody is trying, whose own figures are taken as they are."""
+    if facts["cost"] is None:
+        return None
+    given = not all(_amount(context.get(k)) is None for k in ("cost", "costs"))
+    if given:
+        lines = [] if made_up else context.get("private_labour") or []
+    else:
+        lines = [x for id in _ids(context, "work_order_ids") if m.s.node(m.org, id, "WorkOrder") for x in m.private_labour(id)]
+    return round(facts["cost"] + _people.private_cost(m.org, lines), 2)
+
+
 def facts_of(m, kind_id: str, context: dict | None) -> dict:
     """A change's facts: ``kinds`` (what it counts as, the one asked first), ``at`` (every asset and
     place it is on or inside), ``by_law``, ``safety`` (or environmental), ``cost``, ``deferred_days``,
@@ -135,7 +157,7 @@ def facts_of(m, kind_id: str, context: dict | None) -> dict:
     if cost is None:
         cost = _amount(context.get("costs"))
     if cost is None and jobs:
-        cost = sum(m._wo_costs(j["id"])["totals"]["total"] for j in jobs)
+        cost = sum(m.cost_for_everyone(j["id"]) for j in jobs)
     days = _amount(context.get("deferred_days"))
     kinds: list[str] = []
     facts = {"kinds": kinds, "at": sorted(at), "by_law": law, "safety": safety, "cost": cost,

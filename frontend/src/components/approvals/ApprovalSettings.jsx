@@ -36,7 +36,7 @@ export default function ApprovalSettings(props) {
 
 function Approvals({ workspace = null }) {
   const [api] = useState(() => approvalsApi(workspace));
-  const { noteUse } = useRoles();
+  const { noteUse, has } = useRoles();
   const confirm = useConfirm();
   const phone = usePhone();
   const [data, setData] = useState(null);
@@ -101,7 +101,7 @@ function Approvals({ workspace = null }) {
   };
   const removeGroup = async (g) => {
     setModal(null);
-    if (await confirm({ title: `Remove ${g.name}?`, body: "No rule uses this group. The people in it stay in the team.", confirmLabel: "Remove the group" })) {
+    if (await confirm({ title: `Remove ${g.name}?`, body: `No rule uses this group. The people in it stay in the team.${has.work_orders ? " Work orders given to it stay in its name until you give them to somebody else." : ""}`, confirmLabel: "Remove the group" })) {
       act(() => api.removeGroup(g.id));
     }
   };

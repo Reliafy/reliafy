@@ -202,6 +202,7 @@ def maintenance_apply(
 
     # The dry pass, on a copy: a failure anywhere refuses the whole batch.
     copy = Maintenance(scratch_copy(m.s, m.org), m.org, m.actor, time_zone=m.time_zone)
+    copy.people = m.people and m.people.for_a_copy()
     rehearsal = apply_mod.run_pass(ops, call, copy, "stop", dry=True)
     if dry or rehearsal["failed"]:
         out = apply_mod.summarise(ops, rehearsal, True, copy.s.event_count(m.org))

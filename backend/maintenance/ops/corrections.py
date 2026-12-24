@@ -282,7 +282,8 @@ class CorrectionOps:
             if type not in WORK_ORDER_TYPES:
                 raise Invalid(f"The type is one of {', '.join(WORK_ORDER_TYPES)}.")
             changes["type"] = type
-        if assignee is not None:
+        people = self._typed_lead(wo, assignee)  # None: nobody was picked for it (assigned.py)
+        if assignee is not None and people is None:
             changes["assignee"] = _text(assignee, "assignee")[:120]
         if planned_for is not None:
             changes["planned_for"] = _day(planned_for, "planned date") if planned_for else None
@@ -294,6 +295,8 @@ class CorrectionOps:
         if changes:
             self._emit("work_order.updated", {"id": work_order_id, "changes": changes,
                                               "on": self.today()})
+        if people is not None:
+            self.assign_work_orders([work_order_id], people)
         if appended:
             self._emit("note.appended", appended)
         self._record_planned_readings(reading_plans)
@@ -456,6 +459,8 @@ class CorrectionOps:
         if status not in self.WORK_STATUSES:
             raise Invalid(f"The status is one of {', '.join(self.WORK_STATUSES)}.")
         if status != wo["status"]:
+            if status == "in_progress":
+                self._started_by(wo)  # one of the group it's for: it's theirs now (assigned.py)
             self._emit("work_order.status", {"id": work_order_id, "status": status,
                                              "on": self.today(), "note": _text(note, "note")})
         return self.work_order(work_order_id)
@@ -478,12 +483,16 @@ class CorrectionOps:
             raise Invalid(f"The {what} is at most {MAX_AMOUNT:g}.")
         return value
 
-    def log_labour(self, work_order_id: str, hours, who="", rate=None, on=None, note="") -> dict:
+    def log_labour(self, work_order_id: str, hours, who="", rate=None, on=None, note="", uid=None) -> dict:
+        """Hours worked: by a member of the team (``uid``), whose usual rate prices them, or by the name typed."""
         self._need_work_management()
         self._open_or_closed(work_order_id)
         hours = self._amount(hours, "hours", allow_none=False)
         if hours <= 0 or hours > 1000:
             raise Invalid("Hours must be more than 0 (and at most 1000).")
+        if uid:
+            return self._labour_by(work_order_id, uid, hours, self._amount(rate, "rate"), _day(on, today=self.today()),
+                                   _text(note, "note"))
         self._emit("work_order.labour", {"id": new_id(), "work_order_id": work_order_id, "hours": hours,
                                          "who": _text(who, "who")[:120], "rate": self._amount(rate, "rate"),
                                          "on": _day(on, today=self.today()), "note": _text(note, "note")})
@@ -538,6 +547,8 @@ class CorrectionOps:
             raise Invalid("That entry was already removed.")
         wo = self.s.out(self.org, entry_id, "OF")[0]
         stock = self._take_back(node, wo)
+        if node.get("rate_private") and self.people:
+            self.people.drop_line_rate(entry_id)
         return {**self.work_order(wo["id"]), "removed": {"id": entry_id, "stock": stock}}
 
     def _open_or_closed(self, work_order_id: str) -> dict:
@@ -548,10 +559,12 @@ class CorrectionOps:
             raise Invalid("This work order was cancelled.")
         return wo
 
-    def _wo_costs(self, work_order_id: str) -> dict:
+    def _wo_costs(self, work_order_id: str, for_everyone: bool = False) -> dict:
         entries = [e for e in self.s.inn(self.org, work_order_id, "OF")
                    if e["label"] in ("Labour", "PartUse", "Cost") and not e.get("removed")]
         labour = [e for e in entries if e["label"] == "Labour"]
+        labour = labour if for_everyone else self.with_rates(labour)
+        hidden = sum(1 for e in labour if e.get("rate_private") and e["rate"] is None)
         parts = [e for e in entries if e["label"] == "PartUse"]
         other = [e for e in entries if e["label"] == "Cost"]
         labour_cost = sum((e.get("rate") or 0) * e["hours"] for e in labour)
@@ -565,7 +578,9 @@ class CorrectionOps:
             "other_costs": [strip(e) for e in other],
             "totals": {"hours": round(sum(e["hours"] for e in labour), 2), "labour": round(labour_cost, 2),
                        "parts": round(parts_cost, 2), "other": round(other_cost, 2),
-                       "total": round(labour_cost + parts_cost + other_cost, 2)},
+                       "total": round(labour_cost + parts_cost + other_cost, 2)}
+            # Lines whose rate isn't this reader's to see: neither total has them (people.py).
+            | ({"private_rates": hidden} if hidden else {}),
         }
 
     def cancel_work_order(self, work_order_id: str, reason="") -> dict:
