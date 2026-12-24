@@ -99,3 +99,23 @@ def test_a_copy_answers_no_request_and_a_link_leaves_the_answer_as_it_is(crew, a
     assert again["already_raised"] is False and again["id"] not in (job["id"], copy["id"])
     assert [q["number"] for q in crew.on("alex").work_order(again["id"])["requests"]] == [1]
     crew.same_after_rebuild()
+
+
+def test_what_failed_is_said_after_its_job_has_closed(crew, ask, asked):
+    pump, id = asked
+    crew.on("alex").fit(pump, new_item={"name": "Unit"}, on="2026-06-01")
+    job = ask("alex").raise_job(id, due="2027-01-03")
+    m = crew.on("alex")
+    m.link_jobs(job["id"], m.open_work_order(pump, "Order a seal")["id"], "same_cause")
+    closed = m.close_work_order(job["id"], actions=[{"kind": "repair"}])
+    before, sheet = ask("sam").get(id), _on_paper(crew.on("alex"), job["id"])[0]
+    assert before["answer"]["work_order"]["status"] == "closed"
+
+    said = crew.on("alex").say_what_failed(job["id"], closed["actions"][0]["id"], failure_mode_text="Seal leaking")
+    assert said["actions"][0]["failure_mode"]["text"] == "Seal leaking"
+    # What was asked, how it was answered, its photo and its link stay as they were.
+    assert ask("sam").get(id) == before and said["notes"] == closed["notes"]
+    assert [r["how"] for r in said["related"]] == ["same_cause"] and len(crew.on("alex").photos_of(job["id"])) == 1
+    after = _on_paper(crew.on("alex"), job["id"])[0]
+    assert (after["notes"], after["related"]) == (sheet["notes"], sheet["related"])
+    crew.same_after_rebuild()
