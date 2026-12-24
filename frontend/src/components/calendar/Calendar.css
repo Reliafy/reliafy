@@ -79,6 +79,7 @@
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+.cal-entry-priority { margin-top: var(--space-1); }
 .cal-entry-when.is-late { color: var(--danger-text); font-weight: 500; white-space: normal; } /* its date is never cut */
 .cal-week .cal-entry-name, .cal-week .cal-entry-meta { white-space: normal; overflow-wrap: anywhere; }
 
