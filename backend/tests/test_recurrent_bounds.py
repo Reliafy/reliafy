@@ -130,11 +130,11 @@ def test_time_terminated_crow_amsaa_gets_crow_exact_bounds():
     assert r["bounds_method"] == "crow"
     assert r["rocof"] == pytest.approx(float(ref.iif(END)), rel=1e-12)
     assert r["mtbf"] == pytest.approx(float(ref.mtbf(END)), rel=1e-12)
-    assert r["mtbf_ci"] == pytest.approx(ref.mtbf_cb(END, alpha_ci=0.10, method="crow"), rel=1e-9)
-    assert r["rocof_ci"] == pytest.approx(ref.iif_cb(END, alpha_ci=0.10, method="crow"), rel=1e-9)
+    assert r["mtbf_ci"] == pytest.approx(ref.mtbf_cb(END, alpha_ci=0.10, method="exact"), rel=1e-9)
+    assert r["rocof_ci"] == pytest.approx(ref.iif_cb(END, alpha_ci=0.10, method="exact"), rel=1e-9)
     dm = r["demonstrated_mtbf"]
     assert dm["method"] == "crow" and dm["confidence"] == 0.9 and dm["at"] == END
-    assert dm["lower"] == pytest.approx(float(ref.mtbf_cb(END, alpha_ci=0.10, bound="lower", method="crow")),
+    assert dm["lower"] == pytest.approx(float(ref.mtbf_cb(END, alpha_ci=0.10, bound="lower", method="exact")),
                                         rel=1e-9)
     assert dm["lower"] < r["mtbf"]
 
@@ -171,7 +171,7 @@ def test_duane_single_system_failure_terminated_matches_crow():
     ref = CrowAMSAA.fit(x, c=c)
     assert r["bounds_method"] == "crow"
     assert r["demonstrated_mtbf"]["lower"] == pytest.approx(
-        float(ref.mtbf_cb(2000.0, alpha_ci=0.10, bound="lower", method="crow")), rel=1e-6)
+        float(ref.mtbf_cb(2000.0, alpha_ci=0.10, bound="lower", method="exact")), rel=1e-6)
 
 
 def test_mil_hdbk_189c_single_system_example():
@@ -185,7 +185,7 @@ def test_mil_hdbk_189c_single_system_example():
     assert r["mtbf"] == pytest.approx(300.0, abs=0.1)
     assert r["bounds_method"] == "crow"
     assert r["demonstrated_mtbf"]["lower"] == pytest.approx(
-        float(ref.mtbf_cb(2000.0, alpha_ci=0.10, bound="lower", method="crow")), rel=1e-9)
+        float(ref.mtbf_cb(2000.0, alpha_ci=0.10, bound="lower", method="exact")), rel=1e-9)
     # The end-of-test row isn't an event: both trend tests see 10 failures.
     assert r["trend_tests"][0]["p_value"] == pytest.approx(laplace(x, c=c).p_value, rel=1e-12)
     assert r["trend_tests"][1]["p_value"] == pytest.approx(mil_hdbk_189c(x, c=c).p_value, rel=1e-12)
@@ -396,9 +396,9 @@ def test_mcp_get_model_reports_the_evidence(env):
     assert "Above 1 failures come faster as time goes on; below 1, slower" in out["growth_basis"]
     assert not any(w in out["growth_basis"] for w in ("excludes", "deteriorat", "improving"))
     dm = out["demonstrated_mtbf"]
-    assert dm["lower_bound"] == float(f"{float(ref.mtbf_cb(END, alpha_ci=0.1, bound='lower', method='crow')):.4g}")
+    assert dm["lower_bound"] == float(f"{float(ref.mtbf_cb(END, alpha_ci=0.1, bound='lower', method='exact')):.4g}")
     assert dm["confidence"] == 0.9 and "Crow" in dm["method"]
-    assert out["mtbf_ci"] == [float(f"{v:.4g}") for v in ref.mtbf_cb(END, alpha_ci=0.10, method="crow")]
+    assert out["mtbf_ci"] == [float(f"{v:.4g}") for v in ref.mtbf_cb(END, alpha_ci=0.10, method="exact")]
     assert [t["test"] for t in out["trend_tests"]] == ["Laplace", "MIL-HDBK-189C"]
     assert all(set(t) <= {"test", "statistic", "p_value", "dof"} for t in out["trend_tests"])
     assert out["gof"]["bic"] == float(f"{ref.bic():.4g}")

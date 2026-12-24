@@ -138,7 +138,9 @@ def test_fit_best_lists_each_candidates_statistic_only(no_bootstrap):
 
 
 @pytest.mark.usefixtures("mcp_on")
-def test_mcp_fit_reports_the_statistic_and_a_saved_model_its_p_value(env):  # noqa: F811
+def test_mcp_fit_reports_the_statistic_and_a_saved_model_its_p_value(env, monkeypatch):  # noqa: F811
+    # The full count of refits whatever the machine's speed (a slow one was capped at 66; the cap has its own test).
+    monkeypatch.setattr(gof_test.test, "__defaults__", (600.0,))
     out = _ok(_call(env.token[A], "analyse", {"action": "fit", "distribution": "weibull", "data": T.tolist()}))
     assert out["gof_test"]["test"] == "Anderson-Darling" and math.isfinite(out["gof_test"]["statistic"])
     assert out["gof_test"]["p_value"] is None

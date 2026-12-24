@@ -20,9 +20,12 @@ import math
 from typing import Optional
 
 import numpy as np
+from backend import band_speed
 from backend.warn_capture import ignore_warnings
 from backend.numbers import finite_or_none as _num
 from backend.optional import left_out
+
+band_speed.install()
 
 BAND_METHODS = ("hall-wellner", "nair")
 BAND_CONFIDENCE = 0.90  # two-sided, the app's rule (backend.levels)
