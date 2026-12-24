@@ -295,6 +295,7 @@ function CheckStep({ file, report, problems }) {
     <div className="fit-step">
       <p className="import-pane-lead" role="status"><b>{file?.name}</b> · every row checked.</p>
       <p className="sheet-import-sum"><b>{report.summary}</b></p>
+      {report.needs_approval && <Callout tone="info" role={null}>Bringing it in needs approval: {report.needs_approval.who}. Nothing goes in until then.</Callout>}
       {notes.length > 0 && (
         <Fold title={notes.length === 1 ? "1 thing to know" : `${formatCount(notes.length)} things to know`} defaultOpen={notes.length <= 8}>
           <ul className="sheet-import-notes">{notes.map((t, i) => <li key={i}>{t}</li>)}</ul>

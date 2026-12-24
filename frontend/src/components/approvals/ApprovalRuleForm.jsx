@@ -57,7 +57,7 @@ export default function ApprovalRuleForm({ api, settings, places, rule = null, o
             <ApprovalPlaces value={form.places} options={places} onChange={(p) => set({ places: p })} />
           </Field>
           {has("cost_from") && (
-            <Field label="Costing at least" optional>
+            <Field label="Costing at least" optional help="Changes with no known cost aren't held by it.">
               <InputGroup className="appr-money"><Addon>{currency}</Addon>
                 <TextInput inputMode="decimal" value={form.cost} onChange={(e) => set({ cost: e.target.value })} /></InputGroup>
             </Field>

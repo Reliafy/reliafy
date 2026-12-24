@@ -1036,6 +1036,10 @@ work orders its line comes off, with a `reason`). A work order that was only for
 that task is cancelled. One that has started (in progress or waiting, a line
 ticked, or labour, parts, costs or readings recorded) is left alone, and the
 call says why. All of it happens, or none. Neither is in the tool's action list.
+A job raised for a visit the plan still has the task on: off it, that visit is
+skipped for the task. The job's row says so before (`skips`, the visit's day),
+a rule on skipping visits holds it, and a task a law requires (`by_law`) needs
+`legal_ok: true`.
 
 A change made without asking first is still made. When a package then doesn't
 visit the task as it's wanted, the answer says so in `package_fit`: `task`,
@@ -1171,8 +1175,10 @@ Send it with `maintenance approvals.send` (`changes`: the same `[{do, args}]`, `
 of it or none, as whoever sent it. `now` true makes it at once and asks after, only where the held answer's
 `now` is true. `reason` is the one the change came with (a deferral has one): it's sent unless you give another.
 `waiting` is the request already waiting for a change to the same thing: one at a time.
-A dry run (`apply` with `dry_run`, `preview_draft`) carries `needs_approval` too, so an assistant can say
-so before anything is tried for real. `plans.issue_draft` of a draft a rule covers is held the same way,
+A dry run (`apply` with `dry_run`, `preview_draft`, an import) carries `needs_approval` too, so an assistant can
+say so before anything is tried for real. An import waits with its file and its mapping as they were when it was
+sent; a file over about 700 KB once packed is refused, so split it. A sheet of what's there or what happened
+(`history`, `parts`, `work_orders`, `tree`, `failure_reports`) is no plan change and isn't held. `plans.issue_draft` of a draft a rule covers is held the same way,
 and `approvals.send` with that one action sends the draft.
 
 The app's own routes, for a team's workspace (`X-Workspace-Id`):
@@ -1188,7 +1194,8 @@ The app's own routes, for a team's workspace (`X-Workspace-Id`):
   "all" or a number], own, remind_days, then_ask, after}`; everything in `when` must be true. One that
   could never be met is refused, with why.
 - `POST /api/maintenance/approvals/try {kind, context, rule?, author?}`: the rules a made-up change would
-  meet and who would be asked, with a rule that isn't saved yet if you give one. It changes nothing.
+  meet and who would be asked, with a rule that isn't saved yet if you give one. `no_cost` lists the rules with
+  `cost_from` it would meet if it had a cost: a change with no known cost isn't held by one. It changes nothing.
 - `POST /api/maintenance/approvals/stand-ins {stand_in, from, to}`, `DELETE .../stand-ins/{id}`:
   who answers for you while you're away.
 - `GET /api/maintenance/approvals/waiting` (what waits for you; `count=true` for the number),
@@ -1630,7 +1637,8 @@ never its address or secret); nothing over the API can change them.
 | `test` | You pressed **Send a test**. |
 
 Issuing a draft of changes to a plan sends one for each work order it opens or cancels. Bringing in a sheet of
-past work sends none.
+past work sends none. Nor does sending a change for approval, or a yes or a no: what an approved change does is
+sent once it's made, as any other.
 
 Every body has the same outside, and the record in `data`:
 

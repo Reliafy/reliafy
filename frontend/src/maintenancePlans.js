@@ -224,6 +224,15 @@ const ON_A_SCREEN = {
   "app.restore_task": "tasks.restore", "app.create_package": "packages.create", "app.update_package": "packages.update",
   "app.add_package_task": "packages.add_task", "app.remove_package_task": "packages.remove_task",
 };
+// Those whose own name says too little, from a screen or as an action.
+const SAID_AS = Object.fromEntries([
+  ["Change what goes with a task", "app.settle_task", "tasks.settle"],
+  ["Change what finishing a task restarts", "app.set_task_restarts", "tasks.set_restarts"],
+  ["Start a schedule again", "app.restart_schedule", "tasks.restart"],
+  ["Make a failure report's change", "app.make_plan_change", "failure_reports.make_change"],
+  ["Import a sheet", "app.import_sheet", "workspace.import_history"],
+  ["Close a work order", "app.close_work_order", "work_orders.close"],
+].flatMap(([what, ...actions]) => actions.map((a) => [a, what])));
 // One change of a draft, for people: {what (the action), subject (its name), detail}. names: {id: name}
 // from the draft; a record the draft itself makes is named by the change that makes it (@ref). An
 // edit is told by says, what the preview found it changes. Without that, one a screen made is told by how
@@ -253,6 +262,7 @@ export function changeWords(op, names = {}, changes = [], says = "") {
   }
   const first = Object.entries(args).find(([k, v]) => k.endsWith("_id") && named(v));
   const words = (t) => t.replaceAll("_", " ");
+  if (SAID_AS[op?.do]) return { what: SAID_AS[op.do], subject: args.file?.file || (first ? named(first[1]) : ""), detail: "" };
   return { what: (area === "app" ? words(action || "") : `${words(area || "")}: ${words(action || "")}`).replace(/^./, (c) => c.toUpperCase()), subject: args.name || (first ? named(first[1]) : ""),
     detail: "" };
 }

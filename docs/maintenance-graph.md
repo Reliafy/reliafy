@@ -985,7 +985,14 @@ batch, an import, a device's queued changes, a draft being issued.
   does it asks (`decide_one` in `approvals/gate_ops.py`), with no copy. A job raised
   by hand for a date after its visit is a deferral: neither is written until the yes.
 - What an action is can depend on what it's given (`PLAN_WHEN`, `ROUTE_PLAN_WHEN` in
-  `write_classes.py`): closing a job is work, and with `count_from_done` a plan change.
+  `write_classes.py`): closing a job is work, and with `count_from_done`, or a restart the plan
+  doesn't make by itself, a plan change. An import is what its sheet holds (`SHEETS`): one of tasks,
+  packages or dates is a plan change, one of what's there or what happened a record.
+- An import that waits keeps its file, packed (`approvals/files.py`), and its saved mapping
+  written out, as either can be gone by the last yes. A dry run of one, which writes nothing,
+  is tried for real on the copy to say what would be held (`Change.for_real`).
+- Taking a task's line off a visit's job, when the plan still has the task on that visit, skips
+  the visit for it: `settle_task` asks as a skip. Where the visit stays due, nobody is asked.
 - **Sent, a plan change is a draft** (`plan_draft.opened`, `.sent`) holding the
   change as it was made: `{do, args}` of an action, or `{do: "app.<route
   function>", args}` from a screen. The last yes issues it, as its author, in
@@ -1004,6 +1011,9 @@ batch, an import, a device's queued changes, a draft being issued.
 - Underneath, `_emit` on a workspace with rules refuses a covered event that
   nobody looked at (`gate.check`): it is there to catch a way in added later.
   The daily run, projections and imports of history aren't held.
+- A failure report's proposed change is asked about as the task or failure mode it changes. It
+  keeps the change as proposed, so one replaced meanwhile isn't made; notes added to the report
+  don't stop it.
 
 ## A workspace's own settings: work orders on or off
 

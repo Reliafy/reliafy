@@ -20,6 +20,8 @@ the graph, marked.
 
 from __future__ import annotations
 
+import json
+
 from backend.maintenance.core.errors import Invalid, NotFound
 from backend.maintenance.core.helpers import _text
 from backend.maintenance.imports import fields as _fields
@@ -78,6 +80,24 @@ def check_mapping(kind: _fields.Kind, given) -> dict:
         if out:
             values[f.name] = out
     return {"columns": columns, "values": values, "date_format": date_order(given.get("date_format"))}
+
+
+def profile_given(text: str | None):
+    """A form's ``profile``: a saved mapping's name or id, or a mapping in full as JSON."""
+    text = (text or "").strip()
+    if not text.startswith("{"):
+        return text or None
+    try:
+        return json.loads(text)
+    except ValueError:
+        raise Invalid("The mapping isn't valid JSON.") from None
+
+
+def with_its_mapping(m, args: dict) -> dict:
+    """What the app's import was given (``profile``, ``kind``...), kept until it's approved: it's read then as it
+    was when it was sent, so the saved mapping it named is written out. That can be changed or removed meanwhile."""
+    mapping = m.mapping_in_full(profile_given(args.get("profile")), args.get("kind"))
+    return {**args, "profile": json.dumps(mapping) if mapping else ""}
 
 
 def _table(value, what: str, shape: str) -> dict:
@@ -253,4 +273,11 @@ class ImportProfileOps:
         if isinstance(profile, str):
             saved = self.import_profile(profile, sheet.name)
             return Mapping(sheet, header, {k: saved[k] for k in ("columns", "values", "date_format")}, saved["name"])
-        return Mapping(sheet, header, check_mapping(sheet, profile))
+        return Mapping(sheet, header, check_mapping(sheet, profile), _text(profile.get("name"), "mapping's name", max_len=100))
+
+    def mapping_in_full(self, profile, kind: str | None) -> dict | None:
+        """The mapping a sheet names, written out (with its name), to read it the same way later."""
+        if not isinstance(profile, str) or not profile:
+            return profile or None
+        saved = self.import_profile(profile, kind_of(kind or "history").name)
+        return {k: saved[k] for k in ("name", "columns", "values", "date_format")}

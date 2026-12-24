@@ -3,13 +3,15 @@ drafts of plan changes to send."""
 
 from __future__ import annotations
 
+import contextlib
 from datetime import date
 
 import mongomock
+import pytest
 from fastapi.testclient import TestClient
 
 from backend.maintenance import service
-from backend.maintenance.approvals import people
+from backend.maintenance.approvals import gate, people
 from backend.maintenance.service import PROJECTORS, Maintenance
 from backend.maintenance.store import GraphStore
 
@@ -67,6 +69,23 @@ class Crew:
                 for who, need in steps]
         rule = {"what": [what] if isinstance(what, str) else what, "when": when or {}, "steps": rows, **options}
         return self.on("dana").save_approval_rule(rule)["id"]
+
+
+@contextlib.contextmanager
+def asking(reason="", now=False):
+    """The same change made again by someone told it needs approval, saying to send it, or do it now."""
+    token = gate.ASKING.set(gate.Asking(reason=reason, now=now))
+    try:
+        yield gate.ASKING.get()
+    finally:
+        gate.ASKING.reset(token)
+
+
+def sent(do, reason="No crew that week") -> dict:
+    """The request a change made this way becomes."""
+    with asking(reason), pytest.raises(gate.Sent) as going:
+        do()
+    return going.value.request
 
 
 def change(task_id: str, **fields) -> dict:

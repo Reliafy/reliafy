@@ -1,8 +1,9 @@
 """One pump's year over the app's own API, end to end: a failure mode decided with an interval by hours and a
 calendar limit, its task in a 500 h service, the work order the daily run raises, a problem found on one line,
 the repair job raised from it, the next visit, the failure in the life data and the ranking, what the task
-came to, and an overhaul that starts the service again. Each step reads what the step before wrote. All
-synthetic data."""
+came to, and an overhaul that starts the service again. Each step reads what the step before wrote. Told twice:
+by somebody on their own, and in a team where every change to the plan waits for a yes, which changes nothing in
+it. All synthetic data."""
 
 from datetime import date
 
@@ -10,6 +11,7 @@ import pytest
 
 from backend.maintenance import daily, runtime
 from backend.services import time_zones
+from backend.tests.approvals_support import on_the_app
 from backend.tests.test_maintenance_write_access import UID, api  # noqa: F401
 
 M = "/api/maintenance"
@@ -18,8 +20,10 @@ M = "/api/maintenance"
 class Site:
     """The app as one person uses it, on a day that moves on."""
 
-    def __init__(self, api, monkeypatch):
-        self.client, self.db = api["client"], api["db"]
+    org = UID
+
+    def __init__(self, client, db, monkeypatch):
+        self.client, self.db = client, db
         self.day = "2026-01-05"
         monkeypatch.setattr(time_zones, "today", lambda zone=None: date.fromisoformat(self.day))
 
@@ -42,9 +46,54 @@ class Site:
         return [(v["on"], v.get("hours")) for v in self("GET", f"/packages/{self.service}")["next_visits"][:3]]
 
 
+class HeldSite(Site):
+    """The same as Alex in a team whose rule covers every change to the plan: each is held, sent, and made when Eli
+    says yes; nothing else is. ``asked``: what was sent, by its path."""
+
+    def __init__(self, web, monkeypatch):
+        super().__init__(web.client, web.db, monkeypatch)
+        self.web, self.org, self.asked = web, web.org, []
+        web.rule("plan_change")
+
+    def __call__(self, method, path, body=None):
+        if method == "GET":
+            got = self.web.call(method, M + path, "alex")
+            assert got.status_code == 200, (path, got.status_code, got.text)
+            return got.json()
+        got = self.web.call(method, M + path, "alex", body)
+        if got.status_code != 409:
+            assert got.status_code == 200, (method, path, got.status_code, got.text)
+            return got.json()
+        got = self.web.call(method, M + path, "alex", body, headers={"X-Approval": "send"})
+        assert got.status_code == 202, (method, path, got.text)
+        request = got.json()["sent_for_approval"]
+        self.asked.append(path.split("/")[-1])
+        got = self.web.call("POST", f"{M}/approvals/{request['id']}/answer", "eli", {"answer": "approve"})
+        assert got.status_code == 200 and got.json()["done"] is True, (method, path, got.text)
+        return self.made(path)
+
+    def made(self, path):
+        """What the screen reads once it's made: the page it was on, or the record it made."""
+        if path.endswith("/restarts"):
+            return self("GET", path)
+        if path.endswith("/decision"):
+            return self.web.m().rcm_mode(path.split("/")[2])
+        issued = [p for t, p in self.web.events() if t == "plan_draft.issued"][-1]
+        return {"id": issued["events"][0]["payload"]["id"]}
+
+
 @pytest.fixture()
-def site(api, monkeypatch):  # noqa: F811
-    s = Site(api, monkeypatch)
+def web(monkeypatch):
+    yield from on_the_app(monkeypatch)
+
+
+@pytest.fixture(params=["on your own", "with a rule on the plan"])
+def site(request, monkeypatch):
+    if request.param == "on your own":
+        api = request.getfixturevalue("api")  # noqa: F811
+        s = Site(api["client"], api["db"], monkeypatch)
+    else:
+        s = HeldSite(request.getfixturevalue("web"), monkeypatch)
     s.pump = s("POST", "/positions", {"name": "Feed pump"})["id"]
     s("POST", f"/positions/{s.pump}/fit", {"new_item": {"name": "Pump set", "serial": "FP-1"}, "on": s.day})
     s.meter = s("POST", f"/positions/{s.pump}/points", {"name": "Hours run", "kind": "counter", "unit": "hours"})["id"]
@@ -144,6 +193,8 @@ def test_from_the_decision_to_the_overhaul(site):
     _the_failure_is_on_record(s)
     _the_task_says_what_it_came_to(s, wo)
     _the_overhaul_restarts_the_service(s)
+    if isinstance(s, HeldSite):  # the plan was asked about, and none of the work
+        assert s.asked == ["failures", "failure-modes", "decision", "tasks", "packages", "tasks", "restarts"]
 
 
 def _dialog(s):
@@ -203,4 +254,4 @@ def test_the_log_replays_to_the_same_story(site):
     store = runtime.get_store()
     before = store.snapshot()
     store.rebuild()
-    assert store.snapshot() == before and store.events(UID, 1)
+    assert store.snapshot() == before and store.events(s.org, 1)

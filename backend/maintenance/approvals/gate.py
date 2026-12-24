@@ -37,6 +37,7 @@ from backend.maintenance.approvals.people import is_team
 from backend.maintenance.approvals.says import plan_lines
 from backend.maintenance.core.errors import Invalid, NotFound
 from backend.maintenance.long_work import when_settled
+from backend.maintenance.rcm_decisions import SERIOUS
 from backend.maintenance.store import new_id
 
 logger = logging.getLogger(__name__)
@@ -45,7 +46,8 @@ logger = logging.getLogger(__name__)
 PLAN_KINDS = frozenset({"plan_change", "change_legal_or_safety_task"})
 #: The events one method alone writes, after asking ``decide_one`` (gate_ops.py): the kinds each can be.
 ALONE = {"visit.deferred": frozenset({"defer_visit", "past_limit"}),
-         "visit.skipped": frozenset({"skip_visit", "past_limit"}), "work_order.closed": frozenset({"close_job"})}
+         "visit.skipped": frozenset({"skip_visit", "past_limit"}), "work_order.closed": frozenset({"close_job"}),
+         "work_order.line_taken_off": frozenset({"skip_visit", "past_limit"})}
 #: What recording work can add to the plan on the way, and still be a record: a failure mode named in words.
 FOUND = frozenset({"failure_mode.added"})
 SEND_ACTION = "approvals.send"
@@ -110,6 +112,15 @@ class Change:
     run: Callable[[Any], Any]  # makes it on a Maintenance (a copy to try it on, then the workspace) and answers
     ops: Callable[[], list[dict]]  # it as a draft keeps it: [{do, args}]
     refused: Callable[[Any], bool] = lambda answer: False  # whether an answer is a refusal
+    for_real: "ForReal | None" = None  # given for a dry run whose answer says what a rule would hold
+
+
+@dataclasses.dataclass(frozen=True)
+class ForReal:
+    """The change a dry run was of: ``run`` makes it, on a copy, and ``tell`` puts what a rule would hold of it
+    (``needs_approval``) in the dry run's answer."""
+    run: Callable[[Any], Any]
+    tell: Callable[[Any, dict], Any]
 
 
 # ---- which rules there are --------------------------------------------------------------------
@@ -143,13 +154,26 @@ def through(m, change: Change):
 def _look_first(m, change: Change):
     from backend.maintenance.plan_drafts import Trial
 
+    real = change.for_real
+
     def look() -> Callable[[], Any]:
         live, copy = m._copies()
         answer = change.run(copy)
-        if change.refused(answer) or not (copy.s.log.since(0) or copy.later):
-            return lambda: answer  # refused, or it changes nothing: the same answer as making it
+        if change.refused(answer):
+            return lambda: answer
+        written = bool(copy.s.log.since(0) or copy.later)
+        if real and not written:
+            try:
+                written = not change.refused(real.run(copy)) and bool(copy.s.log.since(0))
+            except (Invalid, NotFound):
+                written = False  # said when it's made
+        if not written:
+            return lambda: answer  # it changes nothing: the same answer as making it
         ops = change.ops()
         trial = Trial(live, copy, [{"index": i, **op} for i, op in enumerate(ops)], {"results": [], "failed": None})
+        if real:
+            held, tell = foresee(m, trial, ops), real.tell
+            return lambda: tell(answer, held) if held else answer
         return decide(m, trial, ops, lambda approval: change.run(m), refused=change.refused)
 
     # Looked at with nothing locked (long_work.py), and again if somebody changed something meanwhile. Where
@@ -188,6 +212,7 @@ def decide(m, trial, changes: list[dict], write: Callable[[str | None], Any], dr
     def send(reason: str) -> dict:
         if draft:
             return m.request_approval(kind, context, subject, draft["id"], reason)
+        trial.need_room()
         kept = [_classes.as_said(c, m.today()) for c in changes]
         new = m._new_draft(new_id(), kept, trial.basis(), title, reason)
         if subject["id"] is None:
@@ -254,13 +279,24 @@ def _what_it_is(trial) -> dict | None:
     others, for a batch that is several. None: nothing a rule can cover."""
     events = trial.copy.s.log.since(0)
     parts = []
-    if any(_classes.PLAN in _classes.class_of(e) for e in events):
+    if any(_classes.PLAN in _classes.class_of(e) for e in events) or _less_serious(trial):
         parts.append({"kind": "plan_change", **trial.live._context_of(trial)})
     parts += trial.copy.asks
     if not parts:
         return None
     first, *rest = parts
     return {**first, **({"also": rest} if rest else {})}
+
+
+def _less_serious(trial) -> bool:
+    """Whether a failure mode with tasks stops being a safety or environmental one. That's a plan change though its
+    tasks stay as they are: they'd no longer be ones a rule on safety tasks holds."""
+    for nid in trial.touched():
+        was, now = (m.s.node(m.org, nid, "FailureMode") for m in (trial.live, trial.copy))
+        if was and now and was.get("consequence") in SERIOUS and now.get("consequence") not in SERIOUS \
+                and any(not t.get("retired") for t in trial.live.s.inn(trial.live.org, nid, "MITIGATES")):
+            return True
+    return False
 
 
 def title_of(says: list[str], trial) -> str:
@@ -275,7 +311,10 @@ def _subject(m, trial, title: str) -> dict:
     touched = set(trial.touched())
 
     def named(op: dict) -> str | None:
-        for value in op["args"].values():
+        # What it's given, and what a failure report's action proposes.
+        body = op["args"].get("body")
+        change = (body if isinstance(body, dict) else op["args"]).get("change")
+        for value in [*op["args"].values(), *(change.values() if isinstance(change, dict) else ())]:
             node = m.s.node(m.org, value) if isinstance(value, str) and value in touched else None
             if node is not None and node["label"] in ("Task", "WorkPackage", "FailureMode", "WorkOrder"):
                 return node["id"]

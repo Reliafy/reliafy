@@ -663,6 +663,7 @@ class RestartLinkOps:
             if found["task_id"] is None:
                 self.cancel_work_order(found["work_order_id"], why)
             else:
+                self.settled.add("skip_visit")  # it's just been restarted, so the visit isn't skipped (approvals/gate.py)
                 self._emit("work_order.line_taken_off", {"id": found["work_order_id"], "task_id": found["task_id"],
                                                          "name": found["tasks"][0], "reason": why, "on": self.today(),
                                                          "by": self.actor})

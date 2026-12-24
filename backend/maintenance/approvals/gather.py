@@ -32,6 +32,7 @@ def add(m, name: str, args: dict, draft_id: str | None = None) -> tuple[Any, str
         changes = [*(draft["changes"] if draft else []), change]
         trial = m._try_changes(changes, kept=changes)
         m._need_clean(trial)
+        trial.need_room()
         now, before = trial.basis(), (draft or {}).get("basis") or {}
         return {"answer": trial.results[-1]["result"], "changes": m._draft_changes(changes),
                 "title": _gate.title_of(plan_lines(trial), trial),

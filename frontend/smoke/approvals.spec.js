@@ -1,40 +1,9 @@
 // A team's rule holds a change: the save becomes "This needs approval", sending it changes nothing yet,
 // and the last yes makes it. On a task in the Explorer, one save that's a new task and what it needs, a
 // visit put off, and one that somebody else got to first.
-import { test, expect, open, expectHealthy } from "./health.js";
-
-const M = "/api/maintenance";
-const day = (n) => new Date(Date.now() + n * 86400000).toISOString().slice(0, 10);
-const typed = (iso) => iso.split("-").reverse().join("/");
-const sideways = (page) => page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
-
-// A team of one, whose rules let the author approve their own (the smoke server has one person).
-async function team(page, request, what, rule = {}) {
-  const made = await (await request.post("/api/teams", { data: { name: `Approvals ${Date.now() % 1000000}` } })).json();
-  const headers = { "X-Workspace-Id": made.id };
-  const send = async (method, path, data) => {
-    const res = await request[method](`${M}${path}`, { headers, data });
-    expect(res.ok(), `${method} ${path}: ${res.status()} ${await res.text()}`).toBeTruthy();
-    return res.json();
-  };
-  const position = await send("post", "/positions", { name: "Transfer pump" });
-  const task = await send("post", `/positions/${position.id}/tasks`, { name: "Check the seal", interval: 30, unit: "days", last_done: day(-20) });
-  const { me } = await send("get", "/approvals/settings");
-  if (what) await send("post", "/approvals/rules", { rule: { what, steps: [{ people: [me], need: "any" }], own: true, ...rule } });
-  await page.addInitScript((id) => localStorage.setItem("reliafy.workspace", id), made.id);
-  const at = (more) => `/asset-register/explorer?root=${position.id}&sel=${position.id}&tab=maintenance${more}`;
-  return { send, position, task, at, interval: async () => (await send("get", `/tasks/${task.id}/lsa`)).task.interval,
-    gone: () => request.delete(`/api/teams/${made.id}`) };
-}
-
-// The browser logs a held change's 409 as an error; anything else is one.
-async function healthy(page, problems, label) {
-  problems.splice(0, problems.length, ...problems.filter((p) => !/status of 409 \(Conflict\)/.test(p)));
-  await expectHealthy(page, problems, { label });
-}
-const panel = (page) => page.getByRole("form", { name: /^Task: / });
-const asks = (page) => page.getByRole("dialog", { name: "This needs approval" });
-const sent = (page) => page.getByRole("dialog", { name: "Sent for approval" });
+import { test, expect, open } from "./health.js";
+import { choose } from "./select.js";
+import { M, asks, day, healthy, panel, sendIt, sent, sideways, team, typed } from "./team.js";
 
 for (const width of [1280, 400]) {
   test(`a task's new interval waits for approval, then is made, at ${width} px`, async ({ page, request, problems }) => {
@@ -184,6 +153,136 @@ test("approved, but somebody changed the same thing first: its author takes that
     await expect(page.getByRole("heading", { name: "Issued", exact: true })).toBeVisible();
     expect(await t.interval()).toBe(45);
     await healthy(page, problems, "a draft made after its approval");
+  } finally {
+    await t.gone();
+  }
+});
+
+const SHOTS = process.env.SMOKE_SHOTS_DIR || "";
+const shot = async (page, name) => { if (SHOTS) await page.screenshot({ path: `${SHOTS}/${name}.png` }); };
+
+test("a failure report's change waits as one with what it does to the package and the open job", async ({ page, request, problems }) => {
+  let x;
+  const t = await team(page, request, ["plan_change"], {}, async (send, position) => {
+    const post = (path, data) => send("post", path, data);
+    const grease = await post(`/positions/${position.id}/tasks`, { name: "Grease the bearings", interval: 1, unit: "months" });
+    const belt = await post(`/positions/${position.id}/tasks`, { name: "Check the belt", interval: 1, unit: "months" });
+    const pkg = await post("/packages", { name: "Monthly service", position_id: position.id, every: 1, unit: "months", anchor: day(5), tasks: [grease.id, belt.id] });
+    const { work_order: job } = await post(`/packages/${pkg.id}/raise`, {});
+    const report = await post("/failure-reports", { position_id: position.id, title: "Bearing ran hot" });
+    await post(`/failure-reports/${report.id}/plan-changes`, { change: { task_id: grease.id, interval: 3, unit: "months" } });
+    x = { grease, pkg, job, report };
+  });
+  try {
+    await page.setViewportSize({ width: 1280, height: 900 });
+    await open(page, `/asset-register/explorer?arrange=positions&tab=reports&sel=${t.position.id}&report=${x.report.id}`);
+    const detail = page.locator(".fr-detail");
+    const plan = detail.getByRole("region", { name: "Changes to the plan" });
+    const show = async () => {
+      const card = detail.getByRole("button", { name: "Corrective actions" });
+      await expect(card).toBeVisible();
+      if ((await card.getAttribute("aria-expanded")) === "false") await card.click();
+    };
+    const taskNow = async () => (await t.send("get", `/tasks/${x.grease.id}/lsa`)).task.interval;
+    await show();
+    await plan.getByRole("button", { name: /^Make the change/ }).click();
+    const make = page.getByRole("dialog", { name: "Make this change to the plan?" });
+    await expect(make.getByRole("radio", { name: /every 3rd visit/ })).toBeChecked();
+    const line = make.getByRole("checkbox", { name: `Take the task off work order #${x.job.number}` });
+    if (!(await line.isChecked())) await line.check();
+    await make.getByRole("button", { name: "Make the change" }).click();
+    await expect(asks(page)).toContainText("“Grease the bearings”: every 3 months, was every month");
+    await expect(asks(page)).toContainText("Bearing ran hot");
+    await shot(page, "report-change-asks-1280");
+    await sendIt(page, "Greased far too often");
+    // Nothing is made, and the report says so.
+    await show();
+    await expect(plan).toContainText("Proposed");
+    await expect(page.getByText("Changed the plan.")).toHaveCount(0);
+    expect(await taskNow()).toBe(1);
+    expect(JSON.stringify(await t.send("get", `/packages/${x.pkg.id}`))).not.toMatch(/"every_nth":\s*3/);
+    // One request with all of it; the last yes makes all of it.
+    const [request_] = (await t.send("get", "/approvals/waiting")).requests;
+    await open(page, `/maintenance/approvals?id=${request_.id}`);
+    await expect(page.getByText("Greased far too often")).toBeVisible();
+    await expect(page.locator("main")).toContainText("Monthly service");
+    await shot(page, "report-change-request-1280");
+    await t.approve();
+    expect(await taskNow()).toBe(3);
+    expect(JSON.stringify(await t.send("get", `/packages/${x.pkg.id}`))).toMatch(/"every_nth":\s*3/);
+    expect(JSON.stringify((await t.send("get", `/work-orders/${x.job.id}`)).taken_off || [])).toContain("Grease the bearings");
+    await open(page, `/asset-register/explorer?arrange=positions&tab=reports&sel=${t.position.id}&report=${x.report.id}`);
+    await show();
+    await expect(plan).toContainText("Made");
+    await healthy(page, problems, "a report's change approved");
+  } finally {
+    await t.gone();
+  }
+});
+
+for (const width of [1280, 400]) {
+  test(`a sheet of tasks says it needs approval, waits with its file and comes in on the yes, at ${width} px`, async ({ page, request, problems }) => {
+    const t = await team(page, request, ["plan_change"]);
+    try {
+      await page.setViewportSize({ width, height: 860 });
+      await open(page, "/maintenance/work-orders");
+      const pane = page.locator(".sheet-import");
+      const bring = async () => {
+        await page.getByRole("button", { name: "Import from a spreadsheet" }).click();
+        await page.getByRole("radio", { name: "Maintenance plan" }).click();
+        await pane.locator("input[type=file]").setInputFiles({ name: "plan.csv", mimeType: "text/csv", buffer: Buffer.from(
+          ["position,name,interval,unit", "Transfer pump,Grease the bearings,3,months", "Transfer pump,Check the belt,1,months"].join("\r\n")) });
+        await pane.getByRole("button", { name: "Check every row" }).click();
+      };
+      await bring();
+      await expect(pane).toContainText(/Bringing it in needs approval: .+\. Nothing goes in until then\./);
+      expect(await sideways(page)).toBeLessThanOrEqual(0);
+      await shot(page, `import-needs-approval-${width}`);
+      await pane.getByRole("button", { name: "Import", exact: true }).click();
+      await expect(asks(page)).toContainText("New task “Check the belt”: every month");
+      await shot(page, `import-asks-${width}`);
+      await sendIt(page);
+      const names = async () => (await t.send("get", `/plans/on/${t.position.id}`)).tasks.map((x) => x.name).sort();
+      expect(await names()).toEqual(["Check the seal"]);
+      await t.approve();
+      expect(await names()).toEqual(["Check the belt", "Check the seal", "Grease the bearings"]);
+      // The same sheet again: it's all there, so there's nothing to ask.
+      await open(page, "/maintenance/work-orders");
+      await bring();
+      await expect(pane).toContainText("2 already here");
+      await expect(pane).not.toContainText("needs approval");
+      await healthy(page, problems, `an import approved at ${width} px`);
+    } finally {
+      await t.gone();
+    }
+  });
+}
+
+test("a rule that starts at a cost says what it doesn't hold", async ({ page, request, problems }) => {
+  const t = await team(page, request, null);
+  try {
+    await page.setViewportSize({ width: 1280, height: 900 });
+    await open(page, "/team");
+    await page.getByRole("button", { name: /Add a rule/ }).first().click();
+    const form = page.locator(".appr-form");
+    await form.getByRole("checkbox", { name: "Changing a plan" }).check();
+    await expect(form).toContainText("Changes with no known cost aren't held by it.");
+    await form.getByRole("textbox", { name: /Costing at least/ }).fill("1000");
+    await shot(page, "rule-cost-hint-1280");
+    // Tried with no cost, it says why the rule doesn't hold it.
+    await choose(form.getByRole("combobox", { name: "Step 1 asks" }), "people");
+    await form.getByRole("checkbox", { name: /Dev User/ }).first().check();
+    const tried = form.locator(".appr-try");
+    await tried.getByRole("textbox", { name: "Cost" }).fill("");
+    await tried.getByRole("button", { name: "Try it" }).click();
+    await expect(tried).toContainText("This rule starts at a cost, and this change has none, so it doesn't hold it.");
+    await tried.getByRole("status").scrollIntoViewIfNeeded();
+    await shot(page, "rule-try-no-cost-1280");
+    await tried.getByRole("textbox", { name: "Cost" }).fill("1000");
+    await tried.getByRole("button", { name: "Try it" }).click();
+    await expect(tried).toContainText("This change would wait.");
+    await expect(tried).not.toContainText("starts at a cost");
+    await healthy(page, problems, "a rule with a cost");
   } finally {
     await t.gone();
   }

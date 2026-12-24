@@ -114,6 +114,12 @@ test("a draft's changes in words", () => {
   const form = { do: "app.update_task", args: { task_id: "t", _ids: "k", body: { name: names.t, interval: 6, unit: "weeks" } } };
   assert.deepEqual(said(form), ["Change a task", names.t, "every 6 weeks"]);
   assert.equal(changeWords(form, names, [], "every 6 weeks, was every month").detail, "every 6 weeks, was every month");
+  // What came from another screen, or as an action, is said the same way.
+  for (const task of [{ do: "app.settle_task", args: { task_id: "t", body: { take_off: ["w"] } } }, { do: "tasks.settle", args: { task_id: "t" } }]) {
+    assert.deepEqual(said(task), ["Change what goes with a task", names.t, ""]);
+  }
+  assert.deepEqual(said({ do: "app.import_sheet", args: { file: { file: "plan.csv", zlib: "eJ" }, kind: "plan" } }), ["Import a sheet", "plan.csv", ""]);
+  assert.deepEqual(said({ do: "app.make_plan_change", args: { report_id: "r", action_id: "a", body: {} } }), ["Make a failure report's change", "", ""]);
   assert.deepEqual(said({ do: "app.link_task_failure_mode", args: { task_id: "t", mode_id: "x" } }), ["Link task failure mode", names.t, ""]);
   assert.deepEqual(said({ do: "tasks.update", args: { task_id: "t", interval: 6, unit: "weeks", trade: "Fitter" } }),
     ["Change a task", "Grease bearings", "every 6 weeks; who may do it: Fitter"]);

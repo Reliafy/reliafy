@@ -39,6 +39,7 @@ MYPY_MODULES = [
     "backend/request_ip.py",
     "backend/security_headers.py",
     "backend/maintenance/approvals/facts.py",
+    "backend/maintenance/approvals/files.py",
     "backend/maintenance/approvals/gate.py",
     "backend/maintenance/approvals/gather.py",
     "backend/maintenance/approvals/kinds.py",

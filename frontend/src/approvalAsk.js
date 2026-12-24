@@ -57,6 +57,10 @@ export function asOneSave(run) {
   return ended(mine, out);
 }
 
+// Whether what's being saved now is on its way to be approved: once a part of it is refused none of it is
+// sent, so the whole save fails (it isn't left half done, with the rest to try again).
+export const inApproval = () => !!save?.answer;
+
 const over = (mine) => { if (save === mine) save = null; };
 
 async function ended(mine, out) {

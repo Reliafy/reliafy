@@ -6,6 +6,8 @@ the team names their own stand-in.
 
 from __future__ import annotations
 
+import math
+
 from backend.maintenance.approvals import kinds as _kinds
 from backend.maintenance.approvals import people as _people
 from backend.maintenance.approvals import rules as _rules
@@ -328,7 +330,7 @@ class ApprovalSetupOps:
                      rule_id: str | None = None, author: str | None = None) -> dict:
         """"Try it": which rules a made-up change would meet and who would be asked. ``rule``: one being
         written, tried with the saved ones (in place of ``rule_id``'s). ``author``: who makes the change
-        (you). Saves nothing."""
+        (you). ``no_cost``: the rules that start at a cost and would cover it if it had one. Saves nothing."""
         team, groups = self._need_team(), self._approval_groups()
         rules, wrong = self._approval_rules(), []
         if rule is not None:
@@ -341,10 +343,16 @@ class ApprovalSetupOps:
         plan = self._approval_plan(kind, context, rules)
         request = {"status": "waiting" if plan["steps"] else "approved", "step": 0, "answers": [], "reminders": [], "authors": [author],
                    "steps": [{**s, "since": self.today()} for s in plan["steps"]]}
+
+        def shown(r):
+            return {"id": r["id"], "title": _words.rule_title(r, team.currency),
+                    "this": r["id"] in (rule_id, "this") and rule is not None}
+        facts = plan["facts"]
+        no_cost = [r for r in rules if r not in plan["rules"] and _rules.applies(r, {**facts, "cost": math.inf})] \
+            if facts["cost"] is None else []
         return {"kind": kind, "waits": bool(plan["steps"]), "author": self._person(author),
-                "facts": _words.facts_texts(plan["facts"], team.currency),
-                "rules": [{"id": r["id"], "title": _words.rule_title(r, team.currency), "this": r["id"] in
-                           (rule_id, "this") and rule is not None} for r in plan["rules"]],
+                "facts": _words.facts_texts(facts, team.currency),
+                "rules": [shown(r) for r in plan["rules"]], "no_cost": [shown(r) for r in no_cost],
                 "steps": self._steps_view(request, groups, team), "after": plan["after"], "problems": wrong,
                 "refused": plan["refused"]}
 
