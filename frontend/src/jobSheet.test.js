@@ -1,8 +1,8 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {
-  assetText, beforeOf, byDay, factsOf, isRecord, jobAddress, leftOutText, lineOnPaper, needOf, partRows, picksJobs, pileTitle,
-  readingsOf, relatedOnPaper, sheetName, sheetPath, sheetsAsked, sheetsPath, workOf,
+  assetText, beforeOf, byDay, factsOf, isRecord, jobAddress, leftOutText, lineOnPaper, needOf, partRows, photosText, picksJobs,
+  pileTitle, readingsOf, relatedOnPaper, sheetName, sheetPath, sheetsAsked, sheetsPath, workOf,
 } from "./jobSheet.js";
 
 const job = {
@@ -23,6 +23,12 @@ test("a sheet's address, and several's from the ticked ones or a calendar's days
 
 test("the code on a sheet is the job's address and says nothing of the job", () => {
   assert.equal(jobAddress("w1", "https://app.example"), "https://app.example/maintenance/work-orders/w1");
+});
+
+test("a job with photos says so beside its code, and one with none says nothing", () => {
+  assert.equal(photosText({ ...job, photos: 2 }), "2 photos: open the job to see them");
+  assert.equal(photosText({ ...job, photos: 1 }), "1 photo: open the job to see it");
+  assert.deepEqual([photosText({ ...job, photos: 0 }), photosText(job)], ["", ""]);
 });
 
 test("the facts say what it's on, who it's for and its day, and leave out what's not known", () => {

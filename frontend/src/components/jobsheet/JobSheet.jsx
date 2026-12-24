@@ -2,7 +2,7 @@ import { KINDS } from "../WorkDoneForm.jsx";
 import { actionKinds } from "../../maintenanceSubjects.js";
 import { formatDate } from "../../dates.js";
 import {
-  assetText, beforeOf, factsOf, isRecord, jobAddress, needOf, partRows, readingsOf, relatedOnPaper, sheetName, workOf,
+  assetText, beforeOf, factsOf, isRecord, jobAddress, needOf, partRows, photosText, readingsOf, relatedOnPaper, sheetName, workOf,
 } from "../../jobSheet.js";
 import { qrPath } from "../../qr.js";
 import "./JobSheet.css";
@@ -34,7 +34,7 @@ export default function JobSheet({ sheet: s, printed, workspace }) {
                 <h2>{sheetName(s)}</h2>
                 <Rows rows={factsOf(s, printed)} />
               </div>
-              <Code id={s.id} />
+              <Code id={s.id} photos={photosText(s)} />
             </div>
             {s.status === "cancelled" && <p className="jsheet-say">Cancelled{s.cancel_reason ? `: ${s.cancel_reason}` : "."}</p>}
             {related.length > 0 && <p className="jsheet-say">{related.join(". ")}.</p>}
@@ -56,13 +56,14 @@ function Rows({ rows }) {
   return <dl className="jsheet-rows">{rows.map((r) => <div key={r.label + r.text}><dt className="text-muted sm">{r.label}</dt><dd>{r.text}</dd></div>)}</dl>;
 }
 
-// The job's page, for a phone. It holds the page's address and nothing about the job.
-function Code({ id }) {
+// The job's page, for a phone. It holds the page's address and nothing about the job. `photos`: that it has some,
+// as they're on its page and not on paper.
+function Code({ id, photos }) {
   const { size, d } = qrPath(jobAddress(id, window.location.origin));
   return (
     <figure className="jsheet-code">
       <svg viewBox={`0 0 ${size} ${size}`} role="img" aria-label="A code that opens this work order" shapeRendering="crispEdges"><path d={d} /></svg>
-      <figcaption>Opens this job</figcaption>
+      <figcaption>Opens this job{photos && <span>{photos}</span>}</figcaption>
     </figure>
   );
 }

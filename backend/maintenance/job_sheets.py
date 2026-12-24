@@ -1,8 +1,9 @@
 """What goes on paper for a job: everything its sheet shows, for one job or several at once (Dec 2026).
 
-A sheet is the job as its page reads it (``work_order``), less what isn't about doing the work (its costs, its
-photos, who may see what), with the way down to what it's on, what's fitted there, and the parts to fetch with
-the store and shelf each is on. Nothing is worked out here and nothing is written: printing a job changes nothing.
+A sheet is the job as its page reads it (``work_order``), less what isn't about doing the work (its costs, who may
+see what) and its photos, which it only counts, with the way down to what it's on, what's fitted there, and the parts
+to fetch with the store and shelf each is on. Nothing is worked out here and nothing is written: printing a job
+changes nothing.
 
 Several come in the order they'd be done: work whose day has gone first, then by day, the most urgent first in
 each. They're named, or they're the open jobs on some days of the calendar (work_calendar.py), narrowed as it is.
@@ -80,7 +81,8 @@ class JobSheetOps:
 
     def _sheet(self, w: dict, today: str) -> dict:
         """A job as its sheet has it, less its parts. ``day``: the one it's planned for, else due; ``passed``: it has
-        gone, and the job is still open. ``within``: what the position it's on is inside, from the top."""
+        gone, and the job is still open. ``within``: what the position it's on is inside, from the top. ``photos``: how
+        many the job has, for the paper to say they're on its page."""
         wo = self.work_order(w["id"])
         subject, day = wo["subject"], w.get("planned_for") or w.get("due")
         node = self.s.node(self.org, subject["id"]) or {}
@@ -88,7 +90,7 @@ class JobSheetOps:
         fitted = wo.get("fitted") or {}
         return {k: wo[k] for k in _KEEP if k in wo} | {
             "day": day, "passed": bool(day and day < today and w["status"] in OPEN_STATUSES),
-            "within": [a["name"] for a in path], "tag": node.get("tag") or "",
+            "within": [a["name"] for a in path], "tag": node.get("tag") or "", "photos": len(wo.get("photos") or []),
             "item": fitted.get("item") if subject["kind"] == "position" else
             {k: node.get(k) for k in ("id", "name", "serial", "part_number")} if subject["kind"] == "item" else None}
 

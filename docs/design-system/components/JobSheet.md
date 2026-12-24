@@ -12,7 +12,7 @@ A job on paper: one sheet per job, and with several a page in front that lists t
 - **What stops somebody getting hurt comes first,** in the one heavy box: permits, isolation, what the law asks, what it waits for.
 - **A tick box for each step,** Pass and Fail for a check, a blank with its unit and limits for a number, a box for each choice. What was answered already is ticked or written in.
 - **Room for a pen:** a line to write on is `--space-8` high (about 8 mm). Tables here are the shared `table table-compact` with a line round every cell.
-- **The code** is 26 mm wide, black on white (`qr.js`), and holds the job page's address alone. Nothing about the job is in it.
+- **The code** is 26 mm wide, black on white (`qr.js`), and holds the job page's address alone. Nothing about the job is in it. A job with photos says so under the code ("2 photos: open the job to see them"): they aren't printed.
 - A closed or cancelled job prints as a record: what was done, and nothing to fill in.
 
 ## Pages

@@ -52,7 +52,7 @@ def test_a_sheet_has_the_place_the_parts_and_what_the_page_says(m):
     for key in ("number", "title", "notes", "instructions", "checklist", "needs", "people", "due"):
         assert sheet[key] == page[key], key
     assert sheet["needs"]["tasks"][0]["why"]["reference"] == "AS 1234"
-    assert not {"costs", "photos", "note_history"} & set(sheet)
+    assert sheet["photos"] == 0 and not {"costs", "note_history"} & set(sheet)
     assert len(_types(m)) == before  # printing writes nothing
 
 

@@ -38,6 +38,7 @@
 .jsheet-head > div { flex: 1 1 0; min-width: 0; }
 .jsheet-code { flex: none; width: 26mm; text-align: center; font-size: var(--fs-12); line-height: var(--lh-12); }
 .jsheet-code svg { display: block; width: 26mm; height: 26mm; }
+.jsheet-code figcaption > span { display: block; margin-top: var(--space-1); }
 .jsheet-say { margin-top: var(--space-2) !important; }
 .jsheet-words { white-space: pre-wrap; overflow-wrap: anywhere; }
 

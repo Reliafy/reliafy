@@ -13,6 +13,7 @@ import { readingRows } from "./workOrderReadings.js";
 
 export const MAX_SHEETS = 50; // printed at once (backend/maintenance/job_sheets.py)
 const day = (iso) => formatDate(iso, { weekday: true });
+const count = (n, one) => `${n} ${one}${n === 1 ? "" : "s"}`;
 
 // ---- where they're printed from ------------------------------------------------------------------
 
@@ -39,6 +40,9 @@ export const picksJobs = (asked) => !!(asked.ids || (asked.start && asked.end));
 
 // What a sheet's code opens: the job's page, by its id alone. It says nothing about the job.
 export const jobAddress = (id, origin) => `${origin}${workOrderPath(id)}`;
+
+// Under the code, for a job with photos: they aren't printed, so paper says they're there. "" for none.
+export const photosText = (s) => (s.photos ? `${count(s.photos, "photo")}: open the job to see ${s.photos === 1 ? "it" : "them"}` : "");
 
 // ---- a sheet ---------------------------------------------------------------------------------------
 
@@ -184,8 +188,6 @@ export function byDay(sheets) {
   }
   return groups;
 }
-
-const count = (n, one) => `${n} ${one}${n === 1 ? "" : "s"}`;
 
 // The front page's title: "Work for Mon 9 to Sun 15 Nov 2026", "Work for Thu 12 Nov 2026", or "12 jobs".
 export function pileTitle(read) {

@@ -54,7 +54,13 @@ for (const width of [1280, 400]) {
       await expect(sheet).toContainText("Request 1");
       await expect(sheet).toContainText("SEAL-KIT-40");
       await expect(sheet.locator("img")).toHaveCount(0); // its photo is on the job's page, which the code opens
+      await expect(sheet.getByRole("figure")).toContainText("1 photo: open the job to see it");
       await shot("paper");
+      if (width > 1100) { // the menu is its full width beside the paper, opened afresh too
+        await open(page, page.url().replace(/^https?:\/\/[^/]+/, ""));
+        await expect(sheet).toBeVisible();
+        await expect.poll(async () => (await page.locator(".sidebar").boundingBox()).width).toBe(206);
+      }
       await page.getByRole("button", { name: "Back", exact: true }).click();
       await expect(page).toHaveURL(/\/maintenance\/my-work$/);
 

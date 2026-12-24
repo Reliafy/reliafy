@@ -70,7 +70,8 @@ def test_its_sheet_says_what_the_request_did_and_leaves_the_photo_on_the_page(cr
     [sheet] = _on_paper(m, job["id"])
     assert "Request 1 from Sam" in sheet["notes"] and SAID in sheet["notes"]
     [photo] = m.photos_of(job["id"])
-    assert [x["name"] for x in photo["also_on"]] == ["Request 1"] and "photo" not in json.dumps(sheet)
+    assert [x["name"] for x in photo["also_on"]] == ["Request 1"]
+    assert sheet["photos"] == 1 and photo["id"] not in json.dumps(sheet)  # that it has one, for the paper to say
     # When the request's own words have gone, the paper still has them.
     ask("alex").captures.expire(asked[1])
     assert _on_paper(crew.on("alex"), job["id"])[0]["notes"] == sheet["notes"]
