@@ -79,7 +79,10 @@ export default function useDiagramState({ startsNew, startsNetwork = false, fitW
     });
   }, []);
   const idRef = useRef(1);
-  const rebaseRef = useRef(true);
+  // How many times the whole diagram has been replaced by one just opened (or a new one): set with
+  // the diagram itself, so the render that has the new diagram is the one that has the new count
+  // (useDiagramHistory).
+  const [opened, setOpened] = useState(0);
   // Always-current snapshot of the canvas, so the AI assistant can read the
   // live diagram via the bridge without stale-closure issues.
   const liveRef = useRef({ nodes: [], edges: [], unit: "" });
@@ -141,7 +144,7 @@ export default function useDiagramState({ startsNew, startsNetwork = false, fitW
       setSavedCalcTime(calcTime);
       setLinkedModelNames(modelNames || {});
       setSavedRbdReadOnly(readOnly);
-      rebaseRef.current = true;
+      setOpened((n) => n + 1);
       fitWhenMeasured(loadedNodes);
     },
     [setNodes, setEdges, fitWhenMeasured]
@@ -167,7 +170,7 @@ export default function useDiagramState({ startsNew, startsNetwork = false, fitW
     setSavedRbdEdited(null);
     setSavedCalcTime(null);
     setSavedRbdReadOnly(false);
-    rebaseRef.current = true;
+    setOpened((n) => n + 1);
     fitWhenMeasured(INITIAL_NODES);
   }, [setNodes, setEdges, fitWhenMeasured]);
 
@@ -247,7 +250,7 @@ export default function useDiagramState({ startsNew, startsNetwork = false, fitW
     rbdUnit, setRbdUnit, askUnit, setAskUnit, repairable, setRepairable, ccfGroups, setCcfGroups,
     diagramCosts, setDiagramCosts, policies, setPolicies, production, setProduction, mission, setMission,
     conditions, setConditions, tabKept, setTabKept, network, countedMeasures, costsField, setMode, setSafety,
-    idRef, newId, rebaseRef, changedOnOpenRef, liveRef, saveGraph, snapNow, saveGraphRef,
+    idRef, newId, opened, changedOnOpenRef, liveRef, saveGraph, snapNow, saveGraphRef,
     loadGraph, applyGraph, restoreGraph, applyDesign,
   };
 }
