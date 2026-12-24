@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {
-  ASSET_COLUMNS, PERSON_COLUMNS, amountColumns, amountText, answerText, asked, bare, firstDay, hasPeople, listCount, listScope, listTitle, money, monthChart, partRows, placeOptions, query,
+  ASSET_COLUMNS, PERSON_COLUMNS, amountColumns, amountText, answerText, asked, bare, firstDay, hasPeople, listCount, listScope, listTitle, money, moneySaid, monthChart, partRows, placeOptions, query,
   rowText, shortMonth, tiles, withList, withPeriod, withPlace,
 } from "./maintenancePerformance.js";
 
@@ -80,6 +80,14 @@ test("a figure's parts: a share of the whole only for the ones in it, and the od
   assert.deepEqual(partRows(cost).map((r) => r.text), ["$320", "$70.50", "$212"]);
   assert.equal(answerText(cost), "$603 in all.");
   assert.equal(answerText(visits), visits.answer);
+});
+
+test("money in the server's own sentences has the workspace's symbol; nothing else does", () => {
+  assert.equal(moneySaid("cost", "1,500 so far on 2 work orders still open isn't in here."), "$1,500 so far on 2 work orders still open isn't in here.");
+  assert.equal(moneySaid("cost", "40 of it is consumables, which aren't in a work order's own total."), "$40 of it is consumables, which aren't in a work order's own total.");
+  assert.equal(moneySaid("cost", "3 h have no rate, so they add nothing."), "3 h have no rate, so they add nothing.");
+  assert.equal(answerText({ key: "parts", answer: "8 different parts on 69 work orders, 7,118 in all." }), "8 different parts on 69 work orders, $7,118 in all.");
+  assert.equal(answerText({ key: "repair", answer: "Not enough yet: 1 repair, 2 h in all." }), "Not enough yet: 1 repair, 2 h in all.");
 });
 
 test("amounts read in their own unit", () => {
