@@ -46,6 +46,32 @@ for (const [width, height] of [[1440, 900], [400, 860]]) {
   });
 }
 
+// A share of the months whose bar came to half a pixel high was lost, with an error in the console. The
+// shares here step through that height a hundredth of a pixel at a time, whatever the chart's size.
+test("shares of the months too small to see still draw at 400 px", async ({ page, request, problems }) => {
+  const { id } = await (await request.post("/api/rbds", { data: { name: "Smoke guarantee thin", graph: { ...graph, costs: { contract: { target: 92, period: 720 } } } } })).json();
+  const thin = Array.from({ length: 41 }, (_, i) => 0.002 + 0.00005 * i);
+  await page.route(/\/api\/rbds\/analyze/, async (route) => {
+    const response = await route.fetch();
+    const body = await response.json();
+    if (body.contract?.periods?.shares) {
+      body.contract.periods = { ...body.contract.periods, edges: [...thin.map((_, i) => 0.51 + 0.01 * i), 0.92, 1],
+                                shares: [...thin, 1 - thin.reduce((a, b) => a + b, 0)] };
+    }
+    await route.fulfill({ response, json: body });
+  });
+  await page.setViewportSize({ width: 400, height: 860 });
+  await open(page, `/systems/b/${id}?tab=calc`);
+  await page.getByRole("button", { name: /^Calculate/ }).first().click();
+  const answer = page.locator(".rbd-answer").first();
+  await answer.getByRole("button", { name: /^Run simulation/ }).click({ timeout: 30_000 });
+  const bars = page.getByTestId("rbd-contract").locator(".js-plotly-plot .bars .point path");
+  await expect(bars).toHaveCount(thin.length + 1, { timeout: 60_000 });
+  expect(await bars.evaluateAll((all) => all.map((p) => p.getAttribute("d")).filter((d) => d.includes("NaN")))).toEqual([]);
+  await expectHealthy(page, problems, { label: "thin bars" });
+  await request.delete(`/api/rbds/${id}`);
+});
+
 // Four pumps of 25, one enough to have some flow, failing every 60 h and repaired in 8: 88% of the output
 // on average, so nearly every 720 h month is under 95% of it, while one or more pumps run nearly always.
 const pumps = {

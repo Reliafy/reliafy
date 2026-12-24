@@ -172,6 +172,9 @@ export function themedLayout(layout = {}, { narrow = false } = {}) {
       base[k] = { ...base[k], tickangle: 0, ...(k.startsWith("x") && over.type !== "category" ? { nticks: 4 } : {}) };
     }
   }
+  // Bars that touch have square corners: Plotly loses a rounded one that comes to half a pixel high
+  // (a share of 0.3%, say), with an error in the console.
+  if (layout.bargap === 0) base = { ...base, barcornerradius: 0 };
   const merged = deepMerge(base, layout);
   // On a phone a legend inside the plot covers the points beside it: it goes above, as every other one.
   if (narrow && insidePlot(layout.legend)) merged.legend = BASE_LAYOUT.legend;
