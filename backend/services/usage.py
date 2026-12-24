@@ -480,8 +480,12 @@ _SKIP_PREFIXES = (
     "/api/config", "/api/me/walkthroughs", "/api/rbd-blocks/model",
     "/api/auth/", "/api/public/",
 )
-# Never logged, by route: an operator sending an account a password link.
+# Never logged, by route: an operator sending an account a password link; and what a change to the plan, or
+# closing a job, would do, asked again as the form is filled in (nothing is saved).
 _SKIP_ROUTES: tuple[tuple[str, str], ...] = (
+    ("POST", "/api/maintenance/tasks/{id}/impact"),
+    ("POST", "/api/maintenance/plan/impact"),
+    ("POST", "/api/maintenance/work-orders/{id}/close/preview"),
     ("POST", "/api/org/users/{id}/reset"),
 )
 # Areas for the fallback name of an unmapped write: /api/<area>/… -> <name>.
@@ -501,13 +505,13 @@ _AREAS = {
 # no path value ever becomes part of a feature name.
 _MAINTENANCE_AREAS = frozenset({
     "captures", "classes", "conditions", "coordinates", "design-applies", "documents",
-    "failure-modes", "failure-reports", "fitments", "follow-design", "functional-failures",
-    "functions", "graph", "groups", "hierarchy", "import", "interfaces", "item-classes",
-    "items", "locations", "manufacturers", "packages", "parts", "photo-links", "photos",
-    "points", "position-models", "position-parts", "positions", "products", "proposals",
-    "rbd-ages-now", "rbd-tree-plan", "rcm", "readings", "schedule", "settings", "setup",
-    "signals", "standards", "stock-counts", "tasks", "trade-rates", "work-entries",
-    "work-orders",
+    "export", "failure-modes", "failure-reports", "fitments", "follow-design",
+    "functional-failures", "functions", "graph", "groups", "hierarchy", "import",
+    "interfaces", "item-classes", "items", "locations", "manufacturers", "packages",
+    "parts", "photo-links", "photos", "plan", "points", "position-models", "position-parts",
+    "positions", "products", "proposals", "rbd-ages-now", "rbd-tree-plan", "rcm",
+    "readings", "restarts", "schedule", "settings", "setup", "signals", "standards",
+    "stock-counts", "tasks", "trade-rates", "webhooks", "work-entries", "work-orders",
 })
 # A last path segment that says what a maintenance write does (in place of the
 # method's create/update/delete): /positions/{id}/retire -> maintenance_positions_retire.

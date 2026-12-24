@@ -102,6 +102,12 @@ closed POST /api/maintenance/tasks/{task_id}/retire
 open POST /api/maintenance/positions/{position_id}/retire
 open POST /api/maintenance/fitments/{fitment_id}/void
 open PATCH /api/maintenance/fitments/{fitment_id}
+closed POST /api/maintenance/tasks/{task_id}/impact
+closed POST /api/maintenance/plan/impact
+closed POST /api/maintenance/tasks/{task_id}/settle
+closed POST /api/maintenance/failure-reports/{report_id}/plan-changes
+closed POST /api/maintenance/failure-reports/{report_id}/plan-changes/{action_id}/make
+closed DELETE /api/maintenance/failure-reports/{report_id}/plan-changes/{action_id}
 closed GET /api/maintenance/classes/one
 closed PUT /api/maintenance/classes/costs
 closed PUT /api/maintenance/classes/replacement-cost
@@ -217,6 +223,7 @@ open POST /api/maintenance/locations/adopt-placements
 open PATCH /api/maintenance/locations/{location_id}
 open POST /api/maintenance/locations
 closed GET /api/maintenance/work-orders
+closed GET /api/maintenance/work-orders/export
 closed GET /api/maintenance/due
 closed POST /api/maintenance/work-orders
 closed POST /api/maintenance/work-orders/generate
@@ -290,6 +297,14 @@ closed GET /api/maintenance/work-orders/{work_order_id}
 closed POST /api/maintenance/work-orders/{work_order_id}/close
 closed POST /api/maintenance/work-orders/{work_order_id}/follow-ups
 closed PUT /api/maintenance/work-orders/{work_order_id}/lines/{task_id}
+closed GET /api/maintenance/tasks/{task_id}/restarts
+closed PUT /api/maintenance/tasks/{task_id}/restarts
+closed GET /api/maintenance/packages/{package_id}/steps
+closed POST /api/maintenance/restarts
+closed POST /api/maintenance/work-orders/{work_order_id}/close/preview
+closed POST /api/maintenance/points/{point_id}/meter-replaced
+closed PATCH /api/maintenance/points/{point_id}/meter-replaced
+closed POST /api/maintenance/points/{point_id}/meter-replaced/undo
 closed GET /api/maintenance/packages
 closed GET /api/maintenance/task-table
 closed GET /api/maintenance/packages/propose
