@@ -169,7 +169,9 @@
   color: var(--accent-text);
 }
 
+/* A block, not the row every other header is (library.css): the title goes under the date. */
 .blog-article-head {
+  display: block;
   margin: var(--space-4) 0 var(--space-6);
   padding-bottom: var(--space-6);
   border-bottom: 1px solid var(--border);
