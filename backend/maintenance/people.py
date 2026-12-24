@@ -138,7 +138,7 @@ class People:
         lines = list(lines)
         if not lines or not self.runs:
             return {}
-        found = {}
+        found: dict[str, float | None] = {}
         for n in range(0, len(lines), 1000):
             ids = [x["id"] for x in lines[n:n + 1000]]
             found |= {d["_id"]: d["rate"] for d in self.db[LINE_RATES].find({"_id": {"$in": ids}, "owner_id": self.owner})}

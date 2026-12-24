@@ -1596,6 +1596,42 @@ read lists them as `follow_ups`, each with the repair job raised for it
 - **Older repair jobs** have no such event, so nothing says which finding they
   were for: the finding is still offered.
 
+## Who does the work: people, priorities and rates
+
+The people on a job, who usually does a task or a package, how urgent each is, and
+what an hour of somebody's costs (`backend/maintenance/assigned.py`,
+`backend/maintenance/people.py`, Dec 2026). All of it is optional.
+
+| Event | Payload | Projects |
+|---|---|---|
+| `work_order.assigned` | id, people (`[{uid, name}]`, the lead first, at most ten; `[]` nobody), on | `people` on the work order, and `assignee`, the lead's name |
+| `work_order.priority_set` | id, priority (`urgent`, `high`, `normal`, `low` or null), on | `priority` |
+| `task.usual_set`, `package.usual_set` | id, people, priority, on | `usual_people` and `priority` on the task or package |
+| `work_order.labour_by` | id, work_order_id, hours, who, uid, rate, rate_private, on, note | a `Labour` node, as `work_order.labour`, with `uid` and `rate_private` |
+
+- **A person is a member's account id, or a typed name.** The id and the name as it
+  was are both kept; the name shown is the one they have now. A typed name is never
+  matched to a member. An id that isn't in the team any more reads `left: true`.
+- **`assignee` still works.** It's the lead's name, so what read one typed name
+  before reads the same. A job with an `assignee` and no `people` (every one from
+  before) has that typed name as its lead. Setting `assignee` on a job with people
+  picked for it changes its lead, as `work_order.assigned`.
+- **One event a record**, also when several jobs are ticked or a leaver's are handed
+  over: an operator erasing one asset's history couldn't take an event that names
+  another asset's job too ("Erasing part of a workspace").
+- **A job raised takes what its task or package says then**: `work_order.assigned`
+  and `work_order.priority_set` follow its opening, only where something is set. A
+  package's job takes the package's own, never its tasks'. A later change reaches
+  open jobs only when asked, and only those not started (`job_lines.py`).
+- **Rates aren't in the log or the graph.** Both are read by everyone in the
+  workspace, and by its exports and webhooks. A member's usual hourly rate is in
+  `maintenance_rates`, by the day it starts, and what each line of their hours cost
+  in `maintenance_line_rates`. The event says only `rate_private: true`, with `rate`
+  null. `with_rates` fills them in for whoever runs the workspace; for anyone else,
+  and where nobody is asking (an export's job, a webhook, the daily run), the line
+  has no rate and `totals.private_rates` counts the lines left out. Reading a
+  `Labour` node's rate anywhere else misses these lines: go through `with_rates`.
+
 ## Work order numbers
 
 A work order's number comes from the event log's counter

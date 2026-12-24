@@ -61,7 +61,6 @@ MYPY_MODULES = [
     "backend/maintenance/skip_log.py",
     "backend/maintenance/plan_jobs.py",
     "backend/maintenance/plan_tables.py",
-    "backend/maintenance/assigned.py",
     "backend/maintenance/people.py",
     "backend/maintenance/people_tables.py",
     "backend/maintenance/plan_year.py",

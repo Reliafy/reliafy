@@ -1078,6 +1078,31 @@ by the job, and one with no choice gets a job of its own on its limit. `tasks.re
 (what it counts from, in `words`) and `restarts_on_done`, and `GET
 /api/maintenance/tasks/{id}/restarts` its history.
 
+**Who does the work, and how urgent it is.** These work with work orders on, and aren't in the tool's
+action list. A person is `{uid}`, a member of the team (`me` is you), or `{name}`, somebody outside it; a
+typed name is never taken for a member's.
+
+| Route (`/api/maintenance` before it) | Action | What it takes and gives |
+|---|---|---|
+| `GET /people` | `people_data.team` | The `members` to pick from (`uid`, `name`, `me`, `has_rate`), and `left`: who isn't in the team any more with work in their name (`work_orders`, `tasks`, `packages`: how many of each). `rate` is there only for whoever runs the workspace |
+| `GET /my-work` | `people_data.my_work` | The open work orders you're on: `late`, `this_week` (due or planned by Sunday, `week_ends`) and `later`, the most urgent first, then by due date |
+| `GET /work-orders?person=&priority=` | `people_data.work_orders` | `person`: a uid, `me`, `nobody` or `name:Acme Pumps`; `priority`: `urgent`, `high`, `normal`, `low` or `none`. The export takes them too |
+| `POST /work-orders/assign` | `people.assign` | `work_order_ids` (up to 200) and `people`: the lead first, up to nine others; `[]` nobody |
+| `POST /work-orders/priority` | `people.set_priority` | `work_order_ids`, `priority` (null: none) |
+| `POST /work-orders/planned` | `people.plan` | `work_order_ids`, `planned_for` (null: none); their due dates stay |
+| `GET`, `PUT /usual/{target_id}` | `people_data.usual`, `people.set_usual` | Who usually does a task or a work package (`people`) and its `priority`, which each job raised from it takes. `open_jobs: true` changes its open jobs that haven't started too |
+| `POST /people/hand-over` | `people.hand_over` | `uid`, `to` (a person, or null): their open jobs, and what they usually do, in one go |
+| `PUT /people/{uid}/rate` | `people.set_rate` | `rate` (null: none): what an hour of theirs costs, from today. Only whoever runs the workspace |
+
+A work order has `people` (`uid`, `name`, `lead`, and `left` for somebody who has left the team) and
+`priority`; `assignee` is the lead's name. `POST` and `PATCH /work-orders` take `people` and `priority` too.
+
+Hours logged with `uid` instead of `who` (`work_orders.labour`) are priced at that person's usual rate.
+What it is, and what those hours cost, is given only to whoever runs the workspace (a team's owner, or an
+administrator on a server of your own). Anyone else gets the line with `rate` null and `rate_private`
+true, totals without it, and `private_rates` in the totals: how many lines they leave out. The export of
+everything, webhooks and the event log never have it.
+
 The next visit of a task, a work package or an open job (`{target_id}` is any of
 the three ids) can be put off or skipped:
 
@@ -1585,6 +1610,8 @@ never its address or secret); nothing over the API can change them.
 | `work_order.opened` | A work order is opened: by hand, from a task coming due, by a work package or by an alarm. |
 | `work_order.closed` | It's closed, with what was done. |
 | `work_order.cancelled` | It's cancelled. |
+| `work_order.assigned` | It's given to somebody, or taken off everybody. Several changed at once are one each. |
+| `work_order.priority_set` | Its priority changes. |
 | `alarm.raised` | A reading past a measurement point's alarm limit opened an inspection. The inspection is a `work_order.opened` of its own, sent just before. |
 | `proposal.made` | A change to a task is proposed (its interval, or retiring it). |
 | `proposal.decided` | Someone accepted or rejected it. |
@@ -1609,6 +1636,7 @@ Every body has the same outside, and the record in `data`:
       "subject": {"kind": "position", "id": "a1b2", "name": "Pump 1", "tag": "P-101", "path": "Pump station › Pump 1"},
       "location": {"id": "c3d4", "name": "Northside", "path": "Northside"},
       "task": null, "package": null,
+      "assigned_to": [{"id": "7c21", "name": "Priya Nair", "lead": true}], "priority": "high",
       "url": "https://reliafy.com/maintenance/work-orders/0c1d2e3f"
     }
   }
@@ -1618,6 +1646,8 @@ Every body has the same outside, and the record in `data`:
 - `work_order.opened` from a work package also has `lines` (its tasks, the first 100) and `lines_total`.
 - `work_order.closed` has `closed`, `close_notes` and `actions` (each with `kind`, `finding`, `failure_mode`
   and `notes`); `work_order.cancelled` has `closed` and `cancel_reason`.
+- `assigned_to` has the lead first; `id` is null for a typed name. `priority` is `urgent`, `high`, `normal`,
+  `low` or null.
 - `alarm.raised` has `alarm` (`message`, which says the reading and the limit; `point` with its unit and
   limits; `subject`) and the `work_order` it opened.
 - `proposal.made` and `proposal.decided` have `proposal`: `kind` (`interval` or `retire`), `current`,
