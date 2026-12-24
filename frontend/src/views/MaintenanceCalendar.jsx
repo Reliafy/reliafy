@@ -9,6 +9,7 @@ import { useCalendarDays, useMoving, useNarrow } from "../components/calendar/us
 import LoadFailed from "../components/LoadFailed.jsx";
 import { ViewOnlyNote, useViewOnly } from "../components/MaintenanceDoor.jsx";
 import { today as workspaceToday } from "../components/MaintenanceParts.jsx";
+import { usePeople } from "../components/PeopleParts.jsx";
 import { ListFilter, SectionHeader, SectionToolbar } from "../components/SectionPage.jsx";
 import { MoveVisitDialog } from "../components/VisitMoves.jsx";
 import Button from "../components/ui/Button.jsx";
@@ -44,8 +45,9 @@ export default function MaintenanceCalendar() {
   const narrow = useMemo(() => JSON.parse(narrowKey), [narrowKey]);
   const viewOnly = useViewOnly();
   const [said, setSaid] = useState(null); // {text, tone?, action?}
-  const [trades, setTrades] = useState([]);
+  const [has, setHas] = useState({}); // what the work there can be narrowed to: {trades, people, priorities}
   const [subjects, setSubjects] = useState([]);
+  const team = usePeople();
   useEffect(() => {
     let live = true;
     Promise.all([getMaintenanceTree(), listMaintenanceLocations()])
@@ -58,8 +60,8 @@ export default function MaintenanceCalendar() {
     Object.entries(change).forEach(([k, v]) => (v ? next.set(k, v) : next.delete(k)));
     return next;
   }, { replace: true }), [setParams]);
-  const filters = <CalendarFilters narrow={narrow} choices={{ subjects, trades }} onChange={(key, value) => go({ [key]: value })} />;
-  const shared = { narrow, filters, viewOnly, onTrades: setTrades };
+  const filters = <CalendarFilters narrow={narrow} choices={{ ...has, subjects, team }} onChange={(key, value) => go({ [key]: value })} />;
+  const shared = { narrow, filters, viewOnly, onChoices: setHas };
   return (
     <div className="app">
       <SectionHeader section="maintenance" title={CALENDAR_LABEL} help={HELP}
@@ -78,7 +80,7 @@ export default function MaintenanceCalendar() {
 // The page's filters: one drop-down for each of FILTERS (maintenanceCalendar.js), where a new one is added.
 function CalendarFilters({ narrow, choices, onChange }) {
   return FILTERS.map((f) => {
-    const options = f.choices(choices);
+    const options = f.choices(choices, narrow[f.key]);
     // A filter in the address shows even before its choices are read, so it can be taken off.
     if (!options.length && !narrow[f.key]) return null;
     const known = options.some((o) => o.value === narrow[f.key]);
@@ -87,7 +89,7 @@ function CalendarFilters({ narrow, choices, onChange }) {
   });
 }
 
-function Days({ view, day, today, narrow, filters, viewOnly, go, onTrades, onSaid }) {
+function Days({ view, day, today, narrow, filters, viewOnly, go, onChoices, onSaid }) {
   const navigate = useNavigate();
   const box = useRef(null);
   const list = useNarrow(box, GRID_WIDTH);
@@ -95,7 +97,7 @@ function Days({ view, day, today, narrow, filters, viewOnly, go, onTrades, onSai
   const { read, error, busy, reload, setRead } = useCalendarDays({ ...range, perDay: PER_DAY[list ? "list" : view], ...narrow });
   const [modal, setModal] = useState(null); // {plan: entry} | {visit: entry, what, to?} | {whole}
   const [spoken, say] = useState("");
-  useEffect(() => { if (read?.trades) onTrades(read.trades); }, [read?.trades, onTrades]);
+  useEffect(() => { if (read) onChoices({ trades: read.trades, people: read.people, priorities: read.priorities }); }, [read, onChoices]);
 
   const done = (text) => { setModal(null); onSaid({ text }); reload(); };
   // A job is planned as it lands; a refusal, or a change sent for approval, puts it back where it was.

@@ -5,6 +5,7 @@ import { explorerPath } from "./assetTree.js";
 import { formatDate } from "./dates.js";
 import { formatCount, formatDecimals } from "./format.js";
 import { CALENDAR_PATH, packagePath, workOrderPath } from "./maintenanceOrders.js";
+import { PRIORITY_FILTER, leadText, personFilter } from "./maintenancePeople.js";
 import { subjectPath } from "./maintenanceSubjects.js";
 
 export { CALENDAR_PATH };
@@ -26,18 +27,21 @@ const plural = (n, one, many = `${one}s`) => `${formatCount(n)} ${n === 1 ? one 
 
 // ---- what's asked for --------------------------------------------------------------------------------
 
-// The filters, in the order the bar shows them: the one place a new one goes (who it's assigned to, its
-// priority). Each is a key of the page's address, of the API's question and, with the choices the page
-// has loaded, a drop-down.
-//   choices({subjects, trades}) → [{value, label}], the "everything" choice first
+// The filters, in the order the bar shows them: the one place a new one goes. Each is a key of the page's
+// address, of the API's question and, with the choices the page has loaded, a drop-down.
+//   choices({subjects, trades, people, priorities, team}, chosen) → [{value, label}], the "everything" choice first
 export const FILTERS = [
   { key: "on", label: "Asset or place", searchable: true,
     choices: ({ subjects = [] }) => (subjects.length ? [{ value: "", label: "Every asset and place" }, ...subjects] : []) },
   { key: "trade", label: "Trade",
     choices: ({ trades = [] }) => (trades.length ? [{ value: "", label: "Every trade" }, ...trades.map((t) => ({ value: t, label: t }))] : []) },
+  // As the Orders list has them, and like it only where some work is somebody's, or has a priority.
+  { key: "person", label: "Assigned to",
+    choices: ({ people = [], team }, chosen) => (people.length || chosen ? personFilter([{ people }], team, chosen) : []) },
+  { key: "priority", label: "Priority", choices: ({ priorities = [] }, chosen) => (priorities.length || chosen ? PRIORITY_FILTER : []) },
 ];
 
-// The page's address, read: {tab, view, day (any day in what's shown), narrow: {on, trade}}. Never a day that
+// The page's address, read: {tab, view, day (any day in what's shown), narrow: {on, trade, person, priority}}. Never a day that
 // has gone: what's still to do from one is late, and what's done is on the Orders page.
 export function readCalendar(params, today) {
   const day = params.get("day");
@@ -105,10 +109,10 @@ export function entryPath(e) {
 
 export const hoursText = (n) => `${formatDecimals(n, { max: 1 })} h`;
 
-// The line under its name: what it's on, who does it, how long.
+// The line under its name: what it's on, who has it (a visit: who usually does it), its trade, how long.
 export function entryMeta(e) {
   const on = e.subject ? [e.subject.name, e.subject.within && `in ${e.subject.within}`].filter(Boolean).join(" ") : "";
-  return [on, e.kind === "visit" && e.package ? plural(e.tasks, "task") : "", e.trade, e.hours ? hoursText(e.hours).replace(" ", "\u00a0") : ""]
+  return [on, leadText(e.people), e.kind === "visit" && e.package ? plural(e.tasks, "task") : "", e.trade, e.hours ? hoursText(e.hours).replace(" ", "\u00a0") : ""]
     .filter(Boolean).join(" · ");
 }
 
@@ -213,9 +217,9 @@ export function leftOutText({ late, no_date: undated }) {
           undated.jobs ? `${plural(undated.jobs, "job")} with no date ${undated.jobs === 1 ? "isn't" : "aren't"} counted.` : ""].filter(Boolean).join(" ");
 }
 
-// Why the hours aren't compared, narrowed to one asset or place.
-export const notComparedText = ({ trades }, narrow) => (narrow.on && trades.some((t) => t.hours != null)
-  ? "The hours available are for all your work, so they aren't compared with one asset or place." : "");
+// Why the hours aren't compared, narrowed to one asset or place, person or priority.
+export const notComparedText = ({ trades }, { on, person, priority }) => ((on || person || priority) && trades.some((t) => t.hours != null)
+  ? "The hours available are for all your work, so they aren't compared with part of it." : "");
 
 // The Hours available form: {trade: text}, and what it sends (only what changed; "" clears one).
 export const hoursForm = (trades) => Object.fromEntries(trades.filter((t) => t.trade).map((t) => [t.trade, t.hours == null ? "" : String(t.hours)]));

@@ -15,8 +15,8 @@ import { TradeHoursDialog } from "./CalendarDialogs.jsx";
 
 // The hours each week needs, by trade, against the hours each trade has, so a week with too much on it shows.
 //   narrow, filters  the page's filters: what's asked for, and their drop-downs
-//   onTrades(names)  the trades with work there, for the trade filter
-export default function WorkAhead({ narrow, filters, onTrades, viewOnly, onSaid }) {
+//   onChoices({trades, people, priorities})  what the work there can be narrowed to, for the filters
+export default function WorkAhead({ narrow, filters, onChoices, viewOnly, onSaid }) {
   const [weeks, setWeeks] = useState(WEEKS_AHEAD[0]);
   const [data, setData] = useState(null);
   const [error, setError] = useState(null);
@@ -25,10 +25,10 @@ export default function WorkAhead({ narrow, filters, onTrades, viewOnly, onSaid 
   const load = useCallback(() => {
     let live = true;
     setError(null);
-    getWorkAhead({ weeks, ...narrow }).then((d) => { if (live) { setData(d); onTrades(d.trades.map((t) => t.trade).filter(Boolean)); } },
+    getWorkAhead({ weeks, ...narrow }).then((d) => { if (live) { setData(d); onChoices({ ...d, trades: d.trades.map((t) => t.trade).filter(Boolean) }); } },
       (e) => live && setError(e));
     return () => { live = false; };
-  }, [weeks, narrow, onTrades]);
+  }, [weeks, narrow, onChoices]);
   useEffect(() => load(), [load]);
   if (error) return <LoadFailed what="Couldn't work out the weeks ahead." error={error} onRetry={load} />;
   const trades = data ? data.trades : [];

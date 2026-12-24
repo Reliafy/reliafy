@@ -22,7 +22,7 @@ export default function CalendarDays({ days, view, list, board, busy, onMore }) 
         <thead><tr>{WEEKDAYS.map((d) => <th key={d} scope="col" className="text-muted xs">{d}</th>)}</tr></thead>
         <tbody>
           {weeksOf(days).map((week) => (
-            <tr key={week[0].on}>{week.map((d) => <DayCell key={d.on} day={d} board={board} onMore={onMore} />)}</tr>
+            <tr key={week[0].on}>{week.map((d) => <DayCell key={d.on} day={d} board={board} onMore={onMore} small={view === "month"} />)}</tr>
           ))}
         </tbody>
       </table>
@@ -37,7 +37,7 @@ function over(board, day) {
   return canMove(e, day, board.today).ok ? "is-target" : "is-refused";
 }
 
-function DayCell({ day: d, board, onMore }) {
+function DayCell({ day: d, board, onMore, small }) {
   const { drag, today } = board;
   const classes = ["cal-day", d.off && "is-off", d.on < today && "is-past", d.on === today && "is-today",
     drag?.entry && !canMove(drag.entry, d.on, today).ok && "is-shut", over(board, d.on)];
@@ -54,18 +54,18 @@ function DayCell({ day: d, board, onMore }) {
           <span className="sr-only">{dayLabel(d.on)}</span></span>
         <span className="cal-day-note text-muted xs">{dayNote(d, today)}</span>
       </div>
-      <DayBody day={d} board={board} onMore={onMore} />
+      <DayBody day={d} board={board} onMore={onMore} small={small} />
     </td>
   );
 }
 
-function DayBody({ day: d, board, onMore, line = false }) {
+function DayBody({ day: d, board, onMore, line = false, small = false }) {
   const more = moreText(d.count, d.entries.length);
   return (
     <>
       {d.shutdowns.map((s) => <Chip key={s.id} tone="warning" className="cal-shutdown" title={shutdownText(s)}>{shutdownText(s)}</Chip>)}
       {d.entries.length > 0 && (
-        <ul className="cal-entries">{d.entries.map((e) => <CalendarEntry key={entryKey(e)} entry={e} board={board} line={line} />)}</ul>
+        <ul className="cal-entries">{d.entries.map((e) => <CalendarEntry key={entryKey(e)} entry={e} board={board} line={line} small={small} />)}</ul>
       )}
       {more && <Button variant="link" size="sm" className="quiet" onClick={() => onMore(d)} aria-label={`${more} on ${dayLabel(d.on)}`}>{more}</Button>}
     </>

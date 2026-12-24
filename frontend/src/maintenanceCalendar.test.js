@@ -44,23 +44,41 @@ test("what's shown has a title in words", () => {
 
 test("the address says what's shown; nonsense in it is left out", () => {
   const read = readCalendar(new URLSearchParams("view=week&day=2027-03-02&on=p1&trade=Fitter"), TODAY);
-  assert.deepEqual(read, { tab: "calendar", view: "week", day: "2027-03-02", narrow: { on: "p1", trade: "Fitter" } });
+  assert.deepEqual(read, { tab: "calendar", view: "week", day: "2027-03-02", narrow: { on: "p1", trade: "Fitter", person: "", priority: "" } });
   assert.deepEqual(readCalendar(new URLSearchParams("view=year&day=2027-02-31&tab=x"), TODAY),
-    { tab: "calendar", view: "month", day: TODAY, narrow: { on: "", trade: "" } });
+    { tab: "calendar", view: "month", day: TODAY, narrow: { on: "", trade: "", person: "", priority: "" } });
   assert.equal(readCalendar(new URLSearchParams("day=2026-11-30"), TODAY).day, TODAY); // a day that's gone
 });
 
 test("a filter with nothing to choose isn't shown, and each has an everything choice first", () => {
   for (const f of FILTERS) {
     assert.deepEqual(f.choices({}), []);
-    assert.equal(f.choices({ subjects: [{ value: "p1", label: "Feed pump A" }], trades: ["Fitter"] })[0].value, "");
+    assert.equal(f.choices({ subjects: [{ value: "p1", label: "Feed pump A" }], trades: ["Fitter"],
+      people: [{ uid: null, name: "Acme Pumps" }], priorities: ["urgent"] })[0].value, "");
   }
+});
+
+test("who it's assigned to and its priority are asked for as on the Orders list", () => {
+  const read = readCalendar(new URLSearchParams("person=group:g1&priority=none"), TODAY);
+  assert.deepEqual([read.narrow.person, read.narrow.priority], ["group:g1", "none"]);
+  const [person, priority] = ["person", "priority"].map((k) => FILTERS.find((f) => f.key === k));
+  const people = [{ uid: "u2", name: "Robin Hart" }, { uid: null, name: "Acme Pumps" }];
+  const team = { members: [{ uid: "u1", name: "Sam Lee" }, { uid: "u2", name: "Robin Hart" }], groups: [{ id: "g1", name: "Fitters" }] };
+  assert.deepEqual(person.choices({ people, team }).map((o) => o.value), ["", "me", "nobody", "u1", "u2", "group:g1", "name:Acme Pumps"]);
+  assert.deepEqual(person.choices({ people: people.slice(1), team: { members: null, groups: [] } }).map((o) => o.value), ["", "nobody", "name:Acme Pumps"]);
+  // The address's own choice can always be taken off, with nobody on anything now.
+  assert.deepEqual(person.choices({ people: [] }, "name:Jo").at(-1), { value: "name:Jo", label: "Jo" });
+  assert.deepEqual(priority.choices({ priorities: ["high"] }).map((o) => o.value), ["", "urgent", "high", "normal", "low", "none"]);
+  assert.equal(priority.choices({ priorities: [] }, "urgent").length, 6);
 });
 
 test("an entry says what it's on, who does it and how long", () => {
   assert.equal(entryName(job), "#12 Fix the guard");
   assert.equal(entryMeta(job), "Motor in Feed pump A · Fitter · 3\u00a0h");
   assert.equal(entryMeta(visit), "Feed pump A · 2 tasks");
+  const people = [{ uid: "u1", name: "Sam Lee" }, { uid: null, name: "Acme Pumps" }];
+  assert.equal(entryMeta({ ...job, people }), "Motor in Feed pump A · Sam Lee +1 · Fitter · 3\u00a0h");
+  assert.equal(entryMeta({ ...visit, people: [{ group_id: "g1", name: "Fitters" }] }), "Feed pump A · Anyone in Fitters · 2 tasks");
   assert.equal(entryPath(job), "/maintenance/work-orders/w1");
   assert.equal(entryPath(visit), "/maintenance/packages/k1");
   assert.match(entryPath({ ...visit, package: false, id: "t1" }), /sel=p1.*mtask=t1/);
@@ -149,8 +167,9 @@ test("a week's hours are beside what each trade has, and say how far over", () =
   assert.equal(leftOutText({ late: { jobs: 1, visits: 2 }, no_date: { jobs: 1 } }),
     "3 late jobs and visits aren't counted in a week until planned for one. 1 job with no date isn't counted.");
   assert.equal(leftOutText({ late: { jobs: 0, visits: 0 }, no_date: { jobs: 0 } }), "");
-  assert.match(notComparedText({ trades: [{ trade: "Fitter", hours: 38 }] }, { on: "p1" }), /aren't compared with one asset or place/);
-  assert.equal(notComparedText({ trades: [{ trade: "Fitter", hours: 38 }] }, { on: "" }), "");
+  assert.match(notComparedText({ trades: [{ trade: "Fitter", hours: 38 }] }, { on: "p1" }), /aren't compared with part of it/);
+  assert.match(notComparedText({ trades: [{ trade: "Fitter", hours: 38 }] }, { person: "me" }), /for all your work/);
+  assert.equal(notComparedText({ trades: [{ trade: "Fitter", hours: 38 }] }, { on: "", trade: "Fitter", person: "", priority: "" }), "");
   assert.equal(notComparedText({ trades: [{ trade: "Fitter", hours: null }] }, { on: "p1" }), "");
 });
 

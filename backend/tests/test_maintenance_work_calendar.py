@@ -3,13 +3,15 @@ own, what moving something changes, and a trade's hours. A rebuilt graph matches
 
 from datetime import date, datetime, time, timedelta, timezone
 
+import mongomock
 import pytest
 
 from backend.maintenance import plan_year, service
 from backend.maintenance.approvals.gate import Held
+from backend.maintenance.people import People
 from backend.maintenance.service import PROJECTORS, Invalid, Maintenance, NotFound
 from backend.maintenance.store import GraphStore
-from backend.tests.approvals_support import Crew
+from backend.tests.approvals_support import ORG, Crew
 
 TODAY = "2027-01-04"  # a Monday
 
@@ -78,7 +80,7 @@ def test_each_day_has_its_visits_and_its_jobs(m):
     visit = _find(read, "Quarterly visit")
     assert visit == {"kind": "visit", "id": p["visit"], "name": "Quarterly visit", "on": "2027-02-01", "due": "2027-02-01", "package": True,
                      "tasks": 2, "late": False, "trade": "", "hours": 4.5, "movable": True,
-                     "subject": {"kind": "position", "id": p["pump"], "name": "Feed pump A", "within": ""}}
+                     "people": [], "priority": None, "subject": {"kind": "position", "id": p["pump"], "name": "Feed pump A", "within": ""}}
     looks = [e for d in read["days"] for e in d["entries"] if e["name"] == "Look over"]
     assert [e["movable"] for e in looks] == [True, False, False, False]  # only its next can be put off
 
@@ -370,3 +372,103 @@ def test_looking_at_it_changes_nothing(m, clock):
     assert m.s.event_count(m.org) == logged and m.s.snapshot() == graph and everything() == before
     m.set_trade_hours({"Fitter": 76})
     assert everything() == before
+
+
+# ---- who has it, and how urgent it is ---------------------------------------------------------
+
+
+@pytest.fixture()
+def crew(clock, monkeypatch):
+    """Three of a team, two of them the Fitters, sharing one workspace: crew.on(uid) is it as that one sees it."""
+    c = Crew(monkeypatch, ("Dana", "Ben", "Cat"), today=TODAY)
+    db = mongomock.MongoClient()["calendar"]
+    db.teams.insert_one({"_id": "plant", "name": "Plant team", "owner_uid": "dana", "members": list(c.people.values())})
+    signed_in = c.on
+
+    def on(uid):
+        m = signed_in(uid)
+        m.people = People(db, ORG, c.people[uid])
+        return m
+    c.on, c.fitters = on, c.group("Fitters", "ben", "cat")
+    return c
+
+
+def test_who_has_it_and_its_priority_are_on_it_and_narrow_it(crew):
+    m, ben = crew.on("dana"), crew.on("ben")
+    p = _plant(m)
+    m.set_usual(p["visit"], [{"group_id": crew.fitters}], "high")
+    m.set_usual(p["look"], [{"uid": "ben"}, {"name": "Acme Pumps"}])
+    m.set_usual(p["grease"], [{"uid": "cat"}], "low")  # in the package: whoever has the package has its visit
+    seal = m.open_work_order(p["pump"], "Fix the seal", due="2027-01-20")["id"]
+    m.assign_work_orders([seal], [{"uid": "cat"}])
+    m.prioritise_work_orders([seal], "urgent")
+    m.open_work_order(p["other"], "Paint the guard", due="2027-01-20")
+
+    read = m.calendar("2027-01-04", "2027-02-28")
+    visit, look, job = (_find(read, n) for n in ("Quarterly visit", "Look over", "Fix the seal"))
+    assert ([x["name"] for x in visit["people"]], visit["priority"]) == (["Fitters"], "high")
+    assert ([x["name"] for x in look["people"]], look["priority"]) == (["Ben", "Acme Pumps"], None)
+    assert ([x["uid"] for x in job["people"]], job["priority"]) == (["cat"], "urgent")
+    # What it can be narrowed to is what the work there has, whatever it's narrowed to.
+    here = m.calendar("2027-01-04", "2027-02-28", person="nobody")
+    for one in (read, here):
+        assert [x["name"] for x in one["people"]] == ["Acme Pumps", "Ben", "Cat", "Fitters"]
+        assert one["priorities"] == ["urgent", "high"] and all("lead" not in x for x in one["people"])
+    assert m.calendar("2027-01-04", "2027-02-28", on=p["other"])["priorities"] == []
+
+    def names(who, **narrow):
+        got = who.calendar("2027-01-04", "2027-02-28", **narrow)
+        return {e["name"] for d in [*got["days"], got["late"], got["no_date"]] for e in d["entries"]}
+
+    everything = names(m)
+    assert names(m, person="nobody") == everything - {"Quarterly visit", "Look over", "Fix the seal"}
+    assert names(m, person="ben") == {"Look over"} == names(m, person="name:acme pumps")
+    assert names(m, person=f"group:{crew.fitters}") == {"Quarterly visit"} == names(m, priority="high")
+    # Mine are also those for a group I'm in.
+    assert names(ben, person="me") == {"Quarterly visit", "Look over"} and names(m, person="me") == set()
+    assert names(m, priority="urgent") == {"Fix the seal"} and "Fix the seal" not in names(m, priority="none")
+    assert names(m, person="cat", trade="Fitter") == set()
+    with pytest.raises(Invalid, match="[Pp]riority"):
+        m.calendar(priority="soon")
+    _same_after_rebuild(m)
+
+
+def test_a_visit_says_who_its_job_will_be_given_to(crew):
+    m = crew.on("dana")
+    p = _plant(m)
+    m.set_usual(p["visit"], [{"group_id": crew.fitters}], "high")
+    m.set_usual(p["look"], [{"uid": "ben"}], "urgent")
+    said = {e["id"]: (e["people"], e["priority"]) for d in m.calendar("2027-01-04", "2027-02-28")["days"]
+            for e in reversed(d["entries"]) if e["kind"] == "visit"}
+    assert m.generate_work_orders(horizon_days=40)
+    jobs = {e["name"]: (e["people"], e["priority"]) for d in m.calendar("2027-01-04", "2027-02-28")["days"]
+            for e in d["entries"] if e["kind"] == "job"}
+    assert jobs["Look over"] == said[p["look"]] and jobs["Quarterly visit"] == said[p["visit"]]
+
+
+def test_the_urgent_ones_come_first_and_nothing_moves_where_none_is_set(m):
+    p = _plant(m)
+    for title in ("Oil leak", "Loose guard", "Noisy fan"):
+        m.open_work_order(p["pump"], title, due="2027-01-20")
+    on = lambda: next(d for d in m.calendar("2027-01-18", "2027-01-24")["days"] if d["on"] == "2027-01-20")["entries"]  # noqa: E731
+    assert [e["name"] for e in on()] == ["Oil leak", "Loose guard", "Noisy fan"]
+    first, last = on()[0]["id"], on()[2]["id"]
+    m.prioritise_work_orders([last], "urgent")
+    m.prioritise_work_orders([first], "low")
+    assert [e["name"] for e in on()] == ["Noisy fan", "Loose guard", "Oil leak"]
+
+
+def test_one_persons_hours_ahead_arent_held_against_the_trades(crew):
+    m = crew.on("dana")
+    p = _plant(m)
+    m.set_trade_hours({"Operator": 1})
+    m.set_usual(p["look"], [{"uid": "ben"}, {"uid": "cat"}], "high")
+    whole = m.work_ahead(4)
+    assert whole["weeks"][1]["has"] == {"Operator": 1} and [x["uid"] for x in whole["people"]] == ["ben", "cat"]
+    assert whole["priorities"] == ["high"]
+    # A visit two people do counts whole for each.
+    for narrow in ({"person": "ben"}, {"person": "cat"}, {"priority": "high"}):
+        got = m.work_ahead(4, **narrow)
+        assert [w["hours"].get("Operator", 0) for w in got["weeks"]] == [w["hours"].get("Operator", 0) for w in whole["weeks"]]
+        assert all(w["has"] == {} and w["over"] == [] for w in got["weeks"])
+    assert sum(w["jobs"] + w["visits"] for w in m.work_ahead(4, person="dana")["weeks"]) == 0

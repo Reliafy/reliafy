@@ -10,14 +10,19 @@ hidden: true
 ---
 
 **Maintenance › Calendar** shows your open jobs and coming visits on their days,
-a month or a week at a time. Narrow it to an asset, a place or a trade.
+a month or a week at a time. Narrow it to an asset, a place or a trade. Once
+work is given to people, narrow it to a person, a group, nobody, or a priority.
+**Me** is your jobs and those of the groups you're in.
 
 - **A job** has a solid outline and its number. It's on the day it's planned
   for, or its due date when it isn't planned.
 - **A visit** with a dashed outline has no job yet. It's on the date the plan
   gives it, up to a year ahead. Once its job is raised, the job takes its place.
+  It shows who usually does it: its job is given to them.
 - **Late** lists work whose day has gone. **No date yet** lists the open jobs with
   neither a planned day nor a due date.
+- On each day jobs come first, then visits. In each, late ones are first, then the
+  most urgent.
 - Days you don't work, holidays and planned shutdowns are marked.
 
 It starts at this week: work that's done is in **Orders**.
@@ -48,8 +53,11 @@ total, so the total is at least what it says.
 Choose **Hours available…** and enter the hours a week each trade has, everyone in
 it together. A week that needs more says how much it's over. Weeks with days off
 have less, and this week counts from today. Leave a trade blank and it isn't
-compared. Nor is anything when you've narrowed it to one asset or place: a
-trade's hours are for all your work.
+compared. Nor is anything when you've narrowed it to an asset, a place, a person
+or a priority: a trade's hours are for all your work.
+
+Narrowed to a person, a week adds up the work they're on. A job with two people
+on it counts whole for each: it doesn't say how they share the hours.
 
 Choose a week to open it on the calendar and move work out of it.
 

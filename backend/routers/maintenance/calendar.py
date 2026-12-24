@@ -12,19 +12,21 @@ from backend.routers.maintenance._base import WORK_ORDERS, _run, maintenance, ma
 
 @router.get("/calendar", dependencies=WORK_ORDERS)
 def get_calendar(start: str | None = None, end: str | None = None, on: str | None = None, trade: str | None = None,
-                 per_day: int | None = None, visits: bool = True, m: Maintenance = Depends(maintenance)) -> JSONResponse:
+                 per_day: int | None = None, visits: bool = True, person: str | None = None, priority: str | None = None,
+                 m: Maintenance = Depends(maintenance)) -> JSONResponse:
     """Open jobs and coming visits by day, with days off and shutdowns: ``start`` to ``end`` (62 days at most),
-    narrowed by ``on`` (an asset or a place) and ``trade``; ``visits`` false: the jobs alone, which is quick.
+    narrowed by ``on`` (an asset or a place), ``trade``, ``person`` and ``priority`` (as the list of work orders);
+    ``visits`` false: the jobs alone, which is quick.
     MCP and CLI: maintenance calendar.show."""
-    return _run(m.calendar, start, end, on, trade, per_day, visits)
+    return _run(m.calendar, start, end, on, trade, per_day, visits, person, priority)
 
 
 @router.get("/calendar/work-ahead", dependencies=WORK_ORDERS)
 def get_work_ahead(weeks: int | None = None, on: str | None = None, trade: str | None = None,
-                   m: Maintenance = Depends(maintenance)) -> JSONResponse:
+                   person: str | None = None, priority: str | None = None, m: Maintenance = Depends(maintenance)) -> JSONResponse:
     """The hours each week needs by trade, against the hours each trade has. MCP and CLI: maintenance
     calendar.work_ahead."""
-    return _run(m.work_ahead, weeks, on, trade)
+    return _run(m.work_ahead, weeks, on, trade, person, priority)
 
 
 @router.put("/calendar/hours", dependencies=WORK_ORDERS)

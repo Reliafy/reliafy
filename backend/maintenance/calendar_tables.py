@@ -4,15 +4,17 @@ the other areas' tables (mcp_tables.py), which reads them from here."""
 from __future__ import annotations
 
 CALENDAR: dict[str, tuple[str, str, str]] = {
-    "show": ("", "start end on trade per_day", """The open jobs and coming visits on each day from start to end (today,
-        for four weeks, left out; 62 days at most), with days off and planned shutdowns. on: only what's at that
-        asset or place, or inside it. A job is on its planned date, else its due date; a visit nobody has raised a
+    "show": ("", "start end on trade person priority per_day", """The open jobs and coming visits on each day from start
+        to end (today, for four weeks, left out; 62 days at most), with days off and planned shutdowns. on: only what's
+        at that asset or place, or inside it; person and priority: as people_data.work_orders takes them, a visit going
+        by who usually does its task or package. A job is on its planned date, else its due date; a visit nobody has raised a
         job for, on the plan's dates (12 months ahead). late: work whose day has gone (late false: still inside its
         on-time days); no_date: open jobs with neither date. Each day lists per_day (20 left out); count is all."""),
-    "work_ahead": ("", "weeks on trade", """The hours each week needs by trade (12 weeks left out), from what the
+    "work_ahead": ("", "weeks on trade person priority", """The hours each week needs by trade (12 weeks left out), from what the
         tasks of its jobs and visits say they need, against the hours each trade has (has; less in a week with days
-        off), and over: the trades with more work than hours (neither with on: a trade's hours are for all the work). no_hours: its jobs and visits with a task that has no
-        hours entered, so its hours are at least what it says. late and no_date are in no week."""),
+        off), and over: the trades with more work than hours (neither with on, person or priority: a trade's
+        hours are for all the work; a job counts whole for each person on it). no_hours: its jobs and visits with a task
+        that has no hours entered, so its hours are at least what it says. late and no_date are in no week."""),
 }
 TRADE_HOURS: dict[str, tuple[str, str, str]] = {
     "set": ("hours", "", """The hours a week each trade has in all: {"Fitter": 76} (null clears one; a trade

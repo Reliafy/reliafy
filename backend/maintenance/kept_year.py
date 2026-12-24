@@ -213,12 +213,12 @@ def _worked_out(m, ids: set[str], at: int, generation: int) -> Kept:
         read_cache._SERIES_READS.reset(recorder)
     return Kept(at=at, generation=generation, to=found["to"], reads=dict(reads),
                 tasks={tid: _row(t) for tid, t in {**found["tasks"], **found["undated"]}.items()},
-                packages={pid: {k: p[k] for k in ("id", "name", "next", "job")} for pid, p in found["packages"].items()})
+                packages={pid: {k: p[k] for k in ("id", "name", "next", "job", "people", "priority")} for pid, p in found["packages"].items()})
 
 
 def _row(t: dict) -> dict:
     return {k: t.get(k) for k in ("id", "name", "position", "package_id", "next", "overdue", "trade", "job", "labour",
-                                  "days")}
+                                  "people", "priority", "days")}
 
 
 def _brought_up_to_date(m, kept: Kept, at: int) -> Kept | None:

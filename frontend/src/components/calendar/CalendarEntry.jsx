@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { MOVE_LABEL, entryMeta, entryName, entryPath, entryWhen, stuckText } from "../../maintenanceCalendar.js";
 import { RowLink, RowMore, rowMenuItems } from "../LibRows.jsx";
+import { PriorityChip } from "../PeopleParts.jsx";
 import RowMenu from "../RowMenu.jsx";
 
 // One job or visit on the calendar: its name (a link to it), what it's on, and its actions behind ⋯ or a
@@ -9,7 +10,8 @@ import RowMenu from "../RowMenu.jsx";
 //
 //   board     what the page does with one: {today, viewOnly, open(e), move(e): its dialog, skip(e), carry, drag}
 //   line      on a list (a phone, or the whole of a day) rather than the grid: nothing cut short
-export default function CalendarEntry({ entry: e, board, line = false }) {
+//   small     in a month's cell, with no room for its priority: the urgent ones come first there
+export default function CalendarEntry({ entry: e, board, line = false, small = false }) {
   const [at, setAt] = useState(null);
   const name = entryName(e);
   const stuck = board.viewOnly || stuckText(e);
@@ -34,6 +36,7 @@ export default function CalendarEntry({ entry: e, board, line = false }) {
               onKeyDown={free && carry ? (ev) => carry.key(ev, e) : undefined} onBlur={() => carry?.is(e) && carry.drop()}>{name}</RowLink>
         {when && <span className={e.late ? "cal-entry-when is-late" : "cal-entry-when text-muted xs"}>{when}</span>}
         <span className="cal-entry-meta text-muted xs">{entryMeta(e)}</span>
+        {!small && e.priority && <span><PriorityChip priority={e.priority} /></span>}
       </div>
       <RowMore name={name} actions={actions} />
       {at && (

@@ -62,20 +62,25 @@ def _next_visit(m, package: dict) -> str | None:
     return m.package_day(package, state["next_visit"] or (m._package_upcoming(package) or [(None, None)])[0][0])
 
 
-def _said(view: dict) -> dict:
+def _whose(node: dict) -> dict:
+    """Who usually does a task or a package, as it's written on it, and how urgent it is: what its jobs take."""
+    return {"people": node.get("usual_people") or [], "priority": node.get("priority")}
+
+
+def _said(view: dict, task: dict) -> dict:
     """What every task of a year says of itself, on dates or not."""
     job = view["open_work_order"]
     return {"id": view["id"], "name": view["name"], "next": view["next_due"], "overdue": bool(view["overdue"]),
-            "trade": view["trade"], "job": job and job["id"],
+            "trade": view["trade"], "job": job and job["id"], **_whose(task),
             "labour": [(x.get("trade") or view["trade"], x["people"] * x["hours"]) for x in view["resources"]["labour"]]}
 
 
 def year_of(m, ids, months: int = MONTHS, most: int | None = None) -> dict:
     """``{from, to, totals: {tasks, visits, jobs, labour_hours, cost, materials_cost, visit_cost}, tasks:
-    {id: {id, name, position, next, overdue, trade, labour, job, days, dates, count, hours_each, cost_each,
-    materials_each}}, undated: {id: the same without the forecast's figures}, packages: {id: {id, name, next,
-    job, dates}}, not_on_dates: [{task, position, reason}], no_cost, no_hours}`` for the positions, locations
-    and items in ``ids``, from today. ``next`` is when it's next due, as its own page says; ``dates`` are the
+    {id: {id, name, position, next, overdue, trade, labour, people, priority, job, days, dates, count, hours_each,
+    cost_each, materials_each}}, undated: {id: the same without the forecast's figures}, packages: {id: {id, name, next,
+    job, dates, people, priority}}, not_on_dates: [{task, position, reason}], no_cost, no_hours}`` for the positions,
+    locations and items in ``ids``, from today. ``people``: who usually does it. ``next`` is when it's next due, as its own page says; ``dates`` are the
     forecast's; ``days`` the two together (above); ``job`` its open work order. Refused past ``most`` tasks
     (MAX_TASKS, unless given)."""
     from backend.maintenance import position_forecast as pf
@@ -109,12 +114,12 @@ def year_of(m, ids, months: int = MONTHS, most: int | None = None) -> dict:
                 dates.insert(0, max(date.fromisoformat(first), start).isoformat())
             held[task["id"]] = _Held(task, node, tuple(due.limits) if by_use else ())
             tasks[task["id"]] = {
-                **_said(view), "position": here, "dates": dates, "count": len(dates),
+                **_said(view, task), "position": here, "dates": dates, "count": len(dates),
                 "moments": moments if any(moments) else [], "hours_each": lib.duration, "cost_each": lib.cost,
                 "materials_each": _split_each(view)[1]}
         for task in on_it:
             if task["id"] not in tasks:
-                said = _said(m._task_view(task))
+                said = _said(m._task_view(task), task)
                 undated[task["id"]] = {**said, "position": here, "days": [said["next"]] if said["next"] else []}
     packages: dict[str, dict] = {}
     for t in tasks.values():
@@ -125,7 +130,7 @@ def year_of(m, ids, months: int = MONTHS, most: int | None = None) -> dict:
             if entry is None:
                 job = m._package_state(root)["open"]
                 entry = packages[root["id"]] = {"id": root["id"], "name": root["name"], "next": _next_visit(m, root),
-                                                "job": job and job["id"], "dates": set()}
+                                                "job": job and job["id"], "dates": set(), **_whose(root)}
             entry["dates"].update(t["dates"])
         t["days"] = _days(m, t, root, packages.get(t["package_id"]), held[t["id"]])
     for entry in packages.values():

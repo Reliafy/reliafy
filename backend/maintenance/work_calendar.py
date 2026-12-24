@@ -31,6 +31,7 @@ from datetime import date, timedelta
 from typing import Any, Iterator
 
 from backend.maintenance import kept_year
+from backend.maintenance.assigned import PRIORITIES, people_on, priority_of
 from backend.maintenance.core.errors import Invalid, NotFound
 from backend.maintenance.core.helpers import _day, _number, _text
 from backend.maintenance.core.terms import OPEN_STATUSES
@@ -69,9 +70,17 @@ class Wanted:
     subjects: set[str] | None = None  # the assets, places and items inside what was picked; None: everything
     places: set[str] = field(default_factory=set)
     trade: str = ""
+    person: str = ""  # as the Orders list takes it: "me", "nobody", a member's id, "group:<id>", "name:<as typed>"
+    priority: str = ""  # "none": those with none set
 
-    def takes(self, trades: set[str]) -> bool:
-        return not self.trade or self.trade in trades
+    def takes(self, m, trades: set[str], work: dict) -> bool:
+        """Whether work of these trades is wanted; ``work``: a job, or what a visit's job would take (_whose)."""
+        return (not self.trade or self.trade in trades) and bool(m._narrowed([work], self.person, self.priority))
+
+    @property
+    def part(self) -> bool:
+        """Whether this is only part of a trade's work, which the hours the trade has can't be held against."""
+        return bool(self.subjects is not None or self.person or self.priority)
 
 
 @dataclass
@@ -94,6 +103,11 @@ class _Visit:
         return min((t["next"] or self.on for t in self.tasks if t["overdue"] and t["days"][0] == self.on), default=None)
 
     @property
+    def whose(self) -> dict:
+        """Who its job would be given to, and how urgent it would be: the package's own, or the task's."""
+        return self.package or self.tasks[0]
+
+    @property
     def trades(self) -> set[str]:
         return {trade_key(x) for t in self.tasks for x in (t["trade"], *(name for name, _ in t["labour"]))} - {""}
 
@@ -112,8 +126,9 @@ class CalendarOps:
 
     # -- what's asked for
 
-    def _calendar_wanted(self, on=None, trade=None) -> tuple[Wanted, dict | None]:
-        wanted = Wanted(trade=trade_key(trade or ""))
+    def _calendar_wanted(self, on=None, trade=None, person=None, priority=None) -> tuple[Wanted, dict | None]:
+        priority_of(priority)  # refused, unless it's one there is
+        wanted = Wanted(trade=trade_key(trade or ""), person=str(person or ""), priority=str(priority or ""))
         node = None
         if on not in (None, ""):
             node = self.s.node(self.org, str(on))
@@ -149,7 +164,7 @@ class CalendarOps:
             tasks = [{"trade": t.get("trade") or "", "labour": [
                 (x.get("trade") or t.get("trade") or "", x["people"] * x["hours"])
                 for x in (t.get("resources") or {}).get("labour") or []]} for t in self.s.out(self.org, w["id"], "FOR")]
-            if wanted.takes({trade_key(w.get("trade") or "")} | _Visit("", "", None, tasks).trades):
+            if wanted.takes(self, {trade_key(w.get("trade") or "")} | _Visit("", "", None, tasks).trades, w):
                 yield w, w.get("planned_for") or w.get("due"), tasks
 
     def _calendar_visits(self, year: kept_year.Kept, wanted: Wanted, start: str, end: str) -> list[_Visit]:
@@ -166,7 +181,7 @@ class CalendarOps:
                 visit = found.setdefault((days[i], target), _Visit(days[i], target, package, []))
                 visit.tasks.append(t)
                 i += 1
-        return [found[k] for k in sorted(found) if wanted.takes(found[k].trades)]
+        return [found[k] for k in sorted(found) if wanted.takes(self, found[k].trades, found[k].whose)]
 
     def _calendar_subject(self, node: dict | None) -> dict | None:
         """What an entry is on, with what that's inside, so six motors can be told apart."""
@@ -182,7 +197,7 @@ class CalendarOps:
                 "due": w.get("due"), "planned_for": w.get("planned_for"), "late": self._wo_overdue(w),
                 "trade": w.get("trade") or "", "subject": self._calendar_subject(subject[0] if subject else None),
                 "package": {"id": package[0]["id"], "name": package[0]["name"]} if package else None,
-                "hours": round(sum(hours.values()), 2) if hours else None, "movable": True}
+                "hours": round(sum(hours.values()), 2) if hours else None, "movable": True, **self._who_and_priority(w)}
 
     def _visit_card(self, v: _Visit) -> dict:
         first = v.tasks[0]
@@ -195,17 +210,20 @@ class CalendarOps:
                 "package": bool(v.package), "tasks": len(v.tasks), "late": v.late_since is not None,
                 "trade": next(iter(trades.values())) if len(trades) == 1 else "",
                 "subject": self._calendar_subject(subject),
-                "hours": round(sum(hours.values()), 2) if hours else None,
+                "hours": round(sum(hours.values()), 2) if hours else None, **self._who_and_priority(v.whose),
                 # Only the next visit can be put off, and none while its job is open: that job is the next.
                 "movable": v.on == coming and not (v.package or first)["job"]}
 
     # -- the calendar
 
-    def calendar(self, start=None, end=None, on=None, trade=None, per_day=None, visits: bool = True) -> dict:
+    def calendar(self, start=None, end=None, on=None, trade=None, per_day=None, visits: bool = True, person=None,
+                 priority=None) -> dict:
         """The days from ``start`` to ``end`` (from today, for four weeks, unless given): ``{from, to, today, until,
         days: [{on, off, shutdowns, count, entries}], late: {count, entries}, no_date: {count, entries}, visits}``.
-        ``on``: only what's at that asset or place, or inside it; ``trade``: only that trade's (``trades``: those with
-        work there). ``per_day``: how many a day lists (its count is all of them). ``visits`` false leaves the
+        ``on``: only what's at that asset or place, or inside it; ``trade``: only that trade's; ``person`` and
+        ``priority``: as the list of work orders takes them (:meth:`_narrowed`), a visit going by who usually does its
+        task or package and how urgent that is. ``trades``, ``people``, ``priorities``: those of the work there, whatever
+        it's narrowed to. ``per_day``: how many a day lists (its count is all of them). ``visits`` false leaves the
         visits out, which is quick however large the plan. ``until``: the last day visits are worked out to."""
         self._need_work_management()
         first = _day(start, "start") if start else self.today()
@@ -215,50 +233,62 @@ class CalendarOps:
         most = PER_DAY if per_day in (None, "") else int(_number(per_day, "number each day lists", 1, MAX_PER_DAY))
         year = kept_year.year(self) if visits else None
         with self._read_in_bulk():
-            return self._calendar_read(first, last, on, trade, most, year)
+            return self._calendar_read(first, last, self._calendar_wanted(on, trade, person, priority), most, year)
 
-    def _calendar_read(self, first: str, last: str, on, trade, most: int, year: kept_year.Kept | None) -> dict:
+    def _calendar_read(self, first: str, last: str, asked: tuple[Wanted, dict | None], most: int,
+                       year: kept_year.Kept | None) -> dict:
         today = self.today()
-        wanted, node = self._calendar_wanted(on, trade)
+        wanted, node = asked
         #: {a day, PASSED or None (no date): [(its place in the list, what makes its entry)]}
         by_day: dict[str | None, list[tuple[tuple, Any]]] = {}
 
-        def put(day: str | None, late: bool, kind: int, name: tuple, card) -> None:
+        def put(day: str | None, late: bool, kind: int, whose: dict, name: tuple, card) -> None:
             gone = day is not None and day < today
-            place = (not late, day, kind, name) if gone else (kind, not late, name)
+            rank = PRIORITIES.index(whose.get("priority") or "normal")
+            place = (not late, day, kind, rank, name) if gone else (kind, not late, rank, name)
             by_day.setdefault(PASSED if gone else day, []).append((place, card))
 
         for w, day, tasks in self._calendar_jobs(wanted):
             if day is None or day < today or first <= day <= last:
-                put(day, self._wo_overdue(w), 0, (w["number"],), lambda w=w, day=day, tasks=tasks: self._job_card(w, day, tasks))
+                put(day, self._wo_overdue(w), 0, w, (w["number"],), lambda w=w, day=day, tasks=tasks: self._job_card(w, day, tasks))
         if year:
             for v in [*self._calendar_visits(year, wanted, "", _before(today)),
                       *self._calendar_visits(year, wanted, max(first, today), last)]:
-                put(v.on, v.late_since is not None, 1, (v.name.lower(), v.target), lambda v=v: self._visit_card(v))
+                put(v.on, v.late_since is not None, 1, v.whose, (v.name.lower(), v.target), lambda v=v: self._visit_card(v))
 
         def listed(key: str | None) -> dict:
             rows = sorted(by_day.get(key, []), key=lambda r: r[0])
             return {"count": len(rows), "entries": [card() for _, card in rows[:most]]}
 
         days = _days(first, last)
-        trades = self._calendar_trades(wanted, year)
         off, shut = self._days_off(node, days), self._shutdown_days(wanted, days)
         return {"from": first, "to": last, "today": today, "until": year.to if year else None, "visits": year is not None,
                 "days": [{"on": d, "off": off.get(d), "shutdowns": shut.get(d, []), **listed(d)} for d in days],
-                "late": listed(PASSED), "no_date": listed(None), "trades": trades}
+                "late": listed(PASSED), "no_date": listed(None), **self._calendar_choices(wanted, year)}
 
-    def _calendar_trades(self, wanted: Wanted, year: kept_year.Kept | None) -> list[str]:
-        """The trades of the work at the place looked at, whichever is picked: what it can be narrowed to."""
+    def _calendar_choices(self, wanted: Wanted, year: kept_year.Kept | None) -> dict:
+        """What the work at the place looked at can be narrowed to, whatever it's narrowed to now: {trades: [name],
+        people: [as on a job, without who leads], priorities: [the most urgent first]}."""
         here = Wanted(wanted.subjects, wanted.places)
-        rows = [t for t in (year.tasks if year else {}).values() if t["days"] and self._is_wanted_subject(here, t["position"]["id"])]
-        for w, _, tasks in self._calendar_jobs(here):
-            rows += [{"trade": w.get("trade") or "", "labour": []}, *tasks]
         spelt: dict[str, Counter[str]] = {}
-        for t in rows:
-            for name in (t["trade"], *(line for line, _ in t["labour"])):
-                if name:
-                    spelt.setdefault(trade_key(name), Counter())[name] += 1
-        return sorted((_most_used(c) for c in spelt.values()), key=str.lower)
+        people: dict[tuple, dict] = {}
+        urgent: set[str] = set()
+
+        def add(trades, whose: dict) -> None:
+            for name in filter(None, trades):
+                spelt.setdefault(trade_key(name), Counter())[name] += 1
+            for x in people_on(whose):
+                people.setdefault((x.get("group"), x.get("uid"), "" if x.get("uid") or x.get("group") else x["name"].casefold()), x)
+            urgent.add(whose.get("priority") or "")
+
+        for t in (year.tasks if year else {}).values():
+            if t["days"] and self._is_wanted_subject(here, t["position"]["id"]):
+                add((t["trade"], *(line for line, _ in t["labour"])), year.packages.get(t["package_id"]) or t)
+        for w, _, tasks in self._calendar_jobs(here):
+            add((w.get("trade"), *(x for t in tasks for x in (t["trade"], *(line for line, _ in t["labour"])))), w)
+        shown = [{k: v for k, v in x.items() if k != "lead"} for x in self._people_view(list(people.values()))]
+        return {"trades": sorted((_most_used(c) for c in spelt.values()), key=str.lower),
+                "people": sorted(shown, key=lambda x: x["name"].casefold()), "priorities": [p for p in PRIORITIES if p in urgent]}
 
     def _days_off(self, node: dict | None, days: list[str]) -> dict[str, dict]:
         """Which of these days aren't worked, {day: {name}} (a holiday's name, or ""), by the working days of the
@@ -322,22 +352,25 @@ class CalendarOps:
         return {"trades": sorted(({"trade": n["trade"], "hours": n["hours"]} for n in self._trade_hours().values()),
                                  key=lambda r: r["trade"].lower())}
 
-    def work_ahead(self, weeks=None, on=None, trade=None) -> dict:
+    def work_ahead(self, weeks=None, on=None, trade=None, person=None, priority=None) -> dict:
         """The hours each week needs, by trade, against the hours each trade has: ``{today, weeks: [{from, to,
         days_off, jobs, visits, no_hours, hours: {trade: n}, has: {trade: n}, over: [trade]}], late: {jobs, visits,
-        no_hours, hours}, no_date: the same, trades: [{trade, hours}], until}``. Weeks run Monday to Sunday, the first
+        no_hours, hours}, no_date: the same, trades: [{trade, hours}], people, priorities, until}``. Weeks run Monday to Sunday, the first
         from today. ``no_hours``: how many of its jobs and visits have a task with no hours entered. ``has`` leaves out
-        a trade whose hours aren't set, and is empty for one asset or place (``on``): its hours are for all the work. ``trades``: every trade with work or hours here, "" for work with none."""
+        a trade whose hours aren't set, and is empty for one asset or place, person or priority: its hours are for all
+        the work. A job counts whole for each person on it. ``trades``: every trade with work or hours here, "" for work
+        with none."""
         self._need_work_management()
         many = WEEKS if weeks in (None, "") else int(_number(weeks, "number of weeks", 1, MAX_WEEKS))
         today = date.fromisoformat(self.today())
         monday = today - timedelta(days=today.weekday())
         year = kept_year.year(self)
         with self._read_in_bulk():
-            return self._work_ahead_read(today, monday, many, on, trade, year)
+            return self._work_ahead_read(today, monday, many, self._calendar_wanted(on, trade, person, priority), year)
 
-    def _work_ahead_read(self, today: date, monday: date, many: int, on, trade, year: kept_year.Kept) -> dict:
-        wanted, node = self._calendar_wanted(on, trade)
+    def _work_ahead_read(self, today: date, monday: date, many: int, asked: tuple[Wanted, dict | None],
+                         year: kept_year.Kept) -> dict:
+        wanted, node = asked
         spelt: dict[str, Counter[str]] = {}  # {trade key: how often it's written each way}
 
         def empty() -> dict:
@@ -380,11 +413,13 @@ class CalendarOps:
         for i, row in enumerate(rows):
             start = monday + timedelta(days=7 * i)
             worked, off, usual = self._week_worked(node, max(start, today), start + timedelta(days=6))
-            can = {n["trade"]: round(n["hours"] * worked / usual, 2) for n in has.values()} if node is None else {}
+            can = {n["trade"]: round(n["hours"] * worked / usual, 2) for n in has.values()} if not wanted.part else {}
             out.append({"from": max(start, today).isoformat(), "to": (start + timedelta(days=6)).isoformat(), "days_off": off,
                         **named(row), "has": can,
                         "over": sorted(t for t, n in can.items() if round(row["hours"].get(trade_key(t), 0), 2) > n)})
-        return {"today": today.isoformat(), "until": year.to, "weeks": out, "late": named(late), "no_date": named(no_date),
+        choices = self._calendar_choices(wanted, year)
+        return {"today": today.isoformat(), "until": year.to, "people": choices["people"], "priorities": choices["priorities"],
+                "weeks": out, "late": named(late), "no_date": named(no_date),
                 "trades": sorted(({"trade": n, "hours": has[k]["hours"] if k in has else None} for k, n in names.items()),
                                  key=lambda r: (not r["trade"], r["trade"].lower()))}
 
