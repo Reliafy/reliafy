@@ -173,6 +173,7 @@ def _lib_task(m: Maintenance, task: dict, hours_map, end: date, name: str | None
     # As the task view counts it: an interval from when it was last done, else from when it was made;
     # a date it was set to fall due (its start, or rescheduled) comes first, then its limits from there.
     first = m.put_off_to(task) or svc._first_due(task)
+    visit_on = None  # the own date of the package's visit it's next done on, where that's held on another day
     if not by_use and view.get("due_by") == "package":
         # In an active work package on the calendar: done on the package's visits, from the next
         # visit it's due on, as its Next due says (PLN-J10: the Cost forecast put a seal change a
@@ -182,6 +183,10 @@ def _lib_task(m: Maintenance, task: dict, hours_map, end: date, name: str | None
             visits = pkg_visits
         if view.get("next_due") and not first:
             first = view["next_due"]
+            visit = view.get("visit") or {}
+            # Put off, or not held on a day off: the package's other visits stay where they are, so the
+            # one after isn't too soon after it.
+            visit_on = visit["original_due"] if visit.get("moved") else None
     spans = [] if by_use else _out_of_service_spans(m, task)
     if spans:
         day0 = (start or date.fromisoformat(m.today())).isoformat()
@@ -192,12 +197,12 @@ def _lib_task(m: Maintenance, task: dict, hours_map, end: date, name: str | None
                 # Out now: due when it's back, unless its own date comes later (PLN-J09).
                 own = [lim["next_due"] for lim in view.get("limits") or [] if lim.get("next_due")]
                 if first and first < b or not first and (not own or min(own) < b):
-                    first = b
+                    first, visit_on = b, None
         visits = _outside(spans, visits, min([day0] + [a for a, _b in spans]))
         if visits is None:
             return None, "at shutdowns: no planned shutdown here while it's in service"
     on_pattern = bool(task.get("rule")) and task["rule"]["kind"] != "shutdowns"
-    last_done = first or task.get("last_done") or (None if on_pattern else task["start"])
+    last_done = visit_on or first or task.get("last_done") or (None if on_pattern else task["start"])
     planned = task.get("plan_from")
     if planned and first and not by_use:  # put off or brought forward: the plan goes on from its own date
         last_done = max(first, m.own_date(task) or first)
