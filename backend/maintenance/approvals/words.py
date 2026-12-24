@@ -39,9 +39,9 @@ def step_text(ask: dict, name: str) -> str:
     return name if alone else f"{name} ({need_text(ask['need'])})"
 
 
-def who_in_order(steps: list[dict]) -> str:
+def who_in_order(steps: list[dict], authors=()) -> str:
     """Who is asked, step by step: "Reliability, then Operations supervisors and Compliance"."""
-    return ", then ".join(joined([asked_name(a) for a in step["asks"]]) for step in steps)
+    return ", then ".join(joined([asked_name(a, authors) for a in step["asks"]]) for step in steps)
 
 
 def when_texts(rule: dict, currency: str) -> list[str]:

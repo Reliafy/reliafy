@@ -152,5 +152,6 @@ class Standing:
         return out
 
     def waiting_for(self) -> str:
-        """Who it's waiting for, by name: "Operations supervisors and Compliance"."""
-        return joined([asked_name(a) for a in self.open_asks()])
+        """Who it's waiting for, by name: "Operations supervisors and Compliance". Not whoever's change it is, when
+        the rule doesn't let them approve their own."""
+        return joined([asked_name(a, self.request["authors"]) for a in self.open_asks()])

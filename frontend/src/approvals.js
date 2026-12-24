@@ -202,9 +202,19 @@ export function answerAs(ways) {
 // Where a request's subject opens, by what it is ("" when it has no page of its own).
 const PAGES = {
   Position: "/asset-register/positions/", Location: "/asset-register/locations/", Item: "/asset-register/items/",
-  WorkPackage: "/maintenance/packages/", WorkOrder: "/maintenance/work-orders/", Capture: "/maintenance/inbox/",
+  WorkPackage: "/maintenance/packages/", WorkOrder: "/maintenance/work-orders/", Capture: "/maintenance/inbox/", Plan: "/maintenance/plans/",
 };
 export const subjectLink = (s) => (PAGES[s?.label] ? PAGES[s.label] + encodeURIComponent(s.id) : "");
+
+// What a request's change is to: {label, things: [{name, to}]}, or null when what changes says it all (something new
+// has no record yet, and the request is titled by it).
+const MANY = 4;
+export function changeIsTo(r) {
+  const found = (r.to || []).filter((x) => subjectLink(x) || !r.says.some((said) => x.name.startsWith(said)));
+  if (!found.length) return null;
+  const things = found.slice(0, MANY).map((x) => ({ id: x.id, name: x.name, to: subjectLink(x) }));
+  return { label: found[0].label === "Plan" ? "Plan" : "To", things, more: found.length - things.length };
+}
 
 // Home's "Waiting for me": the requests to answer, then (for an administrator)
 // what nobody can answer.
