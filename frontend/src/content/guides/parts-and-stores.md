@@ -31,7 +31,9 @@ many parts have no cost, so you know what the total leaves out.
 ## Needed and free
 
 **Needed** is what your open jobs still have to use: the parts their tasks name,
-less what's been recorded on each job. **Free** is what's left after that.
+less what's been recorded on each job. **Free** is what's left after that. It's
+less than nothing when the jobs want more than is on the shelf. **Short** means
+an order won't bring the rest by the day a job needs it.
 
 Nothing is put aside for a job. The figure is worked out from the jobs each time
 you look, so cancelling a job frees its parts at once.

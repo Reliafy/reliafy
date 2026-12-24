@@ -35,7 +35,8 @@ function usePlaces(stores) {
   }, [stores, all]);
 }
 
-function PlaceOptions({ places, without = null }) {
+// The options themselves, not a component: Select reads the <option>s it's given.
+function placeOptions(places, without = null) {
   const stores = places.stores.filter((s) => s.id !== without);
   const others = places.others.filter((l) => l.id !== without);
   const option = (l) => <option key={l.id} value={l.id}>{l.parent ? `${l.parent.name} › ` : ""}{l.name}</option>;
@@ -73,7 +74,7 @@ export function MoveStockModal({ part, rows, stores, from = "", to = "", quantit
       <Field label="To">
         <Select value={f.to} onChange={set("to")}>
           <option value="">Choose…</option>
-          <PlaceOptions places={places} without={f.from} />
+          {placeOptions(places, f.from)}
         </Select>
       </Field>
       <Field label="How many"><QuantityInput label="How many" min="0" value={f.quantity} suffix={unitOf(part)} onChange={set("quantity")} /></Field>
@@ -133,7 +134,7 @@ export function PartOrderModal({ part = null, parts = [], stores, order = null, 
       <Field label="For the store">
         <Select value={f.store} onChange={set("store")}>
           <option value="">Choose…</option>
-          <PlaceOptions places={places} />
+          {placeOptions(places)}
         </Select>
       </Field>
       <Field label="Expected" optional help="Work due from this date can count on it.">
@@ -224,7 +225,7 @@ export function StoreChoiceModal({ title, help, usual, value, stores, jobId = nu
       <Field label="Store" help={help}>
         <Select value={id} onChange={(e) => setId(e.target.value)}>
           <option value="">{usual}</option>
-          <PlaceOptions places={places} />
+          {placeOptions(places)}
         </Select>
       </Field>
     </FormModal>

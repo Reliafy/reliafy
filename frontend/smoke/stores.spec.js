@@ -78,6 +78,23 @@ for (const width of [1280, 400]) {
     await expect(row(storeName).first()).toContainText("Short");
     await fits();
     await expectHealthy(page, problems, { label: `a part's stock at ${width} px` });
+
+    // More of it ordered for the other store, and that store set for the place.
+    await page.getByRole("button", { name: "Order…", exact: true }).click();
+    dialog = page.getByRole("dialog");
+    await dialog.getByRole("spinbutton", { name: "How many" }).fill("4");
+    await dialog.getByLabel("For the store", { exact: true }).click();
+    await page.getByRole("option", { name: otherName }).click();
+    await dialog.getByRole("button", { name: "Put on order" }).click();
+    await expect(row("On order").filter({ hasText: otherName })).toBeVisible();
+    await open(page, `/asset-register/locations/${store.id}`);
+    await page.getByRole("button", { name: "Set a store…" }).click();
+    dialog = page.getByRole("dialog");
+    await dialog.getByLabel("Store", { exact: true }).click();
+    await page.getByRole("option", { name: otherName }).click();
+    await dialog.getByRole("button", { name: "Save" }).click();
+    await expect(page.getByText(`Parts for the work here come from ${otherName}.`)).toBeVisible();
+    await fits();
     await postOk(request, `${M}/work-orders/${job.id}/cancel`, { reason: "smoke test" });
     await postOk(request, `${M}/positions/${pump.id}/retire`, { reason: "smoke test" });
   });
