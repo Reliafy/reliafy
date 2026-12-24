@@ -23,6 +23,7 @@ import {
 } from "../../treeRowMenu.js";
 import { canIsolate, isolateIncompleteItem } from "../../treeIsolate.js";
 import { removeTaskFromMode } from "../../components/RcmModeTasks.jsx";
+import { labelsPath } from "../../labels.js";
 import { designActions } from "../../products.js";
 import { classKey } from "../../positionClass.js";
 import { TOP } from "./pieces.js";
@@ -210,6 +211,7 @@ export function rowMenus(scope) {
         requestFitting(r.key, r.ref.item ? "replace" : "fit");
       }
       else if (id === "tree-export") openSheet("export", { id: r.key, name: r.ref.name || "(no name)" });
+      else if (id === "tree-labels") leavePane().then((ok) => ok && navigate(labelsPath(r.type === "item" ? { item: r.key } : { inside: r.key })));
       else if (id === "build-item") scope.buildFrom(r.key);
       else if (id === "design-apply" || id === "design-revise") {
         // Apply to built items… / New revision…: its pane beside the tree, on the Summary tab.

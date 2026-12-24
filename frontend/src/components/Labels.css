@@ -1,0 +1,73 @@
+/* Printed labels (MaintenanceLabels.jsx, LabelDrawing.jsx). A label is paper, not the app: black on white in either
+   theme, in mm, and its type goes by the label's own size (--label-type). */
+.label-face {
+  display: flex;
+  align-items: center;
+  overflow: hidden;
+  box-sizing: border-box;
+  background: #fff;
+  color: #000;
+}
+.label-face-under { flex-direction: column; justify-content: center; text-align: center; }
+.label-face svg { flex: none; display: block; fill: #000; }
+.label-words {
+  display: grid;
+  gap: calc(var(--label-type) * 0.3);
+  min-width: 0;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+  font-size: calc(var(--label-type) * 0.8);
+  line-height: 1.2;
+}
+.label-words strong {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  font-size: var(--label-type);
+  line-height: 1.15;
+  font-weight: 600;
+}
+.label-face-under .label-words strong { -webkit-line-clamp: 2; }
+
+/* On the page: the choices, with one label beside them. */
+.labels-how {
+  display: grid;
+  grid-template-columns: minmax(0, 26rem) auto;
+  align-items: start;
+  justify-content: start;
+  gap: var(--space-4) var(--space-8);
+  margin: var(--space-5) 0 var(--space-6);
+}
+.label-sample { margin: 0; overflow-x: auto; }
+.label-sample .label-face { border: 1px solid var(--border-strong); border-radius: var(--radius-md); }
+.label-sample figcaption { margin-top: var(--space-1); }
+.label-name { padding-left: calc(var(--space-3) + var(--label-depth, 0) * var(--space-4)); overflow-wrap: anywhere; }
+@media (max-width: 720px) {
+  .labels-how { grid-template-columns: minmax(0, 1fr); }
+}
+
+/* On paper: the sheets and nothing else. The app keeps a stylesheet once it's loaded, so the paper is a named page
+   that only the sheets use. */
+.labels-sheets { display: none; }
+@page label-sheet { size: A4; margin: 0; }
+@media print {
+  body:has(> .labels-sheets) > :not(.labels-sheets) { display: none !important; }
+  body:has(> .labels-sheets) { margin: 0; background: none; }
+  .labels-sheets { display: block; page: label-sheet; }
+  .labels-one { page: label-roll; }
+  .labels-sheet {
+    display: grid;
+    grid-template-columns: repeat(var(--labels-across), var(--label-w));
+    grid-template-rows: repeat(var(--labels-down), var(--label-h)); /* every row, so a part-filled sheet starts at the top */
+    column-gap: var(--labels-gap);
+    align-content: center;
+    justify-content: center;
+    width: 210mm;
+    height: 296.9mm;
+    break-after: page;
+    overflow: hidden;
+  }
+  .labels-one .labels-sheet { width: var(--label-w); height: calc(var(--label-h) - 0.1mm); }
+  .labels-sheet:last-child { break-after: auto; }
+}

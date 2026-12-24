@@ -1,6 +1,8 @@
 import { useCallback, useLayoutEffect, useRef, useState } from "react";
 import useMenuDismiss from "./useMenuDismiss.js";
 
+const EDGE = 8; // px kept clear at the screen's right edge
+
 // Compact overflow ("…") menu for a page's secondary actions (share, delete).
 // Closes like every menu (useMenuDismiss): outside click, Escape, or the mouse well clear. Children are the menu items (e.g. .ovm-item buttons).
 // The items stay mounted while the menu is closed (only hidden), so an item
@@ -15,7 +17,8 @@ import useMenuDismiss from "./useMenuDismiss.js";
 // ``title`` saying why.
 //
 // It opens leftwards from the button; where that would run off the screen's left edge (a header's
-// actions wrapped to the left of a phone, as on a shared model's page), it opens rightwards.
+// actions wrapped to the left of a phone, as on a shared model's page), it opens rightwards, and no further than
+// the screen's right edge.
 export default function OverflowMenu({ children, label, ariaLabel, triggerClass = "secondary", disabled = false, title = "More actions" }) {
   const [open, setOpen] = useState(false);
   const ref = useRef(null);
@@ -29,13 +32,15 @@ export default function OverflowMenu({ children, label, ariaLabel, triggerClass 
   }, []);
   const menu = useRef(null);
   useMenuDismiss(open, close, ref);
-  const [rightwards, setRightwards] = useState(false);
+  const [rightwards, setRightwards] = useState(null); // null: leftwards; else where its left edge sits, in px from the button's
   useLayoutEffect(() => {
-    if (!open) setRightwards(false);
-    else if (menu.current?.getBoundingClientRect().left < 0) setRightwards(true);
+    const box = open && menu.current?.getBoundingClientRect();
+    if (!box) return setRightwards(null);
+    if (box.left < 0) setRightwards(Math.min(0, document.documentElement.clientWidth - EDGE - box.width - ref.current.getBoundingClientRect().left));
+    return undefined;
   }, [open]);
   return (
-    <div className={"ovm" + (rightwards ? " is-rightwards" : "")} ref={ref}>
+    <div className={"ovm" + (rightwards != null ? " is-rightwards" : "")} ref={ref}>
       {label ? (
         <button ref={trigger} className="ovm-trigger ovm-label" aria-expanded={open}
                 aria-label={ariaLabel} onClick={() => setOpen((o) => !o)}>
@@ -59,7 +64,7 @@ export default function OverflowMenu({ children, label, ariaLabel, triggerClass 
           </svg>
         </button>
       )}
-      <div className="ovm-menu" ref={menu} hidden={!open} onClickCapture={back} onClick={() => setOpen(false)}>
+      <div className="ovm-menu" ref={menu} style={rightwards ? { left: rightwards } : undefined} hidden={!open} onClickCapture={back} onClick={() => setOpen(false)}>
         {children}
       </div>
     </div>

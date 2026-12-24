@@ -33,6 +33,7 @@ import { tooLong } from "../maintenanceText.js";
 import { PageTitle } from "../components/usePageTitle.js";
 import { ORDERS_LABEL, ORDERS_PATH } from "../navigation.js";
 import { cancelNote, isOpenOrder, workOrderPath } from "../maintenanceOrders.js";
+import { reportedBy, requestPath } from "../maintenanceRequests.js";
 import { groupToTakeFrom, labourToSend, peopleToSend, privateRatesText, samePeople } from "../maintenancePeople.js";
 import { reportLink, rootCauseLabel } from "../failureReports.js";
 import { DateInput } from "../components/ui/DateTimeInput.jsx";
@@ -133,6 +134,9 @@ export default function MaintenanceWorkOrder() {
         <p className="text-muted">Raised from <Link to={workOrderPath(wo.raised_from.id)}>#{wo.raised_from.number} {wo.raised_from.title}</Link>,
           for what was found there.</p>
       )}
+      {(wo.requests || []).map((q) => (
+        <p key={q.id} className="text-muted">{reportedBy(q, fmtDate)}: <Link to={requestPath(q.id)}>request #{q.number}</Link>.</p>
+      ))}
       {(wo.failure_reports || []).map((r) => (
         <p key={`${r.id}-${r.action.id}`} className="text-muted">
           Corrective action on <Link to={reportLink(r)}>{r.label}</Link> {r.title ? `(${r.title})` : ""}: {r.action.what}

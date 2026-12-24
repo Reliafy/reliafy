@@ -194,7 +194,7 @@ export function answerAs(ways) {
 // Where a request's subject opens, by what it is ("" when it has no page of its own).
 const PAGES = {
   Position: "/asset-register/positions/", Location: "/asset-register/locations/", Item: "/asset-register/items/",
-  WorkPackage: "/maintenance/packages/", WorkOrder: "/maintenance/work-orders/",
+  WorkPackage: "/maintenance/packages/", WorkOrder: "/maintenance/work-orders/", Capture: "/maintenance/inbox/",
 };
 export const subjectLink = (s) => (PAGES[s?.label] ? PAGES[s.label] + encodeURIComponent(s.id) : "");
 

@@ -36,7 +36,7 @@ import Button from "./ui/Button.jsx";
 // otherwise. The counts in a line, chips for the stage, a search box, the
 // consequence, failure mode, dates and order to narrow it, and "Show more"
 // for a long list. A row opens the report in place of the list (?report= in
-// the address, so a link opens on it). "Report a problem…" (a position's row
+// the address, so a link opens on it). "New failure report…" (a position's row
 // menu, and the panel heading's "…" menu, given through `onMenu`) files one at
 // the position picked (a location or an item: which position, first).
 //
@@ -47,7 +47,7 @@ import Button from "./ui/Button.jsx";
 // list is the reports raised on the items built from the product, at the position
 // implementing the row on each item and below it (the server rolls them up given
 // the design position), every one, open first; each row says which item (serial).
-// No report is filed on a design: "Report a problem" asks which built item it was
+// No report is filed on a design: "New failure report" asks which built item it was
 // on and where on it (that item's position, or one inside it), then files it there.
 
 const HELP = { guide: "failure-reports-on-your-asset-tree" };
@@ -301,7 +301,7 @@ export default function FailureReportsPanel({ row, display, today, version, repo
     ? (built && !built.length ? "No items have been built from this product yet." : undefined)
     : row.type !== "pos" && !positions.length
       ? (row.type === "item" ? "This item isn't fitted to a position; a report sits at a position." : "No positions here to report a failure at.") : undefined);
-  usePanelMenu(onMenu, [{ id: "report-new", label: "Report a problem…", onSelect: addHere, disabled: !canAdd, title: addTitle }]);
+  usePanelMenu(onMenu, [{ id: "report-new", label: "New failure report…", onSelect: addHere, disabled: !canAdd, title: addTitle }]);
 
   const openReports = (filter, name) => {
     if (filter.failure_mode_id) setModes((m) => new Map(m).set(filter.failure_mode_id, name));
@@ -350,8 +350,8 @@ export default function FailureReportsPanel({ row, display, today, version, repo
     body = (
       <EmptyState card={false} help={HELP} guideLabel="How failure reports work"
                   body={`No failure reports here yet.${canAdd
-                    ? " Report a problem (above) when something here fails, is found failed or needs looking at."
-                    : ` To add one, ${touch() ? "tap ⋯ on a position in the tree" : "right-click a position in the tree"} and choose Report a problem….`}`} />
+                    ? " File one (above) when something here fails, is found failed or needs looking at."
+                    : ` To add one, ${touch() ? "tap ⋯ on a position in the tree" : "right-click a position in the tree"} and choose New failure report….`}`} />
     );
   } else if (!list.length) {
     body = (
@@ -404,15 +404,15 @@ export default function FailureReportsPanel({ row, display, today, version, repo
       </div>
     );
   }
-  // A design: "Report a problem" (once the items built are read).
+  // A design: "New failure report" (once the items built are read).
   let designAdd = null;
   if (design && !reports.viewOnly) {
     designAdd = builtError
       ? <InlineError>Couldn't read the items built from this product: {builtError}</InlineError>
-      : <button type="button" className="secondary sm" onClick={addHere} disabled={!built?.length}>Report a problem</button>;
+      : <button type="button" className="secondary sm" onClick={addHere} disabled={!built?.length}>New failure report</button>;
   } else if (!design && !reports.viewOnly && canAdd) {
     // The same button on a position, a place or an item (a place or an item: which position, first).
-    designAdd = <button type="button" className="secondary sm" onClick={addHere}>Report a problem</button>;
+    designAdd = <button type="button" className="secondary sm" onClick={addHere}>New failure report</button>;
   }
 
   return (

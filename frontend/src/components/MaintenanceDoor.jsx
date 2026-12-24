@@ -21,12 +21,14 @@ export function useViewOnly({ tree = false, keepReports = false } = {}) {
 }
 
 // Said once under a page's heading while its buttons are greyed: why, and Pro where that's what would
-// change it. Nothing for someone who may change the page. Inside it: what they can still do on the page.
-export function ViewOnlyNote({ tree = false, children = null }) {
+// change it. Nothing for someone who may change the page. Inside it: what they can still do on the page; `report`,
+// on a page with Report a problem, says that, where they can.
+export function ViewOnlyNote({ tree = false, report = false, children: more = null }) {
   const { access } = useRoles();
   const { activeTeam } = useWorkspace();
   const why = useViewOnly({ tree });
   if (!why) return null;
+  const children = more || (report && access.report ? "You can still report a problem." : null);
   if (activeTeam?.frozen && activeTeam.role !== "owner") return <Callout tone="info" role={null}>{why}{children && <> {children}</>}</Callout>;
   return <ProPrompt role={null}>{access.code === "maintenance_ended" ? access.why : why}{children && <> {children}</>}</ProPrompt>;
 }

@@ -1,8 +1,9 @@
 // What this person may do with Maintenance in the active workspace, from GET /api/maintenance/access:
-// { allowed, tree, graph, edit, edit_tree, keep_reports, why, code, pro, work_orders }
+// { allowed, tree, graph, edit, edit_tree, keep_reports, report, why, code, pro, work_orders }
 // (backend/maintenance/access.py).
 // `allowed` opens all of it, `tree` the asset tree and its failure reports; `edit` and `edit_tree` say
-// whether each may be changed, `keep_reports` whether a field report may be kept or deleted.
+// whether each may be changed, `keep_reports` whether a field report may be kept or deleted, `report` whether a
+// problem may be reported (which somebody who may only read everything else still can).
 // RolesProvider asks on load and on every change of workspace.
 // Pure (the tests import it); the hook is useViewOnly in components/MaintenanceDoor.jsx.
 
@@ -10,7 +11,7 @@ import { viewOnlyReason } from "./treeRowMenu.js";
 
 // Before the first answer: nothing is opened, and nothing is said to be closed.
 export const NO_ANSWER = Object.freeze({
-  loaded: false, allowed: false, tree: false, graph: false, edit: false, editTree: false, keepReports: false,
+  loaded: false, allowed: false, tree: false, graph: false, edit: false, editTree: false, keepReports: false, report: false,
   code: null, why: null, pro: false, workOrders: true,
 });
 
@@ -22,7 +23,7 @@ export function accessFrom(a) {
   return {
     loaded: true, allowed, tree, graph: !!(allowed && a?.graph),
     edit: allowed && a?.edit !== false, editTree: tree && a?.edit_tree !== false,
-    keepReports: allowed && (a?.keep_reports ?? a?.edit) !== false,
+    keepReports: allowed && (a?.keep_reports ?? a?.edit) !== false, report: allowed && (a?.report ?? a?.edit) !== false,
     code: a?.code || null, why: a?.why || null, pro: !!a?.pro,
     workOrders: a?.work_orders !== false,
   };

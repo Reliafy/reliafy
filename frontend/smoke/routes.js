@@ -131,6 +131,10 @@ export const DETAIL_IDS = {
   "/maintenance/plans/:id": ["/api/maintenance/overview", list("tree")],
   "/maintenance/plans/drafts/:id": ["/api/maintenance/plan-drafts", list("drafts")],
   "/asset-register/items/:id": ["/api/maintenance/items", list("items")],
+  // A request: smoke/seed.js reports two problems on the smoke test position.
+  "/maintenance/inbox/:id": ["/api/maintenance/requests", list("requests")],
+  // A printed label's address: any asset's id opens its page.
+  "/a/:id": ["/api/maintenance/overview", list("tree")],
   // A product: smoke/seed.js adds the smoke test pump skid.
   "/products/:id": ["/api/maintenance/products", list("products")],
   "/asset-register/locations/:id": ["/api/maintenance/locations", list("locations")],

@@ -34,6 +34,7 @@ import { TaskChangeProvider } from "./components/TaskChange.jsx";
 import { WorkspaceProvider } from "./WorkspaceProvider.jsx";
 import { LOCAL_AUTH, SELF_HOSTED } from "./firebase.js";
 import { installTelemetry, trackEvent } from "./telemetry.js";
+import { signInPath } from "./labels.js";
 import { publicLibraryId, showsPublicLibrary } from "./libraries.js";
 import Loading from "./components/ui/Loading.jsx";
 
@@ -55,10 +56,12 @@ const PublicLibraryPage = lazy(() => import("./views/PublicLibraryPage.jsx"));
 // spinner; if signed out, redirect to /login.
 function RequireAuth({ children }) {
   const { user, loading } = useAuth();
+  const { pathname } = useLocation();
   if (loading) return <div className="auth-loading"><Loading inline /></div>;
-  if (!user) return <Navigate to="/login" replace />;
+  // Somebody who scanned a printed label comes back to it once they've signed in (labels.js).
+  if (!user) return <Navigate to={signInPath(pathname)} replace />;
   // Local accounts: a temporary password is changed before anything else.
-  if (user.mustChangePassword) return <Navigate to="/login" replace />;
+  if (user.mustChangePassword) return <Navigate to={signInPath(pathname)} replace />;
   return children;
 }
 
