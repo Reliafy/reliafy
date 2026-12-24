@@ -65,6 +65,7 @@ def _writing_actions() -> list[tuple[str, dict]]:
     """(action, the least it can be called with), from the tool's own schemas; and again with each argument
     that makes a plan change of it."""
     from backend.maintenance.mcp_tools import registry
+    from backend.maintenance.mcp_tools.gate import DRY_RUNS
     from backend.mcp_server import ACTION_SCHEMAS
 
     reads = {k[len("maintenance_"):] for k in registry.READ_KEYS} - set(wc.WRITES_WHEN)
@@ -79,7 +80,8 @@ def _writing_actions() -> list[tuple[str, dict]]:
         flags = wc.PLAN_WHEN.get(action, ()) or ((wc.WRITES_WHEN[action],) if action in wc.WRITES_WHEN else ())
         if action not in wc.WRITES_WHEN:
             out.append((action, sample(schema["required"])))
-        out += [(action, sample([*schema["required"], flag]) | ({flag: PLANS_BY[flag]} if flag in PLANS_BY else {}))
+        out += [(action, sample([*schema["required"], flag]) | ({flag: PLANS_BY[flag]} if flag in PLANS_BY else {})
+                 | ({"dry_run": False} if action in DRY_RUNS else {}))
                 for flag in flags]
     return out
 
@@ -182,7 +184,7 @@ def stands_in(web, grease, monkeypatch):
     return calls
 
 
-def _send(web, route: APIRoute, uid: str, **headers):
+def _call(web, route: APIRoute, uid: str, bearer=None, workspace="t1", **headers):
     """Call a route with something in every place it needs something."""
     path, more = route.path, {}
     params = inspect.signature(route.endpoint, eval_str=True).parameters.values()
@@ -192,9 +194,40 @@ def _send(web, route: APIRoute, uid: str, **headers):
         more["files"] = {p.name: ("rows.csv", b"a,b\n1,2\n", "text/csv") for p in params if "File" in type(p.default).__name__}
         more["json"] = None
     needed = {p.name: "x" for p in params if type(p.default).__name__ == "Query" and p.default.is_required()}
-    r = web.call(sorted(route.methods)[0], path, uid, {}, headers=headers, params=needed, **more)
+    return web.call(sorted(route.methods)[0], path, uid, more.pop("json", {}), bearer=bearer, workspace=workspace,
+                    headers=headers, params=needed, **more)
+
+
+def _send(web, route: APIRoute, uid: str, **headers):
+    r = _call(web, route, uid, **headers)
     assert r.status_code not in (401, 402, 403, 404, 422), f"{route.endpoint.__name__} wasn't reached: {r.status_code} {r.text}"
     return r
+
+
+#: Open to somebody who can only view: answering, naming who answers for them, their own digest emails.
+OPEN_TO_VIEWERS = {"answer_approval", "set_stand_in", "remove_stand_in", "set_settings"}
+
+
+def test_saying_its_for_approval_lets_nobody_in_who_may_not_change_it(web, grease, stands_in):
+    """Whoever can only view, whoever is outside the team, and a plan that has ended: refused at every route and
+    action, as with no rules, and nothing goes for approval."""
+    routes = {n: r for n, r in _writing_routes().items() if n not in OPEN_TO_VIEWERS}
+    said = ({}, {"X-Approval": "send"}, {"X-Approval": "now"}, {"X-Approval": "gather"})
+    before = web.events()
+    for name, route in routes.items():
+        for headers in said if wc.ROUTES[name] in (wc.PLAN, wc.EACH) else said[:2]:
+            assert _call(web, route, "fay", **headers).status_code in (402, 403), (name, headers)
+            assert _call(web, route, "stranger", **headers).status_code in (402, 403, 404), (name, headers)
+    web.db.users.update_many({}, {"$set": {"plan": "free"}})  # the owner's plan has ended, and everybody's
+    for name, route in routes.items():
+        assert _call(web, route, "alex", **{"X-Approval": "send"}).status_code in (402, 403), name
+    token = web.token("fay")
+    for action, args in _writing_actions():
+        r = web.call("POST", "/api/v1/maintenance/approvals.send", "fay", {"changes": [{"do": action, "args": args}]},
+                     bearer=token)
+        assert r.status_code in (402, 403, 422), (action, r.text)
+    # Some POSTs only read (a preview): somebody who can view may. Nothing else got as far as being made.
+    assert web.events() == before and not {name for name, _ in stands_in if wc.ROUTES.get(name) != wc.FREE}
 
 
 def _is_held(said: dict, what: str) -> None:

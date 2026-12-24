@@ -153,26 +153,26 @@ def through(m, change: Change):
 def _look_first(m, change: Change):
     from backend.maintenance.plan_drafts import Trial
 
+    real = change.for_real
+
     def look() -> Callable[[], Any]:
         live, copy = m._copies()
         answer = change.run(copy)
         if change.refused(answer):
             return lambda: answer
         written = bool(copy.s.log.since(0) or copy.later)
-        if change.for_real and not written:
+        if real and not written:
             try:
-                written = not change.refused(change.for_real.run(copy)) and bool(copy.s.log.since(0))
+                written = not change.refused(real.run(copy)) and bool(copy.s.log.since(0))
             except (Invalid, NotFound):
                 written = False  # said when it's made
-        elif not written:
-            return lambda: answer  # it changes nothing: the same answer as making it
         if not written:
-            return lambda: answer
+            return lambda: answer  # it changes nothing: the same answer as making it
         ops = change.ops()
         trial = Trial(live, copy, [{"index": i, **op} for i, op in enumerate(ops)], {"results": [], "failed": None})
-        if change.for_real:
-            held = foresee(m, trial, ops)
-            return lambda: change.for_real.tell(answer, held) if held else answer
+        if real:
+            held, tell = foresee(m, trial, ops), real.tell
+            return lambda: tell(answer, held) if held else answer
         return decide(m, trial, ops, lambda approval: change.run(m), refused=change.refused)
 
     # Looked at with nothing locked (long_work.py), and again if somebody changed something meanwhile. Where

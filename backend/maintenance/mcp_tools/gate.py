@@ -80,6 +80,8 @@ def send(run_action: Callable, m, ctx, changes, reason: str, now: bool) -> dict:
         do = change.get("do")
         if do not in write_classes.ACTIONS and do not in write_classes.WRITES_WHEN or do in ("apply", "approvals.send"):
             raise ToolError(f"{str(do)[:60]!r} isn't a change: do is a write action, e.g. 'tasks.update'.")
+    # Sent is the change itself, never a dry run of it.
+    changes = [{**c, "args": {**(c.get("args") or {}), "dry_run": False}} if c["do"] in DRY_RUNS else c for c in changes]
     if not gate.kinds(m):
         raise ToolError(gate.NOT_NEEDED)
     asking = gate.Asking(reason=reason, now=now)

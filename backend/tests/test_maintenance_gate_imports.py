@@ -176,6 +176,7 @@ def test_over_the_api_a_dry_run_says_its_held_and_the_rows_wait(web, tool):
     assert seen["dry_run"] is True and seen["needs_approval"]["says"] == ["New task “Grease bearings”: every month"]
     given = {"rows": ROWS, "sheet": "plan", "profile": "Old system", "dry_run": False}
     assert tool("workspace.import_history", **given).status_code == 409 and _tasks(web) == {}
+    del given["dry_run"]  # what's sent is the import, not its dry run
     r = tool("approvals.send", changes=[{"do": "workspace.import_history", "args": given}])
     assert r.status_code == 202, r.text
     web.m().remove_import_profile("Old system")  # what it was read with goes with it
