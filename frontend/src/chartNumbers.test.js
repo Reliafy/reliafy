@@ -1,7 +1,7 @@
 // Run with: node --test src/
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { axisText, chartCsvRows, chartSeries, chartTables, evenRows, isPaper, keyMove, pointWords, readable } from "./chartNumbers.js";
+import { axisText, chartCsvRows, chartSeries, chartTables, evenRows, isPaper, keyMove, plain, pointWords, readable } from "./chartNumbers.js";
 import { band, bandPair, dataPoints, fitLine, referenceLine } from "./plotTheme.js";
 
 const LAYOUT = { xaxis: { title: { text: "Time (hours)" } }, yaxis: { title: { text: "Reliability, R(t)" }, tickformat: ".0%" } };
@@ -21,6 +21,11 @@ test("a band drawn as a closed outline has a lower and an upper end too", () => 
   const outline = band({ x: [...X, ...[...X].reverse()], y: [1, 0.9, 0.8, 0.4, 0.7, 0.9], name: "90% CI" });
   const [s] = chartSeries([outline], LAYOUT);
   assert.deepEqual([s.lower, s.upper], [[0.9, 0.7, 0.4], [1, 0.9, 0.8]]);
+});
+
+test("only the tags a chart draws are taken out of its words, so a name keeps its < and >", () => {
+  assert.equal(plain('<b>Pump</b> A<br>seal, <span style="color:red">H<sub>2</sub>S</span>'), "Pump A seal, H2S");
+  for (const name of ["Stress <50 MPa, age >10", "R(t) < 0.9", "<25 °C and >40 °C"]) assert.equal(plain({ text: name }), name);
 });
 
 test("points at other values than the curve's get a table of their own", () => {
