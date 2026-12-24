@@ -11,6 +11,7 @@ from backend.maintenance import (
     plan_dates as _plan_dates, working_days as _working_days, service_return as _service_return, job_needs as _job_needs,
     part_returns as _part_returns, follow_ups as _follow_ups, workspace_settings as _workspace_settings,
     job_lines as _job_lines, report_plan as _report_plan, assigned as _assigned,
+    part_orders as _part_orders, stock_places as _stock_places,
     package_limits as _package_limits, plan_drafts as _plan_drafts, plan_jobs as _plan_jobs, plans as _plans,
 )
 from backend.maintenance.approvals import PROJECTORS as _APPROVAL_PROJECTORS
@@ -356,6 +357,8 @@ PROJECTORS.update(_service_return.PROJECTORS)
 # stock on a job going back when their line is removed (part_returns.py).
 PROJECTORS.update(_job_needs.PROJECTORS)
 PROJECTORS.update(_part_returns.PROJECTORS)
+# Where parts are kept and moved between, and parts on order (Dec 2026, stock_places.py, part_orders.py).
+PROJECTORS.update(_stock_places.PROJECTORS | _part_orders.PROJECTORS)
 # The repair job raised for a closed job's finding, once (Dec 2026, follow_ups.py).
 PROJECTORS.update(_follow_ups.PROJECTORS)
 # Whether the workspace uses work orders (Dec 2026, workspace_settings.py).

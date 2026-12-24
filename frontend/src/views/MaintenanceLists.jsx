@@ -71,6 +71,7 @@ import Loading from "../components/ui/Loading.jsx";
 import { Select, TextInput } from "../components/ui/Controls.jsx";
 import QuantityInput from "../components/ui/QuantityInput.jsx";
 import { workspaceCurrency } from "../money.js";
+import PlaceStore from "../components/PlaceStore.jsx";
 import Panel from "../components/Panel.jsx";
 import Fold from "../components/ui/Fold.jsx";
 import { paramLabel } from "../paramLabels.js";
@@ -263,6 +264,7 @@ export function MaintenanceLocation() {
                  emptyText={"No tasks on this place. Add a round or walkdown, an Ex (hazardous-area) inspection, or a "
                    + (workOrders ? "building or area check: it raises one work order here, and can list every position here to check."
                      : "building or area check, in the plan for this place.")} />}
+      {canHoldPositions && cmms && <PlaceStore loc={loc} />}
       {canHoldPositions && workOrders && <Panel.Section title="Working days" headingLevel={2} page><WorkingDays locationId={loc.id} /></Panel.Section>}
       {cmms && (loc.work_orders || []).length > 0 && <WorkOrdersCard workOrders={loc.work_orders} />}
       {cmms && <ConditionsCard target={{ id: loc.id, name: loc.name, kind: "Location" }} view={loc} onChanged={refresh} />}
@@ -1016,11 +1018,12 @@ function SparesCoverCard({ parts }) {
 
 // A part's stock at a location: receive or issue, or record a count (what was on the shelf on the
 // day it was counted: anything booked after that day still stands), and its reorder point.
-export function StockModal({ part, locations: given, onClose, onDone }) {
+// `at`: the store to start on (left out: the first it's in).
+export function StockModal({ part, locations: given, at = null, onClose, onDone }) {
   const [made, setMade] = useState([]); // a store added from here, before the list is read again
   const [adding, setAdding] = useState(false); // the New location form, in this one's place
   const locations = [...given, ...made];
-  const [loc, setLoc] = useState(part.stock[0]?.location.id || "");
+  const [loc, setLoc] = useState(at || part.stock[0]?.location.id || "");
   const [mode, setMode] = useState("move");
   const [qty, setQty] = useState("");
   const [on, setOn] = useState("");

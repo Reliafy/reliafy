@@ -31,6 +31,10 @@ EVENT_TYPES = {
     "alarm.raised": "Alarm raised",
     "proposal.made": "Proposal made",
     "proposal.decided": "Proposal decided",
+    "part_order.placed": "Parts ordered",
+    "part_order.changed": "Parts order changed",
+    "part_order.received": "Parts received",
+    "part_order.cancelled": "Parts order cancelled",
 }
 TEST_TYPE = "test"
 #: The log's own types for work orders opened by hand or from a task, and by a work package.
@@ -64,6 +68,10 @@ def _of_one(id: str, type: str, at: str, payload: dict) -> list[dict]:
         name = payload["changes"]["assignee"]
         return [{"id": id, "type": "work_order.assigned", "at": at,
                  "payload": {"id": payload["id"], "people": [{"uid": None, "name": name}] if name else []}}]
+    if type == "part_order.received":  # two people may receive one delivery at the same moment: the first counts
+        id = f"{payload['id']}.{payload['n']}"
+    elif type == "part_order.receipt_undone":  # what was received is still to come after all
+        type = "part_order.changed"
     if type in EVENT_TYPES:
         return [{"id": id, "type": type, "at": at, "payload": payload}]
     return []
@@ -79,7 +87,10 @@ def label(event: dict) -> str:
 def body(m: Maintenance, workspace: dict, event: dict) -> dict:
     """The JSON a webhook event is sent as."""
     make = {"work_order.opened": _opened, "work_order.closed": _closed, "work_order.cancelled": _cancelled,
-            "work_order.assigned": _changed, "work_order.priority_set": _changed, "alarm.raised": _alarm, "proposal.made": _proposal, "proposal.decided": _proposal}[event["type"]]
+            "work_order.assigned": _changed, "work_order.priority_set": _changed,
+            "alarm.raised": _alarm, "proposal.made": _proposal, "proposal.decided": _proposal,
+            "part_order.placed": _part_order, "part_order.changed": _part_order, "part_order.received": _received,
+            "part_order.cancelled": _part_order}[event["type"]]
     return _wrap(event["id"], event["type"], event["at"], workspace, make(m, event["payload"]))
 
 
@@ -215,3 +226,24 @@ def _proposal(m: Maintenance, p: dict) -> dict:
         "subject": _on(m, on[0]) if on else None,
         "url": _url("/maintenance/work-orders"),
     }}
+
+
+def _part_order(m: Maintenance, p: dict) -> dict:
+    """An order for parts as it stands: what, how many, for which store, and what's still to come."""
+    o = m.part_order(p["id"])
+    part = m.s.node(m.org, o["part"]["id"], "Part") or {}
+    return {"part_order": {
+        "id": o["id"], "status": o["status"], "part": {
+            "id": o["part"]["id"], "part_number": o["part"]["part_number"], "name": o["part"]["name"],
+            "unit": o["part"]["unit"] or "", "manufacturer": part.get("manufacturer") or ""},
+        "store": _on(m, m.s.node(m.org, o["location"]["id"])),
+        **{k: o[k] for k in ("quantity", "received", "to_come", "supplier", "reference", "expected", "unit_cost",
+                             "placed")},
+        "note": _clip(o["note"]), "cancel_reason": _clip((o["cancelled"] or {}).get("reason")),
+        "url": _url("/maintenance/stores?tab=orders"),
+    }}
+
+
+def _received(m: Maintenance, p: dict) -> dict:
+    return _part_order(m, p) | {"receipt": {"quantity": p["quantity"], "on": p["on"], "unit_cost": p.get("unit_cost"),
+                                            "note": _clip(p.get("note"))}}

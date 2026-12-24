@@ -35,6 +35,7 @@ MAX_TASKS = 100_000
 MAX_PHOTOS = 5_000
 MAX_PART_LISTINGS = 100_000  # entries on positions' parts lists
 MAX_PARTS_EACH = 200  # on one position's parts list
+MAX_PART_ORDERS = 50_000  # orders for parts, open and done
 MAX_EVENTS = 1_000_000
 MAX_READINGS_PER_DAY = 500_000  # automated readings stored, per organisation per day (UTC)
 WRITES_PER_MINUTE = config.MAINTENANCE_WRITES_PER_MINUTE  # changes started, per organisation per minute (600)

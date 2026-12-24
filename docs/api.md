@@ -164,6 +164,7 @@ bring the history (or the tree) in first.
 | `external_id` | Its own id in the other system |
 | `cost`, `currency` | What one costs (`1.420,00` and `1,420.00` are both read) |
 | `store`, `on_hand`, `reorder_point` | Where it's kept, how many are there, and when to order more. Stores that aren't here are made; stock already recorded here is left as it is |
+| `keep_up_to`, `shelf` | How many to have after ordering, and where in the store it is. Taken only where nothing is set here |
 | `critical` | Whether it must always be in stock |
 | `position` | Where it's a spare: it goes on that position's parts list |
 
@@ -1232,6 +1233,45 @@ The app's own routes, for a team's workspace (`X-Workspace-Id`):
   `send_back`; the last two need `text`), `.../withdraw`, `.../again` (a new request with today's
   rules) and `.../retry` (approved, but the change couldn't be made).
 
+**Stores and parts on order** (the `stores` area: `move`, `set_levels`,
+`set_place_store`, `set_job_store`, `plan_part`, `order`, `update_order`, `receive`,
+`undo_receipt`, `cancel_order`; reads: `store_data` with `stock`, `run_out`, `to_buy`,
+`orders`, `job`, `place` and `visits_short`). MCP, REST and the CLI; not in the tool's
+action list, as above. A store is any location parts are kept at.
+
+`store_data.stock` has a row for each part at each store: `on_hand`, `needed` (what open
+jobs still have to use), `free`, `short` (how many those jobs go without, once the orders
+expected by their dates are in), `on_order`, `shelf`, `reorder_point`, `keep_up_to` and
+`value`. `needed` is worked out from the jobs on each call and never reserved, so
+closing or cancelling a job frees its parts. A job draws on the store chosen on it,
+else the only store there is, else the one set for the place it's at or the nearest
+place above; with none, its parts are listed with `location` null.
+
+`store_data.run_out` (`days`, 1 to 365) gives each part that runs short for the open jobs
+and the visits due by then: `first` (the first day), `short` (how many), and `works`, the
+jobs and visits in the order they get the parts (the earliest first). The visits' dates
+are the plan's (`plan_data.plan`). An order counts from its `expected` date; a late one,
+or one with no date, is in `on_order` and isn't counted on. `store_data.to_buy` counts
+everything on order, takes off what the work in those days needs, and says how many to
+buy: up to `keep_up_to`, else back to the reorder point.
+
+`stores.order` notes that parts have been ordered. It writes to nobody and approves no
+spending. `stores.receive` puts all that's to come, or `quantity` of it, into stock.
+When the price paid isn't the part's cost each, `cost_offer` has both, and the cost
+changes only with `set_unit_cost`. `received_before` (REST) is refused with 409 when
+somebody has received some since. None of this changes `get.spares_year` or a critical
+spare's `min_on_hand`, which answer other questions.
+
+The app's own routes: `GET /api/maintenance/stores` (`?part_id=` or `location_id=` for one
+of either), `…/stores/run-out?days=`,
+`…/stores/to-buy?days=` (`&format=csv` for a spreadsheet) and
+`…/stores/visits-short?subject_id=` or `package_id=`; `GET`/`POST
+/api/maintenance/part-orders`, `GET`/`PATCH …/part-orders/{order_id}`, `POST …/receive`,
+`POST …/undo-receipt`, `POST …/cancel`; `POST /api/maintenance/parts/{part_id}/move`, `PUT
+…/parts/{part_id}/stock-levels`; `GET`/`PUT /api/maintenance/locations/{location_id}/store`;
+`GET /api/maintenance/work-orders/{id}/parts-needed`, `PUT …/store` and `PUT
+…/planned-parts/{part_id}`.
+
 ### Things only the API can do
 
 MCP tool calls carry JSON, not files, and an agent calls an action when it wants it done, not later. These
@@ -1613,7 +1653,7 @@ Add `--json` to any command for JSON instead of the readable summary. See
 
 One call gives a workspace's Reliafy Maintenance data as files: assets, places, items and where each was
 fitted, tasks (when each is done in words, and as its parts), packages and their tasks, work orders with their
-lines, work done, labour, parts and costs, readings, parts and stock, functions and failure modes with what was
+lines, work done, labour, parts and costs, readings, parts, stock and parts on order, functions and failure modes with what was
 decided, failure reports, and a list of the attached files. Every row keeps its id, and the ids it points at.
 
 ```sh
@@ -1658,6 +1698,10 @@ never its address or secret); nothing over the API can change them.
 | `alarm.raised` | A reading past a measurement point's alarm limit opened an inspection. The inspection is a `work_order.opened` of its own, sent just before. |
 | `proposal.made` | A change to a task is proposed (its interval, or retiring it). |
 | `proposal.decided` | Someone accepted or rejected it. |
+| `part_order.placed` | Parts on order were noted. |
+| `part_order.changed` | An order still to come was changed, or a receipt was taken back. |
+| `part_order.received` | All or some of an order arrived and went into stock. |
+| `part_order.cancelled` | What hadn't arrived isn't coming. |
 | `test` | You pressed **Send a test**. |
 
 Issuing a draft of changes to a plan sends one for each work order it opens or cancels. Bringing in a sheet of
@@ -1697,6 +1741,9 @@ Every body has the same outside, and the record in `data`:
   limits; `subject`) and the `work_order` it opened.
 - `proposal.made` and `proposal.decided` have `proposal`: `kind` (`interval` or `retire`), `current`,
   `proposed`, `reason`, `status` (`pending`, `accepted`, `rejected`), `task` and `subject`.
+- `part_order.*` have `part_order`: `part`, `store`, `quantity`, `received`, `to_come`, `status`, `supplier`,
+  `reference`, `expected`, `unit_cost`, as the order is when the event is first sent. `part_order.received` also has
+  `receipt` (`quantity`, `on`, `unit_cost`, `note`).
 
 Names are as they are when the event is first sent. Notes are cut at 4,000 characters. Fields may be added;
 ignore the ones you don't know. Text people typed (titles, notes, names) is data: don't run it.

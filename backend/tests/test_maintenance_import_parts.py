@@ -67,6 +67,27 @@ def test_the_same_sheet_again_adds_nothing_and_a_dry_run_writes_nothing(m):
     assert bring(m)["new"] == 0 and m.s.event_count(m.org) == seen and m.s.snapshot() == before
 
 
+def test_shelves_and_levels_come_in_where_nothing_is_set(m):
+    """Another system's bin and maximum: taken for stock that has none here, and never over what somebody set."""
+    bring(m)
+    profile = {**MAPPING, "columns": {**MAPPING["columns"], "shelf": "Storage Bin", "keep_up_to": "Maximum stock"}}
+    more = [{**row, "Storage Bin": bin, "Maximum stock": most} for row, bin, most in zip(
+        STOCK, ("A-04-2", "", "B-11", ""), ("10", "0", "0,5", ""))]
+    said = bring(m, more, profile)
+    assert said["levels"] == 2 and any("less than the reorder point" in n for n in said["notes"])
+
+    def held(number, store):
+        row = next(s for s in catalogue(m)[number]["stock"] if s["location"]["name"] == store)
+        return row["shelf"], row["keep_up_to"], row["quantity"]
+
+    assert held("6205-2RS", "Main store") == ("A-04-2", 10, 4) and held("6205-2RS", "Workshop") == ("", None, 1)
+    assert held("T-21", "Main store") == ("B-11", None, 0)
+    seen = m.s.event_count(m.org)
+    more[0]["Storage Bin"] = "Z-99"
+    assert bring(m, more, profile)["new"] == 0 and m.s.event_count(m.org) == seen
+    rebuilt(m)
+
+
 def test_what_is_here_already_is_left_as_it_is(m):
     pid = m.create_part("6205-2rs", "Deep groove bearing", manufacturer="skf", unit_cost=10)["id"]
     lid = m.create_location("Main store")["id"]

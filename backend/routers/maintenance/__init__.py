@@ -186,6 +186,11 @@ from backend.routers.maintenance.plans import (
     compare_plan_versions, list_plan_drafts, open_plan_draft, get_plan_draft, edit_plan_draft,
     look_at_plan_draft, preview_plan_draft, issue_plan_draft, withdraw_plan_draft,
 )
+from backend.routers.maintenance.stores import (
+    stores, stores_run_out, stores_to_buy, visits_short, move_stock, set_stock_levels, list_part_orders,
+    place_part_order, get_part_order, update_part_order, receive_part_order, undo_part_receipt, cancel_part_order,
+    place_store, set_place_store, job_parts, set_job_store, plan_job_part,
+)
 from backend.routers.maintenance.photos import (
     add_photo, get_photo, delete_photo, link_photo, unlink_photo, move_photo, set_coordinates,
     clear_coordinates,

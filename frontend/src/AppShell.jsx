@@ -78,6 +78,7 @@ const MaintenanceFieldReports = lazy(() => import("./views/MaintenanceFieldRepor
 const MaintenanceApprovals = lazy(() => import("./views/MaintenanceApprovals.jsx"));
 const MaintenancePackage = lazy(() => import("./views/MaintenancePackage.jsx"));
 const MaintenancePlans = lazy(() => import("./views/MaintenancePlans.jsx"));
+const MaintenanceStores = lazy(() => import("./views/MaintenanceStores.jsx"));
 const MaintenancePlan = lazy(() => import("./views/MaintenancePlan.jsx"));
 const MaintenancePlanDraft = lazy(() => import("./views/MaintenancePlanDraft.jsx"));
 const RcmHome = lazy(() => import("./views/RcmHome.jsx"));
@@ -335,6 +336,9 @@ function Shell() {
             {maintenanceEnabled && (
               <Route path="/maintenance/plans/drafts/:id"
                      element={<MaintenanceDoor title="Draft"><MaintenancePlanDraft /></MaintenanceDoor>} />
+            )}
+            {maintenanceEnabled && (
+              <Route path="/maintenance/stores" element={<MaintenanceDoor title="Stores"><MaintenanceStores /></MaintenanceDoor>} />
             )}
             {maintenanceEnabled && (
               <Route path="/maintenance/work-orders/:id"

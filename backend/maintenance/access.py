@@ -46,7 +46,7 @@ logger = logging.getLogger(__name__)
 #: What only the rest of Maintenance makes, never the asset tree and failure reports alone: a
 #: workspace without Pro holding any of it had Maintenance before, and may still read it all.
 PRO_LABELS = ("Task", "WorkOrder", "WorkPackage", "MeasurementPoint", "OperatingPlan", "ModelLink",
-              "SignalChannel", "Stock", "Capture")
+              "SignalChannel", "Stock", "PartOrder", "Capture")
 
 ENDED_MSG = ("Your Pro plan has ended, so tasks, work orders and the rest of Maintenance are read-only. Everything "
              "is kept, field reports until the day each one shows, and no work is raised meanwhile. With Pro again "

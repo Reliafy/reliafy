@@ -1152,6 +1152,32 @@ offset). get.item and get.position say which product an item or position belongs
 - A design's tasks are its maintenance programme, with their LSA records (tasks.set_resources): they never fall \
 due, raise no work orders and join no work packages (list.task_table says why_not). Items built later carry \
 copies, resources included, which do."""),
+    "stores": ("Stock, parts on order, whether the stores run out, and what to buy.", """\
+The stores. A store is any location parts are kept at. None of these actions is in the tool's action list; \
+guide(action=...) has their arguments.
+- What's there: maintenance store_data.stock: on hand, needed, free and on order, a row for each part at each store. \
+needed is what the open jobs still have to use: worked out from the jobs each time, never reserved, so cancelling a \
+job frees its parts.
+- Which store a job draws on: the one chosen on it (stores.set_job_store), else the only store there is, else the one \
+set for the place it's at or the nearest place above (stores.set_place_store), else none: its parts are listed under \
+no_store.
+- Will it run out: store_data.run_out (days, 1 to 365): each part short, the first day, how many, and for which jobs \
+and visits. Visits fall on the plan's own dates. What's due first gets the parts first. An order counts from its \
+expected date; one that's late or has no date isn't counted on. lands: when an order makes it up. elsewhere: other \
+stores with some free. alike: interchangeable parts there. A part's need falls on what superseded it once its own \
+stock is used up. store_data.visits_short (subject_id or package_id) says the same for one plan's visits; \
+store_data.job for one job.
+- What to buy: store_data.to_buy (days). It counts what's on order and what the work in those days needs, and buys up \
+to keep_up_to, else back to the reorder point (stores.set_levels).
+- On order: stores.order notes what's been ordered, from whom and when it's expected. It writes to nobody and approves \
+no spending: a person places the order. stores.receive puts all or part of it into stock; stores.update_order changes \
+it; stores.cancel_order says the rest isn't coming; stores.undo_receipt takes back a receipt made by mistake.
+- Cost: a price paid that isn't the part's cost comes back as cost_offer. Ask the user before set_unit_cost: the part's \
+cost is what people set.
+- Issuing to a job is still work_orders.part_used with from_location_id; counting is parts.count. stores.move takes \
+stock from one store to another, which isn't use. stores.plan_part says how many a job will use when its tasks don't.
+- get.spares_year is another question: how many to hold for a year of failures and jobs, all the stores together. A \
+critical spare's min_on_hand is its own rule. Neither changes with what's on order or needed."""),
     "import": IMPORT_TOPIC,
 }
 

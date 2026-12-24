@@ -10,8 +10,9 @@ from typing import Annotated, Any
 
 from pydantic import Field
 
-from backend.maintenance import people_tables
+from backend.maintenance import people_tables, store_tables
 from backend.maintenance.plan_tables import PLAN_DATA, PLANS
+from backend.maintenance.store_tables import STORE_DATA, STORES
 from backend.maintenance.progression import PROGRESSION
 from backend.mcp_actions import Table
 
@@ -24,6 +25,7 @@ HEAVY_CALLS = ("maintenance_reliability.fit_class_model", "maintenance_models.li
                "maintenance_parts.import_bom", "maintenance_parts.build_positions",
                "maintenance_get.plan_economics", "maintenance_get.class_forecast", "maintenance_get.spares_plan",
                "maintenance_get.spares_year", "maintenance_get.package_parts",
+               "maintenance_store_data.run_out", "maintenance_store_data.to_buy", "maintenance_store_data.visits_short",
                "maintenance_get.forecast", "maintenance_get.support_fit",
                "maintenance_topology.generate_rbd", "maintenance_graph_query", "maintenance_graph_schema",
                "maintenance_apply")
@@ -1069,7 +1071,8 @@ WORKSPACE: Table = {
 # tools/list and refused while work management is turned off (WORK_MANAGEMENT).
 # Every work_orders.* action is one too. FRACAS (failure reports, their corrective
 # actions, verification and closing) is reliability work and stays.
-WORK_MANAGEMENT_ACTIONS = frozenset({"get.work_order", "list.work_orders", *people_tables.GUIDE_ONLY})
+WORK_MANAGEMENT_ACTIONS = frozenset({"get.work_order", "list.work_orders", *people_tables.GUIDE_ONLY,
+                                     *store_tables.WORK_MANAGEMENT})
 
 TABLES: dict[str, tuple[str, Table]] = {
     "maintenance_get": ("kind", GET_KINDS), "maintenance_list": ("kind", LIST_KINDS),
@@ -1091,4 +1094,5 @@ TABLES: dict[str, tuple[str, Table]] = {
     "maintenance_plans": ("action", PLANS), "maintenance_plan_data": ("action", PLAN_DATA),
     "maintenance_people": ("action", people_tables.PEOPLE),
     "maintenance_people_data": ("action", people_tables.PEOPLE_DATA),
+    "maintenance_stores": ("action", STORES), "maintenance_store_data": ("action", STORE_DATA),
 }

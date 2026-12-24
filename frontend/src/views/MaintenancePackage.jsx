@@ -6,6 +6,7 @@ import LoadFailed from "../components/LoadFailed.jsx";
 import TablePane from "../components/TablePane.jsx";
 import PackageParts from "../components/PackageParts.jsx";
 import UsualWork from "../components/UsualWork.jsx";
+import { PackageShort } from "../components/VisitsShort.jsx";
 import PackageOverlap from "../components/PackageOverlap.jsx";
 import VisitActions from "../components/VisitMoves.jsx";
 import { movedFrom, visitHeldOn } from "../visitMoves.js";
@@ -153,6 +154,7 @@ export default function MaintenancePackage() {
           {live && !pkg.parent && (
             <UsualWork targetId={pkg.id} wrap={(body) => <Panel.Section page headingLevel={2} title="Who does it">{body}</Panel.Section>} />
           )}
+          {pkg.status !== "retired" && pkg.tasks?.length > 0 && <PackageShort packageId={pkg.id} version={pkg.next_visit} />}
           {pkg.status !== "retired" && pkg.tasks?.length > 0 && <PackageParts packageId={pkg.id} className={cardClass()} />}
           <NextVisits pkg={pkg} today={today} canRaiseAny={workOrders} viewOnly={!!viewOnly}
                       onMoved={async (text) => { setPkg(await getPackage(pkg.id)); setSaid(text); }}

@@ -32,6 +32,7 @@ from backend.maintenance.mcp_tools.actions.reads import (
 )
 from backend.maintenance.mcp_tools.actions.people import maintenance_people, maintenance_people_data
 from backend.maintenance.mcp_tools.actions.plans import maintenance_plan_data, maintenance_plans
+from backend.maintenance.mcp_tools.actions.stores import maintenance_store_data, maintenance_stores
 from backend.maintenance.mcp_tools.actions.reliability import maintenance_models, maintenance_reliability
 from backend.maintenance.mcp_tools.actions.tasks import maintenance_proposals, maintenance_tasks
 from backend.maintenance.mcp_tools.actions.topology import maintenance_topology
@@ -41,6 +42,7 @@ from backend.maintenance.mcp_tools.actions.workspace import maintenance_apply, m
 from backend.maintenance.mcp_tools.registry import _area
 from backend.maintenance.people_tables import PEOPLE, PEOPLE_DATA
 from backend.maintenance.plan_tables import PLAN_DATA, PLANS
+from backend.maintenance.store_tables import STORE_DATA, STORES
 from backend.maintenance.progression import PROGRESSION
 from backend.mcp.server import _READ, _WRITE
 
@@ -108,6 +110,11 @@ AREA_FUNCTIONS = (
     _area("maintenance_people", _WRITE, "Who does the work, priorities, and work handed over", maintenance_people, PEOPLE),
     _area("maintenance_people_data", _READ, "The team, my work, and work orders by person", maintenance_people_data,
           PEOPLE_DATA),
+    # ---- the stores
+    _area("maintenance_stores", _WRITE, "Stock between stores, its levels, and parts on order", maintenance_stores,
+          STORES),
+    _area("maintenance_store_data", _READ, "Read what the stores hold, need and should buy", maintenance_store_data,
+          STORE_DATA),
     # ---- many changes in one call
     _area("maintenance_apply", _WRITE, "Many maintenance changes in one call", maintenance_apply),
 )

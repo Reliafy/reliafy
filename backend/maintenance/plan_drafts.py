@@ -139,7 +139,7 @@ PROJECTORS = {
 
 #: Records of what happened, not of the plan: never part of a starting point.
 _HAPPENED = {"Reading", "Action", "Fitment", "Placement", "Stock", "LoggedEvent", "SyncOp", "PlanDraft", "Labour",
-             "PartUse", "Cost", "DesignApply", "Import"}
+             "PartUse", "Cost", "PartOrder", "DesignApply", "Import"}
 #: Fields that move as work is done or one visit is put off, and those kept beside another that says it
 #: (``plan``, where the plan's dates began, beside ``counts_from``), by the label they're on ("": on any).
 _MOVES = {

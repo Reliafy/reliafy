@@ -5,6 +5,7 @@ import { Link, useParams } from "react-router-dom";
 import LoadFailed from "../components/LoadFailed.jsx";
 import { getMaintenancePart, getPartStructure, getPartWhereUsed, listMaintenanceLocations } from "../api.js";
 import { StockModal } from "./MaintenanceLists.jsx";
+import PartStock from "../components/PartStock.jsx";
 import { PartStockingModal } from "../components/PartForms.jsx";
 import PageHeader from "../components/ui/PageHeader.jsx";
 import { ShowMe } from "../components/SectionPage.jsx";
@@ -99,6 +100,8 @@ export default function MaintenancePart() {
           {part.notes && <><dt>Notes</dt><dd>{part.notes}</dd></>}
         </dl>
       </Panel.Section>
+
+      <PartStock part={part} viewOnly={viewOnly} onChanged={load} />
 
       <Panel.Section title="Structure" headingLevel={2} page aside={<><div className="maint-row mt-0">
             {lines.length > 0 && <button disabled={!!viewOnly} className="secondary" onClick={() => setModal("positions")}>Create positions from it</button>}
