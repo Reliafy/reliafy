@@ -659,8 +659,6 @@ be listed again; every other line not ticked still must be.
 append_note for a finding, check to tick a checklist line. A line whose ask says so takes an answer instead: \
 check with value ('pass' or 'fail', a number, or one of its choices) and a note. Set what a task's lines ask with \
 tasks.create or tasks.update checklist: [{text: 'Vibration, drive end', kind: 'number', unit: 'mm/s', highest: 4.5}].
-- How long the asset was stopped: maintenance stops.add (work_order_id, started and ended, or hours and on). Ask \
-once; get.work_order's stops already has a linked failure report's. get.downtime adds an asset's up over a period.
 - Who does it: maintenance people.assign (work_order_ids, people [{uid} or {name}], the lead first, up to ten; [] \
 nobody), people.set_priority (urgent, high, normal, low) and people.plan (planned_for) change several at once. A typed \
 name is never a member of the team: take uids from people_data.team ('me' is the user). people_data.my_work is the \
@@ -669,6 +667,12 @@ usually does a task or a package and how urgent it is, which each job raised fro
 open jobs not started too: ask first. people.hand_over gives somebody's jobs to another when they leave. The lead can be \
 {group_id}, one of the team's groups (people_data.team): anyone in it may take the job (people.take). None of these \
 are in the tool's action list.
+- How long the asset was stopped: maintenance stops.add (work_order_id, started and ended, or hours and on). Ask \
+once; get.work_order's stops already has a linked failure report's. get.downtime adds an asset's up over a period.
+- How maintenance went: maintenance list.performance (since, until: days, default the last 12 months; position_id or \
+location_id), figures visits (done on time), overdue, work (planned or not), repair, downtime, cost, deferred (and skipped), parts, people. \
+Each has answer, how (how it's counted) and notes: pass them on with the number. Under 5 there's no percentage or \
+average (share null): say it's not enough yet. figure lists what's behind one, with part, month, asset_id, key or person.
 - What it took: labour (hours, who, rate; or uid for a member, priced at their usual rate: people.set_rate), part_used (pick part_id from maintenance get.work_order's \
 suggested_parts; from_location_id issues it from stock there), cost (a contractor, hire, call-out).
 - close, with the actions in order: replace (it failed: name failure_mode_id, or failure_mode_text when none \

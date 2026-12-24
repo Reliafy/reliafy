@@ -45,7 +45,12 @@ TIMING = {"timing", "every", "unit", "pattern", "anchor", "hours", "season"}
 
 
 def _package_updated(s: GraphStore, org: str, p: dict) -> None:
-    """Plain field changes; timing_changed: the day its visits were last set again."""
+    """Plain field changes; timing_changed: the day its visits were last set again; windows: the window
+    (tolerance) and season it had, until the day either changed, so a visit is judged by those it had."""
+    pkg = s.node(org, p["id"])
+    if p.get("on") and any(p["changes"].get(k, pkg.get(k)) != pkg.get(k) for k in ("tolerance", "season")):
+        s.patch_node(org, p["id"], {"windows": [*(pkg.get("windows") or []), {
+            "until": p["on"], "tolerance": pkg.get("tolerance"), "season": pkg.get("season")}]})
     _patch(s, org, p)
     if p.get("on") and TIMING & set(p["changes"]):
         s.patch_node(org, p["id"], {"timing_changed": p["on"]})

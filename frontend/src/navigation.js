@@ -28,7 +28,7 @@
 // Pure data and functions (no React): the Sidebar draws it, section headers
 // take their breadcrumbs from it, Home reads the roles, and the tests check it.
 import { APPROVALS_PATH } from "./approvals.js";
-import { CALENDAR_PATH, ORDERS_PATH, PACKAGES_PATH, PLANS_PATH, STORES_PATH } from "./maintenanceOrders.js";
+import { CALENDAR_PATH, ORDERS_PATH, PACKAGES_PATH, PERFORMANCE_PATH, PLANS_PATH, STORES_PATH } from "./maintenanceOrders.js";
 import { MY_WORK_PATH } from "./maintenancePeople.js";
 
 // System models' block diagrams: the menu's word, the list page's title
@@ -51,6 +51,7 @@ export const PLANS_LABEL = "Plans";
 // The jobs and visits by day, and the hours each week needs.
 export const CALENDAR_LABEL = "Calendar";
 export const STORES_LABEL = "Stores";
+export const PERFORMANCE_LABEL = "Performance";
 export { ORDERS_PATH, PACKAGES_PATH };
 
 // The Explorer, Assets' tree pane over the register: its name on the page and
@@ -126,6 +127,8 @@ export const ENTRIES = [
       { to: PACKAGES_PATH, label: PACKAGES_LABEL, needs: "maintenance" },
       { to: PLANS_PATH, label: PLANS_LABEL, needs: "maintenance" },
       { to: STORES_PATH, label: STORES_LABEL, needs: "maintenance" },
+      // How it went over a period. Not "Reports": that's saved analyses, field reports and failure reports.
+      { to: PERFORMANCE_PATH, label: PERFORMANCE_LABEL, needs: "work_orders" },
       { to: APPROVALS_PATH, label: APPROVALS_LABEL, needs: "approvals", count: "waiting" },
       // Standalone RCM worksheets, for every account: without Reliafy
       // Maintenance, "Maintenance" opens on them.

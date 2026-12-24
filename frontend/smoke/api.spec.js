@@ -25,6 +25,9 @@ const SIGNED_IN = [
   ["POST", "/api/maintenance/export"],
   ["GET", "/api/maintenance/export/xlsx"],
   ["GET", "/api/maintenance/work-orders/export"], // Orders' Export
+  ["GET", "/api/maintenance/performance"], // Maintenance › Performance
+  ["GET", "/api/maintenance/performance/rows?figure=visits"],
+  ["GET", "/api/maintenance/performance/export"],
   // Who does the work: the team, My work, several work orders at once, who usually does a task, usual rates.
   ["GET", "/api/maintenance/people"],
   ["GET", "/api/maintenance/my-work"],
