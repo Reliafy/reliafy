@@ -126,7 +126,7 @@ scale over the SIL bands, with the PFDavg dashed and the SIL limit dotted.
 
 ![The starter's results: PFDavg 0.004478, SIL 2 met, and PFD(t) over the SIL bands](/guides/img/sif-02-results.png)
 
-Under **Details**, **Where the PFDavg comes from** lists each element's share:
+Under **Details and simulation**, **Where the PFDavg comes from** lists each element's share:
 
 - **Share of PFDavg** — the element's part of the PFDavg, with each
   common-cause group on a row of its own. The common cause's part is what the
@@ -142,7 +142,7 @@ more redundancy does the most good. In the starter it is the single shutdown
 valve: **98%** of the PFDavg; the transmitters' common cause is about 1.5% and
 each transmitter on its own a few hundredths of a percent.
 
-**What to improve**, between the chart and Details, says the same as a ranked
+**What to improve**, between the chart and **Details and simulation**, says the same as a ranked
 list of changes, each moved 10% the way that helps, with each one's change in
 the PFDavg (a minus is an improvement). In the starter the top two
 are the valve's proof-test interval (8,760 → 7,884 hours) and its mean life; the

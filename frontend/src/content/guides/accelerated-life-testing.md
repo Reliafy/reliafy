@@ -223,10 +223,12 @@ Give the **Use stress** and press **Calculate**. For the sample insulating-fluid
 model (failures against voltage, in minutes), a use stress of **20 kV**, 40
 units and a 1,000-minute test give:
 
-> Test **34 at 23.6 kV**, **6 at 36 kV**, each for 1,000 minutes. Expect about
-> 16.9 failures in all. The test estimates B10 at the use stress (20 kV: 2,504
-> minutes on these planning values) to within a factor of 2.79 at 90%
-> confidence (two-sided).
+> **Lowest stress:** 23.63 kV · **Units:** 40 · **Expected failures:** 16.9 ·
+> **Within a factor of (90% two-sided):** 2.79
+
+The table splits the units: **34 at 23.63 kV** and **6 at 36 kV**, each tested for
+1,000 minutes. The factor is how closely the test pins down B10 at the use stress:
+within 2.79 times either way, at 90% confidence.
 
 ![The accelerated test plan, started from a fitted model](/guides/img/alt-05-plan.png)
 

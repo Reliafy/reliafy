@@ -44,7 +44,7 @@ The notes are the part to read carefully. Two are common:
 
 - **No time unit.** Galileo and Open-PSA files often don't say what their rates
   are per. The diagram's **Unit** is then left blank. Rates in these formats are
-  usually per hour: type *Hours* in the toolbar's **Unit** box, or whatever the
+  usually per hour: press **No unit** in the toolbar and type *Hours* under **Time unit**, or whatever the
   source model used. Reliafy never rescales the parameters, so the unit only
   labels them; it has to match.
 - **A block with no non-repairable model.** A basic event with only a fixed failure
