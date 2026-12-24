@@ -5,8 +5,9 @@ jobs, and the visits the plan's year puts in the time asked about, as they are n
 
 * An open job **needs** the parts its tasks say (as copied when it was raised, job_needs.py) or its own list
   says, less those already recorded on it. A line answered "not done" needs nothing.
-* A visit still to come needs what its tasks say. Its dates are the plan's year's (plan_year.py), so they're
-  the dates every other screen shows. A visit that has its job already is counted by the job.
+* A visit still to come needs what its tasks say. Its dates are the plan's year's, as kept for the calendar
+  (plan_year.py, kept_year.py), so they're the dates every other screen shows. A visit that has its job already
+  is counted by the job.
 
 **Who gets them.** The earliest date first, then jobs before visits. A part is **short** for a job when what's
 on hand there, and the orders due in by its date, don't go round that far. An order with no date, or a late
@@ -26,16 +27,18 @@ from collections import defaultdict
 from dataclasses import dataclass, field, replace
 from datetime import date, timedelta
 
-from backend.maintenance import plan_year
+from backend.maintenance import kept_year
 from backend.maintenance.core.errors import Invalid, NotFound, work_management_on
-from backend.maintenance.core.measurements import _on_event_only, _subject
+from backend.maintenance.core.measurements import _subject
 from backend.maintenance.core.terms import OPEN_STATUSES
 from backend.maintenance.part_orders import to_come
+from backend.maintenance.read_cache import cached
 from backend.maintenance.stock_places import StoreFinder
 from backend.services.table_files import write_csv
 
 MAX_DAYS = 365
-YEAR_CHUNK = 500  # positions and places given to the plan's year at a time (it has a limit on tasks)
+DAYS = 30  # how far ahead the stores look unless asked, and the calendar says what's short
+YEAR_CHUNK = 500  # assets and places whose year is worked out at a time, in a workspace too big to keep one of
 SMALL = 1e-9
 # What the jobs' side of an answer reads, in one go where every query is a round trip (Neo4j).
 JOB_LABELS = ("Position", "Item", "Location", "Fitment", "Placement", "Task", "WorkOrder", "WorkPackage", "Part",
@@ -86,7 +89,8 @@ class Pool:
 
     def share_out(self) -> None:
         """How short each need is on its day, and when an order makes it up."""
-        self.needs.sort(key=lambda n: n.order)
+        # One visit can want a part both by its number and in place of one it superseded: by its number first.
+        self.needs.sort(key=lambda n: (n.order, n.instead_of or ""))
         wanted = 0.0
         for n in self.needs:
             wanted += n.quantity
@@ -136,7 +140,7 @@ class _Stores:
         self.m, self.days = m, days
         self.today = m.today()
         self.only = only
-        self.plan = visit_parts(m, only) if visits and days > 0 else {"tasks": [], "not_on_dates": [], "unnamed": 0}
+        self.plan = visit_parts(m) if visits and days > 0 else {"tasks": [], "not_on_dates": [], "unnamed": 0}
         with m._read_in_bulk(JOB_LABELS, JOB_TYPES):
             self._read()
 
@@ -229,6 +233,8 @@ class _Stores:
     def _visits(self) -> list[Need]:
         out, last = [], self._last()
         for t in self.plan["tasks"]:
+            if self.only is not None and not self.only & t["parts"].keys():
+                continue
             dates = t["dates"][1:] if t["id"] in self.on_jobs else t["dates"]
             dates = [d for d in dates if d <= last]
             if not dates:
@@ -304,6 +310,17 @@ class _Stores:
                 out.append({"id": other["id"], "part_number": other["part_number"], "name": other["name"],
                             "free": _tidy(pool.on_hand - pool.needed)})
         return sorted(out, key=lambda r: r["part_number"].lower())
+
+
+def _short_of(st: _Stores, whose) -> dict:
+    """What will be short, for the work asked about: {``whose(need)``: [{part, short, lands}]} by part number, leaving out
+    where that's None. Work with no store to look in isn't known to be short."""
+    out: dict = defaultdict(list)
+    for (loc, pid), pool in st.pools.items():
+        for n in pool.needs:
+            if loc and n.short and (work := whose(n)) is not None:
+                out[work].append({"part": st.part(pid), "short": _tidy(n.short), "lands": n.lands})
+    return {work: sorted(rows, key=lambda r: (r["part"]["part_number"] or "").lower()) for work, rows in out.items()}
 
 
 def _together(needs: list[Need]) -> list[Need]:
@@ -387,63 +404,60 @@ def stand_ins(m, part_id: str) -> list[str]:
     return out
 
 
-def visit_parts(m, only: set | None = None) -> dict:
+def visit_parts(m) -> dict:
     """The next 12 months of every task that uses a catalogue part: {tasks: [{id, name, at, package, dates,
-    parts}], not_on_dates: [{task, position, reason}], unnamed}. The dates are the plan's year's.
-    ``only``: just the tasks that use one of these parts. Kept until the graph changes (read_cache.py)."""
-    from backend.maintenance.read_cache import cached
-
-    key = ("visit_parts", m.org, m.today(), str(m.time_zone), work_management_on(m), only and tuple(sorted(only)))
-
-    def work_out():
-        with m._read_in_bulk():
-            return _visit_parts(m, only)
-
-    return cached(m.s, key, work_out, series=True)
+    parts}], not_on_dates: [{task, position, reason}], unnamed}. The dates are the plan's year's, as it's kept
+    (kept_year.py). Kept too, until the graph changes (read_cache.py): read it, don't change it."""
+    key = ("visit_parts", m.org, m.today(), str(m.time_zone), work_management_on(m))
+    return cached(m.s, key, lambda: _visit_parts(m), frozen=True, series=True)
 
 
-def _visit_parts(m, only: set | None) -> dict:
-    designs = m._design_ids()
-    on: dict[str, list[dict]] = {}
-    unnamed = 0
-    for task in m.s.nodes(m.org, "Task"):
-        if task.get("retired") or _on_event_only(task):
-            continue
-        record = task.get("resources") or {}
-        unnamed += bool(named_only(record))
-        parts = parts_of(record)
-        if not parts or (only is not None and not only & parts.keys()):
-            continue
-        subject = _subject(m.s, m.org, task)
-        if subject is None or subject.get("retired") or subject["id"] in designs:
-            continue
-        on.setdefault(subject["id"], []).append({"id": task["id"], "name": task["name"], "parts": parts})
-    ids, rows, undated = sorted(on), [], []
-    for at in range(0, len(ids), YEAR_CHUNK):
-        chunk = ids[at:at + YEAR_CHUNK]
-        year = plan_year.year_of(m, chunk)
-        why = {x["task"]["id"]: x for x in year["not_on_dates"]}
-        for nid in chunk:
-            for t in on[nid]:
-                found = year["tasks"].get(t["id"])
-                if found is None:
-                    if t["id"] in why:
-                        undated.append(why[t["id"]])
-                    late = year["undated"].get(t["id"]) or {}
-                    if late.get("next"):  # not on dates, and still owed once
-                        rows.append({**t, "at": nid, "package": None, "dates": [late["next"]]})
+def _years(m) -> list[kept_year.Kept]:
+    """The plan's year for everything here: the kept one, or, with too many tasks to keep one, those of the assets
+    with a task that uses a part, some at a time."""
+    if not kept_year.too_many(m):
+        return [kept_year.year(m)]
+    designs, on = m._design_ids(), set()
+    with m._read_in_bulk():
+        for task in m.s.nodes(m.org, "Task"):
+            record = task.get("resources") or {}
+            if not task.get("retired") and (parts_of(record) or named_only(record)):
+                subject = _subject(m.s, m.org, task)
+                if subject is not None and not subject.get("retired") and subject["id"] not in designs:
+                    on.add(subject["id"])
+    ids = sorted(on)
+    return [kept_year.year_on(m, set(ids[at:at + YEAR_CHUNK])) for at in range(0, len(ids), YEAR_CHUNK)]
+
+
+def _visit_parts(m) -> dict:
+    rows, undated, unnamed = [], [], 0
+    years = _years(m)  # before the rest is read at once, so it's never kept from a graph read earlier
+    home: dict[str, str] = {}  # where each package is
+    with m._read_in_bulk():
+        for year in years:
+            for t in year.tasks.values():
+                unnamed += t["uses"]["in_words"]
+                if not t["uses"]["parts"]:
                     continue
-                package = year["packages"].get(found["package_id"] or "")
-                root = package and m.s.node(m.org, package["id"], "WorkPackage")
-                rows.append({**t, "at": m._package_subject(root)["id"] if root else nid,
-                             "package": package and {"id": package["id"], "name": package["name"]},
-                             "dates": found["days"]})
+                if t["why"]:
+                    undated.append({"task": {"id": t["id"], "name": t["name"]}, "position": t["position"],
+                                    "reason": t["why"]})
+                if not t["days"]:  # one that's on no date may still be owed once
+                    continue
+                package = year.packages[t["package_id"]] if t["package_id"] else None
+                if package and package["id"] not in home:
+                    home[package["id"]] = m._package_subject(m.s.node(m.org, package["id"], "WorkPackage"))["id"]
+                rows.append({"id": t["id"], "name": t["name"], "parts": t["uses"]["parts"], "dates": t["days"],
+                             "at": home[package["id"]] if package else t["position"]["id"],
+                             "package": package and {"id": package["id"], "name": package["name"]}})
+    rows.sort(key=lambda r: (r["at"], r["name"], r["id"]))
+    undated.sort(key=lambda r: (r["position"]["name"], r["task"]["name"], r["task"]["id"]))
     return {"tasks": rows, "not_on_dates": undated, "unnamed": unnamed}
 
 
 def _days(days) -> int:
     try:
-        n = int(30 if days in (None, "") else days)
+        n = int(DAYS if days in (None, "") else days)
     except (TypeError, ValueError):
         raise Invalid("days is a whole number, such as 30, 90 or 365.") from None
     if not 1 <= n <= MAX_DAYS:
@@ -656,12 +670,22 @@ class PartNeedOps:
         last = max(max(wo.get("planned_for") or wo.get("due") or today, today) for wo in work_orders)
         ahead = (date.fromisoformat(last) - date.fromisoformat(today)).days
         st = _Stores(self, min(ahead, MAX_DAYS), only=self._family(planned))
-        out: dict[str, list[dict]] = defaultdict(list)
-        for (loc, pid), pool in st.pools.items():
-            for n in pool.needs:
-                if loc and n.short and n.work["kind"] == "job" and n.work["id"] in wanted:
-                    out[n.work["id"]].append({"part": st.part(pid), "short": _tidy(n.short), "lands": n.lands})
-        return {id: sorted(rows, key=lambda r: (r["part"]["part_number"] or "").lower()) for id, rows in out.items()}
+        return _short_of(st, lambda n: n.work["id"] if n.work["kind"] == "job" and n.work["id"] in wanted else None)
+
+    def work_short(self) -> dict[tuple[str, str | None], list[dict]]:
+        """The open jobs and the visits to come that will find a part short in the next :data:`DAYS` days, as "Will I run
+        out" says: {(the job, None) or (the visit's package or task, its day): [{part, short, lands}]}. Kept until the
+        graph changes: read it, don't change it. Nothing is worked out where there's no store."""
+
+        def found() -> dict:
+            if not StoreFinder(self).stores:
+                return {}
+            st = _Stores(self, DAYS)
+            last = st._last()
+            return _short_of(st, lambda n: (n.work["id"], n.work.get("visit_on")) if n.on <= last else None)
+
+        key = ("work_short", self.org, self.today(), str(self.time_zone), work_management_on(self))
+        return cached(self.s, key, found, frozen=True, series=True)
 
     def visits_short(self, subject_id: str | None = None, package_id: str | None = None) -> dict:
         """The visits (and jobs raised for them) of a plan, or of one package, that will find a part short in the

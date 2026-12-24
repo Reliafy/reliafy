@@ -70,6 +70,12 @@ def note_series_read(read: tuple, found) -> None:
         reads.append((read, found))
 
 
+def note_series_reads(reads) -> None:
+    """The reads of an answer that was kept, for one being worked out from it."""
+    for read, found in reads:
+        note_series_read(read, found)
+
+
 def _series_still(store, reads) -> bool:
     series = getattr(store, "series", None)
     if series is None:
@@ -92,7 +98,8 @@ def cached(store, key: Hashable, compute: Callable, *, frozen: bool = False, ser
     and each caller gets one of its own, so nobody can change what others read.
     A value is kept only if the graph didn't change while it was worked out.
     ``series``: the computation may read the time series too (automated readings):
-    what it read of them is kept with it and checked on every use."""
+    what it read of them is kept with it and checked on every use, and told to a
+    kept read this one is part of, which is checked by them too."""
     token_of = getattr(store, "read_token", None)
     cache = getattr(store, "read_cache", None)
     token = token_of() if token_of is not None and cache is not None else None
@@ -104,6 +111,7 @@ def cached(store, key: Hashable, compute: Callable, *, frozen: bool = False, ser
         value, reads = hit
         if not reads or _series_still(store, reads):
             cache.hits += 1
+            note_series_reads(reads)
             return value if frozen else copy.deepcopy(value)
     cache.misses += 1
     reads: list | None = [] if series else None
@@ -112,6 +120,7 @@ def cached(store, key: Hashable, compute: Callable, *, frozen: bool = False, ser
         value = compute()
     finally:
         _SERIES_READS.reset(recorder)
+    note_series_reads(reads or ())
     if token_of() == token:
         cache.put(full, (value if frozen else copy.deepcopy(value), tuple(reads or ())))
     return value

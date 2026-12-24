@@ -25,7 +25,7 @@ from datetime import date, timedelta
 from typing import NamedTuple
 
 from backend.maintenance.core.errors import Invalid
-from backend.maintenance.core.measurements import _is_calendar
+from backend.maintenance.core.measurements import _is_calendar, _on_event_only
 
 MONTHS = 12
 
@@ -67,17 +67,26 @@ def _whose(node: dict) -> dict:
     return {"people": node.get("usual_people") or [], "priority": node.get("priority")}
 
 
+def _uses(task: dict) -> dict:
+    """What doing a task takes from the stores: ``{parts: {part id: how many}, in_words: whether it names one that
+    isn't in the catalogue}``. Nothing for a task that waits for its trigger: no visit is coming to count it for."""
+    from backend.maintenance.part_needs import named_only, parts_of
+
+    record = {} if _on_event_only(task) else task.get("resources") or {}
+    return {"parts": parts_of(record), "in_words": bool(named_only(record))}
+
+
 def _said(view: dict, task: dict) -> dict:
     """What every task of a year says of itself, on dates or not."""
     job = view["open_work_order"]
     return {"id": view["id"], "name": view["name"], "next": view["next_due"], "overdue": bool(view["overdue"]),
-            "trade": view["trade"], "job": job and job["id"], **_whose(task),
+            "trade": view["trade"], "job": job and job["id"], **_whose(task), "uses": _uses(task),
             "labour": [(x.get("trade") or view["trade"], x["people"] * x["hours"]) for x in view["resources"]["labour"]]}
 
 
 def year_of(m, ids, months: int = MONTHS, most: int | None = None) -> dict:
     """``{from, to, totals: {tasks, visits, jobs, labour_hours, cost, materials_cost, visit_cost}, tasks:
-    {id: {id, name, position, next, overdue, trade, labour, people, priority, job, days, dates, count, hours_each,
+    {id: {id, name, position, next, overdue, trade, labour, people, priority, uses, job, days, dates, count, hours_each,
     cost_each, materials_each}}, undated: {id: the same without the forecast's figures}, packages: {id: {id, name, next,
     job, dates, people, priority}}, not_on_dates: [{task, position, reason}], no_cost, no_hours}`` for the positions,
     locations and items in ``ids``, from today. ``people``: who usually does it. ``next`` is when it's next due, as its own page says; ``dates`` are the

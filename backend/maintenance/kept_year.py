@@ -115,7 +115,8 @@ AFRESH = frozenset(f"{area}.{name}" for area, names in {
 
 @dataclass
 class Kept:
-    """A workspace's year: ``tasks`` {id: row} and ``packages`` {id: {id, name, next, job}} as plan_year.py's,
+    """A workspace's year: ``tasks`` {id: row} and ``packages`` {id: {id, name, next, job}} as plan_year.py's (a task
+    that's on no date with ``why``),
     ``at`` the place in the log it's good to, ``reads`` what it read of the time series."""
 
     at: int
@@ -177,7 +178,16 @@ def year(m) -> Kept:
         if kept is None:
             kept = _worked_out(m, every_subject(m), at, generation)
         keeper.put(key, kept)
-        return kept
+    read_cache.note_series_reads(kept.reads.items())
+    return kept
+
+
+def year_on(m, ids: set[str]) -> Kept:
+    """The same for the tasks on these assets, places and items alone, worked out for them and not kept: for a
+    workspace with too many tasks (:func:`too_many`)."""
+    found = _worked_out(m, ids, 0, 0)
+    read_cache.note_series_reads(found.reads.items())
+    return found
 
 
 def _place(store) -> tuple[int, int]:
@@ -191,14 +201,20 @@ def _place(store) -> tuple[int, int]:
         return store._log_epoch(), store.applied()
 
 
+def too_many(m) -> int:
+    """How many live tasks there are, when it's more than can be added up at once; else 0."""
+    if m.s.count(m.org, "Task") <= MAX_TASKS:
+        return 0
+    live = sum(1 for t in m.s.nodes(m.org, "Task") if not t.get("retired"))
+    return live if live > MAX_TASKS else 0
+
+
 def every_subject(m) -> set[str]:
     """What a task can be on: every live position, place and item, designs aside (what's built from one has
     the tasks). Refused for a workspace with too many tasks to add up at once."""
-    if m.s.count(m.org, "Task") > MAX_TASKS:
-        live = sum(1 for t in m.s.nodes(m.org, "Task") if not t.get("retired"))
-        if live > MAX_TASKS:
-            raise Invalid(f"There are {live:,} tasks here, more than the {MAX_TASKS:,} the calendar adds up: "
-                          "open Orders, or the plan of one asset or place.")
+    if live := too_many(m):
+        raise Invalid(f"There are {live:,} tasks here, more than the {MAX_TASKS:,} the calendar adds up: "
+                      "open Orders, or the plan of one asset or place.")
     return {n["id"] for label in ("Position", "Location", "Item") for n in m.s.nodes(m.org, label)
             if not n.get("retired")} - m._design_ids()
 
@@ -211,14 +227,15 @@ def _worked_out(m, ids: set[str], at: int, generation: int) -> Kept:
             found = plan_year.year_of(m, ids, most=MAX_TASKS)
     finally:
         read_cache._SERIES_READS.reset(recorder)
+    why = {x["task"]["id"]: x["reason"] for x in found["not_on_dates"]}
     return Kept(at=at, generation=generation, to=found["to"], reads=dict(reads),
-                tasks={tid: _row(t) for tid, t in {**found["tasks"], **found["undated"]}.items()},
+                tasks={tid: _row(t) | {"why": why.get(tid)} for tid, t in {**found["tasks"], **found["undated"]}.items()},
                 packages={pid: {k: p[k] for k in ("id", "name", "next", "job", "people", "priority")} for pid, p in found["packages"].items()})
 
 
 def _row(t: dict) -> dict:
     return {k: t.get(k) for k in ("id", "name", "position", "package_id", "next", "overdue", "trade", "job", "labour",
-                                  "people", "priority", "days")}
+                                  "people", "priority", "uses", "days")}
 
 
 def _brought_up_to_date(m, kept: Kept, at: int) -> Kept | None:

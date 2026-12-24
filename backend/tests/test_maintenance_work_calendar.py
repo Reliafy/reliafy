@@ -359,6 +359,37 @@ def test_late_work_and_work_with_no_date_are_in_no_week(m, clock):
 # ---- a workspace that uses none of it ---------------------------------------------------
 
 
+def test_what_the_stores_wont_have_in_time_is_on_it_for_the_month_ahead(m, clock):
+    p = _plant(m)
+    seal, oil = (m.create_part(number, name, unit_cost=9)["id"] for number, name in (("S-100", "Seal"), ("O-1", "Oil")))
+    labour = {"labour": [{"people": 1, "hours": 0.25}]}
+    m.set_task_resources(p["look"], labour | {"spares": [{"part_id": seal, "qty": 1}]})
+    m.set_task_resources(p["vibration"], labour | {"spares": [{"part_id": oil, "qty": 2}]})
+
+    def short(**asked):
+        read = m.calendar("2027-01-04", "2027-02-28", **asked)
+        return {(e["name"], e["on"]): [(x["part"]["part_number"], x["short"], x["lands"]) for x in e["short_parts"]]
+                for d in [*read["days"], read["late"], read["no_date"]] for e in d["entries"] if "short_parts" in e}
+
+    assert short() == {}  # no store: nobody knows
+    store = m.create_location("Main store")["id"]
+    m.adjust_stock(seal, store, 1, "bought")
+    # Every two weeks from 13 Jan: one in stock covers the first. The month ahead ends on 3 Feb.
+    assert short() == {("Look over", "2027-01-27"): [("S-100", 1, None)], ("Quarterly visit", "2027-02-01"): [("O-1", 2, None)]}
+    m.place_part_order(seal, store, 2, expected="2027-02-02")
+    assert short()[("Look over", "2027-01-27")] == [("S-100", 1, "2027-02-02")]
+    # What the stores' own list says of the same days, and what the job says of itself.
+    said = {(w["title"], w["on"]) for r in m.run_out()["short"] for w in r["works"] if w["short"]}
+    assert said == set(short())
+    job = m.open_work_order(None, "Look over", task_id=p["look"], due="2027-01-13")["id"]
+    m.plan_job_part(job, seal, 2)
+    assert short()[("Look over", "2027-01-13")] == [("S-100", 1, "2027-02-02")]
+    assert m.job_parts(job)["parts"][0]["short"] == 1
+    assert short(visits=False) == {}  # the quick read, which knows nothing of the plan
+    m.adjust_stock(seal, store, 9, "bought")
+    assert set(short()) == {("Quarterly visit", "2027-02-01")}
+
+
 def test_looking_at_it_changes_nothing(m, clock):
     p = _busy(m, clock)
 

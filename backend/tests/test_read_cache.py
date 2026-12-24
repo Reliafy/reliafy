@@ -224,6 +224,22 @@ def test_a_read_of_a_points_history_is_kept_until_a_reading_is_added(m):
     assert len(calls) == 2 and second == store.series.daily(ORG, "p1") != first
 
 
+def test_an_answer_made_from_a_kept_read_goes_by_what_that_read(m):
+    """One kept read made from another that's kept already: a new automated reading, which is no event, reads both afresh."""
+    from datetime import datetime, timezone
+
+    store = m.s
+    store.series.append(ORG, "p1", [(datetime(2026, 11, 1, tzinfo=timezone.utc), 1.0)])
+
+    def inner():
+        return cached(store, ("inner",), lambda: store.series.daily(ORG, "p1"), series=True)
+
+    inner()
+    before = cached(store, ("outer",), inner, series=True)
+    store.series.append(ORG, "p1", [(datetime(2026, 11, 2, tzinfo=timezone.utc), 2.0)])
+    assert cached(store, ("outer",), inner, series=True) == store.series.daily(ORG, "p1") != before
+
+
 def test_the_rollup_never_changes_the_rcm_it_reads(m):
     import copy
 

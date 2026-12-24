@@ -224,7 +224,9 @@ class CalendarOps:
         ``priority``: as the list of work orders takes them (:meth:`_narrowed`), a visit going by who usually does its
         task or package and how urgent that is. ``trades``, ``people``, ``priorities``: those of the work there, whatever
         it's narrowed to. ``per_day``: how many a day lists (its count is all of them). ``visits`` false leaves the
-        visits out, which is quick however large the plan. ``until``: the last day visits are worked out to."""
+        visits out, which is quick however large the plan. ``until``: the last day visits are worked out to. With the
+        visits, an entry the stores won't have the parts for by its day, in the next 30 days, has ``short_parts``
+        [{part, short, lands}] (part_needs.py)."""
         self._need_work_management()
         first = _day(start, "start") if start else self.today()
         last = _day(end, "end") if end else (date.fromisoformat(first) + timedelta(days=27)).isoformat()
@@ -232,15 +234,23 @@ class CalendarOps:
             raise Invalid(f"Ask for 1 to {MAX_DAYS} days: from {first} to {last} is {length:,}.")
         most = PER_DAY if per_day in (None, "") else int(_number(per_day, "number each day lists", 1, MAX_PER_DAY))
         year = kept_year.year(self) if visits else None
+        short = self.work_short() if visits else {}
         with self._read_in_bulk():
-            return self._calendar_read(first, last, self._calendar_wanted(on, trade, person, priority), most, year)
+            return self._calendar_read(first, last, self._calendar_wanted(on, trade, person, priority), most, year, short)
 
     def _calendar_read(self, first: str, last: str, asked: tuple[Wanted, dict | None], most: int,
-                       year: kept_year.Kept | None) -> dict:
+                       year: kept_year.Kept | None, short: dict[tuple[str, str | None], list[dict]]) -> dict:
         today = self.today()
         wanted, node = asked
         #: {a day, PASSED or None (no date): [(its place in the list, what makes its entry)]}
         by_day: dict[str | None, list[tuple[tuple, Any]]] = {}
+
+        def job(w: dict, day: str | None, tasks: list[dict]) -> dict:
+            return with_short(self._job_card(w, day, tasks), None)
+
+        def with_short(card: dict, visit_on: str | None) -> dict:
+            parts = short.get((card["id"], visit_on))
+            return card | {"short_parts": parts} if parts else card
 
         def put(day: str | None, late: bool, kind: int, whose: dict, name: tuple, card) -> None:
             gone = day is not None and day < today
@@ -250,11 +260,11 @@ class CalendarOps:
 
         for w, day, tasks in self._calendar_jobs(wanted):
             if day is None or day < today or first <= day <= last:
-                put(day, self._wo_overdue(w), 0, w, (w["number"],), lambda w=w, day=day, tasks=tasks: self._job_card(w, day, tasks))
+                put(day, self._wo_overdue(w), 0, w, (w["number"],), lambda w=w, day=day, tasks=tasks: job(w, day, tasks))
         if year:
             for v in [*self._calendar_visits(year, wanted, "", _before(today)),
                       *self._calendar_visits(year, wanted, max(first, today), last)]:
-                put(v.on, v.late_since is not None, 1, v.whose, (v.name.lower(), v.target), lambda v=v: self._visit_card(v))
+                put(v.on, v.late_since is not None, 1, v.whose, (v.name.lower(), v.target), lambda v=v: with_short(self._visit_card(v), v.on))
 
         def listed(key: str | None) -> dict:
             rows = sorted(by_day.get(key, []), key=lambda r: r[0])

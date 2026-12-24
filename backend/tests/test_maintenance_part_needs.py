@@ -6,7 +6,7 @@ from datetime import date
 import pytest
 
 from backend import config
-from backend.maintenance import plan_year
+from backend.maintenance import kept_year, part_needs, plan_year
 from backend.maintenance.core.errors import Invalid, NotFound
 from backend.maintenance.part_needs import buy_csv
 from backend.maintenance.service import PROJECTORS, Maintenance
@@ -168,6 +168,81 @@ def test_the_store_is_the_jobs_own_then_the_only_one_then_the_places(m, w):
     assert m.set_job_store(job, w.store)["store"] == {"id": w.store, "name": "Main store", "how": "chosen"}
     assert _row(m.stores()["rows"], w.seal, quarry)["needed"] == 0
     assert m.set_job_store(job, None)["store"]["id"] == quarry
+
+
+# ---- the visits' dates ---------------------------------------------------------------------------------
+
+
+def _answers(m):
+    """What the stores say, for a month and for a year, and what each visit will find short."""
+    m = Maintenance(m.s, m.org, "tester")
+    return [m.run_out(30), m.run_out(365), m.to_buy(90), m.stores()["rows"],
+            [m.visits_short(package_id=p["id"]) for p in m.s.nodes(m.org, "WorkPackage")]]
+
+
+def test_the_visits_are_the_kept_years_after_every_change(m, w, today, monkeypatch):
+    """The stores read the plan's year as it's kept for the calendar. Worked out from nothing for the assets with parts,
+    as it is where there's too much to keep, it says the same after every kind of change."""
+    motor = m.create_position("Motor", parent_id=w.pump)["id"]
+    fan = m.create_position("Fan", location_id=w.site)["id"]
+    m.add_point(w.pump, "Hours", kind="counter", unit="hours", source="automated", tag="HM-1")
+    m.ingest([{"tag": "HM-1", "time": f"2026-{at}T06:00:00Z", "value": v} for at, v in (("09-01", 100), ("11-01", 1500))])
+    m.adjust_stock(w.seal, w.store, 3, "received")
+    new = m.create_part("S-200", "Newer seal", unit_cost=150)["id"]
+    a, b, c = w.task("A"), w.task("B", parts={w.filter: 3}, position=motor), w.task("C", parts={w.seal: 2}, position=fan)
+    oil = m.create_task(w.pump, "Oil", 500, unit="hours", last_done="2026-10-20")["id"]
+    storm = m.create_task(fan, "After a storm", 1, unit="years", trigger={"kind": "event", "event_type": "Storm"})["id"]
+    m.set_task_resources(storm, {"spares": [{"part_id": w.filter, "qty": 9}]})
+    held: dict = {}
+
+    def visit():
+        held["visit"] = m.create_package("Round", position_id=w.pump, every=2, unit="months", anchor="2026-12-01",
+                                         tasks=[{"task_id": a}, {"task_id": b}])["id"]
+
+    def job():
+        held["job"] = m.open_work_order(None, "C", task_id=c)["id"]
+
+    for change in (
+            lambda: None, visit, job,
+            lambda: m.set_task_resources(oil, {"spares": [{"part_id": w.filter, "qty": 4}, {"name": "a gasket", "qty": 1}]}),
+            lambda: m.update_work_order(held["job"], planned_for="2026-12-02"),
+            lambda: m.defer_visit(held["visit"], "2026-12-09", "Waiting for a crane"),
+            lambda: m.supersede_part(w.seal, new),
+            lambda: m.set_working_days(["Monday", "Tuesday", "Wednesday"], [], "after"),
+            lambda: m.close_work_order(held["job"]),
+            lambda: m.ingest([{"tag": "HM-1", "time": "2026-11-09T06:00:00Z", "value": 2700}]),  # no event says so
+            lambda: m.pause_package(held["visit"], "Shut down"),
+            lambda: m.retire_task(b, "Not needed"),
+            lambda: today.set("2026-11-20"),
+            lambda: m.retire_position(motor)):
+        change()
+        kept = _answers(m)
+        with monkeypatch.context() as big:
+            big.setattr(kept_year, "too_many", lambda m: 1)
+            big.setattr(part_needs, "YEAR_CHUNK", 1)
+            m.s.read_cache.clear()
+            assert _answers(m) == kept
+        m.s.read_cache.clear()
+        _answers(m)  # as the next change finds it: kept already
+    assert kept[0]["unnamed"] == 1 and {x["part"]["part_number"] for x in kept[1]["no_store"] + kept[1]["short"]} >= {"F-20"}
+
+
+def test_a_change_to_one_job_doesnt_work_the_whole_plan_out_again(m, w, monkeypatch):
+    for i in range(5):
+        w.task(position=m.create_position(f"Fan {i}", location_id=w.site)["id"])
+    w.task()
+    m.adjust_stock(w.seal, w.store, 2, "received")
+    m.run_out(30)
+    asked = []
+    real = plan_year.year_of
+    monkeypatch.setattr(plan_year, "year_of", lambda m, ids, **kw: asked.append(len(ids)) or real(m, ids, **kw))
+    m.adjust_stock(w.seal, w.store, 1, "received")
+    m.run_out(30)
+    m.to_buy(365)
+    assert asked == []
+    m.open_work_order(w.pump, "Look at it")
+    m.run_out(30)
+    assert asked == [1]
 
 
 # ---- will I run out? ---------------------------------------------------------------------------------
