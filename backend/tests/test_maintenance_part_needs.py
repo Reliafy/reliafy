@@ -180,6 +180,12 @@ def _answers(m):
             [m.visits_short(package_id=p["id"]) for p in m.s.nodes(m.org, "WorkPackage")]]
 
 
+def _read_afresh(m):
+    """What was read of the graph is read again (the Neo4j store keeps none of it)."""
+    if hasattr(m.s, "read_cache"):
+        m.s.read_cache.clear()
+
+
 def test_the_visits_are_the_kept_years_after_every_change(m, w, today, monkeypatch):
     """The stores read the plan's year as it's kept for the calendar. Worked out from nothing for the assets with parts,
     as it is where there's too much to keep, it says the same after every kind of change."""
@@ -220,9 +226,9 @@ def test_the_visits_are_the_kept_years_after_every_change(m, w, today, monkeypat
         with monkeypatch.context() as big:
             big.setattr(kept_year, "too_many", lambda m: 1)
             big.setattr(part_needs, "YEAR_CHUNK", 1)
-            m.s.read_cache.clear()
+            _read_afresh(m)
             assert _answers(m) == kept
-        m.s.read_cache.clear()
+        _read_afresh(m)
         _answers(m)  # as the next change finds it: kept already
     assert kept[0]["unnamed"] == 1 and {x["part"]["part_number"] for x in kept[1]["no_store"] + kept[1]["short"]} >= {"F-20"}
 
