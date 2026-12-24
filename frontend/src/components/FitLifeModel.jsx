@@ -222,10 +222,10 @@ export default function FitLifeModel({ position, start = {}, link = null, onClos
                       {rows.map((r, i) => {
                         const h = historyRow(r, ctx.unit);
                         return (
-                          <tr key={r.fitment_id || i} className={state.exclude.has(r.fitment_id) ? "off" : undefined}>
+                          <tr key={r.fitment_id || i} className={h.none || state.exclude.has(r.fitment_id) ? "off" : undefined}>
                             <td>{h.when}</td><td>{h.what}</td><td className="num">{h.age}</td><td>{h.kind}</td>
-                            <td><Checkbox aria-label={`Use ${h.what} ${h.when}`} checked={!state.exclude.has(r.fitment_id)}
-                                          disabled={!r.fitment_id} onChange={() => toggle(r.fitment_id)} /></td>
+                            <td><Checkbox aria-label={`Use ${h.what} ${h.when}`} checked={!h.none && !state.exclude.has(r.fitment_id)}
+                                          disabled={h.none || !r.fitment_id} onChange={() => toggle(r.fitment_id)} /></td>
                           </tr>
                         );
                       })}
