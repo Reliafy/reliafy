@@ -697,8 +697,6 @@ class PlanDraftOps:
 
     def _draft_now(self, draft: dict) -> Trial:
         """A draft that's sent again, tried on the plan as it is now."""
-        if draft["status"] not in ("open", "sent"):
-            raise Invalid(f"This draft has been {draft['status']}: start a new one.")
         if not draft.get("changes"):
             raise Invalid("There's nothing in this draft yet: add a change first.")
         trial = self._try_changes(draft["changes"], kept=draft["changes"], approval=draft.get("approval_id"))

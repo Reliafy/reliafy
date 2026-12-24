@@ -28,6 +28,9 @@ MAX_ABOUT = 200  # the things a request shows on
 SHOWN = 200  # requests one list gives
 #: The changes that raise the job a request asks for, as an action and from a screen.
 RAISES = ("requests.raise_job", "app.raise_request_job")
+#: Why a request can't be sent again, by how the draft that held its change ended.
+OVER = {"withdrawn": "This was withdrawn, so there's nothing to send again. If the change is still wanted, make it again.",
+        "issued": "The change has been made since, so there's nothing to send again."}
 MAX_SAYS, SAID = 100, 300  # lines saying what changes, and characters of each, shown on a request
 
 
@@ -131,6 +134,8 @@ class ApprovalOps(GateOps, ApprovalSetupOps):
         ways, mine = standing.ways(self.actor) if standing.step else [], self._sent_by_me(r)
         failed = bool(r["status"] == _requests.APPROVED and kind and kind.approved and not r["after"]
                       and not (r["carried"] or {}).get("ok"))
+        again = not r["after"] and r["status"] != _requests.APPROVED and (mine or team.is_admin(self.actor))
+        over = self._over(r) if again else None
         return {**self._request_row(r), "says": _says_of(r)[:MAX_SAYS],
                 "facts": _words.facts_texts(r["facts"], team.currency),
                 "rules": r["rules"], "steps": self._steps_view(r, groups, team),
@@ -143,9 +148,14 @@ class ApprovalOps(GateOps, ApprovalSetupOps):
                 "can": {"answer": [{"for": self._person(w["for"]) if w["for"] else None} for w in ways],
                         "send_back": bool(ways) and not r["after"],
                         "withdraw": r["status"] == WAITING and not r["after"] and (mine or team.is_admin(self.actor)),
-                        "ask_again": not r["after"] and r["status"] != _requests.APPROVED
-                        and (mine or team.is_admin(self.actor)),
-                        "retry": failed}}
+                        "ask_again": again and not over, "retry": failed},
+                # Said where sending it again would be. And before it's withdrawn: whether its change goes with it.
+                "why_not_again": over, "goes_with_it": bool(r["draft_id"] and r["context"].get("one_change"))}
+
+    def _over(self, r: dict) -> str | None:
+        """Why a request can't be sent again, when the draft that held its change is over; None: it isn't."""
+        draft = self.s.node(self.org, r["draft_id"], "PlanDraft") if r["draft_id"] else None
+        return OVER.get(draft["status"]) if draft else None
 
     def _sent_by_me(self, r: dict) -> bool:
         return self.actor in (r["asked_by"]["uid"], *r["authors"])
@@ -388,7 +398,9 @@ class ApprovalOps(GateOps, ApprovalSetupOps):
                 raise Invalid("This was approved: there's nothing to send again." if not r["after"] else
                               "This is done already, so it can't be sent again. It still waits for its answer."
                               if r["status"] == WAITING else "This is done already, so it can't be sent again.")
-            kind = _kinds.KINDS.get(r["kind"])
+            kind, over = _kinds.KINDS.get(r["kind"]), self._over(r)
+            if over:
+                raise Invalid(over)
             if kind is None:
                 raise Invalid("This kind of change can't be sent for approval any more.")
             asked = kind.fresh(self, r) if kind.fresh else _gate.Asked(r["kind"], r["context"], r["subject"])

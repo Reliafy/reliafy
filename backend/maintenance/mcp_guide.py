@@ -939,7 +939,8 @@ approvals.send with [{do: 'plans.issue_draft', args: {draft_id}}]. One without: 
 asks everyone today's rules name, for everything in it now.
 - Reading: maintenance list.approvals (status: waiting, approved, rejected, sent_back, withdrawn) and \
 get.approval (id: its steps, who has answered, who hasn't, and whether the change was made).
-- approvals.withdraw (request_id, reason) takes back a request of yours that's still waiting. One closes by itself \
+- approvals.withdraw (request_id, reason) takes back a request of yours that's still waiting. A single plan \
+change goes with it: make it again if it's still wanted (why_not_again says so). One closes by itself \
 when something else settles it (a job for a reported problem that's then declined): withdrawn.reason says what.
 - Answering is for people. approvals.answer is refused for every API token, script and assistant: tell the user \
 who it waits for and that they answer it in the app, under Maintenance, Approvals. Never tell them a change is \

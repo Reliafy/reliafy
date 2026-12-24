@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {
   answerAs, approvalPath, blankRule, blankTry, conditionsOf, groupLabel, joinNames, needText, noCostNote, personText, placeOptions, requestLine, whatText,
-  ruleForm, ruleMissing, ruleSent, standInText, stepText, subjectLink, trySent, waitingRows, whoOptions,
+  ruleForm, ruleMissing, ruleSent, standInText, stepText, subjectLink, trySent, waitingRows, whoOptions, withdrawText,
 } from "./approvals.js";
 
 const KINDS = [
@@ -111,6 +111,11 @@ test("a request in one line: waiting, answered, and approved but not made", () =
   assert.equal(requestLine(itself), "Approval withdrawn: request #12 was declined by Sam, 5 Jan 2027", "on the request's own page");
   assert.equal(stepText({ step: 1, of: 2 }), "Step 1 of 2");
   assert.equal(stepText({ step: 1, of: 1 }), "");
+});
+
+test("withdrawing says whether the change goes with it", () => {
+  assert.equal(withdrawText({ goes_with_it: true }), "Nobody is asked any more, and the change isn't made. If it's still wanted after that, make the change again.");
+  assert.equal(withdrawText({ goes_with_it: false }), "Nobody is asked any more, and the change isn't made. You can send it again.");
 });
 
 test("how each person asked stands", () => {

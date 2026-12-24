@@ -5,6 +5,9 @@ import { test, expect, open } from "./health.js";
 import { choose } from "./select.js";
 import { M, asks, day, healthy, panel, sendIt, sent, sideways, team, typed } from "./team.js";
 
+const SHOTS = process.env.SMOKE_SHOTS_DIR || "";
+const shot = async (page, name) => { if (SHOTS) await page.screenshot({ path: `${SHOTS}/${name}.png` }); };
+
 for (const width of [1280, 400]) {
   test(`a task's new interval waits for approval, then is made, at ${width} px`, async ({ page, request, problems }) => {
     const t = await team(page, request, ["plan_change"]);
@@ -42,6 +45,33 @@ for (const width of [1280, 400]) {
       await expect(every).toHaveValue("45");
       await expect(panel(page).getByRole("link", { name: /^Approved by / })).toBeVisible();
       await healthy(page, problems, `an approved interval at ${width} px`);
+    } finally {
+      await t.gone();
+    }
+  });
+}
+
+for (const width of [1280, 400]) {
+  test(`one change taken back isn't offered to be sent again: it says to make it again, at ${width} px`, async ({ page, request, problems }) => {
+    const t = await team(page, request, ["plan_change"]);
+    try {
+      await page.setViewportSize({ width, height: 900 });
+      await open(page, t.at(`&mtask=${t.task.id}`));
+      await panel(page).getByRole("spinbutton").first().fill("45");
+      await panel(page).getByRole("button", { name: "Save", exact: true }).click();
+      await sendIt(page);
+      await panel(page).getByRole("link", { name: /^Waiting for / }).click();
+      await expect(page.getByRole("button", { name: "Send again…" })).toBeVisible();
+      await page.getByRole("button", { name: "Withdraw…" }).click();
+      const sure = page.getByRole("alertdialog");
+      await expect(sure).toContainText("make the change again");
+      await sure.getByRole("button", { name: "Withdraw", exact: true }).click();
+      await expect(page.locator("main")).toContainText("If the change is still wanted, make it again.");
+      await expect(page.getByRole("button", { name: "Send again…" })).toHaveCount(0);
+      expect(await sideways(page)).toBeLessThanOrEqual(0);
+      await shot(page, `withdrawn-one-change-${width}`);
+      expect(await t.interval()).toBe(30);
+      await healthy(page, problems, `one change taken back at ${width} px`);
     } finally {
       await t.gone();
     }
@@ -157,9 +187,6 @@ test("approved, but somebody changed the same thing first: its author takes that
     await t.gone();
   }
 });
-
-const SHOTS = process.env.SMOKE_SHOTS_DIR || "";
-const shot = async (page, name) => { if (SHOTS) await page.screenshot({ path: `${SHOTS}/${name}.png` }); };
 
 test("a failure report's change waits as one with what it does to the package and the open job", async ({ page, request, problems }) => {
   let x;

@@ -212,8 +212,10 @@ def test_a_draft_no_rule_covers_any_more_isnt_sent(crew, plant):
         crew.on("alex").ask_approval_again(first["id"])
     assert crew.store.log.since(0) == before
     crew.on("alex").issue_draft(d)
-    with pytest.raises(Invalid, match="has been issued"):  # and nothing is written about a draft that's over
+    with pytest.raises(Invalid, match="has been made since"):  # and nothing is written about a draft that's over
         crew.on("alex").ask_approval_again(first["id"])
+    seen = crew.on("alex").approval_request(first["id"])
+    assert seen["can"]["ask_again"] is False and seen["why_not_again"].startswith("The change has been made since")
     assert len(crew.store.log.since(0)) == len(before) + 1
     crew.same_after_rebuild()
 
@@ -258,8 +260,42 @@ def test_one_change_sent_again_as_it_was_is_still_one_change(crew, plant):
     _back(crew, first)
     r = crew.on("alex").ask_approval_again(first["id"])
     assert r["subject"] == first["subject"] == {"id": plant["grease"], "name": "Grease", "label": "Task"}
+    assert r["goes_with_it"] is True and r["can"]["ask_again"] is True and r["why_not_again"] is None
     crew.on("alex").withdraw_approval(r["id"])  # taken back, the draft that only held it goes too
     assert crew.store.node(ORG, r["draft_id"])["status"] == "withdrawn"
+
+
+def test_one_change_taken_back_isnt_offered_to_be_sent_again(crew, plant):
+    """Its draft went with it, so it says to make the change again, to those who could have sent it."""
+    _rules(crew, "plan_change")
+    _, first = _one(crew, plant)
+    seen = crew.on("alex").withdraw_approval(first["id"])
+    assert (seen["status"], seen["can"]["ask_again"]) == ("withdrawn", False)
+    assert seen["why_not_again"] == ("This was withdrawn, so there's nothing to send again. If the change is still wanted, "
+                                     "make it again.")
+    assert crew.on("dana").approval_request(first["id"])["why_not_again"] == seen["why_not_again"]
+    assert crew.on("bea").approval_request(first["id"])["why_not_again"] is None
+    before = crew.store.log.since(0)
+    with pytest.raises(Invalid, match="there's nothing to send again.*make it again"):
+        crew.on("alex").ask_approval_again(first["id"])
+    assert crew.store.log.since(0) == before
+    _, afresh = _one(crew, plant)  # made again, it's a new request
+    _made_once_all_agree(crew, afresh, "eli")
+
+
+@pytest.mark.parametrize("what", ["draft", "skip"])
+def test_what_a_withdrawn_request_leaves_can_be_sent_again(crew, plant, what):
+    """A draft somebody keeps, and a change kept on its request, are still there after."""
+    _rules(crew, "plan_change", "skip_visit")
+    if what == "draft":
+        d = crew.on("alex").open_draft("Mine", [change(plant["grease"], interval=2)])["id"]
+        first = sent(lambda: crew.on("alex").issue_draft(d))
+    else:
+        first = sent(lambda: crew.on("alex").skip_visit(plant["grease"], "Greased last week"))
+    assert first["goes_with_it"] is False
+    seen = crew.on("alex").withdraw_approval(first["id"])
+    assert seen["can"]["ask_again"] is True and seen["why_not_again"] is None
+    _made_once_all_agree(crew, crew.on("alex").ask_approval_again(first["id"]), "eli" if what == "draft" else "bea")
 
 
 def test_one_change_somebody_added_to_is_a_draft_they_keep(crew, plant):

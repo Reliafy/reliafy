@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { approvals } from "../../api.js";
-import { APPROVALS_PATH, STATUS_TONES, answerAs, approvalPath, overtakenText, requestLine, stepText, subjectLink } from "../../approvals.js";
+import { APPROVALS_PATH, STATUS_TONES, answerAs, approvalPath, overtakenText, requestLine, stepText, subjectLink, withdrawText } from "../../approvals.js";
 import { dayText } from "../../dates.js";
 import { planDraftPath } from "../../maintenancePlans.js";
 import { APPROVALS_LABEL } from "../../navigation.js";
@@ -150,14 +150,14 @@ function Sender({ r, onDone }) {
   const [error, setError] = useState(null);
   const [busy, setBusy] = useState(false);
   const { withdraw, ask_again: again, retry } = r.can;
-  if (!withdraw && !again && !retry) return null;
+  if (!withdraw && !again && !retry && !r.why_not_again) return null;
   const run = async (what) => {
     setBusy(true);
     setError(null);
     try { onDone(await what()); } catch (e) { setError(e.message); } finally { setBusy(false); }
   };
   const onWithdraw = async () => {
-    if (await confirm({ title: "Withdraw this request?", body: "Nobody is asked any more, and the change isn't made. You can send it again.",
+    if (await confirm({ title: "Withdraw this request?", body: withdrawText(r),
       confirmLabel: "Withdraw", cancelLabel: "Keep it" })) run(() => approvals.withdraw(r.id, ""));
   };
   const onAgain = async () => {
@@ -169,11 +169,12 @@ function Sender({ r, onDone }) {
   return (
     <div className="stack gap-2">
       {error && <Callout tone="danger">{error}</Callout>}
-      <div className="actions">
+      {r.why_not_again && <p className="m-0">{r.why_not_again}</p>}
+      {(withdraw || again || retry) && <div className="actions">
         {retry && <Button onClick={() => run(() => approvals.retry(r.id))} disabled={busy}>Try the change again</Button>}
         {again && <Button variant="secondary" onClick={onAgain} disabled={busy}>Send again…</Button>}
         {withdraw && <Button variant="secondary" onClick={onWithdraw} disabled={busy}>Withdraw…</Button>}
-      </div>
+      </div>}
     </div>
   );
 }

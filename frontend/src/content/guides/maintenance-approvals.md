@@ -102,10 +102,13 @@ changes, why, and who has answered.
   again.
 
 Maintenance goes on as it was while a change waits. No answer is never a yes:
-a request waits until someone answers it or whoever sent it withdraws it. One is
-withdrawn by itself when something else settles it: a job for a problem somebody
-reported, once that's declined, marked done or added to another job. It says so:
-"Withdrawn: request #12 was declined by Sam Lee".
+a request waits until someone answers it or whoever sent it withdraws it. A
+single change to the plan goes with its request: make it again if it's still
+wanted. A draft stays, to be sent again.
+
+A request is withdrawn by itself when something else settles it: a job for a
+problem somebody reported, once that's declined, marked done or added to another
+job. It says so: "Withdrawn: request #12 was declined by Sam Lee".
 
 Only a person signed in to Reliafy can answer. A script or an assistant can
 send a change for approval, never approve one.
