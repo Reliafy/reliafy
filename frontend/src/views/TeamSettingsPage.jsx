@@ -15,10 +15,13 @@ import {
   leaveTeam,
 } from "../api.js";
 import TeamInvites from "../components/TeamInvites.jsx";
+import WorkOrdersSetting from "../components/WorkOrdersSetting.jsx";
+import UsualRates from "../components/UsualRates.jsx";
 import TeamOfferStanding from "../components/TeamOfferStanding.jsx";
 import useMakeOwner from "../components/useMakeOwner.js";
 import TimeZonePicker from "../components/TimeZonePicker.jsx";
 import CurrencyPicker from "../components/CurrencyPicker.jsx";
+import { WorkingDaysCard } from "../components/WorkingDays.jsx";
 import { CreateTeamModal } from "../components/NavBar.jsx";
 import Button from "../components/ui/Button.jsx";
 import Chip from "../components/ui/Chip.jsx";
@@ -36,6 +39,7 @@ import { TextInput } from "../components/ui/Controls.jsx";
 import EmptyState from "../components/ui/EmptyState.jsx";
 import { Cluster } from "../components/ui/Layout.jsx";
 import { RowActions } from "../components/LibRows.jsx";
+import ApprovalSettings from "../components/approvals/ApprovalSettings.jsx";
 
 const CRUMBS = [{ label: "Settings", to: "/settings" }];
 
@@ -63,6 +67,7 @@ function NoTeam() {
           </Button>
         </Card>
       )}
+      <ApprovalSettings />
       {creating && (
         <CreateTeamModal
           onClose={() => setCreating(false)}
@@ -299,6 +304,8 @@ export default function TeamSettingsPage() {
         </table>
       </Card>
 
+      <ApprovalSettings key={team.id} />
+
       <Card className="mt-4">
         <CardHeader
           title="Time zone"
@@ -322,6 +329,12 @@ export default function TeamSettingsPage() {
           onSave={(sym) => setTeamCurrency(team.id, sym).then(() => { refresh(); refreshTeams(); })}
         />
       </Card>
+
+      <WorkOrdersSetting team={team} className="mt-4" />
+
+      <UsualRates className="mt-4" />
+
+      <WorkingDaysCard team={team.id} />
 
     </div>
   );

@@ -6,14 +6,18 @@ import { measColumns as measColumnsFor, measurementsCsv } from "../../measuremen
 import { exportFilename } from "../../rcmImport.js";
 import { saveText } from "../../sparesPlan.js";
 import { ColumnChooser } from "../../components/RcmWorksheet.jsx";
-import { liveKids, viewOnlyReason } from "../../treeRowMenu.js";
+import { liveKids } from "../../treeRowMenu.js";
+import { useViewOnly } from "../../components/MaintenanceDoor.jsx";
+import { TREE_ONLY_TABS } from "../../explorerTabs.js";
 import { designRev as revisionOf, isDesignScope } from "../../products.js";
 
 // What a measurement row's menu does (and `viewOnly`, `designScope` and `kids`, which the other tabs' menus read).
 export function useMeasurementActions(scope) {
-  const { root, activeTeam, phone, data, detailsHeading, setMeasModal, confirm, setExpanded, say, meas, pick } = scope;
+  const { root, tab, phone, data, detailsHeading, setMeasModal, confirm, setExpanded, say, meas, pick } = scope;
 
-  const viewOnly = viewOnlyReason(activeTeam);
+  // Why nothing on this tab can be changed: a team that's view only, or a plan that ended (the tree and its
+  // failure reports can still be changed then).
+  const viewOnly = useViewOnly({ tree: TREE_ONLY_TABS.has(tab) });
   const designScope = isDesignScope(data, root);
   const designRev = revisionOf(data, root);
   const kids = useMemo(() => liveKids(data?.positions), [data]);
@@ -41,6 +45,7 @@ export function useMeasurementActions(scope) {
     if (id === "page" || id === "bands") openMeas(r.key);
     else if (id === "record") setMeasModal({ kind: "read", item: row.item });
     else if (id === "use") setMeasModal({ kind: "use", item: row.item });
+    else if (id === "meter") setMeasModal({ kind: "meter", item: row.item });
     else if (id === "limits") setMeasModal({ kind: "limits", item: row.item });
     else if (id === "move") setMeasModal({ kind: "move", item: row.item });
     else if (id === "retire") retireMeasurement(confirm, row, (text) => { say(text); meas.load(); });

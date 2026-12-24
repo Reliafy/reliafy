@@ -54,7 +54,7 @@ export const IMPORT_SHEET = { id: "import-sheet", label: "Import worksheet…", 
 // task's own columns (each row a task on the position, no failure modes). The
 // columns the plain-task path reads, in the order the mapper shows them: Task
 // and Interval required, the rest optional; the decision column is the task's type.
-export const PLAN_FIELDS = ["task", "interval", "interval_unit", "outcome", "task_ref", "trade", "labour_hours",
+export const PLAN_FIELDS = ["task", "interval", "interval_unit", "counts_from", "outcome", "task_ref", "trade", "labour_hours",
   "tools", "spares", "consumables", "permits", "downtime_hours", "cost_each"];
 const PLAN_REQUIRED = new Set(["task", "interval"]);
 const PLAN_LABEL = { outcome: "Task type", task: "Task" };
@@ -110,8 +110,8 @@ export const EXPORT_HEADER = [
   "Position", "Function", "Function notes", "Performance standard", "Standard notes", "Standard working",
   "Functional failure", "Functional failure notes", "Caused by (below)", "Failure mode", "Effects", "Consequence",
   ...FMEA_HEADER,
-  "Decision", "Run-to-failure basis", "Task", "Interval", "Interval unit", "On found", "Evidence check", "Failure mode notes",
-  "Evidence", "What the evidence shows",
+  "Decision", "Run-to-failure basis", "Task", "Interval", "Interval unit", "On found", "Next one counts from",
+  "Evidence check", "Failure mode notes", "Evidence", "What the evidence shows",
   // How the row's task is done, so a like position given the file gets that too.
   ...NEEDS_HEADER,
   // What a check reads and what its interval was worked out from.
@@ -122,8 +122,12 @@ export const EXPORT_HEADER = [
 const taskCells = (task, from) => [...needsCells(task), ...checkCells(task, from), ...costCells(task)];
 const BLANK_FMEA = FMEA_HEADER.map(() => "");
 
-// The export's columns the import never reads: worked out, or what the evidence says.
-const WORKED_OUT = new Set(["action priority", "mode criticality", "evidence check", "evidence", "what the evidence shows",
+// The "Next one counts from" cell: said when it's the plan's dates (blank: the day it was done).
+const countsCell = (task) => (task?.counts_from === "plan" ? "The plan's dates" : "");
+
+// The export's columns the import never reads: worked out, what the evidence says, or a task's timing in words
+// (the Excel file's How often: its interval and unit are read).
+const WORKED_OUT = new Set(["action priority", "mode criticality", "evidence check", "evidence", "what the evidence shows", "how often",
   ...COST_HEADER.map((h) => h.toLowerCase())]);
 // How many of a file's columns the import reads, when that's every one it could (the app's own
 // export, say), so the mapping needs no looking over; else 0.
@@ -207,6 +211,7 @@ export function positionRcmRows(worksheet) {
         onEventOnly(d) ? triggerText(d.trigger) : d.interval ?? "", d.interval && !onEventOnly(d) ? d.interval_unit || "" : "",
         // What's done when the check finds it: a combination's is its first member's (this row's task).
         (Array.isArray(d.outcomes) && d.outcomes.length ? d.outcomes[0].on_found : d.on_found) || "",
+        countsCell(d.tasks?.[0]),
         checkLabel(d), m?.notes || "",
         // What's linked to the decision and what it shows, as the RCM tab's columns say them.
         d.artifact_name || "", d.summary || d.reason || "",
@@ -218,14 +223,14 @@ export function positionRcmRows(worksheet) {
       const first = firstRow(fn);
       for (const [i, st] of fn.standards.entries()) {
         rows.push([where, fn.text || "", (first && i === 0 && fn.notes) || "", st.text || "", st.notes || "",
-          "", "", "", "", "", "", "", ...BLANK_FMEA, "", "", "", "", "", "", "", "", "", "", ...taskCells(null)]);
+          "", "", "", "", "", "", "", ...BLANK_FMEA, "", "", "", "", "", "", "", "", "", "", "", ...taskCells(null)]);
       }
     };
     const taskRow = (fn, fail, m, t) => [
       where, fn?.text || "", "", standardCell(fn, fail), "", "", fail?.text || "", "", causedBy(fail), m.text || "", "",
       "", ...BLANK_FMEA, OUTCOME_LABEL[t.outcome] || OUTCOME_LABEL[m.decision?.outcome] || "", "", t.text || t.name || "",
       onEventOnly(t) ? triggerText(t.trigger) : t.interval ?? "", t.interval && !onEventOnly(t) ? t.unit || "" : "",
-      t.on_found || "", "", "", "", "", ...taskCells(t.id ? t : taskOf(m, t.task_id), t.check_from),
+      t.on_found || "", countsCell(taskOf(m, t.id || t.task_id)), "", "", "", "", ...taskCells(t.id ? t : taskOf(m, t.task_id), t.check_from),
     ];
     // A combination of tasks: a row per further member, in its order (a redesign
     // with no task too), so the import builds the same combination; then any
@@ -269,8 +274,8 @@ export function worksheetRows(worksheet) {
 export const positionRcmCsv = (worksheet) => sheetCsv(worksheetRows(worksheet));
 // The export's columns that are the RCM's (backend fmea_sheet.py RCM_COLUMNS).
 const RCM_HEADER = new Set(["Function notes", "Performance standard", "Standard notes", "Standard working", "Functional failure notes",
-  "Caused by (below)", "Consequence", "Decision", "Run-to-failure basis", "Task", "Interval", "Interval unit", "On found", "Evidence check",
-  "Failure mode notes", "Evidence", "What the evidence shows", ...NEEDS_HEADER, ...CHECK_HEADER, ...COST_HEADER]);
+  "Caused by (below)", "Consequence", "Decision", "Run-to-failure basis", "Task", "Interval", "Interval unit", "On found",
+  "Next one counts from", "Evidence check", "Failure mode notes", "Evidence", "What the evidence shows", ...NEEDS_HEADER, ...CHECK_HEADER, ...COST_HEADER]);
 
 // "Conveyor C-2 RCM.csv": the position's name, without characters a file name
 // can't have; the FME(C)A tab's file is "… FMECA.csv" (or .xlsx). rev: a product's revision, said in

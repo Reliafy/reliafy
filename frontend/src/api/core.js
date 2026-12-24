@@ -5,6 +5,7 @@ import { trackEvent } from "../telemetry.js";
 import { mappingFields } from "../lifeData.js";
 import { saveBlob } from "../download.js";
 import { forgetRecord } from "../recentOpened.js";
+import { throughApproval } from "../approvalAsk.js";
 
 // SSE streaming (the metered assistant) is served straight from Cloud Run to
 // bypass Firebase Hosting's CDN, which buffers Server-Sent Events. Cross-origin
@@ -59,9 +60,9 @@ export function setWorkspace(id) {
   _storage?.setItem(WORKSPACE_KEY, workspaceId);
 }
 
-function workspaceHeaders() {
-  return workspaceId && workspaceId !== "personal"
-    ? { "X-Workspace-Id": workspaceId }
+function workspaceHeaders(id = workspaceId) {
+  return id && id !== "personal"
+    ? { "X-Workspace-Id": id }
     : {};
 }
 
@@ -77,11 +78,13 @@ function noted(res) {
 
 // fetch() with the auth + workspace headers and the same retry/self-heal as
 // every JSON call; resolves to the raw Response (for non-JSON downloads).
+// `opts.workspace`: the workspace this one call is about, when it isn't the
+// one being worked in.
 async function authedFetch(url, opts = {}) {
   const send = async (forceRefresh) => {
     const headers = {
       ...(opts.headers || {}),
-      ...workspaceHeaders(),
+      ...workspaceHeaders(opts.workspace),
       ...(await authHeaders(forceRefresh)),
     };
     return noted(await fetch(url, { ...opts, headers }));
@@ -95,7 +98,7 @@ async function authedFetch(url, opts = {}) {
   // A 403 on the workspace header means the stored team no longer exists (or
   // we were removed). Self-heal: fall back to the personal workspace and
   // retry once instead of stranding every page on an error.
-  if (res.status === 403 && workspaceId !== "personal") {
+  if (res.status === 403 && workspaceId !== "personal" && !opts.workspace) {
     const probe = await res.clone().json().catch(() => ({}));
     if (String(probe.detail || "").includes("not a member")) {
       setWorkspace("personal");
@@ -105,8 +108,9 @@ async function authedFetch(url, opts = {}) {
   return res;
 }
 
+// A change an approval rule holds is asked about, and sent again saying so, on its way (approvalAsk.js).
 async function request(url, opts = {}) {
-  const res = await authedFetch(url, opts);
+  const res = await throughApproval(authedFetch, url, opts);
   // Deleted, or no longer there: not offered again among what was opened lately.
   if (res.status === 404 || (res.ok && opts.method === "DELETE")) forgetRecord(workspaceId, url);
   return readJson(res);
@@ -389,15 +393,19 @@ function postJson(url, body) {
   });
 }
 
-// Whether the signed-in user may use Reliafy Maintenance (in development):
-// asked once per page load.
-let maintenanceAccess = null;
-export function getMaintenanceAccess() {
-  if (!maintenanceAccess) {
-    maintenanceAccess = shellRead("maintenance_access", () => request("/api/maintenance/access"))
-      .catch(() => ({ allowed: false }));
+// What the signed-in user may do with Reliafy Maintenance in the active workspace
+// (maintenanceAccess.js): asked once for each workspace they open, and `again` after a change
+// to it (work orders turned on or off).
+let maintenanceAccess = null; // { workspace, answer }
+export function getMaintenanceAccess({ again = false } = {}) {
+  if (again || maintenanceAccess?.workspace !== workspaceId) {
+    maintenanceAccess = {
+      workspace: workspaceId,
+      answer: shellRead("maintenance_access", () => request("/api/maintenance/access"))
+        .catch(() => ({ allowed: false })),
+    };
   }
-  return maintenanceAccess;
+  return maintenanceAccess.answer;
 }
 
 function patchJson(url, body) {

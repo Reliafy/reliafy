@@ -259,3 +259,16 @@ def test_the_import_rules_catch_what_they_should():
     assert _breaks("backend/main.py", "backend.services.usage") is None
     assert _breaks("backend/services/rcm.py", "backend.maintenance.rcm_decisions")
     assert _breaks("backend/maintenance/service.py", "backend.services.models") is None
+
+
+def test_the_maintenance_mixins_share_no_method_names():
+    """``Maintenance`` is put together from one mixin per area. Two with a method of the same name join without
+    a clash in the code or a merge, and one then silently answers for the other."""
+    from backend.maintenance.service import Maintenance
+
+    homes: dict[str, list[str]] = {}
+    for mixin in Maintenance.__mro__[1:-1]:
+        for name in vars(mixin):
+            if not name.startswith("__"):
+                homes.setdefault(name, []).append(mixin.__name__)
+    assert {name: found for name, found in homes.items() if len(found) > 1} == {}

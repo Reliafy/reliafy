@@ -17,4 +17,6 @@ The one date field and the one time field (`components/ui/DateTimeInput.jsx`): `
 
 Sizes: the date box is about 9.5em plus its button, the time box 5em; neither stretches to its container. Inside a `Field` they take its id, help and error wiring.
 
+A `DateTimeInput` is two boxes, so its `Field` is a group (`as="fieldset"`) and it takes the label's words as its `aria-label`: `<Field as="fieldset" label="Stopped"><DateTimeInput aria-label="Stopped" …/></Field>`. The boxes are then "Stopped: day" and "Stopped: time". Left out, both are only "When", and the label over them belongs to neither.
+
 `dateFields.test.js` fails on a browser date or time field anywhere in the app.

@@ -18,13 +18,16 @@ export function getMaintenanceTree({ within = null } = {}) {
 // Work orders, newest first: status "open" for every one not yet done (most overdue
 // first), "done" for the closed and cancelled ones; locationId for those on positions
 // at that location or a location inside it; query to search them; limit for the first
-// so many ({work_orders, total}).
-export function listMaintenanceWorkOrders({ status, locationId, query, limit } = {}) {
+// so many ({work_orders, total}); person (a uid, "me", "nobody" or "name:Acme Pumps") and priority
+// (or "none") to narrow them.
+export function listMaintenanceWorkOrders({ status, locationId, query, limit, person, priority } = {}) {
   const q = new URLSearchParams();
   if (status) q.set("status", status);
   if (locationId) q.set("location_id", locationId);
   if (query && query.trim()) q.set("q", query.trim());
   if (limit) q.set("limit", String(limit));
+  if (person) q.set("person", person);
+  if (priority) q.set("priority", priority);
   const qs = q.toString();
   return request(`/api/maintenance/work-orders${qs ? `?${qs}` : ""}`);
 }

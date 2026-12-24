@@ -109,6 +109,32 @@ def test_one_wrong_reading_and_nothing_is_written(m):
         item_readings.table(m, fetch, lone)
 
 
+def test_a_replaced_meters_readings_are_typed_and_shown_as_the_new_one_shows_them(m):
+    design, tops = fleet(m)
+    top = tops["HT-01"]
+    row = {"position_id": top, "unit": "hours"}
+    item_readings.save(m, design, [row | {"value": 9000}], on="2026-03-02")
+    point = item_readings.Meters(m).find(top, "hours")
+    low = item_readings.save(m, design, [row | {"value": 40}], on="2026-03-09")
+    assert "Meter replaced" in low["problems"][0]["text"]
+    m.replace_meter(point["id"], 3, last_reading=9000, on="2026-03-05")
+    key = f"{design}:hours"
+    shown = item_readings.table(m, fetch, design)["items"][0]["cells"][key]
+    assert (shown["value"], shown["on"]) == (3.0, "2026-03-05")
+    # The day it was replaced, another figure is a replacement to correct, not a reading; nothing is written.
+    again = item_readings.save(m, design, [row | {"value": 5}, {"position_id": tops["HT-02"], "unit": "hours", "value": 7}],
+                               on="2026-03-05")
+    assert not again["ok"] and "was replaced on 2026-03-05" in again["problems"][0]["text"]
+    assert item_readings.Meters(m).find(tops["HT-02"], "hours") is None
+    assert item_readings.save(m, design, [row | {"value": 40}], on="2026-03-09")["ok"]
+    assert last(m, top, None) == (40.0, "2026-03-09")
+    assert m.point(point["id"])["reading"] == 9040  # its life goes on from the old meter's
+    # The Built items sheet gives what the meter shows, so a file sent straight back changes nothing.
+    sheet = next(r for r in item_readings.export_rows(m, fetch) if r["id"] == top)
+    assert (sheet["reading"], sheet["read_on"]) == ("40", "2026-03-09")
+    rebuilt(m)
+
+
 # ---- the sheet, both ways ----------------------------------------------------------------------
 
 def _book(data, edit=None):

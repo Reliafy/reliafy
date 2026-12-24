@@ -94,7 +94,9 @@ from backend.routers import ingest as ingest_router
 from backend.routers import public_api as public_api_router
 from backend.routers import api_tools as api_tools_router
 from backend.routers import field_reports as field_reports_router
+from backend.routers import maintenance_exports as maintenance_exports_router
 from backend.routers import maintenance_sync as maintenance_sync_router
+from backend.routers import webhooks as webhooks_router
 from backend.routers import support as support_router
 from backend.routers import email_prefs as email_prefs_router
 from backend.routers import editor_prefs as editor_prefs_router
@@ -237,6 +239,9 @@ def _startup() -> None:
         if first:
             seed_samples(get_db())
     _extensions.run_startup(get_db())
+    from backend.maintenance import webhook_runner
+
+    webhook_runner.start()  # nothing unless an endpoint is on
     # Operator crash alerts. A no-op unless Pushover is configured, so
     # self-hosted and dev instances are unaffected.
     push_service.install_error_alerts()
@@ -307,6 +312,8 @@ app.include_router(joint_router.router)
 app.include_router(rcm_router.router)
 app.include_router(maintenance_router.router)
 app.include_router(maintenance_router.public_router)
+app.include_router(webhooks_router.router)
+app.add_exception_handler(webhooks_router.webhooks.WebhookError, webhooks_router.refused_handler)
 app.add_exception_handler(maintenance_router.WriteDenied, maintenance_router.write_denied_handler)
 app.include_router(excel_router.router)
 app.include_router(teams_router.router)
@@ -327,6 +334,8 @@ app.include_router(field_reports_router.router)
 # routes win over the generic {tool}/{action} ones.
 # A device that works offline: its queued changes, once each (fixed routes, before the generic ones).
 app.include_router(maintenance_sync_router.router)
+# The workspace's maintenance data as files (fixed routes, before the generic ones).
+app.include_router(maintenance_exports_router.router)
 app.include_router(api_tools_router.router)
 app.include_router(email_prefs_router.router)
 app.include_router(editor_prefs_router.router)
@@ -983,6 +992,8 @@ SPA_ROOTS = frozenset({
     "forecasts", "predictions", "reports",
     "maintainability", "libraries",
     "agent", "team", "settings", "tokens", "billing", "changes", "data-model",
+    # What the code on a printed label opens (backend/maintenance/labels.py).
+    "a",
     # Local accounts (self-hosted): the administrators' page of people.
     "organisation",
     # Placeholder pages (frontend/src/plannedPages.js).

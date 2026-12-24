@@ -11,19 +11,34 @@ import { subjectPath, taskUnits, whileStoredText } from "../maintenanceSubjects.
 import { AGE_NOTE, TASK_HINT, tooLong } from "../maintenanceText.js";
 import { TaskMeasurementField } from "./TaskMeasurement.jsx";
 import HowOften from "./HowOften.jsx";
+import { useTaskChange } from "./TaskChange.jsx";
+import { timingChange } from "../taskImpact.js";
+import { MoveVisitDialog } from "./VisitMoves.jsx";
 import { LAST_DONE_NOTE, planWords } from "../workManagement.js";
-import { formFromTask, howOftenProblem, newTaskHow, previewFor, previewStart, taskAnchor, taskBody } from "../howOften.js";
+import { formFromTask, howOftenProblem, newTaskHow, previewFor, previewStart, takesAlso, taskAnchor, taskBody } from "../howOften.js";
+import { countsExample, planOf, planPreview } from "../countsFrom.js";
+import CountsFrom, { LaterNote } from "./CountsFrom.jsx";
+import ChecklistField from "./ChecklistField.jsx";
+import { checklistBody, checklistForm, formProblem } from "../checklistAnswers.js";
 import { Checkbox, Select, TextArea, TextInput } from "./ui/Controls.jsx";
 
 // What a task's "how often" shows under it: the next dates, from when it was last done (the saved one,
 // or the Last done typed in the form: lastDone), else today; a task at shutdowns, its position's shutdowns.
-function preview(how, task, subject, lastDone = task?.last_done) {
+// On the plan's dates (`plan`, countsFrom.js planOf), those.
+function preview(how, task, subject, lastDone = task?.last_done, plan = null) {
   const day = today();
   const positionId = subject?.kind === "position" ? subject.id : null;
   return {
-    preview: previewFor(how, { ...previewStart(lastDone, day), anchor: taskAnchor(task, day), positionId }),
+    preview: previewFor(how, plan ? planPreview(plan, { today: day, lastDone })
+      : { ...previewStart(lastDone, day), anchor: taskAnchor(task, day), positionId }),
     shutdowns: !!positionId,
   };
+}
+
+// The next one counts from: a task on an interval's own choice (null where it has none: at shutdowns, a
+// pattern, one that pauses in a store).
+function countsChoice(how, task, whileStored) {
+  return takesAlso(how) && whileStored !== "pause" && (!task || !!task.counts_from?.choice || task.while_stored === "pause");
 }
 
 import { useWorkManagementOn } from "../ConfigProvider.jsx";
@@ -32,6 +47,7 @@ import Panel from "./Panel.jsx";
 import Callout, { InlineError } from "./ui/Callout.jsx";
 import EmptyState from "./ui/EmptyState.jsx";
 import Button from "./ui/Button.jsx";
+import { useViewOnly } from "./MaintenanceDoor.jsx";
 
 // What a task on each kind of subject is for, under the Add task form.
 const SUBJECT_NOTES = {
@@ -56,6 +72,7 @@ export function TasksCard({ subject, tasks, itemTasks = [], modes = [], counters
   // Work management off (workManagement.js): a hypothetical plan, with no work order
   // column; last done is a plan input, set on its row.
   const workOrders = useWorkManagementOn();
+  const viewOnly = useViewOnly();
   const words = planWords(workOrders);
   const [modal, setModal] = useState(null);
   const [error, setError] = useState(null);
@@ -72,7 +89,7 @@ export function TasksCard({ subject, tasks, itemTasks = [], modes = [], counters
   };
 
   const rows = (list, ofItem) => list.map((t) => (
-    <tr key={t.id} {...rowOpenProps(() => setModal({ task: t }))}>
+    <tr key={t.id} {...(viewOnly ? {} : rowOpenProps(() => setModal({ task: t })))}>
       <td>{t.name}
         {ofItem && <> <Link to={subjectPath(t.subject)} className="maint-badge" title="The fitted item's own task: it leaves with the item">
           {t.subject.name}'s</Link></>}
@@ -81,24 +98,28 @@ export function TasksCard({ subject, tasks, itemTasks = [], modes = [], counters
           .filter(Boolean).join(" · ")}</div></td>
       <td className="text-muted sm">{everyText(t)}</td>
       <td className="text-muted sm">
-        <Button variant="link" size="sm" title="When was it last done?" onClick={() => setModal({ lastDone: t })}>
-          {t.last_done ? fmtDate(t.last_done) : "set"}
-        </Button>
+        {viewOnly ? (t.last_done ? fmtDate(t.last_done) : "—") : (
+          <Button variant="link" size="sm" title="When was it last done?" onClick={() => setModal({ lastDone: t })}>
+            {t.last_done ? fmtDate(t.last_done) : "set"}
+          </Button>
+        )}
       </td>
       <td><DueChip task={t} />{t.proposal && <div><span className="maint-badge">change proposed</span></div>}</td>
       {workOrders && <td>{t.open_work_order
         ? <Link to={`/maintenance/work-orders/${t.open_work_order.id}`}>#{t.open_work_order.number}</Link>
-        : <button className="secondary" onClick={() => workOrderFor(t)}>Create</button>}</td>}
-      <RowActions name={t.name} actions={[
+        : <button disabled={!!viewOnly} className="secondary" onClick={() => workOrderFor(t)}>Create</button>}</td>}
+      <RowActions name={t.name} actions={viewOnly ? [] : [
         { id: "edit", label: "Edit…", onSelect: () => setModal({ task: t }) },
         { id: "last-done", label: "Set last done…", onSelect: () => setModal({ lastDone: t }) },
         workOrders && !t.open_work_order && { id: "work-order", label: "Create work order", onSelect: () => workOrderFor(t) },
+        workOrders && t.next_due && { id: "defer", label: "Defer…", onSelect: () => setModal({ move: t, what: "defer" }) },
+        workOrders && t.next_due && { id: "skip", label: "Skip…", onSelect: () => setModal({ move: t, what: "skip" }) },
       ]} />
     </tr>
   ));
 
   return (
-    <Panel.Section title="Tasks" headingLevel={2} page aside={<><button className="secondary" onClick={() => setModal("add")}><PlusIcon /> Add task</button></>}>
+    <Panel.Section title="Tasks" headingLevel={2} page aside={<><button disabled={!!viewOnly} className="secondary" onClick={() => setModal("add")}><PlusIcon /> Add task</button></>}>
       {error && <Callout tone="danger">{error}</Callout>}
       {tasks.length === 0 && itemTasks.length === 0 ? (
         <EmptyState inline>{emptyText || "No scheduled tasks yet."}</EmptyState>
@@ -111,6 +132,7 @@ export function TasksCard({ subject, tasks, itemTasks = [], modes = [], counters
       {!workOrders && (tasks.length > 0 || itemTasks.length > 0) && <p className="text-muted">{LAST_DONE_NOTE}</p>}
       {modal === "add" && <AddTaskModal subject={subject} modes={modes} counters={counters} onClose={() => setModal(null)} onDone={done} />}
       {modal?.task && <TaskModal task={modal.task} modes={modes} onClose={() => setModal(null)} onDone={done} />}
+      {modal?.move && <MoveVisitDialog targetId={modal.move.id} name={modal.move.name} what={modal.what} onClose={() => setModal(null)} onDone={done} />}
       {modal?.lastDone && <LastDoneModal task={modal.lastDone} onClose={() => setModal(null)} onDone={done} />}
     </Panel.Section>
   );
@@ -124,26 +146,34 @@ function AddTaskModal({ subject, modes, counters, onClose, onDone }) {
   const [how, setHow] = useState(() => (kind === "position" ? newTaskHow(counters.map((c) => c.unit)) : formFromTask(null)));
   const [f, setF] = useState({
     name: "", outcome: "", source: "manual",
-    reference: "", point_id: "", failure_mode_id: "", instructions: "", checklist: "", last_done: "", trade: "",
-    while_stored: "run", include_positions: false,
+    reference: "", point_id: "", failure_mode_id: "", instructions: "", checklist: checklistForm(null), last_done: "", trade: "",
+    while_stored: "run", include_positions: false, counts: "done",
   });
+  const choice = countsChoice(how, null, f.while_stored);
   const set = (k) => (e) => setF({ ...f, [k]: e.target.value });
   return (
-    <FormModal title={`Add a task to ${subject.name}`} submitLabel="Add task" canSubmit={!!f.name.trim() && !tooLong(f.name) && !howOftenProblem(how)}
+    <FormModal title={`Add a task to ${subject.name}`} submitLabel="Add task" canSubmit={!!f.name.trim() && !tooLong(f.name) && !howOftenProblem(how) && !formProblem(f.checklist)}
+               missing={formProblem(f.checklist) || null}
                onClose={onClose} onSubmit={async () => onDone(await createSubjectTask(subject, {
                  name: f.name, ...taskBody(how, today()), outcome: f.outcome || null,
                  also_interval: taskBody(how, today()).also_interval || null,
                  source: f.source, reference: f.reference, point_id: f.point_id || null, trade: f.trade,
                  failure_mode_id: f.failure_mode_id || null, instructions: f.instructions,
-                 checklist: f.checklist.split("\n").map((x) => x.trim()).filter(Boolean), last_done: f.last_done || null,
+                 checklist: checklistBody(f.checklist), last_done: f.last_done || null,
                  ...(kind === "item" ? { while_stored: f.while_stored } : {}),
                  ...(kind === "location" ? { include_positions: f.include_positions } : {}),
+                 ...(choice && f.counts === "plan" ? { counts_from: "plan" } : {}),
                }))}>
       <Field label="Task" text={f.name} hint={TASK_HINT}><TextInput autoFocus value={f.name} onChange={set("name")}
              placeholder={kind === "item" ? "e.g. Statutory inspection, Overhaul"
                : kind === "location" ? "e.g. Area walkdown, Ex inspection" : "e.g. Replace sacrificial anode"} /></Field>
       <HowOften value={how} onChange={setHow} units={units} withAlso problem={how.every !== "" ? howOftenProblem(how) : null}
                 {...preview(how, null, subject, f.last_done)} />
+      {choice && (
+        <CountsFrom value={f.counts} onChange={(counts) => setF((x) => ({ ...x, counts }))}
+                    example={countsExample({ value: f.counts, every: how.every, unit: how.unit, lastDone: f.last_done, today: today(),
+                      law: f.source === "statutory" })} />
+      )}
       {counters.length > 0 && (
         <Field label="Measurement (for a task by use, optional)">
           <Select value={f.point_id} onChange={set("point_id")}>
@@ -190,7 +220,7 @@ function AddTaskModal({ subject, modes, counters, onClose, onDone }) {
       )}
       <Field label="Who may do it (optional)"><TextInput value={f.trade} placeholder="e.g. licensed electrician" onChange={set("trade")} /></Field>
       <Field label="Instructions (optional)"><TextArea rows={3} value={f.instructions} onChange={set("instructions")} /></Field>
-      <Field label="Checklist, one step per line (optional)"><TextArea rows={3} value={f.checklist} onChange={set("checklist")} /></Field>
+      <ChecklistField value={f.checklist} onChange={(checklist) => setF((x) => ({ ...x, checklist }))} points={{ [`${kind}_id`]: subject.id }} />
       <Field label="Last done (optional)"><DateInput value={f.last_done} max={today()} onChange={set("last_done")} /></Field>
       <p className="text-muted">{(workOrders ? SUBJECT_NOTES : PLAN_SUBJECT_NOTES)[kind]}</p>
     </FormModal>
@@ -209,28 +239,49 @@ function TaskModal({ task, modes = [], onClose, onDone }) {
   const [how, setHow] = useState(() => formFromTask(task));
   const unit = how.unit;
   const [instructions, setInstructions] = useState(task.instructions || "");
-  const [checklist, setChecklist] = useState((task.checklist || []).join("\n"));
+  const [checklist, setChecklist] = useState(() => checklistForm(task));
   const [trade, setTrade] = useState(task.trade || "");
   const [whileStored, setWhileStored] = useState(task.while_stored || "run");
   const [includePositions, setIncludePositions] = useState(!!task.include_positions);
+  const [counts, setCounts] = useState(task.counts_from?.value || "done");
+  const choice = countsChoice(how, task, whileStored);
+  const own = task.counts_from || {};
+  const asSaved = Number(how.every) === Number(task.interval) && how.unit === task.unit;
+  const plan = planOf(task, asSaved);
   const [meas, setMeas] = useState({ body: null, error: null });
   const [busy, setBusy] = useState(false);
+  // A new timing, or retiring it, asks first where it touches a package or an open work order.
+  const change = useTaskChange();
+  const save = (body) => change({ change: timingChange(task.id, body, task), run: () => updateMaintenanceTask(task.id, body) });
   return (
-    <FormModal title="Edit task" submitLabel="Save" canSubmit={!!name.trim() && !tooLong(name) && !howOftenProblem(how) && !meas.error} onClose={onClose}
-               onSubmit={async () => onDone(await updateMaintenanceTask(task.id, {
+    <FormModal title="Edit task" submitLabel="Save" canSubmit={!!name.trim() && !tooLong(name) && !howOftenProblem(how) && !meas.error && !formProblem(checklist)} onClose={onClose}
+               missing={formProblem(checklist) || null}
+               onSubmit={async () => onDone(await save({
                  ...(meas.body || {}),
                  name, ...taskBody(how, taskAnchor(task, today())),
-                 instructions, checklist: checklist.split("\n").map((x) => x.trim()).filter(Boolean), trade,
+                 instructions, checklist: checklistBody(checklist, task), trade,
                  ...(byHand ? { source, reference } : {}),
                  ...(byHand && kind === "position" ? { failure_mode_id: mode || null } : {}),
                  ...(kind === "item" ? { while_stored: whileStored } : {}),
                  ...(kind === "location" ? { include_positions: includePositions } : {}),
+                 ...(choice && counts !== own.value ? { counts_from: counts } : {}),
+                 // Pausing while its item is in a store: it counts from the day it was done.
+                 ...(whileStored === "pause" && own.choice && own.value === "plan" ? { counts_from: "done" } : {}),
                }))}>
       {kind !== "position" && task.subject && (
         <p className="text-muted">On the {kind} <Link to={subjectPath(task.subject)}>{task.subject.name}</Link>.</p>
       )}
       <Field label="Task" text={name} hint={TASK_HINT}><TextInput value={name} onChange={(e) => setName(e.target.value)} /></Field>
-      <HowOften value={how} onChange={setHow} units={units} withAlso problem={howOftenProblem(how)} {...preview(how, task, task.subject)} />
+      <HowOften value={how} onChange={setHow} units={units} withAlso problem={howOftenProblem(how)} {...preview(how, task, task.subject, task.last_done, choice && counts === "plan" ? plan : null)} />
+      {takesAlso(how) && (choice || own.why) && (
+        <CountsFrom value={choice ? counts : own.value} onChange={setCounts} follows={choice ? null : own.package}
+                    why={choice ? "" : own.why}
+                    example={countsExample({ value: counts, every: how.every, unit: how.unit, today: today(), law: source === "statutory", plan })} />
+      )}
+      {choice && own.later && (
+        <LaterNote later={own.later} chosen={counts === "done"} onChoose={(instead) => setCounts(instead ? "done" : "plan")}
+                   after={`Next due ${fmtDate(own.later.if_done)} once saved, counted from the day it was done.`} />
+      )}
       {kind !== "location" && (
         <TaskMeasurementField taskId={task.id} unit={unit} disabled={busy} onChange={(body, error) => setMeas({ body, error })} />
       )}
@@ -250,8 +301,8 @@ function TaskModal({ task, modes = [], onClose, onDone }) {
       <Field label="Who may do it: trade, licence or competency (optional)"><TextInput value={trade}
              placeholder="e.g. Licensed electrician" onChange={(e) => setTrade(e.target.value)} /></Field>
       <Field label="Instructions (optional)"><TextArea rows={3} value={instructions} onChange={(e) => setInstructions(e.target.value)} /></Field>
-      <Field label="Checklist, one step per line (optional)"><TextArea rows={4} value={checklist}
-             placeholder={"Isolate power\nDrain 10 L\nFit the new anode"} onChange={(e) => setChecklist(e.target.value)} /></Field>
+      <ChecklistField rows={4} value={checklist} onChange={setChecklist} points={{ task_id: task.id }}
+                      placeholder={"Isolate power\nDrain 10 L\nFit the new anode"} />
       {workOrders && <p className="text-muted">Each work order this task raises gets the trade, the instructions and the checklist to tick off.</p>}
       {byHand && <>
         <Field label="Where it comes from">
@@ -273,7 +324,11 @@ function TaskModal({ task, modes = [], onClose, onDone }) {
         )}
       </>}
       <button className="secondary" disabled={busy} onClick={async () => {
-        setBusy(true); await retireMaintenanceTask(task.id, ""); onDone();
+        setBusy(true);
+        try {
+          await change({ change: { task_id: task.id, retire: true }, run: () => retireMaintenanceTask(task.id, "") });
+        } catch (e) { setBusy(false); if (e.cancelled) return; throw e; }
+        onDone();
       }}>Retire this task</button>
     </FormModal>
   );

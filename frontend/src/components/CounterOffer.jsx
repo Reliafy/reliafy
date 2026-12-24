@@ -2,6 +2,7 @@ import { useState } from "react";
 import AddCounter from "./AddCounter.jsx";
 import { today } from "./MaintenanceParts.jsx";
 import { counterOfferWords } from "../addCounter.js";
+import { useViewOnly } from "./MaintenanceDoor.jsx";
 
 // A task that falls due by use ("every 2,860 hours") on a position with no counter in that unit gets
 // no date, so it never comes up by itself. Said where the task is, with the way to put it right in
@@ -14,15 +15,16 @@ import { counterOfferWords } from "../addCounter.js";
 //   inForm    inside a form of its own (AddCounter)
 //   onAdded(text)
 export default function CounterOffer({ unit, position, lead = null, byDate = false, rows = null, inForm = false, open: startOpen = false, onAdded }) {
+  const viewOnly = useViewOnly(); // the line stays: it says why there's no date
   const [open, setOpen] = useState(startOpen);
   const words = counterOfferWords(unit, position.name, { byDate });
   return (
     <div className="stack gap-2">
       <p className="field-help" role="note">
         {lead || words.why}{" "}
-        {!open && <button type="button" className="link" onClick={() => setOpen(true)}>{words.add}</button>}
+        {!open && !viewOnly && <button type="button" className="link" onClick={() => setOpen(true)}>{words.add}</button>}
       </p>
-      {open && (
+      {open && !viewOnly && (
         <AddCounter position={position} rows={rows} today={today()} startOn={unit} inForm={inForm}
                     onDone={(text) => { setOpen(false); onAdded?.(text); }} onCancel={() => setOpen(false)} />
       )}

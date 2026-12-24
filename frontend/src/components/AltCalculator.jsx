@@ -347,13 +347,12 @@ export default function AltCalculator({ modelId, results, use, onUse, state, set
             <div className="alt-calc-cis">
               <div className="alt-bounds-k">Parameter intervals ({levelText}, {bounds.method_name})</div>
               <table className="table table-compact table-numbers">
-                <thead><tr><th>Parameter</th><th>Estimate</th><th>Interval</th></tr></thead>
+                <thead><tr><th>Parameter</th><th>Estimate<span className="th-unit">and its interval</span></th></tr></thead>
                 <tbody>
                   {bounds.coefficients.map((c) => (
                     <tr key={c.name}>
                       <td>{c.name} <span className="text-muted sm">({c.kind === "shape" ? "shape" : "life-stress"})</span></td>
-                      <td>{fmt(c.value)}</td>
-                      <td>{c.ci ? formatRange(c.ci[0], c.ci[1], fmt) : "—"}</td>
+                      <td>{fmt(c.value)}<span className="cell-range text-muted sm">{c.ci ? formatRange(c.ci[0], c.ci[1], fmt) : "no interval"}</span></td>
                     </tr>
                   ))}
                 </tbody>

@@ -4,6 +4,7 @@ or rejected).
 from typing import Annotated, Any, Literal
 
 from mcp.server.mcpserver import Context
+from mcp.server.mcpserver.exceptions import ToolError
 from pydantic import Field
 
 from backend.maintenance.mcp_helpers import _d
@@ -24,7 +25,11 @@ def maintenance_tasks(action: _choice(TASKS), ctx: Context, task_id: str | None 
                       location_id: str | None = None, outcome: Outcome | None = None,
                       clear_outcome: bool | None = None, also_interval: float | None = None,
                       also_unit: str | None = None, point_id: str | None = None,
-                      instructions: str | None = None, checklist: list[str] | None = None,
+                      instructions: str | None = None,
+                      checklist: Annotated[list[str | dict[str, Any]] | None, Field(description=(
+                          "create/update: its steps, each words (a tick) or {text, kind: 'tick' | 'pass_fail' | "
+                          "'number' | 'choice', unit?, lowest?, highest?, point_id? (a number that is a reading of "
+                          "that measurement), choices?}. Words alone keep what that line already asks for."))] = None,
                       source: Literal["manual", "oem", "statutory", "other"] | None = None,
                       reference: str | None = None, failure_mode_id: str | None = None,
                       failure_mode_ids: list[str] | None = None,
@@ -48,6 +53,9 @@ def maintenance_tasks(action: _choice(TASKS), ctx: Context, task_id: str | None 
                       on_replace: Annotated[Literal["restart", "keep", ""] | None, Field(description=(
                           "update: when the item is replaced, restart the schedule (from the fitting) or "
                           "keep it; '' goes back to the default."))] = None,
+                      counts_from: Annotated[Literal["done", "plan"] | None, Field(description=(
+                          "create/update: what the next one counts from: done (default), the day it was done; plan, "
+                          "the plan's dates, so one done early or late keeps them."))] = None,
                       trade_rates: Annotated[dict[str, float | None] | None, Field(description=(
                           "set_resources: hourly rates by trade, e.g. {'Fitter': 95}; null clears "
                           "one."))] = None,
@@ -60,7 +68,33 @@ def maintenance_tasks(action: _choice(TASKS), ctx: Context, task_id: str | None 
                           "{start: 'MM-DD', end: 'MM-DD'}; {} clears."))] = None,
                       excluding: Annotated[list[Any] | None, Field(description=(
                           "update: dates it isn't done on, '2026-12-25' or ['2026-12-24', '2027-01-02'] "
-                          "ranges; [] clears."))] = None) -> dict[str, Any]:
+                          "ranges; [] clears."))] = None,
+                      package: Annotated[dict[str, Any] | None, Field(description=(
+                          "settle: {do: 'every_nth', every_nth: 2}, {do: 'move', package_id, every_nth?} or "
+                          "{do: 'own'}."))] = None,
+                      take_off: Annotated[list[str] | None, Field(description=(
+                          "settle: open work order ids to take its line off."))] = None,
+                      legal_ok: Annotated[bool | None, Field(description=(
+                          "settle: a law requires the task, and the person responsible says its visit may be "
+                          "skipped. Ask; never assume."))] = None,
+                      restarts: Annotated[list[dict[str, Any]] | None, Field(description=(
+                          "set_restarts: what finishing it restarts, [{kind: 'task' | 'package', id}]; [] "
+                          "clears."))] = None,
+                      everything: Annotated[bool | None, Field(description=(
+                          "set_restarts: every planned task and package on its asset."))] = None,
+                      on_problem: bool | None = None, on_not_done: bool | None = None,
+                      package_id: str | None = None,
+                      reading: Annotated[float | None, Field(description=(
+                          "restart: from this reading (a task or package by use)."))] = None,
+                      step: Annotated[int | None, Field(description=(
+                          "restart, a package: which step its next visit is, from 1 (default 1)."))] = None,
+                      choices: Annotated[dict[str, Any] | None, Field(description=(
+                          "restart: {task_id: 'wait' | 'visit' | 'own_job'} for a packaged task no visit fits "
+                          "in time: the later visit, the earlier one, or a job of its own (the default)."))] = None,
+                      cancel: Annotated[list[dict[str, Any]] | None, Field(description=(
+                          "restart: open jobs to cancel, from dry_run's open_jobs: [{work_order_id, "
+                          "task_id?}]."))] = None,
+                      dry_run: bool | None = None) -> dict[str, Any]:
     """Scheduled tasks: they fall due and raise work orders (maintenance work_orders.generate). A task
     is on a position (the job; it counts again from each new item fitted), an item (follows the serial
     number, into a store too) or a location (a round). A task from an RCM decision comes with
@@ -73,7 +107,7 @@ def maintenance_tasks(action: _choice(TASKS), ctx: Context, task_id: str | None 
                    also_unit, point_id, instructions or "", checklist, _d(source, "manual"), reference or "",
                    failure_mode_id, last_done, trade or "", item_id=item_id, location_id=location_id,
                    while_stored=while_stored, include_positions=include_positions,
-                   failure_mode_ids=failure_mode_ids, trigger=trigger, start=start, rule=rule)
+                   failure_mode_ids=failure_mode_ids, trigger=trigger, start=start, rule=rule, counts_from=counts_from)
     if action == "update":
         mode = "" if unlink_failure_mode else failure_mode_id
 
@@ -102,7 +136,10 @@ def maintenance_tasks(action: _choice(TASKS), ctx: Context, task_id: str | None 
                 view = m.set_task_support(task_id, support or None)
             if on_replace is not None:
                 view = m.set_task_on_replace(task_id, on_replace or None)
-            return view
+            if counts_from is not None:
+                view = m.set_task_counts_from(task_id, counts_from)
+            when = (interval, unit, also_interval, also_unit, point_id, start, rule, season, excluding, trigger)
+            return view if all(v is None for v in when) and not clear_trigger else m.with_package_fit(view, task_id)
         return run(update)
     if action == "link":
         return run(m.link_task, task_id, failure_mode_id)
@@ -114,12 +151,21 @@ def maintenance_tasks(action: _choice(TASKS), ctx: Context, task_id: str | None 
         return run(lambda: (m.retire_task(task_id, reason or ""), {"retired": task_id})[1])
     if action == "restore":
         return run(m.restore_task, task_id)
+    if action == "settle":
+        return run(m.settle_task, task_id, package, take_off, reason or "", bool(legal_ok))
     if action == "set_resources":
         def set_resources():
             for trade_name, rate in (trade_rates or {}).items():
                 m.set_trade_rate(trade_name, rate)
             return m.set_task_resources(task_id, resources)
         return run(set_resources)
+    if action == "set_restarts":
+        return run(m.set_restart_links, task_id, restarts, everything, on_problem, on_not_done)
+    if action == "restart":
+        given = [(k, v) for k, v in (("task", task_id), ("package", package_id), ("position", position_id)) if v]
+        if len(given) != 1:
+            raise ToolError("restart takes one of task_id, package_id or position_id.")
+        return run(m.restart_schedule, *given[0], reason or "", on, reading, step, choices, cancel, bool(dry_run))
     return run(m.set_last_done, task_id, on, last_done_reading)
 
 

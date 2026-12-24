@@ -171,6 +171,9 @@ FIELDS = [
     {"id": "interval_unit", "label": "Interval unit",
      "help": "Hours, days, months, cycles…",
      "synonyms": ["interval unit", "unit", "units", "frequency unit", "interval units"]},
+    {"id": "counts_from", "label": "Next one counts from",
+     "help": "Optional: “The day it was done” (also when blank) or “The plan's dates”.",
+     "synonyms": ["next one counts from", "the next one counts from", "counts from", "count from"]},
     {"id": "task_ref", "label": "Task ID",
      "help": "Optional: the task's number in your maintenance system (“PM-104”). It goes on the task as its reference.",
      "synonyms": ["task id", "task no", "task number", "task ref", "task reference", "task code", "pm id",
@@ -421,7 +424,8 @@ def _needs_words(cell, mapping: dict) -> str:
 def _plain_task(r, rnum, cell, col, mapping, outcome_map, outcome_col, clip,
                 errors: list[str], no_interval: list[int]) -> Optional[dict]:
     """A row with a task and no failure mode, as a plain task: ``{row, name, interval, unit,
-    outcome, ...}`` (outcome: its task type when the row says one, else None) with what it takes (:func:`_needs`).
+    outcome, counts_from, ...}`` (outcome: its task type when the row says one, else None) with what it takes
+    (:func:`_needs`).
     None (and the row listed in ``no_interval``) when it has no interval."""
     raw_interval = r[col["interval"]] if col["interval"] is not None else None
     interval, text_unit = parse_interval(raw_interval)
@@ -434,6 +438,8 @@ def _plain_task(r, rnum, cell, col, mapping, outcome_map, outcome_col, clip,
     task = {"row": rnum, "name": clip(cell(r, "task")), "interval": interval,
             "unit": cell(r, "interval_unit") or text_unit or "",
             "outcome": outcome if outcome in SCHEDULED else None}
+    if cell(r, "counts_from"):
+        task["counts_from"] = clip(cell(r, "counts_from"))
     task |= _needs(lambda f: cell(r, f), mapping, clip, rnum, errors)
     return task
 
@@ -712,6 +718,8 @@ def build_tree(header: list[str], rows: list[list], options: dict,
                 decision["on_found"] = clip(found)
             elif found:  # only a check finds something: kept in the notes
                 notes.append(f"On found: {found}")
+            if cell(r, "counts_from") and decision["outcome"] in SCHEDULED and interval is not None:
+                mode["counts_from"] = clip(cell(r, "counts_from"))
             mode["decision"] = decision
             n_decisions += 1
             check = decision["outcome"] == "on_condition" and interval is not None
@@ -826,13 +834,14 @@ def build_tree(header: list[str], rows: list[list], options: dict,
                 cfn["standard_basis"] = fn["standard_basis"]
             for mode, cmode in zip(fn.get("modes") or [], cfn.get("modes") or []):
                 cmode["row"] = mode["_row"]
-                cmode |= {k: mode[k] for k in ("task_lsa", "left") if mode.get(k)}  # what its task takes, and what's left
+                # What its task takes, what its next one counts from, and what's left.
+                cmode |= {k: mode[k] for k in ("task_lsa", "counts_from", "left") if mode.get(k)}
             for failure, cfailure in zip(fn["failures"], cfn["failures"]):
                 if failure.get("causes"):  # the lower failures named in "Caused by (below)", by row
                     cfailure["causes"] = failure["causes"]
                 for mode, cmode in zip(failure["modes"], cfailure["modes"]):
                     cmode["row"] = mode["_row"]
-                    cmode |= {k: mode[k] for k in ("task_lsa", "left") if mode.get(k)}
+                    cmode |= {k: mode[k] for k in ("task_lsa", "counts_from", "left") if mode.get(k)}
 
     values = {
         "consequence": _values(rows, col["consequence"], guess_consequence, CONSEQUENCE_CHOICES),

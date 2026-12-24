@@ -31,8 +31,13 @@ ARTIFACT_COLLECTIONS = (
     "tracked_items", "tracked_fleets", "strategy_analyses", "rcm_studies", "fleets",
     "outage_logs", "recurrent_models", "alt_models", "model_refits",
     "reliability_predictions", "fault_trees", "maintainability_predictions",
-    "libraries", "library_records", "reports", "report_issues",
+    "libraries", "library_records", "reports", "report_issues", "webhook_endpoints", "webhook_deliveries",
+    "maintenance_rates", "maintenance_line_rates",
 )
+
+# Files made of a workspace's Maintenance data, kept a day
+# (backend/maintenance/export_jobs.py): deleted with its team, by ``org``.
+EXPORT_COLLECTIONS = ("maintenance_exports", "maintenance_export_chunks")
 
 # Records kept by the id of a team artifact rather than by owner: deleted
 # with that artifact's team. ``{collection: (field, artifact collection)}``.
@@ -174,6 +179,8 @@ def delete_team(db, team: dict) -> None:
             db[coll].delete_many({field: {"$in": ids[parent]}})
     for coll in ARTIFACT_COLLECTIONS:
         db[coll].delete_many({"owner_id": principal})
+    for coll in EXPORT_COLLECTIONS:  # the export first: one being made stops when it's gone
+        db[coll].delete_many({"org": principal})
     db.teams.delete_one({"_id": team["_id"]})
 
 

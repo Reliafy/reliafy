@@ -5,9 +5,11 @@ on a phone (often with no signal) or sent through the API. It may be *about*
 something (positions, locations, items or work orders) or about nothing yet.
 It is a plain data dump: it changes nothing else in the workspace and proposes
 nothing. A person, or their agent, reads it later and makes any changes with
-the ordinary screens and tools, then marks it ``parsed`` and ``done``.
+the ordinary screens and tools, then marks it ``parsed`` and ``done``. It is
+also a request for work: how urgent it is, and the job raised for it or why
+not, are in work_requests.py.
 
-Three rules shape this module:
+Four rules shape this module:
 
 * **Sending twice never makes a second copy.** The report's id and every
   attachment's id are made by the sender. Creating a report that exists
@@ -15,6 +17,10 @@ Three rules shape this module:
   "complete"; bytes are sent in pieces by offset, and a piece that is already
   there is accepted and ignored, so a phone can resume from where the server
   got to after a dropped connection, an app kill or a restart.
+* **An id belongs to the workspace it was first used in.** Content is kept under
+  the sender's ids, and the store records which workspace each one is
+  (``claim``), for good: it stays that workspace's after the content has gone.
+  Anywhere else it's answered as an id that can't be used.
 * **Content lives outside the event log.** The log is never rewritten, so the
   notes, the location and the bytes are kept in a content store
   (:class:`MongoCaptureStore`, :class:`FileCaptureStore`) and the log holds
@@ -34,7 +40,10 @@ checked and kept as documents.py keeps them.
 Retention: a report's content is deleted :data:`KEEP_DAYS` days after it was
 made, or :data:`KEEP_DAYS_DONE` days after it was marked done if that is
 sooner, unless it is pinned ("keep"). Photos that were linked to something
-else by then stay there. The event log keeps that the report existed.
+else by then stay there. The event log keeps that the report existed. The day
+holds whoever is paying: a workspace whose plan ended has its reports deleted on
+time like any other (:func:`retention_run`), and the person whose workspace it is
+may still keep one or delete it (access.py ``keep_reports``).
 
 Events (new types; older logs replay unchanged):
 
@@ -59,6 +68,7 @@ import threading
 from datetime import date, datetime, timedelta, timezone
 
 from backend import config
+from backend.maintenance.assigned import priority_of
 from backend.maintenance.store import GraphStore
 from backend.clock import utc_now as _now
 from backend.maintenance.core import errors as _errors
@@ -105,11 +115,17 @@ class OffsetConflict(Exception):
         self.received = received
 
 
+def unusable_id(value, what: str) -> _errors.Invalid:
+    """The one answer to an id that can't be used here: malformed, or another workspace's."""
+    return _errors.Invalid(f"The {what} must be a UUID (32 hex digits) made by the sender and used for nothing else; "
+                           f"got {str(value)[:40]!r}.")
+
+
 def clean_id(value, what: str = "id") -> str:
     """An id made by the sender: 32 hex digits (a UUID, with or without dashes)."""
     text = str(value or "").strip().lower().replace("-", "")
     if not _ID.match(text):
-        raise _errors.Invalid(f"The {what} must be a UUID (32 hex digits) made by the sender; got {str(value)[:40]!r}.")
+        raise unusable_id(value, what)
     return text
 
 
@@ -283,6 +299,8 @@ class CaptureOps:
             "id": capture_id, "status": status, "note": note, "by": self.actor, "on": on,
             "expires_on": None if node.get("expired") else self._capture_expiry(node, status=status, status_on=on),
         })
+        if status == "done" and node["status"] != "done":
+            self._settled(node, f"request #{node['number']} was marked done")  # work_requests.py
         return self._capture(capture_id)
 
     def keep_capture(self, capture_id: str, keep: bool = True) -> dict:
@@ -307,9 +325,11 @@ class CaptureOps:
         node = self._capture(capture_id)
         if node.get("expired"):
             return {"photos_removed": [], "media": []}
+        self.keep_on_job(node)  # work_requests.py
         removed = []
         for photo in self.photos_of(capture_id):
-            if photo["also_on"]:
+            # Anywhere else it is, a job hidden while work orders are off too.
+            if any(n["id"] != capture_id for n in self.s.out(self.org, photo["id"], "OF")):
                 self._emit("photo.unlinked", {"id": photo["id"], "target_id": capture_id, "on": self.today()})
             else:
                 self._emit("photo.removed", {"id": photo["id"], "on": self.today()})
@@ -377,62 +397,92 @@ _EXTENSIONS = {"audio/mp4": "m4a", "audio/webm": "webm", "audio/ogg": "ogg", "au
 class MongoCaptureStore:
     """Report content in MongoDB: one document of notes and location per
     report; bytes in pieces of at most MAX_CHUNK_BYTES, keyed by where each
-    starts."""
+    starts; and whose each id is. Every call says which workspace: another's
+    content reads as not there, and is never written over or deleted."""
 
     def __init__(self, db):
         self._content = db["maintenance_capture_content"]
         self._chunks = db["maintenance_capture_files"]
+        self._ids = db["maintenance_capture_ids"]
+        # Every piece that arrives looks up those already here.
+        self._chunks.create_index([("media", 1), ("offset", 1)])
+
+    def holder(self, an_id: str) -> str | None:
+        """The workspace an id belongs to; None while nobody has used it."""
+        doc = self._ids.find_one({"_id": an_id}) or self._content.find_one({"_id": an_id}, {"org": 1})
+        return doc["org"] if doc else None  # with no record of the id, its content says
+
+    def claim(self, an_id: str, org: str) -> bool:
+        """Make an id ``org``'s, for good, if it's nobody's yet; whether it's ``org``'s now."""
+        from pymongo.errors import DuplicateKeyError
+
+        held = self._content.find_one({"_id": an_id}, {"org": 1})
+        if held and held["org"] != org:
+            return False
+        try:
+            self._ids.insert_one({"_id": an_id, "org": org})
+            return True
+        except DuplicateKeyError:  # the first one in has it, however close
+            return (self._ids.find_one({"_id": an_id}) or {}).get("org") == org
 
     def put_content(self, capture_id: str, org: str, content: dict) -> None:
+        if not self.claim(capture_id, org):
+            raise unusable_id(capture_id, "report id")
         self._content.replace_one({"_id": capture_id}, {"_id": capture_id, "org": org, **content}, upsert=True)
 
-    def content(self, capture_id: str) -> dict | None:
-        doc = self._content.find_one({"_id": capture_id})
-        return {k: v for k, v in doc.items() if k not in ("_id", "org")} if doc else None
+    def content(self, capture_id: str, org: str) -> dict | None:
+        return self.contents([capture_id], org).get(capture_id)
 
-    def contents(self, capture_ids: list[str]) -> dict[str, dict]:
+    def contents(self, capture_ids: list[str], org: str) -> dict[str, dict]:
         return {d["_id"]: {k: v for k, v in d.items() if k not in ("_id", "org")}
-                for d in self._content.find({"_id": {"$in": list(capture_ids)}})}
+                for d in self._content.find({"_id": {"$in": list(capture_ids)}, "org": org})}
 
-    def delete_content(self, capture_id: str) -> None:
-        self._content.delete_one({"_id": capture_id})
+    def delete_content(self, capture_id: str, org: str) -> None:
+        self._content.delete_one({"_id": capture_id, "org": org})
 
-    def _pieces(self, media_id: str, data: bool) -> list[dict]:
-        found = self._chunks.find({"media": media_id}) if data else self._chunks.find({"media": media_id},
-                                                                                      {"data": 0})
+    @staticmethod
+    def _of(media_id: str, org: str) -> dict:
+        """An attachment's pieces in this workspace (one that names none is its report's)."""
+        return {"media": media_id, "org": {"$in": [org, None]}}
+
+    def _pieces(self, media_id: str, org: str, data: bool) -> list[dict]:
+        found = self._chunks.find(self._of(media_id, org), None if data else {"data": 0})
         return sorted(found, key=lambda c: c["offset"])
 
-    def size(self, media_id: str) -> int:
+    def size(self, media_id: str, org: str) -> int:
         """How many bytes have arrived, in order from the start."""
         end = 0
-        for piece in self._pieces(media_id, data=False):
+        for piece in self._pieces(media_id, org, data=False):
             if piece["offset"] != end:
                 break
             end += piece["len"]
         return end
 
-    def append(self, media_id: str, offset: int, data: bytes) -> None:
+    def append(self, media_id: str, org: str, offset: int, data: bytes) -> None:
         from bson.binary import Binary
 
+        if not self.claim(media_id, org):
+            raise unusable_id(media_id, "attachment id")
         key = f"{media_id}:{offset:012d}"
-        self._chunks.replace_one({"_id": key}, {"_id": key, "media": media_id, "offset": offset, "len": len(data),
-                                                 "data": Binary(data)}, upsert=True)
+        self._chunks.replace_one({"_id": key}, {"_id": key, "media": media_id, "org": org, "offset": offset,
+                                                 "len": len(data), "data": Binary(data)}, upsert=True)
 
-    def read(self, media_id: str) -> bytes | None:
+    def read(self, media_id: str, org: str) -> bytes | None:
         out, end = bytearray(), 0
-        for piece in self._pieces(media_id, data=True):
+        for piece in self._pieces(media_id, org, data=True):
             if piece["offset"] != end:
                 break
             out += bytes(piece["data"])
             end += piece["len"]
         return bytes(out) if out else None
 
-    def delete(self, media_id: str) -> None:
-        self._chunks.delete_many({"media": media_id})
+    def delete(self, media_id: str, org: str) -> None:
+        self._chunks.delete_many(self._of(media_id, org))
 
 
 class FileCaptureStore:
-    """Report content as files in a folder (a local install)."""
+    """Report content as files in a folder (a local install): ``<id>.json`` the notes and location, ``<id>.bin``
+    the bytes, ``<id>.org`` whose the id is. As :class:`MongoCaptureStore` otherwise."""
 
     def __init__(self, folder: str):
         self._folder = os.path.realpath(folder)
@@ -447,56 +497,83 @@ class FileCaptureStore:
             raise KeyError(an_id)
         return path
 
+    def _content(self, capture_id: str) -> dict | None:
+        try:
+            with open(self._path(capture_id, "json"), encoding="utf-8") as f:
+                return json.load(f)
+        except (FileNotFoundError, KeyError, ValueError):
+            return None
+
+    def holder(self, an_id: str) -> str | None:
+        try:
+            with open(self._path(an_id, "org"), encoding="utf-8") as f:
+                return f.read()
+        except (FileNotFoundError, KeyError):
+            return (self._content(an_id) or {}).get("org")
+
+    def claim(self, an_id: str, org: str) -> bool:
+        with self._lock:
+            held = self.holder(an_id)
+            if held is None:
+                with open(self._path(an_id, "org"), "x", encoding="utf-8") as f:
+                    f.write(org)
+            return held in (None, org)
+
+    def _ours(self, an_id: str, org: str) -> bool:
+        return self.holder(an_id) in (None, org)
+
     def put_content(self, capture_id: str, org: str, content: dict) -> None:
+        if not self.claim(capture_id, org):
+            raise unusable_id(capture_id, "report id")
         tmp = self._path(capture_id, "json") + ".tmp"
         with open(tmp, "w", encoding="utf-8") as f:
             json.dump({"org": org, **content}, f)
         os.replace(tmp, self._path(capture_id, "json"))
 
-    def content(self, capture_id: str) -> dict | None:
-        try:
-            with open(self._path(capture_id, "json"), encoding="utf-8") as f:
-                doc = json.load(f)
-        except (FileNotFoundError, KeyError, ValueError):
-            return None
-        doc.pop("org", None)
-        return doc
+    def content(self, capture_id: str, org: str) -> dict | None:
+        doc = self._content(capture_id)
+        return {k: v for k, v in doc.items() if k != "org"} if doc and doc.get("org") == org else None
 
-    def contents(self, capture_ids: list[str]) -> dict[str, dict]:
-        found = {cid: self.content(cid) for cid in capture_ids}
+    def contents(self, capture_ids: list[str], org: str) -> dict[str, dict]:
+        found = {cid: self.content(cid, org) for cid in capture_ids}
         return {cid: doc for cid, doc in found.items() if doc is not None}
 
-    def delete_content(self, capture_id: str) -> None:
+    def _remove(self, an_id: str, org: str, ext: str) -> None:
         try:
-            os.remove(self._path(capture_id, "json"))
+            if self._ours(an_id, org):
+                os.remove(self._path(an_id, ext))
         except (FileNotFoundError, KeyError):
             pass
 
-    def size(self, media_id: str) -> int:
+    def delete_content(self, capture_id: str, org: str) -> None:
+        self._remove(capture_id, org, "json")
+
+    def size(self, media_id: str, org: str) -> int:
         try:
-            return os.path.getsize(self._path(media_id, "bin"))
+            return os.path.getsize(self._path(media_id, "bin")) if self._ours(media_id, org) else 0
         except (FileNotFoundError, KeyError):
             return 0
 
-    def append(self, media_id: str, offset: int, data: bytes) -> None:
+    def append(self, media_id: str, org: str, offset: int, data: bytes) -> None:
+        if not self.claim(media_id, org):
+            raise unusable_id(media_id, "attachment id")
         path = self._path(media_id, "bin")
         with self._lock:
             with open(path, "r+b" if os.path.exists(path) else "w+b") as f:
                 f.seek(offset)
                 f.write(data)
 
-    def read(self, media_id: str) -> bytes | None:
+    def read(self, media_id: str, org: str) -> bytes | None:
         try:
+            if not self._ours(media_id, org):
+                return None
             with open(self._path(media_id, "bin"), "rb") as f:
                 return f.read()
         except (FileNotFoundError, KeyError):
             return None
 
-    def delete(self, media_id: str) -> None:
-        try:
-            os.remove(self._path(media_id, "bin"))
-        except (FileNotFoundError, KeyError):
-            pass
+    def delete(self, media_id: str, org: str) -> None:
+        self._remove(media_id, org, "bin")
 
 
 _indexed: set = set()
@@ -590,7 +667,7 @@ class Captures:
 
     def get(self, capture_id: str) -> dict:
         node = self.m._capture(clean_id(capture_id, "report id"))
-        return self._view(node, None if node.get("expired") else self.files.content(node["id"]), full=True)
+        return self._view(node, None if node.get("expired") else self.files.content(node["id"], self.m.org), full=True)
 
     def list(self, status: str | None = None, mine: bool = False, about_id: str | None = None,
              include_expired: bool = False, limit: int = 100) -> dict:
@@ -607,7 +684,7 @@ class Captures:
         counts = {s: sum(1 for n in nodes if n["status"] == s) for s in STATUSES}
         limit = max(1, min(int(limit or 100), 500))
         page = nodes[:limit]
-        contents = self.files.contents([n["id"] for n in page if not n.get("expired")])
+        contents = self.files.contents([n["id"] for n in page if not n.get("expired")], self.m.org)
         return {"reports": [self._view(n, contents.get(n["id"]), full=False) for n in page],
                 "total": len(nodes), "counts": counts,
                 "keep_days": KEEP_DAYS, "keep_days_done": KEEP_DAYS_DONE}
@@ -630,18 +707,21 @@ class Captures:
         return {"lat": round(lat, 6), "lon": round(lon, 6), "accuracy_m": accuracy}
 
     def create(self, capture_id: str, notes: str = "", taken_at=None, device_tz=None, about=None, location=None,
-               media_expected=None, by_name: str = "", via: str = "app") -> dict:
+               media_expected=None, by_name: str = "", via: str = "app", priority=None) -> dict:
         """A new report; or, for an id that already has one, that report as it
-        is (``created`` False): sending it again changes nothing."""
+        is (``created`` False): sending it again changes nothing. ``priority``: how
+        urgent what it asks for is (a report is a request too: work_requests.py)."""
         capture_id = clean_id(capture_id, "report id")
         existing = self.m.s.node(self.m.org, capture_id, "Capture")
         if existing is not None:
+            if existing.get("by") == self.m.actor and existing["created_on"] == self.m.today():
+                self.m.request_made(capture_id, priority)  # cut off just after it arrived
             return self.get(capture_id) | {"created": False}
         notes = str(notes or "").replace("\r\n", "\n").replace("\r", "\n").strip()
         if len(notes) > MAX_NOTES:
             raise _errors.Invalid(f"A field report's notes are at most {MAX_NOTES:,} characters; these are {len(notes):,}. "
                              "Shorten them, or send the rest as a second report.")
-        where = self._location(location)
+        where, priority = self._location(location), priority_of(priority)
         if isinstance(about, str):
             about = [about]
         self.m.check_limits()
@@ -652,9 +732,10 @@ class Captures:
             _, created = self.m.record_capture(
                 capture_id, taken_at=taken_at, device_tz=device_tz, about=about, has_notes=bool(notes),
                 has_location=where is not None, media_expected=media_expected, by_name=by_name, via=via)
+            self.m.request_made(capture_id, priority)
         except Exception:
             if self.m.s.node(self.m.org, capture_id, "Capture") is None:
-                self.files.delete_content(capture_id)
+                self.files.delete_content(capture_id, self.m.org)
             raise
         return self.get(capture_id) | {"created": created}
 
@@ -673,8 +754,8 @@ class Captures:
         for photo_id in gone["photos_removed"]:
             self.photos.delete(photo_id)
         for media_id in gone["media"]:
-            self.files.delete(media_id)
-        self.files.delete_content(capture_id)
+            self.files.delete(media_id, self.m.org)
+        self.files.delete_content(capture_id, self.m.org)
         return {"expired": capture_id, "photos_removed": len(gone["photos_removed"]),
                 "media_removed": len(gone["media"])}
 
@@ -705,6 +786,9 @@ class Captures:
         arrived = self._arrived(node, media_id)
         if arrived is not None:
             return {"media_id": media_id, "complete": True, "received": arrived.get("size"), "media": arrived}
+        session = self.uploads.get(media_id)
+        if not self._usable(media_id, session):
+            raise unusable_id(media_id, "attachment id")
         if kind not in MEDIA_KINDS:
             raise _errors.Invalid(f"An attachment's kind is one of {', '.join(MEDIA_KINDS)}; got {str(kind)[:40]!r}.")
         try:
@@ -714,8 +798,7 @@ class Captures:
         sha256 = str(sha256 or "").strip().lower()
         if sha256 and not re.fullmatch(r"[0-9a-f]{64}", sha256):
             raise _errors.Invalid("sha256 is the attachment's SHA-256 as 64 hex digits (or leave it out).")
-        session = self.uploads.get(media_id)
-        if session is not None and (session["org"] != self.m.org or session["capture_id"] != capture_id
+        if session is not None and (session["capture_id"] != capture_id
                                     or session["size"] != size or session["kind"] != kind
                                     or (sha256 and session.get("sha256") and session["sha256"] != sha256)):
             raise _errors.Invalid("That attachment id was already used for a different file. Make a new id.")
@@ -723,11 +806,23 @@ class Captures:
             raise _errors.Invalid(session.get("message") or "That attachment was refused.")
         if session is None:
             session = self._start(node, media_id, kind, size, mime, sha256, name, duration_s, caption)
-        received = min(self.files.size(media_id), size)
+        received = min(self.files.size(media_id, self.m.org), size)
         if received >= size:  # all here but not recorded (the answer to the last piece was lost mid-way)
             return self._finish(node, session)
         return {"media_id": media_id, "complete": False, "received": received, "size": size,
                 "chunk_bytes": CHUNK_BYTES, "max_chunk_bytes": MAX_CHUNK_BYTES}
+
+    def _usable(self, media_id: str, session: dict | None) -> bool:
+        """Whether an attachment that hasn't arrived here may have this id: nobody's yet, or this workspace's."""
+        if session is not None:
+            return session["org"] == self.m.org
+        held = self.files.holder(media_id)
+        if held is not None:
+            return held == self.m.org
+        if self.m.s.node(self.m.org, media_id) is not None:
+            return True  # this workspace's, for something else: _start says so
+        # Something is kept under it already, an asset's photo for one.
+        return not self.files.size(media_id, self.m.org) and self.photos.get(media_id, "thumb") is None
 
     def _start(self, node: dict, media_id: str, kind: str, size: int, mime: str, sha256: str, name: str,
                duration_s, caption: str) -> dict:
@@ -763,6 +858,8 @@ class Captures:
                     f"This workspace's field reports can hold {workspace_bytes() // (1024 * 1024)} MB of sound "
                     "and files, and this would pass it. Mark old reports done or delete them to make room.")
         mime = str(mime or "").strip().lower().split(";")[0]
+        if not self.files.claim(media_id, self.m.org):
+            raise unusable_id(media_id, "attachment id")
         return self.uploads.start({
             "_id": media_id, "org": self.m.org, "capture_id": node["id"], "kind": kind, "size": size,
             "mime": mime if _MIME.match(mime) else "", "sha256": sha256,
@@ -793,12 +890,12 @@ class Captures:
         if offset < 0 or len(data) > MAX_CHUNK_BYTES or offset + len(data) > size:
             raise _errors.Invalid(f"A piece is at most {MAX_CHUNK_BYTES // (1024 * 1024)} MB and must fit inside the "
                              f"{size:,} bytes declared.")
-        received = min(self.files.size(media_id), size)
+        received = min(self.files.size(media_id, self.m.org), size)
         if offset > received:
             raise OffsetConflict(received, f"The server has {received:,} bytes of this attachment; "
                                            f"send from there, not from {offset:,}.")
         if offset + len(data) > received:  # new bytes (any part already here is skipped)
-            self.files.append(media_id, received, data[received - offset:])
+            self.files.append(media_id, self.m.org, received, data[received - offset:])
             received = offset + len(data)
         if received < size:
             return {"media_id": media_id, "complete": False, "received": received, "size": size}
@@ -810,14 +907,14 @@ class Captures:
         from backend.maintenance import photos as photos_mod
 
         media_id, kind = session["_id"], session["kind"]
-        raw = self.files.read(media_id) or b""
+        raw = self.files.read(media_id, self.m.org) or b""
         digest = hashlib.sha256(raw).hexdigest()
         if len(raw) != session["size"] or (session.get("sha256") and digest != session["sha256"]):
-            self.files.delete(media_id)
+            self.files.delete(media_id, self.m.org)
             raise OffsetConflict(0, "The attachment arrived damaged. Send it again from the start.")
 
         def refuse(message: str):
-            self.files.delete(media_id)
+            self.files.delete(media_id, self.m.org)
             self.uploads.finish(media_id, "refused", message)
             return _errors.Invalid(message)
 
@@ -836,7 +933,7 @@ class Captures:
                 if self.m.s.node(self.m.org, media_id, "Photo") is None:
                     self.photos.delete(media_id)
                 raise
-            self.files.delete(media_id)  # the original (with its metadata) isn't kept
+            self.files.delete(media_id, self.m.org)  # the original (with its metadata) isn't kept
         else:
             if kind == "audio":
                 mime = sniff_audio(raw)
@@ -871,13 +968,14 @@ class Captures:
         if media["kind"] == "photo":
             data = self.photos.get(media["id"], "full" if size == "full" else "thumb")
             return (data, "image/jpeg", f"photo-{media['id'][:8]}.jpg") if data else None
-        data = self.files.read(media["id"])
+        data = self.files.read(media["id"], self.m.org)
         return (data, media["mime"], media.get("name") or media["id"]) if data else None
 
 
 def retention_run(store, files, photos, db) -> dict:
     """The daily run's step: in every workspace with field reports, delete the
-    content of those past their keep-until day."""
+    content of those past their keep-until day. Whether its plan still runs isn't
+    asked: each report shows the day it goes, and the day holds either way."""
     import logging
 
     from backend.maintenance.service import Maintenance
@@ -886,8 +984,8 @@ def retention_run(store, files, photos, db) -> dict:
     result = {"orgs": 0, "expired": 0}
     for org in store.orgs_with("Capture"):
         try:
-            zone = None if org.startswith("team:") else time_zones.of_owner(db, org)
-            m = Maintenance(store, org, None, limited=False, time_zone=zone)
+            m = Maintenance(store, org, None, limited=False, time_zone=time_zones.of_owner(db, org))
+            m.system = True
             result["expired"] += Captures(m, files, photos, db).expire_due()
             result["orgs"] += 1
         except Exception:  # noqa: BLE001 - one workspace's trouble mustn't stop the others

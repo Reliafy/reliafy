@@ -224,7 +224,7 @@ test("a report begun on the pump: the part picked, what's open there named, and 
   await postOk(request, `${M}/failure-reports`, { position_id: pump.id, title: "Wet floor by the pump" });
   await page.setViewportSize({ width: 1280, height: 900 });
   await open(page, `/asset-register/explorer?arrange=positions&tab=reports&sel=${pump.id}`);
-  await page.locator(".fr-panel").getByRole("button", { name: "Report a problem", exact: true }).click();
+  await page.locator(".fr-panel").getByRole("button", { name: "New failure report", exact: true }).click();
   const dialog = page.getByRole("dialog", { name: "New failure report" });
   await expect(dialog).toContainText(/Already open here: FR-\d+ Wet floor by the pump/);
   await dialog.getByRole("combobox", { name: "Which part" }).click();
@@ -331,7 +331,7 @@ test("at 400 px a link to a report or a part opens it, not the tree, and what's 
   const dialog = page.getByRole("dialog", { name: "New failure report" });
   const begin = async () => {
     await list();
-    await page.locator(".fr-panel").getByRole("button", { name: "Report a problem", exact: true }).click();
+    await page.locator(".fr-panel").getByRole("button", { name: "New failure report", exact: true }).click();
     await expect(dialog).toContainText("Already open here: ");
   };
   // The form's link to a report that's open: the report.

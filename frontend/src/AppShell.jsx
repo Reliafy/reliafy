@@ -8,6 +8,7 @@ import Sidebar from "./components/Sidebar.jsx";
 import ChatPanel from "./components/ChatPanel.jsx";
 import VerifyEmailBanner from "./components/VerifyEmailBanner.jsx";
 import NoticeBanner from "./components/NoticeBanner.jsx";
+import NeedsApproval from "./components/approvals/NeedsApproval.jsx";
 import { useAuth } from "./AuthProvider.jsx";
 import { LOCAL_AUTH } from "./firebase.js";
 import { WalkthroughProvider } from "./components/Walkthrough.jsx";
@@ -72,9 +73,20 @@ const MaintainabilityHome = lazy(() => import("./views/MaintainabilityHome.jsx")
 const MaintainabilityNewPage = lazy(() => import("./views/MaintainabilityNewPage.jsx"));
 const MaintainabilityPage = lazy(() => import("./views/MaintainabilityPage.jsx"));
 const MaintenanceOrders = lazy(() => import("./views/MaintenanceOrders.jsx"));
+const MyWork = lazy(() => import("./views/MyWork.jsx"));
 const MaintenancePackages = lazy(() => import("./views/MaintenancePackages.jsx"));
-const MaintenanceFieldReports = lazy(() => import("./views/MaintenanceFieldReports.jsx"));
+const MaintenanceRequests = lazy(() => import("./views/MaintenanceRequests.jsx"));
+const MaintenanceRequest = lazy(() => import("./views/MaintenanceRequest.jsx"));
+const MaintenanceLabels = lazy(() => import("./views/MaintenanceLabels.jsx"));
+const ScannedRedirect = lazy(() => import("./views/ScannedRedirect.jsx"));
+const MaintenancePerformance = lazy(() => import("./views/MaintenancePerformance.jsx"));
+const MaintenanceApprovals = lazy(() => import("./views/MaintenanceApprovals.jsx"));
 const MaintenancePackage = lazy(() => import("./views/MaintenancePackage.jsx"));
+const MaintenancePlans = lazy(() => import("./views/MaintenancePlans.jsx"));
+const MaintenanceCalendar = lazy(() => import("./views/MaintenanceCalendar.jsx"));
+const MaintenanceStores = lazy(() => import("./views/MaintenanceStores.jsx"));
+const MaintenancePlan = lazy(() => import("./views/MaintenancePlan.jsx"));
+const MaintenancePlanDraft = lazy(() => import("./views/MaintenancePlanDraft.jsx"));
 const RcmHome = lazy(() => import("./views/RcmHome.jsx"));
 const RcmStudyPage = lazy(() => import("./views/RcmStudyPage.jsx"));
 const MaintenanceAssets = lazy(() => import("./views/MaintenanceAssets.jsx"));
@@ -82,6 +94,7 @@ const MaintenancePosition = lazy(() => import("./views/MaintenancePosition.jsx")
 const FmeaPrint = lazy(() => import("./views/FmeaPrint.jsx"));
 const FailureReportPrint = lazy(() => import("./views/FailureReportPrint.jsx"));
 const MaintenanceWorkOrder = lazy(() => import("./views/MaintenanceWorkOrder.jsx"));
+const JobSheets = lazy(() => import("./views/JobSheets.jsx"));
 const MaintenanceItem = lazy(() => import("./views/MaintenanceItem.jsx"));
 const AssetExplorer = lazy(() => import("./views/AssetExplorer.jsx"));
 const MaintenanceProducts = lazy(() => import("./views/MaintenanceProducts.jsx"));
@@ -100,14 +113,13 @@ const ExtensionPage = lazy(() => import("./components/ExtensionPage.jsx"));
 // What changed in the workspace (#41).
 const ChangesPage = lazy(() => import("./views/ChangesPage.jsx"));
 const DataModelPage = lazy(() => import("./views/DataModelPage.jsx"));
-import { useAppConfig } from "./ConfigProvider.jsx";
+import { useAppConfig, useWorkManagementOn } from "./ConfigProvider.jsx";
 import { unmatchedRoute } from "./appConfig.js";
 import { useWorkspace } from "./WorkspaceProvider.jsx";
 import { ExtensionsProvider, useExtensions } from "./ExtensionsProvider.jsx";
 import { RolesProvider, useRoles } from "./RolesProvider.jsx";
 import { MOVED, fillMoved, movedHref, movedTarget } from "./redirects.js";
-import { workManagementOn } from "./workManagement.js";
-import { PACKAGES_PATH } from "./maintenanceOrders.js";
+import MaintenanceDoor from "./components/MaintenanceDoor.jsx";
 import Loading from "./components/ui/Loading.jsx";
 
 // The authenticated app shell. This module is code-split: App.jsx
@@ -119,10 +131,12 @@ import Loading from "./components/ui/Loading.jsx";
 
 // An earlier address (redirects.js): to the page's new place, with the same
 // ids, query, #hash and navigation state.
-function Moved({ row, workOrders }) {
-  // Where Maintenance opens hangs on what the account has too: that row waits for the answer.
+function Moved({ row }) {
+  // Work orders off, here or in this workspace: Maintenance opens on Packages; with the asset tree alone, on
+  // RCM studies. A row that depends on either waits for the answer.
+  const workOrders = useWorkManagementOn();
   const { has, accessLoaded } = useRoles();
-  const byAccess = movedTarget(row, { cmms: false }) !== row.to;
+  const byAccess = movedTarget(row, { cmms: false }) !== row.to || movedTarget(row, { workOrders: false }) !== row.to;
   const to = movedTarget(row, { workOrders, cmms: !byAccess || has.maintenance });
   const params = useParams();
   const { search, hash, state } = useLocation();
@@ -219,10 +233,11 @@ function Shell() {
   // deployment can't offer them (e.g. an open-source self-hosted instance).
   const config = useAppConfig();
   const { ai, billing, reliability_agent: agentEnabled, maintenance: maintenanceEnabled } = config;
-  const workOrders = workManagementOn(config);
   // Keying the routed content on the workspace remounts every view on switch,
   // so all lists refetch under the new X-Workspace-Id without any per-view code.
   const { workspace } = useWorkspace();
+  // And once a change on the page has gone for approval: it shows what waits.
+  const [round, setRound] = useState(0);
   const { user } = useAuth();
   const { mounts: extensionMounts, loaded: extensionsLoaded } = useExtensions();
   useEffect(() => {
@@ -258,7 +273,7 @@ function Shell() {
           open={phone && menuOpen}
           onClose={closeMenu}
         />
-        <main className="content" id="main-content" tabIndex={-1} key={workspace}>
+        <main className="content" id="main-content" tabIndex={-1} key={`${workspace} ${round}`}>
           <ErrorBoundary>
           <Suspense fallback={<Loading card />}>
           <Routes>
@@ -280,8 +295,8 @@ function Shell() {
                 their maintenance. ("/assets" is where the server keeps the
                 build's files, so the register lives at /asset-register.) */}
             {/* Products (the designs) and Items (every serial-numbered thing). */}
-            {maintenanceEnabled && <Route path="/products" element={<MaintenanceProducts />} />}
-            {maintenanceEnabled && <Route path="/products/:id" element={<ProductDetail />} />}
+            {maintenanceEnabled && <Route path="/products" element={<MaintenanceDoor title="Products"><MaintenanceProducts /></MaintenanceDoor>} />}
+            {maintenanceEnabled && <Route path="/products/:id" element={<MaintenanceDoor title="Product"><ProductDetail /></MaintenanceDoor>} />}
             {maintenanceEnabled && <Route path="/asset-register" element={<MaintenanceAssets />} />}
             {maintenanceEnabled && <Route path="/asset-register/explorer" element={<AssetExplorer />} />}
             {maintenanceEnabled && <Route path="/asset-register/positions/:id" element={<MaintenancePosition />} />}
@@ -289,22 +304,75 @@ function Shell() {
             {maintenanceEnabled && <Route path="/asset-register/failure-reports/:id/print" element={<FailureReportPrint />} />}
             {maintenanceEnabled && <Route path="/asset-register/items/:id" element={<MaintenanceItem />} />}
             {maintenanceEnabled && <Route path="/asset-register/locations/:id" element={<MaintenanceLocation />} />}
-            {maintenanceEnabled && <Route path="/asset-register/parts/:id" element={<MaintenancePart />} />}
+            {maintenanceEnabled && <Route path="/asset-register/parts/:id" element={<MaintenanceDoor title="Part"><MaintenancePart /></MaintenanceDoor>} />}
+            {maintenanceEnabled && <Route path="/asset-register/labels" element={<MaintenanceLabels />} />}
+            {/* What the code on a printed label opens: the asset's own page, in the workspace that has it. */}
+            {maintenanceEnabled && <Route path="/a/:id" element={<ScannedRedirect />} />}
             {maintenanceEnabled && <Route path="/asset-register/points/:id" element={<PointRedirect />} />}
             {maintenanceEnabled && <Route path="/asset-register/channels/:id" element={<ChannelRedirect />} />}
             {/* Maintenance opens on Orders (/maintenance redirects there, redirects.js), then Packages. */}
-            {/* Work management off (workManagement.js): no Orders and no work order's page; their
-                addresses land on Packages (the plan). The work orders are kept, only hidden. */}
+            {/* Work orders off (workManagement.js, or the workspace's own choice): no Orders and no work
+                order's page; their addresses land on Packages (the plan). They're kept, only hidden. */}
             {maintenanceEnabled && (
               <Route path="/maintenance/work-orders"
-                     element={workOrders ? <MaintenanceOrders /> : <Navigate to={PACKAGES_PATH} replace />} />
+                     element={<MaintenanceDoor title="Orders" workOrders><MaintenanceOrders /></MaintenanceDoor>} />
             )}
-            {maintenanceEnabled && <Route path="/maintenance/packages" element={<MaintenancePackages />} />}
-            {maintenanceEnabled && <Route path="/maintenance/field-reports" element={<MaintenanceFieldReports />} />}
-            {maintenanceEnabled && <Route path="/maintenance/packages/:id" element={<MaintenancePackage />} />}
+            {maintenanceEnabled && (
+              <Route path="/maintenance/work-orders/print"
+                     element={<MaintenanceDoor title="Work orders to print" workOrders><JobSheets /></MaintenanceDoor>} />
+            )}
+            {maintenanceEnabled && (
+              <Route path="/maintenance/work-orders/:id/print"
+                     element={<MaintenanceDoor title="Work order" workOrders><JobSheets /></MaintenanceDoor>} />
+            )}
+            {maintenanceEnabled && (
+              <Route path="/maintenance/my-work"
+                     element={<MaintenanceDoor title="My work" workOrders><MyWork /></MaintenanceDoor>} />
+            )}
+            {maintenanceEnabled && (
+              <Route path="/maintenance/calendar"
+                     element={<MaintenanceDoor title="Calendar" workOrders><MaintenanceCalendar /></MaintenanceDoor>} />
+            )}
+            {maintenanceEnabled && (
+              <Route path="/maintenance/packages"
+                     element={<MaintenanceDoor title="Packages"><MaintenancePackages /></MaintenanceDoor>} />
+            )}
+            {maintenanceEnabled && (
+              <Route path="/maintenance/inbox"
+                     element={<MaintenanceDoor title="Requests"><MaintenanceRequests /></MaintenanceDoor>} />
+            )}
+            {maintenanceEnabled && (
+              <Route path="/maintenance/inbox/:id"
+                     element={<MaintenanceDoor title="Request"><MaintenanceRequest /></MaintenanceDoor>} />
+            )}
+            {maintenanceEnabled && (
+              <Route path="/maintenance/packages/:id"
+                     element={<MaintenanceDoor title="Package"><MaintenancePackage /></MaintenanceDoor>} />
+            )}
+            {maintenanceEnabled && (
+              <Route path="/maintenance/approvals"
+                     element={<MaintenanceDoor title="Approvals"><MaintenanceApprovals /></MaintenanceDoor>} />
+            )}
+            {maintenanceEnabled && (
+              <Route path="/maintenance/plans" element={<MaintenanceDoor title="Plans"><MaintenancePlans /></MaintenanceDoor>} />
+            )}
+            {maintenanceEnabled && (
+              <Route path="/maintenance/plans/:id" element={<MaintenanceDoor title="Plan"><MaintenancePlan /></MaintenanceDoor>} />
+            )}
+            {maintenanceEnabled && (
+              <Route path="/maintenance/plans/drafts/:id"
+                     element={<MaintenanceDoor title="Draft"><MaintenancePlanDraft /></MaintenanceDoor>} />
+            )}
+            {maintenanceEnabled && (
+              <Route path="/maintenance/stores" element={<MaintenanceDoor title="Stores"><MaintenanceStores /></MaintenanceDoor>} />
+            )}
             {maintenanceEnabled && (
               <Route path="/maintenance/work-orders/:id"
-                     element={workOrders ? <MaintenanceWorkOrder /> : <Navigate to={PACKAGES_PATH} replace />} />
+                     element={<MaintenanceDoor title="Work order" workOrders><MaintenanceWorkOrder /></MaintenanceDoor>} />
+            )}
+            {maintenanceEnabled && (
+              <Route path="/maintenance/performance"
+                     element={<MaintenanceDoor title="Performance" workOrders><MaintenancePerformance /></MaintenanceDoor>} />
             )}
             {/* RCM studies: standalone worksheets, for every account (with or
                 without Reliafy Maintenance). They share no data with the RCM
@@ -368,7 +436,6 @@ function Shell() {
             <Route path="/requirements" element={<PlannedPage id="requirements" />} />
             <Route path="/failures" element={<PlannedPage id="failures" />} />
             <Route path="/asset-register/fleets" element={<PlannedPage id="fleets" />} />
-            <Route path="/maintenance/inbox" element={<PlannedPage id="inbox" />} />
             <Route path="/libraries" element={<LibrariesHome />} />
             <Route path="/libraries/data" element={<LibraryEntriesPage type="data" />} />
             <Route path="/libraries/models" element={<LibraryEntriesPage type="model" />} />
@@ -399,7 +466,7 @@ function Shell() {
             {/* Where an address lands can hang on the config (work management off: Maintenance opens
                 on Packages), so those rows wait for it. */}
             {MOVED.map((m) => <Route key={m.path} path={m.path} element={
-              !config.loaded && movedTarget(m, { workOrders: false }) !== m.to ? null : <Moved row={m} workOrders={workOrders} />
+              !config.loaded && movedTarget(m, { workOrders: false }) !== m.to ? null : <Moved row={m} />
             } />)}
             {/* API tokens moved into Settings; keep old links working. */}
             <Route path="/tokens" element={<Navigate to="/settings?tab=api" replace />} />
@@ -422,6 +489,7 @@ function Shell() {
         </main>
         {ai && <ChatPanel />}
       </div>
+      <NeedsApproval onChanged={() => setRound((n) => n + 1)} />
     </WalkthroughProvider>
     </RolesProvider>
   );

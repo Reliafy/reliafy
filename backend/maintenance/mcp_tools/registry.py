@@ -12,7 +12,9 @@ import functools
 import inspect
 from typing import Any, Callable
 
-from backend.maintenance import mcp_guide
+import anyio
+
+from backend.maintenance import calendar_tables, job_tables, mcp_guide, people_tables, plan_tables, request_tables, store_tables
 from backend.maintenance.mcp_tables import HEAVY_CALLS, PRO_FIT_CALLS, WORK_MANAGEMENT_ACTIONS
 from backend.mcp_actions import Table, check
 
@@ -20,12 +22,29 @@ TOOL_NAMES: list[str] = []
 # The graph query actions: a narrower audience than the rest (graph_query_allowed).
 GRAPH_TOOL_NAMES: list[str] = []
 #: Actions that answer but aren't in the maintenance tool's listing (its action enum is at its cap, Dec 2026):
-#: guide topic products names them, with their arguments (packages.set_overlap and get.package_strategy: topic plan).
+#: guide topic products names them, with their arguments (packages.set_overlap and accept_limit, get.package_strategy,
+#: get.task_impact and tasks.*: topic plan; workspace.work_orders: topic data; the failure reports' ones: topic failures;
+#: work_orders.* and measurements.meter_replaced: topic run; visits.… and what they read: topics run and plan;
+#: approvals.* and the approval reads: topic approvals).
 GUIDE_ONLY = frozenset({"products.changes", "products.apply", "products.undo", "products.revise",
-                        "products.follow_design", "packages.set_overlap", "get.package_strategy",
+                        "products.follow_design", "packages.set_overlap", "packages.accept_limit",
+                        "get.package_strategy", "get.task_impact", "tasks.settle", "tasks.set_restarts", "tasks.restart",
+                        "work_orders.close_preview", "measurements.meter_replaced", "workspace.work_orders",
+                        "list.webhooks",
+                        # Mappings for sheets from other systems (Dec 2026): guide topic import names them.
+                        "list.import_profiles", "workspace.save_import_profile", "workspace.remove_import_profile",
+                        "visits.defer", "visits.skip", "visits.put_back", "visits.set_notice", "visits.set_non_working",
+                        "visits.set_working_days", "visits.spread", "get.visit", "get.visit_history",
+                        "get.service_return", "get.working_days",
+                        "approvals.send", "approvals.answer", "approvals.withdraw", "get.approval", "list.approvals",
                         # topic failures
                         "failure_reports.give", "failure_reports.add_note", "failure_reports.attach", "failure_reports.detach",
-                        "failure_reports.plan_check"})
+                        "failure_reports.plan_check", "failure_reports.propose_change", "failure_reports.make_change",
+                        "failure_reports.withdraw_change",
+                        # topic run
+                        "work_orders.raise_follow_up", "stops.add", "stops.update", "stops.remove", "get.downtime",
+                        "list.performance", *plan_tables.GUIDE_ONLY, *people_tables.GUIDE_ONLY, *store_tables.GUIDE_ONLY,
+                        *calendar_tables.GUIDE_ONLY, *job_tables.GUIDE_ONLY, *request_tables.GUIDE_ONLY})
 # The one tool's table, as the REST layer and guide(action=...) read it: {"maintenance": (selector, table)}.
 TOOL_TABLES: dict = {}
 # Each area function (maintenance positions.…, ...): (function, selector or None, table or None, read?).
@@ -37,6 +56,8 @@ READ_KEYS: set = set()
 # Each action tool's body (the argument check and the work, without the MCP
 # server's gating, slots and usage log): what maintenance apply runs per operation.
 BODIES: dict = {}
+# {"action": run(ctx, action, args)}: one action as a call to the tool runs it, for approvals.send.
+RUN: dict = {}
 # The server's own tools/list handler and our instructions middleware, to put back in unregister.
 _ORIGINAL: dict = {}
 
@@ -99,10 +120,10 @@ def register() -> None:
     from mcp.types import CallToolResult
     from pydantic import ValidationError
 
-    from backend.maintenance.access import allowed, graph_query_allowed
-    from backend.maintenance.mcp_tools.shared import work_orders_gate
+    from backend.maintenance.access import access_payload
+    from backend.maintenance.mcp_tools import gate as _gate, shared
+    from backend.maintenance.mcp_tools.shared import access_gate, work_orders_gate
     from backend.maintenance.mcp_tools.tools import AREA_FUNCTIONS
-    from backend.maintenance.service import work_management_on
     from backend.mcp_server import (ACTION_SCHEMAS, LISTED_SCHEMAS, UNLISTED, _READ, _WRITE, _listed_description,
                                     _listed_schema, _pointer, _takes, _validation_message, args_tool, mcp)
 
@@ -145,8 +166,9 @@ def register() -> None:
 
     def run_action(ctx, action, args):
         name, selector, verb = entries[action]
+        access_gate(ctx, write=keys[action] not in READ_KEYS)
         if action in WORK_MANAGEMENT_ACTIONS or action.startswith("work_orders."):
-            work_orders_gate()
+            work_orders_gate(ctx)
         try:
             check("action", action, {action: table[action]}, args)
         except ValueError as exc:
@@ -155,13 +177,14 @@ def register() -> None:
             kwargs = metas[name].validate_arguments({**args, selector: verb} if selector else args)
         except ValidationError as exc:
             raise ToolError(_validation_message("action", action, exc, {}) + _pointer("maintenance", action)) from None
-        result = AREAS[name][0](ctx=ctx, **kwargs)
+        result = _gate.call(shared.m_for, ctx, action, args, lambda **more: AREAS[name][0](ctx=ctx, **{**kwargs, **more}))
         if isinstance(result, Image):  # a photo: the image itself, with a line saying what it is
             return CallToolResult(content=[result.to_image_content()], structured_content={
                 "photo_id": kwargs.get("photo_id"), "size": kwargs.get("size"),
                 "note": "The photo is this result's image."})
         return result
 
+    RUN["action"] = run_action
     READ_KEYS.update(reads)
     graph_actions = frozenset(GRAPH_TOOL_NAMES)
     # Answered but not listed (the action enum is at its cap): guide topic products names them.
@@ -170,8 +193,8 @@ def register() -> None:
              "one checked call. Arguments go in args: guide(action='maintenance.<action>') lists them.")
     TOOL_NAMES.append("maintenance")
     args_tool("maintenance", _WRITE, "Reliafy Maintenance", "action", intro, table, run_action,
-              call_key=lambda kwargs: keys.get(kwargs.get("action"), "maintenance"),
-              scope_of=scope_of, tables=TOOL_TABLES)
+              call_key=lambda kwargs: keys.get(_gate.acted(kwargs.get("action"), kwargs.get("args")), "maintenance"),
+              scope_of=scope_of, tables=TOOL_TABLES, hide=GUIDE_ONLY)
     # With work management turned off, its actions aren't listed either (they'd only refuse).
     wo_actions = frozenset(a for a in table if a in WORK_MANAGEMENT_ACTIONS or a.startswith("work_orders."))
     intro_no_wo = intro.replace(" work orders,", "")
@@ -198,10 +221,10 @@ def register() -> None:
 
     async def list_tools(ctx, params):
         result = await entry.handler(ctx, params)
-        user = user_of(ctx)
-        if not allowed(user):
+        may = await anyio.to_thread.run_sync(access_payload, user_of(ctx))
+        if not may["allowed"]:
             return result.model_copy(update={"tools": [t for t in result.tools if t.name not in TOOL_NAMES]})
-        schema, text = listings[(graph_query_allowed(user), work_management_on())]
+        schema, text = listings[(may["graph"], may["work_orders"])]
         tools = [t.model_copy(update={"input_schema": schema, "description": text}) if t.name == "maintenance" else t
                  for t in result.tools]
         return result.model_copy(update={"tools": tools})
@@ -214,12 +237,14 @@ def register() -> None:
     # protocol's equivalent).
     async def instructions(ctx, call_next):
         result = await call_next(ctx)
-        if ctx.method in ("initialize", "server/discover") and isinstance(result, dict) \
-                and allowed(user_of(ctx)):
+        if ctx.method in ("initialize", "server/discover") and isinstance(result, dict):
+            may = await anyio.to_thread.run_sync(access_payload, user_of(ctx))
+            if not may["allowed"]:
+                return result
             section = mcp_guide.INSTRUCTIONS
-            if not work_management_on():
+            if not may["work_orders"]:
                 section = f"{section}{mcp_guide.WORK_MANAGEMENT_OFF_INSTRUCTIONS}"
-            if graph_query_allowed(user_of(ctx)):
+            if may["graph"]:
                 section = f"{section}{mcp_guide.GRAPH_INSTRUCTIONS}"
             base = result.get("instructions") or ""
             result = {**result, "instructions": f"{base}\n{section}" if base else section}
@@ -254,6 +279,7 @@ def unregister() -> None:
     AREAS.clear()
     MODELS.clear()
     BODIES.clear()
+    RUN.clear()
     lowlevel = mcp._lowlevel_server
     if "tools/list" in _ORIGINAL:
         lowlevel._request_handlers["tools/list"] = _ORIGINAL.pop("tools/list")

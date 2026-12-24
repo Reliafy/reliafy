@@ -13,26 +13,35 @@ import Field from "./ui/Field.jsx";
 import { Checkbox, Select as NativeSelect, TextInput } from "./ui/Controls.jsx";
 import Section from "./ui/Section.jsx";
 import { PanelFooter, PanelHead } from "./Panel.jsx";
+import ApprovalLine from "./approvals/ApprovalLine.jsx";
 import Select from "./Select.jsx";
 import { formatDate } from "../dates.js";
 import LoadFailed from "./LoadFailed.jsx";
+import LastWork from "./LastWork.jsx";
+import UsualWork from "./UsualWork.jsx";
 import Loading from "./ui/Loading.jsx";
 import TaskSchedule from "./TaskSchedule.jsx";
+import CountsFrom, { LaterNote } from "./CountsFrom.jsx";
+import VisitActions from "./VisitMoves.jsx";
 import { useRoles } from "../RolesProvider.jsx";
 import CounterCheck from "./CounterCheck.jsx";
 import CounterOffer from "./CounterOffer.jsx";
 import RateBoxes from "./RateBoxes.jsx";
 import { byUse, needsCounter, unitKey } from "../addCounter.js";
 import TaskExtras from "./TaskExtras.jsx";
+import ChecklistField from "./ChecklistField.jsx";
+import { checklistBody, checklistForm, checklistSummary, formProblem } from "../checklistAnswers.js";
 import QuantityInput from "./ui/QuantityInput.jsx";
-import { formFromTask, howOftenProblem, newTaskHow, previewFor, seasonProblem, taskAnchor, taskBody, taskUnitChoices, takesFirstDue, lastDoneChange } from "../howOften.js";
+import { formFromTask, howOftenProblem, newTaskHow, previewFor, seasonProblem, taskAnchor, taskBody, taskUnitChoices, takesAlso, takesFirstDue, lastDoneChange } from "../howOften.js";
+import { countsExample, planOf, planPreview } from "../countsFrom.js";
 import { DateInput } from "./ui/DateTimeInput.jsx";
 import { costFields, figureText, placeholderFor, RESPONSE_KIND, responseKindOf, responseTrigger, usedText } from "../failureCosts.js";
 import { costWords, labourWords, partWords } from "../taskExtras.js";
 import { basisLine } from "../intervalBasis.js";
 import { triggerBody, triggerState, triggerWhy } from "../taskTrigger.js";
 import { taskKey as rcmTaskKey } from "../explorerRcm.js";
-import { useConfirm } from "./ConfirmProvider.jsx";
+import { useTaskChange } from "./TaskChange.jsx";
+import { timingChange } from "../taskImpact.js";
 import { costWhere, fromRcm, fromText, money, SOURCE_WORDS, typedLabour } from "../lsaTab.js";
 import { workedCostLine } from "../taskCosts.js";
 import { taskUnits } from "../maintenanceSubjects.js";
@@ -40,6 +49,10 @@ import { AGE_NOTE, lengthNote, tooLong } from "../maintenanceText.js";
 import { explorerHere } from "../products.js";
 import { workspaceCurrency } from "../money.js";
 import TaskTwins from "./TaskTwins.jsx";
+import TaskRestarts from "./TaskRestarts.jsx";
+import PackageLimits from "./PackageLimits.jsx";
+import { leftOffText } from "../packageLimits.js";
+import { stillToDoText } from "../visitLate.js";
 import NeedsBody, { LabourRows, SparesRows, needsTotals, useNeeds } from "./TaskNeeds.jsx";
 import { every } from "../taskOptimise.js";
 import { restorationBody, restorationForm, restorationProblem, RESTORE_CHOICES } from "../taskRestoration.js";
@@ -47,6 +60,7 @@ import { canSupport, COMBINE_HELP, SOURCE_WORD, SUPPORT_HELP, SUPPORT_SOURCES, i
 import Chip from "./ui/Chip.jsx";
 import { formatBound, formatNumber } from "../format.js";
 import EmptyState from "./ui/EmptyState.jsx";
+import { useViewOnly } from "./MaintenanceDoor.jsx";
 
 // A task on the Explorer's Maintenance tab, in the panel beside the tree (never a dialog):
 // "Add task" (?addtask=<the row>), a task opened from the table (?mtask=<id>), and a failure mode's
@@ -89,12 +103,16 @@ function startFrom(task) {
     // Its reference (a manual's section, a standard): `docRef`, as `reference` is the supporting
     // task's reference interval (taskSupport.js), which would otherwise overwrite it.
     docRef: task?.reference || "",
+    // Its checklist's lines, and what each asks for when the job is done (checklistAnswers.js).
+    checklist: checklistForm(task),
     cost: task?.cost?.typed != null ? String(task.cost.typed) : "",
     visitCost: task?.visit_cost != null ? String(task.visit_cost) : "",
     modes: new Set((task?.failure_modes || []).map((m) => m.id)),
     ...restorationForm(task),
     ...supportForm(task),
     onReplace: task?.on_replace?.set || "",
+    // What the next one counts from: the day it was done, or the plan's dates (countsFrom.js).
+    countsFrom: task?.counts_from?.value || "done",
     // When it was last done (a plan input the next due date and the forecasts count from).
     lastDone: task?.last_done || "",
     // What raises it besides (or instead of) its interval: a reading past a limit, an event logged
@@ -144,6 +162,8 @@ function DueBasis({ task, positionId = null, root = null, onCounter = null, rows
       {n.on && n.at_reading == null && byUse ? `, or sooner if ${["hours", "h"].includes(byUse.counter?.unit || task.unit) ? "the hours get" : "the meter gets"} there first` : ""}
       {!n.on && n.why ? ` (${n.why.charAt(0).toLowerCase()}${n.why.slice(1)})` : ""}.
       {noDuty ? <> <Link to={dutyHref(positionId, root)}>Set a duty</Link>.</> : null}
+      {task.left_off ? ` ${leftOffText(task)}` : null}
+      {stillToDoText(task) ? ` ${stillToDoText(task)}` : null}
     </p>
   );
 }
@@ -152,9 +172,9 @@ function DueBasis({ task, positionId = null, root = null, onCounter = null, rows
 const counterUnits = (pos) => (pos?.measurements || []).filter((p) => p.kind === "counter").map((p) => p.unit);
 
 export default function MaintenanceTask({ row, taskId = null, taskName = "", head = null, headingRef = null, uses = null, onBack, onDone,
-  onOptimise = null, needsOpen = false, section = null, respond = null, dirtyRef = null, onChanged = null, rows = null }) {
+  onChanged = null, onOptimise = null, needsOpen = false, section = null, respond = null, dirtyRef = null, rows = null }) {
   const location = useLocation();
-  const confirm = useConfirm();
+  const change = useTaskChange(); // a new timing, or retiring it, asks about its package and open work orders
   // Reliafy Maintenance's operators (the roles' check): "All dates in a window" is theirs (SUP-SCH-01).
   const operator = !!useRoles()?.has?.maintenance;
   const adding = !taskId;
@@ -231,12 +251,16 @@ export default function MaintenanceTask({ row, taskId = null, taskName = "", hea
   const failProblem = Object.values(f.fail).every(validMoney) ? null : "Enter the failure's figures as numbers, 0 or more.";
   const respProblem = resp && adding ? (!f.respMode ? "Pick the failure mode it answers." : !validMoney(f.hours) ? "Enter the hours, 0 or more." : null)
     : adding && !validMoney(f.hours) ? "Enter the labour hours, 0 or more." : null;
-  const can = ready && !!f.name.trim() && !tooLong(f.name) && !howProblem && validMoney(f.cost) && validMoney(f.visitCost)
+  const viewOnly = useViewOnly();
+  const can = !viewOnly && ready && !formProblem(f.checklist) && !!f.name.trim() && !tooLong(f.name) && !howProblem && validMoney(f.cost) && validMoney(f.visitCost)
     && Object.values(rates).every(validMoney) && !restoreProblem && !supportIssue && !failProblem && !respProblem && !trigProblem;
   const subject = { kind: row.type === "loc" ? "location" : "position", id: row.key, name: row.ref?.name };
   // Why the greyed button is greyed, beside it: the first thing to do, in the field's own words.
-  const why = !ready || can ? null : [!f.name.trim() ? "Type what's done first." : null, howProblem, trigProblem, restoreProblem,
+  const why = viewOnly || !ready || can ? viewOnly : [!f.name.trim() ? "Type what's done first." : null, formProblem(f.checklist) || null, howProblem, trigProblem, restoreProblem,
     supportIssue, failProblem, respProblem].find(Boolean) || (tooLong(f.name) ? "Shorten what's done first." : "Enter the costs as numbers, 0 or more.");
+  // A task on an interval says what its next one counts from; one at shutdowns or raised by an event counts
+  // from the day done, and a pattern has its own dates (plan_dates.py).
+  const countsChoice = !resp && !eventOnly && takesAlso(f.how) && (adding || !!task?.counts_from?.choice);
   const howShown = adding && !tried && !howEdited ? null : howProblem;
 
   // The failure's own figures, when changed (on the failure mode: failure_costs.py).
@@ -254,6 +278,13 @@ export default function MaintenanceTask({ row, taskId = null, taskName = "", hea
   useEffect(() => { if (dirtyRef) dirtyRef.current = changed; }, [dirtyRef, changed]);
   useEffect(() => () => { if (dirtyRef) dirtyRef.current = false; }, [dirtyRef]);
 
+  // Its visit deferred, skipped or put back: the task's own dates read again, what's typed kept.
+  const refreshDue = async () => {
+    onChanged?.();
+    const { task: fresh } = await getTaskLsa(task.id);
+    setLoaded((x) => (x.key === key ? { ...x, task: fresh } : x));
+  };
+
   const send = useSendOnce(async () => {
     for (const [trade, rate] of Object.entries(rates)) if (rate !== "") await setTradeRate(trade, Number(rate));
     if (resp && adding) {
@@ -265,8 +296,7 @@ export default function MaintenanceTask({ row, taskId = null, taskName = "", hea
         spares: f.spare.trim() ? [{ name: f.spare.trim(), qty: Number(f.spareQty) || 1 }] : [],
       });
       if (resp === "failure") await saveFailCost(f.respMode);
-      onDone(`Added ${made?.name || f.name.trim()}.`, made?.id || null);
-      return;
+      return () => onDone(`Added ${made?.name || f.name.trim()}.`, made?.id || null);
     }
     const ids = [...f.modes];
     const how = resp ? {} : taskBody(f.how, taskAnchor(task, workspaceToday(), f.how));
@@ -279,7 +309,9 @@ export default function MaintenanceTask({ row, taskId = null, taskName = "", hea
     if (adding) {
       const made = await createSubjectTask(subject, {
         ...fields, also_interval: how.also_interval || null, rule: how.rule || null, source: f.source, reference: f.docRef,
+        ...(f.checklist.rows.length ? { checklist: checklistBody(f.checklist) } : {}),
         ...(ids.length && subject.kind === "position" ? { failure_mode_ids: ids } : {}),
+        ...(countsChoice && f.countsFrom === "plan" ? { counts_from: "plan" } : {}),
       });
       if (f.cost !== "") await updateMaintenanceTask(made.id, { cost: Number(f.cost) });
       // The labour typed in its Labour boxes: kept as its LSA labour (PLN-HND-01: it used to be dropped).
@@ -293,28 +325,29 @@ export default function MaintenanceTask({ row, taskId = null, taskName = "", hea
       if (Object.keys(sup).length) await updateMaintenanceTask(made.id, sup);
       // By use, on a position nothing counts in its unit: no date until something does, so it's asked now.
       const uncounted = subject.kind === "position" ? needsCounter(made) : null;
-      if (uncounted) {
+      return () => {
+        if (!uncounted) { onDone(`Added ${made.name}.`, made.id); return; }
         opened.current = formText(f); // saved: leaving asks nothing
         setCounterCheck({ taskId: made.id, name: made.name, unit: uncounted });
         onChanged?.();
-        return;
-      }
-      onDone(`Added ${made.name}.`, made.id);
-      return;
+      };
     }
-    await updateMaintenanceTask(task.id, {
+    const edit = {
       ...fields, ...needed, ...(rcm || resp ? {} : { source: f.source, reference: f.docRef }),
       ...(trigChanged ? { trigger: trigNow } : {}),
+      ...(JSON.stringify(f.checklist) !== JSON.stringify(checklistForm(task)) ? { checklist: checklistBody(f.checklist, task) } : {}),
       ...((task.cost?.typed ?? null) !== num(f.cost) ? { cost: num(f.cost) } : {}),
       ...(!task.package && (task.visit_cost ?? null) !== num(f.visitCost) ? { visit_cost: num(f.visitCost) } : {}),
-    });
+    };
+    // What the next one counts from is saved further down, and asked about here with the rest.
+    const counts = countsChoice && f.countsFrom !== task.counts_from.value ? { counts_from: f.countsFrom } : {};
+    await change({ change: timingChange(task.id, { ...edit, ...counts }, task), run: () => updateMaintenanceTask(task.id, edit) });
     if (resp === "failure") await saveFailCost(task.trigger.failure_mode_id);
     // Last done, when changed (PLN-HND-01): the next due date and the forecasts count from it.
     const lastDone = resp ? null : lastDoneChange(task, f.lastDone);
     if (lastDone) await setTaskLastDone(task.id, lastDone);
     if (resp) {
-      onDone(`Saved ${f.name.trim()}.`, task.id);
-      return;
+      return () => onDone(`Saved ${f.name.trim()}.`, task.id);
     }
     // What it leaves the item as, how it's counted, its age at a shutdown: after its kind is saved.
     const extra = restorationBody(task, f);
@@ -330,29 +363,39 @@ export default function MaintenanceTask({ row, taskId = null, taskName = "", hea
     const sup = supportBody(task, supportable ? f : { ...f, supporting: false }, { modes: served, unit: f.unit });
     if (Object.keys(sup).length) await updateMaintenanceTask(task.id, sup);
     if ((f.onReplace || null) !== (task.on_replace?.set || null)) await updateMaintenanceTask(task.id, { on_replace: f.onReplace || null });
+    // After its interval and last done: the plan's dates go on from the date those give it.
+    if (counts.counts_from) await updateMaintenanceTask(task.id, counts);
     // A new interval: the same task on identical positions may be brought in line (offered first).
     if (Number(f.interval) !== Number(task.interval) || f.unit !== task.unit) {
-      setTwinCheck({ taskId: task.id, name: f.name.trim(), interval: Number(f.interval), unit: f.unit });
-      return;
+      return () => setTwinCheck({ taskId: task.id, name: f.name.trim(), interval: Number(f.interval), unit: f.unit });
     }
-    onDone(`Saved ${f.name.trim()}.`, task.id);
+    return () => onDone(`Saved ${f.name.trim()}.`, task.id);
   }, can);
   const [twinCheck, setTwinCheck] = useState(null);
   const [counterCheck, setCounterCheck] = useState(null);
+
+  // The task as it is now, what's typed in the form kept.
+  const freshTask = (failed) => getTaskLsa(task.id)
+    .then((d) => setLoaded((x) => (x.key === key ? { ...x, task: d.task } : x))).catch(() => failed?.());
   // A counter added from the task: its date is read again, and what's typed in the form stays.
-  const counterAdded = async () => {
+  const counterAdded = () => { onChanged?.(); return freshTask(); };
+  // Its package's visits against its own limits, answered here (PackageLimits.jsx).
+  const [limitSaid, setLimitSaid] = useState(null);
+  const limitsSaved = (_pkg, said) => {
+    setLimitSaid(said);
     onChanged?.();
-    const fresh = await getTaskLsa(task.id).catch(() => null);
-    if (fresh) setLoaded((l) => (l.key === key ? { ...l, task: fresh.task } : l));
+    freshTask(() => setAttempt((n) => n + 1));
   };
 
   const retire = async () => {
-    const ok = await confirm({
+    const ask = {
       title: "Retire this task?", body: `“${task.name}” stops falling due and raising work orders. It stays in the history.`,
       confirmLabel: "Retire the task", pendingLabel: "Retiring…", failedWhat: "retire it",
-      run: () => retireMaintenanceTask(task.id, "").then(() => true),
-    });
-    if (ok) onDone(`Retired ${task.name}.`, null);
+    };
+    try {
+      await change({ change: { task_id: task.id, retire: true }, ask, run: () => retireMaintenanceTask(task.id, "") });
+    } catch (e) { if (e.cancelled) return; throw e; }
+    onDone(`Retired ${task.name}.`, null);
   };
 
   // The panel's title: the task's name (as saved), or what's being added; under it, where it's from.
@@ -421,8 +464,25 @@ export default function MaintenanceTask({ row, taskId = null, taskName = "", hea
   // A first due date set (and not done since): the dates start from it.
   const lastDone = f.lastDone || null;
   const firstDue = !lastDone && takesFirstDue(f.how) && f.how.firstDue ? f.how.firstDue : null;
-  const preview = resp ? null : previewFor(f.how, { from: firstDue || lastDone || today, after: !!lastDone && !firstDue,
-    anchor: taskAnchor(task, today, f.how), fixed: !!firstDue, positionId: onPosition ? subject.id : null, count: 3 });
+  // Its interval and dates as saved: the plan's own date still stands (a changed one is worked out here).
+  const asSaved = !!task && !firstDue && Number(f.interval) === Number(task.interval) && f.unit === task.unit && f.lastDone === (task.last_done || "");
+  const plan = planOf(task, asSaved);
+  const onPlan = countsChoice && f.countsFrom === "plan" && !!plan && !firstDue;
+  const preview = resp ? null : previewFor(f.how, onPlan
+    ? { ...planPreview(plan, { today, lastDone }), count: 3 }
+    : { from: firstDue || lastDone || today, after: !!lastDone && !firstDue,
+      anchor: taskAnchor(task, today, f.how), fixed: !!firstDue, positionId: onPosition ? subject.id : null, count: 3 });
+  const lawful = f.source === "statutory" || task?.source === "statutory";
+  const countsField = countsChoice || (task && !resp && takesAlso(f.how) && (task.counts_from?.package || task.counts_from?.why)) ? {
+    value: countsChoice ? f.countsFrom : "", onPlan: (countsChoice ? f.countsFrom : task.counts_from.value) === "plan",
+    node: (
+      <CountsFrom value={countsChoice ? f.countsFrom : task.counts_from.value} disabled={send.busy}
+                  follows={countsChoice ? null : task.counts_from.package} why={countsChoice ? "" : task.counts_from.why}
+                  onChange={(v) => setF((x) => ({ ...x, countsFrom: v }))}
+                  example={countsExample({ value: f.countsFrom, every: f.how.every, unit: f.how.unit, plan, today, law: lawful,
+                    lastDone: asSaved ? "" : f.lastDone, firstDue: firstDue || "" })} />
+    ),
+  } : null;
   const firstMode = rcm ? (task.failure_modes || [])[0] : null;
   const rcmPath = task ? explorerHere(location.pathname, location.search, {
     sel: task.subject?.id, tab: "rcm", ...(firstMode ? { fm: rcmTaskKey(firstMode.id, task.id) } : {}),
@@ -442,7 +502,7 @@ export default function MaintenanceTask({ row, taskId = null, taskName = "", hea
     node: (
       <Field label="When the item is replaced" help={task.on_replace?.restarted_on && (f.onReplace || task.on_replace.default) === "restart"
         ? `Restarted when the item was fitted on ${formatDate(task.on_replace.restarted_on)}.`
-        : `Restart counts again from the new item; keep runs on.${task.on_replace?.why ? ` Default here: ${task.on_replace.why}.` : ""}`}>
+        : `Restart counts again from the new item${task.package ? ", and leaves it off its package's visits that come too soon" : ""}; keep runs on.${task.on_replace?.why ? ` Default here: ${task.on_replace.why}.` : ""}`}>
         <Select value={f.onReplace} onChange={(v) => setF((x) => ({ ...x, onReplace: v }))} options={onReplaceOptions(task)}
                 ariaLabel="When the item is replaced" className="mt-onreplace" />
       </Field>
@@ -462,6 +522,7 @@ export default function MaintenanceTask({ row, taskId = null, taskName = "", hea
           onKeyDown={(e) => { if (e.key === "Enter" && !can && e.target.tagName === "INPUT") setTried(true); }}>
       {top(adding ? addTitle : task.name, sub)}
       <div className="pnl-body"><div className="pnl-sec pnl-sec-bare rw-pbody pk-panel mt-pane">
+        {task && <ApprovalLine about={task.id} />}
         {/* 1. Kind of task: the RCM's own is in the line under the title (edited in RCM only). */}
         {resp ? (
           <Field label="Kind of task">
@@ -493,7 +554,7 @@ export default function MaintenanceTask({ row, taskId = null, taskName = "", hea
           <Section title="How often" className="ruled mt-sec"
                    action={onOptimise ? { label: "Optimise…", quiet: true, onClick: onOptimise, ariaLabel: `Optimise how often to do ${task.name}`, disabled: send.busy } : null}>
             <TaskSchedule value={f.how} onChange={setHow} units={units} shutdowns={onPosition} disabled={send.busy}
-                          problem={howShown} preview={preview} replace={replaceField} fromToday={!!task && !f.lastDone} seasons
+                          problem={howShown} preview={preview} counts={countsField} replace={replaceField} fromToday={!!task && !f.lastDone} seasons
                           allDates={operator}
                           trigger={task ? { task, state: f.trig, set: (trig) => setF((x) => ({ ...x, trig })) } : null} />
             {onPosition && !eventOnly && unitKey(f.how.unit) !== unitKey(task?.unit) && (
@@ -501,18 +562,34 @@ export default function MaintenanceTask({ row, taskId = null, taskName = "", hea
             )}
             {trigProblem && f.trig.mode === "event" && <p className="field-error" role="alert">{trigProblem}</p>}
             {task && !eventOnly && (
-              <Field label="Last done" optional help="The next due date and the forecasts count from it." className="mt-last-done">
+              <Field label="Last done" optional className="mt-last-done"
+                     help={task.restart ? "It was restarted after this, so its dates count from the restart below."
+                       : onPlan ? "The next is the first of the plan's dates after it." : "The next due date and the forecasts count from it."}>
                 <DateInput value={f.lastDone} max={today} disabled={send.busy} aria-label="Last done"
                            onChange={(e) => setF((x) => ({ ...x, lastDone: e.target.value }))} />
               </Field>
             )}
+            {task && <LastWork work={loaded.data?.last_work} className="field-help mt-due-line" />}
             {task && <DueBasis task={task} positionId={task.subject?.kind === "position" ? task.subject.id : null}
                                root={new URLSearchParams(location.search).get("root")} onCounter={counterAdded} rows={rows} />}
+            {countsChoice && task?.counts_from?.later && (f.countsFrom === "plan" || task.counts_from.value === "plan") && (
+              <LaterNote later={task.counts_from.later} chosen={f.countsFrom === "done"} disabled={send.busy}
+                         after={`Next due ${formatDate(task.counts_from.later.if_done)} once saved, counted from the day it was done.`}
+                         onChoose={(instead) => setF((x) => ({ ...x, countsFrom: instead ? "done" : "plan" }))} />
+            )}
+            {task && <VisitActions targetId={task.id} settings stamp={task.next_due} onChanged={refreshDue} />}
+            {task?.package && <PackageLimits own pkg={task.package} tasks={[{ ...task, task_id: task.id }]} onChanged={limitsSaved} />}
+            {limitSaid && <p className="text-muted sm m-0" role="status">{limitSaid}</p>}
             {task && rcm && firstMode && !eventOnly && <RcmBasis modeId={firstMode.id} task={task} to={rcmPath} />}
             {task && <RestsOn taskId={task.id} onOptimise={onOptimise} />}
             {f.outcome === "fixed_interval" && <More summary="How replace at age is counted">{AGE_NOTE}</More>}
           </Section>
         )}
+        {/* What finishing it restarts, and Restart… by hand: each saved on its own, not with Save below. */}
+        {task && !resp && <TaskRestarts task={task} disabled={send.busy} onChanged={() => freshTask()} onRestarted={() => { freshTask(); onDone(`Restarted ${task.name}.`, task.id); }} />}
+        {/* Who usually does it, and how urgent its jobs are: saved on its own too. */}
+        {task && <UsualWork targetId={task.id} stamp={task.package?.id || ""} disabled={send.busy}
+                            wrap={(body) => <Section title="Who does it" className="ruled mt-sec">{body}</Section>} />}
         {supportable && (
           <SupportFields f={f} setF={setF} task={task} problem={supportIssue}
                          modes={rcm ? (task.failure_modes || []) : modes.filter((m) => f.modes.has(m.id))} />
@@ -599,6 +676,10 @@ export default function MaintenanceTask({ row, taskId = null, taskName = "", hea
           // The rest of what it needs (its LSA): tools, consumables, access, method and instructions.
           task && needs.ready ? { key: "needs", title: "Tools and method", summary: needsTotals(loaded.data.task.resources || {}),
             ref: foldRefs.needs, id: "task-needs", body: <NeedsBody data={loaded.data} needs={needs} disabled={send.busy} /> } : null,
+          resp ? null : { key: "checklist", title: "Checklist", summary: checklistSummary(f.checklist), id: "task-checklist", body: (
+            <ChecklistField value={f.checklist} onChange={(checklist) => setF((x) => ({ ...x, checklist }))} folded={false}
+                            points={adding ? { [`${subject.kind}_id`]: subject.id } : { task_id: task.id }} />
+          ) },
           resp === "failure" ? { key: "failure", title: "Cost of the failure itself (besides the repair)", summary: failSum, id: "task-failure-cost", body: (
             <>
               <div className="mt-restore-row">
@@ -622,7 +703,7 @@ export default function MaintenanceTask({ row, taskId = null, taskName = "", hea
       </div></div>
       {/* The shared footer: Save and Cancel; Retire… last, in outline (it asks first). */}
       <PanelFooter className="mt-acts" status={send.busy ? null : why}
-                   danger={!adding && !rcm ? { label: "Retire…", onClick: retire, disabled: send.busy } : null}>
+                   danger={!adding && !rcm ? { label: "Retire…", onClick: retire, disabled: !!viewOnly || send.busy } : null}>
         <button type="submit" disabled={!can || send.busy}>{send.busy ? "Saving…" : adding ? (resp ? "Add" : "Add task") : "Save"}</button>
         <button type="button" className="secondary" onClick={onBack} disabled={send.busy}>Cancel</button>
       </PanelFooter>

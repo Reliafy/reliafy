@@ -7,6 +7,8 @@ const read = (f) => readFileSync(new URL(f, import.meta.url), "utf8");
 
 test("a page opened signed out is where signing in goes back to", () => {
   assert.equal(signInPath({ pathname: "/systems/b" }), "/login?next=%2Fsystems%2Fb");
+  // A printed label's address, scanned by somebody who isn't signed in (labels.js).
+  assert.equal(signInPath({ pathname: "/a/0a1b" }), "/login?next=%2Fa%2F0a1b");
   assert.equal(signInPath({ pathname: "/models/new", search: "?mode=paste", hash: "#x" }), "/login?next=%2Fmodels%2Fnew%3Fmode%3Dpaste%23x");
   const next = new URLSearchParams(signInPath({ pathname: "/models/new", search: "?mode=paste&a=1" }).split("?")[1]).get("next");
   assert.equal(next, "/models/new?mode=paste&a=1");

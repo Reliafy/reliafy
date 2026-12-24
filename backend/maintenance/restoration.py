@@ -273,11 +273,6 @@ class RestorationOps:
             raise _errors.Invalid("That task has been retired.")
         return task
 
-    def _task_modes(self, task_id: str) -> list[dict]:
-        return sorted(({"id": fm["id"], "text": fm.get("text") or ""}
-                       for fm in self.s.out(self.org, task_id, "MITIGATES") if not fm.get("retired")),
-                      key=lambda x: (x["text"], x["id"]))
-
     def set_task_restoration(self, task_id, restoration, failure_mode_id=None) -> dict:
         """What a replace-or-restore (fixed-interval) task leaves the item as: as new, or restored
         partly (Kijima I or II, restoration factor q), with every Nth task a full replacement.

@@ -26,6 +26,7 @@ import {
 } from "../api.js";
 import PageHeader from "../components/ui/PageHeader.jsx";
 import MaintenancePhotos from "../components/MaintenancePhotos.jsx";
+import WorkingDays from "../components/WorkingDays.jsx";
 import { PlusIcon, RowLink, rowOpen } from "../components/LibRows.jsx";
 import { DocumentsCard, Field, LifeTable, Proposals, fmtDate, today as workspaceToday } from "../components/MaintenanceParts.jsx";
 import FormModal from "../components/ui/FormModal.jsx";
@@ -70,6 +71,7 @@ import Loading from "../components/ui/Loading.jsx";
 import { Select, TextInput } from "../components/ui/Controls.jsx";
 import QuantityInput from "../components/ui/QuantityInput.jsx";
 import { workspaceCurrency } from "../money.js";
+import PlaceStore from "../components/PlaceStore.jsx";
 import Panel from "../components/Panel.jsx";
 import Fold from "../components/ui/Fold.jsx";
 import { paramLabel } from "../paramLabels.js";
@@ -77,8 +79,14 @@ import { modelDistId } from "../explorerModelSide.js";
 import { LEVEL_TEXT } from "../levels.js";
 import Callout from "../components/ui/Callout.jsx";
 import Button from "../components/ui/Button.jsx";
+import Chip from "../components/ui/Chip.jsx";
 import EmptyState from "../components/ui/EmptyState.jsx";
+import { orderLateText } from "../maintenanceOrders.js";
 import Section from "../components/ui/Section.jsx";
+import { useViewOnly, ViewOnlyNote } from "../components/MaintenanceDoor.jsx";
+import PhoneAsset from "../components/PhoneAsset.jsx";
+import ReportProblem from "../components/ReportProblem.jsx";
+import { labelsPath } from "../labels.js";
 
 const crumbs = [{ label: "Assets", to: "/asset-register" }];
 
@@ -160,6 +168,7 @@ export function NewLocationModal({ locations, parentId = null, asset = false, de
 }
 
 export function MaintenanceLocation() {
+  const treeOnly = useViewOnly({ tree: true });
   // With the tree and failure reports alone (RolesProvider useCmms): the place, what's inside it, its
   // positions and items; no work, conditions or photos.
   const cmms = useCmms();
@@ -197,13 +206,19 @@ export function MaintenanceLocation() {
         title={loc.name} id={loc.id}
         meta={[loc.description, countsText({ ...loc.counts, open_work_orders: 0 })].filter(Boolean).join(" · ")
           || (loc.path.length ? "Location" : "Asset")}
-        actions={<button className="secondary" onClick={() => setModal("child")}><PlusIcon /> Location inside</button>}
+        actions={(
+          <>
+            <button disabled={!!treeOnly} className="secondary" onClick={() => setModal("child")}><PlusIcon /> Location inside</button>
+            {!loc.design_of && <ReportProblem desktop on={loc} />}
+          </>
+        )}
         primary={canHoldPositions
-          ? <button onClick={() => setModal("position")}><PlusIcon /> Add a position here</button>
-          : <button onClick={() => setModal("rename")}>Rename</button>}
-        menu={(
+          ? <button disabled={!!treeOnly} onClick={() => setModal("position")}><PlusIcon /> Add a position here</button>
+          : <button disabled={!!treeOnly} onClick={() => setModal("rename")}>Rename</button>}
+        menu={treeOnly ? null : (
           <>
             {canHoldPositions && <button className="ovm-item" onClick={() => setModal("rename")}>Rename…</button>}
+            {!loc.design_of && <button className="ovm-item" onClick={() => navigate(labelsPath({ inside: loc.id, only: true }))}>Print a label…</button>}
             <button className="ovm-item danger" onClick={async () => {
               // Gone with the places inside and the positions there: the Assets list shows the toast with Undo.
               const done = await deleteTree({ kind: "location", id: loc.id, name: loc.name });
@@ -212,6 +227,8 @@ export function MaintenanceLocation() {
           </>
         )}
       />
+      <ViewOnlyNote report={!loc.design_of} />
+      {!loc.design_of && <PhoneAsset on={loc} view={loc} onChanged={refresh} />}
       {/* The record as one Panel at page width: its parts as Panel sections (Panel.jsx). */}
       <Panel mode="inline" bare className="maint-record" ariaLabel={`${loc.name}: the place`}>
       {loc.design_of && (
@@ -239,7 +256,7 @@ export function MaintenanceLocation() {
         </Panel.Section>
       )}
       {!loc.design_of && workOrders && <OpenWorkHere loc={loc} />}
-      <LocationPositions loc={loc} onAdd={canHoldPositions ? addPosition : null} />
+      <LocationPositions loc={loc} onAdd={canHoldPositions && !treeOnly ? addPosition : null} />
       {!loc.design_of && <Panel.Section title="Items placed here" headingLevel={2} page>
         {loc.items.length === 0 ? (
           <EmptyState inline>No spares or items away from their positions here. (Fitted items are where their
@@ -259,6 +276,8 @@ export function MaintenanceLocation() {
                  emptyText={"No tasks on this place. Add a round or walkdown, an Ex (hazardous-area) inspection, or a "
                    + (workOrders ? "building or area check: it raises one work order here, and can list every position here to check."
                      : "building or area check, in the plan for this place.")} />}
+      {canHoldPositions && cmms && <PlaceStore loc={loc} />}
+      {canHoldPositions && workOrders && <Panel.Section title="Working days" headingLevel={2} page><WorkingDays locationId={loc.id} /></Panel.Section>}
       {cmms && (loc.work_orders || []).length > 0 && <WorkOrdersCard workOrders={loc.work_orders} />}
       {cmms && <ConditionsCard target={{ id: loc.id, name: loc.name, kind: "Location" }} view={loc} onChanged={refresh} />}
       {cmms && <MaintenancePhotos targetId={loc.id} targetKind="Location" targetName={loc.name} photos={loc.photos} onChanged={refresh} />}
@@ -299,7 +318,8 @@ function OpenWorkHere({ loc }) {
                 <td><RowLink to={`/maintenance/work-orders/${w.id}`}>{w.title}</RowLink></td>
                 <td>{w.subject?.name}{subjectBadge(w.subject) && <> <span className="maint-badge">{subjectBadge(w.subject)}</span></>}
                   {w.location && ![loc.id, w.subject?.id].includes(w.location.id) && <div className="text-muted sm">{w.location.name}</div>}</td>
-                <td className="text-muted sm">{fmtDate(w.due)}</td>
+                <td><span className="text-muted sm maint-nowrap">{fmtDate(w.due)}</span>
+                  {w.overdue && <> <Chip tone="danger">{orderLateText(w, workspaceToday()) || "late"}</Chip></>}</td>
               </tr>
             ))}
           </tbody>
@@ -338,7 +358,7 @@ function LocationPositions({ loc, onAdd = null }) {
                     {r.direct ? "set here" : inheritedText({ inherited: true, inherited_from: r.inherited_from })}
                   </td>
                   <td>{r.item ? <Link to={`/asset-register/items/${r.item.id}`}>{r.item.name}</Link> : <span className="text-muted sm">nothing fitted</span>}</td>
-                  {workOrders && <td>{r.open_work_orders > 0 ? <span className="maint-badge">{r.open_work_orders} open</span> : <span className="text-muted sm">—</span>}</td>}
+                  {workOrders && <td>{r.open_work_orders > 0 ? <span className="maint-badge maint-nowrap">{r.open_work_orders} open</span> : <span className="text-muted sm">—</span>}</td>}
                 </tr>
               ))}
             </tbody>
@@ -493,6 +513,7 @@ export function ClassesPanel({ here = [], scopeName = "", all = false, onAll, op
 
 // `name`: the class's key (what the reads take); `label`: the class as shown.
 function ClassPanel({ name, label = name, unit = "days", onUnit, onChanged }) {
+  const viewOnly = useViewOnly();
   const [c, setC] = useState(null);
   const [costs, setCosts] = useState({ planned_cost: "", failure_cost: "", availability_target: "", downtime_hours: "", downtime_rate: "" });
   const [distribution, setDistribution] = useState("weibull");
@@ -545,7 +566,7 @@ function ClassPanel({ name, label = name, unit = "days", onUnit, onChanged }) {
                  value={costs.availability_target} onChange={(e) => setCosts({ ...costs, availability_target: e.target.value })} /></Field>
         </div>
         <div className="maint-row">
-          <button className="secondary" onClick={save} disabled={busy === "costs"}>{busy === "costs" ? "Saving…" : "Save costs"}</button>
+          <button className="secondary" onClick={save} disabled={!!viewOnly || busy === "costs"}>{busy === "costs" ? "Saving…" : "Save costs"}</button>
           {units.length > 1 && (
             <label className="text-muted" style={{ display: "inline-flex", gap: "0.4rem", alignItems: "center" }}>
               Count lives in
@@ -558,7 +579,7 @@ function ClassPanel({ name, label = name, unit = "days", onUnit, onChanged }) {
             <option value="weibull">Weibull</option><option value="best">Best fit</option>
             <option value="lognormal">Lognormal</option><option value="exponential">Exponential</option>
           </Select>
-          <button onClick={fit} disabled={busy === "fit" || c.failures < 2}>
+          <button onClick={fit} disabled={!!viewOnly || busy === "fit" || c.failures < 2}>
             {busy === "fit" ? "Fitting…" : model ? "Refit the non-repairable model" : "Fit a non-repairable model"}
           </button>
           {c.failures < 2 && <span className="text-muted">Needs at least 2 failures on record ({c.failures} so far).</span>}
@@ -585,6 +606,7 @@ function ClassPanel({ name, label = name, unit = "days", onUnit, onChanged }) {
 // What an item doing this class's job costs to replace: the default for items with
 // no replacement cost of their own (for renewal planning).
 function ReplacementCostCard({ name, label = name, cost, onSaved }) {
+  const viewOnly = useViewOnly();
   const [f, setF] = useState({ amount: cost?.amount ?? "", currency: cost?.currency || "", source: cost?.source || "",
     as_of: cost?.as_of || "" });
   const [busy, setBusy] = useState(false);
@@ -604,7 +626,7 @@ function ReplacementCostCard({ name, label = name, cost, onSaved }) {
         <TextInput placeholder="AUD" aria-label="Currency" maxLength={3} value={f.currency} style={{ width: "5rem" }}
                onChange={(e) => setF({ ...f, currency: e.target.value.toUpperCase() })} />
         <TextInput placeholder="source, e.g. list price" aria-label="Where the cost came from" value={f.source} onChange={(e) => setF({ ...f, source: e.target.value })} />
-        <button className="secondary" onClick={save} disabled={busy}>{busy ? "Saving…" : f.amount === "" ? "Clear" : "Save"}</button>
+        <button className="secondary" onClick={save} disabled={!!viewOnly || busy}>{busy ? "Saving…" : f.amount === "" ? "Clear" : "Save"}</button>
       </div>
     </Panel.Section>
   );
@@ -845,6 +867,7 @@ export function ForecastCard({ name, label = name, show = "all", note = null, re
 // (`design`) it's the tab "Parts": the parts lists, with no stock.
 // `branch`: explorerTabs.js branchOf for the row; `scopeName`: its name.
 export function PartsPanel({ branch, scopeName = "", all = false, onAll, design = false, show = "list", onShow }) {
+  const viewOnly = useViewOnly();
   const [parts, setParts] = useState(null);
   const [locations, setLocations] = useState([]);
   const [modal, setModal] = useState(null);
@@ -873,11 +896,11 @@ export function PartsPanel({ branch, scopeName = "", all = false, onAll, design 
         <Switch className="td-tab-check" checked={all} onChange={(v) => onAll?.(v)} label="Show all parts" ariaLabel="Show all parts" />
       </SectionToolbar>
       <div className="maint-row td-tab-actions">
-        <button className="secondary sm" onClick={() => setModal("bom")}>Import a BOM</button>
-        <button className="secondary sm" onClick={() => setModal("levels")}>Indenture levels</button>
+        <button disabled={!!viewOnly} className="secondary sm" onClick={() => setModal("bom")}>Import a BOM</button>
+        <button disabled={!!viewOnly} className="secondary sm" onClick={() => setModal("levels")}>Indenture levels</button>
         {usesKinds && <KindFilters classes={kinds.classes} makers={kinds.makers} value={filter} onChange={setFilter} />}
         <span className="grow" />
-        <button className="sm" onClick={() => setModal("new")}><PlusIcon /> New part</button>
+        <button disabled={!!viewOnly} className="sm" onClick={() => setModal("new")}><PlusIcon /> New part</button>
       </div>
       {error && <LoadFailed what="Couldn't load the parts." error={error} />}
       {!design && all && parts?.length > 0 && !filtered && <SparesCoverCard parts={parts} />}
@@ -921,8 +944,8 @@ export function PartsPanel({ branch, scopeName = "", all = false, onAll, design 
                       <td className="text-muted sm">{pt.months_of_cover != null ? `${pt.months_of_cover} months` : "—"}</td>
                     </>
                   )}
-                  <td>{!design && <button className="secondary sm" onClick={() => setModal({ stock: pt })}>Stock</button>}
-                    {usesKinds && <> <button className="secondary sm" onClick={() => setModal({ kind: pt })}>What it is</button></>}</td>
+                  <td>{!design && <button disabled={!!viewOnly} className="secondary sm" onClick={() => setModal({ stock: pt })}>Stock</button>}
+                    {usesKinds && <> <button disabled={!!viewOnly} className="secondary sm" onClick={() => setModal({ kind: pt })}>What it is</button></>}</td>
                 </tr>
               ))}
             </tbody>
@@ -1010,11 +1033,12 @@ function SparesCoverCard({ parts }) {
 
 // A part's stock at a location: receive or issue, or record a count (what was on the shelf on the
 // day it was counted: anything booked after that day still stands), and its reorder point.
-export function StockModal({ part, locations: given, onClose, onDone }) {
+// `at`: the store to start on (left out: the first it's in).
+export function StockModal({ part, locations: given, at = null, onClose, onDone }) {
   const [made, setMade] = useState([]); // a store added from here, before the list is read again
   const [adding, setAdding] = useState(false); // the New location form, in this one's place
   const locations = [...given, ...made];
-  const [loc, setLoc] = useState(part.stock[0]?.location.id || "");
+  const [loc, setLoc] = useState(at || part.stock[0]?.location.id || "");
   const [mode, setMode] = useState("move");
   const [qty, setQty] = useState("");
   const [on, setOn] = useState("");

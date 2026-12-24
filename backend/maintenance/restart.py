@@ -6,7 +6,8 @@ Each task has one setting, ``on_replace``:
 * **restart**: a new item fitted at the task's position, or at a position above it, restarts the
   schedule from the day it was fitted. The default for a task on its own (by the item's hours or age).
 * **keep**: the schedule runs on regardless. The default for a calendar-rule task (the first
-  Tuesday) and for a task done in a package (the package's visits set its dates).
+  Tuesday), for one that counts from the plan's dates (plan_dates.py) and for a task done in a package
+  (the package's visits set its dates).
 
 Where it matters:
 
@@ -27,6 +28,10 @@ New events (older logs replay unchanged; no projection changes shape):
   fitted, for each task there it renews (item.fitted counts them from the fitting, as it always has),
   so a keep task can count from its last real doing. A fitting logged before this event existed falls
   back to the task's latest closed work order.
+
+A task in a work package set to restart is restarted by its own event as the item is fitted, and
+its package then leaves it off the visits that come too soon (restart_links.py, restart_visits.py,
+Dec 2026).
 
 The projectors read only the payload and write through the store.
 """
@@ -67,9 +72,11 @@ class RestartOps:
     def task_on_replace(self, task: dict) -> dict:
         """{value (in force), set (as typed, or None), default, words, why}."""
         packaged = task["id"] in self._package_index()
-        default = "keep" if task.get("rule") or packaged else "restart"
+        planned = task.get("counts_from") == "plan"
+        default = "keep" if task.get("rule") or packaged or planned else "restart"
         why = ("in a package: its visits set the dates" if packaged else
                "a calendar pattern: it keeps its dates" if task.get("rule") else
+               "it counts from the plan's dates, and keeps them" if planned else
                "a task on its own: it counts from the item fitted")
         value = task.get("on_replace") or default
         return {"value": value, "set": task.get("on_replace"), "default": default, "words": WORDS[value],
@@ -105,7 +112,7 @@ class RestartOps:
         days = []
         for pid in self._ancestor_ids(subject["id"]):
             fit = self.current_fitment(pid)
-            if fit and fit.get("from") and str(fit["from"])[:10] >= (task.get("start") or ""):
+            if fit and fit.get("from") and not fit.get("past_work") and str(fit["from"])[:10] >= (task.get("start") or ""):
                 days.append(str(fit["from"])[:10])
         if self._replaces_by_age(task):
             # Never done: a scheduled replacement counts from when the item here now was fitted, even
@@ -137,11 +144,12 @@ class RestartOps:
                                                 "last_done_reading": task.get("last_done_reading")})
 
     def _renewed_by_fit(self, task: dict) -> bool:
-        """Its last done is a fitting at its own position (item.fitted renews them), not a real doing."""
+        """Its last done is a fitting at its own position (item.fitted renews them), not a real doing: no work
+        order did it that day (one that fits the new item and does its tasks does both)."""
         from backend.maintenance import service as sv
 
         done = task.get("last_done")
-        if not done:
+        if not done or self._done_on_a_job(task, done):
             return False
         if (task.get("done_before_fit") or {}).get("fit_on") == done:
             return True
@@ -149,6 +157,12 @@ class RestartOps:
         if subject is None or subject.get("label") != "Position":
             return False
         return any(str(f.get("from"))[:10] == done for f in self._fitments_at(subject["id"]) if not f.get("voided"))
+
+    def _done_on_a_job(self, task: dict, day: str) -> bool:
+        """Whether a work order that did it was closed on ``day``, one raised for it or for other work."""
+        return any(x.get("on") == day for x in task.get("credits") or []) or any(
+            w.get("label") == "WorkOrder" and w.get("status") == "closed" and w.get("closed") == day
+            for w in self.s.inn(self.org, task["id"], "FOR"))
 
     def _last_real_doing(self, task: dict) -> tuple[str | None, float | None]:
         """When it was last really done, before the fitting that renewed it: from task.done_before_fit,
@@ -161,8 +175,25 @@ class RestartOps:
                   and w["closed"] <= task["last_done"]]
         return (max(closed) if closed else None), None
 
+    def last_doing(self, task: dict) -> dict:
+        """``{last_done, last_done_reading}`` as shown: the day and the reading it was last done at. A new item
+        fitted isn't a doing of a task that keeps its schedule, so there it's the doing before the fitting (one
+        that restarts counts from the fitting, and says so)."""
+        if task.get("last_done") and self.task_on_replace(task)["value"] == "keep" and self._renewed_by_fit(task):
+            done, reading = self._last_real_doing(task)
+            return {"last_done": done, "last_done_reading": reading}
+        return {k: task.get(k) for k in ("last_done", "last_done_reading")}
+
     def restarted(self, task: dict) -> dict:
-        """The task as its schedule counts it: a restart task with an item fitted since it was last done
+        """The task as its schedule counts it: as its doings and fittings have it (``_counted``), or from a
+        later restart by a job or by hand (restart_links.py), with the visits skipped or put off since
+        (visit_moves.py), and on the plan's dates when it counts from those (plan_dates.py)."""
+        if "plan_from" in task:
+            return task  # counted already
+        return self.on_plan(task, self.with_visits(task, self._from_restart(task, self._counted(task))))
+
+    def _counted(self, task: dict) -> dict:
+        """The task as its doings and fittings count it: a restart task with an item fitted since it was last done
         (here or above) counts from the fitting (its last done reading then read from the counter at that
         day); a keep task renewed by a fitting counts from its last real doing."""
         if self.task_on_replace(task)["value"] == "keep":

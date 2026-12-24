@@ -20,7 +20,7 @@ The one template for a section's landing page and its children's list pages (Mod
 - `SectionEmpty`: `title`, `body`, `action`, `help`.
 
 - `SectionToolbar` (`components/SectionToolbar.jsx`, re-exported from `SectionPage.jsx`): `count`, `start` (things that sit right after the count: tag chips, a List / Structure switch), `children` (the filters, at the right before the search), `search` (`{ value, onChange, placeholder, label? }`), `className` (layout only). `countText(shown, total, [one, many])` writes the usual count.
-- `ListFilter`: `label` (its accessible name, "Type", "Status"), `value`, `onChange`, `options` (`[{ value, label }]`, the "show everything" choice first with value `""`).
+- `ListFilter`: `label` (its accessible name, "Type", "Status"), `value`, `onChange`, `options` (`[{ value, label }]`, the "show everything" choice first with value `""`); `searchable` as `Select`'s, for a long list to find one in (every asset and place).
 
 ## The bar: `SectionToolbar`
 
@@ -36,7 +36,7 @@ A list filters by type, kind or status with **one drop-down**, `ListFilter` (a `
 
 ## The table
 
-- **The row's name** is the first cell: `RowLink` (it is the `lib-name`), its chips beside it, any quiet line under it (`text-muted sm`); a name that opens in place (a field report, a position class's forecast) is a button, `link quiet lib-name` (see `Link.md`). Either way it is in the text colour at weight 500, the accent and an underline only on hover or focus (`table.css`): never link blue, never grey.
+- **The row's name** is the first cell: `RowLink` (it is the `lib-name`), its chips beside it, any quiet line under it (`text-muted sm`); a name that opens in place (a position class's forecast) is a button, `link quiet lib-name` (see `Link.md`). Either way it is in the text colour at weight 500, the accent and an underline only on hover or focus (`table.css`): never link blue, never grey.
 - **Status in a table is a `Chip`**, never grey text ("Active", "Paused", "New", "3 supported"; see `Chip.md`). The tone means something (warning for a caveat, danger for late), neutral otherwise.
 - **The last cell is the row's ⋯** (`RowActions`).
 - Columns that can go on a phone are `lib-opt`. A list under 720px of its own width (a container query on `list-rows`: a 768px window, the menu folded) leaves them out too, so the name, the key figures and the ⋯ stay on screen. A row's compare box (a `Checkbox` picking rows) is the first cell, `td.lib-pick`. Group rows (`tr.lib-group`: Yours, Samples, Late, a package's tasks) head the rows under them.

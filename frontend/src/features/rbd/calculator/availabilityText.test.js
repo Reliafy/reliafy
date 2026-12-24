@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { averagedOver, chanceText, chanceTitle, costBasis, downPerYear, runningCost, firstFailureStartsText, headlineMethod, noDowntimeText, routeLine, simulatedWindow, startChanceText, weakestLink, crewsTaken, crewWork, windowDownUp, windowWords, downInWindow, simulatedAnswer, downText, plainWhy, setBlocksText } from "./availabilityText.js";
+import { averagedOver, blocksAfter, chanceText, chanceTitle, costBasis, downPerYear, runningCost, firstFailureStartsText, headlineMethod, noDowntimeText, routeLine, simulatedWindow, startChanceText, weakestLink, crewsTaken, crewWork, windowDownUp, windowWords, downInWindow, simulatedAnswer, downText, plainWhy, setBlocksText } from "./availabilityText.js";
 
 test("down per year comes from the long-run availability, not a short window (#1139)", () => {
   // ANA-CVR-08: a from-now week at 99.8676% read "≈ 11.6 h down per year"; the long run is
@@ -157,6 +157,16 @@ test("a proof-tested diagram's long run is said to be averaged over the test cyc
   assert.match(plainWhy(reason, "calendar"), /at each moment of the replacement calendar, then averaged over it, with/);
   assert.equal(averagedOver({ long_run_method: { route: "exact" }, safety: { proof_tested_blocks: 0 } }), null);
   assert.match(plainWhy(reason, null), /^The diagram worked out from each block's long-run availability, with/);
+});
+
+test("the blocks a reason is about follow it only when it doesn't name them", () => {
+  assert.equal(blocksAfter("Saw A and Saw B wait for a crew.", ["Saw A", "Saw B"]), "");
+  assert.equal(blocksAfter("Some blocks wait for a crew.", ["Saw A", "Saw B"]), " (Saw A, Saw B)");
+  assert.equal(blocksAfter("Saw A waits for a crew.", ["Saw A", "Saw B"]), " (Saw A, Saw B)"); // one is missing: all of them
+  assert.equal(blocksAfter("Pump 12 waits.", ["Pump 1"]), " (Pump 1)"); // not the start of another's name
+  assert.equal(blocksAfter("P-101 (A) waits.", ["P-101 (A)"]), "");
+  assert.equal(blocksAfter("Exact.", []), "");
+  assert.equal(blocksAfter(undefined, undefined), "");
 });
 
 test("units drawn one by one, all alike, aren't told apart by name", () => {

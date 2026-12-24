@@ -97,7 +97,9 @@ test("a feature is found by the words people use for it", () => {
   assert.equal(top("spares to hold").path, "/forecasts/spares");
   assert.equal(top("spares").tier, 0);
   // The page that opens as it is, before the Explorer's Spares tab, which needs an item class picked first.
-  for (const q of ["spares", "stock", "inventory"]) assert.equal(top(q).id, "/forecasts/spares", q);
+  assert.equal(top("spares").id, "/forecasts/spares");
+  // What's on the shelf is the Stores page's; how much to hold comes next.
+  for (const q of ["stock", "inventory"]) assert.deepEqual(searchFeatures(features, q).results.slice(0, 2).map((r) => r.id), ["/maintenance/stores", "/forecasts/spares"], q);
   assert.deepEqual(searchFeatures(features, "spares").results.slice(0, 3).map((r) => r.id), ["/forecasts/spares", "/forecasts", "tab:spares"]);
   // An airline's words for repeat failures, and a check's findings.
   for (const q of ["removal rate", "unscheduled removals", "MTBUR", "mean time between unscheduled removals"]) assert.equal(top(q).path, "/models/recurrent", q);
@@ -273,13 +275,14 @@ test("a support-data standard finds what can be taken out, and says it isn't tha
   assert.ok(!searchFeatures(featureList({ live: liveEntries({}), has: {} }), "S3000L").results.length);
 });
 
-test("stock and lead times lead to the Spares forecast and a product's parts, never first to a tab that needs classes", () => {
+test("stock and lead times lead to the stores, the Spares forecast and a product's parts, never first to a tab that needs classes", () => {
   const list = featureList({ live: liveEntries(ALL), has: ALL });
   const paths = (q) => searchFeatures(list, q).results.map((r) => r.path);
-  for (const q of ["stock", "lead time"]) assert.deepEqual(paths(q).slice(0, 2).sort(), ["/forecasts/spares", "/products"], q);
+  assert.deepEqual(paths("stock").slice(0, 3), ["/maintenance/stores", "/forecasts/spares", "/products"]);
+  assert.deepEqual(paths("lead time").slice(0, 2).sort(), ["/forecasts/spares", "/products"]);
   for (const q of ["stocking", "reorder level", "reorder point", "service level"]) assert.equal(paths(q)[0], "/forecasts/spares", q);
   assert.equal(paths("stocking settings")[0], "/products");
-  assert.deepEqual(paths("inventory").slice(0, 2), ["/forecasts/spares", "/products"]);
+  assert.deepEqual(paths("inventory").slice(0, 3), ["/maintenance/stores", "/forecasts/spares", "/products"]);
   // It says where they are, not only "Products": the way there is the part's own name in this box.
   assert.match(contextLine(searchFeatures(list, "parts and stock").results[0]), /search its part number or name here/);
 });

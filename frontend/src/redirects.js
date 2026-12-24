@@ -17,6 +17,7 @@
 //
 import { EXPLORER_PARTS_CLASSES_TABS } from "./explorerTabs.js";
 import { ORDERS_PATH, PACKAGES_PATH } from "./maintenanceOrders.js";
+import { REQUESTS_PATH } from "./maintenanceRequests.js";
 
 // A `:name` in `to` takes the value of the same `:name` in `path`.
 //
@@ -129,6 +130,8 @@ export const MOVED = [
   { path: "/maintenance/classes/:name", to: tabAt("tab=classes&scope=all&class=:name") },
   { path: "/maintenance/parts", to: tabAt("tab=parts&scope=all") },
   { path: "/maintenance/parts/:id", to: "/asset-register/parts/:id" },
+  // What people send from the field is in Requests, with the problems reported in the browser.
+  { path: "/maintenance/field-reports", to: REQUESTS_PATH },
   // Design › Systems opens on its RBDs, the list of diagrams, at their own address.
   { path: "/systems", to: "/systems/rbds" },
   // Assets › Positions and Locations → one page, Assets › Explorer, arranged

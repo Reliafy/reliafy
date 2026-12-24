@@ -1,6 +1,7 @@
-"""``workspace.<action>`` (settings and the history import) and ``apply`` (many changes in one
-checked call).
+"""``workspace.<action>`` (settings, importing another system's records and the mappings kept for
+it) and ``apply`` (many changes in one checked call).
 """
+import json
 from typing import Annotated, Any, Literal
 
 from mcp.server.mcpserver import Context
@@ -10,8 +11,10 @@ from pydantic import Field
 from backend.auth import upsert_user
 from backend.maintenance import apply as apply_mod
 from backend.maintenance import importer
+from backend.maintenance.approvals import gate
 from backend.maintenance.mcp_helpers import _d, _tree_row
 from backend.maintenance.mcp_tables import TABLES, WORKSPACE
+from backend.maintenance.mcp_tools import gate as _gate
 from backend.maintenance.mcp_tools.registry import BODIES, MODELS
 from backend.maintenance.mcp_tools.shared import m_for, run
 from backend.maintenance.service import Maintenance
@@ -24,6 +27,8 @@ from backend.services import time_zones
 def maintenance_workspace(action: _choice(WORKSPACE), ctx: Context,
                           time_zone: Annotated[str | None, Field(description=(
                               "An IANA name such as 'Australia/Brisbane'; '' clears it (UTC)."))] = None,
+                          work_orders: Annotated[bool | None, Field(description=(
+                              "Whether the workspace uses work orders."))] = None,
                           rows: Annotated[list[dict[str, str]] | None, Field(description=(
                               "import_history: one row per item per position: {position: 'House > Pool > "
                               "Pump', class?, item?, serial?, manufacturer?, model?, part number?, fitted?: "
@@ -31,11 +36,33 @@ def maintenance_workspace(action: _choice(WORKSPACE), ctx: Context,
                               "matched loosely. With sheet 'tree': list.tree's hierarchy rows, keyed by its "
                               "field names or the sheet's headings (Path, Name, Tag, Fitted item...)."))] = None,
                           dry_run: bool | None = None,
-                          sheet: Annotated[Literal["history", "tree", "failure_reports"] | None, Field(description=(
-                              "import_history: history (default), tree (the asset tree) or failure_reports (past "
-                              "reports, one a row; columns: maintenance guide topic failures)."))] = None,
+                          sheet: Annotated[Literal["history", "work_orders", "parts", "plan", "tree", "failure_reports"]
+                                           | None, Field(description=(
+                              "What the sheet holds. import_history and save_import_profile: history (default), "
+                              "work_orders (closed ones), parts (and stock) or plan (tasks and how often); fields: "
+                              "list.import_profiles. import_history also: tree (the asset tree) or failure_reports "
+                              "(past reports, one a row; columns: maintenance guide topic failures)."))] = None,
+                          upload_id: Annotated[str | None, Field(description=(
+                              "import_history, instead of rows: a CSV or .xlsx file sent with change upload_create "
+                              "(purpose dataset); not for tree or failure_reports. At most 5000 rows."))] = None,
+                          profile: Annotated[str | dict[str, Any] | None, Field(description=(
+                              "import_history: how the sheet is read. A saved mapping's name, or {columns: {field: "
+                              "the sheet's heading}, values: {field: {code: meaning}}, date_format: day_first | "
+                              "month_first | year_first | auto}. The fields: list.import_profiles."))] = None,
+                          name: Annotated[str | None, Field(description="The saved mapping's name.")] = None,
+                          columns: Annotated[dict[str, str] | None, Field(description=(
+                              "{field: the sheet's heading}, e.g. {position: 'Functional Loc.', fitted: 'Start-up "
+                              "date'}; '' leaves a field unread."))] = None,
+                          values: Annotated[dict[str, dict[str, str]] | None, Field(description=(
+                              "What codes mean: {failed: {B01: 'yes', PM02: 'no', '*': 'no'}}; '*' is every other "
+                              "code."))] = None,
+                          date_format: Annotated[str | None, Field(description=(
+                              "day_first, month_first, year_first, auto, or a pattern like DD/MM/YYYY."))] = None,
                           ) -> dict[str, Any]:
-    """The maintenance workspace as a whole: its time zone, and bringing an existing history or tree in."""
+    """The maintenance workspace as a whole: its time zone, whether it uses work orders, and bringing another
+    system's records in."""
+    if action == "work_orders":
+        return run(m_for(ctx).set_work_orders, work_orders)
     if action == "time_zone":
         user = _caller(ctx)
         m_for(ctx)  # Maintenance is on for this account
@@ -48,6 +75,15 @@ def maintenance_workspace(action: _choice(WORKSPACE), ctx: Context,
             return {"time_zone": time_zones.set_personal(db, user["uid"], time_zone)}
         except time_zones.BadTimeZone as err:
             raise ToolError(str(err)) from None
+    if action == "save_import_profile":
+        return run(m_for(ctx).save_import_profile, name, _d(sheet, "history"), columns, values, date_format)
+    if action == "remove_import_profile":
+        return run(m_for(ctx).remove_import_profile, name)
+    if (rows is None) == (upload_id is None):
+        raise ToolError("Give rows (the sheet's rows) or upload_id (a file sent with change upload_create), one of "
+                        "them.")
+    if sheet in ("tree", "failure_reports") and rows is None:
+        raise ToolError(f"The {sheet} sheet is given as rows.")
     if sheet == "tree":
         from backend.maintenance import hierarchy
 
@@ -61,10 +97,51 @@ def maintenance_workspace(action: _choice(WORKSPACE), ctx: Context,
 
         return run(report_import.run, m_for(ctx), [{str(k): str(v) for k, v in r.items()} for r in rows or []],
                    _d(dry_run, True), report_by(None, _caller(ctx)))
-    if len(rows) > importer.MAX_ROWS:
-        raise ToolError(f"At most {importer.MAX_ROWS} rows at a time.")
-    return run(importer.run, m_for(ctx), [{str(k): str(v) for k, v in r.items()} for r in rows],
-               _d(dry_run, True))
+    m = m_for(ctx)
+    if upload_id is not None:
+        from backend.mcp.actions.uploads import _untrusted_file
+        from backend.services import uploads
+
+        doc, data = _sent_file(ctx, upload_id)
+        with _untrusted_file(_caller(ctx)["uid"]):
+            given = run(importer.rows_from_file, data, doc["filename"])
+    else:
+        if len(rows) > importer.MAX_ROWS:
+            raise ToolError(f"At most {importer.MAX_ROWS} rows at a time.")
+        given = [{str(k): str(v) for k, v in r.items()} for r in rows]
+    out = run(importer.run, m, given, _d(dry_run, True), profile, _d(sheet, "history"))
+    if upload_id is not None and not out["dry_run"]:
+        m.afterwards(lambda _: uploads.delete(_db(), upload_id))
+    return out
+
+
+def _sent_file(ctx, upload_id: str) -> tuple[dict, bytes]:
+    from backend.services import uploads
+
+    try:
+        return uploads.read(_db(), upload_id, _caller(ctx)["uid"])
+    except uploads.UploadError as err:
+        raise ToolError(str(err)) from None
+
+
+def _import_kept(ctx, m, args: dict) -> dict:
+    """An import that waits for approval (mcp_tools/gate.py): an upload doesn't last, so its file is kept, as the
+    app's own import is; and a saved mapping is written out, as it can be changed meanwhile."""
+    from backend.maintenance.approvals.files import packed
+    from backend.maintenance.imports.profiles import with_its_mapping
+
+    kind = args.get("sheet") or "history"
+    if not args.get("upload_id"):
+        mapping = m.mapping_in_full(args.get("profile"), kind)
+        return _gate.kept("workspace.import_history", {**args, **({"profile": mapping} if mapping else {})})
+    doc, data = _sent_file(ctx, args["upload_id"])
+    profile = args.get("profile") or ""
+    return {"do": "app.import_sheet", "args": with_its_mapping(m, {
+        "file": packed(doc["filename"], data), "dry_run": False, "kind": kind,
+        "profile": profile if isinstance(profile, str) else json.dumps(profile)})}
+
+
+_gate.KEPT_AS["workspace.import_history"] = _import_kept
 
 
 def maintenance_apply(
@@ -96,6 +173,7 @@ def maintenance_apply(
     maintenance guide topic apply."""
     from pydantic import ValidationError
 
+    from backend.maintenance.plan_drafts import Trial
     from backend.maintenance.store import scratch_copy
     from backend.mcp_server import _validation_message
 
@@ -124,6 +202,7 @@ def maintenance_apply(
 
     # The dry pass, on a copy: a failure anywhere refuses the whole batch.
     copy = Maintenance(scratch_copy(m.s, m.org), m.org, m.actor, time_zone=m.time_zone)
+    copy.people = m.people and m.people.for_a_copy()
     rehearsal = apply_mod.run_pass(ops, call, copy, "stop", dry=True)
     if dry or rehearsal["failed"]:
         out = apply_mod.summarise(ops, rehearsal, True, copy.s.event_count(m.org))
@@ -133,10 +212,19 @@ def maintenance_apply(
         elif dry_run is None:
             out["detail"] = ("A dry run (the batch deletes, or has over 25 operations): show the user what "
                              "would change, then run it again with dry_run false.")
+        held = None if rehearsal["failed"] else gate.foresee(m, Trial(m, copy, ops, rehearsal), operations)
+        if held:
+            out["needs_approval"] = held
         return out
-    before = m.s.event_count(m.org)
-    real = apply_mod.run_pass(ops, call, m, "stop" if stop else "continue", dry=False)
-    out = apply_mod.summarise(ops, real, False, m.s.event_count(m.org) - before)
+
+    def write(approval):
+        before = m.s.event_count(m.org)
+        real = apply_mod.run_pass(ops, call, m, "stop" if stop else "continue", dry=gate.rehearsing(m))
+        return real, m.s.event_count(m.org) - before
+
+    # Written, unless a rule holds what the dry pass did (approvals/gate.py).
+    real, events = gate.decide(m, Trial(m, copy, ops, rehearsal), operations, write)()
+    out = apply_mod.summarise(ops, real, False, events)
     if real["failed"] and stop:
         out["detail"] = (f"Stopped at {real['failed']['error']} The operations before it were applied (undo "
                          "lists their reverse); the rest were skipped.")

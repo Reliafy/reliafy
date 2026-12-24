@@ -1,6 +1,6 @@
 // The Explorer's row menu on the Summary tab (right-click a row, its ⋯
 // button, or Shift+F10): changing the tree itself. New position (or location)
-// inside, Report a problem… (a position: a report sits at a position),
+// inside, New failure report… (a position: a report sits at a position),
 // Add a backup… (a position: copies beside it and the redundancy set they make with it),
 // Rename, Move to…, Export this branch… (to Excel) and Delete…, beside Focus › and Pin this branch. The RCM
 // tab's rows keep their own menu (explorerRcm.js rowActions).
@@ -9,7 +9,7 @@
 // (Derryn, 10 Nov 2026: "The relevant 'add' should be the top item"): New
 // position inside is first on the Summary tab only. Elsewhere the tab's adds
 // come first, then a line, then these items (addsFirst, tabMenu): Failure
-// reports puts Report a problem… first; the LSA tab Package the tasks here…
+// reports puts New failure report… first; the LSA tab Package the tasks here…
 // (lsaLead: the drafts open in the panel beside the tree); Measurements its
 // five adds (explorerMeasurements.js measAddActions); RCM, FME(C)A, Modelling
 // and Missions build their own menus (explorerRcm.js, explorerFmea.js,
@@ -48,6 +48,8 @@ const DELETE = { id: "tree-delete", label: "Delete…", danger: true };
 export const POS_HERE = { id: "pos-here", label: "New position here" };
 export const BACKUP = { id: "tree-backup", label: "Add a backup…" };
 export const TREE_EXPORT = { id: "tree-export", label: "Export this branch…" };
+// QR labels for it and everything inside it, ticked to start with (MaintenanceLabels.jsx).
+export const TREE_LABELS = { id: "tree-labels", label: "Print labels…" };
 export function summaryActions(r, { mode, viewOnly = null } = {}) {
   if (!r) return [];
   const out = [];
@@ -55,7 +57,7 @@ export function summaryActions(r, { mode, viewOnly = null } = {}) {
     out.push(write({ id: "tree-new", label: "New position inside" }, viewOnly));
     // Copies beside it that back it up, saved as a redundancy set with it (BackupPane.jsx).
     out.push(write(BACKUP, viewOnly || (r.ref.carried_by ? "It sits on an item: add the backup on the item's product." : null)));
-    out.push(write({ id: "report-new", label: "Report a problem…", add: true }, viewOnly));
+    out.push(write({ id: "report-new", label: "New failure report…", add: true }, viewOnly));
     // Something that happened there (a storm, a lightning strike): tasks triggered by it raise their work.
     out.push(write({ id: "event-log", label: "Log an event…" }, viewOnly));
     // What's fitted (#989): Replace… (a renewal) where an item is fitted, else Fit an item…; its form
@@ -71,6 +73,7 @@ export function summaryActions(r, { mode, viewOnly = null } = {}) {
     // To Excel (TreeSheetPane): reading, so never greyed for a view-only team. Not a position
     // an item carries (it goes with its item's tree).
     if (!r.ref.carried_by) out.push(TREE_EXPORT);
+    out.push(TREE_LABELS);
     out.push(write(DELETE, viewOnly));
   } else if (r.type === "loc") {
     // A place you look after holds positions (Derryn, 12 Nov 2026: "New asset" makes a place that
@@ -80,9 +83,11 @@ export function summaryActions(r, { mode, viewOnly = null } = {}) {
     out.push(write({ id: "tree-new", label: "New location inside" }, viewOnly));
     out.push(write({ id: "tree-rename", label: "Rename…" }, viewOnly));
     out.push(write({ id: "tree-move", label: "Move to…" }, viewOnly));
+    if (!r.ref?.design_of) out.push(TREE_LABELS);
     out.push(write(DELETE, viewOnly));
   } else if (r.type === "item") {
     out.push(write({ id: "tree-rename", label: "Rename…" }, viewOnly));
+    out.push(TREE_LABELS);
   }
   // With the tree and failure reports alone (explorerTabs.js explorerCmms): no event log, the rest of
   // Maintenance's. Export comes with the tree (22 Dec 2026).

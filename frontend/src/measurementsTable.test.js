@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {
   checkValue, kindLabel, measurementsCsv, parseSort, rowMenu, rowState, savedText, searchRows,
-  sortRows, tableRows,
+  cellText, sortRows, tableRows, valueText,
 } from "./measurementsTable.js";
 
 const TODAY = "2026-11-09";
@@ -32,6 +32,22 @@ test("state: Needs attention, Due, No reading, OK; a setting says when it was se
   assert.equal(rowState(pt({ kind: "setting", reading: 28, unit: "°C", read_at: "2026-10-01T09:00:00" }), TODAY).label, "Set 1 Oct 2026");
   assert.equal(rowState(pt({ kind: "setting", reading: null, read_at: null }), TODAY).label, "Not set");
   assert.equal(rowState({ kind: "channel", bands: [{ name: "1x", status: "high" }], latest: { value: 1 } }, TODAY).label, "Needs attention");
+});
+
+test("the latest value: a fed one to four figures (whole in its tooltip), a typed one as typed", () => {
+  const [typed, fed, meter] = tableRows([
+    pt({ reading: 120.4375 }),
+    pt({ id: "f", source: "automated", tag: "vib", unit: "g", reading: 0.410121 }),
+    pt({ id: "h", source: "automated", tag: "hours", kind: "counter", unit: "h", reading: 100243.56 }),
+  ], [], TODAY);
+  assert.equal(valueText(typed), "120.4375 kPa");
+  assert.equal(valueText(fed), "0.4101 g");
+  assert.equal(valueText(fed, { whole: true }), "0.410121 g");
+  assert.equal(valueText(meter), "100,243.6 h");
+  assert.equal(cellText(fed, "latest"), "0.4101 g 8 Nov 2026");
+  const [channel] = tableRows([], [{ id: "c", name: "Drive end", unit: "g", bands: [], latest: { value: 0.41157, t: "2026-11-08" } }], TODAY);
+  assert.equal(valueText(channel), "0.4116 g");
+  assert.equal(valueText({ value: null, kind: "Fed", unit: "g" }), "");
 });
 
 test("rows from points and channels: place, value, sparkline, next due, whether it can be recorded here", () => {

@@ -17,6 +17,12 @@ const plant = (n = 50) => ({
   edges: [{ id: "a", source: "input", target: "inv" }, { id: "b", source: "inv", target: "tx" }, { id: "c", source: "tx", target: "output" }],
   production: { unit: "MW" },
 });
+// The bars, points and error bars under a chart's download buttons, which show while the pointer is on it.
+const underTheButtons = (chart) => chart.evaluate((el) => {
+  const dl = el.querySelector(":scope > .plot-dl").getBoundingClientRect();
+  return [...el.querySelectorAll(".barlayer .point path, .scatterlayer .points path, .errorbar path")].map((p) => p.getBoundingClientRect())
+    .filter((b) => b.right > dl.left && b.left < dl.right && b.bottom > dl.top && b.top < dl.bottom).length;
+});
 const noSideways = (page) => page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
 
 for (const [width, height] of [[1440, 900], [400, 860]]) {
@@ -39,6 +45,13 @@ for (const [width, height] of [[1440, 900], [400, 860]]) {
       await answer.scrollIntoViewIfNeeded(); await page.screenshot({ path: `${SHOTS}/rbd-production-${width}.png` });
       await made.scrollIntoViewIfNeeded(); await page.screenshot({ path: `${SHOTS}/rbd-production-section-${width}.png` });
     }
+    // The tallest bar is the last one, in the corner where the chart's Table, PNG and SVG show.
+    await made.getByRole("button", { name: "Capacity distribution and details" }).click();
+    const chart = made.locator(".plot-frame").first();
+    await expect(chart.locator(".barlayer .point path").first()).toBeVisible();
+    await chart.hover();
+    await expect.poll(() => underTheButtons(chart)).toBe(0);
+    if (SHOTS) await page.screenshot({ path: `${SHOTS}/rbd-production-capacity-${width}.png` });
     expect(await noSideways(page)).toBeLessThanOrEqual(1);
     await expectHealthy(page, problems, { label: "production" });
 

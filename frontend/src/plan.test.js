@@ -144,6 +144,7 @@ const PRO_ROWS = [
   [/The full simulation is part of Pro/, "Availability simulation"],
   [/Simulating the plan with your crews is part of Pro/, "Availability simulation"],
   [/Adding it to a library too is part of Pro/, "Libraries"],
+  [/Webhooks are part of Pro/, "Webhooks"],
 ];
 test("everything the app calls part of Pro has its row in the Free and Pro table", async () => {
   const { PRO_FEATURES } = await import("./plan.js");

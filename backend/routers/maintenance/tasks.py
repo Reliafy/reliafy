@@ -6,7 +6,9 @@ from fastapi import Body, Depends
 from fastapi.responses import JSONResponse
 
 from backend.db import get_session
+from backend.maintenance.plan_dates import choice
 from backend.maintenance.service import Invalid, Maintenance
+from backend.maintenance.task_impact import WHEN
 from backend.services.access import AccessCtx, get_access
 from backend.routers.maintenance._base import maintenance, maintenance_write, tree_maintenance_write, router, _run
 
@@ -15,9 +17,13 @@ from backend.routers.maintenance._base import maintenance, maintenance_write, tr
 def update_task(task_id: str, body: dict = Body(...), m: Maintenance = Depends(maintenance_write)) -> JSONResponse:
     """Set when it was last done (a plan input; "none" clears it), and/or change its name, interval or unit, when it next falls due
     (start; null or '' goes back to one interval from last done), its trigger or what doing it
-    needs (resources: its LSA record)."""
+    needs (resources: its LSA record). A new timing its package doesn't follow: package_fit in the
+    answer says so, with fixes for /settle."""
     def go():
-        view = None
+        view, onto_plan = None, "counts_from" in body and choice(body["counts_from"]) == "plan"
+        if "counts_from" in body and not onto_plan:
+            # The day it was done: before the rest, which may need it (pausing while its item is stored).
+            view = m.set_task_counts_from(task_id, body["counts_from"])
         if body.get("last_done"):
             view = m.set_last_done(task_id, body["last_done"])
         if any(k in body for k in ("name", "interval", "unit", "also_interval", "also_unit", "point_id",
@@ -53,6 +59,9 @@ def update_task(task_id: str, body: dict = Body(...), m: Maintenance = Depends(m
         if "on_replace" in body:
             # When the item is replaced: restart the schedule or keep it (restart.py); null: the default.
             view = m.set_task_on_replace(task_id, body["on_replace"])
+        if onto_plan:
+            # The plan's dates (plan_dates.py): after the rest, as they go on from the date it has then.
+            view = m.set_task_counts_from(task_id, body["counts_from"])
         if "visit_cost" in body:
             # A task in no package: its call-out and setup each time (null: none; visit_costs.py).
             view = m.set_task_visit_cost(task_id, body["visit_cost"])
@@ -73,7 +82,7 @@ def update_task(task_id: str, body: dict = Body(...), m: Maintenance = Depends(m
             view = m.set_task_older_than(task_id, body["older_than"])
         if view is None:
             raise Invalid("Nothing to change.")
-        return view
+        return m.with_package_fit(view, task_id) if any(k in body for k in WHEN) else view
     return _run(go)
 
 
@@ -104,6 +113,15 @@ def task_lsa(task_id: str, m: Maintenance = Depends(maintenance)) -> JSONRespons
     """One task's LSA page: the task with its resources, the failure modes it serves,
     and the measuring points, channels and parts its lines can pick from."""
     return _run(m.task_lsa, task_id)
+
+
+@router.get("/checklist-points")
+def checklist_points(task_id: str = "", position_id: str = "", item_id: str = "", location_id: str = "",
+                     m: Maintenance = Depends(maintenance)) -> JSONResponse:
+    """The measurements a checklist line's number can be a reading of, for a task or for what a new one will be
+    on: read by hand, on it or on the same asset, nearest first."""
+    return _run(lambda: {"points": m.points_for_checklist(position_id or None, item_id or None, location_id or None,
+                                                          task_id or None)})
 
 
 @router.get("/tasks/{task_id}/trigger-points")

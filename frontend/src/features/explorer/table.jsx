@@ -58,7 +58,7 @@ export function useExplorerTable(scope) {
     phone, narrow, wide, tab, fmeaOn, rcmOn, measOn, setPanel, detailsHeading, modelsOn, missionTabOn, tasksOn, opsOn, tableOn, data, frame, colsOpen, setColsOpen, rcm,
     display, setSheetFor, setRcmFocus, editing, setEditing, setDeciding, rprefs, setRprefs, message, setMessage, setFprefs, fsort, setFsort, excel, picked,
     whole, shownWidth, selPos, reveal, pickMany, beginDrag, drag, exportRcm, exportExcel, commit, commitMany, openItem, openPrint, nothing, what, row, posRow,
-    shownCols, colsChoice, wideDetails, cols, widths, measTable, modelTable, missionTable, taskTable, opsTable,
+    shownCols, colsChoice, wideDetails, cols, widths, measTable, modelTable, missionTable, taskTable, opsTable, viewOnly,
   } = scope;
   const table = opsOn ? opsTable : measOn ? measTable : modelsOn ? modelTable : missionTabOn ? missionTable : tasksOn ? taskTable : rcmOn ? {
     cols, widths, treeW: shownWidth, total: shownWidth + cols.reduce((t, c) => t + widths[c.id], 0), expanded: wideDetails,
@@ -72,12 +72,12 @@ export function useExplorerTable(scope) {
     // text columns (a wide screen), not under Cause.
     rollup: fmeaOn ? { ids: FMEA_ROLLUP_COLS, text: (cr) => scoredWords(cr.sum) } : null,
     sort: fmeaOn ? fsort : null, onSort: fmeaOn ? (col) => setFsort((s) => nextSort(s, col)) : null,
-    editing, readOnly: false,
-    canEditName: (r) => EDITABLE.has(r.type),
+    editing, readOnly: !!viewOnly,
+    canEditName: (r) => !viewOnly && EDITABLE.has(r.type),
     onEdit: (key, col) => { scope.holdPanel(); setRcmFocus(key); setEditing({ key, col }); },
     // The FME(C)A tab, a worksheet to fill in: a click on a cell of the row already picked edits it, and
     // cells copied from a sheet paste across the row.
-    clickEdits: fmeaOn, onPasteRow: fmeaOn ? commitMany : null,
+    clickEdits: fmeaOn, onPasteRow: fmeaOn && !viewOnly ? commitMany : null,
     onCommit: commit, onCancel: () => setEditing(null), onLost: (why) => scope.say(why, "error"), onDecision: (r) => setDeciding(r),
     // "2 to decide" on a row above: down to the first failure mode with no decision, its details beside it.
     onToDecide: async (key) => {
@@ -98,7 +98,7 @@ export function useExplorerTable(scope) {
     hint: !wideDetails && rcm?.positions && posRow?.type === "pos" && !posRow.rcmKids && !(fmeaOn && modesUnder(whole, posRow.key).length) ? posRow.key : null,
     // Drag and drop (a wide screen): which rows move, the mark on the row
     // under the pointer, the failure modes picked to move together.
-    drag: rcm && !phone && !fmeaOn ? {
+    drag: rcm && !phone && !fmeaOn && !viewOnly ? {
       begin: beginDrag,
       canDrag: (r) => !!dragSource(whole, r.key),
       block: (r) => dragBlock(r),

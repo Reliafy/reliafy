@@ -25,7 +25,8 @@ def maintenance_overview(ctx: Context) -> dict[str, Any]:
     hierarchy, each with what's fitted, its task count, next due date and open work orders, and
     status and inside: overdue, open work and alarms on it and everything below it),
     tasks due in the next 30 days, open work orders, critical_spares (critical spares below the
-    minimum their position keeps on hand), time_zone (IANA name; null = UTC, unset) and today (the
+    minimum their position keeps on hand), package_limits (tasks a package visits later than their own
+    limits allow, not accepted yet), time_zone (IANA name; null = UTC, unset) and today (the
     workspace's: a date left out anywhere defaults to it). Start here; use the ids with
     maintenance get.… and the other maintenance tools.
 
@@ -39,11 +40,11 @@ def maintenance_overview(ctx: Context) -> dict[str, Any]:
     m = m_for(ctx)
     def read():
         # Work management off: no to-do list (what's due, late, open work orders).
-        on = work_management_on()
+        on = work_management_on(m)
         due, wos = (m.due_tasks(30), m.work_orders("open")) if on else ([], [])
         return {"summary": summary(m), "time_zone": m.time_zone, "today": m.today(), "tree": m.tree(),
                 "due": due, "open_work_orders": wos, "late": m.late_counts(wos, due),
-                "critical_spares": m.critical_spares_short()}
+                "critical_spares": m.critical_spares_short(), "package_limits": m.package_limit_alerts()}
     return run(read)
 
 # "graph" is a topic only for the people who may run graph queries: listed
@@ -64,11 +65,11 @@ def maintenance_guide(ctx: Context, topic: Annotated[Topic | None, Field(descrip
     classes (position classes vs item classes, taxonomies, manufacturers), conditions (what things are
     exposed to, inherited), structure (parts made of parts: BOMs, indenture levels, where used), failures
     (failure reports: from a report to its closure), products (design trees and the items built from
-    them), apply (many changes in one call: build a branch, bulk
+    them), approvals (a team's own rules on which changes wait, and for whom), apply (many changes in one call: build a branch, bulk
     edit, delete with confirm, undo). Read the one you need before a task you haven't done here yet."""
-    m_for(ctx)  # Maintenance is on for this account
+    m = m_for(ctx)  # Maintenance is on for this account
     pages = dict(mcp_guide.TOPICS)
-    if not work_management_on():
+    if not work_management_on(m):
         pages.pop("run", None)
         pages["plan"] = (pages["plan"][0], pages["plan"][1] + mcp_guide.PLAN_WITHOUT_WORK_MANAGEMENT)
     if graph_query_allowed(_caller(ctx)):
@@ -76,8 +77,8 @@ def maintenance_guide(ctx: Context, topic: Annotated[Topic | None, Field(descrip
     topics = {name: summary_ for name, (summary_, _) in pages.items()}
     if topic is None:
         return {"topics": topics}
-    if topic == "run" and not work_management_on():
-        work_orders_gate()
+    if topic == "run":
+        work_orders_gate(ctx)
     if topic not in pages:
         raise ToolError(f"Unknown topic {topic!r}: the topics are {', '.join(pages)}.")
     return {"topic": topic, "guide": pages[topic][1], "topics": topics}
@@ -125,7 +126,8 @@ def maintenance_get(kind: _choice(GET_KINDS), ctx: Context,
                     window: Annotated[dict[str, Any] | None, Field(description=(
                         "forecast: {value, unit: days|weeks|months|hours} in place of months; hours go on "
                         "dates by the position's duty or hours rate, else refused."))] = None,
-                    start: Annotated[str | None, Field(description="forecast: the window's first day.")] = None,
+                    start: Annotated[str | None, Field(description="forecast: the window's first day. downtime: the first day.")] = None,
+                    end: Annotated[str | None, Field(description="downtime: the last day.")] = None,
                     working_at_start: Annotated[bool | None, Field(description=(
                         "forecast, with start: true takes every item in place today as working then."))] = None,
                     plan_whatif: Annotated[dict[str, Any] | None, Field(description=(
@@ -135,7 +137,12 @@ def maintenance_get(kind: _choice(GET_KINDS), ctx: Context,
                         "spares_year, package_parts: task ids taken off their next visit."))] = None,
                     layers: Annotated[bool | None, Field(description=(
                         "package: true for its layered visits in place of the package record."))] = None,
-                    light_task_id: str | None = None, deep_task_id: str | None = None
+                    light_task_id: str | None = None, deep_task_id: str | None = None,
+                    change: Annotated[dict[str, Any] | None, Field(description=(
+                        "task_impact: what changes on the task, as tasks.update takes it, or {retire: true}; "
+                        "package and take_off as tasks.settle takes them, to see it with the follow-up."))] = None,
+                    changes: Annotated[list[dict[str, Any]] | None, Field(description=(
+                        "task_impact: several changes, made in order."))] = None
                     ) -> dict[str, Any]:
     """One maintenance record, or one answer about a record, by kind and id. Ids come from
     maintenance overview, maintenance list.… and the records themselves."""
@@ -192,6 +199,10 @@ def maintenance_get(kind: _choice(GET_KINDS), ctx: Context,
 
         reader = _reader(_caller(ctx))
         return run(tv.layered, m, _db(), reader.read_owners, reader.hidden, rid, light_task_id, deep_task_id)
+    if kind == "task_impact":
+        return run(m.task_impact, rid, change, changes, _d(months, 12))
+    if kind == "downtime":
+        return run(m.downtime, rid, start, end)
     if kind == "operating_plan":
         return run(m.operating_plan, rid, root)
     if kind == "operations":
@@ -236,7 +247,9 @@ def maintenance_get(kind: _choice(GET_KINDS), ctx: Context,
             "where_used": m.where_used, "function": m.function, "package": m.package,
             "failure_report": m.failure_report, "product": m.product,
             "design_rollup": m.design_rollup, "support_fit": m.fit_support,
-            "package_strategy": m.package_strategy}[kind]
+            "package_strategy": m.package_strategy, "approval": m.approval_request,
+            "visit": m.visit, "visit_history": m.visit_history,
+            "service_return": m.service_return, "working_days": m.working_days}[kind]
     return run(read, rid)
 
 
@@ -244,13 +257,15 @@ def maintenance_list(kind: _choice(LIST_KINDS), ctx: Context,
                      status: Annotated[Literal["open", "planned", "in_progress", "waiting", "closed", "cancelled",
                                                "pending", "accepted", "rejected", "superseded", "all", "active",
                                                "paused", "retired", "reported", "investigating",
-                                               "corrective_action", "verifying"] | None,
+                                               "corrective_action", "verifying", "approved", "sent_back",
+                                               "withdrawn"] | None,
                                        Field(description=(
                                            "work_orders: open (every one not done), planned, in_progress, "
                                            "waiting, closed or cancelled. proposals: pending (default), "
                                            "accepted, rejected, superseded or all. packages: active, paused, "
                                            "retired or all. failure_reports: open, one status, or all "
-                                           "(default)."))] = None,
+                                           "(default). approvals: waiting, approved, rejected, sent_back or "
+                                           "withdrawn."))] = None,
                      location_id: str | None = None,
                      item_class_id: Annotated[str | None, Field(description=(
                          "Only this item class or one inside it; 'none' for those with no class."))] = None,
@@ -282,12 +297,17 @@ def maintenance_list(kind: _choice(LIST_KINDS), ctx: Context,
                      offset: Annotated[int | None, Field(ge=0)] = None,
                      product_id: Annotated[str | None, Field(description=(
                          "A product's id (its design's top position); items_overview: 'none' for items of no "
-                         "product."))] = None) -> dict[str, Any]:
+                         "product."))] = None,
+                     figure: Literal["visits", "overdue", "work", "repair", "downtime", "cost", "put_off", "parts"] | None = None,
+                     part: Annotated[str | None, Field(description="performance: one part of the figure (on_time, late...).")] = None,
+                     month: str | None = None, asset_id: str | None = None, key: str | None = None,
+                     person: str | None = None) -> dict[str, Any]:
     """Lists and reports across the maintenance workspace, by kind."""
     m = m_for(ctx)
     statuses = {"work_orders": ("open", "planned", "in_progress", "waiting", "closed", "cancelled"),
                 "proposals": ("pending", "accepted", "rejected", "superseded", "all"),
                 "packages": ("active", "paused", "retired", "all"),
+                "approvals": ("waiting", "approved", "rejected", "sent_back", "withdrawn"),
                 "failure_reports": ("open", "reported", "investigating", "corrective_action", "verifying",
                                     "closed", "rejected", "no_fault_found", "all")}
     if status is not None and status not in statuses[kind]:
@@ -297,7 +317,9 @@ def maintenance_list(kind: _choice(LIST_KINDS), ctx: Context,
             seq = None if since is None else int(since)
         except ValueError:
             raise ToolError("events: since is a seq (a whole number).") from None
-        return {"events": run(m.s.events, m.org, _d(limit, 100), seq, type or None)}
+        from backend.maintenance.imports.events import brief
+
+        return {"events": brief(run(m.s.events, m.org, _d(limit, 100), seq, type or None))}
     if kind == "failure_reports" and format == "sheet":
         from backend.maintenance import report_import
         from backend.mcp_server import DATA_NOTICE
@@ -321,8 +343,23 @@ def maintenance_list(kind: _choice(LIST_KINDS), ctx: Context,
         reader = _reader(_caller(ctx))
         return run(rcm_evidence.candidates, m, _db(), reader.read_owners, reader.hidden, position_id,
                    failure_mode_id, q or "", type or None, _d(limit, 100))
+    if kind == "approvals":
+        return run(m.approvals, status, _d(limit, 100))
+    if kind == "performance":
+        work_orders_gate(ctx)
+        if figure is None:
+            if part or month or asset_id or key or person:
+                raise ToolError("part, month, asset_id, key and person narrow a figure's rows: say which figure.")
+            read = run(m.performance, since, until, position_id, location_id)
+            return {**read, "assets": read["assets"][:_d(limit, 50)]}
+        return run(m.performance_rows, figure, since, until, position_id, location_id, part=part, month=month,
+                   asset_id=asset_id, key=key, person=person, limit=_d(limit, 100), offset=_d(offset, 0))
     if kind == "products":
         return run(m.products)
+    if kind == "import_profiles":
+        from backend.maintenance.imports import kinds as import_kinds
+
+        return {"profiles": run(m.import_profiles), "kinds": [k.view() for k in import_kinds.KINDS.values()]}
     if kind == "product_items":
         return run(m.product_items, product_id)
     if kind == "items_overview":
@@ -333,7 +370,7 @@ def maintenance_list(kind: _choice(LIST_KINDS), ctx: Context,
         sheet = run(m.rcm_worksheet, target_id, "below") if target_id else run(m.rcm_all)
         return rcm_graph.gaps(rcm_graph.resolve(_db(), sheet, _reader(_caller(ctx)).read_owners))
     if kind == "work_orders":
-        work_orders_gate()
+        work_orders_gate(ctx)
         return {"work_orders": run(m.work_orders, status, location_id)}
     if kind == "packages":
         return run(m.packages, status)
@@ -374,6 +411,10 @@ def maintenance_list(kind: _choice(LIST_KINDS), ctx: Context,
     if kind == "proposals":
         status_ = _d(status, "pending")
         return {"proposals": run(m.proposals, None if status_ == "all" else status_)}
+    if kind == "webhooks":
+        from backend.services import webhooks
+
+        return {"webhooks": [webhooks.public(d, manager=False) for d in webhooks.endpoints(_db(), m.org)]}
     return run(m.spares_cover, bool(include_unlisted))
 
 

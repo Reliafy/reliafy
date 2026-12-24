@@ -22,7 +22,7 @@ Every chart is one thing to a screen reader, named by `Plot.jsx`: `label`, else 
 ## Downloads
 
 - A download icon with Table, PNG, SVG (and CSV when given), over the chart's top right corner. With a mouse the icon alone shows until the pointer is on the chart or the keyboard reaches the buttons; on a touch screen they always show, icon first.
-- When legend text reaches that corner, or on a narrow or touch screen, they take a slim row of their own above the chart; the chart gives up that height, so the frame is no taller.
+- They never cover what is drawn. When legend text, a bar, a point, an error bar, a line or written words reach that corner, or on a narrow or touch screen, they take a slim row of their own above the chart; the chart gives up that height, so the frame is no taller. The chart measures this itself, so don't leave a top margin for the buttons. While it is zoomed they stay where they were.
 - The saved image is on white, 1000 px wide, titled with the chart's name, and its `caption` under the title: a probability plot carries its parameters, B10 life, data, fit method and where its points sit, so it can go straight into a report.
 - Every downloaded file, CSV or picture, is named one way (`csvFileName` in `src/csv.js`): what it's of, then what it is, in plain words: "Pump life probability plot.png", "Pump life parameters.csv". A chart's `download` name splits at its last " — ". The generated Python script is the exception: its name must be importable.
 - The drawn fault tree isn't a chart, but it takes the same icon and quiet PNG and SVG buttons, always shown, at the right of its tools. Its picture is built from the tree's own layout (`faultTreePicture.js`).
@@ -43,6 +43,7 @@ Every chart can be zoomed (drag a box over it) and panned. A zoomed chart must a
 ## Behaviour
 
 - A chart is never drawn narrower (or, filling, shorter) than its margins plus a plot area (`minPlotSize`).
+- A list of names up the side (a `category` y-axis) stands a little clear of the plot, so a mark at 0 isn't drawn over its own name. The theme does it; don't start the axis below 0 for room.
 - On a phone an x-axis title over about 40 characters goes on to more lines (`wrapTitle`), so its end isn't cut off; over about 26 when the y-axis is a list of names.
 - On a phone, percentages fixed up the side of probability paper that would run into the one below are left out (`spacedPercents`); the top one stays.
 - Numbers are written in full ("12,000") and dates day first ("1 Nov 2026"). An axis whose values all sit below 0.001 (a fault tree's 2 × 10⁻⁷) instead takes three significant figures in powers of ten (`smallValueAxes`, `plotTheme.js`), unless the chart sets its own `tickformat` or `exponentformat`, or the axis is log, date or category: written in full, Plotly shows float noise ("4.004999999").

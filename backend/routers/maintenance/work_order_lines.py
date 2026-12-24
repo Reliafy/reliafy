@@ -17,7 +17,11 @@ def add_cost(work_order_id: str, body: dict = Body(...), m: Maintenance = Depend
 @router.post("/work-orders/{work_order_id}/checklist/{index}", dependencies=WORK_ORDERS)
 def check_item(work_order_id: str, index: int, body: dict = Body(default={}),
                m: Maintenance = Depends(maintenance_write)) -> JSONResponse:
-    return _run(m.check_item, work_order_id, index, bool(body.get("done", True)))
+    """Tick a checklist line, or untick it (done false). One that asks for more: value (pass or fail, a number,
+    one of its choices) and an optional note; done false takes the answer back. on: the day it was answered
+    (default today)."""
+    return _run(m.check_item, work_order_id, index, bool(body.get("done", True)), body.get("value"), body.get("note"),
+                body.get("on"))
 
 
 @router.post("/work-entries/{entry_id}/remove", dependencies=WORK_ORDERS)
@@ -40,7 +44,24 @@ def get_work_order(work_order_id: str, m: Maintenance = Depends(maintenance)) ->
 def close_work_order(work_order_id: str, body: dict = Body(...),
                      m: Maintenance = Depends(maintenance_write)) -> JSONResponse:
     return _run(m.close_work_order, work_order_id, body.get("actions") or [], body.get("on"), body.get("notes", ""),
-                body.get("readings") or [], body.get("not_done") or [])
+                body.get("readings") or [], body.get("not_done") or [], body.get("restarts"),
+                count_from_done=body.get("count_from_done") or [])
+
+
+@router.get("/work-orders/{work_order_id}/after-closing", dependencies=WORK_ORDERS)
+def after_closing(work_order_id: str, on: str | None = None, m: Maintenance = Depends(maintenance)) -> JSONResponse:
+    """Its tasks required by law whose next date would be more than an interval after ``on`` (the day it's
+    done, default today): {on, later: [{task_id, name, text, next_due, if_done, package}]}. The close's
+    count_from_done takes the ids of those to count from the day it was done instead."""
+    return _run(m.after_closing, work_order_id, on)
+
+
+@router.post("/work-orders/{work_order_id}/follow-ups", dependencies=WORK_ORDERS)
+def raise_follow_up(work_order_id: str, body: dict = Body(...),
+                    m: Maintenance = Depends(maintenance_write)) -> JSONResponse:
+    """The repair job a closed work order's finding still needs (key: one of its follow_ups), raised
+    once: asked again, the job already raised, with already_raised true and a message."""
+    return _run(m.raise_follow_up, work_order_id, body.get("key"))
 
 
 @router.put("/work-orders/{work_order_id}/lines/{task_id}", dependencies=WORK_ORDERS)

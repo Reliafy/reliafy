@@ -324,6 +324,12 @@ export function plainWhy(reason, over = null) {
   return said(plain).replace(/\bcomponent(s?)\b/g, "block$1").replace(/\bComponent(s?)\b/g, "Block$1");
 }
 
+// The blocks a reason is about, to say after it: " (Pump A, Pump B)". "" where it already names them all.
+export function blocksAfter(reason, blocks) {
+  const names = (label) => new RegExp(`(?<![\\p{L}\\p{N}])${String(label).replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}(?![\\p{L}\\p{N}])`, "u").test(reason || "");
+  return blocks?.length && !blocks.every(names) ? ` (${blocks.join(", ")})` : "";
+}
+
 // How many repair crews the figure takes there to be, for a diagram of several blocks: { value, note }. A result
 // says nothing of crews where there's no limit.
 export function crewsTaken(crews, nBlocks) {

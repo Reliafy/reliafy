@@ -5,6 +5,7 @@ import { formatCount } from "../format.js";
 import { COUNTER_UNITS, unitChoices, unitWordsOf } from "../lifeUnits.js";
 import { useConfirm } from "./ConfirmProvider.jsx";
 import { RowMore } from "./LibRows.jsx";
+import { useViewOnly } from "./MaintenanceDoor.jsx";
 import Select from "./Select.jsx";
 import Button from "./ui/Button.jsx";
 import { InlineError } from "./ui/Callout.jsx";
@@ -17,6 +18,7 @@ import Section from "./ui/Section.jsx";
 // counters they have; the Readings table over this gives them the same meters to fill in.
 //   productId   table (GET …/readings: design_meters, parts, items)   onChanged(design_meters)
 export default function DesignMeters({ productId, table, onChanged }) {
+  const viewOnly = useViewOnly();
   const { design_meters: meters, parts, items } = table;
   const top = parts[0]?.id;
   const [adding, setAdding] = useState(false);
@@ -51,7 +53,7 @@ export default function DesignMeters({ productId, table, onChanged }) {
   };
   return (
     <Section title="Meters" count={meters.length || null} id="design-meters"
-             action={adding ? null : { label: "Add a meter…", onClick: () => setAdding(true) }}
+             action={adding || viewOnly ? null : { label: "Add a meter…", onClick: () => setAdding(true) }}
              tip="Each item built from this design gets these counters, read by hand. A design itself isn't run, so it has no readings.">
       {meters.length > 0 ? (
         <div className="maint-scroll">
@@ -61,7 +63,7 @@ export default function DesignMeters({ productId, table, onChanged }) {
               {meters.map((x) => (
                 <tr key={x.id}>
                   <td>{x.whole ? "Whole item" : x.position}</td><td>{unitWordsOf(x.unit)}</td><td>{x.name}</td>
-                  <td className="num"><RowMore name={`${x.name} on ${x.whole ? "the whole item" : x.position}`} deleteLabel="Remove…" onDelete={() => !busy && remove(x)} /></td>
+                  <td className="num"><RowMore name={`${x.name} on ${x.whole ? "the whole item" : x.position}`} deleteLabel="Remove…" onDelete={viewOnly ? null : () => !busy && remove(x)} /></td>
                 </tr>
               ))}
             </tbody>

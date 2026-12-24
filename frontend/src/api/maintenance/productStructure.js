@@ -46,11 +46,33 @@ export function importBom(file, { dryRun = true, sheet, headerRow, levelsByDepth
   });
 }
 
-export function importMaintenanceSheet(file, dryRun) {
+// Another system's sheet (backend/maintenance/importer.py): what its columns hold, then the check
+// (dryRun) and the import, read through a mapping ({columns, values, date_format}); and the
+// mappings saved for the workspace.
+export function sheetColumns(file, kind) {
   const form = new FormData();
   form.append("file", file);
+  form.append("kind", kind);
+  return request("/api/maintenance/import/columns", { method: "POST", body: form });
+}
+
+export function importMaintenanceSheet(file, { kind, mapping, dryRun }) {
+  const form = new FormData();
+  form.append("file", file);
+  form.append("kind", kind);
+  form.append("profile", JSON.stringify(mapping));
   form.append("dry_run", dryRun ? "true" : "false");
   return request("/api/maintenance/import", { method: "POST", body: form });
+}
+
+export function saveImportMapping(body) {
+  return request("/api/maintenance/import/profiles", {
+    method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body),
+  });
+}
+
+export function removeImportMapping(id) {
+  return request(`/api/maintenance/import/profiles/${encodeURIComponent(id)}`, { method: "DELETE" });
 }
 
 // The asset tree in a spreadsheet (backend/maintenance/hierarchy.py): the whole tree or one

@@ -70,22 +70,17 @@ class FailureReportReadOps:
                 "latest": max((x["occurred_on"] for x in later), default=None)}
 
     def _report_can(self, r: dict) -> dict:
-        """Whether the report can be closed now, and if not why (for the sign-off card)."""
+        """Whether the report can be closed now, and if not why (for the sign-off card). without_check: true
+        when only its check stands in the way, so saying why closes it."""
         reasons = []
         if r["status"] not in OPEN_REPORT_STATUSES:
             reasons.append(f"{self._report_label(r)} is {REPORT_STATUS_WORDS[r['status']].lower()}: reopen it first.")
         if r.get("to_look_at"):  # nothing failed: what was found is all it needs (the sign-off note)
             return {"close": not reasons} | ({"reasons": reasons} if reasons else {})
-        verification = r.get("verification")
-        if not verification:
-            reasons.append("No verification yet: record whether the corrective action worked.")
-        elif verification["result"] == "not_worked":
-            reasons.append("The verification says it didn't work. Add another corrective action and verify again, "
-                           "or reject the report.")
-        still_open = self._actions_still_open(r)
-        if still_open:
-            reasons.append(still_open)
-        return {"close": not reasons} | ({"reasons": reasons} if reasons else {})
+        stopped, unchecked, still_open = bool(reasons), self._not_checked(r), self._actions_still_open(r)
+        reasons += [why for why in (unchecked, still_open) if why]
+        return {"close": not reasons} | ({"reasons": reasons} if reasons else {}) | (
+            {"without_check": True} if unchecked and not still_open and not stopped else {})
 
     def _report_item_view(self, r: dict) -> dict | None:
         """The item on a report, from its snapshot (never the live fitment); exists says
@@ -107,6 +102,7 @@ class FailureReportReadOps:
         """A corrective action, with the work order it links (number, title, status).
         For an account without work orders (``cmms`` off), the action alone: no link,
         and no id it couldn't open (a typed reference, work_order_ref, stays)."""
+        a = {**a, "plan": self._action_plan_view(a["plan"])} if a.get("plan") else a  # report_plan.py
         if not self.cmms:
             return {**{k: v for k, v in a.items() if k != "work_order_id"}, "work_order": None}
         wo = a.get("work_order_id") and self.s.node(self.org, a["work_order_id"], "WorkOrder")
@@ -178,6 +174,7 @@ class FailureReportReadOps:
             "fitted_since": self._fitted_since(r),
             "history": r.get("history") or [],
             "photos": self.photos_of(r["id"]), "open_actions": self._open_actions(r), "can": self._report_can(r),
+            **self._report_stops(r),  # when its asset was stopped (stops.py)
         }
 
     def _rejected_view(self, r: dict) -> dict | None:

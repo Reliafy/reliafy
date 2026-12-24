@@ -9,7 +9,7 @@ import pytest
 from openpyxl import Workbook, load_workbook
 
 from backend.maintenance import (
-    bom, conditions, fmea_sheet, hierarchy, importer, rcm_graph, rcm_sheet, spares_year, taxonomy,
+    bom, conditions, fmea_sheet, hierarchy, importer, order_list, rcm_graph, rcm_sheet, spares_year, taxonomy,
 )
 from backend.maintenance.service import PROJECTORS, Maintenance
 from backend.maintenance.store import GraphStore
@@ -211,6 +211,16 @@ def test_the_other_imports_read_a_cell_as_it_was_entered(fmt):
     want = [dict(zip(head, [r[0], r[1], "-5"])) for r in rows]
     assert [r["cells"] for r in bom.table_from_file(raw, f"list.{fmt}")[1]] == want
     assert list(importer.rows_from_file(raw, f"list.{fmt}")) == want
+
+
+@pytest.mark.parametrize("fmt", ["csv", "xlsx"])
+def test_a_list_of_jobs_comes_back_with_its_titles(m, fmt):
+    pump = m.create_position("Pump")
+    for name in KEPT:
+        m.open_work_order(pump["id"], name, type="corrective", due="2026-12-30")
+    out, name = order_list.write(m, fmt)
+    titles = [r["Title"] for r in importer.rows_from_file(out.read(), name)]
+    assert sorted(titles) == sorted(KEPT)
 
 
 # ---- the one that doesn't --------------------------------------------------------------------

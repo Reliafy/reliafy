@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from backend.maintenance.store import new_id
 from backend.services import time_zones
+from backend.maintenance.core import meter_life as _meter_life
 from backend.maintenance.core.dates_costs import (
     _check_order, _cost_value, _dated_value, _end_reason, _warranty_value, dated,
 )
@@ -14,6 +15,7 @@ from backend.maintenance.core.measurements import (
     _manual_readings, _reading_time, _rkey, _subject, _task_point, _use_unit, _when,
 )
 from backend.maintenance.core.terms import OPEN_STATUSES, WORK_ORDER_TYPES
+from backend.maintenance.part_returns import ISSUE_REASON
 
 
 class CorrectionOps:
@@ -89,7 +91,7 @@ class CorrectionOps:
         if self._live_children(item_id, "Position"):
             raise Invalid("Positions inside it are still in use. Retire or move them first.")
         if any(w["label"] == "WorkOrder" and w["status"] in OPEN_STATUSES for w in self.s.inn(self.org, item_id, "ON")):
-            raise Invalid(_open_work_why("It has"))
+            raise Invalid(_open_work_why("It has", self))
         tasks = []
         for task in self._tasks_on(item_id):
             self._emit("task.retired", {"id": task["id"], "on": self.today(), "reason": "Its item was retired."})
@@ -155,6 +157,7 @@ class CorrectionOps:
         self._emit("item.fitted", {"fitment_id": new_id(), "item_id": item_id,
                                    "position_id": to_position_id, "on": day,
                                    "task_readings": self._renewal_readings(to_position_id, day)})
+        self._restart_after_fit(to_position_id, day)  # packaged tasks set to restart (restart_links.py)
         return self.item(item_id)
 
     def void_fitment(self, fitment_id: str, reason="") -> None:
@@ -273,13 +276,15 @@ class CorrectionOps:
             changes["title"] = _text(title, "title", required=True)
         if due is not None:
             changes["due"] = _day(due, "due date") if due else None
+            self.check_new_due(wo, changes["due"])  # a planned visit's goes later by Defer: visit_moves.py
         if notes is not None:
             changes["notes"] = _text(notes, "notes")
         if type is not None:
             if type not in WORK_ORDER_TYPES:
                 raise Invalid(f"The type is one of {', '.join(WORK_ORDER_TYPES)}.")
             changes["type"] = type
-        if assignee is not None:
+        people = self._typed_lead(wo, assignee)  # None: nobody was picked for it (assigned.py)
+        if assignee is not None and people is None:
             changes["assignee"] = _text(assignee, "assignee")[:120]
         if planned_for is not None:
             changes["planned_for"] = _day(planned_for, "planned date") if planned_for else None
@@ -291,6 +296,8 @@ class CorrectionOps:
         if changes:
             self._emit("work_order.updated", {"id": work_order_id, "changes": changes,
                                               "on": self.today()})
+        if people is not None:
+            self.assign_work_orders([work_order_id], people)
         if appended:
             self._emit("note.appended", appended)
         self._record_planned_readings(reading_plans)
@@ -400,7 +407,7 @@ class CorrectionOps:
             last = (_manual_readings(self.s, self.org, pid) or [None])[-1]
             r = taken.get(pid)
             out.append({"id": pid, "name": mp["name"], "kind": mp.get("kind", "counter"), "unit": mp.get("unit", ""),
-                        "reading": last and last["value"], "read_on": last and last["on"],
+                        "reading": last and _meter_life.face(last), "read_on": last and last["on"],
                         "range_min": mp.get("range_min"), "range_max": mp.get("range_max"),
                         "task_id": task and task["id"], "task": task and {"id": task["id"], "name": task["name"]},
                         "why": e["why"], "recorded": r and {"id": r["id"], "value": r["value"], "on": r["on"]}})
@@ -453,6 +460,8 @@ class CorrectionOps:
         if status not in self.WORK_STATUSES:
             raise Invalid(f"The status is one of {', '.join(self.WORK_STATUSES)}.")
         if status != wo["status"]:
+            if status == "in_progress":
+                self._started_by(wo)  # one of the group it's for: it's theirs now (assigned.py)
             self._emit("work_order.status", {"id": work_order_id, "status": status,
                                              "on": self.today(), "note": _text(note, "note")})
         return self.work_order(work_order_id)
@@ -475,26 +484,33 @@ class CorrectionOps:
             raise Invalid(f"The {what} is at most {MAX_AMOUNT:g}.")
         return value
 
-    def log_labour(self, work_order_id: str, hours, who="", rate=None, on=None, note="") -> dict:
+    def log_labour(self, work_order_id: str, hours, who="", rate=None, on=None, note="", uid=None) -> dict:
+        """Hours worked: by a member of the team (``uid``), whose usual rate prices them, or by the name typed."""
         self._need_work_management()
         self._open_or_closed(work_order_id)
         hours = self._amount(hours, "hours", allow_none=False)
         if hours <= 0 or hours > 1000:
             raise Invalid("Hours must be more than 0 (and at most 1000).")
+        if uid:
+            return self._labour_by(work_order_id, uid, hours, self._amount(rate, "rate"), _day(on, today=self.today()),
+                                   _text(note, "note"))
         self._emit("work_order.labour", {"id": new_id(), "work_order_id": work_order_id, "hours": hours,
                                          "who": _text(who, "who")[:120], "rate": self._amount(rate, "rate"),
                                          "on": _day(on, today=self.today()), "note": _text(note, "note")})
         return self.work_order(work_order_id)
 
     def add_part_used(self, work_order_id: str, part=None, quantity=1, unit_cost=None, part_number="", note="",
-                      part_id=None, from_location_id=None) -> dict:
+                      part_id=None, from_location_id=None, on=None) -> dict:
         """A part used on a work order: free text, or a catalogue part (part_id), issued from
-        stock at a location (from_location_id) if given."""
+        stock at a location (from_location_id) if given, on the day it was used (``on``: today)."""
         self._need_work_management()
         self._open_or_closed(work_order_id)
         qty = self._amount(quantity, "quantity", allow_none=False)
         if qty <= 0:
             raise Invalid("The quantity must be more than 0.")
+        day = _day(on, today=self.today())
+        if day > self.today():
+            raise Invalid(f"Parts can't be used in the future: it's {self.today()} in this workspace.")
         if part_id:
             catalogue = self._live_part(part_id)
             part = part or catalogue["name"]
@@ -502,15 +518,17 @@ class CorrectionOps:
             if unit_cost in (None, ""):
                 unit_cost = catalogue.get("unit_cost")
             if from_location_id:
-                self.adjust_stock(part_id, from_location_id, -qty, "used on a work order",
-                                  work_order_id=work_order_id)
+                self._take_from_stock(part_id, from_location_id, qty, ISSUE_REASON, day, work_order_id)
         elif from_location_id:
             raise Invalid("Stock is issued from the catalogue: give the part_id.")
-        self._emit("work_order.part_used", {"id": new_id(), "work_order_id": work_order_id,
+        entry_id = new_id()
+        self._emit("work_order.part_used", {"id": entry_id, "work_order_id": work_order_id,
                                              "part": _text(part, "part", required=True)[:200],
                                              "part_number": _text(part_number, "part number")[:120],
                                              "quantity": qty, "unit_cost": self._amount(unit_cost, "unit cost"),
                                              "note": _text(note, "note"), "part_id": part_id or None})
+        if part_id and from_location_id:
+            self._record_issue(entry_id, work_order_id, part_id, from_location_id, qty, day)
         return self.work_order(work_order_id)
 
     def add_cost(self, work_order_id: str, description, amount) -> dict:
@@ -522,6 +540,8 @@ class CorrectionOps:
         return self.work_order(work_order_id)
 
     def remove_entry(self, entry_id: str) -> dict:
+        """Take a labour, part or cost line off a work order. A part line whose parts came from
+        stock puts them back in that store (part_returns.py); ``removed.stock`` says what happened."""
         self._need_work_management()
         node = self.s.node(self.org, entry_id)
         if node is None or node["label"] not in ("Labour", "PartUse", "Cost"):
@@ -529,16 +549,10 @@ class CorrectionOps:
         if node.get("removed"):
             raise Invalid("That entry was already removed.")
         wo = self.s.out(self.org, entry_id, "OF")[0]
-        self._emit("work_order.entry_removed", {"id": entry_id, "on": self.today()})
-        return self.work_order(wo["id"])
-
-    def check_item(self, work_order_id: str, index: int, done: bool = True) -> dict:
-        self._need_work_management()
-        wo = self._open_wo(work_order_id)
-        if not 0 <= int(index) < len(wo.get("checklist") or []):
-            raise Invalid("There's no checklist item with that number.")
-        self._emit("work_order.check", {"id": work_order_id, "index": int(index), "done": bool(done)})
-        return self.work_order(work_order_id)
+        stock = self._take_back(node, wo)
+        if node.get("rate_private") and self.people:
+            self.people.drop_line_rate(entry_id)
+        return {**self.work_order(wo["id"]), "removed": {"id": entry_id, "stock": stock}}
 
     def _open_or_closed(self, work_order_id: str) -> dict:
         """Labour, parts and costs can be added after closing (timesheets come late),
@@ -548,10 +562,12 @@ class CorrectionOps:
             raise Invalid("This work order was cancelled.")
         return wo
 
-    def _wo_costs(self, work_order_id: str) -> dict:
+    def _wo_costs(self, work_order_id: str, for_everyone: bool = False) -> dict:
         entries = [e for e in self.s.inn(self.org, work_order_id, "OF")
                    if e["label"] in ("Labour", "PartUse", "Cost") and not e.get("removed")]
         labour = [e for e in entries if e["label"] == "Labour"]
+        labour = labour if for_everyone else self.with_rates(labour)
+        hidden = sum(1 for e in labour if e.get("rate_private") and e["rate"] is None)
         parts = [e for e in entries if e["label"] == "PartUse"]
         other = [e for e in entries if e["label"] == "Cost"]
         labour_cost = sum((e.get("rate") or 0) * e["hours"] for e in labour)
@@ -560,10 +576,14 @@ class CorrectionOps:
         strip = lambda e: {k: v for k, v in e.items() if k not in ("label", "removed")}
         return {
             "labour": [strip(e) for e in sorted(labour, key=lambda e: e["on"])],
-            "parts": [strip(e) for e in parts], "other_costs": [strip(e) for e in other],
+            # Each part line with what removing it does to stock (None: its parts didn't come from stock).
+            "parts": [strip(e) | {"stock": self._stock_back(e, work_order_id)} for e in parts],
+            "other_costs": [strip(e) for e in other],
             "totals": {"hours": round(sum(e["hours"] for e in labour), 2), "labour": round(labour_cost, 2),
                        "parts": round(parts_cost, 2), "other": round(other_cost, 2),
-                       "total": round(labour_cost + parts_cost + other_cost, 2)},
+                       "total": round(labour_cost + parts_cost + other_cost, 2)}
+            # Lines whose rate isn't this reader's to see: neither total has them (people.py).
+            | ({"private_rates": hidden} if hidden else {}),
         }
 
     def cancel_work_order(self, work_order_id: str, reason="") -> dict:

@@ -12,6 +12,7 @@ import { relativeTime } from "../instrument.js";
 import Chip from "../components/ui/Chip.jsx";
 import { SectionHeader, SectionList } from "../components/SectionPage.jsx";
 import { PlusIcon, RowActions, RowLink, itemName, rowOpen } from "../components/LibRows.jsx";
+import PickBar from "../components/PickBar.jsx";
 import { formatExpected } from "../format.js";
 import { notListedText } from "../fleetAssumptions.js";
 import { modelFromSearch, plainName } from "../modelNext.js";
@@ -245,17 +246,15 @@ export default function FleetForecasts() {
 
       {/* The fleets are the page's list, on the page (ListPage.md); with Maintenance the position
           classes follow as a second list, a Section of their own. */}
-        {ticked.length > 0 && !comparing && (
-          <div className="fleet-bulk-bar" data-testid="fleet-compare-bar">
-            <b>{ticked.length} ticked</b>
+        {!comparing && (
+          <PickBar count={ticked.length} onClear={() => setTicked([])} data-testid="fleet-compare-bar">
             <span className="text-muted m-0">
               {ticked.length < 2 ? "Tick another forecast to compare them." : `Compare up to ${MAX_COMPARE} side by side.`}
             </span>
             <button className="sm" disabled={ticked.length < 2} onClick={() => setComparing(true)}>
               Compare {ticked.length}
             </button>
-            <button className="secondary sm" onClick={() => setTicked([])}>Clear</button>
-          </div>
+          </PickBar>
         )}
         {comparing && ticked.length >= 2 && (
           <FleetCompare ids={ticked} onClear={() => { setComparing(false); setTicked([]); }} />

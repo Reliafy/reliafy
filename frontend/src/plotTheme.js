@@ -11,6 +11,7 @@
 
 import { csvFileName } from "./csv.js";
 import { formatPercent, formatPlain, formatWithUnit, roundSig } from "./format.js";
+import { plain } from "./chartNumbers.js";
 
 export const ACCENT = "#235edf"; // accent (blue-600)
 export const INK = "#1b1915"; // text (neutral-950)
@@ -135,6 +136,7 @@ export function deepMerge(base, over) {
 }
 
 const AXIS_KEY = /^[xy]axis\d*$/;
+const NAME_GAP = 8; // px between a list of names up the side and the plot: a marker at 0 reaches 5 or 6 of them
 
 // The chart's layout over the theme. Extra axes (xaxis2, yaxis2) get the same
 // axis defaults as the first pair. `narrow` (a phone): level tick labels, and
@@ -192,6 +194,8 @@ export function themedLayout(layout = {}, { narrow = false } = {}) {
   // Bars that touch have square corners: Plotly loses a rounded one that comes to half a pixel high
   // (a share of 0.3%, say), with an error in the console.
   if (layout.bargap === 0) base = { ...base, barcornerradius: 0 };
+  // Names down the side stand clear of the first mark: a dot at 0 is centred on the axis, over the end of its name.
+  if (layout.yaxis?.type === "category") base = { ...base, yaxis: { ...base.yaxis, ticklabelstandoff: NAME_GAP } };
   const merged = deepMerge(base, layout);
   // On a phone a legend inside the plot covers the points beside it: it goes above, as every other one.
   if (narrow && insidePlot(layout.legend)) merged.legend = BASE_LAYOUT.legend;
@@ -293,8 +297,7 @@ export const seriesSymbol = (i) => SYMBOLS[i % SYMBOLS.length];
 
 // What a chart is, in words, for a screen reader: its name (else its axes), then its lines.
 export function chartName(name, layout = {}, data = []) {
-  const words = (t) => (typeof t === "string" ? t : t?.text) || ""; // an axis with no title has only its font
-  const title = (ax) => words(ax?.title).replace(/<[^>]+>/g, " ").trim();
+  const title = (ax) => plain(ax?.title); // an axis with no title has only its font
   const y = title(layout?.yaxis);
   const x = title(layout?.xaxis);
   const what = name || (y && x ? `${y} against ${x}` : y || x);
@@ -390,6 +393,26 @@ export function reachesCorner(corner, boxes) {
       b.right > b.left && b.bottom > b.top &&
       b.right > corner.left && b.left < corner.right && b.bottom > corner.top && b.top < corner.bottom,
   );
+}
+
+// The box of something drawn with a stroke, a half pixel out each way: a level line's own box has no height,
+// and a box with none counts as not drawn (above). One that isn't drawn at all stays empty.
+export function strokeBox({ left, right, top, bottom }) {
+  if (!(right > left || bottom > top)) return { left, right, top, bottom };
+  return { left: left - 0.5, right: right + 0.5, top: top - 0.5, bottom: bottom + 0.5 };
+}
+
+// Whether a line runs under `corner`: `at(distance)` is the point {x, y} that far along it, of `length` px in
+// all. Read every few pixels, so a line that only starts low and ends high isn't taken for one that fills its box.
+const LINE_STEP = 6;
+export function lineReachesCorner(corner, length, at) {
+  if (!(length > 0)) return false;
+  const steps = Math.ceil(length / LINE_STEP);
+  for (let i = 0; i <= steps; i++) {
+    const { x, y } = at((length * i) / steps);
+    if (x > corner.left && x < corner.right && y > corner.top && y < corner.bottom) return true;
+  }
+  return false;
 }
 
 // The height of a chart that has one of its own (not one filling its box),

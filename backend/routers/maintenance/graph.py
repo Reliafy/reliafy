@@ -18,7 +18,7 @@ from backend.routers.maintenance._base import get_store, router
 def graph_access(ctx: AccessCtx = Depends(get_access)) -> AccessCtx:
     from backend.maintenance.access import graph_query_allowed
 
-    if not graph_query_allowed(ctx.user):
+    if not graph_query_allowed(ctx):
         raise HTTPException(status_code=404, detail="Not found.")
     return ctx
 

@@ -41,15 +41,17 @@ def _limit_of(m: Maintenance, task: dict, interval, unit, rule, hours_map) -> tu
 
     norm = svc._norm_unit(unit) or "days"
     if norm in svc.CALENDAR_UNITS:
+        planned = task.get("plan_from")  # on the plan's dates: every interval from its first (plan_dates.py)
+        start = planned["date"] if planned else task["start"]
         if rule and rule["kind"] == "shutdowns":
             # Due its interval after it was last done; done at the next shutdown (visits, _lib_task).
             return schedule.Recurrence.every(int(rule["every"]), rule["unit"], task["start"]), None
         if rule:
             return how_often.recurrence(rule, task["start"]), None
         if float(interval).is_integer() and interval >= 1:
-            return schedule.Recurrence.every(int(interval), norm, task["start"]), None
+            return schedule.Recurrence.every(int(interval), norm, start), None
         days = round(float(interval) * svc._DAYS_PER[norm])
-        return schedule.Recurrence.every(max(1, days), "days", task["start"]), None
+        return schedule.Recurrence.every(max(1, days), "days", start), None
     if norm != "hours":
         return None, f"by use in {unit}: only operating hours are put on dates for now"
     if hours_map is None:
@@ -90,6 +92,16 @@ def _outside(spans, visits, anchor: str):
     return Recurrence.from_dict(data)
 
 
+def _numbered_visits(m: Maintenance, pkg: dict, start: date, end: date) -> list[tuple[date, int]]:
+    """A package's dates in a period, each with its visit number: the same for every task in it, so read once."""
+    memo = m._memo.setdefault("numbered_visits", {})
+    key = (pkg["id"], start, end)
+    if key not in memo:
+        cad = m._cadence(pkg)
+        memo[key] = [(d, cad.number(d)) for d in cad.dates(start, end, 4000)]
+    return memo[key]
+
+
 def _package_visits(m: Maintenance, task: dict, start: date, end: date):
     """The visits of the active calendar package a task is in that it's done on (its visit rule:
     every visit, or every Nth), from ``start`` to ``end``, as a library Recurrence; None when the
@@ -103,12 +115,21 @@ def _package_visits(m: Maintenance, task: dict, start: date, end: date):
     if root.get("unit") == "hours" or (pkg["id"] == root["id"] and root.get("timing") != "fixed"):
         return None
     try:
-        cad = m._cadence(pkg)
-        nth = int(member.get("every_nth") or 1) if member.get("visit_rule") == "nth" else 1
-        days = [d for d in cad.dates(start, end + timedelta(days=366), 4000) if (cad.number(d) - 1) % nth == 0]
+        days = [d for d, number in _numbered_visits(m, pkg, start, end + timedelta(days=366))
+                if m._own_turn(task, entry, member, number, d.isoformat())]
     except (ValueError, TypeError, KeyError, AttributeError):
         return None
     return Recurrence.on([d.isoformat() for d in days]) if days else None
+
+
+def _reading_from(m: Maintenance, task: dict, view: dict) -> float | None:
+    """The reading a task by use steps on from: when it was last done; on the plan's dates, or put off to a
+    reading, one interval before the one it's due at."""
+    interval, unit = m._use_limit(task)
+    if not task.get("plan_from") and task.get("due_reading") is None:
+        return task.get("last_done_reading")
+    at = next((lim["due_at_reading"] for lim in view.get("limits") or [] if lim.get("due_at_reading") is not None), None)
+    return None if at is None or not unit else at - interval
 
 
 def _lib_task(m: Maintenance, task: dict, hours_map, end: date, name: str | None = None, hours_only: bool = False,
@@ -143,7 +164,7 @@ def _lib_task(m: Maintenance, task: dict, hours_map, end: date, name: str | None
                                                        and not svc._is_calendar(task["also_unit"]))
     last_reading = None
     if by_use:
-        last_reading = task.get("last_done_reading")
+        last_reading = _reading_from(m, task, view)
         readings = hours_map["readings"]
         if last_reading is None and readings:
             last_reading = svc._reading_at(readings, task.get("last_done") or task["start"])
@@ -151,7 +172,8 @@ def _lib_task(m: Maintenance, task: dict, hours_map, end: date, name: str | None
             last_reading = float(readings[0]["value"]) if readings else 0.0
     # As the task view counts it: an interval from when it was last done, else from when it was made;
     # a date it was set to fall due (its start, or rescheduled) comes first, then its limits from there.
-    first = svc._first_due(task)
+    first = m.put_off_to(task) or svc._first_due(task)
+    visit_on = None  # the own date of the package's visit it's next done on, where that's held on another day
     if not by_use and view.get("due_by") == "package":
         # In an active work package on the calendar: done on the package's visits, from the next
         # visit it's due on, as its Next due says (PLN-J10: the Cost forecast put a seal change a
@@ -161,6 +183,10 @@ def _lib_task(m: Maintenance, task: dict, hours_map, end: date, name: str | None
             visits = pkg_visits
         if view.get("next_due") and not first:
             first = view["next_due"]
+            visit = view.get("visit") or {}
+            # Put off, or not held on a day off: the package's other visits stay where they are, so the
+            # one after isn't too soon after it.
+            visit_on = visit["original_due"] if visit.get("moved") else None
     spans = [] if by_use else _out_of_service_spans(m, task)
     if spans:
         day0 = (start or date.fromisoformat(m.today())).isoformat()
@@ -171,17 +197,21 @@ def _lib_task(m: Maintenance, task: dict, hours_map, end: date, name: str | None
                 # Out now: due when it's back, unless its own date comes later (PLN-J09).
                 own = [lim["next_due"] for lim in view.get("limits") or [] if lim.get("next_due")]
                 if first and first < b or not first and (not own or min(own) < b):
-                    first = b
+                    first, visit_on = b, None
         visits = _outside(spans, visits, min([day0] + [a for a, _b in spans]))
         if visits is None:
             return None, "at shutdowns: no planned shutdown here while it's in service"
     on_pattern = bool(task.get("rule")) and task["rule"]["kind"] != "shutdowns"
-    last_done = first or task.get("last_done") or (None if on_pattern else task["start"])
+    last_done = visit_on or first or task.get("last_done") or (None if on_pattern else task["start"])
+    planned = task.get("plan_from")
+    if planned and first and not by_use:  # put off or brought forward: the plan goes on from its own date
+        last_done = max(first, m.own_date(task) or first)
     if last_done and last_done > end.isoformat():
         last_done = None
     cost = (view.get("cost") or {}).get("amount")
     lib = schedule.LibraryTask(name or task["name"], every=every, also=also, last_done=last_done, cost=cost,
-                               duration=_labour_hours(view), last_done_reading=last_reading, visits=visits)
+                               duration=_labour_hours(view), last_done_reading=last_reading, visits=visits,
+                               resets=False if planned else None)
     basis = hours_map["basis"]["text"] if by_use else "At planned shutdowns" if visits else "On the calendar"
     return (lib, view, basis, first if first and first <= end.isoformat() else None, by_use), None
 

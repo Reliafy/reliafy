@@ -95,7 +95,8 @@ def _when_covered(value) -> str | None:
         return None
     if value not in CLOCKS:
         raise Invalid("when_covered is restart (count again from the visit that covered it), keep (stay on its own "
-                      "dates) or by_timing (fixed dates keep; counted from the last visit, or by hours, restart).")
+                      "dates) or by_timing (on the plan's dates, keep; counted from the day it was done, or by hours, "
+                      "restart).")
     return value
 
 

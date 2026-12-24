@@ -11,13 +11,14 @@
 import { sheetCsv } from "./csv.js";
 import { nextSort, sortParam } from "./lsaTab.js";
 import { dayOf } from "./dates.js";
-import { dayText, readingValueText } from "./measuringPoint.js";
+import { dayText, fedValueText, readingValueText } from "./measuringPoint.js";
 import { consumableState, monthlyTotals, qtyText, stockText } from "./consumables.js";
 import {
   STATES, channelChip, channelPlace, channelValues, isFed, isSetting, needsAttention, nextReading, nextReadingOn, placeOf, pointChip,
   pointState, readingDue, recentValues, withUnit,
 } from "./measurementsTab.js";
 import { typedNumber } from "./typedNumber.js";
+import { canReplaceMeter, meterReading } from "./restarts.js";
 
 export { nextSort, sortParam };
 
@@ -25,7 +26,7 @@ export const MEAS_COLUMNS = [
   { id: "position", label: "Position", width: 170, title: "The position (or item) it's on" },
   { id: "point", label: "Point", width: 200, title: "Its name, and the tag a feed sends" },
   { id: "kind", label: "Kind", width: 104, title: "Condition, setting, counter, or fed (a sensor or a feed sends it)" },
-  { id: "latest", label: "Latest", width: 150, num: true, title: "The latest value, and when" },
+  { id: "latest", label: "Latest", width: 170, num: true, align: "num", title: "The latest value, and when" },
   { id: "state", label: "State", width: 150, title: "OK, needs attention, a reading due, or no reading yet; a setting says when it was set" },
   { id: "trend", label: "Trend", width: 132, title: "The recent values (a setting: a step line)" },
   { id: "due", label: "Next due", width: 112, title: "When the next hand reading falls due: the last reading plus the interval of the task that reads it; with no task, an estimate from its usual gap" },
@@ -127,13 +128,18 @@ export function tableRows(points = [], channels = [], today, fittedAt = new Map(
 // When a value was taken, short: "18 Oct 2026" (a feed's instant: its day).
 export const whenText = (when) => (when ? dayText(when) : "");
 
+// A row's latest value with its unit: a fed one to the figures that say its size, one typed as it was typed
+// (`whole`: a fed one as it came, for the tooltip).
+export const valueText = (r, { whole = false } = {}) =>
+  (r.value == null ? "" : withUnit((r.kind === "Fed" && !whole ? fedValueText : readingValueText)(r.value), r.unit));
+
 // What a column shows for a row (and what it searches by).
 export function cellText(r, col) {
   switch (col) {
     case "position": return r.place.name;
     case "point": return [r.name, r.tag].filter(Boolean).join(" ");
     case "kind": return r.kind;
-    case "latest": return r.value == null ? "" : `${withUnit(readingValueText(r.value), r.unit)} ${whenText(r.when)}`.trim();
+    case "latest": return r.value == null ? "" : `${valueText(r)} ${whenText(r.when)}`.trim();
     case "state": return r.state.label;
     case "due": return r.due ? dayText(r.due) : "";
     default: return "";
@@ -196,8 +202,10 @@ export function checkValue(text, point) {
     if (point.range_min != null && v < point.range_min) return { error: `Lowest allowed is ${withUnit(point.range_min, point.unit || "")}` };
     if (point.range_max != null && v > point.range_max) return { error: `Highest allowed is ${withUnit(point.range_max, point.unit || "")}` };
   }
-  if (point.kind === "counter" && point.reading != null && v < point.reading) {
-    return { error: `A counter only goes up: the last was ${withUnit(readingValueText(point.reading), point.unit || "")}` };
+  // As the meter there now shows it (its use goes on past one that's been replaced).
+  const last = meterReading(point);
+  if (point.kind === "counter" && last != null && v < last) {
+    return { error: `A counter only goes up: the last was ${withUnit(readingValueText(last), point.unit || "")}. New meter? Pick Meter replaced… from its ⋯` };
   }
   return { value: v };
 }
@@ -227,13 +235,14 @@ export function rowMenu(r) {
     { id: "page", label: "Open" },
     manual ? { id: "record", label: record }
       : { id: "record", label: record, disabled: true, reason: p.derived ? "Worked out from a signal channel" : `Read by a feed${p.tag ? ` (${p.tag})` : ""}` },
+    canReplaceMeter(p) && { id: "meter", label: "Meter replaced…" },
     { id: "limits", label: p.kind === "condition" ? "Edit limits…" : "Edit…" },
     p.derived ? { id: "move", label: "Move…", disabled: true, reason: "Stays with its signal channel" }
       : !p.position?.id ? { id: "move", label: "Move…", disabled: true, reason: "An item's point travels with the item" }
         : { id: "move", label: "Move…" },
     p.derived ? { id: "retire", label: "Retire…", disabled: true, reason: "Stop watching the band on its channel instead", danger: true }
       : { id: "retire", label: "Retire…", danger: true },
-  ];
+  ].filter(Boolean);
 }
 
 // The rows shown, as CSV: every column in words, with the value and unit apart.

@@ -461,7 +461,7 @@ test("one order at every level: its notes under the title and chips, what's insi
     const taskLines = todo.getByRole("list", { name: "The decision's tasks" }).getByRole("listitem");
     await expect(taskLines).toHaveCount(2);
     await expect(taskLines.nth(0)).toContainText(`Check the seal ${tag}`);
-    await expect(taskLines.nth(0)).toContainText("every 1 month");
+    await expect(taskLines.nth(0)).toContainText("every month");
     await expectChosen(todo.getByRole("combobox", { name: `Kind of “Check the seal ${tag}”` }), "on_condition");
     await expectChosen(todo.getByRole("combobox", { name: `Kind of “Replace the seal ${tag}”` }), "fixed_interval");
     await expect(todo.locator(".rim-cards")).toHaveCount(0);

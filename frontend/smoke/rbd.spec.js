@@ -573,6 +573,12 @@ test("the maintenance plan edits planned work and duty in place", async ({ page,
   await page.keyboard.press("Escape");
   const plan = page.getByRole("region", { name: "Maintenance plan" });
   await expect(plan).toBeVisible();
+  // The plan starts under the canvas: every zoom button stays whole above it.
+  const lowestZoom = page.locator(".rbd-canvas .react-flow__controls-button").last();
+  await expect.poll(async () => {
+    const [button, below] = [await lowestZoom.boundingBox(), await plan.boundingBox()];
+    return button.y + button.height <= below.y;
+  }).toBe(true);
   await choose(plan.getByLabel("Component 1: task"), "age");
   await choose(plan.getByLabel("Component 1: counted in"), "operating");
   await plan.getByLabel("Component 1: every").fill("500");

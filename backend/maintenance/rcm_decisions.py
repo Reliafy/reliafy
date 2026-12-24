@@ -24,10 +24,10 @@ there is one copy.
 
 from __future__ import annotations
 
-import uuid
 from types import SimpleNamespace
 
 from backend.maintenance import fmea
+from backend.maintenance.store import new_id
 from backend.services import access
 from backend.services import reports as reports_service
 from backend.services import degradation as degradation_service
@@ -437,8 +437,9 @@ EXPECTED_EVIDENCE = {
 }
 
 
-def _clean_interval(given: dict, cleaned: dict) -> None:
-    """A task's interval (a positive number) and its unit, into ``cleaned``."""
+def _clean_interval(given: dict, cleaned: dict, timing: bool = False) -> None:
+    """A task's interval (a positive number) and its unit, into ``cleaned``. ``timing``: the rest of
+    its timing too (a pattern, a second limit...), as ``cleaned["timing"]`` (decision_timing.py)."""
     interval = given.get("interval")
     if interval is not None and interval != "":
         try:
@@ -451,6 +452,10 @@ def _clean_interval(given: dict, cleaned: dict) -> None:
         unit = str(given.get("interval_unit") or "").strip()
         if unit:
             cleaned["interval_unit"] = unit
+    if timing:
+        from backend.maintenance import decision_timing
+
+        decision_timing.clean_into(given, cleaned)
 
 
 def _clean_evidence(evidence) -> dict | None:
@@ -538,7 +543,7 @@ def _clean_on_found(value, outcome) -> str:
     return text
 
 
-def _clean_members(raw) -> list[dict]:
+def _clean_members(raw, timing: bool = False) -> list[dict]:
     """A combination's members ({outcome, task, interval, interval_unit,
     task_id, evidence}), checked against the combination rules, the scheduled
     ones first in the order given and a redesign last. One member is a plain
@@ -547,15 +552,18 @@ def _clean_members(raw) -> list[dict]:
     if not isinstance(raw, list) or not all(isinstance(x, dict) for x in raw):
         raise RcmValidationError("outcomes is a list of {outcome, task, interval, interval_unit, task_id, evidence}, "
                                  "one per task of the combination.")
+    from backend.maintenance import decision_timing
+
     members = []
     for given in raw:
         outcome = given.get("outcome")
         if outcome not in OUTCOMES:
             raise RcmValidationError(f"Each of outcomes needs its outcome, one of {', '.join(OUTCOMES)}"
                                      f"{f' (not {outcome!r})' if outcome else ''}.")
+        decision_timing.check_fields(given, outcome, on_tree=timing, member=True)
         member = {"outcome": outcome}
         if outcome in SCHEDULED:
-            _clean_interval(given, member)
+            _clean_interval(given, member, timing)
             task = str(given.get("task") or "").strip()
             if task:
                 member["task"] = task
@@ -588,12 +596,20 @@ def _clean_members(raw) -> list[dict]:
     return sorted(members, key=lambda m: m["outcome"] == "redesign")
 
 
-def _clean_decision(decision) -> dict | None:
+def _clean_decision(decision, timing: bool = False) -> dict | None:
+    """A decision checked and tidied. ``timing`` (the asset tree's): with the rest of its task's
+    timing, its own or each member's (``timing``), and any field it doesn't take refused."""
     if decision is None:
         return None
-    members = single_task = None
+    if not isinstance(decision, dict):
+        raise RcmValidationError("A decision is an object: {outcome, task, interval, interval_unit, ...}.")
+    from backend.maintenance import decision_timing
+
+    members = single = single_task = None
     if decision.get("outcomes") not in (None, []):
-        members = _clean_members(decision["outcomes"])
+        members = _clean_members(decision["outcomes"], timing)
+        if timing:
+            decision_timing.onto_first(decision, members[0])
         said = decision.get("outcome")
         if said and said not in [m["outcome"] for m in members]:
             raise RcmValidationError(f"outcome is the first of outcomes (or left out): {said} isn't one of them.")
@@ -604,7 +620,7 @@ def _clean_decision(decision) -> dict | None:
         if len(members) == 1:
             # One member is a plain decision; its task_id (if any) is the decision's, and
             # its evidence (and on_found) too when the decision gives none.
-            members, single_task = None, first.get("task_id")
+            members, single, single_task = None, first, first.get("task_id")
             if first.get("evidence") and not decision.get("evidence"):
                 decision["evidence"] = first["evidence"]
             if "on_found" in first and "on_found" not in decision:
@@ -623,6 +639,7 @@ def _clean_decision(decision) -> dict | None:
         )
     if outcome not in OUTCOMES:
         raise RcmValidationError(f"Unknown outcome '{outcome}': it's one of {', '.join(OUTCOMES)}.")
+    decision_timing.check_fields(decision, outcome, on_tree=timing)
     cleaned = {"outcome": outcome}
 
     if outcome == "rtf":
@@ -633,7 +650,9 @@ def _clean_decision(decision) -> dict | None:
             )
         cleaned["rtf_basis"] = basis
 
-    _clean_interval(decision, cleaned)
+    _clean_interval(decision, cleaned, timing and members is None and not single)
+    if single and single.get("timing"):
+        cleaned["timing"] = single["timing"]  # its one member's, as its interval is
 
     for key in ("task", "notes"):
         value = str(decision.get(key) or "").strip()
@@ -663,7 +682,7 @@ def _require_text(node: dict, what: str) -> str:
 
 def _node_id(node: dict) -> str:
     nid = node.get("id")
-    return nid if isinstance(nid, str) and nid.strip() else uuid.uuid4().hex
+    return nid if isinstance(nid, str) and nid.strip() else new_id()
 
 
 def clean_consequence(consequence, hidden=None) -> tuple[bool | None, str | None]:

@@ -23,6 +23,8 @@ never from running 24 hours a day.
 
 from __future__ import annotations
 
+from datetime import date
+
 from backend.maintenance.rcm_decisions import norm_unit
 
 CALENDAR = {"days", "weeks", "months", "years"}
@@ -38,6 +40,11 @@ def _blank(why: str) -> dict:
     return {"on": None, "at_reading": None, "unit": None, "basis": None, "why": why, "overdue": False}
 
 
+def day_words(day: str) -> str:
+    d = date.fromisoformat(day[:10])
+    return f"{d.day} {d.strftime('%b')} {d.year}"
+
+
 def _calendar(unit) -> bool:
     return norm_unit(unit) in CALENDAR
 
@@ -51,17 +58,20 @@ def _limit_next(task: dict, lim: dict, unit) -> dict:
     if _calendar(unit):
         first = lim.get("first_due") or task.get("first_due")
         pattern = rule and rule.get("kind") not in (None, "every", "shutdowns")
-        if not (done or first or pattern):
+        planned = lim.get("on_plan")  # its dates are the plan's, whenever it was last done
+        if not (done or first or pattern or planned):
             return _blank(NO_RECORD)
         if not lim.get("next_due"):
             return _blank(NO_RECORD)
         basis = ("Set to fall due on this date" if first and not done
                  else f"On its pattern: {lim['limit']}" if pattern and not done
+                 else f"On the plan's dates, every {lim['limit']}" if planned
                  else f"{lim['limit']} after the item there was fitted" if task.get("fitted_on")
+                 else f"{lim['limit']} after it was restarted" if task.get("restarted_from") == done
                  else f"{lim['limit']} after it was last done")
         return {"on": lim["next_due"], "at_reading": None, "unit": None, "basis": basis, "why": None, "overdue": False}
     # By use: from the reading it was last done at.
-    if not done and task.get("last_done_reading") is None:
+    if not done and task.get("last_done_reading") is None and not lim.get("on_plan"):
         return _blank(NO_RECORD_USE)
     target = lim.get("due_at_reading")
     if target is None:
@@ -90,6 +100,15 @@ def task_next(task: dict, view: dict, today: str, overdue_shown: bool = True) ->
     if view.get("on_event") and not view.get("open_work_order"):
         return _blank("Raised by an event, not on a date")
     wo = view.get("open_work_order")
+    left = view.get("left_off")
+    if left and not view.get("out_of_service"):
+        # Left off a visit and not done since: due from that visit still, on the next one.
+        goes = (f"on work order #{wo['number']} now" if wo else
+                f"it goes on the visit of {day_words(view['scheduled_due'])}" if view.get("scheduled_due") else
+                "it goes on the next visit")
+        return {"on": left["visit_on"], "at_reading": None, "unit": None,
+                "basis": f"Left off the visit of {day_words(left['visit_on'])}: {goes}", "why": None,
+                "overdue": bool(left["late"] or view.get("overdue")) and overdue_shown}
     if wo and wo.get("due"):
         out = {"on": wo["due"], "at_reading": None, "unit": None,
                "basis": f"Owed on work order #{wo['number']}", "why": None}
@@ -113,6 +132,13 @@ def task_next(task: dict, view: dict, today: str, overdue_shown: bool = True) ->
         carried = view["overdue_before_package"]
         return {"on": carried["due"], "at_reading": None, "unit": None,
                 "basis": "Overdue from before it joined its package", "why": None, "overdue": overdue_shown}
+    if view.get("due_by") == "own_job":
+        # In a package, but no visit fits its limit since it was restarted (restart_visits.py).
+        on, reading = view.get("next_due"), view.get("due_at_reading")
+        return {"on": on, "at_reading": reading, "unit": "hours" if reading is not None else None,
+                "basis": f"A job of its own: no visit of {view['package']['name']} fits its limit" if on else None,
+                "why": None if on else "No duty or measured readings on the position to put a date on it",
+                "overdue": bool(on and view.get("overdue")) and overdue_shown}
     if view.get("due_by") == "package" and view.get("package"):
         pkg = view["package"]
         name = pkg.get("name") or "its package"
@@ -126,6 +152,9 @@ def task_next(task: dict, view: dict, today: str, overdue_shown: bool = True) ->
                "why": None if on else f"On a visit of {name}: no duty or measured readings to put a date on it"}
         return {**out, "overdue": bool(on and view.get("overdue")) and overdue_shown}
     restarted_on = (view.get("on_replace") or {}).get("restarted_on")
+    if view.get("restart"):
+        # Restarted by a job or by hand since it was last done (restart_links.py): that's its record.
+        task = {**task, "last_done": restarted_on, "restarted_from": restarted_on}
     if restarted_on and not task.get("last_done") and task.get("last_done_reading") is None:
         # Never done, counted from when the item there was fitted (restart.py): that's its record.
         task = {**task, "last_done": restarted_on, "fitted_on": restarted_on}
@@ -144,6 +173,12 @@ def task_next(task: dict, view: dict, today: str, overdue_shown: bool = True) ->
     return out
 
 
+def owed_words(owed: dict) -> str:
+    """A visit that has passed with no work order for it: "Still to do, 3 visits missed"."""
+    missed = owed.get("visits_missed") or 0
+    return "Still to do: no work order was raised for it" + (f". {missed} visits missed" if missed > 1 else "")
+
+
 def package_next(pkg_out: dict, basis_kind: str | None = None) -> dict:
     """A package's next visit, known or blank (``pkg_out``: the package as listed, its next_visit
     worked out; ``basis_kind``: what a package by hours dates its visits from). A package's visits
@@ -153,21 +188,24 @@ def package_next(pkg_out: dict, basis_kind: str | None = None) -> dict:
         return _blank("Retired")
     wo = pkg_out.get("open_work_order")
     if wo and wo.get("visit_on"):
-        return {"on": wo["visit_on"], "at_reading": None, "unit": None,
+        return {"on": wo.get("moved_to") or wo["visit_on"], "at_reading": None, "unit": None,
                 "basis": f"The visit on work order #{wo['number']}", "why": None, "overdue": bool(wo.get("late"))}
     if status == "paused":
         pause = pkg_out.get("pause") or {}
         return _blank(f"Paused{' until ' + pause['until'] if pause.get('until') else ', with no return date'}")
     nxt = pkg_out.get("next_visit")
+    owed = pkg_out.get("owed_visit") or {}
+    basis = "Its next visit" if not owed else owed_words(owed)
     hours = (pkg_out.get("cadence") or {}).get("unit") == "hours"
     if hours:
         reading = pkg_out.get("next_visit_hours")
         if reading is None:
             return _blank("No visit to come")
         if nxt and basis_kind in DATED_BASES:
-            return {"on": nxt, "at_reading": reading, "unit": "hours", "basis": "Its next visit", "why": None, "overdue": False}
+            return {"on": nxt, "at_reading": reading, "unit": "hours", "basis": basis, "why": None,
+                    "overdue": bool(owed.get("late"))}
         return {"on": None, "at_reading": reading, "unit": "hours", "basis": None,
                 "why": "No duty or measured readings on the position to put a date on it", "overdue": False}
     if not nxt:
         return _blank("No visit to come")
-    return {"on": nxt, "at_reading": None, "unit": None, "basis": "Its next visit", "why": None, "overdue": False}
+    return {"on": nxt, "at_reading": None, "unit": None, "basis": basis, "why": None, "overdue": bool(owed.get("late"))}

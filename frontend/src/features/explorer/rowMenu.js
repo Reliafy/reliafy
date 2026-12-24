@@ -23,6 +23,7 @@ import {
 } from "../../treeRowMenu.js";
 import { canIsolate, isolateIncompleteItem } from "../../treeIsolate.js";
 import { removeTaskFromMode } from "../../components/RcmModeTasks.jsx";
+import { labelsPath } from "../../labels.js";
 import { buildItems, designActions } from "../../products.js";
 import { classKey } from "../../positionClass.js";
 import { TOP } from "./pieces.js";
@@ -31,7 +32,7 @@ import { TOP } from "./pieces.js";
 export function rowMenus(scope) {
   const {
     tabKey, navigate, root, phone, tab, fmeaOn, measOn, modelsOn, missionTabOn, missionsOn, tasksOn, opsOn, tableOn, assetTree, mode, setSelected,
-    setModal, setNewParent, setNewAt, setRowModal, setReportFor, setEventFor, confirm, ops, rcm, setSheetFor, setRcmFocus, setPanel, setEditing,
+    setModal, setNewParent, setNewAt, setRowModal, setReportFor, setEventFor, ops, rcm, setSheetFor, setRcmFocus, setPanel, setEditing,
     setDeciding, setAssigning, say, picked, setTpicked, tanchor, setTmode, setMoving, whole, display, setTab, reveal, openPane, openMerge,
     separateRow, openSheet, leavePane, runAdd, removeRow, deleteTreeRow, openLink, unlinkPair, pinTo, unpin, pinItem, isolateItem, clearFocus,
     isolateIncomplete, isolateKindAt, isolateAt, stepMove, viewOnly, designScope, kids, measAction, modelGroups, missionGroup, attachAt, modelAction,
@@ -210,6 +211,7 @@ export function rowMenus(scope) {
         requestFitting(r.key, r.ref.item ? "replace" : "fit");
       }
       else if (id === "tree-export") openSheet("export", { id: r.key, name: r.ref.name || "(no name)" });
+      else if (id === "tree-labels") leavePane().then((ok) => ok && navigate(labelsPath(r.type === "item" ? { item: r.key } : { inside: r.key })));
       else if (id === "build-item") scope.buildFrom(r.key);
       else if (id === "design-apply" || id === "design-revise") {
         // Apply to built items… / New revision…: its pane beside the tree, on the Summary tab.
@@ -255,7 +257,7 @@ export function rowMenus(scope) {
       // A task's row: off this failure mode (a shared task stays with the others), or retired.
       else if (id === "remove-task") {
         const m = whole.rows.get(r.ref.mode_id);
-        if (m) removeTaskFromMode({ confirm, ops, mode: m, task: r.ref.task, onSaid: say }).then((ok) => { if (ok) setRcmFocus(m.key); });
+        if (m) removeTaskFromMode({ ops, mode: m, task: r.ref.task, onSaid: say }).then((ok) => { if (ok) setRcmFocus(m.key); });
       } else if (id === "link-cause") openLink(r, "cause");
       else if (id === "link-effect") openLink(r, "effect");
       else if (id === "go") reveal(r.ref.cause_id);

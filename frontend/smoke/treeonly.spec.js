@@ -56,12 +56,14 @@ const OFFERED = {
     "Location inside": "POST /locations",
     "Add a position here": "POST /positions",
     "Rename…": "PATCH /locations/{location_id}",
+    "Print a label…": null,
     "Delete…": DELETE_PLACE,
   },
   position: {
     "Open in the Explorer": null,
     "Position inside": "POST /positions",
     "Edit position": EDIT_POSITION,
+    "Print a label…": null,
     "Delete…": DELETE_POSITION,
     "Fit an item": "POST /positions/{position_id}/fit",
     Remove: "POST /positions/{position_id}/remove",
@@ -79,6 +81,7 @@ const OFFERED = {
     "Edit details": "PATCH /items/{item_id}",
     "Add note": "PATCH /items/{item_id}",
     "Add a position inside it": "POST /positions",
+    "Print a label…": null,
     "Delete…": "POST /items/{item_id}/delete",
   },
 };
@@ -156,6 +159,19 @@ for (const [name, path] of Object.entries(PAGES)) {
     await expectHealthy(page, problems, { label: name });
   });
 }
+
+test("an ordinary account prints labels, and scanning one opens the asset", async ({ page, problems }) => {
+  const refused = await asOrdinary(page);
+  await open(page, `/asset-register/labels?inside=${ids.place}`);
+  await expect(page.getByRole("checkbox", { name: "Tick Tree only pump" })).toBeChecked();
+  await expect(page.getByRole("button", { name: "Print…" })).toBeEnabled();
+  await expectHealthy(page, problems, { label: "labels" });
+  await open(page, `/a/${ids.pump}`);
+  await expect(page).toHaveURL(PAGES.position());
+  await expect(page.getByRole("heading", { name: "Tree only pump", level: 1 })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Report a problem" })).toHaveCount(0); // the rest of Maintenance's
+  expect(refused, "read and refused").toEqual([]);
+});
 
 test("an ordinary account adds, fits and edits on the full pages", async ({ page, problems }) => {
   const refused = await asOrdinary(page);

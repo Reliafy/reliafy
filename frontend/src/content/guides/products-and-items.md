@@ -121,7 +121,7 @@ under **⋯** at the end of the row):
 - **Field reports**: on the product's row or any position in its design, the
   reports raised on the items built from it at that position and below, open
   ones first, each with the item's serial. Pick one to open it beside the tree.
-  **Report a problem** asks which item (serial) it happened on, then files the
+  **New failure report** asks which item (serial) it happened on, then files the
   report on that item's tree. If no items have been built yet, build one first
   with **Build an item…** on the product's Summary.
 

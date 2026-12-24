@@ -202,10 +202,11 @@ def create_upload(
     url_fallback; if that fails too, follow the response's fallback (guide topic uploads)."""
     user, db = _auth._caller(ctx), _db()
     if purpose == "document":
-        from backend.maintenance.access import allowed
+        from backend.maintenance.access import access_of
 
-        if not (config.MAINTENANCE_ENABLED and allowed(user)):
-            raise ToolError("Keeping documents isn't available on your account.")
+        may = access_of(user)
+        if not may.edit:  # kept in the workspace, so only where it can be changed
+            raise ToolError((may.all and may.why) or "Keeping documents isn't available on your account.")
     doc, token = uploads_service.create(
         db, user["uid"], purpose, filename, size_bytes,
         plan=_usage_plan(user), client=usage_service.client_of(user))

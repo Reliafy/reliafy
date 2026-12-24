@@ -8,12 +8,14 @@ from starlette.concurrency import run_in_threadpool
 
 from backend.db import get_session
 from backend.maintenance import class_lives
+from backend.maintenance.imports.profiles import profile_given
 from backend.maintenance.service import Invalid, Maintenance, NotFound
 from backend.errors import client_message
 from backend.services.access import AccessCtx, get_access
 from backend.routers.maintenance._base import (
     maintenance, maintenance_write, router, tree_maintenance, tree_maintenance_write, _run,
 )
+from backend.routers.maintenance.sheet_imports import sheet_rows
 
 
 @router.get("/proposals")
@@ -52,23 +54,17 @@ def counter_need(position_id: str, unit: str, task_id: str | None = None,
 
 
 @router.post("/import")
-async def import_sheet(file: UploadFile = File(...), dry_run: bool = Form(False),
-                       m: Maintenance = Depends(maintenance_write)) -> JSONResponse:
-    """Positions, items and their history from a CSV or Excel sheet (see importer.py)."""
-    from starlette.concurrency import run_in_threadpool
-
+def import_sheet(file: UploadFile = File(...), dry_run: bool = Form(False), kind: str = Form("history"),
+                 profile: str = Form(""), m: Maintenance = Depends(maintenance_write)) -> JSONResponse:
+    """Another system's records from a CSV or Excel sheet (see importer.py). ``profile``: how to read
+    it, a saved mapping's name or a mapping in full (JSON). A plan can need approval (_gate.py): the dry
+    run says so (``needs_approval``), and sent, the file waits with it."""
     from backend.maintenance import importer
 
-    data = await file.read(10 * 1024 * 1024 + 1)
-    if len(data) > 10 * 1024 * 1024:
-        return JSONResponse(status_code=413, content={"detail": "The file is over 10 MB."})
-    try:
-        rows = await run_in_threadpool(importer.rows_from_file, data, file.filename or "")
-    except Invalid as err:
-        return JSONResponse(status_code=422, content={"detail": client_message(err)})
-    except Exception:  # noqa: BLE001 - an unreadable file
-        return JSONResponse(status_code=422, content={"detail": "That file couldn't be read as CSV or Excel."})
-    return await run_in_threadpool(_run, importer.run, m, rows, dry_run)
+    rows = sheet_rows(file)
+    if isinstance(rows, JSONResponse):
+        return rows
+    return _run(lambda: importer.run(m, rows, dry_run, profile_given(profile), kind))
 
 
 @router.get("/hierarchy/export")

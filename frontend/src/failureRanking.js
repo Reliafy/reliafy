@@ -10,6 +10,7 @@ import { LEVEL_TEXT } from "./levels.js";
 export const VIEWS = [
   { value: "reports", label: "Reports" },
   { value: "ranking", label: "Ranking" },
+  { value: "downtime", label: "Downtime" },
 ];
 export const RANK_BY = [
   { value: "failures", label: "Failures" },
@@ -29,7 +30,7 @@ export const WINDOWS = [
 ];
 export const DEFAULT_RANKING = { group_by: "position", rank_by: "failures", window: "12m", since: "", until: "" };
 
-// What the address asks the History tab to open on (urlAsks.js): ?fview=ranking, and the ranking's
+// What the address asks the History tab to open on (urlAsks.js): ?fview=ranking or downtime, and the ranking's
 // ?group= (failure_mode, or "mode"; part; position), ?rank= and ?window=. Anything else: the usual.
 export function viewAsked(query) {
   const v = new URLSearchParams(query || "").get("fview");

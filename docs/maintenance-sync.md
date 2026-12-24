@@ -36,7 +36,7 @@ what a device adds to it.
 |---|---|
 | `op_id` | A UUID the device makes for the change. The server remembers it: the same op sent again is answered `duplicate` and nothing is recorded twice. |
 | `device_seq` | 1, 2, 3 … on that device. Ops in a push are applied in this order, whatever order they arrive in. |
-| `command`, `args` | `work_orders.status`, `work_orders.update` (only `append_note`, with an optional `at`), `work_orders.check`, `work_orders.mark`, `work_orders.labour`, `work_orders.part_used`, `work_orders.close`, `measurements.record`: the same arguments as the action of that name. `photos.add` (`target_id`, `caption`) goes to the photo route. |
+| `command`, `args` | `work_orders.status`, `work_orders.update` (only `append_note`, with an optional `at`), `work_orders.check`, `work_orders.mark`, `work_orders.labour`, `work_orders.part_used`, `work_orders.close`, `stops.add` (with its `work_order_id`), `measurements.record`: the same arguments as the action of that name (`check` takes `value` and `note` for a line that asks for an answer). `photos.add` (`target_id`, `caption`) goes to the photo route. |
 | `expects` | What the device saw when the change was made. Checked against what is so now: `work_order_status` (a list the work order must still be in), `fitment_id` (what was fitted, or null), `checklist_length`, `last_reading` (`{point_id, value}`). |
 | `device_time` | The device's clock when the change was made (ISO, `Z` or an offset). |
 | `clock_offset_ms` | The server's clock minus the device's, if the device has measured it; else null. |
@@ -58,7 +58,7 @@ what a device adds to it.
 | `applied` | Recorded now. | Marks it sent. |
 | `duplicate` | Recorded before. | Marks it sent. |
 | `held` | An op it follows hasn't been applied (`waiting_on`). | Keeps it; sends it after that one. |
-| `needs_decision` | Not recorded. `reason` is `closed_elsewhere`, `cancelled`, `precondition` (with `expectation`), `refused`, `not_found` or `clock`; `message` says it in plain words. | Shows it to the person. |
+| `needs_decision` | Not recorded. `reason` is `closed_elsewhere`, `cancelled`, `precondition` (with `expectation`), `refused`, `not_found`, `clock` or `approval` (a team's rule holds it: `needs_approval` says who would be asked); `message` says it in plain words. | Shows it to the person. For `approval`, sends the same op again with `approval: {reason}` once they say so: `applied`, with `sent_for_approval`, the request. |
 | `retry` | Not now (too many changes this minute). | Sends it again later, unchanged. |
 | `refused` | The op is malformed. | Reports it; sending it again won't help. |
 
@@ -115,8 +115,10 @@ One answer with what a device needs to do its work with no connection (`read`
 scope): every open work order in full, the most overdue first (at most 200;
 `more` says some were left out), or just the ones named. A work order in full
 is the view the app's own page reads: its position and location, tasks,
-checklist and instructions, the points to read with their last readings,
-failure modes and suggested parts. `briefs` are the list rows, `parts` the
+checklist and instructions, what the work needs (`needs`: permits, isolation,
+tools, parts, people), the points to read with their last readings, failure
+modes and suggested parts, and `closes_as`, the action a close most likely
+records (a replacement only where the task replaces the item). `briefs` are the list rows, `parts` the
 catalogue (number, name, unit) for "part used", `gone` the named ids that no
 longer exist.
 

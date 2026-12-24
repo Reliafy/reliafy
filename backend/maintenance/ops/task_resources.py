@@ -358,7 +358,8 @@ class TaskResourceOps:
         """One task's LSA page: the task (with its resources), the failure modes it
         serves (each with its function › functional failure), and what its lines can
         pick from: the measuring points and signal channels on what it's on and inside
-        it (for a tool line's point_id), and the parts on those positions' parts lists."""
+        it (for a tool line's point_id), and the parts on those positions' parts lists.
+        ``last_work``: the last work order that did it, and what it came to (job_lines.py)."""
         task = self._get(task_id, "Task")
         view = self._task_view(task)
         index = self._rcm_index()
@@ -391,14 +392,15 @@ class TaskResourceOps:
                 if listing["part"]["id"] not in seen:
                     seen.add(listing["part"]["id"])
                     parts.append({**listing["part"], "role": listing["role"], "quantity": listing["quantity"]})
-        return {"task": view, "modes": modes, "points": points, "parts": parts}
+        return {"task": view, "modes": modes, "points": points, "parts": parts,
+                "last_work": self.last_work(task["id"])}
 
     def _raise_for_trigger(self, task: dict, day: str, why: str) -> dict | None:
         """The task's work order, opened on ``day`` with what raised it in its notes;
         None when one is open already (one event, one work order) or the task or
         what it's on is retired. A work order that can't be opened is logged and
         skipped: it never stops the reading or event being recorded. Work orders off: none."""
-        if task.get("retired") or not work_management_on():
+        if task.get("retired") or not work_management_on(self):
             return None
         subject = _subject(self.s, self.org, task)
         if not subject or subject.get("retired"):
@@ -476,6 +478,21 @@ class TaskResourceOps:
         rain gauge), at most 200."""
         task = self._get(task_id, "Task")
         subject = _subject(self.s, self.org, task)
+        out: list[dict] = []
+        for nid in self._nodes_around(subject, area=False):
+            node = self.s.node(self.org, nid) or {}
+            for mp in sorted(self.s.inn(self.org, nid, "ON"), key=lambda m: (m.get("name") or "").lower()):
+                if mp["label"] == "MeasurementPoint" and mp.get("kind") == "condition" and not mp.get("retired"):
+                    out.append({"id": mp["id"], "name": mp["name"], "unit": mp.get("unit", ""),
+                                "alarm_above": mp.get("alarm_above"), "alarm_below": mp.get("alarm_below"),
+                                "on": {"id": nid, "name": node.get("name", "")}})
+                    if len(out) >= 200:
+                        return out
+        return out
+
+    def _nodes_around(self, subject: dict | None, area: bool = True) -> list[str]:
+        """What a task's measurements can be on, nearest first: what it's on, then the positions above it and
+        the rest of its asset; for a location (``area``), the positions there."""
         if subject is None:
             return []
         start = subject["id"]
@@ -487,20 +504,10 @@ class TaskResourceOps:
             above = self._ancestor_ids(start)
             top = above[-1] if above else start
             order += [start, *above, top, *self._below_ids(top)]
-        out, seen = [], set()
-        for nid in order:
-            if nid in seen:
-                continue
-            seen.add(nid)
-            node = self.s.node(self.org, nid) or {}
-            for mp in sorted(self.s.inn(self.org, nid, "ON"), key=lambda m: (m.get("name") or "").lower()):
-                if mp["label"] == "MeasurementPoint" and mp.get("kind") == "condition" and not mp.get("retired"):
-                    out.append({"id": mp["id"], "name": mp["name"], "unit": mp.get("unit", ""),
-                                "alarm_above": mp.get("alarm_above"), "alarm_below": mp.get("alarm_below"),
-                                "on": {"id": nid, "name": node.get("name", "")}})
-                    if len(out) >= 200:
-                        return out
-        return out
+        elif area and subject["label"] == "Location":
+            order += [p["id"] for p in self.s.nodes(self.org, "Position")
+                      if not p.get("retired") and self._in_area(subject, p)]
+        return list(dict.fromkeys(order))
 
     def retire_task(self, task_id: str, reason="") -> None:
         task = self._get(task_id, "Task")
@@ -537,7 +544,7 @@ class TaskResourceOps:
         if self.current_fitment(position_id):
             why.append(f"{who}{'s' if named else 'S'}omething is still fitted. Remove or move it first.")
         if any(w["label"] == "WorkOrder" and w["status"] in OPEN_STATUSES for w in self.s.inn(self.org, position_id, "ON")):
-            why.append(f"{who}{_open_work_why('it has' if named else 'It has')}")
+            why.append(f"{who}{_open_work_why('it has' if named else 'It has', self)}")
         why += [f"{who}{pkg['name']} (a work package) is on it: retire the package first."
                 for pkg in self.s.inn(self.org, position_id, "PLANNED_FOR") if not pkg.get("retired")]
         return why
@@ -630,9 +637,11 @@ class TaskResourceOps:
         if stock:
             why.append(f"Stock is on hand at {loc['name']}: issue or write it off first (maintenance parts.stock "
                        "with a negative quantity).")
+        if self.part_orders("open", location_id=location_id):
+            why.append(f"Parts are on order for {loc['name']}: change the store on those orders, or cancel them, first.")
         if any(w["label"] == "WorkOrder" and w["status"] in OPEN_STATUSES
                for w in self.s.inn(self.org, location_id, "ON")):
-            why.append(_open_work_why(f"{loc['name']} has"))
+            why.append(_open_work_why(f"{loc['name']} has", self))
         why += [f"{pkg['name']} (a work package) is at {loc['name']}: retire the package first."
                 for pkg in self.s.inn(self.org, location_id, "PLANNED_AT") if not pkg.get("retired")]
         return why

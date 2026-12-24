@@ -109,6 +109,7 @@ rf.download_document(document_id, "manual.pdf")
 
 reliafy.push_usage(fleet_id, [{"name": "Truck 01", "current_use": 5230}])
 reliafy.push_readings([{"tag": "PT-101", "value": 4.2}])
+reliafy.push_history(file="changes.csv", profile="Plant system")   # Reliafy Maintenance: items fitted, removed, failed
 reliafy.push_lives(dataset_id, file="new_failures.csv")
 ```
 

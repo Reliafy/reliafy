@@ -14,6 +14,7 @@ What a reading typed against a counter does is one rule here (``step``), for the
 from __future__ import annotations
 
 from backend.codes import near_name
+from backend.maintenance.core import meter_life as _meter_life
 from backend.maintenance.service import (
     USAGE_UNITS, Invalid, Maintenance, _is_calendar, _norm_unit, _readings, dated,
 )
@@ -45,6 +46,14 @@ def _fold(parts) -> tuple:
     return tuple(_squash(p).casefold() for p in parts)
 
 
+def shown(m: Maintenance, point: dict) -> list[dict]:
+    """A counter's readings as the meter on it now showed them. What's typed is what a meter shows, so once the
+    meter has been replaced the old one's readings aren't compared with it."""
+    rows = _readings(m.s, m.org, point, m.tz)
+    now = (rows[-1].get("meter") or 0) if rows else 0
+    return [{**x, "value": _meter_life.face(x)} for x in rows if (x.get("meter") or 0) == now]
+
+
 def step(m: Maintenance, point: dict | None, c: dict, retyped: bool = False) -> dict:
     """What a reading ``c`` ({value, on}) does against the counter it's typed for (None: there's none in its
     unit yet): {action, problem, note, reading}. The action is add (a counter, with it), read (a reading on
@@ -57,11 +66,14 @@ def step(m: Maintenance, point: dict | None, c: dict, retyped: bool = False) -> 
         return out | {"note": f"{point['name']} is read by a feed: its reading is left alone."}
     if point.get("derived"):
         return out | {"note": f"{point['name']} is worked out from a signal channel: its reading is left alone."}
-    readings = _readings(m.s, m.org, point, m.tz)
+    readings = shown(m, point)
     last = readings[-1] if readings else None
     if last is not None and any(x["on"] == c["on"] and float(x["value"]) == c["value"] for x in readings):
         return out
     if retyped and last is not None and last["on"] == c["on"]:
+        if last.get("swap"):
+            return out | {"problem": f"{point['name']}'s meter was replaced on {c['on']}, reading "
+                                     f"{float(last['value']):g}: correct that on the counter itself, or give a later day."}
         before = [x for x in readings if x["on"] < c["on"]]
         if before and c["value"] < float(before[-1]["value"]):
             return out | {"problem": _below(point, c, before[-1])}
@@ -78,7 +90,7 @@ def step(m: Maintenance, point: dict | None, c: dict, retyped: bool = False) -> 
 
 def _below(point: dict, c: dict, last: dict) -> str:
     return (f"Reading {c['value']:g} is below {point['name']}'s last ({float(last['value']):g} on {last['on']}): a "
-            "counter only goes up.")
+            "counter only goes up. If its meter was replaced, record that first (Meter replaced).")
 
 
 def write(m: Maintenance, position_id: str, c: dict) -> None:
@@ -121,7 +133,7 @@ class Meters:
         return next((p for p in self.at(position_id) if _norm_unit(p.get("unit")) == unit), None)
 
     def last(self, point: dict) -> dict | None:
-        readings = _readings(self.m.s, self.m.org, point, self.m.tz)
+        readings = shown(self.m, point)
         return readings[-1] if readings else None
 
 

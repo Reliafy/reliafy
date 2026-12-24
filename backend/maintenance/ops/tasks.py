@@ -6,7 +6,7 @@ import logging
 import re
 from datetime import date, datetime, timedelta, timezone
 
-from backend.maintenance import how_often, next_due as _next_due, task_season as _task_season
+from backend.maintenance import checklist_answers, how_often, next_due as _next_due, plan_dates, task_season as _task_season
 from backend.maintenance.rcm_decisions import norm_unit as _norm_unit
 from backend.services import time_zones
 from backend.maintenance.core.cadence import _meter_map, meter_words
@@ -93,7 +93,7 @@ class TaskOps:
         return {"built": {"id": top["id"], "name": top["name"], "serial": self._built_serial(top)}}
 
     def _tasks_on(self, position_id: str) -> list[dict]:
-        return [t for t in self.s.inn(self.org, position_id, "ON") if t["label"] == "Task" and not t.get("retired")]
+        return [t for t in self.s.inn(self.org, position_id, "ON", "Task") if not t.get("retired")]
 
     def _due_by(self, task: dict, interval: float, unit: str, rule: dict | None = None) -> dict:
         """When one limit of a task falls due: on the calendar, or by use from its
@@ -126,9 +126,10 @@ class TaskOps:
                 return {"limit": limit, "next_due": first, "first_due": first}
             if subject.get("label") == "Item" and task.get("while_stored") == "pause":
                 return {"limit": limit, **self._paused_due(subject, base, interval, unit)}
+            planned = {"on_plan": True} if task.get("plan_from") else {}
             if task.get("season") or task.get("excluding"):
-                return {"limit": f"{limit}, {_task_season.describe(task)}", "next_due": self.seasonal_due(task, interval, unit)}
-            return {"limit": limit, "next_due": add_interval(base, interval, unit)}
+                return {"limit": f"{limit}, {_task_season.describe(task)}", "next_due": self.seasonal_due(task, interval, unit), **planned}
+            return {"limit": limit, "next_due": plan_dates.interval_due(task, interval, unit), **planned}
         meter = _task_point(self.s, self.org, task)
         if meter is None and subject.get("label") == "Item":
             return {"limit": limit, **self._item_use_due(task, subject, interval, unit, base)}
@@ -145,7 +146,7 @@ class TaskOps:
         if holder and on and on["id"] != holder["id"]:
             # Counted on a meter above it (the pump's, for its seal): say which.
             brief["on"] = {"id": on["id"], "name": on.get("name") or ""}
-        due = self._due_from(task, interval, readings, base, brief, mapped=mapped)
+        due = self._due_from(task, interval, readings, base, brief, mapped=mapped, target=self._put_off_reading(task, unit))
         if brief.get("on") and isinstance(due.get("basis"), dict) and due["basis"].get("text"):
             due["basis"] = {**due["basis"], "text": f"{due['basis']['text']}; {meter_words(meter, on)}"}
         return {"limit": limit, **due}
@@ -231,7 +232,7 @@ class TaskOps:
 
     @staticmethod
     def _due_from(task: dict, interval: float, readings: list[dict], base: str, counter: dict,
-                  accruing: bool = True, mapped: dict | None = None) -> dict:
+                  accruing: bool = True, mapped: dict | None = None, target: float | None = None) -> dict:
         """A limit by use from a counter's readings: the reading it falls due at, and the
         day it was crossed or will be: through the position's operating plan where it has
         one (``mapped``: the moment the meter crosses it and the stop after), else from the
@@ -239,15 +240,20 @@ class TaskOps:
         runs all the time, 24 h a day from its latest reading (Derryn, 21 Nov 2026: "assume
         continuous use unless there is a duty against that position"; basis kind
         "continuous", the screens link it to Operations), rather than having no date. Not
-        while ``accruing`` is False: an item out of service adds no use. ``basis`` says which."""
-        start = task.get("last_done_reading")
-        if start is None:
-            start = _reading_at(readings, base)
-        if start is None:
-            start = readings[0]["value"]
-        target = start + interval
+        while ``accruing`` is False: an item out of service adds no use. ``basis`` says which.
+        ``target``: the reading it was put off to, in place of its own."""
+        plan = task.get("plan_from")
+        if target is None and plan:
+            target = plan_dates.next_reading(plan, interval, readings)
+        elif target is None:
+            start = task.get("last_done_reading")
+            if start is None:
+                start = _reading_at(readings, base)
+            if start is None:
+                start = readings[0]["value"]
+            target = start + interval
         last, rate = readings[-1], _rate(readings)
-        out = {"due_at_reading": round(target, 2),
+        out = {"due_at_reading": round(target, 2), **({"on_plan": True} if plan else {}),
                "counter": {**counter, "reading": last["value"], "read_on": last["on"],
                            "rate_per_day": rate and round(rate, 3)}}
         if last["value"] >= target:
@@ -299,7 +305,7 @@ class TaskOps:
                     "note": f"needs {_a(unit)} counter on the item, or on the position it's fitted to (with readings)"}
         out = self._due_from(task, interval, used["rows"], base,
                              {"id": None, "name": f"{unit} while fitted", "unit": unit, "derived": True},
-                             accruing=bool(fitted))
+                             accruing=bool(fitted), target=self._put_off_reading(task, unit))
         if used["uncounted"]:
             names = ", ".join(sorted({p["name"] for p in used["uncounted"]}))
             out["uncounted"] = used["uncounted"]
@@ -348,7 +354,9 @@ class TaskOps:
         if not on_event and task.get("also_interval") and task.get("also_unit"):
             limits.append(self._due_by(task, task["also_interval"], task["also_unit"]))
         dues = [lim["next_due"] for lim in limits if lim["next_due"]]
-        nxt = min(dues) if dues else None
+        # On the day it's held: put off, or moved off a non-working day (visit_moves.py).
+        visit = self.task_visit(task, limits)
+        nxt = visit["due"] if visit else min(dues) if dues else None
         open_wo = self._open_wo_for(self.s.inn(self.org, task["id"], "FOR"))
         mode = sorted(self.s.out(self.org, task["id"], "MITIGATES"), key=lambda m: (m.get("text") or "", m["id"]))
         subject = _subject(self.s, self.org, task)
@@ -372,17 +380,20 @@ class TaskOps:
             "interval": task["interval"], "unit": task["unit"],
             # A pattern its dates follow (how_often.py), with it in words; null: the interval alone.
             "rule": task.get("rule"), "rule_text": task.get("rule") and how_often.describe(task["rule"]),
+            # What the next one counts from: the day it was done, or the plan's dates (plan_dates.py).
+            "counts_from": {**self.counts_from(task), "later": self.later_by_plan(task)},
             # Months it's done in and dates it isn't (task_season.py), with them in words.
             "season": task.get("season"), "excluding": task.get("excluding"),
             "season_text": _task_season.describe(task),
             "also_interval": task.get("also_interval"), "also_unit": task.get("also_unit"),
             "instructions": task.get("instructions", ""), "checklist": task.get("checklist") or [],
-            "trade": task.get("trade", ""), "last_done": task.get("last_done"), "last_done_reading": task.get("last_done_reading"),
+            **checklist_answers.task_view(task),  # what its lines ask besides a tick, only when some do
+            "trade": task.get("trade", ""), "external_id": task.get("external_id", ""), **self.last_doing(task),
             # True when the last-done reading was worked out from the date (a measurement changed).
             "last_done_reading_estimated": bool(task.get("last_done_reading_estimated")),
             "limits": limits, "next_due": nxt, "by_use": not _is_calendar(task["unit"]),
             # The date it was set to fall due next (start), while that stands; else null.
-            "first_due": _first_due(task),
+            "first_due": _first_due(self.restarted(task) if task.get("counts_from") == "plan" else task),
             "overdue": bool(nxt and nxt < self.today()),
             # Its open work order, with that work order's own due date and whether it's overdue.
             "open_work_order": open_wo and {"id": open_wo["id"], "number": open_wo["number"],
@@ -393,6 +404,10 @@ class TaskOps:
             # What raises it besides (or instead of) the interval: null when only the interval does.
             "trigger": self._trigger_view(task.get("trigger")), "on_event": on_event,
             "on_replace": {**self.task_on_replace(task), "restarted_on": self.restarted(task).get("restarted_on")},
+            # What finishing it restarts, and what restarted it, while its dates count from that
+            # (restart_links.py); null for most tasks.
+            "restarts_on_done": self._links_view(task),
+            "restart": self._restart_view(task, self._package_index().get(task["id"])),
             # What doing it needs (its LSA record: labour, tools, spares, consumables, access, method).
             "resources": self._resources_view(task),
         }
@@ -424,12 +439,19 @@ class TaskOps:
             if not open_wo.get("visit_on"):
                 out["due_by"] = "work_order"
         # Overdue when it went into its package (Nov 2026): still overdue from its own due
-        # date until it's done, whenever the package's visit is.
-        carried = task.get("carried_overdue")
-        if entry and entry["active"] and carried and carried.get("last_done") == task.get("last_done"):
+        # date until it's done or restarted, whenever the package's visit is.
+        carried = self._carried_overdue(task) if entry and entry["active"] else None
+        if carried:
             out["next_due"] = min(out["next_due"] or carried["due"], carried["due"])
             out["overdue"] = True
             out["overdue_before_package"] = {"due": carried["due"], "since": carried.get("on")}
+        # Left off a visit and not done since: due from that visit still (visit_lateness.py).
+        out["next_due"], out["overdue"], left = self._with_left_off(task, entry, out["next_due"], out["overdue"])
+        if left:
+            out["left_off"] = left
+        if entry:
+            # Its own limits, a check on the package's visits (package_limits.py).
+            out |= self._package_check(task, entry, limits)
         # On something out of service: not due (nor late) until it's back.
         held = subject and not task.get("retired") and self._out_of_service_on(subject["id"], self.today())
         if held:
@@ -440,7 +462,7 @@ class TaskOps:
             if scheduled and (not held.get("until") or scheduled < held["until"]):
                 scheduled = held.get("until")
         out["scheduled_due"] = scheduled
-        if not work_management_on():
+        if not work_management_on(self):
             # A hypothetical plan has no to-do: its next date is planned, never overdue.
             out["overdue"] = False
             out.pop("overdue_before_package", None)
@@ -449,15 +471,15 @@ class TaskOps:
             basis = self._cadence(entry["root"]).basis or {}
             out["package"] = {**out["package"], "dated": basis.get("kind") in _next_due.DATED_BASES}
         # When it's next due, only when that's known (blank otherwise, never from "now").
-        out["next"] = _next_due.task_next(task, out, self.today(), work_management_on())
+        out["next"] = _next_due.task_next(task, out, self.today(), work_management_on(self))
+        self.show_visit(out, visit, open_wo)
         return out
 
-    @staticmethod
-    def _open_wo_for(work_orders) -> dict | None:
+    def _open_wo_for(self, work_orders) -> dict | None:
         """A task's open work order, of the work orders raised for it: the one due first
         (one with no due date last), then the lowest number. None while work orders are
         turned off: the ones raised before are hidden."""
-        if not work_management_on():
+        if not work_management_on(self):
             return None
         return min((w for w in work_orders if w.get("status") in OPEN_STATUSES),
                    key=lambda w: (w.get("due") or "9999-12-31", w["number"]), default=None)
@@ -481,12 +503,12 @@ class TaskOps:
         if w.get("status") not in OPEN_STATUSES or not w.get("due"):
             return False
         today = self.today()
-        if w.get("visit_on") and w["due"] == w["visit_on"]:
+        if w.get("visit_on") and w["due"] == self.visit_due(w):
             memo = self._memo.setdefault("wo_late", {})
             key = (w["id"], today)
             if key not in memo:
                 raised = self.s.out(self.org, w["id"], "RAISED_FROM")
-                memo[key] = (self._lateness(raised[0], w["visit_on"], self._tolerance_days(raised[0]), today)["late"]
+                memo[key] = (self.visit_lateness(raised[0], w, self._tolerance_days(raised[0]), today)["late"]
                              if raised else w["due"] < today)
             return memo[key]
-        return w["due"] < today
+        return self.job_late(w)

@@ -17,16 +17,28 @@ import { matches } from "../components/ListSearch.jsx";
 import NewWorkOrderModal from "../components/NewWorkOrderModal.jsx";
 import Tabs, { panelId, tabId } from "../components/ui/Tabs.jsx";
 import { PlusIcon, RowActions, RowLink, RowMore, rowOpen } from "../components/LibRows.jsx";
-import { CancelWorkOrder } from "./MaintenanceWorkOrder.jsx";
+import { CancelWorkOrder, EditWorkOrder } from "./MaintenanceWorkOrder.jsx";
 import { DueChip, LocationPicker, Proposals, flatten, fmtDate } from "../components/MaintenanceParts.jsx";
-import { ImportModal, NewPositionModal, SubjectCell, TimeZoneNudge } from "./MaintenanceHome.jsx";
+import { NewPositionModal, SubjectCell, TimeZoneNudge } from "./MaintenanceHome.jsx";
 import {
-  DUE_HORIZON_KEY, ORDER_TABS, createDetail, createLabel, createPlan, daysLate, doneText, dueDays, dueHorizon, dueHorizonParams,
+  DUE_HORIZON_KEY, ORDER_TABS, createDetail, createLabel, createPlan, doneText, dueDays, dueHorizon, dueHorizonParams,
   dueSearchText, groupDue,
-  inArea, lateText, linesText, orderCardMeta, orderKind, orderTab, ordersSummary, packagePath, splitOpen, undatedRows, workOrderPath,
+  inArea, isOpenOrder, linesText, orderCardMeta, orderKind, orderLateText, orderPackage, orderTab, ordersSummary, packagePath, splitOpen, undatedRows, workOrderPath,
 } from "../maintenanceOrders.js";
+import { lateBy, missedText, owedOf } from "../visitLate.js";
+import Chip from "../components/ui/Chip.jsx";
 import { horizonText, rememberHorizon, rememberedHorizon } from "../horizon.js";
 import DueHorizon from "../components/DueHorizon.jsx";
+import OrdersExport from "../components/OrdersExport.jsx";
+import OrdersPickBar, { WhoLeft } from "../components/OrdersBulk.jsx";
+import OrderViews from "../components/OrderViews.jsx";
+import useAddressWords from "../components/useAddressWords.js";
+import { waitsText } from "../relatedJobs.js";
+import { PriorityChip, usePeople } from "../components/PeopleParts.jsx";
+import {
+  PRIORITY_FILTER, isPersons, isPriority, leadText, peopleText, personFilter, stillTicked, usesPeople, usesPriority,
+} from "../maintenancePeople.js";
+import { Checkbox } from "../components/ui/Controls.jsx";
 import usePhone from "../usePhone.js";
 import { explorerPath } from "../assetTree.js";
 import { ORDERS_LABEL } from "../navigation.js";
@@ -36,7 +48,10 @@ import LoadFailed from "../components/LoadFailed.jsx";
 import { plainLoadError } from "../components/loadFailed.js";
 import Loading from "../components/ui/Loading.jsx";
 import Callout from "../components/ui/Callout.jsx";
+import SheetImportPane from "../components/SheetImportPane.jsx";
+import Toast from "../components/ui/Toast.jsx";
 import EmptyState from "../components/ui/EmptyState.jsx";
+import { useViewOnly, ViewOnlyNote } from "../components/MaintenanceDoor.jsx";
 
 const HELP = { guide: "maintenance-work-orders" };
 
@@ -53,6 +68,7 @@ const CLOSED_LIMIT = 200;
 // Maintenance › Orders: the open work orders (overdue first), what's due soon
 // (grouped by package, with "Create N work orders"), and the closed ones.
 export default function MaintenanceOrders() {
+  const viewOnly = useViewOnly();
   const navigate = useNavigate();
   const [params, setParams] = useSearchParams();
   const tab = orderTab(params.get("tab"));
@@ -61,10 +77,16 @@ export default function MaintenanceOrders() {
   const horizon = dueHorizon(params, remembered);
   const days = dueDays(horizon);
   const locationId = params.get("location") || "";
+  // Whose, and how urgent: the same two on the Open and Closed tabs.
+  const who = { person: params.get("person") || "", priority: params.get("priority") || "" };
 
+  const people = usePeople();
   const [data, setData] = useState(null);
   const [error, setError] = useState(null);
-  const [modal, setModal] = useState(null); // "position" | "import" | "wo"
+  const [modal, setModal] = useState(null); // "position" | "wo"
+  const [importing, setImporting] = useState(false); // another system's sheet, in the list's place
+  const [said, setSaid] = useState(null);
+  const phone = usePhone();
   const [due, setDue] = useState(null);
   const [locations, setLocations] = useState(null);
   const [inArea, setInArea] = useState(null);
@@ -82,7 +104,7 @@ export default function MaintenanceOrders() {
   }, [days, data]);
   useEffect(() => {
     listMaintenanceLocations().then((d) => setLocations(d.locations || [])).catch(() => setLocations([]));
-    getMaintenanceSettings().then((s) => setDigest(s.digest)).catch(() => {});
+    getMaintenanceSettings().then((s) => setDigest(s.digest_available ? !!s.digest : null)).catch(() => {});
   }, []);
   useEffect(() => {
     setInArea(null);
@@ -96,8 +118,13 @@ export default function MaintenanceOrders() {
     const next = new URLSearchParams(params);
     if (value) next.set(key, value);
     else next.delete(key);
+    // Another tab starts with nothing searched for, and of every kind.
+    if (key === "tab") ["q", "kind"].forEach((k) => next.delete(k));
     setParams(next, { replace: true });
   };
+  // Every tab's search box, in the address so that a link or a saved view holds it.
+  const [query, setQuery] = useAddressWords(params.get("q") || "", (words) => setParam("q", words.trim()));
+  const search = { query, setQuery };
   // A new horizon: in the address (?days= or ?weeks=) and remembered for Home and Assets.
   const setHorizon = (h) => {
     rememberHorizon(DUE_HORIZON_KEY, h);
@@ -107,6 +134,12 @@ export default function MaintenanceOrders() {
       else next.delete(k);
     }
     setParams(next, { replace: true });
+  };
+  // Several changed at once, or given to somebody else.
+  const changed = (text) => {
+    setSaid(text);
+    refresh();
+    people.refresh();
   };
   const toggleDigest = async (on) => {
     setDigest(on);
@@ -123,38 +156,46 @@ export default function MaintenanceOrders() {
         title={ORDERS_LABEL}
         purpose="Work orders raised by your tasks and packages, and the ones added by hand."
         help={HELP}
-        primary={data?.tree?.length > 0 ? <button onClick={() => setModal("wo")}><PlusIcon /> New work order</button> : null}
-        actions={<button className="secondary" onClick={() => setModal("import")}>Import from a spreadsheet</button>}
+        primary={data?.tree?.length > 0 ? <button disabled={!!viewOnly} onClick={() => setModal("wo")}><PlusIcon /> New work order</button> : null}
+        actions={<button disabled={!!viewOnly} className="secondary" onClick={() => setImporting(true)}>Import from a spreadsheet</button>}
       />
+      <ViewOnlyNote />
       {error && !loadError && <Callout tone="danger">{plainLoadError(error)}</Callout>}
       {data && <TimeZoneNudge zone={data.time_zone} onSet={refresh} />}
-      {data === null ? (
+      {importing ? (
+        <SheetImportPane start="work_orders" subject={ORDERS_LABEL} phone={phone} onClose={() => setImporting(false)}
+                         onDone={(text) => { setImporting(false); setSaid(text); refresh(); }} />
+      ) : data === null ? (
         loadError ? <LoadFailed what="Couldn't load your work orders." error={loadError} onRetry={refresh} />
           : <Loading card />
       ) : data.tree.length === 0 ? (
         <EmptyState level={2} title="Nothing here yet"
                     body={<>Add a position by hand, or build the tree on an asset in <Link to="/asset-register">Assets</Link>, where
                       each position&apos;s RCM gives it its tasks.</>}
-                    action={<button onClick={() => setModal("position")}><PlusIcon /> New position</button>} />
+                    action={viewOnly ? null : <button onClick={() => setModal("position")}><PlusIcon /> New position</button>} />
       ) : (
         <>
           <Proposals proposals={data.proposals} onDecided={refresh} />
           <p className="maint-answer">
             {ordersSummary({ open: data.open_work_orders || [], due, horizon, today: data.today, late: data.late })}
           </p>
+          <WhoLeft team={people} viewOnly={!!viewOnly} onDone={changed} />
           <Tabs tabs={ORDER_TABS} value={tab} onChange={(id) => setParam("tab", id === "open" ? "" : id)}
                 label="Work orders" idPrefix="orders" />
+          <OrderViews tab={tab} params={params} horizon={horizon} navigate={navigate} viewOnly={!!viewOnly} onSaid={setSaid} />
           <div role="tabpanel" id={panelId("orders")} aria-labelledby={tabId("orders", tab)}>
             {tab === "open" && (
               <OpenTab rows={openWork} today={data.today} locations={locations} locationId={locationId}
-                       onLocation={(v) => setParam("location", v)} navigate={navigate} onChanged={refresh} />
+                       onLocation={(v) => setParam("location", v)} navigate={navigate} onChanged={refresh}
+                       who={who} onWho={setParam} team={people} onTogether={changed}
+                       {...search} kind={params.get("kind") || ""} onKind={(v) => setParam("kind", v)} />
             )}
             {tab === "due" && (
               <DueTab rows={due} undated={data?.undated} horizon={horizon} days={days} onHorizon={setHorizon}
                       locations={locations} locationId={locationId} onLocation={(v) => setParam("location", v)}
-                      onCreated={refresh} onError={setError} navigate={navigate} />
+                      onCreated={refresh} onError={setError} navigate={navigate} {...search} />
             )}
-            {tab === "closed" && <ClosedTab navigate={navigate} />}
+            {tab === "closed" && <ClosedTab navigate={navigate} who={who} onWho={setParam} team={people} {...search} />}
           </div>
 
           {digest !== null && (
@@ -163,6 +204,7 @@ export default function MaintenanceOrders() {
         </>
       )}
 
+      {said && <Toast message={said} duration={8000} onClose={() => setSaid(null)} />}
       {modal === "position" && (
         <NewPositionModal
           positions={positions}
@@ -174,27 +216,53 @@ export default function MaintenanceOrders() {
         <NewWorkOrderModal positions={positions} onClose={() => setModal(null)}
                            onDone={(wo) => navigate(workOrderPath(wo.id))} />
       )}
-      {modal === "import" && <ImportModal onClose={() => setModal(null)} onDone={() => { setModal(null); refresh(); }} />}
     </div>
   );
 }
 
+// The two filters of who does the work and how urgent it is, each there once a work order on the list has one
+// (or the address asks).
+function WhoFilters({ rows, team, who, onWho }) {
+  return (
+    <>
+      {(who.person || usesPeople(rows)) && (
+        <ListFilter label="Assigned to" value={who.person} onChange={(v) => onWho("person", v)} options={personFilter(rows, team, who.person)} />
+      )}
+      {(who.priority || usesPriority(rows)) && (
+        <ListFilter label="Priority" value={who.priority} onChange={(v) => onWho("priority", v)} options={PRIORITY_FILTER} />
+      )}
+    </>
+  );
+}
+
 // Open: the overdue ones first (only when something is late), then the rest by due date.
-function OpenTab({ rows, today, locations, locationId, onLocation, navigate, onChanged }) {
-  const [query, setQuery] = useState("");
-  const [kind, setKind] = useState("");
+//   who {person, priority}, onWho(key, value): the filters in the address
+//   onTogether(said): several were changed at once (OrdersBulk.jsx)
+function OpenTab({ rows, today, locations, locationId, onLocation, navigate, onChanged, who, onWho, team, onTogether, query, setQuery, kind, onKind }) {
+  const viewOnly = useViewOnly();
+  const { person, priority } = who;
+  const me = team.members?.find((m) => m.me)?.uid || null;
   const shown = useMemo(() => (rows || []).filter((w) =>
-    (!kind || orderKind(w) === kind)
-    && matches(query, String(w.number), `#${w.number}`, w.title, w.subject?.name, w.location?.name, w.trade, w.package?.name)),
-  [rows, query, kind]);
+    (!kind || orderKind(w) === kind) && isPersons(w, person, me) && isPriority(w, priority)
+    && matches(query, String(w.number), `#${w.number}`, w.title, w.subject?.name, w.location?.name, w.trade, w.package?.name, w.assignee)),
+  [rows, query, kind, person, priority, me]);
   const { overdue, open } = splitOpen(shown, today);
   // On a phone each work order is a card row (title, then "18 days late · place"): the
   // table's Due column fell off the side of a narrow card.
   const phone = usePhone();
   const List = phone ? OpenCards : OpenTable;
-  // A row's ⋯: Open, its package, then Cancel work order… last (the work order page's own form).
+  // A row's ⋯: Open, Edit, its package, then Cancel work order… last (the work order page's own forms).
   const [cancelling, setCancelling] = useState(null);
-  const actionsOf = (w) => orderRowActions(w, navigate, { onCancel: () => setCancelling(w) });
+  const [editing, setEditing] = useState(null);
+  const actionsOf = (w) => orderRowActions(w, navigate, {
+    onEdit: viewOnly ? null : () => setEditing(w), onCancel: viewOnly ? null : () => setCancelling(w),
+  });
+  // The rows ticked, to change together; none for somebody who may only read.
+  const [marks, setMarks] = useState(() => new Set());
+  const ticked = stillTicked(marks, shown);
+  const tick = (ids, on) => setMarks(new Set([...ticked.map((w) => w.id).filter((id) => !ids.includes(id)), ...(on ? ids : [])]));
+  const pick = viewOnly ? null : { ticked: new Set(ticked.map((w) => w.id)), tick };
+  const list = { today, navigate, actionsOf, pick, people: usesPeople(rows) };
   return (
     <>
       <SectionToolbar
@@ -209,7 +277,9 @@ function OpenTab({ rows, today, locations, locationId, onLocation, navigate, onC
             <LocationPicker locations={locations} value={locationId} emptyLabel="Every location" onChange={onLocation} />
           </label>
         )}
-        <ListFilter label="Kind" value={kind} onChange={setKind} options={KINDS} />
+        <ListFilter label="Kind" value={kind} onChange={onKind} options={KINDS} />
+        <WhoFilters rows={rows || []} team={team} who={who} onWho={onWho} />
+        <OrdersExport tab="open" locationId={locationId} kind={kind} query={query} person={person} priority={priority} disabled={!shown.length} />
       </SectionToolbar>
       {rows == null ? null : rows.length === 0 ? (
         <EmptyState inline>{locationId ? "None open there." : "None open."}</EmptyState>
@@ -219,15 +289,21 @@ function OpenTab({ rows, today, locations, locationId, onLocation, navigate, onC
         <>
           {overdue.length > 0 && (
             <Section className="ruled" title={<span className="maint-overdue">Late</span>} label="Late" count={overdue.length}>
-              <List rows={overdue} today={today} navigate={navigate} actionsOf={actionsOf} />
+              <List rows={overdue} {...list} />
             </Section>
           )}
           {open.length > 0 && (overdue.length > 0 ? (
             <Section className="ruled" title="Open" count={open.length}>
-              <List rows={open} today={today} navigate={navigate} actionsOf={actionsOf} />
+              <List rows={open} {...list} />
             </Section>
-          ) : <List rows={open} today={today} navigate={navigate} actionsOf={actionsOf} />)}
+          ) : <List rows={open} {...list} />)}
+          <OrdersPickBar rows={ticked} team={team} onClear={() => setMarks(new Set())}
+                         onDone={(text) => { setMarks(new Set()); onTogether(text); }} />
         </>
+      )}
+      {editing && (
+        <EditWorkOrder wo={editing} onClose={() => setEditing(null)} onMoved={onChanged}
+                       onDone={() => { setEditing(null); onChanged?.(); }} />
       )}
       {cancelling && (
         <CancelWorkOrder wo={cancelling} onClose={() => setCancelling(null)}
@@ -237,44 +313,65 @@ function OpenTab({ rows, today, locations, locationId, onLocation, navigate, onC
   );
 }
 
-// A work order row's ⋯ (RowActions, RowMore): Open, then its package, then Cancel work order… for an
-// open one (the work order page's own form, with its reason). `onCancel` is left out for a closed one.
-function orderRowActions(w, navigate, { onCancel = null } = {}) {
+// A work order row's ⋯ (RowActions, RowMore): Open, Edit…, its package, then Cancel work
+// order…, the two for one still to be done (planned, in progress or waiting too). `onEdit` and
+// `onCancel` are left out for the closed ones' list.
+function orderRowActions(w, navigate, { onEdit = null, onCancel = null } = {}) {
   return {
     to: workOrderPath(w.id),
     open: () => navigate(workOrderPath(w.id)),
     name: `#${w.number} ${w.title}`,
-    actions: [w.package && { id: "package", label: `Open ${w.package.name}`, onSelect: () => navigate(packagePath(w.package.id)) }],
-    onDelete: onCancel && w.status === "open" ? onCancel : null,
+    actions: [onEdit && isOpenOrder(w) && { id: "edit", label: "Edit…", onSelect: onEdit },
+      w.package && { id: "package", label: `Open ${w.package.name}`, onSelect: () => navigate(packagePath(w.package.id)) }],
+    onDelete: onCancel && isOpenOrder(w) ? onCancel : null,
     deleteLabel: "Cancel work order…",
   };
 }
 
-function OpenTable({ rows, today, navigate, actionsOf }) {
+//   pick    {ticked (ids), tick(ids, on)}, or null: no tick boxes
+//   people  somebody on the list is assigned: the column shows
+function OpenTable({ rows, today, navigate, actionsOf, pick, people }) {
+  const n = pick ? rows.filter((w) => pick.ticked.has(w.id)).length : 0;
+  const all = n === rows.length;
   return (
     <div className="lib maint-scroll"><table className="table">
-      <thead><tr><th>#</th><th>Title</th><th>On</th><th>Location</th><th>Trade</th><th>Due</th><th>Lines</th>
+      <thead><tr>
+        {pick && (
+          <th className="lib-pick">
+            <Checkbox aria-label="Tick every work order here" checked={all} ref={(el) => { if (el) el.indeterminate = n > 0 && !all; }}
+                      onChange={() => pick.tick(rows.map((w) => w.id), !all)} />
+          </th>
+        )}
+        <th>#</th><th>Title</th><th>On</th><th>Location</th><th>Trade</th>{people && <th>Assigned to</th>}<th>Due</th><th>Lines</th>
         <th><span className="sr-only">Actions</span></th></tr></thead>
       <tbody>
         {rows.map((w) => {
-          const late = daysLate(w, today);
+          const late = orderLateText(w, today);
           return (
             <tr key={w.id} className="is-clickable" onClick={rowOpen(navigate, workOrderPath(w.id))}>
+              {pick && (
+                <td className="lib-pick" onClick={(e) => e.stopPropagation()}>
+                  <Checkbox aria-label={`Tick #${w.number} ${w.title}`} checked={pick.ticked.has(w.id)} onChange={(e) => pick.tick([w.id], e.target.checked)} />
+                </td>
+              )}
               <td>{w.number}</td>
               <td>
                 <div className="lib-name">
                   <RowLink to={workOrderPath(w.id)}>{w.title}</RowLink>
+                  {w.priority && <> <span><PriorityChip priority={w.priority} /></span></>}
                   {w.under_warranty && <span className="maint-badge">warranty</span>}
                 </div>
-                {w.package && <div className="text-muted sm">{w.package.name}</div>}
+                {orderPackage(w) && <div className="text-muted sm">{orderPackage(w)}</div>}
+                {waitsText(w) && <div className="text-muted sm">{waitsText(w)}</div>}
               </td>
               <td><SubjectCell subject={w.subject} at={w.item_at} link={false} /></td>
               <td className="text-muted sm">{w.location?.name || "—"}</td>
               <td className="text-muted sm">{w.trade || "—"}</td>
+              {people && <td className="text-muted sm" title={peopleText(w.people)}>{leadText(w.people) || "—"}</td>}
               <td className="maint-nowrap">
                 <span className="text-muted sm">{fmtDate(w.due)}</span>
-                {late != null
-                  ? <> <span className="chip chip-danger">{lateText(late)}</span></>
+                {late
+                  ? <> <span className="chip chip-danger">{late}</span></>
                   : w.overdue && <> <span className="chip chip-danger">late</span></>}
               </td>
               <td className="text-muted sm maint-nowrap">{linesText(w) || "—"}</td>
@@ -288,7 +385,7 @@ function OpenTable({ rows, today, navigate, actionsOf }) {
 }
 
 // The open work orders on a phone: one card row each, "#12 Title", then when and where.
-function OpenCards({ rows, today, actionsOf }) {
+function OpenCards({ rows, today, actionsOf, pick }) {
   return (
     <ul className="maint-cards">
       {rows.map((w) => {
@@ -296,12 +393,17 @@ function OpenCards({ rows, today, actionsOf }) {
         const a = actionsOf(w);
         return (
           <li key={w.id}>
+            {pick && (
+              <Checkbox className="maint-card-pick" aria-label={`Tick #${w.number} ${w.title}`} checked={pick.ticked.has(w.id)}
+                        onChange={(e) => pick.tick([w.id], e.target.checked)} />
+            )}
             <Link to={workOrderPath(w.id)} className="maint-card-row">
               <span className="maint-card-title">#{w.number} {w.title}
+                {w.priority && <> <PriorityChip priority={w.priority} /></>}
                 {w.under_warranty && <> <span className="maint-badge">warranty</span></>}</span>
               <span className="maint-card-meta text-muted sm">
                 <span className={m.late ? "maint-card-late" : undefined}>{m.when}</span>
-                {[m.where, w.package?.name, linesText(w)].filter(Boolean).map((t) => ` · ${t}`).join("")}
+                {[m.where, orderPackage(w), leadText(w.people), linesText(w), waitsText(w)].filter(Boolean).map((t) => ` · ${t}`).join("")}
               </span>
             </Link>
             <RowMore name={a.name} actions={[{ id: "open", label: "Open", onSelect: a.open }, ...a.actions]}
@@ -324,7 +426,7 @@ function ClosedCards({ rows, actionsOf }) {
           <Link to={workOrderPath(w.id)} className="maint-card-row">
             <span className="maint-card-title">#{w.number} {w.title}</span>
             <span className="maint-card-meta text-muted sm">
-              {[`Closed ${fmtDate(w.closed)}`, doneText(w), w.subject?.name].filter(Boolean).join(" · ")}
+              {[`Closed ${fmtDate(w.closed)}`, doneText(w), w.subject?.name, leadText(w.people)].filter(Boolean).join(" · ")}
             </span>
           </Link>
           <RowMore name={a.name} actions={[{ id: "open", label: "Open", onSelect: a.open }, ...a.actions]} />
@@ -365,8 +467,8 @@ function Undated({ rows }) {
 }
 
 // Due soon: the tasks coming due in the window, grouped by package, then those in none.
-function DueTab({ rows, undated, horizon, days, onHorizon, locations, locationId, onLocation, onCreated, onError, navigate }) {
-  const [query, setQuery] = useState("");
+function DueTab({ rows, undated, horizon, days, onHorizon, locations, locationId, onLocation, onCreated, onError, navigate, query, setQuery }) {
+  const viewOnly = useViewOnly();
   const [creating, setCreating] = useState(false);
   const [made, setMade] = useState(null);
   const [raising, setRaising] = useState(null);
@@ -409,7 +511,7 @@ function DueTab({ rows, undated, horizon, days, onHorizon, locations, locationId
     <>
       {plan.total > 0 && (
         <div className="cluster">
-          <button onClick={create} disabled={creating}>{creating ? "Creating…" : createLabel(plan)}</button>
+          <button onClick={create} disabled={!!viewOnly || creating}>{creating ? "Creating…" : createLabel(plan)}</button>
           <span className="text-muted">{createDetail(plan)}</span>
         </div>
       )}
@@ -449,7 +551,10 @@ function DueTab({ rows, undated, horizon, days, onHorizon, locations, locationId
         <div className="lib list-rows maint-scroll"><table className="table">
           <thead><tr><th>Task</th><th>On</th><th>Due</th><th>Work order</th><th><span className="sr-only">Actions</span></th></tr></thead>
           <tbody>
-          {groupDue(shown).map((g) => (
+          {groupDue(shown).map((g) => {
+            // Its visit has passed with no work order raised for it.
+            const owed = g.package && g.package.active !== false ? owedOf(g.tasks) : null;
+            return (
             <Fragment key={g.key}>
               <tr className="lib-group">
                 <th colSpan={5} scope="colgroup">
@@ -458,8 +563,10 @@ function DueTab({ rows, undated, horizon, days, onHorizon, locations, locationId
                       {g.package.active === false && <span> · paused</span>}</>
                     : "Not in a package"}
                   <span> · {g.tasks.length} {g.tasks.length === 1 ? "task" : "tasks"}</span>
+                  {owed?.late && <> <Chip tone="danger">{lateBy(owed)} late</Chip></>}
+                  {missedText(owed) && <span> · {missedText(owed)}</span>}
                   {g.package && g.package.active !== false && !g.tasks.every((t) => t.open_work_order) && (
-                    <button type="button" className="secondary sm maint-group-btn" disabled={raising === g.package.id}
+                    <button type="button" className="secondary sm maint-group-btn" disabled={!!viewOnly || raising === g.package.id}
                             onClick={() => raise(g.package)}>
                       {raising === g.package.id ? "Raising…" : "Raise this visit"}
                     </button>
@@ -475,13 +582,14 @@ function DueTab({ rows, undated, horizon, days, onHorizon, locations, locationId
                     <td className="maint-nowrap"><DueChip task={t} /></td>
                     <td>{t.open_work_order
                       ? <Link to={workOrderPath(t.open_work_order.id)}>#{t.open_work_order.number}</Link>
-                      : <span className="text-muted sm">none yet</span>}</td>
+                      : <span className="text-muted sm">not raised yet</span>}</td>
                     <RowActions name={t.name} to={on || undefined} actions={dueRowActions(t, g.package, navigate)} />
                   </tr>
                 );
               })}
             </Fragment>
-          ))}
+            );
+          })}
           </tbody>
         </table></div>
       )}
@@ -490,9 +598,9 @@ function DueTab({ rows, undated, horizon, days, onHorizon, locations, locationId
 }
 
 // Closed: every closed and cancelled work order, newest first, searched on the server.
-function ClosedTab({ navigate }) {
+function ClosedTab({ navigate, who, onWho, team, query, setQuery }) {
+  const { person, priority } = who;
   const actionsOf = (w) => orderRowActions(w, navigate);
-  const [query, setQuery] = useState("");
   const [found, setFound] = useState(null);
   const [failed, setFailed] = useState(null);
   const [attempt, setAttempt] = useState(0);
@@ -500,13 +608,14 @@ function ClosedTab({ navigate }) {
     let live = true;
     setFailed(null);
     const wait = setTimeout(() => {
-      listMaintenanceWorkOrders({ status: "done", query, limit: CLOSED_LIMIT })
+      listMaintenanceWorkOrders({ status: "done", query, limit: CLOSED_LIMIT, person, priority })
         .then((d) => { if (live) { setFound(d); setFailed(null); } })
         .catch((e) => live && setFailed(e));
     }, query ? 250 : 0);
     return () => { live = false; clearTimeout(wait); };
-  }, [query, attempt]);
+  }, [query, attempt, person, priority]);
   const rows = found?.work_orders;
+  const people = usesPeople(rows);
   const phone = usePhone();
   return (
     <>
@@ -515,13 +624,16 @@ function ClosedTab({ navigate }) {
         count={rows == null ? (failed ? "" : "Loading…") : found.total > rows.length
           ? `The newest ${rows.length} of ${found.total}` : `${found.total} ${found.total === 1 ? "work order" : "work orders"}`}
         search={{ value: query, onChange: setQuery, placeholder: "Search closed orders…" }}
-      />
+      >
+        <WhoFilters rows={rows || []} team={team} who={who} onWho={onWho} />
+        <OrdersExport tab="done" query={query} person={person} priority={priority} disabled={!rows?.length} />
+      </SectionToolbar>
       {failed && <LoadFailed what="Couldn't load the closed work orders." error={failed} onRetry={() => setAttempt((n) => n + 1)} />}
       {rows == null ? null : rows.length === 0 ? (
-        <EmptyState inline>{query ? "Nothing closed matches." : "None closed yet."}</EmptyState>
+        <EmptyState inline>{query || person || priority ? "Nothing closed matches." : "None closed yet."}</EmptyState>
       ) : phone ? <ClosedCards rows={rows} actionsOf={actionsOf} /> : (
         <div className="lib maint-scroll"><table className="table">
-          <thead><tr><th>#</th><th>Title</th><th>On</th><th>Closed</th><th>What was done</th>
+          <thead><tr><th>#</th><th>Title</th><th>On</th>{people && <th>Assigned to</th>}<th>Closed</th><th>What was done</th>
             <th><span className="sr-only">Actions</span></th></tr></thead>
           <tbody>
             {rows.map((w) => (
@@ -529,9 +641,11 @@ function ClosedTab({ navigate }) {
                 <td>{w.number}</td>
                 <td>
                   <RowLink to={workOrderPath(w.id)}>{w.title}</RowLink>
-                  {w.package && <div className="text-muted sm">{w.package.name}</div>}
+                  {w.priority && <> <span><PriorityChip priority={w.priority} /></span></>}
+                  {orderPackage(w) && <div className="text-muted sm">{orderPackage(w)}</div>}
                 </td>
                 <td><SubjectCell subject={w.subject} at={w.item_at} link={false} /></td>
+                {people && <td className="text-muted sm" title={peopleText(w.people)}>{leadText(w.people) || "—"}</td>}
                 <td className="text-muted sm maint-nowrap">{fmtDate(w.closed)}</td>
                 <td className={w.status === "cancelled" ? "text-muted sm" : undefined}>{doneText(w)}</td>
                 <RowActions item={w} {...actionsOf(w)} />

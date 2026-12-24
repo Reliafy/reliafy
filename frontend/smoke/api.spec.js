@@ -24,13 +24,58 @@ const SIGNED_IN = [
   ["GET", "/api/datasets/sample-ds-pumps/csv"], // a dataset's Download CSV
   ["GET", "/api/datasets/sample-ds-pumps/lifetimes"], // a dataset's Lifetimes view
   ["POST", "/api/datasets/smoke/lifetimes"], // the same, with a reading being changed
+  ["GET", "/api/maintenance/webhooks"], // Settings > Webhooks
+  ["GET", "/api/maintenance/export"], // Settings > Export maintenance data
+  ["POST", "/api/maintenance/export"],
+  ["GET", "/api/maintenance/export/xlsx"],
+  ["GET", "/api/maintenance/work-orders/export"], // Orders' Export
+  ["GET", "/api/maintenance/performance"], // Maintenance › Performance
+  ["GET", "/api/maintenance/performance/rows?figure=visits"],
+  ["GET", "/api/maintenance/performance/export"],
+  // Who does the work: the team, My work, several work orders at once, who usually does a task, usual rates.
+  ["GET", "/api/maintenance/people"],
+  ["GET", "/api/maintenance/my-work"],
+  ["POST", "/api/maintenance/work-orders/assign"],
+  ["POST", "/api/maintenance/work-orders/x/take"],
+  ["POST", "/api/maintenance/work-orders/priority"],
+  ["POST", "/api/maintenance/work-orders/planned"],
+  // Jobs on paper, copied and linked, and the Orders page's saved views.
+  ["GET", "/api/maintenance/work-orders/sheets?ids=none"],
+  ["GET", "/api/maintenance/work-orders/views"],
+  ["POST", "/api/maintenance/work-orders/views"],
+  ["DELETE", "/api/maintenance/work-orders/views/none"],
+  ["POST", "/api/maintenance/work-orders/none/copy"],
+  ["POST", "/api/maintenance/work-orders/none/links"],
+  ["POST", "/api/maintenance/work-orders/none/what-failed"],
+  ["POST", "/api/maintenance/people/hand-over"],
+  ["GET", "/api/maintenance/usual/none"],
+  ["PUT", "/api/maintenance/usual/none"],
+  ["PUT", "/api/maintenance/people/none/rate"],
+  // Report a problem, the requests and their answers, and what a printed label is on.
+  ["POST", "/api/maintenance/requests"],
+  ["POST", "/api/maintenance/requests/none/photos/none"],
+  ["GET", "/api/maintenance/requests"],
+  ["GET", "/api/maintenance/requests/count"],
+  ["GET", "/api/maintenance/requests/mine"],
+  ["GET", "/api/maintenance/requests/already?on_id=none"],
+  ["GET", "/api/maintenance/requests/none"],
+  ["POST", "/api/maintenance/requests/none/job"],
+  ["POST", "/api/maintenance/requests/none/link"],
+  ["POST", "/api/maintenance/requests/none/decline"],
+  ["POST", "/api/maintenance/requests/none/reopen"],
+  ["GET", "/api/maintenance/scan/none"],
   // The asset tree in a spreadsheet, both ways (the Explorer's Import from Excel and Export).
   ["GET", "/api/maintenance/hierarchy/export"],
+  ["GET", "/api/maintenance/approvals/settings"], // Team settings › Approvals
   ["GET", "/api/maintenance/operations"], // the Explorer's Operations tab
   ["POST", "/api/maintenance/setup/add-several"], // Add several… (#1007)
   ["POST", "/api/maintenance/setup/fit-every-empty"], // Fit every empty position… (#1007)
   ["POST", "/api/maintenance/hierarchy/import"],
   ["POST", "/api/maintenance/schedule/dates"], // How often's next dates, from the server
+  // Defer or skip a visit, working days, and what's due when something comes back into service.
+  ["GET", "/api/maintenance/visits/none"],
+  ["GET", "/api/maintenance/working-days"],
+  ["GET", "/api/maintenance/positions/none/service-return"],
   // RCM studies (the standalone worksheets under Maintenance).
   ["GET", "/api/rcm/studies"],
   // The interval calculators on an RCM task card.
@@ -41,6 +86,11 @@ const SIGNED_IN = [
   ["POST", "/api/maintenance/tasks/none/optimise/use"],
   ["GET", "/api/maintenance/tasks/none/interval-basis"],
   ["GET", "/api/maintenance/model-tasks?model_ids=none"],
+  // Restarts: a task's links, by hand, what closing a job moves, and a counter's meter replaced.
+  ["GET", "/api/maintenance/tasks/none/restarts"],
+  ["POST", "/api/maintenance/restarts"],
+  ["POST", "/api/maintenance/work-orders/none/close/preview"],
+  ["POST", "/api/maintenance/points/none/meter-replaced"],
   // Life models on positions (the Explorer's Modelling tab).
   ["GET", "/api/maintenance/position-models"],
   // Trade rates: they price each task's labour (its cost each time; Nov 2026).
@@ -129,9 +179,32 @@ const SIGNED_IN = [
   ["GET", "/api/maintenance/tree"], // the asset tree pane
   ["GET", "/api/maintenance/places"], // Assets: the top-level places
   ["GET", "/api/maintenance/work-orders"],
+  ["POST", "/api/maintenance/import/columns"], // a sheet from another system: its headings and codes, and what they suggest
+  ["GET", "/api/maintenance/import/profiles"], // how to read one, kept by name
+  ["POST", "/api/ingest/maintenance/history"], // the same history, sent by a script
   ["GET", "/api/maintenance/due"], // Maintenance › Orders › Due soon, by window
   ["GET", "/api/maintenance/packages"], // work packages: tasks done on one visit
   ["GET", "/api/maintenance/packages/propose"],
+  ["GET", "/api/maintenance/calendar"], // Maintenance › Calendar: jobs and coming visits by day
+  ["GET", "/api/maintenance/calendar/work-ahead"], // the hours each week needs, by trade
+  ["PUT", "/api/maintenance/calendar/hours"],
+  ["GET", "/api/maintenance/plans"], // Maintenance › Plans: the plans with a record
+  ["GET", "/api/maintenance/plans/on/smoke"], // the plan of an asset or place
+  ["GET", "/api/maintenance/plans/smoke/compare?version=1"],
+  ["POST", "/api/maintenance/plans"],
+  ["GET", "/api/maintenance/plan-drafts"], // drafts of changes to it
+  ["POST", "/api/maintenance/plan-drafts"],
+  ["PATCH", "/api/maintenance/plan-drafts/smoke"],
+  ["POST", "/api/maintenance/plan-drafts/smoke/preview"],
+  ["POST", "/api/maintenance/plan-drafts/smoke/issue"],
+  ["GET", "/api/maintenance/stores"], // Maintenance › Stores: stock, what runs out, what to buy, and parts on order
+  ["GET", "/api/maintenance/stores/run-out?days=30"],
+  ["GET", "/api/maintenance/stores/to-buy?days=30"],
+  ["GET", "/api/maintenance/part-orders"],
+  ["POST", "/api/maintenance/part-orders"],
+  ["POST", "/api/maintenance/part-orders/smoke/receive"],
+  ["POST", "/api/maintenance/parts/smoke/move"],
+  ["GET", "/api/maintenance/work-orders/smoke/parts-needed"], // a job's parts against its store
   ["GET", "/api/maintenance/tasks/smoke/lsa"], // a task's LSA (what it needs to be done)
   ["GET", "/api/maintenance/packages/smoke"],
   ["POST", "/api/maintenance/packages"],

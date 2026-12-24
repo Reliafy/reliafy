@@ -1,4 +1,5 @@
 import { useEffect, useId, useState } from "react";
+import { everyText as everyWords } from "../rcmWorksheet.js";
 import { taskEveryText } from "../taskEvery.js";
 import { useWorkManagementOn } from "../ConfigProvider.jsx";
 import { Link } from "react-router-dom";
@@ -16,6 +17,7 @@ import { locationOptions } from "../maintenanceLocations.js";
 import { SHORT_TEXT, lengthNote } from "../maintenanceText.js";
 import Modal from "./Modal.jsx";
 import { useConfirm } from "./ConfirmProvider.jsx";
+import { useTaskChange } from "./TaskChange.jsx";
 import Select from "./Select.jsx";
 import { positionOptions } from "../positionPicker.js";
 import { DateInput } from "./ui/DateTimeInput.jsx";
@@ -31,6 +33,7 @@ import { RowMore } from "./LibRows.jsx";
 
 import Card from "./ui/Card.jsx";
 import { saveUrl } from "../download.js";
+import { useViewOnly } from "./MaintenanceDoor.jsx";
 // Shared pieces for the Reliafy Maintenance pages.
 
 export function fmtDate(iso) {
@@ -160,6 +163,7 @@ export function DocumentViewer({ doc, onClose }) {
 // links to web addresses, and PDFs kept here (opened in the viewer). Only
 // http(s) links open; they open in a new tab with no referrer.
 export function DocumentsCard({ title = "Documents", documents, target, onChanged }) {
+  const viewOnly = useViewOnly();
   const blank = { url: "", title: "", kind: "manual", file: null };
   const [adding, setAdding] = useState(null); // "pdf" | "link" | null
   const [f, setF] = useState(blank);
@@ -198,8 +202,8 @@ export function DocumentsCard({ title = "Documents", documents, target, onChange
   return (
     <Panel.Section title={title} headingLevel={2} page aside={<>{!adding && (
           <div className="maint-row mt-0">
-            <button className="secondary" onClick={() => setAdding("link")}>Add a link</button>
-            <button onClick={() => setAdding("pdf")}>Add a PDF</button>
+            <button disabled={!!viewOnly} className="secondary" onClick={() => setAdding("link")}>Add a link</button>
+            <button disabled={!!viewOnly} onClick={() => setAdding("pdf")}>Add a PDF</button>
           </div>
         )}</>}>
       {error && <Callout tone="danger">{error}</Callout>}
@@ -248,7 +252,7 @@ export function DocumentsCard({ title = "Documents", documents, target, onChange
                 <RowMore name={d.title} actions={[
                   d.stored ? { id: "open", label: "Open", onSelect: () => setViewing(d) }
                     : href && { id: "open", label: "Open", onSelect: () => window.open(href, "_blank", "noopener") },
-                ]} deleteLabel="Remove…" onDelete={() => remove(d)} />
+                ]} deleteLabel="Remove…" onDelete={viewOnly ? null : () => remove(d)} />
               </li>
             );
           })}
@@ -360,17 +364,20 @@ export function proposalWhere(position) {
 
 // Proposed changes to the plan, each with its reason, to accept or reject.
 export function Proposals({ proposals, onDecided, showPosition = true }) {
+  const viewOnly = useViewOnly();
   const [busy, setBusy] = useState(null);
   const [error, setError] = useState(null);
+  const change = useTaskChange();
   if (!proposals?.length) return null;
   const decide = async (p, accept) => {
     setBusy(p.id);
     setError(null);
     try {
-      await decideProposal(p.id, accept);
+      // Accepted, it changes the task: its package and open work orders are asked about first.
+      await change({ change: accept ? { proposal_id: p.id } : null, run: () => decideProposal(p.id, accept) });
       onDecided?.();
     } catch (e) {
-      setError(e.message);
+      setError(e.cancelled ? null : e.message);
     } finally {
       setBusy(null);
     }
@@ -385,13 +392,13 @@ export function Proposals({ proposals, onDecided, showPosition = true }) {
             {showPosition && p.position && <> on <Link to={`/asset-register/positions/${p.position.id}`} title={p.position.path || p.position.name}>{proposalWhere(p.position)}</Link></>}
             {": "}
             {p.kind === "interval"
-              ? <>every {p.current.interval} {p.current.unit} → <strong>every {p.proposed.interval} {p.proposed.unit}</strong></>
+              ? <>{p.task?.how_often || everyWords(p.current)} → <strong>{everyWords(p.proposed)}</strong></>
               : <strong>stop scheduling it (run to failure)</strong>}
           </p>
           <p className="text-muted">{p.reason}</p>
           <div className="maint-row mt-0">
-            <button disabled={busy === p.id} onClick={() => decide(p, true)}>Accept</button>
-            <button className="secondary" disabled={busy === p.id} onClick={() => decide(p, false)}>Reject</button>
+            <button disabled={!!viewOnly || busy === p.id} onClick={() => decide(p, true)}>Accept</button>
+            <button className="secondary" disabled={!!viewOnly || busy === p.id} onClick={() => decide(p, false)}>Reject</button>
           </div>
         </div>
       ))}

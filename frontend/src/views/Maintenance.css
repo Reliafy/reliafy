@@ -354,6 +354,8 @@
   .maint-filters label select, .maint-filters label .sel-trigger { flex: 1 1 auto; width: 0; }
 }
 .maint-nowrap { white-space: nowrap; }
+/* A cell of a few words in a table that scrolls sideways: a few lines on a phone, not a word on each. */
+.maint-words { min-width: 7.5rem; white-space: normal; }
 .maint-dl {
   display: grid;
   grid-template-columns: max-content 1fr;
@@ -386,33 +388,26 @@
 .pkg-rule + .pkg-rule { border-top: 1px solid var(--border-subtle); }
 .pkg-rule-name { flex: 1 1 100%; font-size: var(--fs-14); line-height: var(--lh-14); overflow-wrap: anywhere; }
 .pkg-edit-actions { margin-top: var(--space-2); }
+/* Why a line was left off its visit: a sentence, so its column stays readable on a phone (the table scrolls). */
+.pkg-left-off { min-width: 14rem; }
 .pkg-notes { white-space: pre-wrap; }
 @media (max-width: 1100px) {
   .pkg-page.is-editing { grid-template-columns: minmax(0, 1fr) minmax(300px, 340px); }
 }
 
-/* Field reports: one report opened under its row. */
-.field-report {
+/* Requests: the list's first column, then one request's words, photos and sound. */
+.request-name { min-width: 200px; overflow-wrap: anywhere; }
+.request-said {
   display: grid;
   gap: var(--space-2);
   max-width: 900px;
 }
-/* The open report: a Panel inline (Panel.jsx) under the table. */
-.field-report-panel { margin-top: var(--space-3); }
-.field-report-name {
-  min-width: 200px;
-}
-tr.field-report-open {
-  background: var(--accent-subtle);
-}
-.field-report-notes {
+.request-words {
   margin: 0;
   white-space: pre-wrap;
   overflow-wrap: anywhere;
 }
-.field-report-sound audio {
-  max-width: 100%;
-}
+.request-sound audio { max-width: 100%; }
 
 /* A package group's "Raise this visit" in Due soon: beside its name, wrapping on a phone. */
 .maint-group-btn { margin-left: var(--space-2); vertical-align: middle; }
@@ -478,6 +473,12 @@ tr.field-report-open {
   right: var(--space-1);
   transform: translateY(-50%);
 }
+/* My work: Start at a row's right, the link keeping the rest of it. */
+.my-work-row > .maint-card-row { flex: 1 1 auto; min-width: 0; }
+.my-work-row > button { flex: none; }
+/* A card row's tick box, at the left. */
+.maint-cards > li:has(> .maint-card-pick) > .maint-card-row { padding-left: calc(var(--control-lg) + var(--space-1)); }
+.maint-cards > li > .maint-card-pick { position: absolute; top: 0; bottom: 0; left: var(--space-3); align-items: center; }
 
 /* A record's own page (a position, an item, a part, a work order, a place): one Panel inline at page
    width (Panel.jsx), bare, drawing no frame of its own; its parts are Panel sections, each a
@@ -497,3 +498,19 @@ tr.field-report-open {
   .maint-record > .pnl-sec { margin-top: var(--space-4); }
   .maint-record > .pnl-sec > .pnl-sec-head { flex-wrap: wrap; }
 }
+
+/* A checklist line that asks for more than a tick (ChecklistLine.jsx), and what each asks for in the task's form (ChecklistField.jsx). */
+.ck-line { padding: var(--space-2) 0; min-width: 0; }
+.ck-line > input { width: 100%; max-width: 32rem; }
+.ck-line-ask { width: 100%; }
+.ck-line-text { flex: 1 1 14rem; min-width: 0; overflow-wrap: anywhere; }
+.ck-wrong { color: var(--danger-text); overflow-wrap: anywhere; }
+.ck-ask { min-width: 0; }
+.ck-ask + .ck-ask { border-top: 1px solid var(--border-subtle); padding-top: var(--space-3); }
+.ck-ask-more > * { flex: 1 1 8rem; min-width: 0; }
+
+/* When an asset was stopped (AssetStops.jsx): what and how long, then its button and ⋯. */
+.stop-list { list-style: none; padding-left: 0; }
+.stop-list li { padding: var(--space-2) 0; }
+.stop-list li + li { border-top: 1px solid var(--border-subtle); }
+.stop-what { flex: 1 1 auto; min-width: 0; overflow-wrap: anywhere; }

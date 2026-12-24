@@ -117,7 +117,7 @@ def test_from_the_last_visit_counts_the_hours_from_the_close(m, today):
     x = _mower(m)
     pkg = m.create_package("50 h service", position_id=x["top"], every=50, unit="hours",
                            timing="from_last_visit", tasks=[x["air"]])
-    assert pkg["cadence"]["text"] == "every 50 operating hours after the last visit"
+    assert pkg["cadence"]["text"] == "every 50 operating hours, counted from the day it was done"
     assert pkg["next_visit"] == "2026-12-21"
 
 

@@ -133,14 +133,24 @@ export default async function seed(config) {
     const item = await post(`${m}/items`, { name: "Smoke test brake set", serial: "SMOKE-1" });
     await patch(`${m}/positions/${position_id}`, { location_id: location.id });
     await post(`${m}/positions/${position_id}/fit`, { item_id: item.id, on: "2025-06-02" });
+    // Two problems reported on it: one waiting, one added to its work order below.
+    const report = (key, words, more = {}) => post(`${m}/requests`, { key: `smoke-${key}-${Date.now()}`, words, on_id: position_id, ...more });
+    await report("one", "Smoke test noise from the coupling", { priority: "high" });
+    const loose = await report("two", "Smoke test guard is loose");
     // With work management turned off (SMOKE_WORK_MANAGEMENT=off) there are no work orders.
     const served = await (await api.fetch("/api/config")).json();
     if (served.work_management !== false) {
-      await post(`${m}/work-orders`, { position_id, title: "Smoke test inspection" });
+      const inspection = await post(`${m}/work-orders`, { position_id, title: "Smoke test inspection" });
+      await post(`${m}/requests/${loose.id}/link`, { work_order_id: inspection.id });
     }
     // A weekly check in a work package (Maintenance › Packages, and a package's own page).
     const check = await post(`${m}/positions/${position_id}/tasks`, { name: "Smoke test belt check", interval: 1, unit: "weeks" });
     await post(`${m}/packages`, { name: "Smoke test weekly round", position_id, every: 1, unit: "weeks", tasks: [check.id] });
+    // Its plan's record with a version, and a draft that spaces the check out (Maintenance › Plans).
+    const plan = await post(`${m}/plans`, { subject_id: position_id, owner: "Smoke test planner", review_every: 12 });
+    await post(`${m}/plans/${plan.id}/versions`, { note: "As it was" });
+    await post(`${m}/plan-drafts`, { title: "Smoke test: check every 2 weeks", plan_id: plan.id,
+      changes: [{ do: "tasks.update", args: { task_id: check.id, interval: 2, unit: "weeks" } }] });
     // A hand-read condition point with alarm limits and a few readings, one voided: its
     // full view (the Measurements tab's &point=) draws the chart and the readings table.
     const vib = await post(`${m}/positions/${position_id}/points`, {

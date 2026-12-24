@@ -917,7 +917,7 @@ async function main() {
         const form = page.getByRole("form", { name: "Add a snapshot" });
         await form.getByText(/2,048 samples each/).waitFor({ timeout: 20000 });
         await form.getByLabel(/^Axis names/).fill("X");
-        await form.getByLabel("When: day").fill("30/10/2026"); await form.getByLabel("When: time").fill("10:00"); await wait(800);
+        await form.getByLabel("Time taken: day").fill("30/10/2026"); await form.getByLabel("Time taken: time").fill("10:00"); await wait(800);
       } },
     { file: "signals-03-edit-band.png", url: `/asset-register/channels/${fx.signals?.channelId}`, settle: 2500,
       skip: () => (fx.signals ? null : "Reliafy Maintenance is off on this server (MAINTENANCE_ENABLED); the existing image is kept. Re-capture it with ONLY=signals on a server that has it."),
@@ -1037,7 +1037,7 @@ async function main() {
     { file: "targets-01-allocate.png", url: `/systems/b/${fx.design?.greenhouse}`, settle: 1600,
       async act(page) {
         await rbdTab(page, "Targets");
-        // Design has a Mission time too, and every tab stays on the page.
+        // Design has the same two boxes, and every tab stays on the page.
         const targets = page.locator(".rbd-targets-controls");
         await targets.getByLabel(/^Target reliability/).fill("97");
         await targets.getByLabel(/^Mission time/).fill("2000");
@@ -1054,10 +1054,10 @@ async function main() {
     { file: "targets-03-design.png", url: `/systems/b/${fx.design?.greenhouse}`, settle: 1600,
       async act(page) {
         await rbdTab(page, "Design");
-        const design = page.locator(".rbd-design-goal");
-        await design.getByLabel(/^Mission time/).fill("2000");
+        const goal = page.locator(".rbd-design-goal");
+        await goal.getByLabel(/^Mission time/).fill("2000");
         await press(page, "Cheapest to reach a target"); await wait(300);
-        await design.getByLabel(/^Target reliability/).fill("97");
+        await goal.getByLabel(/^Target reliability/).fill("97");
         const costs = page.locator(".rbd-design-grid tbody tr input.rbd-design-num:not(.sm)");
         for (const [i, v] of ["250", "900", "400"].entries()) await costs.nth(i).fill(v);
         await page.getByRole("button", { name: /^Find design$/ }).click();

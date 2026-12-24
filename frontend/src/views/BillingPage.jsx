@@ -3,6 +3,7 @@ import { useLocation } from "react-router-dom";
 import { getBilling, buyCredits, subscribePro, billingPortal } from "../api.js";
 import { ENTERPRISE_CONTACT, PRO_PRICE } from "../pricing.js";
 import { useAppConfig } from "../ConfigProvider.jsx";
+import { useRoles } from "../RolesProvider.jsx";
 import McpOnRequest from "../components/McpOnRequest.jsx";
 import Chip from "../components/ui/Chip.jsx";
 import Card, { CardHeader } from "../components/ui/Card.jsx";
@@ -25,6 +26,7 @@ const ARTIFACTS = CAPPED_KINDS.map(([key, label]) => [label, key]);
 
 export default function BillingPage() {
   const location = useLocation();
+  const maintenance = !!useRoles()?.has?.maintenance;
   const { ai, reliability_agent: agentEnabled, mcp: mcpOn } = useAppConfig();
   const [data, setData] = useState(null);
   const [error, setError] = useState(null);
@@ -108,6 +110,8 @@ export default function BillingPage() {
       label: "Simulation runs kept for", free: `${num(data.run_days.free)} days`, pro: `${num(data.run_days.pro)} days`,
     },
     ...PRO_FEATURES,
+    // Only where Settings has its tab (SettingsPage.jsx).
+    maintenance && { label: "Webhooks: work orders, alarms and proposed changes sent to your other systems", free: "—", pro: "Included" },
     {
       label: mcpOn ? "Use Reliafy from AI agents (MCP)" : "Use Reliafy from AI agents (MCP connector, on request)",
       free: data.mcp_free_monthly_calls > 0

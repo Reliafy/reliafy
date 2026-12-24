@@ -5,7 +5,7 @@ import {
   addableOutcomes, cardLineText, decisionCardLines, decisionRows, decisionWithMember, decisionWithoutMember, memberEvidenceText,
   COLUMN, COLUMNS, DEFAULT_COLUMNS, FUNCTION_MAX, NAME_COLUMN, functionCount, buildRcmDisplay, checkValue, chipCounts, computeFilter,
   insideWords, intervalText, loadPrefs, savePrefs, siblingOrder, decisionBody, decisionText, hasTask, isCombination, memberEvidenceLine, memberLine, modeCounts, moreTasks, rowText, tasksOf,
-  tasksTip, LEVEL_OF, decisionWithMemberEvidence, taskRowWords, taskKindText, checkLabel, checkCounts, TO_LOOK_AT, taskEvidence, decisionWithTaskEvidence } from "./rcmWorksheet.js";
+  tasksTip, LEVEL_OF, decisionWithMemberEvidence, taskRowWords, taskKindText, checkLabel, checkCounts, TO_LOOK_AT, taskEvidence, decisionWithTaskEvidence, everyText, whenText } from "./rcmWorksheet.js";
 
 // A house pool pump's RCM, as the server sends it back (decisions resolved).
 const RCM = [
@@ -230,7 +230,7 @@ test("a decision's tasks: its own first, how many more, the tooltip, and an olde
   assert.equal(tasksOf(d).length, 2);
   assert.equal(moreTasks(d), "+1 task");
   assert.equal(moreTasks({ ...d, tasks: [...d.tasks, { id: "t3", name: "Look", interval: 1, unit: "months" }] }), "+2 tasks");
-  assert.equal(tasksTip(d), "Weekly pH check · every 1 week (serves 2 failure modes here)\nReplace the acid pump · every 24 months");
+  assert.equal(tasksTip(d), "Weekly pH check · every week (serves 2 failure modes here)\nReplace the acid pump · every 24 months");
   const old = { outcome: "on_condition", task: "Weekly pH check", interval: 1, interval_unit: "weeks" };
   assert.deepEqual(tasksOf(old), [{ id: null, name: "Weekly pH check", text: "Weekly pH check", interval: 1, unit: "weeks", shared_with: 0 }]);
   assert.equal(moreTasks(old), "");
@@ -276,12 +276,12 @@ test("the decision card's lines: the decision in words with its task, one line p
   const text = (d, tasks) => decisionCardLines(d, tasks).map(cardLineText);
   // One task (the Explorer's, with an id): its kind, name and how often.
   assert.deepEqual(text({ outcome: "on_condition", task_id: "t1" }, [{ id: "t1", name: "Weekly level check", interval: 1, unit: "weeks" }]),
-    ["On condition · Weekly level check · every 1 week"]);
+    ["On condition · Weekly level check · every week"]);
   // A combination: one line per member, a member with no task now said so, then any other task.
   const tasks = [{ id: "t1", name: "Vibration check", interval: 1, unit: "months" }, { id: "t3", name: "Grease", interval: 3, unit: "months" }];
   const combo = { outcomes: [{ outcome: "on_condition", task_id: "t1" }, { outcome: "fixed_interval", task_id: "gone" }, { outcome: "redesign" }] };
   assert.deepEqual(text(combo, tasks),
-    ["On condition · Vibration check · every 1 month", "Replace at age · no task now", "Redesign · until the change is made", "Grease · every 3 months"]);
+    ["On condition · Vibration check · every month", "Replace at age · no task now", "Redesign · until the change is made", "Grease · every 3 months"]);
   // Run to failure: the decision and its action on failure.
   assert.deepEqual(text({ outcome: "rtf", task: "Replace on failure" }, []), ["Run to failure · Replace on failure"]);
   assert.deepEqual(text({ outcome: "accept" }, []), ["Accept"]);
@@ -289,7 +289,7 @@ test("the decision card's lines: the decision in words with its task, one line p
   assert.deepEqual(text({ outcome: "fixed_interval", task: "Replace the seal", interval: 2, interval_unit: "years" }, tasksOf({ outcome: "fixed_interval", task: "Replace the seal", interval: 2 })),
     ["Replace at age · Replace the seal · every 2 years"]);
   assert.deepEqual(text({ outcomes: [{ outcome: "on_condition", task: "Listen", interval: 1, interval_unit: "weeks" }, { outcome: "redesign" }] }, []),
-    ["On condition · Listen · every 1 week", "Redesign · until the change is made"]);
+    ["On condition · Listen · every week", "Redesign · until the change is made"]);
   // A scheduled decision with no task yet: the decision alone.
   assert.deepEqual(text({ outcome: "failure_finding" }, []), ["Failure finding"]);
   assert.deepEqual(decisionCardLines(null, tasks), []);
@@ -370,7 +370,7 @@ test("each task card leads with what it's for, and a check says what's done when
   // On condition: "Check:" the task, and its on_found as "Then, if found:".
   const single = { outcome: "on_condition", task_id: "t1", on_found: "Replace within 2 weeks", evidence: { type: "report", id: "r1", name: "x" } };
   const [one] = decisionCardLines(single, [t1]);
-  assert.equal(roleLineText(one), "Check: Vibration check · every 1 month");
+  assert.equal(roleLineText(one), "Check: Vibration check · every month");
   assert.deepEqual(one.found, { at: 0, text: "Replace within 2 weeks" });
   assert.equal(ROLE.on_condition.then, "Then, if found:");
   assert.equal(ROLE.failure_finding.then, "Then, if failed:");
@@ -477,7 +477,7 @@ test("a combination's member gets its own evidence; the others and the decision'
 });
 
 test("step 3 as a yes/no: a first task of its own kind, and each task's kind changed on it", async () => {
-  const { decisionWithNewFirst, decisionWithKind, isMemberTask } = await import("./rcmWorksheet.js");
+  const { decisionWithFirstTask, decisionWithNewFirst, decisionWithKind, isMemberTask } = await import("./rcmWorksheet.js");
   // A first task replaces a decision with none, of the kind it was made as.
   assert.deepEqual(decisionWithNewFirst({ outcome: "rtf", rtf_basis: "random", evidence: { type: "model", id: "m1" } },
     { outcome: "fixed_interval", task: "Replace", interval: 24, interval_unit: "months" }),
@@ -487,6 +487,11 @@ test("step 3 as a yes/no: a first task of its own kind, and each task's kind cha
   { outcomes: [{ outcome: "on_condition", task_id: "t1", on_found: "Fix it" }], evidence: { type: "report", id: "r1" } });
   assert.deepEqual(decisionWithNewFirst(null, { outcome: "on_condition", task: "Look", interval: 1, interval_unit: "weeks" }),
     { outcome: "on_condition", task: "Look", interval: 1, interval_unit: "weeks" });
+  // All of its timing goes with it: a second limit, a calendar rule, a season, the date it's first due.
+  const timed = { task: "Look", interval: 500, interval_unit: "hours", also_interval: 6, also_unit: "months",
+    season: { from: "04-01", to: "10-31" }, start: "2027-06-07" };
+  assert.deepEqual(decisionWithNewFirst(null, { outcome: "on_condition", ...timed }), { outcome: "on_condition", ...timed });
+  assert.deepEqual(decisionWithFirstTask({ outcome: "on_condition" }, { outcome: "on_condition", ...timed }), { outcome: "on_condition", ...timed });
   // A plain decision's own task: its kind is the decision's outcome, the task kept by id.
   const plain = { outcome: "on_condition", task_id: "t1", evidence: { type: "degradation_model", id: "d1" } };
   assert.ok(isMemberTask(plain, "t1") && !isMemberTask(plain, "t9") && !isMemberTask(null, "t1"));
@@ -533,4 +538,17 @@ test("taskEvidence and decisionWithTaskEvidence keep each task's working its own
   assert.deepEqual(again.outcomes.map((o) => o.evidence?.id), ["pf2", "or1"]);
   // A plain decision: its one task's is the decision's.
   assert.deepEqual(decisionWithTaskEvidence({ outcome: "on_condition", task_id: "t1", interval: 60, interval_unit: "hours" }, "t1", pf).evidence, pf);
+});
+
+test("a task's timing reads in full: a pattern, a second limit, a season", () => {
+  const monday = { interval: 1, unit: "years", rule_text: "the first Monday of September, every year" };
+  assert.equal(everyText(monday), "the first Monday of September, every year");
+  assert.equal(whenText({ ...monday, unit: undefined, interval_unit: "years" }), "the first Monday of September, every year");
+  const both = { interval: 500, unit: "hours", also_interval: 6, also_unit: "months" };
+  assert.equal(everyText(both), "every 500 hours or 6 months, whichever comes first");
+  assert.equal(whenText(both), "500 hours or 6 months");
+  assert.equal(everyText({ ...monday, also_interval: 500, also_unit: "hours" }),
+    "the first Monday of September, every year, or every 500 hours, whichever comes first");
+  assert.equal(whenText({ interval: 1, unit: "months", season_text: "June to August only" }), "1 month; June to August only");
+  assert.equal(everyText({ interval: 6, unit: "months" }), "every 6 months"); // a plain interval as it was
 });

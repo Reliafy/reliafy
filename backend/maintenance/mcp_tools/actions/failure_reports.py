@@ -7,6 +7,7 @@ from pydantic import Field
 
 from backend.maintenance.mcp_tables import FAILURE_REPORTS
 from backend.maintenance.ops.failure_reports import report_by
+from backend.maintenance.mcp_tools import gate as _gate
 from backend.maintenance.mcp_tools.shared import DateText, m_for, run
 from backend.mcp.auth import _caller
 from backend.mcp.context import _db, _reader
@@ -28,6 +29,8 @@ def maintenance_failure_reports(
             "set_status: the report's (reported, investigating, corrective_action, verifying, closed, "
             "rejected, no_fault_found). update_action: the action's (open, done, dropped)."))] = None,
         note: str | None = None, duplicate_of: str | None = None, tested_with: str | None = None,
+        without_check: Annotated[str | None, Field(description=(
+            "set_status closed: why it's closed with no verification that says it worked, in the user's words."))] = None,
         notes: str | None = None,
         root_cause_category: Literal["design", "material", "installation", "operation", "maintenance", "wear",
                                      "environment", "unknown", "other"] | str | None = None,
@@ -40,7 +43,11 @@ def maintenance_failure_reports(
         url: Annotated[str | None, Field(description="attach: a page in Reliafy ('/models/m/…') or a web address.")]
         = None, link_id: str | None = None,
         since: Annotated[DateText, Field(description="plan_check: the day the fix was all in.")] = None,
-        to_look_at: bool | None = None) -> dict[str, Any]:
+        to_look_at: bool | None = None,
+        change: Annotated[dict[str, Any] | None, Field(description=(
+            "propose_change: {task_id, interval, unit, rule, ...}, {failure_mode_id, add_task: {name, outcome, "
+            "interval, unit, ...}} or {failure_mode_id, consequence?, decision}. make_change: only if it's still "
+            "this one."))] = None) -> dict[str, Any]:
     """Failure reports (the FRACAS loop): file one at a position, investigate it with a root cause,
     add corrective actions, verify (did it work?) and close; or reject it with a reason. Give it to the
     person who has it next, add dated notes and attach the analyses behind it. Read one
@@ -68,7 +75,7 @@ def maintenance_failure_reports(
         return run(m.update_failure_report, report_id, by=who, **fields) if fields or out is None else out
     if action == "set_status":
         return run(m.set_failure_report_status, report_id, status, note or "", duplicate_of, tested_with or "",
-                   by=who)
+                   by=who, without_check=without_check or "")
     if action == "investigate":
         return run(m.investigate_failure_report, report_id, notes, root_cause_category, root_cause, whys, by=who)
     if action == "add_action":
@@ -89,4 +96,14 @@ def maintenance_failure_reports(
         return run(m.detach_from_failure_report, report_id, link_id, by=who)
     if action == "plan_check":
         return run(m.plan_report_check, report_id, what or "", due, since, by=who)
+    if action == "propose_change":
+        return run(m.propose_plan_change, report_id, change, action_id, what or "", owner or "", due, by=who)
+    if action == "make_change":
+        return run(m.make_plan_change, report_id, action_id, by=who, change=change)
+    if action == "withdraw_change":
+        return run(m.withdraw_plan_change, report_id, action_id, by=who)
     return run(m.verify_failure_report, report_id, result, notes or "", verified_on, by=who)
+
+
+_gate.KEPT_AS["failure_reports.make_change"] = lambda ctx, m, args: _gate.kept(
+    "failure_reports.make_change", m.with_what_it_proposes(args["report_id"], args["action_id"], args))

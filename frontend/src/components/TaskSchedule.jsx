@@ -25,6 +25,8 @@ import "./HowOften.css";
 //   value / onChange   the form (howOften.js formFromTask)
 //   units              the units offered (howOften.js taskUnitChoices)
 //   shutdowns          offer "At planned shutdowns" (a position's task)
+//   counts             { node, value, onPlan }: The next one counts from: its field, its value (done or
+//                      plan; "" with no choice) and whether it's on the plan's dates
 //   replace            { node, value }: the When the item is replaced field and its value ("" = default)
 //   preview            howOften.js previewFor: the next dates, from the server
 //   trigger            { task, state, set }: what raises it besides (or instead of) its interval
@@ -37,19 +39,19 @@ import "./HowOften.css";
 //   allDates           offer "All dates in a window" (operators only, the caller's check): every date
 //                      the preview's rule gives over a window, listed and copied as CSV (SUP-SCH-01).
 const WHEN = [
-  { value: "count", label: "From when it was last done (default)" },
+  { value: "count", label: "At its interval (default)" },
   { value: "rule", label: "On set calendar dates" },
   { value: "shutdowns", label: "At planned shutdowns" },
   { value: "event", label: "When an event happens" },
 ];
 
-export default function TaskSchedule({ value, onChange, units, shutdowns = false, replace = null, preview = null, problem = null,
+export default function TaskSchedule({ value, onChange, units, shutdowns = false, counts = null, replace = null, preview = null, problem = null,
   disabled = false, startOpen = false, trigger = null, fromToday = false, seasons = false, allDates = false }) {
   const trig = trigger?.state || null;
   const onEvent = trig?.mode === "event";
   const eventOnly = onEvent && !trig.withInterval;
   const summary = [onEvent ? (eventOnly ? "Raised by an event only" : "Or when an event happens, whichever first") : "",
-    moreScheduleSummary(value, { replace: replace?.value || "" })].filter(Boolean).join(" · ");
+    moreScheduleSummary(value, { counts: counts?.value || "", replace: replace?.value || "" })].filter(Boolean).join(" · ");
   const [open, setOpen] = useState(startOpen);
   const shown = usePreview(problem ? null : preview);
   const n = Number(value.every);
@@ -117,11 +119,12 @@ export default function TaskSchedule({ value, onChange, units, shutdowns = false
         )}
         {takesFirstDue(value) && !eventOnly && (
           <Field label="First due" optional
-                 help={value.type === "rule" ? "The first of its dates; the weeks, months or years count from it." : "Later dates count from when it was last done."}>
+                 help={value.type === "rule" ? "The first of its dates; the weeks, months or years count from it." : counts?.onPlan ? "The plan's dates go on from it." : "Later dates count from the day it was done."}>
             <DateInput value={value.firstDue || ""} onChange={(e) => onChange({ ...value, firstDue: e.target.value })}
                        disabled={disabled} aria-label="First due" />
           </Field>
         )}
+        {!eventOnly && counts?.node}
         {seasons && takesSeason(value) && !eventOnly && <SeasonFields value={value} onChange={onChange} disabled={disabled} />}
         {/* The second limit's dates (by hours, dated by the calendar limit) sit with it. */}
         {byLimit && !problem && dates}
@@ -204,7 +207,7 @@ function DaySelect({ month, value, onChange, disabled, label, blank }) {
   );
 }
 
-function SeasonFields({ value, onChange, disabled }) {
+export function SeasonFields({ value, onChange, disabled }) {
   const span = seasonSpan(value.season);
   const custom = value.season && !span;
   const setSpan = (next) => onChange({ ...value, season: seasonFrom(next) });

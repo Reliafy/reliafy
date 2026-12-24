@@ -13,13 +13,16 @@ import { planWords } from "../workManagement.js";
 import { SubjectCell } from "./MaintenanceHome.jsx";
 import { explorerPath } from "../assetTree.js";
 import {
-  lateText, packageMatches, packageNextVisit, packagePath, packageStatusText, packageStatusTone, packageTasksOn, workOrderPath,
+  packageMatches, packageNextVisit, packagePath, packageStatusText, packageStatusTone, packageTasksOn, packagesSummary, workOrderPath,
 } from "../maintenanceOrders.js";
+import { lateBy } from "../visitLate.js";
 import { PACKAGES_LABEL } from "../navigation.js";
+import { visitHeldOn } from "../visitMoves.js";
 import { tabPlace } from "../explorerTabs.js";
 import "./Maintenance.css";
 import LoadFailed from "../components/LoadFailed.jsx";
 import EmptyState from "../components/ui/EmptyState.jsx";
+import { useViewOnly, ViewOnlyNote } from "../components/MaintenanceDoor.jsx";
 
 const HELP = { guide: "maintenance-work-orders" };
 // Packages are made where the tasks are: the Explorer's LSA tab (tick tasks, then package them),
@@ -38,6 +41,7 @@ const STATUSES = [
 // Maintenance › Packages: every work package (tasks done together on one visit,
 // one work order per visit), with what it's on, its timing, next visit and status.
 export default function MaintenancePackages() {
+  const viewOnly = useViewOnly();
   const navigate = useNavigate();
   const [status, setStatus] = useState("");
   const [query, setQuery] = useState("");
@@ -79,13 +83,13 @@ export default function MaintenancePackages() {
     return {
       to: packagePath(p.id),
       actions: [
-        workOrders && p.status === "active" && (wo
+        workOrders && p.status === "active" && (wo || !viewOnly) && (wo
           ? { id: "visit", label: `Open work order #${wo.number}`, onSelect: () => navigate(workOrderPath(wo.id)) }
           : { id: "raise", label: "Raise this visit", onSelect: () => run(() => raisePackageVisit(p.id), `Raised a visit for ${p.name}.`) }),
-        p.status === "paused" && { id: "resume", label: "Resume", onSelect: () => run(() => changePackage(p.id, "resume"), `Resumed ${p.name}.`) },
-        p.status === "retired" && { id: "restore", label: "Restore", onSelect: () => run(() => changePackage(p.id, "restore"), `Restored ${p.name}.`) },
+        !viewOnly && p.status === "paused" && { id: "resume", label: "Resume", onSelect: () => run(() => changePackage(p.id, "resume"), `Resumed ${p.name}.`) },
+        !viewOnly && p.status === "retired" && { id: "restore", label: "Restore", onSelect: () => run(() => changePackage(p.id, "restore"), `Restored ${p.name}.`) },
       ],
-      onDelete: p.status === "retired" ? null : async () => {
+      onDelete: viewOnly || p.status === "retired" ? null : async () => {
         const ok = await confirm({
           title: `Retire ${p.name}?`, body: "Its tasks go back to being raised on their own. It stays in the history and can be restored.",
           confirmLabel: "Retire the package", pendingLabel: "Retiring…", failedWhat: "retire it",
@@ -106,19 +110,18 @@ export default function MaintenancePackages() {
           : "Tasks planned together on one visit: groupings and dates the forecasts and simulations use."}
         help={HELP}
         primary={roots && roots.length > 1 ? (
-          <Select ariaLabel="Package tasks on" value="" onChange={(id) => id && navigate(lsaOn(id))}
+          <Select ariaLabel="Package tasks on" value="" disabled={!!viewOnly} onChange={(id) => id && navigate(lsaOn(id))}
                   options={[{ value: "", label: "Package tasks on…" }, ...roots.map((r) => ({ value: r.id, label: r.name }))]} />
         ) : (
-          <button onClick={() => navigate(roots?.length === 1 ? lsaOn(roots[0].id) : LSA_PATH)}>Package tasks</button>
+          <button disabled={!!viewOnly} onClick={() => navigate(roots?.length === 1 ? lsaOn(roots[0].id) : LSA_PATH)}>Package tasks</button>
         )}
       />
+      <ViewOnlyNote />
       {error && <LoadFailed what="Couldn't load the packages." error={error} />}
       {!workOrders && <Proposals proposals={proposals} onDecided={() => setRead((n) => n + 1)} />}
       {data && (
         <p className="maint-answer">
-          {rows.length === 0 ? "No packages here."
-            : `${rows.length} ${rows.length === 1 ? "package" : "packages"}.`
-              + (!workOrders ? "" : data.open_work_orders ? ` ${data.open_work_orders} with a visit open${data.late ? `, ${data.late} late` : ""}.` : " No visit open.")}
+          {packagesSummary({ count: rows.length, open: data.open_work_orders, late: data.late, workOrders })}
         </p>
       )}
       <SectionToolbar
@@ -149,6 +152,7 @@ export default function MaintenancePackages() {
 
 function PackageRow({ p, navigate, actions }) {
   const wo = p.open_work_order;
+  const owed = p.owed_visit;
   const next = packageNextVisit(p);
   return (
     <tr className="is-clickable" onClick={rowOpen(navigate, packagePath(p.id))}>
@@ -161,8 +165,13 @@ function PackageRow({ p, navigate, actions }) {
       <td className="maint-nowrap">
         {wo ? (
           <>
-            <span className="text-muted sm">#{wo.number} · {fmtDate(wo.visit_on)}</span>
-            {wo.late && <> <span className="chip chip-danger">{lateText(wo.days_late) || "late"}</span></>}
+            <span className="text-muted sm">#{wo.number} · {fmtDate(visitHeldOn(wo))}</span>
+            {wo.late && <> <span className="chip chip-danger">{lateBy(wo) ? `${lateBy(wo)} late` : "late"}</span></>}
+          </>
+        ) : owed ? (
+          <>
+            <span className="text-muted sm" title="Its day has passed and no work order was raised for it">{fmtDate(visitHeldOn(owed))}, still to do</span>
+            {owed.late && <> <span className="chip chip-danger">{lateBy(owed) ? `${lateBy(owed)} late` : "late"}</span></>}
           </>
         ) : next?.afterPause ? (
           <span className="text-muted sm" title="The first visit once it's back from its pause">{fmtDate(next.on)}, after the pause</span>

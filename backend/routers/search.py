@@ -21,9 +21,9 @@ def maintenance_for(ctx: AccessCtx):
     """A function making the workspace's Reliafy Maintenance, or None when it's off. One of its
     users finds everything in it; any other signed-in account finds the asset tree and its failure
     reports, as those pages show them (``search_records`` reads ``cmms`` off)."""
-    from backend.maintenance.access import tree_allowed
+    from backend.maintenance.access import access_of
 
-    if not tree_allowed(ctx.user):
+    if not access_of(ctx).tree:
         return None
 
     def make():
@@ -35,6 +35,7 @@ def maintenance_for(ctx: AccessCtx):
 
 
 def work_orders_on() -> bool:
+    """On this deployment; a workspace that turned them off leaves them out too (global_search.py)."""
     from backend.maintenance.service import work_management_on
 
     return work_management_on()
@@ -52,8 +53,9 @@ async def search(
     """The best matches of each kind the viewer can open in the active workspace, grouped
     by kind, best first."""
     try:
-        out = await run_in_threadpool(global_search.search, session, ctx, q, kinds, limit,
-                                      maintenance_for(ctx), work_orders_on())
+        # Who may search Maintenance is asked off the event loop too: it reads the plan.
+        out = await run_in_threadpool(lambda: global_search.search(
+            session, ctx, q, kinds, limit, maintenance_for(ctx), work_orders_on()))
     except ValueError as err:
         return JSONResponse(status_code=422, content={"detail": client_message(err)})
     return JSONResponse(content=out)

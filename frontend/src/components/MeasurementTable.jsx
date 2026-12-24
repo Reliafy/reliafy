@@ -5,6 +5,7 @@ import {
 import Chip from "./ui/Chip.jsx";
 import { TextInput } from "./ui/Controls.jsx";
 import { ChannelPane, LimitsModal, PointView } from "./MeasurementViews.jsx";
+import MeterReplacedDialog from "./MeterReplaced.jsx";
 import { AddConsumableModal, ConsumablePane, ConsumableUseModal, UseBars } from "./ConsumableViews.jsx";
 import Panel from "./Panel.jsx";
 import { panelMode } from "./panel.js";
@@ -12,10 +13,11 @@ import NewChannel from "./SignalChannelForm.jsx";
 import PointMoveModal from "./PointMoveModal.jsx";
 import { PointModal, PointReadingModal } from "../views/MaintenancePosition.jsx";
 import { measurementAsk } from "../explorerMeasurements.js";
-import { MEAS_COLUMNS, checkValue, rowMenu, savedText, whenText } from "../measurementsTable.js";
-import { recentValues, withUnit } from "../measurementsTab.js";
+import { MEAS_COLUMNS, checkValue, rowMenu, savedText, valueText, whenText } from "../measurementsTable.js";
+import { recentValues } from "../measurementsTab.js";
 import { readingValueText as numberText } from "../measuringPoint.js";
 import "./MeasurementTable.css";
+import { useViewOnly } from "./MaintenanceDoor.jsx";
 
 // The Explorer's Measurements tab is the tree with each position's measurement
 // rows in it (explorerMeasurements.js), like the RCM tab. This file has what
@@ -92,12 +94,14 @@ export function Trend({ point, values = null }) {
 // much was added, today). "✓ Saved" ("✓ Set to 28 °C", "✓ Added 20 kg") for a
 // few seconds; a refusal stays under it.
 export function RecordBox({ row, onSaved }) {
+  const viewOnly = useViewOnly();
   const p = row.item;
   const [text, setText] = useState("");
   const [busy, setBusy] = useState(false);
   const [said, setSaid] = useState(null); // {ok, text}
   const timer = useRef(null);
   useEffect(() => () => clearTimeout(timer.current), []);
+  if (viewOnly) return <span className="text-muted sm ms-rec-none" aria-label="View only">—</span>;
   if (!row.canRecord) {
     return <span className="text-muted sm ms-rec-none" title={row.type === "channel" ? "Its sensor sends the values" : "Read by a feed"}>—</span>;
   }
@@ -149,8 +153,8 @@ export function MeasCell({ r, col, onSaved }) {
     case "kind": return <Chip tone={row.kind === "Setting" ? "accent" : "neutral"} className="pk-kind">{row.kind}</Chip>;
     case "latest":
       return row.value == null ? <span className="rw-blank">—</span> : (
-        <span className="mt-latest" title={whenText(row.when)}>
-          <strong>{withUnit(numberText(row.value), row.unit)}</strong>
+        <span className="mt-latest" title={[valueText(row, { whole: true }), whenText(row.when)].filter(Boolean).join(", ")}>
+          <strong>{valueText(row)}</strong>
           <span className="rw-sum text-muted xs">{whenText(row.when)}</span>
         </span>
       );
@@ -169,7 +173,7 @@ export function MeasCell({ r, col, onSaved }) {
 export function measPhoneRow(r, rollup) {
   if (r.type !== "meas") return { line: rollup || "", status: null };
   const row = r.ref.row;
-  const latest = row.value == null ? "" : `${withUnit(numberText(row.value), row.unit)} · ${whenText(row.when)}`;
+  const latest = row.value == null ? "" : `${valueText(row)} · ${whenText(row.when)}`;
   return {
     line: [row.kind, latest].filter(Boolean).join(" · "),
     status: <Chip tone={row.state.tone} className="ms-chip" title={row.state.title}>{row.state.label}</Chip>,
@@ -208,6 +212,7 @@ export function MeasDialogs({ modal, onClose, onDone, onSaid }) {
     case "consumable": return <AddConsumableModal position={modal.position} onClose={onClose} onDone={done} />;
     case "channel": return <NewChannel target={modal.target.kind === "item" ? { itemId: modal.target.id } : { positionId: modal.target.id }} onCancel={onClose} onDone={() => done()} />;
     case "read": return <PointReadingModal point={modal.item} onClose={onClose} onDone={() => done()} />;
+    case "meter": return <MeterReplacedDialog point={modal.item} onClose={onClose} onDone={() => done()} />;
     case "limits": return <LimitsModal point={modal.item} onClose={onClose} onDone={() => done()} />;
     case "move": return <PointMoveModal point={modal.item} onClose={onClose} onDone={(r) => done(`${r.name} moved to ${r.position?.name || "its new position"}.${r.note ? ` ${r.note}` : ""}`)} />;
     case "use": return <ConsumableUseModal consumable={modal.item} onClose={onClose} onDone={() => done()} />;

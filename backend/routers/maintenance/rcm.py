@@ -9,6 +9,7 @@ from fastapi.responses import JSONResponse, Response
 
 from backend.auth import get_current_user
 from backend.db import get_session
+from backend.maintenance import decision_timing
 from backend.maintenance.service import Invalid, Maintenance, NotFound
 from backend.services import access as access_service
 from backend.services.access import AccessCtx, get_access
@@ -256,19 +257,29 @@ def decide_failure_mode(mode_id: str, body: dict = Body(...), session=Depends(ge
     A combination of tasks: decision.outcomes [{outcome, task, interval, interval_unit, task_id, evidence,
     on_found}, ...] in place of outcome, task and interval, each scheduled member with a task of its own and
     checked against its own evidence, else the decision's.
+    The rest of its timing goes in the decision too (or in each member): rule (a calendar pattern, as a task's:
+    {kind: yearly, month: 9, weekday: Monday, nth: 1}), also_interval and also_unit (whichever comes first), season,
+    excluding, start (the date it first falls due), point_id (the counter it goes by) and trigger. Left out, each is
+    kept as the task has it; null clears it. A field the decision doesn't take is refused.
+    package_fit in the answer: a task whose package doesn't visit it as it's now wanted, with fixes for /settle.
     on_found: what's done when an on-condition or failure-finding check finds it ("" clears it; left out, it is
     kept while the kind of task stays). decision.notes is deprecated: it is added to the failure mode's notes
     and rationale (PATCH the failure mode's notes instead); reads return the mode's notes there."""
     from backend.maintenance import rcm_graph
 
     def go():
+        extra = sorted(set(body) - {"hidden", "consequence", "decision", "task_id"})
+        if extra:
+            raise Invalid(f"This takes hidden, consequence, decision and task_id, not {', '.join(extra)}: a task's "
+                          "timing goes inside decision.")
         if "decision" in body and body["decision"]:
             old = m.rcm_mode(mode_id).get("decision")
             access_service.check_references(session, ctx, rcm_graph.evidence_refs(body["decision"]),
                                             keep=rcm_graph.evidence_refs(old))
-        return m.decide_failure_mode(mode_id, body["consequence"] if "consequence" in body else ...,
-                                     body["decision"] if "decision" in body else ..., task_id=body.get("task_id"),
-                                     hidden=body["hidden"] if "hidden" in body else ...)
+        out = m.decide_failure_mode(mode_id, body["consequence"] if "consequence" in body else ...,
+                                    body["decision"] if "decision" in body else ..., task_id=body.get("task_id"),
+                                    hidden=body["hidden"] if "hidden" in body else ...)
+        return m.with_package_fit(out, *(t["id"] for t in m._mode_tasks(mode_id))) if body.get("decision") else out
     try:
         return _rcm_read(session, ctx, go, m=m)
     except access_service.UnreadableReference as exc:
@@ -288,9 +299,15 @@ def failure_mode_tasks(mode_id: str, m: Maintenance = Depends(maintenance)) -> J
 def add_failure_mode_task(mode_id: str, body: dict = Body(...), m: Maintenance = Depends(maintenance_write)) -> JSONResponse:
     """Another task for the failure mode: name, interval, unit (default months), outcome (default: the
     decision's, when it schedules work), instructions, start (the date it first falls due; default one
-    interval from today)."""
-    return _run(m.add_mode_task, mode_id, body.get("name"), body.get("interval"), body.get("unit") or "months",
-                body.get("outcome"), body.get("instructions", ""), start=body.get("start"))
+    interval from today), counts_from (what the next one counts from: done, the day it was done, or plan,
+    the plan's dates), and the rest of a task's timing: rule (the interval may then be left out),
+    also_interval, also_unit, season, excluding, point_id, trigger. Another field is refused."""
+    def go():
+        timing = decision_timing.of_request(body, ("name", "interval", "unit", "outcome", "instructions", "counts_from"))
+        return m.add_mode_task(mode_id, body.get("name"), body.get("interval"), body.get("unit") or "months",
+                               body.get("outcome"), body.get("instructions", ""),
+                               counts_from=body.get("counts_from"), **timing)
+    return _run(go)
 
 
 @router.post("/tasks/{task_id}/failure-modes/{mode_id}")
@@ -390,6 +407,8 @@ def rcm_apply(body: dict = Body(...), m: Maintenance = Depends(maintenance_write
     result, counts and undo (the operations that put everything back, newest first; send them here
     as a batch). dry_run true checks only."""
     from backend.maintenance import apply as apply_mod
+    from backend.maintenance.approvals import gate
+    from backend.maintenance.plan_drafts import Trial
     from backend.maintenance.store import scratch_copy
 
     try:
@@ -413,9 +432,15 @@ def rcm_apply(body: dict = Body(...), m: Maintenance = Depends(maintenance_write
         return JSONResponse(status_code=422, content=out)
     if body.get("dry_run"):
         return JSONResponse(content=apply_mod.summarise(ops, rehearsal, True, copy.s.event_count(m.org)))
-    before = m.s.event_count(m.org)
-    real = apply_mod.run_pass(ops, call, m, "stop", dry=False)
-    out = apply_mod.summarise(ops, real, False, m.s.event_count(m.org) - before)
+
+    def write(approval):
+        before = m.s.event_count(m.org)
+        real = apply_mod.run_pass(ops, call, m, "stop", dry=False)
+        return real, m.s.event_count(m.org) - before
+
+    # Written, unless an approval rule holds what the dry pass did (approvals/gate.py).
+    real, events = gate.decide(m, Trial(m, copy, ops, rehearsal), [{"do": "app.rcm_apply", "args": {"body": body}}], write)()
+    out = apply_mod.summarise(ops, real, False, events)
     if real["failed"]:
         out["detail"] = (f"Stopped at {real['failed']['error']} The operations before it were applied (undo lists "
                          "their reverse); the rest were skipped.")

@@ -70,13 +70,14 @@ REST_ONLY = {
 
 def rest_only(tools: list) -> dict:
     """REST_ONLY, with Reliafy Maintenance's field-report routes
-    (backend/routers/field_reports.py) and its offline-device routes
-    (backend/routers/maintenance_sync.py) for the callers who have it."""
+    (backend/routers/field_reports.py), its offline-device routes
+    (backend/routers/maintenance_sync.py) and its data export
+    (backend/routers/maintenance_exports.py) for the callers who have it."""
     if not any(t.name == "maintenance" for t in tools):
         return dict(REST_ONLY)
-    from backend.routers import field_reports, maintenance_sync
+    from backend.routers import field_reports, maintenance_exports, maintenance_sync
 
-    return {**REST_ONLY, **field_reports.REST_ONLY, **maintenance_sync.REST_ONLY}
+    return {**REST_ONLY, **field_reports.REST_ONLY, **maintenance_sync.REST_ONLY, **maintenance_exports.REST_ONLY}
 
 
 # ---- the registry --------------------------------------------------------------
@@ -224,6 +225,16 @@ def _status_for(exc: BaseException, detail: str) -> int:
     return 422
 
 
+def _held(exc: BaseException | None) -> dict | None:
+    """What a change held for approval answers (backend/maintenance/approvals/gate.py), or None."""
+    seen = 0
+    while exc is not None and seen < 10:
+        if getattr(exc, "held", None) is not None:
+            return exc.held
+        exc, seen = exc.__cause__ or exc.__context__, seen + 1
+    return None
+
+
 def _content_json(content) -> Any:
     """A result without structured content (an image, plain text) as JSON."""
     out = []
@@ -261,6 +272,9 @@ async def call(request: Request, user: dict, tool: str, args: dict) -> JSONRespo
         if invalid is not None:  # the arguments against the tool's schema, said plainly
             detail = "; ".join(f"{'.'.join(str(x) for x in e.get('loc') or ()) or 'arguments'}: {e.get('msg')}"
                                for e in invalid.errors(include_url=False)[:5]) + "."
+        held = _held(exc)
+        if held is not None:  # as the app's own routes answer (routers/maintenance/_gate.py)
+            return JSONResponse(status_code=409, content={"detail": detail, "needs_approval": held})
         return JSONResponse(status_code=_status_for(exc, detail), content={"detail": detail})
     if result is None:
         return JSONResponse(status_code=504, content={"detail": "The request took too long and was stopped."})
@@ -272,7 +286,7 @@ async def call(request: Request, user: dict, tool: str, args: dict) -> JSONRespo
     body = result.structured_content
     if any(getattr(b, "type", "") == "image" for b in result.content or []):
         body = {**body, **_content_json(result.content)}  # a photo: its bytes too (MCP carries them as content)
-    return JSONResponse(content=body)
+    return JSONResponse(status_code=202 if "sent_for_approval" in body else 200, content=body)
 
 
 async def _body(request: Request) -> dict:
@@ -293,8 +307,20 @@ async def _body(request: Request) -> dict:
 async def _tool_for(user: dict, name: str):
     tool = next((t for t in await visible_tools(user) if t.name == name), None)
     if tool is None:
+        if name == "maintenance":
+            raise _without_maintenance(f"No tool '{name}'. GET /api/v1/tools lists them.")
         raise HTTPException(status_code=404, detail=f"No tool '{name}'. GET /api/v1/tools lists them.")
     return tool
+
+
+def _without_maintenance(otherwise: str) -> HTTPException:
+    """What a caller without Maintenance meets here: what Pro adds, on a deployment where it comes with
+    Pro, else ``otherwise``, not found."""
+    from backend.maintenance.access import PRO_MSG
+
+    if config.MAINTENANCE_ENABLED and config.MAINTENANCE_FOR_PRO:
+        return HTTPException(status_code=402, detail=PRO_MSG)
+    return HTTPException(status_code=404, detail=otherwise)
 
 
 # ---- routes --------------------------------------------------------------------
@@ -331,6 +357,30 @@ async def openapi(request: Request) -> JSONResponse:
     return JSONResponse(content=build_spec(await visible_tools(user)))
 
 
+async def own_workspace(user: dict, scope: str, keep_reports: bool = False):
+    """The caller's own Maintenance workspace for a call that needs ``scope``, for the routes that are
+    not tools (photos, offline sync, field reports): 404 where they haven't Maintenance (402 where Pro
+    would add it), 403 for a token without the scope, and 402 for a change to a workspace they may only
+    read (its plan ended), before any of it is taken, so a device keeps what it has queued.
+    ``keep_reports``: a call that keeps or deletes a field report and nothing else, which an ended plan
+    still may."""
+    from starlette.concurrency import run_in_threadpool
+
+    from backend.maintenance.core.errors import ReadOnly
+    from backend.maintenance.runtime import own_maintenance
+    from backend.services import tokens as tokens_service
+
+    try:
+        m = await run_in_threadpool(own_maintenance, user, scope != "read", keep_reports)
+    except ReadOnly as err:
+        raise HTTPException(status_code=err.status, detail=client_message(err)) from None
+    if m is None:
+        raise _without_maintenance("Not found.")
+    if not tokens_service.has_scope(user, scope):
+        raise HTTPException(status_code=403, detail=tokens_service.scope_message(scope))
+    return m
+
+
 @router.post("/maintenance/photos")
 async def add_photo(request: Request, target_id: str = "", caption: str = "") -> JSONResponse:
     """A photo for a position, item, location or work order: the twin of the
@@ -340,18 +390,11 @@ async def add_photo(request: Request, target_id: str = "", caption: str = "") ->
     from starlette.concurrency import run_in_threadpool
 
     from backend.maintenance import photos as photos_mod
-    from backend.maintenance.access import allowed
-    from backend.maintenance.service import Maintenance
     from backend.routers import maintenance as maintenance_router
-    from backend.services import time_zones
-    from backend.services import tokens as tokens_service
     from backend.services import usage as usage_service
 
     user = await _caller(request)
-    if not allowed(user):
-        raise HTTPException(status_code=404, detail="Not found.")
-    if not tokens_service.has_scope(user, "write"):
-        raise HTTPException(status_code=403, detail=tokens_service.scope_message("write"))
+    m = await own_workspace(user, "write")
     if not target_id:
         raise HTTPException(status_code=422, detail="Say what the photo shows: ?target_id=<position, item, "
                                                     "location or work order id>.")
@@ -369,8 +412,6 @@ async def add_photo(request: Request, target_id: str = "", caption: str = "") ->
         return JSONResponse(status_code=422, content={"detail": "The request had no image."})
 
     def ingest():
-        m = Maintenance(maintenance_router.get_store(), user["uid"], user["uid"],
-                        time_zone=time_zones.of_owner(_db(), user["uid"]))
         return maintenance_router._run(maintenance_router.ingest_photo, m, target_id, raw, caption[:200], "api")
 
     # Decoding is CPU-bound: off the event loop (photos.clean limits how many at once).
@@ -405,12 +446,15 @@ async def call_action(tool: str, action: str, request: Request) -> JSONResponse:
     acts = actions_of(t)
     if action not in acts and tool == "maintenance":
         from backend.maintenance.mcp_tools import WORK_MANAGEMENT_ACTIONS
-        from backend.maintenance.service import WorkManagementOff, work_management_on
+        from backend.maintenance.runtime import own_maintenance
+        from backend.maintenance.service import work_management_on, work_orders_off
 
-        if not work_management_on() and (action in WORK_MANAGEMENT_ACTIONS or action.startswith("work_orders.")):
-            # Not listed while work management is turned off: say so, and what to do instead.
-            err = WorkManagementOff()
-            raise HTTPException(status_code=409, detail=f"{err} {err.agent}")
+        if action in WORK_MANAGEMENT_ACTIONS or action.startswith("work_orders."):
+            m = await anyio.to_thread.run_sync(own_maintenance, user)
+            if not work_management_on(m):
+                # Not listed while work orders are turned off: say so, and what to do instead.
+                err = work_orders_off(m)
+                raise HTTPException(status_code=409, detail=f"{err} {err.agent}")
     if action not in acts:
         raise HTTPException(status_code=404, detail=(
             f"'{tool}' has no {selector} '{action}'. It has: {', '.join(acts)}."))
@@ -541,11 +585,13 @@ def build_spec(tools: list) -> dict:
         "x-reliafy-rest-only": True,
     }}
     if any(t.name == "maintenance" for t in tools):
-        # Field reports and the offline-device routes (REST only): for the callers who have Reliafy Maintenance.
-        from backend.routers import field_reports, maintenance_sync
+        # Field reports, the offline-device routes and the export (REST only): for the callers who have Reliafy
+        # Maintenance.
+        from backend.routers import field_reports, maintenance_exports, maintenance_sync
 
         paths.update(field_reports.spec_paths(_ERROR))
         paths.update(maintenance_sync.spec_paths(_ERROR))
+        paths.update(maintenance_exports.spec_paths(_ERROR))
     return {
         "openapi": "3.1.0",
         "info": {

@@ -17,6 +17,7 @@
 // several tasks and of the table rows, at 1280 and 400 px (for the pull request).
 import { test, expect, open, expectHealthy, postOk } from "./health.js";
 import { choose, expectChosen, optionLabels } from "./select.js";
+import { setEvery } from "./howoften.js";
 
 const M = "/api/maintenance";
 const SHOTS = process.env.SMOKE_SHOTS_DIR || "";
@@ -84,7 +85,7 @@ test("a failure mode's tasks are rows of the tree; add one, use an existing one,
   const checkRow = trow(page, `^Task: Weekly pH check ${tag}`);
   await expect(checkRow).toBeVisible();
   await expect(checkRow.getByRole("gridcell").filter({ hasText: /^On condition$/ })).toHaveCount(1); // Decision: its kind
-  await expect(checkRow).toContainText("every 1 week"); // Task: how often
+  await expect(checkRow).toContainText("every week"); // Task: how often
   expect((await checkRow.boundingBox()).height).toBe(heightBefore);
 
   // The mode's details (a double-click on its name): step 3 lists its task as a link; no cards.
@@ -95,7 +96,7 @@ test("a failure mode's tasks are rows of the tree; add one, use an existing one,
   // Step 3 is a yes or no; the task carries its own kind, a small chip with the worth-doing test as its tooltip.
   await expect(lines(tasks)).toHaveCount(1);
   await expect(lines(tasks).first()).toContainText(`Weekly pH check ${tag}`);
-  await expect(lines(tasks).first()).toContainText("every 1 week");
+  await expect(lines(tasks).first()).toContainText("every week");
   const kindChip = tasks.getByRole("combobox", { name: `Kind of “Weekly pH check ${tag}”` });
   await expectChosen(kindChip, "on_condition");
   await expect(kindChip).toHaveAttribute("title", /^First choice: /);
@@ -110,7 +111,7 @@ test("a failure mode's tasks are rows of the tree; add one, use an existing one,
   await expect(checkRow).toHaveAttribute("aria-selected", "true");
   await expect(panel(page).getByRole("navigation", { name: "Inside" })).toContainText(`Acid under-dosed ${tag}`);
   await expect(chipsOf(page)).toContainText("On condition");
-  await expect(chipsOf(page)).not.toContainText("every 1 week"); // how often is the Interval row's, not a chip again
+  await expect(chipsOf(page)).not.toContainText("every week"); // how often is the Interval row's, not a chip again
   // The failure mode's grid style, "step | choice": a muted label column, one line per row. No
   // instructions (how it's done is the LSA's: Cost and needs links there) and no notes box. What the
   // interval rests on is one row with its calculation (Derryn, 23 Nov 2026); a check's outcome is pass or
@@ -120,8 +121,8 @@ test("a failure mode's tasks are rows of the tree; add one, use an existing one,
   await expect(panel(page).getByRole("region", { name: "Notes and rationale" })).toHaveCount(0);
   // Its kind is a small chip here too, changed on the task.
   await expectChosen(section(page, "Kind").getByRole("combobox", { name: `Kind of “Weekly pH check ${tag}”` }), "on_condition");
-  // How often, as boxes where the words are; raising it on an event is the Maintenance tab's, so not here.
-  await expect(section(page, "Interval").getByRole("spinbutton", { name: "Interval" })).toHaveValue("1");
+  // How often, in words, with Change…; raising it on an event is the Maintenance tab's, so not here.
+  await expect(section(page, "Interval")).toContainText("Every week");
   await expect(panel(page).getByRole("button", { name: "Raise it on an event instead…" })).toHaveCount(0);
   await expect(section(page, "Interval").getByRole("button", { name: /^Calculate/ })).toHaveCount(0);
   await expect(section(page, "Outcome")).toContainText("Pass or fail, found or not");
@@ -136,7 +137,7 @@ test("a failure mode's tasks are rows of the tree; add one, use an existing one,
   await expect(checkRow.locator(".tp-on")).toHaveText(`Then, if found: Dose acid by hand ${tag}`);
   await expect(section(page, "Serves").getByRole("listitem")).toHaveCount(1);
   await expect(section(page, "Serves")).toContainText("Serves 1 failure mode here");
-  await expect(section(page, "Interval based on")).toContainText("Every 1 week · not worked out yet");
+  await expect(section(page, "Interval based on")).toContainText("Every week · not worked out yet");
   await expect(section(page, "Interval based on").getByRole("button", { name: /^Calculate/ })).toBeVisible();
   // Cost and needs: the Maintenance tab's fold-outs, filled in here (its own test below), and the way to the whole task.
   const needs = section(page, "Cost and needs");
@@ -161,27 +162,29 @@ test("a failure mode's tasks are rows of the tree; add one, use an existing one,
   const name = add.getByRole("textbox", { name: "Task" });
   await name.fill(`Replace the acid pump ${tag}`);
   await name.press("Enter");
-  await expect(add.getByText("Enter how often: an interval above 0.")).toBeVisible();
+  await expect(add.getByText("Say how often: a number more than 0.")).toBeVisible();
   expect(writes).toBe(0);
-  await add.getByRole("spinbutton", { name: "Interval" }).fill("24");
-  await choose(add.getByRole("combobox", { name: "Interval unit" }), "months");
-  await add.getByRole("spinbutton", { name: "Interval" }).press("Enter");
+  await setEvery(add, 24, "months");
+  await add.getByRole("spinbutton", { name: "How many" }).press("Enter");
   expect(writes).toBe(1);
   await expect(dialog(page, "Add a task")).toHaveCount(0); // never a dialog
   await expect(kindOf(page)).toHaveText("Task");
   await expect(titleOf(page)).toHaveText(`Replace the acid pump ${tag}`);
   await expect(chipsOf(page)).toContainText("Replace at age");
-  await expect(section(page, "Interval").getByRole("spinbutton", { name: "Interval" })).toHaveValue("24");
+  await expect(section(page, "Interval")).toContainText("Every 24 months");
   const pumpRow = trow(page, `^Task: Replace the acid pump ${tag}`);
   await expect(pumpRow).toHaveAttribute("aria-selected", "true");
   // A fixed-interval task has no "Then, if found".
   await expect(section(page, "Then, if found")).toHaveCount(0);
-  // How often, changed where it's shown: kept on Enter.
-  const every = section(page, "Interval").getByRole("spinbutton", { name: "Interval" });
-  await every.fill("36");
-  await every.press("Enter");
-  await expect(section(page, "Interval").getByRole("status").filter({ hasText: "✓ Saved" })).toBeVisible();
-  await expect(section(page, "Interval").getByRole("spinbutton", { name: "Interval" })).toHaveValue("36");
+  // How often, changed where it's shown: Change… opens the How often control; Save (or Enter) keeps it.
+  const every = section(page, "Interval");
+  await every.getByRole("button", { name: `Change how often to do “Replace the acid pump ${tag}”` }).click();
+  const how = every.getByRole("form", { name: `How often to do “Replace the acid pump ${tag}”` });
+  await how.getByRole("spinbutton", { name: "How many" }).fill("36");
+  await how.getByRole("spinbutton", { name: "How many" }).press("Enter");
+  await expect(every.getByRole("status").filter({ hasText: "✓ Saved" })).toBeVisible();
+  await expect(how).toHaveCount(0);
+  await expect(every).toContainText("Every 36 months");
   // Its name, a click on the title: kept on Enter (the row follows).
   await titleOf(page).getByRole("button").click();
   const box = panel(page).getByRole("textbox", { name: "Task" });
@@ -197,7 +200,7 @@ test("a failure mode's tasks are rows of the tree; add one, use an existing one,
   await expect(chipsOf(page)).toContainText("On condition + Replace at age");
   await expect(lines(tasks)).toHaveCount(2);
   await expect(lines(tasks).nth(0)).toContainText(`Weekly pH check ${tag}`);
-  await expect(lines(tasks).nth(0)).toContainText("every 1 week");
+  await expect(lines(tasks).nth(0)).toContainText("every week");
   await expect(lines(tasks).nth(1)).toContainText(`Replace the dosing pump ${tag}`);
   await expect(lines(tasks).nth(1)).toContainText("every 36 months");
   await expectChosen(tasks.getByRole("combobox", { name: `Kind of “Weekly pH check ${tag}”` }), "on_condition");
@@ -218,7 +221,7 @@ test("a failure mode's tasks are rows of the tree; add one, use an existing one,
   await expect(pick).toBeVisible();
   const picks = await optionLabels(pick);
   expect(picks[0]).toMatch(/Choose a task/);
-  expect(picks[1]).toMatch(new RegExp(`Backwash the filter ${tag} · every 1 month`));
+  expect(picks[1]).toMatch(new RegExp(`Backwash the filter ${tag} · every month`));
   await choose(pick, { label: picks[1] });
   await add.getByRole("button", { name: "Link task" }).click();
   await expect(titleOf(page)).toHaveText(`Backwash the filter ${tag}`);
@@ -242,9 +245,8 @@ test("a failure mode's tasks are rows of the tree; add one, use an existing one,
   add = addForm(tasks);
   await add.getByRole("radiogroup", { name: "Kind of task" }).getByRole("radio", { name: /Replace at age/ }).click();
   await add.getByRole("textbox", { name: "Task" }).fill(`Deep clean ${tag}`);
-  await add.getByRole("spinbutton", { name: "Interval" }).fill("12");
-  await choose(add.getByRole("combobox", { name: "Interval unit" }), "months");
-  await add.getByRole("spinbutton", { name: "Interval" }).press("Enter");
+  await setEvery(add, 12, "months");
+  await add.getByRole("spinbutton", { name: "How many" }).press("Enter");
   await expect(titleOf(page)).toHaveText(`Deep clean ${tag}`);
   // Its row menu: Open, and Retire… last (it serves only this mode).
   await trow(page, `^Task: Deep clean ${tag}`).locator(".tp-nm").click();
@@ -354,15 +356,15 @@ test("one task for several modes: a row under each, adopted by a tap, read-only 
   const ask = page.getByRole("alertdialog", { name: "Remove this task?" });
   await expect(ask).toContainText("also serves 1 other failure mode, so it stays with them");
   await ask.getByRole("button", { name: "Remove from this failure mode" }).click();
-  // Back on the salinity mode, alone now: the decision's task form in place (name and interval in row 1,
-  // what's done when it's found in row 2), New task or Existing task at its top.
+  // Back on the salinity mode, alone now: the decision's task form in place (its name in row 1, how often
+  // under it, what's done when it's found in row 2), New task or Existing task at its top.
   await expect(kindOf(page)).toHaveText("Failure mode");
   await expect(lines(tasksOf(page))).toHaveCount(0);
   const empty = tasksOf(page).getByRole("group", { name: "The decision's task" });
   await expect(empty).not.toContainText("no task does it yet");
   await expect(empty.locator(".rim-r1 .rim-trole")).toHaveText("Check it still works:");
   await expect(empty.locator(".rim-r1").getByRole("textbox", { name: "Task" })).toBeVisible();
-  await expect(empty.locator(".rim-r1").getByRole("spinbutton", { name: "Interval" })).toBeVisible();
+  await expect(empty.getByRole("group", { name: "How often" }).getByRole("spinbutton", { name: "How many" })).toBeVisible();
   await expect(empty.locator(".rim-r2").getByRole("textbox", { name: "Then, if failed:" })).toBeVisible();
   await expect(empty.getByRole("radiogroup", { name: "New or existing task" }).getByRole("radio", { name: "New task" }))
     .toHaveAttribute("aria-checked", "true");
@@ -390,11 +392,11 @@ test("at 400 px the decision's tasks, the Add a task form and a task's own sheet
   await expect(lines(tasks)).toHaveCount(2);
   const add = addForm(tasks);
   await expect(add.getByRole("textbox", { name: "Task" })).toBeVisible();
-  await expect(add.getByRole("spinbutton", { name: "Interval" })).toBeVisible();
+  await expect(add.getByRole("spinbutton", { name: "How many" })).toBeVisible();
   expect(await overflow(page)).toBe(0);
   const box = await add.boundingBox();
   expect(box.x + box.width).toBeLessThanOrEqual(400.5);
-  const iv = await add.getByRole("combobox", { name: "Interval unit" }).boundingBox();
+  const iv = await add.getByRole("combobox", { name: "Unit", exact: true }).boundingBox();
   expect(iv.x + iv.width).toBeLessThanOrEqual(400.5);
   // The chip rows wrap inside the sheet.
   const chipBox = await tasks.getByRole("radiogroup", { name: "Which task is worth doing?" }).boundingBox();
@@ -409,14 +411,14 @@ test("at 400 px the decision's tasks, the Add a task form and a task's own sheet
   await goTask(tasks, `Weekly pH check ${tag}`).click();
   await expect(kindOf(page)).toHaveText("Task");
   await expect(panel(page)).toHaveClass(/sheet/);
-  await expect(section(page, "Interval").getByRole("spinbutton", { name: "Interval" })).toHaveValue("1");
+  await expect(section(page, "Interval")).toContainText("Every week");
   expect(await overflow(page)).toBe(0);
   for (const name of ["Kind", "Interval", "Interval based on", "Then, if found", "Outcome", "Serves", "Cost and needs"]) {
     const b = await section(page, name).boundingBox();
     expect(b.x + b.width).toBeLessThanOrEqual(400.5);
   }
   // Its row in the tree, with the kind and interval on its second line.
-  await expect(trow(page, `^Task: Weekly pH check ${tag}`).locator(".tt-l2")).toContainText("On condition · every 1 week");
+  await expect(trow(page, `^Task: Weekly pH check ${tag}`).locator(".tt-l2")).toContainText("On condition · every week");
   await expectHealthy(page, problems, { label: "rcm tasks phone" });
 });
 
@@ -432,7 +434,7 @@ test("Interval based on, in an on-condition task's details: the calculation in p
   await row.locator(".tp-nm").dblclick();
   await expect(kindOf(page)).toHaveText("Task");
   const kind = section(page, "Interval");
-  await expect(kind.getByRole("spinbutton", { name: "Interval" })).toHaveValue("1");
+  await expect(kind).toContainText("Every week");
   // No Calculate… beside the interval: Interval based on works it out, in place (no dialog).
   await section(page, "Interval based on").getByRole("button", { name: `Calculate: how often to do “Weekly pH check ${tag}”` }).click();
   await expect(page.getByRole("dialog")).toHaveCount(0);
@@ -463,7 +465,7 @@ test("Interval based on, in an on-condition task's details: the calculation in p
   await expect(calc.locator(".ivc-facts")).toContainText("Half the P-F interval");
   await calc.getByRole("button", { name: "Use 5 weeks" }).click();
   await expect(calc).toHaveCount(0);
-  await expect(kind.getByRole("spinbutton", { name: "Interval" })).toHaveValue("5");
+  await expect(kind).toContainText("Every 5 weeks");
   // The calculation linked as the decision's evidence (the task's, a plain decision's one task).
   await expect(section(page, "Interval based on")).toContainText("Supported");
   await expect(section(page, "Interval based on")).toContainText("from a P-F interval of 10 weeks");
@@ -500,7 +502,7 @@ test("how often is worked out before the task is saved, and kept with it", async
   await calc.getByRole("button", { name: "Calculate", exact: true }).click();
   await calc.getByRole("button", { name: "Use 4 weeks" }).click();
   await expect(calc).toHaveCount(0);
-  await expect(tasks.getByRole("spinbutton", { name: "Interval" })).toHaveValue("4");
+  await expect(tasks.getByRole("spinbutton", { name: "How many" })).toHaveValue("4");
   await tasks.getByRole("button", { name: "Save", exact: true }).click();
   // The task's own details: how often, and the calculation it rests on, kept as its evidence.
   await expect(titleOf(page)).toHaveText(`Test the stabiliser ${tag}`);
@@ -678,9 +680,8 @@ test("a task's first due date: set on Add a task (behind a link), shown and chan
   // Folded: the common case stays one line.
   await expect(add.getByLabel("First due")).toHaveCount(0);
   await add.getByRole("textbox", { name: "Task" }).fill(`Raise the acid dose for summer ${tag}`);
-  await add.getByRole("spinbutton", { name: "Interval" }).fill("12");
-  await choose(add.getByRole("combobox", { name: "Interval unit" }), "months");
-  await add.getByRole("button", { name: "Set when it's first due…" }).click();
+  await setEvery(add, 12, "months");
+  await add.getByRole("button", { name: /^Set when it's first due/ }).click();
   await add.getByLabel("First due").fill(`${year}-10-01`);
   await add.getByRole("button", { name: "Save" }).click();
   await expect(titleOf(page)).toHaveText(`Raise the acid dose for summer ${tag}`);
@@ -694,7 +695,7 @@ test("a task's first due date: set on Add a task (behind a link), shown and chan
   await expect(iv.locator(".rim-tdue")).toContainText(`First ${due} 1 Apr ${year}`);
   // Cleared: one interval from when it was made again.
   await iv.getByRole("button", { name: "Change…" }).click();
-  await iv.getByRole("button", { name: "Count from last done instead" }).click();
+  await iv.getByRole("button", { name: "Clear this date" }).click();
   await expect(iv.locator(".rim-tdue")).toContainText(`Next ${due}`);
   // A task by the calendar without a date set says its next due date too.
   await page.setViewportSize({ width: 400, height: 860 });

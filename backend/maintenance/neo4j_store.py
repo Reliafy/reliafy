@@ -33,6 +33,7 @@ import logging
 import math
 import threading
 import time
+from typing import Iterator
 
 from backend.maintenance import store as _store
 from backend.maintenance.store import Projector, SqliteEventLog, UnknownEvent, _notify, _now, new_id, open_sqlite
@@ -268,11 +269,20 @@ _NODES = """
 MATCH (n:Node {ns: $ns, org: $org, label: $label})
 RETURN n.id AS id, n.label AS label, n.props AS props ORDER BY n._w
 """
+_NODE_IDS = """
+MATCH (n:Node {ns: $ns, org: $org, label: $label})
+RETURN n.id AS id ORDER BY n._w
+"""
+_NODES_BY_ID = """
+UNWIND $ids AS id
+MATCH (n:Node {ns: $ns, org: $org, id: id}) WHERE n.label IS NOT NULL
+RETURN n.id AS id, n.label AS label, n.props AS props
+"""
 # The ends of a node's edges of one type, in the order they were written, and
 # (for a projection's own edges not written yet) a few more nodes by id.
 _ENDS = """
 OPTIONAL MATCH (:Node {{ns: $ns, org: $org, id: $id}}){arrow}(n:Node)
-WHERE type(r) = $type AND n.label IS NOT NULL
+WHERE type(r) = $type AND n.label IS NOT NULL AND ($label IS NULL OR n.label = $label)
 WITH r, n ORDER BY r._w
 WITH collect(CASE WHEN n IS NULL THEN NULL ELSE {{id: n.id, label: n.label, props: n.props}} END) AS ends
 OPTIONAL MATCH (x:Node {{ns: $ns, org: $org}}) WHERE x.id IN $extra AND x.label IS NOT NULL
@@ -405,6 +415,10 @@ class Neo4jGraphStore:
 
     def _applied(self) -> int:
         return self._meta()[0]
+
+    def applied(self) -> int:
+        """See ``GraphStore.applied``."""
+        return self._applied()
 
     def skipped(self) -> list[dict]:
         rows = self.conn.run("MATCH (m:MaintenanceGraph {ns: $ns}) RETURN m.skipped AS skipped", {"ns": self.ns})
@@ -604,10 +618,10 @@ class Neo4jGraphStore:
     def events(self, org: str, limit: int = 100, since: int | None = None, type: str | None = None) -> list[dict]:
         return self.log.recent(org, limit, since, type)
 
-    def next_number(self, org: str, kind: str, floor: int = 0) -> int:
-        """The next number of a kind of record, from the log's counter (see
-        ``SqliteEventLog.next_number``)."""
-        return self.log.next_number(org, kind, floor)
+    def next_number(self, org: str, kind: str, floor: int = 0, count: int = 1) -> int:
+        """The next number of a kind of record (``count`` in a row: the first of them),
+        from the log's counter (see ``SqliteEventLog.next_number``)."""
+        return self.log.next_number(org, kind, floor, count)
 
     # ---- writing: the graph (projectors only) -----------------------------------------
 
@@ -676,7 +690,15 @@ class Neo4jGraphStore:
         return rows + [{"id": id, "label": n["label"], **n["props"]}
                        for id, n in sorted(held.items(), key=lambda kv: kv[1]["w"]) if n["label"] == label]
 
-    def _ends(self, org: str, at: str, type: str, outgoing: bool) -> list[dict]:
+    def each(self, org: str, label: str, batch: int = 1000) -> Iterator[dict]:
+        """As GraphStore.each: for a read outside a change, so nothing is pending."""
+        ids = [r["id"] for r in self.conn.run(_NODE_IDS, {"ns": self.ns, "org": org, "label": label})]
+        for at in range(0, len(ids), batch):
+            part = ids[at:at + batch]
+            found = {r["id"]: r for r in self.conn.run(_NODES_BY_ID, {"ns": self.ns, "org": org, "ids": part})}
+            yield from (_node(found[id]) for id in part if id in found)
+
+    def _ends(self, org: str, at: str, type: str, outgoing: bool, label: str | None = None) -> list[dict]:
         if not isinstance(at, str):
             return []
         pending = self._pending()
@@ -687,7 +709,7 @@ class Neo4jGraphStore:
         extra = [key[3 if outgoing else 2] for key, e in mine
                  if e["op"] == "put" and (org, key[3 if outgoing else 2]) not in pending.nodes]
         rows = self.conn.run(_OUT if outgoing else _INN,
-                             {"ns": self.ns, "org": org, "id": at, "type": type, "extra": extra})
+                             {"ns": self.ns, "org": org, "id": at, "type": type, "extra": extra, "label": label})
         ends = [_node(r) for r in rows[0]["ends"]] if rows else []
         if pending is None:
             return ends
@@ -701,16 +723,17 @@ class Neo4jGraphStore:
             if node is not None:
                 out.append(node)
         # Nodes this event wrote read as written.
-        return [({"id": n["id"], "label": pending.nodes[(org, n["id"])]["label"],
-                  **pending.nodes[(org, n["id"])]["props"]} if (org, n["id"]) in pending.nodes else n) for n in out]
+        out = [({"id": n["id"], "label": pending.nodes[(org, n["id"])]["label"],
+                 **pending.nodes[(org, n["id"])]["props"]} if (org, n["id"]) in pending.nodes else n) for n in out]
+        return [n for n in out if n["label"] == label] if label else out
 
     def out(self, org: str, src: str, type: str) -> list[dict]:
         """Nodes at the end of ``src``'s outgoing ``type`` edges."""
         return self._ends(org, src, type, True)
 
-    def inn(self, org: str, dst: str, type: str) -> list[dict]:
-        """Nodes at the start of ``dst``'s incoming ``type`` edges."""
-        return self._ends(org, dst, type, False)
+    def inn(self, org: str, dst: str, type: str, label: str | None = None) -> list[dict]:
+        """Nodes at the start of ``dst``'s incoming ``type`` edges (``label``: only these)."""
+        return self._ends(org, dst, type, False, label)
 
     def pairs(self, org: str, type: str) -> list[tuple[str, str]]:
         """(src, dst) for every ``type`` edge in the organisation: a whole tree's

@@ -8,6 +8,7 @@ import Panel from "./Panel.jsx";
 import Fold from "./ui/Fold.jsx";
 import Callout from "./ui/Callout.jsx";
 import QuantityInput from "./ui/QuantityInput.jsx";
+import { useViewOnly } from "./MaintenanceDoor.jsx";
 
 // A work order's "Readings and settings" (workOrderReadings.js): a value box for
 // each point it asks for (its tasks' tools, trigger and counter, the settings
@@ -18,10 +19,11 @@ import QuantityInput from "./ui/QuantityInput.jsx";
 export default function WorkOrderReadings({ wo, values, setValues, onRecorded }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState(null);
-  const open = !["closed", "cancelled"].includes(wo.status);
+  const viewOnly = useViewOnly();
+  const open = !viewOnly && !["closed", "cancelled"].includes(wo.status);
   const rows = readingRows(wo);
   const taken = wo.readings_taken || [];
-  if (!rows.length && !taken.length) return null;
+  if ((!open || !rows.length) && !taken.length) return null;
   const asked = rows.filter((r) => r.group === "asked");
   const other = rows.filter((r) => r.group === "other");
   const pending = readingsToSend(rows, values);

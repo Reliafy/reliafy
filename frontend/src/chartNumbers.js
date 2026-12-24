@@ -10,7 +10,10 @@
 import { formatDate, formatDateTime } from "./dates.js";
 import { formatPercent, formatPlain } from "./format.js";
 
-const plain = (t) => String((typeof t === "string" ? t : t?.text) || "").replace(/<br\s*\/?>/gi, " ").replace(/<[^>]+>/g, "")
+// The words of a chart's text, without the tags a chart draws. Anything else between < and > is somebody's
+// words ("Stress <50 MPa, age >10"): the chart shows them, so they stay.
+const TAGS = /<\/?(?:a|b|em|i|s|span|sub|sup|u)(?:\s[^<>]*)?>/gi;
+export const plain = (t) => String((typeof t === "string" ? t : t?.text) || "").replace(/<br\s*\/?>/gi, " ").replace(TAGS, "")
   .replace(/&nbsp;/g, " ").replace(/\s+/g, " ").trim();
 
 const axisKey = (trace, dim) => `${dim}axis${String(trace?.[`${dim}axis`] || dim).slice(1)}`;

@@ -1,11 +1,5 @@
-import { authedFetch, qs, request } from "../core.js";
-// ---- field reports: notes, photos and sound sent from the field -------------------------
-export function listFieldReports(scope = {}) {
-  return request(`/api/maintenance/captures${qs(scope)}`);
-}
-export function getFieldReport(id) {
-  return request(`/api/maintenance/captures/${encodeURIComponent(id)}`);
-}
+import { authedFetch, request } from "../core.js";
+// ---- what a request holds: its photos and sound, whether it's done, and how long it's kept (requests.js reads it)
 // An attachment's bytes (a photo: size "thumb" or "full"), for an object URL.
 export async function getFieldReportMediaBlob(id, mediaId, size = "full") {
   const res = await authedFetch(`/api/maintenance/captures/${encodeURIComponent(id)}/media/${encodeURIComponent(mediaId)}?size=${size}`);

@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { setWorkspaceTimeZone } from "./workspaceDate.js";
 import {
   READINGS_INTRO, canEditReadings, chartData, limitRangeText, chartTime, dayText, numberText, pageState, pointDates, pointMeta, readingChip,
-  readingDate, readingMenu, readingRows, readingValueText, trendText, valueHeading, pointMoveChoices, rangeFact, settingChangeRows, settingSummary, spanText } from "./measuringPoint.js";
+  readingDate, readingMenu, readingRows, fedValueText, readingValueText, trendText, valueHeading, pointMoveChoices, rangeFact, settingChangeRows, settingSummary, spanText } from "./measuringPoint.js";
 
 const TODAY = "2026-11-07";
 const point = (over = {}) => ({
@@ -205,4 +205,24 @@ test("readings are shown as entered, not rounded", () => {
   assert.equal(readingValueText(null), "—");
   const rows = readingRows({ readings: [{ id: "a", on: "2026-11-30", value: 100243.5 }, { id: "b", on: "2026-11-18", value: 99985.5 }] });
   assert.deepEqual(rows.map((r) => r.value), ["100,243.5", "99,985.5"]);
+});
+
+test("a fed value in a table is its size: four figures, or a meter's whole digits and one more", () => {
+  assert.equal(fedValueText(0.41157), "0.4116");
+  assert.equal(fedValueText(0.410121), "0.4101");
+  assert.equal(fedValueText(12.34567), "12.35");
+  assert.equal(fedValueText(-3.30041), "-3.3");
+  assert.equal(fedValueText(100243.56), "100,243.6");
+  assert.equal(fedValueText(1234.5), "1,234.5");
+  assert.equal(fedValueText(null), "—");
+  assert.equal(fedValueText("open"), "open");
+});
+
+test("a replaced meter's readings say which meter showed them, and can't be corrected one by one", () => {
+  const rows = readingRows(point({ unit: "hours", readings: [
+    { id: "d", on: "2026-12-30", value: 60, life: 9060 }, { id: "c", on: "2026-12-23", value: 3, life: 9003, meter_replaced: "first" },
+    { id: "b", on: "2026-12-23", value: 9000, meter_replaced: "last" }, { id: "a", on: "2026-12-01", value: 8800 }] }));
+  assert.deepEqual(rows.map((r) => r.detail),
+    ["9,060 hours in all", "The new meter's first reading: 9,003 hours in all", "The old meter's last reading", ""]);
+  assert.deepEqual(rows.map((r) => !!readingMenu(r.reading)[0].disabled), [false, true, true, false]);
 });

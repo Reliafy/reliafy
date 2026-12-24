@@ -143,6 +143,9 @@ test("a save that didn't go through says so in plain words, never the raw error"
     assert.equal(saveErrorText(new TypeError(m)), offline, String(m));
   }
   assert.equal(saveErrorText(null), offline);
+  // Waiting for somebody's approval isn't a save that failed.
+  const sent = Object.assign(new Error("Sent for approval. Nothing has been changed yet."), { sentForApproval: true });
+  assert.equal(saveErrorText(sent), "Sent for approval. Nothing has been changed yet.");
   assert.equal(saveErrorText(new Error("anything"), { offline: true }), offline);
   // The server's plain reason, as it said it.
   const refusal = Object.assign(new Error("Every function needs a description"), { status: 422 });

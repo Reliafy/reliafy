@@ -6,7 +6,8 @@ import SheetColumnMapper, { mappingComplete } from "./SheetColumnMapper.jsx";
 import { excelTable, importPositionRcm, previewPositionRcmImport } from "../api.js";
 import { WORKSHEET_ACCEPT, columnsAllMatched, importSummary, isCsvFile, planFields, planMapping, planSummary } from "../rcmImport.js";
 import { Checkbox } from "./ui/Controls.jsx";
-import { formatCount, formatDecimals } from "../format.js";
+import { formatCount } from "../format.js";
+import { everyText } from "../rcmWorksheet.js";
 import Loading from "./ui/Loading.jsx";
 import Callout from "./ui/Callout.jsx";
 import Fold from "./ui/Fold.jsx";
@@ -413,7 +414,7 @@ function PositionResult({ preview, summary, name, plan = false }) {
             {preview.tasks.slice(0, 6).map((t) => (
               <li key={t.row}>
                 {t.reference ? <span className="text-muted sm">{t.reference} · </span> : null}{t.name}
-                <span className="text-muted sm"> — every {formatDecimals(t.interval)} {t.unit}{t.new ? "" : " (there already)"}</span>
+                <span className="text-muted sm"> — {everyText({ interval: t.interval, unit: t.unit })}{t.new ? "" : " (there already)"}</span>
               </li>
             ))}
             {preview.tasks.length > 6 && <li className="text-muted sm">+ {preview.tasks.length - 6} more</li>}

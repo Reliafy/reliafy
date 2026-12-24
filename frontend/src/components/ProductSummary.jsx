@@ -16,6 +16,7 @@ import { behindText, revisionRows } from "../designApply.js";
 import Section from "./ui/Section.jsx";
 import { useConfirm } from "./ConfirmProvider.jsx";
 import RedundancyAsk from "./RedundancyAsk.jsx";
+import { useViewOnly } from "./MaintenanceDoor.jsx";
 import { arrangementsFrom, askProblem } from "../redundancyAsk.js";
 import { fmtDate, fmtDated } from "./MaintenanceParts.jsx";
 import { RollupCard, StructureTree } from "./MaintenanceStructure.jsx";
@@ -91,7 +92,7 @@ function BuiltItems({ product, version, onBuild, children }) {
   return (
     <>
     <Section title="Built items" count={rows.length || null} id="built-items"
-             action={{ label: "Build an item…", onClick: onBuild }}>
+             action={onBuild ? { label: "Build an item…", onClick: onBuild } : null}>
       {error ? <p className="field-error" role="alert">The items didn't load: {error}</p>
         : !data ? <Loading inline as="p" />
         : rows.length === 0 ? (
@@ -182,6 +183,7 @@ function BillOfMaterials({ product }) {
 // The analyses of the design: its RBDs (made from its structure, or named
 // after it), Make an RBD from this structure, and a reliability prediction.
 function Analyses({ product }) {
+  const viewOnly = useViewOnly();
   const navigate = useNavigate();
   const confirm = useConfirm();
   const [rbds, setRbds] = useState(null);
@@ -300,7 +302,7 @@ function Analyses({ product }) {
       )}
       <div className="maint-row">
         {!found && (
-          <button type="button" className="secondary sm" onClick={derive} disabled={busy}>
+          <button type="button" className="secondary sm" onClick={derive} disabled={!!viewOnly || busy}>
             {busy ? "Making…" : !sets?.length ? "Make an RBD from this structure"
               : mode === "copy" ? "Make the copy" : mode === "rebuild" ? "Rebuild the RBD" : "Make the RBD"}</button>
         )}
@@ -323,6 +325,7 @@ function Analyses({ product }) {
 // The product's own row: its Summary.
 export default function ProductSummary({ row, version: treeVersion = 0, actions = [], ...props }) {
   const [version, setVersion] = useState(0);
+  const viewOnly = useViewOnly();
   const [building, setBuilding] = useState(false);
   const [said, setSaid] = useState(null);
   const { product, error } = useProduct(row.key, `${treeVersion}:${version}`);
@@ -340,7 +343,7 @@ export default function ProductSummary({ row, version: treeVersion = 0, actions 
         {said && <p className="pp-said" role="status">{said}</p>}
         {product && (
           <>
-            <BuiltItems product={product} version={version} onBuild={() => setBuilding(true)}>
+            <BuiltItems product={product} version={version} onBuild={viewOnly ? null : () => setBuilding(true)}>
               <ItemReadings productId={product.id} version={`${treeVersion}:${version}`} onSaved={() => setVersion((v) => v + 1)} />
             </BuiltItems>
             <Section title="Failure reports on the built items" count={product.open_reports || null} id="design-reports"

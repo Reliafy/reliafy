@@ -29,6 +29,7 @@ import { RowMore } from "./LibRows.jsx";
 import { useConfirm } from "./ConfirmProvider.jsx";
 
 import Card from "./ui/Card.jsx";
+import { useViewOnly } from "./MaintenanceDoor.jsx";
 // ---- on a location, position or item ----------------------------------------------------------
 
 function SourceLink({ entry }) {
@@ -39,6 +40,7 @@ function SourceLink({ entry }) {
 
 // view: {conditions, excluded_conditions} as the page's record carries them.
 export function ConditionsCard({ target, view, onChanged, emptyText }) {
+  const viewOnly = useViewOnly();
   const [modal, setModal] = useState(null);
   const [error, setError] = useState(null);
   const applied = view.conditions || [];
@@ -53,7 +55,7 @@ export function ConditionsCard({ target, view, onChanged, emptyText }) {
     act({ conditionId: e.condition.id, action: "remove" });
   };
   return (
-    <Panel.Section title="Conditions" headingLevel={2} page aside={<><button className="secondary" onClick={() => setModal({})}>Add a condition</button></>}>
+    <Panel.Section title="Conditions" headingLevel={2} page aside={<><button disabled={!!viewOnly} className="secondary" onClick={() => setModal({})}>Add a condition</button></>}>
       {error && <Callout tone="danger">{error}</Callout>}
       {applied.length + excluded.length === 0 ? (
         <EmptyState inline>{emptyText || `Nothing recorded. Say what ${target.name} is exposed to (outdoors, seawater, a hazardous area, heat): what's inside it takes it too.`}</EmptyState>
@@ -65,18 +67,18 @@ export function ConditionsCard({ target, view, onChanged, emptyText }) {
               {e.note && <span className="text-muted">{e.note}</span>}
               <span className="text-muted"><SourceLink entry={e} /></span>
               <RowMore name={conditionText(e)}
-                       actions={e.own
+                       actions={viewOnly ? [] : e.own
                          ? [{ id: "edit", label: "Edit…", onSelect: () => setModal({ entry: e }) }]
                          : [e.condition.kind === "value" && { id: "own", label: "Own value…", onSelect: () => setModal({ entry: { ...e, own: false } }) },
                             target.kind !== "Interface" && { id: "exclude", label: "Exclude here", onSelect: () => act({ conditionId: e.condition.id, action: "exclude" }) }]}
-                       deleteLabel="Remove…" onDelete={e.own ? () => remove(e) : undefined} />
+                       deleteLabel="Remove…" onDelete={e.own && !viewOnly ? () => remove(e) : undefined} />
             </li>
           ))}
           {excluded.map((e) => (
             <li key={e.condition.id} className="maint-chip maint-chip-excluded">
               <span className="maint-chip-name"><s>{e.condition.display}</s></span>
               <span className="text-muted"><SourceLink entry={e} /></span>
-              {e.own && (
+              {e.own && !viewOnly && (
                 <RowMore name={e.condition.display}
                          actions={[{ id: "include", label: "Include again", onSelect: () => act({ conditionId: e.condition.id, action: "remove" }) }]} />
               )}
@@ -92,6 +94,7 @@ export function ConditionsCard({ target, view, onChanged, emptyText }) {
 
 // A connection's own conditions (it inherits none), in its line on the position page.
 export function ConnectionConditions({ connection, name, onChanged }) {
+  const viewOnly = useViewOnly();
   const [modal, setModal] = useState(false);
   const own = connection.conditions || [];
   const target = { id: connection.id, name, kind: "Interface" };
@@ -100,12 +103,12 @@ export function ConnectionConditions({ connection, name, onChanged }) {
       {own.map((e) => (
         <span key={e.condition.id} className="maint-chip maint-chip-small">
           {conditionText(e)}
-          <Button variant="link" size="sm" aria-label={`Remove ${e.condition.name}`}
+          <Button variant="link" size="sm" disabled={!!viewOnly} aria-label={`Remove ${e.condition.name}`}
                   onClick={() => setTargetCondition(connection.id, { conditionId: e.condition.id, action: "remove" })
                     .then(onChanged).catch(() => onChanged())}>×</Button>
         </span>
       ))}
-      <Button variant="link" size="sm" onClick={() => setModal(true)}>add condition</Button>
+      <Button disabled={!!viewOnly} variant="link" size="sm" onClick={() => setModal(true)}>add condition</Button>
       {modal && <ConditionModal target={target} view={{ conditions: own }} onClose={() => setModal(false)}
                                 onDone={() => { setModal(false); onChanged(); }} />}
     </>

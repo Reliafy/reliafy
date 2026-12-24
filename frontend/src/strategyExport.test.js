@@ -48,6 +48,10 @@ test("the interval in use now reads as its cost rate and its share above the low
   const now = currentInterval(at1000, "hours", "$");
   assert.deepEqual(now.stat, { label: "Cost rate now vs the optimum", value: "+14%", hint: "$1.43 per hour at 1,000 hours" });
   assert.deepEqual(now.row, { label: "Cost rate now, at 1,000 hours", value: "$1.434 per hour" });
+  // At the optimum, what the arithmetic leaves is nothing: no sign, no "+5.2e-11%". A small real one still shows.
+  for (const share of [0, 5.2e-13, -5.2e-13, 4e-5]) assert.equal(currentInterval({ ...at1000, above_minimum: share }, "hours", "$").stat.value, "0%");
+  assert.equal(currentInterval({ ...at1000, above_minimum: 0.0012 }, "hours", "$").stat.value, "+0.12%");
+  assert.equal(currentInterval({ ...at1000, above_minimum: -0.05 }, "hours", "$").stat.value, "−5%");
   // A task planned in days on a model in hours: as it's planned, then as it's read.
   assert.equal(currentInterval({ ...at1000, interval: 240, task_interval: 10, task_unit: "days" }, "hours", "$").stat.hint,
     "$1.43 per hour at 10 days (240 hours)");

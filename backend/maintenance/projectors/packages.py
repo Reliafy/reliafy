@@ -2,8 +2,9 @@
 
 from __future__ import annotations
 
+from backend.maintenance.checklist_answers import ask_steps
 from backend.maintenance.store import GraphStore
-from backend.maintenance.projectors.notes import _note_entry
+from backend.maintenance.projectors.notes import _note_entry, _patch
 from backend.maintenance.projectors.tasks import _subject_id
 
 
@@ -39,11 +40,28 @@ def _package_created(s: GraphStore, org: str, p: dict) -> None:
         s.put_edge(org, "BUNDLES", p["id"], t["task_id"])
 
 
+#: What sets a package's visits: a change to any of it starts them again from that day.
+TIMING = {"timing", "every", "unit", "pattern", "anchor", "hours", "season"}
+
+
+def _package_updated(s: GraphStore, org: str, p: dict) -> None:
+    """Plain field changes; timing_changed: the day its visits were last set again; windows: the window
+    (tolerance) and season it had, until the day either changed, so a visit is judged by those it had."""
+    pkg = s.node(org, p["id"])
+    if p.get("on") and any(p["changes"].get(k, pkg.get(k)) != pkg.get(k) for k in ("tolerance", "season")):
+        s.patch_node(org, p["id"], {"windows": [*(pkg.get("windows") or []), {
+            "until": p["on"], "tolerance": pkg.get("tolerance"), "season": pkg.get("season")}]})
+    _patch(s, org, p)
+    if p.get("on") and TIMING & set(p["changes"]):
+        s.patch_node(org, p["id"], {"timing_changed": p["on"]})
+
+
 def _package_task_added(s: GraphStore, org: str, p: dict) -> None:
     pkg = s.node(org, p["id"])
     member = {k: p[k] for k in ("task_id", "visit_rule", "every_nth", "suppresses") if k in p}
     members = [m for m in pkg.get("members") or [] if m["task_id"] != p["task_id"]] + [member]
-    s.patch_node(org, p["id"], {"members": members})
+    # joined: when a task went in after the package was made (visits before then aren't owed for it).
+    s.patch_node(org, p["id"], {"members": members, "joined": {**(pkg.get("joined") or {}), p["task_id"]: p.get("on")}})
     s.put_edge(org, "BUNDLES", p["id"], p["task_id"])
 
 
@@ -95,16 +113,16 @@ def _back_in_service(s: GraphStore, org: str, p: dict) -> None:
     s.patch_node(org, p["id"], {"out_of_service": None, "service_history": history})
 
 
-def _package_lines(lines: list[dict]) -> list[dict]:
+def _package_lines(s: GraphStore, org: str, lines: list[dict]) -> list[dict]:
     """A package work order's checklist lines for ``lines`` (one per task): the
-    task's line, then its own steps."""
+    task's line, then its own steps, each with what it asks (checklist_answers.py)."""
     out = []
     for line in lines:
         out.append({"text": line["name"], "done": False, "task_id": line["task_id"]}
                    | ({"position_id": line["position_id"]} if line.get("position_id") else {}))
         out += [{"text": t, "done": False, "task_id": line["task_id"], "step": True}
                 for t in line.get("checklist") or []]
-    return out
+    return ask_steps(s, org, out)
 
 
 def _line_record(line: dict) -> dict:
@@ -118,7 +136,7 @@ def _work_order_package_opened(s: GraphStore, org: str, p: dict) -> None:
         "number": p["number"], "title": p["title"], "type": p["type"], "status": "open",
         "opened": p["on"], "due": p.get("due"), "closed": None, "notes": p.get("notes", ""),
         "note_history": _note_entry([], p["on"], "set", p.get("notes", "")),
-        "instructions": "", "checklist": _package_lines(lines),
+        "instructions": "", "checklist": _package_lines(s, org, lines),
         "status_history": [{"status": "open", "on": p["on"]}],
         "visit_on": p["visit_on"], "visit_number": p.get("visit_number"), "covers_to": p["visit_on"],
         "lines": [_line_record(line) for line in lines], "released": [],
@@ -139,7 +157,7 @@ def _work_order_package_lines_added(s: GraphStore, org: str, p: dict) -> None:
     wo = s.node(org, p["id"])
     lines = p.get("lines") or []
     s.patch_node(org, p["id"], {
-        "checklist": [dict(c) for c in wo.get("checklist") or []] + _package_lines(lines),
+        "checklist": [dict(c) for c in wo.get("checklist") or []] + _package_lines(s, org, lines),
         "lines": list(wo.get("lines") or []) + [_line_record(line) for line in lines],
         "covers_to": max(wo.get("covers_to") or "", p["through"]),
     })

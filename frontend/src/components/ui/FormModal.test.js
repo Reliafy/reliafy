@@ -71,6 +71,13 @@ test("Cancel first, the submit last (primary), the form inside, no error yet", a
   assert.match(html, /data-locked="no"/);
 });
 
+test("Cancel can say what it keeps, where the submit itself cancels something", async () => {
+  const { render } = await load();
+  const html = render({ ...base, submitLabel: "Cancel work order", cancelLabel: "Keep it" });
+  assert.match(html, /<button type="button" class="secondary">Keep it<\/button>/);
+  assert.doesNotMatch(html, />Cancel</);
+});
+
 test("a greyed submit says why beside the buttons, not only in a tooltip", async () => {
   const { render } = await load();
   const html = render({ ...base, canSubmit: false, missing: "Give the product a name to create it." });
@@ -219,6 +226,17 @@ test("an async submit is busy while it runs, then gives the button back", async 
   const refused = make(async () => { throw new Error("That name is taken."); }, true);
   await refused.hook().submit();
   assert.equal(refused.state[1].v, "That name is taken.");
+});
+
+test("what a submit resolves to, a function, runs once it's saved, and not when it's refused or sent for approval", async () => {
+  const { make } = await loadSend();
+  const said = [];
+  const saved = make(async () => () => said.push("Saved"), true);
+  await saved.hook().submit();
+  assert.deepEqual(said, ["Saved"]);
+  const refused = make(async () => { throw new Error("Sent for approval. Nothing has been changed yet."); }, true);
+  await refused.hook().submit();
+  assert.deepEqual(said, ["Saved"]);
 });
 
 test("the fields can be drawn from the send's state (to grey them while it saves)", async () => {

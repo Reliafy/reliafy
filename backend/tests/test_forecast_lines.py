@@ -61,6 +61,7 @@ def test_3_1_a_calendar_task_with_no_model(setting):
     assert (out["start"], out["end"]) == ("2026-11-24", "2027-11-23")
     line = _by(out, "planned")
     assert line["number"] == "certain" and line["times"] == {"expected": 12, "interval": None}
+    assert line["how_often"] == "the first Tuesday of every month"
     assert line["hours"]["expected"] == pytest.approx(18) and line["cost"]["expected"] == pytest.approx(1440)
     dates = next(t for t in out["tasks"] if t["id"] == task)["dates"]
     assert (dates[0], dates[-1]) == ("2026-12-01", "2027-11-02")
@@ -91,6 +92,7 @@ def test_3_2_the_oil_change_and_the_engine(setting):
     lines = out["lines"]
     change = _by(out, "planned", "Change engine oil")
     assert change["times"]["expected"] == 29 and change["number"] == "certain"
+    assert change["how_often"] == "every 250 hours"
     assert change["cost"]["expected"] == pytest.approx(16312.5) and change["hours"]["expected"] == pytest.approx(43.5)
     engine = _by(out, "corrective", "Engine worn out")
     assert engine["number"] == "worked out"

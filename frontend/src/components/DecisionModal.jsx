@@ -6,7 +6,7 @@ import Select from "./Select.jsx";
 import TaskChoice from "./TaskChoice.jsx";
 import ChoiceChips from "./ui/ChoiceChips.jsx";
 import Button from "./ui/Button.jsx";
-import { FOUND_EMPTY, ROLE, findsSomething } from "../rcmWorksheet.js";
+import { FOUND_EMPTY, ROLE, everyText, findsSomething } from "../rcmWorksheet.js";
 import { workspaceCurrency } from "../money.js";
 import { decisionExtrasCheck } from "../decisionCheck.js";
 
@@ -23,6 +23,9 @@ import Loading from "./ui/Loading.jsx";
 import { InlineError } from "./ui/Callout.jsx";
 import { TextInput } from "./ui/Controls.jsx";
 import Field from "./ui/Field.jsx";
+import CountsFrom from "./CountsFrom.jsx";
+import { countsExample } from "../countsFrom.js";
+import { workspaceToday } from "../workspaceDate.js";
 import QuantityInput from "./ui/QuantityInput.jsx";
 
 // The first question's choices when the server's options don't carry them (an older server).
@@ -30,6 +33,12 @@ const EVIDENT_HIDDEN = [
   { id: "evident", label: "Evident", hint: "The crew would notice the loss of function on its own, in normal operation." },
   { id: "hidden", label: "Hidden", hint: "Nobody would notice in normal operation until something else fails too (a standby pump, a trip, an alarm). The category is then what that multiple failure would do." },
 ];
+
+// What a further task's next one counts from, as it stands (its task's own; a new one: the day it was done).
+function countsOf(tasks, taskId) {
+  const task = taskId && tasks.find((t) => t.id === taskId);
+  return { counts: task?.counts_from || "done", hadCounts: task?.counts_from || "done", fixed: !!task?.package || !!task?.rule };
+}
 
 // Guided RCM decision flow for one failure mode, walking the RCM decision
 // diagram (SAE JA1011, RCM II; decisionCheck.js): evident or hidden →
@@ -56,7 +65,7 @@ const EVIDENT_HIDDEN = [
 // first task also asks what's done if the check finds it, and what the task
 // costs each time (kept on the task, as the Maintenance tab keeps it; sent back
 // as `cost` beside the decision).
-export default function DecisionModal({ options, mode, onSave, onClose, limits = false, workings = [], loadTasks = null }) {
+export default function DecisionModal({ options, mode, onSave, onClose, limits = false, workings = [], loadTasks = null, submitLabel = "Apply" }) {
   const id = useId();
   const existing = mode.decision || {};
   // The decision's own task, when it also serves other failure modes: it keeps
@@ -82,6 +91,8 @@ export default function DecisionModal({ options, mode, onSave, onClose, limits =
   const [rtfBasis, setRtfBasis] = useState(existing.rtf_basis || null);
   const [task, setTask] = useState(existing.task || own?.text || own?.name || "");
   const [interval, setInterval_] = useState(existing.interval ?? own?.interval ?? "");
+  // Its task's timing when it's more than "every N" (a calendar rule, a second limit, a season).
+  const timed = ["rule_text", "also_interval", "season_text"].some((k) => own?.[k]) ? everyText({ ...own, trigger: null }) : "";
   // The decision's own unit, else its task's, else the one chosen last on this device, else hours.
   const [intervalUnit, setIntervalUnit] = useState(() => startUnit(existing.interval_unit ? existing : { interval_unit: own?.unit }));
   const [evidence, setEvidence] = useState(existing.evidence || null);
@@ -90,6 +101,8 @@ export default function DecisionModal({ options, mode, onSave, onClose, limits =
   const [picked, setPicked] = useState(existing.task_id || "");
   const [available, setAvailable] = useState(null);
   const [found, setFound] = useState(existing.on_found || "");
+  // What its next one counts from (countsFrom.js): the task's own, if it has one.
+  const [counts, setCounts] = useState(own?.counts_from || "done");
   const [cost, setCost] = useState("");
   useEffect(() => {
     if (!loadTasks || use !== "existing" || available !== null) return undefined;
@@ -105,6 +118,7 @@ export default function DecisionModal({ options, mode, onSave, onClose, limits =
     ? existing.outcomes.slice(1).map((o) => ({
       key: newKey(), outcome: o.outcome, task: o.task || "", interval: o.interval ?? "", intervalUnit: o.interval_unit || startUnit(null),
       evidence: o.evidence || null, had: o.evidence || null, taskId: o.task_id || null,
+      ...countsOf([...(mode.tasks || []), ...(existing.tasks || [])], o.task_id),
     }))
     : []));
   // The first task's own evidence, if it has any (linked over the API): kept as it was.
@@ -115,7 +129,7 @@ export default function DecisionModal({ options, mode, onSave, onClose, limits =
   const labelOf = (o) => options.outcomes.find((x) => x.id === o)?.label || o;
   // Each click adds a task of that kind (a redesign only once); Remove takes a row back out.
   const addExtra = (o) => setExtras((xs) => [...xs, {
-    key: newKey(), outcome: o, task: "", interval: "", intervalUnit: startUnit(null), evidence: null, had: null, taskId: null,
+    key: newKey(), outcome: o, task: "", interval: "", intervalUnit: startUnit(null), evidence: null, had: null, taskId: null, ...countsOf([], null),
   }]);
   const removeExtra = (key) => setExtras((xs) => xs.filter((x) => x.key !== key));
   const setExtra = (key, patch) => setExtras((xs) => xs.map((x) => (x.key === key ? { ...x, ...patch } : x)));
@@ -159,6 +173,9 @@ export default function DecisionModal({ options, mode, onSave, onClose, limits =
   const existingTask = asksTask && use === "existing";
   // An existing task keeps its own name and interval: nothing to type for them.
   const fields = existingTask ? fields0.filter((f) => f !== "task" && f !== "interval") : fields0;
+  // A task on a pattern, at shutdowns, or in a package has no choice here (the Maintenance tab says why).
+  const asksCounts = !sharedNote && !existingTask && SCHEDULED.includes(outcome) && fields.includes("interval")
+    && !own?.package && !own?.rule;
   const asksFound = !!loadTasks && findsSomething(outcome);
   const check0 = checkDecision({ outcome, rtfBasis, task, interval, intervalUnit, fields, extras, hidden, consequence }, { limits });
   const check = decisionExtrasCheck(check0, { existingTask, picked, cost: asksTask && !existingTask ? cost : "" });
@@ -174,6 +191,7 @@ export default function DecisionModal({ options, mode, onSave, onClose, limits =
     if (fields.includes("interval") && interval !== "" && !Number.isNaN(Number(interval))) {
       decision.interval = Number(interval);
       decision.interval_unit = intervalUnit;
+      if (asksCounts && counts !== (own?.counts_from || "done")) decision.counts_from = counts;
       rememberUnit(intervalUnit); // the next decision starts at it
     }
     if (extras.length) {
@@ -183,12 +201,13 @@ export default function DecisionModal({ options, mode, onSave, onClose, limits =
       const firstTask = Array.isArray(existing.outcomes) && existing.outcomes.length > 1 ? existing.outcomes[0] : existing;
       if (existingTask) first.task_id = picked;
       else if (firstTask?.task_id && firstTask.outcome === outcome) first.task_id = firstTask.task_id;
-      for (const k of ["task", "interval", "interval_unit"]) if (decision[k] !== undefined) first[k] = decision[k];
+      for (const k of ["task", "interval", "interval_unit", "counts_from"]) if (decision[k] !== undefined) first[k] = decision[k];
       if (firstOwn?.type && firstOwn?.id) first.evidence = { type: firstOwn.type, id: firstOwn.id };
       delete decision.outcome;
       delete decision.task;
       delete decision.interval;
       delete decision.interval_unit;
+      delete decision.counts_from;
       decision.outcomes = [first, ...extras.map((x) => extraBody(x, expectedOf(x.outcome)))];
     } else if (existingTask) {
       // One existing task: named by its id, as a one-task combination (the server's shape for it).
@@ -204,8 +223,9 @@ export default function DecisionModal({ options, mode, onSave, onClose, limits =
       || evidence === existing.evidence) ? { type: evidence.type, id: evidence.id } : null;
     const typedCost = asksTask && !existingTask && String(cost).trim() !== "" ? Number(cost) : null;
     try {
-      await onSave({ hidden, consequence, decision, ...(typedCost != null ? { cost: typedCost } : {}) });
+      return await onSave({ hidden, consequence, decision, ...(typedCost != null ? { cost: typedCost } : {}) });
     } catch (e) {
+      if (e?.cancelled) throw e; // the question about its work orders was closed: the dialog stays, as typed
       throw new Error(saveErrorText(e, { offline: navigator.onLine === false }));
     }
   };
@@ -215,7 +235,7 @@ export default function DecisionModal({ options, mode, onSave, onClose, limits =
       title={`Decision — ${mode.text || "failure mode"}`}
       onClose={onClose}
       className="decision-modal"
-      submitLabel="Apply"
+      submitLabel={submitLabel}
       onSubmit={save}
       canSubmit={canSave}
       missing={check.blockers.join(" ")}
@@ -270,7 +290,7 @@ export default function DecisionModal({ options, mode, onSave, onClose, limits =
                     <Select value={picked} onChange={setPicked} ariaLabel="Existing task" placeholder="Choose a task…"
                             options={[...available.map((t) => ({
                               value: t.id,
-                              label: `${t.name}${t.interval ? ` · every ${t.interval} ${t.unit || ""}`.trimEnd() : ""}${t.position?.id && t.position.id !== mode.position_id ? ` · on ${t.position.name}` : ""}`,
+                              label: `${t.name}${t.interval ? ` · ${everyText(t)}` : ""}${t.position?.id && t.position.id !== mode.position_id ? ` · on ${t.position.name}` : ""}`,
                             }))]} />
                     <p className="option-hint text-muted xs">It keeps its own interval and cost for every failure mode it serves.</p>
                   </>
@@ -315,6 +335,11 @@ export default function DecisionModal({ options, mode, onSave, onClose, limits =
               </Field>
             )}
           </div>
+          {timed && fields.includes("interval") && (
+            <p className="option-hint text-muted xs" role="note">
+              Done {timed} now. That stays unless the interval here changes; the other ways to say how often are on the task.
+            </p>
+          )}
           {sharedNote && outcome !== "rtf" && <p className="option-hint text-muted xs decision-shared" id={`${id}-shared`} role="note">{sharedNote}</p>}
           {check.notice && <p className="option-hint text-muted xs decision-notice" role="note">{check.notice}</p>}
           {fields.includes("interval") && expectedEvidence && (
@@ -322,6 +347,10 @@ export default function DecisionModal({ options, mode, onSave, onClose, limits =
               Use the same time unit as the linked analysis — mismatched units
               resolve as inconclusive.
             </p>
+          )}
+          {asksCounts && Number(interval) > 0 && (
+            <CountsFrom value={counts} onChange={setCounts}
+                        example={countsExample({ value: counts, every: interval, unit: intervalUnit, today: workspaceToday() })} />
           )}
           {asksTask && !existingTask && (
             <Field label="Cost each time" optional error={check.costError} className="decision-cost">
@@ -387,6 +416,10 @@ export default function DecisionModal({ options, mode, onSave, onClose, limits =
               </div>
               {check.extraErrors?.[i] && (
                 <InlineError id={`${id}-x-${x.key}-error`}>{check.extraErrors[i]}</InlineError>
+              )}
+              {Number(x.interval) > 0 && !x.fixed && (
+                <CountsFrom value={x.counts} onChange={(v) => setExtra(x.key, { counts: v })}
+                            example={countsExample({ value: x.counts, every: x.interval, unit: x.intervalUnit, today: workspaceToday() })} />
               )}
               <Fold className="decision-extra-evidence" title="Evidence for this task (optional)"
                     summary={x.evidence ? "Linked" : ""} defaultOpen={!!x.evidence}>

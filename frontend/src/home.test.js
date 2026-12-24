@@ -43,6 +43,16 @@ test("needs attention: worst first, samples left out, only contradicted evidence
   assert.equal(check.detail, "HLP-02 › Pump › Drive-end bearing · Due 20 Jan 2027 · no work order yet");
 });
 
+test("a task whose package's visit passed with no work order says how late, and how many it missed", () => {
+  const [row] = maintenanceRows({ due: [{ id: "t9", name: "Grease", next_due: "2026-09-10", overdue: true, subject: { name: "Pump 1" },
+    package: { id: "p1", owed_visit: { visit_on: "2026-09-10", late: true, days_late: 66, visits_missed: 3 } } }] });
+  assert.equal(row.detail, "Pump 1 · Due 10 Sep 2026 · 66 days late · 3 visits missed · no work order yet");
+  assert.equal(row.kind, "Overdue");
+  const [order] = maintenanceRows({ today: "2026-11-10", open_work_orders: [{ id: "w1", number: 4, title: "Service", overdue: true,
+    due: "2026-11-09", days_late: 1, by_meter: { over: 10 }, subject: { name: "Mower" } }] });
+  assert.equal(order.detail, "Due 9 Nov 2026 · 10 h late · Mower");
+});
+
 test("needs attention is empty with nothing to go on", () => {
   assert.deepEqual(attentionRows(), []);
   assert.deepEqual(attentionRows({ changes: null, tracked: null, maintenance: null }), []);
@@ -242,7 +252,7 @@ test("one count, one wording: Home, Orders and Assets say the late work the same
   assert.equal(lateWorkText(HOUSE.late), words);
   assert.equal(lateSummary(HOUSE), words);
   assert.match(ordersSummary({ open: HOUSE.open_work_orders, late: HOUSE.late, today: HOUSE.today }),
-    /^5 open work orders\. 3 work orders late \(the latest by 33 days\) · 1 task overdue with no work order\.$/);
+    /^5 open work orders\. 3 work orders late \(by up to 33 days\) · 1 task overdue with no work order\.$/);
   assert.equal(dueText({ due: 2, overdue: 2, late: HOUSE.late }).overdue, words);
   assert.deepEqual(lateFigures(HOUSE).map((f) => [f.label, f.n]),
     [["work orders late", 3], ["tasks overdue with no work order", 1]]);

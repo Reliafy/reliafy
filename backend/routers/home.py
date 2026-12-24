@@ -49,6 +49,7 @@ FAILED = {
     "maintenance_overview": "Couldn't load your maintenance work.",
     "rcm_rollup": "Couldn't load the RCM.",
     "maintenance_recent": "Couldn't load your recent maintenance work.",
+    "approvals": "Couldn't load what waits for your approval.",
     "open_reports": "Couldn't load your open failure reports.",
 }
 
@@ -83,6 +84,8 @@ def _parts(session, ctx: AccessCtx, maintenance_on: bool, rcm=None, horizon_days
             session, ctx, maintenance_router.maintenance(ctx), rcm=rcm_read())
         # The packages and tasks this viewer changed lately, for Recent.
         parts["maintenance_recent"] = lambda: recent_work(maintenance_router.maintenance(ctx), ctx.uid)
+        # The requests waiting for this person's answer: "Waiting for me".
+        parts["approvals"] = lambda: maintenance_router.maintenance(ctx).approvals_waiting_for_me()
         parts["open_reports"] = lambda: open_reports(maintenance_router.maintenance(ctx), me=ctx.user)
     elif tree_allowed(ctx.user):
         parts["maintenance_recent"] = lambda: recent_assets(maintenance_router.tree_maintenance(ctx), ctx.uid)
@@ -115,7 +118,7 @@ def build_summary(session, ctx: AccessCtx, took: dict | None = None, horizon_day
     """``took`` (optional): filled with each part's seconds, for the Server-Timing header.
     ``horizon_days``: how far ahead the maintenance overview's ``due`` looks (0–366; the
     viewer's Horizon choice on Home)."""
-    maintenance_on = allowed(ctx.user)
+    maintenance_on = allowed(ctx)
     sections: dict = {}
     errors: dict = {}
     took = {} if took is None else took

@@ -1,9 +1,10 @@
 # ImportPane
 
-A spreadsheet import as work in the table's room, not a dialog: a [`TablePane`](TablePane.md) with the steps under its heading and [`FormModal`](FormModal.md)'s footer at its foot. Two imports use it, and they look and behave alike:
+A spreadsheet import as work in the table's room, not a dialog: a [`TablePane`](TablePane.md) with the steps under its heading and [`FormModal`](FormModal.md)'s footer at its foot. Three imports use it, and they look and behave alike:
 
 - **Import worksheet…** and **Import maintenance plan…** (`RcmImportPane.jsx`), in the Explorer's table room on the RCM, FME(C)A or Maintenance tab, the tree kept beside it. Another tab closes it (asking first once a file is chosen).
 - **An RBD from an Excel workbook** that isn't laid out like the template (`RbdExcelImportPane.jsx`), in place of the RBD list at its full width, the page header kept above it.
+- **Import from a spreadsheet** (`SheetImportPane.jsx`): another system's records, in place of the work order list, or beside the tree from the Explorer's menu. Its first step asks what the sheet holds (items and failures, closed work orders, parts and stock, the maintenance plan) with [`ChoiceChips`](ChoiceChips.md), one line under it saying what a row is and what the import leaves alone. Its last step is the check: what would be made, or the problems by row and column. Nothing is written until the button there is pressed.
 
 ## What it gives
 
@@ -13,7 +14,9 @@ A spreadsheet import as work in the table's room, not a dialog: a [`TablePane`](
 - **One error place** above the footer: the refusal in a danger `Callout`, or at the Free plan's limit the upgrade card.
 - **× and Esc** go back to the table or list; Cancel does the same. Once there's something to lose (`dirty`: a file chosen) they ask first with `useConfirm` ("Discard this import?", Keep importing). While a step sends, neither closes it. Esc leaves a list, menu or dialog open over the pane to close that first.
 - **What isn't brought** is said in the preview under "Not brought" (`ImportOwnPoints.jsx` `NotBrought`): each check's measuring point with its unit and alarm limits, and the evidence by name. A worksheet whose checks read points then has one last step once it's in: this position's own points, filled in, **Add 2 measuring points** or **Not now** (`cancelLabel`; × does the same, and nothing asks, as nothing would be lost).
-- **A phone**: it takes the screen with ‹ Back, scrolling as one; the footer stays at its foot with full-width buttons. Nothing scrolls sideways.
+- **A phone**: it takes the screen with ‹ Back, scrolling as one; the footer stays at its foot with full-width buttons, their words centred. Nothing scrolls sideways.
+
+- **Layers**: the body has its own (`isolation: isolate`), so what is sticky inside a step (a preview's header row) passes under the footer and a phone's heading, never over them. A list or menu a step opens is drawn outside the pane (`Select` does), so it still opens over both.
 
 ## Props
 

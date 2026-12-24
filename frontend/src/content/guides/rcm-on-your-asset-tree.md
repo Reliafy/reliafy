@@ -173,7 +173,7 @@ fields, then the quieter things at the foot:
   offers what's done instead (**Run to failure**, **Accept**, **Redesign**, as
   allowed), and run to failure asks why. Until step 2 is answered the choices
   wait, greyed out. Below them is the list of the decision's tasks, one line
-  each (*Weekly water level check · On condition · every 1 week*); each name
+  each (*Weekly water level check · On condition · every week*); each name
   is a link that picks the task's own row in the tree, where it's changed (see
   the task, below). Run to failure shows **When it fails:** with what's done on
   failure; accept **Accepted:** and redesign **Change:**, each with the first
@@ -189,10 +189,12 @@ fields, then the quieter things at the foot:
 - a task: its title is its name (click it to change it; a task that serves
   several failure modes changes for all of them). Its rows read like a failure
   mode's, one line each: **Kind** (a chip, offering only the kinds the
-  decision diagram allows); **Interval** (*every N unit*, typed where it's
-  shown and kept on Enter; a task by use also says what it counts, in one line
-  with **Change…**, and with nothing to count it, no due date until you **Add an
-  hours counter…** there); **Interval based on**, what the interval rests on in one
+  decision diagram allows); **Interval**, how often in words, with
+  **Change…** to set it: every so many hours, days, weeks or months, a second
+  limit (*whichever comes first*), a calendar pattern (*the first Monday of
+  September, every year*), planned shutdowns, or only part of the year. A task
+  by use also says what it counts, and with nothing to count it, has no due date
+  until you **Add an hours counter…** there; **Interval based on**, what the interval rests on in one
   line (*Check every 60 hours · from a P-F interval of 120 hours*) with its
   evidence's status and **Calculate…** or **Change…**, which opens the
   calculation in place (see Working out the interval); **Then, if found**
@@ -327,6 +329,15 @@ too. Reliafy doesn't check them against the decision, it only links them.
 A decision with an interval becomes a scheduled task on the position, shown in
 the **Task** column. Change the decision and the task follows; a decision with
 no schedule (run-to-failure, redesign, accept) retires it.
+
+When the task is in a work package, or on an open work order, Reliafy says
+what the change touches before it saves. An oil change moved from 500 to 1,000
+hours in a 500 hour service is still visited every 500 hours, so it offers to
+do it on every 2nd visit, move it to another package or take it out. Ask for
+every 250 hours instead and the service doesn't come round often enough, so
+moving it or taking it out is picked for you. A work
+order that hasn't started can lose the task's line. One that has started keeps
+it, and says why.
 
 ### Combine tasks in one decision
 
@@ -684,8 +695,9 @@ worksheet…** in the position's row menu (or in the **⋯** menu at the top
 right of its panel). Drop in the workbook or CSV, pick the
 sheet and header row for a workbook, and map its columns: **Function**,
 **Functional failure**, **Failure mode**, **Effects**, **Consequence**,
-**Decision / task type**, **Task**, **Interval** and **Interval unit**. A
-run-to-failure row needs its basis: give it in a **Run-to-failure basis**
+**Decision / task type**, **Task**, **Interval** and **Interval unit**, and
+**Next one counts from** (*the day it was done*, or *the plan's dates*) for the
+tasks it makes. A run-to-failure row needs its basis: give it in a **Run-to-failure basis**
 column (*random* or *uneconomic*, as the export writes it) or pick it when
 you map the decision values. Each
 level's notes and rationale has its own column: **Function notes**,

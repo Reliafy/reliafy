@@ -85,10 +85,11 @@ def sqlite_scratch_copy(graph_store_cls):
     """``store.scratch_copy`` as production runs it whatever the graph: a dry run's
     throwaway copy is always a SQLite graph (the parity run swaps
     ``store.GraphStore``, which the real one looks up as it runs)."""
-    def scratch_copy(store, org: str):
+    def scratch_copy(store, org: str, kind=graph_store_cls):
         nodes, edges = store.snapshot(org)
-        copy = graph_store_cls(":memory:", store._projectors, version=getattr(store, "version", 1))
+        copy = kind(":memory:", store._projectors, version=getattr(store, "version", 1))
         copy.load_snapshot(nodes, edges)
+        copy.scratch = True
         return copy
 
     return scratch_copy

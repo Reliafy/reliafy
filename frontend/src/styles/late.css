@@ -240,10 +240,6 @@ main.content:focus { outline: none; }
 .fleet-import-skipped { margin: 0 0 var(--space-2); padding-left: var(--space-5); font-size: var(--fs-13); line-height: var(--lh-13); color: var(--warning-text); }
 .fleet-import-acts { margin-top: var(--space-3); }
 .fleet-import-acts .text-muted { margin: 0; }
-.fleet-bulk-bar { display: flex; align-items: flex-end; gap: var(--space-2); flex-wrap: wrap; margin: 0 0 var(--space-2);
-  padding: var(--space-2) var(--space-3); border-radius: var(--radius-md); background: var(--accent-subtle); font-size: var(--fs-14); line-height: var(--lh-14); }
-.fleet-bulk-bar .field { margin: 0; }
-.fleet-bulk-bar b { align-self: center; }
 .fleet-compare { margin-top: var(--space-4); }
 /* Four long names fit the card: every column the same width, its name and its range on lines of their own. */
 .fleet-compare table { min-width: 640px; table-layout: fixed; }

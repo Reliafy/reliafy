@@ -1,6 +1,7 @@
 """Suite-wide test settings."""
 
 import os
+import threading
 import time
 
 import pytest
@@ -293,15 +294,54 @@ def pytest_runtest_call(item):
     return result
 
 
+@pytest.fixture(autouse=True)
+def _maintenance_classes_hold(request, monkeypatch):
+    """Every maintenance test: a change made through the approvals gate as a record, as work or as set-up
+    writes no plan change, so its class (write_classes.py) isn't a way past a rule on those. In a
+    workspace with rules the gate refuses it; here it's caught in one without."""
+    if "maintenance" not in request.module.__name__ and "mcp" not in request.module.__name__:
+        yield
+        return
+    from backend.maintenance import write_classes
+    from backend.maintenance.approvals import gate
+
+    wrong, check = [], gate.check
+
+    def checked(m, type, payload):
+        check(m, type, payload)
+        if m.recording and not (m.let_through or gate.rehearsing(m)):
+            wrong.extend(t for t, cls in write_classes.leaves({"type": type, "payload": payload})
+                         if cls == write_classes.PLAN and t not in gate.FOUND)
+
+    monkeypatch.setattr(gate, "check", checked)
+    yield
+    assert not wrong, f"these are plan changes, made by an action or a route that isn't classed as one: {wrong}"
+
+
 @pytest.fixture(params=["mongomock", "mongodb"])
-def shared_mongo(request):
+def shared_mongo(request, monkeypatch):
     """A database for a maintenance event log shared by several processes: as a
     function returning a handle on it (call it once per simulated process). On
     mongomock always; on a real MongoDB too when MONGO_TEST_URI is set
-    (backend/tests/mongo_support.py), where each call is a client of its own."""
+    (backend/tests/mongo_support.py), where each call is a client of its own.
+
+    MongoDB changes and returns a document in one step, and the log's counters
+    rely on it. mongomock reads it, writes it and reads it again, so two threads
+    could be given the same number: here one waits for the other."""
     if request.param == "mongomock":
         import mongomock
 
+        one_at_a_time = threading.RLock()
+
+        def in_one_step(real):
+            def step(self, *args, **kwargs):
+                with one_at_a_time:
+                    return real(self, *args, **kwargs)
+            return step
+
+        for name in ("_update", "_find_and_modify"):
+            monkeypatch.setattr(mongomock.collection.Collection, name,
+                                in_one_step(getattr(mongomock.collection.Collection, name)))
         client = mongomock.MongoClient()
         yield lambda: client["maint_log"]
         return

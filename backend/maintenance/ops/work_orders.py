@@ -3,10 +3,10 @@
 from __future__ import annotations
 
 import logging
-from datetime import date, timedelta
 
+from backend.maintenance.action_causes import cause_of
 from backend.maintenance.store import new_id
-from backend.maintenance.core.dates_costs import _end_reason, _flag_value
+from backend.maintenance.core.dates_costs import _end_reason, _flag_value, date_text
 from backend.maintenance.core.errors import Invalid, work_management_on
 from backend.maintenance.core.helpers import _day, _dicts, _list, _text, _with_first, derived_title, shortened
 from backend.maintenance.core.measurements import _subject
@@ -24,7 +24,10 @@ class WorkOrderOps:
     # ---- work orders ------------------------------------------------------------------
 
     def _next_number(self) -> int:
-        return 1 + max((w.get("number", 0) for w in self.s.nodes(self.org, "WorkOrder")), default=0)
+        """The next work order's number, from the event log's counter (so two server processes sharing
+        one log never give out the same number), seeded from the highest in the graph."""
+        highest = max((w.get("number", 0) for w in self.s.nodes(self.org, "WorkOrder")), default=0)
+        return self.s.next_number(self.org, "WorkOrder", highest)
 
     SUBJECT_KINDS = ("position", "item", "location")
 
@@ -61,7 +64,7 @@ class WorkOrderOps:
 
     def open_work_order(self, position_id: str | None, title, type="corrective", task_id=None, due=None,
                         notes="", trade=None, item_id=None, location_id=None, include_positions=None,
-                        opened=None) -> dict:
+                        opened=None, claim=None) -> dict:
         """Open a work order on a position, an item (it follows the item: a calibration, a
         certificate, an overhaul) or a location (a round, an area inspection): exactly one.
         From a task with no subject given, the task's. trade: who may do the work ("licensed
@@ -72,7 +75,9 @@ class WorkOrderOps:
         From a task with no title given (or the task's own name), the title is the task's
         name, shortened to fit when it's long, with the full name at the top of the notes.
         ``opened`` (not a tool argument): the day it opened, when not today (a task raised by a
-        reading opens on the reading's day)."""
+        reading opens on the reading's day). ``claim`` (not a tool argument): called with the new
+        work order's id once the request is checked, just before it opens; it raises to stop it
+        (follow_ups.py)."""
         self._need_work_management()
         task = self._get(task_id, "Task") if task_id else None
         if task and str(title or "").strip() in ("", str(task.get("name") or "").strip()):
@@ -95,6 +100,8 @@ class WorkOrderOps:
             raise Invalid("Only a location's work order (a round) can list the positions there.")
         trade = _text(trade, "trade")
         wid = new_id()
+        if claim is not None:
+            claim(wid)
         self._emit("work_order.opened", {
             "id": wid, "number": self._next_number(), "title": _text(title, "title", required=True),
             "type": type, **ref, "task_id": task_id or None,
@@ -102,6 +109,9 @@ class WorkOrderOps:
             "on": opened or self.today(),
         } | ({"trade": trade} if trade else {})
           | ({"round": self._round(node["id"])} if include_positions else {}))
+        self.note_visit(wid, task=task)
+        self._copy_needs(wid, [task] if task else [])
+        self._give_usual(wid, task)
         return self.work_order(wid)
 
     def generate(self, horizon_days: int = 30, location_id: str | None = None) -> dict:
@@ -122,7 +132,7 @@ class WorkOrderOps:
 
         location_id: only the work in that area (a site and the places inside it): tasks
         whose work is there, and packages on a position or place there."""
-        if not work_management_on():
+        if not work_management_on(self):
             # Work orders off: nothing is raised, by hand or by the daily run.
             return {"work_orders": [], "skipped": []}
         made, skipped = [], []
@@ -137,14 +147,15 @@ class WorkOrderOps:
         packaged = bool(self.s.nodes(self.org, "WorkPackage"))
         members: set = set()
         if packaged:
-            until = (date.fromisoformat(self.today()) + timedelta(days=horizon_days)).isoformat()
             raised = self._generate_packages(
-                until, None if inside is None else (lambda p: there(self._package_subject(p))))
+                horizon_days, None if inside is None else (lambda p: there(self._package_subject(p))))
             made += raised["work_orders"]
             # Every task in an active package goes on its work orders; a paused one's are held.
             members = {tid for tid, entry in self._package_index().items() if entry["active"] or entry["held"]}
-        for task in self.due_tasks(horizon_days):
-            if task["id"] in members or task["open_work_order"] or not task.get("subject"):
+        for task in self.tasks_to_raise(horizon_days):
+            if task["id"] in members and task.get("due_by") != "own_job":
+                continue  # on its package's visits (own_job: none fits, restart_visits.py)
+            if task["open_work_order"] or not task.get("subject"):
                 continue
             if inside is not None and not (task.get("location") and task["location"]["id"] in inside):
                 continue
@@ -180,7 +191,7 @@ class WorkOrderOps:
         return None
 
     def close_work_order(self, work_order_id: str, actions=(), on=None, notes="", readings=(),
-                         not_done=()) -> dict:
+                         not_done=(), restarts=None, rehearse=None, count_from_done=()) -> dict:
         """Close a work order with what was done. Replacements end the fitted
         item's fitment and start the new one's. An action may name a catalogue
         part used doing it (part_id, quantity, from_location_id: issued from stock
@@ -205,16 +216,28 @@ class WorkOrderOps:
 
         A replacement's new item given only by its serial (no name, no part) is named
         after what it replaces: the outgoing item's part, its name, else the position's
-        class or name."""
+        class or name.
+
+        ``restarts`` {also_did, choices, cancel}: planned tasks this job did as well, and how what
+        it restarts is settled (restart_links.py; ``rehearse``: its preview's).
+
+        ``count_from_done``: ids of its tasks (or ones it also did) on the plan's dates whose next one is
+        to count from the day this was done instead, from now on (plan_dates.py)."""
         self._need_work_management()
         wo = self._get(work_order_id, "WorkOrder")
         if wo["status"] not in OPEN_STATUSES:
             raise Invalid("This work order is already closed.")
         day = _day(on, today=self.today())
+        change = {"do": "work_orders.close", "args": {
+            "work_order_id": work_order_id, "actions": list(actions or ()), "on": day, "notes": notes,
+            "readings": list(readings or ()), "not_done": list(not_done or ()),
+            **({"restarts": restarts} if restarts else {}),
+            **({"count_from_done": list(count_from_done)} if count_from_done else {})}}
         subject = self.s.out(self.org, work_order_id, "ON")[0]
         position_id = self._work_position(subject)
         actions, readings = _dicts(actions, "actions"), _dicts(readings, "readings")
         released = self._not_done(wo, not_done)
+        as_done = self._counted_as_done(work_order_id, count_from_done, restarts)
         # Problems marked during the visit are recorded now, after the actions given, each at
         # its line's position, through the same action recording.
         actions += [{**c["mark"]["finding"], **({"position_id": c["position_id"]} if c.get("position_id") else {})}
@@ -272,6 +295,7 @@ class WorkOrderOps:
                 a = {**a, "reason": _end_reason(a.get("reason"), fm)}
             elif a.get("reason") not in (None, ""):
                 raise Invalid("Only a replacement takes a reason (failure, planned or other).")
+            cause_of(a)  # why it failed, when it says (action_causes.py)
             finding = a.get("finding") or None
             if kind == "inspect" and finding not in FINDINGS:
                 raise Invalid("An inspection's finding is ok, degraded or found_failed.")
@@ -286,7 +310,7 @@ class WorkOrderOps:
                     key = (pt["id"], a["from_location_id"])
                     issues[key] = issues.get(key, 0) + qty
                     held = (self.s.node(self.org, stock_id(*key)) or {}).get("quantity", 0)
-                    if issues[key] > held:
+                    if issues[key] > held and not self._counted_since(*key, day):
                         raise Invalid(f"There are only {held:g} of {pt['part_number']} in stock there.")
                 used = (pt, qty, a.get("from_location_id") or None)
                 if kind == "replace" and not a.get("item_id"):
@@ -315,6 +339,33 @@ class WorkOrderOps:
             if current and day < current["from"]:
                 raise Invalid("The work can't be done before the fitted item went in.")
         reading_plans = self._work_order_reading_plans(wo, readings, day)
+        restart_plan = self._close_restarts(wo, day, released, [
+            (kind, at, finding, kind == "replace" and bool(a.get("item_id") or (a.get("new_item") or {}).get("name")))
+            for kind, _, finding, a, _, at in plans], restarts)
+
+        def write(_approval: str | None) -> dict:
+            return self._record_close(wo, day, position_id, plans, reading_plans, found_failed, released, notes, as_done,
+                                      restart_plan, rehearse)
+
+        if wo["id"] in self.replacing:  # a replacement, recorded as a job opened and closed at once
+            self.settled.add("close_job")
+            return write(None)
+        # An approval rule may ask for somebody's yes before a job is closed (approvals/gate.py).
+        parts = sum((used[0].get("unit_cost") or 0) * used[1] for *_, used, _ in plans if used)
+        done = [f"{len(plans)} action{'s' if len(plans) != 1 else ''} recorded"] if plans else []
+        return self.decide_one("close_job", {
+            "work_order_ids": [wo["id"]], "cost": self.cost_for_everyone(wo["id"]) + parts, "private_labour": self.private_labour(wo["id"]),
+            "job_type": wo.get("type"), "says": [", ".join([f"Close job #{wo['number']} “{wo['title']}”, done "
+                                                            f"{date_text(day, 'exact')}", *done])]}, change, wo["id"], write)
+
+    def _record_close(self, wo: dict, day: str, position_id: str | None, plans: list, reading_plans: list,
+                      found_failed: dict, released: dict, notes, as_done, restart_plan: dict,
+                      rehearse: dict | None) -> dict:
+        """Write a close that close_work_order has checked."""
+        work_order_id = wo["id"]
+        for task_id in as_done:
+            self.set_task_counts_from(task_id, "done")
+        planned = self.plan_visits(work_order_id, restart_plan["credited"])
         # Meter readings and settings taken during the work go in first, so a task by
         # use records the reading it was done at.
         self._record_planned_readings(reading_plans)
@@ -348,6 +399,8 @@ class WorkOrderOps:
                 "failure_mode_id": fm, "notes": _text(a.get("notes"), "notes"), "on": day,
                 "ends": ends, "starts": starts, "on_fitment": on_fitment,
             })
+            if a.get("cause"):
+                self._emit("action.cause_set", {"id": action_id, "cause": a["cause"]})
             if kind == "inspect" and finding == "found_failed" and at in found_failed:
                 fitment, last_good = found_failed.pop(at)
                 self._emit("fitment.found_failed", {"fitment_id": fitment["id"], "position_id": at, "on": day,
@@ -356,7 +409,7 @@ class WorkOrderOps:
             if used:
                 pt, qty, from_location_id = used
                 self.add_part_used(work_order_id, part_id=pt["id"], quantity=qty, from_location_id=from_location_id,
-                                   note="fitted as the replacement" if kind == "replace" else "")
+                                   note="fitted as the replacement" if kind == "replace" else "", on=day)
         task_readings = self._renewal_readings(position_id, day) if position_id else {}
         # An item's task by use records the use the item had had by today (its own
         # counter's reading, or its use where it was fitted).
@@ -372,7 +425,9 @@ class WorkOrderOps:
             task_readings.pop(task_id, None)
         self._emit("work_order.closed", {"id": work_order_id, "on": day, "notes": _text(notes, "notes"),
                                          "task_readings": task_readings})
-        return self.work_order(work_order_id)
+        self.note_done_for(planned, day)
+        done = self._apply_restarts(restart_plan | {"was_due": planned}, rehearse)
+        return self.work_order(work_order_id) | done
 
     def _replacement_name(self, position_id: str | None) -> str:
         """A name for a new item given only by its serial: the outgoing item's part, else
@@ -439,6 +494,7 @@ class WorkOrderOps:
             self._mode_ref(at, finding.get("failure_mode_id") or None, finding.get("failure_mode_text"))
         if finding.get("part_id"):
             self._get(finding["part_id"], "Part")
+        cause_of(finding)
         if finding.get("notes") is not None:
             finding["notes"] = _text(finding["notes"], "notes")
         return finding

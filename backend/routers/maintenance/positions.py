@@ -150,7 +150,8 @@ def _create_task(m: Maintenance, body: dict, **subject) -> JSONResponse:
                 body.get("source") or "manual", body.get("reference", ""), body.get("failure_mode_id"),
                 body.get("last_done"), body.get("trade", ""), while_stored=body.get("while_stored"),
                 include_positions=body.get("include_positions"), failure_mode_ids=body.get("failure_mode_ids"),
-                trigger=body.get("trigger"), start=body.get("start"), rule=body.get("rule"), **subject)
+                trigger=body.get("trigger"), start=body.get("start"), rule=body.get("rule"),
+                counts_from=body.get("counts_from"), **subject)
 
 
 @router.post("/positions/{position_id}/tasks")

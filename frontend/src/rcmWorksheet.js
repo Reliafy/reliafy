@@ -266,7 +266,7 @@ export function moreTasks(d) {
   return n > 0 ? `+${n} task${n === 1 ? "" : "s"}` : "";
 }
 
-// "Weekly pH check · every 1 week": one task's line, and the tooltip listing them all.
+// "Weekly pH check · every week": one task's line, and the tooltip listing them all.
 // A task raised by an event says so: "Re-dose · on event: 120 mm on POOL-RAIN".
 export const taskLine = (t) => [t.text || t.name, everyText(t) || null].filter(Boolean).join(" · ");
 export const tasksTip = (d) => tasksOf(d).map((t) => taskLine(t) + (t.shared_with ? ` (serves ${t.shared_with + 1} failure modes here)` : "")).join("\n");
@@ -347,7 +347,7 @@ export function memberLine(o) {
   const label = OUTCOME_LABEL[o.outcome] || o.outcome;
   if (o.outcome === "redesign") return `${label} (until the change is made)`;
   if (!o.task_id && !o.task) return `${label}: no task now`;
-  return `${label}: ${[o.task, o.interval != null ? `every ${intervalText(o)}` : null].filter(Boolean).join(" · ")}`;
+  return `${label}: ${[o.task, o.interval != null ? everyText(o) || `every ${intervalText(o)}` : null].filter(Boolean).join(" · ")}`;
 }
 
 // A combination's member's evidence as a line (the worksheet's Evidence card):
@@ -395,7 +395,7 @@ export function decisionRows(d, tasks) {
 
 // The decision card's lines (a failure mode's details, "Proactive task or default action"): the
 // decision in words with its task, one line per task: [{key, kind, name,
-// every, task, member}]. "On condition", "Weekly level check", "every 1 week".
+// every, task, member}]. "On condition", "Weekly level check", "every week".
 // A combination: one line per member (its task, or "no task now"; a redesign
 // "until the change is made"), then any other task linked to the mode. Run to
 // failure, redesign and accept: the decision and its action on failure, then
@@ -452,7 +452,7 @@ export const ROLE = {
 export const findsSomething = (outcome) => FINDS.has(outcome);
 // The first line of a text (an accept's or a redesign's card shows the notes' first line).
 export const firstLine = (text) => String(text || "").split("\n").map((l) => l.trim()).find(Boolean) || "";
-// A card's role line in words: "Check: Weekly level check · every 1 week"; "When it fails: Replace the pump".
+// A card's role line in words: "Check: Weekly level check · every week"; "When it fails: Replace the pump".
 // A redesign or accept reads the failure mode's notes (`notes`), where its rationale is written.
 export function roleLine(l, notes = "") {
   const role = ROLE[l.outcome];
@@ -467,7 +467,7 @@ export const roleLineText = (l, notes = "") => {
   return [[x.lead, x.name].filter(Boolean).join(" "), x.every].filter(Boolean).join(" · ");
 };
 
-// One card line in words: "On condition · Weekly level check · every 1 week".
+// One card line in words: "On condition · Weekly level check · every week".
 export const cardLineText = (l) => [l.kind, l.name, l.every].filter(Boolean).join(" · ");
 
 // The outcomes another task can add to a decision, as a combination of tasks
@@ -587,14 +587,21 @@ export function tasksDropped(d, tasks, outcome) {
   return live.filter((t) => t.id !== kept);
 }
 
+// A new task as typed: its name and all of its timing (rcmHowOften.js's decisionTiming: the interval, a calendar
+// rule, a second limit, a season, its first date), without what its decision says for it.
+function newTaskOf(member) {
+  const { outcome: _kind, task_id: _task, on_found: _found, ...task } = member;
+  return task;
+}
+
 // A scheduled decision with no task yet, given its task: a new one ({task,
-// interval, interval_unit}) or an existing one ({task_id}).
+// interval, interval_unit…}) or an existing one ({task_id}).
 export function decisionWithFirstTask(d, member) {
   const ev = evidenceRef(d?.evidence);
   const found = member.on_found ? { on_found: member.on_found } : {};
   const out = member.task_id
     ? { outcomes: [{ outcome: d.outcome, task_id: member.task_id, ...found }] }
-    : { outcome: d.outcome, task: member.task, interval: member.interval, interval_unit: member.interval_unit, ...found };
+    : { outcome: d.outcome, ...newTaskOf(member), ...found };
   if (ev) out.evidence = ev;
   return out;
 }
@@ -605,7 +612,7 @@ export function decisionWithFirstTask(d, member) {
 // outcomes are its tasks' kinds.
 
 // A decision's first task, of the kind it was made as (`member.outcome`): a new one
-// ({outcome, task, interval, interval_unit, on_found?}) or an existing one ({outcome,
+// ({outcome, task, interval, interval_unit…, on_found?}) or an existing one ({outcome,
 // task_id, on_found?}). It replaces a decision with no task (run to failure, accept,
 // redesign, or a scheduled one whose task has gone); a report or function notes linked as
 // evidence stay, and a model stays when the kind is the decision's.
@@ -614,7 +621,7 @@ export function decisionWithNewFirst(d, member) {
   const found = member.on_found ? { on_found: member.on_found } : {};
   const out = member.task_id
     ? { outcomes: [{ outcome: member.outcome, task_id: member.task_id, ...found }] }
-    : { outcome: member.outcome, task: member.task, interval: member.interval, interval_unit: member.interval_unit, ...found };
+    : { outcome: member.outcome, ...newTaskOf(member), ...found };
   if (ev && (LINKED_EVIDENCE.has(ev.type) || d?.outcome === member.outcome)) out.evidence = ev;
   return out;
 }
@@ -783,21 +790,32 @@ export function triggerText(trigger) {
 }
 // Raised only by its trigger: the interval is kept but doesn't run.
 export const onEventOnly = (x) => !!(x?.trigger && !x.trigger.with_interval);
+// The timing besides an event: the interval, or its calendar pattern in the server's words
+// (`rule_text`: "the first Monday of September every year"), then a second limit, then when in the
+// year it's done (`season_text`). `lead`: a word before a plain interval ("every "): an interval
+// of one then reads "every month", as the server's own words do.
+function timedText(x, lead, after = "") {
+  const every = x.interval != null && x.interval !== "" ? intervalText({ interval: x.interval, interval_unit: x.interval_unit ?? x.unit }) : "";
+  const first = x.rule_text || (every ? `${lead}${lead ? every.replace(/^1 /, "") : every}` : "");
+  if (!first) return "";
+  const also = Number(x.also_interval) > 0 ? `${x.rule_text ? ", or every" : " or"} ${intervalText({ interval: x.also_interval, interval_unit: x.also_unit })}${after}` : "";
+  return `${first}${also}${x.season_text ? `; ${x.season_text}` : ""}`;
+}
 // When a task (or a decision: interval_unit for unit) is done, as the
-// worksheet's Interval column says it: "6 months", "on event: 120 mm on
-// POOL-RAIN", or both ("6 months or on event: …").
+// worksheet's Interval column says it: "6 months", "the first Monday of September
+// every year", "500 hours or 6 months", "on event: 120 mm on POOL-RAIN", or both
+// ("6 months or on event: …").
 export function whenText(x) {
   if (!x) return "";
   if (onEventOnly(x)) return triggerText(x.trigger);
-  const every = intervalText({ interval: x.interval, interval_unit: x.interval_unit ?? x.unit });
-  return [every, triggerText(x.trigger)].filter(Boolean).join(" or ");
+  return [timedText(x, ""), triggerText(x.trigger)].filter(Boolean).join(" or ");
 }
-// The same with "every" before an interval: a task card's chip.
+// The same with "every" before an interval: a task card's chip. Two limits say how they work
+// together ("every 500 hours or 6 months, whichever comes first").
 export function everyText(x) {
   if (!x) return "";
   if (onEventOnly(x)) return triggerText(x.trigger);
-  const every = x.interval != null && (x.interval_unit ?? x.unit)
-    ? `every ${intervalText({ interval: x.interval, interval_unit: x.interval_unit ?? x.unit })}` : "";
+  const every = x.interval_unit ?? x.unit ? timedText(x, "every ", ", whichever comes first") : "";
   return [every, triggerText(x.trigger)].filter(Boolean).join(" or ");
 }
 

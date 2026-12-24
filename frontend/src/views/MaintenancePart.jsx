@@ -6,28 +6,31 @@ import { Link, useParams } from "react-router-dom";
 import LoadFailed from "../components/LoadFailed.jsx";
 import { getMaintenancePart, getPartStructure, getPartWhereUsed, listMaintenanceLocations } from "../api.js";
 import { StockModal } from "./MaintenanceLists.jsx";
+import PartStock from "../components/PartStock.jsx";
 import { PartStockingModal } from "../components/PartForms.jsx";
 import PageHeader from "../components/ui/PageHeader.jsx";
 import { ShowMe } from "../components/SectionPage.jsx";
 import {
   ComponentModal, LevelModal, PositionsFromStructureModal, RollupCard, StructureTree, WhereUsedCard, removeLine,
 } from "../components/MaintenanceStructure.jsx";
-import { formatCost } from "../money.js";
 import { levelText } from "../sparesPlan.js";
 import { holdWay, positionsPlanSummary, qtyNumber, qtyText } from "../maintenanceStructure.js";
 import { useConfirm } from "../components/ConfirmProvider.jsx";
 import "./Maintenance.css";
 import { PageTitle } from "../components/usePageTitle.js";
 import { partsPath, partsShown } from "../redirects.js";
+import { exactCost } from "../money.js";
 import Loading from "../components/ui/Loading.jsx";
 import Panel from "../components/Panel.jsx";
 import Callout from "../components/ui/Callout.jsx";
 import EmptyState from "../components/ui/EmptyState.jsx";
+import { useViewOnly, ViewOnlyNote } from "../components/MaintenanceDoor.jsx";
 
 // One catalogue part (#435): its details and indenture level, its structure (the
 // parts it's made of, expand and collapse), the quantities rolled up, and where it's
 // used (the parts it's in, positions, items).
 export default function MaintenancePart() {
+  const viewOnly = useViewOnly();
   const { id } = useParams();
   const [part, setPart] = useState(null);
   const [structure, setStructure] = useState(null);
@@ -67,13 +70,14 @@ export default function MaintenancePart() {
           .filter(Boolean).join(" · ")}
         id={part.id}
         actions={<>
-          <button className="secondary" onClick={() => setModal("stock")}>Stock…</button>
-          <button className="secondary" onClick={() => setModal("stocking")}>Lead time…</button>
-          <button className="secondary" onClick={() => setModal("level")}>Indenture level</button>
+          <button disabled={!!viewOnly} className="secondary" onClick={() => setModal("stock")}>Stock…</button>
+          <button disabled={!!viewOnly} className="secondary" onClick={() => setModal("stocking")}>Lead time…</button>
+          <button disabled={!!viewOnly} className="secondary" onClick={() => setModal("level")}>Indenture level</button>
           <ShowMe help={{ guide: "superseded-and-obsolete-parts" }} asHelp />
         </>}
-        primary={<button onClick={() => setModal({ line: null })}>Add a part to it</button>}
+        primary={<button disabled={!!viewOnly} onClick={() => setModal({ line: null })}>Add a part to it</button>}
       />
+      <ViewOnlyNote />
       {error && <Callout tone="danger">{error}</Callout>}
       {/* The record as one Panel at page width: its parts as Panel sections (Panel.jsx). */}
       <Panel mode="inline" bare className="maint-record" ariaLabel={`${part.part_number}: the part`}>
@@ -83,7 +87,7 @@ export default function MaintenancePart() {
           <dt>Indenture level</dt><dd>{part.level || <span className="text-muted">none</span>}</dd>
           {(part.manufacturer_entry?.name || part.manufacturer) && <><dt>Manufacturer</dt><dd>{part.manufacturer_entry?.name || part.manufacturer}</dd></>}
           {part.item_class && <><dt>Item class</dt><dd>{part.item_class.name}</dd></>}
-          <dt>Unit</dt><dd>{part.unit}{part.unit_cost != null && <span className="text-muted"> · {formatCost(part.unit_cost, undefined, { sig: 15 })} each</span>}</dd>
+          <dt>Unit</dt><dd>{part.unit}{part.unit_cost != null && <span className="text-muted"> · {exactCost(part.unit_cost)} each</span>}</dd>
           <dt>On hand</dt><dd>{qtyNumber(part.on_hand)}{part.stock.length > 0 && (
             <span className="text-muted"> · {part.stock.map((s) => `${s.location.name}: ${qtyNumber(s.quantity)}`).join(", ")}</span>)}
             {(part.on_hand > 0 || part.counted_on) && (
@@ -109,13 +113,16 @@ export default function MaintenancePart() {
           <dt>Items of it</dt><dd>{formatCount(used.counts.items)}{used.counts.items > part.items && (
             <span className="text-muted"> · {formatCount(used.counts.items - part.items)} with the part number typed in, not linked</span>)}</dd>
           {part.superseded_by && <><dt>Superseded by</dt><dd><Link to={`/asset-register/parts/${part.superseded_by.id}`}>{part.superseded_by.part_number}</Link></dd></>}
+          {part.external_id && part.external_id !== part.part_number && <><dt>ID in the other system</dt><dd>{part.external_id}</dd></>}
           {part.notes && <><dt>Notes</dt><dd>{part.notes}</dd></>}
         </dl>
       </Panel.Section>
 
+      <PartStock part={part} viewOnly={viewOnly} onChanged={load} />
+
       <Panel.Section title="Structure" headingLevel={2} page aside={<><div className="maint-row mt-0">
-            {lines.length > 0 && <button className="secondary" onClick={() => setModal("positions")}>Create positions from it</button>}
-            <button className="secondary" onClick={() => setModal({ line: null })}>Add a part</button>
+            {lines.length > 0 && <button disabled={!!viewOnly} className="secondary" onClick={() => setModal("positions")}>Create positions from it</button>}
+            <button disabled={!!viewOnly} className="secondary" onClick={() => setModal({ line: null })}>Add a part</button>
           </div></>}>
         {lines.length === 0 ? (
           <EmptyState inline>Nothing inside it yet. Add the parts it's made of (assemblies, replaceable units, components),
@@ -125,7 +132,7 @@ export default function MaintenancePart() {
             <p className="text-muted">{structure.counts.parts} part{structure.counts.parts === 1 ? "" : "s"} in {structure.counts.depth} level{structure.counts.depth === 1 ? "" : "s"} below it.
               {structure.truncated && " A large structure: some lines aren't drawn."}</p>
             <StructureTree tree={structure.tree} showTop={false}
-                           onEdit={(line) => setModal({ line })} onRemove={remove} />
+                           onEdit={viewOnly ? null : (line) => setModal({ line })} onRemove={viewOnly ? null : remove} />
           </>
         )}
         {made && <p className="text-muted">{positionsPlanSummary(made)}{made.top && <> <Link to={`/asset-register/positions/${made.top}`}>Open the top one</Link>.</>}</p>}

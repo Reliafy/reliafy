@@ -7,11 +7,14 @@ actions are the maintenance tool's ``<area>.<action>``; without, the function is
 (registry.py) reads this when the tool is registered.
 """
 from backend.maintenance.mcp_tables import (
-    ATTACHMENTS, FAILURE_MODES, FAILURE_REPORTS, FITMENTS, GET_KINDS, ITEMS, ITEM_CLASSES, LIST_KINDS, LOCATIONS,
+    APPROVALS, ATTACHMENTS, FAILURE_MODES, FAILURE_REPORTS, FITMENTS, GET_KINDS, ITEMS, ITEM_CLASSES, LIST_KINDS, LOCATIONS,
     MANUFACTURERS, MEASUREMENTS, PACKAGES, PARTS, POSITIONS, POSITION_MODELS, PRODUCTS, PROPOSALS, RCM, RELIABILITY,
-    SIGNALS, SIGNAL_DATA, TASKS, TOPOLOGY, WORKSPACE, WORK_ORDERS,
+    SIGNALS, SIGNAL_DATA, STOPS, TASKS, TOPOLOGY, VISITS, WORKSPACE, WORK_ORDERS,
 )
+from backend.maintenance.mcp_tools.actions.approvals import maintenance_approvals
 from backend.maintenance.mcp_tools.actions.attachments import maintenance_attachments
+from backend.maintenance.mcp_tools.actions.calendar import maintenance_calendar, maintenance_trade_hours
+from backend.maintenance.mcp_tools.actions.jobs import maintenance_job_data, maintenance_order_views
 from backend.maintenance.mcp_tools.actions.failure_modes import maintenance_failure_modes
 from backend.maintenance.mcp_tools.actions.failure_reports import maintenance_failure_reports
 from backend.maintenance.mcp_tools.actions.graph import maintenance_graph_query, maintenance_graph_schema
@@ -29,12 +32,24 @@ from backend.maintenance.mcp_tools.actions.rcm import maintenance_rcm
 from backend.maintenance.mcp_tools.actions.reads import (
     maintenance_get, maintenance_guide, maintenance_list, maintenance_overview, maintenance_view_photo,
 )
+from backend.maintenance.mcp_tools.actions.people import maintenance_people, maintenance_people_data
+from backend.maintenance.mcp_tools.actions.plans import maintenance_plan_data, maintenance_plans
+from backend.maintenance.mcp_tools.actions.stores import maintenance_store_data, maintenance_stores
+from backend.maintenance.mcp_tools.actions.requests import maintenance_request_data, maintenance_requests
 from backend.maintenance.mcp_tools.actions.reliability import maintenance_models, maintenance_reliability
+from backend.maintenance.mcp_tools.actions.stops import maintenance_stops
 from backend.maintenance.mcp_tools.actions.tasks import maintenance_proposals, maintenance_tasks
 from backend.maintenance.mcp_tools.actions.topology import maintenance_topology
+from backend.maintenance.mcp_tools.actions.visits import maintenance_visits
 from backend.maintenance.mcp_tools.actions.work_orders import maintenance_work_orders
 from backend.maintenance.mcp_tools.actions.workspace import maintenance_apply, maintenance_workspace
 from backend.maintenance.mcp_tools.registry import _area
+from backend.maintenance.calendar_tables import CALENDAR, TRADE_HOURS
+from backend.maintenance.job_tables import JOB_DATA, ORDER_VIEWS
+from backend.maintenance.people_tables import PEOPLE, PEOPLE_DATA
+from backend.maintenance.plan_tables import PLAN_DATA, PLANS
+from backend.maintenance.request_tables import REQUEST_DATA, REQUESTS
+from backend.maintenance.store_tables import STORE_DATA, STORES
 from backend.maintenance.progression import PROGRESSION
 from backend.mcp.server import _READ, _WRITE
 
@@ -60,6 +75,7 @@ AREA_FUNCTIONS = (
     _area("maintenance_tasks", _WRITE, "Create and change scheduled tasks", maintenance_tasks, TASKS),
     _area("maintenance_proposals", _WRITE, "Accept or reject a proposed plan change", maintenance_proposals,
           PROPOSALS),
+    _area("maintenance_approvals", _WRITE, "Requests for approval", maintenance_approvals, APPROVALS),
     # ---- work
     _area("maintenance_work_orders", _WRITE, "Open, progress and close work orders", maintenance_work_orders,
           WORK_ORDERS),
@@ -68,6 +84,9 @@ AREA_FUNCTIONS = (
     _area("maintenance_products", _WRITE, "Products: design trees, and items built from them", maintenance_products,
           PRODUCTS),
     _area("maintenance_packages", _WRITE, "Work packages: tasks done on one visit", maintenance_packages, PACKAGES),
+    _area("maintenance_visits", _WRITE, "Defer or skip visits, notice and working days", maintenance_visits,
+          VISITS),
+    _area("maintenance_stops", _WRITE, "When an asset was stopped", maintenance_stops, STOPS),
     _area("maintenance_measurements", _WRITE, "Measurement points and readings", maintenance_measurements,
           MEASUREMENTS),
     _area("maintenance_signals", _WRITE, "Signal channels: snapshots, bands and levels", maintenance_signals, SIGNALS),
@@ -91,6 +110,27 @@ AREA_FUNCTIONS = (
           PROGRESSION),
     _area("maintenance_rcm", _READ, "How often to do an RCM task", maintenance_rcm, RCM),
     _area("maintenance_workspace", _WRITE, "Workspace settings and history import", maintenance_workspace, WORKSPACE),
+    # ---- plans, and changes to one prepared together
+    _area("maintenance_plans", _WRITE, "Maintenance plans, and drafts of changes to them", maintenance_plans, PLANS),
+    _area("maintenance_plan_data", _READ, "Read maintenance plans, versions and drafts", maintenance_plan_data,
+          PLAN_DATA),
+    _area("maintenance_calendar", _READ, "The calendar and the hours ahead", maintenance_calendar, CALENDAR),
+    _area("maintenance_trade_hours", _WRITE, "The hours each trade has", maintenance_trade_hours, TRADE_HOURS),
+    # ---- who does the work
+    _area("maintenance_people", _WRITE, "Who does the work, priorities, and work handed over", maintenance_people, PEOPLE),
+    _area("maintenance_people_data", _READ, "The team, my work, and work orders by person", maintenance_people_data,
+          PEOPLE_DATA),
+    # ---- jobs on paper, and the Orders page's saved views
+    _area("maintenance_job_data", _READ, "What printed jobs show, and saved views", maintenance_job_data, JOB_DATA),
+    _area("maintenance_order_views", _WRITE, "The Orders page's saved views", maintenance_order_views, ORDER_VIEWS),
+    _area("maintenance_requests", _WRITE, "Problems reported, and the job raised for each", maintenance_requests, REQUESTS),
+    _area("maintenance_request_data", _READ, "Read the problems people have reported", maintenance_request_data,
+          REQUEST_DATA),
+    # ---- the stores
+    _area("maintenance_stores", _WRITE, "Stock between stores, its levels, and parts on order", maintenance_stores,
+          STORES),
+    _area("maintenance_store_data", _READ, "Read what the stores hold, need and should buy", maintenance_store_data,
+          STORE_DATA),
     # ---- many changes in one call
     _area("maintenance_apply", _WRITE, "Many maintenance changes in one call", maintenance_apply),
 )

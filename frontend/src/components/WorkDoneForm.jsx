@@ -6,12 +6,17 @@ import { closeBlocker, closePayload, unanswered } from "../packageLines.js";
 import { partChoices, stockText } from "../maintenanceSpares.js";
 import {
   actionKinds, closeActionKind, closeTarget, defaultCloseKind, defaultFailed, foundFailedText, newItemBody,
-  replaceReason, replaceRecordText, subjectPath, closeActionBlocker,
+  replaceReason, replaceRecordText, subjectPath, causeAsked, closeActionBlocker,
 } from "../maintenanceSubjects.js";
 import { DateInput } from "./ui/DateTimeInput.jsx";
 import { Select, TextArea, TextInput } from "./ui/Controls.jsx";
 import Panel from "./Panel.jsx";
 import Callout from "./ui/Callout.jsx";
+import CloseRestarts from "./CloseRestarts.jsx";
+import CauseField from "./CauseField.jsx";
+import { unansweredLines } from "../checklistAnswers.js";
+import { NO_RESTARTS, closeRestarts } from "../restarts.js";
+import AfterClosing from "./AfterClosing.jsx";
 
 import Card from "./ui/Card.jsx";
 // What was done, as a work order's close records it: each action (checked, replaced,
@@ -43,10 +48,11 @@ export default function WorkDoneForm({
 }) {
   const [on, setOn] = useState(today());
   const [notes, setNotes] = useState("");
+  const [instead, setInstead] = useState([]); // tasks to count from the day they're done (AfterClosing.jsx)
   const kinds = actionKinds(KINDS, wo);
   // A replacement can only be recorded at a position (an item's: where it's fitted now).
   const atPosition = wo.can_replace !== false;
-  // Starts from the task's kind: a check is "Checked, nothing done", a fixed-interval task a replacement.
+  // Starts from what the work order most likely records (closes_as): a replacement only where its task replaces the item.
   // A work package's work order: its lines say what was done (a problem is recorded at its line's
   // position), so it starts with no action of its own.
   const lines = wo.package ? wo.lines || [] : null;
@@ -63,8 +69,10 @@ export default function WorkDoneForm({
       atPosition, modeReady: a.kind === "checked" || a.kind === "other" || (a.kind === "replace" && !a.failed) || failureModeReady(a.mode),
     })).find(Boolean) || "";
   const left = lines ? unanswered(lines) : [];
+  const blank = unansweredLines(wo); // checklist lines that ask for more than a tick, still without an answer
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState(null);
+  const [restarts, setRestarts] = useState(NO_RESTARTS); // what's ticked under "This also did", and chosen for what it restarts
 
   const update = (i, patch) => setActions((as) => as.map((a, j) => (j === i ? { ...a, ...patch } : a)));
   // The parts the action's position lists, replacement first: what a replacement is picked from.
@@ -75,21 +83,26 @@ export default function WorkDoneForm({
   };
   const removeAt = (i) => setActions((as) => as.filter((_, j) => j !== i));
 
+  // The actions as sent: the same for the close and for the preview of what it moves.
+  const actionBodies = (list) => list.map((a) => ({
+    ...(a.kind === "other" || a.kind === "checked" || (a.kind === "replace" && !a.failed) ? {} : failureModeBody(a.mode)),
+    ...(a.kind === "replace" ? { reason: replaceReason(a) } : {}),
+    finding: a.kind === "inspect" ? a.finding || null : null,
+    ...closeActionKind(a.kind),
+    ...(a.cause && causeAsked(a) ? { cause: a.cause } : {}),
+    notes: a.notes || "",
+    new_item: newItemBody(a, closeTarget(wo, a.where).fitted),
+    ...(a.where ? { position_id: a.where } : {}),
+    ...(a.kind === "replace" && a.part_id ? { part_id: a.part_id, from_location_id: a.from || null } : {}),
+  }));
   const submit = async () => {
     setBusy(true);
     setError(null);
     try {
-      const body = actions.map((a) => ({
-        ...(a.kind === "other" || a.kind === "checked" || (a.kind === "replace" && !a.failed) ? {} : failureModeBody(a.mode)),
-        ...(a.kind === "replace" ? { reason: replaceReason(a) } : {}),
-        finding: a.kind === "inspect" ? a.finding || null : null,
-        ...closeActionKind(a.kind),
-        notes: a.notes || "",
-        new_item: newItemBody(a),
-        ...(a.where ? { position_id: a.where } : {}),
-        ...(a.kind === "replace" && a.part_id ? { part_id: a.part_id, from_location_id: a.from || null } : {}),
+      onDone(await onSubmit({
+        ...closePayload({ actions: actionBodies(actions), on, notes, readings, lines, restarts: closeRestarts(restarts) }),
+        ...(instead.length + restarts.from_done.length ? { count_from_done: [...instead, ...restarts.from_done] } : {}),
       }));
-      onDone(await onSubmit(closePayload({ actions: body, on, notes, readings, lines })));
     } catch (e) {
       setError(e.message);
       setBusy(false);
@@ -156,6 +169,7 @@ export default function WorkDoneForm({
                                    noneLabel={a.kind === "replace" ? "Not known" : "None"} />
               </Field>
             )}
+            {atPosition && causeAsked(a) && <CauseField value={a.cause} onChange={(cause) => update(i, { cause })} />}
             {a.kind === "replace" && listed.length > 0 && (
               <>
                 <Field label="Part fitted (from the parts list)">
@@ -202,18 +216,24 @@ export default function WorkDoneForm({
         <button className="secondary" onClick={() => setActions((as) => [...as, { kind: "", failed: defaultFailed(wo), where: as[as.length - 1]?.where || startWhere }])}>{actions.length ? "Add another action" : "Add an action"}</button>
       </div>
       <div className="rcm-form">
-        <Field label="Done on"><DateInput value={on} onChange={(e) => setOn(e.target.value)} /></Field>
+        <Field label="Done on"><DateInput value={on} onChange={(e) => { setOn(e.target.value); setInstead([]); }} /></Field>
         {readings.length > 0 && (
           <p className="text-muted">Closing also records {readings.length === 1 ? "the value" : `the ${readings.length} values`} filled in under Readings and settings.</p>
         )}
         <Field label={notesLabel}><TextArea rows={2} value={notes} onChange={(e) => setNotes(e.target.value)} /></Field>
       </div>
+      <AfterClosing wo={wo} on={on} instead={instead} onInstead={setInstead} disabled={busy} />
+      <CloseRestarts wo={wo} value={restarts} onChange={setRestarts} busy={busy}
+                     body={closePayload({ actions: actionBodies(actions.filter((a) => a.kind)), on, lines })} />
       <div className="maint-row">
         <button onClick={submit} disabled={busy || !!blocker}>
           {busy ? busyLabel : blocker || submitLabel}
         </button>
         {back && wo.subject && <Link to={subjectPath(wo.subject)} className="text-muted">Back to {wo.subject.name}</Link>}
       </div>
+      {blank.length > 0 && (
+        <p className="text-muted" role="status">No answer yet on the checklist: {blank.slice(0, 5).join("; ")}{blank.length > 5 ? ` and ${blank.length - 5} more` : ""}. You can still close it.</p>
+      )}
       {left.length > 0 && (
         <p className="text-muted">Still to answer under Lines: {left.slice(0, 5).join("; ")}{left.length > 5 ? ` and ${left.length - 5} more` : ""}.</p>
       )}

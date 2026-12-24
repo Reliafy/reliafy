@@ -7,9 +7,11 @@
 // the page is components/LsaPanel.jsx, a task's LSA components/LsaTask.jsx (the Products LSA tab) and components/TaskNeeds.jsx (the Explorer task panel's What it needs section).
 
 import { sheetCsv } from "./csv.js";
-import { formatCost, prefixCurrency } from "./money.js";
-import { OUTCOME_LABEL, triggerText, whenText } from "./rcmWorksheet.js";
+import { exactCost, formatCost } from "./money.js";
+import { OUTCOME_LABEL, triggerText } from "./rcmWorksheet.js";
 import { formatDecimals } from "./format.js";
+import { lateBy, lateVisit } from "./visitLate.js";
+import { taskEveryText } from "./taskEvery.js";
 import { costLeftOut } from "./taskCosts.js";
 
 const DAY = 86400000;
@@ -22,7 +24,7 @@ export function packageScope(row) {
   return null;
 }
 
-// "Every Saturday", "The first Saturday of every month", "Every 4 weeks after the last visit".
+// "Every Saturday", "The first Saturday of every month", "Every 4 weeks, counted from the day it was done".
 export function cadenceWords(pkg) {
   const text = pkg?.cadence?.text || pkg?.cadence_text || "";
   return text ? text[0].toUpperCase() + text.slice(1) : "";
@@ -50,19 +52,25 @@ export function visitRuleText(member) {
 }
 
 // How late a top package is, in days past its tolerance (0: on time). Its open
-// work order says (frozen while paused); with none raised yet, a next visit
-// already past the tolerance counts too.
+// work order says (frozen while paused), or the visit still to do with none raised
+// for it. With work orders off neither is there: a next visit past its tolerance counts.
 export function daysLate(pkg, today) {
-  const wo = pkg?.open_work_order;
-  if (wo) return wo.late ? Math.max(1, wo.days_late || 0) : 0;
+  const visit = pkg?.open_work_order || pkg?.owed_visit;
+  if (visit) return visit.late ? Math.max(1, visit.days_late || 0) : 0;
   if (!pkg?.next_visit || !today || pkg.pause) return 0;
+  // A window in hours is counted on the meter, not in days.
+  if (pkg.tolerance?.unit === "hours") return 0;
   const tol = pkg.tolerance?.enforced ? pkg.tolerance.amount || 0 : 0;
-  const over = Math.round((toDay(today) - toDay(pkg.next_visit)) / DAY) - tol;
+  // A visit that moved is on time to its new day, or to the end of its own window when that's later.
+  const until = Math.max(toDay(pkg.next_visit) + (pkg.visit ? 0 : tol * DAY), pkg.visit ? toDay(pkg.visit.original_due) + tol * DAY : 0);
+  const over = Math.round((toDay(today) - until) / DAY);
   return over > 0 ? over : 0;
 }
 
-export function lateText(days) {
-  return days > 0 ? `Late by ${days} day${days === 1 ? "" : "s"}` : "";
+// "3 days late", "10 h late" where its hour meter decides it, "" (on time).
+export function lateText(pkg, today) {
+  const by = lateBy(lateVisit(pkg), daysLate(pkg, today));
+  return by && `${by} late`;
 }
 
 // The Package the tasks… table: each draft a row, ticked, with the name it'll
@@ -109,11 +117,12 @@ export function proposalProblem(rows) {
   return null;
 }
 
-// The tasks that could join a package: those in a proposal's drafts (in no
-// package, on the calendar, not an item's or a round), A–Z.
-export function freeTasks(proposal) {
+// The tasks that could join a package: those in a proposal's drafts (in no package, not an item's
+// or a round), A–Z. `pkg`: only its kind, by operating hours or by the calendar (never both in one).
+export function freeTasks(proposal, pkg = null) {
   const seen = new Map();
-  for (const d of proposal?.drafts || []) for (const t of d.tasks || []) if (!seen.has(t.id)) seen.set(t.id, t);
+  const fits = (t) => !pkg || (t.unit === "hours") === (pkg.cadence?.unit === "hours");
+  for (const d of proposal?.drafts || []) for (const t of d.tasks || []) if (!seen.has(t.id) && fits(t)) seen.set(t.id, t);
   return [...seen.values()].sort((a, b) => a.name.localeCompare(b.name, "en", { sensitivity: "base", numeric: true }));
 }
 
@@ -207,7 +216,7 @@ export function cellText(t, col) {
     case "mode": return t.modes?.[0]?.text || "";
     case "task": return t.name || "";
     case "kind": return kindText(t);
-    case "interval": return t.on_event ? "" : t.rule_text || whenText({ interval: t.interval, interval_unit: t.unit, trigger: t.trigger });
+    case "interval": return t.on_event ? "" : taskEveryText(t);
     case "trade": return tradeText(t);
     case "due": return t.next_due || "";
     case "package": return t.package?.name || "";
@@ -245,10 +254,7 @@ export function fromText(t) {
 
 // Money as people read it, in the workspace's currency, to the cent: "$1,250", "$142.50", "$12,345".
 export function money(v) {
-  if (!Number.isFinite(v)) return "";
-  const cents = Math.round(Math.abs(v) * 100) / 100;
-  const body = formatDecimals(cents, Number.isInteger(cents) ? { max: 0 } : { min: 2, max: 2 });
-  return prefixCurrency(v < 0 ? `-${body}` : body);
+  return Number.isFinite(v) ? exactCost(v) : "";
 }
 
 // Where a task's cost came from, in words, and what's missing from it.

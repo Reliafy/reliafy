@@ -53,10 +53,11 @@ or an item opens in the **Explorer** on its own asset, with it picked.
 
 To see two assets together, merge one into the other. Choose **Merge into
 another asset…** from the asset's **⋯** on the **Assets** page (or from its top
-row's menu in the Explorer). Pick the asset it joins and where in that asset's
+row's menu in the Explorer, under **More**). Pick the asset it joins and where in that asset's
 tree it goes; the pane says what comes along before you choose **Merge**.
 Everything inside it keeps its history, failure modes, reports and fitted items.
-To split it off again, choose **Make this its own asset…** from its row's menu.
+To split it off again, choose **Make this its own asset…** from its row's
+menu, under **More**.
 
 ## Add positions inside positions
 

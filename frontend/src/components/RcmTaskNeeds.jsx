@@ -86,16 +86,21 @@ export default function RcmTaskNeeds({ taskId, positionId, ops, readOnly = false
       if (!alive.current) onLost?.(why); // another row is open: there's no field left to say it under
       throw new Error(why);
     }
-    if (!alive.current) return;
-    needs.markSaved(body);
-    setKept(given);
-    setRates((now) => Object.fromEntries(Object.entries(now).filter(([k, v]) => v !== rates[k])));
-    setSaved((n) => n + 1);
-    if (body.resources?.tools !== undefined) onSaved?.();
-    await read().catch(() => {}); // its cost worked out again
+    // Once it's really saved, so not when a rule sent it for approval instead.
+    return () => {
+      if (!alive.current) return;
+      needs.markSaved(body);
+      setKept(given);
+      setRates((now) => Object.fromEntries(Object.entries(now).filter(([k, v]) => v !== rates[k])));
+      setSaved((n) => n + 1);
+      if (body.resources?.tools !== undefined) onSaved?.();
+      read().catch(() => {}); // its cost worked out again
+    };
   }, changed && !problem);
+  // Sent for approval: what was typed stays as it was asked for, and leaving loses nothing.
+  const asked = !!send.failure?.sentForApproval;
   // Only what can't be saved is worth asking about on the way out: the rest is sent as the focus leaves it.
-  const stuck = changed && (!!problem || !!send.error);
+  const stuck = changed && (!!problem || (!!send.error && !asked));
   useEffect(() => { if (dirtyRef) dirtyRef.current = stuck; }, [dirtyRef, stuck]);
   useEffect(() => () => { if (dirtyRef) dirtyRef.current = false; }, [dirtyRef]);
   const tried = useRef(""); // what was sent last: refused, it waits for a change or Try again
@@ -156,7 +161,7 @@ export default function RcmTaskNeeds({ taskId, positionId, ops, readOnly = false
             </>
           ) },
         ]} />
-        {send.error ? (
+        {asked ? <p className="text-muted sm m-0" role="status">{send.error}</p> : send.error ? (
           <div className="cluster gap-2">
             <p className="field-error m-0" role="alert">{send.error}</p>
             <Button size="sm" variant="secondary" onClick={submit} disabled={send.busy}>Try again</Button>

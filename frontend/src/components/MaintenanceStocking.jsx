@@ -5,6 +5,7 @@
 import { CardHeader } from "./ui/Card.jsx";
 import { useState } from "react";
 import { Field } from "./MaintenanceParts.jsx";
+import { useViewOnly } from "./MaintenanceDoor.jsx";
 import { PartStockingModal } from "./PartForms.jsx";
 import SparesWhatIf from "./SparesWhatIf.jsx";
 import { csvFileName } from "../csv.js";
@@ -37,6 +38,7 @@ const fileName = (name) => csvFileName(name || "Spares", "stocking plan");
 // The class forecast's stock levels: a table of the parts, a what-if, the plan
 // by period for one part, and the CSV of the whole plan.
 export function ClassStocking({ data, name, serviceLevel, reviewDays, onOptions, onChanged }) {
+  const viewOnly = useViewOnly();
   const [editing, setEditing] = useState(null);
   const [review, setReview] = useState(reviewDays || "");
   const rows = (data.spares || []).filter((s) => s.stocking);
@@ -83,7 +85,7 @@ export function ClassStocking({ data, name, serviceLevel, reviewDays, onOptions,
                     {riskText(st.risk_at_stock)}</td>
                   <td>{orderLines(st).length ? orderLines(st).map((l, i) => <div key={`${i}-${l}`}>{l}</div>) : <span className="text-muted sm">—</span>}</td>
                   <td className="text-muted sm">{windowText(st)} at {levelText(st.service_level)}</td>
-                  <td><button className="secondary sm" onClick={() => setEditing(s)}
+                  <td><button disabled={!!viewOnly} className="secondary sm" onClick={() => setEditing(s)}
                               aria-label={`Stock levels for ${s.part.part_number}`}>Set</button></td>
                 </tr>
               );

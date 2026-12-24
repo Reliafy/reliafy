@@ -135,11 +135,14 @@ export function whoDidWhat(report, today = "") {
     return { r, day: r.step === "Still to do" ? "9999" : day, at: i };
   });
   rows.splice(0, rows.length, ...order.sort((a, b) => a.day.localeCompare(b.day) || a.at - b.at).map((x) => x.r));
-  if (end && !isOpen(report.status)) add(report.status === "closed" ? "Signed off by" : `${statusLabel(report.status)} by`, end.note, end.by, end.on,
+  if (end && !isOpen(report.status)) add(report.status === "closed" ? "Signed off by" : `${statusLabel(report.status)} by`,
+    [end.note, end.without_check && `Closed without a check that worked: ${end.without_check}`].filter(Boolean).join("\n"), end.by, end.on,
     [...later].reverse().find((h) => /^(Closed|Rejected|No fault found)/.test(h.change))?.at);
   if (isOpen(report.status) && !report.to_look_at) {
     const n = (report.actions || []).filter((a) => a.status === "open").length;
-    rows.push({ step: "Signed off by", what: n ? `${formatCount(n)} ${n === 1 ? "action" : "actions"} still open` : "", who: "Nobody yet", on: null });
+    // What's left before it can be signed: its actions, and a check that says it worked.
+    const left = [n > 0 && `${formatCount(n)} ${n === 1 ? "action" : "actions"} still open`, report.verification?.result !== "worked" && "no check that it worked yet"];
+    rows.push({ step: "Signed off by", what: left.filter(Boolean).join(", "), who: "Nobody yet", on: null });
   }
   return rows;
 }

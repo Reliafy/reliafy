@@ -4,11 +4,22 @@ device's change applied whole (it runs the projector of each event inside it).""
 from __future__ import annotations
 
 from backend.maintenance import (
-    failure_costs as _failure_costs, purge as _purge, restart as _restart, restoration as _restoration,
+    failure_costs as _failure_costs, purge as _purge, restart as _restart, restart_links as _restart_links, meter_swap as _meter_swap,
+    restoration as _restoration,
     shutdowns as _shutdowns, supporting as _supporting, task_costs as _task_costs, task_season as _task_season,
-    visit_costs as _visit_costs, package_overlap as _package_overlap,
+    visit_costs as _visit_costs, package_overlap as _package_overlap, visit_moves as _visit_moves,
+    plan_dates as _plan_dates, working_days as _working_days, service_return as _service_return, job_needs as _job_needs,
+    part_returns as _part_returns, follow_ups as _follow_ups, checklist_answers as _checklist_answers,
+    stops as _stops, action_causes as _action_causes, workspace_settings as _workspace_settings,
+    job_lines as _job_lines, report_plan as _report_plan,
+    assigned as _assigned, part_orders as _part_orders, stock_places as _stock_places,
+    failure_said as _failure_said, package_limits as _package_limits, plan_drafts as _plan_drafts, plan_jobs as _plan_jobs, plans as _plans,
+    work_calendar as _work_calendar, job_copy as _job_copy, job_links as _job_links, order_views as _order_views,
 )
+from backend.maintenance.approvals import PROJECTORS as _APPROVAL_PROJECTORS
 from backend.maintenance.captures import PROJECTORS as _CAPTURE_PROJECTORS
+from backend.maintenance.work_requests import PROJECTORS as _REQUEST_PROJECTORS
+from backend.maintenance.imports import events as _import_events, profiles as _import_profiles
 from backend.maintenance.position_models import PROJECTORS as _POSITION_MODEL_PROJECTORS
 from backend.maintenance.products import PROJECTORS as _PRODUCT_PROJECTORS
 from backend.maintenance.rcm_delete import PROJECTORS as _RCM_DELETE_PROJECTORS
@@ -24,7 +35,7 @@ from backend.maintenance.projectors.classes_conditions import (
 )
 from backend.maintenance.projectors.failure_reports import (
     _failure_report_action_added, _failure_report_action_updated, _failure_report_filed, _failure_report_imported,
-    _failure_report_investigated, _failure_report_no_fault_found, _failure_report_status,
+    _failure_report_closed_without_check, _failure_report_investigated, _failure_report_no_fault_found, _failure_report_status,
     _failure_report_updated, _failure_report_verified,
 )
 from backend.maintenance.projectors.notes import (
@@ -35,7 +46,7 @@ from backend.maintenance.projectors.notes import (
 )
 from backend.maintenance.projectors.packages import (
     _back_in_service, _out_of_service, _package_created, _package_paused, _package_resumed, _package_task_added,
-    _package_task_removed, _work_order_line_marked, _work_order_package_lines_added, _work_order_package_opened,
+    _package_task_removed, _package_updated, _work_order_line_marked, _work_order_package_lines_added, _work_order_package_opened,
     _work_order_task_released,
 )
 from backend.maintenance.projectors.positions import (
@@ -271,7 +282,7 @@ PROJECTORS = {
     "parts.not_interchangeable": _parts_not_interchangeable,
     # Work packages (Nov 2026): tasks done on one visit, raising one work order.
     "package.created": _package_created,
-    "package.updated": _patch,
+    "package.updated": _package_updated,
     "package.task_added": _package_task_added,
     "package.task_removed": _package_task_removed,
     "package.paused": _package_paused,
@@ -291,6 +302,7 @@ PROJECTORS = {
     "failure_report.updated": _failure_report_updated,
     "failure_report.status": _failure_report_status,
     "failure_report.no_fault_found": _failure_report_no_fault_found,
+    "failure_report.closed_without_check": _failure_report_closed_without_check,
     "failure_report.investigated": _failure_report_investigated,
     "failure_report.action_added": _failure_report_action_added,
     "failure_report.action_updated": _failure_report_action_updated,
@@ -317,6 +329,8 @@ PROJECTORS.update(_RCM_DELETE_PROJECTORS)
 PROJECTORS.update(_POSITION_MODEL_PROJECTORS)
 # Field reports (Nov 2026, captures.py): notes, photos and sound from the field.
 PROJECTORS.update(_CAPTURE_PROJECTORS)
+# How urgent what they ask for is, and what became of it (Dec 2026, work_requests.py).
+PROJECTORS.update(_REQUEST_PROJECTORS)
 # What a task costs each time (typed, or from its LSA at trade rates; Nov 2026, task_costs.py).
 PROJECTORS.update(_task_costs.PROJECTORS)
 # What a fixed-interval task leaves the item as (Kijima restoration, every Nth a replacement), how
@@ -329,10 +343,56 @@ PROJECTORS.update(_failure_costs.PROJECTORS)
 PROJECTORS.update(_restart.PROJECTORS)
 # A task's season and excluded dates (Dec 2026, task_season.py).
 PROJECTORS.update(_task_season.PROJECTORS)
+# A task's line taken off a work order that hasn't started (Dec 2026, job_lines.py).
+PROJECTORS.update(_job_lines.PROJECTORS)
+# A change to the plan proposed on a failure report's action (Dec 2026, report_plan.py).
+PROJECTORS.update(_report_plan.PROJECTORS)
 PROJECTORS.update(_visit_costs.PROJECTORS)
 PROJECTORS.update(_shutdowns.PROJECTORS)
 # How a top package's visits relate to others on its asset (Dec 2026, package_overlap.py).
 PROJECTORS.update(_package_overlap.PROJECTORS)
+PROJECTORS.update(_package_limits.PROJECTORS)
+# What the next one counts from (Dec 2026, plan_dates.py).
+PROJECTORS.update(_plan_dates.PROJECTORS)
+# Visits put off and skipped, and working days and notice (Dec 2026, visit_moves.py, working_days.py).
+PROJECTORS.update(_visit_moves.PROJECTORS)
+PROJECTORS.update(_working_days.PROJECTORS)
+# What tasks' dates do when something comes back into service (Dec 2026, service_return.py).
+PROJECTORS.update(_service_return.PROJECTORS)
+# What the work needs, copied onto a job when it's raised (Dec 2026, job_needs.py), and parts taken from
+# stock on a job going back when their line is removed (part_returns.py).
+PROJECTORS.update(_job_needs.PROJECTORS)
+PROJECTORS.update(_part_returns.PROJECTORS)
+# Where parts are kept and moved between, and parts on order (Dec 2026, stock_places.py, part_orders.py).
+PROJECTORS.update(_stock_places.PROJECTORS | _part_orders.PROJECTORS)
+# The repair job raised for a closed job's finding, once (Dec 2026, follow_ups.py).
+PROJECTORS.update(_follow_ups.PROJECTORS)
+# What a checklist's lines ask for, and the answers given on a job (Dec 2026, checklist_answers.py).
+PROJECTORS.update(_checklist_answers.PROJECTORS)
+# When an asset was stopped, on a job or a failure report (Dec 2026, stops.py).
+PROJECTORS.update(_stops.PROJECTORS)
+# Why something failed, said at the close of the job that fixed it (Dec 2026, action_causes.py).
+PROJECTORS.update(_action_causes.PROJECTORS)
+# What failed, said or put right on a job that's closed (Dec 2026, failure_said.py).
+PROJECTORS.update(_failure_said.PROJECTORS)
+# Whether the workspace uses work orders (Dec 2026, workspace_settings.py).
+PROJECTORS.update(_workspace_settings.PROJECTORS)
+# Restarts: links between tasks, restarts by a job or by hand, "This also did" (Dec 2026, restart_links.py).
+PROJECTORS.update(_restart_links.PROJECTORS)
+# A counter's meter replaced: its use goes on from the old one's (Dec 2026, meter_swap.py).
+PROJECTORS.update(_meter_swap.PROJECTORS)
+# A team's approval groups, rules and requests (Dec 2026, approvals/).
+PROJECTORS.update(_APPROVAL_PROJECTORS)
+# Plan records and their versions, drafts of changes written in one go, and what a change does to jobs
+# already raised (Dec 2026, plans.py, plan_drafts.py, plan_jobs.py).
+PROJECTORS.update(_plans.PROJECTORS | _plan_drafts.PROJECTORS | _plan_jobs.PROJECTORS)
+# The hours a week each trade has (Dec 2026, work_calendar.py).
+PROJECTORS.update(_work_calendar.PROJECTORS)
+# Who does the work, who usually does it, how urgent it is, and hours by a member (Dec 2026, assigned.py).
+PROJECTORS.update(_assigned.PROJECTORS)
+# A job copied, jobs linked to each other, and the Orders page's saved views (Dec 2026, job_copy.py,
+# job_links.py, order_views.py).
+PROJECTORS.update(_job_copy.PROJECTORS | _job_links.PROJECTORS | _order_views.PROJECTORS)
 
 # Records the walkthroughs found wrong (Nov 2026): an inspection's found-failed finding on
 # the fitment it found (its life-data row is interval censored from the last good check),
@@ -341,6 +401,11 @@ PROJECTORS.update({
     "fitment.found_failed": _fitment_found_failed,
     "task.overdue_carried": _task_overdue_carried,
 })
+
+# Sheets from other systems (Dec 2026, imports/): a whole sheet as one event, the mappings kept
+# by name, and another system's id on something already here.
+PROJECTORS.update(_import_events.PROJECTORS)
+PROJECTORS.update(_import_profiles.PROJECTORS)
 
 # Events erased at a workspace owner's request (Nov 2026, purge.py): the number stays, the
 # content goes, and the projector does nothing.

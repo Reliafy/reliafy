@@ -30,6 +30,7 @@ import { PRODUCT_PAGES } from "./productPages.jsx";
 import { AuthProvider, useAuth } from "./AuthProvider.jsx";
 import { ConfigProvider } from "./ConfigProvider.jsx";
 import { ConfirmProvider } from "./components/ConfirmProvider.jsx";
+import { TaskChangeProvider } from "./components/TaskChange.jsx";
 import { WorkspaceProvider } from "./WorkspaceProvider.jsx";
 import { LOCAL_AUTH, SELF_HOSTED } from "./firebase.js";
 import { installTelemetry, trackEvent } from "./telemetry.js";
@@ -59,7 +60,7 @@ function RequireAuth({ children }) {
   if (loading) return <div className="auth-loading"><Loading inline /></div>;
   if (!user) return <Navigate to={signInPath(location)} replace />;
   // Local accounts: a temporary password is changed before anything else.
-  if (user.mustChangePassword) return <Navigate to="/login" replace />;
+  if (user.mustChangePassword) return <Navigate to={signInPath(location)} replace />;
   return children;
 }
 
@@ -124,6 +125,7 @@ export default function App() {
       <ConfigProvider>
         <AuthProvider>
           <ConfirmProvider>
+          <TaskChangeProvider>
           <Routes>
             {/* Marketing storefront (landing, blog) and login only exist on
                 multi-user (cloud) builds. Single-user self-host builds go
@@ -189,6 +191,7 @@ export default function App() {
             />
             <Route path="/*" element={<AppOrPublicLibrary />} />
           </Routes>
+          </TaskChangeProvider>
           </ConfirmProvider>
         </AuthProvider>
       </ConfigProvider>

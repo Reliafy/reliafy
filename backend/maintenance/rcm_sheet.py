@@ -55,7 +55,7 @@ from __future__ import annotations
 import re
 from dataclasses import replace
 
-from backend.maintenance import fmea, rcm_decisions, rcm_sheet_places
+from backend.maintenance import fmea, plan_dates, rcm_decisions, rcm_sheet_places
 from backend.maintenance.service import (
     BASIS_TEXT, LONG_TEXT, MAX_AMOUNT, MAX_CAUSES, MAX_EVENTS, MAX_TASKS, SCHEDULED_OUTCOMES, SHORT_TEXT, Invalid, LimitReached,
     Maintenance, _basis_text, _interval, _norm_unit, _same_text, merged_notes, mode_notes, shortened,
@@ -280,7 +280,7 @@ def plan(m: Maintenance, position_id: str, table, options: dict | None, coming: 
             full = mode["text"]
             shortened_rows.append(row)
         key = " ".join(text.lower().split())
-        decision = mode.get("decision")
+        decision, counted = mode.get("decision"), _counts_from(mode, errors)
         there = here.get(key)
         if there is not None and key not in seen and (there.get("outcome") or not decision):
             already.append(row)
@@ -294,7 +294,7 @@ def plan(m: Maintenance, position_id: str, table, options: dict | None, coming: 
                 member["task_lsa"] = needs(mode)
             if member is not None:
                 leave(seen[key], mode, member.get("task"), member["shared"])
-            if member is not None:
+                member["counts_from"] = counted
                 counts["combinations"] += not seen[key]["members"]
                 seen[key]["members"].append(member)
                 if member.get("task"):
@@ -306,6 +306,7 @@ def plan(m: Maintenance, position_id: str, table, options: dict | None, coming: 
             else:
                 if mode.get("task_lsa"):
                     extra["task_lsa"] = needs(mode)
+                extra["counts_from"] = counted
                 leave(seen[key], mode, extra["name"], extra["shared"])
                 seen[key]["extra_tasks"].append(extra)
                 counts["tasks_linked" if extra["shared"] else "tasks"] += 1
@@ -335,6 +336,7 @@ def plan(m: Maintenance, position_id: str, table, options: dict | None, coming: 
             "members": [],  # further outcomes of its decision, from repeated rows (a combination)
             # Its task's Task ID and what it takes (put on the task after it's made).
             "task_lsa": needs(mode) if task else None,
+            "counts_from": counted,  # what its task's next one counts from (plan_dates.py)
         }
         leave(planned, mode, decision.get("task") if task else None, shared)
         seen[key] = planned
@@ -504,6 +506,16 @@ def _within_limits(m: Maintenance, counts: dict) -> None:
         m._quota("Task", MAX_TASKS, adding=counts["tasks"] + counts["plain_tasks"])
 
 
+def _counts_from(row: dict, errors: list[str]) -> str | None:
+    """A row's "Next one counts from" cell as done or plan (plan_dates.py), None when blank; anything else is a
+    row error."""
+    try:
+        return plan_dates.choice(row["counts_from"]) if row.get("counts_from") else None
+    except Invalid as err:
+        errors.append(f"Row {row['row']}: {err} Change it in the sheet and try again.")
+        return None
+
+
 def _plan_plain_tasks(m: Maintenance, position_id: str, tasks: list[dict], live_tasks: dict, sheet_tasks: dict,
                       errors: list[str], no_unit: list[int]) -> list[dict]:
     """The sheet's plain tasks (rows with a task and no failure mode) as the import adds them:
@@ -530,7 +542,8 @@ def _plan_plain_tasks(m: Maintenance, position_id: str, tasks: list[dict], live_
             sheet_tasks[key] = {"name": name, "interval": interval, "unit": unit, "row": row}
             if ref:
                 refs.add(ref)
-        out.append({**t, "name": name, "interval": interval, "unit": unit, "existing": bool(existing)})
+        out.append({**t, "name": name, "interval": interval, "unit": unit, "existing": bool(existing),
+                    "counts_from": _counts_from(t, errors)})
     return out
 
 
@@ -695,6 +708,13 @@ def _task_on(m: Maintenance, position_id: str, name) -> str | None:
 
 
 def _write(m: Maintenance, position_id: str, functions: list[dict], fills: list[dict]) -> None:
+    there = {t["id"] for t in m._tasks_on(position_id)}
+
+    def counts_from(task_id: str | None, row: dict) -> None:
+        """What the next one of a task the sheet made counts from; one there already keeps its own."""
+        if task_id and row.get("counts_from") and task_id not in there:
+            m.set_task_counts_from(task_id, row["counts_from"])
+
     def task_named(name) -> str | None:
         return _task_on(m, position_id, name)
 
@@ -732,11 +752,12 @@ def _write(m: Maintenance, position_id: str, functions: list[dict], fills: list[
             fm = m._get(mode_id, "FailureMode")
             if fm.get("outcomes"):
                 # A combination: its members in order, the first row's then each repeated row's.
-                rows_lsa = [mode.get("task_lsa")] + [x.get("task_lsa") for x in mode.get("members") or []]
-                for member, lsa in zip(fm["outcomes"], rows_lsa):
-                    _put_task_lsa(m, member.get("task_id"), lsa)
+                for member, row in zip(fm["outcomes"], [mode, *(mode.get("members") or [])]):
+                    _put_task_lsa(m, member.get("task_id"), row.get("task_lsa"))
+                    counts_from(member.get("task_id"), row)
             else:
                 _put_task_lsa(m, fm.get("task_id"), mode.get("task_lsa"))
+                counts_from(fm.get("task_id"), mode)
         for extra in mode.get("extra_tasks") or []:
             have = task_named(extra["name"])
             if have:
@@ -745,6 +766,7 @@ def _write(m: Maintenance, position_id: str, functions: list[dict], fills: list[
                 have = m.add_mode_task(mode_id, extra["name"], extra["interval"], extra["unit"], extra["outcome"],
                                        strict=False)["id"]
             _put_task_lsa(m, have, extra.get("task_lsa"))
+            counts_from(have, extra)
 
     for fn in functions:
         # A new function with one standard keeps the one text; with several (or
@@ -849,7 +871,8 @@ def run(m: Maintenance, position_id: str, table, options: dict | None, dry_run: 
                     continue
                 made = m.create_task(p["position"]["id"], t["name"], t["interval"], t["unit"], outcome=t.get("outcome"),
                                      reference=shortened(t.get("reference") or "", SHORT_TEXT)[0],
-                                     trade=shortened(t.get("trade") or "", SHORT_TEXT)[0])
+                                     trade=shortened(t.get("trade") or "", SHORT_TEXT)[0],
+                                     counts_from=t.get("counts_from"))
                 _put_task_lsa(m, made["id"], {k: v for k, v in t.items() if k in ("hours", "trade", "record", "cost")})
     counts = {**total["counts"], "rows": len(table.rows), "skipped_rows": total["skipped_rows"],
               "errors": len(total["errors"])}

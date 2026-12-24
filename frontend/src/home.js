@@ -6,10 +6,12 @@ import { rcmDetail, shortened } from "./changes.js";
 import { dayText } from "./dates.js";
 import { formatCount, formatNumber } from "./format.js";
 import { datasetPath } from "./navigation.js";
+import { limitAttention } from "./packageLimits.js";
 
 import { partsPath, partsShown } from "./redirects.js";
 import { statusLabel, stillOpen } from "./failureReports.js";
-import { ORDERS_PATH, PACKAGES_PATH, daysLate, lateText, lateWorkText, ordersPath, workOrderPath } from "./maintenanceOrders.js";
+import { ORDERS_PATH, PACKAGES_PATH, lateWorkText, orderLateText, ordersPath, workOrderPath } from "./maintenanceOrders.js";
+import { lateBy, missedText } from "./visitLate.js";
 
 // A saved diagram in the Recent list, named as the menu names them ("RBDs").
 const RBD_KIND = "RBD";
@@ -57,7 +59,7 @@ export function maintenanceRows(maintenance) {
       tone: w.overdue ? "danger" : null,
       name: `#${w.number} ${w.title}`,
       url: workOrderPath(w.id),
-      detail: [w.due ? `Due ${dayText(w.due)}` : "No due date", lateText(daysLate(w, today)) || null,
+      detail: [w.due ? `Due ${dayText(w.due)}` : "No due date", orderLateText(w, today) || null,
         subjectPlace(w.subject)].filter(Boolean).join(" · "),
       due: w.due || null,
       at: null,
@@ -65,6 +67,8 @@ export function maintenanceRows(maintenance) {
   }
   for (const t of maintenance?.due || []) {
     if (!t.next_due || t.open_work_order) continue;
+    // Its package's visit has passed with no work order raised: how late, and how many it stands for.
+    const owed = t.package?.owed_visit?.late ? t.package.owed_visit : null;
     rows.push({
       key: `due-${t.id}`,
       kind: t.overdue ? "Overdue" : "Due soon",
@@ -72,7 +76,8 @@ export function maintenanceRows(maintenance) {
       name: t.name,
       url: ordersPath("due"),
       // Which one: four like pumps have the same check.
-      detail: [subjectPlace(t.subject), `Due ${dayText(t.next_due)}`, "no work order yet"].filter(Boolean).join(" · "),
+      detail: [subjectPlace(t.subject), `Due ${dayText(t.next_due)}`, owed && `${lateBy(owed)} late`, missedText(owed),
+        "no work order yet"].filter(Boolean).join(" · "),
       due: t.next_due,
       at: null,
     });
@@ -89,9 +94,9 @@ export const lateSummary = (maintenance) => lateWorkText(maintenance?.late);
 // evidence now contradicts them (from GET /api/changes), tracked items due
 // for replacement (the tracked fleets' health), and — for Maintenance
 // operators — critical spares short today (sparesRows), readings past their
-// alarm limit (alarmRows), every open work order and the tasks due with no
-// work order yet (maintenanceRows). For an account with the asset tree alone, its open failure
-// reports (reportRows). Worst first: danger, then warning, then the rest; within
+// alarm limit (alarmRows), tasks due before their package visits them (limitAttention), every
+// open work order and the tasks due with no work order yet (maintenanceRows). For an account with
+// the asset tree alone, its open failure reports (reportRows). Worst first: danger, then warning, then the rest; within
 // each, in the order given (the maintenance rows oldest due first).
 export function attentionRows({ changes = null, tracked = [], maintenance = null, reports = [] } = {}) {
   const rows = [];
@@ -113,7 +118,8 @@ export function attentionRows({ changes = null, tracked = [], maintenance = null
         url: `/risk/${f.id}`, detail: `${plural(t.plan, "item")} past the plan threshold`, at: null });
     }
   }
-  rows.push(...sparesRows(maintenance), ...alarmRows(maintenance), ...maintenanceRows(maintenance), ...reportRows(reports));
+  rows.push(...sparesRows(maintenance), ...alarmRows(maintenance), ...limitAttention(maintenance), ...maintenanceRows(maintenance),
+    ...reportRows(reports));
   const rank = { danger: 0, warning: 1 };
   return rows
     .map((r, i) => ({ r, i }))
@@ -184,6 +190,7 @@ export function attentionFailed({ changes, tracked, access, maintenance, reports
 const ATTENTION_HOMES = [
   ["order-", { to: ORDERS_PATH, label: "Orders" }],
   ["due-", { to: ordersPath("due"), label: "Due soon" }],
+  ["limit-", { to: PACKAGES_PATH, label: "Packages" }],
   ["track-", { to: "/risk", label: "Condition monitoring" }],
   ["alert-", { to: "/changes", label: "What changed" }],
   ["rcm-", { to: "/changes", label: "What changed" }],

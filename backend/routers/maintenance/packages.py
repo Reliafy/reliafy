@@ -17,7 +17,8 @@ from backend.routers.maintenance._base import maintenance, maintenance_write, ro
 def list_packages(status: str | None = None, position_id: str | None = None, location_id: str | None = None,
                   m: Maintenance = Depends(maintenance)) -> JSONResponse:
     """Every work package (status active, paused, retired or all; default: not retired), with
-    its next visit and open work order (late, days_late, visits_missed). position_id or
+    its next visit and open work order, or owed_visit when its day passed with none raised
+    (late, days_late, visits_missed). position_id or
     location_id: those there or inside it, or holding a task there (the Explorer's Packages tab)."""
     return _run(m.packages, status, position_id, location_id)
 
@@ -294,10 +295,13 @@ def end_operating_plan(position_id: str, body: dict = Body(default={}),
 
 
 @router.post("/{kind}/{target_id}/back-in-service")
-def back_in_service(kind: str, target_id: str, m: Maintenance = Depends(maintenance_write)) -> JSONResponse:
+def back_in_service(kind: str, target_id: str, body: dict | None = Body(default=None),
+                    m: Maintenance = Depends(maintenance_write)) -> JSONResponse:
+    """Back in service now: {choice?: keep (default) | carry_on | restart, tasks?: {task id: choice}}, what
+    its tasks' dates do (GET .../service-return lists them)."""
     if kind not in ("positions", "items"):
         raise HTTPException(status_code=404, detail="Not found.")
-    return _run(m.return_to_service, target_id)
+    return _run(m.return_to_service, target_id, (body or {}).get("choice"), (body or {}).get("tasks"))
 
 
 @router.post("/packages/{package_id}/tasks")
@@ -309,6 +313,16 @@ def add_package_task(package_id: str, body: dict = Body(...), m: Maintenance = D
 @router.delete("/packages/{package_id}/tasks/{task_id}")
 def remove_package_task(package_id: str, task_id: str, m: Maintenance = Depends(maintenance_write)) -> JSONResponse:
     return _run(m.remove_package_task, package_id, task_id)
+
+
+@router.post("/packages/{package_id}/tasks/{task_id}/accept-limit")
+def accept_task_limit(package_id: str, task_id: str, body: dict = Body(...),
+                      m: Maintenance = Depends(maintenance_write)) -> JSONResponse:
+    """Accept, with a reason, that the package visits a task later than the task's own interval or second
+    limit allows (its own_limit): {reason}. {accept: false} takes it back. No date moves; it stands until
+    the task's interval or the package's changes. Also over MCP and the CLI: maintenance
+    packages.accept_limit."""
+    return _run(m.accept_task_limit, package_id, task_id, body.get("reason"), body.get("accept", True) is not False)
 
 
 @router.post("/packages/{package_id}/{change}")

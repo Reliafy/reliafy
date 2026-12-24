@@ -4,6 +4,17 @@
 
 Needs a server on the same release.
 
+- **History from another maintenance system, as it happens** (Reliafy Maintenance): `push_history` and `reliafy
+  ingest history FILE` send items fitted, removed and failed to `POST /api/ingest/maintenance/history`, as rows, CSV
+  or a JSON file. Every row needs its `external_id`, so a batch sent twice adds nothing the second time. `profile` (or
+  `--profile`) names a mapping saved in the app, and `dry_run` (`--dry-run`) only says what would be made. A
+  refused call's `ReliafyError` now has the server's whole answer in `body`, with `problems` row by row.
+- **More kinds of sheet, and mappings kept by name** (Reliafy Maintenance, server change): `maintenance
+  workspace.import_history` takes a file (`upload_id`), a `profile` (a saved mapping, or one in full) and, in `sheet`,
+  `work_orders`, `parts` and `plan` beside `history`. `workspace.save_import_profile`, `workspace.remove_import_profile`
+  and `list.import_profiles` keep the mappings. A date that could be two days (03/04/2021) is now refused unless the
+  mapping or another date in the sheet says which way round it is.
+
 - **The replacement interval in use now** (server change): `analyse optimal_replacement`, `change
   optimal_replacement_save` and `POST /api/v1/strategy/optimal-replacement` take `current_interval` (in the
   model's unit) and answer `current`: its `cost_rate` and `above_minimum`, the share above the lowest cost rate

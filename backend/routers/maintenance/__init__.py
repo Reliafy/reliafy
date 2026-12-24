@@ -48,6 +48,7 @@ from backend.routers.maintenance._base import (
     ingest_document, remove_document, remove_function, served_document, document_links, document_link,
     _read_document_body, ingest_photo, remove_photo, served_photo, _read_body, _make_store, get_store, link_payload, maintenance_or_none,
     maintenance, WriteDenied, write_denied_handler, maintenance_write, _run, _work_management_on,
+    maintenance_keep_reports, maintenance_report,
     tree_maintenance, tree_maintenance_write,
     WORK_ORDERS,
 )
@@ -85,9 +86,11 @@ from backend.routers.maintenance.intervals import (
     task_value, package_layered, schedule_dates, task_interval_basis, model_tasks,
 )
 from backend.routers.maintenance.tasks import (
-    update_task, trade_rates, set_trade_rate, task_twins, task_lsa, task_trigger_points, log_position_event,
+    update_task, trade_rates, set_trade_rate, task_twins, task_lsa, checklist_points, task_trigger_points, log_position_event,
     move_task, retire_task, retire_position, void_fitment, correct_fitment,
 )
+from backend.routers.maintenance.task_impact import plan_impact, settle_task, task_change_impact
+from backend.routers.maintenance.report_plan import make_plan_change, propose_plan_change, withdraw_plan_change
 from backend.routers.maintenance.documents import (
     get_class, set_class_costs, set_class_replacement_cost, add_document, upload_document,
     get_document_file, delete_document, fit_class_model,
@@ -98,6 +101,9 @@ from backend.routers.maintenance.life_models import (
     rbd_plan_uses, position_model, link_position_model, bayes_position, bayes_position_save,
     preview_position_prediction, preview_position_fit, set_position_model_usage_rate, unlink_position_model,
     class_economics, class_forecast, MAX_CLASS_FORECASTS, class_forecasts,
+)
+from backend.routers.maintenance.sheet_imports import (
+    import_columns, list_import_profiles, save_import_profile, remove_import_profile,
 )
 from backend.routers.maintenance.imports import (
     list_proposals, decide_proposal, explain_task, task_measurement, counter_need, import_sheet, export_hierarchy,
@@ -127,8 +133,16 @@ from backend.routers.maintenance.items import (
     adopt_placements, update_location, create_location,
 )
 from backend.routers.maintenance.work_orders import (
-    list_work_orders, due_tasks, open_work_order, generate_work_orders, update_work_order,
+    list_work_orders, export_work_orders, due_tasks, open_work_order, generate_work_orders, update_work_order,
     record_work_order_readings, set_work_status, log_labour, add_part_used,
+)
+from backend.routers.maintenance.people import (
+    list_people, hand_over, set_usual_rate, my_work, get_usual, set_usual, assign_work_orders,
+    take_work_order, prioritise_work_orders, plan_work_orders,
+)
+from backend.routers.maintenance.jobs import (
+    get_job_sheets, get_order_views, add_order_view, update_order_view, remove_order_view, copy_work_order,
+    link_work_orders, unlink_work_orders,
 )
 from backend.routers.maintenance.parts import (
     list_parts, create_part, part_levels, set_part_levels, import_bom, part_structure, add_component,
@@ -153,7 +167,14 @@ from backend.routers.maintenance.spares import (
     position_parts, add_position_part, update_position_part, remove_position_part, spares_cover,
 )
 from backend.routers.maintenance.work_order_lines import (
-    add_cost, check_item, remove_entry, cancel_work_order, get_work_order, close_work_order, mark_line,
+    add_cost, check_item, remove_entry, cancel_work_order, get_work_order, close_work_order, raise_follow_up,
+    mark_line,
+)
+from backend.routers.maintenance.stops import get_downtime, add_stop, update_stop, remove_stop
+from backend.routers.maintenance.performance import get_performance, get_performance_rows, export_performance
+from backend.routers.maintenance.restarts import (
+    task_restarts, set_task_restarts, package_steps, restart_schedule, close_preview, replace_meter,
+    correct_meter_replacement, undo_meter_replacement,
 )
 from backend.routers.maintenance.packages import (
     list_packages, task_table, propose_packages, create_packages, get_package, _PACKAGE_FIELDS,
@@ -161,6 +182,21 @@ from backend.routers.maintenance.packages import (
     position_forecast_start, task_support_fit, task_forecast_start, package_forecast_start,
     node_forecast_lines, position_forecast, position_forecast_details, set_operating_plan,
     end_operating_plan, back_in_service, add_package_task, remove_package_task, change_package,
+)
+from backend.routers.maintenance.visits import (
+    get_visit, visit_history, defer_visit, skip_visit, put_visit_back, set_visit_settings, spread_first_dates,
+    get_working_days, set_working_days, service_return,
+)
+from backend.routers.maintenance.plans import (
+    list_plans, create_plan, plan_on, get_plan, update_plan, retire_plan, mark_plan_version,
+    compare_plan_versions, list_plan_drafts, open_plan_draft, get_plan_draft, edit_plan_draft,
+    look_at_plan_draft, preview_plan_draft, issue_plan_draft, withdraw_plan_draft,
+)
+from backend.routers.maintenance.calendar import get_calendar, get_work_ahead, set_trade_hours
+from backend.routers.maintenance.stores import (
+    stores, stores_run_out, stores_to_buy, visits_short, move_stock, set_stock_levels, list_part_orders,
+    place_part_order, get_part_order, update_part_order, receive_part_order, undo_part_receipt, cancel_part_order,
+    place_store, set_place_store, job_parts, set_job_store, plan_job_part,
 )
 from backend.routers.maintenance.photos import (
     add_photo, get_photo, delete_photo, link_photo, unlink_photo, move_photo, set_coordinates,
@@ -175,6 +211,16 @@ from backend.routers.maintenance.restore import (
 from backend.routers.maintenance.phone_upload import (
     create_photo_link, _link_or_none, _creator_may_write, _open_link, upload_page,
     open_document_link, _reserve, _by_link, _store_by_link, upload_by_link, answer_location,
+)
+from backend.routers.maintenance.work_requests import (
+    already_reported, count_requests, decline_request, get_request, link_request, list_requests, make_request,
+    my_requests, raise_request_job, reopen_request, scanned, send_request_photo,
+)
+from backend.routers.maintenance.approvals import (
+    approval_settings, approval_history, add_approval_group, save_approval_group, remove_approval_group,
+    add_approval_rule, save_approval_rule, remove_approval_rule, try_approval, set_stand_in, remove_stand_in,
+    approvals_waiting, approvals_about, list_approvals, get_approval, answer_approval, withdraw_approval,
+    ask_approval_again, retry_approved,
 )
 
 from backend.routers import maintenance_progression  # noqa: E402,F401  (adds its routes to the router)

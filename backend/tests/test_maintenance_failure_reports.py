@@ -9,6 +9,7 @@ import mongomock
 import pytest
 
 from backend.maintenance import service as service_mod
+from backend.maintenance.projectors.failure_reports import _ACTION_FIELDS
 from backend.maintenance.service import PROJECTORS, Invalid, LimitReached, Maintenance, NotFound
 from backend.maintenance.store import GraphStore
 from backend.tests.test_maintenance_mcp import _do, _get, _list, _ok, _session
@@ -57,8 +58,8 @@ def test_filing_defaults_today_the_fitted_item_and_a_mode_in_words(m):
                              "path": [{"id": ids["plant"], "name": "Plant"}, {"id": ids["area"], "name": "Area"}]}
     assert r["history"] == [{"at": r["history"][0]["at"], "by": "Sam", "change": "Reported"}]
     assert r["history"][0]["at"].endswith("+00:00")
-    assert r["can"] == {"close": False, "reasons": ["No verification yet: record whether the corrective action "
-                                                     "worked."]}
+    assert r["can"] == {"close": False, "without_check": True,
+                        "reasons": ["Record a verification first: did the corrective action work?"]}
     assert r["open_actions"] == 0 and r["actions"] == [] and r["investigation"] is None
     # The same words name the same mode; the next report is FR-2, by the acting uid when nobody is named.
     again = _file(m, ids["pump"], "Leaking again", failure_mode_text="seal  worn")
@@ -296,14 +297,14 @@ def test_every_status_rule(m):
     assert m.set_failure_report_status(rid, "verifying")["status"] == "verifying"
     assert m.set_failure_report_status(rid, "reported", by="Ana")["history"][-1]["change"] == "Reported"
     assert len(m.set_failure_report_status(rid, "reported")["history"]) == 3
-    # Close only with a verification, and not one that says it didn't work.
+    # Close only on a verification that says it worked, or with why there isn't one.
     with pytest.raises(Invalid, match="Record a verification first"):
         m.set_failure_report_status(rid, "closed")
     m.verify_failure_report(rid, "not_worked", notes="Still leaking")
     with pytest.raises(Invalid, match="didn't work"):
         m.set_failure_report_status(rid, "closed")
     assert m.failure_report(rid)["can"]["close"] is False
-    m.verify_failure_report(rid, "unclear")
+    m.verify_failure_report(rid, "worked")
     assert m.failure_report(rid)["can"] == {"close": True}
     closed = m.set_failure_report_status(rid, "closed", note="Signed off", by="Ana")
     assert closed["status"] == "closed" and closed["closed"] == {"on": m.today(), "by": "Ana", "note": "Signed off"}
@@ -1034,6 +1035,28 @@ def test_two_processes_sharing_a_log_never_share_a_number(shared_mongo):
     assert a.s.snapshot() == before
 
 
+def test_the_shared_logs_counter_gives_each_number_once(shared_mongo, monkeypatch):
+    """The stand-in for MongoDB as well: each look at the counter waits a moment first, so another's
+    count between adding one and reading it back would give both the same number."""
+    import time
+
+    import mongomock
+
+    from backend.maintenance.store import MongoEventLog
+
+    look = mongomock.collection.Collection.find_one
+
+    def slowly(self, *args, **kwargs):
+        time.sleep(0.002)
+        return look(self, *args, **kwargs)
+
+    monkeypatch.setattr(mongomock.collection.Collection, "find_one", slowly)
+    logs = [MongoEventLog(shared_mongo()) for _ in range(3)]
+    taken = [n for got in _together(*[lambda log=log: [log.next_number(ORG, "failure_report", floor=0) for _ in range(10)]
+                                      for log in logs]) for n in got]
+    assert sorted(taken) == list(range(1, 31))
+
+
 def test_the_counter_starts_from_the_numbers_already_there_and_never_goes_back(m):
     from backend.maintenance import purge
 
@@ -1243,3 +1266,36 @@ def test_import_and_export_over_mcp(env):  # noqa: F811
     assert bad.is_error and "Row 2, position: no position 'Nowhere'" in bad.content[0].text
     assert sheet["sheet"] == "failure_reports" and sheet["rows"][0]["reference"] == "OLD-1"
     assert sheet["rows"][0]["status"] == "closed" and "data_notice" in sheet
+
+
+#: What a request may put in any field: each is taken, or refused with a reason.
+ODD_VALUES = (5, True, [], ["x"], {}, {"a": 1}, "nope", None)
+
+
+def test_a_field_a_change_doesnt_take_is_named(api):
+    """Whatever a request calls a field, the names the route itself uses included, the answer says
+    which one is wrong and nothing changes."""
+    M = "/api/maintenance"
+    pump = api.post(f"{M}/positions", json={"name": "Pump"}).json()
+    rid = api.post(f"{M}/failure-reports", json={"position_id": pump["id"], "title": "Seal leaking"}).json()["id"]
+    report = api.post(f"{M}/failure-reports/{rid}/actions", json={"what": "New seal"}).json()
+    paths = {f"{M}/failure-reports/{rid}": "title", f"{M}/failure-reports/{rid}/actions/{report['actions'][0]['id']}": "what"}
+    for path, known in paths.items():
+        for name in ("report_id", "action_id", "self", "fn", "args", "position_id", "nope"):
+            r = api.patch(path, json={known: "Changed", name: "x"})
+            assert r.status_code == 422 and name in r.json()["detail"], (path, name, r.text)
+    assert api.get(f"{M}/failure-reports/{rid}").json()["history"] == report["history"]
+
+
+def test_a_value_a_change_cant_use_is_refused(api):
+    M = "/api/maintenance"
+    pump = api.post(f"{M}/positions", json={"name": "Pump"}).json()
+    rid = api.post(f"{M}/failure-reports", json={"position_id": pump["id"], "title": "Seal leaking"}).json()["id"]
+    action = api.post(f"{M}/failure-reports/{rid}/actions", json={"what": "New seal"}).json()["actions"][0]["id"]
+    fields = {f"{M}/failure-reports/{rid}": Maintenance._REPORT_EDITS,
+              f"{M}/failure-reports/{rid}/actions/{action}": _ACTION_FIELDS}
+    for path, names in fields.items():
+        for name in (*names, "by"):
+            for value in ODD_VALUES:
+                r = api.patch(path, json={name: value})
+                assert r.status_code in (200, 404, 422), (path, name, value, r.text)

@@ -60,7 +60,7 @@ found it, the failure mode or the position.
 ## Report a failure
 
 Right-click a position in the tree (on a phone, press its **⋯** button) and
-choose **Report a problem…**, or choose it from the **⋯** menu at the top
+choose **New failure report…**, or choose it from the **⋯** menu at the top
 right of the panel (on a location or an item it asks which position first).
 Say what happened in a line, and add the detail if there is any. The
 date is today unless you change it, and the person signed in is who found it.
@@ -123,6 +123,9 @@ the notes, the investigation, the actions, the verification, the finish and the 
 the part for the current stage is open. The stage moves on as the work is recorded, or
 pick it yourself from the drop-down beside **Give to…**.
 
+- **Asset stopped** — when it stopped and when it ran again, or just how many
+  hours. A work order that carries out one of the corrective actions shows the
+  same record, so it's said once.
 - **Investigation** — write what was found, pick a root cause category and say
   the cause in a line. The *whys* are a short list: add one each time you ask
   why, up to seven.
@@ -138,17 +141,24 @@ pick it yourself from the drop-down beside **Give to…**.
   since, whether it was the same failure mode, and how many days it has run. Then
   record what you found. **Too early to say** is an answer too; **Check again**
   adds a later check and keeps the earlier one with its own name and date.
-- **Finish** — **Sign it off**, **No fault found** or **Reject**. Signing off shows a
-  table of who did what and when, so the person signing can see
-  it's all there, then takes their note. It says whose name the sign-off will carry,
-  and what of it they did themselves. A report can't be closed until it's
-  verified and every corrective action is done or dropped (the card
-  lists any still open). If the verification says the fix didn't work, add
-  another action and verify again, or reject the report. Rejecting a report,
-  or recording no fault found, doesn't need the actions finished.
+- **Finish** — a table of who did what and when, so the person signing can see
+  it's all there, then their note. It says whose name the sign-off will carry,
+  and what of it they did themselves. A report can't be closed until a check
+  says the fix worked and every corrective action is done or dropped. The card
+  lists what's still open, and **Too early to say** leaves the check on that
+  list. To close it without a check that worked (the pump is being scrapped,
+  say), write why: the reason stays on the report.
 
-**No fault found** is for a removed item that was tested with nothing wrong: record what
-the test found and how it was tested.
+The Finish card has three ends. Choose the one that's true:
+
+- **Close it** — it failed, and it's dealt with.
+- **No fault found** — an item was taken off and tested, and nothing was wrong
+  with it. Record what the test found and how it was tested. It counts as a
+  removal, never as a failure.
+- **Reject it** — it shouldn't be a report: nothing failed and nothing came
+  off, or it repeats another report. Say why, and name the other one.
+
+The last two don't need the actions finished.
 
 A closed, rejected or no-fault-found report can be reopened at any stage (**Reopen
 at…**, where its stage was); its sign-off stays in
@@ -159,9 +169,21 @@ To hand a report to somebody with no account here (an auditor, a supplier), choo
 did what and when, the investigation, the actions, the checks and every change. Untick
 **Notes and every change** at the top to leave out what people wrote to each other.
 
+## Change the maintenance plan from a report
+
+The fix is often not a job but a change to the plan. Under **Corrective
+actions**, **Propose a change…** offers three: how often a task is done, a new
+task, or a new decision for the failure mode (the last two need the report's
+failure mode). The proposal is a corrective action like any other, with an
+owner and a date, and nothing in the plan changes yet.
+
+**Make the change…** does it. If it touches a work package or an open work
+order, Reliafy says how first. The report then says who made the change and
+when, how often the task is done now, and whether it's been done since.
+
 ## Rank what fails most
 
-On a position's **History** tab, switch **Reports · Ranking** to **Ranking**. It
+On a position's **History** tab, switch **Reports · Ranking · Downtime** to **Ranking**. It
 counts every failure at that position and everything inside it over the
 **last 12 months**,
 or **All**, or your own **Dates**, and ranks them:
@@ -173,9 +195,12 @@ or **All**, or your own **Dates**, and ranks them:
   operating hours), **Downtime** or **Cost**.
 
 A failure is a failure report (not rejected) or a failure recorded in the
-position's history (an item removed for a failure). A logged failure within 14 days of
-a report at the same position, with the same failure mode or none, is the same
-failure and is counted once. **No fault found** is shown beside each row but is
+position's history: an item found failed or removed for a failure, or a repair that
+names its failure mode. It lasts from when it's found until it's repaired or taken
+off. So what one work order found and repaired is one failure, and so is what a later
+one repaired. What fails after a repair is another, and two failure modes are two. One
+within 14 days of a report at the same position, with the same failure mode or none,
+is the same failure and is counted once. **No fault found** is shown beside each row but is
 never counted as a failure.
 
 Each row gives its operating hours, its rate with a **90% two-sided range**
@@ -190,7 +215,8 @@ ranking never calls anything good or bad: you decide what the numbers mean.
 Operating hours come from each position's duty (its operating plan), else the
 recent rate of its hours readings, else running all the time (24 h a day); the
 fold **How this is counted** says which. Downtime and cost are each failure's
-figures from its failure mode (or its position's class), where they're set.
+figures from its failure mode (or its position's class), where they're set: the
+stops you record are under **Downtime**, beside Ranking.
 
 For a year's figures, pick **All** on the **Reports** list, set **Since** and
 **Until**, and press **Export CSV**: every report in those dates with its stage,

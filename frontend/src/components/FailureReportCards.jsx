@@ -1,14 +1,14 @@
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
-import { listFailureReports, listMaintenanceWorkOrders } from "../api.js";
+import { listMaintenanceWorkOrders } from "../api.js";
 import { workOrderPath } from "../maintenanceOrders.js";
 import { shortened } from "../changes.js";
 import { useWorkManagementOn } from "../ConfigProvider.jsx";
 import {
-  ACTION_STATUSES, MAX_WHYS, RESULTS, ROOT_CAUSES, actionWhoText, closeBlock, consequenceLabel, fmtWhen, investigationBody, itemText, repeatSentence,
+  ACTION_STATUSES, MAX_WHYS, RESULTS, ROOT_CAUSES, actionWhoText, consequenceLabel, fmtWhen, investigationBody, itemText, repeatSentence,
   reportLink, resultLabel, rootCauseLabel,
 } from "../failureReports.js";
-import { LINK_LABELS, checkPlanText, leavesApp, otherDay, ownPart, positionPath, sinceDays, whoDidWhat } from "../reportHandover.js";
+import { LINK_LABELS, checkPlanText, leavesApp, otherDay, positionPath, sinceDays, whoDidWhat } from "../reportHandover.js";
 import { formatCount } from "../format.js";
 import { SHORT_TEXT, tooLong } from "../maintenanceText.js";
 import { useConfirm } from "./ConfirmProvider.jsx";
@@ -18,19 +18,17 @@ import { Field, fmtDate } from "./MaintenanceParts.jsx";
 import { LONG_TEXT, PersonField } from "./FailureReportForms.jsx";
 import { DateInput } from "./ui/DateTimeInput.jsx";
 import Button from "./ui/Button.jsx";
-import Callout from "./ui/Callout.jsx";
 import ClampLines from "./ui/ClampLines.jsx";
 import MoreMenu from "./ui/MoreMenu.jsx";
-import SegmentedControl from "./ui/SegmentedControl.jsx";
 import { Radio, Select, TextArea, TextInput } from "./ui/Controls.jsx";
 import Panel from "./Panel.jsx";
 import EmptyState from "./ui/EmptyState.jsx";
 import Section from "./ui/Section.jsx";
 
 // The cards of one failure report (FailureReportDetail.jsx, FailureReportPrint.jsx), in order: where it stands,
-// the facts, notes and questions, the investigation and the analyses behind it, the corrective actions, the
-// verification, and how it ends (signed off, no fault found, rejected). What's recorded reads as text; a form
-// opens when it's asked for.
+// the facts, notes and questions, the investigation and the analyses behind it, the corrective actions and the
+// verification. How it ends (closed, no fault found, rejected) is FailureReportEnds.jsx. What's recorded reads as
+// text; a form opens when it's asked for.
 
 // What a save did, or why it failed: in the panel's head, or beside the button that was pressed.
 export function Said({ message }) {
@@ -503,101 +501,6 @@ export function WhoDidWhat({ report, today, brief = false }) {
           ))}
         </tbody>
       </table>
-    </div>
-  );
-}
-
-// How it ends: one card for the three ways out, since only one of them is ever used. Ended, it says who did what.
-const WAYS = [
-  { value: "close", label: "Sign it off" },
-  { value: "nff", label: "No fault found" },
-  { value: "reject", label: "Reject" },
-];
-export function Finish({ report, user, today, onClose, onNoFault, onReject, onGive, busy }) {
-  const [way, setWay] = useState("close");
-  return (
-    <>
-      <SegmentedControl options={report.to_look_at ? [{ value: "close", label: "Nothing wrong, close it" }, ...WAYS.slice(1)] : WAYS} value={way} onChange={setWay} label="How it ends" size="sm" />
-      {way === "close" && <Close report={report} user={user} today={today} busy={busy} onGive={onGive} onClose={onClose} />}
-      {way === "nff" && <NoFaultFound busy={busy} onSave={onNoFault} />}
-      {way === "reject" && <Reject report={report} busy={busy} onReject={onReject} />}
-    </>
-  );
-}
-
-function Close({ report, user, today, onClose, onGive, busy }) {
-  const [note, setNote] = useState("");
-  const block = closeBlock(report);
-  const who = user?.displayName || user?.email || "you";
-  const own = ownPart(report, user);
-  const look = report.to_look_at;
-  return (
-    <div className="rcm-form fr-form">
-      {block && <Callout tone="warning">{block}</Callout>}
-      {!look && !block && <WhoDidWhat report={report} today={today} />}
-      {!block && (
-        <Field label={look ? "What was found or done" : "Sign-off note"} optional={!look} text={note} max={LONG_TEXT}>
-          <TextArea rows={2} value={note} placeholder={look ? "e.g. A blown lamp in the panel, changed" : "e.g. Belt and pulleys changed; no stop in 60 days"}
-                    onChange={(e) => setNote(e.target.value)} />
-        </Field>
-      )}
-      {!block && <p className="text-muted m-0">Closing it signs it off as <strong>{who}</strong>, {fmtDate(today)}.{own && !look ? ` You also ${own}.` : ""}</p>}
-      <div className="actions flex-nowrap items-stretch justify-end">
-        {onGive && <Button variant="secondary" onClick={onGive} disabled={busy}>Give it back to someone…</Button>}
-        <button type="button" disabled={busy || !!block || tooLong(note, LONG_TEXT) || (look && !note.trim())} onClick={() => onClose(note.trim())}>{busy ? "Closing…" : "Close report"}</button>
-      </div>
-    </div>
-  );
-}
-
-function Reject({ report, onReject, busy }) {
-  const [reason, setReason] = useState("");
-  const [duplicateOf, setDuplicateOf] = useState("");
-  const [others, setOthers] = useState(null);
-  useEffect(() => {
-    let live = true;
-    listFailureReports({ status: "all", sort: "newest", limit: 200 })
-      .then((d) => live && setOthers((d.reports || []).filter((r) => r.id !== report.id)))
-      .catch(() => live && setOthers([]));
-    return () => { live = false; };
-  }, [report.id]);
-  return (
-    <div className="rcm-form fr-form">
-      <Field label="Why it's rejected">
-        <TextArea value={reason} placeholder="e.g. Not a failure: the trip was a test" onChange={(e) => setReason(e.target.value)} />
-      </Field>
-      <Field label="A duplicate of" optional>
-        <Select value={duplicateOf} onChange={(e) => setDuplicateOf(e.target.value)}>
-          <option value="">Not a duplicate</option>
-          {(others || []).map((r) => <option key={r.id} value={r.id}>{r.label} · {r.title}</option>)}
-        </Select>
-      </Field>
-      <div className="actions flex-nowrap items-stretch justify-end">
-        <button type="button" className="secondary danger" disabled={busy || !reason.trim()}
-                onClick={() => onReject(reason.trim(), duplicateOf || null)}>{busy ? "Rejecting…" : "Reject report"}</button>
-      </div>
-    </div>
-  );
-}
-
-// No fault found: the removal was tested and nothing was wrong. The report ends
-// here but is kept as a removal (it used a spare and labour), never a failure.
-function NoFaultFound({ onSave, busy }) {
-  const [finding, setFinding] = useState("");
-  const [tested, setTested] = useState("");
-  return (
-    <div className="rcm-form fr-form">
-      <p className="text-muted">Kept as a removal: it doesn't count as a failure in the life data, so a life it ended is counted as still working when it came off.</p>
-      <Field label="What the test found">
-        <TextArea value={finding} placeholder="e.g. Passed every test, no fault found" onChange={(e) => setFinding(e.target.value)} />
-      </Field>
-      <Field label="How it was tested (optional)" text={tested} max={SHORT_TEXT}>
-        <TextInput value={tested} placeholder="e.g. Bench rig 4, switched on cold, then run for two hours" onChange={(e) => setTested(e.target.value)} />
-      </Field>
-      <div className="actions flex-nowrap items-stretch justify-end">
-        <button type="button" className="secondary" disabled={busy || !finding.trim() || tooLong(tested)}
-                onClick={() => onSave(finding.trim(), tested.trim())}>{busy ? "Saving…" : "Record no fault found"}</button>
-      </div>
     </div>
   );
 }

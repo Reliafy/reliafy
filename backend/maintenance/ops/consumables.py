@@ -102,8 +102,7 @@ class ConsumableOps:
             self._open_or_closed(work_order_id)
         store = self._consumable_store(part["id"], position_id, amount, from_location_id) if part else None
         if store:
-            self.adjust_stock(part["id"], store, -amount, f"used at {position['name']}"[:200], on=day,
-                              work_order_id=work_order_id)
+            self._take_from_stock(part["id"], store, amount, f"used at {position['name']}"[:200], day, work_order_id)
         use_id = new_id()
         self._emit("consumable.used", {
             "id": use_id, "position_id": position_id, "part_id": part["id"] if part else None, "name": label,
@@ -237,7 +236,8 @@ class ConsumableOps:
         cls = self._class_key(position) if position else ""
         class_cost = cls and (self.s.node(self.org, class_id(self.org, cls)) or {}).get("replacement_cost")
         return {
-            **{k: item.get(k, "") for k in self.ITEM_FIELDS}, "id": id, "nameplate": item.get("nameplate") or {},
+            **{k: item.get(k, "") for k in self.ITEM_FIELDS}, "id": id, "external_id": item.get("external_id", ""),
+            "nameplate": item.get("nameplate") or {},
             "note_history": item.get("note_history") or [], "retired": bool(item.get("retired")),
             "retired_on": item.get("retired_on") if item.get("retired") else None,
             "out_of_service": self._service_view(id),
@@ -298,7 +298,7 @@ class ConsumableOps:
         loose = self._loose_items(inside)
         open_wos = {p["id"]: sum(1 for w in self.s.inn(self.org, p["id"], "ON")
                                  if w["label"] == "WorkOrder" and w["status"] in OPEN_STATUSES)
-                    if work_management_on() else 0 for p, _, _ in found}
+                    if work_management_on(self) else 0 for p, _, _ in found}
         systems: dict[str, dict] = {}
         for position, at, source in found:
             top = self._system_of(position["id"])
@@ -452,7 +452,7 @@ class ConsumableOps:
             with self._read_in_bulk():
                 return self._places(horizon_days)
 
-        key = ("places", self.org, horizon_days, self.today(), str(self.tz), work_management_on())
+        key = ("places", self.org, horizon_days, self.today(), str(self.tz), work_management_on(self))
         return cached(self.s, key, compute, series=True)
 
     def _places(self, horizon_days: int = 30) -> dict:

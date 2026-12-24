@@ -120,7 +120,7 @@ async def _handle(request: Request, user: dict, op, *args) -> JSONResponse:
         result = await run_in_threadpool(op, request.headers.get("content-type", ""), body, *args)
     except ingest_service.IngestError as exc:
         return JSONResponse(status_code=exc.status, content={"detail": client_message(exc)})
-    return JSONResponse(content=result)
+    return result if isinstance(result, JSONResponse) else JSONResponse(content=result)
 
 
 def _evaluate_alerts(session, fleet_id: str, forecast: dict) -> int:
@@ -188,24 +188,50 @@ async def ingest_maintenance_readings(
     """Automated readings for Reliafy Maintenance's measurement points: rows of
     {tag, value, time?} (JSON, or CSV with those columns). Each goes to the point
     fed under that tag; a condition reading past an alarm limit opens an inspection."""
-    from backend.maintenance.access import allowed
-    from backend.maintenance.service import Invalid, LimitReached, Maintenance
-    from backend.maintenance.runtime import get_store
-    from backend.services import time_zones
+    from backend.maintenance.service import Invalid, LimitReached
+    from backend.routers.api_tools import own_workspace
 
-    if not allowed(user):
-        raise HTTPException(status_code=404, detail="Not found.")
+    m = await own_workspace(user, "ingest")
 
     def op(content_type, body):
         rows = ingest_service.rows_from_request(content_type, body, ("readings", "rows"))
         try:
-            m = Maintenance(get_store(), user["uid"], user["uid"],
-                            time_zone=time_zones.of_owner(session, user["uid"]))
             return m.ingest(rows)
         except LimitReached as err:
             raise HTTPException(status_code=err.status, detail=client_message(err)) from None
         except Invalid as err:
             raise HTTPException(status_code=422, detail=client_message(err)) from None
+
+    return await _handle(request, user, op)
+
+
+@router.post("/ingest/maintenance/history")
+async def ingest_maintenance_history(
+    request: Request,
+    profile: str | None = None,
+    dry_run: bool | None = None,
+    session=Depends(get_session),
+    user: dict = Depends(ingest_scope),
+) -> JSONResponse:
+    """History for Reliafy Maintenance from another system: items fitted and removed, and
+    whether they had failed. The history import's fields (JSON rows, or CSV), read through a
+    saved mapping when ``profile`` names one. All of it goes in or none, and a row sent before
+    adds nothing, so a request can be sent again. See docs/maintenance-feeds.md."""
+    from backend.maintenance.imports import feed
+    from backend.maintenance.service import Invalid, LimitReached
+    from backend.routers.api_tools import own_workspace
+
+    m = await own_workspace(user, "ingest")
+
+    def op(content_type, body):
+        try:
+            return feed.take_in(m, content_type, body, profile, dry_run)
+        except LimitReached as err:
+            raise HTTPException(status_code=err.status, detail=client_message(err)) from None
+        except Invalid as err:
+            # What's wrong also comes as a list, by row and field (imports/problems.py).
+            listed = {k: getattr(err, k) for k in ("problems", "count", "refused") if hasattr(err, k)}
+            return JSONResponse(status_code=422, content={"detail": client_message(err), **listed})
 
     return await _handle(request, user, op)
 
@@ -221,13 +247,10 @@ async def ingest_maintenance_snapshots(
     ...}`` or ``{snapshots: [...]}``. Each is at most 5 MB; the same channel and time again
     is reported as a duplicate. See docs/signal-snapshots.md."""
     from backend.maintenance import signals
-    from backend.maintenance.access import allowed
-    from backend.maintenance.service import Invalid, LimitReached, Maintenance
-    from backend.maintenance.runtime import get_store
-    from backend.services import time_zones
+    from backend.maintenance.service import Invalid, LimitReached
+    from backend.routers.api_tools import own_workspace
 
-    if not allowed(user):
-        raise HTTPException(status_code=404, detail="Not found.")
+    m = await own_workspace(user, "ingest")
     declared = request.headers.get("content-length")
     if declared and declared.isdigit() and int(declared) > signals.MAX_SNAPSHOT_BYTES * 4:
         raise HTTPException(status_code=413, detail=_snapshot_too_big())
@@ -246,7 +269,6 @@ async def ingest_maintenance_snapshots(
         if not items or not all(isinstance(i, dict) for i in items) or len(items) > 20:
             raise ingest_service.IngestError("Send one snapshot object, or {snapshots: [up to 20 objects]}.")
         results = []
-        m = Maintenance(get_store(), user["uid"], user["uid"], time_zone=time_zones.of_owner(session, user["uid"]))
         for i, item in enumerate(items):
             if len(_json.dumps(item)) > signals.MAX_SNAPSHOT_BYTES:
                 results.append({"index": i, "stored": False, "error": _snapshot_too_big()})

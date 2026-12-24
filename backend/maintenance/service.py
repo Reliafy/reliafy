@@ -50,6 +50,7 @@ import unicodedata  # noqa: F401
 from collections import Counter  # noqa: F401
 from contextlib import contextmanager
 from datetime import date, datetime, timedelta, timezone  # noqa: F401
+from typing import Callable
 
 from dateutil.relativedelta import relativedelta  # noqa: F401
 
@@ -81,18 +82,53 @@ from backend.maintenance.position_models import PositionModelOps
 from backend.maintenance.captures import PROJECTORS as _CAPTURE_PROJECTORS  # noqa: F401
 from backend.maintenance import task_costs as _task_costs  # noqa: F401
 from backend.maintenance.captures import CaptureOps
+from backend.maintenance.work_requests import RequestOps
 from backend.maintenance import restoration as _restoration
 from backend.maintenance import supporting as _supporting
 from backend.maintenance import failure_costs as _failure_costs
 from backend.maintenance import responses as _responses
 from backend.maintenance import restart as _restart
+from backend.maintenance import meter_swap as _meter_swap
+from backend.maintenance import restart_links as _restart_links
+from backend.maintenance import restart_visits as _restart_visits
 from backend.maintenance import task_season as _task_season
+from backend.maintenance import decision_timing as _decision_timing
+from backend.maintenance import assigned as _assigned, job_lines as _job_lines, report_plan as _report_plan, task_impact as _task_impact
 from backend.maintenance import support_fit as _support_fit
 from backend.maintenance import visit_costs as _visit_costs
 from backend.maintenance import shutdowns as _shutdowns
 from backend.maintenance import package_overlap as _package_overlap
+from backend.maintenance import plan_dates as _plan_dates
+from backend.maintenance import visit_moves as _visit_moves
+from backend.maintenance import working_days as _working_days
+from backend.maintenance import service_return as _service_return
+from backend.maintenance import first_dates as _first_dates
+from backend.maintenance import job_needs as _job_needs
+from backend.maintenance import part_needs as _part_needs, part_orders as _part_orders
+from backend.maintenance import part_returns as _part_returns, stock_places as _stock_places
+from backend.maintenance import follow_ups as _follow_ups
+from backend.maintenance import checklist_answers as _checklist_answers
+from backend.maintenance import stops as _stops
+from backend.maintenance import performance as _performance
+from backend.maintenance import workspace_settings as _workspace_settings
+from backend.maintenance.approvals import gate as _gate
+from backend.maintenance.approvals.ops import ApprovalOps
+from backend.maintenance import visit_lateness as _visit_lateness
+from backend.maintenance import visits_owed as _visits_owed
+from backend.maintenance import package_limits as _package_limits
+from backend.maintenance import firm_limits as _firm_limits
+from backend.maintenance import package_drafts as _package_drafts
+from backend.maintenance.plan_drafts import PlanDraftOps
+from backend.maintenance.plans import PlanOps
+from backend.maintenance.work_calendar import CalendarOps
+from backend.maintenance.failure_said import FailureSaidOps
+from backend.maintenance.job_copy import JobCopyOps
+from backend.maintenance.job_links import JobLinkOps
+from backend.maintenance.job_sheets import JobSheetOps
+from backend.maintenance.order_views import OrderViewOps
 from backend.maintenance import operations as _operations
 from backend.maintenance import purge as _purge  # noqa: F401
+from backend.maintenance.core import errors as _errors
 from backend.maintenance.core import limits as _limits
 from backend.maintenance.core import free_caps as _free_caps
 
@@ -108,7 +144,7 @@ from backend.maintenance.core.terms import (  # noqa: F401
 )
 from backend.maintenance.core.errors import (  # noqa: F401
     NotFound, Invalid, NeedsChoice, LimitReached, WORK_MANAGEMENT_OFF, WorkManagementOff, _open_work_why,
-    work_management_on, RateLimited,
+    work_management_on, work_orders_off, RateLimited, ReadOnly,
 )
 from backend.maintenance.core.limits import (  # noqa: F401
     SHORT_TEXT, LONG_TEXT, MAX_NOTES, BASIS_TEXT, FUNCTION_NOTES, WORKING_LINE, DECISION_LINE, BASIS_PREVIEW,
@@ -207,6 +243,7 @@ from backend.maintenance.projectors.registry import (  # noqa: F401
 
 
 # The class body, one mixin per area (ops/).
+from backend.maintenance.imports.profiles import ImportProfileOps
 from backend.maintenance.ops.positions import PositionOps
 from backend.maintenance.ops.items import ItemOps
 from backend.maintenance.ops.failure_modes import FailureModeOps
@@ -244,11 +281,22 @@ class Maintenance(PositionOps, ItemOps, FailureModeOps, RcmOps, RcmTaskOps, Task
                   PackageProposalOps, OperatingPlanOps, TaskResourceOps, ItemClassOps, ConditionOps, ConsumableOps,
                   LoopOps, InterfaceOps, DocumentOps, ReadingOps, FailureReportOps, FailureReportReadOps, ReportHandoverOps,
                   SignalOps, ProgressionOps, ProductOps, DesignApplyOps, DesignMeterOps, TreeDeleteOps, RcmDeleteOps,
-                  PositionModelOps, CaptureOps,
+                  PositionModelOps, CaptureOps, RequestOps,
                   AssetSearchOps, _restoration.RestorationOps, _supporting.SupportOps, _shutdowns.ShutdownOps,
                   _operations.OperationsOps, _failure_costs.FailureCostOps, _visit_costs.VisitCostOps, _package_overlap.PackageOverlapOps,
-                  _responses.ResponseOps, _restart.RestartOps, _support_fit.SupportFitOps, BulkSetupOps,
-                  _task_season.TaskSeasonOps):
+                  _visit_lateness.VisitLatenessOps, _visits_owed.VisitsOwedOps, _package_limits.PackageLimitOps,
+                  _firm_limits.FirmLimitOps, _package_drafts.PackageDraftOps,
+                  _responses.ResponseOps, _restart.RestartOps, _restart_links.RestartLinkOps,
+                  _restart_visits.RestartVisitOps, _meter_swap.MeterSwapOps, _support_fit.SupportFitOps, BulkSetupOps,
+                  _task_season.TaskSeasonOps, _plan_dates.PlanDateOps, _visit_moves.VisitMoveOps,
+                  _working_days.WorkingDaysOps, _service_return.ServiceReturnOps, _first_dates.FirstDatesOps,
+                  _job_needs.JobNeedsOps, _part_returns.PartReturnOps, _follow_ups.FollowUpOps,
+                  _checklist_answers.ChecklistAnswerOps, _stops.StopOps, _performance.PerformanceOps,
+                  _stock_places.StockPlaceOps, _part_orders.PartOrderOps, _part_needs.PartNeedOps,
+                  _workspace_settings.WorkspaceSettingsOps, ImportProfileOps, _decision_timing.DecisionTimingOps,
+                  _job_lines.JobLineOps, _assigned.AssignedOps, _task_impact.TaskImpactOps, _report_plan.ReportPlanOps,
+                  PlanDraftOps, PlanOps, CalendarOps, JobCopyOps, JobLinkOps, JobSheetOps, OrderViewOps, FailureSaidOps,
+                  ApprovalOps):
     """One organisation's maintenance graph, acted on by one person."""
 
     def __init__(self, store: GraphStore, org: str, actor: str | None = None, limited: bool = True,
@@ -270,6 +318,7 @@ class Maintenance(PositionOps, ItemOps, FailureModeOps, RcmOps, RcmTaskOps, Task
         # Where positions are and locations' paths, worked out once per read
         # (cleared by every change).
         self._memo: dict = {}
+        self._gate_state()  # where its changes stand with the team's approval rules (approvals/gate.py)
 
     def today(self) -> str:
         """Today's date in the workspace's time zone, as ISO text (the day the change
@@ -279,11 +328,11 @@ class Maintenance(PositionOps, ItemOps, FailureModeOps, RcmOps, RcmTaskOps, Task
     # What the whole-register reads (the Assets list, the items of your products) ask of
     # every position, item and task: read once, in bulk (_read_in_bulk).
     # A task by use reads its counter and its readings, and the operating plans of the
-    # positions on its way up; one in a package reads the package's layers and visits.
+    # positions on its way up; one in a package reads the package's layers, visits and place.
     BULK_LABELS = ("Position", "Item", "Location", "Fitment", "Placement", "Task", "WorkOrder", "FailureMode",
                    "Proposal", "MeasurementPoint", "Reading", "OperatingPlan", "WorkPackage")
     BULK_TYPES = ("PART_OF", "LOCATED_AT", "AT", "IN", "ON", "FOR", "MITIGATES", "ABOUT", "OF", "RUNS_TO",
-                  "LAYERED_ON", "RAISED_FROM")
+                  "LAYERED_ON", "RAISED_FROM", "PLANNED_FOR")
 
     @contextmanager
     def _read_in_bulk(self, labels=BULK_LABELS, types=BULK_TYPES):
@@ -313,7 +362,10 @@ class Maintenance(PositionOps, ItemOps, FailureModeOps, RcmOps, RcmTaskOps, Task
     def check_limits(self) -> None:
         """Before a change: refuse when the organisation has started too many
         changes this minute, or holds MAX_EVENTS events. Counted per change
-        (one request, one tool call), not per event, so a large import is one."""
+        (one request, one tool call), not per event, so a large import is one.
+        Refused outright for someone who may only read the workspace."""
+        if self.may_still is None:  # else each event is looked at as it's written
+            self._may_write()
         self._checked = True
         if not self.limited:
             return
@@ -335,14 +387,28 @@ class Maintenance(PositionOps, ItemOps, FailureModeOps, RcmOps, RcmTaskOps, Task
     # Maintenance (access.tree_allowed): reads leave out links to work orders.
     cmms: bool = True
 
+    # (message, code) for someone who may read the workspace and not change it (access.py
+    # Access.read_only); None: they may. Every way in refuses their changes itself, with the
+    # reason: this is what stops one that forgot to.
+    read_only: tuple[str, str] | None = None
+    # What they may write all the same: ``may(m, event type, payload)``, set only by the routes that make a
+    # request (work_requests.reporter_may). Everything else stays refused, wherever it's tried from.
+    may_still: Callable[[Maintenance, str, dict], bool] | None = None
+
+    def _may_write(self, type: str = "", payload: dict | None = None) -> None:
+        if self.read_only is not None and not (type and self.may_still and self.may_still(self, type, payload)):
+            raise _errors.ReadOnly(*self.read_only)
+
     def _quota(self, label: str, limit: int, adding: int = 1, what: str = "") -> None:
         if self.limited and self.s.count(self.org, label) + adding > limit:
             raise LimitReached(f"This maintenance workspace can hold at most {limit:,} {what or label.lower() + 's'}.")
         _free_caps.check(self, label, adding)
 
     def _emit(self, type: str, payload: dict) -> None:
+        self._may_write(type, payload)
         if not self._checked:
             self.check_limits()
+        _gate.check(self, type, payload)
         self._memo.clear()
         # An Apply to built items (design_apply.py) tags every event it writes with its apply_id.
         tag = getattr(self, "_event_tag", None)
@@ -362,7 +428,7 @@ def summary(m: Maintenance) -> dict:
         "locations": sum(1 for x in m.s.nodes(m.org, "Location") if not x.get("retired")),
         "items": sum(1 for x in m.s.nodes(m.org, "Item") if not x.get("retired")),
         "open_work_orders": sum(1 for w in m.s.nodes(m.org, "WorkOrder") if w["status"] in OPEN_STATUSES)
-        if work_management_on() else 0,
+        if work_management_on(m) else 0,
         "low_stock": sum(1 for st in m.s.nodes(m.org, "Stock")
                          if st.get("reorder_point") is not None and st["quantity"] <= st["reorder_point"]),
         "critical_short": len(m.critical_spares_short()),
@@ -379,5 +445,9 @@ def summary(m: Maintenance) -> dict:
 #    carry them and are read as before
 # 6: a failure report's corrective actions keep who marked them done or dropped, and
 #    when (ended), from the events they already had
+# 7: a work package keeps the day its timing last changed (timing_changed) and when each task
+#    joined it (joined), from the events it already had: which passed visits are owed
+# 8: a work package keeps the windows (tolerance) and seasons it had before, and until when (windows),
+#    from the events it already had: whether a visit was on time goes by the window it had then
 
-PROJECTION_VERSION = 6
+PROJECTION_VERSION = 8

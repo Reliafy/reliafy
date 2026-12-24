@@ -16,6 +16,7 @@ from __future__ import annotations
 from datetime import datetime
 from urllib.parse import quote, urlencode
 
+from backend.maintenance.core.helpers import _flat_events
 from backend.maintenance.core.terms import OPEN_REPORT_STATUSES
 
 #: How many of the workspace's newest events are read, and how many things come back.
@@ -31,7 +32,7 @@ def recent_work(m, actor: str, limit: int = LIMIT, scan: int = SCAN) -> list[dic
     (kind "package") and task (kind "task") ``actor`` changed among the newest
     ``scan`` events."""
     latest: dict[str, str] = {}
-    for e in m.s.events(m.org, scan):  # newest first
+    for e in _flat_events(m.s.events(m.org, scan)):  # newest first
         if e.get("actor") != actor or not str(e.get("type") or "").startswith(_KINDS):
             continue
         payload = e.get("payload") or {}
@@ -63,7 +64,7 @@ def recent_assets(m, actor: str, limit: int = LIMIT, scan: int = SCAN) -> list[d
     failure report (kind "failure_report") they changed, newest change first."""
     out: dict[str, dict] = {}
     traced: set[str] = set()
-    for e in m.s.events(m.org, scan):  # newest first
+    for e in _flat_events(m.s.events(m.org, scan)):  # newest first
         if e.get("actor") != actor or not str(e.get("type") or "").startswith(_ASSET_KINDS):
             continue
         payload = e.get("payload") or {}

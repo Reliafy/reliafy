@@ -14,14 +14,17 @@ import os
 import sys
 import threading
 
-from backend import config
+from backend import config, read_only
 from backend.db import get_db, is_simulated
 from backend.maintenance import captures as captures_mod
 from backend.maintenance import documents as documents_mod
 from backend.maintenance import photos as photos_mod
-from backend.maintenance.access import allowed, tree_allowed
+from backend.maintenance import webhook_runner
+from backend.maintenance.access import access_of
+from backend.maintenance.people import People
 from backend.maintenance.service import PROJECTORS, Maintenance, NotFound
 from backend.maintenance.store import GraphStore, MongoEventLog, new_id
+from backend.maintenance.work_requests import Requests, reporter_may
 
 # The stores, made when first asked for (tests put their own in their place).
 _store: GraphStore | None = None
@@ -76,6 +79,10 @@ def captures_for(m: Maintenance) -> captures_mod.Captures:
     return captures_mod.Captures(m, get_capture_store(), get_photo_store(), get_db())
 
 
+def requests_for(m: Maintenance) -> Requests:
+    return Requests(m, captures_for(m))
+
+
 def retention_run(db, store) -> dict:
     """For the daily run (backend/maintenance/daily.py): field reports past
     their keep-until day have their content deleted (captures.py)."""
@@ -120,11 +127,9 @@ def remove_function(m: Maintenance, function_id: str, cascade: bool = False, dry
     if cascade or dry_run:
         return m.remove_function(function_id, cascade=cascade, dry_run=dry_run)
     out = m.remove_function(function_id)
-    store = None
     for document_id in out["documents_removed"]:
         if m.document(document_id).get("stored"):
-            store = store or get_document_store()
-            store.delete(document_id)
+            m.afterwards(lambda on, stored=document_id: get_document_store().delete(stored))
     return out
 
 
@@ -232,7 +237,7 @@ def get_store() -> GraphStore:
     package = sys.modules[__name__]
     with _store_lock:
         if package._store is None:
-            package._store = _make_store()
+            package._store = webhook_runner.attach(_make_store())
         store = package._store
     store.sync()
     return store
@@ -251,19 +256,74 @@ def link_payload(request_or_base, m: Maintenance, target: dict, caption: str = "
             "max_photos": photos_mod.MAX_PER_LINK}
 
 
-def maintenance_or_none(ctx, tree: bool = False) -> Maintenance | None:
+def maintenance_or_none(ctx, tree: bool = False, write: bool = False,
+                        keep_reports: bool = False) -> Maintenance | None:
     """The caller's Maintenance in their active workspace, or None where they may
     not use it (the routes answer 404 then). ``tree``: a route of the asset tree or
     its failure reports, open to every signed-in account (access.tree_allowed); one
-    who isn't :func:`allowed` gets a Maintenance with ``cmms`` off and, on the Free
-    plan in their own workspace, the Free caps (core/free_caps.py)."""
-    if allowed(ctx.user):
-        return Maintenance(get_store(), ctx.write_owner, ctx.uid, time_zone=ctx.time_zone)
-    if not (tree and tree_allowed(ctx.user)):
+    who hasn't the rest gets a Maintenance with ``cmms`` off and, on the Free
+    plan in their own workspace, the Free caps (core/free_caps.py). One who may only
+    read (access.py) gets one that refuses every change. ``write``: for a change; an
+    account whose Pro ended reads all of its workspace, and changes the tree and its
+    failure reports as a Free one. ``keep_reports``: to keep or delete a field report and
+    nothing else, which that account may do too."""
+    a = access_of(ctx)
+    if a.all and not (tree and write and a.edit_tree and not a.edit):
+        return workspace_of(ctx.write_owner, ctx.user, ctx.time_zone, a, keep_reports)
+    if not (tree and a.tree):
         return None
     m = Maintenance(get_store(), ctx.write_owner, ctx.uid, time_zone=ctx.time_zone)
     m.cmms = False
     m.free_caps = free_caps_of(ctx)
+    return m
+
+
+def to_report_in(ctx) -> Maintenance | None:
+    """The caller's Maintenance to report a problem with, or None where they may not open it. Somebody who may
+    only view the workspace, by their plan or by their account's role, gets one that writes a request of their
+    own and its photos, and refuses everything else (work_requests.reporter_may)."""
+    m = maintenance_or_none(ctx)
+    if m is None:
+        return None
+    if ctx.user.get("org_role") == "read_only":
+        m.read_only = m.read_only or (read_only.READ_ONLY_MESSAGE, "read_only")
+    if m.read_only and access_of(ctx).report:
+        m.may_still = reporter_may
+    return m
+
+
+def workspace_of(org: str, user: dict, time_zone: str | None, a, keep_reports: bool = False,
+                 actor: str | None = None) -> Maintenance:
+    """A workspace's Maintenance for someone who may open it (``a``: access.access_of), refusing
+    their changes when they may only read it. ``keep_reports``: as in :func:`maintenance_or_none`.
+    ``actor``: who its changes are by, when that's not ``user``."""
+    m = Maintenance(get_store(), org, actor or user["uid"], time_zone=time_zone)
+    m.people = People(get_db(), org, user)
+    m.read_only = a.read_only(keep_reports)
+    return m
+
+
+def opened(user: dict, org: str, actor: str, time_zone: str | None) -> Maintenance | None:
+    """The workspace of the owner id ``org`` for this person, or None where they may not open all of
+    its Maintenance."""
+    a = access_of(user, org)
+    return workspace_of(org, user, time_zone, a, actor=actor) if a.all else None
+
+
+def own_maintenance(user: dict, write: bool = False, keep_reports: bool = False) -> Maintenance | None:
+    """A person's own workspace, for what acts for them outside the app's routes (an agent, an API
+    token): None where they may not open it. Where they may only read it, it refuses every change;
+    ``write`` refuses at once (ReadOnly), before any of the request is read. ``keep_reports``: as in
+    :func:`maintenance_or_none`."""
+    from backend.services import time_zones
+
+    a = access_of(user)
+    if not a.all:
+        return None
+    m = workspace_of(user["uid"], user, time_zones.of_owner(get_db(), user["uid"]), a,
+                     keep_reports)
+    if write:
+        m._may_write()
     return m
 
 

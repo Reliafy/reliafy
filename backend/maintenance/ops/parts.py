@@ -26,8 +26,7 @@ class PartOps:
         of equipment), by part number. item_class_id: what kind of thing it is (the
         items made from it take it); manufacturer_id: its maker in the register."""
         number = _text(part_number, "part number", required=True)[:120]
-        if any(pt["part_number"].lower() == number.lower() for pt in self.s.nodes(self.org, "Part")):
-            raise Invalid(f"Part number {number} is already in the catalogue.")
+        self._check_part_number(number)
         cid = self._live_class(item_class_id)["id"] if item_class_id else None
         maker = self._maker(manufacturer_id) if manufacturer_id else None
         pid = new_id()
@@ -41,6 +40,10 @@ class PartOps:
         if maker:
             self._emit("manufacturer.linked", {"target_id": pid, "manufacturer_id": maker["id"]})
         return self.part(pid)
+
+    def _check_part_number(self, number: str) -> None:
+        if any(pt["part_number"].lower() == number.lower() for pt in self.s.nodes(self.org, "Part")):
+            raise Invalid(f"Part number {number} is already in the catalogue.")
 
     def update_part(self, part_id: str, **changes) -> dict:
         self._get(part_id, "Part")
@@ -102,6 +105,10 @@ class PartOps:
             where = ", ".join(f"{st['quantity']:g} at {at[0]['name'] if at else 'a location'}" for st, at in held[:3])
             why.append(f"{pt['part_number']} is in stock ({where}): issue or write it off first (maintenance parts.stock "
                        " with a negative quantity).")
+        coming = self.part_orders("open", part_id=part_id)
+        if coming:
+            why.append(f"{sum(o['to_come'] for o in coming):g} are on order: receive them, or cancel what isn't coming, "
+                       "first.")
         listed = self._listings_of(part_id)
         if listed:
             names = ", ".join(self.s.out(self.org, x["id"], "LISTED_AT")[0]["name"] for x in listed[:3])
@@ -246,6 +253,7 @@ class PartOps:
             loc = self.s.out(self.org, st["id"], "AT")[0]
             locs.append({"location": {"id": loc["id"], "name": loc["name"]}, "quantity": st["quantity"],
                          "reorder_point": st.get("reorder_point"), "counted": st.get("counted"),
+                         "keep_up_to": st.get("keep_up_to"), "shelf": st.get("shelf") or "",
                          "low": st.get("reorder_point") is not None and st["quantity"] <= st["reorder_point"]})
         return sorted(locs, key=lambda x: x["location"]["name"].lower())
 
@@ -259,7 +267,7 @@ class PartOps:
         today = date.fromisoformat(self.today())
         year_ago = (today - timedelta(days=365)).isoformat()
         used = sum(-mv["delta"] for st in stocks for mv in st.get("moves") or []
-                   if mv["delta"] < 0 and mv["on"] >= year_ago)
+                   if mv["delta"] < 0 and mv["on"] >= year_ago and not (mv.get("moved") or mv.get("undone")))
         on_hand = sum(st["quantity"] for st in stocks)
         monthly = used / 12 if used else 0
         by = pt.get("superseded_by") and self.s.node(self.org, pt["superseded_by"])
@@ -279,6 +287,9 @@ class PartOps:
         return {
             "id": part_id, **{k: pt.get(k) for k in ("part_number", "name", "manufacturer", "unit", "unit_cost", "notes")},
             **{k: pt.get(k) for k in PART_STOCKING}, "retired": bool(pt.get("retired")),
+            # Kept from the system it was imported from: its id there, the cost's currency, marked critical there.
+            "external_id": pt.get("external_id", ""), "currency": pt.get("currency", ""),
+            "critical": bool(pt.get("critical")),
             "superseded_by": by and {"id": by["id"], "part_number": by["part_number"], "name": by["name"]},
             "interchangeable": [{"id": a["id"], "part_number": a["part_number"], "name": a["name"]} for a in alike],
             "stock": locs, "on_hand": on_hand, **self._count_age(locs),
@@ -527,7 +538,7 @@ class PartOps:
                 continue
             if mp.get("source") == "automated":
                 latest = self.s.series.latest(self.org, mp["id"])
-                current = latest and {"value": latest["value"], "on": time_zones.day_of(
+                current = latest and {"value": self._fed_life(mp, latest), "on": time_zones.day_of(
                     datetime.fromisoformat(latest["t"]), self.tz)}
             else:
                 readings = _manual_readings(self.s, self.org, mp["id"])

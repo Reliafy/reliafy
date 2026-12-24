@@ -4,6 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { TABLE_PANES, TASK_DISCARD } from "../../tablePane.js";
 import { getRcmOptions } from "../../api.js";
 import { useAskText, useConfirm } from "../../components/ConfirmProvider.jsx";
+import { useTaskChange } from "../../components/TaskChange.jsx";
 import useTreeRcm from "../../components/useTreeRcm.js";
 import { loadPrefs, savePrefs } from "../../rcmWorksheet.js";
 import { loadPrefs as loadFmeaPrefs, savePrefs as saveFmeaPrefs } from "../../fmeaWorksheet.js";
@@ -20,6 +21,7 @@ export function useTableState(scope) {
   // The RCM tab: the RCM read into the tree, and what's being worked on.
   const askText = useAskText();
   const confirm = useConfirm();
+  const taskChange = useTaskChange();
   const deleteTree = useDeleteTree();
   const deleteRcm = useDeleteRcm();
   // Leaving the Explorer (the menu, a link to another page, closing the tab) with the pane's changes
@@ -149,7 +151,7 @@ export function useTableState(scope) {
   const announce = useCallback((text) => setSpoken((was) => (was === text ? `${text}\u00a0` : text)), []);
   scope.announce = announce;
   Object.assign(scope, {
-    confirm, leaveTask, deleteTree, deleteRcm, loadRcm, ops, rcm, rcmError, setSheetFor, sheetFor, sheetDirty, rcmFocus, setRcmFocus, focusBy, setFocusBy,
+    confirm, taskChange, leaveTask, deleteTree, deleteRcm, loadRcm, ops, rcm, rcmError, setSheetFor, sheetFor, sheetDirty, rcmFocus, setRcmFocus, focusBy, setFocusBy,
     notesAt, setNotesAt, panel, setPanel, missionJump, setMissionJump, missionAddRule, setMissionAddRule, editing, setEditing, deciding, setDeciding,
     expanded, setExpanded, addStart, setAddStart, linking, setLinking, addingFn, setAddingFn, options, rprefs, setRprefs, message, setMessage, fprefs, setFprefs, fopts,
     fsort, setFsort, setTsort, tsort, excel, setExcel, assigning, setAssigning, picked, setPicked, setTfilters, tfilters, setTpicked, tpicked,

@@ -8,6 +8,7 @@ import { TextArea } from "./ui/Controls.jsx";
 import ClampLines from "./ui/ClampLines.jsx";
 import "./OperatingContextCard.css";
 import Loading from "./ui/Loading.jsx";
+import { useViewOnly } from "./MaintenanceDoor.jsx";
 
 // A position's operating context on the Explorer's Summary tab: how it's used
 // (the load, the environment, the hours it runs), kept apart from the short
@@ -19,6 +20,7 @@ import Loading from "./ui/Loading.jsx";
 // `state` is the Summary tab's position fetch ({ data, error }); `onSaved`
 // hears the text saved (so the panel's copy of the position keeps it).
 export default function OperatingContextCard({ positionId, state, onSaved }) {
+  const viewOnly = useViewOnly({ tree: true });
   const loaded = state.data ? state.data.operating_context || "" : null;
   // The text as saved here, until the next fetch brings it back.
   const [saved, setSaved] = useState(null);
@@ -107,7 +109,7 @@ export default function OperatingContextCard({ positionId, state, onSaved }) {
     body = (
       <>
         <p className="text-muted sm m-0">{CONTEXT_PROMPT}</p>
-        <AddRow ref={startBtn} onClick={start}>Add the operating context</AddRow>
+        <AddRow ref={startBtn} onClick={start} disabled={!!viewOnly}>Add the operating context</AddRow>
       </>
     );
   } else {
@@ -117,7 +119,7 @@ export default function OperatingContextCard({ positionId, state, onSaved }) {
   return (
     <Section id="operating-context" title="Operating context" className="td-ctx"
              aside={note && <span className="field-saved td-ctx-note" role="status">{note}</span>}
-             action={text && !editing ? { label: "Edit", ariaLabel: "Edit the operating context", onClick: start, ref: startBtn } : null}>
+             action={text && !editing && !viewOnly ? { label: "Edit", ariaLabel: "Edit the operating context", onClick: start, ref: startBtn } : null}>
       {body}
     </Section>
   );

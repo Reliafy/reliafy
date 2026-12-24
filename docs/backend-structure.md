@@ -20,6 +20,8 @@ read it before adding a module or a helper.
 | `backend/maintenance/service.py` | Puts the domain together: builds `Maintenance` from the mixins and re-exports every shared name. |
 | `backend/maintenance/ops/` | The methods of `Maintenance`, one mixin per area (`PositionOps`, `WorkOrderOps`...). |
 | `backend/maintenance/core/` | What the mixins and projectors share: words, errors, limits, helpers. A limit tests replace is read as `_limits.NAME` where it's used, and replaced on `core/limits.py`. |
+| `backend/maintenance/approvals/` | A team's approval rules and requests: its kinds of change, rules, projectors and methods in one package. A part that adds a kind registers it with `add_kind` and `on_approved`. `gate.py` is what every change goes through before it's written (`gate_ops.py`: its methods on `Maintenance`; `gather.py`: one save that's several requests; `files.py`: an import's file kept while it waits). A new route is on a router of `WriteRoute`s and a new action in its table, so both go through it; what's left to do is class them in `write_classes.py`. |
+| `backend/maintenance/imports/` | Another system's sheets (`importer.py` reads the file): `kinds.py` says what each kind of sheet holds, one module puts each kind through (`history.py`, `orders.py`, `parts.py`, `plan.py`), and `feed.py` is the history sent by a script. |
 | `backend/maintenance/projectors/` | One module per area, and `registry.py` with `PROJECTORS` (event type → function). |
 | `backend/mcp/` | The core MCP tools: the server (`server.py`, `http.py`), sign-in and plans (`auth.py`, `plans.py`), what actions share (`context.py`), the action registry (`registry.py`, `schemas.py`), and `tools.py` with `_A`, the one table of every action. |
 | `backend/mcp/actions/` | The actions, one module per family (`fitting.py`, `fleets.py`, `rbd_build.py`...). |
@@ -88,8 +90,13 @@ that replace that name stay as they are.
 | `backend/services/renewal_counts.py` | How many times a part fails in a window from now, replaced each time (`count_pmf`), and a fleet's total (`together`): the exact count a stock level reads off. |
 | `backend/services/time_zones.py` | A workspace's time zone and its "today". |
 | `backend/services/excel.py` | Reading uploaded workbooks and CSV files as plain tables. A text cell in a file and back, the same as it was entered: `download_cell` (writing a CSV), `text_cells` (an openpyxl sheet), `entered_cell` (importing either). |
+| `backend/services/table_files.py` | Writing large tables a row at a time: `XlsxWriter`, `write_csv`. |
+| `backend/services/outbound.py` | Sending to an address someone typed in: `check`, `post`, and what counts as a public host (`public_ip`). |
 | `backend/services/table_workbook.py` | Several tables the page already has, written as one Excel workbook. |
 | `backend/services/text_tables.py` | A text table's first steps: `as_text` (bytes to text), `delimiter_of`. |
+| `backend/maintenance/access.py` | Who may use Maintenance: `access_of(ctx)` (or a person and a workspace), and `active(db, org)` for work nobody asked for, as the daily run's. Every way in asks it. |
+| `backend/maintenance/workspace_settings.py` | What a workspace chooses for all of Maintenance (work orders on or off). Ask `work_management_on(m)`, never without the workspace where there is one. |
+| `backend/maintenance/people.py` | The people a workspace can name (`m.people`): a team's members, `person(name, uid)` for the way every record names one, and usual hourly rates. A rate is kept outside the log and given only to whoever runs the workspace (`runs`): a read that shows one asks here. |
 | `backend/maintenance/core/` | Maintenance's own shared words, errors, limits and date and cost helpers. |
 
 ### Separate on purpose

@@ -4,7 +4,8 @@ from __future__ import annotations
 
 from collections import Counter
 
-from backend.maintenance.core.dates_costs import add_interval, warranty_view
+from backend.maintenance import close_preset, plan_dates
+from backend.maintenance.core.dates_costs import warranty_view
 from backend.maintenance.core.errors import Invalid, NotFound, work_management_on
 from backend.maintenance.core.helpers import _PRODUCT_MARKS, _add_status, _blank_status, _product_marks, _walk_down
 from backend.maintenance.core.measurements import _is_calendar, _manual_readings, _on_event_only
@@ -213,7 +214,7 @@ class ReadingOps:
         designs = self._design_ids()
         work_orders = s.nodes(org, "WorkOrder")
         # Work orders off: those left open from before are hidden (no open work on the tree).
-        open_wos = {w["id"]: w for w in work_orders if w["status"] in OPEN_STATUSES} if work_management_on() else {}
+        open_wos = {w["id"]: w for w in work_orders if w["status"] in OPEN_STATUSES} if work_management_on(self) else {}
         raised_for: dict[str, list] = {}  # task -> its open work orders
         for src, dst in s.pairs(org, "FOR"):
             if src in open_wos:
@@ -222,6 +223,9 @@ class ReadingOps:
             """Whether a fitting can move this task's schedule (restart.py's ``restarted``, from the
             bulk read): an item fitted above it since it was made (restart), or its last done a
             fitting at its own position (keep counts from its last real doing)."""
+            if t.get("restart") or t.get("visit_changes") or t.get("counts_from") == "plan":
+                return True  # restarted by a job or by hand (restart_links.py), a visit skipped or put off
+                # (visit_moves.py), or on the plan's dates (plan_dates.py)
             subject = on.get(t["id"])
             done = t.get("last_done")
             if done and ((t.get("done_before_fit") or {}).get("fit_on") == done or done in fit_days.get(subject, ())):
@@ -258,11 +262,13 @@ class ReadingOps:
                 if not due and not _on_event_only(t):
                     # Can't be put on a date yet: by use with no counter (or no readings) to count from.
                     on_node(subject)["unscheduled"] += 1
+            if packaged and not (out_of_service(subject) or subject in designs):
+                due, overdue, _ = self._with_left_off(t, packaged, due, overdue)
             if due:
                 st = on_node(subject)
                 st["next_due"] = min(st["next_due"] or due, due)
                 # Work management off: a plan has no to-do, so nothing on the tree is overdue.
-                st["overdue"] += overdue and work_management_on()
+                st["overdue"] += overdue and work_management_on(self)
         for w in open_wos.values():
             if on.get(w["id"]) and (wanted is None or on[w["id"]] in wanted):
                 on_node(on[w["id"]])["open_work"] += 1
@@ -414,18 +420,18 @@ class ReadingOps:
                     and not (subject_label == "Item" and task.get("while_stored") == "pause"):
                 due = self.seasonal_due(task, interval, unit)
             elif _is_calendar(unit) and not (subject_label == "Item" and task.get("while_stored") == "pause"):
-                due = _first_due(task) or add_interval(task.get("last_done") or task["start"], interval, unit)
+                due = _first_due(task) or plan_dates.interval_due(task, interval, unit)
             else:
                 due = self._due_by(task, interval, unit)["next_due"]
             if due:
-                dues.append(due)
-        return min(dues) if dues else None
+                dues.append((due, unit))
+        return self.tree_due(task, dues)
 
     def _latest_value(self, mp: dict) -> float | None:
         """A measurement point's latest reading (None: no readings yet)."""
         if mp.get("source") == "automated":
             latest = self.s.series.latest(self.org, mp["id"])
-            return latest and latest["value"]
+            return latest and self._fed_life(mp, latest)
         readings = _manual_readings(self.s, self.org, mp["id"])
         return readings[-1]["value"] if readings else None
 
@@ -669,11 +675,11 @@ class ReadingOps:
         modes = self._modes_on(id)
         tasks = [self._task_view(t) for t in self._tasks_on(id)]
         wos = [w for w in self.s.inn(self.org, id, "ON") if w["label"] == "WorkOrder"
-               and (work_management_on() or w["status"] == "closed")]  # off: the record of work done only
+               and (work_management_on(self) or w["status"] == "closed")]  # off: the record of work done only
         wos.sort(key=lambda w: w["number"], reverse=True)
         kids = sorted(self.s.inn(self.org, id, "PART_OF"), key=lambda c: c["name"].lower())
         return {
-            "id": p["id"], "name": p["name"], "tag": p.get("tag", ""),
+            "id": p["id"], "name": p["name"], "tag": p.get("tag", ""), "external_id": p.get("external_id", ""),
             "position_class": p.get("position_class", ""), "description": p.get("description", ""),
             # The class it groups under (position_class above is the free text as written):
             # the design position it implements when built from a product, else that text.
@@ -803,7 +809,7 @@ class ReadingOps:
             warranty = kind == "Item" and self._item_warranty(subject, w["opened"])
         out = {k: w.get(k) for k in ("id", "number", "title", "type", "status", "opened", "due", "closed",
                                      "assignee", "planned_for")} | {
-            "trade": w.get("trade", ""),
+            "trade": w.get("trade", ""), "external_id": w.get("external_id", ""),
             "subject": self._subject_brief(subject),
             "under_warranty": bool(warranty),
             "position": position and {"id": position["id"], "name": position["name"]} or None,
@@ -822,10 +828,14 @@ class ReadingOps:
             out["lines_answered"] = sum(1 for c in task_lines if self._line_state(c) != "todo")
             out["lines_total"] = len(w.get("lines") or [])
             if w["status"] in OPEN_STATUSES:
-                out |= self._lateness(raised[0], w["visit_on"], self._tolerance_days(raised[0]), self.today())
+                out |= self.visit_lateness(raised[0], w, self._tolerance_days(raised[0]), self.today())
+        if w.get("visit"):
+            out["visit"] = self.wo_visit(w)  # put off, skipped or moved, with its original date
+        out["is_visit"] = self.is_visit(w)  # its due date goes later by Defer: visit_moves.py
         # Open with its due date passed (the same rule as its task's row, and every count).
         out["overdue"] = self._wo_overdue(w)
-        return out
+        out |= self._who_and_priority(w)
+        return out | self.waits_on(w)  # the open jobs it waits for (job_links.py)
 
     _MAX_INSIDE = 60
 
@@ -863,9 +873,17 @@ class ReadingOps:
     def _package_wo_view(self, w: dict) -> dict:
         """A work package's work order's lines, as the page groups them: each task's line
         (its checklist index and whether it's ticked), its steps' indices, where it is,
-        the package or layer it came from, and its instructions, counter and trade."""
+        the package or layer it came from, its instructions, counter and trade, and (while it's
+        open) the failure modes at its position, for a problem found there to name."""
         checklist = w.get("checklist") or []
         lines = []
+        modes: dict[str, list] = {}
+
+        def modes_at(pid: str) -> list[dict]:
+            if pid not in modes:
+                modes[pid] = [{"id": m["id"], "text": m["text"]}
+                              for m in sorted(self._modes_on(pid), key=lambda m: m["text"].lower())]
+            return modes[pid]
         for record in w.get("lines") or []:
             tid = record["task_id"]
             index = next((i for i, c in enumerate(checklist) if c.get("task_id") == tid and not c.get("step")), None)
@@ -877,6 +895,8 @@ class ReadingOps:
             lines.append({**record, "index": index, "done": bool(entry.get("done")), "state": state,
                           **({"reason": mark.get("reason")} if state == "not_done" else {}),
                           **({"finding": mark.get("finding")} if state == "problem" else {}),
+                          **({"failure_modes": modes_at(record["position_id"])}
+                             if record.get("position_id") and w["status"] in OPEN_STATUSES else {}),
                           "steps": [i for i, c in enumerate(checklist) if c.get("task_id") == tid and c.get("step")],
                           "subject": self._subject_brief(where),
                           "package": pkg and {"id": pkg["id"], "name": pkg["name"]}})
@@ -886,11 +906,11 @@ class ReadingOps:
             if subject and subject["kind"] == "position" and subject not in positions:
                 positions.append(subject)
         released = [{**r, "name": (self.s.node(self.org, r["task_id"]) or {}).get("name")} for r in w.get("released") or []]
-        return {"lines": lines, "line_positions": positions, "released": released,
+        return {"lines": lines, "line_positions": positions, "released": released, "taken_off": w.get("taken_off") or [],
                 "visit_number": w.get("visit_number"), "covers_to": w.get("covers_to")}
 
     def work_orders(self, status: str | None = None, location_id: str | None = None,
-                    q: str | None = None) -> list[dict]:
+                    q: str | None = None, person: str | None = None, priority: str | None = None) -> list[dict]:
         """Work orders, newest first. status 'open' means every not-yet-done status, and
         lists them by due date instead, the most overdue first (those with no due date
         last; the lower number first on a tie): each carries overdue. status 'done':
@@ -899,7 +919,9 @@ class ReadingOps:
         location_id: only the work in that area (at that location or a location inside
         it): on positions there, on items there now (fitted or placed), and on the
         location itself or one inside it.
-        q: only those whose number, title, notes or what they're on contain it (any case)."""
+        q: only those whose number, title, notes or what they're on contain it (any case).
+        person, priority: one person's (a member's id, "me", "nobody" or "name:<as typed>"), of one
+        priority ("none": those with none)."""
         def keep(w):
             if not status:
                 return True
@@ -908,13 +930,14 @@ class ReadingOps:
             if status == "done":
                 return w["status"] in DONE_STATUSES
             return w["status"] == status
-        wos = [w for w in self.s.nodes(self.org, "WorkOrder") if keep(w)]
+        wos = self._narrowed([w for w in self.s.nodes(self.org, "WorkOrder") if keep(w)], person, priority)
         needle = (q or "").strip().lower()
         if needle:
             def found(w):
                 subject = self.s.out(self.org, w["id"], "ON")
                 text = " ".join(str(x) for x in (
                     w["number"], w.get("title"), w.get("notes"), w.get("close_notes"), w.get("cancel_reason"),
+                    w.get("external_id"),
                     subject and subject[0].get("name"), subject and subject[0].get("tag")) if x)
                 return needle in text.lower() or needle.lstrip("#") == str(w["number"])
             wos = [w for w in wos if found(w)]
@@ -930,7 +953,9 @@ class ReadingOps:
         if status == "open":
             wos = sorted(wos, key=lambda w: (w.get("due") or "9999-12-31", w["number"]))
         else:
-            wos = sorted(wos, key=lambda w: w["number"], reverse=True)
+            # Those brought in from another system (imports/orders.py) after the app's own, by when they closed.
+            wos = sorted(wos, key=lambda w: (not w.get("imported"), w["closed"] if w.get("imported") else "", w["number"]),
+                         reverse=True)
         out = [self._wo_brief(w) for w in wos]
         if status == "done":
             for row in out:
@@ -961,6 +986,7 @@ class ReadingOps:
             at = touched and self.s.out(self.org, touched[0]["id"], "AT")
             actions.append({
                 "id": a["id"], "kind": a["kind"], "finding": a.get("finding"), "notes": a.get("notes", ""),
+                "cause": a.get("cause"),
                 # Where it was recorded, when that's not the work order's own position (the seal in the pump).
                 "position": {"id": at[0]["id"], "name": at[0]["name"]} if at and at[0]["id"] != position_id else None,
                 "failure_mode": {"id": fm[0]["id"], "text": fm[0]["text"]} if fm else None,
@@ -979,8 +1005,7 @@ class ReadingOps:
             **self._wo_brief(w), "notes": w.get("notes", ""), "note_history": w.get("note_history") or [],
             "close_notes": w.get("close_notes", ""), "cancel_reason": w.get("cancel_reason", ""),
             "actions": actions,
-            # Its kind (on_condition, fixed_interval, failure_finding...): what closing it
-            # most likely records (a check finds; a fixed-interval task replaces).
+            # Its kind (on_condition, fixed_interval, failure_finding...).
             "task": {"id": task[0]["id"], "name": task[0]["name"], "outcome": task[0].get("outcome")} if task else None,
             "fitted": position["fitted"] if position else None,
             "failure_modes": position["failure_modes"] if position else [],
@@ -991,6 +1016,7 @@ class ReadingOps:
             "assignee": w.get("assignee", ""), "planned_for": w.get("planned_for"),
             "instructions": w.get("instructions", ""), "checklist": w.get("checklist") or [],
             "status_history": w.get("status_history") or [],
+            "plan_changes": w.get("plan_changes") or [],  # what changes to the plan did to it (plan_jobs.py)
             # The item fitted when it was raised (an item's: the item), if under warranty
             # then: a claim may cover it.
             "warranty": warranty,
@@ -1005,7 +1031,12 @@ class ReadingOps:
             "readings_taken": self._wo_readings_taken(id),
             "readings_by_task": self._readings_by_task(points_asked),
             **self._wo_costs(id),
+            # Permits, isolation, tools, parts, people and why, as copied when it was raised (job_needs.py).
+            "needs": self._job_needs(w, task),
         }
+        if w["status"] in OPEN_STATUSES:
+            # Done today, its tasks required by law whose next date is more than an interval on (plan_dates.py).
+            out["next_by_plan"] = self.after_closing(id)["later"]
         if subject["label"] == "Item":
             out["item"] = {**self._item_brief(subject), **self.whereabouts(subject["id"])}
         # The positions inside its own (the seal inside the pump): an action may record a
@@ -1025,4 +1056,13 @@ class ReadingOps:
             out["task"] = None
             out["tasks"] = [{"id": t["id"], "name": t["name"], "outcome": t.get("outcome")} for t in task]
             out["can_replace"] = bool(position_id or out["line_positions"])
-        return out
+        # What it restarted and did as well (restart_links.py); findings that still need a repair job, with
+        # the one raised, and what this one was raised from (follow_ups.py).
+        # What closing it most likely records (close_preset.py), and when its asset was stopped (stops.py).
+        out |= self._work_order_stops(out, position_id)
+        out["related"] = self.related_jobs(w)  # the jobs linked with it, and the one it's a copy of (job_links.py)
+        # The requests it answers (work_requests.py), where there are any.
+        out |= self._requests_view(id)
+        # Once it's closed: what may be said of what failed, and what has been since (failure_said.py).
+        out |= self.what_failed(w)
+        return out | self._wo_restarts(w) | self._follow_up_view(out) | close_preset.with_preset(self, out, task)

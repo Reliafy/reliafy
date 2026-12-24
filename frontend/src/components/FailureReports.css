@@ -163,6 +163,7 @@ button.fr-stand:focus-visible { outline-offset: -2px; }
 .fr-whys-read { margin: 0; padding-left: 1.4em; text-align: left; font-weight: 400; }
 .fr-pre { white-space: pre-wrap; overflow-wrap: anywhere; margin: 0 0 var(--space-2); }
 .fr-repeat { margin: 0 0 var(--space-2); font-size: var(--fs-13); line-height: var(--lh-13); }
+.fr-still-open { margin: var(--space-1) 0 0; padding-left: var(--space-5); font-size: var(--fs-13); line-height: var(--lh-13); }
 .fr-block { margin: 0; font-size: var(--fs-13); line-height: var(--lh-13); color: var(--danger-text); }
 /* The corrective actions: what's to be done across the card, whose and by when under it, its button at the end. */
 .fr-actions { list-style: none; margin: 0; padding: 0; }

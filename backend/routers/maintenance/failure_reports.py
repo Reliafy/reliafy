@@ -100,17 +100,19 @@ def update_failure_report(report_id: str, body: dict = Body(...), ctx: AccessCtx
                           m: Maintenance = Depends(tree_maintenance_write)) -> JSONResponse:
     """Change a report's own fields (title, description, occurred_on, found_by, consequence,
     failure_mode_id / failure_mode_text, item_id) while it's open."""
-    return _run(m.update_failure_report, report_id, by=_who(ctx, body),
-                **{k: v for k, v in body.items() if k != "by"})
+    changes = {k: v for k, v in body.items() if k != "by"}
+    return _run(lambda: m.update_failure_report(report_id, by=_who(ctx, body), **changes))
 
 
 @router.post("/failure-reports/{report_id}/status")
 def set_failure_report_status(report_id: str, body: dict = Body(...), ctx: AccessCtx = Depends(get_access),
                               m: Maintenance = Depends(tree_maintenance_write)) -> JSONResponse:
-    """Move it along: {status, note?, duplicate_of?, tested_with?}. closed needs a verification;
+    """Move it along: {status, note?, duplicate_of?, tested_with?, without_check?}. closed needs a verification that
+    worked, or without_check (why it's closed without one);
     rejected and no_fault_found need a note (the reason; the finding)."""
     return _run(m.set_failure_report_status, report_id, body.get("status"), body.get("note", ""),
-                body.get("duplicate_of"), body.get("tested_with", ""), by=_who(ctx, body))
+                body.get("duplicate_of"), body.get("tested_with", ""), by=_who(ctx, body),
+                without_check=body.get("without_check") or "")
 
 
 @router.put("/failure-reports/{report_id}/investigation")
@@ -136,8 +138,8 @@ def update_corrective_action(report_id: str, action_id: str, body: dict = Body(.
                              m: Maintenance = Depends(tree_maintenance_write)) -> JSONResponse:
     """Change one corrective action: what, owner, due, status (open / done / dropped), done_on,
     work_order_id, work_order_ref."""
-    return _run(m.update_corrective_action, report_id, action_id, by=_who(ctx, body),
-                **{k: v for k, v in body.items() if k != "by"})
+    changes = {k: v for k, v in body.items() if k != "by"}
+    return _run(lambda: m.update_corrective_action(report_id, action_id, by=_who(ctx, body), **changes))
 
 
 @router.post("/failure-reports/{report_id}/actions/{action_id}/work-order", dependencies=WORK_ORDERS)
