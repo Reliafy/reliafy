@@ -45,10 +45,12 @@ def task_measurement(task_id: str, position_id: str | None = None,
 
 
 @router.get("/positions/{position_id}/counter-need")
-def counter_need(position_id: str, unit: str, m: Maintenance = Depends(maintenance)) -> JSONResponse:
+def counter_need(position_id: str, unit: str, task_id: str | None = None,
+                 m: Maintenance = Depends(maintenance)) -> JSONResponse:
     """Whether a task here every N ``unit`` would have nothing to count it, so no due date
-    (needs_counter: the unit): asked while its interval is being set."""
-    return _run(m.counter_need, position_id, unit)
+    (needs_counter: the unit): asked while its interval is being set. task_id: the task it's set on;
+    by_date when its second limit is by the calendar, which still dates it."""
+    return _run(m.counter_need, position_id, unit, task_id)
 
 
 @router.post("/import")

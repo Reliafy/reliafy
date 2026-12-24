@@ -136,8 +136,9 @@ class TaskUseOps:
                "last_done_reading_estimated": bool(task.get("last_done_reading_estimated")),
                "chosen": bool(task.get("point_id") or task.get("meter_id")),
                "measurement": None, "fits": True, "choices": [], "suggested_point_id": None,
-               # The unit nothing here, above or below counts: the task has no date until something does.
-               "needs_counter": None}
+               # The unit nothing here, above or below counts: until something does, the task has no date,
+               # or only its other limit's (by_date).
+               "needs_counter": None, "by_date": self._by_date_too(task)}
         if at is not None:
             out["position"] = self._subject_brief(at)
         if not unit or place is None or place["label"] == "Location":
@@ -172,15 +173,24 @@ class TaskUseOps:
                 raise Invalid("There's no position with that id in this workspace: pick one from the asset tree.")
         return self._measurement_view(task, at)
 
-    def counter_need(self, position_id: str, unit: str) -> dict:
-        """Whether an interval in ``unit`` here would get a due date: {position, unit, needs_counter},
+    @staticmethod
+    def _by_date_too(task: dict) -> bool:
+        """Whether one of a task's two limits is by the calendar, so it comes due with nothing counted."""
+        return any(every and unit and _is_calendar(unit) for every, unit in (
+            (task.get("interval"), task.get("unit")), (task.get("also_interval"), task.get("also_unit"))))
+
+    def counter_need(self, position_id: str, unit: str, task_id: str | None = None) -> dict:
+        """Whether an interval in ``unit`` here would get a due date: {position, unit, needs_counter, by_date},
         needs_counter the unit when it's one of use and nothing here, above or below counts it. Asked
-        while an interval is being set, before there is a task to read."""
+        while an interval is being set, before there is a task to read. task_id: the task it's being set
+        on, whose second limit stays: by_date when that one is by the calendar."""
         position = self._get(position_id, "Position")
         unit = _norm_unit(unit)
         counted = not unit or _is_calendar(unit) or position["id"] in self._design_ids() \
             or _counter_on(self.s, self.org, position["id"], unit) or self._measurement_choices(position, unit, None)
-        return {"position": self._subject_brief(position), "unit": unit, "needs_counter": None if counted else unit}
+        second = {k: v for k, v in (self._get(task_id, "Task") if task_id else {}).items() if k.startswith("also_")}
+        return {"position": self._subject_brief(position), "unit": unit, "needs_counter": None if counted else unit,
+                "by_date": self._by_date_too(second)}
 
     def _reading_then(self, task: dict, day: str) -> tuple[float | None, bool]:
         """The reading a task by use (as ``task`` says: its point_id and unit) would

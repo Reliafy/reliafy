@@ -102,6 +102,12 @@ test("a task by use with nothing to count it: the words, and the button that add
   assert.equal(aCounter("engine starts"), "an engine starts counter");
   assert.deepEqual(counterOfferWords("hours", "Pump 1"), {
     why: "No hours counter on Pump 1, so it has no due date and won't come up by itself.", add: "Add an hours counter…" });
+  // A second limit by the calendar still brings it up, so it isn't said to have no due date.
+  assert.equal(counterOfferWords("hours", "Pump 1", { byDate: true }).why,
+    "No hours counter on Pump 1, so its hours aren't counted and it comes due by date only.");
+  assert.equal(counterOfferWords("hours", "Pump 1", { would: true }).why, "No hours counter on Pump 1, so this would have no due date.");
+  assert.equal(counterOfferWords("hours", "Pump 1", { byDate: true, would: true }).why,
+    "No hours counter on Pump 1, so its hours wouldn't be counted and this would come due by date only.");
   assert.match(counterOfferWords("km", "").why, /^No km counter on this position,/);
   // Asked only where a limit says its unit isn't counted, and nothing else dates the task.
   const limits = [{ next_due: null, note: "needs an hours counter on the position", needs_counter: "hours" }];

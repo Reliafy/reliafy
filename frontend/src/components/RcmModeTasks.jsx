@@ -756,8 +756,8 @@ function NewTaskCard({ r, d, ops, kind: fixed = null, kinds = null, start = {}, 
             : "Set when it's first due…"}
         </button>
       ))}
-      {/* Only a unit of use: with a limit by the calendar beside it, it has a date anyway. */}
-      {scheduled && use === "new" && !calcOpen && <CounterCheck positionId={here} unit={takesFirstDate(how) ? null : how.unit} />}
+      {/* Only a unit of use. With a limit by the calendar beside it, it's due by date all the same. */}
+      {scheduled && use === "new" && !calcOpen && <CounterCheck positionId={here} unit={how.type === "hours" ? how.unit : null} byDate={takesFirstDate(how)} />}
       {(hint || (use === "existing" && scheduled) || failed || (tried && why && !busy && why !== rcmHowProblem(how))) && (
         <div className="rim-r3">
           {hint && <p className="rw-fhelp text-muted xs">{hint}</p>}

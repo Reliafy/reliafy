@@ -53,9 +53,9 @@ XLSX = "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
 HEADER.insert(HEADER.index("Interval"), "How often")
 
 _OUTCOME = {o["id"]: o["label"] for o in rcm_decisions.OUTCOME_OPTIONS}
-_STATUS = {"supported": "Supported", "contradicted": "Contradicted", "inconclusive": "Inconclusive",
-           "stale": "Stale link", "partly": "Partly evidenced",
-           "shorter_than_evidence": "Shorter than its evidence", "longer_than_evidence": "Longer than its evidence"}
+_EVIDENCE = {"supported": "Supported", "contradicted": "Contradicted", "inconclusive": "Inconclusive",
+             "stale": "Stale link", "partly": "Partly evidenced",
+             "shorter_than_evidence": "Shorter than its evidence", "longer_than_evidence": "Longer than its evidence"}
 # Linked, not checked: what's linked says which ("Report linked", "Notes linked": a function's notes and rationale).
 _LINKED = {"report": "Report linked", "working": "Notes linked", "history": "History linked",
            "point": "Readings linked", "failure_report": "Failure report linked"}
@@ -184,7 +184,7 @@ def _rows(worksheet: dict) -> list[list]:
                 *_interval_cells(d, d.get("interval_unit")),
                 ((d.get("outcomes") or [{}])[0].get("on_found") if d.get("outcomes") else d.get("on_found")) or "",
                 _counts_cell(d),
-                (_LINKED.get(d.get("evidence_kind"), "Linked") if status == "linked" else _STATUS.get(status, status))
+                (_LINKED.get(d.get("evidence_kind"), "Linked") if status == "linked" else _EVIDENCE.get(status, status))
                 if status and status != "unevidenced" else "",
                 (m or {}).get("notes") or "",
                 # What's linked to the decision and what it shows, as the RCM tab's columns say them.
