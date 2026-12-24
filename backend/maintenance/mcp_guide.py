@@ -900,7 +900,8 @@ change, and nothing written. Tell the user, and if they want it, send it: approv
 [{do, args}], reason: why it's wanted, for whoever approves it). now true makes it at once and has it approved after, \
 only where the answer's now is true. waiting names a request already waiting for the same thing: one at a time.
 - A dry run (apply, plans.preview_draft, workspace.import_history) says needs_approval too: check there before a \
-big change. A rule that starts at a cost doesn't hold a change with no known cost.
+big change. A rule that starts at a cost doesn't hold a change with no known cost. A job's counts hours at private \
+rates; the figure given leaves them out, and cost_note says so. Don't work out or guess the rest.
 - Sent, it becomes a request. It keeps the steps it was sent with; the current plan carries on \
 until the last yes, and then the change is made.
 - Reading: maintenance list.approvals (status: waiting, approved, rejected, sent_back, withdrawn) and \

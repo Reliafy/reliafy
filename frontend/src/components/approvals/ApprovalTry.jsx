@@ -109,6 +109,7 @@ function TryResult({ result, trying }) {
           Covered by: {result.rules.map((r) => (r.this ? "this rule" : r.title)).join(" · ")}
         </p>
       )}
+      {result.cost_note && <p className="m-0 text-muted sm">{result.cost_note}</p>}
       {result.no_cost?.length > 0 && <Callout tone="warning" role={null} className="m-0">{noCostNote(result.no_cost)}</Callout>}
       {result.waits && <ApprovalSteps steps={result.steps} preview />}
       {result.waits && result.after && <p className="m-0 text-muted sm">It can be done now and approved after.</p>}

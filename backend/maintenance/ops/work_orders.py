@@ -351,12 +351,10 @@ class WorkOrderOps:
         # An approval rule may ask for somebody's yes before a job is closed (approvals/gate.py).
         parts = sum((used[0].get("unit_cost") or 0) * used[1] for *_, used, _ in plans if used)
         done = [f"{len(plans)} action{'s' if len(plans) != 1 else ''} recorded"] if plans else []
-        cost, private = self.cost_for_everyone(wo["id"])  # the request is everyone's to read (assigned.py)
-        unsaid = [f"Its cost leaves out {private} line{'s' if private != 1 else ''} of hours at a private rate"] if private else []
         return self.decide_one("close_job", {
-            "work_order_ids": [wo["id"]], "cost": cost + parts,
+            "work_order_ids": [wo["id"]], "cost": self.cost_for_everyone(wo["id"]) + parts, "private_labour": self.private_labour(wo["id"]),
             "job_type": wo.get("type"), "says": [", ".join([f"Close job #{wo['number']} “{wo['title']}”, done "
-                                                            f"{date_text(day, 'exact')}", *done]), *unsaid]}, change, wo["id"], write)
+                                                            f"{date_text(day, 'exact')}", *done])]}, change, wo["id"], write)
 
     def _record_close(self, wo: dict, day: str, position_id: str | None, plans: list, reading_plans: list,
                       found_failed: dict, released: dict, notes, as_done, restart_plan: dict,

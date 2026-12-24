@@ -26,7 +26,7 @@ DRY_RUNS = frozenset({"workspace.import_history"})
 
 def held_error(err: gate.Held) -> ToolError:
     said = "; ".join(err.answer["says"][:5])
-    failed = ToolError(" ".join(filter(None, [str(err), said and f"It is: {said}.", err.agent])))
+    failed = ToolError(" ".join(filter(None, [str(err), said and f"It is: {said}.", err.answer["cost_note"], err.agent])))
     failed.held = err.answer
     return failed
 

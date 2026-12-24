@@ -1716,6 +1716,10 @@ what an hour of somebody's costs (`backend/maintenance/assigned.py`,
   and where nobody is asking (an export's job, a webhook, the daily run), the line
   has no rate and `totals.private_rates` counts the lines left out. Reading a
   `Labour` node's rate anywhere else misses these lines: go through `with_rates`.
+  The one thing matched on them whoever asks is an approval rule that starts at a
+  cost (`approvals/facts.py`, `judged_cost`): it goes by the full cost, and that
+  figure is compared and dropped. A request's `facts` keep the cost without them,
+  and `cost_from`, the amounts its rules start at.
 
 ## Work order numbers
 

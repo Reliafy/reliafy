@@ -138,9 +138,9 @@ class People:
     def line_rates(self, lines: Iterable[dict]) -> dict[str, float]:
         """{a labour line's id: its private rate}, for whoever runs the workspace; nothing for anyone else. A line
         whose own rate wasn't written down (it came with a change made on a copy) has the person's usual one that day."""
-        lines = list(lines)
-        if not lines or not self.runs:
-            return {}
+        return self._rates_of_lines(list(lines)) if self.runs else {}
+
+    def _rates_of_lines(self, lines: list[dict]) -> dict[str, float]:
         found: dict[str, float | None] = {}
         for n in range(0, len(lines), 1000):
             ids = [x["id"] for x in lines[n:n + 1000]]
@@ -149,3 +149,18 @@ class People:
             if found.get(x["id"]) is None:
                 found[x["id"]] = self._on(self._rates_of(x.get("uid")), x["on"])
         return {k: v for k, v in found.items() if v is not None}
+
+
+def nobodys(owner: str, keeps: bool = True) -> People:
+    """A workspace's people with nobody asking: what a member costs can be kept and matched on, and is told to
+    nobody."""
+    from backend.db import get_db
+
+    return People(get_db(), owner, {}, keeps)
+
+
+def private_cost(owner: str, lines: list[dict]) -> float:
+    """What some hours at private rates cost, whoever is asking. Only for matching a team's approval rules on a
+    job's full cost (approvals/facts.judged_cost): never to be answered, shown, kept or logged."""
+    rates = nobodys(owner)._rates_of_lines(lines) if lines else {}
+    return sum(rates.get(x["id"], 0) * x["hours"] for x in lines)

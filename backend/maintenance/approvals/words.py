@@ -4,6 +4,7 @@ from __future__ import annotations
 
 from backend.maintenance.approvals import kinds as _kinds
 from backend.maintenance.approvals import requests as _requests
+from backend.maintenance.approvals.facts import about_a_job
 from backend.maintenance.approvals.rules import ALL, ANY, asked_name, joined
 
 STATUS_WORDS = {_requests.WAITING: "Waiting", _requests.APPROVED: "Approved", _requests.REJECTED: "Rejected",
@@ -112,6 +113,23 @@ def changed_lines(before: dict | None, after: dict | None) -> list[dict]:
     return out
 
 
+def cost_text(facts: dict, currency: str) -> str:
+    """What a change costs, as everyone may read it. A job's hours at private rates are never in the figure, and
+    the words are the same whether it has any or not: "cost $40, and with any labour at private rates it reaches
+    this rule's $5,000"."""
+    said, reached = f"cost {money(facts['cost'], currency)}", [money(x, currency) for x in facts.get("cost_from") or []]
+    if reached:
+        whose = "this rule's" if len(reached) == 1 else "these rules'"
+        return f"{said}, and with any labour at private rates it reaches {whose} {joined(reached)}"
+    return f"{said}, without any labour at private rates" if about_a_job(facts) else said
+
+
+def cost_note(facts: dict, currency: str) -> str | None:
+    """The same as a sentence, for a change that a rule starting at a cost holds; None where none does."""
+    said = cost_text(facts, currency) if facts.get("cost_from") else ""
+    return f"{said[0].upper()}{said[1:]}." if said else None
+
+
 def facts_texts(facts: dict, currency: str) -> list[str]:
     """What a change was judged on, in words: "required by law", "deferred by 21 days"."""
     out = []
@@ -124,7 +142,7 @@ def facts_texts(facts: dict, currency: str) -> list[str]:
     if facts.get("deferred_days") is not None:
         out.append(f"deferred by {plural(facts['deferred_days'], 'day')}")
     if facts.get("cost") is not None:
-        out.append(f"cost {money(facts['cost'], currency)}")
+        out.append(cost_text(facts, currency))
     if facts.get("job_type"):
         out.append(f"{facts['job_type']} job")
     return out

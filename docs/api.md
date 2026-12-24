@@ -1181,7 +1181,7 @@ asked and how to send it:
     "steps": [["Reliability"], ["Operations supervisors"]],
     "rules": [{"id": "…", "title": "Changing a plan at North Plant"}],
     "says": ["“Grease the bearings”: every 6 months, was every 3 months"],
-    "facts": ["…"], "reason": "", "now": false, "waiting": null, "send": "approvals.send"
+    "facts": ["…"], "cost_note": null, "reason": "", "now": false, "waiting": null, "send": "approvals.send"
   }
 }
 ```
@@ -1191,6 +1191,10 @@ Send it with `maintenance approvals.send` (`changes`: the same `[{do, args}]`, `
 of it or none, as whoever sent it. `now` true makes it at once and asks after, only where the held answer's
 `now` is true. `reason` is the one the change came with (a deferral has one): it's sent unless you give another.
 `waiting` is the request already waiting for a change to the same thing: one at a time.
+A rule with `cost_from` goes by everything a job has cost, hours at a member's private rate included. The full
+figure isn't given to anyone here: `cost_note` has the cost without those hours, and says that with them it
+reaches the rule's amount ("Cost $40, and with any labour at private rates it reaches this rule's $5,000."). It
+says so in the same words when the job has no such hours. `facts` and `approvals/try` say it the same way.
 A dry run (`apply` with `dry_run`, `preview_draft`, an import) carries `needs_approval` too, so an assistant can
 say so before anything is tried for real. An import waits with its file and its mapping as they were when it was
 sent; a file over about 700 KB once packed is refused, so split it. A sheet of what's there or what happened
@@ -1211,7 +1215,9 @@ The app's own routes, for a team's workspace (`X-Workspace-Id`):
   could never be met is refused, with why.
 - `POST /api/maintenance/approvals/try {kind, context, rule?, author?}`: the rules a made-up change would
   meet and who would be asked, with a rule that isn't saved yet if you give one. `no_cost` lists the rules with
-  `cost_from` it would meet if it had a cost: a change with no known cost isn't held by one. It changes nothing.
+  `cost_from` it would meet if it had a cost: a change with no known cost isn't held by one. A cost in `context`
+  is taken as it is; with `work_order_ids` and no cost, it's what those jobs have cost, and only the team's owner
+  or an administrator can try that with a rule that isn't saved. It changes nothing.
 - `POST /api/maintenance/approvals/stand-ins {stand_in, from, to}`, `DELETE .../stand-ins/{id}`:
   who answers for you while you're away.
 - `GET /api/maintenance/approvals/waiting` (what waits for you; `count=true` for the number),

@@ -8,7 +8,7 @@ What a save becomes when one of the team's approval rules covers it. One dialog 
 
 - Who must say yes, in order, and that nothing has been changed yet.
 - What would change, a line each: six, then "and 4 more".
-- The team's rule or rules, quietly.
+- The team's rule or rules, quietly. Where one starts at a cost and a job is being closed, the job's cost under it, and that with any labour at private rates it reaches the rule's amount: the sentence the server gives (`cost_note`), the same whether there is such labour or not. Never work out or show the full figure.
 - A reason, optional, already holding the one the change came with (a deferral's "Why"). It's shown to whoever approves.
 - Only where the rules allow it, when to do it, as [`ChoiceChips`](ChoiceChips.md): **Once it's approved**, or **Now, approve it after**. The one submit follows the choice: "Send for approval" or "Do it now".
 - A change to the same thing waiting already: a warning `Callout` with a link to that request. The submit is greyed, and says why.

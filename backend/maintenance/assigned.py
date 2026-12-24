@@ -34,7 +34,7 @@ from backend.maintenance.core import limits as _limits
 from backend.maintenance.core.errors import Invalid, LimitReached, NotFound, work_management_on
 from backend.maintenance.core.helpers import _day, _list, _text
 from backend.maintenance.core.terms import OPEN_STATUSES
-from backend.maintenance.people import People
+from backend.maintenance.people import People, nobodys
 from backend.maintenance.store import new_id
 
 #: The most urgent first. A job with none comes among the normal ones and shows nothing.
@@ -533,26 +533,33 @@ class AssignedOps:
         """Hours worked by a member. With a usual rate they're priced at it, and what they cost is shown only to
         whoever runs the workspace, who may give another rate for these hours."""
         who = self._people_given([{"uid": uid}])[0]
-        private = bool(self.people and self.people.has_rate(who["uid"], on))
+        # Nobody is asking where an approved change is made for whoever sent it: its hours have a price all the same.
+        people = self.people or nobodys(self.org, keeps=not getattr(self.s, "scratch", False))
+        private = people.has_rate(who["uid"], on)
         line = new_id()
         self._may_write()
         if private:
-            if rate is not None and not self.people.runs:
+            if rate is not None and not people.runs:
                 raise Invalid(f"{who['name']}'s hourly rate is filled in for you: leave the rate out.")
-            if rate is not None and not self.people.keeps:  # a draft's changes, and a batch's, are kept as they're sent
+            if rate is not None and not people.keeps:  # a draft's changes, and a batch's, are kept as they're sent
                 raise Invalid(f"Log these hours on the work order itself: a draft or a batch would show everyone the "
                               f"rate. Without a rate, they're at {who['name']}'s usual one.")
-            self.people.keep_line_rate(line, who["uid"], on, rate)
+            people.keep_line_rate(line, who["uid"], on, rate)
         self._emit("work_order.labour_by", {
             "id": line, "work_order_id": work_order_id, "hours": hours, "who": who["name"], "uid": who["uid"],
             "rate": None if private else rate, "rate_private": private, "on": on, "note": note})
         return self.work_order(work_order_id)
 
-    def cost_for_everyone(self, work_order_id: str) -> tuple[float, int]:
-        """What a job has cost as anyone in the workspace may be told it, and how many lines of hours at a private
-        rate that leaves out, whoever is asking: for what's written in the log, such as a request for approval."""
-        totals = self._wo_costs(work_order_id, for_everyone=True)["totals"]
-        return totals["total"], totals.get("private_rates", 0)
+    def cost_for_everyone(self, work_order_id: str) -> float:
+        """What a job has cost as anyone in the workspace may be told it, without its hours at private rates,
+        whoever is asking: for what's written in the log, such as a request for approval."""
+        return self._wo_costs(work_order_id, for_everyone=True)["totals"]["total"]
+
+    def private_labour(self, work_order_id: str) -> list[dict]:
+        """A job's hours at private rates, as everyone may see them: whose, when and how many, and no rate."""
+        return [{k: e.get(k) for k in ("id", "uid", "on", "hours")}
+                for e in self.s.inn(self.org, work_order_id, "OF", label="Labour")
+                if e.get("rate_private") and not e.get("removed")]
 
     def with_rates(self, lines: Iterable[dict]) -> list[dict]:
         """Labour lines with their private rates filled in for whoever runs the workspace. For anyone else, and

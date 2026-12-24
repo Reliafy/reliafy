@@ -212,6 +212,8 @@ or an administrator can give each member a **usual hourly rate** on the
 [Team page](/team): it fills the rate in, and they can change it for those
 hours. Nobody else sees a usual rate, or what those hours cost: for everyone
 else the line says **Private**, and the total says how many lines it leaves out.
+An approval rule that starts at a cost does count them, and says only that the job
+reaches the rule's amount.
 
 ## Parts taken from stock
 
