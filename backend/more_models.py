@@ -50,7 +50,7 @@ from surpyval import (
     WeibullFrailty,
 )
 from backend.warn_capture import collect_warnings, ignore_warnings
-from backend.numbers import finite_or_none as _f
+from backend.numbers import exp_interval, finite_or_none as _f
 from backend.optional import left_out
 
 # ``more``: listed under "More models" in the picker, out of the way of the
@@ -418,7 +418,7 @@ def cure_coefficients(distribution: str, model) -> list[dict]:
                "value": value, "se": se, "ci": ci, "p": wald_p(value, se)}
         if k is not None and value is not None and abs(value) < 700:
             row["ratio"] = _f(math.exp(k * value))
-            row["ratio_ci"] = sorted([_f(math.exp(k * ci[0])), _f(math.exp(k * ci[1]))]) if ci else None
+            row["ratio_ci"] = exp_interval(ci, k)
             row["ratio_label"] = ratio_label
         rows.append(row)
     return rows

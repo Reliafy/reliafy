@@ -440,7 +440,9 @@ export function forestRows(result) {
       return { name: c.name, label, value: c.value, lo: ci?.[0] ?? null, hi: ci?.[1] ?? null, unit, p, additive: true, level, base };
     }
     const exp = (v) => (v == null ? null : Math.exp(sign * v));
-    const ends = ci && ci[0] != null && ci[1] != null ? [exp(ci[0]), exp(ci[1])].sort((a, b) => a - b) : [null, null];
+    const both = ci && ci[0] != null && ci[1] != null ? [exp(ci[0]), exp(ci[1])].sort((a, b) => a - b) : [null, null];
+    // Data that can't pin an effect down can give an interval with no finite ratio: no range to show.
+    const ends = both[1] != null && Number.isFinite(both[1]) ? both : [null, null];
     const ratio = c.value != null ? exp(c.value) : c.ratio;
     const f = fields[c.name];
     const range = f && f.type === "number" && !f.flag && f.min != null && f.max != null && f.max > f.min
