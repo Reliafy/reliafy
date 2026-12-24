@@ -32,6 +32,8 @@ def maintenance_work_orders(
             "words (the position's mode of that name, else a new ad-hoc one) (for a replace, "
             "naming one means it failed that way; none means a planned replacement), "
             "finding?: 'ok'|'degraded'|'found_failed' (inspect only), "
+            "cause?: why it failed, when they say: design, material, installation, operation, maintenance, wear, "
+            "environment, unknown or other (a repair, a failed replacement or a found failure), "
             "new_item?: {name, serial?, part_number?, manufacturer?} or item_id? "
             "(replace: what went in), part_id?: a catalogue part used doing it (from "
             "the work order's suggested_parts; for a replace with no new_item / item_id, the new "

@@ -983,6 +983,7 @@ class ReadingOps:
             at = touched and self.s.out(self.org, touched[0]["id"], "AT")
             actions.append({
                 "id": a["id"], "kind": a["kind"], "finding": a.get("finding"), "notes": a.get("notes", ""),
+                "cause": a.get("cause"),
                 # Where it was recorded, when that's not the work order's own position (the seal in the pump).
                 "position": {"id": at[0]["id"], "name": at[0]["name"]} if at and at[0]["id"] != position_id else None,
                 "failure_mode": {"id": fm[0]["id"], "text": fm[0]["text"]} if fm else None,

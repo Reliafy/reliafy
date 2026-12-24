@@ -165,7 +165,8 @@ def _closed(m: Maintenance, p: dict) -> dict:
     for a in sorted(m.s.out(m.org, p["id"], "INCLUDES"), key=lambda a: a["on"]):
         mode = m.s.out(m.org, a["id"], "FOUND")
         actions.append({"id": a["id"], "kind": a["kind"], "finding": a.get("finding"),
-                        "failure_mode": mode[0].get("text") if mode else None, "notes": _clip(a.get("notes"))})
+                        "failure_mode": mode[0].get("text") if mode else None, "notes": _clip(a.get("notes")),
+                        **({"cause": a["cause"]} if a.get("cause") else {})})
     # Its checklist's answers, when its lines ask for more than a tick (checklist_answers.py).
     checklist = (m.s.node(m.org, p["id"], "WorkOrder") or {}).get("checklist") or []
     answers = [{"text": c["text"], "value": c["answer"]["value"], "unit": c["ask"].get("unit") or "",

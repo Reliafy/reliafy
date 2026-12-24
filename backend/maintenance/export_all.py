@@ -644,7 +644,7 @@ TABLES: tuple[Table, ...] = (
         ("Note", "note"), ("Answered", "answered_on"), ("Reading id", "reading_id")), _order_lines, True),
     Table("Work done", "work_done", "What was done on each work order: replaced, repaired, inspected.", (
         _ID, *_ORDER, ("On", "on"), ("Done", "kind"), ("Finding", "finding"), ("Failure mode", "failure_mode"),
-        ("Failure mode id", "failure_mode_id"), ("Notes", "notes"), ("Fitment ended", "ended_fitment_id"),
+        ("Failure mode id", "failure_mode_id"), ("Cause", "cause"), ("Notes", "notes"), ("Fitment ended", "ended_fitment_id"),
         ("Fitment started", "started_fitment_id")), _actions, True),
     Table("Stops", "stops", "When each asset was stopped, planned or not, and what for.", (
         _ID, *_POSITION, ("Stopped (UTC)", "started"), ("Ran again (UTC)", "ended"), ("Day", "day"), ("Hours", "hours"),

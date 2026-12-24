@@ -92,6 +92,7 @@ MYPY_MODULES = [
     "backend/maintenance/checklist_answers.py",
     "backend/maintenance/close_preset.py",
     "backend/maintenance/stops.py",
+    "backend/maintenance/action_causes.py",
     "backend/routers/maintenance/restarts.py",
 ]
 

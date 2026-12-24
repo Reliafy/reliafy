@@ -1273,6 +1273,7 @@ events that always carried them):
 | `stop.added` | id, position_id, started, ended (UTC; null: still stopped) or day, hours, planned, note, work_order_id, report_id, on, by | a `Stop` node, `STOPPED` at its position and `DURING` its work order or failure report |
 | `stop.changed` | id, changes, ran_again, on, by | those on the `Stop`; `STOPPED` moved with `position_id`. `ran_again`: this ends one still going |
 | `stop.removed` | id, on, by | `removed` on the `Stop`: read nowhere |
+| `action.cause_set` | id, cause (a failure report's root cause list) | `cause` on the `Action` recorded just before it |
 | `work_order.line_taken_off` | id, task_id, name, reason, on, by | the task's line, its steps and its `FOR` edge removed from a work order that hasn't started (the plan changed); kept under `taken_off`. The task isn't owed, unlike `work_order.task_released`. A work order only for that task is `work_order.cancelled` instead |
 
 Projectors write only through `put_node`, `patch_node`, `put_edge` and

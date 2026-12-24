@@ -809,6 +809,12 @@ year) adds an asset's stops up: `unplanned_hours`, `planned_hours`,
 added in. Time under two stops counts once, as unplanned if either is. A stop
 while it's out of service isn't downtime (`counted_hours`).
 
+An action of `work_orders.close` about something that failed (a repair, a
+replacement for a failure, an inspection that found it failed or degraded) may
+say why: `cause`, one of a failure report's root causes (`design`, `material`,
+`installation`, `operation`, `maintenance`, `wear`, `environment`, `unknown`,
+`other`). It's on the work order's `actions`. Always optional.
+
 `work_orders.remove_entry` takes a labour, part or cost line off a work order.
 Parts that came from stock go back to their store: `parts[].stock` on the work
 order says beforehand what will happen, and `removed.stock` in the answer what
@@ -1666,7 +1672,7 @@ Every body has the same outside, and the record in `data`:
 
 - `work_order.opened` from a work package also has `lines` (its tasks, the first 100) and `lines_total`.
 - `work_order.closed` has `closed`, `close_notes` and `actions` (each with `kind`, `finding`, `failure_mode`
-  and `notes`), and `answers` where its checklist asked for some (`text`, `value`, `unit`, `ok`, `note`); `work_order.cancelled` has `closed` and `cancel_reason`.
+  and `notes`, and `cause` where one was given), and `answers` where its checklist asked for some (`text`, `value`, `unit`, `ok`, `note`); `work_order.cancelled` has `closed` and `cancel_reason`.
 - `asset.stopped` and `asset.running` have `stop`: `started`, `ended` (UTC, or null), or `day`, with `hours`, `planned`,
   `note`, `subject`, and the `work_order` and `failure_report` it was recorded on. A correction to a stop sends nothing.
 - `alarm.raised` has `alarm` (`message`, which says the reading and the limit; `point` with its unit and
