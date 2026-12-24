@@ -76,7 +76,7 @@ test("a work order on a phone: who it's assigned to and its priority, then hours
   await page.getByRole("textbox", { name: "Who" }).fill(`Sam ${tag}`);
   await page.getByLabel("Hourly rate").fill("50");
   await page.getByRole("button", { name: "Add", exact: true }).click();
-  await expect(page.getByRole("cell", { name: "2 h at 50.00" })).toBeVisible();
+  await expect(page.getByRole("cell", { name: "2 h at $50.00" })).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(400);
   await expectHealthy(page, problems, { label: "a work order's people on a phone" });
 });
