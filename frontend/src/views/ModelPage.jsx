@@ -28,6 +28,7 @@ import { otherModelPage } from "../modelRoute.js";
 import { answerParts, modelTabs } from "../modelFrame.js";
 import { useAskText, useConfirm } from "../components/ConfirmProvider.jsx";
 import { changedText, deleteOrRemoveConfirm, renamePrompt } from "../confirm.js";
+import { keptInIssues } from "../issuesHolding.js";
 import { PageTitle } from "../components/usePageTitle.js";
 import LoadFailed from "../components/LoadFailed.jsx";
 import ModelSetsInterval from "../components/ModelSetsInterval.jsx";
@@ -95,7 +96,7 @@ export default function ModelPage() {
     } catch (e) { setError(e.message); }
   };
   const onDelete = async () => {
-    if (!(await confirm(deleteOrRemoveConfirm(model, "model", { name: itemName(model) })))) return;
+    if (!(await confirm(deleteOrRemoveConfirm(model, "model", { name: itemName(model), also: keptInIssues("models", id) })))) return;
     await deleteModel(id);
     navigate("/models/life");
   };

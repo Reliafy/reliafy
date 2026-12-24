@@ -96,6 +96,7 @@ export function whenProEnds(data = {}) {
     days && `A simulation run on Pro is kept for its ${days.pro} days. New full simulations need Pro.`,
     "A team you own goes read-only for everyone in it. Nothing in it is lost, and it opens again with Pro.",
     "API tokens stop working and aren't deleted: the same ones work again with Pro.",
+    "Issues of your reports still open, and so do links to them. You can delete them, not make new ones.",
     "Your libraries stay readable to you. You can delete them or make them private, not add to or share them.",
   ].filter(Boolean);
 }

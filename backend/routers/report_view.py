@@ -16,6 +16,7 @@ import logging
 
 from backend.errors import client_message
 from backend.services import public_links as links_service
+from backend.services import report_basis
 from backend.services import reports as reports_service
 
 logger = logging.getLogger(__name__)
@@ -69,6 +70,13 @@ def _with_fault_tree_analysis(session, payload: dict, owner_id: str, ctx) -> dic
         logger.exception("Fault tree section failed")
         analysis, error = None, "This fault tree couldn't be analysed."
     return {**payload, "analysis": analysis, "analysis_error": error}
+
+
+def made_of(session, report: dict, grantor_uid: str) -> dict:
+    """What the page :func:`build` gives is made of (``report_basis``), to say later whether it has changed."""
+    from backend.maintenance import rbd_tree_plan
+
+    return report_basis.of_report(session, report, grantor_uid, rbd_tree_plan.for_shared_rbd)
 
 
 def build(session, report: dict, grantor_uid: str, with_ids: bool = False) -> dict:

@@ -16,6 +16,7 @@ import { answerParts } from "../modelFrame.js";
 import { itemName } from "../components/LibRows.jsx";
 import { useAskText, useConfirm } from "../components/ConfirmProvider.jsx";
 import { changedText, deleteOrRemoveConfirm, renamePrompt } from "../confirm.js";
+import { keptInIssues } from "../issuesHolding.js";
 import { PageTitle } from "../components/usePageTitle.js";
 import { useRoles } from "../RolesProvider.jsx";
 import { usePageGuide } from "../components/HelpButton.jsx";
@@ -56,7 +57,7 @@ export default function JointModelPage() {
   const confirm = useConfirm();
   const askText = useAskText();
   const onDelete = async () => {
-    if (!(await confirm(deleteOrRemoveConfirm(model, "model", { name: itemName(model) })))) return;
+    if (!(await confirm(deleteOrRemoveConfirm(model, "model", { name: itemName(model), also: keptInIssues("models", id) })))) return;
     try {
       await deleteJointModel(id);
       navigate("/models/joint");

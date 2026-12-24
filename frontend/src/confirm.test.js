@@ -197,3 +197,11 @@ test("afterRename keeps the server's new save stamp so the next save isn't a fal
   // A response without a stamp keeps the one we had.
   assert.equal(afterRename(before, { name: "New" }).updated_at, "2026-12-05T01:00:00");
 });
+
+test("what an issue keeps is added to a delete, never to leaving a sample or somebody's shared item", () => {
+  const also = async () => ({ note: "Issue 1 keeps its own copy." });
+  assert.equal(normaliseConfirm(deleteOrRemoveConfirm({ name: "Fans" }, "model", { also })).also, also);
+  assert.equal(deleteOrRemoveConfirm({ name: "Fans", is_sample: true }, "model", { also }).also, undefined);
+  assert.equal(deleteOrRemoveConfirm({ name: "Fans", read_only: true }, "model", { also }).also, undefined);
+  assert.equal("also" in normaliseConfirm(deleteOrRemoveConfirm({ name: "Fans" }, "model")), false);
+});

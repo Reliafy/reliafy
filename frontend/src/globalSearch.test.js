@@ -124,6 +124,15 @@ test("a feature is found by the words people use for it", () => {
   for (const [q, path] of [["stress-strength", "/models/life"], ["Kaplan-Meier", "/models/life"], ["cox", "/models/life"],
     ["standby", "/systems/rbds"], ["2oo3", "/systems/rbds"], ["common cause", "/systems/rbds"], ["upgrade", "/billing"],
     ["import readings", "/data"], ["warranty table", "/data"]]) assert.equal(top(q)?.path, path, q);
+  // A report kept as it was: said as what it is, a copy.
+  for (const q of ["version", "versions", "frozen copy", "issue a report"]) {
+    const hit = top(q);
+    assert.equal(hit.label, "Issue a report", q);
+    assert.equal(hit.path, "/reports", q);
+    assert.match(hit.context, /^A dated copy that doesn't change/);
+  }
+  assert.equal(top("reports").label, "Reports");
+  assert.ok(searchFeatures(features, "design review").results.some((r) => r.label === "Reports"));
   assert.equal(top("tset planning").path, "/strategy/test-planning"); // a typo
   assert.equal(searchFeatures(features, "zzzz").results.length, 0);
 });
@@ -240,11 +249,11 @@ test("signing off and accepting: what there is, and that a report records neithe
   const features = featureList({ live: liveEntries(ALL), has: ALL });
   for (const q of ["approve", "acceptance", "sign off"]) {
     const { results } = searchFeatures(features, q);
-    const hit = results.find((r) => r.id === "report:signoff");
-    assert.match(contextLine(hit), /no sign-off or acceptance is recorded, except on a failure report/, q);
-    assert.ok(!results.some((r) => r.path === "/reports" && r.id !== "report:signoff"), q); // never the bare page
+    const hit = results.find((r) => r.id === "/reports#issue");
+    assert.match(contextLine(hit), /^A dated copy that doesn't change.*\. No sign-off or acceptance is recorded, except on a failure report$/, q);
+    assert.ok(!results.some((r) => r.path === "/reports" && r.id !== "/reports#issue"), q); // one answer, never the bare page
   }
-  assert.equal(searchFeatures(featureList({ live: liveEntries({}), has: {} }), "approval").results[0].id, "report:signoff");
+  assert.equal(searchFeatures(featureList({ live: liveEntries({}), has: {} }), "approval").results[0].id, "/reports#issue");
 });
 
 test("provisioning: the forecasts that size spares, then the product's parts list", () => {

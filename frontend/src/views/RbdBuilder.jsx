@@ -15,8 +15,9 @@ import { PYTHON_EXPORT_TIP, deleteRbd, downloadRbdPython } from "../api.js";
 import DeleteMenuItem from "../components/DeleteMenuItem.jsx";
 import DownloadPythonItem from "../components/model/DownloadPythonItem.jsx";
 import { RBD_EVALUATE_AT_EVENT, RBD_PICTURE_EVENT } from "../rbdBuilderOps.js";
+import { keptInIssues } from "../issuesHolding.js";
 import { rbdDeleteConfirm, rbdItem } from "../rbdDelete.js";
-import { lastEditedText } from "../rbdSaveState.js";
+import { SAVE_AS_NEW_HINT, lastEditedText } from "../rbdSaveState.js";
 
 import { useWorkspace } from "../WorkspaceProvider.jsx";
 import Card from "../components/ui/Card.jsx";
@@ -83,7 +84,7 @@ export default function RbdBuilder() {
   const [deleting, setDeleting] = useState(false);
   const onDelete = async () => {
     if (!meta.id || deleting) return;
-    if (!(await confirm(rbdDeleteConfirm(meta, SAMPLE_SUFFIX)))) return;
+    if (!(await confirm(rbdDeleteConfirm(meta, SAMPLE_SUFFIX, keptInIssues("rbds", meta.id))))) return;
     setRenameError(null);
     setDeleting(true);
     try {
@@ -168,7 +169,8 @@ export default function RbdBuilder() {
                     onClick={() => window.dispatchEvent(new CustomEvent(RBD_PICTURE_EVENT, { detail: "png" }))}>Download picture (PNG)</button>
             {meta.saveAsNew && (
               <button type="button" className="ovm-item" onClick={meta.saveAsNew} disabled={!!viewOnly}>
-                Save as new…{viewOnly && <span className="ovm-why">{viewOnly}</span>}
+                Save as new…
+                <span className="ovm-why">{viewOnly || SAVE_AS_NEW_HINT}</span>
               </button>
             )}
             <DeleteMenuItem item={rbdItem(meta, SAMPLE_SUFFIX)} onDelete={onDelete} disabled={deleting} />

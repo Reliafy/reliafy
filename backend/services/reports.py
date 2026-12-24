@@ -7,6 +7,9 @@ holds no results of its own: the public page renders each section through
 the item's normal public view, live, so a report always shows the items as
 they are now.
 
+What was sent stays the same only in an issue of the report, a numbered copy
+that never changes (:mod:`backend.services.report_issues`).
+
 Publishing reuses the public share links unchanged (``public_links``): a
 report is one more linkable collection, so it gets the same owner-only
 creation, expiry, passphrase, revocation and noindex as any other share.
@@ -185,11 +188,14 @@ def update(db, owner: str, report_id: str, body: dict) -> dict | None:
 
 
 def delete(db, owner: str, report_id: str) -> bool:
-    """Delete a report and every public link to it (they'd show nothing)."""
+    """Delete a report, its issues, and every public link to any of them (they'd show nothing)."""
+    from backend.services import report_issues
+
     result = db[COLLECTION].delete_one({"_id": report_id, "owner_id": owner})
     if not result.deleted_count:
         return False
     db.public_links.delete_many({"collection": COLLECTION, "artifact_id": report_id})
+    report_issues.delete_for_report(db, owner, report_id)
     return True
 
 

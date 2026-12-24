@@ -6,15 +6,15 @@ import Button from "./ui/Button.jsx";
 import { useWorkspace } from "../WorkspaceProvider.jsx";
 import {
   createShare, listShares, revokeShare,
-  createPublicLink, listPublicLinks, updatePublicLink, revokePublicLink, getRbd, getRbdCalc, setRbdCalc, viewReport,
+  createPublicLink, listPublicLinks, updatePublicLink, revokePublicLink, getRbd, getRbdCalc, setRbdCalc,
 } from "../api.js";
 import Chip from "./ui/Chip.jsx";
 import { reportTimeText } from "../features/rbd/calculator/calcInputs.js";
 import { sharedChanged } from "../sharedChanged.js";
-import { noTimeChosen } from "../rbdCalcText.js";
 import { unitInText } from "./unitText.js";
 import QuantityInput from "./ui/QuantityInput.jsx";
 import { formatDate } from "../dates.js";
+import { issueName } from "../reportIssues.js";
 import { sameAtAnyTime } from "../oneShot.js";
 import { useConfirm } from "./ConfirmProvider.jsx";
 import { RowMore } from "./LibRows.jsx";
@@ -92,14 +92,21 @@ const DATA_SHOWN = {
   reports: "the data behind its items (a life model's failure times, a dataset's rows, a forecast's items by name)",
 };
 
+// That, in the words about a link: "the failure times it was fitted to and ". An issue shows what its report does.
+export function SharedData({ collection }) {
+  if (!DATA_SHOWN[collection]) return null;
+  return <><span data-testid="share-page-data">{DATA_SHOWN[collection]}</span> and </>;
+}
+
 // One existing public link: its URL, label, expiry and password state, with
-// copy, password changes and revoke.
-function LinkRow({ link, phrase, busy, onCopy, copied, onChange, onRevoke, onDismissPhrase, openable }) {
+// copy, password changes and revoke. ``of``: what it opens, where that isn't the item alone ("Live report", "Issue 2").
+function LinkRow({ link, of = null, phrase, busy, onCopy, copied, onChange, onRevoke, onDismissPhrase, openable }) {
   const url = `${window.location.origin}${link.path}`;
   return (
     <Card size="inner" pad="sm" className="pl-link">
       <div className="pl-link-head">
         <span className="pl-link-label">{link.label || "Public link"}</span>
+        {of && <Chip>{of}</Chip>}
         {link.protected && (
           <Chip tone="accent" title="Viewers need the password">
             <LockIcon /> Password
@@ -195,8 +202,9 @@ function DiagramTime({ rbdId, saveRef }) {
 // artifact can have several (one per recipient), each with an optional
 // label, expiry and password, each revocable on its own. A report's Share
 // uses it too (`openable` adds an "Open page" link to each). `onReport`: put it in a report instead, where it
-// can have a title and a note.
-export function PublicLinks({ collection, artifactId, onError, onReport = null, openable = false }) {
+// can have a title and a note. `about`: what's said about the links in place of the usual words, and `of`, what each
+// one opens (a report's are to the live report; an issue's to that issue). `below`: what goes under those words.
+export function PublicLinks({ collection, artifactId, onError, onReport = null, openable = false, about = null, of = null, below = null }) {
   const [links, setLinks] = useState(null);
   const [busy, setBusy] = useState(false);
   const [copied, setCopied] = useState(null); // token
@@ -274,16 +282,19 @@ export function PublicLinks({ collection, artifactId, onError, onReport = null, 
     <div className="pl-section">
       <label className="field-label">Public links</label>
       <p className="text-muted" style={{ margin: "0.2rem 0 0.5rem" }}>
+        {about || <>
         Anyone with a link can view it, no account needed, and can't change it. It shows{" "}
-        {DATA_SHOWN[collection] && <><span data-testid="share-page-data">{DATA_SHOWN[collection]}</span> and </>}the analyses it relies on too, always as they
-        are now: your later changes appear on it. You can revoke a link at any time.
+        <SharedData collection={collection} />the analyses it relies on too, always as they
+        are now: your later changes appear on it. You can revoke a link at any time.</>}
       </p>
+      {below}
       {collection === "rbds" && <DiagramTime rbdId={artifactId} saveRef={saveTime} />}
 
       {(links || []).map((link) => (
         <LinkRow
           key={link.token}
           link={link}
+          of={of}
           busy={busy}
           copied={copied === link.token}
           phrase={phrase?.token === link.token ? phrase.passphrase : null}
@@ -450,29 +461,18 @@ export default function ShareDialog({ collection, artifactId, name, notice, onCl
   );
 }
 
-// A report's Share: its public links alone (a report has no sharing by email). Beside Print on the report
-// and in its row's ⋯ on Reports.
-export function ReportShareDialog({ reportId, title, unsaved = false, onClose }) {
+// An issue's own links, on its page and in its row on the report: `issue` is { id, number, date, title }.
+export function IssueShareDialog({ issue, onClose }) {
   const [error, setError] = useState(null);
-  // The diagrams whose readers see no reliability, said before the link is made. Without an answer, nothing is.
-  const [noTime, setNoTime] = useState([]);
-  useEffect(() => {
-    let live = true;
-    viewReport(reportId).then((r) => { if (live) setNoTime((r.sections || []).filter(noTimeChosen).map((s) => s.name)); }).catch(() => {});
-    return () => { live = false; };
-  }, [reportId]);
+  const name = issueName(issue);
   return (
-    <Modal title={`Share — ${title || "Untitled report"}`} className="modal-sm share-modal" onClose={onClose}
+    <Modal title={`Share — ${issue.title || "Untitled report"}, issue ${issue.number}`} className="modal-sm share-modal" onClose={onClose}
            footer={<><span /><Button variant="secondary" onClick={onClose}>Done</Button></>}>
-      {unsaved && <Callout tone="warning">Your last changes aren't saved, so a link doesn't show them yet.</Callout>}
-      {noTime.length > 0 && (
-        <Callout title="No reliability among the key figures" className="mt-2">
-          <p>No running time is chosen for {noTime.join(" or ")}, so the report leads with its lives there. To show its
-            reliability, set the time your reader needs under Edit.</p>
-        </Callout>
-      )}
       {error && <Callout tone="danger" className="mt-2">{error}</Callout>}
-      <PublicLinks collection="reports" artifactId={reportId} onError={setError} openable />
+      <PublicLinks collection="report_issues" artifactId={issue.id} onError={setError} openable of={name} about={<>
+        These links open issue {issue.number}, as it was on {formatDate(issue.date)}: later changes to the report don't appear on it. Anyone with a
+        link can view it, no account needed, and can't change it. It shows <SharedData collection="reports" />the analyses it relies
+        on too, as they were then. You can revoke a link at any time, and deleting the issue ends them all.</>} />
     </Modal>
   );
 }

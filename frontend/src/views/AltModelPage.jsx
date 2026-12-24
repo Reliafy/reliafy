@@ -16,6 +16,7 @@ import { itemName } from "../components/LibRows.jsx";
 import { altPlanLink, altPrefill } from "../testPlanning.js";
 import { useAskText, useConfirm } from "../components/ConfirmProvider.jsx";
 import { changedText, deleteOrRemoveConfirm, renamePrompt } from "../confirm.js";
+import { keptInIssues } from "../issuesHolding.js";
 import { PageTitle } from "../components/usePageTitle.js";
 import { AddToLibraryDialog } from "../components/LibraryParts.jsx";
 import ProTag from "../components/ProTag.jsx";
@@ -59,7 +60,7 @@ export default function AltModelPage() {
   const confirm = useConfirm();
   const askText = useAskText();
   const onDelete = async () => {
-    if (!(await confirm(deleteOrRemoveConfirm(model, "model", { name: itemName(model) })))) return;
+    if (!(await confirm(deleteOrRemoveConfirm(model, "model", { name: itemName(model), also: keptInIssues("alt_models", id) })))) return;
     try {
       await deleteAltModel(id);
       navigate("/models/alt");

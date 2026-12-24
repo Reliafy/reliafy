@@ -629,6 +629,22 @@ def libraries_allowed(db, user: dict) -> bool:
     return premium_compute_allowed(db, user)
 
 
+# Issues of a report: reports and links to them are free; keeping a copy that never changes is Pro.
+# One already made stays: it opens, its links open and it can be deleted on any plan.
+REPORT_ISSUES_PRO_MESSAGE = (
+    "Issuing a report is part of Reliafy Pro: keep a numbered, dated copy that never changes, and share it with "
+    "a link of its own. Reports and their live links stay free. Upgrade to Pro to issue this one."
+)
+REPORT_ISSUES_PRO_PAYLOAD = {"detail": REPORT_ISSUES_PRO_MESSAGE, "code": "pro_required", "upgrade": True,
+                             "feature": "report_issues"}
+
+
+def report_issues_allowed(db, user: dict) -> bool:
+    """Whether this user may issue a report: the same people as :func:`premium_compute_allowed`
+    (operators, self-hosted installs, Pro and complimentary Pro)."""
+    return premium_compute_allowed(db, user)
+
+
 def reliability_agent_allowed(db, user: dict) -> bool:
     """Whether this user may use the Reliability Agent, a metered AI feature
     paid from the credit balance: everyone ``premium_compute_allowed``, plus

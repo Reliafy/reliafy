@@ -8,7 +8,8 @@ export function rbdItem(meta, suffix = null) {
   return { name: suffix ? raw.replace(suffix, "") : raw, read_only: !!meta?.readOnly, is_sample: !!suffix && suffix.test(raw) };
 }
 
-// The confirm for it: the same words as the RBDs list row's.
-export function rbdDeleteConfirm(meta, suffix = null) {
-  return deleteOrRemoveConfirm(rbdItem(meta, suffix), "diagram");
+// The confirm for it: the same words as the RBDs list row's (`also`: what an issue of a report keeps, issuesHolding.js).
+export function rbdDeleteConfirm(meta, suffix = null, also = undefined) {
+  const item = rbdItem(meta, suffix);
+  return deleteOrRemoveConfirm(item, "diagram", { name: item.name, also });
 }

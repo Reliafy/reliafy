@@ -43,6 +43,8 @@ import Loading from "../components/ui/Loading.jsx";
 import { expectedTitle, formatCount, formatExpected, formatFailureChance, formatNumber, formatRange } from "../format.js";
 import { forecastAssumptions, carriedUseText, modelDataText, warrantyLeftOutText } from "../fleetAssumptions.js";
 import { formatCost, workspaceCurrency } from "../money.js";
+import { showAsIssued } from "../asIssued.js";
+import { issueName } from "../reportIssues.js";
 import { chartBars, firstYear, rangeText } from "../fleetStrategy.js";
 import { workspaceToday } from "../workspaceDate.js";
 import { formatDate } from "../dates.js";
@@ -86,6 +88,8 @@ const KIND_LABEL = {
   maintainability_predictions: "Maintainability prediction",
   reports: "Report",
 };
+// A report as it is now, and an issue of one, as it was: the same page.
+const REPORTS = new Set(["reports", "report_issues"]);
 
 // The model's figures and bounds, labelled (no sentence reading them): the lives first and large, in words, since
 // whoever was sent the link may not know a B10; the distribution, its shape and the data on the line under them.
@@ -387,7 +391,11 @@ export default function PublicArtifact() {
     setError(null);
     setLocked(false);
     getPublicArtifact(token, unlock)
-      .then((d) => live && setData(d))
+      .then((d) => {
+        if (!live) return;
+        showAsIssued(d.artifact?.as_of);
+        setData(d);
+      })
       .catch((e) => {
         if (!live) return;
         if (e.passwordRequired) {
@@ -403,6 +411,7 @@ export default function PublicArtifact() {
       });
     return () => {
       live = false;
+      showAsIssued(null);
     };
   }, [token, unlock]);
 
@@ -427,7 +436,8 @@ export default function PublicArtifact() {
   useEffect(() => {
     if (!data?.artifact?.name) return undefined;
     const previous = document.title;
-    document.title = `${data.artifact.name} — ${KIND_LABEL[data.collection] || "Analysis"} · Reliafy`;
+    const kind = data.artifact.issue ? issueName(data.artifact.issue) : KIND_LABEL[data.collection] || "Analysis";
+    document.title = `${data.artifact.name} — ${kind} · Reliafy`;
     return () => {
       document.title = previous;
     };
@@ -456,7 +466,7 @@ export default function PublicArtifact() {
           <div style={{ margin: "3rem auto", maxWidth: 520 }}><Loading card /></div>
         )}
         {dates.length > 0 && <p className="text-muted sm public-app share-dates">{dates.join(" · ")}</p>}
-        {data?.collection === "reports" && (
+        {data && REPORTS.has(data.collection) && (
           <div className="app public-app">
             <ReportView report={data.artifact} sharedBy={data.shared_by} Item={Body} />
           </div>
@@ -498,7 +508,7 @@ export default function PublicArtifact() {
             <Body collection={data.collection} a={data.artifact} framed />
           </ModelFrame>
         )}
-        {data && data.collection !== "reports" && data.collection !== "models" && data.collection !== "degradation_models" && data.collection !== "recurrent_models" && (
+        {data && !REPORTS.has(data.collection) && data.collection !== "models" && data.collection !== "degradation_models" && data.collection !== "recurrent_models" && (
           <div className="app public-app">
             <PageHeader
               title={data.artifact.name}

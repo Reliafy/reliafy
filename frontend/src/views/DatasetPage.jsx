@@ -24,6 +24,7 @@ import "../components/Datasets.css";
 import Panel from "../components/Panel.jsx";
 import { useAskText, useConfirm } from "../components/ConfirmProvider.jsx";
 import { deleteOrRemoveConfirm, renamePrompt } from "../confirm.js";
+import { keptInIssues } from "../issuesHolding.js";
 import { PageTitle } from "../components/usePageTitle.js";
 import { AddToLibraryDialog } from "../components/LibraryParts.jsx";
 import ProTag from "../components/ProTag.jsx";
@@ -139,7 +140,7 @@ export default function DatasetPage() {
   const confirm = useConfirm();
   const askText = useAskText();
   const onDelete = async () => {
-    if (!(await confirm(deleteOrRemoveConfirm(ds, "dataset", { name: itemName(ds) })))) return;
+    if (!(await confirm(deleteOrRemoveConfirm(ds, "dataset", { name: itemName(ds), also: keptInIssues("datasets", id) })))) return;
     try {
       await deleteDataset(id);
       navigate("/data");

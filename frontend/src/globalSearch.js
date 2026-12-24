@@ -23,6 +23,11 @@ const TEST_PLAN_WORDS = {
   growth: ["growth plan", "growth curve", "growth test", "planned growth", "duane", "crow-amsaa", "mil-hdbk-189", "target mtbf", "hours to reach an mtbf"],
 };
 
+// What people look for when a report has to be kept as it was, or signed or accepted.
+const ISSUE_WORDS = ["issue", "issues", "version", "versions", "version history", "freeze", "frozen copy", "dated copy", "as it was",
+  "record copy", "approve", "approval", "approved", "sign off", "sign-off", "signed off", "sign it off", "acceptance", "accept",
+  "customer acceptance", "customer comments"];
+
 // ---- ranking (the server's, word for word) --------------------------------------------------
 
 const SPLIT = /[\s›/,;:()[\]·|]+/;
@@ -252,13 +257,15 @@ export function featureList({ live = [], has = {}, billing = false, team = false
       });
     }
   }
-  // Only a failure report has a sign-off. Someone after one for a report, a model or an RCM is told so, with
-  // what there is, not sent to a page that hasn't got it.
-  out.push({
-    kind: "feature", id: "report:signoff", saysWhy: true, label: "A report to be signed or accepted", path: "/reports",
-    context: "Share it by link or print it: no sign-off or acceptance is recorded, except on a failure report",
-    words: ["sign off", "sign-off", "sign it off", "approve", "approval", "acceptance", "accept", "customer acceptance", "customer comments"],
-  });
+  // Issuing is something done on a report's own page: found by name, it opens the list to pick one from. It records
+  // no approval, and only a failure report has a sign-off: someone after one is told so, with what there is.
+  if (seen.has("/reports")) {
+    out.push({
+      kind: "feature", id: "/reports#issue", saysWhy: true, label: "Issue a report", path: "/reports",
+      context: "A dated copy that doesn't change, to share or print. No sign-off or acceptance is recorded, except on a failure report",
+      words: ISSUE_WORDS,
+    });
+  }
   if (has.maintenance) {
     out.push({
       kind: "feature", id: "export:parts", saysWhy: true, label: "A product's parts list as a file", path: "/products",

@@ -15,6 +15,7 @@ import useTabParam from "../components/model/useTabParam.js";
 import { itemName } from "../components/LibRows.jsx";
 import { useAskText, useConfirm } from "../components/ConfirmProvider.jsx";
 import { changedText, deleteOrRemoveConfirm, renamePrompt } from "../confirm.js";
+import { keptInIssues } from "../issuesHolding.js";
 import { fromFirstFailure } from "../recurrentMapping.js";
 import { recurrentAnswer, recurrentTabs } from "../recurrentResults.js";
 import { PageTitle } from "../components/usePageTitle.js";
@@ -57,7 +58,7 @@ export default function RecurrentModelPage() {
     } catch (e) { setError(e.message); }
   };
   const onDelete = async () => {
-    if (!(await confirm(deleteOrRemoveConfirm(model, "model", { name: itemName(model) })))) return;
+    if (!(await confirm(deleteOrRemoveConfirm(model, "model", { name: itemName(model), also: keptInIssues("recurrent_models", id) })))) return;
     try {
       await deleteRecurrentModel(id);
       navigate("/models/recurrent");

@@ -81,6 +81,40 @@ same way, and the page is laid out ready to print. **Draft notes** has the assis
 items' saved figures (it uses AI credits); read it through before publishing,
 and it flags any figure it can't find in the saved results.
 
+### An issue: a copy that doesn't change
+
+A report and its link always show the latest version. To be able to open exactly
+what you sent, issue the report: open it on [Reports](/reports), press **Issue…**,
+type a note if you like and press **Issue**. Reliafy keeps the page as it reads
+then, with the next issue number and today's date.
+
+A report's issues are listed above it, each with its date, who issued it and its
+note. An issue opens headed by its number, date and note, on screen and on paper.
+**Share** there makes a link that always shows that issue; the report's own link
+stays live. The Share box says which of the two a link opens.
+
+Once something in the report has changed, it says **Changed since issue 2** and
+names what: its words, an item added or taken out, a refitted model, an edited
+dataset or diagram. Running a simulation again on the same diagram doesn't count.
+Search the Reports list for an issue's title or note to find the report it came
+from, whatever the report is called now.
+
+An issue isn't an approval or a sign-off. It says who issued it, on the report and
+on the issue in the app; its link and its printout don't. If somebody has to
+approve or sign, have them sign the printed issue.
+
+An issue keeps its own copy of the data, so deleting a model or a dataset doesn't
+take it out of an issue. The question before one is deleted names the issues that
+keep it. Deleting the issue does (**Delete…** in its **⋯**): its
+links stop working and its number isn't used again. Deleting a report deletes its
+issues too. Nothing in an issue is worked out again, so its Calculator reads the
+curves it kept and offers no new confidence bounds.
+
+Issuing is part of Pro. If Pro ends, the issues you've made still open, their links
+still work, and you can still delete them. In a team, any member who can edit the
+report can issue it. A team is read-only once its owner's Pro has ended: its issues
+still open, and can be deleted when it's renewed.
+
 ### Everything you've shared, in one place
 
 [Reports](/reports) in the menu lists your reports (open one to read it as its
@@ -110,7 +144,8 @@ makes the same fit and prints the same numbers with their bounds. It also prints
 you last asked for in the Calculator. The first lines name the SurPyval version to install, so it can be run
 again without Reliafy.
 
-A public link isn't that record: it always shows the latest version.
+A public link isn't that record: it always shows the latest version. For a page kept as it was,
+[issue the report](#an-issue-a-copy-that-doesnt-change).
 
 ## Sharing with a named person — for a specific colleague
 

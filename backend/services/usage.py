@@ -386,6 +386,8 @@ APP_ROUTES: tuple[tuple[str, str, str], ...] = (
     # Reports (the draft is an AI step)
     ("POST", "/api/reports/draft", "report_draft"),
     ("POST", "/api/reports", "report_save"),
+    ("POST", "/api/reports/{id}/issues", "report_issue"),
+    ("DELETE", "/api/reports/{id}/issues/{id}", "report_issue_delete"),
     # Accounts in a self-hosted install (operator)
     ("POST", "/api/org/users", "org_user_add"),
     ("PATCH", "/api/org/users/{id}", "org_user_update"),

@@ -4,6 +4,9 @@
 
 import { formatDateTime } from "./dates.js";
 
+// Under "Save as new…" in both ⋯ menus: it's how a revision is kept, since autosave writes over this one.
+export const SAVE_AS_NEW_HINT = "Keeps this one as it was last saved. You carry on in the copy.";
+
 const round = (v) => (Number.isFinite(v) ? Math.round(v * 2) / 2 : v);
 
 // What a save keeps, as a string to compare: blocks (place and settings),
