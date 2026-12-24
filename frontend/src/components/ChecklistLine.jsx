@@ -66,7 +66,7 @@ function Asked({ wo, index, line, open, onChanged }) {
     <div className="ck-line stack items-start gap-1-5" role="group" aria-label={line.text}>
       <div className="ck-line-ask cluster justify-between">
         <span className="ck-line-text">{line.text}{limits && <span className="text-muted sm"> · should be {limits}</span>}</span>
-        {!open ? <strong>{answerText(line) || "Not answered"}</strong>
+        {!open ? <strong className={wrong ? "ck-wrong" : undefined}>{answerText(line) || "Not answered"}</strong>
           : ask.kind === "number" ? (
             <QuantityInput label={line.text} suffix={ask.unit || null} chars={8} value={typed} disabled={busy} onChange={setTyped}
                            invalid={badNumber || wrong ? true : undefined} onBlur={leave} onKeyDown={enter} />
@@ -81,7 +81,7 @@ function Asked({ wo, index, line, open, onChanged }) {
           )}
       </div>
       {badNumber && <InlineError>{badNumber}</InlineError>}
-      {wrong && <p className="ck-wrong m-0" role="status">{wrong}</p>}
+      {wrong && (open || limits) && <p className="ck-wrong m-0" role="status">{wrong}</p>}
       {(wrong || answer?.note) && (open ? (
         <TextInput aria-label={`${line.text}: what was wrong`} placeholder="What was wrong?" value={note} disabled={busy}
                    onChange={(e) => setNote(e.target.value)} onBlur={leaveNote} onKeyDown={enter} />

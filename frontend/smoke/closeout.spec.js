@@ -20,8 +20,8 @@ async function pump(request) {
   await post(`/positions/${p.id}/fit`, { new_item: { name: `Pump 17-${tag}` }, on: day(-300) });
   const point = await post(`/positions/${p.id}/points`, { name: `Vibration ${tag}`, kind: "condition", unit: "mm/s" });
   const clear = async () => {
-    await post(`/positions/${p.id}/remove`, { reason: "swap" });
-    await post(`/positions/${set.id}/retire`, { reason: "smoke test" });
+    await post(`/positions/${p.id}/remove`, { reason: "other" });
+    await post(`/positions/${set.id}/retire`, { cascade: true, reason: "smoke test" });
   };
   return { tag, set, position: p, point, post, clear };
 }
@@ -193,7 +193,7 @@ for (const width of [1280, 400]) {
     await page.getByRole("button", { name: "Remove stop" }).click();
     await expect(downtime.getByText(/^No stops recorded on/)).toBeVisible();
     expect(await sideways(page)).toBeLessThanOrEqual(0);
-    await expectHealthy(page, problems, { label: `stops at ${width} px`, root: ".tx" });
+    await expectHealthy(page, problems, { label: `stops at ${width} px`, root: width === 400 ? ".tx-detail" : ".tx" });
     await clear();
   });
 
@@ -226,14 +226,14 @@ for (const width of [1280, 400]) {
 }
 
 test("a report whose check says too early to say is closed with a reason", async ({ page, request, problems }) => {
-  const { tag, position, post } = await pump(request);
+  const { tag, set, position, post, clear } = await pump(request);
   const report = await post("/failure-reports", { position_id: position.id, title: `Trips on start ${tag}`, occurred_on: day(-3) });
   await post(`/failure-reports/${report.id}/status`, { status: "verifying" });
   const checked = await request.put(`${M}/failure-reports/${report.id}/verification`, { data: { result: "unclear" } });
   expect(checked.ok(), await checked.text()).toBeTruthy();
   for (const width of [1280, 400]) {
     await page.setViewportSize({ width, height: 900 });
-    await open(page, `/asset-register/explorer?arrange=positions&root=${position.id}&sel=${position.id}&tab=reports&report=${report.id}`);
+    await open(page, `/asset-register/explorer?arrange=positions&root=${set.id}&sel=${position.id}&tab=reports&report=${report.id}`);
     const detail = page.locator(".fr-detail");
     await expect(detail.getByRole("button", { name: "Close without a check" })).toBeVisible(); // open already: it's at Verifying
     await detail.getByRole("button", { name: "Close without a check" }).scrollIntoViewIfNeeded();
@@ -245,5 +245,6 @@ test("a report whose check says too early to say is closed with a reason", async
   await detail.getByRole("textbox", { name: /without a check/ }).fill("The pump is being replaced next week");
   await detail.getByRole("button", { name: "Close without a check" }).click();
   await expect(detail.locator(".fr-signoff")).toContainText("The pump is being replaced next week");
-  await expectHealthy(page, problems, { label: "closing a report without a check", root: ".tx" });
+  await expectHealthy(page, problems, { label: "closing a report without a check", root: ".tx-detail" });
+  await clear();
 });
