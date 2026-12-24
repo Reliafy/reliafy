@@ -988,6 +988,8 @@ batch, an import, a device's queued changes, a draft being issued.
   `write_classes.py`): closing a job is work, and with `count_from_done`, or a restart the plan
   doesn't make by itself, a plan change. An import is what its sheet holds (`SHEETS`): one of tasks,
   packages or dates is a plan change, one of what's there or what happened a record.
+- A failure mode with tasks that stops being a safety or environmental one is a plan change too, though its
+  tasks stay as they are: a rule on safety tasks would no longer hold them.
 - An import that waits keeps its file, packed (`approvals/files.py`), and its saved mapping
   written out, as either can be gone by the last yes. A dry run of one, which writes nothing,
   is tried for real on the copy to say what would be held (`Change.for_real`).
