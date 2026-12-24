@@ -11,6 +11,12 @@ const M = "/api/maintenance";
 const PHONE = { width: 400, height: 860 }, DESK = { width: 1280, height: 900 };
 // A one pixel image, for a photo.
 const PNG = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADElEQVR4nGP4z8AAAAMBAQDJ/pLvAAAAAElFTkSuQmCC", "base64");
+// The access answer for a team's member without Pro (backend/maintenance/access.py). What the server then refuses is in
+// backend/tests/test_work_requests_access.py.
+const VIEWER = {
+  allowed: true, tree: true, graph: false, edit: false, edit_tree: false, keep_reports: false, report: true, code: "member_pro_required",
+  why: "Editing in a team needs your own Pro subscription.", pro: false, work_orders: true,
+};
 const form = (page) => page.getByRole("dialog", { name: "Report a problem" });
 const report = (page) => page.getByRole("button", { name: "Report a problem", exact: true });
 const words = (page) => form(page).getByRole("textbox", { name: "What's wrong?" });
@@ -23,7 +29,7 @@ test("scanned on a phone, reported with a photo, raised as a job, and seen in My
   await report(page).click();
   await expect(form(page).getByRole("button", { name: "Send", exact: true })).toBeDisabled(); // one thing is needed
   await words(page).fill("Seal leaking\nAbout a cup a day");
-  await form(page).getByRole("button", { name: "High" }).click();
+  await form(page).getByRole("radio", { name: "High" }).click();
   await form(page).locator("input[type=file]").setInputFiles({ name: "seal.png", mimeType: "image/png", buffer: PNG });
   await expect(form(page).getByRole("button", { name: "Take photo 1 off" })).toBeVisible();
   expect(await sideways(page)).toBeLessThanOrEqual(0);
@@ -125,10 +131,13 @@ test("a rule on new jobs holds one raised from a request", async ({ page, reques
 
 test("somebody who may only view reports a problem, and is offered nothing else", async ({ page, request, problems }) => {
   const pump = await postOk(request, `${M}/positions`, { name: `Pump v${Date.now()}` });
-  await page.route(`**${M}/access`, (route) => route.fulfill({ json: {
-    allowed: true, tree: true, graph: false, edit: false, edit_tree: false, keep_reports: false, report: true, code: "member_pro_required",
-    why: "Editing in a team needs your own Pro subscription.", pro: true, work_orders: true,
-  } }));
+  await page.route("**/api/me/bootstrap", async (route) => {
+    const res = await route.fetch();
+    const body = await res.json();
+    body.parts.maintenance_access = VIEWER;
+    await route.fulfill({ response: res, json: body });
+  });
+  await page.route(`**${M}/access`, (route) => route.fulfill({ json: VIEWER }));
   await page.setViewportSize(PHONE);
   await open(page, `/asset-register/positions/${pump.id}`);
   await expect(page.getByText("You can still report a problem.")).toBeVisible();

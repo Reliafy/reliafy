@@ -25,7 +25,7 @@ async function printed(page) {
   const sheets = await page.locator(".labels-sheet").evaluateAll((all, mm) => all.map((s) => {
     const at = s.getBoundingClientRect();
     return [...s.querySelectorAll(".label-face")].map((l) => {
-      const b = l.getBoundingClientRect(), n = (v) => Math.round((v / mm) * 10) / 10;
+      const b = l.getBoundingClientRect(), n = (v) => Math.round((v / mm) * 10) / 10 || 0;
       return { x: n(b.left - at.left), y: n(b.top - at.top), w: n(b.width), h: n(b.height), d: l.querySelector("path").getAttribute("d"),
         words: l.querySelector(".label-words").innerText, over: l.scrollHeight > l.clientHeight + 1 || l.scrollWidth > l.clientWidth + 1 };
     });
