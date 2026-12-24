@@ -155,14 +155,14 @@ export const STATUS_TONES = { approved: "success", rejected: "danger", sent_back
 export const overtakenText = (r) => `${r.withdrawn.reason} by ${r.withdrawn.by.name}`;
 
 // "Waiting for Operations supervisors, sent 3 Jan 2027 by Alex", or how it ended.
-// `sent: false` leaves out who sent it and when, beside something that says so.
+// `sent: false` leaves out who sent it and when, and that it's an approval, beside something that says so.
 export function requestLine(r, { sent = true } = {}) {
   const by = r.asked_by?.name || "someone";
   if (r.status === "waiting") {
     const waiting = `${r.after ? "Done already, waiting for" : "Waiting for"} ${r.waiting_for}`;
     return sent ? `${waiting}, sent ${dayText(r.on)} by ${by}` : waiting;
   }
-  if (r.withdrawn?.itself) return `${r.status_label}: ${overtakenText(r)}, ${dayText(r.withdrawn.on)}`;
+  if (r.withdrawn?.itself) return `${sent ? "Approval withdrawn" : r.status_label}: ${overtakenText(r)}, ${dayText(r.withdrawn.on)}`;
   const end = r.decided ? `${r.status_label} by ${r.decided.by.name}, ${dayText(r.decided.on)}` : r.status_label;
   return r.why_not_done ? `${end}, and not done yet: ${r.why_not_done}` : end;
 }

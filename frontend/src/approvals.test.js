@@ -106,7 +106,9 @@ test("a request in one line: waiting, answered, and approved but not made", () =
   assert.equal(requestLine(back), "Withdrawn");
   const withdrawn = { by: { name: "Sam" }, on: "2027-01-05", reason: "request #12 was declined" };
   assert.equal(requestLine({ ...back, withdrawn }), "Withdrawn", "one somebody took back");
-  assert.equal(requestLine({ ...back, withdrawn: { ...withdrawn, itself: true } }), "Withdrawn: request #12 was declined by Sam, 5 Jan 2027");
+  const itself = { ...back, withdrawn: { ...withdrawn, itself: true } };
+  assert.equal(requestLine(itself, { sent: false }), "Withdrawn: request #12 was declined by Sam, 5 Jan 2027");
+  assert.equal(requestLine(itself), "Approval withdrawn: request #12 was declined by Sam, 5 Jan 2027", "on the request's own page");
   assert.equal(stepText({ step: 1, of: 2 }), "Step 1 of 2");
   assert.equal(stepText({ step: 1, of: 1 }), "");
 });

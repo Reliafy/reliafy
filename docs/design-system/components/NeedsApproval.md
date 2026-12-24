@@ -35,7 +35,7 @@ Once it has been sent, `asOneSave` throws `SentForApproval`, so "Saved" isn't sa
 
 `<ApprovalLine about={task.id} at={task} />`, at the top of a task, a package, a job or a request: what waits (an info `Callout`, linked to the request), then how the latest request ended ("Approved by Eli Fox, 4 Jan 2027: …"), with the earlier ones a press away. It draws nothing for a record nobody was ever asked about, and reads nothing for a team with no approvals. It has `space-3` above and below, as a `Callout` has, and in a pane the pane's own gap.
 
-One that closed by itself, as something else settled what it asked for, says so in the same line: "Withdrawn: request #12 was declined by Sam Lee, 4 Jan 2027." One somebody took back stays "Withdrawn". Both come from `requestLine` (`approvals.js`): don't word it again.
+One that closed by itself, as something else settled what it asked for, says so in the same line: "Approval withdrawn: request #12 was declined by Sam Lee, 4 Jan 2027." One somebody took back stays "Withdrawn". Both come from `requestLine` (`approvals.js`): don't word it again.
 
 Where only one such change can ever be made (a request's job), its button is greyed while one waits, with a `Reason`. Any other answer withdraws the one waiting, so its dialog (or a confirm, for an answer with no form) says so first.
 

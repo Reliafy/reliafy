@@ -88,7 +88,7 @@ export default function MaintenanceRequest() {
   const markDone = async () => {
     const waiting = jobWaiting(r);
     if (!waiting || await confirm({ title: `Mark request #${r.number} done?`, body: `${WAITS_ALREADY}. ${insteadText("done", waiting)}`,
-      confirmLabel: "Mark it done" })) await act(() => setFieldReportStatus(r.id, "done"), "Marked done.");
+      confirmLabel: "Mark it done", destructive: false })) await act(() => setFieldReportStatus(r.id, "done"), "Marked done.");
   };
   const state = requestState(r.state);
   const o = outcome(r, fmtDate);

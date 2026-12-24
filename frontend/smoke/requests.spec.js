@@ -192,7 +192,7 @@ for (const [width, size] of [[1280, DESK], [400, PHONE]]) {
     const waiting = "A job for this is waiting for approval already";
     await page.getByRole("button", { name: "More actions" }).click();
     await page.getByRole("button", { name: "Mark it done…" }).click();
-    const mark = page.getByRole("dialog", { name: `Mark request #${made.number} done?` });
+    const mark = page.getByRole("alertdialog", { name: `Mark request #${made.number} done?` });
     await expect(mark).toContainText(`${waiting}. Mark this done and that approval is withdrawn, so its job isn't raised.`);
     await shot("done");
     await mark.getByRole("button", { name: "Cancel" }).click();
@@ -228,7 +228,7 @@ for (const [width, size] of [[1280, DESK], [400, PHONE]]) {
     await expect(page.getByText(`Request #${made.number} added to job #${job.number}.`)).toBeVisible();
 
     // Its approval has closed by itself, and whoever sent it reads why: on the request, and in the list of approvals.
-    const why = new RegExp(`^Withdrawn: request #${made.number} was added to job #${job.number} by .+`);
+    const why = new RegExp(`^Approval withdrawn: request #${made.number} was added to job #${job.number} by .+`);
     await open(page, `/maintenance/inbox/${made.id}`);
     await expect(page.getByRole("link", { name: why })).toBeVisible();
     await shot("closed");
