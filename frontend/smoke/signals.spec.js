@@ -1,4 +1,4 @@
-// The Explorer's Signals tab (Assets › Explorer): a vibration channel
+// A sensor channel in the Explorer's Measurements tab (&channel=): a vibration channel
 // with a few snapshots made through the API (a 50 Hz tone that grows), then the
 // spectrum chart draws, a typed range becomes a watch band whose level shows
 // over time, and Play steps through to the latest snapshot. At 400 px nothing
@@ -39,11 +39,9 @@ async function plant(request, tag) {
   return { pump, channel };
 }
 
-test("the Signals tab: spectrum, a watch band, and play", async ({ page, request, problems }) => {
-  test.skip(!EXPLORER_SIGNALS_TAB, "the Signals tab is hidden for now: the hidden-tab test covers it");
+test("a channel: spectrum, a watch band, and play", async ({ page, request, problems }) => {
   const p = await plant(request, "A");
-  await open(page, `/asset-register/explorer?arrange=positions&sel=${p.pump.id}&tab=signals`);
-  await expect(page.getByRole("tab", { name: "Signals" })).toHaveAttribute("aria-selected", "true");
+  await open(page, `/asset-register/explorer?arrange=positions&sel=${p.pump.id}&tab=measurements&channel=${p.channel.id}`);
   const spectrum = page.getByRole("region", { name: "Spectrum" });
   await expect(spectrum).toBeVisible();
   await expect(spectrum.locator(".js-plotly-plot")).toBeVisible();
@@ -63,33 +61,29 @@ test("the Signals tab: spectrum, a watch band, and play", async ({ page, request
   await expect(level.getByRole("button", { name: "Play through the snapshots" })).toBeVisible({ timeout: 10_000 });
   await expect(level.getByRole("slider", { name: "Snapshot" })).toHaveValue("4");
   await shot(page, "signals-desktop");
-  await expectHealthy(page, problems, { label: "signals tab" });
+  await expectHealthy(page, problems, { label: "a channel" });
 });
 
-test("the Signals tab fits a phone and an item with no channel offers the guide", async ({ page, request, problems }) => {
-  test.skip(!EXPLORER_SIGNALS_TAB, "the Signals tab is hidden for now: the hidden-tab test covers it");
+test("a channel fits a phone, and an asset with nothing measured says so", async ({ page, request, problems }) => {
   const p = await plant(request, "B");
   await page.setViewportSize({ width: 400, height: 800 });
-  await open(page, `/asset-register/explorer?arrange=positions&sel=${p.pump.id}&tab=signals`);
-  // On a phone the panel is its own screen: pick the row (the tabs' "For …" line names it too).
-  await page.getByLabel("Positions").getByText("Sig pump B", { exact: true }).click();
+  await open(page, `/asset-register/explorer?arrange=positions&sel=${p.pump.id}&tab=measurements&channel=${p.channel.id}`);
+  // On a phone the channel is its own screen, open from its address.
   await expect(page.getByRole("region", { name: "Spectrum" })).toBeVisible();
   const sideways = await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth + 1);
   expect(sideways, "the page scrolls sideways at 400 px").toBe(false);
   await shot(page, "signals-phone");
 
   const bare = await request.post(`${M}/positions`, { data: { name: "Sig bare pump" } }).then((r) => r.json());
-  await open(page, `/asset-register/explorer?arrange=positions&sel=${bare.id}&tab=signals`);
-  await page.getByLabel("Positions").getByText("Sig bare pump", { exact: true }).click();
-  await expect(page.getByText("No sensor channels here yet")).toBeVisible();
-  await expect(page.getByRole("link", { name: "How signal channels work" })).toBeVisible();
+  await page.setViewportSize({ width: 1280, height: 800 }); // the panel's heading says it; a phone's tree has none
+  await open(page, `/asset-register/explorer?arrange=positions&sel=${bare.id}&tab=measurements`);
+  await expect(page.getByText("Nothing measured here yet")).toBeVisible();
   expect(problems, "errors on the page").toEqual([]);
 });
 
 test("view controls: orders, log scale, editable bands with levels, the storage line, adding a file", async ({ page, request, problems }) => {
-  test.skip(!EXPLORER_SIGNALS_TAB, "the Signals tab is hidden for now: the hidden-tab test covers it");
   const p = await plant(request, "C");
-  await open(page, `/asset-register/explorer?arrange=positions&sel=${p.pump.id}&tab=signals`);
+  await open(page, `/asset-register/explorer?arrange=positions&sel=${p.pump.id}&tab=measurements&channel=${p.channel.id}`);
   const spectrum = page.getByRole("region", { name: "Spectrum" });
   await expect(spectrum.locator(".js-plotly-plot")).toBeVisible();
   await expect(page.getByText(/Snapshots in this workspace/)).toBeVisible();
@@ -128,20 +122,20 @@ test("view controls: orders, log scale, editable bands with levels, the storage 
   const form = page.getByRole("form", { name: "Add a snapshot" });
   await expect(form.getByText(/512 samples each/)).toBeVisible();
   await form.getByLabel(/^Axis names/).fill("X");
-  await form.getByLabel(/^Time taken/).fill("2026-10-30T10:00");
+  const taken = form.getByRole("group", { name: "Time taken" }).first();
+  await taken.getByLabel("Time taken: day").fill(new Date(Date.now() - 2 * 864e5).toISOString().slice(0, 10));
+  await taken.getByLabel("Time taken: time").fill("10:00");
   await form.getByRole("button", { name: "Add the snapshot", exact: true }).click();
   await expect(form.getByText("burst.csv: added.")).toBeVisible();
   await expect(page.getByText("6 snapshots")).toBeVisible();
   await shot(page, "signals-view-desktop");
-  await expectHealthy(page, problems, { label: "signals view controls" });
+  await expectHealthy(page, problems, { label: "a channel's view controls" });
 });
 
 test("a file with too many numbers is refused in plain words, and the controls fit a phone", async ({ page, request, problems }) => {
-  test.skip(!EXPLORER_SIGNALS_TAB, "the Signals tab is hidden for now: the hidden-tab test covers it");
   const p = await plant(request, "D");
   await page.setViewportSize({ width: 400, height: 800 });
-  await open(page, `/asset-register/explorer?arrange=positions&sel=${p.pump.id}&tab=signals`);
-  await page.getByLabel("Positions").getByText("Sig pump D", { exact: true }).click();
+  await open(page, `/asset-register/explorer?arrange=positions&sel=${p.pump.id}&tab=measurements&channel=${p.channel.id}`);
   const spectrum = page.getByRole("region", { name: "Spectrum" });
   await expect(spectrum).toBeVisible();
   await expect(spectrum.getByRole("radio", { name: "Orders" })).toBeVisible();
@@ -159,7 +153,7 @@ test("a file with too many numbers is refused in plain words, and the controls f
 });
 
 test("the Signals tab is hidden for now: no tab, an old address shows Summary, a channel's link opens the position", async ({ page, request, problems }) => {
-  test.skip(EXPLORER_SIGNALS_TAB, "the Signals tab is shown: the tests above cover it");
+  test.skip(EXPLORER_SIGNALS_TAB, "the Signals tab is shown");
   const p = await plant(request, "H");
   // Phone width first, desktop last: the health check at the end looks for the
   // panel's heading in the main pane, which the phone layout keeps off screen.
