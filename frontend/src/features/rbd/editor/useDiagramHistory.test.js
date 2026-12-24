@@ -1,0 +1,98 @@
+// A diagram just opened isn't changed, whenever its answer comes in: the editor's own two hooks,
+// run by React with nothing drawn (a component that shows nothing needs only a bare container).
+import test from "node:test";
+import assert from "node:assert/strict";
+import { createElement, useLayoutEffect } from "react";
+import { createRoot } from "react-dom/client";
+import useDiagramHistory from "./useDiagramHistory.js";
+import useDiagramState from "./useDiagramState.js";
+
+const NO_OP = () => {};
+const wait = (ms) => new Promise((done) => setTimeout(done, ms));
+const container = () => {
+  const events = { addEventListener: NO_OP, removeEventListener: NO_OP };
+  return { nodeType: 1, nodeName: "DIV", tagName: "DIV", namespaceURI: "http://www.w3.org/1999/xhtml", textContent: "",
+    ownerDocument: { nodeType: 9, ...events }, ...events };
+};
+const diagram = (label) => ({ unit: "Hours", edges: [], nodes: [
+  { id: "input", type: "input", position: { x: 0, y: 0 }, data: {} },
+  { id: "c1", type: "component", position: { x: 90, y: 0 }, data: { label } },
+] });
+const labels = (nodes) => nodes.map((n) => n.data?.label || n.id);
+
+// The editor as it starts, before its diagram's answer. `now()`: the hooks' values. `measured(then)`:
+// the canvas measures its blocks, and `then` runs once that's drawn but before its effects have run
+// (React lets other work in there when a render takes more than 5 ms).
+async function editor(t) {
+  const before = globalThis.window;
+  globalThis.window = { event: undefined, HTMLIFrameElement: class {} };
+  let now = null;
+  let drawn = null;
+  function Editor() {
+    const state = useDiagramState({ startsNew: false, fitWhenMeasured: NO_OP, setAutosaveHeld: NO_OP });
+    now = { ...state, ...useDiagramHistory({ ...state, setConnectHint: NO_OP }) };
+    if (drawn) for (const from = performance.now(); performance.now() - from < 20;);
+    useLayoutEffect(() => {
+      const then = drawn;
+      drawn = null;
+      if (then) Promise.resolve().then(then);
+    });
+    return null;
+  }
+  const root = createRoot(container());
+  t.after(async () => {
+    root.unmount();
+    await wait(20);
+    globalThis.window = before;
+  });
+  root.render(createElement(Editor));
+  await wait(30);
+  const measured = async (then) => {
+    drawn = then;
+    now.onNodesChange(now.nodes.map((n) => ({ id: n.id, type: "dimensions", dimensions: { width: 90, height: 40 } })));
+    await wait(80);
+  };
+  return { now: () => now, measured };
+}
+
+for (const [whose, readOnly] of [["a sample", true], ["the user's own", false]]) {
+  test(`${whose}, its answer in just as the canvas is measured: not changed, and nothing to undo`, async (t) => {
+    const { now, measured } = await editor(t);
+    await measured(() => now().loadGraph(diagram("PLC controller"), "r1", "Pump station", null, readOnly));
+    assert.deepEqual(labels(now().nodes), ["input", "PLC controller"]);
+    assert.equal(now().dirty, false);
+    assert.equal(now().dirtySinceStep, false);
+    assert.equal(now().history.past.length, 0); // Undo stops at the diagram as opened
+    assert.deepEqual(labels(now().history.present.state.nodes), ["input", "PLC controller"]);
+
+    // An edit is a change, and Undo goes back to the diagram as opened.
+    now().setNodes((nodes) => nodes.map((n) => (n.id === "c1" ? { ...n, data: { label: "Spare" } } : n)));
+    await wait(30);
+    assert.equal(now().dirty, true);
+    now().undo();
+    await wait(30);
+    assert.deepEqual(labels(now().nodes), ["input", "PLC controller"]);
+    assert.equal(now().dirty, false);
+  });
+}
+
+test("another diagram opened in its place, at the same moment: not changed either", async (t) => {
+  const { now, measured } = await editor(t);
+  now().loadGraph(diagram("First"), "r1", "One", null, false);
+  await wait(30);
+  assert.equal(now().dirty, false);
+  await measured(() => now().loadGraph(diagram("Second"), "r2", "Two", null, true));
+  assert.deepEqual(labels(now().nodes), ["input", "Second"]);
+  assert.equal(now().dirty, false);
+  assert.equal(now().history.past.length, 0);
+});
+
+test("a diagram opened with a block just added to it counts as changed, so it's saved", async (t) => {
+  const { now, measured } = await editor(t);
+  await measured(() => {
+    now().changedOnOpenRef.current = true;
+    now().loadGraph(diagram("Added"), "r1", "One");
+  });
+  assert.equal(now().dirty, true);
+  assert.equal(now().history.past.length, 0);
+});
