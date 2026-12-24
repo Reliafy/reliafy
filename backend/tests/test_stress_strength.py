@@ -3,6 +3,8 @@
 models, its 90% one-sided bound, the unit check, the MCP action and Download
 as Python."""
 
+import time
+
 import matplotlib
 
 matplotlib.use("Agg")
@@ -71,6 +73,37 @@ def test_the_bound_is_the_90_percent_one_sided_lower_bound_on_reliability(pair):
     assert b["reliability_lower"] == pytest.approx(want.lower, rel=1e-9)
     assert b["failure_upper"] == pytest.approx(1 - want.lower, rel=1e-9)
     assert b["reliability_lower"] < out["reliability"]
+
+
+def test_the_bound_is_the_same_on_a_busy_server(pair, monkeypatch):
+    """The page's bound, a second look at it and the downloaded script are worked out at three different
+    moments: how busy the server is at each mustn't change the number."""
+    client, strength, stress = pair
+    url, body = f"/api/models/{strength}/stress-strength", {"other_model_id": stress, "n_loads": 1000}
+    now, step = [time.perf_counter()], [0.0]
+
+    def clock():  # each reading is ``step`` seconds after the last: none of the test's own machine in it
+        now[0] += step[0]
+        return now[0]
+
+    monkeypatch.setattr(time, "perf_counter", clock)
+    quiet = client.post(url, json=body).json()["bound"]
+    step[0] = 1.0
+    assert client.post(url, json=body).json()["bound"] == quiet
+    assert f"n_draws={quiet['n_draws']}, " in client.post(f"{url}/export.py", json=body).text
+
+
+def test_the_draws_go_by_the_pair_not_the_clock():
+    def side(dist, data):
+        return ss.Side(label="", unit="kN", model=dist.fit(data))
+
+    normal = side(sp.Normal, STRENGTH)
+    assert ss._draws_for(normal, side(sp.LogNormal, LOADS), 1000) == ss.DRAWS
+    assert ss._draws_for(side(sp.Exponential, STRENGTH), side(sp.Exponential, LOADS), 1) == ss.DRAWS
+    # A hard integral (a narrow load against a strength that starts at zero), and a distribution whose
+    # quantiles are searched for: the page would keep people waiting.
+    assert ss._draws_for(side(sp.Exponential, STRENGTH), side(sp.LogNormal, LOADS), 1000) == ss.FEW_DRAWS
+    assert ss._draws_for(side(sp.Gamma, STRENGTH), side(sp.Exponential, LOADS), 1) == ss.FEW_DRAWS
 
 
 def test_the_open_model_can_be_the_stress(pair):

@@ -32,6 +32,7 @@ MYPY_MODULES = [
     "backend/errors.py",
     "backend/hashing.py",
     "backend/http_limits.py",
+    "backend/joint_pieces.py",
     "backend/levels.py",
     "backend/log_redaction.py",
     "backend/codes.py",

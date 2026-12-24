@@ -25,9 +25,10 @@ from __future__ import annotations
 
 import json
 import math
-import time
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from typing import Any, Optional
+
+import numpy as np
 
 from backend import fitting
 from backend.levels import LEVEL, ONE_SIDED_WORDS
@@ -40,11 +41,15 @@ from backend.optional import left_out
 KINDS = ("distribution", "flexible")
 #: RePyability's two-sided confidence whose lower end is the 90% one-sided lower bound.
 TWO_SIDED = 1.0 - 2.0 * (1.0 - LEVEL)
-#: The draws of both models' parameters behind the bound: fewer where one answer is slow
-#: (a pair with no closed form and a slow quadrature), so the page answers in a few seconds.
+#: The draws of both models' parameters behind the bound: fewer where one answer takes a lot of
+#: working out (:func:`_draws_for`), so the page doesn't keep people waiting.
 DRAWS, FEW_DRAWS = 1000, 300
-#: One answer slower than this (seconds) takes FEW_DRAWS.
-SLOW = 0.002
+#: The distributions (SurPyval's names) whose quantiles are a formula, so quick to ask for.
+QUICK = frozenset(("Weibull", "Exponential", "Normal", "LogNormal", "LogLogistic", "Gumbel", "GumbelLEV", "Logistic",
+                   "Rayleigh", "Uniform"))
+#: An answer that asks two QUICK models for more values than this takes FEW_DRAWS. Pairs ask for under
+#: 12,000 (about 1 ms) or over 20,000 (about 10 ms).
+MOST_VALUES = 16_000
 #: The seed of the draws: the same models give the same bound every time, and the script repeats it.
 SEED = 1
 #: The most loads in a row.
@@ -152,6 +157,34 @@ def _point(strength: Side, stress: Side, n: int):
             f"These two models can't be set against each other: {exc}") from exc
 
 
+class _Counted:
+    """A model that counts the values it's asked for."""
+
+    def __init__(self, model: Any):
+        self._model, self.values = model, 0
+
+    def __getattr__(self, name: str) -> Any:
+        found = getattr(self._model, name)
+        if name not in ("sf", "ff", "qf"):
+            return found
+
+        def ask(x, *args, **kwargs):
+            self.values += np.size(x)
+            return found(x, *args, **kwargs)
+        return ask
+
+
+def _draws_for(strength: Side, stress: Side, n: int) -> int:
+    """How many draws the bound of this pair takes. It goes by the models and the values one answer asks
+    them for, never by how long that took: a busy server would then draw fewer, and the same two models
+    show another bound."""
+    if any(getattr(getattr(side.model, "dist", None), "name", None) not in QUICK for side in (strength, stress)):
+        return FEW_DRAWS
+    counted = [replace(side, model=_Counted(side.model)) for side in (strength, stress)]
+    _point(counted[0], counted[1], n)
+    return DRAWS if sum(side.model.values for side in counted) <= MOST_VALUES else FEW_DRAWS
+
+
 def _chance(p: float) -> str:
     """A chance as a percentage with three significant figures of its smaller side (99.97%, never
     100.0%; 0.0275%), as the page's ``formatChanceSig``."""
@@ -193,11 +226,7 @@ def answer(strength: Side, stress: Side, n_loads: Any = 1, n_draws: Optional[int
     unit_note = check_units(strength, stress)
     point = _point(strength, stress, n)
     if n_draws is None:
-        # Timed warm (the first call loads code): a fast pair takes ~0.2 ms, a slow quadrature ~20 ms,
-        # each a decade from SLOW, so the same models get the same draws every time.
-        started = time.perf_counter()
-        _point(strength, stress, n)
-        n_draws = FEW_DRAWS if time.perf_counter() - started > SLOW else DRAWS
+        n_draws = _draws_for(strength, stress, n)
     lower = bound_note = None
     try:
         bounded = repyability.stress_strength(strength.model, stress.model, n_loads=n, uncertainty="fit",
@@ -316,8 +345,6 @@ def _has_extras(model) -> bool:
 def strength_at_age(rows: list):
     """A function of an age giving the strength's model there: each parameter on straight lines
     between the ages (``rows`` sorted, as ``_check_aged`` gives them)."""
-    import numpy as np
-
     ages = [r.age for r in rows]
     table = np.array([np.asarray(r.side.model.params, dtype=float) for r in rows])
     dist = rows[0].side.model.dist
@@ -332,7 +359,6 @@ def _crossing(strength_at, stress, lo: float, hi: float, n: int, target: float) 
     """``(age, where)``: the first age in ``[lo, hi]`` at which the chance of failing reaches
     ``target`` and where it is: "between", "by_first" (already at the first age) or
     "not_reached" (age None)."""
-    import numpy as np
     from scipy.optimize import brentq
 
     from backend.services import repy_compat
