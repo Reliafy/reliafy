@@ -40,7 +40,7 @@ export default function DowntimePanel({ row, today, version, viewOnly, onSelect 
         {editable && <Button variant="secondary" size="sm" onClick={() => setForm({ stop: null })}>Add a stop</Button>}
       </div>
       {error && <LoadFailed error={error} what="Couldn't load the downtime." onRetry={load} />}
-      <ResultSummary stats={downtimeStats(data)}>
+      <ResultSummary className="rs-three" stats={downtimeStats(data)}>
         {data.out_of_service_hours > 0 && `Out of service for ${hoursText(data.out_of_service_hours)} of it: a stop then isn't downtime.`}
       </ResultSummary>
       <StopList of={{}} stops={data.stops} usual={row.key} editable={editable} onEdit={(stop) => setForm({ stop })} onChanged={load}

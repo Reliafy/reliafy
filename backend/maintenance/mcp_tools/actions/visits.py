@@ -1,4 +1,4 @@
-"""``visits.<action>``: putting a visit off or skipping it, its notice and working days, and spreading
+"""``visits.<action>``: deferring a visit or skipping it, its notice and working days, and spreading
 first dates.
 """
 from typing import Annotated, Any, Literal
@@ -19,7 +19,7 @@ def maintenance_visits(
         reason: str | None = None,
         to: Annotated[str | None, Field(description="defer: the new date, after the one it's due on now.")] = None,
         to_reading: Annotated[float | None, Field(description=(
-            "defer, a task or package by use: the meter reading it's put off to, instead of to."))] = None,
+            "defer, a task or package by use: the meter reading it's deferred to, instead of to."))] = None,
         legal_ok: Annotated[bool | None, Field(description=(
             "A law, regulation or standard requires a task on it, and the person responsible says it may "
             "be moved. Ask; never assume."))] = None,
@@ -45,7 +45,7 @@ def maintenance_visits(
             "are spread one by one."))] = None,
         start: Annotated[str | None, Field(description="spread: the first date (default today).")] = None,
         dry_run: bool | None = None) -> dict[str, Any]:
-    """Visits: put one off, skip it, how early its job is raised, working days, first dates spread out.
+    """Visits: defer one, skip it, how early its job is raised, working days, first dates spread out.
     How-to: maintenance guide topics run (moving a visit) and plan (notice, working days, spreading)."""
     m = m_for(ctx)
     if action == "defer":

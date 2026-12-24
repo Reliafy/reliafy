@@ -6,7 +6,7 @@ import {
   NOWHERE, aheadFrom, aheadParams, amount, buyNote, buySentence, comingText, costOffer, elsewhereText, insteadOf, jobPartState, jobStoreText, levelsBody,
   levelsMissing, moveMissing, orderBody, orderMissing, orderStatus, ordersSentence, placeStoreText, receiveBody, receiveMissing,
   runOutLeavesOut, runOutSentence, shortByVisit, shortKey, shortPartsText, shownOrders, shownStock, showsJobParts, stockChips, stockSentence, storeOptions,
-  storeTab, storesPath, workLine,
+  storeTab, storesPath, visitShortWhere, workLine,
 } from "./stores.js";
 
 const seal = { id: "p1", part_number: "S-100", name: "Mechanical seal", unit: "each", unit_cost: 120 };
@@ -100,7 +100,7 @@ const order = (more = {}) => ({ id: "o1", part: seal, location: main, quantity: 
 
 test("an order's status, its list and its answer", () => {
   assert.deepEqual(orderStatus(order(), "2026-11-09"), { tone: "neutral", text: "On order" });
-  assert.deepEqual(orderStatus(order({ late: true }), "2026-11-24"), { tone: "danger", text: "Late by 4 days" });
+  assert.deepEqual(orderStatus(order({ late: true }), "2026-11-24"), { tone: "danger", text: "4 days late" });
   assert.deepEqual(orderStatus(order({ received: 2, to_come: 3, status: "part_received" }), "2026-11-09"), { tone: "accent", text: "2 of 5 arrived" });
   assert.equal(orderStatus(order({ received: 5, to_come: 0, status: "received" }), "2026-11-09").text, "Arrived");
   const cancelled = order({ received: 2, to_come: 0, status: "cancelled" });
@@ -189,6 +189,15 @@ test("which store, and why", () => {
 test("a visit that will be short is found by its package or task and its date", () => {
   const found = shortByVisit({ visits: [{ for: { kind: "package", id: "k1" }, on: "2026-12-25", parts: [{ part: seal, short: 1 }, { part: oil, short: 2 }] }] });
   assert.equal(found[shortKey("k1", "2026-12-25")], "S-100 short by 1, OIL-46 short by 2 L");
+});
+
+test("a visit that's short says which store, where there's more than one", () => {
+  const depot = { id: "s2", name: "Depot" };
+  const one = { parts: [{ part: seal, short: 1, location: main }, { part: oil, short: 2, location: main }] };
+  assert.equal(visitShortWhere(one, 1), "S-100 short by 1, OIL-46 short by 2 L");
+  assert.equal(visitShortWhere(one, 2), "S-100 short by 1, OIL-46 short by 2 L in Main store");
+  assert.equal(visitShortWhere({ parts: [one.parts[0], { ...one.parts[1], location: depot }] }, 2),
+    "S-100 short by 1 in Main store; OIL-46 short by 2 L in Depot");
 });
 
 test("a job's line in My work names two short parts, and counts the rest", () => {

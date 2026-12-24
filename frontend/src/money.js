@@ -3,7 +3,7 @@
 // user works in; the symbol only labels them, nothing is converted. A symbol
 // of letters ("AUD") is followed by a space; a sign ("$", "€", "A$") isn't.
 // Tested in money.test.js.
-import { formatNumber } from "./format.js";
+import { formatDecimals, formatNumber } from "./format.js";
 
 const MISSING = "—";
 
@@ -29,6 +29,13 @@ export function prefixCurrency(amount, symbol = current) {
   return `${neg ? "−" : ""}${sym}${spaced(sym) ? " " : ""}${neg ? text.slice(1) : text}`;
 }
 
+// An amount somebody entered, or a sum of them, to the cent: "$1,255", "$13.50" (formatCost is for a
+// worked-out one: it keeps three figures, so a price of 1,255 would read $1,260).
+export function exactCost(v, symbol = current) {
+  if (v == null || v === "" || !Number.isFinite(Number(v))) return MISSING;
+  const n = Math.round(Number(v) * 100) / 100 || 0;
+  return prefixCurrency(formatDecimals(n, Number.isInteger(n) ? { max: 0 } : { min: 2, max: 2 }), symbol);
+}
 
 // A cost: (255.4, "$") → "$255"; (-1200, "€") → "−€1,200"; (3400, "AUD") →
 // "AUD 3,400". ``sig`` as formatNumber (3 by default).

@@ -9,6 +9,7 @@ from functools import partial
 import numpy as np
 
 from backend.maintenance import service as svc
+from backend.maintenance.decision_timing import words as timing_words
 from backend.maintenance.service import Invalid, Maintenance
 from backend.maintenance.forecasting.windows import (
     ASSUMES_24H, MAX_POSITIONS, MAX_ROWS, MAX_TASKS, RANGE_LEVEL, RANGE_WORDS, _check, _money, _num, _short,
@@ -162,7 +163,7 @@ def position_forecast(m: Maintenance, position_id: str, root: str | None = None,
                 tasks_out.append({
                     "id": task["id"], "name": task["name"],
                     "position": {"id": node["id"], "name": node.get("name", "")},
-                    "how_often": view["limits"][0]["limit"] if view.get("limits") else "",
+                    "how_often": timing_words(view),
                     "by_use": by_use, "dates": dates, "moments": moments if any(moments) else [],
                     "limits": list(due.limits),
                     "overdue": overdue, "count": len(done),

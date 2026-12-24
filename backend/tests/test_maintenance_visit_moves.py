@@ -199,7 +199,7 @@ def test_a_task_by_use_is_put_off_to_a_reading(m, clock):
 
 def test_putting_it_back(m, clock):
     _, tid = _check(m)
-    with pytest.raises(Invalid, match="hasn't been put off or skipped"):
+    with pytest.raises(Invalid, match="hasn't been deferred or skipped"):
         m.put_visit_back(tid)
     m.defer_visit(tid, "2027-02-05", "a")
     m.defer_visit(tid, "2027-02-08", "b")

@@ -217,7 +217,8 @@ and failure_cost (expected), with failures_range / cost_range when one model is 
 done that period. totals: the same for the whole forecast, with its range. Ranges are 90%: the 5th to 95th \
 percentile of outcomes; with several positions the total's range assumes they fail independently.
 - Cost split (rows and totals): planned_cost = labour_cost + materials_cost (each task's LSA lines) + \
-visits_cost (visits x the package's visit_cost, or a lone task's; same position and time = one visit) + \
+visits_cost (visits x the package's visit_cost, or a lone task's; a package's visit is one however many \
+positions it's on, and visits to one position at the same time are one) + \
 other_planned_cost (a typed cost its LSA doesn't explain); unplanned_cost (= failure_cost) = failures x what a \
 failure costs (failure_cost + downtime_hours x downtime_rate, on the failure mode, else its position class: \
 failure_modes.update, reliability.class_costs); downtime_hours, downtime_cost; total_cost; total_complete \
@@ -622,8 +623,8 @@ the life data stays right. The result's packages, lines_added and packages_skipp
 work_orders.generate with package_id raises that package's next visit now and nothing else. A task overdue when it went \
 into a package stays overdue from its own due date until it's done (overdue_before_package).
 - Moving a visit: maintenance get.visit (id: a task, a package or an open work order) says when it's due, its \
-original date, every time it was put off, and what a skip would do. visits.defer (target_id, reason, to: a later \
-date, or to_reading for a task by use) puts it off: lists and lateness go by the new date, and the record keeps the \
+original date, every time it was deferred, and what a skip would do. visits.defer (target_id, reason, to: a later \
+date, or to_reading for a task by use) defers it: lists and lateness go by the new date, and the record keeps the \
 original one with every deferral, who and why. On a fixed pattern it stays before the next one. visits.skip \
 (target_id, reason) doesn't hold it: the next is the next in its pattern, and an open job for it is cancelled; one \
 that's been started is closed instead. A package's visits that have passed since (get.visit's passed) stay due unless \

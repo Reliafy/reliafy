@@ -181,6 +181,8 @@ for (const width of [1280, 400]) {
     await form.getByRole("button", { name: "Save", exact: true }).click();
     const ask = page.getByRole("dialog", { name: `Change how often “Test the relief valve ${tag}” is done?` });
     await ask.getByRole("radio", { name: /Leave it as it is/ }).check();
+    // What's picked is worked out again, and with it which lines are ticked to begin with: read them once it's settled.
+    await expect(ask.getByText("Working out the figures…")).toHaveCount(0);
     const line = ask.getByRole("checkbox", { name: `Take the task off work order #${job.number}` });
     if (!(await line.isChecked())) await line.check();
     await expect(ask).toContainText(/Its visit on .+ is then skipped\./);

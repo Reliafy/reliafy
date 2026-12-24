@@ -2,7 +2,7 @@
 // jobs, visits or stops it counts (PerformanceList.jsx).
 import { useState } from "react";
 import { Link } from "react-router-dom";
-import { ASSET_COLUMNS, PERSON_COLUMNS, UP_COLUMNS, amountText, answerText, money, monthChart, partRows, plural } from "../maintenancePerformance.js";
+import { ASSET_COLUMNS, PERSON_COLUMNS, UP_COLUMNS, amountText, answerText, money, moneySaid, monthChart, partRows, plural } from "../maintenancePerformance.js";
 import { formatCount, formatDecimals } from "../format.js";
 import usePhone from "../usePhone.js";
 import Plot from "./Plot.jsx";
@@ -63,7 +63,7 @@ export function FigureCard({ x, months, listTo, children }) {
           <span key={u.reason}>{i > 0 && "; "}{u.reason.charAt(0).toLowerCase() + u.reason.slice(1)} (<Link to={listTo(x.key, { key: u.reason })}>{formatCount(u.visits)}</Link>)</span>
         ))}.</p>
       )}
-      {x.notes.filter((n) => !(x.unjudged?.length && n.includes("couldn't be judged"))).map((n) => <p key={n} className="text-muted sm m-0">{n}</p>)}
+      {x.notes.filter((n) => !(x.unjudged?.length && n.includes("couldn't be judged"))).map((n) => <p key={n} className="text-muted sm m-0">{moneySaid(x.key, n)}</p>)}
       {x.ranking && x.count > 0 && <p className="text-muted sm m-0">{x.ranking.text}</p>}
       {chart && <Fold title="Month by month"><MonthTable x={x} months={months} listTo={listTo} /></Fold>}
     </Card>

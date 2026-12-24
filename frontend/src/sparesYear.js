@@ -19,6 +19,19 @@ export function countedText(row, today) {
   return `counted ${Math.round(days / 30.4375)} months ago`;
 }
 
+// Which stores a package's "usable now" is in (one part of get.package_parts, and how many stores there are):
+// it counts them all, and the visit takes its parts from its own. Nothing to say with one store.
+export function usableWhere(row, stores) {
+  if (!(stores > 1)) return "";
+  const from = row.draws_on || [];
+  if (!from.length) return "in all stores; none is set for this visit";
+  const here = from.reduce((n, x) => n + x.quantity, 0);
+  const names = from.map((x) => (from.length > 1 ? `${formatNumber(x.quantity)} in ${x.location.name}` : x.location.name)).join(", ");
+  if (from.length > 1) return `in all stores: ${names}, which this visit uses`;
+  if (row.usable_now > 0 && here >= row.usable_now) return `in ${names}, the store this visit uses`;
+  return `in all stores, ${here > 0 ? formatNumber(here) : "none"} in ${names}, the one this visit uses`;
+}
+
 // A count is old once it's more than 12 weeks back (or never made): the stock may be out of date.
 export function countIsOld(row, today) {
   if (!row?.counted_on) return true;

@@ -1276,7 +1276,7 @@ When things are due, worked out on read (nothing about visits is projected):
   the last dealt with, not the first from today on (`visits_owed.py`). Dealt
   with: skipped, raised on a work order that's closed (with the visits that
   passed while it was open), or every task due on it done since. A cancelled work
-  order deals with nothing. One put off, or moved to the working day after, is
+  order deals with nothing. One deferred, or moved to the working day after, is
   owed from the day it's held. So a visit nobody raised
   (the daily run was down, a reading typed in days late) stays owed, late by
   the package's window, and is raised as one work order that also covers any
@@ -1382,8 +1382,9 @@ answer is put together, so every read of a due date has it; a task in an active
 package goes by the package's `timing` instead. Leaving the package (taken out, or
 the package retired) writes `task.counts_from_set` when the two differ, and
 `schedule.restarted` when the package's restart is later than anything the task
-has, so it goes on counting as its visits did (`count_as_packaged`).
-`plan_dates.py`.
+has, so it goes on counting as its visits did (`count_as_packaged`). A visit
+that was skipped or deferred writes the same `visit.skipped` or `visit.deferred`
+on the task. `plan_dates.py`, `visit_moves.py`.
 
 Working days are worked out on read, so changing them moves only
 visits still to come: a job already raised keeps its date. One required by law (a

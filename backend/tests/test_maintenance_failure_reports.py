@@ -1010,6 +1010,28 @@ def test_two_processes_sharing_a_log_never_share_a_number(shared_mongo):
     assert a.s.snapshot() == before
 
 
+def test_the_shared_logs_counter_gives_each_number_once(shared_mongo, monkeypatch):
+    """The stand-in for MongoDB as well: each look at the counter waits a moment first, so another's
+    count between adding one and reading it back would give both the same number."""
+    import time
+
+    import mongomock
+
+    from backend.maintenance.store import MongoEventLog
+
+    look = mongomock.collection.Collection.find_one
+
+    def slowly(self, *args, **kwargs):
+        time.sleep(0.002)
+        return look(self, *args, **kwargs)
+
+    monkeypatch.setattr(mongomock.collection.Collection, "find_one", slowly)
+    logs = [MongoEventLog(shared_mongo()) for _ in range(3)]
+    taken = [n for got in _together(*[lambda log=log: [log.next_number(ORG, "failure_report", floor=0) for _ in range(10)]
+                                      for log in logs]) for n in got]
+    assert sorted(taken) == list(range(1, 31))
+
+
 def test_the_counter_starts_from_the_numbers_already_there_and_never_goes_back(m):
     from backend.maintenance import purge
 

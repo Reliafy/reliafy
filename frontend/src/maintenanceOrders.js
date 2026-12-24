@@ -122,6 +122,10 @@ export function orderLateText(wo, today) {
   return by && `${by} late`;
 }
 
+// The package a job is a visit of, for the line under its title: "" when the title is the package's own name,
+// as a visit's is until somebody changes it.
+export const orderPackage = (wo) => (wo?.package && wo.package.name !== wo.title ? wo.package.name : "");
+
 // A work order as a phone shows it, under its "#12 Title": when, then where
 // ("18 days late · Pool Area", "Due 4 Dec 2026 · Media filter"). `late` marks the
 // first part as late (the words say it too). Where: its location, else what it's on.
@@ -158,11 +162,11 @@ export function orderKind(wo) {
 // on each asset): "27 work orders late · 5 tasks overdue with no work order".
 // A task with a work order open counts as its work order, so nothing is counted
 // twice. `worst`: how late the latest is ("33 days"), said after the work orders
-// ("27 work orders late (the latest by 33 days)"). "" when nothing is late.
+// ("27 work orders late (by up to 33 days)"). "" when nothing is late.
 export function lateWorkText(late, { worst = "" } = {}) {
   const wos = late?.work_orders_late || 0;
   const tasks = late?.tasks_overdue_without_work_order || 0;
-  const by = worst ? ` (the latest by ${worst})` : "";
+  const by = worst ? ` (by up to ${worst})` : "";
   return [
     wos ? `${plural(wos, "work order", "work orders")} late${by}` : null,
     tasks ? `${plural(tasks, "task", "tasks")} overdue with no work order` : null,
@@ -178,8 +182,8 @@ function worstLate(open, today) {
   return overdue.filter((w) => !byDate.includes(w)).sort((a, b) => b.by_meter.over - a.by_meter.over).map((w) => lateBy(w))[0] || "";
 }
 
-// The answer first, above the tabs: "38 open work orders. 27 work orders late (the
-// latest by 33 days) · 5 tasks overdue with no work order. 54 due in the next 30 days."
+// The answer first, above the tabs: "38 open work orders. 27 work orders late (by
+// up to 33 days) · 5 tasks overdue with no work order. 54 due in the next 30 days."
 // `late`: the overview's late counts (lateWorkText).
 export function ordersSummary({ open = [], due = null, horizon = DUE_DEFAULT, today = null, late = null } = {}) {
   let text = open.length ? `${plural(open.length, "open work order", "open work orders")}.` : "No open work orders.";

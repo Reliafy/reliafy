@@ -37,6 +37,7 @@ from datetime import date, timedelta
 
 from backend.maintenance import service as svc
 from backend.maintenance.service import Invalid, Maintenance
+from backend.maintenance.stock_places import StoreFinder
 from backend.services import running_clock, spares
 from backend.services import spares_year as engine
 
@@ -440,8 +441,8 @@ def _fleet_units(m: Maintenance, top: dict, size: int, hours_per_day, horizon_da
 
 # ---- the parts ---------------------------------------------------------------------------------
 
-def _usable(m: Maintenance, pt: dict) -> float:
-    """Usable stock of a part: it, what supersedes it and what's interchangeable, in every store."""
+def _usable_as(m: Maintenance, pt: dict) -> list[dict]:
+    """The parts that will do for a part: it, what supersedes it and what's interchangeable."""
     chain = m._successors(pt)
     skip = {pt["id"]} | {c["id"] for c in chain}
     alts = {}
@@ -449,7 +450,37 @@ def _usable(m: Maintenance, pt: dict) -> float:
         for a in m.s.out(m.org, src["id"], "INTERCHANGEABLE"):
             if a["id"] not in skip:
                 alts[a["id"]] = a
-    return sum(m._part_brief(x)["on_hand"] for x in [pt, *chain, *alts.values()])
+    return [pt, *chain, *alts.values()]
+
+
+def _usable(m: Maintenance, pt: dict) -> float:
+    """Usable stock of a part (_usable_as), in every store."""
+    return sum(m._part_brief(x)["on_hand"] for x in _usable_as(m, pt))
+
+
+def _visit_stores(m: Maintenance, root: dict, position_ids) -> tuple[int, dict]:
+    """The stores a package's next visit takes its parts from: (how many stores there are, {position id: the
+    store's id, or None where none is set}). Its job's own choice first, when the job is raised."""
+    finder = StoreFinder(m)
+    job = m._package_state(root)["open"]
+    subjects = {pid: m.s.node(m.org, pid) for pid in position_ids if pid}
+    if job:
+        on = m.s.out(m.org, job["id"], "ON")
+        store = finder.of_job(job, on[0] if on else None)[0]
+        return len(finder.stores), dict.fromkeys(subjects, store)
+    return len(finder.stores), {pid: finder.at(node)[0] for pid, node in subjects.items()}
+
+
+def _held_at(m: Maintenance, pt: dict, store_ids) -> list[dict]:
+    """How much of a part, or of one that will do for it, each of these stores holds: [{location, quantity}]."""
+    held = dict.fromkeys(sorted(store_ids), 0.0)
+    for x in _usable_as(m, pt):
+        for st in m._stocks(x["id"]):
+            at = m.s.out(m.org, st["id"], "AT")[0]["id"]
+            if at in held:
+                held[at] += float(st.get("quantity") or 0)
+    rows = [{"location": {"id": i, "name": (m.s.node(m.org, i) or {}).get("name", "")}, "quantity": q} for i, q in held.items()]
+    return sorted(rows, key=lambda r: r["location"]["name"].lower())
 
 
 def _counted(m: Maintenance, pt: dict) -> dict:
@@ -812,7 +843,9 @@ def package_parts(m: Maintenance, package_id: str, *, fetch=None, leave_out=(), 
     rollup lists them), against usable stock, and when an order placed today arrives: before the visit or after,
     and the chance that what's wanted before it lands (the visit's jobs and failures everywhere the
     part is used) is more than the stock usable now. ``leave_out``: tasks taken off this visit (a
-    what-if)."""
+    what-if). ``draws_on`` on each part: what the store this visit takes its parts from holds of it (more
+    than one, where its positions draw on different stores; empty, where none is set); ``stores``: how many
+    stores there are. ``usable_now`` counts them all."""
     pkg = m._live_package(package_id)
     root = m._package_chain(pkg)[-1]
     visits = m._package_next_visits(root, 1)
@@ -848,6 +881,8 @@ def package_parts(m: Maintenance, package_id: str, *, fetch=None, leave_out=(), 
     found = {pid: pt for pid, pt in found.items() if pt is not None}
     longest = max([_settings(pt, level, None)["lead_time_days"] for pt in found.values()] + [0.0])
     ctx = build(m, {}, horizon_days=max(longest, day + 1.0) + 1.0, fetch=fetch, leave_out=leave) if found else None
+    n_stores, store_of = _visit_stores(m, root, {j["position"]["id"] for jobs in lines.values() for j in jobs}) \
+        if found else (0, {})
     rows = []
     for pid, jobs in sorted(lines.items(), key=lambda kv: (found.get(kv[0]) or {}).get("part_number", "")):
         pt = found.get(pid)
@@ -876,7 +911,8 @@ def package_parts(m: Maintenance, package_id: str, *, fetch=None, leave_out=(), 
                      "needed": needed, "needed_most": most, "usable_now": usable, "short": most > usable + 1e-9,
                      "left_after": usable - needed, **st, "order_today_arrives": arrives,
                      "arrives_before_visit": arrives <= visit["on"],
-                     "chance_short_before_arrival": risk, **_counted(m, pt)})
+                     "chance_short_before_arrival": risk, **_counted(m, pt),
+                     "draws_on": _held_at(m, pt, {store_of.get(j["position"]["id"]) for j in jobs} - {None})})
     words = f"Next visit {engine._short(visit['on'])}: {len(rows)} part{'s' if len(rows) != 1 else ''}."
     short = [r for r in rows if r["short"]]
     if short:
@@ -884,6 +920,6 @@ def package_parts(m: Maintenance, package_id: str, *, fetch=None, leave_out=(), 
                                          f"{r['usable_now']:g} usable)" for r in short) + "."
     return {"package": {"id": root["id"], "name": root["name"], "shutdown": bool(root.get("shutdown"))},
             "visit": {"on": visit["on"], "tasks": len(visit["task_ids"])}, "today": today,
-            "leave_out": sorted(leave), "parts": rows, "summary": words,
+            "leave_out": sorted(leave), "parts": rows, "stores": n_stores, "summary": words,
             "rule": ("The chance of running out counts every use of the part before an order placed today lands "
                      "(this visit's jobs and failures wherever the part is used) against the stock usable now.")}

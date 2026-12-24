@@ -10,7 +10,7 @@ import Chip from "./ui/Chip.jsx";
 import { TextInput } from "./ui/Controls.jsx";
 import { DateInput } from "./ui/DateTimeInput.jsx";
 import "./OperationsTable.css";
-import { formatDecimals } from "../format.js";
+import { exactCost } from "../money.js";
 import EmptyState from "./ui/EmptyState.jsx";
 import { CardHeader } from "./ui/Card.jsx";
 
@@ -115,7 +115,7 @@ export function OperationsShutdowns({ op, position, readOnly = null, onChanged, 
               <span>{windowText(w, { from: false })}</span>
               <span className="text-muted sm">
                 {w.own ? "Set here" : `From ${w.source?.name || "above"}`}
-                {w.kind === "shutdown" && w.cost != null ? ` · costs ${formatDecimals(w.cost)} each time` : ""}
+                {w.kind === "shutdown" && w.cost != null ? ` · costs ${exactCost(w.cost)} each time` : ""}
                 {w.rule ? ` · ${w.rule}` : ""}
                 {w.kind === "shutdown" && w.package_id && (
                   <>{" · "}<Link to={pkgLink(w.package_id)}>Open the package</Link></>

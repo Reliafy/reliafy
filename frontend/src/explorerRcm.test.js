@@ -92,9 +92,9 @@ test("the Task cell says how many more tasks a mode has; a second task on a cost
     tasks: [{ id: "t1", name: "Weekly pH check", text: "Weekly pH check", interval: 1, unit: "weeks", shared_with: 2 },
       { id: "t2", name: "Replace the acid pump", text: "Replace the acid pump", interval: 24, unit: "months", shared_with: 0 }] } };
   const row = (m) => ({ type: "mode", ref: m, sum: { modes: 1, tasks: 1 }, kids: [] });
-  assert.equal(taskWithInterval(row(two)), "Weekly pH check · every 1 week · +1 task");
+  assert.equal(taskWithInterval(row(two)), "Weekly pH check · every week · +1 task");
   assert.equal(COLUMN.task.text(row(two)), "Weekly pH check · +1 task");
-  assert.equal(TASK_WITH_INTERVAL.text(row(two)), "Weekly pH check · every 1 week · +1 task");
+  assert.equal(TASK_WITH_INTERVAL.text(row(two)), "Weekly pH check · every week · +1 task");
   assert.match(secondTaskHint(row(two)), /What does this catch that “Weekly pH check” doesn't\?/);
   assert.equal(secondTaskHint(row({ ...two, consequence: "safety" })), null);
   assert.equal(secondTaskHint(row({ ...two, decision: null })), null);
@@ -102,9 +102,9 @@ test("the Task cell says how many more tasks a mode has; a second task on a cost
   assert.equal(secondTaskHint(row({ ...two, decision: { outcome: "fixed_interval", task: "Replace the diaphragm" } })), null);
   // One task, or an older read with only the decision's task: nothing more.
   const one = { ...two, decision: { ...two.decision, tasks: two.decision.tasks.slice(0, 1) } };
-  assert.equal(taskWithInterval(row(one)), "Weekly pH check · every 1 week");
+  assert.equal(taskWithInterval(row(one)), "Weekly pH check · every week");
   const old = { ...two, decision: { outcome: "on_condition", task: "Weekly pH check", interval: 1, interval_unit: "weeks" } };
-  assert.equal(taskWithInterval(row(old)), "Weekly pH check · every 1 week");
+  assert.equal(taskWithInterval(row(old)), "Weekly pH check · every week");
   assert.equal(phoneLine(row(two)), "Operational · On condition · 1 week · Weekly pH check · +1 task");
 });
 
@@ -219,7 +219,7 @@ test("the Task cell with the interval folded in", () => {
   assert.equal(taskWithInterval(m({ outcome: "fixed_interval", task: "Inspect roof tubes", interval: 12, interval_unit: "months" })),
     "Inspect roof tubes · every 12 months");
   assert.equal(taskWithInterval(m({ outcome: "fixed_interval", task: "Empty the basket", interval: 1, interval_unit: "weeks" })),
-    "Empty the basket · every 1 week");
+    "Empty the basket · every week");
   assert.equal(taskWithInterval(m({ outcome: "on_condition", interval: 3, interval_unit: "months" })), "Every 3 months");
   assert.equal(taskWithInterval(m({ outcome: "rtf", task: "Replace the motor" })), "Replace the motor");
   assert.equal(taskWithInterval(m(null)), "");
@@ -792,7 +792,7 @@ test("a task row's cells, phone line, menu and search", () => {
   const t2 = cellRow(d.rows.get(taskKey("m1", "t2")));
   assert.equal(COLUMN.decision.text(t1), "On condition");
   assert.equal(COLUMN.task.text(t1), "every 4 weeks · Serves 2 here");
-  assert.equal(COLUMN.task.text(t2), "every 1 year · In: Yearly overhaul");
+  assert.equal(COLUMN.task.text(t2), "every year · In: Yearly overhaul");
   // How often is in the Interval column, as a failure mode's row has it.
   assert.equal(COLUMN.interval.text(t1), "4 weeks");
   assert.equal(COLUMN.interval.text(t2), "1 year");

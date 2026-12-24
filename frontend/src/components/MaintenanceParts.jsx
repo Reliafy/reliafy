@@ -1,4 +1,5 @@
 import { useEffect, useId, useState } from "react";
+import { everyText as everyWords } from "../rcmWorksheet.js";
 import { taskEveryText } from "../taskEvery.js";
 import { useWorkManagementOn } from "../ConfigProvider.jsx";
 import { Link } from "react-router-dom";
@@ -391,7 +392,7 @@ export function Proposals({ proposals, onDecided, showPosition = true }) {
             {showPosition && p.position && <> on <Link to={`/asset-register/positions/${p.position.id}`} title={p.position.path || p.position.name}>{proposalWhere(p.position)}</Link></>}
             {": "}
             {p.kind === "interval"
-              ? <>{p.task?.how_often || `every ${p.current.interval} ${p.current.unit}`} → <strong>every {p.proposed.interval} {p.proposed.unit}</strong></>
+              ? <>{p.task?.how_often || everyWords(p.current)} → <strong>{everyWords(p.proposed)}</strong></>
               : <strong>stop scheduling it (run to failure)</strong>}
           </p>
           <p className="text-muted">{p.reason}</p>

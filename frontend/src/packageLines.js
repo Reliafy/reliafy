@@ -100,8 +100,13 @@ export function markBody(choice, text = "", { found = "other", mode = null, caus
   return { state: "problem", finding: { kind: "inspect", finding: found, ...named, ...(cause ? { cause } : {}), notes: t } };
 }
 
-// Lines with no answer yet: their names, in order.
-export const unanswered = (lines) => (lines || []).filter((l) => !lineChoice(l)).map((l) => l.name);
+// Lines with no answer yet: their names, in order, with where when another line has the same name
+// ("Grease bearings on Pump A").
+export function unanswered(lines) {
+  const names = (lines || []).map((l) => l.name);
+  return (lines || []).filter((l) => !lineChoice(l))
+    .map((l) => (l.subject?.name && names.indexOf(l.name) !== names.lastIndexOf(l.name) ? `${l.name} on ${l.subject.name}` : l.name));
+}
 
 // What the Close button says while lines are unanswered (null once all are).
 export function closeBlocker(lines) {

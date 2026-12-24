@@ -271,6 +271,52 @@ def test_a_visit_skipped_on_its_package_isnt_owed_by_a_task_taken_out(m, x, cloc
     _same_after_rebuild(m)
 
 
+@pytest.mark.parametrize("leave", ["taken out", "retired"])
+@pytest.mark.parametrize("timing, own", [("fixed", "2027-04-10"), ("from_last_visit", "2027-04-14")])
+def test_a_visit_put_off_stays_put_off_for_a_task_taken_out(m, x, clock, timing, own, leave):  # noqa: F811
+    """The date agreed for the visit is the one the task was next due on: leaving the package doesn't make it
+    late. The first date, both reasons and who gave them stay on the record."""
+    m.update_package(x["service"], timing=timing)
+    _visit_done(m, clock, x, "2027-01-14")
+    clock("2027-04-05")
+    m.defer_visit(x["service"], to="2027-04-28", reason="Engine needed")
+    clock("2027-04-16")
+    m.defer_visit(x["service"], to="2027-05-04", reason="No fitter")
+    assert _due(m, x["oil"]) == "2027-05-04"
+    if leave == "taken out":
+        m.remove_package_task(x["service"], x["oil"])
+        assert _next(m, x["service"], 1) == ["2027-05-04"]  # the package's own is as it was
+    else:
+        m.retire_package(x["service"])
+    visit = m.visit(x["oil"])
+    assert (_due(m, x["oil"]), visit["original_due"]) == ("2027-05-04", own)
+    assert [(e["from"], e["to"], e["reason"], e["on"]) for e in visit["deferrals"]] == [
+        (own, "2027-04-28", "Engine needed", "2027-04-05"), ("2027-04-28", "2027-05-04", "No fitter", "2027-04-16")]
+    assert not m._task_view(m._get(x["oil"], "Task"))["overdue"]
+    # Done, the next one is where it always was.
+    clock("2027-05-04")
+    m.close_work_order(m.open_work_order(None, None, "preventive", x["oil"])["id"], CLOSE)
+    assert _due(m, x["oil"]) == ("2027-07-10" if timing == "fixed" else "2027-08-04")
+    _same_after_rebuild(m)
+
+
+def test_only_a_task_on_the_visit_put_off_takes_its_date(m, x, clock):  # noqa: F811
+    """A task on every 2nd visit isn't on it. With the job raised, the task stays on that job."""
+    filters = m.create_task(x["engine"], "Change filters", 6, "months")["id"]
+    m.add_package_task(x["service"], filters, visit_rule="nth", every_nth=2)
+    clock("2027-01-05")
+    m.defer_visit(x["service"], to="2027-01-20", reason="Engine needed")
+    own = m._package_next_visits(m._get(x["service"], "WorkPackage"), 2)[1]["on"]
+    m.remove_package_task(x["service"], filters)
+    assert _due(m, filters) != "2027-01-20" and not m.visit(filters)["deferrals"] and own == "2027-04-10"
+    clock("2027-01-18")
+    job = m.raise_package_visit(x["service"])["work_order"]["id"]
+    m.remove_package_task(x["service"], x["oil"])
+    assert not m._get(x["oil"], "Task").get("visit_changes")
+    assert m._get(job, "WorkOrder")["due"] == "2027-01-20"
+    _same_after_rebuild(m)
+
+
 def test_only_a_task_on_the_skipped_visit_carries_it(m, x, clock):  # noqa: F811
     """A task on every 2nd visit, and one done since on a job of its own, keep their own dates."""
     filters = m.create_task(x["engine"], "Change filters", 6, "months")["id"]

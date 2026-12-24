@@ -177,7 +177,7 @@ GET_KINDS: Table = {
     "approval": ("id", "", """id = a request for approval (list.approvals): what it asks, its steps, who has
         answered and who hasn't, and whether the change was made."""),
     "visit": ("id", "", """id = a task, a work package or an open work order. Its next visit: due, its original
-        date, every time it was put off, the next after a skip, what a law requires on it, notice and non-working
+        date, every time it was deferred, the next after a skip, what a law requires on it, notice and non-working
         days. can false, with why, when there's nothing to move."""),
     "visit_history": ("id", "", """id = a task or a work package. Its visits, newest first: done, skipped or
         open, each with its original date, deferrals and whether it was done inside its original window."""),
@@ -210,9 +210,10 @@ GET_KINDS: Table = {
         product (its built items; none built: fleet_size new units, hours_per_day for lives by use); no id:
         the whole workspace. leave_out: task ids off their next visit (a what-if). rule says how."""),
     "package_parts": ("id", "leave_out service_level", """id = a work package. Its next visit's parts against
-        usable stock: each part's jobs, how many are needed, when an order placed today arrives and whether
-        that's before the visit, and the chance what's wanted before it lands (the visit and failures wherever
-        the part is used) is more than the stock usable now. leave_out: task ids taken off the visit."""),
+        usable stock (every store; draws_on: what the visit's own store holds): each part's jobs, how many are
+        needed, when an order placed today arrives and whether that's before the visit, and the chance what's
+        wanted before it lands (the visit and failures wherever the part is used) is more than the stock usable
+        now. leave_out: task ids taken off the visit."""),
     "impact": ("id", "", """id = a position. If it fails, what loses its supply downstream (through
         connections), and whether redundancy covers it."""),
     "photo_link": ("id", "", """id = a link_id from maintenance attachments.photo_link. The photos added
@@ -280,7 +281,7 @@ LIST_KINDS: Table = {
         failure-finding task, evidence to check; empty functions, standards, functional failures. target_id: a
         branch (default: all)."""),
     "packages": ("", "status", """Work packages with next visit and open work order, or owed_visit when its
-        day passed with none raised (late, days_late, visits_missed), and rollup (what a visit needs: labour by trade, tools, spares, consumables); counts open
+        day passed with none raised (late, days_late, visits_missed), and rollup (what a visit needs: labour by trade, tools, spares, consumables), visit_cost when set; counts open
         and late. status active, paused, retired or all (default: not retired)."""),
     "events": ("", "limit since type", """What changed, newest first: each event's seq, type, at, actor and
         payload (the ids it touched: what to restore or undo). limit up to 500 (default 100); since: a seq to

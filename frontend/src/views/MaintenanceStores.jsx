@@ -22,6 +22,7 @@ import Toast from "../components/ui/Toast.jsx";
 import { rememberHorizon, rememberedHorizon, wholeDays } from "../horizon.js";
 import usePhone from "../usePhone.js";
 import { workOrderPath } from "../maintenanceOrders.js";
+import { exactCost } from "../money.js";
 import { STORES_LABEL } from "../navigation.js";
 import {
   AHEAD_KEY, AHEAD_MAX, AHEAD_MAX_WHY, AHEAD_PRESETS, AHEAD_UNITS, ORDER_SHOWS, STOCK_SHOWS, STORE_TABS, aheadFrom, aheadParams, amount, buySentence, comingText,
@@ -279,7 +280,7 @@ function OrdersTab({ version, viewOnly, open }) {
                 <td className="num" data-label="To come">{amount(o.to_come, o.part)}</td>
                 <td>{o.location.name}</td>
                 <td>{[o.supplier, o.reference].filter(Boolean).join(" · ") || <span className="text-muted">None given</span>}</td>
-                <td className="num lib-opt">{stockMoney(o.unit_cost)}</td>
+                <td className="num lib-opt">{exactCost(o.unit_cost)}</td>
                 <RowActions name={`the order for ${o.part.part_number}`} onOpen={details} actions={viewOnly ? [] : orderActions(o, open)} {...(viewOnly ? {} : cancelOrder(o, open))} />
               </tr>
             );

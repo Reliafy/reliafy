@@ -977,16 +977,17 @@ class PackageOps:
 
     def remove_package_task(self, package_id: str, task_id: str) -> dict:
         """Take a task out of a package: it's raised on its own again, by its own
-        interval, counted from what the package's visits were (plan_dates.py); a line already
-        on an open work order stays there."""
+        interval, counted from what the package's visits were (plan_dates.py), and by the date its
+        next visit was put off to; a line already on an open work order stays there."""
         pkg = self._live_package(package_id)
         member = next((m for m in pkg.get("members") or [] if m["task_id"] == task_id), None)
         if member is None:
             raise Invalid(f"That task isn't in {pkg['name']}.")
         root = self._package_chain(pkg)[-1]
-        skipped = self.skipped_on_visits(root, [task_id])
+        skipped, put_off = self.skipped_on_visits(root, [task_id]), self.deferred_on_visits(root, [task_id])
         self._emit("package.task_removed", {"id": pkg["id"], "task_id": task_id, "on": self.today()})
         self.count_as_packaged(root, [task_id], skipped)
+        self.carry_deferrals(put_off)
         return {**self.package(pkg["id"]), "removed": member}
 
     def pause_package(self, package_id: str, reason="", until=None, full_visit=True) -> dict:
@@ -1098,12 +1099,13 @@ class PackageOps:
         reason = _text(reason, "reason")
         root, tree = self._package_chain(pkg)[-1], self._package_tree(pkg)
         ids = [member["task_id"] for p in tree for member in p.get("members") or []]
-        skipped = self.skipped_on_visits(root, ids)
+        skipped, put_off = self.skipped_on_visits(root, ids), self.deferred_on_visits(root, ids)
         for layer in reversed(tree[1:]):
             self._emit("package.retired", {"id": layer["id"], "on": self.today(),
                                            "reason": reason or f"retired with {pkg['name']}"})
         self._emit("package.retired", {"id": pkg["id"], "on": self.today(), "reason": reason})
         self.count_as_packaged(root, ids, skipped)
+        self.carry_deferrals(put_off)
         return {"retired": pkg["id"], "name": pkg["name"]}
 
     def restore_package(self, package_id: str) -> dict:

@@ -340,6 +340,42 @@ class VisitMoveOps:
             "through": was["on"], "through_reading": was["reading"], "missed": 0, "reason": skip["reason"],
             "on": skip["on"], "by": skip.get("by"), "work_order_id": None, "approval": skip.get("approval")})
 
+    def deferred_on_visits(self, root: dict, task_ids) -> dict[str, dict]:
+        """Before tasks leave a package (``root``: its top one): what the visit each is on next was put off to,
+        {task id: package_deferral's answer}. None once that visit's job is raised: they stay on it."""
+        put_off = None if self._pause_now(root) else self.package_deferral(root)
+        if not put_off or self._package_state(root)["next_visit"] != put_off["original_due"]:
+            return {}
+        visit = self._package_visit_ctx(root)
+        on = {t["id"] for t in visit["tasks"]} if not visit["work_order"] else set()
+        return {tid: put_off for tid in task_ids if tid in on}
+
+    def carry_deferrals(self, put_off: dict[str, dict]) -> None:
+        """Tasks that have left their package keep the date its visit was put off to (``put_off``: from
+        deferred_on_visits), as their own visit put off: when, why and by whom stay on the record. One whose
+        own date is later than that is due then."""
+        for tid, was in put_off.items():
+            task = self.s.node(self.org, tid, "Task")
+            if task is None or task.get("retired"):
+                continue
+            try:
+                visit = self._task_visit_at(task, None)
+            except Invalid:
+                continue  # nothing to move: out of service, or no date of its own
+            if visit["work_order"] or visit["original_due"] >= was["to"]:
+                continue
+            reading, due = visit["reading"], visit["due"]
+            for n, e in enumerate(was["entries"], len(visit["deferrals"]) + 1):
+                last = e is was["entries"][-1]
+                to_reading = e.get("to_reading") if reading and (e.get("to_reading") or 0) > reading["original"] else None
+                to = was["to"] if last else e["to"]
+                self._emit("visit.deferred", {
+                    "task_id": tid, "basis": visit["basis"], "original_due": visit["original_due"],
+                    "original_reading": reading and reading["original"], "on_time_until": visit["on_time_until"],
+                    "from": due, "to": to, "to_reading": to_reading, "reason": e["reason"], "number": n, "on": e["on"],
+                    "by": e.get("by"), "approval": e.get("approval"), "work_order_id": None})
+                due = to
+
     def skipped_marks(self, root: dict) -> set:
         """The visits of a package on fixed dates that were skipped on the timing it has now, as the rule for
         what's owed knows them (_visits_dealt_with): their days, or (by operating hours) their readings."""
@@ -702,7 +738,7 @@ class VisitMoveOps:
             raise Invalid(f"{task['name']} is raised by its trigger, not on dates: there's no visit to move.")
         entry, limit = self._package_index().get(task["id"]), self.own_job_limit(task)
         if entry and not limit:
-            raise Invalid(f"{task['name']} is done on the visits of {entry['root']['name']}: put off or skip that "
+            raise Invalid(f"{task['name']} is done on the visits of {entry['root']['name']}: defer or skip that "
                           "package's visit, or take the task out of the package.",
                           agent=f"id = {entry['root']['id']}")
         subject = _subject(self.s, self.org, task)
@@ -905,7 +941,7 @@ class VisitMoveOps:
         it has to be; ``answer(that id)``: what to give back."""
         reason = _text(reason, "reason", required=True)
         day, reading = self._new_date(visit, to, to_reading)
-        self._law_check(visit, legal_ok, "put off")
+        self._law_check(visit, legal_ok, "deferred")
 
         def write(approval: str | None) -> dict:
             job_id = job()
@@ -935,8 +971,8 @@ class VisitMoveOps:
             self.not_asked_for()  # approved to be put off, but its job has been raised or the visit held since
             return self.open_work_order(*given, due, *rest)
         if not str(reason or "").strip():
-            raise Invalid(f"{visit['name']} is due on {_long(visit['due'])}. A later date puts that visit off, which keeps "
-                          "its original date: say why it's later, or use its date.", agent="reason: why it's put off.")
+            raise Invalid(f"{visit['name']} is due on {_long(visit['due'])}. A later date defers that visit, which keeps "
+                          "its original date: say why it's later, or use its date.", agent="reason: why it's deferred.")
         self.try_before_asking("defer_visit", lambda m: m.open_work_order(*given, visit["due"], *rest))
         kept = {"position_id": position_id, "type": type, "task_id": task_id, "due": due, "notes": notes,
                 "trade": trade, "item_id": item_id, "location_id": location_id, "include_positions": include_positions}
@@ -956,7 +992,7 @@ class VisitMoveOps:
             own = self._task_view(task)["next_due"] if entry["active"] else None
             if own and day > own:
                 raise Invalid(f"{task['name']} is done on the visits of {entry['root']['name']}, next on {_long(own)}: pick "
-                              "that date or an earlier one, or put off that package's visit.",
+                              "that date or an earlier one, or defer that package's visit.",
                               agent=f"visits.defer {{target_id: '{entry['root']['id']}', to, reason}}")
             return None
         if self._open_wo_for(self.s.inn(self.org, task["id"], "FOR")):
@@ -1077,7 +1113,7 @@ class VisitMoveOps:
         node, wo = visit["node"], visit["work_order"]
         last = (visit["deferrals"] or [None])[-1] or visit["skip"]
         if last is None:
-            raise Invalid(f"{visit['name']}'s next visit hasn't been put off or skipped.")
+            raise Invalid(f"{visit['name']}'s next visit hasn't been deferred or skipped.")
         if last["what"] == "skipped" and wo:
             raise Invalid(f"Job #{wo['number']} has been raised for the visit after it: close or cancel that first.")
         self._emit("visit.put_back", {
