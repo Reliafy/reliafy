@@ -128,7 +128,8 @@ def rows_from_file(data: bytes, filename: str) -> list[dict]:
     df = df.fillna("")
     if len(df) > MAX_ROWS:
         raise Invalid(f"At most {MAX_ROWS} rows at a time.")
-    rows = [{str(k): ("" if v is None else str(v)).strip() for k, v in r.items()} for r in df.to_dict("records")]
+    rows = [{str(k): excel.entered_cell("" if v is None else str(v)).strip() for k, v in r.items()}
+            for r in df.to_dict("records")]
     check_rows(rows)
     return rows
 
