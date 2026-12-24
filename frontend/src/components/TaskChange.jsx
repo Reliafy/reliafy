@@ -1,8 +1,12 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
 import { planImpact, settleTask } from "../api.js";
+import { asOneSave, inApproval } from "../approvalAsk.js";
 import { saveErrorText } from "../confirm.js";
 import { money } from "../lsaTab.js";
-import { Cancelled, askWords, canComeOff, modesNote, openingAnswer, rowsNow, settleBodies, startPicks, takesOff, taskFacts, toAsk, totalFacts, totalsNote, withFixes } from "../taskImpact.js";
+import {
+  Cancelled, askWords, canComeOff, changeMissing, lawAsked, modesNote, openingAnswer, rowsNow, settleBodies, skippedVisit, startPicks, takesOff, taskFacts, toAsk, totalFacts,
+  totalsNote, withFixes,
+} from "../taskImpact.js";
 import { useConfirm } from "./ConfirmProvider.jsx";
 import Callout from "./ui/Callout.jsx";
 import { Checkbox, Radio } from "./ui/Controls.jsx";
@@ -25,6 +29,9 @@ import "./TaskChange.css";
 //            nothing to put right; else its words lead the dialog, so there's one question and not two
 //
 // Closed without saving, it rejects with `Cancelled`, which saveErrorText and useSendOnce say nothing about.
+//
+// The change and its follow-up are one save, so where a team's rule holds it all of it goes for approval at
+// once, or none (approvalAsk.js): `change()` then rejects with `SentForApproval`, not as if it were saved.
 const TaskChangeContext = createContext(null);
 
 export function useTaskChange() {
@@ -51,22 +58,24 @@ export function TaskChangeProvider({ children }) {
     if (!done) throw new Cancelled();
     return done.value;
   }, [confirm]);
-  const value = useMemo(() => change, [change]);
+  const value = useMemo(() => (asking) => asOneSave(() => change(asking)), [change]);
+  const over = (how, v) => { asked[how](v); setAsked(null); };
   return (
     <TaskChangeContext.Provider value={value}>
       {children}
-      {asked && <TaskChangeDialog key={JSON.stringify(asked.what)} {...asked} onClose={() => { asked.reject(new Cancelled()); setAsked(null); }}
-                                  onDone={(v) => { asked.resolve(v); setAsked(null); }} />}
+      {asked && <TaskChangeDialog key={JSON.stringify(asked.what)} {...asked} onClose={() => over("reject", new Cancelled())}
+                                  onFail={(e) => over("reject", e)} onDone={(v) => over("resolve", v)} />}
     </TaskChangeContext.Provider>
   );
 }
 
-function TaskChangeDialog({ what, run, ask, out: first, start, onClose, onDone }) {
+function TaskChangeDialog({ what, run, ask, out: first, start, onClose, onFail, onDone }) {
   // The tasks to ask about are the first answer's: a fix picked puts a task right, and it stays listed.
   const rows = useMemo(() => toAsk(first), [first]);
   const [{ out, key: answered }, setAnswer] = useState(start); // the latest answer, and what it answers
   const [picked, setPicked] = useState(() => startPicks(rows));
   const [said, setSaid] = useState({}); // a work order's line, where the person chose for themselves
+  const [checked, setChecked] = useState({}); // a task a law requires, and somebody said its visit may be skipped
   const [unread, setUnread] = useState(null); // what couldn't be read: the figures stay the last ones
   const words = { ...askWords(rows), ...(ask || {}) };
 
@@ -84,32 +93,45 @@ function TaskChangeDialog({ what, run, ask, out: first, start, onClose, onDone }
     return () => { live = false; };
   }, [changes, reading]);
 
-  // The change once, then its follow-up: trying again after a refusal doesn't make the change twice.
+  // The change once, then its follow-up: trying again after a refusal does neither twice.
   const made = useRef(null);
+  const settled = useRef(new Set());
   const save = async () => {
+    const offline = () => navigator.onLine === false;
     try {
       if (!made.current) made.current = { value: await run() };
+      for (const body of settleBodies(now, picked, said, checked)) {
+        const key = JSON.stringify(body);
+        if (settled.current.has(key)) continue;
+        const { task_id, ...rest } = body;
+        try {
+          await settleTask(task_id, { ...rest, reason: "The plan changed" });
+        } catch (e) {
+          if (!e.sentForApproval) throw e; // only a visit it skips waits: the change itself is made
+        }
+        settled.current.add(key);
+      }
     } catch (e) {
-      throw new Error(saveErrorText(e, { offline: navigator.onLine === false }));
+      // On its way for approval, a part refused stops all of it.
+      if (inApproval()) return void onFail(new Error(saveErrorText(e, { offline: offline() })));
+      if (!made.current) throw new Error(saveErrorText(e, { offline: offline() }));
+      throw new Error(`The change is saved. ${saveErrorText(e, { what: "put the rest right", offline: offline() })}`);
     }
-    try {
-      for (const { task_id, ...body } of settleBodies(now, picked, said)) await settleTask(task_id, { ...body, reason: "The plan changed" });
-    } catch (e) {
-      throw new Error(`The change is saved. ${saveErrorText(e, { what: "put the rest right", offline: navigator.onLine === false })}`);
-    }
-    onDone(made.current.value);
+    return void onDone(made.current.value);
   };
+  const missing = changeMissing(now, said, checked);
   const totals = totalFacts(out, money);
   return (
     <FormModal title={words.title} submitLabel={words.confirmLabel} pendingLabel={ask?.pendingLabel || "Saving…"} className="task-change"
-               danger={!!ask && ask.destructive !== false} onClose={() => (made.current ? onDone(made.current.value) : onClose())} onSubmit={save}>
+               canSubmit={!missing} missing={missing} danger={!!ask && ask.destructive !== false} onClose={() => (made.current ? onDone(made.current.value) : onClose())} onSubmit={save}>
       {({ busy }) => (
         <>
           {ask?.body && <p className="m-0">{ask.withFigures || ask.body}</p>}
           {now.map((row) => (
             <ChangedTask key={row.task.id} row={row} months={out.months} named={now.length > 1} modes={modesNote(row, named)} busy={busy} totals={now.length === 1 ? totals : []}
                          fix={picked[row.task.id]} onFix={(v) => setPicked((p) => ({ ...p, [row.task.id]: v }))}
-                         said={said} onSaid={(id, on) => setSaid((s) => ({ ...s, [id]: on }))} />
+                         said={said} onSaid={(id, on) => setSaid((s) => ({ ...s, [id]: on }))}
+                         checked={!!checked[row.task.id]} onChecked={(on) => setChecked((c) => ({ ...c, [row.task.id]: on }))} />
           ))}
           {now.length > 1 && totals.length > 0 && <Facts caption={`Work in the next ${out.months} months`} rows={totals} />}
           <p className="field-help m-0" role="status">{reading ? "Working out the figures…" : totals.length > 0 ? totalsNote(out) : ""}</p>
@@ -138,7 +160,7 @@ function Facts({ rows, caption }) {
 }
 
 // One task: before and after, how it sits in its package, and the open work orders with a line for it.
-function ChangedTask({ row, months, named, modes, totals, busy, fix, onFix, said, onSaid }) {
+function ChangedTask({ row, months, named, modes, totals, busy, fix, onFix, said, onSaid, checked, onChecked }) {
   const jobs = row.jobs || [];
   const { choices } = row;
   const Wrap = named ? Section : "div";
@@ -166,9 +188,15 @@ function ChangedTask({ row, months, named, modes, totals, busy, fix, onFix, said
                 <Checkbox checked={takesOff(j, said)} disabled={busy} onChange={(e) => onSaid(j.id, e.target.checked)}
                           label={j.alone ? `Cancel work order #${j.number}: this task is all it's for` : `Take the task off work order #${j.number}`} />
               )}
+              {skippedVisit(j, said) && <p className="field-help m-0">{skippedVisit(j, said)}</p>}
             </div>
           ))}
         </Field>
+      )}
+      {lawAsked(row, said) && (
+        <Callout tone="warning" role={null} className="m-0" title="A law, a regulation or a standard requires this">
+          <Checkbox checked={checked} disabled={busy} onChange={(e) => onChecked(e.target.checked)} label="I've checked that it may be skipped" />
+        </Callout>
       )}
     </Wrap>
   );
