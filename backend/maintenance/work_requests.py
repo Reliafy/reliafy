@@ -29,7 +29,7 @@ from typing import Any
 
 from backend.maintenance import captures as _captures
 from backend.maintenance.assigned import PRIORITIES, priority_of
-from backend.maintenance.captures import Captures, _plus
+from backend.maintenance.captures import Captures, _plus, unusable_id
 from backend.maintenance.core.dates_costs import _day, date_text
 from backend.maintenance.core.errors import Changed, Invalid, LimitReached, NotFound, work_management_on
 from backend.maintenance.core.helpers import _text, shortened
@@ -43,6 +43,7 @@ SUBJECTS = ("Position", "Item", "Location")
 MAX_PHOTOS = 10  # sent with one request from the browser; a phone's field report holds more
 MAX_WAITING = 50  # requests one person who may only view can have waiting at once
 SHOWN_AFTER = 30  # days an answer stays on My work
+WARN_DAYS = 14  # how long before its last day a request nobody has answered says so
 MAX_ALREADY = 10  # open jobs shown while somebody types
 _RANK = {p: n for n, p in enumerate(PRIORITIES)}
 
@@ -175,6 +176,14 @@ class RequestOps:
             if self._answer_job(node) is not None:
                 return "taken_up"
         return "new" if answer or node["status"] == "new" else "taken_up"
+
+    def _deletes_soon_on(self, node: dict) -> str | None:
+        """The day a request nobody has answered loses what it says, from WARN_DAYS before it; None sooner than that,
+        once it's answered, and while it's kept."""
+        day = node.get("expires_on")
+        if not day or node.get("keep") or node.get("expired") or day > _plus(self.today(), WARN_DAYS):
+            return None
+        return day if self.request_state(node) == "new" else None
 
     def _request_subject(self, node: dict) -> dict | None:
         """The asset or place a request is about: the first it names, or what the job it names is on."""
@@ -473,6 +482,8 @@ class Requests:
             m.check_limits()
             m.check_photo_quota()
             cleaned, store = photos_mod.clean(raw), self.captures.photos
+            if not self.captures.files.claim(photo_id, m.org):
+                raise unusable_id(key, "photo's key")
             store.put(photo_id, "full", cleaned["full"])
             store.put(photo_id, "thumb", cleaned["thumb"])
             try:
@@ -488,7 +499,7 @@ class Requests:
     # -- answering one
 
     def _content(self, node: dict) -> str:
-        return "" if node.get("expired") else str((self.captures.files.content(node["id"]) or {}).get("notes") or "")
+        return "" if node.get("expired") else str((self.captures.files.content(node["id"], self.m.org) or {}).get("notes") or "")
 
     def _as_said(self, node: dict, words: str) -> str:
         """What a job's notes take from a request: who asked, when, and all of it."""
@@ -530,6 +541,7 @@ class Requests:
             "answer": answer, "status": node["status"], "status_note": node.get("status_note") or "",
             "status_on": node.get("status_on"), "keep": bool(node.get("keep")), "expires_on": node.get("expires_on"),
             "expired": bool(node.get("expired")), "expired_on": node.get("expired_on"),
+            "deletes_soon_on": m._deletes_soon_on(node),
         }
 
     def _subject_view(self, node: dict | None) -> dict | None:
@@ -545,7 +557,8 @@ class Requests:
         """One request: everything it says, what's attached, and what became of it."""
         node = self.m._request(request_id)
         words = self._content(node)
-        whole = self.captures._view(node, None if node.get("expired") else self.captures.files.content(node["id"]), full=True)
+        whole = self.captures._view(node, None if node.get("expired") else self.captures.files.content(node["id"], self.m.org),
+                                    full=True)
         waiting = [r for r in self.m.approvals_about(node["id"]) if r["status"] == "waiting"]
         return {**{k: whole[k] for k in ("media", "location", "clock_suspect", "device_tz", "about", "about_missing",
                                          "media_expected", "media_arrived", "complete")},
@@ -553,7 +566,8 @@ class Requests:
 
     def list(self, state: str | None = None, mine: bool = False, on_id: str | None = None, limit: int = 100) -> dict:
         """Requests: the new ones first the most urgent, then the newest; the answered ones by when they were
-        answered. ``counts``: how many of each state, whatever ``state`` was asked for."""
+        answered. ``counts``: how many of each state, and ``deletes_soon``: how many nobody has answered lose what
+        they say within WARN_DAYS, and the first day one does; both whatever ``state`` was asked for."""
         if state and state not in STATES:
             raise Invalid(f"The state is one of {', '.join(STATES)}.")
         m = self.m
@@ -566,12 +580,14 @@ class Requests:
         found.sort(key=lambda n: (STATES.index(states[n["id"]]),
                                   _RANK[n.get("priority") or "normal"] if states[n["id"]] == "new" else 0))
         limit = max(1, min(int(limit or 100), 500))
+        soon = sorted(filter(None, map(m._deletes_soon_on, nodes)))
         return {"requests": self._rows(found[:limit]), "total": len(found),
                 "counts": {s: sum(1 for x in states.values() if x == s) for s in STATES},
+                "deletes_soon": {"count": len(soon), "first_on": soon[0] if soon else None},
                 "keep_days": _captures.KEEP_DAYS, "keep_days_done": _captures.KEEP_DAYS_DONE}
 
     def _rows(self, nodes: list[dict]) -> list[dict]:
-        said = self.captures.files.contents([n["id"] for n in nodes if not n.get("expired")])
+        said = self.captures.files.contents([n["id"] for n in nodes if not n.get("expired")], self.m.org)
         return [self._row(n, str((said.get(n["id"]) or {}).get("notes") or "")) for n in nodes]
 
     def mine(self) -> list[dict]:

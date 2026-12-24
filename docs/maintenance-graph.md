@@ -928,6 +928,10 @@ their agent acts on it with the ordinary tools and marks it `parsed`, then
   report; an attachment goes up in pieces by offset and resumes from what the
   content store holds; the projector ignores a second `capture.media_added`
   for the same id.
+- **An id belongs to its workspace.** The content store records which workspace
+  first used each id (`maintenance_capture_ids`, or an `.org` file beside the
+  content), for good. Named from another workspace, it's answered as an id that
+  can't be used there.
 - **Retention.** `expires_on` is 90 days after the report was made, or 30
   days after it was marked done if sooner; none while `keep`. The daily run
   emits `capture.expired` and deletes the content. A photo that also shows

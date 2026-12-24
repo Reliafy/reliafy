@@ -64,6 +64,7 @@ cancelled, the request can be answered another way.
 ## How long a request is kept
 
 The words and photos of a request nobody has answered are deleted after 90 days.
+From two weeks before, **Requests** and the request itself say which day.
 Once it's answered they're deleted after 30, and what went onto a job stays on the
 job. **Keep it**, on the request's **⋯** menu, keeps them until you say otherwise.
 The record that somebody asked, and what became of it, always stays.

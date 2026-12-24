@@ -4,11 +4,12 @@ import { listRequests } from "../api.js";
 import { RowActions, RowLink, rowOpen } from "../components/LibRows.jsx";
 import LoadFailed from "../components/LoadFailed.jsx";
 import { ViewOnlyNote, useViewOnly } from "../components/MaintenanceDoor.jsx";
-import { fmtDate } from "../components/MaintenanceParts.jsx";
+import { fmtDate, today } from "../components/MaintenanceParts.jsx";
 import { PriorityChip } from "../components/PeopleParts.jsx";
 import ReportProblem from "../components/ReportProblem.jsx";
 import RequestAnswer from "../components/RequestAnswers.jsx";
 import { ListFilter, SectionHeader, SectionToolbar, countText } from "../components/SectionPage.jsx";
+import Callout from "../components/ui/Callout.jsx";
 import Chip from "../components/ui/Chip.jsx";
 import EmptyState from "../components/ui/EmptyState.jsx";
 import Loading from "../components/ui/Loading.jsx";
@@ -16,7 +17,7 @@ import Toast from "../components/ui/Toast.jsx";
 import { useWorkManagementOn } from "../ConfigProvider.jsx";
 import { contentsText } from "../fieldReports.js";
 import { workOrderPath } from "../maintenanceOrders.js";
-import { STATE_FILTER, answersFor, countsLine, outcome, requestMatches, requestPath } from "../maintenanceRequests.js";
+import { STATE_FILTER, answersFor, countsLine, goesText, outcome, requestMatches, requestPath, soonText } from "../maintenanceRequests.js";
 import { REQUESTS_LABEL } from "../navigation.js";
 import { requestsChanged } from "../useRequestCount.js";
 import "./Maintenance.css";
@@ -54,6 +55,8 @@ export default function MaintenanceRequests() {
   };
   const rows = data?.requests || [];
   const shown = rows.filter((r) => requestMatches(r, query));
+  // Said where the ones it's about are listed.
+  const soon = !state || state === "new" ? soonText(data?.deletes_soon, today(), fmtDate) : "";
   const actions = (r) => {
     const can = answersFor(r, { canEdit: !viewOnly, workOrders });
     const ask = (how) => () => setAnswering({ how, request: r });
@@ -68,6 +71,7 @@ export default function MaintenanceRequests() {
       {error ? <LoadFailed what="Couldn't load the requests." error={error} onRetry={load} /> : !data ? <Loading card /> : (
         <>
           <p className="maint-answer">{countsLine(data.counts)}</p>
+          {soon && <Callout tone="warning" role={null}><p className="m-0">{soon}</p></Callout>}
           <SectionToolbar className="maint-filters" count={`${countText(shown.length, rows.length, ["request", "requests"])}${data.total > rows.length ? ` (the first ${rows.length} of ${data.total})` : ""}`}
                           search={{ value: query, onChange: setQuery, placeholder: "Search requests…" }}>
             <ListFilter label="Status" value={state} options={STATE_FILTER}
@@ -102,7 +106,8 @@ export default function MaintenanceRequests() {
   );
 }
 
-// Where it has got to: "New"; "Taken up", job #12, planned for 4 Jan 2027; "Declined", and why.
+// Where it has got to: "New", and the day its words go once that's near; "Taken up", job #12, planned for 4 Jan 2027;
+// "Declined", and why.
 function Outcome({ request }) {
   const o = outcome(request, fmtDate);
   return (
@@ -112,6 +117,7 @@ function Outcome({ request }) {
         <span className="text-muted sm"> {o.job && <Link to={workOrderPath(o.job.id)} onClick={(e) => e.stopPropagation()}>Job #{o.job.number}</Link>}
           {o.job && o.text ? ", " : ""}{o.text}</span>
       )}
+      {request.deletes_soon_on && <> <Chip tone="warning">{goesText(request, today(), fmtDate)}</Chip></>}
     </>
   );
 }

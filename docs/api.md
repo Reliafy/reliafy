@@ -1445,7 +1445,7 @@ in an MCP tool call.
 
 | Call | Does |
 |---|---|
-| `PUT /api/v1/maintenance/captures/{capture_id}` | Makes a report under an id the sender made (a UUID). Body: `notes`, `taken_at` (device time with offset), `device_tz`, `about` (ids), `location` (`{lat, lon, accuracy_m}`, only when its author chose to add it), `media_expected`, `priority` (`urgent`, `high`, `normal` or `low`; left out, normal). Sending it again answers the same report, unchanged (`created: false`). |
+| `PUT /api/v1/maintenance/captures/{capture_id}` | Makes a report under an id the sender made (a UUID). Body: `notes`, `taken_at` (device time with offset), `device_tz`, `about` (ids), `location` (`{lat, lon, accuracy_m}`, only when its author chose to add it), `media_expected`, `priority` (`urgent`, `high`, `normal` or `low`; left out, normal). Sending it again answers the same report, unchanged (`created: false`). A report's id, and an attachment's, belongs to the workspace it was first used in. |
 | `POST …/captures/{capture_id}/media/{media_id}` | Says what an attachment is: `kind` (`photo`, `audio`, `file`), `size`, and optionally `sha256`, `name`, `mime`, `duration_s`, `caption`. Answers `received` (how many bytes the server has) and `complete`. Safe to call at any time to ask where an upload got to. |
 | `PUT …/captures/{capture_id}/media/{media_id}?offset=N` | Sends one piece (the raw body, at most 8 MB; 4 MB suggested) starting at byte `N`. A piece that has already arrived is accepted and ignored; one that starts past `received` answers `409` with `received`. The last piece records the attachment: a photo is cleaned like any other (turned upright, at most 1600 px, JPEG, no camera or location metadata); sound is kept as it came (AAC in .m4a, Opus in WebM or Ogg, MP3, WAV; no video) with its length; a file must be a PDF. |
 | `GET /api/v1/maintenance/captures` | Reports, newest first: `status`, `mine`, `about_id`, `limit`. |
@@ -1480,14 +1480,17 @@ A request is a problem somebody reported, from the browser or as a field report,
 with how urgent it is and what became of it: `new` (nobody has answered it),
 `taken_up` (it's on a job, or was marked read or done) or `declined`.
 
-| Action (`reliafy maintenance …`, `POST /api/v1/maintenance/…`, the maintenance tool) | Does |
+Each is an action of the maintenance tool, `POST /api/v1/maintenance/requests.make` in the API and
+`reliafy maintenance requests.make` in the CLI:
+
+| Action | Does |
 |---|---|
 | `requests.make` | Reports a problem: `words`, what's wrong; optionally `on_id` (a position, an item or a location), `priority` and `key` (8 to 100 characters you make up: sent again, it answers the same request). |
 | `requests.raise_job` | Raises the corrective job it asks for. Left out, `title`, `notes`, `on_id` and `priority` are as the request says; `due` and `people` are yours to give. Its photos go on the job. One request has one job: asked again, that job comes back with `already_raised`. An approval rule may hold it. |
 | `requests.link` | It's about a job that's open already (`work_order_id`): what it says is added to the job's notes, with its photos. |
 | `requests.decline` | Says no, with a `reason` that whoever made it reads. |
 | `requests.reopen` | Puts it back with the new ones: declined, added to the wrong job, or its job was cancelled. |
-| `request_data.list` | Requests with `counts` of each state: `state`, `on_id`, `limit`. |
+| `request_data.list` | Requests with `counts` of each state: `state`, `on_id`, `limit`. One nobody has answered has `deletes_soon_on`, the day its words and photos are deleted, from 14 days before (null until then, and while it's kept); `deletes_soon` is how many (`count`) and the first day (`first_on`). |
 | `request_data.get` | One request: all it says, its photos and what became of it. |
 | `request_data.already` | What's open on an asset or place already (`on_id`): its jobs, and the requests waiting. |
 | `request_data.mine` | What you reported, and what became of each. |

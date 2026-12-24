@@ -625,7 +625,7 @@ def _requests(r: Reader) -> Iterator[Row]:
     states = {"new": "waiting", "taken_up": "taken up", "declined": "declined"}
     nodes, files, jobs = r.nodes("Capture"), get_capture_store(), work_management_on(r.m)
     while batch := list(itertools.islice(nodes, 200)):
-        said = files.contents([x["id"] for x in batch if not x.get("expired")])
+        said = files.contents([x["id"] for x in batch if not x.get("expired")], r.m.org)
         for x in batch:
             answer = x.get("answer") or {}
             job = answer.get("work_order_id") if jobs else None

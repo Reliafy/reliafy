@@ -403,10 +403,10 @@ def test_the_job_keeps_what_was_said_after_the_report_has_gone(m, on, files, clo
     refused = on(m, "kim").make(key(), "Never answered", pump)["id"]
     lost = on(m, "kim").add_photo(refused, key(), jpeg((9, 9, 9)))["id"]
     clock["day"] = "2026-12-31"  # 30 days after it was answered: the last day it's kept
-    assert on(m).captures.expire_due() == 1 and files[0].content(id) is None
+    assert on(m).captures.expire_due() == 1 and files[0].content(id, m.org) is None
     clock["day"] = "2027-03-01"  # and 90 days for one nobody answered
     assert on(m).captures.expire_due() == 1
-    assert files[0].content(id) is None and files[0].content(refused) is None
+    assert files[0].content(id, m.org) is None and files[0].content(refused, m.org) is None
     seen = m.work_order(job["id"])
     assert "Seal weeping badly" in seen["notes"] and {p["id"] for p in m.photos_of(job["id"])} == {photo, late}
     assert files[1].get(photo, "full") and files[1].get(late, "full") and not files[1].get(lost, "full")
@@ -416,6 +416,50 @@ def test_the_job_keeps_what_was_said_after_the_report_has_gone(m, on, files, clo
     [mine] = sam.mine()
     assert (mine["title"], mine["words"], mine["answer"]["work_order"]["number"]) == ("Seal weeping badly", "", 1)
     assert on(m, "kim").mine() == []
+    _same_after_rebuild(m)
+
+
+def test_two_weeks_before_its_last_day_a_request_nobody_has_answered_says_so(m, on, clock):
+    pump = m.create_position("Feed pump")["id"]
+    sam = on(m, "sam")
+    waits, taken, refused, kept, read = (sam.make(key(), f"Problem {n}", pump)["id"] for n in range(5))
+    clock["day"] = "2026-12-03"
+    later = sam.make(key(), "Two days on", pump)["id"]
+    on(m).raise_job(taken)
+    on(m).decline(refused, "Not ours")
+    sam.captures.keep(kept, True)
+    sam.captures.set_status(read, "parsed")
+
+    def soon() -> dict:
+        seen = on(m).list()
+        rows = {r["id"]: r["deletes_soon_on"] for r in seen["requests"]}
+        assert all(on(m).get(i)["deletes_soon_on"] == day for i, day in rows.items())
+        found = {i: day for i, day in rows.items() if day}
+        assert seen["deletes_soon"] == {"count": len(found), "first_on": min(found.values(), default=None)}
+        # The same count whatever's listed.
+        assert on(m).list(state="declined", limit=1)["deletes_soon"] == seen["deletes_soon"]
+        return found
+
+    assert soon() == {}
+    clock["day"] = "2027-02-14"  # 15 days before 1 March, 90 days after it was made
+    assert soon() == {}
+    clock["day"] = "2027-02-15"
+    assert soon() == {waits: "2027-03-01"}
+    clock["day"] = "2027-02-17"
+    assert soon() == {waits: "2027-03-01", later: "2027-03-03"}
+    clock["day"] = "2027-02-28"
+    on(m).reopen(refused)  # waiting again, with a day left
+    assert soon()[refused] == "2027-03-01"
+    sam.captures.keep(waits, True)  # kept, it goes quiet; let go again, it's back on its day
+    assert waits not in soon()
+    sam.captures.keep(waits, False)
+    assert soon()[waits] == "2027-03-01"
+    on(m).link(later, m.open_work_order(pump, "Look at it")["id"])
+    assert later not in soon()
+    clock["day"] = "2027-03-01"  # the day itself, until the night's run
+    assert soon()[waits] == "2027-03-01"
+    on(m).captures.expire_due()
+    assert on(m).get(waits)["deletes_soon_on"] is None and waits not in soon()
     _same_after_rebuild(m)
 
 
@@ -500,7 +544,7 @@ def test_a_workspace_with_no_requests_reads_as_it_did(m, on):
     assert "requests" not in m.work_order(job["id"]) and m.requests_new() == 0
     assert not [t for t in _types(m) if t.startswith("request.")]
     assert on(m).list() == {"requests": [], "total": 0, "counts": {"new": 0, "taken_up": 0, "declined": 0},
-                            "keep_days": 90, "keep_days_done": 30}
+                            "deletes_soon": {"count": 0, "first_on": None}, "keep_days": 90, "keep_days_done": 30}
 
 
 # ---- approval ----------------------------------------------------------------------------------------------------

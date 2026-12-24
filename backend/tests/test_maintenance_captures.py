@@ -166,7 +166,7 @@ def test_a_photo_is_cleaned_and_shown_on_the_report(world):
     kept = Image.open(io.BytesIO(data))
     assert mime == "image/jpeg" and len(kept.getexif()) == 0 and kept.size == (1600, 1067)
     assert max(Image.open(io.BytesIO(c.served(cid, mid, "thumb")[0])).size) == photos.THUMB_PX
-    assert c.files.read(mid) is None  # the original, with its metadata, isn't kept
+    assert c.files.read(mid, UID) is None  # the original, with its metadata, isn't kept
     report = c.get(cid)
     assert report["counts"] == {"photo": 1, "audio": 0, "file": 0} and report["location"] is None
     # It is an ordinary photo: it can be shown on the pump it is of.
@@ -198,7 +198,7 @@ def test_sound_is_kept_as_it_came_with_its_length(world):
             send(c, cid, bid, bad, "audio")
         with pytest.raises(Invalid, match=words):  # asked again: the same answer, nothing to resend
             c.declare(cid, bid, kind="audio", size=len(bad), sha256=sha(bad))
-        assert c.files.read(bid) is None
+        assert c.files.read(bid, UID) is None
     assert c.get(cid)["counts"]["audio"] == 2
 
 
@@ -260,7 +260,7 @@ def test_bytes_that_all_arrived_but_were_never_recorded_are_recorded_on_the_next
     monkeypatch.setattr(photos, "clean", busy)
     with pytest.raises(photos.Busy):
         c.append(cid, mid, 0, raw)
-    assert c.files.size(mid) == len(raw) and c.get(cid)["counts"]["photo"] == 0  # kept, not recorded
+    assert c.files.size(mid, UID) == len(raw) and c.get(cid)["counts"]["photo"] == 0  # kept, not recorded
     monkeypatch.undo()
     assert c.declare(cid, mid, kind="photo", size=len(raw), sha256=sha(raw))["complete"]
     assert c.get(cid)["counts"]["photo"] == 1
@@ -273,7 +273,7 @@ def test_damaged_bytes_start_again_and_an_unreadable_photo_is_refused_for_good(w
     c.declare(cid, mid, kind="audio", size=len(raw), sha256=sha(raw))
     with pytest.raises(captures.OffsetConflict) as damaged:
         c.append(cid, mid, 0, raw[:1000] + bytes(1000))
-    assert damaged.value.received == 0 and c.files.size(mid) == 0
+    assert damaged.value.received == 0 and c.files.size(mid, UID) == 0
     assert c.append(cid, mid, 0, raw)["complete"]
 
     bad = new_id()
@@ -353,7 +353,7 @@ def test_status_keep_and_retention(world, monkeypatch):
     gone = c.get(cid)
     assert gone["expired"] and gone["notes"] == "" and gone["location"] is None and gone["media"] == []
     assert gone["status"] == "done" and gone["number"] == 1  # the record that it existed stays
-    assert c.files.content(cid) is None and c.files.read(sound) is None
+    assert c.files.content(cid, UID) is None and c.files.read(sound, UID) is None
     assert c.served(cid, sound) is None and c.served(cid, loose) is None
     assert c.photos.get(loose, "full") is None and m.photo(loose)["removed"] is True
     # The photo someone linked to the pump is still there, and only there.
@@ -419,21 +419,21 @@ def test_the_stores_keep_pieces_in_order(tmp_path, make):
     store = (captures.FileCaptureStore(str(tmp_path)) if make == "file"
              else captures.MongoCaptureStore(mongomock.MongoClient()["capture_store"]))
     mid, cid = new_id(), new_id()
-    assert store.size(mid) == 0 and store.read(mid) is None
-    store.append(mid, 0, b"abc")
-    store.append(mid, 3, b"defg")
-    store.append(mid, 3, b"defg")  # the same piece again
-    assert store.size(mid) == 7 and store.read(mid) == b"abcdefg"
-    store.delete(mid)
-    assert store.size(mid) == 0 and store.read(mid) is None
-    store.put_content(cid, "org", {"notes": "n", "location": None})
-    assert store.content(cid) == {"notes": "n", "location": None}
-    assert store.contents([cid, new_id()]) == {cid: {"notes": "n", "location": None}}
-    store.delete_content(cid)
-    assert store.content(cid) is None
+    assert store.size(mid, UID) == 0 and store.read(mid, UID) is None
+    store.append(mid, UID, 0, b"abc")
+    store.append(mid, UID, 3, b"defg")
+    store.append(mid, UID, 3, b"defg")  # the same piece again
+    assert store.size(mid, UID) == 7 and store.read(mid, UID) == b"abcdefg"
+    store.delete(mid, UID)
+    assert store.size(mid, UID) == 0 and store.read(mid, UID) is None
+    store.put_content(cid, UID, {"notes": "n", "location": None})
+    assert store.content(cid, UID) == {"notes": "n", "location": None}
+    assert store.contents([cid, new_id()], UID) == {cid: {"notes": "n", "location": None}}
+    store.delete_content(cid, UID)
+    assert store.content(cid, UID) is None
     if make == "file":
         with pytest.raises(KeyError):
-            store.append("../../etc/passwd", 0, b"x")
+            store.append("../../etc/passwd", UID, 0, b"x")
 
 
 def test_sniffing():

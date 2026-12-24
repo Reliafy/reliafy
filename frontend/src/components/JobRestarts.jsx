@@ -14,7 +14,7 @@ export default function JobRestarts({ wo }) {
       {rows.map((r) => (
         <p key={r.key} className="m-0">
           {r.label}: {r.list.map((x, i) => (
-            <span key={x.id}>{i > 0 && ", "}{x.kind === "package" ? <Link to={packagePath(x.id)}>{x.name}</Link> : x.name}</span>
+            <span key={x.id}>{i > 0 && ", "}{x.kind === "package" ? <Link className="link quiet" to={packagePath(x.id)}>{x.name}</Link> : x.name}</span>
           ))}.
         </p>
       ))}
