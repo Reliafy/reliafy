@@ -48,7 +48,7 @@ for (const width of [1280, 400]) {
     await page.getByRole("button", { name: /^Review draft/ }).click();
     await expect(page.getByRole("heading", { name: "The next 12 months" })).toBeVisible({ timeout: 30_000 });
     await expect(page.getByRole("heading", { name: /^Tasks that move/ })).toBeVisible();
-    await expect(page.getByText(/every 4 weeks; the next one counts from the plan's dates/)).toBeVisible();
+    await expect(page.getByText("every 4 weeks, was every 2 weeks; the next one counts from the plan's dates", { exact: true })).toBeVisible();
     await fits();
     await shot(page, `draft-review-${width}`);
     await page.getByRole("button", { name: "Issue…" }).click();
