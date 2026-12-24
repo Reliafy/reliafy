@@ -5,7 +5,7 @@ from __future__ import annotations
 from datetime import date, datetime, timedelta
 
 from backend.maintenance.core.limits import LATEST_DAY
-from backend.maintenance.core.measurements import _reading_at, _readings
+from backend.maintenance.core.measurements import _rate, _reading_at, _readings
 from backend.maintenance.restart_visits import step_shift
 
 
@@ -200,3 +200,21 @@ class HourCadence:
         """The counter on ``day``: from its readings, else the anchor reading."""
         found = _reading_at(self.readings, self._as_date(day).isoformat()) if self.readings else None
         return self.anchor_reading if found is None else float(found)
+
+    def reading_at(self, day) -> float | None:
+        """The counter at the start of ``day``: as ``reading_on``, and past its last reading carried on the way
+        its visits are put on dates (the operating plan, else the readings' rate, else all the time)."""
+        day = self._as_date(day)
+        if not self.readings or day.isoformat() <= self.readings[-1]["on"][:10]:
+            return self.reading_on(day)
+        last, rate = self.readings[-1], _rate(self.readings)
+        ahead = (day - date.fromisoformat(last["on"][:10])).days + 1
+        mapped = self.mapped or _meter_map(last, float(last["value"]) + ahead * (min(rate, 24.0) if rate and rate > 0
+                                                                                else 24.0), rate)
+        if mapped is None:
+            return self.reading_on(day)
+        try:
+            found = mapped["usage"].at(datetime.combine(day, datetime.min.time()))[mapped["meter"]]
+        except (ValueError, KeyError, TypeError):  # past the end of its map
+            return self.reading_on(day)
+        return max(float(found), float(last["value"]))

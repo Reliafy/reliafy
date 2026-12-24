@@ -328,7 +328,7 @@ class PackageLimitOps:
         if covering:
             start = (wo.get("covers_to") or wo["visit_on"]) if wo else state["next_visit"]
             day = start and self._later_visit(root, pkg, entry["member"], start if wo else plus_days(start, -1))
-            hours = self._cadence(root).hours_on(day) if day and root["unit"] == "hours" else None
+            hours = self._met_hours(root, day) if day and root["unit"] == "hours" else None
             return day, hours
         due = self._package_due(task, entry)
         return due.get("next_due"), due.get("due_at_reading")

@@ -7,6 +7,7 @@ from datetime import date, timedelta
 
 from backend.maintenance import service as svc
 from backend.maintenance.service import Maintenance
+from backend.maintenance.package_limits import own_limits
 
 
 # ---- tasks on dates ------------------------------------------------------------------------
@@ -102,16 +103,18 @@ def _numbered_visits(m: Maintenance, pkg: dict, start: date, end: date) -> list[
     return memo[key]
 
 
-def _package_visits(m: Maintenance, task: dict, start: date, end: date):
-    """The visits of the active calendar package a task is in that it's done on (its visit rule:
-    every visit, or every Nth), from ``start`` to ``end``, as a library Recurrence; None when the
-    package's visits aren't on a fixed calendar (by hours, or floating from the last one done)."""
-    from backend.maintenance.schedule import Recurrence
-
+def _package_visits(m: Maintenance, task: dict, start: date, end: date, first: str) -> list[str] | None:
+    """The visits of the active package a task is in that it's done on (its visit rule: every visit, or
+    every Nth) after the one due on ``first``, from ``start`` to ``end``; None when they aren't on a
+    fixed calendar (by hours, or floating from the last one done). In a package linked to a bigger one,
+    whatever its timing, they're the visits that are held, on the day each is (visits_meet.py)."""
     entry = m._package_index().get(task["id"])
     if not entry or not entry["active"]:
         return None
     pkg, root, member = entry["package"], entry["root"], entry["member"]
+    held = m.held_visits(task, entry, first, end.isoformat())
+    if held is not None:
+        return held
     if root.get("unit") == "hours" or (pkg["id"] == root["id"] and root.get("timing") != "fixed"):
         return None
     try:
@@ -119,7 +122,16 @@ def _package_visits(m: Maintenance, task: dict, start: date, end: date):
                 if m._own_turn(task, entry, member, number, d.isoformat())]
     except (ValueError, TypeError, KeyError, AttributeError):
         return None
-    return Recurrence.on([d.isoformat() for d in days]) if days else None
+    return [d.isoformat() for d in days if d.isoformat() > first]
+
+
+def _on_every_visit(m: Maintenance, task: dict) -> bool:
+    """Whether a task in a package is due about as often as its visits come, so it's counted on each of them.
+    One due less often is counted by its own interval, on the first visit once it has passed."""
+    entry = m._package_index()[task["id"]]
+    gap = m._visit_steps(entry["package"], entry["member"])["gap_days"]
+    own = [lim["n"] * svc._DAYS_PER[lim["unit"]] for lim in own_limits(task) if svc._is_calendar(lim["unit"])]
+    return not gap or not own or min(own) <= 1.1 * gap
 
 
 def _reading_from(m: Maintenance, task: dict, view: dict) -> float | None:
@@ -174,21 +186,29 @@ def _lib_task(m: Maintenance, task: dict, hours_map, end: date, name: str | None
     # a date it was set to fall due (its start, or rescheduled) comes first, then its limits from there.
     first = m.put_off_to(task) or svc._first_due(task)
     visit_on = None  # the own date of the package's visit it's next done on, where that's held on another day
-    if not by_use and view.get("due_by") == "package":
+    spans = _out_of_service_spans(m, task)
+    in_package = False  # done on its package's visits
+    if view.get("due_by") == "package" and (not by_use or m.visits_can_move(task)):
         # In an active work package on the calendar: done on the package's visits, from the next
         # visit it's due on, as its Next due says (PLN-J10: the Cost forecast put a seal change a
         # year on, 23 Nov 2027, though its shutdown package does it on 12 Dec 2026).
-        pkg_visits = _package_visits(m, task, start or date.fromisoformat(m.today()), end)
-        if pkg_visits is not None and visits is None:
-            visits = pkg_visits
-        if view.get("next_due") and not first:
+        visit = view.get("visit") or {}
+        # Put off, or not held on a day off: the package's other visits stay where they are, so the
+        # one after isn't too soon after it.
+        own = visit["original_due"] if visit.get("moved") else view.get("next_due")
+        later = _package_visits(m, task, start or date.fromisoformat(m.today()), end, own) if own else None
+        if later is not None and visits is None and (by_use or _on_every_visit(m, task)):
+            # Exactly those: counted by its own interval, a first Monday a month on from the last is
+            # sometimes a day or two short of it, and that visit would be passed over.
+            later = [d for d in later if not any(a <= d and (b is None or d < b) for a, b in spans)]
+            every, also, by_use, first = schedule.Recurrence.on(sorted({own, *later})), None, False, None
+            in_package = True
+        elif later is not None and visits is None:
+            visits = schedule.Recurrence.on(sorted({own, *later}))
+        if view.get("next_due") and not first and not by_use:
             first = view["next_due"]
-            visit = view.get("visit") or {}
-            # Put off, or not held on a day off: the package's other visits stay where they are, so the
-            # one after isn't too soon after it.
             visit_on = visit["original_due"] if visit.get("moved") else None
-    spans = [] if by_use else _out_of_service_spans(m, task)
-    if spans:
+    if spans and not by_use:
         day0 = (start or date.fromisoformat(m.today())).isoformat()
         for a, b in spans:
             if a <= day0 and (b is None or day0 < b):
@@ -198,8 +218,8 @@ def _lib_task(m: Maintenance, task: dict, hours_map, end: date, name: str | None
                 own = [lim["next_due"] for lim in view.get("limits") or [] if lim.get("next_due")]
                 if first and first < b or not first and (not own or min(own) < b):
                     first, visit_on = b, None
-        visits = _outside(spans, visits, min([day0] + [a for a, _b in spans]))
-        if visits is None:
+        visits = visits if in_package else _outside(spans, visits, min([day0] + [a for a, _b in spans]))
+        if visits is None and not in_package:
             return None, "at shutdowns: no planned shutdown here while it's in service"
     on_pattern = bool(task.get("rule")) and task["rule"]["kind"] != "shutdowns"
     last_done = visit_on or first or task.get("last_done") or (None if on_pattern else task["start"])
@@ -212,7 +232,7 @@ def _lib_task(m: Maintenance, task: dict, hours_map, end: date, name: str | None
     lib = schedule.LibraryTask(name or task["name"], every=every, also=also, last_done=last_done, cost=cost,
                                duration=_labour_hours(view), last_done_reading=last_reading, visits=visits,
                                resets=False if planned else None)
-    basis = hours_map["basis"]["text"] if by_use else "At planned shutdowns" if visits else "On the calendar"
+    basis = hours_map["basis"]["text"] if by_use or not svc._is_calendar(task["unit"]) else "At planned shutdowns" if visits else "On the calendar"
     return (lib, view, basis, first if first and first <= end.isoformat() else None, by_use), None
 
 

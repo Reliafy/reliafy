@@ -1,6 +1,6 @@
 """Work packages: how a top package's visits relate to others on the same asset (covers, joins,
-needs, the early side of the window, the clock after a covered visit). Recorded and read back
-only: nothing about due dates, visits or forecasts changes. All synthetic data."""
+needs, the early side of the window, the clock after a covered visit), as set and read back. What
+they come to is in test_maintenance_visits_meet.py. All synthetic data."""
 
 from datetime import date
 
@@ -157,30 +157,31 @@ def test_links_may_not_loop(m):
     _same_after_rebuild(m)
 
 
-def test_nothing_else_moves(m):
-    """Due dates, next visits, the list read and forecast rows are the same before and after."""
+def test_one_with_layers_keeps_its_dates(m):
+    d = _drive(m)
+    with pytest.raises(Invalid, match="has layers with dates of their own"):
+        m.set_package_overlap(d["monthly"], early_days=3, when_covered="restart")
+    assert not _events(m, "package.overlap_set")
+    assert m.set_package_overlap(d["monthly"], early_days=3)["overlap"]["clock"] == "keep"
+
+
+def test_a_package_nothing_links_to_is_as_it_was(m):
+    """Its page, its tasks and its forecast are the same before and after links between others."""
     from backend.maintenance import forecast_details as fd
 
     d = _drive(m)
 
     def picture():
-        out = []
-        for pid in (d["monthly"], d["quarterly"], d["annual"], d["oil"], d["shut"], d["layer"]):
-            view = m.package(pid)
-            view.pop("overlap")
-            out.append(view)
-        rows = [{k: v for k, v in r.items() if k != "overlap"} for r in m.packages()["packages"]]
-        tasks = m.task_table(d["drive"])["tasks"]
         fc = fd.forecast_details(m, d["drive"], basis="calendar", period="month", end="2028-12-31")
-        return out, rows, tasks, fc
+        return ([{**m.package(pid), "overlap": None} for pid in (d["annual"], d["shut"], d["oil"], d["elsewhere"])],
+                [t for t in m.task_table(d["drive"])["tasks"] if t["name"] in ("Rebuild the gearbox", "Isolate and lock out")],
+                [t["dates"] for t in fc["tasks"] if t["name"] in ("Rebuild the gearbox", "Isolate and lock out")])
 
     before = picture()
     m.set_package_overlap(d["annual"], covers=[d["quarterly"], d["monthly"]], when_covered="keep")
-    m.set_package_overlap(d["oil"], needs=[d["shut"]], early_days=60)
-    m.set_package_overlap(d["monthly"], early_days=3, when_covered="restart")
-    after = picture()
-    assert before == after
-    assert m.generate(400)["work_orders"] is not None  # raising work still runs
+    m.set_package_overlap(d["oil"], early_days=60)
+    assert picture() == before
+    _same_after_rebuild(m)
 
 
 def test_package_strategy(m):
@@ -195,7 +196,7 @@ def test_package_strategy(m):
         "Annual overhaul", "Gearbox oil change", "Quarterly service", "Quarterly shutdown", "Monthly inspection"]
     first = out["packages"][0]
     assert first["cadence"]["text"] and first["overlap"]["covers"][0]["id"] == d["quarterly"]
-    assert "next_visit" not in first  # no dates
+    assert [(v["due"], v["how"]) for v in first["visits"][:2]] == [("2027-11-02", "held"), ("2028-11-07", "held")]
     kinds = {(f["kind"], f["package"]) for f in out["flags"]}
     # The monthly has no window either side: the annual covers it only on the same day.
     assert ("same_day_only", d["annual"]) in kinds
@@ -226,6 +227,10 @@ def test_over_mcp(env):  # noqa: F811
                               unit="months", tasks=[task[0]["id"]]))
         big = _ok(await _do(client, "maintenance", "packages.create", name="Big", position_id=site["id"],
                             unit="months", every=2, tasks=[task[1]["id"]]))
+        tried = _ok(await _do(client, "maintenance", "packages.set_overlap", package_id=big["id"],
+                              covers=[small["id"]], dry_run=True))
+        assert [v["how"] for v in tried["others"][0]["visits"][:3]] == ["covered", "held", "covered"] and tried["warnings"] == []
+        assert _ok(await _get(client, "package", small["id"]))["overlap"]["covered_by"] == []  # nothing saved
         set_ = _ok(await _do(client, "maintenance", "packages.set_overlap", package_id=big["id"],
                              covers=[small["id"]], early_days=4, when_covered="restart"))
         got = _ok(await _get(client, "package", small["id"]))
@@ -253,8 +258,11 @@ def test_app_routes(api):  # noqa: F811
                                             "tasks": [a["id"]]}).json()
     big = api.post(f"{M}/packages", json={"name": "Annual", "position_id": site["id"], "unit": "years",
                                           "tasks": [b["id"]]}).json()
+    r = api.put(f"{M}/packages/{big['id']}/overlap", json={"covers": [small["id"]], "dry_run": True})
+    assert r.status_code == 200 and [v["how"] for v in r.json()["visits"]][:1] == ["held"], r.text
+    assert api.get(f"{M}/packages/{big['id']}").json()["overlap"]["covers"] == []  # tried, not saved
     r = api.put(f"{M}/packages/{big['id']}/overlap", json={"covers": [small["id"]], "when_covered": "keep"})
-    assert r.status_code == 200, r.text
+    assert r.status_code == 200 and r.json()["warnings"] == [], r.text
     assert r.json()["overlap"]["when_covered"] == "keep"
     r = api.put(f"{M}/packages/{big['id']}/overlap", json={"when_covered": None})  # null: by its timing
     assert r.json()["overlap"]["when_covered"] is None and r.json()["overlap"]["covers"][0]["id"] == small["id"]

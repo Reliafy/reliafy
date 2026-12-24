@@ -19,6 +19,9 @@ with no job yet. What came of it:
 so each is judged by the day it was closed. Known only for dates the plan has now (a package on fixed dates,
 a task on a pattern or the plan's dates); for a job from before its dates last changed, only its own visit is.
 
+**A visit a bigger package's covered** (visits_meet.py) isn't one: it wasn't to be held, so it's neither missed
+nor late, nor counted. One done at a bigger package's visit is on time on that day.
+
 A job raised by hand, by an alarm or by a trigger, and one brought in from another system, isn't a visit.
 """
 
@@ -74,7 +77,7 @@ class Visits:
         self._skips()
         self._owed()
         for target, own, w in self._cancelled:
-            if (target, own) not in self._seen:
+            if (target, own) not in self._seen and own not in self._covered(target):
                 self._add(target, own, w, UNJUDGED, why=CANCELLED)
 
     # -- one visit --
@@ -201,6 +204,14 @@ class Visits:
             yield day
             day = after(day)
 
+    def _covered(self, target: str) -> set[str]:
+        """The own dates of a package's visits that a bigger package's covered, or is to."""
+        root = self.f.packages.get(target)
+        if root is None:
+            return set()
+        coming = self.m._package_state(root).get("covered") or []
+        return {e["original_due"] for e in self.m.covers_on_record(root)} | {row.due for row in coming}
+
     def _package_job(self, w: dict, root: dict) -> None:
         own = w["visit_on"]
         if self._not_done(root["id"], own, w):
@@ -226,7 +237,7 @@ class Visits:
             coming = ((d.isoformat(), h) for _, h, d in cad.marks() if h > w["visit_hours"] + 1e-6)
         else:
             coming = ((d, None) for d in self._dates(root, own))
-        skipped, paused = m.skipped_marks(root), [(a, b) for a, b, _ in m._pause_spans(root)]
+        skipped, paused = m.skipped_marks(root) | m.covered_marks(root), [(a, b) for a, b, _ in m._pause_spans(root)]
         for day, hours in islice(coming, MOST_PASSED):
             if day > through:
                 break

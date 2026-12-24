@@ -155,7 +155,7 @@ class FirmLimitOps:
                 visits["on"] = start and self._later_visit(root, pkg, tried, start)
                 if not visits["on"]:
                     return nth
-                visits["hours"] = self._cadence(root).hours_on(visits["on"]) if by_hours else None
+                visits["hours"] = self._met_hours(root, visits["on"]) if by_hours else None
             if compare(limits, dues, visits, self.today(), bases, firm=replace(firm, nth=to)) is None:
                 return to
         return nth

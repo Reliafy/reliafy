@@ -164,6 +164,10 @@ def cause_words(cause: dict | None, reason: str = "") -> str:
     if cause.get("kind") == "replacement":
         where = cause.get("position_name") or "the item"
         return f"when {where} was replaced" + (f" on {job}" if job else "")
+    if cause.get("kind") == "covered":  # by a bigger package's visit (visits_meet_work.py)
+        return f"by {job or 'another package'}, which covered its visit due {_day_words(cause['original_due'])}"
+    if cause.get("kind") == "joined":
+        return f"when it was done with {cause.get('title') or 'another package'}"
     if cause.get("kind") == "task":
         return f"by {job}" if job else f"by {cause.get('task_name') or 'another task'}"
     return f"by hand: {reason}" if reason else "by hand"
@@ -405,7 +409,8 @@ class RestartLinkOps:
                  "cause": self._cause_shown(x), "by": x.get("by"),
                  "words": f"Restarted {_day_words(x['from'])}"
                           + (f" from {x['reading']:,.10g}{unit}" if x.get("reading") is not None else "")
-                          + (f" at step {x['step']}" if int(x.get("step") or 1) > 1 else "")
+                          + (f" at step {x['step']}" if int(x.get("step") or 1) > 1
+                             and (x.get("cause") or {}).get("kind") not in ("covered", "joined") else "")
                           + f" {cause_words(self._cause_shown(x), x.get('reason', ''))}"}
                 for x in marks]
         rows += [{"kind": "done", "on": x["on"], "recorded": x["on"], "reason": "", "cause": self._cause_shown(x),
@@ -599,7 +604,8 @@ class RestartLinkOps:
         payload = {"kind": target["kind"], "id": node["id"], "from": day, "reason": reason, "cause": target["cause"],
                    "on": self.today(), "by": self.actor}
         if target["kind"] == "package":
-            self._emit("schedule.restarted", payload | {"step": step} | self._restart_dates(node, day, reading, step))
+            self._emit("schedule.restarted", payload | {"step": step} | self._restart_dates(
+                node, day, reading, step, target.get("past")))
             return
         self._emit("schedule.restarted", payload | self._own_reading(node, day, reading)
                    | ({"choice": choice} if choice else {}))

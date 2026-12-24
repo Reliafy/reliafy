@@ -333,7 +333,7 @@ EVENTS: dict[str, str] = _by_name({
              RECORD: "cost_set usual_set visit_cost_set", WORK: "credited done_before_fit done_for overdue_carried"},
     "trade": {SETUP: "hours_set rate_set"},
     "tree": {PLAN: "deleted restored"},
-    "visit": {WORK: "deferred put_back skipped"},
+    "visit": {WORK: "covered deferred joined put_back skipped"},
     "work_order": {RECORD: "imported",
                    WORK: "assigned cancelled check closed copied cost entry_removed follow_up_raised labour labour_by line_answered line_marked linked "
                          "line_taken_off moved needs_copied opened package_lines_added package_opened part_issued part_planned "
@@ -390,7 +390,7 @@ def _as_the_plan_says(type: str, payload: dict) -> bool | None:
     says it does. None: another event."""
     if type not in ("schedule.restarted", "task.credited"):
         return None
-    return (payload.get("cause") or {}).get("kind") in ("task", "replacement", "also_did") and payload.get("choice") != WAIT
+    return (payload.get("cause") or {}).get("kind") in ("task", "replacement", "also_did", "covered", "joined") and payload.get("choice") != WAIT
 
 
 def leaves(event: dict) -> Iterator[tuple[str, str]]:

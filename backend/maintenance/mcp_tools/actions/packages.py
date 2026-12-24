@@ -76,6 +76,8 @@ def maintenance_packages(
         when_covered: Annotated[Literal["restart", "keep", "by_timing"] | None, Field(description=(
             "set_overlap: its clock after a covered or moved visit; by_timing: on the plan's dates keep, the "
             "rest restart."))] = None,
+        dry_run: Annotated[bool | None, Field(description=(
+            "set_overlap: save nothing, and answer with the next visits as they'd be."))] = None,
         accept: Annotated[bool | None, Field(description=(
             "accept_limit: false takes back an acceptance (default true, with a reason)."))] = None) -> dict[str, Any]:
     """Work packages: tasks done together on one visit (the weekly check), raising one work order per
@@ -114,7 +116,7 @@ def maintenance_packages(
     if action == "resume":
         return run(m.resume_package, package_id, full_visit)
     if action == "set_overlap":
-        return run(m.set_package_overlap, package_id, covers, joins, needs, early_days, when_covered)
+        return run(m.preview_package_overlap if dry_run else m.set_package_overlap, package_id, covers, joins, needs, early_days, when_covered)
     if action == "retire":
         return run(m.retire_package, package_id, reason or "")
     return run(m.restore_package, package_id)

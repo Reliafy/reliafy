@@ -1061,6 +1061,7 @@ class ReadingOps:
         # What closing it most likely records (close_preset.py), and when its asset was stopped (stops.py).
         out |= self._work_order_stops(out, position_id)
         out["related"] = self.related_jobs(w)  # the jobs linked with it, and the one it's a copy of (job_links.py)
+        out["covered_visits"] = self.same_stop(w)[0]  # other packages' visits this one covers (visits_meet.py)
         # The requests it answers (work_requests.py), where there are any.
         out |= self._requests_view(id)
         # Once it's closed: what may be said of what failed, and what has been since (failure_said.py).
