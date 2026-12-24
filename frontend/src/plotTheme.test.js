@@ -292,3 +292,9 @@ test("on a phone a long x-axis title goes on to a second line; elsewhere, and a 
   assert.equal(themedLayout({ xaxis: { title: { text: "Time (hours)" } } }, { narrow: true }).xaxis.title.text, "Time (hours)");
   assert.equal(wrapTitle("One line<br>and a second line that is long enough to wrap"), "One line<br>and a second line that is long enough to wrap");
 });
+
+test("bars that touch have square corners; the rest are rounded", () => {
+  assert.equal(themedLayout({ bargap: 0 }).barcornerradius, 0);
+  assert.equal(themedLayout({ bargap: 0.35 }).barcornerradius, 3);
+  assert.equal(themedLayout({}).barcornerradius, 3);
+});
