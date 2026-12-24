@@ -285,6 +285,13 @@ export function shortPartsText(parts = []) {
   return visitShortText({ parts: parts.slice(0, 2) }) + (more > 0 ? ` and ${plural(more, "more part")}` : "");
 }
 export const visitShortText = (v) => v.parts.map((p) => `${p.part.part_number} short by ${amount(p.short, p.part)}`).join(", ");
+// The same, saying which store runs short, where there's more than one: "S-100 short by 1 in Main store".
+export function visitShortWhere(v, stores = 0) {
+  if (!(stores > 1)) return visitShortText(v);
+  const by = new Map();
+  for (const p of v.parts) by.set(p.location?.name, [...(by.get(p.location?.name) || []), p]);
+  return [...by].map(([name, parts]) => visitShortText({ parts }) + (name ? ` in ${name}` : "")).join("; ");
+}
 
 // ---- the store a place draws on -------------------------------------------------------------------------
 

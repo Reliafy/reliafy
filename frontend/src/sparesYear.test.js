@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { countIsOld, countedText, dayText, demandText, holdBasis, orderLines, splitText } from "./sparesYear.js";
+import { countIsOld, countedText, dayText, demandText, holdBasis, orderLines, splitText, usableWhere } from "./sparesYear.js";
 
 test("a count says how old it is", () => {
   assert.equal(countedText({ counted_on: "2026-11-13" }, "2026-11-23"), "counted 10 days ago");
@@ -29,4 +29,17 @@ test("the demand, the order and the hold read plainly", () => {
     { qty: 1, by: "2027-08-22" }, { qty: 2, by: "2027-11-01" }] }), ["3 by 22 Aug 2027", "2 by 1 Nov 2027"]);
   assert.equal(holdBasis({ service_level: 0.95, lead_time_days: 112, lead_time_basis: "part" }), "95% over 112 days");
   assert.equal(holdBasis({ service_level: 0.995, lead_time_days: 30, lead_time_basis: "assumed" }), "99.5% over 30 days (assumed)");
+});
+
+test("a package's usable stock says which store it's in, where there's more than one", () => {
+  const main = (quantity) => ({ location: { id: "a", name: "Main store" }, quantity });
+  assert.equal(usableWhere({ usable_now: 4, draws_on: [main(4)] }, 1), "");
+  assert.equal(usableWhere({ usable_now: 4, draws_on: [main(4)] }, 2), "in Main store, the store this visit uses");
+  assert.equal(usableWhere({ usable_now: 21, draws_on: [main(1)] }, 2), "in all stores, 1 in Main store, the one this visit uses");
+  assert.equal(usableWhere({ usable_now: 3, draws_on: [main(0)] }, 2), "in all stores, none in Main store, the one this visit uses");
+  assert.equal(usableWhere({ usable_now: 0, draws_on: [main(0)] }, 2), "in all stores, none in Main store, the one this visit uses");
+  assert.equal(usableWhere({ usable_now: 3, draws_on: [] }, 2), "in all stores; none is set for this visit");
+  assert.equal(usableWhere({ usable_now: 9, draws_on: [main(1), { location: { id: "b", name: "Depot" }, quantity: 2 }] }, 3),
+    "in all stores: 1 in Main store, 2 in Depot, which this visit uses");
+  assert.equal(usableWhere({ usable_now: 3 }), ""); // an answer with no stores in it
 });

@@ -210,9 +210,10 @@ GET_KINDS: Table = {
         product (its built items; none built: fleet_size new units, hours_per_day for lives by use); no id:
         the whole workspace. leave_out: task ids off their next visit (a what-if). rule says how."""),
     "package_parts": ("id", "leave_out service_level", """id = a work package. Its next visit's parts against
-        usable stock: each part's jobs, how many are needed, when an order placed today arrives and whether
-        that's before the visit, and the chance what's wanted before it lands (the visit and failures wherever
-        the part is used) is more than the stock usable now. leave_out: task ids taken off the visit."""),
+        usable stock (every store; draws_on: what the visit's own store holds): each part's jobs, how many are
+        needed, when an order placed today arrives and whether that's before the visit, and the chance what's
+        wanted before it lands (the visit and failures wherever the part is used) is more than the stock usable
+        now. leave_out: task ids taken off the visit."""),
     "impact": ("id", "", """id = a position. If it fails, what loses its supply downstream (through
         connections), and whether redundancy covers it."""),
     "photo_link": ("id", "", """id = a link_id from maintenance attachments.photo_link. The photos added
