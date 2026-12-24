@@ -27,6 +27,7 @@ import zipfile
 from typing import IO, Any, Callable, Iterator, NamedTuple
 
 from backend.maintenance import fmea, how_often, task_season
+from backend.maintenance.checklist_answers import limits_text
 from backend.maintenance.core.measurements import _is_calendar, _on_event_only
 from backend.maintenance.core.errors import work_management_on
 from backend.maintenance.core.terms import OPEN_STATUSES
@@ -372,7 +373,16 @@ def _order_lines(r: Reader) -> Iterator[Row]:
                    "done": bool(c.get("done")), "step": bool(c.get("step")), "task_id": c.get("task_id"),
                    "position_id": c.get("position_id"), "position": r.path(c.get("position_id")),
                    "state": mark.get("state") or ("done" if c.get("done") else ""), "reason": mark.get("reason"),
-                   "finding": mark.get("finding")}
+                   "finding": mark.get("finding"), **_line_answer(c)}
+
+
+def _line_answer(line: dict) -> Row:
+    """What a line that asks for more than a tick was answered with (checklist_answers.py)."""
+    ask, answer = line.get("ask") or {}, line.get("answer") or {}
+    ok = answer.get("ok")
+    return {"asks": ask.get("kind"), "value": answer.get("value"), "unit": ask.get("unit"),
+            "should_be": limits_text(ask) or None, "all_right": ok if ask else None,
+            "note": answer.get("note"), "answered_on": answer.get("on"), "reading_id": answer.get("reading_id")}
 
 
 def _actions(r: Reader) -> Iterator[Row]:
@@ -594,6 +604,7 @@ TABLES: tuple[Table, ...] = (
         ("Last done at reading", "last_done_reading"), ("Next due", "next_due"), ("Overdue", "overdue"),
         ("Package", "package"), ("Package id", "package_id"), ("Kind", "outcome"), ("Source", "source"),
         ("Reference", "reference"), ("Trade", "trade"), ("Instructions", "instructions"), ("Checklist", "checklist"),
+        ("What its lines ask for", "checklist_answers"),
         ("Cost each time", "cost_each"), ("Needs", "resources"), ("Failure mode", "failure_modes"),
         ("Failure mode ids", "failure_mode_ids"),
         *_RETIRED), _tasks),
@@ -620,7 +631,9 @@ TABLES: tuple[Table, ...] = (
     Table("Work order lines", "work_order_lines", "Each work order's checklist, a row a line.", (
         ("Work order id", "work_order_id"), ("Line", "line"), ("Work order", "number"), ("Text", "text"),
         ("Done", "done"), ("Answer", "state"), ("Reason", "reason"), ("Finding", "finding"),
-        ("Step of the task above", "step"), ("Task id", "task_id"), *_POSITION), _order_lines, True),
+        ("Step of the task above", "step"), ("Task id", "task_id"), *_POSITION, ("Asks for", "asks"),
+        ("Value", "value"), ("Unit", "unit"), ("Should be", "should_be"), ("All right", "all_right"),
+        ("Note", "note"), ("Answered", "answered_on"), ("Reading id", "reading_id")), _order_lines, True),
     Table("Work done", "work_done", "What was done on each work order: replaced, repaired, inspected.", (
         _ID, *_ORDER, ("On", "on"), ("Done", "kind"), ("Finding", "finding"), ("Failure mode", "failure_mode"),
         ("Failure mode id", "failure_mode_id"), ("Notes", "notes"), ("Fitment ended", "ended_fitment_id"),

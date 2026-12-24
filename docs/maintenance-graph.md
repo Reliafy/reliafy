@@ -1268,6 +1268,8 @@ events that always carried them):
 | `task.notice_set` / `package.notice_set` | id, days (null: the usual 14) | `notice_days` |
 | `work_order.needs_copied` | id, on, tasks (see "What a job needs") | `needs` on the work order |
 | `work_order.line_marked` | id, task_id, state (todo, done, not_done, problem), reason?, finding?, on | the task line's `done` and `mark` {state, reason?, finding?, on} (replaced each time; todo and done clear it) |
+| `task.checklist_answers_set` | id, answers [{text, kind (pass_fail, number, choice), unit?, lowest?, highest?, choices?, point_id?}], on | `checklist_answers` on the task: what its lines ask for, by their words. A line not in it is a tick. New work orders copy it on to their lines (`ask`, `key`) |
+| `work_order.line_answered` | id, index, key, value (null clears it), ok, note, on, reading_id | the line's `done` and `answer`. `reading_id`: the reading the number was also recorded as |
 | `work_order.line_taken_off` | id, task_id, name, reason, on, by | the task's line, its steps and its `FOR` edge removed from a work order that hasn't started (the plan changed); kept under `taken_off`. The task isn't owed, unlike `work_order.task_released`. A work order only for that task is `work_order.cancelled` instead |
 
 Projectors write only through `put_node`, `patch_node`, `put_edge` and

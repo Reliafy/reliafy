@@ -95,6 +95,7 @@ GET /api/maintenance/trade-rates
 PUT /api/maintenance/trade-rates
 GET /api/maintenance/tasks/{task_id}/twins
 GET /api/maintenance/tasks/{task_id}/lsa
+GET /api/maintenance/checklist-points
 GET /api/maintenance/tasks/{task_id}/trigger-points
 POST /api/maintenance/positions/{position_id}/events
 POST /api/maintenance/tasks/{task_id}/move

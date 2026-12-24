@@ -18,6 +18,7 @@ they were. Taking a line off this way isn't "not done" (work_order.task_released
 
 from __future__ import annotations
 
+from backend.maintenance.checklist_answers import asks, with_asks
 from backend.maintenance.store import GraphStore
 from backend.maintenance.core.errors import work_management_on
 from backend.maintenance.core.helpers import derived_title, shortened
@@ -52,11 +53,11 @@ def _plan_changed(s: GraphStore, org: str, p: dict) -> None:
             if tid in new:
                 if tid not in seen:  # its line and steps, in its place, as the task has them now
                     seen.add(tid)
-                    checklist += _package_lines([new[tid]])
+                    checklist += _package_lines(s, org, [new[tid]])
                 continue
             checklist.append(dict(c))
         added = p.get("added") or []
-        checklist += _package_lines(added)
+        checklist += _package_lines(s, org, added)
         if wo.get("lines") is not None:
             changes["lines"] = [_line_record(new[x["task_id"]]) if x["task_id"] in new else x
                                 for x in wo["lines"] if x["task_id"] not in gone] + [_line_record(x) for x in added]
@@ -107,6 +108,8 @@ def _package_job(live, copy, wo: dict, root: dict) -> dict:
         was = live._package_line(live.s.node(live.org, tid), index_was[tid]["package"])
         now = copy._package_line(copy.s.node(copy.org, tid), index_now[tid]["package"])
         what = [_LINE_WORDS[k] for k in _LINE_WORDS if was.get(k) != now.get(k)]
+        if asks(live.s.node(live.org, tid)) != asks(copy.s.node(copy.org, tid)):
+            what.append(_LINE_WORDS["checklist"])  # the same words, asking for something else
         if what:
             out["changed"].append({"task_id": tid, "name": now["name"], "what": list(dict.fromkeys(what)), "line": now})
     if after is not None and not after.get("retired") and wo.get("visit_on"):
@@ -147,8 +150,8 @@ def _task_job(live, copy, wo: dict, task: dict) -> dict:
         what.append("trade")
     steps_was, steps_now = list(task.get("checklist") or []), list(now.get("checklist") or [])
     own = [c for c in wo.get("checklist") or [] if not c.get("position_id")]
-    if steps_was != steps_now and [c["text"] for c in own] == steps_was:
-        out["fields"]["checklist"] = [{"text": t, "done": False} for t in steps_now] + [
+    if (steps_was != steps_now or asks(task) != asks(now)) and [c["text"] for c in own] == steps_was:
+        out["fields"]["checklist"] = with_asks(now, [{"text": t, "done": False} for t in steps_now]) + [
             dict(c) for c in wo.get("checklist") or [] if c.get("position_id")]
         what.append("steps")
     if what:

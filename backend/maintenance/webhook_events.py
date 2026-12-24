@@ -154,8 +154,14 @@ def _closed(m: Maintenance, p: dict) -> dict:
         mode = m.s.out(m.org, a["id"], "FOUND")
         actions.append({"id": a["id"], "kind": a["kind"], "finding": a.get("finding"),
                         "failure_mode": mode[0].get("text") if mode else None, "notes": _clip(a.get("notes"))})
+    # Its checklist's answers, when its lines ask for more than a tick (checklist_answers.py).
+    checklist = (m.s.node(m.org, p["id"], "WorkOrder") or {}).get("checklist") or []
+    answers = [{"text": c["text"], "value": c["answer"]["value"], "unit": c["ask"].get("unit") or "",
+                "ok": c["answer"].get("ok"), "note": _clip(c["answer"].get("note"))}
+               for c in checklist if c.get("ask") and c.get("answer")]
     return {"work_order": _work_order(m, p["id"], {}) | {
-        "status": "closed", "closed": p["on"], "close_notes": _clip(p.get("notes")), "actions": actions}}
+        "status": "closed", "closed": p["on"], "close_notes": _clip(p.get("notes")), "actions": actions,
+        **({"answers": answers[:MAX_LINES]} if answers else {})}}
 
 
 def _cancelled(m: Maintenance, p: dict) -> dict:

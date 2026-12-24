@@ -540,14 +540,6 @@ class CorrectionOps:
         stock = self._take_back(node, wo)
         return {**self.work_order(wo["id"]), "removed": {"id": entry_id, "stock": stock}}
 
-    def check_item(self, work_order_id: str, index: int, done: bool = True) -> dict:
-        self._need_work_management()
-        wo = self._open_wo(work_order_id)
-        if not 0 <= int(index) < len(wo.get("checklist") or []):
-            raise Invalid("There's no checklist item with that number.")
-        self._emit("work_order.check", {"id": work_order_id, "index": int(index), "done": bool(done)})
-        return self.work_order(work_order_id)
-
     def _open_or_closed(self, work_order_id: str) -> dict:
         """Labour, parts and costs can be added after closing (timesheets come late),
         but not to a cancelled work order."""

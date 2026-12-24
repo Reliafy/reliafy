@@ -115,6 +115,15 @@ def task_lsa(task_id: str, m: Maintenance = Depends(maintenance)) -> JSONRespons
     return _run(m.task_lsa, task_id)
 
 
+@router.get("/checklist-points")
+def checklist_points(task_id: str = "", position_id: str = "", item_id: str = "", location_id: str = "",
+                     m: Maintenance = Depends(maintenance)) -> JSONResponse:
+    """The measurements a checklist line's number can be a reading of, for a task or for what a new one will be
+    on: read by hand, on it or on the same asset, nearest first."""
+    return _run(lambda: {"points": m.points_for_checklist(position_id or None, item_id or None, location_id or None,
+                                                          task_id or None)})
+
+
 @router.get("/tasks/{task_id}/trigger-points")
 def task_trigger_points(task_id: str, m: Maintenance = Depends(maintenance)) -> JSONResponse:
     """The condition points the task's trigger can watch: on what it's on, above it and

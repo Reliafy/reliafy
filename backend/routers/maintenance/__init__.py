@@ -86,7 +86,7 @@ from backend.routers.maintenance.intervals import (
     task_value, package_layered, schedule_dates, task_interval_basis, model_tasks,
 )
 from backend.routers.maintenance.tasks import (
-    update_task, trade_rates, set_trade_rate, task_twins, task_lsa, task_trigger_points, log_position_event,
+    update_task, trade_rates, set_trade_rate, task_twins, task_lsa, checklist_points, task_trigger_points, log_position_event,
     move_task, retire_task, retire_position, void_fitment, correct_fitment,
 )
 from backend.routers.maintenance.task_impact import plan_impact, settle_task, task_change_impact

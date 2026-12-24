@@ -19,7 +19,7 @@ from typing import Callable
 
 #: Node fields that are a task's settings (each set by its own event).
 SETTINGS = ("support", "trigger", "resources", "restoration", "restorations", "basis", "older_than", "rule",
-            "season", "excluding", "on_replace", "cost", "visit_cost", "counts_from")
+            "season", "excluding", "on_replace", "cost", "visit_cost", "counts_from", "checklist_answers")
 
 
 def _blank(v) -> bool:
@@ -31,6 +31,17 @@ def _strip_points(resources: dict) -> dict:
     if record.get("tools"):
         record["tools"] = [{k: v for k, v in x.items() if k != "point_id"} for x in record["tools"]]
     return record
+
+
+def _strip_line_points(answers: list[dict]) -> list[dict]:
+    return [{k: v for k, v in a.items() if k != "point_id"} for a in answers]
+
+
+def _own_line_points(want: list[dict], have: list[dict]) -> list[dict]:
+    """``want`` with each line that names no measuring point naming the one the copy's own line does."""
+    points = {a["text"]: a["point_id"] for a in have if a.get("point_id")}
+    return [{**a, "point_id": points[a["text"]]} if a.get("kind") == "number" and not a.get("point_id")
+            and a["text"] in points else a for a in want]
 
 
 def _mapped_support(support: dict, mode_map: Callable[[str], str | None]) -> dict:
@@ -62,6 +73,8 @@ def copy_settings(task: dict, mode_map: Callable[[str], str | None]) -> dict:
             v = _mapped_trigger(v, mode_map)
         elif k == "resources":
             v = _strip_points(v)
+        elif k == "checklist_answers":
+            v = _strip_line_points(v)
         elif k == "restorations":
             v = {mode_map(m): r for m, r in v.items() if mode_map(m)}
         if not _blank(v):
@@ -102,6 +115,10 @@ def emit_settings(emit: Callable[[str, dict], None], tid: str, want: dict, have:
         emit("task.cost_set", {"id": tid, "cost": want.get("cost")})
     if changed("visit_cost"):
         emit("task.visit_cost_set", {"id": tid, "visit_cost": want.get("visit_cost")})
+    own = have.get("checklist_answers") or []
+    answers = _own_line_points(want.get("checklist_answers") or [], own)
+    if answers != own:
+        emit("task.checklist_answers_set", {"id": tid, "answers": answers})
 
 
 def settings_view(task: dict, mode_words: Callable[[str], str]) -> dict:

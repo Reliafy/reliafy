@@ -646,10 +646,13 @@ WORK_ORDERS: Table = {
     "cost": ("work_order_id description amount", "", "Any other cost (a contractor, hire, call-out)."),
     "remove_entry": ("entry_id", "", """Remove a labour, part or cost entry made by mistake (ids on the work order).
         Parts taken from stock go back to the store they came from (removed.stock says)."""),
-    "raise_follow_up": ("work_order_id key", "", """The corrective work order a closed one's finding still needs (key: from
-        get.work_order's follow_ups), linked both ways. Raised once: asked again, it gives the job already raised
+    "raise_follow_up": ("work_order_id key", "", """The corrective work order a closed one's finding still needs, or a
+        checklist line that failed on an open one (key: from get.work_order's follow_ups), linked both ways. Raised once: asked again, it gives the job already raised
         (already_raised, message)."""),
-    "check": ("work_order_id index", "done", "Tick (done true, default) or untick a checklist line, numbered from 0."),
+    "check": ("work_order_id index", "done value note", """Tick (done true, default) or untick a checklist line, numbered
+        from 0. One with an ask on get.work_order takes value instead: pass or fail, a number in its unit, or one of
+        its choices, and a note (ask for one when it fails or is outside its limits). A number that names a
+        measurement is recorded as a reading of it. A line that fails is in follow_ups: offer raise_follow_up."""),
     "mark": ("work_order_id task_id state", "reason finding", """A work package's line, saved at once: done,
         not_done (reason), problem (finding, recorded at close) or todo."""),
 }

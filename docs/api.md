@@ -758,6 +758,20 @@ copy: `copied` is false and it shows the task as it is now. `task_now` on an
 open one says the task's permits or isolation have changed since. `together`
 adds up a package's lines. `null`: raised from no task.
 
+A checklist line is a tick, or asks for an answer. `tasks.create` and
+`tasks.update` take `checklist` as strings (a tick) or `{text, kind, ...}`:
+`pass_fail`, `number` (`unit`, `lowest`, `highest`, and `point_id` for a meter or
+condition point of the asset that the answer is a reading of) or `choice`
+(`choices`, 2 to 12). The task reads them back as `checklist_answers`; `GET
+/api/maintenance/checklist-points?task_id=` (or `position_id`, `item_id`,
+`location_id`) lists the points a line can name. A work order keeps a copy: such a
+line has `ask`, and once answered `answer` `{value, ok, note, on,
+reading_id}`. `work_orders.check` (`POST
+/api/maintenance/work-orders/{id}/checklist/{index}`) takes `value` (`pass` or
+`fail`, a number, one of the choices) and `note`; `done: false` takes it back. A fail or a
+number outside its limits is saved with `ok: false`, and is one of the job's
+`follow_ups` straight away, before it's closed. Nothing is raised by itself.
+
 A closed work order's findings that nobody fixed on it (found failed, degraded,
 or a visit's problem) are its `follow_ups`: `[{key, finding, subject, line,
 notes, job: {title, notes}, work_order}]`. `work_order` is the repair job raised
@@ -1624,7 +1638,7 @@ Every body has the same outside, and the record in `data`:
 
 - `work_order.opened` from a work package also has `lines` (its tasks, the first 100) and `lines_total`.
 - `work_order.closed` has `closed`, `close_notes` and `actions` (each with `kind`, `finding`, `failure_mode`
-  and `notes`); `work_order.cancelled` has `closed` and `cancel_reason`.
+  and `notes`), and `answers` where its checklist asked for some (`text`, `value`, `unit`, `ok`, `note`); `work_order.cancelled` has `closed` and `cancel_reason`.
 - `alarm.raised` has `alarm` (`message`, which says the reading and the limit; `point` with its unit and
   limits; `subject`) and the `work_order` it opened.
 - `proposal.made` and `proposal.decided` have `proposal`: `kind` (`interval` or `retire`), `current`,

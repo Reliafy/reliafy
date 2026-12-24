@@ -89,6 +89,7 @@ MYPY_MODULES = [
     "backend/maintenance/meter_swap.py",
     "backend/maintenance/restart_links.py",
     "backend/maintenance/restart_visits.py",
+    "backend/maintenance/checklist_answers.py",
     "backend/routers/maintenance/restarts.py",
 ]
 

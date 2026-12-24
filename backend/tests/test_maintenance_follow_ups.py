@@ -92,7 +92,7 @@ def test_an_inspection_that_found_a_failure_needs_a_repair_job_there(m):
     assert f == {"key": seal, "finding": "found_failed", "subject": {"kind": "position", "id": seal, "name": "Seal"},
                  "line": None, "notes": "Dripping", "work_order": None,
                  "job": {"title": "Fix Seal: Seal leaks",
-                         "notes": "Raised from work order #1, closed 2026-11-21: found failed. Dripping"}}
+                         "notes": "Raised from work order #1, closed 21 Nov 2026: found failed. Dripping"}}
 
 
 def test_nothing_to_raise_when_it_was_fixed_was_fine_or_is_still_open(m):
@@ -123,9 +123,9 @@ def test_each_problem_on_a_visits_lines_needs_a_repair_job_of_its_own(m, fitted)
         "Work the valve": ("degraded", ids["valve"], "Fix Valve: Work the valve"),
         "Walk the yard": ("problem", ids["yard"], "Fix Yard: Gate off its hinge")}
     assert got["Check the seal"]["job"]["notes"] == (
-        "Raised from work order #1, closed 2026-11-21: found failed on “Check the seal”. Dripping")
+        "Raised from work order #1, closed 21 Nov 2026: found failed on “Check the seal”. Dripping")
     assert got["Work the valve"]["job"]["notes"] == (
-        "Raised from work order #1, closed 2026-11-21: found degraded on “Work the valve”.")
+        "Raised from work order #1, closed 21 Nov 2026: found degraded on “Work the valve”.")
 
 
 def test_a_line_where_nothing_is_fitted_is_offered_once(m):
@@ -152,7 +152,7 @@ def test_an_inspections_repair_job_is_linked_both_ways(m):
     wo, seal = _inspected(m)
     job = m.raise_follow_up(wo, seal)
     assert (job["number"], job["title"], job["type"], job["status"]) == (2, "Fix Seal: Seal leaks", "corrective", "open")
-    assert job["position"]["id"] == seal and job["notes"].startswith("Raised from work order #1, closed 2026-11-21")
+    assert job["position"]["id"] == seal and job["notes"].startswith("Raised from work order #1, closed 21 Nov 2026")
     assert job["already_raised"] is False and job["message"] == ""
     assert job["raised_from"] == {"id": wo, "number": 1, "title": "Look it over"}
     [f] = m.work_order(wo)["follow_ups"]

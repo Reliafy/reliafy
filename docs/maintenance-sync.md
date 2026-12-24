@@ -36,7 +36,7 @@ what a device adds to it.
 |---|---|
 | `op_id` | A UUID the device makes for the change. The server remembers it: the same op sent again is answered `duplicate` and nothing is recorded twice. |
 | `device_seq` | 1, 2, 3 … on that device. Ops in a push are applied in this order, whatever order they arrive in. |
-| `command`, `args` | `work_orders.status`, `work_orders.update` (only `append_note`, with an optional `at`), `work_orders.check`, `work_orders.mark`, `work_orders.labour`, `work_orders.part_used`, `work_orders.close`, `measurements.record`: the same arguments as the action of that name. `photos.add` (`target_id`, `caption`) goes to the photo route. |
+| `command`, `args` | `work_orders.status`, `work_orders.update` (only `append_note`, with an optional `at`), `work_orders.check`, `work_orders.mark`, `work_orders.labour`, `work_orders.part_used`, `work_orders.close`, `measurements.record`: the same arguments as the action of that name (`check` takes `value` and `note` for a line that asks for an answer). `photos.add` (`target_id`, `caption`) goes to the photo route. |
 | `expects` | What the device saw when the change was made. Checked against what is so now: `work_order_status` (a list the work order must still be in), `fitment_id` (what was fitted, or null), `checklist_length`, `last_reading` (`{point_id, value}`). |
 | `device_time` | The device's clock when the change was made (ISO, `Z` or an offset). |
 | `clock_offset_ms` | The server's clock minus the device's, if the device has measured it; else null. |

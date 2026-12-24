@@ -25,7 +25,11 @@ def maintenance_tasks(action: _choice(TASKS), ctx: Context, task_id: str | None 
                       location_id: str | None = None, outcome: Outcome | None = None,
                       clear_outcome: bool | None = None, also_interval: float | None = None,
                       also_unit: str | None = None, point_id: str | None = None,
-                      instructions: str | None = None, checklist: list[str] | None = None,
+                      instructions: str | None = None,
+                      checklist: Annotated[list[str | dict[str, Any]] | None, Field(description=(
+                          "create/update: its steps, each words (a tick) or {text, kind: 'tick' | 'pass_fail' | "
+                          "'number' | 'choice', unit?, lowest?, highest?, point_id? (a number that is a reading of "
+                          "that measurement), choices?}. Words alone keep what that line already asks for."))] = None,
                       source: Literal["manual", "oem", "statutory", "other"] | None = None,
                       reference: str | None = None, failure_mode_id: str | None = None,
                       failure_mode_ids: list[str] | None = None,

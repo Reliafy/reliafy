@@ -57,6 +57,9 @@ def maintenance_work_orders(
         part_id: str | None = None, from_location_id: str | None = None, description: str | None = None,
         amount: float | None = None, entry_id: str | None = None,
         index: int | None = None, done: bool | None = None,
+        value: Annotated[str | float | bool | None, Field(description=(
+            "check: the answer to a line that asks for one (its ask on get.work_order): 'pass' or 'fail', a "
+            "number, or one of its choices."))] = None,
         state: Annotated[Literal["todo", "done", "not_done", "problem"] | None, Field(description=(
             "mark: the line's state."))] = None,
         finding: Annotated[dict[str, Any] | None, Field(description=(
@@ -111,4 +114,4 @@ def maintenance_work_orders(
         return run(m.raise_follow_up, work_order_id, key)
     if action == "mark":
         return run(m.mark_line, work_order_id, task_id, state, reason, finding)
-    return run(m.check_item, work_order_id, index, _d(done, True))
+    return run(m.check_item, work_order_id, index, _d(done, True), value, note)

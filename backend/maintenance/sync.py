@@ -99,7 +99,7 @@ def _check(m: Maintenance, a: dict, op: dict) -> dict:
     index = a["index"]
     if isinstance(index, bool) or not isinstance(index, int):
         raise Invalid("index is the checklist line's number, from 0.")
-    return m.check_item(a["work_order_id"], index, bool(a.get("done", True)))
+    return m.check_item(a["work_order_id"], index, bool(a.get("done", True)), a.get("value"), a.get("note"))
 
 
 def _mark(m: Maintenance, a: dict, op: dict) -> dict:
@@ -141,7 +141,7 @@ def _photo(m: Maintenance, a: dict, op: dict) -> dict:
 COMMANDS: dict[str, tuple[tuple[str, ...], tuple[str, ...], object]] = {
     "work_orders.status": (("work_order_id", "status"), ("note",), _status),
     "work_orders.update": (("work_order_id", "append_note"), ("at",), _note),
-    "work_orders.check": (("work_order_id", "index"), ("done",), _check),
+    "work_orders.check": (("work_order_id", "index"), ("done", "value", "note"), _check),
     "work_orders.mark": (("work_order_id", "task_id", "state"), ("reason", "finding"), _mark),
     "work_orders.labour": (("work_order_id", "hours"), ("who", "on", "note"), _labour),
     "work_orders.part_used": (("work_order_id",), ("part", "part_id", "quantity", "note", "from_location_id"),

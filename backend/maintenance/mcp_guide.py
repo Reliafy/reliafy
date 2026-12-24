@@ -650,7 +650,9 @@ degraded for wear): it's recorded \
 at the line's position when the work order closes, and its task renews. At close, lines marked not_done needn't \
 be listed again; every other line not ticked still must be.
 - Along the way: status (planned, in_progress, waiting), update (assignee, planned_for, due, trade), \
-append_note for a finding, check to tick a checklist line.
+append_note for a finding, check to tick a checklist line. A line whose ask says so takes an answer instead: \
+check with value ('pass' or 'fail', a number, or one of its choices) and a note. Set what a task's lines ask with \
+tasks.create or tasks.update checklist: [{text: 'Vibration, drive end', kind: 'number', unit: 'mm/s', highest: 4.5}].
 - What it took: labour (hours, who, rate), part_used (pick part_id from maintenance get.work_order's \
 suggested_parts; from_location_id issues it from stock there), cost (a contractor, hire, call-out).
 - close, with the actions in order: replace (it failed: name failure_mode_id, or failure_mode_text when none \
