@@ -118,7 +118,7 @@ test("what to buy adds up what has a cost", () => {
   const d = { to: "2026-12-09", rows: [{}, {}], cost: { total: 240, no_cost: 1 } };
   assert.equal(buySentence(d), "2 parts to buy, about $240. 1 part here has no cost.");
   assert.equal(buySentence({ ...d, rows: [{}], cost: { total: 0, no_cost: 1 } }), "1 part to buy. 1 part here has no cost.");
-  assert.equal(buyNote({ part: seal, elsewhere: [{ location: quarry, free: 2 }], supplier: "KSB", lead_time_days: 21 }), "2 spare in Quarry store · last from KSB · takes 21 days");
+  assert.equal(buyNote({ part: seal, elsewhere: [{ location: quarry, free: 2 }], supplier: "Seals Ltd", lead_time_days: 21 }), "2 spare in Quarry store · last from Seals Ltd · takes 21 days");
   assert.equal(buyNote({ part: seal, elsewhere: [], supplier: "", lead_time_days: null }), "");
   assert.equal(buySentence({ ...d, rows: [] }), "Nothing to buy for the work up to 9 Dec 2026.");
 });
