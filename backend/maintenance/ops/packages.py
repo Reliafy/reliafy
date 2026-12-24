@@ -575,6 +575,8 @@ class PackageOps:
             return {"package": {**brief, "paused_until": until}, "next_due": nxt, "overdue": False,
                     "due_by": "package", "held": True}
         state = self._package_state(root)
+        if state["open"]:  # the visit being done now: the next is raised once it's closed
+            brief["open_work_order"] = {k: state["open"][k] for k in ("id", "number")}
         if task["id"] in state["on_open"]:
             nxt = self.visit_due(state["open"])
             return {"package": brief, "next_due": nxt, "overdue": bool(state.get("late")), "due_by": "package"}

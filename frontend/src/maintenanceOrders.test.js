@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
-  cancelNote, isOpenOrder, undatedRows, lateWorkText, createDetail, createLabel, createPlan, dueSearchText, inArea, daysLate, doneText, dueDays, dueHorizon, dueHorizonParams, dueWithinText, groupDue,
+  cancelNote, isOpenOrder, undatedRows, lateWorkText, createDetail, createLabel, createPlan, canRaise, dueSearchText, inArea, daysLate, doneText, dueDays, dueHorizon, dueHorizonParams, dueWithinText, groupDue,
   lateText, linesText, orderCardMeta, orderKind, orderTab, ordersPath, ordersSummary, packageMatches, packageNextVisit, packagePath, pauseRangeText, packageStatusText, packageStatusTone, packageTasksOn, splitOpen, orderLateText, orderPackage, packagesSummary,
 } from "./maintenanceOrders.js";
 
@@ -138,6 +138,15 @@ test("groupDue: packages by name, then the tasks in none", () => {
   assert.deepEqual(groupDue([]), []);
 });
 
+test("a visit is raised from its heading, but not while its work order is open", () => {
+  const group = (pkg, ...tasks) => canRaise({ package: pkg && { id: "p", active: true, ...pkg }, tasks });
+  assert.equal(group({}, { id: "a" }), true);
+  assert.equal(group({ open_work_order: { id: "w", number: 121 } }, { id: "a" }), false); // late or not
+  assert.equal(group({ active: false }, { id: "a" }), false);
+  assert.equal(group({}, { id: "a", open_work_order: { id: "w" } }), false);
+  assert.equal(group(null, { id: "a" }), false);
+});
+
 test("createPlan: one work order per package visit and per loose task", () => {
   const rows = [
     { id: "t1", package: { id: "p1", active: true } },
@@ -149,6 +158,9 @@ test("createPlan: one work order per package visit and per loose task", () => {
   ];
   const plan = createPlan(rows);
   assert.deepEqual(plan, { packages: 1, tasks: 1, total: 2 });
+  // A package's next visit waits for its open work order to be closed.
+  const next = { id: "t7", package: { id: "p4", active: true, open_work_order: { id: "w3", number: 121 } } };
+  assert.equal(createPlan([next]).total, 0);
   assert.equal(createLabel(plan), "Create 2 work orders");
   assert.equal(createDetail(plan), "1 package visit, 1 task");
   assert.equal(createLabel({ total: 1 }), "Create 1 work order");
