@@ -17,7 +17,7 @@ import SegmentedControl from "./ui/SegmentedControl.jsx";
 import { Field, PositionPicker, fmtDate } from "./MaintenanceParts.jsx";
 import FormModal from "./ui/FormModal.jsx";
 import { usePanelMenu } from "../panelMenu.js";
-import { csvFileName, downloadCsv } from "../csv.js";
+import { csvFileName, downloadCsv, sheetCsv } from "../csv.js";
 import "./FailureReports.css";
 import { DateInput } from "./ui/DateTimeInput.jsx";
 import Loading from "./ui/Loading.jsx";
@@ -276,7 +276,7 @@ export default function FailureReportsPanel({ row, display, today, version, repo
       // A failure with no report has no stage, words or consequence to match.
       const every = filters.status === "all" && !filters.consequence && !filters.failure_mode_id && !filters.part_id && !filters.q.trim();
       const alone = every ? unreported?.failures : [];
-      downloadCsv(reportsCsv(all, alone, today), csvFileName(row.ref?.name || "Failures", ["failure reports", filters.since && `from ${filters.since}`, filters.until && `to ${filters.until}`].filter(Boolean).join(" ")));
+      downloadCsv(reportsCsv(all, alone, today), csvFileName(row.ref?.name || "Failures", ["failure reports", filters.since && `from ${filters.since}`, filters.until && `to ${filters.until}`].filter(Boolean).join(" ")), sheetCsv);
     } catch (e) {
       setSaveError(e.message);
     } finally {

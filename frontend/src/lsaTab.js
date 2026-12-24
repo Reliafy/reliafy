@@ -6,7 +6,7 @@
 // tasks done on one visit (each visit raises one work order). The logic here;
 // the page is components/LsaPanel.jsx, a task's LSA components/LsaTask.jsx (the Products LSA tab) and components/TaskNeeds.jsx (the Explorer task panel's What it needs section).
 
-import { toCsv } from "./csv.js";
+import { sheetCsv } from "./csv.js";
 import { formatCost, prefixCurrency } from "./money.js";
 import { OUTCOME_LABEL, triggerText, whenText } from "./rcmWorksheet.js";
 import { formatDecimals } from "./format.js";
@@ -676,7 +676,7 @@ export function lsaCsv(tasks) {
       r.duration_hours ?? "", r.access?.downtime_hours ?? "", (r.access?.permits || []).join("; "), t.instructions || "",
     ];
   });
-  return toCsv([head, ...rows]);
+  return sheetCsv([head, ...rows]);
 }
 
 // ---- a task's LSA, edited ---------------------------------------------------------------

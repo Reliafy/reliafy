@@ -4,7 +4,7 @@
 // columns are named as the import reads them, so the file can be edited and
 // imported again; importing it onto the same position adds nothing.
 
-import { toCsv } from "./csv.js";
+import { sheetCsv } from "./csv.js";
 import { OUTCOME_LABEL, checkLabel, consequenceText, onEventOnly, triggerText } from "./rcmWorksheet.js";
 import { AP_LABEL, CLASS_LABEL, SOURCE_LABEL, STATUS_LABEL as ACTION_STATUS_LABEL, cmOf, rpnOf } from "./fmea.js";
 import { formatCount, roundSig } from "./format.js";
@@ -228,10 +228,10 @@ export function positionRcmRows(worksheet) {
 
 export function positionRcmCsv(worksheet) {
   const rows = positionRcmRows(worksheet);
-  if (!worksheet?.fmea_only) return toCsv(rows);
+  if (!worksheet?.fmea_only) return sheetCsv(rows);
   // An account with the FME(C)A alone: without the RCM's columns, as its Excel file is.
   const kept = EXPORT_HEADER.map((h, i) => [h, i]).filter(([h]) => !RCM_HEADER.has(h)).map(([, i]) => i);
-  return toCsv(rows.map((row) => kept.map((i) => row[i])));
+  return sheetCsv(rows.map((row) => kept.map((i) => row[i])));
 }
 // The export's columns that are the RCM's (backend fmea_sheet.py RCM_COLUMNS).
 const RCM_HEADER = new Set(["Function notes", "Performance standard", "Standard notes", "Standard working", "Functional failure notes",

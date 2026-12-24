@@ -2,7 +2,7 @@
 // the risk at a stock the user types (from the answer's risk curve), and the
 // stocking plan as CSV, for a position class's spares and a fleet's part.
 import { formatNumber, formatPercent, formatPercentDecimals } from "./format.js";
-import { csvNumber, toCsv } from "./csv.js";
+import { csvNumber, sheetCsv, toCsv } from "./csv.js";
 import { saveBlob as save } from "./download.js";
 import { levelPct } from "./levels.js";
 import { formatCost } from "./money.js";
@@ -127,7 +127,7 @@ export function stockingCsv(spares = [], { positionClass = "", period = "month" 
         st.unit_cost != null ? csvNumber(p.hold * st.unit_cost) : ""]);
     });
   }
-  return toCsv(rows);
+  return sheetCsv(rows);
 }
 
 // The fleet's headline hold: "2", or "2 → 3" when a later period needs more
