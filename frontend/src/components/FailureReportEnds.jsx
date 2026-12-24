@@ -53,7 +53,7 @@ function Close({ report, user, today, busy, onGive, onEnd }) {
                   onChange={(e) => setNote(e.target.value)} />
       </Field>
       <p className="text-muted m-0">Closing it signs it off as <strong>{who}</strong>, {fmtDate(today)}.{own && !look ? ` You also ${own}.` : ""}</p>
-      <div className="actions flex-nowrap items-stretch justify-end">
+      <div className="actions items-stretch justify-end">
         {onGive && <Button variant="secondary" onClick={onGive} disabled={busy}>Give it back to someone…</Button>}
         <Button disabled={busy || !closeReady(report, note, why) || tooLong(note, LONG_TEXT) || tooLong(why, LONG_TEXT)}
                 onClick={() => onEnd({ status: "closed", note: note.trim(), without_check: unchecked ? why.trim() : undefined })}>

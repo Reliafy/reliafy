@@ -238,6 +238,8 @@ test("a report whose check says too early to say is closed with a reason", async
     await expect(detail.getByRole("button", { name: "Close without a check" })).toBeVisible(); // open already: it's at Verifying
     await detail.getByRole("button", { name: "Close without a check" }).scrollIntoViewIfNeeded();
     await shot(page, `report-ends-${width}`);
+    const [button, card] = await Promise.all([detail.getByRole("button", { name: "Give it back to someone…" }), detail].map((x) => x.boundingBox()));
+    expect(button.x).toBeGreaterThan(card.x);
     expect(await sideways(page)).toBeLessThanOrEqual(0);
   }
   const detail = page.locator(".fr-detail");
