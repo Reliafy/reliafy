@@ -116,13 +116,13 @@ test("units shown one by one stay so when the diagram is first saved, and not in
   const { now, measured } = await editor(t);
   const boxes = () => now().units.drawn.boxes.size;
   now().loadGraph(pumps("a"), null, "");
-  await wait(30);
+  await settled();
   assert.equal(boxes(), 1);
   now().units.showAll([...now().units.drawn.boxes.values()]);
-  await wait(30);
+  await settled();
   assert.equal(boxes(), 0);
   now().setSavedRbdId("r1"); // saved: the same diagram, with an id
-  await wait(30);
+  await settled();
   assert.equal(boxes(), 0);
   await measured(() => now().loadGraph(pumps("a"), "r2", "A copy with the same blocks"));
   assert.equal(boxes(), 1);
