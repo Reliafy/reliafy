@@ -35,6 +35,7 @@ def test_a_round_of_three_positions_is_charged_once_a_visit(m):
     fc = position_forecast(m, x["station"], periods=12)
     assert fc["totals"]["tasks"] == 36                       # each pump, each month
     assert fc["totals"]["visits"] == 12                      # one visit a month, one work order
+    assert {t["how_often"] for t in fc["tasks"]} == {"every month"}
     assert fc["totals"]["visits_cost"] == fc["totals"]["planned_cost"] == 2400   # it was 7,200
     assert [r["visits_cost"] for r in fc["rows"]] == [200] * 12 + [0]   # the thirteenth is 1 to 3 January
     # The plan's year, and its line for the package, say the same.

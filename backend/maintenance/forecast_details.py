@@ -34,6 +34,7 @@ from dateutil.relativedelta import relativedelta
 
 from backend.maintenance import position_forecast as pf
 from backend.maintenance import service as svc
+from backend.maintenance.decision_timing import words as timing_words
 from backend.maintenance.service import Invalid, Maintenance
 
 BASES = ("calendar", "hours")
@@ -275,7 +276,7 @@ def _hours(m: Maintenance, position_id: str, root, horizon, every, reading, only
             hours_at[task["id"]] = [pf._num(at[k], 6) for k in keep]
             tasks_out.append({
                 "id": task["id"], "name": task["name"], "position": here,
-                "how_often": view["limits"][0]["limit"] if view.get("limits") else "",
+                "how_often": timing_words(view),
                 "by_use": by_use, "dates": dates, "moments": mos if any(mos) else [],
                 "hours": hours_at[task["id"]], "overdue": overdue and bool(keep) and keep[0] == 0, "count": len(keep),
                 "cost_each": cost_each, "labour_each": lib.duration, "labour_cost_each": pf._money(lab_each),
