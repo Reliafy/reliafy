@@ -8,6 +8,7 @@ import { Checkbox } from "./ui/Controls.jsx";
 import LoadFailed from "./LoadFailed.jsx";
 import Loading from "./ui/Loading.jsx";
 import Section from "./ui/Section.jsx";
+import "./LsaPanel.css";
 
 // A package's next visit against stock (maintenance get.package_parts): each part its tasks use,
 // how many the visit needs and how many are usable now, when an order placed today lands (before
@@ -46,7 +47,7 @@ export default function PackageParts({ packageId, version = 0, className = "" })
                 <td className={r.short ? "maint-overdue num" : "num"}>{formatNumber(r.needed_most)}{r.short ? " ! short" : ""}
                   {r.needed < r.needed_most - 0.005 && <div className="text-muted sm">≈ {formatNumber(r.needed, { sig: 2 })} expected</div>}</td>
                 <td className="num">{formatNumber(r.usable_now)}
-                  {usableWhere(r, data.stores) && <div className="text-muted sm">{usableWhere(r, data.stores)}</div>}
+                  {usableWhere(r, data.stores) && <div className="text-muted sm maint-words">{usableWhere(r, data.stores)}</div>}
                   <div className="text-muted sm">{countedText(r, data.today)}</div></td>
                 <td>{dayText(r.order_today_arrives)}
                   <div className={r.arrives_before_visit ? "text-muted sm" : "maint-overdue"}>{r.arrives_before_visit ? "before the visit" : "after the visit"}</div></td>

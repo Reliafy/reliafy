@@ -355,7 +355,7 @@
 }
 .maint-nowrap { white-space: nowrap; }
 /* A cell of a few words in a table that scrolls sideways: a few lines on a phone, not a word on each. */
-.maint-words { min-width: 7.5rem; }
+.maint-words { min-width: 7.5rem; white-space: normal; }
 .maint-dl {
   display: grid;
   grid-template-columns: max-content 1fr;
