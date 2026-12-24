@@ -3,12 +3,14 @@
 // seal checked with a problem found, the repair job raised from that and the pump changed on it, the next service
 // still at 1,000 hours, the failure in the pump's life data and its history, what the check came to in RCM; then an
 // overhaul that starts the service again, and its dates move. backend/tests/test_maintenance_story.py is the same
-// over the API, on days that pass. At 400 px nothing scrolls the page sideways.
+// over the API, on days that pass. At 400 px nothing scrolls the page sideways. Then the same in a team whose rule
+// covers every change to the plan: each waits for a yes, the work goes on as it did, and the story ends the same.
 //
 // With SMOKE_SHOTS_DIR set, it saves screenshots (for the pull request).
 import { test, expect, open, expectHealthy, postOk } from "./health.js";
 import { setEvery } from "./howoften.js";
 import { choose } from "./select.js";
+import { asks, healthy, sendIt, team } from "./team.js";
 
 const M = "/api/maintenance";
 const SHOTS = process.env.SMOKE_SHOTS_DIR || "";
@@ -27,8 +29,7 @@ const ENDED = {
 };
 
 // A pump fitted 50 days ago, now at 490 hours, with the function and the failure mode its RCM decides.
-async function pump(request, tag) {
-  const post = (path, data) => postOk(request, `${M}${path}`, data);
+async function pump(request, tag, post = (path, data) => postOk(request, `${M}${path}`, data)) {
   const site = await post("/locations", { name: `Pump house ${tag}` });
   const pos = await post("/positions", { name: `Feed pump ${tag}`, location_id: site.id });
   await post(`/positions/${pos.id}/fit`, { new_item: { name: `Pump set ${tag}`, serial: "FP-1" }, on: daysAgo(50) });
@@ -42,11 +43,56 @@ async function pump(request, tag) {
 }
 
 test("a pump's year: decided, serviced, found worn, repaired, recorded, overhauled", async ({ page, request, problems }) => {
-  test.setTimeout(150_000);
-  page.setDefaultTimeout(15_000);
   const tag = `y${Date.now()}`;
   const p = await pump(request, tag);
-  const read = async (path) => (await request.get(`${M}${path}`)).json();
+  const plan = async (method, path, data) => {
+    const res = await request[method](`${M}${path}`, { data });
+    expect(res.ok(), `${path}: ${res.status()}`).toBeTruthy();
+    return res.json();
+  };
+  await story({ page, tag, p, read: async (path) => (await request.get(`${M}${path}`)).json(), plan });
+  await expectHealthy(page, problems);
+});
+
+test("the same pump's year in a team whose rule covers the plan", async ({ page, request, problems }) => {
+  const tag = `r${Date.now()}`;
+  let p;
+  const t = await team(page, request, ["plan_change"], {}, async (send) => { p = await pump(request, tag, (path, data) => send("post", path, data)); });
+  const read = (path) => t.send("get", path);
+  let asked = 0;
+  // A change to the plan made over the API waits as one made on a screen does. What it made is found by its name.
+  const plan = async (method, path, data) => {
+    const res = await request[method](`${M}${path}`, { data, headers: { ...t.headers, "X-Approval": "send" } });
+    expect(res.status(), `${path}: ${await res.text()}`).toBe(202);
+    await t.approve();
+    asked += 1;
+    if (!data.name) return null;
+    return path === "/packages" ? (await read("/packages")).packages.find((x) => x.name === data.name)
+      : (await read(`/positions/${p.pos.id}`)).tasks.find((x) => x.name === data.name);
+  };
+  // One saved on a screen: it says it needs approval, nothing has changed, and then somebody says yes.
+  const agreed = async (again) => {
+    await expect(asks(page)).toContainText("Nothing has been changed yet.");
+    await shot(page, `story-held-${asked}`);
+    await sendIt(page);
+    await t.approve();
+    asked += 1;
+    await again();
+  };
+  try {
+    await story({ page, tag, p, read, plan, agreed });
+    expect(asked).toBeGreaterThan(4);
+    await healthy(page, problems, "a pump's year under a rule");
+  } finally {
+    await t.gone();
+  }
+});
+
+// `read`: a GET; `plan`: a change to the plan over the API; `agreed`: after one is saved on a screen, what gets it
+// made, then the screen opened again (nothing without a rule).
+async function story({ page, tag, p, read, plan, agreed = async () => {} }) {
+  test.setTimeout(150_000);
+  page.setDefaultTimeout(15_000);
   await page.setViewportSize({ width: 1280, height: 860 });
 
   // RCM: the seal worn is operational, and worth a check every 500 hours or 6 months.
@@ -63,6 +109,10 @@ test("a pump's year: decided, serviced, found worn, repaired, recorded, overhaul
   await choose(add.getByRole("combobox", { name: "Second limit's unit" }), "months");
   await shot(page, "story-decide");
   await add.getByRole("button", { name: "Save", exact: true }).click();
+  await agreed(async () => {
+    const [made] = (await read(`/failure-modes/${p.mode.id}/tasks`)).tasks;
+    await open(page, `${rcm}&fm=T:${p.mode.id}:${made.id}`);
+  });
   await expect(details(page).locator(".pnl-title")).toHaveText(`Check the seal ${tag}`);
   const interval = details(page).getByRole("region", { name: "Interval", exact: true });
   await expect(interval).toContainText("Every 500 hours or 6 months, whichever comes first");
@@ -71,8 +121,8 @@ test("a pump's year: decided, serviced, found worn, repaired, recorded, overhaul
   expect([seal.interval, seal.also_interval, seal.also_unit]).toEqual([500, 6, "months"]);
 
   // In the 500 hour service with the oil.
-  const oil = await p.post(`/positions/${p.pos.id}/tasks`, { name: `Change the oil ${tag}`, interval: 500, unit: "hours" });
-  const service = await p.post("/packages", { name: `500 h service ${tag}`, position_id: p.pos.id, every: 500, unit: "hours", anchor_reading: 0, tasks: [seal.id, oil.id] });
+  const oil = await plan("post", `/positions/${p.pos.id}/tasks`, { name: `Change the oil ${tag}`, interval: 500, unit: "hours" });
+  const service = await plan("post", "/packages", { name: `500 h service ${tag}`, position_id: p.pos.id, every: 500, unit: "hours", anchor_reading: 0, tasks: [seal.id, oil.id] });
   const [first] = (await read(`/packages/${service.id}`)).next_visits;
   expect(first.hours).toBe(500);
 
@@ -138,9 +188,8 @@ test("a pump's year: decided, serviced, found worn, repaired, recorded, overhaul
   await shot(page, "story-rcm-done");
 
   // The overhaul starts the service again: 500 hours on from its reading.
-  const overhaul = await p.post(`/positions/${p.pos.id}/tasks`, { name: `Overhaul the pump ${tag}`, interval: 4, unit: "years" });
-  const link = await request.put(`${M}/tasks/${overhaul.id}/restarts`, { data: { links: [{ kind: "package", id: service.id }] } });
-  expect(link.ok()).toBeTruthy();
+  const overhaul = await plan("post", `/positions/${p.pos.id}/tasks`, { name: `Overhaul the pump ${tag}`, interval: 4, unit: "years" });
+  await plan("put", `/tasks/${overhaul.id}/restarts`, { links: [{ kind: "package", id: service.id }] });
   await p.post(`/points/${p.meter.id}/readings`, { value: 560, on: daysAgo(0) });
   const job = await p.post("/work-orders", { position_id: p.pos.id, title: `Overhaul ${tag}`, type: "preventive", task_id: overhaul.id });
   await open(page, `/maintenance/work-orders/${job.id}`);
@@ -165,8 +214,7 @@ test("a pump's year: decided, serviced, found worn, repaired, recorded, overhaul
     expect(await sideways(page), name).toBeLessThanOrEqual(0);
     await shot(page, `story-phone-${name}`);
   }
-  await expectHealthy(page, problems);
-});
+}
 
 test("a late task: the change dialog says it's late; after a plan has ended the package is there, greyed", async ({ page, request, problems }) => {
   const tag = `v${Date.now()}`;
