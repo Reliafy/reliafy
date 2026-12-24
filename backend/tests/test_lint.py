@@ -71,6 +71,7 @@ MYPY_MODULES = [
     "backend/maintenance/skip_log.py",
     "backend/maintenance/write_classes.py",
     "backend/maintenance/mcp_tools/gate.py",
+    "backend/maintenance/kept_year.py",
     "backend/maintenance/plan_jobs.py",
     "backend/maintenance/plan_tables.py",
     "backend/maintenance/plan_year.py",
