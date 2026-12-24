@@ -1276,7 +1276,7 @@ export default function FitFlow({ onSaved, onCancel, onPerDemand, initialDataset
               <b>This fit isn't saved yet.</b>
               <span className="text-muted sm">
                 {room.hit
-                  ? `There's no place left to save it.${fitKept ? ` ${FIT_KEPT}` : ""}`
+                  ? `${room.hit.viewOnly ? "It can't be saved here." : "There's no place left to save it."}${fitKept ? ` ${FIT_KEPT}` : ""}`
                   : file
                     ? "Save the model and the data it was fitted to, to come back to them."
                     : "Save the model to come back to it."}

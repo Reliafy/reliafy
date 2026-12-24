@@ -682,6 +682,8 @@
   color: var(--text);
 }
 .rbd-unit-ask-select { min-width: 120px; }
+/* Why + Add block is greyed in a team to view only: between the toolbar and the canvas. */
+.rbd-view-only { margin: 0 0 var(--space-2); }
 .rbd-builder.is-narrow .rbd-unit-ask .text-muted { display: none; }
 
 /* The hint says how to connect for the pointer in use: a mouse and

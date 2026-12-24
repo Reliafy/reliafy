@@ -5,11 +5,21 @@ import { acceptTeamInvite, declineTeamInvite } from "../api.js";
 import Button from "./ui/Button.jsx";
 import Card, { CardHeader } from "./ui/Card.jsx";
 import { InlineError } from "./ui/Callout.jsx";
+import TeamOffers from "./TeamOffers.jsx";
 
-// Team invitations waiting for the signed-in user's answer. Membership starts
-// only on Accept; Decline removes the invitation. Renders nothing when there
-// are none.
+// What waits for the signed-in user's answer: the teams they're asked to be the
+// owner of (TeamOffers), then the team invitations. Membership starts only on
+// Accept; Decline removes the invitation. Renders nothing when there are none.
 export default function TeamInvites({ style, className }) {
+  return (
+    <>
+      <TeamOffers style={style} className={className} />
+      <Invitations style={style} className={className} />
+    </>
+  );
+}
+
+function Invitations({ style, className }) {
   const navigate = useNavigate();
   const { invites, refreshInvites, refreshTeams, setWorkspaceId } = useWorkspace();
   const [busy, setBusy] = useState(null);

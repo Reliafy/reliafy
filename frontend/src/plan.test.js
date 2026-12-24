@@ -114,6 +114,8 @@ test("a save greyed at the limit says what the plan keeps and what's there", () 
   assert.equal(capReason("rbds", { used: 1, cap: 1 }), "The Free plan keeps 1 RBD, and you have 1");
   assert.equal(capReason("models", { used: 4, cap: 3 }), "The Free plan keeps 3 models, and you have 4");
   assert.equal(capReason("models", null), "");
+  // A team this person can only view: why that is, not a limit.
+  assert.equal(capReason("models", { viewOnly: "View only: editing this team needs a Pro plan." }), "View only: editing this team needs a Pro plan.");
 });
 
 test("over the limit after Pro: how many to delete, and that the rest stay", () => {

@@ -100,9 +100,9 @@ def _running_points(model, data: dict, tx) -> dict | None:
         return None
     try:
         gamma = float(data.get("gamma") or 0.0)
-        c = np.asarray(held["c"])
-        t = np.asarray(held["x"], dtype=float)
-        n = np.asarray(held["n"], dtype=float)
+        x, c, n = ((held[k] for k in "xcn") if isinstance(held, dict)
+                   else (getattr(held, k) for k in "xcn"))  # a mixture keeps SurPyval's own data object
+        t, c, n = np.asarray(x, dtype=float), np.asarray(c), np.asarray(n, dtype=float)
         if t.ndim > 1:  # windows of time: both ends of a running unit are the age it was last seen
             t = t[:, 0]
         with np.errstate(all="ignore"):

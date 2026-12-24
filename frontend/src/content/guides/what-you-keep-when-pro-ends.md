@@ -42,7 +42,8 @@ account is on Free again, with everything still in it.
 
 ## Before you cancel
 
-1. Open each team you own and check that nobody needs to edit it.
+1. Open each team you own and check that nobody needs to edit it. If somebody
+   does, [make a member who has Pro its owner](/guides/work-as-a-team#hand-a-team-to-someone-else).
 2. Stop any script that uses an API token, or move it.
 3. Download the runs you want for longer: on a run's page, open the **⋯** menu
    and choose **Download CSV** or **Download JSON**.

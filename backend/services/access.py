@@ -148,7 +148,7 @@ class AccessCtx:
     read_owners: list[str]          # every principal the user may read as
     list_owners: str | list[str]    # what list endpoints scope to
     hidden: set[str] = field(default_factory=set)
-    frozen: bool = False            # team workspace whose owner's Pro lapsed
+    frozen: bool = False            # team workspace whose owner has no Pro
     member_view_only: bool = False  # team workspace, but this member isn't Pro
     # Whether get-by-id may fall back to artifacts shared with ``uid``. Off for
     # contexts that act for someone else's view (public links) or that are
@@ -182,8 +182,7 @@ def can_write(ctx: AccessCtx, owner_id: str | None) -> bool:
 
 
 FROZEN_MSG = (
-    "The team owner's Pro plan has lapsed — the team workspace is read-only "
-    "until it's renewed."
+    "This team is read-only until its owner has Pro. Nothing in it is lost."
 )
 
 MEMBER_PRO_MSG = (
@@ -569,7 +568,8 @@ def is_shared_with(db, uid: str, artifact_id: str) -> bool:
 
 
 def team_frozen(db, team: dict, billing_service) -> bool:
-    """A team freezes (read-only) when its owner's Pro lapses.
+    """A team is frozen (read-only) while its owner has no Pro: it lapsed, or
+    the team was handed to someone who hasn't got it.
 
     Admin owners never freeze; with billing disabled nothing freezes.
     """

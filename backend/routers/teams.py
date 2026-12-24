@@ -69,9 +69,13 @@ def list_teams(session=Depends(get_session), user: dict = Depends(get_current_us
 
 @router.get("/invites")
 def list_invites(session=Depends(get_session), user: dict = Depends(get_current_user)) -> dict:
-    """Team invitations to the signed-in user's (verified) address awaiting
-    an answer."""
-    return {"invites": teams_service.pending_invites(session, user)}
+    """What waits for the signed-in user's answer: ``invites``, the team
+    invitations to their (verified) address, and ``offers``, the teams they're
+    in whose owner asks them to be the owner."""
+    return {
+        "invites": teams_service.pending_invites(session, user),
+        "offers": teams_service.pending_offers(session, user, billing_service),
+    }
 
 
 @router.post("/invites/{team_id}/accept")
@@ -179,6 +183,7 @@ def delete_team(
     if denied := _owner_only(team, user["uid"]):
         return denied
     try:
+        teams_service.end_offer_to_delete(session, team)
         teams_service.delete_team(session, team)
     except teams_service.TeamError as exc:
         return JSONResponse(status_code=exc.status, content={"detail": client_message(exc)})
@@ -238,6 +243,69 @@ def remove_invite(
     if denied := _owner_only(team, user["uid"]):
         return denied
     teams_service.remove_invite(session, team, email)
+    return JSONResponse(content={"ok": True})
+
+
+@router.post("/{team_id}/offer")
+def offer_team(
+    team_id: str,
+    member_uid: str = Body(..., embed=True),
+    session=Depends(get_session),
+    user: dict = Depends(get_current_user),
+) -> JSONResponse:
+    """Offer the team to one of its members: they become its owner if they
+    accept. Answers with the team (``offer``: the offer as it stands)."""
+    team, err = _team_or_404(session, team_id, user["uid"])
+    if err:
+        return err
+    if denied := _owner_only(team, user["uid"]):
+        return denied
+    try:
+        teams_service.offer_team(session, team, member_uid, user, billing_service)
+    except teams_service.TeamError as exc:
+        return JSONResponse(status_code=exc.status, content={"detail": client_message(exc)})
+    team, err = _team_or_404(session, team_id, user["uid"])
+    return err or JSONResponse(content=teams_service.detail(session, team, user, billing_service))
+
+
+@router.delete("/{team_id}/offer")
+def take_back_offer(
+    team_id: str, session=Depends(get_session), user: dict = Depends(get_current_user)
+) -> JSONResponse:
+    """The owner takes back an offer that hasn't been answered."""
+    team, err = _team_or_404(session, team_id, user["uid"])
+    if err:
+        return err
+    if denied := _owner_only(team, user["uid"]):
+        return denied
+    try:
+        teams_service.take_back_offer(session, team)
+    except teams_service.TeamError as exc:
+        return JSONResponse(status_code=exc.status, content={"detail": client_message(exc)})
+    return JSONResponse(content={"ok": True})
+
+
+@router.post("/{team_id}/offer/accept")
+def accept_offer(
+    team_id: str, session=Depends(get_session), user: dict = Depends(get_current_user)
+) -> JSONResponse:
+    """The member the team was offered to becomes its owner."""
+    try:
+        team = teams_service.accept_team(session, team_id, user, billing_service)
+    except teams_service.TeamError as exc:
+        return JSONResponse(status_code=exc.status, content={"detail": client_message(exc)})
+    return JSONResponse(content=teams_service.summary(session, team, user, billing_service))
+
+
+@router.post("/{team_id}/offer/decline")
+def decline_offer(
+    team_id: str, session=Depends(get_session), user: dict = Depends(get_current_user)
+) -> JSONResponse:
+    """The member the team was offered to turns it down: nothing changes."""
+    try:
+        teams_service.decline_team(session, team_id, user)
+    except teams_service.TeamError as exc:
+        return JSONResponse(status_code=exc.status, content={"detail": client_message(exc)})
     return JSONResponse(content={"ok": True})
 
 

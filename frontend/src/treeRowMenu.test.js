@@ -56,7 +56,8 @@ test("Delete is never greyed for what's inside: a delete takes it all (and Undo 
 test("a team that's view only: every change greyed with the reason; Pin still works", () => {
   assert.equal(viewOnlyReason(null), null);
   assert.equal(viewOnlyReason({ can_edit: true }), null);
-  assert.match(viewOnlyReason({ frozen: true }), /lapsed/);
+  assert.match(viewOnlyReason({ frozen: true }), /until its owner has Pro/);
+  assert.match(viewOnlyReason({ frozen: true, role: "owner" }), /until you have Pro/);
   assert.match(viewOnlyReason({ can_edit: false }), /needs a Pro plan/);
   const d = buildDisplay(DATA, "positions");
   const items = summaryActions(d.rows.get("skim"), opts("positions", { viewOnly: "View only: editing this team needs a Pro plan." }));
@@ -124,7 +125,7 @@ test("Report a problem…: positions only (a report sits at a position), greyed 
   assert.equal(add.disabled, undefined);
   assert.ok(!summaryActions(buildDisplay(DATA, "locations").rows.get("shed"), opts("locations")).some((i) => i.id === "report-new"));
   assert.ok(!summaryActions(ITEM_ROW, opts("locations")).some((i) => i.id === "report-new"));
-  const viewOnly = summaryActions(d.rows.get("pump"), opts("positions", { viewOnly: "View only: the team's Pro plan has lapsed." }))
+  const viewOnly = summaryActions(d.rows.get("pump"), opts("positions", { viewOnly: "View only: this team is read-only until its owner has Pro." }))
     .find((i) => i.id === "report-new");
   assert.equal(viewOnly.disabled, true);
   assert.match(viewOnly.reason, /View only/);
@@ -174,7 +175,7 @@ test("the LSA tab: Package the tasks here… leads a position's and a place's me
   assert.deepEqual(tabMenu("lsa", summaryActions(shed, opts("locations")), { lead: lsaLead(shed), pin }).map((i) => i.label || "---"),
     ["Package the tasks here…", "---", "New position here", "New location inside", "Rename…", "Move to…", "Focus to a depth", "Pin this branch", "Delete…"]);
   // View only: greyed with the reason, like every change.
-  const off = lsaLead(row, { viewOnly: "View only: the team's Pro plan has lapsed." })[0];
+  const off = lsaLead(row, { viewOnly: "View only: this team is read-only until its owner has Pro." })[0];
   assert.equal(off.disabled, true);
   assert.match(off.reason, /View only/);
   // A design's row (a design has no packages), an item, a heading: nothing of the tab's own.

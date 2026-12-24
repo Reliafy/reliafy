@@ -9,6 +9,7 @@
 import { test, expect } from "@playwright/test";
 
 const SIGNED_IN = [
+  ["POST", "/api/teams/none/offer/accept"], // a team handed to another member
   ["GET", "/api/me/editor-preferences"], // the RBD builder's autosave, on unless turned off
   // Libraries: making one (reads are public, so only the writes need a sign-in).
   ["POST", "/api/libraries"],

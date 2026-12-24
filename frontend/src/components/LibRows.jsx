@@ -4,6 +4,8 @@
 import { Link, useNavigate } from "react-router-dom";
 import MoreMenu from "./ui/MoreMenu.jsx";
 import { rowMenuItems, rowOpen } from "../rowLinks.js";
+import { deleteEntry } from "../confirm.js";
+import { useViewOnly } from "./ViewOnlyNote.jsx";
 
 export { rowMenuItems, rowOpen };
 
@@ -89,9 +91,9 @@ export function RowActions({ item, name: nameOf, onOpen, to, onDelete, deleteLab
   const navigate = useNavigate();
   const stop = (e) => e.stopPropagation();
   const open = to ? () => navigate(to) : onOpen;
+  const last = deleteEntry(item, useViewOnly());
   const items = rowMenuItems({
-    open, actions, onDelete, deleteReason,
-    deleteLabel: deleteLabel || (item?.read_only ? "Remove from my view" : "Delete…"),
+    open, actions, onDelete, deleteReason: deleteReason || last.reason, deleteLabel: deleteLabel || last.label,
   });
   const name = nameOf || itemName(item);
   return (

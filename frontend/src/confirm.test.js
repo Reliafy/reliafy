@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { readFileSync, readdirSync, statSync } from "node:fs";
 import { join } from "node:path";
 import {
-  normaliseConfirm, deleteConfirm, removeSampleConfirm, removeSharedConfirm, deleteOrRemoveConfirm,
+  normaliseConfirm, deleteConfirm, deleteEntry, removeSampleConfirm, removeSharedConfirm, deleteOrRemoveConfirm,
   normalisePrompt, renamePrompt, changedText, saveErrorText, confirmDetails, afterRename,
 } from "./confirm.js";
 
@@ -43,6 +43,21 @@ test("deleteOrRemoveConfirm picks by is_sample", () => {
   assert.equal(deleteOrRemoveConfirm({ name: "a" }, "model", { name: "B" }).body.startsWith("“B”"), true);
   assert.equal(removeSharedConfirm({ name: "a" }).confirmLabel, "Remove from view");
   assert.equal(deleteOrRemoveConfirm({ name: "a", read_only: true }, "model").confirmLabel, "Remove from view");
+});
+
+test("in a team to view only, its own work is a greyed Delete… with why, never 'shared with you'", () => {
+  const why = "View only: this team is read-only until you have Pro.";
+  assert.deepEqual(deleteEntry({ name: "Skid", read_only: true }, why), { label: "Delete…", reason: why });
+  // A sample is still hidden from there, and outside a team something shared with you still leaves your view.
+  assert.deepEqual(deleteEntry({ read_only: true, is_sample: true }, why), { label: "Remove from my view", reason: null });
+  assert.deepEqual(deleteEntry({ read_only: true }), { label: "Remove from my view", reason: null });
+  assert.deepEqual(deleteEntry({ name: "Mine" }), { label: "Delete…", reason: null });
+  // The lists' rows and the pages' menus both take it from here.
+  const read = (p) => readFileSync(new URL(p, import.meta.url), "utf8");
+  assert.match(read("./components/LibRows.jsx"), /deleteEntry\(item, useViewOnly\(\)\)/);
+  const pages = readdirSync(new URL("./views/", import.meta.url)).filter((f) => f.endsWith(".jsx"));
+  assert.deepEqual(pages.filter((f) => /Remove from my (view|list)|"Remove from view"/.test(read(`./views/${f}`))), []);
+  assert.ok(pages.filter((f) => read(`./views/${f}`).includes("<DeleteMenuItem ")).length >= 11);
 });
 
 test("renamePrompt starts on the current name and names the action", () => {

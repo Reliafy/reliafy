@@ -154,6 +154,17 @@ export function removeSharedConfirm({ name }) {
   };
 }
 
+// What a ⋯ menu's last entry says, and why it can't be used: {label, reason}. Your own is deleted; a
+// sample, or something shared with you, leaves your view. ``viewOnly``: why this team's workspace can't
+// be changed (treeRowMenu.js viewOnlyReason). There a team's own work reads as read-only too, but nobody
+// shared it, and the server refuses the delete: so it's Delete…, greyed. (It said "was shared with you" to
+// the team's owner.)
+export function deleteEntry(item, viewOnly = null) {
+  if (!item?.read_only) return { label: "Delete…", reason: null };
+  if (viewOnly && !item.is_sample) return { label: "Delete…", reason: viewOnly };
+  return { label: "Remove from my view", reason: null };
+}
+
 // The usual delete: a sample is removed (hidden), something shared with you is
 // hidden from your view, and your own is deleted. `also`: what to add to that last question alone (issuesHolding.js).
 export function deleteOrRemoveConfirm(item, kind, { name, extra, also } = {}) {

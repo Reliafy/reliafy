@@ -25,6 +25,7 @@ const WorkspaceContext = createContext({
   activeTeam: null,
   refreshTeams: () => {},
   invites: [],
+  offers: [],
   refreshInvites: () => {},
   timeZone: null,
   timeZoneLoaded: false,
@@ -59,13 +60,14 @@ export function WorkspaceProvider({ children }) {
     refreshTeams();
   }, [refreshTeams]);
 
-  // Team invitations waiting for this user's answer (accept or decline).
-  const [invites, setInvites] = useState([]);
+  // Team invitations, and teams whose owner asks this user to be the owner,
+  // waiting for their answer (accept or decline).
+  const [{ invites, offers }, setWaiting] = useState({ invites: [], offers: [] });
   const refreshInvites = useCallback(() => {
     if (!user) return Promise.resolve();
     return shellRead("invites", listTeamInvites)
-      .then((d) => setInvites(d.invites || []))
-      .catch(() => setInvites([]));
+      .then((d) => setWaiting({ invites: d.invites || [], offers: d.offers || [] }))
+      .catch(() => setWaiting({ invites: [], offers: [] }));
   }, [user]);
   useEffect(() => {
     refreshInvites();
@@ -139,6 +141,7 @@ export function WorkspaceProvider({ children }) {
       activeTeam,
       refreshTeams,
       invites,
+      offers,
       refreshInvites,
       timeZone,
       timeZoneLoaded: workspace === "personal" ? personalTimeZone !== undefined : teams !== null,
@@ -148,7 +151,7 @@ export function WorkspaceProvider({ children }) {
       personalCurrency,
       savePersonalCurrency,
     };
-  }, [workspace, setWorkspaceId, teams, refreshTeams, invites, refreshInvites, personalTimeZone,
+  }, [workspace, setWorkspaceId, teams, refreshTeams, invites, offers, refreshInvites, personalTimeZone,
     savePersonalTimeZone, personalCurrency, savePersonalCurrency]);
 
   return <WorkspaceContext.Provider value={value}>{children}</WorkspaceContext.Provider>;
