@@ -670,7 +670,8 @@ invalid. A location's work order (a round) takes only repair, inspect and other:
 position for anything to replace.
 - What closing it restarts: maintenance work_orders.close_preview takes close's actions, on and not_done and saves \
 nothing: restarted (each with its date before and after; needs_choice where no visit fits), open_jobs that could be \
-cancelled, and also_did, the planned tasks on that position and inside it this job may have done as well. Show the \
+cancelled, also_did, the planned tasks on that position and inside it this job may have done as well, and later (of \
+the also_did you sent, those a law requires whose next date falls late: ask, then count_from_done). Show the \
 user, then close with restarts {also_did: [task ids], choices: {task_id: 'wait', 'visit' or 'own_job'}, cancel: \
 [{work_order_id, task_id?}]}. An also_did task is recorded as done by the job. It isn't in the tool's action list.
 - A counter's meter replaced: maintenance measurements.meter_replaced (point_id, last_reading, first_reading, on), \

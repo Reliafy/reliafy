@@ -49,6 +49,7 @@ once that changes, the change is history and no longer moves anything.
 from __future__ import annotations
 
 from datetime import date, timedelta
+from itertools import islice
 
 from backend.maintenance.core.dates_costs import _flag_value, date_text
 from backend.maintenance.core.errors import Invalid, NotFound, work_management_on, work_orders_off
@@ -311,6 +312,33 @@ class VisitMoveOps:
                  "through_reading": e.get("through_reading"), "missed": int(e.get("missed") or 0),
                  "reason": e["reason"], "on": e["on"], "by": e.get("by")}
                 for e in _standing(root.get("visit_changes")) if e["what"] == "skipped"]
+
+    def skipped_on_visits(self, root: dict, task_ids) -> dict[str, dict]:
+        """Before tasks leave a package (``root``: its top one): the last visit each was on that was skipped,
+        while that skip stands: {task id: {on (the visit's own date), reading, skip (its entry)}}."""
+        state, tree, wanted, out = self._package_state(root), self._package_tree(root), set(task_ids), {}
+        skips = [e for e in _standing(root.get("visit_changes"), _package_basis(root, state["last"]))
+                 if e["what"] == "skipped"]
+        raised = state["raised"] - bool(state["open"]) - sum(1 + int(e.get("missed") or 0) for e in skips)
+        for e in skips:
+            count = 1 + int(e.get("missed") or 0)
+            days = [e["original_due"], *(islice(self._visits_since(root, e["original_due"]), count - 1))]
+            for i, day in enumerate(d for d in days if d <= e["through"]):
+                reading = e.get("original_reading") if i == 0 else e.get("through_reading") if day == e["through"] \
+                    else self._cadence(root).hours_on(day) if root["unit"] == "hours" else None
+                on = self._visit_tasks(root, tree, day, self._visit_number(root, day, raised + i), owed=False, with_covered=True)
+                out |= {t["id"]: {"on": day, "reading": reading, "skip": e} for t, _, _ in on if t["id"] in wanted}
+            raised += count
+        return out
+
+    def carry_skip(self, task_id: str, was: dict) -> None:
+        """A task that has left its package has the visit of it that was skipped (``was``: from
+        skipped_on_visits) skipped as its own: it isn't due again for that one."""
+        task, skip = self._get(task_id, "Task"), was["skip"]
+        self._emit("visit.skipped", {
+            "task_id": task_id, "basis": _task_basis(task), "original_due": was["on"], "original_reading": was["reading"],
+            "through": was["on"], "through_reading": was["reading"], "missed": 0, "reason": skip["reason"],
+            "on": skip["on"], "by": skip.get("by"), "work_order_id": None, "approval": skip.get("approval")})
 
     def skipped_marks(self, root: dict) -> set:
         """The visits of a package on fixed dates that were skipped on the timing it has now, as the rule for

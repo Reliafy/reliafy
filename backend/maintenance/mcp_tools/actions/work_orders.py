@@ -47,8 +47,9 @@ def maintenance_work_orders(
             "it stays due and goes on the next work order. A line not ticked must be ticked or listed."))]
         = None,
         count_from_done: Annotated[list[str] | None, Field(description=(
-            "close: ids of its tasks on the plan's dates whose next one is to count from the day this was done "
-            "instead, from now on (get.work_order next_by_plan says which are required by law and later for it)."))]
+            "close / close_preview: ids of its tasks on the plan's dates (or ones it also did) whose next one is to "
+            "count from the day this was done instead, from now on (get.work_order next_by_plan, and close_preview's "
+            "later for those it also did, say which are required by law and later for it)."))]
         = None,
         reason: str | None = None, horizon_days: int | None = None, hours: float | None = None,
         who: str | None = None, rate: float | None = None, part: str | None = None,
@@ -90,7 +91,7 @@ def maintenance_work_orders(
         return run(m.close_work_order, work_order_id, actions or [], on, notes or "", readings or [],
                    not_done or [], restarts, count_from_done=count_from_done or [])
     if action == "close_preview":
-        return run(m.close_preview, work_order_id, actions or [], on, not_done or [], restarts)
+        return run(m.close_preview, work_order_id, actions or [], on, not_done or [], restarts, count_from_done or [])
     if action == "cancel":
         return run(m.cancel_work_order, work_order_id, reason or "")
     if action == "generate":

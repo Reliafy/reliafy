@@ -219,8 +219,8 @@ class WorkOrderOps:
         ``restarts`` {also_did, choices, cancel}: planned tasks this job did as well, and how what
         it restarts is settled (restart_links.py; ``rehearse``: its preview's).
 
-        ``count_from_done``: ids of its tasks on the plan's dates whose next one is to count from
-        the day this was done instead, from now on (plan_dates.py)."""
+        ``count_from_done``: ids of its tasks (or ones it also did) on the plan's dates whose next one is
+        to count from the day this was done instead, from now on (plan_dates.py)."""
         self._need_work_management()
         wo = self._get(work_order_id, "WorkOrder")
         if wo["status"] not in OPEN_STATUSES:
@@ -235,7 +235,7 @@ class WorkOrderOps:
         position_id = self._work_position(subject)
         actions, readings = _dicts(actions, "actions"), _dicts(readings, "readings")
         released = self._not_done(wo, not_done)
-        as_done = self._counted_as_done(work_order_id, count_from_done)
+        as_done = self._counted_as_done(work_order_id, count_from_done, restarts)
         # Problems marked during the visit are recorded now, after the actions given, each at
         # its line's position, through the same action recording.
         actions += [{**c["mark"]["finding"], **({"position_id": c["position_id"]} if c.get("position_id") else {})}

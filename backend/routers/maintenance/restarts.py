@@ -45,10 +45,11 @@ def restart_schedule(body: dict = Body(...), m: Maintenance = Depends(maintenanc
 def close_preview(work_order_id: str, body: dict = Body(default={}),
                   m: Maintenance = Depends(maintenance_write)) -> JSONResponse:
     """What closing the work order with this body (as close's) would restart: each with the date before
-    and after, what needs choosing, the open jobs that could be cancelled, and the planned tasks here
-    it may have done as well (also_did). Saves nothing."""
+    and after, what needs choosing, the open jobs that could be cancelled, the planned tasks here it may
+    have done as well (also_did), and later: of those it did, the ones required by law whose next date falls
+    late. Saves nothing."""
     return _run(m.close_preview, work_order_id, body.get("actions") or [], body.get("on"), body.get("not_done") or [],
-                body.get("restarts"))
+                body.get("restarts"), body.get("count_from_done") or [])
 
 
 @router.post("/points/{point_id}/meter-replaced")

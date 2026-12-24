@@ -973,11 +973,13 @@ class RestartLinkOps:
                 {"coming_before": now["coming"]} if row["kind"] == "package" else {})
         return after
 
-    def close_preview(self, work_order_id: str, actions=(), on=None, not_done=(), restarts=None) -> dict:
+    def close_preview(self, work_order_id: str, actions=(), on=None, not_done=(), restarts=None, count_from_done=()) -> dict:
         """What closing a job would restart, before it's closed (nothing is written): {day, restarted:
         [{kind, id, name, how, before, after, visits?, coming?, note?}], also_did (the planned tasks there
-        that aren't on the job, to tick), open_jobs, kept, skipped, quiet, error (why it can't be closed
-        as it stands; the rest is then what can be said without it)}."""
+        that aren't on the job, to tick), later (of those ticked, the ones required by law whose next date
+        on the plan's dates is more than an interval after it, as after_closing's: count_from_done takes
+        their ids), open_jobs, kept, skipped, quiet, error (why it can't be closed as it stands; the rest is
+        then what can be said without it)}."""
         from backend.maintenance.core.helpers import _day, _dicts
         from backend.maintenance.core.terms import OPEN_STATUSES
         from backend.maintenance.service import Invalid
@@ -989,8 +991,8 @@ class RestartLinkOps:
         day = _day(on, today=self.today())
         subject = self.s.out(self.org, wo["id"], "ON")[0]
         on_job = {t["id"] for t in self.s.out(self.org, wo["id"], "FOR")}
-        out = {"day": day, "restarted": [], "also_did": self._also_did_rows(subject, on_job, day), "open_jobs": [],
-               "kept": [], "skipped": [], "quiet": [], "error": None}
+        out = {"day": day, "restarted": [], "also_did": self._also_did_rows(subject, on_job, day),
+               "later": self.later_also_did(wo["id"], restarts, day), "open_jobs": [], "kept": [], "skipped": [], "quiet": [], "error": None}
         # A form half filled in: a replacement with no item named yet, lines not answered yet.
         actions = [{**a, "new_item": a.get("new_item") or {"name": "New item"}} if a.get("kind") == "replace"
                    and not a.get("item_id") else a for a in _dicts(actions, "actions")]
@@ -1001,7 +1003,8 @@ class RestartLinkOps:
             and c["task_id"] not in answered)] if self.s.out(self.org, wo["id"], "RAISED_FROM") else not_done
         m = self._rehearsal()
         try:
-            m.close_work_order(wo["id"], actions, on, "", (), not_done, restarts=restarts, rehearse=out)
+            m.close_work_order(wo["id"], actions, on, "", (), not_done, restarts=restarts, rehearse=out,
+                               count_from_done=count_from_done)
         except Invalid as err:
             return {**out, "restarted": [], "error": str(err)}
         return self._with_before(out)

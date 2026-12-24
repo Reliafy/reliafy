@@ -90,7 +90,9 @@ function ReadNewCap({ kind, can }) {
   return <NewCapText kind={kind} can={can} hit={useCapReached(kind)} />;
 }
 function NewCapText({ kind, can, hit }) {
-  // The same moment in a team's workspace this person can only view (no limits there, but no saves).
+  // The same moment in a team's workspace this person can only view (no limits there, but no saves). Only a
+  // team's: after someone's own plan ends these are still saved, within the Free plan's limits (Maintenance's
+  // own reason, useViewOnly in MaintenanceDoor.jsx, would say they aren't).
   const viewOnly = viewOnlyReason(useWorkspace().activeTeam);
   if (viewOnly) {
     return (

@@ -1067,8 +1067,9 @@ replaced, and visits that would come too soon leave it off. `work_orders.close_p
 /api/maintenance/work-orders/{id}/close/preview`) takes a close's `actions`, `on`, `not_done` and
 `restarts` and saves nothing: `restarted` (each with its date `before` and `after`; a packaged task's
 `visits` say which it's left off and whether it `needs_choice`), `kept`, `skipped`, `open_jobs` that
-could be cancelled and `also_did`, the planned tasks at that position and inside it that aren't on
-the job. `work_orders.close` then takes `restarts: {also_did: [task ids], choices: {task_id: "wait" |
+could be cancelled, `also_did`, the planned tasks at that position and inside it that aren't on
+the job, and `later`, of the `also_did` ones sent those a law requires whose next date falls late (below:
+`count_from_done`, here and on the close, takes their ids). `work_orders.close` then takes `restarts: {also_did: [task ids], choices: {task_id: "wait" |
 "visit" | "own_job"}, cancel: [{work_order_id, task_id?}]}`: a task in `also_did` is recorded as done
 by the job, and one with no choice gets a job of its own on its limit. `tasks.restart` (`POST
 /api/maintenance/restarts` with `kind`, `id`, `reason`) does it by hand for one of `task_id`,
@@ -1107,7 +1108,8 @@ date is more than an interval after the day it was done. Before closing its job,
 `GET /work-orders/{id}/after-closing?on=` says the same for that day (`next_by_plan`
 on `get work_order`, for today), and `count_from_done` on the close (task ids)
 counts them from the day it was done from then on. Deferring and skipping don't
-move the plan's dates.
+move the plan's dates. A task taken out of a package whose visit was skipped
+isn't due again for that visit: the skip goes with it, and can be put back.
 
 A reason is always needed. When a law, regulation or standard requires a task on
 the visit, both refuse without `legal_ok: true`. The original date is kept with
