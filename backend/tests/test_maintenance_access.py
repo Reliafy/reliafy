@@ -234,8 +234,8 @@ def test_after_a_plan_ends_a_field_report_can_still_be_kept_or_deleted(on, repor
     assert (got.status_code, got.json()["keep"], got.json()["expires_on"]) == (200, True, None)
     assert client.post(f"{M}/captures/{kept}/keep", json={"keep": False}).json()["expires_on"]
     assert client.delete(f"{M}/captures/{gone}").status_code == 200
-    assert client.get(f"{M}/captures/{gone}").json()["expired"] and report_files.content(gone) is None
-    assert report_files.content(kept)["notes"] == "Seal weeping"
+    assert client.get(f"{M}/captures/{gone}").json()["expired"] and report_files.content(gone, ENDED) is None
+    assert report_files.content(kept, ENDED)["notes"] == "Seal weeping"
     # Everything else about a report stays as it is.
     before = on["store"].event_count(ENDED)
     got = client.post(f"{M}/captures/{kept}/status", json={"status": "done"})
@@ -256,7 +256,7 @@ def test_in_a_team_that_can_only_be_read_a_field_report_is_only_read(on, report_
     for got in (client.post(f"{M}/captures/{cid}/keep", json={"keep": True}, headers=there),
                 client.delete(f"{M}/captures/{cid}", headers=there)):
         assert (got.status_code, got.json()["code"], got.json()["detail"]) == (402, code, why)
-    assert on["store"].event_count(org) == before and report_files.content(cid)
+    assert on["store"].event_count(org) == before and report_files.content(cid, org)
 
 
 def test_a_field_report_goes_on_its_day_plan_or_no_plan(on, report_files, monkeypatch):
@@ -277,8 +277,8 @@ def test_a_field_report_goes_on_its_day_plan_or_no_plan(on, report_files, monkey
         monkeypatch.setattr(Maintenance, "today", lambda self, day=day: day)
         result = daily.run(on["db"], on["store"], today=date.fromisoformat(day))
         assert result["field_reports"] == {"orgs": 4, "expired": expired}
-    assert all(report_files.content(cid) is None for cid in due.values())
-    assert all(report_files.content(cid) for cid in [*later.values(), kept])
+    assert all(report_files.content(cid, org) is None for org, cid in due.items())
+    assert all(report_files.content(cid, org) for org, cid in [*later.items(), (ENDED, kept)])
 
 
 def test_the_answer_the_app_loads_with(on):

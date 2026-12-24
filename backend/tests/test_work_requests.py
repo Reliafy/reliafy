@@ -403,10 +403,10 @@ def test_the_job_keeps_what_was_said_after_the_report_has_gone(m, on, files, clo
     refused = on(m, "kim").make(key(), "Never answered", pump)["id"]
     lost = on(m, "kim").add_photo(refused, key(), jpeg((9, 9, 9)))["id"]
     clock["day"] = "2026-12-31"  # 30 days after it was answered: the last day it's kept
-    assert on(m).captures.expire_due() == 1 and files[0].content(id) is None
+    assert on(m).captures.expire_due() == 1 and files[0].content(id, m.org) is None
     clock["day"] = "2027-03-01"  # and 90 days for one nobody answered
     assert on(m).captures.expire_due() == 1
-    assert files[0].content(id) is None and files[0].content(refused) is None
+    assert files[0].content(id, m.org) is None and files[0].content(refused, m.org) is None
     seen = m.work_order(job["id"])
     assert "Seal weeping badly" in seen["notes"] and {p["id"] for p in m.photos_of(job["id"])} == {photo, late}
     assert files[1].get(photo, "full") and files[1].get(late, "full") and not files[1].get(lost, "full")

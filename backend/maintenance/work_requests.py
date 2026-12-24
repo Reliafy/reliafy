@@ -29,7 +29,7 @@ from typing import Any
 
 from backend.maintenance import captures as _captures
 from backend.maintenance.assigned import PRIORITIES, priority_of
-from backend.maintenance.captures import Captures, _plus
+from backend.maintenance.captures import Captures, _plus, unusable_id
 from backend.maintenance.core.dates_costs import _day, date_text
 from backend.maintenance.core.errors import Changed, Invalid, LimitReached, NotFound, work_management_on
 from backend.maintenance.core.helpers import _text, shortened
@@ -473,6 +473,8 @@ class Requests:
             m.check_limits()
             m.check_photo_quota()
             cleaned, store = photos_mod.clean(raw), self.captures.photos
+            if not self.captures.files.claim(photo_id, m.org):
+                raise unusable_id(key, "photo's key")
             store.put(photo_id, "full", cleaned["full"])
             store.put(photo_id, "thumb", cleaned["thumb"])
             try:
@@ -488,7 +490,7 @@ class Requests:
     # -- answering one
 
     def _content(self, node: dict) -> str:
-        return "" if node.get("expired") else str((self.captures.files.content(node["id"]) or {}).get("notes") or "")
+        return "" if node.get("expired") else str((self.captures.files.content(node["id"], self.m.org) or {}).get("notes") or "")
 
     def _as_said(self, node: dict, words: str) -> str:
         """What a job's notes take from a request: who asked, when, and all of it."""
@@ -545,7 +547,8 @@ class Requests:
         """One request: everything it says, what's attached, and what became of it."""
         node = self.m._request(request_id)
         words = self._content(node)
-        whole = self.captures._view(node, None if node.get("expired") else self.captures.files.content(node["id"]), full=True)
+        whole = self.captures._view(node, None if node.get("expired") else self.captures.files.content(node["id"], self.m.org),
+                                    full=True)
         waiting = [r for r in self.m.approvals_about(node["id"]) if r["status"] == "waiting"]
         return {**{k: whole[k] for k in ("media", "location", "clock_suspect", "device_tz", "about", "about_missing",
                                          "media_expected", "media_arrived", "complete")},
@@ -571,7 +574,7 @@ class Requests:
                 "keep_days": _captures.KEEP_DAYS, "keep_days_done": _captures.KEEP_DAYS_DONE}
 
     def _rows(self, nodes: list[dict]) -> list[dict]:
-        said = self.captures.files.contents([n["id"] for n in nodes if not n.get("expired")])
+        said = self.captures.files.contents([n["id"] for n in nodes if not n.get("expired")], self.m.org)
         return [self._row(n, str((said.get(n["id"]) or {}).get("notes") or "")) for n in nodes]
 
     def mine(self) -> list[dict]:
