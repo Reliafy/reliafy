@@ -5,7 +5,7 @@
 // PFDavg and SIL lead the calculator, #311). Each part shows only when the
 // result carries it.
 
-import { averagedOver, plainWhy } from "../features/rbd/calculator/availabilityText.js";
+import { averagedOver, blocksAfter, plainWhy } from "../features/rbd/calculator/availabilityText.js";
 import { formatNumber } from "../format.js";
 import { pfdText } from "../rbdOwnership.js";
 
@@ -55,6 +55,7 @@ export default function AvailabilityPolicies({ result, showReason = true }) {
   const renewals = result.opportunistic_renewals;
   const showMethod = showReason && method && (crews || result.safety || renewals || method.route !== "exact");
   if (!showMethod && !crews && !renewals) return null;
+  const why = showMethod ? plainWhy(method.reason, averagedOver(result)) : "";
   return (
     <div className="rbd-avail-nodes stack">
       {crews && (
@@ -91,8 +92,7 @@ export default function AvailabilityPolicies({ result, showReason = true }) {
           </div>
           <p className="text-muted sm">
             {method.route === "refused" ? "No exact long-run values, so the simulation gives them: " : ""}
-            {plainWhy(method.reason, averagedOver(result))}
-            {method.blocks?.length ? ` (${method.blocks.join(", ")})` : ""}
+            {why}{blocksAfter(why, method.blocks)}
           </p>
         </div>
       )}

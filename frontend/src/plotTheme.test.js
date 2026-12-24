@@ -4,7 +4,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readStyles } from "./styles/chain.js";
 import {
-  DOWNLOAD_OVER, DOWNLOAD_ROW, MIN_PLOT_AREA, PLOTLY_HEIGHT, chartName, downloadCorner, logTicks, minPlotSize, ownHeight, probabilityHoverText, lineDash, reachesCorner, seriesDash, seriesSymbol, shorterBy, themedLayout, wrapTitle,
+  DOWNLOAD_OVER, DOWNLOAD_ROW, MIN_PLOT_AREA, PLOTLY_HEIGHT, chartName, downloadCorner, lineReachesCorner, logTicks, minPlotSize, ownHeight, probabilityHoverText, lineDash, reachesCorner, seriesDash, seriesSymbol, shorterBy, strokeBox, themedLayout, wrapTitle,
 } from "./plotTheme.js";
 
 const box = (left, top, width, height = 14) => ({ left, top, right: left + width, bottom: top + height });
@@ -48,6 +48,35 @@ test("text that only touches the corner's edge, or isn't drawn, doesn't count", 
   assert.equal(reachesCorner(corner, [box(683, 55, 100)]), false);
   assert.equal(reachesCorner(corner, [{ left: 0, right: 0, top: 0, bottom: 0 }]), false);
   assert.equal(reachesCorner(corner, [box(800, 55, 0)]), false);
+});
+
+test("a tall bar, a level line and an error bar with no caps reach the corner; the rest of the chart doesn't", () => {
+  // The last bar of a chart with no legend, its top 16 px down: the buttons were drawn over it.
+  assert.equal(reachesCorner(corner, [box(820, 66, 40, 300)].map(strokeBox)), true);
+  assert.equal(reachesCorner(corner, [box(200, 66, 40, 300), box(820, 120, 40, 246)].map(strokeBox)), false);
+  // What's drawn as a stroke alone has a box with no height, or no width.
+  assert.equal(reachesCorner(corner, [box(790, 60, 90, 0)].map(strokeBox)), true);
+  assert.equal(reachesCorner(corner, [box(840, 55, 0, 90)].map(strokeBox)), true);
+  assert.equal(reachesCorner(corner, [box(840, 55, 0, 0)].map(strokeBox)), false); // not drawn
+});
+
+test("a line reaches the corner where it runs, not where its box does", () => {
+  const line = (points) => {
+    const [a, b] = points;
+    const length = Math.hypot(b.x - a.x, b.y - a.y);
+    return [length, (at) => ({ x: a.x + ((b.x - a.x) * at) / length, y: a.y + ((b.y - a.y) * at) / length })];
+  };
+  // Rising to the top right: its end is under the buttons. Falling from the top left: only its box is.
+  assert.equal(lineReachesCorner(corner, ...line([{ x: 150, y: 400 }, { x: 890, y: 66 }])), true);
+  assert.equal(lineReachesCorner(corner, ...line([{ x: 150, y: 66 }, { x: 890, y: 400 }])), false);
+  assert.equal(lineReachesCorner(corner, 0, () => ({ x: 890, y: 60 })), false);
+});
+
+test("names up the side stand clear of a mark at 0; numbers keep their place", () => {
+  assert.equal(themedLayout({ yaxis: { type: "category" } }).yaxis.ticklabelstandoff, 8);
+  assert.equal(themedLayout({ yaxis: { type: "category", ticklabelstandoff: 0 } }).yaxis.ticklabelstandoff, 0);
+  assert.equal(themedLayout({ yaxis: {} }).yaxis.ticklabelstandoff, undefined);
+  assert.equal(themedLayout({ xaxis: { type: "category" } }).yaxis.ticklabelstandoff, undefined);
 });
 
 test("the answer doesn't change when the chart moves down by the buttons' row", () => {

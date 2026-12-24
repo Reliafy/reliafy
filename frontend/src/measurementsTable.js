@@ -11,7 +11,7 @@
 import { sheetCsv } from "./csv.js";
 import { nextSort, sortParam } from "./lsaTab.js";
 import { dayOf } from "./dates.js";
-import { dayText, readingValueText } from "./measuringPoint.js";
+import { dayText, fedValueText, readingValueText } from "./measuringPoint.js";
 import { consumableState, monthlyTotals, qtyText, stockText } from "./consumables.js";
 import {
   STATES, channelChip, channelPlace, channelValues, isFed, isSetting, needsAttention, nextReading, nextReadingOn, placeOf, pointChip,
@@ -26,7 +26,7 @@ export const MEAS_COLUMNS = [
   { id: "position", label: "Position", width: 170, title: "The position (or item) it's on" },
   { id: "point", label: "Point", width: 200, title: "Its name, and the tag a feed sends" },
   { id: "kind", label: "Kind", width: 104, title: "Condition, setting, counter, or fed (a sensor or a feed sends it)" },
-  { id: "latest", label: "Latest", width: 150, num: true, title: "The latest value, and when" },
+  { id: "latest", label: "Latest", width: 170, num: true, align: "num", title: "The latest value, and when" },
   { id: "state", label: "State", width: 150, title: "OK, needs attention, a reading due, or no reading yet; a setting says when it was set" },
   { id: "trend", label: "Trend", width: 132, title: "The recent values (a setting: a step line)" },
   { id: "due", label: "Next due", width: 112, title: "When the next hand reading falls due: the last reading plus the interval of the task that reads it; with no task, an estimate from its usual gap" },
@@ -128,13 +128,18 @@ export function tableRows(points = [], channels = [], today, fittedAt = new Map(
 // When a value was taken, short: "18 Oct 2026" (a feed's instant: its day).
 export const whenText = (when) => (when ? dayText(when) : "");
 
+// A row's latest value with its unit: a fed one to the figures that say its size, one typed as it was typed
+// (`whole`: a fed one as it came, for the tooltip).
+export const valueText = (r, { whole = false } = {}) =>
+  (r.value == null ? "" : withUnit((r.kind === "Fed" && !whole ? fedValueText : readingValueText)(r.value), r.unit));
+
 // What a column shows for a row (and what it searches by).
 export function cellText(r, col) {
   switch (col) {
     case "position": return r.place.name;
     case "point": return [r.name, r.tag].filter(Boolean).join(" ");
     case "kind": return r.kind;
-    case "latest": return r.value == null ? "" : `${withUnit(readingValueText(r.value), r.unit)} ${whenText(r.when)}`.trim();
+    case "latest": return r.value == null ? "" : `${valueText(r)} ${whenText(r.when)}`.trim();
     case "state": return r.state.label;
     case "due": return r.due ? dayText(r.due) : "";
     default: return "";

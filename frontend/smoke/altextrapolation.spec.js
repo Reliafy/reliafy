@@ -31,3 +31,17 @@ test("Diagnostics: the common-shape test in plain words, with its statistic", as
   await expect(card).not.toContainText(/\b(Yes|Perhaps not|No):/);
   await expectHealthy(page, problems, { label: "ALT diagnostics", chart: true });
 });
+
+for (const width of [1280, 400]) {
+  test(`Calculator: the parameter intervals are whole beside the chart, at ${width} px`, async ({ page, problems }) => {
+    await page.setViewportSize({ width, height: 860 });
+    await open(page, `${MODEL}?tab=calc`);
+    await page.getByRole("button", { name: "Calculate at use level" }).last().click();
+    const table = page.locator(".alt-calc-cis table");
+    await expect(table).toBeVisible({ timeout: 30_000 });
+    await expect(table.locator("tbody .cell-range").first()).toHaveText(/–/);
+    // No wider than the pane it's in, so no figure is cut off.
+    expect(await table.evaluate((t) => t.getBoundingClientRect().right - t.closest(".alt-calc-inputs").getBoundingClientRect().right)).toBeLessThanOrEqual(0);
+    await expectHealthy(page, problems, { label: "ALT parameter intervals", chart: true });
+  });
+}

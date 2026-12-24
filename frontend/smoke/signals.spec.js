@@ -122,6 +122,7 @@ test("view controls: orders, log scale, editable bands with levels, the storage 
   const form = page.getByRole("form", { name: "Add a snapshot" });
   await expect(form.getByText(/512 samples each/)).toBeVisible();
   await form.getByLabel(/^Axis names/).fill("X");
+  await expect(form.locator(".plot-container .ytitle")).toHaveText("X"); // the drawing takes the name typed
   const taken = form.getByRole("group", { name: "Time taken" }).first();
   await taken.getByLabel("Time taken: day").fill(new Date(Date.now() - 2 * 864e5).toISOString().slice(0, 10));
   await taken.getByLabel("Time taken: time").fill("10:00");

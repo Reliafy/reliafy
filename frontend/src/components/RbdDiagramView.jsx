@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import ReactFlow, { Background, Controls, Panel, ReactFlowProvider, getNodesBounds, useNodesInitialized, useReactFlow } from "reactflow";
 import "reactflow/dist/style.css";
 import { chipValue } from "../ccfModels.js";
@@ -8,7 +8,7 @@ import { normalizeRbdGraph } from "../rbdGraph.js";
 import { closeColumns } from "../rbdNarrow.js";
 import { countedUnits, isNetwork, undirectedEdges } from "../rbdMission.js";
 import { normalizeUnit } from "../unitConvert.js";
-import { fittedHeight, readableStart } from "../rbdFit.js";
+import { fitPadding, fittedHeight, readableStart } from "../rbdFit.js";
 
 // A diagram drawn read-only (pan and zoom, no dragging, connecting or picking) with the builder's
 // own node components: a shared RBD page (PublicRbd.jsx) and a mission's "Show the RBD"
@@ -57,6 +57,8 @@ function Canvas({ graph, full, dim, inset, fitted }) {
   const measured = useNodesInitialized();
   const box = useRef(null);
   const [cut, setCut] = useState(false); // opened at its start, with the rest off to the side
+  // A box of a set height (one that isn't `fitted` to its diagram) keeps the blocks clear of its frame.
+  const clear = useCallback(() => fitPadding(getNodesBounds(getNodes()), box.current?.getBoundingClientRect()), [getNodes]);
   const seen = useRef(full);
   useEffect(() => {
     if (seen.current === full) return undefined;
@@ -65,16 +67,17 @@ function Canvas({ graph, full, dim, inset, fitted }) {
       id = window.requestAnimationFrame(() => {
         const start = full ? readableStart(getNodesBounds(getNodes()), box.current?.getBoundingClientRect()) : null;
         if (start) setViewport(start, { duration: 200 });
-        else fitView({ ...FIT, duration: 200 });
+        else fitView({ ...FIT, ...(fitted ? {} : { padding: clear() }), duration: 200 });
       });
     });
     return () => window.cancelAnimationFrame(id);
-  }, [full, fitView, getNodes, setViewport]);
+  }, [full, fitted, clear, fitView, getNodes, setViewport]);
   useEffect(() => {
     const start = inset && measured ? readableStart(getNodesBounds(getNodes()), box.current?.getBoundingClientRect()) : null;
     if (start) setViewport(start);
+    else if (measured && !fitted) fitView({ ...FIT, padding: clear() });
     setCut(!!start);
-  }, [inset, measured, graph, getNodes, setViewport]);
+  }, [inset, fitted, measured, graph, clear, fitView, getNodes, setViewport]);
   // The box takes the diagram's own height once its blocks are measured, then the diagram fits itself again.
   useEffect(() => {
     const frame = fitted && measured ? box.current?.parentElement : null;

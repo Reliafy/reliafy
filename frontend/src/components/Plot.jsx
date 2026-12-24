@@ -35,8 +35,8 @@ import { downloadCsv } from "../csv.js";
 import { saveUrl } from "../download.js";
 import ChartTable from "./ChartTable.jsx";
 import {
-  DATE_LOCALE, DOWNLOAD_ROW, INK, SURFACE, axisRanges, chartFileName, chartName, downloadCorner, minPlotSize, ownHeight, reachesCorner,
-  resetZoomUpdate, shorterBy, smallValueAxes, themedConfig, themedLayout, zoomedAxes,
+  DATE_LOCALE, DOWNLOAD_ROW, INK, SURFACE, axisRanges, chartFileName, chartName, downloadCorner, lineReachesCorner, minPlotSize, ownHeight,
+  reachesCorner, resetZoomUpdate, shorterBy, smallValueAxes, strokeBox, themedConfig, themedLayout, zoomedAxes,
 } from "../plotTheme.js";
 
 const PlotlyPlot = createPlotlyComponent(Plotly);
@@ -48,10 +48,23 @@ const nextRevision = () => (revisions += 1);
 const NARROW = "(max-width: 720px)";
 // Where the download buttons always have a row of their own (index.css, .plot-dl).
 const ROW_ALWAYS = "(max-width: 720px), (hover: none)";
-// Clear space kept between legend text and the buttons.
+// Clear space kept between what's under that corner and the buttons.
 const CORNER_GAP = 6;
+// What the buttons mustn't cover: a chart's words, and its bars, points and error bars. Its lines are read
+// along their length (lineReachesCorner): a line's box is mostly empty.
+const WORDS = ".legend .legendtext, .legend .legendtitletext, .annotation-text, .textpoint text";
+const MARKS = ".barlayer .point path, .scatterlayer .points path, .errorbar path";
+const LINES = ".scatterlayer path.js-line";
 
 const keepFromPlotly = (e) => e.stopPropagation();
+
+// Whether a line drawn as an SVG path runs under `corner` (one with no width, a band's edge, isn't seen).
+function pathReaches(path, corner) {
+  if (!reachesCorner(corner, [strokeBox(path.getBoundingClientRect())]) || !(parseFloat(getComputedStyle(path).strokeWidth) > 0)) return false;
+  const length = path.getTotalLength();
+  const screen = path.getScreenCTM();
+  return !!screen && lineReachesCorner(corner, length, (at) => path.getPointAtLength(at).matrixTransform(screen));
+}
 
 const media = (query) => (typeof window !== "undefined" && window.matchMedia ? window.matchMedia(query) : null);
 
@@ -130,27 +143,11 @@ export default function Plot({
   const frame = useRef(null);
   const box = useRef(null);
   // The download buttons show over the chart's top right corner on hover and
-  // need no room of their own, unless legend text reaches that corner: then
-  // they take a slim row above the chart, cut from the chart's own height.
+  // need no room of their own, unless something drawn reaches that corner (legend
+  // text, the tallest bar, a line's end): then they take a slim row above the
+  // chart, cut from the chart's own height.
   const [reached, setReached] = useState(false);
   const ownRow = !!download && reached && !rowAlways;
-  const measure = useCallback(() => {
-    const el = gd.current;
-    const dl = frame.current?.querySelector(":scope > .plot-dl");
-    if (!el || !dl) return;
-    const chart = el.getBoundingClientRect();
-    if (!chart.width || !chart.height) return; // not on screen (a closed tab): keep the last answer
-    const texts = el.querySelectorAll(".legend .legendtext, .legend .legendtitletext");
-    const boxes = Array.from(texts, (t) => t.getBoundingClientRect());
-    setReached(reachesCorner(downloadCorner(chart, dl.offsetWidth + CORNER_GAP), boxes));
-  }, []);
-  // Text is measured again once the page's font has loaded: it sets the widths.
-  useEffect(() => {
-    if (!download || typeof document === "undefined" || !document.fonts?.ready) return undefined;
-    let live = true;
-    document.fonts.ready.then(() => { if (live) measure(); }).catch(() => {});
-    return () => { live = false; };
-  }, [download, measure]);
 
   const merged = useMemo(() => {
     // A filling chart has no height of its own; one that has gives the
@@ -171,6 +168,26 @@ export default function Plot({
   // The ranges the chart is drawn with, taken before Plotly writes the user's
   // zoom into the layout it is handed.
   const initial = useMemo(() => axisRanges(merged), [merged]);
+  const measure = useCallback(() => {
+    const el = gd.current;
+    const dl = frame.current?.querySelector(":scope > .plot-dl");
+    if (!el || !dl) return;
+    const chart = el.getBoundingClientRect();
+    if (!chart.width || !chart.height) return; // not on screen (a closed tab): keep the last answer
+    // Zoomed in, anything can reach the corner; moving the buttons then would redraw the chart and lose the zoom.
+    if (zoomedAxes(el.layout, initial).length) return;
+    const corner = downloadCorner(chart, dl.offsetWidth + CORNER_GAP);
+    const boxes = (which) => Array.from(el.querySelectorAll(which), (t) => t.getBoundingClientRect());
+    setReached(reachesCorner(corner, [...boxes(WORDS), ...boxes(MARKS).map(strokeBox)])
+      || Array.from(el.querySelectorAll(LINES)).some((path) => pathReaches(path, corner)));
+  }, [initial]);
+  // Text is measured again once the page's font has loaded: it sets the widths.
+  useEffect(() => {
+    if (!download || typeof document === "undefined" || !document.fonts?.ready) return undefined;
+    let live = true;
+    document.fonts.ready.then(() => { if (live) measure(); }).catch(() => {});
+    return () => { live = false; };
+  }, [download, measure]);
   // The zoomed axes, and where the reset button sits: the plot area's top right
   // corner, measured from the graph div within its positioned container.
   const [zoom, setZoom] = useState(null);

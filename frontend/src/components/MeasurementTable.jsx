@@ -13,8 +13,8 @@ import NewChannel from "./SignalChannelForm.jsx";
 import PointMoveModal from "./PointMoveModal.jsx";
 import { PointModal, PointReadingModal } from "../views/MaintenancePosition.jsx";
 import { measurementAsk } from "../explorerMeasurements.js";
-import { MEAS_COLUMNS, checkValue, rowMenu, savedText, whenText } from "../measurementsTable.js";
-import { recentValues, withUnit } from "../measurementsTab.js";
+import { MEAS_COLUMNS, checkValue, rowMenu, savedText, valueText, whenText } from "../measurementsTable.js";
+import { recentValues } from "../measurementsTab.js";
 import { readingValueText as numberText } from "../measuringPoint.js";
 import "./MeasurementTable.css";
 import { useViewOnly } from "./MaintenanceDoor.jsx";
@@ -153,8 +153,8 @@ export function MeasCell({ r, col, onSaved }) {
     case "kind": return <Chip tone={row.kind === "Setting" ? "accent" : "neutral"} className="pk-kind">{row.kind}</Chip>;
     case "latest":
       return row.value == null ? <span className="rw-blank">—</span> : (
-        <span className="mt-latest" title={whenText(row.when)}>
-          <strong>{withUnit(numberText(row.value), row.unit)}</strong>
+        <span className="mt-latest" title={[valueText(row, { whole: true }), whenText(row.when)].filter(Boolean).join(", ")}>
+          <strong>{valueText(row)}</strong>
           <span className="rw-sum text-muted xs">{whenText(row.when)}</span>
         </span>
       );
@@ -173,7 +173,7 @@ export function MeasCell({ r, col, onSaved }) {
 export function measPhoneRow(r, rollup) {
   if (r.type !== "meas") return { line: rollup || "", status: null };
   const row = r.ref.row;
-  const latest = row.value == null ? "" : `${withUnit(numberText(row.value), row.unit)} · ${whenText(row.when)}`;
+  const latest = row.value == null ? "" : `${valueText(row)} · ${whenText(row.when)}`;
   return {
     line: [row.kind, latest].filter(Boolean).join(" · "),
     status: <Chip tone={row.state.tone} className="ms-chip" title={row.state.title}>{row.state.label}</Chip>,

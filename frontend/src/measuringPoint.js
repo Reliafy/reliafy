@@ -65,6 +65,15 @@ export function readingValueText(v) {
   return formatDecimals(n, { max: 6 });
 }
 
+// A value a sensor or a feed sent, in a table's cell: its size, not every digit the sensor worked out. Four figures
+// ("0.41157" → "0.4116"), or every whole digit and one place past the point for a longer one (a meter's
+// "100,243.56" → "100,243.6"). The point's own page and the CSV keep the value as it came.
+export function fedValueText(v) {
+  const n = Number(v);
+  if (v == null || v === "" || !Number.isFinite(n) || Math.abs(n) < 1000) return numberText(v);
+  return formatDecimals(n, { max: 1 });
+}
+
 // The readings table's header for the value column: the unit lives here only.
 export const valueHeading = (point) => (point?.unit ? `Value (${point.unit})` : "Value");
 

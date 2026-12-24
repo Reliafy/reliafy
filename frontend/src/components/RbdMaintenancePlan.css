@@ -76,6 +76,10 @@
 
 /* The plan sits over nothing: a zoomed-in diagram stays inside its canvas. */
 .rbd-builder.has-plan .rbd-canvas { overflow: hidden; }
+/* With the plan under it the canvas isn't the card's last row, so it doesn't run into the card's bottom padding
+   (rbd-calculator.css): the plan covered that much of it, and with it the lowest zoom button. */
+.rbd-builder.has-plan .rbd-stage > .rbd-canvas,
+.rbd-builder.has-plan .rbd-stage.has-side { margin-bottom: 0; }
 .rbd-plan { position: relative; z-index: var(--z-raised); }
 /* A note or settings row under a block stays in view when the table scrolls sideways on a phone. */
 .rbd-plan-pin { position: sticky; left: 0; display: inline-block; max-width: min(100%, calc(100vw - 72px)); white-space: normal;

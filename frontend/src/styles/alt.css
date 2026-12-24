@@ -107,7 +107,7 @@
 
 /* Non-repairable "As of now" and the design life (#173). */
 .rbd-asof-note {
-  margin-top: var(--space-3); font-size: var(--fs-13); line-height: var(--lh-13); color: var(--text);
+  margin: var(--space-3) 0; font-size: var(--fs-13); line-height: var(--lh-13); color: var(--text);
 }
 .rbd-asof-note.is-failed { border-color: var(--danger-border); background: var(--danger-bg); }
 /* The answer card (AnswerCard: availability, a safety function's PFDavg). */

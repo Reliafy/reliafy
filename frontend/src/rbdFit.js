@@ -19,6 +19,17 @@ export function readableStart(bounds, box) {
   };
 }
 
+// The fit's padding (React Flow's: a share of the drawing's own size) that leaves at least `edge` px between the
+// blocks and the frame. A share alone was 4 px in a box 220 px tall, and the top and bottom blocks touched it.
+const PADDING = 0.04;
+export function fitPadding(bounds, box, edge = 12) {
+  const wide = box?.width - 2 * edge;
+  const tall = box?.height - 2 * edge;
+  if (!(wide > 0) || !(tall > 0) || !(bounds?.width > 0) || !(bounds?.height > 0)) return PADDING;
+  const filled = Math.min(box.width / bounds.width, box.height / bounds.height);
+  return Math.max(PADDING, filled / Math.min(wide / bounds.width, tall / bounds.height) - 1);
+}
+
 // How tall a read-only canvas `width` wide needs to be for the blocks in it: a short, wide diagram had a tall
 // box, most of it empty, and its reader scrolled past that to the answer. `bounds` is the blocks' box in the
 // diagram's own units; `room` is kept above and below them, for the zoom buttons. Null when there's nothing to measure.

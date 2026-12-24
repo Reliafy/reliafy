@@ -222,6 +222,9 @@
 .rbd-cheapest-inputs { margin-top: 0; }
 .rbd-cheapest-result { display: flex; flex-direction: column; gap: var(--space-2); margin-top: var(--space-3); }
 .rbd-cheapest-result.stale { opacity: 0.6; }
+/* As the other Design results (RbdDesignPanel.css): space-3 between the table and the button, this column's gap
+   being space-2 of it; on a phone the words take rows of their own. */
+.rbd-cheapest-result > .rbd-calc-actions { margin-top: var(--space-1); flex-wrap: wrap; }
 /* Trains copied whole (#227). */
 .rbd-trains { display: flex; flex-direction: column; gap: var(--space-2); margin: var(--space-2) 0 var(--space-1); }
 .rbd-train { display: flex; flex-direction: column; gap: var(--space-1-5); padding: var(--space-2) var(--space-3); border: 1px solid var(--border); border-radius: var(--radius-md); }

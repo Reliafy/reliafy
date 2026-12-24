@@ -81,6 +81,8 @@ export default function SignalSnapshotForm({ ch, onDone, onCancel }) {
   const nameList = names.split(",").map((n) => n.trim()).filter(Boolean);
   const namesOk = parsed?.kind !== "axes" || (nameList.length === axisKeys.length && new Set(nameList).size === nameList.length);
   const per = axisKeys.length ? parsed.axes[axisKeys[0]].length : 0;
+  // The axis drawn below, by the name typed for it, else the file's own.
+  const drawnName = nameList[0] || axisKeys[0];
   const wave = useMemo(() => (axisKeys.length ? thinWave(parsed.axes[axisKeys[0]]) : null), [parsed]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const trim = () => setParsed((p) => ({ ...p, axes: trimAxes(p.axes, problem.fits) }));
@@ -158,8 +160,8 @@ export default function SignalSnapshotForm({ ch, onDone, onCancel }) {
             {parsed.source === "wav" ? " WAV values run from −1 to 1 (full scale): set the scale below to turn them into " + ch.unit + "." : ""}
           </p>
           {wave && (
-            <Plot data={[{ type: "scatter", mode: "lines", x: wave.x, y: wave.y, line: { color: ACCENT, width: 1 }, name: axisKeys[0], hoverinfo: "skip" }]}
-                  layout={{ height: 140, showlegend: false, margin: { t: 6, b: 28 }, xaxis: { title: { text: "Sample number" } }, yaxis: { title: { text: `${axisKeys[0]}` } } }} />
+            <Plot data={[{ type: "scatter", mode: "lines", x: wave.x, y: wave.y, line: { color: ACCENT, width: 1 }, name: drawnName, hoverinfo: "skip" }]}
+                  layout={{ height: 140, showlegend: false, margin: { t: 6, b: 28 }, xaxis: { title: { text: "Sample number" } }, yaxis: { title: { text: drawnName } } }} />
           )}
           {problem && (
             <InlineError className="sg-note">
