@@ -171,21 +171,21 @@ export default function MaintenanceOrders() {
           <p className="maint-answer">
             {ordersSummary({ open: data.open_work_orders || [], due, horizon, today: data.today, late: data.late })}
           </p>
-          <WhoLeft left={people.left} members={people.members} viewOnly={!!viewOnly} onDone={changed} />
+          <WhoLeft team={people} viewOnly={!!viewOnly} onDone={changed} />
           <Tabs tabs={ORDER_TABS} value={tab} onChange={(id) => setParam("tab", id === "open" ? "" : id)}
                 label="Work orders" idPrefix="orders" />
           <div role="tabpanel" id={panelId("orders")} aria-labelledby={tabId("orders", tab)}>
             {tab === "open" && (
               <OpenTab rows={openWork} today={data.today} locations={locations} locationId={locationId}
                        onLocation={(v) => setParam("location", v)} navigate={navigate} onChanged={refresh}
-                       who={who} onWho={setParam} members={people.members} onTogether={changed} />
+                       who={who} onWho={setParam} team={people} onTogether={changed} />
             )}
             {tab === "due" && (
               <DueTab rows={due} undated={data?.undated} horizon={horizon} days={days} onHorizon={setHorizon}
                       locations={locations} locationId={locationId} onLocation={(v) => setParam("location", v)}
                       onCreated={refresh} onError={setError} navigate={navigate} />
             )}
-            {tab === "closed" && <ClosedTab navigate={navigate} who={who} onWho={setParam} members={people.members} />}
+            {tab === "closed" && <ClosedTab navigate={navigate} who={who} onWho={setParam} team={people} />}
           </div>
 
           {digest !== null && (
@@ -212,11 +212,11 @@ export default function MaintenanceOrders() {
 
 // The two filters of who does the work and how urgent it is, each there once a work order on the list has one
 // (or the address asks).
-function WhoFilters({ rows, members, who, onWho }) {
+function WhoFilters({ rows, team, who, onWho }) {
   return (
     <>
       {(who.person || usesPeople(rows)) && (
-        <ListFilter label="Assigned to" value={who.person} onChange={(v) => onWho("person", v)} options={personFilter(rows, members, who.person)} />
+        <ListFilter label="Assigned to" value={who.person} onChange={(v) => onWho("person", v)} options={personFilter(rows, team, who.person)} />
       )}
       {(who.priority || usesPriority(rows)) && (
         <ListFilter label="Priority" value={who.priority} onChange={(v) => onWho("priority", v)} options={PRIORITY_FILTER} />
@@ -228,10 +228,10 @@ function WhoFilters({ rows, members, who, onWho }) {
 // Open: the overdue ones first (only when something is late), then the rest by due date.
 //   who {person, priority}, onWho(key, value): the filters in the address
 //   onTogether(said): several were changed at once (OrdersBulk.jsx)
-function OpenTab({ rows, today, locations, locationId, onLocation, navigate, onChanged, who, onWho, members, onTogether }) {
+function OpenTab({ rows, today, locations, locationId, onLocation, navigate, onChanged, who, onWho, team, onTogether }) {
   const viewOnly = useViewOnly();
   const { person, priority } = who;
-  const me = members?.find((m) => m.me)?.uid || null;
+  const me = team.members?.find((m) => m.me)?.uid || null;
   const [query, setQuery] = useState("");
   const [kind, setKind] = useState("");
   const shown = useMemo(() => (rows || []).filter((w) =>
@@ -270,7 +270,7 @@ function OpenTab({ rows, today, locations, locationId, onLocation, navigate, onC
           </label>
         )}
         <ListFilter label="Kind" value={kind} onChange={setKind} options={KINDS} />
-        <WhoFilters rows={rows || []} members={members} who={who} onWho={onWho} />
+        <WhoFilters rows={rows || []} team={team} who={who} onWho={onWho} />
         <OrdersExport tab="open" locationId={locationId} kind={kind} query={query} person={person} priority={priority} disabled={!shown.length} />
       </SectionToolbar>
       {rows == null ? null : rows.length === 0 ? (
@@ -289,7 +289,7 @@ function OpenTab({ rows, today, locations, locationId, onLocation, navigate, onC
               <List rows={open} {...list} />
             </Section>
           ) : <List rows={open} {...list} />)}
-          <OrdersPickBar rows={ticked} members={members} onClear={() => setMarks(new Set())}
+          <OrdersPickBar rows={ticked} team={team} onClear={() => setMarks(new Set())}
                          onDone={(text) => { setMarks(new Set()); onTogether(text); }} />
         </>
       )}
@@ -590,7 +590,7 @@ function DueTab({ rows, undated, horizon, days, onHorizon, locations, locationId
 }
 
 // Closed: every closed and cancelled work order, newest first, searched on the server.
-function ClosedTab({ navigate, who, onWho, members }) {
+function ClosedTab({ navigate, who, onWho, team }) {
   const { person, priority } = who;
   const actionsOf = (w) => orderRowActions(w, navigate);
   const [query, setQuery] = useState("");
@@ -618,7 +618,7 @@ function ClosedTab({ navigate, who, onWho, members }) {
           ? `The newest ${rows.length} of ${found.total}` : `${found.total} ${found.total === 1 ? "work order" : "work orders"}`}
         search={{ value: query, onChange: setQuery, placeholder: "Search closed orders…" }}
       >
-        <WhoFilters rows={rows || []} members={members} who={who} onWho={onWho} />
+        <WhoFilters rows={rows || []} team={team} who={who} onWho={onWho} />
         <OrdersExport tab="done" query={query} person={person} priority={priority} disabled={!rows?.length} />
       </SectionToolbar>
       {failed && <LoadFailed what="Couldn't load the closed work orders." error={failed} onRetry={() => setAttempt((n) => n + 1)} />}

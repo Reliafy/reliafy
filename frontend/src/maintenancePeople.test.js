@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {
-  assignedText, canStart, handedText, isPersons, isPriority, labourToSend, leadText, leftText, myWorkText, peopleText, peopleToSend,
+  approvalsText, assignedText, canStart, groupToTakeFrom, handedText, isPersons, isPriority, labourToSend, leadText, leftText, myWorkText, peopleText, peopleToSend,
   personFilter, plannedOnText, plannedText, priorityText, rateFor, samePeople, stillTicked, usesPeople, usesPriority, usualText,
 } from "./maintenancePeople.js";
 
@@ -58,11 +58,30 @@ test("the list is narrowed by person and priority, as the server does it", () =>
 
 test("the person filter offers me, nobody, the team, then everyone else on the list", () => {
   const labels = (...a) => personFilter(...a).map((o) => o.label);
-  assert.deepEqual(labels(ROWS, MEMBERS), ["Everyone", "Me", "Nobody", "Sam Lee", "Robin Hart", "Acme Pumps", "Ben Okafor (left the team)"]);
-  assert.deepEqual(labels(ROWS.slice(1, 3), null), ["Everyone", "Nobody", "Acme Pumps"]); // a workspace of one's own
-  assert.deepEqual(labels([], MEMBERS, "name:Gone Ltd").at(-1), "Gone Ltd");
+  assert.deepEqual(labels(ROWS, { members: MEMBERS }), ["Everyone", "Me", "Nobody", "Sam Lee", "Robin Hart", "Acme Pumps", "Ben Okafor (left the team)"]);
+  assert.deepEqual(labels(ROWS.slice(1, 3), { members: null }), ["Everyone", "Nobody", "Acme Pumps"]); // a workspace of one's own
+  assert.deepEqual(labels([], { members: MEMBERS }, "name:Gone Ltd").at(-1), "Gone Ltd");
   assert.ok(usesPeople(ROWS) && usesPriority(ROWS));
   assert.ok(!usesPeople([{ people: [] }]) && !usesPriority([{ priority: null }]));
+});
+
+test("a group leads a job until one of them takes it", () => {
+  const fitters = { group_id: "g1", uid: null, name: "Fitters", lead: true, mine: true };
+  const w = { id: "e", people: [fitters, SAM] };
+  assert.equal(peopleText([fitters, SAM]), "anyone in Fitters and Sam Lee");
+  assert.equal(leadText([fitters, SAM]), "Anyone in Fitters +1");
+  assert.equal(usualText({ people: [fitters] }), "Usually done by anyone in Fitters.");
+  assert.equal(peopleText([{ ...fitters, left: true }]), "anyone in Fitters (nobody is in it now)");
+  assert.deepEqual(peopleToSend([fitters, SAM]), [{ group_id: "g1" }, { uid: "u-sam" }]);
+  assert.ok(!samePeople([fitters], [{ uid: null, name: "Fitters" }])); // a name typed isn't the group
+  assert.equal(groupToTakeFrom(w), fitters);
+  assert.equal(groupToTakeFrom({ people: [{ ...fitters, mine: false }] }), null);
+  assert.equal(groupToTakeFrom({ people: [SAM] }) || groupToTakeFrom({}), null);
+  assert.ok(isPersons(w, "me", "u-other") && isPersons(w, "group:g1") && !isPersons(w, "name:Fitters") && !isPersons(w, "group:g2"));
+  assert.deepEqual(personFilter([w], { members: MEMBERS, groups: [{ id: "g1", name: "Fitters" }] }).map((o) => [o.value, o.label]), [
+    ["", "Everyone"], ["me", "Me"], ["nobody", "Nobody"], ["u-sam", "Sam Lee"], ["u-robin", "Robin Hart"], ["group:g1", "Anyone in Fitters"]]);
+  assert.equal(leftText({ group: true, name: "Fitters", work_orders: 1, tasks: 0, packages: 0 }),
+    "Nobody is in Fitters any more, with 1 open work order still given to it.");
 });
 
 test("only ticked rows still on the list are changed", () => {
@@ -82,6 +101,11 @@ test("my work in a line", () => {
   assert.equal(plannedText({ due: "2026-11-18", planned_for: "2026-11-13" }, (d) => d), "planned for 2026-11-13");
   assert.equal(plannedText({ due: "2026-11-18", planned_for: "2026-11-18" }, (d) => d), "");
   assert.ok(canStart({ status: "waiting" }) && !canStart({ status: "in_progress" }) && !canStart({ status: "closed" }));
+});
+
+test("approvals waiting for me, in a line", () => {
+  assert.equal(approvalsText(1), "1 change is waiting for your approval");
+  assert.equal(approvalsText(3), "3 changes are waiting for your approval");
 });
 
 test("hours take the usual rate, unless whoever runs the workspace says otherwise", () => {

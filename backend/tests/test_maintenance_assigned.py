@@ -339,7 +339,8 @@ def test_a_leavers_jobs_say_so_and_go_to_someone_else_in_one_go(m, as_, db):
     _leaves(db, BEN)
     m = as_(ANA)
     assert m.work_order(jobs[0])["people"] == [{"uid": BEN["uid"], "name": "Ben Okafor", "lead": True, "left": True}]
-    assert m.people_who_left() == [{"uid": BEN["uid"], "name": "Ben Okafor", "work_orders": 2, "tasks": 1, "packages": 1}]
+    assert m.people_who_left() == [{"uid": BEN["uid"], "name": "Ben Okafor", "group": False, "work_orders": 2,
+                                    "tasks": 1, "packages": 1}]
     assert [x["uid"] for x in m.team()["members"]] == [ANA["uid"], CAM["uid"]]
     with pytest.raises(Invalid, match="isn't in this team"):
         m.assign_work_orders([jobs[2]], [{"uid": BEN["uid"]}])
@@ -457,6 +458,130 @@ def test_each_job_given_to_somebody_is_a_webhook_event_of_its_own(m):
     assert sent[3]["data"]["work_order"]["assigned_to"][0]["name"] == "Cam Doyle"
     assert sent[6]["data"]["work_order"]["assigned_to"] == [{"id": None, "name": "Priya", "lead": True}]
     assert "82.5" not in str(sent)
+
+
+# ---- a group as the lead ----------------------------------------------------------------------------
+
+def _group(m, id, name, *people):
+    """One of the team's groups, as approvals' settings save it."""
+    m._emit("approval_group.saved", {"id": id, "name": name, "people": [{"uid": p["uid"], "name": p["name"]} for p in people],
+                                     "before": None, "by": {"uid": ANA["uid"], "name": ANA["name"]}, "on": m.today(),
+                                     "at": "2026-11-11T00:00:00+00:00"})
+    return {"group_id": id}
+
+
+def _mine(m):
+    work = m.my_work()
+    return [w["title"] for key in ("late", "this_week", "later") for w in work[key]]
+
+
+def test_a_groups_job_is_in_each_ones_work_until_one_takes_it(m, as_):
+    pump, fitters = _pump(m), _group(m, "g-fit", "Fitters", BEN, CAM)
+    job = m.open_work_order(pump, "Replace the seal")["id"]
+    assert m.team()["groups"] == [{"id": "g-fit", "name": "Fitters", "people": ["Ben Okafor", "Cam Doyle"]}]
+
+    m.assign_work_orders([job], [fitters, {"uid": ANA["uid"]}])
+    seen = as_(BEN).work_order(job)
+    assert seen["assignee"] == "Fitters"
+    assert seen["people"] == [{"uid": None, "group_id": "g-fit", "name": "Fitters", "lead": True, "mine": True},
+                              {"uid": ANA["uid"], "name": "Ana Ruiz", "lead": False}]
+    assert m.work_order(job)["people"][0]["mine"] is False
+    assert _mine(as_(BEN)) == _mine(as_(CAM)) == _mine(as_(ANA)) == ["Replace the seal"]
+    assert [len(m.work_orders("open", person=p)) for p in ("group:g-fit", "nobody", BEN["uid"], "group:other")] == [1, 0, 0, 0]
+
+    with pytest.raises(Invalid, match="for anyone in Fitters, and you aren't one of them"):
+        m.take_work_order(job)
+    taken = as_(CAM).take_work_order(job)
+    assert _uids(taken) == [CAM["uid"], ANA["uid"]] and taken["assignee"] == "Cam Doyle"
+    assert _mine(as_(BEN)) == [] and _mine(as_(CAM)) == ["Replace the seal"]
+    with pytest.raises(Invalid, match="Cam Doyle has #1 now"):
+        as_(BEN).take_work_order(job)
+    before = len(_types(m))
+    as_(CAM).take_work_order(job)  # pressed twice
+    assert len(_types(m)) == before
+    free = m.open_work_order(pump, "Grease it")["id"]
+    assert _uids(as_(BEN).take_work_order(free)) == [BEN["uid"]]  # nobody had it
+    _same_after_rebuild(m)
+
+
+def test_a_webhook_names_the_group(m):
+    from backend.maintenance import webhook_events
+
+    job = m.open_work_order(_pump(m), "Replace the seal")["id"]
+    m.assign_work_orders([job], [_group(m, "g-fit", "Fitters", BEN)])
+    [told] = webhook_events.of_logged({"id": "e1", "at": "2026-11-11T00:00:00Z", **m.s.log.since(0)[-1]})
+    body = webhook_events.body(Maintenance(m.s, ORG, ""), {"id": ORG, "name": "Northside"}, told)
+    assert body["data"]["work_order"]["assigned_to"] == [{"id": None, "group_id": "g-fit", "name": "Fitters", "lead": True}]
+
+
+def test_starting_a_groups_job_takes_it(m, as_):
+    pump, fitters = _pump(m), _group(m, "g-fit", "Fitters", BEN, CAM)
+    jobs = [m.open_work_order(pump, f"Job {n}")["id"] for n in range(3)]
+    m.assign_work_orders(jobs, [fitters, {"uid": BEN["uid"]}])
+    assert _uids(as_(BEN).set_work_status(jobs[0], "in_progress")) == [BEN["uid"]]  # helping, and now the lead: once
+    assert _uids(as_(CAM).set_work_status(jobs[1], "waiting")) == ["Fitters", BEN["uid"]]
+    assert _uids(m.set_work_status(jobs[2], "in_progress")) == ["Fitters", BEN["uid"]]  # she isn't in it
+    _same_after_rebuild(m)
+
+
+def test_a_tasks_jobs_can_go_to_a_group(m, as_, today):
+    pump, fitters = _pump(m), _group(m, "g-fit", "Fitters", BEN)
+    task = m.create_task(pump, "Check the seal", 1, "months", last_done="2026-10-20")["id"]
+    assert m.set_usual(task, [fitters])["people"][0]["name"] == "Fitters"
+    m.generate(30)
+    assert _mine(as_(BEN)) == ["Check the seal"] and _mine(m) == []
+    [job] = m.work_orders("open")
+    m.update_work_order(job["id"], assignee="Fitters", title="Check it")  # a form that sends the name back
+    assert m.work_order(job["id"])["people"][0]["group_id"] == "g-fit"
+    m.update_work_order(job["id"], assignee="Priya")
+    assert _uids(m.work_order(job["id"])) == ["Priya"]
+
+
+def test_what_a_group_refuses(m, db):
+    pump, fitters = _pump(m), _group(m, "g-fit", "Fitters", BEN)
+    job = m.open_work_order(pump, "Job")["id"]
+    for given, why in (([{"uid": ANA["uid"]}, fitters], "only be the lead"), ([{"group_id": "g-none"}], "no group like that"),
+                       ([{"group_id": 7}], "no group like that")):
+        with pytest.raises(Invalid, match=why):
+            m.assign_work_orders([job], given)
+    assert m.work_order(job)["people"] == []
+
+
+def test_a_group_thats_gone_says_so_and_its_jobs_go_to_somebody_else(m, as_, db):
+    pump, fitters, riggers = _pump(m), _group(m, "g-fit", "Fitters", BEN), _group(m, "g-rig", "Riggers", CAM)
+    jobs = [m.open_work_order(pump, f"Job {n}")["id"] for n in range(2)]
+    m.assign_work_orders(jobs[:1], [fitters])
+    m.assign_work_orders(jobs[1:], [riggers, {"uid": BEN["uid"]}])
+    m._emit("approval_group.removed", {"id": "g-rig", "before": None, "by": {"uid": ANA["uid"], "name": "Ana Ruiz"},
+                                       "on": m.today(), "at": "2026-11-11T00:00:00+00:00"})
+    _leaves(db, BEN)  # so nobody is in Fitters
+    m = as_(ANA)
+    assert m.team()["groups"] == []
+    assert m.work_order(jobs[0])["people"] == [{"uid": None, "group_id": "g-fit", "name": "Fitters", "lead": True,
+                                                "mine": False, "left": True}]
+    assert [(x["uid"], x["group"], x["work_orders"]) for x in m.people_who_left()] == [
+        (BEN["uid"], False, 1), ("group:g-fit", True, 1), ("group:g-rig", True, 1)]
+    assert m.hand_over("group:g-fit", {"uid": CAM["uid"]})["work_orders"] == 1
+    assert _uids(m.work_order(jobs[0])) == [CAM["uid"]]
+    # A group only leads: where the leaver was helping, they're taken off.
+    crew = _group(m, "g-crew", "Crew", ANA)
+    assert m.hand_over(BEN["uid"], crew)["work_orders"] == 1
+    assert m.hand_over("group:g-rig", crew)["work_orders"] == 1
+    assert _uids(m.work_order(jobs[1])) == ["Crew"] and m.people_who_left() == []
+    _same_after_rebuild(m)
+
+
+def test_a_group_doesnt_tie_its_jobs_together_when_ones_history_is_erased(m):
+    from backend.maintenance import purge
+
+    fitters = _group(m, "g-fit", "Fitters", BEN)
+    pumps = [m.create_position(f"Pump {n}")["id"] for n in range(2)]
+    jobs = [m.open_work_order(p, "Replace the seal")["id"] for p in pumps]
+    m.assign_work_orders(jobs, [fitters])
+    m.set_usual(m.create_task(pumps[0], "Check it", 1, "months")["id"], [fitters])
+    gone = purge.closure(m.s, ORG, [pumps[0]])
+    assert jobs[0] in gone and not {pumps[1], jobs[1], "g-fit"} & gone
+    assert purge.plan(m.s, ORG, gone)["mixed"] == []
 
 
 # ---- nothing changes where none of it is used ------------------------------------------------------

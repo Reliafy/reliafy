@@ -17,7 +17,7 @@ history from another system, not something that has just happened: it sends none
 from __future__ import annotations
 
 from backend import config
-from backend.maintenance.assigned import people_on
+from backend.maintenance.assigned import group_id_of, people_on
 from backend.maintenance.core.terms import OPEN_STATUSES
 from backend.maintenance.service import Maintenance
 
@@ -140,7 +140,8 @@ def _work_order(m: Maintenance, id: str, p: dict) -> dict:
         "location": area and {"id": area["id"], "name": area["name"], "path": area["display"]},
         "task": {"id": task[0]["id"], "name": task[0]["name"]} if task else None,
         "package": {"id": package[0]["id"], "name": package[0]["name"]} if package else None,
-        "assigned_to": [{"id": x.get("uid"), "name": x["name"], "lead": n == 0}
+        "assigned_to": [{"id": x.get("uid"), "name": x["name"], "lead": n == 0,
+                         **({"group_id": group_id_of(x)} if x.get("group") else {})}
                         for n, x in enumerate(p["people"] if "people" in p else people_on(w))],
         "priority": p["priority"] if "priority" in p else w.get("priority"),
         "url": _url(f"/maintenance/work-orders/{id}"),

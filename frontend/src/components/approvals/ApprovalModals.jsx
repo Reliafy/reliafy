@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { joinNames } from "../../approvals.js";
+import { useRoles } from "../../RolesProvider.jsx";
 import Modal from "../Modal.jsx";
 import Button from "../ui/Button.jsx";
 import Select from "../Select.jsx";
@@ -24,6 +25,7 @@ export function MembersModal({ group, onClose }) {
 
 // A group: its name and the people in it.
 export function GroupModal({ api, settings, group = null, onSaved, onClose, onRemove }) {
+  const orders = !!useRoles()?.has?.work_orders;
   const [name, setName] = useState(group?.name || "");
   const [people, setPeople] = useState(() => (group?.people || []).map((p) => p.uid));
   // Someone who has left the team is still listed, to take out.
@@ -36,7 +38,7 @@ export function GroupModal({ api, settings, group = null, onSaved, onClose, onRe
                start={onRemove && (({ busy }) => <Button variant="danger" disabled={busy} onClick={onRemove}>Remove…</Button>)}
                onSubmit={async () => onSaved(await api.saveGroup({ id: group?.id, rev: group?.rev, name: name.trim(), people }))}>
       <Field label="Name"><TextInput autoFocus value={name} maxLength={80} onChange={(e) => setName(e.target.value)} /></Field>
-      <Field label="People" as="fieldset" help="Being in a group doesn't change what someone can do elsewhere. People who can only view may approve too.">
+      <Field label="People" as="fieldset" help={`Being in a group doesn't change what someone can do elsewhere. People who can only view may approve too.${orders ? " A work order can be given to a group: anyone in it can take it." : ""}`}>
         <PeopleList people={listed} value={people} label="People" onChange={setPeople} />
       </Field>
     </FormModal>

@@ -459,6 +459,8 @@ class CorrectionOps:
         if status not in self.WORK_STATUSES:
             raise Invalid(f"The status is one of {', '.join(self.WORK_STATUSES)}.")
         if status != wo["status"]:
+            if status == "in_progress":
+                self._started_by(wo)  # one of the group it's for: it's theirs now (assigned.py)
             self._emit("work_order.status", {"id": work_order_id, "status": status,
                                              "on": self.today(), "note": _text(note, "note")})
         return self.work_order(work_order_id)

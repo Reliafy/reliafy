@@ -26,7 +26,7 @@ def list_people(m: Maintenance = Depends(maintenance)) -> JSONResponse:
 
 @router.post("/people/hand-over", dependencies=WORK_ORDERS)
 def hand_over(body: dict = Body(...), m: Maintenance = Depends(maintenance_write)) -> JSONResponse:
-    """{uid, to: {uid} | {name} | null}: everything one person has goes to another, or to nobody.
+    """{uid, to: {uid} | {name} | {group_id} | null}: everything one person has goes to another, or to nobody.
     MCP and CLI: maintenance people.hand_over."""
     return _run(m.hand_over, body.get("uid"), body.get("to"))
 
@@ -39,7 +39,7 @@ def set_usual_rate(uid: str, body: dict = Body(...), m: Maintenance = Depends(ra
 
 @router.get("/my-work", dependencies=WORK_ORDERS)
 def my_work(m: Maintenance = Depends(maintenance)) -> JSONResponse:
-    """The open work orders the caller is on: late, this week and later. MCP and CLI: maintenance
+    """The open work orders the caller is on, or that are for a group they're in: late, this week and later. MCP and CLI: maintenance
     people_data.my_work."""
     return _run(m.my_work)
 
@@ -53,16 +53,23 @@ def get_usual(target_id: str, m: Maintenance = Depends(maintenance)) -> JSONResp
 
 @router.put("/usual/{target_id}", dependencies=WORK_ORDERS)
 def set_usual(target_id: str, body: dict = Body(...), m: Maintenance = Depends(maintenance_write)) -> JSONResponse:
-    """{people?: [{uid} | {name}], priority?, open_jobs?}: open_jobs true changes the open jobs that haven't
+    """{people?: [{uid} | {name} | {group_id}], priority?, open_jobs?}: open_jobs true changes the open jobs that haven't
     started too. MCP and CLI: maintenance people.set_usual."""
     return _run(m.set_usual, target_id, body.get("people"), body.get("priority"), body.get("open_jobs") is True)
 
 
 @router.post("/work-orders/assign", dependencies=WORK_ORDERS)
 def assign_work_orders(body: dict = Body(...), m: Maintenance = Depends(maintenance_write)) -> JSONResponse:
-    """{work_order_ids, people: [{uid} | {name}]}: the lead first, up to nine others; [] nobody. MCP and CLI:
-    maintenance people.assign."""
+    """{work_order_ids, people: [{uid} | {name}]}: the lead first, up to nine others; [] nobody. The lead can be
+    {group_id}, one of the team's groups. MCP and CLI: maintenance people.assign."""
     return _run(m.assign_work_orders, body.get("work_order_ids"), body.get("people"))
+
+
+@router.post("/work-orders/{work_order_id}/take", dependencies=WORK_ORDERS)
+def take_work_order(work_order_id: str, m: Maintenance = Depends(maintenance_write)) -> JSONResponse:
+    """The caller takes a work order that's for a group they're in, or that nobody has. MCP and CLI: maintenance
+    people.take."""
+    return _run(m.take_work_order, work_order_id)
 
 
 @router.post("/work-orders/priority", dependencies=WORK_ORDERS)

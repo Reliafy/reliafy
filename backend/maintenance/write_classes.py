@@ -67,7 +67,7 @@ ACTIONS: dict[str, str] = {"apply": EACH} | _by_name({
     # Issuing a draft makes the changes it holds; until then the plan is what it was.
     # Who usually does a task and how urgent it is move no date and change nothing it says to do, and each job
     # raised with them can be given to somebody else: not a plan change.
-    "people": {WORK: "assign set_priority plan hand_over", RECORD: "set_usual", SETUP: "set_rate"},
+    "people": {WORK: "assign take set_priority plan hand_over", RECORD: "set_usual", SETUP: "set_rate"},
     "plans": {EACH: "issue_draft", RECORD: "create update retire mark_version",
               FREE: "open_draft edit_draft preview_draft withdraw_draft"},
     # The days a place works, and how early a job is raised, decide when each visit is held.
@@ -211,8 +211,8 @@ _ROUTES = _by_name({
     "packages": {PLAN: "create_packages create_package update_package set_package_overlap set_operating_plan "
                        "end_operating_plan add_package_task remove_package_task change_package accept_task_limit",
                  WORK: "out_of_service back_in_service"},
-    "people": {WORK: "hand_over assign_work_orders prioritise_work_orders plan_work_orders", RECORD: "set_usual",
-               SETUP: "set_usual_rate"},
+    "people": {WORK: "hand_over assign_work_orders take_work_order prioritise_work_orders plan_work_orders",
+               RECORD: "set_usual", SETUP: "set_usual_rate"},
     "plans": {EACH: "issue_plan_draft", RECORD: "create_plan update_plan retire_plan mark_plan_version",
               FREE: "open_plan_draft edit_plan_draft preview_plan_draft withdraw_plan_draft"},
     "visits": {PLAN: "set_visit_settings spread_first_dates set_working_days", WORK: "defer_visit skip_visit put_visit_back"},

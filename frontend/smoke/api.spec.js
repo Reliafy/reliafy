@@ -29,6 +29,7 @@ const SIGNED_IN = [
   ["GET", "/api/maintenance/people"],
   ["GET", "/api/maintenance/my-work"],
   ["POST", "/api/maintenance/work-orders/assign"],
+  ["POST", "/api/maintenance/work-orders/x/take"],
   ["POST", "/api/maintenance/work-orders/priority"],
   ["POST", "/api/maintenance/work-orders/planned"],
   ["POST", "/api/maintenance/people/hand-over"],

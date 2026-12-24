@@ -4,11 +4,12 @@ Who does the work and how urgent it is, wherever a work order, a task or a packa
 
 ## PeopleField
 
-`<PeopleField value={people} onChange={setPeople} members={members} />`
+`<PeopleField value={people} onChange={setPeople} team={usePeople()} />`
 
 The lead first, then up to nine others: each is a `PersonField` (the one on a failure report's **With**), a member of the team picked by name or, with **Someone not in this workspace…**, a name typed.
 
-- `members` come from `usePeople()`; null in a workspace of one's own, where a name is typed.
+- `team` is what `usePeople()` gives. Its `members` are null in a workspace of one's own, where a name is typed.
+- The lead can be a group of the team's people, listed after them as "Anyone in Fitters", with a line under it that it's in the My work of each until one takes it. Never one of the others. A group that's gone, or that nobody is in, stays listed as "Anyone in Fitters (nobody is in it now)".
 - A typed name is never taken for a member, however alike they read (`exact`).
 - Somebody who has left the team stays listed, with "(left the team)" after their name, until somebody else is chosen.
 - **Add somebody else** (`Button` link, `sm`) shows once there's a lead. **Take off** beside each of the others.
@@ -25,6 +26,7 @@ What's sent is `peopleToSend(people)`; blank boxes are left out. Send it only wh
 
 - The **Assigned to** column shows once somebody on the list is assigned: the lead and how many others ("Sam Lee +2"), everyone in the cell's title. On a phone it joins the row's meta line.
 - The person and priority filters show once a work order on the list has one (or the address asks), and live in the address (`?person=`, `?priority=`).
+- A work order for a group the reader is in (`groupToTakeFrom`) has a **Take it** button (`secondary`, `sm`): on its row in My work, in place of **Start**, and beside **Assigned to** on its page.
 - Several at once: [`PickBar`](PickBar.md).
 
 ## UsualWork

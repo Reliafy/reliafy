@@ -20,7 +20,7 @@ export default function UsualRates({ className = "" }) {
   return (
     <Card className={className}>
       <CardHeader title="Usual hourly rates"
-                  subtitle="Fills in the rate when somebody's hours are logged on a work order. Only the team's owner sees rates, and what those hours cost." />
+                  subtitle="Fills in the rate when somebody's hours are logged on a work order. Only the team's owner or an administrator sees rates, and what those hours cost." />
       <table className="table">
         <thead><tr><th>Member</th><th>Usual rate</th><th><span className="sr-only">Change it</span></th></tr></thead>
         <tbody>

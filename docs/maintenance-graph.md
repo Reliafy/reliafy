@@ -1680,7 +1680,7 @@ what an hour of somebody's costs (`backend/maintenance/assigned.py`,
 
 | Event | Payload | Projects |
 |---|---|---|
-| `work_order.assigned` | id, people (`[{uid, name}]`, the lead first, at most ten; `[]` nobody), on | `people` on the work order, and `assignee`, the lead's name |
+| `work_order.assigned` | id, people (`[{uid, name, group?}]`, the lead first, at most ten; `[]` nobody), on | `people` on the work order, and `assignee`, the lead's name |
 | `work_order.priority_set` | id, priority (`urgent`, `high`, `normal`, `low` or null), on | `priority` |
 | `task.usual_set`, `package.usual_set` | id, people, priority, on | `usual_people` and `priority` on the task or package |
 | `work_order.labour_by` | id, work_order_id, hours, who, uid, rate, rate_private, on, note | a `Labour` node, as `work_order.labour`, with `uid` and `rate_private` |
@@ -1688,6 +1688,13 @@ what an hour of somebody's costs (`backend/maintenance/assigned.py`,
 - **A person is a member's account id, or a typed name.** The id and the name as it
   was are both kept; the name shown is the one they have now. A typed name is never
   matched to a member. An id that isn't in the team any more reads `left: true`.
+- **The lead can be a group**, one of those approval rules ask (`ApprovalGroup`):
+  `group` is then `group_<its id>`, and `uid` is null. Who's in it is read when it's
+  asked, so the job is in the My work of everyone in it now, until one of them takes
+  or starts it (`work_order.assigned` again, with them as the lead). A group that's
+  gone, or that nobody is in any more, reads `left: true`. The id is never written
+  as it stands: it would tie every job the group has to one asset's history when an
+  operator erases that ("Erasing part of a workspace").
 - **`assignee` still works.** It's the lead's name, so what read one typed name
   before reads the same. A job with an `assignee` and no `people` (every one from
   before) has that typed name as its lead. Setting `assignee` on a job with people

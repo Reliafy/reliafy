@@ -21,6 +21,7 @@ from __future__ import annotations
 from typing import Iterable
 
 from backend.clock import utc_now
+from backend.maintenance.approvals.people import ADMIN_ROLES
 from backend.services.access import TEAM_PREFIX, is_team_owner
 
 RATES, LINE_RATES = "maintenance_rates", "maintenance_line_rates"
@@ -76,7 +77,7 @@ class People:
         with its own accounts an administrator is one of the team's owners.)"""
         if not self.is_team:
             return True
-        return (self.member(self.user.get("uid")) or {}).get("role") == "owner"
+        return (self.member(self.user.get("uid")) or {}).get("role") in ADMIN_ROLES
 
     # ---- usual hourly rates ----------------------------------------------------------------
 

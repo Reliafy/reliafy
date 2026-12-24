@@ -42,6 +42,12 @@ person who leads and up to nine others: pick somebody from the team, or type the
 name of a contractor. A name you type is never matched to somebody in the team.
 **Priority** is Urgent, High, Normal or Low. Both are optional.
 
+The one who leads can also be a **group** of your team's people, such as
+Fitters. It's then in the **My work** of everyone in the group, until one of them
+chooses **Take it** or starts it: from then on it's theirs. The groups are the
+ones your team has [for approvals](/guides/maintenance-approvals#make-a-group);
+you don't need any approval rules to use one.
+
 A task or a package can say who **usually** does it, and how urgent its jobs
 are, under **Who does it**. Each work order raised from it starts with them. A
 change there leaves the jobs already open as they are, unless you tick to change
@@ -50,7 +56,8 @@ jobs, so the package says who does it.
 
 If you work in a team, **My work** in the menu shows what's assigned to you:
 late first, then this week, then later, with the most urgent at the top of each.
-Press **Start** when you begin one. It's made for a phone.
+Press **Start** when you begin one. It's made for a phone. If changes are waiting
+for your approval, a line at the top takes you to them.
 
 When somebody leaves the team, Orders says what is still in their name and
 offers to give all of it to somebody else at once.
@@ -201,10 +208,10 @@ due, and a new work order is raised on the next run. If it won't be held, choose
 
 **Log labour**, under **Labour, parts and costs**, records the hours, who worked
 them and an hourly rate. In a team, **Who** offers its members. The team's owner
-can give each member a **usual hourly rate** on the [Team page](/team): it fills
-the rate in, and the owner can change it for those hours. Nobody else sees a
-usual rate, or what those hours cost: for everyone else the line says
-**Private**, and the total says how many lines it leaves out.
+or an administrator can give each member a **usual hourly rate** on the
+[Team page](/team): it fills the rate in, and they can change it for those
+hours. Nobody else sees a usual rate, or what those hours cost: for everyone
+else the line says **Private**, and the total says how many lines it leaves out.
 
 ## Parts taken from stock
 

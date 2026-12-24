@@ -6,6 +6,9 @@ id, or a typed name (a contractor); a typed name is never taken for a member's. 
 was one typed name before this, goes on saying the lead's name, so what reads it reads the same; one typed
 the old way still counts as who has the job.
 
+The lead can be one of the team's groups instead (approvals/setup_ops.py keeps those): anyone in it may do the
+job, and it's in the My work of each until one of them takes it, or starts it. Whoever does becomes the lead.
+
 A task and a top package may say who usually does them and how urgent they are. Each job raised takes both
 as they are then. A change to them reaches jobs already raised only when asked, and only those not started
 (job_lines.py ``_job_started``).
@@ -13,7 +16,8 @@ as they are then. A change to them reaches jobs already raised only when asked, 
 New events (older logs replay unchanged). Each names one record, also when several are changed at once: an
 operator erasing one asset's history (purge.py) couldn't take an event that names another asset's job too.
 
-- ``work_order.assigned {id, people: [{uid, name}], on}``: who has it now, the lead first; [] nobody.
+- ``work_order.assigned {id, people: [{uid, name, group?}], on}``: who has it now, the lead first; [] nobody.
+  ``group``: the lead is one of the team's groups (:data:`GROUP` and its id), and ``uid`` is None.
 - ``work_order.priority_set {id, priority, on}``: urgent, high, normal, low, or None.
 - ``task.usual_set`` / ``package.usual_set {id, people, priority, on}``: both, as they are now.
 - ``work_order.labour_by {id, work_order_id, hours, who, uid, rate, rate_private, on, note}``: hours worked by
@@ -37,15 +41,19 @@ from backend.maintenance.store import new_id
 PRIORITIES = ("urgent", "high", "normal", "low")
 _RANK = {p: n for n, p in enumerate(PRIORITIES)}
 #: What a list of jobs may be narrowed to besides a member's id: the reader's own, those nobody has, and
-#: "name:Acme Pumps", those of a typed name.
-ME, NOBODY, TYPED = "me", "nobody", "name:"
+#: "name:Acme Pumps", those of a typed name, or "group:<its id>", those of a group.
+ME, NOBODY, TYPED, IN_GROUP = "me", "nobody", "name:", "group:"
+#: A group on a job is written "group_<its id>". The id alone would tie together every job the group has: an
+#: operator erasing one asset's history (purge.py) takes whatever holds the id of something that goes.
+GROUP = "group_"
 USUAL = {"Task": "task", "WorkPackage": "package"}
 
 
 # ---- projectors -----------------------------------------------------------------------
 
 def _people_in(p: dict) -> list[dict]:
-    return [{"uid": x.get("uid"), "name": x["name"]} for x in p.get("people") or []]
+    return [{"uid": x.get("uid"), "name": x["name"], **({"group": x["group"]} if x.get("group") else {})}
+            for x in p.get("people") or []]
 
 
 def _assigned(s, org: str, p: dict) -> None:
@@ -77,10 +85,25 @@ PROJECTORS = {
 # ---- people and priorities as given -----------------------------------------------------
 
 def _same(a: dict, b: dict) -> bool:
-    """Whether two entries are one person: the same member, or the same typed name."""
-    if a.get("uid") or b.get("uid"):
-        return a.get("uid") == b.get("uid")
+    """Whether two entries are one person: the same member, the same group, or the same typed name."""
+    for key in ("uid", "group"):
+        if a.get(key) or b.get(key):
+            return a.get(key) == b.get(key)
     return a["name"].casefold() == b["name"].casefold()
+
+
+def group_id_of(x: dict) -> str | None:
+    """The id of the group an entry is; None for a person."""
+    return str(x["group"])[len(GROUP):] if x.get("group") else None
+
+
+def _entry(person: str, me: str | None) -> dict:
+    """Whoever a list is narrowed to, as an entry to compare: "me", "name:…", "group:…" or a member's id."""
+    if person.startswith(TYPED):
+        return {"uid": None, "name": person[len(TYPED):]}
+    if person.startswith(IN_GROUP):
+        return {"uid": None, "name": "", "group": GROUP + person[len(IN_GROUP):]}
+    return {"uid": me if person == ME else person, "name": ""}
 
 
 def people_on(w: dict) -> list[dict]:
@@ -88,11 +111,12 @@ def people_on(w: dict) -> list[dict]:
     return w.get("people") or ([{"uid": None, "name": w["assignee"]}] if w.get("assignee") else [])
 
 
-def _instead(people: list[dict], uid: str, to: dict | None) -> list[dict]:
-    """The same people with ``to`` where ``uid`` was, once each."""
+def _instead(people: list[dict], one: dict, to: dict | None) -> list[dict]:
+    """The same people with ``to`` where ``one`` was, once each. A group only ever leads, so where they were
+    helping somebody who still has it, a group doesn't take their place."""
     out: list[dict] = []
-    for x in people:
-        now = to if x.get("uid") == uid else x
+    for n, x in enumerate(people):
+        now = x if not _same(x, one) else None if to and to.get("group") and n else to
         if now and not any(_same(now, y) for y in out):
             out.append(now)
     return out
@@ -115,17 +139,21 @@ class AssignedOps:
     people: People | None = None
 
     def _people_given(self, given, already: Iterable[dict] = ()) -> list[dict]:
-        """People as asked for, the lead first: [{uid} for a member, or {name} (or the name itself) for somebody
-        outside the team]. ``already``: those on the record now, who may stay on it after leaving the team."""
+        """People as asked for, the lead first: [{uid} for a member, {name} (or the name itself) for somebody
+        outside the team, or {group_id} for one of the team's groups, as the lead]. ``already``: those on the
+        record now, who may stay on it after leaving the team."""
         if isinstance(given, (str, dict)):
             given = [given]
         out: list[dict] = []
         for x in _list(given, "people"):
             x = {"name": x} if isinstance(x, str) else x
             if not isinstance(x, dict):
-                raise Invalid("Each person is {uid} (a member of the team) or {name} (somebody outside it).")
-            uid = x.get("uid")
-            if uid not in (None, ""):
+                raise Invalid("Each person is {uid} (a member of the team) or {name} (somebody outside it); the lead can "
+                              "be {group_id}, a group.")
+            uid, group_id = x.get("uid"), x.get("group_id") or group_id_of(x)
+            if group_id:
+                person = self._group_given(group_id, already)
+            elif uid not in (None, ""):
                 if not isinstance(uid, str):
                     raise Invalid("A person's uid is text: a member's id.")
                 uid = self.actor if uid == ME else uid
@@ -141,14 +169,75 @@ class AssignedOps:
                 person = {"uid": None, "name": name}
             if not any(_same(person, y) for y in out):
                 out.append(person)
+        if any(x.get("group") for x in out[1:]):
+            raise Invalid("A group can only be the lead. Put it first, or name the people who help.")
         if len(out) > _limits.MAX_PEOPLE_PER_JOB:
             raise LimitReached(f"At most {_limits.MAX_PEOPLE_PER_JOB} people on one job, the lead included.")
         return out
 
+    # ---- groups of the team's people ------------------------------------------------------
+
+    def _groups(self) -> dict[str, dict]:
+        """The team's groups with somebody in them now, by how a job names one: {ref: {id, name, people: [uid]}}."""
+        if "work_groups" not in self._memo:  # forgotten at the next event, which may change one
+            here = self.people.member if self.people else (lambda uid: True)
+            found = {GROUP + g["id"]: {"id": g["id"], "name": g["name"], "people": [u for u in g["people"] if here(u)]}
+                     for g in self._approval_groups().values() if not g["removed"]}
+            self._memo["work_groups"] = {ref: g for ref, g in found.items() if g["people"]}
+        return self._memo["work_groups"]
+
+    def _group_given(self, group_id, already: Iterable[dict]) -> dict:
+        ref = f"{GROUP}{group_id}"
+        name = (self._groups().get(ref) or {}).get("name") or next(
+            (y["name"] for y in already if y.get("group") == ref), None)
+        if name is None:
+            raise Invalid("The team has no group like that with anybody in it. Pick another, or somebody by name.")
+        return {"uid": None, "name": name, "group": ref}
+
+    def _group_leads(self, people: list[dict]) -> dict | None:
+        """The group a job is given to, while nobody in it has taken it."""
+        return self._groups().get(people[0]["group"]) if people and people[0].get("group") else None
+
+    def take_work_order(self, work_order_id) -> dict:
+        """Take an open work order that's given to a group you're in, or to nobody: you lead it from now on, and
+        anyone helping stays. Refused once somebody else has it."""
+        self._need_work_management()
+        with self.s.exclusive():  # two people may press it at the same moment: the first has it
+            self._memo.clear()
+            w = self._open_jobs_named(work_order_id)[0]
+            had = people_on(w)
+            if had and had[0].get("uid") != self.actor:
+                group = self._group_leads(had)
+                if group is None or self.actor not in group["people"]:
+                    raise Invalid(f"#{w['number']} is for anyone in {had[0]['name']}, and you aren't one of them. "
+                                  "Assign it to yourself instead." if had[0].get("group") else
+                                  f"{self._people_view(had)[0]['name']} has #{w['number']} now. Assign it to yourself instead.")
+            self._take(w)
+        return self.work_order(w["id"])
+
+    def _take(self, w: dict) -> None:
+        me = self._people_given([{"uid": ME}])[0]
+        self._assign(w, [me, *(x for x in people_on(w)[1:] if not _same(x, me))])
+
+    def _started_by(self, w: dict) -> None:
+        """Somebody in the group a job is given to who starts it has taken it."""
+        group = self._group_leads(people_on(w))
+        if group and self.actor in group["people"]:
+            self._take(w)
+
+    # ---- how they're shown, and which jobs are meant ---------------------------------------
+
     def _people_view(self, people: list[dict]) -> list[dict]:
-        """People as a page shows them: the name each has now, who leads, and who isn't in the team any more."""
+        """People as a page shows them: the name each has now, who leads, and who isn't in the team any more. A
+        group has its group_id, and ``mine`` where the reader is in it; ``left``: it's gone, or nobody's in it."""
         out = []
         for n, x in enumerate(people):
+            if x.get("group"):
+                group = self._groups().get(x["group"])
+                out.append({"uid": None, "group_id": group_id_of(x), "name": group["name"] if group else x["name"],
+                            "lead": n == 0, "mine": bool(group and self.actor in group["people"]),
+                            **({} if group else {"left": True})})
+                continue
             now = self.people.named(x["uid"]) if self.people and x.get("uid") else None
             row = {"uid": x.get("uid"), "name": now or x["name"], "lead": n == 0}
             if x.get("uid") and self.people and now is None:
@@ -224,7 +313,7 @@ class AssignedOps:
         name = _text(assignee, "assignee")[:120]
         if name == had[0]["name"]:
             return had
-        return [{"name": name}, *({"uid": x["uid"], "name": x["name"]} for x in had[1:])] if name else []
+        return [{"name": name}, *had[1:]] if name else []
 
     def with_who(self, change, people=None, priority=None, work_order_id=None) -> dict:
         """Raise or change a work order (``change``), and give it these people and this priority in the same step:
@@ -324,23 +413,25 @@ class AssignedOps:
     # ---- lists ----------------------------------------------------------------------------
 
     def _narrowed(self, jobs: list[dict], person=None, priority=None) -> list[dict]:
-        """The jobs of one person (a member's id, "me", "nobody" or "name:<as typed>") and of one priority
-        ("none": those with none set)."""
+        """The jobs of one person (a member's id, "nobody", "name:<as typed>", "group:<its id>", or "me": the
+        reader's own, with those of the groups they're in) and of one priority ("none": those with none set)."""
         if person:
             person = str(person)
             if person == NOBODY:
                 jobs = [w for w in jobs if not people_on(w)]
             else:
-                one = {"uid": None, "name": person[len(TYPED):]} if person.startswith(TYPED) else \
-                    {"uid": self.actor if person == ME else person, "name": ""}
-                jobs = [w for w in jobs if any(_same(x, one) for x in people_on(w))]
+                wanted = [_entry(person, self.actor)]
+                if person == ME:
+                    wanted += [{"uid": None, "name": "", "group": ref} for ref, g in self._groups().items()
+                               if self.actor in g["people"]]
+                jobs = [w for w in jobs if any(_same(x, one) for x in people_on(w) for one in wanted)]
         if priority:
-            wanted = priority_of(priority)
-            jobs = [w for w in jobs if w.get("priority") == wanted]
+            urgency = priority_of(priority)
+            jobs = [w for w in jobs if w.get("priority") == urgency]
         return jobs
 
     def my_work(self) -> dict:
-        """The open jobs the reader is on, as {today, week_ends, late, this_week, later}: late, its due date has
+        """The open jobs the reader is on, and those for a group they're in, as {today, week_ends, late, this_week, later}: late, its due date has
         passed; this week, due or planned for a day up to Sunday; later, the rest. In each the most urgent come
         first, then by due date."""
         today = self.today()
@@ -369,46 +460,52 @@ class AssignedOps:
 
     def people_who_left(self) -> list[dict]:
         """Everyone still on an open job, or down as who usually does a task or a package, who isn't in the team
-        any more: [{uid, name, work_orders, tasks, packages}], the last three how many of each."""
+        any more: [{uid, name, work_orders, tasks, packages}], the last three how many of each. A group that's
+        gone, or that nobody is in now, is one too: its uid here is "group:<its id>", and ``group`` is true."""
         found: dict[str, dict] = {}
         for count, _, people in self._held() if self.people else ():
             for x in people:
-                if x.get("uid") and self.people.member(x["uid"]) is None:
-                    row = found.setdefault(x["uid"], {"uid": x["uid"], "name": x["name"], "work_orders": 0, "tasks": 0,
-                                                      "packages": 0})
+                if self.people.member(x["uid"]) is None if x.get("uid") else x.get("group") and x["group"] not in self._groups():
+                    who = x["uid"] or IN_GROUP + str(group_id_of(x))
+                    row = found.setdefault(who, {"uid": who, "name": x["name"], "group": bool(x.get("group")),
+                                                 "work_orders": 0, "tasks": 0, "packages": 0})
                     row[count] += 1
         return sorted(found.values(), key=lambda r: (r["name"].casefold(), r["uid"]))
 
     def hand_over(self, uid, to=None) -> dict:
-        """Give everything one member has to somebody else in one go: their open jobs, and the tasks and packages
-        they usually do. ``to``: {uid} or {name}; None takes them off, so a job they alone had is nobody's.
-        Returns {work_orders, tasks, packages}: how many of each."""
+        """Give everything one member (or "group:<its id>") has to somebody else in one go: their open jobs, and
+        the tasks and packages they usually do. ``to``: {uid}, {name} or {group_id}; None takes them off, so a job
+        they alone had is nobody's. Returns {work_orders, tasks, packages}: how many of each."""
         self._need_work_management()
-        held = [x for x in self._held() if any(y.get("uid") == uid for y in x[2])] if uid else []
+        theirs = _entry(str(uid or ""), self.actor)
+        held = [x for x in self._held() if any(_same(y, theirs) for y in x[2])] if uid else []
         if not held:
             raise Invalid("They have no open jobs here, and nothing they usually do.")
         person = self._people_given([to])[0] if to else None
-        if person and person["uid"] == uid:
+        if person and _same(person, theirs):
             raise Invalid("Those are theirs already: pick somebody else.")
         counts = {"work_orders": 0, "tasks": 0, "packages": 0}
         for count, node, people in held:
-            now = _instead(people, uid, person)
+            now = _instead(people, theirs, person)
             counts[count] += self._assign(node, now) if count == "work_orders" else \
                 self._set_usual(node, now, node.get("priority"))
         return counts
 
     def team(self) -> dict:
         """The people to pick from: {team (whether this is a team's workspace; else it's one person's), members:
-        [{uid, name, me, has_rate, rate?}], left (:meth:`people_who_left`), can_set_rates}. ``rate`` is there only
-        for whoever runs the workspace."""
+        [{uid, name, me, has_rate, rate?}], groups: [{id, name, people: [their names]}], left
+        (:meth:`people_who_left`), can_set_rates}. ``rate`` is there only for whoever runs the workspace."""
         people, today = self.people, self.today()
         if people is None:
-            return {"team": False, "members": [], "left": [], "can_set_rates": False}
+            return {"team": False, "members": [], "groups": [], "left": [], "can_set_rates": False}
         priced, rates = people.with_a_rate(today), people.rates(today)
         members = [{"uid": x["uid"], "name": people.named(x["uid"]) or "", "me": x["uid"] == self.actor,
                     "has_rate": x["uid"] in priced, **({"rate": rates.get(x["uid"])} if people.runs else {})}
                    for x in people.members()]
+        groups = [{"id": g["id"], "name": g["name"], "people": [people.named(u) for u in g["people"]]}
+                  for g in self._groups().values()]
         return {"team": people.is_team, "members": sorted(members, key=lambda x: x["name"].casefold()),
+                "groups": sorted(groups, key=lambda g: g["name"].casefold()),
                 "left": self.people_who_left() if work_management_on(self) else [], "can_set_rates": people.runs}
 
     # ---- hours, and what they cost ----------------------------------------------------------

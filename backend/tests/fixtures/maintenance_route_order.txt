@@ -239,6 +239,7 @@ GET /api/maintenance/my-work
 GET /api/maintenance/usual/{target_id}
 PUT /api/maintenance/usual/{target_id}
 POST /api/maintenance/work-orders/assign
+POST /api/maintenance/work-orders/{work_order_id}/take
 POST /api/maintenance/work-orders/priority
 POST /api/maintenance/work-orders/planned
 GET /api/maintenance/parts

@@ -25,7 +25,7 @@ export default function LabourFields({ value, onChange, members }) {
       </Field>
       <PersonField label="Who" value={who} onChange={pick} members={members} emptyLabel="Not said" optional exact typedHelp={null} />
       {hidden ? (
-        <Field label="Hourly rate"><p className="m-0">{who.name}&apos;s usual rate, which only the team&apos;s owner sees.</p></Field>
+        <Field label="Hourly rate"><p className="m-0">{who.name}&apos;s usual rate, which only the team&apos;s owner or an administrator sees.</p></Field>
       ) : (
         <Field label="Hourly rate" optional help={usual != null ? `${who.name}'s usual rate. Change it for these hours only.` : null}>
           <QuantityInput label="Hourly rate" min="0" value={value.rate ?? ""} suffix={`${workspaceCurrency()} an hour`} onChange={(rate) => onChange({ ...value, rate })} />

@@ -17,7 +17,9 @@ Person = dict[str, Any]
 def maintenance_people(
         action: _choice(PEOPLE), ctx: Context, work_order_ids: list[str] | None = None,
         people: Annotated[list[Person] | None, Field(description=(
-            "[{uid}] (a member: people_data.team; 'me') or [{name}] (somebody outside the team), the lead first."))] = None,
+            "[{uid}] (a member: people_data.team; 'me') or [{name}] (somebody outside the team), the lead first; the lead "
+            "can be {group_id}, a group."))] = None,
+        work_order_id: str | None = None,
         priority: Literal["urgent", "high", "normal", "low", ""] | None = None, planned_for: DateText = None,
         target_id: Annotated[str | None, Field(description="A task's id or a work package's.")] = None,
         open_jobs: Annotated[bool | None, Field(description=(
@@ -30,6 +32,8 @@ def maintenance_people(
     m = m_for(ctx)
     if action == "assign":
         return run(m.assign_work_orders, work_order_ids, people)
+    if action == "take":
+        return run(m.take_work_order, work_order_id)
     if action == "set_priority":
         return run(m.prioritise_work_orders, work_order_ids, priority)
     if action == "plan":

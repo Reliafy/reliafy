@@ -26,6 +26,9 @@ can only view it can still be asked to approve.
 
 A rule can also ask people by name, without a group.
 
+A group can be given work too: see
+[Who does it, and how urgent it is](/guides/maintenance-work-orders#who-does-it-and-how-urgent-it-is).
+
 ## Add a rule
 
 Choose **Add a rule**. A rule has four parts:

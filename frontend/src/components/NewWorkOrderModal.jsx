@@ -17,7 +17,7 @@ export default function NewWorkOrderModal({ positionId = null, positions = null,
   const [title, setTitle] = useState("");
   const [type, setType] = useState("corrective");
   const [due, setDue] = useState("");
-  const { members } = usePeople();
+  const team = usePeople();
   const [people, setPeople] = useState([]);
   const [priority, setPriority] = useState("");
   return (
@@ -45,7 +45,7 @@ export default function NewWorkOrderModal({ positionId = null, positions = null,
       </Field>
       <Field label="Due (optional)"><DateInput value={due} onChange={(e) => setDue(e.target.value)} /></Field>
       <PriorityField value={priority} onChange={setPriority} />
-      <PeopleField value={people} onChange={setPeople} members={members} />
+      <PeopleField value={people} onChange={setPeople} team={team} />
     </FormModal>
   );
 }

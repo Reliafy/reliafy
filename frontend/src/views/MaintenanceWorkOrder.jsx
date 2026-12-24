@@ -4,7 +4,7 @@ import LoadFailed from "../components/LoadFailed.jsx";
 import {
   addPartUsed, addWorkCost, cancelWorkOrder, checkWorkItem, closeWorkOrder, getVisit, getWorkOrder, listMaintenanceLocations,
   listMaintenanceParts, logLabour, raiseFollowUp, removeWorkEntry,
-  setWorkStatus, skipVisit, updateWorkOrder,
+  setWorkStatus, skipVisit, takeWorkOrder, updateWorkOrder,
 } from "../api.js";
 import PageHeader from "../components/ui/PageHeader.jsx";
 import { Field, NotesCard, fmtDate } from "../components/MaintenanceParts.jsx";
@@ -30,7 +30,7 @@ import { tooLong } from "../maintenanceText.js";
 import { PageTitle } from "../components/usePageTitle.js";
 import { ORDERS_LABEL, ORDERS_PATH } from "../navigation.js";
 import { cancelNote, isOpenOrder, workOrderPath } from "../maintenanceOrders.js";
-import { labourToSend, peopleToSend, privateRatesText, samePeople } from "../maintenancePeople.js";
+import { groupToTakeFrom, labourToSend, peopleToSend, privateRatesText, samePeople } from "../maintenancePeople.js";
 import { reportLink } from "../failureReports.js";
 import { DateInput } from "../components/ui/DateTimeInput.jsx";
 import { Cluster } from "../components/ui/Layout.jsx";
@@ -73,6 +73,16 @@ export default function MaintenanceWorkOrder() {
   // Boxes for the work order as (re)loaded: a setting starts at its value, and a box being typed in keeps
   // what was typed (a functional update, so it can't race a keystroke after a Record or a checklist tick).
   useEffect(() => { if (wo) setValues((prev) => mergeValues(readingRows(wo), prev)); }, [wo]);
+
+  const take = async () => {
+    setError(null);
+    try {
+      setWo(await takeWorkOrder(id));
+    } catch (e) { // somebody else may have just taken it: show who
+      setError(e.message);
+      refresh();
+    }
+  };
 
   if (error && !wo) return <div className="app"><LoadFailed header onRetry={() => { setError(null); refresh(); }} error={error} notFound="Work order not found." to={ORDERS_PATH} label="Back to Orders" /></div>;
   if (!wo) return <div className="app"><Loading card /></div>;
@@ -145,6 +155,7 @@ export default function MaintenanceWorkOrder() {
             </label>
             <span className="text-muted"><AssignedTo people={wo.people} />
               {wo.planned_for ? ` · planned for ${fmtDate(wo.planned_for)}` : ""}</span>
+            {!viewOnly && groupToTakeFrom(wo) && <Button variant="secondary" size="sm" onClick={take}>Take it</Button>}
             <Button disabled={!!viewOnly} variant="link" size="sm" className="quiet" onClick={() => setModal("edit")}>Change</Button>
           </div>
         </Panel.Section>
@@ -306,7 +317,7 @@ export function CancelWorkOrder({ wo, onClose, onDone }) {
 export function EditWorkOrder({ wo, onClose, onDone, onMoved = null }) {
   const [title, setTitle] = useState(wo.title);
   const [due, setDue] = useState(wo.due || "");
-  const { members } = usePeople();
+  const team = usePeople();
   const [people, setPeople] = useState(wo.people || []);
   const [priority, setPriority] = useState(wo.priority || "");
   const [planned, setPlanned] = useState(wo.planned_for || "");
@@ -325,7 +336,7 @@ export function EditWorkOrder({ wo, onClose, onDone, onMoved = null }) {
       <Field label="Title" text={title} hint="put the detail in the notes"><TextInput value={title} onChange={(e) => setTitle(e.target.value)} /></Field>
       <Field label="Who may do it: trade, licence or competency"><TextInput value={trade} placeholder="e.g. Licensed electrician"
              onChange={(e) => setTrade(e.target.value)} /></Field>
-      <PeopleField value={people} onChange={setPeople} members={members} />
+      <PeopleField value={people} onChange={setPeople} team={team} />
       <PriorityField value={priority} onChange={setPriority} />
       <Field label="Planned for"><DateInput value={planned} onChange={(e) => setPlanned(e.target.value)} /></Field>
       {visit ? (

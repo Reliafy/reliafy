@@ -49,7 +49,7 @@ export default function UsualWork({ targetId, stamp = "", disabled = false, wrap
 }
 
 function UsualModal({ usual, onClose, onDone }) {
-  const { members } = usePeople();
+  const team = usePeople();
   const [people, setPeople] = useState(usual.people);
   const [priority, setPriority] = useState(usual.priority || "");
   const [openToo, setOpenToo] = useState(false);
@@ -62,7 +62,7 @@ function UsualModal({ usual, onClose, onDone }) {
                  const next = await setUsual(usual.id, { people: peopleToSend(people), priority, open_jobs: openToo });
                  onDone(next, next.changed ? `Saved, and ${openJobsText(next.changed)} changed.` : "Saved.");
                }}>
-      <PeopleField label="Usually done by" value={people} onChange={setPeople} members={members} />
+      <PeopleField label="Usually done by" value={people} onChange={setPeople} team={team} />
       <PriorityField label="Priority of its jobs" value={priority} onChange={setPriority} />
       {waiting.length > 0 && (
         <Checkbox checked={openToo} onChange={(e) => setOpenToo(e.target.checked)}

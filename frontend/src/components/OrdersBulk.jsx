@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { assignWorkOrders, handOver, planWorkOrders, prioritiseWorkOrders } from "../api.js";
-import { MAX_TICKED, PRIORITIES, assignedText, handedText, leftText, peopleToSend, plannedOnText, priorityText } from "../maintenancePeople.js";
+import { MAX_TICKED, PRIORITIES, assignedText, handedText, leftText, peopleToSend, personName, plannedOnText, priorityText } from "../maintenancePeople.js";
 import { Field, fmtDate } from "./MaintenanceParts.jsx";
 import { PeopleField } from "./PeopleParts.jsx";
 import PickBar from "./PickBar.jsx";
@@ -14,7 +14,7 @@ const orders = (n) => `${n} work order${n === 1 ? "" : "s"}`;
 
 // Orders: what can be done with the ticked work orders at once: who does them, how urgent they are, the day
 // they're planned for. onDone(said): the list is read again and nothing is ticked.
-export default function OrdersPickBar({ rows, members, onClear, onDone }) {
+export default function OrdersPickBar({ rows, team, onClear, onDone }) {
   const [doing, setDoing] = useState(null); // "assign" | "priority" | "planned"
   const n = rows.length;
   const over = n > MAX_TICKED;
@@ -27,7 +27,7 @@ export default function OrdersPickBar({ rows, members, onClear, onDone }) {
         <Button variant="secondary" size="sm" disabled={over} onClick={() => setDoing("priority")}>Priority…</Button>
         <Button variant="secondary" size="sm" disabled={over} onClick={() => setDoing("planned")}>Planned date…</Button>
       </PickBar>
-      {doing === "assign" && <AssignModal {...props} members={members} />}
+      {doing === "assign" && <AssignModal {...props} team={team} />}
       {doing === "priority" && <PriorityModal {...props} />}
       {doing === "planned" && <PlannedModal {...props} />}
     </>
@@ -35,10 +35,10 @@ export default function OrdersPickBar({ rows, members, onClear, onDone }) {
 }
 
 // Taking something off is ticked on purpose, never what an empty form does.
-function AssignModal({ ids, members, onClose, onDone }) {
+function AssignModal({ ids, team, onClose, onDone }) {
   const [people, setPeople] = useState([]);
   const [nobody, setNobody] = useState(false);
-  const chosen = nobody ? [] : people.filter((p) => p.uid || p.name?.trim());
+  const chosen = nobody ? [] : people.filter((p) => p.uid || p.group_id || p.name?.trim());
   return (
     <FormModal title={`Assign ${orders(ids.length)}`} submitLabel={nobody ? "Take everybody off" : "Assign"} onClose={onClose}
                canSubmit={nobody || chosen.length > 0} missing="Choose who does them."
@@ -47,7 +47,7 @@ function AssignModal({ ids, members, onClose, onDone }) {
                  await assignWorkOrders(ids, peopleToSend(chosen));
                  onDone(assignedText(ids.length, chosen));
                }}>
-      {!nobody && <PeopleField value={people} onChange={setPeople} members={members} emptyLabel="Choose somebody…" optional={false} />}
+      {!nobody && <PeopleField value={people} onChange={setPeople} team={team} emptyLabel="Choose somebody…" optional={false} />}
       <Checkbox checked={nobody} onChange={(e) => setNobody(e.target.checked)} label="Assign them to nobody" />
     </FormModal>
   );
@@ -92,10 +92,11 @@ function PlannedModal({ ids, onClose, onDone }) {
   );
 }
 
-// Somebody who has left the team and still has work here: said once, with everything of theirs given to
-// somebody else in one go. onDone(said).
-export function WhoLeft({ left = [], members, viewOnly, onDone }) {
+// Somebody who has left the team and still has work here, or a group with nobody in it now: said once, with
+// everything of theirs given to somebody else in one go. onDone(said).
+export function WhoLeft({ team, viewOnly, onDone }) {
   const [giving, setGiving] = useState(null);
+  const left = team.left || [];
   if (!left.length) return null;
   return (
     <>
@@ -103,28 +104,28 @@ export function WhoLeft({ left = [], members, viewOnly, onDone }) {
         {left.map((p) => (
           <p key={p.uid} className="m-0">
             {leftText(p)}{" "}
-            {!viewOnly && <Button variant="link" onClick={() => setGiving(p)}>Give {p.name ? `${p.name}'s` : "their"} work to somebody else…</Button>}
+            {!viewOnly && <Button variant="link" onClick={() => setGiving(p)}>{p.group ? "Give it to somebody else…" : `Give ${p.name ? `${p.name}'s` : "their"} work to somebody else…`}</Button>}
           </p>
         ))}
       </Callout>
       {giving && (
-        <HandOver from={giving} members={members} onClose={() => setGiving(null)} onDone={(said) => { setGiving(null); onDone(said); }} />
+        <HandOver from={giving} team={team} onClose={() => setGiving(null)} onDone={(said) => { setGiving(null); onDone(said); }} />
       )}
     </>
   );
 }
 
-function HandOver({ from, members, onClose, onDone }) {
+function HandOver({ from, team, onClose, onDone }) {
   const [to, setTo] = useState([]);
   const [nobody, setNobody] = useState(false);
   const person = nobody ? null : peopleToSend(to)[0] || null;
   return (
-    <FormModal title={`Give ${from.name}'s work to somebody else`} submitLabel={nobody ? "Leave it with nobody" : "Give it to them"} onClose={onClose}
+    <FormModal title={from.group ? `Give the work of ${from.name} to somebody else` : `Give ${from.name}'s work to somebody else`} submitLabel={nobody ? "Leave it with nobody" : "Give it to them"} onClose={onClose}
                canSubmit={nobody || !!person} missing="Choose who takes it on."
                note="Closed work orders keep the name they were done under."
-               onSubmit={async () => onDone(handedText(await handOver(from.uid, person), person ? to[0].name.trim() : ""))}>
+               onSubmit={async () => onDone(handedText(await handOver(from.uid, person), person ? personName(to[0]).trim() : ""))}>
       <p>{leftText(from)}</p>
-      {!nobody && <PeopleField label="Give it to" value={to} onChange={setTo} members={members} emptyLabel="Choose somebody…" optional={false} one />}
+      {!nobody && <PeopleField label="Give it to" value={to} onChange={setTo} team={team} emptyLabel="Choose somebody…" optional={false} one />}
       <Checkbox checked={nobody} onChange={(e) => setNobody(e.target.checked)} label="Leave it with nobody for now" />
     </FormModal>
   );

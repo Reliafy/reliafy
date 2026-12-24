@@ -80,6 +80,43 @@ def test_a_team_gives_out_its_work(on):
     assert member("GET", "people")["left"] == []
 
 
+def test_a_teams_group_has_a_job_until_one_of_them_takes_it(on):
+    owner, member, viewer = _asks(on, OWNER), _asks(on, MEMBER_PRO), _asks(on, MEMBER_FREE)
+    pump = owner("POST", "positions", {"name": "Feed pump"})["id"]
+    group = owner("POST", "approvals/groups", {"name": "Fitters", "people": [MEMBER_PRO, MEMBER_FREE]})["id"]
+    job = owner("POST", "work-orders", {"position_id": pump, "title": "Replace the seal", "people": [{"group_id": group}]})
+    assert [(x["name"], x["mine"]) for x in job["people"]] == [("Fitters", False)]
+    assert member("GET", "people")["groups"][0]["id"] == group
+    for ask in (member, viewer):
+        [row] = ask("GET", "my-work")["later"]
+        assert row["people"][0]["mine"] is True
+    assert viewer("POST", f"work-orders/{job['id']}/take", ok=False).status_code == 402  # may look, and not take
+    assert owner("POST", f"work-orders/{job['id']}/take", ok=False).status_code == 422
+    assert member("POST", f"work-orders/{job['id']}/take")["people"][0]["uid"] == MEMBER_PRO
+    assert viewer("GET", "my-work")["later"] == []
+    assert owner("GET", f"work-orders?status=open&person=group:{group}")["total"] == 0
+    assert member("POST", "work-orders/none/take", ok=False).status_code == 404
+
+
+def test_who_does_it_is_never_held_for_approval(on):
+    owner, member = _asks(on, OWNER), _asks(on, MEMBER_PRO)
+    pump = owner("POST", "positions", {"name": "Feed pump"})["id"]
+    task = owner("POST", f"positions/{pump}/tasks", {"name": "Check the seal", "interval": 1, "unit": "months"})
+    task = task.get("id") or task["tasks"][0]["id"]
+    job = owner("POST", "work-orders", {"position_id": pump, "title": "Replace the seal"})["id"]
+    owner("POST", "approvals/rules", {"rule": {"what": ["plan_change", "close_job"],
+                                               "steps": [{"people": [OWNER, MEMBER_FREE], "need": "any"}]}})
+    held = member("PATCH", f"tasks/{task}", {"interval": 2}, ok=False)
+    assert held.status_code == 409 and held.json()["needs_approval"]
+    member("PUT", f"usual/{task}", {"people": [{"uid": MEMBER_PRO}], "priority": "high"})
+    member("POST", "work-orders/assign", {"work_order_ids": [job], "people": [{"uid": MEMBER_PRO}]})
+    member("POST", "work-orders/priority", {"work_order_ids": [job], "priority": "urgent"})
+    member("POST", "work-orders/planned", {"work_order_ids": [job], "planned_for": "2030-02-01"})
+    member("POST", "people/hand-over", {"uid": MEMBER_PRO, "to": {"uid": OWNER}})
+    owner("PUT", f"people/{MEMBER_PRO}/rate", {"rate": RATE})
+    assert owner("GET", "my-work")["later"][0]["id"] == job
+
+
 @pytest.mark.parametrize("body,path", [
     ({"work_order_ids": "x", "people": 3}, "work-orders/assign"), ({"work_order_ids": [{}]}, "work-orders/assign"),
     ({"work_order_ids": 7}, "work-orders/priority"), ({}, "work-orders/planned"),

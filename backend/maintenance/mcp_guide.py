@@ -656,7 +656,8 @@ nobody), people.set_priority (urgent, high, normal, low) and people.plan (planne
 name is never a member of the team: take uids from people_data.team ('me' is the user). people_data.my_work is the \
 user's own: late, this week, later; people_data.work_orders filters by person and priority. people.set_usual says who \
 usually does a task or a package and how urgent it is, which each job raised from it takes; open_jobs true changes the \
-open jobs not started too: ask first. people.hand_over gives somebody's jobs to another when they leave. None of these \
+open jobs not started too: ask first. people.hand_over gives somebody's jobs to another when they leave. The lead can be \
+{group_id}, one of the team's groups (people_data.team): anyone in it may take the job (people.take). None of these \
 are in the tool's action list.
 - What it took: labour (hours, who, rate; or uid for a member, priced at their usual rate: people.set_rate), part_used (pick part_id from maintenance get.work_order's \
 suggested_parts; from_location_id issues it from stock there), cost (a contractor, hire, call-out).
