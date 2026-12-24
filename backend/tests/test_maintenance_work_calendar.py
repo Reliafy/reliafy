@@ -76,7 +76,7 @@ def test_each_day_has_its_visits_and_its_jobs(m):
                               "2027-02-10": ["Look over", "Pressure test"], "2027-02-20": ["Walk the fence"],
                               "2027-02-24": ["Look over"]}
     visit = _find(read, "Quarterly visit")
-    assert visit == {"kind": "visit", "id": p["visit"], "name": "Quarterly visit", "on": "2027-02-01", "package": True,
+    assert visit == {"kind": "visit", "id": p["visit"], "name": "Quarterly visit", "on": "2027-02-01", "due": "2027-02-01", "package": True,
                      "tasks": 2, "late": False, "trade": "", "hours": 4.5, "movable": True,
                      "subject": {"kind": "position", "id": p["pump"], "name": "Feed pump A", "within": ""}}
     looks = [e for d in read["days"] for e in d["entries"] if e["name"] == "Look over"]
@@ -129,6 +129,15 @@ def test_work_whose_day_has_gone_is_listed_on_its_own(m, clock):
     read = m.calendar()
     quarterly = _find(read, "Quarterly visit")
     assert quarterly["on"] == "2027-02-01" and quarterly["late"] is False and quarterly["movable"]
+
+
+def test_a_visit_to_come_with_a_late_task_in_it_says_when_that_was_due(m):
+    p = _plant(m)
+    m.add_package_task(p["visit"], m.create_task(p["pump"], "Sample the oil", 3, unit="months", last_done="2026-09-01")["id"])
+    quarterly = _find(m.calendar("2027-01-01", "2027-02-28"), "Quarterly visit")
+    assert (quarterly["on"], quarterly["due"], quarterly["late"]) == ("2027-02-01", "2026-12-01", True)
+    look = _find(m.calendar("2027-01-01", "2027-02-28"), "Look over")
+    assert (look["on"], look["due"], look["late"]) == ("2027-01-13", "2027-01-13", False)
 
 
 def test_it_can_be_narrowed_to_an_asset_a_place_or_a_trade(m):

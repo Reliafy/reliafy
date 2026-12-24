@@ -88,9 +88,10 @@ class _Visit:
         return self.package["name"] if self.package else self.tasks[0]["name"]
 
     @property
-    def late(self) -> bool:
-        """Whether it's late by its own rule: only the next visit can be."""
-        return any(t["overdue"] and t["days"][0] == self.on for t in self.tasks)
+    def late_since(self) -> str | None:
+        """The day the first of its late tasks was due, or None: only the next visit can hold one. A package's may
+        be still to come and do a task that's late already."""
+        return min((t["next"] or self.on for t in self.tasks if t["overdue"] and t["days"][0] == self.on), default=None)
 
     @property
     def trades(self) -> set[str]:
@@ -190,8 +191,8 @@ class CalendarOps:
         coming = v.package["next"] if v.package else first["next"]
         hours = _hours(v.tasks)
         trades = {trade_key(t["trade"]): t["trade"] for t in v.tasks if t["trade"]}
-        return {"kind": "visit", "id": v.target, "name": v.name, "on": v.on,
-                "package": bool(v.package), "tasks": len(v.tasks), "late": v.late,
+        return {"kind": "visit", "id": v.target, "name": v.name, "on": v.on, "due": v.late_since or v.on,
+                "package": bool(v.package), "tasks": len(v.tasks), "late": v.late_since is not None,
                 "trade": next(iter(trades.values())) if len(trades) == 1 else "",
                 "subject": self._calendar_subject(subject),
                 "hours": round(sum(hours.values()), 2) if hours else None,
@@ -233,7 +234,7 @@ class CalendarOps:
         if year:
             for v in [*self._calendar_visits(year, wanted, "", _before(today)),
                       *self._calendar_visits(year, wanted, max(first, today), last)]:
-                put(v.on, v.late, 1, (v.name.lower(), v.target), lambda v=v: self._visit_card(v))
+                put(v.on, v.late_since is not None, 1, (v.name.lower(), v.target), lambda v=v: self._visit_card(v))
 
         def listed(key: str | None) -> dict:
             rows = sorted(by_day.get(key, []), key=lambda r: r[0])
