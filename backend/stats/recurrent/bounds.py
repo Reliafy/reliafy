@@ -197,13 +197,17 @@ def rate_bounds(model_id: str, model, t_end: float) -> dict:
     # gets (ANA-RCE-04; on SurPyval 0.26 also for the right covariance, duane_needs_twin).
     twin = crow_bounds_twin(model) if model_id == "duane" else None
     own, model = model, twin or model  # the point estimate stays the model's own
-    methods = ("crow", "wald") if model_id == "crow_amsaa" or twin is not None else ("wald",)
-    for method in methods:
+    # The app's name for a method, and SurPyval's: Crow's exact bounds are "exact" there (0.33 on).
+    # The app keeps "crow", which saved results and the API already carry.
+    methods = {"wald": "wald"}
+    if model_id == "crow_amsaa" or twin is not None:
+        methods = {"crow": "exact", "wald": "wald"}
+    for method, theirs in methods.items():
         try:
             with ignore_warnings(), np.errstate(all="ignore"):
-                mtbf_ci = np.asarray(model.mtbf_cb(t, alpha_ci=1 - CI_LEVEL, method=method), dtype=float).ravel()
-                rocof_ci = np.asarray(model.iif_cb(t, alpha_ci=1 - CI_LEVEL, method=method), dtype=float).ravel()
-                lower = _first(model.mtbf_cb(t, alpha_ci=1 - DEMONSTRATED_LEVEL, bound="lower", method=method))
+                mtbf_ci = np.asarray(model.mtbf_cb(t, alpha_ci=1 - CI_LEVEL, method=theirs), dtype=float).ravel()
+                rocof_ci = np.asarray(model.iif_cb(t, alpha_ci=1 - CI_LEVEL, method=theirs), dtype=float).ravel()
+                lower = _first(model.mtbf_cb(t, alpha_ci=1 - DEMONSTRATED_LEVEL, bound="lower", method=theirs))
         except Exception:  # noqa: BLE001 - Crow's bounds don't apply here (or no likelihood): next method
             left_out("recurrent.rate_bounds")
             continue

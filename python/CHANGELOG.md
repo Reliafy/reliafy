@@ -92,6 +92,12 @@ Needs a server on the same release.
   - a gamma or Wiener wear process's 90% band keeps its digits where the chance of having reached the limit is
     tiny (SurPyval 0.32), so the app no longer replaces it with the curve there; it moves by under 1e-6 and the
     B-lives are unchanged.
+- **SurPyval 0.34** (server change): the app runs SurPyval 0.34 with RePyability 0.21, and Download as Python
+  scripts ask for `surpyval>=0.34`. Intentional number changes:
+  - with interval- or left-censored rows, the Turnbull estimate no longer has the bands that cover the whole curve at once
+    (Nair, Hall-Wellner), which don't hold for it. The bounds at each time stay;
+  - a Cox or proportional-odds model's hazard and density are 0 after the last failure in the data, where they used
+    to hold the last step's value.
 - **Next failure under Jelinski-Moranda** (server change): `analyse next_failure` (and the REST route) on a
   Jelinski-Moranda model answered with an error; it now gives the closed form from the faults left: exponential at
   the rate now, with 90% one-sided bounds from the fit's likelihood-ratio bounds. After the last fault (none left)
