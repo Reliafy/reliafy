@@ -12,15 +12,17 @@ import { plainLoadError } from "../components/loadFailed.js";
 import { useAskText, useConfirm } from "../components/ConfirmProvider.jsx";
 import { changedText, renamePrompt } from "../confirm.js";
 import { PYTHON_EXPORT_TIP, deleteRbd, downloadRbdPython } from "../api.js";
+import DeleteMenuItem from "../components/DeleteMenuItem.jsx";
 import DownloadPythonItem from "../components/model/DownloadPythonItem.jsx";
 import { RBD_EVALUATE_AT_EVENT, RBD_PICTURE_EVENT } from "../rbdBuilderOps.js";
-import { rbdDeleteConfirm, rbdDeleteLabel } from "../rbdDelete.js";
+import { rbdDeleteConfirm, rbdItem } from "../rbdDelete.js";
 import { lastEditedText } from "../rbdSaveState.js";
 
 import { useWorkspace } from "../WorkspaceProvider.jsx";
 import Card from "../components/ui/Card.jsx";
 import Callout from "../components/ui/Callout.jsx";
 import { NewCapNotice } from "../components/StorageCap.jsx";
+import { useViewOnly } from "../components/ViewOnlyNote.jsx";
 // Design › Systems › an RBD (/systems/b/:id, /systems/b for a new one): the page around the RBD
 // editor. The editor itself (components/RbdEditor.jsx) is the one the Explorer's table area shows
 // for a position's RBD, so a change to the builder is a change to both. This page adds what only
@@ -101,6 +103,7 @@ export default function RbdBuilder() {
   }, []);
   // Share pressed on a diagram not saved yet: it's saved first, then the Share box opens by itself.
   const { workspace } = useWorkspace();
+  const viewOnly = useViewOnly();
   const [shareOnSave, setShareOnSave] = useState(false);
   const [tab, setTab] = useState("builder");
   const [loadError, setLoadError] = useState(null); // { id, missing, message }
@@ -163,8 +166,12 @@ export default function RbdBuilder() {
             <DownloadPythonItem download={() => downloadRbdPython(meta.id, evaluateAt.current)} onError={setRenameError} title={PYTHON_EXPORT_TIP} />
             <button type="button" className="ovm-item"
                     onClick={() => window.dispatchEvent(new CustomEvent(RBD_PICTURE_EVENT, { detail: "png" }))}>Download picture (PNG)</button>
-            {meta.saveAsNew && <button type="button" className="ovm-item" onClick={meta.saveAsNew}>Save as new…</button>}
-            <button type="button" className="ovm-item danger" onClick={onDelete} disabled={deleting}>{rbdDeleteLabel(meta)}</button>
+            {meta.saveAsNew && (
+              <button type="button" className="ovm-item" onClick={meta.saveAsNew} disabled={!!viewOnly}>
+                Save as new…{viewOnly && <span className="ovm-why">{viewOnly}</span>}
+              </button>
+            )}
+            <DeleteMenuItem item={rbdItem(meta, SAMPLE_SUFFIX)} onDelete={onDelete} disabled={deleting} />
           </>
         )}
       />

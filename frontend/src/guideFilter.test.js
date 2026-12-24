@@ -121,3 +121,18 @@ test("the guide with the words together comes before those that only have both s
   assert.deepEqual(got.map((g) => g.category), ["Strategy", "Diagrams"]);
   assert.deepEqual(got[0].items.map((g) => g.slug), ["reports", "spares"]);
 });
+
+test("the teams guide is first for who owns a team, and answers handing one over", async () => {
+  const { readdirSync, readFileSync } = await import("node:fs");
+  const dir = new URL("./content/guides/", import.meta.url);
+  const groups = new Map();
+  for (const file of readdirSync(dir).filter((f) => f.endsWith(".md"))) {
+    const [, head, body] = /^---\n([\s\S]*?)\n---\n([\s\S]*)$/.exec(readFileSync(new URL(file, dir), "utf8").replace(/\r/g, ""));
+    const meta = (key) => new RegExp(`^${key}: *"?(.*?)"?$`, "m").exec(head)?.[1] || "";
+    if (meta("hidden") === "true" || meta("unlisted") === "true") continue;
+    const category = meta("category");
+    groups.set(category, [...(groups.get(category) || []), { slug: file.replace(".md", ""), title: meta("title"), task: meta("task"), body }]);
+  }
+  const first = (typed) => filterGuideGroups([...groups].map(([category, items]) => ({ category, items })), typed)[0].items[0].slug;
+  for (const typed of ["owner", "change the owner", "hand over a team", "team"]) assert.equal(first(typed), "work-as-a-team", typed);
+});

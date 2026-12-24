@@ -135,6 +135,25 @@
   color: var(--accent-text);
 }
 
+/* A start that saves something, in a team to view only: greyed as a disabled button is, its reason under it. */
+.first-run-chip.is-off,
+.first-run-start.is-off b,
+.first-run-start.is-off .first-run-ic {
+  opacity: 0.5;
+}
+
+.first-run-chip.is-off:hover,
+.first-run-start.is-off:hover {
+  border-color: var(--border);
+  box-shadow: none;
+  color: inherit;
+}
+
+.is-off.first-run-chip,
+.is-off.first-run-start {
+  cursor: not-allowed;
+}
+
 .first-run-lite .first-run-agent {
   margin-top: var(--space-2);
 }
@@ -197,7 +216,7 @@
     width: 18px;
     height: 18px;
   }
-  .first-run-start-body span,
+  .first-run-start-body span:not(.reason),
   .first-run-start .first-run-cta {
     display: none;
   }

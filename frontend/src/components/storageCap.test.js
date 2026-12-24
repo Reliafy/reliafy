@@ -61,3 +61,15 @@ test("a dialog that adds to the asset tree is greyed when the tree is full", () 
     assert.doesNotMatch(src, /<TreeCapNotice \/>/, file);
   }
 });
+
+test("in a team this person can only view, the same saves are greyed with why that is", () => {
+  const src = read("components/StorageCap.jsx");
+  assert.match(src, /viewOnly \? \{ hit: \{ viewOnly \}, last: null, known: true \} : places/);
+  assert.match(src, /if \(!hit \|\| hit\.viewOnly\) return null;/, "a list page says nothing about a limit there");
+  assert.match(read("components/RbdSaveModal.jsx"), /list=\{full\.viewOnly \? null :/, "deleting one makes no place there");
+  // What adds or starts something and isn't one of the forms above: greyed from the same reason.
+  assert.match(read("components/FirstRun.jsx"), /viewOnly && s\.saves/);
+  assert.match(read("views/RbdBuilder.jsx"), /onClick=\{meta\.saveAsNew\} disabled=\{!!viewOnly\}/);
+  assert.match(read("features/rbd/editor/RbdEditor.jsx"), /const addBlocked = savedRbdId \? viewOnly : null;/);
+  assert.match(read("features/rbd/editor/useCanvasMenu.js"), /\]\.map\(adding\)/);
+});

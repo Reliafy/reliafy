@@ -38,7 +38,8 @@ export default function RbdSaveModal({ initialName, onClose, onSubmit, asNew = f
     // The picture needs no saving, and is drawn from the canvas behind this.
     const picture = () => { onClose(); window.dispatchEvent(new CustomEvent(RBD_PICTURE_EVENT, { detail: "png" })); };
     return (
-      <CapDialog title={title} onClose={onClose} closeLabel="Keep working" list={{ to: RBDS_PATH, label: "Open your RBDs to delete one" }}
+      <CapDialog title={title} onClose={onClose} closeLabel="Keep working"
+                 list={full.viewOnly ? null : { to: RBDS_PATH, label: "Open your RBDs to delete one" }}
                  actions={<Button variant="secondary" onClick={picture}>Download picture</Button>}>
         <NewCapNotice kind="rbds" hit={full} can="draw one and calculate it here" />
       </CapDialog>

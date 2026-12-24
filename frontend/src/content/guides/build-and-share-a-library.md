@@ -96,6 +96,8 @@ it.
 and the page links to the copy. A model fitted on a dataset in the same library
 offers **Also copy the dataset it was fitted on**. A copy remembers where it
 came from: its page says *From the library … (version n)*, with a link back.
+Someone who can't open that library reads *From a private library*, without its
+name.
 Signed-out visitors see **Sign in to use** instead.
 
 Using an entry works on every plan. On the Free plan a copy counts as the

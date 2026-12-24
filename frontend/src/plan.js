@@ -70,7 +70,9 @@ export function capPhrase(kind, caps = FREE_CAPS) {
 }
 
 // Why a save is greyed at the limit (``hit``: storageCapReached), for the note beside it; "" with room.
+// In a team's workspace this person can only view (``hit.viewOnly``, usePlaces), why that is.
 export function capReason(kind, hit) {
+  if (hit?.viewOnly) return hit.viewOnly;
   return hit ? `The Free plan keeps ${capPhrase(kind, { [kind]: hit.cap })}, and you have ${hit.used}` : "";
 }
 
@@ -148,7 +150,7 @@ export function freeStorageLines(caps = FREE_CAPS) {
 
 // A save refused for want of Pro: past a storage limit (the server's 402 with ``code: "cap"``), or in a
 // team's workspace by a member on Free. Plain-string errors and other refusals aren't (a team whose
-// owner's Pro lapsed: only the owner can change that).
+// owner has no Pro: only the owner can change that).
 export function isCapRefusal(error) {
   return !!error && typeof error === "object" && (error.code === "cap" || error.code === "member_pro_required");
 }

@@ -8,6 +8,8 @@ import {
 import PageHeader from "../components/ui/PageHeader.jsx";
 import Chip from "../components/ui/Chip.jsx";
 import SegmentedControl from "../components/ui/SegmentedControl.jsx";
+import DeleteMenuItem from "../components/DeleteMenuItem.jsx";
+import { useViewOnly } from "../components/ViewOnlyNote.jsx";
 import Select from "../components/Select.jsx";
 import ModelPicker from "../components/ModelPicker.jsx";
 import Plot from "../components/Plot.jsx";
@@ -404,6 +406,7 @@ export default function FaultTreeEditor() {
       .catch((e) => setLoadError(e.message || String(e)));
   }, [routeId, isNew, attempt]);
 
+  const viewOnly = useViewOnly();
   const readOnly = !!doc?.read_only; // a sample: edits are kept by "Save a copy"
   const room = usePlaces("fault_trees", doc?.id); // the Free plan's places
   const full = !doc || doc.read_only ? room.hit : null; // a save that makes a new one
@@ -609,10 +612,12 @@ export default function FaultTreeEditor() {
                   onClick={() => downloadFaultTreeOpenPsa(name, tree, result?.t ?? null).catch((e) => setError(e.message))}>
             Export Open-PSA XML
           </button>
-          {doc && <button className="ovm-item danger" onClick={onDelete}>{doc.is_sample ? "Hide this sample" : "Delete"}</button>}
+          {doc && <DeleteMenuItem item={doc} onDelete={onDelete} label={doc.is_sample ? "Hide this sample" : null} />}
         </>}
       >
-        {readOnly && <p className="text-muted ft-head-note">A shared sample: change anything you like, then <b>Save a copy</b> to keep it.</p>}
+        {readOnly && (viewOnly
+          ? <p className="text-muted ft-head-note">{viewOnly} You can try a change here and see its results, but it isn&rsquo;t saved.</p>
+          : <p className="text-muted ft-head-note">A shared sample: change anything you like, then <b>Save a copy</b> to keep it.</p>)}
       </PageHeader>
 
       {notes.length > 0 && (

@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
+import DeleteMenuItem from "../components/DeleteMenuItem.jsx";
 import ErrorBoundary from "../components/ErrorBoundary.jsx";
 import ModelNotFound, { ModelDrawFailed } from "../components/ModelNotFound.jsx";
 import AltResultView from "../components/AltResultView.jsx";
@@ -97,14 +98,12 @@ export default function AltModelPage() {
           )}
           {!model.read_only && <button type="button" className="ovm-item" onClick={onRename}>Rename…</button>}
           <button type="button" className="ovm-item" onClick={() => setAdding(true)}>Add to library… <ProTag /></button>
-          <button type="button" className="ovm-item danger" onClick={onDelete}>
-            {model.read_only ? "Remove from my view" : "Delete"}
-          </button>
+          <DeleteMenuItem item={model} onDelete={onDelete} />
         </>
       )}
       notice={(error || model?.from_library) && (
         <>
-          {model?.from_library && <FromLibrary from={model.from_library} className="mf-notice" />}
+          {model?.from_library && <FromLibrary from={model.from_library} open={model.library_open} className="mf-notice" />}
           {error && <Callout tone="danger">{error}</Callout>}
         </>
       )}

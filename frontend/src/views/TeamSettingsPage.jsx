@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { useAuth } from "../AuthProvider.jsx";
 import { useWorkspace } from "../WorkspaceProvider.jsx";
+import { useAppConfig } from "../ConfigProvider.jsx";
 import {
   getTeam,
   renameTeam,
@@ -14,6 +15,8 @@ import {
   leaveTeam,
 } from "../api.js";
 import TeamInvites from "../components/TeamInvites.jsx";
+import TeamOfferStanding from "../components/TeamOfferStanding.jsx";
+import useMakeOwner from "../components/useMakeOwner.js";
 import TimeZonePicker from "../components/TimeZonePicker.jsx";
 import CurrencyPicker from "../components/CurrencyPicker.jsx";
 import { CreateTeamModal } from "../components/NavBar.jsx";
@@ -23,6 +26,7 @@ import Card, { CardHeader } from "../components/ui/Card.jsx";
 import PageHeader from "../components/ui/PageHeader.jsx";
 import { useAskText, useConfirm } from "../components/ConfirmProvider.jsx";
 import { changedText, renamePrompt } from "../confirm.js";
+import { leaveTeamConfirm, removeMemberConfirm, whoEdits } from "../teamOffers.js";
 import LoadFailed from "../components/LoadFailed.jsx";
 import Loading from "../components/ui/Loading.jsx";
 import Callout from "../components/ui/Callout.jsx";
@@ -30,6 +34,7 @@ import ProPrompt from "../components/ui/ProPrompt.jsx";
 import Field from "../components/ui/Field.jsx";
 import { TextInput } from "../components/ui/Controls.jsx";
 import EmptyState from "../components/ui/EmptyState.jsx";
+import { Cluster } from "../components/ui/Layout.jsx";
 import { RowActions } from "../components/LibRows.jsx";
 
 const CRUMBS = [{ label: "Settings", to: "/settings" }];
@@ -92,6 +97,8 @@ export default function TeamSettingsPage() {
   useEffect(() => refresh(), [refresh]);
   const confirm = useConfirm();
   const askText = useAskText();
+  const makeOwner = useMakeOwner(team, setTeam);
+  const config = useAppConfig();
 
   if (workspace === "personal") return <NoTeam />;
   if (error && !team) return <div className="app"><LoadFailed what="Couldn't load the team." error={error} header /></div>;
@@ -142,7 +149,7 @@ export default function TeamSettingsPage() {
     }
   };
   const onRemoveMember = async (m) => {
-    if (!(await confirm({ title: "Remove from the team?", body: `${m.email || m.name} loses access to this team's workspace straight away. You can invite them again later.`, confirmLabel: "Remove member" }))) return;
+    if (!(await confirm(removeMemberConfirm(team, m)))) return;
     try {
       await removeTeamMember(team.id, m.uid);
       refresh();
@@ -152,7 +159,7 @@ export default function TeamSettingsPage() {
   };
 
   const onLeave = async () => {
-    if (!(await confirm({ title: "Leave this team?", body: "You lose access to its workspace. Someone in the team has to invite you again to get back in.", confirmLabel: "Leave team" }))) return;
+    if (!(await confirm(leaveTeamConfirm(team)))) return;
     try {
       await leaveTeam(team.id);
       setWorkspaceId("personal");
@@ -192,7 +199,9 @@ export default function TeamSettingsPage() {
           <>
             <button className="ovm-item" disabled>
               Leave team
-              <span className="ovm-why">An owner can't leave or pass a team on. The guide says how to work for a client</span>
+              <span className="ovm-why">
+                {team.organisation ? "People join and leave the organisation on the Organisation page" : "Make another member the owner first, in the ⋯ on their row"}
+              </span>
             </button>
             <button className="ovm-item danger" onClick={onDelete}>
               Delete team
@@ -205,11 +214,11 @@ export default function TeamSettingsPage() {
 
       {team.frozen && (isOwner ? (
         <ProPrompt role={null}>
-          Your Pro plan has ended, so this team is read-only for everyone until you have Pro again. Nothing in it is lost.
+          This team is read-only for everyone until you have Pro. Nothing in it is lost.
         </ProPrompt>
       ) : (
         <Callout tone="warning" role={null}>
-          The team owner's Pro plan has lapsed — the workspace is read-only until it's renewed.
+          This team is read-only until its owner has Pro. Nothing in it is lost.
         </Callout>
       ))}
       {!team.frozen && activeTeam?.can_edit === false && (
@@ -218,6 +227,7 @@ export default function TeamSettingsPage() {
 
       {error && <Callout tone="danger">{error}</Callout>}
 
+      <TeamOfferStanding team={team} onChanged={refresh} onError={setError} />
       <Card>
         <CardHeader title="Members" />
         {isOwner && (
@@ -241,8 +251,7 @@ export default function TeamSettingsPage() {
         {inviteNote && <p className="text-muted">{inviteNote}</p>}
         <p className="text-muted sm">
           {isOwner && "Invite sends an email, and they join when they accept it. "}
-          Free accounts can view. With their own Pro plan, members can also edit and delete anything in this workspace, and
-          there's no bin to restore from. Items in your personal workspace stay there.{" "}
+          {whoEdits(config)} Items in your personal workspace stay there.{" "}
           <Link className="link" to="/guides/work-as-a-team">Work as a team</Link>
         </p>
 
@@ -261,15 +270,16 @@ export default function TeamSettingsPage() {
                 <td><div className="lib-name">{m.name || "—"}{m.uid === user?.uid ? " (you)" : ""}</div></td>
                 <td className="text-muted sm">{m.email || "—"}</td>
                 <td className="text-muted sm">
-                  {m.role}
-                  {m.can_edit === false && (
-                    <Chip style={{ marginLeft: 8 }} title="Free account — can view the workspace; editing needs Pro.">
-                      View only
-                    </Chip>
-                  )}
+                  <Cluster gap={1}>
+                    {m.role}
+                    {m.can_edit === false && (
+                      <Chip title="Free account — can view the workspace; editing needs Pro.">View only</Chip>
+                    )}
+                    {team.offer?.to === m.uid && <Chip>Asked to be owner</Chip>}
+                  </Cluster>
                 </td>
                 {isOwner && m.role !== "owner" ? (
-                  <RowActions name={m.name || m.email} deleteLabel="Remove from team…" onDelete={() => onRemoveMember(m)} />
+                  <RowActions name={m.name || m.email} actions={makeOwner(m)} deleteLabel="Remove from team…" onDelete={() => onRemoveMember(m)} />
                 ) : <td />}
               </tr>
             ))}

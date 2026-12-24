@@ -446,6 +446,8 @@ APP_ROUTES: tuple[tuple[str, str, str], ...] = (
     ("DELETE", "/api/public-links/{id}", "share_link_revoke"),
     ("POST", "/api/teams", "team_create"),
     ("POST", "/api/teams/{id}/members", "team_invite"),
+    ("POST", "/api/teams/{id}/offer", "team_offer"),
+    ("POST", "/api/teams/{id}/offer/accept", "team_owner_change"),
     ("POST", "/api/tokens", "api_token_create"),
     ("DELETE", "/api/me/oauth-grants/{id}", "mcp_disconnect"),
     # Billing

@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import DeleteMenuItem from "../components/DeleteMenuItem.jsx";
 import { AddedToLibrary } from "../components/DatasetSplit.jsx";
 import { Link, useLocation, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import LoadFailed from "../components/LoadFailed.jsx";
@@ -263,13 +264,11 @@ export default function DatasetPage() {
               notice={comparing ? "This shares the dataset, with every row in it. The comparison isn't included: download its CSV, or put its figures in a report's text." : null}
               className="ovm-item"
             />
-            <button className="ovm-item danger" onClick={onDelete}>
-              {ds.read_only ? "Remove from my view" : "Delete"}
-            </button>
+            <DeleteMenuItem item={ds} onDelete={onDelete} />
           </>
         )}
       >
-        {ds?.from_library && <FromLibrary from={ds.from_library} />}
+        {ds?.from_library && <FromLibrary from={ds.from_library} open={ds.library_open} />}
         {addedTo && <AddedToLibrary library={addedTo} />}
         {reused && ds && (
           <p className="ds-reused" role="status">

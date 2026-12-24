@@ -9,11 +9,11 @@ const What = ({ children }) => <span className="ovm-why" aria-hidden="true">{chi
 
 export default function AddBlockMenu({
   inPlace, gathering, standbyWraps, network, repairable, addInPlace, addComponentFromMenu, addStandbyFromMenu,
-  addPairFromMenu, placeNew, makeKNode, makeBlock, askCount, setKnodeCtx, setModal,
+  addPairFromMenu, placeNew, makeKNode, makeBlock, askCount, setKnodeCtx, setModal, blockedBy = null,
 }) {
   return (
     <ToolbarMenu label={<span><span aria-hidden="true">+</span><span className="rbd-add-word"> Add block</span></span>} title="Add block: wired in after or alongside what's selected, or in the middle of the canvas"
-                 aria="Add block" className="rbd-add-menu" wt="rbd-add" look="sm">
+                 aria="Add block" className="rbd-add-menu" wt="rbd-add" look="sm" blockedBy={blockedBy}>
       {/* In place first, when something is selected (#282); then anywhere. */}
       {inPlace && (
         <>

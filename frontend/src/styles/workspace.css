@@ -31,6 +31,8 @@
      invitation, which left the workspace's name no room at all. */
   .navbar.needs-room .brand-name { display: none; }
   .navbar.needs-room .nav-workspace-select { max-width: 200px; }
+  /* Something to answer and "View only" together left the name no room: the pages say it's read-only too. */
+  .navbar.is-asked .nav-view-only { display: none; }
 }
 
 /* ---- Sharing ------------------------------------------------------------ */

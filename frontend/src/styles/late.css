@@ -394,6 +394,8 @@ main.content:focus { outline: none; }
 
 /* A greyed menu item's reason, under its label ("Save first"). */
 .ovm-item:has(> .ovm-why) { display: block; text-align: left; }
+/* Greyed, but not so far that its reason can't be read. */
+.ovm-item:disabled:has(> .ovm-why) { opacity: 0.7; color: var(--text); }
 .ovm-item .ovm-why { display: block; margin-top: var(--space-0-5); font-size: var(--fs-12); font-weight: 400; color: var(--text-secondary); white-space: normal; line-height: var(--lh-12); }
 
 /* "Download CSV" on a card (CsvButton): the chart download buttons' look, at
