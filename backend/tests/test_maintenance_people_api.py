@@ -8,9 +8,11 @@ import zipfile
 import pytest
 from fastapi.testclient import TestClient
 
+from backend.maintenance import runtime as maintenance_runtime
+from backend.maintenance.core.errors import Invalid
 from backend.maintenance.service import Maintenance
 from backend.tests.maintenance_people import (
-    ENDED, FREE, M, MARK, MEMBER_FREE, MEMBER_PRO, OPERATOR, OWNER, PRO, deployment, seed,
+    ENDED, FREE, M, MARK, MEMBER_FREE, MEMBER_PRO, OPERATOR, OWNER, PRO, deployment, seed, user_of,
 )
 from backend.tests.test_maintenance_mcp import _ok, _session, env  # noqa: F401
 
@@ -199,6 +201,46 @@ def test_a_rate_is_given_to_nobody_but_whoever_runs_the_workspace(on):
     sent = [webhook_events.body(quiet, {"id": TEAM, "name": "x"}, w) for e in log
             for w in webhook_events.of_logged({"id": str(e["seq"]), "at": "2026-01-01T00:00:00Z", **e})]
     assert sent and not tells(json.dumps(sent))
+
+
+def test_a_request_for_approval_never_tells_a_rate(on):
+    """Everyone in the team reads a request, so what a job has cost is said in it, and judged, without the
+    hours at a private rate, even when whoever closes the job may see them."""
+    owner, viewer = _asks(on, OWNER), _asks(on, MEMBER_FREE)
+    pump = owner("POST", "positions", {"name": "Feed pump"})["id"]
+    owner("PUT", f"people/{MEMBER_PRO}/rate", {"rate": RATE})
+    job = owner("POST", "work-orders", {"position_id": pump, "title": "Replace the seal"})["id"]
+    owner("POST", f"work-orders/{job}/labour", {"hours": 2, "uid": MEMBER_PRO})
+    owner("POST", f"work-orders/{job}/labour", {"hours": 1, "who": "Acme Pumps", "rate": 40})
+    assert owner("GET", f"work-orders/{job}")["totals"]["total"] == round(2 * RATE + 40, 2)
+    owner("POST", "approvals/rules", {"rule": {"what": ["close_job"], "when": {"cost_from": 30},
+                                               "steps": [{"people": [OWNER, MEMBER_FREE], "need": "any"}]}})
+    sent = on["client"].post(f"{M}/work-orders/{job}/close", json={}, headers=on["as_"](OWNER, "t-live") | {
+        "X-Approval": "send"})
+    assert sent.status_code == 202, sent.text
+    [asked] = [e["payload"] for e in on["store"].log.since(0) if e["type"] == "approval.requested"]
+    assert asked["facts"]["cost"] == 40 and asked["context"]["cost"] == 40
+    request = viewer("GET", f"approvals/{asked['id']}")
+    assert "Its cost leaves out 1 line of hours at a private rate" in request["says"]
+    for text in (sent.text, json.dumps(request), json.dumps(asked)):
+        assert str(RATE) not in text and str(round(2 * RATE + 40, 2)) not in text
+
+
+def test_a_draft_or_a_batch_carries_no_rate(on):
+    """What a draft holds is everyone's to read, so a private rate can't be put in one; the hours can."""
+    m = maintenance_runtime.opened(user_of(OWNER), TEAM, OWNER, None)
+    ids = seed(m)
+    m.set_usual_rate(MEMBER_PRO, RATE)
+    hours = {"work_order_id": ids["work_order_id"], "hours": 2, "uid": MEMBER_PRO}
+    before = m.s.event_count(TEAM)
+    for do, args, said in (("work_orders.labour", hours | {"rate": RATE + 1}, "Log these hours on the work order itself"),
+                           ("people.set_rate", {"uid": MEMBER_PRO, "rate": RATE + 1}, "isn't allowed")):
+        with pytest.raises(Invalid, match=said):
+            m.open_draft("Hours", [{"do": do, "args": args}])
+    assert m.s.event_count(TEAM) == before and m.people.rates(m.today()) == {MEMBER_PRO: RATE}
+    m.open_draft("Hours", [{"do": "work_orders.labour", "args": hours}])
+    assert m.people.rates(m.today()) == {MEMBER_PRO: RATE}
+    assert str(RATE) not in json.dumps([e["payload"] for e in m.s.log.since(0)], default=str)
 
 
 def test_only_whoever_runs_the_workspace_sets_a_rate(on):

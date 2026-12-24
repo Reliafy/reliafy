@@ -135,7 +135,7 @@ def facts_of(m, kind_id: str, context: dict | None) -> dict:
     if cost is None:
         cost = _amount(context.get("costs"))
     if cost is None and jobs:
-        cost = sum(m._wo_costs(j["id"])["totals"]["total"] for j in jobs)
+        cost = sum(m.cost_for_everyone(j["id"])[0] for j in jobs)
     days = _amount(context.get("deferred_days"))
     kinds: list[str] = []
     facts = {"kinds": kinds, "at": sorted(at), "by_law": law, "safety": safety, "cost": cost,

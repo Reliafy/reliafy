@@ -55,7 +55,7 @@ EXCLUDED = {
     "positions.adopt_placements", "attachments.photo_link",
     "failure_modes.split_standard", "signals.add_snapshot", "signals.add_band", "signals.add_level", "signals.update_band",
     "signals.storage_cap", "products.build", "models.link", "positions.add_many", "visits.spread",
-    "fitments.fit_empty", "approvals.send", "approvals.answer", "approvals.withdraw",
+    "fitments.fit_empty", "approvals.send", "approvals.answer", "approvals.withdraw", "people.set_rate",
     *plan_tables.NOT_IN_A_BATCH,
 }
 

@@ -113,6 +113,8 @@ class People:
 
     def set_rate(self, uid: str, rate: float | None, day: str) -> None:
         """A member's usual rate from a day on; hours already logged keep the rate they were logged at."""
+        if not self.keeps:
+            return
         kept = [r for r in self._rates_of(uid) if r["from"] != day]
         if rate is None and not kept:
             self.db[RATES].delete_one({"_id": f"{self.owner}|{uid}"})

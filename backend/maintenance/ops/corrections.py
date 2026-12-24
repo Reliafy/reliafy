@@ -567,10 +567,11 @@ class CorrectionOps:
             raise Invalid("This work order was cancelled.")
         return wo
 
-    def _wo_costs(self, work_order_id: str) -> dict:
+    def _wo_costs(self, work_order_id: str, for_everyone: bool = False) -> dict:
         entries = [e for e in self.s.inn(self.org, work_order_id, "OF")
                    if e["label"] in ("Labour", "PartUse", "Cost") and not e.get("removed")]
-        labour = self.with_rates(e for e in entries if e["label"] == "Labour")
+        labour = [e for e in entries if e["label"] == "Labour"]
+        labour = labour if for_everyone else self.with_rates(labour)
         hidden = sum(1 for e in labour if e.get("rate_private") and e["rate"] is None)
         parts = [e for e in entries if e["label"] == "PartUse"]
         other = [e for e in entries if e["label"] == "Cost"]

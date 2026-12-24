@@ -39,7 +39,7 @@ Choose **Add a rule**. A rule has four parts:
   law, for tasks that prevent a safety or environmental failure, from a cost
   up, or from a number of days deferred. All you fill in must be true. Leave it
   empty for every such change. A rule that starts at a cost doesn't hold a change
-  with no known cost.
+  with no known cost, and a job's cost here leaves out hours at a private rate.
 - **Who approves:** up to five steps, in order. Each asks a group or named
   people, and needs any one of them, all of them, or as many as you say.
 - **Options:** whether someone may approve their own change (no, unless you say

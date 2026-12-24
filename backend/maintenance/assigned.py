@@ -539,11 +539,20 @@ class AssignedOps:
         if private:
             if rate is not None and not self.people.runs:
                 raise Invalid(f"{who['name']}'s hourly rate is filled in for you: leave the rate out.")
+            if rate is not None and not self.people.keeps:  # a draft's changes, and a batch's, are kept as they're sent
+                raise Invalid(f"Log these hours on the work order itself: a draft or a batch would show everyone the "
+                              f"rate. Without a rate, they're at {who['name']}'s usual one.")
             self.people.keep_line_rate(line, who["uid"], on, rate)
         self._emit("work_order.labour_by", {
             "id": line, "work_order_id": work_order_id, "hours": hours, "who": who["name"], "uid": who["uid"],
             "rate": None if private else rate, "rate_private": private, "on": on, "note": note})
         return self.work_order(work_order_id)
+
+    def cost_for_everyone(self, work_order_id: str) -> tuple[float, int]:
+        """What a job has cost as anyone in the workspace may be told it, and how many lines of hours at a private
+        rate that leaves out, whoever is asking: for what's written in the log, such as a request for approval."""
+        totals = self._wo_costs(work_order_id, for_everyone=True)["totals"]
+        return totals["total"], totals.get("private_rates", 0)
 
     def with_rates(self, lines: Iterable[dict]) -> list[dict]:
         """Labour lines with their private rates filled in for whoever runs the workspace. For anyone else, and
