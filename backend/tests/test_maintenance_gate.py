@@ -2,7 +2,6 @@
 batch and a draft, sent, made on the last yes, made now and approved after, or not able to be made. All
 made-up people and plant. That every way in is held is test_maintenance_gate_every_way_in.py."""
 
-import contextlib
 import logging
 import threading
 import time
@@ -10,12 +9,12 @@ import time
 import pytest
 
 from backend.maintenance.approvals import gate
-from backend.maintenance.approvals.gate import Held, NotLookedAt, Sent
+from backend.maintenance.approvals.gate import Held, NotLookedAt
 from backend.maintenance.approvals.setup_ops import NotYours
 from backend.maintenance.core.errors import Changed, Invalid, NotFound
 from backend.maintenance.visit_moves import VisitMoveOps
 from backend.maintenance.write_classes import PLAN
-from backend.tests.approvals_support import Crew, Drafts, change, on_the_app
+from backend.tests.approvals_support import Crew, Drafts, asking, change, on_the_app, sent
 
 M, API = "/api/maintenance", "/api/v1/maintenance"
 NAMES = ("Alex", "Bea", "Cam", "Dana", "Eli", "Fay")
@@ -40,22 +39,6 @@ def plant(crew):
     walk = m.create_task(pump, "Walk round", 1, "weeks", last_done="2027-01-02")["id"]
     job = m.open_work_order(title="Fix the seal", position_id=pump, type="corrective")["id"]
     return {"pump": pump, "grease": grease, "walk": walk, "job": job}
-
-
-@contextlib.contextmanager
-def asking(reason="", now=False):
-    """The same change made again by someone told it needs approval, saying to send it, or do it now."""
-    token = gate.ASKING.set(gate.Asking(reason=reason, now=now))
-    try:
-        yield gate.ASKING.get()
-    finally:
-        gate.ASKING.reset(token)
-
-
-def sent(do, reason="No crew that week") -> dict:
-    with asking(reason), pytest.raises(Sent) as going:
-        do()
-    return going.value.request
 
 
 def _events(crew, type: str) -> list[dict]:

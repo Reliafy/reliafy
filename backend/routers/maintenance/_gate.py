@@ -21,7 +21,6 @@ and does anything outside the log through ``m.afterwards``.
 
 from __future__ import annotations
 
-import base64
 import contextvars
 import copy
 import functools
@@ -39,7 +38,7 @@ from starlette.datastructures import UploadFile  # what a route is given; FastAP
 
 from backend.errors import client_message
 from backend.maintenance import write_classes
-from backend.maintenance.approvals import gate, gather
+from backend.maintenance.approvals import files, gate, gather
 from backend.maintenance.core.errors import Invalid, NotFound
 from backend.maintenance.service import Maintenance
 from backend.maintenance.store import ids_from
@@ -49,6 +48,11 @@ HEADER, REASON, DRAFT = "x-approval", "x-approval-reason", "x-approval-draft"
 _GATHERING: contextvars.ContextVar[str | None] = contextvars.ContextVar("maintenance_gathering", default=None)
 #: The changes the app has, by route function name.
 ENDPOINTS: dict[str, object] = {}
+#: What is kept of a change besides what was sent, where that names something that can change while it waits:
+#: ``{route: f(m, the arguments kept) -> them}``.
+KEPT_WITH: dict[str, object] = {}
+#: The routes whose dry run says what a rule would hold: a file, looked at once before it's brought in.
+DRY_RUNS = frozenset({"import_sheet"})
 
 
 def held_response(err: gate.Held, together: bool = False) -> JSONResponse:
@@ -98,6 +102,10 @@ def _refused(answer) -> bool:
     return getattr(answer, "status_code", 200) >= 400
 
 
+def _also_says(answer: Response, held: dict) -> JSONResponse:
+    return JSONResponse(content={**json.loads(bytes(answer.body)), "needs_approval": held})
+
+
 def gated(endpoint):
     """The function, going through the gate as its class says (write_classes.py)."""
     if getattr(endpoint, "is_gated", False):
@@ -115,14 +123,18 @@ def gated(endpoint):
         gathering = _GATHERING.get()
         if gathering is not None and cls == write_classes.PLAN:
             try:
-                answer, draft = gather.add(m, name, _to_keep(endpoint, given), gathering or None)
+                answer, draft = gather.add(m, name, _to_keep(m, endpoint, given), gathering or None)
             except Invalid as err:
                 return refused_response(err)
             except NotFound:
                 return JSONResponse(status_code=404, content={"detail": "Not found."})
             return JSONResponse(content=answer, headers={DRAFT: draft})
-        change = gate.Change(cls, lambda on: ENDPOINTS[name](**(given if on is m else _afresh(given) | {key: on})),
-                             lambda: [{"do": f"{write_classes.SCREEN_AREA}.{name}", "args": _to_keep(endpoint, given)}], _refused)
+        dry = name in DRY_RUNS and given.get("dry_run") is True
+        change = gate.Change(
+            cls, lambda on: ENDPOINTS[name](**(given if on is m else _afresh(given) | {key: on})),
+            lambda: [{"do": f"{write_classes.SCREEN_AREA}.{name}",
+                      "args": _to_keep(m, endpoint, given) | ({"dry_run": False} if dry else {})}], _refused,
+            gate.ForReal(lambda on: ENDPOINTS[name](**_afresh(given) | {key: on, "dry_run": False}), _also_says) if dry else None)
         try:
             return gate.through(m, change)
         except gate.Held as err:
@@ -165,7 +177,7 @@ def _signature(endpoint) -> inspect.Signature:
     return get_typed_signature(endpoint)
 
 
-def _to_keep(endpoint, given: dict) -> dict:
+def _to_keep(m, endpoint, given: dict) -> dict:
     """What a person sent: the arguments that aren't the server's own."""
     out = {}
     for name, p in _signature(endpoint).parameters.items():
@@ -174,9 +186,10 @@ def _to_keep(endpoint, given: dict) -> dict:
         value = given[name]
         if isinstance(value, UploadFile):
             value.file.seek(0)
-            value = {"file": value.filename or "", "base64": base64.b64encode(value.file.read()).decode()}
+            value = files.packed(value.filename or "", value.file.read())
         out[name] = value
-    return out
+    also = KEPT_WITH.get(endpoint.__name__)
+    return also(m, out) if also else out
 
 
 def run_again(name: str, m: Maintenance, args: dict) -> dict:
@@ -189,8 +202,9 @@ def run_again(name: str, m: Maintenance, args: dict) -> dict:
             given[key] = _supply(p.default.dependency or p.annotation, m)
         elif key in args:
             value = copy.deepcopy(args[key])
-            if isinstance(value, dict) and set(value) == {"file", "base64"}:
-                value = UploadFile(io.BytesIO(base64.b64decode(value["base64"])), filename=value["file"])
+            if files.is_packed(value):
+                filename, data = files.unpacked(value)
+                value = UploadFile(io.BytesIO(data), filename=filename)
             given[key] = value
         else:  # left out then: what the route takes for it
             given[key] = getattr(p.default, "default", None) if p.default is not inspect.Parameter.empty else None

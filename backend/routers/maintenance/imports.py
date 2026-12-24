@@ -8,13 +8,14 @@ from starlette.concurrency import run_in_threadpool
 
 from backend.db import get_session
 from backend.maintenance import class_lives
+from backend.maintenance.imports.profiles import profile_given
 from backend.maintenance.service import Invalid, Maintenance, NotFound
 from backend.errors import client_message
 from backend.services.access import AccessCtx, get_access
 from backend.routers.maintenance._base import (
     maintenance, maintenance_write, router, tree_maintenance, tree_maintenance_write, _run,
 )
-from backend.routers.maintenance.sheet_imports import profile_given, sheet_rows
+from backend.routers.maintenance.sheet_imports import sheet_rows
 
 
 @router.get("/proposals")
@@ -44,16 +45,17 @@ def task_measurement(task_id: str, position_id: str | None = None,
 
 
 @router.post("/import")
-async def import_sheet(file: UploadFile = File(...), dry_run: bool = Form(False), kind: str = Form("history"),
-                       profile: str = Form(""), m: Maintenance = Depends(maintenance_write)) -> JSONResponse:
+def import_sheet(file: UploadFile = File(...), dry_run: bool = Form(False), kind: str = Form("history"),
+                 profile: str = Form(""), m: Maintenance = Depends(maintenance_write)) -> JSONResponse:
     """Another system's records from a CSV or Excel sheet (see importer.py). ``profile``: how to read
-    it, a saved mapping's name or a mapping in full (JSON)."""
+    it, a saved mapping's name or a mapping in full (JSON). A plan can need approval (_gate.py): the dry
+    run says so (``needs_approval``), and sent, the file waits with it."""
     from backend.maintenance import importer
 
-    rows = await sheet_rows(file)
+    rows = sheet_rows(file)
     if isinstance(rows, JSONResponse):
         return rows
-    return await run_in_threadpool(_run, lambda: importer.run(m, rows, dry_run, profile_given(profile), kind))
+    return _run(lambda: importer.run(m, rows, dry_run, profile_given(profile), kind))
 
 
 @router.get("/hierarchy/export")

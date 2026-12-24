@@ -3,7 +3,6 @@
 Part of the core MCP tools: each action is one line in ``_A`` (backend/mcp/tools.py), and
 backend/mcp_server.py re-exports every name here.
 """
-import base64
 import copy
 import json
 from typing import Annotated, Any, Literal, Optional, Union
@@ -306,6 +305,7 @@ def _excel_rcm_position(db, user, doc, data, sheet, mapping, header_row, positio
     backend/maintenance/rcm_sheet.py)."""
     from backend.maintenance import rcm_sheet, write_classes
     from backend.maintenance.approvals import gate
+    from backend.maintenance.approvals.files import packed
     from backend.maintenance.core.errors import ReadOnly
     from backend.maintenance.mcp_tools.gate import held_error
     from backend.maintenance.service import Invalid, NotFound
@@ -339,7 +339,7 @@ def _excel_rcm_position(db, user, doc, data, sheet, mapping, header_row, positio
         return [{"do": "app.import_rcm_sheet", "args": {
             "position_id": position_id, "sheet": sheet, "header_row": str(table.header_row),
             "options": json.dumps(options),
-            "file": {"file": doc["filename"], "base64": base64.b64encode(data).decode()}}}]
+            "file": packed(doc["filename"], data)}}]
     try:
         if dry_run:
             result = rcm_sheet.run(m, position_id, table, options, dry_run=True)

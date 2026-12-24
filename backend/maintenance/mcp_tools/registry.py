@@ -175,7 +175,7 @@ def register() -> None:
             kwargs = metas[name].validate_arguments({**args, selector: verb} if selector else args)
         except ValidationError as exc:
             raise ToolError(_validation_message("action", action, exc, {}) + _pointer("maintenance", action)) from None
-        result = _gate.call(shared.m_for, ctx, action, args, lambda: AREAS[name][0](ctx=ctx, **kwargs))
+        result = _gate.call(shared.m_for, ctx, action, args, lambda **more: AREAS[name][0](ctx=ctx, **{**kwargs, **more}))
         if isinstance(result, Image):  # a photo: the image itself, with a line saying what it is
             return CallToolResult(content=[result.to_image_content()], structured_content={
                 "photo_id": kwargs.get("photo_id"), "size": kwargs.get("size"),

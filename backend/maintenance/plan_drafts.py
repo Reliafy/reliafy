@@ -139,7 +139,7 @@ PROJECTORS = {
 
 #: Records of what happened, not of the plan: never part of a starting point.
 _HAPPENED = {"Reading", "Action", "Fitment", "Placement", "Stock", "LoggedEvent", "SyncOp", "PlanDraft", "Labour",
-             "PartUse", "Cost", "DesignApply"}
+             "PartUse", "Cost", "DesignApply", "Import"}
 #: Fields that move as work is done or one visit is put off, and those kept beside another that says it
 #: (``plan``, where the plan's dates began, beside ``counts_from``), by the label they're on ("": on any).
 _MOVES = {
@@ -244,6 +244,13 @@ class Trial:
         return [{"type": e["type"], "payload": {**e["payload"], "draft_id": draft_id}}
                 for e in self.copy.s.log.since(0)]
 
+    def need_room(self) -> None:
+        """Refused when it comes to more than one record of the log can hold (a version is held to its own
+        size, plans.py): said before it's sent for approval, not after everybody has agreed."""
+        events = [e for e in self.copy.s.log.since(0) if e["type"] != "plan.issued"]
+        if len(json.dumps([e["payload"] for e in events], default=str)) > MAX_ISSUE_BYTES:
+            raise Invalid("This comes to too much to write in one go: split it into two.")
+
     def touched(self) -> list[str]:
         """The records the changes wrote to (new ones too), by id: those whose fields were written, and
         both ends of every link made or taken off."""
@@ -258,7 +265,13 @@ class Trial:
     def existing(self) -> list[dict]:
         """Those that were there before, as they are now in the workspace, with what happened left out."""
         found = (self.live.s.node(self.live.org, nid) for nid in self.touched())
-        return [n for n in found if n is not None and n["label"] not in _HAPPENED]
+        return [n for n in found if n is not None and n["label"] not in _HAPPENED and n["id"] not in self.noted()]
+
+    def noted(self) -> set[str]:
+        """Failure reports that only have it noted on them that the change an action proposed was made: that's no
+        edit of the report, which goes on being worked on."""
+        said = [(e["type"], e["payload"].get("id")) for e in self.copy.s.log.since(0) if e["type"].startswith("failure_report.")]
+        return {i for t, i in said if t == "failure_report.plan_made"} - {i for t, i in said if t != "failure_report.plan_made"}
 
     def links(self) -> dict[str, bool]:
         """Every link between records already there that the changes make or take off:
