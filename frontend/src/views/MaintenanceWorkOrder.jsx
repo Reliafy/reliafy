@@ -20,6 +20,7 @@ import { JobNeeds, JobSafety } from "../components/JobNeeds.jsx";
 import { mergeValues, progressText, readingRows, readingsToSend } from "../workOrderReadings.js";
 import { partChoices } from "../maintenanceSpares.js";
 import { followUpText, itemAtText, subjectPath } from "../maintenanceSubjects.js";
+import JobParts from "../components/JobParts.jsx";
 import JobRestarts from "../components/JobRestarts.jsx";
 import WorkDoneForm, { KINDS, StockPicker, mostStock, partLabel } from "../components/WorkDoneForm.jsx";
 import "./Maintenance.css";
@@ -161,6 +162,7 @@ export default function MaintenanceWorkOrder() {
         </Panel.Section>
       )}
       <JobNeeds wo={wo} />
+      <JobParts wo={wo} />
       <NotesCard notes={wo.notes} history={wo.note_history} canAppend={!viewOnly}
                  onAppend={async (text) => setWo(await updateWorkOrder(wo.id, { append_note: text }))} />
       <CostsCard wo={wo} onChanged={setWo} />
