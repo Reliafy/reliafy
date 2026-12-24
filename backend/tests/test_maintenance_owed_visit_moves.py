@@ -369,3 +369,23 @@ def test_a_packaged_tasks_own_job_goes_no_later_than_its_packages_visit(m):
 def test_other_work_takes_any_date(m):
     pump = m.create_position("Pump")["id"]
     assert m.raise_by_hand(pump, "Noisy bearing", "corrective", None, "2027-06-01")["due"] == "2027-06-01"
+
+
+def test_a_task_taken_out_keeps_the_reading_its_visit_was_put_off_to(m, clock):
+    pkg, meter, task = _mower(m, clock)
+    clock("2027-01-20")
+    m.record_reading(meter, 500, on="2027-01-20")
+    job = m.raise_package_visit(pkg)["work_order"]["id"]
+    m.mark_line(job, task, "done")
+    m.close_work_order(job, [{"kind": "other", "notes": "Done"}])
+    m.defer_visit(pkg, to_reading=1060, reason="Busy season")
+    was = m._task_view(m._get(task, "Task"))["next_due"]
+    m.remove_package_task(pkg, task)
+    visit = m.visit(task)
+    assert visit["deferrals"][-1]["to_reading"] == 1060 and visit["due"] == was > visit["original_due"]
+    # The meter runs faster than thought: still that reading, not the day it was expected on.
+    clock("2027-02-20")
+    m.record_reading(meter, 1000, on="2027-02-20")
+    now = m.visit(task)["due"]
+    assert "2027-02-20" < now < was
+    _same_after_rebuild(m, task)

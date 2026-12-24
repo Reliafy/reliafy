@@ -340,6 +340,42 @@ class VisitMoveOps:
             "through": was["on"], "through_reading": was["reading"], "missed": 0, "reason": skip["reason"],
             "on": skip["on"], "by": skip.get("by"), "work_order_id": None, "approval": skip.get("approval")})
 
+    def deferred_on_visits(self, root: dict, task_ids) -> dict[str, dict]:
+        """Before tasks leave a package (``root``: its top one): what the visit each is on next was put off to,
+        {task id: package_deferral's answer}. None once that visit's job is raised: they stay on it."""
+        put_off = None if self._pause_now(root) else self.package_deferral(root)
+        if not put_off or self._package_state(root)["next_visit"] != put_off["original_due"]:
+            return {}
+        visit = self._package_visit_ctx(root)
+        on = {t["id"] for t in visit["tasks"]} if not visit["work_order"] else set()
+        return {tid: put_off for tid in task_ids if tid in on}
+
+    def carry_deferrals(self, put_off: dict[str, dict]) -> None:
+        """Tasks that have left their package keep the date its visit was put off to (``put_off``: from
+        deferred_on_visits), as their own visit put off: when, why and by whom stay on the record. One whose
+        own date is later than that is due then."""
+        for tid, was in put_off.items():
+            task = self.s.node(self.org, tid, "Task")
+            if task is None or task.get("retired"):
+                continue
+            try:
+                visit = self._task_visit_at(task, None)
+            except Invalid:
+                continue  # nothing to move: out of service, or no date of its own
+            if visit["work_order"] or visit["original_due"] >= was["to"]:
+                continue
+            reading, due = visit["reading"], visit["due"]
+            for n, e in enumerate(was["entries"], len(visit["deferrals"]) + 1):
+                last = e is was["entries"][-1]
+                to_reading = e.get("to_reading") if reading and (e.get("to_reading") or 0) > reading["original"] else None
+                to = was["to"] if last else e["to"]
+                self._emit("visit.deferred", {
+                    "task_id": tid, "basis": visit["basis"], "original_due": visit["original_due"],
+                    "original_reading": reading and reading["original"], "on_time_until": visit["on_time_until"],
+                    "from": due, "to": to, "to_reading": to_reading, "reason": e["reason"], "number": n, "on": e["on"],
+                    "by": e.get("by"), "approval": e.get("approval"), "work_order_id": None})
+                due = to
+
     def skipped_marks(self, root: dict) -> set:
         """The visits of a package on fixed dates that were skipped on the timing it has now, as the rule for
         what's owed knows them (_visits_dealt_with): their days, or (by operating hours) their readings."""

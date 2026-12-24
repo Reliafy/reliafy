@@ -1192,7 +1192,8 @@ date is more than an interval after the day it was done. Before closing its job,
 on `get work_order`, for today), and `count_from_done` on the close (task ids)
 counts them from the day it was done from then on. Deferring and skipping don't
 move the plan's dates. A task taken out of a package whose visit was skipped
-isn't due again for that visit: the skip goes with it, and can be put back.
+isn't due again for that visit: the skip goes with it, and can be put back. One
+whose visit was deferred keeps the new date, with the reasons.
 
 A reason is always needed. When a law, regulation or standard requires a task on
 the visit, both refuse without `legal_ok: true`. The original date is kept with
