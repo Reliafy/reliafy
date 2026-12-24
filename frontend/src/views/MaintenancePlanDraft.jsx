@@ -121,24 +121,26 @@ export default function MaintenancePlanDraft() {
         ) : null}
       />
       <ViewOnlyNote />
-      {draft.reason && <p className="mt-3">{draft.reason}</p>}
-      {draft.status === "sent" && <Callout tone="info" className="mb-4">Sent for approval{draft.sent_on ? ` on ${fmtDate(draft.sent_on)}` : ""}. It can&apos;t be changed meanwhile.</Callout>}
-      {draft.status === "issued" && <Issued draft={draft} />}
-      {conflicts.length > 0 && <Conflicts rows={conflictRows(preview?.conflicts?.length ? preview.conflicts : conflicts)} canTake={open} busy={busy} onTake={() => load(true)} />}
-      {preview?.failed && (
-        <Callout tone="danger" title="A change can't be made any more" className="mb-4">
-          <p className="m-0">{preview.failed.error} Take it out of the draft, or change the plan so it can be made.</p>
-        </Callout>
-      )}
-      {unseen && !preview && draft.count > 0 && <LoadFailed className="mb-4" what="Couldn't work out what it does." error={unseen} onRetry={() => { setUnseen(null); load(); }} />}
+      <div className="mt-4">
+        {draft.reason && <p className="mt-3">{draft.reason}</p>}
+        {draft.status === "sent" && <Callout tone="info" className="mb-4">Sent for approval{draft.sent_on ? ` on ${fmtDate(draft.sent_on)}` : ""}. It can&apos;t be changed meanwhile.</Callout>}
+        {draft.status === "issued" && <Issued draft={draft} />}
+        {conflicts.length > 0 && <Conflicts rows={conflictRows(preview?.conflicts?.length ? preview.conflicts : conflicts)} canTake={open} busy={busy} onTake={() => load(true)} />}
+        {preview?.failed && (
+          <Callout tone="danger" title="A change can't be made any more" className="mb-4">
+            <p className="m-0">{preview.failed.error} Take it out of the draft, or change the plan so it can be made.</p>
+          </Callout>
+        )}
+        {unseen && !preview && draft.count > 0 && <LoadFailed className="mb-4" what="Couldn't work out what it does." error={unseen} onRetry={() => { setUnseen(null); load(); }} />}
 
-      <div className="stack gap-4">
-        <Changes draft={draft} preview={preview} canEdit={open} home={home} onDrop={drop} />
-        {busy && !preview && draft.count > 0 && ["open", "sent"].includes(draft.status) && <Loading label="Working out the next 12 months…" />}
-        {preview?.year && <Year year={preview.year} workOrders={workOrders} />}
-        {preview?.year_note && <Callout tone="info">The next 12 months aren&apos;t compared here. {preview.year_note}</Callout>}
-        {workOrders && preview?.jobs?.length > 0 && <Jobs jobs={preview.jobs} canChoose={open} onChoose={choose} />}
-        <History rows={draft.history || []} />
+        <div className="stack gap-4">
+          <Changes draft={draft} preview={preview} canEdit={open} home={home} onDrop={drop} />
+          {busy && !preview && draft.count > 0 && ["open", "sent"].includes(draft.status) && <Loading label="Working out the next 12 months…" />}
+          {preview?.year && <Year year={preview.year} workOrders={workOrders} />}
+          {preview?.year_note && <Callout tone="info">The next 12 months aren&apos;t compared here. {preview.year_note}</Callout>}
+          {workOrders && preview?.jobs?.length > 0 && <Jobs jobs={preview.jobs} canChoose={open} onChoose={choose} />}
+          <History rows={draft.history || []} />
+        </div>
       </div>
 
       {modal === "edit" && <DraftForm draft={draft} onClose={() => setModal(null)} onDone={() => { setModal(null); say("Saved."); load(); }} />}

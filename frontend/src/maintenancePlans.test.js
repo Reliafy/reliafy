@@ -169,7 +169,11 @@ test("changing a task sends only what changed, and clears what was cleared", () 
   assert.deepEqual(taskEditOps("t", was, { ...was, counts: "plan" }), [{ do: "tasks.update", args: { task_id: "t", counts_from: "plan" } }]);
   assert.deepEqual(taskEditOps("t", was, { ...was, trade: "" }), [{ do: "tasks.update", args: { task_id: "t", trade: "" } }]);
   const [op] = taskEditOps("t", was, { ...was, how: { ...how, every: "6" } });
-  assert.deepEqual(op.args, { task_id: "t", interval: 6, unit: "months", also_interval: 0, rule: {}, start: "" });
+  assert.deepEqual(op.args, { task_id: "t", interval: 6, unit: "months", also_interval: 0, rule: {} });
+  // A first due date goes when it's set or taken off, not when there was none.
+  const dated = { ...was, how: { ...how, firstDue: "2027-01-04" } };
+  assert.equal(taskEditOps("t", was, dated)[0].args.start, "2027-01-04");
+  assert.equal(taskEditOps("t", dated, was)[0].args.start, "");
 });
 
 test("a new task, on a position or a place, in a package under a name of its own", () => {

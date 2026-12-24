@@ -340,6 +340,7 @@ export function taskEditOps(taskId, was, now, anchor = null) {
   if (now.trade.trim() !== (was.trade || "")) args.trade = now.trade.trim();
   if (now.instructions !== (was.instructions || "")) args.instructions = now.instructions;
   if (JSON.stringify(now.how) !== JSON.stringify(was.how)) Object.assign(args, timingArgs(now.how, anchor));
+  if (!args.start && !was.how.firstDue) delete args.start;  // it had no first due date to take off
   if ((now.counts || "") !== (was.counts || "")) args.counts_from = now.counts;
   return Object.keys(args).length ? [{ do: "tasks.update", args: { task_id: taskId, ...args } }] : [];
 }

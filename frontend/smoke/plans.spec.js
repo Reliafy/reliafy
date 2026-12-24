@@ -1,6 +1,12 @@
 // A maintenance plan changed through a draft: started on the asset's plan, a task's interval changed in it,
 // looked at, and issued. The plan stays as it was until then. At desktop width and on a phone.
+// With SMOKE_SHOTS_DIR set, it saves screenshots (for the pull request).
 import { test, expect, open, expectHealthy, postOk } from "./health.js";
+
+const SHOTS = process.env.SMOKE_SHOTS_DIR || "";
+const shot = async (page, name) => {
+  if (SHOTS) await page.screenshot({ path: `${SHOTS}/${name}.png` });
+};
 
 for (const width of [1280, 400]) {
   test(`a draft is started, filled and issued at ${width} px`, async ({ page, request, problems }) => {
@@ -33,6 +39,7 @@ for (const width of [1280, 400]) {
     const counts = dialog.getByRole("group", { name: "The next one counts from" });
     await expect(counts.getByRole("radio", { name: "The day it was done" })).toHaveAttribute("aria-checked", "true");
     await counts.getByRole("radio", { name: "The plan's dates" }).click();
+    await shot(page, `draft-change-${width}`);
     await dialog.getByRole("button", { name: "Add to the draft" }).click();
     await expect(page.getByText(/1 change in it so far/)).toBeVisible();
     expect(await everyNow()).toBe(was);
@@ -43,6 +50,7 @@ for (const width of [1280, 400]) {
     await expect(page.getByRole("heading", { name: /^Tasks that move/ })).toBeVisible();
     await expect(page.getByText(/every 4 weeks; the next one counts from the plan's dates/)).toBeVisible();
     await fits();
+    await shot(page, `draft-review-${width}`);
     await page.getByRole("button", { name: "Issue…" }).click();
     dialog = page.getByRole("dialog");
     await dialog.getByLabel(/^Note/).fill("Agreed on the smoke test");
