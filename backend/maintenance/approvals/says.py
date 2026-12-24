@@ -20,6 +20,9 @@ _FIELDS = {"trade": "who may do it", "checklist": "steps", "text": "name", "outc
            "rule": "calendar rule", "non_working": "what a non-working day does"}
 
 
+MOST_MEMBERS = 4  # of a package's tasks, said one by one
+
+
 def long_day(day: str | None) -> str:
     """"3 Jan 2027"."""
     if not day:
@@ -93,12 +96,33 @@ def _line(m, was: dict | None, now: dict | None, name: str, fields_of) -> str | 
         out.append(f"the next one counts from {COUNTS_FROM[after.get('counts_from') or 'done'].lower()}")
     if "limit_accepted" in changed:
         out.append("may be done later than its own limit" if after.get("limit_accepted") else "no later than its own limit again")
+    if "members" in changed:
+        out += _members(m, before.get("members") or [], after.get("members") or [])
     others = dict.fromkeys(_FIELDS.get(k) or k.replace("_", " ") for k in changed
-                           if k not in how and k not in ("name", "counts_from", "limit_accepted")
+                           if k not in how and k not in ("name", "counts_from", "limit_accepted", "members")
                            and not k.endswith("_id"))
     if others:
         out.append(f"{joined(list(others))} changed")
     return f"“{name}”: {'; '.join(out)}" if out else f"“{name}” changed"
+
+
+def _members(m, before: list[dict], after: list[dict]) -> list[str]:
+    """What changed among a package's tasks: put in, taken out, or on other visits of it."""
+    from backend.maintenance.task_impact import _visits_text
+
+    was, now = ({x["task_id"]: x for x in side} for side in (before, after))
+    out = []
+    for tid in {**was, **now}:
+        if was.get(tid) == now.get(tid):
+            continue
+        name = f"“{(m.s.node(m.org, tid, 'Task') or {}).get('name') or 'a task'}”"
+        if tid not in now:
+            out.append(f"{name} taken out")
+            continue
+        on, old = (_visits_text(int(x.get("every_nth") or 1)) if x else None for x in (now[tid], was.get(tid)))
+        out.append(f"{name} put in, on {on}" if old is None else f"{name} on {on}, was {old}" if on != old else
+                   f"what {name} takes the place of")
+    return out if len(out) <= MOST_MEMBERS else [*out[:MOST_MEMBERS - 1], f"{len(out) - MOST_MEMBERS + 1} more of its tasks changed"]
 
 
 def _taken_off(trial) -> list[str]:

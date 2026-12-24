@@ -342,6 +342,25 @@ def test_a_draft_sent_under_a_rule_is_issued_with_visits_moved_before_and_since(
     crew.same_after_rebuild()
 
 
+def test_what_a_change_makes_of_a_packages_tasks_is_said_task_by_task(crew, service_pack):
+    x = service_pack
+    crew.rule("plan_change", ANY)
+
+    def says(do, **args):
+        draft = Drafts(crew).open({"do": do, "args": args})
+        with pytest.raises(Held) as held:
+            crew.on("alex").issue_draft(draft)
+        return held.value.answer["says"]
+    assert says("tasks.settle", task_id=x["check"], package={"do": "every_nth", "every_nth": 3}) == [
+        "“Monthly service”: “Check the belt” on every 3rd visit, was every visit"]
+    assert says("packages.remove_task", package_id=x["pkg"], task_id=x["check"]) == [
+        "“Monthly service”: “Check the belt” taken out", "“Check the belt”: the next one counts from the plan's dates"]
+    crew.system().create_task(x["pump"], "Check the guard", 1, "months", start="2027-01-10")
+    guard = next(t["id"] for t in crew.store.nodes("team:plant", "Task") if t["name"] == "Check the guard")
+    assert says("packages.add_task", package_id=x["pkg"], task_id=guard, visit_rule="nth", every_nth=2) == [
+        "“Monthly service”: “Check the guard” put in, on every 2nd visit"]
+
+
 def test_a_draft_that_changes_a_task_somebody_else_has_since_goes_back(crew, service_pack):
     x = service_pack
     crew.rule("plan_change", ANY)
