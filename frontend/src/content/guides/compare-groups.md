@@ -61,7 +61,7 @@ comparison is there again when you come back to it. The sample *Valve seal life 
 > **Failed by 1,560 hours, 0.5:** 68.8% · **Failed by 1,560 hours, 0.9:** 100% ·
 > **Difference:** +31.3 points (4.96 to 50.3, 90% two-sided) · **Log-rank p-value:** 0.016
 
-![Compare groups: the tiles, each group's reliability curve and the average-life table](/guides/img/cmp-01-groups.png)
+![Compare groups: the tiles, each group's reliability curve and the start of the table of groups](/guides/img/cmp-01-groups.png)
 
 No model is fitted to compare them. Each group gets its own **Kaplan–Meier curve**, the
 step curve of the fraction still running at each time, worked out straight from
