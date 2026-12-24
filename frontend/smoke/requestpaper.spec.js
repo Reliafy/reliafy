@@ -69,6 +69,7 @@ for (const width of [1280, 400]) {
       await open(page, `/maintenance/work-orders/${job.id}`);
       await expect(page.getByText(/^Reported by .+: request #1\.$/)).toBeVisible();
       await expect(page.getByRole("button", { name: /^Open photo 1 of 1/ })).toBeVisible();
+      await expect(page.getByText("also on Request 1")).toBeVisible();
       await page.getByRole("button", { name: "More actions" }).click();
       await page.getByRole("button", { name: "Copy…", exact: true }).click();
       await page.getByRole("dialog", { name: `Copy #${job.number}` }).getByRole("button", { name: "Open the copy" }).click();

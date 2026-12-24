@@ -191,8 +191,9 @@ class DocumentOps:
 
     def photo_targets(self, photo_id: str) -> list[dict]:
         """Every place a photo shows: positions, then locations, items, work orders
-        and failure reports, each by name (a report's: its title)."""
-        found = [{"id": n["id"], "kind": n["label"], "name": n.get("name") or n.get("title")}
+        and failure reports, each by name (a report's: its title; a request's: its number)."""
+        found = [{"id": n["id"], "kind": n["label"],
+                  "name": f"Request {n['number']}" if n["label"] == "Capture" else n.get("name") or n.get("title")}
                  for n in self.s.out(self.org, photo_id, "OF") if n["label"] in self.PHOTO_KINDS
                  and (n["label"] != "WorkOrder" or work_management_on(self))]  # off: hidden
         found.sort(key=lambda t: (self.PHOTO_KINDS.index(t["kind"]), (t["name"] or "").lower(), t["id"]))
