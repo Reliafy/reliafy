@@ -212,15 +212,15 @@ fitted path, says whether the fit settled, and gives its fit statistics.
 ## One unit's view
 
 Beside the table is the chosen unit's updating prediction (the riskiest unit
-first): press **View** on a row, or the row itself, for another. You get two
-charts:
+first): press **View** on a row, or the row itself, for another. There are two
+charts, and a switch between them where only one fits:
 
 - **Survival from now**: the chance it is still running at each age ahead. It
   starts at 1 at its age now, because it has survived that far.
 - **Its vibration**: its readings, its own path through them, and where that
   path is heading, with a 90% band.
 
-![One unit's view: its survival from now and its own reading path](/guides/img/cbr-03-unit.png)
+![One unit's view: its readings, its own path through them and where it is heading](/guides/img/cbr-03-unit.png)
 
 Each new reading moves the answer. To try one before it is in your data, use
 **copy its readings**: the **Calculator** tab opens with them under **Enter a

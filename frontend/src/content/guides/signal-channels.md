@@ -169,7 +169,7 @@ shows as a 0.5 g peak at 50 Hz.
 - **Zoom** with the chart's drag-to-zoom. The first view is thinned to keep the page
   quick (the highest point of each stretch is always kept); once you zoom in, Reliafy
   fetches every spectrum line in view.
-- **Running only.** If snapshots say whether the machine was running, tick
+- **Running only.** If snapshots say whether the machine was running, turn on
   **Running only** to leave out the stopped ones. Snapshots that don't say are kept.
 
 ## 4. Watch a band
@@ -229,7 +229,8 @@ chlorinator's history then names that work order.
 ### Change a band, and set levels
 
 Choose **Edit bands…** from the channel's **⋯** menu on **Monitoring › Readings** (or
-scroll to *Watch bands and levels* on its page) and press **Edit** beside a band to change its name, its range, or its levels.
+scroll to *Watch bands and levels* on its page) and click a band's row, or choose
+**Edit…** from its **⋯** menu, to change its name, its range or its levels.
 
 ![Editing a band: its range and its warning and alarm levels](/guides/img/signals-03-edit-band.png)
 
@@ -250,9 +251,9 @@ proportion, as it was until the next one. A long gap shows as a long pause. The
 date shows beside the slider and a marker moves along the level chart.
 
 Nothing is drawn between two snapshots; the chart holds one spectrum until the
-next is due. If you prefer, tick **Smooth transition (display only)**: one real
+next is due. If you prefer, turn on **Smooth transition (display only)**: one real
 spectrum fades into the next just before the change. It is a display effect and
-invents no data. Play runs once and stops on the latest snapshot. Tick **Loop** to
+invents no data. Play runs once and stops on the latest snapshot. Turn on **Loop** to
 repeat it: the latest snapshot rests a moment, and a note shows when it goes
 back to the start.
 

@@ -41,8 +41,8 @@ Then set the **Target availability**, as a percentage: the share of time the
 device must be able to work when demanded. 99 is a common starting point; your
 safety study may set a stricter one. Type 99, not 0.99: a value of 1 or less
 asks "Did you mean 99%?" before anything is computed. A saved model brings its
-time unit; with parameters typed in, add the **Unit** (hours here) so the
-answer reads in it.
+time unit; with parameters typed in, add the **Unit of the
+model's times** (hours here) so the answer reads in it.
 
 Then the inputs that shape the answer:
 

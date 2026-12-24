@@ -26,14 +26,12 @@ forecast**: eight trucks' wheel bearings, against the sample *Bearing life —
 Weibull* model. The line under the title says what it assumes: **500 hours of
 use a month per item · 12 months · failed items replaced**.
 
-The answer comes first:
-
-> ≈ **40.4 failures** in the next **12 months**, including replacements failing
-> again.
+The answer comes first: **Expected failures, next 12 months** is **≈ 40.4**,
+including replacements failing again.
 
 ![The sample fleet forecast: about 40 failures in 12 months, with the likely range and the monthly profile](/guides/img/fleet-01-forecast.png)
 
-Two tiles sit under it:
+Two more tiles sit beside it:
 
 - **Likely range (90% two-sided)** — **34–46**. In nine years out of ten the count falls
   in this range; in one year in twenty it's above 46. The range puts together
@@ -42,7 +40,7 @@ Two tiles sit under it:
   uncertainty: its parameters are drawn from their covariance, so a fit from
   few failures gives a wider range. A model typed in as parameters has no
   covariance, and its range is chance alone.
-- **Average a month** — **≈ 3.4**.
+- **Average a month** — **≈ 3.36**.
 
 The chart shows the expected failures in each month. Month 1 is high (about
 6.5) because the oldest bearings, at 5,200 and 4,100 hours, are already past the

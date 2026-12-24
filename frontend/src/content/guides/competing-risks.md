@@ -146,10 +146,10 @@ mode that actually ended its life.
 Fit again with a column in **Compare groups (optional)**, such as `site`. The
 panel gains a **By site** row; click it to open **Diagnostics**, where **Do the
 modes differ by site?** has **Gray's test** on each mode. The sample model
-already has this:
-
-> Seal leak differs by site (Gray's test, p < 0.001): by 5,000 hours, 35% of
-> site B's units fail from it, against 6.2% of site A's.
+already has this. A table gives the share of each site's units that failed from
+each mode by 5,000 hours, and the test's p-value, with any mode below 0.05
+picked out. Seal leaks do differ by site (p < 0.001): 35% of site B's units
+failed from one, against 6.2% of site A's.
 
 ![Gray's test by site: seal leaks differ, bearing wear and impeller damage don't clearly](/guides/img/crisk-03-by-site.png)
 
@@ -159,9 +159,10 @@ how site B installs or runs its seals.
 
 ## What drives each mode
 
-To measure how a factor changes each mode, tick it as a covariate in the Data
-step, under **Advanced (regression): covariates**. The Model step then offers
-two regressions by mode:
+To measure how a factor changes each mode, choose **Regression on Z** on the
+**Model** step, and tick the covariates to use. If your factor isn't there,
+press **Change** and add it to the dataset's **Covariates (Z)**. **Model** then
+offers two regressions by mode:
 
 - **Cause-specific Cox**: how each covariate changes the failure rate from each
   mode, among units still running. Use it to understand *why* a mode happens.
@@ -171,9 +172,8 @@ two regressions by mode:
 
 The result gains an **Effects** tab: each mode's ratio on a chart with its 90%
 interval, and each effect listed with its interval and p-value. The **Data** tab lists every coefficient with
-its p-value. With `duty_pct` as the covariate, the sample gives:
-
-> Each +1 in duty_pct multiplies the bearing wear failure rate by 1.14.
+its p-value. With `duty_pct` as the only covariate, the sample's cause-specific Cox fit gives,
+per +1 of duty:
 
 | Failure mode | Hazard ratio | 90% interval | p-value |
 |---|---|---|---|

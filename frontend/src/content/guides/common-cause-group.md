@@ -145,19 +145,20 @@ you can change a group's β or ungroup it.
 
 ![Grouped components showing their β chips, with the common-cause chip in the toolbar](/guides/img/ccf-03-grouped.png)
 
-Validate and calculate, and the results lead with two tiles side by side: the
-system reliability **with common cause** and **without common cause**, at the
-time in **Running time** (or, with none typed, where the system reliability
-falls to 90%). The MTTF and B-lives beside them are **with common cause**, and
-**Details** under the chart gives the MTTF without it and lists the groups and
-their β. The minimal cut sets include each group's shared cause as an event of
+Validate and calculate. The first tile is the reliability over the **Running
+time**, with the groups counted. The next two, side by side, are the system
+reliability **with common cause** and **without common cause** over one stretch:
+the time you typed in **Running time**, or, with none typed, the time the system
+reliability falls to 90%. The MTTF beside them is **with common cause**.
+**Details** under the chart gives the MTTF without it, the B-lives with it, and
+the groups with their β. The minimal cut sets include each group's shared cause as an event of
 its own, **Common cause of Pump A & Pump B**: one event that fails the whole
 group, so in a 1-of-2 pair it is a cut set of one.
 
 ![The results showing the reliability with and without common cause as two tiles](/guides/img/ccf-04-impact.png)
 
-In this example a β of 10% takes the design-point reliability from 91.7% down
-to 89.9%. A repairable diagram says the same under its availability: the
+In this example a β of 10% takes the reliability over the first 415 hours from
+91.75% down to 90%. A repairable diagram says the same under its availability: the
 figures include the groups, and the long-run availability without them is
 alongside. That gap is the cost of the shared cause — the part of your redundancy
 that was never really there. It's usually larger than people expect, and it's
