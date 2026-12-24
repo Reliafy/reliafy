@@ -38,6 +38,8 @@ PARTS: dict[str, tuple[tuple[str, str], ...]] = {
     "people": (("hours", "Hours logged"),)}
 #: The parts a share is of, asked for as one: "3 of 6 visits" opens those six, and not what's beside them.
 WHOLE: dict[str, dict[str, tuple[str, ...]]] = {"visits": {"due": JUDGED}, "work": {"either": ("planned", "unplanned")}}
+#: What a figure doesn't count and says so, asked for by itself: its rows are in no other list.
+ASIDE: dict[str, tuple[str, ...]] = {"availability": ("unnamed",)}
 
 #: How each is counted, in a line, and what to know beside it.
 HOW = {
@@ -57,11 +59,11 @@ HOW = {
                  "An hour is not planned if either stop is. Time when something it's inside was stopped too counts there. Two "
                  "assets stopped at once count for each. A stop while it was out of service doesn't count."),
     "availability": ("How much of the time each asset wasn't stopped, and how often it failed: a count of what happened, not a forecast.",
-                     "Availability is the share of its time in service with no stop recorded on it. Its failures are its own and "
-                     "those of everything inside it, as the failure ranking counts them: a repair counts once its failure mode is "
-                     "named. The time between them is its running time "
-                     "(by its operating plan or its hours counter, else all the time, less what it was stopped) over how many there "
-                     "were. The time stopped is for each stop that wasn't planned. A mean is given from 3."),
+                     "Availability is the share of an asset's time in service with no stop recorded on it. Its failures are its own "
+                     "and those of everything inside it, as the failure ranking counts them: a repair counts once its failure mode "
+                     "is named. The time between failures is its running time (by its operating plan or its hours counter, else all "
+                     "the time, less what it was stopped) over how many there were. The time stopped is for each stop that wasn't "
+                     f"planned. Either average is given from {availability.FEWEST}."),
     "cost": ("Work orders finished in the period, each at the total on its own page.",
              "In the month it was finished: labour is hours at their rate, parts are quantity at their price. Consumables used "
              "in the period are in Other."),

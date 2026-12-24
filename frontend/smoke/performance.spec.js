@@ -111,6 +111,20 @@ test("how much of the time each asset was up, how often it failed, and what each
   await expect(row("Line").getByRole("cell").nth(3)).toHaveText("3"); // a failure inside it is its own too; the pump's stops aren't
   if (SHOTS) await up.screenshot({ path: `${SHOTS}/availability-1280.png` });
 
+  // A repair that named no failure mode isn't one of the failures: the card says so, and the number opens the job.
+  await expect(up).not.toContainText("named no failure mode");
+  await post(`/positions/${seal.id}/fit`, { new_item: { name: `Seal kit ${tag}` }, on: daysAgo(30) });
+  const fix = await post("/work-orders", { position_id: seal.id, title: `Seal weeping ${tag}`, type: "corrective", opened: daysAgo(9) });
+  await post(`/work-orders/${fix.id}/close`, { on: daysAgo(8), actions: [{ kind: "repair" }] });
+  await open(page, at);
+  await expect(up).toContainText("1 repair named no failure mode, so it isn't counted as a failure here.");
+  if (SHOTS) await up.screenshot({ path: `${SHOTS}/availability-unnamed-1280.png` });
+  await up.getByRole("link", { name: "1 repair", exact: true }).click();
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Availability and failures: Repairs with no failure mode");
+  await expect(page.getByRole("link", { name: new RegExp(`Seal weeping ${tag}`) })).toHaveAttribute("href", `/maintenance/work-orders/${fix.id}`);
+  await shot(page, "availability-unnamed-list-1280");
+  await page.goBack();
+
   // Each number opens what it's from.
   await row("Pump").getByRole("link", { name: `Pump ${tag}, failures: 3. See the list` }).click();
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Availability and failures: Failures");
@@ -123,7 +137,7 @@ test("how much of the time each asset was up, how often it failed, and what each
 
   // On its own, in a sentence.
   await open(page, `${PAGE}?from=${daysAgo(10)}&to=${daysAgo(1)}&at=position:${pump.id}`);
-  await expect(up).toContainText("Available 85.00% of the time, or 90.00% leaving out planned stops. 3 failures: 68 h of running between them, on average.");
+  await expect(up).toContainText(`Pump ${tag} was available 85.00% of the time, or 90.00% leaving out planned stops. 3 failures: 68 h of running between them, on average.`);
 
   await page.setViewportSize({ width: 400, height: 860 });
   await open(page, at);

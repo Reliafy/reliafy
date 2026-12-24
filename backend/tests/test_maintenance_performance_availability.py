@@ -48,7 +48,7 @@ def test_a_months_stops_and_failures_by_hand(m, today):
     assert x["availability"] == pytest.approx(690 / 720) and x["availability_unplanned"] == pytest.approx(702 / 720)
     assert (x["failures"], x["running_hours"], x["running_from"]) == (3, 690, "continuous")  # 720 less the 30 stopped
     assert (x["mean_between"], x["mean_stopped"]) == (230, 6)
-    assert figure["answer"] == ("Available 95.83% of the time, or 97.50% leaving out planned stops. "
+    assert figure["answer"] == ("Pump was available 95.83% of the time, or 97.50% leaving out planned stops. "
                                 "3 failures: 230 h of running between them, on average.")
     assert figure["how"].endswith("a count of what happened, not a forecast.")
     assert _figure(m, "availability", **SEPTEMBER)["answer"] == "3 failures and 4 stops recorded, on 1 asset."
@@ -65,7 +65,7 @@ def test_a_mean_of_one_or_two_is_never_given(m, today):
     _stop(m, p, "2026-09-10T08:00", "2026-09-10T14:00")
     x, figure = _assets(m, position_id=p, **SEPTEMBER)
     assert (x["Pump"]["failures"], x["Pump"]["mean_between"], x["Pump"]["mean_stopped"]) == (1, None, None)
-    assert figure["answer"] == ("Available 99.17% of the time: none of its stops were planned. "
+    assert figure["answer"] == ("Pump was available 99.17% of the time: none of its stops were planned. "
                                 "1 failure: too few to say how long between them.")
     _failed(m, p, "2026-09-12")
     _stop(m, p, "2026-09-12T08:00", "2026-09-12T14:00")
@@ -104,12 +104,83 @@ def test_with_no_stop_recorded_there_is_no_availability_to_give(m, today):
     assert by["Fan"]["availability"] == pytest.approx(714 / 720) and by["Fan"]["availability_unplanned"] == 1
     # The line itself: the pump's failure is its own too, but a pump or a fan that stops doesn't say the line did.
     assert by["Line"]["failures"] == 1 and by["Line"]["availability"] is None and by["Line"]["stops"] == 0
-    assert figure["answer"] == "No stops were recorded on it. 1 failure: too few to say how long between them."
+    assert figure["answer"] == "No stops were recorded on Line. 1 failure: too few to say how long between them."
     assert figure["notes"] == ["2 assets have failures and no stop recorded, so no availability: it isn't known how long they were stopped."]
     # Each asset's hours are the ones on its own page.
     for x in by.values():
         down = m.downtime(x["id"], **SEPTEMBER)
         assert (down["unplanned_hours"], down["planned_hours"]) == (x["stopped"]["unplanned"], x["stopped"]["planned"])
+
+
+def test_a_sentence_about_one_asset_names_it(m, today):
+    p = m.create_position("Pump")["id"]
+    today.set("2026-10-10")
+    _failed(m, p, "2026-09-10")
+    figure = _figure(m, "availability", **SEPTEMBER)
+    assert figure["notes"] == ["Pump has failures and no stop recorded, so no availability: it isn't known how long it was stopped."]
+    assert figure["more"].endswith("Either average is given from 3.") and figure["fewest"] == 3
+
+
+def _repaired(m, p, on, mode=None):
+    """A job closed with a repair on it, by its number."""
+    wo = m.open_work_order(p, f"Repair of {on}", type="corrective")
+    m.close_work_order(wo["id"], on=on, actions=[{"kind": "repair", "failure_mode_text": mode}])
+    return wo["number"]
+
+
+def test_a_repair_that_named_no_failure_mode_is_said_and_listed_and_counts_for_nothing(m, today):
+    line = m.create_position("Line")["id"]
+    p, fan, other = (m.create_position(n, parent_id=line)["id"] for n in ("Pump", "Fan", "Other"))
+    for at in (p, fan, other):
+        m.fit(at, new_item={"name": f"Item at {at}"}, on="2026-01-01")
+    today.set("2026-10-10")
+    _repaired(m, p, "2026-09-05", "Seal leaking")
+    assert _figure(m, "availability", **SEPTEMBER)["unnamed"] == 0 and len(_figure(m, "availability", **SEPTEMBER)["notes"]) == 1
+    first = _repaired(m, p, "2026-09-20")
+    _repaired(m, p, "2026-08-31")  # before the period
+    figure = _figure(m, "availability", **SEPTEMBER)
+    assert (figure["failures"], figure["unnamed"]) == (1, 1)
+    assert figure["notes"][-1] == "1 repair named no failure mode, so it isn't counted as a failure here."
+    second = _repaired(m, fan, "2026-09-25")
+    figure = _figure(m, "availability", position_id=line, **SEPTEMBER)
+    assert (figure["failures"], figure["unnamed"], figure["count"]) == (1, 2, 1)
+    assert figure["notes"][-1] == "2 repairs named no failure mode, so they aren't counted as failures here."
+    # Its list is those two, each with its job; they're in no other list.
+    found = m.performance_rows("availability", part="unnamed", position_id=line, **SEPTEMBER)
+    assert [(r["work_order"]["number"], r["at"]["name"], r["date"]) for r in found["rows"]] == [
+        (second, "Fan", "2026-09-25"), (first, "Pump", "2026-09-20")]
+    assert found["adds"] == {"unnamed": 2} and {r["text"] for r in found["rows"]} == {"Repaired, with no failure mode named"}
+    assert m.performance_rows("availability", **SEPTEMBER)["adds"] == {"failures": 1}
+    for asked, jobs in (({"key": fan}, [second]), ({"key": line}, [second, first]), ({"key": other}, []), ({"asset_id": line}, [second, first])):
+        rows = m.performance_rows("availability", part="unnamed", **asked, **SEPTEMBER)["rows"]
+        assert [r["work_order"]["number"] for r in rows] == jobs
+    # Only what's in the part asked about.
+    assert _figure(m, "availability", position_id=fan, **SEPTEMBER)["unnamed"] == 1
+    quiet = _figure(m, "availability", position_id=other, **SEPTEMBER)
+    assert (quiet["unnamed"], quiet["notes"]) == (0, [])
+    with pytest.raises(Exception, match="part of downtime"):
+        m.performance_rows("downtime", part="unnamed", **SEPTEMBER)
+    _same_after_rebuild(m, **SEPTEMBER)
+
+
+def test_a_repair_whose_failure_was_reported_is_not_said_to_be_left_out(m, today):
+    p = m.create_position("Pump")["id"]
+    m.fit(p, new_item={"name": "Pump 1", "serial": "P1"}, on="2026-01-01")
+    today.set("2026-10-10")
+    for on in ("2026-09-05", "2026-09-28"):
+        _repaired(m, p, on)
+    assert _figure(m, "availability", **SEPTEMBER)["unnamed"] == 2
+    # Reported afterwards, dated the day it failed: that's how a closed job's failure is put right.
+    [report] = _failed(m, p, "2026-09-04")
+    figure = _figure(m, "availability", **SEPTEMBER)
+    assert (figure["failures"], figure["unnamed"]) == (1, 1)
+    m.set_failure_report_status(report, "rejected", note="It wasn't a failure.")
+    assert _figure(m, "availability", **SEPTEMBER)["unnamed"] == 2
+    # Found failed at an inspection, then repaired: one failure, counted from the finding.
+    m.close_work_order(m.open_work_order(p, "Look at it", type="inspection")["id"], on="2026-09-27",
+                       actions=[{"kind": "inspect", "finding": "found_failed"}])
+    figure = _figure(m, "availability", **SEPTEMBER)
+    assert (figure["failures"], figure["unnamed"]) == (1, 1)
 
 
 def test_everything_lists_the_assets_with_a_record_and_those_at_the_top_with_a_failure_inside(m, today):
@@ -191,7 +262,8 @@ def test_the_running_time_goes_by_the_operating_plan_or_the_hours_counter(m, tod
     # A plan that only runs it later: no time to divide.
     m.set_operating_plan(plan, {"background": {"kind": "runs", "runs": [["2027-01-01T00:00", "2027-02-01T00:00"]]}}, from_="2026-01-01")
     x, figure = _assets(m, position_id=plan, **SEPTEMBER)
-    assert x["By plan"]["mean_between"] is None and "no running time in the period" in figure["answer"]
+    assert x["By plan"]["mean_between"] is None and figure["answer"].endswith(
+        "3 failures. By plan's operating plan has no running time in the period, so there's no time between them.")
 
 
 def test_with_nothing_recorded_it_says_only_that(m, today):

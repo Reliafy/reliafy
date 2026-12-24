@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {
   ASSET_COLUMNS, PERSON_COLUMNS, UP_COLUMNS, amountColumns, amountText, answerText, asked, bare, firstDay, hasPeople, listCount, listScope, listTitle, money, moneySaid, monthChart, partRows, placeOptions, query,
-  rowText, shortMonth, tiles, upText, withList, withPeriod, withPlace,
+  rowText, shortMonth, tiles, unnamedRepairs, upText, withList, withPeriod, withPlace,
 } from "./maintenancePerformance.js";
 
 const Q = (s) => new URLSearchParams(s);
@@ -157,6 +157,17 @@ test("availability: a share of the time to two places, and a mean only from enou
   const read = { start: "2026-01-01", end: "2026-12-24", scope: { kind: "position", id: "p1", name: "Line" }, months: [], assets: [], figures: { availability: up } };
   assert.deepEqual(listScope({ figure: "availability", key: "p2" }, read), ["2026-01-01 to 2026-12-24", "Line", "Pump A"]);
   assert.deepEqual(listScope({ figure: "availability", key: "p1" }, read), ["2026-01-01 to 2026-12-24", "Line"]);
+});
+
+test("repairs that named no failure mode: the number opens them, and there's nothing to say of none", () => {
+  const note = "2 repairs named no failure mode, so they aren't counted as failures here.";
+  const x = { title: "Availability and failures", unnamed: 2, notes: ["Another note.", note], parts: [{ key: "failures", label: "Failures" }] };
+  assert.deepEqual(unnamedRepairs(x), { n: "2 repairs", rest: " named no failure mode, so they aren't counted as failures here.", note });
+  assert.equal(unnamedRepairs({ unnamed: 0, notes: [] }), null);
+  assert.equal(unnamedRepairs({ notes: [] }), null); // another figure
+  const list = { figure: "availability", part: "unnamed" };
+  assert.equal(listTitle(list, { figures: { availability: x } }), "Availability and failures: Repairs with no failure mode");
+  assert.equal(listCount({ ...list, total: 2, adds: { unnamed: 2 } }, x), "2 repairs");
 });
 
 test("the table by person: each column adds up, and nobody named is no table", () => {

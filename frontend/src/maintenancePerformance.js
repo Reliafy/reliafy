@@ -267,6 +267,14 @@ export const UP_COLUMNS = [
   { key: "each", label: "Mean time stopped", unit: "each unplanned stop", text: (r) => (r.mean_stopped ? meanText(r.mean_stopped) : r.unplanned_stops ? TOO_FEW : "") },
 ];
 
+// The figure's note about repairs that named no failure mode, apart: {n: "2 repairs", rest: " named no failure mode, so…", note},
+// for the number to open them; null when there are none.
+export function unnamedRepairs(x) {
+  const n = x.unnamed ? plural(x.unnamed, "repair") : "";
+  const note = n && x.notes.find((t) => t.startsWith(`${n} named no failure mode`));
+  return note ? { n, rest: note.slice(n.length), note } : null;
+}
+
 // ---- by person ------------------------------------------------------------------------------------------
 
 // Whether anyone is named on the work, or on its hours: with nobody, there's no table to show.
@@ -283,8 +291,8 @@ export const PERSON_COLUMNS = [
 
 // ---- a list ----------------------------------------------------------------------------------------------
 
-// What a share is of ("5 of 6"), opened as one list.
-const WHOLE = { due: "All that were due", either: "Planned and not planned" };
+// What a share is of ("5 of 6"), opened as one list; and what a figure says it leaves out.
+const WHOLE = { due: "All that were due", either: "Planned and not planned", unnamed: "Repairs with no failure mode" };
 
 // "Done on time: Late" for the page a figure opens.
 export function listTitle(list, read) {
@@ -299,7 +307,7 @@ export const amountColumns = (found, x) => (FIGURES[found.figure].sums || [])
   .map((k) => ({ key: k, label: x.parts.find((p) => p.key === k).label, text: (v) => (v == null ? "" : amountText(found.figure, k, v)) }));
 
 // "14 visits", or "7 stops · Not planned 46 h · Planned 6.5 h": how many are listed, and what they come to.
-export const listCount = (found, x) => [plural(found.total, ...FIGURES[found.figure].rows),
+export const listCount = (found, x) => [plural(found.total, ...(found.part === "unnamed" ? ["repair"] : FIGURES[found.figure].rows)),
   ...amountColumns(found, x).filter((c) => found.adds?.[c.key]).map((c) => `${c.label} ${c.text(found.adds[c.key])}`)].join(" · ");
 
 // What a list is of, under its title: the days, the place, and which month, asset, person, reason or part was opened.

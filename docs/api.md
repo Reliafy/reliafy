@@ -848,7 +848,9 @@ leaving out planned stops, by the stops recorded on it (`null` when there are no
 everything inside it, counted as the failure ranking does. `mean_between` is its
 `running_hours` over them (`running_from`: its `duty`, its counter's `readings`, or
 `continuous`, all the time it wasn't stopped) and `mean_stopped` the hours of each
-unplanned stop; both are `null` under 3 (`fewest`).
+unplanned stop; both are `null` under 3 (`fewest`). `unnamed` is how many repairs named no
+failure mode, so aren't among its `failures`, and whose failure nobody reported either;
+`notes` says so.
 
 `GET /api/maintenance/performance/rows?figure=…` (`list.performance` with
 `figure`) lists what's behind one: `rows`, each with what it `adds`, `total` of
@@ -857,7 +859,8 @@ them, and `adds`, what they all come to, which is the figure. `part`, `month`
 failure in it) and
 `person` (the `key` of a row of `people`'s `listed`; not of `downtime`, `cost` or
 `parts`) narrow it; as `part`, `due` is every visit judged and `either` all work planned or
-not, which is what `of` counts; `limit` (up to 500) and `offset` page it.
+not, which is what `of` counts, and for `availability` `unnamed` is the repairs that
+named no failure mode (in no other list); `limit` (up to 500) and `offset` page it.
 `GET /api/maintenance/performance/export` is an Excel workbook of all of it. While
 work orders are turned off these answer `409`.
 

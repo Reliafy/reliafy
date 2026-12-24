@@ -107,12 +107,20 @@ happened in the period. It isn't a forecast of what will.
 - **Failures** are its own and those of everything inside it, counted as the failure
   ranking does: failure reports, items taken off or found failed, and repairs where
   somebody named what failed. One failure recorded two ways counts once.
+  Repairs that named no failure mode aren't counted; a line under the table says how
+  many, and its number opens them.
 - **Mean time between failures** is its running time over its failures. The running
   time is its operating plan's or its hours counter's, if it has one. If not, it's all
   the time it wasn't stopped.
 - **Mean time stopped** is how long each unplanned stop was.
 
 With one or two failures, or stops, the average says **Too few to say**.
+
+**A repair that named no failure mode** can still be counted. A closed job's record
+can't be changed, so [report the failure](/guides/failure-reports-on-your-asset-tree)
+on the asset instead, with its failure mode and the day it failed. A report within two
+weeks of the repair is taken as the same failure, so it counts once and the line goes.
+Next time, pick the failure mode as you close the job.
 
 A pump that stops doesn't say the line did. If the whole line stopped, record the
 stop on the line.
