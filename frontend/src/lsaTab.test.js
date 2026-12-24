@@ -33,18 +33,18 @@ test("late: the open work order says, or the visit still to do; with neither, a 
   assert.equal(daysLate(moved, "2026-11-20"), 0);
   assert.equal(daysLate(moved, "2026-11-22"), 2);
   assert.equal(daysLate({ ...moved, tolerance: { amount: 14, enforced: true } }, "2026-11-22"), 0);
-  assert.equal(lateText(due, "2026-11-16"), "Late by 1 day");
+  assert.equal(lateText(due, "2026-11-16"), "1 day late");
   assert.equal(lateText(due, "2026-11-15"), "");
   // Its visit of 14 Nov passed with no work order raised for it.
   const owed = pkg({ next_visit: "2026-11-14", owed_visit: { visit_on: "2026-11-14", late: true, days_late: 6, visits_missed: 1 } });
-  assert.equal(lateText(owed, "2026-11-20"), "Late by 6 days");
+  assert.equal(lateText(owed, "2026-11-20"), "6 days late");
   assert.equal(daysLate({ ...owed, owed_visit: { ...owed.owed_visit, late: false, days_late: 0 } }, "2026-11-20"), 0);
 });
 
 test("late by its hour meter, it's said in hours", () => {
   const by_meter = { due_at: 500, late_after: 550, over: 10, known: true };
-  assert.equal(lateText(pkg({ open_work_order: { late: true, days_late: 1, by_meter } }), "2026-11-20"), "Late by 10 h");
-  assert.equal(lateText(pkg({ owed_visit: { late: true, days_late: 0, by_meter: { ...by_meter, over: 1250.5 } } }), "2026-11-20"), "Late by 1,250.5 h");
+  assert.equal(lateText(pkg({ open_work_order: { late: true, days_late: 1, by_meter } }), "2026-11-20"), "10 h late");
+  assert.equal(lateText(pkg({ owed_visit: { late: true, days_late: 0, by_meter: { ...by_meter, over: 1250.5 } } }), "2026-11-20"), "1,250.5 h late");
   assert.equal(lateText(pkg({ open_work_order: { late: false, by_meter: { ...by_meter, over: 0 } } }), "2026-11-20"), "");
 });
 

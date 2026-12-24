@@ -100,7 +100,7 @@ const order = (more = {}) => ({ id: "o1", part: seal, location: main, quantity: 
 
 test("an order's status, its list and its answer", () => {
   assert.deepEqual(orderStatus(order(), "2026-11-09"), { tone: "neutral", text: "On order" });
-  assert.deepEqual(orderStatus(order({ late: true }), "2026-11-24"), { tone: "danger", text: "Late by 4 days" });
+  assert.deepEqual(orderStatus(order({ late: true }), "2026-11-24"), { tone: "danger", text: "4 days late" });
   assert.deepEqual(orderStatus(order({ received: 2, to_come: 3, status: "part_received" }), "2026-11-09"), { tone: "accent", text: "2 of 5 arrived" });
   assert.equal(orderStatus(order({ received: 5, to_come: 0, status: "received" }), "2026-11-09").text, "Arrived");
   const cancelled = order({ received: 2, to_come: 0, status: "cancelled" });

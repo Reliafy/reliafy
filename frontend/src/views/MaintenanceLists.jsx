@@ -308,7 +308,7 @@ function OpenWorkHere({ loc }) {
                 <td><RowLink to={`/maintenance/work-orders/${w.id}`}>{w.title}</RowLink></td>
                 <td>{w.subject?.name}{subjectBadge(w.subject) && <> <span className="maint-badge">{subjectBadge(w.subject)}</span></>}
                   {w.location && ![loc.id, w.subject?.id].includes(w.location.id) && <div className="text-muted sm">{w.location.name}</div>}</td>
-                <td className="maint-nowrap"><span className="text-muted sm">{fmtDate(w.due)}</span>
+                <td><span className="text-muted sm maint-nowrap">{fmtDate(w.due)}</span>
                   {w.overdue && <> <Chip tone="danger">{orderLateText(w, workspaceToday()) || "late"}</Chip></>}</td>
               </tr>
             ))}
@@ -348,7 +348,7 @@ function LocationPositions({ loc, onAdd = null }) {
                     {r.direct ? "set here" : inheritedText({ inherited: true, inherited_from: r.inherited_from })}
                   </td>
                   <td>{r.item ? <Link to={`/asset-register/items/${r.item.id}`}>{r.item.name}</Link> : <span className="text-muted sm">nothing fitted</span>}</td>
-                  {workOrders && <td>{r.open_work_orders > 0 ? <span className="maint-badge">{r.open_work_orders} open</span> : <span className="text-muted sm">—</span>}</td>}
+                  {workOrders && <td>{r.open_work_orders > 0 ? <span className="maint-badge maint-nowrap">{r.open_work_orders} open</span> : <span className="text-muted sm">—</span>}</td>}
                 </tr>
               ))}
             </tbody>

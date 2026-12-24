@@ -156,12 +156,12 @@ export function elsewhereText(r) {
 export const ORDER_SHOWS = [{ value: "open", label: "Still to come" }, { value: "closed", label: "Arrived or cancelled" }, { value: "", label: "All orders" }];
 export const isOpenPartOrder = (o) => o.to_come > 0 && o.status !== "cancelled" && o.status !== "received";
 
-// {tone, text}: "On order", "Late by 4 days", "2 of 5 arrived", "Arrived", "Cancelled".
+// {tone, text}: "On order", "4 days late", "2 of 5 arrived", "Arrived", "Cancelled".
 export function orderStatus(o, today) {
   const some = `${amount(o.received, o.part)} of ${amount(o.quantity, o.part)} arrived`;
   if (o.status === "received") return { tone: "success", text: "Arrived" };
   if (o.status === "cancelled") return { tone: "neutral", text: o.received ? `${some}, the rest cancelled` : "Cancelled" };
-  if (o.late) return { tone: "danger", text: `Late by ${plural(daysBetween(o.expected, today), "day")}` };
+  if (o.late) return { tone: "danger", text: `${plural(daysBetween(o.expected, today), "day")} late` };
   return o.received ? { tone: "accent", text: some } : { tone: "neutral", text: "On order" };
 }
 

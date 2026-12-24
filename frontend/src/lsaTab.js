@@ -66,10 +66,10 @@ export function daysLate(pkg, today) {
   return over > 0 ? over : 0;
 }
 
-// "Late by 3 days", "Late by 10 h" where its hour meter decides it, "" (on time).
+// "3 days late", "10 h late" where its hour meter decides it, "" (on time).
 export function lateText(pkg, today) {
   const by = lateBy(lateVisit(pkg), daysLate(pkg, today));
-  return by && `Late by ${by}`;
+  return by && `${by} late`;
 }
 
 // The Package the tasks… table: each draft a row, ticked, with the name it'll
