@@ -98,7 +98,8 @@ def _summary(m, first: str, last: str, scope: dict | None) -> dict:
     with m._read_in_bulk():
         f = Facts(m, first, last, scope)
         rows, months = Rows(f), months_of(first, last)
-        figures = Figures(f, rows, months)
+        by_key = Figures(f, rows, months)
+        figures = {k: by_key.one(k) for k in TITLES}
         assets = by_asset(f, rows)
         elsewhere = f.jobs_elsewhere
         return {
@@ -107,12 +108,12 @@ def _summary(m, first: str, last: str, scope: dict | None) -> dict:
                       "name": scope["name"] if scope else "Everything", "path": f.words(scope["id"]) if scope else "",
                       "above": f.above(scope["id"]) if scope else []},
             "months": [{"key": k, "label": month_label(k), "whole": _whole(k, first, last)} for k in months],
-            "figures": {k: figures.one(k) for k in TITLES},
+            "figures": figures,
             "assets": assets[:MOST_ASSETS], "assets_total": len(assets),
             "notes": [f"{plural(elsewhere, 'work order')} closed in the period on something outside {scope['name']} had lines "
                       "for it too (a round, or a package on what it's inside): counted there, not here."]
             if elsewhere and scope else [],
-            "empty": not f.jobs and not any(rows.of(k) for k in TITLES)}
+            "empty": not any(x["count"] for x in figures.values())}
 
 
 def _whole(month: str, first: str, last: str) -> bool:

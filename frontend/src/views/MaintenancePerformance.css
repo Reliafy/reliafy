@@ -9,11 +9,6 @@
   gap: var(--space-3);
   margin-bottom: var(--space-5);
 }
-.perf-day {
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
-}
 .perf-place { width: 300px; max-width: 100%; }
 
 /* The figures from before, while the ones just asked for are worked out. */

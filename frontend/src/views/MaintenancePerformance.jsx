@@ -106,8 +106,8 @@ export default function MaintenancePerformance() {
                           onChange={(p) => setParams(withPeriod(params, p, { start: asked.start, end: asked.end }))} />
         {asked.period === "custom" && (
           <div className="cluster gap-2">
-            <label className="perf-day"><span className="text-muted">From</span><DateInput value={asked.start || data?.start || ""} max={asked.end || today} onChange={setDay("start")} /></label>
-            <label className="perf-day"><span className="text-muted">To</span><DateInput value={asked.end || data?.end || ""} min={asked.start || undefined} max={today} onChange={setDay("end")} /></label>
+            <div className="perf-day cluster gap-2"><span className="text-muted" aria-hidden="true">From</span><DateInput aria-label="From" value={asked.start || data?.start || ""} max={asked.end || today} onChange={setDay("start")} /></div>
+            <div className="perf-day cluster gap-2"><span className="text-muted" aria-hidden="true">To</span><DateInput aria-label="To" value={asked.end || data?.end || ""} min={asked.start || undefined} max={today} onChange={setDay("end")} /></div>
           </div>
         )}
         <Select className="perf-place" ariaLabel="Asset or place" searchable options={options} value={asked.at ? `${asked.at.kind}:${asked.at.id}` : ""}
@@ -126,8 +126,7 @@ export default function MaintenancePerformance() {
           </div>
           {data.empty ? (
             <EmptyState level={2} title="Nothing in this period" guide={HELP.guide}
-                        body={data.scope.kind === "all" ? "Work orders, stops and costs show here once there are some: raise a work order, or bring in past ones."
-                          : `Nothing was due, done or stopped at ${data.scope.name}.`} />
+                        body={`Nothing was due, done or stopped${data.scope.kind === "all" ? "" : ` at ${data.scope.name}`} from ${span}. Try a longer period; the figures start with the first work order.`} />
           ) : (
             <>
               <ResultSummary stats={tiles(data)} />
