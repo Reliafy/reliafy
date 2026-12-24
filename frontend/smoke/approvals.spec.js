@@ -258,32 +258,35 @@ for (const width of [1280, 400]) {
   });
 }
 
-test("a rule that starts at a cost says what it doesn't hold", async ({ page, request, problems }) => {
-  const t = await team(page, request, null);
-  try {
-    await page.setViewportSize({ width: 1280, height: 900 });
-    await open(page, "/team");
-    await page.getByRole("button", { name: /Add a rule/ }).first().click();
-    const form = page.locator(".appr-form");
-    await form.getByRole("checkbox", { name: "Changing a plan" }).check();
-    await expect(form).toContainText("Changes with no known cost aren't held by it.");
-    await form.getByRole("textbox", { name: /Costing at least/ }).fill("1000");
-    await shot(page, "rule-cost-hint-1280");
-    // Tried with no cost, it says why the rule doesn't hold it.
-    await choose(form.getByRole("combobox", { name: "Step 1 asks" }), "people");
-    await form.getByRole("checkbox", { name: /Dev User/ }).first().check();
-    const tried = form.locator(".appr-try");
-    await tried.getByRole("textbox", { name: "Cost" }).fill("");
-    await tried.getByRole("button", { name: "Try it" }).click();
-    await expect(tried).toContainText("This rule starts at a cost, and this change has none, so it doesn't hold it.");
-    await tried.getByRole("status").scrollIntoViewIfNeeded();
-    await shot(page, "rule-try-no-cost-1280");
-    await tried.getByRole("textbox", { name: "Cost" }).fill("1000");
-    await tried.getByRole("button", { name: "Try it" }).click();
-    await expect(tried).toContainText("This change would wait.");
-    await expect(tried).not.toContainText("starts at a cost");
-    await healthy(page, problems, "a rule with a cost");
-  } finally {
-    await t.gone();
-  }
-});
+for (const width of [1280, 400]) {
+  test(`a rule that starts at a cost says what it doesn't hold, at ${width} px`, async ({ page, request, problems }) => {
+    const t = await team(page, request, null);
+    try {
+      await page.setViewportSize({ width, height: 900 });
+      await open(page, "/team");
+      await page.getByRole("button", { name: /Add a rule/ }).first().click();
+      const form = page.locator(".appr-form");
+      await form.getByRole("checkbox", { name: "Changing a plan" }).check();
+      await expect(form).toContainText("Changes with no known cost aren't held by it.");
+      await form.getByRole("textbox", { name: /Costing at least/ }).fill("1000");
+      await shot(page, `rule-cost-hint-${width}`);
+      // Tried with no cost, it says why the rule doesn't hold it.
+      await choose(form.getByRole("combobox", { name: "Step 1 asks" }), "people");
+      await form.getByRole("checkbox", { name: /Dev User/ }).first().check();
+      const tried = form.locator(".appr-try");
+      await tried.getByRole("textbox", { name: "Cost" }).fill("");
+      await tried.getByRole("button", { name: "Try it" }).click();
+      await expect(tried).toContainText("This rule starts at a cost, and this change has none, so it doesn't hold it.");
+      await tried.getByRole("status").scrollIntoViewIfNeeded();
+      await shot(page, `rule-try-no-cost-${width}`);
+      await tried.getByRole("textbox", { name: "Cost" }).fill("1000");
+      await tried.getByRole("button", { name: "Try it" }).click();
+      await expect(tried).toContainText("This change would wait.");
+      await expect(tried).not.toContainText("starts at a cost");
+      expect(await sideways(page)).toBeLessThanOrEqual(0);
+      await healthy(page, problems, `a rule with a cost at ${width} px`);
+    } finally {
+      await t.gone();
+    }
+  });
+}
