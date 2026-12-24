@@ -45,13 +45,16 @@ NEAR = frozenset(f"{area}.{name}" for area, names in {
                   "plan_changed status task_released uncancelled updated visit_set follow_up_raised",
     "action": "recorded", "reading": "added corrected voided", "meter": "read",
     "schedule": "restarted", "restart": "links_set", "service": "dates_set resumed stopped",
-    "fitment": "added corrected reinstated voided found_failed", "item": "fitted removed",
+    "fitment": "added corrected reinstated voided found_failed", "item": "created fitted removed",
+    "position": "created", "failure_report": "filed", "failure_mode": "added analysed",
     "task": "added updated retired restored credited done_for done_before_fit overdue_carried rescheduled "
             "resources_set counts_from_set rule_set season_set notice_set non_working_set",
     "package": "created updated paused resumed retired restored task_added task_removed overlap_set",
 }.items() for name in names.split())
 #: Of those, what can change how much something was used in the past, which reaches every item that was ever there.
-USE = frozenset(t for t in NEAR if t.split(".")[0] in ("reading", "meter", "fitment", "item", "action"))
+USE = frozenset(t for t in NEAR if t.split(".")[0] in ("reading", "meter", "fitment", "item", "action")) - {"item.created"}
+#: Those that hold others: a change made on a phone, and an issued draft of a plan.
+HOLDS = frozenset(("op.applied", "plan_draft.issued"))
 #: What moves no date and is on no task's row here.
 NO_DATE = frozenset(f"{area}.{name}" for area, names in {
     "approval": "answered finished moved_on reminded requested withdrawn", "approval_group": "removed saved",
@@ -121,7 +124,7 @@ def year(m) -> Kept:
     key = (m.org, m.today(), m.time_zone, work_management_on(m))
     keeper = _keeper(m.s)
     with keeper.one_at_a_time(key):
-        at, generation = m.s.applied(), _generation(m.s)
+        generation, at = _place(m.s)
         kept = keeper.get(key)
         if kept is not None and kept.generation == generation and kept.at <= at:
             kept = _brought_up_to_date(m, kept, at)
@@ -133,9 +136,15 @@ def year(m) -> Kept:
         return kept
 
 
-def _generation(store) -> int:
+def _place(store) -> tuple[int, int]:
+    """Where the graph is: (a count that moves when it's made again from a log that isn't the same, how far it
+    is in the log). On Neo4j that's the log's count of erasures (purge.py): made again from the same log, it's the
+    same graph. Both are read under the lock a rebuild holds, so never one from before it and one from after."""
     token = getattr(store, "read_token", None)
-    return token()[0] if token is not None else store._log_epoch()
+    if token is not None:
+        return token()
+    with store._lock:
+        return store._log_epoch(), store.applied()
 
 
 def every_subject(m) -> set[str]:
@@ -173,7 +182,8 @@ def _brought_up_to_date(m, kept: Kept, at: int) -> Kept | None:
     events = m.s.events(m.org, MAX_EVENTS + 1, since=kept.at) if at > kept.at else []
     if len(events) > MAX_EVENTS:
         return None
-    near = [e for e in events if e["type"] not in NO_DATE]
+    each = [x for e in events for x in (e["payload"].get("events") or [] if e["type"] in HOLDS else [e])]
+    near = [e for e in each if e["type"] not in NO_DATE]
     if any(e["type"] not in NEAR for e in near):
         return None
     ids: set[str] | None = set()

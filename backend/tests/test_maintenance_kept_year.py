@@ -5,7 +5,7 @@ from datetime import date, datetime, time, timedelta, timezone
 
 import pytest
 
-from backend.maintenance import kept_year, plan_year, service
+from backend.maintenance import kept_year, plan_year, purge, service
 from backend.maintenance.service import PROJECTORS, Invalid, Maintenance
 from backend.maintenance.store import GraphStore
 
@@ -105,16 +105,63 @@ def test_only_what_a_change_can_move_is_worked_out_again(m, monkeypatch):
     assert asked == [6, 1, 6]
 
 
-def test_another_day_or_a_rebuilt_graph_starts_afresh(m, clock, monkeypatch):
+def test_a_draft_issued_and_a_new_asset_are_worked_out_on_their_own(m, monkeypatch):
+    pumps = [m.create_position(f"Feed pump {i}")["id"] for i in range(6)]
+    tasks = [m.create_task(p, "Grease", 1, unit="months")["id"] for p in pumps]
+    asked = _count(monkeypatch)
+    kept_year.year(m)
+    draft = m.open_draft("Less often", [{"do": "tasks.update", "args": {"task_id": tasks[0], "interval": 3}}])
+    asked.clear()
+    m.issue_draft(draft["id"])
+    kept_year.year(m)
+    assert asked[-1] == 1 and 6 not in asked
+    fan = m.create_position("Fan")["id"]
+    m.create_task(fan, "Clean", 1, unit="months")
+    kept_year.year(m)
+    assert asked[-1] == 1 and 7 not in asked
+    kept = kept_year.year(m)
+    assert {t["name"] for t in kept.tasks.values()} == {"Grease", "Clean"}
+
+
+def test_another_day_starts_afresh(m, clock, monkeypatch):
     pump = m.create_position("Feed pump A")["id"]
     m.create_task(pump, "Grease", 1, unit="months")
     asked = _count(monkeypatch)
     kept_year.year(m)
     clock["on"] += timedelta(days=1)
     kept_year.year(m)
+    assert asked == [1, 1]
+
+
+def test_a_graph_made_again_gives_the_same_year(m):
+    pump = m.create_position("Feed pump A")["id"]
+    m.create_task(pump, "Grease", 1, unit="months")
+    was = kept_year.year(m)
+    m.s.rebuild()
+    now = kept_year.year(m)
+    assert (now.tasks, now.packages, now.to) == (was.tasks, was.packages, was.to)
+
+
+@pytest.mark.sqlite_only
+def test_a_rebuilt_graph_starts_afresh(m, monkeypatch):
+    # The graph in memory counts its rebuilds; on Neo4j only an erasure makes it a different graph.
+    pump = m.create_position("Feed pump A")["id"]
+    m.create_task(pump, "Grease", 1, unit="months")
+    asked = _count(monkeypatch)
+    kept_year.year(m)
     m.s.rebuild()
     kept_year.year(m)
-    assert asked == [1, 1, 1]
+    assert asked == [1, 1]
+
+
+def test_history_erased_leaves_the_kept_year(m):
+    pumps = [m.create_position(f"Feed pump {i}")["id"] for i in range(2)]
+    for pump in pumps:
+        m.create_task(pump, "Grease", 1, unit="months")
+    assert {t["position"]["id"] for t in kept_year.year(m).tasks.values()} == set(pumps)
+    m.s.log.purge(m.org, purge.plan(m.s, m.org, purge.closure(m.s, m.org, [pumps[0]]))["seqs"], "2027-01-05")
+    m.s.sync()
+    assert {t["position"]["id"] for t in kept_year.year(m).tasks.values()} == {pumps[1]}
 
 
 def test_too_many_tasks_are_refused_in_words(m, monkeypatch):
