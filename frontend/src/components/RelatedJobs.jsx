@@ -4,7 +4,7 @@ import { copyWorkOrder, linkWorkOrders, listMaintenanceWorkOrders, unlinkWorkOrd
 import { workOrderPath } from "../maintenanceOrders.js";
 import { tooLong } from "../maintenanceText.js";
 import { saveErrorText } from "../confirm.js";
-import { copyNote, copyToSend, jobsToLink, linkChoices, linkLabel, linkToSend, relatedRows } from "../relatedJobs.js";
+import { copyNote, copyToSend, coversRows, jobsToLink, linkChoices, linkLabel, linkToSend, relatedRows } from "../relatedJobs.js";
 import { Field, fmtDate } from "./MaintenanceParts.jsx";
 import Panel from "./Panel.jsx";
 import Button from "./ui/Button.jsx";
@@ -19,8 +19,8 @@ import FormModal from "./ui/FormModal.jsx";
 export default function RelatedJobs({ wo, editable, onChanged }) {
   const [busy, setBusy] = useState(null);
   const [failed, setFailed] = useState(null);
-  const rows = relatedRows(wo);
-  if (!rows.length) return null;
+  const rows = relatedRows(wo), covers = coversRows(wo);
+  if (!rows.length && !covers.length) return null;
   const unlink = async (r) => {
     setBusy(`${r.how}${r.id}`);
     setFailed(null);
@@ -46,6 +46,7 @@ export default function RelatedJobs({ wo, editable, onChanged }) {
             )}
           </li>
         ))}
+        {covers.map((c) => <li key={c.key} className="wrap-anywhere">{c.text}</li>)}
       </ul>
       {failed && <Callout tone="danger">{failed}</Callout>}
     </Panel.Section>

@@ -11,16 +11,18 @@ import Loading from "./ui/Loading.jsx";
 import LoadFailed from "./LoadFailed.jsx";
 import { ShowMe } from "./SectionPage.jsx";
 import { planPath } from "../maintenancePlans.js";
+import { formatDate } from "../dates.js";
 import "./ExplorerStrategy.css";
 
 // The Explorer's Maintenance › Strategy view (explorerTabs.js PANEL_TABS; operators only, as the
 // rest of Maintenance): the packages on the asset the position picked is in, longest interval
 // first, with how often each comes, its window and how its visits meet the others' (covers,
-// joins, needs, and the other way round), and the read's flags as notes on their rows. A
+// joins, needs, and the other way round), its next visits with what becomes of each (covered, or done
+// with another's), and the read's flags as notes on their rows. A
 // package's name opens it beside the Tasks table (?tab=maintenance&mpkg=), as everywhere else in
 // the Explorer. The read is per asset, so a position inside an asset shows its asset's packages
-// and says whose they are; a place has none of its own and says so. No dates: the visits and what
-// they come to are on the asset's plan, a link away.
+// and says whose they are; a place has none of its own and says so. What the visits come to is on the
+// asset's plan, a link away.
 
 const GUIDE = { guide: "lsa" };
 
@@ -50,6 +52,15 @@ function MeetCell({ lines, to }) {
           {l.clock && ` · ${l.clock}`}
         </span>
       ))}
+    </div>
+  );
+}
+
+function VisitsCell({ visits }) {
+  if (!visits.length) return <span title="No visit to come">—</span>;
+  return (
+    <div className="stack gap-1">
+      {visits.map((v) => <span key={v.key}><span className="maint-nowrap">{formatDate(v.due)}</span>{v.text && <span className="text-muted sm">: {v.text}</span>}</span>)}
     </div>
   );
 }
@@ -114,6 +125,7 @@ export default function ExplorerStrategy({ row, version = 0 }) {
                 <th scope="col">How often</th>
                 <th scope="col">Window</th>
                 <th scope="col">When visits meet</th>
+                <th scope="col">Next visits</th>
               </tr>
             </thead>
             <tbody>
@@ -135,10 +147,11 @@ export default function ExplorerStrategy({ row, version = 0 }) {
                     <td>{p.every}</td>
                     <td>{p.window}</td>
                     <td><MeetCell lines={p.lines} to={to} /></td>
+                    <td><VisitsCell visits={p.visits} /></td>
                   </tr>
                   {p.notes.length > 0 && (
                     <tr>
-                      <td colSpan={4}>
+                      <td colSpan={5}>
                         <div className="stack gap-2">
                           {p.notes.map((text) => (
                             <Callout key={text} tone="warning" role={null} className="mt-0">{text}</Callout>
@@ -152,7 +165,7 @@ export default function ExplorerStrategy({ row, version = 0 }) {
             </tbody>
           </table>
         </div>
-        <p className="text-muted sm mt-3 mb-0">The visits to come, with their hours and cost, are on its plan.</p>
+        <p className="text-muted sm mt-3 mb-0">What the visits take, in hours and cost, is on its plan.</p>
       </Card>
     </div>
   );

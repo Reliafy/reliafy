@@ -3,6 +3,7 @@
 // or a work package, is due, its job raised or not. Pure functions, tested in visitMoves.test.js.
 import { formatDate } from "./dates.js";
 import { formatDecimals } from "./format.js";
+import { keptText } from "./visitsMeet.js";
 
 const day = (iso) => formatDate(iso) || "";
 const weekday = (iso) => formatDate(iso, { weekday: true }) || "";
@@ -46,6 +47,12 @@ export function movedText(v) {
     out.push(LAW_WHY[v.by_law] ? `${own}. ${LAW_WHY[v.by_law]}, so it's on ${weekday(v.due)}.` : `${own}, so it's on ${weekday(v.due)}.`);
   } else if (v.moved === "returned") {
     out.push(`Due ${day(v.original_due)} before it was out of service, now ${day(v.due)}.`);
+  } else if (v.moved === "joined") {
+    out.push(v.due === v.original_due ? `Done with ${v.with.name} that day.`
+      : `Due ${day(v.original_due)}, done with ${v.with.name} on ${day(v.due)}.`);
+  } else if (keptText(v)) {
+    const why = keptText(v);
+    out.push(sentence(why[0].toUpperCase() + why.slice(1)));
   }
   if (v.skipped) out.push(`Skipped: ${reasonBy(v.skipped)}`);
   if (v.in_window === true) out.push("Done inside its original window.");
@@ -53,8 +60,12 @@ export function movedText(v) {
   return out.join(" ");
 }
 
-// The line under a date in a list: "moved from 1 Jan 2027", or "".
-export const movedFrom = (v) => (v?.moved && v.original_due && v.original_due !== v.due ? `moved from ${day(v.original_due)}` : "");
+// The line under a date in a list: "moved from 1 Jan 2027", "done with Annual overhaul, moved from 1 Jan 2027", why
+// one linked to another's visit is still on its own date, or "".
+export function movedFrom(v) {
+  const from = v?.moved && v.original_due && v.original_due !== v.due ? `moved from ${day(v.original_due)}` : "";
+  return [v?.moved === "joined" && v.with ? `done with ${v.with.name}` : "", from].filter(Boolean).join(", ") || keptText(v);
+}
 
 // The visit before this one, when it was skipped, or "".
 export function lastSkipText(v) {

@@ -46,7 +46,7 @@ export function updatePackage(id, body) {
 }
 // How a top package's visits meet others on its asset: {covers?, joins?, needs?: [package ids],
 // early_days?, when_covered?: "restart" | "keep" | "by_timing"}. Left out keeps what's stored;
-// [] clears a list. Recorded only (no due dates change). Answers the package.
+// [] clears a list. Its next visits, and theirs, follow it. Answers the package, with `warnings`.
 export function setPackageOverlap(id, body) {
   return request(`/api/maintenance/packages/${encodeURIComponent(id)}/overlap`, {
     method: "PUT",
@@ -54,7 +54,7 @@ export function setPackageOverlap(id, body) {
     body: JSON.stringify(body || {}),
   });
 }
-// The choices for a package's overlap links: its asset's live top packages, each with its overlap
+// The choices for a package's overlap links: its asset's live top packages, each with its overlap and next visits
 // (GET packages/strategy; positionId: any position on the asset).
 export function getOverlapChoices(positionId) {
   return request(`/api/maintenance/packages/strategy${qs({ position_id: positionId })}`);
