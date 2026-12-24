@@ -12,6 +12,7 @@ import PointMoveModal from "./PointMoveModal.jsx";
 import { ChannelView } from "./SignalsPanel.jsx";
 import SignalStorage from "./SignalStorage.jsx";
 import { usePanelMenu } from "../panelMenu.js";
+import { everyText } from "../rcmWorksheet.js";
 import {
   READINGS_INTRO, canEditReadings, chartData, dayText, numberText, pageState, readingValueText, pointDates, pointMeta, rangeFact, readingDate,
   settingChangeRows, settingSummary, trendText,
@@ -184,7 +185,7 @@ export function LinkReadingTaskModal({ point, onClose, onDone }) {
           </p>
           <Field label="Task that reads it">
             <Select value={taskId} onChange={(e) => setTaskId(e.target.value)} aria-label="Task that reads it">
-              {tasks.map((t) => <option key={t.id} value={t.id}>{t.name} (every {t.interval} {t.unit})</option>)}
+              {tasks.map((t) => <option key={t.id} value={t.id}>{t.name} ({everyText(t)})</option>)}
             </Select>
           </Field>
         </>
