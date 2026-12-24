@@ -49,13 +49,18 @@ function overWords(n, unit, days) {
 }
 
 // Where a saved task's dates go on from, for the example: the plan's own, or, choosing it now, the date it
-// has. {date, first (whether that's one of them), reading, due, due_reading}; null for a new task.
-export function planOf(task) {
+// has. asSaved: false once its interval has been changed, so the next one it has no longer stands (one never
+// done counts from the day it was made then). {date, first (whether that's one of them), reading, due,
+// due_reading}; null for a new task.
+export function planOf(task, asSaved = true) {
   if (!task?.counts_from) return null;
   const limit = (task.limits || [])[0] || {};
+  const never = !task.first_due && !task.last_done;
   const from = task.counts_from.plan
-    || { date: task.first_due || task.last_done || limit.next_due, first: !!task.first_due || !task.last_done, reading: null };
-  return { ...from, due: isCalendar(task.unit) ? limit.next_due || null : null, due_reading: limit.due_at_reading ?? null };
+    || (never && !asSaved && limit.next_due && isCalendar(task.unit)
+      ? { date: addTo(limit.next_due, -Number(task.interval), task.unit), first: false, reading: null }
+      : { date: task.first_due || task.last_done || limit.next_due, first: !!task.first_due || never, reading: null });
+  return { ...from, due: asSaved && isCalendar(task.unit) ? limit.next_due || null : null, due_reading: asSaved ? limit.due_at_reading ?? null : null };
 }
 
 // The same for a package by its hour meter (its cadence.by_hours): the next of its readings to come.

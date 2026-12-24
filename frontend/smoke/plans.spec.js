@@ -30,6 +30,9 @@ for (const width of [1280, 400]) {
     await page.getByRole("menuitem", { name: "Change it…" }).click();
     dialog = page.getByRole("dialog");
     await dialog.getByRole("spinbutton").first().fill("4");
+    const counts = dialog.getByRole("group", { name: "The next one counts from" });
+    await expect(counts.getByRole("radio", { name: "The day it was done" })).toHaveAttribute("aria-checked", "true");
+    await counts.getByRole("radio", { name: "The plan's dates" }).click();
     await dialog.getByRole("button", { name: "Add to the draft" }).click();
     await expect(page.getByText(/1 change in it so far/)).toBeVisible();
     expect(await everyNow()).toBe(was);
@@ -38,6 +41,7 @@ for (const width of [1280, 400]) {
     await page.getByRole("button", { name: /^Review draft/ }).click();
     await expect(page.getByRole("heading", { name: "The next 12 months" })).toBeVisible({ timeout: 30_000 });
     await expect(page.getByRole("heading", { name: /^Tasks that move/ })).toBeVisible();
+    await expect(page.getByText(/every 4 weeks; the next one counts from the plan's dates/)).toBeVisible();
     await fits();
     await page.getByRole("button", { name: "Issue…" }).click();
     dialog = page.getByRole("dialog");
@@ -46,6 +50,8 @@ for (const width of [1280, 400]) {
     await expect(page.getByRole("heading", { name: "Issued" })).toBeVisible({ timeout: 30_000 });
     await expect(page.getByRole("link", { name: "Version 1" })).toBeVisible();
     expect(await everyNow()).not.toBe(was);
+    const after = await (await request.get(`/api/maintenance/tasks/${task.id}/lsa`)).json();
+    expect(after.task.counts_from.value).toBe("plan");
     await expectHealthy(page, problems, { label: `issued draft at ${width} px` });
     await postOk(request, `/api/maintenance/plans/${plan.id}/retire`, { reason: "smoke test" });
     await postOk(request, `/api/maintenance/positions/${pump.id}/retire`, { reason: "smoke test" });

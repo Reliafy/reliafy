@@ -442,7 +442,7 @@ export default function MaintenanceTask({ row, taskId = null, taskName = "", hea
   const firstDue = !lastDone && takesFirstDue(f.how) && f.how.firstDue ? f.how.firstDue : null;
   // Its interval and dates as saved: the plan's own date still stands (a changed one is worked out here).
   const asSaved = !!task && !firstDue && Number(f.interval) === Number(task.interval) && f.unit === task.unit && f.lastDone === (task.last_done || "");
-  const plan = task ? { ...planOf(task), ...(asSaved ? {} : { due: null, due_reading: null }) } : null;
+  const plan = planOf(task, asSaved);
   const onPlan = countsChoice && f.countsFrom === "plan" && !!plan && !firstDue;
   const preview = resp ? null : previewFor(f.how, onPlan
     ? { ...planPreview(plan, { today, lastDone }), count: 3 }

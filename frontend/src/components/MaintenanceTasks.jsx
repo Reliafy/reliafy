@@ -244,7 +244,7 @@ function TaskModal({ task, modes = [], onClose, onDone }) {
   const choice = countsChoice(how, task, whileStored);
   const own = task.counts_from || {};
   const asSaved = Number(how.every) === Number(task.interval) && how.unit === task.unit;
-  const plan = { ...planOf(task), ...(asSaved ? {} : { due: null, due_reading: null }) };
+  const plan = planOf(task, asSaved);
   const [meas, setMeas] = useState({ body: null, error: null });
   const [busy, setBusy] = useState(false);
   // A new timing, or retiring it, asks first where it touches a package or an open work order.

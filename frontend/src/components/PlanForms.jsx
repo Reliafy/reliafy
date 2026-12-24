@@ -148,7 +148,7 @@ function ChangeTask({ task, onClose, onAdd }) {
   // What the next one counts from: a task's own choice on an interval; in a package it's the package's.
   const choice = takesAlso(f.how) && !!own.choice;
   const asSaved = Number(f.how.every) === Number(task.interval) && f.how.unit === task.unit;
-  const plan = { ...planOf(task), ...(asSaved ? {} : { due: null, due_reading: null }) };
+  const plan = planOf(task, asSaved);
   const ops = taskEditOps(task.id, was, choice ? f : { ...f, counts: was.counts }, taskAnchor(task, today(), f.how));
   const problem = howOftenProblem(f.how);
   const missing = !f.name.trim() ? "Give the task a name." : problem || (ops.length ? null : "Nothing changed yet.");

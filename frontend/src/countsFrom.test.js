@@ -67,6 +67,12 @@ test("a saved task's own dates: the plan's, or the one it has now", () => {
   assert.equal(planOf({ ...task, counts_from: { value: "plan", plan: { date: "2025-12-31", first: true, reading: null } } }).date, "2025-12-31");
   assert.equal(planOf({ unit: "hours", limits: [{ next_due: "2026-03-01", due_at_reading: 300 }], counts_from: {} }).due_reading, 300);
   assert.equal(planOf(null), null);
+  // Its interval changed: the date it has no longer stands, and one never done counts from when it was made.
+  assert.deepEqual(planOf(task, false), { date: "2026-01-31", first: false, reading: null, due: null, due_reading: null });
+  const never = { unit: "weeks", interval: 2, limits: [{ next_due: "2027-01-06" }], counts_from: { value: "done" } };
+  assert.deepEqual(planOf(never), { date: "2027-01-06", first: true, reading: null, due: "2027-01-06", due_reading: null });
+  assert.deepEqual(planOf(never, false), { date: "2026-12-23", first: false, reading: null, due: null, due_reading: null });
+  assert.equal(countsExample({ value: "plan", every: "4", unit: "weeks", today: TODAY, plan: planOf(never, false) }), "Done 18 Jan 2027: next 17 Feb 2027.");
 });
 
 test("the dates under How often go on from the plan's own", () => {
