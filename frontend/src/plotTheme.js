@@ -11,6 +11,7 @@
 
 import { csvFileName } from "./csv.js";
 import { formatPercent, formatPlain, formatWithUnit, roundSig } from "./format.js";
+import { plain } from "./chartNumbers.js";
 
 export const ACCENT = "#235edf"; // accent (blue-600)
 export const INK = "#1b1915"; // text (neutral-950)
@@ -293,8 +294,7 @@ export const seriesSymbol = (i) => SYMBOLS[i % SYMBOLS.length];
 
 // What a chart is, in words, for a screen reader: its name (else its axes), then its lines.
 export function chartName(name, layout = {}, data = []) {
-  const words = (t) => (typeof t === "string" ? t : t?.text) || ""; // an axis with no title has only its font
-  const title = (ax) => words(ax?.title).replace(/<[^>]+>/g, " ").trim();
+  const title = (ax) => plain(ax?.title); // an axis with no title has only its font
   const y = title(layout?.yaxis);
   const x = title(layout?.xaxis);
   const what = name || (y && x ? `${y} against ${x}` : y || x);
