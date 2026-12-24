@@ -67,6 +67,7 @@ from backend.maintenance.service import (
     MAX_ITEM_CLASSES, MAX_ITEMS, MAX_POSITIONS, USAGE_UNITS, Invalid, Maintenance, NotFound,
     _norm_unit, _text, dated,
 )
+from backend.services.excel import download_cell, entered_cell, text_cells
 
 HIERARCHY, BUILT, LOCATIONS, CLASSES, README = "Hierarchy", "Built items", "Locations", "Classes", "Read me"
 SEP = " > "
@@ -389,6 +390,7 @@ def to_xlsx(data: dict) -> bytes:
             for row in ws.iter_rows(min_row=2, min_col=i, max_col=i):
                 for cell in row:
                     cell.number_format = "@"
+        text_cells(ws)
 
     ws = wb.active
     ws.title = HIERARCHY
@@ -422,7 +424,7 @@ def to_csv(data: dict) -> bytes:
     columns = item_readings.BUILT_COLUMNS if of_built else COLUMNS
     w.writerow([h for _, h, _ in columns])
     for r in data["built_items"] if of_built else data["hierarchy"]:
-        w.writerow([r.get(field, "") for field, _, _ in columns])
+        w.writerow([download_cell(r.get(field, "")) for field, _, _ in columns])
     return buf.getvalue().encode("utf-8-sig")  # the BOM: Excel opens it as UTF-8
 
 
@@ -449,7 +451,7 @@ def _table(header, rows, numbers) -> list[tuple[int, dict]]:
                       "sheet lists.")
     out = []
     for n, r in zip(numbers, rows):
-        cells = [_cell(v) for v in r]
+        cells = [_cell(entered_cell(v)) for v in r]
         if not any(cells):
             continue
         if any(len(c) > MAX_CELL for c in cells):
