@@ -452,3 +452,14 @@ def test_a_clipped_restored_share_is_labelled_with_its_unclipped_value():
     assert rec.clipped_pct(1.14) == "100% (clipped; unclipped 114%)"
     words = rec.restored_range_words([-0.14, 0.70], "grp_i")
     assert words == "90% two-sided range 0% (clipped; unclipped −14%) to 70%, reaching as bad as old"
+
+
+def test_an_effect_with_no_finite_range_reads_without_one():
+    """An upper end too large for a number is left out of the words, never written as "inf"."""
+    from backend import recurrent_models as rec
+
+    category = [{"column": "site", "kind": "category", "reference": "East"}]
+    for name, meta in (("load", []), ("site: West", category)):
+        text, effect = rec._ratio_reading(name, meta, 1.0, [0.0, float("inf")])
+        assert "inf" not in text and "two-sided" not in text and effect == "unclear"
+        assert "two-sided" in rec._ratio_reading(name, meta, 1.5, [1.2, 1.9])[0]

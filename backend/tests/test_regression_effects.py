@@ -19,6 +19,7 @@ import pytest
 from scipy.optimize import brentq
 
 from backend import fitting
+from backend.more_models import cure_coefficients
 
 SHAPE, SCALE = 1.8, 60_000.0
 
@@ -167,3 +168,25 @@ def test_coefficient_ratio_by_effect():
     assert ratio == pytest.approx(0.5) and ci == [pytest.approx(math.exp(-1.0)), pytest.approx(math.exp(-0.1))]
     assert fitting.coefficient_ratio("odds", -math.log(3))[0] == pytest.approx(3.0)
     assert fitting.coefficient_ratio("aft", 0.2, None)[1] is None
+
+
+def test_an_effect_the_data_cant_pin_down_has_no_ratio_range():
+    """An interval millions wide has no finite ratio: no range, never an infinity."""
+    for effect in ("hazard", "aft", "odds"):
+        assert fitting.coefficient_ratio(effect, 0.0, [-9e7, 9e7]) == (1.0, None)
+    assert fitting.coefficient_ratio("hazard", 800.0, None) == (None, None)
+
+
+def test_a_cure_fit_with_an_effect_it_cant_pin_down_still_answers(monkeypatch):
+    """The coefficient, its error and its own interval, with no range on the ratio: an interval
+    too wide for a ratio used to stop the whole fit."""
+    from surpyval import MixtureCure, LogNormal
+
+    df = DF.assign(dusty=DF["dusty"].astype(float))
+    model = MixtureCure(LogNormal).fit_from_df(df, x_col=MAP["x"], c_col=MAP["c"], Z_cols=["dusty"])
+    monkeypatch.setattr(type(model), "standard_errors", lambda self: np.full(len(self.params), 5.7e7))
+    rows = cure_coefficients("lognormal_cure", model)
+    assert sorted(r["part"] for r in rows) == ["incidence", "life"]
+    for row in rows:
+        assert row["ratio"] > 0 and row["ratio_ci"] is None
+        assert row["ci"][0] < -9e7 and row["ci"][1] > 9e7 and row["p"] == pytest.approx(1.0)
