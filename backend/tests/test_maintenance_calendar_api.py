@@ -52,6 +52,41 @@ def test_the_calendar_over_the_routes(api, pump):  # noqa: F811
     assert api.put(f"{M}/calendar/hours", json={}).status_code == 422
 
 
+def test_a_person_and_a_priority_over_the_routes(api, pump):  # noqa: F811
+    assert api.put(f"{M}/usual/{pump['task']}", json={"people": [{"name": "Acme Pumps"}], "priority": "high"}).status_code == 200
+    assert api.post(f"{M}/work-orders/assign", json={"work_order_ids": [pump["job"]], "people": [{"name": "Sam Lee"}]}).status_code == 200
+    for asked, day in (("person=name:Acme Pumps", {_on(10): ["Grease bearings"]}), ("person=nobody", {}),
+                       ("person=name:sam lee", {_on(6): ["Fix the guard"]}), ("priority=high", {_on(10): ["Grease bearings"]}),
+                       ("priority=none&trade=fitter", {})):
+        assert _names(api.get(f"{M}/calendar?end={_on(14)}&{asked}").json()) == day, asked
+    read = api.get(f"{M}/calendar?end={_on(14)}&visits=false&person=nobody").json()
+    assert [x["name"] for x in read["people"]] == ["Sam Lee"]  # the visits aren't worked out yet
+    ahead = api.get(f"{M}/calendar/work-ahead?weeks=4&person=name:Sam Lee").json()
+    assert [sum(w[k] for w in ahead["weeks"]) for k in ("jobs", "visits")] == [1, 0]
+    assert ([x["name"] for x in ahead["people"]], ahead["priorities"]) == (["Acme Pumps", "Sam Lee"], ["high"])
+    refused = api.get(f"{M}/calendar?priority=soon")
+    assert refused.status_code == 422 and "riority" in refused.json()["detail"]
+
+
+def test_a_person_and_a_priority_as_actions(env):  # noqa: F811
+    async def go(client):
+        async def call(action, **args):
+            return await client.call_tool("maintenance", {"action": action, "args": args})
+
+        pid = _ok(await call("positions.create", name="Feed pump B"))["id"]
+        for title, priority in (("Reseat the valve", "urgent"), ("Paint the guard", None)):
+            job = _ok(await call("work_orders.open", position_id=pid, title=title, due=_on(4)))["id"]
+            if priority:
+                _ok(await call("people.set_priority", work_order_ids=[job], priority=priority))
+        return (_ok(await call("calendar.show", end=_on(14), on=pid, priority="urgent")),
+                _ok(await call("calendar.show", end=_on(14), on=pid, priority="none", person="nobody")),
+                _ok(await call("calendar.work_ahead", weeks=2, on=pid, priority="urgent")))
+
+    urgent, none, ahead = _session(env["token"], go)
+    assert _names(urgent) == {_on(4): ["Reseat the valve"]} and _names(none) == {_on(4): ["Paint the guard"]}
+    assert sum(w["jobs"] for w in ahead["weeks"]) == 1
+
+
 def test_somebody_who_may_only_view_sees_it_and_sets_nothing(api, pump):  # noqa: F811
     from backend.main import app
     from backend.maintenance import runtime

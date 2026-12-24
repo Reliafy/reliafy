@@ -2,6 +2,7 @@
 // through Defer, a team's rule holds it where it was, and the keyboard and the ⋯ menu do the same. A list on a
 // phone. Work ahead: the hours each week needs beside what each trade has.
 import { test, expect, open } from "./health.js";
+import { choose } from "./select.js";
 import { asks, day, healthy, sendIt, sent, sideways, team, typed } from "./team.js";
 
 // A Wednesday at least ten days on, so the days beside it are always in the same week of the grid.
@@ -130,6 +131,52 @@ test("on a phone the days are a list, and a job is planned from its menu", async
 });
 
 for (const width of [1280, 400]) {
+  test(`the calendar says who has each thing, and narrows to a person, a group or a priority, at ${width} px`, async ({ page, request, problems }) => {
+    const t = await yard(page, request);
+    try {
+      const { me } = await t.send("get", "/approvals/settings");
+      const { id: fitters } = await t.send("post", "/approvals/groups", { name: "Fitters", people: [me] });
+      await t.send("put", `/usual/${t.guard.id}`, { people: [{ group_id: fitters }], priority: "high" });
+      await t.send("post", "/work-orders/assign", { work_order_ids: [t.job.id], people: [{ name: "Acme Pumps" }] });
+      await t.send("post", "/work-orders/priority", { work_order_ids: [t.job.id], priority: "urgent" });
+      await page.setViewportSize({ width, height: 900 });
+      await open(page, `/maintenance/calendar?view=week&day=${WED}`);
+      const job = page.locator(".cal-entry", { hasText: "Repack the gland" });
+      const visit = page.locator(".cal-entry", { hasText: "Inspect the guard" });
+      const late = page.locator(".cal-entry", { hasText: "Oil leak at the flange" });
+      await expect(job).toContainText("Acme Pumps");
+      await expect(job.getByText("Urgent", { exact: true })).toBeVisible();
+      await expect(visit).toContainText("Anyone in Fitters");
+      const [person, priority] = ["Assigned to", "Priority"].map((name) => page.getByRole("combobox", { name }));
+      const shows = async (...cards) => {
+        for (const c of [job, visit, late]) await expect(c).toHaveCount(cards.includes(c) ? 1 : 0);
+      };
+      await shows(job, visit, late);
+      await choose(person, { label: "Acme Pumps" });
+      await shows(job);
+      await choose(person, "me"); // a group's work is everyone's in it
+      await shows(visit);
+      await choose(person, { label: "Anyone in Fitters" });
+      await shows(visit);
+      await choose(person, "nobody");
+      await shows(late);
+      await choose(person, { label: "Everyone" });
+      await choose(priority, "urgent");
+      await shows(job);
+      expect(new URL(page.url()).searchParams.get("priority")).toBe("urgent");
+      expect(await sideways(page)).toBeLessThanOrEqual(0);
+      // Work ahead is narrowed the same way, and its hours aren't held against the trade's.
+      await t.send("put", "/calendar/hours", { hours: { Fitter: 4 } });
+      await page.getByRole("tab", { name: "Work ahead" }).click();
+      await expect(page.getByText("they aren't compared with part of it")).toBeVisible();
+      await expect(page.getByText("2 h over")).toHaveCount(0);
+      expect(await sideways(page)).toBeLessThanOrEqual(0);
+      await healthy(page, problems, `the calendar's people at ${width} px`);
+    } finally {
+      await t.gone();
+    }
+  });
+
   test(`work ahead says which week a trade has too much in, at ${width} px`, async ({ page, request, problems }) => {
     const t = await yard(page, request);
     try {

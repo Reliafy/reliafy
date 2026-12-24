@@ -158,7 +158,8 @@ def seed(m) -> dict:
     bought = m.place_part_order(part, site, 4, f"{MARK} supplies", note=f"{MARK} rush")["id"]
     m.receive_part_order(bought, 1)
     m.set_trade_hours({f"{MARK} fitters": 38})
-    line = m.log_labour(order, 2, f"{MARK} fitter")["labour"][0]["id"]
+    m.add_cost(found, f"{MARK} crane", 15)
+    line = m.s.nodes(m.org, "Cost")[0]["id"]
     profile = m.save_import_profile(f"{MARK} mapping", "work_orders", {"title": f"{MARK} text"})["id"]
     return {"location_id": site, "position_id": pump, "item_id": item, "manufacturer_id": maker, "class_id": klass,
             "item_class_id": klass, "part_id": part, "child_id": child, "listing_id": listing,
