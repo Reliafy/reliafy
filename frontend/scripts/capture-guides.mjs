@@ -576,10 +576,14 @@ async function calculate(page) {
   await validate(page);
   await page.locator(".rbd-tabs .tab", { hasText: /^Calculator$/ }).click();
   await wait(500);
-  await page.getByRole("button", { name: /^Calculate$/ }).click();
-  await wait(500);
-  // Its label comes back when the answer is in.
-  await page.getByRole("button", { name: /^Calculate$/ }).waitFor({ timeout: 60000 });
+  await runCalculator(page);
+}
+// Press Calculate and wait for its answer: the button reads "Calculating…" and can't be pressed
+// while it works, and steps back to a secondary button once a current answer is under it.
+async function runCalculator(page) {
+  const run = page.locator('[data-wt="rbd-calculate"]');
+  await run.click();
+  await page.locator('[data-wt="rbd-calculate"].secondary:enabled').waitFor({ timeout: 60000 });
   await wait(2500);
 }
 // The model page's Calculator tab.
@@ -691,13 +695,18 @@ async function main() {
         await wait(600);
       } },
     // --- Accelerated life ---
-    { file: "alt-01-new.png", url: "/models/alt/new", settle: 1200 },
+    // The Model step, where the distribution and the relationship are chosen.
+    { file: "alt-01-new.png", url: "/models/alt/new?dataset=sample-ds-insulating-fluid", settle: 2500 },
     { file: "alt-02-lifestress.png", url: `/models/alt/${S.altModel}`, settle: 2500 },
     { file: "alt-03-probplot.png", url: `/models/alt/${S.altModel}`, settle: 1800,
       async act(page) { await press(page, /^Probability plot$/); await wait(1800); } },
     { file: "alt-04-uselevel.png", url: `/models/alt/${S.altModel}`, settle: 1800,
-      async act(page) { await press(page, /^Calculator$/); await wait(1200);
-                        await page.getByRole("button", { name: /Calculate at use level/i }).click().catch(() => {}); await wait(3000); } },
+      async act(page) {
+        await press(page, /^Calculator$/); await wait(1200);
+        // Two buttons say it until there's an answer: the empty result's link and the form's own.
+        await page.getByRole("button", { name: /^Calculate at use level$/ }).last().click();
+        await page.getByText(/^Acceleration factor$/).first().waitFor({ timeout: 30000 }); await wait(1500);
+      } },
     // Planning the next accelerated test from the sample fit, at a use stress of 20 kV.
     { file: "alt-05-plan.png", url: `/strategy/test-planning/accelerated?model=${S.altModel}`, settle: 2000,
       async act(page) {
@@ -708,7 +717,8 @@ async function main() {
         await wait(600);
       } },
     // --- Recurrent events ---
-    { file: "recurrent-01-new.png", url: "/models/recurrent/new", settle: 1200 },
+    // The Model step: how the history is read, how repairs work and the growth model.
+    { file: "recurrent-01-new.png", url: "/models/recurrent/new?dataset=sample-ds-compressor-events", settle: 2500 },
     { file: "recurrent-02-mcf.png", url: `/models/recurrent/${S.recurrent}`, settle: 2500 },
     // --- Degradation ---
     { file: "degradation-01-model.png", url: `/models/degradation/${S.degradation}`, settle: 2500 },
@@ -721,13 +731,14 @@ async function main() {
         await page.locator(".sel-trigger", { hasText: /Bearing life — Weibull/ }).waitFor(); await wait(400);
         await page.getByLabel(/Planned replacement cost/).fill("1000");
         await page.getByLabel(/Unplanned/).fill("8000");
-        await page.getByRole("button", { name: /^Calculate( again)?$/ }).click(); await wait(3000);
+        await page.getByRole("button", { name: /^Calculate( again)?$/ }).click();
+        await page.locator(".result-summary").first().waitFor({ timeout: 30000 }); await wait(1500);
       } },
     // Shutdown calendar: Weibull α 365 days, β 2; a shut every 180 days at 100,
     // a failure 400, a change between shuts 150 → replace if older than 138 days.
     { file: "replacement-02-calendar.png", url: "/strategy/replacement?mode=calendar", settle: 1800,
       async act(page) {
-        await press(page, /^Parameters$/); await wait(400);
+        await press(page, /^Type parameters$/); await wait(400);
         const params = page.locator(".picker .field input");
         await params.nth(0).fill("365");
         await params.nth(1).fill("2");
@@ -759,19 +770,23 @@ async function main() {
     { file: "sif-01-starter.png", url: "/systems/rbds", settle: 1500,
       async act(page) { await page.getByText("Open the starter").first().click(); await wait(2500); } },
     { file: "sif-02-results.png", url: "/systems/rbds", settle: 1500,
-      async act(page) { await page.getByText("Open the starter").first().click(); await wait(2500); await calculate(page); } },
+      async act(page) {
+        await page.getByText("Open the starter").first().click(); await wait(2500); await calculate(page);
+        // The answer and the PFD over time, in one picture.
+        await scrollTo(page.locator(".rbd-sif-answer"), 90);
+      } },
     // --- RCM study (guides/rcm-study.md): the sample, with its evidence statuses ---
     { file: "rcm-study-01.png", url: "/maintenance/rcm/sample-rcm-truck", settle: 2000,
       async act(page) { await page.getByRole("treegrid", { name: "RCM worksheet" }).waitFor({ timeout: 20000 }); await wait(400); } },
     // --- Failure-finding interval: a trip failing once a year (λ = 1/8,760 h), 99% ---
     { file: "ff-01-result.png", url: "/strategy/failure-finding", settle: 1200,
       async act(page) {
-        await press(page, /^Parameters$/); await wait(400);
+        await press(page, /^Type parameters$/); await wait(400);
         await chooseOption(page, "Distribution", /^Exponential$/);
         await page.locator(".picker .field input").first().fill("0.000114155");
         await page.getByLabel("Unit of the model's times").fill("Hours");
         await page.getByRole("button", { name: /^Calculate( again)?$/ }).click();
-        await page.getByText(/Test every/).first().waitFor({ timeout: 20000 }); await wait(800);
+        await page.getByText(/^Test interval for/).first().waitFor({ timeout: 20000 }); await wait(800);
       } },
     // --- Import a diagram: a Galileo file through RBDs → Import. It opens
     // unsaved with its import notes, so nothing is left behind. ---
@@ -810,7 +825,7 @@ async function main() {
       } },
     { file: "crisk-02-incidence.png", url: "/models/m/sample-model-pump-modes", settle: 2500 },
     { file: "crisk-03-by-site.png", url: "/models/m/sample-model-pump-modes", settle: 2500,
-      async act(page) { await page.locator("button.gofr-link").click(); await wait(1500); } },
+      async act(page) { await page.locator(".pnl-fact-go", { hasText: /Gray/ }).click(); await wait(1500); } },
     // --- Covariates: ticking them, the PH coefficients, a changing-load schedule ---
     { file: "cov-01-covariates.png", url: "/models/new?dataset=sample-ds-seal-alt", settle: 1500,
       async act(page) {
@@ -874,8 +889,8 @@ async function main() {
       async act(page) {
         await page.getByRole("button", { name: "To decide" }).first().click(); await wait(600);
         const m = page.locator(".decision-modal");
-        await m.getByRole("button", { name: /^Operational$/ }).click(); await wait(300);
-        await m.getByRole("button", { name: /Fixed-interval replacement/ }).click(); await wait(800);
+        await m.getByRole("radio", { name: /^Operational/ }).click(); await wait(300);
+        await m.getByRole("radio", { name: /^Replace at age/ }).click(); await wait(800);
         await m.getByPlaceholder("e.g. Replace brake pads").fill("Replace the gearbox input bearing");
         await m.getByPlaceholder("Interval").fill("580");
         await m.locator(".choice-tile", { hasText: /Bearing preventive replacement/ }).click(); await wait(500);
@@ -908,7 +923,8 @@ async function main() {
       skip: () => (fx.signals ? null : "Reliafy Maintenance is off on this server (MAINTENANCE_ENABLED); the existing image is kept. Re-capture it with ONLY=signals on a server that has it."),
       async act(page) {
         const bands = page.getByRole("region", { name: "Watch bands" });
-        await bands.getByRole("button", { name: "Edit" }).first().click();
+        await bands.getByRole("button", { name: /^Actions for / }).first().click();
+        await page.getByRole("menuitem", { name: "Edit…" }).click();
         const editor = bands.getByRole("form", { name: /Edit/ });
         await editor.getByLabel(/^Warn above/).fill("0.3"); await editor.getByLabel(/^Alarm above/).fill("0.5");
         await editor.getByLabel(/^To/).fill("60"); await wait(600);
@@ -946,9 +962,7 @@ async function main() {
         const first = page.locator(".rbd-asof-scroll tbody tr").first();
         await choose(first.locator(".sel-trigger"), "age");
         await first.locator("input[type=number]").fill("3000");
-        await page.getByRole("button", { name: /^Calculate$/ }).click();
-        await page.locator(".rbd-calc :is(.rbd-avail, .stat)").first().waitFor({ timeout: 60000 });
-        await wait(2500);
+        await runCalculator(page);
         await scrollTo(page.locator(".rbd-asof-panel"), 120);
       } },
     // Availability guide.
@@ -966,7 +980,7 @@ async function main() {
     { file: "ccf-01-select.png", url: `/systems/b/${fx.ccfUngroupedId}`, settle: 1400,
       async act(page) { await arrange(page); await selectPumps(page); } },
     { file: "ccf-02-beta.png", url: `/systems/b/${fx.ccfUngroupedId}`, settle: 1400,
-      async act(page) { await arrange(page); await selectPumps(page); await page.getByRole("button", { name: /Common-cause group/i }).click(); await wait(900); } },
+      async act(page) { await arrange(page); await selectPumps(page); await page.getByRole("button", { name: /Common-cause group \(/ }).click(); await wait(900); } },
     { file: "ccf-03-grouped.png", url: `/systems/b/${fx.ccfId}`, settle: 1400, act: arrange },
     { file: "ccf-04-impact.png", url: `/systems/b/${fx.ccfId}`, settle: 900, act: calculate },
     // Safety function: a second valve alongside the first, in a common-cause group.
@@ -984,7 +998,9 @@ async function main() {
     { file: "cbr-03-unit.png", url: `/models/joint/${fx.joint.modelId}`, settle: 3000,
       async act(page) {
         // Risk now shows the riskiest unit beside the table (no scrolling: the tab fits the screen).
-        await page.locator(".joint-unit-sum").waitFor({ timeout: 20000 }); await wait(2000);
+        await page.locator(".joint-unit-sum").waitFor({ timeout: 20000 });
+        // Beside the table there's room for one of its two charts: the risk table's picture has the other.
+        await press(page, /^Its vibration$/); await wait(2000);
       } },
     { file: "cbr-04-rbd.png", url: `/systems/b/${fx.joint.rbdId}`, settle: 1600,
       async act(page) { await page.locator(".rbd-comp", { hasText: "Pump P8" }).dblclick(); await wait(1500); } },
@@ -1015,15 +1031,16 @@ async function main() {
       async act(page) {
         await page.locator(".rbd-tabs .tab", { hasText: /^Calculator$/ }).click(); await wait(600);
         await page.locator(".rbd-network-controls input[type=number]").fill("10");
-        await page.getByText(/stay connected\s+for/).first().waitFor({ timeout: 30000 }); await wait(2000);
+        await page.getByText(/^Reliability at 10 years$/).first().waitFor({ timeout: 30000 }); await wait(2000);
       } },
     // --- Targets and design (rbd-targets-and-design) ---
     { file: "targets-01-allocate.png", url: `/systems/b/${fx.design?.greenhouse}`, settle: 1600,
       async act(page) {
         await rbdTab(page, "Targets");
-        const targets = page.locator(".rbd-targets");
+        // Design has a Mission time too, and every tab stays on the page.
+        const targets = page.locator(".rbd-targets-controls");
         await targets.getByLabel(/^Target reliability/).fill("97");
-        await targets.getByLabel("Mission time (hours)").fill("2000");
+        await targets.getByLabel(/^Mission time/).fill("2000");
         await page.getByRole("button", { name: /^Allocate$/ }).click();
         await page.locator(".rbd-targets-result").waitFor({ timeout: 30000 }); await wait(800);
       } },
@@ -1037,8 +1054,8 @@ async function main() {
     { file: "targets-03-design.png", url: `/systems/b/${fx.design?.greenhouse}`, settle: 1600,
       async act(page) {
         await rbdTab(page, "Design");
-        const design = page.locator(".rbd-design");
-        await design.getByRole("spinbutton", { name: "Mission time (hours)" }).fill("2000");
+        const design = page.locator(".rbd-design-goal");
+        await design.getByLabel(/^Mission time/).fill("2000");
         await press(page, "Cheapest to reach a target"); await wait(300);
         await design.getByLabel(/^Target reliability/).fill("97");
         const costs = page.locator(".rbd-design-grid tbody tr input.rbd-design-num:not(.sm)");
@@ -1064,7 +1081,7 @@ async function main() {
       async act(page) {
         await calculate(page);
         await page.locator(".rbd-mission-body").waitFor({ timeout: 30000 }); await wait(1500);
-        await page.locator(".rbd-mission summary", { hasText: "Each phase" }).click(); await wait(600);
+        await page.locator(".rbd-mission .fold-head", { hasText: "Each phase" }).click(); await wait(600);
         await scrollTo(page.locator(".rbd-mission"), 40);
       } },
     // --- Production availability ---
@@ -1072,7 +1089,7 @@ async function main() {
       async act(page) {
         await page.locator(".rbd-comp", { hasText: "Stock pump 1" }).dblclick(); await wait(1200);
         // Scroll the dialog's body to its end, where the Capacity section is.
-        await page.getByLabel("Capacity while it works").evaluate((el) => {
+        await page.locator(".modal").getByRole("button", { name: /Capacity$/ }).evaluate((el) => {
           let box = el.parentElement;
           while (box && box.scrollHeight <= box.clientHeight) box = box.parentElement;
           if (box) box.scrollTop = box.scrollHeight;
@@ -1083,7 +1100,7 @@ async function main() {
       async act(page) {
         await calculate(page);
         await page.locator(".rbd-production-body").waitFor({ timeout: 30000 }); await wait(1000);
-        await page.locator(".rbd-production").getByText("Capacity distribution and details").click(); await wait(1500);
+        await page.locator(".rbd-production .fold-head").click(); await wait(1500);
         await scrollTo(page.locator(".rbd-production"), 40);
       } },
     // --- Costs, intervals and what to improve ---
@@ -1099,7 +1116,7 @@ async function main() {
     { file: "costs-01-block.png", url: `/systems/b/${fx.design?.repairable}`, settle: 1600,
       async act(page) {
         await page.locator(".rbd-comp", { hasText: "Saw A" }).dblclick(); await wait(1000);
-        await page.locator(".modal").getByRole("button", { name: /^Costs/ }).first().evaluate((el) => el.scrollIntoView({ block: "center" }));
+        await page.locator(".modal").getByRole("button", { name: /Costs$/ }).evaluate((el) => el.scrollIntoView({ block: "center" }));
         await wait(500);
       } },
     { file: "costs-02-diagram.png", url: `/systems/b/${fx.design?.repairable}`, settle: 1600,
@@ -1107,7 +1124,7 @@ async function main() {
     { file: "costs-03-ownership.png", url: `/systems/b/${fx.design?.repairable}`, settle: 1400,
       async act(page) {
         await calculate(page);
-        await page.getByRole("button", { name: /^Details/ }).last().click(); await wait(1500);
+        await page.locator(".rs-details > .fold-head", { hasText: /Details/ }).last().click(); await wait(1500);
         await scrollTo(page.locator(".ds-section-h", { hasText: "Cost of ownership" }), 40);
       } },
     { file: "costs-04-intervals.png", url: `/systems/b/${fx.design?.repairable}`, settle: 1600,
@@ -1159,6 +1176,9 @@ async function main() {
         if (s.act) await s.act(page);
         // A shot that drifted onto the sign-in page during its steps is no shot.
         await assertNotSignIn(page, s.url);
+        // Nor is one of an answer still being worked out.
+        await page.waitForFunction(() => ![...document.querySelectorAll("button, [role=status]")]
+          .some((el) => el.offsetParent && /^(Calculating|Fitting|Simulating|Comparing)[^.]*…$/.test(el.textContent.trim())), null, { timeout: 60000 });
         const path = resolve(OUT, s.file);
         await page.screenshot({ path });
         if ((await stat(path)).size < 10_000) throw new Error(`${s.file} is nearly empty`);

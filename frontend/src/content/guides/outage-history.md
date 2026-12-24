@@ -88,7 +88,8 @@ hours. Under it:
 - **Observed MTBF**: uptime per system failure, here **2,185 hours**.
 
 The timeline shows the system up or down along the top, and each block's
-outages beneath it: failures in red, planned outages in amber.
+outages beneath it: failures in red, planned outages in pink, with
+hatching.
 
 **System outages** lists each one, with **Caused by** (the block whose outage
 took the system down) and **Also down** (blocks that were already down). In the
