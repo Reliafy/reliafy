@@ -84,6 +84,7 @@ export const SYNONYMS = {
   "/maintenance/work-orders": ["work orders", "jobs", "due work", "overdue"],
   "/maintenance/packages": ["work packages", "maintenance plan", "planned maintenance", "pm"],
   "/maintenance/plans": ["maintenance plan", "plan versions", "plan drafts", "plan review"],
+  "/maintenance/stores": ["stock", "spare parts", "spares", "inventory", "parts and stock", "parts on order", "reorder point", "to buy", "store"],
   "/maintenance/rcm": ["rcm", "reliability centred maintenance", "reliability centered maintenance", "maintenance strategy"],
   "/data": ["datasets", "upload", "csv", "excel", "import data", "life data", "import readings", "warranty table", "nevada chart",
     "censored data", "suspensions"],

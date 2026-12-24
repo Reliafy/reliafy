@@ -51,6 +51,7 @@ export * from "./api/maintenance/packages.js";
 export * from "./api/maintenance/restarts.js";
 export * from "./api/maintenance/visits.js";
 export * from "./api/maintenance/plans.js";
+export * from "./api/maintenance/stores.js";
 export * from "./api/maintenance/fieldReports.js";
 export * from "./api/maintenance/exports.js";
 export * from "./api/maintenance/webhooks.js";
