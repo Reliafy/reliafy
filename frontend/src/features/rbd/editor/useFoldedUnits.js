@@ -8,23 +8,25 @@ import { asDrawn, boxSizes, foldView, foldable, keepShown, lastShown, toBlockCha
 const sameBlocks = (a, b) => a === b || (a.length === b.length
   && a.every((n, i) => n.id === b[i].id && n.type === b[i].type && n.data === b[i].data));
 
-// ``rebaseRef``: set when a diagram has just been opened (useDiagramState), so a new id is another diagram and
-// not this one saved.
+// ``opened`` goes up with each diagram loaded (useDiagramState), so a new id with a new count is another diagram
+// and not this one saved.
 export default function useFoldedUnits({
-  nodes, setNodes, edges, ccfGroups, costsField, savedRbdId, rebaseRef, liveRef, fitWhenMeasured,
+  nodes, setNodes, edges, ccfGroups, costsField, savedRbdId, opened, liveRef, fitWhenMeasured,
 }) {
   const blocksRef = useRef(nodes);
   if (!sameBlocks(blocksRef.current, nodes)) blocksRef.current = nodes;
   const blocks = blocksRef.current;
   // The blocks drawn as one until now: they stay so when their lines go, but not in another diagram.
   const alreadyRef = useRef(new Set());
-  const opened = rebaseRef.current;
-  const groups = useMemo(() => foldable({ ...costsField, nodes: blocks, edges, ccf_groups: ccfGroups }, opened ? undefined : alreadyRef.current),
-    [costsField, blocks, edges, ccfGroups, opened]);
+  const openedRef = useRef(null); // the one drawn before this render
+  const fresh = openedRef.current !== opened;
+  useEffect(() => { openedRef.current = opened; }, [opened]);
+  const groups = useMemo(() => foldable({ ...costsField, nodes: blocks, edges, ccf_groups: ccfGroups }, fresh ? undefined : alreadyRef.current),
+    [costsField, blocks, edges, ccfGroups, fresh]);
 
   // The blocks shown one by one, for this session, by diagram. A first save, or a copy, keeps the choice.
   const [kept, setKept] = useState({ id: null, ids: [] });
-  if (kept.id !== savedRbdId) setKept({ id: savedRbdId, ids: opened ? lastShown(savedRbdId) : kept.ids });
+  if (kept.id !== savedRbdId) setKept({ id: savedRbdId, ids: fresh ? lastShown(savedRbdId) : kept.ids });
   useEffect(() => keepShown(kept.id, kept.ids), [kept]);
   const { folded, shown } = useMemo(() => {
     const own = new Set(kept.ids);

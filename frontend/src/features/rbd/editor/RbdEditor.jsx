@@ -110,7 +110,7 @@ function Builder({ rbdId, imported, embedded = false, pane = null, onSaved, onMe
   const { unitsAt, setUnits, setCount } = useUnits({ nodes, setNodes, edges, setEdges, ccfGroups, setCcfGroups, costsField, newId, fitWhenMeasured, setConnectHint });
   // Identical units are drawn as one box: ``units.drawn`` is what the canvas shows, and everything else reads the
   // diagram itself. React Flow's own getNodes and getEdges give what's drawn, so they're only for the view.
-  const units = useFoldedUnits({ nodes, setNodes, edges, ccfGroups, costsField, savedRbdId, rebaseRef, liveRef, fitWhenMeasured });
+  const units = useFoldedUnits({ nodes, setNodes, edges, ccfGroups, costsField, savedRbdId, opened, liveRef, fitWhenMeasured });
   const nodesNow = useCallback(() => liveRef.current.nodes, [liveRef]);
   const edgesNow = useCallback(() => liveRef.current.edges, [liveRef]);
   const {
