@@ -34,6 +34,8 @@ def plan_impact(body: dict = Body(default={}), m: Maintenance = Depends(maintena
 def settle_task(task_id: str, body: dict = Body(default={}), m: Maintenance = Depends(maintenance_write)) -> JSONResponse:
     """The follow-up to a change: how the task sits in its package (package: {do: every_nth, every_nth},
     {do: move, package_id, every_nth} or {do: own}) and the open work orders to take its line off (take_off:
-    ids; refused for one that has started), with a reason. All of it, or none."""
+    ids; refused for one that has started), with a reason. All of it, or none. Off a visit the plan still has
+    it on, that visit is skipped for it: legal_ok when a law requires the task."""
     body = body or {}
-    return _run(m.settle_task, task_id, body.get("package"), body.get("take_off"), body.get("reason", ""))
+    return _run(m.settle_task, task_id, body.get("package"), body.get("take_off"), body.get("reason", ""),
+                body.get("legal_ok") is True)

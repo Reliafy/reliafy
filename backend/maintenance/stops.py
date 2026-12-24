@@ -139,7 +139,7 @@ class StopOps:
             if h <= 0:
                 raise Invalid("The hours it was stopped must be more than 0.")
             day = _day(on, "day it stopped", self.today())
-            if day > self.latest_day():
+            if on not in (None, "") and day > self.latest_day():
                 raise Invalid("The day it stopped can't be in the future.")
             return {"started": None, "ended": None, "day": day, "hours": h}
         if started in (None, ""):

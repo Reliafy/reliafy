@@ -10,6 +10,7 @@
 //   maintenanceRecent  the packages and tasks this viewer changed lately; with the asset tree alone,
 //                      the assets and failure reports
 //   openReports  the open failure reports, those waiting on the person reading first (null: couldn't be read)
+//   approvals    the requests waiting for this viewer's approval (null: couldn't be read)
 //   failedParts  the names of the parts that failed (cardFailed says which lists they spoil)
 // `summary` null: the request itself failed, so every section says it couldn't load.
 import { modelRows } from "./modelRows.js";
@@ -72,6 +73,7 @@ export function homeFromSummary(summary) {
     // What this viewer changed lately, for Recent: packages and tasks, or (the asset tree alone) assets and reports.
     maintenanceRecent: part("maintenance_recent") || [],
     openReports: "open_reports" in errors ? null : s.open_reports || [],
+    approvals: access ? part("approvals") : undefined,
     failedParts: Object.keys(errors),
     // The lists the first-run starts are worked out from (firstRun.js firstRunFrom).
     firstRunLists: {

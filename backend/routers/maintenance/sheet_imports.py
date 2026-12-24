@@ -3,56 +3,47 @@ reading them (backend/maintenance/imports/). The import itself is POST /import (
 
 from __future__ import annotations
 
-import json
-
 from fastapi import Body, Depends, File, Form, UploadFile
 from fastapi.responses import JSONResponse
-from starlette.concurrency import run_in_threadpool
 
+from backend.maintenance.imports.profiles import with_its_mapping
 from backend.maintenance.service import Invalid, Maintenance
+from backend.routers.maintenance import _gate
 from backend.routers.maintenance._base import maintenance, maintenance_write, router, _run
 
 MAX_FILE = 10 * 1024 * 1024
 
 
-async def sheet_rows(file: UploadFile):
+def sheet_rows(file: UploadFile):
     """An uploaded sheet's rows, or the answer that says why it can't be read."""
     from backend.errors import client_message
     from backend.maintenance import importer
 
-    data = await file.read(MAX_FILE + 1)
+    data = file.file.read(MAX_FILE + 1)
     if len(data) > MAX_FILE:
         return JSONResponse(status_code=413, content={"detail": "The file is over 10 MB."})
     try:
-        return await run_in_threadpool(importer.rows_from_file, data, file.filename or "")
+        return importer.rows_from_file(data, file.filename or "")
     except Invalid as err:
         return JSONResponse(status_code=422, content={"detail": client_message(err)})
     except Exception:  # noqa: BLE001 - an unreadable file
         return JSONResponse(status_code=422, content={"detail": "That file couldn't be read as CSV or Excel."})
 
 
-def profile_given(text: str):
-    """A form's ``profile``: a saved mapping's name or id, or a mapping in full as JSON."""
-    text = (text or "").strip()
-    if not text.startswith("{"):
-        return text or None
-    try:
-        return json.loads(text)
-    except ValueError:
-        raise Invalid("The mapping isn't valid JSON.") from None
+_gate.KEPT_WITH["import_sheet"] = with_its_mapping
 
 
 @router.post("/import/columns")
-async def import_columns(file: UploadFile = File(...), kind: str = Form("history"),
-                         m: Maintenance = Depends(maintenance_write)) -> JSONResponse:
+def import_columns(file: UploadFile = File(...), kind: str = Form("history"),
+                   m: Maintenance = Depends(maintenance_write)) -> JSONResponse:
     """A sheet's headings with examples and codes, the mapping they suggest, and the saved
     mappings that fit it. Nothing is written."""
     from backend.maintenance.imports import preview
 
-    rows = await sheet_rows(file)
+    rows = sheet_rows(file)
     if isinstance(rows, JSONResponse):
         return rows
-    return await run_in_threadpool(_run, preview.columns, m, rows, kind)
+    return _run(preview.columns, m, rows, kind)
 
 
 @router.get("/import/profiles")

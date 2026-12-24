@@ -663,6 +663,7 @@ class RestartLinkOps:
             if found["task_id"] is None:
                 self.cancel_work_order(found["work_order_id"], why)
             else:
+                self.settled.add("skip_visit")  # it's just been restarted, so the visit isn't skipped (approvals/gate.py)
                 self._emit("work_order.line_taken_off", {"id": found["work_order_id"], "task_id": found["task_id"],
                                                          "name": found["tasks"][0], "reason": why, "on": self.today(),
                                                          "by": self.actor})
@@ -992,7 +993,8 @@ class RestartLinkOps:
         day = _day(on, today=self.today())
         subject = self.s.out(self.org, wo["id"], "ON")[0]
         on_job = {t["id"] for t in self.s.out(self.org, wo["id"], "FOR")}
-        out = {"day": day, "closes_as": self.work_order(wo["id"])["closes_as"], "restarted": [], "also_did": self._also_did_rows(subject, on_job, day),
+        out = {"day": day, "closes_as": self.work_order(wo["id"])["closes_as"],
+               "restarted": [], "also_did": self._also_did_rows(subject, on_job, day),
                "later": self.later_also_did(wo["id"], restarts, day), "open_jobs": [], "kept": [], "skipped": [], "quiet": [], "error": None}
         # A form half filled in: a replacement with no item named yet, lines not answered yet.
         actions = [{**a, "new_item": a.get("new_item") or {"name": "New item"}} if a.get("kind") == "replace"

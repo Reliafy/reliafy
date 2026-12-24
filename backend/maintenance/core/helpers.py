@@ -268,13 +268,14 @@ def _dicts(value, what: str, limit: int = MAX_LIST) -> list[dict]:
 def _flat_events(events: list[dict]) -> list[dict]:
     """Events as recorded one by one: an op.applied (a device's change, one event in
     the log), an import.applied (a whole sheet) or a plan_draft.issued (a draft's changes) as
-    the events inside it, each with its time and actor."""
+    the events inside it, each with its time and actor. One can be inside another: a sheet that
+    waited for approval goes in as its draft is issued."""
     out = []
     for e in events:
         if e["type"] in ("op.applied", "import.applied", "plan_draft.issued"):
             inner = e["payload"].get("events") or []
             # Newest first, as the log is read: its own events in reverse too.
-            out += [{**e, "type": i["type"], "payload": i["payload"]} for i in reversed(inner)]
+            out += _flat_events([{**e, "type": i["type"], "payload": i["payload"]} for i in reversed(inner)])
         else:
             out.append(e)
     return out

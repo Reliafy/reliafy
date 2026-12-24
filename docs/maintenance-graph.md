@@ -939,6 +939,82 @@ their agent acts on it with the ordinary tools and marks it `parsed`, then
 Events: `capture.created`, `capture.media_added`, `capture.status`,
 `capture.kept`, `capture.expired`.
 
+## Approvals: a team's own say on which changes wait
+
+Off until a team adds a rule. The code is `backend/maintenance/approvals/`
+(its `__init__` says what the rest of Maintenance calls); `projectors.py`
+lists the events and what each carries. All are new types, so an older log
+replays unchanged.
+
+- `ApprovalGroup` {name, people} and `ApprovalRule` {what, when, steps, own,
+  remind_days, then_ask, after}: patched `removed`, never deleted, so a
+  request can still name them. Both events carry the values before, for the
+  settings' history. `rev` counts saves: a save sent with an old one is
+  refused.
+- `ApprovalStandIn` {person, stand_in, from, to}: days in the workspace's zone.
+- `ApprovalRequest`: the change asked for (`kind`, `context`, `draft_id`), the
+  `steps` as they were when it was sent (a later change to a rule doesn't move
+  a request on its way), `authors`, `answers`, `reminders`, `status` and,
+  once approved, whether the change was made. `APPROVAL_FOR` goes to each
+  task, package, job or position it's about.
+- One `ApprovalInbox` per workspace, `WAITING_APPROVAL` to each request still
+  waiting: counting what waits reads those and nothing else.
+- Who may answer now is worked out on read from the groups, the team and the
+  stand-ins of the day, never stored: someone who leaves the team is no longer
+  asked. A step nobody can answer is reported to the owner and waits.
+  Silence is never a yes.
+- An event records who was signed in (`by`), taken from the session. An answer
+  from anything but a signed-in person is refused before it reaches the log.
+- The daily run works out who is due a reminder and records it
+  (`approval.reminded`), so each is given once. It sends nothing.
+- `backend/maintenance/write_classes.py` says what each write is for this:
+  a change to the plan, a record of what happened, work, set-up, or not
+  controlled. A test fails on a new action or event type that isn't in it.
+
+### Holding a change back
+
+Every way in goes through `approvals/gate.py` before it writes: a route
+(`routers/maintenance/_gate.py`), a tool's action (`mcp_tools/gate.py`), a
+batch, an import, a device's queued changes, a draft being issued.
+
+- With no rule for its class, a change is made as it always was: nothing is
+  copied and nothing more is read.
+- A plan change is made on a throwaway copy first; what it touched there is
+  what the rules are matched on. A match raises `Held` and writes nothing.
+- Deferring, skipping and closing know what they touch, so the method that
+  does it asks (`decide_one` in `approvals/gate_ops.py`), with no copy. A job raised
+  by hand for a date after its visit is a deferral: neither is written until the yes.
+- What an action is can depend on what it's given (`PLAN_WHEN`, `ROUTE_PLAN_WHEN` in
+  `write_classes.py`): closing a job is work, and with `count_from_done`, or a restart the plan
+  doesn't make by itself, a plan change. An import is what its sheet holds (`SHEETS`): one of tasks,
+  packages or dates is a plan change, one of what's there or what happened a record.
+- An import that waits keeps its file, packed (`approvals/files.py`), and its saved mapping
+  written out, as either can be gone by the last yes. A dry run of one, which writes nothing,
+  is tried for real on the copy to say what would be held (`Change.for_real`).
+- Taking a task's line off a visit's job, when the plan still has the task on that visit, skips
+  the visit for it: `settle_task` asks as a skip. Where the visit stays due, nobody is asked.
+- **Sent, a plan change is a draft** (`plan_draft.opened`, `.sent`) holding the
+  change as it was made: `{do, args}` of an action, or `{do: "app.<route
+  function>", args}` from a screen. The last yes issues it, as its author, in
+  the same step. A deferral, a skip or a close is kept on its request
+  (`context.change`) with what has to be the same still (`context.still`).
+- One save on a screen that's several requests is gathered in one draft
+  (`approvals/gather.py`), so it's asked about and made whole. A new record's
+  id is worked out from a key kept with the change (`store.ids_from`): the one
+  the screen was given is the one it has.
+- Approved, but it can't be made (somebody changed the same thing): the
+  request is approved and says why (`approval.finished`, `ok` false), the draft
+  stays with its author, and making it again needs no new yes. Changing it
+  does.
+- Made now and approved after: `approval.requested` with `after`, the change's
+  own events, then `approval.finished`. A rejection only records.
+- Underneath, `_emit` on a workspace with rules refuses a covered event that
+  nobody looked at (`gate.check`): it is there to catch a way in added later.
+  The daily run, projections and imports of history aren't held.
+- A failure report's proposed change is asked about as the task or failure mode it changes. It
+  keeps the change as proposed, so one replaced meanwhile isn't made; notes added to the report
+  don't stop it.
+
 ## A workspace's own settings: work orders on or off
 
 `workspace_settings.set {work_orders, on}` keeps one `WorkspaceSettings` node per

@@ -29,6 +29,7 @@ import json
 
 from backend.maintenance import how_often, plan_year
 from backend.maintenance import task_season as _task_season
+from backend.maintenance.checklist_answers import steps_text
 from backend.maintenance.long_work import when_settled
 from backend.maintenance.store import GraphStore, new_id
 from backend.maintenance.core.dates_costs import add_interval
@@ -484,7 +485,7 @@ class PlanOps:
         tasks = []
         for tid, row in ((t["id"], t) for t in self._plan_tasks(node, ids, year)):
             task = self.s.node(self.org, tid)
-            texts = {"instructions": task.get("instructions") or "", "steps": list(task.get("checklist") or []),
+            texts = {"instructions": task.get("instructions") or "", "steps": steps_text(task),
                      "needs": task.get("resources") or {}}
             tasks.append({
                 "id": tid, "name": row["name"], "on": row["subject"]["name"], "every": row["every"],

@@ -65,16 +65,16 @@ function LineAsk({ row, near, onChange }) {
           <Field label="Highest" size="compact" optional>
             <TextInput type="number" inputMode="decimal" step="any" value={row.highest} onChange={(e) => onChange({ highest: e.target.value })} />
           </Field>
-          {(listed.length > 0 || row.point_id) && (
-            <Field label="Also a reading of" size="compact" optional>
-              <Select value={row.point_id} onChange={pick}>
-                <option value="">Nothing else</option>
-                {missing && <option value={row.point_id}>The measurement set before</option>}
-                {listed.map((p) => <option key={p.id} value={p.id}>{p.name}{p.unit ? ` (${p.unit})` : ""} on {p.on.name}</option>)}
-              </Select>
-            </Field>
-          )}
         </div>
+      )}
+      {row.kind === "number" && (listed.length > 0 || row.point_id) && (
+        <Field label="Also a reading of" size="compact" optional>
+          <Select value={row.point_id} onChange={pick}>
+            <option value="">Nothing else</option>
+            {missing && <option value={row.point_id}>The measurement set before</option>}
+            {listed.map((p) => <option key={p.id} value={p.id}>{p.name}{p.unit ? ` (${p.unit})` : ""} on {p.on.name}</option>)}
+          </Select>
+        </Field>
       )}
       {row.kind === "choice" && (
         <Field label="The choices, one per line" size="compact">

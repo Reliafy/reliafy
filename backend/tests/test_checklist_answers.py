@@ -180,6 +180,34 @@ def test_a_reading_already_there_today_isnt_recorded_twice_and_a_retired_point_d
     _same_after_rebuild(m)
 
 
+def test_an_answer_can_say_the_day_it_was_given(m):
+    pump = m.create_position("Feed pump A")["id"]
+    point = m.add_point(pump, "Vibration", "condition", "mm/s")["id"]
+    task = m.create_task(pump, "Check", 1, checklist=["Wipe it", {"text": "V", "kind": "number", "point_id": point}])
+    job = _job(m, task, pump)["id"]
+    m.check_item(job, 1, value=3.1, on="2026-10-30")
+    assert m.work_order(job)["checklist"][1]["answer"]["on"] == "2026-10-30"
+    assert [(r["value"], r["on"]) for r in m.work_order(job)["readings_taken"]] == [(3.1, "2026-10-30")]
+    m.check_item(job, 0, on="2026-10-30")
+    with pytest.raises(Invalid, match="can't be in the future"):
+        m.check_item(job, 1, value=3, on="2099-01-01")
+    with pytest.raises(Invalid, match="must be a date like"):
+        m.check_item(job, 0, on="soon")
+    _same_after_rebuild(m)
+
+
+def test_versions_of_a_plan_say_when_a_limit_changed(m):
+    pump, task = _pump(m, ["Wipe it down", VIBRATION])
+    plan = m.create_plan(pump)["id"]
+    m.mark_plan_version(plan, "First")
+    assert m.compare_plan_versions(plan, 1)["tasks"]["changed"] == []
+    m.update_task(task["id"], checklist=["Wipe it down", {**VIBRATION, "highest": 2.8}])
+    [changed] = m.compare_plan_versions(plan, 1, wording=True)["tasks"]["changed"]
+    [steps] = changed["fields"]
+    assert steps["field"] == "steps"
+    assert "Vibration, drive end: a number (at most 4.5 mm/s)" in str(steps) and "at most 2.8 mm/s" in str(steps)
+
+
 def test_a_line_that_failed_offers_one_repair_job_and_never_raises_it_by_itself(m):
     pump, task = _pump(m)
     job = _job(m, task, pump)

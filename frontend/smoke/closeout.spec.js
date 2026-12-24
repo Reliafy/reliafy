@@ -19,14 +19,18 @@ async function pump(request) {
   const p = await post("/positions", { name: `Feed pump ${tag}`, parent_id: set.id });
   await post(`/positions/${p.id}/fit`, { new_item: { name: `Pump 17-${tag}` }, on: day(-300) });
   const point = await post(`/positions/${p.id}/points`, { name: `Vibration ${tag}`, kind: "condition", unit: "mm/s" });
-  return { tag, set, position: p, point, post };
+  const clear = async () => {
+    await post(`/positions/${p.id}/remove`, { reason: "swap" });
+    await post(`/positions/${set.id}/retire`, { reason: "smoke test" });
+  };
+  return { tag, set, position: p, point, post, clear };
 }
 const asked = (point) => [LINES[0], { text: LINES[1], kind: "pass_fail" },
   { text: LINES[2], kind: "number", highest: 4.5, point_id: point.id }, { text: LINES[3], kind: "choice", choices: ["Good", "Worn"] }];
 
 for (const width of [1280, 400]) {
   test(`a task's checklist asks for a pass or fail, a number and a choice, at ${width} px`, async ({ page, request, problems }) => {
-    const { tag, position, point } = await pump(request);
+    const { tag, position, point, clear } = await pump(request);
     await page.setViewportSize({ width, height: 900 });
     await open(page, `/asset-register/positions/${position.id}`);
     await page.getByRole("button", { name: "Add task" }).first().click();
@@ -62,11 +66,11 @@ for (const width of [1280, 400]) {
     await panel.getByRole("button", { name: "Save", exact: true }).click();
     await expect.poll(async () => (await read(request, `/tasks/${task.id}/lsa`)).task.checklist_answers.length).toBe(2);
     await expectHealthy(page, problems, { label: `a task's checklist at ${width} px`, root: ".tx" });
-    await postOk(request, `${M}/positions/${position.id}/retire`, { reason: "smoke test" });
+    await clear();
   });
 
   test(`a job's checklist is answered, a fail raises one repair job, and the close says what's blank, at ${width} px`, async ({ page, request, problems }) => {
-    const { tag, position, point, post } = await pump(request);
+    const { tag, position, point, post, clear } = await pump(request);
     const task = await post(`/positions/${position.id}/tasks`, { name: `Monthly check ${tag}`, interval: 1, unit: "months", checklist: asked(point) });
     const wo = await post("/work-orders", { position_id: position.id, title: `Monthly check ${tag}`, type: "preventive", task_id: task.id });
     await page.setViewportSize({ width, height: 900 });
@@ -75,7 +79,8 @@ for (const width of [1280, 400]) {
     await expect(page.getByLabel("What was done")).toHaveAttribute("data-value", "other");
     await expect(page.getByRole("region", { name: "Readings and settings" }).getByLabel(new RegExp(`Vibration ${tag}`))).toHaveCount(0);
     await expect(page.getByText(`No answer yet on the checklist: ${LINES.slice(1).join("; ")}. You can still close it.`)).toBeVisible();
-    await page.getByRole("checkbox", { name: LINES[0] }).check();
+    await page.getByRole("checkbox", { name: LINES[0] }).click();
+    await expect(page.getByRole("checkbox", { name: LINES[0] })).toBeChecked();
     const guard = page.getByRole("group", { name: LINES[1], exact: true });
     await guard.getByRole("radio", { name: "Fail" }).click();
     await expect(guard.getByText("Failed.")).toBeVisible();
@@ -104,11 +109,11 @@ for (const width of [1280, 400]) {
     expect(repair.notes).toContain("Two bolts missing");
     await shot(page, `job-closed-${width}`, { fullPage: true });
     await expectHealthy(page, problems, { label: `a job's answers at ${width} px` });
-    await postOk(request, `${M}/positions/${position.id}/retire`, { reason: "smoke test" });
+    await clear();
   });
 
   test(`a repair says when it was stopped and why it failed; its report and the Explorer show the same stop, at ${width} px`, async ({ page, request, problems }) => {
-    const { tag, set, position, post } = await pump(request);
+    const { tag, set, position, post, clear } = await pump(request);
     const report = await post("/failure-reports", { position_id: position.id, title: `Seal leaking ${tag}`, occurred_on: day(-2) });
     const wo = await post(`/work-orders`, { position_id: position.id, title: `Fix the seal ${tag}`, type: "corrective" });
     await post(`/failure-reports/${report.id}/actions`, { what: "Fix the seal", work_order_id: wo.id });
@@ -177,6 +182,8 @@ for (const width of [1280, 400]) {
     await expect(downtime.locator(".stats")).toContainText("6.7 h");
     await shot(page, `downtime-${width}`);
     await open(page, explorer(set.id, "&fview=downtime"));
+    // On a phone the tree of what's selected comes first, and a row opens its panel.
+    if (width === 400) await page.getByRole("treeitem", { name: new RegExp(`^${set.name}`) }).locator(".tp-nm").click();
     await expect(downtime.locator(".stats")).toContainText("3 h");
     await expect(downtime.getByRole("row", { name: new RegExp(`Feed pump ${tag}`) })).toContainText("6.7 h");
     await shot(page, `downtime-set-${width}`);
@@ -187,11 +194,11 @@ for (const width of [1280, 400]) {
     await expect(downtime.getByText(/^No stops recorded on/)).toBeVisible();
     expect(await sideways(page)).toBeLessThanOrEqual(0);
     await expectHealthy(page, problems, { label: `stops at ${width} px`, root: ".tx" });
-    await postOk(request, `${M}/positions/${position.id}/retire`, { reason: "smoke test" });
+    await clear();
   });
 
   test(`a visit's line has its answers and a problem's cause, at ${width} px`, async ({ page, request, problems }) => {
-    const { tag, position, point, post } = await pump(request);
+    const { tag, position, point, post, clear } = await pump(request);
     const task = await post(`/positions/${position.id}/tasks`, { name: `Look over ${tag}`, interval: 1, unit: "months", outcome: "on_condition", checklist: asked(point) });
     const pkg = await post("/packages", { name: `Round ${tag}`, position_id: position.id, every: 1, unit: "months", anchor: day(1), tasks: [task.id] });
     const raised = await post(`/work-orders/generate`, { package_id: pkg.id });
@@ -214,13 +221,14 @@ for (const width of [1280, 400]) {
     expect(closed.actions.map((a) => [a.kind, a.finding, a.cause])).toEqual([["inspect", "degraded", "wear"]]);
     await expectHealthy(page, problems, { label: `a visit's answers at ${width} px` });
     await postOk(request, `${M}/packages/${pkg.id}/retire`, {});
-    await postOk(request, `${M}/positions/${position.id}/retire`, { reason: "smoke test" });
+    await clear();
   });
 }
 
 test("a report whose check says too early to say is closed with a reason", async ({ page, request, problems }) => {
   const { tag, position, post } = await pump(request);
   const report = await post("/failure-reports", { position_id: position.id, title: `Trips on start ${tag}`, occurred_on: day(-3) });
+  await post(`/failure-reports/${report.id}/status`, { status: "verifying" });
   const checked = await request.put(`${M}/failure-reports/${report.id}/verification`, { data: { result: "unclear" } });
   expect(checked.ok(), await checked.text()).toBeTruthy();
   for (const width of [1280, 400]) {

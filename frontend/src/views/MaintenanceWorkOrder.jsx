@@ -10,6 +10,7 @@ import PageHeader from "../components/ui/PageHeader.jsx";
 import { Field, NotesCard, fmtDate } from "../components/MaintenanceParts.jsx";
 import FormModal from "../components/ui/FormModal.jsx";
 import MaintenancePhotos from "../components/MaintenancePhotos.jsx";
+import ApprovalLine from "../components/approvals/ApprovalLine.jsx";
 import VisitActions, { MoveVisitDialog, SkipFields } from "../components/VisitMoves.jsx";
 import { newMove, skipBlocked, skipBody, skipMissing, stillDueText } from "../visitMoves.js";
 import { workspaceToday } from "../workspaceDate.js";
@@ -96,6 +97,7 @@ export default function MaintenanceWorkOrder() {
       />
       <ViewOnlyNote />
       {error && <Callout tone="danger">{error}</Callout>}
+      <ApprovalLine about={wo.id} at={wo} />
       {/* The record as one Panel at page width: its parts as Panel sections (Panel.jsx). */}
       <Panel mode="inline" bare className="maint-record" ariaLabel={`Work order ${wo.number}`}>
       {modal === "edit" && <EditWorkOrder wo={wo} onClose={() => setModal(null)} onDone={(d) => { setWo(d); setModal(null); }} onMoved={refresh} />}

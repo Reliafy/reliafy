@@ -768,8 +768,8 @@ condition point of the asset that the answer is a reading of) or `choice`
 line has `ask`, and once answered `answer` `{value, ok, note, on,
 reading_id}`. `work_orders.check` (`POST
 /api/maintenance/work-orders/{id}/checklist/{index}`) takes `value` (`pass` or
-`fail`, a number, one of the choices) and `note`; `done: false` takes it back. A fail or a
-number outside its limits is saved with `ok: false`, and is one of the job's
+`fail`, a number, one of the choices), `note` and `on` (the day it was answered,
+default today); `done: false` takes it back. A fail or a number outside its limits is saved with `ok: false`, and is one of the job's
 `follow_ups` straight away, before it's closed. Nothing is raised by itself.
 
 `closes_as` on an open work order is the action closing it most likely records, as
@@ -1087,6 +1087,10 @@ work orders its line comes off, with a `reason`). A work order that was only for
 that task is cancelled. One that has started (in progress or waiting, a line
 ticked, or labour, parts, costs or readings recorded) is left alone, and the
 call says why. All of it happens, or none. Neither is in the tool's action list.
+A job raised for a visit the plan still has the task on: off it, that visit is
+skipped for the task. The job's row says so before (`skips`, the visit's day),
+a rule on skipping visits holds it, and a task a law requires (`by_law`) needs
+`legal_ok: true`.
 
 A change made without asking first is still made. When a package then doesn't
 visit the task as it's wanted, the answer says so in `package_fit`: `task`,
@@ -1179,43 +1183,72 @@ window).
 tasks' first dates from, over the items; a dry run lists them (`spread`). The new actions answer everywhere but
 aren't in the tool's action list either.
 
-Maintenance plans (the `plans` area: `create`, `update`, `retire`, `mark_version`,
-`open_draft`, `edit_draft`, `preview_draft`, `issue_draft`, `withdraw_draft`; reads:
-`plan_data` with `plan`, `plans`, `compare`, `drafts` and `draft`). They answer over
-MCP, REST and the CLI; like the two above they aren't in the tool's action list.
+### Approvals
 
-`plan_data.plan` (`id`: a position, a location or a plan; `GET
-/api/maintenance/plans/on/{subject_id}`) is the plan there, whether or not it has a
-record: each task with why it exists, its package, how often, its next date and what
-a year of it takes; the packages; the next visits; failure modes with no task; the
-year's totals; open drafts and versions. A figure nobody has entered is `null`, and
-the totals say how many tasks have none (`no_cost`, `no_hours`). `plans.create`
-(`subject_id`) adds a record: owner, reason, how often it's reviewed. It covers
-everything below what it's for, except a part with a plan of its own, and holds no
-copy of the tasks. A task's `next_due` is one date everywhere a plan is shown: its
-open work order's when it has one, else the schedule's. A draft's before and after
-use it too.
+A team can say that some maintenance changes wait for a yes, and whose. With no rules nothing waits.
+`maintenance list.approvals` (`status`: `waiting`, `approved`, `rejected`, `sent_back`, `withdrawn`)
+and `maintenance get.approval` (`id`) read the requests, and `maintenance approvals.withdraw`
+(`request_id`, `reason`) takes back one of your own. **Only a person signed in to the app can
+answer**: with an API token, over MCP or from the command line `approvals.answer` is refused and
+says so. Setting up the rules is for people too: the workspace's owner, or an administrator where
+the app is self-hosted.
 
-A **draft** is a list of changes, the same `{do, args, ref?}` that `maintenance
-apply` takes. It changes nothing until it's issued. `plans.preview_draft` runs it on
-a copy and gives the next 12 months before and after (due dates, visits, jobs, labour
-hours, cost), the open jobs it affects, and `conflicts`: what somebody else has
-changed since the draft was saved. `plans.issue_draft` writes every change or none,
-and answers 409 when there's a conflict until the draft is previewed again (or, when
-other changes kept being made while it was worked out, until it's sent again). A job
-not started takes the changes; one that has started is left as it is, with a note on
-it; `edit_draft` with `jobs` (`{work order id: "update" | "leave"}`) says otherwise
-for one. Issuing a draft for a plan gives the plan its next version;
-`plans.mark_version` names the plan as it stands. `plan_data.compare` (`plan_id`,
-`version`, `with_version`: left out, the plan as it is) lists what was added, taken
-out and changed; `wording` adds the changed words of instructions, steps and needs
-(`no_words` lists a version whose words weren't kept with it).
+**A change a rule covers isn't made: it answers 409** and writes nothing, whichever way it came (an
+action over MCP, REST or the CLI, `apply`, an import, the app's own routes). The answer says who would be
+asked and how to send it:
 
-The app's own routes: `GET`/`POST /api/maintenance/plans`, `GET`/`PATCH
-/api/maintenance/plans/{plan_id}`, `POST …/retire`, `POST …/versions`, `GET
-…/compare?version=&with_version=`; `GET`/`POST /api/maintenance/plan-drafts`,
-`GET`/`PATCH /api/maintenance/plan-drafts/{draft_id}`, `GET …/preview` (to look;
-records nothing), `POST …/preview`, `POST …/issue` and `POST …/withdraw`.
+```json
+{
+  "detail": "This needs approval: Reliability, then Operations supervisors. Nothing has been changed.",
+  "needs_approval": {
+    "kind": "plan_change", "who": "Reliability, then Operations supervisors",
+    "steps": [["Reliability"], ["Operations supervisors"]],
+    "rules": [{"id": "…", "title": "Changing a plan at North Plant"}],
+    "says": ["“Grease the bearings”: every 6 months, was every 3 months"],
+    "facts": ["…"], "reason": "", "now": false, "waiting": null, "send": "approvals.send"
+  }
+}
+```
+
+Send it with `maintenance approvals.send` (`changes`: the same `[{do, args}]`, `reason`): the answer is
+202 with `sent_for_approval`, the request. Nothing changes until its last yes; then it's made as sent, all
+of it or none, as whoever sent it. `now` true makes it at once and asks after, only where the held answer's
+`now` is true. `reason` is the one the change came with (a deferral has one): it's sent unless you give another.
+`waiting` is the request already waiting for a change to the same thing: one at a time.
+A dry run (`apply` with `dry_run`, `preview_draft`, an import) carries `needs_approval` too, so an assistant can
+say so before anything is tried for real. An import waits with its file and its mapping as they were when it was
+sent; a file over about 700 KB once packed is refused, so split it. A sheet of what's there or what happened
+(`history`, `parts`, `work_orders`, `tree`, `failure_reports`) is no plan change and isn't held. `plans.issue_draft` of a draft a rule covers is held the same way,
+and `approvals.send` with that one action sends the draft.
+
+The app's own routes, for a team's workspace (`X-Workspace-Id`):
+
+- `GET /api/maintenance/approvals/settings`: `groups`, `rules`, `stand_ins`, the `people` of the
+  team, the `kinds` of change a rule can cover with the conditions each takes, and `can_change`. A
+  rule's `problems` name a step nobody can answer. In a personal workspace `team` is null and `why`
+  says why.
+- `POST /api/maintenance/approvals/groups {name, people: [uid]}`, `PUT .../groups/{id}` with `rev`,
+  `DELETE .../groups/{id}`; `POST /api/maintenance/approvals/rules {rule}`, `PUT .../rules/{id}`,
+  `DELETE .../rules/{id}`. A rule is `{name, what: [kind], when: {at: [id], by_law, safety,
+  cost_from, deferred_days_from, job_types}, steps: [{group_id} or {people: [uid]}, with need: "any",
+  "all" or a number], own, remind_days, then_ask, after}`; everything in `when` must be true. One that
+  could never be met is refused, with why.
+- `POST /api/maintenance/approvals/try {kind, context, rule?, author?}`: the rules a made-up change would
+  meet and who would be asked, with a rule that isn't saved yet if you give one. `no_cost` lists the rules with
+  `cost_from` it would meet if it had a cost: a change with no known cost isn't held by one. It changes nothing.
+- `POST /api/maintenance/approvals/stand-ins {stand_in, from, to}`, `DELETE .../stand-ins/{id}`:
+  who answers for you while you're away.
+- `GET /api/maintenance/approvals/waiting` (what waits for you; `count=true` for the number),
+  `GET /api/maintenance/approvals?status=`, `GET .../approvals/{id}`, `GET .../approvals/about/{id}`
+  (the requests about one task, package or job) and `GET .../approvals/history`.
+- Any of the app's routes that changes something, held: the same request again with `X-Approval: send`
+  (and `X-Approval-Reason`, percent-encoded) sends it, or `X-Approval: now` makes it and asks after. Where
+  the held answer says `together: true`, a save that takes several requests can wait as one: send each with
+  `X-Approval: gather` and, after the first, the `X-Approval-Draft` it answered with. Each answers as if it
+  had been made; `POST /api/maintenance/plan-drafts/{id}/issue` with `X-Approval: send` then sends the lot.
+- `POST /api/maintenance/approvals/{id}/answer {answer, text, for_person}` (`approve`, `reject` or
+  `send_back`; the last two need `text`), `.../withdraw`, `.../again` (a new request with today's
+  rules) and `.../retry` (approved, but the change couldn't be made).
 
 ### Things only the API can do
 
@@ -1646,7 +1679,8 @@ never its address or secret); nothing over the API can change them.
 | `test` | You pressed **Send a test**. |
 
 Issuing a draft of changes to a plan sends one for each work order it opens or cancels. Bringing in a sheet of
-past work sends none.
+past work sends none. Nor does sending a change for approval, or a yes or a no: what an approved change does is
+sent once it's made, as any other.
 
 Every body has the same outside, and the record in `data`:
 

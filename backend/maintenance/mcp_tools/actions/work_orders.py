@@ -116,4 +116,4 @@ def maintenance_work_orders(
         return run(m.raise_follow_up, work_order_id, key)
     if action == "mark":
         return run(m.mark_line, work_order_id, task_id, state, reason, finding)
-    return run(m.check_item, work_order_id, index, _d(done, True), value, note)
+    return run(m.check_item, work_order_id, index, _d(done, True), value, note, on)

@@ -121,11 +121,9 @@ def remove_function(m: Maintenance, function_id: str, cascade: bool = False, dry
     if cascade or dry_run:
         return m.remove_function(function_id, cascade=cascade, dry_run=dry_run)
     out = m.remove_function(function_id)
-    store = None
     for document_id in out["documents_removed"]:
         if m.document(document_id).get("stored"):
-            store = store or get_document_store()
-            store.delete(document_id)
+            m.afterwards(lambda on, stored=document_id: get_document_store().delete(stored))
     return out
 
 

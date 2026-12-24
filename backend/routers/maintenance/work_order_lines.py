@@ -18,8 +18,10 @@ def add_cost(work_order_id: str, body: dict = Body(...), m: Maintenance = Depend
 def check_item(work_order_id: str, index: int, body: dict = Body(default={}),
                m: Maintenance = Depends(maintenance_write)) -> JSONResponse:
     """Tick a checklist line, or untick it (done false). One that asks for more: value (pass or fail, a number,
-    one of its choices) and an optional note; done false takes the answer back."""
-    return _run(m.check_item, work_order_id, index, bool(body.get("done", True)), body.get("value"), body.get("note"))
+    one of its choices) and an optional note; done false takes the answer back. on: the day it was answered
+    (default today)."""
+    return _run(m.check_item, work_order_id, index, bool(body.get("done", True)), body.get("value"), body.get("note"),
+                body.get("on"))
 
 
 @router.post("/work-entries/{entry_id}/remove", dependencies=WORK_ORDERS)

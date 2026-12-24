@@ -1,6 +1,7 @@
 """``workspace.<action>`` (settings, importing another system's records and the mappings kept for
 it) and ``apply`` (many changes in one checked call).
 """
+import json
 from typing import Annotated, Any, Literal
 
 from mcp.server.mcpserver import Context
@@ -10,8 +11,10 @@ from pydantic import Field
 from backend.auth import upsert_user
 from backend.maintenance import apply as apply_mod
 from backend.maintenance import importer
+from backend.maintenance.approvals import gate
 from backend.maintenance.mcp_helpers import _d, _tree_row
 from backend.maintenance.mcp_tables import TABLES, WORKSPACE
+from backend.maintenance.mcp_tools import gate as _gate
 from backend.maintenance.mcp_tools.registry import BODIES, MODELS
 from backend.maintenance.mcp_tools.shared import m_for, run
 from backend.maintenance.service import Maintenance
@@ -99,12 +102,8 @@ def maintenance_workspace(action: _choice(WORKSPACE), ctx: Context,
         from backend.mcp.actions.uploads import _untrusted_file
         from backend.services import uploads
 
-        uid = _caller(ctx)["uid"]
-        try:
-            doc, data = uploads.read(_db(), upload_id, uid)
-        except uploads.UploadError as err:
-            raise ToolError(str(err)) from None
-        with _untrusted_file(uid):
+        doc, data = _sent_file(ctx, upload_id)
+        with _untrusted_file(_caller(ctx)["uid"]):
             given = run(importer.rows_from_file, data, doc["filename"])
     else:
         if len(rows) > importer.MAX_ROWS:
@@ -112,8 +111,37 @@ def maintenance_workspace(action: _choice(WORKSPACE), ctx: Context,
         given = [{str(k): str(v) for k, v in r.items()} for r in rows]
     out = run(importer.run, m, given, _d(dry_run, True), profile, _d(sheet, "history"))
     if upload_id is not None and not out["dry_run"]:
-        uploads.delete(_db(), upload_id)
+        m.afterwards(lambda _: uploads.delete(_db(), upload_id))
     return out
+
+
+def _sent_file(ctx, upload_id: str) -> tuple[dict, bytes]:
+    from backend.services import uploads
+
+    try:
+        return uploads.read(_db(), upload_id, _caller(ctx)["uid"])
+    except uploads.UploadError as err:
+        raise ToolError(str(err)) from None
+
+
+def _import_kept(ctx, m, args: dict) -> dict:
+    """An import that waits for approval (mcp_tools/gate.py): an upload doesn't last, so its file is kept, as the
+    app's own import is; and a saved mapping is written out, as it can be changed meanwhile."""
+    from backend.maintenance.approvals.files import packed
+    from backend.maintenance.imports.profiles import with_its_mapping
+
+    kind = args.get("sheet") or "history"
+    if not args.get("upload_id"):
+        mapping = m.mapping_in_full(args.get("profile"), kind)
+        return _gate.kept("workspace.import_history", {**args, **({"profile": mapping} if mapping else {})})
+    doc, data = _sent_file(ctx, args["upload_id"])
+    profile = args.get("profile") or ""
+    return {"do": "app.import_sheet", "args": with_its_mapping(m, {
+        "file": packed(doc["filename"], data), "dry_run": False, "kind": kind,
+        "profile": profile if isinstance(profile, str) else json.dumps(profile)})}
+
+
+_gate.KEPT_AS["workspace.import_history"] = _import_kept
 
 
 def maintenance_apply(
@@ -145,6 +173,7 @@ def maintenance_apply(
     maintenance guide topic apply."""
     from pydantic import ValidationError
 
+    from backend.maintenance.plan_drafts import Trial
     from backend.maintenance.store import scratch_copy
     from backend.mcp_server import _validation_message
 
@@ -182,10 +211,19 @@ def maintenance_apply(
         elif dry_run is None:
             out["detail"] = ("A dry run (the batch deletes, or has over 25 operations): show the user what "
                              "would change, then run it again with dry_run false.")
+        held = None if rehearsal["failed"] else gate.foresee(m, Trial(m, copy, ops, rehearsal), operations)
+        if held:
+            out["needs_approval"] = held
         return out
-    before = m.s.event_count(m.org)
-    real = apply_mod.run_pass(ops, call, m, "stop" if stop else "continue", dry=False)
-    out = apply_mod.summarise(ops, real, False, m.s.event_count(m.org) - before)
+
+    def write(approval):
+        before = m.s.event_count(m.org)
+        real = apply_mod.run_pass(ops, call, m, "stop" if stop else "continue", dry=gate.rehearsing(m))
+        return real, m.s.event_count(m.org) - before
+
+    # Written, unless a rule holds what the dry pass did (approvals/gate.py).
+    real, events = gate.decide(m, Trial(m, copy, ops, rehearsal), operations, write)()
+    out = apply_mod.summarise(ops, real, False, events)
     if real["failed"] and stop:
         out["detail"] = (f"Stopped at {real['failed']['error']} The operations before it were applied (undo "
                          "lists their reverse); the rest were skipped.")

@@ -1,7 +1,8 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {
-  Cancelled, askWords, decisionTouches, fixBody, fixChoices, modesNote, openingAnswer, settleBodies, startFix, takesOff, taskFacts, timingChange, toAsk, totalFacts, totalsNote, withFixes,
+  Cancelled, askWords, changeMissing, decisionTouches, fixBody, fixChoices, lawAsked, modesNote, openingAnswer, settleBodies, skippedVisit, startFix, takesOff, taskFacts, timingChange, toAsk,
+  totalFacts, totalsNote, withFixes,
 } from "./taskImpact.js";
 import { saveErrorText } from "./confirm.js";
 import { sendErrorText } from "./components/ui/useSendOnce.js";
@@ -128,6 +129,24 @@ test("a line comes off a work order that doesn't want it, unless the person says
   assert.ok(takesOff(off) && !takesOff(off, { w1: false }) && takesOff({ ...off, needed: true }, { w1: true }));
   assert.deepEqual(settleBodies([OIL], { oil: "0" }, {}), [{ task_id: "oil", package: { do: "every_nth", every_nth: 2 }, take_off: ["w1"] }]);
   assert.deepEqual(settleBodies([OIL], { oil: "" }, { w1: false }), []);
+});
+
+test("a line off a visit it's still due on skips it, and one a law requires is ticked first", () => {
+  const skips = { ...JOB, skips: "2027-01-10", by_law: false };
+  assert.equal(skippedVisit(skips), "Its visit on 10 Jan 2027 is then skipped.");
+  assert.equal(skippedVisit(skips, { w1: false }), ""); // it stays on
+  assert.equal(skippedVisit(JOB), "");
+  const row = (job) => ({ ...OIL, jobs: [job] });
+  const law = row({ ...skips, by_law: true });
+  assert.ok(lawAsked(law) && !lawAsked(law, { w1: false }) && !lawAsked(row(skips)));
+  assert.equal(changeMissing([row(skips)], {}, {}), null);
+  assert.equal(changeMissing([law], {}, {}), "Tick that it may be skipped first.");
+  assert.equal(changeMissing([OIL, law], {}, {}), "Tick that “Change the oil” may be skipped first.");
+  assert.equal(changeMissing([law], {}, { oil: true }), null);
+  const body = { task_id: "oil", take_off: ["w1"] };
+  assert.deepEqual(settleBodies([law], { oil: "" }, {}), [body]); // the figures are read without it
+  assert.deepEqual(settleBodies([law], { oil: "" }, {}, { oil: true }), [{ ...body, legal_ok: true }]);
+  assert.deepEqual(settleBodies([row(skips)], { oil: "" }, {}, { oil: true }), [body]);
 });
 
 test("a task before and after, in rows", () => {

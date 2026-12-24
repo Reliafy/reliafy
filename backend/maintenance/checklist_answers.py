@@ -27,7 +27,7 @@ from typing import TYPE_CHECKING, Any
 from backend.maintenance.core import meter_life
 from backend.maintenance.core.dates_costs import _checklist
 from backend.maintenance.core.errors import Invalid
-from backend.maintenance.core.helpers import _list, _number, _text, shortened
+from backend.maintenance.core.helpers import _day, _list, _number, _text, shortened
 from backend.maintenance.core.limits import LONG_TEXT, MAX_AMOUNT
 from backend.maintenance.core.measurements import _manual_readings, _subject
 from backend.maintenance.store import GraphStore, new_id
@@ -86,6 +86,22 @@ def limits_text(ask: dict) -> str:
     if lo is not None and hi is not None:
         return f"{lo:g} to {hi:g}{unit}"
     return f"at least {lo:g}{unit}" if lo is not None else f"at most {hi:g}{unit}" if hi is not None else ""
+
+
+def asks_for(ask: dict) -> str:
+    """What a line asks for, in words: "pass or fail", "a number (at most 4.5 mm/s)", "one of Clean, Dirty"."""
+    if ask["kind"] == PASS_FAIL:
+        return "pass or fail"
+    if ask["kind"] == CHOICE:
+        return f"one of {', '.join(ask['choices'])}"
+    inside = limits_text(ask)
+    return "a number" + (f" ({inside})" if inside else f" in {ask['unit']}" if ask.get("unit") else "")
+
+
+def steps_text(task: dict) -> list[str]:
+    """A task's lines in words, with what each asks for where that's more than a tick."""
+    asked = asks(task)
+    return [f"{text}: {asks_for(asked[text])}" if text in asked else text for text in task.get("checklist") or []]
 
 
 def value_text(ask: dict, value) -> str:
@@ -245,11 +261,15 @@ class ChecklistAnswerOps:
         if answers != held:
             self._emit("task.checklist_answers_set", {"id": task_id, "answers": answers, "on": self.today()})
 
-    def check_item(self, work_order_id: str, index: int, done: bool = True, value=None, note=None) -> dict:
+    def check_item(self, work_order_id: str, index: int, done: bool = True, value=None, note=None, on=None) -> dict:
         """Tick or untick a line of a job's checklist, or answer one that asks for more: ``value`` is pass or
         fail, a number, or one of its choices, with an optional ``note``; ``done`` false takes the answer back.
-        A number that names a measurement is recorded as a reading of it."""
+        A number that names a measurement is recorded as a reading of it. ``on``: the day it was answered
+        (default today)."""
         self._need_work_management()
+        day = _day(on, "day it was answered", self.today())
+        if on not in (None, "") and day > self.latest_day():
+            raise Invalid("The day it was answered can't be in the future.")
         wo = self._open_wo(work_order_id)
         checklist = wo.get("checklist") or []
         if not 0 <= int(index) < len(checklist):
@@ -266,9 +286,9 @@ class ChecklistAnswerOps:
             return self.work_order(work_order_id)
         with self.s.exclusive():  # one at a time: two people answering a line at once would record two readings
             self._memo.clear()
-            return self._answer_line(work_order_id, int(index), value if given else None, note, bool(done))
+            return self._answer_line(work_order_id, int(index), value if given else None, note, bool(done), day)
 
-    def _answer_line(self, work_order_id: str, index: int, value, note, done: bool) -> dict:
+    def _answer_line(self, work_order_id: str, index: int, value, note, done: bool, day: str) -> dict:
         wo = self._open_wo(work_order_id)
         line = wo["checklist"][index]
         ask, held = line["ask"], line.get("answer")
@@ -281,26 +301,17 @@ class ChecklistAnswerOps:
             answer: dict[str, Any] = {"value": None, "ok": None, "note": "", "reading_id": None}
         else:
             if value is None and held is None:
-                raise Invalid(f"“{shortened(line['text'], 60)[0]}” asks for {self._asks_for(ask)}.",
-                              agent=f"“{shortened(line['text'], 60)[0]}” asks for {self._asks_for(ask)}: give it as value.")
+                raise Invalid(f"“{shortened(line['text'], 60)[0]}” asks for {asks_for(ask)}.",
+                              agent=f"“{shortened(line['text'], 60)[0]}” asks for {asks_for(ask)}: give it as value.")
             value = held["value"] if value is None else self._answer_value(line, value)
             note = (held or {}).get("note", "") if note is None else _text(note, "note", max_len=LONG_TEXT)
             if held and (value, note) == (held["value"], held.get("note") or ""):
                 return self.work_order(work_order_id)
             answer = {"value": value, "ok": judged(ask, value), "note": note,
-                      "reading_id": self._answer_reading(wo, line, value, note)}
+                      "reading_id": self._answer_reading(wo, line, value, note, day)}
         self._emit("work_order.line_answered", {
-            "id": work_order_id, "index": index, "key": line.get("key") or new_id(), **answer, "on": self.today()})
+            "id": work_order_id, "index": index, "key": line.get("key") or new_id(), **answer, "on": day})
         return self.work_order(work_order_id)
-
-    @staticmethod
-    def _asks_for(ask: dict) -> str:
-        if ask["kind"] == PASS_FAIL:
-            return "pass or fail"
-        if ask["kind"] == CHOICE:
-            return f"one of {', '.join(ask['choices'])}"
-        inside = limits_text(ask)
-        return "a number" + (f" ({inside})" if inside else f" in {ask['unit']}" if ask.get("unit") else "")
 
     def _answer_value(self, line: dict, value):
         """An answer as its line takes it, checked."""
@@ -312,7 +323,7 @@ class ChecklistAnswerOps:
         options = (PASS, FAIL) if ask["kind"] == PASS_FAIL else tuple(ask["choices"])
         found = next((o for o in options if o.lower() == str(value).strip().lower()), None)
         if found is None:
-            raise Invalid(f"“{shortened(line['text'], 60)[0]}” asks for {self._asks_for(ask)}.")
+            raise Invalid(f"“{shortened(line['text'], 60)[0]}” asks for {asks_for(ask)}.")
         return found
 
     # -- the reading an answer is --
@@ -328,7 +339,7 @@ class ChecklistAnswerOps:
             reading_id, seen = r.get("replaced_by"), seen + 1
         return None
 
-    def _answer_reading(self, wo: dict, line: dict, value, note: str) -> str | None:
+    def _answer_reading(self, wo: dict, line: dict, value, note: str, day: str) -> str | None:
         """Record a number as a reading of the measurement its line names (correcting the one it was before),
         and give that reading's id. None when it names none, or one that takes no readings by hand any more."""
         pid = line["ask"].get("point_id")
@@ -341,12 +352,11 @@ class ChecklistAnswerOps:
                 return held["id"]
             self.correct_reading(held["id"], value, note=note, reason=f"Answered again on work order #{wo['number']}")
             return (self.s.node(self.org, held["id"], "Reading") or {}).get("replaced_by") or held["id"]
-        today = self.today()
-        if any(r["on"] == today and not r.get("at") and float(meter_life.face(r)) == value
+        if any(r["on"] == day and not r.get("at") and float(meter_life.face(r)) == value
                for r in _manual_readings(self.s, self.org, point["id"])):
-            return None  # the same reading is there already today: it's recorded once
+            return None  # the same reading is there already that day: it's recorded once
         task_id = line.get("task_id") or next((t["id"] for t in self.s.out(self.org, wo["id"], "FOR")), None)
-        point, value, day, timed, links = self._reading_plan(point["id"], value, today, None, None, wo["id"], task_id)
+        point, value, day, timed, links = self._reading_plan(point["id"], value, day, None, None, wo["id"], task_id)
         before = {r["id"] for r in self.s.inn(self.org, point["id"], "OF")}
         self._record_planned_readings([{"point": point, "value": value, "day": day, "timed": timed, "links": links,
                                         "note": note}])
