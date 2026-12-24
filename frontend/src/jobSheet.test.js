@@ -9,7 +9,7 @@ const job = {
   id: "w1", number: 12, title: "Replace the seal", status: "open", checklist: [], lines: [], people: [], needs: null,
   subject: { kind: "position", id: "p1", name: "Feed pump" }, within: ["Water plant"], tag: "P-101", related: [], parts: [],
 };
-const fact = (s, label) => factsOf(s).find((r) => r.label === label)?.text;
+const fact = (s, label) => factsOf(s, "2026-11-21").find((r) => r.label === label)?.text;
 
 test("a sheet's address, and several's from the ticked ones or a calendar's days", () => {
   assert.equal(sheetPath("w1"), "/maintenance/work-orders/w1/print");
@@ -35,7 +35,11 @@ test("the facts say what it's on, who it's for and its day, and leave out what's
     item: { name: "KSB 65", serial: "SN1" }, priority: "urgent" };
   assert.equal(fact(full, "For"), "Ben, Acme");
   assert.equal(fact(full, "Planned for"), "Thu 12 Nov 2026");
-  assert.equal(fact(full, "Due"), "Tue 10 Nov 2026 (late)");
+  assert.equal(fact(full, "Due"), "Tue 10 Nov 2026 (11 days late)");
+  // A visit's own count, by days or by its hour meter, wins, as it does on Orders.
+  assert.equal(fact({ ...full, days_late: 3 }, "Due"), "Tue 10 Nov 2026 (3 days late)");
+  assert.equal(fact({ ...full, by_meter: { over: 10 } }, "Due"), "Tue 10 Nov 2026 (10 h late)");
+  assert.equal(fact({ ...full, overdue: false }, "Due"), "Tue 10 Nov 2026");
   assert.equal(fact(full, "Fitted now"), "KSB 65, serial SN1");
   assert.equal(fact(full, "Priority"), "Urgent");
   // Planned and with no due date: "No date" would be wrong.

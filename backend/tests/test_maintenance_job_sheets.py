@@ -137,7 +137,7 @@ def test_what_can_be_asked_for(m, monkeypatch):
     assert (_titles(out), out["more"]) == (["One", "Job 0"], 2)
 
 
-def test_a_packages_sheet_and_a_places(m):
+def test_a_packages_sheet_and_a_places(m, today):
     pump, _, _ = _world(m)
     oil = m.create_task(pump, "Change the oil", interval=1, unit="months", start="2026-11-16", checklist=[{"text": "Magnet clean"}])["id"]
     package = m.create_package("Monthly", position_id=pump, anchor="2026-11-16", every=1, unit="months", tasks=[oil])["id"]
@@ -145,6 +145,11 @@ def test_a_packages_sheet_and_a_places(m):
     [sheet] = m.job_sheets(start="2026-11-16", end="2026-11-16")["sheets"]
     assert sheet["package"]["name"] == "Monthly" and [x["name"] for x in sheet["lines"]] == ["Change the oil"]
     assert [c["text"] for c in sheet["checklist"]] == ["Change the oil", "Magnet clean"]
+    # Late, by its page's own count: the paper says the same.
+    today.set("2026-12-01")
+    [sheet] = m.job_sheets([sheet["id"]])["sheets"]
+    page = m.work_order(sheet["id"])
+    assert (sheet["overdue"], sheet["days_late"]) == (page["overdue"], page["days_late"]) == (True, 15)
     place = m.create_location("Workshop")["id"]
     item = m.create_item("Spare motor", serial="SM-1")["id"]
     for kw, subject in (({"location_id": place}, "location"), ({"item_id": item}, "item")):

@@ -26,7 +26,7 @@ from backend.maintenance.work_calendar import MAX_DAYS as MAX_CALENDAR_DAYS
 MAX_SHEETS = 50
 #: What a sheet has of the job's own read.
 _KEEP = ("id", "number", "title", "type", "status", "opened", "due", "closed", "planned_for", "trade", "external_id",
-         "subject", "position", "location", "item_at", "package", "visit_on", "visit", "is_visit", "overdue",
+         "subject", "position", "location", "item_at", "package", "visit_on", "visit", "is_visit", "overdue", "days_late", "by_meter",
          "people", "priority", "notes", "instructions", "checklist", "lines", "taken_off", "task", "needs", "warranty",
          "reading_points", "readings_by_task", "measurements", "related", "waits_for", "cancel_reason",
          "actions", "close_notes")

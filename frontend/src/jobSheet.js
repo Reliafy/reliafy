@@ -5,7 +5,7 @@ import { limitsText, answerText } from "./checklistAnswers.js";
 import { formatDate } from "./dates.js";
 import { formatNumber } from "./format.js";
 import { needsOf, needsRows, safetyOf, togetherRows } from "./jobNeeds.js";
-import { isOpenOrder, workOrderPath, ORDERS_PATH } from "./maintenanceOrders.js";
+import { isOpenOrder, orderLateText, workOrderPath, ORDERS_PATH } from "./maintenanceOrders.js";
 import { personName, priorityOf } from "./maintenancePeople.js";
 import { itemAtText } from "./maintenanceSubjects.js";
 import { groupLines, lineSaid, takenOffText } from "./packageLines.js";
@@ -53,9 +53,10 @@ export function assetText(s) {
 const itemText = (item) => (item?.name ? item.name + (item.serial ? `, serial ${item.serial}` : "") : "");
 
 // The facts at the top: [{label, text}], those with something to say. Who it's for and its day are always
-// there, so an empty one is seen.
-export function factsOf(s) {
+// there, so an empty one is seen. `today`: the day it's printed, which how late it is goes by.
+export function factsOf(s, today) {
   const kind = s.subject?.kind;
+  const late = s.overdue ? orderLateText(s, today) || "late" : ""; // as Orders and its page say it
   return [
     { label: kind === "location" ? "Place" : kind === "item" ? "Item" : "Asset", text: assetText(s) },
     kind !== "location" && s.location && { label: "Where", text: s.location.display || s.location.path || s.location.name },
@@ -63,7 +64,7 @@ export function factsOf(s) {
     kind === "item" && { label: "It's at", text: itemAtText(s.item_at) },
     { label: "For", text: (s.people || []).map(personName).join(", ") || "Nobody yet" },
     { label: "Planned for", text: s.planned_for ? day(s.planned_for) : "" },
-    { label: "Due", text: s.due ? day(s.due) + (s.overdue ? " (late)" : "") : s.planned_for ? "" : "No date" },
+    { label: "Due", text: s.due ? day(s.due) + (late && ` (${late})`) : s.planned_for ? "" : "No date" },
     { label: "Closed", text: s.closed && s.status === "closed" ? day(s.closed) : "" },
     { label: "Trade", text: s.trade },
     { label: "Priority", text: s.priority ? priorityOf(s.priority)?.label : "" },

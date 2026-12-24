@@ -32,7 +32,7 @@ export default function JobSheet({ sheet: s, printed, workspace }) {
             <div className="jsheet-head cluster flex-nowrap items-start justify-between gap-4">
               <div>
                 <h2>{sheetName(s)}</h2>
-                <Rows rows={factsOf(s)} />
+                <Rows rows={factsOf(s, printed)} />
               </div>
               <Code id={s.id} />
             </div>
