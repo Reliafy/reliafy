@@ -23,6 +23,9 @@ work is given to people, narrow it to a person, a group, nobody, or a priority.
   neither a planned day nor a due date.
 - On each day jobs come first, then visits. In each, late ones are first, then the
   most urgent.
+- **Short of parts** marks work in the next 30 days that the stores won't have
+  the parts for by its day. In a month, point at the entry to see it.
+  **Maintenance › Stores** says when more is coming and what to buy.
 - Days you don't work, holidays and planned shutdowns are marked.
 
 It starts at this week: work that's done is in **Orders**.

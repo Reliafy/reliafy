@@ -1823,11 +1823,15 @@ numbers from the workspace's counter too.
   nothing stays reserved by a job that was cancelled. Open jobs' parts come
   from the needs copied when they were raised, or the job's own
   `planned_parts` (`work_order.part_planned`), less what's recorded on them;
-  coming visits' from `plan_year.py`, so their dates are the plan's. Needs are
-  met in date order from what's on hand and what's due by that date. With 2,000
-  positions and 1,000 tasks that name parts, the first answer takes about 1 to 2
-  seconds, nearly all of it the plan's year, which is kept until the graph
-  changes; reads hold no lock.
+  coming visits' from the kept plan's year (`kept_year.py`, "The calendar"), so
+  their dates are the plan's. Needs are met in date order from what's on hand
+  and what's due by that date. With 2,000 assets and 5,400 tasks, 3,600 of them
+  naming parts, "will I run out" in a month takes about 0.4 seconds after a
+  change; reads hold no lock. With more tasks than the kept year adds up, the
+  year is worked out a few hundred assets at a time instead, for those with parts.
+- **What's short** for one piece of work is that same answer everywhere: a job's
+  page, My work, a plan's visits, and `short_parts` on the calendar's entries for
+  the next 30 days (`work_short`, kept until the graph changes).
 - The spares for the year and a critical spare's `min_on_hand` keep their own
   meaning: neither counts what's needed or on order.
 

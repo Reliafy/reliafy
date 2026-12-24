@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import {
-  FILTERS, canMove, canStepBack, carriedTo, carryText, cellText, countLine, dayNote, entryMeta, entryName, entryPath, entryWhen, hoursBody, hoursForm,
+  FILTERS, canMove, canStepBack, carriedTo, carryText, cellText, countLine, dayNote, entryHint, entryMeta, entryName, entryPath, entryWhen, hoursBody, hoursForm,
   hoursProblem, leftOutText, listedDays, loadText, moreText, notComparedText, overText, plusDays, rangeOf, rangeTitle, readCalendar, stepOf, stripsOf,
   stuckText, weekCell, weekText, weeksOf, withJobOn,
 } from "./maintenanceCalendar.js";
@@ -83,6 +83,16 @@ test("an entry says what it's on, who does it and how long", () => {
   assert.equal(entryPath(visit), "/maintenance/packages/k1");
   assert.match(entryPath({ ...visit, package: false, id: "t1" }), /sel=p1.*mtask=t1/);
   assert.equal(entryPath({ ...visit, package: false, subject: { kind: "item", id: "i1" } }), "/asset-register/items/i1");
+});
+
+test("what the stores won't have in time is said on it, and in full where it's cut short", () => {
+  const part = (part_number, short, unit = "each") => ({ part: { part_number, unit }, short, lands: null });
+  const short = { ...visit, priority: "high", short_parts: [part("S-100", 1), part("O-1", 2.5, "l"), part("F-20", 4), part("F-21", 4)] };
+  assert.equal(entryMeta({ ...job, short_parts: short.short_parts.slice(0, 1) }), "Motor in Feed pump A · Fitter · 3\u00a0h · S-100 short by 1");
+  assert.match(entryMeta(short), /^Feed pump A · 2 tasks · S-100 short by 1, O-1 short by 2\.5.* and 2 more parts$/);
+  assert.deepEqual(entryHint(short).split("\n"), [entryName(short), entryMeta(short), "High", "Short of parts"]);
+  assert.deepEqual(entryHint(job).split("\n"), [entryName(job), entryMeta(job)]);
+  assert.equal(entryMeta({ ...job, short_parts: [] }), entryMeta(job));
 });
 
 test("its date is said where it isn't the day it's on, or that day has gone", () => {

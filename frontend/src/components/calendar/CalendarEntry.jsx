@@ -1,9 +1,9 @@
 import { useState } from "react";
-import { MOVE_LABEL, entryMeta, entryName, entryPath, entryWhen, stuckText } from "../../maintenanceCalendar.js";
+import { MOVE_LABEL, SHORT_OF_PARTS, entryHint, entryMeta, entryName, entryPath, entryWhen, stuckText } from "../../maintenanceCalendar.js";
 import { RowLink, RowMore, rowMenuItems } from "../LibRows.jsx";
-import { priorityOf } from "../../maintenancePeople.js";
 import { PriorityChip } from "../PeopleParts.jsx";
 import RowMenu from "../RowMenu.jsx";
+import Chip from "../ui/Chip.jsx";
 
 // One job or visit on the calendar: its name (a link to it), what it's on, and its actions behind ⋯ or a
 // right-click. A job is solid with its number, a visit nobody has raised a job for is dashed. Where it can be
@@ -11,12 +11,12 @@ import RowMenu from "../RowMenu.jsx";
 //
 //   board     what the page does with one: {today, viewOnly, open(e), move(e): its dialog, skip(e), carry, drag}
 //   line      on a list (a phone, or the whole of a day) rather than the grid: nothing cut short
-//   small     in a month's cell, where a line is cut short and there's no room for its priority: pointing at it
-//             says it all, and the urgent ones come first
+//   small     in a month's cell, where a line is cut short and there's no room for its chips (its priority,
+//             short of parts): pointing at it says it all, and the urgent ones come first
 export default function CalendarEntry({ entry: e, board, line = false, small = false }) {
   const [at, setAt] = useState(null);
   const name = entryName(e);
-  const meta = entryMeta(e);
+  const short = e.short_parts?.length > 0;
   const stuck = board.viewOnly || stuckText(e);
   const free = !stuck;
   const actions = rowMenuItems({
@@ -34,12 +34,14 @@ export default function CalendarEntry({ entry: e, board, line = false, small = f
         onDragEnd={() => board.drag?.end()}
         onContextMenu={(ev) => { ev.preventDefault(); setAt({ x: ev.clientX, y: ev.clientY }); }}>
       <div className="cal-entry-text">
-        <RowLink to={entryPath(e)} className="cal-entry-name" title={small ? [name, meta, priorityOf(e.priority)?.label].filter(Boolean).join("\n") : name} draggable={false}
+        <RowLink to={entryPath(e)} className="cal-entry-name" title={small ? entryHint(e) : name} draggable={false}
               aria-describedby={free && carry ? carry.help : undefined}
               onKeyDown={free && carry ? (ev) => carry.key(ev, e) : undefined} onBlur={() => carry?.is(e) && carry.drop()}>{name}</RowLink>
         {when && <span className={e.late ? "cal-entry-when is-late" : "cal-entry-when text-muted xs"}>{when}</span>}
-        <span className="cal-entry-meta text-muted xs">{meta}</span>
-        {!small && e.priority && <span className="cal-entry-priority"><PriorityChip priority={e.priority} /></span>}
+        <span className="cal-entry-meta text-muted xs">{entryMeta(e)}</span>
+        {!small && (e.priority || short) && (
+          <span className="cal-entry-chips"><PriorityChip priority={e.priority} />{short && <Chip tone="danger">{SHORT_OF_PARTS}</Chip>}</span>
+        )}
       </div>
       <RowMore name={name} actions={actions} />
       {at && (

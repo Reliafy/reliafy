@@ -177,6 +177,35 @@ for (const width of [1280, 400]) {
     }
   });
 
+  test(`work the stores won't have the parts for says so, at ${width} px`, async ({ page, request, problems }) => {
+    const t = await yard(page, request);
+    try {
+      const store = await t.send("post", "/locations", { name: "Main store" });
+      const seal = await t.send("post", "/parts", { part_number: "SEAL-KIT-40", name: "Mechanical seal kit", unit_cost: 100 });
+      await t.send("post", `/parts/${seal.id}/stock`, { location_id: store.id, delta: 1, reason: "received" });
+      await t.send("patch", `/tasks/${t.guard.id}`, { resources: { spares: [{ part_id: seal.id, qty: 3 }] } });
+      await page.setViewportSize({ width, height: 900 });
+      await open(page, `/maintenance/calendar?view=week&day=${WED}`);
+      const visit = page.locator(".cal-entry", { hasText: "Inspect the guard" });
+      await expect(visit.getByText("Short of parts", { exact: true })).toBeVisible();
+      await expect(visit).toContainText("SEAL-KIT-40 short by 2");
+      await expect(page.getByText("Short of parts", { exact: true })).toHaveCount(1);
+      expect(await sideways(page)).toBeLessThanOrEqual(0);
+      if (width > 700) { // a month's cell has no room for it: pointing at the entry says it
+        await open(page, `/maintenance/calendar?day=${WED}`);
+        await expect(t.on(WED, "Inspect the guard").getByRole("link")).toHaveAttribute("title", /SEAL-KIT-40 short by 2\nShort of parts$/);
+        await expect(page.getByText("Short of parts", { exact: true })).toHaveCount(0);
+      }
+      await t.send("post", `/parts/${seal.id}/stock`, { location_id: store.id, delta: 5, reason: "received" });
+      await open(page, `/maintenance/calendar?view=week&day=${WED}`);
+      await expect(visit).toBeVisible();
+      await expect(page.getByText("Short of parts", { exact: true })).toHaveCount(0);
+      await healthy(page, problems, `short of parts on the calendar at ${width} px`);
+    } finally {
+      await t.gone();
+    }
+  });
+
   test(`work ahead says which week a trade has too much in, at ${width} px`, async ({ page, request, problems }) => {
     const t = await yard(page, request);
     try {

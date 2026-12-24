@@ -5,8 +5,9 @@ import { explorerPath } from "./assetTree.js";
 import { formatDate } from "./dates.js";
 import { formatCount, formatDecimals } from "./format.js";
 import { CALENDAR_PATH, packagePath, workOrderPath } from "./maintenanceOrders.js";
-import { PRIORITY_FILTER, leadText, personFilter } from "./maintenancePeople.js";
+import { PRIORITY_FILTER, leadText, personFilter, priorityOf } from "./maintenancePeople.js";
 import { subjectPath } from "./maintenanceSubjects.js";
+import { shortPartsText } from "./stores.js";
 
 export { CALENDAR_PATH };
 export const TABS = [{ id: "calendar", label: "Calendar" }, { id: "ahead", label: "Work ahead" }];
@@ -109,12 +110,18 @@ export function entryPath(e) {
 
 export const hoursText = (n) => `${formatDecimals(n, { max: 1 })} h`;
 
-// The line under its name: what it's on, who has it (a visit: who usually does it), its trade, how long.
+// The line under its name: what it's on, who has it (a visit: who usually does it), its trade, how long, and
+// which parts the stores won't have by its day ("S-100 short by 1").
 export function entryMeta(e) {
   const on = e.subject ? [e.subject.name, e.subject.within && `in ${e.subject.within}`].filter(Boolean).join(" ") : "";
-  return [on, leadText(e.people), e.kind === "visit" && e.package ? plural(e.tasks, "task") : "", e.trade, e.hours ? hoursText(e.hours).replace(" ", "\u00a0") : ""]
+  return [on, leadText(e.people), e.kind === "visit" && e.package ? plural(e.tasks, "task") : "", e.trade, e.hours ? hoursText(e.hours).replace(" ", "\u00a0") : "", shortPartsText(e.short_parts)]
     .filter(Boolean).join(" · ");
 }
+
+export const SHORT_OF_PARTS = "Short of parts";
+// All of it, for pointing at one in a month's cell, where its lines are cut and its chips have no room.
+export const entryHint = (e) => [entryName(e), entryMeta(e), priorityOf(e.priority)?.label, e.short_parts?.length > 0 && SHORT_OF_PARTS]
+  .filter(Boolean).join("\n");
 
 // What its date is, where it isn't just the day it's shown on: "Late, due 3 Jan 2027", "Due 20 Jan 2027". A
 // package's visit may be still to come and do a task that's late already.

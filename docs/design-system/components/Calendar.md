@@ -17,8 +17,8 @@ Days with what's on them: Maintenance › Calendar (`views/MaintenanceCalendar.j
 `<CalendarEntry entry={e} board={board} line={list} />`
 
 - A record that exists (a job) has a solid border and its number. One that's only planned (a visit with no job yet) has a dashed border. A key under the grid says so.
-- Its name is the link, and the whole entry is its target. Under it, what it's on, who has it ("Sam Lee +1", `leadText`), its trade and its hours in `text-muted xs`. In the month grid each is one line (`small`); in a week and a list nothing is cut short.
-- A priority is a `PriorityChip` under the rest, in a week and a list. A month's cell has no room for it: the urgent ones come first there, and everywhere, and pointing at an entry there says all of it, its priority too.
+- Its name is the link, and the whole entry is its target. Under it, what it's on, who has it ("Sam Lee +1", `leadText`), its trade, its hours and the parts the stores won't have by its day ("S-100 short by 1") in `text-muted xs`. In the month grid each is one line (`small`); in a week and a list nothing is cut short.
+- A priority is a `PriorityChip` under the rest, in a week and a list, and beside it a danger `Chip` "Short of parts" on one the stores won't have the parts for, as on My work. A month's cell has no room for chips: the urgent ones come first there, and everywhere, and pointing at an entry there says all of it, its chips too.
 - Its actions are behind ⋯ (`RowMore`) and a right-click (`RowMenu`), as a table row's. On a wide screen the ⋯ shows on hover or focus; on a touch screen always.
 
 ## Moving one
