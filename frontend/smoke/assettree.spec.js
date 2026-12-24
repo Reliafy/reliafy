@@ -469,6 +469,9 @@ test("Add a counter… on an asset's Summary says which parts it ages and saves 
     await meas.getByRole("button", { name: "Add a counter…" }).click();
     const form = page.getByRole("form", { name: `Add a counter at Gen set ${tag}` });
     await expect(page.getByRole("dialog")).toHaveCount(0);
+    // The Summary's slower parts push the form down as they arrive, and an open list closes once its
+    // control is out of sight: wait for them before opening it.
+    await page.waitForLoadState("networkidle");
     await form.getByRole("button", { name: "Counts" }).or(form.getByLabel("Counts")).first().click();
     await page.getByRole("option", { name: "starts", exact: true }).click();
     await expect(form).toContainText(`It ages Starter ${tag}: its life is in starts.`);

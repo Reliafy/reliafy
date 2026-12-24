@@ -1,6 +1,6 @@
-"""The library pins Reliafy runs: SurPyval 0.32 with RePyability 0.21 (which
+"""The library pins Reliafy runs: SurPyval 0.34 with RePyability 0.21 (which
 targets 0.31). Normally SurPyval sits at RePyability's target (the pin rule);
-0.32 ahead of it is a one-off by Derryn's decision, 9 Dec 2026.
+0.34 ahead of it is an exception.
 
 Bump these with the pins (requirements.txt / the lock, the Dockerfile and its
 "RePyability vX.Y" comment, and the CI workflows' commit).
@@ -15,7 +15,7 @@ import surpyval as sp
 
 from backend.services import rbd_export
 
-SURPYVAL = "0.32"
+SURPYVAL = "0.34"
 REPYABILITY = "0.21"
 _ROOT = Path(__file__).resolve().parents[2]
 
