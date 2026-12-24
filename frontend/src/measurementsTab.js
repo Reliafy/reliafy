@@ -15,7 +15,7 @@
 import { dayOf, formatDay } from "./dates.js";
 import { liveReadings } from "./maintenanceReadings.js";
 import { workspaceToday } from "./workspaceDate.js";
-import { toCsv } from "./csv.js";
+import { sheetCsv } from "./csv.js";
 import { EXPLORER_PATH } from "./navigation.js";
 
 export const STATES = {
@@ -462,7 +462,7 @@ export function pointsCsv(points, today, fittedAt = new Map(), channels = []) {
     c.name || "", channelPlace(c, fittedAt), "sensor", c.unit || "", num(c.latest?.value),
     c.latest?.t ? dayOf(c.latest.t) : "", c.latest ? "sensor" : "", "", "", channelChip(c).label,
   ]);
-  return toCsv([head, ...rows, ...chRows]);
+  return sheetCsv([head, ...rows, ...chRows]);
 }
 
 // Link a reading task (a hand-read point no task reads): the tasks on its position that can read

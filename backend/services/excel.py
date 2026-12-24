@@ -736,6 +736,26 @@ def download_cell(value: Any) -> Any:
     return value
 
 
+def entered_cell(value: Any) -> Any:
+    """A cell of a file being imported, as it was entered: :func:`download_cell`
+    the other way round. The one leading ``'`` it puts in front goes, so a name
+    exported to a CSV comes back the same; any other ``'`` is the cell's own
+    ("'A' pump", "'-5") and stays."""
+    if isinstance(value, str) and value.startswith("'") and download_cell(value[1:]) != value[1:]:
+        return value[1:]
+    return value
+
+
+def text_cells(ws) -> None:
+    """Every text cell of a sheet written with openpyxl kept as text, whatever it
+    starts with ("=1+1 pump"), so it reads back as it was entered with nothing put
+    in front. Numbers stay numbers."""
+    for row in ws.iter_rows():
+        for cell in row:
+            if isinstance(cell.value, str):
+                cell.data_type = "s"
+
+
 def to_csv(table: Table) -> bytes:
     """The table as CSV bytes (what a CSV upload of the same data would be).
     The cells are written as they are: the app parses this CSV itself."""

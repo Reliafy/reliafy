@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import { getFailureRanking } from "../api.js";
-import { csvFileName, downloadCsv } from "../csv.js";
+import { csvFileName, downloadCsv, sheetCsv } from "../csv.js";
 import {
   rankingAddress, rankingAsked,
   GROUP_BY, METRIC_AXIS, RANK_BY, WINDOWS, downtimeText, groupHeading, hoursText, moneyText,
@@ -106,7 +106,7 @@ export default function FailureRanking({ positionId, version, onOpenReports, onS
         </>
       )}
       {data?.rows?.length > 0 && (
-        <button type="button" className="secondary sm" onClick={() => downloadCsv(rankingCsv(data), csvFileName(data.scope?.name || "Failures", ["failure ranking", data.window?.since && `from ${data.window.since}`, data.window?.until && `to ${data.window.until}`].filter(Boolean).join(" ")))}>
+        <button type="button" className="secondary sm" onClick={() => downloadCsv(rankingCsv(data), csvFileName(data.scope?.name || "Failures", ["failure ranking", data.window?.since && `from ${data.window.since}`, data.window?.until && `to ${data.window.until}`].filter(Boolean).join(" ")), sheetCsv)}>
           Export CSV
         </button>
       )}
