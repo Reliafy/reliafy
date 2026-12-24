@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import {
   FILTERS, canMove, canStepBack, carriedTo, carryText, cellText, countLine, dayNote, entryMeta, entryName, entryPath, entryWhen, hoursBody, hoursForm,
-  hoursProblem, leftOutText, listedDays, loadText, moreText, overText, plusDays, rangeOf, rangeTitle, readCalendar, stepOf, stripsOf,
+  hoursProblem, leftOutText, listedDays, loadText, moreText, notComparedText, overText, plusDays, rangeOf, rangeTitle, readCalendar, stepOf, stripsOf,
   stuckText, weekCell, weekText, weeksOf, withJobOn,
 } from "./maintenanceCalendar.js";
 
@@ -149,6 +149,9 @@ test("a week's hours are beside what each trade has, and say how far over", () =
   assert.equal(leftOutText({ late: { jobs: 1, visits: 2 }, no_date: { jobs: 1 } }),
     "3 late jobs and visits aren't counted in a week until planned for one. 1 job with no date isn't counted.");
   assert.equal(leftOutText({ late: { jobs: 0, visits: 0 }, no_date: { jobs: 0 } }), "");
+  assert.match(notComparedText({ trades: [{ trade: "Fitter", hours: 38 }] }, { on: "p1" }), /aren't compared with one asset or place/);
+  assert.equal(notComparedText({ trades: [{ trade: "Fitter", hours: 38 }] }, { on: "" }), "");
+  assert.equal(notComparedText({ trades: [{ trade: "Fitter", hours: null }] }, { on: "p1" }), "");
 });
 
 test("the hours form sends only what changed, and clears with a blank", () => {

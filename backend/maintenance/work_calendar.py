@@ -327,7 +327,7 @@ class CalendarOps:
         days_off, jobs, visits, no_hours, hours: {trade: n}, has: {trade: n}, over: [trade]}], late: {jobs, visits,
         no_hours, hours}, no_date: the same, trades: [{trade, hours}], until}``. Weeks run Monday to Sunday, the first
         from today. ``no_hours``: how many of its jobs and visits have a task with no hours entered. ``has`` leaves out
-        a trade whose hours aren't set. ``trades``: every trade with work or hours here, "" for work with none."""
+        a trade whose hours aren't set, and is empty for one asset or place (``on``): its hours are for all the work. ``trades``: every trade with work or hours here, "" for work with none."""
         self._need_work_management()
         many = WEEKS if weeks in (None, "") else int(_number(weeks, "number of weeks", 1, MAX_WEEKS))
         today = date.fromisoformat(self.today())
@@ -380,7 +380,7 @@ class CalendarOps:
         for i, row in enumerate(rows):
             start = monday + timedelta(days=7 * i)
             worked, off, usual = self._week_worked(node, max(start, today), start + timedelta(days=6))
-            can = {n["trade"]: round(n["hours"] * worked / usual, 2) for n in has.values()}
+            can = {n["trade"]: round(n["hours"] * worked / usual, 2) for n in has.values()} if node is None else {}
             out.append({"from": max(start, today).isoformat(), "to": (start + timedelta(days=6)).isoformat(), "days_off": off,
                         **named(row), "has": can,
                         "over": sorted(t for t, n in can.items() if round(row["hours"].get(trade_key(t), 0), 2) > n)})

@@ -11,7 +11,7 @@ CALENDAR: dict[str, tuple[str, str, str]] = {
         on-time days); no_date: open jobs with neither date. Each day lists per_day (20 left out); count is all."""),
     "work_ahead": ("", "weeks on trade", """The hours each week needs by trade (12 weeks left out), from what the
         tasks of its jobs and visits say they need, against the hours each trade has (has; less in a week with days
-        off), and over: the trades with more work than hours. no_hours: its jobs and visits with a task that has no
+        off), and over: the trades with more work than hours (neither with on: a trade's hours are for all the work). no_hours: its jobs and visits with a task that has no
         hours entered, so its hours are at least what it says. late and no_date are in no week."""),
 }
 TRADE_HOURS: dict[str, tuple[str, str, str]] = {

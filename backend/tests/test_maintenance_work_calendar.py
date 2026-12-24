@@ -320,7 +320,7 @@ def test_a_weeks_hours_are_its_tasks_by_trade(m):
 
 
 def test_hours_a_trade_has_show_an_overloaded_week(m, clock):
-    _plant(m)
+    p = _plant(m)
     assert m.set_trade_hours({"fitter ": 3, "Technician": 40}) == {"trades": [
         {"trade": "fitter", "hours": 3.0}, {"trade": "Technician", "hours": 40.0}]}
     m.set_working_days(["Monday", "Tuesday", "Wednesday", "Thursday", "Friday"],
@@ -329,6 +329,9 @@ def test_hours_a_trade_has_show_an_overloaded_week(m, clock):
     week = next(w for w in read["weeks"] if w["from"] == "2027-02-01")
     assert week["days_off"] == 1 and week["has"] == {"fitter": 2.4, "Technician": 32.0} and week["over"] == ["fitter"]
     assert [w["over"] for w in read["weeks"] if w["from"] != "2027-02-01"] == [[]] * 5
+    # A trade's hours are for all the work, so one asset's part of it isn't compared with them.
+    one = m.work_ahead(weeks=6, on=p["pump"])
+    assert all(w["has"] == {} and w["over"] == [] for w in one["weeks"]) and one["trades"][0] == {"trade": "fitter", "hours": 3.0}
     clock["on"] = date(2027, 1, 6)  # Wednesday: this week has three days left
     now = m.work_ahead(weeks=1)["weeks"][0]
     assert (now["from"], now["to"], now["has"]["Technician"]) == ("2027-01-06", "2027-01-10", 24.0)

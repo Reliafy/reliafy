@@ -213,6 +213,10 @@ export function leftOutText({ late, no_date: undated }) {
           undated.jobs ? `${plural(undated.jobs, "job")} with no date ${undated.jobs === 1 ? "isn't" : "aren't"} counted.` : ""].filter(Boolean).join(" ");
 }
 
+// Why the hours aren't compared, narrowed to one asset or place.
+export const notComparedText = ({ trades }, narrow) => (narrow.on && trades.some((t) => t.hours != null)
+  ? "The hours available are for all your work, so they aren't compared with one asset or place." : "");
+
 // The Hours available form: {trade: text}, and what it sends (only what changed; "" clears one).
 export const hoursForm = (trades) => Object.fromEntries(trades.filter((t) => t.trade).map((t) => [t.trade, t.hours == null ? "" : String(t.hours)]));
 export function hoursBody(form, trades) {

@@ -1140,7 +1140,7 @@ it is refused where work orders are off.
 | Route | Tool | What it does |
 |---|---|---|
 | `GET /calendar?start=&end=&on=&trade=&per_day=&visits=` | `calendar.show` | `days` (up to 62; four weeks from today, left out): each day's `entries` (`kind` `job` or `visit`), `count`, whether it's a day `off` and its `shutdowns`. `late`: work whose day has gone (an entry's own `late` is false while it's inside its on-time days; `due` is when it was, or its late task was). `no_date`: open jobs with neither date. `trades`: those with work at the place, to narrow it to. `on` is an asset or a place; `visits=false` leaves the visits out, which is quick |
-| `GET /calendar/work-ahead?weeks=&on=&trade=` | `calendar.work_ahead` | Each week's `jobs`, `visits` and `hours` by trade, from what their tasks say they need; `no_hours` counts those with a task that has none entered. `has`: the hours each trade has that week; `over`: the trades with more work than that |
+| `GET /calendar/work-ahead?weeks=&on=&trade=` | `calendar.work_ahead` | Each week's `jobs`, `visits` and `hours` by trade, from what their tasks say they need; `no_hours` counts those with a task that has none entered. `has`: the hours each trade has that week; `over`: the trades with more work than that (neither with `on`: a trade's hours are for all the work) |
 | `PUT /calendar/hours` | `trade_hours.set` | `hours`: `{"Fitter": 76}`, the hours a week each trade has in all (null clears one) |
 
 ### Approvals

@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { getWorkAhead } from "../../api.js";
 import {
-  CALENDAR_PATH, WEEKS_AHEAD, cellText, daysOffText, leftOutText, loadText, noHoursText, overText, tradeName, weekCell, weekText,
+  CALENDAR_PATH, WEEKS_AHEAD, cellText, daysOffText, leftOutText, loadText, noHoursText, notComparedText, overText, tradeName, weekCell, weekText,
 } from "../../maintenanceCalendar.js";
 import usePhone from "../../usePhone.js";
 import LoadFailed from "../LoadFailed.jsx";
@@ -43,7 +43,7 @@ export default function WorkAhead({ narrow, filters, onTrades, viewOnly, onSaid 
       {!data ? <Loading card /> : !trades.length && data.weeks.every((w) => !w.jobs && !w.visits) ? (
         <EmptyState inline>No jobs or visits in these weeks.</EmptyState>
       ) : <Weeks weeks={data.weeks} trades={trades.map((t) => t.trade)} narrow={narrow} />}
-      {data && leftOutText(data) && <p className="text-muted sm">{leftOutText(data)}</p>}
+      {data && [leftOutText(data), notComparedText(data, narrow)].filter(Boolean).map((t) => <p key={t} className="text-muted sm">{t}</p>)}
       {setting && <TradeHoursDialog trades={trades} onClose={() => setSetting(false)} onDone={(text) => { setSetting(false); onSaid(text); load(); }} />}
     </>
   );
