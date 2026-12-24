@@ -1602,6 +1602,9 @@ copies them (`plans.py`, `plan_drafts.py`, Dec 2026). Four nodes sit beside them
 - `PlanVersion` {version, on, by, note, draft, summary}, `VERSION_OF` its plan: a
   mark in the log, from `plan.issued` or a draft's issue. `summary` is the plan
   in short as it was then, so comparing two versions reads two nodes.
+  Why it was changed and who approved it aren't in the event: they're read from its
+  draft (`reason`) and the request it was issued on (`approval_id`), so a version
+  made before they were shown has them too.
 - `PlanWords` {plan_id, said}: an instruction, a list of steps or what a task needs,
   as some version had it. Its id is the plan's and the text's fingerprint, which the
   summaries hold, so a text is kept once however many versions it stays the same in.
@@ -1641,6 +1644,9 @@ only the note that the plan has changed (`plan_jobs.py`).
   due, then the forecast's, each on the day it's held where the place has working
   days). Nothing here works one out again. A job is on `planned_for`, else `due`; it
   stands for the visit it was raised for, so that visit isn't shown beside it.
+- **A year has today's date in it once.** The day a year on counts for a task with
+  nothing due today, so work every 12 months is once a year whichever day you look.
+  A forecast is of a window instead, so its 12 months end the day before.
 - **The year is kept** between reads (`kept_year.py`): once per workspace and day in
   each process, then brought up to date from the events written since. `NEAR` lists the
   types that move only what's near the asset they're on, `NO_DATE` those that move
