@@ -36,7 +36,8 @@ export function useNarrow(ref, width) {
   useLayoutEffect(() => {
     const el = ref.current;
     if (!el) return undefined;
-    const measure = () => setNarrow(el.clientWidth < width);
+    // Hidden (the page still loading) it has no width, which says nothing.
+    const measure = () => { if (el.clientWidth) setNarrow(el.clientWidth < width); };
     measure();
     const seen = new ResizeObserver(measure);
     seen.observe(el);

@@ -20,6 +20,7 @@ a month or a week at a time. Narrow it to an asset, a place or a trade.
   neither a planned day nor a due date.
 - Days you don't work, holidays and planned shutdowns are marked.
 
+It starts at this week: work that's done is in **Orders**.
 On a phone the days are a list.
 
 ## Move something

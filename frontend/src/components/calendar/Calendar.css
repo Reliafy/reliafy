@@ -41,7 +41,7 @@
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-.cal-shutdown { display: block; max-width: 100%; margin-bottom: var(--space-1); overflow: hidden; text-overflow: ellipsis; }
+.cal-shutdown { align-self: flex-start; height: auto; max-width: 100%; margin-bottom: var(--space-1); white-space: normal; overflow-wrap: anywhere; }
 
 .cal-entries {
   display: flex;
@@ -90,7 +90,6 @@
 
 /* A list: a phone, a narrow page, or the whole of one day. */
 .cal-list { display: flex; flex-direction: column; gap: var(--space-4); margin: 0; padding: 0; list-style: none; }
-.cal-list .cal-shutdown { display: inline-block; }
 .cal-line {
   display: flex;
   align-items: center;

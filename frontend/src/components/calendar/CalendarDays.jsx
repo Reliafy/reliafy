@@ -67,7 +67,7 @@ function DayBody({ day: d, board, onMore, line = false }) {
       {d.entries.length > 0 && (
         <ul className="cal-entries">{d.entries.map((e) => <CalendarEntry key={entryKey(e)} entry={e} board={board} line={line} />)}</ul>
       )}
-      {more && <Button variant="link" size="sm" onClick={() => onMore(d)} aria-label={`${more} on ${dayLabel(d.on)}`}>{more}</Button>}
+      {more && <Button variant="link" size="sm" className="quiet" onClick={() => onMore(d)} aria-label={`${more} on ${dayLabel(d.on)}`}>{more}</Button>}
     </>
   );
 }

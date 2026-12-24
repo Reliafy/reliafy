@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
-import { getMaintenanceOverview, listMaintenanceLocations, updateWorkOrder } from "../api.js";
+import { getMaintenanceTree, listMaintenanceLocations, updateWorkOrder } from "../api.js";
 import CalendarDays from "../components/calendar/CalendarDays.jsx";
 import { PlanJobDialog, WholeDay, wholeDay } from "../components/calendar/CalendarDialogs.jsx";
 import CalendarEntry from "../components/calendar/CalendarEntry.jsx";
@@ -21,7 +21,7 @@ import Toast from "../components/ui/Toast.jsx";
 import { saveErrorText } from "../confirm.js";
 import { formatDate } from "../dates.js";
 import {
-  CARRY_HELP, FILTERS, PER_DAY, PER_STRIP, TABS, VIEWS, canMove, carriedTo, carryText, countLine, entryKey, entryName, moreText, plannedText,
+  CARRY_HELP, FILTERS, PER_DAY, PER_STRIP, TABS, VIEWS, canMove, canStepBack, carriedTo, carryText, countLine, entryKey, entryName, moreText, plannedText,
   plusDays, rangeOf, rangeTitle, readCalendar, stepOf, stripsOf, withJobOn,
 } from "../maintenanceCalendar.js";
 import { planChoices } from "../maintenancePlans.js";
@@ -48,7 +48,8 @@ export default function MaintenanceCalendar() {
   const [subjects, setSubjects] = useState([]);
   useEffect(() => {
     let live = true;
-    Promise.all([getMaintenanceOverview(), listMaintenanceLocations()]).then(([o, l]) => live && setSubjects(planChoices(o.tree, l.locations)))
+    Promise.all([getMaintenanceTree(), listMaintenanceLocations()])
+      .then(([t, l]) => live && setSubjects(planChoices(t.positions.filter((p) => !p.parent_id), l.locations)))
       .catch(() => {}); // the page works without the asset filter's choices
     return () => { live = false; };
   }, []);
@@ -90,7 +91,7 @@ function Days({ view, day, today, narrow, filters, viewOnly, go, onTrades, onSai
   const navigate = useNavigate();
   const box = useRef(null);
   const list = useNarrow(box, GRID_WIDTH);
-  const range = rangeOf(view, day, { list });
+  const range = rangeOf(view, day, { list, today });
   const { read, error, busy, reload, setRead } = useCalendarDays({ ...range, perDay: PER_DAY[list ? "list" : view], ...narrow });
   const [modal, setModal] = useState(null); // {plan: entry} | {visit: entry, what, to?} | {whole}
   const [spoken, say] = useState("");
@@ -126,7 +127,7 @@ function Days({ view, day, today, narrow, filters, viewOnly, go, onTrades, onSai
   const fresh = known.has(range.start) && known.has(range.end);
   const steps = (
     <Cluster gap={2} className="cal-steps">
-      <IconButton label={`The ${view} before`} variant="secondary" onClick={() => go({ day: stepOf(view, day, -1) })}>‹</IconButton>
+      <IconButton label={`The ${view} before`} variant="secondary" disabled={!canStepBack(view, day, today)} onClick={() => go({ day: stepOf(view, day, -1) })}>‹</IconButton>
       <Button variant="secondary" onClick={() => go({ day: "" })}>Today</Button>
       <IconButton label={`The ${view} after`} variant="secondary" onClick={() => go({ day: stepOf(view, day, 1) })}>›</IconButton>
       <SegmentedControl label="Show" options={VIEWS} value={view} onChange={(v) => go({ view: v === "week" ? v : "" })} />
@@ -162,7 +163,7 @@ function Strip({ strip, board, list, onMore }) {
     <Section className="ruled cal-strip" title={strip.id === "late" ? <span className="maint-overdue">{strip.title}</span> : strip.title} label={strip.title}
              count={strip.count} headingLevel={2}>
       <ul className={list ? "cal-entries" : "cal-entries cal-row"}>{entries.map((e) => <CalendarEntry key={entryKey(e)} entry={e} board={board} line={list} />)}</ul>
-      {more && <Button variant="link" size="sm" onClick={onMore}>{more}</Button>}
+      {more && <Button variant="link" size="sm" className="quiet" onClick={onMore}>{more}</Button>}
     </Section>
   );
 }

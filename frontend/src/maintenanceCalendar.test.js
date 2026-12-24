@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import {
-  FILTERS, canMove, carriedTo, carryText, cellText, countLine, dayNote, entryMeta, entryName, entryPath, entryWhen, hoursBody, hoursForm,
+  FILTERS, canMove, canStepBack, carriedTo, carryText, cellText, countLine, dayNote, entryMeta, entryName, entryPath, entryWhen, hoursBody, hoursForm,
   hoursProblem, leftOutText, listedDays, loadText, moreText, overText, plusDays, rangeOf, rangeTitle, readCalendar, stepOf, stripsOf,
   stuckText, weekCell, weekText, weeksOf, withJobOn,
 } from "./maintenanceCalendar.js";
@@ -18,6 +18,11 @@ test("a month is whole weeks from Monday, its own days as a list, and a week is 
   assert.deepEqual(rangeOf("month", "2027-02-28"), { start: "2027-02-01", end: "2027-02-28" });
   assert.deepEqual(rangeOf("month", "2027-05-31"), { start: "2027-04-26", end: "2027-06-06" }); // six weeks
   assert.deepEqual(rangeOf("month", "2027-01-14", { list: true }), { start: "2027-01-01", end: "2027-01-31" });
+  // This month starts at this week (a list, at today): the weeks before hold nothing.
+  assert.deepEqual(rangeOf("month", "2027-01-14", { today: TODAY }), { start: "2027-01-11", end: "2027-01-31" });
+  assert.deepEqual(rangeOf("month", "2027-01-14", { today: TODAY, list: true }), { start: TODAY, end: "2027-01-31" });
+  assert.deepEqual(rangeOf("month", "2027-02-01", { today: TODAY }), { start: "2027-02-01", end: "2027-02-28" });
+  assert.deepEqual(rangeOf("month", "2027-02-01", { today: "2027-02-01" }), { start: "2027-02-01", end: "2027-02-28" });
   assert.deepEqual(rangeOf("week", "2027-01-17"), { start: "2027-01-11", end: "2027-01-17" }); // a Sunday
   assert.equal(weeksOf(Array(35).fill(0)).length, 5);
 });
@@ -27,6 +32,8 @@ test("stepping goes to the month or week beside it, from any day in this one", (
   assert.equal(stepOf("month", "2027-01-31", -1), "2026-12-01");
   assert.equal(stepOf("week", "2027-01-14", 1), "2027-01-18");
   assert.equal(stepOf("week", "2027-01-14", -1), "2027-01-04");
+  assert.deepEqual([["month", TODAY], ["month", "2027-02-01"], ["week", "2027-01-17"], ["week", "2027-01-18"]].map(([v, d]) => canStepBack(v, d, TODAY)),
+    [false, true, false, true]);
 });
 
 test("what's shown has a title in words", () => {
@@ -40,6 +47,7 @@ test("the address says what's shown; nonsense in it is left out", () => {
   assert.deepEqual(read, { tab: "calendar", view: "week", day: "2027-03-02", narrow: { on: "p1", trade: "Fitter" } });
   assert.deepEqual(readCalendar(new URLSearchParams("view=year&day=2027-02-31&tab=x"), TODAY),
     { tab: "calendar", view: "month", day: TODAY, narrow: { on: "", trade: "" } });
+  assert.equal(readCalendar(new URLSearchParams("day=2026-11-30"), TODAY).day, TODAY); // a day that's gone
 });
 
 test("a filter with nothing to choose isn't shown, and each has an everything choice first", () => {
@@ -64,6 +72,8 @@ test("its date is said where it isn't the day it's on, or that day has gone", ()
   assert.equal(entryWhen({ ...job, planned_for: "2027-01-18", on: "2027-01-18" }, TODAY), "Due 20 Jan 2027");
   assert.equal(entryWhen({ ...job, due: "2027-01-03", on: "2027-01-03", late: true }, TODAY), "Late, due 3 Jan 2027");
   assert.equal(entryWhen({ ...visit, on: "2027-01-12" }, TODAY), "Due 12 Jan 2027, still on time");
+  assert.equal(entryWhen({ ...visit, on: "2027-01-12", due: "2027-01-10", late: true }, TODAY), "Late, due 10 Jan 2027");
+  assert.equal(entryWhen({ ...visit, due: "2027-01-10", late: true }, TODAY), "Late work in it, due 10 Jan 2027");
 });
 
 test("a job goes on any day from today; a visit only later, and only the next one", () => {

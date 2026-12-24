@@ -37,26 +37,29 @@ export const FILTERS = [
     choices: ({ trades = [] }) => (trades.length ? [{ value: "", label: "Every trade" }, ...trades.map((t) => ({ value: t, label: t }))] : []) },
 ];
 
-// The page's address, read: {tab, view, day (any day in what's shown), narrow: {on, trade}}.
+// The page's address, read: {tab, view, day (any day in what's shown), narrow: {on, trade}}. Never a day that
+// has gone: what's still to do from one is late, and what's done is on the Orders page.
 export function readCalendar(params, today) {
   const day = params.get("day");
   return {
     tab: params.get("tab") === "ahead" ? "ahead" : "calendar",
     view: params.get("view") === "week" ? "week" : "month",
-    day: isDay(day) ? day : today,
+    day: isDay(day) && day > today ? day : today,
     narrow: Object.fromEntries(FILTERS.map((f) => [f.key, params.get(f.key) || ""])),
   };
 }
 
-// The first and last day a view shows: a month in whole weeks (on a phone, as a list, its own days), or a week.
-export function rangeOf(view, day, { list = false } = {}) {
+// The first and last day a view shows: a month in whole weeks (on a phone, as a list, its own days), or a
+// week. A month leaves out its weeks before the one `today` is in: nothing is on them.
+export function rangeOf(view, day, { list = false, today = "" } = {}) {
   if (view === "week") {
     const start = mondayOf(day);
     return { start, end: plusDays(start, 6) };
   }
   const first = `${day.slice(0, 7)}-01`;
   const last = plusDays(stepOf("month", first, 1), -1);
-  return list ? { start: first, end: last } : { start: mondayOf(first), end: plusDays(mondayOf(last), 6) };
+  const from = first < today && today <= last ? today : first;
+  return list ? { start: from, end: last } : { start: mondayOf(from), end: plusDays(mondayOf(last), 6) };
 }
 
 // The day to show one month or week on (or back).
@@ -65,6 +68,9 @@ export function stepOf(view, day, by) {
   const [y, m] = day.split("-").map(Number);
   return new Date(Date.UTC(y, m - 1 + by, 1)).toISOString().slice(0, 10);
 }
+
+// Whether the month or week before has anything left of it to show.
+export const canStepBack = (view, day, today) => (view === "week" ? mondayOf(day) : `${day.slice(0, 7)}-01`) > today;
 
 // "January 2027", or "11 to 17 Jan 2027".
 export function rangeTitle(view, day) {
@@ -106,10 +112,11 @@ export function entryMeta(e) {
     .filter(Boolean).join(" · ");
 }
 
-// What its date is, where it isn't just the day it's shown on: "Late, due 3 Jan 2027", "Due 20 Jan 2027".
+// What its date is, where it isn't just the day it's shown on: "Late, due 3 Jan 2027", "Due 20 Jan 2027". A
+// package's visit may be still to come and do a task that's late already.
 export function entryWhen(e, today) {
-  const due = e.kind === "job" ? e.due : e.on;
-  if (e.late) return `Late, due ${formatDate(due)}`;
+  const due = e.due || e.on;
+  if (e.late) return `${e.kind === "visit" && e.on >= today ? "Late work in it" : "Late"}, due ${formatDate(due)}`;
   if (e.kind === "job") return e.planned_for && e.due && e.planned_for !== e.due ? `Due ${formatDate(e.due)}` : "";
   return e.on < today ? `Due ${formatDate(due)}, still on time` : "";
 }
