@@ -570,6 +570,31 @@ def test_a_phones_queued_close_waits_and_the_phone_says_how_to_go_on(web, wired)
     assert web.store.snapshot() == was
 
 
+def test_a_close_that_changes_what_the_next_counts_from_is_a_plan_change_whichever_way_it_comes(web):
+    from backend.tests.test_maintenance_sync import Device
+
+    m, phone = web.system(), Device()
+    pump = m.create_position("Feed pump")["id"]
+    tasks = [m.create_task(pump, name, 1, "months", last_done=m.today())["id"] for name in ("Grease", "Inspect", "Test")]
+    for task in tasks:
+        m.set_task_counts_from(task, "plan")
+    jobs = [m.open_work_order(None, None, "preventive", task)["id"] for task in tasks]
+    web.rule("plan_change")
+    web.tools_in_the_team()
+    before = web.events()
+    # On a screen, over the API, and from a phone.
+    r = web.call("POST", f"{M}/work-orders/{jobs[0]}/close", "alex", {"count_from_done": tasks[:1]})
+    assert r.status_code == 409 and "counts from the day it was done" in r.json()["needs_approval"]["says"][0], r.text
+    r = web.call("POST", f"{API}/work_orders.close", "alex", {"work_order_id": jobs[1], "count_from_done": tasks[1:2]},
+                 bearer=web.token("alex"))
+    assert r.status_code == 409 and r.json()["needs_approval"]["who"] == "Eli or Fay", r.text
+    [said] = phone.push(web.m(), phone.op("work_orders.close", {"work_order_id": jobs[2], "count_from_done": tasks[2:]}))["ops"]
+    assert (said["status"], said["reason"]) == ("needs_decision", "approval") and web.events() == before
+    # Closed as it is, it isn't one.
+    r = web.call("POST", f"{M}/work-orders/{jobs[0]}/close", "alex", {})
+    assert r.status_code == 200 and r.json()["status"] == "closed", r.text
+
+
 def test_a_worksheet_imported_over_mcp_waits_with_the_file_it_came_from(web, wired, monkeypatch):
     from backend.maintenance import runtime
     from backend.mcp.actions.imports import _excel_rcm_position
