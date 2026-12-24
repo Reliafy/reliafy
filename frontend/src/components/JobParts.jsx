@@ -43,8 +43,8 @@ export default function JobParts({ wo }) {
       <button className="secondary" onClick={plan}>Plan a part</button></div> : null}>
       {open && (
         <p className="text-muted">{jobStoreText(data)}{" "}
-          {can && (data.stores.length > 1 || !data.store) && <Button variant="link" size="sm" className="quiet" aria-label="Change the store"
-                  onClick={() => setModal({ is: "store" })}>Change</Button>}</p>
+          {can && (data.stores.length > 1 || !data.store) && <Button variant="link" size="sm" className="quiet" aria-label={data.store ? "Change the store" : undefined}
+                  onClick={() => setModal({ is: "store" })}>{data.store ? "Change" : "Choose a store"}</Button>}</p>
       )}
       {failed && <Callout tone="danger">{failed}</Callout>}
       {data.parts.length === 0 ? <EmptyState inline>No parts planned for this job.</EmptyState> : (

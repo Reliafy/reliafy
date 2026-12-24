@@ -16,8 +16,6 @@ for (const width of [1280, 400]) {
     await postOk(request, `${M}/parts/${part.id}/stock`, { location_id: store.id, delta: 1, reason: "received" });
     const pump = await postOk(request, `${M}/positions`, { name: `Smoke store pump ${tag}` });
     const job = await postOk(request, `${M}/work-orders`, { position_id: pump.id, title: `Change the seals ${tag}`, type: "corrective", due: iso(10) });
-    const put = async (path, data) => expect((await request.put(`${M}${path}`, { data })).ok()).toBeTruthy();
-    await put(`/work-orders/${job.id}/store`, { store_id: store.id });
     await page.setViewportSize({ width, height: 900 });
     const fits = async () => expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0);
     const menu = async (label, item) => {
@@ -27,11 +25,16 @@ for (const width of [1280, 400]) {
     };
     const row = (text) => page.getByRole("row").filter({ hasText: text });
 
-    // The job: three planned, one on the shelf.
+    // The job: its store chosen, three planned, one on the shelf.
     await open(page, `/maintenance/work-orders/${job.id}`);
+    await page.getByRole("button", { name: "Choose a store" }).click();
+    let dialog = page.getByRole("dialog");
+    await dialog.getByLabel("Store", { exact: true }).click();
+    await page.getByRole("option", { name: storeName }).click();
+    await dialog.getByRole("button", { name: "Save" }).click();
     await expect(page.getByText(`From ${storeName}, chosen for this job.`)).toBeVisible();
     await page.getByRole("button", { name: "Plan a part" }).click();
-    let dialog = page.getByRole("dialog");
+    dialog = page.getByRole("dialog");
     await dialog.getByLabel("Part", { exact: true }).click();
     await page.getByRole("option", { name: `${number} Seal kit` }).click();
     await dialog.getByRole("spinbutton", { name: "How many the job needs" }).fill("3");
@@ -77,6 +80,10 @@ for (const width of [1280, 400]) {
     await expect(row(otherName)).toBeVisible();
     await expect(row(storeName).first()).toContainText("Short");
     await fits();
+    // Two stores now, so the job's can be changed.
+    await open(page, `/maintenance/work-orders/${job.id}`);
+    await expect(page.getByRole("button", { name: "Change the store" })).toBeVisible();
+    await open(page, `/asset-register/parts/${part.id}`);
     await expectHealthy(page, problems, { label: `a part's stock at ${width} px` });
 
     // More of it ordered for the other store, and that store set for the place.
