@@ -22,7 +22,7 @@ import { useRoles } from "../RolesProvider.jsx";
 import CounterCheck from "./CounterCheck.jsx";
 import CounterOffer from "./CounterOffer.jsx";
 import RateBoxes from "./RateBoxes.jsx";
-import { needsCounter, unitKey } from "../addCounter.js";
+import { byUse, needsCounter, unitKey } from "../addCounter.js";
 import TaskExtras from "./TaskExtras.jsx";
 import QuantityInput from "./ui/QuantityInput.jsx";
 import { formFromTask, howOftenProblem, newTaskHow, previewFor, seasonProblem, taskAnchor, taskBody, taskUnitChoices, takesFirstDue, lastDoneChange } from "../howOften.js";
@@ -496,7 +496,9 @@ export default function MaintenanceTask({ row, taskId = null, taskName = "", hea
                           problem={howShown} preview={preview} replace={replaceField} fromToday={!!task && !f.lastDone} seasons
                           allDates={operator}
                           trigger={task ? { task, state: f.trig, set: (trig) => setF((x) => ({ ...x, trig })) } : null} />
-            {onPosition && !eventOnly && unitKey(f.how.unit) !== unitKey(task?.unit) && <CounterCheck positionId={subject.id} unit={f.how.unit} rows={rows} />}
+            {onPosition && !eventOnly && unitKey(f.how.unit) !== unitKey(task?.unit) && (
+              <CounterCheck positionId={subject.id} unit={f.how.unit} rows={rows} byDate={Number(f.how.also) > 0 && !byUse(f.how.alsoUnit)} />
+            )}
             {trigProblem && f.trig.mode === "event" && <p className="field-error" role="alert">{trigProblem}</p>}
             {task && !eventOnly && (
               <Field label="Last done" optional help="The next due date and the forecasts count from it." className="mt-last-done">

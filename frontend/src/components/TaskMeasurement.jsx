@@ -94,7 +94,7 @@ export function TaskMeasurementField({ taskId, unit, disabled = false, onChange,
   // Nothing here, above or below counts its unit: the way on is a counter, not a list with nothing in it.
   if (onCounter && !unitChanged && view.needs_counter) {
     return (
-      <CounterOffer unit={view.needs_counter} position={view.subject} rows={rows} inForm={!compact}
+      <CounterOffer unit={view.needs_counter} position={view.subject} byDate={view.by_date} rows={rows} inForm={!compact}
                     onAdded={(text) => { setAttempt((n) => n + 1); onCounter(text); }} />
     );
   }

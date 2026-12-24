@@ -34,10 +34,13 @@ export function aCounter(unit) {
   return `${/^([aeio]|hour|hrs)/.test(u) ? "an" : "a"} ${u} counter`;
 }
 
-// What a task by use says where nothing counts its unit, and the button that puts it right.
-export function counterOfferWords(unit, where) {
+// What a task by use says where nothing counts its unit, and the button that puts it right. `byDate`:
+// its other limit is by the calendar, so it still comes due. `would`: the interval isn't saved yet.
+export function counterOfferWords(unit, where, { byDate = false, would = false } = {}) {
   const u = String(unit || "").trim().toLowerCase();
-  return { why: `No ${u} counter on ${where || "this position"}, so it has no due date and won't come up by itself.`, add: `Add ${aCounter(unit)}…` };
+  const so = byDate ? (would ? `its ${u} wouldn't be counted and this would come due by date only` : `its ${u} aren't counted and it comes due by date only`)
+    : would ? "this would have no due date" : "it has no due date and won't come up by itself";
+  return { why: `No ${u} counter on ${where || "this position"}, so ${so}.`, add: `Add ${aCounter(unit)}…` };
 }
 
 // Whether an interval in this unit is counted by use (hours, cycles, km), not by the calendar.

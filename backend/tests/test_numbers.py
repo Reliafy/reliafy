@@ -9,7 +9,7 @@ import math
 import numpy as np
 import pytest
 
-from backend.numbers import finite_or_none
+from backend.numbers import exp_interval, finite_or_none
 
 FLOATS = [
     (True, 1.0), (False, 0.0), (0, 0.0), (-1, -1.0), (2**53 + 1, 9007199254740992.0), (10**308, 1e308),
@@ -86,3 +86,19 @@ ALIASES = [
 @pytest.mark.parametrize("module, name", ALIASES, ids=lambda v: v)
 def test_each_modules_name_is_the_shared_helper(module, name):
     assert getattr(importlib.import_module(module), name) is finite_or_none
+
+
+def test_an_interval_as_its_ratio():
+    assert exp_interval([-1.0, 2.0]) == pytest.approx([math.exp(-1), math.exp(2)])
+    # A sign turns it round, and the lower end still comes first.
+    assert exp_interval([-1.0, 2.0], -1.0) == pytest.approx([math.exp(-2), math.exp(1)])
+
+
+@pytest.mark.parametrize("ci", [
+    None, [], [None, 1.0], [1.0, None], [-9e7, 9e7], [700.0, 710.0], [float("-inf"), 1.0 + 1e3],
+    [0.0, float("inf")], [float("nan"), 1.0], (np.float64(-1e5), np.float64(1e5)),
+])
+def test_an_interval_with_no_finite_ratio_is_none(ci):
+    """Data that can't pin a coefficient down gives an interval millions wide: no range, not an error."""
+    assert exp_interval(ci) is None
+    assert not ci or None in ci or exp_interval([-ci[0], -ci[1]], -1.0) is None

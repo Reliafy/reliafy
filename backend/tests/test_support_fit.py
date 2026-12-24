@@ -98,3 +98,17 @@ def test_using_a_fit_keeps_its_evidence():
                                      "source": "fitted", "evidence": evidence})
     assert view["support"]["source"] == "fitted" and view["support"]["evidence"]["low"] == 1.25
     assert "90% two-sided 1.2 to 3" in view["support"]["words"] or "90% two-sided 1.3 to 3" in view["support"]["words"]
+
+
+def test_a_range_too_wide_to_be_one_gives_no_number(monkeypatch):
+    """A history that can't pin the impact down says so, rather than an error."""
+    import surpyval as sp
+
+    class Vague:
+        params = np.array([1500.0, 2.5, 0.3])
+
+        def param_cb(self, *a, **k):
+            return -9e7, 9e7
+
+    monkeypatch.setattr(sp.WeibullPH, "fit_tvc_timeline", lambda *a, **k: Vague())
+    assert sf.covariate_fit(_simulate(2.0, [60, 90, 120, 160, 200])) is None

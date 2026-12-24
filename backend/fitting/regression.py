@@ -17,6 +17,7 @@ from backend import regression_diagnostics
 from backend.method_labels import note_fit
 from backend.warn_capture import collect_warnings, ignore_warnings
 from backend import more_models
+from backend.numbers import exp_interval, finite_or_none
 
 from backend.fitting.common import FitError
 from backend.fitting.distributions import REGRESSION_MODELS
@@ -43,15 +44,14 @@ _RATIO_LABELS = {"hazard": "hazard ratio", "aft": "time ratio", "odds": "odds ra
 _RATIO_SIGN = {"hazard": 1.0, "aft": -1.0, "odds": -1.0}
 
 
-def coefficient_ratio(effect: str, value: float, ci=None) -> tuple[float, Optional[list]]:
+def coefficient_ratio(effect: str, value: float, ci=None) -> tuple[Optional[float], Optional[list]]:
     """The ratio a coefficient shows and its interval, in the direction the
-    words read (see ``_RATIO_SIGN``): ``(ratio, [lo, hi] or None)``."""
+    words read (see ``_RATIO_SIGN``): ``(ratio, [lo, hi] or None)``. Either
+    is None when it has no finite number (:func:`backend.numbers.exp_interval`)."""
     sign = _RATIO_SIGN.get(effect, 1.0)
-    ratio = float(np.exp(sign * float(value)))
-    if not ci or ci[0] is None or ci[1] is None:
-        return ratio, None
-    ends = sorted(float(np.exp(sign * float(v))) for v in ci)
-    return ratio, ends
+    with np.errstate(over="ignore"):
+        ratio = finite_or_none(np.exp(sign * float(value)))
+    return ratio, exp_interval(ci, sign)
 
 
 # A text column with more levels than this isn't a category (an id, a note).

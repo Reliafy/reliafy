@@ -67,6 +67,10 @@ test("a task counted in hours where nothing counts them: an hours counter is off
   await open(page, `/asset-register/explorer?arrange=positions&root=${pump.id}&sel=${pump.id}&tab=rcm&fm=${encodeURIComponent(`T:${fm.id}:${own}`)}`);
   const interval = page.getByRole("complementary", { name: "Details" }).getByRole("region", { name: "Interval", exact: true });
   await expect(interval).toContainText(`No hours counter on Dosing pump ${tag}, so it has no due date`);
+  // A second limit in months still brings it up, so it isn't called undated.
+  expect((await request.patch(`${M}/tasks/${own}`, { data: { also_interval: 6, also_unit: "months" } })).ok()).toBeTruthy();
+  await page.reload();
+  await expect(interval).toContainText(`No hours counter on Dosing pump ${tag}, so its hours aren't counted and it comes due by date only.`);
   await interval.getByRole("button", { name: "Add an hours counter…" }).click();
   const form = page.getByRole("form", { name: `Add a counter at Dosing pump ${tag}` });
   await form.getByLabel("First reading").fill("1,200");
@@ -114,6 +118,12 @@ test("while an interval in hours is being set where nothing counts them, the cou
   await page.getByRole("option", { name: "operating hours" }).click();
   await expect(check).toContainText(said);
   await shot(page, "counter-while-set-form-1440");
+  // With a second limit in months it still comes due, and says so: typed here, and once it's saved.
+  const byDate = `No hours counter on Dosing pump ${tag}, so its hours wouldn't be counted and this would come due by date only.`;
+  await page.getByRole("button", { name: /^More scheduling options/ }).click();
+  await page.getByLabel("Second limit", { exact: true }).fill("6");
+  await expect(check).toContainText(byDate);
+  expect((await request.patch(`${M}/tasks/${task.id}`, { data: { also_interval: 2, also_unit: "years" } })).ok()).toBeTruthy();
   // The calculator's answer on the RCM tab: added there, the line is gone and the interval still to use.
   await open(page, `/asset-register/explorer?arrange=positions&root=${pump.id}&sel=${pump.id}&tab=rcm&fm=${encodeURIComponent(`T:${fm.id}:${task.id}`)}`);
   await page.getByRole("button", { name: /^Calculate: how often/ }).click();
@@ -122,7 +132,7 @@ test("while an interval in hours is being set where nothing counts them, the cou
   await page.getByLabel(/^Planned replacement/).fill("350");
   await page.getByLabel(/^Replacement after a failure/).fill("4200");
   await page.getByRole("button", { name: "Calculate", exact: true }).click();
-  await expect(check).toContainText(said);
+  await expect(check).toContainText(byDate);
   await check.scrollIntoViewIfNeeded();
   await shot(page, "counter-while-set-answer-1440");
   await page.setViewportSize({ width: 400, height: 860 });

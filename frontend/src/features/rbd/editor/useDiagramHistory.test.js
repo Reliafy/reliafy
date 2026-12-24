@@ -9,7 +9,9 @@ import useDiagramState from "./useDiagramState.js";
 import useFoldedUnits from "./useFoldedUnits.js";
 
 const NO_OP = () => {};
-const wait = (ms) => new Promise((done) => setTimeout(done, ms));
+// React's work done: counted in turns of the event loop, not milliseconds, so a busy machine can't
+// have the test look before React has finished.
+const settled = async () => { for (let turn = 0; turn < 60; turn += 1) await new Promise((done) => setTimeout(() => setImmediate(done), 0)); };
 const container = () => {
   const events = { addEventListener: NO_OP, removeEventListener: NO_OP };
   return { nodeType: 1, nodeName: "DIV", tagName: "DIV", namespaceURI: "http://www.w3.org/1999/xhtml", textContent: "",
@@ -44,15 +46,15 @@ async function editor(t) {
   const root = createRoot(container());
   t.after(async () => {
     root.unmount();
-    await wait(20);
+    await settled();
     globalThis.window = before;
   });
   root.render(createElement(Editor));
-  await wait(30);
+  await settled();
   const measured = async (then) => {
     drawn = then;
     now.onNodesChange(now.nodes.map((n) => ({ id: n.id, type: "dimensions", dimensions: { width: 90, height: 40 } })));
-    await wait(80);
+    await settled();
   };
   return { now: () => now, measured };
 }
@@ -69,10 +71,10 @@ for (const [whose, readOnly] of [["a sample", true], ["the user's own", false]])
 
     // An edit is a change, and Undo goes back to the diagram as opened.
     now().setNodes((nodes) => nodes.map((n) => (n.id === "c1" ? { ...n, data: { label: "Spare" } } : n)));
-    await wait(30);
+    await settled();
     assert.equal(now().dirty, true);
     now().undo();
-    await wait(30);
+    await settled();
     assert.deepEqual(labels(now().nodes), ["input", "PLC controller"]);
     assert.equal(now().dirty, false);
   });
@@ -81,7 +83,7 @@ for (const [whose, readOnly] of [["a sample", true], ["the user's own", false]])
 test("another diagram opened in its place, at the same moment: not changed either", async (t) => {
   const { now, measured } = await editor(t);
   now().loadGraph(diagram("First"), "r1", "One", null, false);
-  await wait(30);
+  await settled();
   assert.equal(now().dirty, false);
   await measured(() => now().loadGraph(diagram("Second"), "r2", "Two", null, true));
   assert.deepEqual(labels(now().nodes), ["input", "Second"]);
@@ -114,13 +116,13 @@ test("units shown one by one stay so when the diagram is first saved, and not in
   const { now, measured } = await editor(t);
   const boxes = () => now().units.drawn.boxes.size;
   now().loadGraph(pumps("a"), null, "");
-  await wait(30);
+  await settled();
   assert.equal(boxes(), 1);
   now().units.showAll([...now().units.drawn.boxes.values()]);
-  await wait(30);
+  await settled();
   assert.equal(boxes(), 0);
   now().setSavedRbdId("r1"); // saved: the same diagram, with an id
-  await wait(30);
+  await settled();
   assert.equal(boxes(), 0);
   await measured(() => now().loadGraph(pumps("a"), "r2", "A copy with the same blocks"));
   assert.equal(boxes(), 1);

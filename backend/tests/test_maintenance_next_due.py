@@ -184,8 +184,13 @@ def test_a_task_nothing_counts_says_which_counter_it_needs(monkeypatch):
     assert m.task_measurement(t)["needs_counter"] == "hours"
     assert m.task_measurement(weekly)["needs_counter"] is None
     # The same, asked of a position before there's a task: while the interval is being set.
-    assert m.counter_need(pump, "Hours") == {"position": {**m._subject_brief(m._get(pump, "Position"))}, "unit": "hours", "needs_counter": "hours"}
+    assert m.counter_need(pump, "Hours") == {"position": {**m._subject_brief(m._get(pump, "Position"))}, "unit": "hours", "needs_counter": "hours", "by_date": False}
     assert [m.counter_need(pump, u)["needs_counter"] for u in ("weeks", "", "cycles")] == [None, None, "cycles"]
+    # A second limit by the calendar still dates it, however the two are set: said, so nothing calls it undated.
+    either = m.create_task(pump, "Change the oil", 500, "hours", also_interval=6, also_unit="months")["id"]
+    assert m.task_lsa(either)["task"]["next_due"] == "2027-06-01"
+    assert [(v["needs_counter"], v["by_date"]) for v in map(m.task_measurement, (t, either))] == [("hours", False), ("hours", True)]
+    assert [m.counter_need(pump, "hours", x)["by_date"] for x in (None, t, weekly, either)] == [False, False, False, True]
     # A design's task is counted on what's built from it, not on the design.
     motor = m.create_position("Motor", parent_id=m.create_product("Drone", "D-1")["id"])["id"]
     assert m.counter_need(motor, "hours")["needs_counter"] is None
