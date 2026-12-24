@@ -152,7 +152,7 @@ export default function ExplorerStrategy({ row, version = 0 }) {
             </tbody>
           </table>
         </div>
-        <p className="text-muted sm m-0">The visits to come, with their hours and cost, are on its plan.</p>
+        <p className="text-muted sm mt-3 mb-0">The visits to come, with their hours and cost, are on its plan.</p>
       </Card>
     </div>
   );
