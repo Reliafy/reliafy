@@ -41,6 +41,7 @@ export * from "./api/maintenance/rcm.js";
 export * from "./api/maintenance/tasks.js";
 export * from "./api/maintenance/setup.js";
 export * from "./api/maintenance/work.js";
+export * from "./api/maintenance/jobs.js";
 export * from "./api/maintenance/closeOut.js";
 export * from "./api/maintenance/people.js";
 export * from "./api/maintenance/productStructure.js";

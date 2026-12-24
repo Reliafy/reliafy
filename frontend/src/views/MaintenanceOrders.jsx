@@ -31,6 +31,9 @@ import { horizonText, rememberHorizon, rememberedHorizon } from "../horizon.js";
 import DueHorizon from "../components/DueHorizon.jsx";
 import OrdersExport from "../components/OrdersExport.jsx";
 import OrdersPickBar, { WhoLeft } from "../components/OrdersBulk.jsx";
+import OrderViews from "../components/OrderViews.jsx";
+import useAddressWords from "../components/useAddressWords.js";
+import { waitsText } from "../relatedJobs.js";
 import { PriorityChip, usePeople } from "../components/PeopleParts.jsx";
 import {
   PRIORITY_FILTER, isPersons, isPriority, leadText, peopleText, personFilter, stillTicked, usesPeople, usesPriority,
@@ -115,8 +118,13 @@ export default function MaintenanceOrders() {
     const next = new URLSearchParams(params);
     if (value) next.set(key, value);
     else next.delete(key);
+    // Another tab starts with nothing searched for, and of every kind.
+    if (key === "tab") ["q", "kind"].forEach((k) => next.delete(k));
     setParams(next, { replace: true });
   };
+  // Every tab's search box, in the address so that a link or a saved view holds it.
+  const [query, setQuery] = useAddressWords(params.get("q") || "", (words) => setParam("q", words.trim()));
+  const search = { query, setQuery };
   // A new horizon: in the address (?days= or ?weeks=) and remembered for Home and Assets.
   const setHorizon = (h) => {
     rememberHorizon(DUE_HORIZON_KEY, h);
@@ -174,18 +182,20 @@ export default function MaintenanceOrders() {
           <WhoLeft team={people} viewOnly={!!viewOnly} onDone={changed} />
           <Tabs tabs={ORDER_TABS} value={tab} onChange={(id) => setParam("tab", id === "open" ? "" : id)}
                 label="Work orders" idPrefix="orders" />
+          <OrderViews tab={tab} params={params} horizon={horizon} navigate={navigate} viewOnly={!!viewOnly} onSaid={setSaid} />
           <div role="tabpanel" id={panelId("orders")} aria-labelledby={tabId("orders", tab)}>
             {tab === "open" && (
               <OpenTab rows={openWork} today={data.today} locations={locations} locationId={locationId}
                        onLocation={(v) => setParam("location", v)} navigate={navigate} onChanged={refresh}
-                       who={who} onWho={setParam} team={people} onTogether={changed} />
+                       who={who} onWho={setParam} team={people} onTogether={changed}
+                       {...search} kind={params.get("kind") || ""} onKind={(v) => setParam("kind", v)} />
             )}
             {tab === "due" && (
               <DueTab rows={due} undated={data?.undated} horizon={horizon} days={days} onHorizon={setHorizon}
                       locations={locations} locationId={locationId} onLocation={(v) => setParam("location", v)}
-                      onCreated={refresh} onError={setError} navigate={navigate} />
+                      onCreated={refresh} onError={setError} navigate={navigate} {...search} />
             )}
-            {tab === "closed" && <ClosedTab navigate={navigate} who={who} onWho={setParam} team={people} />}
+            {tab === "closed" && <ClosedTab navigate={navigate} who={who} onWho={setParam} team={people} {...search} />}
           </div>
 
           {digest !== null && (
@@ -228,12 +238,10 @@ function WhoFilters({ rows, team, who, onWho }) {
 // Open: the overdue ones first (only when something is late), then the rest by due date.
 //   who {person, priority}, onWho(key, value): the filters in the address
 //   onTogether(said): several were changed at once (OrdersBulk.jsx)
-function OpenTab({ rows, today, locations, locationId, onLocation, navigate, onChanged, who, onWho, team, onTogether }) {
+function OpenTab({ rows, today, locations, locationId, onLocation, navigate, onChanged, who, onWho, team, onTogether, query, setQuery, kind, onKind }) {
   const viewOnly = useViewOnly();
   const { person, priority } = who;
   const me = team.members?.find((m) => m.me)?.uid || null;
-  const [query, setQuery] = useState("");
-  const [kind, setKind] = useState("");
   const shown = useMemo(() => (rows || []).filter((w) =>
     (!kind || orderKind(w) === kind) && isPersons(w, person, me) && isPriority(w, priority)
     && matches(query, String(w.number), `#${w.number}`, w.title, w.subject?.name, w.location?.name, w.trade, w.package?.name, w.assignee)),
@@ -269,7 +277,7 @@ function OpenTab({ rows, today, locations, locationId, onLocation, navigate, onC
             <LocationPicker locations={locations} value={locationId} emptyLabel="Every location" onChange={onLocation} />
           </label>
         )}
-        <ListFilter label="Kind" value={kind} onChange={setKind} options={KINDS} />
+        <ListFilter label="Kind" value={kind} onChange={onKind} options={KINDS} />
         <WhoFilters rows={rows || []} team={team} who={who} onWho={onWho} />
         <OrdersExport tab="open" locationId={locationId} kind={kind} query={query} person={person} priority={priority} disabled={!shown.length} />
       </SectionToolbar>
@@ -354,6 +362,7 @@ function OpenTable({ rows, today, navigate, actionsOf, pick, people }) {
                   {w.under_warranty && <span className="maint-badge">warranty</span>}
                 </div>
                 {w.package && <div className="text-muted sm">{w.package.name}</div>}
+                {waitsText(w) && <div className="text-muted sm">{waitsText(w)}</div>}
               </td>
               <td><SubjectCell subject={w.subject} at={w.item_at} link={false} /></td>
               <td className="text-muted sm">{w.location?.name || "—"}</td>
@@ -394,7 +403,7 @@ function OpenCards({ rows, today, actionsOf, pick }) {
                 {w.under_warranty && <> <span className="maint-badge">warranty</span></>}</span>
               <span className="maint-card-meta text-muted sm">
                 <span className={m.late ? "maint-card-late" : undefined}>{m.when}</span>
-                {[m.where, w.package?.name, leadText(w.people), linesText(w)].filter(Boolean).map((t) => ` · ${t}`).join("")}
+                {[m.where, w.package?.name, leadText(w.people), linesText(w), waitsText(w)].filter(Boolean).map((t) => ` · ${t}`).join("")}
               </span>
             </Link>
             <RowMore name={a.name} actions={[{ id: "open", label: "Open", onSelect: a.open }, ...a.actions]}
@@ -458,9 +467,8 @@ function Undated({ rows }) {
 }
 
 // Due soon: the tasks coming due in the window, grouped by package, then those in none.
-function DueTab({ rows, undated, horizon, days, onHorizon, locations, locationId, onLocation, onCreated, onError, navigate }) {
+function DueTab({ rows, undated, horizon, days, onHorizon, locations, locationId, onLocation, onCreated, onError, navigate, query, setQuery }) {
   const viewOnly = useViewOnly();
-  const [query, setQuery] = useState("");
   const [creating, setCreating] = useState(false);
   const [made, setMade] = useState(null);
   const [raising, setRaising] = useState(null);
@@ -590,10 +598,9 @@ function DueTab({ rows, undated, horizon, days, onHorizon, locations, locationId
 }
 
 // Closed: every closed and cancelled work order, newest first, searched on the server.
-function ClosedTab({ navigate, who, onWho, team }) {
+function ClosedTab({ navigate, who, onWho, team, query, setQuery }) {
   const { person, priority } = who;
   const actionsOf = (w) => orderRowActions(w, navigate);
-  const [query, setQuery] = useState("");
   const [found, setFound] = useState(null);
   const [failed, setFailed] = useState(null);
   const [attempt, setAttempt] = useState(0);

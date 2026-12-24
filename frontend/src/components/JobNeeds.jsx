@@ -34,7 +34,9 @@ export function JobNeeds({ wo }) {
   const needs = wo.needs;
   if (!needs) return null;
   const open = isOpen(wo);
-  const one = wo.package ? null : needs.tasks[0];
+  // A copy of a package's job has several entries, as the package did, and no lines to fold each under.
+  const several = !wo.package && needs.tasks.length > 1;
+  const one = wo.package || several ? null : needs.tasks[0];
   const rows = one ? needsRows(one, { safety: !open }) : togetherRows(needs, { safety: !open });
   const why = one ? whyRows(one.why) : [];
   const note = copiedNote(needs);
@@ -44,6 +46,7 @@ export function JobNeeds({ wo }) {
       {rows.length + why.length > 0 && <Rows rows={rows} why={why} />}
       {!safe && <p className="text-muted">{one ? "No permits or isolation are recorded on its task." : "No permits or isolation are recorded on its tasks."}</p>}
       {note && <p className="text-muted">{note}</p>}
+      {several && needs.tasks.map((t, i) => <EntryNeeds key={i} entry={t} />)}
     </Panel.Section>
   );
 }
@@ -51,7 +54,10 @@ export function JobNeeds({ wo }) {
 // One line's needs and why, folded under it on a package's job (its permits and isolation are on the
 // line itself).
 export function LineNeeds({ wo, taskId }) {
-  const entry = needsOf(wo, taskId);
+  return <EntryNeeds entry={needsOf(wo, taskId)} />;
+}
+
+function EntryNeeds({ entry }) {
   const rows = needsRows(entry);
   const why = whyRows(entry?.why);
   if (!rows.length && !why.length) return null;

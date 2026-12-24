@@ -69,6 +69,16 @@ def test_parts_already_used_are_said_so(m):
     assert row["used"] is True
 
 
+def test_a_finished_jobs_sheet_says_what_was_done(m):
+    pump, _, _ = _world(m)
+    job = _job(m, pump, "Look at the seal", due="2026-11-12")
+    m.close_work_order(job, [{"kind": "inspect", "finding": "ok"}], notes="Dry as a bone.")
+    [sheet] = m.job_sheets([job])["sheets"]
+    assert sheet["status"] == "closed" and not sheet["passed"]
+    assert [(a["kind"], a["finding"]) for a in sheet["actions"]] == [("inspect", "ok")]
+    assert sheet["close_notes"] == "Dry as a bone."
+
+
 def test_several_come_in_the_order_theyd_be_done(m):
     pump = _pump(m)
     later = _job(m, pump, "Later", due="2026-11-20")

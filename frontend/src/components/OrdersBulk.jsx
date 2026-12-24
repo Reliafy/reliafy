@@ -1,5 +1,7 @@
 import { useState } from "react";
+import { useNavigate } from "react-router-dom";
 import { assignWorkOrders, handOver, planWorkOrders, prioritiseWorkOrders } from "../api.js";
+import { MAX_SHEETS, sheetsPath } from "../jobSheet.js";
 import { MAX_TICKED, PRIORITIES, assignedText, handedText, leftText, peopleToSend, personName, plannedOnText, priorityText } from "../maintenancePeople.js";
 import { Field, fmtDate } from "./MaintenanceParts.jsx";
 import { PeopleField } from "./PeopleParts.jsx";
@@ -13,9 +15,10 @@ import FormModal from "./ui/FormModal.jsx";
 const orders = (n) => `${n} work order${n === 1 ? "" : "s"}`;
 
 // Orders: what can be done with the ticked work orders at once: who does them, how urgent they are, the day
-// they're planned for. onDone(said): the list is read again and nothing is ticked.
+// they're planned for, and their sheets to print. onDone(said): the list is read again and nothing is ticked.
 export default function OrdersPickBar({ rows, team, onClear, onDone }) {
   const [doing, setDoing] = useState(null); // "assign" | "priority" | "planned"
+  const navigate = useNavigate();
   const n = rows.length;
   const over = n > MAX_TICKED;
   const props = { ids: rows.map((w) => w.id), onClose: () => setDoing(null), onDone: (said) => { setDoing(null); onDone(said); } };
@@ -26,6 +29,8 @@ export default function OrdersPickBar({ rows, team, onClear, onDone }) {
         <Button variant="secondary" size="sm" disabled={over} onClick={() => setDoing("assign")}>Assign…</Button>
         <Button variant="secondary" size="sm" disabled={over} onClick={() => setDoing("priority")}>Priority…</Button>
         <Button variant="secondary" size="sm" disabled={over} onClick={() => setDoing("planned")}>Planned date…</Button>
+        <Button variant="secondary" size="sm" disabled={n > MAX_SHEETS} reason={n > MAX_SHEETS ? `At most ${MAX_SHEETS} print at once.` : undefined}
+                onClick={() => navigate(sheetsPath({ ids: rows.map((w) => w.id) }), { state: { back: `${window.location.pathname}${window.location.search}` } })}>Print…</Button>
       </PickBar>
       {doing === "assign" && <AssignModal {...props} team={team} />}
       {doing === "priority" && <PriorityModal {...props} />}
