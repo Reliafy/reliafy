@@ -38,10 +38,17 @@ export function jobsToLink(wo, jobs, how) {
                    hint: [w.subject?.name, w.status === "closed" ? "closed" : w.status === "cancelled" ? "cancelled" : ""].filter(Boolean).join(", ") }));
 }
 
-// The rows of its page's Related jobs: its links, less the repair jobs its findings say themselves (follow_ups).
+// Whether the page says on a line of its own which job this one was raised from: one of that job's findings, not a
+// link somebody made.
+export const raisedFrom = (wo) => (wo.raised_from
+  && !(wo.related || []).some((r) => r.how === "repair_from" && r.by_hand && r.id === wo.raised_from.id) ? wo.raised_from : null);
+
+// The rows of its page's Related jobs: its links, less what the page says already: the job it was raised from, and
+// the repair jobs beside its own findings (follow_ups).
 export function relatedRows(wo) {
   const said = new Set((wo.follow_ups || []).map((f) => f.work_order?.id).filter(Boolean));
-  return (wo.related || []).filter((r) => r.how !== "repair" || r.by_hand || !said.has(r.id));
+  const from = raisedFrom(wo)?.id;
+  return (wo.related || []).filter((r) => r.by_hand || !(r.how === "repair" ? said.has(r.id) : r.how === "repair_from" && r.id === from));
 }
 
 // "Waits for #12", or "Waits for #12 and 2 more": a job's row, while what it waits for isn't done. "" when nothing.

@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { copyNote, copyToSend, jobsToLink, linkChoices, linkToSend, relatedRows, startWarning, waitsText } from "./relatedJobs.js";
+import { copyNote, copyToSend, jobsToLink, linkChoices, linkToSend, raisedFrom, relatedRows, startWarning, waitsText } from "./relatedJobs.js";
 
 const open = { id: "a", number: 1, status: "open", related: [] };
 
@@ -28,6 +28,14 @@ test("a repair a finding already says isn't said twice; one linked by hand is", 
   assert.deepEqual(relatedRows({ related, follow_ups: [{ work_order: { id: "b" } }] }).map((r) => r.id), ["c"]);
   assert.deepEqual(relatedRows({ related }).map((r) => r.id), ["b", "c"]);
   assert.deepEqual(relatedRows({}), []);
+  // The other way round: the page's own line says where a repair was raised from, and Related jobs what somebody linked.
+  const raised = { raised_from: { id: "v" }, related: [{ how: "repair_from", id: "v", by_hand: false }, { how: "repair_from", id: "x", by_hand: true }] };
+  assert.equal(raisedFrom(raised).id, "v");
+  assert.deepEqual(relatedRows(raised).map((r) => r.id), ["x"]);
+  const linked = { raised_from: { id: "x" }, related: raised.related.slice(1) };
+  assert.equal(raisedFrom(linked), null);
+  assert.deepEqual(relatedRows(linked).map((r) => r.id), ["x"]);
+  assert.equal(raisedFrom({}), null);
 });
 
 test("waiting is said while it lasts, and asked about at the start", () => {

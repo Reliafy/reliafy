@@ -23,7 +23,7 @@ import LabourFields from "../components/LabourFields.jsx";
 import { AssignedTo, PeopleField, PriorityChip, PriorityField, usePeople } from "../components/PeopleParts.jsx";
 import { JobNeeds, JobSafety } from "../components/JobNeeds.jsx";
 import RelatedJobs, { CopyJob, LinkJob } from "../components/RelatedJobs.jsx";
-import { startWarning, waitsText } from "../relatedJobs.js";
+import { raisedFrom, startWarning, waitsText } from "../relatedJobs.js";
 import { sheetPath } from "../jobSheet.js";
 import { mergeValues, progressText, readingRows, readingsToSend } from "../workOrderReadings.js";
 import { partChoices } from "../maintenanceSpares.js";
@@ -146,7 +146,7 @@ export default function MaintenanceWorkOrder() {
       )}
       <PlanChangeNotes wo={wo} />
       {wo.task && <p className="text-muted">From the task “{wo.task.name}”.</p>}
-      {wo.raised_from && !(wo.related || []).some((r) => r.how === "repair_from" && r.by_hand) && (
+      {raisedFrom(wo) && (
         <p className="text-muted">Raised from <Link to={workOrderPath(wo.raised_from.id)}>#{wo.raised_from.number} {wo.raised_from.title}</Link>,
           for what was found there.</p>
       )}
