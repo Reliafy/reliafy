@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import LoadFailed from "../components/LoadFailed.jsx";
 import {
-  addPartUsed, addWorkCost, cancelWorkOrder, checkWorkItem, closeWorkOrder, getVisit, getWorkOrder, listMaintenanceLocations,
+  addPartUsed, addWorkCost, cancelWorkOrder, closeWorkOrder, getVisit, getWorkOrder, listMaintenanceLocations,
   listMaintenanceParts, logLabour, raiseFollowUp, removeWorkEntry,
   setWorkStatus, skipVisit, updateWorkOrder,
 } from "../api.js";
@@ -16,6 +16,8 @@ import { workspaceToday } from "../workspaceDate.js";
 import WorkOrderReadings from "../components/WorkOrderReadings.jsx";
 import PlanChangeNotes from "../components/PlanChangeNotes.jsx";
 import PackageLines from "../components/PackageLines.jsx";
+import ChecklistLine from "../components/ChecklistLine.jsx";
+import { StopsSection } from "../components/AssetStops.jsx";
 import { JobNeeds, JobSafety } from "../components/JobNeeds.jsx";
 import { mergeValues, progressText, readingRows, readingsToSend } from "../workOrderReadings.js";
 import { partChoices } from "../maintenanceSpares.js";
@@ -27,12 +29,12 @@ import { tooLong } from "../maintenanceText.js";
 import { PageTitle } from "../components/usePageTitle.js";
 import { ORDERS_LABEL, ORDERS_PATH } from "../navigation.js";
 import { cancelNote, isOpenOrder, workOrderPath } from "../maintenanceOrders.js";
-import { reportLink } from "../failureReports.js";
+import { reportLink, rootCauseLabel } from "../failureReports.js";
 import { DateInput } from "../components/ui/DateTimeInput.jsx";
 import { Cluster } from "../components/ui/Layout.jsx";
 import Loading from "../components/ui/Loading.jsx";
 import ChoiceChips from "../components/ui/ChoiceChips.jsx";
-import { Checkbox, Select, TextInput } from "../components/ui/Controls.jsx";
+import { Select, TextInput } from "../components/ui/Controls.jsx";
 import QuantityInput from "../components/ui/QuantityInput.jsx";
 import { workspaceCurrency } from "../money.js";
 import Panel from "../components/Panel.jsx";
@@ -148,8 +150,7 @@ export default function MaintenanceWorkOrder() {
         <Panel.Section title="Instructions" headingLevel={2} page>
           {wo.instructions && <p style={{ whiteSpace: "pre-wrap" }}>{wo.instructions}</p>}
           {wo.checklist.map((c, i) => (
-            <Checkbox key={i} className="maint-row" checked={c.done} disabled={!!viewOnly || ["closed", "cancelled"].includes(wo.status)}
-                      onChange={async (e) => setWo(await checkWorkItem(wo.id, i, e.target.checked))}
+            <ChecklistLine key={i} wo={wo} index={i} open={!viewOnly && isOpenOrder(wo)} onChanged={setWo}
                       label={<>
                         <span style={c.done ? { textDecoration: "line-through", color: "var(--text-secondary)" } : null}>
                           {c.position_id ? <Link to={`/asset-register/positions/${c.position_id}`}>{c.text}</Link> : c.text}</span>
@@ -171,6 +172,9 @@ export default function MaintenanceWorkOrder() {
                            wo.location && { ...wo.location, kind: "Location" }]} />
 
       {wo.status !== "cancelled" && <WorkOrderReadings wo={wo} values={values} setValues={setValues} onRecorded={setWo} />}
+      {wo.status !== "cancelled" && (
+        <StopsSection of={{ work_order_id: wo.id }} stops={wo.stops} starts={wo.stop_starts} editable={!viewOnly} onChanged={refresh} />
+      )}
 
       {wo.status === "cancelled" ? (
         <Panel.Section label="Cancelled"><p>Cancelled {fmtDate(wo.closed)}{wo.cancel_reason ? `: ${wo.cancel_reason}` : ""}.</p></Panel.Section>
@@ -184,6 +188,7 @@ export default function MaintenanceWorkOrder() {
                   {a.position && <span> · on <Link to={`/asset-register/positions/${a.position.id}`}>{a.position.name}</Link></span>}
                   {a.finding && <span> · finding: {a.finding.replace("_", " ")}</span>}
                   {a.failure_mode && <span> · failure mode: {a.failure_mode.text}</span>}
+                  {a.cause && <span> · cause: {rootCauseLabel(a.cause).toLowerCase()}</span>}
                   {a.removed && <span> · out: {a.removed.name}{a.removed.serial ? ` (${a.removed.serial})` : ""}</span>}
                   {a.fitted && <span> · in: {a.fitted.name}{a.fitted.serial ? ` (${a.fitted.serial})` : ""}</span>}
                   {a.notes && <div className="text-muted">{a.notes}</div>}

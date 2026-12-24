@@ -7,7 +7,7 @@ import {
 import { queryParams } from "./failureReports.js";
 
 test("the History tab switches between Reports and Ranking", () => {
-  assert.deepEqual(VIEWS.map((v) => v.label), ["Reports", "Ranking"]);
+  assert.deepEqual(VIEWS.map((v) => v.label), ["Reports", "Ranking", "Downtime"]);
   assert.deepEqual(RANK_BY.map((v) => v.value), ["failures", "rate", "downtime", "cost"]);
   assert.deepEqual(GROUP_BY.map((v) => v.value), ["position", "part", "failure_mode"]);
 });
@@ -75,6 +75,7 @@ test("chart labels drop the words every name starts with, then fit", () => {
 
 test("the History tab opens on what the address asks for", () => {
   assert.equal(viewAsked("?fview=ranking"), "ranking");
+  assert.equal(viewAsked("?fview=downtime"), "downtime");
   assert.equal(viewAsked("?fview=bogus"), "reports");
   assert.equal(viewAsked(""), "reports");
   assert.deepEqual(rankingAsked(""), DEFAULT_RANKING);

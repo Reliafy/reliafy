@@ -3,7 +3,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
-  actionKinds, closeActionBlocker, closeActionKind, closeTarget, defaultCloseKind, defaultFailed, followUpText, foundFailedText, itemAtText, newItemBody, replaceReason, replaceRecordText, subjectApiPath, subjectBadge, subjectPath, taskUnits, whileStoredText,
+  actionKinds, causeAsked, closeActionBlocker, closeActionKind, closeTarget, defaultCloseKind, defaultFailed, followUpText, foundFailedText, itemAtText, newItemBody, replaceReason, replaceRecordText, subjectApiPath, subjectBadge, subjectPath, taskUnits, whileStoredText,
 } from "./maintenanceSubjects.js";
 
 test("each subject has its own page and API path", () => {
@@ -143,4 +143,11 @@ test("followUpText: what was found and where, beside the button", () => {
     "Found degraded on Valve (Work the valve), and nothing was fixed here.",
     "Found degraded, and nothing was fixed here.",
   ]);
+});
+
+test("a cause is asked for what failed, and for nothing else", () => {
+  for (const a of [{ kind: "repair" }, { kind: "replace", failed: true }, { kind: "inspect", finding: "found_failed" },
+    { kind: "inspect", finding: "degraded" }]) assert.equal(causeAsked(a), true, JSON.stringify(a));
+  for (const a of [null, { kind: "" }, { kind: "replace", failed: false }, { kind: "replace", failed: null }, { kind: "inspect", finding: "ok" },
+    { kind: "checked" }, { kind: "other" }]) assert.equal(causeAsked(a), false, JSON.stringify(a));
 });

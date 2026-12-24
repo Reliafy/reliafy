@@ -18,6 +18,8 @@ import { LAST_DONE_NOTE, planWords } from "../workManagement.js";
 import { formFromTask, howOftenProblem, newTaskHow, previewFor, previewStart, takesAlso, taskAnchor, taskBody } from "../howOften.js";
 import { countsExample, planOf, planPreview } from "../countsFrom.js";
 import CountsFrom, { LaterNote } from "./CountsFrom.jsx";
+import ChecklistField from "./ChecklistField.jsx";
+import { checklistBody, checklistForm, formProblem } from "../checklistAnswers.js";
 import { Checkbox, Select, TextArea, TextInput } from "./ui/Controls.jsx";
 
 // What a task's "how often" shows under it: the next dates, from when it was last done (the saved one,
@@ -144,19 +146,20 @@ function AddTaskModal({ subject, modes, counters, onClose, onDone }) {
   const [how, setHow] = useState(() => (kind === "position" ? newTaskHow(counters.map((c) => c.unit)) : formFromTask(null)));
   const [f, setF] = useState({
     name: "", outcome: "", source: "manual",
-    reference: "", point_id: "", failure_mode_id: "", instructions: "", checklist: "", last_done: "", trade: "",
+    reference: "", point_id: "", failure_mode_id: "", instructions: "", checklist: checklistForm(null), last_done: "", trade: "",
     while_stored: "run", include_positions: false, counts: "done",
   });
   const choice = countsChoice(how, null, f.while_stored);
   const set = (k) => (e) => setF({ ...f, [k]: e.target.value });
   return (
-    <FormModal title={`Add a task to ${subject.name}`} submitLabel="Add task" canSubmit={!!f.name.trim() && !tooLong(f.name) && !howOftenProblem(how)}
+    <FormModal title={`Add a task to ${subject.name}`} submitLabel="Add task" canSubmit={!!f.name.trim() && !tooLong(f.name) && !howOftenProblem(how) && !formProblem(f.checklist)}
+               missing={formProblem(f.checklist) || null}
                onClose={onClose} onSubmit={async () => onDone(await createSubjectTask(subject, {
                  name: f.name, ...taskBody(how, today()), outcome: f.outcome || null,
                  also_interval: taskBody(how, today()).also_interval || null,
                  source: f.source, reference: f.reference, point_id: f.point_id || null, trade: f.trade,
                  failure_mode_id: f.failure_mode_id || null, instructions: f.instructions,
-                 checklist: f.checklist.split("\n").map((x) => x.trim()).filter(Boolean), last_done: f.last_done || null,
+                 checklist: checklistBody(f.checklist), last_done: f.last_done || null,
                  ...(kind === "item" ? { while_stored: f.while_stored } : {}),
                  ...(kind === "location" ? { include_positions: f.include_positions } : {}),
                  ...(choice && f.counts === "plan" ? { counts_from: "plan" } : {}),
@@ -217,7 +220,7 @@ function AddTaskModal({ subject, modes, counters, onClose, onDone }) {
       )}
       <Field label="Who may do it (optional)"><TextInput value={f.trade} placeholder="e.g. licensed electrician" onChange={set("trade")} /></Field>
       <Field label="Instructions (optional)"><TextArea rows={3} value={f.instructions} onChange={set("instructions")} /></Field>
-      <Field label="Checklist, one step per line (optional)"><TextArea rows={3} value={f.checklist} onChange={set("checklist")} /></Field>
+      <ChecklistField value={f.checklist} onChange={(checklist) => setF((x) => ({ ...x, checklist }))} points={{ [`${kind}_id`]: subject.id }} />
       <Field label="Last done (optional)"><DateInput value={f.last_done} max={today()} onChange={set("last_done")} /></Field>
       <p className="text-muted">{(workOrders ? SUBJECT_NOTES : PLAN_SUBJECT_NOTES)[kind]}</p>
     </FormModal>
@@ -236,7 +239,7 @@ function TaskModal({ task, modes = [], onClose, onDone }) {
   const [how, setHow] = useState(() => formFromTask(task));
   const unit = how.unit;
   const [instructions, setInstructions] = useState(task.instructions || "");
-  const [checklist, setChecklist] = useState((task.checklist || []).join("\n"));
+  const [checklist, setChecklist] = useState(() => checklistForm(task));
   const [trade, setTrade] = useState(task.trade || "");
   const [whileStored, setWhileStored] = useState(task.while_stored || "run");
   const [includePositions, setIncludePositions] = useState(!!task.include_positions);
@@ -251,11 +254,12 @@ function TaskModal({ task, modes = [], onClose, onDone }) {
   const change = useTaskChange();
   const save = (body) => change({ change: timingChange(task.id, body, task), run: () => updateMaintenanceTask(task.id, body) });
   return (
-    <FormModal title="Edit task" submitLabel="Save" canSubmit={!!name.trim() && !tooLong(name) && !howOftenProblem(how) && !meas.error} onClose={onClose}
+    <FormModal title="Edit task" submitLabel="Save" canSubmit={!!name.trim() && !tooLong(name) && !howOftenProblem(how) && !meas.error && !formProblem(checklist)} onClose={onClose}
+               missing={formProblem(checklist) || null}
                onSubmit={async () => onDone(await save({
                  ...(meas.body || {}),
                  name, ...taskBody(how, taskAnchor(task, today())),
-                 instructions, checklist: checklist.split("\n").map((x) => x.trim()).filter(Boolean), trade,
+                 instructions, checklist: checklistBody(checklist, task), trade,
                  ...(byHand ? { source, reference } : {}),
                  ...(byHand && kind === "position" ? { failure_mode_id: mode || null } : {}),
                  ...(kind === "item" ? { while_stored: whileStored } : {}),
@@ -297,8 +301,8 @@ function TaskModal({ task, modes = [], onClose, onDone }) {
       <Field label="Who may do it: trade, licence or competency (optional)"><TextInput value={trade}
              placeholder="e.g. Licensed electrician" onChange={(e) => setTrade(e.target.value)} /></Field>
       <Field label="Instructions (optional)"><TextArea rows={3} value={instructions} onChange={(e) => setInstructions(e.target.value)} /></Field>
-      <Field label="Checklist, one step per line (optional)"><TextArea rows={4} value={checklist}
-             placeholder={"Isolate power\nDrain 10 L\nFit the new anode"} onChange={(e) => setChecklist(e.target.value)} /></Field>
+      <ChecklistField rows={4} value={checklist} onChange={setChecklist} points={{ task_id: task.id }}
+                      placeholder={"Isolate power\nDrain 10 L\nFit the new anode"} />
       {workOrders && <p className="text-muted">Each work order this task raises gets the trade, the instructions and the checklist to tick off.</p>}
       {byHand && <>
         <Field label="Where it comes from">

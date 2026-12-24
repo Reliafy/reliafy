@@ -87,6 +87,13 @@ export function closeActionBlocker(action, { atPosition = true, modeReady = true
   return "";
 }
 
+// Whether a close-form action asks why something failed: a repair, a replacement of what failed, or an
+// inspection that found it failed or degraded.
+export function causeAsked(action) {
+  const { kind, failed, finding } = action || {};
+  return kind === "repair" || (kind === "replace" && failed === true) || (kind === "inspect" && ["found_failed", "degraded"].includes(finding));
+}
+
 // A close form's replacement as the API takes it: why the old item came out, and its
 // failure mode only when it failed.
 export function replaceReason(action) {

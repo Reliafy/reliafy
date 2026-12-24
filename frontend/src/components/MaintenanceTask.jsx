@@ -23,6 +23,8 @@ import CountsFrom, { LaterNote } from "./CountsFrom.jsx";
 import VisitActions from "./VisitMoves.jsx";
 import { useRoles } from "../RolesProvider.jsx";
 import TaskExtras from "./TaskExtras.jsx";
+import ChecklistField from "./ChecklistField.jsx";
+import { checklistBody, checklistForm, checklistSummary, formProblem } from "../checklistAnswers.js";
 import QuantityInput from "./ui/QuantityInput.jsx";
 import { formFromTask, howOftenProblem, newTaskHow, previewFor, seasonProblem, taskAnchor, taskBody, taskUnitChoices, takesAlso, takesFirstDue, lastDoneChange } from "../howOften.js";
 import { countsExample, planOf, planPreview } from "../countsFrom.js";
@@ -94,6 +96,8 @@ function startFrom(task) {
     // Its reference (a manual's section, a standard): `docRef`, as `reference` is the supporting
     // task's reference interval (taskSupport.js), which would otherwise overwrite it.
     docRef: task?.reference || "",
+    // Its checklist's lines, and what each asks for when the job is done (checklistAnswers.js).
+    checklist: checklistForm(task),
     cost: task?.cost?.typed != null ? String(task.cost.typed) : "",
     visitCost: task?.visit_cost != null ? String(task.visit_cost) : "",
     modes: new Set((task?.failure_modes || []).map((m) => m.id)),
@@ -251,11 +255,11 @@ export default function MaintenanceTask({ row, taskId = null, taskName = "", hea
   const respProblem = resp && adding ? (!f.respMode ? "Pick the failure mode it answers." : !validMoney(f.hours) ? "Enter the hours, 0 or more." : null)
     : adding && !validMoney(f.hours) ? "Enter the labour hours, 0 or more." : null;
   const viewOnly = useViewOnly();
-  const can = !viewOnly && ready && !!f.name.trim() && !tooLong(f.name) && !howProblem && validMoney(f.cost) && validMoney(f.visitCost)
+  const can = !viewOnly && ready && !formProblem(f.checklist) && !!f.name.trim() && !tooLong(f.name) && !howProblem && validMoney(f.cost) && validMoney(f.visitCost)
     && Object.values(rates).every(validMoney) && !restoreProblem && !supportIssue && !failProblem && !respProblem && !trigProblem;
   const subject = { kind: row.type === "loc" ? "location" : "position", id: row.key, name: row.ref?.name };
   // Why the greyed button is greyed, beside it: the first thing to do, in the field's own words.
-  const why = viewOnly || !ready || can ? viewOnly : [!f.name.trim() ? "Type what's done first." : null, howProblem, trigProblem, restoreProblem,
+  const why = viewOnly || !ready || can ? viewOnly : [!f.name.trim() ? "Type what's done first." : null, formProblem(f.checklist) || null, howProblem, trigProblem, restoreProblem,
     supportIssue, failProblem, respProblem].find(Boolean) || (tooLong(f.name) ? "Shorten what's done first." : "Enter the costs as numbers, 0 or more.");
   // A task on an interval says what its next one counts from; one at shutdowns or raised by an event counts
   // from the day done, and a pattern has its own dates (plan_dates.py).
@@ -309,6 +313,7 @@ export default function MaintenanceTask({ row, taskId = null, taskName = "", hea
     if (adding) {
       const made = await createSubjectTask(subject, {
         ...fields, also_interval: how.also_interval || null, rule: how.rule || null, source: f.source, reference: f.docRef,
+        ...(f.checklist.rows.length ? { checklist: checklistBody(f.checklist) } : {}),
         ...(ids.length && subject.kind === "position" ? { failure_mode_ids: ids } : {}),
         ...(countsChoice && f.countsFrom === "plan" ? { counts_from: "plan" } : {}),
       });
@@ -328,6 +333,7 @@ export default function MaintenanceTask({ row, taskId = null, taskName = "", hea
     const edit = {
       ...fields, ...needed, ...(rcm || resp ? {} : { source: f.source, reference: f.docRef }),
       ...(trigChanged ? { trigger: trigNow } : {}),
+      ...(JSON.stringify(f.checklist) !== JSON.stringify(checklistForm(task)) ? { checklist: checklistBody(f.checklist, task) } : {}),
       ...((task.cost?.typed ?? null) !== num(f.cost) ? { cost: num(f.cost) } : {}),
       ...(!task.package && (task.visit_cost ?? null) !== num(f.visitCost) ? { visit_cost: num(f.visitCost) } : {}),
     };
@@ -645,6 +651,10 @@ export default function MaintenanceTask({ row, taskId = null, taskName = "", hea
           // The rest of what it needs (its LSA): tools, consumables, access, method and instructions.
           task && needs.ready ? { key: "needs", title: "Tools and method", summary: needsTotals(loaded.data.task.resources || {}),
             ref: foldRefs.needs, id: "task-needs", body: <NeedsBody data={loaded.data} needs={needs} disabled={send.busy} /> } : null,
+          resp ? null : { key: "checklist", title: "Checklist", summary: checklistSummary(f.checklist), id: "task-checklist", body: (
+            <ChecklistField value={f.checklist} onChange={(checklist) => setF((x) => ({ ...x, checklist }))} folded={false}
+                            points={adding ? { [`${subject.kind}_id`]: subject.id } : { task_id: task.id }} />
+          ) },
           resp === "failure" ? { key: "failure", title: "Cost of the failure itself (besides the repair)", summary: failSum, id: "task-failure-cost", body: (
             <>
               <div className="mt-restore-row">

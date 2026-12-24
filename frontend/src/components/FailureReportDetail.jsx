@@ -17,6 +17,8 @@ import { explorerCmms } from "../explorerTabs.js";
 import { fmtDate } from "./MaintenanceParts.jsx";
 import { Actions, Attached, Investigation, Notes, Said, Verification } from "./FailureReportCards.jsx";
 import Ends from "./FailureReportEnds.jsx";
+import { StopDialog, StopList } from "./AssetStops.jsx";
+import { stopsSummary } from "../assetStops.js";
 import { AttachModal, CheckModal, DoneModal, EditActionModal, GiveModal, MoveModal, useTeamMembers } from "./FailureReportForms.jsx";
 import NewFailureReportModal from "./NewFailureReportModal.jsx";
 import ReportPlanChanges from "./ReportPlanChanges.jsx";
@@ -102,7 +104,7 @@ export default function FailureReportDetail({ id, today, viewOnly, onBack, onSta
   const [error, setError] = useState(null);
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState(null);
-  // The dialog open: {what: "edit" | "give" | "attach" | "check" | "move" | "done" | "action", action?}.
+  // The dialog open: {what: "edit" | "give" | "attach" | "check" | "move" | "done" | "action" | "stop", action?, stop?}.
   const [dialog, setDialog] = useState(null);
   const [allHistory, setAllHistory] = useState(false);
   const members = useTeamMembers();
@@ -307,6 +309,13 @@ export default function FailureReportDetail({ id, today, viewOnly, onBack, onSta
         <Notes report={report} canAdd={!viewOnly} busy={busy} said={saidBy("notes")}
                onAdd={(text) => run(() => addFailureReportNote(report.id, text), "Note added.", { card: "notes" })} />
       </Fold>
+      {(report.stops?.length > 0 || !viewOnly) && (
+        <Fold id="stops" title="Asset stopped" summary={stopsSummary(report.stops)} open={!isFolded("stops")} onToggle={toggle}>
+          <StopList of={{ report_id: report.id }} stops={report.stops || []} usual={p.id} editable={!viewOnly}
+                    onEdit={(stop) => setDialog({ what: "stop", stop })} onChanged={load} />
+          {!viewOnly && <div className="actions justify-end"><Button variant="secondary" onClick={() => setDialog({ what: "stop", stop: null })}>Add a stop</Button></div>}
+        </Fold>
+      )}
       <Fold id="investigation" title="Investigation" summary={invSummary} open={!isFolded("investigation")} onToggle={toggle}>
         <Investigation key={report.id} report={report} editable={editable} busy={busy} said={saidBy("investigation")}
                        next={editable && report.status === "reported" && inv ? () => move("investigating") : null}
@@ -361,6 +370,10 @@ export default function FailureReportDetail({ id, today, viewOnly, onBack, onSta
         <NewFailureReportModal positionId={p.id} positionName={positionPath(p)} today={today} report={report}
                                onMove={() => setDialog({ what: "move" })}
                                onClose={() => setDialog(null)} onDone={(view) => saved(view, "Saved.")} />
+      )}
+      {dialog?.what === "stop" && (
+        <StopDialog of={{ report_id: report.id }} stop={dialog.stop} starts={report.stop_starts} onClose={() => setDialog(null)}
+                    onDone={() => { setDialog(null); load(); }} />
       )}
       {dialog?.what === "give" && <GiveModal report={report} user={user} today={today} members={members} onClose={() => setDialog(null)} onDone={saved} />}
       {dialog?.what === "move" && (

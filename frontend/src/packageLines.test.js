@@ -102,3 +102,13 @@ test("a line taken off says when and why", () => {
   assert.equal(takenOffText({ name: "Change the oil", on: "2026-12-23", reason: "The plan changed" }), "Change the oil was taken off on 23 Dec 2026: the plan changed.");
   assert.equal(takenOffText({ name: "Change the oil", on: "2026-12-23", reason: "" }), "Change the oil was taken off on 23 Dec 2026.");
 });
+
+test("a problem can say why it failed, and reads back with it", () => {
+  assert.deepEqual(markBody("problem", "worn", { found: "found_failed", mode: null, cause: "wear" }),
+    { state: "problem", finding: { kind: "inspect", finding: "found_failed", cause: "wear", notes: "worn" } });
+  // Something else (a missing label) didn't fail, so it has no cause.
+  assert.equal(markBody("problem", "no label", { found: "other", cause: "wear" }).finding.cause, undefined);
+  const line = { state: "problem", finding: { kind: "inspect", finding: "found_failed", cause: "wear", notes: "worn" } };
+  assert.equal(draftOf(line, "problem").cause, "wear");
+  assert.equal(lineSaid(line), "Found failed: worn. Cause: wear");
+});

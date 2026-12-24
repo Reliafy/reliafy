@@ -499,3 +499,19 @@ tr.field-report-open {
   .maint-record > .pnl-sec { margin-top: var(--space-4); }
   .maint-record > .pnl-sec > .pnl-sec-head { flex-wrap: wrap; }
 }
+
+/* A checklist line that asks for more than a tick (ChecklistLine.jsx), and what each asks for in the task's form (ChecklistField.jsx). */
+.ck-line { padding: var(--space-2) 0; min-width: 0; }
+.ck-line > input { width: 100%; max-width: 32rem; }
+.ck-line-ask { width: 100%; }
+.ck-line-text { flex: 1 1 14rem; min-width: 0; overflow-wrap: anywhere; }
+.ck-wrong { color: var(--danger-text); overflow-wrap: anywhere; }
+.ck-ask { min-width: 0; }
+.ck-ask + .ck-ask { border-top: 1px solid var(--border-subtle); padding-top: var(--space-3); }
+.ck-ask-more > * { flex: 1 1 8rem; min-width: 0; }
+
+/* When an asset was stopped (AssetStops.jsx): what and how long, then its button and ⋯. */
+.stop-list { list-style: none; padding-left: 0; }
+.stop-list li { padding: var(--space-2) 0; }
+.stop-list li + li { border-top: 1px solid var(--border-subtle); }
+.stop-what { flex: 1 1 auto; min-width: 0; overflow-wrap: anywhere; }
