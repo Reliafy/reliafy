@@ -480,8 +480,12 @@ _SKIP_PREFIXES = (
     "/api/config", "/api/me/walkthroughs", "/api/rbd-blocks/model",
     "/api/auth/", "/api/public/",
 )
-# Never logged, by route: an operator sending an account a password link.
+# Never logged, by route: an operator sending an account a password link; and what a change to the plan, or
+# closing a job, would do, asked again as the form is filled in (nothing is saved).
 _SKIP_ROUTES: tuple[tuple[str, str], ...] = (
+    ("POST", "/api/maintenance/tasks/{id}/impact"),
+    ("POST", "/api/maintenance/plan/impact"),
+    ("POST", "/api/maintenance/work-orders/{id}/close/preview"),
     ("POST", "/api/org/users/{id}/reset"),
 )
 # Areas for the fallback name of an unmapped write: /api/<area>/… -> <name>.
