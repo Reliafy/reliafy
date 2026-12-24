@@ -574,7 +574,7 @@ function DueTab({ rows, undated, horizon, days, onHorizon, locations, locationId
                     <td className="maint-nowrap"><DueChip task={t} /></td>
                     <td>{t.open_work_order
                       ? <Link to={workOrderPath(t.open_work_order.id)}>#{t.open_work_order.number}</Link>
-                      : <span className="text-muted sm">none yet</span>}</td>
+                      : <span className="text-muted sm">not raised yet</span>}</td>
                     <RowActions name={t.name} to={on || undefined} actions={dueRowActions(t, g.package, navigate)} />
                   </tr>
                 );
