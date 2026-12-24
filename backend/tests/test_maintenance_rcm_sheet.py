@@ -380,6 +380,13 @@ def test_the_column_mapper_reads_csv_too(api):
             "action_owner", "action_due", "severity_class"} <= set(fields)
 
 
+def test_the_column_mapper_shows_a_cell_as_the_import_will_read_it(api):
+    sheet = {"file": ("c2.csv", b"Function,Failure mode\n'+24 V supply,'A' seal\n")}
+    shown = lambda **data: api["client"].post("/api/excel/table", files=sheet, data=data).json()["rows"]  # noqa: E731
+    assert shown(target="rcm") == [["+24 V supply", "'A' seal"]]
+    assert shown() == [["'+24 V supply", "'A' seal"]]  # any other sheet: as it's written
+
+
 def test_the_routes_take_a_workbooks_size():
     from backend import http_limits
 

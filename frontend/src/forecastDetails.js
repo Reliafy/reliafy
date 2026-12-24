@@ -5,6 +5,7 @@
 import { dayText, failuresText, hoursText, moneyText, periodLabel, sig } from "./positionForecast.js";
 import { formatCount } from "./format.js";
 import { LEVEL_TEXT } from "./levels.js";
+import { sheetCsv } from "./csv.js";
 
 export const BASES = [
   { value: "calendar", label: "Calendar", title: "From today to a date, by day, week, month, quarter or year" },
@@ -119,11 +120,6 @@ function failureCostText(r) {
     ? `${moneyText(r.failure_cost)} (${moneyText(range[0])} to ${moneyText(range[1])})` : moneyText(r.failure_cost);
 }
 
-const csvCell = (v) => {
-  const s = v == null ? "" : String(v);
-  return /[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
-};
-
 // The table as CSV: one line a row, then the totals; ranges in their own columns.
 export function detailsCsv(d) {
   const cols = columns(d);
@@ -137,7 +133,7 @@ export function detailsCsv(d) {
   const t = d.totals || {};
   out.push([...(d.basis === "hours" ? ["In all", "", "", ""] : ["In all", d.start, d.end]), ...cols.map((c) => c.csv(t)),
     ...(fails ? [t.failures_range?.[0] ?? "", t.failures_range?.[1] ?? "", t.cost_range?.[0] ?? "", t.cost_range?.[1] ?? ""] : [])]);
-  return out.map((line) => line.map(csvCell).join(",")).join("\n") + "\n";
+  return sheetCsv(out) + "\n";
 }
 
 // One page of When next: {items, page, pages, from, to, total} (page from 0, kept in range).

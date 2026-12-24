@@ -8,7 +8,7 @@
 // Pure functions, tested in measurementsTable.test.js. The tab draws them as
 // rows of the tree (explorerMeasurements.js, components/MeasurementTable.jsx).
 
-import { toCsv } from "./csv.js";
+import { sheetCsv } from "./csv.js";
 import { nextSort, sortParam } from "./lsaTab.js";
 import { dayOf } from "./dates.js";
 import { dayText, readingValueText } from "./measuringPoint.js";
@@ -239,7 +239,7 @@ export function rowMenu(r) {
 // The rows shown, as CSV: every column in words, with the value and unit apart.
 export function measurementsCsv(rows) {
   const head = ["Position", "Point", "Tag", "Kind", "Latest", "Unit", "When", "State", "Next due"];
-  return toCsv([head, ...rows.map((r) => [
+  return sheetCsv([head, ...rows.map((r) => [
     r.place.name, r.name, r.tag, r.kind, r.value == null ? "" : Number(r.value), r.unit,
     r.when ? dayOf(r.when) : "", r.state.label, r.due || "",
   ])]);

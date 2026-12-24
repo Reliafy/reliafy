@@ -222,6 +222,38 @@ test("a like position's checks: what isn't brought is said, and its own measurin
   await expectHealthy(page, problems, { label: "a like position's measuring points", root: ".tx" });
 });
 
+test("an export's names come back as they were entered, from the CSV and from the Excel file", async ({ page, request, problems }) => {
+  const tag = `n${Date.now()}`;
+  const names = ["=1+1 cracks", "+24 V lost", "-2 level leak", "@home fault", "'A' seal worn", "-5"].map((n) => (n === "-5" ? n : `${n} ${tag}`));
+  const from = await postOk(request, `${M}/positions`, { name: `=Pump ${tag}` });
+  const fn = await postOk(request, `${M}/positions/${from.id}/functions`, { text: `+24 V to the pump ${tag}` });
+  for (const text of names) {
+    const mode = await postOk(request, `${M}/positions/${from.id}/failure-modes`, { text, function_id: fn.id });
+    const res = await request.patch(`${M}/failure-modes/${mode.id}`, { data: { severity: 7, effects: text } });
+    expect(res.ok()).toBeTruthy();
+  }
+  // What was entered on a position: [failure mode, effects, severity].
+  const entered = async (id) => {
+    const { positions: [p] } = await (await request.get(`${M}/positions/${id}/rcm?scope=this`)).json();
+    return p.functions.map((f) => [f.text, f.modes.map((m) => [m.text, m.effects, m.severity])]);
+  };
+  await page.setViewportSize({ width: 1440, height: 900 });
+  // The workbook is the FME(C)A tab's.
+  for (const [label, tab, mimeType] of [["Export CSV", "rcm", "text/csv"], ["Export Excel", "fmea", XLSX.mimeType]]) {
+    await open(page, `/asset-register/explorer?arrange=positions&sel=${from.id}&tab=${tab}`);
+    const item = await headItem(page, label);
+    const [download] = await Promise.all([page.waitForEvent("download"), item.click()]);
+    const like = await postOk(request, `${M}/positions`, { name: `Like pump ${label} ${tag}` });
+    const res = await request.post(`${M}/positions/${like.id}/rcm/import`, { multipart: {
+      file: { name: download.suggestedFilename(), mimeType, buffer: readFileSync(await download.path()) } } });
+    const said = await res.json();
+    expect(said.errors, label).toEqual([]);
+    expect(await entered(like.id), label).toEqual(await entered(from.id));
+    expect((await entered(like.id))[0][1], label).toEqual(names.map((n) => [n, n, 7]));
+  }
+  await expectHealthy(page, problems, { label: "an export's names" });
+});
+
 test("a phone: the row's ⋯ menu imports a workbook, and the pane fits 400 px", async ({ page, request, problems }) => {
   await page.setViewportSize({ width: 400, height: 860 });
   const tag = `p${Date.now()}`;
