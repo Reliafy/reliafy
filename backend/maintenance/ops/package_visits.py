@@ -357,6 +357,10 @@ class PackageVisitOps:
         scope = self._read_scope(position_id, location_id)
         if scope is _NO_TASKS:
             return {"packages": [], "open_work_orders": 0, "late": 0}
+        with self._read_in_bulk():
+            return self._package_list(status, scope)
+
+    def _package_list(self, status, scope: dict | None) -> dict:
         found = self.s.nodes(self.org, "WorkPackage")
         if scope is not None:
             found = [p for p in found if self._package_touches(self._package_chain(p)[-1], scope)]
@@ -388,6 +392,11 @@ class PackageVisitOps:
         if scope is _NO_TASKS:
             # A row that holds no tasks (an item, a unit): an empty table, not an error.
             return {"scope": None, "tasks": [], "total": 0, "truncated": False, "design": False}
+        with self._read_in_bulk():
+            return self._task_rows(scope, limit, within)
+
+    def _task_rows(self, scope: dict, limit: int, within) -> dict:
+        """What ``task_table`` gives, of the tasks inside ``scope``."""
         inside = self.subtree_ids(scope["id"], within)
         index = self._rcm_index()
         modes_of: dict[str, list] = {}

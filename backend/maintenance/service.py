@@ -320,11 +320,11 @@ class Maintenance(PositionOps, ItemOps, FailureModeOps, RcmOps, RcmTaskOps, Task
     # What the whole-register reads (the Assets list, the items of your products) ask of
     # every position, item and task: read once, in bulk (_read_in_bulk).
     # A task by use reads its counter and its readings, and the operating plans of the
-    # positions on its way up; one in a package reads the package's layers and visits.
+    # positions on its way up; one in a package reads the package's layers, visits and place.
     BULK_LABELS = ("Position", "Item", "Location", "Fitment", "Placement", "Task", "WorkOrder", "FailureMode",
                    "Proposal", "MeasurementPoint", "Reading", "OperatingPlan", "WorkPackage")
     BULK_TYPES = ("PART_OF", "LOCATED_AT", "AT", "IN", "ON", "FOR", "MITIGATES", "ABOUT", "OF", "RUNS_TO",
-                  "LAYERED_ON", "RAISED_FROM")
+                  "LAYERED_ON", "RAISED_FROM", "PLANNED_FOR")
 
     @contextmanager
     def _read_in_bulk(self, labels=BULK_LABELS, types=BULK_TYPES):
