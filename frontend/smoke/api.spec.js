@@ -154,6 +154,14 @@ const SIGNED_IN = [
   ["PATCH", "/api/maintenance/plan-drafts/smoke"],
   ["POST", "/api/maintenance/plan-drafts/smoke/preview"],
   ["POST", "/api/maintenance/plan-drafts/smoke/issue"],
+  ["GET", "/api/maintenance/stores"], // Maintenance › Stores: stock, what runs out, what to buy, and parts on order
+  ["GET", "/api/maintenance/stores/run-out?days=30"],
+  ["GET", "/api/maintenance/stores/to-buy?days=30"],
+  ["GET", "/api/maintenance/part-orders"],
+  ["POST", "/api/maintenance/part-orders"],
+  ["POST", "/api/maintenance/part-orders/smoke/receive"],
+  ["POST", "/api/maintenance/parts/smoke/move"],
+  ["GET", "/api/maintenance/work-orders/smoke/parts-needed"], // a job's parts against its store
   ["GET", "/api/maintenance/tasks/smoke/lsa"], // a task's LSA (what it needs to be done)
   ["GET", "/api/maintenance/packages/smoke"],
   ["POST", "/api/maintenance/packages"],
