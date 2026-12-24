@@ -79,7 +79,7 @@
   text-overflow: ellipsis;
   white-space: nowrap;
 }
-.cal-entry-when.is-late { color: var(--danger-text); font-weight: 500; }
+.cal-entry-when.is-late { color: var(--danger-text); font-weight: 500; white-space: normal; } /* its date is never cut */
 .cal-week .cal-entry-name, .cal-week .cal-entry-meta { white-space: normal; overflow-wrap: anywhere; }
 
 /* On the grid the ⋯ shows over the end of the entry when it's pointed at or reached with Tab. */
