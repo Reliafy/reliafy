@@ -5,6 +5,7 @@ from __future__ import annotations
 import json
 import logging
 
+from backend.maintenance.approvals import gate as _gate
 from backend.maintenance.approvals import kinds as _kinds
 from backend.maintenance.approvals.gate_ops import GateOps
 from backend.maintenance.approvals import requests as _requests
@@ -16,6 +17,7 @@ from backend.maintenance.approvals.requests import APPROVE, REJECT, SEND_BACK, W
 from backend.maintenance.approvals.setup_ops import ApprovalSetupOps, NotYours
 from backend.maintenance.core.errors import Changed, Invalid, NotFound
 from backend.maintenance.core.helpers import _text, _utc_now
+from backend.maintenance.long_work import when_settled
 from backend.maintenance.store import new_id
 
 logger = logging.getLogger(__name__)
@@ -37,6 +39,13 @@ def _same_change(r: dict, kind: str, context: dict, subject: dict, draft_id: str
     if context.get("one_change"):
         return bool(r["context"].get("one_change")) and r["subject"]["id"] == subject["id"]
     return not draft_id and not r["draft_id"] and r["subject"]["id"] == subject["id"] and r["kind"] == kind
+
+
+def _not_covered(replaces: dict | None) -> Invalid:
+    """No rule covers a change that somebody is sending, or sending again."""
+    return Invalid("No approval rule covers this, so it doesn't need approval. " + (
+        "Withdraw the request, then make the change." if replaces and replaces["status"] == WAITING else
+        "Go ahead and make the change."))
 
 
 def _says_of(r: dict) -> list[str]:
@@ -237,8 +246,7 @@ class ApprovalOps(GateOps, ApprovalSetupOps):
         if plan["refused"]:
             raise Invalid(plan["refused"])
         if not plan["steps"]:
-            raise Invalid("No approval rule covers this, so it doesn't need approval." + (
-                " Withdraw the request, then make the change." if replaces else " Go ahead and make the change."))
+            raise _not_covered(replaces)
         if after and not plan["after"]:
             raise Invalid("This can't be done before it's approved: a rule that covers it doesn't allow "
                           "“do it now, approve after”.")
@@ -264,8 +272,9 @@ class ApprovalOps(GateOps, ApprovalSetupOps):
         if asked and not after:
             asked(self, {"id": id, "draft_id": draft_id, "subject": subject, "context": kept, "reason": reason,
                          "replaces": (replaces or {}).get("id")})
-        about = [subject["id"], draft_id, *(i for key in ("task_ids", "package_ids", "work_order_ids", "position_ids",
-                                                         "location_ids", "item_ids") for i in kept.get(key) or []),
+        about = [subject["id"], draft_id, *(i for part in (kept, *(x for x in kept.get("also") or [] if isinstance(x, dict)))
+                                            for key in ("task_ids", "package_ids", "work_order_ids", "position_ids",
+                                                        "location_ids", "item_ids") for i in part.get(key) or []),
                  *sorted(self._raises({"kind": kind, "subject": subject, "draft_id": draft_id}))]
         self._emit("approval.requested", {
             "id": id, "kind": kind, "kinds": facts["kinds"], "facts": {k: v for k, v in facts.items() if k != "at"},
@@ -366,21 +375,35 @@ class ApprovalOps(GateOps, ApprovalSetupOps):
             logger.info("a request ended with nothing to give back (%s): %s", r["kind"], err)
 
     def ask_approval_again(self, request_id: str, reason: str | None = None) -> dict:
-        """Send a request again with today's rules: one sent back or rejected, or one still waiting whose
-        rules have changed. Whoever made the change is still its author, whoever sends it."""
-        r = self._approval(request_id)
-        if not self._sent_by_me(r):
-            self._approval_admin("send someone else's request again")
-        if r["status"] == _requests.APPROVED or r["after"]:
-            raise Invalid("This was approved: there's nothing to send again." if not r["after"] else
-                          "This is done already, so it can't be sent again. It still waits for its answer."
-                          if r["status"] == WAITING else "This is done already, so it can't be sent again.")
-        said = r["reason"] if reason is None else _text(reason, "reason", max_len=TEXT)
-        kind = _kinds.KINDS.get(r["kind"])
-        if kind is None:
-            raise Invalid("This kind of change can't be sent for approval any more.")
-        context = kind.fresh(self, r) if kind.fresh else r["context"]
-        return self._ask(r["kind"], context, r["subject"], r["draft_id"], said, r["asked_by"], replaces=r)
+        """Send a request again: one sent back or rejected, or one still waiting whose rules have changed. It asks for
+        everything the change does now, under every one of today's rules, as sending it for the first time would.
+        Whoever made the change is still its author, whoever sends it."""
+        said = None if reason is None else _text(reason, "reason", max_len=TEXT)
+
+        def look() -> tuple[dict, _gate.Asked]:
+            r = self._approval(request_id)
+            if not self._sent_by_me(r):
+                self._approval_admin("send someone else's request again")
+            if r["status"] == _requests.APPROVED or r["after"]:
+                raise Invalid("This was approved: there's nothing to send again." if not r["after"] else
+                              "This is done already, so it can't be sent again. It still waits for its answer."
+                              if r["status"] == WAITING else "This is done already, so it can't be sent again.")
+            kind = _kinds.KINDS.get(r["kind"])
+            if kind is None:
+                raise Invalid("This kind of change can't be sent for approval any more.")
+            asked = kind.fresh(self, r) if kind.fresh else _gate.Asked(r["kind"], r["context"], r["subject"])
+            if asked is None:
+                raise _not_covered(r)
+            return r, asked
+
+        def send(found: tuple[dict, _gate.Asked]) -> dict:
+            r, asked = found
+            return self._ask(asked.kind, asked.context, asked.subject, r["draft_id"], r["reason"] if said is None else said,
+                             r["asked_by"], replaces=r,
+                             first=asked.basis and (lambda: self._draft_from_now(r["draft_id"], asked.basis)))
+
+        # Looked at again if somebody changes something meanwhile: a change added to the draft just then is asked about too.
+        return when_settled(self, look, send)
 
     def withdraw_approval(self, request_id: str, reason: str = "") -> dict:
         """Take back a request that's still waiting: whoever sent it, or an administrator."""

@@ -934,6 +934,9 @@ big change. A rule that starts at a cost doesn't hold a change with no known cos
 rates; the figure given leaves them out, and cost_note says so. Don't work out or guess the rest.
 - Sent, it becomes a request. It keeps the steps it was sent with; the current plan carries on \
 until the last yes, and then the change is made.
+- Sent back or rejected, one with a draft_id has its draft open again: change it if need be (plans.edit_draft), then \
+approvals.send with [{do: 'plans.issue_draft', args: {draft_id}}]. One without: send the change again. Either way it \
+asks everyone today's rules name, for everything in it now.
 - Reading: maintenance list.approvals (status: waiting, approved, rejected, sent_back, withdrawn) and \
 get.approval (id: its steps, who has answered, who hasn't, and whether the change was made).
 - approvals.withdraw (request_id, reason) takes back a request of yours that's still waiting. One closes by itself \

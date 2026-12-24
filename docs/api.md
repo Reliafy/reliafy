@@ -1381,8 +1381,8 @@ The app's own routes, for a team's workspace (`X-Workspace-Id`):
   `X-Approval: gather` and, after the first, the `X-Approval-Draft` it answered with. Each answers as if it
   had been made; `POST /api/maintenance/plan-drafts/{id}/issue` with `X-Approval: send` then sends the lot.
 - `POST /api/maintenance/approvals/{id}/answer {answer, text, for_person}` (`approve`, `reject` or
-  `send_back`; the last two need `text`), `.../withdraw`, `.../again` (a new request with today's
-  rules) and `.../retry` (approved, but the change couldn't be made).
+  `send_back`; the last two need `text`), `.../withdraw`, `.../again` (a new request for
+  everything the change does now, under today's rules) and `.../retry` (approved, but the change couldn't be made).
 
 **Stores and parts on order** (the `stores` area: `move`, `set_levels`,
 `set_place_store`, `set_job_store`, `plan_part`, `order`, `update_order`, `receive`,

@@ -4,6 +4,7 @@ for themselves."""
 
 from __future__ import annotations
 
+import dataclasses
 from typing import Any, Callable
 
 from backend.maintenance.approvals import gate as _gate
@@ -108,18 +109,38 @@ class GateOps:
         from backend.maintenance.mcp_tools import write_actions
 
         passed = write_actions.run(self, write_actions.parse([change], kept=[change]), dry=_gate.rehearsing(self))
-        if passed["failed"]:
-            raise Invalid(passed["failed"]["error"].split("): ", 1)[-1])
+        self._made_alone(passed["failed"])
         return passed["results"][0]["result"]
 
-    def _context_again(self, request: dict) -> dict:
-        """The context of the change a request kept, as it is now, for one sent again."""
-        change = request["context"].get("change")
+    @staticmethod
+    def _made_alone(failed: dict | None) -> None:
+        """Refused with what stopped a change on its own, without its place in a list of one."""
+        if failed:
+            raise Invalid(failed["error"].split("): ", 1)[-1])
+
+    def _asked_again(self, request: dict) -> _gate.Asked | None:
+        """What a request sent again asks for: everything its draft holds now, whoever changed it since, or all that
+        the one change it kept does now. None: nothing a rule can cover any more."""
+        context = request["context"]
+        if request.get("draft_id"):
+            draft = self._get(request["draft_id"], "PlanDraft")
+            trial = self._draft_now(draft)
+            trial.need_room()
+            # Edited since, one opened to hold a single change is a draft somebody keeps.
+            alone = bool(context.get("one_change")) and not any(e["what"] == "edited" for e in draft.get("history") or [])
+            asked = _gate.asked_for(self, trial, draft["changes"], draft, one_change=alone)
+            return asked and dataclasses.replace(asked, basis=trial.basis())
+        change = context.get("change")
         if not change:
-            return request["context"]
-        copy = self._copies()[1]
-        copy.trying_for = request["id"]
-        copy._make_kept(change)
-        if not copy.asks:
+            return _gate.Asked(request["kind"], context, request["subject"])
+        trial = self._try_changes([change], kept=[change], approval=request["id"])
+        self._made_alone(trial.failed)
+        parts = trial.copy.asks
+        if not parts:
             raise Invalid("There's nothing to send again: make the change afresh.")
-        return {k: v for k, v in copy.asks[0].items() if k != "kind"}
+        plan = _gate.plan_part(trial) if _gate.is_plan_change(change) else None
+        if plan and _gate.kinds(self) & _gate.PLAN_KINDS:
+            parts = [*parts, plan]
+        elif plan:  # no rule is on that, but whoever is asked reads it
+            parts = [{**parts[0], "says": [*parts[0]["says"], *plan["says"]]}, *parts[1:]]
+        return _gate.Asked(*_gate.together(parts), request["subject"])

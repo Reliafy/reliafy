@@ -101,6 +101,18 @@ class Sent(Exception):
                 "detail": f"Sent for approval. It waits for {self.request['waiting_for']}; nothing has been changed yet."}
 
 
+@dataclasses.dataclass(frozen=True)
+class Asked:
+    """What a change asks the rules for: ``kind`` and ``context`` (facts.py), its first part, with the others in the
+    context's ``also``; ``subject``, what it's to; ``title``, it in a line; ``basis``, for a draft sent again: what
+    it starts from now."""
+    kind: str
+    context: dict
+    subject: dict
+    title: str = ""
+    basis: dict | None = None
+
+
 class NotLookedAt(RuntimeError):
     """A change a rule covers got as far as being written without coming through here: a mistake in the
     code that made it, so not something to show as a refusal."""
@@ -195,27 +207,17 @@ def decide(m, trial, changes: list[dict], write: Callable[[str | None], Any], dr
         m.let_through, m.all_settled, m.batch_approval = True, True, approval
         return write(approval)
 
-    context = _what_it_is(trial)
-    if context is None:
+    asked = asked_for(m, trial, changes, draft, one_change=draft is None)
+    if asked is None:
         return lambda: go(None)
-    kind = context.pop("kind")
-    context["says"] = (plan_lines(trial) if kind == "plan_change" else []) + [
-        line for part in (context, *context.get("also", [])) for line in part.get("says") or []]
-    title = (draft or {}).get("title") or title_of(context["says"], trial)
-    # A draft only screens put changes in was opened to hold them (gather.py): it's one save, not a draft anyone keeps.
-    context["one_change"] = draft is None or all(c["do"].startswith(f"{_classes.SCREEN_AREA}.") for c in changes)
-    subject = _subject(m, trial, title) if context["one_change"] else {"id": None, "name": title, "label": None}
-    if draft:
-        if subject["id"] is None:
-            subject.update(id=draft["id"], label="PlanDraft")
-        context["author_ids"] = m._draft_authors(draft)
+    kind, context, subject = asked.kind, asked.context, asked.subject
 
     def send(reason: str) -> dict:
         if draft:
             return m.request_approval(kind, context, subject, draft["id"], reason)
         trial.need_room()
         kept = [_classes.as_said(c, m.today()) for c in changes]
-        new = m._new_draft(new_id(), kept, trial.basis(), title, reason)
+        new = m._new_draft(new_id(), kept, trial.basis(), asked.title, reason)
         if subject["id"] is None:
             subject.update(id=new["id"], label="PlanDraft")
         return m._ask(kind, context, subject, new["id"], reason, m._person(m.actor),
@@ -275,18 +277,57 @@ def _held(m, kind: str, context: dict, plan: dict) -> dict:
             "says": (context.get("says") or [])[:20], "cost_note": _words.cost_note(plan["facts"], team.currency), "now": plan["after"], "send": SEND_ACTION}
 
 
-def _what_it_is(trial) -> dict | None:
-    """What some changes come to, as the context a rule is matched on, with its ``kind``; ``also``: the
-    others, for a batch that is several. None: nothing a rule can cover."""
-    events = trial.copy.s.log.since(0)
-    parts = []
-    if any(_classes.PLAN in _classes.class_of(e) for e in events) or _less_serious(trial):
-        parts.append({"kind": "plan_change", **trial.live._context_of(trial)})
-    parts += trial.copy.asks
+def asked_for(m, trial, changes: list[dict], draft: dict | None = None, one_change: bool = False) -> Asked | None:
+    """What a trial of some changes asks for: every part of what they did, whichever kind it is. The one place that
+    works it out, so changes sent again ask for as much as they would the first time. None: nothing a rule can
+    cover. ``one_change``: they're one change, or one save's, with nothing anyone keeps as a draft."""
+    plan = plan_part(trial)
+    parts = [*([plan] if plan else []), *trial.copy.asks]
     if not parts:
         return None
+    kind, context = together(parts)
+    title = (draft or {}).get("title") or title_of(context["says"], trial)
+    # A draft only screens put changes in was opened to hold them (gather.py): it's one save, not a draft anyone keeps.
+    context["one_change"] = one_change or all(c["do"].startswith(f"{_classes.SCREEN_AREA}.") for c in changes)
+    subject = _subject(m, trial, title) if context["one_change"] else {"id": None, "name": title, "label": None}
+    if draft:
+        if subject["id"] is None:
+            subject.update(id=draft["id"], label="PlanDraft")
+        context["author_ids"] = m._draft_authors(draft)
+    return Asked(kind, context, subject, title)
+
+
+def together(parts: list[dict]) -> tuple[str, dict]:
+    """The parts of a change, ``{kind, ...its context}`` each, as one: the first's kind, and its context with the
+    others in ``also`` and what every one says."""
     first, *rest = parts
-    return {**first, **({"also": rest} if rest else {})}
+    context = {**first, **({"also": rest} if rest else {}), "says": [x for part in parts for x in part.get("says") or []]}
+    return context.pop("kind"), context
+
+
+def plan_part(trial) -> dict | None:
+    """What a trial changed in the plan, as the context a rule is matched on, with its ``kind``; None: nothing."""
+    if not _changes_plan(trial.copy) and not _less_serious(trial):
+        return None
+    return {"kind": "plan_change", **trial.live._context_of(trial), "says": plan_lines(trial)}
+
+
+def not_asked_about(m, trial, request: dict) -> bool:
+    """Whether changes that have been approved hold a kind of change a rule covers which ``request``, the one they were
+    approved on, didn't ask about."""
+    found = {part["kind"] for part in trial.copy.asks} & kinds(m)
+    if kinds(m) & PLAN_KINDS and (_changes_plan(trial.copy) or _less_serious(trial)):
+        found.add("plan_change")
+    return bool(found - set(request["kinds"]))
+
+
+def _changes_plan(copy) -> bool:
+    return any(_classes.PLAN in _classes.class_of(e) for e in copy.s.log.since(0))
+
+
+def is_plan_change(change: dict) -> bool:
+    """Whether one change, as it's kept, is a plan change, whatever else it is."""
+    return _classes.class_of_action(change["do"], change["args"]) == _classes.PLAN
 
 
 def _less_serious(trial) -> bool:
@@ -356,7 +397,14 @@ def make(m, request: dict):
     change = request["context"].get("change")
     if not change:
         raise Invalid("This request has no change to make. Make the change again, and send that.")
+    # What it changes in the plan was asked about with the rest of it (_asked_again), when it was at all.
+    author.let_through = bool(PLAN_KINDS & set(request["kinds"]))
     try:
-        return author._make_kept(change)
+        answer = author._make_kept(change)
     except NotFound:
         raise Invalid("Something it changes isn't there any more.") from None
+    # Tried on a copy first (ops.py): check() would refuse this as it's written, in words for whoever wrote the code.
+    if rehearsing(m) and not author.let_through and kinds(m) & PLAN_KINDS and is_plan_change(change) and _changes_plan(m):
+        raise Invalid("It changes the plan too, and your team has added a rule on that since this was sent. "
+                      "Make the change again, and send that: it asks everyone it should.")
+    return answer

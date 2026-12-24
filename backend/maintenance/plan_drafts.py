@@ -43,7 +43,7 @@ from backend.maintenance import plan_jobs as _plan_jobs
 from backend.maintenance import plan_year as _plan_year
 from backend.maintenance import rcm_decisions
 from backend.maintenance.approvals import gate as _gate
-from backend.maintenance.approvals.says import edit_words, plan_lines
+from backend.maintenance.approvals.says import edit_words
 from backend.maintenance import store as _store
 from backend.maintenance.long_work import when_settled
 from backend.maintenance.plan_dates import WORDS as COUNTS_FROM
@@ -695,18 +695,19 @@ class PlanDraftOps:
         self._need_clean(trial)
         return trial.live._context_of(trial)
 
-    def _draft_now(self, draft_id: str) -> tuple[dict, dict]:
-        """A draft tried on the plan as it is now: (its context, what it starts from)."""
-        draft = self._get(draft_id, "PlanDraft")
-        changes = draft.get("changes") or []
-        trial = self._try_changes(changes, kept=changes, approval=draft.get("approval_id"))
+    def _draft_now(self, draft: dict) -> Trial:
+        """A draft that's sent again, tried on the plan as it is now."""
+        if draft["status"] not in ("open", "sent"):
+            raise Invalid(f"This draft has been {draft['status']}: start a new one.")
+        if not draft.get("changes"):
+            raise Invalid("There's nothing in this draft yet: add a change first.")
+        trial = self._try_changes(draft["changes"], kept=draft["changes"], approval=draft.get("approval_id"))
         self._need_clean(trial)
-        return {"says": plan_lines(trial), **self._context_of(trial)}, trial.basis()
+        return trial
 
-    def _draft_from_now(self, draft_id: str) -> None:
-        """Take the plan as it is now as what a draft starts from, as previewing it does."""
-        self._emit("plan_draft.previewed", {"id": draft_id, "basis": self._draft_now(draft_id)[1],
-                                            **self._signed_by(), "on": self.today()})
+    def _draft_from_now(self, draft_id: str, basis: dict) -> None:
+        """Take the plan as it is now (``basis``) as what a draft starts from, as previewing it does."""
+        self._emit("plan_draft.previewed", {"id": draft_id, "basis": basis, **self._signed_by(), "on": self.today()})
 
     def _draft_authors(self, d: dict) -> list[str]:
         """Everyone who put something in a draft: none of them approves it, whoever sends it."""
@@ -781,6 +782,8 @@ class PlanDraftOps:
                 raise Changed(f"Somebody has changed {names}{more} since this draft was previewed. "
                               "Preview it again before issuing it.")
             self._need_clean(trial)
+            if approved and _gate.not_asked_about(self, trial, self._approval(approval_id)):
+                return lambda: self._ask_about_it_all(d)
             payload: dict = {}
 
             def write(approval: str | None) -> tuple[Trial, dict]:
@@ -801,6 +804,14 @@ class PlanDraftOps:
         for do in trial.copy.later:
             do(self)
         return self.draft(payload["id"])
+
+    def _ask_about_it_all(self, d: dict):
+        """Approved, but not all of it was asked about: none of it is made, and it's back to be sent whole."""
+        why = ("It holds a change that nobody was asked about when it was sent, so none of it was made. Its draft is "
+               "open again: send that, and everyone who should be is asked.")
+        if d["status"] == "sent":
+            self.return_draft(d["id"], why)
+        raise Invalid(why)
 
     def _issue_approved(self, d: dict, approval_id: str, write):
         self._draft_approval(self._get(d["id"], "PlanDraft"), approval_id)

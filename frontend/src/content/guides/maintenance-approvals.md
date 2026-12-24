@@ -86,7 +86,8 @@ anything in it, the whole draft is sent.
 ## Changing the rules
 
 Changing a rule affects new requests only. One already sent keeps the steps it
-was sent with. **Who changed the rules** lists every change, before and after.
+was sent with, until it's sent again: that asks everyone today's rules name, for
+everything in it by then. **Who changed the rules** lists every change, before and after.
 
 ## Answer a request
 

@@ -1042,6 +1042,14 @@ batch, an import, a device's queued changes, a draft being issued.
   function>", args}` from a screen. The last yes issues it, as its author, in
   the same step. A deferral, a skip or a close is kept on its request
   (`context.change`) with what has to be the same still (`context.still`).
+- What a change asks for is worked out in one place, from everything it did on the copy
+  (`gate.asked_for`), so **sent again** it asks for as much as it would the first time: the
+  whole draft as it is by then, or all that the one change kept on the request does, under
+  every one of today's rules. If somebody saves the draft meanwhile, it's looked at again.
+- Underneath, an approved draft is issued only when its request asked about every kind of change
+  it holds that a rule covers. Otherwise none of it is made and the draft is open again, to be sent.
+- A change kept on its request that changes the plan too, sent when no rule was on that, isn't
+  made on the last yes if one has been added since: it says to make the change again.
 - One save on a screen that's several requests is gathered in one draft
   (`approvals/gather.py`), so it's asked about and made whole. A new record's
   id is worked out from a key kept with the change (`store.ids_from`): the one

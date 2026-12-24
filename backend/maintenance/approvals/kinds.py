@@ -35,11 +35,11 @@ class Kind:
     all_or_nothing: bool = False
     #: For a change kept somewhere until it's approved (a draft). ``asked(m, request)`` runs as it's sent,
     #: so what was sent can't be edited meanwhile, and raises Invalid when it can't be sent;
-    #: ``ended(m, request, reason)`` when it ends without a yes; ``fresh(m, request)`` answers its context
-    #: as it is now, for a request sent again.
+    #: ``ended(m, request, reason)`` when it ends without a yes; ``fresh(m, request)`` answers what the whole of
+    #: it asks for as it is now (gate.Asked, or None), for a request sent again: it may be another kind by then.
     asked: Callable[[Any, dict], Any] | None = None
     ended: Callable[[Any, dict, str], Any] | None = None
-    fresh: Callable[[Any, dict], dict] | None = None
+    fresh: Callable[[Any, dict], Any] | None = None
 
 
 KINDS: dict[str, Kind] = {}
@@ -68,11 +68,8 @@ def _make(m, request: dict):
 
 
 def _sent(m, request: dict) -> None:
-    """The draft waits with its request: nobody edits what others are being asked about. Sent again, it
-    starts from the plan as it is now."""
+    """The draft waits with its request: nobody edits what others are being asked about."""
     if request.get("draft_id"):
-        if request.get("replaces"):
-            m._draft_from_now(request["draft_id"])
         m.mark_draft_sent(request["draft_id"], approval_id=request["id"], note=request["reason"])
 
 
@@ -89,15 +86,6 @@ def _ended(m, request: dict, reason: str) -> None:
         (m.withdraw_draft if taken_back else m.return_draft)(request["draft_id"], reason)
 
 
-def _fresh(m, request: dict) -> dict:
-    """What the change touches now: it, or what it's to, may have changed since it was sent."""
-    if not request.get("draft_id"):
-        return m._context_again(request)
-    draft = m._get(request["draft_id"], "PlanDraft")
-    return {**m._draft_now(draft["id"])[0], "author_ids": [*request["authors"], *m._draft_authors(draft)],
-            "one_change": bool(request["context"].get("one_change"))}
-
-
 def _legal_or_safety(facts: dict) -> bool:
     return bool(facts["by_law"] or facts["safety"])
 
@@ -108,7 +96,7 @@ _EVERY = frozenset({AT, BY_LAW, SAFETY})
 def _add(id: str, title: str, plural: str, doing: str, facts: frozenset, also: Callable[[dict], tuple] = lambda f: (),
          all_or_nothing: bool = False) -> None:
     add_kind(Kind(id, title, plural, doing, facts, also=also, all_or_nothing=all_or_nothing,
-                  approved=_make, asked=_sent, ended=_ended, fresh=_fresh))
+                  approved=_make, asked=_sent, ended=_ended, fresh=lambda m, request: m._asked_again(request)))
 
 
 _add("plan_change", "Changing a plan", "Plan changes", "change a plan", _EVERY | {COST},
