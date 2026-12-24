@@ -232,9 +232,10 @@ then ranks them by what that step gains.
 - **Set limits…** says how far a lever can go: a repair time that can't fall
   below 4 hours, say.
 
-Ranked by cost, a 10% longer life for the kiln saves most: 0.29
-an hour. Next is its repair time, then the saws' lives, which save money
-in parts but gain almost no availability.
+Ranked by cost, a 10% longer life for both saws together saves most: 0.292
+an hour. It saves money in parts but gains almost no availability. A 10% longer
+life for the kiln is close behind, at 0.29, then a shorter repair for it. A
+longer life for one saw alone saves half as much as for the pair.
 
 The other tabs ask other questions of the same diagram. **Over time** shows
 which blocks matter most, and when. **Shares** shows where an all-round
@@ -244,8 +245,8 @@ shows whose uncertain inputs widen the answer most.
 
 ## How sure are the numbers?
 
-Most figures here are exact long-run values, and the page says so (exact,
-numerical or simulated). Two tools add the spread:
+Most figures here are long-run values, calculated rather than simulated, and
+the page says which (exact, numerical or simulated). Two tools add the spread:
 
 - **Run simulation**, under **Details and simulation**, gives the range of outcomes: the chance
   of no outage, percentiles and a confidence band. Runs are kept under **Run
