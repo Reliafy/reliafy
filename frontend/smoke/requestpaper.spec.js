@@ -7,11 +7,15 @@ import { asks, day, healthy, sendIt, sideways, team } from "./team.js";
 const SHOTS = process.env.SMOKE_SHOTS_DIR || "";
 const PNG = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAIAAACQd1PeAAAADElEQVR4nGP4z8AAAAMBAQDJ/pLvAAAAAElFTkSuQmCC", "base64");
 
-// What a request waits for stands clear of the lines above it and below it.
+// What a request waits for stands clear of the lines above it and below it: all three measured at one moment, once
+// the page has settled.
 async function spaced(page) {
-  const [above, notice, below] = await Promise.all([".page-header", ".appr-line", ".maint-record > .pnl-sec"].map((s) => page.locator(s).first().boundingBox()));
-  expect(notice.y - above.y - above.height).toBeGreaterThanOrEqual(12);
-  expect(below.y - notice.y - notice.height).toBeGreaterThanOrEqual(12);
+  await expect(async () => {
+    const [above, notice, below] = await page.evaluate((all) => all.map((s) => document.querySelector(s).getBoundingClientRect().toJSON()),
+      [".page-header", ".appr-line", ".maint-record > .pnl-sec"]);
+    expect(notice.top - above.bottom).toBeGreaterThanOrEqual(12);
+    expect(below.top - notice.bottom).toBeGreaterThanOrEqual(12);
+  }).toPass({ timeout: 10_000 });
 }
 
 for (const width of [1280, 400]) {
