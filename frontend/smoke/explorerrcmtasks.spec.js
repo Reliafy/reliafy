@@ -85,7 +85,7 @@ test("a failure mode's tasks are rows of the tree; add one, use an existing one,
   const checkRow = trow(page, `^Task: Weekly pH check ${tag}`);
   await expect(checkRow).toBeVisible();
   await expect(checkRow.getByRole("gridcell").filter({ hasText: /^On condition$/ })).toHaveCount(1); // Decision: its kind
-  await expect(checkRow).toContainText("every 1 week"); // Task: how often
+  await expect(checkRow).toContainText("every week"); // Task: how often
   expect((await checkRow.boundingBox()).height).toBe(heightBefore);
 
   // The mode's details (a double-click on its name): step 3 lists its task as a link; no cards.
@@ -96,7 +96,7 @@ test("a failure mode's tasks are rows of the tree; add one, use an existing one,
   // Step 3 is a yes or no; the task carries its own kind, a small chip with the worth-doing test as its tooltip.
   await expect(lines(tasks)).toHaveCount(1);
   await expect(lines(tasks).first()).toContainText(`Weekly pH check ${tag}`);
-  await expect(lines(tasks).first()).toContainText("every 1 week");
+  await expect(lines(tasks).first()).toContainText("every week");
   const kindChip = tasks.getByRole("combobox", { name: `Kind of “Weekly pH check ${tag}”` });
   await expectChosen(kindChip, "on_condition");
   await expect(kindChip).toHaveAttribute("title", /^First choice: /);
@@ -111,7 +111,7 @@ test("a failure mode's tasks are rows of the tree; add one, use an existing one,
   await expect(checkRow).toHaveAttribute("aria-selected", "true");
   await expect(panel(page).getByRole("navigation", { name: "Inside" })).toContainText(`Acid under-dosed ${tag}`);
   await expect(chipsOf(page)).toContainText("On condition");
-  await expect(chipsOf(page)).not.toContainText("every 1 week"); // how often is the Interval row's, not a chip again
+  await expect(chipsOf(page)).not.toContainText("every week"); // how often is the Interval row's, not a chip again
   // The failure mode's grid style, "step | choice": a muted label column, one line per row. No
   // instructions (how it's done is the LSA's: Cost and needs links there) and no notes box. What the
   // interval rests on is one row with its calculation (Derryn, 23 Nov 2026); a check's outcome is pass or
@@ -202,7 +202,7 @@ test("a failure mode's tasks are rows of the tree; add one, use an existing one,
   await expect(chipsOf(page)).toContainText("On condition + Replace at age");
   await expect(lines(tasks)).toHaveCount(2);
   await expect(lines(tasks).nth(0)).toContainText(`Weekly pH check ${tag}`);
-  await expect(lines(tasks).nth(0)).toContainText("every 1 week");
+  await expect(lines(tasks).nth(0)).toContainText("every week");
   await expect(lines(tasks).nth(1)).toContainText(`Replace the dosing pump ${tag}`);
   await expect(lines(tasks).nth(1)).toContainText("every 36 months");
   await expectChosen(tasks.getByRole("combobox", { name: `Kind of “Weekly pH check ${tag}”` }), "on_condition");
@@ -223,7 +223,7 @@ test("a failure mode's tasks are rows of the tree; add one, use an existing one,
   await expect(pick).toBeVisible();
   const picks = await optionLabels(pick);
   expect(picks[0]).toMatch(/Choose a task/);
-  expect(picks[1]).toMatch(new RegExp(`Backwash the filter ${tag} · every 1 month`));
+  expect(picks[1]).toMatch(new RegExp(`Backwash the filter ${tag} · every month`));
   await choose(pick, { label: picks[1] });
   await add.getByRole("button", { name: "Link task" }).click();
   await expect(titleOf(page)).toHaveText(`Backwash the filter ${tag}`);
@@ -420,7 +420,7 @@ test("at 400 px the decision's tasks, the Add a task form and a task's own sheet
     expect(b.x + b.width).toBeLessThanOrEqual(400.5);
   }
   // Its row in the tree, with the kind and interval on its second line.
-  await expect(trow(page, `^Task: Weekly pH check ${tag}`).locator(".tt-l2")).toContainText("On condition · every 1 week");
+  await expect(trow(page, `^Task: Weekly pH check ${tag}`).locator(".tt-l2")).toContainText("On condition · every week");
   await expectHealthy(page, problems, { label: "rcm tasks phone" });
 });
 

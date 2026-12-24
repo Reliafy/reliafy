@@ -74,8 +74,8 @@ export function onTimeText(pkg) {
     : `${n} after the visit date (not counted: its visits are on dates)`;
 }
 
-// A task's own interval, with its second limit: "every 500 hours or 6 months", "the first Saturday of every month".
-export const everyText = (task) => (task.rule_text ? taskEveryText(task) : `every ${taskEveryText(task)}`);
+// A task's own interval, with its second limit: "every 500 hours or 6 months", "every month", "the first Saturday of every month".
+export const everyText = (task) => (task.rule_text ? taskEveryText(task) : `every ${taskEveryText(task).replace(/^1 /, "")}`);
 
 // A visit rule in words, for a task's row: "every visit", "every 4th visit (the first, then every 4th)".
 export function ruleOf(task) {

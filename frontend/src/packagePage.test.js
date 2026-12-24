@@ -51,7 +51,7 @@ test("packageSentence: late by its hour meter, in hours", () => {
 test("everyText: both of a task's limits, with the thousands comma", () => {
   assert.equal(everyText({ interval: 500, unit: "hours", also_interval: 6, also_unit: "months" }), "every 500 hours or 6 months");
   assert.equal(everyText({ interval: 1000, unit: "hours", also_interval: null }), "every 1,000 hours");
-  assert.equal(everyText({ interval: 1, unit: "months" }), "every 1 month");
+  assert.equal(everyText({ interval: 1, unit: "months" }), "every month");
   assert.equal(everyText({ interval: 1, unit: "months", rule_text: "the first Saturday of every month" }), "the first Saturday of every month");
 });
 

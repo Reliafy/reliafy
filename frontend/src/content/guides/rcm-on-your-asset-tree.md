@@ -169,7 +169,7 @@ fields, then the quieter things at the foot:
   offers what's done instead (**Run to failure**, **Accept**, **Redesign**, as
   allowed), and run to failure asks why. Until step 2 is answered the choices
   wait, greyed out. Below them is the list of the decision's tasks, one line
-  each (*Weekly water level check · On condition · every 1 week*); each name
+  each (*Weekly water level check · On condition · every week*); each name
   is a link that picks the task's own row in the tree, where it's changed (see
   the task, below). Run to failure shows **When it fails:** with what's done on
   failure; accept **Accepted:** and redesign **Change:**, each with the first

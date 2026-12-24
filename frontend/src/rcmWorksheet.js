@@ -262,7 +262,7 @@ export function moreTasks(d) {
   return n > 0 ? `+${n} task${n === 1 ? "" : "s"}` : "";
 }
 
-// "Weekly pH check · every 1 week": one task's line, and the tooltip listing them all.
+// "Weekly pH check · every week": one task's line, and the tooltip listing them all.
 // A task raised by an event says so: "Re-dose · on event: 120 mm on POOL-RAIN".
 export const taskLine = (t) => [t.text || t.name, everyText(t) || null].filter(Boolean).join(" · ");
 export const tasksTip = (d) => tasksOf(d).map((t) => taskLine(t) + (t.shared_with ? ` (serves ${t.shared_with + 1} failure modes here)` : "")).join("\n");
@@ -391,7 +391,7 @@ export function decisionRows(d, tasks) {
 
 // The decision card's lines (a failure mode's details, "Proactive task or default action"): the
 // decision in words with its task, one line per task: [{key, kind, name,
-// every, task, member}]. "On condition", "Weekly level check", "every 1 week".
+// every, task, member}]. "On condition", "Weekly level check", "every week".
 // A combination: one line per member (its task, or "no task now"; a redesign
 // "until the change is made"), then any other task linked to the mode. Run to
 // failure, redesign and accept: the decision and its action on failure, then
@@ -448,7 +448,7 @@ export const ROLE = {
 export const findsSomething = (outcome) => FINDS.has(outcome);
 // The first line of a text (an accept's or a redesign's card shows the notes' first line).
 export const firstLine = (text) => String(text || "").split("\n").map((l) => l.trim()).find(Boolean) || "";
-// A card's role line in words: "Check: Weekly level check · every 1 week"; "When it fails: Replace the pump".
+// A card's role line in words: "Check: Weekly level check · every week"; "When it fails: Replace the pump".
 // A redesign or accept reads the failure mode's notes (`notes`), where its rationale is written.
 export function roleLine(l, notes = "") {
   const role = ROLE[l.outcome];
@@ -463,7 +463,7 @@ export const roleLineText = (l, notes = "") => {
   return [[x.lead, x.name].filter(Boolean).join(" "), x.every].filter(Boolean).join(" · ");
 };
 
-// One card line in words: "On condition · Weekly level check · every 1 week".
+// One card line in words: "On condition · Weekly level check · every week".
 export const cardLineText = (l) => [l.kind, l.name, l.every].filter(Boolean).join(" · ");
 
 // The outcomes another task can add to a decision, as a combination of tasks
@@ -788,10 +788,11 @@ export function triggerText(trigger) {
 export const onEventOnly = (x) => !!(x?.trigger && !x.trigger.with_interval);
 // The timing besides an event: the interval, or its calendar pattern in the server's words
 // (`rule_text`: "the first Monday of September every year"), then a second limit, then when in the
-// year it's done (`season_text`). `lead`: a word before a plain interval ("every ").
+// year it's done (`season_text`). `lead`: a word before a plain interval ("every "; every month
+// reads "every month", as the server's own words do).
 function timedText(x, lead, after = "") {
   const every = x.interval != null && x.interval !== "" ? intervalText({ interval: x.interval, interval_unit: x.interval_unit ?? x.unit }) : "";
-  const first = x.rule_text || (every ? `${lead}${every}` : "");
+  const first = x.rule_text || (every ? `${lead}${lead ? every.replace(/^1 /, "") : every}` : "");
   if (!first) return "";
   const also = Number(x.also_interval) > 0 ? `${x.rule_text ? ", or every" : " or"} ${intervalText({ interval: x.also_interval, interval_unit: x.also_unit })}${after}` : "";
   return `${first}${also}${x.season_text ? `; ${x.season_text}` : ""}`;
