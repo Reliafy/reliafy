@@ -25,3 +25,17 @@ def finite_or_none(v) -> Optional[float]:
     except (TypeError, ValueError):
         return None
     return f if math.isfinite(f) else None
+
+
+def exp_interval(ci, sign: float = 1.0) -> Optional[list]:
+    """A coefficient's interval as its ratio's, ``exp(sign × end)``, the lower end first.
+
+    None when there's no interval, or when either end has no finite ratio: data that
+    can't pin a coefficient down can give one millions wide, and there is no range to show."""
+    if not ci or ci[0] is None or ci[1] is None:
+        return None
+    try:
+        ends = sorted(math.exp(sign * float(v)) for v in ci)
+    except OverflowError:
+        return None
+    return ends if all(math.isfinite(v) for v in ends) else None
