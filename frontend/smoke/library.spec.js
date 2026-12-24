@@ -100,6 +100,7 @@ test("attach a library record to a position, then fit with a library prior", asy
 
   // Life model › From the data library…: "Pick a library record" opens over the dialog at once, on the
   // first library with usable records; the records as a table.
+  const asked = page.waitForResponse((r) => new URL(r.url()).pathname === "/api/library/sources");
   await headPick(page, "Life model", "From the data library…");
   const attach = page.getByRole("dialog", { name: "From the data library" });
   const picker = page.getByRole("dialog", { name: "Pick a library record" });
@@ -107,8 +108,9 @@ test("attach a library record to a position, then fit with a library prior", asy
   const search = picker.getByRole("combobox", { name: "Search the data library" });
   await expect(search).toBeFocused();
   // The first library with usable records: a library of the user's own (made by another test on this
-  // shared backend) may come before the published ones, so read the list rather than assume one.
-  const { sources } = await (await request.get("/api/library/sources")).json();
+  // shared backend) may come before the published ones, so read the list the picker was given: one
+  // asked for afterwards may already hold a library another test has just made.
+  const { sources } = await (await asked).json();
   const first = sources.find((s) => s.basis !== "prediction_model" && (s.kinds?.rate || s.kinds?.life));
   await expectChosen(picker.getByRole("combobox", { name: "Library", exact: true }), first.id);
   await choose(picker.getByRole("combobox", { name: "Library", exact: true }), "");
