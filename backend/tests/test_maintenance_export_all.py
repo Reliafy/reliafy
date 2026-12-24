@@ -269,9 +269,10 @@ def test_reading_in_batches_gives_what_reading_at_once_does(m):
         assert list(m.s.each(ORG, "Position", size)) == whole
     assert list(m.s.each(ORG, "Item")) == []
     # One removed or changed while it's read: gone, or as it is by then.
+    # (The last of them: Neo4j keeps no order between nodes written without the log.)
     reading = m.s.each(ORG, "Position", 5)
     next(reading)
-    m.s.patch_node(ORG, "n20", {"name": "New name"})
+    m.s.patch_node(ORG, whole[-1]["id"], {"name": "New name"})
     assert "New name" in [n["name"] for n in reading]
 
 
