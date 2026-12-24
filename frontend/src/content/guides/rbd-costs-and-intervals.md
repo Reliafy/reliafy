@@ -102,25 +102,26 @@ rather than exact.
 ## 3. Read the cost of ownership
 
 Validate, open the **Calculator** tab and press **Calculate**. The costs are
-under **Details**, in **Cost of ownership**.
+under **Details and simulation**, in **Cost of ownership**.
 
 ![Cost of ownership: the running cost, the total over 10 years, and each block's share](/guides/img/costs-03-ownership.png)
 
 For the train:
 
-- The **Running cost** is **7.99 an hour**, exact.
+- The **Running cost** is **7.99 an hour**. It's tagged *numerical*: the pumps' replacement at
+  an age is worked out by numerical integration, not simulated.
 - Over 87,600 hours (10 years) at 7% a year, the **Total cost** is
-  **620,984** from new, including the **Purchase** of 110,000. The table
-  repeats it for 5 and 20 years and for ever.
+  **620,989** from new, including the **Purchase** of 110,000. The table
+  under it gives the total at the long-run rate for 5, 10 and 20 years and for ever.
 - The bars split the running cost: lost production 43%, parts 27%,
-  scheduled replacement 23% and repairs 7%.
-- The block table shows the trap. The pumps make up 44% of the cost each but
-  only 2% of the downtime. The heat exchanger is 82% of the downtime but only
-  9% of the cost. The block that stops the plant isn't the one that costs
+  scheduled replacement 23% and repairs 7.4%.
+- The block table shows the trap. The pumps make up 44% of the blocks' cost each
+  but only 2% of the downtime. The heat exchanger is 82% of the downtime but only
+  8.7% of the blocks' cost. The block that stops the plant isn't the one that costs
   the money.
 
 **Planned vs unplanned** above it splits the unavailability and the running
-cost. Here 98.9% of the downtime comes from failures. Of the 7.99 an hour,
+cost. Here 99% of the downtime comes from failures. Of the 7.99 an hour,
 1.89 is planned (the pumps' replacements and the lost production while they
 happen) and 6.10 is unplanned (repairs, parts and the lost production from
 failures). The system's downtime counts as unplanned when it would still be
@@ -137,7 +138,7 @@ gives that one; the split is exact where its tag says so.
 **What the plan buys** compares the diagram with the same one run to
 failure. The pumps' replacements avoid about **4.7 failures a year**. System
 failures drop from 0.73 to 0.69 a year, and the running cost from 8.22 to
-7.99 an hour. These are exact long-run figures. Where a diagram has none
+7.99 an hour. These are long-run figures, calculated rather than simulated. Where a diagram has none
 (limited crews with planned work, imperfect repair), it says so instead.
 
 **Downtime risk** comes with every simulation. It reads each simulated
@@ -246,7 +247,7 @@ shows whose uncertain inputs widen the answer most.
 Most figures here are exact long-run values, and the page says so (exact,
 numerical or simulated). Two tools add the spread:
 
-- **Run simulation** under Details gives the range of outcomes: the chance
+- **Run simulation**, under **Details and simulation**, gives the range of outcomes: the chance
   of no outage, percentiles and a confidence band. Runs are kept under **Run
   history**. See [model system availability](/guides/repairable-availability).
 - **Compare with…**, under the answer, puts this diagram against a saved

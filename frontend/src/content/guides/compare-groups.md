@@ -57,7 +57,7 @@ comparison is there again when you come back to it. The sample *Valve seal life 
 `load` gives:
 
 > **Failed by 1,560 hours, 0.5:** 68.8% · **Failed by 1,560 hours, 0.9:** 100% ·
-> **Difference:** +31.3 points (90% CI 12.2 to 50.3) · **Log-rank p-value:** 0.02
+> **Difference:** +31.3 points (90% CI 4.96 to 50.3) · **Log-rank p-value:** 0.02
 
 ![Compare groups: the tiles, each group's reliability curve and the average-life table](/guides/img/cmp-01-groups.png)
 

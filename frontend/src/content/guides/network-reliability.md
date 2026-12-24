@@ -88,13 +88,13 @@ Then give a time under **At t**. Left blank, the time is chosen where the connec
 about 90% reliable. The time is kept with the diagram. Nothing is repaired: a block that has failed stays
 failed. With repairs the chance of staying connected would be higher.
 
-![The network's result: reliability at 10 years 93.2%, Plant to Town connected](/guides/img/network-02-result.png)
+![The network's result: reliability at 10 years 93.17%, Plant to Town connected](/guides/img/network-02-result.png)
 
 The result is a row of figures, with how it was worked out (exactly, or
 simulated) under them:
 
 - **Reliability at** the time you chose: the chance the terminals are still
-  connected then. For Plant and Town at 10 years, **93.2%**.
+  connected then. For Plant and Town at 10 years, **93.17%**.
 - **Mean time until they part**: the expected time until no working path joins
   them, here **32.2 years**.
 - **Most important block(s)**: the blocks with the highest Birnbaum importance: the largest difference in the
