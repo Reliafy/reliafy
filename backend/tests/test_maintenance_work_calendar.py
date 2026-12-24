@@ -145,6 +145,9 @@ def test_it_can_be_narrowed_to_an_asset_a_place_or_a_trade(m):
     assert names(on=p["other"]) == ["Look over", "Pressure test"]  # the item fitted there too
     assert names(trade="fitter") == ["Quarterly visit"] and names(trade="Technician") == ["Noisy fan", "Quarterly visit"]
     assert names(trade="Rigger") == []
+    # What it can be narrowed to is the same whichever is picked.
+    assert m.calendar(trade="fitter")["trades"] == whole["trades"] == ["Fitter", "Operator", "Technician"]
+    assert m.calendar(on=p["other"])["trades"] == ["Operator"]
     assert m.calendar("2027-01-01", "2027-02-28") == whole
     with pytest.raises(NotFound):
         m.calendar(on=p["grease"])

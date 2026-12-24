@@ -203,9 +203,9 @@ class CalendarOps:
     def calendar(self, start=None, end=None, on=None, trade=None, per_day=None, visits: bool = True) -> dict:
         """The days from ``start`` to ``end`` (from today, for four weeks, unless given): ``{from, to, today, until,
         days: [{on, off, shutdowns, count, entries}], late: {count, entries}, no_date: {count, entries}, visits}``.
-        ``on``: only what's at that asset or place, or inside it; ``trade``: only that trade's. ``per_day``: how many
-        a day lists (its count is all of them). ``visits`` false leaves the visits out, which is quick however
-        large the plan. ``until``: the last day visits are worked out to."""
+        ``on``: only what's at that asset or place, or inside it; ``trade``: only that trade's (``trades``: those with
+        work there). ``per_day``: how many a day lists (its count is all of them). ``visits`` false leaves the
+        visits out, which is quick however large the plan. ``until``: the last day visits are worked out to."""
         self._need_work_management()
         first = _day(start, "start") if start else self.today()
         last = _day(end, "end") if end else (date.fromisoformat(first) + timedelta(days=27)).isoformat()
@@ -240,10 +240,24 @@ class CalendarOps:
             return {"count": len(rows), "entries": [card() for _, card in rows[:most]]}
 
         days = _days(first, last)
+        trades = self._calendar_trades(wanted, year)
         off, shut = self._days_off(node, days), self._shutdown_days(wanted, days)
         return {"from": first, "to": last, "today": today, "until": year.to if year else None, "visits": year is not None,
                 "days": [{"on": d, "off": off.get(d), "shutdowns": shut.get(d, []), **listed(d)} for d in days],
-                "late": listed(PASSED), "no_date": listed(None)}
+                "late": listed(PASSED), "no_date": listed(None), "trades": trades}
+
+    def _calendar_trades(self, wanted: Wanted, year: kept_year.Kept | None) -> list[str]:
+        """The trades of the work at the place looked at, whichever is picked: what it can be narrowed to."""
+        here = Wanted(wanted.subjects, wanted.places)
+        rows = [t for t in (year.tasks if year else {}).values() if t["days"] and self._is_wanted_subject(here, t["position"]["id"])]
+        for w, _, tasks in self._calendar_jobs(here):
+            rows += [{"trade": w.get("trade") or "", "labour": []}, *tasks]
+        spelt: dict[str, Counter[str]] = {}
+        for t in rows:
+            for name in (t["trade"], *(line for line, _ in t["labour"])):
+                if name:
+                    spelt.setdefault(trade_key(name), Counter())[name] += 1
+        return sorted((_most_used(c) for c in spelt.values()), key=str.lower)
 
     def _days_off(self, node: dict | None, days: list[str]) -> dict[str, dict]:
         """Which of these days aren't worked, {day: {name}} (a holiday's name, or ""), by the working days of the
@@ -356,7 +370,7 @@ class CalendarOps:
                 add(row, "visits", v.tasks)
         has = {k: n for k, n in self._trade_hours().items() if not wanted.trade or k == wanted.trade}
         # A trade reads as its hours have it, else as it's written most.
-        names = {k: min(c, key=lambda n: (-c[n], n)) for k, c in spelt.items()} | {k: n["trade"] for k, n in has.items()}
+        names = {k: _most_used(c) for k, c in spelt.items()} | {k: n["trade"] for k, n in has.items()}
 
         def named(row: dict) -> dict:
             return row | {"hours": {names[k]: round(v, 2) for k, v in row["hours"].items()}}
@@ -383,6 +397,11 @@ class CalendarOps:
         expected = [d for d in days if WEEKDAYS[d.weekday()] in usual]
         worked = [d for d in expected if calendar is None or self._shifted(calendar, d.isoformat(), "after") == d.isoformat()]
         return len(worked), len(expected) - len(worked), len(usual) or 7
+
+
+def _most_used(spelt: Counter[str]) -> str:
+    """The way a trade is written most (the first of them, A to Z, when it's a tie)."""
+    return min(spelt, key=lambda n: (-spelt[n], n))
 
 
 def _before(day: str) -> str:
