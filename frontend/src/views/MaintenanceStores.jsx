@@ -8,6 +8,7 @@ import { ViewOnlyNote, useViewOnly } from "../components/MaintenanceDoor.jsx";
 import { fmtDate } from "../components/MaintenanceParts.jsx";
 import { NewPartModal } from "../components/PartForms.jsx";
 import { ListFilter, SectionHeader, SectionToolbar, countText } from "../components/SectionPage.jsx";
+import { Free } from "../components/PartStock.jsx";
 import SheetImportPane from "../components/SheetImportPane.jsx";
 import StoreDialogs, { cancelOrder, orderActions, stockActions } from "../components/StoreDialogs.jsx";
 import Callout from "../components/ui/Callout.jsx";
@@ -146,7 +147,7 @@ function StockTab({ data, store, onStore, viewOnly, open }) {
               <td>{r.location ? r.location.name : <NoStore needed={r.needed} />}{r.shelf && <span className="text-muted sm"> · {r.shelf}</span>}</td>
               <td className={r.location ? "num" : "num store-zero"} data-label="On hand">{r.location ? amount(r.on_hand, r.part) : "—"}</td>
               {workOrders && <><td className={r.needed ? "num" : "num store-zero"} data-label="Needed">{amount(r.needed, r.part)}</td>
-                <td className={isShort(r) ? "num maint-overdue" : r.needed && r.location ? "num" : "num store-zero"} data-label="Free">{amount(r.free, r.part)}</td></>}
+                <td className={isShort(r) ? "num maint-overdue" : r.needed && r.location ? "num" : "num store-zero"} data-label="Free"><Free r={r} /></td></>}
               <td className={r.on_order ? "num" : "num store-zero"} data-label="On order">{amount(r.on_order, r.part)}{r.on_order > 0 && <span className={r.late ? "cell-range maint-overdue sm" : "cell-range text-muted sm"}>{comingText(r)}</span>}</td>
               <td className="num lib-opt">{amount(r.reorder_point, r.part)}</td><td className="num lib-opt">{amount(r.keep_up_to, r.part)}</td>
               <td className="num lib-opt">{r.location ? stockMoney(r.value) : "—"}</td>

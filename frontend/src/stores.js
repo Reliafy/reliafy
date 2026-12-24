@@ -1,6 +1,7 @@
 // Maintenance › Stores (views/MaintenanceStores.jsx), a part's stock on its page (components/PartStock.jsx)
 // and a job's parts (components/JobParts.jsx): the words and figures. Pure: no React, so the tests can
 // hold it. What's needed, free, short and to buy is worked out by the server (maintenance/part_needs.py).
+import { partUnit } from "./partUnits.js";
 import { formatDate } from "./dates.js";
 import { formatCount, formatDecimals } from "./format.js";
 import { STORES_PATH, daysBetween } from "./maintenanceOrders.js";
@@ -45,13 +46,16 @@ export const aheadParams = (h) => Object.fromEntries(AHEAD_UNITS.map((u) => [u, 
 
 export const plural = (n, one, many = `${one}s`) => `${formatCount(n)} ${n === 1 ? one : many}`;
 const EACH = ["", "each", "ea", "pcs", "pc", "off"];
-// "4", or "2.5 L" for a part that isn't counted one by one.
+// "4", or "2.5 L", "24 bottles" for a part that isn't counted one by one.
 export function amount(v, part = null) {
   if (v == null) return "—";
   const unit = String(part?.unit || "").trim();
   const n = formatDecimals(v, { max: 3 });
-  return EACH.includes(unit.toLowerCase()) ? n : `${n} ${unit}`;
+  return EACH.includes(unit.toLowerCase()) ? n : `${n} ${partUnit(v, unit)}`;
 }
+// What's free of a row, in words: never fewer than none ("-1 free"), with what the jobs need beyond it said beside it.
+export const freeText = (r, part = r.part) => ({
+  free: amount(r.free == null ? null : Math.max(0, r.free), part), more: r.free < 0 ? `${amount(-r.free, part)} more needed` : "" });
 // Money that was typed in, added up: whole units past 100, in full.
 export const stockMoney = (v) => exactCost(Math.abs(v) >= 100 ? Math.round(v) : v);
 export const partTitle = (part) => `${part.part_number} ${part.name}`.trim();

@@ -6,7 +6,7 @@ const ALL = [
   { type: "work_order.opened", label: "Work order opened" },
   { type: "work_order.closed", label: "Work order closed" },
   { type: "alarm.raised", label: "Alarm raised" },
-  { type: "proposal.made", label: "Proposal made" },
+  { type: "proposal.made", label: "Change to a task proposed" },
 ];
 const NOW = Date.parse("2026-03-14T10:00:00Z");
 
@@ -36,7 +36,7 @@ test("events are named when there are one or two, and counted after", () => {
 
 test("a delivery is named by its event and record, never more", () => {
   assert.equal(deliveryName({ type: "work_order.opened", record: "#1042" }, ALL), "Work order opened #1042");
-  assert.equal(deliveryName({ type: "proposal.made", record: "" }, ALL), "Proposal made");
+  assert.equal(deliveryName({ type: "proposal.made", record: "" }, ALL), "Change to a task proposed");
   assert.equal(deliveryName({ type: "test", test: true }, ALL), "Test");
   assert.equal(deliveryState({ status: "failed" }).label, "Not delivered");
   assert.equal(deliveryState({ status: "skipped" }).label, "Passed over");

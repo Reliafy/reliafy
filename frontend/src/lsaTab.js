@@ -6,6 +6,7 @@
 // tasks done on one visit (each visit raises one work order). The logic here;
 // the page is components/LsaPanel.jsx, a task's LSA components/LsaTask.jsx (the Products LSA tab) and components/TaskNeeds.jsx (the Explorer task panel's What it needs section).
 
+import { partUnit } from "./partUnits.js";
 import { sheetCsv } from "./csv.js";
 import { exactCost, formatCost } from "./money.js";
 import { OUTCOME_LABEL, triggerText } from "./rcmWorksheet.js";
@@ -325,7 +326,7 @@ export function lineText(kind, x) {
   if (kind === "labour") return `${x.people || 1} × ${x.trade || "anyone"} for ${num(x.hours)} h`;
   if (kind === "tools") return `${x.qty ? `${num(x.qty)} × ` : ""}${x.name}${x.point ? ` (reads ${x.point.name})` : ""}`;
   if (kind === "spares") return `${num(x.qty)} × ${partLabel(x)}`;
-  if (kind === "consumables") return `${num(x.qty)}${x.unit ? ` ${x.unit}` : ""} ${x.name}`;
+  if (kind === "consumables") return `${num(x.qty)}${x.unit ? ` ${partUnit(x.qty, x.unit)}` : ""} ${x.name}`;
   return "";
 }
 
