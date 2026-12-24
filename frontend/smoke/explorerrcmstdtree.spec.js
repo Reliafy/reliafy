@@ -501,9 +501,12 @@ test("screenshots: a product's RCM, and a function with three standards (SMOKE_S
   // smoke/seed.js added the smoke test pump skid.
   const { products } = await (await request.get(`${M}/products`)).json();
   const sampleId = products.find((x) => x.name === "Smoke test pump skid").id;
+  // The tree opens down to the row picked: Motor 1, whose RCM the skid was given.
+  const inside = async (id, name) => (await (await request.get(`${M}/positions/${id}`)).json()).children.find((c) => c.name === name).id;
+  const motor = await inside(await inside(sampleId, "Drive"), "Motor 1");
   for (const [w, h] of [[1280, 800], [400, 860]]) {
     await page.setViewportSize({ width: w, height: h });
-    await open(page, `/products/${sampleId}?view=rcm&sel=${sampleId}`);
+    await open(page, `/products/${sampleId}?view=rcm&sel=${motor}`);
     await expect(trow(page, "^Function: Drive the pump at 1,480 rpm").first()).toBeVisible();
     await page.waitForTimeout(300);
     await page.screenshot({ path: `${SHOTS}/rcm-standards-tree-product-${w}.png` });
