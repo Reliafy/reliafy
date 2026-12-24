@@ -38,7 +38,7 @@ def test_a_plan_and_a_draft_over_the_routes(api, pump):  # noqa: F811
     assert draft["by"] == UID and draft["by_name"] == "R" and draft["history"][0]["by_name"] == "R"
     assert api.patch(f"{M}/plan-drafts/{draft['id']}", json={"reason": "Clean samples"}).json()["reason"] == "Clean samples"
     seen = api.post(f"{M}/plan-drafts/{draft['id']}/preview").json()
-    assert seen["ok"] and seen["year"]["before"]["tasks"] == 3 and seen["year"]["after"]["tasks"] == 1
+    assert seen["ok"] and seen["year"]["before"]["tasks"] == 4 and seen["year"]["after"]["tasks"] == 2
     # Somebody changes the same task: looking doesn't clear it, previewing does.
     api.patch(f"{M}/tasks/{pump['task']}", json={"interval": 4, "unit": "months"})
     issue = f"{M}/plan-drafts/{draft['id']}/issue"

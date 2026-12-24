@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { comparePlan } from "../api.js";
 import { approvalPath } from "../approvals.js";
-import { PACKAGE_STATES, approvedBy, compareRows, hasHiddenWording, planDraftPath, planHours, planMoney, wordsNotKept } from "../maintenancePlans.js";
+import { PACKAGE_STATES, approvedBy, compareRows, hasHiddenWording, planDraftPath, planHours, planMoney, plural, wordsNotKept } from "../maintenancePlans.js";
 import LoadFailed from "./LoadFailed.jsx";
 import { Field, TASK_SOURCES, fmtDate } from "./MaintenanceParts.jsx";
 import Panel from "./Panel.jsx";
@@ -30,19 +30,21 @@ export default function PlanVersions({ page, onMark, onSetUp }) {
   }
   return (
     <div className="stack gap-4">
-      <div className="maint-scroll"><table className="table">
+      <div className="lib list-rows maint-scroll plan-versions"><table className="table">
         <thead><tr>
           <th>Version</th><th>Why</th><th>From</th><th>By</th><th>Approved by</th><th className="num">Visits<span className="th-unit">a year</span></th>
           <th className="num">Hours<span className="th-unit">a year</span></th><th className="num">Cost<span className="th-unit">a year</span></th>
         </tr></thead>
         <tbody>{versions.map((v) => (
           <tr key={v.version}>
-            <td className="maint-nowrap">Version {v.version}<div className="text-muted sm">{fmtDate(v.on)}</div></td>
-            <td className="plan-why">{v.reason || v.note || "—"}{v.reason && v.note && <div className="text-muted sm">{v.note}</div>}</td>
+            <td className="maint-nowrap"><span className="lib-name">Version {v.version}</span><div className="text-muted sm">{fmtDate(v.on)}</div></td>
+            <td className={v.reason || v.note ? "plan-why" : "plan-why is-none"}>{v.reason || v.note || "—"}{v.reason && v.note && <>{" "}<div className="text-muted sm">{v.note}</div></>}</td>
             <td className="plan-name">{v.draft ? <Link className="link quiet" to={planDraftPath(v.draft.id)}>Draft {v.draft.number}: {v.draft.title}</Link> : "Marked by hand"}</td>
-            <td className="maint-nowrap">{v.by_name || "—"}</td>
-            <td className="plan-name"><ApprovedBy version={v} /></td>
-            <td className="num">{v.year?.visits ?? "—"}</td><td className="num">{planHours(v.year?.labour_hours)}</td><td className="num">{planMoney(v.year?.cost)}</td>
+            <td className={v.by_name ? "maint-nowrap" : "is-none"} data-label="By">{v.by_name || "—"}</td>
+            <td className={v.approval || v.draft ? "plan-name" : "plan-name is-none"} data-label="Approved by"><ApprovedBy version={v} /></td>
+            <td className="num" data-label="Visits a year">{v.year?.visits ?? "—"}</td>
+            <YearCell label="Hours a year" value={planHours(v.year?.labour_hours)} missing={v.year?.no_hours} />
+            <YearCell label="Cost a year" value={planMoney(v.year?.cost)} missing={v.year?.no_cost} />
           </tr>
         ))}</tbody>
       </table></div>
@@ -52,6 +54,11 @@ export default function PlanVersions({ page, onMark, onSetUp }) {
   );
 }
 
+// A year's hours or cost, with the tasks it leaves out under it: without them it isn't the whole plan's.
+const YearCell = ({ label, value, missing }) => (
+  <td className="num" data-label={label}>{value}{missing > 0 && <span className="cell-range text-muted sm">without {plural(missing, "task")}</span>}</td>
+);
+
 // Who said yes to it, with what they said, and the way to the request.
 function ApprovedBy({ version }) {
   const { people, note } = approvedBy(version);
@@ -60,7 +67,7 @@ function ApprovedBy({ version }) {
     <>
       {people.map((x, i) => (
         <div key={i}>{to ? <Link className="link quiet" to={to}>{x.who}</Link> : x.who}<span className="text-muted sm"> {x.on}</span>
-          {x.said && <div className="text-muted sm">{x.said}</div>}</div>
+          {x.said && <>{" "}<div className="text-muted sm">{x.said}</div></>}{" "}</div>
       ))}
       {note && (to ? <Link className="link quiet" to={to}>{note}</Link> : <span className="text-muted">{note}</span>)}
     </>
