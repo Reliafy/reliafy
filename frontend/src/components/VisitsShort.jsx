@@ -33,6 +33,7 @@ export function PackageShort({ packageId, version = 0 }) {
     <Callout tone="warning" role={null} title={visits.length === 1 ? "A visit will be short of parts" : `${formatCount(visits.length)} visits in the next year will be short of parts`}>
       <ul className="maint-list">
         {visits.slice(0, SHOWN).map((v) => <li key={`${v.on}:${v.job?.id || ""}`}>{v.on ? formatDate(v.on) : "No date"}: {visitShortWhere(v, data.stores)}</li>)}
+        {visits.length > SHOWN && <li>and {formatCount(visits.length - SHOWN)} more</li>}
       </ul>
       <p className="m-0"><Link className="link" to={storesPath("short", { days: 365 })}>See what runs out</Link></p>
     </Callout>
