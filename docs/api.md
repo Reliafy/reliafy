@@ -1274,7 +1274,8 @@ The app's own routes, for a team's workspace (`X-Workspace-Id`):
   `DELETE .../groups/{id}`; `POST /api/maintenance/approvals/rules {rule}`, `PUT .../rules/{id}`,
   `DELETE .../rules/{id}`. A rule is `{name, what: [kind], when: {at: [id], by_law, safety,
   cost_from, deferred_days_from, job_types}, steps: [{group_id} or {people: [uid]}, with need: "any",
-  "all" or a number], own, remind_days, then_ask, after}`; everything in `when` must be true. One that
+  "all" or a number], own, remind_days, then_ask, after}`; everything in `when` must be true. A field it doesn't
+  know, or one in the wrong place (`cost_from` outside `when`), is refused with where it goes: nothing is saved without it. One that
   could never be met is refused, with why.
 - `POST /api/maintenance/approvals/try {kind, context, rule?, author?}`: the rules a made-up change would
   meet and who would be asked, with a rule that isn't saved yet if you give one. `no_cost` lists the rules with

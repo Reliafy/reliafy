@@ -40,6 +40,35 @@ _CONDITION_WORDS = {_kinds.COST: "a cost", _kinds.DEFERRED: "a number of days de
 
 # ---- one rule, checked ---------------------------------------------------------------------
 
+#: What a rule says, what one of its steps does, and what goes with a rule when it's saved or tried.
+_RULE = ("name", "what", "when", "steps", "own", "remind_days", "then_ask", "after")
+_STEP = ("group_id", "people", "need")
+_WITH_IT = ("rule_id", "rev")
+
+
+def only(given, takes: tuple[str, ...], where: str) -> None:
+    """Refuse a field that isn't one of ``takes``, saying where it goes: left out without a word, the rule would
+    be saved without a condition somebody meant it to have. ``where``: what was given, as the start of a sentence."""
+    said, unknown = [], []
+    for key in given if isinstance(given, dict) else ():
+        if key in takes:
+            continue
+        if key in _WHEN:
+            said.append(f"“{key}” is a condition: it goes in the rule's when.")
+        elif key in _RULE:
+            said.append(f"“{key}” goes on the rule itself.")
+        elif key in _STEP:
+            said.append(f"“{key}” goes in one of the rule's steps.")
+        elif key in _WITH_IT and "rule" not in takes:
+            said.append(f"“{key}” goes beside the rule, not in it.")
+        else:
+            unknown.append(f"“{str(key)[:60]}”")
+    if unknown:
+        said.append(f"{where} has no {joined(unknown, 'or')}. It takes: {', '.join(takes)}.")
+    if said:
+        raise Invalid(" ".join(said))
+
+
 def _whole(value, what: str, low: int, high: int) -> int:
     if isinstance(value, bool) or not isinstance(value, (int, float)) or value != int(value) \
             or not low <= value <= high:
@@ -63,10 +92,11 @@ def _names(value, what: str) -> list[str]:
     return list(dict.fromkeys(str(v) for v in value if v))
 
 
-def _who(value, where: str) -> dict:
+def _who(value, where: str, takes: tuple[str, ...] = ("group_id", "people")) -> dict:
     """A group or named people, as sent: ``{group_id}`` or ``{people: [uid]}``."""
     if not isinstance(value, dict):
         raise Invalid(f"Say who {where} asks: a group, or people by name.")
+    only(value, takes, where[:1].upper() + where[1:])
     group, people = value.get("group_id"), _names(value.get("people"), "The people asked")
     if bool(group) == bool(people):
         raise Invalid(f"Say who {where} asks: a group, or people by name, not both." if group else
@@ -93,6 +123,7 @@ def checked(rule: dict) -> dict:
     can meet it is :func:`problems`."""
     if not isinstance(rule, dict):
         raise Invalid("A rule says what waits, when, and who is asked.")
+    only(rule, _RULE, "A rule")
     what = _names(rule.get("what"), "What the rule covers")
     unknown = [w for w in what if w not in _kinds.KINDS]
     if unknown:
@@ -107,7 +138,7 @@ def checked(rule: dict) -> dict:
         raise Invalid(f"A rule has at most {MAX_STEPS} steps.")
     out, seen = [], set()
     for i, step in enumerate(steps, start=1):
-        who = _who(step, f"step {i}")
+        who = _who(step, f"step {i}", _STEP)
         key = key_of(who)
         if key in seen:
             raise Invalid(f"Step {i} asks the same people as an earlier step. Each is asked once.")
@@ -124,8 +155,9 @@ def checked(rule: dict) -> dict:
 
 
 def _checked_when(when: dict, what: list[str]) -> dict:
-    if not isinstance(when, dict) or set(when) - set(_WHEN):
+    if not isinstance(when, dict):
         raise Invalid(f"A rule's conditions are: {', '.join(_WHEN)}.")
+    only(when, _WHEN, "A rule's when")
     out: dict = {}
     at = _names(when.get(_kinds.AT), "Where the rule applies")
     if len(at) > MAX_PLACES:

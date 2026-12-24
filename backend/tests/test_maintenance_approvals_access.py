@@ -271,3 +271,20 @@ def test_with_local_accounts_a_read_only_person_named_in_a_rule_answers(monkeypa
     assert seen["problems"][0]["stuck"] == ["Nobody in Cy can answer."]
     settings = ada.get(f"{BASE}/settings", headers=headers(ada)).json()
     assert next(p for p in settings["people"] if p["name"] == "Cy")["why_not"] == "Their account is disabled."
+
+
+def test_a_condition_beside_the_rule_is_refused_and_nothing_is_saved(web):
+    rule = {"what": ["close_job"], "steps": [{"people": ["eli", "fay"]}]}
+    for method, path, body, why in (
+            ("POST", "rules", {"rule": rule, "cost_from": 500}, "“cost_from” is a condition: it goes in the rule's when"),
+            ("POST", "rules", {"rule": rule, "when": {"cost_from": 500}}, "“when” goes on the rule itself"),
+            ("POST", "rules", {"rule": {**rule, "cost_from": 500}}, "“cost_from” is a condition: it goes in the rule's when"),
+            ("POST", "rules", {"rule": rule, "colour": "red"}, "The request has no “colour”. It takes: rule, rev"),
+            ("POST", "try", {"kind": "close_job", "rule": {**rule, "cost_from": 500}}, "it goes in the rule's when")):
+        r = web.call(method, f"/api/maintenance/approvals/{path}", "dana", body)
+        assert r.status_code == 422 and why in r.json()["detail"], r.text
+    assert web.m().approval_settings()["rules"] == []
+    saved = web.call("POST", "/api/maintenance/approvals/rules", "dana", {"rule": {**rule, "when": {"cost_from": 500}}})
+    assert saved.json()["rules"][0]["when"] == {"cost_from": 500}
+    r = web.call("PUT", f"/api/maintenance/approvals/rules/{saved.json()['id']}", "dana", {"rule": rule, "when": {}})
+    assert r.status_code == 422 and web.m().approval_settings()["rules"][0]["when"] == {"cost_from": 500}
