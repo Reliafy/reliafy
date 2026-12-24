@@ -328,7 +328,7 @@ def test_raised_by_hand_for_its_date_or_an_earlier_one_is_free(m, due):
 
 def test_raised_by_hand_for_a_later_date_its_visit_is_put_off(m, clock):
     task = _check(m)
-    with pytest.raises(Invalid, match="due on 23 Jan 2027. A later date puts that visit off"):
+    with pytest.raises(Invalid, match="due on 23 Jan 2027. A later date defers that visit"):
         m.raise_by_hand(None, None, "preventive", task, "2027-02-01")
     assert m.work_orders() == []
     wo = m.raise_by_hand(None, None, "preventive", task, "2027-02-01", reason="Waiting for the crane")

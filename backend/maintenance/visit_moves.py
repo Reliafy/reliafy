@@ -738,7 +738,7 @@ class VisitMoveOps:
             raise Invalid(f"{task['name']} is raised by its trigger, not on dates: there's no visit to move.")
         entry, limit = self._package_index().get(task["id"]), self.own_job_limit(task)
         if entry and not limit:
-            raise Invalid(f"{task['name']} is done on the visits of {entry['root']['name']}: put off or skip that "
+            raise Invalid(f"{task['name']} is done on the visits of {entry['root']['name']}: defer or skip that "
                           "package's visit, or take the task out of the package.",
                           agent=f"id = {entry['root']['id']}")
         subject = _subject(self.s, self.org, task)
@@ -941,7 +941,7 @@ class VisitMoveOps:
         it has to be; ``answer(that id)``: what to give back."""
         reason = _text(reason, "reason", required=True)
         day, reading = self._new_date(visit, to, to_reading)
-        self._law_check(visit, legal_ok, "put off")
+        self._law_check(visit, legal_ok, "deferred")
 
         def write(approval: str | None) -> dict:
             job_id = job()
@@ -971,8 +971,8 @@ class VisitMoveOps:
             self.not_asked_for()  # approved to be put off, but its job has been raised or the visit held since
             return self.open_work_order(*given, due, *rest)
         if not str(reason or "").strip():
-            raise Invalid(f"{visit['name']} is due on {_long(visit['due'])}. A later date puts that visit off, which keeps "
-                          "its original date: say why it's later, or use its date.", agent="reason: why it's put off.")
+            raise Invalid(f"{visit['name']} is due on {_long(visit['due'])}. A later date defers that visit, which keeps "
+                          "its original date: say why it's later, or use its date.", agent="reason: why it's deferred.")
         self.try_before_asking("defer_visit", lambda m: m.open_work_order(*given, visit["due"], *rest))
         kept = {"position_id": position_id, "type": type, "task_id": task_id, "due": due, "notes": notes,
                 "trade": trade, "item_id": item_id, "location_id": location_id, "include_positions": include_positions}
@@ -992,7 +992,7 @@ class VisitMoveOps:
             own = self._task_view(task)["next_due"] if entry["active"] else None
             if own and day > own:
                 raise Invalid(f"{task['name']} is done on the visits of {entry['root']['name']}, next on {_long(own)}: pick "
-                              "that date or an earlier one, or put off that package's visit.",
+                              "that date or an earlier one, or defer that package's visit.",
                               agent=f"visits.defer {{target_id: '{entry['root']['id']}', to, reason}}")
             return None
         if self._open_wo_for(self.s.inn(self.org, task["id"], "FOR")):
@@ -1113,7 +1113,7 @@ class VisitMoveOps:
         node, wo = visit["node"], visit["work_order"]
         last = (visit["deferrals"] or [None])[-1] or visit["skip"]
         if last is None:
-            raise Invalid(f"{visit['name']}'s next visit hasn't been put off or skipped.")
+            raise Invalid(f"{visit['name']}'s next visit hasn't been deferred or skipped.")
         if last["what"] == "skipped" and wo:
             raise Invalid(f"Job #{wo['number']} has been raised for the visit after it: close or cancel that first.")
         self._emit("visit.put_back", {

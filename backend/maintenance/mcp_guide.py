@@ -623,8 +623,8 @@ the life data stays right. The result's packages, lines_added and packages_skipp
 work_orders.generate with package_id raises that package's next visit now and nothing else. A task overdue when it went \
 into a package stays overdue from its own due date until it's done (overdue_before_package).
 - Moving a visit: maintenance get.visit (id: a task, a package or an open work order) says when it's due, its \
-original date, every time it was put off, and what a skip would do. visits.defer (target_id, reason, to: a later \
-date, or to_reading for a task by use) puts it off: lists and lateness go by the new date, and the record keeps the \
+original date, every time it was deferred, and what a skip would do. visits.defer (target_id, reason, to: a later \
+date, or to_reading for a task by use) defers it: lists and lateness go by the new date, and the record keeps the \
 original one with every deferral, who and why. On a fixed pattern it stays before the next one. visits.skip \
 (target_id, reason) doesn't hold it: the next is the next in its pattern, and an open job for it is cancelled; one \
 that's been started is closed instead. A package's visits that have passed since (get.visit's passed) stay due unless \

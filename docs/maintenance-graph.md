@@ -1276,7 +1276,7 @@ When things are due, worked out on read (nothing about visits is projected):
   the last dealt with, not the first from today on (`visits_owed.py`). Dealt
   with: skipped, raised on a work order that's closed (with the visits that
   passed while it was open), or every task due on it done since. A cancelled work
-  order deals with nothing. One put off, or moved to the working day after, is
+  order deals with nothing. One deferred, or moved to the working day after, is
   owed from the day it's held. So a visit nobody raised
   (the daily run was down, a reading typed in days late) stays owed, late by
   the package's window, and is raised as one work order that also covers any

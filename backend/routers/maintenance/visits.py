@@ -1,4 +1,4 @@
-"""Maintenance routes: putting a visit off, skipping it, its notice and working days, what comes back
+"""Maintenance routes: deferring a visit, skipping it, its notice and working days, what comes back
 into service, and spreading first dates (backend/maintenance/visit_moves.py, working_days.py,
 service_return.py, first_dates.py)."""
 
@@ -42,7 +42,7 @@ class _Names:
 @router.get("/visits/{target_id}")
 def get_visit(target_id: str, m: Maintenance = Depends(maintenance), who: _Names = Depends()) -> JSONResponse:
     """The next visit of a task, a work package or an open job (its id): the date it's due, its original
-    date, every time it was put off, what a skip would do, what the law requires on it, and its
+    date, every time it was deferred, what a skip would do, what the law requires on it, and its
     settings. can false (with why) when there's nothing to move."""
     return who.run(m.visit, target_id)
 

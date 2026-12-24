@@ -177,7 +177,7 @@ GET_KINDS: Table = {
     "approval": ("id", "", """id = a request for approval (list.approvals): what it asks, its steps, who has
         answered and who hasn't, and whether the change was made."""),
     "visit": ("id", "", """id = a task, a work package or an open work order. Its next visit: due, its original
-        date, every time it was put off, the next after a skip, what a law requires on it, notice and non-working
+        date, every time it was deferred, the next after a skip, what a law requires on it, notice and non-working
         days. can false, with why, when there's nothing to move."""),
     "visit_history": ("id", "", """id = a task or a work package. Its visits, newest first: done, skipped or
         open, each with its original date, deferrals and whether it was done inside its original window."""),

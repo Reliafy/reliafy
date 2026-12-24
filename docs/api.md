@@ -1201,7 +1201,7 @@ true, totals without it, and `private_rates` in the totals: how many lines they 
 everything, webhooks and the event log never have it.
 
 The next visit of a task, a work package or an open job (`{target_id}` is any of
-the three ids) can be put off or skipped:
+the three ids) can be deferred or skipped:
 
 | Route (`/api/maintenance`) | MCP and CLI | Does |
 |---|---|---|

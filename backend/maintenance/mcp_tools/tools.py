@@ -80,7 +80,7 @@ AREA_FUNCTIONS = (
     _area("maintenance_products", _WRITE, "Products: design trees, and items built from them", maintenance_products,
           PRODUCTS),
     _area("maintenance_packages", _WRITE, "Work packages: tasks done on one visit", maintenance_packages, PACKAGES),
-    _area("maintenance_visits", _WRITE, "Put visits off, skip them, notice and working days", maintenance_visits,
+    _area("maintenance_visits", _WRITE, "Defer or skip visits, notice and working days", maintenance_visits,
           VISITS),
     _area("maintenance_stops", _WRITE, "When an asset was stopped", maintenance_stops, STOPS),
     _area("maintenance_measurements", _WRITE, "Measurement points and readings", maintenance_measurements,
