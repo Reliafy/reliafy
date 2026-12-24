@@ -40,6 +40,7 @@ from backend.maintenance.service import Invalid, Maintenance
 from backend.maintenance.stock_places import StoreFinder
 from backend.services import running_clock, spares
 from backend.services import spares_year as engine
+from backend.services.excel import download_cell
 
 MAX_POSITIONS = 2000
 MAX_MONTHS = 60
@@ -694,11 +695,12 @@ def csv_text(out: dict) -> str:
     for r in out["parts"]:
         nxt = r["order_by"][0] if r["order_by"] else {}
         d = r["demand"]
-        w.writerow([r["part"]["part_number"], r["part"]["name"], int(bool(r["critical"])), _r(d["mean"]),
-                    _r(d["low"]), _r(d["high"]), _r(d["failures"]), _r(d["planned"]), r["service_level"],
-                    _r(r["lead_time_days"]), _r(r["hold"]), "" if r["reorder_at"] is None else _r(r["reorder_at"]),
-                    _r(r["usable_now"]), r["counted_on"] or "", _r(r["order_now"]), _r(nxt.get("qty", "")),
-                    nxt.get("by", ""), _r(r["buy_for_year"]), _r(r["buy_high_case"])])
+        cells = [r["part"]["part_number"], r["part"]["name"], int(bool(r["critical"])), _r(d["mean"]),
+                 _r(d["low"]), _r(d["high"]), _r(d["failures"]), _r(d["planned"]), r["service_level"],
+                 _r(r["lead_time_days"]), _r(r["hold"]), "" if r["reorder_at"] is None else _r(r["reorder_at"]),
+                 _r(r["usable_now"]), r["counted_on"] or "", _r(r["order_now"]), _r(nxt.get("qty", "")),
+                 nxt.get("by", ""), _r(r["buy_for_year"]), _r(r["buy_high_case"])]
+        w.writerow([download_cell(v) for v in cells])
     return buf.getvalue()
 
 
