@@ -58,7 +58,8 @@ HOW = {
                  "assets stopped at once count for each. A stop while it was out of service doesn't count."),
     "availability": ("How much of the time each asset wasn't stopped, and how often it failed: a count of what happened, not a forecast.",
                      "Availability is the share of its time in service with no stop recorded on it. Its failures are its own and "
-                     "those of everything inside it, as the failure ranking counts them. The time between them is its running time "
+                     "those of everything inside it, as the failure ranking counts them: a repair counts once its failure mode is "
+                     "named. The time between them is its running time "
                      "(by its operating plan or its hours counter, else all the time, less what it was stopped) over how many there "
                      "were. The time stopped is for each stop that wasn't planned. A mean is given from 3."),
     "cost": ("Work orders finished in the period, each at the total on its own page.",

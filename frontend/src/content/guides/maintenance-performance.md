@@ -105,8 +105,8 @@ happened in the period. It isn't a forecast of what will.
   asset was first fitted, and leaves out time it was out of service. With no stop
   recorded there's no availability to give.
 - **Failures** are its own and those of everything inside it, counted as the failure
-  ranking does: failure reports, items taken off or found failed, and repairs. One
-  failure recorded two ways counts once.
+  ranking does: failure reports, items taken off or found failed, and repairs where
+  somebody named what failed. One failure recorded two ways counts once.
 - **Mean time between failures** is its running time over its failures. The running
   time is its operating plan's or its hours counter's, if it has one. If not, it's all
   the time it wasn't stopped.
