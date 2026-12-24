@@ -143,7 +143,7 @@ test("a changed decision names the evidence it no longer rests on; a calculation
   await panel.getByRole("radio", { name: /^Task\(s\) worth doing/ }).click();
   await panel.getByRole("radio", { name: "On condition" }).click();
   await panel.getByRole("textbox", { name: "Task", exact: true }).fill(`Leak check ${tag}`);
-  await panel.getByRole("spinbutton", { name: /How often|Every|Interval/ }).first().fill("2");
+  await panel.getByRole("spinbutton", { name: "How many", exact: true }).fill("2");
   await panel.getByRole("button", { name: "Save", exact: true }).click();
   await expect(page.getByText(`“Seal life ${tag}” is no longer its evidence: named in the notes.`).first()).toBeVisible();
   await shot(page, "evidence-gone-said-1440");
