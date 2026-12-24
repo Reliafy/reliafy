@@ -1587,9 +1587,10 @@ only the note that the plan has changed (`plan_jobs.py`).
 - **The year is kept** between reads (`kept_year.py`): once per workspace and day in
   each process, then brought up to date from the events written since. `NEAR` lists the
   types that move only what's near the asset they're on, `NO_DATE` those that move
-  nothing; **any other type works the year out afresh**, so a new event type is safe
-  without being listed. Put it in one of the two only when a test shows the kept year
-  still equals a fresh one (`test_maintenance_kept_year.py`).
+  nothing, and `AFRESH` those the whole year is worked out again for. **Every new event
+  type goes in one of them**, or `test_maintenance_kept_year.py` fails. When in doubt it's
+  `AFRESH`: slower, never wrong. Put it in one of the other two only when a test shows
+  the kept year still equals a fresh one.
 - **Moving** is `defer_visit` for a visit and `update_work_order(planned_for)` for a
   job. The calendar has no write of its own for either.
 - `trade.hours_set {id, trade, hours, on}` puts a `TradeHours` node: the hours a week

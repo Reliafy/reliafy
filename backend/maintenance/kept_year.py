@@ -8,9 +8,10 @@ keeps the last answer, and works out again only what could have changed.
 the answer was worked out say what's different. One that can't move a date (a photo, a note, a cost) changes
 nothing. One about an asset, a job, a package or a task (:data:`NEAR`) touches the asset it's on, everything
 in the same asset, and the tasks that share a package or a restart with any of those: just those are worked
-out again, by the same function. Any other event (the working days, a place, an import), or too many at once,
-and the whole year is worked out afresh. When in doubt a type is left out of both lists, which costs time and
-never a wrong date.
+out again, by the same function. Any other event (:data:`AFRESH`: the working days, a place, an import), or too
+many at once, and the whole year is worked out afresh. When in doubt a type goes there, which costs time and
+never a wrong date. Every event type is in one of the lists (``test_every_event_type_is_placed``): a new one is
+decided on when it's made.
 
 What the time series said (readings sent by a device, which aren't events) is noted while it's worked out, and
 checked on every use as read_cache.py does; when it has moved, the tasks that go by use are worked out again.
@@ -65,7 +66,48 @@ NO_DATE = frozenset(f"{area}.{name}" for area, names in {
     "work_order": "cost entry_removed labour needs_copied part_issued part_returned part_used",
     "stock": "adjusted counted reorder_set", "part_levels": "set", "consumable": "used",
     "manufacturer": "created linked merged restored retired updated", "trade": "rate_set hours_set",
-    "task": "cost_set visit_cost_set", "package": "visit_cost_set", "import_profile": "removed saved",
+    "task": "checklist_answers_set cost_set visit_cost_set", "package": "visit_cost_set", "import_profile": "removed saved",
+    # What was found and why: a reading an answer gives is an event of its own.
+    "action": "cause_set", "stop": "added changed removed",
+    "failure_report": "action_added action_updated check_planned checked_again closed_without_check confirmed given imported "
+                      "investigated linked moved no_fault_found noted noticed plan_made plan_proposed plan_withdrawn status "
+                      "to_look_at unlinked updated verified",
+    # The reasons behind a plan. A task they lead to is an event of its own.
+    "function": "added notes_set removed restored updated working_merged",
+    "functional_failure": "added linked notes_set removed restored unlinked updated",
+    "standard": "added notes_set removed restored updated", "proposal": "decided made",
+    "class": "costs_set downtime_set", "coordinates": "cleared set", "external_id": "set",
+    "position_part": "listed removed updated", "parts": "interchangeable not_interchangeable",
+}.items() for name in names.split()) | {"work_order.line_answered"}
+#: What the year is worked out afresh for: it can reach any asset, or happens too seldom to be worth telling what it
+#: reaches. A type goes in NEAR or NO_DATE only once a test shows the kept year still equals a fresh one.
+AFRESH = frozenset(f"{area}.{name}" for area, names in {
+    # Everything at once: the days a workspace works, an import, a branch deleted.
+    "workspace": "working_days_cleared working_days_set", "workspace_settings": "set", "import": "applied",
+    "tree": "deleted restored", "event": "purged",
+    # Where things are, and what they're built from.
+    "location": "carried created design_declared restored retired updated",
+    "position": "event_logged implements model_in_use_set model_linked model_rate_set model_relinked model_unlinked "
+                "never_fails_set rbd_linked restored retired sample_cleared updated",
+    "item": "part_set placed restored retired updated", "item_class": "assigned created restored retired updated",
+    "part": "component_added component_removed component_updated created restored retired superseded supersession_cleared "
+            "updated",
+    "design": "applied apply_undone cleared declared meter_added meter_removed revised template_marked",
+    "copy": "follow_reset", "placement": "ended reinstated", "class": "model_fitted updated",
+    "interface": "added removed restored updated",
+    "group": "created member_added member_removed restored retired standby_set updated",
+    # How much something is used.
+    "point": "added meter_replaced meter_replacement_corrected meter_replacement_undone moved restored retired updated",
+    "meter": "added", "derived_point": "added", "duty": "changed", "operating_plan": "ended set",
+    "condition": "applied created read removed restored retired updated", "condition_point": "added updated",
+    "signal_band": "limits", "signal_channel": "added restored retired updated", "signal_settings": "set",
+    # What a plan is made of.
+    "failure_mode": "assigned costs_set decision_notes_merged merged moved outcomes_set placed restored retired scored updated",
+    # Moved to another asset, any of these takes its tasks with it.
+    "function": "moved", "functional_failure": "moved", "standard": "moved", "rcm": "deleted restored",
+    "package": "non_working_set notice_set shutdown_set task_limit_accepted task_limit_reopened",
+    "task": "basis_set linked moved on_replace_set restoration_set shutdown_age_set support_set trigger_set unlinked",
+    "work_order": "imported moved",
 }.items() for name in names.split())
 
 

@@ -32,6 +32,18 @@ def _right(m):
     assert {k: v for k, v in kept.packages.items() if k in live} == fresh.packages
 
 
+def test_every_event_type_is_placed():
+    """Whether a kind of change can move a date is decided when it's made: in none of the lists it would be worked
+    out afresh every time, and nobody would know why the calendar is slow."""
+    lists = {name: getattr(kept_year, name) for name in ("NEAR", "NO_DATE", "AFRESH", "HOLDS")}
+    placed = set().union(*lists.values())
+    missing, gone = sorted(set(PROJECTORS) - placed), sorted(placed - set(PROJECTORS))
+    assert not missing, f"Say what each can move, in kept_year.py (NEAR, NO_DATE or AFRESH): {missing}"
+    assert not gone, f"No such event any more, take out of kept_year.py: {gone}"
+    twice = sorted(t for t in placed if sum(t in each for each in lists.values()) > 1)
+    assert not twice, f"In more than one list: {twice}"
+
+
 def _count(monkeypatch) -> list[int]:
     """How many assets, places and items each working out was asked for."""
     asked: list[int] = []
@@ -152,6 +164,20 @@ def test_a_rebuilt_graph_starts_afresh(m, monkeypatch):
     m.s.rebuild()
     kept_year.year(m)
     assert asked == [1, 1]
+
+
+def test_a_function_moved_to_another_asset_takes_its_tasks(m):
+    here, there = m.create_position("Feed pump A")["id"], m.create_position("Feed pump B")["id"]
+    function = m.add_function(here, "Pump 50 L/s")["id"]
+    failure = m.add_functional_failure(function, "No flow")["id"]
+    mode = m.add_failure_mode(here, "Bearing seizes", functional_failure_id=failure)["id"]
+    m.create_task(here, "Replace bearings", 90, unit="days", failure_mode_id=mode)
+    _right(m)
+    m.move_function(function, there)
+    assert [t["position"]["id"] for t in kept_year.year(m).tasks.values()] == [there]
+    _right(m)
+    m.move_functional_failure(failure, m.add_function(here, "Pump 20 L/s")["id"])
+    _right(m)
 
 
 def test_history_erased_leaves_the_kept_year(m):
