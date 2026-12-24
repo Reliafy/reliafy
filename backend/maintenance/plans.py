@@ -658,7 +658,7 @@ def _next_visits(year: dict) -> list[dict]:
     rows: dict[tuple, dict] = {}
     for t in [*year["tasks"].values(), *year["undated"].values()]:
         package = year["packages"].get(t.get("package_id"))
-        for on in plan_year.coming(t, package)[:NEXT_VISITS]:
+        for on in t["days"][:NEXT_VISITS]:
             if on > year["to"]:
                 break
             row = rows.setdefault((on, package["id"] if package else t["id"]), {

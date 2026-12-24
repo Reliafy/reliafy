@@ -92,6 +92,16 @@ def _outside(spans, visits, anchor: str):
     return Recurrence.from_dict(data)
 
 
+def _numbered_visits(m: Maintenance, pkg: dict, start: date, end: date) -> list[tuple[date, int]]:
+    """A package's dates in a period, each with its visit number: the same for every task in it, so read once."""
+    memo = m._memo.setdefault("numbered_visits", {})
+    key = (pkg["id"], start, end)
+    if key not in memo:
+        cad = m._cadence(pkg)
+        memo[key] = [(d, cad.number(d)) for d in cad.dates(start, end, 4000)]
+    return memo[key]
+
+
 def _package_visits(m: Maintenance, task: dict, start: date, end: date):
     """The visits of the active calendar package a task is in that it's done on (its visit rule:
     every visit, or every Nth), from ``start`` to ``end``, as a library Recurrence; None when the
@@ -105,9 +115,8 @@ def _package_visits(m: Maintenance, task: dict, start: date, end: date):
     if root.get("unit") == "hours" or (pkg["id"] == root["id"] and root.get("timing") != "fixed"):
         return None
     try:
-        cad = m._cadence(pkg)
-        days = [d for d in cad.dates(start, end + timedelta(days=366), 4000)
-                if m._own_turn(task, entry, member, cad.number(d), d.isoformat())]
+        days = [d for d, number in _numbered_visits(m, pkg, start, end + timedelta(days=366))
+                if m._own_turn(task, entry, member, number, d.isoformat())]
     except (ValueError, TypeError, KeyError, AttributeError):
         return None
     return Recurrence.on([d.isoformat() for d in days]) if days else None

@@ -162,6 +162,21 @@ def test_a_year_of_an_asset_is_its_forecast_without_failures(m):
     assert year["no_cost"] == 2 and year["no_hours"] == 1
 
 
+def test_a_year_says_the_days_each_task_is_held_and_who_does_it(m):
+    p = _plant(m)
+    m.set_working_days(["Monday", "Tuesday", "Wednesday", "Thursday", "Friday"], [], "after")
+    m.update_task(p["leaks"], trade="Operator")
+    year = plan_year.year_of(m, m.subtree_ids(p["pump"]), months=4)
+    leaks, grease = year["tasks"][p["leaks"]], year["tasks"][p["grease"]]
+    # Saturday 3 April's is held on the Monday; the forecast's own dates, and its totals, are as they were.
+    assert leaks["days"] == ["2027-02-04", "2027-03-04", "2027-04-05"]
+    assert leaks["dates"] == ["2027-02-04", "2027-03-04", "2027-04-04"] and leaks["count"] == 3
+    assert leaks["trade"] == "Operator" and leaks["labour"] == [("Fitter", 0.5)] and grease["labour"] == []
+    assert leaks["job"] is None and grease["days"] == ["2027-02-01", "2027-05-03"]  # its package's: the 1st is a Saturday
+    job = m.open_work_order(p["seal"], "Leaks", task_id=p["leaks"], due="2027-02-04")
+    assert plan_year.year_of(m, {p["seal"]}, months=4)["tasks"][p["leaks"]]["job"] == job["id"]
+
+
 def test_the_plan_page_says_why_each_task_exists_and_what_is_missing(m):
     p = _plant(m)
     leaks = m.add_failure_mode(p["seal"], "Seal leaks", consequence="environmental")["id"]
