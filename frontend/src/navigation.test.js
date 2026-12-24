@@ -53,7 +53,7 @@ const REACHED_FROM = {
 };
 
 test("every page in the app is in the menu or opened from a page that is", () => {
-  const menu = new Set(everyLink(liveEntries(PREVIEW)));
+  const menu = new Set(everyLink(liveEntries({ ...PREVIEW, my_work: true })));
   const missing = [...PAGES]
     .filter((p) => !hasParam(p) && !p.startsWith("/api-docs/"))
     .filter((p) => !menu.has(p) && !REACHED_FROM[p]);
@@ -182,6 +182,13 @@ test("work management turned off: no Orders, and Maintenance opens on Packages",
   assert.equal(buildMenu({ roles: ["technician"], has: off }).main[2].to, "/maintenance/packages");
   // Turned back on, Orders is back.
   assert.deepEqual(kids(liveEntries(ALL), "maintenance"), ["Orders", "Packages", "Plans", "RCM studies"]);
+});
+
+test("My work is in a team's menu, under Orders", () => {
+  assert.deepEqual(kids(liveEntries({ ...ALL, my_work: true }), "maintenance"), ["Orders", "My work", "Packages", "Plans", "RCM studies"]);
+  const [, mine] = find(liveEntries({ ...ALL, my_work: true }), "maintenance").children;
+  assert.equal(mine.to, "/maintenance/my-work");
+  assert.ok(PAGES.has(mine.to));
 });
 
 test("Risk shows where the workspace uses it", () => {

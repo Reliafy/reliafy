@@ -15,6 +15,7 @@ import {
 } from "../api.js";
 import TeamInvites from "../components/TeamInvites.jsx";
 import WorkOrdersSetting from "../components/WorkOrdersSetting.jsx";
+import UsualRates from "../components/UsualRates.jsx";
 import TimeZonePicker from "../components/TimeZonePicker.jsx";
 import CurrencyPicker from "../components/CurrencyPicker.jsx";
 import { WorkingDaysCard } from "../components/WorkingDays.jsx";
@@ -316,6 +317,8 @@ export default function TeamSettingsPage() {
       </Card>
 
       <WorkOrdersSetting team={team} className="mt-4" />
+
+      <UsualRates className="mt-4" />
 
       <WorkingDaysCard team={team.id} />
 

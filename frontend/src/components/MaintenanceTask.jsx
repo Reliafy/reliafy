@@ -17,6 +17,7 @@ import Select from "./Select.jsx";
 import { formatDate } from "../dates.js";
 import LoadFailed from "./LoadFailed.jsx";
 import LastWork from "./LastWork.jsx";
+import UsualWork from "./UsualWork.jsx";
 import Loading from "./ui/Loading.jsx";
 import TaskSchedule from "./TaskSchedule.jsx";
 import CountsFrom, { LaterNote } from "./CountsFrom.jsx";
@@ -559,6 +560,9 @@ export default function MaintenanceTask({ row, taskId = null, taskName = "", hea
         )}
         {/* What finishing it restarts, and Restart… by hand: each saved on its own, not with Save below. */}
         {task && !resp && <TaskRestarts task={task} disabled={send.busy} onChanged={() => freshTask()} onRestarted={() => { freshTask(); onDone(`Restarted ${task.name}.`, task.id); }} />}
+        {/* Who usually does it, and how urgent its jobs are: saved on its own too. */}
+        {task && <UsualWork targetId={task.id} stamp={task.package?.id || ""} disabled={send.busy}
+                            wrap={(body) => <Section title="Who does it" className="ruled mt-sec">{body}</Section>} />}
         {supportable && (
           <SupportFields f={f} setF={setF} task={task} problem={supportIssue}
                          modes={rcm ? (task.failure_modes || []) : modes.filter((m) => f.modes.has(m.id))} />

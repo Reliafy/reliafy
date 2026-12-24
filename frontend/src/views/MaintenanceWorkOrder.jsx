@@ -16,6 +16,8 @@ import { workspaceToday } from "../workspaceDate.js";
 import WorkOrderReadings from "../components/WorkOrderReadings.jsx";
 import PlanChangeNotes from "../components/PlanChangeNotes.jsx";
 import PackageLines from "../components/PackageLines.jsx";
+import LabourFields from "../components/LabourFields.jsx";
+import { AssignedTo, PeopleField, PriorityChip, PriorityField, usePeople } from "../components/PeopleParts.jsx";
 import { JobNeeds, JobSafety } from "../components/JobNeeds.jsx";
 import { mergeValues, progressText, readingRows, readingsToSend } from "../workOrderReadings.js";
 import { partChoices } from "../maintenanceSpares.js";
@@ -27,6 +29,7 @@ import { tooLong } from "../maintenanceText.js";
 import { PageTitle } from "../components/usePageTitle.js";
 import { ORDERS_LABEL, ORDERS_PATH } from "../navigation.js";
 import { cancelNote, isOpenOrder, workOrderPath } from "../maintenanceOrders.js";
+import { labourToSend, peopleToSend, privateRatesText, samePeople } from "../maintenancePeople.js";
 import { reportLink } from "../failureReports.js";
 import { DateInput } from "../components/ui/DateTimeInput.jsx";
 import { Cluster } from "../components/ui/Layout.jsx";
@@ -80,6 +83,7 @@ export default function MaintenanceWorkOrder() {
         crumbs={[{ label: ORDERS_LABEL, to: ORDERS_PATH },
           ...(wo.subject ? [{ label: wo.subject.name, to: subjectPath(wo.subject) }] : [])]}
         title={`#${wo.number} ${wo.title}`}
+        badges={wo.priority ? <PriorityChip priority={wo.priority} /> : null}
         meta={[wo.type, STATUS_LABELS[wo.status] || wo.status, `opened ${fmtDate(wo.opened)}`, wo.due && `due ${fmtDate(wo.due)}`,
           wo.closed && `closed ${fmtDate(wo.closed)}`, wo.trade && `needs: ${wo.trade}`,
           wo.external_id && `${wo.external_id} in the other system`,
@@ -137,7 +141,7 @@ export default function MaintenanceWorkOrder() {
                 <option value="in_progress">In progress</option><option value="waiting">Waiting (parts or access)</option>
               </Select>
             </label>
-            <span className="text-muted">{wo.assignee ? `Assigned to ${wo.assignee}` : "Not assigned"}
+            <span className="text-muted"><AssignedTo people={wo.people} />
               {wo.planned_for ? ` · planned for ${fmtDate(wo.planned_for)}` : ""}</span>
             <Button disabled={!!viewOnly} variant="link" size="sm" className="quiet" onClick={() => setModal("edit")}>Change</Button>
           </div>
@@ -300,7 +304,9 @@ export function CancelWorkOrder({ wo, onClose, onDone }) {
 export function EditWorkOrder({ wo, onClose, onDone, onMoved = null }) {
   const [title, setTitle] = useState(wo.title);
   const [due, setDue] = useState(wo.due || "");
-  const [assignee, setAssignee] = useState(wo.assignee || "");
+  const { members } = usePeople();
+  const [people, setPeople] = useState(wo.people || []);
+  const [priority, setPriority] = useState(wo.priority || "");
   const [planned, setPlanned] = useState(wo.planned_for || "");
   const [trade, setTrade] = useState(wo.trade || "");
   const [deferring, setDeferring] = useState(false);
@@ -309,11 +315,16 @@ export function EditWorkOrder({ wo, onClose, onDone, onMoved = null }) {
   return (
     <>
     <FormModal title="Edit work order" submitLabel="Save" canSubmit={!!title.trim() && !tooLong(title)} onClose={onClose}
-               onSubmit={async () => onDone(await updateWorkOrder(wo.id, { title, assignee, planned_for: planned, trade, ...(visit ? {} : { due }) }))}>
+               onSubmit={async () => onDone(await updateWorkOrder(wo.id, {
+                 title, planned_for: planned, trade, ...(visit ? {} : { due }),
+                 ...(samePeople(people, wo.people) ? {} : { people: peopleToSend(people) }),
+                 ...(priority === (wo.priority || "") ? {} : { priority }),
+               }))}>
       <Field label="Title" text={title} hint="put the detail in the notes"><TextInput value={title} onChange={(e) => setTitle(e.target.value)} /></Field>
       <Field label="Who may do it: trade, licence or competency"><TextInput value={trade} placeholder="e.g. Licensed electrician"
              onChange={(e) => setTrade(e.target.value)} /></Field>
-      <Field label="Assigned to"><TextInput value={assignee} placeholder="a name" onChange={(e) => setAssignee(e.target.value)} /></Field>
+      <PeopleField value={people} onChange={setPeople} members={members} />
+      <PriorityField value={priority} onChange={setPriority} />
       <Field label="Planned for"><DateInput value={planned} onChange={(e) => setPlanned(e.target.value)} /></Field>
       {visit ? (
         <Field label="Due" as="fieldset" help="A planned visit: deferring it keeps its original date and why it moved.">
@@ -344,6 +355,7 @@ function money(v) {
 // order takes no more, but a line on it can come off (its parts go back to their store).
 function CostsCard({ wo, onChanged }) {
   const viewOnly = useViewOnly();
+  const { members } = usePeople();
   const [form, setForm] = useState(null); // "labour" | "part" | "cost"
   const [f, setF] = useState({});
   const [error, setError] = useState(null);
@@ -366,7 +378,7 @@ function CostsCard({ wo, onChanged }) {
   const submit = async () => {
     setError(null);
     try {
-      if (form === "labour") onChanged(await logLabour(wo.id, { hours: Number(f.hours), who: f.who || "", rate: f.rate ? Number(f.rate) : null }));
+      if (form === "labour") onChanged(await logLabour(wo.id, labourToSend(f, members)));
       if (form === "part") onChanged(await addPartUsed(wo.id, {
         part: f.part_id ? null : f.part, part_id: f.part_id || null, from_location_id: f.part_id && f.from ? f.from : null,
         quantity: Number(f.quantity || 1), unit_cost: f.unit_cost ? Number(f.unit_cost) : null,
@@ -379,7 +391,7 @@ function CostsCard({ wo, onChanged }) {
   const remove = async (r) => {
     if (!(await confirm({
       title: "Remove this line?", confirmLabel: "Remove line",
-      body: [`“${r.what}” (${money(r.cost)}) comes off this work order's costs.`, r.stock?.text].filter(Boolean).join(" "),
+      body: [`“${r.what}”${r.hidden ? "" : ` (${money(r.cost)})`} comes off this work order's costs.`, r.stock?.text].filter(Boolean).join(" "),
     }))) return;
     setError(null);
     try {
@@ -388,7 +400,8 @@ function CostsCard({ wo, onChanged }) {
   };
   const t = wo.totals;
   const rows = [
-    ...wo.labour.map((e) => ({ id: e.id, what: `Labour${e.who ? `: ${e.who}` : ""}`, detail: `${e.hours} h${e.rate ? ` at ${money(e.rate)}` : ""}`, cost: (e.rate || 0) * e.hours })),
+    ...wo.labour.map((e) => ({ id: e.id, what: `Labour${e.who ? `: ${e.who}` : ""}`, detail: `${e.hours} h${e.rate ? ` at ${money(e.rate)}` : ""}`,
+      cost: (e.rate || 0) * e.hours, hidden: !!e.rate_private && e.rate == null })),
     ...wo.parts.map((e) => ({ id: e.id, what: e.part, detail: `${e.quantity}${e.unit_cost ? ` at ${money(e.unit_cost)}` : ""}`, cost: (e.unit_cost || 0) * e.quantity, stock: e.stock })),
     ...wo.other_costs.map((e) => ({ id: e.id, what: e.description, detail: "", cost: e.amount })),
   ];
@@ -404,11 +417,7 @@ function CostsCard({ wo, onChanged }) {
       {form && (
         <Card size="inner" pad="sm" className="maint-action">
           <div className="rcm-form">
-            {form === "labour" && <>
-              <Field label="Hours"><QuantityInput label="Hours" min="0" autoFocus value={f.hours || ""} suffix="h" onChange={(v) => setF({ ...f, hours: v })} /></Field>
-              <Field label="Who (optional)"><TextInput value={f.who || ""} onChange={set("who")} /></Field>
-              <Field label="Hourly rate" optional><QuantityInput label="Hourly rate" min="0" value={f.rate || ""} suffix={`${workspaceCurrency()} an hour`} onChange={(v) => setF({ ...f, rate: v })} /></Field>
-            </>}
+            {form === "labour" && <LabourFields value={f} onChange={setF} members={members} />}
             {form === "part" && <>
               {(choices.listed.length > 0 || choices.others.length > 0) && (
                 <Field label="From the catalogue (optional)">
@@ -453,13 +462,14 @@ function CostsCard({ wo, onChanged }) {
           <thead><tr><th>What</th><th>Detail</th><th>Cost</th><th><span className="sr-only">Actions</span></th></tr></thead>
           <tbody>
             {rows.map((r) => (
-              <tr key={r.id}><td>{r.what}</td><td className="text-muted sm">{r.detail}</td><td>{money(r.cost)}</td>
+              <tr key={r.id}><td>{r.what}</td><td className="text-muted sm">{r.detail}</td><td>{r.hidden ? "Private" : money(r.cost)}</td>
                 <RowActions name={r.what} deleteLabel="Remove…" onDelete={viewOnly ? null : () => remove(r)} /></tr>
             ))}
             <tr><td><strong>Total</strong></td><td className="text-muted sm">{t.hours} h</td><td><strong>{money(t.total)}</strong></td><td /></tr>
           </tbody>
         </table>
       )}
+      {t.private_rates > 0 && <p className="text-muted sm">{privateRatesText(t.private_rates)}</p>}
     </Panel.Section>
   );
 }

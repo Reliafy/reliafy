@@ -28,6 +28,7 @@
 // Pure data and functions (no React): the Sidebar draws it, section headers
 // take their breadcrumbs from it, Home reads the roles, and the tests check it.
 import { ORDERS_PATH, PACKAGES_PATH, PLANS_PATH } from "./maintenanceOrders.js";
+import { MY_WORK_PATH } from "./maintenancePeople.js";
 
 // System models' block diagrams: the menu's word, the list page's title
 // (so the two agree) and its address. Change them here, in this one place.
@@ -42,6 +43,7 @@ export const FAULT_TREES_PATH = "/systems/fault-trees";
 export const MODELS_LABEL = "Models";
 // Maintenance's sub-pages: the menu's words (each page's title) and addresses.
 export const ORDERS_LABEL = "Orders";
+export const MY_WORK_LABEL = "My work";
 export const PACKAGES_LABEL = "Packages";
 export const PLANS_LABEL = "Plans";
 export { ORDERS_PATH, PACKAGES_PATH };
@@ -66,7 +68,8 @@ export const STRUCTURE_PATH = "/systems/structure";
 // deployment shows the menu's not-yet-built entries as blank pages,
 // plannedPages.js; nothing else has them, so they stay hidden), "work_orders"
 // (Reliafy Maintenance with work management on: off, WORK_MANAGEMENT,
-// Maintenance opens on Packages and there's no Orders, workManagement.js).
+// Maintenance opens on Packages and there's no Orders, workManagement.js),
+// "my_work" (work orders, in a team's workspace).
 //
 // `landingNeeds`: the entry's own landing page needs that; without it the
 // entry opens on its first live child instead, and that child isn't repeated
@@ -102,12 +105,14 @@ export const ENTRIES = [
 
   {
     // Maintenance opens on Orders (/maintenance itself redirects there,
-    // redirects.js): the work orders, by tab (Open, Due soon, Closed), then
-    // the work packages. Both are Reliafy Maintenance's.
+    // redirects.js): the work orders, by tab (Open, Due soon, Closed), then,
+    // in a team, the ones assigned to whoever is looking (My work), then the
+    // work packages. All are Reliafy Maintenance's.
     id: "maintenance", label: "Maintenance", to: ORDERS_PATH, match: ["/maintenance"], landingNeeds: "work_orders",
     opensOnFirstChild: true,
     children: [
       { to: ORDERS_PATH, label: ORDERS_LABEL, needs: "work_orders" },
+      { to: MY_WORK_PATH, label: MY_WORK_LABEL, needs: "my_work" },
       { to: PACKAGES_PATH, label: PACKAGES_LABEL, needs: "maintenance" },
       { to: PLANS_PATH, label: PLANS_LABEL, needs: "maintenance" },
       // Standalone RCM worksheets, for every account: without Reliafy

@@ -2,11 +2,14 @@ import { useState } from "react";
 import { openWorkOrder } from "../api.js";
 import { Field, PositionPicker } from "./MaintenanceParts.jsx";
 import FormModal from "./ui/FormModal.jsx";
+import { peopleToSend } from "../maintenancePeople.js";
 import { tooLong } from "../maintenanceText.js";
+import { PeopleField, PriorityField, usePeople } from "./PeopleParts.jsx";
 import { DateInput } from "./ui/DateTimeInput.jsx";
 import { Select, TextInput } from "./ui/Controls.jsx";
 
-// A new work order on a position: what needs doing, its type and when it's due.
+// A new work order on a position: what needs doing, its type, when it's due,
+// and (both optional) who does it and how urgent it is.
 // On a position's page the position is that one (`positionId`); on the
 // Maintenance page it's picked from `positions` ([{id, name, depth}]).
 export default function NewWorkOrderModal({ positionId = null, positions = null, onClose, onDone }) {
@@ -14,9 +17,16 @@ export default function NewWorkOrderModal({ positionId = null, positions = null,
   const [title, setTitle] = useState("");
   const [type, setType] = useState("corrective");
   const [due, setDue] = useState("");
+  const { members } = usePeople();
+  const [people, setPeople] = useState([]);
+  const [priority, setPriority] = useState("");
   return (
     <FormModal title="New work order" submitLabel="Open work order" canSubmit={!!on && !!title.trim() && !tooLong(title)} onClose={onClose}
-               onSubmit={async () => onDone(await openWorkOrder({ position_id: on, title, type, due: due || null }))}>
+               onSubmit={async () => {
+                 const given = peopleToSend(people);
+                 onDone(await openWorkOrder({ position_id: on, title, type, due: due || null,
+                   ...(given.length ? { people: given } : {}), ...(priority ? { priority } : {}) }));
+               }}>
       {!positionId && positions && (
         <Field label="Position">
           <PositionPicker positions={positions} value={on} onChange={setOn} emptyLabel="Choose a position…" />
@@ -34,6 +44,8 @@ export default function NewWorkOrderModal({ positionId = null, positions = null,
         </Select>
       </Field>
       <Field label="Due (optional)"><DateInput value={due} onChange={(e) => setDue(e.target.value)} /></Field>
+      <PriorityField value={priority} onChange={setPriority} />
+      <PeopleField value={people} onChange={setPeople} members={members} />
     </FormModal>
   );
 }

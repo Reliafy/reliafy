@@ -25,6 +25,16 @@ const SIGNED_IN = [
   ["POST", "/api/maintenance/export"],
   ["GET", "/api/maintenance/export/xlsx"],
   ["GET", "/api/maintenance/work-orders/export"], // Orders' Export
+  // Who does the work: the team, My work, several work orders at once, who usually does a task, usual rates.
+  ["GET", "/api/maintenance/people"],
+  ["GET", "/api/maintenance/my-work"],
+  ["POST", "/api/maintenance/work-orders/assign"],
+  ["POST", "/api/maintenance/work-orders/priority"],
+  ["POST", "/api/maintenance/work-orders/planned"],
+  ["POST", "/api/maintenance/people/hand-over"],
+  ["GET", "/api/maintenance/usual/none"],
+  ["PUT", "/api/maintenance/usual/none"],
+  ["PUT", "/api/maintenance/people/none/rate"],
   // The asset tree in a spreadsheet, both ways (the Explorer's Import from Excel and Export).
   ["GET", "/api/maintenance/hierarchy/export"],
   ["GET", "/api/maintenance/operations"], // the Explorer's Operations tab

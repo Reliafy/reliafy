@@ -480,6 +480,12 @@ tr.field-report-open {
   right: var(--space-1);
   transform: translateY(-50%);
 }
+/* My work: Start at a row's right, the link keeping the rest of it. */
+.my-work-row > .maint-card-row { flex: 1 1 auto; min-width: 0; }
+.my-work-row > button { flex: none; }
+/* A card row's tick box, at the left. */
+.maint-cards > li:has(> .maint-card-pick) > .maint-card-row { padding-left: calc(var(--control-lg) + var(--space-1)); }
+.maint-cards > li > .maint-card-pick { position: absolute; top: 0; bottom: 0; left: var(--space-3); align-items: center; }
 
 /* A record's own page (a position, an item, a part, a work order, a place): one Panel inline at page
    width (Panel.jsx), bare, drawing no frame of its own; its parts are Panel sections, each a

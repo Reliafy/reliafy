@@ -1,0 +1,6 @@
+/* One more person on a job (PeopleParts.jsx): their box, with Take off beside it. */
+.people-other > .stack { flex: 1 1 auto; min-width: 0; }
+.people-other > button { flex: none; min-height: var(--control-md); }
+@media (max-width: 720px) {
+  .people-other > button { min-height: var(--control-lg); }
+}
