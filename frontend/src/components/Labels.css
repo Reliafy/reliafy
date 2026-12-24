@@ -1,15 +1,15 @@
-/* Printed labels (MaintenanceLabels.jsx, LabelDrawing.jsx). A label is paper, not the app: black on white in either
-   theme, in mm, and its type goes by the label's own size (--label-type). */
+/* Printed labels (MaintenanceLabels.jsx, LabelDrawing.jsx). A label is paper, not the app: its darkest ink on white in either
+   theme (the ramp's own steps, which no theme changes), in mm, and its type goes by the label's own size (--label-type). */
 .label-face {
   display: flex;
   align-items: center;
   overflow: hidden;
   box-sizing: border-box;
-  background: #fff;
-  color: #000;
+  background: var(--neutral-0);
+  color: var(--neutral-975);
 }
 .label-face-under { flex-direction: column; justify-content: center; text-align: center; }
-.label-face svg { flex: none; display: block; fill: #000; }
+.label-face svg { flex: none; display: block; fill: var(--neutral-975); }
 .label-words {
   display: grid;
   gap: calc(var(--label-type) * 0.3);
