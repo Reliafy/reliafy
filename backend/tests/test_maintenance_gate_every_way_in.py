@@ -316,7 +316,9 @@ def test_every_action_can_be_sent_and_is_then_made_as_it_was_asked_for(web, grea
         assert r.json()["done"] is True, (action, r.text)
         interval += 1
         assert web.m().explain_task(grease)["task"]["interval"] == interval, action
-        assert stands_in[0] == stands_in[-1], action  # the same call, both times
+        # The same call, both times: what records something that happened says the day it was sent.
+        asked, made = stands_in[0], stands_in[-1]
+        assert made == (action, wc.as_said({"do": action, "args": asked[1]}, web.m().today())["args"])
 
 
 def test_every_action_a_batch_or_a_draft_carries_is_held(web, grease, stands_in):
