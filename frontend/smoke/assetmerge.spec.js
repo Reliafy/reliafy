@@ -4,6 +4,7 @@
 // preview, Merge: the other asset opens with the merged part picked, and the Assets list no longer has
 // it. Make this its own asset… on its row splits it off again. At 1440 and 400 px.
 import { test, expect, open, expectHealthy, postOk } from "./health.js";
+import { subItem } from "./explorer.js";
 
 const M = "/api/maintenance";
 const SHOTS = process.env.SMOKE_SHOTS_DIR || "";
@@ -12,6 +13,7 @@ const shot = async (page, name) => {
 };
 const sideways = (page) => page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
 const row = (page, name) => page.getByRole("treeitem", { name: new RegExp(`^${name}`) });
+const menuOf = (page, name) => page.getByRole("menu", { name: new RegExp(`^Actions for ${name}`) });
 const pane = (page) => page.getByRole("region", { name: "Merge into another asset" });
 
 async function twoAssets(request, tag) {
@@ -69,8 +71,7 @@ test("merge an asset into another from the Assets list, then make it its own ass
   // Make this its own asset… on its row: it leaves Site A and opens on its own.
   await open(page, `/asset-register/explorer?arrange=locations&root=${a.site.id}&sel=${a.station.id}`);
   await row(page, `Pump station 2 ${tag}`).locator(".tp-nm").click({ button: "right" });
-  await page.getByRole("menu", { name: new RegExp(`^Actions for Pump station 2 ${tag}`) })
-    .getByRole("menuitem", { name: "Make this its own asset…" }).click();
+  await (await subItem(page, menuOf(page, `Pump station 2 ${tag}`), "More", "Make this its own asset…")).click();
   const dialog = page.getByRole("alertdialog", { name: `Make Pump station 2 ${tag} its own asset?` });
   await expect(dialog).toContainText(`leave Site A ${tag}`);
   await dialog.getByRole("button", { name: "Make it its own asset" }).click();
@@ -89,7 +90,7 @@ test("the merge pane on a phone: its own screen, nothing sideways, Back closes i
   // The asset's top row menu in the Explorer opens it too.
   await open(page, `/asset-register/explorer?arrange=locations&root=${a.station.id}&sel=${a.station.id}`);
   await row(page, `Pump station 2 ${tag}`).getByRole("button", { name: /^Actions for / }).click();
-  await page.getByRole("menuitem", { name: "Merge into another asset…" }).click();
+  await (await subItem(page, menuOf(page, `Pump station 2 ${tag}`), "More", "Merge into another asset…")).click();
   await expect(pane(page)).toBeVisible();
   await pane(page).getByRole("option", { name: new RegExp(`^Site A ${tag}`) }).click();
   await pane(page).getByRole("option", { name: new RegExp(`^Pump hall ${tag}`) }).click();
