@@ -42,6 +42,7 @@ const SIGNED_IN = [
   ["DELETE", "/api/maintenance/work-orders/views/none"],
   ["POST", "/api/maintenance/work-orders/none/copy"],
   ["POST", "/api/maintenance/work-orders/none/links"],
+  ["POST", "/api/maintenance/work-orders/none/what-failed"],
   ["POST", "/api/maintenance/people/hand-over"],
   ["GET", "/api/maintenance/usual/none"],
   ["PUT", "/api/maintenance/usual/none"],

@@ -1063,4 +1063,6 @@ class ReadingOps:
         out["related"] = self.related_jobs(w)  # the jobs linked with it, and the one it's a copy of (job_links.py)
         # The requests it answers (work_requests.py), where there are any.
         out |= self._requests_view(id)
+        # Once it's closed: what may be said of what failed, and what has been since (failure_said.py).
+        out |= self.what_failed(w)
         return out | self._wo_restarts(w) | self._follow_up_view(out) | close_preset.with_preset(self, out, task)

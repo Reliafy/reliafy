@@ -268,6 +268,9 @@ def test_a_webhooks_events_all_come_from_the_log():
     m.cancel_part_order(ids["order_id"])
     m.cancel_work_order(ids["work_order_id"])
     m.add_corrective_action(ids["report_id"], "Raise it")
+    repair = m.open_work_order(ids["position_id"], "Leaking")["id"]
+    m.close_work_order(repair, [{"kind": "repair"}])
+    m.say_what_failed(repair, failure_mode_text="Seal worn")
     logged = {w["type"]: w for e in m.s.log.since(0) for w in webhook_events.of_logged({"id": str(e["seq"]), "at": SENT, **e})}
     # An alarm, what a feed proposes and a request have tests of their own (test_webhooks.py).
     assert set(webhook_events.EVENT_TYPES) - set(logged) == {"alarm.raised", "proposal.made", "proposal.decided",

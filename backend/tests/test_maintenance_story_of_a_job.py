@@ -152,7 +152,7 @@ def _performance_says_the_same(s, job, repair):
         "work": {"planned": 1, "unplanned": 1},
         "repair": {"hours": 6, "days": 1},  # Eli's 4 and Acme's 2; raised the 13th and closed the 14th
         "downtime": {"planned": 2.5, "unplanned": 9},
-        "availability": {"planned": 2.5, "unplanned": 9},  # no failure: nobody reported one, or named what failed
+        "availability": {"failures": 1, "planned": 2.5, "unplanned": 9},  # the failure the repair named, with nothing fitted there
         "cost": {"labour": 550, "parts": 120},  # 2 h and 4 h at Eli's 60, 2 h at Acme's 95; 3 seals at 40
         "parts": {"quantity": 3, "cost": 120},
         "people": {"hours": 8}}

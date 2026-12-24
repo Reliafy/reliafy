@@ -27,7 +27,7 @@ import time
 import zipfile
 from typing import IO, Any, Callable, Iterator, NamedTuple
 
-from backend.maintenance import fmea, how_often, job_links, order_views, task_season
+from backend.maintenance import failure_said, fmea, how_often, job_links, order_views, task_season
 from backend.maintenance.checklist_answers import limits_text
 from backend.maintenance.core.measurements import _is_calendar, _on_event_only
 from backend.maintenance.core.errors import work_management_on
@@ -724,6 +724,10 @@ TABLES: tuple[Table, ...] = (
         _ID, *_ORDER, ("On", "on"), ("Done", "kind"), ("Finding", "finding"), ("Failure mode", "failure_mode"),
         ("Failure mode id", "failure_mode_id"), ("Cause", "cause"), ("Notes", "notes"), ("Fitment ended", "ended_fitment_id"),
         ("Fitment started", "started_fitment_id")), _actions, True),
+    Table("What failed, changed", "what_failed_changed", "What failed, said or put right once a work order had closed.", (
+        ("Work order id", "work_order_id"), ("Work done id", "action_id"), ("Work order", "number"), ("On", "on"), ("By", "by"),
+        ("Failure mode", "text"), ("Came out because", "reason"), ("It said", "was_text"), ("It said it came out because", "was_reason"),
+        *_POSITION), failure_said.export_rows, True),
     Table("Stops", "stops", "When each asset was stopped, planned or not, and what for.", (
         _ID, *_POSITION, ("Stopped (UTC)", "started"), ("Ran again (UTC)", "ended"), ("Day", "day"), ("Hours", "hours"),
         ("Planned", "planned"), ("Note", "note"), *_ORDER, ("Report", "report_number"), ("Report id", "report_id"),

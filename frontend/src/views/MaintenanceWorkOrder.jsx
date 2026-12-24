@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
-import { Link, useNavigate, useParams } from "react-router-dom";
+import { Link, useNavigate, useParams, useSearchParams } from "react-router-dom";
 import LoadFailed from "../components/LoadFailed.jsx";
 import {
   addPartUsed, addWorkCost, cancelWorkOrder, closeWorkOrder, getVisit, getWorkOrder, listMaintenanceLocations,
@@ -23,6 +23,8 @@ import LabourFields from "../components/LabourFields.jsx";
 import { AssignedTo, PeopleField, PriorityChip, PriorityField, usePeople } from "../components/PeopleParts.jsx";
 import { JobNeeds, JobSafety } from "../components/JobNeeds.jsx";
 import RelatedJobs, { CopyJob, LinkJob } from "../components/RelatedJobs.jsx";
+import { OutOfDateSince, SayWhatFailed, WhatFailedChanges } from "../components/WhatFailed.jsx";
+import { ASKED, nothingSaid, sayable } from "../whatFailed.js";
 import { raisedFrom, startWarning, waitsText } from "../relatedJobs.js";
 import { sheetPath } from "../jobSheet.js";
 import { mergeValues, progressText, readingRows, readingsToSend } from "../workOrderReadings.js";
@@ -73,6 +75,14 @@ export default function MaintenanceWorkOrder() {
   const [wo, setWo] = useState(null);
   const [error, setError] = useState(null);
   const [modal, setModal] = useState(null);
+  // What failed, asked of one of its actions: by a button here, or by the address (whatFailed.js sayFailedPath).
+  const [params, setParams] = useSearchParams();
+  const [failedOn, setFailedOn] = useState(undefined);
+  const asking = viewOnly || !wo ? null : sayable(wo, failedOn === undefined ? params.get(ASKED) || undefined : failedOn);
+  const asked = () => {
+    setFailedOn(undefined);
+    if (params.has(ASKED)) setParams((p) => { p.delete(ASKED); return p; }, { replace: true });
+  };
   // The Readings and settings boxes: here, so closing sends what's filled in.
   const [values, setValues] = useState({});
 
@@ -137,6 +147,7 @@ export default function MaintenanceWorkOrder() {
       {modal === "cancel" && <CancelWorkOrder wo={wo} onClose={() => setModal(null)} onDone={(d) => { setWo(d); setModal(null); }} />}
       {modal === "copy" && <CopyJob wo={wo} onClose={() => setModal(null)} onDone={(made) => { setModal(null); navigate(workOrderPath(made.id)); }} />}
       {modal === "link" && <LinkJob wo={wo} onClose={() => setModal(null)} onDone={(d) => { setModal(null); if (d) setWo(d); else refresh(); }} />}
+      {asking && <SayWhatFailed key={asking.action_id || "job"} wo={wo} about={asking} onClose={asked} onDone={(d) => { setWo(d); asked(); }} />}
       {/* First: what must be in place before the work starts. */}
       <JobSafety wo={wo} />
       {wo.subject?.kind === "item" && (
@@ -235,11 +246,19 @@ export default function MaintenanceWorkOrder() {
                   {a.cause && <span> · cause: {rootCauseLabel(a.cause).toLowerCase()}</span>}
                   {a.removed && <span> · out: {a.removed.name}{a.removed.serial ? ` (${a.removed.serial})` : ""}</span>}
                   {a.fitted && <span> · in: {a.fitted.name}{a.fitted.serial ? ` (${a.fitted.serial})` : ""}</span>}
+                  {!viewOnly && sayable(wo, a.id) && (
+                    <> <Button variant="link" size="sm" className="quiet" onClick={() => setFailedOn(a.id)}
+                               aria-label={a.failure_mode ? `Change what failed: ${a.failure_mode.text}` : undefined}>
+                      {a.failure_mode ? "Change" : "Say what failed"}</Button></>
+                  )}
                   {a.notes && <div className="text-muted">{a.notes}</div>}
+                  <WhatFailedChanges wo={wo} actionId={a.id} />
                 </li>
               ))}
             </ul>
           )}
+          {nothingSaid(wo) && <div><Button variant="secondary" size="sm" disabled={!!viewOnly} onClick={() => setFailedOn(null)}>Say what failed</Button></div>}
+          <OutOfDateSince wo={wo} />
           {wo.close_notes && <p className="maint-notes">{wo.close_notes}</p>}
           <JobRestarts wo={wo} />
           <FollowUps wo={wo} onChanged={setWo} canRaise={!viewOnly} />

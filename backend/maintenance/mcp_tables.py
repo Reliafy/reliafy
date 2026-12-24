@@ -265,7 +265,7 @@ LIST_KINDS: Table = {
         what's inside it) or a place: figures visits (done on time), overdue, work (planned, unplanned), repair,
         downtime, availability (each asset's share of the time not stopped, failures and the mean time between them), cost, deferred (and skipped), parts, people (who did it), each with its answer, its parts and how it's counted; months; assets
         (limit, default 50). figure: the rows behind that one, which add up to it; part (one of its parts, or availability's
-        unnamed: repairs that named no failure mode, so not counted as failures), month
+        unnamed: what named no failure mode, so isn't counted as a failure), month
         ('2026-11'), asset_id (a row of assets), key (a reason, a part used, or an asset of availability's listed) and person (the key of a row of
         people's listed) narrow them."""),
     "approvals": ("", "status limit", """A team's requests for approval, newest first, or those with one status:

@@ -26,6 +26,7 @@ EVENT_TYPES = {
     "work_order.opened": "Work order opened",
     "work_order.closed": "Work order closed",
     "work_order.cancelled": "Work order cancelled",
+    "work_order.failure_said": "What failed, said after closing",
     "asset.stopped": "Asset stopped",
     "asset.running": "Asset running again",
     "work_order.assigned": "Work order assigned",
@@ -85,6 +86,8 @@ def _of_one(id: str, type: str, at: str, payload: dict) -> list[dict]:
                  "payload": {"id": payload["id"], "people": [{"uid": None, "name": name}] if name else []}}]
     if type in _ANSWERS:
         return [{"id": id, "type": "request.answered", "at": at, "payload": {**payload, "answer": _ANSWERS[type]}}]
+    if type == "action.failure_said":
+        return [{"id": id, "type": "work_order.failure_said", "at": at, "payload": payload}]
     if type == "part_order.received":  # two people may receive one delivery at the same moment: the first counts
         id = f"{payload['id']}.{payload['n']}"
     elif type == "part_order.receipt_undone":  # what was received is still to come after all
@@ -104,7 +107,7 @@ def label(event: dict) -> str:
 def body(m: Maintenance, workspace: dict, event: dict) -> dict:
     """The JSON a webhook event is sent as."""
     make = {"work_order.opened": _opened, "work_order.closed": _closed, "work_order.cancelled": _cancelled,
-            "work_order.assigned": _changed, "work_order.priority_set": _changed,
+            "work_order.failure_said": _failure_said, "work_order.assigned": _changed, "work_order.priority_set": _changed,
             "asset.stopped": _stopped, "asset.running": _stopped,
             "alarm.raised": _alarm, "proposal.made": _proposal, "proposal.decided": _proposal,
             "request.made": _request, "request.answered": _request,
@@ -189,20 +192,35 @@ def _opened(m: Maintenance, p: dict) -> dict:
     return {"work_order": out}
 
 
-def _closed(m: Maintenance, p: dict) -> dict:
+def _done(m: Maintenance, work_order_id: str) -> list[dict]:
+    """What was done on a work order, as it says now."""
     actions = []
-    for a in sorted(m.s.out(m.org, p["id"], "INCLUDES"), key=lambda a: a["on"]):
+    for a in sorted(m.s.out(m.org, work_order_id, "INCLUDES"), key=lambda a: a["on"]):
         mode = m.s.out(m.org, a["id"], "FOUND")
         actions.append({"id": a["id"], "kind": a["kind"], "finding": a.get("finding"),
                         "failure_mode": mode[0].get("text") if mode else None, "notes": _clip(a.get("notes")),
                         **({"cause": a["cause"]} if a.get("cause") else {})})
+    return actions
+
+
+def _failure_said(m: Maintenance, p: dict) -> dict:
+    """What failed on a work order that had closed, as somebody has said since: now, and before."""
+    order = m.s.node(m.org, p["work_order_id"], "WorkOrder") or {}
+    return {"work_order": _work_order(m, p["work_order_id"], {}) | {
+        "status": order.get("status"), "closed": order.get("closed"), "actions": _done(m, p["work_order_id"])},
+        "changed": {"action_id": p["id"], "failure_mode": p.get("text"), "reason": p.get("reason"),
+                    "was": {"failure_mode": p["was"].get("text"), "reason": p["was"].get("reason")},
+                    "asset": _on(m, m.s.node(m.org, p["position_id"])), "on": p["on"], "by": p.get("by_name") or ""}}
+
+
+def _closed(m: Maintenance, p: dict) -> dict:
     # Its checklist's answers, when its lines ask for more than a tick (checklist_answers.py).
     checklist = (m.s.node(m.org, p["id"], "WorkOrder") or {}).get("checklist") or []
     answers = [{"text": c["text"], "value": c["answer"]["value"], "unit": c["ask"].get("unit") or "",
                 "ok": c["answer"].get("ok"), "note": _clip(c["answer"].get("note"))}
                for c in checklist if c.get("ask") and c.get("answer")]
     return {"work_order": _work_order(m, p["id"], {}) | {
-        "status": "closed", "closed": p["on"], "close_notes": _clip(p.get("notes")), "actions": actions,
+        "status": "closed", "closed": p["on"], "close_notes": _clip(p.get("notes")), "actions": _done(m, p["id"]),
         **({"answers": answers[:MAX_LINES]} if answers else {})}}
 
 

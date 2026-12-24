@@ -6,6 +6,7 @@ import { getPerformanceRows } from "../api.js";
 import { formatCount } from "../format.js";
 import { OUTCOMES, amountColumns, listCount, rowText } from "../maintenancePerformance.js";
 import { packagePath, workOrderPath } from "../maintenanceOrders.js";
+import { sayFailedPath } from "../whatFailed.js";
 import { reportLink } from "../failureReports.js";
 import usePhone from "../usePhone.js";
 import { subjectPath } from "../maintenanceSubjects.js";
@@ -23,8 +24,10 @@ const PAGE = 100;
 
 const DATE = { visits: "Due", overdue: "Due", deferred: "Due", cost: "Finished", parts: "Finished", work: "Closed", repair: "Closed", people: "Finished", availability: "Day" };
 
-// The page a row's name opens: its work order, else the task or package it's owed for.
-function rowPath(r) {
+// The page a row's name opens: its work order, else the task or package it's owed for. A repair that named no failure
+// mode opens asking for it.
+function rowPath(r, part) {
+  if (r.work_order && part === "unnamed") return sayFailedPath(r.work_order.id, r.id);
   if (r.work_order) return workOrderPath(r.work_order.id);
   if (r.report) return reportLink({ ...r.report, position_id: r.at.id });
   if (r.plan?.kind === "package") return packagePath(r.plan.id);
@@ -78,7 +81,7 @@ export default function PerformanceList({ query, list, figures }) {
           <tbody>
             {found.rows.map((r) => (
               <tr key={r.id}>
-                <td>{named ? <span className="lib-name">{r.name || "Nobody named"}{r.number ? ` ${r.number}` : ""}</span> : <RowLink to={rowPath(r)}>{rowName(r)}</RowLink>}</td>
+                <td>{named ? <span className="lib-name">{r.name || "Nobody named"}{r.number ? ` ${r.number}` : ""}</span> : <RowLink to={rowPath(r, list.part)}>{rowName(r)}</RowLink>}</td>
                 {named && <td><Link to={rowPath(r)}>{rowName(r)}</Link></td>}
                 <td title={r.at.path}>{subjectPath(r.at) ? <Link to={subjectPath(r.at)}>{r.at.name}</Link> : r.at.name}</td>
                 {dated && <td className="perf-date" data-label={DATE[found.figure]}>{r.date_text}</td>}

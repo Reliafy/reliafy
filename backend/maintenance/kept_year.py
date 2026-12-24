@@ -72,7 +72,7 @@ NO_DATE = frozenset(f"{area}.{name}" for area, names in {
     "manufacturer": "created linked merged restored retired updated", "trade": "rate_set hours_set",
     "task": "checklist_answers_set cost_set visit_cost_set", "package": "visit_cost_set", "import_profile": "removed saved",
     # What was found and why: a reading an answer gives is an event of its own.
-    "action": "cause_set", "stop": "added changed removed",
+    "action": "cause_set failure_said", "stop": "added changed removed",
     "failure_report": "action_added action_updated check_planned checked_again closed_without_check confirmed given imported "
                       "investigated linked moved no_fault_found noted noticed plan_made plan_proposed plan_withdrawn status "
                       "to_look_at unlinked updated verified",

@@ -76,7 +76,7 @@ ACTIONS: dict[str, str] = {"apply": EACH} | _by_name({
     "visits": {PLAN: "set_working_days set_non_working set_notice spread", WORK: "defer skip put_back"},
     "approvals": {FREE: "answer withdraw", EACH: "send"},
     "work_orders": {WORK: "open update status close cancel generate labour part_used cost remove_entry check mark "
-                          "raise_follow_up copy link unlink", FREE: "close_preview"},
+                          "raise_follow_up copy link unlink", RECORD: "what_failed", FREE: "close_preview"},
     # A page's address by name: nothing about the plant or the work.
     "order_views": {FREE: "save remove"},
     "stops": {WORK: "add update remove"},
@@ -224,7 +224,7 @@ _ROUTES = _by_name({
     "packages": {PLAN: "create_packages create_package update_package set_package_overlap set_operating_plan "
                        "end_operating_plan add_package_task remove_package_task change_package accept_task_limit",
                  WORK: "out_of_service back_in_service"},
-    "jobs": {WORK: "copy_work_order link_work_orders unlink_work_orders",
+    "jobs": {WORK: "copy_work_order link_work_orders unlink_work_orders", RECORD: "say_what_failed",
              FREE: "add_order_view update_order_view remove_order_view"},
     "people": {WORK: "hand_over assign_work_orders take_work_order prioritise_work_orders plan_work_orders",
                RECORD: "set_usual", SETUP: "set_usual_rate"},
@@ -256,7 +256,7 @@ if len(ROUTES) != len(_ROUTES):
     raise ValueError("two routes share a name: a change kept until it's approved is found by it")
 
 EVENTS: dict[str, str] = _by_name({
-    "action": {RECORD: "cause_set recorded"},
+    "action": {RECORD: "cause_set failure_said recorded"},
     "approval": {FREE: "answered finished moved_on reminded requested withdrawn"},
     "approval_group": {SETUP: "removed saved"},
     "approval_rule": {SETUP: "removed saved"},

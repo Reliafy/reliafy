@@ -672,6 +672,11 @@ are in the tool's action list.
 repair_from; unlink takes it off) puts each on the other, in get.work_order's related. waits_for on an open job is what \
 it waits for that isn't done: say so before starting it, it isn't stopped. work_orders.copy opens a new one like a job, \
 open or done, for none of its tasks: the plan's visits come from generate, never from a copy.
+- What failed, on a job already closed: maintenance work_orders.what_failed (work_order_id, failure_mode_id or \
+failure_mode_text; action_id and position_id when get.work_order's what_failed.can has more than one). It counts as if \
+it had been said at the close, and the job keeps what it said before. list.performance figure availability, part \
+unnamed is the repairs that named none. Ask the user which it was; never read it into the notes. Tell them what \
+what_failed.out_of_date then lists: no model is refitted for them.
 - On paper: maintenance job_data.sheets (work_order_ids, or start and end) is what printed jobs show, up to 50 in the \
 order they'd be done; the app prints one at /maintenance/work-orders/<id>/print, several at \
 /maintenance/work-orders/print?ids=<id>,<id>. The Orders page's saved views: job_data.views, order_views.save (name, \
@@ -1121,7 +1126,8 @@ failures, rate, downtime or cost; window 12m, all or range with since / until). 
 hours (duty, else the hours readings' rate, else 24 h a day), rate per 1,000 h with a 90% two-sided exact Poisson \
 range, expected at the pooled rate, the p-value and a sentence. Report the numbers and what they mean; never call \
 a group a "bad actor". No fault found is counted apart; a logged failure within 14 days of a report at the same \
-position and mode is the same one.
+position and mode is the same one. A logged one lasts from when it's found until it's repaired or taken off: what one \
+work order found and repaired is one, and what fails after a repair is another; two failure modes are two.
 - Photos go on a report like on a work order (maintenance attachments, target_id = the report's id)."""),
     "products": ("Products: design trees, building items from them by serial, and the design roll-up.", """\
 Products: for a user who designs and builds things (a drone, a pump skid) rather than only running a plant.

@@ -180,7 +180,7 @@ def test_a_repair_whose_failure_was_reported_is_not_said_to_be_left_out(m, today
     for on in ("2026-09-05", "2026-09-28"):
         _repaired(m, p, on)
     assert _figure(m, "availability", **SEPTEMBER)["unnamed"] == 2
-    # Reported afterwards, dated the day it failed: that's how a closed job's failure is put right.
+    # Reported afterwards, dated the day it failed.
     [report] = _failed(m, p, "2026-09-04")
     figure = _figure(m, "availability", **SEPTEMBER)
     assert (figure["failures"], figure["unnamed"]) == (1, 1)

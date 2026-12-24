@@ -396,6 +396,26 @@ with what was done on each. Search it by number, title, notes or what it was
 on. **Export to Excel** here downloads every one that matches, not only the ones
 shown.
 
+### Say what failed on a closed job
+
+A closed job stays as it was closed, with one exception: what failed. On its page, under
+**What was done**, choose **Say what failed** beside a repair, a replacement, or an
+inspection that found something wrong. Where a failure mode is named already, the button
+is **Change**. Pick the failure mode, or describe a new one, and **Save**.
+
+- It counts as if it had been said when the job closed: in the failure ranking, on
+  the **Performance** page, and in the lives a model is fitted to.
+- The job keeps who changed it, when, and what it said before.
+- For a replacement, it also asks whether it failed. Naming what failed makes it a
+  failure. **No, a planned replacement** makes it a planned one again.
+- If it isn't known after all, choose **Not known**.
+- A corrective job that was closed with nothing recorded has one **Say what failed**
+  button. Saying it records a repair on the day the job closed.
+
+Nothing already worked out from the old answer is redone. If a life model was fitted to
+it, the job says the model is out of date and which decisions rest on it, and links to
+the model for you to fit again.
+
 To take everything out at once (assets, tasks, readings and the rest as well),
 use **Export maintenance data** in [Settings](/settings).
 

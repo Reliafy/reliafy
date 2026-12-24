@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {
   ASSET_COLUMNS, PERSON_COLUMNS, UP_COLUMNS, amountColumns, amountText, answerText, asked, bare, firstDay, hasPeople, listCount, listScope, listTitle, money, moneySaid, monthChart, partRows, placeOptions, query,
-  rowText, shortMonth, tiles, unnamedRepairs, upText, withList, withPeriod, withPlace,
+  otherNotes, rowText, shortMonth, tiles, upText, withList, withPeriod, withPlace,
 } from "./maintenancePerformance.js";
 
 const Q = (s) => new URLSearchParams(s);
@@ -159,15 +159,15 @@ test("availability: a share of the time to two places, and a mean only from enou
   assert.deepEqual(listScope({ figure: "availability", key: "p1" }, read), ["2026-01-01 to 2026-12-24", "Line"]);
 });
 
-test("repairs that named no failure mode: the number opens them, and there's nothing to say of none", () => {
-  const note = "2 repairs named no failure mode, so they aren't counted as failures here.";
-  const x = { title: "Availability and failures", unnamed: 2, notes: ["Another note.", note], parts: [{ key: "failures", label: "Failures" }] };
-  assert.deepEqual(unnamedRepairs(x), { n: "2 repairs", rest: " named no failure mode, so they aren't counted as failures here.", note });
-  assert.equal(unnamedRepairs({ unnamed: 0, notes: [] }), null);
-  assert.equal(unnamedRepairs({ notes: [] }), null); // another figure
+test("what named no failure mode: said once, with its own words to open the list", () => {
+  const left = { what: "2 repairs", rest: " named no failure mode, so they aren't counted as failures here." };
+  const x = { title: "Availability and failures", unnamed: 2, left_out: left, notes: ["Another note.", left.what + left.rest], parts: [{ key: "failures", label: "Failures" }] };
+  assert.deepEqual(otherNotes(x), ["Another note."]);
+  assert.deepEqual(otherNotes({ left_out: null, notes: ["One."] }), ["One."]);
+  assert.deepEqual(otherNotes({ notes: ["One."] }), ["One."]); // another figure
   const list = { figure: "availability", part: "unnamed" };
-  assert.equal(listTitle(list, { figures: { availability: x } }), "Availability and failures: Repairs with no failure mode");
-  assert.equal(listCount({ ...list, total: 2, adds: { unnamed: 2 } }, x), "2 repairs");
+  assert.equal(listTitle(list, { figures: { availability: x } }), "Availability and failures: No failure mode named");
+  assert.equal(listCount({ ...list, total: 2, adds: { unnamed: 2 } }, x), "2 entries");
 });
 
 test("the table by person: each column adds up, and nobody named is no table", () => {

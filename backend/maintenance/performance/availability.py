@@ -8,8 +8,9 @@
 * **Mean time between failures** is its running time over its failures. The running time goes by the same basis as
   the ranking's: its operating plan, or its hours counter, or else all the time; less the time it was stopped,
   which a counter leaves out by itself.
-* **A repair that named no failure mode** isn't one of the ranking's failures, so it's no failure here either. They
-  are counted beside the figure and said, with a list of them.
+* **A repair that named no failure mode** isn't one of the ranking's failures, so it's no failure here either; nor is
+  something found failed with nothing fitted and no failure mode named. They are counted beside the figure and said,
+  with a list of them.
 * **Mean time stopped** is its unplanned stops' hours over how many there were.
 
 A mean is given from ``FEWEST``, as the ranking judges a rate. They count what happened; none is a forecast.
@@ -22,8 +23,11 @@ from datetime import date, datetime, timezone
 from typing import TYPE_CHECKING, Any
 
 from backend.maintenance.core.terms import counts_as_failure
-from backend.maintenance.failure_ranking import TOO_FEW, _events, _Hours, _not_reported
+from backend.maintenance.failure_ranking import TOO_FEW, _Hours
 from backend.maintenance.performance.visits import Row
+from backend.maintenance.recorded_failures import (
+    FOUND_FAILED, REPAIRED, REPLACED, TAKEN_OFF, not_reported, recorded_failures, unnamed_words,
+)
 from backend.maintenance.stops import hours_of, without
 from backend.services import time_zones
 
@@ -33,8 +37,8 @@ if TYPE_CHECKING:
 #: The fewest failures, or stops, a mean is given from.
 FEWEST = TOO_FEW
 #: What the history says of a failure nobody reported, by the ranking's words for where it's from.
-HOW = {"a repair": "Repaired", "removed for a failure": "Taken off because it failed",
-       "found failed at an inspection": "Found failed at an inspection"}
+HOW = {REPAIRED: "Repaired", TAKEN_OFF: "Taken off because it failed", REPLACED: "Replaced because it failed",
+       FOUND_FAILED: "Found failed at an inspection"}
 
 
 class Availability:
@@ -67,71 +71,61 @@ class Availability:
         return [{**r, "key": asset_id} for r in found]
 
     def rows_unnamed(self, asset_id: str | None = None) -> list[Row]:
-        """The repairs that named no failure mode, with the work order each is on; one asset's, those inside it too."""
+        """What named no failure mode, with the work order each is on; one asset's, those inside it too."""
         orders = {w["id"]: w for w in self.f.r.nodes("WorkOrder")} if self.unnamed else {}
-        return [{"id": x["id"], "job": orders.get(self.f.r.one_in(x["id"], "INCLUDES") or ""), "at": x["position_id"],
-                 "group": self.f.group(x["position_id"]), "month": x["day"][:7], "date": x["day"], "key": asset_id,
-                 "adds": {"unnamed": 1}, "text": "Repaired, with no failure mode named"}
-                for x in self.unnamed if not asset_id or asset_id in self.f.chain(x["position_id"])]
+        return [{"id": x["id"], "job": orders.get(x["job"] or ""), "at": x["at"], "group": self.f.group(x["at"]),
+                 "month": x["day"][:7], "date": x["day"], "key": asset_id, "adds": {"unnamed": 1},
+                 "text": f"{HOW[x['source']]}, with no failure mode named"}
+                for x in self.unnamed if not asset_id or asset_id in self.f.chain(x["at"])]
 
     def _row(self, x: dict) -> Row:
-        return {"id": x["id"], "job": None, "at": x["position_id"], "group": self.f.group(x["position_id"]), "failure": x,
+        return {"id": x["id"], "job": self.rows_.job(x.get("job")), "at": x["position_id"], "group": self.f.group(x["position_id"]), "failure": x,
                 "month": x["day"][:7], "date": x["day"], "adds": {"failures": 1}, "text": x["text"]}
 
     @property
     def failures(self) -> list[dict]:
-        """The period's failures in the part asked about: {id, position_id, day, text, report}, the reports and
+        """The period's failures in the part asked about: {id, position_id, day, text, report, job}, the reports and
         what the history says failed that no report is about, as the ranking counts them."""
         if self._failures is None:
             by_place: dict[str, list[dict]] = {}
             for r in self.f.r.nodes("FailureReport"):
                 if r.get("position_id") and r.get("occurred_on") and counts_as_failure(r):
                     by_place.setdefault(r["position_id"], []).append(r)
+            recorded = recorded_failures(self.m)
             events: dict[str, list[dict]] = {}
-            for e in _events(self.m, self._where_something_failed()):
+            for e in recorded.failures:
                 events.setdefault(e["position_id"], []).append(e)
             found = [{"id": r["id"], "position_id": at, "day": r["occurred_on"], "report": r,
                       "text": self._what("Failed", r.get("failure_mode_id"))} for at, reports in by_place.items() for r in reports]
-            for at, its in events.items():
-                reports = sorted(by_place.get(at) or [], key=lambda r: (r["occurred_on"], r["number"]))
-                found += [{"id": f"failed:{e.get('fitment_id') or e['action_id']}", "position_id": at, "day": e["day"],
-                           "report": None, "text": self._what(HOW[e["source"]], e["mode_id"])} for e in _not_reported(reports, its)]
-            self._failures = [x for x in found if self._asked(x)]
-            for at, repairs in self._repairs_unnamed().items():
-                known = [*by_place.get(at, []), *({"id": id(e), "position_id": at, "occurred_on": e["day"]}
-                                                  for e in events.get(at, []) if e["source"] != "a repair")]
-                self._unnamed += [x for x in _not_reported(known, repairs) if self._asked(x)]
+            for where, its in events.items():
+                reports = sorted(by_place.get(where) or [], key=lambda r: (r["occurred_on"], r["number"]))
+                found += [{"id": f"failed:{e['id']}", "position_id": where, "day": e["day"], "job": e["job"],
+                           "report": None, "text": self._what(HOW[e["source"]], e["mode_id"])} for e in not_reported(reports, its)]
+            self._failures = [x for x in found if self._asked(x["position_id"], x["day"])]
+            repairs: dict[str | None, list[dict]] = {}
+            for x in recorded.unnamed:
+                repairs.setdefault(x["position_id"], []).append(x)
+            for place, unnamed in repairs.items():
+                known = [*by_place.get(place or "", []), *({"id": id(e), "position_id": place, "occurred_on": e["day"]}
+                                                           for e in events.get(place or "", []) if e["source"] != REPAIRED)]
+                self._unnamed += [{**x, "at": about} for x in not_reported(known, unnamed) if (about := self._about(x))]
         return self._failures
 
     @property
     def unnamed(self) -> list[dict]:
-        """The period's repairs that named no failure mode, in the part asked about: {id, position_id, day}. Not one
-        whose failure is counted from a report, or from its item found failed or taken off (as the ranking matches
-        a report to a repair)."""
+        """The period's repairs and findings that named no failure mode, in the part asked about: {id, job, at, day,
+        source}. Not one whose failure is counted from a report, or from its item found failed or taken off (as the
+        ranking matches a report to a repair)."""
         return self._unnamed if self.failures is not None else []
 
-    def _asked(self, x: dict) -> bool:
-        return self.f.within(x["day"]) and self.f.group(x["position_id"]) is not None
+    def _about(self, x: dict) -> str | None:
+        """Where one that named no failure mode is listed. On a visit's job for several assets it may not say which: it's
+        where the job is, or at the first of them that was asked about."""
+        places = (x["position_id"], self.f.r.one(x["job"] or "", "ON"), *x["places"])
+        return next((at for at in places if self._asked(at, x["day"])), None)
 
-    def _repairs_unnamed(self) -> dict[str, list[dict]]:
-        """By position: the one of the item repaired, or with nothing fitted there, the one its job is on."""
-        r = self.f.r
-        out: dict[str, list[dict]] = {}
-        for a in r.nodes("Action"):
-            if a.get("kind") == "repair" and not r.out(a["id"], "FOUND"):
-                found = [at for on in r.out(a["id"], "ON") for at in r.out(on, "AT")] \
-                    or [at for job in r.inn(a["id"], "INCLUDES") for at in r.out(job, "ON")]
-                for at in {at for at in found if r.kind(at) == "position"}:
-                    out.setdefault(at, []).append({"id": a["id"], "position_id": at, "day": str(a["on"])[:10]})
-        return out
-
-    def _where_something_failed(self) -> list[str]:
-        """The positions whose history says something failed or was repaired."""
-        r = self.f.r
-        ended = [x["id"] for x in r.nodes("Fitment")
-                 if not x.get("voided") and (x.get("found_failed") or x.get("end_reason") == "failure")]
-        repaired = [on for a in r.nodes("Action") if a.get("kind") == "repair" for on in r.out(a["id"], "ON")]
-        return sorted({at for x in (*ended, *repaired) for at in r.out(x, "AT") if r.kind(at) == "position"})
+    def _asked(self, at: str | None, day: str) -> bool:
+        return self.f.within(day) and self.f.group(at) is not None
 
     def _what(self, how: str, mode_id: str | None) -> str:
         mode = self.f.name(mode_id)
@@ -255,12 +249,13 @@ def figure(rows: Rows, found: list[Row], plural: Any) -> dict[str, Any]:
         said = [plural(failures, "failure") if failures else "", plural(stops, "stop") if stops else ""]
         assets = len({r["at"] for r in found})
         answer = f"{' and '.join(x for x in said if x)} recorded, on {plural(assets, 'asset')}."
-    unstopped, unnamed = [x["name"] for x in listed if x["failures"] and not x["stops"]], len(av.unnamed)
-    return {"answer": answer, "listed": listed, "fewest": FEWEST, "failures": failures, "stops": stops, "unnamed": unnamed, "notes": [
+    unstopped = [x["name"] for x in listed if x["failures"] and not x["stops"]]
+    left_out = unnamed_words(av.unnamed)
+    return {"answer": answer, "listed": listed, "fewest": FEWEST, "failures": failures, "stops": stops,
+            "unnamed": len(av.unnamed), "left_out": left_out, "notes": [
         f"{f'{unstopped[0]} has' if len(unstopped) == 1 else plural(len(unstopped), 'asset has', 'assets have')} failures and no stop "
         f"recorded, so no availability: it isn't known how long {'it was' if len(unstopped) == 1 else 'they were'} stopped." if unstopped else "",
-        f"{plural(unnamed, 'repair')} named no failure mode, so {'it isn' if unnamed == 1 else 'they aren'}'t counted as "
-        f"{'a failure' if unnamed == 1 else 'failures'} here." if unnamed else ""]}
+        left_out["what"] + left_out["rest"] if left_out else ""]}
 
 
 def _stopped_words(x: dict) -> str:
