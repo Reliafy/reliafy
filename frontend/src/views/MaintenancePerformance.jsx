@@ -3,7 +3,7 @@ import { useSearchParams } from "react-router-dom";
 import { downloadPerformance, getMaintenanceOverview, getPerformance, listMaintenanceLocations } from "../api.js";
 import LoadFailed from "../components/LoadFailed.jsx";
 import { fmtDate, flatten, today as workspaceDay } from "../components/MaintenanceParts.jsx";
-import { AssetTable, FigureCard, PartsUsed, PeopleTable, Reasons } from "../components/PerformanceFigures.jsx";
+import { AssetTable, AvailabilityTable, FigureCard, PartsUsed, PeopleTable, Reasons } from "../components/PerformanceFigures.jsx";
 import { PageTitle } from "../components/usePageTitle.js";
 import PerformanceList from "../components/PerformanceList.jsx";
 import { SectionHeader } from "../components/SectionPage.jsx";
@@ -29,7 +29,7 @@ import "./MaintenancePerformance.css";
 const HELP = { guide: "maintenance-performance" };
 const PURPOSE = "How maintenance went over a period. Every number opens the jobs behind it.";
 // The order the figures are read in: what's late, then the work, then what it cost.
-const CARDS = ["visits", "overdue", "work", "repair", "downtime", "cost", "deferred", "parts"];
+const CARDS = ["visits", "overdue", "work", "repair", "downtime", "availability", "cost", "deferred", "parts"];
 
 // Maintenance › Performance: done on time, overdue, planned work, repair time, downtime, cost, deferred and skipped,
 // parts used and who did it, over a period. The period, the place and the list open are all in the address.
@@ -143,9 +143,11 @@ export default function MaintenancePerformance() {
               )}
               {CARDS.map((k) => {
                 const x = data.figures[k];
+                if (k === "availability" && !x.count) return null; // Downtime has said there were no stops
                 return (
                   <FigureCard key={k} x={x} months={data.months} listTo={listTo}>
-                    {k === "deferred" ? <Reasons x={x} listTo={listTo} /> : k === "parts" ? <PartsUsed x={x} listTo={listTo} /> : null}
+                    {k === "deferred" ? <Reasons x={x} listTo={listTo} /> : k === "parts" ? <PartsUsed x={x} listTo={listTo} />
+                      : k === "availability" ? <AvailabilityTable x={x} within={data.scope} listTo={listTo} placeTo={placeTo} /> : null}
                   </FigureCard>
                 );
               })}

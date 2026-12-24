@@ -813,7 +813,7 @@ while it's out of service isn't downtime (`counted_hours`).
 **Performance.** `list.performance` (`GET /api/maintenance/performance?start=&end=`,
 days, by default the last 12 months; `since` and `until` in the tool) says how
 maintenance went, for everything, a `position_id` (and all inside it) or a
-`location_id`. `figures` has nine, each with an `answer` in words, its `parts`
+`location_id`. `figures` has ten, each with an `answer` in words, its `parts`
 `[{key, label, value}]`, `months` `{"2026-11": {part: value}}`, `how` it's counted
 (with `more`) and `notes`:
 
@@ -824,6 +824,7 @@ maintenance went, for everything, a `position_id` (and all inside it) or a
 | `work` | `planned`, `unplanned`, `other` | work orders closed |
 | `repair` | `hours`, `days` | hours logged on corrective work orders, and days from raised to closed; `basis` says which `value` is |
 | `downtime` | `unplanned`, `planned` | hours stopped, an overlap once |
+| `availability` | `failures`, `unplanned`, `planned` | failures, and hours stopped; with `listed`, a row for each asset |
 | `cost` | `labour`, `parts`, `other` | work orders finished |
 | `deferred` | `deferred`, `skipped`, `left_off` | with `reasons` |
 | `parts` | `quantity`, `cost` | with `listed`, a row for each part |
@@ -838,10 +839,22 @@ lead (the first person named; `nobody` for none). Hours at a private rate are in
 the cost only for whoever runs the workspace; for anyone else `cost` says in its
 `notes` how many hours it leaves out.
 
+`availability`'s `listed` counts what happened to each asset; it isn't a forecast. It
+has a row for each one with a stop or a failure recorded on it, for each of `assets` with a
+failure inside it, and for the one asked about. `availability` is the
+share of its `in_service_hours` it wasn't stopped, and `availability_unplanned` the same
+leaving out planned stops, by the stops recorded on it (`null` when there are none);
+`stopped` is `{unplanned, planned}` in hours. `failures` are its own and those of
+everything inside it, counted as the failure ranking does. `mean_between` is its
+`running_hours` over them (`running_from`: its `duty`, its counter's `readings`, or
+`continuous`, all the time it wasn't stopped) and `mean_stopped` the hours of each
+unplanned stop; both are `null` under 3 (`fewest`).
+
 `GET /api/maintenance/performance/rows?figure=…` (`list.performance` with
 `figure`) lists what's behind one: `rows`, each with what it `adds`, `total` of
 them, and `adds`, what they all come to, which is the figure. `part`, `month`
-(`2026-11`), `asset_id` (a row of `assets`), `key` (a reason, or a part used) and
+(`2026-11`), `asset_id` (a row of `assets`), `key` (a reason, a part used, or for `availability` an asset: its own stops and every
+failure in it) and
 `person` (the `key` of a row of `people`'s `listed`; not of `downtime`, `cost` or
 `parts`) narrow it; as `part`, `due` is every visit judged and `either` all work planned or
 not, which is what `of` counts; `limit` (up to 500) and `offset` page it.

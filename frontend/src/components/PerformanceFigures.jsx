@@ -2,7 +2,7 @@
 // jobs, visits or stops it counts (PerformanceList.jsx).
 import { useState } from "react";
 import { Link } from "react-router-dom";
-import { ASSET_COLUMNS, PERSON_COLUMNS, amountText, answerText, money, monthChart, partRows, plural } from "../maintenancePerformance.js";
+import { ASSET_COLUMNS, PERSON_COLUMNS, UP_COLUMNS, amountText, answerText, money, monthChart, partRows, plural } from "../maintenancePerformance.js";
 import { formatCount, formatDecimals } from "../format.js";
 import usePhone from "../usePhone.js";
 import Plot from "./Plot.jsx";
@@ -147,6 +147,35 @@ export function PartsUsed({ x, listTo }) {
             ))}
           </tbody>
           <tfoot><tr><td>In all</td><td /><td /><td>{money(x.total)}</td></tr></tfoot>
+        </table>
+      </div>
+      {more}
+    </>
+  );
+}
+
+// How much of the time each asset wasn't stopped, and how often it failed; its name opens it on its own.
+export function AvailabilityTable({ x, within, listTo, placeTo }) {
+  const [rows, more] = useFirst(x.listed);
+  return (
+    <>
+      <div className="maint-scroll">
+        <table className="table table-numbers">
+          <thead><tr><th>Asset</th>{UP_COLUMNS.map((c) => <th key={c.key}>{c.label}<span className="th-unit">{c.unit}</span></th>)}</tr></thead>
+          <tbody>
+            {rows.map((r) => (
+              <tr key={r.id}>
+                <td title={r.path}>{r.id === within?.id ? r.name : <Link className="lib-name" to={placeTo({ kind: r.kind, id: r.id })}>{r.name}</Link>}
+                  {r.retired && <span className="text-muted sm"> (retired)</span>}
+                  {r.path !== r.name && <span className="cell-range text-muted sm">{r.path.slice(0, -r.name.length - 3)}</span>}</td>
+                {UP_COLUMNS.map((c) => {
+                  const text = c.text(r, x.fewest);
+                  return <td key={c.key}>{c.part && text ? <Behind to={listTo(x.key, { part: c.part, key: r.id })} label={`${r.name}, ${c.label.toLowerCase()}`}>{text}</Behind>
+                    : /^\D/.test(text) && !text.startsWith(">") ? <span className="text-muted sm">{text}</span> : text || <span title="None in this period">—</span>}</td>;
+                })}
+              </tr>
+            ))}
+          </tbody>
         </table>
       </div>
       {more}

@@ -63,7 +63,10 @@ def listed(m, figure, start=None, end=None, position_id=None, location_id=None, 
     scope = _scope(m, position_id, location_id)
     with in_bulk(m):
         f = Facts(m, first, last, scope)
-        found = [r for r in Rows(f).of(figure) if (not kinds or any(k in r["adds"] for k in kinds)) and (not month or r["month"] == month)
+        every = Rows(f)
+        # One asset's failures and stops are its own list: those inside it count for it too.
+        source = every.availability.rows_of(str(key)) if figure == "availability" and key else every.of(figure)
+        found = [r for r in source if (not kinds or any(k in r["adds"] for k in kinds)) and (not month or r["month"] == month)
                  and (not asset_id or r["group"][1] == asset_id) and (not key or _same(r.get("key"), key))
                  and (not person or matches(r, str(person)))]
         rows = sorted(_once(found, kinds), key=_order(figure, part), reverse=True)
@@ -173,6 +176,9 @@ def shown(f: Facts, r: Row) -> dict:
                              "open": w["status"] in OPEN_STATUSES, "opened": w["opened"], "closed": w.get("closed")},
         "plan": target and {"kind": f.r.kind(target), "id": target, "name": f.name(target)},
         "adds": _tidy(r["adds"]), "text": r["text"]}
+    if r.get("failure"):
+        report = r["failure"]["report"]
+        out["report"] = report and {"id": report["id"], "label": f.m._report_label(report), "title": report["title"]}
     if "outcome" in r:
         out |= {k: r[k] for k in ("outcome", "due", "until", "done_on", "moved_to", "reason", "days_late", "missed_new")}
     if "days" in r:

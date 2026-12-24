@@ -96,7 +96,7 @@
 @media screen and (max-width: 720px) {
   .jsheet section .table { table-layout: auto; }
   .jsheet :is(.jsheet-tick-col, .jsheet-short-col, .jsheet-name-col) { width: auto; }
-  .jsheet section .table th { white-space: normal; }
+  .jsheet section .table th { white-space: normal; overflow-wrap: normal; }
   .jsheet-fill { flex-wrap: wrap; }
   .jsheet { padding: var(--space-4) var(--space-3); }
   .jsheet-rows { grid-template-columns: minmax(0, 1fr); }

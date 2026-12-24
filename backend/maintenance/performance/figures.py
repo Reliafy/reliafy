@@ -11,6 +11,7 @@ from collections.abc import Iterable
 from typing import Any
 
 from backend.maintenance.core.dates_costs import date_text
+from backend.maintenance.performance import availability
 from backend.maintenance.performance.facts import Facts
 from backend.maintenance.performance.people import by_person, key_of
 from backend.maintenance.performance.rows import Rows
@@ -21,7 +22,7 @@ ENOUGH = 5
 
 #: Each figure's title, and its parts in order: (key, label).
 TITLES = {"visits": "Done on time", "overdue": "Overdue now", "work": "Planned work", "repair": "Repair time",
-          "downtime": "Downtime", "cost": "Cost", "deferred": "Deferred and skipped", "parts": "Parts used",
+          "downtime": "Downtime", "availability": "Availability and failures", "cost": "Cost", "deferred": "Deferred and skipped", "parts": "Parts used",
           "people": "Who did the work"}
 PARTS: dict[str, tuple[tuple[str, str], ...]] = {
     "visits": (("on_time", "On time"), ("late", "Late"), ("deferred", "Deferred past its original window"),
@@ -30,6 +31,7 @@ PARTS: dict[str, tuple[tuple[str, str], ...]] = {
     "work": (("planned", "Planned"), ("unplanned", "Not planned"), ("other", "Neither")),
     "repair": (("hours", "Hours logged"), ("days", "Days from raised to finished")),
     "downtime": (("unplanned", "Not planned"), ("planned", "Planned")),
+    "availability": (("failures", "Failures"), ("unplanned", "Stopped, not planned"), ("planned", "Stopped, planned")),
     "cost": (("labour", "Labour"), ("parts", "Parts"), ("other", "Other")),
     "deferred": (("deferred", "Deferred"), ("skipped", "Skipped"), ("left_off", "Left off a visit")),
     "parts": (("quantity", "Quantity"), ("cost", "Cost")),
@@ -54,6 +56,11 @@ HOW = {
     "downtime": ("Hours stopped in the period, from the stops recorded, counted once where they overlap.",
                  "An hour is not planned if either stop is. Time when something it's inside was stopped too counts there. Two "
                  "assets stopped at once count for each. A stop while it was out of service doesn't count."),
+    "availability": ("How much of the time each asset wasn't stopped, and how often it failed: a count of what happened, not a forecast.",
+                     "Availability is the share of its time in service with no stop recorded on it. Its failures are its own and "
+                     "those of everything inside it, as the failure ranking counts them. The time between them is its running time "
+                     "(by its operating plan or its hours counter, else all the time, less what it was stopped) over how many there "
+                     "were. The time stopped is for each stop that wasn't planned. A mean is given from 3."),
     "cost": ("Work orders finished in the period, each at the total on its own page.",
              "In the month it was finished: labour is hours at their rate, parts are quantity at their price. Consumables used "
              "in the period are in Other."),
@@ -217,6 +224,9 @@ class Figures:
             f"{plural(going, 'is', 'are')} still going, counted to now." if going else "",
             f"{plural(untimed, 'stop gives', 'stops give')} hours but no times, so an overlap with another can't be seen."
             if untimed else ""], "ranking": self._ranking(unplanned + planned)}
+
+    def _availability(self, rows: list[Row], sums: dict) -> dict:
+        return availability.figure(self.rows, rows, plural)
 
     def _ranking(self, here: float) -> dict:
         """The failure ranking's own downtime, beside this one, and why they aren't the same number."""

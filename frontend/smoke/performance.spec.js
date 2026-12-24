@@ -90,6 +90,54 @@ test("a line's figures, and the jobs behind each", async ({ page, request, probl
   await expectHealthy(page, problems, { chart: true });
 });
 
+test("how much of the time each asset was up, how often it failed, and what each number is from", async ({ page, request, problems }) => {
+  const tag = `a${Date.now()}`;
+  const post = (path, data) => postOk(request, `${M}${path}`, data);
+  const line1 = await post("/positions", { name: `Line ${tag}` });
+  const pump = await post("/positions", { name: `Pump ${tag}`, parent_id: line1.id });
+  const seal = await post("/positions", { name: `Seal ${tag}`, parent_id: pump.id });
+  // Ten whole days, 240 h. The pump: 24 h stopped in three goes and 12 h planned; three failures, one of them the seal's.
+  for (const [at, day] of [[pump, 9], [pump, 7], [seal, 5]]) await post("/failure-reports", { position_id: at.id, title: `Leaking ${day} ${tag}`, occurred_on: daysAgo(day) });
+  for (const day of [9, 7, 5]) await post("/stops", { position_id: pump.id, started: `${daysAgo(day)}T06:00`, ended: `${daysAgo(day)}T14:00` });
+  await post("/stops", { position_id: pump.id, started: `${daysAgo(3)}T06:00`, ended: `${daysAgo(3)}T18:00`, planned: true });
+  const at = `${PAGE}?from=${daysAgo(10)}&to=${daysAgo(1)}&at=position:${line1.id}`;
+  await open(page, at);
+  const up = card(page, "availability");
+  await expect(up).toContainText("a count of what happened, not a forecast");
+  const row = (name) => up.getByRole("row", { name: new RegExp(`^${name} ${tag}`) });
+  // Up 204 h of 240, or 216 without the planned stop; 204 h of running for three failures; 24 h in three stops.
+  await expect(row("Pump").getByRole("cell")).toHaveText([/^Pump /, "85.00%", "90.00%", "3", "68 h", "24 h", "8 h"]);
+  await expect(row("Seal").getByRole("cell")).toHaveText([/^Seal /, "No stops recorded", "—", "1", "Too few to say", "—", "—"]);
+  await expect(row("Line").getByRole("cell").nth(3)).toHaveText("3"); // a failure inside it is its own too; the pump's stops aren't
+  await up.scrollIntoViewIfNeeded();
+  await shot(page, "availability-1280");
+
+  // Each number opens what it's from.
+  await row("Pump").getByRole("link", { name: `Pump ${tag}, failures: 3. See the list` }).click();
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Availability and failures: Failures");
+  await expect(page.getByText("3 entries · Failures 3")).toBeVisible();
+  await expect(page.getByRole("link", { name: new RegExp(`Leaking 5 ${tag}`) })).toHaveAttribute("href", new RegExp(`tab=reports.*sel=${seal.id}`));
+  await page.goBack();
+  await row("Pump").getByRole("link", { name: `Pump ${tag}, stopped: 24 h. See the list` }).click();
+  await expect(page.locator("tfoot")).toContainText("24 h");
+  await expectHealthy(page, problems);
+
+  // On its own, in a sentence.
+  await open(page, `${PAGE}?from=${daysAgo(10)}&to=${daysAgo(1)}&at=position:${pump.id}`);
+  await expect(up).toContainText("Available 85.00% of the time, or 90.00% leaving out planned stops. 3 failures: 68 h of running between them, on average.");
+
+  await page.setViewportSize({ width: 400, height: 860 });
+  await open(page, at);
+  await expect(row("Pump")).toContainText("85.00%");
+  expect(await sideways(page)).toBeLessThanOrEqual(0);
+  if (SHOTS) await up.screenshot({ path: `${SHOTS}/availability-400.png` });
+  await open(page, `${at}&list=availability&key=${pump.id}`);
+  await expect(page.locator("tbody tr")).toHaveCount(7);
+  expect(await sideways(page)).toBeLessThanOrEqual(0);
+  await shot(page, "availability-list-400");
+  await expectHealthy(page, problems);
+});
+
 test("the period, the place picked from the list, and the export", async ({ page, request, problems }) => {
   const tag = `p${Date.now()}`;
   const x = await line(request, tag);

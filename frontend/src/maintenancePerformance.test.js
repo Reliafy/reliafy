@@ -1,8 +1,8 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {
-  ASSET_COLUMNS, PERSON_COLUMNS, amountColumns, amountText, answerText, asked, bare, firstDay, hasPeople, listCount, listScope, listTitle, money, monthChart, partRows, placeOptions, query,
-  rowText, shortMonth, tiles, withList, withPeriod, withPlace,
+  ASSET_COLUMNS, PERSON_COLUMNS, UP_COLUMNS, amountColumns, amountText, answerText, asked, bare, firstDay, hasPeople, listCount, listScope, listTitle, money, monthChart, partRows, placeOptions, query,
+  rowText, shortMonth, tiles, upText, withList, withPeriod, withPlace,
 } from "./maintenancePerformance.js";
 
 const Q = (s) => new URLSearchParams(s);
@@ -129,6 +129,26 @@ test("the table by asset gives counts, not percentages, and nothing where there'
     downtime: { unplanned: 12.5, planned: 3 }, cost: { total: 0 },
   };
   assert.deepEqual(ASSET_COLUMNS.map((c) => c.text(row)), ["5 of 6", "", "3 of 5", "None logged", "12.5 h", ""]);
+});
+
+test("availability: a share of the time to two places, and a mean only from enough", () => {
+  assert.deepEqual([null, 1, 0.99996, 0.9921, 0.9].map(upText), ["", "100%", ">99.99%", "99.21%", "90.00%"]);
+  const cells = (r) => UP_COLUMNS.map((c) => c.text(r, 3));
+  const pump = { availability: 0.9583, availability_unplanned: 0.975, failures: 3, mean_between: 2190.4, stopped: { unplanned: 18, planned: 12 },
+    unplanned_stops: 3, mean_stopped: 6.25 };
+  assert.deepEqual(cells(pump), ["95.83%", "97.50%", "3", "2,190 h", "18 h", "6.3 h"]);
+  assert.deepEqual(cells({ ...pump, failures: 2, mean_between: null, unplanned_stops: 1, mean_stopped: null }).slice(2),
+    ["2", "Too few to say", "18 h", "Too few to say"]);
+  assert.equal(cells({ ...pump, mean_between: null })[3], "No running time"); // its operating plan has none in the period
+  assert.deepEqual(cells({ availability: null, availability_unplanned: null, failures: 1, mean_between: null, stopped: { unplanned: 0, planned: 0 }, unplanned_stops: 0, mean_stopped: null }),
+    ["No stops recorded", "", "1", "Too few to say", "", ""]);
+  // An asset's list says how many failures, and the hours; the asset asked about isn't named twice.
+  const up = { title: "Availability and failures", parts: [{ key: "failures", label: "Failures" }, { key: "unplanned", label: "Stopped, not planned" }, { key: "planned", label: "Stopped, planned" }],
+    listed: [{ key: "p1", id: "p1", name: "Line" }, { key: "p2", id: "p2", name: "Pump A" }] };
+  assert.equal(listCount({ figure: "availability", total: 5, adds: { failures: 3, unplanned: 18 } }, up), "5 entries · Failures 3 · Stopped, not planned 18 h");
+  const read = { start: "2026-01-01", end: "2026-12-24", scope: { kind: "position", id: "p1", name: "Line" }, months: [], assets: [], figures: { availability: up } };
+  assert.deepEqual(listScope({ figure: "availability", key: "p2" }, read), ["2026-01-01 to 2026-12-24", "Line", "Pump A"]);
+  assert.deepEqual(listScope({ figure: "availability", key: "p1" }, read), ["2026-01-01 to 2026-12-24", "Line"]);
 });
 
 test("the table by person: each column adds up, and nobody named is no table", () => {

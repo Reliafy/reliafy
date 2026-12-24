@@ -3,6 +3,7 @@
 // asked in the address, and puts its figures into tiles, bars and table cells. Pure, so tested on its own.
 import { formatChance, formatCount, formatDecimals } from "./format.js";
 import { hoursText } from "./assetStops.js";
+import { availabilityText } from "./maintainability.js";
 import { prefixCurrency } from "./money.js";
 import { COLORWAY, INK, SURFACE } from "./plotTheme.js";
 
@@ -108,6 +109,7 @@ export const FIGURES = {
   work: { rows: ["work order"], amount: count, chart: ["planned", "unplanned", "other"] },
   repair: { rows: ["repair"], amount: { hours, days }, chart: ["hours"], sums: ["hours", "days"] },
   downtime: { rows: ["stop"], amount: hours, chart: ["unplanned", "planned"], sums: ["unplanned", "planned"] },
+  availability: { rows: ["entry", "entries"], amount: { failures: count, unplanned: hours, planned: hours }, sums: ["failures", "unplanned", "planned"] },
   cost: { rows: ["entry", "entries"], amount: money, chart: ["labour", "parts", "other"], sums: ["labour", "parts", "other"] },
   deferred: { rows: ["entry", "entries"], amount: count },
   parts: { rows: ["part used", "parts used"], amount: { quantity: count, cost: money }, sums: ["quantity", "cost"] },
@@ -241,6 +243,26 @@ export const ASSET_COLUMNS = [
   { key: "cost", label: "Cost", unit: "in all", text: (r) => (r.cost.total ? wholeMoney(r.cost.total) : "") },
 ];
 
+// ---- availability ---------------------------------------------------------------------------------------
+
+// A share of the time to two places, as the reliability pages give an availability; never 100% if it stopped at all.
+export const upText = (v) => (v == null ? "" : v >= 1 ? "100%" : v > 0.9999 ? ">99.99%" : availabilityText(v));
+const TOO_FEW = "Too few to say";
+// Hours: whole from 100 ("2,190 h"), else to the tenth.
+const meanText = (v) => `${formatDecimals(v, { max: v >= 100 ? 0 : 1 })} h`;
+
+// The table of assets: {key, label, unit, part?, text(row)}. A column with a part opens what it's from: the asset's
+// failures, or its stops. ``fewest``: how many a mean is given from.
+export const UP_COLUMNS = [
+  { key: "all", label: "Availability", unit: "all stops", text: (r) => upText(r.availability) || "No stops recorded" },
+  { key: "unplanned", label: "Availability", unit: "unplanned stops only", text: (r) => upText(r.availability_unplanned) },
+  { key: "failures", part: "failures", label: "Failures", unit: "in the period", text: (r) => (r.failures ? formatCount(r.failures) : "") },
+  { key: "between", label: "Mean time between failures", unit: "of running time",
+    text: (r, fewest) => (r.mean_between ? meanText(r.mean_between) : r.failures >= fewest ? "No running time" : r.failures ? TOO_FEW : "") },
+  { key: "stopped", part: "unplanned", label: "Stopped", unit: "not planned", text: (r) => (r.stopped.unplanned ? hours(r.stopped.unplanned) : "") },
+  { key: "each", label: "Mean time stopped", unit: "each unplanned stop", text: (r) => (r.mean_stopped ? meanText(r.mean_stopped) : r.unplanned_stops ? TOO_FEW : "") },
+];
+
 // ---- by person ------------------------------------------------------------------------------------------
 
 // Whether anyone is named on the work, or on its hours: with nobody, there's no table to show.
@@ -283,7 +305,7 @@ export function listScope(list, read, fmtDate = (d) => d) {
   return [list.figure === "overdue" ? `As of ${fmtDate(read.today)}` : month || `${fmtDate(read.start)} to ${fmtDate(read.end)}`,
     read.scope.kind !== "all" && read.scope.name,
     read.assets.find((r) => r.id === list.asset_id && r.id !== read.scope.id)?.name,
-    list.key && (x.reasons?.find((r) => r.key === list.key)?.reason || x.listed?.find((p) => p.key === list.key)?.name || list.key),
+    list.key && list.key !== read.scope.id && (x.reasons?.find((r) => r.key === list.key)?.reason || x.listed?.find((p) => p.key === list.key)?.name || list.key),
     list.person && (read.figures.people?.listed.find((p) => p.key === list.person)?.name || list.person)].filter(Boolean);
 }
 

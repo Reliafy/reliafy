@@ -98,7 +98,7 @@ test("a long package's visit runs over pages and loses nothing", async ({ page, 
     const made = await post(`/positions/${at.id}/tasks`, {
       name: `Inspection ${i + 1} of six`, interval: 3, unit: "months", trade: "Fitter",
       instructions: `Work through inspection ${i + 1} from the drive end. Compare what you find with the last visit and write down anything that has changed since.`,
-      checklist: [...STEPS.map((x) => `${i + 1}. ${x}`), { text: `${i + 1}. Bearing temperature`, kind: "number", unit: "°C", highest: 80 }],
+      checklist: [...STEPS.map((x) => `${x} (${i + 1})`), { text: `Bearing temperature (${i + 1})`, kind: "number", unit: "°C", highest: 80 }],
     });
     const id = made.id || made.tasks.at(-1).id;
     ids.push(id);
@@ -113,7 +113,7 @@ test("a long package's visit runs over pages and loses nothing", async ({ page, 
   for (let i = 1; i <= 6; i += 1) {
     await expect(sheet).toContainText(`Inspection ${i} of six`);
     await expect(sheet).toContainText(`Isolate at point ${i}`);
-    for (const x of STEPS) await expect(sheet).toContainText(`${i}. ${x}`);
+    for (const x of STEPS) await expect(sheet).toContainText(`${x} (${i})`);
   }
   await expectHealthy(page, problems, { label: "a package's sheet" });
   await shot(page, "sheet-package-1280", { fullPage: true });
