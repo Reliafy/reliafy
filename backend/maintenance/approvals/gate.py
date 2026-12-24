@@ -37,6 +37,7 @@ from backend.maintenance.approvals.people import is_team
 from backend.maintenance.approvals.says import plan_lines
 from backend.maintenance.core.errors import Invalid, NotFound
 from backend.maintenance.long_work import when_settled
+from backend.maintenance.rcm_decisions import SERIOUS
 from backend.maintenance.store import new_id
 
 logger = logging.getLogger(__name__)
@@ -278,13 +279,24 @@ def _what_it_is(trial) -> dict | None:
     others, for a batch that is several. None: nothing a rule can cover."""
     events = trial.copy.s.log.since(0)
     parts = []
-    if any(_classes.PLAN in _classes.class_of(e) for e in events):
+    if any(_classes.PLAN in _classes.class_of(e) for e in events) or _less_serious(trial):
         parts.append({"kind": "plan_change", **trial.live._context_of(trial)})
     parts += trial.copy.asks
     if not parts:
         return None
     first, *rest = parts
     return {**first, **({"also": rest} if rest else {})}
+
+
+def _less_serious(trial) -> bool:
+    """Whether a failure mode with tasks stops being a safety or environmental one. That's a plan change though its
+    tasks stay as they are: they'd no longer be ones a rule on safety tasks holds."""
+    for nid in trial.touched():
+        was, now = (m.s.node(m.org, nid, "FailureMode") for m in (trial.live, trial.copy))
+        if was and now and was.get("consequence") in SERIOUS and now.get("consequence") not in SERIOUS \
+                and any(not t.get("retired") for t in trial.live.s.inn(trial.live.org, nid, "MITIGATES")):
+            return True
+    return False
 
 
 def title_of(says: list[str], trial) -> str:

@@ -8,6 +8,7 @@ from datetime import date
 from backend.maintenance.approvals.rules import joined
 from backend.maintenance.plan_dates import WORDS as COUNTS_FROM
 from backend.maintenance.plans import OFTEN
+from backend.maintenance.rcm_decisions import CONSEQUENCE_OPTIONS
 
 MOST = 100  # lines said of one change; the rest are counted
 _THINGS = {"Task": "task", "WorkPackage": "package", "FailureMode": "failure mode", "Position": "position",
@@ -20,6 +21,7 @@ _FIELDS = {"trade": "who may do it", "checklist": "steps", "text": "name", "outc
            "rule": "calendar rule", "non_working": "what a non-working day does"}
 
 
+_CONSEQUENCES = {c["id"]: c["label"] for c in CONSEQUENCE_OPTIONS}
 MOST_MEMBERS = 4  # of a package's tasks, said one by one
 
 
@@ -96,10 +98,13 @@ def _line(m, was: dict | None, now: dict | None, name: str, fields_of) -> str | 
         out.append(f"the next one counts from {COUNTS_FROM[after.get('counts_from') or 'done'].lower()}")
     if "limit_accepted" in changed:
         out.append("may be done later than its own limit" if after.get("limit_accepted") else "no later than its own limit again")
+    if "consequence" in changed:
+        new, old = (_CONSEQUENCES.get(side.get("consequence"), "none").lower() for side in (after, before))
+        out.append(f"consequence {new}, was {old}")
     if "members" in changed:
         out += _members(m, before.get("members") or [], after.get("members") or [])
     others = dict.fromkeys(_FIELDS.get(k) or k.replace("_", " ") for k in changed
-                           if k not in how and k not in ("name", "counts_from", "limit_accepted", "members")
+                           if k not in how and k not in ("name", "counts_from", "limit_accepted", "members", "consequence")
                            and not k.endswith("_id"))
     if others:
         out.append(f"{joined(list(others))} changed")

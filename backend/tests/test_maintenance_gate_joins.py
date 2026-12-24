@@ -306,6 +306,28 @@ def test_a_failure_reports_change_to_a_task_a_rule_covers_is_held_and_noted_when
     _rebuilt(web)
 
 
+def test_a_failure_mode_with_tasks_that_stops_being_a_safety_one_is_asked_about(web, clock):
+    """Its tasks stay as they are, but a rule on safety tasks would no longer hold them."""
+    m = web.m()
+    boiler = m.create_position("Boiler")["id"]
+    burst, leak = (m.add_failure_mode(boiler, text)["id"] for text in ("Shell bursts", "Gauge leaks"))
+    for mode in (burst, leak):
+        m.decide_failure_mode(mode, consequence="safety")
+    m.add_mode_task(burst, "Test the relief valve", outcome="fixed_interval", interval=12, unit="months")
+    web.rule("change_legal_or_safety_task")
+
+    def path(mode):
+        return f"{M}/failure-modes/{mode}/decision"
+    held = _held(web, "PUT", path(burst), {"consequence": "operational"})
+    assert held["says"] == ["“Shell bursts”: consequence operational, was safety"]
+    request = _send(web, "PUT", path(burst), {"consequence": "operational"})
+    # With no task there is nothing the rule holds yet, and one made more serious is held all the more after.
+    assert web.call("PUT", path(leak), "alex", {"consequence": "operational"}).status_code == 200
+    assert web.call("PUT", path(leak), "alex", {"consequence": "environmental"}).status_code == 200
+    assert _yes(web, request)["done"] is True and web.m().s.node(web.org, burst)["consequence"] == "operational"
+    _rebuilt(web)
+
+
 def test_an_action_that_proposes_something_else_by_then_isnt_made(web, leak):
     web.rule("plan_change")
     action = leak["propose"](leak["test"])
