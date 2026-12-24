@@ -82,6 +82,7 @@ export const SYNONYMS = {
     "parts and stock", "part number", "serial numbers", "build items", "revision"],
   "/asset-register": ["asset register", "sites", "equipment", "hierarchy", "register", "explorer"],
   "/maintenance/work-orders": ["work orders", "jobs", "due work", "overdue"],
+  "/maintenance/calendar": ["work ahead", "schedule", "planner", "workload", "hours available", "shutdowns"],
   "/maintenance/packages": ["work packages", "maintenance plan", "planned maintenance", "pm"],
   "/maintenance/plans": ["maintenance plan", "plan versions", "plan drafts", "plan review"],
   "/maintenance/rcm": ["rcm", "reliability centred maintenance", "reliability centered maintenance", "maintenance strategy"],

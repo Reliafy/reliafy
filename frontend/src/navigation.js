@@ -28,7 +28,7 @@
 // Pure data and functions (no React): the Sidebar draws it, section headers
 // take their breadcrumbs from it, Home reads the roles, and the tests check it.
 import { APPROVALS_PATH } from "./approvals.js";
-import { ORDERS_PATH, PACKAGES_PATH, PLANS_PATH } from "./maintenanceOrders.js";
+import { CALENDAR_PATH, ORDERS_PATH, PACKAGES_PATH, PLANS_PATH } from "./maintenanceOrders.js";
 
 // System models' block diagrams: the menu's word, the list page's title
 // (so the two agree) and its address. Change them here, in this one place.
@@ -46,6 +46,8 @@ export const ORDERS_LABEL = "Orders";
 export const PACKAGES_LABEL = "Packages";
 export const APPROVALS_LABEL = "Approvals";
 export const PLANS_LABEL = "Plans";
+// The jobs and visits by day, and the hours each week needs.
+export const CALENDAR_LABEL = "Calendar";
 export { ORDERS_PATH, PACKAGES_PATH };
 
 // The Explorer, Assets' tree pane over the register: its name on the page and
@@ -114,6 +116,7 @@ export const ENTRIES = [
     opensOnFirstChild: true,
     children: [
       { to: ORDERS_PATH, label: ORDERS_LABEL, needs: "work_orders" },
+      { to: CALENDAR_PATH, label: CALENDAR_LABEL, needs: "work_orders" },
       { to: PACKAGES_PATH, label: PACKAGES_LABEL, needs: "maintenance" },
       { to: PLANS_PATH, label: PLANS_LABEL, needs: "maintenance" },
       { to: APPROVALS_PATH, label: APPROVALS_LABEL, needs: "approvals", count: "waiting" },

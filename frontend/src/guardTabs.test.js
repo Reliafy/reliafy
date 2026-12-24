@@ -39,6 +39,7 @@ const TAB_FRAMES = {
   "views/SettingsPage.jsx": "page",
   "views/MaintenanceOrders.jsx": "page",
   "views/MaintenancePlans.jsx": "page",
+  "views/MaintenanceCalendar.jsx": "page",
   "views/MaintenancePlan.jsx": "page",
   "views/RcmStudyPage.jsx": "page",
   "views/StrategyTestPlanning.jsx": "page",

@@ -20,7 +20,7 @@ The one template for a section's landing page and its children's list pages (Mod
 - `SectionEmpty`: `title`, `body`, `action`, `help`.
 
 - `SectionToolbar` (`components/SectionToolbar.jsx`, re-exported from `SectionPage.jsx`): `count`, `start` (things that sit right after the count: tag chips, a List / Structure switch), `children` (the filters, at the right before the search), `search` (`{ value, onChange, placeholder, label? }`), `className` (layout only). `countText(shown, total, [one, many])` writes the usual count.
-- `ListFilter`: `label` (its accessible name, "Type", "Status"), `value`, `onChange`, `options` (`[{ value, label }]`, the "show everything" choice first with value `""`).
+- `ListFilter`: `label` (its accessible name, "Type", "Status"), `value`, `onChange`, `options` (`[{ value, label }]`, the "show everything" choice first with value `""`); `searchable` as `Select`'s, for a long list to find one in (every asset and place).
 
 ## The bar: `SectionToolbar`
 

@@ -21,7 +21,7 @@ What it shows, in order: what moved the visit in one sentence, with the original
 - Off a non-working day, the sentence gives both days with their weekday. Where the law is why it went to the working day before instead of after, it says so: "Due Sat 2 Jan 2027, which isn't a working day. It's required by law, a regulation or a standard, so it's on Thu 31 Dec 2026."
 - The original date is never replaced: the new date shows with "moved from 23 Jan 2027" (`movedFrom`) under it in a table.
 - Why one is greyed is a `Reason` beside the buttons (a job that has been started). Someone who may only read the page gets the buttons greyed and Change… left out; why is said once, under the page's heading (`ViewOnlyNote`, see [`ViewOnly.md`](ViewOnly.md)).
-- From a row's ⋯ menu, "Defer…" and "Skip…" open the same dialog through `MoveVisitDialog`, which reads the visit first and says why when there's none to move.
+- From a row's ⋯ menu, "Defer…" and "Skip…" open the same dialog through `MoveVisitDialog`, which reads the visit first and says why when there's none to move. `to` fills in the new date: the day a visit was dropped on, on the calendar (see [`Calendar.md`](Calendar.md)).
 - **Edit work order** shows a planned visit's date as text with **Defer…** (`Button` secondary, `sm`) beside it, never a date box: a later date is a deferral. The dialog opens over the form, which stays open with what was typed. Other work keeps its date box.
 
 ## The dialog

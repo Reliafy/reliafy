@@ -1,0 +1,154 @@
+// Maintenance › Calendar: a job dragged to another day is planned for it and nothing else, a visit dragged goes
+// through Defer, a team's rule holds it where it was, and the keyboard and the ⋯ menu do the same. A list on a
+// phone. Work ahead: the hours each week needs beside what each trade has.
+import { test, expect, open } from "./health.js";
+import { asks, day, healthy, sendIt, sent, sideways, team, typed } from "./team.js";
+
+// A Wednesday at least ten days on, so the days beside it are always in the same week of the grid.
+const WED = Array.from({ length: 7 }, (_, i) => day(10 + i)).find((d) => new Date(`${d}T00:00:00Z`).getUTCDay() === 3);
+const plus = (iso, n) => new Date(Date.parse(`${iso}T00:00:00Z`) + n * 86400000).toISOString().slice(0, 10);
+const THU = plus(WED, 1);
+
+async function yard(page, request, what = null) {
+  let guard, job;
+  const t = await team(page, request, what, {}, async (send, p) => {
+    guard = await send("post", `/positions/${p.id}/tasks`, { name: "Inspect the guard", interval: 28, unit: "days", trade: "Fitter", last_done: plus(WED, -28) });
+    await send("patch", `/tasks/${guard.id}`, { resources: { labour: [{ trade: "Fitter", people: 2, hours: 3 }] } });
+    job = await send("post", "/work-orders", { position_id: p.id, title: "Repack the gland", type: "corrective", due: WED });
+    await send("post", "/work-orders", { position_id: p.id, title: "Oil leak at the flange", type: "corrective", due: day(-3) });
+  });
+  const on = (iso, name) => page.locator(`[data-day="${iso}"] .cal-entry`, { hasText: name });
+  return { ...t, guard, job, on, cell: (iso) => page.locator(`[data-day="${iso}"]`), wo: () => t.send("get", `/work-orders/${job.id}`),
+    due: async () => (await t.send("get", `/visits/${guard.id}`)).due };
+}
+
+test("a dragged job is planned for the day and keeps its due date, with an undo", async ({ page, request, problems }) => {
+  const t = await yard(page, request);
+  try {
+    await open(page, `/maintenance/calendar?day=${WED}`);
+    await expect(page.getByRole("region", { name: "Late" }).getByText("Oil leak at the flange")).toBeVisible();
+    await t.on(WED, "Repack the gland").dragTo(t.cell(THU));
+    await expect(t.on(THU, "Repack the gland")).toBeVisible();
+    await expect(t.on(WED, "Repack the gland")).toHaveCount(0);
+    await expect.poll(async () => { const w = await t.wo(); return [w.planned_for, w.due]; }).toEqual([THU, WED]);
+    await page.getByRole("button", { name: "Undo", exact: true }).click();
+    await expect(t.on(WED, "Repack the gland")).toBeVisible();
+    await expect.poll(async () => (await t.wo()).planned_for || null).toBe(null);
+
+    // A late job planned for a day is on it, and late still.
+    await page.getByRole("region", { name: "Late" }).locator(".cal-entry", { hasText: "Oil leak" }).dragTo(t.cell(THU));
+    await expect(t.on(THU, "Oil leak")).toContainText("Late, due");
+    await expect(page.getByRole("region", { name: "Late" })).toHaveCount(0);
+    await healthy(page, problems, "a job dragged");
+  } finally {
+    await t.gone();
+  }
+});
+
+test("a dragged visit opens Defer on that day; under a team's rule it stays where it was", async ({ page, request, problems }) => {
+  const t = await yard(page, request, ["defer_visit"]);
+  try {
+    await open(page, `/maintenance/calendar?day=${WED}`);
+    await t.on(WED, "Inspect the guard").dragTo(t.cell(plus(WED, -1)));
+    await expect(page.getByText("A visit can only move later. To do it sooner, raise its job.")).toBeVisible();
+    await t.on(WED, "Inspect the guard").dragTo(t.cell(THU));
+    const dialog = page.getByRole("dialog", { name: "Defer Inspect the guard" });
+    await expect(dialog.getByLabel("New date").first()).toHaveValue(new RegExp(`^${Number(THU.slice(8))} \\w{3} ${THU.slice(0, 4)}$`));
+    await dialog.getByLabel("Why").fill("The line runs that day");
+    await dialog.getByRole("button", { name: "Defer it" }).click();
+    await expect(asks(page)).toContainText("must approve it first. Nothing has been changed yet.");
+    await sendIt(page);
+    await expect(sent(page)).toHaveCount(0);
+    await expect(t.on(WED, "Inspect the guard")).toBeVisible();
+    await expect(t.on(THU, "Inspect the guard")).toHaveCount(0);
+    expect(await t.due()).toBe(WED);
+    await t.approve();
+    expect(await t.due()).toBe(THU);
+    await page.reload();
+    await expect(t.on(THU, "Inspect the guard")).toBeVisible();
+    await healthy(page, problems, "a visit held where it was");
+  } finally {
+    await t.gone();
+  }
+});
+
+test("the keyboard and the menu move a job and a visit too", async ({ page, request, problems }) => {
+  const t = await yard(page, request);
+  try {
+    await open(page, `/maintenance/calendar?view=week&day=${WED}`);
+    const link = t.on(WED, "Repack the gland").getByRole("link");
+    await link.focus();
+    await page.keyboard.press("Space");
+    await page.keyboard.press("ArrowRight");
+    await expect(page.locator('[role="status"]', { hasText: "Repack the gland" })).toHaveCount(1);
+    await page.keyboard.press("Escape");
+    expect((await t.wo()).planned_for || null).toBe(null);
+    await page.keyboard.press("Space");
+    await page.keyboard.press("ArrowRight");
+    await page.keyboard.press("Enter");
+    await expect.poll(async () => (await t.wo()).planned_for).toBe(THU);
+    await expect(t.on(THU, "Repack the gland")).toBeVisible();
+
+    // The menu, by the keyboard: the entry's ⋯, then Defer…
+    await t.on(WED, "Inspect the guard").getByRole("button", { name: "Actions for Inspect the guard" }).press("Enter");
+    await page.getByRole("menuitem", { name: "Defer…" }).click();
+    const dialog = page.getByRole("dialog", { name: "Defer Inspect the guard" });
+    await dialog.getByLabel("New date").first().fill(typed(THU));
+    await dialog.getByLabel("New date").first().blur();
+    await dialog.getByLabel("Why").fill("The line runs that day");
+    await dialog.getByRole("button", { name: "Defer it" }).click();
+    await expect(dialog).toHaveCount(0);
+    await expect(t.on(THU, "Inspect the guard")).toBeVisible();
+    expect(await t.due()).toBe(THU);
+    await healthy(page, problems, "moved from the keyboard and the menu");
+  } finally {
+    await t.gone();
+  }
+});
+
+test("on a phone the days are a list, and a job is planned from its menu", async ({ page, request, problems }) => {
+  const t = await yard(page, request);
+  try {
+    await page.setViewportSize({ width: 400, height: 860 });
+    await open(page, `/maintenance/calendar?view=week&day=${WED}`);
+    await expect(page.locator(".cal-grid")).toHaveCount(0);
+    const line = page.locator(".cal-list .cal-entry", { hasText: "Repack the gland" });
+    await line.getByRole("button", { name: /^Actions for/ }).click();
+    await page.getByRole("menuitem", { name: "Plan for…" }).click();
+    const dialog = page.getByRole("dialog", { name: /^Plan #\d+ Repack the gland/ });
+    await dialog.getByLabel(/^Planned for/).first().fill(typed(THU));
+    await dialog.getByLabel(/^Planned for/).first().blur();
+    await dialog.getByRole("button", { name: "Save" }).click();
+    await expect(dialog).toHaveCount(0);
+    await expect(line).toContainText("Due ");
+    expect((await t.wo()).planned_for).toBe(THU);
+    expect(await sideways(page)).toBeLessThanOrEqual(0);
+    await healthy(page, problems, "the calendar on a phone");
+  } finally {
+    await t.gone();
+  }
+});
+
+for (const width of [1280, 400]) {
+  test(`work ahead says which week a trade has too much in, at ${width} px`, async ({ page, request, problems }) => {
+    const t = await yard(page, request);
+    try {
+      await page.setViewportSize({ width, height: 900 });
+      await open(page, "/maintenance/calendar?tab=ahead");
+      await expect(page.getByText("6 h", { exact: true }).or(page.getByText("Fitter: 6 h")).first()).toBeVisible();
+      await page.getByRole("button", { name: "Hours available…" }).click();
+      const dialog = page.getByRole("dialog", { name: "Hours available" });
+      await dialog.getByLabel("Fitter").fill("4");
+      await dialog.getByRole("button", { name: "Save" }).click();
+      await expect(dialog).toHaveCount(0);
+      await expect(page.getByText("2 h over").first()).toBeVisible();
+      expect(await sideways(page)).toBeLessThanOrEqual(0);
+      // The week opens on the calendar.
+      await page.getByRole("link", { name: / to / }).nth(1).click();
+      await expect(page.getByRole("tab", { name: "Calendar" })).toHaveAttribute("aria-selected", "true");
+      await healthy(page, problems, `work ahead at ${width} px`);
+    } finally {
+      await t.gone();
+    }
+  });
+}

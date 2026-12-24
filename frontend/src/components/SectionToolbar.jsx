@@ -32,8 +32,9 @@ export default function SectionToolbar({ count, start = null, children = null, s
 // SegmentedControl switches a view, never filters a list.
 //   label    its accessible name ("Type", "Status")
 //   options  [{ value, label }], the "show everything" choice first with value ""
-export function ListFilter({ label, value, onChange, options }) {
-  return <Select className="section-type-filter" ariaLabel={label} value={value} onChange={onChange} options={options} />;
+//   searchable  as Select's: a box to find a choice (left out: only in a long list)
+export function ListFilter({ label, value, onChange, options, searchable }) {
+  return <Select className="section-type-filter" ariaLabel={label} value={value} onChange={onChange} options={options} searchable={searchable} />;
 }
 
 // The count line's usual words: "12 models", "1 model", or "3 of 12 models" while a search or a
