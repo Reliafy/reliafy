@@ -145,7 +145,7 @@ _HAPPENED = {"Reading", "Action", "Fitment", "Placement", "Stock", "LoggedEvent"
 _MOVES = {
     "Task": {"last_done", "last_done_reading", "last_done_reading_estimated", "owed_from", "carried_overdue",
              "done_before_fit", "done_for", "plan", "restart", "restarts", "credits", "visit_changes"},
-    "WorkPackage": {"timing_changed", "joined", "restart", "restarts", "visit_changes"},
+    "WorkPackage": {"timing_changed", "joined", "windows", "restart", "restarts", "visit_changes"},
     "MeasurementPoint": {"latest_on"},
     "": {"out_of_service", "service_history", "note_history", "draft_id", "apply_id"},
 }

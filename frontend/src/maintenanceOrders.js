@@ -6,6 +6,7 @@ import { lateBy, lateVisit } from "./visitLate.js";
 
 export const ORDERS_PATH = "/maintenance/work-orders";
 export const PACKAGES_PATH = "/maintenance/packages";
+export const PERFORMANCE_PATH = "/maintenance/performance";
 export const PLANS_PATH = "/maintenance/plans";
 export const CALENDAR_PATH = "/maintenance/calendar";
 export const STORES_PATH = "/maintenance/stores";

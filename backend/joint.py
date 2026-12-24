@@ -29,6 +29,7 @@ import numpy as np
 import pandas as pd
 
 from backend.fitting import FitError
+from backend.joint_pieces import in_pieces
 from backend.units import DAYS_PER, canonical_unit, normalize_unit, singular_unit, unit_in_text
 from backend.warn_capture import collect_warnings, ignore_warnings
 from backend.numbers import finite_or_none as _f
@@ -890,7 +891,7 @@ def predict(model, covariates: Optional[dict], markers, age: Optional[float]):
     if age is None and readings:
         age = max(readings)
     try:
-        pred = model.predict(Z, readings or None, given=None if age is None else float(age))
+        pred = in_pieces(model.predict(Z, readings or None, given=None if age is None else float(age)))
     except (TypeError, ValueError) as exc:
         raise FitError(str(exc)) from exc
     library = pred.remaining_life

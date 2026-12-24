@@ -340,10 +340,7 @@ class StopOps:
         first = _day(start, "first day", (date.fromisoformat(last) - timedelta(days=USUAL_DAYS - 1)).isoformat())
         if first > last:
             raise Invalid("The first day is after the last.")
-        tz = self.tz or timezone.utc
-        a, b = date.fromisoformat(first), date.fromisoformat(last) + timedelta(days=1)
-        window = (datetime(a.year, a.month, a.day, tzinfo=tz).astimezone(timezone.utc),
-                  datetime(b.year, b.month, b.day, tzinfo=tz).astimezone(timezone.utc))
+        window = self._days_window(first, last)
         laid_up: dict[str, Spans] = {}
         rows, totals = self._downtime_at(node["id"], window, laid_up)
         inside: list[dict[str, Any]] = []
@@ -363,6 +360,13 @@ class StopOps:
                 "time_zone": self.time_zone, **totals,
                 "stops": [self._stop_view(x, laid_up) for x in rows[:MAX_LISTED]], "stops_total": len(rows),
                 "out_of_service_hours": round(hours_of(out), 2), "inside": inside}
+
+    def _days_window(self, first: str, last: str) -> tuple[datetime, datetime]:
+        """From the start of one day to the end of another, in the workspace's zone."""
+        tz = self.tz or timezone.utc
+        a, b = date.fromisoformat(first), date.fromisoformat(last) + timedelta(days=1)
+        return (datetime(a.year, a.month, a.day, tzinfo=tz).astimezone(timezone.utc),
+                datetime(b.year, b.month, b.day, tzinfo=tz).astimezone(timezone.utc))
 
     def _downtime_at(self, position_id: str, window, laid_up: dict[str, Spans]) -> tuple[list[dict], dict]:
         """A position's stops in the window, the latest first, and its hours."""
