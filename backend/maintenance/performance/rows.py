@@ -10,6 +10,7 @@ from __future__ import annotations
 from collections.abc import Callable, Iterator
 from datetime import date, datetime, timedelta, timezone
 
+from backend.maintenance.core.dates_costs import date_text
 from backend.maintenance.core.terms import OPEN_STATUSES
 from backend.maintenance.performance.facts import Facts
 from backend.maintenance.performance.overdue import band, overdue
@@ -232,8 +233,13 @@ class Rows:
         if x.get("hours"):
             when = f"{x['hours']:g} h that day"
         else:
-            ended = self._local(x["ended"]) if x.get("ended") else ""
-            when = f"{self._local(x['started'])} to {ended}" if ended else f"{self._local(x['started'])}, still stopped"
+            day, clock = self._local(x["started"]).split(" ")
+            when = f"{date_text(day, 'exact')} {clock}"
+            if x.get("ended"):
+                end_day, clock = self._local(x["ended"]).split(" ")
+                when += f" to {clock}" if end_day == day else f" to {date_text(end_day, 'exact')} {clock}"
+            else:
+                when += ", still stopped"
         bits = [when]
         if out > 0.005:
             bits.append(f"{_hours(out)} h while out of service, not counted")

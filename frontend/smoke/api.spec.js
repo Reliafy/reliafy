@@ -25,6 +25,9 @@ const SIGNED_IN = [
   ["POST", "/api/maintenance/export"],
   ["GET", "/api/maintenance/export/xlsx"],
   ["GET", "/api/maintenance/work-orders/export"], // Orders' Export
+  ["GET", "/api/maintenance/performance"], // Maintenance › Performance
+  ["GET", "/api/maintenance/performance/rows?figure=visits"],
+  ["GET", "/api/maintenance/performance/export"],
   // The asset tree in a spreadsheet, both ways (the Explorer's Import from Excel and Export).
   ["GET", "/api/maintenance/hierarchy/export"],
   ["GET", "/api/maintenance/approvals/settings"], // Team settings › Approvals

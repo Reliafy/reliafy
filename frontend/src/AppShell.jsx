@@ -74,6 +74,7 @@ const MaintainabilityPage = lazy(() => import("./views/MaintainabilityPage.jsx")
 const MaintenanceOrders = lazy(() => import("./views/MaintenanceOrders.jsx"));
 const MaintenancePackages = lazy(() => import("./views/MaintenancePackages.jsx"));
 const MaintenanceFieldReports = lazy(() => import("./views/MaintenanceFieldReports.jsx"));
+const MaintenancePerformance = lazy(() => import("./views/MaintenancePerformance.jsx"));
 const MaintenanceApprovals = lazy(() => import("./views/MaintenanceApprovals.jsx"));
 const MaintenancePackage = lazy(() => import("./views/MaintenancePackage.jsx"));
 const MaintenancePlans = lazy(() => import("./views/MaintenancePlans.jsx"));
@@ -334,6 +335,10 @@ function Shell() {
             {maintenanceEnabled && (
               <Route path="/maintenance/work-orders/:id"
                      element={<MaintenanceDoor title="Work order" workOrders><MaintenanceWorkOrder /></MaintenanceDoor>} />
+            )}
+            {maintenanceEnabled && (
+              <Route path="/maintenance/performance"
+                     element={<MaintenanceDoor title="Performance" workOrders><MaintenancePerformance /></MaintenanceDoor>} />
             )}
             {/* RCM studies: standalone worksheets, for every account (with or
                 without Reliafy Maintenance). They share no data with the RCM

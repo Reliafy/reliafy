@@ -179,9 +179,9 @@ class Figures:
         if not rows:
             answer = "No corrective work orders were closed in this period."
         elif timed:
-            of = plural(len(timed), "repair") + (" with hours logged" if none else "")
+            of = f"{number(len(timed))} of {plural(n, 'repair')} with hours logged" if none else plural(n, "repair")
             answer = (f"Not enough yet: {of}, {number(hours)} h in all. An average is given from {ENOUGH}." if len(timed) < ENOUGH
-                      else f"{number(hours / len(timed))} h a repair, from the hours logged on {of}.")
+                      else f"{number(hours / len(timed))} h a repair, over {of}.")
         else:
             answer = (f"Not enough yet: {plural(n, 'repair')}, none with hours logged. An average is given from {ENOUGH}."
                       if n < ENOUGH else f"{number(days / n)} days a repair from raised to finished, over {plural(n, 'repair')}: "
@@ -252,8 +252,10 @@ class Figures:
         deferred, skipped, left = (int(sums.get(k, 0)) for k in ("deferred", "skipped", "left_off"))
         anyway = sum(1 for r in rows if r.get("times_put_off") and r.get("outcome") == "on_time")
         waiting = sum(1 for r in rows if r.get("times_put_off") and r.get("outcome") == "waiting")
+        said_of = [f"{plural(deferred, 'visit')} put off" if deferred else "", f"{plural(skipped, 'visit')} skipped" if skipped else "",
+                   f"{plural(left, 'task')} left off a visit" if left else ""]
         answer = "Nothing due in this period was put off, skipped or left off." if not rows else (
-            f"{plural(deferred, 'visit')} put off, {skipped} skipped, and {plural(left, 'task')} left off a visit.")
+            "; ".join(x for x in said_of if x) + ".")
         listed: list[dict[str, Any]] = [
             {"key": k, "reason": said[k], **{p: n.get(p, 0) for p, _ in PARTS["put_off"]}} for k, n in reasons.items()]
         listed.sort(key=lambda x: (-sum(x[p] for p, _ in PARTS["put_off"]), x["reason"].lower()))

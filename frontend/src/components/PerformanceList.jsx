@@ -1,0 +1,100 @@
+// Maintenance › Performance: what's behind one figure. The rows are the ones the figure counts, so what they come
+// to at the bottom is the figure.
+import { useCallback, useEffect, useRef, useState } from "react";
+import { Link } from "react-router-dom";
+import { getPerformanceRows } from "../api.js";
+import { formatCount } from "../format.js";
+import { OUTCOMES, amountColumns, listCount, rowText } from "../maintenancePerformance.js";
+import { packagePath, workOrderPath } from "../maintenanceOrders.js";
+import { subjectPath } from "../maintenanceSubjects.js";
+import { explorerPath } from "../assetTree.js";
+import { RowLink } from "./LibRows.jsx";
+import LoadFailed from "./LoadFailed.jsx";
+import { fmtDate } from "./MaintenanceParts.jsx";
+import { SectionToolbar } from "./SectionPage.jsx";
+import Button from "./ui/Button.jsx";
+import Chip from "./ui/Chip.jsx";
+import EmptyState from "./ui/EmptyState.jsx";
+import Loading from "./ui/Loading.jsx";
+
+const PAGE = 100;
+
+const DATE = { visits: "Due", overdue: "Due", put_off: "Due", downtime: "Stopped", cost: "Finished", parts: "Finished", work: "Closed", repair: "Closed" };
+
+// The page a row's name opens: its work order, else the task or package it's owed for.
+function rowPath(r) {
+  if (r.work_order) return workOrderPath(r.work_order.id);
+  if (r.plan?.kind === "package") return packagePath(r.plan.id);
+  if (r.plan && r.at.kind === "position") return explorerPath("positions", { sel: r.at.id, tab: "maintenance", mtask: r.plan.id });
+  return subjectPath(r.at);
+}
+const rowName = (r) => (r.work_order ? `#${r.work_order.number} ${r.work_order.title}` : r.plan?.name || r.at.name);
+
+//   query    the period and the place, as the summary was asked
+//   list     { figure, part, month, asset_id, key }
+//   figures  the summary's, for the names of the parts
+export default function PerformanceList({ query, list, figures }) {
+  const [found, setFound] = useState(null);
+  const [error, setError] = useState(null);
+  const [busy, setBusy] = useState(false);
+  const seq = useRef(0);
+  const wanted = JSON.stringify({ ...query, ...list });
+  const load = useCallback((offset = 0) => {
+    const n = ++seq.current;
+    setError(null);
+    setBusy(true);
+    getPerformanceRows({ ...JSON.parse(wanted), limit: PAGE, offset }).then((d) => {
+      if (n === seq.current) setFound((was) => (offset && was ? { ...d, rows: [...was.rows, ...d.rows] } : d));
+    }, (e) => n === seq.current && setError(e.message)).finally(() => n === seq.current && setBusy(false));
+  }, [wanted]);
+  useEffect(() => { setFound(null); load(); }, [load]);
+  if (error && !found) return <LoadFailed error={error} what="Couldn't load the list." onRetry={() => load()} />;
+  if (!found) return <Loading card label="Finding them…" />;
+  if (!found.rows.length) return <EmptyState title="Nothing here" body="Nothing was counted here in this period." />;
+  const amounts = amountColumns(found, figures[found.figure]);
+  const outcomes = found.rows.some((r) => r.outcome);
+  const parts = found.figure === "parts";
+  return (
+    <>
+      <SectionToolbar count={listCount(found)} />
+      <div className="lib list-rows">
+        <table className="table">
+          <thead><tr>
+            <th>{parts ? "Part" : "Work order"}</th>
+            {parts && <th>Work order</th>}
+            <th>On</th><th>{DATE[found.figure]}</th>
+            {outcomes && <th>Outcome</th>}
+            {amounts.map((c) => <th key={c.key} className="num">{c.label}</th>)}
+            <th>What happened</th>
+          </tr></thead>
+          <tbody>
+            {found.rows.map((r) => (
+              <tr key={r.id}>
+                <td>{parts ? <span className="lib-name">{r.name}{r.number ? ` ${r.number}` : ""}</span> : <RowLink to={rowPath(r)}>{rowName(r)}</RowLink>}</td>
+                {parts && <td><Link to={rowPath(r)}>{rowName(r)}</Link></td>}
+                <td title={r.at.path}>{subjectPath(r.at) ? <Link to={subjectPath(r.at)}>{r.at.name}</Link> : r.at.name}</td>
+                <td className="perf-date">{r.date_text}</td>
+                {outcomes && <td>{r.outcome && <Chip tone={OUTCOMES[r.outcome].tone}>{OUTCOMES[r.outcome].label}</Chip>}</td>}
+                {amounts.map((c) => <td key={c.key} className="num" data-label={amounts.length > 1 ? c.label : undefined}>{c.text(r.adds[c.key])}</td>)}
+                <td className="perf-words text-muted">{rowText(r, fmtDate)}</td>
+              </tr>
+            ))}
+          </tbody>
+          {amounts.length > 0 && (
+            <tfoot><tr>
+              <td colSpan={(parts ? 4 : 3) + (outcomes ? 1 : 0)}>In all{found.total > found.rows.length ? `, ${formatCount(found.total)} of them` : ""}</td>
+              {amounts.map((c) => <td key={c.key} className="num">{c.text(found.adds[c.key] || 0)}</td>)}
+              <td />
+            </tr></tfoot>
+          )}
+        </table>
+      </div>
+      {error && <LoadFailed error={error} what="Couldn't load the rest." onRetry={() => load(found.rows.length)} />}
+      {found.total > found.rows.length && !error && (
+        <Button variant="secondary" size="sm" disabled={busy} onClick={() => load(found.rows.length)}>
+          {busy ? "Loading…" : `Show ${formatCount(Math.min(PAGE, found.total - found.rows.length))} more of ${formatCount(found.total)}`}
+        </Button>
+      )}
+    </>
+  );
+}

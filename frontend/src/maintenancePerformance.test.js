@@ -1,0 +1,154 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import {
+  ASSET_COLUMNS, amountColumns, amountText, answerText, asked, bare, firstDay, listCount, listTitle, money, monthChart, partRows, placeOptions, query,
+  rowText, shortMonth, tiles, withList, withPeriod, withPlace,
+} from "./maintenancePerformance.js";
+
+const Q = (s) => new URLSearchParams(s);
+const TODAY = "2026-12-24";
+const months = (n) => Array.from({ length: n }, (_, i) => {
+  const at = 2026 * 12 + 12 - n + i;
+  const m = (at % 12) + 1;
+  return { key: `${Math.floor(at / 12)}-${String(m).padStart(2, "0")}`, label: `${["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"][m - 1]} ${Math.floor(at / 12)}` };
+});
+
+const visits = {
+  key: "visits", title: "Done on time", answer: "3 of 6 visits on time: 50%.", of: 6, value: 3, share: 0.5, count: 8,
+  parts: [["on_time", "On time", 3], ["late", "Late", 1], ["deferred", "Deferred, done after its original window", 2], ["skipped", "Skipped", 0],
+    ["waiting", "Still inside its window", 2], ["unjudged", "Couldn't be judged", 0]].map(([key, label, value]) => ({ key, label, value })),
+  months: { "2026-11": { on_time: 1, late: 1, deferred: 2 }, "2026-12": { on_time: 2, waiting: 2 } },
+};
+const cost = {
+  key: "cost", title: "Cost", answer: "602 on 2 work orders: …", total: 602.5, count: 2,
+  parts: [{ key: "labour", label: "Labour", value: 320 }, { key: "parts", label: "Parts", value: 70.5 }, { key: "other", label: "Other", value: 212 }],
+  months: { "2026-12": { labour: 320, parts: 70.5, other: 212 } },
+};
+
+test("the usual period is the last 12 months, each from the first of a month", () => {
+  assert.equal(firstDay(TODAY, 1), "2026-12-01");
+  assert.equal(firstDay(TODAY, 3), "2026-10-01");
+  assert.equal(firstDay(TODAY, 12), "2026-01-01");
+  assert.equal(firstDay("2026-02-10", 3), "2025-12-01");
+  assert.deepEqual(query(asked(Q(""), TODAY)), { start: "2026-01-01", end: TODAY });
+  assert.equal(asked(Q("period=99"), TODAY).period, "12");
+});
+
+test("the address keeps the period, the place and the list, and opens on them", () => {
+  const q = withList(withPlace(withPeriod(Q(""), "3"), { kind: "position", id: "p1" }), "visits", { part: "late", month: "2026-11" });
+  const a = asked(q, TODAY);
+  assert.deepEqual(query(a), { start: "2026-10-01", end: TODAY, position_id: "p1" });
+  assert.deepEqual(a.list, { figure: "visits", part: "late", month: "2026-11", asset_id: "", key: "" });
+  // Changing what's asked closes the list; closing the list keeps what was asked.
+  assert.equal(asked(withPeriod(q, "1"), TODAY).list, null);
+  assert.equal(asked(withPlace(q, null), TODAY).list, null);
+  assert.equal(bare(q).toString(), "period=3&at=position%3Ap1");
+  assert.equal(asked(Q("list=nothing"), TODAY).list, null);
+  assert.equal(asked(Q("at=nonsense"), TODAY).at, null);
+});
+
+test("two days of one's own", () => {
+  const a = asked(withPeriod(Q("period=3"), "custom", { start: "2026-02-10", end: "2026-04-09" }), TODAY);
+  assert.deepEqual([a.period, a.start, a.end], ["custom", "2026-02-10", "2026-04-09"]);
+  assert.equal(asked(Q("from=soon&to=later"), TODAY).period, "12");
+});
+
+test("the picker lists places, then assets by the way down to them, and keeps the one chosen while it loads", () => {
+  const rows = placeOptions([{ id: "l1", label: "North › Shed" }], [{ id: "p1", name: "Pump", tag: "P-1", path: ["Line"] }], null);
+  assert.deepEqual(rows.map((r) => r.value ?? r.heading), ["", "Places", "location:l1", "Assets", "position:p1"]);
+  assert.deepEqual([rows[4].label, rows[4].hint], ["P-1 · Pump", "Line"]);
+  assert.equal(placeOptions(null, null, { kind: "position", id: "p9", name: "Fan" })[1].label, "Fan");
+});
+
+test("tiles give a share only where there's enough, and always what it's of", () => {
+  const read = { figures: {
+    visits, overdue: { count: 4, oldest: { days: 27 } }, work: { share: null, of: 2, value: 1 },
+    downtime: { stops: 3, parts: [{ key: "unplanned", value: 12.5 }, { key: "planned", value: 4 }] },
+  } };
+  assert.deepEqual(tiles(read).map((t) => [t.value, t.hint]), [
+    ["50%", "3 of 6 visits"], ["4", "Oldest 27 days late"], ["Not enough yet", "1 of 2 work orders"], ["12.5 h", "From 3 stops, planned ones included"]]);
+  read.figures.visits = { ...visits, share: 0.996, of: 250, value: 249 };
+  read.figures.overdue = { count: 0, oldest: null };
+  read.figures.work = { share: null, of: 0, value: 0 };
+  assert.deepEqual(tiles(read).slice(0, 3).map((t) => [t.value, t.hint]), [[">99%", "249 of 250 visits"], ["0", "As of today"], ["None", "No work orders closed"]]);
+});
+
+test("a figure's parts: a share of the whole only for the ones in it, and the odd ones only when there are any", () => {
+  assert.deepEqual(partRows(visits).map((r) => [r.key, r.text, r.share]), [
+    ["on_time", "3", "50%"], ["late", "1", "17%"], ["deferred", "2", "33%"], ["skipped", "0", "0%"], ["waiting", "2", ""]]);
+  assert.deepEqual(partRows({ ...visits, share: null }).map((r) => r.share), ["", "", "", "", ""]);
+  assert.deepEqual(partRows(cost).map((r) => r.text), ["$320", "$70.50", "$212"]);
+  assert.equal(answerText(cost), "$603 in all.");
+  assert.equal(answerText(visits), visits.answer);
+});
+
+test("amounts read in their own unit", () => {
+  assert.equal(amountText("downtime", "planned", 3.25), "3.25 h");
+  assert.equal(amountText("repair", "days", 1), "1 day");
+  assert.equal(amountText("repair", "hours", 6), "6 h");
+  assert.equal(amountText("parts", "quantity", 2.5), "2.5");
+  assert.equal(money(12400), "$12,400");
+});
+
+test("each month's numbers are written over its bar, and the parts differ in fill as well as colour", () => {
+  const c = monthChart(visits, months(3));
+  const bars = c.data.filter((t) => t.type === "bar");
+  assert.deepEqual(bars.map((b) => b.name), ["On time", "Late", "Deferred, done after its original window"]); // no empty Skipped
+  assert.deepEqual(bars[0].y, [0, 1, 2]);
+  assert.equal(new Set(bars.map((b) => b.marker.pattern?.shape || "")).size, bars.length);
+  const text = c.data.find((t) => t.mode === "text");
+  assert.deepEqual(text.text, ["", "1/4", "2/2"]); // what's still inside its window isn't in it
+  assert.deepEqual(text.y, [0, 4, 2]);
+  assert.match(c.caption, /done on time \/ due/);
+  assert.deepEqual(monthChart(cost, months(2)).data.at(-1).text, ["", "$603"]);
+});
+
+test("on a phone the months run down the side; one month, or none with anything, draws no chart", () => {
+  const c = monthChart(visits, months(12), { phone: true });
+  assert.equal(c.data[0].orientation, "h");
+  assert.equal(c.layout.yaxis.autorange, "reversed");
+  assert.equal(monthChart(visits, months(1)), null);
+  assert.equal(monthChart({ ...visits, months: {} }, months(12)), null);
+  assert.equal(monthChart({ ...visits, key: "overdue" }, months(12)), null);
+  // Too many to write over: the table under it has them.
+  assert.equal(monthChart(visits, months(24)).data.some((t) => t.mode === "text"), false);
+});
+
+test("a month's year shows where it's needed", () => {
+  const year = months(12);
+  assert.deepEqual([year[0], year[1]].map((m) => shortMonth(m, year)), ["Jan 2026", "Feb"]);
+  const over = months(4).map((m, i) => ({ ...m, key: ["2025-11", "2025-12", "2026-01", "2026-02"][i], label: ["Nov 2025", "Dec 2025", "Jan 2026", "Feb 2026"][i] }));
+  assert.deepEqual(over.map((m) => shortMonth(m, over)), ["Nov 2025", "Dec", "Jan 2026", "Feb"]);
+  const two = months(24);
+  assert.equal(new Set(two.map((m) => shortMonth(m, two))).size, 24); // a category axis: each its own name
+});
+
+test("the table by asset gives counts, not percentages, and nothing where there's nothing", () => {
+  const row = {
+    visits: { on_time: 5, of: 6 }, overdue: 0, work: { planned: 3, unplanned: 2, other: 4 }, repair: { repairs: 2, with_hours: 0, hours: 0 },
+    downtime: { unplanned: 12.5, planned: 3 }, cost: { total: 0 },
+  };
+  assert.deepEqual(ASSET_COLUMNS.map((c) => c.text(row)), ["5 of 6", "", "3 of 5", "None logged", "12.5 h", ""]);
+});
+
+test("a list says what it's of, how many, and adds up only what adds up", () => {
+  const read = { figures: { visits, cost } };
+  assert.equal(listTitle({ figure: "visits", part: "late" }, read), "Done on time: Late");
+  assert.equal(listTitle({ figure: "visits", part: "" }, read), "Done on time");
+  assert.equal(listCount({ figure: "visits", total: 1 }), "1 visit");
+  assert.equal(listCount({ figure: "cost", total: 1200 }), "1,200 entries");
+  assert.deepEqual(amountColumns({ figure: "visits", part: null }, visits), []);
+  assert.deepEqual(amountColumns({ figure: "cost", part: null }, cost).map((c) => c.key), ["labour", "parts", "other"]);
+  const [labour] = amountColumns({ figure: "cost", part: "labour" }, cost);
+  assert.deepEqual([labour.text(240), labour.text(undefined)], ["$240", ""]);
+});
+
+test("what happened to a row, in a line", () => {
+  const day = (d) => `<${d}>`;
+  assert.equal(rowText({ outcome: "late", done_on: "2026-10-15", days_late: 3, text: "On time until 12 Oct 2026" }, day),
+    "Done <2026-10-15>; 3 days late; On time until 12 Oct 2026");
+  assert.equal(rowText({ outcome: "deferred", done_on: null, days_late: 1, text: "Put off to 20 Sep 2026: Waiting for a part" }, day),
+    "Not done yet; 1 day late; Put off to 20 Sep 2026: Waiting for a part");
+  assert.equal(rowText({ outcome: "skipped", done_on: null, days_late: 0, text: "Skipped: Not needed" }, day), "Skipped: Not needed");
+  assert.equal(rowText({ text: "Corrective" }, day), "Corrective");
+});

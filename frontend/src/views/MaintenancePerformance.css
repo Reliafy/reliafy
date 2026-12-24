@@ -1,0 +1,39 @@
+/* Maintenance › Performance (views/MaintenancePerformance.jsx): layout only; the controls, cards, tables and
+   charts are the shared ones. */
+
+/* What's asked: the period, its days when they're picked, and the asset or place at the right. */
+.perf-asked {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-3);
+  margin-bottom: var(--space-5);
+}
+.perf-day {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+.perf-place { width: 300px; max-width: 100%; }
+
+/* The figures from before, while the ones just asked for are worked out. */
+.perf-stale { opacity: 0.6; }
+
+/* One figure: its numbers, and beside them the same by month. */
+.perf-card { container: perfcard / inline-size; }
+.perf-answer { margin: 0 0 var(--space-3); }
+.perf-body { display: grid; gap: var(--space-5); }
+@container perfcard (min-width: 760px) {
+  .perf-body.has-chart { grid-template-columns: minmax(260px, 2fr) minmax(0, 5fr); align-items: start; }
+}
+.perf-body:not(.has-chart) > .table { width: auto; min-width: 300px; max-width: 100%; }
+.perf-chart { min-width: 0; }
+
+/* Words wrap; numbers and dates don't. */
+.perf-words { white-space: normal; overflow-wrap: anywhere; }
+.perf-date { white-space: nowrap; }
+
+@media (max-width: 720px) {
+  .perf-place { width: 100%; }
+  .perf-body:not(.has-chart) > .table { width: 100%; min-width: 0; }
+}

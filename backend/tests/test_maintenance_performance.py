@@ -85,7 +85,7 @@ def test_repair_time_is_the_hours_logged_and_says_which_have_none(m, today):
     figure = _figure(m, "repair")
     assert figure["is"] == {"hours": 16, "days": 21}  # 5 x 3 days, and 6
     assert figure["basis"] == "hours" and figure["average_hours"] == 3.2 and figure["average_days"] == 3.5
-    assert figure["answer"] == "3.2 h a repair, from the hours logged on 5 repairs with hours logged."
+    assert figure["answer"] == "3.2 h a repair, over 5 of 6 repairs with hours logged."
     assert figure["notes"][:2] == ["1 repair has no hours logged: not in the average of hours.",
                                    "From raised to finished: 3.5 days a repair, over 6 repairs."]
 
@@ -116,7 +116,7 @@ def test_stops_that_overlap_count_once_and_as_unplanned(m, today):
     assert figure["answer"] == "8 h not planned and 4 h planned, from 3 stops."
     rows = {r["id"]: r for r in m.performance_rows("downtime")["rows"]}
     assert [rows[x]["adds"] for x in (a, b, c)] == [{"unplanned": 6}, {"unplanned": 2}, {"planned": 4}]
-    assert rows[b]["text"] == "2026-09-10 12:00 to 2026-09-10 16:00; 2 h counted on another stop at the same time"
+    assert rows[b]["text"] == "10 Sep 2026 12:00 to 16:00; 2 h counted on another stop at the same time"
     # The asset's own downtime is the same.
     down = m.downtime(p, start="2026-01-01")
     assert (down["unplanned_hours"], down["planned_hours"]) == (8, 4)
