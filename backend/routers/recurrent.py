@@ -23,7 +23,7 @@ from backend.services import shares as shares_service
 from backend.services.access import AccessCtx, get_access
 from backend.schema import RecurrentModelDoc
 from backend.errors import client_message
-from backend.library.entries import library_open
+from backend.library.entries import came_from
 from backend.services.save_requests import creation_denied as _creation_denied
 from backend.services.save_requests import resolve_dataset as _resolve_dataset
 from backend.services.save_requests import status_meanings
@@ -111,7 +111,6 @@ def _model_summary(doc, ctx: AccessCtx) -> dict:
         "unit": r.get("unit", ""),
         "dataset_id": doc.dataset_id,
         "is_sample": samples_service.is_sample(doc.owner_id),
-        **({"from_library": doc.from_library} if doc.from_library else {}),
         "read_only": not access_service.can_write(ctx, doc.owner_id),
         "updated_by": (doc.updated_by or {}).get("name"),
         "created_at": doc.created_at.isoformat(),
@@ -298,7 +297,7 @@ def get_model(model_id: str, session=Depends(get_session), ctx: AccessCtx = Depe
     doc = recurrent_service.ensure_diagnostics(session, doc)  # #81: bounds and tests for older saves
     doc = recurrent_service.current_results(session, doc)  # 90% intervals and today's verdicts, on read
     return JSONResponse(content={**_model_summary(doc, ctx), "spec": doc.spec, "results": doc.results,
-                                 **library_open(session, doc.from_library, ctx)})
+                                 **came_from(session, doc.from_library, ctx)})
 
 
 @router.get("/recurrent/models/{model_id}/export.py")

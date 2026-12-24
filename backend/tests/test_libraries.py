@@ -315,40 +315,79 @@ PAGES = {"datasets": "/api/datasets/", "models": "/api/models/", "recurrent_mode
          "alt_models": "/api/alt/models/"}
 
 
-def test_a_copys_page_says_whether_its_reader_can_open_the_library_it_came_from(web):
-    """In a team, a copy from one member's private library is opened by people who can't see that library: the
-    page links to it only for those who can."""
+LISTS = {"datasets": "/api/datasets", "models": "/api/models", "recurrent_models": "/api/recurrent/models",
+         "alt_models": "/api/alt/models"}
+SHARED = ("datasets", "models", "recurrent_models")  # the kinds with a public page
+
+
+def test_a_copy_names_the_library_it_came_from_only_to_who_can_open_it(web):
+    """In a team, a copy from one member's private library is opened by people who can't see that library, whose
+    name can be another client's: they read that it's from a private one."""
+    from backend.services.models import SEPARATE_KINDS  # not in the models' list
+
     web.db.teams.update_one({"_id": "team1"}, {"$push": {"members": {"uid": PRO, "role": "member"}}})
     lid = _library(web, "Mine alone")["id"]
+    kept = {"library_id": lid, "library_name": "Mine alone", "entry_id": "e1", "version": 1}
     for coll in PAGES:
-        doc = web.db[coll].find_one({"owner_id": "__samples__"})
-        web.db[coll].insert_one({**doc, "_id": "copy", "owner_id": "team:team1",
-                                 "from_library": {"library_id": lid, "library_name": "Mine alone", "version": 1}})
+        doc = web.db[coll].find_one({"owner_id": "__samples__", "kind": {"$nin": SEPARATE_KINDS}})
+        web.db[coll].insert_one({**doc, "_id": "copy", "id": "copy", "name": "Seals", "owner_id": "team:team1", "from_library": kept})
+    team = {"X-Workspace-Id": "team1"}
 
-    def opens(uid):
+    def quiet(r):
+        assert r.status_code == 200, r.text
+        assert "Mine alone" not in r.text and lid not in r.text
+        return r.json()
+
+    def reads(uid):
+        """What each kind's page says of the library; the lists say nothing of it."""
         web.who["uid"] = uid
-        rows = {c: web.get(url + "copy", headers={"X-Workspace-Id": "team1"}).json() for c, url in PAGES.items()}
-        assert all(r["from_library"]["library_id"] == lid for r in rows.values()), rows
-        return {r["library_open"] for r in rows.values()}
+        for url in LISTS.values():
+            assert "'id': 'copy'" in str(quiet(web.get(url, headers=team)))
+        rows = [web.get(url + "copy", headers=team).json() for url in PAGES.values()]
+        said = [(r["from_library"], r["library_open"]) for r in rows]
+        assert all(x == said[0] for x in said), said
+        return said[0]
 
-    assert opens(PRO) == {True} and opens(OTHER) == {False}
+    assert reads(PRO) == (kept, True)
+    assert reads(OTHER) == ({"private": True}, False)
+    for url in PAGES.values():
+        quiet(web.get(url + "copy", headers=team))
+        quiet(web.patch(url + "copy", json={"name": "Seal life"}, headers=team))  # a rename's answer neither
     web.who["uid"] = PRO
     r = web.put(f"/api/libraries/{lid}/visibility", json={"visibility": "workspaces", "workspaces": [OTHER]})
     assert r.status_code == 200, r.text
-    assert opens(OTHER) == {True}
-    # Somebody with a public link to a copy isn't its owner.
-    web.db.datasets.update_one({"_id": "copy"}, {"$set": {"owner_id": PRO}})
+    assert reads(OTHER) == (kept, True)
+
+    # Somebody with a public link to a copy isn't its owner, nor is a report's reader.
     web.who["uid"] = PRO
-    link = web.post("/api/public-links", json={"collection": "datasets", "artifact_id": "copy"})
-    assert link.status_code == 200, link.text
-    assert web.get(f"/api/public/{link.json()['token']}").json()["artifact"]["library_open"] is False
-    web.db.datasets.update_one({"_id": "copy"}, {"$set": {"owner_id": "team:team1"}})
-    # Deleted: nobody can, its owner included.
-    web.who["uid"] = PRO
+    for coll in SHARED:
+        web.db[coll].update_one({"_id": "copy"}, {"$set": {"owner_id": PRO}})
+
+    def link(coll, item):
+        r = web.post("/api/public-links", json={"collection": coll, "artifact_id": item})
+        assert r.status_code == 200, r.text
+        return f"/api/public/{r.json()['token']}"
+
+    links = {coll: link(coll, "copy") for coll in SHARED}
+    for url in links.values():
+        assert quiet(web.get(url))["artifact"]["from_library"] == {"private": True}
+    report = web.post("/api/reports", json={"title": "Seals", "sections": [
+        {"collection": coll, "artifact_id": "copy"} for coll in SHARED]})
+    assert report.status_code == 200, report.text
+    rid = report.json()["id"]
+    for url in (f"/api/reports/{rid}/view", link("reports", rid)):
+        assert "Seal life" in str(quiet(web.get(url)))
+    # A public library is named to everyone.
+    _make_public(web, lid)
+    assert web.get(links["models"]).json()["artifact"]["from_library"]["library_name"] == "Mine alone"
+    for coll in SHARED:
+        web.db[coll].update_one({"_id": "copy"}, {"$set": {"owner_id": "team:team1"}})
+
+    # Deleted: nobody can say who might have seen it, its owner included.
     assert web.delete(f"/api/libraries/{lid}").status_code in (200, 204)
-    assert opens(PRO) == {False}
+    assert reads(PRO) == ({"deleted": True}, False)
     # Nothing is said on one that isn't a copy.
-    assert "library_open" not in web.get(f"/api/datasets/{_dataset(web)['id']}").json()
+    assert "from_library" not in web.get(f"/api/datasets/{_dataset(web)['id']}").json()
 
 
 def test_making_and_changing_a_library_is_pro_using_a_public_one_is_free(web):

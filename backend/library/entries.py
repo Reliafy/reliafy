@@ -116,19 +116,25 @@ def get_visible(db, library_id: str, principals) -> Optional[dict]:
     return db[COLLECTION].find_one({"$and": [{"_id": str(library_id or "")}, q]})
 
 
-def library_open(db, came_from: Optional[dict], ctx) -> dict:
-    """``{"library_open": bool}`` for the page of a copy made from a library (``came_from``: its
-    ``from_library``): whether this reader can open that library, so the page only links to it then. A copy in
-    a team often comes from one member's private library. A public link's reader sees only public ones.
-    ``{}`` for a record that isn't a copy."""
+def came_from(db, kept: Optional[dict], ctx) -> dict:
+    """What an item's own page says of the library it was copied from (``kept``: its ``from_library``), for
+    this reader: ``{"from_library", "library_open"}``, ``library_open`` being whether they can open it.
+    ``{}`` for one that isn't a copy.
+
+    A copy in a team often comes from one member's private library, whose name can be another client's. Only
+    who can open the library is told which it is: anyone else gets ``{"private": True}``, or ``{"deleted":
+    True}`` once it's gone and nobody can say who might have seen it. A public link's reader is told of public
+    ones alone. Lists and saves say nothing of a library: this is the one way out."""
     from backend.services import access
 
-    library_id = (came_from or {}).get("library_id")
+    library_id = (kept or {}).get("library_id")
     if not library_id:
         return {}
     principals = [] if access.is_public_link(ctx) else ctx.read_owners
-    return {"library_open": library_id in builtin_ids()
-            or (library_id not in ctx.hidden and get_visible(db, library_id, principals) is not None)}
+    if library_id in builtin_ids() or get_visible(db, library_id, principals) is not None:
+        return {"from_library": kept, "library_open": library_id not in ctx.hidden}
+    gone = db[COLLECTION].find_one({"_id": library_id}, {"_id": 1}) is None
+    return {"from_library": {"deleted": True} if gone else {"private": True}, "library_open": False}
 
 
 def visibility_of(lib: dict) -> str:

@@ -236,10 +236,10 @@ test("an owner without Pro sees the team's work as the team's, and what can't be
   await page.setViewportSize({ width: 1280, height: 900 });
   await shot(page, "team-view-only-home");
 
-  // The copied model says where it came from; only Sam gets a link there.
+  // The copied model says where it came from; only Sam, whose private library it is, reads its name.
   await page.goto(copy.url);
-  await expect(page.locator(".from-library")).toContainText("From the library Sam's seals");
-  await expect(page.locator(".from-library").getByRole("link")).toHaveCount(0);
+  await expect(page.locator(".from-library")).toHaveText("From a private library");
+  await expect(page.getByText("Sam's seals")).toHaveCount(0);
   await sam.page.goto(copy.url);
   await expect(sam.page.locator(".from-library").getByRole("link", { name: "Sam's seals" })).toBeVisible();
 

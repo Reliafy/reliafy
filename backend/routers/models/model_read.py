@@ -17,7 +17,7 @@ from backend.services import access as access_service
 from backend.services.access import AccessCtx, get_access
 from backend.schema import Model
 from backend.errors import client_message
-from backend.library.entries import library_open
+from backend.library.entries import came_from
 from backend.routers.models._base import _model_detail, router
 
 # The package's one logger (getLogger gives every module the same object), under the name the
@@ -37,7 +37,7 @@ def get_model(
         from backend import competing_risks
 
         model.results = competing_risks.refreshed(session, model)
-    detail = {**_model_detail(model, ctx), **library_open(session, model.from_library, ctx)}
+    detail = {**_model_detail(model, ctx), **came_from(session, model.from_library, ctx)}
     detail["figures_changed_at"] = models_service.figures_changed_at(session, model)
     # "5 failed, 7 running" (#303), for a model saved before fits recorded it.
     split = model_split.split_for_model(session, model)
