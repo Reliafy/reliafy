@@ -116,6 +116,24 @@ test("the Maintenance tree at 400 px: a package with its next visit, nothing scr
   await expectHealthy(page, problems, { label: "maintenance tree 400" });
 });
 
+for (const width of [1280, 400]) {
+  test(`the Strategy table shows its last column at ${width} px`, async ({ page, request, problems }) => {
+    const tag = `s${width}${Date.now()}`;
+    const p = await mower(request, tag);
+    await page.setViewportSize({ width, height: 860 });
+    await open(page, `/asset-register/explorer?arrange=positions&root=${p.top.id}&sel=${p.top.id}&tab=maintenance`);
+    await page.getByRole("radio", { name: "Strategy" }).click();
+    // On a phone the tree is a page of its own: a tap on the row opens its details.
+    if (width === 400) await page.locator(".tp-nm", { hasText: `Mower ${tag}` }).first().click();
+    const box = page.locator(".explorer-strategy .table-scroll").first();
+    await expect(box.getByRole("columnheader", { name: "When visits meet" })).toBeVisible();
+    await expect(box.getByRole("link", { name: `Monthly service ${tag}` })).toBeVisible();
+    expect(await box.evaluate((n) => n.scrollWidth - n.clientWidth)).toBeLessThanOrEqual(0);
+    expect(await sideways(page)).toBeLessThanOrEqual(0);
+    await expectHealthy(page, problems, { label: `strategy at ${width} px`, root: ".explorer-strategy" });
+  });
+}
+
 test("Add to package… takes a task from another branch of the asset; the package moves up to where its tasks meet", async ({ page, request, problems }) => {
   const tag = `v${Date.now()}`;
   const p = await mower(request, tag);

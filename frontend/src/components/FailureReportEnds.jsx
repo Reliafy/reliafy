@@ -61,7 +61,7 @@ function Close({ report, user, today, busy, onGive, onEnd }) {
           {busy ? "Closing…" : unchecked ? "Close without a check" : "Close report"}
         </Button>
       </div>
-      {!look && unchecked && <WhoDidWhat report={report} today={today} />}
+      {!look && unchecked && <div className="mt-4"><WhoDidWhat report={report} today={today} /></div>}
     </div>
   );
 }
