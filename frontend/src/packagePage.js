@@ -6,6 +6,8 @@ import { lateBy, lateVisit } from "./visitLate.js";
 import { taskEveryText } from "./taskEvery.js";
 import { doneText } from "./maintenanceOrders.js";
 import { formatDay } from "./dates.js";
+import { formatDecimals } from "./format.js";
+import { exactCost } from "./money.js";
 import { visitHeldOn } from "./visitMoves.js";
 import { CALENDAR, cadenceOf, formFromPackage, howOftenProblem, packageBody } from "./howOften.js";
 
@@ -102,6 +104,13 @@ export function initialForm(pkg) {
     shutIdle: pkg?.shutdown ? pkg.shutdown.idle_ageing !== false : true,
   };
 }
+
+// What each shutdown visit takes: "Off-line 72 h each time · costs $18,000 · idle items don't age".
+export const shutdownWords = (sd) => [
+  `Off-line ${formatDecimals(sd.duration_hours)} h each time`,
+  sd.cost != null ? `costs ${exactCost(sd.cost)}` : null,
+  sd.idle_ageing === false ? "idle items don't age" : null,
+].filter(Boolean).join(" · ");
 
 // The shutdown the form says (null: an ordinary package); its scope and dates are kept as they are.
 export function shutdownOf(pkg, form) {

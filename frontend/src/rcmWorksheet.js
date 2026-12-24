@@ -788,8 +788,8 @@ export function triggerText(trigger) {
 export const onEventOnly = (x) => !!(x?.trigger && !x.trigger.with_interval);
 // The timing besides an event: the interval, or its calendar pattern in the server's words
 // (`rule_text`: "the first Monday of September every year"), then a second limit, then when in the
-// year it's done (`season_text`). `lead`: a word before a plain interval ("every "; every month
-// reads "every month", as the server's own words do).
+// year it's done (`season_text`). `lead`: a word before a plain interval ("every "): an interval
+// of one then reads "every month", as the server's own words do.
 function timedText(x, lead, after = "") {
   const every = x.interval != null && x.interval !== "" ? intervalText({ interval: x.interval, interval_unit: x.interval_unit ?? x.unit }) : "";
   const first = x.rule_text || (every ? `${lead}${lead ? every.replace(/^1 /, "") : every}` : "");

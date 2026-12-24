@@ -17,6 +17,7 @@ import { useConfirm } from "../components/ConfirmProvider.jsx";
 import "./Maintenance.css";
 import { PageTitle } from "../components/usePageTitle.js";
 import { partsPath, partsShown } from "../redirects.js";
+import { exactCost } from "../money.js";
 import Loading from "../components/ui/Loading.jsx";
 import Panel from "../components/Panel.jsx";
 import Callout from "../components/ui/Callout.jsx";
@@ -80,7 +81,7 @@ export default function MaintenancePart() {
           <dt>Indenture level</dt><dd>{part.level || <span className="text-muted">none</span>}</dd>
           {(part.manufacturer_entry?.name || part.manufacturer) && <><dt>Manufacturer</dt><dd>{part.manufacturer_entry?.name || part.manufacturer}</dd></>}
           {part.item_class && <><dt>Item class</dt><dd>{part.item_class.name}</dd></>}
-          <dt>Unit</dt><dd>{part.unit}{part.unit_cost != null && <span className="text-muted"> · {part.unit_cost} each</span>}</dd>
+          <dt>Unit</dt><dd>{part.unit}{part.unit_cost != null && <span className="text-muted"> · {exactCost(part.unit_cost)} each</span>}</dd>
           <dt>On hand</dt><dd>{qtyNumber(part.on_hand)}{part.stock.length > 0 && (
             <span className="text-muted"> · {part.stock.map((s) => `${s.location.name}: ${qtyNumber(s.quantity)}`).join(", ")}</span>)}
             {(part.on_hand > 0 || part.counted_on) && (

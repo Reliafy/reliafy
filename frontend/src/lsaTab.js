@@ -7,7 +7,7 @@
 // the page is components/LsaPanel.jsx, a task's LSA components/LsaTask.jsx (the Products LSA tab) and components/TaskNeeds.jsx (the Explorer task panel's What it needs section).
 
 import { toCsv } from "./csv.js";
-import { formatCost, prefixCurrency } from "./money.js";
+import { exactCost, formatCost } from "./money.js";
 import { OUTCOME_LABEL, triggerText } from "./rcmWorksheet.js";
 import { formatDecimals } from "./format.js";
 import { lateBy, lateVisit } from "./visitLate.js";
@@ -253,10 +253,7 @@ export function fromText(t) {
 
 // Money as people read it, in the workspace's currency, to the cent: "$1,250", "$142.50", "$12,345".
 export function money(v) {
-  if (!Number.isFinite(v)) return "";
-  const cents = Math.round(Math.abs(v) * 100) / 100;
-  const body = formatDecimals(cents, Number.isInteger(cents) ? { max: 0 } : { min: 2, max: 2 });
-  return prefixCurrency(v < 0 ? `-${body}` : body);
+  return Number.isFinite(v) ? exactCost(v) : "";
 }
 
 // Where a task's cost came from, in words, and what's missing from it.

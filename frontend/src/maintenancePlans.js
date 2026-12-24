@@ -9,7 +9,7 @@ import { formatDate } from "./dates.js";
 import { formatCount, formatDecimals } from "./format.js";
 import { taskBody, unitWord } from "./howOften.js";
 import { PLANS_PATH } from "./maintenanceOrders.js";
-import { formatCost } from "./money.js";
+import { exactCost } from "./money.js";
 import { editBody } from "./packagePage.js";
 import { OUTCOME_LABEL } from "./rcmWorksheet.js";
 
@@ -27,7 +27,7 @@ export const plural = (n, one, many = `${one}s`) => `${formatCount(n)} ${n === 1
 // ---- figures -------------------------------------------------------------------------------------
 
 // A plan's money is a sum of what was typed in, not an estimate: whole dollars, in full.
-export const planMoney = (v) => (v == null ? MISSING : formatCost(Math.abs(v) >= 100 ? Math.round(v) : v, undefined, { sig: 9 }));
+export const planMoney = (v) => exactCost(Math.abs(v) >= 100 ? Math.round(v) : v);
 export const planHours = (v) => (v == null ? MISSING : `${formatDecimals(v, { max: 1 })} h`);
 
 // A total, or "Not entered" when it's nothing but missing figures.

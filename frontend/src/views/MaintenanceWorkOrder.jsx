@@ -41,7 +41,7 @@ import Loading from "../components/ui/Loading.jsx";
 import ChoiceChips from "../components/ui/ChoiceChips.jsx";
 import { Select, TextInput } from "../components/ui/Controls.jsx";
 import QuantityInput from "../components/ui/QuantityInput.jsx";
-import { workspaceCurrency } from "../money.js";
+import { prefixCurrency, workspaceCurrency } from "../money.js";
 import Panel from "../components/Panel.jsx";
 import { formatDecimals } from "../format.js";
 import Callout from "../components/ui/Callout.jsx";
@@ -368,7 +368,7 @@ export function EditWorkOrder({ wo, onClose, onDone, onMoved = null }) {
 
 
 function money(v) {
-  return formatDecimals(v || 0, { min: 2, max: 2 });
+  return prefixCurrency(formatDecimals(v || 0, { min: 2, max: 2 }));
 }
 
 // Labour, parts and other costs, with totals. Entries can be added after closing. A cancelled work

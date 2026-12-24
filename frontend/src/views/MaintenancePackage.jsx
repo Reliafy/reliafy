@@ -27,7 +27,7 @@ import { PACKAGES_PATH, linesText, packagePath, pauseRangeText, workOrderPath } 
 import { missedText } from "../visitLate.js";
 import {
   editBody, everyText, formProblem, initialForm, onTimeText, outcomeText, packageSentence, packageWithoutWorkOrders,
-  taskLabel, unitsFor, visitDay, visitTasksText,
+  shutdownWords, taskLabel, unitsFor, visitDay, visitTasksText,
 } from "../packagePage.js";
 import { leftOffText } from "../packageLimits.js";
 import { ORDERS_PATH, PACKAGES_LABEL } from "../navigation.js";
@@ -43,7 +43,7 @@ import "./Maintenance.css";
 import Loading from "../components/ui/Loading.jsx";
 import { Checkbox, Select, TextArea, TextInput } from "../components/ui/Controls.jsx";
 import QuantityInput from "../components/ui/QuantityInput.jsx";
-import { formatCost, workspaceCurrency } from "../money.js";
+import { exactCost, workspaceCurrency } from "../money.js";
 import Panel from "../components/Panel.jsx";
 import { formatDecimals } from "../format.js";
 import EmptyState from "../components/ui/EmptyState.jsx";
@@ -216,11 +216,11 @@ function Details({ pkg }) {
         )}
         {pkg.tolerance?.amount ? <><dt>On time within</dt><dd>{onTimeText(pkg)}</dd></> : null}
         {pkg.season?.text && <><dt>Season</dt><dd>{pkg.season.text}</dd></>}
-        {pkg.visit_cost != null && <><dt>Each visit costs</dt><dd>{formatCost(pkg.visit_cost)} besides its tasks</dd></>}
+        {pkg.visit_cost != null && <><dt>Each visit costs</dt><dd>{exactCost(pkg.visit_cost)} besides its tasks</dd></>}
         {pkg.trade && <><dt>Trade</dt><dd>{pkg.trade}</dd></>}
         {pkg.shutdown && (
           <><dt>Shutdown</dt><dd>
-            {pkg.shutdown.words[0].toUpperCase() + pkg.shutdown.words.slice(1)}
+            {shutdownWords(pkg.shutdown)}
             {pkg.shutdown.scope ? ` · takes down ${pkg.shutdown.scope.map((x) => x.name).join(", ")}` : pkg.subject ? ` · takes down all of ${pkg.subject.name}` : ""}
             {pkg.shutdown.dates ? ` · on ${pkg.shutdown.dates.join(", ")}` : ""}
           </dd></>

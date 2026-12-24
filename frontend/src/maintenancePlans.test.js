@@ -32,7 +32,7 @@ test("nothing entered isn't shown as nothing", () => {
   // A plan that takes no time, all of it entered, is 0.
   assert.equal(yearTiles(year({ labour_hours: 0 }))[2].value, "0 h");
   assert.deepEqual(yearTiles(null), []);
-  assert.equal(planMoney(12.5), "$12.5");
+  assert.equal(planMoney(12.5), "$12.50");
 });
 
 test("with work management off, no work orders are counted", () => {

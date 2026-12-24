@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { getMaintenancePart, listMaintenanceLocations, undoPartReceipt } from "../api.js";
-import { amount, isOpenPartOrder, orderStatus, partTitle, stockMoney } from "../stores.js";
+import { amount, isOpenPartOrder, orderStatus, partTitle } from "../stores.js";
+import { exactCost } from "../money.js";
 import { workspaceToday } from "../workspaceDate.js";
 import { StockModal } from "../views/MaintenanceLists.jsx";
 import { useConfirm } from "./ConfirmProvider.jsx";
@@ -104,7 +105,7 @@ function OrderDetails({ order: o, viewOnly, open, onClose, onDone }) {
         {row("Expected", fmtDate(o.expected))}
         {row("Supplier", o.supplier)}
         {row("Reference", o.reference)}
-        {row("Price each", o.unit_cost == null ? "" : stockMoney(o.unit_cost))}
+        {row("Price each", o.unit_cost == null ? "" : exactCost(o.unit_cost))}
         {row("Ordered", [fmtDate(o.placed), o.by_name].filter(Boolean).join(", "))}
         {row("Note", o.note)}
         {o.cancelled && row("Cancelled", [fmtDate(o.cancelled.on), o.cancelled.reason].filter(Boolean).join(": "))}
@@ -115,7 +116,7 @@ function OrderDetails({ order: o, viewOnly, open, onClose, onDone }) {
             {o.receipts.map((r) => (
               <li key={r.receipt_id} className="cluster justify-between">
                 <span className={r.undone ? "text-muted" : undefined}>
-                  {amount(r.quantity, o.part)} on {fmtDate(r.on)}{r.unit_cost != null && ` at ${stockMoney(r.unit_cost)} each`}{r.by_name && `, by ${r.by_name}`}
+                  {amount(r.quantity, o.part)} on {fmtDate(r.on)}{r.unit_cost != null && ` at ${exactCost(r.unit_cost)} each`}{r.by_name && `, by ${r.by_name}`}
                   {r.note && <span className="text-muted sm"> · {r.note}</span>}{r.undone && ` · taken back ${fmtDate(r.undone)}`}
                 </span>
                 {!r.undone && !viewOnly && <button type="button" className="secondary sm" onClick={() => takeBack(r)}>Take back…</button>}
