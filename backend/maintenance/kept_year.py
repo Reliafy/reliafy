@@ -63,8 +63,9 @@ NO_DATE = frozenset(f"{area}.{name}" for area, names in {
     "capture": "created expired kept media_added status", "note": "appended",
     "document": "added removed restored updated uploaded", "photo": "added linked removed unlinked updated",
     "plan": "created issued retired updated", "plan_draft": "edited opened previewed returned sent withdrawn",
-    "work_order": "cost entry_removed labour labour_by line_answered needs_copied part_issued part_planned part_returned "
-                  "part_used store_set",
+    # A copy is for no task (job_copy.py); a link says what jobs have to do with each other.
+    "work_order": "copied cost entry_removed labour labour_by line_answered linked needs_copied part_issued part_planned "
+                  "part_returned part_used store_set unlinked", "order_view": "removed saved",
     "stock": "adjusted counted kept moved reorder_set used_before_count", "location": "store_set",
     "part_order": "cancelled changed placed receipt_undone received", "part_levels": "set", "consumable": "used",
     "manufacturer": "created linked merged restored retired updated", "trade": "rate_set hours_set",
