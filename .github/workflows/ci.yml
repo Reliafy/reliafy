@@ -19,9 +19,15 @@ permissions:
   contents: read
 
 jobs:
+  # The suite is split into three parts that run side by side, each file in one of them: by
+  # December 2026 the whole suite took 30 to 35 minutes, and a slow runner was cut off at 45.
   backend:
     runs-on: ubuntu-latest
     timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [1, 2, 3]
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
       - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5.6.0
@@ -35,7 +41,9 @@ jobs:
       # pinned commit (v0.21) --no-deps so it can't re-resolve surpyval from PyPI.
       - run: pip install --no-deps "git+https://github.com/derrynknife/RePyability.git@daf420696614ce65193d2f6c4d06c7cf19680299"
       # The slowest tests are listed, so a slower run says where the time went.
-      - run: pytest backend/tests -n auto --dist loadfile --durations=40
+      - run: >-
+          pytest $(find backend/tests -name 'test_*.py' | LC_ALL=C sort | awk 'NR % 3 == ${{ matrix.part }} % 3')
+          -n auto --dist loadfile --durations=40
 
   # The maintenance event log and graph against real servers (the backend job
   # uses mongomock and skips everything that needs Neo4j). On MongoDB: several
