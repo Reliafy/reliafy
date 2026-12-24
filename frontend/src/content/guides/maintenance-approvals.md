@@ -26,8 +26,8 @@ can only view it can still be asked to approve.
 
 A rule can also ask people by name, without a group.
 
-A group can be given work too: see
-[Who does it, and how urgent it is](/guides/maintenance-work-orders#who-does-it-and-how-urgent-it-is).
+A work order can be given to a group too. It's then in the **My work** of
+everyone in it, until one of them takes it.
 
 ## Add a rule
 

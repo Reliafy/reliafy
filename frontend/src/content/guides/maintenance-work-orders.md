@@ -44,9 +44,9 @@ name of a contractor. A name you type is never matched to somebody in the team.
 
 The one who leads can also be a **group** of your team's people, such as
 Fitters. It's then in the **My work** of everyone in the group, until one of them
-chooses **Take it** or starts it: from then on it's theirs. The groups are the
-ones your team has [for approvals](/guides/maintenance-approvals#make-a-group);
-you don't need any approval rules to use one.
+chooses **Take it** or starts it: from then on it's theirs. The team's owner or an
+administrator makes groups in the team's settings, under **Approvals**. You don't
+need any approval rules to use one.
 
 A task or a package can say who **usually** does it, and how urgent its jobs
 are, under **Who does it**. Each work order raised from it starts with them. A
