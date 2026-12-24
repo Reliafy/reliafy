@@ -122,7 +122,7 @@ test("how much of the time each asset was up, how often it failed, and what each
   if (SHOTS) await up.screenshot({ path: `${SHOTS}/availability-unnamed-1280.png` });
   await up.getByRole("link", { name: "1 repair", exact: true }).click();
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Availability and failures: No failure mode named");
-  await expect(page.getByRole("link", { name: new RegExp(`Guard loose ${tag}`) })).toHaveAttribute("href", `/maintenance/work-orders/${fix.id}`);
+  await expect(page.getByRole("link", { name: new RegExp(`Guard loose ${tag}`) })).toHaveAttribute("href", new RegExp(`/maintenance/work-orders/${fix.id}\\?failed=`));
   await shot(page, "availability-unnamed-list-1280");
   await page.goBack();
 

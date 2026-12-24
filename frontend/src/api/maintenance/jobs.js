@@ -28,3 +28,7 @@ export function saveOrderView(body, id = null) {
 export function removeOrderView(id) {
   return request(`${BASE}/views/${id}`, { method: "DELETE" });
 }
+// What failed on a closed job: {action_id?, position_id?, failure_mode_id? | failure_mode_text?, reason?}. Returns the work order.
+export function sayWhatFailed(id, body) {
+  return postJson(`${BASE}/${id}/what-failed`, body);
+}

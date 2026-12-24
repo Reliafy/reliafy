@@ -114,11 +114,11 @@ happened in the period. It isn't a forecast of what will.
 
 With one or two failures, or stops, the average says **Too few to say**.
 
-**A repair that named no failure mode** can still be counted. Once a job is closed, what
-it says was done can't be changed. [Report the failure](/guides/failure-reports-on-your-asset-tree)
-on the asset instead, with its failure mode and the day it failed. A report within two
-weeks of the repair is taken as the same failure, so it counts once and the line goes.
-Next time, pick the failure mode as you close the job.
+**A repair that named no failure mode** isn't one of the failures until somebody says
+what failed. The line under the figures says how many there are. Click the number for the
+list, then a job in it: it opens asking what failed. Choose the failure mode and **Save**,
+and the repair counts from then on, dated the day the job closed. The job keeps what it
+said before, who changed it and when.
 
 ### What counts as one failure
 

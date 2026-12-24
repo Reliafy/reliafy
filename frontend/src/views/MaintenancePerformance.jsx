@@ -143,11 +143,12 @@ export default function MaintenancePerformance() {
               )}
               {CARDS.map((k) => {
                 const x = data.figures[k];
-                if (k === "availability" && !x.count) return null; // Downtime has said there were no stops
+                // Downtime has said there were no stops; a repair that named no failure mode is still said, to be named.
+                if (k === "availability" && !x.count && !x.left_out) return null;
                 return (
                   <FigureCard key={k} x={x} months={data.months} listTo={listTo}>
                     {k === "deferred" ? <Reasons x={x} listTo={listTo} /> : k === "parts" ? <PartsUsed x={x} listTo={listTo} />
-                      : k === "availability" ? <AvailabilityTable x={x} within={data.scope} listTo={listTo} placeTo={placeTo} /> : null}
+                      : k === "availability" && x.listed.length > 0 ? <AvailabilityTable x={x} within={data.scope} listTo={listTo} placeTo={placeTo} /> : null}
                   </FigureCard>
                 );
               })}
