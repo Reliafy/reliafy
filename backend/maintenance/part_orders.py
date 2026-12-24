@@ -9,10 +9,10 @@ New events (older logs replay unchanged):
 * ``part_order.placed {id, part_id, location_id, quantity, supplier, reference, expected, unit_cost, note, on,
   by, by_name}``
 * ``part_order.changed {id, changes, on, by}``: any of the fields above but the part.
-* ``part_order.received {id, receipt_id, part_id, location_id, quantity, received_before, unit_cost, note, on,
-  by, by_name, reason}``: into stock and onto the order at once. ``received_before`` is how many had arrived
-  when the person looked: the projector takes the receipt only while that still holds, so two people
-  receiving the same delivery at the same moment book it once.
+* ``part_order.received {id, n, receipt_id, part_id, location_id, quantity, unit_cost, note, on, by, by_name,
+  reason}``: into stock and onto the order at once. ``n`` is which receipt of the order's it is: the
+  projector takes only the next one, so two people receiving the same delivery at the same moment book it
+  once.
 * ``part_order.receipt_undone {id, receipt_id, on, by, reason}``: a receipt made by mistake comes back out of
   stock and is owed on the order again.
 * ``part_order.cancelled {id, on, by, reason}``: what hadn't arrived isn't coming.
@@ -59,7 +59,7 @@ def _changed(s: GraphStore, org: str, p: dict) -> None:
 
 def _received(s: GraphStore, org: str, p: dict) -> None:
     order = s.node(org, p["id"])
-    if order.get("cancelled") or order["received"] != p["received_before"]:
+    if order.get("cancelled") or p["n"] != len(order["receipts"]) + 1:
         return  # somebody received (or cancelled) it first
     s.patch_node(org, p["id"], {
         "received": round(order["received"] + p["quantity"], 6),
@@ -239,8 +239,8 @@ class PartOrderOps:
             receipt = new_id()
             said = ", ".join(x for x in (order.get("supplier"), order.get("reference")) if x)
             self._emit("part_order.received", {
-                "id": order_id, "receipt_id": receipt, "part_id": part["id"], "location_id": store["id"],
-                "quantity": qty, "received_before": order["received"], "unit_cost": price, "note": _text(note, "note"),
+                "id": order_id, "n": len(order["receipts"]) + 1, "receipt_id": receipt, "part_id": part["id"],
+                "location_id": store["id"], "quantity": qty, "unit_cost": price, "note": _text(note, "note"),
                 "on": _day(on, today=self.today()), **self._signed_by(),
                 "reason": f"received on order{f' ({said})' if said else ''}"[:200]})
             out = self.part_order(order_id)

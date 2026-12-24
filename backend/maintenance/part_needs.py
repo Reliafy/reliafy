@@ -20,7 +20,6 @@ taken as one) and a critical spare's minimum, and change neither.
 
 from __future__ import annotations
 
-import csv
 import io
 import math
 from collections import defaultdict
@@ -33,6 +32,7 @@ from backend.maintenance.core.measurements import _on_event_only, _subject
 from backend.maintenance.core.terms import OPEN_STATUSES
 from backend.maintenance.part_orders import to_come
 from backend.maintenance.stock_places import StoreFinder
+from backend.services.table_files import write_csv
 
 MAX_DAYS = 365
 YEAR_CHUNK = 500  # positions and places given to the plan's year at a time (it has a limit on tasks)
@@ -672,22 +672,20 @@ class PartNeedOps:
         return out
 
 
-BUY_COLUMNS = ("part_number", "name", "unit", "store", "buy", "supplier", "cost_each", "cost", "on_hand", "on_order",
-               "needed", "reorder_point", "keep_up_to", "first_short", "lead_time_days")
+BUY_COLUMNS = ("Part number", "Part", "Unit", "Store", "Buy", "Last supplier", "Cost each", "Cost", "On hand",
+               "On order", "Needed", "Reorder point", "Keep up to", "First short", "Lead time (days)", "Part id")
 
 
-def buy_csv(out: dict) -> str:
-    """What to buy as CSV, a row for each part at each store: plain numbers, no units in the cells."""
-    buf = io.StringIO()
-    w = csv.writer(buf)
-    w.writerow(BUY_COLUMNS)
+def buy_csv(out: dict) -> bytes:
+    """What to buy as a CSV file, a row for each part at each store: plain numbers, no units in the cells."""
 
     def num(v):
-        return "" if v is None else int(v) if float(v).is_integer() else round(v, 6)
+        return None if v is None else int(v) if float(v).is_integer() else round(v, 6)
 
-    for r in out["rows"]:
-        w.writerow([r["part"]["part_number"], r["part"]["name"], r["part"]["unit"], (r["location"] or {}).get("name", ""),
-                    num(r["buy"]), r["supplier"], num(r["part"]["unit_cost"]), num(r["cost"]), num(r["on_hand"]),
-                    num(r["on_order"]), num(r["needed"]), num(r["reorder_point"]), num(r["keep_up_to"]),
-                    r["first"] or "", num(r["lead_time_days"])])
+    buf = io.BytesIO()
+    write_csv(buf, BUY_COLUMNS, ([
+        r["part"]["part_number"], r["part"]["name"], r["part"]["unit"], (r["location"] or {}).get("name"),
+        num(r["buy"]), r["supplier"], num(r["part"]["unit_cost"]), num(r["cost"]), num(r["on_hand"]), num(r["on_order"]),
+        num(r["needed"]), num(r["reorder_point"]), num(r["keep_up_to"]), r["first"], num(r["lead_time_days"]),
+        r["part"]["id"]] for r in out["rows"]))
     return buf.getvalue()

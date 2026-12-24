@@ -342,10 +342,11 @@ def test_with_no_store_chosen_any_stores_spare_ones_will_do(m, w):
 def test_the_list_is_a_spreadsheet(m, w):
     w.task(parts={w.seal: 2})
     m.adjust_stock(w.seal, w.store, 1, "received")
-    lines = buy_csv(m.to_buy(30)).splitlines()
-    assert lines == ["part_number,name,unit,store,buy,supplier,cost_each,cost,on_hand,on_order,needed,reorder_point,"
-                     "keep_up_to,first_short,lead_time_days",
-                     "S-100,Mechanical seal,each,Main store,1,,120,120,1,0,2,,,2026-11-20,"]
+    lines = buy_csv(m.to_buy(30)).decode("utf-8-sig").splitlines()
+    assert lines == [
+        "Part number,Part,Unit,Store,Buy,Last supplier,Cost each,Cost,On hand,On order,Needed,Reorder point,Keep up to,"
+        "First short,Lead time (days),Part id",
+        f"S-100,Mechanical seal,each,Main store,1,,120,120,1,0,2,,,2026-11-20,,{w.seal}"]
 
 
 # ---- the money, and what doesn't change ------------------------------------------------------------------------

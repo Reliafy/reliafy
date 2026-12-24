@@ -1629,6 +1629,42 @@ numbers from the workspace's counter too.
   fixed-interval task renews the item. Reads only; nothing is stored. The
   class forecast's spares and its headline failures come from the same runs.
 
+## Stores: moves, shelves, parts on order, and what the work needs
+
+- **A store** is any location parts are kept at: one with stock, a reorder
+  point, a level or a shelf, one a place draws on, or one an order is coming to
+  (`stock_places.StoreFinder`). It's worked out, never marked.
+- **Moving stock** is one event, `stock.moved {id, part_id, from_id, to_id,
+  quantity, on, out_reason, in_reason}`: two would leave parts nowhere if the
+  second were lost. Both stores' moves carry `moved`, and the use over a year
+  leaves them out. The projector does nothing when the first store no longer
+  holds that many (two servers, one part), and the service then says so.
+- **`stock.kept {part_id, location_id, changes: {shelf?, keep_up_to?}}`** sits
+  on the stock node beside the reorder point.
+- **Which store a job draws on:** `work_order.store_set` on the job, else the
+  only store, else `(:Location)-[:DRAWS_ON]->(:Location)` (`location.store_set`)
+  on the nearest place at or above the work, else none.
+- **Parts on order:** `(:PartOrder)-[:ORDER_OF]->(:Part)` and
+  `-[:COMES_TO]->(:Location)`; not `OF` and `AT`, which readers of a part's
+  stock follow. `part_order.placed`, `.changed`, `.received`,
+  `.receipt_undone`, `.cancelled`. Receiving is one event that adds to the
+  stock and to the order. It carries `n`, which of the order's receipts it is,
+  and the projector takes only the next one: two people booking the same
+  delivery book it once. An order's status and whether it's late are worked
+  out when it's read. A price paid stays on its receipt; the part's
+  `unit_cost` changes only by a `part.updated` somebody asked for.
+- **What's needed** (`backend/maintenance/part_needs.py`) is never stored, so
+  nothing stays reserved by a job that was cancelled. Open jobs' parts come
+  from the needs copied when they were raised, or the job's own
+  `planned_parts` (`work_order.part_planned`), less what's recorded on them;
+  coming visits' from `plan_year.py`, so their dates are the plan's. Needs are
+  met in date order from what's on hand and what's due by that date. With 2,000
+  positions and 1,000 tasks that name parts, the first answer takes about 1 to 2
+  seconds, nearly all of it the plan's year, which is kept until the graph
+  changes; reads hold no lock.
+- The spares for the year and a critical spare's `min_on_hand` keep their own
+  meaning: neither counts what's needed or on order.
+
 ## A task's cost each time
 
 One figure per task, kept with the task on its position, so the RCM reads it
