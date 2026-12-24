@@ -232,6 +232,15 @@ POST /api/maintenance/work-orders/{work_order_id}/readings
 POST /api/maintenance/work-orders/{work_order_id}/status
 POST /api/maintenance/work-orders/{work_order_id}/labour
 POST /api/maintenance/work-orders/{work_order_id}/parts
+GET /api/maintenance/people
+POST /api/maintenance/people/hand-over
+PUT /api/maintenance/people/{uid}/rate
+GET /api/maintenance/my-work
+GET /api/maintenance/usual/{target_id}
+PUT /api/maintenance/usual/{target_id}
+POST /api/maintenance/work-orders/assign
+POST /api/maintenance/work-orders/priority
+POST /api/maintenance/work-orders/planned
 GET /api/maintenance/parts
 POST /api/maintenance/parts
 GET /api/maintenance/parts/levels

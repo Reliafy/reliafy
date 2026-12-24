@@ -280,7 +280,7 @@ def _tasks(r: Reader) -> Iterator[Row]:
                    "cost_each": (view.get("cost") or {}).get("amount"),
                    "package_id": package, "package": r.name(package),
                    "failure_mode_ids": modes, "failure_modes": [r.name(x) for x in modes],
-                   "retired": bool(t.get("retired"))}
+                   "usual": _names(t.get("usual_people")), "retired": bool(t.get("retired"))}
 
 
 def _packages(r: Reader) -> Iterator[Row]:
@@ -294,7 +294,8 @@ def _packages(r: Reader) -> Iterator[Row]:
             due = None
         yield {**p, **r.subject(on), "timing_text": m._cadence_text(p), "parent_id": parent, "parent": r.name(parent),
                "season_text": m._season_text(p["season"]) if p.get("season") else "", "next_visit": due,
-               "paused": bool(p.get("paused")), "retired": bool(p.get("retired"))}
+               "usual": _names(p.get("usual_people")), "paused": bool(p.get("paused")),
+               "retired": bool(p.get("retired"))}
 
 
 def _package_tasks(r: Reader) -> Iterator[Row]:
@@ -312,20 +313,26 @@ def _money(value) -> float:
     return round(value, 2)
 
 
+def _names(people: list[dict] | None) -> list[str]:
+    return [x["name"] for x in people or []]
+
+
 def _order_costs(r: Reader) -> dict[str, list[float]]:
-    """Each work order's hours, labour, parts and other costs."""
+    """Each work order's hours, labour, parts and other costs, and its hours whose rate is private to whoever
+    runs the workspace and so isn't in any of them (assigned.py ``with_rates``)."""
     out: dict[str, list[float]] = {}
     for label, at, amount in (("Labour", 1, lambda e: (e.get("rate") or 0) * e["hours"]),
                               ("PartUse", 2, lambda e: (e.get("unit_cost") or 0) * e["quantity"]),
                               ("Cost", 3, lambda e: e["amount"])):
-        for e in r.nodes(label):
+        for e in r.m.with_rates(r.nodes(label)):
             order = r.one(e["id"], "OF")
             if e.get("removed") or not order:
                 continue
-            sums = out.setdefault(order, [0.0, 0.0, 0.0, 0.0])
+            sums = out.setdefault(order, [0.0, 0.0, 0.0, 0.0, 0.0])
             sums[at] += amount(e)
             if label == "Labour":
                 sums[0] += e["hours"]
+                sums[4] += e["hours"] if e.get("rate_private") and e["rate"] is None else 0
     return out
 
 
@@ -353,15 +360,17 @@ def work_order_rows(r: Reader, keep: Callable[[dict], bool] = lambda w: True, fe
         on, package = r.one(w["id"], "ON"), r.one(w["id"], "RAISED_FROM")
         location = area(on)
         if few:
-            totals = r.m._wo_costs(w["id"])["totals"]
-            costs = {w["id"]: [totals[k] for k in ("hours", "labour", "parts", "other")]}
-        hours, labour, parts, other = costs.get(w["id"]) or (0, 0, 0, 0)
+            found = r.m._wo_costs(w["id"])
+            costs = {w["id"]: [*(found["totals"][k] for k in ("hours", "labour", "parts", "other")),
+                               sum(x["hours"] for x in found["labour"] if x.get("rate_private") and x["rate"] is None)]}
+        hours, labour, parts, other, private = costs.get(w["id"]) or (0, 0, 0, 0, 0)
         yield {**w, **r.subject(on), "location_id": location, "location": r.path(location),
                "task_ids": r.out(w["id"], "FOR"), "package_id": package, "package": r.name(package),
                "alarm_point_id": r.one(w["id"], "ALARM_FOR"),
                "overdue": w["status"] in OPEN_STATUSES and r.m._wo_overdue(w),
                "hours": round(hours, 2), "labour_cost": _money(labour), "parts_cost": _money(parts),
-               "other_cost": _money(other), "total_cost": _money(labour + parts + other)}
+               "other_cost": _money(other), "total_cost": _money(labour + parts + other),
+               "others": _names((w.get("people") or [])[1:]), "private_hours": round(private, 2) or None}
 
 
 def _order_lines(r: Reader) -> Iterator[Row]:
@@ -392,7 +401,8 @@ def _entries(label: str, more: Callable[[dict], Row]) -> Callable[[Reader], Iter
     return rows
 
 
-_labour = _entries("Labour", lambda e: {"cost": None if e.get("rate") is None else _money(e["rate"] * e["hours"])})
+_labour = _entries("Labour", lambda e: {"cost": None if e.get("rate") is None else _money(e["rate"] * e["hours"]),
+                                        "rate_private": bool(e.get("rate_private")) or None})
 _part_uses = _entries("PartUse", lambda e: {
     "cost": None if e.get("unit_cost") is None else _money(e["unit_cost"] * e["quantity"])})
 _costs = _entries("Cost", lambda e: {})
@@ -595,14 +605,14 @@ TABLES: tuple[Table, ...] = (
         ("Reference", "reference"), ("Trade", "trade"), ("Instructions", "instructions"), ("Checklist", "checklist"),
         ("Cost each time", "cost_each"), ("Needs", "resources"), ("Failure mode", "failure_modes"),
         ("Failure mode ids", "failure_mode_ids"),
-        *_RETIRED), _tasks),
+        *_RETIRED, ("Usually done by", "usual"), ("Priority", "priority")), _tasks),
     Table("Packages", "packages", "Work packages: tasks done together on one visit.", (
         _ID, ("Package", "name"), *SUBJECT, ("Interval", "timing_text"), ("Counted from", "timing"), ("Every", "every"),
         ("Unit", "unit"), ("Pattern", "pattern"), ("First visit", "anchor"), ("Season", "season_text"),
         ("Tolerance", "tolerance"), ("Next visit", "next_visit"), ("On top of", "parent"),
         ("On top of id", "parent_id"), ("Trade", "trade"), ("Notes", "notes"), ("Paused", "paused"),
-        ("Paused until", "paused_until"), ("Paused because", "paused_reason"), ("Created", "created"), *_RETIRED),
-        _packages),
+        ("Paused until", "paused_until"), ("Paused because", "paused_reason"), ("Created", "created"), *_RETIRED,
+        ("Usually done by", "usual"), ("Priority", "priority")), _packages),
     Table("Package tasks", "package_tasks", "Which tasks are in which package, and on which of its visits.", (
         ("Package id", "package_id"), ("Task id", "task_id"), ("Package", "package"), ("Task", "task"),
         ("Visits", "visits"), ("Every Nth visit", "every_nth"), ("Stands in for", "stands_in_for"),
@@ -615,7 +625,9 @@ TABLES: tuple[Table, ...] = (
         ("Task ids", "task_ids"), ("Alarm point id", "alarm_point_id"), ("Hours", "hours"),
         ("Labour cost", "labour_cost"), ("Parts cost", "parts_cost"), ("Other cost", "other_cost"),
         ("Total cost", "total_cost"), ("Notes", "notes"), ("Instructions", "instructions"),
-        ("Closing notes", "close_notes"), ("Cancelled because", "cancel_reason")), work_order_rows, True),
+        ("Closing notes", "close_notes"), ("Cancelled because", "cancel_reason"),
+        ("Priority", "priority"), ("Also assigned", "others"), ("Hours at a private rate (not in the costs)", "private_hours")),
+        work_order_rows, True),
     Table("Work order lines", "work_order_lines", "Each work order's checklist, a row a line.", (
         ("Work order id", "work_order_id"), ("Line", "line"), ("Work order", "number"), ("Text", "text"),
         ("Done", "done"), ("Answer", "state"), ("Reason", "reason"), ("Finding", "finding"),
@@ -626,7 +638,7 @@ TABLES: tuple[Table, ...] = (
         ("Fitment started", "started_fitment_id")), _actions, True),
     Table("Labour", "labour", "Hours booked to work orders.", (
         _ID, *_ORDER, ("On", "on"), ("Who", "who"), ("Hours", "hours"), ("Rate", "rate"), ("Cost", "cost"),
-        ("Note", "note")), _labour, True),
+        ("Note", "note"), ("Rate is private", "rate_private")), _labour, True),
     Table("Parts used", "parts_used", "Parts used on work orders.", (
         _ID, *_ORDER, ("Part", "part"), ("Part number", "part_number"), ("Part id", "part_id"),
         ("Quantity", "quantity"), ("Cost each", "unit_cost"), ("Cost", "cost"), ("Note", "note")), _part_uses, True),

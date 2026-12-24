@@ -91,7 +91,7 @@ from backend.maintenance import restart_links as _restart_links
 from backend.maintenance import restart_visits as _restart_visits
 from backend.maintenance import task_season as _task_season
 from backend.maintenance import decision_timing as _decision_timing
-from backend.maintenance import job_lines as _job_lines, report_plan as _report_plan, task_impact as _task_impact
+from backend.maintenance import assigned as _assigned, job_lines as _job_lines, report_plan as _report_plan, task_impact as _task_impact
 from backend.maintenance import support_fit as _support_fit
 from backend.maintenance import visit_costs as _visit_costs
 from backend.maintenance import shutdowns as _shutdowns
@@ -278,7 +278,7 @@ class Maintenance(PositionOps, ItemOps, FailureModeOps, RcmOps, RcmTaskOps, Task
                   _working_days.WorkingDaysOps, _service_return.ServiceReturnOps, _first_dates.FirstDatesOps,
                   _job_needs.JobNeedsOps, _part_returns.PartReturnOps, _follow_ups.FollowUpOps,
                   _workspace_settings.WorkspaceSettingsOps, ImportProfileOps, _decision_timing.DecisionTimingOps,
-                  _job_lines.JobLineOps, _task_impact.TaskImpactOps, _report_plan.ReportPlanOps,
+                  _job_lines.JobLineOps, _assigned.AssignedOps, _task_impact.TaskImpactOps, _report_plan.ReportPlanOps,
                   PlanDraftOps, PlanOps):
     """One organisation's maintenance graph, acted on by one person."""
 

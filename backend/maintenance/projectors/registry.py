@@ -10,7 +10,7 @@ from backend.maintenance import (
     visit_costs as _visit_costs, package_overlap as _package_overlap, visit_moves as _visit_moves,
     plan_dates as _plan_dates, working_days as _working_days, service_return as _service_return, job_needs as _job_needs,
     part_returns as _part_returns, follow_ups as _follow_ups, workspace_settings as _workspace_settings,
-    job_lines as _job_lines, report_plan as _report_plan,
+    job_lines as _job_lines, report_plan as _report_plan, assigned as _assigned,
     package_limits as _package_limits, plan_drafts as _plan_drafts, plan_jobs as _plan_jobs, plans as _plans,
 )
 from backend.maintenance.captures import PROJECTORS as _CAPTURE_PROJECTORS
@@ -366,6 +366,8 @@ PROJECTORS.update(_meter_swap.PROJECTORS)
 # Plan records and their versions, drafts of changes written in one go, and what a change does to jobs
 # already raised (Dec 2026, plans.py, plan_drafts.py, plan_jobs.py).
 PROJECTORS.update(_plans.PROJECTORS | _plan_drafts.PROJECTORS | _plan_jobs.PROJECTORS)
+# Who does the work, who usually does it, how urgent it is, and hours by a member (Dec 2026, assigned.py).
+PROJECTORS.update(_assigned.PROJECTORS)
 
 # Records the walkthroughs found wrong (Nov 2026): an inspection's found-failed finding on
 # the fitment it found (its life-data row is interval censored from the last good check),

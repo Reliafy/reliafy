@@ -17,6 +17,7 @@ history from another system, not something that has just happened: it sends none
 from __future__ import annotations
 
 from backend import config
+from backend.maintenance.assigned import people_on
 from backend.maintenance.core.terms import OPEN_STATUSES
 from backend.maintenance.service import Maintenance
 
@@ -25,6 +26,8 @@ EVENT_TYPES = {
     "work_order.opened": "Work order opened",
     "work_order.closed": "Work order closed",
     "work_order.cancelled": "Work order cancelled",
+    "work_order.assigned": "Work order assigned",
+    "work_order.priority_set": "Work order priority changed",
     "alarm.raised": "Alarm raised",
     "proposal.made": "Proposal made",
     "proposal.decided": "Proposal decided",
@@ -57,6 +60,10 @@ def _of_one(id: str, type: str, at: str, payload: dict) -> list[dict]:
         if payload.get("alarm_point_id"):
             out.append({"id": f"{id}-alarm", "type": "alarm.raised", "at": at, "payload": payload})
         return out
+    if type == "work_order.updated" and "assignee" in payload.get("changes", {}):  # one typed name
+        name = payload["changes"]["assignee"]
+        return [{"id": id, "type": "work_order.assigned", "at": at,
+                 "payload": {"id": payload["id"], "people": [{"uid": None, "name": name}] if name else []}}]
     if type in EVENT_TYPES:
         return [{"id": id, "type": type, "at": at, "payload": payload}]
     return []
@@ -72,7 +79,7 @@ def label(event: dict) -> str:
 def body(m: Maintenance, workspace: dict, event: dict) -> dict:
     """The JSON a webhook event is sent as."""
     make = {"work_order.opened": _opened, "work_order.closed": _closed, "work_order.cancelled": _cancelled,
-            "alarm.raised": _alarm, "proposal.made": _proposal, "proposal.decided": _proposal}[event["type"]]
+            "work_order.assigned": _changed, "work_order.priority_set": _changed, "alarm.raised": _alarm, "proposal.made": _proposal, "proposal.decided": _proposal}[event["type"]]
     return _wrap(event["id"], event["type"], event["at"], workspace, make(m, event["payload"]))
 
 
@@ -133,6 +140,9 @@ def _work_order(m: Maintenance, id: str, p: dict) -> dict:
         "location": area and {"id": area["id"], "name": area["name"], "path": area["display"]},
         "task": {"id": task[0]["id"], "name": task[0]["name"]} if task else None,
         "package": {"id": package[0]["id"], "name": package[0]["name"]} if package else None,
+        "assigned_to": [{"id": x.get("uid"), "name": x["name"], "lead": n == 0}
+                        for n, x in enumerate(p["people"] if "people" in p else people_on(w))],
+        "priority": p["priority"] if "priority" in p else w.get("priority"),
         "url": _url(f"/maintenance/work-orders/{id}"),
     }
 
@@ -161,6 +171,12 @@ def _closed(m: Maintenance, p: dict) -> dict:
 def _cancelled(m: Maintenance, p: dict) -> dict:
     return {"work_order": _work_order(m, p["id"], {}) | {
         "status": "cancelled", "closed": p["on"], "cancel_reason": _clip(p.get("reason"))}}
+
+
+def _changed(m: Maintenance, p: dict) -> dict:
+    """A work order given to somebody, or its priority changed."""
+    status = (m.s.node(m.org, p["id"], "WorkOrder") or {}).get("status")
+    return {"work_order": _work_order(m, p["id"], p) | {"status": status}}
 
 
 def _alarm(m: Maintenance, p: dict) -> dict:

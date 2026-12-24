@@ -10,6 +10,7 @@ from typing import Annotated, Any
 
 from pydantic import Field
 
+from backend.maintenance import people_tables
 from backend.maintenance.plan_tables import PLAN_DATA, PLANS
 from backend.maintenance.progression import PROGRESSION
 from backend.mcp_actions import Table
@@ -638,7 +639,8 @@ WORK_ORDERS: Table = {
         (default 30, at most 366) that has none open, on the task's subject; one per work package visit (lines
         added to its open one instead); skipped: any it couldn't, and why. package_id: only that package's next
         visit, raised now whenever it is (nothing else). location_id: only the work in that area."""),
-    "labour": ("work_order_id hours", "who rate on note", "Hours worked, by whom, at an hourly rate if known."),
+    "labour": ("work_order_id hours", "who uid rate on note", """Hours worked, by whom (who: a name; or uid: a member of
+        the team, whose usual rate prices them), at an hourly rate if known."""),
     "part_used": ("work_order_id", "part quantity unit_cost part_number note part_id from_location_id", """A part
         or consumable used: free text (part) or a catalogue part (part_id, from the work order's
         suggested_parts first; its cost fills in), taken from stock at from_location_id if given. quantity
@@ -1052,7 +1054,7 @@ WORKSPACE: Table = {
 # tools/list and refused while work management is turned off (WORK_MANAGEMENT).
 # Every work_orders.* action is one too. FRACAS (failure reports, their corrective
 # actions, verification and closing) is reliability work and stays.
-WORK_MANAGEMENT_ACTIONS = frozenset({"get.work_order", "list.work_orders"})
+WORK_MANAGEMENT_ACTIONS = frozenset({"get.work_order", "list.work_orders", *people_tables.GUIDE_ONLY})
 
 TABLES: dict[str, tuple[str, Table]] = {
     "maintenance_get": ("kind", GET_KINDS), "maintenance_list": ("kind", LIST_KINDS),
@@ -1071,4 +1073,6 @@ TABLES: dict[str, tuple[str, Table]] = {
     "maintenance_attachments": ("action", ATTACHMENTS), "maintenance_workspace": ("action", WORKSPACE),
     "maintenance_progression": ("action", PROGRESSION), "maintenance_rcm": ("action", RCM),
     "maintenance_plans": ("action", PLANS), "maintenance_plan_data": ("action", PLAN_DATA),
+    "maintenance_people": ("action", people_tables.PEOPLE),
+    "maintenance_people_data": ("action", people_tables.PEOPLE_DATA),
 }

@@ -144,7 +144,7 @@ _MOVES = {
     "": {"out_of_service", "service_history", "note_history", "draft_id", "apply_id"},
 }
 #: A work order is worked on all the time: only what an edit of it sets counts.
-_WORK_ORDER = ("title", "due", "planned_for", "assignee", "trade", "type", "instructions", "notes")
+_WORK_ORDER = ("title", "due", "planned_for", "assignee", "people", "priority", "trade", "type", "instructions", "notes")
 
 
 def _fingerprint(value) -> str:
@@ -408,6 +408,7 @@ class PlanDraftOps:
         copy = type(self)(_store.scratch_copy(store, self.org), self.org, self.actor, limited=self.limited,
                           time_zone=self.time_zone, as_of=self.as_of)
         copy.free_caps, copy.cmms, copy.signed_in_as = self.free_caps, self.cmms, self.signed_in_as
+        copy.people = self.people and self.people.for_a_copy()
         copy._checked = True  # the caller's own limits were checked on the way in
         # Readings from feeds aren't in the graph: the copy reads the real ones.
         for shared in ("series", "snapshots"):

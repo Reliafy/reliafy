@@ -110,6 +110,7 @@ class WorkOrderOps:
           | ({"round": self._round(node["id"])} if include_positions else {}))
         self.note_visit(wid, task=task)
         self._copy_needs(wid, [task] if task else [])
+        self._give_usual(wid, task)
         return self.work_order(wid)
 
     def generate(self, horizon_days: int = 30, location_id: str | None = None) -> dict:

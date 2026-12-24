@@ -90,7 +90,8 @@ class JobLineOps:
         return {"work_order": {"id": w["id"], "number": w["number"]}, "on": day,
                 "problem": bool(line and self._line_state(line) == "problem"),
                 "tasks": sum(t["label"] == "Task" for t in self.s.out(self.org, w["id"], "FOR")) or 1,
-                "hours": totals["hours"] or None, "cost": totals["total"] if priced else None}
+                "hours": totals["hours"] or None, "cost": totals["total"] if priced else None,
+                **({"private_rates": totals["private_rates"]} if totals.get("private_rates") else {})}
 
     def take_line_off(self, work_order_id: str, task_id: str, reason="") -> dict:
         """Take a task's line off an open work order that hasn't started: the plan changed, so it

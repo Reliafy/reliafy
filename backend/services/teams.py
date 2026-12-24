@@ -27,6 +27,7 @@ ARTIFACT_COLLECTIONS = (
     "outage_logs", "recurrent_models", "alt_models", "model_refits",
     "reliability_predictions", "fault_trees", "maintainability_predictions",
     "libraries", "library_records", "reports", "webhook_endpoints", "webhook_deliveries",
+    "maintenance_rates", "maintenance_line_rates",
 )
 
 # Files made of a workspace's Maintenance data, kept a day
