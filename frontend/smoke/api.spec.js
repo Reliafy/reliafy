@@ -32,6 +32,13 @@ const SIGNED_IN = [
   ["POST", "/api/maintenance/work-orders/x/take"],
   ["POST", "/api/maintenance/work-orders/priority"],
   ["POST", "/api/maintenance/work-orders/planned"],
+  // Jobs on paper, copied and linked, and the Orders page's saved views.
+  ["GET", "/api/maintenance/work-orders/sheets?ids=none"],
+  ["GET", "/api/maintenance/work-orders/views"],
+  ["POST", "/api/maintenance/work-orders/views"],
+  ["DELETE", "/api/maintenance/work-orders/views/none"],
+  ["POST", "/api/maintenance/work-orders/none/copy"],
+  ["POST", "/api/maintenance/work-orders/none/links"],
   ["POST", "/api/maintenance/people/hand-over"],
   ["GET", "/api/maintenance/usual/none"],
   ["PUT", "/api/maintenance/usual/none"],

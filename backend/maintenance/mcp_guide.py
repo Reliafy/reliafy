@@ -669,6 +669,14 @@ usually does a task or a package and how urgent it is, which each job raised fro
 open jobs not started too: ask first. people.hand_over gives somebody's jobs to another when they leave. The lead can be \
 {group_id}, one of the team's groups (people_data.team): anyone in it may take the job (people.take). None of these \
 are in the tool's action list.
+- Jobs that go together: maintenance work_orders.link (work_order_id, other_id, how waits_for, same_cause or \
+repair_from; unlink takes it off) puts each on the other, in get.work_order's related. waits_for on an open job is what \
+it waits for that isn't done: say so before starting it, it isn't stopped. work_orders.copy opens a new one like a job, \
+open or done, for none of its tasks: the plan's visits come from generate, never from a copy.
+- On paper: maintenance job_data.sheets (work_order_ids, or start and end) is what printed jobs show, up to 50 in the \
+order they'd be done; the app prints one at /maintenance/work-orders/<id>/print, several at \
+/maintenance/work-orders/print?ids=<id>,<id>. The Orders page's saved views: job_data.views, order_views.save (name, \
+tab, filters, everyone) and order_views.remove. None of these are in the tool's action list.
 - What it took: labour (hours, who, rate; or uid for a member, priced at their usual rate: people.set_rate), part_used (pick part_id from maintenance get.work_order's \
 suggested_parts; from_location_id issues it from stock there), cost (a contractor, hire, call-out).
 - close, with the actions in order: replace (it failed: name failure_mode_id, or failure_mode_text when none \

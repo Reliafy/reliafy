@@ -1211,6 +1211,23 @@ window).
 tasks' first dates from, over the items; a dry run lists them (`spread`). The new actions answer everywhere but
 aren't in the tool's action list either.
 
+**Jobs on paper, copied and linked, and saved views.** These aren't in the tool's action list either, and are
+refused where work orders are off.
+
+| Route (`/api/maintenance` before it) | Action | What it takes and gives |
+|---|---|---|
+| `GET /work-orders/sheets?ids=` or `?start=&end=&on=&trade=&person=&priority=&late=` | `job_data.sheets` | What printed jobs show: `sheets`, 50 at most, in the order they'd be done (work whose day has gone first, then by day and priority). `ids`: these jobs, open or done, a comma between them (`work_order_ids`, a list, for the tool). Or the open jobs planned, else due, from `start` to `end`, narrowed as the calendar is; `late` adds those whose day has gone (left out: when today is one of the days). `more`: how many of those days' jobs it left out; `visits`: how many visits on those days have no job yet. Each sheet is the work order's `instructions`, `checklist`, `lines`, `needs`, `notes`, `related` and the rest that's about doing the work, with `within` (what its asset is inside, from the top), `tag`, `item`, `day`, `passed` and `parts` [{`part_number`, `name`, `quantity`, `unit`, `store`, `shelf`, `used`}]. Reading it changes nothing |
+| `POST /work-orders/{id}/copy` | `work_orders.copy` | A new job like this one, whatever became of it: its asset, words, steps (none answered), permits and tools, parts, priority and people. `title` and `notes` left out: as they are there; `due` and `planned_for` left out: none. It's for none of the job's tasks, so closing it renews nothing and it isn't a plan's visit. Returns it; its `related` says what it's a copy of |
+| `POST /work-orders/{id}/links` | `work_orders.link` | `other_id`, `how`: `waits_for`, `same_cause` or `repair_from` (this one repairs what the other found; one a job, and the link a finding's repair job has already). 20 a job at most; two jobs can't wait for each other |
+| `DELETE /work-orders/{id}/links/{other_id}?how=` | `work_orders.unlink` | Takes it off, from either job. One raised from a finding stays |
+| `GET /work-orders/views` | `job_data.views` | The Orders page's saved `views`, yours and everyone's: `id`, `name`, `tab`, `filters`, `everyone` |
+| `POST /work-orders/views`, `PATCH`, `DELETE /work-orders/views/{id}` | `order_views.save`, `order_views.remove` | `name`, `tab` (`open`, `due` or `closed`), `filters` (`open`: `location`, `kind`, `q`, `person`, `priority`; `due`: `location`, `q`, `days`, `weeks`; `closed`: `q`, `person`, `priority`), `everyone` (left out: yours). `person: "me"` is whoever opens it |
+
+A work order's `related` lists the jobs linked with it: [{`how`, `id`, `number`, `title`, `status`, `due`,
+`planned_for`, `closed`, `subject`, `by_hand`}], where `how` is `waits_for`, `waited_for_by`, `repair_from`, `repair`,
+`same_cause` or `copy_of`. An open job that waits for others has `waits_for`, those not done yet, on its row in every
+list too, and in the answer to `work_orders.status`: starting it anyway is allowed, so say so before you do.
+
 **The calendar** puts the open jobs and the visits to come on their days, and adds up the hours each week
 needs. Its dates are the plan's own (12 months ahead). To move something, plan the job (`PATCH
 /work-orders/{id}` with `planned_for`) or defer the visit (above): the calendar has no write for either. All of

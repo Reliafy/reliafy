@@ -10,7 +10,7 @@ as it is now (``owner``: the member it's only for, by their id; None: everyone's
 
 from __future__ import annotations
 
-from typing import TYPE_CHECKING, Any
+from typing import TYPE_CHECKING, Any, Iterator
 
 from backend.maintenance.assigned import priority_of
 from backend.maintenance.core.errors import Invalid, LimitReached, NotFound
@@ -37,6 +37,11 @@ def _saved(s: GraphStore, org: str, p: dict) -> None:
 
 def _removed(s: GraphStore, org: str, p: dict) -> None:
     s.patch_node(org, p["id"], {"removed": True})
+
+
+def export_rows(r) -> Iterator[dict]:
+    """The views everyone has, for the full export (export_all.py). A person's own aren't the workspace's."""
+    return (v for v in r.nodes("OrderView") if not v.get("removed") and v.get("owner") is None)
 
 
 PROJECTORS = {"order_view.saved": _saved, "order_view.removed": _removed}

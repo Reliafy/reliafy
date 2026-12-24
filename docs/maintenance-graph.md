@@ -1750,6 +1750,30 @@ what an hour of somebody's costs (`backend/maintenance/assigned.py`,
   figure is compared and dropped. A request's `facts` keep the cost without them,
   and `cost_from`, the amounts its rules start at.
 
+## Jobs copied and linked, and saved views
+
+A job that has to do with another, and the Orders page's filters kept by name (`backend/maintenance/job_links.py`,
+`job_copy.py`, `order_views.py`, Dec 2026). What a printed job shows is a read only (`job_sheets.py`).
+
+| Event | Payload | Projects |
+|---|---|---|
+| `work_order.linked` | id, how, other, on | `links` [`{how, other, on}`] on the job; `how` `repair_from`: `WorkOrder FOLLOWS_UP WorkOrder`, as a finding's repair job has |
+| `work_order.unlinked` | id, how, other, on | takes it off |
+| `work_order.copied` | id, from, instructions, checklist, needs, planned_parts, parts_store, on | what the copy says, and `copied_from` |
+| `order_view.saved` | id, name, tab, filters, owner, on | an `OrderView` node: the whole view as it is now |
+| `order_view.removed` | id, on | `removed` on it |
+
+- **A link is an event for each of its two jobs**, and names the other as `job_<its id>`. The two can be on different
+  assets, and an operator erasing one asset's history couldn't take an event, or pass by a node, that holds an id of the
+  other's ("Erasing part of a workspace"). `how` on the other job is `waited_for_by` or `same_cause`.
+- **Waiting is a warning.** An open job's `waits_for` lists the open ones it waits for; nothing refuses to start it.
+- **A copy is for no task.** Its `work_order.opened` names none, so no `FOR` edge is made: closing it renews nothing and
+  the plan doesn't take it for a visit. `work_order.copied` then puts on it what its original said, from the original as
+  it was then: `needs` has a row for each task that said what it needs, with no `task_id` (`job_needs.py` reads those as
+  the job's own), and `checklist` its lines unanswered. People and priority follow as their own events.
+- **A view's `owner`** is a member's account id, and null for everyone's. Its filters are the words of the page's
+  address, so opening one is going there.
+
 ## Work order numbers
 
 A work order's number comes from the event log's counter

@@ -26,7 +26,7 @@ import time
 import zipfile
 from typing import IO, Any, Callable, Iterator, NamedTuple
 
-from backend.maintenance import fmea, how_often, task_season
+from backend.maintenance import fmea, how_often, job_links, order_views, task_season
 from backend.maintenance.checklist_answers import limits_text
 from backend.maintenance.core.measurements import _is_calendar, _on_event_only
 from backend.maintenance.core.errors import work_management_on
@@ -374,7 +374,8 @@ def work_order_rows(r: Reader, keep: Callable[[dict], bool] = lambda w: True, fe
                "overdue": w["status"] in OPEN_STATUSES and r.m._wo_overdue(w),
                "hours": round(hours, 2), "labour_cost": _money(labour), "parts_cost": _money(parts),
                "other_cost": _money(other), "total_cost": _money(labour + parts + other),
-               "others": _names((w.get("people") or [])[1:]), "private_hours": round(private, 2) or None}
+               "others": _names((w.get("people") or [])[1:]), "private_hours": round(private, 2) or None,
+               "copied_from_number": r.number(w["copied_from"]) if w.get("copied_from") else None}
 
 
 def _order_lines(r: Reader) -> Iterator[Row]:
@@ -683,7 +684,14 @@ TABLES: tuple[Table, ...] = (
         ("Total cost", "total_cost"), ("Notes", "notes"), ("Instructions", "instructions"),
         ("Closing notes", "close_notes"), ("Cancelled because", "cancel_reason"),
         ("Priority", "priority"), ("Also assigned", "others"), ("Hours at a private rate (not in the costs)", "private_hours"),
-        ("Parts chosen from", "store"), ("Parts chosen from id", "parts_store")), work_order_rows, True),
+        ("Parts chosen from", "store"), ("Parts chosen from id", "parts_store"),
+        ("Copied from", "copied_from_number"), ("Copied from id", "copied_from")), work_order_rows, True),
+    Table("Work order links", "work_order_links", "Work orders that have to do with each other: one waits for another, repairs "
+          "what it found, or had the same cause.", (
+              ("Work order id", "work_order_id"), ("Other id", "other_id"), ("Work order", "number"), ("How", "how"),
+              ("Other", "other_number"), ("Linked on", "on")), job_links.export_rows, True),
+    Table("Saved views", "saved_views", "The Orders page's views saved for everyone.", (
+        _ID, ("View", "name"), ("Tab", "tab"), ("Filters", "filters"), ("Saved", "on")), order_views.export_rows, True),
     Table("Work order lines", "work_order_lines", "Each work order's checklist, a row a line.", (
         ("Work order id", "work_order_id"), ("Line", "line"), ("Work order", "number"), ("Text", "text"),
         ("Done", "done"), ("Answer", "state"), ("Reason", "reason"), ("Finding", "finding"),

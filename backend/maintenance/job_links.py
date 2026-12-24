@@ -17,7 +17,7 @@ is kept on both (``links``).
 
 from __future__ import annotations
 
-from typing import TYPE_CHECKING, Any
+from typing import TYPE_CHECKING, Any, Iterator
 
 from backend.maintenance.core.errors import Invalid
 from backend.maintenance.core.terms import OPEN_STATUSES
@@ -55,6 +55,17 @@ def _unlinked(s: GraphStore, org: str, p: dict) -> None:
         s.delete_edge(org, "FOLLOWS_UP", p["id"], p["other"][len(REF):])
         return
     s.patch_node(org, p["id"], {"links": _without(s.node(org, p["id"]), p) or None})
+
+
+def export_rows(r) -> Iterator[dict]:
+    """Each link once, for the full export (export_all.py): from the job that waits, or that repairs."""
+    for w in r.nodes("WorkOrder"):
+        links = [(x["how"], x["other"][len(REF):], x["on"]) for x in w.get("links") or []
+                 if x["how"] == WAITS_FOR or (x["how"] == SAME_CAUSE and w["id"] < x["other"][len(REF):])]
+        for how, other, on in links + [(REPAIR_FROM, x, None) for x in r.out(w["id"], "FOLLOWS_UP")]:
+            if r.number(other) is not None:
+                yield {"work_order_id": w["id"], "number": w["number"], "how": how.replace("_", " "), "other_id": other,
+                       "other_number": r.number(other), "on": on}
 
 
 PROJECTORS = {"work_order.linked": _linked, "work_order.unlinked": _unlinked}

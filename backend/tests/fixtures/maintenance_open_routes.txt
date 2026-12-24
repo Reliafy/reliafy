@@ -243,6 +243,14 @@ closed POST /api/maintenance/work-orders/assign
 closed POST /api/maintenance/work-orders/{work_order_id}/take
 closed POST /api/maintenance/work-orders/priority
 closed POST /api/maintenance/work-orders/planned
+closed GET /api/maintenance/work-orders/sheets
+closed GET /api/maintenance/work-orders/views
+closed POST /api/maintenance/work-orders/views
+closed PATCH /api/maintenance/work-orders/views/{view_id}
+closed DELETE /api/maintenance/work-orders/views/{view_id}
+closed POST /api/maintenance/work-orders/{work_order_id}/copy
+closed POST /api/maintenance/work-orders/{work_order_id}/links
+closed DELETE /api/maintenance/work-orders/{work_order_id}/links/{other_id}
 closed GET /api/maintenance/parts
 closed POST /api/maintenance/parts
 closed GET /api/maintenance/parts/levels
