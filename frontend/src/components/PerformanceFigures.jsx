@@ -81,7 +81,7 @@ function MonthTable({ x, months, listTo }) {
         <tbody>
           {months.map((m) => (
             <tr key={m.key}>
-              <td className="perf-date">{m.label}{!m.whole && <span className="text-muted"> so far</span>}</td>
+              <td className="perf-date">{m.label}{!m.whole && <span className="text-muted sm"> so far</span>}</td>
               {parts.map((p) => {
                 const v = x.months[m.key]?.[p.key] || 0;
                 return <td key={p.key}><Behind to={listTo(x.key, { part: p.key, month: m.key })} label={`${p.label}, ${m.label}`}>{v ? amountText(x.key, p.key, v) : "0"}</Behind></td>;
@@ -139,7 +139,7 @@ export function PartsUsed({ x, listTo }) {
           <tbody>
             {rows.map((p) => (
               <tr key={p.key}>
-                <td className="perf-words">{p.name}{p.number ? <span className="text-muted"> {p.number}</span> : null}</td>
+                <td className="perf-words">{p.name}{p.number ? <span className="text-muted sm"> {p.number}</span> : null}</td>
                 <td><Behind to={listTo("parts", { key: p.key })} label={`${p.name}, used`}>{formatDecimals(p.quantity, { max: 2 })}</Behind></td>
                 <td>{formatCount(p.jobs)}</td>
                 <td>{p.no_price ? <>{p.cost ? money(p.cost) : "No price"}{p.cost ? <span className="cell-range text-muted sm">{plural(p.no_price, "line")} with no price</span> : null}</> : money(p.cost)}</td>
@@ -165,8 +165,8 @@ export function PeopleTable({ people, listTo }) {
           <tbody>
             {rows.map((r) => (
               <tr key={r.key}>
-                <td className="perf-words">{r.key === "nobody" ? <span className="text-muted">{r.name}</span> : r.name}
-                  {r.left && <span className="text-muted"> ({r.is_group ? "no longer a group" : "left the team"})</span>}</td>
+                <td>{r.key === "nobody" ? <span className="text-muted sm">{r.name}</span> : r.name}
+                  {r.left && <span className="text-muted sm"> ({r.is_group ? "no longer a group" : "left the team"})</span>}</td>
                 {PERSON_COLUMNS.map((c) => <td key={c.key}><Behind to={listTo(c.key, { part: c.part, person: r.key })} label={`${r.name}, ${c.label.toLowerCase()}`}>{c.text(r)}</Behind></td>)}
               </tr>
             ))}
@@ -192,10 +192,10 @@ export function AssetTable({ assets, total, within, listTo, placeTo }) {
             {rows.map((r) => (
               <tr key={r.id}>
                 <td>
-                  {r.id === within?.id ? <>{r.name} <span className="text-muted">itself</span></>
+                  {r.id === within?.id ? <>{r.name} <span className="text-muted sm">itself</span></>
                     : r.kind === "item" ? <Link className="lib-name" to={`/asset-register/items/${r.id}`}>{r.name}</Link>
                       : <Link className="lib-name" to={placeTo({ kind: r.kind, id: r.id })}>{r.name}</Link>}
-                  {r.retired && <span className="text-muted"> (retired)</span>}
+                  {r.retired && <span className="text-muted sm"> (retired)</span>}
                 </td>
                 {ASSET_COLUMNS.map((c) => <td key={c.key}><Behind to={listTo(c.key, { part: c.part, asset_id: r.id })} label={`${r.name}, ${c.label.toLowerCase()}`}>{c.text(r)}</Behind></td>)}
               </tr>

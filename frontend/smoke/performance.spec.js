@@ -78,7 +78,7 @@ test("a line's figures, and the jobs behind each", async ({ page, request, probl
   await people.getByRole("link", { name: "Sam, hours: 3 h. See the list" }).click();
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Who did the work");
   await expect(page.getByText("1 entry · Hours logged 3 h")).toBeVisible();
-  await expect(page.locator("tbody tr")).toContainText(["Sam"]);
+  await expect(page.getByRole("link", { name: new RegExp(`Belt slipping ${tag}`) })).toBeVisible();
 
   // By asset: the fan on its own, with too little to give a percentage of.
   await open(page, at);

@@ -186,7 +186,8 @@ class Rows:
                 continue
             for e in self.entries("Labour", w["id"]):
                 who = " ".join(str(e.get("who") or "").split())
-                yield self._of_job(w, {"hours": e["hours"]}, f"Worked {date_text(e['on'], 'exact')}") | {
+                on = "" if e["on"] == w["closed"] else f"Worked {date_text(e['on'], 'exact')}"
+                yield self._of_job(w, {"hours": e["hours"]}, on) | {
                     "id": e["id"], "person": {"uid": e.get("uid"), "name": who} if e.get("uid") or who else None, "name": who}
 
     # -- downtime --

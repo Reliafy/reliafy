@@ -57,8 +57,9 @@ export default function PerformanceList({ query, list, figures }) {
   const outcomes = found.rows.some((r) => r.outcome);
   const dated = found.figure !== "downtime"; // a stop's own words say when
   const words = found.rows.some((r) => rowText(r));
-  // A part used and an hour worked are named themselves, with their work order beside them.
-  const named = { parts: "Part", people: "Person" }[found.figure];
+  // A part used and an hour worked are named themselves, with their work order beside them; one person's hours aren't:
+  // the page has said whose they are.
+  const named = { parts: "Part", people: !list.person && "Person" }[found.figure];
   return (
     <>
       <SectionToolbar count={listCount(found, figures[found.figure])} />
@@ -81,7 +82,7 @@ export default function PerformanceList({ query, list, figures }) {
                 {dated && <td className="perf-date" data-label={DATE[found.figure]}>{r.date_text}</td>}
                 {outcomes && <td>{r.outcome && <Chip tone={OUTCOMES[r.outcome].tone}>{OUTCOMES[r.outcome].label}</Chip>}</td>}
                 {amounts.map((c) => <td key={c.key} className="num" data-label={amounts.length > 1 ? c.label : undefined}>{c.text(r.adds[c.key])}</td>)}
-                {words && <td className="perf-words text-muted">{rowText(r, fmtDate)}</td>}
+                {words && <td className="perf-words text-muted sm">{rowText(r, fmtDate)}</td>}
               </tr>
             ))}
           </tbody>

@@ -66,7 +66,7 @@ def test_who_did_the_work(m, today):
 
 
 def test_each_column_adds_up_to_its_figure_and_opens_its_list(m, today):
-    _team(m, today)
+    p, _ = _team(m, today)
     read = m.performance()
     figures, people = read["figures"], read["figures"]["people"]["listed"]
     value = {k: {p["key"]: p["value"] for p in figures[k]["parts"]} for k in figures}
@@ -88,7 +88,12 @@ def test_each_column_adds_up_to_its_figure_and_opens_its_list(m, today):
     assert m.performance_rows("people", person="name:ACME  pumps")["adds"] == {"hours": 6}
     assert m.performance_rows("people", person="name:Ben Okafor")["total"] == 0
     [row] = m.performance_rows("people", person=CAM["uid"], month="2026-10", limit=1)["rows"]
-    assert (row["name"], row["text"], row["adds"]) == ("Cam Doyle", "Worked 7 Oct 2026", {"hours": 3})
+    assert (row["name"], row["text"], row["adds"]) == ("Cam Doyle", "", {"hours": 3})
+    # The day it was worked, where that isn't the day the job was finished.
+    job = m.open_work_order(p, "Belt slipping", opened="2026-11-02")["id"]
+    m.log_labour(job, 2, uid=CAM["uid"], on="2026-11-04")
+    m.close_work_order(job, on="2026-11-05")
+    assert m.performance_rows("people", month="2026-11")["rows"][0]["text"] == "Worked 4 Nov 2026"
     with pytest.raises(Invalid, match="person narrows visits"):
         m.performance_rows("cost", person=CAM["uid"])
 
