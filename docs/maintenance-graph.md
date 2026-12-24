@@ -891,7 +891,8 @@ the node with who and when (`history`), the way a work order keeps its notes.
   change was made, after the change's own events. How those tasks stand now is
   read, not stored.
 - What passing it on added, each with its own event type and absent on an
-  older report: `with` ({name, uid, note, due, on, at, by}: who has it now),
+  older report: `with` ({name, uid, note, due, on, at, by}: who has it now;
+  a read adds `answered` once they've done their part, `report_given`),
   `notes`, `links` (the analyses behind it), `check` ({text, due, since}: what
   will show the fix worked), `earlier_checks` (verifying again keeps the check
   before it) and `to_look_at` (something noticed, counted as no failure until

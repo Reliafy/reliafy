@@ -101,8 +101,11 @@ asking and by when. In a team's workspace you pick from its members, and the
 report goes to the top of that person's **Home**, under **Waiting for you**, with
 your question; so do the actions they own. Reliafy doesn't send an email, so tell
 anyone who isn't in the workspace yourself. The report says who has it now and
-what they're asked; **Give to…** again opens on that, to put it right. Home's *What changed* lists every report that changed and who
-changed it.
+what they're asked; **Give to…** again opens on that, to put it right. Once they
+have recorded the investigation or the check, and have no action of their own
+open, it says that in place of the day you gave: the report stays with them until
+someone passes it on. Home's *What changed* lists every report that changed and
+who changed it.
 
 **Notes and questions** keeps what people wrote and what each was asked, dated and
 under the writer's name; nobody edits anyone else's. In **Investigation**,

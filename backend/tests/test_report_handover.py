@@ -45,6 +45,29 @@ def test_a_report_is_given_to_a_person_and_they_see_it(m):  # noqa: F811
     _rebuilt(m)
 
 
+def test_a_report_isnt_late_with_someone_whose_part_is_done(m):  # noqa: F811
+    ids = _plant(m)
+    rid = _file(m, ids["pump"], by="Jo", occurred_on="2026-01-01")["id"]
+    m.investigate_failure_report(rid, notes="Looked at it", by="Robin Vale")  # before it was given to them
+    given = m.give_failure_report(rid, "Robin Vale", "Why this one?", "2026-01-22", to_uid="u-robin", by="Alex")["with"]
+    assert "answered" not in given
+    assert "answered" not in m.investigate_failure_report(rid, root_cause="Off centre", by="Alex")["with"]  # not by them
+    r = m.investigate_failure_report(rid, root_cause="The bush is worn", by="Robin Vale")
+    assert r["with"]["answered"]["what"] == "investigated" and r["with"]["due"] == "2026-01-22"
+    (row,) = open_reports(m, me=ROBIN)
+    # Still theirs, with nothing late and no question left.
+    assert row["given"] and row["with"] == "Robin Vale"
+    assert (row["asked"], row["given_due"], row["with_due"], row["overdue"]) == ("", None, None, 0)
+    # An action of theirs that's open is part of it; the next question starts again.
+    r = m.add_corrective_action(rid, "Fit a new bush", owner="Robin Vale")
+    assert "answered" not in r["with"]
+    r = m.update_corrective_action(rid, r["actions"][0]["id"], status="done", by="Robin Vale")
+    assert "answered" in r["with"]
+    assert "answered" not in m.give_failure_report(rid, "Robin Vale", "Did it work?", "2026-02-22", to_uid="u-robin", by="Alex")["with"]
+    assert m.verify_failure_report(rid, "unclear", by="Robin Vale")["with"]["answered"]["what"] == "checked"
+    _rebuilt(m)
+
+
 def test_your_open_actions_are_yours_on_home_and_come_first(m):  # noqa: F811
     ids = _plant(m)
     mine = _file(m, ids["pump"], "Seal leaking", occurred_on="2026-01-01")["id"]

@@ -151,7 +151,9 @@ def open_reports(m, limit: int = 20, me: dict | None = None) -> list[dict]:
         if row is None:
             continue
         waiting = [a for a in r.get("actions") or [] if a.get("status") == "open"]
-        given, check = r.get("with") or {}, r.get("check") or {}
+        given, check = m.report_given(r) or {}, r.get("check") or {}
+        if given.get("answered"):  # they've done what they were asked, by whatever day it was
+            given = {**given, "note": "", "due": None}
         own = waits[r["id"]]
         dated = own["actions"] if mine[r["id"]] else waiting
         dues = [a["due"] for a in dated if a.get("due")]
