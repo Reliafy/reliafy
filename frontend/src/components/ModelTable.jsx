@@ -118,8 +118,7 @@ export function ModelCell({ r, col }) {
     case "source":
       return (
         <span className="ml-src" title={`${link.source_text}. For: ${forText(link)}.`}>
-          {link.source_text}
-          {link.failure_modes?.length > 0 && <span className="rw-sum text-muted xs">For: {forText(link)}</span>}
+          {link.source_text}{link.failure_modes?.length > 0 && <span className="text-muted">. For: {forText(link)}</span>}
         </span>
       );
     case "numbers": {

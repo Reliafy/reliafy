@@ -51,7 +51,7 @@ import QuantityInput from "../components/ui/QuantityInput.jsx";
 import { prefixCurrency, workspaceCurrency } from "../money.js";
 import Panel from "../components/Panel.jsx";
 import { formatDecimals } from "../format.js";
-import Callout from "../components/ui/Callout.jsx";
+import Callout, { InlineError } from "../components/ui/Callout.jsx";
 import EmptyState from "../components/ui/EmptyState.jsx";
 import Button from "../components/ui/Button.jsx";
 import { RowActions } from "../components/LibRows.jsx";

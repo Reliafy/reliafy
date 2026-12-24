@@ -16,6 +16,8 @@ A small label: 12px sans, sentence case, 6px radius (`radius-md`). Colour only w
 
 The words carry the meaning; colour only reinforces it.
 
+A chip is one line. In a panel's heading (`pnl-status`), where it can carry how often a task is done ("On condition · every 500 hours or 6 months, whichever comes first"), it wraps inside its own box instead of running out of it.
+
 ## Planned: a status variant
 
 A `status` variant (planned) will show a record's state (Draft, Active, Retired, an RCM study's stage) the one way, so `RcmStatusBadge`, `maint-badge` (a pill radius), `td-pill`, raw `chip chip-*` markup and the one-off chip classes can go. Until it's built, use `Chip` with a `tone`; never add a new badge class. See `../consolidation.md` (role 16).
