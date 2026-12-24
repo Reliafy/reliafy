@@ -10,7 +10,7 @@ that don't exist are made), position_id, class, item, external_id, serial, manuf
 removed (blank: still fitted), failed, failure_mode. A row with only a position makes just that position.
 - Other sheets, in this order (each finds its position by path, id or tag, and refuses one that isn't here: bring \
 the history or the tree in first):
-  - parts: part_number, name, manufacturer, unit, cost, currency, store, on_hand, reorder_point, critical, position \
+  - parts: part_number, name, manufacturer, unit, cost, currency, store, on_hand, reorder_point, keep_up_to, shelf, critical, position \
 (where it's a spare: it goes on that parts list), external_id. A row per part, or per part per store. Stores are \
 made; stock already recorded here is left.
   - plan: position or item, name, interval ("3 months", "500 h or 6 months", "first Monday of every month", "1 March \
