@@ -20,6 +20,7 @@ and retire it made.
 
 from __future__ import annotations
 
+import contextlib
 import contextvars
 import hashlib
 import json
@@ -28,6 +29,7 @@ from datetime import datetime, timedelta, timezone
 from typing import Any
 
 from backend.maintenance import plan_tables
+from backend.maintenance.write_classes import SCREEN_AREA
 
 MAX_OPS = 200
 MAX_DELETES = 50
@@ -53,7 +55,8 @@ EXCLUDED = {
     "positions.adopt_placements", "attachments.photo_link",
     "failure_modes.split_standard", "signals.add_snapshot", "signals.add_band", "signals.add_level", "signals.update_band",
     "signals.storage_cap", "products.build", "models.link", "positions.add_many", "visits.spread",
-    "fitments.fit_empty", *plan_tables.NOT_IN_A_BATCH,
+    "fitments.fit_empty", "approvals.send", "approvals.answer", "approvals.withdraw",
+    *plan_tables.NOT_IN_A_BATCH,
 }
 
 #: Delete-type actions: the argument naming what goes, for the confirm check.
@@ -239,9 +242,10 @@ def classify(do: str) -> str:
     return "other"
 
 
-def parse(operations, tables: dict) -> list[dict]:
+def parse(operations, tables: dict, kept=()) -> list[dict]:
     """The operations checked for shape: a list of {ref?, do, args, confirm?},
-    each ``do`` a known write action, refs unique and never forward."""
+    each ``do`` a known write action, refs unique and never forward. ``kept``: operations stored by
+    a draft or a request, which may be ones a batch can't be given (plan_drafts.py)."""
     if not isinstance(operations, list) or not operations:
         raise BatchRefused("operations is a list of {do, args, ref?, confirm?}, at least one.")
     if len(operations) > MAX_OPS:
@@ -258,11 +262,15 @@ def parse(operations, tables: dict) -> list[dict]:
             raise BatchRefused(f"{at}: do is '<area>.<action>', e.g. 'positions.create'.")
         area, action = do.split(".", 1)
         table = tables.get(f"maintenance_{area}")
-        if table is None or action not in table[1]:
-            areas = ", ".join(sorted(t[len("maintenance_"):] for t in tables))
+        let_in = op in kept
+        if not let_in and (table is None or action not in table[1]):
+            # The areas a batch can use: not one whose every action is excluded (approvals).
+            names = {t[len("maintenance_"):]: actions for t, (_, actions) in tables.items()}
+            areas = ", ".join(sorted(a for a, actions in names.items()
+                                     if any(f"{a}.{x}" not in EXCLUDED for x in actions)))
             raise BatchRefused(f"{at}: no write action '{do}'. Areas: {areas}; each tool's description lists its "
                                "actions.")
-        if do in EXCLUDED:
+        if do in EXCLUDED and not let_in:
             raise BatchRefused(f"{at}: {do} isn't allowed in a batch (it has its own dry run, or acts outside the "
                                f"tree): call maintenance_{area} {action} on its own.")
         args = op.get("args")
@@ -270,7 +278,7 @@ def parse(operations, tables: dict) -> list[dict]:
             args = {}
         if not isinstance(args, dict):
             raise BatchRefused(f"{at} ({do}): args is an object of the action's arguments.")
-        if do == "attachments.add_document" and args.get("upload_id"):
+        if do == "attachments.add_document" and args.get("upload_id") and not let_in:
             raise BatchRefused(f"{at} ({do}): a PDF (upload_id) goes through maintenance attachments.add_document "
                                "on its own; in a batch, add a link (url).")
         ref = op.get("ref")
@@ -279,7 +287,7 @@ def parse(operations, tables: dict) -> list[dict]:
                 raise BatchRefused(f"{at}: ref is a short name (letters, digits, _ and -), e.g. 'p1'.")
             if ref in seen:
                 raise BatchRefused(f"{at}: ref '{ref}' is used twice.")
-        for name, _ in _refs_in(args):
+        for name, _ in _refs_in(args) if area != SCREEN_AREA else ():  # an "@" there is what somebody typed
             if name not in seen:
                 raise BatchRefused(f"{at} ({do}): @{name} isn't the ref of an earlier operation (refs can't point "
                                    "forward).")
@@ -474,14 +482,24 @@ def arrange(m, do: str, args: dict):
     return getattr(m, method)(*given)
 
 
+@contextlib.contextmanager
+def acting(m, dry: bool):
+    """Within it, a tool body acts on ``m``; ``dry``: and leaves what's kept outside the event log alone."""
+    token_m, token_dry = ACTIVE_M.set(m), DRY.set(dry)
+    try:
+        yield
+    finally:
+        ACTIVE_M.reset(token_m)
+        DRY.reset(token_dry)
+
+
 def run_pass(ops: list[dict], call, m, on_error: str, dry: bool) -> dict:
     """Run the operations in order through ``call(area, action, args)`` with
     ``m`` as the Maintenance they act on. Returns the per-op results."""
-    token_m, token_dry = ACTIVE_M.set(m), DRY.set(dry)
     results: list[dict] = []
     by_ref: dict[str, Any] = {}
     failed = None
-    try:
+    with acting(m, dry):
         for op in ops:
             entry = {"index": op["index"], "do": op["do"]}
             if op["ref"]:
@@ -491,7 +509,7 @@ def run_pass(ops: list[dict], call, m, on_error: str, dry: bool) -> dict:
                 continue
             at = f"op {op['index']} ({op['do']})"
             try:
-                args = resolve(op["args"], by_ref, at)
+                args = op["args"] if op["area"] == SCREEN_AREA else resolve(op["args"], by_ref, at)
                 result = call(op["area"], op["action"], args)
             except BatchRefused as err:
                 text = str(err)
@@ -519,9 +537,6 @@ def run_pass(ops: list[dict], call, m, on_error: str, dry: bool) -> dict:
             if undo:
                 entry["undo"] = undo
             results.append(entry)
-    finally:
-        ACTIVE_M.reset(token_m)
-        DRY.reset(token_dry)
     return {"results": results, "failed": failed}
 
 

@@ -170,6 +170,8 @@ GET_KINDS: Table = {
         months (default 12), before and after. id = the task, change = its new timing ({interval, unit,
         rule, ...} or {retire: true}); or changes = a list, each with its task_id, or {failure_mode_id,
         consequence, decision}, or {proposal_id}. Saves nothing; tasks.settle does the follow-up."""),
+    "approval": ("id", "", """id = a request for approval (list.approvals): what it asks, its steps, who has
+        answered and who hasn't, and whether the change was made."""),
     "visit": ("id", "", """id = a task, a work package or an open work order. Its next visit: due, its original
         date, every time it was put off, the next after a skip, what a law requires on it, notice and non-working
         days. can false, with why, when there's nothing to move."""),
@@ -250,6 +252,8 @@ LIST_KINDS: Table = {
     "manufacturers": ("", "", "The manufacturer register: each maker, its aliases and how many items and parts."),
     "conditions": ("", "format", """The condition register as a tree, with where each is applied (format json or
         csv: for import)."""),
+    "approvals": ("", "status limit", """A team's requests for approval, newest first, or those with one status:
+        waiting, approved, rejected, sent_back, withdrawn."""),
     "photos": ("target_id", "", "The photos of a position, location, item or work order (ids, captions, dates)."),
     "proposals": ("", "status", """Changes the non-repairable models propose (a task's interval, or retiring a task),
         each with its reason; status pending (default), accepted, rejected, superseded or all. Show them to the
@@ -603,6 +607,16 @@ PROPOSALS: Table = {
     "accept": ("proposal_id", "note", """Apply a change the non-repairable models proposed (maintenance list.proposals
         ). Only when the user says so."""),
     "reject": ("proposal_id", "note", "Turn a proposed change down, optionally saying why."),
+}
+
+APPROVALS: Table = {
+    "send": ("changes", "reason now", """Send a change that was held (“This needs approval”), so those its rules name
+        are asked: changes, the same action and arguments again (several: as apply's operations), and reason, why it's
+        wanted. Nothing changes until the last of them approves it in the app; then it's made as sent. now true: make
+        it at once and have it approved after, only where the held answer's now said so."""),
+    "answer": ("request_id answer", "text", """Approve, reject or send back a request. Always refused here: only a
+        person signed in to the app can answer (guide topic approvals)."""),
+    "withdraw": ("request_id", "reason", "Take back a request of yours that's still waiting."),
 }
 
 WORK_ORDERS: Table = {
@@ -1059,6 +1073,7 @@ TABLES: dict[str, tuple[str, Table]] = {
     "maintenance_positions": ("action", POSITIONS), "maintenance_fitments": ("action", FITMENTS),
     "maintenance_items": ("action", ITEMS), "maintenance_failure_modes": ("action", FAILURE_MODES),
     "maintenance_tasks": ("action", TASKS), "maintenance_proposals": ("action", PROPOSALS),
+    "maintenance_approvals": ("action", APPROVALS),
     "maintenance_work_orders": ("action", WORK_ORDERS), "maintenance_packages": ("action", PACKAGES),
     "maintenance_visits": ("action", VISITS),
     "maintenance_failure_reports": ("action", FAILURE_REPORTS), "maintenance_products": ("action", PRODUCTS),

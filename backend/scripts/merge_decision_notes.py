@@ -31,7 +31,9 @@ def merge(store, org: str | None = None, apply: bool = False) -> dict:
     orgs = [org] if org else store.orgs_with("FailureMode")
     out = {}
     for o in orgs:
-        result = Maintenance(store, o, "merge_decision_notes", limited=False).merge_decision_notes(dry_run=not apply)
+        m = Maintenance(store, o, "merge_decision_notes", limited=False)
+        m.system = True  # an operator tidying records, not a change a rule holds
+        result = m.merge_decision_notes(dry_run=not apply)
         if result["modes"]:
             out[o] = result
     return {"dry_run": not apply, "orgs": out, "modes": sum(r["modes"] for r in out.values())}

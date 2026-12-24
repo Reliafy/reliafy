@@ -891,6 +891,7 @@ def retention_run(store, files, photos, db) -> dict:
     for org in store.orgs_with("Capture"):
         try:
             m = Maintenance(store, org, None, limited=False, time_zone=time_zones.of_owner(db, org))
+            m.system = True
             result["expired"] += Captures(m, files, photos, db).expire_due()
             result["orgs"] += 1
         except Exception:  # noqa: BLE001 - one workspace's trouble mustn't stop the others

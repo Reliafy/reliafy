@@ -1,0 +1,111 @@
+"""A change in words, a line for each thing it changes: what those asked to approve it read, and what the
+draft holding it is called. "“Grease the bearings”: every 3 months, was every month"."""
+
+from __future__ import annotations
+
+from datetime import date
+
+from backend.maintenance.approvals.rules import joined
+from backend.maintenance.plan_dates import WORDS as COUNTS_FROM
+from backend.maintenance.plans import OFTEN
+
+MOST = 100  # lines said of one change; the rest are counted
+_THINGS = {"Task": "task", "WorkPackage": "package", "FailureMode": "failure mode", "Position": "position",
+           "Location": "location", "Item": "item", "Function": "function", "FunctionalFailure": "functional failure",
+           "MeasurementPoint": "measurement point", "OperatingPlan": "operating plan", "WorkOrder": "job"}
+# A field as people know it; one not here is said as it's stored.
+_FIELDS = {"trade": "who may do it", "checklist": "steps", "text": "name", "outcome": "kind of task", "cost": "cost",
+           "resources": "what it needs", "tolerance": "window", "tolerance_unit": "window", "source": "where it comes from",
+           "decision": "decision", "last_done": "last done", "first_due": "first due date", "notice_days": "notice",
+           "rule": "calendar rule", "non_working": "what a non-working day does"}
+
+
+def long_day(day: str | None) -> str:
+    """"3 Jan 2027"."""
+    if not day:
+        return ""
+    d = date.fromisoformat(str(day)[:10])
+    return f"{d.day} {d.strftime('%b %Y')}"
+
+
+def plan_lines(trial) -> list[str]:
+    """What a trial of some plan changes did (plan_drafts.Trial), a line each, the tasks and packages first."""
+    from backend.maintenance.plan_drafts import _HAPPENED, _fields, _name_of
+
+    live, copy = trial.live, trial.copy
+    first: list[str] = []
+    rest: list[str] = []
+    said = set()
+    for nid in trial.touched():
+        was, now = live.s.node(live.org, nid), copy.s.node(copy.org, nid)
+        node = now or was
+        if node is None or node["label"] in _HAPPENED:
+            continue
+        line = _line(copy, was, now, _name_of(node), _fields)
+        if line:
+            said.add(nid)
+            (first if node["label"] in ("Task", "WorkPackage") else rest).append(line)
+    for link in _links(trial, said, _name_of):
+        rest.append(link)
+    lines = first + rest
+    return lines if len(lines) <= MOST else [*lines[:MOST - 1], f"and {len(lines) - MOST + 1} more changes"]
+
+
+def edit_words(trial, node_id: str) -> str | None:
+    """What some plan changes make of one record there already, without its name: "every 6 months, was every
+    3 months". None when they leave it as it is, make it or delete it."""
+    from backend.maintenance.plan_drafts import _fields, _name_of
+
+    was, now = trial.live.s.node(trial.live.org, node_id), trial.copy.s.node(trial.copy.org, node_id)
+    if not was or not now:
+        return None
+    line, named = _line(trial.copy, was, now, _name_of(now), _fields), f"“{_name_of(now)}”: "
+    return line[len(named):] if line and line.startswith(named) else None
+
+
+def _line(m, was: dict | None, now: dict | None, name: str, fields_of) -> str | None:
+    label = (now or was or {})["label"]
+    thing = _THINGS.get(label, "")
+    if was is None:
+        often = m._often_words(label, fields_of(now)) if label in OFTEN else None
+        return f"New {thing or label.lower()} “{name}”" + (f": {often}" if often else "")
+    if now is None:
+        return f"“{name}” deleted"
+    if bool(was.get("retired")) != bool(now.get("retired")):
+        what = "the plan" if label in ("Task", "WorkPackage") else "use"
+        return f"“{name}” taken {'off' if what == 'the plan' else 'out of'} {what}" if now.get("retired") else f"“{name}” put back"
+    before, after = fields_of(was), fields_of(now)
+    changed = [k for k in {**before, **after} if before.get(k) != after.get(k)]
+    if not changed:
+        return None
+    out, how = [], [k for k in changed if k in OFTEN.get(label, ())]
+    if how:
+        new, old = m._often_words(label, after), m._often_words(label, before)
+        out.append(f"{new or 'no interval'}, was {old or 'none'}" if new != old else "its timing")
+    if "name" in changed:
+        out.append(f"called that, was “{before.get('name')}”")
+    if "counts_from" in changed:
+        out.append(f"the next one counts from {COUNTS_FROM[after.get('counts_from') or 'done'].lower()}")
+    if "limit_accepted" in changed:
+        out.append("may be done later than its own limit" if after.get("limit_accepted") else "no later than its own limit again")
+    others = dict.fromkeys(_FIELDS.get(k) or k.replace("_", " ") for k in changed
+                           if k not in how and k not in ("name", "counts_from", "limit_accepted")
+                           and not k.endswith("_id"))
+    if others:
+        out.append(f"{joined(list(others))} changed")
+    return f"“{name}”: {'; '.join(out)}" if out else f"“{name}” changed"
+
+
+def _links(trial, said: set, name_of) -> list[str]:
+    """The links made or taken off between things there already that nothing else is said of."""
+    import json
+
+    live, copy, out = trial.live, trial.copy, []
+    for link, there in trial.links().items():
+        kind, src, dst = json.loads(link)
+        now = copy.s.edge(copy.org, kind, src, dst) is not None
+        ends = [live.s.node(live.org, x) for x in (src, dst)]
+        if there == now or src in said or dst in said or any(n["label"] not in _THINGS for n in ends):
+            continue
+        out.append(f"“{name_of(ends[1])}” {'put with' if now else 'taken from'} “{name_of(ends[0])}”")
+    return out

@@ -198,11 +198,14 @@ class ItemOps:
                                       notes=notes, opened=day)
             action = {"kind": "replace", "reason": reason, "failure_mode_id": failure_mode_id or None,
                       "failure_mode_text": failure_mode_text or None, "item_id": item_id or None, "new_item": new_item}
+            self.replacing.add(wo["id"])  # what went in is recorded: no rule on closing a job holds it
             try:
                 self.close_work_order(wo["id"], actions=[action], on=day, notes=notes)
             except Invalid:
                 self.cancel_work_order(wo["id"], "Replacement not recorded")
                 raise
+            finally:
+                self.replacing.discard(wo["id"])
             return self.position(position_id)
         self.remove(position_id, day, reason, failure_mode_id, failure_mode_text)
         return self.fit(position_id, item_id, None if item_id else new_item, day)

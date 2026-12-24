@@ -110,6 +110,11 @@ test("a draft's status and line", () => {
 test("a draft's changes in words", () => {
   const names = { t: "Grease bearings", k: "Monthly service", p: "Pump A" };
   const said = (op, changes) => { const w = changeWords(op, names, changes); return [w.what, w.subject, w.detail]; };
+  // One made on a screen and held for approval, as that screen sent it.
+  const form = { do: "app.update_task", args: { task_id: "t", _ids: "k", body: { name: names.t, interval: 6, unit: "weeks" } } };
+  assert.deepEqual(said(form), ["Change a task", names.t, "every 6 weeks"]);
+  assert.equal(changeWords(form, names, [], "every 6 weeks, was every month").detail, "every 6 weeks, was every month");
+  assert.deepEqual(said({ do: "app.link_task_failure_mode", args: { task_id: "t", mode_id: "x" } }), ["Link task failure mode", names.t, ""]);
   assert.deepEqual(said({ do: "tasks.update", args: { task_id: "t", interval: 6, unit: "weeks", trade: "Fitter" } }),
     ["Change a task", "Grease bearings", "every 6 weeks; who may do it: Fitter"]);
   assert.deepEqual(said({ do: "tasks.update", args: { task_id: "t", interval: 2000, unit: "hours", also_interval: 1, also_unit: "years", rule: {} } })[2],

@@ -407,6 +407,8 @@ def rcm_apply(body: dict = Body(...), m: Maintenance = Depends(maintenance_write
     result, counts and undo (the operations that put everything back, newest first; send them here
     as a batch). dry_run true checks only."""
     from backend.maintenance import apply as apply_mod
+    from backend.maintenance.approvals import gate
+    from backend.maintenance.plan_drafts import Trial
     from backend.maintenance.store import scratch_copy
 
     try:
@@ -430,9 +432,15 @@ def rcm_apply(body: dict = Body(...), m: Maintenance = Depends(maintenance_write
         return JSONResponse(status_code=422, content=out)
     if body.get("dry_run"):
         return JSONResponse(content=apply_mod.summarise(ops, rehearsal, True, copy.s.event_count(m.org)))
-    before = m.s.event_count(m.org)
-    real = apply_mod.run_pass(ops, call, m, "stop", dry=False)
-    out = apply_mod.summarise(ops, real, False, m.s.event_count(m.org) - before)
+
+    def write(approval):
+        before = m.s.event_count(m.org)
+        real = apply_mod.run_pass(ops, call, m, "stop", dry=False)
+        return real, m.s.event_count(m.org) - before
+
+    # Written, unless an approval rule holds what the dry pass did (approvals/gate.py).
+    real, events = gate.decide(m, Trial(m, copy, ops, rehearsal), [{"do": "app.rcm_apply", "args": {"body": body}}], write)()
+    out = apply_mod.summarise(ops, real, False, events)
     if real["failed"]:
         out["detail"] = (f"Stopped at {real['failed']['error']} The operations before it were applied (undo lists "
                          "their reverse); the rest were skipped.")

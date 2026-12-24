@@ -58,7 +58,7 @@ what a device adds to it.
 | `applied` | Recorded now. | Marks it sent. |
 | `duplicate` | Recorded before. | Marks it sent. |
 | `held` | An op it follows hasn't been applied (`waiting_on`). | Keeps it; sends it after that one. |
-| `needs_decision` | Not recorded. `reason` is `closed_elsewhere`, `cancelled`, `precondition` (with `expectation`), `refused`, `not_found` or `clock`; `message` says it in plain words. | Shows it to the person. |
+| `needs_decision` | Not recorded. `reason` is `closed_elsewhere`, `cancelled`, `precondition` (with `expectation`), `refused`, `not_found`, `clock` or `approval` (a team's rule holds it: `needs_approval` says who would be asked); `message` says it in plain words. | Shows it to the person. For `approval`, sends the same op again with `approval: {reason}` once they say so: `applied`, with `sent_for_approval`, the request. |
 | `retry` | Not now (too many changes this minute). | Sends it again later, unchanged. |
 | `refused` | The op is malformed. | Reports it; sending it again won't help. |
 
