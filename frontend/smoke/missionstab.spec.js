@@ -12,6 +12,9 @@ const SHOTS = process.env.SMOKE_SHOTS_DIR || "";
 const shot = async (page, name) => {
   if (SHOTS) await page.screenshot({ path: `${SHOTS}/${name}.png` });
 };
+// Working a mission out takes a few seconds of the server's time, and the tests beside this one ask for
+// theirs together: as long as missions.spec.js waits.
+const WORKED_OUT = { timeout: 30_000 };
 const sideways = (page) => page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
 const nameRow = (page, text) => page.locator(".tp-row", { has: page.locator(".tp-nm", { hasText: text }) });
 
@@ -59,7 +62,7 @@ test("missions tab: empty, New mission…, its setup and two answers, at desktop
   await expect(page.getByRole("heading", { name: "Set-up" })).toBeVisible();
   await expect(page.getByRole("heading", { name: "Phases" })).toBeVisible();
   const cards = page.locator(".mission-cards");
-  await expect(cards.getByRole("heading", { name: "Chance of completing" })).toBeVisible();
+  await expect(cards.getByRole("heading", { name: "Chance of completing" })).toBeVisible(WORKED_OUT);
   await expect(cards.getByRole("heading", { name: "Failures to expect" })).toBeVisible();
   await expect(cards).toContainText(/Mission length: /);
   await expect(page.locator(".mission-assumed")).toContainText("Planned maintenance isn't counted yet");
@@ -85,7 +88,7 @@ test("missions tab: empty, New mission…, its setup and two answers, at desktop
   const listed = await (await request.get(`${M}/position-missions?position_ids=${station.id}`)).json();
   const rbd = listed.links.find((l) => l.rbd?.mission_rbd).rbd.id;
   await open(page, `/asset-register/explorer?arrange=positions&root=${site.id}&sel=${station.id}&tab=missions&mission=${rbd}:mission&on=${station.id}`);
-  await expect(page.locator(".mission-cards")).toContainText("Chance of completing");
+  await expect(page.locator(".mission-cards")).toContainText("Chance of completing", WORKED_OUT);
   await expect.poll(() => sideways(page)).toBeLessThanOrEqual(0);
   await shot(page, "missions-answers-phone");
 });
@@ -122,7 +125,7 @@ test("missions tab: phases, their covariates and a schedule within a phase, as b
   // A click on the mission opens its details, filling the table area: the two answers over both
   // phases, and the phases as a compact table.
   await mission.locator(".tp-nm").click();
-  await expect(page.locator(".mission-cards")).toContainText("Chance of completing");
+  await expect(page.locator(".mission-cards")).toContainText("Chance of completing", WORKED_OUT);
   await expect(page.locator(".mission-assumed")).toContainText("2 phases");
   const table = page.locator(".mission-phase-scroll .table tbody tr");
   await expect(table).toHaveCount(2);
@@ -161,7 +164,7 @@ test("missions tab: phases, their covariates and a schedule within a phase, as b
   // 400 px: each panel takes the screen; nothing scrolls sideways.
   await page.setViewportSize({ width: 400, height: 860 });
   await open(page, `/asset-register/explorer?arrange=positions&root=${seal.id}&sel=${seal.id}&tab=missions&mission=${rbd}:mission&on=${seal.id}`);
-  await expect(page.locator(".mission-cards")).toContainText("Chance of completing");
+  await expect(page.locator(".mission-cards")).toContainText("Chance of completing", WORKED_OUT);
   await expect.poll(() => sideways(page)).toBeLessThanOrEqual(0);
   await shot(page, "mission-details-phone");
   await page.locator(".mission-phase-scroll .table tbody tr").nth(1).getByRole("button", { name: "Hot", exact: true }).click();
@@ -200,7 +203,7 @@ test("missions tab: a 10-flight-hour sortie on operating time, its phases in fli
   await expect(rows.nth(2)).toContainText("8.8 flight hours");
   const cards = page.locator(".mission-cards");
   // Labelled figures, no interpreting sentence (#1393): its length on its clock, on both cards.
-  await expect(cards.locator(".mission-card").first()).toContainText("Mission length: 10 flight hours");
+  await expect(cards.locator(".mission-card").first()).toContainText("Mission length: 10 flight hours", WORKED_OUT);
   await expect(cards.locator(".mission-card").nth(1)).toContainText("Mission length: 10 flight hours");
   await expect(cards).toContainText("chance of completing a 10-flight-hour mission");
   await expect(page.locator(".mission-assumed")).toContainText("Operating time: 10 flight hours, no calendar needed");
@@ -215,7 +218,7 @@ test("missions tab: a 10-flight-hour sortie on operating time, its phases in fli
   await shot(page, "sortie-phase-desktop");
   await page.setViewportSize({ width: 400, height: 860 });
   await open(page, `/asset-register/explorer?arrange=positions&root=${jet.id}&sel=${jet.id}&tab=missions&mission=${rbd}:mission&on=${jet.id}`);
-  await expect(page.locator(".mission-cards")).toContainText("10 flight hours");
+  await expect(page.locator(".mission-cards")).toContainText("10 flight hours", WORKED_OUT);
   await expect.poll(() => sideways(page)).toBeLessThanOrEqual(0);
   await shot(page, "sortie-operating-phone");
 });
