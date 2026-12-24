@@ -94,6 +94,7 @@ that replace that name stay as they are.
 | `backend/services/text_tables.py` | A text table's first steps: `as_text` (bytes to text), `delimiter_of`. |
 | `backend/maintenance/access.py` | Who may use Maintenance: `access_of(ctx)` (or a person and a workspace), and `active(db, org)` for work nobody asked for, as the daily run's. Every way in asks it. |
 | `backend/maintenance/workspace_settings.py` | What a workspace chooses for all of Maintenance (work orders on or off). Ask `work_management_on(m)`, never without the workspace where there is one. |
+| `backend/maintenance/people.py` | The people a workspace can name (`m.people`): a team's members, `person(name, uid)` for the way every record names one, and usual hourly rates. A rate is kept outside the log and given only to whoever runs the workspace (`runs`): a read that shows one asks here. |
 | `backend/maintenance/core/` | Maintenance's own shared words, errors, limits and date and cost helpers. |
 
 ### Separate on purpose
