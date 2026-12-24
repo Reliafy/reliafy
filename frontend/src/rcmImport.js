@@ -4,7 +4,7 @@
 // columns are named as the import reads them, so the file can be edited and
 // imported again; importing it onto the same position adds nothing.
 
-import { toCsv } from "./csv.js";
+import { sheetCsv } from "./csv.js";
 import { OUTCOME_LABEL, checkLabel, consequenceText, onEventOnly, triggerText } from "./rcmWorksheet.js";
 import { AP_LABEL, CLASS_LABEL, SOURCE_LABEL, cmOf, rpnOf, statusText } from "./fmea.js";
 import { formatCount, roundSig } from "./format.js";
@@ -266,7 +266,7 @@ export function worksheetRows(worksheet) {
   const kept = EXPORT_HEADER.map((h, i) => [h, i]).filter(([h]) => !RCM_HEADER.has(h)).map(([, i]) => i);
   return rows.map((row) => kept.map((i) => row[i]));
 }
-export const positionRcmCsv = (worksheet) => toCsv(worksheetRows(worksheet));
+export const positionRcmCsv = (worksheet) => sheetCsv(worksheetRows(worksheet));
 // The export's columns that are the RCM's (backend fmea_sheet.py RCM_COLUMNS).
 const RCM_HEADER = new Set(["Function notes", "Performance standard", "Standard notes", "Standard working", "Functional failure notes",
   "Caused by (below)", "Consequence", "Decision", "Run-to-failure basis", "Task", "Interval", "Interval unit", "On found", "Evidence check",
