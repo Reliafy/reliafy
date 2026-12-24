@@ -53,6 +53,7 @@ added.
 from __future__ import annotations
 
 import re
+from dataclasses import replace
 
 from backend.maintenance import fmea, rcm_decisions, rcm_sheet_places
 from backend.maintenance.service import (
@@ -77,7 +78,7 @@ def read_table(data: bytes, filename: str = "", sheet: str | None = None, header
     if len(table.rows) > MAX_ROWS:
         raise excel.ExcelError(f"The sheet has more than {MAX_ROWS:,} rows. Split it into smaller sheets, or "
                                "import one system at a time.")
-    return table
+    return replace(table, rows=[[excel.entered_cell(v) for v in r] for r in table.rows])
 
 
 def default_options(table) -> dict:

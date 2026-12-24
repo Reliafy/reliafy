@@ -6,7 +6,7 @@
 //              price, and what the planned tasks use of it in a year.
 // Each is its rows (needsRows, toolsRows, partsRows) as CSV; the rows go in one workbook too (supportSheets).
 // The table itself, a row a task with what it needs named in one cell, is lsaTab.js's lsaRows.
-import { csvNumber, toCsv } from "./csv.js";
+import { csvNumber, sheetCsv } from "./csv.js";
 import { PATH_COLUMN, SOURCE_WORDS, cellText, fromRcm, lsaRows, modeLine, pathOf, yearlyCount } from "./lsaTab.js";
 import { costLabel, workspaceCurrency } from "./money.js";
 
@@ -73,7 +73,7 @@ export function needsRows(tasks, rates = [], where = null) {
   });
   return [needColumns(), ...rows];
 }
-export const needsCsv = (tasks, rates, where) => toCsv(needsRows(tasks, rates, where));
+export const needsCsv = (tasks, rates, where) => sheetCsv(needsRows(tasks, rates, where));
 
 // Each tool once, whatever its capitals: {name, qty (the most any one task needs), a year's uses, the
 // tasks with no yearly count, the tasks, the positions' names and their paths}.
@@ -102,7 +102,7 @@ export function toolsRows(tasks, where = null) {
     r.name, csvNumber(r.qty), r.uses ? csvNumber(r.uses) : r.uncounted ? "" : 0, r.uncounted || "",
     [...new Set(r.tasks)].join("; "), [...r.positions].join("; "), where?.of || "", [...r.paths].join("; ")])];
 }
-export const toolsCsv = (tasks, _rates = null, where = null) => toCsv(toolsRows(tasks, where));
+export const toolsCsv = (tasks, _rates = null, where = null) => sheetCsv(toolsRows(tasks, where));
 
 export const PART_COLUMNS = ["Level", "Part number", "Name", "Manufacturer", "Quantity in one", "Unit", "Cost each",
   "Planned use a year in one", "Tasks that use it"];
@@ -130,7 +130,7 @@ export function partsRows(structure, tasks = null) {
       p.unit_cost ?? "", year, u ? [...u.tasks].join("; ") : tasks ? "No planned task" : ""];
   })];
 }
-export const partsCsv = (structure, tasks = null) => toCsv(partsRows(structure, tasks));
+export const partsCsv = (structure, tasks = null) => sheetCsv(partsRows(structure, tasks));
 
 // Everything the tabs export of a position and what's inside it, a sheet each: the tasks, what they need,
 // the support equipment, the failure modes (the RCM's columns and the FME(C)A's, as either tab's file has

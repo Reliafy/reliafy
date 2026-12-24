@@ -18,6 +18,13 @@ export function toCsv(rows) {
   return rows.map((r) => r.map(csvCell).join(",")).join("\n");
 }
 
+// The cells and the text of a Maintenance export, which can be imported again: as the server writes
+// its own (excel.py's download_cell), so text that's only a number ("-5", a tag) goes in as it is
+// too. The import takes the ' off again where this puts one, and every name comes back as entered.
+const ONLY_A_NUMBER = /^[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?$/;
+export const sheetCell = (v) => (typeof v === "string" && ONLY_A_NUMBER.test(v) ? v : csvCell(v));
+export const sheetCsv = (rows) => rows.map((r) => r.map(sheetCell).join(",")).join("\n");
+
 // A number for an export: 4 significant figures, like the screen, so a
 // spreadsheet gets 1 rather than 0.9999999999999997 (floating-point noise
 // read as precision). Kept a plain number (no thousands separators) so it
@@ -53,9 +60,10 @@ export function csvFileName(name, what = "", ext = "csv") {
 // same number), so a spreadsheet gets what the page computed, not the
 // rounded figures on screen. A UTF-8 byte-order mark goes first so Excel
 // reads units such as "°C" and "λ" correctly.
-export function downloadCsv(rows, filename) {
+// text: how the rows are written (sheetCsv for a Maintenance export).
+export function downloadCsv(rows, filename, text = toCsv) {
   if (typeof document === "undefined") return filename;
-  const blob = new Blob(["﻿" + toCsv(rows) + "\n"], { type: "text/csv;charset=utf-8" });
+  const blob = new Blob(["﻿" + text(rows) + "\n"], { type: "text/csv;charset=utf-8" });
   saveBlob(blob, filename, { append: true, revokeAfterMs: 1000 });
   return filename;
 }
