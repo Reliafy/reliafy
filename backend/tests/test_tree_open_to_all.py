@@ -93,6 +93,7 @@ def _the_rest(pid):
         ("post", f"{M}/rcm/apply", {"operations": []}),
         ("get", f"{M}/parts", None),
         ("post", f"{M}/positions/{pid}/events", {"name": "Storm"}),
+        ("post", f"{M}/requests", {"key": "seal-weeping", "words": "Seal weeping", "on_id": pid}),
     )
 
 
@@ -116,7 +117,7 @@ def test_the_refused_routes_exist_for_maintenance_users(api, monkeypatch):
 def test_access_says_tree_but_not_the_rest(api):
     assert api["client"].get(f"{M}/access").json() == {
         "allowed": False, "tree": True, "graph": False, "edit": False, "edit_tree": True, "keep_reports": False,
-        "code": None, "why": None, "pro": False, "work_orders": True}
+        "report": False, "code": None, "why": None, "pro": False, "work_orders": True}
 
 
 def test_personal_workspace_loop_and_refusals(api):
