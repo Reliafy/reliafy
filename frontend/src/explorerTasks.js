@@ -39,9 +39,10 @@ export const extraKey = (taskId, section, i = 0) => `MX:${taskId}:${section}:${i
 // Any of the Maintenance tab's own rows (a task, a package, a reference, a task's extra).
 export const isMaintRow = (r) => isTaskRow(r) || isPackageRow(r) || isPackageRef(r) || r?.type === EXTRA_TYPE;
 
-// Next due is the first column (a level's roll-up runs on after its soonest next due) and sorts.
+// Next due is the first column (a level's roll-up runs on after its soonest next due) and sorts. It never narrows
+// past "30 Nov 2026 · overdue".
 export const TASK_COLUMNS = [
-  { id: "due", label: "Next due", width: 162, min: 112, sort: true, sortWords: ["soonest first", "latest first"],
+  { id: "due", label: "Next due", width: 162, min: 160, sort: true, sortWords: ["soonest first", "latest first"],
     title: "When it's next due, only when that's known: blank when there's no record to count from (overdue in red)" },
   { id: "interval", label: "Interval", width: 140, min: 112, title: "How often it's done, or what raises it" },
   { id: "cost", label: "Cost each time", width: 140, min: 112, num: true, title: "What it costs each time it's done: typed on the task, or from its LSA" },
