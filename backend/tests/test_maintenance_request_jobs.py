@@ -158,7 +158,7 @@ def web(monkeypatch, tmp_path):
 def test_marked_done_or_declined_over_the_api_what_waits_closes_and_the_rest_of_a_batch_is_kept(web):
     app = "/api/maintenance"
     pump = web.m().create_position("Feed pump")["id"]
-    web.rule("raise_job", people=("eli",))
+    web.rule("raise_job", people=("eli", "dana"))
     web.tools_in_the_team()
 
     def call(method, path, uid="alex", body=None, **more):

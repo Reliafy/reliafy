@@ -245,6 +245,37 @@ for (const [width, size] of [[1280, DESK], [400, PHONE]]) {
   });
 }
 
+test("a job raised among a draft's changes waits too, and declining the request gives the draft back", async ({ page, request, problems }) => {
+  const t = await team(page, request, ["raise_job"]);
+  const made = await t.send("post", "/requests", { key: `smoke-${Date.now()}`, words: "Seal leaking", on_id: t.position.id });
+  const draft = await t.send("post", "/plan-drafts", { title: "Transfer pump changes", changes: [
+    { do: "requests.raise_job", args: { request_id: made.id } },
+    { do: "tasks.update", args: { task_id: t.task.id, interval: 60 } }] });
+  const issued = await request.post(`${M}/plan-drafts/${draft.id}/issue`, { headers: { ...t.headers, "X-Approval": "send" }, data: {} });
+  expect(issued.status(), await issued.text()).toBe(202);
+  for (const [width, size] of [[1280, DESK], [400, PHONE]]) {
+    await page.setViewportSize(size);
+    await open(page, `/maintenance/inbox/${made.id}`);
+    await expect(page.getByRole("button", { name: "Raise a job…" })).toBeDisabled();
+    await page.getByRole("button", { name: "Decline…" }).click();
+    await expect(page.getByRole("dialog")).toContainText(/that approval is withdrawn, so its job isn't raised\. The rest of its draft goes back to .+\./);
+    expect(await sideways(page)).toBeLessThanOrEqual(0);
+    if (SHOTS) await page.screenshot({ path: `${SHOTS}/requestheld-indraft-${width}.png`, fullPage: true });
+    await page.getByRole("dialog").getByRole("button", { name: "Cancel" }).click();
+  }
+  await t.send("post", `/requests/${made.id}/decline`, { reason: "It's by design" });
+  for (const [width, size] of [[1280, DESK], [400, PHONE]]) {
+    await page.setViewportSize(size);
+    await open(page, `/maintenance/plans/drafts/${draft.id}`);
+    await expect(page.getByRole("link", { name: new RegExp(`^Approval withdrawn: request #${made.number} was declined by .+`) })).toBeVisible();
+    await expect(page.getByText("Change it and issue it again, or withdraw it.")).toBeVisible();
+    expect(await sideways(page)).toBeLessThanOrEqual(0);
+    if (SHOTS) await page.screenshot({ path: `${SHOTS}/requestheld-draftback-${width}.png`, fullPage: true });
+  }
+  await healthy(page, problems, "a draft whose approval closed by itself");
+  await t.gone();
+});
+
 test("somebody who may only view reports a problem, and is offered nothing else", async ({ page, request, problems }) => {
   const pump = await postOk(request, `${M}/positions`, { name: `Pump v${Date.now()}` });
   await page.route("**/api/me/bootstrap", async (route) => {
