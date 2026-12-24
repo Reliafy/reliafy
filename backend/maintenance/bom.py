@@ -110,7 +110,7 @@ def table_from_file(data: bytes, filename: str = "", sheet: str | None = None,
     if excel.is_excel(data, filename):
         table = excel.read_table(data, sheet, header_row, filename, max_rows=MAX_ROWS + 1)
         header = [str(h) for h in table.header]
-        rows = [{"row": n, "cells": {h: _cell(v) for h, v in zip(header, r)}}
+        rows = [{"row": n, "cells": {h: _cell(excel.entered_cell(v)) for h, v in zip(header, r)}}
                 for n, r in zip(table.row_numbers, table.rows)]
     else:
         importer.check_csv(data)
@@ -122,7 +122,7 @@ def table_from_file(data: bytes, filename: str = "", sheet: str | None = None,
         header = [h.strip() for h in next(reader, [])]
         if not any(header):
             raise Invalid("The file is empty: the first row should name the columns.")
-        rows = [{"row": n, "cells": {h: (r[i].strip() if i < len(r) else "") for i, h in enumerate(header)}}
+        rows = [{"row": n, "cells": {h: _cell(excel.entered_cell(r[i])) if i < len(r) else "" for i, h in enumerate(header)}}
                 for n, r in enumerate(reader, start=2) if any(c.strip() for c in r)]
     if len(rows) > MAX_ROWS:
         raise Invalid(f"At most {MAX_ROWS} rows at a time.")
