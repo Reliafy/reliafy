@@ -100,6 +100,7 @@ export default function ApprovalTry({ api, settings, places, rule = null, ruleId
 function TryResult({ result, trying }) {
   if (result.refused) return <Callout tone="warning">{result.refused}</Callout>;
   const met = result.rules.some((r) => r.this);
+  // The card is read out whole when it changes, so the notes inside it aren't regions of their own: they'd be read twice.
   return (
     <Card size="inner" role="status" className="stack gap-3">
       <p className="m-0"><strong>{result.waits ? "This change would wait." : "This change wouldn't wait: no rule covers it."}</strong>
@@ -112,7 +113,7 @@ function TryResult({ result, trying }) {
       {result.no_cost?.length > 0 && <Callout tone="warning" role={null} className="m-0">{noCostNote(result.no_cost)}</Callout>}
       {result.waits && <ApprovalSteps steps={result.steps} preview />}
       {result.waits && result.after && <p className="m-0 text-muted sm">It can be done now and approved after.</p>}
-      {result.problems.map((p) => <InlineError key={p} warning>{p}</InlineError>)}
+      {result.problems.map((p) => <InlineError key={p} warning role={null}>{p}</InlineError>)}
     </Card>
   );
 }
