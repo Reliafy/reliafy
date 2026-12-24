@@ -185,21 +185,22 @@ for (const [width, size] of [[1280, DESK], [400, PHONE]]) {
     await page.getByRole("dialog").getByRole("button", { name: "Raise the job" }).click();
     await sendIt(page);
 
-    // Raising another is greyed, and says why; so is marking it done.
+    // Raising another is greyed, and says why.
     await expect(page.getByRole("button", { name: "Raise a job…" })).toBeDisabled();
     await expect(page.getByRole("button", { name: "Raise a job…" })).toHaveAccessibleDescription("Its job is waiting for approval");
-    await page.getByRole("button", { name: "More actions" }).click();
-    await expect(page.getByRole("button", { name: /^Mark it done/ })).toBeDisabled();
-    await shot("menu");
-    await page.keyboard.press("Escape");
-
-    // The other two answers say what's waiting first. So does the short way onto a job that's open.
+    // The other answers say what's waiting first. So does the short way onto a job that's open.
     const waiting = "A job for this is waiting for approval already";
+    await page.getByRole("button", { name: "More actions" }).click();
+    await page.getByRole("button", { name: "Mark it done…" }).click();
+    const mark = page.getByRole("dialog", { name: `Mark request #${made.number} done?` });
+    await expect(mark).toContainText(`${waiting}. Mark this done and that approval is withdrawn, so its job isn't raised.`);
+    await shot("done");
+    await mark.getByRole("button", { name: "Cancel" }).click();
     const no = page.getByRole("dialog", { name: `Decline request #${made.number}` });
     await page.getByRole("button", { name: "Decline…" }).click();
     await expect(no).toContainText(waiting);
     await expect(no.getByRole("link", { name: /^Waiting for .+, sent .+ by .+/ })).toBeVisible();
-    await expect(no).toContainText("Decline this and the one waiting won't be raised, even if it's approved.");
+    await expect(no).toContainText("Decline this and that approval is withdrawn, so its job isn't raised.");
     await shot("decline");
     await no.getByRole("button", { name: "Cancel" }).click();
     const add = page.getByRole("dialog", { name: `Add request #${made.number} to an open job` });
@@ -226,8 +227,18 @@ for (const [width, size] of [[1280, DESK], [400, PHONE]]) {
     await add.getByRole("button", { name: "Add to the job" }).click();
     await expect(page.getByText(`Request #${made.number} added to job #${job.number}.`)).toBeVisible();
 
-    // Approved after that, it raises nothing.
-    await t.approve();
+    // Its approval has closed by itself, and whoever sent it reads why: on the request, and in the list of approvals.
+    const why = new RegExp(`^Withdrawn: request #${made.number} was added to job #${job.number} by .+`);
+    await open(page, `/maintenance/inbox/${made.id}`);
+    await expect(page.getByRole("link", { name: why })).toBeVisible();
+    await shot("closed");
+    await open(page, "/maintenance/approvals");
+    await expect(page.getByText("Nothing waits for you.")).toBeVisible();
+    await expect(page.getByRole("row", { name: /Seal leaking/ })).toContainText(/Withdrawn: request #\d+ was added to job #\d+ by /);
+    await shot("approvals");
+    await page.getByRole("link", { name: "Seal leaking" }).click();
+    await expect(page.getByText(/^Request #\d+ was added to job #\d+ by .+, so what it asked for can't be done any more\.$/)).toBeVisible();
+    await shot("approval");
     expect((await t.send("get", "/work-orders")).work_orders.map((w) => w.id)).toEqual([job.id]);
     await healthy(page, problems, "requests, one with a job waiting");
     await t.gone();

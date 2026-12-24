@@ -24,6 +24,8 @@ TEXT = 2000  # a reason or a comment
 MAX_CONTEXT = 200_000  # characters of context one request keeps
 MAX_ABOUT = 200  # the things a request shows on
 SHOWN = 200  # requests one list gives
+#: The changes that raise the job a request asks for, as an action and from a screen.
+RAISES = ("requests.raise_job", "app.raise_request_job")
 MAX_SAYS, SAID = 100, 300  # lines saying what changes, and characters of each, shown on a request
 
 
@@ -128,7 +130,7 @@ class ApprovalOps(GateOps, ApprovalSetupOps):
                             for a in r["answers"]],
                 "reminders": [{"on": x["on"], "people": [p["name"] for a in x["asked"] for p in a["people"]]}
                               for x in r["reminders"]],
-                "withdrawn": r["withdrawn"], "replaces": r["replaces"], "stuck": standing.stuck() if standing.step else [],
+                "replaces": r["replaces"], "stuck": standing.stuck() if standing.step else [],
                 "can": {"answer": [{"for": self._person(w["for"]) if w["for"] else None} for w in ways],
                         "send_back": bool(ways) and not r["after"],
                         "withdraw": r["status"] == WAITING and not r["after"] and (mine or team.is_admin(self.actor)),
@@ -155,6 +157,8 @@ class ApprovalOps(GateOps, ApprovalSetupOps):
                 # Made already, and approved after: rejecting it changes the record, not what was done.
                 "after": bool(r["after"]),
                 "decided": {k: r["decided"][k] for k in ("by", "on")} if r["decided"] else None,
+                # ``itself``: nobody took it back. Something else settled what it asked for: ``reason``, by whom.
+                "withdrawn": r["withdrawn"],
                 "done": carried.get("ok"), "why_not_done": carried.get("why") or None}
 
     def _steps_view(self, r: dict, groups: dict, team: Team) -> list[dict]:
@@ -261,7 +265,8 @@ class ApprovalOps(GateOps, ApprovalSetupOps):
             asked(self, {"id": id, "draft_id": draft_id, "subject": subject, "context": kept, "reason": reason,
                          "replaces": (replaces or {}).get("id")})
         about = [subject["id"], draft_id, *(i for key in ("task_ids", "package_ids", "work_order_ids", "position_ids",
-                                                         "location_ids", "item_ids") for i in kept.get(key) or [])]
+                                                         "location_ids", "item_ids") for i in kept.get(key) or []),
+                 *sorted(self._raises({"kind": kind, "subject": subject, "draft_id": draft_id}))]
         self._emit("approval.requested", {
             "id": id, "kind": kind, "kinds": facts["kinds"], "facts": {k: v for k, v in facts.items() if k != "at"},
             "context": kept, "subject": subject, "draft_id": draft_id, "reason": reason, "steps": plan["steps"],
@@ -336,6 +341,20 @@ class ApprovalOps(GateOps, ApprovalSetupOps):
         self._emit("approval.withdrawn", {"id": r["id"], "reason": _text(note, "reason", max_len=TEXT),
                                           **self._signed(self._person(self.actor))})
 
+    def _raises(self, r: dict) -> set[str]:
+        """The requests an approval would raise jobs from: the one it's for, or those among its draft's changes."""
+        if not r["draft_id"]:
+            return {r["subject"]["id"]} if r["kind"] == "raise_job" else set()
+        draft = self.s.node(self.org, r["draft_id"], "PlanDraft") or {}
+        return {str(c["args"].get("request_id")) for c in draft.get("changes") or [] if c["do"] in RAISES}
+
+    def _overtake(self, r: dict, reason: str) -> None:
+        """What a waiting request would do has just been settled another way (``reason``, by whoever is acting), so it
+        closes by itself and nobody is left to answer it. A draft it holds goes back to whoever made it."""
+        who = self._person(self.actor)
+        self._emit("approval.overtaken", {"id": r["id"], "reason": reason, **self._signed(who)})
+        self._ended(r, f"{reason[:1].upper()}{reason[1:]} by {who['name']}.")
+
     def _ended(self, r: dict, reason: str) -> None:
         """A request ended without a yes: tell whatever holds the change (a draft opens again)."""
         kind = _kinds.KINDS.get(r["kind"])
@@ -369,7 +388,7 @@ class ApprovalOps(GateOps, ApprovalSetupOps):
         if not self._sent_by_me(r):
             self._approval_admin("withdraw someone else's request")
         if r["status"] != WAITING:
-            raise Invalid(f"This isn't waiting any more: it was {_words.STATUS_WORDS[r['status']].lower()}.")
+            raise Invalid(f"This isn't waiting any more: it was {_words.ended_words(r)}.")
         if r["after"]:
             raise Invalid("The change is made already, so its request can't be withdrawn. Undo the change, and ask "
                           "whoever is waited for to reject it with that reason.")
@@ -387,8 +406,8 @@ class ApprovalOps(GateOps, ApprovalSetupOps):
             raise Invalid("Answer approve, reject or send_back.")
         r = self._approval(request_id)
         if r["status"] != WAITING:
-            raise Changed(f"This has been answered already: {_words.STATUS_WORDS[r['status']].lower()}"
-                          + (f" by {r['decided']['by']['name']}." if r["decided"] else "."))
+            raise Changed(("This isn't waiting any more: " if (r["withdrawn"] or {}).get("itself") else
+                           "This has been answered already: ") + f"{_words.ended_words(r)}.")
         standing = self._standing(r)
         ways = standing.ways(who["uid"])
         way = next((w for w in ways if w["for"] == for_person), None) if for_person else ways[0] if ways else None

@@ -175,7 +175,10 @@ export function answersFor(r, { canEdit, workOrders }) {
 
 // The request for approval that a job raised from this one waits for (approvals.js's rows), or null: one that's made
 // already and approved after isn't waited for. While there is one, no second job is raised (JOB_WAITS says why), and
-// either other answer means that one never will be (insteadText).
+// any other answer withdraws it (insteadText): `how` is "link", "decline" or "done".
 export const jobWaiting = (r) => (r.approval?.status === "waiting" && !r.approval.after && !holds(r.answer) ? r.approval : null);
 export const JOB_WAITS = "Its job is waiting for approval";
-export const insteadText = (how) => `${how === "link" ? "Add this to an open job" : "Decline this"} and the one waiting won't be raised, even if it's approved.`;
+export const WAITS_ALREADY = "A job for this is waiting for approval already";
+const INSTEAD = { link: "Add this to an open job", decline: "Decline this", done: "Mark this done" };
+export const insteadText = (how, waits) => `${INSTEAD[how]} and that approval is withdrawn, so its job isn't raised.${
+  waits.draft_id ? ` The rest of its draft goes back to ${waits.asked_by.name}.` : ""}`;

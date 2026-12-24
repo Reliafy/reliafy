@@ -9,7 +9,8 @@ import "./Approvals.css";
 
 // What a plan, task or job waits for: "Changing a plan: Waiting for Operations
 // supervisors, sent 3 Jan 2027 by Alex", linked to the request; then how the
-// latest one ended ("Approved by Eli Fox, 4 Jan 2027"), with the ones before it
+// latest one ended ("Approved by Eli Fox, 4 Jan 2027", "Withdrawn: request #12 was
+// declined by Sam Lee, 4 Jan 2027"), with the ones before it
 // a press away. Nothing for a thing nobody was ever asked about, and nothing read
 // for a team with no approvals.
 //   about  the record's id      at  anything that changes when it should be read again
@@ -41,7 +42,7 @@ export default function ApprovalLine({ about, at = null }) {
       )}
       {ended.slice(0, all ? undefined : 1).map((r) => (
         <p key={r.id} className="m-0 sm text-muted">
-          <Link className="link quiet" to={approvalPath(r.id)}>{requestLine(r)}</Link>{r.what ? `: ${whatText(r)}` : ""}
+          <Link className="link quiet" to={approvalPath(r.id)}>{requestLine(r)}</Link>{r.what ? `${r.withdrawn?.itself ? "." : ":"} ${whatText(r)}` : ""}
         </p>
       ))}
       {ended.length > 1 && !all && (

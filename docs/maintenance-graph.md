@@ -964,9 +964,10 @@ it was sent. New events add how urgent it is and what became of it to the
   the job's id. A claim whose job never opened, or was cancelled, doesn't
   stand: the request can be answered again.
 - A job that waits for approval has no event of its own yet: the request for
-  approval is about the `Capture`. While one waits, no second is raised from
-  the same request, whatever it's on; linked or declined meanwhile, the
-  approved job isn't raised (its approval says why).
+  approval is about the `Capture`, on its own or among a draft's changes.
+  While one waits, no second is raised from the same request, whatever it's
+  on. Linked, declined, marked done or raised another way meanwhile, it
+  closes by itself (`approval.overtaken`), whichever way that was done.
 - What it says is copied onto the job as it's raised (into the notes; the
   photos by `photo.linked`), so the report's content can go on its day.
 - **The one thing somebody who may only view can write.** `Access.report` lets
@@ -999,6 +1000,11 @@ replays unchanged.
   stand-ins of the day, never stored: someone who leaves the team is no longer
   asked. A step nobody can answer is reported to the owner and waits.
   Silence is never a yes.
+- `approval.overtaken` {id, reason, by, on, at} closes a request because
+  something else settled what it asked for. Its status is `withdrawn`, and
+  `withdrawn.itself` tells it from one somebody took back: `by` settled the
+  other thing, and may have no right to take this back. A draft it holds goes
+  back to whoever made it; one opened only to hold that change is given up.
 - An event records who was signed in (`by`), taken from the session. An answer
   from anything but a signed-in person is refused before it reaches the log.
 - The daily run works out who is due a reminder and records it

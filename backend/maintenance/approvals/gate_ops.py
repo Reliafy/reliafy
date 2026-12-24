@@ -27,8 +27,9 @@ class GateOps:
     batch_approval: str | None = None
     #: The request whose approval a change is being made with.
     approval_in_hand: str | None = None
-    #: On a copy: the waiting request whose change is worked out afresh there, to be sent again in its place.
-    sending_again: str | None = None
+    #: On a copy: the request for approval whose change is being tried there (looked at, to be sent again in its place,
+    #: or to be made), so it doesn't stand in its own way.
+    trying_for: str | None = None
 
     def _gate_state(self) -> None:
         self.settled: set = set()  # the kinds of gate.ALONE looked at
@@ -117,7 +118,7 @@ class GateOps:
         if not change:
             return request["context"]
         copy = self._copies()[1]
-        copy.sending_again = request["id"]
+        copy.trying_for = request["id"]
         copy._make_kept(change)
         if not copy.asks:
             raise Invalid("There's nothing to send again: make the change afresh.")

@@ -568,11 +568,11 @@ def test_a_rule_can_hold_raising_a_job_and_never_declining(crew, on):
     assert seen["answer"]["work_order"]["title"] == "Seal weeping" and seen["approval"] is None
     job = crew.on("alex").work_order(seen["answer"]["work_order"]["id"])
     assert job["priority"] == "high" and "Seal weeping" in job["notes"]
-    # Declined while it waits for approval: approving it raises nothing, and says why.
+    # Declined while it waits for approval: that closes by itself, saying why, and raises nothing.
     held = sent(lambda: ask("alex").raise_job(second))
     assert ask("alex").decline(second, "Fixed already")["state"] == "declined"
-    answered = crew.on("eli").answer_approval(held["id"], "approve")
-    assert answered["done"] is False and "Alex declined this request on 3 Jan 2027" in answered["why_not_done"]
+    ended = crew.on("alex").approval_request(held["id"])
+    assert (ended["status"], ended["withdrawn"]["reason"]) == ("withdrawn", "request #2 was declined")
     assert len(crew.store.nodes("team:plant", "WorkOrder")) == 1
     crew.same_after_rebuild()
 

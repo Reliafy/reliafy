@@ -102,7 +102,11 @@ test("a request in one line: waiting, answered, and approved but not made", () =
   assert.equal(requestLine(done), "Approved by Eli, 5 Jan 2027");
   assert.equal(requestLine({ ...done, why_not_done: "The task has changed since." }),
     "Approved by Eli, 5 Jan 2027, and not done yet: The task has changed since.");
-  assert.equal(requestLine({ ...r, status: "withdrawn", status_label: "Withdrawn", decided: null }), "Withdrawn");
+  const back = { ...r, status: "withdrawn", status_label: "Withdrawn", decided: null };
+  assert.equal(requestLine(back), "Withdrawn");
+  const withdrawn = { by: { name: "Sam" }, on: "2027-01-05", reason: "request #12 was declined" };
+  assert.equal(requestLine({ ...back, withdrawn }), "Withdrawn", "one somebody took back");
+  assert.equal(requestLine({ ...back, withdrawn: { ...withdrawn, itself: true } }), "Withdrawn: request #12 was declined by Sam, 5 Jan 2027");
   assert.equal(stepText({ step: 1, of: 2 }), "Step 1 of 2");
   assert.equal(stepText({ step: 1, of: 1 }), "");
 });

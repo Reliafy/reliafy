@@ -139,7 +139,7 @@ PROJECTORS = {
 
 #: Records of what happened, not of the plan: never part of a starting point.
 _HAPPENED = {"Reading", "Action", "Fitment", "Placement", "Stock", "LoggedEvent", "SyncOp", "PlanDraft", "Labour",
-             "PartUse", "Cost", "PartOrder", "DesignApply", "Import"}
+             "PartUse", "Cost", "PartOrder", "DesignApply", "Import", "ApprovalRequest", "ApprovalInbox"}
 #: Fields that move as work is done or one visit is put off, and those kept beside another that says it
 #: (``plan``, where the plan's dates began, beside ``counts_from``), by the label they're on ("": on any).
 _MOVES = {
@@ -445,12 +445,14 @@ class PlanDraftOps:
         live = self._on_a_copy(self.s) if getattr(self.s, "bulk_reads", False) else self
         return live, self._on_a_copy(live.s)
 
-    def _try_changes(self, changes, numbers: _Numbers | None = None, kept=()) -> Trial:
+    def _try_changes(self, changes, numbers: _Numbers | None = None, kept=(), approval: str | None = None) -> Trial:
         """The changes tried on a copy. numbers: what gives the records made there theirs (issuing).
-        ``kept``: those the draft holds already, so they were let in then."""
+        ``kept``: those the draft holds already, so they were let in then. ``approval``: the draft's own request,
+        which may still be waiting."""
         from backend.maintenance.mcp_tools import write_actions
 
         live, copy = self._copies()
+        copy.trying_for = approval
         if numbers is not None:
             copy.s.next_number = numbers.from_the_start()
         if not changes:
@@ -618,7 +620,7 @@ class PlanDraftOps:
             d = self._get(str(draft_id or ""), "PlanDraft")
             if d["status"] not in ("open", "sent"):
                 raise Invalid(f"This draft has been {d['status']}: there's nothing left to preview.")
-            trial = self._try_changes(d.get("changes") or [], kept=d.get("changes") or [])
+            trial = self._try_changes(d.get("changes") or [], kept=d.get("changes") or [], approval=d.get("approval_id"))
             live = trial.live
             conflicts = live._draft_conflicts(d, trial)
             out = {"draft": live._draft_view(d) | {"conflicts": conflicts}, "ok": trial.failed is None,
@@ -695,8 +697,9 @@ class PlanDraftOps:
 
     def _draft_now(self, draft_id: str) -> tuple[dict, dict]:
         """A draft tried on the plan as it is now: (its context, what it starts from)."""
-        changes = self._get(draft_id, "PlanDraft").get("changes") or []
-        trial = self._try_changes(changes, kept=changes)
+        draft = self._get(draft_id, "PlanDraft")
+        changes = draft.get("changes") or []
+        trial = self._try_changes(changes, kept=changes, approval=draft.get("approval_id"))
         self._need_clean(trial)
         return {"says": plan_lines(trial), **self._context_of(trial)}, trial.basis()
 
@@ -770,7 +773,7 @@ class PlanDraftOps:
             if not d.get("changes"):
                 raise Invalid("There's nothing in this draft yet: add a change first.")
             approved = self._draft_approval(d, approval_id)
-            trial = self._try_changes(d["changes"], numbers, kept=d["changes"])
+            trial = self._try_changes(d["changes"], numbers, kept=d["changes"], approval=approval_id if approved else None)
             conflicts = trial.live._draft_conflicts(d, trial)
             if conflicts:
                 names = ", ".join(f"“{c['name']}”" for c in conflicts[:3])

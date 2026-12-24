@@ -299,6 +299,8 @@ class CaptureOps:
             "id": capture_id, "status": status, "note": note, "by": self.actor, "on": on,
             "expires_on": None if node.get("expired") else self._capture_expiry(node, status=status, status_on=on),
         })
+        if status == "done" and node["status"] != "done":
+            self._settled(node, f"request #{node['number']} was marked done")  # work_requests.py
         return self._capture(capture_id)
 
     def keep_capture(self, capture_id: str, keep: bool = True) -> dict:

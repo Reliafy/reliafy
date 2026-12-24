@@ -259,6 +259,8 @@ class RequestOps:
         def write(approval) -> dict:
             if approval is None:  # no rule holds this one, but one raised another way may be waiting
                 self._no_job_waits(node)
+            elif node["status"] == "done" and self._done_since(approval):
+                self.not_asked_for()
             return self._raise(node, subject, title, pieces, urgency, due, given)
 
         self.try_before_asking("raise_job", lambda copy: copy._raise(node, subject, title, pieces, urgency, due, given))
@@ -267,21 +269,35 @@ class RequestOps:
             "priority": urgency or "", **({"due": due} if due else {}), **({"people": given} if given is not None else {})}}
         where = {"Position": "position_ids", "Item": "item_ids", "Location": "location_ids"}[subject["label"]]
         return self.decide_one("raise_job", {
-            where: [subject["id"]], "still": {"answers": node.get("answers") or 0},
+            where: [subject["id"]], "still": {"answers": node.get("answers") or 0}, "was_done": node["status"] == "done",
             "says": [f"Raise a job on {subject['name']} from request {node['number']}: “{title}”"]},
             change, {"id": node["id"], "name": title}, write)
 
     def jobs_waiting(self, request_ids) -> dict[str, dict]:
         """The jobs raised from these requests that wait for approval, so aren't open yet: by request, what each waits
-        for (the approval's row). Not one made already and approved after."""
-        ids = set(request_ids)
-        waiting = [r for r in self._waiting_requests() if r["kind"] == "raise_job" and r["subject"]["id"] in ids and not r["after"]]
-        return {r["subject"]["id"]: self._request_row(r) for r in waiting} if is_team(self.org) else {}
+        for (the approval's row), on its own or as one of a draft's changes. Not one made already and approved after."""
+        ids, out = set(request_ids), {}
+        for r in self._waiting_requests() if ids and is_team(self.org) else ():
+            found = set() if r["after"] else ids & self._raises(r)
+            out.update(dict.fromkeys(found, self._request_row(r)) if found else {})
+        return out
+
+    def _done_since(self, approval_id: str) -> bool:
+        """Whether a request that's done now wasn't when its job was sent for approval: two people at the same moment,
+        as the approval closes by itself."""
+        return not self._get(approval_id, "ApprovalRequest")["context"].get("was_done", True)
+
+    def _settled(self, node: dict, how: str) -> None:
+        """A request has just been answered, or marked done (``how``: "request #12 was declined"). An approval still
+        waiting to raise a job from it asks for something that can't happen now, so it closes by itself, saying so."""
+        for r in self._waiting_requests():
+            if not r["after"] and r["id"] != self.trying_for and node["id"] in self._raises(r):
+                self._overtake(r, how)
 
     def _no_job_waits(self, node: dict) -> None:
-        """Refused while a job raised from this request waits for approval."""
-        waits = self.jobs_waiting([node["id"]]).get(node["id"])
-        if waits and waits["id"] != self.sending_again:
+        """Refused while a job raised from this request waits for approval, unless this one has been approved."""
+        waits, own = self.jobs_waiting([node["id"]]).get(node["id"]), self.trying_for
+        if waits and waits["id"] != own and not (own and self._approval(own)["status"] == "approved"):
             raise Changed(f"A job for this request is waiting for approval already, sent by {waits['asked_by']['name']}. "
                           "Withdraw that request for approval first.")
 
@@ -302,6 +318,7 @@ class RequestOps:
             for more in pieces[1:]:
                 self._emit("note.appended", {"id": job["id"], "on": self.today(), "text": more})
             self._photos_onto(node, job["id"])
+            self._settled(node, f"job #{job['number']} was raised for request #{node['number']}")
             self._mark_dealt_with(node, "done")
         return {**self.work_order(job["id"]), "already_raised": False, "message": ""}
 
@@ -327,6 +344,7 @@ class RequestOps:
             for text in filter(None, pieces):
                 self._emit("note.appended", {"id": job["id"], "on": self.today(), "text": text})
             self._photos_onto(node, job["id"])
+            self._settled(node, f"request #{node['number']} was added to job #{job['number']}")
             self._mark_dealt_with(node, "done")
         return self.work_order(job["id"])
 
@@ -341,6 +359,7 @@ class RequestOps:
                 self._record_answer(node, "declined", reason=reason)
             except _Taken:
                 raise Changed(ANSWERED_MEANWHILE) from None
+            self._settled(node, f"request #{node['number']} was declined")
             self._mark_dealt_with(node, "done")
         return self._request(request_id)
 

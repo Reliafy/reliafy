@@ -81,9 +81,11 @@ def _ended(m, request: dict, reason: str) -> None:
     taken back (not one sent afresh) goes with it."""
     if not request.get("draft_id"):
         return
-    taken_back = request["context"].get("one_change") and not request.get("again") \
-        and m._approval(request["id"])["status"] == "withdrawn"
-    if m._get(request["draft_id"], "PlanDraft")["status"] == "sent":
+    now, draft = m._approval(request["id"]), m._get(request["draft_id"], "PlanDraft")
+    taken_back = request["context"].get("one_change") and not request.get("again") and now["status"] == "withdrawn"
+    if (now["withdrawn"] or {}).get("itself") and len(draft["changes"]) > 1:
+        taken_back = False  # one of its changes was settled another way: the others are still somebody's to send
+    if draft["status"] == "sent":
         (m.withdraw_draft if taken_back else m.return_draft)(request["draft_id"], reason)
 
 

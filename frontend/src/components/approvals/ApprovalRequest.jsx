@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { approvals } from "../../api.js";
-import { APPROVALS_PATH, STATUS_TONES, answerAs, approvalPath, requestLine, stepText, subjectLink } from "../../approvals.js";
+import { APPROVALS_PATH, STATUS_TONES, answerAs, approvalPath, overtakenText, requestLine, stepText, subjectLink } from "../../approvals.js";
 import { dayText } from "../../dates.js";
 import { planDraftPath } from "../../maintenancePlans.js";
 import { APPROVALS_LABEL } from "../../navigation.js";
@@ -123,7 +123,9 @@ function SoFar({ r }) {
     ...r.answers.map((a) => ({ on: a.on, at: a.at, text: `${a.said} by ${a.by.name}${a.for ? ` for ${a.for.name}` : ""}`,
       more: [a.text, a.late && "This came after it was decided, so it changed nothing."].filter(Boolean).join(" ") })),
     ...r.reminders.map((x) => ({ on: x.on, at: `${x.on}T00`, text: `Reminder due for ${x.people.join(", ")}` })),
-    ...(r.withdrawn ? [{ on: r.withdrawn.on, at: r.withdrawn.at, text: `Withdrawn by ${r.withdrawn.by.name}`, more: r.withdrawn.reason }] : []),
+    ...(r.withdrawn ? [{ on: r.withdrawn.on, at: r.withdrawn.at, ...(r.withdrawn.itself
+      ? { text: "Withdrawn", more: `${sentence(overtakenText(r))}, so what it asked for can't be done any more.` }
+      : { text: `Withdrawn by ${r.withdrawn.by.name}`, more: r.withdrawn.reason }) }] : []),
   ].sort((a, b) => (a.at < b.at ? -1 : a.at > b.at ? 1 : 0));
   if (!lines.length) return null;
   return (

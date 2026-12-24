@@ -936,7 +936,8 @@ rates; the figure given leaves them out, and cost_note says so. Don't work out o
 until the last yes, and then the change is made.
 - Reading: maintenance list.approvals (status: waiting, approved, rejected, sent_back, withdrawn) and \
 get.approval (id: its steps, who has answered, who hasn't, and whether the change was made).
-- approvals.withdraw (request_id, reason) takes back a request of yours that's still waiting.
+- approvals.withdraw (request_id, reason) takes back a request of yours that's still waiting. One closes by itself \
+when something else settles it (a job for a reported problem that's then declined): withdrawn.reason says what.
 - Answering is for people. approvals.answer is refused for every API token, script and assistant: tell the user \
 who it waits for and that they answer it in the app, under Maintenance, Approvals. Never tell them a change is \
 approved because nobody objected: it isn't until its status says so.

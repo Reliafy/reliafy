@@ -69,8 +69,10 @@ test("a job that waits for approval is said while the request has no other answe
     asked({ approval: { ...approval, after: true } }), raised(job(), { approval }), asked({ state: "declined", answer: { kind: "declined" }, approval })]) {
     assert.equal(jobWaiting(r), null);
   }
-  assert.equal(insteadText("decline"), "Decline this and the one waiting won't be raised, even if it's approved.");
-  assert.equal(insteadText("link"), "Add this to an open job and the one waiting won't be raised, even if it's approved.");
+  assert.equal(insteadText("decline", approval), "Decline this and that approval is withdrawn, so its job isn't raised.");
+  assert.equal(insteadText("link", approval), "Add this to an open job and that approval is withdrawn, so its job isn't raised.");
+  assert.equal(insteadText("done", { ...approval, draft_id: "d1", asked_by: { name: "Alex" } }),
+    "Mark this done and that approval is withdrawn, so its job isn't raised. The rest of its draft goes back to Alex.");
 });
 
 test("the day a request's words go is said once the server says it's near, and not before", () => {

@@ -12,7 +12,9 @@ was signed in), ``on`` (the workspace's day) and ``at`` (the moment):
   ``everyone`` is, for each ask that needs all its people, who that was at the time
 * ``approval.moved_on {id, move_id, everyone}``: a step had all it needed once someone had left
 * ``approval.reminded {id, step, asked: [{key, kind, people}]}``
-* ``approval.withdrawn {id, reason}``
+* ``approval.withdrawn {id, reason}``: somebody took it back
+* ``approval.overtaken {id, reason}``: it closed by itself, as what it would do was settled another way. ``by``
+  settled it, who needn't be somebody who could take it back
 * ``approval.finished {id, ok, why}``: what was approved was done, or couldn't be
 
 Nodes: ApprovalGroup, ApprovalRule, ApprovalStandIn, ApprovalRequest, and one ApprovalInbox with a
@@ -135,6 +137,12 @@ def _withdrawn(s: GraphStore, org: str, p: dict) -> None:
                                                             "reason": p.get("reason") or ""})
 
 
+def _overtaken(s: GraphStore, org: str, p: dict) -> None:
+    if s.node(org, p["id"])["status"] == WAITING:
+        _ended(s, org, p["id"], WITHDRAWN, None, withdrawn={"by": p["by"], "on": p["on"], "at": p["at"],
+                                                            "reason": p["reason"], "itself": True})
+
+
 def _finished(s: GraphStore, org: str, p: dict) -> None:
     done = (s.node(org, p["id"]) or {}).get("carried") or {}
     if not done.get("ok"):  # done once is done: a second try that failed doesn't undo it
@@ -154,5 +162,6 @@ PROJECTORS = {
     "approval.moved_on": _moved_on,
     "approval.reminded": _reminded,
     "approval.withdrawn": _withdrawn,
+    "approval.overtaken": _overtaken,
     "approval.finished": _finished,
 }

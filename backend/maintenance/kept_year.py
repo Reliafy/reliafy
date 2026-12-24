@@ -58,7 +58,7 @@ USE = frozenset(t for t in NEAR if t.split(".")[0] in ("reading", "meter", "fitm
 HOLDS = frozenset(("op.applied", "plan_draft.issued"))
 #: What moves no date and is on no task's row here.
 NO_DATE = frozenset(f"{area}.{name}" for area, names in {
-    "approval": "answered finished moved_on reminded requested withdrawn", "approval_group": "removed saved",
+    "approval": "answered finished moved_on overtaken reminded requested withdrawn", "approval_group": "removed saved",
     "approval_rule": "removed saved", "approval_stand_in": "removed set",
     "capture": "created expired kept media_added status", "note": "appended",
     "request": "declined linked made raised reopened",

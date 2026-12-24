@@ -9,7 +9,8 @@ order: 28
 hidden: true
 ---
 
-Anyone in the workspace can report a problem, people who can only view it too.
+Anyone in a workspace with Maintenance can report a problem, people who can only
+view it too.
 What they send waits in **Maintenance › Requests** until somebody raises a job for
 it, adds it to a job that's open, or declines it. Whoever reported it sees what
 became of it in **My work**.
@@ -57,8 +58,9 @@ the menu is how many are new. Open one to read it and see its photos, or use its
 
 If a rule holds new jobs for approval, a job raised from a request waits like any
 other, and no second one can be raised meanwhile. The request says who it waits for.
-Declining never waits, and nor does adding it to an open job: do either and the job
-that was waiting isn't raised, even if it's approved.
+Declining never waits, and nor does adding it to an open job or marking it done: do
+one of those and the approval is withdrawn by itself, so nobody is asked about a job
+that's no longer needed. Whoever sent it sees why.
 
 Answered by mistake? **Open again** puts it back with the new ones. If its job is
 cancelled, the request can be answered another way.

@@ -1311,7 +1311,11 @@ it is refused where work orders are off.
 A team can say that some maintenance changes wait for a yes, and whose. With no rules nothing waits.
 `maintenance list.approvals` (`status`: `waiting`, `approved`, `rejected`, `sent_back`, `withdrawn`)
 and `maintenance get.approval` (`id`) read the requests, and `maintenance approvals.withdraw`
-(`request_id`, `reason`) takes back one of your own. **Only a person signed in to the app can
+(`request_id`, `reason`) takes back one of your own. One whose change something else has settled closes by
+itself: a job raised from a problem somebody reported, once the report is declined, marked done or on another
+job. Its status is `withdrawn`, and its `withdrawn` has `itself` true, the `reason` ("request #12 was
+declined"), `by` whom and `on` which day; answering it is refused with the same. A draft that held it with
+other changes goes back to whoever made it. **Only a person signed in to the app can
 answer**: with an API token, over MCP or from the command line `approvals.answer` is refused and
 says so. Setting up the rules is for people too: the workspace's owner, or an administrator where
 the app is self-hosted.
@@ -1451,7 +1455,7 @@ in an MCP tool call.
 | `GET /api/v1/maintenance/captures` | Reports, newest first: `status`, `mine`, `about_id`, `limit`. |
 | `GET …/captures/{capture_id}` | One report with its notes and attachments. |
 | `GET …/captures/{capture_id}/media/{media_id}` | An attachment's bytes (a photo: `?size=thumb`); byte ranges work. |
-| `POST …/captures/{capture_id}/status` | `{status: new | parsed | done, note}`. |
+| `POST …/captures/{capture_id}/status` | `{status: new | parsed | done, note}`. Marked `done` while a job for it waits for approval, that approval is withdrawn. |
 | `POST …/captures/{capture_id}/keep` | `{keep: true | false}`: pin it so its content isn't deleted (at most 50). |
 | `DELETE …/captures/{capture_id}` | Deletes its content now. |
 
@@ -1491,7 +1495,7 @@ Each is an action of the maintenance tool, `POST /api/v1/maintenance/requests.ma
 | `requests.decline` | Says no, with a `reason` that whoever made it reads. |
 | `requests.reopen` | Puts it back with the new ones: declined, added to the wrong job, or its job was cancelled. |
 | `request_data.list` | Requests with `counts` of each state: `state`, `on_id`, `limit`. One nobody has answered has `deletes_soon_on`, the day its words and photos are deleted, from 14 days before (null until then, and while it's kept); `deletes_soon` is how many (`count`) and the first day (`first_on`). |
-| `request_data.get` | One request: all it says, its photos and what became of it. While its job waits for approval, here and in the list, `approval` is what it waits for (`id`, `waiting_for`, `asked_by`, `on`); linked or declined meanwhile, that job isn't raised even if it's approved. |
+| `request_data.get` | One request: all it says, its photos and what became of it. While its job waits for approval, here and in the list, `approval` is what it waits for (`id`, `waiting_for`, `asked_by`, `on`; `draft_id` where the job is one of a draft's changes). Linked, declined or marked done meanwhile, that approval closes by itself: `withdrawn`, with why. |
 | `request_data.already` | What's open on an asset or place already (`on_id`): its jobs, and the requests waiting. |
 | `request_data.mine` | What you reported, and what became of each. |
 

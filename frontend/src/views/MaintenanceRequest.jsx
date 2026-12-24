@@ -21,7 +21,7 @@ import { PageTitle } from "../components/usePageTitle.js";
 import { useWorkManagementOn } from "../ConfigProvider.jsx";
 import { arrivingText, keepText, takenText } from "../fieldReports.js";
 import { workOrderPath } from "../maintenanceOrders.js";
-import { JOB_WAITS, REQUESTS_PATH, answeredText, answersFor, goesNotice, jobStep, jobWaiting, outcome, requestPath, requestState } from "../maintenanceRequests.js";
+import { JOB_WAITS, REQUESTS_PATH, WAITS_ALREADY, answeredText, answersFor, goesNotice, insteadText, jobStep, jobWaiting, outcome, requestPath, requestState } from "../maintenanceRequests.js";
 import { subjectPath } from "../maintenanceSubjects.js";
 import { REQUESTS_LABEL } from "../navigation.js";
 import { requestsChanged } from "../useRequestCount.js";
@@ -85,7 +85,11 @@ export default function MaintenanceRequest() {
   const waits = can.raise && jobWaiting(r); // one job from it at a time
   const keep = () => act(() => keepFieldReport(r.id, !r.keep), r.keep ? "It goes on its day again." : "Kept until you say otherwise.");
   const goes = goesNotice(r, { today: today(), fmt: fmtDate, workOrders });
-  const markDone = () => act(() => setFieldReportStatus(r.id, "done"), "Marked done.");
+  const markDone = async () => {
+    const waiting = jobWaiting(r);
+    if (!waiting || await confirm({ title: `Mark request #${r.number} done?`, body: `${WAITS_ALREADY}. ${insteadText("done", waiting)}`,
+      confirmLabel: "Mark it done" })) await act(() => setFieldReportStatus(r.id, "done"), "Marked done.");
+  };
   const state = requestState(r.state);
   const o = outcome(r, fmtDate);
   const off = !!viewOnly || busy;
@@ -110,7 +114,7 @@ export default function MaintenanceRequest() {
         menu={r.expired || (viewOnly && cantKeep) ? null : (
           <>
             {!viewOnly && can.raise && !r.answer && r.status !== "done" && (
-              <button className="ovm-item" disabled={!!waits} onClick={markDone}>Mark it done{waits && <span className="ovm-why">{JOB_WAITS}</span>}</button>
+              <button className="ovm-item" onClick={markDone}>Mark it done{waits && "…"}</button>
             )}
             {!cantKeep && <button className="ovm-item" onClick={keep}>{r.keep ? "Stop keeping it" : "Keep it"}</button>}
             {!cantKeep && <button className="ovm-item danger" onClick={remove}>Delete what it says…</button>}

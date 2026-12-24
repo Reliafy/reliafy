@@ -257,7 +257,7 @@ if len(ROUTES) != len(_ROUTES):
 
 EVENTS: dict[str, str] = _by_name({
     "action": {RECORD: "cause_set failure_said recorded"},
-    "approval": {FREE: "answered finished moved_on reminded requested withdrawn"},
+    "approval": {FREE: "answered finished moved_on overtaken reminded requested withdrawn"},
     "approval_group": {SETUP: "removed saved"},
     "approval_rule": {SETUP: "removed saved"},
     "approval_stand_in": {SETUP: "removed set"},

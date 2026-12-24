@@ -12,6 +12,15 @@ STATUS_WORDS = {_requests.WAITING: "Waiting", _requests.APPROVED: "Approved", _r
 ANSWER_WORDS = {_requests.APPROVE: "Approved", _requests.REJECT: "Rejected", _requests.SEND_BACK: "Sent back"}
 
 
+def ended_words(r: dict) -> str:
+    """How a request that isn't waiting ended: "rejected by Eli Fox"; "withdrawn, as request #12 was declined by
+    Sam Lee" for one that closed by itself."""
+    said, itself = STATUS_WORDS[r["status"]].lower(), (r["withdrawn"] or {}).get("itself")
+    if itself:
+        return f"{said}, as {r['withdrawn']['reason']} by {r['withdrawn']['by']['name']}"
+    return said + (f" by {r['decided']['by']['name']}" if r["decided"] else "")
+
+
 def money(amount: float, currency: str) -> str:
     return f"{currency}{amount:,.0f}" if float(amount).is_integer() else f"{currency}{amount:,.2f}"
 

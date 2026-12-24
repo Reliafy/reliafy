@@ -3,7 +3,7 @@ import { Link } from "react-router-dom";
 import { declineRequest, getAlreadyReported, linkRequest, listMaintenanceWorkOrders, raiseRequestJob } from "../api.js";
 import { approvalPath, requestLine } from "../approvals.js";
 import { peopleToSend } from "../maintenancePeople.js";
-import { insteadText, jobChoices, jobFrom, jobWaiting } from "../maintenanceRequests.js";
+import { WAITS_ALREADY, insteadText, jobChoices, jobFrom, jobWaiting } from "../maintenanceRequests.js";
 import { LONG_TEXT, tooLong } from "../maintenanceText.js";
 import { Field } from "./MaintenanceParts.jsx";
 import { PeopleField, PriorityField, usePeople } from "./PeopleParts.jsx";
@@ -27,8 +27,8 @@ export default function RequestAnswer({ how, request, job, onClose, onDone }) {
 function JobWaits({ request, how }) {
   const waits = jobWaiting(request);
   return waits && (
-    <Callout tone="warning" role={null} title="A job for this is waiting for approval already">
-      <p className="m-0"><Link className="link" to={approvalPath(waits.id)}>{requestLine(waits)}</Link>. {insteadText(how)}</p>
+    <Callout tone="warning" role={null} title={WAITS_ALREADY}>
+      <p className="m-0"><Link className="link" to={approvalPath(waits.id)}>{requestLine(waits)}</Link>. {insteadText(how, waits)}</p>
     </Callout>
   );
 }

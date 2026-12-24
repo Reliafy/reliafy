@@ -155,7 +155,8 @@ export default function MaintenancePlanDraft() {
   );
 }
 
-// Where its approval stands: waiting, sent back, or given and still to be made.
+// Where its approval stands: waiting, sent back (or closed by itself, as one of its changes was settled another way), or
+// given and still to be made.
 function Approval({ draft, busy, blocked, onMade }) {
   const [making, setMaking] = useState(false);
   const [error, setError] = useState(null);
@@ -186,8 +187,9 @@ function Approval({ draft, busy, blocked, onMade }) {
     );
   }
   if (draft.status === "sent") return <Callout tone="info" className="mb-4">{line}. It can&apos;t be changed meanwhile.</Callout>;
-  if (draft.status !== "open" || !["sent_back", "rejected"].includes(r.status)) return null;
-  const why = [...(draft.history || [])].reverse().find((h) => h.what === "returned")?.note;
+  const itself = !!r.withdrawn?.itself; // its line says why
+  if (draft.status !== "open" || !(itself || ["sent_back", "rejected"].includes(r.status))) return null;
+  const why = !itself && [...(draft.history || [])].reverse().find((h) => h.what === "returned")?.note;
   return (
     <Callout tone="warning" role={null} className="mb-4">
       <p className="m-0">{line}{why ? `: ${why}` : "."}</p>
