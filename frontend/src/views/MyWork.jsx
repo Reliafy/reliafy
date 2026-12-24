@@ -18,6 +18,7 @@ import { MY_WORK_LISTS, approvalsText, canStart, groupName, groupToTakeFrom, myW
 import { linesText, orderCardMeta, workOrderPath } from "../maintenanceOrders.js";
 import { MY_WORK_LABEL, ORDERS_PATH } from "../navigation.js";
 import { useRoles } from "../RolesProvider.jsx";
+import { shortPartsText } from "../stores.js";
 import { useWorkspace } from "../WorkspaceProvider.jsx";
 import "./Maintenance.css";
 
@@ -110,10 +111,11 @@ function Row({ w, today, next, busy }) {
           {w.priority && <> <PriorityChip priority={w.priority} /></>}
           {w.status === "in_progress" && <> <Chip tone="accent">In progress</Chip></>}
           {w.status === "waiting" && <> <Chip>Waiting</Chip></>}
+          {w.short_parts?.length > 0 && <> <Chip tone="danger">Short of parts</Chip></>}
         </span>
         <span className="maint-card-meta text-muted sm">
           <span className={m.late ? "maint-card-late" : undefined}>{m.when}</span>
-          {[group && `for ${groupName(group)}`, plannedText(w, fmtDate), w.subject?.name, w.location?.name, linesText(w), others > 0 && `with ${others} other${others === 1 ? "" : "s"}`]
+          {[group && `for ${groupName(group)}`, plannedText(w, fmtDate), w.subject?.name, w.location?.name, linesText(w), shortPartsText(w.short_parts), others > 0 && `with ${others} other${others === 1 ? "" : "s"}`]
             .filter(Boolean).filter((t, i, all) => all.indexOf(t) === i).map((t) => ` · ${t}`).join("")}
         </span>
       </Link>

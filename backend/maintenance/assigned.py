@@ -440,7 +440,8 @@ class AssignedOps:
     def my_work(self) -> dict:
         """The open jobs the reader is on, and those for a group they're in, as {today, week_ends, late, this_week, later}: late, its due date has
         passed; this week, due or planned for a day up to Sunday; later, the rest. In each the most urgent come
-        first, then by due date."""
+        first, then by due date. One the stores won't have the parts for by its day has ``short_parts``
+        (:meth:`jobs_short`)."""
         today = self.today()
         sunday = date.fromisoformat(today) + timedelta(days=6 - date.fromisoformat(today).weekday())
         out: dict[str, Any] = {"today": today, "week_ends": sunday.isoformat(), "late": [], "this_week": [], "later": []}
@@ -448,8 +449,9 @@ class AssignedOps:
             return out
         mine = [w for w in self._narrowed(self.s.nodes(self.org, "WorkOrder"), ME) if w["status"] in OPEN_STATUSES]
         mine.sort(key=lambda w: (_RANK[w.get("priority") or "normal"], w.get("due") or "9999-12-31", w["number"]))
+        short = self.jobs_short(mine)
         for w in mine:
-            row = self._wo_brief(w)
+            row = self._wo_brief(w) | ({"short_parts": short[w["id"]]} if w["id"] in short else {})
             days = [d for d in (w.get("due"), w.get("planned_for")) if d]
             out["late" if row["overdue"] else "this_week" if days and min(days) <= out["week_ends"] else "later"].append(row)
         return out

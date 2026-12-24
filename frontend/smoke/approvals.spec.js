@@ -276,7 +276,7 @@ test("a rule that starts at a cost says what it doesn't hold", async ({ page, re
     await tried.getByRole("textbox", { name: "Cost" }).fill("");
     await tried.getByRole("button", { name: "Try it" }).click();
     await expect(tried).toContainText("This rule starts at a cost, and this change has none, so it doesn't hold it.");
-    await tried.getByRole("status").scrollIntoViewIfNeeded();
+    await tried.getByRole("status").first().scrollIntoViewIfNeeded();
     await shot(page, "rule-try-no-cost-1280");
     await tried.getByRole("textbox", { name: "Cost" }).fill("1000");
     await tried.getByRole("button", { name: "Try it" }).click();
@@ -287,3 +287,36 @@ test("a rule that starts at a cost says what it doesn't hold", async ({ page, re
     await t.gone();
   }
 });
+
+// The cost a rule goes by has every hour in it; nobody is shown more than the cost without private rates.
+for (const width of [1280, 400]) {
+  test(`closing a job a cost rule holds says what it goes by, and so does the request, at ${width} px`, async ({ page, request, problems }) => {
+    const said = /cost \$40, and with any labour at private rates it reaches this rule's \$5,000/i;
+    const t = await team(page, request, null);
+    try {
+      const { me } = await t.send("get", "/approvals/settings");
+      await t.send("put", `/people/${me}/rate`, { rate: 124.5 });
+      const job = await t.send("post", "/work-orders", { position_id: t.position.id, title: "Rebuild the pump end", due: day(2) });
+      await t.send("post", `/work-orders/${job.id}/labour`, { uid: me, hours: 60 });
+      await t.send("post", `/work-orders/${job.id}/costs`, { description: "Gaskets", amount: 40 });
+      await t.send("post", "/approvals/rules", { rule: { what: ["close_job"], when: { cost_from: 5000 }, own: true, steps: [{ people: [me], need: "any" }] } });
+      await page.setViewportSize({ width, height: 900 });
+      await open(page, `/maintenance/work-orders/${job.id}`);
+      await choose(page.getByLabel("What was done"), "repair");
+      await page.getByRole("button", { name: "Close work order" }).click();
+      await expect(asks(page)).toContainText(said);
+      await expect(asks(page)).not.toContainText("7,");
+      expect(await sideways(page)).toBeLessThanOrEqual(0);
+      await shot(page, `cost-held-${width}`);
+      await sendIt(page);
+      const [waits] = (await t.send("get", "/approvals/waiting")).requests;
+      await open(page, `/maintenance/approvals?id=${waits.id}`);
+      await expect(page.getByText(said)).toBeVisible();
+      expect(await sideways(page)).toBeLessThanOrEqual(0);
+      await shot(page, `cost-request-${width}`);
+      await healthy(page, problems, `a request for a costly job at ${width} px`);
+    } finally {
+      await t.gone();
+    }
+  });
+}

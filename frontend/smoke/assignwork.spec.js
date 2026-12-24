@@ -2,6 +2,7 @@
 // filters, the work order's page, and a package that says who usually does it.
 import { test, expect, open, expectHealthy, postOk } from "./health.js";
 import { choose } from "./select.js";
+import { healthy, sideways, team } from "./team.js";
 
 const M = "/api/maintenance";
 const day = (n) => new Date(Date.now() + n * 86400000).toISOString().slice(0, 10);
@@ -98,3 +99,53 @@ test("a package's jobs start with who usually does them", async ({ page, request
   await expect(page.getByText(`Assigned to Tom ${tag}`)).toBeVisible();
   await expectHealthy(page, problems, { label: "a package's usual people" });
 });
+
+for (const width of [1280, 400]) {
+  test(`a group's job that's short of parts says both, everywhere, at ${width} px`, async ({ page, request, problems }) => {
+    const t = await team(page, request, null);
+    try {
+      const { me } = await t.send("get", "/approvals/settings");
+      const group = await t.send("post", "/approvals/groups", { name: "Mechanical fitters", people: [me] });
+      const store = await t.send("post", "/locations", { name: "Northside main store" });
+      const part = await t.send("post", "/parts", { part_number: "SEAL-KIT-40", name: "Mechanical seal kit", unit_cost: 100 });
+      await t.send("post", `/parts/${part.id}/stock`, { location_id: store.id, delta: 1, reason: "received" });
+      const raise = (title) => t.send("post", "/work-orders", { position_id: t.position.id, title, due: day(4) });
+      const [job, plain] = [await raise("Replace the leaking mechanical seal"), await raise("Clean the strainer")];
+      await t.send("post", "/work-orders/assign", { work_order_ids: [job.id, plain.id], people: [{ group_id: group.id }] });
+      await t.send("post", "/work-orders/priority", { work_order_ids: [job.id], priority: "urgent" });
+      await t.send("put", `/work-orders/${job.id}/store`, { store_id: store.id });
+      await t.send("put", `/work-orders/${job.id}/planned-parts/${part.id}`, { quantity: 3 });
+      await page.setViewportSize({ width, height: 900 });
+      const fits = async () => expect(await sideways(page)).toBeLessThanOrEqual(0);
+
+      // My work: the group's, and short, on this one only.
+      await open(page, "/maintenance/my-work");
+      const mine = page.getByRole("listitem").filter({ hasText: job.title });
+      await expect(mine.getByText("Short of parts")).toBeVisible();
+      await expect(mine).toContainText("for anyone in Mechanical fitters");
+      await expect(mine).toContainText("SEAL-KIT-40 short by 2");
+      await expect(page.getByText("Short of parts")).toHaveCount(1);
+      await fits();
+      await healthy(page, problems, `My work, short of parts, at ${width} px`);
+
+      // Stores says the same of the same job.
+      await open(page, "/maintenance/stores?tab=short&days=30");
+      await expect(page.getByRole("row").filter({ hasText: "SEAL-KIT-40" })).toContainText(job.title);
+      await fits();
+
+      await open(page, `/maintenance/work-orders/${job.id}`);
+      await expect(page.getByText("Assigned to anyone in Mechanical fitters")).toBeVisible();
+      await expect(page.getByRole("row").filter({ hasText: "SEAL-KIT-40" }).getByText("2 short")).toBeVisible();
+      await fits();
+      await healthy(page, problems, `a group's job, short of parts, at ${width} px`);
+
+      // Enough arrive, and nobody is told it's short any more.
+      await t.send("post", `/parts/${part.id}/stock`, { location_id: store.id, delta: 2, reason: "received" });
+      await open(page, "/maintenance/my-work");
+      await expect(mine).toBeVisible();
+      await expect(page.getByText("Short of parts")).toHaveCount(0);
+    } finally {
+      await t.gone();
+    }
+  });
+}

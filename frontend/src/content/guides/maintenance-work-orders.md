@@ -56,7 +56,8 @@ jobs, so the package says who does it.
 
 If you work in a team, **My work** in the menu shows what's assigned to you:
 late first, then this week, then later, with the most urgent at the top of each.
-Press **Start** when you begin one. It's made for a phone. If changes are waiting
+A job says **Short of parts**, and which, when the stores won't have what it needs
+by its day. Press **Start** when you begin one. It's made for a phone. If changes are waiting
 for your approval, a line at the top takes you to them.
 
 When somebody leaves the team, Orders says what is still in their name and

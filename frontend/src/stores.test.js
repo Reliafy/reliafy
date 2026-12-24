@@ -5,7 +5,7 @@ import assert from "node:assert/strict";
 import {
   NOWHERE, aheadFrom, aheadParams, amount, buyNote, buySentence, comingText, costOffer, elsewhereText, insteadOf, jobPartState, jobStoreText, levelsBody,
   levelsMissing, moveMissing, orderBody, orderMissing, orderStatus, ordersSentence, placeStoreText, receiveBody, receiveMissing,
-  runOutLeavesOut, runOutSentence, shortByVisit, shortKey, shownOrders, shownStock, showsJobParts, stockChips, stockSentence, storeOptions,
+  runOutLeavesOut, runOutSentence, shortByVisit, shortKey, shortPartsText, shownOrders, shownStock, showsJobParts, stockChips, stockSentence, storeOptions,
   storeTab, storesPath, workLine,
 } from "./stores.js";
 
@@ -189,4 +189,13 @@ test("which store, and why", () => {
 test("a visit that will be short is found by its package or task and its date", () => {
   const found = shortByVisit({ visits: [{ for: { kind: "package", id: "k1" }, on: "2026-12-25", parts: [{ part: seal, short: 1 }, { part: oil, short: 2 }] }] });
   assert.equal(found[shortKey("k1", "2026-12-25")], "S-100 short by 1, OIL-46 short by 2 L");
+});
+
+test("a job's line in My work names two short parts, and counts the rest", () => {
+  const [a, b] = [{ part: seal, short: 1 }, { part: oil, short: 2 }];
+  assert.equal(shortPartsText(), "");
+  assert.equal(shortPartsText([a]), "S-100 short by 1");
+  assert.equal(shortPartsText([a, b]), "S-100 short by 1, OIL-46 short by 2 L");
+  assert.equal(shortPartsText([a, b, a]), "S-100 short by 1, OIL-46 short by 2 L and 1 more part");
+  assert.equal(shortPartsText([a, b, a, b]), "S-100 short by 1, OIL-46 short by 2 L and 2 more parts");
 });
