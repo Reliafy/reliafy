@@ -109,8 +109,7 @@ test("how much of the time each asset was up, how often it failed, and what each
   await expect(row("Pump").getByRole("cell")).toHaveText([/^Pump /, "85.00%", "90.00%", "3", "68 h", "24 h", "8 h"]);
   await expect(row("Seal").getByRole("cell")).toHaveText([/^Seal /, "No stops recorded", "—", "1", "Too few to say", "—", "—"]);
   await expect(row("Line").getByRole("cell").nth(3)).toHaveText("3"); // a failure inside it is its own too; the pump's stops aren't
-  await up.scrollIntoViewIfNeeded();
-  await shot(page, "availability-1280");
+  if (SHOTS) await up.screenshot({ path: `${SHOTS}/availability-1280.png` });
 
   // Each number opens what it's from.
   await row("Pump").getByRole("link", { name: `Pump ${tag}, failures: 3. See the list` }).click();

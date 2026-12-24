@@ -121,14 +121,14 @@ class Availability:
 
     def listed(self) -> list[dict]:
         """An asset a row: those with a stop or a failure of their own, those the table by asset has for a failure
-        inside them, and the one asked about. The most hours stopped and not planned first."""
+        inside them, and the one asked about, which comes first. Then the most hours stopped and not planned."""
         scope = self.f.scope
         wanted = {r["at"] for r in self.rows_.of("downtime")} | {x["position_id"] for x in self.failures}
         wanted |= {group[1] for x in self.failures if (group := self.f.group(x["position_id"])) and group[0] == "position"}
         if scope and scope["label"] == "Position":
             wanted.add(scope["id"])
         found = [x for x in map(self.one, wanted) if x]
-        return sorted(found, key=lambda x: (-x["stopped"]["unplanned"], -x["failures"], x["name"].lower(), x["id"]))
+        return sorted(found, key=lambda x: (not scope or x["id"] != scope["id"], -x["stopped"]["unplanned"], -x["failures"], x["name"].lower(), x["id"]))
 
     def one(self, asset_id: str) -> dict | None:
         """What one asset's stops and failures come to; None with neither."""

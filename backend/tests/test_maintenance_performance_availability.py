@@ -99,6 +99,7 @@ def test_with_no_stop_recorded_there_is_no_availability_to_give(m, today):
     _failed(m, p, "2026-09-10")
     _stop(m, fan, "2026-09-10T08:00", "2026-09-10T14:00", planned=True)
     by, figure = _assets(m, position_id=line, **SEPTEMBER)
+    assert list(by) == ["Line", "Pump", "Fan"]  # the one asked about, then by hours stopped, failures and name
     assert by["Pump"]["availability"] is None and by["Pump"]["availability_unplanned"] is None
     assert by["Fan"]["availability"] == pytest.approx(714 / 720) and by["Fan"]["availability_unplanned"] == 1
     # The line itself: the pump's failure is its own too, but a pump or a fan that stops doesn't say the line did.
