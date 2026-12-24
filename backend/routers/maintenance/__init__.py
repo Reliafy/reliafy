@@ -182,6 +182,7 @@ from backend.routers.maintenance.plans import (
     compare_plan_versions, list_plan_drafts, open_plan_draft, get_plan_draft, edit_plan_draft,
     look_at_plan_draft, preview_plan_draft, issue_plan_draft, withdraw_plan_draft,
 )
+from backend.routers.maintenance.calendar import get_calendar, get_work_ahead, set_trade_hours
 from backend.routers.maintenance.photos import (
     add_photo, get_photo, delete_photo, link_photo, unlink_photo, move_photo, set_coordinates,
     clear_coordinates,

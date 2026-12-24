@@ -10,6 +10,7 @@ from typing import Annotated, Any
 
 from pydantic import Field
 
+from backend.maintenance.calendar_tables import CALENDAR, GUIDE_ONLY as CALENDAR_ACTIONS, TRADE_HOURS
 from backend.maintenance.plan_tables import PLAN_DATA, PLANS
 from backend.maintenance.progression import PROGRESSION
 from backend.mcp_actions import Table
@@ -1066,7 +1067,7 @@ WORKSPACE: Table = {
 # tools/list and refused while work management is turned off (WORK_MANAGEMENT).
 # Every work_orders.* action is one too. FRACAS (failure reports, their corrective
 # actions, verification and closing) is reliability work and stays.
-WORK_MANAGEMENT_ACTIONS = frozenset({"get.work_order", "list.work_orders"})
+WORK_MANAGEMENT_ACTIONS = frozenset({"get.work_order", "list.work_orders"}) | CALENDAR_ACTIONS
 
 TABLES: dict[str, tuple[str, Table]] = {
     "maintenance_get": ("kind", GET_KINDS), "maintenance_list": ("kind", LIST_KINDS),
@@ -1086,4 +1087,6 @@ TABLES: dict[str, tuple[str, Table]] = {
     "maintenance_attachments": ("action", ATTACHMENTS), "maintenance_workspace": ("action", WORKSPACE),
     "maintenance_progression": ("action", PROGRESSION), "maintenance_rcm": ("action", RCM),
     "maintenance_plans": ("action", PLANS), "maintenance_plan_data": ("action", PLAN_DATA),
+    "maintenance_calendar": ("action", CALENDAR),
+    "maintenance_trade_hours": ("action", TRADE_HOURS),
 }

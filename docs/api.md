@@ -1128,6 +1128,17 @@ window).
 tasks' first dates from, over the items; a dry run lists them (`spread`). The new actions answer everywhere but
 aren't in the tool's action list either.
 
+**The calendar** puts the open jobs and the visits to come on their days, and adds up the hours each week
+needs. Its dates are the plan's own (12 months ahead). To move something, plan the job (`PATCH
+/work-orders/{id}` with `planned_for`) or defer the visit (above): the calendar has no write for either. All of
+it is refused where work orders are off.
+
+| Route | Tool | What it does |
+|---|---|---|
+| `GET /calendar?start=&end=&on=&trade=&per_day=&visits=` | `calendar.show` | `days` (up to 62; four weeks from today, left out): each day's `entries` (`kind` `job` or `visit`), `count`, whether it's a day `off` and its `shutdowns`. `late`: work whose day has gone (an entry's own `late` is false while it's inside its on-time days). `no_date`: open jobs with neither date. `on` is an asset or a place; `visits=false` leaves the visits out, which is quick |
+| `GET /calendar/work-ahead?weeks=&on=&trade=` | `calendar.work_ahead` | Each week's `jobs`, `visits` and `hours` by trade, from what their tasks say they need; `no_hours` counts those with a task that has none entered. `has`: the hours each trade has that week; `over`: the trades with more work than that |
+| `PUT /calendar/hours` | `trade_hours.set` | `hours`: `{"Fitter": 76}`, the hours a week each trade has in all (null clears one) |
+
 ### Approvals
 
 A team can say that some maintenance changes wait for a yes, and whose. With no rules nothing waits.

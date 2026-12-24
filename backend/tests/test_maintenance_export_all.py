@@ -50,6 +50,8 @@ def build(m) -> dict:
     part = m.create_part("G-1", "Grease", unit_cost=4.5)["id"]
     m.adjust_stock(part, store, 10, "Opening stock")
     ids["part"] = part
+    m.set_trade_rate("Fitter", 95)
+    m.set_trade_hours({"fitter": 76, "Rigger": 38})
     order = m.open_work_order(pump, "=Seal weeping", notes="Drive end")["id"]
     m.log_labour(order, 2, "Sam", 80)
     m.add_part_used(order, quantity=2, part_id=part, unit_cost=4.5)
@@ -112,6 +114,7 @@ def test_every_kind_of_record_is_there_with_its_id(m):
     [stock] = t["stock"]
     assert stock["quantity"] == 10 and stock["location"] == "Store" and stock["part_id"] == ids["part"]
     assert t["stock_moves"][0]["stock_id"] == stock["id"]
+    assert t["trades"] == [{"trade": "Fitter", "rate": 95, "hours": 76}, {"trade": "Rigger", "rate": None, "hours": 38}]
     # A document taken off is left out; a reading struck out is kept, and says so.
     assert [f["url"] for f in t["files"]] == ["https://example.com/manual.pdf"]
     assert {(r["value"], r["struck_out"], r["voided_reason"]) for r in t["readings"]} == {

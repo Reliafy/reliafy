@@ -12,6 +12,7 @@ from backend.maintenance import (
     part_returns as _part_returns, follow_ups as _follow_ups, workspace_settings as _workspace_settings,
     job_lines as _job_lines, report_plan as _report_plan,
     package_limits as _package_limits, plan_drafts as _plan_drafts, plan_jobs as _plan_jobs, plans as _plans,
+    work_calendar as _work_calendar,
 )
 from backend.maintenance.approvals import PROJECTORS as _APPROVAL_PROJECTORS
 from backend.maintenance.captures import PROJECTORS as _CAPTURE_PROJECTORS
@@ -369,6 +370,8 @@ PROJECTORS.update(_APPROVAL_PROJECTORS)
 # Plan records and their versions, drafts of changes written in one go, and what a change does to jobs
 # already raised (Dec 2026, plans.py, plan_drafts.py, plan_jobs.py).
 PROJECTORS.update(_plans.PROJECTORS | _plan_drafts.PROJECTORS | _plan_jobs.PROJECTORS)
+# The hours a week each trade has (Dec 2026, work_calendar.py).
+PROJECTORS.update(_work_calendar.PROJECTORS)
 
 # Records the walkthroughs found wrong (Nov 2026): an inspection's found-failed finding on
 # the fitment it found (its life-data row is interval censored from the last good check),

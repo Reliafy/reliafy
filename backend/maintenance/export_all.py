@@ -30,6 +30,7 @@ from backend.maintenance import fmea, how_often, task_season
 from backend.maintenance.core.measurements import _is_calendar, _on_event_only
 from backend.maintenance.core.errors import work_management_on
 from backend.maintenance.core.terms import OPEN_STATUSES
+from backend.maintenance.task_costs import trade_key
 from backend.maintenance.hierarchy import SEP  # a path reads as it does in the asset tree's own export
 from backend.services import time_zones
 from backend.services.table_files import MAX_CELL_TEXT, XlsxWriter, plain, write_csv
@@ -457,6 +458,16 @@ def _stock_moves(r: Reader) -> Iterator[Row]:
                    "number": r.number(move.get("work_order_id"))}
 
 
+def _trades(r: Reader) -> Iterator[Row]:
+    """The hourly rate and the hours a week set for each trade: kept apart, written side by side."""
+    found: dict[str, Row] = {}
+    for label, key in (("TradeRate", "rate"), ("TradeHours", "hours")):
+        for x in r.nodes(label):
+            if x.get(key) is not None:
+                found.setdefault(trade_key(x["trade"]), {"trade": x["trade"]})[key] = x[key]
+    yield from sorted(found.values(), key=lambda row: row["trade"].lower())
+
+
 def _parts_lists(r: Reader) -> Iterator[Row]:
     for x in r.nodes("PartListing"):
         if not x.get("removed"):
@@ -658,6 +669,8 @@ TABLES: tuple[Table, ...] = (
     Table("Stock moves", "stock_moves", "The last 200 changes to each part's stock at each place.", (
         ("Stock id", "stock_id"), ("Part", "part"), ("Location", "location"), ("On", "on"), ("Change", "delta"),
         ("Reason", "reason"), *_ORDER), _stock_moves),
+    Table("Trades", "trades", "The hourly rate and the hours a week set for each trade.", (
+        ("Trade", "trade"), ("Hourly rate", "rate"), ("Hours a week", "hours")), _trades),
     Table("Position parts", "position_parts", "The parts listed for each position.", (
         _ID, *_POSITION, ("Part", "part"), ("Part id", "part_id"), ("Role", "role"), ("Quantity", "quantity"),
         ("Critical", "critical"), ("Keep at least", "min_on_hand"), ("Notes", "notes")), _parts_lists),

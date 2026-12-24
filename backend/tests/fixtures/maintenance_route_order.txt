@@ -359,6 +359,9 @@ GET /api/maintenance/plan-drafts/{draft_id}/preview
 POST /api/maintenance/plan-drafts/{draft_id}/preview
 POST /api/maintenance/plan-drafts/{draft_id}/issue
 POST /api/maintenance/plan-drafts/{draft_id}/withdraw
+GET /api/maintenance/calendar
+GET /api/maintenance/calendar/work-ahead
+PUT /api/maintenance/calendar/hours
 POST /api/maintenance/photos
 GET /api/maintenance/photos/{photo_id}
 DELETE /api/maintenance/photos/{photo_id}
