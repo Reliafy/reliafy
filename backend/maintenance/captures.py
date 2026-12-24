@@ -402,6 +402,8 @@ class MongoCaptureStore:
         self._content = db["maintenance_capture_content"]
         self._chunks = db["maintenance_capture_files"]
         self._ids = db["maintenance_capture_ids"]
+        # Every piece that arrives looks up those already here.
+        self._chunks.create_index([("media", 1), ("offset", 1)])
 
     def holder(self, an_id: str) -> str | None:
         """The workspace an id belongs to; None while nobody has used it."""

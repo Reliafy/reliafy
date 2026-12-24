@@ -23,6 +23,7 @@ from PIL import Image
 from backend.maintenance import captures, photos
 from backend.maintenance.service import PROJECTORS, Invalid, LimitReached, Maintenance, NotFound
 from backend.maintenance.store import GraphStore
+from backend.tests import mongo_support
 from backend.tests.test_api_tools import A, B, _auth, env, maint  # noqa: F401 - fixtures
 from backend.tests.test_maintenance_documents import pdf
 
@@ -434,6 +435,25 @@ def test_the_stores_keep_pieces_in_order(tmp_path, make):
     if make == "file":
         with pytest.raises(KeyError):
             store.append("../../etc/passwd", UID, 0, b"x")
+
+
+@mongo_support.needs_mongo
+def test_an_attachments_pieces_are_found_without_reading_the_others():
+    name = mongo_support.database_name()
+    db = mongo_support.client()[name]
+    try:
+        store, mid = captures.MongoCaptureStore(db), new_id()
+        for media in [new_id() for _ in range(20)] + [mid]:
+            store.append(media, UID, 0, b"abc")
+            store.append(media, UID, 3, b"defg")
+        captures.MongoCaptureStore(db)  # another process starts: the index is there already
+        read = db["maintenance_capture_files"].find(store._of(mid, UID), {"data": 0}).explain()["executionStats"]
+        assert (read["nReturned"], read["totalDocsExamined"]) == (2, 2)
+        assert store.size(mid, UID) == 7 and store.read(mid, UID) == b"abcdefg"
+        store.delete(mid, UID)
+        assert db["maintenance_capture_files"].count_documents({}) == 40
+    finally:
+        mongo_support.drop(name)
 
 
 def test_sniffing():
