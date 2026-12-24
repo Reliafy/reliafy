@@ -242,7 +242,7 @@ function TasksTab({ page, adding, onEdit }) {
                 <td className="plan-name"><Link className="lib-name" to={tasksAt(t.subject)}>{t.name}</Link>
                   <div className="text-muted sm">{[t.subject.id === page.subject.id ? null : t.subject.name, t.trade && `needs: ${t.trade}`].filter(Boolean).join(" · ")}</div></td>
                 <td className="plan-why"><Why task={t} /></td>
-                <td>{t.every}</td>
+                <td className="maint-words">{t.every}</td>
                 <td>{t.package ? <Link className="link quiet" to={packagePath(t.package.id)}>{t.package.name}</Link> : <span className="text-muted">None</span>}</td>
                 <td className="maint-nowrap">{t.next_due ? <DueChip task={t} /> : <span className="text-muted" title={t.why_not || undefined}>{t.on_event ? "On event" : "No date"}</span>}</td>
                 <td className="num">{planHours(t.year?.hours)}</td>
@@ -268,7 +268,7 @@ function ItemTasks({ rows }) {
       <div className="maint-scroll"><table className="table">
         <thead><tr><th>Task</th><th>Item</th><th>How often</th></tr></thead>
         <tbody>{rows.map((t) => (
-          <tr key={t.id}><td>{t.name}</td><td><Link className="link quiet" to={subjectPath(t.item)}>{t.item.name}</Link></td><td>{t.every}</td></tr>
+          <tr key={t.id}><td>{t.name}</td><td><Link className="link quiet" to={subjectPath(t.item)}>{t.item.name}</Link></td><td className="maint-words">{t.every}</td></tr>
         ))}</tbody>
       </table></div>
     </Panel.Section>
@@ -294,9 +294,9 @@ function PackagesTab({ page, adding, onEdit, workOrders }) {
                 <td className="plan-name"><Link className="lib-name" to={packagePath(p.id)}>{p.name}</Link>
                   {p.status !== "active" && <> <Chip>{p.status === "paused" ? "Paused" : p.status}</Chip></>}{p.shutdown && <> <Chip>Shutdown</Chip></>}
                   {(p.parent || p.trade) && <div className="text-muted sm">{[p.parent && `a layer on ${p.parent.name}`, p.trade && `needs: ${p.trade}`].filter(Boolean).join(" · ")}</div>}</td>
-                <td><SubjectCell subject={p.subject} link={false} /></td>
-                <td>{p.every}</td>
-                <td>{p.window || <span className="text-muted">{p.parent ? "—" : "None set"}</span>}</td>
+                <td className="maint-words"><SubjectCell subject={p.subject} link={false} /></td>
+                <td className="maint-words">{p.every}</td>
+                <td className="maint-words">{p.window || <span className="text-muted">{p.parent ? "—" : "None set"}</span>}</td>
                 <td className="num">{p.tasks}</td>
                 <td className="maint-nowrap">{workOrders && p.open_work_order
                   ? <Link className="link quiet" to={workOrderPath(p.open_work_order.id)}>#{p.open_work_order.number} open</Link> : fmtDate(p.next_visit) || "—"}</td>
@@ -358,7 +358,7 @@ function GapTasks({ title, empty, rows, adding, onEdit }) {
           <thead><tr><th>Task</th><th>On</th><th>How often</th><th>Where it comes from</th><th><span className="sr-only">Actions</span></th></tr></thead>
           <tbody>{rows.map((t) => (
             <tr key={t.id}>
-              <td className="plan-name"><Link className="lib-name" to={tasksAt(t.subject)}>{t.name}</Link></td><td><SubjectCell subject={t.subject} link={false} /></td><td>{t.every}</td>
+              <td className="plan-name"><Link className="lib-name" to={tasksAt(t.subject)}>{t.name}</Link></td><td><SubjectCell subject={t.subject} link={false} /></td><td className="maint-words">{t.every}</td>
               <td>{[TASK_SOURCES[t.source], t.reference].filter(Boolean).join(", ")}</td>
               <RowActions name={t.name} to={tasksAt(t.subject)} actions={rowMenu(t, adding, onEdit)} />
             </tr>

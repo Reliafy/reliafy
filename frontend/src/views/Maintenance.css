@@ -354,6 +354,8 @@
   .maint-filters label select, .maint-filters label .sel-trigger { flex: 1 1 auto; width: 0; }
 }
 .maint-nowrap { white-space: nowrap; }
+/* A cell of a few words in a table that scrolls sideways: a few lines on a phone, not a word on each. */
+.maint-words { min-width: 7.5rem; }
 .maint-dl {
   display: grid;
   grid-template-columns: max-content 1fr;

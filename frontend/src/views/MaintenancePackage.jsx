@@ -345,7 +345,7 @@ function Tasks({ pkg, workOrders = true }) {
                   {t.left_off && <div className="text-muted sm pkg-left-off">{leftOffText(t)}</div>}
                   {t.suppresses?.length > 0 && <div className="text-muted sm">covers {t.suppresses.map((s) => s.name).join(", ")}</div>}
                 </td>
-                <td><SubjectCell subject={t.subject} /></td>
+                <td className="maint-words"><SubjectCell subject={t.subject} /></td>
                 <td className="maint-nowrap">{visitRuleText(t)}</td>
                 <td className="text-muted sm maint-nowrap">{everyText(t)}</td>
                 <td className="maint-nowrap"><DueChip task={t} /></td>
