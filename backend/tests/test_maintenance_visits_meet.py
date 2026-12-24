@@ -544,6 +544,21 @@ def test_a_plans_year_with_and_without_the_links(m):
     assert said == {"Monthly inspection": (12, 11), "Quarterly service": (4, 3)}
 
 
+def test_a_draft_of_a_link_shows_the_year_before_and_after(m):
+    d = _drive(m)
+    _costed(m, d)
+    m.set_package_overlap(d["annual"], covers=[])
+    plan = m.create_plan(d["drive"])
+    draft = m.open_draft("The overhaul covers the service", [
+        {"do": "packages.set_overlap", "args": {"package_id": d["annual"], "covers": [d["quarterly"], d["monthly"]]}}], plan["id"])
+    year = m.preview_draft(draft["id"])["year"]
+    assert [(year[k]["jobs"], year[k]["cost"], year[k]["labour_hours"]) for k in ("before", "after")] == [(17, 22460, 96), (15, 20930, 89)]
+    assert _covered(m, d["quarterly"], "2027-12-31") == []  # only a draft
+    m.issue_draft(draft["id"])
+    assert _covered(m, d["quarterly"], "2027-12-31") == [("2027-11-15", "2027-11-02", "Annual overhaul")]
+    _same_after_rebuild(m)
+
+
 @pytest.mark.parametrize("linked, hours", [(True, 60), (False, 64)])
 def test_a_covered_shutdown_isnt_planned_out_of_use(m, linked, hours):
     d = _drive(m, timing="fixed")
@@ -685,3 +700,53 @@ def test_performance_counts_a_covered_visit_as_neither_missed_nor_late(m):
     found = Visits(Facts(m, "2027-10-01", "2027-11-30")).rows
     said = {(m.s.node(m.org, r["target"])["name"], r["due"]): r["outcome"] for r in found}
     assert said == {("Annual overhaul", "2027-11-02"): "late", ("Monthly inspection", "2027-10-04"): "on_time"}
+
+
+# -- with a team's approval rules, and with many assets --------------------------------------------------
+
+def test_the_link_waits_for_approval_and_the_work_it_leads_to_doesnt(monkeypatch):
+    from backend.tests.approvals_support import Crew, sent
+
+    crew = Crew(monkeypatch, ("Alex", "Bea", "Cam", "Dana"))
+    m = crew.acting("alex")
+    d = _drive(m, quarterly_from="2027-11-15", timing="fixed")
+    m.set_package_overlap(d["annual"], covers=[])
+    crew.rule(["plan_change", "defer_visit", "skip_visit"], [(["bea", "cam"], "any")])
+    draft = crew.on("alex").open_draft("The overhaul covers the service", [
+        {"do": "packages.set_overlap", "args": {"package_id": d["annual"], "covers": [d["quarterly"], d["monthly"]]}}])["id"]
+    request = sent(lambda: crew.on("alex").issue_draft(draft))
+    assert _covered(crew.acting("alex"), d["quarterly"], "2027-12-31") == []  # nobody has agreed to it yet
+    assert crew.on("bea").answer_approval(request["id"], "approve")["done"] is True
+    assert _covered(crew.acting("alex"), d["quarterly"], "2027-12-31") == [("2027-11-15", "2027-11-02", "Annual overhaul")]
+
+    # Raising, covering and closing follow the plan that was agreed to: nobody is asked again.
+    crew.day = "2027-10-25"
+    out = crew.on("alex").generate(30)
+    assert "Quarterly service" in [r["package"]["name"] for r in out["packages_covered"]]
+    overhaul = next(w for w in crew.on("alex").work_orders() if w["title"] == "Annual overhaul")
+    crew.day = "2027-11-02"
+    _close(crew.on("alex"), overhaul["id"], crew.day)
+    m = crew.acting("alex")
+    assert [e["original_due"] for e in _events(m, "visit.covered") if e["package_id"] == d["quarterly"]] == ["2027-11-15"]
+    assert m.package(d["quarterly"])["next_visit"] == "2028-02-15"
+    crew.same_after_rebuild()
+
+
+def test_each_assets_visits_are_worked_out_once(m, monkeypatch):
+    """Twice the assets is twice the work, and one read works each package's visits out once."""
+    from backend.maintenance import kept_year, visits_meet
+
+    begun = []
+    plain = visits_meet._Turn.__init__
+    monkeypatch.setattr(visits_meet._Turn, "__init__", lambda self, *a: (begun.append(a[1]["id"]), plain(self, *a))[1])
+    counts = []
+    for more in (4, 4):
+        for _ in range(more):
+            _drive(m)
+        for read in (lambda: m.packages(), lambda: m.due_tasks(30), lambda: kept_year.year(m)):
+            m._memo.clear()
+            begun.clear()
+            read()
+            counts.append(len(begun))
+            assert len(begun) == len(set(begun))
+    assert counts[3:] == [24, 24, 12]  # three packages an asset; the year is kept for those that haven't changed
