@@ -47,6 +47,45 @@ def _job(m, today, p, opened, closed, title="Fix seal", type="corrective", **kw)
     return wo
 
 
+def test_a_store_in_another_process_is_asked_the_same_number_of_times_whatever_the_size(m, today):
+    """In a workspace of 20,000 jobs, a question for each would take minutes (bulk_view.py)."""
+    def some(n):
+        today.set("2026-09-01")
+        for _ in range(n):
+            p = m.create_position("Pump")["id"]
+            task = m.create_task(p, "Grease", 1, "months")["id"]
+            m.create_package("Monthly", position_id=p, every=1, unit="months", day=10, tasks=[task], tolerance=2)
+            _job(m, today, p, "2026-09-02", "2026-09-04")
+            job = _job(m, today, p, "2026-09-02", None)
+            m.add_stop(None, job, on="2026-09-02", hours=2)
+            m.log_labour(job, 2, who="Sam", rate=50)
+            m.close_work_order(job)
+        today.set("2026-11-15")
+
+    def asked():
+        m._memo.clear()
+        n = [0]
+        kept = {k: getattr(m.s, k) for k in ("node", "nodes", "out", "inn", "each", "pairs")}
+        for k, f in kept.items():
+            def counted(*a, _f=f, **kw):
+                n[0] += 1
+                return _f(*a, **kw)
+            setattr(m.s, k, counted)
+        try:
+            m.s.bulk_reads = True
+            m.performance()
+            for figure in ("visits", "cost", "people"):
+                m.performance_rows(figure, limit=1)
+        finally:
+            for k in (*kept, "bulk_reads"):
+                vars(m.s).pop(k, None)
+        return n[0]
+    some(2)
+    few = asked()
+    some(6)
+    assert asked() == few
+
+
 # ---- planned and unplanned ----------------------------------------------------------------------
 
 def test_planned_is_the_plan_and_preventive_work_unplanned_is_corrective_and_what_an_event_raised(m, today):

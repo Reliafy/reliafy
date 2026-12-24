@@ -18,6 +18,12 @@ from backend.maintenance.export_all import SEP, Reader
 Group = tuple[str, str]
 
 
+def in_bulk(m):
+    """A performance read's own bulk read (``Maintenance._read_in_bulk``): with where each package was made, so a
+    store in another process is asked the same number of times however many jobs there are."""
+    return m._read_in_bulk(types=(*m.BULK_TYPES, "PLANNED_FOR", "PLANNED_AT"))
+
+
 class Facts:
     """The records behind the figures, for a period (``start`` to ``end``, days) and a scope: a position (it and
     everything inside it), a location (every position there, and work on the place itself), or None for all."""

@@ -17,7 +17,7 @@ from backend.maintenance.core.dates_costs import add_interval, date_text
 from backend.maintenance.core.errors import Invalid
 from backend.maintenance.core.helpers import _day
 from backend.maintenance.core.terms import OPEN_STATUSES
-from backend.maintenance.performance.facts import Facts
+from backend.maintenance.performance.facts import Facts, in_bulk
 from backend.maintenance.performance.figures import (
     ENOUGH, PARTS, TITLES, WHOLE, Figures, _tidy, add_up, by_asset, month_label, plural,
 )
@@ -61,7 +61,7 @@ def listed(m, figure, start=None, end=None, position_id=None, location_id=None, 
     if person and figure not in BY_PERSON:
         raise Invalid(f"person narrows {', '.join(BY_PERSON)}.")
     scope = _scope(m, position_id, location_id)
-    with m._read_in_bulk():
+    with in_bulk(m):
         f = Facts(m, first, last, scope)
         found = [r for r in Rows(f).of(figure) if (not kinds or any(k in r["adds"] for k in kinds)) and (not month or r["month"] == month)
                  and (not asset_id or r["group"][1] == asset_id) and (not key or _same(r.get("key"), key))
@@ -105,7 +105,7 @@ def _stop_going(m) -> bool:
 # -- the read --
 
 def _summary(m, first: str, last: str, scope: dict | None) -> dict:
-    with m._read_in_bulk():
+    with in_bulk(m):
         f = Facts(m, first, last, scope)
         rows, months = Rows(f), months_of(first, last)
         by_key = Figures(f, rows, months)

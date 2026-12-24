@@ -9,7 +9,7 @@ from typing import IO, Any
 
 from backend.maintenance.order_list import SPILL
 from backend.maintenance.performance import report
-from backend.maintenance.performance.facts import Facts
+from backend.maintenance.performance.facts import Facts, in_bulk
 from backend.maintenance.performance.figures import PARTS, TITLES
 from backend.maintenance.performance.rows import Rows
 from backend.services.table_files import XLSX, XlsxWriter
@@ -32,7 +32,7 @@ def write(m, start=None, end=None, position_id=None, location_id=None) -> tuple[
     read = report.summary(m, start, end, position_id, location_id)
     first, last, scope = read["start"], read["end"], report._scope(m, position_id, location_id)
     out = tempfile.SpooledTemporaryFile(max_size=SPILL)
-    with m._read_in_bulk(), XlsxWriter(out) as book:
+    with in_bulk(m), XlsxWriter(out) as book:
         f = Facts(m, first, last, scope)
         rows = Rows(f)
         book.sheet("Summary", ["Figure", "Part", "Amount", "Unit", "In words"], _figures(read), [30, 42, 14, 10, 110])
