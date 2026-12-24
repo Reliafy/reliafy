@@ -1,13 +1,16 @@
 """Maintenance routes: jobs on paper, copied and linked to each other, and the Orders page's saved views
-(backend/maintenance/job_sheets.py, job_copy.py, job_links.py, order_views.py)."""
+(backend/maintenance/job_sheets.py, job_copy.py, job_links.py, order_views.py); and what failed, said once a job is closed
+(failure_said.py)."""
 
 from __future__ import annotations
 
 from fastapi import Body, Depends
 from fastapi.responses import JSONResponse
 
+from backend.maintenance.ops.failure_reports import report_by
 from backend.maintenance.service import Maintenance
 from backend.routers.maintenance._base import WORK_ORDERS, _run, maintenance, maintenance_write, router
+from backend.services.access import AccessCtx, get_access
 
 
 @router.get("/work-orders/sheets", dependencies=WORK_ORDERS)
@@ -65,3 +68,13 @@ def unlink_work_orders(work_order_id: str, other_id: str, how: str, m: Maintenan
     """Take the link that is ``how`` off, as the job's related list says it. MCP and CLI: maintenance
     work_orders.unlink."""
     return _run(m.unlink_jobs, work_order_id, other_id, how)
+
+
+@router.post("/work-orders/{work_order_id}/what-failed", dependencies=WORK_ORDERS)
+def say_what_failed(work_order_id: str, body: dict = Body(...), m: Maintenance = Depends(maintenance_write),
+                    ctx: AccessCtx = Depends(get_access)) -> JSONResponse:
+    """{action_id?, failure_mode_id? | failure_mode_text?, position_id?, reason?}: name what failed on a closed job, or
+    put it right ("" for not known). MCP and CLI: maintenance work_orders.what_failed."""
+    m.signed_in_as = report_by(None, ctx.user)  # never a name from the request
+    return _run(m.say_what_failed, work_order_id,
+                **{k: body.get(k) for k in ("action_id", "failure_mode_id", "failure_mode_text", "position_id", "reason")})

@@ -13,7 +13,7 @@ from backend.maintenance import (
     stops as _stops, action_causes as _action_causes, workspace_settings as _workspace_settings,
     job_lines as _job_lines, report_plan as _report_plan,
     assigned as _assigned, part_orders as _part_orders, stock_places as _stock_places,
-    package_limits as _package_limits, plan_drafts as _plan_drafts, plan_jobs as _plan_jobs, plans as _plans,
+    failure_said as _failure_said, package_limits as _package_limits, plan_drafts as _plan_drafts, plan_jobs as _plan_jobs, plans as _plans,
     work_calendar as _work_calendar, job_copy as _job_copy, job_links as _job_links, order_views as _order_views,
 )
 from backend.maintenance.approvals import PROJECTORS as _APPROVAL_PROJECTORS
@@ -370,6 +370,8 @@ PROJECTORS.update(_checklist_answers.PROJECTORS)
 PROJECTORS.update(_stops.PROJECTORS)
 # Why something failed, said at the close of the job that fixed it (Dec 2026, action_causes.py).
 PROJECTORS.update(_action_causes.PROJECTORS)
+# What failed, said or put right on a job that's closed (Dec 2026, failure_said.py).
+PROJECTORS.update(_failure_said.PROJECTORS)
 # Whether the workspace uses work orders (Dec 2026, workspace_settings.py).
 PROJECTORS.update(_workspace_settings.PROJECTORS)
 # Restarts: links between tasks, restarts by a job or by hand, "This also did" (Dec 2026, restart_links.py).

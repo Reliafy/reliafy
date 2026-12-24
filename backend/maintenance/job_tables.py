@@ -1,5 +1,5 @@
 """The maintenance tool's actions on jobs beyond their own work (job_copy.py, job_links.py, job_sheets.py,
-order_views.py): what each takes, and its text. Kept beside the other areas' tables (mcp_tables.py), which reads
+order_views.py, failure_said.py): what each takes, and its text. Kept beside the other areas' tables (mcp_tables.py), which reads
 them from here."""
 
 from __future__ import annotations
@@ -15,6 +15,12 @@ WORK_ORDERS: dict[str, tuple[str, str, str]] = {
         repair_from (this one repairs what the other found; one a job)."""),
     "unlink": ("work_order_id other_id how", "", """Take a link off, how as related says it (waited_for_by and repair are the
         same links from the other job). One raised from a finding stays."""),
+    "what_failed": ("work_order_id", "action_id failure_mode_id failure_mode_text position_id reason", """Say what failed on a
+        closed job, or put it right: it counts as if it had been said at the close (failure ranking, Performance, life
+        data), and the job keeps what it said before. failure_mode_id or failure_mode_text ("" when it isn't known after
+        all); get.work_order what_failed.can lists what it can be said of: action_id when there's more than one,
+        position_id when its position_id is null. reason, a replacement's: failure or planned. Ask which it was; never
+        guess from the notes. what_failed.out_of_date then names the models to refit: tell the user, nothing is refitted."""),
 }
 ORDER_VIEWS: dict[str, tuple[str, str, str]] = {
     "save": ("", "name tab filters everyone view_id", """Keep a tab of the Orders page and its filters by name, for me or

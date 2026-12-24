@@ -251,6 +251,7 @@ closed DELETE /api/maintenance/work-orders/views/{view_id}
 closed POST /api/maintenance/work-orders/{work_order_id}/copy
 closed POST /api/maintenance/work-orders/{work_order_id}/links
 closed DELETE /api/maintenance/work-orders/{work_order_id}/links/{other_id}
+closed POST /api/maintenance/work-orders/{work_order_id}/what-failed
 closed GET /api/maintenance/parts
 closed POST /api/maintenance/parts
 closed GET /api/maintenance/parts/levels

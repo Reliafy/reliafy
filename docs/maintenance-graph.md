@@ -1753,14 +1753,15 @@ what an hour of somebody's costs (`backend/maintenance/assigned.py`,
 
 ## Jobs copied and linked, and saved views
 
-A job that has to do with another, and the Orders page's filters kept by name (`backend/maintenance/job_links.py`,
-`job_copy.py`, `order_views.py`, Dec 2026). What a printed job shows is a read only (`job_sheets.py`).
+A job that has to do with another, what failed on one that has closed, and the Orders page's filters kept by name
+(`backend/maintenance/job_links.py`, `job_copy.py`, `failure_said.py`, `order_views.py`, Dec 2026). What a printed job shows is a read only (`job_sheets.py`).
 
 | Event | Payload | Projects |
 |---|---|---|
 | `work_order.linked` | id, how, other, on | `links` [`{how, other, on}`] on the job; `how` `repair_from`: `WorkOrder FOLLOWS_UP WorkOrder`, as a finding's repair job has |
 | `work_order.unlinked` | id, how, other, on | takes it off |
 | `work_order.copied` | id, from, instructions, checklist, needs, planned_parts, parts_store, on | what the copy says, and `copied_from` |
+| `action.failure_said` | id, work_order_id, position_id, failure_mode_id, text, was {failure_mode_id, text, reason}, on, by, by_name; for a replacement fitment_id, reason; for a job closed with nothing recorded made {kind, on, on_fitment} | `Action FOUND FailureMode` moves to the one named (none: null); the fitment's `end_reason` and `failure_mode_id`; `made`: the action itself; and `failure_changes` on the job, one entry each time |
 | `order_view.saved` | id, name, tab, filters, owner, on | an `OrderView` node: the whole view as it is now |
 | `order_view.removed` | id, on | `removed` on it |
 

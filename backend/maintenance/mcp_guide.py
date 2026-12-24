@@ -672,6 +672,11 @@ are in the tool's action list.
 repair_from; unlink takes it off) puts each on the other, in get.work_order's related. waits_for on an open job is what \
 it waits for that isn't done: say so before starting it, it isn't stopped. work_orders.copy opens a new one like a job, \
 open or done, for none of its tasks: the plan's visits come from generate, never from a copy.
+- What failed, on a job already closed: maintenance work_orders.what_failed (work_order_id, failure_mode_id or \
+failure_mode_text; action_id and position_id when get.work_order's what_failed.can has more than one). It counts as if \
+it had been said at the close, and the job keeps what it said before. list.performance figure availability, part \
+unnamed is the repairs that named none. Ask the user which it was; never read it into the notes. Tell them what \
+what_failed.out_of_date then lists: no model is refitted for them.
 - On paper: maintenance job_data.sheets (work_order_ids, or start and end) is what printed jobs show, up to 50 in the \
 order they'd be done; the app prints one at /maintenance/work-orders/<id>/print, several at \
 /maintenance/work-orders/print?ids=<id>,<id>. The Orders page's saved views: job_data.views, order_views.save (name, \

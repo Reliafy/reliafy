@@ -1279,6 +1279,7 @@ refused where work orders are off.
 | `POST /work-orders/{id}/copy` | `work_orders.copy` | A new job like this one, whatever became of it: its asset, words, steps (none answered), permits and tools, parts, priority and people. `title` and `notes` left out: as they are there; `due` and `planned_for` left out: none. It's for none of the job's tasks, so closing it renews nothing and it isn't a plan's visit. Returns it; its `related` says what it's a copy of |
 | `POST /work-orders/{id}/links` | `work_orders.link` | `other_id`, `how`: `waits_for`, `same_cause` or `repair_from` (this one repairs what the other found; one a job, and the link a finding's repair job has already). 20 a job at most; two jobs can't wait for each other |
 | `DELETE /work-orders/{id}/links/{other_id}?how=` | `work_orders.unlink` | Takes it off, from either job. One raised from a finding stays |
+| `POST /work-orders/{id}/what-failed` | `work_orders.what_failed` | Say what failed on a closed job, or put it right. `failure_mode_id`, or `failure_mode_text` in words (`""`: not known after all). `action_id`: which thing done, when there's more than one it could be. `position_id`: which asset, when the record doesn't say. `reason`, for a replacement: `failure` or `planned`; naming what failed says failure. It counts as if it had been said at the close. Returns the job |
 | `GET /work-orders/views` | `job_data.views` | The Orders page's saved `views`, yours and everyone's: `id`, `name`, `tab`, `filters`, `everyone` |
 | `POST /work-orders/views`, `PATCH`, `DELETE /work-orders/views/{id}` | `order_views.save`, `order_views.remove` | `name`, `tab` (`open`, `due` or `closed`), `filters` (`open`: `location`, `kind`, `q`, `person`, `priority`; `due`: `location`, `q`, `days`, `weeks`; `closed`: `q`, `person`, `priority`), `everyone` (left out: yours). `person: "me"` is whoever opens it |
 
@@ -1286,6 +1287,13 @@ A work order's `related` lists the jobs linked with it: [{`how`, `id`, `number`,
 `planned_for`, `closed`, `subject`, `by_hand`}], where `how` is `waits_for`, `waited_for_by`, `repair_from`, `repair`,
 `same_cause` or `copy_of`. An open job that waits for others has `waits_for`, those not done yet, on its row in every
 list too, and in the answer to `work_orders.status`: starting it anyway is allowed, so say so before you do.
+
+A closed job's `what_failed` has `can` [{`action_id`, `places` [{`id`, `name`}], `position_id`, `reason`}]: what
+`what-failed` can be said of (`action_id` null: the job itself, closed with nothing recorded; `position_id` null: say
+which of `places`). Once something was said it has `changes` too [{`action_id`, `on`, `by`, `text`, `reason`, `was`
+{`text`, `reason`}, `made`}], and `out_of_date` [{`name`, `model_id`, `model_type`, `text`, `position`, `class`,
+`decisions` [{`text`, `position`}]}]: the life models fitted to the old answer, and the decisions resting on each.
+Neither is changed for you.
 
 **The calendar** puts the open jobs and the visits to come on their days, and adds up the hours each week
 needs. Its dates are the plan's own (12 months ahead). To move something, plan the job (`PATCH
@@ -1832,6 +1840,7 @@ never its address or secret); nothing over the API can change them.
 | `work_order.opened` | A work order is opened: by hand, from a task coming due, by a work package or by an alarm. |
 | `work_order.closed` | It's closed, with what was done. |
 | `work_order.cancelled` | It's cancelled. |
+| `work_order.failure_said` | Somebody said what failed on one that had closed, or changed it. |
 | `asset.stopped` | A stop is recorded on an asset, on a job, a failure report or the asset itself. |
 | `asset.running` | It ran again: the end of a stop that was still going, or of one recorded after the fact (sent with its `asset.stopped`). |
 | `work_order.assigned` | It's given to somebody, or taken off everybody. Several changed at once are one each. |
@@ -1875,6 +1884,8 @@ Every body has the same outside, and the record in `data`:
 - `work_order.opened` from a work package also has `lines` (its tasks, the first 100) and `lines_total`.
 - `work_order.closed` has `closed`, `close_notes` and `actions` (each with `kind`, `finding`, `failure_mode`
   and `notes`, and `cause` where one was given), and `answers` where its checklist asked for some (`text`, `value`, `unit`, `ok`, `note`); `work_order.cancelled` has `closed` and `cancel_reason`.
+- `work_order.failure_said` has the job as `work_order.closed` does (its `actions` as they are now), and `changed`:
+  `action_id`, `failure_mode`, `reason` (a replacement's), `was` (both, as they were), `asset`, `on` and `by`.
 - `assigned_to` has the lead first; `id` is null for a typed name, and for a group, which
   has `group_id`. `priority` is `urgent`, `high`, `normal`,
   `low` or null.

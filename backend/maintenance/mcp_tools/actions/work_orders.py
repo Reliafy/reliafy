@@ -9,6 +9,8 @@ from pydantic import Field
 from backend.maintenance.mcp_helpers import _d
 from backend.maintenance.mcp_tables import WORK_ORDERS
 from backend.maintenance.mcp_tools.shared import AppendNote, DateText, m_for, run, work_orders_gate
+from backend.maintenance.ops.failure_reports import report_by
+from backend.mcp.auth import _caller
 from backend.mcp_actions import choice as _choice
 
 
@@ -79,6 +81,10 @@ def maintenance_work_orders(
             "close / close_preview: {also_did?: [ids of planned tasks this job did as well: recorded as done], "
             "choices?: {task_id: 'wait' | 'visit' | 'own_job'} for a packaged task no visit fits in time, "
             "cancel?: [{work_order_id, task_id?}] from close_preview's open_jobs}."))] = None,
+        action_id: Annotated[str | None, Field(description="what_failed: which of the job's actions.")] = None,
+        failure_mode_id: Annotated[str | None, Field(description="what_failed: one of the asset's failure modes.")] = None,
+        failure_mode_text: Annotated[str | None, Field(description=(
+            "what_failed: in words, when none of the asset's fits (it's added); '' when it isn't known after all."))] = None,
         legal_ok: Annotated[bool | None, Field(description=(
             "open, a task's visit deferred (due later than it): a law, regulation or standard requires the task, and "
             "the person responsible says it may be. Ask; never assume."))] = None) -> dict[str, Any]:
@@ -125,6 +131,9 @@ def maintenance_work_orders(
         return run(m.link_jobs, work_order_id, other_id, how)
     if action == "unlink":
         return run(m.unlink_jobs, work_order_id, other_id, how)
+    if action == "what_failed":
+        m.signed_in_as = report_by(None, _caller(ctx))
+        return run(m.say_what_failed, work_order_id, action_id, failure_mode_id, failure_mode_text, position_id, reason)
     if action == "mark":
         return run(m.mark_line, work_order_id, task_id, state, reason, finding)
     return run(m.check_item, work_order_id, index, _d(done, True), value, note, on)
