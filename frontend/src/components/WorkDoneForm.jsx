@@ -97,7 +97,7 @@ export default function WorkDoneForm({
     try {
       onDone(await onSubmit({
         ...closePayload({ actions: actionBodies(actions), on, notes, readings, lines, restarts: closeRestarts(restarts) }),
-        ...(instead.length ? { count_from_done: instead } : {}),
+        ...(instead.length + restarts.from_done.length ? { count_from_done: [...instead, ...restarts.from_done] } : {}),
       }));
     } catch (e) {
       setError(e.message);

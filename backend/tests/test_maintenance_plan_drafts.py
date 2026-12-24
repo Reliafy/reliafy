@@ -224,7 +224,7 @@ def test_a_change_that_no_longer_works_shows_in_the_preview_and_stops_the_issue(
     _same_after_rebuild(m)
 
 
-def test_sent_for_approval_it_waits_and_is_issued_with_that_approval(m):
+def test_sent_for_approval_it_waits_and_is_issued_only_with_an_approval(m):
     p = _pump(m)
     d = m.open_draft("Longer", [_longer(p)])
     d = m.mark_draft_sent(d["id"], "req-1")
@@ -238,9 +238,9 @@ def test_sent_for_approval_it_waits_and_is_issued_with_that_approval(m):
     with pytest.raises(Invalid, match="Only a draft waiting"):
         m.return_draft(d["id"])
     m.mark_draft_sent(d["id"], "req-3")
-    out = m.issue_draft(d["id"], approval_id="req-3")
-    assert out["status"] == "issued" and out["approval_id"] == "req-3"
-    assert [h["what"] for h in out["history"]] == ["opened", "sent", "returned", "sent", "issued"]
+    with pytest.raises(Invalid, match="waiting for approval"):  # nobody has said yes to a request of that id
+        m.issue_draft(d["id"], approval_id="req-3")
+    assert [h["what"] for h in m.draft(d["id"])["history"]] == ["opened", "sent", "returned", "sent"]
     _same_after_rebuild(m)
 
 

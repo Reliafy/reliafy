@@ -2,6 +2,7 @@ import { createContext, useCallback, useContext, useEffect, useId, useMemo, useR
 import { createPortal } from "react-dom";
 import { portalHost } from "../fullScreen.js";
 import { buttonClass } from "./ui/Button.jsx";
+import { asOneSave } from "../approvalAsk.js";
 import { confirmDetails, normaliseConfirm, normalisePrompt, saveErrorText } from "../confirm.js";
 import { SHORT_TEXT, charCount } from "../maintenanceText.js";
 import { useBackdropClose } from "./backdropClose.js";
@@ -138,6 +139,8 @@ function ConfirmDialog({ request: asked, onAnswer }) {
     // Capture on window so an Escape here doesn't also close a dialog
     // underneath (Modal listens on document).
     const onKey = (e) => {
+      // A dialog opened over this one (what it does needs approval) has the keyboard.
+      if (document.activeElement?.closest?.(".overlay") && !box.current?.contains(document.activeElement)) return;
       if (e.key === "Escape") {
         e.preventDefault();
         e.stopPropagation();
@@ -178,9 +181,14 @@ function ConfirmDialog({ request: asked, onAnswer }) {
     setBusy(true);
     setFailed(null);
     try {
-      const out = await request.run(asking ? answer : undefined);
+      const out = await asOneSave(() => request.run(asking ? answer : undefined));
       onAnswer(out);
     } catch (err) {
+      // It went for approval, and the dialog over this one says so: nothing was done.
+      if (err?.sentForApproval) {
+        onAnswer(asking ? null : false);
+        return;
+      }
       answered.current = false;
       setBusy(false);
       setFailed(saveErrorText(err, { what: request.failedWhat, offline: navigator.onLine === false }));

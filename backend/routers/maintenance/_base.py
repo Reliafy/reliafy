@@ -23,14 +23,17 @@ from backend.maintenance.service import (
 from backend.maintenance.access import access_of
 from backend.maintenance.core.errors import Changed, ReadOnly, work_orders_off
 from backend.maintenance.core.free_caps import FreeCapReached
+from backend.maintenance.approvals.gate import Held
+from backend.routers.maintenance._gate import WriteRoute, held_response
 from backend.services import access as access_service
 from backend.services.access import AccessCtx, get_access
 from backend.errors import client_message
 
 
-router = APIRouter(prefix="/api/maintenance")
+# Every route here that changes something goes through the approvals gate (_gate.py).
+router = APIRouter(prefix="/api/maintenance", route_class=WriteRoute)
 # The phone upload page and its posts: the link's token is the credential.
-public_router = APIRouter()
+public_router = APIRouter(route_class=WriteRoute)
 
 
 async def _read_document_body(request: Request) -> bytes:
@@ -139,6 +142,8 @@ def _run(fn, *args, **kwargs) -> JSONResponse:
     except FreeCapReached as err:
         # As every Free storage limit: 402, so the app offers Pro.
         return JSONResponse(status_code=402, content={"detail": client_message(err), "code": "cap", "upgrade": True})
+    except Held as err:
+        return held_response(err)
     except ReadOnly as err:
         return JSONResponse(status_code=402, content={"detail": client_message(err), "code": err.code, "upgrade": True})
     except NeedsChoice as err:

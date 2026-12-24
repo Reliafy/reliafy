@@ -112,12 +112,26 @@ export const withFixes = (change, rows, picked, said = {}) => [...[].concat(chan
 export const canComeOff = (job) => !!(job.can_take_off || job.taken_off);
 export const takesOff = (job, said = {}) => canComeOff(job) && (said[job.id] ?? !job.needed);
 
-// What's sent once the change is saved: [{task_id, package?, take_off?}], a task with nothing to put right left out.
-export function settleBodies(rows, picked, said) {
+// Off a visit the plan still has the task on, that visit is skipped for it: which day, and whether a law
+// requires the task, so it's asked about as any skip is.
+export const skippedVisit = (job, said = {}) => (takesOff(job, said) && job.skips ? `Its visit on ${dayText(job.skips)} is then skipped.` : "");
+export const lawAsked = (row, said = {}) => (row.jobs || []).some((j) => j.by_law && skippedVisit(j, said));
+
+// Why the change can't be saved yet, or null. `checked`: {task id: true} once the person says it may be skipped.
+export function changeMissing(rows, said, checked) {
+  const open = rows.filter((r) => lawAsked(r, said) && !checked[r.task.id]);
+  if (!open.length) return null;
+  return rows.length === 1 ? "Tick that it may be skipped first." : `Tick that “${open[0].task.name}” may be skipped first.`;
+}
+
+// What's sent once the change is saved: [{task_id, package?, take_off?, legal_ok?}], a task with nothing to put right
+// left out. `checked` only when it's saved: the figures are read without it.
+export function settleBodies(rows, picked, said, checked = {}) {
   return rows.map((row) => {
     const fix = fixBody(row, picked[row.task.id]);
     const off = (row.jobs || []).filter((j) => takesOff(j, said)).map((j) => j.id);
-    return { task_id: row.task.id, ...(fix ? { package: fix } : {}), ...(off.length ? { take_off: off } : {}) };
+    return { task_id: row.task.id, ...(fix ? { package: fix } : {}), ...(off.length ? { take_off: off } : {}),
+      ...(lawAsked(row, said) && checked[row.task.id] ? { legal_ok: true } : {}) };
   }).filter((x) => x.package || x.take_off);
 }
 

@@ -106,6 +106,8 @@ from backend.maintenance import part_needs as _part_needs, part_orders as _part_
 from backend.maintenance import part_returns as _part_returns, stock_places as _stock_places
 from backend.maintenance import follow_ups as _follow_ups
 from backend.maintenance import workspace_settings as _workspace_settings
+from backend.maintenance.approvals import gate as _gate
+from backend.maintenance.approvals.ops import ApprovalOps
 from backend.maintenance import visit_lateness as _visit_lateness
 from backend.maintenance import visits_owed as _visits_owed
 from backend.maintenance import package_limits as _package_limits
@@ -281,7 +283,7 @@ class Maintenance(PositionOps, ItemOps, FailureModeOps, RcmOps, RcmTaskOps, Task
                   _stock_places.StockPlaceOps, _part_orders.PartOrderOps, _part_needs.PartNeedOps,
                   _workspace_settings.WorkspaceSettingsOps, ImportProfileOps, _decision_timing.DecisionTimingOps,
                   _job_lines.JobLineOps, _task_impact.TaskImpactOps, _report_plan.ReportPlanOps,
-                  PlanDraftOps, PlanOps):
+                  PlanDraftOps, PlanOps, ApprovalOps):
     """One organisation's maintenance graph, acted on by one person."""
 
     def __init__(self, store: GraphStore, org: str, actor: str | None = None, limited: bool = True,
@@ -303,6 +305,7 @@ class Maintenance(PositionOps, ItemOps, FailureModeOps, RcmOps, RcmTaskOps, Task
         # Where positions are and locations' paths, worked out once per read
         # (cleared by every change).
         self._memo: dict = {}
+        self._gate_state()  # where its changes stand with the team's approval rules (approvals/gate.py)
 
     def today(self) -> str:
         """Today's date in the workspace's time zone, as ISO text (the day the change
@@ -388,6 +391,7 @@ class Maintenance(PositionOps, ItemOps, FailureModeOps, RcmOps, RcmTaskOps, Task
         self._may_write()
         if not self._checked:
             self.check_limits()
+        _gate.check(self, type, payload)
         self._memo.clear()
         # An Apply to built items (design_apply.py) tags every event it writes with its apply_id.
         tag = getattr(self, "_event_tag", None)

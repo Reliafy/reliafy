@@ -198,6 +198,18 @@ def allowed(who, org: str | None = None) -> bool:
     return access_of(who, org).all
 
 
+def opens_in(db, team: dict):
+    """``ask(user)``: whether a member of this team may open its Maintenance (to read, at least), as
+    :func:`allowed` says of the team's workspace; what is the same for every member is looked up once."""
+    from backend.services import access as access_service
+    from backend.services import billing as billing_service
+
+    everyone = config.MAINTENANCE_ENABLED and config.MAINTENANCE_FOR_PRO and (
+        not access_service.team_frozen(db, team, billing_service)
+        or holds_records(access_service.team_principal(team["_id"])))
+    return lambda user: bool(everyone or (config.MAINTENANCE_ENABLED and _person(user)))
+
+
 def tree_allowed(user: dict | None) -> bool:
     """Whether the caller may use the asset tree and its failure reports: anyone
     signed in, with Maintenance on. Everyone :func:`allowed` is, too."""

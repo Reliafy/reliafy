@@ -294,7 +294,7 @@ def test_the_answer_the_app_loads_with(on):
 
 # ---- the walk: every route, every kind of person -------------------------------------------------
 
-#: Routes with no gate of the five below, and why.
+#: Routes with no gate of the six below, and why.
 OTHER_GATES = {
     f"{M}/access": "says what the caller may do",
     f"{M}/skipped": "operators only (test_maintenance_skip_log.py)",
@@ -317,24 +317,32 @@ READS = {
     f"{M}/positions/{{position_id}}/fit-preview",
     f"{M}/tasks/{{task_id}}/impact", f"{M}/plan/impact",  # what a change would touch, worked out on a copy
     f"{M}/export",  # has a file made of what they can read
+    f"{M}/approvals/try",  # who a made-up change would ask
     f"{M}/settings",  # the reader's own daily email; the workspace's own choices are checked inside
 }
 
 
 def _routes_by_gate(app):
     from backend.routers import maintenance_exports, webhooks
-    from backend.routers.maintenance import _base
+    from backend.routers.maintenance import _base, approvals
+
+    def gates_of(dependant):  # approvals ask theirs through a dependency of their own
+        for d in dependant.dependencies:
+            if d.call in gates:
+                yield gates[d.call]
+            else:
+                yield from gates_of(d)
 
     # Webhooks: whoever runs the workspace changes them, on Pro, and may always delete one.
     gates = {webhooks.reader: "read", webhooks.owner: "webhook_delete", webhooks.manager: "webhooks",
-             maintenance_exports.exporter: "tree",
+             maintenance_exports.exporter: "tree", approvals.answering: "answer",
              _base.maintenance: "read", _base.maintenance_write: "write", _base.tree_maintenance: "tree",
              _base.tree_maintenance_write: "tree_write", _base.maintenance_keep_reports: "keep_reports"}
     out = []
     for r in routes(app):
         if r.path in OTHER_GATES or r.path.startswith(PUBLIC + API):
             continue
-        found = {gates[d.call] for d in r.dependant.dependencies if d.call in gates}
+        found = set(gates_of(r.dependant))
         assert len(found) == 1, f"{r.path}: one of maintenance, maintenance_write, maintenance_keep_reports, " \
                                 f"tree_maintenance and tree_maintenance_write says who may use it " \
                                 f"(found {found or 'none'})"
@@ -348,7 +356,8 @@ def test_every_route_that_changes_something_asks_who_may_change_it(on):
         if method in ("GET", "HEAD"):
             assert gate in ("read", "tree") or path.endswith("/deliveries"), f"{path} reads"
         elif path not in READS:
-            assert gate in ("write", "tree_write", "keep_reports", "webhooks", "webhook_delete"), f"{method} {path} changes the workspace"
+            assert gate in ("write", "tree_write", "keep_reports", "webhooks", "webhook_delete", "answer"), \
+                f"{method} {path} changes the workspace"
 
 
 def test_only_keeping_and_deleting_a_field_report_ask_about_that(on):
@@ -357,27 +366,35 @@ def test_only_keeping_and_deleting_a_field_report_ask_about_that(on):
         ("POST", f"{M}/captures/{{capture_id}}/keep"), ("DELETE", f"{M}/captures/{{capture_id}}")}
 
 
+def test_only_answering_a_request_and_a_stand_in_are_open_to_someone_who_may_only_view(on):
+    """A rule may name anyone in the team (approvals/people.py): what they answer is theirs to write."""
+    assert {(method, path) for method, path, gate in _routes_by_gate(on["app"]) if gate == "answer"} == {
+        ("POST", f"{M}/approvals/{{request_id}}/answer"), ("POST", f"{M}/approvals/stand-ins"),
+        ("DELETE", f"{M}/approvals/stand-ins/{{stand_in_id}}")}
+
+
 # Who, where, and what each gate answers them: None (let in), or (status, code).
 CLOSED = (402, "pro_required")
 VIEW = (402, "member_pro_required")
 FROZEN = (402, "team_frozen")
 ENDS = (402, "maintenance_ended")
-GATES = ("read", "write", "keep_reports", "tree", "tree_write", "webhooks", "webhook_delete")
+GATES = ("read", "write", "keep_reports", "tree", "tree_write", "webhooks", "webhook_delete", "answer")
 OWNERS = dict.fromkeys(("webhooks", "webhook_delete"), (403, None))  # a member can't change a team's webhooks
 WALK_ON = [
     (None, None, dict.fromkeys(GATES, (401, None))),
-    (FREE, None, dict.fromkeys(("read", "write", "keep_reports", "webhooks", "webhook_delete"), CLOSED)),
+    (FREE, None, dict.fromkeys(("read", "write", "keep_reports", "webhooks", "webhook_delete", "answer"), CLOSED)),
     (ENDED, None, {"write": ENDS, "webhooks": CLOSED}),
     (PRO, None, {}),
     (OPERATOR, None, {}),
     (OWNER, "t-live", {}),
     (MEMBER_PRO, "t-live", OWNERS),
     (MEMBER_FREE, "t-live", {"write": VIEW, "keep_reports": VIEW, "tree_write": VIEW, **OWNERS}),
-    (MEMBER_PRO, "t-frozen", {"write": FROZEN, "keep_reports": FROZEN, "tree_write": FROZEN, **OWNERS}),
-    (LAPSED, "t-frozen", {"write": FROZEN, "keep_reports": FROZEN, "tree_write": FROZEN, "webhooks": FROZEN}),
+    (MEMBER_PRO, "t-frozen", {"write": FROZEN, "keep_reports": FROZEN, "tree_write": FROZEN, "answer": FROZEN, **OWNERS}),
+    (LAPSED, "t-frozen", {"write": FROZEN, "keep_reports": FROZEN, "tree_write": FROZEN, "answer": FROZEN,
+                          "webhooks": FROZEN}),
 ]
 NOT_THERE = (404, None)
-SHUT = dict.fromkeys(("read", "write", "keep_reports", "webhooks", "webhook_delete"), NOT_THERE)
+SHUT = dict.fromkeys(("read", "write", "keep_reports", "webhooks", "webhook_delete", "answer"), NOT_THERE)
 WALK_OFF = [
     (None, None, WALK_ON[0][2]),
     (FREE, None, SHUT),
@@ -387,6 +404,10 @@ WALK_OFF = [
     (OPERATOR, None, {}),
     (LISTED, None, {"webhooks": CLOSED}),
 ]
+
+
+#: Changes that are the team's owner's, besides the gate: 403 for its other members.
+THE_OWNERS = (f"{M}/approvals/groups", f"{M}/approvals/rules")
 
 
 def _walk(d, uid, team, expected):
@@ -401,7 +422,8 @@ def _walk(d, uid, team, expected):
         body = got.json() if got.headers.get("content-type", "").startswith("application/json") else {}
         code = body.get("code") if isinstance(body, dict) else None
         if want is None:
-            ok = got.status_code < 500 and got.status_code not in (401, 403) and code not in (
+            theirs = got.status_code == 403 and team and path.startswith(THE_OWNERS)
+            ok = got.status_code < 500 and (theirs or got.status_code not in (401, 403)) and code not in (
                 "pro_required", "maintenance_ended", "member_pro_required", "team_frozen")
         else:
             ok = (got.status_code, code) == want

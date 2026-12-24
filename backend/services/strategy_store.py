@@ -175,12 +175,23 @@ def compute(kind: str, inputs: dict, live=None, others=None) -> dict:
 
 def save_analysis(db, name: str, kind: str, inputs: dict, owner_id: str, live=None,
                   others=None) -> StrategyAnalysis:
+    doc = new_analysis(name, kind, inputs, owner_id, live, others)
+    insert_analysis(db, doc)
+    return doc
+
+
+def insert_analysis(db, doc: StrategyAnalysis) -> None:
+    db.strategy_analyses.insert_one(to_doc(doc))
+
+
+def new_analysis(name: str, kind: str, inputs: dict, owner_id: str, live=None, others=None) -> StrategyAnalysis:
+    """An analysis worked out and given its id, to be saved later (insert_analysis)."""
     if not (name or "").strip():
         raise StrategyError("The analysis needs a name.")
     if kind not in KINDS:
         raise StrategyError(f"kind must be one of: {', '.join(KINDS)}.")
     results = compute(kind, inputs or {}, live, others)
-    doc = StrategyAnalysis(
+    return StrategyAnalysis(
         id=uuid.uuid4().hex,
         name=name.strip(),
         owner_id=owner_id,
@@ -188,8 +199,6 @@ def save_analysis(db, name: str, kind: str, inputs: dict, owner_id: str, live=No
         inputs=inputs or {},
         results=results,
     )
-    db.strategy_analyses.insert_one(to_doc(doc))
-    return doc
 
 
 def list_analyses(db, owner_id: str | list[str], hidden=frozenset(), shared=frozenset()) -> list[StrategyAnalysis]:

@@ -7,6 +7,7 @@ from fastapi import Body, Depends
 from fastapi.responses import JSONResponse
 
 from backend.maintenance.service import Maintenance
+from backend.routers.maintenance import _gate
 from backend.routers.maintenance._base import maintenance_write, router, _run
 from backend.routers.maintenance.failure_reports import _who
 from backend.services.access import AccessCtx, get_access
@@ -28,9 +29,14 @@ def propose_plan_change(report_id: str, body: dict = Body(default={}), ctx: Acce
 def make_plan_change(report_id: str, action_id: str, body: dict | None = Body(None),
                      ctx: AccessCtx = Depends(get_access),
                      m: Maintenance = Depends(maintenance_write)) -> JSONResponse:
-    """Make the change an action proposes; the action then says when, by whom, and how its tasks stand. Returns
-    the report."""
-    return _run(m.make_plan_change, report_id, action_id, by=_who(ctx, body or {}))
+    """Make the change an action proposes; the action then says when, by whom, and how its tasks stand. {change?}:
+    only if it's still that one. Returns the report."""
+    body = body or {}
+    return _run(m.make_plan_change, report_id, action_id, by=_who(ctx, body), change=body.get("change"))
+
+
+_gate.KEPT_WITH["make_plan_change"] = lambda m, args: {
+    **args, "body": m.with_what_it_proposes(args["report_id"], args["action_id"], args.get("body") or {})}
 
 
 @router.delete("/failure-reports/{report_id}/plan-changes/{action_id}")

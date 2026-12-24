@@ -31,6 +31,7 @@ import {
 import { leftOffText } from "../packageLimits.js";
 import { ORDERS_PATH, PACKAGES_LABEL } from "../navigation.js";
 import { subjectPath } from "../maintenanceSubjects.js";
+import ApprovalLine from "../components/approvals/ApprovalLine.jsx";
 import { noDutyBasis, dutyHref } from "../explorerOperations.js";
 import { tabPlace } from "../explorerTabs.js";
 import { useWorkManagementOn } from "../ConfigProvider.jsx";
@@ -140,6 +141,7 @@ export default function MaintenancePackage() {
       />
       <ViewOnlyNote />
       <p className="maint-answer">{packageSentence(pkg, today)}</p>
+      <ApprovalLine about={pkg.id} at={pkg} />
       {said && <p className="text-muted" role="status">{said}</p>}
 
       <div className={"pkg-page" + (editing && !phone ? " is-editing" : "")}>

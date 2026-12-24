@@ -339,10 +339,11 @@ class PlanDateOps:
             if {**new, "on": plan["on"]} != plan:
                 self._emit("task.counts_from_set", {"id": task_id, "counts_from": "plan", "plan": new})
 
-    def count_as_packaged(self, root: dict, task_ids) -> None:
+    def count_as_packaged(self, root: dict, task_ids, skipped: dict[str, dict]) -> None:
         """Tasks that have just left a package (``root``: its top one) go on counting from what its visits did:
         on the plan's dates, from the one each was last done on; and from the package's restart, when that's
-        later than anything of the task's own."""
+        later than anything of the task's own. A visit it was on that was skipped (``skipped``: from
+        skipped_on_visits, before it left) stays skipped."""
         want, last, again = OF_TIMING.get(root["timing"], "plan"), self._package_state(root)["last"] or {}, in_force(root)
         for task_id in task_ids:
             task = self.s.node(self.org, task_id, "Task")
@@ -354,14 +355,20 @@ class PlanDateOps:
                 cause = {k: v for k, v in (mark.get("cause") or {"kind": "by_hand"}).items() if k != "work_order_id"}
                 self._emit_restart({"kind": "task", "id": task_id, "cause": cause}, again["from"], mark.get("reason", ""))
                 task = self._get(task_id, "Task")
-            now = self.counts_from(task)
-            if not now["choice"] or now["value"] == want:
-                continue
-            plan = self._plan_now(task) if want == "plan" else None
-            if plan and not plan["first"] and last.get("visit_on") and plan["date"] == last.get("closed"):
-                plan |= {"date": last["visit_on"]} | (
-                    {"reading": float(last["visit_hours"])} if last.get("visit_hours") is not None else {})
-            self._emit("task.counts_from_set", {"id": task_id, "counts_from": "plan" if plan else None, "plan": plan})
+            now, passed = self.counts_from(task), skipped.get(task_id)
+            if passed and passed["on"] <= (task.get("last_done") or ""):
+                passed = None  # done since, on a job of its own
+            if now["choice"] and now["value"] != want:
+                plan = self._plan_now(task) if want == "plan" else None
+                if plan and passed:  # the skipped visit's day is one of the plan's own
+                    plan |= {"date": passed["on"], "first": True} | (
+                        {"reading": passed["reading"] - self._use_limit(task)[0]} if passed["reading"] is not None else {})
+                elif plan and not plan["first"] and last.get("visit_on") and plan["date"] == last.get("closed"):
+                    plan |= {"date": last["visit_on"]} | (
+                        {"reading": float(last["visit_hours"])} if last.get("visit_hours") is not None else {})
+                self._emit("task.counts_from_set", {"id": task_id, "counts_from": "plan" if plan else None, "plan": plan})
+            if passed and now["choice"]:
+                self.carry_skip(task_id, passed)
 
     def _plan_now(self, task: dict) -> dict:
         """The plan's dates as the task's schedule has them today: they count from what it counts from now."""
@@ -432,17 +439,24 @@ class PlanDateOps:
 
     # -- closing its job
 
-    def _counted_as_done(self, work_order_id: str, task_ids) -> list[str]:
-        """The tasks of a job being closed that are to count from the day it was done instead, checked."""
+    def _counted_as_done(self, work_order_id: str, task_ids, restarts=None) -> list[str]:
+        """The tasks of a job being closed, or that it did as well (``restarts``: also_did), that are to count
+        from the day it was done instead, checked."""
         ids = [str(x) for x in _list(task_ids or [], "tasks", MAX_ITEMS)]
-        on_job = {t["id"]: t for t in self.s.out(self.org, work_order_id, "FOR")}
+        on_job = {t["id"]: t for t in [*self.s.out(self.org, work_order_id, "FOR"), *self._did_too(restarts)]}
         for tid in ids:
             if tid not in on_job:
-                raise Invalid("count_from_done names tasks on this work order.")
+                raise Invalid("count_from_done names tasks on this work order, or ones it also did (restarts: also_did).")
             now = self.counts_from(on_job[tid])
             if not now["choice"] and now["value"] == "plan":
                 raise Invalid(f"{on_job[tid]['name']} keeps its dates. {now['why']}")
         return [tid for tid in ids if on_job[tid].get("counts_from") == "plan"]
+
+    def _did_too(self, restarts) -> list[dict]:
+        """The tasks a close says it also did (``restarts``: its argument, checked by _close_restarts)."""
+        ids = restarts.get("also_did") if isinstance(restarts, dict) else None
+        found = [self.s.node(self.org, str(x), "Task") for x in ids] if isinstance(ids, (list, tuple)) else []
+        return [t for t in found if t is not None and not t.get("retired")]
 
     def plan_visits(self, work_order_id: str, also_did=()) -> dict:
         """Before a job is closed: what each of its tasks on the plan's dates is due at, by the limit it was
@@ -515,12 +529,25 @@ class PlanDateOps:
             if entry and wo.get("visit_on"):
                 found = self._later_in_package(task, entry, wo, day)
             else:
-                read = self._reading_through(task, _use_unit(task), day)
-                found = self.later_by_plan({**task, "last_done": day, "last_done_reading": read,
-                                            "done_for": self._done_early(visits.get(task["id"]), day, read)})
+                found = self._later_if_done(task, visits, day)
             if found:
                 later.append({"task_id": task["id"], "name": task["name"], "package": None, **found})
         return {"on": day, "later": later}
+
+    def _later_if_done(self, task: dict, visits: dict, day: str) -> dict | None:
+        read = self._reading_through(task, _use_unit(task), day)
+        return self.later_by_plan({**task, "last_done": day, "last_done_reading": read,
+                                   "done_for": self._done_early(visits.get(task["id"]), day, read)})
+
+    def later_also_did(self, work_order_id: str, restarts, day: str) -> list[dict]:
+        """``after_closing`` for the tasks a job being closed also did, those it's their own to choose."""
+        tasks = [t for t in self._did_too(restarts) if t.get("source") == LAW and self.counts_from(t)["choice"]]
+        visits, out = self.plan_visits(work_order_id, [t["id"] for t in tasks]) if tasks else {}, []
+        for task in tasks:
+            found = self._later_if_done(task, visits, day)
+            if found:
+                out.append({"task_id": task["id"], "name": task["name"], "package": None, **found})
+        return out
 
     def _later_in_package(self, task: dict, entry: dict, wo: dict, day: str) -> dict | None:
         pkg, root = entry["package"], entry["root"]

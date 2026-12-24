@@ -7,6 +7,7 @@ from pydantic import Field
 
 from backend.maintenance.mcp_tables import FAILURE_REPORTS
 from backend.maintenance.ops.failure_reports import report_by
+from backend.maintenance.mcp_tools import gate as _gate
 from backend.maintenance.mcp_tools.shared import DateText, m_for, run
 from backend.mcp.auth import _caller
 from backend.mcp.context import _db, _reader
@@ -43,7 +44,8 @@ def maintenance_failure_reports(
         to_look_at: bool | None = None,
         change: Annotated[dict[str, Any] | None, Field(description=(
             "propose_change: {task_id, interval, unit, rule, ...}, {failure_mode_id, add_task: {name, outcome, "
-            "interval, unit, ...}} or {failure_mode_id, consequence?, decision}."))] = None) -> dict[str, Any]:
+            "interval, unit, ...}} or {failure_mode_id, consequence?, decision}. make_change: only if it's still "
+            "this one."))] = None) -> dict[str, Any]:
     """Failure reports (the FRACAS loop): file one at a position, investigate it with a root cause,
     add corrective actions, verify (did it work?) and close; or reject it with a reason. Give it to the
     person who has it next, add dated notes and attach the analyses behind it. Read one
@@ -95,7 +97,11 @@ def maintenance_failure_reports(
     if action == "propose_change":
         return run(m.propose_plan_change, report_id, change, action_id, what or "", owner or "", due, by=who)
     if action == "make_change":
-        return run(m.make_plan_change, report_id, action_id, by=who)
+        return run(m.make_plan_change, report_id, action_id, by=who, change=change)
     if action == "withdraw_change":
         return run(m.withdraw_plan_change, report_id, action_id, by=who)
     return run(m.verify_failure_report, report_id, result, notes or "", verified_on, by=who)
+
+
+_gate.KEPT_AS["failure_reports.make_change"] = lambda ctx, m, args: _gate.kept(
+    "failure_reports.make_change", m.with_what_it_proposes(args["report_id"], args["action_id"], args))

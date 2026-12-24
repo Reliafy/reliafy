@@ -225,6 +225,16 @@ def _status_for(exc: BaseException, detail: str) -> int:
     return 422
 
 
+def _held(exc: BaseException | None) -> dict | None:
+    """What a change held for approval answers (backend/maintenance/approvals/gate.py), or None."""
+    seen = 0
+    while exc is not None and seen < 10:
+        if getattr(exc, "held", None) is not None:
+            return exc.held
+        exc, seen = exc.__cause__ or exc.__context__, seen + 1
+    return None
+
+
 def _content_json(content) -> Any:
     """A result without structured content (an image, plain text) as JSON."""
     out = []
@@ -262,6 +272,9 @@ async def call(request: Request, user: dict, tool: str, args: dict) -> JSONRespo
         if invalid is not None:  # the arguments against the tool's schema, said plainly
             detail = "; ".join(f"{'.'.join(str(x) for x in e.get('loc') or ()) or 'arguments'}: {e.get('msg')}"
                                for e in invalid.errors(include_url=False)[:5]) + "."
+        held = _held(exc)
+        if held is not None:  # as the app's own routes answer (routers/maintenance/_gate.py)
+            return JSONResponse(status_code=409, content={"detail": detail, "needs_approval": held})
         return JSONResponse(status_code=_status_for(exc, detail), content={"detail": detail})
     if result is None:
         return JSONResponse(status_code=504, content={"detail": "The request took too long and was stopped."})
@@ -273,7 +286,7 @@ async def call(request: Request, user: dict, tool: str, args: dict) -> JSONRespo
     body = result.structured_content
     if any(getattr(b, "type", "") == "image" for b in result.content or []):
         body = {**body, **_content_json(result.content)}  # a photo: its bytes too (MCP carries them as content)
-    return JSONResponse(content=body)
+    return JSONResponse(status_code=202 if "sent_for_approval" in body else 200, content=body)
 
 
 async def _body(request: Request) -> dict:

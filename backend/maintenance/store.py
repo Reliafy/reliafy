@@ -29,6 +29,9 @@ to one.
 from __future__ import annotations
 
 import contextlib
+import contextvars
+import hashlib
+import itertools
 import json
 import logging
 import os
@@ -123,8 +126,23 @@ CREATE TABLE IF NOT EXISTS events_meta (
 PURGED = "event.purged"
 
 
+_ids: contextvars.ContextVar[Iterator[str] | None] = contextvars.ContextVar("maintenance_new_ids", default=None)
+
+
 def new_id() -> str:
-    return uuid.uuid4().hex
+    given = _ids.get()
+    return next(given) if given is not None else uuid.uuid4().hex
+
+
+@contextlib.contextmanager
+def ids_from(key: str | None):
+    """The same new ids each time what's inside runs, worked out from ``key`` (one never used for anything
+    else). For a change tried on a copy and made later: what it adds can be named before it's there."""
+    token = _ids.set(key and (hashlib.sha256(f"{key}:{n}".encode()).hexdigest()[:32] for n in itertools.count()))
+    try:
+        yield
+    finally:
+        _ids.reset(token)
 
 
 def open_sqlite(path: str) -> sqlite3.Connection:
@@ -885,6 +903,7 @@ def scratch_copy(store, org: str, kind: type[GraphStore] = GraphStore) -> GraphS
     nodes, edges = store.snapshot(org)
     copy = kind(":memory:", store._projectors, version=getattr(store, "version", 1))
     copy.load_snapshot(nodes, edges)
+    copy.scratch = True  # what's written on it is a trial (approvals/gate.py)
     return copy
 
 

@@ -293,6 +293,30 @@ def pytest_runtest_call(item):
     return result
 
 
+@pytest.fixture(autouse=True)
+def _maintenance_classes_hold(request, monkeypatch):
+    """Every maintenance test: a change made through the approvals gate as a record, as work or as set-up
+    writes no plan change, so its class (write_classes.py) isn't a way past a rule on those. In a
+    workspace with rules the gate refuses it; here it's caught in one without."""
+    if "maintenance" not in request.module.__name__ and "mcp" not in request.module.__name__:
+        yield
+        return
+    from backend.maintenance import write_classes
+    from backend.maintenance.approvals import gate
+
+    wrong, check = [], gate.check
+
+    def checked(m, type, payload):
+        check(m, type, payload)
+        if m.recording and not (m.let_through or gate.rehearsing(m)):
+            wrong.extend(t for t, cls in write_classes.leaves({"type": type, "payload": payload})
+                         if cls == write_classes.PLAN and t not in gate.FOUND)
+
+    monkeypatch.setattr(gate, "check", checked)
+    yield
+    assert not wrong, f"these are plan changes, made by an action or a route that isn't classed as one: {wrong}"
+
+
 @pytest.fixture(params=["mongomock", "mongodb"])
 def shared_mongo(request):
     """A database for a maintenance event log shared by several processes: as a

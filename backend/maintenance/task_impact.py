@@ -25,12 +25,15 @@ from datetime import date, timedelta
 from typing import Any, Callable
 
 from backend.maintenance import how_often
+from backend.maintenance.approvals.gate import rehearsing
+from backend.maintenance.approvals.says import long_day
 from backend.maintenance.core.dates_costs import add_interval
 from backend.maintenance.core.errors import Invalid
 from backend.maintenance.core.measurements import _is_calendar, _norm_unit
 from backend.maintenance.decision_timing import FIELDS, _DAYS, _MONTHS, _every, _same_rule, words
 from backend.maintenance.plan_dates import choice
 from backend.maintenance.store import scratch_copy
+from backend.maintenance.working_days import LAW
 
 MAX_CHANGES = 100  # in one list
 MAX_MONTHS = 60
@@ -50,6 +53,8 @@ WHEN = ("interval", "unit", "also_interval", "also_unit", "rule", "start", "poin
 # What a task's own timing is, on its node.
 _TIMING = ("interval", "unit", "also_interval", "also_unit", "rule", "season", "excluding", "first_due", "start",
            "trigger", "point_id", "last_done", "retired", "counts_from", "plan", "restart")
+_PACKAGE_SAYS = {"every_nth": "which of its package's visits it's on changes", "move": "goes to another package",
+                 "own": "taken out of its package"}
 # Two intervals this close are one: 13 weeks and 3 months, 30 days and a month.
 _CLOSE = 0.03
 _DAYS_IN_A_MONTH = 365.25 / 12
@@ -443,6 +448,7 @@ def _jobs(before, after, task_id: str) -> list[dict]:
         started = before._job_started(wo)
         alone = len(before.s.out(before.org, wo["id"], "FOR")) == 1
         needed = not gone and (kept or _still_wanted(before, after, task_id, view or {}, entry, wo, on))
+        skips = None if gone or started or alone else after.visit_missed_by(task_id, wo)
         name = f"Work order #{wo['number']}" + (f" (due {_day_words(on)})" if on else "")
         if started:
             text = f"{name} has started: {started}. The task stays on it."
@@ -457,7 +463,9 @@ def _jobs(before, after, task_id: str) -> list[dict]:
             text = f"{name} hasn't started. The task isn't due by then" + (f": it's due {_day_words(due)}." if due else ".")
         out.append({"id": wo["id"], "number": wo["number"], "title": wo.get("title", ""), "status": wo["status"],
                     "due": on, "started": bool(started), "why": started, "alone": alone, "needed": needed,
-                    "can_take_off": not started and not off, "taken_off": off, "text": text})
+                    "can_take_off": not started and not off, "taken_off": off, "text": text,
+                    # Off it, and the plan still has the task on that visit: it's skipped, which a law may not allow.
+                    "skips": skips, "by_law": bool(skips and task.get("source") == LAW)})
     return out
 
 
@@ -582,17 +590,43 @@ class TaskImpactOps:
                              "fixes": fixes_for(copy_of(self), tid, view, entry, fit)})
         return {**out, "package_fit": rows} if rows else out
 
-    def settle_task(self, task_id: str, package: dict | None = None, take_off=None, reason="") -> dict:
+    def settle_task(self, task_id: str, package: dict | None = None, take_off=None, reason="", legal_ok=False) -> dict:
         """The follow-up to a change: how a task sits in its package (``package``: {do: every_nth, every_nth},
         {do: move, package_id, every_nth?} or {do: own}) and the open work orders to take its line off
         (``take_off``: their ids; refused for one that has started). Checked on a copy first, so it all
-        happens or none of it does. Returns {task_id, package, taken_off}."""
-        self._get(task_id, "Task")
+        happens or none of it does. Returns {task_id, package, taken_off}.
+
+        A line taken off a visit the plan still has the task on is that visit skipped for it. So a task a
+        law requires needs ``legal_ok``, as skipping any visit does, and an approval rule on skipping holds
+        all of it until somebody agrees (approvals/gate.py)."""
+        task = self._get(task_id, "Task")
         if not package and not take_off:
             raise Invalid("Say what to do: package ({do: every_nth, every_nth: 2}, {do: move, package_id} or {do: "
                           "own}), take_off (work order ids), or both.")
-        copy_of(self).settle_now(task_id, package, take_off, reason)
-        return self.settle_now(task_id, package, take_off, reason)
+        copy = copy_of(self)
+        skips = sorted({x["skips"] for x in copy.settle_now(task_id, package, take_off, reason)["taken_off"] if x["skips"]})
+
+        def write(_approval: str | None) -> dict:
+            return self.settle_now(task_id, package, take_off, reason)
+
+        if not skips:
+            self.settled.add("skip_visit")
+            return write(None)
+        by_law = task.get("source") == LAW
+        self._law_check({"law": [task] if by_law else []}, legal_ok, "skipped")
+        following = copy._task_view(copy._get(task_id, "Task")).get("next_due")
+        past = self._past_limit("skip_visit", {"kind": "task", "node": task, "tasks": [task], "original_due": skips[0],
+                                               "to": following, "reason": reason})
+        says = [f"“{task['name']}”: the visit due {long_day(day)} isn't held for it" for day in skips]
+        says[-1] += f"; the next is {long_day(following)}" if following else ""
+        if package and not rehearsing(self):  # tried on a copy, what it does to the package is said there
+            says.append(f"“{task['name']}”: " + _PACKAGE_SAYS[package["do"]])
+        return self.decide_one("skip_visit", {
+            "task_ids": [task_id], "says": says,
+            "still": {"visits": skips, "work_orders": sorted(str(x) for x in take_off)},
+        }, {"do": "tasks.settle", "args": {
+            "task_id": task_id, **({"package": package} if package else {}), "take_off": list(take_off),
+            "reason": reason, **({"legal_ok": True} if by_law else {})}}, task_id, write, past)
 
     def settle_now(self, task_id: str, package: dict | None, take_off, reason="") -> dict:
         """:meth:`settle_task` without the check on a copy first (its caller has made one)."""

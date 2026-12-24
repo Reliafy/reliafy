@@ -11,7 +11,9 @@ from pydantic import Field
 from backend import config
 from backend.maintenance import apply as apply_mod
 from backend.maintenance.access import PRO_MSG, access_of
+from backend.maintenance.approvals.gate import Held
 from backend.maintenance.mcp_helpers import _choice_words, _not_found
+from backend.maintenance.mcp_tools.gate import held_error
 from backend.maintenance.runtime import own_maintenance, remove_document, remove_photo
 from backend.maintenance.runtime import remove_function as remove_function_and_documents
 from backend.maintenance.service import (
@@ -55,6 +57,8 @@ def run(fn, *args, **kwargs):
         failed = ToolError(f"{err} {_choice_words(err.choice)}")
         failed.choice = err.choice
         raise failed from None
+    except Held as err:
+        raise held_error(err) from None
     except ReadOnly as err:
         raise Refusal(str(err), "pro_only") from None
     except Invalid as err:
