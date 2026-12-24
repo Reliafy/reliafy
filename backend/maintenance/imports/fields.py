@@ -30,6 +30,8 @@ class Field:
     blank: str | None = None
     #: How each answer reads on screen.
     answers: dict[str, str] = field(default_factory=dict)
+    #: The field a likely column goes to instead, when it holds words (not codes) and that field has none.
+    words_to: str | None = None
 
 
 @dataclass(frozen=True)
@@ -112,7 +114,9 @@ def named_columns(kind: Kind, header: list[str]) -> dict[str, str]:
 def suggest_columns(kind: Kind, header: list[str], coded: Callable[[str], bool] = lambda heading: False) -> dict[str, str]:
     """:func:`named_columns`, and then the likely ones among the rest: for someone to confirm.
     ``coded(heading)``: whether a column holds codes, not words. One that does (``Equipment``, with
-    10004711 in it) is an ID and not a name, when another column has the name."""
+    10004711 in it) is an ID and not a name, when another column has the name. The other way round, one
+    that holds words may name another field's (``words_to``): a plan's ``Equipment`` of ``Feed pump``
+    is where the task is done, not the item it goes with."""
     out = named_columns(kind, header)
     there = {norm(h) for h in header}
     for f in kind.fields:
@@ -121,4 +125,8 @@ def suggest_columns(kind: Kind, header: list[str], coded: Callable[[str], bool] 
         if code and there & set(map(norm, f.hints)) and coded(out[f.name]):
             out[code.name] = out.pop(f.name)
     _claim(kind, header, out, lambda f: f.hints)
+    for f in kind.fields:
+        to, likely = f.words_to, out.get(f.name)
+        if to and to not in out and likely and norm(likely) in map(norm, f.hints) and not coded(likely):
+            out[to] = out.pop(f.name)
     return out

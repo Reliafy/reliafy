@@ -20,7 +20,8 @@ WORK_ORDERS: dict[str, tuple[str, str, str]] = {
         data), and the job keeps what it said before. failure_mode_id or failure_mode_text ("" when it isn't known after
         all); get.work_order what_failed.can lists what it can be said of: action_id when there's more than one,
         position_id when its position_id is null. reason, a replacement's: failure or planned. Ask which it was; never
-        guess from the notes. what_failed.out_of_date then names the models to refit: tell the user, nothing is refitted."""),
+        guess from the notes. what_failed.out_of_date then names the models to refit: tell the user. The daily run refits
+        a class's model once it counts a failure more, and no other."""),
 }
 ORDER_VIEWS: dict[str, tuple[str, str, str]] = {
     "save": ("", "name tab filters everyone view_id", """Keep a tab of the Orders page and its filters by name, for me or

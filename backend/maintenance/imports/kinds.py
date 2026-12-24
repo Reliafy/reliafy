@@ -222,7 +222,7 @@ PLAN = Kind(
                      "location code")),
         Field("item", "Item", "For a task that goes with one item wherever it's fitted (a calibration): the item's ID or "
               "serial number, with no position.", aliases=("item", "item id", "serial", "serial number"),
-              hints=("equipment", "equipment number", "equipment no")),
+              hints=("equipment", "equipment number", "equipment no"), words_to="position"),
         Field("name", "Task", "What's done.",
               aliases=("task", "task name", "description", "task description", "name"),
               hints=("maintenance item text", "maintenance item description", "item text", "short text",

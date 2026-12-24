@@ -65,7 +65,8 @@ export function WhatFailedChanges({ wo, actionId }) {
   return changesText(wo, actionId, fmtDate).map((text, i) => <div key={i} className="text-muted sm wrap-anywhere">{text}</div>);
 }
 
-// The models fitted to what the job used to say: they aren't fitted again by themselves.
+// The models fitted to what the job used to say. The daily run fits a class's again once it counts a failure more;
+// the others wait for someone.
 export function OutOfDateSince({ wo }) {
   const models = wo.what_failed?.out_of_date || [];
   if (!models.length) return null;

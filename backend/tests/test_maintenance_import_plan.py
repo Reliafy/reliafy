@@ -280,3 +280,18 @@ def test_a_package_counts_from_what_its_most_frequent_tasks_say(m):
     rebuilt(m)
     joined = bring(m, [on("Strainer", "1 month", "plan", "2026-12-02", "Done round")], None)
     assert any("counts from the day it was done, as the package Done round's visits do" in n for n in joined["notes"])
+
+
+def test_a_column_called_equipment_is_where_the_task_is_done_unless_it_holds_codes(m):
+    from backend.maintenance.imports import preview
+
+    def guessed(**row) -> dict:
+        return preview.columns(m, importer.rows_given([{"Task": "Service", "Every": "3 months", **row}]), kind="plan")["columns"]
+
+    named = guessed(Equipment="Mill > Pump")
+    assert named["position"] == "Equipment" and "item" not in named
+    # Another system's equipment number is the item's, and so are the words beside a column of places.
+    numbered = guessed(Equipment="10004711")
+    assert numbered["item"] == "Equipment" and "position" not in numbered
+    both = guessed(Equipment="KSB 80", **{"Functional loc.": "Mill > Pump"})
+    assert (both["position"], both["item"]) == ("Functional loc.", "Equipment")

@@ -677,7 +677,8 @@ open or done, for none of its tasks: the plan's visits come from generate, never
 failure_mode_text; action_id and position_id when get.work_order's what_failed.can has more than one). It counts as if \
 it had been said at the close, and the job keeps what it said before. list.performance figure availability, part \
 unnamed is the repairs that named none. Ask the user which it was; never read it into the notes. Tell them what \
-what_failed.out_of_date then lists: no model is refitted for them.
+what_failed.out_of_date then lists: a class's model is refitted by the daily run once it counts a failure more, no \
+other is refitted for them.
 - On paper: maintenance job_data.sheets (work_order_ids, or start and end) is what printed jobs show, up to 50 in the \
 order they'd be done; the app prints one at /maintenance/work-orders/<id>/print, several at \
 /maintenance/work-orders/print?ids=<id>,<id>. The Orders page's saved views: job_data.views, order_views.save (name, \

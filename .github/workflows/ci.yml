@@ -46,9 +46,14 @@ jobs:
   # it with the live graph (backend/tests/rebuild_check.py). Versions as on tst:
   # MongoDB 7, Neo4j 5.26 (5.26.0 itself gave every edge in a batch the first
   # one's type; later 5.26 patches don't).
+  # Two jobs side by side, one for each kind of graph: together they were close to the limit.
   maintenance-stores:
     runs-on: ubuntu-latest
     timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        graph: [sqlite, neo4j]
     services:
       mongo:
         image: mongo:7.0
@@ -83,12 +88,15 @@ jobs:
       # Graph queries refuse to run while the database holds anything else, so their tests
       # need it to themselves: a worker beside them writes to the same Neo4j.
       - name: Graph query tests, with Neo4j to themselves
+        if: matrix.graph == 'sqlite'
         run: pytest backend/tests/test_maintenance_graph_cypher_neo4j.py -rs
       - name: Maintenance tests on SQLite graphs, with the log on MongoDB and the Neo4j tests
+        if: matrix.graph == 'sqlite'
         run: >-
           pytest backend/tests/*maintenance*.py -n 2 --dist loadfile -rs
           --deselect=backend/tests/test_maintenance_graph_cypher_neo4j.py
       - name: The parity run, every maintenance test on a Neo4j graph
+        if: matrix.graph == 'neo4j'
         run: pytest backend/tests/*maintenance*.py -n 2 --dist loadfile
         env:
           MAINTENANCE_TEST_GRAPH: neo4j
