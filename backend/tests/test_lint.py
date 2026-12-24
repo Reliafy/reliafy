@@ -31,6 +31,7 @@ MYPY_MODULES = [
     "backend/errors.py",
     "backend/hashing.py",
     "backend/http_limits.py",
+    "backend/joint_pieces.py",
     "backend/levels.py",
     "backend/log_redaction.py",
     "backend/codes.py",
@@ -113,6 +114,8 @@ MYPY_MODULES = [
     "backend/maintenance/checklist_answers.py",
     "backend/maintenance/close_preset.py",
     "backend/maintenance/stops.py",
+    *(f"backend/maintenance/performance/{name}.py" for name in (
+        "facts", "figures", "ops", "overdue", "people", "report", "rows", "sheets", "visits")),
     "backend/maintenance/action_causes.py",
     "backend/routers/maintenance/restarts.py",
 ]

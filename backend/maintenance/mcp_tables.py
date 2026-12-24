@@ -259,6 +259,13 @@ LIST_KINDS: Table = {
     "manufacturers": ("", "", "The manufacturer register: each maker, its aliases and how many items and parts."),
     "conditions": ("", "format", """The condition register as a tree, with where each is applied (format json or
         csv: for import)."""),
+    "performance": ("", "since until position_id location_id figure part month asset_id key person limit offset", """How
+        maintenance went from since to until (days; default the last 12 months), for everything or a position (and
+        what's inside it) or a place: figures visits (done on time), overdue, work (planned, unplanned), repair,
+        downtime, cost, deferred (and skipped), parts, people (who did it), each with its answer, its parts and how it's counted; months; assets
+        (limit, default 50). figure: the rows behind that one, which add up to it; part (one of its parts), month
+        ('2026-11'), asset_id (a row of assets), key (a reason, or a part used) and person (the key of a row of
+        people's listed) narrow them."""),
     "approvals": ("", "status limit", """A team's requests for approval, newest first, or those with one status:
         waiting, approved, rejected, sent_back, withdrawn."""),
     "photos": ("target_id", "", "The photos of a position, location, item or work order (ids, captions, dates)."),
@@ -1088,7 +1095,7 @@ WORKSPACE: Table = {
 # tools/list and refused while work management is turned off (WORK_MANAGEMENT).
 # Every work_orders.* action is one too. FRACAS (failure reports, their corrective
 # actions, verification and closing) is reliability work and stays.
-WORK_MANAGEMENT_ACTIONS = frozenset({"get.work_order", "list.work_orders", *people_tables.GUIDE_ONLY,
+WORK_MANAGEMENT_ACTIONS = frozenset({"get.work_order", "list.work_orders", "list.performance", *people_tables.GUIDE_ONLY,
                                      *store_tables.WORK_MANAGEMENT, *request_tables.WORK_MANAGEMENT}) | CALENDAR_ACTIONS
 
 TABLES: dict[str, tuple[str, Table]] = {
