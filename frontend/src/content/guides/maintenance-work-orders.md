@@ -322,7 +322,7 @@ failure mode and the replacement are then recorded on it, not on the pump.
 **Inspected it** with **Found failed** records the item as failed some time
 between its last good check and today, and life fits count it that way. If
 nothing was replaced or repaired there on the same order, the closed work order
-offers **Raise a corrective work order** on that position. A
+says so at its top and offers **Raise a corrective work order** on that position. A
 serial typed for the new item is kept even with no name: the item is named
 after the part or what it replaces. Values filled in under **Readings and
 settings** are recorded when you close it. A point the task names (the
@@ -335,16 +335,17 @@ Answer each line as you go: **Done**, **Done with a problem** or **Not done**
 (with why). Each answer is saved at once. For a problem, say what you found:
 
 - **Found failed**: what's fitted there counts as failed, some time since its
-  last good check, in the life data. Name the failure mode if you know it.
+  last good check, in the life data. Name the failure mode if you know it: it
+  starts on the one the task is for, when it's for just one.
 - **Degraded**: worn or drifting, but still working. It isn't counted as a
   failure.
 - **Something else**: anything that isn't about the item itself, such as a
   missing label. It's kept as a note.
 
-Once the visit is closed, each problem that wasn't fixed on it offers **Raise a
-corrective work order**, on the position it was found at. Once it's raised, the
-visit shows its number instead (**Raised: #4**), and the new work order links
-back to the visit. Each problem gets one: if someone else has just raised it, you
+Once the visit is closed, each problem that wasn't fixed on it is said at the
+top and offers **Raise a corrective work order**, on the position it was found
+at. Once it's raised, the visit shows its number instead (**Raised: #4**), and
+the new work order links back to the visit. Each problem gets one: if someone else has just raised it, you
 get theirs. If that one is cancelled, the button comes back.
 
 ## When one job makes other work count again

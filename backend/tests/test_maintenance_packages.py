@@ -952,6 +952,12 @@ def test_a_line_found_failed_ends_that_items_life_in_an_interval(m, today):
     # What a finding there can name comes with the line.
     assert lines[tasks[0]]["failure_modes"] == [{"id": leaks, "text": "Seal leaks"}]
     assert lines[tasks[1]]["failure_modes"] == []
+    # The one its task is for, where it's for just one: a problem starts on that.
+    assert "failure_mode_id" not in lines[tasks[0]]
+    m.link_task(tasks[0], leaks)
+    assert [x.get("failure_mode_id") for x in m.work_order(first["id"])["lines"]] == [leaks, None, None]
+    m.link_task(tasks[0], m.add_failure_mode(pump, "Seizes")["id"])
+    assert "failure_mode_id" not in m.work_order(first["id"])["lines"][0]
     for tid in tasks:
         m.mark_line(first["id"], tid, "done")
     today.set("2026-11-14")

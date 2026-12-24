@@ -874,7 +874,8 @@ class ReadingOps:
         """A work package's work order's lines, as the page groups them: each task's line
         (its checklist index and whether it's ticked), its steps' indices, where it is,
         the package or layer it came from, its instructions, counter and trade, and (while it's
-        open) the failure modes at its position, for a problem found there to name."""
+        open) the failure modes at its position, for a problem found there to name; ``failure_mode_id``
+        of them, the one the task is for, when it's for exactly one."""
         checklist = w.get("checklist") or []
         lines = []
         modes: dict[str, list] = {}
@@ -884,6 +885,11 @@ class ReadingOps:
                 modes[pid] = [{"id": m["id"], "text": m["text"]}
                               for m in sorted(self._modes_on(pid), key=lambda m: m["text"].lower())]
             return modes[pid]
+
+        def to_name(record: dict) -> dict:
+            here = modes_at(record["position_id"])
+            own = [m["id"] for m in self._task_modes(record["task_id"])]
+            return {"failure_modes": here, **({"failure_mode_id": own[0]} if len(own) == 1 and own[0] in {m["id"] for m in here} else {})}
         for record in w.get("lines") or []:
             tid = record["task_id"]
             index = next((i for i, c in enumerate(checklist) if c.get("task_id") == tid and not c.get("step")), None)
@@ -895,7 +901,7 @@ class ReadingOps:
             lines.append({**record, "index": index, "done": bool(entry.get("done")), "state": state,
                           **({"reason": mark.get("reason")} if state == "not_done" else {}),
                           **({"finding": mark.get("finding")} if state == "problem" else {}),
-                          **({"failure_modes": modes_at(record["position_id"])}
+                          **(to_name(record)
                              if record.get("position_id") and w["status"] in OPEN_STATUSES else {}),
                           "steps": [i for i, c in enumerate(checklist) if c.get("task_id") == tid and c.get("step")],
                           "subject": self._subject_brief(where),
