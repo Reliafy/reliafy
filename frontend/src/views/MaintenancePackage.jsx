@@ -5,6 +5,7 @@ import PageHeader from "../components/ui/PageHeader.jsx";
 import LoadFailed from "../components/LoadFailed.jsx";
 import TablePane from "../components/TablePane.jsx";
 import PackageParts from "../components/PackageParts.jsx";
+import { PackageShort } from "../components/VisitsShort.jsx";
 import PackageOverlap from "../components/PackageOverlap.jsx";
 import VisitActions from "../components/VisitMoves.jsx";
 import { movedFrom, visitHeldOn } from "../visitMoves.js";
@@ -147,6 +148,7 @@ export default function MaintenancePackage() {
           <Details pkg={pkg} />
           <PackageOverlap pkg={pkg} onChanged={(fresh) => fresh?.id === pkg.id && setPkg(fresh)}
                           onEditWindow={() => setEditing(true)} />
+          {pkg.status !== "retired" && pkg.tasks?.length > 0 && <PackageShort packageId={pkg.id} version={pkg.next_visit} />}
           {pkg.status !== "retired" && pkg.tasks?.length > 0 && <PackageParts packageId={pkg.id} className={cardClass()} />}
           <NextVisits pkg={pkg} today={today} canRaiseAny={workOrders} viewOnly={!!viewOnly}
                       onMoved={async (text) => { setPkg(await getPackage(pkg.id)); setSaid(text); }}

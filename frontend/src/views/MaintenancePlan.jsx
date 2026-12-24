@@ -22,6 +22,7 @@ import PageHeader from "../components/ui/PageHeader.jsx";
 import ResultSummary from "../components/ui/ResultSummary.jsx";
 import Tabs, { panelId, tabId } from "../components/ui/Tabs.jsx";
 import Toast from "../components/ui/Toast.jsx";
+import { shortChips, useVisitsShort } from "../components/VisitsShort.jsx";
 import { PageTitle } from "../components/usePageTitle.js";
 import { explorerPath } from "../assetTree.js";
 import {
@@ -31,6 +32,7 @@ import { packagePath, workOrderPath } from "../maintenanceOrders.js";
 import { subjectPath } from "../maintenanceSubjects.js";
 import { PLANS_LABEL } from "../navigation.js";
 import { SubjectCell } from "./MaintenanceHome.jsx";
+import { shortKey } from "../stores.js";
 import "./Maintenance.css";
 import "./MaintenancePlans.css";
 
@@ -274,6 +276,7 @@ function ItemTasks({ rows }) {
 }
 
 function PackagesTab({ page, adding, onEdit, workOrders }) {
+  const short = shortChips(useVisitsShort({ subjectId: page.subject.id }));
   return (
     <div className="stack gap-4">
       {page.packages.length === 0 ? (
@@ -313,7 +316,7 @@ function PackagesTab({ page, adding, onEdit, workOrders }) {
               <tr key={`${v.on}-${v.id}`}>
                 <td className="maint-nowrap"><DueChip task={{ next_due: v.on, overdue: v.overdue }} /></td>
                 <td>{v.kind === "package" ? <Link className="link quiet" to={packagePath(v.id)}>{v.name}</Link> : v.name}
-                  {v.kind === "task" && <span className="text-muted sm"> on {v.position.name}, on its own</span>}</td>
+                  {v.kind === "task" && <span className="text-muted sm"> on {v.position.name}, on its own</span>}{" "}{short[shortKey(v.id, v.on)]}</td>
                 <td className="num">{v.tasks}</td>
               </tr>
             ))}</tbody>
