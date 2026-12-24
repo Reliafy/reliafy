@@ -172,10 +172,10 @@ export default function SignalSnapshotForm({ ch, onDone, onCancel }) {
       {parsed && (
         <div className="sg-grid">
           {needsTime && (
-            <Field label={`Time taken${parsed.kind === "json" ? " (for any snapshot without one)" : ""}`} size="compact"
+            <Field as="fieldset" label={`Time taken${parsed.kind === "json" ? " (for any snapshot without one)" : ""}`} size="compact"
                    help="In your browser's time zone. Reliafy never guesses a time.">
               <span className="cluster items-end">
-                <DateTimeInput value={time} onChange={(e) => setTime(e.target.value)} required={parsed.kind === "axes"} />
+                <DateTimeInput aria-label="Time taken" value={time} onChange={(e) => setTime(e.target.value)} required={parsed.kind === "axes"} />
                 <button type="button" className="secondary sm" onClick={() => setTime(nowLocal())}>Now</button>
               </span>
             </Field>
