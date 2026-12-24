@@ -96,6 +96,10 @@ def test_a_teams_group_has_a_job_until_one_of_them_takes_it(on):
     assert viewer("GET", "my-work")["later"] == []
     assert owner("GET", f"work-orders?status=open&person=group:{group}")["total"] == 0
     assert member("POST", "work-orders/none/take", ok=False).status_code == 404
+    # An approved change the daily run puts in place names people too, with nobody asking.
+    daily = Maintenance(on["store"], TEAM, "scheduler", limited=False)
+    assert daily.assign_work_orders([job["id"]], [{"uid": OWNER}])["changed"] == 1
+    assert viewer("GET", f"work-orders/{job['id']}")["people"][0]["uid"] == OWNER
 
 
 def test_who_does_it_is_never_held_for_approval(on):

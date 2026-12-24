@@ -338,6 +338,7 @@ class Push:
         day = time_zones.day_of(op["effective"], self.m.tz)
         on_copy = Maintenance(copy, self.m.org, self.m.actor, limited=self.m.limited, time_zone=self.m.time_zone,
                               as_of=day)
+        on_copy.people = self.m.people and self.m.people.for_a_copy()
         on_copy._checked = True  # counted once, on the workspace itself (above)
         on_copy.for_real = True  # what it writes there goes into the log as it is, so the rules are asked there
         run, sent = COMMANDS[op["command"]][2], None

@@ -157,8 +157,7 @@ class AssignedOps:
                 if not isinstance(uid, str):
                     raise Invalid("A person's uid is text: a member's id.")
                 uid = self.actor if uid == ME else uid
-                name = self.people.named(uid) if self.people else None
-                name = name or next((y["name"] for y in already if y.get("uid") == uid), None)
+                name = self._member_name(uid) or next((y["name"] for y in already if y.get("uid") == uid), None)
                 if name is None:
                     raise Invalid("That person isn't in this team. Pick somebody who is, or type their name.")
                 person = {"uid": uid, "name": name}
@@ -174,6 +173,14 @@ class AssignedOps:
         if len(out) > _limits.MAX_PEOPLE_PER_JOB:
             raise LimitReached(f"At most {_limits.MAX_PEOPLE_PER_JOB} people on one job, the lead included.")
         return out
+
+    def _member_name(self, uid: str) -> str | None:
+        """A member's name now; None for somebody who isn't in the team. Where nobody is asking (an approved
+        change the daily run puts in place), the team itself is read."""
+        if self.people:
+            return self.people.named(uid)
+        team = self._approval_team()
+        return ((team.person(uid) if team else None) or {}).get("name")
 
     # ---- groups of the team's people ------------------------------------------------------
 

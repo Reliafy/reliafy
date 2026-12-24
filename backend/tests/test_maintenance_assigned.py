@@ -524,6 +524,18 @@ def test_starting_a_groups_job_takes_it(m, as_):
     _same_after_rebuild(m)
 
 
+def test_a_phone_with_no_signal_that_started_it_takes_it(m, as_):
+    from backend.tests.test_maintenance_sync import Device
+
+    job = m.open_work_order(_pump(m), "Replace the seal")["id"]
+    m.assign_work_orders([job], [_group(m, "g-fit", "Fitters", BEN, CAM)])
+    phone, ben = Device(), as_(BEN)
+    [answer] = phone.push(ben, phone.op("work_orders.status", {"work_order_id": job, "status": "in_progress"}))["ops"]
+    assert answer["status"] == "applied"
+    assert (_uids(m.work_order(job)), m.work_order(job)["status"]) == ([BEN["uid"]], "in_progress")
+    _same_after_rebuild(m)
+
+
 def test_a_tasks_jobs_can_go_to_a_group(m, as_, today):
     pump, fitters = _pump(m), _group(m, "g-fit", "Fitters", BEN)
     task = m.create_task(pump, "Check the seal", 1, "months", last_done="2026-10-20")["id"]

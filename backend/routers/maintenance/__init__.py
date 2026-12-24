@@ -138,7 +138,7 @@ from backend.routers.maintenance.work_orders import (
 )
 from backend.routers.maintenance.people import (
     list_people, hand_over, set_usual_rate, my_work, get_usual, set_usual, assign_work_orders,
-    prioritise_work_orders, plan_work_orders,
+    take_work_order, prioritise_work_orders, plan_work_orders,
 )
 from backend.routers.maintenance.parts import (
     list_parts, create_part, part_levels, set_part_levels, import_bom, part_structure, add_component,
