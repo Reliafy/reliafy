@@ -54,7 +54,7 @@ for (const width of [1440, 400]) {
     const raise = () => postOk(request, `${M}/work-orders`, { position_id: position.id, title: `Seal check ${tag}`, type: "preventive", task_id: task.id, due: day(10) });
     const cancel = async (wo) => {
       await open(page, `/maintenance/work-orders/${wo.id}`);
-      await page.getByRole("button", { name: /^More/ }).first().click();
+      await page.getByRole("main").getByRole("button", { name: /^More/ }).first().click();
       await page.getByRole("button", { name: "Cancel work order…" }).click();
       return page.getByRole("dialog", { name: `Cancel #${wo.number}` });
     };
@@ -210,7 +210,7 @@ for (const width of [1440, 400]) {
     const pkg = await postOk(request, `${M}/packages`, { name: `Filter visit ${tag}`, position_id: position.id, every: 60, unit: "days", anchor: day(20), tasks: [other.id] });
     const wo = await postOk(request, `${M}/work-orders`, { position_id: position.id, title: `Check the seal ${tag}`, type: "preventive", task_id: task.id, due: day(10) });
     await page.setViewportSize({ width, height: 900 });
-    const more = async () => { await page.getByRole("button", { name: /^More/ }).first().click(); };
+    const more = async () => { await page.getByRole("main").getByRole("button", { name: /^More/ }).first().click(); };
     const restart = async (title, moves, also = async () => {}) => {
       const dialog = page.getByRole("dialog", { name: title });
       await expect(dialog.getByRole("heading", { name: /^What moves/ })).toBeVisible();
