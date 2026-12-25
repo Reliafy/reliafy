@@ -3,6 +3,7 @@ import { urlAsk } from "../urlAsks.js";
 import { Link, useLocation } from "react-router-dom";
 import CounterCheck from "./CounterCheck.jsx";
 import { calculationReplaces, evidenceGone, goneLines, goneSaid, notesWith } from "../evidenceGone.js";
+import { asOneSave, inApproval } from "../approvalAsk.js";
 import { saveErrorText } from "../confirm.js";
 import { DEFAULT_OUTCOMES, TASK_ORDER, allowedChoices, modeAnswers, startUnit, worthLine } from "../decisionCheck.js";
 import {
@@ -1054,15 +1055,24 @@ export function RcmTaskSections({ r, mode, ops, readOnly = false, onSaid, basis 
   const markSaved = (k) => setSaved((x) => ({ ...x, [k]: (x[k] || 0) + 1 }));
   useEffect(() => { setFailed(null); setSaved({}); }, [r.key]);
   const errorText = (e) => saveErrorText(e, { offline: navigator.onLine === false });
-  const save = async (body, said, mark) => {
+  // `next`: what's offered once it's saved. Where a team's rule held the save, the page isn't drawn again
+  // under that (NeedsApproval.jsx), and the RCM was read before it was made: so it's read again here.
+  const save = async (body, said, mark, next = null) => {
     if (busy) return false;
     setBusy(true);
     setFailed(null);
     try {
-      await ops.editTask(t.id, body, { mode: mode?.ref.id });
+      let held = false;
+      await asOneSave(async () => {
+        await ops.editTask(t.id, body, { mode: mode?.ref.id });
+        held = inApproval();
+        return next;
+      });
       setBusy(false);
       if (mark) markSaved(mark);
       onSaid?.(said);
+      next?.();
+      if (next && held) ops.reread?.();
       return true;
     } catch (e) {
       setBusy(false);
@@ -1090,13 +1100,10 @@ export function RcmTaskSections({ r, mode, ops, readOnly = false, onSaid, basis 
           <div className="rim-ivline">
             {can && !eventOnly ? (
               <RcmHowOften key={t.id} task={t} can={can} busy={busy} positionId={t.position_id || mode?.ref.position_id}
-                           onSave={(body) => save(body, "Saved how often it's done.", "interval").then((ok) => {
-                             // The same plain interval on identical positions, offered; a pattern stays this task's own.
-                             if (ok && !body.rule && (body.interval !== t.interval || body.unit !== t.unit)) {
-                               setTwinCheck({ taskId: t.id, name: t.name, interval: body.interval, unit: body.unit });
-                             }
-                             return ok;
-                           })} />
+                           // The same plain interval on identical positions, offered; a pattern stays this task's own.
+                           onSave={(body) => save(body, "Saved how often it's done.", "interval",
+                             !body.rule && (body.interval !== t.interval || body.unit !== t.unit)
+                               ? () => setTwinCheck({ taskId: t.id, name: t.name, interval: body.interval, unit: body.unit }) : null)} />
             ) : <span className="rim-tevery">{every(t) || "No interval yet"}</span>}
           </div>
           {/* By use too, once something counts it: its date is read, not set. */}
