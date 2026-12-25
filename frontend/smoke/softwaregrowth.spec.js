@@ -29,7 +29,9 @@ for (const width of [1440, 400]) {
 
     await open(page, `/models/recurrent/${id}`);
     const models = page.locator(".mf-main table", { hasText: "Faults left" });
-    await expect(models.getByRole("row", { name: /^Inflection S-shaped [\d.,]+ [\d.,]+ [\d.,]+$/ })).toBeVisible();
+    await expect(models.getByRole("row", { name: /^Yamada delayed S-shaped [\d.,]+ [\d.,]+ [\d.,]+$/ })).toBeVisible();
+    // An inflection S fits these better and better without end, so it has no number of faults to give.
+    await expect(models.getByRole("row", { name: /^Inflection S-shaped — no best fit on this data —$/ })).toBeVisible();
     await expect(models.getByRole("row", { name: /^Musa-Okumoto [\d.,]+ no total —$/ })).toBeVisible();
     await expect(models.getByRole("row", { name: /this model/ })).toContainText("Goel-Okumoto");
     // The curve goes on to where 95% are found, and to 99% once that's asked for.
@@ -49,7 +51,7 @@ for (const width of [1440, 400]) {
     const side = page.locator(".rec-plan-side");
     await expect(side).toContainText(/[\d.]+ weeks \([\d.]+–[\d.]+\), at 40 hours a week/);
     await expect(side).toContainText("Less than releasing now");
-    await expect(side.getByRole("row", { name: /^Inflection S-shaped/ })).toContainText("hours");
+    await expect(side.getByRole("row", { name: /^Yamada delayed S-shaped/ })).toContainText("hours");
     await shot(page, `software-release-${width}`);
     expect(await sideways(page)).toBeLessThanOrEqual(0);
 

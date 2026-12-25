@@ -306,6 +306,22 @@ def test_other_growth_models_give_their_own_figures(go):
                                    others=False)[0]["faults"]
 
 
+def test_a_growth_model_with_no_best_fit_says_so():
+    """85 failures that only slow (the browser test's). An inflection S fits them better and better as its detection
+    rate falls to 0, on the way to N·t / (k + t): by a separate search, the best log-likelihood at rates of 1e-3, 1e-5
+    and 1e-7 is -263.733, -263.66286 and -263.66285. There's no best one, so it's listed with no number of faults."""
+    seed, times = 20000, []
+    for _ in range(85):
+        seed = seed * 16807 % 2147483647
+        times.append(round(-np.log(1 - (seed - 1) / 2147483646 * (1 - np.exp(-0.0022 * 800))) / 0.0022, 1))
+    df = pd.DataFrame({"test_hours": sorted(times)})
+    out, _ = rec.fit(df, MAPPING, "goel_okumoto", "Hours", record_end=800, gof_test=False)
+    others = {o["id"]: o for o in out["faults"]["others"]}
+    assert others["inflection_s"] == {"id": "inflection_s", "name": "Inflection S-shaped (NHPP)",
+                                      "reason": "no best fit on this data"}
+    assert others["yamada_delayed_s"]["remaining"] == pytest.approx(2.89, abs=0.01)
+
+
 def test_more_testing_has_the_range_of_its_time(go):
     to = go["faults"]["to_share"]
     assert to["more_ci"] == pytest.approx([max(0.0, v - T_END) for v in to["ci"]])

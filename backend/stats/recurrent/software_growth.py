@@ -72,7 +72,7 @@ def other_growth(model_id: str, para, t_end: float, refit) -> list[dict]:
     model's (``delta``), its parameters, the faults it leaves at ``t_end`` and when it has 95% of them
     found. Two of them an AIC point apart can leave very different numbers of faults, so the page gives
     them beside the model's own. ``refit(id)`` fits one of them to the same data; one that can't be
-    fitted is listed with ``reason``."""
+    fitted, or has no best fit, is listed with ``reason``."""
     own = float(para.aic())
     rows, failed = [], []
     for other in SOFTWARE_GROWTH:
@@ -84,7 +84,10 @@ def other_growth(model_id: str, para, t_end: float, refit) -> list[dict]:
                 model = refit(other)
                 aic = float(model.aic())
                 if not np.isfinite(aic) or getattr(model, "maximum", "verified") != "verified":
-                    raise ValueError("no verified best fit")
+                    # A curve can fit better and better without end (an inflection S on failures that only slow, as
+                    # its detection rate falls to 0): there's no best one, so no number of faults to give for it.
+                    failed.append({**row, "reason": "no best fit on this data"})
+                    continue
                 row.update(aic=aic, delta=aic - own, params=[float(v) for v in np.asarray(model.params, dtype=float)])
                 if other in FINITE_FAULTS:
                     _, row["remaining"], row["found_by"] = _left_and_share_time(model, t_end)
