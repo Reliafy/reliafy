@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
   cancelNote, isOpenOrder, undatedRows, lateWorkText, createDetail, createLabel, createPlan, canRaise, dueSearchText, inArea, daysLate, doneText, dueDays, dueHorizon, dueHorizonParams, dueWithinText, groupDue,
-  lateText, linesText, orderCardMeta, orderKind, orderTab, ordersPath, ordersSummary, packageMatches, packageNextVisit, packagePath, pauseRangeText, packageStatusText, packageStatusTone, packageTasksOn, splitOpen, orderLateText, orderPackage, packagesSummary,
+  lateText, linesText, orderCardMeta, orderKind, orderTab, ordersPath, ordersSummary, dueAhead, packageMatches, packageNextVisit, packagePath, pauseRangeText, packageStatusText, packageStatusTone, packageTasksOn, splitOpen, orderLateText, orderPackage, packagesSummary,
 } from "./maintenanceOrders.js";
 
 const TODAY = "2026-11-10";
@@ -75,10 +75,10 @@ test("splitOpen: overdue first, most late first; the rest keep the server's orde
 test("ordersSummary puts the answer first, the late work in the shared wording", () => {
   assert.equal(ordersSummary({ open: [], due: [] }), "No open work orders. Nothing due in the next 30 days.");
   const open = [{ overdue: true, due: "2026-11-06" }, { overdue: false }, { overdue: false }];
-  assert.equal(ordersSummary({ open, due: new Array(12), horizon: 30, today: TODAY,
+  assert.equal(ordersSummary({ open, due: [{ overdue: true }, { overdue: true }, {}, {}], horizon: 30, today: TODAY,
     late: { work_orders_late: 1, tasks_overdue_without_work_order: 2 } }),
-  "3 open work orders. 1 work order late (by up to 4 days) · 2 tasks overdue with no work order. 12 due in the next 30 days.");
-  assert.equal(ordersSummary({ open: [], due: [1], horizon: { value: 6, unit: "weeks" } }), "No open work orders. 1 due in the next 6 weeks.");
+  "3 open work orders. 1 work order late (by up to 4 days) · 2 tasks overdue with no work order. 2 more tasks due in the next 30 days with no work order yet.");
+  assert.equal(ordersSummary({ open: [], due: [{}], horizon: { value: 6, unit: "weeks" } }), "No open work orders. 1 task due in the next 6 weeks with no work order yet.");
   const two = [{ overdue: true, due: "2026-11-09" }, { overdue: true, due: "2026-11-03" }];
   assert.equal(ordersSummary({ open: two, today: TODAY, late: { work_orders_late: 2, tasks_overdue_without_work_order: 0 } }),
     "2 open work orders. 2 work orders late (by up to 7 days).");
@@ -87,6 +87,21 @@ test("ordersSummary puts the answer first, the late work in the shared wording",
   // No open work orders, but tasks overdue with none raised yet: still said.
   assert.equal(ordersSummary({ open: [], late: { work_orders_late: 0, tasks_overdue_without_work_order: 5 } }),
     "No open work orders. 5 tasks overdue with no work order.");
+});
+
+// Five jobs due within ten days read "4 due in the next 30 days": the four were tasks, three of them in one visit.
+test("what's due counts work orders, and only the tasks that have none yet", () => {
+  const on = (due, more = {}) => ({ due, overdue: false, ...more });
+  const open = [on("2026-11-11"), on("2026-11-12"), on("2026-11-13"), on("2026-11-17"), on("2026-11-20"), on("2027-02-01"), on(null)];
+  const covered = { open_work_order: { id: "w" } };
+  const due = [covered, covered, covered, {}];
+  assert.deepEqual(dueAhead({ open, due, today: TODAY, days: 30 }), { orders: 5, tasks: 1 });
+  assert.equal(ordersSummary({ open, due, today: TODAY, late: {} }),
+    "7 open work orders. None late. 5 due in the next 30 days, and 1 task with no work order yet.");
+  assert.equal(ordersSummary({ open: [on("2026-11-10"), { due: "2026-11-01", overdue: true }], due: [covered], today: TODAY, late: { work_orders_late: 1 } }),
+    "2 open work orders. 1 work order late (by up to 9 days). 1 more due in the next 30 days.");
+  assert.equal(ordersSummary({ open: [{ due: "2026-11-01", overdue: true }], due: [], today: TODAY, late: { work_orders_late: 1 } }),
+    "1 open work order. 1 work order late (by up to 9 days). Nothing else due in the next 30 days.");
 });
 
 test("a visit late by its hour meter is late by so many hours", () => {

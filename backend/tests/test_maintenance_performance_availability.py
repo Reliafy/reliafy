@@ -302,4 +302,4 @@ def test_the_workbook_has_a_row_for_each_asset(m, today):
 
 def test_a_share_is_never_called_all_of_it_unless_it_is():
     assert [up_words(x) for x in (1, 0.99996, 0.9921, 0.5)] == ["100%", "over 99.99%", "99.21%", "50.00%"]
-    assert [mean_words(x) for x in (2190.4, 99.96, 54, 6.25)] == ["2,190", "100", "54", "6.2"]
+    assert [mean_words(x) for x in (2190.4, 99.96, 54, 6.25)] == ["2,190", "99.96", "54", "6.25"]

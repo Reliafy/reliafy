@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
   ATTENTION_ROWS, LITTLE_WORK, NEAR_EMPTY, RECENT_ROWS, attentionFailed, attentionReady, attentionRest, attentionRows, dayText,
-  recentRows, maintenanceRecent, dueRows, fleetRows, lateFigures, lateSummary, maintenanceRows, otherRecent, recentFor, sparesRows, startersPlace,
+  recentRows, maintenanceRecent, dueFigures, dueRows, fleetRows, lateFigures, lateSummary, maintenanceRows, otherRecent, recentFor, sparesRows, startersPlace,
   waitingFigures, workTodayRows, planFigures, reportRows, shortSparesPath, sparesFigure, sparesNoneShort,
 } from "./home.js";
 import { lateWorkText, ordersSummary } from "./maintenanceOrders.js";
@@ -272,6 +272,15 @@ test("one count, one wording: Home, Orders and Assets say the late work the same
   assert.deepEqual(lateFigures(HOUSE).map((f) => [f.label, f.n]),
     [["work orders late", 3], ["tasks overdue with no work order", 1]]);
   assert.equal(lateSummary(null), "");
+});
+
+test("what's due on Home counts work orders, a job raised by hand too, and the tasks that have none yet", () => {
+  const read = { today: "2026-12-25", horizon_days: 30, due: [{ open_work_order: { id: "w1" } }, { open_work_order: { id: "w1" } }, {}],
+    open_work_orders: [{ id: "w1", due: "2026-12-28" }, { id: "w2", due: "2026-12-26" }, { id: "w3", due: "2027-03-01" }] };
+  assert.deepEqual(dueFigures(read, "30 days", "/due"), [
+    { label: "work orders due in 30 days", n: 2, to: "/maintenance/work-orders" },
+    { label: "tasks due in 30 days with no work order", n: 1, to: "/due" },
+  ]);
 });
 
 // Before Nov 2026 a failed load said "Nothing needs you right now" and welcomed a new account.

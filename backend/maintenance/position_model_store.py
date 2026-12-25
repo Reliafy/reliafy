@@ -1107,7 +1107,8 @@ def two_clock_detail(m, db, owners, link: dict, doc) -> dict | None:
 def _rows_for(m, rows: list[dict], texts: set[str]) -> list[dict]:
     """Life rows for the failure modes named (their words, lower case): a failure by
     another mode censors the row at the life it surely reached (it survived these modes
-    that long). With none named every failure counts."""
+    that long). With none named every failure counts. The mode is the row's own, wherever it
+    was named: on the replacement, in a failure report or at an inspection (``life_data``)."""
     if not texts:
         return rows
     out = []
@@ -1115,9 +1116,7 @@ def _rows_for(m, rows: list[dict], texts: set[str]) -> list[dict]:
         if r["c"] == 1:
             out.append(r)
             continue
-        f = m.s.node(m.org, r.get("fitment_id")) if r.get("fitment_id") else None
-        fm = f and f.get("failure_mode_id") and m.s.node(m.org, f["failure_mode_id"])
-        if fm and (fm.get("text") or "").strip().lower() in texts:
+        if (r.get("failure_mode") or "").strip().lower() in texts:
             out.append(r)
         else:
             out.append({k: v for k, v in r.items() if k not in ("xl", "xr")}

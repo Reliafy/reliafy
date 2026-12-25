@@ -270,3 +270,26 @@ def test_failure_finding_says_the_chance_failed_today_from_the_last_test(monkeyp
     # Never tested: no figure.
     fresh = task_optimise._task_info(m, m.create_task(pid, "Other test", 12, unit="months")["id"])
     assert task_optimise._failed_today(m, {"id": pid}, fresh, life) is None
+
+
+@pytest.mark.parametrize("unit, rate", [("hours", 3e-6), ("days", 3e-6 * 24), ("years", 3e-6 * 24 * 365.25)])
+def test_a_saved_calculations_rate_is_read_in_the_rates_own_unit(api, unit, rate):
+    """A trip valve that fails 3 times in a million hours, 1% of the time failed unseen: tested about every 2 x 1% / rate
+    = 6,667 h, 9 months. The calculation saved as its evidence gives its answer in months and its rate in ``unit``."""
+    mode_id, decision = _mode(api, outcome="failure_finding", task="Test the trip", interval=6, unit="months", hidden=True,
+                              consequence="safety")
+    saved = api.post("/api/strategy/analyses", json={"name": "Trip test", "kind": "failure_finding_interval", "inputs": {
+        "distribution_id": "exponential", "params": [{"name": "failure_rate", "value": rate}], "model_unit": unit,
+        "target_unavailability": 0.01, "unit": "months"}}).json()
+    assert saved["results"]["recommended"] == {"value": 9, "unit": "months"}
+    r = api.put(f"{M}/failure-modes/{mode_id}/decision", json={"decision": {
+        "outcome": "failure_finding", "task": "Test the trip", "interval": 6, "interval_unit": "months",
+        "evidence": {"type": "strategy_analysis", "id": saved["id"]}}})
+    assert r.status_code == 200, r.text
+    row = api.post(f"{M}/tasks/{decision['task_id']}/optimise", json={}).json()["modes"][0]
+    assert row["model"]["source"] == "analysis" and row["model"]["unit"] == unit
+    assert row["use"] == {"value": 9, "unit": "months"}
+    # At the six months it's done at now: about rate x interval / 2.
+    assert row["result"]["current"]["mean_unavailability"] == pytest.approx(3e-6 * 6 * 730.5 / 2, rel=0.01)
+    used = api.post(f"{M}/tasks/{decision['task_id']}/optimise/use", json={}).json()
+    assert (used["interval"], used["unit"], used["evidence_status"]) == (9, "months", "supported")

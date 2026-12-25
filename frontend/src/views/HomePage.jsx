@@ -5,7 +5,7 @@ import { cardFailed, homeFromSummary } from "../homeSummary.js";
 import { SAMPLE_MODEL, useFirstRun } from "../firstRun.js";
 import { TYPE_LABEL } from "../modelRows.js";
 import {
-  ATTENTION_ROWS, RECENT_ROWS, attentionFailed, attentionReady, attentionRest, attentionRows, dueRows, fleetRows,
+  ATTENTION_ROWS, RECENT_ROWS, attentionFailed, attentionReady, attentionRest, attentionRows, dueFigures, dueRows, fleetRows,
   lateFigures, lateSummary, maintenanceRecent, otherRecent, planFigures, recentFor, recentRows, sparesFigure, sparesNoneShort, sparesRows,
   startersPlace, waitingFigures, workTodayRows,
 } from "../home.js";
@@ -179,7 +179,7 @@ function RoleCard({ card, recent, attention, maintenance, rcm, has, failedParts,
           {maintenance && (
             <Figures items={[
               ...lateFigures(maintenance),
-              { label: `due in ${within}`, n: (maintenance.due || []).length, to: dueList },
+              ...dueFigures(maintenance, within, dueList),
               sparesFigure(maintenance, partsShown() ? partsPath() : null),
               { label: "changes proposed", n: (maintenance.proposals || []).length, to: ORDERS_PATH },
             ]} />

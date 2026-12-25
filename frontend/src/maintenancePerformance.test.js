@@ -144,7 +144,7 @@ test("availability: a share of the time to two places, and a mean only from enou
   const cells = (r) => UP_COLUMNS.map((c) => c.text(r, 3));
   const pump = { availability: 0.9583, availability_unplanned: 0.975, failures: 3, mean_between: 2190.4, stopped: { unplanned: 18, planned: 12 },
     unplanned_stops: 3, mean_stopped: 6.25 };
-  assert.deepEqual(cells(pump), ["95.83%", "97.50%", "3", "2,190 h", "18 h", "6.3 h"]);
+  assert.deepEqual(cells(pump), ["95.83%", "97.50%", "3", "2,190 h", "18 h", "6.25 h"]);
   assert.deepEqual(cells({ ...pump, failures: 2, mean_between: null, unplanned_stops: 1, mean_stopped: null }).slice(2),
     ["2", "Too few to say", "18 h", "Too few to say"]);
   assert.equal(cells({ ...pump, mean_between: null })[3], "No running time"); // its operating plan has none in the period

@@ -251,8 +251,8 @@ export const ASSET_COLUMNS = [
 // A share of the time to two places, as the reliability pages give an availability; never 100% if it stopped at all.
 export const upText = (v) => (v == null ? "" : v >= 1 ? "100%" : v > 0.9999 ? ">99.99%" : availabilityText(v));
 const TOO_FEW = "Too few to say";
-// Hours: whole from 100 ("2,190 h"), else to the tenth.
-const meanText = (v) => `${formatDecimals(v, { max: v >= 100 ? 0 : 1 })} h`;
+// A mean of hours: whole from 100 ("2,190 h"), else to two places, as every other figure in hours.
+const meanText = (v) => `${formatDecimals(v, { max: v >= 100 ? 0 : 2 })} h`;
 
 // The table of assets: {key, label, unit, part?, text(row)}. A column with a part opens what it's from: the asset's
 // failures, or its stops. ``fewest``: how many a mean is given from.
