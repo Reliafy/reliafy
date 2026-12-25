@@ -2,6 +2,7 @@
 oil change waits for the shutdown, and every read tells the same story. The first three tests are worked out
 by hand, with their exact dates. All synthetic data."""
 
+import os
 from datetime import date, datetime, time, timezone
 
 import pytest
@@ -191,17 +192,21 @@ def _jobs(m, package_id, *status):
     return sorted(found, key=lambda w: w["number"])
 
 
-def _year(m, packages, start, end, notice=7, done=None):
-    """The daily run from ``start`` to ``end``, each job done on the day it's due (or ``done(job)`` days after)."""
-    day = date.fromisoformat(start)
-    while day.isoformat() <= end:
-        _on(m, day.isoformat())
+def _year(m, packages, start, end, notice=7):
+    """The daily run from ``start`` to ``end``, each job done on the day it's due. On Neo4j, where a year of them
+    takes minutes, only on the days something comes up: a visit's, and a notice ahead of it."""
+    days = range(date.fromisoformat(start).toordinal(), date.fromisoformat(end).toordinal() + 1)
+    if os.environ.get("MAINTENANCE_TEST_GRAPH") == "neo4j":
+        _on(m, start)
+        on = {date.fromisoformat(r[k]).toordinal() for pid in packages for r in _rows(m, pid, end) for k in ("due", "on")}
+        days = sorted({days[0], days[-1], *(x for b in on for x in (b - notice, b) if x in days)})
+    for day in (date.fromordinal(x).isoformat() for x in days):
+        _on(m, day)
         m.generate(notice)
         for pid in packages:
             for w in _jobs(m, pid, "open"):
-                if w["due"] <= day.isoformat():
-                    _close(m, w["id"], day.isoformat())
-        day = date.fromordinal(day.toordinal() + 1)
+                if w["due"] <= day:
+                    _close(m, w["id"], day)
 
 
 @pytest.mark.parametrize("clock", ["restart", "keep"])
