@@ -203,7 +203,7 @@ export function DocumentsCard({ title = "Documents", documents, target, onChange
     <Panel.Section title={title} headingLevel={2} page aside={<>{!adding && (
           <div className="maint-row mt-0">
             <button disabled={!!viewOnly} className="secondary" onClick={() => setAdding("link")}>Add a link</button>
-            <button disabled={!!viewOnly} onClick={() => setAdding("pdf")}>Add a PDF</button>
+            <button disabled={!!viewOnly} className="secondary" onClick={() => setAdding("pdf")}>Add a PDF</button>
           </div>
         )}</>}>
       {error && <Callout tone="danger">{error}</Callout>}

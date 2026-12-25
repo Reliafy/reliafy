@@ -251,7 +251,7 @@ export default function MaintenancePhotos({ title = "Photos", targetId, targetNa
   return (
     <Panel.Section title={title} headingLevel={2} page aside={<><div className="maint-row mt-0">
           <button disabled={!!viewOnly} className="secondary" onClick={phoneLink}>Link for a phone</button>
-          <button onClick={() => input.current?.click()} disabled={!!viewOnly || !!busy}>{busy || "Add photos"}</button>
+          <button className="secondary" onClick={() => input.current?.click()} disabled={!!viewOnly || !!busy}>{busy || "Add photos"}</button>
         </div>
         <input ref={input} type="file" accept="image/*,.heic,.heif" multiple hidden
                onChange={(e) => { onFiles([...e.target.files]); e.target.value = ""; }} /></>}>

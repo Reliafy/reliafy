@@ -168,7 +168,7 @@ export default function MaintenancePosition() {
             // A product's design: nothing is fitted here; its items are built from it.
             <Link to={productPath(p.in_design.id, "items")}>The items built from {p.in_design.name}</Link>
           ) : (
-            <button disabled={!!treeOnly} onClick={() => setModal("fit")}>Fit an item</button>
+            <button disabled={!!treeOnly} className="secondary" onClick={() => setModal("fit")}>Fit an item</button>
           )}</>}>
         {p.fitted ? (
           <p>
@@ -665,7 +665,7 @@ function ConnectionsCard({ p, onChanged }) {
             What depends on it?
           </button>
           <button disabled={!!viewOnly} className="secondary" onClick={() => open("group")}>Redundancy group</button>
-          <button disabled={!!viewOnly} onClick={() => open("connect")}>Connect</button>
+          <button disabled={!!viewOnly} className="secondary" onClick={() => open("connect")}>Connect</button>
         </div></>}>
       {error && <Callout tone="danger">{error}</Callout>}
       {upstream.length + downstream.length === 0 ? (
@@ -806,7 +806,7 @@ function RbdCard({ p, onChanged }) {
   return (
     <Panel.Section title="Reliability block diagram" headingLevel={2} page aside={<><div className="maint-row mt-0">
           {rbdId && <Link to={`/systems/b/${rbdId}`}>Open the RBD</Link>}
-          <button onClick={make} disabled={!!viewOnly || busy}>{busy ? "Generating…" : rbdId ? "Regenerate from the plant" : "Generate from the plant"}</button>
+          <button className="secondary" onClick={make} disabled={!!viewOnly || busy}>{busy ? "Generating…" : rbdId ? "Regenerate from the plant" : "Generate from the plant"}</button>
         </div></>}>
       {error && <Callout tone="danger">{error}</Callout>}
       {sets && <RedundancyAsk sets={sets} answers={answers} onChange={setAnswers} disabled={busy} tried={tried} />}
@@ -851,7 +851,7 @@ export function MeasurementsCard({ measurements, target, tree = null, onChanged 
     <Panel.Section title="Measurements" headingLevel={2} page aside={<>{/* An hour meter or landings counter is its own button (persona runs, Dec 2026: "Add a counter"
             was only words in the empty state, and the measuring-point form opened on condition). */}
         <div className="maint-row mt-0">
-          <button disabled={!!viewOnly} onClick={() => setModal("counter")}>Add a counter</button>
+          <button disabled={!!viewOnly} className="secondary" onClick={() => setModal("counter")}>Add a counter</button>
           <button disabled={!!viewOnly} className="secondary" onClick={() => setModal("add")}>Add a measurement</button>
         </div></>}>
       {measurements.length === 0 ? (

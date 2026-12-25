@@ -64,6 +64,7 @@ export default function MaintenancePackages() {
   useEffect(() => {
     let live = true;
     setData(null);
+    setError(null);
     listPackages(status ? { status } : {}).then((d) => live && setData(d)).catch((e) => live && setError(e.message));
     return () => { live = false; };
   }, [status, reload]);
@@ -117,7 +118,6 @@ export default function MaintenancePackages() {
         )}
       />
       <ViewOnlyNote />
-      {error && <LoadFailed what="Couldn't load the packages." error={error} />}
       {!workOrders && <Proposals proposals={proposals} onDecided={() => setRead((n) => n + 1)} />}
       {data && (
         <p className="maint-answer">
@@ -126,13 +126,14 @@ export default function MaintenancePackages() {
       )}
       <SectionToolbar
         className="maint-filters"
-        count={rows == null ? "Loading…" : shown.length === rows.length
+        count={rows == null ? (error ? null : "Loading…") : shown.length === rows.length
           ? `${rows.length} ${rows.length === 1 ? "package" : "packages"}` : `${shown.length} of ${rows.length} packages`}
         search={{ value: query, onChange: setQuery, placeholder: "Search packages…" }}
       >
         <ListFilter label="Status" value={status} onChange={setStatus} options={STATUSES} />
       </SectionToolbar>
-        {rows == null ? null : rows.length === 0 ? (
+        {error ? <LoadFailed what="Couldn't load the packages." error={error} onRetry={() => setReload((n) => n + 1)} />
+          : rows == null ? null : rows.length === 0 ? (
           <EmptyState body={status ? "No packages with that status." : <>No packages yet. Pick tasks on the Explorer&apos;s <Link to={LSA_PATH}>{tabPlace("maintenance")}</Link> tab and package them into visits.</>} />
         ) : shown.length === 0 ? (
           <EmptyState inline>No package matches.</EmptyState>

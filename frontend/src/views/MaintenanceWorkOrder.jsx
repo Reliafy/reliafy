@@ -134,7 +134,12 @@ export default function MaintenanceWorkOrder() {
             <button className="ovm-item" onClick={() => navigate(sheetPath(wo.id))}>Print…</button>
             {!viewOnly && <button className="ovm-item" onClick={() => setModal("copy")}>Copy…</button>}
             {!viewOnly && <button className="ovm-item" onClick={() => setModal("link")}>Link another job…</button>}
-            {isOpenOrder(wo) && !viewOnly && <button className="ovm-item" onClick={() => setModal("cancel")}>Cancel work order…</button>}
+            {isOpenOrder(wo) && !viewOnly && (
+              <>
+                <div className="row-menu-sep" role="separator" />
+                <button className="ovm-item danger" onClick={() => setModal("cancel")}>Cancel work order…</button>
+              </>
+            )}
           </>
         )}
       />

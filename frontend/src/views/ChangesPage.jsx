@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { getWorkspaceChanges } from "../api.js";
 import { PERIODS, changeRows, periodQuery } from "../changes.js";
 import { formatCount, formatPercent } from "../format.js";
@@ -29,16 +29,15 @@ export default function ChangesPage() {
   const [period, setPeriod] = useState("30");
   const [data, setData] = useState(null);
   const [error, setError] = useState(null);
-  useEffect(() => {
-    let live = true;
+  const asked = useRef(0); // the last read asked for: an earlier one's answer comes too late to show
+  const load = useCallback(() => {
+    const mine = ++asked.current;
     setError(null);
     getWorkspaceChanges(periodQuery(period))
-      .then((d) => live && setData(d))
-      .catch((e) => live && setError(e.message || "Couldn't load the changes."));
-    return () => {
-      live = false;
-    };
+      .then((d) => asked.current === mine && setData(d))
+      .catch((e) => asked.current === mine && setError(e));
   }, [period]);
+  useEffect(() => load(), [load]);
 
   const rows = changeRows(data, { you: true });
   return (
@@ -50,7 +49,7 @@ export default function ChangesPage() {
       <div className="wc-controls">
         <SegmentedControl options={PERIODS} value={period} onChange={setPeriod} label="Period" />
       </div>
-      {error && <LoadFailed error={error} />}
+      {error && <LoadFailed what="Couldn't load what changed." error={error} onRetry={load} />}
       {!error && !data && <Loading card />}
       {!error && data && (
         <>

@@ -141,7 +141,7 @@ function Days({ view, day, today, narrow, filters, viewOnly, go, onChoices, onSa
   );
   return (
     <div ref={box} className="cal">
-      <SectionToolbar className="maint-filters" count={fresh ? countLine(read) : "Loading…"}>{filters}</SectionToolbar>
+      <SectionToolbar className="maint-filters" count={error ? null : fresh ? countLine(read) : "Loading…"}>{filters}</SectionToolbar>
       {error ? <LoadFailed what="Couldn't load the calendar." error={error} onRetry={reload} /> : (
         <>
           {read && stripsOf(read).map((s) => <Strip key={s.id} strip={s} board={board} list={list} onMore={() => setModal({ whole: { title: s.title, strip: s.id } })} />)}
