@@ -17,7 +17,7 @@ test("a saved analysis lists what it was worked out from", () => {
   const ffi = inputRows("failure_finding", { distribution_id: "exponential", params: [{ name: "failure_rate", value: 0.002491 }],
                                              target_availability: 0.995, unit: "Months" });
   assert.equal(ffi.find((r) => r.label === "Target availability").value, "99.5%");
-  assert.equal(ffi.find((r) => r.label === "Model").value, "Exponential (failure_rate 0.002491)");
+  assert.equal(ffi.find((r) => r.label === "Model").value, "Exponential (failure rate λ 2.491 per 1,000 months)");
   assert.equal(ffi.find((r) => r.label === "Each test").value, "renews the device");
   const cal = inputRows("calendar_replacement", {
     model_name: "Liners", unit: "Weeks", today: "2026-11-12", failure_cost: 160000,
@@ -40,8 +40,14 @@ test("Open in the tool keeps the model and the figures", () => {
 test("only a saved model is kept beside the figures", () => {
   assert.deepEqual(savedInputs({ source: "saved", modelId: "m1", name: "Pumps" }), { model_id: "m1", model_name: "Pumps" });
   assert.deepEqual(savedInputs({ source: "params" }), {});
-  assert.equal(modelText({ distribution_id: "weibull", params: weib }), "Weibull (alpha 4,147, beta 3.073)");
-  assert.equal(modelText({ distribution_id: "crow_amsaa", params: [4000, 1.9] }), "Crow-AMSAA (alpha 4,000, beta 1.9)");
+});
+
+test("a model typed in reads by its parameters' meaning, never their raw names", () => {
+  assert.equal(modelText({ distribution_id: "weibull", params: weib, unit: "Hours" }), "Weibull (scale η 4,147 hours, shape β 3.073)");
+  assert.equal(modelText({ distribution_id: "weibull", params: weib }), "Weibull (scale η 4,147, shape β 3.073)");
+  assert.equal(modelText({ distribution_id: "exponential", params: [{ name: "failure_rate", value: 1 / 8760 }], unit: "hours" }),
+    "Exponential (failure rate λ 0.1142 per 1,000 hours)");
+  assert.equal(modelText({ distribution_id: "crow_amsaa", params: [4000, 1.9], unit: "Hours" }), "Crow-AMSAA (scale α 4,000 hours, shape β 1.9)");
 });
 
 test("a target reads as typed: 99.5% is never 100%", () => {

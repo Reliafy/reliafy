@@ -55,10 +55,14 @@ export function charCount(value, { max = SHORT_TEXT, before = null } = {}) {
 export const AGE_NOTE = "Replace at age: counted from when it was last done, and a new item fitted (after a failure, say) " +
   "restarts the count. In a package on fixed dates it's done on the package's dates instead.";
 
-// Why a form's Create is greyed, in words beside it ("" when nothing's missing), naming the
-// field: a name not given, or one too long.
-export function nameMissing(value, what = "it") {
-  if (!textLength(value)) return `Give ${what} a name to create it.`;
-  if (tooLong(value)) return `Shorten the name to ${SHORT_TEXT} characters.`;
-  return "";
+// Why a form's Create (or, with `todo`, its Save) is greyed, in words beside it ("" when nothing's
+// missing), naming the field: a name not given, or one too long.
+export function nameMissing(value, what = "it", todo = "create it") {
+  if (!textLength(value)) return `Give ${what} a name to ${todo}.`;
+  return lengthMissing(value, "the name") || "";
+}
+
+// The same for any box typed past its limit ("Shorten the details to 4,000 characters."), or null.
+export function lengthMissing(value, what, max = SHORT_TEXT) {
+  return tooLong(value, max) ? `Shorten ${what} to ${formatCount(max)} characters.` : null;
 }

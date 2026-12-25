@@ -366,3 +366,25 @@ test("an upload split into datasets goes into a library, from Data and from the 
   expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0);
   await expectHealthy(page, problems, { label: "a library after Upload data…" });
 });
+
+// Try it on a component starts with an answer: a chance of failing over the period, or what it still
+// needs, named as its box on the page is. The page used to send every component the same starting
+// values, and a component without one of those boxes refused, whatever was filled in.
+test("every handbook component's Try it gives an answer, or names a box that's on the page", async ({ page, request }) => {
+  test.setTimeout(600_000);
+  const { components } = await (await request.get("/api/library/components?source=nrc-inl-2020")).json();
+  expect(components.length).toBeGreaterThan(50);
+  const stuck = [];
+  let answered = 0;
+  for (const c of components) {
+    await page.goto(`/libraries/${c.source}/components/${c.id.split(":").pop()}`, { waitUntil: "commit" });
+    const answer = page.locator(".cov-out");
+    await expect(answer.locator(".cov-big, .cov-problems, .field-error").first(), `${c.label}: no answer`).toBeVisible({ timeout: 30_000 });
+    if (await answer.locator(".cov-big").count()) { answered += 1; continue; }
+    const boxes = (await page.locator(".cov-inputs label").allInnerTexts()).map((t) => t.trim()).filter(Boolean);
+    const needs = await answer.locator("li, .field-error").allInnerTexts();
+    if (!needs.length || needs.some((n) => !boxes.some((b) => n.includes(b)))) stuck.push(`${c.label}: "${needs.join("; ")}" (its boxes: ${boxes.join(", ")})`);
+  }
+  expect(stuck, "Try it asks only for boxes the page has").toEqual([]);
+  expect(answered, "most components have defaults enough to answer at once").toBeGreaterThan(components.length / 2);
+});

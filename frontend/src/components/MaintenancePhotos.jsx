@@ -85,7 +85,7 @@ function PhotoPlaceModal({ photo, here, hereLabel, related, onClose, onDone }) {
   };
   return (
     <FormModal title="Link or move this photo" submitLabel={mode === "move" ? "Move" : "Link"} canSubmit={!!to}
-               onClose={onClose} onSubmit={submit}>
+               missing={to ? null : mode === "move" ? "Choose where to move it." : "Choose where else to show it."} onClose={onClose} onSubmit={submit}>
       <div className="stack gap-1-5" role="radiogroup" aria-label="Link or move">
         <Radio name="photo-place-mode" checked={mode === "link"} onChange={() => setMode("link")}
                label={<>Also show it there <span className="text-muted">(it stays here too)</span></>} />
@@ -251,7 +251,7 @@ export default function MaintenancePhotos({ title = "Photos", targetId, targetNa
   return (
     <Panel.Section title={title} headingLevel={2} page aside={<><div className="maint-row mt-0">
           <button disabled={!!viewOnly} className="secondary" onClick={phoneLink}>Link for a phone</button>
-          <button onClick={() => input.current?.click()} disabled={!!viewOnly || !!busy}>{busy || "Add photos"}</button>
+          <button className="secondary" onClick={() => input.current?.click()} disabled={!!viewOnly || !!busy}>{busy || "Add photos"}</button>
         </div>
         <input ref={input} type="file" accept="image/*,.heic,.heif" multiple hidden
                onChange={(e) => { onFiles([...e.target.files]); e.target.value = ""; }} /></>}>

@@ -5,6 +5,9 @@
 // scale. This counts, per stylesheet, the rules with a font-size and no line height and
 // fails if a file gains one. What was there when the guard came in is in
 // lineHeightGuard.baseline.json; a file's count may only go down (lower it when you fix one).
+// And the pair is one step of the scale: fs-13 with lh-13. A step is named after its size, not
+// after its pixels (lh-20 is 28 px, for 20 px text), so a wrong one is easy to write and hard to
+// see. None is left, so that count is always 0.
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync, readdirSync } from "node:fs";
@@ -38,6 +41,25 @@ export function sizeWithoutLineHeight(css) {
   return out;
 }
 
+// The rules whose font size and line height are two different steps ("fs-13 with lh-20").
+export function mismatchedSteps(css) {
+  const out = [];
+  const text = css.replace(/\/\*[\s\S]*?\*\//g, "");
+  for (const m of text.matchAll(/([^{}]+)\{([^{}]*)\}/g)) {
+    // The last one written in a rule is the one that counts.
+    const step = (prop, token) => [...m[2].matchAll(new RegExp(`(?:^|[;\\s])${prop}\\s*:\\s*var\\(--${token}-(\\w+)\\)`, "g"))].at(-1)?.[1];
+    const size = step("font-size", "fs");
+    const line = step("line-height", "lh");
+    if (size && line && size !== line) out.push(`${m[1].trim().replace(/\s+/g, " ")}: fs-${size} with lh-${line}`);
+  }
+  return out;
+}
+
+test("a font size's line height is its own step", () => {
+  const wrong = files(SRC).flatMap((f) => mismatchedSteps(readFileSync(f, "utf8")).map((x) => `${f.slice(SRC.length + 1)}: ${x}`));
+  assert.deepEqual(wrong, [], "fs-N goes with lh-N (docs/design-system/README.md, Type)");
+});
+
 test("a font size comes with its line height", () => {
   const counts = {};
   for (const f of files(SRC)) {
@@ -53,4 +75,6 @@ test("a font size comes with its line height", () => {
 test("the guard's pattern catches what it should", () => {
   const css = ".a { font-size: var(--fs-2); }\n.b { font-size: var(--fs-2); line-height: var(--lh-2); }\n.c { font: inherit; }\n.d { font-size: inherit; }\n@media (max-width: 720px) { .e { color: red; font-size: var(--fs-3) } }";
   assert.deepEqual(sizeWithoutLineHeight(css), [".a", ".e"]);
+  const steps = ".a { font-size: var(--fs-13); line-height: var(--lh-13); }\n.b { font-size: var(--fs-13); line-height: var(--lh-20); }\n@media print { .c { line-height: var(--lh-14) !important; font-size: var(--fs-12) } }\n.d { font-size: var(--fs-13); line-height: 1.2; }\n.e { font-size: var(--fs-2xl); line-height: var(--lh-2xl); }\n/* .f { font-size: var(--fs-13); line-height: var(--lh-20); } */";
+  assert.deepEqual(mismatchedSteps(steps), [".b: fs-13 with lh-20", ".c: fs-12 with lh-14"]);
 });

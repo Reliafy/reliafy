@@ -3,7 +3,7 @@ import { openWorkOrder } from "../api.js";
 import { Field, PositionPicker } from "./MaintenanceParts.jsx";
 import FormModal from "./ui/FormModal.jsx";
 import { peopleToSend } from "../maintenancePeople.js";
-import { tooLong } from "../maintenanceText.js";
+import { lengthMissing } from "../maintenanceText.js";
 import { PeopleField, PriorityField, usePeople } from "./PeopleParts.jsx";
 import { DateInput } from "./ui/DateTimeInput.jsx";
 import { Select, TextInput } from "./ui/Controls.jsx";
@@ -20,8 +20,9 @@ export default function NewWorkOrderModal({ positionId = null, positions = null,
   const team = usePeople();
   const [people, setPeople] = useState([]);
   const [priority, setPriority] = useState("");
+  const missing = !on ? "Choose the position it's for." : !title.trim() ? "Say what needs doing." : lengthMissing(title, "what needs doing");
   return (
-    <FormModal title="New work order" submitLabel="Open work order" canSubmit={!!on && !!title.trim() && !tooLong(title)} onClose={onClose}
+    <FormModal title="New work order" submitLabel="Open work order" canSubmit={!missing} missing={missing} onClose={onClose}
                onSubmit={async () => {
                  const given = peopleToSend(people);
                  onDone(await openWorkOrder({ position_id: on, title, type, due: due || null,
@@ -43,7 +44,7 @@ export default function NewWorkOrderModal({ positionId = null, positions = null,
           <option value="other">Other</option>
         </Select>
       </Field>
-      <Field label="Due (optional)"><DateInput value={due} onChange={(e) => setDue(e.target.value)} /></Field>
+      <Field label="Due" optional><DateInput value={due} onChange={(e) => setDue(e.target.value)} /></Field>
       <PriorityField value={priority} onChange={setPriority} />
       <PeopleField value={people} onChange={setPeople} team={team} />
     </FormModal>

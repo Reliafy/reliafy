@@ -121,7 +121,7 @@ export function StopDialog({ of, stop = null, starts, onClose, onDone }) {
       <Field label="Was it planned?">
         <ChoiceChips label="Was it planned?" options={PLANNED} value={f.planned} onChange={(planned) => set({ planned })} />
       </Field>
-      <Field label="Note (optional)" text={f.note} max={LONG_TEXT}><TextInput value={f.note} onChange={(e) => set({ note: e.target.value })} /></Field>
+      <Field label="Note" optional text={f.note} max={LONG_TEXT}><TextInput value={f.note} onChange={(e) => set({ note: e.target.value })} /></Field>
     </FormModal>
   );
 }

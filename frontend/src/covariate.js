@@ -40,6 +40,13 @@ export function groupInputs(inputs = []) {
     .filter((g) => g.inputs.length);
 }
 
+// What a component's Try it starts with: a demand a month for a year and a day's running, each only
+// where the component has that input. The server refuses a value for one it hasn't, so a page that
+// sent both gave no answer for most components.
+const TRY_START = { demands: "12", running_hours: "24" };
+export const tryStart = (inputs = []) => Object.fromEntries(
+  inputs.filter((i) => i.key in TRY_START).map((i) => [i.key, TRY_START[i.key]]));
+
 const fmtNum = (v) => {
   const n = Number(v);
   if (!Number.isFinite(n)) return String(v);

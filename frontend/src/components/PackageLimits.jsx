@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { acceptTaskLimit, removePackageTask, updatePackage } from "../api.js";
-import { acceptedText, askTitle, limitRows, nothingToSay, oftenBody, oftenTitle } from "../packageLimits.js";
+import { acceptedText, askTitle, limitRows, nothingToSay, oftenBody, oftenTitle, taskNamed, taskPlace } from "../packageLimits.js";
 import { useConfirm } from "./ConfirmProvider.jsx";
 import { useViewOnly } from "./MaintenanceDoor.jsx";
 import Button from "./ui/Button.jsx";
@@ -41,11 +41,12 @@ export default function PackageLimits({ pkg, tasks, live = true, own = false, on
   };
   if (nothingToSay(rows)) return null;
   const takeOut = (t) => confirm({
-    title: "Take this task out?", body: `“${t.name}” is raised on its own again, by its own limits.`,
+    title: "Take this task out?", body: `“${named(t)}” is raised on its own again, by its own limits.`,
     confirmLabel: "Take it out", pendingLabel: "Taking out…", failedWhat: "take it out",
-    run: () => removePackageTask(pkg.id, t.task_id).then((fresh) => { onChanged(fresh, `Took ${t.name} out of ${pkg.name}.`); return true; }),
+    run: () => removePackageTask(pkg.id, t.task_id).then((fresh) => { onChanged(fresh, `Took ${named(t)} out of ${pkg.name}.`); return true; }),
   });
-  const name = (t) => (own ? null : <strong>{t.name}. </strong>);
+  const named = (t) => (own ? t.name : taskNamed(t, pkg));
+  const name = (t) => (own ? null : <><strong>{t.name}</strong>{taskPlace(t, pkg) && ` on ${taskPlace(t, pkg)}`}. </>);
   return (
     <div className="stack gap-3 pk-limits-box">
       {rows.ask.length > 0 && (
@@ -59,9 +60,9 @@ export default function PackageLimits({ pkg, tasks, live = true, own = false, on
                 {can && (
                   <div className="cluster mt-2">
                     <Button variant="secondary" size="sm" disabled={busy} onClick={() => takeOut(t)}
-                            aria-label={`Take ${t.name} out of ${pkg.name}`}>Take it out…</Button>
+                            aria-label={`Take ${named(t)} out of ${pkg.name}`}>Take it out…</Button>
                     <Button variant="secondary" size="sm" disabled={busy} onClick={() => setAccepting(t)}
-                            aria-label={`Accept the later visit of ${t.name}`}>Accept with a reason…</Button>
+                            aria-label={`Accept the later visit of ${named(t)}`}>Accept with a reason…</Button>
                   </div>
                 )}
               </li>
@@ -77,8 +78,8 @@ export default function PackageLimits({ pkg, tasks, live = true, own = false, on
                 <p className="m-0">{name(t)}{t.visited_often.text}.</p>
                 {can && (
                   <Button variant="secondary" size="sm" className="mt-2" disabled={busy}
-                          aria-label={`Do ${t.name} ${t.visited_often.offer}`}
-                          onClick={() => send(() => updatePackage(pkg.id, oftenBody(t)), `${t.name} is done ${t.visited_often.offer} now.`)}>
+                          aria-label={`Do ${named(t)} ${t.visited_often.offer}`}
+                          onClick={() => send(() => updatePackage(pkg.id, oftenBody(t)), `${named(t)} is done ${t.visited_often.offer} now.`)}>
                     Do it {t.visited_often.offer}
                   </Button>
                 )}
@@ -94,8 +95,8 @@ export default function PackageLimits({ pkg, tasks, live = true, own = false, on
         <p key={t.task_id} className="text-muted sm m-0">
           {name(t)}{t.own_limit.text}. {acceptedText(t.own_limit)}.{" "}
           {can && (
-            <button type="button" className="link" disabled={busy} aria-label={`Take back the acceptance of ${t.name}`}
-                    onClick={() => send(() => acceptTaskLimit(pkg.id, t.task_id, { accept: false }), `${t.name}: no longer accepted.`)}>
+            <button type="button" className="link" disabled={busy} aria-label={`Take back the acceptance of ${named(t)}`}
+                    onClick={() => send(() => acceptTaskLimit(pkg.id, t.task_id, { accept: false }), `${named(t)}: no longer accepted.`)}>
               Take this back
             </button>
           )}
@@ -103,20 +104,20 @@ export default function PackageLimits({ pkg, tasks, live = true, own = false, on
       ))}
       {failed && <InlineError>{failed}</InlineError>}
       {accepting && (
-        <AcceptDialog task={accepting} pkg={pkg} onClose={() => setAccepting(null)}
-                      onDone={(fresh) => { setAccepting(null); onChanged(fresh, `Accepted for ${accepting.name}.`); }} />
+        <AcceptDialog task={accepting} pkg={pkg} place={own ? "" : taskPlace(accepting, pkg)} onClose={() => setAccepting(null)}
+                      onDone={(fresh) => { setAccepting(null); onChanged(fresh, `Accepted for ${named(accepting)}.`); }} />
       )}
     </div>
   );
 }
 
-function AcceptDialog({ task, pkg, onClose, onDone }) {
+function AcceptDialog({ task, pkg, place, onClose, onDone }) {
   const [reason, setReason] = useState("");
   return (
     <FormModal title="Accept the later visit" submitLabel="Accept" pendingLabel="Saving…" canSubmit={!!reason.trim()}
                missing={reason.trim() ? null : "Give a reason to accept it."} onClose={onClose}
                onSubmit={async () => onDone(await acceptTaskLimit(pkg.id, task.task_id, { reason: reason.trim() }))}>
-      <p><strong>{task.name}.</strong> {task.own_limit.text}. {task.own_limit.why}</p>
+      <p><strong>{task.name}</strong>{place && ` on ${place}`}. {task.own_limit.text}. {task.own_limit.why}</p>
       <Field label="Reason" help="No date moves. It's asked again when the task's interval or the package's changes.">
         <TextArea rows={3} autoFocus value={reason} maxLength={1000} onChange={(e) => setReason(e.target.value)} />
       </Field>

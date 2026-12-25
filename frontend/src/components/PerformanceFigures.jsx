@@ -9,6 +9,7 @@ import Plot from "./Plot.jsx";
 import Button from "./ui/Button.jsx";
 import Card, { CardHeader } from "./ui/Card.jsx";
 import Fold from "./ui/Fold.jsx";
+import ScrollCue from "./ui/ScrollCue.jsx";
 import { TipButton, TipText, useTip } from "./ui/Tip.jsx";
 
 // A number that opens what's behind it; a plain one (or a dash) where there's nothing to open.
@@ -78,8 +79,8 @@ const UNIT = { visits: "Visits", overdue: "Number", work: "Work orders", repair:
 function MonthTable({ x, months, listTo }) {
   const parts = x.parts.filter((p) => p.value);
   return (
-    <div className="maint-scroll">
-      <table className="table table-numbers table-compact">
+    <ScrollCue className="maint-scroll">
+      <table className="table table-numbers table-compact table-pin">
         <thead><tr><th>Month</th>{parts.map((p) => <th key={p.key}>{p.label}</th>)}</tr></thead>
         <tbody>
           {months.map((m) => (
@@ -94,7 +95,7 @@ function MonthTable({ x, months, listTo }) {
         </tbody>
         <tfoot><tr><td>In all</td>{parts.map((p) => <td key={p.key}>{amountText(x.key, p.key, p.value)}</td>)}</tr></tfoot>
       </table>
-    </div>
+    </ScrollCue>
   );
 }
 
@@ -103,7 +104,7 @@ const FIRST = 10; // rows of a long table before "Show all"
 function useFirst(rows) {
   const [all, setAll] = useState(false);
   const more = rows.length > FIRST && !all
-    ? <Button variant="link" size="sm" onClick={() => setAll(true)}>{`Show all ${formatCount(rows.length)}`}</Button> : null;
+    ? <Button variant="link" size="sm" className="quiet" onClick={() => setAll(true)}>{`Show all ${formatCount(rows.length)}`}</Button> : null;
   return [all ? rows : rows.slice(0, FIRST), more];
 }
 
@@ -113,7 +114,7 @@ export function Reasons({ x, listTo }) {
   const parts = x.parts.filter((p) => p.value);
   return (
     <>
-      <div className="maint-scroll">
+      <ScrollCue className="maint-scroll">
         <table className="table table-numbers table-compact">
           <thead><tr><th>Reason</th>{parts.map((p) => <th key={p.key}>{p.label}</th>)}</tr></thead>
           <tbody>
@@ -126,7 +127,7 @@ export function Reasons({ x, listTo }) {
           </tbody>
           <tfoot><tr><td>In all</td>{parts.map((p) => <td key={p.key}><Behind to={listTo("deferred", { part: p.key })} label={p.label}>{formatCount(p.value)}</Behind></td>)}</tr></tfoot>
         </table>
-      </div>
+      </ScrollCue>
       {more}
     </>
   );
@@ -136,7 +137,7 @@ export function PartsUsed({ x, listTo }) {
   const [rows, more] = useFirst(x.listed);
   return (
     <>
-      <div className="maint-scroll">
+      <ScrollCue className="maint-scroll">
         <table className="table table-numbers table-compact">
           <thead><tr><th>Part</th><th>Used</th><th>Work orders</th><th>Cost</th></tr></thead>
           <tbody>
@@ -151,7 +152,7 @@ export function PartsUsed({ x, listTo }) {
           </tbody>
           <tfoot><tr><td>In all</td><td /><td /><td>{money(x.total)}</td></tr></tfoot>
         </table>
-      </div>
+      </ScrollCue>
       {more}
     </>
   );
@@ -162,8 +163,8 @@ export function AvailabilityTable({ x, within, listTo, placeTo }) {
   const [rows, more] = useFirst(x.listed);
   return (
     <>
-      <div className="maint-scroll">
-        <table className="table table-numbers">
+      <ScrollCue className="maint-scroll">
+        <table className="table table-numbers table-pin">
           <thead><tr><th>Asset</th>{UP_COLUMNS.map((c) => <th key={c.key}>{c.label}<span className="th-unit">{c.unit}</span></th>)}</tr></thead>
           <tbody>
             {rows.map((r) => (
@@ -180,7 +181,7 @@ export function AvailabilityTable({ x, within, listTo, placeTo }) {
             ))}
           </tbody>
         </table>
-      </div>
+      </ScrollCue>
       {more}
     </>
   );
@@ -191,8 +192,8 @@ export function PeopleTable({ people, listTo }) {
   const [rows, more] = useFirst(people);
   return (
     <>
-      <div className="maint-scroll">
-        <table className="table table-numbers">
+      <ScrollCue className="maint-scroll">
+        <table className="table table-numbers table-pin">
           <thead><tr><th>Person</th>{PERSON_COLUMNS.map((c) => <th key={c.key}>{c.label}<span className="th-unit">{c.unit}</span></th>)}</tr></thead>
           <tbody>
             {rows.map((r) => (
@@ -205,7 +206,7 @@ export function PeopleTable({ people, listTo }) {
           </tbody>
           <tfoot><tr><td>In all</td>{PERSON_COLUMNS.map((c) => <td key={c.key}>{c.sum(people)}</td>)}</tr></tfoot>
         </table>
-      </div>
+      </ScrollCue>
       {more}
     </>
   );
@@ -217,8 +218,8 @@ export function AssetTable({ assets, total, within, listTo, placeTo }) {
   const [rows, more] = useFirst(assets);
   return (
     <>
-      <div className="maint-scroll">
-        <table className="table table-numbers">
+      <ScrollCue className="maint-scroll">
+        <table className="table table-numbers table-pin">
           <thead><tr><th>Asset or place</th>{ASSET_COLUMNS.map((c) => <th key={c.key}>{c.label}<span className="th-unit">{c.unit}</span></th>)}</tr></thead>
           <tbody>
             {rows.map((r) => (
@@ -234,7 +235,7 @@ export function AssetTable({ assets, total, within, listTo, placeTo }) {
             ))}
           </tbody>
         </table>
-      </div>
+      </ScrollCue>
       {more}
       {!more && total > assets.length && <p className="text-muted sm m-0">The first {formatCount(assets.length)} of {formatCount(total)}. The Excel export has the same; ask about one place to see the rest.</p>}
     </>

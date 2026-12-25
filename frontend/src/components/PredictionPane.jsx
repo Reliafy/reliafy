@@ -28,6 +28,7 @@ import "./PredictionPane.css";
 import Loading from "./ui/Loading.jsx";
 import EmptyState from "./ui/EmptyState.jsx";
 import Reason from "./ui/Reason.jsx";
+import ScrollCue from "./ui/ScrollCue.jsx";
 import ColumnTip from "./ui/ColumnTip.jsx";
 
 // "Add a prediction (parts count)…" on the Modelling tab, in the Explorer's table area (Derryn,
@@ -242,7 +243,7 @@ export default function PredictionPane({ position, link = null, phone = false, h
                         </>} />
           )}
           {lines?.length > 0 && (
-            <div className="maint-scroll pred2-lines">
+            <ScrollCue className="maint-scroll pred2-lines">
               <table className="table">
                 <thead>
                   <tr>
@@ -356,7 +357,7 @@ export default function PredictionPane({ position, link = null, phone = false, h
                   </tr>
                 </tfoot>
               </table>
-            </div>
+            </ScrollCue>
           )}
           {toast && (
             <Toast key={toast.at} placement="inline" message={toast.text} onClose={() => setToast(null)}

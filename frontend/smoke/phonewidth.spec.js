@@ -3,6 +3,11 @@
 // (control-lg), and nothing sticks out past the screen's right edge unless it's inside a
 // scroller (a table scrolls inside its card; the page never scrolls sideways).
 //
+// A table wider than its box says so. A list of records turns into rows a phone reads whole
+// (`list-rows`); a table of figures scrolls in a ScrollCue, whose edge fades where there's more.
+// One that scrolls in a plain box looks finished at the screen's edge, and its other columns are
+// never found (docs/design-system/components/ScrollCue.md).
+//
 // The widths between a phone and a desktop (768 and 1024 px: the menu folded, the page 632
 // and 888 px wide) get the same overflow check, as the desktop layout starts there with less
 // room than it has at 1280 (design-system README, Layout).
@@ -41,7 +46,8 @@ function measure(min) {
   const controls = "button, a.btn, [role=tab], [role=combobox], select, input:not([type=checkbox]):not([type=radio]):not([type=hidden]):not([type=file]):not([type=range]), textarea";
   for (const el of document.querySelectorAll(controls)) {
     if (!shown(el) || el.closest("[aria-hidden=true], .js-plotly-plot, .react-flow__renderer")) continue;
-    const h = el.getBoundingClientRect().height;
+    // A box with its unit or button (InputGroup) is one control: the frame's height, borders and all.
+    const h = (el.closest(".ctl-group") || el).getBoundingClientRect().height;
     if (h < min - 0.5) small[sig(el)] = Math.min(small[sig(el)] ?? 99, Math.round(h));
   }
   const over = [];
@@ -67,17 +73,25 @@ function measure(min) {
     while (p && getComputedStyle(p).position !== "fixed") p = p.parentElement;
     if (!p) holds.push(`${sig(el)} ${el.clientHeight}px high`);
   }
-  return { small, over: over.slice(0, 10), sideways: document.documentElement.scrollWidth - vw, holds };
+  // Tables cut off at their box's edge with nothing to show there's more.
+  const cut = [];
+  for (const el of document.querySelectorAll("main *")) {
+    if (el.scrollWidth <= el.clientWidth + 2 || !shown(el) || !el.querySelector("table")) continue;
+    if (!/(auto|scroll|hidden|clip)/.test(getComputedStyle(el).overflowX) || el.closest("[aria-hidden=true]")) continue;
+    if (!el.classList.contains("scroll-cue-body")) cut.push(`${sig(el)} hides ${el.scrollWidth - el.clientWidth}px`);
+  }
+  return { small, over: over.slice(0, 10), sideways: document.documentElement.scrollWidth - vw, holds, cut };
 }
 
 test.use({ viewport: { width: 400, height: 800 } });
 
-test("phone width: controls at least 40px, nothing overflows outside a scroller", async ({ page, request }) => {
+test("phone width: controls at least 40px, nothing overflows outside a scroller, no table cut off unannounced", async ({ page, request }) => {
   test.setTimeout(600_000);
   const pages = await mainPages(request);
   const added = [];
   const overflow = [];
   const held = [];
+  const cut = [];
   const fixed = [];
   const seen = {};
   for (const [name, url] of Object.entries(pages)) {
@@ -90,6 +104,7 @@ test("phone width: controls at least 40px, nothing overflows outside a scroller"
     for (const s of allowed) if (!(s in m.small)) fixed.push(`${name}: ${s}`);
     if (m.sideways > 0 || m.over.length) overflow.push(`${name} (${url}): the page scrolls ${m.sideways}px sideways; ${m.over.join(", ")}`);
     if (m.holds.length) held.push(`${name} (${url}): ${m.holds.join(", ")}`);
+    if (m.cut.length) cut.push(`${name} (${url}): ${m.cut.join(", ")}`);
   }
   if (process.env.PHONE_WIDTH_WRITE) {
     const { writeFileSync } = await import("node:fs");
@@ -99,6 +114,7 @@ test("phone width: controls at least 40px, nothing overflows outside a scroller"
   if (fixed.length) test.info().annotations.push({ type: "fixed", description: `Allowed but no longer seen (take them out of phonewidth.allow.json): ${fixed.join("; ")}` });
   expect(overflow, "nothing sticks out past the screen at 400px outside a scroller").toEqual([]);
   expect(added, "a control on a phone is at least 40px tall (control-lg): docs/design-system/README.md, touch rule").toEqual([]);
+  expect(cut, "a table wider than a phone is a `list-rows` list, or scrolls in a ScrollCue: docs/design-system/components/ScrollCue.md").toEqual([]);
   expect(held, "a swipe that starts on a box with nothing to scroll scrolls the page").toEqual([]);
 });
 

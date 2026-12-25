@@ -33,7 +33,7 @@ import ReportProblem from "../components/ReportProblem.jsx";
 import { labelsPath } from "../labels.js";
 import "./Maintenance.css";
 import "./MaintenanceProducts.css";
-import { tooLong } from "../maintenanceText.js";
+import { nameMissing } from "../maintenanceText.js";
 import { PageTitle } from "../components/usePageTitle.js";
 import { itemTreePath, productPath } from "../products.js";
 import { DateInput } from "../components/ui/DateTimeInput.jsx";
@@ -274,7 +274,7 @@ function EditItemModal({ item, onClose, onDone }) {
     onDone(await updateMaintenanceItem(item.id, { ...f, nameplate }));
   };
   return (
-    <FormModal title="Edit item" submitLabel="Save" canSubmit={!!f.name.trim() && !tooLong(f.name)} onClose={onClose} onSubmit={submit}>
+    <FormModal title="Edit item" submitLabel="Save" canSubmit={!nameMissing(f.name)} missing={nameMissing(f.name, "the item", "save it")} onClose={onClose} onSubmit={submit}>
       <Field label="Name" text={f.name} hint="put the detail in the notes"><TextInput value={f.name} onChange={set("name")} /></Field>
       <Field label="Manufacturer"><TextInput value={f.manufacturer} onChange={set("manufacturer")} /></Field>
       <Field label="Model"><TextInput value={f.model} onChange={set("model")} /></Field>
@@ -333,7 +333,7 @@ function DetailsModal({ item, onClose, onDone }) {
         <div key={key}>
           <RoughDateField label={label} value={dates[key]} max={today()}
                           onChange={(v) => setDates({ ...dates, [key]: { ...dates[key], ...v } })} />
-          <Field label="Where that came from (optional)">
+          <Field label="Where that came from" optional>
             <TextInput value={dates[key].source} placeholder="e.g. receipt, serial date code, owner's estimate"
                    onChange={(e) => setDates({ ...dates, [key]: { ...dates[key], source: e.target.value } })} />
           </Field>
@@ -347,7 +347,7 @@ function DetailsModal({ item, onClose, onDone }) {
                  onChange={(e) => setCost({ ...cost, currency: e.target.value.toUpperCase() })} />
         </div>
       </Field>
-      <Field label="Cost source (optional)"><TextInput value={cost.source} placeholder="e.g. supplier quote"
+      <Field label="Cost source" optional><TextInput value={cost.source} placeholder="e.g. supplier quote"
              onChange={(e) => setCost({ ...cost, source: e.target.value })} /></Field>
       <Field label="Price as of"><DateInput value={cost.as_of} max={today()}
              onChange={(e) => setCost({ ...cost, as_of: e.target.value })} /></Field>
@@ -374,7 +374,7 @@ function MoveModal({ item, onClose, onDone }) {
     getMaintenanceTree().then((d) => setPositions(positionChoices(d.positions))).catch(() => {});
   }, []);
   return (
-    <FormModal title={`Move ${item.name}`} submitLabel="Move" canSubmit={!!to} onClose={onClose}
+    <FormModal title={`Move ${item.name}`} submitLabel="Move" canSubmit={!!to} missing={to ? null : "Choose the position it goes to."} onClose={onClose}
                onSubmit={async () => onDone(await moveMaintenanceItem(item.id, to, on))}>
       <p className="text-muted">
         {item.fitted_to ? `It comes out of ${item.fitted_to.name} (a planned removal) and goes in here.` : "It goes in here."}
@@ -393,7 +393,7 @@ function PlaceModal({ item, onClose, onDone }) {
     listMaintenanceLocations().then((d) => setLocations(d.locations || [])).catch(() => setLocations([]));
   }, []);
   return (
-    <FormModal title={`Where is ${item.name}?`} submitLabel="Save" canSubmit={!!to} onClose={onClose}
+    <FormModal title={`Where is ${item.name}?`} submitLabel="Save" canSubmit={!!to} missing={to ? null : locations?.length === 0 ? "Add a location first, under Locations." : "Choose where it is."} onClose={onClose}
                onSubmit={async () => onDone(await placeMaintenanceItem(item.id, to))}>
       <p className="text-muted">For an item that isn't fitted: a spare in a store, or one away for repair.</p>
       <Field label="Location">
@@ -408,7 +408,7 @@ function ChildModal({ item, onClose, onDone }) {
   const [name, setName] = useState("");
   const full = useTreeFull();
   return (
-    <FormModal title={`A position inside ${item.name}`} submitLabel="Create" canSubmit={!full.why && !!name.trim() && !tooLong(name)} missing={full.why} onClose={onClose}
+    <FormModal title={`A position inside ${item.name}`} submitLabel="Create" canSubmit={!full.why && !nameMissing(name)} missing={full.why || nameMissing(name, "the position")} onClose={onClose}
                onSubmit={async () => onDone(await createMaintenancePosition({ name, parent_id: item.id }))}>
       <TreeCapNotice hit={full.hit} />
       <p className="text-muted">It travels with {item.name}: whatever is fitted to it goes where the item goes.</p>

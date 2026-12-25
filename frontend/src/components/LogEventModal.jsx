@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { logPositionEvent } from "../api.js";
-import { SHORT_TEXT, tooLong } from "../maintenanceText.js";
+import { SHORT_TEXT, lengthMissing } from "../maintenanceText.js";
 import { Field } from "./MaintenanceParts.jsx";
 import FormModal from "./ui/FormModal.jsx";
 import { useWorkManagementOn } from "../ConfigProvider.jsx";
@@ -18,12 +18,12 @@ export default function LogEventModal({ positionId, positionName, today, onClose
   const [eventType, setEventType] = useState("");
   const [note, setNote] = useState("");
   const [when, setWhen] = useState(today || "");
-  const canSubmit = !!eventType.trim() && !tooLong(eventType) && !!when;
+  const missing = !eventType.trim() ? "Say what happened." : lengthMissing(eventType, "what happened") || (when ? null : "Say the day it happened.");
   const submit = async () => {
     onDone(await logPositionEvent(positionId, { event_type: eventType.trim(), note: note.trim(), when }));
   };
   return (
-    <FormModal title="Log an event" submitLabel="Log it" pendingLabel="Logging…" canSubmit={canSubmit}
+    <FormModal title="Log an event" submitLabel="Log it" pendingLabel="Logging…" canSubmit={!missing} missing={missing}
                onClose={onClose} onSubmit={submit}>
       <p className="text-muted fr-modal-where">At <strong>{positionName || "this position"}</strong></p>
       <p className="text-muted">{workOrders ? "Tasks here, or inside it, set to run on this event raise their work orders."
@@ -31,7 +31,7 @@ export default function LogEventModal({ positionId, positionName, today, onClose
       <Field label="What happened" text={eventType} max={SHORT_TEXT}>
         <TextInput autoFocus value={eventType} placeholder="e.g. Lightning strike" onChange={(e) => setEventType(e.target.value)} />
       </Field>
-      <Field label="Details (optional)">
+      <Field label="Details" optional>
         <TextArea rows={2} value={note} placeholder="e.g. Board tripped at 3 pm" onChange={(e) => setNote(e.target.value)} />
       </Field>
       <Field label="When">

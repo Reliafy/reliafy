@@ -43,7 +43,7 @@ A list filters by type, kind or status with **one drop-down**, `ListFilter` (a `
 
 ## On a phone: one row look
 
-At 720px and under, a `list-rows` table is a list. Each row is **the name** (the first cell, or the one after `lib-pick`) on its own line in the text colour; **one meta line** under it, every other cell that isn't `lib-opt`, in order, joined by " · " and wrapping like a sentence (a cell that is only a number says what it counts with `data-label`: "Positions 4 · Items 9"); and **the ⋯** at the right, centred on the row (the compare box at the left, where there is one). A tap on the row opens it. A page whose phone row needs words the cells don't have (Orders: "18 days late · North depot") draws the same look itself (`maint-cards`: the name, a meta line and the ⋯).
+At 720px and under, a `list-rows` table is a list. Each row is **the name** (the first cell, or the one after `lib-pick`) on its own line in the text colour; **one meta line** under it, every other cell that isn't `lib-opt`, in order, joined by " · " and wrapping like a sentence (a cell that is only a number, or a date that could be read as another, says what it is with `data-label`: "Positions 4 · Items 9", "Next due 14 Jan"; a cell with nothing to say, a dash or "None", takes `is-none` and is left out); and **the ⋯** at the right, centred on the row (the compare box at the left, where there is one). A tap on the row opens it. A page whose phone row needs words the cells don't have (Orders: "18 days late · North depot") draws the same look itself (`maint-cards`: the name, a meta line and the ⋯).
 
 ## Rules
 

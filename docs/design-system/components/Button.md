@@ -2,12 +2,12 @@
 
 The app's buttons: a bare `<button>` is the primary style; the other variants are classes on it, so plain markup and the component look alike.
 
-**The default stays (December 2026).** A bare `<button>` is drawn as the primary (`index.css`, the `button` rule). There are about 1,141 raw `<button>`s against 77 `<Button>`s, so making the bare button quiet would restyle the app at once; it isn't changed now (`consolidation.md`, job 38). Write `<Button>` for an action; give a `<button>` that draws nothing of its own the `plain` class (below).
+**The default stays (December 2026).** A bare `<button>` is drawn as the primary (`index.css`, the `button` rule). There are still far more raw `<button>`s than `<Button>`s (about 1,190 against 340), so making the bare button quiet would restyle the app at once; it isn't changed now (`consolidation.md`, job 38). Write `<Button>` for an action; give a `<button>` that draws nothing of its own the `plain` class (below).
 
 ## Variants
 
 - **primary** (no class) — the ONE next-step action in a view: `accent` fill, `text-on-fill` text, `fs-14` at 600, `radius-md`, `shadow-sm`; hover `accent-hover`.
-- **secondary** — every other action: `bg-surface`, a `border-control` outline, 500. Hovered, it takes an `accent` outline on `accent-wash` with `accent-text`: that accent-outlined look (a "Calculate again" button under the pointer) is secondary's hover, not a variant of its own, and there is no other accent-outlined button.
+- **secondary** — every other action, a record's own section buttons among them (Add photos, Add a counter, Connect): `bg-surface`, a `border-control` outline, 500. Hovered, it takes an `accent` outline on `accent-wash` with `accent-text`: that accent-outlined look (a "Calculate again" button under the pointer) is secondary's hover, not a variant of its own, and there is no other accent-outlined button.
 - **ghost** — low-emphasis actions in toolbars and rows: a transparent outline, `text-secondary`, 500.
 - **danger** (`secondary danger`) — destructive actions: `danger` text and outline. Never a red fill.
 - **link** — an inline text link that runs an action. With `size="sm"` (`.link.sm`) it's the small text button in a table row or a sentence ("Edit", "remove", "Record the first addition"); never borrow a breadcrumb's `crumb-link` for it. Underlined like every link in text; standing alone add `className="quiet"` (see `Link.md`).

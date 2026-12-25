@@ -69,7 +69,7 @@ export default function GrowthTestPlan() {
           <Field label="Average MTBF in it" value={mtbf} onChange={setMtbf} min="0" />
           <Field label="Growth rate" value={rate} onChange={setRate} min="0" max="1" />
           <Field label="Target MTBF" value={target} onChange={setTarget} min="0" />
-          <Field label="Planned test time (optional)" value={total} onChange={setTotal} min="0" />
+          <Field label="Planned test time" optional value={total} onChange={setTotal} min="0" />
           <Field label="Unit" type="text" value={unit} onChange={setUnit} placeholder="e.g. hours" />
         </div>
         {missing.length > 0 && <InlineError as="p" warning>Needs {missing.join(", ")}.</InlineError>}

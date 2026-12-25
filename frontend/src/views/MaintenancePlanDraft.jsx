@@ -18,6 +18,7 @@ import EmptyState from "../components/ui/EmptyState.jsx";
 import FormModal from "../components/ui/FormModal.jsx";
 import Loading from "../components/ui/Loading.jsx";
 import PageHeader from "../components/ui/PageHeader.jsx";
+import ScrollCue from "../components/ui/ScrollCue.jsx";
 import SegmentedControl from "../components/ui/SegmentedControl.jsx";
 import Toast from "../components/ui/Toast.jsx";
 import { PageTitle } from "../components/usePageTitle.js";
@@ -237,12 +238,12 @@ function Conflicts({ rows, canTake, busy, onTake }) {
   return (
     <Callout tone="warning" role={null} title="Somebody has changed the same things since" className="mb-4"
              actions={canTake && <button className="secondary sm" disabled={busy} onClick={onTake}>{busy ? "Previewing…" : "Preview it again with these in"}</button>}>
-      <div className="maint-scroll"><table className="table table-compact">
+      <ScrollCue className="maint-scroll"><table className="table table-compact">
         <thead><tr><th>What</th><th>Field</th><th>When this was saved</th><th className="maint-nowrap">Now</th><th>With this draft</th></tr></thead>
         <tbody>{rows.map((r) => (
           <tr key={`${r.id}-${r.field}`}><td className="plan-name">{r.name}</td><td className="maint-nowrap">{r.field || "—"}</td><td className="plan-words">{r.then || "—"}</td><td className="plan-words">{r.now}</td><td className="plan-words">{r.draft || "—"}</td></tr>
         ))}</tbody>
-      </table></div>
+      </table></ScrollCue>
     </Callout>
   );
 }
@@ -254,7 +255,7 @@ function Changes({ draft, preview, canEdit, home, onDrop }) {
         <EmptyState inline>Nothing in it yet. {canEdit && (home ? <Link className="link" to={planPath(home, draft.id)}>Add changes from the plan</Link>
           : <>Open an asset&apos;s plan from <Link className="link" to={PLANS_PATH}>Plans</Link> and choose Add to it.</>)}</EmptyState>
       ) : (
-        <div className="maint-scroll"><table className="table">
+        <ScrollCue className="maint-scroll"><table className="table">
           <thead><tr><th>Change</th><th>Task or package</th><th>Detail</th>{canEdit && <th><span className="sr-only">Actions</span></th>}</tr></thead>
           <tbody>{draft.changes.map((op, i) => {
             const tried = preview?.changes?.[i];
@@ -267,7 +268,7 @@ function Changes({ draft, preview, canEdit, home, onDrop }) {
               </tr>
             );
           })}</tbody>
-        </table></div>
+        </table></ScrollCue>
       )}
     </Panel.Section>
   );
@@ -285,17 +286,17 @@ function Year({ year, workOrders }) {
   return (
     <>
       <Panel.Section title="The next 12 months" headingLevel={2} page>
-        <div className="maint-scroll"><table className="table table-numbers">
+        <ScrollCue className="maint-scroll"><table className="table table-numbers table-pin">
           <thead><tr><th>From {fmtDate(year.from)}</th><th>Now</th><th>With this draft</th><th>Difference</th></tr></thead>
           <tbody>{beforeAfterRows(year, { workOrders }).map((r) => (
             <tr key={r.label}><th scope="row">{r.label}</th>
               {["before", "after", "change"].map((k) => <td key={k}>{r[k]}{r.notes[k] && <span className="cell-range text-muted sm">{r.notes[k]}</span>}</td>)}</tr>
           ))}</tbody>
-        </table></div>
+        </table></ScrollCue>
       </Panel.Section>
       <Panel.Section title="Tasks that move" count={tasks.length} headingLevel={2} page>
         {tasks.length === 0 ? <EmptyState inline>No task&apos;s dates, hours or cost change in the next 12 months.</EmptyState> : (
-          <div className="maint-scroll"><table className="table">
+          <ScrollCue className="maint-scroll"><table className="table">
             <thead><tr><th>Task</th><th>Next due</th><th className="num">Times<span className="th-unit">a year</span></th><th className="num">Hours<span className="th-unit">a year</span></th>
               <th className="num">Cost<span className="th-unit">a year</span></th></tr></thead>
             <tbody>{tasks.map((t) => (
@@ -305,18 +306,18 @@ function Year({ year, workOrders }) {
                 <td className="num"><Moved pair={t.hours} /></td><td className="num"><Moved pair={t.cost} /></td>
               </tr>
             ))}</tbody>
-          </table></div>
+          </table></ScrollCue>
         )}
       </Panel.Section>
       {packages.length > 0 && (
         <Panel.Section title="Package visits that move" count={packages.length} headingLevel={2} page>
-          <div className="maint-scroll"><table className="table">
+          <ScrollCue className="maint-scroll"><table className="table">
             <thead><tr><th>Package</th><th>Next visit</th><th className="num">Visits<span className="th-unit">a year</span></th></tr></thead>
             <tbody>{packages.map((p) => (
               <tr key={p.id}><td>{p.name}{p.state && <> <Chip tone={p.tone}>{p.state}</Chip></>}</td>
                 <td className="maint-nowrap"><Moved pair={p.next} /></td><td className="num"><Moved pair={p.times} /></td></tr>
             ))}</tbody>
-          </table></div>
+          </table></ScrollCue>
         </Panel.Section>
       )}
     </>
@@ -327,7 +328,7 @@ function Jobs({ jobs, canChoose, onChoose }) {
   return (
     <Panel.Section title="Open work orders" count={jobs.length} headingLevel={2} page>
       <p className="text-muted mt-0">One that hasn&apos;t been started is updated. One that has is left as it is, with a note on it saying the plan has changed. Choose otherwise for any of them.</p>
-      <div className="maint-scroll"><table className="table">
+      <ScrollCue className="maint-scroll"><table className="table">
         <thead><tr><th>Work order</th><th>Due</th><th>What changes on it</th><th>When this is issued</th></tr></thead>
         <tbody>{jobs.map((j) => (
           <tr key={j.id}>
@@ -338,7 +339,7 @@ function Jobs({ jobs, canChoose, onChoose }) {
             <td className="plan-choice"><SegmentedControl size="sm" label={`Work order ${j.number}`} options={JOB_CHOICES} value={j.choice} onChange={(c) => onChoose(j, c)} disabled={!canChoose} /></td>
           </tr>
         ))}</tbody>
-      </table></div>
+      </table></ScrollCue>
     </Panel.Section>
   );
 }
@@ -347,12 +348,12 @@ const HAPPENED = { opened: "Started", edited: "Edited", sent: "Sent for approval
 function History({ rows }) {
   return (
     <Panel.Section title="History" count={rows.length} headingLevel={2} page defaultOpen={false}>
-      <div className="maint-scroll"><table className="table">
+      <ScrollCue className="maint-scroll"><table className="table">
         <thead><tr><th>Date</th><th>What</th><th>By</th><th>Note</th></tr></thead>
         <tbody>{[...rows].reverse().map((h, i) => (
           <tr key={i}><td className="maint-nowrap">{fmtDate(h.on)}</td><td>{HAPPENED[h.what] || h.what}</td><td>{h.by_name || "—"}</td><td className="plan-words">{h.note || "—"}</td></tr>
         ))}</tbody>
-      </table></div>
+      </table></ScrollCue>
     </Panel.Section>
   );
 }

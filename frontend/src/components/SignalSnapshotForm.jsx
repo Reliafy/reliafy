@@ -196,7 +196,7 @@ export default function SignalSnapshotForm({ ch, onDone, onCancel }) {
                   <TextInput type="number" inputMode="decimal" step="any" value={scale} onChange={(e) => setScale(e.target.value)} />
                 </Field>
               )}
-              <Field label="Running speed, rpm (optional)" size="compact">
+              <Field label="Running speed, rpm" optional size="compact">
                 <TextInput type="number" inputMode="decimal" min="0" step="any" value={rpm} onChange={(e) => setRpm(e.target.value)} placeholder={ch.rpm ? `${ch.rpm} (the channel's)` : ""} />
               </Field>
               <Field label="Was the machine running?" size="compact">
@@ -206,7 +206,7 @@ export default function SignalSnapshotForm({ ch, onDone, onCancel }) {
                   <option value="no">Stopped</option>
                 </Select>
               </Field>
-              <Field label="Note (optional)" size="compact"><TextInput value={note} onChange={(e) => setNote(e.target.value)} maxLength={500} /></Field>
+              <Field label="Note" optional size="compact"><TextInput value={note} onChange={(e) => setNote(e.target.value)} maxLength={500} /></Field>
             </>
           )}
         </div>

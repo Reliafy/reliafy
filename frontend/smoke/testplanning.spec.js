@@ -26,10 +26,10 @@ test("Demonstration: each option's total test time, and a plan's figures carried
   await open(page, "/strategy/test-planning");
   // A finished test read on its own starts with no target; back on the plan the example is there again.
   await page.getByRole("radio", { name: "Read a finished test" }).click();
-  await expect(page.getByLabel("Target reliability (optional)")).toHaveValue("");
+  await expect(page.getByLabel("Target reliability", { exact: true })).toHaveValue("");
   await page.getByRole("radio", { name: "Plan it" }).click();
   await expect(page.getByLabel("Target reliability", { exact: true })).toHaveValue("95");
-  await page.getByLabel("Mission time (optional)").fill("5000");
+  await page.getByLabel("Mission time", { exact: true }).fill("5000");
   await page.getByLabel("Test length per unit (× mission)").fill("1.5");
   await page.getByLabel("Weibull shape β").fill("2");
   await page.getByRole("button", { name: "Calculate" }).click();
@@ -46,7 +46,7 @@ test("Demonstration: a finished test read back, saved, and opened again to chang
   await page.getByRole("radio", { name: "Read a finished test" }).click();
   await page.getByLabel("Units tested").fill("45");
   await page.getByLabel("Failures seen").fill("1");
-  await page.getByLabel("Target reliability (optional)").fill("95");
+  await page.getByLabel("Target reliability", { exact: true }).fill("95");
   await page.getByRole("button", { name: "Calculate", exact: true }).click();
   const answer = page.getByTestId("plan-answer");
   await expect(answer).toContainText("≥ 91.6%", { timeout: 20_000 });

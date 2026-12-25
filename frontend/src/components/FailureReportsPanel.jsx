@@ -60,7 +60,7 @@ const PAGE = 50;
 function PickPositionModal({ positions, onClose, onPick }) {
   const [id, setId] = useState(positions[0]?.id || null);
   return (
-    <FormModal title="Which position?" submitLabel="Next" canSubmit={!!id} onClose={onClose}
+    <FormModal title="Which position?" submitLabel="Next" canSubmit={!!id} missing={id ? null : "Pick the position it happened at."} onClose={onClose}
                onSubmit={async () => onPick(positions.find((p) => p.id === id))}>
       <p className="text-muted">A failure report sits at a position. Pick the one it happened at.</p>
       <Field label="Position">
@@ -93,7 +93,7 @@ function PickItemModal({ items, onClose, onPick }) {
     onPick(at ? { ...it, id: at.id, name: at.name } : it);
   };
   return (
-    <FormModal title="Which item?" submitLabel="Next" canSubmit={!!id} onClose={onClose} onSubmit={async () => pick()}>
+    <FormModal title="Which item?" submitLabel="Next" canSubmit={!!id} missing={id ? null : "Pick the item it happened on."} onClose={onClose} onSubmit={async () => pick()}>
       <p className="text-muted">A failure report is about one item built from this product. Pick the one it happened on, then where on it.</p>
       <Field label="Item (serial)">
         <Select value={id} autoFocus onChange={(e) => setId(e.target.value)}>

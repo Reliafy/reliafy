@@ -46,7 +46,7 @@ function PickAndAttach({ model, places, onClose }) {
   const attach = async () => { const why = await at.attach(); if (why) throw new Error(why); };
   return (
     <FormModal title={TITLE} submitLabel={attachLabel(at.chosen)} pendingLabel="Attaching…" onClose={onClose} onSubmit={attach}
-               canSubmit={at.chosen.length > 0}>
+               canSubmit={at.chosen.length > 0} missing={at.chosen.length ? null : "Tick at least one position."}>
       <PositionsToPick at={at} intro={`${model.name} on your assets' positions: each is forecast from it, at its own age.`} />
     </FormModal>
   );

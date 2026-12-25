@@ -17,6 +17,9 @@ export function failureModeReady(value) {
   return value?.choice !== "new" || !!(value.typed || "").trim();
 }
 
+// What's missing from it, for a form's greyed submit, or null.
+export const failureModeMissing = (value) => (failureModeReady(value) ? null : "Name the new failure mode.");
+
 // Whether a mode is named at all.
 export function failureModeNamed(value) {
   const body = failureModeBody(value);

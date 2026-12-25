@@ -143,7 +143,7 @@ for (const width of [1280, 400]) {
     await form.getByRole("button", { name: "Add stop" }).click();
     await expect(section.getByText(`${set.name} · 3 h, planned`)).toBeVisible();
     await choose(page.getByLabel("What was done"), "repair");
-    await choose(page.getByLabel("Cause (optional)"), "installation");
+    await choose(page.getByLabel("Cause", { exact: true }), "installation");
     await page.getByLabel("What was done").scrollIntoViewIfNeeded();
     await shot(page, `job-close-${width}`);
     expect(await sideways(page)).toBeLessThanOrEqual(0);
@@ -209,7 +209,7 @@ for (const width of [1280, 400]) {
     await page.getByRole("group", { name: LINES[1], exact: true }).getByRole("radio", { name: "Pass" }).click();
     await page.getByRole("radio", { name: "Done with a problem" }).click();
     await page.getByRole("radio", { name: "Degraded" }).click();
-    await choose(page.getByLabel("Cause (optional)"), "wear");
+    await choose(page.getByLabel("Cause", { exact: true }), "wear");
     await page.getByLabel("What was wrong?").fill("Glazed");
     await page.getByRole("button", { name: "Save", exact: true }).click();
     await expect(page.getByText("Degraded: Glazed. Cause: wear")).toBeVisible();

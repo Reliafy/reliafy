@@ -283,14 +283,14 @@ export default function DemonstrationTest({ initial: link = null, saved = null }
           {byB
             ? <PercentField label="B-life (% failed)" value={bLife} onChange={setBLife} check={pcts.checks.bLife} />
             : attribute
-            ? <PercentField label={reading ? "Target reliability (optional)" : "Target reliability"} value={reliability}
+            ? <PercentField label="Target reliability" value={reliability}
                             onChange={setReliability} check={pcts.checks.reliability} optional={reading}
                             placeholder={reading ? "e.g. 95" : undefined} />
-            : field(reading ? "Target MTBF (optional)" : "MTBF to demonstrate", mtbf, setMtbf, { min: "0" })}
+            : field(reading ? "Target MTBF" : "MTBF to demonstrate", mtbf, setMtbf, { min: "0", optional: reading })}
           {byB && field("Life required", missionTime, setMissionTime, { min: "0" })}
           <PercentField label="Confidence" value={confidence} onChange={setConfidence} check={pcts.checks.confidence}
                         hint="One-sided: a lower bound on what it demonstrates" />
-          {attribute && !byB && field("Mission time (optional)", missionTime, setMissionTime, { min: "0" })}
+          {attribute && !byB && field("Mission time", missionTime, setMissionTime, { min: "0", optional: true })}
           <Field label="Unit">
             <TextInput placeholder="e.g. hours" value={unit} onChange={(e) => setUnit(e.target.value)} />
           </Field>
@@ -307,21 +307,23 @@ export default function DemonstrationTest({ initial: link = null, saved = null }
           {attribute && !byTime &&
             field(byB ? "Test length per unit (× the life)" : "Test length per unit (× mission)", multiple, setMultiple, { min: "0.01", max: "100" })}
           {byTime && field("Units available", units, setUnits, { min: "1", step: "1" })}
-          {!reading && !attribute && field("Units on test (optional)", onTest, setOnTest, { min: "1", step: "1", placeholder: "e.g. 20" })}
+          {!reading && !attribute && field("Units on test", onTest, setOnTest, { optional: true, min: "1", step: "1", placeholder: "e.g. 20" })}
           {attribute &&
-            field(byTime || Number(multiple) !== 1 ? "Weibull shape β" : "Weibull shape β (optional)", shapeShown, setShapeByHand, {
+            field("Weibull shape β", shapeShown, setShapeByHand, {
+              optional: !byTime && Number(multiple) === 1,
               min: "0",
               placeholder: "e.g. 2",
             })}
           {reading ? null : attribute
-            ? <PercentField label={twoRisk ? "Good design's reliability" : "Design's true reliability (optional)"}
+            ? <PercentField label={twoRisk ? "Good design's reliability" : "Design's true reliability"} optional={!twoRisk}
                 value={design} onChange={setDesign} check={pcts.checks.design} placeholder="e.g. 99" />
-            : field(twoRisk ? "Good design's MTBF" : "Design's true MTBF (optional)", design, setDesign, {
+            : field(twoRisk ? "Good design's MTBF" : "Design's true MTBF", design, setDesign, {
+                optional: !twoRisk,
                 min: "0",
                 placeholder: "e.g. 3000",
               })}
           {!reading && (
-            <PercentField label="Producer's risk (optional)" value={producerRisk} onChange={setProducerRisk}
+            <PercentField label="Producer's risk" optional value={producerRisk} onChange={setProducerRisk}
               check={pcts.checks.producerRisk} placeholder="e.g. 20" />
           )}
         </div>

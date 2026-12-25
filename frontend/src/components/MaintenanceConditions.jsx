@@ -14,7 +14,7 @@ import { subtreeIds } from "../maintenanceItemClasses.js";
 import {
   conditionImportSummary, conditionKindText, conditionText, pickable, sourcePath, sourceText,
 } from "../maintenanceConditions.js";
-import { DESCRIPTION_HINT, tooLong } from "../maintenanceText.js";
+import { DESCRIPTION_HINT, nameMissing } from "../maintenanceText.js";
 import { classesPath } from "../redirects.js";
 import LoadFailed from "./LoadFailed.jsx";
 import Loading from "./ui/Loading.jsx";
@@ -125,9 +125,10 @@ function ConditionModal({ target, view, entry, onClose, onDone }) {
   }, []);
   const chosen = entry?.condition || (register || []).find((c) => c.id === conditionId);
   const options = pickable(register || [], view);
+  const missing = chosen ? null : register === null ? "Reading the conditions…" : register.length ? "Choose a condition." : "Add a condition on the Classes page first.";
   return (
     <FormModal title={entry ? `${entry.condition.display} on ${target.name}` : `What ${target.name} is exposed to`}
-               submitLabel="Save" canSubmit={!!chosen} onClose={onClose}
+               submitLabel="Save" canSubmit={!!chosen} missing={missing} onClose={onClose}
                onSubmit={async () => onDone(await setTargetCondition(target.id, {
                  conditionId: chosen.id, action: "apply", value: value === "" ? null : value, note,
                }))}>
@@ -148,7 +149,7 @@ function ConditionModal({ target, view, entry, onClose, onDone }) {
           <QuantityInput label="Value, if known" value={value} onChange={setValue} suffix={chosen.unit || null} />
         </Field>
       )}
-      <Field label="Note (optional)">
+      <Field label="Note" optional>
         <TextInput value={note} placeholder="e.g. salt spray, severe" onChange={(e) => setNote(e.target.value)} />
       </Field>
       {target.kind === "Interface" ? (
@@ -301,7 +302,7 @@ function KindFields({ f, setF }) {
         </Select>
       </Field>
       {f.kind === "value" && (
-        <Field label="Unit (optional)"><TextInput value={f.unit} placeholder="e.g. °C, %RH, ppt" maxLength={20}
+        <Field label="Unit" optional><TextInput value={f.unit} placeholder="e.g. °C, %RH, ppt" maxLength={20}
                                               onChange={(e) => setF({ ...f, unit: e.target.value })} /></Field>
       )}
     </>
@@ -312,14 +313,14 @@ function NewConditionModal({ parentId, conditions, onClose, onDone }) {
   const [f, setF] = useState({ name: "", parent_id: parentId, kind: "presence", unit: "", code: "", description: "" });
   const set = (k) => (e) => setF({ ...f, [k]: e.target.value });
   return (
-    <FormModal title="New condition" submitLabel="Create" canSubmit={!!f.name.trim() && !tooLong(f.name)} onClose={onClose}
+    <FormModal title="New condition" submitLabel="Create" canSubmit={!nameMissing(f.name)} missing={nameMissing(f.name, "the condition")} onClose={onClose}
                onSubmit={async () => onDone(await createCondition(f))}>
       <Field label="Name" text={f.name} hint={DESCRIPTION_HINT}><TextInput autoFocus value={f.name} placeholder="e.g. Outdoor, Seawater, Zone 1" onChange={set("name")} /></Field>
       <Field label="Inside"><ConditionPicker conditions={conditions} value={f.parent_id} emptyLabel="Nothing (top level)"
                                              onChange={(v) => setF({ ...f, parent_id: v })} /></Field>
       <KindFields f={f} setF={setF} />
-      <Field label="Code (optional: your own)"><TextInput value={f.code} onChange={set("code")} /></Field>
-      <Field label="Description (optional)"><TextInput value={f.description} onChange={set("description")} /></Field>
+      <Field label="Code" optional help="Your own."><TextInput value={f.code} onChange={set("code")} /></Field>
+      <Field label="Description" optional><TextInput value={f.description} onChange={set("description")} /></Field>
     </FormModal>
   );
 }
@@ -328,7 +329,7 @@ function EditConditionModal({ c, onClose, onDone }) {
   const [f, setF] = useState({ name: c.name, kind: c.kind, unit: c.unit, code: c.code, description: c.description });
   const set = (k) => (e) => setF({ ...f, [k]: e.target.value });
   return (
-    <FormModal title={`Edit ${c.name}`} submitLabel="Save" canSubmit={!!f.name.trim() && !tooLong(f.name)} onClose={onClose}
+    <FormModal title={`Edit ${c.name}`} submitLabel="Save" canSubmit={!nameMissing(f.name)} missing={nameMissing(f.name, "the condition", "save it")} onClose={onClose}
                onSubmit={async () => onDone(await updateCondition(c.id, f))}>
       <Field label="Name" text={f.name} hint={DESCRIPTION_HINT}><TextInput value={f.name} onChange={set("name")} /></Field>
       <KindFields f={f} setF={setF} />
@@ -363,7 +364,7 @@ function ImportConditionsModal({ onClose, onDone }) {
   const body = (dryRun) => ({ format, text, dryRun, source: file ? `Imported from ${file.name}` : "imported" });
   return (
     <FormModal title="Import conditions" submitLabel={preview?.ok ? "Import" : "Check it"} canSubmit={text !== null}
-               onClose={onClose}
+               missing={text === null ? "Choose the file with your conditions." : null} onClose={onClose}
                onSubmit={async () => (preview?.ok ? (await importConditions(body(false)), onDone())
                  : setPreview(await importConditions(body(true))))}>
       <p className="text-muted">

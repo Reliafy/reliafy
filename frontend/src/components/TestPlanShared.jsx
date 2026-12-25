@@ -15,9 +15,9 @@ import ProPrompt from "./ui/ProPrompt.jsx";
 import { formatNumber, formatPercent } from "../format.js";
 
 // The shared Field (label above) round a TextInput; the value comes back as text.
-export function Field({ label, value, onChange, type = "number", ...props }) {
+export function Field({ label, optional = false, value, onChange, type = "number", ...props }) {
   return (
-    <UiField label={label}>
+    <UiField label={label} optional={optional}>
       <TextInput
         type={type}
         step={type === "number" ? "any" : undefined}

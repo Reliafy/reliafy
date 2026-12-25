@@ -237,3 +237,12 @@ test("a temperature is typed with its unit and read in kelvin", async () => {
   assert.equal(limitProblem(inp, "80 °C"), null);
   assert.equal(limitProblem(inp, "20 °C").severity, "warn");
 });
+
+test("Try it starts with a value in the boxes a component has, and only those", async () => {
+  const { tryStart } = await import("./covariate.js");
+  const box = (key) => ({ key });
+  assert.deepEqual(tryStart([box("demands"), box("running_hours"), box("calendar_hours")]), { demands: "12", running_hours: "24" });
+  assert.deepEqual(tryStart([box("calendar_hours"), box("demands")]), { demands: "12" });
+  assert.deepEqual(tryStart([box("length_ft")]), {});
+  assert.deepEqual(tryStart(), {});
+});

@@ -62,7 +62,7 @@ mode)**. No distribution is assumed: the curves come straight from the data.
 
 ![The Model step with a failure-mode column mapped: competing risks, and an optional column to compare groups](/guides/img/crisk-01-model-step.png)
 
-**Compare groups (optional)** takes a column such as site or supplier. Leave it
+**Compare groups** (optional) takes a column such as site or supplier. Leave it
 blank for now. Press **Fit by failure mode**, then **Save this model**.
 
 ## Read the result
@@ -143,7 +143,7 @@ mode that actually ended its life.
 
 ## Do the modes differ between groups?
 
-Fit again with a column in **Compare groups (optional)**, such as `site`. The
+Fit again with a column in **Compare groups** (optional), such as `site`. The
 panel gains a **By site** row; click it to open **Diagnostics**, where **Do the
 modes differ by site?** has **Gray's test** on each mode. The sample model
 already has this. A table gives the share of each site's units that failed from

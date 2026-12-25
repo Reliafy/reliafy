@@ -26,7 +26,7 @@ export function NewPartModal({ kinds = {}, onClose, onDone, place = null, start 
   const [on, setOn] = useState(place?.positionId || place?.positions?.[0]?.id || null);
   const [quantity, setQuantity] = useState("1");
   const set = (k) => (e) => setF({ ...f, [k]: e.target.value });
-  const ready = !!f.part_number.trim() && !!f.name.trim() && (!place || (!!on && Number(quantity) > 0));
+  const missing = newPartMissing(f) || (!place ? null : !on ? "Choose the position whose parts list it goes on." : Number(quantity) > 0 ? null : "Give a quantity more than 0.");
   const submit = async () => {
     const part = await createMaintenancePart({ ...f, unit_cost: f.unit_cost === "" ? null : Number(f.unit_cost) });
     if (!place) return onDone(part);
@@ -34,7 +34,7 @@ export function NewPartModal({ kinds = {}, onClose, onDone, place = null, start 
     return onDone({ ...part, on });
   };
   return (
-    <FormModal title="New part" submitLabel="Add" canSubmit={ready} onClose={onClose} onSubmit={submit}>
+    <FormModal title="New part" submitLabel="Add" canSubmit={!missing} missing={missing} onClose={onClose} onSubmit={submit}>
       <Field label="Part number"><TextInput autoFocus value={f.part_number} onChange={set("part_number")} /></Field>
       <Field label="Name"><TextInput value={f.name} placeholder="e.g. Magnesium anode" onChange={set("name")} /></Field>
       {place && (
@@ -46,18 +46,18 @@ export function NewPartModal({ kinds = {}, onClose, onDone, place = null, start 
                  onChange={(e) => setQuantity(e.target.value)} /></Field>
         </>
       )}
-      <Field label="Manufacturer (optional)"><TextInput value={f.manufacturer} onChange={set("manufacturer")} /></Field>
+      <Field label="Manufacturer" optional><TextInput value={f.manufacturer} onChange={set("manufacturer")} /></Field>
       <Field label="Cost each" optional>
         <QuantityInput label="Cost each" min="0" value={f.unit_cost} suffix={workspaceCurrency()} chars={8}
                        onChange={(v) => setF({ ...f, unit_cost: v })} />
       </Field>
       {kinds.classes?.length > 0 && (
-        <Field label="Item class (optional: what kind of thing it is)">
+        <Field label="Item class" optional help="What kind of thing it is.">
           <ClassPicker classes={kinds.classes} value={f.item_class_id} onChange={(v) => setF({ ...f, item_class_id: v })} />
         </Field>
       )}
       {kinds.makers?.length > 0 && (
-        <Field label="Manufacturer in the register (optional)">
+        <Field label="Manufacturer in the register" optional>
           <Select value={f.manufacturer_id || ""} onChange={(e) => setF({ ...f, manufacturer_id: e.target.value || null })}>
             <option value="">None</option>
             {kinds.makers.map((mk) => <option key={mk.id} value={mk.id}>{mk.name}</option>)}
@@ -70,7 +70,8 @@ export function NewPartModal({ kinds = {}, onClose, onDone, place = null, start 
 
 export const NEW_PART = "+new";
 export const BLANK_PART = { part_number: "", name: "", unit_cost: "" };
-export const newPartReady = (part) => !!part.part_number.trim() && !!part.name.trim();
+// What a new part still needs before it can be added, or null.
+export const newPartMissing = (part) => (!part.part_number.trim() ? "Give the part its part number." : !part.name.trim() ? "Give the part a name." : null);
 export const createNewPart = (part) => createMaintenancePart({ part_number: part.part_number, name: part.name,
   unit_cost: part.unit_cost === "" ? null : Number(part.unit_cost) });
 
@@ -109,7 +110,8 @@ export function PartEntryModal({ p, entry, onClose, onDone, positions = null }) 
     if (!entry) listMaintenanceParts().then((d) => setCatalogue(d.parts)).catch(() => setCatalogue([]));
   }, [entry]);
   const making = !entry && catalogue !== null && (f.part_id === NEW_PART || catalogue.length === 0);
-  const ready = entry || (making ? newPartReady(fresh) : !!f.part_id);
+  const missing = (entry ? null : making ? newPartMissing(fresh) : f.part_id ? null : catalogue ? "Choose a part." : "Reading the parts…")
+    || (Number(f.quantity) > 0 ? null : "Give a quantity per job more than 0.");
   const partId = async () => {
     if (!making) return f.part_id;
     made.current = made.current || await createNewPart(fresh);
@@ -129,7 +131,7 @@ export function PartEntryModal({ p, entry, onClose, onDone, positions = null }) 
   return (
     <FormModal title={entry ? `${entry.part.part_number} on ${p.name}` : `Add a part to ${positions ? "a parts list" : p.name}`}
                submitLabel={entry ? "Save" : "Add"} onClose={onClose}
-               canSubmit={!!ready && Number(f.quantity) > 0}
+               canSubmit={!missing} missing={missing}
                onSubmit={async () => onDone(entry ? await updatePositionPart(entry.id, body)
                  : await addPositionPart(here.id, { ...body, part_id: await partId() }))}>
       {!entry && positions && (
@@ -164,7 +166,7 @@ export function PartEntryModal({ p, entry, onClose, onDone, positions = null }) 
         <Field label="Keep at least (blank: one job's worth)"><TextInput type="number" inputMode="decimal" min="0" step="any"
                value={f.min} onChange={set("min")} /></Field>
       )}
-      <Field label="Compatibility notes (optional)"><TextArea rows={2} value={f.notes}
+      <Field label="Compatibility notes" optional><TextArea rows={2} value={f.notes}
              placeholder="e.g. needs the matching button kit; fits from serial 4000 on" onChange={set("notes")} /></Field>
       <p className="text-muted">What supersedes a part, and the parts interchangeable with it, come from the catalogue.</p>
     </FormModal>

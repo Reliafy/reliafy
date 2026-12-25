@@ -49,7 +49,7 @@ export function IssueDialog({ reportId, onClose, onIssued }) {
                onSubmit={async () => onIssued(await issueReport(reportId, note.trim()))}>
       <div className="stack gap-3">
         <p className="m-0">Keeps this page as it reads now, with the next issue number and today's date. A link to an issue always shows that issue.</p>
-        <Field label="Note (optional)" help="Shown on the issue, to whoever reads it.">
+        <Field label="Note" optional help="Shown on the issue, to whoever reads it.">
           <TextInput value={note} maxLength={MAX_NOTE} placeholder="e.g. Third draft, for the site to check" autoFocus onChange={(e) => setNote(e.target.value)} />
         </Field>
         <p className="text-muted sm m-0">
