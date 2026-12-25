@@ -39,6 +39,14 @@ test("a kind's other columns are asked for by name too", () => {
   assert.equal(notReady(plan, form), "");
 });
 
+test("a work order sheet needs a closing date or a status, and is told apart by either", () => {
+  const orders = sheet({ needs: ["position"], one_of: ["fitted", "removed"] });
+  const form = { columns: { position: "Functional Loc." }, values: {}, dateFormat: "auto" };
+  assert.equal(notReady(orders, form), "Say which column is “Fitted” or “Removed”.");
+  assert.equal(notReady(orders, { ...form, columns: { ...form.columns, removed: "Date removed" } }), "");
+  assert.equal(kindOf("work_orders").label, "Work orders");
+});
+
 test("the form starts from the suggestion, or from a saved mapping laid over the sheet", () => {
   assert.deepEqual(startFrom(sheet()), { columns: sheet().columns, values: {}, dateFormat: "auto" });
   const saved = {
@@ -128,5 +136,8 @@ test("rows, counts and what it came to", () => {
   assert.equal(unlisted([{ rows: [1, 2] }, { rows: [] }], 10), 7);
   assert.equal(changesSomething({ new: 0, ids_added: 0 }), false);
   assert.equal(changesSomething({ new: 0, ids_added: 2 }), true);
+  // Nothing new, and a job here takes its old number, or is closed as the sheet says.
+  assert.equal(changesSomething({ new: 0, matched: 1, closed_here: 0 }), true);
+  assert.equal(changesSomething({ new: 0, matched: 0, closed_here: 1 }), true);
   assert.equal(doneText({ summary: "3 new rows, 0 already here." }), "Imported. 3 new rows, 0 already here.");
 });

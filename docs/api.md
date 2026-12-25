@@ -180,20 +180,31 @@ bring the history (or the tree) in first.
 | `package` | Tasks with the same package are done together. One whose dates don't fit the package's visits stays on its own dates, and `notes` says so |
 | `trade`, `instructions`, `reference`, `external_id` | The rest of the task, and its own id in the other system |
 
-`work_orders`, one row per finished work order (a row with no closing date is
-still open: it is left out, and counted):
+`work_orders`, one row per work order, closed or still open. A row with a closing
+date is closed. `closed`, `status` or both are needed:
 
 | Field | What it holds |
 |---|---|
 | `external_id` | Its number in the other system. It gets a new number here, after the last one used |
-| `position` or `item`, `title`, `type` | Where, what, and whether it was preventive, corrective or an inspection |
-| `opened`, `closed` | Its days. `closed` can't be before `opened` or in the future |
+| `position`, `item` or `place`, `title`, `type` | Where (`place`: a location), what, and whether it was preventive, corrective or an inspection |
+| `status` | `open`, `planned`, `in_progress`, `waiting`, `closed` or `cancelled` (left out, and counted). The usual words are read: WAPPR, APPR, INPRG, WMATL, Released, On hold. A row with neither a status nor a closing date is open |
+| `opened`, `closed` | Its days. `closed` can't be before `opened`, and neither can be in the future |
+| `notes` | What the job asks for |
+| `due`, `planned` | For an open one: the day it should be finished by, and the day it's planned to be done |
+| `priority`, `trade` | For an open one: `urgent`, `high`, `normal` or `low`, and who may do it |
+| `assignee` | For an open one: somebody in the team by name or email, or a group by name. Any other name is kept as typed, and `notes` in the answer lists it |
+| `task` | For an open one: the planned task it's for (its `external_id` or name), or the package it's a visit of |
 | `failed`, `failure_mode` | Whether the thing had failed, and how |
 | `replaced`, `new_serial` | Whether the item was changed. A failure that was replaced ends that item's life as a failure, as a work order closed in the app does; one that wasn't is a repair |
 | `done`, `hours`, `cost` | What was done, the labour and the cost |
 
-Imported work orders are finished work: they are closed when they arrive, link
-to no task, and move no due date. No email is sent and no work order opened.
+Closed ones are finished work: they link to no task and move no due date. Open
+ones are work orders like any other. One that names a planned task is linked to
+it, so the app raises no second one for that visit; if it has raised one
+already, that one takes the old number (`matched`). A `due` later than the
+task's own isn't taken, as moving a visit later is a deferral. One that names a
+package is its next visit. No email is sent. The answer counts `closed_orders`,
+`open_orders` and `left_out` (the cancelled ones).
 
 A sheet with those headings (or their usual names) needs nothing else. For any
 other, `profile` says how to read it, by the name of a saved mapping or in
@@ -219,10 +230,13 @@ Save one with `workspace.save_import_profile` (`name`, `columns`, `values`,
   default here) stops there and says what would be made.
 - **Sent again, nothing changes.** A row is found again by its id, else by the
   same position, item and fitted date (parts: number and manufacturer; tasks:
-  position and name; work orders: position, closing day and title):
-  `already_there` counts them. An item that was still fitted and has a
-  `removed` date now is taken out that day (`removals`). Nothing else
-  here is written over; what the sheet says differently is in `notes`.
+  position and name; work orders: position, title and closing day, or the day it
+  was opened while it's open): `already_there` counts them. An item that was
+  still fitted and has a `removed` date now is taken out that day (`removals`).
+  A work order that's open here and has a `closed` date now is closed that day
+  (`closed_here`), unless work has been recorded on it here, it's a package's
+  visit, or closing needs approval: then it's left open, and `notes` says so.
+  Nothing else here is written over; what the sheet says differently is in `notes`.
 - **Dates** are days in the workspace's time zone. `03/04/2021` could be two
   days, so it is refused unless `date_format`, or another date in the sheet,
   says which way round it is.

@@ -37,8 +37,8 @@ from backend.maintenance.imports.rehearsal import Rehearsal
 PLAIN = {"open": ("open", "new"), "planned": ("planned",), "in_progress": ("in progress",), "waiting": ("waiting",)}
 NAMED = 6  # people named in a note before "and 4 more"
 
-LINKED = ("Linked to the planned task named, so the app doesn't raise a second work order for the same visit. With no due "
-          "date in the sheet, it has the task's.")
+LINKED = "Linked to the planned task it names, so the app doesn't raise a second work order for the same visit."
+TASKS_DATE = "There's no due date in the sheet, so it has its planned task's."
 KEPT_DATE = ("The due date in the sheet is after the day the planned task is due here. Moving a visit later needs a reason, "
              "so it keeps the task's date: use Defer on the work order if it should be later.")
 OTHER_VISIT = ("Its due date belongs to a later visit than the next one planned here, so it comes in on its own, not linked. "
@@ -181,8 +181,10 @@ class OpenJobs:
         self.notes.add(o.n, "", LINKED)
         if o.due and latest and o.due > latest:
             self.notes.add(o.n, self.heading("due"), KEPT_DATE)
-        else:
-            due = o.due or due
+        elif o.due:
+            due = o.due
+        elif due:
+            self.notes.add(o.n, "", TASKS_DATE)
         return self._raise(o, on, source, due)
 
     def _visit(self, source: dict) -> tuple[str | None, str | None, str | None]:

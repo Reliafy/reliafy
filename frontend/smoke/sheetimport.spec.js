@@ -1,20 +1,22 @@
-// Another system's sheet brought in from the Orders page: closed work orders with their own headings
-// and codes. The columns are suggested, the codes explained, every row checked, and then it all goes
-// in, closed. The same file again has nothing to import, and a file with a mistake says which row and
-// column to fix. At 1280 px, and at 400 px where the pane takes the screen. The sheets are invented.
+// Another system's sheet brought in from the Orders page: work orders with their own headings and codes.
+// The columns are suggested, the codes explained, every row checked, and then it all goes in: the closed
+// ones closed, and the ones still open into the Open list. The same file again has nothing to import, and a
+// file with a mistake says which row and column to fix. At 1280 px, and at 400 px where the pane takes the
+// screen. The sheets are invented.
 import { test, expect, open, expectHealthy, postOk } from "./health.js";
 import { choose } from "./select.js";
 
 const M = "/api/maintenance";
+const SHOTS = process.env.SMOKE_SHOTS_DIR || ""; // where to keep a picture of the check, when asked
 const HEAD = "Order;Functional Loc.;Order Type;Description;Created on;Actual finish date;Activity code;Total act.costs";
-const csv = (name, rows) => ({ name, mimeType: "text/csv", buffer: Buffer.from([HEAD, ...rows].join("\r\n")) });
+const csv = (name, rows, head = HEAD) => ({ name, mimeType: "text/csv", buffer: Buffer.from([head, ...rows].join("\r\n")) });
 
 const pane = (page) => page.locator(".sheet-import");
 
 async function toColumns(page, file) {
   await page.getByRole("button", { name: "Import from a spreadsheet" }).click();
   await expect(pane(page)).toBeVisible();
-  await page.getByRole("radio", { name: "Closed work orders" }).click();
+  await page.getByRole("radio", { name: "Work orders", exact: true }).click();
   await pane(page).locator("input[type=file]").setInputFiles(file);
   await expect(pane(page).getByRole("button", { name: "Check every row" })).toBeVisible();
   await choose(pane(page).getByLabel("What ZP1 means", { exact: true }), { label: "Corrective" });
@@ -32,7 +34,7 @@ for (const width of [1280, 400]) {
     await open(page, "/maintenance/work-orders");
     await toColumns(page, file);
     await pane(page).getByRole("button", { name: "Check every row" }).click();
-    await expect(pane(page)).toContainText("2 new rows, 0 already here");
+    await expect(pane(page)).toContainText("Brings in 2 closed work orders.");
     expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0);
     await pane(page).getByRole("button", { name: "Import", exact: true }).click();
     await expect(pane(page)).toHaveCount(0);
@@ -50,7 +52,65 @@ for (const width of [1280, 400]) {
     await open(page, "/maintenance/work-orders");
     await toColumns(page, file);
     await pane(page).getByRole("button", { name: "Check every row" }).click();
-    await expect(pane(page)).toContainText("0 new rows, 2 already here");
+    await expect(pane(page)).toContainText("No new work orders. 2 are here already.");
+    await expect(pane(page).getByRole("button", { name: "Import", exact: true })).toBeDisabled();
+  });
+}
+
+const day = (n) => new Date(Date.now() + n * 86400000).toISOString().slice(0, 10);
+
+// The day somebody switches: the closed work orders and the backlog on one sheet, one of them for a planned task here.
+for (const width of [1280, 400]) {
+  test(`open work orders come into the Open list, one linked to its planned task, at ${width} px`, async ({ page, request, problems }) => {
+    await page.setViewportSize({ width, height: 860 });
+    const tag = `o${width}x${Date.now()}`;
+    const pump = await postOk(request, `${M}/positions`, { name: `Backlog pump ${tag}` });
+    await postOk(request, `${M}/positions/${pump.id}/tasks`, { name: `Grease the bearings ${tag}`, interval: 1, unit: "months", last_done: day(-20) });
+    const file = csv("backlog.csv", [
+      `${tag}-1;Backlog pump ${tag};Belt changed ${tag};${day(-30)};COMP;${day(-28)};;;;`,
+      `${tag}-2;Backlog pump ${tag};Seal weeping ${tag};${day(-9)};WMATL;;${day(12)};High;Sam Hill ${tag};`,
+      `${tag}-3;Backlog pump ${tag};Monthly grease ${tag};${day(-4)};WAPPR;;${day(5)};;;Grease the bearings ${tag}`,
+      `${tag}-4;Backlog pump ${tag};Paint it ${tag};${day(-4)};CAN;;;;;`,
+    ], "Order;Functional Loc.;Description;Created on;Status;Actual finish date;Basic fin. date;Priority;Person responsible;Planned task");
+    const check = async () => {
+      await page.getByRole("button", { name: "Import from a spreadsheet" }).click();
+      await page.getByRole("radio", { name: "Work orders", exact: true }).click();
+      await pane(page).locator("input[type=file]").setInputFiles(file);
+      // Nothing to explain: the usual words are known, and the planned finish isn't taken for the finish.
+      await expect(pane(page).getByRole("combobox", { name: /^Due / })).toContainText("Basic fin. date");
+      if (SHOTS) await page.screenshot({ path: `${SHOTS}/${width}-backlog-columns.png` });
+      await pane(page).getByRole("button", { name: "Check every row" }).click();
+    };
+    await open(page, "/maintenance/work-orders");
+    await check();
+    await expect(pane(page)).toContainText("Brings in 1 closed work order and 2 open ones. 1 cancelled one is left out.");
+    await expect(pane(page)).toContainText("Linked to the planned task it names");
+    await expect(pane(page)).toContainText(`Nobody here goes by this name, so it's kept as typed and the work isn't in anybody's My work: Sam Hill ${tag} (1 work order).`);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(0);
+    if (SHOTS) await page.screenshot({ path: `${SHOTS}/${width}-backlog-preview.png` });
+    await pane(page).getByRole("button", { name: "Import", exact: true }).click();
+    await expect(pane(page)).toHaveCount(0);
+
+    // In the Open list, found by the number people know it by.
+    await page.getByPlaceholder("Search open orders…").fill(`${tag}-2`);
+    await expect(page.getByText(`Seal weeping ${tag}`).first()).toBeVisible();
+    await expect(page.getByText(`Monthly grease ${tag}`)).toHaveCount(0);
+    const { work_orders: all } = await (await request.get(`${M}/work-orders?status=open`)).json();
+    const seal = all.find((w) => w.external_id === `${tag}-2`);
+    expect([seal.status, seal.due, seal.priority, seal.assignee]).toEqual(["waiting", day(12), "high", `Sam Hill ${tag}`]);
+    await open(page, `/maintenance/work-orders/${seal.id}`);
+    await expect(page.getByText(`${tag}-2 in the other system`).first()).toBeVisible();
+    await expectHealthy(page, problems);
+
+    // The app raises no second one for the task the sheet's work order is for.
+    const { due } = await (await request.get(`${M}/due?horizon_days=30`)).json();
+    const greased = due.find((t) => t.name === `Grease the bearings ${tag}`);
+    expect(greased.open_work_order.id).toBe(all.find((w) => w.external_id === `${tag}-3`).id);
+
+    // Again: all of it is here.
+    await open(page, "/maintenance/work-orders");
+    await check();
+    await expect(pane(page)).toContainText("No new work orders. 3 are here already.");
     await expect(pane(page).getByRole("button", { name: "Import", exact: true })).toBeDisabled();
   });
 }
@@ -112,7 +172,7 @@ async function coveredBehind(page, edge) {
 
 const KINDS = {
   "Items and failures": ["Functional Loc.;Equipment;Description;Manufacturer;Start-up date;Date removed;Failure text", "Plant > Pump;1001;Pump 65;Acme;2020-02-03;2022-04-05;Seal leaking"],
-  "Closed work orders": [HEAD, "7001;Plant > Pump;Corrective;Seal changed;2024-03-01;2024-03-04;yes;10"],
+  "Work orders": [HEAD, "7001;Plant > Pump;Corrective;Seal changed;2024-03-01;2024-03-04;yes;10"],
   "Parts and stock": ["Material;Material description;Manufacturer;Storage location;Unrestricted stock;Reorder point;Moving price", "M-1;Seal kit;Acme;Main store;4;2;55"],
   "Maintenance plan": ["Maintenance item;Functional loc.;Item text;Cycle;Cycle unit;Last completion;Next planned date", "8001;Plant > Pump;Check the seal;3;months;2026-02-03;2026-05-03"],
 };
@@ -124,7 +184,7 @@ for (const [width, height] of [[1280, 600], [400, 480]]) {
     await open(page, "/maintenance/work-orders");
     await page.getByRole("button", { name: "Import from a spreadsheet" }).click();
     for (const [kind, [head, line]] of Object.entries(KINDS)) {
-      await page.getByRole("radio", { name: kind }).click();
+      await page.getByRole("radio", { name: kind, exact: true }).click();
       await pane(page).locator("input[type=file]").setInputFiles({ name: "sheet.csv", mimeType: "text/csv", buffer: Buffer.from([head, ...Array(6).fill(line)].join("\r\n")) });
       await expect(pane(page).getByText(/Mapped preview/)).toBeVisible();
       const clear = (name) => ({ name, behind: true, seen: "itself" });

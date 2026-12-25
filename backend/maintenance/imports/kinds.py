@@ -1,6 +1,6 @@
 """The kinds of sheet that can come in: what one row is, and its fields (fields.py says what a
 field is). Each has a module that checks its rows and puts them through the app's methods:
-history.py, orders.py, parts.py, plan.py.
+history.py, orders.py (with open_orders.py for the ones still open), parts.py, plan.py.
 """
 
 from __future__ import annotations
@@ -161,10 +161,9 @@ WORK_ORDERS = Kind(
         Field("title", "Title", "The work order's title or short description.",
               aliases=("title", "description", "short text", "summary", "work order description", "work order title"),
               hints=("order description", "wo description", "job description", "order short text")),
-        Field("done", "What was done", "The closing notes. On one still open, they go in its notes.",
-              aliases=("what was done", "work done", "closing notes", "completion notes", "done", "notes"),
-              hints=("long text", "confirmation text", "comments", "remarks", "action taken", "resolution", "remedy",
-                     "long description", "failure remarks"), group=CLOSED_ONES),
+        Field("notes", "Notes", "What the job asks for: its long description. On a closed one it goes above what was done.",
+              aliases=("job notes", "instructions", "work instructions", "details"),
+              hints=("job details", "scope", "scope of work", "work description", "problem description")),
         Field("opened", "Opened", "The day it was raised.", "date",
               aliases=("opened", "opened on", "raised", "raised on", "date opened", "date raised"),
               hints=("created on", "created", "reported date", "reportdate", "report date", "basic start date",
@@ -208,9 +207,10 @@ WORK_ORDERS = Kind(
               aliases=("planned task", "task", "task id", "task name", "package", "work package"),
               hints=("pmnum", "pm number", "pm no", "maintenance plan", "maintenance item", "maintitem",
                      "maint item", "job plan"), group=OPEN_ONES),
-        Field("notes", "Notes", "What the job asks for: its long description. On a closed one it goes above what was done.",
-              aliases=("job notes", "instructions", "work instructions", "details"),
-              hints=("job details", "scope", "scope of work", "work description", "problem description")),
+        Field("done", "What was done", "The closing notes. On one still open, they go in its notes.",
+              aliases=("what was done", "work done", "closing notes", "completion notes", "done", "notes"),
+              hints=("long text", "confirmation text", "comments", "remarks", "action taken", "resolution", "remedy",
+                     "long description", "failure remarks"), group=CLOSED_ONES),
         Field("failed", "Failed", "Whether the thing had failed. Without this column, corrective work that names a "
               "failure mode is read as a failure.", "choice",
               aliases=("failed", "failure", "failed?", "breakdown"),

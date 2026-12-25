@@ -12,9 +12,9 @@ export const KINDS = [
   { id: "history", label: "Items and failures",
     row: "One row for each item fitted at a position: when it went in, when it came out, and whether it failed.",
     note: "Positions that aren't here are made. An item that was still fitted and has come out since is taken out." },
-  { id: "work_orders", label: "Closed work orders", work: true,
-    row: "One row for each finished work order: where, when, what was done, and whether something had failed or was replaced.",
-    note: "They come in closed, with new numbers here and their old ones kept. No task's dates change, and nothing is raised." },
+  { id: "work_orders", label: "Work orders", work: true,
+    row: "One row for each work order, closed or still open: where, what, its status and dates, who has it, and what was done.",
+    note: "They get new numbers here and keep their old ones. A row with no closing date comes in as an open work order. Bring the maintenance plan in first, and an open one can be linked to its planned task." },
   { id: "parts", label: "Parts and stock",
     row: "One row for each part, or for each part in each store: its number, maker, cost, how many are there and when to reorder.",
     note: "Stores that aren't here are made. The stock of a part that's already counted here is left as it is." },
@@ -128,6 +128,11 @@ export function notReady(sheet, form) {
   }
   const lacking = (sheet.also_needs || []).filter((f) => !form.columns[f]).map((id) => sheet.fields.find((f) => f.name === id)?.label || id);
   if (lacking.length) return `Say which column is ${lacking.map((x) => `“${x}”`).join(" and which is ")}.`;
+  const oneOf = sheet.one_of || [];
+  if (oneOf.length && !oneOf.some((f) => form.columns[f])) {
+    const names = oneOf.map((id) => sheet.fields.find((f) => f.name === id)?.label || id);
+    return `Say which column is ${names.map((x) => `“${x}”`).join(" or ")}.`;
+  }
   const used = Object.values(form.columns).filter(Boolean);
   const twice = used.find((h, i) => used.indexOf(h) !== i);
   if (twice) return `“${twice}” is used for two fields. Keep one.`;
@@ -156,7 +161,7 @@ export function unlisted(problems, count) {
 }
 
 // Whether a checked sheet would change anything.
-export const changesSomething = (report) => !!(report && (report.new || report.ids_added));
+export const changesSomething = (report) => !!(report && (report.new || report.ids_added || report.matched || report.closed_here));
 
 // What the page says once it's in.
 export const doneText = (report) => (report?.summary ? `Imported. ${report.summary}` : "Imported.");

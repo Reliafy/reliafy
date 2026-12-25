@@ -299,6 +299,30 @@ def test_closing_needs_approval_so_a_sheet_doesnt_close_one(monkeypatch):
         assert w["status"] == "in_progress"
 
 
+def test_no_rule_holds_open_ones_as_none_holds_raising_one_by_hand(monkeypatch):
+    head = b"Work order;Position;Title;Status;Planned task;Closed\n"
+    for web in on_the_app(monkeypatch):
+        m = web.m()
+        pump = m.create_position("Pump")["id"]
+        m.create_task(pump, "Grease", 1, "months", last_done=m.today())
+        lube = m.create_task(pump, "Check the oil", 1, "months", last_done=m.today())["id"]
+        m.create_package("Round", position_id=pump, every=1, unit="months", tasks=[lube])
+        for kind in ("plan_change", "raise_job", "defer_visit", "skip_visit", "past_limit"):
+            web.rule(kind)
+
+        def send(rows):
+            r = web.call("POST", "/api/maintenance/import", "alex", files={"file": ("w.csv", head + rows, "text/csv")}, json=None,
+                         data={"kind": "work_orders"})
+            assert r.status_code == 200, r.text
+            return r.json()
+        assert send(b"1;Pump;Grease it;INPRG;Grease;\n2;Pump;Seal;WMATL;;\n3;Pump;Round;APPR;Round;\n")["open_orders"] == 3
+        # Closing isn't covered by any of these, so the next sheet may.
+        assert send(f"1;Pump;Grease it;COMP;Grease;{m.today()}\n".encode())["closed_here"] == 1
+        before = web.store.snapshot()
+        web.store.rebuild()
+        assert web.store.snapshot() == before
+
+
 # ---- planned here already ---------------------------------------------------------------------------
 
 def test_a_job_for_a_planned_task_is_linked_so_the_app_raises_no_second_one(m):
@@ -306,7 +330,7 @@ def test_a_job_for_a_planned_task_is_linked_so_the_app_raises_no_second_one(m):
     said = bring(m, [one(title="Monthly grease", due="2027-01-08", **{"planned task": "grease the bearings"})])
     w = job(m, "8001")
     assert planned_from(m, "8001") == [task] and w["due"] == "2027-01-08" and w["type"] == "preventive"
-    assert "Row 2: Linked to the planned task named, so the app doesn't raise a second work order for the same visit." in notes(said)
+    assert said["notes"] == ["Row 2: Linked to the planned task it names, so the app doesn't raise a second work order for the same visit."]
     assert m.generate(30)["work_orders"] == []
     # Closed in the next sheet: the task was done that day, and is next due a month on.
     assert bring(m, [closed(title="Monthly grease", **{"planned task": "Grease the bearings"})])["closed_here"] == 1
@@ -317,7 +341,8 @@ def test_a_job_for_a_planned_task_is_linked_so_the_app_raises_no_second_one(m):
 def test_a_task_is_known_by_its_id_and_gives_the_row_its_place_and_date(m):
     importer.run(m, [{"position": "Mill > Fan", "task": "Check the belt", "interval": "1 month", "last done": "2026-12-20",
                       "external id": "PM-7"}], kind="plan")
-    bring(m, [one(position="", title="Belt", **{"planned task": "pm-7"})])
+    said = bring(m, [one(position="", title="Belt", **{"planned task": "pm-7"})])
+    assert "Row 2: There's no due date in the sheet, so it has its planned task's." in said["notes"]
     w = job(m, "8001")
     assert w["position"]["name"] == "Fan" and w["due"] == "2027-01-20"
     said = bring(m, [one("8002", position="Mill > Feed pump", title="Belt", **{"planned task": "PM-7"})])
