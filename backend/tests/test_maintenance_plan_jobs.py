@@ -85,6 +85,42 @@ def test_a_job_not_started_takes_the_change(m):
     _same_after_rebuild(m)
 
 
+def test_asked_for_sooner_it_goes_on_the_job_already_raised(m):
+    """A bearing on every 3rd yearly outage: done in 2027, next in 2030. On every 2nd it's due in 2029, the outage whose
+    job is already raised: it goes on that job, not to 2031. One somebody took off the job isn't put back by it."""
+    pump = m.create_position("Pump")["id"]
+    walk, bearing, off = (m.create_task(pump, x, 1, unit="years")["id"]
+                          for x in ("Walk round", "Change the bearing", "Check the coupling"))
+    outage = m.create_package("Yearly outage", position_id=pump, every=1, unit="years", anchor="2027-04-08", tasks=[
+        {"task_id": walk}, {"task_id": bearing, "visit_rule": "nth", "every_nth": 3}, {"task_id": off}])["id"]
+
+    def on(day):
+        m.today = lambda: day
+        m._memo.clear()
+
+    def due(task):
+        m._memo.clear()
+        return m._task_view(m._get(task, "Task"))["next_due"]
+    for day in ("2027-04-08", "2028-04-08"):
+        on(day)
+        wo = m.raise_package_visit(outage)["work_order"]
+        for i in range(len(wo["checklist"])):
+            m.check_item(wo["id"], i, True)
+        m.close_work_order(wo["id"])
+    on("2029-03-28")
+    job = m.raise_package_visit(outage)["work_order"]["id"]
+    m.take_line_off(job, off, "Done last month")
+    assert _lines(m, job) == ["Walk round"] and due(bearing) == "2030-04-08"
+    d = m.open_draft("Sooner", [{"do": "packages.update", "args": {"package_id": outage, "tasks": [
+        {"task_id": bearing, "visit_rule": "nth", "every_nth": 2}]}}], reason="It ran hot")
+    [touched] = m.preview_draft(d["id"])["jobs"]
+    assert [x["name"] for x in touched["added"]] == ["Change the bearing"] and touched["choice"] == "update"
+    m.issue_draft(d["id"])
+    assert _lines(m, job) == ["Walk round", "Change the bearing"]
+    assert due(bearing) == "2029-04-08"
+    _same_after_rebuild(m)
+
+
 def test_a_started_job_is_left_as_it_is_and_says_so(m):
     p = _visit(m)
     m.set_work_status(p["job"], "in_progress")

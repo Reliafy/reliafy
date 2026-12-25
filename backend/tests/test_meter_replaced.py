@@ -162,6 +162,39 @@ def test_a_replacements_numbers_put_right_and_undone(m, today):
     _same_after_rebuild(m)
 
 
+def test_what_a_job_restarted_follows_a_corrected_meter(m, today):
+    """An overhaul closes with the old meter read as 35,388 h; two digits had changed places, and it was 33,588 h.
+    What the overhaul restarted counts from the right one: a service at 37,588 h, a seal at 45,588 h."""
+    pump, meter = _pump(m, (33_000, "2026-11-01"), (33_300, "2026-12-01"))
+    overhaul = m.create_task(pump, "Overhaul the pump", 5, "years")["id"]
+    service_, seal, typed = (m.create_task(pump, name, every, "hours")["id"] for name, every in (
+        ("4,000-hour service", 4_000), ("Change the mechanical seal", 12_000), ("Check the coupling", 1_000)))
+    own = m.create_task(pump, "Sample the oil", 250, "hours")["id"]
+    pkg = m.create_package("250 h visit", position_id=pump, every=250, unit="hours", anchor_reading=33_000, tasks=[own])["id"]
+    m.set_restart_links(overhaul, [{"kind": "task", "id": service_}, {"kind": "task", "id": seal}, {"kind": "package", "id": pkg}])
+    m.replace_meter(meter, 0, 35_388)
+    job = m.open_work_order(pump, "Overhaul the pump", task_id=overhaul)["id"]
+    m.close_work_order(job, [{"kind": "repair"}])
+    m.restart_schedule("task", typed, "Read off the plate", reading=34_000)
+
+    def due():
+        m._memo.clear()
+        return [_due_at(m, x) for x in (service_, seal, typed)] + [m.package(pkg)["next_visits"][0]["hours"]]
+    assert due() == [39_388, 47_388, 35_000, 35_638]
+    m.correct_meter_replacement(meter, last_reading=33_588, reason="Two digits changed places")
+    assert due() == [37_588, 45_588, 35_000, 33_838]  # the one typed stays as it was typed
+    m._memo.clear()
+    assert [x["reading"] for x in m.s.node(m.org, seal)["restarts"]] == [33_588]
+    _same_after_rebuild(m)
+    # Taken back, the counter goes on from its last reading.
+    m.undo_meter_replacement(meter, "It was the other pump")
+    assert due() == [37_300, 45_300, 35_000, 33_550]
+    # ... and a replacement recorded after the job was closed is read too.
+    m.replace_meter(meter, 0, 33_600, on="2026-12-23")
+    assert due() == [37_600, 45_600, 35_000, 33_850]
+    _same_after_rebuild(m)
+
+
 def test_replacements_refused(m, today):
     pump, meter = _pump(m, (8_900, "2026-12-01"))
     temp = m.add_point(pump, "Bearing temperature", kind="condition", unit="C")["id"]

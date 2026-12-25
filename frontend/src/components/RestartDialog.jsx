@@ -13,7 +13,7 @@ import { DateInput } from "./ui/DateTimeInput.jsx";
 import { Select, TextInput } from "./ui/Controls.jsx";
 import RestartRows, { OpenJobs } from "./RestartRows.jsx";
 import {
-  LEFT_OUT, chooseVisit, restartBody, restartForm, restartProblem, restNotes, stepOptions, stillOffered, tickCancel,
+  LEFT_OUT, chooseVisit, restartBody, restartForm, restartProblem, restNotes, stepOptions, stillToCancel, tickCancel,
 } from "../restarts.js";
 
 // Restart by hand: a task, a package (at a step of its rhythm) or everything on a position and
@@ -43,7 +43,7 @@ export default function RestartDialog({ kind, record, unit = null, steps = null,
   // The reason isn't part of what's asked again as it's typed: it moves nothing.
   const { shown, error, waiting } = usePreview(restartSchedule, ready ? restartBody(kind, record.id, { ...f, reason: "" }, { preview: true }) : null);
   useEffect(() => {
-    if (shown) setF((x) => ({ ...x, cancel: stillOffered({ ...x, also_did: [] }, shown).cancel }));
+    if (shown) setF((x) => ({ ...x, cancel: stillToCancel(x.cancel, shown) }));
   }, [shown]);
   const notes = restNotes(shown);
   return (

@@ -29,6 +29,10 @@ New events (older logs replay unchanged; no projection changes shape):
   so a keep task can count from its last real doing. A fitting logged before this event existed falls
   back to the task's latest closed work order.
 
+A last done somebody gave (``task.updated``) is a doing, on the day an item was fitted too: a part last
+changed on 8 April went in that day (``last_done_given``). In a package, a scheduled replacement's own
+limit counts from the item there now, as it does on its own.
+
 A task in a work package set to restart is restarted by its own event as the item is fitted, and
 its package then leaves it off the visits that come too soon (restart_links.py, restart_visits.py,
 Dec 2026).
@@ -38,6 +42,7 @@ The projectors read only the payload and write through the store.
 
 from __future__ import annotations
 
+from backend.maintenance.core.measurements import _subject
 from backend.maintenance.store import GraphStore
 
 VALUES = ("restart", "keep")
@@ -127,12 +132,22 @@ class RestartOps:
     def _replaces_by_age(self, task: dict) -> bool:
         """A scheduled replacement (outcome fixed_interval, not servicing work by its name) with no
         record of being done and no date set for it to fall due."""
+        return (self._replaces_the_part(task) and not task.get("last_done")
+                and task.get("last_done_reading") is None and not task.get("first_due"))
+
+    @staticmethod
+    def _replaces_the_part(task: dict) -> bool:
+        """A scheduled replacement: outcome fixed_interval, and not servicing work by its name."""
         from backend.maintenance import restoration
 
-        return (task.get("outcome") == "fixed_interval" and not task.get("last_done")
-                and task.get("last_done_reading") is None and not task.get("first_due")
+        return (task.get("outcome") == "fixed_interval"
                 and (task.get("restoration") or {}).get("kind", "as_new") == "as_new"
                 and restoration.default_for(task) is None)
+
+    def _fitting_does_it(self, task: dict) -> bool:
+        """A scheduled replacement in a package: the visits set its dates, and its own limit is the age of the part
+        there now, so fitting one is a doing of it, whoever fitted it. Set to keep its schedule, it isn't."""
+        return not task.get("on_replace") and task["id"] in self._package_index() and self._replaces_the_part(task)
 
     def note_done_before_fit(self, position_id: str, day: str) -> None:
         """Before an item is fitted at ``position_id`` on ``day``: each task there it will renew keeps
@@ -145,11 +160,12 @@ class RestartOps:
 
     def _renewed_by_fit(self, task: dict) -> bool:
         """Its last done is a fitting at its own position (item.fitted renews them), not a real doing: no work
-        order did it that day (one that fits the new item and does its tasks does both)."""
+        order did it that day (one that fits the new item and does its tasks does both), and nobody gave that
+        day as when it was last done (a part changed that day was fitted that day)."""
         from backend.maintenance import service as sv
 
         done = task.get("last_done")
-        if not done or self._done_on_a_job(task, done):
+        if not done or done == task.get("last_done_given") or self._done_on_a_job(task, done):
             return False
         if (task.get("done_before_fit") or {}).get("fit_on") == done:
             return True
@@ -179,7 +195,8 @@ class RestartOps:
         """``{last_done, last_done_reading}`` as shown: the day and the reading it was last done at. A new item
         fitted isn't a doing of a task that keeps its schedule, so there it's the doing before the fitting (one
         that restarts counts from the fitting, and says so)."""
-        if task.get("last_done") and self.task_on_replace(task)["value"] == "keep" and self._renewed_by_fit(task):
+        if task.get("last_done") and self.task_on_replace(task)["value"] == "keep" and self._renewed_by_fit(task) \
+                and not self._fitting_does_it(task):
             done, reading = self._last_real_doing(task)
             return {"last_done": done, "last_done_reading": reading}
         return {k: task.get(k) for k in ("last_done", "last_done_reading")}
@@ -195,8 +212,14 @@ class RestartOps:
     def _counted(self, task: dict) -> dict:
         """The task as its doings and fittings count it: a restart task with an item fitted since it was last done
         (here or above) counts from the fitting (its last done reading then read from the counter at that
-        day); a keep task renewed by a fitting counts from its last real doing."""
+        day); a keep task renewed by a fitting counts from its last real doing, unless the fitting is one
+        (_fitting_does_it): then from the fitting, a part there before the task was made too."""
         if self.task_on_replace(task)["value"] == "keep":
+            if self._fitting_does_it(task):
+                fit = self._replaces_by_age(task) and self.current_fitment(_subject(self.s, self.org, task)["id"])
+                if fit and fit.get("from"):
+                    return {**task, "last_done": str(fit["from"])[:10], "last_done_reading": None}
+                return task
             if self._renewed_by_fit(task):
                 done, reading = self._last_real_doing(task)
                 return {**task, "last_done": done, "last_done_reading": reading, "kept_from": done}
