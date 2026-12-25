@@ -4,7 +4,7 @@
 import { explorerPath } from "./assetTree.js";
 import { formatDate } from "./dates.js";
 import { formatCount, formatDecimals } from "./format.js";
-import { CALENDAR_PATH, packagePath, workOrderPath } from "./maintenanceOrders.js";
+import { CALENDAR_PATH, LEGAL_MARK, packagePath, workOrderPath } from "./maintenanceOrders.js";
 import { PRIORITY_FILTER, leadText, personFilter, priorityOf } from "./maintenancePeople.js";
 import { subjectPath } from "./maintenanceSubjects.js";
 import { shortPartsText } from "./stores.js";
@@ -119,8 +119,9 @@ export function entryMeta(e) {
 }
 
 export const SHORT_OF_PARTS = "Short of parts";
+export { LEGAL_MARK };
 // All of it, for pointing at one in a month's cell, where its lines are cut and its chips have no room.
-export const entryHint = (e) => [entryName(e), entryMeta(e), priorityOf(e.priority)?.label, e.short_parts?.length > 0 && SHORT_OF_PARTS]
+export const entryHint = (e) => [entryName(e), entryMeta(e), priorityOf(e.priority)?.label, e.by_law && LEGAL_MARK, e.short_parts?.length > 0 && SHORT_OF_PARTS]
   .filter(Boolean).join("\n");
 
 // What its date is, where it isn't just the day it's shown on: "Late, due 3 Jan 2027", "Due 20 Jan 2027". A

@@ -24,7 +24,8 @@ latest at the top, with how many days late it is. The rest follow by due date.
 A work order from a package shows how many of its lines are answered so far.
 
 Pick a location to see only the work there and in the places inside it, or a
-kind to see only the work raised by tasks, by packages or added by hand. Once
+kind to see only the work raised by tasks, by packages or added by hand, or only
+what a law requires. Once
 work orders have people or a priority, you can pick those too: **Me**, **Nobody**
 or one person, and **Urgent** to **Low**. Type in the search box to find one by
 its number, title, who it's assigned to or what it's on.
@@ -329,6 +330,24 @@ settings** are recorded when you close it. A point the task names (the
 "Vibration" point for a vibration check) is listed first, and a counter value
 lower than its last reading is flagged as you type it.
 
+### Work required by law
+
+When a law, a regulation or a standard requires the task, the job says **Required by
+law** beside its title, and closing it asks who inspected or did it and the result:
+**Passed**, **Passed with conditions** or **Failed**. The certificate's number, the day
+it runs out and the file can be given then or later. A failed one offers
+**Raise a corrective work order** once it's closed.
+
+**Maintenance › Required by law** lists all of this work with its results and proof.
+**Read the guide** there says how to use it with an auditor.
+
+### Certificates, reports and other documents
+
+**Documents**, under the photos, holds PDFs (up to 20 MB each) and links for this job: a
+certificate, a contractor's report, an invoice. Add one before or after the job is closed,
+even months later. A PDF opens on the page; **Remove…** in its ⋯ menu takes it off. The
+job's **History** says who added or removed each one.
+
 ### A package's visit
 
 Answer each line as you go: **Done**, **Done with a problem** or **Not done**
@@ -420,7 +439,10 @@ A job raised since from the wrong date is cancelled if nobody has started it, an
 again on the right day. One that has been started stays, and the page tells you. The
 first version stays in the job's **History**.
 
-If something recorded later rests on the close, only the closing notes can be changed,
+For work required by law, who inspected it, the result and the certificate can be put
+right here too.
+
+If something recorded later rests on the close, only those and the closing notes can be changed,
 and the dialog says what's in the way. For example, the pump it fitted has been replaced
 since, on job #52. Open #52 again first, put this one right, then close #52 again.
 

@@ -92,6 +92,7 @@ test("what the stores won't have in time is said on it, and in full where it's c
   assert.match(entryMeta(short), /^Feed pump A · 2 tasks · S-100 short by 1, O-1 short by 2\.5.* and 2 more parts$/);
   assert.deepEqual(entryHint(short).split("\n"), [entryName(short), entryMeta(short), "High", "Short of parts"]);
   assert.deepEqual(entryHint(job).split("\n"), [entryName(job), entryMeta(job)]);
+  assert.deepEqual(entryHint({ ...job, by_law: true }).split("\n"), [entryName(job), entryMeta(job), "Required by law"]);
   assert.equal(entryMeta({ ...job, short_parts: [] }), entryMeta(job));
 });
 

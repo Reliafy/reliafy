@@ -21,9 +21,9 @@ import { CancelWorkOrder, EditWorkOrder } from "./MaintenanceWorkOrder.jsx";
 import { DueChip, LocationPicker, Proposals, flatten, fmtDate } from "../components/MaintenanceParts.jsx";
 import { NewPositionModal, SubjectCell, TimeZoneNudge } from "./MaintenanceHome.jsx";
 import {
-  DUE_HORIZON_KEY, ORDER_TABS, createDetail, createLabel, createPlan, doneText, dueDays, dueHorizon, dueHorizonParams,
+  DUE_HORIZON_KEY, LEGAL_MARK, ORDER_TABS, createDetail, createLabel, createPlan, doneText, dueDays, dueHorizon, dueHorizonParams,
   canRaise, dueSearchText, groupDue,
-  inArea, isOpenOrder, linesText, orderCardMeta, orderKind, orderLateText, orderPackage, orderTab, ordersSummary, packagePath, splitOpen, undatedRows, workOrderPath,
+  inArea, isOfKind, isOpenOrder, linesText, orderCardMeta, orderLateText, orderPackage, orderTab, ordersSummary, packagePath, splitOpen, undatedRows, workOrderPath,
 } from "../maintenanceOrders.js";
 import { lateBy, missedText, owedOf } from "../visitLate.js";
 import { withItText } from "../visitsMeet.js";
@@ -61,6 +61,7 @@ const KINDS = [
   { value: "task", label: "From a task" },
   { value: "package", label: "From a package" },
   { value: "hand", label: "Added by hand" },
+  { value: "law", label: LEGAL_MARK },
 ];
 
 // How many closed work orders a search shows at once (the newest first).
@@ -244,7 +245,7 @@ function OpenTab({ rows, today, locations, locationId, onLocation, navigate, onC
   const { person, priority } = who;
   const me = team.members?.find((m) => m.me)?.uid || null;
   const shown = useMemo(() => (rows || []).filter((w) =>
-    (!kind || orderKind(w) === kind) && isPersons(w, person, me) && isPriority(w, priority)
+    isOfKind(w, kind) && isPersons(w, person, me) && isPriority(w, priority)
     && matches(query, String(w.number), `#${w.number}`, w.title, w.subject?.name, w.location?.name, w.trade, w.package?.name, w.assignee)),
   [rows, query, kind, person, priority, me]);
   const { overdue, open } = splitOpen(shown, today);
@@ -360,6 +361,7 @@ function OpenTable({ rows, today, navigate, actionsOf, pick, people }) {
                 <div className="lib-name">
                   <RowLink to={workOrderPath(w.id)}>{w.title}</RowLink>
                   {w.priority && <> <span><PriorityChip priority={w.priority} /></span></>}
+                  {w.by_law && <> <span><Chip>{LEGAL_MARK}</Chip></span></>}
                   {w.under_warranty && <span className="maint-badge">warranty</span>}
                 </div>
                 {orderPackage(w) && <div className="text-muted sm">{orderPackage(w)}</div>}
@@ -401,6 +403,7 @@ function OpenCards({ rows, today, actionsOf, pick }) {
             <Link to={workOrderPath(w.id)} className="maint-card-row">
               <span className="maint-card-title">#{w.number} {w.title}
                 {w.priority && <> <PriorityChip priority={w.priority} /></>}
+                {w.by_law && <> <Chip>{LEGAL_MARK}</Chip></>}
                 {w.under_warranty && <> <span className="maint-badge">warranty</span></>}</span>
               <span className="maint-card-meta text-muted sm">
                 <span className={m.late ? "maint-card-late" : undefined}>{m.when}</span>
@@ -579,7 +582,8 @@ function DueTab({ rows, undated, horizon, days, onHorizon, locations, locationId
                 const on = subjectPath(t.subject);
                 return (
                   <tr key={t.id} className={on ? "is-clickable" : undefined} onClick={on ? rowOpen(navigate, on) : undefined}>
-                    <td>{on ? <RowLink to={on}>{t.name}</RowLink> : <span className="lib-name">{t.name}</span>}</td>
+                    <td>{on ? <RowLink to={on}>{t.name}</RowLink> : <span className="lib-name">{t.name}</span>}
+                      {t.source === "statutory" && <> <Chip>{LEGAL_MARK}</Chip></>}</td>
                     <td><SubjectCell subject={t.subject} at={t.at} /></td>
                     <td className="maint-nowrap"><DueChip task={t} /></td>
                     <td>{t.open_work_order

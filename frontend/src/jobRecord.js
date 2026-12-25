@@ -50,18 +50,21 @@ export function startCorrecting(read, type) {
   };
 }
 
-// Why it can't be sent yet, in words, or null. blocker: what an action still needs (WorkActions.jsx).
-export function correctingMissing(form, read, blocker, changed) {
+// Why it can't be sent yet, in words, or null. blocker: what an action still needs (WorkActions.jsx); problem: what's
+// wrong with the answers about work required by law (LegalParts.jsx).
+export function correctingMissing(form, read, blocker, changed, problem = null) {
   if (form.how === "correct" && !form.on) return "Give the day it was done.";
   if (form.how === "correct" && blocker) return `${blocker}.`;
+  if (form.how !== "reopen" && problem) return problem;
   if (form.how !== "reopen" && !changed) return "Nothing is different yet.";
   return form.reason.trim() ? null : "Say why, for the job's history.";
 }
 
-// What's sent. The server leaves out what's the same as before.
-export function correctionBody(form, bodies) {
+// What's sent. The server leaves out what's the same as before. legal: legalWork.js legalPutRight's, null when it's as it was.
+export function correctionBody(form, bodies, legal = null) {
   const reason = form.reason.trim();
-  return form.how === "notes" ? { reason, notes: form.notes } : { reason, on: form.on, actions: bodies, notes: form.notes };
+  const said = { reason, notes: form.notes, ...(legal ? { legal } : {}) };
+  return form.how === "notes" ? said : { ...said, on: form.on, actions: bodies };
 }
 
 // What else changed with it, for a line on the page once it's saved: "" when nothing did.

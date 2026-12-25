@@ -28,7 +28,7 @@
 // Pure data and functions (no React): the Sidebar draws it, section headers
 // take their breadcrumbs from it, Home reads the roles, and the tests check it.
 import { APPROVALS_PATH } from "./approvals.js";
-import { CALENDAR_PATH, ORDERS_PATH, PACKAGES_PATH, PERFORMANCE_PATH, PLANS_PATH, STORES_PATH } from "./maintenanceOrders.js";
+import { CALENDAR_PATH, LEGAL_MARK, LEGAL_PATH, ORDERS_PATH, PACKAGES_PATH, PERFORMANCE_PATH, PLANS_PATH, STORES_PATH } from "./maintenanceOrders.js";
 import { MY_WORK_PATH } from "./maintenancePeople.js";
 import { REQUESTS_PATH } from "./maintenanceRequests.js";
 
@@ -53,6 +53,8 @@ export const PLANS_LABEL = "Plans";
 export const CALENDAR_LABEL = "Calendar";
 export const STORES_LABEL = "Stores";
 export const PERFORMANCE_LABEL = "Performance";
+// The tasks a law, a regulation or a standard requires, with the proof they were done.
+export const LEGAL_LABEL = LEGAL_MARK;
 // The problems people report, for somebody to take up.
 export const REQUESTS_LABEL = "Requests";
 export { ORDERS_PATH, PACKAGES_PATH };
@@ -135,6 +137,7 @@ export const ENTRIES = [
       { to: STORES_PATH, label: STORES_LABEL, needs: "maintenance" },
       // How it went over a period. Not "Reports": that's saved analyses, field reports and failure reports.
       { to: PERFORMANCE_PATH, label: PERFORMANCE_LABEL, needs: "work_orders" },
+      { to: LEGAL_PATH, label: LEGAL_LABEL, needs: "work_orders" },
       { to: APPROVALS_PATH, label: APPROVALS_LABEL, needs: "approvals", count: "waiting" },
       // Standalone RCM worksheets, for every account: without Reliafy
       // Maintenance, "Maintenance" opens on them.

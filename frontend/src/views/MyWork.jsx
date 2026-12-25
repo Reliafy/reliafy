@@ -18,7 +18,7 @@ import Loading from "../components/ui/Loading.jsx";
 import Section from "../components/ui/Section.jsx";
 import { formatDate } from "../dates.js";
 import { MY_WORK_LISTS, MY_WORK_PATH, approvalsText, canStart, groupName, groupToTakeFrom, myWorkText, plannedText } from "../maintenancePeople.js";
-import { linesText, orderCardMeta, workOrderPath } from "../maintenanceOrders.js";
+import { LEGAL_MARK, linesText, orderCardMeta, workOrderPath } from "../maintenanceOrders.js";
 import { MY_WORK_LABEL, ORDERS_PATH } from "../navigation.js";
 import { MAX_SHEETS, sheetsPath } from "../jobSheet.js";
 import { startWarning, waitsText } from "../relatedJobs.js";
@@ -132,6 +132,7 @@ function Row({ w, today, next, busy }) {
       <Link to={workOrderPath(w.id)} className="maint-card-row">
         <span className="maint-card-title">#{w.number} {w.title}
           {w.priority && <> <PriorityChip priority={w.priority} /></>}
+          {w.by_law && <> <Chip>{LEGAL_MARK}</Chip></>}
           {w.status === "in_progress" && <> <Chip tone="accent">In progress</Chip></>}
           {w.status === "waiting" && <> <Chip>Waiting</Chip></>}
           {w.short_parts?.length > 0 && <> <Chip tone="danger">Short of parts</Chip></>}

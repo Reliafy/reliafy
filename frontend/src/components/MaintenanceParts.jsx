@@ -159,36 +159,76 @@ export function DocumentViewer({ doc, onClose }) {
   );
 }
 
-// Documents (manuals, datasheets, invoices) on an item, a position or a class:
-// links to web addresses, and PDFs kept here (opened in the viewer). Only
-// http(s) links open; they open in a new tab with no referrer.
-export function DocumentsCard({ title = "Documents", documents, target, onChanged }) {
-  const viewOnly = useViewOnly();
-  const blank = { url: "", title: "", kind: "manual", file: null };
-  const [adding, setAdding] = useState(null); // "pdf" | "link" | null
-  const [f, setF] = useState(blank);
+// Add a document: a PDF kept here, or a link to one. The form alone, for the card below and for a job's close.
+//   which    "pdf" | "link"
+//   target   {target_id} or {position_class}: what it goes on
+//   kind     the kind chosen to start with; example: {url, title}, the words an empty box shows
+const MANUAL = { url: "https://example.com/manual.pdf", title: "Owner's manual" };
+export function AddDocument({ which, target, kind = "manual", example = MANUAL, onAdded, onCancel }) {
+  const [f, setF] = useState({ url: "", title: "", kind, file: null });
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState(null);
-  const [viewing, setViewing] = useState(null);
-  const confirm = useConfirm();
-  const fileProblem = adding === "pdf" && f.file ? documentFileProblem(f.file) : null;
-  const close = () => { setAdding(null); setF(blank); setError(null); };
+  const pdf = which === "pdf";
+  const fileProblem = pdf && f.file ? documentFileProblem(f.file) : null;
+  const ready = pdf ? !!f.file && !fileProblem : !!f.url.trim();
   const add = async () => {
     setError(null);
     setBusy(true);
     try {
-      if (adding === "pdf") {
-        await uploadMaintenanceDocument(target, f.file, { title: f.title, kind: f.kind });
-      } else {
-        await addMaintenanceDocument({ ...target, url: f.url, title: f.title, kind: f.kind });
-      }
-      close();
-      onChanged?.();
-    } catch (e) { setError(e.message); } finally { setBusy(false); }
+      onAdded?.(pdf ? await uploadMaintenanceDocument(target, f.file, { title: f.title, kind: f.kind })
+        : await addMaintenanceDocument({ ...target, url: f.url, title: f.title, kind: f.kind }));
+    } catch (e) {
+      setError(e.message);
+      setBusy(false);
+    }
   };
+  return (
+    <>
+      {error && <Callout tone="danger">{error}</Callout>}
+      <Card size="inner" pad="sm" className="maint-action">
+        <div className="rcm-form">
+          {pdf ? (
+            <Field label={`PDF file (at most ${MAX_DOCUMENT_MB} MB)`}>
+              <input autoFocus type="file" accept="application/pdf,.pdf"
+                     onChange={(e) => setF({ ...f, file: e.target.files?.[0] || null })} />
+            </Field>
+          ) : (
+            <Field label="Link (https://…)"><TextInput autoFocus type="url" value={f.url} placeholder={example.url}
+                   onChange={(e) => setF({ ...f, url: e.target.value })} /></Field>
+          )}
+          <Field label="Title" optional><TextInput value={f.title}
+                 placeholder={pdf ? "Default: the file name" : `e.g. ${example.title}`}
+                 onChange={(e) => setF({ ...f, title: e.target.value })} /></Field>
+          <Field label="Kind">
+            <FormSelect value={f.kind} onChange={(e) => setF({ ...f, kind: e.target.value })}>
+              {DOCUMENT_KINDS.map((k) => <option key={k} value={k}>{k}</option>)}
+            </FormSelect>
+          </Field>
+        </div>
+        {fileProblem && <p className="maint-overdue" role="alert">{fileProblem}</p>}
+        <div className="maint-row">
+          <button type="button" onClick={add} disabled={!ready || busy}>{busy ? (pdf ? "Uploading…" : "Adding…") : pdf ? "Upload" : "Add"}</button>
+          <button type="button" className="secondary" onClick={onCancel} disabled={busy}>Cancel</button>
+        </div>
+      </Card>
+    </>
+  );
+}
+
+// Documents (manuals, datasheets, invoices) on an item, a position or a class, and a job's certificates and
+// reports: links to web addresses, and PDFs kept here (opened in the viewer). Only
+// http(s) links open; they open in a new tab with no referrer.
+//   kind, example  as AddDocument's; empty: the line shown with none
+export function DocumentsCard({
+  title = "Documents", documents, target, onChanged, kind, example,
+  empty = "No documents. Add the manual, datasheet or invoice: a PDF, or a link to one.",
+}) {
+  const viewOnly = useViewOnly();
+  const [adding, setAdding] = useState(null); // "pdf" | "link" | null
+  const [viewing, setViewing] = useState(null);
+  const confirm = useConfirm();
   // Remove: the app's confirm says what goes (a kept PDF is deleted; a link only leaves the list).
   const remove = async (d) => {
-    setError(null);
     await confirm({
       title: d.stored ? "Remove this PDF?" : "Remove this link?",
       body: d.stored ? `“${d.title}” is deleted from this workspace.` : `“${d.title}” leaves this list. The page it links to isn't touched.`,
@@ -198,7 +238,6 @@ export function DocumentsCard({ title = "Documents", documents, target, onChange
       run: async () => { await removeMaintenanceDocument(d.id); onChanged?.(); },
     });
   };
-  const ready = adding === "pdf" ? !!f.file && !fileProblem : !!f.url.trim();
   return (
     <Panel.Section title={title} headingLevel={2} page aside={<>{!adding && (
           <div className="maint-row mt-0">
@@ -206,37 +245,12 @@ export function DocumentsCard({ title = "Documents", documents, target, onChange
             <button disabled={!!viewOnly} className="secondary" onClick={() => setAdding("pdf")}>Add a PDF</button>
           </div>
         )}</>}>
-      {error && <Callout tone="danger">{error}</Callout>}
       {adding && (
-        <Card size="inner" pad="sm" className="maint-action">
-          <div className="rcm-form">
-            {adding === "pdf" ? (
-              <Field label={`PDF file (at most ${MAX_DOCUMENT_MB} MB)`}>
-                <input autoFocus type="file" accept="application/pdf,.pdf"
-                       onChange={(e) => setF({ ...f, file: e.target.files?.[0] || null })} />
-              </Field>
-            ) : (
-              <Field label="Link (https://…)"><TextInput autoFocus type="url" value={f.url} placeholder="https://example.com/manual.pdf"
-                     onChange={(e) => setF({ ...f, url: e.target.value })} /></Field>
-            )}
-            <Field label="Title" optional><TextInput value={f.title}
-                   placeholder={adding === "pdf" ? "Default: the file name" : "e.g. Owner's manual"}
-                   onChange={(e) => setF({ ...f, title: e.target.value })} /></Field>
-            <Field label="Kind">
-              <FormSelect value={f.kind} onChange={(e) => setF({ ...f, kind: e.target.value })}>
-                {DOCUMENT_KINDS.map((k) => <option key={k} value={k}>{k}</option>)}
-              </FormSelect>
-            </Field>
-          </div>
-          {fileProblem && <p className="maint-overdue" role="alert">{fileProblem}</p>}
-          <div className="maint-row">
-            <button onClick={add} disabled={!ready || busy}>{busy ? "Uploading…" : adding === "pdf" ? "Upload" : "Add"}</button>
-            <button className="secondary" onClick={close} disabled={busy}>Cancel</button>
-          </div>
-        </Card>
+        <AddDocument which={adding} target={target} kind={kind} example={example} onCancel={() => setAdding(null)}
+                     onAdded={() => { setAdding(null); onChanged?.(); }} />
       )}
       {(documents || []).length === 0 ? (
-        !adding && <EmptyState inline>No documents. Add the manual, datasheet or invoice: a PDF, or a link to one.</EmptyState>
+        !adding && <EmptyState inline>{empty}</EmptyState>
       ) : (
         <ul className="maint-list maint-docs">
           {documents.map((d) => {

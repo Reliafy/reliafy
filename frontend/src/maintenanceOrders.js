@@ -7,6 +7,9 @@ import { lateBy, lateVisit } from "./visitLate.js";
 export const ORDERS_PATH = "/maintenance/work-orders";
 export const PACKAGES_PATH = "/maintenance/packages";
 export const PERFORMANCE_PATH = "/maintenance/performance";
+// The work a law, a regulation or a standard requires: its list (legalWork.js), and the mark on what does some.
+export const LEGAL_PATH = "/maintenance/required-by-law";
+export const LEGAL_MARK = "Required by law";
 export const PLANS_PATH = "/maintenance/plans";
 export const CALENDAR_PATH = "/maintenance/calendar";
 export const STORES_PATH = "/maintenance/stores";
@@ -156,6 +159,8 @@ export function orderKind(wo) {
   if (wo?.package) return "package";
   return wo?.type === "preventive" ? "task" : "hand";
 }
+// The Open tab's Kind filter: one of those, or the ones that do a task required by law ("law"), wherever they came from.
+export const isOfKind = (wo, kind) => !kind || (kind === "law" ? !!wo?.by_law : orderKind(wo) === kind);
 
 // The late work in the one wording Home, Orders and Assets share, from the
 // server's one count of it (Maintenance.late_counts: `late` on the overview and

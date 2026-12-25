@@ -27,8 +27,9 @@ A muted line for each time the close was put right, at the top of **What was don
 
 - **What's wrong with it?** is `ChoiceChips`: **Something in it is wrong**, or **It isn't done: open it again**.
 - The first has the fields the job was closed with (`WorkActions`, shared with the form that closes one), filled in as it was. The second says what is undone.
+- On a job with work required by law, who inspected it, the result and the certificate are there too (`LegalFields`, [LegalParts](LegalParts.md)).
 - **Why** is asked for each time, and the button waits for it.
-- When something recorded since rests on the close, a warning `Callout` lists it, each with a link to its job, and only the closing notes are there.
+- When something recorded since rests on the close, a warning `Callout` lists it, each with a link to its job, and only the closing notes, and what's said of work required by law, are there.
 - What else changed (a job cancelled, one left, an item retired) is a `Callout` on the page once it's saved.
 
 Words: "correct", "put right" and "open again". Never "revert", "amend" or "void".

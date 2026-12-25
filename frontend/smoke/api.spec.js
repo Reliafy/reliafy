@@ -32,6 +32,9 @@ const SIGNED_IN = [
   ["GET", "/api/maintenance/performance"], // Maintenance › Performance
   ["GET", "/api/maintenance/performance/rows?figure=visits"],
   ["GET", "/api/maintenance/performance/export"],
+  ["GET", "/api/maintenance/legal-work"], // Maintenance › Required by law
+  ["GET", "/api/maintenance/legal-work/export"],
+  ["POST", "/api/maintenance/work-orders/x/legal"], // what a closed job left out about it
   // Who does the work: the team, My work, several work orders at once, who usually does a task, usual rates.
   ["GET", "/api/maintenance/people"],
   ["GET", "/api/maintenance/my-work"],

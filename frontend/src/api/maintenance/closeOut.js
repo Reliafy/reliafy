@@ -37,13 +37,18 @@ export function getDowntime(positionId, { start = "", end = "" } = {}) {
 export function getCloseAnswers(id) {
   return request(`/api/maintenance/work-orders/${id}/close-answers`);
 }
-// Put a close right: {reason, on?, actions?, notes?}. Returns the work order, with corrected: {words, cancelled, left, items_retired}.
+// Put a close right: {reason, on?, actions?, notes?, legal?}. Returns the work order, with corrected: {words, cancelled, left, items_retired}.
 export function correctClose(id, body) {
   return postJson(`/api/maintenance/work-orders/${id}/correct-close`, body);
 }
 // Open a job again that was closed by mistake. Returns the work order, with reopened: {cancelled, left, items_retired}.
 export function reopenWorkOrder(id, reason) {
   return postJson(`/api/maintenance/work-orders/${id}/reopen`, { reason });
+}
+// What a closed job left out about work required by law: [{task_id, who?, result?, number?, expires?}]. Only what's still
+// blank; anything already said is put right with correctClose. Returns the work order.
+export function addLegalResult(id, legal) {
+  return postJson(`/api/maintenance/work-orders/${id}/legal`, { legal });
 }
 // What happened on a job, newest first: {rows: [{at, on, by_name, text, more: [lines]}]}.
 export function getJobHistory(id) {

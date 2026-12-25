@@ -13,16 +13,18 @@ import ReportProblem from "./ReportProblem.jsx";
 import { unansweredLines } from "../checklistAnswers.js";
 import { NO_RESTARTS, closeRestarts } from "../restarts.js";
 import AfterClosing from "./AfterClosing.jsx";
+import { LegalClosing } from "./LegalParts.jsx";
+import { NO_ANSWERS, againOf, askedOf, legalBlocker, legalBody } from "../legalWork.js";
 
 // What was done, as a work order's close records it: each action (checked, replaced,
 // repaired, inspected, other; a replacement's failure mode, the part and the new
 // item), the day and notes: a work order's close (onSubmit closes it). Work
 // management only: with it turned off (workManagement.js) nothing records work done.
-// `wo`: the work order.
+// `wo`: the work order; `onFile`: a file or link was added to it from here.
 
 export default function WorkDoneForm({
   wo, readings = [], onSubmit, onDone, heading = "Close it", submitLabel = "Close work order", busyLabel = "Closing…",
-  back = true,
+  back = true, onFile,
 }) {
   const [on, setOn] = useState(today());
   const [notes, setNotes] = useState("");
@@ -41,7 +43,12 @@ export default function WorkDoneForm({
   const startWhere = wo.suggested_position_id || "";
   const [actions, setActions] = useState(lines ? [] : [{ kind: defaultCloseKind(wo), failed: defaultFailed(wo), where: startWhere }]);
   // Why Close can't be pressed yet, in words on the button: the package's lines, then each action.
-  const blocker = (lines && closeBlocker(lines)) || actionsBlocker(wo, actions);
+  const [legal, setLegal] = useState(NO_ANSWERS); // who inspected the work a law requires, the result, the certificate
+  const [alsoLegal, setAlsoLegal] = useState([]); // the ones a law requires, of those ticked under "This also did"
+  const asked = askedOf(wo, alsoLegal);
+  const again = againOf(wo);
+  const answered = [...asked, ...again.filter((r) => legal.again.includes(r.task_id))];
+  const blocker = (lines && closeBlocker(lines)) || actionsBlocker(wo, actions) || legalBlocker(answered, legal, on);
   const left = lines ? unanswered(lines) : [];
   const blank = unansweredLines(wo); // checklist lines that ask for more than a tick, still without an answer
   const [busy, setBusy] = useState(false);
@@ -54,6 +61,7 @@ export default function WorkDoneForm({
     try {
       onDone(await onSubmit({
         ...closePayload({ actions: actionBodies(wo, actions), on, notes, readings, lines, restarts: closeRestarts(restarts) }),
+        ...(answered.length ? { legal: legalBody(answered, legal) } : {}),
         ...(instead.length + restarts.from_done.length ? { count_from_done: [...instead, ...restarts.from_done] } : {}),
       }));
     } catch (e) {
@@ -87,8 +95,9 @@ export default function WorkDoneForm({
         )}
         <Field label="Closing notes" optional help="The notes above are kept."><TextArea rows={2} value={notes} onChange={(e) => setNotes(e.target.value)} /></Field>
       </div>
+      <LegalClosing wo={wo} rows={asked} again={again} form={legal} onChange={setLegal} on={on} onFile={onFile} />
       <AfterClosing wo={wo} on={on} instead={instead} onInstead={setInstead} disabled={busy} />
-      <CloseRestarts wo={wo} value={restarts} onChange={setRestarts} busy={busy}
+      <CloseRestarts wo={wo} value={restarts} onChange={setRestarts} busy={busy} onTicked={setAlsoLegal}
                      body={closePayload({ actions: actionBodies(wo, actions.filter((a) => a.kind)), on, lines })} />
       <div className="maint-row">
         <button onClick={submit} disabled={busy || !!blocker}>

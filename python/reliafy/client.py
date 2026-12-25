@@ -367,8 +367,8 @@ class Client:
 
     def add_document(self, path: str, target_id: str | None = None, *, position_class: str | None = None,
                      title: str | None = None, kind: str | None = None) -> dict:
-        """Keep a PDF (at most 20 MB) on a maintenance item or position
-        (``target_id``) or a position class, streamed from disk. ``kind``:
+        """Keep a PDF (at most 20 MB) on a maintenance item, position or work
+        order (``target_id``) or a position class, streamed from disk. ``kind``:
         manual, datasheet, invoice, drawing, certificate or other. Reliafy
         Maintenance only."""
         up = self.upload_file(path, "document")
