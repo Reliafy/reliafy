@@ -6,6 +6,11 @@ import { choose } from "./select.js";
 const M = "/api/maintenance";
 const day = (n) => new Date(Date.now() + n * 86400000).toISOString().slice(0, 10);
 const sideways = (page) => page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+// Work required by law: its job asks who inspected it and the result before it's closed (legalwork.spec.js).
+async function inspected(page) {
+  await page.getByLabel("Who inspected or did it").fill("Harbour Inspections");
+  await page.getByRole("radio", { name: "Passed", exact: true }).click();
+}
 const LATER = "Count from the day it was done instead";
 
 async function pump(request, more = {}) {
@@ -44,6 +49,7 @@ for (const width of [1280, 400]) {
     await page.getByRole("button", { name: LATER }).click();
     expect(await sideways(page)).toBeLessThanOrEqual(0);
     await choose(page.getByLabel("What was done"), "checked");
+    await inspected(page);
     await page.getByRole("button", { name: "Close work order" }).click();
     await expect.poll(async () => (await read(request, task.id)).counts_from.value).toBe("done");
     expect((await read(request, task.id)).next_due).toBe(day(30));
@@ -87,6 +93,7 @@ test("a repair that did a legally required task as well says its next one is lat
   expect(await sideways(page)).toBeLessThanOrEqual(0);
   await page.getByRole("button", { name: LATER }).click();
   await expect(page.getByText(/from now on it counts from the day it was done/)).toBeVisible();
+  await inspected(page);
   await page.getByRole("button", { name: "Close work order" }).click();
   await expect.poll(async () => (await read(request, task.id)).counts_from.value).toBe("done");
   expect((await read(request, task.id)).next_due).toBe(day(30));
