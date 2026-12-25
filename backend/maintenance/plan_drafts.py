@@ -143,8 +143,8 @@ _HAPPENED = {"Reading", "Action", "Fitment", "Placement", "Stock", "LoggedEvent"
 #: Fields that move as work is done or one visit is put off, and those kept beside another that says it
 #: (``plan``, where the plan's dates began, beside ``counts_from``), by the label they're on ("": on any).
 _MOVES = {
-    "Task": {"last_done", "last_done_reading", "last_done_reading_estimated", "owed_from", "carried_overdue",
-             "done_before_fit", "done_for", "plan", "restart", "restarts", "credits", "visit_changes"},
+    "Task": {"last_done", "last_done_given", "last_done_reading", "last_done_reading_estimated", "owed_from",
+             "carried_overdue", "done_before_fit", "done_for", "plan", "restart", "restarts", "credits", "visit_changes"},
     "WorkPackage": {"timing_changed", "joined", "windows", "restart", "restarts", "visit_changes"},
     "MeasurementPoint": {"latest_on"},
     "": {"out_of_service", "service_history", "note_history", "draft_id", "apply_id"},
