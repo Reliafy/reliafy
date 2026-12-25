@@ -33,7 +33,8 @@
    On a phone a list table (.list-rows around a .table) is a list: each row is
    its name (the first cell), one meta line under it (every other cell that
    isn't .lib-opt, in order, joined by " · "), and its ⋯ (td.lib-actions) at
-   the right. A tap on the row opens it, as on a wide screen. A compare box
+   the right. A cell with nothing to say on a phone (a dash, "None") takes .is-none
+   and is left out. A tap on the row opens it, as on a wide screen. A compare box
    (td.lib-pick) sits at the left, before the name. Headings and group rows
    (Yours, Samples, Late) stay as rows of their own. */
 @media (max-width: 720px) {
@@ -63,11 +64,11 @@
     background: none;
     color: var(--text-secondary);
     font-size: var(--fs-13);
-    line-height: var(--lh-20);
+    line-height: var(--lh-13);
     text-align: left;
     white-space: normal;
   }
-  .list-rows > .table > tbody > tr > :is(td:empty, td.lib-opt) { display: none; }
+  .list-rows > .table > tbody > tr > :is(td:empty, td.lib-opt, td.is-none) { display: none; }
 
   /* The name: a line of its own, in the text colour. */
   .list-rows > .table > tbody > tr > :is(td:first-child:not(.lib-pick), td.lib-pick + td) {
@@ -78,8 +79,8 @@
   }
 
   /* The meta line: a " · " before every meta cell after the first. */
-  .list-rows > .table > tbody > tr > td:not(:first-child, .lib-pick, .lib-pick + td, .lib-opt, .lib-actions, :empty)
-    ~ td:not(.lib-opt, .lib-actions, :empty)::before {
+  .list-rows > .table > tbody > tr > td:not(:first-child, .lib-pick, .lib-pick + td, .lib-opt, .is-none, .lib-actions, :empty)
+    ~ td:not(.lib-opt, .is-none, .lib-actions, :empty)::before {
     content: "\00a0·  ";
     color: var(--text-tertiary);
   }
@@ -88,8 +89,8 @@
     content: attr(data-label) "\00a0";
     color: var(--text-tertiary);
   }
-  .list-rows > .table > tbody > tr > td:not(:first-child, .lib-pick, .lib-pick + td, .lib-opt, .lib-actions, :empty)
-    ~ td[data-label]:not(.lib-opt, .lib-actions, :empty)::before {
+  .list-rows > .table > tbody > tr > td:not(:first-child, .lib-pick, .lib-pick + td, .lib-opt, .is-none, .lib-actions, :empty)
+    ~ td[data-label]:not(.lib-opt, .is-none, .lib-actions, :empty)::before {
     content: "\00a0·  " attr(data-label) "\00a0";
   }
   .list-rows > .table > tbody > tr > td .chip { vertical-align: baseline; }

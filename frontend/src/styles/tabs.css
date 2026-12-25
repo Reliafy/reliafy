@@ -113,6 +113,11 @@
   mask-image: linear-gradient(to right, transparent var(--cue-lg), #000 var(--cue-l),
                               #000 calc(100% - var(--cue-r)), transparent calc(100% - var(--cue-rg)));
 }
+/* On paper nothing scrolls, so nothing fades. */
+@media print {
+  .scroll-cue.cue-start > .scroll-cue-body,
+  .scroll-cue.cue-end > .scroll-cue-body { -webkit-mask-image: none; mask-image: none; }
+}
 .scroll-cue-arrow {
   position: absolute;
   top: 0;

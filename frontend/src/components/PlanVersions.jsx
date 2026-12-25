@@ -30,7 +30,7 @@ export default function PlanVersions({ page, onMark, onSetUp }) {
   }
   return (
     <div className="stack gap-4">
-      <div className="lib list-rows maint-scroll plan-versions"><table className="table">
+      <div className="lib list-rows maint-scroll plan-rows plan-versions"><table className="table">
         <thead><tr>
           <th>Version</th><th>Why</th><th>From</th><th>By</th><th>Approved by</th><th className="num">Visits<span className="th-unit">a year</span></th>
           <th className="num">Hours<span className="th-unit">a year</span></th><th className="num">Cost<span className="th-unit">a year</span></th>

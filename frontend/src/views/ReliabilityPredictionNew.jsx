@@ -7,6 +7,7 @@ import {
 } from "../api.js";
 import { useAppConfig } from "../ConfigProvider.jsx";
 import PageHeader from "../components/ui/PageHeader.jsx";
+import ScrollCue from "../components/ui/ScrollCue.jsx";
 import { CapRefusal, NewCapNotice, usePlaces } from "../components/StorageCap.jsx";
 import { capReason } from "../plan.js";
 import Button from "../components/ui/Button.jsx";
@@ -278,7 +279,7 @@ export default function ReliabilityPredictionNew() {
               </div>
             </div>
           )}
-          <div className="pred-scroll pred-edit">
+          <ScrollCue className="pred-scroll pred-edit">
             <table className="table">
               <thead>
                 <tr>
@@ -334,7 +335,7 @@ export default function ReliabilityPredictionNew() {
                 ))}
               </tbody>
             </table>
-          </div>
+          </ScrollCue>
           <p className="text-muted pred-count">
             {typed.length} {typed.length === 1 ? "line" : "lines"}, {assigned} with a part type or a rate{leftOut ? `, ${leftOut} not electronic` : ""}.
             {" "}The handbook covers electronic parts only: tick “Not electronic” for mechanical parts (airframe, propellers) to leave them out,

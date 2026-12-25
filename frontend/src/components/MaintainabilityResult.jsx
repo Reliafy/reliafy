@@ -1,5 +1,6 @@
 import { Fragment } from "react";
 import ResultSummary, { ResultDetails } from "./ui/ResultSummary.jsx";
+import ScrollCue from "./ui/ScrollCue.jsx";
 import { formatNumber, formatPercent, formatWithUnit } from "../format.js";
 import { ELEMENTS, availabilityText, rateUnitText, readerNote, usedElements, weightsText } from "../maintainability.js";
 
@@ -65,7 +66,7 @@ export default function MaintainabilityResult({ result, actions, shared = false 
       {elementCols.length > 0 && <section className="mp-section">
         <h3>Where the repair time goes</h3>
         <p className="text-muted">Each element's share of the mean repair time, over every line, weighted the same way.</p>
-        <div className="maint-scroll">
+        <ScrollCue className="maint-scroll">
           <table className="table">
             <thead><tr><th>Element</th><th className="num">Time ({unit})</th><th className="num">Share</th><th className="mp-barcol"><span className="sr-only">Share</span></th></tr></thead>
             <tbody>
@@ -79,7 +80,7 @@ export default function MaintainabilityResult({ result, actions, shared = false 
               ))}
             </tbody>
           </table>
-        </div>
+        </ScrollCue>
       </section>}
 
       <section className="mp-section">
@@ -88,7 +89,7 @@ export default function MaintainabilityResult({ result, actions, shared = false 
           A line's share is its failure rate × quantity × repair time, out of the total.
           {!shared && " Shorten the repair of the lines at the top, or make them fail less often, and the mean repair time comes down most."}
         </p>
-        <div className="maint-scroll">
+        <ScrollCue className="maint-scroll">
           <table className="table">
             <thead>
               <tr>
@@ -120,14 +121,14 @@ export default function MaintainabilityResult({ result, actions, shared = false 
               ))}
             </tbody>
           </table>
-        </div>
+        </ScrollCue>
       </section>
 
       {result.assemblies?.length > 0 && (
         <section className="mp-section">
           <h3>By assembly</h3>
           <p className="text-muted">Each assembly's lines together: its own mean repair time and its share of the total.</p>
-          <div className="maint-scroll">
+          <ScrollCue className="maint-scroll">
             <table className="table">
               <thead>
                 <tr>
@@ -152,7 +153,7 @@ export default function MaintainabilityResult({ result, actions, shared = false 
                 ))}
               </tbody>
             </table>
-          </div>
+          </ScrollCue>
         </section>
       )}
 
@@ -165,7 +166,7 @@ export default function MaintainabilityResult({ result, actions, shared = false 
           : null,
         { label: "Mean repair time (Mct) in hours", value: formatNumber(result.mct_hours, { sig: 4 }) },
       ]}>
-        <div className="maint-scroll">
+        <ScrollCue className="maint-scroll">
           <table className="table">
             <thead>
               <tr>
@@ -202,7 +203,7 @@ export default function MaintainabilityResult({ result, actions, shared = false 
               ))}
             </tbody>
           </table>
-        </div>
+        </ScrollCue>
         <p className="text-muted">
           Mct = Σ(λ·q·MTTR) ÷ Σ(λ·q). M_max: each line's repair time is lognormal with its MTTR as the mean and its
           spread; the system's repair time is the mix of the lines' (weighted by λ·q), and M_max is that mix's {p} point.
