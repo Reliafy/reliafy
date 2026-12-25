@@ -299,6 +299,26 @@ def test_closing_needs_approval_so_a_sheet_doesnt_close_one(monkeypatch):
         assert w["status"] == "in_progress"
 
 
+def test_a_past_replacement_comes_in_beside_a_task_with_a_rule_on_plan_changes(monkeypatch):
+    """The replacement task keeps the date it had, so the plan is the same and there's nothing to approve."""
+    for web in on_the_app(monkeypatch):
+        m = web.m()
+        pump = m.create_position("Pump")["id"]
+        swap = m.create_task(pump, "Replace the seal", 12, "months", outcome="fixed_interval")["id"]
+        due = m.explain_task(swap)["task"]["next_due"]
+        web.rule("plan_change")
+        text = b"Work order;Position;Title;Replaced;Closed\n9;Pump;New seal;yes;2024-05-02\n"
+        for dry in ("true", "false"):
+            r = web.call("POST", "/api/maintenance/import", "alex", files={"file": ("w.csv", text, "text/csv")}, json=None,
+                         data={"kind": "work_orders", "dry_run": dry})
+            assert r.status_code == 200, r.text
+            assert "It keeps its next due date" in notes(r.json())
+        assert web.m().explain_task(swap)["task"]["next_due"] == due
+        # A new date for it is a plan change, and still held.
+        r = web.call("PATCH", f"/api/maintenance/tasks/{swap}", "alex", {"start": "2030-01-01"})
+        assert r.status_code == 409, r.text
+
+
 def test_no_rule_holds_open_ones_as_none_holds_raising_one_by_hand(monkeypatch):
     head = b"Work order;Position;Title;Status;Planned task;Closed\n"
     for web in on_the_app(monkeypatch):
