@@ -348,7 +348,8 @@ def _props(snapshot):
 def test_a_log_from_before_subjects_projects_the_same_graph():
     """A plant built before tasks had subjects (position tasks from RCM and by hand,
     counters and backdated readings, alarms, renewals, a copy), with the graph that
-    code projected from it: the projectors now give exactly that graph."""
+    code projected from it: the projectors now give exactly that graph, and beside it the last done somebody
+    gave a task (last_done_given, projection 9), as the log has it."""
     fixture = json.loads((pathlib.Path(__file__).parent / "fixtures" / "maintenance_position_only_log.json").read_text())
     store = GraphStore(":memory:", PROJECTORS)
     for e in fixture["events"]:
@@ -356,7 +357,11 @@ def test_a_log_from_before_subjects_projects_the_same_graph():
                           "at": "2026-10-14T00:00:00+00:00", "actor": "tester", "payload": e["payload"]})
     store.sync()
     assert store.skipped() == []
-    assert _props(store.snapshot()) == _props(fixture["snapshot"])
+    nodes, edges = _props(store.snapshot())
+    given = {n[0]: n[3].pop("last_done_given") for n in nodes if "last_done_given" in n[3]}
+    assert (nodes, edges) == _props(fixture["snapshot"])
+    assert given == {e["payload"]["id"]: e["payload"]["changes"]["last_done"] for e in fixture["events"]
+                     if e["type"] == "task.updated" and "last_done" in e["payload"]["changes"]} != {}
     m = Maintenance(store, fixture["org"], "tester")
     assert all(t["subject"]["kind"] == "position" for t in m.due_tasks(10_000))
 
