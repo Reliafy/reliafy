@@ -419,7 +419,9 @@ class RequestOps:
 
     def already_reported(self, on_id) -> dict:
         """What's open on an asset or place already, for somebody about to report a problem there: ``jobs`` (on it,
-        on what's fitted there, or on something inside it) and how many ``waiting`` requests are about it."""
+        on what's fitted there, or on something inside it) and the requests ``waiting`` for an answer: about the same,
+        and about what it's part of and the place it's in, so nobody sends one again. Each is {id, on: {id, name},
+        where}: ``here``, ``inside`` or ``around``."""
         node = self.s.node(self.org, str(on_id or ""))
         if node is None or node["label"] not in SUBJECTS:
             raise NotFound(on_id)
@@ -432,9 +434,36 @@ class RequestOps:
                     rows.append({**{k: w.get(k) for k in ("id", "number", "title", "type", "status", "planned_for", "due")},
                                  "on": {"id": on["id"], "name": on["name"]}, "here": on["id"] == node["id"]})
         rows.sort(key=lambda r: (r["type"] == "preventive", not r["here"], -r["number"]))
-        waiting = [n["id"] for n in self.s.inn(self.org, node["id"], "ABOUT")
-                   if n["label"] == "Capture" and not n.get("expired") and self.request_state(n) == "new"]
-        return {"jobs": rows[:MAX_ALREADY], "more_jobs": max(0, len(rows) - MAX_ALREADY), "waiting": waiting}
+        around = self._around(node)
+        waiting: list[dict] = []
+        for n in self.s.nodes(self.org, "Capture"):
+            if n.get("expired") or self.request_state(n) != "new":
+                continue
+            on = self._request_subject(n)
+            if on is not None and (on["id"] in ids or on["id"] in around):
+                waiting.append({"id": n["id"], "number": n["number"], "on": {"id": on["id"], "name": on["name"]},
+                                "where": "here" if on["id"] == node["id"] else "inside" if on["id"] in ids else "around"})
+        waiting.sort(key=lambda r: (("here", "inside", "around").index(r["where"]), -r["number"]))
+        return {"jobs": rows[:MAX_ALREADY], "more_jobs": max(0, len(rows) - MAX_ALREADY),
+                "waiting": waiting[:MAX_ALREADY], "more_waiting": max(0, len(waiting) - MAX_ALREADY)}
+
+    def _around(self, node: dict) -> set[str]:
+        """What an asset is part of, up to the top, with what's fitted at each, and the place it's in; nothing for a place."""
+        if node["label"] == "Location":
+            return set()
+        at = node["id"]
+        ids: set[str] = set()
+        if node["label"] == "Item":
+            fitment = self._current_fitment_of_item(at)
+            fitted = self.s.out(self.org, fitment["id"], "AT") if fitment else []
+            if not fitted:
+                return ids
+            at = fitted[0]["id"]
+            ids.add(at)
+        ids |= {a["id"] for a in self._position_path(at)}
+        ids |= self._fitted_at(ids)
+        place = self._located(at)[0]
+        return ids | ({place["id"]} if place else set())
 
     def _with_inside(self, node: dict) -> set[str]:
         """An asset with what's in it (its parts, and the items fitted to them); a place with nothing more."""
@@ -445,10 +474,13 @@ class RequestOps:
             return ids | {n["id"] for n in at[:1]}
         if node["label"] == "Position":
             ids |= set(self._report_scope(node["id"]))
-            for pid in list(ids):
-                fitment = self.current_fitment(pid)
-                ids |= {n["id"] for n in self.s.inn(self.org, fitment["id"], "IN")} if fitment and fitment.get("id") else set()
+            ids |= self._fitted_at(ids)
         return ids
+
+    def _fitted_at(self, ids: set[str]) -> set[str]:
+        """The items fitted now at the positions among ``ids``."""
+        fitments = [self.current_fitment(i) for i in ids if self.s.node(self.org, i, "Position")]
+        return {n["id"] for f in fitments if f and f.get("id") for n in self.s.inn(self.org, f["id"], "IN")}
 
 
 ANSWERED_MEANWHILE = "Somebody else has just answered this request. Reload the page to see how."
@@ -657,6 +689,6 @@ class Requests:
     def already(self, on_id) -> dict:
         """:meth:`RequestOps.already_reported`, with what the waiting requests say."""
         out = self.m.already_reported(on_id)
-        nodes = [self.m._request(i) for i in out["waiting"][:MAX_ALREADY]]
-        return {**out, "waiting": [{k: r[k] for k in ("id", "number", "title", "by_name", "made_on")}
-                                   for r in self._rows(nodes)]}
+        rows = self._rows([self.m._request(w["id"]) for w in out["waiting"]])
+        return {**out, "waiting": [{**{k: r[k] for k in ("id", "number", "title", "by_name", "made_on", "priority")}, **w}
+                                   for r, w in zip(rows, out["waiting"])]}

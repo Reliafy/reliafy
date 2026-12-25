@@ -259,6 +259,42 @@ def test_only_a_job_thats_open_takes_one(m, on):
     assert len(_types(m)) == count + 2 and on(m).get(id)["state"] == "new"
 
 
+def test_a_report_shows_on_what_its_asset_is_in_and_on_whats_in_that(m, on):
+    """The label is on the conveyor: a report on the gearbox inside it, or on the hall it's in, is one to know of
+    before sending the same again."""
+    site = m.create_location("Dairy")["id"]
+    hall = m.create_location("Filling hall", parent_id=site)["id"]
+    conveyor = m.create_position("Outfeed conveyor", location_id=hall)["id"]
+    gearbox, belt = (m.create_position(n, parent_id=conveyor)["id"] for n in ("Gearbox", "Belt"))
+    motor = m.create_position("Motor", parent_id=gearbox)["id"]
+    item = m.fit(gearbox, None, {"name": "SEW K77", "serial": "K77-1"}, "2026-01-10")["fitted"]["item"]["id"]
+    other = m.create_position("Palletiser", location_id=hall)["id"]
+    ids = [on(m, "sam").make(key(), words, at, by_name="Sam")["id"] for words, at in (
+        ("Belt slipping", conveyor), ("Grinding", gearbox), ("Leaking", item), ("Oil on the floor", hall),
+        ("Gate stuck", site), ("Jammed", other), ("Not sure where", None))]
+
+    def seen(at):
+        return [(r["title"], r["on"]["name"], r["where"]) for r in on(m, "lee").already(at)["waiting"]]
+
+    assert seen(conveyor) == [("Belt slipping", "Outfeed conveyor", "here"), ("Leaking", "SEW K77", "inside"),
+                              ("Grinding", "Gearbox", "inside"), ("Oil on the floor", "Filling hall", "around")]
+    # From the part: what it's part of and the place, not what's beside it, nor the site above the place.
+    assert seen(gearbox) == [("Grinding", "Gearbox", "here"), ("Leaking", "SEW K77", "inside"),
+                             ("Oil on the floor", "Filling hall", "around"), ("Belt slipping", "Outfeed conveyor", "around")]
+    assert [t for t, *_ in seen(motor)] == ["Oil on the floor", "Leaking", "Grinding", "Belt slipping"]
+    assert [t for t, *_ in seen(belt)] == ["Oil on the floor", "Belt slipping"]
+    assert [t for t, *_ in seen(item)][0] == "Leaking" and {w for *_, w in seen(item)} == {"here", "inside", "around"}
+    # A place: what's on the place itself, as its jobs are.
+    assert seen(hall) == [("Oil on the floor", "Filling hall", "here")]
+    # Answered, it's no longer waiting anywhere.
+    on(m).decline(ids[1], "Known, a new one is ordered")
+    assert "Grinding" not in [t for t, *_ in seen(conveyor)]
+    for n in range(11):
+        on(m, "sam").make(key(), f"Noise {n}", gearbox)
+    many = on(m).already(conveyor)
+    assert (len(many["waiting"]), many["more_waiting"]) == (10, 4) and many["waiting"][0]["title"] == "Belt slipping"
+
+
 def test_what_is_open_inside_an_asset_counts_as_on_it(m, on):
     plant = m.create_position("Water plant")["id"]
     pump, fan = (m.create_position(n, parent_id=plant)["id"] for n in ("Feed pump", "Fan"))
@@ -266,7 +302,7 @@ def test_what_is_open_inside_an_asset_counts_as_on_it(m, on):
     m.open_work_order(plant, "Paint it")
     assert [j["title"] for j in on(m).already(plant)["jobs"]] == ["Paint it", "Fix the seal"]
     assert [j["title"] for j in on(m).already(pump)["jobs"]] == ["Fix the seal"]
-    assert on(m).already(fan) == {"jobs": [], "more_jobs": 0, "waiting": []}
+    assert on(m).already(fan) == {"jobs": [], "more_jobs": 0, "waiting": [], "more_waiting": 0}
     for n in range(12):
         m.open_work_order(fan, f"Job {n}")
     many = on(m).already(fan)

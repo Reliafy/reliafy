@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {
   answeredText, answersFor, anyAlready, countsLine, goesNotice, goesText, insteadText, jobChoices, jobFrom, jobStep, jobWaiting, mayStart, outcome, reportMissing, requestMatches, requestPath,
-  sentText, soonText, withPhotos, workHere,
+  sentText, soonText, waitingText, withPhotos, workHere,
 } from "./maintenanceRequests.js";
 
 const day = (d) => `<${d}>`;
@@ -112,7 +112,22 @@ test("ten photos at most, and it says how many were left off", () => {
 test("what's said once it's sent", () => {
   assert.equal(sentText(3, 0), "Request #3 sent.");
   assert.equal(sentText(3, 1), "Request #3 sent with 1 photo.");
-  assert.equal(sentText(3, 2, 1), "Request #3 sent with 2 photos. 1 photo couldn't be sent.");
+  assert.equal(sentText(3, 2, { failed: 1 }), "Request #3 sent with 2 photos. 1 photo couldn't be sent.");
+});
+
+// Somebody took "Urgent" to mean that somebody would come.
+test("in a team, what was sent says that nobody is messaged, and where its answer shows", () => {
+  assert.equal(sentText(3, 1, { team: true }),
+    "Request #3 sent with 1 photo. Nobody is messaged: it waits in Requests for an answer, and My work shows what becomes of it.");
+  assert.equal(sentText(3, 0, { team: true, priority: "urgent" }),
+    "Request #3 sent. Nobody is messaged, so tell somebody directly as well. My work shows what becomes of it.");
+});
+
+test("one that's still waiting says who reported it, when, and on what where that's not the asset asked about", () => {
+  const r = { made_on: "2027-01-03", by_name: "Kim", on: { id: "g", name: "Gearbox" } };
+  assert.equal(waitingText({ ...r, where: "here" }, day), "reported <2027-01-03> by Kim");
+  assert.equal(waitingText({ ...r, where: "inside" }, day), "reported <2027-01-03> by Kim on Gearbox");
+  assert.equal(waitingText({ ...r, by_name: "", on: { id: "h", name: "Filling hall" }, where: "around" }, day), "reported <2027-01-03> on Filling hall, which it's in");
 });
 
 test("a job starts from what the request says, never on an asset that's gone", () => {

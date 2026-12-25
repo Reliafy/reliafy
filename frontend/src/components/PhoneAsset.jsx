@@ -1,10 +1,10 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
-import { openWorkOrder, raisePackageVisit, setWorkStatus, takeWorkOrder } from "../api.js";
+import { getAlreadyReported, openWorkOrder, raisePackageVisit, setWorkStatus, takeWorkOrder } from "../api.js";
 import { useAuth } from "../AuthProvider.jsx";
 import { canStart, groupToTakeFrom, peopleText } from "../maintenancePeople.js";
 import { workOrderPath } from "../maintenanceOrders.js";
-import { jobStep, mayStart, workHere } from "../maintenanceRequests.js";
+import { jobStep, mayStart, requestPath, waitingText, workHere } from "../maintenanceRequests.js";
 import { useWorkManagementOn } from "../ConfigProvider.jsx";
 import usePhone from "../usePhone.js";
 import { useCmms } from "../RolesProvider.jsx";
@@ -17,7 +17,8 @@ import Callout from "./ui/Callout.jsx";
 import Section from "./ui/Section.jsx";
 
 // The top of an asset's, an item's or a place's page on a phone, for somebody standing at it (a scanned label opens
-// it): report a problem, the jobs open here, and what's due that has no job yet, each a thumb's reach from a start.
+// it): report a problem, what others have reported that nobody has answered yet (on it, inside it, or on what it's in),
+// the jobs open here, and what's due that has no job yet, each a thumb's reach from a start.
 //   on    {id, name}
 //   view  the page's own read: its work_orders, tasks and (a position's) item_tasks
 export default function PhoneAsset({ on, view, onChanged }) {
@@ -31,7 +32,15 @@ export default function PhoneAsset({ on, view, onChanged }) {
   const [failed, setFailed] = useState(null);
   const day = today();
   const { open, due } = useMemo(() => workHere(view, day), [view, day]);
-  if (!cmms || !phone) return null;
+  const [reported, setReported] = useState(null); // {waiting, more_waiting}; read again with the page (`view`)
+  const wanted = cmms && phone;
+  useEffect(() => {
+    if (!wanted) return undefined;
+    let live = true;
+    getAlreadyReported(on.id).then((d) => live && setReported(d), () => {}); // a help: the page works without it
+    return () => { live = false; };
+  }, [wanted, on.id, view]);
+  if (!wanted) return null;
   const run = async (key, work) => {
     setBusy(key);
     setFailed(null);
@@ -61,6 +70,20 @@ export default function PhoneAsset({ on, view, onChanged }) {
     <div className="phone-asset stack gap-4">
       <ReportProblem on={on} variant={viewOnly ? "primary" : "secondary"} className="phone-asset-report" onSent={onChanged} />
       {failed && <Callout tone="danger">{failed}</Callout>}
+      {reported?.waiting?.length > 0 && (
+        <Section className="ruled" headingLevel={2} title="Reported, not answered yet" count={reported.waiting.length + reported.more_waiting}>
+          <ul className="maint-cards">
+            {reported.waiting.map((r) => (
+              <li key={r.id}>
+                <Link to={requestPath(r.id)} className="maint-card-row">
+                  <span className="maint-card-title">{r.title}{r.priority && r.priority !== "normal" && <> <PriorityChip priority={r.priority} /></>}</span>
+                  <span className="maint-card-meta text-muted sm">{waitingText(r, fmtDate)}</span>
+                </Link>
+              </li>
+            ))}
+          </ul>
+        </Section>
+      )}
       {workOrders && (open.length > 0 || due.length > 0) && (
         <Section className="ruled" headingLevel={2} title="Work here" count={open.length + due.length}>
           <ul className="maint-cards">

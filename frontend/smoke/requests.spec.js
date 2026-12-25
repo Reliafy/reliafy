@@ -35,7 +35,10 @@ test("scanned on a phone, reported with a photo, raised as a job, and seen in My
   await expect(form(page).getByRole("button", { name: "Take photo 1 off" })).toBeVisible();
   expect(await sideways(page)).toBeLessThanOrEqual(0);
   await form(page).getByRole("button", { name: "Send", exact: true }).click();
-  await expect(page.getByText("Request #1 sent with 1 photo.")).toBeVisible();
+  await expect(page.getByText("Request #1 sent with 1 photo. Nobody is messaged")).toBeVisible();
+  // It's on the page for the next person who scans the label.
+  const reported = page.getByRole("region", { name: /Reported, not answered yet/ });
+  await expect(reported.getByRole("link", { name: /Seal leaking/ })).toContainText("High");
 
   // The planner sees it's new, and raises the job.
   await page.setViewportSize(DESK);
@@ -65,6 +68,61 @@ test("scanned on a phone, reported with a photo, raised as a job, and seen in My
   await expect(mine.getByText("Taken up")).toBeVisible();
   expect(await sideways(page)).toBeLessThanOrEqual(0);
   await healthy(page, problems, "My work with a report");
+  await t.gone();
+});
+
+test("a report on a part, or on the place, shows where its asset is scanned, and an urgent one says to tell somebody", async ({ page, request, problems }) => {
+  const t = await team(page, request, null);
+  const hall = await t.send("post", "/locations", { name: "Filling hall" });
+  const conveyor = await t.send("post", "/positions", { name: "Outfeed conveyor", location_id: hall.id });
+  const gearbox = await t.send("post", "/positions", { name: "Gearbox", parent_id: conveyor.id });
+  await t.send("post", "/requests", { key: "smoke-hall-report", words: "Oil on the floor", on_id: hall.id });
+  await page.setViewportSize(PHONE);
+  await open(page, `/a/${gearbox.id}`);
+  await report(page).click();
+  await words(page).fill("Grinding noise");
+  await form(page).getByRole("radio", { name: "Urgent" }).click();
+  await expect(form(page).getByText("Nobody is messaged, so tell somebody directly as well.")).toBeVisible();
+  await form(page).getByRole("button", { name: "Send", exact: true }).click();
+  await expect(page.getByText(/^Request #2 sent\. Nobody is messaged, so tell somebody directly/)).toBeVisible();
+  if (SHOTS) await page.screenshot({ path: `${SHOTS}/report-sent-400.png` });
+
+  // The label on the conveyor: what's been said about the gearbox and the hall, on its page and in the form.
+  await open(page, `/a/${conveyor.id}`);
+  const reported = page.getByRole("region", { name: /Reported, not answered yet/ });
+  await expect(reported.getByRole("link", { name: /Grinding noise/ })).toContainText("on Gearbox");
+  await expect(reported.getByRole("link", { name: /Oil on the floor/ })).toContainText("on Filling hall, which it's in");
+  if (SHOTS) await page.screenshot({ path: `${SHOTS}/reported-phone-400.png` });
+  await report(page).click();
+  await expect(form(page).getByText("Already open on or around Outfeed conveyor.")).toBeVisible();
+  await expect(form(page).getByRole("link", { name: "Grinding noise" })).toBeVisible();
+  if (SHOTS) await page.screenshot({ path: `${SHOTS}/report-form-400.png` });
+  expect(await sideways(page)).toBeLessThanOrEqual(0);
+  await form(page).getByRole("button", { name: "Cancel" }).click();
+
+  // Home tells whoever answers them.
+  await open(page, "/");
+  await expect(page.getByRole("link", { name: /2 new requests/ })).toBeVisible();
+  if (SHOTS) await page.screenshot({ path: `${SHOTS}/home-requests-400.png` });
+  await healthy(page, problems, "Home with new requests");
+  await t.gone();
+});
+
+test("closing a job: something on another asset is reported without losing what's typed", async ({ page, request, problems }) => {
+  const t = await team(page, request, null);
+  const job = await t.send("post", "/work-orders", { position_id: t.position.id, title: "Replace the seal", due: day(3) });
+  await page.setViewportSize(DESK);
+  await open(page, `/maintenance/work-orders/${job.id}`);
+  const notes = page.getByRole("textbox", { name: /^Closing notes/ });
+  await notes.fill("Done, no leaks");
+  await page.getByText("Found something on another asset?").scrollIntoViewIfNeeded();
+  if (SHOTS) await page.screenshot({ path: `${SHOTS}/close-job-1280.png` });
+  await page.getByText("Found something on another asset?").getByRole("button", { name: "Report a problem" }).click();
+  await words(page).fill("Chain worn");
+  await form(page).getByRole("button", { name: "Send", exact: true }).click();
+  await expect(page.getByText("Request #1 sent.")).toBeVisible();
+  await expect(notes).toHaveValue("Done, no leaks");
+  await healthy(page, problems, "a job being closed");
   await t.gone();
 });
 

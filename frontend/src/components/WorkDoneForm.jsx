@@ -14,6 +14,7 @@ import Panel from "./Panel.jsx";
 import Callout from "./ui/Callout.jsx";
 import CloseRestarts from "./CloseRestarts.jsx";
 import CauseField from "./CauseField.jsx";
+import ReportProblem from "./ReportProblem.jsx";
 import { unansweredLines } from "../checklistAnswers.js";
 import { NO_RESTARTS, closeRestarts } from "../restarts.js";
 import AfterClosing from "./AfterClosing.jsx";
@@ -215,6 +216,13 @@ export default function WorkDoneForm({
       <div className="maint-row">
         <button className="secondary" onClick={() => setActions((as) => [...as, { kind: "", failed: defaultFailed(wo), where: as[as.length - 1]?.where || startWhere }])}>{actions.length ? "Add another action" : "Add an action"}</button>
       </div>
+      {/* The report opens over this form, so nothing typed here is lost. */}
+      {!lines && wo.subject && (
+        <p className="text-muted m-0">
+          This records work on {wo.subject.name}{inside.length > 0 ? " and what's inside it" : ""}. Found something on another asset?{" "}
+          <ReportProblem variant="link" className="quiet" />
+        </p>
+      )}
       <div className="rcm-form">
         <Field label="Done on"><DateInput value={on} onChange={(e) => { setOn(e.target.value); setInstead([]); }} /></Field>
         {readings.length > 0 && (
