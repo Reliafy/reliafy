@@ -299,7 +299,7 @@ function FollowUps({ wo, onChanged, canRaise }) {
   };
   // At the top of the closed job: it's what to do next.
   return (
-    <Callout tone={found.every((f) => f.work_order) ? "info" : "warning"} role={null} aria-label="Follow-up work" className="mt-0">
+    <Callout tone={found.every((f) => f.work_order) ? "info" : "warning"} role={null} aria-label="Follow-up work" className="mt-4">
       {found.map((f) => (
         <div key={f.key} className="maint-row mt-0">
           <span className="wrap-anywhere">{followUpText(f)}</span>

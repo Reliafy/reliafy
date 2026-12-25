@@ -145,7 +145,8 @@ async function story({ page, tag, p, read, plan, agreed = async () => {} }) {
   await page.getByRole("radio", { name: "Degraded" }).click();
   await page.getByLabel("What was wrong?").fill("Weeping at the gland");
   await page.getByRole("button", { name: "Save", exact: true }).click();
-  await expect(page.getByText("Degraded: Weeping at the gland")).toBeVisible();
+  // The task's own failure mode is picked for it.
+  await expect(page.getByText(`Degraded: Seal worn ${tag}. Weeping at the gland`)).toBeVisible();
   await page.getByRole("button", { name: "Close work order" }).click();
   const offer = page.getByRole("button", { name: "Raise a corrective work order" });
   await expect(offer).toBeVisible();
