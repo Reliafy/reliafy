@@ -410,6 +410,7 @@ def test_the_list_reads_the_store_as_often_for_forty_tasks_as_for_four(m, monkey
     assert many <= few + 5 * 40, (few, many)
 
 
+@pytest.mark.sqlite_only  # it's the kept read that's timed; the test above counts the reads on both stores
 def test_two_thousand_tasks_are_listed_in_a_second_or_two(today):  # noqa: F811
     m = Maintenance(GraphStore(":memory:", PROJECTORS), "user-many", "tester", limited=False)  # noqa: F811
     root = m.create_location("Works")["id"]
@@ -431,7 +432,7 @@ def test_two_thousand_tasks_are_listed_in_a_second_or_two(today):  # noqa: F811
     assert took < 15, took  # about 1 s alone on a quiet machine: the limit is only there to catch a query a row
     began = time.perf_counter()
     m.legal_work(show="overdue", offset=100)
-    assert time.perf_counter() - began < 1
+    assert time.perf_counter() - began < 1  # the read SQLite keeps; Neo4j works it out each time (read_cache.py)
 
 
 # ---- other ways in ---------------------------------------------------------------------------------
