@@ -88,6 +88,11 @@ def number(value: float, places: int = 1) -> str:
     return text.rstrip("0").rstrip(".") if "." in text else text
 
 
+def hours_of(value: float) -> str:
+    """Hours to two places, as the page's rows and tiles give them: a stop of 4 h 15 min is 4.25 h everywhere."""
+    return f"{number(value, 2)} h"
+
+
 def share_words(part: float, whole: float) -> str:
     """A share as a whole percentage, never 0% or 100% unless it's exactly none or all."""
     pct = 100 * part / whole
@@ -199,8 +204,8 @@ class Figures:
             answer = "No corrective work orders were closed in this period."
         elif timed:
             of = f"{number(len(timed))} of {plural(n, 'repair')} with hours logged" if none else plural(n, "repair")
-            answer = (f"Not enough yet: {of}, {number(hours)} h in all. An average is given from {ENOUGH}." if len(timed) < ENOUGH
-                      else f"{number(hours / len(timed))} h a repair, over {of}.")
+            answer = (f"Not enough yet: {of}, {hours_of(hours)} in all. An average is given from {ENOUGH}." if len(timed) < ENOUGH
+                      else f"{hours_of(hours / len(timed))} a repair, over {of}.")
         else:
             answer = (f"Not enough yet: {plural(n, 'repair')}, none with hours logged. An average is given from {ENOUGH}."
                       if n < ENOUGH else f"{number(days / n)} days a repair from raised to finished, over {plural(n, 'repair')}: "
@@ -222,7 +227,7 @@ class Figures:
         untimed = len({r["id"] for r in rows if r["stop"].get("hours")})
         sudden = len({r["id"] for r in rows if "unplanned" in r["adds"]})
         answer = "No stops were recorded in this period." if not stops else (
-            f"{number(unplanned)} h not planned and {number(planned)} h planned, from {plural(stops, 'stop')}.")
+            f"{hours_of(unplanned)} not planned and {hours_of(planned)} planned, from {plural(stops, 'stop')}.")
         return {"answer": answer, "stops": stops, "unplanned_stops": sudden, "notes": [
             f"{plural(going, 'is', 'are')} still going, counted to now." if going else "",
             f"{plural(untimed, 'stop gives', 'stops give')} hours but no times, so an overlap with another can't be seen."
@@ -241,7 +246,7 @@ class Figures:
             found = failure_ranking(self.f.m, scope["id"], window="range", since=self.f.start, until=self.f.end)
             hours, n = found["totals"]["downtime_hours"], found["totals"]["failures"]
             out |= {"hours": round(hours, 2), "failures": n,
-                    "text": f"{RANKING_NOTE} For this period it has {number(hours)} h from {plural(n, 'failure')}."}
+                    "text": f"{RANKING_NOTE} For this period it has {hours_of(hours)} from {plural(n, 'failure')}."}
         return out
 
     def _cost(self, rows: list[Row], sums: dict) -> dict:
@@ -259,8 +264,8 @@ class Figures:
         used = sum(r["adds"]["other"] for r in rows if "hours_no_rate" not in r)
         return {"answer": answer, "total": round(total, 2), "notes": [
             f"{number(used, 0)} of it is consumables, which aren't in a work order's own total." if used else "",
-            f"{number(no_rate)} h have no rate, so they add nothing." if no_rate else "",
-            f"Leaves out {number(private)} h at private rates, which only whoever runs the workspace is told." if private else "",
+            f"{hours_of(no_rate)} have no rate, so they add nothing." if no_rate else "",
+            f"Leaves out {hours_of(private)} at private rates, which only whoever runs the workspace is told." if private else "",
             f"{plural(no_price, 'line of parts has', 'lines of parts have')} no price, so {'it adds' if no_price == 1 else 'they add'} "
             "nothing." if no_price else "",
             f"{number(sum(so_far), 0)} so far on {plural(len(so_far), 'work order')} still open isn't in here." if so_far else ""]}
@@ -311,10 +316,10 @@ class Figures:
         by_nobody = sum(r["adds"]["hours"] for r in rows if not r["person"])
         jobs = len({r["job"]["id"] for r in rows})
         answer = "No hours were logged on work finished in this period." if not rows else (
-            f"{number(sums['hours'])} h logged on {plural(jobs, 'work order')}"
+            f"{hours_of(sums['hours'])} logged on {plural(jobs, 'work order')}"
             + (f" by {plural(len(named), 'person', 'people')}." if named else ", by nobody named."))
         return {"answer": answer, "listed": listed, "notes": [
-            f"{number(by_nobody)} h have no name with them." if by_nobody and named else ""]}
+            f"{hours_of(by_nobody)} have no name with them." if by_nobody and named else ""]}
 
 
 def by_asset(f: Facts, rows: Rows) -> list[dict]:

@@ -318,10 +318,10 @@ export default function HomePage() {
   // A team's changes waiting for this person's yes; nothing for a team with no approvals.
   const approvalRows = waitingRows(home?.approvals);
   const reports = home?.openReports;
-  const attention = attentionRows({ changes, tracked, maintenance, reports });
+  const attention = attentionRows({ changes, tracked, maintenance, reports, requests: home?.requests });
   const attentionIn = attentionReady({ changes, tracked, access, maintenance });
   // Something it reads failed (or the lists Home is built from): say so, with Try again.
-  const attentionError = attentionIn && (attentionFailed({ changes, tracked, access, maintenance, reports }) || lists?.failed);
+  const attentionError = attentionIn && (attentionFailed({ changes, tracked, access, maintenance, reports, requests: home?.requests }) || lists?.failed);
   const late = maintenance ? lateSummary(maintenance) : "";
 
   // The roles' cards, and what they already show (left out of the lists below).

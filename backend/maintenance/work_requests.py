@@ -386,8 +386,14 @@ class RequestOps:
 
     def requests_new(self) -> int:
         """How many requests nobody has answered yet: the number on the menu."""
-        return sum(1 for n in self.s.nodes(self.org, "Capture")
-                   if not n.get("expired") and self.request_state(n) == "new")
+        return self.requests_waiting()["new"]
+
+    def requests_waiting(self) -> dict:
+        """The requests nobody has answered yet, for Home: {new, urgent, high}, how many and how many of them
+        were sent as urgent and as high priority."""
+        waiting = [n.get("priority") for n in self.s.nodes(self.org, "Capture")
+                   if not n.get("expired") and self.request_state(n) == "new"]
+        return {"new": len(waiting), "urgent": waiting.count("urgent"), "high": waiting.count("high")}
 
     def _requests_view(self, work_order_id: str) -> dict:
         """For a job's read: ``requests``, those it answers, where there are any."""

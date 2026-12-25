@@ -16,12 +16,12 @@ test("when a stop was, in words", () => {
 });
 
 test("how long, and what of it counts", () => {
-  assert.equal(lengthText(TIMED), "4.7 h, not planned");
+  assert.equal(lengthText(TIMED), "4.67 h, not planned");
   assert.equal(lengthText({ hours: 3, counted_hours: 3, planned: true, going: true }), "3 h so far, planned");
   assert.match(lengthText({ hours: 10, counted_hours: 4, planned: false }), /4 h counted: the rest was while it was out of service/);
   assert.match(lengthText({ hours: 10, counted_hours: 0, planned: false }), /not counted: it was out of service/);
   assert.equal(stopsSummary([]), "None recorded");
-  assert.equal(stopsSummary([TIMED]), "4.7 h, not planned");
+  assert.equal(stopsSummary([TIMED]), "4.67 h, not planned");
   assert.equal(stopsSummary([TIMED, TIMED]), "2 stops");
 });
 
@@ -53,5 +53,5 @@ test("what's sent: from and to, or the hours, never both", () => {
 });
 
 test("the period's hours as tiles", () => {
-  assert.deepEqual(downtimeStats({ unplanned_hours: 1234.56, planned_hours: 0, total_hours: 1234.56 }).map((s) => s.value), ["1,234.6 h", "0 h", "1,234.6 h"]);
+  assert.deepEqual(downtimeStats({ unplanned_hours: 1234.56, planned_hours: 0, total_hours: 1234.56 }).map((s) => s.value), ["1,234.56 h", "0 h", "1,234.56 h"]);
 });

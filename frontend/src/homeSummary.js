@@ -11,6 +11,8 @@
 //                      the assets and failure reports
 //   openReports  the open failure reports, those waiting on the person reading first (null: couldn't be read)
 //   approvals    the requests waiting for this viewer's approval (null: couldn't be read)
+//   requests     the problems reported that nobody has answered, {new, urgent, high}, for whoever can answer
+//                them (undefined for anybody else; null: couldn't be read)
 //   failedParts  the names of the parts that failed (cardFailed says which lists they spoil)
 // `summary` null: the request itself failed, so every section says it couldn't load.
 import { modelRows } from "./modelRows.js";
@@ -40,7 +42,7 @@ export function homeFromSummary(summary) {
     return {
       lists: { models: [], datasets: [], rbds: [], forecasts: [], analyses: [], tracked: [], predictions: [],
         maintainability: [], reports: [], failed: true, trackedFailed: true },
-      changes: null, access: null, maintenance: null, rcm: null, openReports: null, failedParts: LIST_PARTS,
+      changes: null, access: null, maintenance: null, rcm: null, openReports: null, requests: null, failedParts: LIST_PARTS,
     };
   }
   const s = summary.sections || {};
@@ -74,6 +76,7 @@ export function homeFromSummary(summary) {
     maintenanceRecent: part("maintenance_recent") || [],
     openReports: "open_reports" in errors ? null : s.open_reports || [],
     approvals: access ? part("approvals") : undefined,
+    requests: "requests" in errors ? null : s.requests,
     failedParts: Object.keys(errors),
     // The lists the first-run starts are worked out from (firstRun.js firstRunFrom).
     firstRunLists: {

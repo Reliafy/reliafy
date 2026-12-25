@@ -53,6 +53,21 @@ test("a task whose package's visit passed with no work order says how late, and 
   assert.equal(order.detail, "Due 9 Nov 2026 · 10 h late · Mower");
 });
 
+// Home said "Nothing needs you right now" with three new requests waiting.
+test("new requests are one row, in warning colours when any is urgent or high priority", () => {
+  const [row, ...more] = attentionRows({ requests: { new: 3, urgent: 1, high: 1 } });
+  assert.deepEqual(more, []);
+  assert.deepEqual([row.name, row.tone, row.url, row.detail],
+    ["3 new requests", "warning", "/maintenance/inbox", "1 urgent · 1 high priority · not answered yet"]);
+  const [calm] = attentionRows({ requests: { new: 1, urgent: 0, high: 0 } });
+  assert.deepEqual([calm.name, calm.tone, calm.detail], ["1 new request", null, "not answered yet"]);
+  // None waiting, or somebody who can't answer them: no row. Not read: Home says so.
+  assert.deepEqual(attentionRows({ requests: { new: 0, urgent: 0, high: 0 } }), []);
+  assert.deepEqual(attentionRows({ requests: undefined }), []);
+  assert.equal(attentionFailed({ changes: {}, tracked: [], access: true, maintenance: {}, requests: null }), true);
+  assert.equal(attentionFailed({ changes: {}, tracked: [], access: true, maintenance: {}, requests: undefined }), false);
+});
+
 test("needs attention is empty with nothing to go on", () => {
   assert.deepEqual(attentionRows(), []);
   assert.deepEqual(attentionRows({ changes: null, tracked: null, maintenance: null }), []);
