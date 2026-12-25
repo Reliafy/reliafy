@@ -23,7 +23,7 @@ from backend.fitting.common import FitError
 from backend.fitting.distributions import REGRESSION_MODELS
 from backend.fitting.store import _MODEL_STORE, _store_model, surpyval_unit
 from backend.fitting.messages import (
-    no_maximum_notice, outside_support_message, reissue_deprecations, without_intervals,
+    local_maximum_note, no_maximum_notice, outside_support_message, reissue_deprecations, without_intervals,
 )
 from backend.fitting.inputs import combine_exact_and_ranges, interval_frame, truncation_problem
 from backend.fitting.curves import FUNCTIONS, _eval_functions
@@ -357,6 +357,9 @@ def _fit_regression(
 
     no_max = no_maximum_notice(model, caught, list(feature_names), kind="regression")
     extra = {"no_finite_maximum": no_max} if no_max else {}
+    local = local_maximum_note(model, caught, entry["name"], unit)
+    if local:
+        extra["warnings"] = [local]
     if no_max:
         baseline, coefficients = without_intervals(baseline), without_intervals(coefficients)
     if distribution == "cox_ph" and gof:

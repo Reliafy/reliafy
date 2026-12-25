@@ -29,7 +29,7 @@ from backend.fitting.censoring import (
     CENSOR_INVERT_KEY, CENSOR_MAP_KEY, check_fittable, invert_censor_column, map_censor_column, status_words_map,
 )
 from backend.fitting.messages import (
-    NO_FINITE_MAXIMUM, _short_reason, no_maximum_notice, no_maximum_reason, outside_support_message,
+    LOCAL_MAXIMUM, NO_FINITE_MAXIMUM, _short_reason, no_maximum_notice, no_maximum_reason, outside_support_message,
     reissue_deprecations,
 )
 from backend.fitting.inputs import (
@@ -367,6 +367,7 @@ def _fit_best(df: pd.DataFrame, mapping: dict, options: Optional[dict] = None, *
         raise FitError(str(exc) or f"{type(exc).__name__}") from exc
 
     ranking = []
+    local = []  # fitted, with a better fit that they only approach: ranked where nothing else fits
     failed = []
     support_msg = None  # rows every candidate refused (SurPyval 0.23)
     # The bounded distributions compete too when the data sit inside what they can describe (#926).
@@ -421,8 +422,9 @@ def _fit_best(df: pd.DataFrame, mapping: dict, options: Optional[dict] = None, *
         # The Anderson-Darling statistic beside the AIC: how far the data sit from this candidate's curve
         # (the statistic only: its p-value is asked for separately, never inside a fit).
         ad = gof_test.statistic(model)
-        ranking.append({"id": dist_id, "name": entry["name"], "k": _param_count(model, kwargs), **scores,
-                        **({"ad": ad} if ad is not None else {})})
+        row = {"id": dist_id, "name": entry["name"], "k": _param_count(model, kwargs), **scores,
+               **({"ad": ad} if ad is not None else {})}
+        (local if getattr(model, "maximum", None) == LOCAL_MAXIMUM else ranking).append(row)
 
     mixtures = {}  # candidate id -> (base id, fitted SurPyval mixture)
     mixture_ranking = []
@@ -460,9 +462,22 @@ def _fit_best(df: pd.DataFrame, mapping: dict, options: Optional[dict] = None, *
         mixture_ranking.append({"id": cid, "name": label, "mixture": BEST_MIXTURE_COMPONENTS,
                                 "base_distribution_id": base, "k": _param_count(fit, {}), **scores})
 
+    if ranking or mixture_ranking:
+        # As SurPyval's fit_best sets them aside.
+        left_out = [*left_out, *({"id": r["id"], "name": r["name"],
+                                  "reason": "a curve that it only approaches fits these data better"} for r in local)]
+    else:
+        ranking = local
     if not ranking and not mixture_ranking:
         if support_msg:
             raise FitError(support_msg)
+        if base_kwargs.get("tr") is not None and failed and all(
+                f["reason"].startswith(NO_FINITE_MAXIMUM) for f in failed):
+            raise FitError(
+                "These rows can't say how long the lives are. A unit was only seen if it had ended by its "
+                "Observed until time (right truncation), and every distribution fits best with lives that run on without end "
+                "past it. Add the units that hadn't ended by then as still running, if you know them, and take "
+                "the Observed until column out.")
         raise FitError("None of the distributions could be fit to this data.")
     ranking.sort(key=lambda r: r[criterion])
     mixture_ranking.sort(key=lambda r: r[MIXTURE_CRITERION])
@@ -498,7 +513,8 @@ def _fit_best(df: pd.DataFrame, mapping: dict, options: Optional[dict] = None, *
         result["selection"].update({"include_mixtures": True, "mixture_criterion": MIXTURE_CRITERION,
                                     "decision": decision, "summary": decision["summary"]})
     if left_out:
-        # Not fitted, by rule (their support or ends can't describe these data): said, not hidden.
+        # Not ranked, by rule (their support or ends can't describe these data, or a limit of theirs fits
+        # better): said, not hidden.
         result["selection"]["left_out"] = left_out
     if failed:
         result["selection"]["failed"] = failed

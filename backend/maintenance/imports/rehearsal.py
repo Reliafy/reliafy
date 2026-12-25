@@ -35,6 +35,7 @@ class Rehearsal(Maintenance):
         super().__init__(scratch_copy(m.s, m.org, RehearsalStore), m.org, m.actor, limited=m.limited,
                          time_zone=m.time_zone, as_of=m.as_of)
         self.free_caps, self.cmms = m.free_caps, m.cmms
+        self.people = m.people.for_a_copy() if m.people else None
         self._checked = True  # counted once, on the workspace itself
         self.events: list[dict] = []
         # What the next event of a type also carries ({type: {field: value}}): an external id.
@@ -91,8 +92,15 @@ class Rehearsal(Maintenance):
         """When a task falls due on its own schedule."""
         return super()._task_view(self._get(task_id, "Task"))["scheduled_due"]
 
+    def next_due(self, task_id: str) -> str | None:
+        """When a task is due, on its own schedule or its package's visits."""
+        return super()._task_view(self._get(task_id, "Task"))["next_due"]
+
     def package(self, package_id: str) -> dict:
         return self._get(package_id, "WorkPackage")
+
+    def work_order(self, id: str) -> dict:
+        return self._get(id, "WorkOrder")
 
     def position_parts(self, position_id: str) -> dict:
         return {}

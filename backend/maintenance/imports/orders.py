@@ -1,12 +1,16 @@
-"""The closed work orders sheet: past work, in as it was done.
+"""The work orders sheet: past work, in as it was done, and the ones still open.
 
-A row becomes a work order that's closed already, on its real dates, with one of the app's own
+A row that's closed becomes a work order that's closed already, on its real dates, with one of the app's own
 numbers (its number in the other system is kept as its ``external_id``). It goes in through its own
 event (its projector is in events.py), not through the ones opening and closing a work order in the app write, because those move
 the plan: closing renews tasks, and a new item renews every task where it goes. Past work brought in
 changes no task and no due date, raises nothing and tells nobody.
 
-What it does change is the history, as the same work closed in the app would:
+A row that's still open becomes an open work order like any other (open_orders.py). One that came in open with an
+earlier sheet, and is closed in this one, is closed as it would be in the app (:meth:`_Run._close`), unless
+somebody has worked on it here since or closing needs approval: then it's left open, and the preview says so.
+
+What a closed row does change is the history, as the same work closed in the app would:
 
 - **It failed and the item was replaced**: what was fitted came out that day, as a failure (a
   failure in the life data), and another went in.
@@ -27,12 +31,15 @@ from __future__ import annotations
 from dataclasses import dataclass
 from functools import partial
 
+from backend.maintenance.approvals import gate
 from backend.maintenance.core.dates_costs import date_range
 from backend.maintenance.core.errors import Invalid, LimitReached
 from backend.maintenance.core.helpers import _with_first, derived_title
+from backend.maintenance.core.terms import OPEN_STATUSES
 from backend.maintenance.imports.cells import fold, squash
 from backend.maintenance.imports.history import mode_of
-from backend.maintenance.imports.places import Items, Places
+from backend.maintenance.imports.open_orders import OpenJobs, OpenOrder
+from backend.maintenance.imports.places import On, Where
 from backend.maintenance.imports.problems import Said, refuse
 from backend.maintenance.imports.rehearsal import Rehearsal
 from backend.maintenance.imports.rows import Row as Cells
@@ -48,6 +55,7 @@ class Order:
     external_id: str
     position: str
     item: str
+    place: str
     type: str
     title: str
     done: str
@@ -66,33 +74,91 @@ class Order:
 
 @dataclass
 class Orders:
-    rows: list[Order]
+    rows: list[Order]  # closed
+    open: list[OpenOrder]
     total: int
-    open: int
+    cancelled: int
 
 
 def read(sheet: Sheet, ids_needed: bool = False) -> Orders:
     """Every row checked and read; what's wrong is in ``sheet.said``."""
-    out: list[Order] = []
-    still_open = total = 0
+    out: list[Order | OpenOrder] = []
+    cancelled = total = 0
     for row in sheet:
         total += 1
         closed = row.day("closed")
-        if not closed and row.ok:
-            still_open += 1
+        status = _status(row, closed)
+        if status == "cancelled":
+            cancelled += 1
             continue
-        found = _order(row, closed)
+        found = _order(row, closed) if status == "closed" else _open(row, status)
         if ids_needed and not found.external_id:
             row.bad("external_id", "There's no work order number.")
         if row.ok:
             out.append(found)
-    return Orders(_once(out, sheet), total, still_open)
+    once = _once(out, sheet)
+    return Orders([o for o in once if isinstance(o, Order)], [o for o in once if isinstance(o, OpenOrder)], total, cancelled)
+
+
+def _status(row: Cells, closed: str) -> str:
+    """How far along a row's work is. A closing date says it's closed. A status that says it's still open beside one is
+    a mistake to put right, not to guess at: the date may be when it should be finished."""
+    if closed:
+        try:
+            said = row.sheet.mapping.choice("status", row.raw("status"))
+        except ValueError:  # a code nobody has explained: the date says enough
+            said = None
+        if said in OPEN_STATUSES:
+            row.bad("closed", f"It has a closing date ({closed}), and its status ({row.raw('status')}) says it's still open. "
+                              "Correct one of them. If the date is when it should be finished, use that column for Due.")
+        return "cancelled" if said == "cancelled" else "closed"
+    if not row.ok:
+        return "closed"  # it has a closing date, which can't be read
+    said = row.choice("status")
+    if said == "closed":
+        row.bad("closed", f"Its status ({row.raw('status')}) says it's closed, and there's no closing date. Give the day, or "
+                          "take the row out.")
+    return said or "open"
+
+
+def _what_on(row: Cells) -> tuple[str, str, str]:
+    """The position, item and place a row names."""
+    position, item, place = row.raw("position"), row.raw("item"), row.raw("place")
+    if not (position or item or place):
+        said = "position, item or place" if row.sheet.has("place") else "position, and no item"
+        row.bad("position" if row.sheet.has("position") else "item" if row.sheet.has("item") else "place", f"There's no {said}.")
+    return position, item, place
+
+
+def _titled(row: Cells, number: str, text: str) -> tuple[str, str]:
+    """(its title, the whole of one that had to be shortened)."""
+    given = squash(row.long("title", "title"))
+    title, whole = derived_title(given or squash(text) or (f"Work order {number}" if number else "Work order"))
+    return title, whole if given else ""
+
+
+def _open(row: Cells, status: str) -> OpenOrder:
+    """A row that's still open. What was done, if it says anything yet, goes in the notes."""
+    task = row.text("task", "planned task")
+    position, item, place = ("", "", "") if task and not any(map(row.raw, ("position", "item", "place"))) else _what_on(row)
+    opened, mode = row.day("opened"), row.text("failure_mode", "failure mode")
+    asides = [text for text, so in (
+        ("There's no closing date and no status: it comes in as open.", not row.raw("status")),
+        ("There's no day it was raised: it counts as raised today.", not opened),
+        ("It has hours or a cost already. They aren't brought in on an open one: log them on its page, or import it again once "
+         "it's closed.", any(row.raw(f) for f in ("hours", "cost")))) if so]
+    number = row.text("external_id", "work order number")
+    text = "\n\n".join(x for x in (row.long("notes", "notes"), row.long("done", "notes"),
+                                   f"Failure mode in the other system: {mode}" if mode else "") if x)
+    title, whole = _titled(row, number, text)
+    return OpenOrder(row.n, number, position, item, place, row.choice("type") or ("corrective" if mode else None), title,
+                     _with_first(whole, text), opened, status, squash(row.raw("status"))[:80], row.choice("priority"),
+                     row.day("due", past=False), row.day("planned", past=False), row.text("assignee", "person"),
+                     row.text("trade", "trade"), task, tuple(asides))
 
 
 def _order(row: Cells, closed: str) -> Order:
-    position, item = row.raw("position"), row.raw("item")
-    if not position and not item:
-        row.bad("position" if row.sheet.has("position") else "item", "There's no position, and no item.")
+    position, item, place = _what_on(row)
     opened = row.day("opened") or closed
     if closed and opened > closed:
         row.bad("closed", f"It can't be closed ({closed}) before it was opened ({opened}).")
@@ -102,27 +168,26 @@ def _order(row: Cells, closed: str) -> Order:
     if mode and not has_failed and row.ok:
         row.sheet.notes.add(row.n, "", "It names a failure mode, but it isn't corrective work and doesn't say it "
                                        "failed: not counted as a failure.")
-    done = row.long("done", "notes")
+    done = _with_first(row.long("notes", "notes"), row.long("done", "notes"))
     number = row.text("external_id", "work order number")
-    # A long one is shortened, the whole of it kept at the top of what was done.
-    given = squash(row.long("title", "title"))
-    title, whole = derived_title(given or squash(done) or (f"Work order {number}" if number else "Work order"))
-    return Order(row.n, number, position, item, kind or ("corrective" if has_failed else "other"), title,
-                 _with_first(whole if given else "", done), opened, closed, has_failed, mode,
+    # A long title is shortened, the whole of it kept at the top of what was done.
+    title, whole = _titled(row, number, done)
+    return Order(row.n, number, position, item, place, kind or ("corrective" if has_failed else "other"), title,
+                 _with_first(whole, done), opened, closed, has_failed, mode,
                  True if serial else None if replaced is None else replaced == "yes", serial,
                  row.number("hours", "labour hours"), row.number("cost", "cost"))
 
 
-def _once(rows: list[Order], sheet: Sheet) -> list[Order]:
+def _once(rows: list[Order | OpenOrder], sheet: Sheet) -> list[Order | OpenOrder]:
     """Each work order once: the same row again is dropped, and one spread over rows that differ
     is refused (which of them is it?)."""
-    seen: dict[str, Order] = {}
+    seen: dict[str, Order | OpenOrder] = {}
     out = []
     for r in rows:
         first = seen.setdefault(fold(r.external_id), r) if r.external_id else r
         if first is r:
             out.append(r)
-        elif first.same_work() == r.same_work():
+        elif type(first) is type(r) and first.same_work() == r.same_work():
             sheet.notes.add(r.n, "", "The same row again: read once.")
         else:
             sheet.said.add(None, sheet.mapping.heading("external_id"),
@@ -133,6 +198,12 @@ def _once(rows: list[Order], sheet: Sheet) -> list[Order]:
 
 # ---- onto the workspace ----------------------------------------------------------------------
 
+#: The events that make a work order, each with its number.
+NUMBERED = ("work_order.imported", "work_order.opened", "work_order.package_opened")
+#: Why a work order that's closed in the sheet is left open here.
+LEFT_OPEN = "It's closed in the sheet and open here. {} It's left open: close it on its page."
+
+
 def rehearse(r: Rehearsal, orders: Orders, sheet: Sheet, notes: Said) -> dict:
     """Put the rows through on the copy; the report."""
     r._need_work_management()
@@ -140,8 +211,9 @@ def rehearse(r: Rehearsal, orders: Orders, sheet: Sheet, notes: Said) -> dict:
 
 
 def number(m, events: list[dict]) -> None:
-    """The app's own numbers for the work orders about to go in, in a row, in the order they closed."""
-    coming = [e["payload"] for e in events if e["type"] == "work_order.imported"]
+    """The app's own numbers for the work orders about to go in, in a row: the closed ones in the order they closed,
+    then the open ones in the order they were raised."""
+    coming = [e["payload"] for e in events if e["type"] in NUMBERED]
     highest = max((w.get("number") or 0 for w in m.s.nodes(m.org, "WorkOrder")), default=0)
     first = m.s.next_number(m.org, "WorkOrder", highest, len(coming)) if coming else 0
     for i, p in enumerate(coming):
@@ -152,85 +224,138 @@ class _Run:
     def __init__(self, r: Rehearsal, sheet: Sheet, notes: Said):
         self.r, self.sheet, self.notes = r, sheet, notes
         self.said = Said()
-        self.places, self.items = Places(r), Items(r)
-        # What each cell names, or why it names nothing: thousands of rows on one pump look once.
-        self.found: dict[str, tuple[str, str]] = {}
+        self.where = Where(r, sheet.mapping.heading, self.said)
+        self.items = self.where.items
+        on = dict(r.s.pairs(r.org, "ON"))
         here = r.s.nodes(r.org, "WorkOrder")
-        self.by_external = {fold(w["external_id"]) for w in here if w.get("external_id")}
-        self.by_what = {(on[0]["id"], w.get("closed"), fold(w["title"])) for w in here
-                        if w["status"] == "closed" and (on := r.s.out(r.org, w["id"], "ON"))}
+        self.numbered = {fold(w["external_id"]): w["id"] for w in here if w.get("external_id")}
+        self.by_what = {(on[w["id"]], w.get("closed"), fold(w["title"])) for w in here
+                        if w["status"] == "closed" and w["id"] in on}
+        self.still_open: dict[tuple[str, str], dict] = {(on[w["id"]], fold(w["title"])): w for w in here
+                                                        if w["status"] in OPEN_STATUSES and w["id"] in on}
         self.ended = {b for _, b in r.s.pairs(r.org, "ENDS")}  # removals a work order is already about
         self.started = {b for _, b in r.s.pairs(r.org, "STARTS")}
-        self.report = {"rows": 0, "new": 0, "already_there": 0, "left_out": 0, "work_orders": 0, "failures": 0,
-                       "replacements": 0, "items_created": 0, "marked_failed": 0}
+        self.report = {"rows": 0, "new": 0, "already_there": 0, "left_out": 0, "work_orders": 0, "closed_orders": 0,
+                       "open_orders": 0, "matched": 0, "closed_here": 0, "failures": 0, "replacements": 0,
+                       "items_created": 0, "marked_failed": 0}
 
     def go(self, orders: Orders) -> dict:
-        self.report |= {"rows": orders.total, "left_out": orders.open}
-        self.report["already_there"] = orders.total - orders.open - len(orders.rows)  # the same row again
+        self.report |= {"rows": orders.total, "left_out": orders.cancelled}
+        # The same row again.
+        self.report["already_there"] = orders.total - orders.cancelled - len(orders.rows) - len(orders.open)
         # In the order they closed: each finds the history as the one before left it.
         for o in sorted(orders.rows, key=lambda o: (o.closed, o.opened, o.n)):
-            try:
-                self.r.attempt(partial(self._row, o))
-            except LimitReached:
-                raise
-            except Invalid as err:
-                self.said.add(o.n, "", str(err))
+            self._try(o.n, partial(self._row, o))
+        if orders.open:
+            jobs = OpenJobs(self.r, self.where, self.sheet.mapping.heading, self.said, self.notes, self.report, self.numbered)
+            for still in sorted(orders.open, key=lambda o: (o.opened or "9999", o.due or "9999", o.n)):
+                self._try(still.n, partial(jobs.row, still))
+            jobs.finish()
         refuse(self.said)
         return self.report
 
+    def _try(self, n: int, row) -> None:
+        try:
+            self.r.attempt(row)
+        except LimitReached:
+            raise
+        except Invalid as err:
+            self.said.add(n, "", str(err))
+
     def _row(self, o: Order) -> None:
-        if o.external_id and fold(o.external_id) in self.by_external:
-            self.report["already_there"] += 1
+        known = self.numbered.get(fold(o.external_id)) if o.external_id else None
+        if known:
+            w = self.r._get(known, "WorkOrder")
+            if w["status"] in OPEN_STATUSES and self._close(o, w):
+                self.report["closed_here"] += 1
+            else:
+                self.report["already_there"] += 1
             return
-        where = self._where(o)
-        if where is None:
+        on = self.where.find(o, partial(_was_in, o=o))
+        if on is None:
             return
-        pid, item_id = where
-        key = (pid or item_id, o.closed, fold(o.title))
+        key = (on.id, o.closed, fold(o.title))
         if not o.external_id and key in self.by_what:
             self.report["already_there"] += 1
             return
-        self._make(o, pid, item_id)
+        if not o.external_id and (same := self.still_open.get((on.id, fold(o.title)))):
+            self.notes.add(o.n, "", f"Work order #{same['number']} is open here with the same title, on the same thing. With no "
+                                    "work order number in the sheet they can't be told to be one, so this comes in beside it: "
+                                    f"close #{same['number']} if they are.")
+        made = self._make(o, on)
         self.by_what.add(key)
         if o.external_id:
-            self.by_external.add(fold(o.external_id))
-        self.report["new"] += 1
-        self.report["work_orders"] += 1
+            self.numbered[fold(o.external_id)] = made
+        for count in ("new", "work_orders", "closed_orders"):
+            self.report[count] += 1
         self.report["failures"] += o.failed
 
-    # ---- where the work was done ------------------------------------------------------------
+    # ---- one that's open here, and closed since ----------------------------------------------
 
-    def _where(self, o: Order) -> tuple[str | None, str | None] | None:
-        """(the position, the item) the work was on; None when the row names neither (said)."""
-        item_id = self.items.find(o.item) if o.item else None
-        if o.position:
-            if o.position not in self.found:
-                try:
-                    self.found[o.position] = self.places.find(o.position), ""
-                except ValueError as err:
-                    self.found[o.position] = "", str(err)
-            pid, why = self.found[o.position]
-            if why:
-                self.said.add(o.n, self.sheet.mapping.heading("position"), why)
-                return None
-            return pid, item_id
-        if item_id is None:
-            self.said.add(o.n, self.sheet.mapping.heading("item"),
-                          f"There's no item '{o.item[:120]}' here (looked for as an ID and a serial number). Bring the "
-                          "items in first, or give the position.")
-            return None
-        fitted = next((f for f in self.r._fitments_of(item_id) if _was_in(f, o)), None)
-        return (self.r.s.out(self.r.org, fitted["id"], "AT")[0]["id"] if fitted else None), item_id
+    def _close(self, o: Order, w: dict) -> bool:
+        """Close a work order that came in open with an earlier sheet, on the day this one gives, as closing it here
+        would: what it was planned from is done, and a failure or a replacement goes in the history. True when it did.
+        Left open, and why said, when that isn't simply so."""
+        pid = next((x["id"] for x in self.r.s.out(self.r.org, w["id"], "ON") if x["label"] == "Position"), None)
+        why = self._not_to_close(o, w, pid)
+        if not why:
+            before = self.report["items_created"]
+            try:
+                self.r.attempt(partial(self._close_here, o, w, pid))
+                return True
+            except LimitReached:
+                raise
+            except Invalid as err:
+                self.report["items_created"] = before
+                why = str(err)
+        self.notes.add(o.n, "", LEFT_OPEN.format(why))
+        return False
+
+    def _not_to_close(self, o: Order, w: dict, pid: str | None) -> str:
+        r = self.r
+        if "close_job" in gate.kinds(r):
+            return "Closing a work order needs approval in this team."
+        if r.s.out(r.org, w["id"], "RAISED_FROM"):
+            return "It's a package's visit, with a line for each task."
+        if r._job_started({**w, "status": "open"}):
+            return "Work has been recorded on it here."
+        if o.closed < w["opened"]:
+            return f"It was raised here on {w['opened']}, after the day it was closed in the sheet."
+        if pid and (o.failed or o.replaced) and any(
+                f["from"] > w["opened"] or f.get("to") and _during(f["to"], f.get("to_precision"), o)
+                for f in r._fitments_at(pid)):
+            return "What's fitted there has changed since it was raised, so its failure or replacement could be counted twice."
+        return ""
+
+    def _close_here(self, o: Order, w: dict, pid: str | None) -> None:
+        r = self.r
+        kind = "replace" if o.replaced else "repair" if o.failed or o.type == "corrective" else None
+        action: dict = {"kind": kind, **({"failure_mode_text": o.failure_mode} if pid and o.failed and o.failure_mode else {})}
+        if o.replaced:
+            if pid is None:
+                raise Invalid("It isn't on a position, so there's nowhere for the replacement to go in.")
+            action |= {"reason": "failure" if o.failed else "planned",
+                       "item_id": self._new_item(o, r._replacement_name(pid))}
+        r.close_work_order(w["id"], actions=[action] if kind else [], on=o.closed, notes=o.done)
+        if o.hours:
+            r._emit("work_order.labour", {"id": new_id(), "work_order_id": w["id"], "hours": o.hours, "who": "", "rate": None,
+                                          "on": o.closed, "note": ""})
+        if o.cost:
+            r._emit("work_order.cost", {"id": new_id(), "work_order_id": w["id"],
+                                        "description": "Total cost in the other system", "amount": o.cost})
+        self.report["failures"] += o.failed
+        self.report["replacements"] += bool(o.replaced)
 
     # ---- what it did -------------------------------------------------------------------------
 
-    def _make(self, o: Order, pid: str | None, item_id: str | None) -> None:
-        r = self.r
+    def _make(self, o: Order, on: On) -> str:
+        r, pid, item_id = self.r, on.position_id, on.item_id
+        if on.kind == "location" and (o.replaced or o.failed):
+            raise Invalid("It's on a place, and only something at a position can fail or be replaced. Give the position.")
         if pid is None and (o.replaced or o.failure_mode and o.failed):
             raise Invalid(f"The item {o.item} wasn't fitted anywhere on {o.closed} as far as the history here goes, so "
                           "its failure or its replacement has no position. Give the position.")
-        payload = {"id": new_id(), "number": 0, "title": o.title, "type": o.type,
-                   **({"position_id": pid} if pid else {"subject": {"kind": "item", "id": item_id}}),
+        payload = {"id": new_id(), "number": r._next_number(), "title": o.title, "type": o.type, **on.ref,
                    "opened": o.opened, "closed": o.closed, "notes": o.done}
         if o.external_id:
             payload["external_id"] = o.external_id
@@ -241,6 +366,7 @@ class _Run:
         if o.cost:
             payload["cost"] = {"id": new_id(), "amount": o.cost}
         r._emit("work_order.imported", payload)
+        return payload["id"]
 
     def _action(self, o: Order, pid: str | None, item_id: str | None, mode_id: str | None, payload: dict) -> dict | None:
         """What was done, and what it did to what was fitted (into ``payload``)."""

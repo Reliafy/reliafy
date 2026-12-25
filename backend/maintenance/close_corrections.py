@@ -486,8 +486,13 @@ class CloseCorrectionOps:
         since rests on it."""
         self._need_work_management()
         reason = _text(reason, "reason", required=True)
-        # Worked out with nothing locked, and again if somebody records something meanwhile (long_work.py).
-        return when_settled(self, lambda: self._to_reopen(self._closed_job(work_order_id), reason), lambda do: do())
+        return self._put_right(lambda: self._to_reopen(self._closed_job(work_order_id), reason))
+
+    def _put_right(self, work_out: Callable[[], Callable[[], dict]]) -> dict:
+        """Worked out with nothing locked, and again if somebody records something meanwhile (long_work.py): from where
+        the log had been read to, so the last try can keep everybody else waiting for the moment it takes."""
+        with self._reading_kept():
+            return when_settled(self, work_out, lambda do: do(), hold_last=True)
 
     def _to_reopen(self, job: dict, reason: str) -> Callable[[], dict]:
         """A job opened again, tried on a copy: what does it."""
@@ -534,7 +539,7 @@ class CloseCorrectionOps:
                 raise Invalid("The day it was done can't be in the future.")
         if "notes" in given:
             given["notes"] = _text(notes, "notes")
-        return when_settled(self, lambda: self._to_correct(self._closed_job(work_order_id), reason, given), lambda do: do())
+        return self._put_right(lambda: self._to_correct(self._closed_job(work_order_id), reason, given))
 
     def _to_correct(self, job: dict, reason: str, given: dict) -> Callable[[], dict]:
         """A close put right, tried on a copy: what does it. ``given``: what somebody said was wrong."""

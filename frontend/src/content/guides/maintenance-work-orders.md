@@ -122,7 +122,8 @@ position's own page.
 
 **Import from a spreadsheet** takes the export as it is, with its own headings
 and codes. First say what the sheet holds. It's best to bring them in this
-order, because the last three look for positions that are already here:
+order. The last three look for positions that are already here, and an open work
+order looks for its planned task:
 
 - **Items and failures**: one row for each item at a position, when it was
   fitted, when it came out, and whether it had failed. Positions that aren't
@@ -131,10 +132,11 @@ order, because the last three look for positions that are already here:
 - **Maintenance plan**: one row for each task, how often it's done and when it
   was last done. "500 h or 6 months" and "first Monday of every month" are read
   as they're written. Tasks with the same package are done together.
-- **Closed work orders**: one row for each finished work order. They come in
-  closed, with new numbers here and their old ones kept. A failure counts in
-  the life data as one closed here would. No task's dates change and nothing
-  is raised. Rows with no closing date are still open and are left out.
+- **Work orders**: one row for each work order, closed or still open. They get
+  new numbers here and keep their old ones, which the search finds. A closed
+  one goes into the history on its own dates: a failure counts in the life data
+  as one closed here would, and no task's dates change. For the open ones, see
+  [below](#bring-your-open-work-orders-with-you).
 
 Then, for each:
 
@@ -150,6 +152,30 @@ Then, for each:
 Map the other system's own ids too, if the export has them. They're kept on
 what they belong to, you can search by them, and a row is found again even
 after a rename. The same file twice adds nothing the second time.
+
+### Bring your open work orders with you
+
+On the day you switch, export the work orders that are still open and import
+them as **Work orders**. Closed ones can be on the same sheet: a row with a
+closing date is closed, and a row without one is open.
+
+- **Status**: the usual words are known (WAPPR, APPR, INPRG, WMATL, Released,
+  On hold). For any other, you say what it means. Cancelled ones are left out.
+- **Who has it**: a name or an email of somebody in the team is matched, and so
+  is the name of a group. Any other name is kept as typed, and the check lists
+  the ones that matched nobody.
+- **Planned task**: map the column with the task's name or number, and the work
+  order is linked to that task. The app then doesn't raise a second one for the
+  same visit. It keeps the task's due date if the sheet's is later: use
+  **Defer…** to move it, so there's a reason on record. A package's name makes it
+  that package's next visit.
+
+The check says how many closed and how many open ones come in before anything is
+written. Import a newer export whenever you like. A work order that's here
+already is left as it is, whatever you've done with it since. If the new sheet
+says it's closed, it's closed here on that day. It's left open, and the check
+says so, if work has been recorded on it here, if it's a package's visit, or if
+closing needs approval in your team.
 
 ## Defer or skip a visit
 

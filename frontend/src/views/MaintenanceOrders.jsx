@@ -246,7 +246,7 @@ function OpenTab({ rows, today, locations, locationId, onLocation, navigate, onC
   const me = team.members?.find((m) => m.me)?.uid || null;
   const shown = useMemo(() => (rows || []).filter((w) =>
     isOfKind(w, kind) && isPersons(w, person, me) && isPriority(w, priority)
-    && matches(query, String(w.number), `#${w.number}`, w.title, w.subject?.name, w.location?.name, w.trade, w.package?.name, w.assignee)),
+    && matches(query, String(w.number), `#${w.number}`, w.title, w.subject?.name, w.location?.name, w.trade, w.package?.name, w.assignee, w.external_id)),
   [rows, query, kind, person, priority, me]);
   const { overdue, open } = splitOpen(shown, today);
   // On a phone each work order is a card row (title, then "18 days late · place"): the

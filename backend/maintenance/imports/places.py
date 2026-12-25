@@ -1,8 +1,12 @@
-"""Finding the position (or item) a row is about, among those already here and those the
+"""Finding the position, item or location a row is about, among those already here and those the
 sheet has made so far: by the id another system knows it by, by its path, or by its tag.
 """
 
 from __future__ import annotations
+
+from collections.abc import Callable
+from dataclasses import dataclass
+from functools import cached_property
 
 from backend.maintenance.core.errors import Invalid
 from backend.maintenance.imports.cells import fold, split_path, squash
@@ -123,6 +127,102 @@ class Items:
     def add(self, item_id: str, serial: str = "") -> None:
         if serial:
             self.by_serial.setdefault(fold(serial), []).append(item_id)
+
+
+class Locations:
+    """The workspace's locations (sites, buildings, stores), by path and by name."""
+
+    def __init__(self, m):
+        self.kids: dict[tuple[str | None, str], str] = {}
+        self.named: dict[str, list[str]] = {}
+        above = dict(m.s.pairs(m.org, "PART_OF"))
+        for loc in m.s.nodes(m.org, "Location"):
+            if not loc.get("retired") and not m._location_realm(loc):
+                self.add(loc["id"], loc["name"], above.get(loc["id"]))
+
+    def add(self, location_id: str, name: str, parent_id: str | None) -> None:
+        self.kids.setdefault((parent_id, fold(name)), location_id)
+        self.named.setdefault(fold(name), []).append(location_id)
+
+    def find(self, text: str) -> str:
+        """The location a cell names. ValueError when there's none, or two."""
+        levels, shown = split_path(text), squash(text)[:120]
+        if len(levels) == 1:
+            alike = self.named.get(fold(levels[0])) or []
+            if len(alike) > 1:
+                raise ValueError(f"There are {len(alike)} locations called {shown} here: give its path (Site > Building).")
+            if alike:
+                return alike[0]
+        at: str | None = None
+        for name in levels:
+            at = self.kids.get((at, fold(name)))
+            if at is None:
+                break
+        if at is None:
+            raise ValueError(f"There's no location '{shown}' here. Add it first, or correct the sheet.")
+        return at
+
+
+@dataclass(frozen=True)
+class On:
+    """What a row's work is on: a position, else an item that isn't fitted, else a location. ``item_id``: the item
+    it names, if it does."""
+    kind: str
+    id: str
+    item_id: str | None = None
+
+    @property
+    def position_id(self) -> str | None:
+        return self.id if self.kind == "position" else None
+
+    @property
+    def ref(self) -> dict:
+        """As an event names it."""
+        return {"position_id": self.id} if self.kind == "position" else {"subject": {"kind": self.kind, "id": self.id}}
+
+
+class Where:
+    """What each row of a work order sheet is on. Each cell is looked for once: thousands of rows may be on one pump."""
+
+    def __init__(self, r, heading: Callable[[str], str], said):
+        self.r, self.heading, self.said = r, heading, said
+        self.places, self.items = Places(r), Items(r)
+        self._found: dict[tuple[str, str], tuple[str, str]] = {}
+
+    @cached_property
+    def locations(self) -> Locations:
+        return Locations(self.r)
+
+    def find(self, row, there: Callable[[dict], bool]) -> On | None:
+        """What ``row`` (its position, item and place) is on; None when that isn't here (said). ``there``: whether a
+        fitment is the one that counts for it, to find where a row's item was."""
+        item_id = self.items.find(row.item) if row.item else None
+        if row.position:
+            pid = self._named(row, "position", self.places.find)
+            return On("position", pid, item_id) if pid else None
+        if row.item:
+            if item_id is None:
+                self.said.add(row.n, self.heading("item"),
+                              f"There's no item '{row.item[:120]}' here (looked for as an ID and a serial number). Bring the "
+                              "items in first, or give the position.")
+                return None
+            fitted = next((f for f in self.r._fitments_of(item_id) if there(f)), None)
+            return On("position", self.r.s.out(self.r.org, fitted["id"], "AT")[0]["id"], item_id) if fitted else \
+                On("item", item_id, item_id)
+        lid = self._named(row, "place", lambda text: self.locations.find(text))
+        return On("location", lid) if lid else None
+
+    def _named(self, row, field: str, find: Callable[[str], str]) -> str:
+        text = getattr(row, field)
+        if (field, text) not in self._found:
+            try:
+                self._found[field, text] = find(text), ""
+            except ValueError as err:
+                self._found[field, text] = "", str(err)
+        found, why = self._found[field, text]
+        if why:
+            self.said.add(row.n, self.heading(field), why)
+        return found
 
 
 def adopt(r, node: dict, external_id: str, known: dict[str, str], what: str) -> bool:

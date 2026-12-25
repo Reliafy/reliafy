@@ -14,6 +14,11 @@ Needs a server on the same release.
   `work_orders`, `parts` and `plan` beside `history`. `workspace.save_import_profile`, `workspace.remove_import_profile`
   and `list.import_profiles` keep the mappings. A date that could be two days (03/04/2021) is now refused unless the
   mapping or another date in the sheet says which way round it is.
+- **Open work orders from another system** (Reliafy Maintenance, server change): sheet `work_orders` of `maintenance
+  workspace.import_history` takes the ones still open as well as the closed ones, with `status`, `due`, `planned`, `priority`,
+  `assignee`, `trade`, `task`, `notes` and `place`. Rows with no closing date used to be left out: they now come in as open
+  work orders. The answer counts `closed_orders` and `open_orders`, those that took the number of one already open here
+  (`matched`) and those closed since (`closed_here`); `left_out` counts the cancelled ones.
 
 - **The replacement interval in use now** (server change): `analyse optimal_replacement`, `change
   optimal_replacement_save` and `POST /api/v1/strategy/optimal-replacement` take `current_interval` (in the
@@ -98,6 +103,16 @@ Needs a server on the same release.
     (Nair, Hall-Wellner), which don't hold for it. The bounds at each time stay;
   - a Cox or proportional-odds model's hazard and density are 0 after the last failure in the data, where they used
     to hold the last step's value.
+- **SurPyval 0.35** (server change): the app runs SurPyval 0.35 with RePyability 0.21, and Download as Python
+  scripts ask for `surpyval>=0.35`. Intentional number changes:
+  - an Exponentiated Weibull whose fit is a local maximum (`maximum: "local maximum"`: a curve that it only
+    approaches fits better) says so in `warnings`, and Best fit lists it under `left_out` instead of ranking it. Its
+    numbers are the ones it gave before;
+  - an additive hazards fit (`_ah`) can say `"local maximum"` too. That is usual for the model, and its estimates
+    stand;
+  - on rows only seen if they ended by a time (`tr`), a fit whose best estimate runs off to the edge says
+    `"no finite maximum"` where some said `"verified"`. Where that is every distribution, Best fit is refused with
+    what to do about it.
 - **Next failure under Jelinski-Moranda** (server change): `analyse next_failure` (and the REST route) on a
   Jelinski-Moranda model answered with an error; it now gives the closed form from the faults left: exponential at
   the rate now, with 90% one-sided bounds from the fit's likelihood-ratio bounds. After the last fault (none left)

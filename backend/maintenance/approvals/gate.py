@@ -52,6 +52,9 @@ ALONE = {"visit.deferred": frozenset({"defer_visit", "past_limit"}),
          "work_order.line_taken_off": frozenset({"skip_visit", "past_limit"}), "request.raised": frozenset({"raise_job"})}
 #: What recording work can add to the plan on the way, and still be a record: a failure mode named in words.
 FOUND = frozenset({"failure_mode.added"})
+#: And what a sheet of past work can: the date a replacement task already had, written down so that what the sheet
+#: says was fitted doesn't move it (imports/orders.py, ``_keep_dates``). The plan is the same after it as before.
+KEPT = frozenset({"task.rescheduled"})
 SEND_ACTION = "approvals.send"
 NOT_NEEDED = "No approval rule covers this, so it doesn't need approval. Nothing has been changed: go ahead and make it."
 MOVED = "It has changed since this was sent for approval"
@@ -371,6 +374,11 @@ def _subject(m, trial, title: str) -> dict:
 
 # ---- underneath --------------------------------------------------------------------------------------
 
+def with_a_record(type: str) -> frozenset:
+    """The plan's events that recording work may write, in the event ``type`` that records it."""
+    return FOUND | KEPT if type == "import.applied" else FOUND
+
+
 def check(m, type: str, payload: dict) -> None:
     """Before anything is written to a workspace (``_emit``): refuse a change a rule covers that nobody
     looked at, and one sent for approval that needs none."""
@@ -384,7 +392,7 @@ def check(m, type: str, payload: dict) -> None:
         return
     missed = [t for t, cls in _classes.leaves({"type": type, "payload": payload}) if (
         ALONE[t] & covered and not (m.all_settled or ALONE[t] & m.settled) if t in ALONE else
-        covered & PLAN_KINDS and cls == _classes.PLAN and not (m.let_through or m.recording and t in FOUND))]
+        covered & PLAN_KINDS and cls == _classes.PLAN and not (m.let_through or m.recording and t in with_a_record(type)))]
     if missed:
         logger.error("a maintenance change an approval rule covers wasn't looked at first, so it was refused: %s "
                      "(in %s, by %s)", ", ".join(dict.fromkeys(missed)), type, m.actor)

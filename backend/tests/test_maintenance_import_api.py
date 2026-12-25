@@ -205,10 +205,12 @@ def test_every_kind_of_sheet_goes_through_the_route(app):
         how = json.dumps(READS.get(kind) or {"columns": {}})
         tried = _up(client, "", text.encode(), kind=kind, profile=how, dry_run="true").json()
         done = _up(client, "", text.encode(), kind=kind, profile=how).json()
-        assert tried["new"] == done["new"] == done[made[kind]] > 0, done
+        assert tried["new"] == done["new"] == done[made[kind]] == len(text.splitlines()) - 1, done
         assert _up(client, "", text.encode(), kind=kind, profile=how).json()["new"] == 0
     (order,) = client.get("/api/maintenance/work-orders?status=done").json()["work_orders"]
     assert order["external_id"] == "W-1" and order["number"] == 1
+    (still,) = client.get("/api/maintenance/work-orders?status=open").json()["work_orders"]
+    assert still["external_id"] == "W-2" and still["title"] == "Still going" and still["opened"] == "2026-12-01"
     found = client.get("/api/maintenance/work-orders?status=done&q=w-1").json()["work_orders"]
     assert [w["id"] for w in found] == [order["id"]]
     assert _up(client, "", kind="invoices").status_code == 422
@@ -230,7 +232,7 @@ def test_an_agent_brings_every_kind_of_sheet(app):
                                                        "columns": (READS.get(kind) or {}).get("columns") or {}}).status_code == 200
         args = {"rows": rows, "sheet": kind, "profile": f"Ours, {kind}"}
         tried = env.post(call + "import_history", args).json()
-        assert tried["dry_run"] and tried["new"] == len([r for r in rows if r.get("Date closed") != ""]), tried
+        assert tried["dry_run"] and tried["new"] == len(rows), tried
         assert env.post(call + "import_history", {**args, "dry_run": False}).json()["new"] == tried["new"]
         assert env.post(call + "import_history", args).json()["new"] == 0
     wrong = env.post(call + "import_history", {**args, "sheet": "parts"})

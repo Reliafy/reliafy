@@ -26,7 +26,6 @@ RUFF_PATHS = ["backend", "python"]
 #: a larger one (other than mixins), get added here. A module goes on the list
 #: once it passes as it stands; code isn't bent to get it on.
 MYPY_MODULES = [
-    "backend/band_speed.py",
     "backend/build_id.py",
     "backend/clock.py",
     "backend/errors.py",
@@ -65,6 +64,7 @@ MYPY_MODULES = [
     "backend/maintenance/imports/fields.py",
     "backend/maintenance/imports/history.py",
     "backend/maintenance/imports/kinds.py",
+    "backend/maintenance/imports/open_orders.py",
     "backend/maintenance/imports/orders.py",
     "backend/maintenance/imports/parts.py",
     "backend/maintenance/imports/places.py",

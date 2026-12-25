@@ -311,7 +311,7 @@ def _maintenance_classes_hold(request, monkeypatch):
         check(m, type, payload)
         if m.recording and not (m.let_through or gate.rehearsing(m)):
             wrong.extend(t for t, cls in write_classes.leaves({"type": type, "payload": payload})
-                         if cls == write_classes.PLAN and t not in gate.FOUND)
+                         if cls == write_classes.PLAN and t not in gate.with_a_record(type))
 
     monkeypatch.setattr(gate, "check", checked)
     yield

@@ -164,7 +164,7 @@ function FileStep({ kind, setKind, what, reading, error, onFile }) {
 
 function ColumnsStep({ file, kind, sheet, form, setForm, profileId, onProfile, onRemove, mapping, onSaved }) {
   const set = (more) => setForm((f) => ({ ...f, ...more }));
-  const fields = sheet.fields.map((f) => ({ id: f.name, label: f.label, help: f.help, required: (sheet.also_needs || []).includes(f.name) }));
+  const fields = sheet.fields.map((f) => ({ id: f.name, label: f.label, help: f.help, group: f.group, required: (sheet.also_needs || []).includes(f.name) }));
   const headings = sheet.headings.map((h) => h.name);
   const rows = sheet.first_rows.map((r) => headings.map((h) => r[h] ?? ""));
   const groups = codesToExplain(sheet, form);
