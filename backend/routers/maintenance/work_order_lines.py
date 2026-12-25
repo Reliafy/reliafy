@@ -46,19 +46,27 @@ def close_work_order(work_order_id: str, body: dict = Body(...),
                      m: Maintenance = Depends(maintenance_write)) -> JSONResponse:
     return _run(m.close_work_order, work_order_id, body.get("actions") or [], body.get("on"), body.get("notes", ""),
                 body.get("readings") or [], body.get("not_done") or [], body.get("restarts"),
-                count_from_done=body.get("count_from_done") or [])
+                count_from_done=body.get("count_from_done") or [], legal=body.get("legal") or [])
+
+
+@router.post("/work-orders/{work_order_id}/legal", dependencies=WORK_ORDERS)
+def add_legal_result(work_order_id: str, body: dict = Body(...), m: Maintenance = Depends(maintenance_write)) -> JSONResponse:
+    """{legal: [{task_id, who?, result?: passed|conditions|failed, number?, expires?}]}: what a closed job left out about
+    work required by law. Only what's blank: correct-close changes what was said. MCP and CLI: maintenance
+    work_orders.legal_result."""
+    return _run(m.add_legal_result, work_order_id, body.get("legal"))
 
 
 @router.get("/work-orders/{work_order_id}/close-answers", dependencies=WORK_ORDERS)
 def close_answers(work_order_id: str, m: Maintenance = Depends(maintenance)) -> JSONResponse:
     """What a closed job was closed with, for the form that puts it right: {can, in_the_way: [{text, work_order?}],
-    answers (as correct-close takes them), said (the same in words), names: {id: name}}. can false: only its closing notes can be."""
+    answers (as correct-close takes them), said (the same in words), names: {id: name}}. can false: only its closing notes can be, and what was said of work required by law."""
     return _run(m.close_answers, work_order_id)
 
 
 @router.post("/work-orders/{work_order_id}/correct-close", dependencies=WORK_ORDERS)
 def correct_close(work_order_id: str, body: dict = Body(...), m: Maintenance = Depends(maintenance_write)) -> JSONResponse:
-    """{reason, on?, actions?, notes?, readings?, not_done?, restarts?, count_from_done?}: put a closed job's close right,
+    """{reason, on?, actions?, notes?, readings?, not_done?, restarts?, count_from_done?, legal?}: put a closed job's close right,
     each as close takes it; one left out stays as it was. MCP and CLI: maintenance work_orders.correct_close."""
     return _run(m.correct_close, work_order_id, body.get("reason"), *(body.get(k) for k in close_corrections.PARTS))
 

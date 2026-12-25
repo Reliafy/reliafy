@@ -835,6 +835,7 @@ class ReadingOps:
         out["is_visit"] = self.is_visit(w)  # its due date goes later by Defer: visit_moves.py
         # Open with its due date passed (the same rule as its task's row, and every count).
         out["overdue"] = self._wo_overdue(w)
+        out["by_law"] = self.by_law(w)  # it does a task a law, regulation or standard requires
         out |= self._who_and_priority(w)
         return out | self.waits_on(w)  # the open jobs it waits for (job_links.py)
 
@@ -1035,7 +1036,9 @@ class ReadingOps:
             "class_failure_modes": position["class_failure_modes"] if position else [],
             "measurements": [{k: mp[k] for k in ("id", "name", "kind", "unit", "reading")}
                              for mp in points if mp["source"] == "manual"],
-            "photos": self.photos_of(id),
+            "photos": self.photos_of(id), "documents": (files := self.documents_of(id)),
+            # Work required by law: what closing it asks, and what was said (legal_results.py).
+            **self._legal_view(w, files),
             "assignee": w.get("assignee", ""), "planned_for": w.get("planned_for"),
             "instructions": w.get("instructions", ""), "checklist": w.get("checklist") or [],
             "status_history": w.get("status_history") or [],

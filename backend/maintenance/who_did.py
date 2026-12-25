@@ -25,7 +25,7 @@ from backend.services import time_zones
 SIGNED = frozenset({
     "work_order.opened", "work_order.updated", "work_order.status", "work_order.check", "work_order.line_marked",
     "work_order.line_answered", "work_order.closed", "work_order.cancelled", "work_order.reopened",
-    "work_order.close_reworded", "note.appended", "item.updated"})
+    "work_order.close_reworded", "work_order.legal_answered", "note.appended", "item.updated"})
 #: The daily run's own changes.
 SYSTEM = "scheduler"
 #: Jobs asked of the log at once, and events read at a time for a whole workspace.

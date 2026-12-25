@@ -26,6 +26,7 @@ from backend.maintenance.core.errors import Changed, Invalid
 from backend.maintenance.core.helpers import shortened
 from backend.maintenance.core.limits import LONG_TEXT
 from backend.maintenance.core.terms import OPEN_STATUSES
+from backend.maintenance.legal_results import FAILED
 from backend.maintenance.store import GraphStore
 
 #: What an inspection found, in words. Anything else marked on a visit's line is "a problem".
@@ -62,7 +63,9 @@ def findings(wo: dict) -> list[dict]:
     * each inspection that found something failed or degraded, at a position where nothing was replaced
       or repaired on the same work order (one a position);
     * each checklist line that failed, or whose number was outside its limits (checklist_answers.py), at a
-      position nothing was done at. These are there while the job is still open too."""
+      position nothing was done at. These are there while the job is still open too;
+    * each task required by law whose result was that it failed (legal_results.py), whatever was done here: the
+      repair job is where it can be inspected again."""
     on = next(({"kind": k, **{x: wo[k].get(x) for x in ("id", "name")}} for k in ("position", "item", "location")
                if wo.get(k)), None)
     if wo.get("status") in OPEN_STATUSES:
@@ -110,6 +113,14 @@ def findings(wo: dict) -> list[dict]:
         mode = (a.get("failure_mode") or {}).get("text")
         out.append(_finding(pid, {"kind": "position", "id": pid, "name": where.get("name") or ""}, a["finding"],
                             a.get("notes") or "", mode or FOUND[a["finding"]], source))
+    for x in wo.get("legal") or []:
+        if x["result"] != FAILED or not x["on"] or x["on"]["id"] in seen:
+            continue
+        name = x["on"]["name"]
+        out.append({"key": f"legal:{x['task_id']}", "finding": "failed", "subject": x["on"], "line": x["name"], "notes": "",
+                    "job": {"title": shortened(f"Fix {name}: failed “{x['name']}”")[0],
+                            "notes": shortened(f"{source}: failed “{x['name']}”, which is required by law. Inspected again "
+                                               "once it's fixed? Give the result as you close this job.", LONG_TEXT)[0]}})
     return out + line_findings(wo, fixed, source, on)
 
 

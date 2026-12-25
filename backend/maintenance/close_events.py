@@ -9,7 +9,8 @@ a later close that has been undone since left none.
 A close says which events are its own (``close_id``, from Dec 2026). In one from before that they're the events of a
 close around the job's own ``work_order.closed``, by the same account and each within two seconds of the next, that
 name the job or what it recorded. When one of them could be anybody's, nothing is guessed: :attr:`CloseRead.unsure`. Either way, what
-was said later of the close itself is part of it: what failed, a reading taken at it put right, a visit it covered.
+was said later of the close itself is part of it: what failed, a reading taken at it put right, a visit it covered,
+who inspected it and with what result.
 """
 
 from __future__ import annotations
@@ -34,7 +35,7 @@ OWN = frozenset({
     "item.created", "item.removed", "item.fitted", "action.recorded", "action.cause_set", "fitment.found_failed",
     "failure_mode.added", "stock.adjusted", "stock.used_before_count", "work_order.part_used", "work_order.part_issued",
     "work_order.task_released", "reading.added", "task.credited", "schedule.restarted", "visit.covered",
-    "work_order.opened", "work_order.visit_set", "visit.joined"})
+    "work_order.opened", "work_order.visit_set", "visit.joined", "work_order.legal_answered"})
 #: What it writes that names only a task, a position or another job.
 BESIDE = frozenset({"task.counts_from_set", "task.done_for", "task.done_before_fit", "work_order.cancelled",
                     "work_order.line_taken_off", "note.appended"})
@@ -287,6 +288,8 @@ def _said_of_it(e: dict, job: str, ids: set) -> bool:
     p = e["payload"]
     if e["type"] == "action.failure_said":
         return p["work_order_id"] == job
+    if e["type"] == "work_order.legal_answered":
+        return p["id"] == job
     if e["type"] in ("reading.corrected", "reading.voided", "action.cause_set"):
         return p["id"] in ids
     if e["type"] == "visit.covered":

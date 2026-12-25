@@ -220,7 +220,7 @@ GET_KINDS: Table = {
         through it so far, and any location a photo carried with the user's answer (saved / declined / null =
         not answered). Unanswered: ask the user before set_coords; never save it unasked."""),
     "function": ("id", "", "A function in full: its notes (with the working behind its standard) and documents."),
-    "document": ("id", "", """A document on an item, position, function or class. A stored PDF has open_url and
+    "document": ("id", "", """A document on an item, position, work order, function or class. A stored PDF has open_url and
         download_url: no sign-in, for 15 minutes; read it again for new ones."""),
     "manufacturer_match": ("text", "", """Which register entry a maker as written ('K.S.B.', 'KSB AG') is:
         by name or alias, case, accents, punctuation and company form (AG, Ltd) aside. match is null when none
@@ -649,7 +649,7 @@ WORK_ORDERS: Table = {
         cancelled ones. readings records readings and settings taken at it now, linked to it (get.work_order
         reading_points lists what it asks for)."""),
     "status": ("work_order_id status", "note", "Move an open one along: planned, in_progress, waiting, or open."),
-    "close": ("work_order_id", "actions on notes readings not_done restarts count_from_done", """Close it with what was done (actions, in order).
+    "close": ("work_order_id", "actions on notes readings not_done restarts count_from_done legal", """Close it with what was done (actions, in order).
         A replace ends the fitted item's time at the position (reason failure, planned or other; not given: a
         failure if a failure mode is named, else planned) and fits the new one: that builds the life data. Get the failure-mode ids from maintenance get.work_order
          first; if none fits, use failure_mode_text, never a failure as planned. An item's work
@@ -657,7 +657,8 @@ WORK_ORDERS: Table = {
         only. A work package's: not_done for lines not ticked. An action's position_id: a line's position, or a
         position inside the work order's (get.work_order inside_positions: the seal in the pump's check).
         readings: values read or set during the work (a new chlorinator setting), linked to it. restarts: planned tasks
-        this job did as well, and how what it restarts is settled (work_orders.close_preview). Nothing is saved
+        this job did as well, and how what it restarts is settled (work_orders.close_preview). legal: for a task
+        required by law, who inspected it, the result and the certificate: guide topic run. Nothing is saved
         if any action or reading is invalid."""),
     "close_preview": ("work_order_id", "actions on not_done restarts count_from_done", """What closing it with these would restart, saving
         nothing: each with its date before and after, what needs a choice, open jobs that could be cancelled, and the
@@ -1005,12 +1006,12 @@ ATTACHMENTS: Table = {
     "unlink_photo": ("photo_id target_id", "", "Take a photo off one place it shows (not its last: move or remove it)."),
     "move_photo": ("photo_id target_id", "from_id", "Move a photo to target_id: off from_id, or else off everywhere else."),
     "add_document": ("", "url upload_id target_id position_class title kind", """Add a document (a manual,
-        datasheet, invoice, drawing, certificate) to an item, position or function (target_id), or to a position class
+        datasheet, invoice, drawing, certificate) to an item, position, work order (open or closed) or function (target_id), or to a position class
         (one datasheet every pump of that model shares): a link (url, http(s)) or a PDF to keep here (upload_id
         from change upload_create, purpose document). Use this rather than links in notes. kind: manual, datasheet,
         invoice, drawing, certificate, other (default)."""),
     "remove_document": ("document_id", "",
-                        "Remove a document (ids in the documents on the item, position or class); a kept PDF is "
+                        "Remove a document (ids in the documents on the item, position, work order or class); a kept PDF is "
                         "deleted."),
     "update_doc": ("document_id", "title kind", "Change a document's title or kind."),
     "restore_doc": ("document_id", "", "Put a removed link back (a deleted PDF can't come back: add it again)."),

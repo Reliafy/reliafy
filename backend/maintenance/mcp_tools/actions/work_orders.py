@@ -85,6 +85,11 @@ def maintenance_work_orders(
         failure_mode_id: Annotated[str | None, Field(description="what_failed: one of the asset's failure modes.")] = None,
         failure_mode_text: Annotated[str | None, Field(description=(
             "what_failed: in words, when none of the asset's fits (it's added); '' when it isn't known after all."))] = None,
+        legal: Annotated[list[dict] | None, Field(description=(
+            "close / correct_close / legal_result: what is said of each task required by law (get.work_order legal lists "
+            "them): [{task_id, who?: who inspected or did it, a person or a company, result?: 'passed'|'conditions' "
+            "(passed with conditions)|'failed', number?: the certificate's or report's, expires?: the day the certificate "
+            "runs out}]. Ask for each; never assume a pass."))] = None,
         legal_ok: Annotated[bool | None, Field(description=(
             "open, a task's visit deferred (due later than it): a law, regulation or standard requires the task, and "
             "the person responsible says it may be. Ask; never assume."))] = None) -> dict[str, Any]:
@@ -105,7 +110,9 @@ def maintenance_work_orders(
         return run(m.set_work_status, work_order_id, status, note or "")
     if action == "close":
         return run(m.close_work_order, work_order_id, actions or [], on, notes or "", readings or [],
-                   not_done or [], restarts, count_from_done=count_from_done or [])
+                   not_done or [], restarts, count_from_done=count_from_done or [], legal=legal or [])
+    if action == "legal_result":
+        return run(m.add_legal_result, work_order_id, legal)
     if action == "close_preview":
         return run(m.close_preview, work_order_id, actions or [], on, not_done or [], restarts, count_from_done or [])
     if action == "cancel":
@@ -135,7 +142,7 @@ def maintenance_work_orders(
         m.signed_in_as = report_by(None, _caller(ctx))
         return run(m.say_what_failed, work_order_id, action_id, failure_mode_id, failure_mode_text, position_id, reason)
     if action == "correct_close":
-        return run(m.correct_close, work_order_id, reason, on, actions, notes, readings, not_done, restarts, count_from_done)
+        return run(m.correct_close, work_order_id, reason, on, actions, notes, readings, not_done, restarts, count_from_done, legal)
     if action == "reopen":
         return run(m.reopen_work_order, work_order_id, reason)
     if action == "mark":

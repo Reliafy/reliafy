@@ -37,7 +37,7 @@ from backend.maintenance.core.helpers import _day, _number, _text
 from backend.maintenance.core.terms import OPEN_STATUSES
 from backend.maintenance.store import GraphStore
 from backend.maintenance.task_costs import MAX_TRADE_RATES, trade_key
-from backend.maintenance.working_days import USUAL_WEEK, WEEKDAYS
+from backend.maintenance.working_days import LAW, USUAL_WEEK, WEEKDAYS
 
 #: The most days one read of the calendar gives, and the most weeks of work ahead.
 MAX_DAYS = 62
@@ -161,7 +161,7 @@ class CalendarOps:
             subject = self.s.out(self.org, w["id"], "ON")
             if wanted.subjects is not None and not (subject and self._is_wanted_subject(wanted, subject[0]["id"])):
                 continue
-            tasks = [{"trade": t.get("trade") or "", "labour": [
+            tasks = [{"trade": t.get("trade") or "", "by_law": t.get("source") == LAW, "labour": [
                 (x.get("trade") or t.get("trade") or "", x["people"] * x["hours"])
                 for x in (t.get("resources") or {}).get("labour") or []]} for t in self.s.out(self.org, w["id"], "FOR")]
             if wanted.takes(self, {trade_key(w.get("trade") or "")} | _Visit("", "", None, tasks).trades, w):
@@ -197,7 +197,8 @@ class CalendarOps:
                 "due": w.get("due"), "planned_for": w.get("planned_for"), "late": self._wo_overdue(w),
                 "trade": w.get("trade") or "", "subject": self._calendar_subject(subject[0] if subject else None),
                 "package": {"id": package[0]["id"], "name": package[0]["name"]} if package else None,
-                "hours": round(sum(hours.values()), 2) if hours else None, "movable": True, **self._who_and_priority(w)}
+                "hours": round(sum(hours.values()), 2) if hours else None, "movable": True,
+                **_marked(any(t["by_law"] for t in tasks)), **self._who_and_priority(w)}
 
     def _visit_card(self, v: _Visit) -> dict:
         first = v.tasks[0]
@@ -210,6 +211,7 @@ class CalendarOps:
                 "package": bool(v.package), "tasks": len(v.tasks), "late": v.late_since is not None,
                 "trade": next(iter(trades.values())) if len(trades) == 1 else "",
                 "subject": self._calendar_subject(subject),
+                **_marked(any((self.s.node(self.org, t["id"]) or {}).get("source") == LAW for t in v.tasks)),
                 "hours": round(sum(hours.values()), 2) if hours else None, **self._who_and_priority(v.whose),
                 # Only the next visit can be put off, and none while its job is open: that job is the next.
                 "movable": v.on == coming and not (v.package or first)["job"]}
@@ -448,6 +450,11 @@ class CalendarOps:
 def _most_used(spelt: Counter[str]) -> str:
     """The way a trade is written most (the first of them, A to Z, when it's a tie)."""
     return min(spelt, key=lambda n: (-spelt[n], n))
+
+
+def _marked(by_law: bool) -> dict:
+    """An entry's mark when it does work required by law; nothing on the rest."""
+    return {"by_law": True} if by_law else {}
 
 
 def _before(day: str) -> str:

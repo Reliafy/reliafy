@@ -15,6 +15,7 @@ from backend.maintenance.approvals.requests import APPROVE, REJECT, SEND_BACK
 from backend.maintenance.close_corrections import did, put_right
 from backend.maintenance.core.dates_costs import date_text
 from backend.maintenance.core.helpers import _flat_events, shortened
+from backend.maintenance.legal_results import said_in_words
 from backend.maintenance.who_did import job_of
 
 #: What a line of the history says of each thing an edit changes.
@@ -71,6 +72,8 @@ class _Telling:
         held = e["payload"].get("close_id")
         if held in self.own and e["type"] != "work_order.closed":
             self.closing.setdefault(held, []).append(text)
+            if e["type"] == "work_order.legal_answered":
+                self.closing[held] += more
             return
         day, (by, by_name) = e["payload"].get("on"), _who(e)
         self._add(e["at"], by, by_name, text, more,
@@ -212,6 +215,25 @@ class _Telling:
     def _photo_added(self, p: dict):
         return "Photo added", [self._note(p.get("caption"))]
 
+    def _document_added(self, p: dict):
+        self.entries[p["id"]] = p.get("title") or p.get("file_name") or p.get("url") or "a file"
+        return f"{'File' if p.get('file_name') else 'Link'} added: {self.entries[p['id']]}"
+
+    _document_uploaded = _document_added
+
+    def _document_updated(self, p: dict):
+        was, now = self.entries.get(p["id"], "a file"), p["changes"].get("title")
+        if not now:
+            return None
+        self.entries[p["id"]] = now
+        return f"Renamed the file or link: {now}, not {was}"
+
+    def _document_removed(self, p: dict):
+        return f"Took off the file or link: {self.entries.get(p['id'], 'a file')}"
+
+    def _document_restored(self, p: dict):
+        return f"Put back: {self.entries.get(p['id'], 'a link')}"
+
     def _stop_added(self, p: dict):
         return "Stop recorded", [self._note(p.get("note"))]
 
@@ -252,6 +274,10 @@ class _Telling:
         said = self.closes[self.at_close] if self.at_close < len(self.closes) else {**p["was"], "notes": p["notes"]}
         self.at_close += 1
         return f"Close corrected: {'; '.join(put_right(p['was'], said))}", [f"Why: {p['reason']}", self._note(p["notes"])]
+
+    def _work_order_legal_answered(self, p: dict):
+        said = [said_in_words(a, self._task(a["task_id"])) for a in p["answers"]]
+        return (said[0], said[1:]) if p.get("close_id") else ("Added what the law requires", said)
 
     def _action_failure_said(self, p: dict):
         return f"What failed: {p.get('text') or 'not known'}", [f"Was: {p['was']['text']}" if p["was"].get("text") else None]

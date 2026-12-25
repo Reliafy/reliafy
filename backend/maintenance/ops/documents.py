@@ -21,23 +21,30 @@ class DocumentOps:
     def _document_target(self, target_id=None, position_class=None) -> tuple[dict, str]:
         """What a document is for, as the event names it, and its node's id."""
         if bool(target_id) == bool(position_class):
-            raise Invalid("Say what the document is for: an item, position or function (target_id), or a "
+            raise Invalid("Say what the document is for: an item, position, work order or function (target_id), or a "
                           "class of position (position_class).")
         if position_class:
             name = self._class_name(position_class)
             return {"class_name": name}, class_id(self.org, name)
         node = self.s.node(self.org, str(target_id))
-        if node is None or node["label"] not in ("Item", "Position", "Function"):
+        if node is None or node["label"] not in ("Item", "Position", "Function", "WorkOrder"):
             raise NotFound(target_id)
+        if node["label"] == "WorkOrder":  # a certificate, a report; on a closed one too, as they often come days later
+            self._need_work_management()
         if node["label"] == "Function":  # the working behind its performance standard, as a PDF
             self._live_function(node["id"])
             if len(self.documents_of(node["id"])) >= MAX_BASIS_DOCUMENTS:
                 raise LimitReached(f"At most {MAX_BASIS_DOCUMENTS} documents on one function. Remove one first.")
         return {"target_id": node["id"]}, node["id"]
 
+    def _document_place(self, node_id: str) -> str:
+        """What a document would go on, for a refusal."""
+        node = self.s.node(self.org, node_id) or {}
+        return "work order" if node.get("label") == "WorkOrder" else "item, position or class"
+
     def add_document(self, url, title="", kind="other", target_id=None, position_class=None) -> dict:
         """A link to a document (a manual, datasheet, invoice, drawing, certificate) on an
-        item, a position, or a class of position. Only http(s) links."""
+        item, a position, a work order, or a class of position. Only http(s) links."""
         from urllib.parse import urlsplit
 
         ref, node_id = self._document_target(target_id, position_class)
@@ -47,7 +54,7 @@ class DocumentOps:
         parts = urlsplit(url)
         title = _text(title, "title") or (parts.path.rstrip("/").rsplit("/", 1)[-1] or parts.hostname)[:SHORT_TEXT]
         if len(self.documents_of(node_id)) >= _dates_costs.MAX_DOCUMENTS_EACH:
-            raise LimitReached(f"At most {_dates_costs.MAX_DOCUMENTS_EACH} documents on one item, position or class.")
+            raise LimitReached(f"At most {_dates_costs.MAX_DOCUMENTS_EACH} documents on one {self._document_place(node_id)}.")
         if self.limited and sum(1 for d in self.s.nodes(self.org, "Document") if not d.get("removed")) >= MAX_DOCUMENTS:
             raise LimitReached(f"This maintenance workspace can hold at most {MAX_DOCUMENTS:,} documents.")
         did = new_id()
@@ -63,7 +70,7 @@ class DocumentOps:
         if kind not in DOCUMENT_KINDS:
             raise Invalid(f"The kind is one of {', '.join(DOCUMENT_KINDS)}.")
         if len(self.documents_of(node_id)) >= _dates_costs.MAX_DOCUMENTS_EACH:
-            raise LimitReached(f"At most {_dates_costs.MAX_DOCUMENTS_EACH} documents on one item, position or class.")
+            raise LimitReached(f"At most {_dates_costs.MAX_DOCUMENTS_EACH} documents on one {self._document_place(node_id)}.")
         if self.limited:
             kept = [d for d in self.s.nodes(self.org, "Document") if not d.get("removed")]
             if len(kept) >= MAX_DOCUMENTS:
@@ -84,7 +91,7 @@ class DocumentOps:
     def add_stored_document(self, document_id: str, file_name: str, size: int, sha256: str, title="",
                             kind="other", target_id=None, position_class=None) -> dict:
         """Record a PDF whose bytes are already stored (see documents.py) on an
-        item, a position or a class of position."""
+        item, a position, a work order or a class of position."""
         ref, _ = self.check_stored_document(size, kind, target_id, position_class)
         name = file_name[:-4] if file_name.lower().endswith(".pdf") else file_name
         title = _text(title, "title") or name[:SHORT_TEXT]
@@ -96,8 +103,13 @@ class DocumentOps:
     def remove_document(self, document_id: str) -> dict:
         if self._get(document_id, "Document").get("removed"):
             raise Invalid("That document was already removed.")
-        self._emit("document.removed", {"id": document_id, "on": self.today()})
+        self._emit("document.removed", {"id": document_id, "on": self.today(), **self._on_a_job(document_id)})
         return {"removed": document_id}
+
+    def _on_a_job(self, document_id: str) -> dict:
+        """The work order a document is on, for that job's history: its own event names only the document."""
+        of = self.s.out(self.org, document_id, "OF")
+        return {"target_id": of[0]["id"]} if of and of[0]["label"] == "WorkOrder" else {}
 
     def update_document(self, document_id: str, title=None, kind=None) -> dict:
         """Change a document's title or kind (what it is: manual, datasheet, ...)."""
@@ -113,7 +125,8 @@ class DocumentOps:
             changes["kind"] = kind
         changes = {k: v for k, v in changes.items() if v != d.get(k)}
         if changes:
-            self._emit("document.updated", {"id": document_id, "changes": changes, "on": self.today()})
+            self._emit("document.updated", {"id": document_id, "changes": changes, "on": self.today(),
+                                            **self._on_a_job(document_id)})
         return self.document(document_id)
 
     def restore_document(self, document_id: str) -> dict:
@@ -126,7 +139,7 @@ class DocumentOps:
         of = self.s.out(self.org, document_id, "OF")
         if of and (of[0].get("removed") or of[0].get("retired")):
             raise Invalid("What the document was on is no longer in use: restore that first.")
-        self._emit("document.restored", {"id": document_id, "on": self.today()})
+        self._emit("document.restored", {"id": document_id, "on": self.today(), **self._on_a_job(document_id)})
         return self.document(document_id)
 
     _DOCUMENT_FIELDS = ("id", "title", "url", "kind", "added_on")
@@ -140,9 +153,11 @@ class DocumentOps:
 
     def document(self, document_id: str) -> dict:
         d = self._get(document_id, "Document")
-        of = self.s.out(self.org, document_id, "OF")
+        of = [n for n in self.s.out(self.org, document_id, "OF")
+              if n["label"] != "WorkOrder" or work_management_on(self)]  # off: hidden, as a photo's is
         return self._document_view(d, (*self._DOCUMENT_FIELDS, "removed")) | {
-            "of": of and {"id": of[0]["id"], "kind": of[0]["label"], "name": of[0].get("name") or of[0].get("text")},
+            "of": of and {"id": of[0]["id"], "kind": of[0]["label"],
+                          "name": of[0].get("name") or of[0].get("text") or of[0].get("title")},
         }
 
     def stored_document(self, document_id: str) -> dict:

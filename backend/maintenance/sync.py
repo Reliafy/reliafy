@@ -124,7 +124,7 @@ def _part_used(m: Maintenance, a: dict, op: dict) -> dict:
 def _close(m: Maintenance, a: dict, op: dict) -> dict:
     return m.close_work_order(a["work_order_id"], a.get("actions") or (), a.get("on"), a.get("notes") or "",
                               a.get("readings") or (), a.get("not_done") or (), a.get("restarts"),
-                              count_from_done=a.get("count_from_done") or ())
+                              count_from_done=a.get("count_from_done") or (), legal=a.get("legal") or ())
 
 
 def _stop(m: Maintenance, a: dict, op: dict) -> dict:
@@ -157,7 +157,7 @@ COMMANDS: dict[str, tuple[tuple[str, ...], tuple[str, ...], object]] = {
     "work_orders.part_used": (("work_order_id",), ("part", "part_id", "quantity", "note", "from_location_id", "on"),
                               _part_used),
     "work_orders.close": (("work_order_id",), ("actions", "on", "notes", "readings", "not_done", "restarts",
-                                               "count_from_done"), _close),
+                                               "count_from_done", "legal"), _close),
     "stops.add": (("work_order_id",), ("started", "ended", "hours", "on", "planned", "note", "position_id"), _stop),
     "measurements.record": (("point_id", "value"), ("work_order_id", "task_id", "on", "at", "precision", "note"),
                             _reading),

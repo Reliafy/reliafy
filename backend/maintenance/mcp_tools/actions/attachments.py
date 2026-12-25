@@ -22,7 +22,7 @@ def maintenance_attachments(action: _choice(ATTACHMENTS), ctx: Context,
                                 "photo_link, link_photo, unlink_photo, move_photo: a position, location, "
                                 "item or work order. set_coords: a "
                                 "position, item, location or work order. add_document: an item, "
-                                "position or function."))] = None,
+                                "position, work order or function."))] = None,
                             upload_id: Annotated[str | None, Field(max_length=64, description=(
                                 "add_document: a PDF sent with change upload_create (purpose document)."))] = None,
                             caption: str | None = None, lat: float | None = None, lon: float | None = None,
