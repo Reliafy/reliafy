@@ -19,7 +19,8 @@ from backend.fitting.distributions import DISCRETE, DISTRIBUTIONS, NONPARAMETRIC
 from backend.fitting.store import _store_model, surpyval_unit
 from backend.fitting.censoring import check_fittable, uses_codes
 from backend.fitting.messages import (
-    NO_FINITE_MAXIMUM, _fit_failure_hint, _short_reason, below_zero_warning, data_warnings, no_maximum_notice,
+    NO_FINITE_MAXIMUM, _fit_failure_hint, _short_reason, below_zero_warning, data_warnings, local_maximum_note,
+    no_maximum_notice,
     nonparametric_range_message, reissue_deprecations, without_intervals,
 )
 from backend.fitting.inputs import build_fit_inputs
@@ -171,6 +172,9 @@ def _fit_distribution(
     below = below_zero_warning(model, dist, entry["name"], kwargs, unit)
     if below:
         notes = [*notes, below]
+    local = local_maximum_note(model, caught, entry["name"], unit)
+    if local:
+        notes = [*notes, local]
     if notes:
         result["warnings"] = notes
     randomness = _randomness_verdict(distribution, params)

@@ -252,7 +252,7 @@ def _runaway_parameters(text: str, coefficient_names: Optional[list]) -> list:
             names = coefficient_names or []
             out.append(str(names[j]) if j < len(names) else f"coefficient {j}")
         return out
-    m = re.search(r"keeps increasing as (.+?) runs? on", text)
+    m = re.search(r"keeps increasing as (.+?) (?:runs? on|falls? to 0)", text)
     if m:  # univariate: "alpha (1.2e+05), beta (0.3)" or "gamma (-177)"
         return re.findall(r"([A-Za-z_]\w*) \(", m.group(1))
     if "the offset gamma" in text:
@@ -303,6 +303,35 @@ def no_maximum_notice(model, caught=(), coefficient_names: Optional[list] = None
         "suggestion": _runaway_suggestion(text, kind),
         "detail": text or None,
     }
+
+
+# SurPyval 0.35 tells a third case apart: a fit that is the best near where it stands, with a better one that
+# the model can only approach. Its numbers stand; the note says what they are.
+LOCAL_MAXIMUM = "local maximum"
+_LOCAL_MAXIMUM_PREFIX = "A local maximum"
+
+
+def local_maximum_note(model, caught, name: str, unit: Optional[str] = None) -> Optional[str]:
+    """What to say of a fit SurPyval warns is a local maximum, else ``None``.
+
+    An additive hazards model has the same verdict and no warning: its likelihood often has no highest point,
+    and SurPyval says that nothing is wrong with it. So does this."""
+    if getattr(model, "maximum", None) != LOCAL_MAXIMUM:
+        return None
+    text = next((str(w.message) for w in caught if str(w.message).startswith(_LOCAL_MAXIMUM_PREFIX)), None)
+    if text is None:
+        return None
+    end = re.search(r"\(b = ([-+0-9.eE]+),", text)
+    if end:  # an Exponentiated Weibull, below the power law that it tends to
+        better = (f"the closer the {name} gets to a curve on which every unit has failed by "
+                  f"{float(end.group(1)):g}{f' {unit}' if unit else ''}, the better it fits these data, and it "
+                  "never reaches it")
+    elif "more than one place" in text:
+        better = "from other starting values, these data can be fitted better"
+    else:
+        better = f"a curve that the {name} only approaches fits these data better"
+    return (f"This is a good fit but not the best one: {better}. The intervals describe this fit only. "
+            "Compare it with a model with fewer parameters.")
 
 
 def reissue_deprecations(caught) -> None:

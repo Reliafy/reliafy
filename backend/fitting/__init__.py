@@ -128,7 +128,8 @@ from backend.fitting.censoring import (
 from backend.fitting.messages import (
     _short_reason, data_warnings, below_zero_warning, _rows_phrase, outside_support_message,
     nonparametric_range_message, NO_FINITE_MAXIMUM, _NO_MAXIMUM_PREFIX, _runaway_parameters, _runaway_suggestion,
-    no_maximum_notice, reissue_deprecations, without_intervals, _runaway_words, no_maximum_reason,
+    no_maximum_notice, LOCAL_MAXIMUM, local_maximum_note, reissue_deprecations, without_intervals, _runaway_words,
+    no_maximum_reason,
     _fit_failure_hint,
 )
 from backend.fitting.inputs import (

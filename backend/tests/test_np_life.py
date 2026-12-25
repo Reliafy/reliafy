@@ -7,6 +7,7 @@ import matplotlib
 matplotlib.use("Agg")
 
 import io
+import time
 
 import mongomock
 import numpy as np
@@ -90,6 +91,21 @@ def test_bands_are_surpyvals(method):
     # A whole-curve band is at least as wide as the pointwise one where both exist.
     pw = np.asarray(km.cb(np.asarray(band["x"]), alpha_ci=0.10)).reshape(-1, 2)
     assert np.all(np.asarray(band["upper"]) - np.asarray(band["lower"]) >= pw[:, 1] - pw[:, 0] - 1e-9)
+
+
+def test_both_bands_of_a_new_estimate_are_quick():
+    """SurPyval 0.34 took over 6 s of processor time for the first of each estimate's bands; 0.35 takes under 0.5 s.
+    The least of three: on a busy machine the threads numpy works with add their waiting to one of them."""
+    from surpyval.univariate.nonparametric import _bands
+
+    km = KaplanMeier.fit(*_data(7, 40))
+    took = []
+    for _ in range(3):
+        _bands._critical_value.cache_clear()
+        started = time.process_time()
+        assert set(np_life.bands(km)) == {"hall-wellner", "nair"}
+        took.append(time.process_time() - started)
+    assert min(took) < 3.0
 
 
 def test_no_band_without_failures_and_never_raises():

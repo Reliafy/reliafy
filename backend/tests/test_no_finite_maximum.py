@@ -161,3 +161,79 @@ def test_a_fit_without_a_likelihood_maximum_is_not_flagged_as_failed(how):
                     options={"how": how})
     assert r["maximum"] == "not applicable"
     assert r["fit_ok"] is True and "fit_warning" not in r
+
+
+# ---- A local maximum (SurPyval 0.35): the best fit nearby, with a better one that the model only approaches
+
+LOCAL = [90.6, 101.6, 33.6, 18.6, 85.3, 116.0, 90.3, 93.3, 135.4, 168.3, 141.5, 15.9]
+
+
+def test_an_exponentiated_weibull_below_its_limit_says_so_and_keeps_its_numbers():
+    r = fitting.fit("expo_weibull", pd.DataFrame({"x": LOCAL}), {"x": "x"}, unit="hours")
+    assert r["maximum"] == fitting.LOCAL_MAXIMUM == "local maximum"
+    (note,) = r["warnings"]
+    assert note == (
+        "This is a good fit but not the best one: the closer the Exponentiated Weibull gets to a curve on which every "
+        "unit has failed by 168.3 hours, the better it fits these data, and it never reaches it. The intervals "
+        "describe this fit only. Compare it with a model with fewer parameters.")
+    # The estimates and their intervals stand (SurPyval says so), so it isn't a failed fit.
+    assert r["fit_ok"] and "fit_warning" not in r and "no_finite_maximum" not in r
+    assert all(p["ci"] for p in r["params"])
+    summary = _fit_summary(r)
+    assert summary["maximum"] == "local maximum" and summary["warnings"] == [note] and summary["metrics"]
+
+
+def test_best_fit_does_not_rank_a_local_maximum():
+    selection = fitting.fit("best", pd.DataFrame({"x": LOCAL}), {"x": "x"})["selection"]
+    assert "expo_weibull" not in [c["id"] for c in selection["candidates"]] and "failed" not in selection
+    (row,) = [r for r in selection["left_out"] if r["id"] == "expo_weibull"]
+    assert row["reason"] == "a curve that it only approaches fits these data better"
+
+
+def test_best_fit_takes_a_local_maximum_where_nothing_else_fits(monkeypatch):
+    from backend.fitting import dispatch
+
+    monkeypatch.setattr(dispatch, "best_candidates", lambda: {"expo_weibull": fitting.DISTRIBUTIONS["expo_weibull"]})
+    r = fitting.fit("best", pd.DataFrame({"x": LOCAL}), {"x": "x"})
+    assert r["distribution_id"] == "expo_weibull" and "not the best one" in r["warnings"][0]
+    assert "expo_weibull" not in [row["id"] for row in r["selection"]["left_out"]]
+
+
+@pytest.mark.parametrize("text, words", [
+    ("A local maximum: the likelihood of these truncated data rises to more than one place, and from another start "
+     "it is higher. The rest; more.", "from other starting values, these data can be fitted better"),
+    ("A local maximum: something else. The rest; more.", "a curve that the Lognormal AFT only approaches fits these "
+     "data better"),
+])
+def test_other_local_maxima_are_said_in_plain_words(text, words):
+    import types
+
+    model = types.SimpleNamespace(maximum="local maximum")
+    caught = [types.SimpleNamespace(message=UserWarning(text))]
+    assert words in fitting.local_maximum_note(model, caught, "Lognormal AFT", "hours")
+
+
+def test_an_additive_hazards_fit_is_not_called_into_doubt():
+    """Its likelihood often has no highest point; SurPyval says nothing is wrong with it, and warns of nothing."""
+    rng = np.random.default_rng(0)
+    load = np.round(rng.uniform(1, 3, 40), 2)  # adds 0.004 failures an hour for each unit of it
+    t = np.minimum(100 * rng.weibull(3, 40), rng.exponential(1, 40) / (0.004 * load))
+    r = fitting.fit("weibull_ah", pd.DataFrame({"t": np.round(t, 1) + 0.1, "load": load}), {"x": "t"}, ["load"])
+    assert r["maximum"] == "local maximum"
+    assert "warnings" not in r and "no_finite_maximum" not in r
+
+
+# ---- Rows only seen if they ended by a time (right truncation)
+
+def _cut_off():
+    return pd.DataFrame({"x": [1.2, 2.5, 7.9, 7.5, 6.1, 7.7, 7.2, 6.9], "until": 8.0})
+
+
+def test_a_parameter_that_falls_to_0_is_named():
+    r = fitting.fit("exponential", _cut_off(), {"x": "x", "tr": "until"})
+    assert r["no_finite_maximum"]["parameters"] == ["failure_rate"] and r["fit_ok"] is False
+
+
+def test_best_fit_says_why_when_no_distribution_has_an_answer():
+    with pytest.raises(fitting.FitError, match="can't say how long the lives are.*Observed until.*still running"):
+        fitting.fit("best", _cut_off(), {"x": "x", "tr": "until"})
