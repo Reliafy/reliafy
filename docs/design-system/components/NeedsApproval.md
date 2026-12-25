@@ -27,7 +27,7 @@ await asOneSave(async () => {
 });
 ```
 
-A panel that says "Saved" or offers the next step puts that in a function its submit resolves to (`useSendOnce`): it runs when the save is over, and not when it went for approval instead.
+A panel that says "Saved" or offers the next step puts that in a function its submit resolves to (`useSendOnce`): it runs when the save is over, and not when it went for approval instead. After **Do it now** the page is read again, except under a form with such a function: drawing the page afresh would throw its next step away. That step reads the page again when it ends, as it does after any save.
 
 Once it has been sent, `asOneSave` throws `SentForApproval`, so "Saved" isn't said and the new record isn't opened.
 

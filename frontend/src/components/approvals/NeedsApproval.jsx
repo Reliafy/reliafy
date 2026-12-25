@@ -50,8 +50,9 @@ export default function NeedsApproval({ onChanged }) {
     }),
     done: () => { close(); },
     // Made at once: the form ends as after any save, then the page is read again (what it read while
-    // saving was from before).
-    made: () => { close(); approvalsChanged(); setTimeout(() => live.current.onChanged()); },
+    // saving was from before). Not under a form with a next step: that would throw the step away with the
+    // form still open. The step reads the page again itself, as after a save no rule holds.
+    made: (next) => { close(); approvalsChanged(); if (!next) setTimeout(() => live.current.onChanged()); },
     sent: (request) => end({ request }),
     failed: (why, draftId) => end({ why, draftId }),
   }), [close]); // eslint-disable-line react-hooks/exhaustive-deps

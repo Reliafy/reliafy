@@ -17,9 +17,9 @@ const SENT = "Sent for approval. Nothing has been changed yet.";
 let dialog = null;
 let save = null;
 
-// The dialog, once it's on the page: {ask(held), sent(request), made(), done(),
+// The dialog, once it's on the page: {ask(held), sent(request), made(next), done(),
 // failed(words, draftId)}, ask resolving to {how: "send" | "now", reason}, or null
-// for Cancel. Returns what takes it off again. With none (a page outside the app)
+// for Cancel. `next`: the form goes on to a step of its own now. Returns what takes it off again. With none (a page outside the app)
 // a held change is refused in the server's words.
 export function setApprovalDialog(d) {
   dialog = d;
@@ -74,7 +74,7 @@ async function ended(mine, out) {
     throw err;
   }
   over(mine);
-  if (mine.answer) await finish(mine);
+  if (mine.answer) await finish(mine, typeof result === "function");
   return result;
 }
 
@@ -137,8 +137,8 @@ const toDraft = (mine, what, headers = {}) => mine.fetchIt(`${DRAFTS}${encodeURI
   ...(mine.workspace ? { workspace: mine.workspace } : {}),
 });
 
-// The save is over: send what it gathered.
-async function finish(mine) {
+// The save is over: send what it gathered. `next`: it ended in a function, its form's next step (useSendOnce).
+async function finish(mine, next = false) {
   if (!mine.draft) { // nothing it held was a change after all
     dialog?.done();
     return;
@@ -161,7 +161,7 @@ async function finish(mine) {
       throw new SentForApproval();
     }
     if (res?.ok) {
-      dialog?.made();
+      dialog?.made(next);
       return;
     }
     if (data.needs_approval && mine.answer.how === "now") {

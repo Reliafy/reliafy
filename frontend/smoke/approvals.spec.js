@@ -144,12 +144,67 @@ test("where the rule allows it, it's done now and approved after", async ({ page
     await asks(page).getByRole("radio", { name: /Now, approve it after/ }).click();
     await asks(page).getByRole("button", { name: "Do it now" }).click();
     await expect(asks(page)).toHaveCount(0);
-    await expect(panel(page)).toHaveCount(0); // saved, as any other save
+    // Saved, as any other save: it says so, and the task is closed for good, not just while the page is read again.
+    await expect(page.getByText("Saved Check the seal.")).toBeVisible();
+    await expect(panel(page)).toHaveCount(0);
+    await expect(page).not.toHaveURL(/mtask=/);
     await open(page, t.at(`&mtask=${t.task.id}`));
     await expect(panel(page).getByRole("spinbutton").first()).toHaveValue("45");
     await expect(panel(page).getByRole("link", { name: /^Done already, waiting for / })).toBeVisible();
     expect(await t.interval()).toBe(45);
     await healthy(page, problems, "done now, approved after");
+  } finally {
+    await t.gone();
+  }
+});
+
+test("done now: the same interval is still offered for the same task on an identical position", async ({ page, request, problems }) => {
+  let twin;
+  const t = await team(page, request, ["plan_change"], { after: true }, async (send, position) => {
+    const on = async (name) => {
+      const at = await send("post", "/positions", { name, parent_id: position.id });
+      const mode = await send("post", `/positions/${at.id}/failure-modes`, { text: "Runs dry" });
+      const task = await send("post", `/positions/${at.id}/tasks`, { name: "Grease it", interval: 30, unit: "days", last_done: day(-20) });
+      await send("post", `/tasks/${task.id}/failure-modes/${mode.id}`, {});
+      return { at, mode, task };
+    };
+    twin = [await on("Motor A"), await on("Motor B")];
+  });
+  const now = async () => {
+    await asks(page).getByRole("radio", { name: /Now, approve it after/ }).click();
+    await asks(page).getByRole("button", { name: "Do it now" }).click();
+    await expect(asks(page)).toHaveCount(0);
+  };
+  const interval = async (task) => (await t.send("get", `/tasks/${task.id}/lsa`)).task.interval;
+  try {
+    await open(page, `/asset-register/explorer?root=${t.position.id}&sel=${twin[0].at.id}&tab=maintenance&mtask=${twin[0].task.id}`);
+    await panel(page).getByRole("spinbutton").first().fill("45");
+    await panel(page).getByRole("button", { name: "Save", exact: true }).click();
+    await now();
+    const offer = page.getByRole("group", { name: "The same task on identical positions" });
+    await expect(offer).toContainText("Motor B has “Grease it” every 30 days");
+    await expect(page.getByRole("row").filter({ hasText: "Grease it" }).first()).toContainText("45 days"); // the table beside it, already
+    expect(await interval(twin[1].task)).toBe(30);
+    await offer.getByRole("button", { name: "Apply to Motor B" }).click();
+    await now(); // a change of its own, which the rule covers too
+    await expect(offer).toHaveCount(0);
+    await expect.poll(() => interval(twin[1].task)).toBe(45);
+    expect(await interval(twin[0].task)).toBe(45);
+    await expect(panel(page)).toHaveCount(0);
+
+    // The same from its failure mode, on the RCM tab: the new interval shows, and the offer with it. (Approved
+    // first: one change to a thing waits at a time.)
+    await t.approve();
+    await open(page, `/asset-register/explorer?root=${t.position.id}&sel=T:${twin[0].mode.id}:${twin[0].task.id}&tab=rcm`);
+    await page.getByRole("rowheader", { name: /^Task: Grease it/ }).click();
+    await page.getByRole("button", { name: "Change how often to do “Grease it”" }).click();
+    const row = page.getByRole("region", { name: "Interval", exact: true });
+    await row.getByRole("spinbutton").first().fill("60");
+    await row.getByRole("button", { name: "Save", exact: true }).click();
+    await now();
+    await expect(offer).toContainText("Motor B has “Grease it” every 45 days");
+    await expect(row).toContainText("Every 60 days");
+    await healthy(page, problems, "done now, and on its twin");
   } finally {
     await t.gone();
   }

@@ -367,7 +367,11 @@ export default function MaintenanceTask({ row, taskId = null, taskName = "", hea
     if (counts.counts_from) await updateMaintenanceTask(task.id, counts);
     // A new interval: the same task on identical positions may be brought in line (offered first).
     if (Number(f.interval) !== Number(task.interval) || f.unit !== task.unit) {
-      return () => setTwinCheck({ taskId: task.id, name: f.name.trim(), interval: Number(f.interval), unit: f.unit });
+      return () => {
+        opened.current = formText(f); // saved: leaving asks nothing
+        setTwinCheck({ taskId: task.id, name: f.name.trim(), interval: Number(f.interval), unit: f.unit });
+        onChanged?.(); // the table beside it, while the offer waits for its answer
+      };
     }
     return () => onDone(`Saved ${f.name.trim()}.`, task.id);
   }, can);

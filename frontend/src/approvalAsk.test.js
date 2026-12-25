@@ -32,7 +32,7 @@ function dialog(t, ...answers) {
   const told = [];
   const off = setApprovalDialog({
     ask: async (held) => { told.push(["ask", held.who]); return answers.shift() ?? null; },
-    sent: (r) => told.push(["sent", r.id]), made: () => told.push(["made"]), done: () => told.push(["done"]),
+    sent: (r) => told.push(["sent", r.id]), made: (next) => told.push(next ? ["made", "next"] : ["made"]), done: () => told.push(["done"]),
     failed: (why, draft) => told.push(["failed", why, draft]),
   });
   t.after(off);
@@ -132,6 +132,14 @@ test("done now and approved after: the save ends as if there were no rule", asyn
   const s = server({ issue: () => [200, {}] });
   assert.equal(await asOneSave(async () => { await s.change(); return "saved"; }), "saved");
   assert.deepEqual(told.at(-1), ["made"]);
+});
+
+test("done now, and the form goes on to a step of its own: the dialog is told, so the page isn't drawn again under it", async (t) => {
+  const told = dialog(t, { how: "now", reason: "" });
+  const s = server({ issue: () => [200, {}] });
+  const next = () => "offered";
+  assert.equal(await asOneSave(async () => { await s.change(); return next; }), next);
+  assert.deepEqual(told.at(-1), ["made", "next"]);
 });
 
 test("when all of it together can't be done first, it's asked again", async (t) => {
