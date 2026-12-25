@@ -239,7 +239,7 @@ def warranty_view(w: dict | None, on: str | None = None) -> dict | None:
 
 DOCUMENT_KINDS = ("manual", "datasheet", "invoice", "drawing", "certificate", "other")
 MAX_DOCUMENTS = 20_000  # per organisation
-MAX_DOCUMENTS_EACH = 100  # on one item, position or class
+MAX_DOCUMENTS_EACH = 100  # on one item, position, class or work order
 MAX_BASIS_DOCUMENTS = 5  # on one function (PDFs of the working behind its standard)
 MAX_STORED_DOCUMENTS = 500  # PDFs kept in one organisation's workspace (documents.py has their size cap)
 MAX_URL = 2000
