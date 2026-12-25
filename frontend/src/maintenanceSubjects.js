@@ -159,8 +159,11 @@ export function foundFailedText(target) {
 
 // What a closed work order's finding (its follow_ups) says beside its button: "Found failed on Pump 1,
 // and nothing was fixed here.", "Problem on Pump 1 (Check the gauge: Cracked glass), and nothing was
-// fixed here."
+// fixed here." An inspection a law requires that failed: "“Annual inspection” failed on Crane 2. …".
 export function followUpText(f) {
+  if (f.finding === "failed") {
+    return `“${f.line}” failed${f.subject?.name ? ` on ${f.subject.name}` : ""}. Put it right, then have it inspected again on the same job.`;
+  }
   const what = f.finding === "found_failed" ? "Found failed" : f.finding === "degraded" ? "Found degraded" : "Problem";
   const about = f.line ? ` (${[f.line, f.notes].filter(Boolean).join(": ")})` : "";
   return `${what}${f.subject?.name ? ` on ${f.subject.name}` : ""}${about}, and nothing was fixed here.`;

@@ -1921,7 +1921,7 @@ other close.
 | Event | Payload | Projects |
 |---|---|---|
 | `work_order.reopened` | id, on, reason, by, by_name, correcting, was, back [[id, fields]], unlink [[type, from, to]], link [[type, from, to, props]], struck {actions, fitments, readings, parts, items}, stock, reread | `back`: each record as it was before the close. `struck`: an action becomes a `StruckAction` (nothing that counts work finds it), a fitment and a reading are `voided`, a part's line `removed`, an item it made that's used for nothing else retired. `stock`: parts back where they came from. `corrections` on the job gets an entry with the first version. `correcting`: it's closed again at once |
-| `work_order.close_reworded` | id, notes, reason, on, by, by_name, was | only the closing notes: `close_notes`, and an entry in `corrections` |
+| `work_order.close_reworded` | id, notes, reason, on, by, by_name, was, legal? | only what nothing else rests on: `close_notes`, with `legal` what's said of work required by law (all of it, as it should have been), and an entry in `corrections` |
 
 - **`close_id`** is on every event a close writes, so which are its own is certain. In a close from before, they're the
   events around its `work_order.closed` by the same account, each within two seconds of the next, that name the job or
@@ -1933,10 +1933,32 @@ other close.
 - **Jobs raised since** from the old answer: one nobody has started is cancelled when its date is no longer right, and
   raised again on the right day; one that has been worked on is left, and said.
 - **Approvals.** All three events ask the rule on closing jobs, at what the job costs now or would, whichever is more.
+- **What's said of work required by law** (below) is on the job, so opening it again takes it back, and closing it again
+  puts it on as corrected.
 - It's worked out with nothing locked (`long_work.when_settled`), over at most 100,000 events, and tried whole on a copy
   before the first event is written.
 - Refused too: a job that came in with an import, a cancelled one, and one closed inside a bigger change (an issued
   draft's, a design change's).
+
+## Work required by law: who inspected it, the result and the proof
+
+(`legal_results.py`, `legal_work.py`, Dec 2026.) A task whose `source` is `statutory` has to be shown to have been done.
+
+| Event | Payload | Projects |
+|---|---|---|
+| `work_order.legal_answered` | id, on, answers [{task_id, who?, result?, number?, expires?}] | `legal` on the job: {task id: {who, result, number, expires}}. Only what isn't there yet is filled in |
+
+- **It's on the job, not the task.** A job opened again takes its answers along, and a task's own dates never depend on
+  them, so nothing about a visit or a plan draft changes when a certificate is added months later.
+- **Nothing needs it.** A close from a device or a script that doesn't know of it is recorded as before. What's missing
+  is worked out when it's read, never stored.
+- **A file on a job** is a `Document` with `OF` to the WorkOrder, by the events every document has (`document.added`,
+  `document.removed`...). When it's on a job those carry the job's id too (`target_id`), so its history finds them.
+- **Failed** moves the task's date like any work done. The list goes by the last result anybody gave, on a job that did
+  the task or on the repair job raised from it (`FOLLOWS_UP`), where the same task may be answered for again without
+  having been done again.
+- **The list** reads each kind of record once (`performance/facts.py`), so 2,000 tasks cost no more reads than ten, and is
+  kept until something is written.
 
 ## Work order numbers
 

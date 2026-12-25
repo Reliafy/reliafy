@@ -882,6 +882,39 @@ named no failure mode (in no other list); `limit` (up to 500) and `offset` page 
 `GET /api/maintenance/performance/export` is an Excel workbook of all of it. While
 work orders are turned off these answer `409`.
 
+**Work required by law.** `GET /api/maintenance/legal-work` (`job_data.legal_work`) lists every
+task a law, a regulation or a standard requires (`source: "statutory"`): overdue first, then failed,
+then certificates that have run out, then by next due. `location_id` keeps what's there or inside it,
+`show` is `overdue`, `failed`, `missing` or `run_out`, `q` is words to find, `limit` (100, up to 500)
+and `offset` page it. It gives `today`, `total`, `counts` {`all`, `overdue`, `failed`, `missing`,
+`run_out`} (of the place and the words, whatever `show` is) and `rows`:
+
+- `task_id`, `name`, `law` (which one), `on` {`kind`, `id`, `name`}, `where` (what it's inside, in words), `place` (its
+  location), `timing` (how often, in words).
+- `last_done`, and `last`, the job it was last done on, null when no job says: `work_order` {`id`,
+  `number`, `title`}, `on`, `who`, `result` (`passed`, `conditions` or `failed`), `number` (the
+  certificate's or the report's), `expires`, `expired`, `files` [{`id`, `title`, `kind`, `url`, `stored`}],
+  `closed_by_name`, and `again` (it was only inspected again there, after it failed).
+- `failed` {`on`, `work_order`}: the last result anybody gave was that it failed. A later one that
+  passed clears it; a later close with no result doesn't.
+- `missing`: which of `who`, `result` and `proof` the last time doesn't have. Proof is a file or link on
+  the job, or the certificate's number.
+- `next_due`, `overdue`, `days_late`, `open_work_order`, and `waits` when it has no date that counts:
+  `out_of_service`, `event` or `paused`.
+
+`GET /api/maintenance/legal-work/export?format=xlsx|csv` is all of the same list as a file.
+
+`work_orders.close` takes `legal`: [{`task_id`, `who`, `result`, `number`, `expires`}], what the
+inspection a law requires came to, for each task on the job that has one (`task_id` can be left out
+when there's only one). `who` is a person or a company, `result` is `passed`, `conditions` or `failed`,
+`expires` a day. None of it is needed: a close without it is recorded as it always was, and the job's
+`legal` rows and the list above say what's `missing`. A work order has `legal` [{`task_id`, `name`,
+`law`, `on`, `again`, `who`, `result`, `number`, `expires`, `expired`, `missing`}] when it does such work,
+and `by_law` in the lists of jobs. `again`: the task failed on the job this one was raised from, so it
+can be inspected again here. The certificate itself goes on the work order as a document
+(`POST /api/maintenance/documents` or its upload, `attachments.add_document`), before or after it's
+closed; a work order's `documents` lists them.
+
 An action of `work_orders.close` about something that failed (a repair, a
 replacement for a failure, an inspection that found it failed or degraded) may
 say why: `cause`, one of a failure report's root causes (`design`, `material`,
@@ -1316,11 +1349,12 @@ refused where work orders are off.
 | `DELETE /work-orders/{id}/links/{other_id}?how=` | `work_orders.unlink` | Takes it off, from either job. One raised from a finding stays |
 | `POST /work-orders/{id}/what-failed` | `work_orders.what_failed` | Say what failed on a closed job, or put it right. `failure_mode_id`, or `failure_mode_text` in words (`""`: not known after all). `action_id`: which thing done, when there's more than one it could be. `position_id`: which asset, when the record doesn't say. `reason`, for a replacement: `failure` or `planned`; naming what failed says failure. It counts as if it had been said at the close. Returns the job |
 | `GET /work-orders/{id}/history` | none (the page's) | What happened on a job, newest first: `rows` [{`at` (when it was put in), `on` (the day it's for, when that's another), `by_name`, `text`, `more` [lines]}]. A close is one row with what was done, its readings and its parts under it |
-| `GET /work-orders/{id}/close-answers` | none (the page's) | What a closed job was closed with, for a form: `answers` (as `correct-close` takes them), `said` (the same in words), `names` {id: name}, `can`, and `in_the_way` [{`text`, `work_order` {`id`, `number`}}]. `can` false: only its closing notes can be corrected |
-| `POST /work-orders/{id}/correct-close` | `work_orders.correct_close` | Put a wrong close right. `reason`, and only what was wrong of `on`, `actions` (the whole list as it should have been), `notes`, `readings`, `not_done`, `restarts`, `count_from_done`, each as `close` takes it. What was fitted, last done, due dates, readings, restarts, visits, stock and lives follow. Returns the job with `corrected` {`words`, `cancelled` and `left` (jobs raised since from the old answer: not started ones are cancelled and raised again on the right day), `items_retired`}. Refused, changing nothing, when something recorded since rests on the close; it says what |
+| `GET /work-orders/{id}/close-answers` | none (the page's) | What a closed job was closed with, for a form: `answers` (as `correct-close` takes them), `said` (the same in words), `names` {id: name}, `can`, and `in_the_way` [{`text`, `work_order` {`id`, `number`}}]. `can` false: only its closing notes, and what it says of work required by law, can be corrected |
+| `POST /work-orders/{id}/correct-close` | `work_orders.correct_close` | Put a wrong close right. `reason`, and only what was wrong of `on`, `actions` (the whole list as it should have been), `notes`, `readings`, `not_done`, `restarts`, `count_from_done`, `legal`, each as `close` takes it (a task given in `legal` is all of what's said of it: a field left out is blank). What was fitted, last done, due dates, readings, restarts, visits, stock and lives follow. Returns the job with `corrected` {`words`, `cancelled` and `left` (jobs raised since from the old answer: not started ones are cancelled and raised again on the right day), `items_retired`}. Refused, changing nothing, when something recorded since rests on the close; it says what |
+| `POST /work-orders/{id}/legal` | `work_orders.legal_result` | What a closed job left out about work required by law: `legal`, as `close` takes it. Only what's still blank; anything it says already is changed with `correct-close`, which asks why. Returns the job |
 | `POST /work-orders/{id}/reopen` | `work_orders.reopen` | `reason`: open a job again that was closed by mistake. Everything its close did is undone. Returns the job with `reopened`, as above without `words` |
 | `GET /work-orders/views` | `job_data.views` | The Orders page's saved `views`, yours and everyone's: `id`, `name`, `tab`, `filters`, `everyone` |
-| `POST /work-orders/views`, `PATCH`, `DELETE /work-orders/views/{id}` | `order_views.save`, `order_views.remove` | `name`, `tab` (`open`, `due` or `closed`), `filters` (`open`: `location`, `kind`, `q`, `person`, `priority`; `due`: `location`, `q`, `days`, `weeks`; `closed`: `q`, `person`, `priority`), `everyone` (left out: yours). `person: "me"` is whoever opens it |
+| `POST /work-orders/views`, `PATCH`, `DELETE /work-orders/views/{id}` | `order_views.save`, `order_views.remove` | `name`, `tab` (`open`, `due` or `closed`), `filters` (`open`: `location`, `kind` (`task`, `package`, `hand` or `law`), `q`, `person`, `priority`; `due`: `location`, `q`, `days`, `weeks`; `closed`: `q`, `person`, `priority`), `everyone` (left out: yours). `person: "me"` is whoever opens it |
 
 A work order's `related` lists the jobs linked with it: [{`how`, `id`, `number`, `title`, `status`, `due`,
 `planned_for`, `closed`, `subject`, `by_hand`}], where `how` is `waits_for`, `waited_for_by`, `repair_from`, `repair`,

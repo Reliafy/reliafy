@@ -20,10 +20,11 @@ import {
 //   wo      the work order
 //   body    what the form would send ({actions, on, not_done})
 //   value   the ticks (NO_RESTARTS to start); onChange(value)
+//   onTicked(rows)  the planned tasks ticked, as the preview has them (which a law requires: LegalParts.jsx)
 //   busy    the close is on its way: nothing more is asked about a job that's closing
 const FEW = 6;
 
-export default function CloseRestarts({ wo, body, value, onChange, busy = false }) {
+export default function CloseRestarts({ wo, body, value, onChange, onTicked, busy = false }) {
   const { shown, error, retry } = usePreview((b) => previewClose(wo.id, b), busy ? null : previewBody(body, value));
   const [all, setAll] = useState(false);
   useEffect(() => {
@@ -31,6 +32,9 @@ export default function CloseRestarts({ wo, body, value, onChange, busy = false 
     const kept = stillOffered(value, shown);
     if (kept !== value) onChange(kept);
   }, [shown]); // only when a new answer comes: the ticks it no longer offers go
+  useEffect(() => {
+    onTicked?.((shown?.also_did || []).filter((r) => value.also_did.includes(r.id)));
+  }, [shown, value.also_did, onTicked]);
   // Someone who may only view (402, 403) can't close it either: nothing to say here.
   if (error && !shown && [402, 403].includes(error.status)) return null;
   if (error && !shown) {

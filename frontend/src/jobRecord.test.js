@@ -64,6 +64,7 @@ test("what it still needs, in the order the form asks", () => {
   assert.equal(correctingMissing(form, READ, "Choose what was done", true), "Choose what was done.");
   assert.equal(correctingMissing(form, READ, "", false), "Nothing is different yet.");
   assert.equal(correctingMissing(form, READ, "", true), "Say why, for the job's history.");
+  assert.equal(correctingMissing(form, READ, "", true, "Check when the certificate runs out."), "Check when the certificate runs out.");
   assert.equal(correctingMissing({ ...form, reason: "Wrong box" }, READ, "", true), null);
   assert.equal(correctingMissing({ ...form, how: "reopen", reason: "Wrong job" }, READ, "Choose what was done", false), null);
 });
@@ -72,6 +73,10 @@ test("what's sent: only the notes when nothing else can change", () => {
   const form = { ...startCorrecting(READ, "corrective"), reason: " Wrong box " };
   assert.deepEqual(correctionBody(form, ["x"]), { reason: "Wrong box", on: "2026-12-20", actions: ["x"], notes: "Done" });
   assert.deepEqual(correctionBody({ ...form, how: "notes" }, ["x"]), { reason: "Wrong box", notes: "Done" });
+  // Who inspected work required by law and its result go with either, only when they're different.
+  const legal = [{ task_id: "t1", who: "Alex Reed", result: "failed", number: null, expires: null }];
+  assert.deepEqual(correctionBody(form, ["x"], legal).legal, legal);
+  assert.deepEqual(correctionBody({ ...form, how: "notes" }, ["x"], legal), { reason: "Wrong box", notes: "Done", legal });
 });
 
 test("what else changed with it", () => {

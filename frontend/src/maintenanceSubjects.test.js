@@ -136,12 +136,14 @@ test("followUpText: what was found and where, beside the button", () => {
     { finding: "problem", subject: pump, line: "Check the gauge", notes: "Cracked glass" },
     { finding: "degraded", subject: { ...pump, name: "Valve" }, line: "Work the valve", notes: "" },
     { finding: "degraded", subject: { ...pump, name: "" }, line: null, notes: "" },
+    { finding: "failed", subject: { ...pump, name: "Crane 2" }, line: "Annual inspection", notes: "" }, // one a law requires
   ].map(followUpText), [
     "Found failed on Pump, and nothing was fixed here.",
     "Found failed on Pump (Check the seal: Dripping), and nothing was fixed here.",
     "Problem on Pump (Check the gauge: Cracked glass), and nothing was fixed here.",
     "Found degraded on Valve (Work the valve), and nothing was fixed here.",
     "Found degraded, and nothing was fixed here.",
+    "“Annual inspection” failed on Crane 2. Put it right, then have it inspected again on the same job.",
   ]);
 });
 

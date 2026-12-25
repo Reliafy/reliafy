@@ -18,7 +18,7 @@ from backend.maintenance.core.helpers import _text
 from backend.maintenance.store import GraphStore, new_id
 
 #: What raised a job, as the open tab's filter says it: a task, a work package, or somebody by hand.
-KINDS = ("task", "package", "hand")
+KINDS = ("task", "package", "hand", "law")
 #: What each of the page's tabs can be narrowed by, as its address says it.
 TABS: dict[str, tuple[str, ...]] = {
     "open": ("location", "kind", "q", "person", "priority"),
@@ -81,7 +81,8 @@ class OrderViewOps:
         if any(len(v) > MAX_WORDS for v in given.values()):
             raise Invalid(f"A filter is at most {MAX_WORDS} characters.")
         if given.get("kind", KINDS[0]) not in KINDS:
-            raise Invalid("The kind is task (from a task), package (from a package) or hand (added by hand).")
+            raise Invalid("The kind is task (from a task), package (from a package), hand (added by hand) or law "
+                          "(required by law).")
         if given.get("priority") != "none":
             priority_of(given.get("priority"))
         for key in ("days", "weeks"):

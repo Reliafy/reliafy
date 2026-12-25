@@ -35,7 +35,7 @@ def set_class_replacement_cost(body: dict = Body(...), m: Maintenance = Depends(
 
 @router.post("/documents")
 def add_document(body: dict = Body(...), m: Maintenance = Depends(maintenance_write)) -> JSONResponse:
-    """A link to a document on an item or position (target_id) or a class (position_class)."""
+    """A link to a document on an item, position or work order (target_id) or a class (position_class)."""
     return _run(m.add_document, body.get("url"), body.get("title", ""), body.get("kind") or "other",
                 body.get("target_id"), body.get("position_class"))
 
@@ -44,7 +44,7 @@ def add_document(body: dict = Body(...), m: Maintenance = Depends(maintenance_wr
 async def upload_document(request: Request, target_id: str | None = None, position_class: str | None = None,
                           title: str = "", kind: str = "other", filename: str = "",
                           m: Maintenance = Depends(maintenance_write)) -> JSONResponse:
-    """Keep a PDF (the request body) on an item or position (target_id) or a
+    """Keep a PDF (the request body) on an item, position or work order (target_id) or a
     class (position_class)."""
     try:
         raw = await _read_document_body(request)

@@ -19,12 +19,18 @@ def maintenance_job_data(
                                                         "and a name as it was typed.")] = None,
         priority: Annotated[str | None, Field(description="urgent, high, normal or low; none: those without one.")] = None,
         late: Annotated[bool | None, Field(description="With start: the open jobs whose day has gone as well.")] = None,
+        location_id: Annotated[str | None, Field(description="legal_work: only what's there or inside it.")] = None,
+        show: Annotated[Literal["overdue", "failed", "missing", "run_out"] | None, Field(description="legal_work: only those.")] = None,
+        q: Annotated[str | None, Field(description="legal_work: words to find.")] = None,
+        limit: int | None = None, offset: int | None = None,
 ) -> dict[str, Any]:
-    """What printed jobs show, and the Orders page's saved views. How-to: guide topic run."""
+    """What printed jobs show, the Orders page's saved views, and the work required by law. How-to: guide topic run."""
     m = m_for(ctx)
     work_orders_gate(ctx)
     if action == "sheets":
         return run(m.job_sheets, work_order_ids, start, end, on, trade, person, priority, late)
+    if action == "legal_work":
+        return run(m.legal_work, location_id, show, q, limit, offset)
     return run(m.order_views)
 
 

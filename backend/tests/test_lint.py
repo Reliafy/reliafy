@@ -80,6 +80,8 @@ MYPY_MODULES = [
     "backend/maintenance/failure_said.py",
     "backend/maintenance/who_did.py",
     "backend/maintenance/job_history.py",
+    "backend/maintenance/legal_results.py",
+    "backend/maintenance/legal_work.py",
     "backend/maintenance/close_events.py",
     "backend/maintenance/close_corrections.py",
     "backend/maintenance/core/signed.py",

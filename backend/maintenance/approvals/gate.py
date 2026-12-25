@@ -48,6 +48,7 @@ PLAN_KINDS = frozenset({"plan_change", "change_legal_or_safety_task"})
 ALONE = {"visit.deferred": frozenset({"defer_visit", "past_limit"}),
          "visit.skipped": frozenset({"skip_visit", "past_limit"}), "work_order.closed": frozenset({"close_job"}),
          "work_order.reopened": frozenset({"close_job"}), "work_order.close_reworded": frozenset({"close_job"}),
+         "work_order.legal_answered": frozenset({"close_job"}),
          "work_order.line_taken_off": frozenset({"skip_visit", "past_limit"}), "request.raised": frozenset({"raise_job"})}
 #: What recording work can add to the plan on the way, and still be a record: a failure mode named in words.
 FOUND = frozenset({"failure_mode.added"})

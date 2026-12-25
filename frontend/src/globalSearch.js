@@ -99,6 +99,7 @@ export const SYNONYMS = {
   "/maintenance/stores": ["stock", "inventory", "spares and spare parts in the stores", "parts on order", "at its reorder point", "to buy", "store"],
   "/maintenance/performance": ["maintenance performance", "maintenance report", "kpi", "on time", "schedule compliance", "planned maintenance percentage",
     "backlog", "mttr", "downtime", "maintenance cost", "parts used"],
+  "/maintenance/required-by-law": ["legal", "statutory", "compliance", "regulation", "certificates", "inspections", "audit"],
   "/maintenance/rcm": ["rcm", "reliability centred maintenance", "reliability centered maintenance", "maintenance strategy"],
   "/data": ["datasets", "upload", "csv", "excel", "import data", "life data", "import readings", "warranty table", "nevada chart",
     "censored data", "suspensions"],

@@ -27,7 +27,7 @@ import time
 import zipfile
 from typing import IO, Any, Callable, Iterator, NamedTuple
 
-from backend.maintenance import failure_said, fmea, how_often, job_links, order_views, task_season, who_did
+from backend.maintenance import failure_said, fmea, how_often, job_links, legal_results, order_views, task_season, who_did
 from backend.maintenance.checklist_answers import limits_text
 from backend.maintenance.core.measurements import _is_calendar, _on_event_only
 from backend.maintenance.core.errors import work_management_on
@@ -731,6 +731,12 @@ TABLES: tuple[Table, ...] = (
           "what it found, or had the same cause.", (
               ("Work order id", "work_order_id"), ("Other id", "other_id"), ("Work order", "number"), ("How", "how"),
               ("Other", "other_number"), ("Linked on", "on")), job_links.export_rows, True),
+    Table("Results required by law", "legal_results", "What was said, as each work order closed, of the work a law, a regulation or a "
+          "standard requires.", (
+              ("Work order id", "work_order_id"), ("Task id", "task_id"), ("Work order", "number"), ("Task", "task"),
+              ("Required by", "law"), ("Done", "on"), ("Inspected by", "who"), ("Result", "result"),
+              ("Certificate or report number", "certificate"), ("Certificate runs out", "expires")),
+          legal_results.export_rows, True),
     Table("Saved views", "saved_views", "The Orders page's views saved for everyone.", (
         _ID, ("View", "name"), ("Tab", "tab"), ("Filters", "filters"), ("Saved", "on")), order_views.export_rows, True),
     Table("Work order lines", "work_order_lines", "Each work order's checklist, a row a line.", (

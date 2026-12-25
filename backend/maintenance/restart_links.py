@@ -1042,6 +1042,7 @@ class RestartLinkOps:
                 continue
             view = self._task_view(t)
             rows.append({"id": t["id"], "name": t["name"], "subject": view["subject"], "next": view["next"],
+                         **({"by_law": True, "law": t.get("reference") or ""} if t.get("source") == "statutory" else {}),
                          "package": view.get("package") and {k: view["package"][k] for k in ("id", "name")}})
         rows.sort(key=lambda r: ((r["subject"] or {}).get("id") != subject["id"], (r["next"] or {}).get("on") or "9999",
                                  r["name"].lower(), r["id"]))

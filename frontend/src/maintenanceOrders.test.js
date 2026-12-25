@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
   cancelNote, isOpenOrder, undatedRows, lateWorkText, createDetail, createLabel, createPlan, canRaise, dueSearchText, inArea, daysLate, doneText, dueDays, dueHorizon, dueHorizonParams, dueWithinText, groupDue,
-  lateText, linesText, orderCardMeta, orderKind, orderTab, ordersPath, ordersSummary, dueAhead, packageMatches, packageNextVisit, packagePath, pauseRangeText, packageStatusText, packageStatusTone, packageTasksOn, splitOpen, orderLateText, orderPackage, packagesSummary,
+  isOfKind, lateText, linesText, orderCardMeta, orderKind, orderTab, ordersPath, ordersSummary, dueAhead, packageMatches, packageNextVisit, packagePath, pauseRangeText, packageStatusText, packageStatusTone, packageTasksOn, splitOpen, orderLateText, orderPackage, packagesSummary,
 } from "./maintenanceOrders.js";
 
 const TODAY = "2026-11-10";
@@ -198,6 +198,9 @@ test("linesText and orderKind", () => {
   assert.equal(orderKind({ package: { id: "p" } }), "package");
   assert.equal(orderKind({ type: "preventive" }), "task");
   assert.equal(orderKind({ type: "corrective" }), "hand");
+  // The Kind filter: where it came from, or that a law requires it, wherever it came from.
+  assert.ok(isOfKind({ type: "corrective" }, "") && isOfKind({ type: "corrective" }, "hand") && !isOfKind({ type: "corrective" }, "task"));
+  assert.ok(isOfKind({ package: { id: "p" }, by_law: true }, "law") && !isOfKind({ package: { id: "p" } }, "law"));
 });
 
 test("packageStatusText and packageMatches", () => {

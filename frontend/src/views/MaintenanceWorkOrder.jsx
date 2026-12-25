@@ -7,7 +7,7 @@ import {
   setWorkStatus, skipVisit, takeWorkOrder, updateWorkOrder,
 } from "../api.js";
 import PageHeader from "../components/ui/PageHeader.jsx";
-import { Field, NotesCard, fmtDate } from "../components/MaintenanceParts.jsx";
+import { DocumentsCard, Field, NotesCard, fmtDate } from "../components/MaintenanceParts.jsx";
 import FormModal from "../components/ui/FormModal.jsx";
 import MaintenancePhotos from "../components/MaintenancePhotos.jsx";
 import ApprovalLine from "../components/approvals/ApprovalLine.jsx";
@@ -36,6 +36,8 @@ import WorkDoneForm from "../components/WorkDoneForm.jsx";
 import { KINDS, StockPicker, mostStock, partLabel } from "../components/WorkActions.jsx";
 import CorrectClose from "../components/CorrectClose.jsx";
 import JobHistory, { CloseCorrections } from "../components/JobRecord.jsx";
+import { CERTIFICATE, LegalNote, LegalSaid } from "../components/LegalParts.jsx";
+import { legalMarks } from "../legalWork.js";
 import { endedText, followedText, notesOf } from "../jobRecord.js";
 import "./Maintenance.css";
 import { lengthMissing, tooLong } from "../maintenanceText.js";
@@ -119,6 +121,7 @@ export default function MaintenanceWorkOrder() {
   if (error && !wo) return <div className="app"><LoadFailed header onRetry={() => { setError(null); refresh(); }} error={error} notFound="Work order not found." to={ORDERS_PATH} label="Back to Orders" /></div>;
   if (!wo) return <div className="app"><Loading card /></div>;
   const late = orderLateText(wo, workspaceToday()); // as Orders says it
+  const legal = legalMarks(wo);
 
   return (
     <div className="app">
@@ -127,7 +130,10 @@ export default function MaintenanceWorkOrder() {
         crumbs={[{ label: ORDERS_LABEL, to: ORDERS_PATH },
           ...(wo.subject ? [{ label: wo.subject.name, to: subjectPath(wo.subject) }] : [])]}
         title={`#${wo.number} ${wo.title}`}
-        badges={wo.priority || late ? <>{wo.priority && <PriorityChip priority={wo.priority} />}{late && <Chip tone="danger">{late}</Chip>}</> : null}
+        badges={wo.priority || late || legal.length ? (
+          <>{wo.priority && <PriorityChip priority={wo.priority} />}{late && <Chip tone="danger">{late}</Chip>}
+            {legal.map((m) => <Chip key={m.label} tone={m.tone}>{m.label}</Chip>)}</>
+        ) : null}
         meta={[wo.type, STATUS_LABELS[wo.status] || wo.status, `opened ${fmtDate(wo.opened)}`, wo.due && `due ${fmtDate(wo.due)}`,
           endedText(wo), wo.trade && `trade: ${wo.trade}`,
           wo.external_id && `${wo.external_id} in the other system`,
@@ -177,6 +183,8 @@ export default function MaintenanceWorkOrder() {
       )}
       <PlanChangeNotes wo={wo} />
       {wo.status !== "closed" && <CloseCorrections wo={wo} />}
+      {isOpenOrder(wo) && <LegalNote wo={wo} />}
+      <LegalSaid wo={wo} viewOnly={!!viewOnly} onChanged={setWo} />
       {wo.task && <p className="text-muted">From the task “{wo.task.name}”.</p>}
       {raisedFrom(wo) && (
         <p className="text-muted">Raised from <Link to={workOrderPath(wo.raised_from.id)}>#{wo.raised_from.number} {wo.raised_from.title}</Link>,
@@ -243,6 +251,9 @@ export default function MaintenanceWorkOrder() {
                          photos={wo.photos || []} onChanged={refresh}
                          related={[wo.subject, wo.position && { ...wo.position, kind: "Position" },
                            wo.location && { ...wo.location, kind: "Location" }]} />
+      <DocumentsCard title="Documents (certificates, reports)" documents={wo.documents || []} target={{ target_id: wo.id }} onChanged={refresh}
+                     kind={legal.length ? "certificate" : "other"} example={CERTIFICATE}
+                     empty="No documents. Add the certificate, report or invoice for this job: a PDF, or a link to one." />
 
       {wo.status !== "cancelled" && <WorkOrderReadings wo={wo} values={values} setValues={setValues} onRecorded={setWo} />}
       {wo.status !== "cancelled" && (
@@ -283,7 +294,7 @@ export default function MaintenanceWorkOrder() {
         </Panel.Section>
       ) : !viewOnly && (
         <WorkDoneForm wo={wo} onDone={setWo} readings={readingsToSend(readingRows(wo), values)}
-                      onSubmit={(payload) => closeWorkOrder(wo.id, payload)} />
+                      onFile={refresh} onSubmit={(payload) => closeWorkOrder(wo.id, payload)} />
       )}
       <JobHistory wo={wo} />
       </Panel>

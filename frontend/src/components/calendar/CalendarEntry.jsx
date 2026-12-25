@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { MOVE_LABEL, SHORT_OF_PARTS, entryHint, entryMeta, entryName, entryPath, entryWhen, stuckText } from "../../maintenanceCalendar.js";
+import { LEGAL_MARK, MOVE_LABEL, SHORT_OF_PARTS, entryHint, entryMeta, entryName, entryPath, entryWhen, stuckText } from "../../maintenanceCalendar.js";
 import { RowLink, RowMore, rowMenuItems } from "../LibRows.jsx";
 import { PriorityChip } from "../PeopleParts.jsx";
 import RowMenu from "../RowMenu.jsx";
@@ -12,7 +12,7 @@ import Chip from "../ui/Chip.jsx";
 //   board     what the page does with one: {today, viewOnly, open(e), move(e): its dialog, skip(e), carry, drag}
 //   line      on a list (a phone, or the whole of a day) rather than the grid: nothing cut short
 //   small     in a month's cell, where a line is cut short and there's no room for its chips (its priority,
-//             short of parts): pointing at it says it all, and the urgent ones come first
+//             required by law, short of parts): pointing at it says it all, and the urgent ones come first
 export default function CalendarEntry({ entry: e, board, line = false, small = false }) {
   const [at, setAt] = useState(null);
   const name = entryName(e);
@@ -39,8 +39,8 @@ export default function CalendarEntry({ entry: e, board, line = false, small = f
               onKeyDown={free && carry ? (ev) => carry.key(ev, e) : undefined} onBlur={() => carry?.is(e) && carry.drop()}>{name}</RowLink>
         {when && <span className={e.late ? "cal-entry-when is-late" : "cal-entry-when text-muted xs"}>{when}</span>}
         <span className="cal-entry-meta text-muted xs">{entryMeta(e)}</span>
-        {!small && (e.priority || short) && (
-          <span className="cal-entry-chips"><PriorityChip priority={e.priority} />{short && <Chip tone="danger">{SHORT_OF_PARTS}</Chip>}</span>
+        {!small && (e.priority || e.by_law || short) && (
+          <span className="cal-entry-chips"><PriorityChip priority={e.priority} />{e.by_law && <Chip>{LEGAL_MARK}</Chip>}{short && <Chip tone="danger">{SHORT_OF_PARTS}</Chip>}</span>
         )}
       </div>
       <RowMore name={name} actions={actions} />

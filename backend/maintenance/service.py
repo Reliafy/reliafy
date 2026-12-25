@@ -104,6 +104,8 @@ from backend.maintenance import visits_meet as _visits_meet, visits_meet_work as
 from backend.maintenance import (
     close_corrections as _close_corrections, close_events as _close_events, job_history as _job_history, who_did as _who_did,
 )
+from backend.maintenance import legal_results as _legal_results
+from backend.maintenance import legal_work as _legal_work
 from backend.maintenance import working_days as _working_days
 from backend.maintenance import service_return as _service_return
 from backend.maintenance import first_dates as _first_dates
@@ -302,7 +304,7 @@ class Maintenance(PositionOps, ItemOps, FailureModeOps, RcmOps, RcmTaskOps, Task
                   _job_lines.JobLineOps, _assigned.AssignedOps, _task_impact.TaskImpactOps, _report_plan.ReportPlanOps,
                   PlanDraftOps, PlanOps, CalendarOps, JobCopyOps, JobLinkOps, JobSheetOps, OrderViewOps, FailureSaidOps,
                   _who_did.WhoDidOps, _close_events.CloseEventOps, _close_corrections.CloseCorrectionOps,
-                  _job_history.JobHistoryOps,
+                  _job_history.JobHistoryOps, _legal_results.LegalResultOps, _legal_work.LegalWorkOps,
                   ApprovalOps):
     """One organisation's maintenance graph, acted on by one person."""
 

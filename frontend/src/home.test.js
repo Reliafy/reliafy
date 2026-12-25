@@ -41,6 +41,11 @@ test("needs attention: worst first, samples left out, only contradicted evidence
   const [check] = maintenanceRows({ due: [{ id: "t9", name: "Vibration check", next_due: "2027-01-20",
     subject: { name: "Drive-end bearing", within: "HLP-02 › Pump" } }] });
   assert.equal(check.detail, "HLP-02 › Pump › Drive-end bearing · Due 20 Jan 2027 · no work order yet");
+  // Work a law requires says so, as a task and as its work order.
+  const [task] = maintenanceRows({ due: [{ id: "t9", name: "Annual inspection", next_due: "2027-01-20", source: "statutory", subject: { name: "Crane 1" } }] });
+  assert.equal(task.detail, "Crane 1 · Due 20 Jan 2027 · required by law · no work order yet");
+  const [order] = maintenanceRows({ open_work_orders: [{ id: "w1", number: 1, title: "Annual inspection", due: "2027-01-20", by_law: true, subject: { name: "Crane 1" } }] });
+  assert.equal(order.detail, "Due 20 Jan 2027 · Crane 1 · required by law");
 });
 
 test("a task whose package's visit passed with no work order says how late, and how many it missed", () => {

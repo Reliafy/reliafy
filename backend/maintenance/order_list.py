@@ -15,10 +15,11 @@ from backend.maintenance import export_all
 from backend.maintenance.core.errors import Invalid
 from backend.maintenance.core.terms import DONE_STATUSES, OPEN_STATUSES
 from backend.maintenance.export_all import Reader, Row
+from backend.maintenance.working_days import LAW
 from backend.services.table_files import XLSX, XlsxWriter, write_csv
 
 TABS = {"open": OPEN_STATUSES, "done": DONE_STATUSES}
-KINDS = ("task", "package", "hand")
+KINDS = ("task", "package", "hand", "law")
 FORMATS = {"xlsx": XLSX, "csv": "text/csv; charset=utf-8"}
 #: Past this a file spills from memory to disk while it's made.
 SPILL = 8 * 1024 * 1024
@@ -28,6 +29,10 @@ COLUMNS = (*export_all.table("work_orders").columns, ("What was done", "done"))
 def _kind(row: Row) -> str:
     """Where a work order came from, as the page's Kind filter has it."""
     return "package" if row["package_id"] else "task" if row.get("type") == "preventive" else "hand"
+
+
+def _is_kind(row: Row, kind: str | None, by_law: set[str]) -> bool:
+    return not kind or (not by_law.isdisjoint(row["task_ids"]) if kind == "law" else _kind(row) == kind)
 
 
 def _found(r: Reader, row: Row, tab: str, needle: str) -> bool:
@@ -63,7 +68,8 @@ def rows(m, tab: str = "open", location_id: str | None = None, kind: str | None 
     if tab not in TABS:
         raise Invalid("status is open (not yet done) or done (closed and cancelled).")
     if kind and kind not in KINDS:
-        raise Invalid("kind is task (from a task), package (from a package) or hand (added by hand).")
+        raise Invalid("kind is task (from a task), package (from a package), hand (added by hand) or law (it does a task "
+                      "required by law).")
     inside = None
     if location_id:
         m._get(location_id, "Location")
@@ -71,10 +77,11 @@ def rows(m, tab: str = "open", location_id: str | None = None, kind: str | None 
     r, needle, statuses = Reader(m), (q or "").strip().lower(), TABS[tab]
     keys = [k for _, k in COLUMNS]
     kept: list[tuple[Any, str, list[Any]]] = []
+    by_law = {t["id"] for t in r.nodes("Task") if t.get("source") == LAW} if kind == "law" else set()
     chosen = {w["id"] for w in m._narrowed(r.nodes("WorkOrder"), person, priority)} if person or priority else None
     for row in export_all.work_order_rows(r, lambda w: w["status"] in statuses and (chosen is None or w["id"] in chosen),
                                           few=tab == "open"):
-        if (inside is not None and row["location_id"] not in inside) or (kind and _kind(row) != kind) \
+        if (inside is not None and row["location_id"] not in inside) or not _is_kind(row, kind, by_law) \
                 or not _found(r, row, tab, needle):
             continue
         order = (row.get("due") or "9999-12-31", row["number"]) if tab == "open" else (-row["number"],)

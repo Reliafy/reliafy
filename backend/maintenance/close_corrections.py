@@ -17,7 +17,9 @@ close (close_events.py: ``since``): the item it fitted has come out again, the n
   ``stock`` [{part_id, location_id, delta, reason, on, work_order_id, counted}]: parts back where they came from
   (``counted``: the shelf has been counted since, so what's on it stands).
   ``reread`` [[point, day]]: counters whose readings changed, for tasks by use.
-* ``work_order.close_reworded {id, notes, reason, on, by, by_name, was}``: only the closing notes were put right.
+* ``work_order.close_reworded {id, notes, reason, on, by, by_name, was, legal?}``: only what nothing else rests on was
+  put right: the closing notes, and with ``legal`` who inspected work required by law, the result and the certificate
+  (legal_results.py; all of its answers, as they should have been).
 * ``corrects`` on ``work_order.closed``: this is the corrected close, so the job still says who closed it first.
 
 A struck action keeps its record under another label (``StruckAction``), as nothing that counts work may find it.
@@ -35,6 +37,7 @@ from backend.maintenance.core.helpers import _day, _text
 from backend.maintenance.core.measurements import _reread_tasks
 from backend.maintenance.core.signed import signature
 from backend.maintenance.core.terms import OPEN_STATUSES
+from backend.maintenance.legal_results import FIELDS as LEGAL_FIELDS, put_right as legal_put_right, said_in_words
 from backend.maintenance.long_work import when_settled
 from backend.maintenance.part_returns import _used_before_count
 from backend.maintenance.projectors.records import _stock_adjusted
@@ -46,7 +49,9 @@ BACK, WORKED_OUT = {"Task", "WorkPackage", "WorkOrder", "Fitment"}, {"Stock", "M
 STRUCK = {"Action": "actions", "Fitment": "fitments", "Reading": "readings", "PartUse": "parts"}
 STAYS = {"Item", "FailureMode", "WorkOrder", "Stock"}
 #: The parts of a close somebody can put right.
-PARTS = ("on", "actions", "notes", "readings", "not_done", "restarts", "count_from_done")
+PARTS = ("on", "actions", "notes", "readings", "not_done", "restarts", "count_from_done", "legal")
+#: Those nothing recorded later can rest on: they can be put right whatever has happened since.
+ONLY_SAID = frozenset({"notes", "legal"})
 #: What happens to a raised job that isn't work on it.
 _NOT_WORK = {"work_order.visit_set", "visit.joined", "work_order.needs_copied", "work_order.assigned",
              "work_order.package_lines_added"}
@@ -92,7 +97,7 @@ def _reopened(s: GraphStore, org: str, p: dict) -> None:
 
 def _close_reworded(s: GraphStore, org: str, p: dict) -> None:
     job = s.node(org, p["id"])
-    s.patch_node(org, p["id"], {"close_notes": p["notes"], "corrections": [*(job.get("corrections") or []), {
+    s.patch_node(org, p["id"], {"close_notes": p["notes"], **({"legal": p["legal"]} if "legal" in p else {}), "corrections": [*(job.get("corrections") or []), {
         "on": p["on"], "reason": p["reason"], **signature(p), "how": "corrected", "was": p["was"]}]})
 
 
@@ -124,6 +129,7 @@ def put_right(was: dict, now: dict) -> list[str]:
             out.append("; ".join(did(a) for a in after) + ", not " + ("; ".join(did(a) for a in before) or "nothing recorded"))
     if was["on"] != now["on"]:
         out.append(f"it was done on {_long(now['on'])}, not {_long(was['on'])}")
+    out += legal_put_right(was.get("legal") or [], now.get("legal") or [])
     if (was.get("notes") or "") != (now.get("notes") or ""):
         out.append("the closing notes were put right")
     return out or ["details of what was done were put right"]
@@ -165,7 +171,8 @@ class CloseCorrectionOps:
         return job
 
     def close_said(self, job: dict) -> dict:
-        """A closed job's close in words: ``{on, notes, actions: [{kind, item, with, position, failure, finding, reason, notes}]}``."""
+        """A closed job's close in words: ``{on, notes, actions: [{kind, item, with, position, failure, finding, reason, notes}]}``,
+        and with work required by law on it, ``legal: [{task_id, name, who, result, number, expires}]``."""
         actions = []
         for a in sorted(self.s.out(self.org, job["id"], "INCLUDES"), key=lambda a: a["on"]):
             said = self._action_failure(a)
@@ -176,7 +183,8 @@ class CloseCorrectionOps:
                 "position": said["at"] and said["at"]["name"], "failure": said["mode"] and said["mode"]["text"],
                 "finding": a.get("finding"), "reason": said["ended"] and said["ended"].get("end_reason"),
                 "notes": a.get("notes")}.items() if v})
-        return {"on": job["closed"], "notes": job.get("close_notes") or "", "actions": actions}
+        legal = self.legal_said(job)
+        return {"on": job["closed"], "notes": job.get("close_notes") or "", "actions": actions} | ({"legal": legal} if legal else {})
 
     def _item_name(self, fitment: dict | None) -> str | None:
         item = self.s.inn(self.org, fitment["id"], "IN") if fitment else []
@@ -196,7 +204,9 @@ class CloseCorrectionOps:
         after = [x["was"] for x in said[1:]] + ([self.close_said(job)] if said and job["status"] == "closed" else [None])
         return [{**{k: x.get(k) for k in ("on", "by_name", "reason", "how")},
                  "words": put_right(x["was"], now) if now and x["how"] == "corrected" else [],
-                 "was": {**{k: x["was"].get(k) for k in ("on", "by_name", "notes")}, "did": [did(a) for a in x["was"]["actions"]]}}
+                 "was": {**{k: x["was"].get(k) for k in ("on", "by_name", "notes")},
+                         "did": [*(did(a) for a in x["was"]["actions"]),
+                                 *(said_in_words(a, a["name"]) for a in x["was"].get("legal") or [])]}}
                 for x, now in zip(said, after)]
 
     # ---- the answers it was closed with ------------------------------------------------
@@ -220,7 +230,8 @@ class CloseCorrectionOps:
             "readings": [x for x in (self._reading_answer(e, job["closed"]) for e in read.of("reading.added")) if x],
             "not_done": [{"task_id": e["task_id"], "reason": e["reason"]} for e in read.of("work_order.task_released")],
             "restarts": {k: v for k, v in restarts.items() if v},
-            "count_from_done": [e["id"] for e in read.of("task.counts_from_set")]}
+            "count_from_done": [e["id"] for e in read.of("task.counts_from_set")],
+            "legal": self._legal_as_said(job.get("legal"))}
 
     def _answer(self, job: dict, events: list[dict]) -> dict:
         """One action as it was given, from its events: itself, then what was used doing it."""
@@ -325,7 +336,8 @@ class CloseCorrectionOps:
         texts = [w["text"] for w in ways]
         more = f"; and {len(texts) - 5} more" if len(texts) > 5 else ""
         raise Invalid(f"#{job['number']}'s close can't be undone: {'; '.join(texts[:5])}{more}.{first} "
-                      "The closing notes, and what failed, can still be put right.")
+                      "The closing notes, and what failed, can still be put right."
+                      + (" So can who inspected it, the result and the certificate." if self._legal_tasks(job) else ""))
 
     # ---- undoing it --------------------------------------------------------------------
 
@@ -344,9 +356,11 @@ class CloseCorrectionOps:
         # Readings put in, or put right, since the close may have changed what a counter said on an earlier day.
         points |= {pid: min(day, points.get(pid) or day) for pid, day in read.reread.items()}
         last_done = max((read.was[id].get("last_done") or "" for id in read.changed if read.was[id]["label"] == "Task"), default="")
+        # Who inspected it and the result go with the close, whenever they were given.
+        said = {job["id"]: {"legal"}} if job.get("legal") else {}
         return {
             "id": job["id"], "on": self.today(), "reason": reason, "correcting": correcting, "was": self._first_version(job, read),
-            "back": [[id, {k: read.was[id].get(k) for k in sorted(fields)}] for id, fields in sorted(read.changed.items())
+            "back": [[id, {k: read.was[id].get(k) for k in sorted(fields | said.get(id, set()))}] for id, fields in sorted(read.changed.items())
                      if fields and read.was[id]["label"] in BACK and id not in gone],
             "unlink": sorted([*x] for x in links),
             "link": sorted([*x, props] for x, props in read.unlinked.items()
@@ -509,14 +523,16 @@ class CloseCorrectionOps:
                 "items_retired": [{"id": id, "name": (self.s.node(self.org, id) or {}).get("name", "")} for id in unused]}
 
     def correct_close(self, work_order_id: str, reason: str, on=None, actions=None, notes=None, readings=None,
-                      not_done=None, restarts=None, count_from_done=None) -> dict:
+                      not_done=None, restarts=None, count_from_done=None, legal=None) -> dict:
         """Put a closed job's close right: the day it was done, what was done, its closing notes. Give only what was
         wrong, as close_work_order takes it: the rest stays as it was. The job is opened and closed again in one step,
         so what was fitted, last done, readings, restarts, visits, parts and lives all follow. The first version stays
-        in its history. Refused, saying what stands in the way, when something recorded since rests on it."""
+        in its history. Refused, saying what stands in the way, when something recorded since rests on it; nothing rests
+        on the notes or on who inspected work required by law and its result (``legal``: each task given is that task's
+        whole answer, the others stay)."""
         self._need_work_management()
         reason = _text(reason, "reason", required=True)
-        given = {k: v for k, v in zip(PARTS, (on, actions, notes, readings, not_done, restarts, count_from_done)) if v is not None}
+        given = {k: v for k, v in zip(PARTS, (on, actions, notes, readings, not_done, restarts, count_from_done, legal)) if v is not None}
         if "on" in given:
             given["on"] = _day(on, "day it was done", self.today())
             if given["on"] > max(self.today(), self.latest_day()):
@@ -527,19 +543,25 @@ class CloseCorrectionOps:
 
     def _to_correct(self, job: dict, reason: str, given: dict) -> Callable[[], dict]:
         """A close put right, tried on a copy: what does it. ``given``: what somebody said was wrong."""
-        if set(given) == {"notes"} or (given and set(given) <= {"on", "notes"} and given.get("on", job["closed"]) == job["closed"]):
-            return self._reword(job, reason, given.get("notes", job.get("close_notes") or ""))
+        said = dict(given)
+        if "legal" in given:
+            given = {**given, "legal": self._legal_put_right(job, given)}
+        if given and set(given) <= {"on", *ONLY_SAID} and given.get("on", job["closed"]) == job["closed"]:
+            return self._reword(job, reason, given, said)
         read = self.close_read(job)
         was = self._answers(job, read)
         wrong = {k: v for k, v in given.items() if _plain(v) != _plain(was[k])}
         if not wrong:
             raise Invalid(f"#{job['number']} says that already: change the day, what was done, or the closing notes.")
-        if set(wrong) == {"notes"}:
-            return self._reword(job, reason, wrong["notes"])
+        if set(wrong) <= ONLY_SAID:
+            return self._reword(job, reason, wrong, {k: said[k] for k in wrong})
         ways = self._in_the_way(job, read)
         if ways:
             self._refuse(job, ways)
         answers = {**was, **wrong}
+        left_undone = {x if isinstance(x, str) else x.get("task_id") for x in answers["not_done"] if isinstance(x, (str, dict))}
+        if "legal" not in wrong:  # a line that turns out not to have been done takes what was said of it along
+            answers["legal"] = [x for x in was["legal"] if x["task_id"] not in left_undone]
         undone, raised = self._undone(job, read, reason, True), self._jobs_raised_since(job, read)
         copy = self._copies()[1]
         copy._open_again(undone)
@@ -563,21 +585,41 @@ class CloseCorrectionOps:
 
         return lambda: self._on_the_record(job, reason, [
             f"Correct the close of job #{job['number']} “{job['title']}”: {'; '.join(differs)}"],
-            "work_orders.correct_close", given, write, copy)
+            "work_orders.correct_close", said, write, copy)
 
-    def _reword(self, job: dict, reason: str, notes: str) -> Callable[[], dict]:
-        """Only the closing notes are wrong: nothing rests on them."""
-        if notes == (job.get("close_notes") or ""):
+    def _reword(self, job: dict, reason: str, given: dict, said: dict) -> Callable[[], dict]:
+        """Only what was said is wrong (ONLY_SAID): nothing rests on it. ``said``: the same as it was given."""
+        was, notes = self._first_version(job, None), given.get("notes", job.get("close_notes") or "")
+        legal = {x["task_id"]: {k: x[k] for k in LEGAL_FIELDS if x.get(k)} for x in given["legal"]} if "legal" in given else None
+        now = {**was, "notes": notes} | ({"legal": self.legal_said({**job, "legal": legal})} if legal is not None else {})
+        same = notes == was["notes"] and not legal_put_right(was.get("legal") or [], now.get("legal") or [])
+        differs = [] if same else put_right(was, now)
+        if not differs:
             raise Invalid(f"#{job['number']} says that already: change the day, what was done, or the closing notes.")
-        was = self._first_version(job, None)
 
         def write(_approval: str | None) -> dict:
-            self._emit("work_order.close_reworded", {"id": job["id"], "notes": notes, "reason": reason, "on": self.today(), "was": was})
-            return self.work_order(job["id"]) | {"corrected": {"words": put_right(was, {**was, "notes": notes}),
-                                                               **self._followed([], [], [])}}
+            self._emit("work_order.close_reworded", {
+                "id": job["id"], "notes": notes, "reason": reason, "on": self.today(), "was": was,
+                **({"legal": legal} if legal is not None else {})})
+            return self.work_order(job["id"]) | {"corrected": {"words": differs, **self._followed([], [], [])}}
 
-        return lambda: self._on_the_record(job, reason, [f"Change the closing notes of job #{job['number']} “{job['title']}”"],
-                                           "work_orders.correct_close", {"notes": notes}, write)
+        words = f"Correct the close of job #{job['number']} “{job['title']}”: {'; '.join(differs)}" if legal is not None \
+            else f"Change the closing notes of job #{job['number']} “{job['title']}”"
+        return lambda: self._on_the_record(job, reason, [words], "work_orders.correct_close", said, write)
+
+    @staticmethod
+    def _legal_as_said(held: dict | None) -> list[dict]:
+        return [{"task_id": tid, **a} for tid, a in sorted((held or {}).items()) if a]
+
+    def _legal_put_right(self, job: dict, given: dict) -> list[dict]:
+        """Every answer about work required by law as it should have been: those given now, and the rest as they were."""
+        held = {tid: a for tid, a in (job.get("legal") or {}).items() if a}
+        # A line it's now said to have done, or a task it did as well, can have one too.
+        also = [self.s.node(self.org, x["id"], "Task") for x in job.get("credited") or []] + (
+            [self.s.node(self.org, x["task_id"], "Task") for x in job.get("released") or []] if "not_done" in given else [])
+        now = self._legal_answers(job, given["legal"], given.get("on") or job["closed"], self._legal_tasks(
+            job, [t for t in also if t] + self._did_too(given.get("restarts")), held))
+        return self._legal_as_said({**held, **{tid: {k: v for k, v in a.items() if v} for tid, a in now.items()}})
 
     # ---- before it's done --------------------------------------------------------------
 

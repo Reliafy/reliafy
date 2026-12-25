@@ -61,6 +61,7 @@ export * from "./api/maintenance/requests.js";
 export * from "./api/maintenance/fieldReports.js";
 export * from "./api/maintenance/exports.js";
 export * from "./api/maintenance/performance.js";
+export * from "./api/maintenance/legal.js";
 export * from "./api/maintenance/webhooks.js";
 export * from "./api/maintenance/positionModels.js";
 export * from "./api/dataLibrary.js";

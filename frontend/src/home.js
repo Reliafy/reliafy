@@ -61,7 +61,7 @@ export function maintenanceRows(maintenance) {
       name: `#${w.number} ${w.title}`,
       url: workOrderPath(w.id),
       detail: [w.due ? `Due ${dayText(w.due)}` : "No due date", orderLateText(w, today) || null,
-        subjectPlace(w.subject)].filter(Boolean).join(" · "),
+        subjectPlace(w.subject), w.by_law && "required by law"].filter(Boolean).join(" · "),
       due: w.due || null,
       at: null,
     });
@@ -78,7 +78,7 @@ export function maintenanceRows(maintenance) {
       url: ordersPath("due"),
       // Which one: four like pumps have the same check.
       detail: [subjectPlace(t.subject), `Due ${dayText(t.next_due)}`, owed && `${lateBy(owed)} late`, missedText(owed),
-        "no work order yet"].filter(Boolean).join(" · "),
+        t.source === "statutory" && "required by law", "no work order yet"].filter(Boolean).join(" · "),
       due: t.next_due,
       at: null,
     });
