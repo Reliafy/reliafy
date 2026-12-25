@@ -23,11 +23,17 @@ class WorkOrderOps:
 
     # ---- work orders ------------------------------------------------------------------
 
+    _last_number: int | None = None  # the last this Maintenance gave out
+
     def _next_number(self) -> int:
         """The next work order's number, from the event log's counter (so two server processes sharing
-        one log never give out the same number), seeded from the highest in the graph."""
-        highest = max((w.get("number", 0) for w in self.s.nodes(self.org, "WorkOrder")), default=0)
-        return self.s.next_number(self.org, "WorkOrder", highest)
+        one log never give out the same number), seeded from the highest in the graph: read once for
+        a run that raises thousands, since every number after the first comes from the counter."""
+        highest = self._last_number
+        if highest is None:
+            highest = max((w.get("number", 0) for w in self.s.nodes(self.org, "WorkOrder")), default=0)
+        self._last_number = self.s.next_number(self.org, "WorkOrder", highest)
+        return self._last_number
 
     SUBJECT_KINDS = ("position", "item", "location")
 
