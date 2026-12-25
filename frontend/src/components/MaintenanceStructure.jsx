@@ -10,7 +10,7 @@ import {
   updatePartComponent, SPREADSHEET_ACCEPT,
 } from "../api.js";
 import { Field, PositionPicker, flatten } from "./MaintenanceParts.jsx";
-import { BLANK_PART, NEW_PART, NewPartFields, createNewPart, newPartReady } from "./PartForms.jsx";
+import { BLANK_PART, NEW_PART, NewPartFields, createNewPart, newPartMissing } from "./PartForms.jsx";
 import FormModal from "./ui/FormModal.jsx";
 import { useSpreadsheet } from "./ExcelSheetPicker.jsx";
 import {
@@ -218,6 +218,8 @@ export function ComponentModal({ part, line, onClose, onDone }) {
   }, [line]);
   const options = (catalogue || []).filter((p) => p.id !== part.id && !(part.components || []).some((c) => c.id === p.id));
   const making = !line && childId === NEW_PART;
+  const missing = (line ? null : making ? newPartMissing(fresh) : childId ? null : "Choose the part that goes in it.")
+    || (Number(qty) > 0 ? null : "Say how many, more than 0.");
   const submit = async () => {
     if (line) return onDone(await updatePartComponent(line.parentId, line.node.id, { quantity: qty, ref }));
     if (making) made.current = made.current || await createNewPart(fresh);
@@ -226,7 +228,7 @@ export function ComponentModal({ part, line, onClose, onDone }) {
   return (
     <FormModal title={line ? `${line.node.part_number} in ${line.parentId === part.id ? part.part_number : "its assembly"}`
                              : `Add a part to ${part.part_number}`}
-               submitLabel={line ? "Save" : "Add"} canSubmit={(line || (making ? newPartReady(fresh) : childId)) && Number(qty) > 0} onClose={onClose}
+               submitLabel={line ? "Save" : "Add"} canSubmit={!missing} missing={missing} onClose={onClose}
                onSubmit={submit}>
       {!line && (
         <Field label="Part">
@@ -243,7 +245,7 @@ export function ComponentModal({ part, line, onClose, onDone }) {
       <Field label={`How many in one ${part.part_number}`}>
         <TextInput type="number" inputMode="decimal" min="0" step="any" value={qty} onChange={(e) => setQty(e.target.value)} />
       </Field>
-      <Field label="Reference (optional)">
+      <Field label="Reference" optional>
         <TextInput value={ref} placeholder="e.g. B1, B2 (a designator or position in the assembly)" onChange={(e) => setRef(e.target.value)} />
       </Field>
       {!line && <p className="text-muted">A part can't go inside one it's already inside: that would make a loop.</p>}
@@ -298,6 +300,7 @@ export function LevelsModal({ onClose, onDone }) {
   };
   return (
     <FormModal title="Indenture levels" submitLabel="Save" canSubmit={!!rows?.some((r) => r.name.trim())}
+               missing={!rows ? "Reading the levels…" : rows.some((r) => r.name.trim()) ? null : "Name at least one level."}
                onClose={onClose} onSubmit={submit}>
       <p className="text-muted">Top first. Rename a level and the parts at it follow. A level parts are at can't be removed.</p>
       {rows === null ? <Loading /> : (
@@ -350,7 +353,7 @@ export function ImportBomModal({ onClose, onDone }) {
   };
   return (
     <>
-      <FormModal title="Import a BOM" submitLabel={preview?.ok ? "Import" : "Check it"} canSubmit={!!file} onClose={onClose}
+      <FormModal title="Import a BOM" submitLabel={preview?.ok ? "Import" : "Check it"} canSubmit={!!file} missing={file ? null : "Choose the file with your bill of materials."} onClose={onClose}
                  onSubmit={async () => (preview?.ok ? onDone(await send(false)) : setPreview(await send(true)))}>
         <p className="text-muted">
           A bill of materials as CSV or Excel, one row per line: the parent's part number (NHA), the part number that goes
@@ -401,7 +404,7 @@ export function PositionsFromStructureModal({ structure, onClose, onDone }) {
   const flip = (l) => { const n = new Set(chosen); n.has(l) ? n.delete(l) : n.add(l); setChosen(n); setPreview(null); };
   return (
     <FormModal title={`Positions from ${structure.part.part_number}`} submitLabel={preview ? "Create positions" : "Check it"}
-               canSubmit={every || chosen.size > 0} onClose={onClose}
+               canSubmit={every || chosen.size > 0} missing={every || chosen.size ? null : "Tick at least one level."} onClose={onClose}
                onSubmit={async () => (preview ? onDone(await positionsFromStructure(structure.part.id, opts(false)))
                  : setPreview(await positionsFromStructure(structure.part.id, opts(true))))}>
       <p className="text-muted">Turns the structure into positions: one for each part and each one of its quantity (Pump unit 1,

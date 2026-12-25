@@ -97,8 +97,8 @@ export function CopyJob({ wo, onClose, onDone }) {
                onSubmit={async () => onDone(await copyWorkOrder(wo.id, copyToSend(f)))}>
       <p>{copyNote(wo)}</p>
       <Field label="What needs doing" text={f.title}><TextInput value={f.title} onChange={put("title")} /></Field>
-      <Field label="Planned for (optional)"><DateInput value={f.planned_for} onChange={put("planned_for")} /></Field>
-      <Field label="Due (optional)"><DateInput value={f.due} onChange={put("due")} /></Field>
+      <Field label="Planned for" optional><DateInput value={f.planned_for} onChange={put("planned_for")} /></Field>
+      <Field label="Due" optional><DateInput value={f.due} onChange={put("due")} /></Field>
     </FormModal>
   );
 }

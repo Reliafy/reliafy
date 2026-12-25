@@ -353,7 +353,7 @@ export function AddPackageDialog({ scope, where, tasks = [], onClose, onDone, Fr
       <CountsFrom value={countsOfTiming(timing)} onChange={(v) => setTiming(timingOfCounts(v))}
                   example={problem ? "" : countsExample({ value: countsOfTiming(timing), every: step.every, unit: step.unit, today, planned: dates.dates })} />
       <div className="pk-dialog-row">
-        <Field label="Trade (optional)" text={trade}><TextInput value={trade} maxLength={200} onChange={(e) => setTrade(e.target.value)} placeholder="e.g. Welder" /></Field>
+        <Field label="Trade" optional text={trade}><TextInput value={trade} maxLength={200} onChange={(e) => setTrade(e.target.value)} placeholder="e.g. Welder" /></Field>
         <Field label="On time up to">
           <QuantityInput label="On time up to" min="0" step="1" inputMode="numeric" value={tolerance} onChange={setTolerance} suffix="days after" chars={4} />
         </Field>
@@ -367,7 +367,7 @@ export function PauseDialog({ pkg, onClose, onDone }) {
   const [until, setUntil] = useState("");
   const [full, setFull] = useState(true);
   return (
-    <FormModal title={`Pause ${pkg.name}`} submitLabel="Pause" canSubmit={!!reason.trim()} onClose={onClose}
+    <FormModal title={`Pause ${pkg.name}`} submitLabel="Pause" canSubmit={!!reason.trim()} missing={reason.trim() ? null : "Say why it's paused."} onClose={onClose}
                onSubmit={async () => onDone(await changePackage(pkg.id, "pause", { reason: reason.trim(), until: until || null, full_visit: full }), "Paused.")}>
       <p className="text-muted">While it&apos;s paused it raises no work orders and its tasks aren&apos;t overdue. It comes back by itself on the return date.</p>
       <Field label="Why" text={reason}><TextInput autoFocus value={reason} maxLength={200} onChange={(e) => setReason(e.target.value)} placeholder="e.g. Plant shut down for overhaul" /></Field>
@@ -383,10 +383,13 @@ export function RetireDialog({ pkg, onClose, onDone }) {
     <FormModal title={`Retire ${pkg.name}?`} submitLabel="Retire" danger onClose={onClose}
                onSubmit={async () => onDone(await changePackage(pkg.id, "retire", { reason: reason.trim() }), "Retired.")}>
       <p>Its tasks go back to being raised on their own{pkg.layers?.length ? `, and its ${plural(pkg.layers.length, "layer")} retire with it` : ""}. It stays in the history and can be restored.</p>
-      <Field label="Why (optional)" text={reason}><TextInput value={reason} maxLength={200} onChange={(e) => setReason(e.target.value)} /></Field>
+      <Field label="Why" optional text={reason}><TextInput value={reason} maxLength={200} onChange={(e) => setReason(e.target.value)} /></Field>
     </FormModal>
   );
 }
+
+// "Every Nth visit" with no N yet, or one that isn't every 2nd or more.
+const nthMissing = (rule, nth) => (rule === "every" || Number(nth) >= 2 ? null : "Give N as 2 or more: 2 is every second visit.");
 
 // Add tasks…: the tasks on its asset (a location package: at it) that are in no package.
 function AddTasksDialog({ pkg, onClose, onDone }) {
@@ -412,9 +415,11 @@ function AddTasksDialog({ pkg, onClose, onDone }) {
     }
     onDone(last, [`Added ${plural(picked.size, "task")}.`, addedNote(last, picked)].filter(Boolean).join(" "));
   };
+  const missing = picked.size > 0 ? nthMissing(rule, nth) : error ? "Its tasks didn't load. Close this and open it again."
+    : !tasks ? "Reading the tasks…" : tasks.length ? "Tick the tasks to add." : "There's no task left to add.";
   return (
     <FormModal title={`Add tasks to ${pkg.name}`} submitLabel={picked.size ? `Add ${plural(picked.size, "task")}` : "Add tasks"}
-               canSubmit={picked.size > 0 && (rule === "every" || Number(nth) >= 2)} onClose={onClose} onSubmit={submit}>
+               canSubmit={!missing} missing={missing} onClose={onClose} onSubmit={submit}>
       {error && <LoadFailed what="Couldn't load the tasks." error={error} />}
       {!tasks && !error && <Loading />}
       {tasks && tasks.length === 0 && <EmptyState inline>Every task at {subject?.name || "its position"} and below is in a package already, or stays on its own.</EmptyState>}
@@ -462,9 +467,11 @@ function AddToPackageDialog({ scope, tasks, onClose, onDone }) {
     onDone([`Added ${plural(tasks.length, "task")} to ${list.find((p) => p.id === pick)?.name || "the package"}.`,
       addedNote(last, tasks.map((t) => t.id))].filter(Boolean).join(" "));
   };
+  const missing = pick ? nthMissing(rule, nth) : error ? "The packages didn't load. Close this and open it again."
+    : !list ? "Reading the packages…" : list.length ? "Pick a package." : "Make a package first.";
   return (
     <FormModal title={`Add ${plural(tasks.length, "task")} to a package`} submitLabel="Add" pendingLabel="Adding…"
-               canSubmit={!!pick && (rule === "every" || Number(nth) >= 2)} onClose={onClose} onSubmit={submit}>
+               canSubmit={!missing} missing={missing} onClose={onClose} onSubmit={submit}>
       {error && <LoadFailed what="Couldn't load the packages." error={error} />}
       {tasks.some((t) => t.overdue) && <p className="maint-overdue" role="status">{overdueNote(tasks.filter((t) => t.overdue).length)}</p>}
       {!list && !error && <Loading />}

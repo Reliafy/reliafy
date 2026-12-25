@@ -1,5 +1,6 @@
 import Plot from "./Plot.jsx";
 import ResultSummary, { ResultDetails } from "./ui/ResultSummary.jsx";
+import ScrollCue from "./ui/ScrollCue.jsx";
 import { ACCENT, REFERENCE } from "../plotTheme.js";
 import { saveBlob } from "../download.js";
 import {
@@ -109,7 +110,7 @@ export default function PredictionResult({ results, name = "Reliability predicti
       {assemblies.length > 0 && (
         <section className="pred-block">
           <h3>By assembly</h3>
-          <div className="pred-scroll">
+          <ScrollCue className="pred-scroll">
             <table className="table">
               <thead>
                 <tr>
@@ -131,7 +132,7 @@ export default function PredictionResult({ results, name = "Reliability predicti
                 ))}
               </tbody>
             </table>
-          </div>
+          </ScrollCue>
           <p className="text-muted">An assembly's rate is everything under it, at any depth; the top-level rows add up to the total.</p>
         </section>
       )}
@@ -145,7 +146,7 @@ export default function PredictionResult({ results, name = "Reliability predicti
             <button type="button" className="secondary sm" onClick={() => downloadCsv(r, name)}>Download as CSV</button>
           </div>
         </div>
-        <div className="pred-scroll">
+        <ScrollCue className="pred-scroll">
           <table className="table">
             <thead>
               <tr>
@@ -195,7 +196,7 @@ export default function PredictionResult({ results, name = "Reliability predicti
               ))}
             </tbody>
           </table>
-        </div>
+        </ScrollCue>
         <p className="text-muted">A line's failure rate is its base rate × the environment factor × its quality factor × its quantity (a parts-count type: its generic rate for the environment × the quality factor × the quantity; a rate you gave: that rate × the quantity).</p>
       </section>
 

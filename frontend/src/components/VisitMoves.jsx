@@ -123,7 +123,7 @@ export function MoveVisitDialog({ targetId, name, what, to = "", onClose, onDone
   const skip = what === "skip";
   return (
     <FormModal title={`${skip ? "Skip" : "Defer"} ${name}`} submitLabel={skip ? "Skip it" : "Defer it"} canSubmit={false} onClose={onClose}
-               onSubmit={() => {}}>
+               missing={read.error ? "Its next visit has to load first." : v ? `This visit can't be ${skip ? "skipped" : "deferred"} now.` : "Reading its next visit…"} onSubmit={() => {}}>
       {read.error ? <LoadFailed what="Couldn't load its next visit." error={read.error} onRetry={load} />
         : v ? <p className="m-0">{v.can ? `${skipBlocked(v)}.` : v.why}</p> : <Loading shape="fields" rows={2} />}
     </FormModal>

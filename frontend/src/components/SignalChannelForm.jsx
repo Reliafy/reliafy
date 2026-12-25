@@ -37,9 +37,9 @@ export default function NewChannel({ target, onDone, onCancel }) {
       <div className="sg-grid">
         <Field label="Name" size="compact"><TextInput value={f.name} onChange={set("name")} required maxLength={200} placeholder="DE bearing" /></Field>
         <Field label="Unit" size="compact"><TextInput value={f.unit} onChange={set("unit")} required maxLength={20} placeholder="g, mm/s, kPa" /></Field>
-        <Field label="Axes (optional)" size="compact"><TextInput value={f.axes} onChange={set("axes")} placeholder="X, Y, Z" /></Field>
-        <Field label="Sample rate, Hz (optional)" size="compact"><TextInput type="number" inputMode="decimal" min="0" step="any" value={f.sample_rate} onChange={set("sample_rate")} /></Field>
-        <Field label="Running speed, rpm (optional)" size="compact"><TextInput type="number" inputMode="decimal" min="0" step="any" value={f.rpm} onChange={set("rpm")} /></Field>
+        <Field label="Axes" optional size="compact"><TextInput value={f.axes} onChange={set("axes")} placeholder="X, Y, Z" /></Field>
+        <Field label="Sample rate, Hz" optional size="compact"><TextInput type="number" inputMode="decimal" min="0" step="any" value={f.sample_rate} onChange={set("sample_rate")} /></Field>
+        <Field label="Running speed, rpm" optional size="compact"><TextInput type="number" inputMode="decimal" min="0" step="any" value={f.rpm} onChange={set("rpm")} /></Field>
         <Field label="Tag the device sends" size="compact"><TextInput value={f.tag} onChange={set("tag")} maxLength={200} placeholder="pump.vib" /></Field>
       </div>
       {err && <InlineError className="sg-note">{err}</InlineError>}

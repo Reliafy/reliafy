@@ -38,7 +38,7 @@ import CorrectClose from "../components/CorrectClose.jsx";
 import JobHistory, { CloseCorrections } from "../components/JobRecord.jsx";
 import { endedText, followedText, notesOf } from "../jobRecord.js";
 import "./Maintenance.css";
-import { tooLong } from "../maintenanceText.js";
+import { lengthMissing, tooLong } from "../maintenanceText.js";
 import { PageTitle } from "../components/usePageTitle.js";
 import { ORDERS_LABEL, ORDERS_PATH } from "../navigation.js";
 import { cancelNote, isOpenOrder, orderLateText, workOrderPath } from "../maintenanceOrders.js";
@@ -140,7 +140,12 @@ export default function MaintenanceWorkOrder() {
             {!viewOnly && <button className="ovm-item" onClick={() => setModal("copy")}>Copy…</button>}
             {!viewOnly && <button className="ovm-item" onClick={() => setModal("link")}>Link another job…</button>}
             {wo.status === "closed" && !viewOnly && <button className="ovm-item" onClick={() => setModal("correct")}>Correct this close…</button>}
-            {isOpenOrder(wo) && !viewOnly && <button className="ovm-item" onClick={() => setModal("cancel")}>Cancel work order…</button>}
+            {isOpenOrder(wo) && !viewOnly && (
+              <>
+                <div className="row-menu-sep" role="separator" />
+                <button className="ovm-item danger" onClick={() => setModal("cancel")}>Cancel work order…</button>
+              </>
+            )}
           </>
         )}
       />
@@ -369,7 +374,7 @@ export function CancelWorkOrder({ wo, onClose, onDone }) {
       {skipping ? <SkipFields visit={v} form={f} onChange={setF} /> : (
         <>
           {wo.is_visit && !reading && (!v || v.can) && <p className="m-0" role="status">{stillDueText(v, workspaceToday())}</p>}
-          <Field label="Why (optional)"><TextInput value={f.reason} placeholder="e.g. duplicate of #12" onChange={(e) => setF({ ...f, reason: e.target.value })} /></Field>
+          <Field label="Why" optional><TextInput value={f.reason} placeholder="e.g. duplicate of #12" onChange={(e) => setF({ ...f, reason: e.target.value })} /></Field>
         </>
       )}
     </FormModal>
@@ -392,7 +397,8 @@ export function EditWorkOrder({ wo, onClose, onDone, onMoved = null }) {
   const visit = wo.is_visit;
   return (
     <>
-    <FormModal title="Edit work order" submitLabel="Save" canSubmit={!!title.trim() && !tooLong(title)} onClose={onClose}
+    <FormModal title="Edit work order" submitLabel="Save" canSubmit={!!title.trim() && !tooLong(title)}
+               missing={title.trim() ? lengthMissing(title, "the title") : "Give the work order a title to save it."} onClose={onClose}
                onSubmit={async () => onDone(await updateWorkOrder(wo.id, {
                  title, planned_for: planned, trade, ...(visit ? {} : { due }),
                  ...(samePeople(people, wo.people) ? {} : { people: peopleToSend(people) }),
@@ -498,7 +504,7 @@ function CostsCard({ wo, onChanged }) {
             {form === "labour" && <LabourFields value={f} onChange={setF} members={members} />}
             {form === "part" && <>
               {(choices.listed.length > 0 || choices.others.length > 0) && (
-                <Field label="From the catalogue (optional)">
+                <Field label="From the catalogue" optional>
                   <Select value={f.part_id || ""} onChange={pick}>
                     <option value="">No: type it below</option>
                     {choices.listed.length > 0 && (
@@ -515,7 +521,7 @@ function CostsCard({ wo, onChanged }) {
                 </Field>
               )}
               {f.part_id ? (
-                <Field label="Take it from stock at (optional)">
+                <Field label="Take it from stock at" optional>
                   <StockPicker part={chosen} places={places} value={f.from || ""} onChange={(from) => setF({ ...f, from })} />
                 </Field>
               ) : (

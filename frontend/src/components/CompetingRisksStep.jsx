@@ -30,7 +30,7 @@ export default function CompetingRisksStep({ options, value, onChange, columns, 
                 options={options.map((o) => ({ value: o.id, label: o.name }))} />
       </Field>
       {selected && <p className="dist-blurb text-muted">{selected.blurb}</p>}
-      <Field className="cr-group-field" label="Compare groups (optional)">
+      <Field className="cr-group-field" label="Compare groups" optional>
         <Select value={mapping.g || ""} onChange={(g) => onMapping({ ...mapping, g })} options={groupOptions} />
       </Field>
       <p className="dist-blurb text-muted">

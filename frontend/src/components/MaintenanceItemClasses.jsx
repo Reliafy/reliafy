@@ -16,7 +16,7 @@ import {
   ATTRIBUTE_KINDS, attributeRows, attributeText, attributeValueText, attributesBody, importSummary,
   subtreeIds, viaText,
 } from "../maintenanceItemClasses.js";
-import { DESCRIPTION_HINT, tooLong } from "../maintenanceText.js";
+import { DESCRIPTION_HINT, nameMissing } from "../maintenanceText.js";
 import LoadFailed from "./LoadFailed.jsx";
 import Loading from "./ui/Loading.jsx";
 import { Select, TextArea, TextInput } from "./ui/Controls.jsx";
@@ -396,14 +396,14 @@ function NewClassModal({ parentId, classes, onClose, onDone }) {
   const [f, setF] = useState({ name: "", parent_id: parentId, code: "", level: "", description: "" });
   const set = (k) => (e) => setF({ ...f, [k]: e.target.value });
   return (
-    <FormModal title="New item class" submitLabel="Create" canSubmit={!!f.name.trim() && !tooLong(f.name)} onClose={onClose}
+    <FormModal title="New item class" submitLabel="Create" canSubmit={!nameMissing(f.name)} missing={nameMissing(f.name, "the item class")} onClose={onClose}
                onSubmit={async () => onDone(await createItemClass(f))}>
       <Field label="Name" text={f.name} hint={DESCRIPTION_HINT}><TextInput autoFocus value={f.name} placeholder="e.g. Centrifugal pump" onChange={set("name")} /></Field>
       <Field label="Inside"><ClassPicker classes={classes} value={f.parent_id} emptyLabel="Nothing (top level)"
                                          onChange={(v) => setF({ ...f, parent_id: v })} /></Field>
-      <Field label="Code (optional: your own, e.g. to map to a standard you hold)"><TextInput value={f.code} onChange={set("code")} /></Field>
-      <Field label="Level (optional: e.g. class, type, subunit)"><TextInput value={f.level} onChange={set("level")} /></Field>
-      <Field label="Description (optional)"><TextInput value={f.description} onChange={set("description")} /></Field>
+      <Field label="Code" optional help="Your own, such as one that maps to a standard you hold."><TextInput value={f.code} onChange={set("code")} /></Field>
+      <Field label="Level" optional help="Such as class, type or subunit."><TextInput value={f.level} onChange={set("level")} /></Field>
+      <Field label="Description" optional><TextInput value={f.description} onChange={set("description")} /></Field>
     </FormModal>
   );
 }
@@ -412,7 +412,7 @@ function EditClassModal({ c, onClose, onDone }) {
   const [f, setF] = useState({ name: c.name, code: c.code, level: c.level, description: c.description });
   const set = (k) => (e) => setF({ ...f, [k]: e.target.value });
   return (
-    <FormModal title={`Edit ${c.name}`} submitLabel="Save" canSubmit={!!f.name.trim() && !tooLong(f.name)} onClose={onClose}
+    <FormModal title={`Edit ${c.name}`} submitLabel="Save" canSubmit={!nameMissing(f.name)} missing={nameMissing(f.name, "the item class", "save it")} onClose={onClose}
                onSubmit={async () => onDone(await updateItemClass(c.id, f))}>
       <Field label="Name" text={f.name} hint={DESCRIPTION_HINT}><TextInput value={f.name} onChange={set("name")} /></Field>
       <Field label="Code"><TextInput value={f.code} onChange={set("code")} /></Field>
@@ -485,7 +485,8 @@ function StarterModal({ onClose, onDone }) {
   useEffect(() => { loadStarterItemClasses(true).then(setPreview).catch(() => {}); }, []);
   const adds = preview && preview.counts.create + preview.counts.update > 0;
   return (
-    <FormModal title="Reliafy starter taxonomy" submitLabel="Load it" canSubmit={!!adds} onClose={onClose}
+    <FormModal title="Reliafy starter taxonomy" submitLabel="Load it" canSubmit={!!adds}
+               missing={adds ? null : preview ? "Everything in it is here already." : "Checking what it would add…"} onClose={onClose}
                onSubmit={async () => { await loadStarterItemClasses(false); onDone(); }}>
       <p className="text-muted">
         Reliafy's own short list of common equipment (pumps, motors, compressors, fans, valves, vessels, heat exchangers,
@@ -510,7 +511,7 @@ function ImportClassesModal({ onClose, onDone }) {
   const body = (dryRun) => ({ format, text, dryRun, source: file ? `Imported from ${file.name}` : "imported" });
   return (
     <FormModal title="Import item classes" submitLabel={preview?.ok ? "Import" : "Check it"} canSubmit={text !== null}
-               onClose={onClose}
+               missing={text === null ? "Choose the file with your classes." : null} onClose={onClose}
                onSubmit={async () => (preview?.ok ? (await importItemClasses(body(false)), onDone())
                  : setPreview(await importItemClasses(body(true))))}>
       <p className="text-muted">
@@ -585,7 +586,7 @@ function MakerModal({ maker, onClose, onDone }) {
   };
   return (
     <FormModal title={maker ? `Edit ${maker.name}` : "Add a manufacturer"} submitLabel="Save" canSubmit={!!name.trim()}
-               onClose={onClose} onSubmit={submit}>
+               missing={name.trim() ? null : "Give the manufacturer a name to save it."} onClose={onClose} onSubmit={submit}>
       <Field label="Name"><TextInput autoFocus value={name} placeholder="e.g. KSB" onChange={(e) => setName(e.target.value)} /></Field>
       <Field label="Also known as (one per line; case and punctuation don't matter)">
         <TextArea rows={4} value={aliases} placeholder={"KSB SE & Co. KGaA\nKSB Pumps"} onChange={(e) => setAliases(e.target.value)} />
@@ -597,7 +598,7 @@ function MakerModal({ maker, onClose, onDone }) {
 function MergeMakerModal({ maker, makers, onClose, onDone }) {
   const [into, setInto] = useState(null);
   return (
-    <FormModal title={`Merge ${maker.name}`} submitLabel="Merge" canSubmit={!!into} onClose={onClose}
+    <FormModal title={`Merge ${maker.name}`} submitLabel="Merge" canSubmit={!!into} missing={into ? null : "Choose the manufacturer to merge it into."} onClose={onClose}
                onSubmit={async () => onDone(await mergeManufacturers(maker.id, into))}>
       <p className="text-muted">For two entries that are the same maker: its items and parts move to the other, and its name and
         aliases become the other's aliases.</p>
@@ -609,9 +610,11 @@ function MergeMakerModal({ maker, makers, onClose, onDone }) {
 function LinkByNameModal({ onClose, onDone }) {
   const [preview, setPreview] = useState(null);
   useEffect(() => { linkManufacturersByName(true).then(setPreview).catch(() => {}); }, []);
+  const missing = !preview ? "Checking what matches…" : preview.links.length ? null
+    : preview.unmatched.length ? "Add these makers to the register first." : "Everything with a manufacturer is linked already.";
   return (
     <FormModal title="Link items and parts by their manufacturer" submitLabel={`Link ${preview?.links.length || 0}`}
-               canSubmit={!!preview?.links.length} onClose={onClose}
+               canSubmit={!!preview?.links.length} missing={missing} onClose={onClose}
                onSubmit={async () => { await linkManufacturersByName(false); onDone(); }}>
       <p className="text-muted">Items and parts with a manufacturer typed in and no link yet, matched to the register by name or alias.</p>
       {preview === null ? <Loading inline as="p" label="Checking…" /> : (

@@ -13,6 +13,9 @@
 //   - on a new private delete dialog: a component named Delete…Modal/Dialog or
 //     Remove…Modal/Dialog, or a <Modal>/<FormModal> whose title starts "Delete"
 //     or "Remove" (DELETE_FORMS lists the few that are real forms, with why);
+//   - on a FormModal that can be greyed (`canSubmit`) and never says why (no
+//     `missing`): the person is left guessing which box is wrong (SAYS_ITSELF
+//     lists the ones whose own line says it, with where);
 //   - on a component that hand-rolls a form in a <Modal>, past
 //     modalGuard.baseline.json (which may only shrink).
 //
@@ -139,6 +142,36 @@ export function deleteDialogs(text, file = "") {
     .filter((key) => !DELETE_FORMS[key]);
 }
 
+// Forms with a line of their own that says why: a second one in the footer would be read out twice.
+export const SAYS_ITSELF = {
+  "components/RcmMoveModal.jsx": "the line over the footer: pick a place, why a place is refused, or what the move takes with it",
+  "components/PointMoveModal.jsx": "the line over the footer, the same as the RCM move's: pick the position, or where it goes",
+};
+
+// The FormModals that pass `canSubmit` and no `missing`: each one's opening tag, read past the
+// braces and strings in its props, as the line it starts on.
+export function greyedWithNoReason(text) {
+  const out = [];
+  for (const m of text.matchAll(/<FormModal\b/g)) {
+    let depth = 0;
+    let quote = null;
+    let i = m.index;
+    for (; i < text.length; i += 1) {
+      const c = text[i];
+      if (quote) {
+        if (c === "\\") i += 1;
+        else if (c === quote) quote = null;
+      } else if (c === '"' || c === "`" || (c === "'" && depth > 0)) quote = c;
+      else if (c === "{") depth += 1;
+      else if (c === "}") depth -= 1;
+      else if (c === ">" && depth === 0) break;
+    }
+    const tag = text.slice(m.index, i);
+    if (/\bcanSubmit=/.test(tag) && !/\bmissing=/.test(tag)) out.push(text.slice(0, m.index).split("\n").length);
+  }
+  return out;
+}
+
 const flatBaseline = () => Object.assign({}, ...Object.values(BASELINE.handRolled));
 
 test("every area in the baseline has its reason, and every file one area", () => {
@@ -206,6 +239,25 @@ test("no new hand-rolled form in a dialog: use FormModal", () => {
     return;
   }
   assert.deepEqual(over, [], "move the dialog onto FormModal (components/ui/FormModal.jsx)");
+});
+
+test("a form whose submit can be greyed says why", () => {
+  const found = [];
+  const own = [];
+  for (const f of files(SRC, ".jsx")) {
+    const lines = greyedWithNoReason(readFileSync(f, "utf8"));
+    if (SAYS_ITSELF[rel(f)]) own.push([rel(f), lines.length]);
+    else found.push(...lines.map((line) => `${rel(f)}:${line}`));
+  }
+  assert.deepEqual(found, [], "pass `missing`, naming the box: \"Give the product a name to create it.\" (docs/design-system/components/FormModal.md)");
+  assert.deepEqual(own.filter(([, n]) => n !== 1), [], "one form each: take a file out of SAYS_ITSELF once its form passes `missing`");
+  assert.deepEqual(greyedWithNoReason(`
+<FormModal title={a > b ? "It's > that" : \`x > \${y}\`} canSubmit={!!name}
+           onSubmit={async () => save({ name })}>
+  <Field label="missing=" />
+</FormModal>
+<FormModal title="Said" canSubmit={!why} missing={why}><i /></FormModal>
+<FormModal title="Never greyed" onSubmit={() => save()}><i /></FormModal>`), [2]);
 });
 
 test("the guard catches the hand-rolled copies and lets the shared ones through", () => {

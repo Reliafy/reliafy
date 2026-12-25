@@ -341,18 +341,21 @@ function NextVisits({ pkg, today, onRaise, onMoved, canRaiseAny = true, viewOnly
   );
 }
 
+// Whether its next date says anything (DueChip): a date, the event it waits for, or why there's none.
+const saysWhen = (t) => !!(t.next_due || t.on_event || (t.limits || []).some((l) => l.note));
+
 function Tasks({ pkg, workOrders = true }) {
   const tasks = pkg.tasks || [];
   return (
     <Panel.Section title="Tasks" count={tasks.length} headingLevel={2} page>
       {tasks.length === 0 ? <EmptyState inline>No tasks in it yet. Add them from the Explorer&apos;s {tabPlace("maintenance")} tab.</EmptyState> : (
-        <div className="maint-scroll"><table className="table">
+        <div className="lib list-rows maint-scroll"><table className="table">
           <thead><tr><th>Task</th><th>On</th><th>On which visits</th><th>Interval</th><th>{planWords(workOrders).next}</th><th>Last done</th></tr></thead>
           <tbody>
             {tasks.map((t) => (
               <tr key={t.task_id}>
                 <td>
-                  {t.name}
+                  <span className="lib-name">{t.name}</span>
                   {t.owed && <> <Chip tone="warning">Owed</Chip></>}
                   {t.retired && <> <Chip>Retired</Chip></>}
                   {t.left_off && <div className="text-muted sm pkg-left-off">{leftOffText(t)}</div>}
@@ -360,9 +363,9 @@ function Tasks({ pkg, workOrders = true }) {
                 </td>
                 <td className="maint-words"><SubjectCell subject={t.subject} /></td>
                 <td className="maint-nowrap">{visitRuleText(t)}</td>
-                <td className="text-muted sm maint-nowrap">{everyText(t)}</td>
-                <td className="maint-nowrap"><DueChip task={t} /></td>
-                <td className="text-muted sm maint-nowrap">{fmtDate(t.last_done)}</td>
+                <td className="text-muted sm maint-nowrap" data-label="Due">{everyText(t)}</td>
+                <td className={"maint-nowrap" + (saysWhen(t) ? "" : " is-none")} data-label={t.next_due ? planWords(workOrders).next : undefined}><DueChip task={t} /></td>
+                <td className={"text-muted sm maint-nowrap" + (t.last_done ? "" : " is-none")} data-label="Last done">{fmtDate(t.last_done)}</td>
               </tr>
             ))}
           </tbody>
@@ -486,8 +489,8 @@ function EditPane({ pkg, phone, onClose, onSaved }) {
           <QuantityInput label="Each visit's call-out and setup, besides its tasks" min="0" value={form.visitCost} suffix={workspaceCurrency()} chars={8}
                          onChange={(v) => setForm((f) => ({ ...f, visitCost: v }))} />
         </Field>
-        <Field label="Trade (optional)" text={form.trade}><TextInput value={form.trade} maxLength={200} onChange={set("trade")} placeholder="e.g. Welder" /></Field>
-        <Field label="Notes (optional)" text={form.notes} max={2000}>
+        <Field label="Trade" optional text={form.trade}><TextInput value={form.trade} maxLength={200} onChange={set("trade")} placeholder="e.g. Welder" /></Field>
+        <Field label="Notes" optional text={form.notes} max={2000}>
           <TextArea rows={3} value={form.notes} maxLength={2000} onChange={set("notes")} />
         </Field>
         {pkg.tasks?.length > 0 && (

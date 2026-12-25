@@ -11,7 +11,7 @@ import { useConfirm } from "../components/ConfirmProvider.jsx";
 import { ACCENT } from "../plotTheme.js";
 import { formatDate } from "../dates.js";
 import CovariateCalculator from "../components/CovariateCalculator.jsx";
-import { TRIGGER_WORDS, isCovariate, modeRows, modelShape, modelWords, unitShort } from "../covariate.js";
+import { TRIGGER_WORDS, isCovariate, modeRows, modelShape, modelWords, tryStart, unitShort } from "../covariate.js";
 import {
   BASIS_LABEL as BASIS, KIND_LABEL as KIND, LIBRARY_PATH, curve, distributionWords, evidenceWords, isLife, lifeCurve, lifeWords,
   asGivenWords, componentIdOf, componentPath, rangeText, recordIdOf, recordPath, sig, sourcePath, unitsMeaning, whyNot,
@@ -25,6 +25,7 @@ import Callout from "../components/ui/Callout.jsx";
 import EmptyState from "../components/ui/EmptyState.jsx";
 import Card, { CardHeader } from "../components/ui/Card.jsx";
 import Section from "../components/ui/Section.jsx";
+import ScrollCue from "../components/ui/ScrollCue.jsx";
 
 // The built-in handbooks under Libraries (moved from Models › Library, 13 Nov 2026), three levels (and an NRC/INL source's components:
 // an equipment type in one pooling group, its failure modes together, each with its own page) (Derryn, 9 Nov 2026): the libraries
@@ -157,8 +158,8 @@ export function LibrarySource({ sourceId: given = null }) {
         {offWhy.length > 0 && !covariateRows && <p className="lib-why text-muted sm">{offWhy.length === 1 && offWhy[0].all ? "Every record here: " : "Some records here: "}{offWhy.map((w) => w.text).join(" ")}</p>}
         {rows !== null && covariateRows ? (
           <CovariateTable rows={covariateRows} total={rows.length} shown={shown.length} />
-        ) : rows === null ? <Loading inline as="p" label="Loading the records…" /> : (
-          <div className="maint-scroll lib-scroll">
+        ) : rows === null ? <Loading inline as="p" label="Loading the records…" /> : (<>
+          <ScrollCue className="maint-scroll lib-scroll">
             <table className="table">
               <thead><tr><th>Record</th><th>Equipment</th><th>Failure mode</th><th>Kind</th><th className="num">Mean</th><th className="num">5–95%</th><th>Units</th><th /></tr></thead>
               <tbody>
@@ -172,9 +173,9 @@ export function LibrarySource({ sourceId: given = null }) {
                 ))}
               </tbody>
             </table>
-            <p className="text-muted sm wrap-anywhere m-0">{shown.length} of {rows.length} records.</p>
-          </div>
-        )}
+          </ScrollCue>
+          <p className="text-muted sm wrap-anywhere m-0">{shown.length} of {rows.length} records.</p>
+        </>)}
       </Card>
       )}
     </div>
@@ -194,7 +195,7 @@ function ComponentTable({ comps, q, setQ }) {
       <div className="lib-filters cluster items-stretch">
         <ListSearch value={q} onChange={setQ} placeholder="Component or failure mode" label="Search the components" />
       </div>
-      <div className="maint-scroll lib-scroll">
+      <ScrollCue className="maint-scroll lib-scroll">
         <table className="table">
           <thead><tr><th>Component</th><th>Failure modes</th><th>Set off by</th></tr></thead>
           <tbody>
@@ -207,8 +208,8 @@ function ComponentTable({ comps, q, setQ }) {
             ))}
           </tbody>
         </table>
-        <p className="text-muted sm wrap-anywhere m-0">{shown.length} of {comps.length} components.</p>
-      </div>
+      </ScrollCue>
+      <p className="text-muted sm wrap-anywhere m-0">{shown.length} of {comps.length} components.</p>
     </Card>
   );
 }
@@ -224,12 +225,12 @@ export function LibraryComponent() {
   const [d, setD] = useState(null);
   const [error, setError] = useState(null);
   const [missing, setMissing] = useState(false);
-  const [values, setValues] = useState({ demands: "12", running_hours: "24" });
+  const [values, setValues] = useState({});
   const [using, setUsing] = useState(false);
   useEffect(() => {
     setD(null);
     setMissing(false);
-    getLibraryComponent(id).then(setD, (e) => (e.status === 404 ? setMissing(true) : setError(e.message)));
+    getLibraryComponent(id).then((c) => { setValues(tryStart(c.inputs)); setD(c); }, (e) => (e.status === 404 ? setMissing(true) : setError(e.message)));
   }, [id]);
   if (missing) {
     return (
@@ -262,7 +263,7 @@ export function LibraryComponent() {
           </Card>
           <Card as="section">
             <CardHeader title="Its failure modes" />
-            <div className="maint-scroll lib-scroll">
+            <ScrollCue className="maint-scroll lib-scroll">
               <table className="table">
                 <thead><tr><th>Failure mode</th><th>Set off by</th><th className="num">Mean</th><th>Units</th><th className="num">5–95%</th></tr></thead>
                 <tbody>
@@ -275,7 +276,7 @@ export function LibraryComponent() {
                   ))}
                 </tbody>
               </table>
-            </div>
+            </ScrollCue>
             {alts.length > 0 && (
               <Section className="ruled" title="Listed, not added">
                 <ul>{alts.map((m) => <li key={m.record_id}><Link to={recordPath(m.record_id)}>{m.mode}</Link> ({m.code}): {m.not_added}.</li>)}</ul>
@@ -308,20 +309,22 @@ function CovariateSourceIntro({ source }) {
 // part, its base rate with the unit, and how many condition factors scale it.
 function CovariateTable({ rows, total, shown }) {
   return (
-    <div className="maint-scroll lib-scroll">
-      <table className="table">
-        <thead><tr><th>Component</th><th>Part or failure mode</th><th>Base rate</th><th className="num">Factors</th><th>Equation</th></tr></thead>
-        <tbody>
-          {rows.map((r) => (
-            <tr key={r.id}>
-              <td><Link to={recordPath(r.recordId)}>{r.component}</Link></td>
-              <td>{r.mode}</td><td>{r.base}</td><td className="num">{r.factors}</td><td>Eq. {r.equation}</td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
+    <>
+      <ScrollCue className="maint-scroll lib-scroll">
+        <table className="table">
+          <thead><tr><th>Component</th><th>Part or failure mode</th><th>Base rate</th><th className="num">Factors</th><th>Equation</th></tr></thead>
+          <tbody>
+            {rows.map((r) => (
+              <tr key={r.id}>
+                <td><Link to={recordPath(r.recordId)}>{r.component}</Link></td>
+                <td>{r.mode}</td><td>{r.base}</td><td className="num">{r.factors}</td><td>Eq. {r.equation}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </ScrollCue>
       <p className="text-muted sm wrap-anywhere m-0">{rows.length} parts and failure modes in {shown} of {total} components.</p>
-    </div>
+    </>
   );
 }
 
@@ -338,6 +341,9 @@ function RecordTry({ rec, inputs }) {
   );
 }
 
+// One row of a record's facts: what it is, then its value beside it (under it on a phone).
+const Fact = ({ label, className, children }) => <div><dt>{label}</dt><dd className={className}>{children}</dd></div>;
+
 // A covariate record's own sections (NSWC-11): the model in words first, then the formula with
 // each factor (what it's for, its figure or table and page), the inputs with their units, defaults
 // and limits, Try it, the failure modes it covers, and the citation with the Navy's statement.
@@ -351,10 +357,10 @@ function CovariateRecord({ rec, d, source }) {
       <Card as="section">
         <CardHeader title="The model in words" />
         <p>{modelWords(rec)}</p>
-        <dl className="ml-dl">
-          <dt>Rate</dt><dd>{(rec.units?.as_given || "").replace(/^./, (c) => c.toUpperCase())} ({unitShort(m.rate_unit)}){cov.per_cycle ? ". In a prediction it needs how many cycles it makes an hour." : "."}</dd>
-          <dt>Shape</dt><dd>{modelShape(cov)}</dd>
-          {rec.notes && <><dt>Notes</dt><dd className="lib-notes">{rec.notes}</dd></>}
+        <dl className="lib-dl">
+          <Fact label="Rate">{(rec.units?.as_given || "").replace(/^./, (c) => c.toUpperCase())} ({unitShort(m.rate_unit)}){cov.per_cycle ? ". In a prediction it needs how many cycles it makes an hour." : "."}</Fact>
+          <Fact label="Shape">{modelShape(cov)}</Fact>
+          {rec.notes && <Fact label="Notes" className="lib-notes">{rec.notes}</Fact>}
         </dl>
       </Card>
       <Card as="section">
@@ -365,7 +371,7 @@ function CovariateRecord({ rec, d, source }) {
             {mode.uses ? (
               <p>Its own model: <Link to={recordPath(mode.uses)}>{(cov.modes || []).find((x) => x.key === mode.key)?.uses_name || mode.uses}</Link>{mode.note ? `. ${mode.note}` : "."}</p>
             ) : (
-              <div className="maint-scroll">
+              <ScrollCue className="maint-scroll">
                 <table className="table">
                   <thead><tr><th>Symbol</th><th>Factor</th><th>From</th><th className="num">Page</th></tr></thead>
                   <tbody>
@@ -376,7 +382,7 @@ function CovariateRecord({ rec, d, source }) {
                     ))}
                   </tbody>
                 </table>
-              </div>
+              </ScrollCue>
             )}
             {mode.note && !mode.uses && <p className="text-muted sm wrap-anywhere m-0">{mode.note}</p>}
           </Section>
@@ -481,37 +487,37 @@ export function LibraryRecord() {
           <Card as="section">
             <CardHeader title="What it is" />
             <p>{rec.name}{rec.failure_mode?.name ? `: ${rec.failure_mode.name}` : ""}{rec.failure_mode?.meaning ? `. ${rec.failure_mode.meaning}` : "."}</p>
-            <dl className="ml-dl">
-              <dt>Distribution</dt><dd>{life ? lifeWords(rec.distribution, rec.units?.as_given) : distributionWords(rec.distribution)}</dd>
+            <dl className="lib-dl">
+              <Fact label="Distribution">{life ? lifeWords(rec.distribution, rec.units?.as_given) : distributionWords(rec.distribution)}</Fact>
               {life ? (
                 <>
-                  <dt>Mean life</dt><dd>{summary.mean == null ? "Not finite for these parameters" : `${sig(summary.mean)} ${rec.units?.as_given}`}</dd>
-                  {summary.b10 != null && <><dt>B10 life</dt><dd>{sig(summary.b10)} {rec.units?.as_given}</dd></>}
-                  {summary.median != null && <><dt>Median</dt><dd>{sig(summary.median)} {rec.units?.as_given}</dd></>}
-                  <dt>5–95% lives</dt><dd>{rangeText(summary)} {rec.units?.as_given}</dd>
+                  <Fact label="Mean life">{summary.mean == null ? "Not finite for these parameters" : `${sig(summary.mean)} ${rec.units?.as_given}`}</Fact>
+                  {summary.b10 != null && <Fact label="B10 life">{sig(summary.b10)} {rec.units?.as_given}</Fact>}
+                  {summary.median != null && <Fact label="Median">{sig(summary.median)} {rec.units?.as_given}</Fact>}
+                  <Fact label="5–95% lives">{rangeText(summary)} {rec.units?.as_given}</Fact>
                 </>
               ) : (
                 <>
-                  <dt>Mean</dt><dd>{sig(summary.mean)} {valueUnits}{given ? ` (${given}, as the source gives it)` : ""}</dd>
-                  {summary.median != null && <><dt>Median</dt><dd>{sig(summary.median)}</dd></>}
-                  <dt>5–95%</dt><dd>{rangeText(summary)}{summary.error_factor ? ` (error factor ${sig(summary.error_factor)})` : ""}</dd>
+                  <Fact label="Mean">{sig(summary.mean)} {valueUnits}{given ? ` (${given}, as the source gives it)` : ""}</Fact>
+                  {summary.median != null && <Fact label="Median">{sig(summary.median)}</Fact>}
+                  <Fact label="5–95%">{rangeText(summary)}{summary.error_factor ? ` (error factor ${sig(summary.error_factor)})` : ""}</Fact>
                 </>
               )}
-              <dt>Units</dt><dd>{valueUnits}: {unitsMeaning(rec.kind, valueUnits)}</dd>
+              <Fact label="Units">{valueUnits}: {unitsMeaning(rec.kind, valueUnits)}</Fact>
               {rec.kind === "rate" && ["gamma", "lognormal"].includes(rec.distribution?.family) && (
-                <><dt>As a model</dt><dd>
+                <Fact label="As a model">
                   Use as a model… saves an exponential at the mean rate and keeps this {rec.distribution.family} on the
                   rate (times to failure are exponential at a plant’s rate; the {rec.distribution.family} is how that rate
                   varies from plant to plant). The model’s page shows the 5–95% range across plants beside each value.
                   {/per foot/i.test(valueUnits) ? " Give the pipe’s length: the model is for that length." : ""}
                   {" "}Its covariates (below) say what else it needs.
-                </dd></>
+                </Fact>
               )}
-              {life && evidenceWords(rec.evidence) && <><dt>Evidence</dt><dd>{evidenceWords(rec.evidence)}</dd></>}
-              {!life && rec.evidence?.failures != null && <><dt>Evidence</dt><dd>{[rec.evidence.failures != null && `${rec.evidence.failures} failures`,
+              {life && evidenceWords(rec.evidence) && <Fact label="Evidence">{evidenceWords(rec.evidence)}</Fact>}
+              {!life && rec.evidence?.failures != null && <Fact label="Evidence">{[rec.evidence.failures != null && `${rec.evidence.failures} failures`,
                 rec.evidence.demands && `${formatCount(rec.evidence.demands)} demands`,
-                rec.evidence.components && `${rec.evidence.components} components`, rec.evidence.period, rec.evidence.method].filter(Boolean).join(" · ")}</dd></>}
-              {rec.notes && <><dt>Notes</dt><dd className="lib-notes">{rec.notes}</dd></>}
+                rec.evidence.components && `${rec.evidence.components} components`, rec.evidence.period, rec.evidence.method].filter(Boolean).join(" · ")}</Fact>}
+              {rec.notes && <Fact label="Notes" className="lib-notes">{rec.notes}</Fact>}
             </dl>
           </Card>
           {pts && (

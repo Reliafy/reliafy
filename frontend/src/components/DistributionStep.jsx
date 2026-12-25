@@ -341,7 +341,7 @@ export default function DistributionStep({ options, value, onChange, fitOpts, on
                   )}
                 </div>
               )}
-              <Field as="fieldset" className="fitopts-adjust" label="Model adjustments (optional)">
+              <Field as="fieldset" className="fitopts-adjust" label="Model adjustments" optional>
                 {(selected.offsetable || isMixture) && (
                   <Checkbox
                     className="fitopts-row"
@@ -372,7 +372,7 @@ export default function DistributionStep({ options, value, onChange, fitOpts, on
 
               {!isMixture && (selected.params || []).length > 0 && (
                 <Field as="fieldset" className="fitopts-fixed"
-                       label="Fix parameters (optional)"
+                       label="Fix parameters" optional
                        help="A fixed parameter is held at the given value while the rest are estimated — e.g. fix β = 2 for a known wear-out slope.">
                   <div className="fitopts-fixed-row cluster items-stretch">
                     {selected.params.map((p) => (
@@ -443,7 +443,7 @@ function CorrelatedLivesFields({ selected, value, mapping, columns, usedColumns,
             <Select value={life.x || ""} onChange={(v) => setLife(k, "x", v)} placeholder="Choose a column"
                     options={free(life.x)} ariaLabel={`Life ${k + 2} column`} />
           </Field>
-          <Field label="Status column (optional)">
+          <Field label="Status column" optional>
             <Select value={life.c || ""} onChange={(v) => setLife(k, "c", v)} placeholder="Every row failed"
                     options={[{ value: "", label: "Every row failed" }, ...free(life.c)]} ariaLabel={`Life ${k + 2} status column`} />
           </Field>

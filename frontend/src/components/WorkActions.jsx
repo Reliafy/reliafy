@@ -128,7 +128,7 @@ export default function WorkActions({ wo, actions, onActions, startWhere = "", c
               </Field>
             )}
             {a.kind && a.kind !== "other" && a.kind !== "checked" && atPosition && (a.kind !== "replace" || a.failed) && (
-              <Field label={a.kind === "replace" ? "Which way did it fail?" : "Failure mode (optional)"}>
+              <Field label={a.kind === "replace" ? "Which way did it fail?" : "Failure mode"} optional={a.kind !== "replace"}>
                 <FailureModePicker modes={withNamed(target.failure_modes, a.mode, names)} classModes={target.class_failure_modes} value={a.mode}
                                    onChange={(mode) => update(i, { mode })}
                                    noneLabel={a.kind === "replace" ? "Not known" : "None"} />
@@ -155,18 +155,19 @@ export default function WorkActions({ wo, actions, onActions, startWhere = "", c
             )}
             {a.kind === "replace" && (
               <>
-                <Field label={a.kept ? "New item (only if it was another one)" : a.part_id || target.fitted ? "New item (optional: named after the part or what it replaces)" : "New item"}
-                       help={a.kept ? `Left empty: ${a.kept.name}, as recorded.` : undefined}>
+                <Field label="New item" optional={!!(a.kept || a.part_id || target.fitted)}
+                       help={a.kept ? `Only if it was another one. Left empty, it's ${a.kept.name}, as recorded.`
+                         : a.part_id || target.fitted ? "Left empty, it's named after the part or what it replaces." : null}>
                   <TextInput value={a.new_name || ""}
                          placeholder={listed.find((x) => x.id === a.part_id)?.name || target.fitted?.item?.name || "e.g. Rheem 315 L"}
                          onChange={(e) => update(i, { new_name: e.target.value })} />
                 </Field>
-                <Field label="New item's serial (optional)">
+                <Field label="New item's serial" optional>
                   <TextInput value={a.new_serial || ""} onChange={(e) => update(i, { new_serial: e.target.value })} />
                 </Field>
               </>
             )}
-            <Field label="Notes (optional)">
+            <Field label="Notes" optional>
               <TextInput value={a.notes || ""} onChange={(e) => update(i, { notes: e.target.value })} />
             </Field>
           </div>

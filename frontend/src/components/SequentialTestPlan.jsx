@@ -226,7 +226,7 @@ export default function SequentialTestPlan({ saved = null }) {
           <PercentField label="Producer's risk" value={producerRisk} onChange={setProducerRisk} check={pcts.checks.producerRisk} />
         </div>
         <div className="strategy-costs">
-          <Field label="Failures so far (optional)" value={failuresSeen} onChange={setFailuresSeen} min="0" step="1" />
+          <Field label="Failures so far" optional value={failuresSeen} onChange={setFailuresSeen} min="0" step="1" />
           <Field
             label={mtbf ? "Total test time so far" : "Units tested so far"}
             value={seen}

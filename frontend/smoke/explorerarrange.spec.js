@@ -37,7 +37,7 @@ async function expectSwitchWorks(page, p, label) {
   if (!(await arrange(page).count())) return; // not on the Explorer (Back past it)
   if ((await arrange(page).getAttribute("aria-disabled")) === "true") {
     await expect(arrange(page).locator("[data-value=positions]"), label).toHaveAttribute("aria-checked", "true");
-    await expect(lockReason(page), label).toHaveText(/positions tree$/);
+    await expect(lockReason(page), label).toHaveText(/by position on this tab$/);
     return;
   }
   const on = await arrange(page).locator("[aria-checked=true]").getAttribute("data-value");
@@ -53,7 +53,9 @@ test("on the Maintenance tab the switch is locked on Positions and says why; bac
   await switchTo(page, "locations", p);
   await pickTab(page, "Maintenance");
   await expect(arrange(page)).toHaveAttribute("aria-disabled", "true");
-  await expect(lockReason(page)).toHaveText(/^Tasks hang under their positions/);
+  await expect(lockReason(page)).toHaveText(/^Tasks are by position/);
+  // All of it can be read: the line cuts off what doesn't fit.
+  expect(await lockReason(page).evaluate((el) => el.scrollWidth - el.clientWidth)).toBe(0);
   await expect(arrange(page).locator("[data-value=positions]")).toHaveAttribute("aria-checked", "true");
   // A click on Locations is refused, and the address keeps saying Positions.
   // (`force`: a button marked aria-disabled is one Playwright would otherwise wait on.)

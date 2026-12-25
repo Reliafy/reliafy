@@ -39,7 +39,7 @@ many.
 1. In **Models › Non-repairable**, choose **New model** and pick the dataset. Its
    reading's time column (and status column) is **Life 1**.
 2. Under **Model**, choose **Correlated lives (copula)** from **More models**.
-3. Choose the **Life 2** column and its **Status column (optional)**. **Add a
+3. Choose the **Life 2** column and its **Status column** (optional). **Add a
    life** adds more, up to six.
 4. Pick each life's **Distribution** (Weibull to begin with; **Best (lowest
    AIC)** tries every one on that life alone) and the **Copula**. **Best (lowest AIC)** fits every copula that can take this many

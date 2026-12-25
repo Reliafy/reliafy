@@ -183,7 +183,7 @@ function OpenDrafts({ drafts, canEdit, onAdd }) {
         {drafts.map((d) => (
           <li key={d.id} className="cluster justify-between">
             <span>
-              <Link className="link" to={planDraftPath(d.id)}>Draft {d.number}: {d.title}</Link>{" "}
+              <Link className="link quiet" to={planDraftPath(d.id)}>Draft {d.number}: {d.title}</Link>{" "}
               <span className="text-muted sm">{plural(d.count, "change")}{d.by_name ? ` · by ${d.by_name}` : ""} · started {fmtDate(d.on)}</span>
             </span>
             {canEdit && d.status === "open" ? <button className="secondary sm" onClick={() => onAdd(d)}>Add to it</button>
@@ -203,10 +203,14 @@ function Why({ task }) {
   return (
     <>
       {task.modes.length ? `Prevents ${task.modes.map((m) => m.text).join(", ")}` : <span className="text-muted">No failure mode</span>}
-      {(from || task.support) && <div className="text-muted sm">{[from, task.support].filter(Boolean).join(" · ")}</div>}
+      {(from || task.support) && <>{" "}<div className="text-muted sm">{[from, task.support].filter(Boolean).join(" · ")}</div></>}
     </>
   );
 }
+
+// No failure mode, no reference and only your own practice behind it: nothing a phone's line of words needs to say.
+const noWhy = (t) => !t.modes.length && !t.reference && !t.support && (t.source || "manual") === "manual";
+const noFigure = (v) => (v == null ? "num is-none" : "num");
 
 const rowMenu = (t, adding, onEdit) => (adding ? [
   { id: "change", label: "Change it…", onSelect: () => onEdit({ is: "change", task: t }) },
@@ -230,7 +234,7 @@ function TasksTab({ page, adding, onEdit }) {
         <ListFilter label="Show" value={show} onChange={setShow} options={TASK_SHOWS} />
       </SectionToolbar>
       {rows.length === 0 ? <EmptyState inline>No task matches.</EmptyState> : (
-        <div className="maint-scroll plan-tasks"><table className="table">
+        <div className="lib list-rows maint-scroll plan-rows"><table className="table">
           <thead><tr>
             <th>Task</th><th>Why</th><th>How often</th><th>Package</th><th>Next due</th>
             <th className="num">Hours<span className="th-unit">a year</span></th><th className="num">Parts<span className="th-unit">a year</span></th>
@@ -241,13 +245,13 @@ function TasksTab({ page, adding, onEdit }) {
               <tr key={t.id}>
                 <td className="plan-name"><Link className="lib-name" to={tasksAt(t.subject)}>{t.name}</Link>
                   <div className="text-muted sm">{[t.subject.id === page.subject.id ? null : t.subject.name, t.trade && `trade: ${t.trade}`].filter(Boolean).join(" · ")}</div></td>
-                <td className="plan-why"><Why task={t} /></td>
+                <td className={"plan-why plan-from" + (noWhy(t) ? " is-none" : "")}><Why task={t} /></td>
                 <td className="maint-words">{t.every}</td>
-                <td>{t.package ? <Link className="link quiet" to={packagePath(t.package.id)}>{t.package.name}</Link> : <span className="text-muted">None</span>}</td>
-                <td className="maint-nowrap">{t.next_due ? <DueChip task={t} /> : <span className="text-muted" title={t.why_not || undefined}>{t.on_event ? "On event" : "No date"}</span>}</td>
-                <td className="num">{planHours(t.year?.hours)}</td>
-                <td className="num">{planMoney(t.year?.parts)}</td>
-                <td className="num">{planMoney(t.year?.cost)}</td>
+                <td className={t.package ? undefined : "is-none"}>{t.package ? <Link className="link quiet" to={packagePath(t.package.id)}>{t.package.name}</Link> : <span className="text-muted">None</span>}</td>
+                <td className="maint-nowrap" data-label={t.next_due ? "Next due" : undefined}>{t.next_due ? <DueChip task={t} /> : <span className="text-muted" title={t.why_not || undefined}>{t.on_event ? "On event" : "No date"}</span>}</td>
+                <td className={noFigure(t.year?.hours)} data-label="Hours a year">{planHours(t.year?.hours)}</td>
+                <td className={noFigure(t.year?.parts)} data-label="Parts a year">{planMoney(t.year?.parts)}</td>
+                <td className={noFigure(t.year?.cost)} data-label="Cost a year">{planMoney(t.year?.cost)}</td>
                 <RowActions name={t.name} to={tasksAt(t.subject)} actions={rowMenu(t, adding, onEdit)}
                             onDelete={adding ? () => onEdit({ is: "retire", task: t }) : null} deleteLabel="Take it off the plan…" />
               </tr>
@@ -265,10 +269,10 @@ function ItemTasks({ rows }) {
     <Panel.Section title="Tasks on the items fitted here" count={rows.length} headingLevel={2} page className="mt-4" defaultOpen={false}
                    summary="They move with the item, so they aren't in this plan's figures">
       <p className="text-muted mt-0">They belong to the item and move with it, so they aren&apos;t counted in this plan.</p>
-      <div className="maint-scroll"><table className="table">
+      <div className="lib list-rows maint-scroll"><table className="table">
         <thead><tr><th>Task</th><th>Item</th><th>How often</th></tr></thead>
         <tbody>{rows.map((t) => (
-          <tr key={t.id}><td>{t.name}</td><td><Link className="link quiet" to={subjectPath(t.item)}>{t.item.name}</Link></td><td className="maint-words">{t.every}</td></tr>
+          <tr key={t.id}><td><span className="lib-name">{t.name}</span></td><td><Link className="link quiet" to={subjectPath(t.item)}>{t.item.name}</Link></td><td className="maint-words">{t.every}</td></tr>
         ))}</tbody>
       </table></div>
     </Panel.Section>
@@ -282,7 +286,7 @@ function PackagesTab({ page, adding, onEdit, workOrders }) {
       {page.packages.length === 0 ? (
         <EmptyState title="No packages in this plan yet" level={2} body="A package groups tasks done together on one visit." />
       ) : (
-        <div className="maint-scroll"><table className="table">
+        <div className="lib list-rows maint-scroll plan-rows"><table className="table">
           <thead><tr>
             <th>Package</th><th>On</th><th>How often</th><th>Window</th><th className="num">Tasks</th><th>Next visit</th>
             <th className="num">Visits<span className="th-unit">a year</span></th><th className="num">Hours<span className="th-unit">a year</span></th>
@@ -296,11 +300,13 @@ function PackagesTab({ page, adding, onEdit, workOrders }) {
                   {(p.parent || p.trade) && <div className="text-muted sm">{[p.parent && `a layer on ${p.parent.name}`, p.trade && `trade: ${p.trade}`].filter(Boolean).join(" · ")}</div>}</td>
                 <td className="maint-words"><SubjectCell subject={p.subject} link={false} /></td>
                 <td className="maint-words">{p.every}</td>
-                <td className="maint-words">{p.window || <span className="text-muted">{p.parent ? "—" : "None set"}</span>}</td>
-                <td className="num">{p.tasks}</td>
-                <td className="maint-nowrap">{workOrders && p.open_work_order
+                <td className={"maint-words" + (p.window ? "" : " is-none")} data-label="Window">{p.window || <span className="text-muted">{p.parent ? "—" : "None set"}</span>}</td>
+                <td className="num" data-label="Tasks">{p.tasks}</td>
+                <td className={"maint-nowrap" + ((workOrders && p.open_work_order) || p.next_visit ? "" : " is-none")} data-label="Next visit">{workOrders && p.open_work_order
                   ? <Link className="link quiet" to={workOrderPath(p.open_work_order.id)}>#{p.open_work_order.number} open</Link> : fmtDate(p.next_visit) || "—"}</td>
-                <td className="num">{p.visits ?? "—"}</td><td className="num">{planHours(p.hours)}</td><td className="num">{planMoney(p.cost)}</td>
+                <td className={noFigure(p.visits)} data-label="Visits a year">{p.visits ?? "—"}</td>
+                <td className={noFigure(p.hours)} data-label="Hours a year">{planHours(p.hours)}</td>
+                <td className={noFigure(p.cost)} data-label="Cost a year">{planMoney(p.cost)}</td>
                 <RowActions name={p.name} to={packagePath(p.id)} actions={adding ? [{ id: "change", label: "Change it…", onSelect: () => onEdit({ is: "change-package", pkg: p }) }] : []}
                             onDelete={adding ? () => onEdit({ is: "retire-package", pkg: p }) : null} deleteLabel="Take it off the plan…" />
               </tr>
@@ -332,11 +338,11 @@ function GapsTab({ gaps, adding, onEdit }) {
     <div className="stack gap-4">
       <Panel.Section title="Failure modes with no task" count={gaps.modes.length} headingLevel={2} page>
         {gaps.modes.length === 0 ? <EmptyState inline>Every failure mode here has a task.</EmptyState> : (
-          <div className="maint-scroll"><table className="table">
+          <div className="lib list-rows maint-scroll plan-rows"><table className="table">
             <thead><tr><th>Failure mode</th><th>On</th><th>What was decided</th>{adding && <th><span className="sr-only">Actions</span></th>}</tr></thead>
             <tbody>{gaps.modes.map((m) => (
               <tr key={m.id}>
-                <td>{m.text}</td><td><SubjectCell subject={m.position} link={false} /></td>
+                <td><span className="lib-name">{m.text}</span></td><td><SubjectCell subject={m.position} link={false} /></td>
                 <td>{m.decided || <Chip tone="warning">Nothing yet</Chip>}</td>
                 {adding && <RowActions name={m.text} actions={[{ id: "add", label: "Add a task for it…", onSelect: () => onEdit({ is: "add", mode: m }) }]} />}
               </tr>
@@ -354,7 +360,7 @@ function GapTasks({ title, empty, rows, adding, onEdit }) {
   return (
     <Panel.Section title={title} count={rows.length} headingLevel={2} page>
       {rows.length === 0 ? <EmptyState inline>{empty}</EmptyState> : (
-        <div className="maint-scroll"><table className="table">
+        <div className="lib list-rows maint-scroll plan-rows"><table className="table">
           <thead><tr><th>Task</th><th>On</th><th>How often</th><th>Where it comes from</th><th><span className="sr-only">Actions</span></th></tr></thead>
           <tbody>{rows.map((t) => (
             <tr key={t.id}>

@@ -4,6 +4,8 @@
 // Pure functions (node --test covers them).
 import { formatNumber, formatTarget, roundSig } from "./format.js";
 import { formatCost } from "./money.js";
+import { PARAMS } from "./paramLabels.js";
+import { rateWords } from "./recurrentResults.js";
 import { savedPlanLink } from "./savedPlans.js";
 import { releaseAsk } from "./releaseResult.js";
 import { TYPED_FORMS } from "./overhaulReplace.js";
@@ -17,6 +19,21 @@ export function savedInputs(model) {
   return { model_id: model.modelId, model_name: model.name || "" };
 }
 
+// A typed parameter in words, by its meaning and with its unit ("failure rate λ 0.1142 per 1,000 hours",
+// "scale η 4,147 hours"), never SurPyval's name for it.
+const FORM_PARAMS = { alpha: ["Scale α", "time"], beta: ["Shape β"] }; // a repairable form's two
+function paramText(names, { name, value }, unit) {
+  const [words, kind] = names?.[name] || [];
+  const v = formatNumber(value, { sig: 4 });
+  if (!words) return [name, v].filter(Boolean).join(" ");
+  const label = words.charAt(0).toLowerCase() + words.slice(1);
+  if (kind === "rate" && unit) {
+    const rate = rateWords(value, unit);
+    return `${label} ${rate.value} ${rate.per}`;
+  }
+  return `${label} ${v}${kind === "time" && unit ? ` ${unit}` : ""}`;
+}
+
 // The model in words: its saved name, else the distribution and parameters.
 export function modelText(inputs) {
   if (!inputs) return "—";
@@ -26,7 +43,7 @@ export function modelText(inputs) {
   const form = TYPED_FORMS.find((f) => f.value === id)?.label.replace(/ \(.*$/, "");
   const params = (inputs.params || [])
     .map((p, k) => (p && typeof p === "object" ? p : { name: form ? ["alpha", "beta"][k] : null, value: p }))
-    .map((p) => [p.name, formatNumber(p.value, { sig: 4 })].filter(Boolean).join(" "))
+    .map((p) => paramText(form ? FORM_PARAMS : PARAMS[id], p, String(inputs.unit || "").toLowerCase()))
     .join(", ");
   return params ? `${form || `${id[0].toUpperCase()}${id.slice(1)}`} (${params})` : id;
 }
@@ -93,7 +110,7 @@ export function inputRows(kind, inputs, currency = "$") {
     add("Cost per test", blank(i.test_cost) ? null : formatCost(i.test_cost, currency));
     add("Each test", i.renewed_at_test === false ? "leaves a working device as it was" : "renews the device");
   } else if (kind === "overhaul_replace") {
-    add("Model", i.model_name || modelText({ distribution_id: i.form, params: i.params }));
+    add("Model", i.model_name || modelText({ distribution_id: i.form, params: i.params, unit: i.unit }));
     add("Time unit", i.unit);
     add("Repair cost, per failure", blank(i.cost_repair) ? null : formatCost(i.cost_repair, currency));
     add("Overhaul cost", blank(i.cost_overhaul) ? null : formatCost(i.cost_overhaul, currency));

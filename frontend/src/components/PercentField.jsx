@@ -33,7 +33,7 @@ export default function PercentField({
   const error = showMsg && c.state === "error" ? c.message : null;
   const confirm = showMsg && c.state === "confirm";
   return (
-    <Field label={label} id={id} className={("pct-field " + className).trim()} size={size}
+    <Field label={label} optional={optional} id={id} className={("pct-field " + className).trim()} size={size}
            error={error} help={showMsg ? null : hint}>
       <QuantityInput
         type="text"

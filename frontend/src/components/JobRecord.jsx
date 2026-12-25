@@ -5,6 +5,7 @@ import { formatDateTime } from "../dates.js";
 import { fmtDate } from "./MaintenanceParts.jsx";
 import Panel from "./Panel.jsx";
 import Loading from "./ui/Loading.jsx";
+import ScrollCue from "./ui/ScrollCue.jsx";
 import Callout from "./ui/Callout.jsx";
 
 // A job's record: who did what on it (docs/design-system/components/JobRecord.md).
@@ -35,7 +36,7 @@ export default function JobHistory({ wo }) {
       {read.error && <Callout tone="danger">{read.error}</Callout>}
       {!read.rows && !read.error && <Loading rows={3} />}
       {read.rows && (
-        <div className="maint-scroll"><table className="table">
+        <ScrollCue><table className="table">
           <thead><tr><th>When</th><th>What</th><th>Who</th></tr></thead>
           <tbody>{read.rows.map((r, i) => (
             <tr key={i}>
@@ -45,7 +46,7 @@ export default function JobHistory({ wo }) {
               <td>{r.by_name || "—"}</td>
             </tr>
           ))}</tbody>
-        </table></div>
+        </table></ScrollCue>
       )}
     </Panel.Section>
   );

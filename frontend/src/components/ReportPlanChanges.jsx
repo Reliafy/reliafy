@@ -210,7 +210,7 @@ function ProposeChange({ report, onClose, onDone }) {
                                disabled={busy} problem={kind === "interval" || how.every ? rcmHowProblem(how) : null} />
           )}
           {how && kind === "task" && takesFirstDate(how) && (
-            <Field label="First due (optional)"><DateInput value={first} disabled={busy} onChange={(e) => setFirst(e.target.value)} /></Field>
+            <Field label="First due" optional><DateInput value={first} disabled={busy} onChange={(e) => setFirst(e.target.value)} /></Field>
           )}
           {free.length > 0 && (
             <Field label="Corrective action">
@@ -222,10 +222,10 @@ function ProposeChange({ report, onClose, onDone }) {
           )}
           {!actionId && (
             <div className="fr-modal-row">
-              <Field label="Owner (optional)" text={owner} max={SHORT_TEXT}>
+              <Field label="Owner" optional text={owner} max={SHORT_TEXT}>
                 <TextInput value={owner} disabled={busy} placeholder="A name" onChange={(e) => setOwner(e.target.value)} />
               </Field>
-              <Field label="Due (optional)"><DateInput value={due} disabled={busy} onChange={(e) => setDue(e.target.value)} /></Field>
+              <Field label="Due" optional><DateInput value={due} disabled={busy} onChange={(e) => setDue(e.target.value)} /></Field>
             </div>
           )}
         </>

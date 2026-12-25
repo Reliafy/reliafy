@@ -22,7 +22,7 @@ import AfterClosing from "./AfterClosing.jsx";
 
 export default function WorkDoneForm({
   wo, readings = [], onSubmit, onDone, heading = "Close it", submitLabel = "Close work order", busyLabel = "Closing…",
-  notesLabel = "Closing notes (optional; the notes above are kept)", back = true,
+  back = true,
 }) {
   const [on, setOn] = useState(today());
   const [notes, setNotes] = useState("");
@@ -85,7 +85,7 @@ export default function WorkDoneForm({
         {readings.length > 0 && (
           <p className="text-muted">Closing also records {readings.length === 1 ? "the value" : `the ${readings.length} values`} filled in under Readings and settings.</p>
         )}
-        <Field label={notesLabel}><TextArea rows={2} value={notes} onChange={(e) => setNotes(e.target.value)} /></Field>
+        <Field label="Closing notes" optional help="The notes above are kept."><TextArea rows={2} value={notes} onChange={(e) => setNotes(e.target.value)} /></Field>
       </div>
       <AfterClosing wo={wo} on={on} instead={instead} onInstead={setInstead} disabled={busy} />
       <CloseRestarts wo={wo} value={restarts} onChange={setRestarts} busy={busy}

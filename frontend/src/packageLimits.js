@@ -23,6 +23,15 @@ export function limitRows(tasks = []) {
 }
 export const nothingToSay = (rows) => Object.values(rows).every((list) => list.length === 0);
 
+// Where a task is, when that isn't the package's own position: two positions often have a task of the
+// same name, and only this tells them apart ("Cooling fan"; "Pump A › Motor", inside another).
+export function taskPlace(task, pkg) {
+  const at = task?.subject;
+  if (!at?.name || at.id === pkg?.subject?.id) return "";
+  return at.within && at.within !== pkg?.subject?.name ? `${at.within} › ${at.name}` : at.name;
+}
+export const taskNamed = (task, pkg) => [task.name, taskPlace(task, pkg)].filter(Boolean).join(" on ");
+
 // The warning's first line: how many tasks need an answer.
 export function askTitle(n) {
   return n === 1 ? "1 task comes due before the package visits it" : `${n} tasks come due before the package visits them`;

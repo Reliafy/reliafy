@@ -61,8 +61,9 @@ export function ConsumableUseModal({ consumable: c, onClose, onDone }) {
   const [note, setNote] = useState("");
   const n = Number(String(qty).replace(",", "."));
   const unitCost = c.part?.unit_cost;
+  const missing = n > 0 ? null : "Say how much was added.";
   return (
-    <FormModal title={`Record use: ${c.name}`} submitLabel="Record" canSubmit={qty !== "" && n > 0} onClose={onClose}
+    <FormModal title={`Record use: ${c.name}`} submitLabel="Record" canSubmit={!missing} missing={missing} onClose={onClose}
                onSubmit={async () => onDone((await recordConsumableUse(c.position.id, {
                  qty: n, on, note, ...(cost !== "" ? { cost: Number(cost) } : {}),
                  ...(c.part ? { part_id: c.part.id } : { name: c.name, unit: c.unit }),
@@ -71,11 +72,11 @@ export function ConsumableUseModal({ consumable: c, onClose, onDone }) {
         <QuantityInput label={`How much${c.unit ? ` (${c.unit})` : ""}`} suffix={c.unit || null} min="0" autoFocus value={qty} onChange={setQty} />
       </Field>
       <Field label="Added on"><DateInput value={on} max={workspaceToday()} onChange={(e) => setOn(e.target.value)} /></Field>
-      <Field label="Cost (optional)">
+      <Field label="Cost" optional>
         <TextInput type="number" inputMode="decimal" step="any" min="0" value={cost} onChange={(e) => setCost(e.target.value)}
                    placeholder={unitCost != null && n > 0 ? `${formatDecimals(n * unitCost, { min: 2, max: 2 })} at ${unitCost} each` : ""} />
       </Field>
-      <Field label="Note (optional)" text={note}><TextInput value={note} placeholder="e.g. after heavy rain" onChange={(e) => setNote(e.target.value)} /></Field>
+      <Field label="Note" optional text={note}><TextInput value={note} placeholder="e.g. after heavy rain" onChange={(e) => setNote(e.target.value)} /></Field>
       <p className="text-muted">{stockText(c)}.</p>
     </FormModal>
   );
@@ -97,7 +98,8 @@ export function AddConsumableModal({ position, onClose, onDone }) {
       if (!list.length) setMode("new");
     }).catch(() => { setParts([]); setMode("new"); });
   }, []);
-  const ok = mode === "pick" ? !!partId : !!name.trim();
+  const missing = mode === "new" ? (name.trim() ? null : "Name it to add it.")
+    : partId ? null : parts ? "Choose the part it is." : "Reading the parts register…";
   const submit = async () => {
     let id = partId;
     let label = parts?.find((p) => p.id === partId)?.name;
@@ -111,7 +113,7 @@ export function AddConsumableModal({ position, onClose, onDone }) {
     onDone(`${label} is a consumable at ${position.name}: type how much was added in its Record box.`);
   };
   return (
-    <FormModal title="Add a consumable" submitLabel="Add" canSubmit={ok} onClose={onClose} onSubmit={submit}>
+    <FormModal title="Add a consumable" submitLabel="Add" canSubmit={!missing} missing={missing} onClose={onClose} onSubmit={submit}>
       <p className="text-muted">Something added at {position.name} that gets used up: salt, acid, a stabiliser. Each addition is kept, and comes out of stock where the part is held.</p>
       {parts && parts.length > 0 && (
         <Field label="It is">
@@ -133,7 +135,7 @@ export function AddConsumableModal({ position, onClose, onDone }) {
         <>
           <Field label="Name" text={name}><TextInput value={name} autoFocus placeholder="e.g. Pool salt" onChange={(e) => setName(e.target.value)} /></Field>
           <Field label="Counted in"><TextInput value={unit} placeholder="kg, L, mL, bags" onChange={(e) => setUnit(e.target.value)} /></Field>
-          <Field label="Cost of one (optional)"><TextInput type="number" inputMode="decimal" step="any" min="0" value={cost} onChange={(e) => setCost(e.target.value)} /></Field>
+          <Field label="Cost of one" optional><TextInput type="number" inputMode="decimal" step="any" min="0" value={cost} onChange={(e) => setCost(e.target.value)} /></Field>
         </>
       )}
     </FormModal>

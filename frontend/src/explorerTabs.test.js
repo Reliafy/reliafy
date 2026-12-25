@@ -520,9 +520,11 @@ test("?tab=missions opens the Missions tab again, after Models (23 Nov 2026); Mo
 test("every tree-table tab locks the arrangement switch, and only those tabs force the positions tree", () => {
   for (const tab of ["rcm", "fmea", "measurements", "models", "missions", "maintenance", "operations"]) {
     assert.ok(TREE_TABLE_TABS.has(tab), tab);
-    assert.match(positionsTreeLock(tab), /positions tree$/, tab);
+    assert.match(positionsTreeLock(tab), / by position on this tab$/, tab);
+    // The line under the tree's title holds about 45 characters at 12 px.
+    assert.ok(positionsTreeLock(tab).length <= 45, tab);
   }
-  assert.match(positionsTreeLock("maintenance"), /^Tasks hang under their positions/);
+  assert.match(positionsTreeLock("maintenance"), /^Tasks are by position/);
   for (const tab of TABS.map((t) => t.id)) {
     const lock = positionsTreeLock(tab);
     assert.equal(!!lock, TREE_TABLE_TABS.has(tab), tab);

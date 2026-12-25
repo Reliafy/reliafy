@@ -170,9 +170,9 @@ export default function MaintenanceOrders() {
         loadError ? <LoadFailed what="Couldn't load your work orders." error={loadError} onRetry={refresh} />
           : <Loading card />
       ) : data.tree.length === 0 ? (
-        <EmptyState level={2} title="Nothing here yet"
-                    body={<>Add a position by hand, or build the tree on an asset in <Link to="/asset-register">Assets</Link>, where
-                      each position&apos;s RCM gives it its tasks.</>}
+        <EmptyState level={2} title="No work orders yet"
+                    body={<>A work order is for something you look after, so an asset comes first. Add one in{" "}
+                      <Link to="/asset-register">Assets</Link>, or add a single position here.</>}
                     action={viewOnly ? null : <button onClick={() => setModal("position")}><PlusIcon /> New position</button>} />
       ) : (
         <>
@@ -512,7 +512,7 @@ function DueTab({ rows, undated, horizon, days, onHorizon, locations, locationId
     <>
       {plan.total > 0 && (
         <div className="cluster">
-          <button onClick={create} disabled={!!viewOnly || creating}>{creating ? "Creating…" : createLabel(plan)}</button>
+          <button className="secondary" onClick={create} disabled={!!viewOnly || creating}>{creating ? "Creating…" : createLabel(plan)}</button>
           <span className="text-muted">{createDetail(plan)}</span>
         </div>
       )}

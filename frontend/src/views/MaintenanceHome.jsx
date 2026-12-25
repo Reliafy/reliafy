@@ -116,10 +116,10 @@ export function NewPositionModal({ positions, parentId = null, parentName = "", 
           </Select>
         </Field>
       )}
-      <Field label="Tag (optional)" help="Its code on drawings, such as =HOUSE.HWS or P-201.">
+      <Field label="Tag" optional help="Its code on drawings, such as =HOUSE.HWS or P-201.">
         <TextInput value={tag} onChange={(e) => setTag(e.target.value)} />
       </Field>
-      <Field label="Class (optional, to compare like positions)" help={explorerCmms()
+      <Field label="Class" optional help={explorerCmms()
         ? "Pick one or type a new one, such as Electric storage water heater. Like positions share its costs."
         : "The kind of job it does, such as Electric storage water heater. Give like positions the same one."}>
         <PositionClassInput value={positionClass} onChange={setPositionClass} placeholder="" />

@@ -91,7 +91,7 @@ function Line({ wo, line, open, onChanged }) {
                              onChange={(found) => setDraft({ ...draft, found })} disabled={busy} />
               </Field>
               {asksMode(line, draft.found) && (
-                <Field label="Failure mode (optional)">
+                <Field label="Failure mode" optional>
                   <FailureModePicker modes={line.failure_modes} value={draft.mode} onChange={(mode) => setDraft({ ...draft, mode })} />
                 </Field>
               )}

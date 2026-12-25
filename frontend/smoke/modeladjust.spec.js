@@ -101,7 +101,7 @@ for (const width of [1440, 400]) {
     expect(readFileSync(await file.path(), "utf8")).toContain("AT = 730.5");
     await page.getByRole("button", { name: "Use this model" }).click();
     await page.getByRole("dialog", { name: "Use this model" }).getByText("Plan a demonstration test").click();
-    await page.getByLabel("Mission time (optional)").fill("730.5");
+    await page.getByLabel("Mission time", { exact: true }).fill("730.5");
     await page.getByRole("button", { name: "Calculate", exact: true }).click();
     await expect(page.getByText("730.5 days here is 91.31 days in “Seal ")).toBeVisible();
     // The accelerated tab starts from its example: the link was the other tab's.

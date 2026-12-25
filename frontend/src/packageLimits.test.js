@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
-  acceptedText, addedNote, askTitle, leftOffText, limitAttention, limitRows, nothingToSay, oftenBody, oftenTitle,
+  acceptedText, addedNote, askTitle, leftOffText, limitAttention, limitRows, nothingToSay, oftenBody, oftenTitle, taskNamed, taskPlace,
 } from "./packageLimits.js";
 import { attentionRest, attentionRows } from "./home.js";
 import { daysLate } from "./lsaTab.js";
@@ -32,6 +32,15 @@ test("the words count the tasks, and an acceptance says when and why", () => {
   assert.equal(oftenTitle(2), "2 tasks are visited more often than they need");
   assert.equal(acceptedText(SEAL.own_limit), "Accepted 23 Dec 2026: Little use this year");
   assert.equal(acceptedText(OIL.own_limit), "");
+});
+
+test("a task on a part of the package's position is named with it, so two of one name can be told apart", () => {
+  const pkg = { subject: { id: "line", name: "Bottling line" } };
+  const on = (subject) => ({ name: "Grease the bearings", subject });
+  assert.equal(taskNamed(on({ id: "fan", name: "Cooling fan", within: "Bottling line" }), pkg), "Grease the bearings on Cooling fan");
+  assert.equal(taskNamed(on({ id: "motor", name: "Motor", within: "Cooling fan" }), pkg), "Grease the bearings on Cooling fan › Motor");
+  assert.equal(taskPlace(on({ id: "line", name: "Bottling line" }), pkg), ""); // the package's own position: said already
+  assert.equal(taskNamed({ name: "Oil" }, pkg), "Oil");
 });
 
 test("every 2nd visit is sent as the server gave it, what it covers kept", () => {

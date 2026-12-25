@@ -83,8 +83,6 @@ export default function RbdRuns() {
         <SectionHeader section="systems" title="Simulation runs" purpose={PURPOSE} actions={compareButton} />
       )}
 
-      {error && <LoadFailed what="Couldn't load the simulation runs." error={error} onRetry={load} />}
-
       <SectionToolbar count={data ? `${runs.length}${data.more ? "+" : ""} run${runs.length === 1 ? "" : "s"}` : null}>
         <ListFilter
           label="Diagram"
@@ -101,9 +99,11 @@ export default function RbdRuns() {
         />
       </SectionToolbar>
 
-      {data === null && !error ? (
+      {error ? (
+        <LoadFailed what="Couldn't load the simulation runs." error={error} onRetry={load} />
+      ) : data === null ? (
         <Loading card />
-      ) : runs.length === 0 && !error ? (
+      ) : runs.length === 0 ? (
         <EmptyState level={2} title="No simulation runs yet"
                     body="Run a simulation from a repairable diagram’s Calculator tab to see it here."
                     action={rbdId && <Link to={`/systems/b/${rbdId}`}>Open the diagram</Link>} />

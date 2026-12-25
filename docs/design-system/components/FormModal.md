@@ -42,6 +42,6 @@ A dialog whose work is done (a list of what was saved, with links) is a plain `M
 - Put examples in a placeholder (it reads as a value already filled in): they go in the field's help line ("Such as PS-200").
 - Build a delete dialog or an inline "Remove? Yes/No": use `useConfirm`.
 
-`modalGuard.test.js` fails on FormModal imported from anywhere but `components/ui/`, on a new hand-rolled form in a `Modal` and on a private delete dialog.
+`modalGuard.test.js` fails on FormModal imported from anywhere but `components/ui/`, on a new hand-rolled form in a `Modal`, on a private delete dialog, and on a FormModal with `canSubmit` and no `missing` (two move dialogs, whose own line above the footer says it, are listed there).
 
 Source: `frontend/src/components/ui/FormModal.jsx` (the send: `ui/useSendOnce.js`, also used by forms drawn in a panel).

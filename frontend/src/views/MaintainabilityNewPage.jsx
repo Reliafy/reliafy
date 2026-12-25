@@ -27,6 +27,7 @@ import { useTypedLeaveGuard } from "../useLeaveGuard.js";
 import "./Maintainability.css";
 import Callout from "../components/ui/Callout.jsx";
 import Reason from "../components/ui/Reason.jsx";
+import ScrollCue from "../components/ui/ScrollCue.jsx";
 import ColumnTip from "../components/ui/ColumnTip.jsx";
 
 const HELP = { guide: MAINTAINABILITY_GUIDE };
@@ -248,7 +249,7 @@ export default function MaintainabilityNewPage() {
                   label={<>Split repair times into elements (isolate, access, replace, restore, check out)
                     {anyElements && <Reason under>Some lines have elements: clear them to give one time per line.</Reason>}</>} />
 
-        <div className={"mp-lines maint-scroll" + (showSplit ? " is-split" : "")}>
+        <ScrollCue className={"mp-lines maint-scroll" + (showSplit ? " is-split" : "")}>
           <table className="table">
             <thead>
               <tr>{columns.map((c) => <Fragment key={c}>{head(c)}</Fragment>)}</tr>
@@ -259,7 +260,7 @@ export default function MaintainabilityNewPage() {
               ))}
             </tbody>
           </table>
-        </div>
+        </ScrollCue>
         <div className="mp-add cluster gap-3">
           <button type="button" className="secondary sm" onClick={() => setForm((f) => ({ ...f, lines: [...f.lines, emptyLine()] }))}><PlusIcon /> Add line</button>
           <span className="text-muted">
