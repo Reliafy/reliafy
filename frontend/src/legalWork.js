@@ -44,6 +44,9 @@ export function legalName(row, rows) {
   return same && row.on?.name ? `${row.name} on ${row.on.name}` : row.name;
 }
 
+// The law they all come under, "" when they differ or none says: said once rather than on each.
+export const oneLaw = (rows) => (rows?.length && rows.every((r) => r.law === rows[0].law) ? rows[0].law || "" : "");
+
 // ---- the answers as they're given ----------------------------------------------------------------------
 
 // One inspector and one certificate for all of them, a result each. `own`: a task that had another inspector or

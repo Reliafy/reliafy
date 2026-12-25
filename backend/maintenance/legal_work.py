@@ -31,12 +31,12 @@ SHOW = {"overdue": "Overdue", "failed": "Failed", "missing": "Something missing"
 PAGE, MOST_ROWS = 100, 500
 FORMATS = ("xlsx", "csv")
 COLUMNS = (
-    ("Task", "name"), ("Required by", "law"), ("On", "on_name"), ("Where", "where"), ("How often", "timing"),
+    ("Task", "name"), ("Required by", "law"), ("On", "on_name"), ("Where", "where"), ("Location", "place"), ("How often", "timing"),
     ("Last done", "last_done"), ("Inspected by", "who"), ("Result", "result_words"), ("Certificate or report number", "number"),
     ("Certificate runs out", "expires"), ("Files", "files"), ("Work order", "job_number"), ("Closed by", "closed_by_name"),
     ("Next due", "next_due"), ("Overdue", "overdue"), ("Days overdue", "days_late"), ("To know", "to_know"),
     ("Task id", "task_id"), ("On id", "on_id"), ("Work order id", "job_id"))
-_WIDTHS = {"name": 34, "law": 34, "on_name": 28, "where": 44, "timing": 34, "who": 28, "result_words": 24, "files": 40,
+_WIDTHS = {"name": 34, "law": 34, "on_name": 28, "where": 44, "place": 34, "timing": 34, "who": 28, "result_words": 24, "files": 40,
            "to_know": 60}
 MISSING = {"who": "who inspected it", "result": "the result", "proof": "proof"}
 
@@ -174,12 +174,13 @@ def _row(f, task: dict, entry: dict | None, done: dict, files: dict) -> dict | N
     missing = last["missing"] if last else list(MISSING) if last_done else []
     marks = [k for k, is_so in (("overdue", late), ("failed", failed), ("missing", missing),
                                 ("run_out", last and last["expired"])) if is_so]
-    kind, name, where = f.r.kind(on), f.name(on), f.words(at)
+    kind, name, where, location = f.r.kind(on), f.name(on), f.words(at), _place(f, at)
+    place = f.words(location) if location else ""
     trigger = m._trigger_view(task.get("trigger")) if task.get("trigger") else None
     law = task.get("reference") or ""
-    find = " ".join([task["name"], law, name, where, *((last or {}).get(k) or "" for k in ("who", "number"))]).lower()
+    find = " ".join([task["name"], law, name, where, place, *((last or {}).get(k) or "" for k in ("who", "number"))]).lower()
     return {"task_id": task["id"], "name": task["name"], "law": law, "on": {"kind": kind, "id": on, "name": name},
-            "where": where, "location_id": _place(f, at),
+            "where": where, "place": place, "location_id": location,
             "timing": timing_words(task, f.r.name(entry["package"]["id"]) if entry else "", trigger),
             "last_done": last_done, "last": last, "failed": failed or None, "missing": missing,
             "next_due": due, "overdue": late, "days_late": days, "open_work_order": job and {**_job(job), "status": job["status"]},

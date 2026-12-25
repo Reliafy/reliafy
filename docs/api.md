@@ -889,7 +889,8 @@ then certificates that have run out, then by next due. `location_id` keeps what'
 and `offset` page it. It gives `today`, `total`, `counts` {`all`, `overdue`, `failed`, `missing`,
 `run_out`} (of the place and the words, whatever `show` is) and `rows`:
 
-- `task_id`, `name`, `law` (which one), `on` {`kind`, `id`, `name`}, `where`, `timing` (how often, in words).
+- `task_id`, `name`, `law` (which one), `on` {`kind`, `id`, `name`}, `where` (what it's inside, in words), `place` (its
+  location), `timing` (how often, in words).
 - `last_done`, and `last`, the job it was last done on, null when no job says: `work_order` {`id`,
   `number`, `title`}, `on`, `who`, `result` (`passed`, `conditions` or `failed`), `number` (the
   certificate's or the report's), `expires`, `expired`, `files` [{`id`, `title`, `kind`, `url`, `stored`}],

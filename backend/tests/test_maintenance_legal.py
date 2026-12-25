@@ -110,6 +110,7 @@ def test_a_close_says_who_the_result_and_the_certificate(m, today, vessel):  # n
     row = _row(m, vessel["inspect"])
     assert (row["last_done"], row["last"]["who"], row["last"]["result"], row["last"]["number"], row["last"]["expires"]) == (
         "2026-12-23", "Harbour Inspections", "passed", "C-104", "2027-12-31")
+    assert (row["where"], row["place"]) == ("Air receiver", "North site")
     assert row["next_due"] == "2027-12-23" and row["marks"] == [] and not row["overdue"]
     assert "Inspect the vessel: passed, by Harbour Inspections, certificate C-104, runs out on 31 Dec 2027" in \
         m.job_history(job)["rows"][0]["more"]

@@ -13,6 +13,14 @@ const SHOTS = process.env.SMOKE_SHOTS_DIR || "";
 const day = (n) => new Date(Date.now() + n * 86_400_000).toISOString().slice(0, 10);
 const sideways = (page) => page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
 const shot = async (page, name, opts = {}) => { if (SHOTS) await page.screenshot({ path: `${SHOTS}/${name}.png`, ...opts }); };
+// The whole of the closing form, on a page tall enough that the bar at the top isn't over it.
+const shotOfClosing = async (page, name) => {
+  if (!SHOTS) return;
+  const size = page.viewportSize();
+  await page.setViewportSize({ width: size.width, height: 3000 });
+  await closing(page).screenshot({ path: `${SHOTS}/${name}.png` });
+  await page.setViewportSize(size);
+};
 const jobPath = (w) => `/maintenance/work-orders/${w.id}`;
 const PDF = Buffer.from("%PDF-1.4\n1 0 obj<</Type/Catalog/Pages 2 0 R>>endobj\n2 0 obj<</Type/Pages/Kids[]/Count 0>>endobj\ntrailer<</Root 1 0 R>>\n%%EOF\n");
 const legal = (page) => page.getByTestId("legal-closing");
@@ -56,7 +64,7 @@ for (const width of [1280, 400]) {
     expect(await sideways(page)).toBeLessThanOrEqual(0);
     await form.scrollIntoViewIfNeeded();
     await shot(page, `close-form-${width}`);
-    if (SHOTS) await closing(page).screenshot({ path: `${SHOTS}/close-form-section-${width}.png` });
+    await shotOfClosing(page, `close-form-section-${width}`);
     await closing(page).getByRole("button", { name: "Close work order" }).click();
 
     const said = page.getByRole("region", { name: "Required by law" });
@@ -126,7 +134,7 @@ for (const width of [1280, 400]) {
     await open(page, jobPath(job));
     await expect(page.getByText("3 of its tasks are required by law. Closing it asks who inspected them and the result.")).toBeVisible();
     const form = legal(page);
-    await expect(form.getByText("This job does 2 tasks required by law.")).toBeVisible(); // not the one that wasn't done
+    await expect(form.getByText(`This job does 2 tasks required by law: ${LAW}.`)).toBeVisible(); // not the one that wasn't done
     const lines = form.getByTestId("legal-line");
     await expect(lines).toHaveCount(2);
     await form.getByLabel("Who inspected or did them").fill("Harbour Cranes");
@@ -138,7 +146,7 @@ for (const width of [1280, 400]) {
     await lines.nth(1).getByLabel("Certificate or report number").fill("LT-3");
     expect(await sideways(page)).toBeLessThanOrEqual(0);
     await form.scrollIntoViewIfNeeded();
-    if (SHOTS) await closing(page).screenshot({ path: `${SHOTS}/close-form-visit-${width}.png` });
+    await shotOfClosing(page, `close-form-visit-${width}`);
     await closing(page).getByRole("button", { name: "Close work order" }).click();
     await expect(page.getByTestId("legal-said").getByRole("listitem")).toHaveCount(2);
     const rows = Object.fromEntries((await x.rows()).map((r) => [r.task_id, r]));
@@ -202,7 +210,7 @@ for (const width of [1280, 400]) {
     await close(alarm, () => ({}));
     await page.setViewportSize({ width, height: 900 });
     await open(page, x.list);
-    await expect(page.getByText("4 tasks are required by law: 2 overdue, 1 failed and 1 with something missing.")).toBeVisible();
+    await expect(page.getByText("4 tasks are required by law: 2 overdue, 1 failed and 2 with something missing.")).toBeVisible();
     const rows = width > 720 ? page.locator("tbody tr") : page.locator(".maint-cards > li");
     await expect(rows).toHaveCount(4);
     await expect(rows.nth(0)).toContainText(/days overdue/);
@@ -210,13 +218,13 @@ for (const width of [1280, 400]) {
     await expect(rows.filter({ hasText: alarm.name })).toContainText("No proof yet");
     expect(await sideways(page)).toBeLessThanOrEqual(0);
     await shot(page, `legal-list-${width}`, { fullPage: true });
-    await choose(page.getByRole("button", { name: "Show" }), "failed");
+    await choose(page.getByRole("combobox", { name: "Show" }), "failed");
     await expect(rows).toHaveCount(1);
     await expect(rows.first()).toContainText(rope.name);
     await expect(page).toHaveURL(/show=failed/);
-    await page.getByPlaceholder("Task, law, asset, inspector…").fill("PV-88");
+    await page.getByPlaceholder("Search the list…").fill("PV-88");
     await expect(page.getByText("None like that.")).toBeVisible();
-    await choose(page.getByRole("button", { name: "Show" }), "");
+    await choose(page.getByRole("combobox", { name: "Show" }), "");
     await expect(rows).toHaveCount(1);
     if (width > 720) {
       await expect(rows.first().getByRole("link", { name: "Certificate PV-88" })).toHaveAttribute("href", "https://example.com/pv-88.pdf");
@@ -232,14 +240,16 @@ test("Orders and the calendar mark it, and Orders lists only it", async ({ page,
   const x = await crane(request);
   const w = await x.raise();
   const plain = await x.post("/work-orders", { position_id: x.pos.id, title: `Paint the hook ${x.tag}`, type: "corrective" });
-  await postOk(request, `${M}/work-orders/planned`, { work_order_ids: [w.id], planned_for: day(0) }).catch(() => {});
+  await postOk(request, `${M}/work-orders/planned`, { work_order_ids: [w.id], planned_for: day(0) });
   await open(page, `/maintenance/work-orders?location=${x.site.id}`);
   const row = (t) => page.getByRole("row", { name: new RegExp(t) });
   await expect(row(w.title).getByText("Required by law")).toBeVisible();
   await expect(row(plain.title).getByText("Required by law")).toHaveCount(0);
   await shot(page, "orders-mark-1280");
-  await choose(page.getByRole("button", { name: "Kind" }), "law");
+  await choose(page.getByRole("combobox", { name: "Kind" }), "law");
   await expect(row(plain.title)).toHaveCount(0);
   await expect(row(w.title)).toBeVisible();
+  await open(page, `/maintenance/calendar?view=week&day=${day(0)}`);
+  await expect(page.locator(".cal-entry", { hasText: w.title }).getByText("Required by law")).toBeVisible();
   await expectHealthy(page, problems);
 });

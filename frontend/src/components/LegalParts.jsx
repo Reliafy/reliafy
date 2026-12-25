@@ -2,7 +2,7 @@ import { useState } from "react";
 import { Link } from "react-router-dom";
 import { addLegalResult } from "../api.js";
 import {
-  FIELDS, NO_ANSWERS, RESULTS, blanksOf, certificateText, expiresProblem, fillBody, fillLabel, lawText, legalName, notSaidText,
+  FIELDS, NO_ANSWERS, RESULTS, blanksOf, certificateText, expiresProblem, fillBody, fillLabel, lawText, legalName, notSaidText, oneLaw,
   resultOf, setOwn, setResult, withBlanks, withOwn, NO_PROOF,
 } from "../legalWork.js";
 import { LEGAL_MARK, workOrderPath } from "../maintenanceOrders.js";
@@ -35,9 +35,14 @@ export function LegalFields({ rows, form, onChange, on = "", ask = () => FIELDS,
   const asked = (k) => rows.filter((r) => !form.own[r.task_id]).some((r) => ask(r).includes(k));
   const several = rows.length > 1;
   const results = rows.filter((r) => ask(r).includes("result"));
+  const certificate = (
+    <Certificate value={form} on={on} number={asked("number")} expires={asked("expires")} onChange={(patch) => onChange({ ...form, ...patch })} />
+  );
   return (
     <>
       <Who value={form.who} show={asked("who")} required={required} several={several} onChange={(who) => onChange({ ...form, who })} />
+      {/* For several, what goes on all of them comes before what's said of each. */}
+      {several && certificate}
       {!several && results.length > 0 && (
         <Field label="Result" optional={!required}>
           <ChoiceChips label="Result" options={RESULTS} value={form.results[rows[0].task_id] || ""} clearable={!required}
@@ -51,7 +56,7 @@ export function LegalFields({ rows, form, onChange, on = "", ask = () => FIELDS,
           </Stack>
         </Field>
       )}
-      <Certificate value={form} on={on} number={asked("number")} expires={asked("expires")} onChange={(patch) => onChange({ ...form, ...patch })} />
+      {!several && certificate}
       {rows.some((r) => form.results[r.task_id] === "failed") && (
         <p className="text-muted sm m-0">A failed inspection was still done, so the next date moves on. The list of work required by
           law says Failed until a later one passes. Once this is closed you can raise the repair from it.</p>
@@ -93,7 +98,7 @@ function OneOfSeveral({ row, rows, form, onChange, on, ask, required }) {
   const others = ask.some((k) => k !== "result");
   return (
     <Stack gap={1} data-testid="legal-line">
-      <span className="wrap-anywhere">{name}{row.law && <span className="text-muted sm"> · {row.law}</span>}</span>
+      <span className="wrap-anywhere">{name}{row.law && !oneLaw(rows) && <span className="text-muted sm"> · {row.law}</span>}</span>
       <Cluster>
         {ask.includes("result") && (
           <ChoiceChips label={`Result: ${name}`} options={RESULTS} value={form.results[row.task_id] || ""} clearable={!required}
@@ -135,7 +140,7 @@ export function LegalClosing({ wo, rows, again = [], form, onChange, on, onFile 
                     label={<>{r.name} was inspected again <span className="text-muted sm">· it failed{wo.raised_from ? ` on #${wo.raised_from.number}` : ""}</span></>} />
         ))}
         {all.length === 1 && <p className="text-muted m-0 wrap-anywhere">{all[0].name}{all[0].law ? ` · ${all[0].law}` : ""}</p>}
-        {all.length > 1 && <p className="text-muted m-0">This job does {all.length} tasks required by law.</p>}
+        {all.length > 1 && <p className="text-muted m-0 wrap-anywhere">This job does {all.length} tasks required by law{oneLaw(all) ? `: ${oneLaw(all)}` : ""}.</p>}
         {all.length > 0 && <LegalFields rows={all} form={form} onChange={onChange} on={on} required />}
         {all.length > 0 && <Proof wo={wo} onFile={onFile} />}
       </div>
@@ -205,8 +210,10 @@ function Said({ row, rows, from }) {
           {row.expired && <Chip tone="danger">Certificate run out</Chip>}
         </Cluster>
         {line && <span className="wrap-anywhere">{line}</span>}
-        <span className="text-muted sm wrap-anywhere">{lawText(row.law)}
-          {row.again && <> · inspected again after it failed{from && <> on <Link to={workOrderPath(from.id)}>#{from.number}</Link></>}</>}</span>
+        {(row.law || row.again) && (
+          <span className="text-muted sm wrap-anywhere">{row.law}
+            {row.again && <>{row.law ? " · inspected" : "Inspected"} again after it failed{from && <> on <Link to={workOrderPath(from.id)}>#{from.number}</Link></>}</>}</span>
+        )}
       </Stack>
     </li>
   );

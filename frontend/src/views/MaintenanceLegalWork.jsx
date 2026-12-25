@@ -72,7 +72,7 @@ export default function MaintenanceLegalWork() {
         <>
           {data.counts.all > 0 && <p className="maint-answer">{legalSentence(data.counts)}</p>}
           <SectionToolbar className="maint-filters" count={countText(data.total, data.counts.all, ["task", "tasks"])}
-                          search={{ value: query, onChange: setQuery, placeholder: "Task, law, asset, inspector…", label: "Search the list" }}>
+                          search={{ value: query, onChange: setQuery, placeholder: "Search the list…", label: "Search the list" }}>
             {locations.length > 0 && (
               <label className="maint-row text-muted mt-0 gap-2">
                 In
@@ -132,7 +132,7 @@ function Rows({ rows, navigate, onView }) {
           return (
             <tr key={r.task_id} className="is-clickable" onClick={rowOpen(navigate, to)}>
               <td><RowLink to={to}>{r.name}</RowLink>{r.law && <div className="text-muted sm">{r.law}</div>}</td>
-              <td title={r.where}>{r.on.name}</td>
+              <td title={r.where}>{r.on.name}{r.place && r.place !== r.on.name && <div className="text-muted sm">{r.place}</div>}</td>
               <td className="text-muted sm">{r.timing}</td>
               <td><LastDone row={r} /></td>
               <td><Result row={r} /></td>
@@ -140,7 +140,7 @@ function Rows({ rows, navigate, onView }) {
               <td>
                 <span className="maint-nowrap">{r.next_due ? fmtDate(r.next_due) : waitsWords(r) || "—"}</span>
                 {r.overdue && <div><Chip tone="danger">{lateWords(r)}</Chip></div>}
-                {r.open_work_order && <div className="text-muted sm"><Link to={workOrderPath(r.open_work_order.id)}>#{r.open_work_order.number}</Link> is open</div>}
+                {r.open_work_order && <div className="text-muted sm"><JobLink job={r.open_work_order} /> is open</div>}
               </td>
               <RowActions name={r.name} to={to} actions={menuOf(r, navigate)} />
             </tr>
@@ -151,6 +151,9 @@ function Rows({ rows, navigate, onView }) {
   );
 }
 
+// A job's number inside a row: it opens the job, not the row's task.
+const JobLink = ({ job }) => <Link to={workOrderPath(job.id)} onClick={(e) => e.stopPropagation()}>#{job.number}</Link>;
+
 function LastDone({ row }) {
   const { last } = row;
   if (!row.last_done) return <span className="text-muted sm">No record</span>;
@@ -159,7 +162,7 @@ function LastDone({ row }) {
       <span className="maint-nowrap">{fmtDate(row.last_done)}</span>
       {last?.who && <div className="text-muted sm">{last.who}</div>}
       <div className="text-muted sm">
-        {last ? <Link to={workOrderPath(last.work_order.id)}>#{last.work_order.number}</Link> : "No work order"}
+        {last ? <JobLink job={last.work_order} /> : "No work order"}
         {lastDoneNote(row) && ` · ${lastDoneNote(row)}`}
       </div>
     </>
@@ -205,7 +208,7 @@ function Cards({ rows, navigate, onView }) {
           proof?.stored && { id: "proof", label: `Open ${proof.title}`, onSelect: () => onView(proof) },
           proof && !proof.stored && safeHref(proof.url) && { id: "proof", label: `Open ${proof.title}`, onSelect: () => window.open(safeHref(proof.url), "_blank", "noopener") },
           ...menuOf(r, navigate)].filter(Boolean);
-        const meta = [r.on.name, r.law, r.last_done ? `Last done ${fmtDate(r.last_done)}${r.last?.who ? ` by ${r.last.who}` : ""}` : "No record of it being done",
+        const meta = [r.on.name, r.place !== r.on.name && r.place, r.law, r.last_done ? `Last done ${fmtDate(r.last_done)}${r.last?.who ? ` by ${r.last.who}` : ""}` : "No record of it being done",
           lastDoneNote(r), notSaidText(r.missing), r.last && certificateText(r.last), r.last?.files.length ? `${r.last.files.length} ${r.last.files.length === 1 ? "file" : "files"}` : "",
           r.next_due ? `Next due ${fmtDate(r.next_due)}` : waitsWords(r)].filter(Boolean);
         return (

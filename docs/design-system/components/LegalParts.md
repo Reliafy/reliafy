@@ -12,7 +12,7 @@ A neutral `Chip`, "Required by law" (`LEGAL_MARK`), after the priority: a job's 
 
 A `Section` in the form that closes a job, after its notes. Only what must be known is asked for: **Who inspected or did it** and **Result** (`ChoiceChips`: Passed, Passed with conditions, Failed). The certificate's number, the day it runs out and the file are marked optional, because a certificate often comes later. What's missing is said on the Close button, as everything else on that form is.
 
-- **Several tasks**: who and the certificate are asked once, and each task is one line with its three chips. **Different inspector or certificate** opens a line's own fields. Never the whole set of fields for each line.
+- **Several tasks**: who and the certificate are asked once, first, then each task is one line with its three chips. A law they share is said once. **Different inspector or certificate** opens a line's own fields. Never the whole set of fields for each line.
 - A task that failed on the job this one was raised from is a `Checkbox`, "… was inspected again", and asks for nothing until it's ticked.
 - A file goes on the job as it's added (`AddDocument`), so closing never waits for an upload.
 - Under a failed result, one muted line says what it does.

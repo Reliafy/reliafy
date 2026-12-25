@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
   NO_ANSWERS, againOf, askedOf, blanksOf, certificateText, expiresProblem, fillBody, fillLabel, lateWords, lawText, legalBlocker, legalBody, legalMarks, legalName,
-  legalPutRight, legalRowLinks, legalSentence, legalTaskPath, missingTexts, notSaidText, resultChips, setOwn, setResult, showOf, showOptions, startAnswers,
+  legalPutRight, legalRowLinks, legalSentence, legalTaskPath, missingTexts, oneLaw, notSaidText, resultChips, setOwn, setResult, showOf, showOptions, startAnswers,
   waitsWords, withBlanks, withOwn,
 } from "./legalWork.js";
 
@@ -36,6 +36,12 @@ test("one that failed on the job before is offered, not asked for", () => {
 test("two tasks of the same name say what they're on", () => {
   assert.equal(legalName(HOIST, [CRANE, HOIST, VESSEL]), "Annual inspection on Hoist 2");
   assert.equal(legalName(VESSEL, [CRANE, HOIST, VESSEL]), "Pressure vessel inspection");
+});
+
+test("the law is said once when it's the same for all", () => {
+  assert.equal(oneLaw([CRANE, HOIST]), "Lifting Regulations 2006");
+  assert.equal(oneLaw([CRANE, VESSEL]), "");
+  assert.equal(oneLaw([]), "");
 });
 
 test("who and the result are needed; the certificate never is", () => {
