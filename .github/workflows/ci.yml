@@ -54,7 +54,8 @@ jobs:
   # it with the live graph (backend/tests/rebuild_check.py). Versions as on tst:
   # MongoDB 7, Neo4j 5.26 (5.26.0 itself gave every edge in a batch the first
   # one's type; later 5.26 patches don't).
-  # Two jobs side by side, one for each kind of graph: together they were close to the limit.
+  # Jobs side by side, one for SQLite graphs and two for the parity run, each file in one of those: on
+  # one runner it took 22 minutes, and a runner half as fast was cut off at 30 (25 December 2026).
   maintenance-stores:
     runs-on: ubuntu-latest
     timeout-minutes: 30
@@ -62,6 +63,10 @@ jobs:
       fail-fast: false
       matrix:
         graph: [sqlite, neo4j]
+        part: [1, 2]
+        exclude:
+          - graph: sqlite
+            part: 2
     services:
       mongo:
         image: mongo:7.0
@@ -103,9 +108,12 @@ jobs:
         run: >-
           pytest backend/tests/*maintenance*.py -n 2 --dist loadfile -rs
           --deselect=backend/tests/test_maintenance_graph_cypher_neo4j.py
+      # The slowest tests are listed, so a slower run says where the time went.
       - name: The parity run, every maintenance test on a Neo4j graph
         if: matrix.graph == 'neo4j'
-        run: pytest backend/tests/*maintenance*.py -n 2 --dist loadfile
+        run: >-
+          pytest $(ls backend/tests/*maintenance*.py | LC_ALL=C sort | awk 'NR % 2 == ${{ matrix.part }} % 2')
+          -n 2 --dist loadfile --durations=20
         env:
           MAINTENANCE_TEST_GRAPH: neo4j
 
