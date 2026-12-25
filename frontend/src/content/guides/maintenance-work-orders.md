@@ -397,10 +397,40 @@ with what was done on each. Search it by number, title, notes or what it was
 on. **Export to Excel** here downloads every one that matches, not only the ones
 shown.
 
+### See who did what
+
+A job's page says who closed it, who ticked each line of its checklist, and who wrote
+each note. The printed sheet and the export say the same. Open **History** at the end
+of the page for everything that happened on the job: what, when and who, newest first.
+Jobs closed before December 2026 show names too, wherever the record has them.
+
+### Correct a wrong close
+
+A job closed on the wrong day, as **Replaced it** when it was repaired, or that wasn't
+the right job at all, can be put right. On its page, open the ⋯ menu and choose
+**Correct this close…**
+
+- **Something in it is wrong** opens what the job was closed with. Change what was
+  wrong, leave the rest, and say why.
+- **It isn't done: open it again** undoes the close. The job is open as it was before.
+
+Everything that hung on the close follows: what's fitted, when its tasks were last done
+and are next due, readings, parts taken from stock, and the lives a model is fitted to.
+A job raised since from the wrong date is cancelled if nobody has started it, and raised
+again on the right day. One that has been started stays, and the page tells you. The
+first version stays in the job's **History**.
+
+If something recorded later rests on the close, only the closing notes can be changed,
+and the dialog says what's in the way. For example, the pump it fitted has been replaced
+since, on job #52. Open #52 again first, put this one right, then close #52 again.
+
+A job that was cancelled, or that came in with an import, can't be corrected this way.
+Where your team has a rule on closing jobs, a correction waits for the same people.
+
 ### Say what failed on a closed job
 
-A closed job stays as it was closed, with one exception: what failed. On its page, under
-**What was done**, choose **Say what failed** beside a repair, a replacement, or an
+What failed can be said or changed on its own, even when something later rests on the
+close. On the job's page, under **What was done**, choose **Say what failed** beside a repair, a replacement, or an
 inspection that found something wrong. Where a failure mode is named already, the button
 is **Change**. Pick the failure mode, or describe a new one, and **Save**.
 

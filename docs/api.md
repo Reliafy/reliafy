@@ -1301,6 +1301,10 @@ refused where work orders are off.
 | `POST /work-orders/{id}/links` | `work_orders.link` | `other_id`, `how`: `waits_for`, `same_cause` or `repair_from` (this one repairs what the other found; one a job, and the link a finding's repair job has already). 20 a job at most; two jobs can't wait for each other |
 | `DELETE /work-orders/{id}/links/{other_id}?how=` | `work_orders.unlink` | Takes it off, from either job. One raised from a finding stays |
 | `POST /work-orders/{id}/what-failed` | `work_orders.what_failed` | Say what failed on a closed job, or put it right. `failure_mode_id`, or `failure_mode_text` in words (`""`: not known after all). `action_id`: which thing done, when there's more than one it could be. `position_id`: which asset, when the record doesn't say. `reason`, for a replacement: `failure` or `planned`; naming what failed says failure. It counts as if it had been said at the close. Returns the job |
+| `GET /work-orders/{id}/history` | none (the page's) | What happened on a job, newest first: `rows` [{`at` (when it was put in), `on` (the day it's for, when that's another), `by_name`, `text`, `more` [lines]}]. A close is one row with what was done, its readings and its parts under it |
+| `GET /work-orders/{id}/close-answers` | none (the page's) | What a closed job was closed with, for a form: `answers` (as `correct-close` takes them), `said` (the same in words), `names` {id: name}, `can`, and `in_the_way` [{`text`, `work_order` {`id`, `number`}}]. `can` false: only its closing notes can be corrected |
+| `POST /work-orders/{id}/correct-close` | `work_orders.correct_close` | Put a wrong close right. `reason`, and only what was wrong of `on`, `actions` (the whole list as it should have been), `notes`, `readings`, `not_done`, `restarts`, `count_from_done`, each as `close` takes it. What was fitted, last done, due dates, readings, restarts, visits, stock and lives follow. Returns the job with `corrected` {`words`, `cancelled` and `left` (jobs raised since from the old answer: not started ones are cancelled and raised again on the right day), `items_retired`}. Refused, changing nothing, when something recorded since rests on the close; it says what |
+| `POST /work-orders/{id}/reopen` | `work_orders.reopen` | `reason`: open a job again that was closed by mistake. Everything its close did is undone. Returns the job with `reopened`, as above without `words` |
 | `GET /work-orders/views` | `job_data.views` | The Orders page's saved `views`, yours and everyone's: `id`, `name`, `tab`, `filters`, `everyone` |
 | `POST /work-orders/views`, `PATCH`, `DELETE /work-orders/views/{id}` | `order_views.save`, `order_views.remove` | `name`, `tab` (`open`, `due` or `closed`), `filters` (`open`: `location`, `kind`, `q`, `person`, `priority`; `due`: `location`, `q`, `days`, `weeks`; `closed`: `q`, `person`, `priority`), `everyone` (left out: yours). `person: "me"` is whoever opens it |
 
@@ -1308,6 +1312,12 @@ A work order's `related` lists the jobs linked with it: [{`how`, `id`, `number`,
 `planned_for`, `closed`, `subject`, `by_hand`}], where `how` is `waits_for`, `waited_for_by`, `repair_from`, `repair`,
 `same_cause` or `copy_of`. An open job that waits for others has `waits_for`, those not done yet, on its row in every
 list too, and in the answer to `work_orders.status`: starting it anyway is allowed, so say so before you do.
+
+A job says who did what on it: `closed_by_name`, each checklist line's `done_by_name` and `done_on` (an answer's
+`by_name` is in its `answer`), a package line's `by_name` and `on`, `status_history` and `note_history` with `by_name`,
+and `note_lines` [{`text`, `on`, `by_name`}], its note in the pieces it was written in. A name is `""` when the record
+doesn't say. `corrections` lists each time its close was put right, the first first: [{`on`, `by_name`, `reason`, `how`
+(`corrected` or `reopened`), `words` (what was put right), `was` {`on`, `by_name`, `notes`, `did` [lines]}}].
 
 A closed job's `what_failed` has `can` [{`action_id`, `places` [{`id`, `name`}], `position_id`, `reason`}]: what
 `what-failed` can be said of (`action_id` null: the job itself, closed with nothing recorded; `position_id` null: say
@@ -1895,6 +1905,7 @@ never its address or secret); nothing over the API can change them.
 | `work_order.closed` | It's closed, with what was done. |
 | `work_order.cancelled` | It's cancelled. |
 | `work_order.failure_said` | Somebody said what failed on one that had closed, or changed it. |
+| `work_order.reopened` | One that had closed was opened again: it was closed by mistake. |
 | `asset.stopped` | A stop is recorded on an asset, on a job, a failure report or the asset itself. |
 | `asset.running` | It ran again: the end of a stop that was still going, or of one recorded after the fact (sent with its `asset.stopped`). |
 | `work_order.assigned` | It's given to somebody, or taken off everybody. Several changed at once are one each. |
@@ -1942,6 +1953,8 @@ Every body has the same outside, and the record in `data`:
   and `notes`, and `cause` where one was given), and `answers` where its checklist asked for some (`text`, `value`, `unit`, `ok`, `note`); `work_order.cancelled` has `closed` and `cancel_reason`.
 - `work_order.failure_said` has the job as `work_order.closed` does (its `actions` as they are now), and `changed`:
   `action_id`, `failure_mode`, `reason` (a replacement's), `was` (both, as they were), `asset`, `on` and `by`.
+- A close that's put right (the wrong day, or the wrong work) sends `work_order.closed` again, with `corrected`: true and
+  everything as it is now. `work_order.reopened` has `reopened`: `on`, `by` and `reason`.
 - `assigned_to` has the lead first; `id` is null for a typed name, and for a group, which
   has `group_id`. `priority` is `urgent`, `high`, `normal`,
   `low` or null.
