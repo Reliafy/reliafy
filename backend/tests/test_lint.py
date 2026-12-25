@@ -95,6 +95,7 @@ MYPY_MODULES = [
     "backend/maintenance/store_tables.py",
     "backend/routers/maintenance/stores.py",
     "backend/maintenance/long_work.py",
+    "backend/maintenance/marks.py",
     "backend/services/compare_windows.py",
     "backend/services/group_curves.py",
     "backend/services/decisions/fleet/counts.py",

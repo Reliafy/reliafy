@@ -210,14 +210,14 @@ class ProductOps:
         """Every position in a product's design (memoised until the next change). A
         design's tasks are its maintenance programme, never due themselves: the items
         built from it carry copies that are."""
-        memo = self._memo.get("design_ids")
-        if memo is None:
-            memo = set()
+        def work_out() -> set[str]:
+            out: set[str] = set()
             for top in self.s.nodes(self.org, "Position"):
                 if top.get("design") and self._parent(top["id"]) is None:
-                    memo |= {p["id"] for p in self._tree_positions(top["id"])}
-            self._memo["design_ids"] = memo
-        return memo
+                    out |= {p["id"] for p in self._tree_positions(top["id"])}
+            return out
+
+        return self._until_written("design_ids", ("Position", "PART_OF"), work_out)
 
     def _live_design(self, product_id) -> dict:
         node = self._get(str(product_id or ""), "Position")

@@ -36,6 +36,7 @@ import time
 from typing import Iterator
 
 from backend.maintenance import store as _store
+from backend.maintenance.marks import Marks
 from backend.maintenance.store import Projector, SqliteEventLog, UnknownEvent, _notify, _now, new_id, open_sqlite
 
 logger = logging.getLogger(__name__)
@@ -375,6 +376,7 @@ class Neo4jGraphStore:
         self._local = threading.local()  # the event being projected, per thread
         self._gap: tuple[int, float] | None = None
         self._event_counts: dict[str, int] = {}
+        self.marks = Marks()  # what has been written, by label and edge type (marks.py)
         self._epoch_ok: int | None = None  # the log's purge count this graph was last found built at
         self.write_windows: dict = {}
         self.series_days: dict = {}
@@ -442,7 +444,15 @@ class Neo4jGraphStore:
         except TransientError:  # a deadlock with another writer: try again from the top
             logger.info("maintenance event %s: transient Neo4j error; retrying", seq, exc_info=True)
             return False
-        return bool(rows and rows[0]["ok"])
+        ok = bool(rows and rows[0]["ok"])
+        if ok:
+            self._mark(pending)
+        return ok
+
+    def _mark(self, pending: _Pending) -> None:
+        """Count what was written, once it's in the graph: a list read before that shows as changed."""
+        for name in {n["label"] for n in pending.nodes.values()} | {type for _, type, _, _ in pending.edges}:
+            self.marks.wrote(name)
 
     def _rows(self, pending: _Pending) -> tuple[list, list, list]:
         nodes = [node_row(self.ns, org, id, n["label"], json.dumps(n["props"]), n["props"], n["w"])
@@ -494,6 +504,7 @@ class Neo4jGraphStore:
             done = 0
             while True:
                 applied = self._known = self._meta()[0]
+                self.marks.applied(applied)
                 events = self.log.since(applied, _store.SYNC_BATCH)
                 if self._purged_since_built(applied):
                     logger.warning("maintenance log: events were erased since this graph was built; rebuilding")
@@ -508,6 +519,7 @@ class Neo4jGraphStore:
                         raced = True
                         break
                     applied = self._known = e["seq"]
+                    self.marks.applied(applied, own=True)
                     done += 1
                 if raced:
                     self._event_counts.clear()  # counted again from the log
@@ -613,7 +625,9 @@ class Neo4jGraphStore:
             self._known = 0
             self._gap = None
             self._event_counts.clear()
-            return self.sync()
+            done = self.sync()
+            self.marks.wrote_everything()
+            return done
 
     def events(self, org: str, limit: int = 100, since: int | None = None, type: str | None = None) -> list[dict]:
         return self.log.recent(org, limit, since, type)
@@ -628,6 +642,7 @@ class Neo4jGraphStore:
     def _write_now(self, pending: _Pending) -> None:
         """A write outside an event (tests): applied at once."""
         self.conn.run(UNCHECKED, write_params(self.ns, *self._rows(pending)), write=True)
+        self._mark(pending)
 
     def _target(self) -> tuple[_Pending, bool]:
         pending = self._pending()

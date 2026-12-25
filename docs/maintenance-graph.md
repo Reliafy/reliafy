@@ -1898,6 +1898,24 @@ Numbers may skip: one given to a change that is then refused isn't used again. A
 device's change runs on a throwaway copy of the workspace, which takes its
 numbers from the workspace's counter too.
 
+### Raising thousands in one run
+
+What a `Maintenance` works out is forgotten at every event, because any event may change
+it. A run that raises 6,000 jobs writes 12,000 events, so a list over the whole workspace
+made for each job costs more the bigger the workspace is: 2,000 assets with three packages
+each didn't finish in 25 minutes.
+
+`Maintenance._until_written(name, made_from, work_out)` keeps such a list from one event to
+the next until a node or an edge it's made from is written. The store counts what it writes
+by label and edge type (`marks.py`), and counts everything at once when the graph may have
+changed in a way it didn't see: a rebuild, a rollback, another process's events. Kept this
+way: which package each task is in, the positions in products' designs, the failure
+reports' linked jobs and the hourly rates. The number counter is seeded from the graph once
+a run. The same 2,000 assets now take 23 seconds.
+
+`made_from` must name everything the list reads, and nobody may change the list they're
+given. A list that a job's own event changes (one over every work order) gains nothing here.
+
 ## Stock counts and spares for the year
 
 - **A dated count.** `stock.counted {part_id, location_id, counted, delta, on,

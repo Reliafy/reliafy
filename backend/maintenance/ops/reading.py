@@ -861,14 +861,20 @@ class ReadingOps:
 
     def _reports_linking(self, work_order_id: str) -> list[dict]:
         """The failure reports with a corrective action linked to this work order."""
-        out = []
+        linking = self._until_written("reports_linking", ("FailureReport",), self._actions_by_job)
+        out = [{"id": r["id"], "label": self._report_label(r), "title": r.get("title"),
+                "status": r.get("status"), "action": {"id": a["id"], "what": a.get("what")},
+                "position_id": r.get("position_id")} for r, a in linking.get(work_order_id, ())]
+        return sorted(out, key=lambda x: x["label"])
+
+    def _actions_by_job(self) -> dict[str, list[tuple[dict, dict]]]:
+        """Each work order that is a failure report's corrective action: [(the report, its action)]."""
+        out: dict[str, list[tuple[dict, dict]]] = {}
         for r in self.s.nodes(self.org, "FailureReport"):
             for a in r.get("actions") or []:
-                if a.get("work_order_id") == work_order_id:
-                    out.append({"id": r["id"], "label": self._report_label(r), "title": r.get("title"),
-                                "status": r.get("status"), "action": {"id": a["id"], "what": a.get("what")},
-                                "position_id": r.get("position_id")})
-        return sorted(out, key=lambda x: x["label"])
+                if a.get("work_order_id"):
+                    out.setdefault(a["work_order_id"], []).append((r, a))
+        return out
 
     def _package_wo_view(self, w: dict) -> dict:
         """A work package's work order's lines, as the page groups them: each task's line

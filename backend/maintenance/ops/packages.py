@@ -229,10 +229,10 @@ class PackageOps:
     def _package_index(self) -> dict:
         """Each task in a package that isn't retired: {task_id: {package, root, member,
         active}}; active when neither it nor a package it's layered on is paused."""
-        memo = self._memo.get("package_index")
-        if memo is not None:
-            return memo
-        out = {}
+        return self._until_written("package_index", ("WorkPackage", "LAYERED_ON"), self._packaged_tasks)
+
+    def _packaged_tasks(self) -> dict:
+        out: dict = {}
         for pkg in self.s.nodes(self.org, "WorkPackage"):
             if pkg.get("retired"):
                 continue
@@ -241,7 +241,6 @@ class PackageOps:
             for member in pkg.get("members") or []:
                 out[member["task_id"]] = {"package": pkg, "root": chain[-1], "member": member,
                                           "active": status == "active", "held": status == "paused"}
-        self._memo["package_index"] = out
         return out
 
     def _owed(self, task: dict) -> bool:
