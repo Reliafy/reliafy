@@ -197,6 +197,8 @@ test("adding from each row's menu grows the tree: a function, its failures and m
   await fromMenu(page, `^Failure mode: Bearing worn ${tag}`, `Failure mode: Bearing worn ${tag}`, "Delete…");
   const delMode = page.getByRole("alertdialog", { name: `Delete “Bearing worn ${tag}”?` });
   await expect(delMode).toContainText("Nothing else is under it.");
+  // The mode's details have arrived: a read of it still on its way would find it gone.
+  await expect(page.locator(".mresp-links")).toBeVisible();
   await delMode.getByRole("button", { name: "Delete the failure mode" }).click();
   await expect(trow(page, `^Failure mode: Bearing worn ${tag}`)).toHaveCount(0);
   await page.locator(".toast-screen").getByRole("button", { name: "Undo" }).click();
