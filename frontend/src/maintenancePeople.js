@@ -73,8 +73,9 @@ export function handedText(counts, to) {
 export const PRIORITY_FILTER = [{ value: "", label: "Any priority" },
   ...PRIORITIES.map(({ value, label }) => ({ value, label })), { value: "none", label: "None set" }];
 
-export const usesPeople = (rows = []) => rows.some((w) => w.people?.length);
-export const usesPriority = (rows = []) => rows.some((w) => w.priority);
+// rows: null while they're being read.
+export const usesPeople = (rows) => (rows || []).some((w) => w.people?.length);
+export const usesPriority = (rows) => (rows || []).some((w) => w.priority);
 
 // Everyone the list can be narrowed to: me (in a team), nobody, the team, then the others on its work orders
 // (typed names, and people who have left). `chosen`: the address's, kept in the list when nobody has it now.

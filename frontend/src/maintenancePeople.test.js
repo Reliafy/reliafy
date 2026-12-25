@@ -63,6 +63,7 @@ test("the person filter offers me, nobody, the team, then everyone else on the l
   assert.deepEqual(labels([], { members: MEMBERS }, "name:Gone Ltd").at(-1), "Gone Ltd");
   assert.ok(usesPeople(ROWS) && usesPriority(ROWS));
   assert.ok(!usesPeople([{ people: [] }]) && !usesPriority([{ priority: null }]));
+  assert.ok(!usesPeople(null) && !usesPriority(null)); // a place chosen on Orders: its list is on its way
 });
 
 test("a group leads a job until one of them takes it", () => {
