@@ -32,6 +32,8 @@ MAX_DATES = 100
 MAX_SCOPE = 200
 MAX_HOURS = 24 * 366
 MAX_COST = 1e12
+#: How far ahead the next shut of one linked to a bigger package is looked for, in days.
+NEXT_WITHIN = 5 * 366
 #: The most dates "All dates in a window" lists (a daily task over 10 years is 3,653).
 WINDOW_DATES = 4000
 
@@ -208,6 +210,9 @@ class ShutdownOps:
             today = self.today()
             if sd.get("dates"):
                 nxt = next((d for d in sd["dates"] if d >= today), None)
+            elif self._meets(pkg) is not None:  # not one a bigger package's visit covers (visits_meet.py)
+                far = date.fromordinal(date.fromisoformat(today).toordinal() + NEXT_WITHIN).isoformat()
+                nxt = next(iter(self.days_held(pkg, today, far, 1)), None)
             else:
                 yesterday = (date.fromisoformat(today).toordinal() - 1)
                 found = self._cadence(pkg).after(date.fromordinal(yesterday).isoformat())

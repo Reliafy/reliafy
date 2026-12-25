@@ -224,11 +224,14 @@ def joined(names: list[str], last: str = "and") -> str:
     return names[0] if len(names) == 1 else f"{', '.join(names[:-1])} {last} {names[-1]}" if names else ""
 
 
-def asked_name(ask: dict) -> str:
-    """Who an ask of a step is to, in a sentence: the group, or people by name ("Eli or Fay" when either will do)."""
-    people = [p["name"] or "Someone who has left" for p in ask.get("people") or []]
-    either = not ask.get("group_id") and len(people) > 1 and ask["need"] == ANY
-    return joined(people, "or") if either else ask["name"]
+def asked_name(ask: dict, authors=()) -> str:
+    """Who an ask of a step is to, in a sentence: the group, or people by name ("Eli or Fay" when either will do).
+    ``authors``: whose change it is, who aren't named unless the rule lets them approve their own."""
+    named = [] if ask.get("group_id") else ask.get("people") or []
+    others = [p for p in named if ask.get("own") or p["uid"] not in authors]
+    if not others or (len(others) == len(named) and (len(named) == 1 or ask["need"] != ANY)):
+        return ask["name"]  # with nobody else to name, the request says it's stuck (requests.stuck)
+    return joined([p["name"] or "Someone who has left" for p in others], "or" if ask["need"] == ANY else "and")
 
 
 def problems(rule: dict, groups: dict, team: Team) -> list[str]:

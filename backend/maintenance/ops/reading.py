@@ -861,20 +861,27 @@ class ReadingOps:
 
     def _reports_linking(self, work_order_id: str) -> list[dict]:
         """The failure reports with a corrective action linked to this work order."""
-        out = []
+        linking = self._until_written("reports_linking", ("FailureReport",), self._actions_by_job)
+        out = [{"id": r["id"], "label": self._report_label(r), "title": r.get("title"),
+                "status": r.get("status"), "action": {"id": a["id"], "what": a.get("what")},
+                "position_id": r.get("position_id")} for r, a in linking.get(work_order_id, ())]
+        return sorted(out, key=lambda x: x["label"])
+
+    def _actions_by_job(self) -> dict[str, list[tuple[dict, dict]]]:
+        """Each work order that is a failure report's corrective action: [(the report, its action)]."""
+        out: dict[str, list[tuple[dict, dict]]] = {}
         for r in self.s.nodes(self.org, "FailureReport"):
             for a in r.get("actions") or []:
-                if a.get("work_order_id") == work_order_id:
-                    out.append({"id": r["id"], "label": self._report_label(r), "title": r.get("title"),
-                                "status": r.get("status"), "action": {"id": a["id"], "what": a.get("what")},
-                                "position_id": r.get("position_id")})
-        return sorted(out, key=lambda x: x["label"])
+                if a.get("work_order_id"):
+                    out.setdefault(a["work_order_id"], []).append((r, a))
+        return out
 
     def _package_wo_view(self, w: dict) -> dict:
         """A work package's work order's lines, as the page groups them: each task's line
         (its checklist index and whether it's ticked), its steps' indices, where it is,
         the package or layer it came from, its instructions, counter and trade, and (while it's
-        open) the failure modes at its position, for a problem found there to name."""
+        open) the failure modes at its position, for a problem found there to name; ``failure_mode_id``
+        of them, the one the task is for, when it's for exactly one."""
         checklist = w.get("checklist") or []
         lines = []
         modes: dict[str, list] = {}
@@ -884,6 +891,11 @@ class ReadingOps:
                 modes[pid] = [{"id": m["id"], "text": m["text"]}
                               for m in sorted(self._modes_on(pid), key=lambda m: m["text"].lower())]
             return modes[pid]
+
+        def to_name(record: dict) -> dict:
+            here = modes_at(record["position_id"])
+            own = [m["id"] for m in self._task_modes(record["task_id"])]
+            return {"failure_modes": here, **({"failure_mode_id": own[0]} if len(own) == 1 and own[0] in {m["id"] for m in here} else {})}
         for record in w.get("lines") or []:
             tid = record["task_id"]
             index = next((i for i, c in enumerate(checklist) if c.get("task_id") == tid and not c.get("step")), None)
@@ -895,7 +907,7 @@ class ReadingOps:
             lines.append({**record, "index": index, "done": bool(entry.get("done")), "state": state,
                           **({"reason": mark.get("reason")} if state == "not_done" else {}),
                           **({"finding": mark.get("finding")} if state == "problem" else {}),
-                          **({"failure_modes": modes_at(record["position_id"])}
+                          **(to_name(record)
                              if record.get("position_id") and w["status"] in OPEN_STATUSES else {}),
                           "steps": [i for i, c in enumerate(checklist) if c.get("task_id") == tid and c.get("step")],
                           "subject": self._subject_brief(where),
@@ -1061,6 +1073,7 @@ class ReadingOps:
         # What closing it most likely records (close_preset.py), and when its asset was stopped (stops.py).
         out |= self._work_order_stops(out, position_id)
         out["related"] = self.related_jobs(w)  # the jobs linked with it, and the one it's a copy of (job_links.py)
+        out["covered_visits"] = self.same_stop(w)[0]  # other packages' visits this one covers (visits_meet.py)
         # The requests it answers (work_requests.py), where there are any.
         out |= self._requests_view(id)
         # Once it's closed: what may be said of what failed, and what has been since (failure_said.py).

@@ -197,6 +197,8 @@ test("adding from each row's menu grows the tree: a function, its failures and m
   await fromMenu(page, `^Failure mode: Bearing worn ${tag}`, `Failure mode: Bearing worn ${tag}`, "Delete…");
   const delMode = page.getByRole("alertdialog", { name: `Delete “Bearing worn ${tag}”?` });
   await expect(delMode).toContainText("Nothing else is under it.");
+  // The mode's details have arrived: a read of it still on its way would find it gone.
+  await expect(page.locator(".mresp-links")).toBeVisible();
   await delMode.getByRole("button", { name: "Delete the failure mode" }).click();
   await expect(trow(page, `^Failure mode: Bearing worn ${tag}`)).toHaveCount(0);
   await page.locator(".toast-screen").getByRole("button", { name: "Undo" }).click();
@@ -467,7 +469,10 @@ test("at 400 px nothing scrolls sideways, on either tab; a mode opens as a sheet
   await expect(table(page)).toBeVisible();
   expect((await overflow(page)).side).toBe(0);
   await pickRow(page, `Failure mode: Bearing seizes No flow Pump water ${tag}`);
-  await expect(page.getByRole("complementary", { name: "Details" })).toBeVisible();
+  const sheet = page.getByRole("complementary", { name: "Details" });
+  await expect(sheet).toBeVisible();
+  // It takes the whole width, not a side panel's 340 px.
+  await expect.poll(() => sheet.evaluate((n) => { const b = n.getBoundingClientRect(); return [b.left, b.width]; })).toEqual([0, 400]);
   expect((await overflow(page)).side).toBe(0);
   await expect(page.getByRole("button", { name: "Full screen", exact: true })).toHaveCount(0);
   await expectHealthy(page, problems, { label: "rcm at 400 px", root: ".tx" });

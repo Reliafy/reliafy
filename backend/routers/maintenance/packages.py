@@ -101,15 +101,16 @@ def update_package(package_id: str, body: dict = Body(...), m: Maintenance = Dep
 @router.put("/packages/{package_id}/overlap")
 def set_package_overlap(package_id: str, body: dict = Body(...),
                         m: Maintenance = Depends(maintenance_write)) -> JSONResponse:
-    """How a top package's visits relate to others on its asset: {covers?, joins?, needs?: [package ids],
-    early_days?, when_covered?: restart | keep | by_timing (null too)}. A field left out keeps what's
-    stored; [] clears a list. Recorded only: no due date or visit changes. Also over MCP and the CLI:
-    maintenance packages.set_overlap."""
+    """How a top package's visits meet others' on its asset: {covers?, joins?, needs?: [package ids],
+    early_days?, when_covered?: restart | keep | by_timing (null too), dry_run?}. A field left out keeps what's
+    stored; [] clears a list. The packages' next visits follow it; ``warnings`` says where one won't. dry_run true
+    saves nothing and answers with the next visits as they'd be: {package, visits, others, warnings}. Also over
+    MCP and the CLI: maintenance packages.set_overlap."""
     when = body.get("when_covered")
     if "when_covered" in body and when is None:
         when = "by_timing"
-    return _run(m.set_package_overlap, package_id, body.get("covers"), body.get("joins"), body.get("needs"),
-                body.get("early_days"), when)
+    go = m.preview_package_overlap if body.get("dry_run") else m.set_package_overlap
+    return _run(go, package_id, body.get("covers"), body.get("joins"), body.get("needs"), body.get("early_days"), when)
 
 
 @router.post("/{kind}/{target_id}/out-of-service")

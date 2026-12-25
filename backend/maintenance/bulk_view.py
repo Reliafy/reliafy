@@ -34,6 +34,8 @@ def _copy(value):
 
 
 class BulkView:
+    marks = None  # what's here was read once: a list made from it isn't kept past it (marks.py)
+
     def __init__(self, store, org: str, labels: tuple[str, ...], types: tuple[str, ...]):
         self._store = store
         self._org = org

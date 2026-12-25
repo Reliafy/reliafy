@@ -273,7 +273,7 @@ def _held(m, kind: str, context: dict, plan: dict) -> dict:
     team = m._need_team()
     steps = [[_words.step_text(a, a["name"]) for a in s["asks"]] for s in plan["steps"]]
     return {"kind": kind, "rules": [{"id": r["id"], "title": _words.rule_title(r, team.currency)} for r in plan["rules"]],
-            "steps": steps, "who": _words.who_in_order(plan["steps"]), "facts": _words.facts_texts(plan["facts"], team.currency),
+            "steps": steps, "who": _words.who_in_order(plan["steps"], {m.actor, *(context.get("author_ids") or [])}), "facts": _words.facts_texts(plan["facts"], team.currency),
             "says": (context.get("says") or [])[:20], "cost_note": _words.cost_note(plan["facts"], team.currency), "now": plan["after"], "send": SEND_ACTION}
 
 

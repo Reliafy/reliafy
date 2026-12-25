@@ -88,6 +88,25 @@ def test_neo4j_graph_is_the_sqlite_graph_and_writers_never_double_apply(spaces):
     assert a.rebuild() == last and a.snapshot() == sqlite.snapshot()
 
 
+def test_a_list_kept_past_changes_shows_what_another_process_wrote(spaces):
+    conn, org, log, ns = neo4j_support.connection(), _org(), _shared_log(), spaces()
+    a, b = (Neo4jGraphStore(conn, PROJECTORS, log, version=PROJECTION_VERSION, namespace=ns) for _ in "ab")
+    here, there = Maintenance(a, org, "A"), Maintenance(b, org, "B")
+    pump = here.create_position("Pump")["id"]
+    task = here.create_task(pump, "Check the seal", 1, "months")["id"]
+    package = here.create_package("Service", position_id=pump, every=1, unit="months", tasks=[task])["id"]
+    kept = here._package_index()
+    assert kept[task]["active"]
+    here.create_position("Fan")
+    assert here._package_index() is kept  # its own change, to something else
+    there.pause_package(package, reason="Laid up")
+    here.create_position("Compressor")
+    assert not here._package_index()[task]["active"]
+    a.rebuild()
+    here._memo.clear()
+    assert not here._package_index()[task]["active"]
+
+
 def test_the_mirror_keeps_up_in_step_across_instances(spaces):
     conn, org, log, ns = neo4j_support.connection(), _org(), _shared_log(), spaces()
     one = GraphStore(":memory:", PROJECTORS, log, version=PROJECTION_VERSION)

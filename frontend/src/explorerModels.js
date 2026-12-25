@@ -317,6 +317,16 @@ export function rowActions(r, { viewOnly = null } = {}) {
   ].filter(Boolean);
 }
 
+// What a stale row's details say, and the button that puts it right: {text, action: {id, label} or null}. A class's
+// model is refitted on the class, so that one only says so; so does a row nobody here may change.
+export function staleSaid(link, { canEdit = true } = {}) {
+  if (!link?.stale) return null;
+  const action = !canEdit ? null : link.role === "fitted" ? { id: "model-refit", label: "Refit it…" }
+    : link.role === "bayesian" ? { id: "model-bayes", label: "Update it…" } : null;
+  // The button says what to do, so the words needn't.
+  return { text: action ? link.stale.replace(/(\. Refit it|: update it with (them|it))$/, "") : link.stale, action };
+}
+
 // A row whose model takes covariates that can be fixed at the position: {source, ref}, or null. An
 // NSWC-11 record (or one saved with all its covariates fixed), an accelerated life model, or a
 // covariate (proportional-hazards) model.

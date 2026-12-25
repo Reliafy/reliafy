@@ -8,6 +8,8 @@ import {
   setPositionModelUsageRate,
   listMeasurementPoints, listPositionModels, listRbds, listRecurrentModels, unlinkPositionModel, updateModelParams,
 } from "../api.js";
+import Button from "./ui/Button.jsx";
+import Callout from "./ui/Callout.jsx";
 import Chip from "./ui/Chip.jsx";
 import Field from "./ui/Field.jsx";
 import { Checkbox, Select, TextInput } from "./ui/Controls.jsx";
@@ -28,7 +30,7 @@ import { optimisePath, setsLine } from "../taskOptimise.js";
 import { explorerHere } from "../products.js";
 import {
   b10Text, boundsLabel, countsText, enteredParams, enteredStart, fmt, forText, headline,
-  isLifeModelLink, meanText, rowActions, unitWord, usedText, withBounds, ASSIGN_KINDS, assignGroups, sameNamed,
+  isLifeModelLink, meanText, rowActions, staleSaid, unitWord, usedText, withBounds, ASSIGN_KINDS, assignGroups, sameNamed,
 } from "../explorerModels.js";
 import { strategyHeadline } from "../positionStrategy.js";
 import "./MeasurementTable.css";
@@ -116,8 +118,7 @@ export function ModelCell({ r, col }) {
     case "source":
       return (
         <span className="ml-src" title={`${link.source_text}. For: ${forText(link)}.`}>
-          {link.source_text}
-          {link.failure_modes?.length > 0 && <span className="rw-sum text-muted xs">For: {forText(link)}</span>}
+          {link.source_text}{link.failure_modes?.length > 0 && <span className="text-muted">. For: {forText(link)}</span>}
         </span>
       );
     case "numbers": {
@@ -229,6 +230,7 @@ export function ModelSide({ r, phone, expanded, onExpand, onCollapse, onClose, h
   const d = state.id === link.id ? state.data : null;
   const model = link.model;
   const unit = model?.unit || "";
+  const stale = staleSaid(link, { canEdit });
   return (
     <Panel mode={panelMode({ phone, expanded })} className="mt-panel ml-panel" ariaLabel="Details"
            kind="Life model" where={model?.kind || ""} title={r.ref.name} headingRef={headingRef}
@@ -241,7 +243,11 @@ export function ModelSide({ r, phone, expanded, onExpand, onCollapse, onClose, h
           <p className="field-error">The saved model behind this is gone (deleted, or not yours to open any more). Replace it with another, or unlink it.</p>
         ) : (
           <>
-            {link.stale && <p className="ml-stale" role="note">{link.stale}.</p>}
+            {stale && (
+              <Callout tone="warning" role="note" className="m-0" actions={stale.action && (
+                <Button variant="secondary" size="sm" onClick={() => onAction(r, stale.action.id)}>{stale.action.label}</Button>
+              )}>{stale.text}.</Callout>
+            )}
             {link.unit_check && <p className="ml-stale" role="note">{link.unit_check}</p>}
             {model.edited && <p className="text-muted sm wrap-anywhere m-0">{model.edited.text}.</p>}
             {canEdit && isLifeModelLink(link) && (

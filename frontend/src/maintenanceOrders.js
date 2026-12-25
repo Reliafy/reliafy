@@ -221,14 +221,20 @@ export function groupDue(rows = []) {
   return out;
 }
 
+// Whether a group's visit can be raised from its heading: not while the package's work order is open (the next visit
+// is raised once it's closed), nor with a job for every task already.
+export const canRaise = (g) => !!g.package && g.package.active !== false && !g.package.open_work_order
+  && !g.tasks.every((t) => t.open_work_order);
+
 // What "Create work orders" will raise for these due tasks: one per active
 // package with a task still to raise (its visit), one per task in no package. A
-// paused package's tasks wait for it; a task with a work order open has one.
+// paused package's tasks wait for it; a task with a work order open has one, and
+// so has a package: its next visit is raised once that one is closed.
 export function createPlan(rows = []) {
   const packages = new Set();
   let tasks = 0;
   for (const t of rows) {
-    if (t.open_work_order || t.held) continue;
+    if (t.open_work_order || t.package?.open_work_order || t.held) continue;
     if (t.package?.id) {
       if (t.package.active !== false) packages.add(t.package.id);
     } else tasks += 1;

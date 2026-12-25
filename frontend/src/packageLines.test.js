@@ -96,6 +96,15 @@ test("a saved answer reads back, and starts the form again as it was", () => {
   assert.equal(draftOf(LINES[1], "not_done").text, "no access");
 });
 
+test("a problem starts on the failure mode its task is for", () => {
+  const line = { state: "todo", failure_modes: [{ id: "m1", text: "Seal leaks" }, { id: "m2", text: "Seizes" }], failure_mode_id: "m1" };
+  assert.deepEqual(draftOf(line, "problem").mode, { choice: "id:m1", typed: "" });
+  assert.equal(draftOf(line, "not_done").mode, null);
+  assert.equal(draftOf({ ...line, failure_mode_id: undefined }, "problem").mode, null); // for none of them, or for several
+  // Put to "Not known" and saved: that's kept, not started again on the task's.
+  assert.equal(draftOf({ ...line, state: "problem", finding: { kind: "inspect", finding: "degraded" } }, "problem").mode, null);
+});
+
 test("a failure mode is asked only for a finding at a position", () => {
   assert.equal(asksMode({ failure_modes: [] }, "found_failed"), true);
   assert.equal(asksMode({ failure_modes: [] }, "other"), false);

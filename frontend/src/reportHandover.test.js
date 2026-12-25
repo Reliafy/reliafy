@@ -27,6 +27,9 @@ test("who has it: you or their name, by when, and who asked (the question is a c
   // Past its day: said here as Home says it.
   assert.equal(withFact({ name: "Lee Carter", due: "2027-01-22" }, null, (d) => d, "2027-02-01").value, "Lee Carter, was due 2027-01-22");
   assert.equal(withFact({ name: "Lee Carter", due: "2027-01-22" }, null, (d) => d, "2027-01-22").value, "Lee Carter, by 2027-01-22");
+  // Their part done: what they did, not a day that's behind them.
+  assert.deepEqual(withFact({ name: "Lee Carter", due: "2027-01-22", by: "Alex", on: "2027-01-19", answered: { at: "2027-01-21T09:00:00+00:00", what: "investigated" } },
+    null, (d) => d, "2027-02-01"), { value: "Lee Carter", bound: "given by Alex, 2027-01-19 · recorded the investigation 2027-01-21" });
 });
 
 test("a position with the names above it, so two of one name can be told apart", () => {

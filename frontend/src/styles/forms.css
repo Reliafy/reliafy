@@ -275,6 +275,9 @@ button.more-btn svg { width: 16px; height: 16px; }
   font-variant-numeric: tabular-nums;
   flex: none;
 }
+/* A chip that says more than a word or two ("On condition · every 500 hours or 6 months, whichever comes first")
+   wraps inside itself in a panel's heading, rather than run out of its box. */
+.pnl-status > .chip { white-space: normal; overflow-wrap: anywhere; }
 .chip-neutral { color: var(--text-secondary); background: var(--bg-subtle); border-color: var(--border); }
 .chip-accent { color: var(--accent-text); background: var(--accent-subtle); border-color: var(--accent-border); }
 .chip-success { color: var(--success-text); background: var(--success-bg); border-color: var(--success-border); }

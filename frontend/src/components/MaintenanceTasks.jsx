@@ -94,7 +94,7 @@ export function TasksCard({ subject, tasks, itemTasks = [], modes = [], counters
         {ofItem && <> <Link to={subjectPath(t.subject)} className="maint-badge" title="The fitted item's own task: it leaves with the item">
           {t.subject.name}'s</Link></>}
         <div className="text-muted sm">{[TASK_SOURCES[t.source], t.reference, t.failure_mode && `prevents: ${t.failure_mode.text}`,
-          t.trade && `needs: ${t.trade}`, whileStoredText(t), t.include_positions && "lists the positions here"]
+          t.trade && `trade: ${t.trade}`, whileStoredText(t), t.include_positions && "lists the positions here"]
           .filter(Boolean).join(" · ")}</div></td>
       <td className="text-muted sm">{everyText(t)}</td>
       <td className="text-muted sm">

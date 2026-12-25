@@ -457,6 +457,60 @@ def test_two_of_three_means_two_different_people(crew, asked):
     assert crew.on("fay").answer_approval(asked, "approve")["step"] == 2
 
 
+def test_it_doesnt_say_it_waits_for_whoever_changed_it_unless_they_may_approve_it(crew, plant, drafts):
+    """The people a rule names are named; the author among them only when the rule lets them approve their own."""
+    def asked_by_alex(steps, **options):
+        rule = crew.rule("plan_change", steps, **options)
+        draft = drafts.open(change(plant["grease"], interval=2))
+        with pytest.raises(Held) as held:
+            crew.on("alex").issue_draft(draft)
+        r = crew.on("alex").request_approval("plan_change", {"task_ids": [plant["grease"]]}, draft, draft_id=draft)
+        crew.on("alex").withdraw_approval(r["id"])
+        crew.on("dana").remove_approval_rule(rule)
+        assert held.value.answer["who"] == r["waiting_for"]  # the same before it's sent
+        return r["waiting_for"]
+
+    assert asked_by_alex([(["alex", "bea"], "any")]) == "Bea"
+    assert asked_by_alex([(["alex", "bea", "cam"], "any")]) == "Bea or Cam"
+    assert asked_by_alex([(["alex", "bea", "cam"], "all")]) == "Bea and Cam"
+    assert asked_by_alex([(["alex", "bea"], "any")], own=True) == "Alex or Bea"
+    assert asked_by_alex([(crew.group("Reliability", "alex", "bea"), "any")]) == "Reliability"
+    crew.same_after_rebuild()
+
+
+def test_a_plans_version_says_why_it_was_changed_and_who_approved_it(crew, plant):
+    crew.rule("plan_change", [(["bea", "cam"], "any"), (["eli", "fay"], "any")])
+    alex = crew.on("alex")
+    plan = alex.create_plan(plant["pump"])
+    d = alex.open_draft("Winter plan", [change(plant["grease"], interval=2)], plan["id"], reason="Two years of clean checks")
+    r = alex.request_approval("plan_change", {"task_ids": [plant["grease"]]}, d["id"], draft_id=d["id"])
+    # It's titled by its draft, and to the plan the draft is for.
+    assert r["subject"]["name"] == "Winter plan" and r["to"] == [{"id": plan["id"], "name": "Feed pump", "label": "Plan"}]
+    crew.on("bea").answer_approval(r["id"], "approve", "Watch the drive end")
+    crew.day = "2027-01-05"
+    crew.on("fay").answer_approval(r["id"], "approve")
+    [version] = alex.plan(plan["id"])["versions"]
+    assert (version["reason"], version["draft"]["title"]) == ("Two years of clean checks", "Winter plan")
+    assert version["approval"] == {"id": r["id"], "status": "approved", "after": False, "said": [
+        {"by": "Bea", "for": None, "on": "2027-01-03", "text": "Watch the drive end"},
+        {"by": "Fay", "for": None, "on": "2027-01-05", "text": ""}]}
+    assert alex.plan_page(plant["pump"])["versions"][0]["approval"] == version["approval"]
+    # One marked by hand came from no draft, and nobody was asked.
+    marked = alex.mark_plan_version(plan["id"], "As agreed on site")["versions"][0]
+    assert (marked["version"], marked["reason"], marked["approval"]) == (2, "", None)
+    crew.same_after_rebuild()
+
+
+def test_a_draft_for_no_plan_is_to_what_its_changes_are_on(crew, plant, rules, drafts):
+    alex, draft = crew.on("alex"), drafts.open(change(plant["test"], interval=18))
+    context = alex.draft_context([change(plant["test"], interval=18)])
+    r = alex.request_approval("plan_change", context, draft, draft_id=draft)
+    assert [(x["name"], x["label"]) for x in r["to"]] == [("Relief valve PSV-101", "Position")]
+    # One change on its own is to the record it changes.
+    r = alex.request_approval("plan_change", {"task_ids": [plant["test"]]}, plant["test"])
+    assert [(x["name"], x["label"]) for x in r["to"]] == [("Test the relief valve", "Task")]
+
+
 def test_the_sender_or_an_administrator_withdraws_it(crew, asked):
     with pytest.raises(NotYours, match="owner or an administrator can withdraw"):
         crew.on("eli").withdraw_approval(asked)

@@ -328,8 +328,8 @@ tick the positions, then say how they back each other up:
   chance a waiting one starts when it's switched in (blank: it always does).
 
 **Mark the set** saves it, and each member shows a small badge in the tree
-("1 of 2", or "Standby set"; hover for the set). A position is in one set at
-most. **Edit** and **Remove…** change a set later; it stays in the history.
+where there's room for it ("1 of 2", or "Standby set"). Hover over the
+position's name for the set. A position is in one set at most. **Edit** and **Remove…** change a set later; it stays in the history.
 
 **Build from what's inside…** then wires each set as redundancy, never in
 series: an "any of them" set as a k-of-n vote; a standby set of identical

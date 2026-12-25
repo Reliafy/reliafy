@@ -203,10 +203,9 @@ class OperationsOps:
                 rule = "on set dates"
             else:
                 try:
-                    days = [d.isoformat() for d in self._cadence(pkg).dates(start, end, MAX_WINDOWS)]
+                    days = self.days_held(pkg, start.isoformat(), end.isoformat(), MAX_WINDOWS)
                 except (ValueError, TypeError, KeyError):
                     days = []
-                days = [d for d in days if self._in_season(pkg, d)]
                 rule = self._cadence_text(pkg)
             hours = float(sd["duration_hours"])
             windows = []

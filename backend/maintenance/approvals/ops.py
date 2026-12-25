@@ -136,7 +136,7 @@ class ApprovalOps(GateOps, ApprovalSetupOps):
                       and not (r["carried"] or {}).get("ok"))
         again = not r["after"] and r["status"] != _requests.APPROVED and (mine or team.is_admin(self.actor))
         over = self._over(r) if again else None
-        return {**self._request_row(r), "says": _says_of(r)[:MAX_SAYS],
+        return {**self._request_row(r), "to": self._asked_of(r), "says": _says_of(r)[:MAX_SAYS],
                 "facts": _words.facts_texts(r["facts"], team.currency),
                 "rules": r["rules"], "steps": self._steps_view(r, groups, team),
                 "answers": [{**{k: a[k] for k in ("answer", "by", "for", "text", "on", "at")},
@@ -151,6 +151,17 @@ class ApprovalOps(GateOps, ApprovalSetupOps):
                         "ask_again": again and not over, "retry": failed},
                 # Said where sending it again would be. And before it's withdrawn: whether its change goes with it.
                 "why_not_again": over, "goes_with_it": bool(r["draft_id"] and r["context"].get("one_change"))}
+
+    def _asked_of(self, r: dict) -> list[dict]:
+        """What a request's change is to, ``[{id, name, label}]``: its subject; for a draft, whose title says what
+        changes and not on what, its plan, else the assets and places its changes are on."""
+        if r["subject"].get("label") != "PlanDraft":
+            return [r["subject"]]
+        draft = self.s.node(self.org, r["draft_id"] or "", "PlanDraft") or {}
+        ids = [draft["plan_id"]] if draft.get("plan_id") else [
+            *(r["context"].get("position_ids") or []), *(r["context"].get("location_ids") or [])]
+        found = [self.s.node(self.org, i) for i in ids]
+        return [{"id": n["id"], "name": n["name"], "label": n["label"]} for n in found if n]
 
     def _over(self, r: dict) -> str | None:
         """Why a request can't be sent again, when the draft that held its change is over; None: it isn't."""

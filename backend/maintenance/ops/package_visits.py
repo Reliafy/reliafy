@@ -48,7 +48,12 @@ class PackageVisitOps:
 
     def _generate_package(self, root: dict, until: str, today: str, out: dict) -> None:
         """One top package's turn in generate: its next visit's work order, or lines added
-        to the one still open for the visits that have come since."""
+        to the one still open for the visits that have come since. One linked to a bigger package goes by that
+        one's visits too (visits_meet_work.py)."""
+        self.settle_covers(root)
+        root = self._get(root["id"], "WorkPackage")
+        if self.keep_in_step(root, out):
+            root = self._get(root["id"], "WorkPackage")
         subject = self._package_subject(root)
         if subject is None or subject.get("retired"):
             raise Invalid(f"What {root['name']} is on has been retired: retire the package, or restore it.")
@@ -70,8 +75,10 @@ class PackageVisitOps:
                 out["lines_added"].append({"package": brief, "work_order": {"id": wo["id"], "number": wo["number"]},
                                            "lines": len(lines), "through": through})
             return
+        out["covered"] += [self._covered_brief(root, row) for row in state.get("covered") or []
+                           if row.due <= until and not any(x["package"]["id"] == root["id"] for x in out["covered"])]
         day = state["next_visit"]
-        while day and self.package_day(root, day) <= until:
+        while day and self._to_raise(root, day, until):
             number = self._visit_number(root, day, state["raised"])
             found = self._visit_lines(root, tree, day, number, skip=own_open)
             have = {t["id"] for t, _, _ in found}
@@ -81,7 +88,9 @@ class PackageVisitOps:
                 hours = None
                 if root["unit"] == "hours":
                     hours = self._visit_hours(root, day)
-                    number = next((n for n, h in self._cadence(root).marks_on(day) if h == hours), number)
+                    if root["timing"] == "fixed":  # counted from the last visit, its marks aren't its visits
+                        number = next((n for n, h in self._cadence(root).marks_on(day) if h == hours), number)
+                met = self._done_with(root, day)
                 ref = {"position_id": subject["id"]} if subject["label"] == "Position" else \
                     {"subject": {"kind": "location", "id": subject["id"]}}
                 self._emit("work_order.package_opened", {
@@ -92,7 +101,10 @@ class PackageVisitOps:
                 } | ({"trade": root["trade"]} if root.get("trade") else {})
                     # By operating hours: the counter reading the visit is for (the 100 h service).
                     | ({"visit_hours": hours} if root["unit"] == "hours" else {}))
-                self.note_visit(wid, root=root, day=day)
+                if met:
+                    self._note_met(wid, root, met)
+                else:
+                    self.note_visit(wid, root=root, day=day)
                 self._copy_needs(wid, [t for t, _, _ in found])
                 self._give_usual(wid, root)
                 if day < today:
@@ -148,8 +160,10 @@ class PackageVisitOps:
         if self._package_status(self._package_chain(pkg)) != "active":
             raise Invalid(f"{pkg['name']} isn't active: resume or restore it first.")
         today = self.today()
+        self.check_can_be_raised(root)
+        root = self._get(root["id"], "WorkPackage")
         state = self._package_state(root)
-        out: dict = {"work_orders": [], "visits": [], "lines_added": [], "skipped": []}
+        out: dict = {"work_orders": [], "visits": [], "lines_added": [], "skipped": [], "covered": []}
         if state["open"] is not None:
             self._generate_package(root, today, today, out)
             wo = self.work_order(state["open"]["id"])
@@ -162,27 +176,31 @@ class PackageVisitOps:
         if not out["work_orders"]:
             raise Invalid(f"Nothing is due on {root['name']}'s next visit ({until}): every task on it is retired, out "
                           "of service or has a work order of its own.")
-        return {"work_order": out["work_orders"][0], "raised": True, "lines_added": sum(
-                    x["lines"] for x in out["lines_added"]),
-                "package": {"id": root["id"], "name": root["name"]}}
+        self.visits_follow(self._get(root["id"], "WorkPackage"), out)
+        wo = out["work_orders"][0]
+        return {"work_order": self.work_order(wo["id"]) if len(out["work_orders"]) > 1 or out["covered"] else wo,
+                "raised": True, "lines_added": sum(x["lines"] for x in out["lines_added"]),
+                "package": {"id": root["id"], "name": root["name"]},
+                # A bigger package's visit: the jobs of others done with it, and the ones it covers (visits_meet.py).
+                "with_it": [{"id": x["id"], "number": x["number"], "title": x["title"]} for x in out["work_orders"][1:]],
+                "covered": out["covered"]}
 
     def packages_due(self, horizon_days: int) -> int:
         """How many active top packages would get a work order within the horizon (their
         next visit inside it, none open): for a dry run's count."""
         return sum(1 for p in self.s.nodes(self.org, "WorkPackage")
                    if not p.get("retired") and not self._pause_now(p) and not self._package_parent(p["id"])
-                   and (self.package_day(p, self._package_state(p)["next_visit"]) or "9999")
-                   <= self.raise_until(p, horizon_days))
+                   and (day := self._package_state(p)["next_visit"]) and self._to_raise(p, day, self.raise_until(p, horizon_days)))
 
     def _generate_packages(self, horizon_days: int, keep=None) -> dict:
         """Every active top package's turn in generate (``keep``: only those it accepts).
-        Each stands alone: one that can't is listed in skipped, and the others go ahead."""
-        out: dict = {"work_orders": [], "visits": [], "lines_added": [], "skipped": []}
+        Each stands alone: one that can't is listed in skipped, and the others go ahead. A package comes after
+        those that can cover or move its visits; the visits not raised because one does are in covered."""
+        out: dict = {"work_orders": [], "visits": [], "lines_added": [], "skipped": [], "covered": []}
         today = self.today()
-        roots = sorted((p for p in self.s.nodes(self.org, "WorkPackage")
-                        if not p.get("retired") and not self._pause_now(p) and not self._package_parent(p["id"])
-                        and (keep is None or keep(p))),
-                       key=lambda p: (p["name"].lower(), p["id"]))
+        roots = self._biggest_first([p for p in self.s.nodes(self.org, "WorkPackage")
+                                     if not p.get("retired") and not self._pause_now(p)
+                                     and not self._package_parent(p["id"]) and (keep is None or keep(p))])
         for root in roots:
             try:
                 self._generate_package(root, self.raise_until(root, horizon_days), today, out)
@@ -258,7 +276,7 @@ class PackageVisitOps:
         out["shutdown"] = self._shutdown_view(pkg)
         if pkg.get("visit_cost") is not None:  # charged once a visit, besides its tasks (visit_costs.py)
             out["visit_cost"] = pkg["visit_cost"]
-        # How its visits relate to other packages on the asset, recorded only (package_overlap.py).
+        # How its visits meet other packages' on the asset (package_overlap.py, visits_meet.py).
         out["overlap"] = self._overlap_view(pkg)
         if status == "retired":
             return out
@@ -310,6 +328,8 @@ class PackageVisitOps:
         if pkg["unit"] == "hours" and out["next_visit"]:
             out["next_visit_hours"] = self._visit_hours(pkg, out["next_visit"])
         self.package_moved(root, state, out)
+        if state.get("covered") and root["id"] == pkg["id"]:
+            out["covered_visits"] = [self.covered_view(row) for row in state["covered"]]  # due before next_visit
         out["next"] = self._package_next(pkg, out)
         return out
 
@@ -570,4 +590,6 @@ class PackageVisitOps:
         out["next_visits"] = []
         if out["status"] == "active" and root["id"] == pkg["id"]:
             out["next_visits"] = self._package_next_visits(root, 6)
+            # Those due among them that a bigger package's visit covers (visits_meet.py).
+            out["covered_visits"] = self.covered_among(root, out["next_visits"])
         return out | self._package_restarts(root)  # restart, restarts, steps (restart_visits.py)

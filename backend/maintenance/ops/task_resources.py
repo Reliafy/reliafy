@@ -166,10 +166,9 @@ class TaskResourceOps:
     # ---- what a task costs each time (Nov 2026, task_costs.py) ----------------------------
 
     def _trade_rates(self) -> dict:
-        """{trade key: {trade, rate}}: the workspace's hourly rates, read once per read."""
-        if "trade_rates" not in self._memo:
-            self._memo["trade_rates"] = _task_costs.rates_map(self.s.nodes(self.org, "TradeRate"))
-        return self._memo["trade_rates"]
+        """{trade key: {trade, rate}}: the workspace's hourly rates, read once until one is written."""
+        return self._until_written("trade_rates", ("TradeRate",),
+                                   lambda: _task_costs.rates_map(self.s.nodes(self.org, "TradeRate")))
 
     def _task_cost(self, task: dict, resources: dict | None = None) -> dict:
         """A task's cost per occurrence and where it came from (task_costs.cost_of). A scheduled

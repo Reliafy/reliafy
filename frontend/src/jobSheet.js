@@ -1,6 +1,7 @@
 // A job on paper: what its sheet says, from GET /work-orders/sheets (backend/maintenance/job_sheets.py). The
 // pages are views/JobSheets.jsx, a sheet components/jobsheet/JobSheet.jsx. Pure functions, tested in
 // jobSheet.test.js.
+import { partUnit } from "./partUnits.js";
 import { limitsText, answerText } from "./checklistAnswers.js";
 import { formatDate } from "./dates.js";
 import { formatNumber } from "./format.js";
@@ -9,6 +10,7 @@ import { isOpenOrder, orderLateText, workOrderPath, ORDERS_PATH } from "./mainte
 import { personName, priorityOf } from "./maintenancePeople.js";
 import { itemAtText } from "./maintenanceSubjects.js";
 import { groupLines, lineSaid, takenOffText } from "./packageLines.js";
+import { coversRows } from "./relatedJobs.js";
 import { readingRows } from "./workOrderReadings.js";
 
 export const MAX_SHEETS = 50; // printed at once (backend/maintenance/job_sheets.py)
@@ -149,7 +151,7 @@ export function needOf(s) {
 export function partRows(s) {
   return (s.parts || []).map((p) => ({
     number: p.part_number, name: p.name,
-    quantity: p.quantity == null ? "" : `${formatNumber(p.quantity, { sig: 6 })}${p.unit && p.unit !== "each" ? ` ${p.unit}` : ""}`,
+    quantity: p.quantity == null ? "" : `${formatNumber(p.quantity, { sig: 6 })}${p.unit && p.unit !== "each" ? ` ${partUnit(p.quantity, p.unit)}` : ""}`,
     from: [p.store, p.shelf].filter(Boolean).join(", "), used: !!p.used,
   }));
 }
@@ -164,12 +166,12 @@ export function readingsOf(s) {
 
 const RELATED = {
   waits_for: "Waits for", waited_for_by: "Waiting for this one", repair_from: "Repair from", repair: "Repair",
-  same_cause: "Same cause as", copy_of: "Copied from",
+  same_cause: "Same cause as", copy_of: "Copied from", done_with: "At the same stop",
 };
 // The other jobs it has to do with, less those it waits for that aren't done: they're said before it starts.
 export const relatedOnPaper = (s) => (s.related || [])
   .filter((r) => !(s.waits_for || []).some((w) => w.id === r.id && r.how === "waits_for"))
-  .map((r) => `${RELATED[r.how]} #${r.number} ${r.title}`);
+  .map((r) => `${RELATED[r.how]} #${r.number} ${r.title}`).concat(coversRows(s).map((c) => c.text));
 
 export const isRecord = (s) => !isOpenOrder(s); // closed or cancelled: printed as a record, with nothing to fill in
 

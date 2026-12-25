@@ -12,7 +12,7 @@ What fills the Explorer's table area, the tree kept beside it. Two things use th
 - **Esc, or Back to table**, puts them beside the table again; Esc once more (or ×) closes them.
 - **One rule decides which rows**: `opensWide(r)` in `explorerRcm.js`, read by `TreePane`'s row double-click. Never a per-table list. A row kind whose details open beside the table goes in it (`WIDE_KINDS`, or `opensPanel` for the RCM's rows and positions); its tab's `table.onOpen` opens its details with `setExpanded(true)` on a wide screen; its side panel takes `expanded`, `onExpand`, `onCollapse`, shows ⤢ / ⤡, and its Esc collapses before it closes.
 - **A cell edited in place keeps its double-click** (an RCM worksheet cell, a name being edited, a measurement input): `TreePane` skips fields, buttons, links, the chevron and `.rw-c` cells, so the row's double-click applies on the rest of the row.
-- **A phone has no "across"**: the details are a sheet that takes the screen.
+- **A phone has no "across"**: the details are a sheet that takes the screen, edge to edge, with no margin of its own. `TablePane.css` sets both for `rw-panel` too, so a pane outside the Explorer needs no rule of its own.
 
 Rows that open nothing beside the table have no double-click: a position on the Maintenance, Monitoring, Models, Missions and Operations tabs (it's picked; its tabs above the table are its details), a heading row. The Summary tab is the plain tree, not a table: its panel is beside the tree, with no table to cover.
 

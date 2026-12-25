@@ -24,5 +24,9 @@
 .redundancy-fields { display: flex; flex-wrap: wrap; gap: var(--space-3) var(--space-4); min-width: 0; }
 .redundancy-field { flex: 1 1 12rem; max-width: 20rem; }
 .redundancy-field .ctl.redundancy-k { width: 6rem; }
+/* In the tree, after the name and the tag: it shows whole where there's room for all three, else not at all (it wraps
+   under the zero-width ::before, out of the one line on show). "Cooling water pump 1" and "2" both read "Cooling water …". */
+.tp-set { flex: 0 100000 auto; min-width: 0; height: 20px; display: flex; flex-wrap: wrap; overflow: hidden; }
+.tp-set::before { content: ""; width: 0; height: 20px; }
 .redundancy-badge { display: inline-block; margin-left: var(--space-1-5); padding: 0 var(--space-1-5); border-radius: var(--radius-full); font-size: var(--fs-12);
   line-height: 18px; border: 1px solid var(--border); color: var(--text-secondary); white-space: nowrap; vertical-align: middle; }

@@ -1100,25 +1100,46 @@ dealt with and isn't raised again; deferred (or moved to the working day after),
 it's owed only once its new date has passed, with `moved_to`. Cancelling its work
 order doesn't deal with it: the next run raises another.
 
-How a top package's visits relate to other top packages on the same asset is
-recorded with `packages.set_overlap` (`PUT /api/maintenance/packages/{package_id}/overlap`,
-`reliafy maintenance packages.set_overlap`): `covers` (its visit covers theirs when
-theirs falls in its window), `joins` (it moves to their nearby visit), `needs`
-(done only at theirs, such as a shutdown), `early_days` (0 to 366; the late side
-is the package's `tolerance` in days) and `when_covered` (`restart`, `keep` or
+How a top package's visits meet those of other top packages on the same asset is
+set with `packages.set_overlap` (`PUT /api/maintenance/packages/{package_id}/overlap`,
+`reliafy maintenance packages.set_overlap`): `covers` (theirs isn't held when this
+one's visit falls in their window), `joins` (it moves to their nearby visit), `needs`
+(done only at theirs, such as a shutdown), `early_days` (0 to 366; with the late side,
+the package's `tolerance` in days, it's the window) and `when_covered` (`restart`, `keep` or
 `by_timing`: on the plan's dates keep, counted from the day it was done or by
-hours restart).
-Each call carries the whole setting: a field left out keeps what's stored, `[]`
+hours restart; with layers it keeps its dates, and `restart` is refused).
+A field left out keeps what's stored, `[]`
 clears a list. A layer takes none, a package on a location takes no links, and
-links may not loop. A package read gains `overlap` (the lists with names and
+links may not loop. Next visits, the daily run, the calendar, a plan's year, forecasts
+and on-time figures all follow the links. `dry_run: true` saves nothing and answers
+with the next visits as they'd be: `visits`, `others` ([{`package`, `visits`}], the
+packages it links to) and `warnings`; a save answers with the package and `warnings`.
+A visit in `visits` has `due` (its own date), `on` (the day it's held, or its cover
+is), `days` between them, `how` (`held`, `covered`, `joined`, `needs`), `number`,
+`with` (the other visit), `none_in_time` (the packages it needs that have none before
+it's due: it's held on its own date), `kept_for` (why one is held though another covers
+it: a task set by law, or that prevents a safety or environmental failure, would go past
+its limit) and `work_order`.
+
+No work order is raised for a covered visit: `packages_covered` on
+`work_orders.generate` says which and by whose. Its tasks aren't done, and aren't
+overdue; the package's clock counts again or keeps its dates. It can't be raised,
+deferred or skipped by hand. When the visit covering it is skipped, or put off past
+the window, it's due again. One joined or needed is a job of its own on the other
+visit's day (`visit` with `moved: "joined"` and `with`), raised with that visit's job
+and moved with it; one that needs another is refused when raised alone. A job's
+`related` lists those done at the same stop (`done_with`), and `covered_visits` the
+visits it covers. On a package read, `covered_visits` are the covered ones among
+`next_visits`; `get visit_history` gives a covered one the outcome `covered`.
+
+A package read gains `overlap` (the lists with names and
 status, `early_days`, `late_days`, `when_covered`, the resolved `clock`, `text`,
 and `covered_by`, `joined_by`, `needed_by`). `get package_strategy` (`id`: a
 position; `GET /api/maintenance/packages/strategy?position_id=`) lists the
 asset's live top packages, longest interval first, with `flags` about the
 links (`same_day_only`, `needs_not_a_shutdown`, `linked_package_paused`,
-`linked_package_retired`, `linked_package_other_asset`). These settings are
-recorded only: due dates, visits, work orders and forecasts don't use them.
-These two and `packages.accept_limit` answer over MCP, REST and the CLI but aren't
+`linked_package_retired`, `linked_package_other_asset`, `limit_no_room`) and each
+one's next 6 `visits`. These two and `packages.accept_limit` answer over MCP, REST and the CLI but aren't
 in the maintenance tool's action list (its size cap); `guide(action=…)` gives
 their arguments.
 
@@ -1226,7 +1247,7 @@ the three ids) can be deferred or skipped:
 | Route (`/api/maintenance`) | MCP and CLI | Does |
 |---|---|---|
 | `GET /visits/{target_id}` | `get visit` | When it's due, its original date, every deferral, what a skip would do, what a law requires on it, its notice and non-working days. `can` false, with `why`, when there's nothing to move (then only its `settings`, or a job's `record` of what moved it). Each change names who made it (`by_name`) |
-| `GET /visits/{target_id}/history?limit=` | `get visit_history` | Its visits, newest first: done, skipped or open, judged by the original window |
+| `GET /visits/{target_id}/history?limit=` | `get visit_history` | Its visits, newest first: done, skipped, covered or open, judged by the original window |
 | `POST /visits/{target_id}/defer` | `visits.defer` | `to` (a later date) or `to_reading` (by use), `reason`, `legal_ok` |
 | `POST /visits/{target_id}/skip` | `visits.skip` | `reason`, `legal_ok`, `passed_too`. The next one is the next in its pattern; an open job is cancelled. A package's visits that have passed since (`passed` on the visit read: `count`, `first`, `last`, `after`) stay due unless `passed_too` skips them with it |
 | `POST /visits/{target_id}/put-back` | `visits.put_back` | Undoes the last deferral or skip |

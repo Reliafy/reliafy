@@ -37,7 +37,10 @@ test("the panel's words: For, the history, a refusal's way out", async () => {
   assert.equal(forWords(modes, ["m1", "m2", "m3"]), "3 of 8 picked");
   assert.equal(countsWords({ failures: 0, suspensions: 1 }), "0 failures, 1 suspension");
   assert.deepEqual(historyRow({ c: 0, x: 1440.4, to: "2026-01-02", failure_mode: "Seal leaks", item: "P1" }, "Days"),
-    { when: "2026-01-02", what: "Seal leaks · P1", age: "1,440 days", kind: "Failure" });
+    { none: false, when: "2026-01-02", what: "Seal leaks · P1", age: "1,440 days", kind: "Failure" });
+  // Fitted today: it has no life yet, so the fit doesn't count it, and the row says so.
+  const today = historyRow({ c: 1, x: 0, from: "2026-11-13", status: "still fitted" }, "days");
+  assert.deepEqual([today.none, today.age, today.kind], [true, "0 days", "Not counted yet"]);
   assert.equal(historyRow({ c: 1, x: 90, from: "2026-03-01", status: "still fitted" }).what, "Still running");
   assert.equal(historyRow({ c: 2, xl: 100, xr: 200 }, "days").age, "100–200 days");
   assert.deepEqual(refusalSwitch("mle"), { to: "bayes", label: "Fit with a prior instead" });

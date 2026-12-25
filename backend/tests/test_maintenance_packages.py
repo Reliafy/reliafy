@@ -952,6 +952,12 @@ def test_a_line_found_failed_ends_that_items_life_in_an_interval(m, today):
     # What a finding there can name comes with the line.
     assert lines[tasks[0]]["failure_modes"] == [{"id": leaks, "text": "Seal leaks"}]
     assert lines[tasks[1]]["failure_modes"] == []
+    # The one its task is for, where it's for just one: a problem starts on that.
+    assert "failure_mode_id" not in lines[tasks[0]]
+    m.link_task(tasks[0], leaks)
+    assert [x.get("failure_mode_id") for x in m.work_order(first["id"])["lines"]] == [leaks, None, None]
+    m.link_task(tasks[0], m.add_failure_mode(pump, "Seizes")["id"])
+    assert "failure_mode_id" not in m.work_order(first["id"])["lines"][0]
     for tid in tasks:
         m.mark_line(first["id"], tid, "done")
     today.set("2026-11-14")
@@ -975,3 +981,20 @@ def test_a_line_found_failed_ends_that_items_life_in_an_interval(m, today):
     [other] = m.class_life_data("Valve")["rows"]
     assert other["c"] == 1  # wear isn't a failure
     _same_after_rebuild(m)
+
+
+def test_a_task_due_says_its_package_has_a_work_order_open(m, today):
+    """What's to come next on a package whose visit is open and late says so: that visit is the one to do."""
+    pump = m.create_position("Compressor")["id"]
+    oil, belt = (m.create_task(pump, name, 1, "months")["id"] for name in ("Check the oil", "Check the belt"))
+    pkg = m.create_package("Monthly service", position_id=pump, every=1, unit="months", anchor="2026-11-05",
+                           tasks=[{"task_id": oil}, {"task_id": belt, "visit_rule": "nth", "every_nth": 2}])["id"]
+    job = m.raise_package_visit(pkg)["work_order"]
+    today.set("2026-12-20")
+    rows = {t["id"]: t for t in m.due_tasks(60)}
+    assert rows[oil]["overdue"] and rows[oil]["open_work_order"]["id"] == job["id"]
+    assert rows[belt]["open_work_order"] is None and not rows[belt]["overdue"]
+    assert {t["package"]["open_work_order"]["number"] for t in rows.values()} == {job["number"]}
+    assert m.raise_package_visit(pkg)["raised"] is False  # there's nothing to raise until it's closed
+    m.close_work_order(job["id"], not_done=[{"task_id": oil, "reason": "The plant was running"}])
+    assert all("open_work_order" not in t["package"] for t in m.due_tasks(60))

@@ -229,10 +229,10 @@ class PackageOps:
     def _package_index(self) -> dict:
         """Each task in a package that isn't retired: {task_id: {package, root, member,
         active}}; active when neither it nor a package it's layered on is paused."""
-        memo = self._memo.get("package_index")
-        if memo is not None:
-            return memo
-        out = {}
+        return self._until_written("package_index", ("WorkPackage", "LAYERED_ON"), self._packaged_tasks)
+
+    def _packaged_tasks(self) -> dict:
+        out: dict = {}
         for pkg in self.s.nodes(self.org, "WorkPackage"):
             if pkg.get("retired"):
                 continue
@@ -241,7 +241,6 @@ class PackageOps:
             for member in pkg.get("members") or []:
                 out[member["task_id"]] = {"package": pkg, "root": chain[-1], "member": member,
                                           "active": status == "active", "held": status == "paused"}
-        self._memo["package_index"] = out
         return out
 
     def _owed(self, task: dict) -> bool:
@@ -274,24 +273,17 @@ class PackageOps:
         if pkg.get("unit") != "hours":
             return add_interval(day, pkg["every"], pkg["unit"])
         cad = self._cadence(pkg)
-        found = cad.date_of(cad.reading_on(day) + cad.every)
+        found = cad.date_of(cad.reading_at(day) + cad.every)
         if found is None:
             return None
         return max(found, date.fromisoformat(day[:10]) + timedelta(days=1)).isoformat()
 
     def _next_root_visit(self, root: dict, after: str) -> str | None:
         """The top package's visit after ``after``: the next fixed date, or (counted from
-        the last visit) ``after`` plus the interval."""
-        day: str | None = after
-        for _ in range(1000):
-            if root["timing"] == "fixed":
-                found = self._cadence(root).after(day)
-                day = found and found.isoformat()
-            else:
-                day = self._step(root, day)
-            if day is None or self._in_season(root, day):
-                return day
-        return None
+        the last visit) ``after`` plus the interval. For one linked to a bigger package, the next
+        that's held: not one that's covered (visits_meet.py)."""
+        story = self._meets(root)
+        return self._own_next(root, after) if story is None else self._next_held(story, root, after)
 
     def _into_season(self, pkg: dict, day: str | None) -> str | None:
         """``day``, or the first day on or after it in the package's season."""
@@ -303,7 +295,10 @@ class PackageOps:
 
     def _visit_number(self, root: dict, visit_on: str, raised: int) -> int:
         """A visit's number, the first being 1: by the calendar (fixed dates), or the
-        work orders raised before it (counted from the last visit)."""
+        work orders raised before it (counted from the last visit). Covered visits have theirs too."""
+        met = self._met(root, visit_on)
+        if met is not None:
+            return met.number
         if root["timing"] == "fixed":
             return self._cadence(root).number(visit_on)
         return raised + 1
@@ -341,12 +336,13 @@ class PackageOps:
         """A top package's work orders and visits now: open (its open work order, with
         on_open: the tasks on it, and lateness), last (the last closed), raised (how many,
         cancelled aside), next_visit (when none is open), owed (that visit's lateness, once its day has
-        passed), tolerance_days."""
+        passed), tolerance_days. Linked to a bigger package, next_visit is the next one held, and
+        covered lists the ones before it that aren't (visits_meet.py: Met)."""
         today = self.today()
         memo = self._memo.setdefault("package_state", {})
         if (root["id"], today) in memo:
             return memo[(root["id"], today)]
-        tol = self._tolerance_days(root)
+        tol, story = self._tolerance_days(root), self._story_sentinel(root)
         wos = sorted((w for w in self.s.inn(self.org, root["id"], "RAISED_FROM")
                       if w["label"] == "WorkOrder" and w.get("status") != "cancelled"),
                      key=lambda w: (w.get("visit_on") or "", w["number"]))
@@ -354,7 +350,8 @@ class PackageOps:
         open_wo = next((w for w in wos if w["status"] in OPEN_STATUSES), None) if work_management_on(self) else None
         last = max((w for w in wos if w["status"] == "closed"), key=lambda w: (w.get("closed") or "", w["number"]),
                    default=None)
-        state = {"open": open_wo, "last": last, "raised": self._raised_since(root, wos) + self.visits_skipped(root),
+        state = {"open": open_wo, "last": last, "raised": (
+                     self._raised_since(root, wos) + self.visits_skipped(root) + len(self._covers_kept(root))),
                  "tolerance_days": tol, "next_visit": None, "owed": None, "on_open": set()}
         memo[(root["id"], today)] = state  # before it's filled in: how late a visit is asks for the day it's held
         if open_wo:
@@ -362,6 +359,9 @@ class PackageOps:
             state |= self.visit_lateness(root, open_wo, tol, today)
         else:
             state |= self.next_package_visit(root, last, tol, today)  # visits put off or skipped: visit_moves.py
+        if story is not None:
+            self._begin_story(root, state, story)
+        if not open_wo:
             state["owed"] = self._owed_visit(root, state["next_visit"], today)
         return state
 
@@ -378,7 +378,7 @@ class PackageOps:
             if last is None and root.get("unit") == "hours":
                 found = self._cadence(root).on_or_after(start)
                 return found and found.isoformat()
-            return self._into_season(root, start if last is None else self._step(root, last["closed"]))
+            return self._into_season(root, start if last is None else self._after_job(root, last))
         if work_management_on(self):
             return self._first_visit_owed(root, last, today)
         cad = self._cadence(root)
@@ -472,12 +472,24 @@ class PackageOps:
             out.append({"on": None, "hours": hours, "due_at": f"due at {hours:,.6g} h", "task_ids": ids})
         return out
 
+    def _after_job(self, root: dict, last: dict) -> str | None:
+        """The visit after a finished one of a package counted from its last visit: from the day it was done
+        or, moved to a bigger package's and keeping its dates, from its own date."""
+        visit = last.get("visit") or {}
+        if visit.get("moved") != "joined" or visit.get("clock") != "keep":
+            return self._step(root, last["closed"])
+        if root.get("unit") != "hours" or last.get("visit_hours") is None:
+            return self._step(root, last["visit_on"])
+        found = self._cadence(root).date_of(float(last["visit_hours"]) + float(root["every"]))
+        return found and max(found.isoformat(), last["closed"])
+
     def _package_next_visits(self, root: dict, count: int) -> list[dict]:
         """The top package's visits to come, for its page: the open visit first (its work
         order's tasks, its number and whether it's late), then the next ``count`` visits,
         each with the tasks its visit rules put on it (every task on every visit, an every-Nth
         task on its visits). A task on the open work order still falls on the later visits by
-        its rule; one owed from the last visit goes on the first visit to come only."""
+        its rule; one owed from the last visit goes on the first visit to come only. One a bigger package's
+        visit covers isn't among them (covered_among)."""
         state = self._package_state(root)
         tree = self._package_tree(root, active_only=True)
         out: list[dict] = []
@@ -513,7 +525,7 @@ class PackageOps:
             out.append({"on": day, "task_ids": sorted(ids)}
                        | ({"owed": True, "late": owed["late"], "visits_missed": owed["visits_missed"]}
                           if owed and coming == 0 else {})
-                       | ({"hours": self._cadence(root).hours_on(day)} if root["unit"] == "hours" else {}))
+                       | ({"hours": self._met_hours(root, day)} if root["unit"] == "hours" else {}))
             coming += 1
             day = self._next_root_visit(root, day)
         if root["unit"] == "hours" and coming == 0 and not wo and self._pause_now(root) is None:
@@ -526,16 +538,20 @@ class PackageOps:
         task = self.s.node(self.org, member["task_id"], "Task") or {"id": member["task_id"]}
         entry = self._package_index().get(task["id"])
         cad = self._cadence(pkg) if pkg["id"] != root["id"] or root["timing"] == "fixed" else None
+        met = self._meets(root) if pkg["id"] == root["id"] else None  # linked: on the visits that are held
         day: str | None = after
         for _ in range(200):
-            if cad is not None:
+            if met is not None:
+                day = self._next_held(met, root, day)
+            elif cad is not None:
                 found = cad.after(day)
                 day = found and found.isoformat()
             else:
                 day = self._step(root, day)
             if day is None:
                 return None
-            if self._own_turn(task, entry, member, cad and cad.number(day), day):
+            if self._own_turn(task, entry, member, self._visit_number(root, day, 0) if met else cad and cad.number(day),
+                              day):
                 return day
         return None
 
@@ -575,6 +591,8 @@ class PackageOps:
             return {"package": {**brief, "paused_until": until}, "next_due": nxt, "overdue": False,
                     "due_by": "package", "held": True}
         state = self._package_state(root)
+        if state["open"]:  # the visit being done now: the next is raised once it's closed
+            brief["open_work_order"] = {k: state["open"][k] for k in ("id", "number")}
         if task["id"] in state["on_open"]:
             nxt = self.visit_due(state["open"])
             return {"package": brief, "next_due": nxt, "overdue": bool(state.get("late")), "due_by": "package"}
@@ -588,6 +606,8 @@ class PackageOps:
             elif nxt is None:
                 nxt = self._far_visit(root, state, task)
         late = self._owed_visit(root, nxt, self.today())
+        if state.get("covered"):
+            brief["covered"] = [self.covered_view(row) for row in state["covered"]]
         out = {"package": brief, "next_due": nxt, "overdue": bool(late and late["late"]), "due_by": "package"}
         if late:
             brief["owed_visit"] = late

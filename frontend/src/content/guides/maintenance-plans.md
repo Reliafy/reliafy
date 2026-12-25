@@ -18,7 +18,9 @@ of them. Nothing is copied to make it, so it's always the plan as it is now.
 The figures at the top are the next 12 months: package visits, work orders,
 labour hours and cost. They come from the dates of the tasks and the hours,
 parts and costs entered on them. When some tasks have no hours or no cost, the
-figure says how many it leaves out. It never guesses one.
+figure says how many it leaves out. It never guesses one. Work due today counts
+once, not again on the same date next year, so a yearly visit is one a year
+whichever day you look.
 
 - **Tasks** lists every task, why it exists (the failure mode it prevents, or
   where it comes from), how often it's done, its package, when it's next due,
@@ -27,7 +29,8 @@ figure says how many it leaves out. It never guesses one.
   visits by date.
 - **Gaps** lists the failure modes with no task and what was decided for each,
   the tasks that name no failure mode, and the tasks in no package.
-- **Versions** lists what was issued and when, and compares any two.
+- **Versions** lists what was issued, when and why, who approved it, and
+  compares any two.
 
 ## Give it an owner, review dates and versions
 
@@ -57,7 +60,10 @@ The plan stays as it is until the draft is issued.
 
 The draft's page works the changes out on a copy and shows:
 
-- the next 12 months now and with the draft: visits, work orders, hours and cost
+- the next 12 months now and with the draft: visits, work orders, hours and cost.
+  When a task the draft adds or changes has no hours or no cost entered, the
+  difference says **Not known**, and which figure is missing. Enter them on the
+  task once the draft is issued.
 - each task and package whose dates, hours or cost move
 - the open work orders it touches.
 
@@ -73,6 +79,7 @@ there.
 ## Issue it
 
 **Issue** makes every change, or none if one can't be made. When the plan has a
-record it gets its next version, with your name, the date and your note.
+record it gets its next version, with your name, the date, your note, the draft's
+reason and anyone who approved it.
 
 A draft you don't want can be withdrawn. It's kept, and can't be issued.

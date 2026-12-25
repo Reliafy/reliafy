@@ -10,6 +10,7 @@ import { PackageShort } from "../components/VisitsShort.jsx";
 import PackageOverlap from "../components/PackageOverlap.jsx";
 import VisitActions from "../components/VisitMoves.jsx";
 import { movedFrom, visitHeldOn } from "../visitMoves.js";
+import { withCovered, withItText } from "../visitsMeet.js";
 import PackageLimits from "../components/PackageLimits.jsx";
 import Chip from "../components/ui/Chip.jsx";
 import { PageTitle } from "../components/usePageTitle.js";
@@ -134,7 +135,7 @@ export default function MaintenancePackage() {
         crumbs={[{ label: "Maintenance", to: workOrders ? ORDERS_PATH : PACKAGES_PATH }, { label: PACKAGES_LABEL, to: PACKAGES_PATH }]}
         title={pkg.name}
         badges={<StatusChips pkg={pkg} today={today} why={false} />}
-        meta={[pkg.subject && `on ${pkg.subject.name}`, pkg.trade && `needs: ${pkg.trade}`, `${plural(pkg.tasks?.length || 0, "task")}`]
+        meta={[pkg.subject && `on ${pkg.subject.name}`, pkg.trade && `trade: ${pkg.trade}`, `${plural(pkg.tasks?.length || 0, "task")}`]
           .filter(Boolean).join(" · ")}
         primary={live ? <button disabled={!!viewOnly} onClick={() => setEditing(true)} aria-expanded={editing}>Edit</button> : null}
         menu={menu}
@@ -162,7 +163,7 @@ export default function MaintenancePackage() {
             try {
               const out = await raisePackageVisit(pkg.id);
               setPkg(await getPackage(pkg.id));
-              setSaid(`${out.raised ? "Raised" : "Already open:"} work order #${out.work_order.number} for this visit.`);
+              setSaid(`${out.raised ? "Raised" : "Already open:"} work order #${out.work_order.number} for this visit${withItText(out)}.`);
             } catch (e) {
               setSaid(e.message);
             }
@@ -272,7 +273,10 @@ function NextVisits({ pkg, today, onRaise, onMoved, canRaiseAny = true, viewOnly
   const visits = pkg.next_visits || [];
   const [busy, setBusy] = useState(false);
   // Raise the next visit's work order now, on its own (nothing else that's due).
-  const canRaise = canRaiseAny && pkg.status === "active" && !pkg.parent && visits.length > 0 && !visits[0].open_work_order && !!visits[0].on;
+  // One that needs another package's visit is raised with it, not on its own.
+  const waits = visits[0]?.visit?.with?.how === "needs" && !visits[0].visit.with.work_order;
+  const canRaise = canRaiseAny && pkg.status === "active" && !pkg.parent && visits.length > 0 && !visits[0].open_work_order && !!visits[0].on && !waits
+    && withCovered(pkg)[0] === visits[0];
   return (
     <Panel.Section title={!canRaiseAny ? "Planned visits" : visits[0]?.open_work_order ? "Open and next visits" : "Next visits"} headingLevel={2} page aside={<>{canRaise && (
           <button type="button" className="secondary sm" disabled={viewOnly || busy}
@@ -296,7 +300,16 @@ function NextVisits({ pkg, today, onRaise, onMoved, canRaiseAny = true, viewOnly
         <div className="maint-scroll"><table className="table">
           <thead><tr><th>Visit</th><th>Tasks</th><th>What's done</th></tr></thead>
           <tbody>
-            {visits.map((v) => (
+            {withCovered(pkg).map((v) => (v.covered ? (
+              <tr key={`c${v.on}`}>
+                <td className="maint-nowrap">
+                  {visitDay(v.on, today)}
+                  {v.hours != null && <div className="text-muted sm">at {formatDecimals(v.hours)} h</div>}
+                </td>
+                <td>—</td>
+                <td>Covered by <Link to={packagePath(v.covered.id)}>{v.covered.name}</Link> on {visitDay(v.covered.on, today)}</td>
+              </tr>
+            ) : (
               <tr key={v.on || `h${v.hours}`}>
                 <td className="maint-nowrap">
                   {/* No duty and no meter rate: an hours visit is due at a reading, with no date. */}
@@ -320,7 +333,7 @@ function NextVisits({ pkg, today, onRaise, onMoved, canRaiseAny = true, viewOnly
                 <td>{v.tasks}</td>
                 <td className="text-muted sm">{visitTasksText(v.task_ids, pkg.tasks) || "—"}</td>
               </tr>
-            ))}
+            )))}
           </tbody>
         </table></div>
       )}

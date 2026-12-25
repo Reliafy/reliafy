@@ -148,7 +148,7 @@ export default function MaintenancePlan() {
       {drafts.length > 0 && <OpenDrafts drafts={drafts} canEdit={page.can_edit} onAdd={(d) => setParam("draft", d.id)} />}
       {!page.tasks.length ? null : page.year ? (
         <ResultSummary className="mb-4" stats={yearTiles(page.year, { workOrders })}>
-          The next 12 months, {fmtDate(page.year.from)} to {fmtDate(page.year.to)}, from the dates and figures in the plan.
+          The next 12 months from {fmtDate(page.year.from)}, worked out from the dates and figures in the plan.
           {page.year.not_on_dates.length > 0 && ` ${plural(page.year.not_on_dates.length, "task")} can't be put on a date, and ${page.year.not_on_dates.length === 1 ? "isn't" : "aren't"} counted.`}
         </ResultSummary>
       ) : <Callout tone="info" className="mb-4">The year isn&apos;t added up here. {page.year_note}</Callout>}
@@ -240,7 +240,7 @@ function TasksTab({ page, adding, onEdit }) {
             {rows.map((t) => (
               <tr key={t.id}>
                 <td className="plan-name"><Link className="lib-name" to={tasksAt(t.subject)}>{t.name}</Link>
-                  <div className="text-muted sm">{[t.subject.id === page.subject.id ? null : t.subject.name, t.trade && `needs: ${t.trade}`].filter(Boolean).join(" · ")}</div></td>
+                  <div className="text-muted sm">{[t.subject.id === page.subject.id ? null : t.subject.name, t.trade && `trade: ${t.trade}`].filter(Boolean).join(" · ")}</div></td>
                 <td className="plan-why"><Why task={t} /></td>
                 <td className="maint-words">{t.every}</td>
                 <td>{t.package ? <Link className="link quiet" to={packagePath(t.package.id)}>{t.package.name}</Link> : <span className="text-muted">None</span>}</td>
@@ -293,7 +293,7 @@ function PackagesTab({ page, adding, onEdit, workOrders }) {
               <tr key={p.id}>
                 <td className="plan-name"><Link className="lib-name" to={packagePath(p.id)}>{p.name}</Link>
                   {p.status !== "active" && <> <Chip>{p.status === "paused" ? "Paused" : p.status}</Chip></>}{p.shutdown && <> <Chip>Shutdown</Chip></>}
-                  {(p.parent || p.trade) && <div className="text-muted sm">{[p.parent && `a layer on ${p.parent.name}`, p.trade && `needs: ${p.trade}`].filter(Boolean).join(" · ")}</div>}</td>
+                  {(p.parent || p.trade) && <div className="text-muted sm">{[p.parent && `a layer on ${p.parent.name}`, p.trade && `trade: ${p.trade}`].filter(Boolean).join(" · ")}</div>}</td>
                 <td className="maint-words"><SubjectCell subject={p.subject} link={false} /></td>
                 <td className="maint-words">{p.every}</td>
                 <td className="maint-words">{p.window || <span className="text-muted">{p.parent ? "—" : "None set"}</span>}</td>

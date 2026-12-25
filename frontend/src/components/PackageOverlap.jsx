@@ -4,6 +4,7 @@ import { getOverlapChoices, getPackage, setPackageOverlap } from "../api.js";
 import Panel from "./Panel.jsx";
 import Section from "./ui/Section.jsx";
 import Field from "./ui/Field.jsx";
+import Callout from "./ui/Callout.jsx";
 import Chip from "./ui/Chip.jsx";
 import ChoiceChips from "./ui/ChoiceChips.jsx";
 import IconButton from "./ui/IconButton.jsx";
@@ -14,16 +15,17 @@ import LoadFailed from "./LoadFailed.jsx";
 import Select from "./Select.jsx";
 import { packagePath } from "../maintenanceOrders.js";
 import { tabPlace } from "../explorerTabs.js";
+import { formatDate } from "../dates.js";
 import {
   CLOCK_OPTIONS, EDIT_ROWS, READ_ROWS, choicesFor, clockHelp, coveredByBody, earlyProblem, foldedSummary, hasSetting,
-  lateNote, lateText, othersOnAsset, ownListBody, refName, refStatus,
+  lateNote, lateText, linkWarnings, linkedVisits, othersOnAsset, ownListBody, refName, refStatus,
 } from "../packageOverlap.js";
 import { useViewOnly } from "./MaintenanceDoor.jsx";
 
 // "When visits meet" (packageOverlap.js): the window a visit may move in (days early here; the late
 // side is its on-time window, changed in Edit), the packages that cover it, that it joins and that
-// it needs, and what its own dates do after that. Each change saves at once. Settings only:
-// nothing here works out dates.
+// it needs, and what its own dates do after that. Each change saves at once, and under them are its next
+// visits as they are with the links: which are covered, and which are done with another's.
 //
 // One component, two places:
 // - the package's page (default): a page card that folds (`Panel.Section page`, h2), closed unless
@@ -171,7 +173,22 @@ function Settings({ pkg, onChanged, onEditWindow, onOpen, pane }) {
           </button>
         </p>
       )}
+      {linkWarnings(choices.data, pkg).map((text) => <Callout key={text} tone="warning" role={null} className="mt-0">{text}</Callout>)}
+      <LinkedVisits rows={linkedVisits(choices.data, pkg)} />
     </div>
+  );
+}
+
+// Its next visits with the links as they are now: said again after each change.
+function LinkedVisits({ rows }) {
+  if (!rows.length) return null;
+  return (
+    <dl className="maint-dl m-0" aria-live="polite">
+      <dt>Next visits, with these links</dt>
+      <dd className="stack gap-1">
+        {rows.map((r) => <span key={r.key}>{formatDate(r.due)}{r.text && <span className="text-muted">: {r.text}</span>}</span>)}
+      </dd>
+    </dl>
   );
 }
 

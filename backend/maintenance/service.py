@@ -50,7 +50,7 @@ import unicodedata  # noqa: F401
 from collections import Counter  # noqa: F401
 from contextlib import contextmanager
 from datetime import date, datetime, timedelta, timezone  # noqa: F401
-from typing import Callable
+from typing import Any, Callable
 
 from dateutil.relativedelta import relativedelta  # noqa: F401
 
@@ -100,6 +100,7 @@ from backend.maintenance import shutdowns as _shutdowns
 from backend.maintenance import package_overlap as _package_overlap
 from backend.maintenance import plan_dates as _plan_dates
 from backend.maintenance import visit_moves as _visit_moves
+from backend.maintenance import visits_meet as _visits_meet, visits_meet_work as _visits_meet_work
 from backend.maintenance import working_days as _working_days
 from backend.maintenance import service_return as _service_return
 from backend.maintenance import first_dates as _first_dates
@@ -289,6 +290,7 @@ class Maintenance(PositionOps, ItemOps, FailureModeOps, RcmOps, RcmTaskOps, Task
                   _responses.ResponseOps, _restart.RestartOps, _restart_links.RestartLinkOps,
                   _restart_visits.RestartVisitOps, _meter_swap.MeterSwapOps, _support_fit.SupportFitOps, BulkSetupOps,
                   _task_season.TaskSeasonOps, _plan_dates.PlanDateOps, _visit_moves.VisitMoveOps,
+                  _visits_meet.VisitsMeetOps, _visits_meet_work.VisitsMeetWorkOps,
                   _working_days.WorkingDaysOps, _service_return.ServiceReturnOps, _first_dates.FirstDatesOps,
                   _job_needs.JobNeedsOps, _part_returns.PartReturnOps, _follow_ups.FollowUpOps,
                   _checklist_answers.ChecklistAnswerOps, _stops.StopOps, _performance.PerformanceOps,
@@ -318,6 +320,9 @@ class Maintenance(PositionOps, ItemOps, FailureModeOps, RcmOps, RcmTaskOps, Task
         # Where positions are and locations' paths, worked out once per read
         # (cleared by every change).
         self._memo: dict = {}
+        # The lists kept past a change that didn't write what they're made from (_until_written).
+        self._kept_lists: dict[str, tuple] = {}
+        self._tried_links: dict[str, dict] = {}  # package links being previewed (visits_meet_work.py)
         self._gate_state()  # where its changes stand with the team's approval rules (approvals/gate.py)
 
     def today(self) -> str:
@@ -409,10 +414,32 @@ class Maintenance(PositionOps, ItemOps, FailureModeOps, RcmOps, RcmTaskOps, Task
         if not self._checked:
             self.check_limits()
         _gate.check(self, type, payload)
+        # Which packages link to which: read for every job raised, and changed by none of these.
+        links = self._memo.get("overlap_index") if type.startswith(("work_order.", "visit.", "schedule.")) else None
         self._memo.clear()
+        if links is not None:
+            self._memo["overlap_index"] = links
         # An Apply to built items (design_apply.py) tags every event it writes with its apply_id.
         tag = getattr(self, "_event_tag", None)
         self.s.apply(self.org, type, {**payload, **tag} if tag else payload, self.actor)
+
+    def _until_written(self, name: str, made_from: tuple[str, ...], work_out: Callable[[], Any]) -> Any:
+        """A list over the whole workspace, worked out again only once a node of one of these labels, or an
+        edge of one of these types, has been written (marks.py): the rest of ``_memo`` is forgotten at every
+        event. ``made_from`` has to name everything it reads. Nobody may change what it answers."""
+        found = self._memo.get(name)
+        if found is None:
+            marks, day = self.s.marks, self.today()
+            now = (self.s, day, marks.of(made_from)) if marks is not None else None
+            kept = self._kept_lists.get(name)
+            if now is not None and kept is not None and kept[0] == now:
+                found = kept[1]
+            else:
+                found = work_out()
+                if now is not None:
+                    self._kept_lists[name] = (now, found)
+            self._memo[name] = found
+        return found
 
     def _get(self, id: str, label: str) -> dict:
         node = self.s.node(self.org, id, label)

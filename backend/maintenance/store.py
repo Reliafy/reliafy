@@ -42,6 +42,8 @@ import uuid
 from datetime import datetime, timezone
 from typing import Callable, Iterator
 
+from backend.maintenance.marks import Marks
+
 logger = logging.getLogger(__name__)
 
 Projector = Callable[["GraphStore", str, dict], None]
@@ -406,6 +408,7 @@ class GraphStore:
 
         self.read_cache = ReadCache()
         self._generation = 0
+        self.marks = Marks()  # what has been written, by label and edge type (marks.py)
         # Per-process counters the service keeps its write limits in.
         self.write_windows: dict = {}
         self.series_days: dict = {}
@@ -531,6 +534,7 @@ class GraphStore:
             done = 0
             while True:
                 applied = self._applied()
+                self.marks.applied(applied)
                 events = self.log.since(applied, SYNC_BATCH)
                 if self._purged_since_built():
                     logger.warning("maintenance log: events were erased since this graph was built; rebuilding")
@@ -541,6 +545,7 @@ class GraphStore:
                 if not events:
                     return done
                 now_at = self._apply_run(applied, events)
+                self.marks.applied(now_at, own=True)
                 done += now_at - applied
                 if now_at == events[-1]["seq"]:
                     continue  # the whole batch: read on
@@ -555,6 +560,7 @@ class GraphStore:
                     self._note_skipped(missing, "missing from the log")
                     self._set_applied(missing)
                     self._conn.execute("COMMIT")
+                    self.marks.applied(missing, own=True)
                     self._gap = None
                     continue
                 if age >= GAP_WAIT:
@@ -654,6 +660,7 @@ class GraphStore:
             self._conn.execute("COMMIT")
             self._gap = None
             self._event_counts.clear()
+            self.marks.wrote_everything()
             return self.sync()
 
     def events(self, org: str, limit: int = 100, since: int | None = None, type: str | None = None) -> list[dict]:
@@ -681,6 +688,7 @@ class GraphStore:
             except BaseException:
                 self._conn.execute("ROLLBACK")
                 raise
+            self.marks.wrote_everything()
 
     # ---- writing: the graph (projectors only) ---------------------------------------
 
@@ -696,6 +704,7 @@ class GraphStore:
             (id, org, label, json.dumps(props)),
         )
         self._changed(org, "node", id)
+        self.marks.wrote(label)
 
     def patch_node(self, org: str, id: str, changes: dict) -> None:
         node = self.node(org, id)
@@ -715,6 +724,7 @@ class GraphStore:
             (eid, org, type, src, dst, json.dumps(props or {})),
         )
         self._changed(org, "edge", eid, type, src, dst)
+        self.marks.wrote(type)
 
     def delete_edge(self, org: str, type: str, src: str, dst: str) -> None:
         gone = self._conn.execute(
@@ -726,6 +736,7 @@ class GraphStore:
         )
         for row in gone:
             self._changed(org, "edge", row["id"], type, src, dst)
+        self.marks.wrote(type)
 
     # ---- reading -------------------------------------------------------------------
 
@@ -890,6 +901,7 @@ class RehearsalStore(GraphStore):
             except BaseException:
                 self._conn.execute("ROLLBACK TO step")
                 self._conn.execute("RELEASE step")
+                self.marks.wrote_everything()  # what was read inside the step was undone with it
                 raise
             self._conn.execute("RELEASE step")
 

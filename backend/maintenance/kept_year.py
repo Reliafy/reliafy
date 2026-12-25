@@ -41,7 +41,7 @@ KEPT = 8
 
 #: What a change to one record can move: the dates of the asset it's on, and of what's tied to that.
 NEAR = frozenset(f"{area}.{name}" for area, names in {
-    "visit": "deferred put_back skipped",
+    "visit": "covered deferred joined put_back skipped",
     "work_order": "cancelled check closed line_marked line_taken_off opened package_lines_added package_opened "
                   "plan_changed status task_released uncancelled updated visit_set follow_up_raised",
     "action": "recorded", "reading": "added corrected voided", "meter": "read",

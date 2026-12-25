@@ -23,11 +23,17 @@ class WorkOrderOps:
 
     # ---- work orders ------------------------------------------------------------------
 
+    _last_number: int | None = None  # the last this Maintenance gave out
+
     def _next_number(self) -> int:
         """The next work order's number, from the event log's counter (so two server processes sharing
-        one log never give out the same number), seeded from the highest in the graph."""
-        highest = max((w.get("number", 0) for w in self.s.nodes(self.org, "WorkOrder")), default=0)
-        return self.s.next_number(self.org, "WorkOrder", highest)
+        one log never give out the same number), seeded from the highest in the graph: read once for
+        a run that raises thousands, since every number after the first comes from the counter."""
+        highest = self._last_number
+        if highest is None:
+            highest = max((w.get("number", 0) for w in self.s.nodes(self.org, "WorkOrder")), default=0)
+        self._last_number = self.s.next_number(self.org, "WorkOrder", highest)
+        return self._last_number
 
     SUBJECT_KINDS = ("position", "item", "location")
 
@@ -127,7 +133,8 @@ class WorkOrderOps:
         visit is within the horizon and has no work order open gets one, with a line per
         task due on that visit; one still open gets the tasks due on the visits since as
         lines instead. Their work orders are in work_orders too; the result adds packages
-        (the visits raised), lines_added and packages_skipped. Every task in an active
+        (the visits raised), lines_added, packages_skipped and packages_covered (the visits not
+        raised, as a bigger package's covers them: visits_meet.py). Every task in an active
         package is then left to it.
 
         location_id: only the work in that area (a site and the places inside it): tasks
@@ -173,7 +180,7 @@ class WorkOrderOps:
         out = {"work_orders": made, "skipped": skipped}
         if packaged:
             out |= {"packages": raised["visits"], "lines_added": raised["lines_added"],
-                    "packages_skipped": raised["skipped"]}
+                    "packages_skipped": raised["skipped"], "packages_covered": raised["covered"]}
         return out
 
     def generate_work_orders(self, horizon_days: int = 30, location_id: str | None = None) -> list[dict]:
@@ -427,6 +434,7 @@ class WorkOrderOps:
                                          "task_readings": task_readings})
         self.note_done_for(planned, day)
         done = self._apply_restarts(restart_plan | {"was_due": planned}, rehearse)
+        self.met_at_close(wo["id"])  # the visits of other packages it covered (visits_meet_work.py)
         return self.work_order(work_order_id) | done
 
     def _replacement_name(self, position_id: str | None) -> str:

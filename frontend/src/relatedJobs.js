@@ -1,11 +1,12 @@
 // Jobs that have to do with each other, and copying one: the words the job's page, Orders, My work and the
 // calendar say them in (components/RelatedJobs.jsx; backend/maintenance/job_links.py, job_copy.py). Pure functions.
+import { formatDate } from "./dates.js";
 import { isOpenOrder } from "./maintenanceOrders.js";
 
 // How another job is linked, said from this one's page.
 const SAID = {
   waits_for: "Waits for", waited_for_by: "Waiting for this one", repair_from: "The repair from", repair: "Its repair",
-  same_cause: "Same cause as", copy_of: "Copied from",
+  same_cause: "Same cause as", copy_of: "Copied from", done_with: "At the same stop",
 };
 export const linkLabel = (how) => SAID[how] || "Linked with";
 
@@ -50,6 +51,11 @@ export function relatedRows(wo) {
   const from = raisedFrom(wo)?.id;
   return (wo.related || []).filter((r) => r.by_hand || !(r.how === "repair" ? said.has(r.id) : r.how === "repair_from" && r.id === from));
 }
+
+// The visits of other packages this one covers, a line each: "Covers Quarterly service's visit due 15 Nov 2027".
+export const coversRows = (wo) => (wo.covered_visits || []).map((c) => ({
+  key: `${c.package.id}:${c.visit_on}`, text: `Covers ${c.package.name}'s visit due ${formatDate(c.visit_on)}`,
+}));
 
 // "Waits for #12", or "Waits for #12 and 2 more": a job's row, while what it waits for isn't done. "" when nothing.
 export function waitsText(w) {

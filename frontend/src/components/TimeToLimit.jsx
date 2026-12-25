@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import Plot from "./Plot.jsx";
 import Modal from "./Modal.jsx";
@@ -33,7 +33,9 @@ export default function TimeToLimit({ bands, channelName, selectedId }) {
   const [error, setError] = useState(null);
   const [busy, setBusy] = useState(false);
   const [note, setNote] = useState(null);
-  const [fleets, setFleets] = useState(null); // null: modal closed
+  const [watching, setWatching] = useState(false); // the "Watch in Risk" dialog
+  const [fleets, setFleets] = useState(null); // null: still being looked up
+  const lookup = useRef(0); // the latest lookup: an earlier one's answer is dropped
 
   useEffect(() => {
     if (selectedId && live.some((b) => b.point_id === selectedId)) setPointId(selectedId);
@@ -98,14 +100,23 @@ export default function TimeToLimit({ bands, channelName, selectedId }) {
     }
   };
 
+  const closeWatch = () => {
+    lookup.current += 1;
+    setWatching(false);
+  };
+  // The dialog opens at once and the fleets follow. Closing it first drops their answer.
   const openWatch = async () => {
+    lookup.current += 1;
+    const mine = lookup.current;
     setNote(null);
-    setFleets([]);
+    setFleets(null);
+    setWatching(true);
     try {
       const d = await listTrackedFleets();
-      setFleets((d.fleets || []).filter((f) => !f.is_sample && !f.shared_by));
+      if (mine === lookup.current) setFleets((d.fleets || []).filter((f) => !f.is_sample && !f.shared_by));
     } catch (e) {
-      setFleets(null);
+      if (mine !== lookup.current) return;
+      setWatching(false);
       setNote({ error: true, text: e.message });
     }
   };
@@ -118,7 +129,7 @@ export default function TimeToLimit({ bands, channelName, selectedId }) {
         name: `${channelName} - ${band.name}`, fleetId: fleet.id, measurements: measurementsOf(s.rows),
         meta: { source: "signal band", unit: s.level_unit },
       });
-      setFleets(null);
+      closeWatch();
       setNote({ text: `Added "${item.name}" to ${fleet.name}. It is a copy of the readings as of today.`, to: `/risk/${fleet.id}` });
     } catch (e) {
       setNote({ error: true, text: e.message });
@@ -214,10 +225,10 @@ export default function TimeToLimit({ bands, channelName, selectedId }) {
           {note.text} {note.to && <Link to={note.to}>Open it</Link>}
         </p>
       )}
-      {fleets && (
-        <Modal title="Watch in Risk" className="modal-sm" onClose={() => setFleets(null)} locked={busy}
-               footer={<button className="secondary" onClick={() => setFleets(null)}>Cancel</button>}>
-          {fleets.length === 0 ? (
+      {watching && (
+        <Modal title="Watch in Risk" className="modal-sm" onClose={closeWatch} locked={busy}
+               footer={<button className="secondary" onClick={closeWatch}>Cancel</button>}>
+          {fleets === null ? <Loading inline as="p" label="Looking for your tracked fleets…" /> : fleets.length === 0 ? (
             <p>There is no tracked fleet to add it to yet. A tracked fleet runs against a degradation model: use this band's
               trend in a degradation model first, then start a fleet in <Link to="/risk">Condition monitoring</Link>.</p>
           ) : (

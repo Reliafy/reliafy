@@ -593,4 +593,6 @@ class CorrectionOps:
             raise Invalid("Only an open work order can be cancelled.")
         self._emit("work_order.cancelled", {"id": work_order_id, "on": self.today(),
                                             "reason": _text(reason, "reason")})
+        for pkg in self.s.out(self.org, work_order_id, "RAISED_FROM"):
+            self.visits_follow(pkg)  # what was done with it, or covered by it, goes back on its own dates
         return self.work_order(work_order_id)

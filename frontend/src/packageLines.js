@@ -31,9 +31,11 @@ export const asksCause = (found) => found in FINDING_WORDS;
 export const asksMode = (line, found) => found in FINDING_WORDS && Array.isArray(line?.failure_modes);
 
 // A line's answer as it starts being written: its saved words, finding and failure mode when that's
-// the choice saved, else blank.
+// the choice saved, else blank, but for the failure mode a problem most likely is: the one its task is for.
 export function draftOf(line, choice) {
-  if (choice !== lineChoice(line)) return { choice, text: "", found: "", mode: null };
+  if (choice !== lineChoice(line)) {
+    return { choice, text: "", found: "", mode: choice === "problem" && line.failure_mode_id ? { choice: `id:${line.failure_mode_id}`, typed: "" } : null };
+  }
   const f = line.finding || {};
   const mode = f.failure_mode_id ? { choice: `id:${f.failure_mode_id}`, typed: "" }
     : f.failure_mode_text ? { choice: "new", typed: f.failure_mode_text } : null;

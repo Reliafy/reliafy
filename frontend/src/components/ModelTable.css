@@ -1,8 +1,9 @@
 /* The Explorer's Modelling tab (ModelTable.jsx): its cells, the details beside the
    table and the attach dialogs. The table and panel frame are the Measurements tab's. */
-.ml-src, .ml-q { display: flex; flex-direction: column; gap: var(--space-0-5); min-width: 0; }
+/* A row is one line: a cell's text is cut with an ellipsis, the whole of it in its tooltip. */
+.ml-src { display: block; }
 .ml-src, .ml-num { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.ml-q { flex-direction: row; align-items: center; gap: var(--space-1-5); }
+.ml-q { display: flex; align-items: center; gap: var(--space-1-5); min-width: 0; }
 .ml-num { font-variant-numeric: tabular-nums; }
 .ml-pbody { display: flex; flex-direction: column; gap: var(--space-3); }
 .ml-lead { margin: 0; display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-1-5); }

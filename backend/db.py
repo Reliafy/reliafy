@@ -70,6 +70,7 @@ def _connect():
     import mongomock
 
     _quiet_mongomock_clock(mongomock)
+    _own_mongomock_projections(mongomock)
     _db = mongomock.MongoClient()[config.MONGODB_DB]
     _simulated = True
     return _db
@@ -86,6 +87,25 @@ def _quiet_mongomock_clock(mongomock) -> None:
     from datetime import datetime, timezone
 
     mongomock.utcnow = lambda: datetime.now(timezone.utc).replace(tzinfo=None)
+
+
+def _own_mongomock_projections(mongomock) -> None:
+    """Give each read of the simulator its own copy of the fields it asks for.
+
+    mongomock takes ``_id`` out of the projection it's given and puts it back while it copies a
+    document. Several lists are read with one shared projection, so two requests at once made one
+    of them answer 500 ("dictionary changed size during iteration"). MongoDB's own driver leaves
+    the projection alone."""
+    collection = mongomock.collection.Collection
+    read = collection._copy_only_fields
+    if getattr(read, "_own_projection", False):
+        return
+
+    def copy_only_fields(self, doc, fields, container):
+        return read(self, doc, dict(fields) if isinstance(fields, dict) else fields, container)
+
+    copy_only_fields._own_projection = True
+    collection._copy_only_fields = copy_only_fields
 
 
 def get_db():

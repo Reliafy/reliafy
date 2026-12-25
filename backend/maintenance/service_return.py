@@ -205,10 +205,10 @@ class ServiceReturnOps:
             return None
         cad = self._cadence(pkg)
         nth = int(member.get("every_nth") or 1) if member.get("visit_rule") == "nth" else 1
-        spans = self._pause_spans(root)
+        spans, covered = self._pause_spans(root), self.covered_marks(root)  # one covered wasn't missed
         for day in cad.dates(max(start, task.get("start") or start), _plus(back, -1)):
             on = day.isoformat()
-            if (cad.number(day) - 1) % nth == 0 and self._in_season(pkg, on) \
+            if (cad.number(day) - 1) % nth == 0 and self._in_season(pkg, on) and on not in covered \
                     and not (task.get("last_done") and task["last_done"] >= on) \
                     and not any(a <= on and (b is None or on < b) for a, b, _ in spans):
                 return on

@@ -145,13 +145,15 @@ def test_what_a_plan_record_refuses(m):
     _same_after_rebuild(m)
 
 
-def test_a_year_of_an_asset_is_its_forecast_without_failures(m):
+def test_a_year_of_an_asset_is_its_forecast_without_failures_and_the_day_a_year_on(m):
     p = _plant(m)
     m.set_package_visit_cost(p["visit"], 200)
     year = plan_year.year_of(m, m.subtree_ids(p["pump"]))
+    # The two begun today fall due again a year on: once more than in the forecast, which ends the day before.
+    assert year["tasks"][p["leaks"]]["count"] == 12 and year["tasks"][p["vibration"]]["count"] == 2
     forecast = position_forecast(m, p["pump"], periods=12)
-    assert forecast["totals"]["tasks"] == year["totals"]["tasks"] == 4 + 11 + 2 - 1
-    assert forecast["totals"]["labour_hours"] == year["totals"]["labour_hours"]
+    assert forecast["totals"]["tasks"] == 4 + 11 + 1 and year["totals"]["tasks"] == 4 + 12 + 2
+    assert year["totals"]["labour_hours"] == forecast["totals"]["labour_hours"] + 0.5 + 2
     assert forecast["totals"]["planned_cost"] == year["totals"]["cost"]
     assert forecast["totals"]["visits_cost"] == year["totals"]["visit_cost"] == 800
     # Four visits, and a job each time a task in no package falls due.
@@ -162,6 +164,35 @@ def test_a_year_of_an_asset_is_its_forecast_without_failures(m):
     assert year["no_cost"] == 2 and year["no_hours"] == 1
 
 
+def test_work_done_as_often_as_it_says_counts_that_often_a_year_whichever_day_you_look(m, clock, monkeypatch):
+    """Today's date comes round once in a year: at its start for what's due today, at its end for what isn't."""
+    clock["on"] = date(2026, 12, 11)
+    pump = m.create_position("Cooling water pump 1")["id"]
+    t = {"done today": m.create_task(pump, "Clean the strainer", 12, "months", last_done="2026-12-11")["id"],
+         "due today": m.create_task(pump, "Test the trip", 12, "months", last_done="2025-12-11")["id"],
+         "late": m.create_task(pump, "Check the guards", 12, "months", last_done="2025-11-20")["id"],
+         "in between": m.create_task(pump, "Paint the frame", 1, "years", last_done="2026-06-01")["id"],
+         "monthly, today": m.create_task(pump, "Grease", 1, "months", last_done="2026-12-11")["id"],
+         "monthly, due today": m.create_task(pump, "Look over", 1, "months", last_done="2026-11-11")["id"],
+         "every other year": m.create_task(pump, "Open it up", 2, "years", last_done="2026-12-11")["id"]}
+    yearly = m.create_package("Yearly service", position_id=pump, every=12, unit="months", anchor="2027-12-11",
+                              tasks=[m.create_task(pump, "Change the oil", 12, "months", last_done="2026-12-11")["id"]])["id"]
+    m.set_task_cost(t["done today"], 90)
+    page = m.plan_page(pump)
+    counts = {x["name"]: x["year"]["count"] for x in page["tasks"]}
+    assert counts == {"Clean the strainer": 1, "Test the trip": 1, "Check the guards": 1, "Paint the frame": 1, "Grease": 12,
+                      "Look over": 12, "Open it up": 0, "Change the oil": 1}
+    [pkg] = page["packages"]
+    assert (pkg["id"], pkg["visits"], page["year"]["visits"], page["year"]["cost"]) == (yearly, 1, 1, 90)
+    monkeypatch.setattr(plans, "NEXT_VISITS", 60)
+    assert [v["on"] for v in plans._next_visits(plan_year.year_of(m, {pump})) if v["id"] == yearly] == ["2027-12-11"]
+    # A month on, and a month before the visit, it's still once a year.
+    for on in (date(2027, 1, 11), date(2027, 11, 10)):
+        clock["on"] = on
+        assert m.plan_page(pump)["packages"][0]["visits"] == 1
+    _same_after_rebuild(m)
+
+
 def test_a_year_says_the_days_each_task_is_held_and_who_does_it(m):
     p = _plant(m)
     m.set_working_days(["Monday", "Tuesday", "Wednesday", "Thursday", "Friday"], [], "after")
@@ -169,8 +200,8 @@ def test_a_year_says_the_days_each_task_is_held_and_who_does_it(m):
     year = plan_year.year_of(m, m.subtree_ids(p["pump"]), months=4)
     leaks, grease = year["tasks"][p["leaks"]], year["tasks"][p["grease"]]
     # Saturday 3 April's is held on the Monday; the forecast's own dates, and its totals, are as they were.
-    assert leaks["days"] == ["2027-02-04", "2027-03-04", "2027-04-05"]
-    assert leaks["dates"] == ["2027-02-04", "2027-03-04", "2027-04-04"] and leaks["count"] == 3
+    assert leaks["days"] == ["2027-02-04", "2027-03-04", "2027-04-05", "2027-05-04"]
+    assert leaks["dates"] == ["2027-02-04", "2027-03-04", "2027-04-04", "2027-05-04"] and leaks["count"] == 4
     assert leaks["trade"] == "Operator" and leaks["labour"] == [("Fitter", 0.5)] and grease["labour"] == []
     assert leaks["job"] is None and grease["days"] == ["2027-02-01", "2027-05-03"]  # its package's: the 1st is a Saturday
     job = m.open_work_order(p["seal"], "Leaks", task_id=p["leaks"], due="2027-02-04")
@@ -336,6 +367,25 @@ def test_a_preview_shows_the_next_year_before_and_after(m):
     assert rows["Paint the frame"] == (None, {"next": "2029-01-04", "count": 0, "hours": None, "cost": None})
     assert rows["Check for leaks"][1] is None and rows["Grease bearings"][0]["count"] == 4
     assert year["before"]["labour_hours"] - year["after"]["labour_hours"] == rows["Check for leaks"][0]["hours"]
+
+
+def test_what_a_change_costs_isnt_said_when_a_task_it_moves_has_no_figure(m):
+    p = _plant(m)
+    m.set_task_cost(p["leaks"], 30)
+    plan = m.create_plan(p["pump"])
+    less = {"do": "tasks.update", "args": {"task_id": p["leaks"], "interval": 2}}
+    new = {"do": "tasks.create", "args": {"position_id": p["seal"], "name": "Change the seal", "interval": 6, "unit": "months"}}
+    # Fewer checks on their own are a saving, though the grease's hours were never entered.
+    alone = m.preview_draft(m.open_draft("Fewer checks", [less], plan["id"])["id"])["year"]
+    assert alone["change"] == {"no_cost": 0, "no_hours": 0} and alone["after"]["cost"] < alone["before"]["cost"]
+    assert alone["after"]["no_hours"] == 1
+    # With a new task nobody has costed, the totals fall and the plan doesn't cost less.
+    both = m.preview_draft(m.open_draft("Change it sooner", [less, new], plan["id"])["id"])["year"]
+    assert both["change"] == {"no_cost": 1, "no_hours": 1} and both["after"]["cost"] == alone["after"]["cost"]
+    # The vibration check has hours and no cost: taking it out leaves only the cost unknown.
+    gone = m.preview_draft(m.open_draft("Stop it", [{"do": "tasks.retire", "args": {"task_id": p["vibration"]},
+                                                     "confirm": "Vibration check"}], plan["id"])["id"])["year"]
+    assert gone["change"] == {"no_cost": 1, "no_hours": 0}
 
 
 def test_a_plan_is_read_in_a_fixed_number_of_store_queries(m, monkeypatch):

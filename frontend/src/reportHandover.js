@@ -21,13 +21,17 @@ export function isMe(name, user, uid = null) {
 export const youOr = (name, user, uid = null) => (isMe(name, user, uid) ? "you" : tidy(name));
 
 // Who has the report, for its facts: {value, bound}: "You, by 22 Jan 2027" ("was due" once it's past `today`) over
-// what they're asked and who asked.
+// who gave it to them; once they've done their part (`answered`), what they did and when in place of the day.
+const PART_DONE = { investigated: "recorded the investigation", checked: "checked the fix" };
 export function withFact(given, user, fmt = (d) => d, today = "") {
   if (!given?.name) return { value: "Nobody yet", bound: null };
   const who = isMe(given.name, user, given.uid) ? "You" : given.name;
+  const from = `given by ${given.by || "someone"}, ${fmt(given.on)}`;
+  const did = given.answered;
+  if (did) return { value: who, bound: `${from} · ${PART_DONE[did.what] || "done"} ${fmt(dayOf(did.at))}` };
   return {
     value: given.due ? `${who}, ${today && given.due < today ? "was due" : "by"} ${fmt(given.due)}` : who,
-    bound: `given by ${given.by || "someone"}, ${fmt(given.on)}`,
+    bound: from,
   };
 }
 

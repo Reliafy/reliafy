@@ -101,7 +101,8 @@ class VisitsOwedOps:
     def _visits_dealt_with(self, root: dict, last: dict | None) -> DealtWith:
         """The visits of a top package dealt with so far (``last``: its last closed work order). A visit
         settled one at a time (skipped) goes in ``visits``."""
-        out = DealtWith(visits=set(self.skipped_marks(root)))
+        out = DealtWith(visits=self.skipped_marks(root) | self.covered_marks(root) | (
+            self._memo.get("covered_ahead", {}).get(root["id"]) or set()))
         if last is None:
             return out
         closed, visit_on = last["closed"], last.get("visit_on") or last["closed"]
@@ -116,6 +117,9 @@ class VisitsOwedOps:
             out.through = max(closed, visit_on, covers_to)
             return out
         out.through = max(closed, covers_to) if covers_to > visit_on else closed
+        if (last.get("visit") or {}).get("moved") == "joined":
+            out.hours = float(hours)  # done at a bigger package's visit, however early that was
+            return out
         cad, day = self._cadence(root), max(closed, visit_on)
         enough = float(hours) - DONE_EARLY * float(root["every"])
         reached, _ = self._meter_day(cad, enough)
@@ -274,6 +278,9 @@ class VisitsOwedOps:
     def _visit_hours(self, root: dict, day: str) -> float | None:
         """The reading a visit by operating hours is for: once its day has come, the first it stands for
         that hasn't been dealt with."""
+        met = self._met(root, day)
+        if met is not None and (met.hours is not None or root["timing"] != "fixed"):
+            return met.hours
         if not work_management_on(self) or root["timing"] != "fixed" or day > self.today():
             return self._cadence(root).hours_on(day)
         dealt = self._visits_dealt_with(root, self._last_closed(root))
@@ -286,6 +293,9 @@ class VisitsOwedOps:
         for (a task on every 2nd visit is on it when either is its turn)."""
         cad = self._cadence(root)
         numbers = [n for n, _ in cad.marks_on(day)] if root.get("unit") == "hours" else []
+        met = self._met(root, day)
+        if met is not None and met.ahead:
+            numbers = [met.number]  # it counts from a cover that isn't on record yet
         out: list[tuple[dict, dict, dict]] = []
         have: set = set()
         for number in numbers or [cad.number(day)]:

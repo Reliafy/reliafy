@@ -50,27 +50,31 @@ export function yearTiles(year, { workOrders = true } = {}) {
 
 const signed = (d, fmt) => (Math.abs(d) < 1e-9 ? "No change" : `${d > 0 ? "+" : "−"}${fmt(Math.abs(d))}`);
 
-// A draft's twelve months, before and after: [{label, before, after, change}].
+// A draft's twelve months, before and after: [{label, before, after, change, notes}]. notes {before, after, change}: what
+// each figure leaves out, said under it. With no hours or cost entered for a task the draft adds, stops or moves, the
+// totals differ by something else than what the draft takes or saves, so the difference isn't given.
 export function beforeAfterRows(year, { workOrders = true } = {}) {
   if (!year) return [];
-  const { before: b, after: a } = year;
-  const row = (label, key, fmt, missing = null) => {
+  const { before: b, after: a, change: c } = year;
+  const row = (label, key, fmt, missing = null, what = "") => {
     const [was, now] = [total(b[key], missing && b[missing], fmt), total(a[key], missing && a[missing], fmt)];
     const known = was !== NOT_ENTERED && now !== NOT_ENTERED;
-    return { label, before: was, after: now, change: known ? signed(a[key] - b[key], fmt) : MISSING };
+    const unknown = (missing && c?.[missing]) || 0;
+    const without = (value, n) => (missing && n && value !== NOT_ENTERED ? `${plural(n, "task")} with no ${what}` : "");
+    return {
+      label, before: was, after: now, change: unknown ? "Not known" : known ? signed(a[key] - b[key], fmt) : MISSING,
+      notes: { before: without(was, b[missing]), after: without(now, a[missing]),
+        change: unknown ? `${plural(unknown, "changed task")} with no ${what}` : "" },
+    };
   };
   return [
     row("Package visits", "visits", formatCount),
     workOrders ? row("Work orders", "jobs", formatCount) : null,
     row("Times a task is done", "tasks", formatCount),
-    row("Labour", "labour_hours", planHours, "no_hours"),
-    row("Cost", "cost", planMoney, "no_cost"),
+    row("Labour", "labour_hours", planHours, "no_hours", "hours"),
+    row("Cost", "cost", planMoney, "no_cost", "cost"),
   ].filter(Boolean);
 }
-
-// What the totals leave out after the change: the note under the table.
-export const leavesOut = (totals) => [leftOut(totals?.no_hours, "hours"), leftOut(totals?.no_cost, "cost")]
-  .filter(Boolean).map((t) => `${t}.`).join(" ");
 
 const pair = (before, after, key, fmt) => {
   const show = (side) => (side == null ? MISSING : fmt(side[key]));
@@ -125,6 +129,17 @@ export const DRAFT_STATUSES = [
 ];
 export const listedDrafts = (drafts, status = "", query = "") => drafts.filter((d) =>
   (status === "all" || (status ? d.status === status : WAITING.includes(d.status))) && matching(query, String(d.number), d.title, d.plan?.name, d.by_name));
+
+// ---- its versions --------------------------------------------------------------------------------------
+
+// Who approved a version: [{who, on, said}], or in a few words when nobody has (note).
+export function approvedBy(version) {
+  const { approval, draft } = version;
+  if (!approval) return { people: [], note: draft ? "Not needed" : MISSING };
+  const people = approval.said.map((x) => ({ who: x.for ? `${x.by} for ${x.for}` : x.by, on: formatDate(x.on), said: x.text }));
+  const note = approval.status === "approved" ? "" : approval.status === "waiting" ? "Made, waiting for approval" : "Made, not approved";
+  return { people, note };
+}
 
 // ---- the plan ----------------------------------------------------------------------------------------
 

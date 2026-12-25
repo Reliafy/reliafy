@@ -891,7 +891,8 @@ the node with who and when (`history`), the way a work order keeps its notes.
   change was made, after the change's own events. How those tasks stand now is
   read, not stored.
 - What passing it on added, each with its own event type and absent on an
-  older report: `with` ({name, uid, note, due, on, at, by}: who has it now),
+  older report: `with` ({name, uid, note, due, on, at, by}: who has it now;
+  a read adds `answered` once they've done their part, `report_given`),
   `notes`, `links` (the analyses behind it), `check` ({text, due, since}: what
   will show the fix worked), `earlier_checks` (verifying again keeps the check
   before it) and `to_look_at` (something noticed, counted as no failure until
@@ -1343,6 +1344,40 @@ When things are due, worked out on read (nothing about visits is projected):
   orders switched off a visit past its tolerance is skipped, as nobody can deal
   with it. A `from_last_visit` package's next visit is the close date plus the
   interval.
+- Where a package's visits **meet** those of a bigger one on its asset
+  (`overlap`: covers, joins, needs), each due date is worked out in turn, the
+  biggest package first (`visits_meet.py`, the one answer behind every read).
+  Its window is `early_days` before the date to its tolerance after it.
+  1. *Needs*: done at the last visit of a package it needs on or before the end
+     of the window; with none since it was last done, held on its own date and
+     marked `none_in_time`.
+  2. *Covered*: else, when a package that covers it is held in the window, this
+     visit isn't. Its tasks aren't done, and aren't overdue.
+  3. *Joined*: else it moves to the nearest visit in the window of a package it
+     joins.
+  4. *Held* on its own date.
+
+  Then its clock: `restart` counts the next one from the day it was covered or
+  done, `keep` takes the next date of its own pattern. Covered visits take a
+  number too, so "every 3rd visit" stays on its rhythm. A covered visit covers
+  nothing, and neither does one that was skipped, or whose package is paused or
+  retired: what it covered is due again. A cancelled job deals with nothing, so
+  its visit is raised again and still covers. A job nobody starts stops covering
+  when the smaller visit's window ends.
+- A covered visit is **held** all the same (`kept_for`) when leaving it out would
+  take a task past a limit of its own that has no room to spare: one set by law,
+  or that prevents a safety or environmental failure (`firm_limits.py`).
+- What a covered visit leaves on the log is `visit.covered`, written when the
+  covering job is finished, never before: until then nothing has to be taken back
+  when plans change. No work order is raised for it. An open one nobody has
+  touched is cancelled as covered once the bigger job is open; one somebody
+  started, put off or planned is left to be done.
+- A joined or needed visit is a work order of its own, due on the bigger visit's
+  day, raised with its job and following it while nobody has touched it
+  (`visit.joined`). Its lines don't go on the bigger job: the visit number, what a
+  job covers to, how late it is, what closing it restarts and who agrees to it
+  are each kept per job, for the one package it's `RAISED_FROM`. Linked packages
+  on one asset on one day count one call-out, the largest.
 - A member task is due on its package's visits by its visit rule (`every`, or
   `nth`: the first visit and every Nth after), not on its own interval, which
   stays for tasks outside a package and for a paused package's tasks. A task
@@ -1394,6 +1429,9 @@ Events (all new; no existing event changed meaning or shape;
 | `visit.deferred` | task_id or package_id, basis, original_due, original_reading?, on_time_until, from, to, to_reading?, reason, number, on, by, work_order_id?, approval | an entry on `visit_changes`; the open job's `due` and `visit` |
 | `visit.skipped` | task_id or package_id, basis, original_due, original_reading?, through, through_reading?, missed, reason, on, by, work_order_id?, approval | an entry on `visit_changes`; the job's `visit.skipped` (its cancelling is `work_order.cancelled`, after) |
 | `visit.put_back` | task_id or package_id, basis, was, due, on, by, work_order_id? | an entry on `visit_changes`; the open job's `due` and `visit` back |
+| `package.overlap_set` | id, covers, joins, needs, early_days, when_covered, on | the package's `overlap` |
+| `visit.covered` | package_id, basis, original_due, original_reading?, number, day, clock, covered_by {package_id, work_order_id, visit_on}, on, by | an entry on the package's `visits_covered`, and on the covering job's `covered_visits`. With clock `restart`, a `schedule.restarted` (cause `covered`) comes before it |
+| `visit.joined` | id, package_id, due, visit {original_due, due, on_time_until, moved: "joined", clock, with {id, how, visit_on, work_order_id}} or null, on | the job's `due` and `visit`; null puts it back on its own date |
 | `work_order.visit_set` | id, visit {original_due, due, on_time_until, moved, deferrals, by_law?} | `visit`, on a job raised for a visit that had already moved |
 | `task.counts_from_set` | id, counts_from ("plan", or null: the day it was done), plan {on, date, first, reading, unit, point_id, first_due, rescheduled_on} | `counts_from` and `plan`, where the plan's dates and readings count from |
 | `task.done_for` | id, done, date, reading | `done_for`: done on `done`, ahead of the plan's date (or reading) its work order was for |
@@ -1602,6 +1640,9 @@ copies them (`plans.py`, `plan_drafts.py`, Dec 2026). Four nodes sit beside them
 - `PlanVersion` {version, on, by, note, draft, summary}, `VERSION_OF` its plan: a
   mark in the log, from `plan.issued` or a draft's issue. `summary` is the plan
   in short as it was then, so comparing two versions reads two nodes.
+  Why it was changed and who approved it aren't in the event: they're read from its
+  draft (`reason`) and the request it was issued on (`approval_id`), so a version
+  made before they were shown has them too.
 - `PlanWords` {plan_id, said}: an instruction, a list of steps or what a task needs,
   as some version had it. Its id is the plan's and the text's fingerprint, which the
   summaries hold, so a text is kept once however many versions it stays the same in.
@@ -1641,6 +1682,9 @@ only the note that the plan has changed (`plan_jobs.py`).
   due, then the forecast's, each on the day it's held where the place has working
   days). Nothing here works one out again. A job is on `planned_for`, else `due`; it
   stands for the visit it was raised for, so that visit isn't shown beside it.
+- **A year has today's date in it once.** The day a year on counts for a task with
+  nothing due today, so work every 12 months is once a year whichever day you look.
+  A forecast is of a window instead, so its 12 months end the day before.
 - **The year is kept** between reads (`kept_year.py`): once per workspace and day in
   each process, then brought up to date from the events written since. `NEAR` lists the
   types that move only what's near the asset they're on, `NO_DATE` those that move
@@ -1853,6 +1897,24 @@ starts from the highest number already there; no number given before changes.
 Numbers may skip: one given to a change that is then refused isn't used again. A
 device's change runs on a throwaway copy of the workspace, which takes its
 numbers from the workspace's counter too.
+
+### Raising thousands in one run
+
+What a `Maintenance` works out is forgotten at every event, because any event may change
+it. A run that raises 6,000 jobs writes 12,000 events, so a list over the whole workspace
+made for each job costs more the bigger the workspace is: 2,000 assets with three packages
+each didn't finish in 25 minutes.
+
+`Maintenance._until_written(name, made_from, work_out)` keeps such a list from one event to
+the next until a node or an edge it's made from is written. The store counts what it writes
+by label and edge type (`marks.py`), and counts everything at once when the graph may have
+changed in a way it didn't see: a rebuild, a rollback, another process's events. Kept this
+way: which package each task is in, the positions in products' designs, the failure
+reports' linked jobs and the hourly rates. The number counter is seeded from the graph once
+a run. The same 2,000 assets now take 23 seconds.
+
+`made_from` must name everything the list reads, and nobody may change the list they're
+given. A list that a job's own event changes (one over every work order) gains nothing here.
 
 ## Stock counts and spares for the year
 
