@@ -5,10 +5,13 @@ The worked example: Pump A went in on 10 Jan 2025. Job #1 was closed on 20 Dec 2
 Pump B. It had been repaired on 18 Dec.
 """
 
+import threading
+
 import pytest
 
 from backend.maintenance import close_events
-from backend.maintenance.core.errors import Changed, Invalid
+from backend.maintenance.core.errors import Invalid
+from backend.maintenance.long_work import TRIES
 from backend.maintenance.service import PROJECTORS, Maintenance
 from backend.maintenance.store import GraphStore
 from backend.tests.test_restart_links import (  # noqa: F401 - fixtures
@@ -398,26 +401,73 @@ def test_an_old_close_with_something_beside_it_is_not_guessed_at(m, today, monke
 
 @pytest.mark.parametrize("times", [1, 99])
 def test_what_somebody_records_meanwhile_is_looked_at_too(m, today, monkeypatch, times):  # noqa: F811 - the fixtures
-    """It's worked out with nothing locked, and again from how things are by then. Where that never stops, it's
-    refused and nothing is written."""
+    """It's worked out with nothing locked, and again from how things are by then. Where somebody never stops, the last
+    try keeps them waiting for the moment it takes, so a busy team can put a close right too."""
     pump = _pump(m)
     job, other = _job(m, pump), _job(m, pump, "Another")
     m.close_work_order(job, [NEW], on="2026-12-20")
-    real, notes = Maintenance._undone, iter(range(times))
+    real, notes, writing, read_from = Maintenance._undone, iter(range(times)), [], []
 
     def slow(self, *a):
         if next(notes, None) is not None:
-            Maintenance(m.s, m.org, "someone").update_work_order(other, append_note="Just now")
+            somebody = Maintenance(m.s, m.org, "someone", limited=False)
+            writing.append(threading.Thread(target=somebody.update_work_order, args=(other,), kwargs={"append_note": "Just now"}))
+            writing[-1].start()
+            writing[-1].join(0.5)  # it's written by then, unless it's kept waiting
         return real(self, *a)
 
+    log_on = Maintenance._log_on
     monkeypatch.setattr(Maintenance, "_undone", slow)
-    if times == 1:
-        assert m.reopen_work_order(job, "Wrong")["status"] == "open"
-    else:
-        with pytest.raises(Changed, match="nothing was written. Try again"):
-            m.reopen_work_order(job, "Wrong")
-        assert m.work_order(job)["status"] == "closed" and _events(m, "work_order.reopened") == []
+    monkeypatch.setattr(Maintenance, "_log_on", lambda self, out, sent, since: read_from.append(since) or log_on(self, out, sent, since))
+    done = m.correct_close(job, "Wrong day", on="2026-12-18")
+    for x in writing:
+        x.join(10)
+    assert done["closed"] == "2026-12-18" and _fitted(m, pump) == ("Pump B", "2026-12-18")
+    assert len(writing) == (1 if times == 1 else TRIES) and len(m.work_order(other)["note_history"]) == len(writing)
+    # The history is read from the start once: after that, only what's new.
+    assert read_from[0] == 0 and all(read_from[1:]) and len(read_from) == min(times + 1, TRIES)
+    assert m._reading is None
     _same_after_rebuild(m)
+
+
+def test_read_on_from_where_it_had_got_to_is_as_read_from_the_start(m, today, era):  # noqa: F811 - the fixtures
+    """Whatever is written meanwhile, a close read on says the same as one read afresh."""
+    pump = _pump(m)
+    hours = m.add_point(pump, "Run hours", kind="counter", unit="hours")["id"]
+    grease = m.create_task(pump, "Grease", 1, "months", last_done="2026-11-20")["id"]
+    job = m.open_work_order(None, None, task_id=grease)["id"]
+    _pause(m)
+    m.close_work_order(job, [NEW], on="2026-12-20", readings=[{"point_id": hours, "value": 1000}])
+    _pause(m)
+    today.set("2026-12-28")
+    raised = m.open_work_order(None, None, task_id=grease)["id"]
+    meanwhile = [
+        lambda: m.record_reading(hours, 1100, on="2026-12-22"),
+        lambda: m.update_work_order(raised, append_note="Ring first"),
+        lambda: m.say_what_failed(job, failure_mode_text="Shaft bent"),
+        lambda: m.close_work_order(raised, [{"kind": "other"}], on="2026-12-21"),
+        lambda: m.reopen_work_order(raised, "Not that one"),
+        lambda: m.update_task(grease, interval=2),
+        lambda: m.reopen_work_order(job, "Wrong"),
+        lambda: m.close_work_order(job, [NEW], on="2026-12-19"),
+        lambda: m.replace(pump, new_item={"name": "Pump C"}, on="2026-12-23", reason="planned"),
+    ]
+
+    def said(read):
+        return {**vars(read), "since": [(x.event["seq"], x.id, x.label, x.fields, x.link, x.again) for x in read.since],
+                "events": [e["seq"] for e in read.events], "closed": read.closed["seq"]}
+
+    with m._reading_kept():
+        kept = m.close_read(m._get(job, "WorkOrder"))
+        for write in meanwhile:
+            reading = m._reading
+            write()
+            m._reading, m._keep_reading = reading, True
+            m._memo.clear()
+            kept = m.close_read(m._get(job, "WorkOrder"))
+            fresh = Maintenance(m.s, m.org, "sam", limited=False).close_read(m._get(job, "WorkOrder"))
+            assert said(kept) == said(fresh)
+    assert m._reading is None
 
 
 @pytest.mark.parametrize("day, said", [("2026-12-20", "20 Dec 2026"), ("2026-12-01", "1 Dec 2026")])

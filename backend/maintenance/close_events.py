@@ -10,12 +10,15 @@ A close says which events are its own (``close_id``, from Dec 2026). In one from
 close around the job's own ``work_order.closed``, by the same account and each within two seconds of the next, that
 name the job or what it recorded. When one of them could be anybody's, nothing is guessed: :attr:`CloseRead.unsure`. Either way, what
 was said later of the close itself is part of it: what failed, a reading taken at it put right, a visit it covered.
+
+Reading it back is the slow part of putting a close right, and it's done with nothing locked. When somebody else
+writes meanwhile, it's read on from where it had got to (:class:`_Reading`), not from the start.
 """
 
 from __future__ import annotations
 
 from contextlib import contextmanager
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from datetime import datetime
 from typing import TYPE_CHECKING, Any, Iterator
 
@@ -29,6 +32,8 @@ MAX_REPLAY = 100_000
 BATCH = 5_000
 #: The longest wait between two events of a close from before ``close_id``: less than anybody takes to do two things.
 SECONDS = 2
+#: How soon after a close from before ``close_id`` something written may still be told apart from it, or not.
+SETTLED = 60
 #: What a close writes that names the job, or something it recorded on it.
 OWN = frozenset({
     "item.created", "item.removed", "item.fitted", "action.recorded", "action.cause_set", "fitment.found_failed",
@@ -159,6 +164,22 @@ class _Watched(GraphStore):
         return any(now.get(k) != left.get(k) for k in x.fields)
 
 
+@dataclass
+class _Reading:
+    """A close read back as far as the log went, to go on from."""
+    job: str
+    at: int  # where its work_order.closed is in the log
+    last: int  # and the last event written with it
+    own: set[int]  # the close's own events, by their place in the log
+    said_of: set[str]  # its actions and readings: what's said of one later is part of the close too
+    read: CloseRead  # ``since``: every later event that wrote over it, whether or not its mark is still there
+    graph: _Watched
+    log: list[dict]  # what ``graph`` has been given, or is about to be
+    done: list[dict]  # what it has been given
+    sent: set[str]
+    seq: int
+
+
 class CloseEventOps:
     """Mixed into :class:`~backend.maintenance.service.Maintenance`: the events of one close."""
 
@@ -167,6 +188,9 @@ class CloseEventOps:
 
     #: Said on every event written while it's set.
     _event_tag: dict | None = None
+    #: The close being read back, while it may have to be read on from (``_reading_kept``).
+    _reading: _Reading | None = None
+    _keep_reading = False
 
     @contextmanager
     def _as_one_close(self) -> Iterator[None]:
@@ -178,8 +202,17 @@ class CloseEventOps:
         finally:
             self._event_tag = held
 
-    def _whole_log(self) -> list[dict]:
-        """The workspace's events, oldest first: a phone's change as the events inside it, then itself, empty."""
+    @contextmanager
+    def _reading_kept(self) -> Iterator[None]:
+        """A close read back in here is kept, and read again only from where it had got to."""
+        self._keep_reading = True
+        try:
+            yield
+        finally:
+            self._reading, self._keep_reading = None, False
+
+    def _past(self) -> GraphStore:
+        """The store whose log has what happened, checked to be short enough to read back."""
         store = self.s
         if getattr(store, "scratch", False):  # a copy has only what was written on it, and nothing may have been
             store = getattr(store, "past", store)
@@ -188,7 +221,12 @@ class CloseEventOps:
         if store.event_count(self.org) > MAX_REPLAY:
             raise Invalid("There's too much history here to work out what this close changed. Add a note to the job "
                           "saying what was wrong with it.")
-        out, sent, since = [], set(), 0
+        return store
+
+    def _log_on(self, out: list[dict], sent: set[str], since: int) -> int:
+        """Add the workspace's events after ``since`` to ``out``, oldest first: a phone's change as the events inside
+        it, then itself, empty. How far the log was read."""
+        store = self._past()
         while batch := store.events(self.org, BATCH, since=since):
             since = batch[-1]["seq"]
             for e in batch:
@@ -200,36 +238,61 @@ class CloseEventOps:
                     out += [{**e, "type": i["type"], "payload": i["payload"]} for i in p["events"]]
                     e = {**e, "payload": {**p, "events": []}}
                 out.append(e)
-        return out
+        return since
 
     def close_read(self, job: dict) -> CloseRead:
         """What a closed job's last close wrote, and what has written over it since."""
-        log = self._whole_log()
+        r = self._read_further(job) or self._read_from_the_start(job)
+        read, log = r.read, r.log
+        for i in range(len(r.done), len(log)):
+            if i > r.at and i not in r.own and _said_of_it(log[i], r.job, r.said_of):
+                r.own.add(i)
+                r.said_of.add(log[i]["payload"].get("new_id"))
+            r.done.append(log[i])
+            r.graph.at, r.graph.own = log[i], i in r.own
+            r.graph.sync()
+            if i > r.last:
+                r.graph.done_too(self.org, log[i])
+                _note_later(read, log[i])
+        if self._keep_reading:
+            self._reading = r
+        return replace(read, events=[log[i] for i in sorted(r.own)],
+                       since=[x for x in read.since if r.graph.still_there(self.org, x)])
+
+    def _read_further(self, job: dict) -> _Reading | None:
+        """The reading kept, with what has been written since to go through. None: it's to be read from the start."""
+        r, self._reading = self._reading, None
+        if r is None or r.job != job["id"]:
+            return None
+        r.seq = self._log_on(r.log, r.sent, r.seq)
+        new = r.log[len(r.done):]
+        if any(e["type"] in ("work_order.closed", "work_order.reopened") and e["payload"]["id"] == r.job for e in new):
+            return None  # another close by now
+        if new and not r.read.closed["payload"].get("close_id") and _seconds(new[0], r.read.closed) < SETTLED:
+            return None  # what was written beside it is looked at again
+        return r
+
+    def _read_from_the_start(self, job: dict) -> _Reading:
+        log: list[dict] = []
+        sent: set[str] = set()
+        seq = self._log_on(log, sent, 0)
         at = max((i for i, e in enumerate(log) if e["type"] == "work_order.closed" and e["payload"]["id"] == job["id"]),
                  default=None)
         if at is None:
             raise Invalid("This job was closed as part of a bigger change, so its close can't be put right on its own. "
                           "Add a note to the job saying what was wrong with it.")
         written, unsure = _written(log, at, job, {t["id"] for t in self.s.out(self.org, job["id"], "FOR")})
-        own = _with_what_was_said(log, at, job["id"], written)
-        read = CloseRead(closed=log[at], events=[log[i] for i in sorted(own)], unsure=unsure)
-        first, last = min(written), max(written)
+        read = CloseRead(closed=log[at], events=[], unsure=unsure)
+        first = min(written)
         for e in log[min(i for i, x in enumerate(log) if x["type"] == "work_order.closed" and x["payload"]["id"] == job["id"]):first]:
             _note_raised(read, e)  # a close that was put right before may have left some
-        replayed = log[:first]
-        s = _Watched(":memory:", self.s._projectors, log=_LogUpTo(self.org, replayed), series=self.s.series,
-                     snapshots=self.s.snapshots, version=getattr(self.s, "version", 1))
-        s.watch(read)
-        s.sync()
-        for i in range(first, len(log)):
-            replayed.append(log[i])
-            s.at, s.own = log[i], i in own
-            s.sync()
-            if i > last:
-                s.done_too(self.org, log[i])
-                _note_later(read, log[i])
-        read.since = [x for x in read.since if s.still_there(self.org, x)]
-        return read
+        done = log[:first]
+        graph = _Watched(":memory:", self.s._projectors, log=_LogUpTo(self.org, done), series=self.s.series,
+                         snapshots=self.s.snapshots, version=getattr(self.s, "version", 1))
+        graph.watch(read)
+        graph.sync()
+        said_of = {log[i]["payload"].get("id") for i in written if log[i]["type"] in ("action.recorded", "reading.added")}
+        return _Reading(job["id"], at, max(written), set(written), said_of, read, graph, log, done, sent, seq)
 
 
 def _note_raised(read: CloseRead, e: dict) -> None:
@@ -269,17 +332,6 @@ def job_that_caused(e: dict) -> str | None:
     """The job a restart, or a task counted as done, says it came from."""
     cause = e["payload"].get("cause")  # on an action, why the thing failed, in a word
     return cause.get("work_order_id") if isinstance(cause, dict) else None
-
-
-def _with_what_was_said(log: list[dict], at: int, job: str, written: set[int]) -> set[int]:
-    """Those, and the later events about the close itself."""
-    own = set(written)
-    ids = {log[i]["payload"].get("id") for i in own if log[i]["type"] in ("action.recorded", "reading.added")}
-    for i in range(at + 1, len(log)):
-        if i not in own and _said_of_it(log[i], job, ids):
-            own.add(i)
-            ids.add(log[i]["payload"].get("new_id"))
-    return own
 
 
 def _said_of_it(e: dict, job: str, ids: set) -> bool:
