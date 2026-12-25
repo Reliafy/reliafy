@@ -79,20 +79,73 @@ HISTORY = Kind(
 
 _WHERE = "Its path (Plant 1 > Unit 2 > Feed pump), its own ID in the other system, or its tag. It must be here already."
 
+OPEN_ONES, CLOSED_ONES = "For the ones still open", "For the closed ones"
+
+#: What the usual systems call how far along a work order is. An approved or released one is ready to do,
+#: and not started; what it was called there is kept on it (open_orders.py).
+STATUS_WORDS = {
+    "open": ("open", "new", "raised", "created", "reported", "requested", "logged", "backlog", "to do", "not started",
+             "wappr", "waiting for approval", "waiting on approval", "awaiting approval", "pending approval", "crtd",
+             "outstanding"),
+    "planned": ("planned", "scheduled", "approved", "released", "ready", "ready to schedule", "assigned", "issued", "appr",
+                "wsch", "waiting to be scheduled", "rel", "schd", "dispatched"),
+    "in_progress": ("in progress", "inprg", "in process", "started", "under way", "underway", "work in progress", "wip",
+                    "partially complete", "partially completed", "pcnf"),
+    "waiting": ("waiting", "on hold", "hold", "wmatl", "waiting on material", "waiting for material", "waiting for materials",
+                "waiting for parts", "waiting on parts", "awaiting parts", "parts on order", "wpcond",
+                "waiting on plant condition", "waiting for plant condition", "waiting for access", "awaiting access", "paused",
+                "suspended"),
+    "closed": ("closed", "close", "complete", "completed", "comp", "finished", "done", "teco", "technically completed",
+               "clsd", "cnf", "confirmed", "resolved"),
+    "cancelled": ("cancelled", "canceled", "can", "cancel", "rejected", "void", "voided", "deleted", "abandoned"),
+}
+
+
+def _orders_said(report: dict, done: bool) -> str:
+    """How many closed work orders and how many open ones come in, and what else the sheet came to."""
+    closed, still = report["closed_orders"], report["open_orders"]
+    parts = [*([f"{closed:,} closed {'work order' if closed == 1 else 'work orders'}"] if closed else []),
+             *([f"{still:,} open {'one' if closed and still == 1 else 'ones' if closed else 'work order' if still == 1 else 'work orders'}"]
+               if still else [])]
+    said = [f"{'Brought' if done else 'Brings'} in {' and '.join(parts)}." if parts else "No new work orders."]
+    if n := report["already_there"]:
+        said.append(f"{n:,} {'is' if n == 1 else 'are'} here already.")
+    if n := report["matched"]:
+        took = f"it {'took' if done else 'takes'} the old number" if n == 1 else f"they {'took' if done else 'take'} their old numbers"
+        said.append(f"{n:,} {'is' if n == 1 else 'are'} open here already, raised from the plan: {took}.")
+    if n := report["closed_here"]:
+        said.append(f"{'Closed' if done else 'Closes'} {n:,} that {'was' if done and n == 1 else 'were' if done else 'is' if n == 1 else 'are'}"
+                    " open here.")
+    if n := report["left_out"]:
+        said.append(f"{n:,} cancelled {'one is' if n == 1 else 'ones are'} left out.")
+    return " ".join(said)
+
+
 WORK_ORDERS = Kind(
-    "work_orders", "Closed work orders", "one closed work order", (
+    "work_orders", "Work orders", "one work order, closed or still open", (
         Field("external_id", "Work order number", "Its number in the other system. Kept on it, and how a later import "
               "finds it again. It gets one of the app's own numbers too.",
               aliases=("work order", "work order number", "work order no", "wo", "wo number", "wo no", "external id",
                        "order number"),
               hints=("wonum", "order", "order no", "job number", "job no", "id", "number")),
-        Field("position", "Position", f"Where the work was done. {_WHERE}",
+        Field("position", "Position", f"Where the work is, or was done. {_WHERE}",
               aliases=("position", "position path", "path", "functional location", "floc", "position id"),
               hints=("functional loc", "location", "asset", "assetnum", "asset number", "technical object",
                      "location code", "functional location code")),
         Field("item", "Item", "The item worked on: its ID or its serial number. Needed only without a position.",
               aliases=("item", "item id", "serial", "serial number", "equipment"),
               hints=("equipment number", "equipment no", "asset number", "assetnum", "serial no")),
+        Field("place", "Place", "The location it's on, for work on a place and not on one thing there: its name, or its path "
+              "(Site > Building). Read only for a row with no position and no item. It must be here already.",
+              aliases=("place", "work location"), hints=("site", "area", "building", "room", "location name")),
+        Field("status", "Status", "Closed, or still open and how far along. A row with a closing date is closed; one with no "
+              "closing date and no status comes in as open.", "choice",
+              aliases=("status", "work order status", "wo status", "order status", "job status"),
+              hints=("system status", "user status", "state", "stage", "progress"),
+              words=STATUS_WORDS,
+              answers={"open": "Open: nothing done yet", "planned": "Planned: ready to do, not started",
+                       "in_progress": "In progress", "waiting": "Waiting (parts or access)", "closed": "Closed",
+                       "cancelled": "Cancelled: leave it out"}),
         Field("type", "Type", "What kind of work it was. A column of codes works: say what each means.", "choice",
               aliases=("type", "work order type", "work type", "order type"),
               hints=("worktype", "activity type", "maintactivtype", "maintenance activity type", "activity code",
@@ -108,53 +161,91 @@ WORK_ORDERS = Kind(
         Field("title", "Title", "The work order's title or short description.",
               aliases=("title", "description", "short text", "summary", "work order description", "work order title"),
               hints=("order description", "wo description", "job description", "order short text")),
-        Field("done", "What was done", "The closing notes.",
+        Field("done", "What was done", "The closing notes. On one still open, they go in its notes.",
               aliases=("what was done", "work done", "closing notes", "completion notes", "done", "notes"),
               hints=("long text", "confirmation text", "comments", "remarks", "action taken", "resolution", "remedy",
-                     "long description", "failure remarks")),
+                     "long description", "failure remarks"), group=CLOSED_ONES),
         Field("opened", "Opened", "The day it was raised.", "date",
               aliases=("opened", "opened on", "raised", "raised on", "date opened", "date raised"),
               hints=("created on", "created", "reported date", "reportdate", "report date", "basic start date",
                      "start date", "actual start", "actstart", "bas start date", "notification date")),
-        Field("closed", "Closed", "The day the work was finished. A row without one is still open, and is left out.",
+        Field("closed", "Closed", "The day the work was finished. A row without one is still open. It isn't the day it should "
+              "be finished: that's Due.",
               "date",
               aliases=("closed", "closed on", "completed", "completed on", "date closed", "date completed", "finished"),
               hints=("completion date", "actual finish", "actfinish", "actual finish date", "actual release date",
-                     "finish date", "basic finish date", "technical completion", "close date", "end date")),
+                     "finish date", "technical completion", "close date", "end date")),
+        Field("due", "Due", "The day it should be finished by.", "date",
+              aliases=("due", "due date", "due on", "due by", "required by", "target date"),
+              hints=("target finish", "targcompdate", "target completion date", "required end", "required end date",
+                     "basic finish date", "basic fin date", "bas fin date", "latest finish", "deadline", "needed by",
+                     "scheduled finish", "schedfinish"), group=OPEN_ONES),
+        Field("planned", "Planned date", "The day it's planned to be done.", "date",
+              aliases=("planned date", "planned for", "planned on", "scheduled for", "scheduled date", "planned start"),
+              hints=("scheduled start", "schedstart", "sched start", "scheduled start date", "basic start date",
+                     "bas start date", "target start", "targstartdate"), group=OPEN_ONES),
+        Field("priority", "Priority", "How urgent it is.", "choice",
+              aliases=("priority", "work order priority", "wo priority"),
+              hints=("wopriority", "urgency", "priority text", "priority code", "importance"),
+              words={"urgent": ("urgent", "emergency", "critical", "very high", "immediate", "1 very high", "1 emergency",
+                                "1 urgent", "1 critical"),
+                     "high": ("high", "2 high"),
+                     "normal": ("normal", "medium", "moderate", "standard", "routine", "3 medium", "3 normal"),
+                     "low": ("low", "very low", "minor", "4 low")},
+              answers={"urgent": "Urgent", "high": "High", "normal": "Normal", "low": "Low"}, group=OPEN_ONES),
+        Field("assignee", "Assigned to", "Who has it: the name or email of somebody in the team, or the name of one of its "
+              "groups. Any other name is kept as typed.",
+              aliases=("assigned to", "assignee", "assigned", "who has it"),
+              hints=("lead", "person responsible", "pers responsible", "responsible person", "responsible", "technician",
+                     "assigned technician", "craftsperson", "crew", "persongroup", "person group", "owner group", "owner"),
+              group=OPEN_ONES),
+        Field("trade", "Trade", "Who may do the work: electrician, fitter.",
+              aliases=("trade", "craft"),
+              hints=("main work center", "main work centre", "main workctr", "main work ctr", "work center", "work centre",
+                     "discipline", "skill"), group=OPEN_ONES),
+        Field("task", "Planned task", "The planned task it's for, or the package it's a visit of: its ID in the other "
+              "system, or its name here. The app then doesn't raise a second work order for the same visit.",
+              aliases=("planned task", "task", "task id", "task name", "package", "work package"),
+              hints=("pmnum", "pm number", "pm no", "maintenance plan", "maintenance item", "maintitem",
+                     "maint item", "job plan"), group=OPEN_ONES),
+        Field("notes", "Notes", "What the job asks for: its long description. On a closed one it goes above what was done.",
+              aliases=("job notes", "instructions", "work instructions", "details"),
+              hints=("job details", "scope", "scope of work", "work description", "problem description")),
         Field("failed", "Failed", "Whether the thing had failed. Without this column, corrective work that names a "
               "failure mode is read as a failure.", "choice",
               aliases=("failed", "failure", "failed?", "breakdown"),
               hints=("breakdown indicator", "functional failure", "failure indicator", "equipment failure"),
               words={"yes": (*_YES, "failed", "failure", "breakdown"), "no": (*_NO, "ok")},
-              answers={"yes": "It had failed", "no": "It hadn't failed"}),
+              answers={"yes": "It had failed", "no": "It hadn't failed"}, group=CLOSED_ONES),
         Field("failure_mode", "Failure mode", "How it failed. Added to the position's failure modes.",
               aliases=("failure mode", "failure cause"),
               hints=("damage text", "damage", "problem", "cause", "damage code text", "failure description",
-                     "problem code", "damage code", "cause text", "failure code", "failurecode", "cause code")),
+                     "problem code", "damage code", "cause text", "failure code", "failurecode", "cause code"),
+              group=CLOSED_ONES),
         Field("replaced", "Replaced", "Whether the item was replaced. When it had failed too, its life ends there, as a "
               "failure; without this, a failure is read as repaired where it was.", "choice",
               aliases=("replaced", "replaced?", "item replaced"),
               hints=("action code", "remedy code", "activity", "activity code", "action", "repair or replace"),
               words={"yes": (*_YES, "replaced", "replace", "replacement", "changed out", "exchanged", "renewed"),
                      "no": (*_NO, "repaired", "repair", "adjusted", "cleaned", "inspected", "none")},
-              answers={"yes": "The item was replaced", "no": "It wasn't replaced"}),
+              answers={"yes": "The item was replaced", "no": "It wasn't replaced"}, group=CLOSED_ONES),
         Field("new_serial", "New serial number", "The serial number of the item that went in, when one was replaced.",
               aliases=("new serial", "new serial number", "serial fitted", "serial number fitted"),
-              hints=("replacement serial number", "installed serial number", "serial in")),
+              hints=("replacement serial number", "installed serial number", "serial in"), group=CLOSED_ONES),
         Field("hours", "Labour hours", "Hours worked, all people together.", "number",
               aliases=("labour hours", "labor hours", "hours", "hours worked", "man hours"),
               hints=("actual work", "actual hours", "actual labour hours", "actual labor hours", "actlabhrs",
-                     "total hours", "work")),
+                     "total hours", "work"), group=CLOSED_ONES),
         Field("cost", "Cost", "What it cost in all, in the currency the workspace's costs are in.", "number",
               aliases=("cost", "total cost"),
               hints=("actual cost", "actual costs", "total actual costs", "total act costs", "acttotalcost",
-                     "actual total cost")),
-    ), needs=("position", "item"),
-    needs_text="There's no column that says where the work was done (a position, or an item).",
-    also_needs=("closed",),
-    counts=(("work_orders", "work order", "work orders"), ("failures", "failure", "failures"),
-            ("replacements", "replacement", "replacements"), ("items_created", "item", "items")),
-    left_out="still open")
+                     "actual total cost"), group=CLOSED_ONES),
+    ), needs=("position", "item", "place"),
+    needs_text="There's no column that says where the work was done (a position, an item or a place).",
+    one_of=("closed", "status"),
+    counts=(("failures", "failure", "failures"), ("replacements", "replacement", "replacements"),
+            ("items_created", "item", "items")),
+    said=_orders_said)
 
 PARTS = Kind(
     "parts", "Parts and stock", "one part, or one part in one store", (

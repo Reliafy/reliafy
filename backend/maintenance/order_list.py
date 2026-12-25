@@ -37,11 +37,11 @@ def _found(r: Reader, row: Row, tab: str, needle: str) -> bool:
     number, name = str(row["number"]), r.name(on)
     if tab == "open":
         fields = (number, f"#{number}", row.get("title"), name, r.name(row["location_id"]), row.get("trade"),
-                  row["package"])
+                  row["package"], row.get("external_id"))
         return any(needle in str(f or "").lower() for f in fields)
     tag = (r.positions.get(on) or {}).get("tag")
     text = " ".join(str(x) for x in (number, row.get("title"), row.get("notes"), row.get("close_notes"),
-                                     row.get("cancel_reason"), name, tag) if x)
+                                     row.get("cancel_reason"), name, tag, row.get("external_id")) if x)
     return needle in text.lower() or needle.lstrip("#") == number
 
 

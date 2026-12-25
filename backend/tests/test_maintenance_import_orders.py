@@ -1,5 +1,6 @@
 """Closed work orders from another system: past work, in as it was done. It counts in the history as
-the same work closed in the app would, and changes no task, no due date and none of the app's numbers."""
+the same work closed in the app would, and changes no task, no due date and none of the app's numbers.
+(Those still open: test_maintenance_import_open.py.)"""
 
 from __future__ import annotations
 
@@ -69,8 +70,9 @@ def orders(m) -> dict:
 def test_closed_work_comes_in_on_its_own_dates_with_what_was_done(m):
     said = bring(m)
     assert {k: said[k] for k in ("rows", "new", "already_there", "left_out", "work_orders", "failures", "replacements")} == {
-        "rows": 6, "new": 5, "already_there": 0, "left_out": 1, "work_orders": 5, "failures": 3, "replacements": 2}
-    assert "1 still open and left out" in said["summary"]
+        "rows": 6, "new": 6, "already_there": 0, "left_out": 0, "work_orders": 6, "failures": 3, "replacements": 2}
+    assert said["summary"] == ("Brought in 5 closed work orders and 1 open one. Added 3 failures, 2 replacements and 2 items.")
+    assert orders(m)["4001610"]["status"] == "open"
     w = m.work_order(orders(m)["4001207"]["id"])
     assert (w["title"], w["type"], w["status"], w["opened"], w["closed"]) == (
         "Pump noisy", "corrective", "closed", "2020-11-08", "2020-11-09")
@@ -108,7 +110,7 @@ def test_the_same_sheet_again_adds_nothing(m):
     bring(m)
     seen, before = m.s.event_count(m.org), m.s.snapshot()
     tried = bring(m, dry_run=True)
-    assert tried["new"] == 0 and tried["already_there"] == 5 and tried["dry_run"] is True
+    assert tried["new"] == 0 and tried["already_there"] == 6 and tried["dry_run"] is True
     assert bring(m)["new"] == 0
     assert m.s.event_count(m.org) == seen and m.s.snapshot() == before
     # A later export that overlaps it adds only what's new.
@@ -125,7 +127,7 @@ def test_without_a_number_work_is_known_by_its_place_day_and_title(m):
 def test_a_dry_run_writes_nothing(m):
     before, seen = m.s.snapshot(), m.s.event_count(m.org)
     said = bring(m, dry_run=True)
-    assert said["work_orders"] == 5 and said["dry_run"] is True
+    assert said["closed_orders"] == 5 and said["dry_run"] is True
     assert m.s.snapshot() == before and m.s.event_count(m.org) == seen
 
 
@@ -149,7 +151,7 @@ def test_no_task_moves_and_nothing_is_raised(m):
     # A replacement never done would count from when the fan went in, 2015, and be years late.
     assert dates() == before
     assert any("Replace the fan has never been done here" in n for n in said["notes"])
-    assert {w["status"] for w in m.s.nodes(m.org, "WorkOrder")} == {"closed"}
+    assert [w["title"] for w in m.s.nodes(m.org, "WorkOrder") if w["status"] != "closed"] == ["Service the fan"]
     assert not [e for e in m.s.pairs(m.org, "FOR")]
     rebuilt(m)
 
@@ -158,13 +160,14 @@ def test_they_get_the_apps_own_numbers_and_the_app_goes_on_from_there(m):
     mine = m.open_work_order(at(m, "Fan"), "Mine")
     bring(m)
     numbers = {k: w["number"] for k, w in orders(m).items()}
-    assert mine["number"] == 1 and sorted(numbers.values()) == [1, 2, 3, 4, 5, 6]
-    assert numbers["4001100"] < numbers["4001207"] < numbers["4001533"]  # in the order they closed
-    assert m.open_work_order(at(m, "Fan"), "Next")["number"] == 7
+    assert mine["number"] == 1 and sorted(numbers.values()) == [1, 2, 3, 4, 5, 6, 7]
+    # In the order they closed, then the one still open.
+    assert numbers["4001100"] < numbers["4001207"] < numbers["4001533"] < numbers["4001610"]
+    assert m.open_work_order(at(m, "Fan"), "Next")["number"] == 8
     # Found by the number people know it by, and listed after the app's own.
     assert [w["title"] for w in m.work_orders(q="4001207")] == ["Pump noisy"]
     listed = [w["title"] for w in m.work_orders()]
-    assert listed[:3] == ["Next", "Mine", "Pump seized"] and listed[-1] == "Six-monthly service"
+    assert listed[:4] == ["Next", "Service the fan", "Mine", "Pump seized"] and listed[-1] == "Six-monthly service"
 
 
 # ---- meeting a history that's here already ---------------------------------------------------
@@ -256,7 +259,7 @@ def test_mistakes_are_said_by_row_and_column_and_nothing_goes_in(m):
 def test_a_sheet_that_cannot_be_work_orders_says_what_is_missing(m):
     with pytest.raises(Exception, match="There's no column that says where the work was done"):
         bring(m, [{"closed": "2020-01-01", "colour": "red"}], None)
-    with pytest.raises(Exception, match="No column is mapped to Closed"):
+    with pytest.raises(Exception, match="No column is mapped to Closed or Status, and a work orders sheet needs one"):
         bring(m, [{"position": "Mill > Fan", "title": "x"}], None)
 
 

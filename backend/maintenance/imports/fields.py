@@ -30,6 +30,8 @@ class Field:
     blank: str | None = None
     #: How each answer reads on screen.
     answers: dict[str, str] = field(default_factory=dict)
+    #: The heading it's listed under on screen, for a kind with many.
+    group: str = ""
     #: The field a likely column goes to instead, when it holds words (not codes) and that field has none.
     words_to: str | None = None
 
@@ -45,10 +47,12 @@ class Kind:
     needs_text: str
     #: And every one of these.
     also_needs: tuple[str, ...] = ()
+    #: And of these, at least one.
+    one_of: tuple[str, ...] = ()
     #: What the report counts, in the order it's said: (its key, one, many).
     counts: tuple[tuple[str, str, str], ...] = ()
-    #: What the rows its report counts as left_out are.
-    left_out: str = ""
+    #: What the sheet came to, for a kind that says it its own way: said(report, done). What ``counts`` adds follows.
+    said: Callable[[dict, bool], str] | None = None
 
     def field(self, name: str) -> Field:
         found = next((f for f in self.fields if f.name == name), None)
@@ -59,14 +63,15 @@ class Kind:
 
     def view(self) -> dict:
         return {"kind": self.name, "label": self.label, "row": self.row, "needs": list(self.needs),
-                "also_needs": list(self.also_needs),
+                "also_needs": list(self.also_needs), "one_of": list(self.one_of),
                 "fields": [{"name": f.name, "label": f.label, "help": f.help, "type": f.type,
+                            **({"group": f.group} if f.group else {}),
                             **({"answers": dict(f.answers)} if f.words else {})} for f in self.fields]}
 
     def summary(self, report: dict, done: bool) -> str:
         """What a sheet came to: "3 new rows, 409 already here. Adds 1 position and 3 items."""
-        said = f"{_n(report['new'], 'new row', 'new rows')}, {report['already_there']:,} already here"
-        said += f", {report['left_out']:,} {self.left_out} and left out." if report.get("left_out") else "."
+        said = self.said(report, done) if self.said else \
+            f"{_n(report['new'], 'new row', 'new rows')}, {report['already_there']:,} already here."
         made = [_n(report[key], one, many) for key, one, many in self.counts if report.get(key)]
         if made:
             said += f" {'Added' if done else 'Adds'} {_and(made)}."
