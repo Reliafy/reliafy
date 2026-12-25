@@ -100,6 +100,7 @@ from backend.maintenance import shutdowns as _shutdowns
 from backend.maintenance import package_overlap as _package_overlap
 from backend.maintenance import plan_dates as _plan_dates
 from backend.maintenance import visit_moves as _visit_moves
+from backend.maintenance import visits_meet as _visits_meet, visits_meet_work as _visits_meet_work
 from backend.maintenance import working_days as _working_days
 from backend.maintenance import service_return as _service_return
 from backend.maintenance import first_dates as _first_dates
@@ -289,6 +290,7 @@ class Maintenance(PositionOps, ItemOps, FailureModeOps, RcmOps, RcmTaskOps, Task
                   _responses.ResponseOps, _restart.RestartOps, _restart_links.RestartLinkOps,
                   _restart_visits.RestartVisitOps, _meter_swap.MeterSwapOps, _support_fit.SupportFitOps, BulkSetupOps,
                   _task_season.TaskSeasonOps, _plan_dates.PlanDateOps, _visit_moves.VisitMoveOps,
+                  _visits_meet.VisitsMeetOps, _visits_meet_work.VisitsMeetWorkOps,
                   _working_days.WorkingDaysOps, _service_return.ServiceReturnOps, _first_dates.FirstDatesOps,
                   _job_needs.JobNeedsOps, _part_returns.PartReturnOps, _follow_ups.FollowUpOps,
                   _checklist_answers.ChecklistAnswerOps, _stops.StopOps, _performance.PerformanceOps,
@@ -318,6 +320,7 @@ class Maintenance(PositionOps, ItemOps, FailureModeOps, RcmOps, RcmTaskOps, Task
         # Where positions are and locations' paths, worked out once per read
         # (cleared by every change).
         self._memo: dict = {}
+        self._tried_links: dict[str, dict] = {}  # package links being previewed (visits_meet_work.py)
         self._gate_state()  # where its changes stand with the team's approval rules (approvals/gate.py)
 
     def today(self) -> str:
@@ -409,7 +412,11 @@ class Maintenance(PositionOps, ItemOps, FailureModeOps, RcmOps, RcmTaskOps, Task
         if not self._checked:
             self.check_limits()
         _gate.check(self, type, payload)
+        # Which packages link to which: read for every job raised, and changed by none of these.
+        links = self._memo.get("overlap_index") if type.startswith(("work_order.", "visit.", "schedule.")) else None
         self._memo.clear()
+        if links is not None:
+            self._memo["overlap_index"] = links
         # An Apply to built items (design_apply.py) tags every event it writes with its apply_id.
         tag = getattr(self, "_event_tag", None)
         self.s.apply(self.org, type, {**payload, **tag} if tag else payload, self.actor)

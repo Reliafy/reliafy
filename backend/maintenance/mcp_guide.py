@@ -527,11 +527,17 @@ exact; each task needs Optimise's life model and costs).
 joins, needs: top package ids on the same asset; early_days 0-366; when_covered restart, keep or by_timing). covers: \
 its visit covers theirs (the annual overhaul covers the quarterly service); joins: it moves to their nearby visit; \
 needs: done only at theirs (a shutdown). The window is early_days before a visit's date to its tolerance after. \
-Each call replaces the whole setting; a list left out is kept, [] clears it. A layer takes none (set it on its top \
-package); links may not loop. Recorded only: due dates, visits and forecasts don't use it. get.package reads it \
-back (overlap, with covered_by, joined_by, needed_by); get.package_strategy (id = a position) lists the asset's top \
-packages, longest first, with flags (same_day_only, needs_not_a_shutdown, linked_package_paused / retired). Both \
-answer but aren't in the tool's action list.
+A list left out is kept, [] clears it. A layer takes none (set it on its top \
+package); links may not loop; one with layers keeps its dates. Next visits, the calendar, a plan's year, forecasts, \
+on-time figures and the jobs raised all follow it: try it with dry_run true first (visits: due, on, how held / covered \
+/ joined / needs, with whose). A covered visit gets no job; its tasks aren't done and aren't overdue, and it's due again \
+if the visit covering it is skipped, or put off past the window. One joined or needed is a job of its own on that day; \
+one that needs another is raised only with it (none_in_time: none before it fell due, so it's held on its own date). A \
+visit whose task is set by law, or prevents a safety or environmental failure, is held when covering it would take the \
+task past its limit (warnings, kept_for, flag limit_no_room). get.package reads it \
+back (overlap, with covered_by, joined_by, needed_by; covered_visits); get.package_strategy (id = a position) lists \
+the asset's top packages, longest first, with their visits and flags (same_day_only, needs_not_a_shutdown, \
+linked_package_paused / retired). Both answer but aren't in the tool's action list.
   - Before changing a task's timing or retiring it: maintenance get.task_impact (id = the task, change {interval, \
 unit, ...} or {retire: true}; or changes, a list, an RCM decision {failure_mode_id, decision} included) says what \
 it touches, before and after: its package (fit: visited more or less often than it's wanted, with fixes), open \
@@ -620,7 +626,8 @@ task line ticked is done; each line not ticked must be listed in not_done [{task
 stays due from that visit, late once its tolerance has passed (left_off on the task), and goes on the next work \
 order). A line ticked that found a problem: an action with position_id \
 (one of line_positions on maintenance get.work_order) records the replacement or failure at that position, so \
-the life data stays right. The result's packages, lines_added and packages_skipped say what happened. \
+the life data stays right. The result's packages, lines_added, packages_skipped and packages_covered (a bigger package's visit covers \
+them) say what happened. \
 work_orders.generate with package_id raises that package's next visit now and nothing else. A task overdue when it went \
 into a package stays overdue from its own due date until it's done (overdue_before_package).
 - Moving a visit: maintenance get.visit (id: a task, a package or an open work order) says when it's due, its \

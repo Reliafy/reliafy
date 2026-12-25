@@ -40,7 +40,10 @@ test("how visits meet: one line per kind of link, the clock on the covered-by li
     [["covers", ["Quarterly service", "Monthly inspection"], null]]);
   assert.deepEqual(meetLines(read.packages[1], ids).map((l) => [l.words, l.clock]), [["covered by", "counts again from it"]]);
   const mon = meetLines(read.packages[2], ids);
-  assert.deepEqual(mon.map((l) => [l.words, l.clock]), [["covered by", "keeps its dates"], ["needs", null]]);
+  assert.deepEqual(mon.map((l) => [l.words, l.clock]), [["covered by", "keeps its dates"], ["needs", "keeps its dates"]]);
+  // The clock is this package's own: it goes with what it joins or needs, never with those that join it.
+  assert.deepEqual(meetLines({ overlap: ov({ clock: "restart", joins: [ref("ann", "Annual overhaul")], joined_by: [ref("mon", "Monthly inspection")] }) }, ids)
+    .map((l) => [l.words, l.clock]), [["joins", "counts again from it"], ["joined by", null]]);
   // A package that's gone: no name and no link.
   assert.deepEqual(mon[1].packages[0], { id: "gone", name: null, status: "missing", here: false });
   // One not on this asset: named, not linked.
@@ -55,6 +58,9 @@ test("the flags as notes on their rows: facts, with what to do", () => {
     "Monthly inspection is paused.",
   ]);
   assert.deepEqual(notes.mon, ["A package it needs no longer exists."]);
+  assert.deepEqual(flagNotes({ packages: read.packages, flags: [{ kind: "limit_no_room", package: "qtr", covers: "ann", due: "2027-11-15",
+    text: "Held, though Annual overhaul covers it: Check the guard would go past its own limit on 1 Dec 2027" }] }).qtr,
+  ["Held, though Annual overhaul covers it: Check the guard would go past its own limit on 1 Dec 2027."]);
   const more = flagNotes({
     packages: [{ id: "a", name: "A", overlap: ov({ needs: [ref("b", "Shutdown B")], joins: [ref("c", "Other C")] }) },
       { id: "b", name: "Shutdown B", overlap: ov() }],
@@ -71,6 +77,10 @@ test("the rows keep the read's order (longest first) with their status, shutdown
     ["Quarterly service", "every 3 months, counted from the day it was done", "30 d early, 14 d late", "active", false, 0],
     ["Monthly inspection", "first Monday of every month", "on the day", "paused", false, 1],
   ]);
+  const visits = [2, 3, 4, 5, 6].map((n) => ({ due: `2027-0${n}-15`, on: `2027-0${n}-15`, how: "held", number: n, with: null, none_in_time: [], kept_for: null }));
+  visits[1] = { ...visits[1], on: "2027-03-02", how: "covered", with: { id: "ann", name: "Annual overhaul" } };
+  assert.deepEqual(strategyRows({ ...read, packages: [{ ...read.packages[1], visits }] })[0].visits.map((v) => [v.due, v.text]),
+    [["2027-02-15", ""], ["2027-03-15", "covered by Annual overhaul on 2 Mar 2027"], ["2027-04-15", ""], ["2027-05-15", ""]]);
   assert.deepEqual(strategyRows({ packages: [], flags: [] }), []);
   assert.deepEqual(strategyRows(null), []);
 });

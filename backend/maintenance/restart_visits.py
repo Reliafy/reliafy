@@ -125,14 +125,16 @@ class RestartVisitOps:
                 "restarts": self.restart_history(root),
                 "steps": self.package_steps(root["id"]) if not root.get("retired") else None}
 
-    def _restart_dates(self, root: dict, day: str, reading: float | None, step: int) -> dict:
+    def _restart_dates(self, root: dict, day: str, reading: float | None, step: int, past: str | None = None) -> dict:
         """What a restart from ``day`` writes on a top package and its layers, checked: the event's
-        ``packages`` ([{id, anchor, first_visit, hours?}]), its reading and ``after_number``."""
+        ``packages`` ([{id, anchor, first_visit, hours?}]), its reading and ``after_number``. ``past``:
+        the own date of a visit held or covered on ``day``, that ``step`` is the number of, whatever the length
+        of its rhythm (visits_meet_work.py). The next one's number follows it, and its date is after that."""
         from backend.maintenance.service import Invalid
 
         tree = self._package_tree(root)
         length = rhythm(root.get("members") or [])
-        if step < 1 or step > length:
+        if step < 1 or (step > length and not past):
             raise Invalid(f"{root['name']} has {length} step{'s' if length != 1 else ''} before its visits repeat: "
                           f"give a step from 1 to {length}." if length > 1 else
                           f"Every visit of {root['name']} does the same tasks, so it has one step: restart it at step 1.")
@@ -154,7 +156,7 @@ class RestartVisitOps:
         else:
             root_cad = None
             for pkg in tree:
-                anchor, first = self._restart_anchor(pkg, day)
+                anchor, first = self._restart_anchor(pkg, day, past)
                 out.append({"id": pkg["id"], "anchor": anchor, "first_visit": first})
                 if pkg["timing"] != "fixed":
                     continue
@@ -177,20 +179,21 @@ class RestartVisitOps:
         return Cadence(pkg["every"], pkg["unit"], pkg["anchor"], weekday=pattern.get("weekday"),
                        nth=pattern.get("nth"), day=pattern.get("day"), month=pattern.get("month"))
 
-    def _restart_anchor(self, pkg: dict, day: str) -> tuple[str, str]:
+    def _restart_anchor(self, pkg: dict, day: str, past: str | None = None) -> tuple[str, str]:
         """The start date and first visit of a calendar package counted from ``day``: one interval
         on. On a pattern (the first Saturday of every 3 months), the pattern's last day within the
-        interval, so it's never later than the interval allows."""
+        interval, so it's never later than the interval allows. ``past``: the date of the visit it counts
+        from, held or covered earlier than that: the first one is after it."""
         from backend.maintenance.core.dates_costs import add_interval
 
         limit = add_interval(day, pkg["every"], pkg["unit"])
         if pkg["timing"] != "fixed" or not pkg.get("pattern"):
             if pkg["timing"] != "fixed":
                 return day, limit
-            return day, self._plain_cadence({**pkg, "anchor": day}).after(day).isoformat()
+            return day, self._plain_cadence({**pkg, "anchor": day}).after(max(day, past or day)).isoformat()
         each = self._plain_cadence({**pkg, "every": 1, "anchor": day})
-        found = [d.isoformat() for d in each.dates(day, limit, limit=2000) if d.isoformat() > day]
-        first = found[-1] if found else each.after(day).isoformat()
+        found = [d.isoformat() for d in each.dates(day, limit, limit=2000) if d.isoformat() > max(day, past or day)]
+        first = found[-1] if found else each.after(max(day, past or day)).isoformat()
         return first, first
 
     def _restarted_first(self, root: dict, last: dict | None) -> str | None:
@@ -285,8 +288,9 @@ class RestartVisitOps:
                     day = found and found.isoformat()
                 if day is None:
                     return
-                yield {"on": day, "number": cad.number(day),
-                       "hours": cad.hours_on(day) if root["unit"] == "hours" else None}
+                own = pkg["id"] == root["id"]
+                yield {"on": day, "number": self._visit_number(root, day, 0) if own else cad.number(day),
+                       "hours": self._visit_hours(root, day) if root["unit"] == "hours" else None}
                 if until and day > until:
                     return
             return
@@ -297,8 +301,9 @@ class RestartVisitOps:
         for _ in range(MAX_VISITS_READ):
             if day is None:
                 return
+            met = self._met(root, day)
             if day > start:
-                yield {"on": day, "number": number, "hours": None}
+                yield {"on": day, "number": met.number if met else number, "hours": None}
                 if until and day > until:
                     return
             day, number = self._next_root_visit(root, day), number + 1

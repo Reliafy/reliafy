@@ -128,6 +128,7 @@ for (const width of [1280, 400]) {
     const box = page.locator(".explorer-strategy .table-scroll").first();
     await expect(box.getByRole("columnheader", { name: "When visits meet" })).toBeVisible();
     await expect(box.getByRole("link", { name: `Monthly service ${tag}` })).toBeVisible();
+    await expect(box.getByText("Next visits", { exact: true })).toBeVisible();
     expect(await box.evaluate((n) => n.scrollWidth - n.clientWidth)).toBeLessThanOrEqual(0);
     expect(await sideways(page)).toBeLessThanOrEqual(0);
     await expectHealthy(page, problems, { label: `strategy at ${width} px`, root: ".explorer-strategy" });

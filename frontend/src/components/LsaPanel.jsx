@@ -3,6 +3,7 @@ import PackageLayers from "./PackageLayers.jsx";
 import PackageOverlap from "./PackageOverlap.jsx";
 import VisitActions from "./VisitMoves.jsx";
 import { visitHeldOn } from "../visitMoves.js";
+import { coveredText, withCovered } from "../visitsMeet.js";
 import PackageLimits from "./PackageLimits.jsx";
 import Section from "./ui/Section.jsx";
 import { CardHeader } from "./ui/Card.jsx";
@@ -653,7 +654,7 @@ export function PackageView({ id, today, onBack = null, onOpen, onChanged, onTas
                       onChanged={(text) => done(null, text)} />
       )}
       {pkg.next_visits?.length > 0 && (
-        <p className="text-muted">Next visits: {pkg.next_visits.map((v) => `${fmtDate(v.on)} (${plural(v.tasks, "task")})`).join(", ")}</p>
+        <p className="text-muted">Next visits: {withCovered(pkg).map((v) => `${fmtDate(v.on)} (${v.covered ? coveredText(v.covered, v.on) : plural(v.tasks, "task")})`).join(", ")}</p>
       )}
       {modal === "pause" && <PauseDialog pkg={pkg} onClose={() => setModal(null)} onDone={done} />}
       {modal === "retire" && <RetireDialog pkg={pkg} onClose={() => setModal(null)} onDone={done} />}

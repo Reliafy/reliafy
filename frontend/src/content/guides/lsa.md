@@ -187,12 +187,27 @@ asset's packages, and the heading names the asset. Each row gives:
   visit", "first Monday of every month").
 - **Window**: how many days early or late a visit may be done. "On the day"
   means it has none.
-- **When visits meet**: which other packages it **covers** (its visit does their
-  work too), **joins** (it moves to their nearby visit) or **needs** (it's done
-  only at their shutdown), and the other way round (**covered by**, **joined
-  by**, **needed by**). When another visit covers or moves it, the line also
-  says what the package does next: **counts again from it** or **keeps its
-  dates**.
+- **When visits meet**: which other packages it **covers** (theirs isn't held
+  when this one falls in their window), **joins** (it moves to their nearby
+  visit) or **needs** (it's done only at their shutdown), and the other way
+  round (**covered by**, **joined by**, **needed by**). When another visit
+  covers or moves it, the line also says what the package does next: **counts
+  again from it** or **keeps its dates**.
+- **Next visits**: the next four, with what becomes of each: "15 Nov 2027:
+  covered by Annual overhaul on 2 Nov 2027".
+
+You set the links under **When visits meet** on the package's own page, or in
+its details beside the Tasks table. Its next visits show under them, and change
+as you do. From then on:
+
+- **A covered visit has no work order.** Its tasks aren't marked done, and they
+  aren't overdue. If the visit covering it is skipped, or deferred out of the
+  window, the smaller visit is due again.
+- **One that joins or needs another** has a work order of its own, on the other
+  one's day, raised with it.
+- **A task set by law, or one that prevents a safety or environmental failure,
+  isn't left past its own limit.** Its visit is held although another covers
+  it, and the page says why.
 
 A package's name opens it beside the Tasks table. A note under a row points out
 something about its links that you can fix, such as a covered package with no

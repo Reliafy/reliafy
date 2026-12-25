@@ -10,6 +10,7 @@ import numpy as np
 from backend.maintenance import service as svc
 from backend.maintenance.service import Maintenance
 from backend.maintenance.forecasting.windows import _money
+from backend.maintenance.package_overlap import LINKS
 from backend.maintenance.forecasting.lives import _mode_tasks, _pf_of
 
 
@@ -65,11 +66,23 @@ def _shutdown_of(entry: dict | None) -> tuple[str, float] | None:
     return None
 
 
+def _linked_assets(m: Maintenance, roots: set) -> dict[str, str]:
+    """Of these top packages, the ones linked to another (package_overlap.py), each with the asset they're on."""
+    index = m._overlap_index()
+    out = {}
+    for ref in roots if index else ():
+        pkg = m.s.node(m.org, ref)
+        if pkg and (ref in index or any(m._links(pkg)[how] for how in LINKS)):
+            out[ref] = m._overlap_asset(pkg)
+    return {ref: asset for ref, asset in out.items() if asset}
+
+
 def visit_list(m: Maintenance, tasks_out: list[dict]) -> dict:
     """The visits with a cost of their own: {(position id, moment or day): (cost, day)}, one entry a visit
     (see _visits), named by one of its tasks. A package's visit is one visit however many positions its
     tasks are on. Where visits meet on a position at the same time (two packages, or a task's own), they're
-    one, charged the largest cost among them. A shutdown package's cost each shut (shutdowns.py) is charged
+    one, charged the largest cost among them; so are those of packages linked to each other, on an asset the same day,
+    whichever of its positions their tasks are on (visits_meet.py: one stop). A shutdown package's cost each shut (shutdowns.py) is charged
     once a shut, on the first visit of that day among its tasks (PLN-J13: May's 77,275 was left out)."""
     index = m._package_index()
     found: list[tuple] = []  # (its position and time, its package or None, day, cost, shutdown)
@@ -98,6 +111,7 @@ def visit_list(m: Maintenance, tasks_out: list[dict]) -> dict:
             k = one[k]
         return k
 
+    linked = _linked_assets(m, {root for _k, root, _d, _c, _s in found if root})
     # A package's first time that day at one position is the visit that's its first at another, its
     # second is their second (a round done twice a day): meters reach a limit at slightly different times.
     same: dict = {}
@@ -106,6 +120,11 @@ def visit_list(m: Maintenance, tasks_out: list[dict]) -> dict:
         if root:
             times = sorted(at.get((root, k[0], day), ()))
             first = visit(same.setdefault((root, day, times.index(k[1]) if k[1] in times else 0), k))
+            if first != mine:
+                one[mine] = first
+        stop = linked.get(root) if root else None
+        if stop is not None:
+            mine, first = visit(k), visit(same.setdefault((stop, day), k))
             if first != mine:
                 one[mine] = first
     visits: dict = {}

@@ -14,7 +14,7 @@ from backend.maintenance import (
     job_lines as _job_lines, report_plan as _report_plan,
     assigned as _assigned, part_orders as _part_orders, stock_places as _stock_places,
     failure_said as _failure_said, package_limits as _package_limits, plan_drafts as _plan_drafts, plan_jobs as _plan_jobs, plans as _plans,
-    work_calendar as _work_calendar, job_copy as _job_copy, job_links as _job_links, order_views as _order_views,
+    visits_meet_work as _visits_meet_work, work_calendar as _work_calendar, job_copy as _job_copy, job_links as _job_links, order_views as _order_views,
 )
 from backend.maintenance.approvals import PROJECTORS as _APPROVAL_PROJECTORS
 from backend.maintenance.captures import PROJECTORS as _CAPTURE_PROJECTORS
@@ -356,6 +356,8 @@ PROJECTORS.update(_package_limits.PROJECTORS)
 PROJECTORS.update(_plan_dates.PROJECTORS)
 # Visits put off and skipped, and working days and notice (Dec 2026, visit_moves.py, working_days.py).
 PROJECTORS.update(_visit_moves.PROJECTORS)
+# Visits covered by a bigger package's, and done at one (Dec 2026, visits_meet_work.py).
+PROJECTORS.update(_visits_meet_work.PROJECTORS)
 PROJECTORS.update(_working_days.PROJECTORS)
 # What tasks' dates do when something comes back into service (Dec 2026, service_return.py).
 PROJECTORS.update(_service_return.PROJECTORS)

@@ -1,11 +1,15 @@
 // "When visits meet" on a work package's page (PackageOverlap.jsx): how a top package's visits
 // meet other top packages on the same asset (PUT packages/{id}/overlap; read as the package's
-// `overlap`). Recorded settings only: nothing here works out dates.
+// `overlap`), and its next visits as the links leave them (the strategy read's `visits`; visitsMeet.js has the
+// words). Nothing here works out dates.
 //
 // The rows that change this package's visits are edited here: Covered by (stored as the other
 // package's `covers`, so saving writes that package), Joins and Needs (its own lists). The other
 // direction (Covers, Joined by, Needed by) is shown read-only, each name a link to the package
 // whose pane edits it, so each link has one place to edit.
+
+import { formatDate } from "./dates.js";
+import { metRows } from "./visitsMeet.js";
 
 // The rows edited on this package's page, in the order shown, with what each does.
 export const EDIT_ROWS = [
@@ -110,6 +114,22 @@ export function choicesFor(strategy, pkg, rowKey) {
 // The other packages on the asset (none: the empty state).
 export function othersOnAsset(strategy, pkg) {
   return (strategy?.packages || []).filter((p) => p.id !== pkg.id);
+}
+
+// The next visits to show under the links: the package's own, once a link covers or moves them, from the asset's
+// strategy read, which is read again after each change. [] when nothing does.
+const VISITS_SHOWN = 6;
+export function linkedVisits(strategy, pkg) {
+  const own = (strategy?.packages || []).find((p) => p.id === pkg.id);
+  return own && EDIT_ROWS.some(({ key }) => (own.overlap?.[key] || []).length) ? metRows(own.visits, VISITS_SHOWN) : [];
+}
+
+// What a link of this package's won't do: visits held all the same, as a task on them has a limit with no room to
+// spare. On its own page, and on that of the package that covers it.
+export function linkWarnings(strategy, pkg) {
+  const name = (id) => (strategy?.packages || []).find((p) => p.id === id)?.name;
+  return (strategy?.flags || []).filter((f) => f.kind === "limit_no_room" && (f.package === pkg.id || f.covers === pkg.id))
+    .map((f) => `${f.package === pkg.id ? "" : `${name(f.package)}, `}${formatDate(f.due)}: ${f.text[0].toLowerCase()}${f.text.slice(1)}.`);
 }
 
 // The PUT body for one of this package's own lists (joins, needs) with `id` added or taken off:

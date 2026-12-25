@@ -1,8 +1,9 @@
 // The Explorer's Maintenance › Strategy view (ExplorerStrategy.jsx): the packages on the asset a
 // position is in, longest interval first, each with how often it comes, its window and how its
 // visits meet the others' (the strategy read: GET /api/maintenance/packages/strategy). Pure
-// functions, tested in explorerStrategy.test.js. No dates: the read has none, and nothing here
-// works any out.
+// functions, tested in explorerStrategy.test.js. The visits come with the read, each held, covered or
+// done with another's; nothing here works any out.
+import { metRows } from "./visitsMeet.js";
 
 // The words for each kind of link, from the package's own side and from the other's.
 export const LINK_WORDS = {
@@ -43,7 +44,7 @@ function linked(ref, ids) {
 
 // How a package's visits meet the others', one line per kind of link that has any:
 // [{kind, words, packages: [{id, name, status, here}], clock}]. `clock` (words) goes on the
-// covered by and joined by lines: what the package does when another's visit takes its place.
+// covered by, joins and needs lines: what the package does when its visit is covered, or done at another's.
 export function meetLines(pkg, ids = new Set()) {
   const o = pkg?.overlap;
   if (!o) return [];
@@ -51,10 +52,10 @@ export function meetLines(pkg, ids = new Set()) {
   for (const kind of LINK_ORDER) {
     const refs = o[kind] || [];
     if (!refs.length) continue;
-    const back = kind === "covered_by" || kind === "joined_by";
+    const moves = kind === "covered_by" || kind === "joins" || kind === "needs";
     out.push({
       kind, words: LINK_WORDS[kind], packages: refs.map((r) => linked(r, ids)),
-      clock: back ? CLOCK_WORDS[o.clock] || null : null,
+      clock: moves ? CLOCK_WORDS[o.clock] || null : null,
     });
   }
   return out;
@@ -94,12 +95,17 @@ export function flagNotes(read) {
       text = `A package it ${LINK_WORDS[kind]} no longer exists.`;
     } else if (f.kind === "linked_package_other_asset") {
       text = `${name || "A package it links to"} is on another asset.`;
+    } else if (f.kind === "limit_no_room") {
+      text = `${f.text}.`;
     }
     if (!text) continue;
     (out[f.package] ||= []).includes(text) || out[f.package].push(text);
   }
   return out;
 }
+
+// The visits listed for each package.
+const ROWS_SHOWN = 4;
 
 // The view's rows: each package with its window, its lines and its notes, in the read's order
 // (longest interval first).
@@ -115,6 +121,7 @@ export function strategyRows(read) {
     every: p.cadence?.text || "—",
     window: windowText(p.overlap),
     lines: meetLines(p, ids),
+    visits: metRows(p.visits, ROWS_SHOWN),
     notes: notes[p.id] || [],
   }));
 }

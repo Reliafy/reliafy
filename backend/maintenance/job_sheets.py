@@ -29,7 +29,7 @@ MAX_SHEETS = 50
 _KEEP = ("id", "number", "title", "type", "status", "opened", "due", "closed", "planned_for", "trade", "external_id",
          "subject", "position", "location", "item_at", "package", "visit_on", "visit", "is_visit", "overdue", "days_late", "by_meter",
          "people", "priority", "notes", "instructions", "checklist", "lines", "taken_off", "task", "needs", "warranty",
-         "reading_points", "readings_by_task", "measurements", "related", "waits_for", "cancel_reason",
+         "reading_points", "readings_by_task", "measurements", "related", "covered_visits", "waits_for", "cancel_reason",
          "actions", "close_notes")
 
 

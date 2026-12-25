@@ -26,6 +26,7 @@ import {
   inArea, isOpenOrder, linesText, orderCardMeta, orderKind, orderLateText, orderPackage, orderTab, ordersSummary, packagePath, splitOpen, undatedRows, workOrderPath,
 } from "../maintenanceOrders.js";
 import { lateBy, missedText, owedOf } from "../visitLate.js";
+import { withItText } from "../visitsMeet.js";
 import Chip from "../components/ui/Chip.jsx";
 import { horizonText, rememberHorizon, rememberedHorizon } from "../horizon.js";
 import DueHorizon from "../components/DueHorizon.jsx";
@@ -519,7 +520,7 @@ function DueTab({ rows, undated, horizon, days, onHorizon, locations, locationId
         <p className="text-muted" role="status">
           {raised.raised ? "Raised " : "Already open: "}
           <Link to={workOrderPath(raised.work_order.id)}>#{raised.work_order.number}</Link> for {raised.name}
-          {raised.lines_added ? `, with ${raised.lines_added} more ${raised.lines_added === 1 ? "line" : "lines"}` : ""}.
+          {raised.lines_added ? `, with ${raised.lines_added} more ${raised.lines_added === 1 ? "line" : "lines"}` : ""}{withItText(raised)}.
         </p>
       )}
       {made != null && (

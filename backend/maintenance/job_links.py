@@ -101,7 +101,8 @@ class JobLinkOps:
     def related_jobs(self, wo: dict) -> list[dict]:
         """The jobs linked with one, for its page: [{how, id, number, title, status, closed, due, planned_for,
         subject, by_hand}]. ``how``: waits_for, waited_for_by, repair_from, repair (it repairs what this one
-        found), same_cause, copy_of. ``by_hand``: somebody linked them, and may take the link off."""
+        found), same_cause, copy_of, done_with (another package's visit at the same stop: visits_meet.py).
+        ``by_hand``: somebody linked them, and may take the link off."""
         found = [(link["how"], other, True) for link, other in self._linked_jobs(wo, *_ORDER)]
         for source in self.s.out(self.org, wo["id"], "FOLLOWS_UP"):
             found.append((REPAIR_FROM, source, not self._raised_from_finding(source, wo["id"])))
@@ -112,6 +113,7 @@ class JobLinkOps:
         original = self.s.node(self.org, wo.get("copied_from") or "", "WorkOrder")
         if original is not None:
             found.append(("copy_of", original, False))
+        found += [("done_with", other, False) for other in self.same_stop(wo)[1]]
         rows = []
         for how, other, by_hand in found:
             on = self.s.out(self.org, other["id"], "ON")

@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { copyNote, copyToSend, jobsToLink, linkChoices, linkToSend, raisedFrom, relatedRows, startWarning, waitsText } from "./relatedJobs.js";
+import { copyNote, copyToSend, coversRows, jobsToLink, linkChoices, linkLabel, linkToSend, raisedFrom, relatedRows, startWarning, waitsText } from "./relatedJobs.js";
 
 const open = { id: "a", number: 1, status: "open", related: [] };
 
@@ -51,4 +51,11 @@ test("a copy says it isn't a plan's visit only where the job was one", () => {
   assert.doesNotMatch(copyNote({ subject: { name: "Pump" } }), /plan/);
   assert.match(copyNote({ subject: { name: "Pump" }, task: { id: "t" } }), /^On Pump, .*doesn't count as a visit of the plan/);
   assert.deepEqual(copyToSend({ title: " Seal ", planned_for: "", due: "2026-11-09" }), { title: "Seal", planned_for: null, due: "2026-11-09" });
+});
+
+test("the visits of other packages it covers, a line each", () => {
+  assert.deepEqual(coversRows({ covered_visits: [{ package: { id: "q", name: "Quarterly service" }, visit_on: "2027-11-15", covered_on: "2027-11-02" }] }),
+    [{ key: "q:2027-11-15", text: "Covers Quarterly service's visit due 15 Nov 2027" }]);
+  assert.deepEqual(coversRows({}), []);
+  assert.equal(linkLabel("done_with"), "At the same stop");
 });

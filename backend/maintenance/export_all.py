@@ -294,7 +294,7 @@ def _packages(r: Reader) -> Iterator[Row]:
         on = r.one(p["id"], "PLANNED_FOR") or r.one(p["id"], "PLANNED_AT")
         parent = r.one(p["id"], "LAYERED_ON")
         try:
-            due = None if p.get("retired") or parent else m._package_state(p)["next_visit"]
+            due = None if p.get("retired") or parent else m.package_day(p, m._package_state(p)["next_visit"])
         except Exception:  # noqa: BLE001 - one package that can't be dated still has its row
             due = None
         yield {**p, **r.subject(on), "timing_text": m._cadence_text(p), "parent_id": parent, "parent": r.name(parent),

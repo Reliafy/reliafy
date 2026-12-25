@@ -170,3 +170,14 @@ test("notice and non-working days", () => {
   assert.equal(settingsProblem({ notice: "" }), null);
   assert.ok(!NON_WORKING.some((o) => o.value === "nearest"));
 });
+
+test("one done with another package's visit says whose; one linked to it that stays says why", () => {
+  const v = { moved: "joined", original_due: "2027-10-25", due: "2027-11-02", deferrals: [], with: { id: "a", name: "Annual overhaul" } };
+  assert.equal(movedText(v), "Due 25 Oct 2027, done with Annual overhaul on 2 Nov 2027.");
+  assert.equal(movedFrom(v), "done with Annual overhaul, moved from 25 Oct 2027");
+  assert.equal(movedText({ ...v, due: v.original_due }), "Done with Annual overhaul that day.");
+  assert.equal(movedFrom({ ...v, due: v.original_due }), "done with Annual overhaul");
+  const alone = { moved: null, original_due: "2027-10-25", due: "2027-10-25", deferrals: [], none_in_time: [{ id: "s", name: "Shutdown" }] };
+  assert.equal(movedText(alone), "On its own date: Shutdown has no visit before it's due.");
+  assert.equal(movedFrom(alone), "on its own date: Shutdown has no visit before it's due");
+});

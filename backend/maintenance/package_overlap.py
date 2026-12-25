@@ -1,5 +1,5 @@
-"""How a top package's visits relate to other packages on the same asset (Dec 2026): recorded and
-read back only.
+"""How a top package's visits relate to other packages on the same asset (Dec 2026): the links, as
+they're set and read back. What they come to, visit by visit, is worked out in visits_meet.py.
 
 Three kinds of link, each from one top package to others on its asset:
 
@@ -19,8 +19,8 @@ New event (older logs replay unchanged): ``package.overlap_set {id, covers, join
 early_days, when_covered, on}``. It carries the whole setting each time, a replacement, not a
 patch; the projector writes one field, ``overlap``, on the package (None when nothing is set).
 
-Nothing here works out dates. Due dates, next visits, work orders and forecasts read none of it:
-each package's visits are still worked out on their own.
+A package with layers keeps its dates whatever its clock says: a layer has dates of its own, so the
+package can't count again part way through its rhythm. ``restart`` is refused for one.
 
 "Same asset" is what a package read's ``asset`` says: the top of the position tree the package
 lives in (``_package_subject``, where its tasks meet). A package on a location has no asset, so it
@@ -34,11 +34,13 @@ from backend.maintenance.core.errors import Invalid
 from backend.maintenance.core.helpers import _list
 
 LINKS = ("covers", "joins", "needs")
-CLOCKS = ("restart", "keep")
+CLOCKS = RESTART, KEEP = ("restart", "keep")
 #: when_covered's word for "by its timing" (stored as None).
 BY_TIMING = "by_timing"
 MAX_EARLY_DAYS = 366
 MAX_LINKS = 50  # packages named in one list
+#: The visits a strategy lists for each package.
+STRATEGY_VISITS = 6
 
 # The other direction of each link, as a package read names it.
 REVERSE = {"covers": "covered_by", "joins": "joined_by", "needs": "needed_by"}
@@ -130,7 +132,7 @@ def _loop(edges: dict[str, list[tuple[str, str]]]) -> list[tuple[str, str, str]]
 
 class PackageOverlapOps:
     """Mixed into :class:`~backend.maintenance.service.Maintenance`: how a top package's visits relate to
-    others on the same asset (recorded and read; no dates are worked out from it)."""
+    others on the same asset, set and read."""
 
     def _overlap_asset(self, pkg: dict) -> str | None:
         """The asset a top package is on (a package read's ``asset``): None on a location."""
@@ -164,11 +166,21 @@ class PackageOverlapOps:
 
     def set_package_overlap(self, package_id, covers=None, joins=None, needs=None, early_days=None,
                             when_covered=None) -> dict:
-        """How a top package's visits relate to other packages on the same asset: the packages it
+        """How a top package's visits meet other packages' on the same asset: the packages it
         covers, joins and needs, how many days early a visit may be brought forward (the late side is
         its tolerance) and its clock after a covered or moved visit (restart, keep, or by_timing).
-        None keeps what's stored; an empty list clears a list. Recorded and read back only: no due
-        date, visit or forecast changes with it."""
+        None keeps what's stored; an empty list clears a list. Its visits, and theirs, follow it from
+        then on (visits_meet.py). ``warnings`` on the answer says what it won't do: a visit held all the
+        same, as a task on it has a limit it can't go past."""
+        pkg, setting = self._overlap_setting(package_id, covers, joins, needs, early_days, when_covered)
+        if setting != stored(pkg):
+            self._emit("package.overlap_set", {"id": pkg["id"], **setting, "on": self.today()})
+        pkg = self._get(pkg["id"], "WorkPackage")
+        return {**self.package(pkg["id"]), "warnings": self.overlap_warnings(pkg)}
+
+    def _overlap_setting(self, package_id, covers=None, joins=None, needs=None, early_days=None,
+                         when_covered=None) -> tuple[dict, dict]:
+        """(the top package, its setting as these leave it), checked."""
         pkg = self._live_package(package_id)
         chain = self._package_chain(pkg)
         if len(chain) > 1:
@@ -193,10 +205,11 @@ class PackageOverlapOps:
                     other = (self.s.node(self.org, ref) or {}).get("name") or ref
                     raise Invalid(f"{other} is in both {seen[ref]} and {name}: a package goes in one list only.")
                 seen[ref] = name
+        if setting["when_covered"] == RESTART and len(self._package_tree(pkg)) > 1:
+            raise Invalid(f"{pkg['name']} has layers with dates of their own, so it can't count again from the visit that "
+                          "covered it: it keeps its dates. Set when_covered to keep.")
         self._check_overlap_loop(pkg, setting)
-        if setting != stored(pkg):
-            self._emit("package.overlap_set", {"id": pkg["id"], **setting, "on": self.today()})
-        return self.package(pkg["id"])
+        return pkg, setting
 
     def _check_overlap_loop(self, pkg: dict, setting: dict) -> None:
         """The links over every live package, this one's as it would be, read as "the first outranks
@@ -227,10 +240,10 @@ class PackageOverlapOps:
         if memo is not None:
             return memo
         out: dict[str, dict[str, list[str]]] = {}
-        for other in sorted(self.s.nodes(self.org, "WorkPackage"), key=lambda x: (x["name"].lower(), x["id"])):
-            if not other.get("overlap"):
-                continue
-            own = stored(other)
+        tried = self._tried_links  # a change being previewed (visits_meet_work.py)
+        linked = [x for x in self.s.nodes(self.org, "WorkPackage") if x.get("overlap") or x["id"] in tried]
+        for other in sorted(linked, key=lambda x: (x["name"].lower(), x["id"])):
+            own = self._links(other)
             for name in LINKS:
                 for ref in own[name]:
                     out.setdefault(ref, {}).setdefault(REVERSE[name], []).append(other["id"])
@@ -248,23 +261,25 @@ class PackageOverlapOps:
         """A top package's links, window and clock (None for a layer: it visits with its top package)."""
         if self._package_parent(pkg["id"]) is not None:
             return None
-        own = stored(pkg)
+        own = self._links(pkg)
         late = self._tolerance_days(pkg)
-        clock = resolved_clock(pkg)
+        clock = self._meets_clock(pkg)
         theirs = self._overlap_index().get(pkg["id"], {})
         how = "counts again from the visit that covered or moved it" if clock == "restart" else "keeps its own dates"
         out = {name: [self._overlap_ref(ref) for ref in own[name]] for name in LINKS}
         out |= {"early_days": own["early_days"], "late_days": late, "when_covered": own["when_covered"],
                 "clock": clock,
                 "text": f"{own['early_days']} days early, {late} days late; when covered, it {how}"
-                        + ("" if own["when_covered"] else " (by its timing)")}
+                        + ("" if own["when_covered"] else " (it has layers)" if len(self._package_tree(pkg)) > 1
+                           else " (by its timing)")}
         out |= {back: [self._overlap_ref(ref) for ref in theirs.get(back, [])] for back in REVERSE.values()}
         return out
 
     def package_strategy(self, position_id) -> dict:
         """Every live top package on the asset a position is in (packages on its positions; not on
-        locations), longest interval first, each with its cadence, window and links, and ``flags``
-        about the links as recorded. No dates: nothing is worked out from the links here."""
+        locations), longest interval first, each with its cadence, window and links, its next visits and
+        what becomes of each (``visits``: visits_meet.py), and ``flags`` about the links: one that can't act as
+        things stand, or a visit held though another covers it (``limit_no_room``)."""
         position = self._get(str(position_id or ""), "Position")
         asset = self._asset_top(position["id"])
         rows, on_asset = [], set()
@@ -282,12 +297,17 @@ class PackageOverlapOps:
                 "timing": pkg["timing"], "cadence": {"every": pkg["every"], "unit": pkg["unit"],
                                                      "text": self._cadence_text(pkg)},
                 "trade": pkg.get("trade", ""), "shutdown": bool(pkg.get("shutdown")),
-                "overlap": self._overlap_view(pkg)}))
+                "overlap": self._overlap_view(pkg),
+                "visits": self.visits_ahead(pkg["id"], count=STRATEGY_VISITS)["visits"]}))
         rows.sort(key=lambda r: r[:3])
         packages = [r[3] for r in rows]
         flags = []
         by_id = {p["id"]: p for p in packages}
         for p in packages:
+            for kept in {(v["kept_for"]["task"]["id"], v["kept_for"]["by"]["id"]): v
+                         for v in reversed(p["visits"]) if v["kept_for"]}.values():
+                flags.append({"kind": "limit_no_room", "package": p["id"], "covers": kept["kept_for"]["by"]["id"],
+                              "task": kept["kept_for"]["task"], "due": kept["due"], "text": kept["kept_for"]["text"]})
             view = p["overlap"]
             for name in LINKS:
                 for ref in view[name]:
