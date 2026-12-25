@@ -45,7 +45,7 @@ function modeName(target, mode) {
 
 export default function WorkDoneForm({
   wo, readings = [], onSubmit, onDone, heading = "Close it", submitLabel = "Close work order", busyLabel = "Closing…",
-  notesLabel = "Closing notes (optional; the notes above are kept)", back = true,
+  back = true,
 }) {
   const [on, setOn] = useState(today());
   const [notes, setNotes] = useState("");
@@ -164,7 +164,7 @@ export default function WorkDoneForm({
               </Field>
             )}
             {a.kind && a.kind !== "other" && a.kind !== "checked" && atPosition && (a.kind !== "replace" || a.failed) && (
-              <Field label={a.kind === "replace" ? "Which way did it fail?" : "Failure mode (optional)"}>
+              <Field label={a.kind === "replace" ? "Which way did it fail?" : "Failure mode"} optional={a.kind !== "replace"}>
                 <FailureModePicker modes={target.failure_modes} classModes={target.class_failure_modes} value={a.mode}
                                    onChange={(mode) => update(i, { mode })}
                                    noneLabel={a.kind === "replace" ? "Not known" : "None"} />
@@ -189,17 +189,18 @@ export default function WorkDoneForm({
             )}
             {a.kind === "replace" && (
               <>
-                <Field label={a.part_id || target.fitted ? "New item (optional: named after the part or what it replaces)" : "New item"}>
+                <Field label="New item" optional={!!(a.part_id || target.fitted)}
+                       help={a.part_id || target.fitted ? "Left empty, it's named after the part or what it replaces." : null}>
                   <TextInput value={a.new_name || ""}
                          placeholder={listed.find((x) => x.id === a.part_id)?.name || target.fitted?.item?.name || "e.g. Rheem 315 L"}
                          onChange={(e) => update(i, { new_name: e.target.value })} />
                 </Field>
-                <Field label="New item's serial (optional)">
+                <Field label="New item's serial" optional>
                   <TextInput value={a.new_serial || ""} onChange={(e) => update(i, { new_serial: e.target.value })} />
                 </Field>
               </>
             )}
-            <Field label="Notes (optional)">
+            <Field label="Notes" optional>
               <TextInput value={a.notes || ""} onChange={(e) => update(i, { notes: e.target.value })} />
             </Field>
           </div>
@@ -228,7 +229,7 @@ export default function WorkDoneForm({
         {readings.length > 0 && (
           <p className="text-muted">Closing also records {readings.length === 1 ? "the value" : `the ${readings.length} values`} filled in under Readings and settings.</p>
         )}
-        <Field label={notesLabel}><TextArea rows={2} value={notes} onChange={(e) => setNotes(e.target.value)} /></Field>
+        <Field label="Closing notes" optional help="The notes above are kept."><TextArea rows={2} value={notes} onChange={(e) => setNotes(e.target.value)} /></Field>
       </div>
       <AfterClosing wo={wo} on={on} instead={instead} onInstead={setInstead} disabled={busy} />
       <CloseRestarts wo={wo} value={restarts} onChange={setRestarts} busy={busy}

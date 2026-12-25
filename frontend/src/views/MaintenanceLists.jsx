@@ -57,7 +57,7 @@ import {
 } from "../maintenanceForecast.js";
 import SectionToolbar from "../components/SectionToolbar.jsx";
 import "./Maintenance.css";
-import { nameMissing, tooLong } from "../maintenanceText.js";
+import { lengthMissing, nameMissing, tooLong } from "../maintenanceText.js";
 import { PageTitle } from "../components/usePageTitle.js";
 import LoadFailed from "../components/LoadFailed.jsx";
 import { isNotFound } from "../components/loadFailed.js";
@@ -101,7 +101,7 @@ export function NewItemModal({ locations, locationId = null, onClose, onDone }) 
   const [where, setWhere] = useState(locationId || "");
   return (
     <FormModal title="New item" submitLabel="Create"
-               canSubmit={!!name.trim() && !tooLong(name) && !tooLong(serial)} onClose={onClose}
+               canSubmit={!nameMissing(name) && !tooLong(serial)} missing={nameMissing(name, "the item") || lengthMissing(serial, "the serial number")} onClose={onClose}
                onSubmit={async () => {
                  const item = await createMaintenanceItem({ name, serial });
                  if (where) await placeMaintenanceItem(item.id, where);
@@ -112,7 +112,7 @@ export function NewItemModal({ locations, locationId = null, onClose, onDone }) 
       <Field label="Name" text={name}>
         <TextInput autoFocus value={name} onChange={(e) => setName(e.target.value)} placeholder="e.g. Spare seal kit, Motor M-118" />
       </Field>
-      <Field label="Serial number (optional)" text={serial}>
+      <Field label="Serial number" optional text={serial}>
         <TextInput value={serial} onChange={(e) => setSerial(e.target.value)} placeholder="e.g. SK-0042" />
       </Field>
       <Field label="Where it is">
@@ -390,7 +390,7 @@ function RenameLocation({ loc, onClose, onDone }) {
   const [name, setName] = useState(loc.name);
   const [description, setDescription] = useState(loc.description || "");
   return (
-    <FormModal title="Rename location" submitLabel="Save" canSubmit={!!name.trim() && !tooLong(name)} onClose={onClose}
+    <FormModal title="Rename location" submitLabel="Save" canSubmit={!nameMissing(name)} missing={nameMissing(name, "the location", "save it")} onClose={onClose}
                onSubmit={async () => onDone(await updateMaintenanceLocation(loc.id, { name, description }))}>
       <Field label="Name" text={name}><TextInput autoFocus value={name} onChange={(e) => setName(e.target.value)} /></Field>
       <Field label="Description"><TextInput value={description} onChange={(e) => setDescription(e.target.value)} /></Field>
@@ -1085,7 +1085,7 @@ export function StockModal({ part, locations: given, at = null, onClose, onDone 
           <Field label="Counted on">
             <DateInput value={on} max={workspaceToday()} onChange={(e) => setOn(e.target.value)} />
           </Field>
-          <Field label="Counted by (optional)"><TextInput value={by} maxLength={120} onChange={(e) => setBy(e.target.value)} /></Field>
+          <Field label="Counted by" optional><TextInput value={by} maxLength={120} onChange={(e) => setBy(e.target.value)} /></Field>
           <p className="text-muted">
             {here?.counted ? `Last counted ${here.counted.quantity} on ${here.counted.on}. ` : "Not counted here before. "}
             Anything received or issued after the count date still stands.
@@ -1097,7 +1097,7 @@ export function StockModal({ part, locations: given, at = null, onClose, onDone 
           <Field label="On (default today)"><DateInput value={on} max={workspaceToday()} onChange={(e) => setOn(e.target.value)} /></Field>
         </>
       )}
-      <Field label="Reorder at (optional)"><TextInput type="number" inputMode="decimal" min="0" step="any" value={reorder} onChange={(e) => setReorder(e.target.value)} /></Field>
+      <Field label="Reorder at" optional><TextInput type="number" inputMode="decimal" min="0" step="any" value={reorder} onChange={(e) => setReorder(e.target.value)} /></Field>
     </FormModal>
   );
 }

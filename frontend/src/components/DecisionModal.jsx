@@ -371,7 +371,7 @@ export default function DecisionModal({ options, mode, onSave, onClose, limits =
 
       {choices.length > 0 && (
         <div className="decision-step decision-combine">
-          <label className="field-label" id={`${id}-combine`}>Add another task (optional)</label>
+          <span className="field-name"><label className="field-label" id={`${id}-combine`}>Add another task</label> <span className="field-opt">optional</span></span>
           <div className="cluster items-stretch gap-1-5" role="group" aria-labelledby={`${id}-combine`}>
             {choices.map((c) => {
               const n = chosen.filter((x) => x === c.id).length;
@@ -442,7 +442,7 @@ export default function DecisionModal({ options, mode, onSave, onClose, limits =
 
       {outcome && (outcome !== "rtf" || rtfBasis) && (
         <div className="decision-step">
-          <label className="field-label">4. Link the evidence (optional)</label>
+          <span className="field-name"><label className="field-label">4. Link the evidence</label> <span className="field-opt">optional</span></span>
           {extras.some((x) => SCHEDULED.includes(x.outcome)) && (
             <p className="option-hint text-muted xs">
               In a combination this evidence counts for every task it fits (a report or function notes fit any). A task

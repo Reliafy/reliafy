@@ -47,7 +47,7 @@ test("a report is issued, changes, and its issue stays as it was", async ({ page
   await page.getByRole("button", { name: "Issue…" }).click();
   const dialog = page.getByRole("dialog", { name: "Issue this report" });
   await expect(dialog.getByText(/Deleting a model or a dataset doesn't take it out of an issue/)).toBeVisible();
-  await dialog.getByLabel("Note (optional)").fill("Sent to the plant");
+  await dialog.getByLabel("Note", { exact: true }).fill("Sent to the plant");
   await dialog.getByRole("button", { name: "Issue", exact: true }).click();
   await expect(page.getByText("Kept as issue 1.")).toBeVisible();
   const issues = page.getByRole("region", { name: "Issues" });
@@ -126,7 +126,7 @@ test("what an issue keeps is said where a report is edited, shared and looked fo
   await page.getByRole("button", { name: "Share", exact: true }).click();
   await page.getByRole("dialog").getByRole("button", { name: "Issue…" }).click();
   const issuing = page.getByRole("dialog", { name: "Issue this report" });
-  await issuing.getByLabel("Note (optional)").fill("Sent to the plant in March");
+  await issuing.getByLabel("Note", { exact: true }).fill("Sent to the plant in March");
   await issuing.getByRole("button", { name: "Issue", exact: true }).click();
   const share = page.getByRole("dialog", { name: `Share — ${march}, issue 1` });
   await expect(share.getByText(/These links open issue 1, as it was on/)).toBeVisible();

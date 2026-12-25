@@ -85,7 +85,7 @@ function PhotoPlaceModal({ photo, here, hereLabel, related, onClose, onDone }) {
   };
   return (
     <FormModal title="Link or move this photo" submitLabel={mode === "move" ? "Move" : "Link"} canSubmit={!!to}
-               onClose={onClose} onSubmit={submit}>
+               missing={to ? null : mode === "move" ? "Choose where to move it." : "Choose where else to show it."} onClose={onClose} onSubmit={submit}>
       <div className="stack gap-1-5" role="radiogroup" aria-label="Link or move">
         <Radio name="photo-place-mode" checked={mode === "link"} onChange={() => setMode("link")}
                label={<>Also show it there <span className="text-muted">(it stays here too)</span></>} />

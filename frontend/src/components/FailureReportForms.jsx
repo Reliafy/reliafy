@@ -5,7 +5,7 @@ import {
 } from "../api.js";
 import { useWorkspace } from "../WorkspaceProvider.jsx";
 import { ATTACH_KINDS, attachAsk, giveStart, positionPath, sitsIn } from "../reportHandover.js";
-import { LONG_TEXT, SHORT_TEXT, tooLong } from "../maintenanceText.js";
+import { LONG_TEXT, SHORT_TEXT, lengthMissing, tooLong } from "../maintenanceText.js";
 import { positionChoices } from "../positionChoices.js";
 import { Field, PositionPicker, fmtDate } from "./MaintenanceParts.jsx";
 import { DateInput } from "./ui/DateTimeInput.jsx";
@@ -173,7 +173,7 @@ export function DropModal({ report, action, onClose, onDone }) {
   const [note, setNote] = useState("");
   const submit = async () => onDone(await updateCorrectiveAction(report.id, action.id, { status: "dropped", done_note: note.trim() }), "Dropped.");
   return (
-    <FormModal title="Drop this action" submitLabel="Drop it" canSubmit={!tooLong(note, LONG_TEXT)} onClose={onClose} onSubmit={submit}>
+    <FormModal title="Drop this action" submitLabel="Drop it" canSubmit={!tooLong(note, LONG_TEXT)} missing={lengthMissing(note, "the reason", LONG_TEXT)} onClose={onClose} onSubmit={submit}>
       <p className="fr-pre">{action.what}</p>
       <Field label="Why it isn't needed any more" optional text={note} max={LONG_TEXT} help="It stays on the report as dropped, not as done.">
         <TextArea rows={3} value={note} onChange={(e) => setNote(e.target.value)} />
@@ -232,7 +232,8 @@ export function CheckModal({ report, onClose, onDone }) {
   const wrong = due && since && due < since ? "This is before the day it counts from." : null;
   const submit = async () => onDone(await planFailureReportCheck(report.id, { text: text.trim(), due: due || null, since: since || null }), "Saved.");
   return (
-    <FormModal title="What will show it worked" submitLabel="Save" canSubmit={!wrong && !tooLong(text, LONG_TEXT)} onClose={onClose} onSubmit={submit}>
+    <FormModal title="What will show it worked" submitLabel="Save" canSubmit={!wrong && !tooLong(text, LONG_TEXT)}
+               missing={wrong ? "Look on a day after the one it counts from." : lengthMissing(text, "how long it must run", LONG_TEXT)} onClose={onClose} onSubmit={submit}>
       <Field label="How long, and how hard, it must run without failing again" text={text} max={LONG_TEXT} help="Such as: one whole harvest without another one.">
         <TextArea autoFocus rows={2} value={text} onChange={(e) => setText(e.target.value)} />
       </Field>

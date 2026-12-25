@@ -8,7 +8,7 @@ import { rowOpenProps } from "../rowLinks.js";
 import { DueChip, Field, TASK_SOURCES, everyText, fmtDate, today } from "./MaintenanceParts.jsx";
 import FormModal from "./ui/FormModal.jsx";
 import { subjectPath, taskUnits, whileStoredText } from "../maintenanceSubjects.js";
-import { AGE_NOTE, TASK_HINT, tooLong } from "../maintenanceText.js";
+import { AGE_NOTE, TASK_HINT, nameMissing } from "../maintenanceText.js";
 import { TaskMeasurementField } from "./TaskMeasurement.jsx";
 import HowOften from "./HowOften.jsx";
 import { useTaskChange } from "./TaskChange.jsx";
@@ -151,9 +151,9 @@ function AddTaskModal({ subject, modes, counters, onClose, onDone }) {
   });
   const choice = countsChoice(how, null, f.while_stored);
   const set = (k) => (e) => setF({ ...f, [k]: e.target.value });
+  const missing = nameMissing(f.name, "the task", "add it") || howOftenProblem(how) || formProblem(f.checklist);
   return (
-    <FormModal title={`Add a task to ${subject.name}`} submitLabel="Add task" canSubmit={!!f.name.trim() && !tooLong(f.name) && !howOftenProblem(how) && !formProblem(f.checklist)}
-               missing={formProblem(f.checklist) || null}
+    <FormModal title={`Add a task to ${subject.name}`} submitLabel="Add task" canSubmit={!missing} missing={missing}
                onClose={onClose} onSubmit={async () => onDone(await createSubjectTask(subject, {
                  name: f.name, ...taskBody(how, today()), outcome: f.outcome || null,
                  also_interval: taskBody(how, today()).also_interval || null,
@@ -175,7 +175,7 @@ function AddTaskModal({ subject, modes, counters, onClose, onDone }) {
                       law: f.source === "statutory" })} />
       )}
       {counters.length > 0 && (
-        <Field label="Measurement (for a task by use, optional)">
+        <Field label="Measurement" optional help="For a task by use: the counter it goes by.">
           <Select value={f.point_id} onChange={set("point_id")}>
             <option value="">{kind === "item" ? "Automatic: its own counter in that unit, else its use where fitted" : "Automatic: this position's counter in that unit"}</option>
             {counters.map((mp) => <option key={mp.id} value={mp.id}>{mp.name} ({mp.unit})</option>)}
@@ -209,19 +209,19 @@ function AddTaskModal({ subject, modes, counters, onClose, onDone }) {
           {["manual", "oem", "statutory", "other"].map((k) => <option key={k} value={k}>{TASK_SOURCES[k]}</option>)}
         </Select>
       </Field>
-      <Field label="Reference (optional)"><TextInput value={f.reference} placeholder="e.g. Owner's manual §7, AS 1851 table 5" onChange={set("reference")} /></Field>
+      <Field label="Reference" optional><TextInput value={f.reference} placeholder="e.g. Owner's manual §7, AS 1851 table 5" onChange={set("reference")} /></Field>
       {kind === "position" && modes.length > 0 && (
-        <Field label="Failure mode it prevents (optional)">
+        <Field label="Failure mode it prevents" optional>
           <Select value={f.failure_mode_id} onChange={set("failure_mode_id")}>
             <option value="">None</option>
             {modes.map((m) => <option key={m.id} value={m.id}>{m.text}</option>)}
           </Select>
         </Field>
       )}
-      <Field label="Who may do it (optional)"><TextInput value={f.trade} placeholder="e.g. licensed electrician" onChange={set("trade")} /></Field>
-      <Field label="Instructions (optional)"><TextArea rows={3} value={f.instructions} onChange={set("instructions")} /></Field>
+      <Field label="Who may do it" optional><TextInput value={f.trade} placeholder="e.g. licensed electrician" onChange={set("trade")} /></Field>
+      <Field label="Instructions" optional><TextArea rows={3} value={f.instructions} onChange={set("instructions")} /></Field>
       <ChecklistField value={f.checklist} onChange={(checklist) => setF((x) => ({ ...x, checklist }))} points={{ [`${kind}_id`]: subject.id }} />
-      <Field label="Last done (optional)"><DateInput value={f.last_done} max={today()} onChange={set("last_done")} /></Field>
+      <Field label="Last done" optional><DateInput value={f.last_done} max={today()} onChange={set("last_done")} /></Field>
       <p className="text-muted">{(workOrders ? SUBJECT_NOTES : PLAN_SUBJECT_NOTES)[kind]}</p>
     </FormModal>
   );
@@ -253,9 +253,9 @@ function TaskModal({ task, modes = [], onClose, onDone }) {
   // A new timing, or retiring it, asks first where it touches a package or an open work order.
   const change = useTaskChange();
   const save = (body) => change({ change: timingChange(task.id, body, task), run: () => updateMaintenanceTask(task.id, body) });
+  const missing = nameMissing(name, "the task", "save it") || howOftenProblem(how) || meas.error || formProblem(checklist);
   return (
-    <FormModal title="Edit task" submitLabel="Save" canSubmit={!!name.trim() && !tooLong(name) && !howOftenProblem(how) && !meas.error && !formProblem(checklist)} onClose={onClose}
-               missing={formProblem(checklist) || null}
+    <FormModal title="Edit task" submitLabel="Save" canSubmit={!missing} missing={missing} onClose={onClose}
                onSubmit={async () => onDone(await save({
                  ...(meas.body || {}),
                  name, ...taskBody(how, taskAnchor(task, today())),
@@ -298,9 +298,9 @@ function TaskModal({ task, modes = [], onClose, onDone }) {
         <Checkbox className="maint-row" checked={includePositions} onChange={(e) => setIncludePositions(e.target.checked)}
                   label={workOrders ? "List every position here on its work orders" : "List every position here"} />
       )}
-      <Field label="Who may do it: trade, licence or competency (optional)"><TextInput value={trade}
+      <Field label="Who may do it: trade, licence or competency" optional><TextInput value={trade}
              placeholder="e.g. Licensed electrician" onChange={(e) => setTrade(e.target.value)} /></Field>
-      <Field label="Instructions (optional)"><TextArea rows={3} value={instructions} onChange={(e) => setInstructions(e.target.value)} /></Field>
+      <Field label="Instructions" optional><TextArea rows={3} value={instructions} onChange={(e) => setInstructions(e.target.value)} /></Field>
       <ChecklistField rows={4} value={checklist} onChange={setChecklist} points={{ task_id: task.id }}
                       placeholder={"Isolate power\nDrain 10 L\nFit the new anode"} />
       {workOrders && <p className="text-muted">Each work order this task raises gets the trade, the instructions and the checklist to tick off.</p>}
@@ -310,7 +310,7 @@ function TaskModal({ task, modes = [], onClose, onDone }) {
             {["manual", "oem", "statutory", "other"].map((k) => <option key={k} value={k}>{TASK_SOURCES[k]}</option>)}
           </Select>
         </Field>
-        <Field label="Reference (optional)"><TextInput value={reference} onChange={(e) => setReference(e.target.value)} /></Field>
+        <Field label="Reference" optional><TextInput value={reference} onChange={(e) => setReference(e.target.value)} /></Field>
         {kind === "position" && modes.length > 0 && (
           <>
             <Field label="Failure mode it prevents">
@@ -343,7 +343,7 @@ function LastDoneModal({ task, onClose, onDone }) {
     <FormModal title={`Last done: ${task.name}`} submitLabel="Save" onClose={onClose}
                onSubmit={async () => onDone(await setTaskLastDone(task.id, on || "none"))}>
       <p className="text-muted">{workOrders ? "When this was last done, so the next due date counts from then." : LAST_DONE_NOTE}</p>
-      <Field label={workOrders ? "Last done on" : "Last done on (optional)"}>
+      <Field label="Last done on" optional={!workOrders}>
         <DateInput value={on} max={today()} onChange={(e) => setOn(e.target.value)} />
       </Field>
       {!workOrders && task.last_done && (

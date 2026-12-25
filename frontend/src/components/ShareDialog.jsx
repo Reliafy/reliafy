@@ -308,7 +308,7 @@ export function PublicLinks({ collection, artifactId, onError, onReport = null, 
 
       <div className="pl-new stack items-start">
         <div className="pl-new-row">
-          <Field label={links?.length ? "New link · label" : "Label (optional)"} className="pl-new-label">
+          <Field label={links?.length ? "New link · label" : "Label"} optional className="pl-new-label">
             <TextInput
               value={label}
               maxLength={80}

@@ -219,7 +219,7 @@ export function DocumentsCard({ title = "Documents", documents, target, onChange
               <Field label="Link (https://…)"><TextInput autoFocus type="url" value={f.url} placeholder="https://example.com/manual.pdf"
                      onChange={(e) => setF({ ...f, url: e.target.value })} /></Field>
             )}
-            <Field label="Title (optional)"><TextInput value={f.title}
+            <Field label="Title" optional><TextInput value={f.title}
                    placeholder={adding === "pdf" ? "Default: the file name" : "e.g. Owner's manual"}
                    onChange={(e) => setF({ ...f, title: e.target.value })} /></Field>
             <Field label="Kind">

@@ -109,7 +109,7 @@ function SideEditor({ tag, side, onChange, wanted = null }) {
                 />
               </label>
               <label className="calc-t">
-                <span>Failed or still running? (optional)</span>
+                <span>Failed or still running? <span className="field-opt">optional</span></span>
                 <Select
                   value={side.censorCol}
                   onChange={(v) => set({ censorCol: v })}

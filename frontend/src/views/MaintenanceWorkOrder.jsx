@@ -34,7 +34,7 @@ import JobParts from "../components/JobParts.jsx";
 import JobRestarts from "../components/JobRestarts.jsx";
 import WorkDoneForm, { KINDS, StockPicker, mostStock, partLabel } from "../components/WorkDoneForm.jsx";
 import "./Maintenance.css";
-import { tooLong } from "../maintenanceText.js";
+import { lengthMissing, tooLong } from "../maintenanceText.js";
 import { PageTitle } from "../components/usePageTitle.js";
 import { ORDERS_LABEL, ORDERS_PATH } from "../navigation.js";
 import { cancelNote, isOpenOrder, orderLateText, workOrderPath } from "../maintenanceOrders.js";
@@ -360,7 +360,7 @@ export function CancelWorkOrder({ wo, onClose, onDone }) {
       {skipping ? <SkipFields visit={v} form={f} onChange={setF} /> : (
         <>
           {wo.is_visit && !reading && (!v || v.can) && <p className="m-0" role="status">{stillDueText(v, workspaceToday())}</p>}
-          <Field label="Why (optional)"><TextInput value={f.reason} placeholder="e.g. duplicate of #12" onChange={(e) => setF({ ...f, reason: e.target.value })} /></Field>
+          <Field label="Why" optional><TextInput value={f.reason} placeholder="e.g. duplicate of #12" onChange={(e) => setF({ ...f, reason: e.target.value })} /></Field>
         </>
       )}
     </FormModal>
@@ -383,7 +383,8 @@ export function EditWorkOrder({ wo, onClose, onDone, onMoved = null }) {
   const visit = wo.is_visit;
   return (
     <>
-    <FormModal title="Edit work order" submitLabel="Save" canSubmit={!!title.trim() && !tooLong(title)} onClose={onClose}
+    <FormModal title="Edit work order" submitLabel="Save" canSubmit={!!title.trim() && !tooLong(title)}
+               missing={title.trim() ? lengthMissing(title, "the title") : "Give the work order a title to save it."} onClose={onClose}
                onSubmit={async () => onDone(await updateWorkOrder(wo.id, {
                  title, planned_for: planned, trade, ...(visit ? {} : { due }),
                  ...(samePeople(people, wo.people) ? {} : { people: peopleToSend(people) }),
@@ -489,7 +490,7 @@ function CostsCard({ wo, onChanged }) {
             {form === "labour" && <LabourFields value={f} onChange={setF} members={members} />}
             {form === "part" && <>
               {(choices.listed.length > 0 || choices.others.length > 0) && (
-                <Field label="From the catalogue (optional)">
+                <Field label="From the catalogue" optional>
                   <Select value={f.part_id || ""} onChange={pick}>
                     <option value="">No: type it below</option>
                     {choices.listed.length > 0 && (
@@ -506,7 +507,7 @@ function CostsCard({ wo, onChanged }) {
                 </Field>
               )}
               {f.part_id ? (
-                <Field label="Take it from stock at (optional)">
+                <Field label="Take it from stock at" optional>
                   <StockPicker part={chosen} places={places} value={f.from || ""} onChange={(from) => setF({ ...f, from })} />
                 </Field>
               ) : (

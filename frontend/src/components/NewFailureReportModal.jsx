@@ -1,8 +1,8 @@
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { addFailureReportNote, createFailureReport, getMaintenancePosition, giveFailureReport, listFailureReports, updateFailureReport } from "../api.js";
-import { failureModeBody, failureModeReady } from "../maintenanceModes.js";
-import { SHORT_TEXT, tooLong } from "../maintenanceText.js";
+import { failureModeBody, failureModeMissing } from "../maintenanceModes.js";
+import { SHORT_TEXT, lengthMissing } from "../maintenanceText.js";
 import { CONSEQUENCES, defaultFoundBy, itemOn, itemText, reportLink } from "../failureReports.js";
 import { openNear, positionPath } from "../reportHandover.js";
 import { LONG_TEXT, PersonField, useTeamMembers } from "./FailureReportForms.jsx";
@@ -81,7 +81,11 @@ export default function NewFailureReportModal({ positionId, positionName, today,
   const itemLine = editing ? itemText(report.item) : fitted ? itemText({ ...fitted, exists: true }) : "";
 
   const seen = [title.trim(), description.trim()].filter(Boolean).join("\n");
-  const canSubmit = into ? !!seen && !tooLong(title) && !tooLong(seen, LONG_TEXT) : !!title.trim() && !tooLong(title) && !!occurredOn && !tooLong(foundBy) && !tooLong(description, LONG_TEXT) && failureModeReady(mode) && !tooLong(to.name) && !tooLong(ask, LONG_TEXT);
+  const missing = into
+    ? (seen ? null : `Say what you saw, to add it to ${into.label}.`) || lengthMissing(title, "what happened") || lengthMissing(seen, "the details", LONG_TEXT)
+    : (title.trim() ? null : "Say what happened.") || lengthMissing(title, "what happened") || lengthMissing(description, "the details", LONG_TEXT)
+      || (occurredOn ? null : "Say the day it happened.") || lengthMissing(foundBy, "who found it") || failureModeMissing(mode)
+      || lengthMissing(to.name, "who it goes to") || lengthMissing(ask, "what you're asking", LONG_TEXT);
   // What an edit changes ({} for nothing).
   const edits = () => {
     const modeBody = failureModeBody(mode);
@@ -122,7 +126,7 @@ export default function NewFailureReportModal({ positionId, positionName, today,
 
   return (
     <FormModal title={editing ? `Edit ${report.label}` : "New failure report"} submitLabel={editing ? "Save" : into ? `Add to ${into.label}` : "Report it"}
-               pendingLabel={editing || into ? "Saving…" : "Reporting…"} canSubmit={canSubmit} onClose={onClose} onSubmit={submit}>
+               pendingLabel={editing || into ? "Saving…" : "Reporting…"} canSubmit={!missing} missing={missing} onClose={onClose} onSubmit={submit}>
       <p className="text-muted fr-modal-where">At <strong>{positionPath(position) || positionName || "this position"}</strong>
         {editing && onMove && !Object.keys(edits()).length && <>{" "}<Button variant="link" size="sm" onClick={onMove}>Move it to another position…</Button></>}
       </p>

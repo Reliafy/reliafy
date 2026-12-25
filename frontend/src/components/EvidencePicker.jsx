@@ -244,7 +244,7 @@ function FoundEvidence({ positionId, modeId, value, onChange }) {
         )}
       {windowed && (
         <fieldset className="evidence-window">
-          <legend className="field-label">Only the lives fitted (optional)</legend>
+          <legend><span className="field-name"><span className="field-label">Only the lives fitted</span> <span className="field-opt">optional</span></span></legend>
           <div className="evidence-window-row">
             <Field label="From">
               <TextInput type="date" value={value?.window?.since || ""} onChange={(e) => setWindow(e.target.value, value?.window?.until || "")} />

@@ -31,7 +31,8 @@ export default function ServiceReturnDialog({ id, name, kind = "positions", onCl
   const now = rows.filter((r) => r.due_now);
   const later = rows.filter((r) => !r.due_now);
   return (
-    <FormModal title={`${name}: back in service`} submitLabel="Back in service" canSubmit={!!view} onClose={onClose}
+    <FormModal title={`${name}: back in service`} submitLabel="Back in service" canSubmit={!!view}
+               missing={view ? null : read.error ? "Its tasks have to load first." : "Reading its tasks…"} onClose={onClose}
                onSubmit={async () => { await backInService(id, returnBody(view, choice, own)); onDone(backText(name, rows, view.back)); }}>
       {read.error ? <LoadFailed what="Couldn't load its tasks." error={read.error} onRetry={load} /> : !view ? <Loading shape="fields" rows={3} /> : (
         <>

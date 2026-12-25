@@ -311,7 +311,7 @@ decision can go without one, when another task already covers it: no task is
 made, so say in **Notes** what covers it. While **Apply** can't be pressed, the
 dialog says beside it what's missing.
 
-**4. Link the evidence (optional).** Pick the kind of evidence, then one item,
+**4. Link the evidence** (optional). Pick the kind of evidence, then one item,
 and press **Apply**. The decision is saved straight away.
 
 - **Models** lists only what the decision expects: your non-repairable models

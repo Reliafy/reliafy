@@ -30,7 +30,7 @@ export default function ChecklistField({ value, onChange, points, placeholder, r
   );
   return (
     <>
-      <Field label="Checklist, one step per line (optional)">
+      <Field label="Checklist, one step per line" optional>
         <TextArea rows={rows} value={value.text} placeholder={placeholder} onChange={(e) => onChange(retyped(value, e.target.value))} />
       </Field>
       {value.rows.length > 0 && (folded ? <Fold title="Ask for more than a tick" summary={askedSummary(value)}>{lines}</Fold> : lines)}

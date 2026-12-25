@@ -69,7 +69,7 @@ export function LimitsModal({ point, onClose, onDone }) {
   };
   return (
     <FormModal title={`${kind === "condition" && point.kind === "condition" ? "Limits" : "Edit"}: ${point.name}`} submitLabel="Save"
-               canSubmit={!badAlarm && !badRange} onClose={onClose} onSubmit={submit}>
+               canSubmit={!badAlarm && !badRange} missing={badAlarm ? "Fix the alarm limits above to save." : badRange ? "Fix the allowed range above to save." : null} onClose={onClose} onSubmit={submit}>
       {!point.derived && (
         <Field label="What it is">
           <Select value={kind} onChange={(e) => setKind(e.target.value)} aria-label="Kind">

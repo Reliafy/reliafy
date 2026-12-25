@@ -306,7 +306,7 @@ export function AssignFailureModal({ row, failures, onClose, onAssign }) {
   useEffect(() => { first.current?.focus(); }, []);
   return (
     <FormModal title="Assign to a functional failure" submitLabel="Assign" pendingLabel="Assigning…" onClose={onClose}
-               canSubmit={!!to}
+               canSubmit={!!to} missing={to ? null : failures.length ? "Pick the functional failure they go under." : "Add a functional failure to this function first."}
                onSubmit={async () => { await onAssign(to); }}>
       <p className="text-muted">
         {n === 1 ? "The failure mode" : `The ${n} failure modes`} under “{row.ref.function_text || "this function"}” with no functional failure yet

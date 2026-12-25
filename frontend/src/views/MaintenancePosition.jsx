@@ -39,7 +39,7 @@ import { PlusIcon, RowActions, RowLink, RowMore, rowOpen } from "../components/L
 import { rowOpenProps } from "../rowLinks.js";
 import { DocumentsCard, FailureModePicker, Field, LifeTable, LocationPicker, OUTCOME_LABELS, PositionPicker, RoughDateField, flatten, fmtDate, fmtDated, roughDate, today } from "../components/MaintenanceParts.jsx";
 import FormModal from "../components/ui/FormModal.jsx";
-import { failureModeBody, failureModeReady } from "../maintenanceModes.js";
+import { failureModeBody, failureModeMissing } from "../maintenanceModes.js";
 import { positionChoices } from "../positionChoices.js";
 import { roughDateValue } from "../maintenanceFields.js";
 import { deviceClockDiffers, shouldSuggestTimeZone, workspaceClock, workspaceMoment, workspaceTimeZone, workspaceZoneName } from "../workspaceDate.js";
@@ -57,7 +57,7 @@ import { roleLabel, stockText } from "../maintenanceSpares.js";
 import { TasksCard } from "../components/MaintenanceTasks.jsx";
 import { ConditionsCard, ConnectionConditions } from "../components/MaintenanceConditions.jsx";
 import "./Maintenance.css";
-import { DESCRIPTION_HINT, tooLong } from "../maintenanceText.js";
+import { DESCRIPTION_HINT, lengthMissing, nameMissing } from "../maintenanceText.js";
 import { PageTitle } from "../components/usePageTitle.js";
 import { productPath } from "../products.js";
 import { fitInsideNote } from "../fittingRequest.js";
@@ -353,11 +353,11 @@ function FitModal({ positionId, position = null, onClose, onDone }) {
       <Field label="Item name" help="What the item is, as you'd call it: its make and model or part name. Its serial goes in the next box.">
         <TextInput autoFocus value={name} placeholder="e.g. Cummins QSK19 engine" onChange={(e) => setName(e.target.value)} />
       </Field>
-      <Field label="Serial number (optional)" help="The number on this one unit, such as GBX-2087: it tells this unit apart from others of the same kind.">
+      <Field label="Serial number" optional help="The number on this one unit, such as GBX-2087: it tells this unit apart from others of the same kind.">
         <TextInput value={serial} placeholder="e.g. GBX-2087" onChange={(e) => setSerial(e.target.value)} />
       </Field>
-      <Field label="Part or model number (optional)"><TextInput value={partNumber} onChange={(e) => setPartNumber(e.target.value)} /></Field>
-      <Field label="Manufacturer (optional)"><TextInput value={manufacturer} onChange={(e) => setManufacturer(e.target.value)} /></Field>
+      <Field label="Part or model number" optional><TextInput value={partNumber} onChange={(e) => setPartNumber(e.target.value)} /></Field>
+      <Field label="Manufacturer" optional><TextInput value={manufacturer} onChange={(e) => setManufacturer(e.target.value)} /></Field>
       {!unknown && <RoughDateField label="Fitted on" value={on} onChange={setOn} max={today()} />}
       <Checkbox label="Date unknown" checked={unknown} onChange={(e) => setUnknown(e.target.checked)} />
       <p className="text-muted">{unknown
@@ -374,9 +374,10 @@ function RemoveModal({ position, onClose, onDone }) {
   const [reason, setReason] = useState("planned");
   const [mode, setMode] = useState(null);
   const onText = roughDateValue(on.text, on.precision);
+  const missing = !onText ? "Say when it was removed." : reason === "failure" ? failureModeMissing(mode) : null;
   return (
     <FormModal title={`Remove ${position.fitted.item?.name || "the item"}`} submitLabel="Remove" onClose={onClose}
-               canSubmit={!!onText && (reason !== "failure" || failureModeReady(mode))}
+               canSubmit={!missing} missing={missing}
                onSubmit={async () => onDone(await removeMaintenanceItem(position.id, {
                  on: onText, to_precision: on.precision, reason, ...(reason === "failure" ? failureModeBody(mode) : {}),
                }))}>
@@ -413,7 +414,7 @@ function FailureModeModal({ p, mode, onClose, onDone }) {
   return (
     <FormModal title={adding ? "Add a failure mode" : `Failure mode: ${mode.text}`}
                submitLabel={into ? "Merge" : adding ? "Add" : mode.ad_hoc ? "Confirm" : "Save"}
-               canSubmit={!!f.text.trim()} onClose={onClose}
+               canSubmit={!!f.text.trim()} missing={f.text.trim() ? null : "Say how it fails."} onClose={onClose}
                onSubmit={async () => onDone(into ? await mergeFailureMode(mode.id, into)
                  : adding ? await addFailureMode(p.id, f) : await updateFailureMode(mode.id, f))}>
       {mode.ad_hoc && <p className="text-muted">Recorded when something failed. Confirm it (edit the words if
@@ -423,9 +424,9 @@ function FailureModeModal({ p, mode, onClose, onDone }) {
         <p className="text-muted m-0 wrap-anywhere">Under the functional failure “{mode.functional_failure.text}”: change that on the{" "}
           <Link to={explorerPath("positions", { sel: p.id, tab: cmms ? "rcm" : "fmea" })}>{cmms ? "RCM" : "FME(C)A"} tab</Link>.</p>
       ) : (
-        <Field label="Functional failure (optional)"><TextInput value={f.failure} placeholder="e.g. No flow" onChange={set("failure")} disabled={!!into} /></Field>
+        <Field label="Functional failure" optional><TextInput value={f.failure} placeholder="e.g. No flow" onChange={set("failure")} disabled={!!into} /></Field>
       )}
-      <Field label="Consequence (optional)"><TextInput value={f.consequence} placeholder="e.g. operational" onChange={set("consequence")} disabled={!!into} /></Field>
+      <Field label="Consequence" optional><TextInput value={f.consequence} placeholder="e.g. operational" onChange={set("consequence")} disabled={!!into} /></Field>
       {cmms && !adding && others.length > 0 && (
         <Field label="Or merge it into (its failures and tasks move across)">
           <Select value={into} onChange={(e) => setInto(e.target.value)}>
@@ -452,9 +453,10 @@ function PastFitmentModal({ p, onClose, onDone }) {
   useEffect(() => {
     listMaintenanceItems().then((d) => setItems(d.items || [])).catch(() => setItems([]));
   }, []);
-  const ready = (f.item_id || f.name.trim()) && startText && endText && (f.reason !== "failure" || failureModeReady(mode));
+  const missing = !f.item_id && !f.name.trim() ? (items?.length ? "Pick the item, or name a new one." : "Name the item.")
+    : !startText ? "Say when it went in." : !endText ? "Say when it came out." : f.reason === "failure" ? failureModeMissing(mode) : null;
   return (
-    <FormModal title="Add a past fitment" submitLabel="Add" canSubmit={!!ready} onClose={onClose}
+    <FormModal title="Add a past fitment" submitLabel="Add" canSubmit={!missing} missing={missing} onClose={onClose}
                onSubmit={async () => onDone(await addPastFitment(p.id, {
                  start: startText, end: endText, from_precision: start.precision, to_precision: end.precision,
                  reason: f.reason, item_id: f.item_id || null,
@@ -473,7 +475,7 @@ function PastFitmentModal({ p, onClose, onDone }) {
       )}
       {!f.item_id && <>
         <Field label="New item"><TextInput value={f.name} placeholder="e.g. Astral CTX 280" onChange={set("name")} /></Field>
-        <Field label="Serial (optional)"><TextInput value={f.serial} onChange={set("serial")} /></Field>
+        <Field label="Serial" optional><TextInput value={f.serial} onChange={set("serial")} /></Field>
       </>}
       <RoughDateField label="Went in" value={start} max={today()} onChange={setStart} />
       <RoughDateField label="Came out" value={end} max={today()} onChange={setEnd} />
@@ -508,7 +510,8 @@ function LocationModal({ p, onClose, onDone }) {
   }, [layout?.kind, layout?.of]);
   const above = p.path.length > 0;
   return (
-    <FormModal title={`Where is ${p.name}?`} submitLabel="Save" canSubmit={to !== own} onClose={onClose}
+    <FormModal title={`Where is ${p.name}?`} submitLabel="Save" canSubmit={to !== own}
+               missing={to !== own ? null : locations?.length === 0 ? "Add a location first." : "Choose a different location."} onClose={onClose}
                onSubmit={async () => { await updateMaintenancePosition(p.id, { location_id: to || null }); onDone(); }}>
       <p className="text-muted">
         The physical place: a site, area, room or substation. Positions inside it, and the items fitted, are there too
@@ -535,7 +538,7 @@ function EditPositionModal({ p, onClose, onDone }) {
   const set = (k) => (e) => setF({ ...f, [k]: e.target.value });
   const changes = built ? Object.fromEntries(Object.entries(f).filter(([k]) => k !== "position_class")) : f;
   return (
-    <FormModal title="Edit position" submitLabel="Save" canSubmit={!!f.name.trim() && !tooLong(f.name)} onClose={onClose}
+    <FormModal title="Edit position" submitLabel="Save" canSubmit={!nameMissing(f.name)} missing={nameMissing(f.name, "the position", "save it")} onClose={onClose}
                onSubmit={async () => onDone(await updateMaintenancePosition(p.id, changes))}>
       <Field label="Name" text={f.name} hint={DESCRIPTION_HINT}><TextInput value={f.name} onChange={set("name")} /></Field>
       <Field label="Tag"><TextInput value={f.tag} onChange={set("tag")} /></Field>
@@ -558,8 +561,9 @@ function FixModal({ row, onClose, onDone }) {
   const [busy, setBusy] = useState(false);
   const startText = roughDateValue(start.text, start.precision);
   const endText = roughDateValue(end.text, end.precision);
+  const missing = !startText && !unknownStart ? "Say when it went in." : row.to && !endText ? "Say when it came out." : null;
   return (
-    <FormModal title={`Fix: ${row.item}`} submitLabel="Save dates" canSubmit={(!!startText || unknownStart) && (!row.to || !!endText)}
+    <FormModal title={`Fix: ${row.item}`} submitLabel="Save dates" canSubmit={!missing} missing={missing}
                onClose={onClose}
                onSubmit={async () => onDone(await correctMaintenanceFitment(row.fitment_id, {
                  ...(startText ? { start: startText, from_precision: start.precision } : {}),
@@ -714,7 +718,7 @@ function ConnectModal({ p, positions, onClose, onDone }) {
   const [kind, setKind] = useState("flow");
   const [medium, setMedium] = useState("");
   return (
-    <FormModal title={`Connect ${p.name}`} submitLabel="Connect" canSubmit={!!other} onClose={onClose}
+    <FormModal title={`Connect ${p.name}`} submitLabel="Connect" canSubmit={!!other} missing={other ? null : "Choose the position to connect it to."} onClose={onClose}
                onSubmit={async () => onDone(await connectPositions({
                  from_id: direction === "out" ? p.id : other, to_id: direction === "out" ? other : p.id, kind, medium,
                }))}>
@@ -730,7 +734,7 @@ function ConnectModal({ p, positions, onClose, onDone }) {
           {["flow", "electrical", "mechanical", "signal", "data", "other"].map((k) => <option key={k} value={k}>{k}</option>)}
         </Select>
       </Field>
-      <Field label="Medium or rating (optional)"><TextInput value={medium} placeholder="e.g. water, 240 V, 4-20 mA" onChange={(e) => setMedium(e.target.value)} /></Field>
+      <Field label="Medium or rating" optional><TextInput value={medium} placeholder="e.g. water, 240 V, 4-20 mA" onChange={(e) => setMedium(e.target.value)} /></Field>
     </FormModal>
   );
 }
@@ -741,8 +745,10 @@ function GroupModal({ p, positions, onClose, onDone }) {
   const [mode, setMode] = useState("active");
   const [name, setName] = useState("");
   const n = chosen.length + 1;
+  const missing = !chosen.length ? "Tick at least one other position."
+    : k >= 1 && k < n ? null : n === 2 ? "Of 2, 1 can be needed." : `Say how many are needed: 1 to ${n - 1}.`;
   return (
-    <FormModal title="Redundancy group" submitLabel="Create" canSubmit={chosen.length >= 1 && k >= 1 && k < n} onClose={onClose}
+    <FormModal title="Redundancy group" submitLabel="Create" canSubmit={!missing} missing={missing} onClose={onClose}
                onSubmit={async () => onDone(await createRedundancyGroup({ name, member_ids: [p.id, ...chosen], k, mode }))}>
       <p className="text-muted">Positions doing the same job as {p.name}, where only some are needed (two pumps, either will do).</p>
       <Field label="With" as="fieldset">
@@ -760,7 +766,7 @@ function GroupModal({ p, positions, onClose, onDone }) {
           <option value="standby">wait to take over (standby)</option>
         </Select>
       </Field>
-      <Field label="Name (optional)"><TextInput value={name} placeholder="e.g. Pool pumps" onChange={(e) => setName(e.target.value)} /></Field>
+      <Field label="Name" optional><TextInput value={name} placeholder="e.g. Pool pumps" onChange={(e) => setName(e.target.value)} /></Field>
     </FormModal>
   );
 }
@@ -931,6 +937,9 @@ export function PointModal({ target, kind = "condition", onClose, onDone }) {
   const [firstOn, setFirstOn] = useState(today());
   const takesFirst = counter && f.source === "manual";
   const firstGot = takesFirst ? firstReading(first, firstOn, today()) : { reading: null, error: null };
+  const missing = (counter ? (unit ? null : "Choose what it counts.") : f.name.trim() ? null : `Give the ${setting ? "setting" : "measuring point"} a name to add it.`)
+    || lengthMissing(f.name, "the name") || (f.source === "manual" || f.tag.trim() ? null : "Give the tag the feed sends.")
+    || (firstGot.error ? `Fix ${firstGot.field === "on" ? "the day of the first reading" : "the first reading"}, or clear it.` : null);
   const submit = async () => {
     const point = await (target.kind === "item" ? addItemMeasurementPoint : addMeasurementPoint)(target.id, {
       ...f, unit, alarm_above: f.kind === "condition" ? blank(f.alarm_above) : null,
@@ -942,7 +951,7 @@ export function PointModal({ target, kind = "condition", onClose, onDone }) {
   };
   return (
     <FormModal title={kind === "setting" ? "Add a setting" : kind === "counter" ? "Add a counter" : "Add a measuring point"} submitLabel="Add"
-               canSubmit={(counter ? !!unit : !!f.name.trim()) && !tooLong(f.name) && (f.source === "manual" || !!f.tag.trim()) && !firstGot.error}
+               canSubmit={!missing} missing={missing}
                onClose={onClose} onSubmit={submit}>
       <Field label="What it is">
         <Select value={f.kind} onChange={set("kind")}>
@@ -1022,12 +1031,13 @@ export function PointReadingModal({ point, onClose, onDone }) {
   }, [zone]); // eslint-disable-line react-hooks/exhaustive-deps
   const setting = point.kind === "setting";
   const where = readingWhere(point);
+  const missing = Number.isFinite(typedNumber(value)) ? null : `Type the ${setting ? "new setting" : "reading"}, a number.`;
   const pickDay = (day) => {
     setOn(day);
     setTime((t) => readingTimeFor(day, today(), workspaceClock(), timeTouched, t));
   };
   return (
-    <FormModal title={`${setting ? "New setting" : "Reading"}: ${point.name}${where ? ` ${where}` : ""}`} submitLabel="Save" canSubmit={Number.isFinite(typedNumber(value))} onClose={onClose}
+    <FormModal title={`${setting ? "New setting" : "Reading"}: ${point.name}${where ? ` ${where}` : ""}`} submitLabel="Save" canSubmit={!missing} missing={missing} onClose={onClose}
                onSubmit={async () => onDone(await recordMeasurementReading(point.id, typedNumber(value), on, time ? workspaceMoment(on, time) : undefined))}>
       <Field label={setting ? "Set to" : "Reading"}>
         <QuantityInput label={setting ? "Set to" : "Reading"} type="text" autoFocus value={value} suffix={point.unit || null} chars={8}

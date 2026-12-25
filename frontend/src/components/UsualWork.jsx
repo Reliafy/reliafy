@@ -56,7 +56,7 @@ function UsualModal({ usual, onClose, onDone }) {
   const waiting = usual.open_jobs.filter((j) => !j.started);
   const same = samePeople(people, usual.people) && priority === (usual.priority || "");
   return (
-    <FormModal title={`Who usually does ${usual.name}`} submitLabel="Save" canSubmit={!same} onClose={onClose}
+    <FormModal title={`Who usually does ${usual.name}`} submitLabel="Save" canSubmit={!same} missing={same ? "Change who does it, or its priority." : null} onClose={onClose}
                note={waiting.length && !openToo ? "Its open jobs stay as they are." : null}
                onSubmit={async () => {
                  const next = await setUsual(usual.id, { people: peopleToSend(people), priority, open_jobs: openToo });

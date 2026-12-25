@@ -125,7 +125,7 @@ export default function ReadingsTable({ point, onChanged, idPrefix = "rd" }) {
                                            value={edit.value} onChange={(text) => setEdit({ ...edit, value: text })} />
                           </Field>
                           <Field label="Really read on"><DateInput value={edit.on} max={today()} onChange={set("on")} /></Field>
-                          <Field label={`At, ${workspaceZoneName()} time (optional)`}><TimeInput value={edit.time} onChange={set("time")} /></Field>
+                          <Field label={`At, ${workspaceZoneName()} time`} optional><TimeInput value={edit.time} onChange={set("time")} /></Field>
                         </>}
                         <Field label={edit.mode === "void" ? "Why it's voided" : "Why it's corrected"}>
                           <TextInput autoFocus value={edit.reason} placeholder={edit.mode === "void" ? "e.g. entered twice" : "e.g. an old reading entered as today"}
