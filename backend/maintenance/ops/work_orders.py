@@ -348,7 +348,7 @@ class WorkOrderOps:
         reading_plans = self._work_order_reading_plans(wo, readings, day)
         restart_plan = self._close_restarts(wo, day, released, [
             (kind, at, finding, kind == "replace" and bool(a.get("item_id") or (a.get("new_item") or {}).get("name")))
-            for kind, _, finding, a, _, at in plans], restarts)
+            for kind, _, finding, a, _, at in plans], restarts, preview=rehearse is not None)
 
         def write(_approval: str | None) -> dict:
             return self._record_close(wo, day, position_id, plans, reading_plans, found_failed, released, notes, as_done,

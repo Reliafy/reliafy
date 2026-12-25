@@ -115,9 +115,15 @@ def _package_job(live, copy, wo: dict, root: dict) -> dict:
     if after is not None and not after.get("retired") and wo.get("visit_on"):
         tree = copy._package_tree(after, active_only=True)
         members = [m for p in tree for m in p.get("members") or [] if m["task_id"] in on_job]
-        found = copy._visit_tasks(after, tree, wo["visit_on"], int(wo.get("visit_number") or 1),
+        number = int(wo.get("visit_number") or 1)
+        found = copy._visit_tasks(after, tree, wo["visit_on"], number,
                                   skip=on_job | copy._own_open(root["id"], set(index_now)), covered_by=members, owed=False)
-        out["added"] = [copy._package_line(task, pkg) for task, pkg, _ in found if not in_root(index_was, task["id"])]
+        # New to the package, or in it and now due on this visit (every 2nd instead of every 3rd). One the visit was
+        # for already isn't on the job because somebody left it off: this change doesn't put it back.
+        before = {task["id"] for task, _, _ in live._visit_tasks(
+            root, live._package_tree(root, active_only=True), wo["visit_on"], number, owed=False, with_covered=True)}
+        out["added"] = [copy._package_line(task, pkg) for task, pkg, _ in found
+                        if not in_root(index_was, task["id"]) or task["id"] not in before]
     if after is not None:
         if wo.get("title") == shortened(root["name"])[0] and after["name"] != root["name"]:
             out["fields"]["title"] = shortened(after["name"])[0]

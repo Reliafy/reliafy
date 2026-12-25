@@ -676,6 +676,17 @@ def test_an_open_job_not_cancelled_stays_open(m, today):
     unrelated = m.open_work_order(x["top"], "Paint it")
     with pytest.raises(Invalid, match="Only an open job of something this restarts"):
         m.close_work_order(wo["id"], [{"kind": "repair"}], restarts={"cancel": [{"work_order_id": unrelated["id"]}]})
+    # The preview says where the inspection goes: it stays with its open job, and moves with that cancelled. One it
+    # doesn't offer is passed over.
+    def after(*cancel):
+        shown = m.close_preview(wo["id"], [{"kind": "repair"}], restarts={"cancel": [{"work_order_id": j["id"]} for j in cancel]})
+        assert shown["error"] is None and [j["number"] for j in shown["open_jobs"]] == [open_job["number"]]
+        return [r["after"]["on"] for r in shown["restarted"]]
+    assert after() == after(unrelated) == ["2027-06-23"] and after(open_job) == ["2027-12-01"]
+    by_hand = [m.restart_schedule("task", x["inspect"], None, dry_run=True, cancel=[{"work_order_id": j["id"]}])
+               for j in (unrelated, open_job)]
+    assert [s["restarted"][0]["after"]["on"] for s in by_hand] == ["2027-06-23", "2027-12-01"]
+    assert m.work_order(unrelated["id"])["status"] == m.work_order(open_job["id"])["status"] == "open"
     done = m.close_work_order(wo["id"], [{"kind": "repair"}])
     assert [j["number"] for j in done["restarts"]["open_jobs"]] == [open_job["number"]]
     assert m.work_order(open_job["id"])["status"] == "open" and _due(m, x["inspect"]) == "2027-06-23"

@@ -5,7 +5,7 @@ import {
   NO_RESTARTS, alsoDidMeta, alsoDidOpen, alsoDidSummary, canReplaceMeter, chooseVisit, closeRestarts, comingVisits, correctForm, countFromDone, dueWords,
   earlierUse, hasRestarts, jobKey, lifeSentence, linkChoices, linksBody, linksForm, linksProblem, linksSentence, meterBody, meterForm,
   meterProblem, meterReading, moveOf, openJobLabel, previewBody, replacedWords, restNotes, restartBody, restartForm, restartProblem,
-  stepOptions, stillOffered, tickAlsoDid, tickCancel, lifeBefore, visitChoice,
+  stepOptions, stillOffered, stillToCancel, tickAlsoDid, tickCancel, lifeBefore, visitChoice,
 } from "./restarts.js";
 
 test("when it's due, as a date, a reading or both", () => {
@@ -57,12 +57,12 @@ test("an ordinary close sends nothing new", () => {
   assert.deepEqual(previewBody({ actions: [], on: "2027-04-01" }, NO_RESTARTS), { actions: [], on: "2027-04-01", not_done: [] });
 });
 
-test("ticks and choices go with the close; the jobs to cancel aren't in the preview", () => {
+test("ticks, choices and the jobs to cancel go with the close, and with its preview", () => {
   let v = tickAlsoDid(NO_RESTARTS, "t9", true);
   v = chooseVisit(v, "t2", "wait");
   v = tickCancel(v, JOB, true);
   assert.deepEqual(closeRestarts(v), { also_did: ["t9"], choices: { t2: "wait" }, cancel: [{ work_order_id: "w1", task_id: null }] });
-  assert.deepEqual(previewBody({ actions: [], on: "d", not_done: [] }, v).restarts, { also_did: ["t9"], choices: { t2: "wait" } });
+  assert.deepEqual(previewBody({ actions: [], on: "d", not_done: [] }, v).restarts, closeRestarts(v));
   assert.equal(closeRestarts(tickCancel(chooseVisit(tickAlsoDid(NO_RESTARTS, "t9", false), "t2", "wait"), JOB, false)).cancel, undefined);
   assert.deepEqual(NO_RESTARTS, { also_did: [], choices: {}, cancel: [], from_done: [] });
 });
@@ -128,7 +128,17 @@ test("a restart by hand: what's missing, and what's sent", () => {
   assert.deepEqual(restartBody("package", "k", { ...f, by: "reading", reading: "10,400", step: "2", reason: " Swapped " }),
     { kind: "package", id: "k", reason: "Swapped", reading: 10400, step: 2 });
   assert.deepEqual(restartBody("task", "t", { ...f, step: "2", cancel: [{ work_order_id: "w1" }] }, { preview: true }),
-    { kind: "task", id: "t", reason: "", on: "2027-04-01", dry_run: true });
+    { kind: "task", id: "t", reason: "", on: "2027-04-01", cancel: [{ work_order_id: "w1" }], dry_run: true });
+});
+
+// The dialog's form has none of a close's other ticks: asking about those lost the whole page as its preview came back.
+test("a restart by hand: jobs ticked to cancel that are no longer offered go", () => {
+  const f = tickCancel(restartForm("2027-04-01"), JOB, true);
+  assert.equal(f.cancel.length, 1);
+  assert.deepEqual(stillToCancel(f.cancel, { open_jobs: [JOB] }), f.cancel);
+  assert.deepEqual(stillToCancel(f.cancel, { open_jobs: [] }), []);
+  assert.equal(stillToCancel(f.cancel, { open_jobs: [], error: "Pick a day." }), f.cancel);
+  assert.deepEqual(stillToCancel([], null), []);
 });
 
 const DATA = {

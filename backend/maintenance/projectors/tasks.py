@@ -132,6 +132,9 @@ def _task_updated(s: GraphStore, org: str, p: dict) -> None:
             s.delete_edge(org, "MITIGATES", p["id"], old["id"])
         if mode:
             s.put_edge(org, "MITIGATES", p["id"], mode)
+    if "last_done" in changes:
+        # Given by somebody (or an import), so it stands as a doing on a day an item was fitted too (restart.py).
+        changes["last_done_given"] = changes["last_done"]
     s.patch_node(org, p["id"], changes)
 
 

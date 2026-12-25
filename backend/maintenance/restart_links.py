@@ -29,12 +29,13 @@ New events (older logs replay unchanged; no projection changes shape):
 
 * ``restart.links_set {id, links: [{kind: task|package, id}], everything, on_problem, on_not_done,
   on}``: what finishing a task restarts (the whole setting; no links and not everything clears it);
-* ``schedule.restarted {kind: task|package, id, from, reading?, step?, reason, cause, on, by, choice?,
-  package_id?, packages?, after_number?}``: a task (``package_id``: the package it was in; ``choice``:
+* ``schedule.restarted {kind: task|package, id, from, reading?, read_by?, step?, reason, cause, on, by,
+  choice?, package_id?, packages?, after_number?}``: a task (``package_id``: the package it was in; ``choice``:
   what to do when no visit fits), or a top package (``packages``: the start date each of it and its
   layers takes). ``cause``: {kind: task|replacement|by_hand, work_order_id?, number?, title?, task_id?,
-  task_name?, position_id?, position_name?};
-* ``task.credited {id, work_order_id, on, reading?, by, cause, package_id?, choice?}``: a planned task
+  task_name?, position_id?, position_name?}. ``read_by``: the counter the reading was read from (or the
+  item whose use it is), when nobody typed it: the restart follows that counter when it's put right;
+* ``task.credited {id, work_order_id, on, reading?, read_by?, by, cause, package_id?, choice?}``: a planned task
   recorded as done by a job that wasn't raised for it.
 
 A task's line taken off an open visit is job_lines.py's ``work_order.line_taken_off``.
@@ -65,16 +66,18 @@ def _links_set(s: GraphStore, org: str, p: dict) -> None:
 
 
 def _mark(p: dict) -> dict:
-    return {k: p[k] for k in ("from", "reading", "step", "reason", "cause", "on", "by", "choice", "package_id",
+    return {k: p[k] for k in ("from", "reading", "read_by", "step", "reason", "cause", "on", "by", "choice", "package_id",
                               "after_number") if p.get(k) is not None}
 
 
 def mark_key(node: dict) -> dict | None:
     """What tells a task's restart (or a package's) from any other, for what's kept beside its dates: a
-    visit put off (visit_moves.py), the plan's dates as they were chosen (plan_dates.py). None: it has none."""
+    visit put off (visit_moves.py), the plan's dates as they were chosen (plan_dates.py). None: it has none.
+    A reading read from a counter isn't part of it: it follows a correction, and it's the same restart."""
     mark = node.get("restart")
-    return {k: mark[k] for k in ("from", "reading", "step", "on", "after_number") if mark.get(k) is not None} \
-        if mark else None
+    keys = ("from", "step", "on", "after_number") if mark and mark.get("read_by") else \
+        ("from", "reading", "step", "on", "after_number")
+    return {k: mark[k] for k in keys if mark.get(k) is not None} if mark else None
 
 
 def _kept(node: dict, key: str, entry: dict) -> list:
@@ -106,7 +109,8 @@ def _schedule_restarted(s: GraphStore, org: str, p: dict) -> None:
         for x in p.get("packages") or []:
             s.patch_node(org, x["id"], {"anchor": x["anchor"], "restart": {
                 "from": p["from"], "reading": p.get("reading"), "step": int(p.get("step") or 1), "anchor": x["anchor"],
-                "first_visit": x.get("first_visit"), "after_number": p.get("after_number")}}
+                "first_visit": x.get("first_visit"), "after_number": p.get("after_number"),
+                **({"read_by": p["read_by"]} if p.get("read_by") else {})}}
                 | ({"hours": dict(x["hours"])} if x.get("hours") else {}))
     _on_job(s, org, p, "restarted", {"kind": p["kind"], "id": p["id"]})
 
@@ -613,12 +617,17 @@ class RestartLinkOps:
     def _own_reading(self, task: dict, day: str, reading=None) -> dict:
         """The reading a task counts from (by use, or in a package by hours) and the package it's in,
         for a restart's payload."""
-        entry = self._package_index().get(task["id"])
+        from backend.maintenance.core.measurements import _subject, _task_point
+
+        entry, read_by = self._package_index().get(task["id"]), None
         if reading is None and entry and entry["root"]["unit"] == "hours":
-            reading = self._cadence(entry["root"]).reading_on(day)
+            cad = self._cadence(entry["root"])
+            reading, read_by = cad.reading_on(day), (cad.counter or {}).get("id") if cad.readings else None
         elif reading is None:
             reading = self._task_reading(task, day)
-        return ({"reading": float(reading)} if reading is not None else {}) | (
+            # An item with no counter of its own: the counters where it was fitted, by the item's id.
+            read_by = (_task_point(self.s, self.org, task) or _subject(self.s, self.org, task) or {}).get("id")
+        return ({"reading": float(reading), **({"read_by": read_by} if read_by else {})} if reading is not None else {}) | (
             {"package_id": entry["package"]["id"]} if entry else {})
 
     # ---- open jobs --------------------------------------------------------------------------------
@@ -690,14 +699,19 @@ class RestartLinkOps:
             out.append({"work_order_id": str(x["work_order_id"]), "task_id": x.get("task_id") or None})
         return out
 
-    def _check_drop(self, drop: list[dict], offered: list[dict]) -> None:
+    def _check_drop(self, drop: list[dict], offered: list[dict], preview: bool = False) -> list[dict]:
+        """``drop``, each an open job this restarts. A preview passes over any other: a form asks again as it changes,
+        with ticks this change no longer offers (its open_jobs say which are)."""
         from backend.maintenance.service import Invalid
 
         known = {(o["work_order_id"], o["task_id"]) for o in offered}
+        if preview:
+            return [x for x in drop if (x["work_order_id"], x["task_id"]) in known]
         for x in drop:
             if (x["work_order_id"], x["task_id"]) not in known:
                 raise Invalid("Only an open job of something this restarts can be cancelled with it (the preview lists them "
                               "as open_jobs). Cancel any other on its own page.")
+        return drop
 
     @staticmethod
     def _choices_arg(choices) -> dict:
@@ -712,7 +726,7 @@ class RestartLinkOps:
 
     # ---- closing a job ----------------------------------------------------------------------------
 
-    def _close_restarts(self, wo: dict, day: str, released: dict, plans, restarts) -> dict:
+    def _close_restarts(self, wo: dict, day: str, released: dict, plans, restarts, preview: bool = False) -> dict:
         """What closing a job restarts and is credited with, checked before anything is written.
         ``plans``: the close's checked actions [(kind, at, what's found, whether a new item goes in)]."""
         from backend.maintenance.service import Invalid
@@ -736,7 +750,7 @@ class RestartLinkOps:
         plan = self._restart_plan(job, done, [at for _, at, _, new in plans if new], credited, roots, day)
         offered = self._open_jobs_of({*credited, *plan["by_itself"], *(t["id"] for t in plan["targets"] if t["kind"] == "task")},
                                      [t["id"] for t in plan["targets"] if t["kind"] == "package"], leave_out=wo["id"])
-        self._check_drop(drop, offered)
+        drop = self._check_drop(drop, offered, preview)
         return {**plan, "credited": credited, "choices": choices, "drop": drop, "offered": offered, "job": job, "day": day}
 
     def _also_did_arg(self, value, subject: dict, on_job: set, day: str) -> list[str]:
@@ -850,7 +864,8 @@ class RestartLinkOps:
         a position and inside it, from a day (``on``, default today) or a ``reading`` (a task by use
         or a package by hours), with a reason. ``choices`` {task id: wait|visit|own_job} settles a
         packaged task no visit fits; ``cancel`` [{work_order_id, task_id?}] cancels its open jobs.
-        ``dry_run``: nothing is written; the answer shows what would move."""
+        ``dry_run``: nothing is written; the answer shows what would move (a ``cancel`` that isn't one of its
+        open_jobs is passed over)."""
         from backend.maintenance.core.helpers import _day, _number, _text
         from backend.maintenance.service import Invalid
 
@@ -905,7 +920,7 @@ class RestartLinkOps:
         choices, drop = self._choices_arg(choices), self._drop_arg(cancel)
         offered = self._open_jobs_of([t["id"] for t in plan["targets"] if t["kind"] == "task"],
                                      [t["id"] for t in plan["targets"] if t["kind"] == "package"])
-        self._check_drop(drop, offered)
+        drop = self._check_drop(drop, offered, dry_run)
         plan |= {"offered": offered}
         if dry_run:
             m = self._rehearsal()

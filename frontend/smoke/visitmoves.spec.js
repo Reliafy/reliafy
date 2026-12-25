@@ -200,3 +200,50 @@ test("one required by law goes to the working day before, and says why", async (
   await expectHealthy(page, problems, { label: "one required by law" });
   await postOk(request, `${M}/positions/${position.id}/retire`, { reason: "smoke test" });
 });
+
+// Restart… by hand opens the same dialog on a task, a package and an asset, and shows what moves before it's saved.
+// In December 2026 the page was lost as soon as that answer came, on all three.
+for (const width of [1440, 400]) {
+  test(`restart a task, a package and everything on an asset at ${width} px`, async ({ page, request, problems }) => {
+    const { tag, position, task } = await pump(request);
+    const other = await postOk(request, `${M}/positions/${position.id}/tasks`, { name: `Change the filter ${tag}`, interval: 60, unit: "days" });
+    const pkg = await postOk(request, `${M}/packages`, { name: `Filter visit ${tag}`, position_id: position.id, every: 60, unit: "days", anchor: day(20), tasks: [other.id] });
+    const wo = await postOk(request, `${M}/work-orders`, { position_id: position.id, title: `Check the seal ${tag}`, type: "preventive", task_id: task.id, due: day(10) });
+    await page.setViewportSize({ width, height: 900 });
+    const more = async () => { await page.getByRole("button", { name: /^More/ }).first().click(); };
+    const restart = async (title, moves, also = async () => {}) => {
+      const dialog = page.getByRole("dialog", { name: title });
+      await expect(dialog.getByRole("heading", { name: /^What moves/ })).toBeVisible();
+      await expect(dialog.getByText(moves).first()).toBeVisible();
+      await also(dialog);
+      expect(await sideways(page)).toBeLessThanOrEqual(0);
+      if (process.env.SMOKE_SHOTS_DIR) await page.screenshot({ path: `${process.env.SMOKE_SHOTS_DIR}/restart-${title.split(" ")[1]}-${width}.png` });
+      await dialog.getByLabel("Why", { exact: true }).fill("Swapped by a contractor");
+      await dialog.getByRole("button", { name: "Restart", exact: true }).click();
+      await expect(dialog).toHaveCount(0);
+    };
+
+    await open(page, `/asset-register/explorer?arrange=positions&root=${position.id}&sel=${position.id}&tab=maintenance&mtask=${task.id}`);
+    await page.getByRole("button", { name: "Restart…" }).click();
+    // Its open job is offered, and holds its date; ticked to be cancelled, the date moves.
+    await restart(`Restart ${task.name}`, task.name, async (dialog) => {
+      await expect(dialog.getByText(/^stays/)).toBeVisible();
+      await dialog.getByRole("checkbox", { name: new RegExp(`#${wo.number}`) }).check();
+      await expect(dialog.getByText(/^stays/)).toHaveCount(0);
+    });
+    await expect.poll(async () => (await (await request.get(`${M}/work-orders/${wo.id}`)).json()).status).toBe("cancelled");
+
+    await open(page, `/maintenance/packages/${pkg.id}`);
+    await more();
+    await page.getByRole("button", { name: "Restart…" }).click();
+    await restart(`Restart ${pkg.name}`, pkg.name);
+    await expect(page.getByText(/^Restarted .*Swapped by a contractor/).first()).toBeAttached();
+
+    await open(page, `/asset-register/positions/${position.id}`);
+    await more();
+    await page.getByRole("button", { name: "Restart everything here…" }).click();
+    await restart(`Restart everything on ${position.name}`, pkg.name);
+    await expectHealthy(page, problems, { label: `restarts at ${width} px, ${tag}` });
+    await postOk(request, `${M}/positions/${position.id}/retire`, { cascade: true, reason: "smoke test" });
+  });
+}

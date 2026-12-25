@@ -108,13 +108,13 @@ def test_next_due_moves_when_the_item_is_replaced(monkeypatch):
 
 def test_keep_reads_its_last_real_doing_back_without_changing_the_projection(monkeypatch):
     """No projection changes shape (that change left PROJECTION_VERSION at 5; 6 is a failure report's
-    corrective actions, 7 a package's visits owed and 8 the windows it had before, Dec 2026): a fitting notes each task's last real doing
+    corrective actions, 7 a package's visits owed and 8 the windows it had before, 9 a last done somebody gave, Dec 2026): a fitting notes each task's last real doing
     in a new event first (task.done_before_fit). A fitting logged before that event existed: the latest
     closed work order for the task stands in."""
     from backend.maintenance.service import PROJECTION_VERSION
     from backend.services import time_zones
 
-    assert PROJECTION_VERSION == 8
+    assert PROJECTION_VERSION == 9
     monkeypatch.setattr(time_zones, "_now", lambda: datetime(2026, 11, 24, 8, tzinfo=timezone.utc))
     m = _m("org-restart-keep-log")
     m.today = lambda: "2026-11-24"
@@ -167,6 +167,49 @@ def test_a_fitting_is_not_a_doing_and_the_job_that_fits_it_is(monkeypatch):
     assert shown() == ("2026-11-28", "2026-12-18")
     came = m.failure_report(report)["actions"][0]["plan"]["tasks"][0]
     assert (came["last_done"], came["done_since"]) == ("2026-11-28", True)
+    _rebuilds_the_same(m)
+
+
+def test_a_part_changed_the_day_it_was_fitted_counts_from_then_in_a_package_too(monkeypatch):
+    """A bearing changed on 8 Apr 2025 is a bearing fitted on 8 Apr 2025. Its task (every 26 months, so 8 Jun 2027 by
+    its own limit) is added later with that day as its last done, on its own and then on every 3rd yearly visit."""
+    from backend.services import time_zones
+
+    monkeypatch.setattr(time_zones, "_now", lambda: datetime(2027, 7, 1, 8, tzinfo=timezone.utc))
+    m = _m("org-fitted-that-day")
+    m.today = lambda: "2027-05-01"
+    motor = m.create_position("Motor")["id"]
+    m.fit(motor, new_item={"name": "Bearing 1"}, on="2025-04-08")
+
+    def limit(task):
+        m._memo.clear()
+        view = m._task_view(m._get(task, "Task"))
+        return view["last_done"], view["limits"][0]["next_due"], (view.get("own_limit") or {}).get("due")
+
+    def make(name, **kw):
+        return m.create_task(motor, name, 26, "months", **{"outcome": "fixed_interval", "last_done": "2025-04-08", **kw})["id"]
+
+    alone, given, other, never = (make("Change the bearing"), make("Change the bearing, drive end"),
+                                  make("Clean the bearing housing", outcome="on_condition"),
+                                  make("Change the bearing, fan end", last_done=None))
+    assert limit(alone)[:2] == ("2025-04-08", "2027-06-08")
+    m.create_package("Yearly outage", position_id=motor, every=1, unit="years", anchor="2026-04-08", tasks=[
+        {"task_id": x, "visit_rule": "nth", "every_nth": 3} for x in (given, other, never)])
+    assert limit(given) == ("2025-04-08", "2027-06-08", "2027-06-08")
+    assert limit(other) == ("2025-04-08", "2027-06-08", "2027-06-08")  # somebody said so: it isn't the fitting's doing
+    assert limit(never)[1:] == ("2027-06-08", "2027-06-08")  # never done: the age of the bearing there now
+    _rebuilds_the_same(m)
+
+    # The bearing fails and a new one goes in: the change counts from it, and cleaning the housing doesn't.
+    m.today = lambda: "2027-07-01"
+    m.remove(motor, on="2027-06-20", reason="failure")
+    m.fit(motor, new_item={"name": "Bearing 2"}, on="2027-06-20")
+    assert limit(given)[:2] == ("2027-06-20", "2029-08-20")
+    assert limit(never)[1] == "2029-08-20"
+    assert limit(other)[:2] == ("2025-04-08", "2027-06-08")
+    # Told to keep its schedule, it does.
+    m.set_task_on_replace(given, "keep")
+    assert limit(given)[:2] == ("2025-04-08", "2027-06-08")
     _rebuilds_the_same(m)
 
 

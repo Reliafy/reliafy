@@ -141,7 +141,7 @@ class RestartVisitOps:
         if step > 1 and len(tree) > 1:
             raise Invalid(f"{root['name']} has layers with dates of their own, so it restarts at step 1 only. To bring "
                           "a layer round sooner, change that layer's start date.")
-        out = []
+        out, read_by = [], None
         if root["unit"] == "hours":
             cad = self._cadence(root)
             if cad.counter is None:
@@ -150,7 +150,7 @@ class RestartVisitOps:
                 if not cad.readings:
                     raise Invalid(f"{cad.counter.get('name') or 'Its hours counter'} has no readings: give the reading "
                                   f"{root['name']} counts from.")
-                reading = cad.reading_on(day)
+                reading, read_by = cad.reading_on(day), cad.counter["id"]
             hours = {**(root.get("hours") or {}), "anchor_reading": float(reading), "first_mark": 1}
             out.append({"id": root["id"], "anchor": day, "first_visit": None, "hours": hours})
         else:
@@ -170,7 +170,7 @@ class RestartVisitOps:
                                       f"of {root['name']}'s visits. Change {pkg['name']}'s dates by hand instead.")
         last = max((w["number"] for w in self.s.inn(self.org, root["id"], "RAISED_FROM") if w["label"] == "WorkOrder"),
                    default=0)
-        return {"packages": out, "reading": reading, "after_number": last}
+        return {"packages": out, "reading": reading, "after_number": last, **({"read_by": read_by} if read_by else {})}
 
     @staticmethod
     def _plain_cadence(pkg: dict) -> Cadence:

@@ -226,12 +226,25 @@ def _reread_tasks(s: GraphStore, org: str, point_id: str, day: str) -> None:
     out or corrected): each task by use that goes by it and was last done since then
     takes its last-done reading again, from the readings as they are now. So does an
     item's task whose use is counted by the counters of the positions it was fitted to,
-    when this is one of them."""
+    when this is one of them, and a task or package restarted since then by a reading
+    taken from this counter (not one somebody typed)."""
     point = s.node(org, point_id)
     if point.get("source") == "automated" or point.get("kind") != "counter":
         return
     readings = None
+
+    def read(on: str) -> float | None:
+        nonlocal readings
+        if readings is None:
+            readings = _manual_readings(s, org, point_id)
+        return _reading_at(readings, on)
+
+    for pkg in s.nodes(org, "WorkPackage"):
+        _reread_restarts(s, org, pkg, day, lambda mark: read(mark["from"]) if mark["read_by"] == point_id else None)
     for task in s.nodes(org, "Task"):
+        if task.get("restarts") or task.get("restart"):
+            _reread_restarts(s, org, task, day, lambda mark, task=task: read(mark["from"]) if mark["read_by"] == point_id
+                             else _item_reading(s, org, task, mark, point_id))
         if not task.get("last_done") or task["last_done"] < day:
             continue
         own = _task_point(s, org, task)
@@ -247,11 +260,41 @@ def _reread_tasks(s: GraphStore, org: str, point_id: str, day: str) -> None:
         elif own["id"] != point_id:
             continue
         else:
-            if readings is None:
-                readings = _manual_readings(s, org, point_id)
-            value = _reading_at(readings, task["last_done"])
+            value = read(task["last_done"])
         if value != task.get("last_done_reading"):
             s.patch_node(org, task["id"], {"last_done_reading": value})
+
+
+def _item_reading(s: GraphStore, org: str, task: dict, mark: dict, point_id: str) -> float | None:
+    """The use an item had had when its task was restarted, when that's read by the counter ``point_id``."""
+    unit = _use_unit(task)
+    if not unit or (s.node(org, mark["read_by"]) or {}).get("label") != "Item":
+        return None
+    used = _item_usage(s, org, mark["read_by"], unit, lambda mp: None if mp.get("source") == "automated"
+                       else _manual_readings(s, org, mp["id"]))
+    return _reading_at(used["rows"], mark["from"]) if used and point_id in used["points"] else None
+
+
+def _reread_restarts(s: GraphStore, org: str, node: dict, day: str, reading) -> None:
+    """The restarts of a task or package from ``day`` on, with the readings they were read at as they are now
+    (``reading(mark)``; None: not this counter's). A package by hours counts from the corrected one too."""
+    def now(mark: dict | None) -> dict | None:
+        if not mark or not mark.get("read_by") or mark["from"] < day:
+            return mark
+        value = reading(mark)
+        return mark if value is None else {**mark, "reading": float(value)}
+
+    mark, history = now(node.get("restart")), [now(x) for x in node.get("restarts") or []]
+    changes: dict = {}
+    if mark != node.get("restart"):
+        changes["restart"] = mark
+        hours = node.get("hours") or {}
+        if mark and hours.get("anchor_reading") == node["restart"].get("reading"):
+            changes["hours"] = {**hours, "anchor_reading": mark["reading"]}
+    if history != (node.get("restarts") or []):
+        changes["restarts"] = history
+    if changes:
+        s.patch_node(org, node["id"], changes)
 
 
 def _on_event_only(task: dict) -> bool:

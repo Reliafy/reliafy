@@ -476,5 +476,7 @@ def summary(m: Maintenance) -> dict:
 #    joined it (joined), from the events it already had: which passed visits are owed
 # 8: a work package keeps the windows (tolerance) and seasons it had before, and until when (windows),
 #    from the events it already had: whether a visit was on time goes by the window it had then
+# 9: a task keeps the last done somebody gave it (last_done_given), from the events it already had, so
+#    one on the day its part was fitted isn't taken for the fitting's doing
 
-PROJECTION_VERSION = 8
+PROJECTION_VERSION = 9

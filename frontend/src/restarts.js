@@ -81,15 +81,22 @@ export const tickCancel = (value, job, on) => ({
 });
 export const chooseVisit = (value, id, choice) => ({ ...value, choices: { ...value.choices, [id]: choice } });
 
+// The jobs ticked to cancel that the latest preview still offers. The restart dialog has only these ticks; closing a
+// job has the ones below too.
+export function stillToCancel(cancel, shown) {
+  if (shown?.error) return cancel;
+  const jobs = new Set((shown?.open_jobs || []).map(jobKey));
+  return cancel.filter((x) => jobs.has(jobKey(x)));
+}
+
 // The form's ticks with those the latest preview no longer offers taken out (another day picked, an
 // action removed). The same object when nothing changed.
 export function stillOffered(value, shown) {
   const did = new Set((shown?.also_did || []).map((r) => r.id));
-  const jobs = new Set((shown?.open_jobs || []).map(jobKey));
   const later = new Set((shown?.later || []).map((x) => x.task_id));
   const alsoDid = value.also_did.filter((id) => did.has(id));
   const fromDone = value.from_done.filter((id) => did.has(id) && later.has(id));
-  const cancel = shown?.error ? value.cancel : value.cancel.filter((x) => jobs.has(jobKey(x)));
+  const cancel = stillToCancel(value.cancel, shown);
   if (alsoDid.length === value.also_did.length && cancel.length === value.cancel.length && fromDone.length === value.from_done.length) return value;
   return { ...value, also_did: alsoDid, cancel, from_done: fromDone };
 }
@@ -104,11 +111,11 @@ export function closeRestarts(value) {
   return Object.keys(out).length ? out : undefined;
 }
 
-// A preview is asked with the ticks but never the jobs to cancel: those depend on what it answers.
+// A preview is asked with every tick, the jobs to cancel too: an open job holds its task's date, so without them the
+// answer says "stays" for a date that moves. One it no longer offers is passed over (then stillOffered unticks it).
 export function previewBody(body, value) {
-  const { also_did, choices } = closeRestarts(value) || {};
-  const restarts = { ...(also_did ? { also_did } : {}), ...(choices ? { choices } : {}) };
-  return { actions: body.actions, on: body.on, not_done: body.not_done || [], ...(Object.keys(restarts).length ? { restarts } : {}),
+  const restarts = closeRestarts(value);
+  return { actions: body.actions, on: body.on, not_done: body.not_done || [], ...(restarts ? { restarts } : {}),
     ...(value?.from_done?.length ? { count_from_done: value.from_done } : {}) };
 }
 
@@ -180,7 +187,7 @@ export function restartBody(kind, id, f, { preview = false } = {}) {
     ...(f.by === "reading" ? { reading: typedNumber(f.reading) } : { on: f.on }),
     ...(kind === "package" && f.step !== "1" ? { step: Number(f.step) } : {}),
     ...(Object.keys(f.choices).length ? { choices: f.choices } : {}),
-    ...(preview ? { dry_run: true } : f.cancel.length ? { cancel: f.cancel } : {}),
+    ...(f.cancel.length ? { cancel: f.cancel } : {}), ...(preview ? { dry_run: true } : {}),
   };
 }
 
