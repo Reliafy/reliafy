@@ -18,7 +18,12 @@ position"):
 The rate is the average over the year ahead, so a plan that varies (16 h on
 weekdays, none at weekends) converts at its mean (about 11.4 h a day); the dates
 of a task by use still come from the plan itself (``Maintenance._usage_map``).
-RePyability computes; this module only asks it and says which way it went.
+Where a span has a start, a clock from an operating plan also carries the plan
+itself (``timeline``: RePyability's ``DutyPlan``, from the day it was read), and
+:func:`hours_between` and :func:`reached` read the plan's real timeline instead
+of its average (Missions and Optimise, Dec 2026): a two-week campaign of 20-hour
+days is 280 h, not two weeks at the year's average. RePyability computes; this
+module only asks it and says which way it went.
 
 Units of use that are not time (km, miles, cycles, starts, landings) meet the
 calendar through the duty only when it gives a rate in that unit: the plan's
@@ -107,6 +112,10 @@ class Clock:
     inherited_from: Optional[str] = None
     #: Use that isn't time, a day on average over the year ahead: ((meter, amount), ...).
     meters: tuple = ()
+    #: The operating plan itself (RePyability's DutyPlan.to_dict, as JSON) and the day it was read
+    #: (ISO): spans with a start are read on its real timeline (:func:`hours_between`, :func:`reached`).
+    timeline: Optional[str] = None
+    start: Optional[str] = None
 
     def per_day(self, unit) -> Optional[tuple]:
         """(amount a day in ``unit``, the meter it came from) for running hours or a unit of use
@@ -151,9 +160,14 @@ class Clock:
         return f" at {whose} ({words})"
 
     def to_dict(self) -> dict:
-        return {"hours_per_day": round(self.hours_per_day, 4), "basis": self.basis, "steady": self.steady,
-                "plan": self.plan, "inherited_from": self.inherited_from, "text": self.where().lstrip(" ,:"),
-                "where": self.where(), "meters": {name: round(amount, 6) for name, amount in self.meters}}
+        import json
+
+        out = {"hours_per_day": round(self.hours_per_day, 4), "basis": self.basis, "steady": self.steady,
+               "plan": self.plan, "inherited_from": self.inherited_from, "text": self.where().lstrip(" ,:"),
+               "where": self.where(), "meters": {name: round(amount, 6) for name, amount in self.meters}}
+        if self.timeline:
+            out["timeline"] = {"plan": json.loads(self.timeline), "start": self.start}
+        return out
 
 
     @classmethod
@@ -172,8 +186,14 @@ class Clock:
                 meters.append((str(name), float(amount)))
             except (TypeError, ValueError):
                 continue
+        timeline, start = None, None
+        tl = data.get("timeline")
+        if isinstance(tl, dict) and isinstance(tl.get("plan"), dict) and tl.get("start"):
+            import json
+
+            timeline, start = json.dumps(tl["plan"], sort_keys=True), str(tl["start"])[:10]
         return cls(hours, basis, bool(data.get("steady", True)), str(data.get("plan") or ""),
-                   data.get("inherited_from") or None, tuple(meters))
+                   data.get("inherited_from") or None, tuple(meters), timeline, start)
 
 
 CONTINUOUS = Clock(24.0, "continuous")
@@ -193,7 +213,14 @@ def from_duty(plan, start: date, plan_text: str = "", inherited_from: Optional[s
                    for name in plan.meters() if name != "hours")
     if hours_per_day <= 1e-9:
         return Clock(0.0, "idle", True, plan_text, inherited_from, meters)
-    return Clock(hours_per_day, "duty", steady, plan_text, inherited_from, meters)
+    import json
+
+    try:
+        timeline = json.dumps(plan.to_dict(), sort_keys=True, default=str)
+    except (TypeError, ValueError, AttributeError):  # a plan the library can't save: its average only
+        timeline = None
+    return Clock(hours_per_day, "duty", steady, plan_text, inherited_from, meters, timeline,
+                 start.isoformat() if timeline else None)
 
 
 def for_position(m, position_id: Optional[str], root: Optional[str] = None) -> Clock:
@@ -209,11 +236,54 @@ def for_position(m, position_id: Optional[str], root: Optional[str] = None) -> C
     # until the graph changes or the day does (read_cache.py). A Clock is frozen.
     from backend.maintenance.read_cache import cached
 
+    if getattr(m, "_plan_whatif", None):
+        # An unsaved what-if plan (Maintenance.plan_whatif): never from, or into, the cache of saved plans.
+        clock = _clock_of(m, position_id, root)
+        memo[key] = clock
+        return clock
     clock = cached(getattr(m, "s", None),
                    ("running_clock", getattr(m, "org", None), position_id, root, m.today(), getattr(m, "time_zone", None)),
                    lambda: _clock_of(m, position_id, root), frozen=True)
     memo[key] = clock
     return clock
+
+
+def for_built(m, position_id: Optional[str]) -> Optional[tuple]:
+    """(clock, how many) of the items built from a design's position, when the design has no duty of its
+    own and every one of them runs to the same one; else None. A design is the drawing, not a machine:
+    its hours meet the calendar at the duty its items run to."""
+    if not position_id or m is None or for_position(m, position_id).basis != "continuous":
+        return None
+    memo = m._memo.setdefault("built_clock", {})
+    if position_id not in memo:
+        clocks = [for_position(m, p["id"]) for p in m.s.inn(m.org, position_id, "IMPLEMENTS")
+                  if p.get("label") == "Position" and not p.get("retired")]
+        same = {(c.basis, round(c.hours_per_day, 6), c.plan) for c in clocks}
+        memo[position_id] = (clocks[0], len(clocks)) if len(same) == 1 and clocks[0].basis == "duty" else None
+    return memo[position_id]
+
+
+def built_conversion(from_unit, to_unit, built: Optional[tuple]) -> Optional[dict]:
+    """:func:`conversion` at the duty of the items built from a design (:func:`for_built`); None with no
+    such duty, or where none comes into it (days to months)."""
+    conv = conversion(from_unit, to_unit, built[0]) if built is not None else None
+    return conv if conv and conv.get("clock") is not None else None
+
+
+def built_note(from_unit, to_unit, built: Optional[tuple], amount: Optional[float]) -> str:
+    """What ``amount`` comes to on a design whose items run to one duty: that first, then the figure with
+    no duty, named as the assumption it is: "5,650 h ≈ 16.9 months at the duty of the 3 items built from
+    it (about 4,000 hours a year); 7.73 months if it ran all the time". "" when there's none to say."""
+    conv = built_conversion(from_unit, to_unit, built)
+    always = conversion(from_unit, to_unit, CONTINUOUS)
+    if conv is None or always is None or amount is None:
+        return ""
+    clock, n = built
+    plan = clock.plan or clock.rate_words()
+    words = plan[:1].lower() + plan[1:] if plan.startswith("About ") else plan
+    whose = "the item built from it" if n == 1 else f"the {n} items built from it"
+    return (f"{_amount(amount, conv['from'])} ≈ {_amount(amount * conv['factor'], conv['to'])} at the duty of {whose} "
+            f"({words}); {_amount(amount * always['factor'], always['to'])} if it ran all the time")
 
 
 def _clock_of(m, position_id: str, root: Optional[str]) -> Clock:
@@ -230,6 +300,86 @@ def _clock_of(m, position_id: str, root: Optional[str]) -> Clock:
         except (ValueError, TypeError):
             clock = CONTINUOUS
     return clock
+
+
+# ---- the plan's real timeline (spans with a start) ---------------------------------------------
+
+#: How far ahead a crossing is looked for on the plan's timeline.
+TIMELINE_YEARS = 10
+
+
+def _naive(moment):
+    return moment.replace(tzinfo=None) if getattr(moment, "tzinfo", None) is not None else moment
+
+
+def _duty(clock: Optional[Clock]):
+    """The clock's operating plan as RePyability's DutyPlan, or None (no plan, or none saved with it)."""
+    if clock is None or not clock.timeline or clock.basis != "duty":
+        return None
+    import json
+
+    from repyability.schedule import DutyPlan
+
+    try:
+        return DutyPlan.from_dict(json.loads(clock.timeline))
+    except (TypeError, ValueError, KeyError):
+        return None
+
+
+def _moment(day):
+    from datetime import datetime
+
+    if isinstance(day, datetime):
+        return _naive(day)
+    return datetime.combine(date.fromisoformat(str(day)[:10]), datetime.min.time())
+
+
+def has_timeline(clock: Optional[Clock]) -> bool:
+    """Whether spans at ``clock`` are read on its plan's real timeline: it carries its operating plan
+    and the plan varies from day to day (shifts with weekends off, a campaign, set runs). A plan that
+    gives the same hours every day converts at its rate, which is the same thing."""
+    return clock is not None and not clock.steady and _duty(clock) is not None
+
+
+def hours_between(clock: Optional[Clock], first, last) -> Optional[float]:
+    """The operating hours the plan gives from ``first`` to ``last`` (days at 00:00, or moments, in
+    the site's time): RePyability's ``DutyPlan.forecast`` on the plan as it really is (set runs,
+    shifts, a campaign), not its average. None without a plan."""
+    plan = _duty(clock)
+    if plan is None:
+        return None
+    a, b = _moment(first), _moment(last)
+    if b <= a:
+        return 0.0
+    usage = plan.forecast(a, b)
+    return float(usage.at(b)["hours"]) - float(usage.at(a)["hours"])
+
+
+def reached(clock: Optional[Clock], hours: float, first=None):
+    """The moment (site time, naive) the plan has run ``hours`` operating hours from ``first``
+    (default the day the clock was read): RePyability's ``UsageForecast.when``. None without a plan,
+    or when it doesn't run that much within 10 years."""
+    from dateutil.relativedelta import relativedelta
+
+    plan = _duty(clock)
+    if plan is None:
+        return None
+    a = _moment(first or clock.start)
+    usage = plan.forecast(a, a + relativedelta(years=TIMELINE_YEARS))
+    try:
+        crossing = usage.when(hours=float(usage.at(a)["hours"]) + float(hours))
+    except (ValueError, KeyError):
+        return None
+    moment = getattr(crossing, "moment", None)
+    return _naive(moment) if moment is not None else None
+
+
+def timeline_words(clock: Clock) -> str:
+    """" on this position's operating plan as it runs (Mon-Fri 06:00-22:00; …)" for a span read on
+    the plan's timeline."""
+    whose = f"the operating plan it takes from {clock.inherited_from}" if clock.inherited_from \
+        else "this position's operating plan"
+    return f" on {whose} as it runs ({clock.plan})" if clock.plan else f" on {whose} as it runs"
 
 
 def days_in(unit, clock: Optional[Clock] = None) -> Optional[float]:
@@ -351,5 +501,54 @@ def with_calendar(result: dict, key: str, unit, clock) -> dict:
     conv = conversion(unit, "days", clock)
     if conv is None:
         return result
+    if is_running_hours(unit) and has_timeline(clock):
+        # The plan as it runs from the day it was read, not its yearly average (Dec 2026).
+        days, words = timeline_days(clock, value)
+        if days is not None:
+            return {**result, "calendar": {"value": days, "unit": "days", "note": words, "clock": clock.to_dict(),
+                                           "timeline": True}}
     return {**result, "calendar": {"value": value * conv["factor"], "unit": "days", "note": note(conv, value),
                                    "clock": clock.to_dict()}}
+
+
+def timeline_days(clock: Clock, hours: float, first=None) -> tuple:
+    """(days, words) for ``hours`` operating hours from ``first`` (default the day the clock was read)
+    on the plan's real timeline: "1,000 h ≈ 87.6 days on this position's operating plan as it runs
+    (…), from 1 Dec 2026 to 26 Feb 2027 14:00 (the yearly average, 11.8 h a day, would give 85
+    days)". (None, why) when the plan doesn't run that much within 10 years."""
+    a = _moment(first or clock.start)
+    end = reached(clock, hours, a)
+    if end is None:
+        return None, (f"{_amount(hours, 'hours')} isn't reached within {TIMELINE_YEARS} years"
+                      f"{timeline_words(clock)}.")
+    days = (end - a).total_seconds() / 86_400
+    at = f"{end.day} {end:%b %Y}" + (f" {end:%H:%M}" if (end.hour, end.minute) != (0, 0) else "")
+    avg = hours / clock.hours_per_day if clock.hours_per_day > 0 else None
+    words = (f"{_amount(hours, 'hours')} ≈ {_fmt(days)} days{timeline_words(clock)}, from {a.day} {a:%b %Y} to {at}"
+             + (f" (its yearly average, {_fmt(clock.hours_per_day)} h a day, would give {_fmt(avg)} days)"
+                if avg is not None and abs(avg - days) > 0.05 * max(days, 1e-9) else ""))
+    return days, words
+
+
+def position_clock(ctx, position_id, unit) -> dict:
+    """The app's strategy routes and their MCP twins share this. Run from a position (the Explorer's Strategy pane, or MCP analyse with position_id) with a
+    model in running hours or in use (km, cycles): the position's clock, ``{"clock"}``, and
+    ``"hours_per_day"`` (the model's units a day there: its duty's hours, else 24; its km a day)
+    when the duty gives a rate in that unit (running_clock). Without one, the clock alone: the
+    calculators then say plainly why the model can't meet the calendar. Empty otherwise (no
+    position, a calendar or blank unit, or a position the reader can't read)."""
+    from backend.maintenance.rbd_tree_plan import maintenance_for
+
+    if not position_id or not (is_running_hours(unit) or is_use(unit)):
+        return {}
+    m = maintenance_for(ctx)
+    if m is None:
+        return {}
+    try:
+        m._any(str(position_id))
+    except Exception:  # noqa: BLE001 - not a position the reader has: stand-alone
+        return {}
+    clock = for_position(m, str(position_id))
+    rate = clock.per_day(unit)
+    return {"clock": clock.to_dict(), **({"hours_per_day": rate[0]} if rate else {})}
+

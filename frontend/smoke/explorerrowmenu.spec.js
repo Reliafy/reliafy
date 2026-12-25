@@ -41,7 +41,7 @@ async function plant(request, tag, { small = false } = {}) {
   const valve = await post(`${M}/positions`, { name: `Menu valve ${tag}`, parent_id: circ.id });
   const heat = await post(`${M}/positions`, { name: `Menu heating ${tag}`, parent_id: pool.id });
   const skim = await post(`${M}/positions`, { name: `Menu skimmer ${tag}`, parent_id: circ.id });
-  await post(`${M}/positions/${pump.id}/fit`, { new_item: { name: `Menu unit ${tag}`, serial: `MU-${tag}` } });
+  await post(`${M}/positions/${pump.id}/fit`, { new_item: { name: `Menu unit ${tag}`, serial: `MU-${tag}` }, on: "2025-06-02" });
   await post(`${M}/work-orders`, { position_id: valve.id, title: `Menu valve check ${tag}` });
   return { site, shed, store, pool, circ, pump, valve, heat, skim };
 }
@@ -65,7 +65,7 @@ test("Summary row menu: new inside, rename, move to…, delete, pin; the server'
 
   // The menu (the standard): Open, Rename…, Move to…, Focus ›, Pin this branch, Copy link; the tree's adds (the rest under More ›); Delete… last (never greyed for what's inside).
   let menu = await menuOf(page, `Menu circulation ${tag}`);
-  await expect(menu.getByRole("menuitem")).toHaveText(["Open", "Rename…", "Move to…", "Focus", "Pin this branch", "Copy link", "New position inside", "Add failure report…", "More", "Delete…"]);
+  await expect(menu.getByRole("menuitem")).toHaveText(["Open", "Rename…", "Move to…", "Focus", "Pin this branch", "Copy link", "New position inside", "Add a backup…", "More", "Delete…"]);
   await expect(menu.getByRole("menuitem", { name: "Open" })).toBeFocused();
   await expect(menu.getByRole("menuitem", { name: "Delete…" })).not.toHaveAttribute("aria-disabled", "true");
   await shot(page, "rowmenu-1-summary-row-menu-1280");
@@ -78,7 +78,8 @@ test("Summary row menu: new inside, rename, move to…, delete, pin; the server'
   await expect(menu.getByRole("menuitem", { name: "Delete…" })).not.toHaveAttribute("aria-disabled", "true");
   await page.keyboard.press("Escape");
 
-  // New position inside: the + button's dialog, Inside set to the row; the new row is picked inside it.
+  // New position inside: the + button's dialog, Inside set to the row; the new row is marked inside it
+  // and the parent stays picked, so the next one goes in beside it (Dec 2026).
   menu = await menuOf(page, `Menu heating ${tag}`);
   await menu.getByRole("menuitem", { name: "New position inside" }).click();
   let dialog = page.getByRole("dialog", { name: "New position" });
@@ -87,7 +88,8 @@ test("Summary row menu: new inside, rename, move to…, delete, pin; the server'
   await dialog.getByRole("textbox").first().fill(`Menu heater ${tag}`);
   await dialog.getByRole("button", { name: "Create position" }).click();
   await expect(dialog).toHaveCount(0);
-  await expect(row(page, `Menu heater ${tag}`)).toHaveAttribute("aria-selected", "true");
+  await expect(row(page, `Menu heating ${tag}`)).toHaveAttribute("aria-selected", "true");
+  await expect(row(page, `Menu heater ${tag}`)).toHaveClass(/\bis-new\b/);
   await expect(row(page, `Menu heater ${tag}`)).toHaveAttribute("aria-level", "3");
   const heaterId = (await row(page, `Menu heater ${tag}`).getAttribute("id")).replace(/^tp-/, "");
   expect(heaterId).toMatch(/^[0-9a-f]{32}$/);
@@ -156,13 +158,13 @@ test("Summary row menu: new inside, rename, move to…, delete, pin; the server'
   // Delete…: a confirm naming it; gone, the row it was inside picked.
   menu = await menuOf(page, `Menu heater ${tag}`);
   await menu.getByRole("menuitem", { name: "Delete…" }).click();
-  dialog = page.getByRole("dialog", { name: `Delete “Menu heater ${tag}”?` });
+  dialog = page.getByRole("alertdialog", { name: `Delete “Menu heater ${tag}”?` });
   await expect(dialog).toContainText("Its history stays");
   await dialog.getByRole("button", { name: "Delete the position" }).click();
   await expect(dialog).toHaveCount(0);
   await expect(row(page, `Menu heater ${tag}`)).toHaveCount(0);
   await expect(row(page, `Menu heating ${tag}`)).toHaveAttribute("aria-selected", "true");
-  await page.locator(".rcm-toast").getByRole("button", { name: "Dismiss" }).click();
+  await page.locator(".toast-screen").getByRole("button", { name: "Dismiss" }).click();
 
   // Pin this branch still works from the same menu.
   menu = await menuOf(page, `Menu heating ${tag}`);
@@ -173,7 +175,7 @@ test("Summary row menu: new inside, rename, move to…, delete, pin; the server'
   await page.getByRole("tab", { name: "RCM" }).click();
   const trow = page.getByRole("row", { name: new RegExp(`^Menu heating ${tag}`) });
   await trow.locator(".tt-tree").click({ button: "right" });
-  await expect(rowMenu(page, `Menu heating ${tag}`).getByRole("menuitem")).toHaveText(["Open", "Rename…", "Move to…", "Focus", "Show whole tree", "Copy link", "Add function", "Import worksheet…", "Export CSV", "Delete…"]);
+  await expect(rowMenu(page, `Menu heating ${tag}`).getByRole("menuitem")).toHaveText(["Open", "Rename…", "Move to…", "Focus", "Show whole tree", "Copy link", "Add function", /^Import worksheet…/, "Export CSV", "Delete…"]);
   await page.keyboard.press("Escape");
   // The refusals above were made up here (a 422 each): the browser logs them.
   // The menu on the heater picks it, so its Summary asks for its counts below (Here and below); the
@@ -190,7 +192,9 @@ test("Locations: a location's menu has new inside, rename, move and delete; at 4
   await page.setViewportSize({ width: 1280, height: 720 });
   await open(page, `/asset-register/explorer?arrange=locations&sel=${p.shed.id}`);
   let menu = await menuOf(page, `Menu shed ${tag}`);
-  await expect(menu.getByRole("menuitem")).toHaveText(["Open", "Rename…", "Move to…", "Focus", "Pin this branch", "Copy link", "New position here", "New location inside", "Make this its own asset…", "Delete…"]);
+  await expect(menu.getByRole("menuitem")).toHaveText(["Open", "Rename…", "Move to…", "Focus", "Pin this branch", "Copy link", "New position here", "New location inside", "More", "Delete…"]);
+  await expect(await subItem(page, menu, "More", "Make this its own asset…")).toBeVisible();
+  await expect(await subItem(page, menu, "More", "Print labels…")).toBeVisible();
   await menu.getByRole("menuitem", { name: "Move to…" }).click();
   const dialog = page.getByRole("dialog", { name: `Move “Menu shed ${tag}”` });
   await choose(dialog.getByRole("combobox"), p.store.id);

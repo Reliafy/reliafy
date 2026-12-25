@@ -153,10 +153,11 @@ def test_the_running_clock_is_kept_per_day_and_read_afresh_when_the_plan_changes
 
 def _overview_counting(monkeypatch):
     from backend.routers import maintenance as router
+    from backend.routers.maintenance import overview_tree
 
     calls = []
-    real = router._overview
-    monkeypatch.setattr(router, "_overview", lambda *a: calls.append(1) or real(*a))
+    real = overview_tree._overview
+    monkeypatch.setattr(overview_tree, "_overview", lambda *a: calls.append(1) or real(*a))
     return router, calls
 
 
@@ -221,6 +222,22 @@ def test_a_read_of_a_points_history_is_kept_until_a_reading_is_added(m):
     store.series.append(ORG, "p1", [(datetime(2026, 10, 1, tzinfo=timezone.utc), 0.5)])
     second = cached(store, ("history",), history, series=True)
     assert len(calls) == 2 and second == store.series.daily(ORG, "p1") != first
+
+
+def test_an_answer_made_from_a_kept_read_goes_by_what_that_read(m):
+    """One kept read made from another that's kept already: a new automated reading, which is no event, reads both afresh."""
+    from datetime import datetime, timezone
+
+    store = m.s
+    store.series.append(ORG, "p1", [(datetime(2026, 11, 1, tzinfo=timezone.utc), 1.0)])
+
+    def inner():
+        return cached(store, ("inner",), lambda: store.series.daily(ORG, "p1"), series=True)
+
+    inner()
+    before = cached(store, ("outer",), inner, series=True)
+    store.series.append(ORG, "p1", [(datetime(2026, 11, 2, tzinfo=timezone.utc), 2.0)])
+    assert cached(store, ("outer",), inner, series=True) == store.series.daily(ORG, "p1") != before
 
 
 def test_the_rollup_never_changes_the_rcm_it_reads(m):

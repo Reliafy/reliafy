@@ -99,6 +99,13 @@ def block(j: np.ndarray, a: float, b: float = 0.0) -> dict:
     return {"expected": float(np.dot(vals, w)), "interval": [float(lo), float(hi)]}
 
 
+def chance_above(j: np.ndarray, a: float, b: float, threshold: float) -> float:
+    """The chance ``a × failures + b × planned`` is more than ``threshold`` (exact, from the joint distribution)."""
+    f, p = np.indices(j.shape)
+    vals = (a * f + b * p).ravel()
+    return float(min(1.0, max(0.0, j.ravel()[vals > threshold + 1e-9 * max(1.0, abs(threshold))].sum())))
+
+
 def chance_any(j: np.ndarray) -> float:
     """The chance of at least one failure."""
     return float(1.0 - j[0, :].sum())

@@ -51,6 +51,16 @@ for (const [width, height] of [[1440, 900], [400, 860]]) {
     await expect(box).toBeFocused();
     await page.keyboard.press("Escape");
     await expect(trigger).toBeFocused();
+    // The whole box is the hit area: its key hint and its right edge open it too (desktop; a phone shows the icon).
+    if (w > 720) {
+      const hint = trigger.locator(".gsearch-kbd");
+      const hb = await hint.boundingBox();
+      for (const x of [hb.x + hb.width / 2, hb.x + hb.width + 3]) {
+        await page.mouse.click(x, hb.y + hb.height / 2);
+        await expect(box).toBeFocused();
+        await page.keyboard.press("Escape");
+      }
+    }
 
     // A part by its number: in the Parts group, opening its page.
     await search(`gs-${run}`);
@@ -93,6 +103,8 @@ for (const [width, height] of [[1440, 900], [400, 860]]) {
 
     // ↓ and Tab move through the results; a guide opens in the help drawer.
     await search("rcm study");
+    // The saved records come after the guides and take the first row: pick once they're in.
+    await expect(dialog.getByRole("group").filter({ hasText: "Saved analyses" })).toBeVisible();
     await expect(dialog.getByRole("group").filter({ hasText: "Guides" })).toBeVisible();
     const guide = dialog.getByRole("group").filter({ hasText: "Guides" }).getByRole("option").first();
     for (let i = 0; i < 8 && (await guide.getAttribute("aria-selected")) !== "true"; i++) await page.keyboard.press("Tab");
@@ -101,6 +113,12 @@ for (const [width, height] of [[1440, 900], [400, 860]]) {
     await page.keyboard.press("Enter");
     await expect(dialog).toHaveCount(0);
     await expect(page.getByRole("dialog", { name: "Help" })).toBeVisible();
+
+    // A way to copy an RCM is a section of its guide: the drawer opens at it.
+    await page.keyboard.press("Escape");
+    await search("copy rcm");
+    await dialog.getByRole("option", { name: /Copy an RCM to a like position/ }).click();
+    await expect(page.getByRole("dialog", { name: "Help" }).getByRole("heading", { name: "Copy an RCM: the same analysis on like positions" })).toBeInViewport();
 
     // A near spelling still finds the part.
     await page.keyboard.press("Escape");
@@ -118,3 +136,13 @@ for (const [width, height] of [[1440, 900], [400, 860]]) {
     await expect(page.getByText(/No guide matches/)).toBeVisible();
   });
 }
+
+test("One machine's failure log: MTBF finds the repairable fit, which says what it gives", async ({ page }) => {
+  await open(page, "/home");
+  await page.keyboard.press("ControlOrMeta+k");
+  const dialog = page.getByRole("dialog", { name: "Search" });
+  await dialog.getByRole("combobox", { name: "Search everything" }).fill("MTBF");
+  await expect(dialog.getByRole("option", { name: /^Repairable/ }).first()).toBeVisible();
+  await open(page, "/models/recurrent/new");
+  await expect(page.getByRole("radio", { name: /Fit to event data/ })).toContainText(/MTBF.*coming faster or slower/s);
+});

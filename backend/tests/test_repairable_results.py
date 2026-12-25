@@ -3,7 +3,7 @@ sets made here from a known truth (a fleet with three bad actors, compressors
 under Kijima I repair, a field trial at two sites with staggered ends).
 
 - Duane intervals equal Crow-AMSAA's (the same process and likelihood);
-- the imperfect-repair verdict follows the restoration interval;
+- the imperfect-repair test is labelled numbers, no verdict;
 - fleet forecasts give a bad actor its own rate, carry the fit's uncertainty
   in their range, and take imperfect-repair models (simulation);
 - the Calculator's bounds, beyond the data too, and per covariate level;
@@ -110,30 +110,23 @@ def test_duane_workaround_is_gated_on_the_library_version(monkeypatch):
     assert rec.duane_needs_twin() is True
 
 
-# ---- Imperfect repair: the verdict follows the interval -----------------------------------
+# ---- Imperfect repair: labelled numbers, no verdict ----------------------------------------
 
 @pytest.mark.parametrize("model_id", ["grp_i", "grp_ii", "ara", "ari"])
-def test_verdict_never_names_an_end_the_interval_rules_out(model_id):
+def test_repair_test_is_numbers_only(model_id):
     r, _ = _fit(CMP, CMP_MAP, model_id)
     rest, rt = r["restoration"], r["repair_test"]
-    lo, hi = rest["effectiveness_ci"]
     assert rest["ci_method"] == "lr"
-    if rt["verdict"] == "minimal":
-        assert lo <= 0
-    if rt["verdict"] in ("perfect", "maximal"):
-        assert hi >= 1
-    if rt["verdict"] == "partial":
-        assert lo > 0 and hi < 1
-    assert f"{round(max(rest['effectiveness'], 0) * 100)}%" in rt["sentence"]
+    assert "verdict" not in rt and "sentence" not in rt and "conclusion" not in rt
+    assert rt["effectiveness"] == rest["effectiveness"] and rt["effectiveness_ci"] == rest["effectiveness_ci"]
+    assert rt["level"] == 0.1 and rt["perfect"]["p_value"] >= 0
 
 
 def test_kijima_i_says_what_it_restores_not_as_bad_as_old():
     r, _ = _fit(CMP, CMP_MAP, "grp_i")
-    rest, rt = r["restoration"], r["repair_test"]
+    rest = r["restoration"]
     # Truth: each repair restores 40% of the age gained; the estimate is about half.
     assert 0.3 < rest["effectiveness"] < 0.7
-    assert rt["verdict"] != "minimal"
-    assert "Crow-AMSAA" not in rt["sentence"]
     assert "restores about" in rest["sentence"] and "q = " in rest["sentence"]
 
 
@@ -237,6 +230,26 @@ def test_calculator_bounds_match_surpyval():
     assert w["ci"][0] < w["expected"] < w["ci"][1]
 
 
+def test_calculator_takes_the_headlines_crow_bounds_at_the_end_of_the_record():
+    """A time-terminated test gets Crow's exact MTBF bound in the headline; the
+    Calculator at the same t gives the same figures (never 824 beside 828), and
+    names the method. Elsewhere it stays Wald and says so."""
+    from backend import recurrent_forecast as rf
+
+    df = FLEET.copy()
+    df["observed_to"] = 11500
+    df = df[df["hours"] <= 11500]
+    r, live = _fit(df, FLEET_MAP)
+    assert r["demonstrated_mtbf"]["method"] == "crow"
+    out = rf.calculate(live, r, 11500.0)
+    assert out["mtbf"]["lower"] == pytest.approx(r["demonstrated_mtbf"]["lower"], rel=1e-12)
+    assert out["mtbf"]["ci"] == pytest.approx(r["mtbf_ci"], rel=1e-12)
+    assert out["rocof"]["ci"] == pytest.approx(r["rocof_ci"], rel=1e-12)
+    assert out["bounds_method"] == "crow" and "Crow's exact method" in out["bounds_note"]
+    other = rf.calculate(live, r, 9000.0)
+    assert other["bounds_method"] == "wald" and other["bounds_note"].startswith("Wald")
+
+
 def test_calculator_imperfect_repair_beyond_the_data():
     from backend import recurrent_forecast as rf
 
@@ -262,6 +275,28 @@ def test_calculator_per_site_and_headline_by_level():
     assert labels["site Coastal"] > labels["site Inland"]
     with pytest.raises(Exception, match="isn't a level"):
         rf.calculate(live, r, 6000.0, profile={"site": "Mars"})
+
+
+def test_calculator_covariate_curve_ratio_holds_past_the_last_failure():
+    """ANA-RCE-10: the Calculator draws a covariate model's curve at the chosen values as the
+    fleet-average curve times a constant. Past the saved curve's last point it fell back to the
+    fleet average. The server now gives the ratio: N at the chosen values over N at the fleet's
+    average covariates, exp((z - z_avg) * gamma) by hand for proportional intensity, the same at
+    any t, past the data too."""
+    from backend import recurrent_forecast as rf
+
+    r, live = _fit(TRIAL, {**TRIAL_MAP, "z": ["site"]}, "pi_nhpp")
+    last = r["mcf"]["fitted"]["x"][-1]
+    names = list(live.feature_names)
+    gamma = np.asarray(live.coeffs, dtype=float).ravel()
+    z_avg = np.array([r["average_profile"][n] for n in names])
+    for level in ("Inland", "Coastal"):
+        z = np.array([1.0 if n == f"site: {level}" else 0.0 if n.startswith("site: ") else z_avg[k]
+                      for k, n in enumerate(names)])
+        by_hand = float(np.exp((z - z_avg) @ gamma))
+        for t in (0.5 * last, last * 1.5):
+            out = rf.calculate(live, r, t, profile={"site": level})
+            assert out["curve_ratio"] == pytest.approx(by_hand, rel=1e-9)
 
 
 def test_from_now_and_overhaul_range():
@@ -346,3 +381,22 @@ def test_calculate_and_from_now_routes(client):  # noqa: F811 - the fixture
     assert bad.status_code == 422
     now = client.post(f"/api/recurrent/models/{mid}/from-now", json={"horizon": 6000})
     assert now.status_code == 200 and now.json()["n_systems"] == 12
+
+
+def test_next_failure_median_and_10pct_time_are_solved_not_read_off_the_grid():
+    """ANA-RCE-20: the Next failure table read each system's median and 10% time off the chart's
+    0..h grid by straight lines, 2-3% high (7.44 h for an exact 7.275 h). For GRP-I with a Weibull
+    lifetime the next failure from virtual age v has survival S(v + x) / S(v), so by hand the time
+    to a chance p is x = alpha * ((v / alpha) ** beta - ln(1 - p)) ** (1 / beta) - v."""
+    import math
+
+    r, _ = _fit(CMP, CMP_MAP, "grp_i")
+    p = {q["name"]: q["value"] for q in r["params"]}
+    alpha, beta = p["alpha"], p["beta"]
+    units = r["next_failure"]["units"]
+    assert units
+    for u in units:
+        v = u["virtual_age"]
+        for key, chance in (("median", 0.5), ("b10", 0.1)):
+            exact = alpha * ((v / alpha) ** beta - math.log(1 - chance)) ** (1 / beta) - v
+            assert u[key] == pytest.approx(exact, rel=1e-7), (u["system"], key)  # the grid read: ~1e-4 off here

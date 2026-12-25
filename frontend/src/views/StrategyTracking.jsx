@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
-import TrackedItemsPanel, { healthBadge, rulText } from "../components/TrackedItemsPanel.jsx";
+import TrackedItemsPanel, { LIFE_LEFT, rulText } from "../components/TrackedItemsPanel.jsx";
 import { unitInText } from "../components/unitText.js";
 import RulChart from "../components/RulChart.jsx";
 import Select from "../components/Select.jsx";
@@ -12,7 +12,7 @@ import {
   getItemPrediction,
 } from "../api.js";
 import Chip from "../components/ui/Chip.jsx";
-import { CardHeader } from "../components/ui/Card.jsx";
+import Card, { CardHeader } from "../components/ui/Card.jsx";
 import PageHeader from "../components/ui/PageHeader.jsx";
 import LoadFailed from "../components/LoadFailed.jsx";
 import ResultSummary from "../components/ui/ResultSummary.jsx";
@@ -20,8 +20,17 @@ import { itemName } from "../components/LibRows";
 import { useAskText, useConfirm } from "../components/ConfirmProvider.jsx";
 import { changedText, deleteConfirm, renamePrompt } from "../confirm.js";
 import { PageTitle } from "../components/usePageTitle.js";
-import { atLevel, crossingBound, twoSidedFor } from "../lifeBound.js";
+import { atLevel, crossingBound, soonestFirst, twoSidedFor } from "../lifeBound.js";
 import Loading from "../components/ui/Loading.jsx";
+import { formatNumber } from "../format.js";
+import Callout from "../components/ui/Callout.jsx";
+import Field from "../components/ui/Field.jsx";
+import QuantityInput from "../components/ui/QuantityInput.jsx";
+
+// What the tracked crossing is (CMA-J01), beside the model's own per-item crossing times.
+export const TRACKED_BASIS = "From this item's readings registered here, starting from the spread of the model's "
+  + "paths (Bayesian). The model's Data tab works out the same for the items it was fitted to, from the dataset's "
+  + "readings, beside the point where each one's own line gets there.";
 
 // One-sided levels for the lower bound on the crossing time (a life bound: 90% by default).
 const CONFIDENCE_LEVELS = [
@@ -32,8 +41,10 @@ const CONFIDENCE_LEVELS = [
 ];
 const LIFE_LEVEL = "0.9";
 
-const fmt = (v, digits = 0) =>
-  v === null || v === undefined ? "—" : Number(v).toLocaleString(undefined, { maximumFractionDigits: digits });
+// The tracked item's crossing at 3 significant figures (4.99, 17.2), and its lower bound rounded
+// down so it never reads later than it is (4.447 → 4.44), not to whole units (CMA-J01).
+const fmt = (v) => formatNumber(v);
+const fmtLower = (v) => formatNumber(v, { round: "down" });
 
 // One tracked fleet: its items against the fleet's degradation model, each
 // with a live RUL outlook. Several fleets can share one model.
@@ -60,10 +71,9 @@ export default function StrategyTracking() {
     }
     getTrackedFleet(fleetId)
       .then((f) => {
-        setFleet(f);
-        setSelectedId((cur) =>
-          cur && (f.items || []).some((it) => it.id === cur) ? cur : (f.items?.[0]?.id ?? null)
-        );
+        const items = soonestFirst(f.items || []);
+        setFleet({ ...f, items });
+        setSelectedId((cur) => (cur && items.some((it) => it.id === cur) ? cur : (items[0]?.id ?? null)));
       })
       .catch((e) => setError(e.message));
   }, [fleetId, navigate]);
@@ -143,11 +153,8 @@ export default function StrategyTracking() {
   // when it matches the selection, else the stored (90% lower bound) one.
   const activePred =
     preview && preview.itemId === selectedId ? preview.prediction : selected?.prediction || null;
-  const badge = selected ? healthBadge(activePred) : null;
   const bound = crossingBound(activePred);
   const ut = unit ? ` ${unitInText(unit)}` : "";
-  // The item's health colours its answer: green healthy, amber to plan or act.
-  const tone = { success: "good", warning: "caveat", danger: "caveat" }[badge?.tone] || "neutral";
 
   return (
     <div className="app">
@@ -162,7 +169,7 @@ export default function StrategyTracking() {
             {model ? (
               <>
                 Against{" "}
-                <Link to={`/models/degradation/${model.id}`} className="evidence-link">
+                <Link to={`/models/degradation/${model.id}`} className="link">
                   {itemName({ name: model.name, is_sample: fleet.is_sample || String(model.id).startsWith("sample-") })}
                 </Link>
                 {" "}· limit {model.threshold}{mUnit ? ` ${mUnit}` : ""}{unit ? ` · time in ${unitInText(unit)}` : ""}
@@ -174,22 +181,23 @@ export default function StrategyTracking() {
           </>
         }
         id={fleet.id}
-        menu={!fleet.read_only && <button className="ovm-item" onClick={onRename}>Rename</button>}
+        menu={!fleet.read_only && <button className="ovm-item" onClick={onRename}>Rename…</button>}
       >
         {fleet.is_sample && (
           <div className="ph-meta">
             A shared sample: items you register here are yours. For real assets,{" "}
-            <Link to="/risk" className="evidence-link">create your own fleet</Link>.
+            <Link to="/risk" className="link">create your own fleet</Link>.
           </div>
         )}
       </PageHeader>
 
-      {error && <div className="card error">{error}</div>}
+      {error && <Callout tone="danger">{error}</Callout>}
 
       {panelModel && (
         <TrackedItemsPanel
           model={panelModel}
           fleetId={fleet.id}
+          name={fleet.name}
           items={items}
           selectedId={selectedId}
           onSelect={setSelectedId}
@@ -199,7 +207,7 @@ export default function StrategyTracking() {
       )}
 
       {selected && (
-        <div className="card mt-4">
+        <Card className="mt-4">
           <CardHeader
             title={selected.name}
             actions={activePred?.method === "bayesian" && (
@@ -212,7 +220,7 @@ export default function StrategyTracking() {
             )}
           />
           {selected.prediction?.method === "error" && (
-            <p className="muted-line">
+            <p className="text-muted">
               Not enough data to predict yet ({selected.prediction.detail}) — add
               more measurements below.
             </p>
@@ -220,24 +228,17 @@ export default function StrategyTracking() {
 
           {activePred?.method === "bayesian" ? (
             <ResultSummary
-              tone={tone}
-              sentence={
-                <>
-                  Expected to cross the limit at <b>{fmt(activePred.failure_time)}{ut}</b>.
-                  {bound && (
-                    <>
-                      {" "}With {bound.level} confidence it won't cross before <b>{fmt(bound.lower)}{ut}</b>: plan
-                      for that.
-                    </>
-                  )}
-                </>
-              }
+              stats={[
+                { label: "Expected limit crossing", value: `${fmt(activePred.failure_time)}${ut}` },
+                bound && { label: `Crossing, lower bound (${bound.level} one-sided)`, value: `${fmtLower(bound.lower)}${ut}` },
+              ]}
             >
-              {previewBusy && "Computing…"}
+              {TRACKED_BASIS}
+              {previewBusy && " Calculating…"}
             </ResultSummary>
           ) : (
             activePred && activePred.method !== "error" && (
-              <ResultSummary tone={tone} sentence={<>Remaining life: <b>{rulText(activePred, unit)}</b></>} />
+              <ResultSummary stats={[{ label: LIFE_LEFT, value: rulText(activePred, unit) }]} />
             )
           )}
 
@@ -249,24 +250,22 @@ export default function StrategyTracking() {
           />
           {!(selected.read_only ?? selected.is_sample) && (
             <div className="row" style={{ gap: "0.6rem", alignItems: "flex-end" }}>
-              <label className="login-field" style={{ flex: 1 }}>
-                <span>New reading — time{unit ? ` (${unit})` : ""}</span>
-                <input type="number" step="any" value={mt} onChange={(e) => setMt(e.target.value)} />
-              </label>
-              <label className="login-field" style={{ flex: 1 }}>
-                <span>Measurement{mUnit ? ` (${mUnit})` : ""}</span>
-                <input type="number" step="any" value={my} onChange={(e) => setMy(e.target.value)} />
-              </label>
+              <Field label="New reading — time">
+                <QuantityInput label={`New reading — time${unit ? ` (${unit})` : ""}`} suffix={unit || null} value={mt} onChange={setMt} />
+              </Field>
+              <Field label="Measurement">
+                <QuantityInput label={`Measurement${mUnit ? ` (${mUnit})` : ""}`} suffix={mUnit || null} value={my} onChange={setMy} />
+              </Field>
               <button onClick={onAddMeasurement} disabled={adding || mt === "" || my === ""}>
                 {adding ? "Predicting…" : "Add & re-predict"}
               </button>
             </div>
           )}
           {(selected.read_only ?? selected.is_sample) && (
-            <p className="muted-line">{selected.is_sample ? "Sample items are read-only — register your own item to add measurements." : "This item is read-only in your workspace."}</p>
+            <p className="text-muted">{selected.is_sample ? "Sample items are read-only — register your own item to add measurements." : "This item is read-only in your workspace."}</p>
           )}
-          {measureError && <div className="error">{measureError}</div>}
-        </div>
+          {measureError && <Callout tone="danger">{measureError}</Callout>}
+        </Card>
       )}
     </div>
   );

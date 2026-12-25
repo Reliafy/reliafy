@@ -19,7 +19,7 @@ import numpy as np  # noqa: E402
 import pytest  # noqa: E402
 
 from backend.services import rbd_analysis as ra  # noqa: E402
-from backend.services import rbd_compare, rbd_costs, rbd_export, rbd_maintenance  # noqa: E402
+from backend.services import rbd_compare, rbd_costs, rbd_export  # noqa: E402
 from backend.services import samples  # noqa: E402
 from backend.services.rbd_analysis import AnalysisError  # noqa: E402
 from backend.services.rbds import availability_cache_key  # noqa: E402
@@ -162,8 +162,11 @@ def test_age_replacement_raises_availability_and_lowers_cost():
     split = timed["downtime"]
     assert split["basis"] == "exact" and split["preventive_blocks"] == 1
     assert split["failures"] + split["maintenance"] == pytest.approx(1 - timed["steady_state_availability"])
-    # ... all of it planned: the failures' share is the instant-PM downtime.
-    assert split["failures"] == pytest.approx(1 - instant["steady_state_availability"], rel=1e-9)
+    # ... as planned downtime. The time the pump is failed is a slightly smaller share than with
+    # instant replacements, as the replacements' own time stretches each cycle (RePyability's split,
+    # not the instant-replacement copy's downtime that Reliafy used before December 2026).
+    assert split["failures"] < 1 - instant["steady_state_availability"]
+    assert split["failures"] == pytest.approx(0.00933399, rel=1e-5)
     assert split["maintenance"] > 0 and split["planned_outages_per_window"] > 0
     assert instant["downtime"]["maintenance"] == 0.0
 
@@ -384,6 +387,8 @@ def test_app_and_export_agree_on_the_window_mean_basis_either_side_of_the_limit(
     availability and cost are RePyability's exact values, above it the
     simulated means, in the app and in "Download as Python" alike, so both
     report the same numbers. A two-block diagram at the limit, then above it."""
+    monkeypatch.setattr(ra.limits, "EXACT_WINDOW_MEAN_MAX_BLOCKS", limit)
+    # Modules outside the package still read this on the package (the runtime quote, Download as Python).
     monkeypatch.setattr(ra, "EXACT_WINDOW_MEAN_MAX_BLOCKS", limit)
     a = _node("a", 200, 0, model=_exp(1e-3), repair=_exp(0.1), costs={"repair": 300})
     b = _node("b", 400, 0, model=_exp(2e-3), repair=_exp(0.05), costs={"downtime": 40})
@@ -477,6 +482,52 @@ def test_one_year_does_not_pay_for_a_second_pump():
     assert ten["design"]["units"] == {"pump": 2} and round(ten["design"]["total_cost"]) == 127591
     one = rbd_costs.cheapest_design(g, horizon=8760)
     assert one["design"]["units"] == {"pump": 1} and not one["changed"] and one["graph"] is None
+
+
+def _priced_plant(two):
+    """A pump alone in the line, then two in parallel (``two``: the nodes and edges drawn for them)."""
+    pump = {"model": _w(1000, 2.5), "repair": _ln(3.0, 0.5), "costs": {"replace": 5000, "acquisition": 2000}}
+    if two == "block":
+        nodes = [_node("a", 200, **pump), {**_node("b", 400, **pump), "type": "parallel"}]
+        nodes[1]["data"]["n"] = 2
+        edges = [("input", "a"), ("a", "b"), ("b", "output")]
+    else:
+        nodes = [_node("a", 200, **pump), _node("b1", 400, **pump), _node("b2", 400, **pump)]
+        edges = [("input", "a"), ("a", "b1"), ("a", "b2"), ("b1", "output"), ("b2", "output")]
+    return {"repairable": True, "unit": "hours", "nodes": [*_io(), *nodes], "costs": {"downtime_rate": 500000},
+            "edges": [{"source": s, "target": t} for s, t in edges]}
+
+
+def test_cheapest_design_gives_a_parallel_block_more_units():
+    """The design came back with the block drawn out as loose units with no place on the canvas."""
+    block = rbd_costs.cheapest_design(_priced_plant("block"), horizon=87600)
+    apart = rbd_costs.cheapest_design(_priced_plant("apart"), horizon=87600)
+    assert block["design"]["total_cost"] == pytest.approx(apart["design"]["total_cost"], rel=1e-9)
+    rows = {r["id"]: r for r in block["design"]["blocks"]}
+    in_all = sum(r["copies"] for r in apart["design"]["blocks"] if r["id"] != "a")
+    assert set(rows) == {"a", "b"} and rows["b"]["label"] == "B"
+    assert rows["b"]["now"] == 2 and rows["b"]["copies"] == in_all > 2
+    # Drawn: the same block with more units, everything placed, and at the design's own cost.
+    drawn = block["graph"]
+    assert all(n.get("position") for n in drawn["nodes"])
+    assert next(n for n in drawn["nodes"] if n["id"] == "b")["data"]["n"] == in_all
+    again = rbd_costs.cheapest_design(drawn, horizon=87600)
+    assert again["current"]["total_cost"] == pytest.approx(block["design"]["total_cost"], rel=1e-9)
+    # Only the single pump may be copied: the block stays as it is.
+    one = rbd_costs.cheapest_design(_priced_plant("block"), horizon=87600, blocks=["a"])
+    assert next(n for n in one["graph"]["nodes"] if n["id"] == "b")["data"]["n"] == 2
+    assert [r["id"] for r in rbd_costs.cheapest_design(
+        _priced_plant("block"), horizon=87600, blocks=["b"])["design"]["blocks"]] == ["b"]
+
+
+def test_cheapest_design_places_the_units_it_draws_out():
+    """A copy beside one unit of a series block: the block is drawn as its units, all of them placed."""
+    g = _priced_plant("block")
+    g["nodes"][-1]["type"] = "series"
+    out = rbd_costs.cheapest_design(g, horizon=87600)
+    assert any(r["copies"] > 1 for r in out["design"]["blocks"] if r["id"].startswith("b/"))
+    assert all(n.get("position") for n in out["graph"]["nodes"])
+    assert len({(n["position"]["x"], n["position"]["y"]) for n in out["graph"]["nodes"]}) == len(out["graph"]["nodes"])
 
 
 def test_applied_copies_join_a_vote_through_a_junction():
@@ -619,3 +670,27 @@ def test_costs_and_repeats_work_together_in_the_graph_format_and_refusals():
     assert back["psu"]["costs"]["repair"] == 500 and back["psu"]["preventive"]["interval"] == 800
     with pytest.raises(AnalysisError, match="(?i)repeat|more than one place|drawn"):
         analyze_availability(norm)
+
+
+def test_one_pump_with_planned_changes_its_split_in_time_a_year_and_plain_words():
+    """ANA-RBD-31: Weibull (2,000 h, 2.5) pump, MTTR 20 h, replaced at age 1,000 h taking 4 h. By hand
+    (renewal reward): mean cycle 958.58 h, so 3.352 / 958.58 = 0.350% planned and 3.241 / 958.58 = 0.338%
+    unplanned: 30.6 and 29.6 h a year. The split carries 8,760 h a year to say so; the chance of no
+    stoppage names its own figure, not "the exact values"; the fixed task time is no internal name."""
+    from backend.services import rbd_sensitivity as rs
+
+    g = _series(_node("pump", model=_w(2000, 2.5), repair=_exp(1 / 20),
+                      preventive={"policy": "age", "interval": 1000, "duration": 4}))
+    r = ra.analyze_availability(g, n_simulations=N)
+    d = r["downtime"]
+    assert d["basis"] == "exact" and d["units_per_year"] == 8760.0
+    assert d["failures"] * 8760 == pytest.approx(29.6, abs=0.1)
+    assert d["maintenance"] * 8760 == pytest.approx(30.6, abs=0.1)
+    ns = ra.exact_availability(g, horizon=8760)["no_stoppage"]
+    assert ns["status"] == "simulation_only"
+    assert ns["reason"].startswith("The exact chance of no stoppage doesn't cover scheduled maintenance")
+    out = rs.analyze_sensitivity(g)
+    names = {row["name"] for row in out["levers"]}
+    assert "Scheduled-replacement time (fixed)" in names
+    assert "ExactEventTime" not in " ".join(names) + out["top"]
+    assert "a 10% shorter fixed scheduled-replacement time for Pump" in out["top"]

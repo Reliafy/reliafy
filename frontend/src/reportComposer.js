@@ -1,5 +1,8 @@
 // The report composer's state changes (#30, #41), kept free of React so they
-// can be tested: sections are [{ collection, artifact_id, name, kind, note }].
+// can be tested: sections are [{ collection, artifact_id, name, kind, note, at }]
+// (`at`: the time a diagram's section is read at, "" for the diagram's own).
+
+import { formatWithUnit } from "./format.js";
 
 export const MAX_SECTIONS = 12;
 
@@ -39,13 +42,26 @@ export function applyDraft(introduction, sections, draft) {
   };
 }
 
+export function setAt(sections, index, at) {
+  return sections.map((s, i) => (i === index ? { ...s, at } : s));
+}
+
+// What the time box beside a diagram's section says when it's empty: the time it's read at then, or
+// that nobody has chosen one, so the page leads with the lives.
+export function readAtHint(readsAt, unitWords) {
+  if (readsAt?.network && !readsAt.t) return "Blank: the time where its points are about 90% likely to be connected.";
+  return readsAt?.t ? `Blank: ${formatWithUnit(readsAt.t, unitWords, { sig: 6 })}, as last calculated.`
+    : "This diagram hasn't been calculated at a time yet, so type the one your reader needs. Blank, the page leads with its lives.";
+}
+
 // The body the API takes.
 export function reportBody({ title, author, introduction, sections }) {
   return {
     title: (title || "").trim(),
     author: (author || "").trim(),
     introduction: introduction || "",
-    sections: sections.map(({ collection, artifact_id, note }) => ({ collection, artifact_id, note: note || "" })),
+    sections: sections.map(({ collection, artifact_id, note, at }) => ({ collection, artifact_id, note: note || "",
+      ...(String(at ?? "").trim() ? { at: Number(at) } : {}) })),
   };
 }
 
@@ -106,17 +122,18 @@ export function renameItem(list, item, name) {
 // Collections a report's items come from that can be renamed from the picker.
 export const RENAMABLE = new Set([
   "models", "recurrent_models", "alt_models", "degradation_models", "rbds", "fault_trees",
-  "reliability_predictions", "strategy_analyses", "fleets", "datasets",
+  "reliability_predictions", "maintainability_predictions", "strategy_analyses", "fleets", "datasets",
 ]);
 
 // Reports' address for one report (#30): ``?open=<id>`` shows it as readers
-// see it; ``&edit=1`` opens its editor; ``?new=1`` starts a new one, with
-// ``&add=<collection>:<id>`` (an item's Share › Add to a report…) in it.
-export function reportHref({ open = "", edit = false, add = null } = {}) {
+// see it; ``&edit=1`` opens its editor; ``&issue=<id>`` one of its issues, as it was; ``?new=1`` starts a new one, with
+// ``&add=<collection>:<id>`` (an item's Share › Send it with a note, in a report…) in it.
+export function reportHref({ open = "", edit = false, issue = "", add = null } = {}) {
   const q = new URLSearchParams();
   if (open) {
     q.set("open", open);
-    if (edit) q.set("edit", "1");
+    if (issue) q.set("issue", issue);
+    else if (edit) q.set("edit", "1");
   } else {
     q.set("new", "1");
     if (add?.collection && add?.artifact_id) q.set("add", `${add.collection}:${add.artifact_id}`);

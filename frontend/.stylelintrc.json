@@ -1,20 +1,79 @@
 {
-  "ignoreFiles": ["src/tokens.css", "dist/**", "node_modules/**"],
+  "ignoreFiles": [
+    "src/tokens.css",
+    "dist/**",
+    "node_modules/**"
+  ],
   "rules": {
-    "color-no-hex": [true, { "message": "Use a colour role from tokens.css (var(--text), var(--accent)…), not a hex value (docs/design-system)" }],
-    "function-disallowed-list": [["rgb", "rgba", "hsl", "hsla"], { "message": "Use a colour role from tokens.css, not %s() (docs/design-system)" }],
+    "color-no-hex": [
+      true,
+      {
+        "message": "Use a colour role from tokens.css (var(--text), var(--accent)\u2026), not a hex value (docs/design-system)"
+      }
+    ],
+    "function-disallowed-list": [
+      [
+        "rgb",
+        "rgba",
+        "hsl",
+        "hsla"
+      ],
+      {
+        "message": "Use a colour role from tokens.css, not %s() (docs/design-system)"
+      }
+    ],
     "declaration-property-unit-disallowed-list": [
       {
-        "/^(margin|padding)/": ["px", "rem"],
-        "/^(gap|row-gap|column-gap)$/": ["px", "rem"],
-        "font-size": ["px", "rem", "pt"],
-        "/radius$/": ["px"]
+        "/^(margin|padding)/": [
+          "px",
+          "rem"
+        ],
+        "/^(gap|row-gap|column-gap)$/": [
+          "px",
+          "rem"
+        ],
+        "font-size": [
+          "px",
+          "rem",
+          "pt"
+        ],
+        "/radius$/": [
+          "px"
+        ],
+        "/^(transition|animation)/": [
+          "s",
+          "ms"
+        ]
       },
-      { "message": "Use a token: var(--space-N) for space, var(--fs-N) for type size, var(--radius-*) for radius (docs/design-system)" }
+      {
+        "message": "Use a token: var(--space-N) for space, var(--fs-N) for type size, var(--radius-*) for radius, var(--duration-*) for a transition or animation time (docs/design-system)"
+      }
     ],
     "declaration-property-value-allowed-list": [
-      { "z-index": ["/var\\(--z-/", "auto", "0", "-1", "inherit", "initial", "unset"] },
-      { "message": "Use a layer token for z-index: var(--z-*), or calc(var(--z-*) + 1) (docs/design-system)" }
+      {
+        "z-index": [
+          "/var\\(--z-/",
+          "auto",
+          "0",
+          "-1",
+          "inherit",
+          "initial",
+          "unset"
+        ]
+      },
+      {
+        "message": "Use a layer token for z-index: var(--z-*), or calc(var(--z-*) + 1) (docs/design-system)"
+      }
+    ],
+    "declaration-property-value-disallowed-list": [
+      {
+        "/^(min-)?height$/": [
+          "/^(2[4-9]|3[0-9]|4[0-8])px$/"
+        ]
+      },
+      {
+        "message": "A control's height is a token: var(--control-sm) 28px, var(--control-md) 32px, var(--control-lg) 40px, or var(--control-touch) 44px on a phone (docs/design-system)"
+      }
     ]
   }
 }

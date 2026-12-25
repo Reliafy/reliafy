@@ -1,8 +1,15 @@
 // Maintenance › Orders and Packages: where they live, and the pure logic behind
 // their lists (no React, so the tests can hold it).
 
+import { horizonText, sameHorizon, validHorizon, wholeDays } from "./horizon.js";
+import { lateBy, lateVisit } from "./visitLate.js";
+
 export const ORDERS_PATH = "/maintenance/work-orders";
 export const PACKAGES_PATH = "/maintenance/packages";
+export const PERFORMANCE_PATH = "/maintenance/performance";
+export const PLANS_PATH = "/maintenance/plans";
+export const CALENDAR_PATH = "/maintenance/calendar";
+export const STORES_PATH = "/maintenance/stores";
 export const packagePath = (id) => `${PACKAGES_PATH}/${encodeURIComponent(id)}`;
 export const workOrderPath = (id) => `${ORDERS_PATH}/${encodeURIComponent(id)}`;
 // Packages are made where the tasks are: the Explorer's Maintenance tab on the tree picked, isolated to
@@ -29,9 +36,47 @@ export function ordersPath(tab = "open", params = {}) {
   return s ? `${ORDERS_PATH}?${s}` : ORDERS_PATH;
 }
 
-// The windows Due soon offers, in days.
-export const DUE_WINDOWS = [7, 30, 90];
-export const dueWindow = (raw) => (DUE_WINDOWS.includes(Number(raw)) ? Number(raw) : 30);
+// How far ahead "due" looks (Due soon, Generate work orders, Home's "due in …" and the Assets
+// list's Due column): one Horizon choice, any number of days or weeks, presets as shortcuts.
+// The server looks at most 366 days ahead (routers/maintenance.py), and counts whole days.
+export const DUE_PRESETS = [{ value: 7, unit: "days" }, { value: 30, unit: "days" }, { value: 90, unit: "days" }];
+export const DUE_UNITS = ["days", "weeks"];
+export const DUE_MAX = { value: 366, unit: "days" };
+export const DUE_MAX_WHY = "the longest the due list looks ahead";
+export const DUE_DEFAULT = { value: 30, unit: "days" };
+// Remembered per viewer, on this device: the same choice on Orders, Home and Assets.
+export const DUE_HORIZON_KEY = "reliafy.dueHorizon";
+const DUE_CHECK = { units: DUE_UNITS, whole: true, max: DUE_MAX };
+
+// The horizon a remembered or linked value makes, or the default.
+export const dueHorizonOf = (h) => validHorizon(h, { ...DUE_CHECK, fallback: DUE_DEFAULT });
+
+// Due soon's horizon: from the address (?days=45 or ?weeks=6; any number up to the limit), else
+// the viewer's remembered choice, else 30 days.
+export function dueHorizon(params, remembered = null) {
+  for (const unit of DUE_UNITS) {
+    const raw = params?.get?.(unit);
+    if (raw != null && raw !== "") return dueHorizonOf({ value: Number(raw), unit });
+  }
+  return dueHorizonOf(remembered);
+}
+
+// The address keys for a horizon: {days: "45", weeks: ""}; the default is the page's own address.
+export function dueHorizonParams(h) {
+  const out = Object.fromEntries(DUE_UNITS.map((u) => [u, ""]));
+  if (h && !sameHorizon(h, DUE_DEFAULT)) out[h.unit] = String(h.value);
+  return out;
+}
+
+// The whole days the server is asked for.
+export const dueDays = (h) => Math.min(DUE_MAX.value, wholeDays(dueHorizonOf(h)));
+
+// The horizon an answer used, in words: the viewer's choice when the answer is for it ("6 weeks"),
+// else the server's days ("30 days"), so a result never claims a horizon it wasn't read for.
+export function dueWithinText(usedDays, chosen = null) {
+  if (chosen && Number(usedDays) === dueDays(chosen)) return horizonText(dueHorizonOf(chosen));
+  return horizonText({ value: Number.isFinite(Number(usedDays)) && usedDays != null ? Number(usedDays) : DUE_DEFAULT.value, unit: "days" });
+}
 
 const DAY = 86400000;
 
@@ -53,15 +98,40 @@ export function daysLate(wo, today) {
   return d && d > 0 ? d : null;
 }
 
+// Whether a work order is still to be done (open, planned, in progress or waiting): while it is, it can
+// be edited or cancelled.
+export const isOpenOrder = (wo) => ["open", "planned", "in_progress", "waiting"].includes(wo?.status);
+
+// What cancelling leaves out, for its dialog: the lines answered on a package's visit, and the parts
+// already taken from stock. "" when there's nothing to say.
+export function cancelNote(wo) {
+  const answered = wo?.lines_answered ?? (wo?.lines || []).filter((l) => l.state && l.state !== "todo").length;
+  const issued = (wo?.parts || []).filter((p) => p.stock?.returns).length;
+  return [
+    answered > 0 && `${answered === 1 ? "1 line is" : `${answered} lines are`} already answered: cancelling records no work done on ${answered === 1 ? "it" : "them"}.`,
+    issued > 0 && `Parts taken from stock stay out. To put them back, remove their ${issued === 1 ? "line" : "lines"} under Labour, parts and costs.`,
+  ].filter(Boolean).join(" ");
+}
+
 export const lateText = (days) => (days == null ? "" : days === 1 ? "1 day late" : `${days} days late`);
+
+// How late a work order is, in words: "3 days late", or "10 h late" for a package's visit its hour meter decides.
+export function orderLateText(wo, today) {
+  if (!wo?.overdue) return "";
+  const by = lateBy(wo, daysLate(wo, today) || 0);
+  return by && `${by} late`;
+}
+
+// The package a job is a visit of, for the line under its title: "" when the title is the package's own name,
+// as a visit's is until somebody changes it.
+export const orderPackage = (wo) => (wo?.package && wo.package.name !== wo.title ? wo.package.name : "");
 
 // A work order as a phone shows it, under its "#12 Title": when, then where
 // ("18 days late · Pool Area", "Due 4 Dec 2026 · Media filter"). `late` marks the
 // first part as late (the words say it too). Where: its location, else what it's on.
 export function orderCardMeta(wo, today = null, fmt = (d) => d) {
-  const days = daysLate(wo, today);
-  const late = days != null || !!wo?.overdue;
-  const when = days != null ? lateText(days) : wo?.overdue ? "Late" : wo?.due ? `Due ${fmt(wo.due)}` : "No due date";
+  const late = !!wo?.overdue;
+  const when = orderLateText(wo, today) || (wo?.overdue ? "Late" : wo?.due ? `Due ${fmt(wo.due)}` : "No due date");
   return { when, late, where: wo?.location?.name || wo?.subject?.name || "" };
 }
 
@@ -91,28 +161,64 @@ export function orderKind(wo) {
 // server's one count of it (Maintenance.late_counts: `late` on the overview and
 // on each asset): "27 work orders late · 5 tasks overdue with no work order".
 // A task with a work order open counts as its work order, so nothing is counted
-// twice. `worst`: the most days any is late, said after the work orders
-// ("27 work orders late (the latest by 33 days)"). "" when nothing is late.
-export function lateWorkText(late, { worst = 0 } = {}) {
+// twice. `worst`: how late the latest is ("33 days"), said after the work orders
+// ("27 work orders late (by up to 33 days)"). "" when nothing is late.
+export function lateWorkText(late, { worst = "" } = {}) {
   const wos = late?.work_orders_late || 0;
   const tasks = late?.tasks_overdue_without_work_order || 0;
-  const by = worst > 0 ? ` (the latest by ${worst === 1 ? "1 day" : `${worst} days`})` : "";
+  const by = worst ? ` (by up to ${worst})` : "";
   return [
     wos ? `${plural(wos, "work order", "work orders")} late${by}` : null,
     tasks ? `${plural(tasks, "task", "tasks")} overdue with no work order` : null,
   ].filter(Boolean).join(" · ");
 }
 
-// The answer first, above the tabs: "38 open work orders. 27 work orders late (the
-// latest by 33 days) · 5 tasks overdue with no work order. 54 due in the next 30 days."
-// `late`: the overview's late counts (lateWorkText).
-export function ordersSummary({ open = [], due = null, horizon = 30, today = null, late = null } = {}) {
+// How late the latest of the open work orders is: "33 days"; "10 h" when only hour meters say any is.
+function worstLate(open, today) {
+  const overdue = open.filter((w) => w.overdue);
+  const byDate = overdue.filter((w) => !(w.by_meter?.over > 0));
+  const days = Math.max(0, ...byDate.map((w) => daysLate(w, today) || 0));
+  if (days) return lateBy({}, days);
+  return overdue.filter((w) => !byDate.includes(w)).sort((a, b) => b.by_meter.over - a.by_meter.over).map((w) => lateBy(w))[0] || "";
+}
+
+// What falls due within `days`, apart from what's late (lateWorkText says that): the open work orders, and the tasks
+// that have none yet. The due list (`due`) is of tasks, so it isn't a count of jobs: three checks in one weekly visit
+// are three rows of it and one work order, and a job raised by hand isn't in it.
+export function dueAhead({ open = [], due = [], today = null, days = null } = {}) {
+  const within = (w) => { const d = daysBetween(today, w.due); return d != null && d >= 0 && (days == null || d <= days); };
+  return {
+    orders: (open || []).filter((w) => !w.overdue && within(w)).length,
+    tasks: (due || []).filter((t) => !t.overdue && !t.open_work_order).length,
+  };
+}
+
+// The answer first, above the tabs: "38 open work orders. 27 work orders late (by
+// up to 33 days) · 5 tasks overdue with no work order. 11 more due in the next 30
+// days, and 4 tasks with no work order yet." `late`: the overview's late counts (lateWorkText).
+export function ordersSummary({ open = [], due = null, horizon = DUE_DEFAULT, today = null, late = null } = {}) {
   let text = open.length ? `${plural(open.length, "open work order", "open work orders")}.` : "No open work orders.";
-  const worst = Math.max(0, ...open.filter((w) => w.overdue).map((w) => daysLate(w, today) || 0));
-  const lateText = lateWorkText(late, { worst });
-  text += lateText ? ` ${lateText}.` : open.length ? " None late." : "";
-  if (due) text += ` ${due.length ? due.length : "Nothing"} due in the next ${horizon} days.`;
-  return text;
+  const lateWork = lateWorkText(late, { worst: worstLate(open, today) });
+  text += lateWork ? ` ${lateWork}.` : open.length ? " None late." : "";
+  if (!due) return text;
+  const h = typeof horizon === "number" ? { value: horizon, unit: "days" } : horizon;
+  const next = `due in the next ${horizonText(h)}`;
+  const ahead = dueAhead({ open, due, today, days: wholeDays(h) });
+  const more = lateWork ? " more" : "";
+  if (ahead.orders) return `${text} ${ahead.orders}${more} ${next}${ahead.tasks ? `, and ${plural(ahead.tasks, "task", "tasks")} with no work order yet` : ""}.`;
+  if (ahead.tasks) return `${text} ${plural(ahead.tasks, `${more.trim()} task`.trim(), `${more.trim()} tasks`.trim())} ${next} with no work order yet.`;
+  return `${text} ${lateWork ? "Nothing else" : "Nothing"} ${next}.`;
+}
+
+// The tasks Due soon can't list, for want of a record to date them by (the overview's `undated`), at a
+// place when one is picked: [{id, name, where: "Chemical dosing › CD-201", why, position}]. The why as
+// people say it: "an hours counter on the position", "counter readings".
+export function undatedRows(undated = [], locationId = null) {
+  return (undated || []).filter((t) => inArea(t, locationId)).map((t) => ({
+    id: t.id, name: t.name, where: [t.subject?.within, t.subject?.name].filter(Boolean).join(" › "),
+    why: String(t.why || "").replace(/^needs /, "").replace(/^a (?=[aeiou]|hour)/i, "an "),
+    position: t.subject?.kind === "position" ? t.subject.id : null,
+  }));
 }
 
 // Due soon, grouped: each package's tasks under it (by name), then the tasks in
@@ -132,14 +238,20 @@ export function groupDue(rows = []) {
   return out;
 }
 
+// Whether a group's visit can be raised from its heading: not while the package's work order is open (the next visit
+// is raised once it's closed), nor with a job for every task already.
+export const canRaise = (g) => !!g.package && g.package.active !== false && !g.package.open_work_order
+  && !g.tasks.every((t) => t.open_work_order);
+
 // What "Create work orders" will raise for these due tasks: one per active
 // package with a task still to raise (its visit), one per task in no package. A
-// paused package's tasks wait for it; a task with a work order open has one.
+// paused package's tasks wait for it; a task with a work order open has one, and
+// so has a package: its next visit is raised once that one is closed.
 export function createPlan(rows = []) {
   const packages = new Set();
   let tasks = 0;
   for (const t of rows) {
-    if (t.open_work_order || t.held) continue;
+    if (t.open_work_order || t.package?.open_work_order || t.held) continue;
     if (t.package?.id) {
       if (t.package.active !== false) packages.add(t.package.id);
     } else tasks += 1;
@@ -195,8 +307,45 @@ export function doneText(wo) {
 export function packageStatusText(p) {
   if (p?.status === "retired") return "Retired";
   if (p?.status === "paused") return p.pause?.text ? p.pause.text[0].toUpperCase() + p.pause.text.slice(1) : "Paused";
-  if (p?.open_work_order?.late) return "Visit late";
+  if (lateVisit(p)) return "Visit late";
   return "Active";
+}
+
+// A package's next visit for its list: the next one planned, or, paused with a
+// return date, its first visit once it's back (as its page says), else null.
+export function packageNextVisit(p) {
+  if (p?.next_visit) return { on: p.next_visit, afterPause: false };
+  if (p?.status === "paused" && p.after_pause) return { on: p.after_pause, afterPause: true };
+  return null;
+}
+
+// A pause as its dates: "3 Dec 2026 – 1 Jan 2027", "from 3 Dec 2026" (no return
+// date). `fmt` writes one date.
+export function pauseRangeText(pause, fmt) {
+  if (!pause) return "";
+  const on = pause.on ? fmt(pause.on) : "";
+  const until = pause.until ? fmt(pause.until) : "";
+  if (on && until) return `${on} – ${until}`;
+  if (until) return `until ${until}`;
+  return on ? `from ${on}, no return date` : "";
+}
+
+// The tone of a package's status chip (status in a table is a Chip, SectionList.md): a late visit is
+// danger, paused a caveat (warning), active success, retired neutral.
+export function packageStatusTone(p) {
+  if (p?.status === "retired") return "neutral";
+  if (p?.status === "paused") return "warning";
+  if (lateVisit(p)) return "danger";
+  return "success";
+}
+
+// The packages list's first line: "5 packages. 3 with a visit open, 2 late.", "1 package. No visit open, 1 late."
+// (a visit with no work order yet can be late too). With work orders off, only how many.
+export function packagesSummary({ count = 0, open = 0, late = 0, workOrders = true } = {}) {
+  if (!count) return "No packages here.";
+  const text = `${plural(count, "package", "packages")}.`;
+  if (!workOrders) return text;
+  return `${text} ${open ? `${open} with a visit open` : "No visit open"}${late ? `, ${late} late` : ""}.`;
 }
 
 // Packages listed: top packages with their layers after them, as the server

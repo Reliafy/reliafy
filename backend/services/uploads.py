@@ -76,6 +76,8 @@ from typing import Optional
 from pymongo import ReturnDocument
 
 from backend import config
+from backend.clock import utc_now as _now
+from backend.services.text_tables import as_text, delimiter_of
 
 logger = logging.getLogger(__name__)
 
@@ -108,10 +110,6 @@ _TOKEN_RE = re.compile(r"([?&]t=)[^&\s\"]+")
 
 class UploadError(ValueError):
     """A user-facing problem with an upload (the message says what to do)."""
-
-
-def _now() -> datetime:
-    return datetime.now(timezone.utc)
 
 
 def _aware(dt: Optional[datetime]) -> Optional[datetime]:
@@ -511,15 +509,6 @@ def is_excel(doc: dict) -> bool:
     return doc.get("detected_format") in ("xlsx", "xls", "zip") or _ext(doc.get("filename", "")) in _EXCEL_EXT
 
 
-def as_text(data: bytes) -> str:
-    """CSV / TSV bytes as text (UTF-8, falling back to Latin-1 — Excel's
-    "CSV" on Windows)."""
-    try:
-        return data.decode("utf-8-sig")
-    except UnicodeDecodeError:
-        return data.decode("latin-1")
-
-
 # ---- inspection (get kind upload) ---------------------------------------------------
 
 INSPECT_SHEETS = 20        # sheets described in full
@@ -601,7 +590,7 @@ def _inspect_text(data: bytes) -> dict:
 
     text = as_text(data).strip()
     header = next((ln for ln in text.splitlines() if ln.strip()), "")
-    delim = max("\t,;|", key=lambda d: header.count(d))
+    delim = delimiter_of(header)
     if not header or header.count(delim) == 0:
         return {"columns": [header.strip()] if header else [], "rows": max(0, len(text.splitlines()) - 1),
                 "note": "Only one column found — a table needs columns separated by commas or tabs."}

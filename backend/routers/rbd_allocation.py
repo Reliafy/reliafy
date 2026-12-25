@@ -34,7 +34,7 @@ def allocate_rbd(
     """Each block's reliability at ``t`` (non-repairable) or availability
     (repairable) for the system to meet ``target``, against what it has now.
     An unreachable target is a 422 with ``reachable``: the range the system
-    can reach."""
+    can reach, and ``held``: the blocks the settings keep where they are."""
     graph = rbd_live_models.refresh(session, graph, ctx.read_owners)  # linked blocks on their model's fit
     try:
         result = rbd_allocation.allocate_for_owner(
@@ -43,6 +43,8 @@ def allocate_rbd(
         body = {"detail": client_message(exc)}
         if exc.reachable is not None:
             body["reachable"] = exc.reachable
+        if exc.held:
+            body["held"] = exc.held
         return JSONResponse(status_code=422, content=body)
     except Exception:  # pragma: no cover - defensive
         logger.exception("Allocation failed")

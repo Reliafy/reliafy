@@ -21,7 +21,9 @@ test("operating plan: set in the pane, inherited below, kept inside the asset", 
   await open(page, `${base}&sel=${top.id}&plan=${top.id}`);
   const pane = page.getByRole("region", { name: "Operations" });
   await expect(pane.getByText(`Say how Plan station ${tag} runs`)).toBeVisible();
-  // The "Reads as" line says what's entered, live; the date reads day first whatever the browser's language.
+  // Nothing is picked until asked; Every week starts from day shifts. The "Reads as" line says what's
+  // entered, live; the date reads day first whatever the browser's language.
+  await pane.getByRole("radio", { name: "Every week" }).click();
   await expect(pane.getByText("Monday to Friday, 06:00 to 22:00", { exact: true })).toBeVisible();
   await pane.getByRole("checkbox", { name: "Sat" }).check();
   await pane.getByRole("checkbox", { name: "Sun" }).check();
@@ -33,6 +35,18 @@ test("operating plan: set in the pane, inherited below, kept inside the asset", 
   await pane.getByRole("radio", { name: "Rate", exact: true }).click();
   await pane.getByLabel("Hours", { exact: true }).fill("3");
   await expect(pane.getByText("About 21 hours a week")).toBeVisible();
+  // A campaign of the same run every day goes in as one line a day, not typed 14 times.
+  await pane.getByText("Add runs on top (optional)").click();
+  const every = pane.getByRole("group", { name: "The same run every day" });
+  await every.getByLabel("First day").fill("7 Dec 2026");
+  await every.getByLabel("Last day").fill("20 Dec 2026");
+  await every.getByLabel("Each day's start").fill("06:00");
+  await every.getByLabel("Each day's stop").fill("02:00");
+  await every.getByLabel("Each day's stop").blur();
+  await every.getByRole("button", { name: "Add 14 runs" }).click();
+  await expect(pane.getByLabel("Runs on top of the plan")).toHaveValue(/^2026-12-07 06:00, 2026-12-08 02:00\n[\s\S]*2026-12-20 06:00, 2026-12-21 02:00$/);
+  await expect(pane.getByText("14 runs", { exact: true })).toBeVisible();
+  await pane.getByLabel("Runs on top of the plan").fill("");
   await pane.getByRole("button", { name: "Save" }).click();
   // Shown in "How it runs now" and again in the list of its plans: check the summary.
   await expect(pane.getByRole("region", { name: "How it runs now" }).getByText("About 3 hours a day")).toBeVisible();

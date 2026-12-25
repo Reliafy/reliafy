@@ -1,5 +1,5 @@
 import { Suspense, forwardRef, lazy, useEffect, useMemo, useRef, useState } from "react";
-import { Link, useLocation, useNavigate, useSearchParams } from "react-router-dom";
+import { useLocation, useNavigate, useSearchParams } from "react-router-dom";
 import { getMaintenancePosition } from "../api.js";
 import Tabs from "./ui/Tabs.jsx";
 import FailureReportsPanel from "./FailureReportsPanel.jsx";
@@ -12,12 +12,18 @@ import {
 } from "../explorerTabs.js";
 import SegmentedControl from "./ui/SegmentedControl.jsx";
 import { useAppConfig } from "../ConfigProvider.jsx";
+import { useRoles } from "../RolesProvider.jsx";
 import TreeSummary from "./TreeSummary.jsx";
 import ProductSummary, { ProductPartsList } from "./ProductSummary.jsx";
 import "./TreeSummary.css";
 import { createRecent } from "../recentCache.js";
 import { withFullPage } from "../panelMenu.js";
 import Loading from "./ui/Loading.jsx";
+import Panel from "./Panel.jsx";
+import Breadcrumbs from "./ui/Breadcrumbs.jsx";
+import useFoldedCrumbs from "./useFoldedCrumbs.js";
+import "./TreeDetail.css";
+import IconButton from "./ui/IconButton.jsx";
 
 // The Parts and stock and Classes tabs' bodies (the pages they were, with their
 // charts): loaded when one of the tabs is first opened.
@@ -28,6 +34,8 @@ const ClassFleet = lazy(() => import("./ClassFleet.jsx"));
 const ClassForecastTab = lazy(() => import("./ClassForecastTab.jsx").then((m) => ({ default: m.ClassForecastTab })));
 const ClassSparesTab = lazy(() => import("./ClassForecastTab.jsx").then((m) => ({ default: m.ClassSparesTab })));
 const PositionRisk = lazy(() => import("./PositionRisk.jsx"));
+// Maintenance › Strategy: the packages on the asset and how their visits meet (operators only).
+const ExplorerStrategy = lazy(() => import("./ExplorerStrategy.jsx"));
 const ClassesPanel = lazy(() => import("../views/MaintenanceLists.jsx").then((m) => ({ default: m.ClassesPanel })));
 
 // The panel beside the asset tree: what the selected row is, in a glance. A
@@ -200,9 +208,13 @@ function ClassesTab({ row, display }) {
 // the tree sits inside a page with its own h1 (a product's).
 export function SlimHeader({
   display, row, onSelect, onCrumb = onSelect, above = null, fullScreenButton, headingRef, meta, menu = [], popover = null, message,
-  heading = 1,
+  heading = 1, actions = null,
 }) {
   const crumbs = ancestorsOf(display, row.key).map((k) => ({ key: k, label: display.rows.get(k).ref.name, above: !!above?.(k) }));
+  // The way up on one line: names whole, the upper steps behind "…" when they don't all fit (a message
+  // beside it takes its room first).
+  const { ref: way, skip } = useFoldedCrumbs(crumbs.map((c) => c.key).join("/") + (message ? "+" : ""), crumbs.length);
+  const behind = crumbs[skip - 1];
   const p = row.ref;
   const H = heading === 2 ? "h2" : "h1";
   return (
@@ -211,26 +223,27 @@ export function SlimHeader({
         {(crumbs.length > 0 || message) && (
           <div className="tt-sub">
             {crumbs.length > 0 && (
-              <nav className="crumb tt-crumb" aria-label="Breadcrumb">
-                {crumbs.map((c, i) => (
-                  <span key={c.key}>
-                    {i > 0 && <span className="crumb-sep" aria-hidden="true"> / </span>}
-                    <button type="button" className={"crumb-link" + (c.above ? " crumb-above" : "")}
-                            title={c.above ? `${c.label}: pin this branch instead` : c.label} onClick={() => onCrumb(c.key)}>{c.label}</button>
-                  </span>
-                ))}
-              </nav>
+              <Breadcrumbs ref={way} size="sm" fit="fold" items={[
+                behind && { key: "…", label: "…", onClick: () => onCrumb(behind.key), ariaLabel: `Up to ${behind.label}`,
+                  title: crumbs.slice(0, skip).map((c) => c.label).join(" / ") },
+                ...crumbs.slice(skip).map((c) => ({
+                  key: c.key, label: c.label, onClick: () => onCrumb(c.key),
+                  title: c.above ? `${c.label}: pin this branch instead` : c.label,
+                })),
+              ]} />
             )}
             {message}
           </div>
         )}
         <div className="tt-name-row">
           <H className="tt-h1"><span ref={headingRef} tabIndex={-1} className="td-title">{p.name || "(no name)"}</span></H>
-          {p.tag && <code className="tt-tag">{p.tag}</code>}
+          {p.tag && <code className="tt-tag text-muted xs">{p.tag}</code>}
           {meta}
         </div>
       </div>
       <div className="tt-actions">
+        {/* A tab's own visible actions (Operations: Forecast ›), before the "…". */}
+        {actions}
         <HeaderMenu items={withFullPage(menu, fullPagePath(row))} />
         {fullScreenButton}
         {popover}
@@ -246,11 +259,11 @@ export function HeaderMenu({ items }) {
   // renderer for every menu. With nothing for this row (a group), the button stays, greyed.
   if (!items.length) {
     return (
-      <button type="button" className="tp-icon-btn ovm-trigger" aria-label="More actions" title="Nothing more for this row" disabled>
+      <IconButton variant="secondary" className="ovm-trigger" label="More actions" title="Nothing more for this row" disabled>
         <svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor" aria-hidden="true">
           <circle cx="5" cy="12" r="1.8" /><circle cx="12" cy="12" r="1.8" /><circle cx="19" cy="12" r="1.8" />
         </svg>
-      </button>
+      </IconButton>
     );
   }
   return <GroupedHeaderMenu items={items} />;
@@ -273,13 +286,13 @@ function GroupedHeaderMenu({ items }) {
   // No line at either end (a group with nothing after it on a phone).
   const trim = (list) => list.filter((it, i) => !(it.separator && (i === 0 || i === list.length - 1)));
   const strip = (list) => trim(list).map((it) => (it.separator ? it : {
-    id: it.id, label: it.label, disabled: !!it.disabled, reason: it.disabled ? it.reason || it.title : undefined, danger: it.danger || undefined, to: it.to,
+    id: it.id, label: it.label, disabled: !!it.disabled, reason: it.disabled ? it.reason || it.title : undefined, note: it.note, danger: it.danger || undefined, to: it.to,
     ...(it.items ? { items: strip(it.items) } : {}),
   }));
   return (
     <div className="ovm">
-      <button ref={btn} type="button" className="tp-icon-btn ovm-trigger" aria-label="More actions" aria-haspopup="menu"
-              aria-expanded={!!at} title="More actions"
+      <IconButton ref={btn} variant="secondary" className="ovm-trigger" label="More actions" aria-haspopup="menu"
+              aria-expanded={!!at}
               onClick={() => {
                 if (at) { setAt(null); return; }
                 const r = btn.current.getBoundingClientRect();
@@ -288,7 +301,7 @@ function GroupedHeaderMenu({ items }) {
         <svg viewBox="0 0 24 24" width="18" height="18" fill="currentColor">
           <circle cx="5" cy="12" r="1.8" /><circle cx="12" cy="12" r="1.8" /><circle cx="19" cy="12" r="1.8" />
         </svg>
-      </button>
+      </IconButton>
       {at && (
         <RowMenu items={strip(items)} at={at} label="More actions"
                  onClose={() => { setAt(null); btn.current?.focus(); }}
@@ -313,10 +326,12 @@ function GroupedHeaderMenu({ items }) {
 // own row.
 export function HeaderTabs({ row, tab, onTab, label = "What to show for this row", idPrefix = "td", className = "tt-tabs" }) {
   const { menu_preview: preview } = useAppConfig();
+  // Reliafy Maintenance's operators: Maintenance › Strategy is theirs.
+  const operators = !!useRoles()?.has?.maintenance;
   const [params] = useSearchParams();
   if (!hasTabBar(row)) return null;
   if (EXPLORER_PANEL_TABS) {
-    const opts = { preview: !!preview };
+    const opts = { preview: !!preview, operators };
     const tabs = panelTabsFor(row, opts);
     const at = panelView(tab, row, { ...opts, mview: params.get("mview") });
     const here = tabs.find((t) => t.id === at?.tab);
@@ -326,7 +341,7 @@ export function HeaderTabs({ row, tab, onTab, label = "What to show for this row
     };
     return (
       <div className="ptabs">
-        <Tabs tabs={tabs} value={at?.tab} onChange={(id) => { if (id !== at?.tab) go(id); }} label={label} idPrefix={idPrefix}
+        <Tabs tabs={tabs} value={at?.tab} onChange={(id) => { if (id !== at?.tab || params.get("report")) go(id); }} label={label} idPrefix={idPrefix}
               className={className} overflow />
         {here && here.views.length > 1 && (
           <SegmentedControl size="sm" className="ptabs-views" label={`${here.label}: what to show`} value={at.view}
@@ -341,9 +356,9 @@ export function HeaderTabs({ row, tab, onTab, label = "What to show for this row
 
 // The id of the tab that names the panel (its aria-labelledby): the tab shown (with the panel
 // tabs, the one its view is in; never folded into "⋯").
-function panelLabelId(tab, row, mview, preview) {
+function panelLabelId(tab, row, mview, preview, operators) {
   if (!EXPLORER_PANEL_TABS) return `td-tab-${shownTab(tab, row)}`;
-  return `td-tab-${panelView(tab, row, { mview, preview })?.tab || "summary"}`;
+  return `td-tab-${panelView(tab, row, { mview, preview, operators })?.tab || "summary"}`;
 }
 
 // `menu`: the "…" items the tab's body gave (through `onMenu`, panelMenu.js),
@@ -353,19 +368,27 @@ const TreeDetail = forwardRef(function TreeDetail({
   reports = null, heading = 1, menu = [], onMenu = null, within = null, structure = null,
 }, headingRef) {
   const { menu_preview: preview } = useAppConfig();
+  const operators = !!useRoles()?.has?.maintenance;
   const [params] = useSearchParams();
-  if (!row) return <div className="td">{back}{empty}</div>;
+  // The panel beside the tree is a wide Panel (Panel.jsx), bare: its head is the slim rows (drawn over
+  // the tree on a wide screen, here on a phone) and its body the tab's. Opening and closing it are the
+  // page's, as before, so it has no × of its own.
+  const frame = { mode: "wide", bare: true, legacyClass: "", className: "td", ariaLabel: row?.ref?.name ? `${row.ref.name}: details` : "Details" };
+  if (!row) return <Panel {...frame}>{back}{empty}</Panel>;
   const tabbed = hasTabBar(row);
-  const shown = shownTab(tab, row);
-  const labelledBy = tabbed ? panelLabelId(tab, row, params.get("mview"), !!preview) : undefined;
+  // Maintenance › Strategy is offered to operators only: anyone else sees the row's Summary (and
+  // its read is never asked for).
+  const asked = shownTab(tab, row);
+  const shown = asked === "strategy" && !operators ? "summary" : asked;
+  const labelledBy = tabbed ? panelLabelId(tab, row, params.get("mview"), !!preview, operators) : undefined;
   return (
-    <div className="td">
+    <Panel {...frame}>
       {back}
       {!headless && (
         <div className="td-head">
           <SlimHeader display={display} row={row} onSelect={onSelect} onCrumb={onCrumb || onSelect} above={above}
                       fullScreenButton={fullScreenButton} headingRef={headingRef} heading={heading} menu={menu}
-                      meta={rowKind(row) ? <span className="tt-kind">{rowKind(row)}</span> : null} />
+                      meta={rowKind(row) ? <span className="tt-kind text-muted xs">{rowKind(row)}</span> : null} />
           <HeaderTabs row={row} tab={tab} onTab={onTab} />
         </div>
       )}
@@ -382,6 +405,8 @@ const TreeDetail = forwardRef(function TreeDetail({
           // The Maintenance tab: the same table of tasks, every task on the row (LsaPanel's "maintenance" variant).
           : shown === "maintenance"
           ? <Suspense fallback={loading}><LsaPanel key="maintenance" row={row} today={today} onMenu={onMenu} variant="maintenance" /></Suspense>
+          : shown === "strategy"
+          ? <Suspense fallback={loading}><ExplorerStrategy row={row} version={version} /></Suspense>
           : shown === "signals"
           ? <SignalsPanel row={row} onMenu={onMenu} />
           : shown === "parts"
@@ -400,14 +425,14 @@ const TreeDetail = forwardRef(function TreeDetail({
           // the one asset on show, its top position's id: only the positions inside it).
           // By Classes, a class's Forecast and Spares (through its positions' position classes).
           : shown === "forecast" && row.type === "cls"
-          ? <Suspense fallback={loading}><ClassForecastTab row={row} display={display} onSelect={onSelect} /></Suspense>
+          ? <Suspense fallback={loading}><ClassForecastTab row={row} display={display} onSelect={onSelect} within={within} /></Suspense>
           : shown === "spares" && row.type === "cls"
-          ? <Suspense fallback={loading}><ClassSparesTab row={row} display={display} /></Suspense>
+          ? <Suspense fallback={loading}><ClassSparesTab row={row} display={display} within={within} /></Suspense>
           : shown === "condition"
           ? <Suspense fallback={loading}><ClassFleet row={row} version={version} onSelect={onSelect} within={within} /></Suspense>
           : <Summary row={row} display={display} structure={structure} today={today} onSelect={onSelect} version={version} actions={actions} />}
       </div>
-    </div>
+    </Panel>
   );
 });
 

@@ -376,4 +376,5 @@ def test_billing_status_exposes_plan_comparison_numbers(monkeypatch):
     assert set(body["caps"]) == {
         "datasets", "models", "rbds", "degradation_models", "tracked_items", "rcm_studies", "fleets",
         "outage_logs", "fault_trees", "reliability_predictions", "maintainability_predictions",
+        "tree_lines", "failure_reports",
     }

@@ -5,7 +5,6 @@ shared log applied strictly in sequence."""
 import json
 import sqlite3
 
-import mongomock
 import pytest
 
 from backend.maintenance import store as store_mod
@@ -35,6 +34,7 @@ def test_position_class_ids_are_per_organisation(store):
     assert b.position_class("centrifugal  PUMP")["costs"]["planned_cost"] == 1
 
 
+@pytest.mark.no_rebuild_check  # writes the graph without the log on purpose
 def test_the_same_id_in_two_organisations_keeps_two_rows(store):
     store.put_node("org-a", "n1", "Position", {"name": "A"})
     store.put_node("org-b", "n1", "Position", {"name": "B"})
@@ -104,14 +104,13 @@ def test_a_graph_file_in_the_older_layout_is_rebuilt(tmp_path):
     assert again.snapshot() == s.snapshot()
 
 
-def test_older_class_events_in_a_shared_log_replay_per_organisation():
-    mongo = mongomock.MongoClient()["maint_old_events"]
-    log = MongoEventLog(mongo)
+def test_older_class_events_in_a_shared_log_replay_per_organisation(shared_mongo):
+    log = MongoEventLog(shared_mongo())
     for org in ("org-a", "org-b"):
         for kind, payload in _old_events(org):
             log.append({"id": store_mod.new_id(), "org": org, "type": kind, "at": "2024-01-01T00:00:00+00:00",
                         "actor": None, "payload": payload})
-    s = GraphStore(":memory:", PROJECTORS, MongoEventLog(mongo), version=PROJECTION_VERSION)
+    s = GraphStore(":memory:", PROJECTORS, MongoEventLog(shared_mongo()), version=PROJECTION_VERSION)
     s.sync()
     assert Maintenance(s, "org-a").position_class("Pool pump")["costs"]["failure_cost"] == 900
     assert Maintenance(s, "org-b").position_class("Pool pump")["costs"]["failure_cost"] == 500

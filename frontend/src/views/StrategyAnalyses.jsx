@@ -7,20 +7,12 @@ import OverflowMenu from "../components/OverflowMenu.jsx";
 import { SectionHeader, SectionList } from "../components/SectionPage.jsx";
 import SafetyStarterCard from "../components/RbdSafetyStarter.jsx";
 import { PlusIcon, RowActions, RowLink, itemName, rowOpen } from "../components/LibRows.jsx";
-import { CompareIcon, CostIcon, ListIcon, StrategyIcon, TestIcon } from "../components/icons.jsx";
+import { BookIcon, CompareIcon, CostIcon, ListIcon, StrategyIcon, TestIcon } from "../components/icons.jsx";
 import { useConfirm } from "../components/ConfirmProvider.jsx";
 import { deleteOrRemoveConfirm } from "../confirm.js";
+import Callout from "../components/ui/Callout.jsx";
+import { ANALYSIS_KINDS } from "../analysisKinds.js";
 
-const KIND_LABEL = {
-  optimal_replacement: "Optimal replacement",
-  compare_two: "Two-model comparison",
-  failure_finding: "Failure finding",
-  demonstration_test: "Demonstration test",
-  sequential_test: "Sequential test",
-  on_condition_interval: "Check interval (P-F)",
-  failure_finding_interval: "Test interval",
-  calendar_replacement: "Shutdown calendar",
-};
 
 const HELP = { walkthrough: "replacement", guide: "optimal-replacement-interval" };
 
@@ -31,6 +23,8 @@ const TOOLS = [
   { to: "/strategy/compare", icon: <CompareIcon />, label: "Compare two models" },
   { to: "/strategy/failure-finding", icon: <StrategyIcon />, label: "Failure finding" },
   { to: "/strategy/test-planning", icon: <TestIcon />, label: "Test planning" },
+  // No tool of its own: a model's Calculator answers it, and the guide says how.
+  { to: "/guides/burn-in-time", icon: <BookIcon />, label: "Burn-in time (a guide)" },
   // Spares for the year live on a saved forecast (its Spares card): how many the items will use, what
   // to hold for the lead time, what to order now and buy over the forecast.
   { to: "/forecasts", icon: <ListIcon />, label: "Spares for the year" },
@@ -43,7 +37,7 @@ export default function StrategyAnalyses() {
   const navigate = useNavigate();
   // A tool's "See all" opens the list filtered to its kind (?kind=).
   const [params] = useSearchParams();
-  const kind = KIND_LABEL[params.get("kind")] ? params.get("kind") : "";
+  const kind = ANALYSIS_KINDS[params.get("kind")] ? params.get("kind") : "";
   const [analyses, setAnalyses] = useState(null);
   const [error, setError] = useState(null);
 
@@ -88,7 +82,7 @@ export default function StrategyAnalyses() {
 
       <SafetyStarterCard />
 
-      {error && <div className="card error">{error}</div>}
+      {error && <Callout tone="danger">{error}</Callout>}
 
       <SectionList
         loadError={loadError}
@@ -97,8 +91,8 @@ export default function StrategyAnalyses() {
         rows={analyses}
         noun={["saved analysis", "saved analyses"]}
         placeholder="Search analyses…"
-        fields={(a) => [a.name, a.kind, KIND_LABEL[a.kind], a.headline]}
-        types={Object.entries(KIND_LABEL).map(([value, label]) => ({ value, label }))}
+        fields={(a) => [a.name, a.kind, ANALYSIS_KINDS[a.kind], a.headline]}
+        types={Object.entries(ANALYSIS_KINDS).map(([value, label]) => ({ value, label }))}
         typeOf={(a) => a.kind}
         initialType={kind}
         help={HELP}
@@ -117,16 +111,16 @@ export default function StrategyAnalyses() {
           <th key="a"><span className="sr-only">Actions</span></th>,
         ]}
         render={(a) => (
-          <tr key={a.id} className="lib-row" onClick={rowOpen(navigate, pathOf(a.id))}>
+          <tr key={a.id} className="is-clickable" onClick={rowOpen(navigate, pathOf(a.id))}>
             <td>
               <div className="lib-name">
                 <RowLink to={pathOf(a.id)}>{itemName(a)}</RowLink>
                 {a.shared_by && <Chip title={`Shared by ${a.shared_by}`}>Shared</Chip>}
               </div>
             </td>
-            <td className="lib-opt">{KIND_LABEL[a.kind] || a.kind}</td>
-            <td className="lib-date">{a.headline}</td>
-            <td className="lib-date lib-opt">{relativeTime(a.updated_at || a.created_at)}</td>
+            <td className="lib-opt">{ANALYSIS_KINDS[a.kind] || a.kind}</td>
+            <td className="text-muted sm">{a.headline}</td>
+            <td className="text-muted sm lib-opt">{relativeTime(a.updated_at || a.created_at)}</td>
             <RowActions item={a} to={pathOf(a.id)} onDelete={() => onDelete(a)} />
           </tr>
         )}

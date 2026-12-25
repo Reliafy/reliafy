@@ -23,13 +23,16 @@ from fastapi.staticfiles import StaticFiles
 
 from backend.db import get_session, init_db
 from backend import fitting as fitting_module
-from backend import life_bounds, more_models, regression_bands, regression_diagnostics, two_clocks
+from backend import correlated_lives, life_bounds, more_models, regression_bands, regression_diagnostics, two_clocks
 from backend.fitting import (
     DISCRETE,
     DISTRIBUTIONS,
     best_candidates,
     MIXTURE_ID,
+    DISCRETE_BEST_ID,
     FIT_METHODS,
+    MPP_DIRECTIONS,
+    MPP_POSITIONS,
     distribution_capabilities,
     NONPARAMETRIC,
     REGRESSION_MODELS,
@@ -91,7 +94,9 @@ from backend.routers import ingest as ingest_router
 from backend.routers import public_api as public_api_router
 from backend.routers import api_tools as api_tools_router
 from backend.routers import field_reports as field_reports_router
+from backend.routers import maintenance_exports as maintenance_exports_router
 from backend.routers import maintenance_sync as maintenance_sync_router
+from backend.routers import webhooks as webhooks_router
 from backend.routers import support as support_router
 from backend.routers import email_prefs as email_prefs_router
 from backend.routers import editor_prefs as editor_prefs_router
@@ -116,7 +121,12 @@ from backend.services import access as access_service
 from backend.services import datasets as datasets_service
 from backend.errors import client_message
 
-logging.basicConfig(level=logging.INFO)
+from backend import structured_log  # noqa: E402
+
+# JSON lines with no data in them (LOG_FORMAT=json, the self-hosted default);
+# otherwise plain text as before.
+if not structured_log.configure():
+    logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger(__name__)
 
 
@@ -205,6 +215,10 @@ app.add_middleware(SecurityHeadersMiddleware)
 from backend.build_id import BuildIdMiddleware, current_build_id  # noqa: E402
 
 app.add_middleware(BuildIdMiddleware)
+# Outermost of all with JSON logs: a request id and one line per request
+# (route template, status, duration; never the path's values or the query).
+if structured_log.enabled():
+    app.add_middleware(structured_log.RequestLogMiddleware)
 
 
 def _startup() -> None:
@@ -213,7 +227,21 @@ def _startup() -> None:
     from backend.services.samples import seed_samples
     from backend.services import push as push_service
 
-    seed_samples(get_db())
+    if _config.LOCAL_AUTH:
+        from backend import local_accounts
+
+        local_accounts.init(get_db())
+    from backend.startup_once import once
+
+    # With several worker processes (uvicorn --workers), one seeds the samples
+    # and the others wait for it rather than writing the same documents at once.
+    with once("seed-samples") as first:
+        if first:
+            seed_samples(get_db())
+    _extensions.run_startup(get_db())
+    from backend.maintenance import webhook_runner
+
+    webhook_runner.start()  # nothing unless an endpoint is on
     # Operator crash alerts. A no-op unless Pushover is configured, so
     # self-hosted and dev instances are unaffected.
     push_service.install_error_alerts()
@@ -227,14 +255,21 @@ async def _unhandled(request: Request, exc: Exception) -> JSONResponse:
     other crash, and answered with a generic 500 — the detail goes to the
     logs, not to the user.
     """
-    logger.exception("unhandled error on %s %s", request.method, request.url.path)
+    error_id = structured_log.new_error_id()
+    logger.error("unhandled error on %s %s", request.method, request.url.path,
+                 exc_info=exc, extra={"error_id": error_id})
     return JSONResponse(
         status_code=500,
-        content={"detail": "Something went wrong. The error has been logged."},
+        content={"detail": f"Something went wrong, reference {error_id}. The error has been logged.",
+                 "error_id": error_id},
     )
 
 
 app.include_router(auth_router.router)
+# Local accounts (AUTH_PROVIDER=local): every route 404s otherwise.
+from backend.routers import local_auth as local_auth_router  # noqa: E402
+
+app.include_router(local_auth_router.router)
 app.include_router(models_router.router)
 # The one search for everything (the header's search box, ⌘K).
 app.include_router(search_router.router)
@@ -277,6 +312,8 @@ app.include_router(joint_router.router)
 app.include_router(rcm_router.router)
 app.include_router(maintenance_router.router)
 app.include_router(maintenance_router.public_router)
+app.include_router(webhooks_router.router)
+app.add_exception_handler(webhooks_router.webhooks.WebhookError, webhooks_router.refused_handler)
 app.add_exception_handler(maintenance_router.WriteDenied, maintenance_router.write_denied_handler)
 app.include_router(excel_router.router)
 app.include_router(teams_router.router)
@@ -297,6 +334,8 @@ app.include_router(field_reports_router.router)
 # routes win over the generic {tool}/{action} ones.
 # A device that works offline: its queued changes, once each (fixed routes, before the generic ones).
 app.include_router(maintenance_sync_router.router)
+# The workspace's maintenance data as files (fixed routes, before the generic ones).
+app.include_router(maintenance_exports_router.router)
 app.include_router(api_tools_router.router)
 app.include_router(email_prefs_router.router)
 app.include_router(editor_prefs_router.router)
@@ -363,8 +402,15 @@ def app_config() -> dict:
     from backend.services import assistant as assistant_service
     from backend.services import mcp_switch
 
+    from backend import extensions
+
     return {
         "auth": not config.AUTH_DISABLED,
+        # Which sign-in: "firebase", "local" (accounts in this install) or "none".
+        "auth_provider": "none" if config.AUTH_DISABLED else config.AUTH_PROVIDER,
+        "local_accounts": bool(config.LOCAL_AUTH),
+        # Notices for everyone (a banner), from installed extensions.
+        "notices": extensions.notices(),
         "ai": assistant_service.enabled(),
         "billing": bool(config.BILLING_ENABLED or config.STRIPE_API_KEY),
         "reliability_agent": bool(config.RELIABILITY_AGENT_ENABLED),
@@ -462,6 +508,10 @@ def distributions_endpoint() -> dict:
         ),
     ]
     discrete = [
+        # Best fit for counts (#927): every discrete model on the same counts, ranked as Best fit ranks.
+        {"id": DISCRETE_BEST_ID, "name": "Best fit for counts (auto)", "covariates": False, "discrete": True,
+         "params": []},
+    ] + [
         {"id": key, "name": entry["name"], "covariates": False,
          "discrete": True, "params": list(getattr(entry["dist"], "parameter_names", [])),
          **more_models.picker_flags(entry)}
@@ -476,8 +526,18 @@ def distributions_endpoint() -> dict:
         {"id": key, "name": entry["name"], "covariates": True, "params": [],
          "effect": entry.get("effect"), **more_models.picker_flags(entry),
          # Covariates that change over time (#60): SurPyval's fit_tvc_from_df.
-         "tvc": hasattr(entry["fitter"], "fit_tvc_from_df")}
+         "tvc": hasattr(entry["fitter"], "fit_tvc_from_df") and not entry.get("cure")}
         for key, entry in REGRESSION_MODELS.items()
+    ]
+    # Correlated lives: two or more life columns of one dataset, joined by a copula.
+    correlated = [
+        {"id": correlated_lives.ID, "name": correlated_lives.NAME, "covariates": False, "correlated": True,
+         "more": True, "params": [], "methods": ["MLE"],
+         "families": [{"id": correlated_lives.BEST, "name": "Best (lowest AIC)"},
+                      *({"id": k, "name": e["name"], "max_lives": e["max_lives"]}
+                        for k, e in correlated_lives.FAMILIES.items())],
+         "margins": [{"id": k, "name": e["name"]} for k, e in correlated_lives.MARGINS.items()]
+                    + [{"id": correlated_lives.BEST, "name": "Best (lowest AIC)"}]},
     ]
     # Two clocks (hours and starts, cycles, landings...): offered only when a second clock is given.
     two_clock = [
@@ -486,8 +546,10 @@ def distributions_endpoint() -> dict:
         for key, entry in two_clocks.MODELS.items()
     ]
     return {"distributions": plain + discrete + nonparametric + more_models.flexible_listing() + regression
-            + two_clock,
-            "fit_methods": FIT_METHODS}
+            + two_clock + correlated,
+            "fit_methods": FIT_METHODS,
+            # A probability-plot fit's choices: the plotting position and the regression direction.
+            "mpp_positions": MPP_POSITIONS, "mpp_directions": MPP_DIRECTIONS}
 
 
 def _readable_dataset(session, dataset_id: str, ctx):
@@ -497,6 +559,50 @@ def _readable_dataset(session, dataset_id: str, ctx):
 
     dataset, _ = access_service.fetch_readable(session, "datasets", Dataset, dataset_id, ctx)
     return None if dataset is None or dataset.id in ctx.hidden else dataset
+
+
+@app.post("/api/zero-failure")
+def zero_failure_endpoint(
+    file: UploadFile | None = File(default=None),
+    dataset_id: str | None = Form(default=None),
+    x: str | None = Form(default=None),
+    c: str | None = Form(default=None),
+    n: str | None = Form(default=None),
+    c_invert: str | None = Form(default=None),
+    c_map: str | None = Form(default=None),
+    shape: float = Form(default=1.0),
+    confidence: float = Form(default=0.9),
+    mission: float | None = Form(default=None),
+    unit: str | None = Form(default=None),
+    session=Depends(get_session),
+    user: dict = Depends(get_current_user),
+    ctx: access_service.AccessCtx = Depends(access_service.get_access),
+) -> JSONResponse:
+    """The zero-failure bound (backend.zero_failure) for data in which no unit has failed: each unit's time
+    on test from the mapped columns, an assumed Weibull shape (1: exponential), the confidence and the
+    mission time. Saves nothing."""
+    from backend import zero_failure
+
+    mapping = {k: v for k, v in {"x": x, "c": c, "n": n}.items() if v}
+    try:
+        if dataset_id:
+            dataset = _readable_dataset(session, dataset_id, ctx)
+            if dataset is None:
+                return JSONResponse(status_code=404, content={"detail": "Dataset not found."})
+            df = datasets_service.load_dataframe(dataset)
+        elif file is not None:
+            df = read_dataframe(read_upload(file))
+        else:
+            return JSONResponse(status_code=422, content={"detail": "Provide a CSV file or a dataset_id."})
+        options = options_from_form(c_invert=c_invert, c_map=c_map) or {}
+        if mapping.get("c") and options.get(fitting_module.CENSOR_MAP_KEY):
+            df = fitting_module.map_censor_column(df, mapping["c"], options[fitting_module.CENSOR_MAP_KEY])
+        elif mapping.get("c") and options.get(fitting_module.CENSOR_INVERT_KEY):
+            df = fitting_module.invert_censor_column(df, mapping["c"])
+        times, counts = zero_failure.from_fit_inputs(fitting_module.build_fit_inputs(df, mapping))
+        return JSONResponse(content=zero_failure.bound(times, counts, shape, confidence, mission, unit or ""))
+    except (FitError, ValueError) as exc:
+        return JSONResponse(status_code=422, content={"detail": client_message(exc)})
 
 
 @app.post("/api/data-reading")
@@ -557,6 +663,8 @@ def fit_endpoint(
     tr: str | None = Form(default=None),
     x2: str | None = Form(default=None),
     x2_unit: str | None = Form(default=None),
+    # Correlated lives: the other lives, their distributions and the copula, as JSON.
+    correlated: str | None = Form(default=None),
     i: str | None = Form(default=None),
     e: str | None = Form(default=None),
     g: str | None = Form(default=None),
@@ -571,6 +679,8 @@ def fit_endpoint(
     mixture: str | None = Form(default=None),
     mixture_distribution: str | None = Form(default=None),
     how: str | None = Form(default=None),
+    heuristic: str | None = Form(default=None),
+    rr: str | None = Form(default=None),
     c_invert: str | None = Form(default=None),
     include_mixtures: str | None = Form(default=None),
     criterion: str | None = Form(default=None),
@@ -623,6 +733,7 @@ def fit_endpoint(
             offset, zi, lfp, fixed, mixture, mixture_distribution, how, c_invert=c_invert,
             include_mixtures=include_mixtures, c_map=c_map, criterion=criterion,
             frailty_family=frailty_family, u_col=u_col, item_lives=item_lives, x2_unit=x2_unit,
+            heuristic=heuristic, rr=rr, correlated=correlated,
         )
         options = regression_diagnostics.with_cox_form(options, cox)  # Cox ties / strata / cluster (#61)
         result = fit(
@@ -641,11 +752,14 @@ def fit_endpoint(
         return JSONResponse(status_code=422, content={"detail": client_message(exc)})
     except HTTPException:
         raise
-    except Exception:  # pragma: no cover - defensive
-        logger.exception("Unexpected error fitting %s model", distribution)
+    except Exception as exc:  # defensive: a bug, or a library failing unexpectedly
+        from backend.errors import log_internal
+
+        ref = log_internal(exc, "fit")
         return JSONResponse(
             status_code=500,
-            content={"detail": "Failed to fit the model. The error has been logged."},
+            content={"detail": f"Failed to fit the model, reference {ref}. The error has been logged.",
+                     "error_id": ref},
         )
     # Point the (unsaved) calculator at the in-memory evaluate / confidence
     # endpoints. A parametric regression model has bands at its covariates
@@ -661,8 +775,16 @@ def fit_endpoint(
             functions["life_path"] = f"/api/life/{functions['model_id']}"
         else:
             functions.update(regression_bands.notes(result))
+        if (result.get("gof_test") or {}).get("p_available"):
+            # The Anderson-Darling p-value, on asking (never inside the fit: it refits the model).
+            functions["gof_test_path"] = f"/api/gof-test/{functions['model_id']}"
+        if result.get("kind") == "distribution" and not result.get("no_finite_maximum"):
+            # The Diagnostics tab's likelihood contour, on asking (two-parameter fits; others say why not).
+            functions["contour_path"] = f"/api/likelihood-contour/{functions['model_id']}"
         if result.get("kind") == two_clocks.KIND:  # the life at a usage rate (two clocks)
             functions["at_rate_path"] = f"/api/at-rate/{functions['model_id']}"
+        if result.get("kind") == correlated_lives.KIND:  # the joint reliability at one time per life
+            functions["joint_path"] = f"/api/joint-reliability/{functions['model_id']}"
         if result.get("kind") == "regression":  # the residual plots (#61)
             functions["residuals_path"] = f"/api/residuals/{functions['model_id']}"
     return JSONResponse(content=result)
@@ -693,6 +815,37 @@ def evaluate_endpoint(
         )
     except FitError as exc:
         return JSONResponse(status_code=422, content={"detail": client_message(exc)})
+
+
+@app.post("/api/gof-test/{model_id}")
+def gof_test_endpoint(model_id: str, user: dict = Depends(get_current_user)) -> JSONResponse:
+    """The Anderson-Darling p-value of an unsaved fit (backend.gof_test.test): a parametric bootstrap,
+    capped by time, saying how many refits it used. Never part of the fit request itself; a saved
+    model's twin is ``POST /api/models/{id}/gof-test``. Same access rule as :func:`evaluate_endpoint`."""
+    from backend import gof_test
+
+    try:
+        entry = _entry_for(model_id, user["uid"])
+    except ModelNotFound:
+        return JSONResponse(status_code=404, content={"detail": "Model not found: fit again to test it."})
+    out = gof_test.test(entry.get("model"))
+    if out is None:
+        return JSONResponse(status_code=422, content={
+            "detail": "This model can't be tested: it needs its data, and a single fitted distribution."})
+    return JSONResponse(content=out)
+
+
+@app.post("/api/likelihood-contour/{model_id}")
+def likelihood_contour_endpoint(model_id: str, user: dict = Depends(get_current_user)) -> JSONResponse:
+    """The likelihood contour of an unsaved fit (backend.likelihood_contour.contour); a saved model's twin is
+    ``POST /api/models/{id}/likelihood-contour``. Same access rule as :func:`evaluate_endpoint`."""
+    from backend import likelihood_contour
+
+    try:
+        entry = _entry_for(model_id, user["uid"])
+    except ModelNotFound:
+        return JSONResponse(status_code=404, content={"detail": "Model not found: fit again to see the contour."})
+    return JSONResponse(content=likelihood_contour.contour(entry.get("model")))
 
 
 @app.post("/api/confidence/{model_id}")
@@ -775,6 +928,24 @@ def at_rate_endpoint(
         return JSONResponse(status_code=422, content={"detail": client_message(exc, "Invalid usage rate.")})
 
 
+@app.post("/api/joint-reliability/{model_id}")
+def joint_reliability_endpoint(
+    model_id: str,
+    body: dict = Body(default={}),
+    user: dict = Depends(get_current_user),
+) -> JSONResponse:
+    """A fresh (unsaved) correlated-lives fit's joint reliability at ``{"at": [t1, t2, ...]}``
+    (one time per life): as ``/api/models/{id}/joint-reliability``. Same access rule as
+    :func:`evaluate_endpoint`."""
+    try:
+        entry = _entry_for(model_id, user["uid"])
+        return JSONResponse(content=correlated_lives.joint_for(entry["model"], body))
+    except ModelNotFound:
+        return JSONResponse(status_code=404, content={"detail": "Model not found — re-fit it."})
+    except (ValueError, TypeError) as exc:
+        return JSONResponse(status_code=422, content={"detail": client_message(exc, "Invalid times.")})
+
+
 # ---------------------------------------------------------------------------
 # Frontend (single-port hosting)
 # ---------------------------------------------------------------------------
@@ -812,6 +983,8 @@ SPA_ROOTS = frozenset({
     # Public pages (cloud builds) and sign-in.
     "blog", "whats-new", "learn", "guides", "reference", "api-docs", "p", "terms", "privacy",
     "unsubscribe", "login", "oauth",
+    # Local accounts (self-hosted): choosing a password from a one-time link.
+    "set-password",
     "weibull-analysis-software", "rcm-software", "reliability-block-diagram-software",
     "reliability-analysis-software",
     # The signed-in app.
@@ -819,6 +992,10 @@ SPA_ROOTS = frozenset({
     "forecasts", "predictions", "reports",
     "maintainability", "libraries",
     "agent", "team", "settings", "tokens", "billing", "changes", "data-model",
+    # What the code on a printed label opens (backend/maintenance/labels.py).
+    "a",
+    # Local accounts (self-hosted): the administrators' page of people.
+    "organisation",
     # Placeholder pages (frontend/src/plannedPages.js).
     "requirements", "failures", "risk",
     # Its earlier addresses, which redirect (frontend/src/redirects.js).

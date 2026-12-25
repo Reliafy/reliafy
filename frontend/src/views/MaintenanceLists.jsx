@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
+import Card, { CardHeader } from "../components/ui/Card.jsx";
 import Switch from "../components/ui/Switch.jsx";
 import { Link, useNavigate, useParams } from "react-router-dom";
 import {
@@ -12,7 +13,6 @@ import {
   setClassCosts,
   setClassReplacementCost,
   getMaintenanceLocation,
-  getMaintenanceOverview,
   getPositionClasses,
   adjustMaintenanceStock,
   countMaintenanceStock,
@@ -26,18 +26,20 @@ import {
 } from "../api.js";
 import PageHeader from "../components/ui/PageHeader.jsx";
 import MaintenancePhotos from "../components/MaintenancePhotos.jsx";
+import WorkingDays from "../components/WorkingDays.jsx";
 import { PlusIcon, RowLink, rowOpen } from "../components/LibRows.jsx";
-import {
-  DocumentsCard, Field, FormModal, LifeTable, Proposals, flatten, fmtDate, today as workspaceToday,
-} from "../components/MaintenanceParts.jsx";
+import { DocumentsCard, Field, LifeTable, Proposals, fmtDate, today as workspaceToday } from "../components/MaintenanceParts.jsx";
+import FormModal from "../components/ui/FormModal.jsx";
+import { TreeCapNotice, useTreeFull } from "../components/StorageCap.jsx";
 import { NewPositionModal } from "./MaintenanceHome.jsx";
 import { costText, costValue } from "../maintenanceFields.js";
 import { roleLabel } from "../maintenanceSpares.js";
-import { countsText, inheritedText } from "../maintenanceLocations.js";
+import { countsText, inheritedText, placePositions } from "../maintenanceLocations.js";
 import { ASSETS_LIST_PATH, openWorkPath } from "../maintenanceAssets.js";
 import { subjectBadge } from "../maintenanceSubjects.js";
 import { TasksCard, WorkOrdersCard } from "../components/MaintenanceTasks.jsx";
 import { useWorkManagementOn } from "../ConfigProvider.jsx";
+import { useCmms } from "../RolesProvider.jsx";
 import {
   ItemClassesSection, KindFilters, PartKindModal, useKinds,
 } from "../components/MaintenanceItemClasses.jsx";
@@ -49,23 +51,42 @@ import SegmentedControl from "../components/ui/SegmentedControl.jsx";
 import Plot from "../components/Plot.jsx";
 import ResultSummary from "../components/ui/ResultSummary.jsx";
 import { ACCENT, INK } from "../plotTheme.js";
-import { formatNumber, formatPercent } from "../format.js";
+import { formatBound, formatCount, formatNumber, formatPercent } from "../format.js";
 import {
   FORECAST_PERIODS, horizonText, money, moneyRange, periodLabels, rangeText, spareCover,
 } from "../maintenanceForecast.js";
+import SectionToolbar from "../components/SectionToolbar.jsx";
 import "./Maintenance.css";
-import { tooLong } from "../maintenanceText.js";
+import { lengthMissing, nameMissing, tooLong } from "../maintenanceText.js";
 import { PageTitle } from "../components/usePageTitle.js";
 import LoadFailed from "../components/LoadFailed.jsx";
 import { isNotFound } from "../components/loadFailed.js";
-import { DeleteTreeModal } from "../components/DeleteTree.jsx";
+import { useDeleteTree } from "../components/DeleteTree.jsx";
 import { NewPartModal } from "../components/PartForms.jsx";
 import { partsInBranch } from "../explorerTabs.js";
 import { countIsOld, countedText } from "../sparesYear.js";
 import { itemTreePath, productPath } from "../products.js";
 import { DateInput } from "../components/ui/DateTimeInput.jsx";
 import Loading from "../components/ui/Loading.jsx";
-import { Select } from "../components/ui/Controls.jsx";
+import { Select, TextInput } from "../components/ui/Controls.jsx";
+import QuantityInput from "../components/ui/QuantityInput.jsx";
+import { workspaceCurrency } from "../money.js";
+import PlaceStore from "../components/PlaceStore.jsx";
+import Panel from "../components/Panel.jsx";
+import Fold from "../components/ui/Fold.jsx";
+import { paramLabel } from "../paramLabels.js";
+import { modelDistId } from "../explorerModelSide.js";
+import { LEVEL_TEXT } from "../levels.js";
+import Callout from "../components/ui/Callout.jsx";
+import Button from "../components/ui/Button.jsx";
+import Chip from "../components/ui/Chip.jsx";
+import EmptyState from "../components/ui/EmptyState.jsx";
+import { orderLateText } from "../maintenanceOrders.js";
+import Section from "../components/ui/Section.jsx";
+import { useViewOnly, ViewOnlyNote } from "../components/MaintenanceDoor.jsx";
+import PhoneAsset from "../components/PhoneAsset.jsx";
+import ReportProblem from "../components/ReportProblem.jsx";
+import { labelsPath } from "../labels.js";
 
 const crumbs = [{ label: "Assets", to: "/asset-register" }];
 
@@ -80,19 +101,19 @@ export function NewItemModal({ locations, locationId = null, onClose, onDone }) 
   const [where, setWhere] = useState(locationId || "");
   return (
     <FormModal title="New item" submitLabel="Create"
-               canSubmit={!!name.trim() && !tooLong(name) && !tooLong(serial)} onClose={onClose}
+               canSubmit={!nameMissing(name) && !tooLong(serial)} missing={nameMissing(name, "the item") || lengthMissing(serial, "the serial number")} onClose={onClose}
                onSubmit={async () => {
                  const item = await createMaintenanceItem({ name, serial });
                  if (where) await placeMaintenanceItem(item.id, where);
                  onDone(item);
                }}>
-      <p className="lib-date">An item is one physical thing, with its own history. To fit a new one, open the
+      <p className="text-muted">An item is one physical thing, with its own history. To fit a new one, open the
         position it goes in and fit it there instead.</p>
       <Field label="Name" text={name}>
-        <input autoFocus value={name} onChange={(e) => setName(e.target.value)} placeholder="e.g. Spare seal kit, Motor M-118" />
+        <TextInput autoFocus value={name} onChange={(e) => setName(e.target.value)} placeholder="e.g. Spare seal kit, Motor M-118" />
       </Field>
-      <Field label="Serial number (optional)" text={serial}>
-        <input value={serial} onChange={(e) => setSerial(e.target.value)} placeholder="e.g. SK-0042" />
+      <Field label="Serial number" optional text={serial}>
+        <TextInput value={serial} onChange={(e) => setSerial(e.target.value)} placeholder="e.g. SK-0042" />
       </Field>
       <Field label="Where it is">
         <Select value={where} onChange={(e) => setWhere(e.target.value)}>
@@ -114,23 +135,25 @@ export function NewLocationModal({ locations, parentId = null, asset = false, de
   const [name, setName] = useState("");
   const [parent, setParent] = useState(parentId || "");
   const top = (!asset && parent) || null;
+  const full = useTreeFull();
   return (
     <FormModal title={asset ? "New asset" : "New location"} submitLabel="Create" pendingLabel="Adding…"
-               canSubmit={!!name.trim() && !tooLong(name)} onClose={onClose}
+               canSubmit={!full.why && !nameMissing(name)} missing={full.why || nameMissing(name, asset ? "the asset" : "the location")} onClose={onClose}
                onSubmit={async () => onDone(await createMaintenanceLocation({
                  name, parent_id: top, ...(designOf && !top ? { design_of: designOf } : {}),
-               }))}>
+               }), { parentId: top })}>
+      <TreeCapNotice hit={full.hit} />
       {designOf && (
-        <p className="lib-date">A part of the product's physical layout (an arm, a bay). Place its positions there;
+        <p className="text-muted">A part of the product's physical layout (an arm, a bay). Place its positions there;
           items built from it carry a copy.</p>
       )}
       {asset && (
-        <p className="lib-date">An asset is a place you look after: a house, a site, a plant. Add the rooms or
+        <p className="text-muted">An asset is a place you look after: a house, a site, a plant. Add the rooms or
           areas inside it from its page, then say where each position is.</p>
       )}
-      <Field label="Name" text={name}>
-        <input autoFocus value={name} onChange={(e) => setName(e.target.value)}
-               placeholder={asset ? "e.g. 12 Smith Street, North mine site" : designOf ? "e.g. Forward left arm, Battery bay" : "e.g. Laundry, Garage, Store A"} />
+      <Field label="Name" text={name}
+             help={asset ? "Such as 12 Smith Street or North mine site." : designOf ? "Such as Forward left arm or Battery bay." : "Such as Laundry, Garage or Store A."}>
+        <TextInput autoFocus value={name} onChange={(e) => setName(e.target.value)} />
       </Field>
       {!asset && (
         <Field label="Inside">
@@ -145,9 +168,14 @@ export function NewLocationModal({ locations, parentId = null, asset = false, de
 }
 
 export function MaintenanceLocation() {
-  const workOrders = useWorkManagementOn();
+  const treeOnly = useViewOnly({ tree: true });
+  // With the tree and failure reports alone (RolesProvider useCmms): the place, what's inside it, its
+  // positions and items; no work, conditions or photos.
+  const cmms = useCmms();
+  const workOrders = useWorkManagementOn() && cmms;
   const { id } = useParams();
   const navigate = useNavigate();
+  const deleteTree = useDeleteTree();
   const [loc, setLoc] = useState(null);
   const [all, setAll] = useState([]);
   const [modal, setModal] = useState(null);
@@ -178,68 +206,82 @@ export function MaintenanceLocation() {
         title={loc.name} id={loc.id}
         meta={[loc.description, countsText({ ...loc.counts, open_work_orders: 0 })].filter(Boolean).join(" · ")
           || (loc.path.length ? "Location" : "Asset")}
-        actions={<button className="secondary" onClick={() => setModal("child")}><PlusIcon /> Location inside</button>}
+        actions={(
+          <>
+            <button disabled={!!treeOnly} className="secondary" onClick={() => setModal("child")}><PlusIcon /> Location inside</button>
+            {!loc.design_of && <ReportProblem desktop on={loc} />}
+          </>
+        )}
         primary={canHoldPositions
-          ? <button onClick={() => setModal("position")}><PlusIcon /> Add a position here</button>
-          : <button onClick={() => setModal("rename")}>Rename</button>}
-        menu={(
+          ? <button disabled={!!treeOnly} onClick={() => setModal("position")}><PlusIcon /> Add a position here</button>
+          : <button disabled={!!treeOnly} onClick={() => setModal("rename")}>Rename</button>}
+        menu={treeOnly ? null : (
           <>
             {canHoldPositions && <button className="ovm-item" onClick={() => setModal("rename")}>Rename…</button>}
-            <button className="ovm-item danger" onClick={() => setModal("delete")}>Delete…</button>
+            {!loc.design_of && <button className="ovm-item" onClick={() => navigate(labelsPath({ inside: loc.id, only: true }))}>Print a label…</button>}
+            <button className="ovm-item danger" onClick={async () => {
+              // Gone with the places inside and the positions there: the Assets list shows the toast with Undo.
+              const done = await deleteTree({ kind: "location", id: loc.id, name: loc.name });
+              if (done) navigate(ASSETS_LIST_PATH, { state: { deleted: done.toast } });
+            }}>Delete…</button>
           </>
         )}
       />
+      <ViewOnlyNote report={!loc.design_of} />
+      {!loc.design_of && <PhoneAsset on={loc} view={loc} onChanged={refresh} />}
+      {/* The record as one Panel at page width: its parts as Panel sections (Panel.jsx). */}
+      <Panel mode="inline" bare className="maint-record" ariaLabel={`${loc.name}: the place`}>
       {loc.design_of && (
-        <p className="card lib-date">
+        <Card as="p" className="text-muted">
           Part of the physical layout of the product{" "}
           <Link to={`${productPath(loc.design_of.id)}?arrange=locations&sel=${encodeURIComponent(loc.id)}`}>{loc.design_of.name}</Link>:
           where its positions sit. It's a design, so nothing is stored or worked on here; items built from it carry a copy.
-        </p>
+        </Card>
       )}
       {loc.carried_by && (
-        <p className="card lib-date">
+        <Card as="p" className="text-muted">
           Carried by <Link to={itemTreePath(loc.carried_by.id)}>{loc.carried_by.name}</Link> (a copy of its product's
           layout): it is wherever the item is kept, and moves with it.
-        </p>
+        </Card>
       )}
       {loc.children.length > 0 && (
-        <section className="card">
-          <div className="maint-head"><h2>Inside it</h2></div>
+        <Panel.Section title="Inside it" headingLevel={2} page>
           <ul className="maint-list">{loc.children.map((c) => (
             <li key={c.id}><Link to={`/asset-register/locations/${c.id}`}>{c.name}</Link>
               {(c.positions > 0 || c.items > 0) && (
-                <span className="lib-date"> · {[c.positions && `${c.positions} position${c.positions === 1 ? "" : "s"}`,
+                <span className="text-muted"> · {[c.positions && `${c.positions} position${c.positions === 1 ? "" : "s"}`,
                   c.items && `${c.items} item${c.items === 1 ? "" : "s"} placed`].filter(Boolean).join(", ")}</span>
               )}</li>
           ))}</ul>
-        </section>
+        </Panel.Section>
       )}
       {!loc.design_of && workOrders && <OpenWorkHere loc={loc} />}
-      <LocationPositions loc={loc} onAdd={canHoldPositions ? addPosition : null} />
-      {!loc.design_of && <section className="card">
-        <div className="maint-head"><h2>Items placed here</h2></div>
+      <LocationPositions loc={loc} onAdd={canHoldPositions && !treeOnly ? addPosition : null} />
+      {!loc.design_of && <Panel.Section title="Items placed here" headingLevel={2} page>
         {loc.items.length === 0 ? (
-          <p className="lib-date">No spares or items away from their positions here. (Fitted items are where their
-            positions are; place an item that isn't fitted from its page.)</p>
+          <EmptyState inline>No spares or items away from their positions here. (Fitted items are where their
+            positions are; place an item that isn't fitted from its page.)</EmptyState>
         ) : (
           <ul className="maint-list">
             {loc.items.map((i) => (
               <li key={i.id}><Link to={`/asset-register/items/${i.id}`}>{i.name}</Link>
-                <span className="lib-date">
+                <span className="text-muted">
                   {i.location.id !== loc.id && <> · in <Link to={`/asset-register/locations/${i.location.id}`}>{i.location.name}</Link></>}
                   {" "}· since {fmtDate(i.since)}</span></li>
             ))}
           </ul>
         )}
-      </section>}
-      {!loc.design_of && <TasksCard subject={{ kind: "location", id: loc.id, name: loc.name }} tasks={loc.tasks || []} onChanged={refresh}
+      </Panel.Section>}
+      {!loc.design_of && cmms && <TasksCard subject={{ kind: "location", id: loc.id, name: loc.name }} tasks={loc.tasks || []} onChanged={refresh}
                  emptyText={"No tasks on this place. Add a round or walkdown, an Ex (hazardous-area) inspection, or a "
                    + (workOrders ? "building or area check: it raises one work order here, and can list every position here to check."
                      : "building or area check, in the plan for this place.")} />}
-      {(loc.work_orders || []).length > 0 && <WorkOrdersCard workOrders={loc.work_orders} />}
-      <ConditionsCard target={{ id: loc.id, name: loc.name, kind: "Location" }} view={loc} onChanged={refresh} />
-      <MaintenancePhotos targetId={loc.id} targetKind="Location" targetName={loc.name} photos={loc.photos} onChanged={refresh} />
-      {loc.coordinates && <p className="lib-date">Coordinates: {loc.coordinates.lat}, {loc.coordinates.lon}</p>}
+      {canHoldPositions && cmms && <PlaceStore loc={loc} />}
+      {canHoldPositions && workOrders && <Panel.Section title="Working days" headingLevel={2} page><WorkingDays locationId={loc.id} /></Panel.Section>}
+      {cmms && (loc.work_orders || []).length > 0 && <WorkOrdersCard workOrders={loc.work_orders} />}
+      {cmms && <ConditionsCard target={{ id: loc.id, name: loc.name, kind: "Location" }} view={loc} onChanged={refresh} />}
+      {cmms && <MaintenancePhotos targetId={loc.id} targetKind="Location" targetName={loc.name} photos={loc.photos} onChanged={refresh} />}
+      {loc.coordinates && <p className="text-muted">Coordinates: {loc.coordinates.lat}, {loc.coordinates.lon}</p>}
       {modal === "child" && <NewLocationModal locations={all} parentId={loc.id} onClose={() => setModal(null)}
                                               onDone={(l) => { setModal(null); navigate(`/asset-register/locations/${l.id}`); }} />}
       {modal === "position" && (
@@ -247,11 +289,7 @@ export function MaintenanceLocation() {
                               onCreated={() => { setModal(null); refresh(); }} />
       )}
       {modal === "rename" && <RenameLocation loc={loc} onClose={() => setModal(null)} onDone={(d) => { setLoc(d); setModal(null); }} />}
-      {modal === "delete" && (
-        // Gone with the places inside and the positions there: the Assets list shows the toast with Undo.
-        <DeleteTreeModal kind="location" id={loc.id} name={loc.name} onClose={() => setModal(null)}
-                         onDone={(answer, done) => navigate(ASSETS_LIST_PATH, { state: { deleted: done } })} />
-      )}
+      </Panel>
     </div>
   );
 }
@@ -267,70 +305,60 @@ function OpenWorkHere({ loc }) {
       .then((d) => setOpen(d.work_orders)).catch(() => setOpen([]));
   }, [loc]);
   return (
-    <section className="card">
-      <div className="maint-head">
-        <h2>Open work here</h2>
-        {open?.length > OPEN_HERE && <Link to={openWorkPath(loc.id)} className="lib-date">All {open.length}</Link>}
-      </div>
+    <Panel.Section title="Open work here" headingLevel={2} page aside={<>{open?.length > OPEN_HERE && <Link to={openWorkPath(loc.id)} className="text-muted">All {open.length}</Link>}</>}>
       {open === null ? <Loading /> : open.length === 0 ? (
-        <p className="lib-date">No open work orders here.</p>
+        <EmptyState inline>No open work orders here.</EmptyState>
       ) : (
-        <div className="maint-scroll"><table className="lib-table">
+        <div className="maint-scroll"><table className="table">
           <thead><tr><th>#</th><th>Title</th><th>On</th><th>Due</th></tr></thead>
           <tbody>
             {open.slice(0, OPEN_HERE).map((w) => (
-              <tr key={w.id} className="lib-row" onClick={rowOpen(navigate, `/maintenance/work-orders/${w.id}`)}>
+              <tr key={w.id} className="is-clickable" onClick={rowOpen(navigate, `/maintenance/work-orders/${w.id}`)}>
                 <td>{w.number}</td>
                 <td><RowLink to={`/maintenance/work-orders/${w.id}`}>{w.title}</RowLink></td>
                 <td>{w.subject?.name}{subjectBadge(w.subject) && <> <span className="maint-badge">{subjectBadge(w.subject)}</span></>}
-                  {w.location && ![loc.id, w.subject?.id].includes(w.location.id) && <div className="lib-date">{w.location.name}</div>}</td>
-                <td className="lib-date">{fmtDate(w.due)}</td>
+                  {w.location && ![loc.id, w.subject?.id].includes(w.location.id) && <div className="text-muted sm">{w.location.name}</div>}</td>
+                <td><span className="text-muted sm maint-nowrap">{fmtDate(w.due)}</span>
+                  {w.overdue && <> <Chip tone="danger">{orderLateText(w, workspaceToday()) || "late"}</Chip></>}</td>
               </tr>
             ))}
           </tbody>
         </table></div>
       )}
-    </section>
+    </Panel.Section>
   );
 }
 
 // The positions at a location (set on them or inherited, here or inside it), by the
 // system each belongs to, with what's fitted to each.
 function LocationPositions({ loc, onAdd = null }) {
-  const workOrders = useWorkManagementOn();
+  const cmms = useCmms();
+  const workOrders = useWorkManagementOn() && cmms;
   return (
-    <section className="card">
-      <div className="maint-head">
-        <h2>Positions here</h2>
-        {onAdd && loc.systems.length > 0 && (
+    <Panel.Section title="Positions here" headingLevel={2} page aside={<>{onAdd && loc.systems.length > 0 && (
           <button type="button" className="secondary sm" onClick={onAdd}><PlusIcon /> Add a position here</button>
-        )}
-      </div>
+        )}</>}>
       {loc.systems.length === 0 ? (
-        <div className="maint-empty-add">
-          <p className="lib-date">No positions here yet. Add one here (a pump, a boiler, a pump set with its motor
-            inside), or set an existing position's location on its page: the positions inside it follow, and so does
-            whatever is fitted.</p>
-          {onAdd && <button type="button" onClick={onAdd}><PlusIcon /> Add a position here</button>}
-        </div>
+        <EmptyState card={false} body="No positions here yet. Add one here (a pump, a boiler, a pump set with its motor inside), or set an existing position's location on its page: the positions inside it follow, and so does whatever is fitted."
+                    action={onAdd && <button type="button" onClick={onAdd}><PlusIcon /> Add a position here</button>} />
       ) : loc.systems.map((g) => (
         <div key={g.system.id} className="maint-group">
           <h3>
             <Link to={`/asset-register/${g.system.kind === "Item" ? "items" : "positions"}/${g.system.id}`}>{g.system.name}</Link>
-            <span className="lib-date"> · {g.count} here</span>
+            <span className="text-muted"> · {g.count} here</span>
           </h3>
-          <div className="maint-scroll"><table className="lib-table">
+          <div className="maint-scroll"><table className="table">
             <thead><tr><th>Position</th><th>Where</th><th>Fitted</th>{workOrders && <th>Work</th>}</tr></thead>
             <tbody>
               {g.positions.map((r) => (
                 <tr key={r.id}>
-                  <td><Link to={`/asset-register/positions/${r.id}`}>{r.path}</Link>{r.tag && <span className="lib-date"> · {r.tag}</span>}</td>
-                  <td className="lib-date">
+                  <td><Link to={`/asset-register/positions/${r.id}`}>{r.path}</Link>{r.tag && <span className="text-muted sm"> · {r.tag}</span>}</td>
+                  <td className="text-muted sm">
                     {r.location.id !== loc.id && <><Link to={`/asset-register/locations/${r.location.id}`}>{r.location.name}</Link> · </>}
                     {r.direct ? "set here" : inheritedText({ inherited: true, inherited_from: r.inherited_from })}
                   </td>
-                  <td>{r.item ? <Link to={`/asset-register/items/${r.item.id}`}>{r.item.name}</Link> : <span className="lib-date">nothing fitted</span>}</td>
-                  {workOrders && <td>{r.open_work_orders > 0 ? <span className="maint-badge">{r.open_work_orders} open</span> : <span className="lib-date">—</span>}</td>}
+                  <td>{r.item ? <Link to={`/asset-register/items/${r.item.id}`}>{r.item.name}</Link> : <span className="text-muted sm">nothing fitted</span>}</td>
+                  {workOrders && <td>{r.open_work_orders > 0 ? <span className="maint-badge maint-nowrap">{r.open_work_orders} open</span> : <span className="text-muted sm">—</span>}</td>}
                 </tr>
               ))}
             </tbody>
@@ -338,23 +366,22 @@ function LocationPositions({ loc, onAdd = null }) {
         </div>
       ))}
       {loc.positions_truncated && (
-        <p className="lib-date">Showing the first {loc.systems.reduce((n, g) => n + g.positions.length, 0)} of{" "}
+        <p className="text-muted">Showing the first {loc.systems.reduce((n, g) => n + g.positions.length, 0)} of{" "}
           {loc.counts.positions} positions.</p>
       )}
-    </section>
+    </Panel.Section>
   );
 }
 
-// New position at a place: the shared form, its Location filled with this place.
+// New position at a place: the shared form, its Location filled with this place. Inside offers
+// the positions at this place (the pump an impeller goes in), read with the page, so they're
+// there at once; none means straight at the place.
 function NewPositionFromPlace({ loc, locations, onClose, onCreated }) {
-  const [positions, setPositions] = useState([]);
-  useEffect(() => {
-    getMaintenanceOverview().then((d) => setPositions(flatten(d.tree))).catch(() => {});
-  }, []);
+  const positions = placePositions(loc);
   // The place itself is always a choice, even before its layout's list has come back.
   const places = locations.some((l) => l.id === loc.id) ? locations : [...locations, { id: loc.id, name: loc.name }];
   return (
-    <NewPositionModal positions={positions} locations={places} locationId={loc.id}
+    <NewPositionModal positions={positions} locations={places} locationId={loc.id} emptyLabel={`None: straight at ${loc.name}`}
                       onClose={onClose} onCreated={onCreated} />
   );
 }
@@ -363,10 +390,10 @@ function RenameLocation({ loc, onClose, onDone }) {
   const [name, setName] = useState(loc.name);
   const [description, setDescription] = useState(loc.description || "");
   return (
-    <FormModal title="Rename location" submitLabel="Save" canSubmit={!!name.trim() && !tooLong(name)} onClose={onClose}
+    <FormModal title="Rename location" submitLabel="Save" canSubmit={!nameMissing(name)} missing={nameMissing(name, "the location", "save it")} onClose={onClose}
                onSubmit={async () => onDone(await updateMaintenanceLocation(loc.id, { name, description }))}>
-      <Field label="Name" text={name}><input autoFocus value={name} onChange={(e) => setName(e.target.value)} /></Field>
-      <Field label="Description"><input value={description} onChange={(e) => setDescription(e.target.value)} /></Field>
+      <Field label="Name" text={name}><TextInput autoFocus value={name} onChange={(e) => setName(e.target.value)} /></Field>
+      <Field label="Description"><TextInput value={description} onChange={(e) => setDescription(e.target.value)} /></Field>
     </FormModal>
   );
 }
@@ -408,31 +435,29 @@ export function ClassesPanel({ here = [], scopeName = "", all = false, onAll, op
     : here.map((h) => ({ positions: 0, fitments: 0, failures: 0, ...byName.get(keyOf(h)), ...h }));
   const missing = open && isNotFound(classError);
   return (
-    <div className="td-tab-page">
-      <div className="tablebar section-tablebar">
-        <span className="count">{all ? "Every class in the register" : `Classes used at ${scopeName || "this row"} and inside it`}</span>
-        <span className="grow" />
+    <div className="td-tab-page maint-classes">
+      <SectionToolbar count={all ? "Every class in the register" : `Classes used at ${scopeName || "this row"} and inside it`}>
         <Switch className="td-tab-check" checked={all} onChange={(v) => onAll?.(v)} label="Show all classes" ariaLabel="Show all classes" />
-      </div>
-      <p className="lib-date">Position classes group like positions by their duty, so their items' lives can be compared and pooled
+      </SectionToolbar>
+      <p className="text-muted">Position classes group like positions by their duty, so their items' lives can be compared and pooled
         into one model. Item classes (optional) say what kind of thing each item is; conditions (optional), what things are exposed to.</p>
       {error && <LoadFailed what="Couldn't load the position classes." error={error} />}
-      <h3 className="maint-section">Position classes</h3>
+      <CardHeader level={3} className="maint-section" title="Position classes" />
       {classes === null ? (!error && <Loading card />) : rows.length === 0 ? (
-        <div className="card empty"><p>{all || !classes.length
+        <EmptyState body={all || !classes.length
           ? "No classes yet. Give positions a class (e.g. “Pool pump”) when you create or edit them."
-          : `No position inside ${scopeName || "this row"} has a class yet. Give positions a class when you create or edit them, or show all classes.`}</p></div>
+          : `No position inside ${scopeName || "this row"} has a class yet. Give positions a class when you create or edit them, or show all classes.`} />
       ) : (
         <div className="lib maint-scroll">
-          <table className="lib-table">
+          <table className="table">
             <thead><tr><th>Class</th><th className="num">Here</th><th className="num">Positions</th><th className="num">Fitments</th><th className="num">Failures</th></tr></thead>
             <tbody>
               {rows.map((c) => (
-                <tr key={keyOf(c)} className="lib-row" onClick={() => onOpen?.(keyOf(c))}
+                <tr key={keyOf(c)} className="is-clickable" onClick={() => onOpen?.(keyOf(c))}
                     aria-current={keyOf(c) === open ? "true" : undefined}>
-                  <td><button type="button" className="link lib-name" onClick={(e) => { e.stopPropagation(); onOpen?.(keyOf(c)); }}>
+                  <td><button type="button" className="link quiet lib-name" onClick={(e) => { e.stopPropagation(); onOpen?.(keyOf(c)); }}>
                     {c.position_class}</button>
-                    {c.design_position_id && <div className="lib-date">From the product's design</div>}</td>
+                    {c.design_position_id && <div className="text-muted sm">From the product's design</div>}</td>
                   <td className="num" data-label="Here">{c.here}</td>
                   <td className="num" data-label="Positions">{c.positions}</td>
                   <td className="num" data-label="Fitments">{c.fitments}</td>
@@ -444,47 +469,42 @@ export function ClassesPanel({ here = [], scopeName = "", all = false, onAll, op
         </div>
       )}
       {missing && (
-        <div className="card error">Class not found: {openLabel}. <button type="button" className="link" onClick={() => onOpen?.(null)}>Close it</button></div>
+        <Callout tone="danger">Class not found: {openLabel}. <button type="button" className="link" onClick={() => onOpen?.(null)}>Close it</button></Callout>
       )}
-      {classError && !missing && <div className="card error">{classError}</div>}
+      {classError && !missing && <Callout tone="danger">{classError}</Callout>}
       {open && !missing && (
         <>
           <div className="maint-row"><button type="button" className="secondary sm" onClick={() => onOpen?.(null)}>Close {openLabel}</button></div>
           <ClassPanel name={open} label={openLabel} unit={unit} onUnit={setLifeUnit}
                       onChanged={() => getPositionClasses().then((d) => setClasses(d.classes))} />
-          <section className="card">
-            <div className="maint-head">
-              <h2>{openLabel}: pooled life data{unit !== "days" ? ` in ${unit}` : ""}</h2>
-              {data && <span className="lib-date">{data.failures} failures · {data.suspensions} suspensions
+          <Panel.Section title={`${openLabel}: pooled life data${unit !== "days" ? ` in ${unit}` : ""}`} headingLevel={2} page aside={<>{data && <span className="text-muted">{data.failures} failures · {data.suspensions} suspensions
                 {data.uncertain ? (data.unit ? ` · ${data.uncertain} failed between readings (fitted as ranges)`
                   : ` · ${data.uncertain} with dates known only roughly (fitted as ranges)`) : ""}
-                {data.excluded?.length ? ` · ${data.excluded.length} left out` : ""}</span>}
-            </div>
-            {data?.note && <p className="lib-date">{data.note}</p>}
+                {data.excluded?.length ? ` · ${data.excluded.length} left out` : ""}</span>}</>}>
+            {data?.note && <p className="text-muted">{data.note}</p>}
             {data === null ? <Loading /> : <div className="maint-scroll"><LifeTable rows={data.rows} showPosition unit={data.unit || "days"} /></div>}
             {data?.excluded?.length > 0 && (
-              <details className="lib-date mt-2">
-                <summary>Left out: {data.excluded.length} fitment{data.excluded.length === 1 ? "" : "s"} the readings can’t count</summary>
-                <div className="maint-scroll"><table className="lib-table">
+              <Fold title={`Left out: ${data.excluded.length} fitment${data.excluded.length === 1 ? "" : "s"} the readings can’t count`}>
+                <div className="maint-scroll"><table className="table">
                   <thead><tr><th>Position</th><th>Item</th><th>In</th><th>Why</th></tr></thead>
                   <tbody>{data.excluded.map((r) => (
-                    <tr key={r.fitment_id}><td>{r.position}</td><td>{r.item}</td><td className="lib-date">{fmtDate(r.from)}</td><td>{r.reason}</td></tr>
+                    <tr key={r.fitment_id}><td>{r.position}</td><td>{r.item}</td><td className="text-muted sm">{fmtDate(r.from)}</td><td>{r.reason}</td></tr>
                   ))}</tbody>
                 </table></div>
-              </details>
+              </Fold>
             )}
-          </section>
+          </Panel.Section>
         </>
       )}
       {all ? (
         <>
-          <h3 className="maint-section">What kind of thing</h3>
+          <CardHeader level={3} className="maint-section" title="What kind of thing" />
           <ItemClassesSection />
-          <h3 className="maint-section">What things are exposed to</h3>
+          <CardHeader level={3} className="maint-section" title="What things are exposed to" />
           <ConditionsSection />
         </>
       ) : (
-        <p className="lib-date">Item classes and conditions are the whole register's:{" "}
+        <p className="text-muted">Item classes and conditions are the whole register's:{" "}
           <button type="button" className="link" onClick={() => onAll?.(true)}>show all classes</button> to manage them.</p>
       )}
     </div>
@@ -493,6 +513,7 @@ export function ClassesPanel({ here = [], scopeName = "", all = false, onAll, op
 
 // `name`: the class's key (what the reads take); `label`: the class as shown.
 function ClassPanel({ name, label = name, unit = "days", onUnit, onChanged }) {
+  const viewOnly = useViewOnly();
   const [c, setC] = useState(null);
   const [costs, setCosts] = useState({ planned_cost: "", failure_cost: "", availability_target: "", downtime_hours: "", downtime_rate: "" });
   const [distribution, setDistribution] = useState("weibull");
@@ -520,32 +541,34 @@ function ClassPanel({ name, label = name, unit = "days", onUnit, onChanged }) {
     try { const d = await fitClassModel(name, distribution, unit); setMade(d.proposals.length); load(); onChanged?.(); } catch (e) { setError(e.message); }
     setBusy(null);
   };
-  if (!c) return error ? <LoadFailed what="Couldn't load the position class." error={error} onRetry={load} /> : <section className="card"><Loading /></section>;
+  if (!c) return error ? <LoadFailed what="Couldn't load the position class." error={error} onRetry={load} /> : <Card as="section"><Loading /></Card>;
   const model = c.model;
   const units = c.life_units || ["days"];
   const unitLabel = (u) => (u === "days" ? "days (calendar)" : `${u} (from counters)`);
   return (
     <>
-      <section className="card">
-        <div className="maint-head"><h2>{label}: non-repairable model and costs</h2></div>
-        {error && <div className="card error">{error}</div>}
+      <Panel.Section title={`${label}: non-repairable model and costs`} headingLevel={2} page>
+        {error && <Callout tone="danger">{error}</Callout>}
         <div className="rcm-form">
-          <Field label="A planned replacement costs"><input type="number" inputMode="decimal" min="0" step="any" value={costs.planned_cost}
-                 onChange={(e) => setCosts({ ...costs, planned_cost: e.target.value })} /></Field>
-          <Field label="A failure costs to put right (repair, parts, damage)"><input type="number" inputMode="decimal" min="0" step="any" value={costs.failure_cost}
-                 onChange={(e) => setCosts({ ...costs, failure_cost: e.target.value })} /></Field>
-          <Field label="A failure keeps it out of use (hours)" help="The default for its positions' failure modes; a mode's own figure wins.">
-            <input type="number" inputMode="decimal" min="0" step="any" value={costs.downtime_hours}
-                   onChange={(e) => setCosts({ ...costs, downtime_hours: e.target.value })} /></Field>
-          <Field label="An hour out of use costs" optional><input type="number" inputMode="decimal" min="0" step="any" value={costs.downtime_rate}
-                 onChange={(e) => setCosts({ ...costs, downtime_rate: e.target.value })} /></Field>
-          <Field label="Hidden functions must be available (e.g. 0.99)"><input type="number" inputMode="decimal" min="0" max="1" step="any"
+          <Field label="A planned replacement costs">
+            <QuantityInput label="A planned replacement costs" min="0" value={costs.planned_cost} suffix={workspaceCurrency()} chars={8}
+                           onChange={(v) => setCosts({ ...costs, planned_cost: v })} /></Field>
+          <Field label="A failure costs to put right (repair, parts, damage)">
+            <QuantityInput label="A failure costs to put right (repair, parts, damage)" min="0" value={costs.failure_cost} suffix={workspaceCurrency()} chars={8}
+                           onChange={(v) => setCosts({ ...costs, failure_cost: v })} /></Field>
+          <Field label="A failure keeps it out of use" help="The default for its positions' failure modes; a mode's own figure wins.">
+            <QuantityInput label="A failure keeps it out of use" min="0" value={costs.downtime_hours} suffix="h"
+                           onChange={(v) => setCosts({ ...costs, downtime_hours: v })} /></Field>
+          <Field label="An hour out of use costs" optional>
+            <QuantityInput label="An hour out of use costs" min="0" value={costs.downtime_rate} suffix={workspaceCurrency()} chars={8}
+                           onChange={(v) => setCosts({ ...costs, downtime_rate: v })} /></Field>
+          <Field label="Hidden functions must be available (e.g. 0.99)"><TextInput type="number" inputMode="decimal" min="0" max="1" step="any"
                  value={costs.availability_target} onChange={(e) => setCosts({ ...costs, availability_target: e.target.value })} /></Field>
         </div>
         <div className="maint-row">
-          <button className="secondary" onClick={save} disabled={busy === "costs"}>{busy === "costs" ? "Saving…" : "Save costs"}</button>
+          <button className="secondary" onClick={save} disabled={!!viewOnly || busy === "costs"}>{busy === "costs" ? "Saving…" : "Save costs"}</button>
           {units.length > 1 && (
-            <label className="lib-date" style={{ display: "inline-flex", gap: "0.4rem", alignItems: "center" }}>
+            <label className="text-muted" style={{ display: "inline-flex", gap: "0.4rem", alignItems: "center" }}>
               Count lives in
               <Select value={unit} onChange={(e) => onUnit?.(e.target.value)}>
                 {[...new Set([...units, unit])].map((u) => <option key={u} value={u}>{unitLabel(u)}</option>)}
@@ -556,20 +579,20 @@ function ClassPanel({ name, label = name, unit = "days", onUnit, onChanged }) {
             <option value="weibull">Weibull</option><option value="best">Best fit</option>
             <option value="lognormal">Lognormal</option><option value="exponential">Exponential</option>
           </Select>
-          <button onClick={fit} disabled={busy === "fit" || c.failures < 2}>
+          <button onClick={fit} disabled={!!viewOnly || busy === "fit" || c.failures < 2}>
             {busy === "fit" ? "Fitting…" : model ? "Refit the non-repairable model" : "Fit a non-repairable model"}
           </button>
-          {c.failures < 2 && <span className="lib-date">Needs at least 2 failures on record ({c.failures} so far).</span>}
+          {c.failures < 2 && <span className="text-muted">Needs at least 2 failures on record ({c.failures} so far).</span>}
         </div>
         {model && (
-          <p className="lib-date mt-3">
+          <p className="text-muted mt-3">
             {model.distribution} fitted {fmtDate(model.fitted_on)} to {model.failures} failures and {model.suspensions} suspensions:{" "}
-            {(model.params || []).map((p) => `${p.name} ${Number(p.value).toPrecision(4)}`).join(", ")} ({model.unit || "days"}).{" "}
+            {(model.params || []).map((p) => `${paramLabel(modelDistId({ kind: model.distribution }), p.name)} ${formatNumber(p.value, { sig: 4 })}`).join(", ")} ({model.unit || "days"}).{" "}
             <Link to={`/models/m/${model.model_id}`}>Open the model</Link>
           </p>
         )}
-        {made !== null && <p className="lib-date">{made ? `${made} change${made === 1 ? "" : "s"} proposed.` : "No changes to propose (no scheduled tasks here, or they already match)."}</p>}
-      </section>
+        {made !== null && <p className="text-muted">{made ? `${made} change${made === 1 ? "" : "s"} proposed.` : "No changes to propose (no scheduled tasks here, or they already match)."}</p>}
+      </Panel.Section>
       {model && <ForecastCard key={model.model_id} name={name} label={label} />}
       <Proposals proposals={c.proposals} onDecided={load} />
       {model && c.costs?.planned_cost != null && c.costs?.failure_cost != null
@@ -583,6 +606,7 @@ function ClassPanel({ name, label = name, unit = "days", onUnit, onChanged }) {
 // What an item doing this class's job costs to replace: the default for items with
 // no replacement cost of their own (for renewal planning).
 function ReplacementCostCard({ name, label = name, cost, onSaved }) {
+  const viewOnly = useViewOnly();
   const [f, setF] = useState({ amount: cost?.amount ?? "", currency: cost?.currency || "", source: cost?.source || "",
     as_of: cost?.as_of || "" });
   const [busy, setBusy] = useState(false);
@@ -593,20 +617,18 @@ function ReplacementCostCard({ name, label = name, cost, onSaved }) {
     setBusy(false);
   };
   return (
-    <section className="card">
-      <div className="maint-head"><h2>{label}: replacement cost</h2>
-        <span className="lib-date">{cost ? costText(cost, fmtDate) : "not set"}</span></div>
-      {error && <div className="card error">{error}</div>}
-      <p className="lib-date">The default for items in these positions with no replacement cost of their own.</p>
+    <Panel.Section title={`${label}: replacement cost`} headingLevel={2} page aside={<><span className="text-muted">{cost ? costText(cost, fmtDate) : "not set"}</span></>}>
+      {error && <Callout tone="danger">{error}</Callout>}
+      <p className="text-muted">The default for items in these positions with no replacement cost of their own.</p>
       <div className="maint-row mt-0">
-        <input type="number" inputMode="decimal" min="0" step="any" placeholder="amount" value={f.amount} style={{ width: "8rem" }}
+        <TextInput type="number" inputMode="decimal" min="0" step="any" placeholder="amount" aria-label="Replacement cost" value={f.amount} style={{ width: "8rem" }}
                onChange={(e) => setF({ ...f, amount: e.target.value })} />
-        <input placeholder="AUD" maxLength={3} value={f.currency} style={{ width: "5rem" }}
+        <TextInput placeholder="AUD" aria-label="Currency" maxLength={3} value={f.currency} style={{ width: "5rem" }}
                onChange={(e) => setF({ ...f, currency: e.target.value.toUpperCase() })} />
-        <input placeholder="source, e.g. list price" value={f.source} onChange={(e) => setF({ ...f, source: e.target.value })} />
-        <button className="secondary" onClick={save} disabled={busy}>{busy ? "Saving…" : f.amount === "" ? "Clear" : "Save"}</button>
+        <TextInput placeholder="source, e.g. list price" aria-label="Where the cost came from" value={f.source} onChange={(e) => setF({ ...f, source: e.target.value })} />
+        <button className="secondary" onClick={save} disabled={!!viewOnly || busy}>{busy ? "Saving…" : f.amount === "" ? "Clear" : "Save"}</button>
       </div>
-    </section>
+    </Panel.Section>
   );
 }
 
@@ -624,63 +646,61 @@ function EconomicsCard({ name, label = name, modelUnit = "days" }) {
       .then((d) => { setData(d); setError(null); }).catch((e) => setError(e.message));
   }, [name, whatIf, unit, years, rate]);
   useEffect(() => { load(); }, [name]);  // eslint-disable-line react-hooks/exhaustive-deps
-  const money = (v) => Number(v).toLocaleString(undefined, { maximumFractionDigits: 0 });
+  const money = (v) => formatCount(v);
   return (
-    <section className="card">
-      <div className="maint-head"><h2>{label}: what the plan costs</h2></div>
-      {error && <div className="card error">{error}</div>}
+    <Panel.Section title={`${label}: what the plan costs`} headingLevel={2} page>
+      {error && <Callout tone="danger">{error}</Callout>}
       <div className="maint-row mt-0">
-        <span className="lib-date">What if every</span>
-        <input type="number" inputMode="decimal" min="0" step="any" value={whatIf} style={{ width: "5rem" }} onChange={(e) => setWhatIf(e.target.value)} />
-        <Select value={unit} onChange={(e) => setUnit(e.target.value)}>
-          {[...(byUse ? [modelUnit] : []), "days", "weeks", "months", "years"].map((u) => <option key={u} value={u}>{u}</option>)}
-        </Select>
-        <span className="lib-date">over</span>
-        <input type="number" inputMode="numeric" min="1" max="100" value={years} style={{ width: "4rem" }} onChange={(e) => setYears(e.target.value)} />
-        <span className="lib-date">years at</span>
-        <input type="number" inputMode="decimal" min="0" max="99" step="any" value={rate} style={{ width: "4rem" }} onChange={(e) => setRate(e.target.value)} />
-        <span className="lib-date">%</span>
-        <button className="secondary" onClick={load}>Work it out</button>
+        <span className="text-muted">What if every</span>
+        <QuantityInput label="What-if interval" min="0" value={whatIf} chars={5} onChange={setWhatIf}
+                       units={[...(byUse ? [modelUnit] : []), "days", "weeks", "months", "years"]} unit={unit} unitLabel="What-if interval unit" onUnitChange={setUnit} />
+        <span className="text-muted">over</span>
+        <QuantityInput label="Over how many years" min="1" max="100" inputMode="numeric" value={years} chars={3} suffix="years" onChange={setYears} />
+        <span className="text-muted">at</span>
+        <QuantityInput label="Discount rate" min="0" max="99" value={rate} chars={3} suffix="%" onChange={setRate} />
+        <button className="secondary" onClick={load}>Calculate</button>
       </div>
       {data && (
         <>
-          <table className="lib-table mt-3">
+          <table className="table mt-3">
             <thead><tr><th>Plan</th><th>Interval</th><th>Per year</th><th>Net present cost</th></tr></thead>
             <tbody>
               {data.options.map((o) => (
                 <tr key={o.plan}>
                   <td>{o.plan === data.cheapest ? <strong>{o.plan}</strong> : o.plan}</td>
-                  <td className="lib-date">{o.interval}</td>
+                  <td className="text-muted sm">{o.interval}</td>
                   <td>{money(o.per_year)}</td>
                   <td>{money(o.net_present_cost)}</td>
                 </tr>
               ))}
             </tbody>
           </table>
-          <p className="lib-date">{data.note}</p>
+          <p className="text-muted">{data.note}</p>
         </>
       )}
-    </section>
+    </Panel.Section>
   );
 }
 
-// The class's failure forecast from the register (#407): the answer first, then
+// The class's failure forecast from the register (#407): the figures first, then
 // the periods, the positions most at risk, the spares and the budget. `show`
 // "spares": the spares and their stock levels alone (an item class's Spares tab
 // in the Explorer), with `note` (what the demand counts) under the heading.
-export function ForecastCard({ name, label = name, show = "all", note = null }) {
+// `refused`: shown under a refusal (where else its positions are counted).
+export function ForecastCard({ name, label = name, show = "all", note = null, refused = null }) {
   const sparesOnly = show === "spares";
   const [period, setPeriod] = useState("month");
   const [periods, setPeriods] = useState(12);
   const [data, setData] = useState(null);
   const [error, setError] = useState(null);
+  const [noModel, setNoModel] = useState(false); // refused, not failed: the class has nothing to forecast from
   const [allRisk, setAllRisk] = useState(false);
   // The spares' stock levels (#31): a service level for every part, and how often stock is checked.
   const [stocking, setStocking] = useState({ serviceLevel: "", reviewDays: "" });
   const load = useCallback(() => {
     setError(null);
     getClassForecast(name, { period, periods, ...stocking })
-      .then(setData).catch((e) => { setData(null); setError(e.message); });
+      .then(setData).catch((e) => { setData(null); setError(e.message); setNoModel(e.status >= 400 && e.status < 500); });
   }, [name, period, periods, stocking]);
   useEffect(() => { load(); }, [name, stocking]);  // eslint-disable-line react-hooks/exhaustive-deps
   const most = FORECAST_PERIODS.find((p) => p.id === period)?.most || 120;
@@ -691,35 +711,38 @@ export function ForecastCard({ name, label = name, show = "all", note = null }) 
   const risk = data ? (allRisk ? data.at_risk : data.at_risk.slice(0, 10)) : [];
   const budget = data?.budget;
   return (
-    <section className="card" data-testid="class-forecast">
-      <div className="maint-head"><h2>{label}: {sparesOnly ? "spares" : "failure forecast"}</h2></div>
-      {note && <p className="lib-date">{note}</p>}
+    <Panel.Section title={`${label}: ${sparesOnly ? "spares" : "failure forecast"}`} headingLevel={2} page>
+      {note && <p className="text-muted">{note}</p>}
       <div className="maint-row mt-0">
-        <span className="lib-date">Next</span>
-        <input type="number" inputMode="numeric" min="1" max={most} value={periods} style={{ width: "4.5rem" }}
-               aria-label="How many periods" onChange={(e) => setPeriods(e.target.value)} />
-        <Select value={period} aria-label="Period"
-                onChange={(e) => { setPeriod(e.target.value); setPeriods({ month: 12, quarter: 4, year: 3 }[e.target.value]); }}>
-          {FORECAST_PERIODS.map((p) => <option key={p.id} value={p.id}>{p.label.toLowerCase()}</option>)}
-        </Select>
+        <span className="text-muted">Next</span>
+        <QuantityInput label="How many periods" min="1" max={most} inputMode="numeric" value={periods} chars={4} onChange={setPeriods}
+                       units={FORECAST_PERIODS.map((p) => ({ value: p.id, label: p.label.toLowerCase() }))} unit={period} unitLabel="Period"
+                       onUnitChange={(v) => { setPeriod(v); setPeriods({ month: 12, quarter: 4, year: 3 }[v]); }} />
         <button className="secondary" onClick={load}>Forecast</button>
       </div>
-      {error && <div className="card error">{error}</div>}
-      {data === null && !error && <p className="lib-date">Working it out…</p>}
+      {/* No model to forecast from isn't a failure where there's somewhere else to go: said plainly, with the way there. */}
+      {error && <Callout tone={refused && noModel ? "info" : "danger"}>{error}</Callout>}
+      {error && refused}
+      {data === null && !error && <Loading inline as="p" label="Calculating…" />}
+      {/* Fitted on other records than today's: said beside every number it feeds (never refitted for them). */}
+      {data?.model?.out_of_date && (
+        <Callout tone="warning" title="Model out of date">
+          {data.model.out_of_date.text}. Refit the class's model to forecast from today's records.
+        </Callout>
+      )}
       {data && !sparesOnly && (
         <>
           <ResultSummary
-            sentence={data.n_forecast ? (
-              <>≈ <b>{formatNumber(data.expected)}</b> failures in the next <b>{horizon}</b> (likely {rangeText(data.interval)}).</>
-            ) : data.headline}
+            tone={data.n_forecast ? "neutral" : "caveat"}
             stats={[
-              data.n_forecast > 0 && { label: "Likely range (90% two-sided)", value: rangeText(data.interval), hint: "P5–P95, counting replacements that fail again" },
+              data.n_forecast > 0 && { label: `Expected failures, next ${horizon}`, value: `≈ ${formatNumber(data.expected)}`,
+                hint: `${formatBound(data.expected, { lower: data.interval?.[0], upper: data.interval?.[1] }) || rangeText(data.interval)}; counting replacements that fail again` },
               data.n_forecast > 0 && data.periods > 1 && { label: `Average a ${shown}`, value: `≈ ${formatNumber(data.expected / data.periods, { sig: 2 })}` },
               { label: "Positions forecast", value: `${data.n_forecast} of ${data.n_positions}` },
               budget && { label: "Budget", value: `≈ ${money(budget.expected, budget.currency)}`, hint: `likely ${moneyRange(budget.interval, budget.currency)}` },
             ]}
           >
-            {data.basis}
+            {data.n_forecast ? data.basis : data.headline}
           </ResultSummary>
           {busy && (
             <>
@@ -743,24 +766,23 @@ export function ForecastCard({ name, label = name, show = "all", note = null }) 
                 }}
                 download={`${name} — failure forecast`}
               />
-              <p className="rs-note">Whiskers: each {shown}’s likely range (90%).</p>
+              <p className="text-muted sm mt-1 mb-0">Whiskers: each {shown}’s likely range ({LEVEL_TEXT}).</p>
             </>
           )}
 
           {risk.length > 0 && (
-            <>
-              <h3 className="maint-sub">Positions most at risk</h3>
-              <div className="maint-scroll"><table className="lib-table">
+            <Section className="ruled" title="Positions most at risk">
+              <div className="maint-scroll"><table className="table">
                 <thead><tr><th>Position</th><th>Item</th><th>In service</th><th>Chance it fails next {shown}</th><th>Failures in {horizon}</th></tr></thead>
                 <tbody>
                   {risk.map((r) => (
                     <tr key={r.position.id}>
                       <td><Link to={`/asset-register/positions/${r.position.id}`}>{r.position.name}</Link></td>
                       <td>{r.item?.name || "—"}</td>
-                      <td className="lib-date">{formatNumber(r.age)} {data.model.unit}{r.rate_basis === "counter" ? ` (+${formatNumber(r.rate_per_period)} a ${shown})`
+                      <td className="text-muted sm">{formatNumber(r.age)} {data.model.unit}{r.rate_basis === "counter" ? ` (+${formatNumber(r.rate_per_period)} a ${shown})`
                         : r.rate_basis === "plan" ? ` (+${formatNumber(r.rate_per_period)} a ${shown} on its operating plan)` : ""}</td>
                       <td>{formatPercent(r.prob_next_period)}</td>
-                      <td className="lib-date">≈ {formatNumber(r.expected_failures, { sig: 2 })}</td>
+                      <td className="text-muted sm">≈ {formatNumber(r.expected_failures, { sig: 2 })}</td>
                     </tr>
                   ))}
                 </tbody>
@@ -770,33 +792,33 @@ export function ForecastCard({ name, label = name, show = "all", note = null }) 
                   {allRisk ? "Show the top 10" : `Show all ${data.at_risk.length}`}
                 </button>
               )}
-            </>
+            </Section>
           )}
           {data.not_forecast.length > 0 && (
-            <p className="lib-date">Not forecast: {data.not_forecast.slice(0, 12).map((s) => `${s.position.name} (${s.reason})`).join("; ")}
+            <p className="text-muted">Not forecast: {data.not_forecast.slice(0, 12).map((s) => `${s.position.name} (${s.reason})`).join("; ")}
               {data.n_not_forecast > 12 ? `; and ${data.n_not_forecast - 12} more` : ""}.</p>
           )}
         </>
       )}
       {data && (
         <>
-          {!sparesOnly && <h3 className="maint-sub">Spares</h3>}
+          {!sparesOnly && <CardHeader level={3} className="maint-section" title="Spares" />}
           {data.spares.length === 0 ? (
-            <p className="lib-date">No replacement part or critical spare on these positions’ parts lists.</p>
+            <EmptyState inline>No replacement part or critical spare on these positions’ parts lists.</EmptyState>
           ) : (
-            <div className="maint-scroll"><table className="lib-table">
+            <div className="maint-scroll"><table className="table">
               <thead><tr><th>Part</th><th>Per failure</th><th>Usable in stock</th><th>Next {shown}</th><th>In {horizon}</th><th>Stock</th></tr></thead>
               <tbody>
                 {data.spares.map((s) => (
                   <tr key={s.part.id}>
-                    <td>{s.part.part_number} {s.part.name}{s.critical ? <span className="lib-date"> · critical</span> : null}</td>
+                    <td>{s.part.part_number} {s.part.name}{s.critical ? <span className="text-muted sm"> · critical</span> : null}</td>
                     <td>{s.per_job.map((q) => formatNumber(q)).join(" / ")} {s.unit}</td>
                     <td>{formatNumber(s.usable_on_hand)}
-                      {s.min_on_hand != null && <span className="lib-date"> (keep {formatNumber(s.min_on_hand)})</span>}</td>
+                      {s.min_on_hand != null && <span className="text-muted sm"> (keep {formatNumber(s.min_on_hand)})</span>}</td>
                     <td>≈ {formatNumber(s.per_period[0].mean, { sig: 2 })}
-                      {s.per_period[0].p90 > 0 && <span className="lib-date"> (likely up to {formatNumber(s.per_period[0].p90)})</span>}</td>
-                    <td>≈ {formatNumber(s.expected, { sig: 2 })} <span className="lib-date">(likely {rangeText(s.interval)})</span></td>
-                    <td className={s.short ? "maint-overdue" : "lib-date"}>{spareCover(s, data.period)}</td>
+                      {s.per_period[0].p90 > 0 && <span className="text-muted sm"> (likely up to {formatNumber(s.per_period[0].p90)})</span>}</td>
+                    <td>≈ {formatNumber(s.expected, { sig: 2 })} <span className="text-muted sm">(likely {rangeText(s.interval)})</span></td>
+                    <td className={s.short ? "maint-overdue" : "text-muted sm"}>{spareCover(s, data.period)}</td>
                   </tr>
                 ))}
               </tbody>
@@ -807,18 +829,17 @@ export function ForecastCard({ name, label = name, show = "all", note = null }) 
         </>
       )}
       {data && !sparesOnly && (
-        <>
-          <h3 className="maint-sub">Budget</h3>
+        <Section className="ruled" title="Budget">
           {!budget ? (
-            <p className="lib-date">Set the class’s costs above (a failure, a planned replacement) to see what this costs.</p>
+            <p className="text-muted">Set the class’s costs above (a failure, a planned replacement) to see what this costs.</p>
           ) : (
-            <div className="maint-scroll"><table className="lib-table">
+            <div className="maint-scroll"><table className="table">
               <thead><tr><th>What</th><th>How many</th><th>Each</th><th>In {horizon}</th></tr></thead>
               <tbody>
                 <tr>
                   <td>Failures</td><td>≈ {formatNumber(data.expected)}</td>
-                  <td>{money(budget.cost_per_failure, budget.currency)}{budget.basis === "replacement_cost" ? <span className="lib-date"> (replacement cost)</span> : null}</td>
-                  <td>≈ {money(budget.failures, budget.currency)} <span className="lib-date">(likely {moneyRange(budget.failures_interval, budget.currency)})</span></td>
+                  <td>{money(budget.cost_per_failure, budget.currency)}{budget.basis === "replacement_cost" ? <span className="text-muted sm"> (replacement cost)</span> : null}</td>
+                  <td>≈ {money(budget.failures, budget.currency)} <span className="text-muted sm">(likely {moneyRange(budget.failures_interval, budget.currency)})</span></td>
                 </tr>
                 {budget.planned_cost != null && (
                   <tr>
@@ -830,10 +851,10 @@ export function ForecastCard({ name, label = name, show = "all", note = null }) 
               </tbody>
             </table></div>
           )}
-          {data.notes.map((n) => <p key={n} className="lib-date">{n}</p>)}
-        </>
+          {data.notes.filter((n) => n !== data.model?.out_of_date?.note).map((n) => <p key={n} className="text-muted">{n}</p>)}
+        </Section>
       )}
-    </section>
+    </Panel.Section>
   );
 }
 
@@ -846,6 +867,7 @@ export function ForecastCard({ name, label = name, show = "all", note = null }) 
 // (`design`) it's the tab "Parts": the parts lists, with no stock.
 // `branch`: explorerTabs.js branchOf for the row; `scopeName`: its name.
 export function PartsPanel({ branch, scopeName = "", all = false, onAll, design = false, show = "list", onShow }) {
+  const viewOnly = useViewOnly();
   const [parts, setParts] = useState(null);
   const [locations, setLocations] = useState([]);
   const [modal, setModal] = useState(null);
@@ -866,41 +888,40 @@ export function PartsPanel({ branch, scopeName = "", all = false, onAll, design 
   const where = all ? "in the catalogue" : `at ${scopeName || "this row"} and inside it`;
   return (
     <div className="td-tab-page">
-      <div className="tablebar section-tablebar">
-        <span className="count">{shown === null ? (design ? "Parts" : "Parts and stock")
-          : `${shown.length} part${shown.length === 1 ? "" : "s"} ${where}`}</span>
-        <SegmentedControl size="sm" label="Show" value={view} onChange={(v) => onShow?.(v)} style={{ flex: "none" }}
-                          options={[{ value: "list", label: "List" }, { value: "structure", label: "Structure" }]} />
-        <span className="grow" />
+      <SectionToolbar
+        count={shown === null ? (design ? "Parts" : "Parts and stock") : `${shown.length} part${shown.length === 1 ? "" : "s"} ${where}`}
+        start={<SegmentedControl size="sm" label="Show" value={view} onChange={(v) => onShow?.(v)} style={{ flex: "none" }}
+                                 options={[{ value: "list", label: "List" }, { value: "structure", label: "Structure" }]} />}
+      >
         <Switch className="td-tab-check" checked={all} onChange={(v) => onAll?.(v)} label="Show all parts" ariaLabel="Show all parts" />
-      </div>
+      </SectionToolbar>
       <div className="maint-row td-tab-actions">
-        <button className="secondary sm" onClick={() => setModal("bom")}>Import a BOM</button>
-        <button className="secondary sm" onClick={() => setModal("levels")}>Indenture levels</button>
+        <button disabled={!!viewOnly} className="secondary sm" onClick={() => setModal("bom")}>Import a BOM</button>
+        <button disabled={!!viewOnly} className="secondary sm" onClick={() => setModal("levels")}>Indenture levels</button>
         {usesKinds && <KindFilters classes={kinds.classes} makers={kinds.makers} value={filter} onChange={setFilter} />}
         <span className="grow" />
-        <button className="sm" onClick={() => setModal("new")}><PlusIcon /> New part</button>
+        <button disabled={!!viewOnly} className="sm" onClick={() => setModal("new")}><PlusIcon /> New part</button>
       </div>
       {error && <LoadFailed what="Couldn't load the parts." error={error} />}
       {!design && all && parts?.length > 0 && !filtered && <SparesCoverCard parts={parts} />}
       {shown === null ? (!error && <Loading card />) : shown.length === 0 ? (
-        <div className="card empty"><p>{filtered ? "No parts match."
+        <EmptyState body={filtered ? "No parts match."
           : parts.length === 0 ? (design ? "No parts yet. Add the parts that go into it, or import a BOM."
             : "No parts yet. Add the spares you keep: anodes, filters, bearings; or import a BOM.")
           : design ? `No part is on a parts list inside ${scopeName || "this row"} yet. Add parts to a position's parts list on its page, or show all parts.`
-          : `No parts are kept or used at ${scopeName || "this row"} or inside it. Show all parts to see the catalogue.`}</p></div>
+          : `No parts are kept or used at ${scopeName || "this row"} or inside it. Show all parts to see the catalogue.`} />
       ) : view === "structure" ? <PartsStructure parts={shown} /> : (
         <div className="lib maint-scroll">
-          <table className="lib-table">
+          <table className="table">
             <thead><tr><th>Part number</th><th>Part</th>{!design && <><th>On hand</th><th>Where</th></>}<th>Used at</th>
               {!design && <><th>Used (12 mo)</th><th>Cover</th></>}<th /></tr></thead>
             <tbody>
               {shown.map((pt) => (
                 <tr key={pt.id}>
                   <td><Link to={`/asset-register/parts/${pt.id}`}>{pt.part_number}</Link>
-                    {pt.superseded_by && <div className="lib-date">superseded by {pt.superseded_by.part_number}</div>}</td>
+                    {pt.superseded_by && <div className="text-muted sm">superseded by {pt.superseded_by.part_number}</div>}</td>
                   <td>{pt.name}{pt.level && <> <span className="maint-badge">{pt.level}</span></>}
-                    <div className="lib-date">{[pt.manufacturer_entry?.name || pt.manufacturer,
+                    <div className="text-muted sm">{[pt.manufacturer_entry?.name || pt.manufacturer,
                     pt.components?.length > 0 && `${pt.components.length} part${pt.components.length === 1 ? "" : "s"} inside`,
                     pt.item_class?.name, pt.unit_cost != null && `${pt.unit_cost} each`].filter(Boolean).join(" · ")}</div></td>
                   {!design && (
@@ -908,11 +929,11 @@ export function PartsPanel({ branch, scopeName = "", all = false, onAll, design 
                       <td>{pt.on_hand} {pt.unit}{pt.low && <span className="maint-overdue"> low</span>}
                         {pt.critical_short && <div className="maint-overdue">critical spare short (keep {pt.critical_min})</div>}
                         {(pt.on_hand > 0 || pt.counted_on) && (
-                          <div className={countIsOld(pt, workspaceToday()) ? "maint-overdue" : "lib-date"}>{countedText(pt, workspaceToday())}</div>)}</td>
-                      <td className="lib-date">{pt.stock.map((st) => `${st.location.name}: ${st.quantity}${st.reorder_point != null ? ` (reorder at ${st.reorder_point})` : ""}`).join("; ") || "—"}</td>
+                          <div className={countIsOld(pt, workspaceToday()) ? "maint-overdue" : "text-muted sm"}>{countedText(pt, workspaceToday())}</div>)}</td>
+                      <td className="text-muted sm">{pt.stock.map((st) => `${st.location.name}: ${st.quantity}${st.reorder_point != null ? ` (reorder at ${st.reorder_point})` : ""}`).join("; ") || "—"}</td>
                     </>
                   )}
-                  <td className="lib-date">{(pt.used_at || []).length === 0 ? "—" : pt.used_at.map((u, i) => (
+                  <td className="text-muted sm">{(pt.used_at || []).length === 0 ? "—" : pt.used_at.map((u, i) => (
                     <span key={u.listing_id}>{i > 0 && "; "}
                       <Link to={`/asset-register/positions/${u.position.id}`}>{u.position.name}</Link>
                       {` (${roleLabel(u.role).toLowerCase()}${u.critical ? ", critical" : ""})`}</span>
@@ -920,11 +941,11 @@ export function PartsPanel({ branch, scopeName = "", all = false, onAll, design 
                   {!design && (
                     <>
                       <td>{pt.used_last_year}</td>
-                      <td className="lib-date">{pt.months_of_cover != null ? `${pt.months_of_cover} months` : "—"}</td>
+                      <td className="text-muted sm">{pt.months_of_cover != null ? `${pt.months_of_cover} months` : "—"}</td>
                     </>
                   )}
-                  <td>{!design && <button className="secondary sm" onClick={() => setModal({ stock: pt })}>Stock</button>}
-                    {usesKinds && <> <button className="secondary sm" onClick={() => setModal({ kind: pt })}>What it is</button></>}</td>
+                  <td>{!design && <button disabled={!!viewOnly} className="secondary sm" onClick={() => setModal({ stock: pt })}>Stock</button>}
+                    {usesKinds && <> <button disabled={!!viewOnly} className="secondary sm" onClick={() => setModal({ kind: pt })}>What it is</button></>}</td>
                 </tr>
               ))}
             </tbody>
@@ -947,16 +968,16 @@ export function PartsPanel({ branch, scopeName = "", all = false, onAll, design 
 function PartsStructure({ parts }) {
   const { roots, loose } = partsForest(parts);
   return (
-    <section className="card">
+    <Card as="section">
       {roots.length === 0 ? (
-        <p className="lib-date">No part is made of other parts yet. Open a part to add what goes inside it, or import a BOM.</p>
+        <EmptyState inline>No part is made of other parts yet. Open a part to add what goes inside it, or import a BOM.</EmptyState>
       ) : roots.map((r) => (
         <div key={r.id} className="maint-group"><StructureTree tree={r} /></div>
       ))}
       {loose.length > 0 && roots.length > 0 && (
-        <p className="lib-date">{loose.length} part{loose.length === 1 ? " is" : "s are"} in no structure (see List).</p>
+        <p className="text-muted">{loose.length} part{loose.length === 1 ? " is" : "s are"} in no structure (see List).</p>
       )}
-    </section>
+    </Card>
   );
 }
 
@@ -976,16 +997,12 @@ function SparesCoverCard({ parts }) {
   const line = (v) => (
     <li key={v.id}>
       <Link to={`/asset-register/positions/${v.position.id}`}>{v.position.name}</Link>: {v.part.part_number} {v.part.name}
-      <span className="lib-date"> · {v.usable_on_hand} usable, keep {v.min_on_hand}
+      <span className="text-muted"> · {v.usable_on_hand} usable, keep {v.min_on_hand}
         {v.use_instead ? ` · use ${v.use_instead.part_number} instead` : ""}</span>
     </li>
   );
   return (
-    <section className="card">
-      <div className="maint-head">
-        <h2>Spares cover</h2>
-        <Switch checked={unlisted} onChange={setUnlisted} label="Positions with no parts list" />
-      </div>
+    <Panel.Section title="Spares cover" headingLevel={2} page aside={<><Switch checked={unlisted} onChange={setUnlisted} label="Positions with no parts list" /></>}>
       {cover.no_spare.length > 0 && (
         <>
           <p><strong className="maint-overdue">No spare</strong> for the critical replacement part at:</p>
@@ -999,25 +1016,29 @@ function SparesCoverCard({ parts }) {
         </>
       )}
       {cover.short.length === 0 && cover.no_spare.length === 0 && (
-        <p className="lib-date">Every critical spare is at or above its minimum. Mark spares critical on a position's Parts card.</p>
+        <EmptyState inline>Every critical spare is at or above its minimum. Mark spares critical on a position's Parts card.</EmptyState>
       )}
-      {unlisted && (bare.length === 0 ? <p className="lib-date">Every position has a parts list.</p> : (
+      {unlisted && (bare.length === 0 ? <EmptyState inline>Every position has a parts list.</EmptyState> : (
         <>
           <p><strong>No parts list</strong> ({bare.length})</p>
           <ul className="maint-list">
             {bare.map((b) => <li key={b.id}><Link to={`/asset-register/positions/${b.id}`}>{b.name}</Link>
-              {b.path.length > 0 && <span className="lib-date"> · {b.path.join(" › ")}</span>}</li>)}
+              {b.path.length > 0 && <span className="text-muted"> · {b.path.join(" › ")}</span>}</li>)}
           </ul>
         </>
       ))}
-    </section>
+    </Panel.Section>
   );
 }
 
 // A part's stock at a location: receive or issue, or record a count (what was on the shelf on the
 // day it was counted: anything booked after that day still stands), and its reorder point.
-export function StockModal({ part, locations, onClose, onDone }) {
-  const [loc, setLoc] = useState(part.stock[0]?.location.id || "");
+// `at`: the store to start on (left out: the first it's in).
+export function StockModal({ part, locations: given, at = null, onClose, onDone }) {
+  const [made, setMade] = useState([]); // a store added from here, before the list is read again
+  const [adding, setAdding] = useState(false); // the New location form, in this one's place
+  const locations = [...given, ...made];
+  const [loc, setLoc] = useState(at || part.stock[0]?.location.id || "");
   const [mode, setMode] = useState("move");
   const [qty, setQty] = useState("");
   const [on, setOn] = useState("");
@@ -1025,8 +1046,13 @@ export function StockModal({ part, locations, onClose, onDone }) {
   const [reorder, setReorder] = useState("");
   const counting = mode === "count";
   const here = part.stock.find((st) => st.location.id === loc);
+  if (adding) {
+    return <NewLocationModal locations={locations} onClose={() => setAdding(false)}
+                             onDone={(l) => { setMade((cur) => [...cur, l]); setLoc(l.id); setAdding(false); }} />;
+  }
+  const missing = !loc ? "Choose where it's kept to save." : qty === "" && reorder === "" ? "Give a quantity or a reorder point to save." : null;
   return (
-    <FormModal title={`Stock: ${part.part_number}`} submitLabel="Save" canSubmit={!!loc && (qty !== "" || reorder !== "")}
+    <FormModal title={`Stock: ${part.part_number}`} submitLabel="Save" canSubmit={!missing} missing={missing}
                onClose={onClose}
                onSubmit={async () => {
                  if (qty !== "" && counting) {
@@ -1038,35 +1064,40 @@ export function StockModal({ part, locations, onClose, onDone }) {
                  if (reorder !== "") await setMaintenanceReorder(part.id, { location_id: loc, reorder_point: Number(reorder) });
                  onDone();
                }}>
-      <Field label="Location">
-        <Select value={loc} onChange={(e) => setLoc(e.target.value)}>
-          <option value="">{locations.length ? "Choose…" : "Add a location first"}</option>
-          {locations.map((l) => <option key={l.id} value={l.id}>{l.parent ? `${l.parent.name} › ` : ""}{l.name}</option>)}
-        </Select>
-      </Field>
+      <div className="stack gap-2">
+        {locations.length === 0 ? <EmptyState inline>No location yet: add the store it's kept in.</EmptyState> : (
+          <Field label="Location">
+            <Select value={loc} onChange={(e) => setLoc(e.target.value)}>
+              <option value="">Choose…</option>
+              {locations.map((l) => <option key={l.id} value={l.id}>{l.parent ? `${l.parent.name} › ` : ""}{l.name}</option>)}
+            </Select>
+          </Field>
+        )}
+        <div><Button variant="secondary" size="sm" onClick={() => setAdding(true)}><PlusIcon /> New location</Button></div>
+      </div>
       <SegmentedControl label="What happened" value={mode} onChange={(v) => { setMode(v); setQty(""); }}
                         options={[{ value: "move", label: "Received or issued" }, { value: "count", label: "Counted" }]} />
       {counting ? (
         <>
           <Field label="On the shelf when counted">
-            <input type="number" inputMode="decimal" min="0" step="any" value={qty} placeholder="e.g. 2" onChange={(e) => setQty(e.target.value)} />
+            <TextInput type="number" inputMode="decimal" min="0" step="any" value={qty} placeholder="e.g. 2" onChange={(e) => setQty(e.target.value)} />
           </Field>
           <Field label="Counted on">
             <DateInput value={on} max={workspaceToday()} onChange={(e) => setOn(e.target.value)} />
           </Field>
-          <Field label="Counted by (optional)"><input value={by} maxLength={120} onChange={(e) => setBy(e.target.value)} /></Field>
-          <p className="lib-date">
+          <Field label="Counted by" optional><TextInput value={by} maxLength={120} onChange={(e) => setBy(e.target.value)} /></Field>
+          <p className="text-muted">
             {here?.counted ? `Last counted ${here.counted.quantity} on ${here.counted.on}. ` : "Not counted here before. "}
             Anything received or issued after the count date still stands.
           </p>
         </>
       ) : (
         <>
-          <Field label="Received (+) or issued (−)"><input type="number" step="any" value={qty} placeholder="e.g. 3 or -1" onChange={(e) => setQty(e.target.value)} /></Field>
+          <Field label="Received (+) or issued (−)"><TextInput type="number" step="any" value={qty} placeholder="e.g. 3 or -1" onChange={(e) => setQty(e.target.value)} /></Field>
           <Field label="On (default today)"><DateInput value={on} max={workspaceToday()} onChange={(e) => setOn(e.target.value)} /></Field>
         </>
       )}
-      <Field label="Reorder at (optional)"><input type="number" inputMode="decimal" min="0" step="any" value={reorder} onChange={(e) => setReorder(e.target.value)} /></Field>
+      <Field label="Reorder at" optional><TextInput type="number" inputMode="decimal" min="0" step="any" value={reorder} onChange={(e) => setReorder(e.target.value)} /></Field>
     </FormModal>
   );
 }

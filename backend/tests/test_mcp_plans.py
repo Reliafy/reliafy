@@ -11,7 +11,7 @@ storage caps. On the Stripe side the Agent plan can't be bought any more,
 while an existing Agent subscription's webhook events still work.
 
 MCP calls go through the real ``/mcp`` mount (as in test_mcp.py); Stripe is a
-fake module swapped in for ``routers.billing._stripe`` — nothing leaves the
+fake module swapped in for ``services.subscriptions._stripe`` — nothing leaves the
 process.
 """
 
@@ -56,7 +56,9 @@ def env(monkeypatch):
     monkeypatch.setattr(config, "BILLING_ENABLED", True)
     monkeypatch.setattr(config, "ADMIN_EMAILS", set())
     monkeypatch.setattr(config, "PUBLIC_BASE_URL", BASE)
-    monkeypatch.setattr(rbd_analysis, "_AVAIL_SIMS", 20)  # keep the suite quick
+    monkeypatch.setattr(rbd_analysis.limits, "_AVAIL_SIMS", 20)  # keep the suite quick
+    # Modules outside the package still read this on the package (the runtime quote, Download as Python).
+    monkeypatch.setattr(rbd_analysis, "_AVAIL_SIMS", 20)
     test_db = mongomock.MongoClient()["reliafy_mcp_plans_test"]
     monkeypatch.setattr(db, "_db", test_db)
     monkeypatch.setattr(db, "_simulated", True)
@@ -481,10 +483,10 @@ def test_web_app_cap_message_uses_the_users_own_plan(env, monkeypatch):
     monkeypatch.setattr(config, "FREE_MAX_RBDS", 1)
     monkeypatch.setattr(config, "AGENT_MAX_RBDS", 25)
     assert billing.cap_message(env.db, FREE, "rbds") == (
-        "You've reached the free-plan limit of 1 saved RBD. Upgrade to Pro for unlimited RBDs."
+        "You've reached the free-plan limit of 1 saved RBD. Pro has unlimited RBDs, or delete one you no longer need."
     )
     assert billing.cap_message(env.db, AGENT, "rbds") == (
-        "You've reached the Agent plan limit of 25 saved RBDs. Upgrade to Pro for unlimited RBDs."
+        "You've reached the Agent plan limit of 25 saved RBDs. Pro has unlimited RBDs, or delete one you no longer need."
     )
 
 
@@ -569,7 +571,7 @@ class FakePrices:
 
 
 class FakeStripe:
-    """Just the stripe-python surface routers/billing.py touches."""
+    """Just the stripe-python surface the billing code touches."""
 
     def __init__(self):
         self.calls = []
@@ -609,13 +611,13 @@ def stripe_client(env, monkeypatch):
     from backend import config
     from backend.auth import get_current_user
     from backend.main import app
-    from backend.routers import billing as billing_router
+    from backend.services import subscriptions
 
     fake = FakeStripe()
     monkeypatch.setattr(config, "STRIPE_API_KEY", "sk_test_x")
     monkeypatch.setattr(config, "STRIPE_PRO_PRICE_ID", "price_pro")
     monkeypatch.setattr(config, "STRIPE_AGENT_PRICE_ID", "price_agent")
-    monkeypatch.setattr(billing_router, "_stripe", lambda: fake)
+    monkeypatch.setattr(subscriptions, "_stripe", lambda: fake)
     who = {"uid": FREE}
     app.dependency_overrides[get_current_user] = lambda: {
         "uid": who["uid"], "email": USERS[who["uid"]]["email"], "name": "T"}
@@ -734,6 +736,7 @@ def test_webhook_follows_an_agent_subscriber_to_pro(stripe_client):
 def test_agent_price_is_found_by_lookup_key_never_created(monkeypatch):
     from backend import config
     from backend.routers import billing as billing_router
+    from backend.services import subscriptions
     from backend.services import stripe_prices
 
     monkeypatch.setattr(config, "STRIPE_AGENT_PRICE_ID", None)
@@ -750,7 +753,7 @@ def test_agent_price_is_found_by_lookup_key_never_created(monkeypatch):
         prices = FakePrices([{"id": "price_auto_1", "lookup_key": stripe_prices.AGENT_LOOKUP_KEY,
                               "active": False}])
         stripe = SimpleNamespace(Price=prices)
-        monkeypatch.setattr(billing_router, "_stripe", lambda: stripe)
+        monkeypatch.setattr(subscriptions, "_stripe", lambda: stripe)
         assert billing_router._plan_for_prices({"price_auto_1"}) == "agent"
         assert billing_router._plan_for_prices({"price_other"}) is None
         assert billing_router._plan_for_prices({"price_pro", "price_auto_1"}) == "pro"

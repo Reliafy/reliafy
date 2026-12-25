@@ -11,25 +11,26 @@ import os
 from fastapi import APIRouter, Body, Depends, File, Form, Query, UploadFile
 from fastapi.responses import JSONResponse, Response
 
-from backend import config
 from backend.auth import get_current_user
+from backend.config import SAMPLE_OWNER
 from backend.db import get_session
 from backend.services import billing as billing_service
 from backend.routers import excel as excel_router
-from backend.services import free_sims as free_sims_service
 from backend.services import import_guard
 from backend.services import rbd_import
-from backend.services import rbd_jobs as rbd_jobs_service
-from backend.services import rbd_runs as rbd_runs_service
 from backend.services import rbd_standby
 from backend.services import rbds as rbds_service
+from backend.services import reports as reports_service
 from backend.services import samples as samples_service
 from backend.services import access as access_service
 from backend.services import shares as shares_service
 from backend.services import usage as usage_service
 from backend.services.access import AccessCtx, get_access
+from backend.services.rbd_requests import (
+    availability_payload, first_failure_payload, matches_saved, standby_pro_payload, standby_simulation,
+)
 from backend.schema import Rbd
-from backend.services.rbd_analysis import AnalysisError
+from backend.services.rbd_analysis import AnalysisError, with_covariate_values
 from backend.services.rbd_graph import GraphError, check_limits, normalize_graph
 from backend.errors import client_message
 
@@ -37,19 +38,37 @@ logger = logging.getLogger(__name__)
 router = APIRouter(prefix="/api")
 
 
+#: Node types that aren't blocks: the diagram's ends and vote nodes.
+_NOT_BLOCKS = {"input", "output", "knode"}
+
+
+def block_count(graph: dict) -> int:
+    """The diagram's blocks (components, ×n, standby, sub-systems...): its
+    nodes without Input, Output and vote nodes (DES-J10: one component read
+    "3 blocks")."""
+    return sum(1 for n in (graph or {}).get("nodes") or [] if (n or {}).get("type") not in _NOT_BLOCKS)
+
+
 def _summary(rbd, ctx: AccessCtx) -> dict:
+    """``updated_at`` is the last save (what the next save names); ``edited_at`` and ``edited_by``
+    are the last change to the diagram itself."""
     graph = rbd.graph or {}
+    edited_at, edited_by = rbds_service.last_edited(rbd)
     return {
         "id": rbd.id,
         "name": rbd.name,
         "n_nodes": len(graph.get("nodes", [])),
+        "n_blocks": block_count(graph),
         "n_edges": len(graph.get("edges", [])),
         "repairable": bool(graph.get("repairable")),
+        "network": bool(graph.get("network")),
         "created_at": rbd.created_at.isoformat(),
         "updated_at": rbd.updated_at.isoformat(),
         "is_sample": samples_service.is_sample(rbd.owner_id),
         "read_only": not access_service.can_write(ctx, rbd.owner_id),
         "updated_by": (rbd.updated_by or {}).get("name"),
+        "edited_at": edited_at.isoformat(),
+        "edited_by": (edited_by or {}).get("name"),
     }
 
 
@@ -65,27 +84,37 @@ def _mission_of(graph: dict, positions) -> dict | None:
             "position": positions(owner["position_id"])}
 
 
-def _position_names(ctx: AccessCtx):
-    """position id -> its name in the caller's maintenance workspace (None where Maintenance is off
+def _position_nodes(ctx: AccessCtx):
+    """position id -> its node in the caller's maintenance workspace (None where Maintenance is off
     for them, or the position is gone)."""
     try:
         from backend.maintenance.access import allowed
-        from backend.routers.maintenance import get_store
+        from backend.maintenance.runtime import get_store
 
-        if not allowed(ctx.user):
+        if not allowed(ctx):
             return lambda pid: None
         store = get_store()
     except Exception:  # noqa: BLE001 - the list never fails for want of a name
         return lambda pid: None
 
-    def name(pid: str):
+    def node(pid: str):
         try:
-            node = store.node(ctx.write_owner, pid, "Position")
+            return store.node(ctx.write_owner, pid, "Position")
         except Exception:  # noqa: BLE001
             return None
-        return (node or {}).get("name") or None
 
-    return name
+    return node
+
+
+def _mission_of_retired(graph: dict, nodes) -> bool:
+    """Whether the diagram is a mission's own RBD whose position was deleted (retired). Deleting a
+    position is undoable, so its missions are left out of the list rather than removed."""
+    from backend.services import rbd_missions
+
+    owner = rbd_missions.mission_of(graph)
+    if not owner or not owner.get("position_id"):
+        return False
+    return bool((nodes(owner["position_id"]) or {}).get("retired"))
 
 
 @router.get("/rbds")
@@ -95,10 +124,17 @@ def list_rbds(session=Depends(get_session), ctx: AccessCtx = Depends(get_access)
     another (a sub-assembly's, or a mission's copy) carries ``parent_id``, the one it's listed under."""
     shared_by = shares_service.shared_by_map(session, ctx.uid, "rbds") if ctx.is_personal else {}
     rows = rbds_service.list_rbds(session, ctx.list_owners, ctx.hidden, shared=set(shared_by))
-    positions = _position_names(ctx) if any((r.graph or {}).get("mission_of") for r in rows) else (lambda pid: None)
+    nodes = _position_nodes(ctx) if any((r.graph or {}).get("mission_of") for r in rows) else (lambda pid: None)
+
+    def positions(pid):
+        return (nodes(pid) or {}).get("name") or None
+
     parents = rbds_service.list_parents(rows)
     out = []
     for r in rows:
+        if _mission_of_retired(r.graph or {}, nodes):
+            # A deleted position's (or product's) missions go with it, and come back if it's restored.
+            continue
         row = {**_summary(r, ctx), **({"shared_by": shared_by[r.id]} if r.id in shared_by else {})}
         if r.id in parents:
             row["parent_id"] = parents[r.id]
@@ -115,9 +151,13 @@ def save_rbd(
     graph: dict = Body(...),
     id: str | None = Body(default=None),
     expected_updated_at: str | None = Body(default=None),
+    calc: dict | None = Body(default=None),
     session=Depends(get_session),
     ctx: AccessCtx = Depends(get_access),
 ) -> JSONResponse:
+    """``calc`` (optional, ``{"evaluate_at", "band"}``): the time the builder's last calculation was
+    typed at, and its band. Kept as the diagram's calculation settings (:func:`_remember_calc`), so a
+    calculation made a moment before the diagram was first saved still sets its shared page's time."""
     denied = access_service.workspace_write_denial(ctx)
     if denied is not None:
         status, payload = denied
@@ -147,6 +187,11 @@ def save_rbd(
         access_service.check_references(session, ctx, access_service.graph_refs(graph), keep=kept)
     except access_service.UnreadableReference as exc:
         return JSONResponse(status_code=exc.status, content={"detail": client_message(exc), "code": "unreadable_reference"})
+    if not creating:
+        # A mission's own RBD keeps its Missions-tab setup when a client saves it without (#1123).
+        from backend.services import rbd_missions
+
+        graph = rbd_missions.keep_setup(existing.graph, graph)
     try:
         rbd = rbds_service.save_rbd(
             session, name, graph, ctx.write_owner, rbd_id=id,
@@ -156,6 +201,8 @@ def save_rbd(
         return JSONResponse(status_code=409, content={"detail": access_service.CONFLICT_MSG, "code": "conflict"})
     access_service.stamp_editor(session, "rbds", rbd.id, ctx)
     rbd.updated_by = access_service.editor_of(ctx)
+    if isinstance(calc, dict) and not graph.get("repairable"):
+        _remember_calc(session, ctx, rbd.id, graph, calc.get("evaluate_at"), _saved_band(calc.get("band")))
     return JSONResponse(content=_summary(rbd, ctx))
 
 
@@ -176,19 +223,30 @@ def rbd_import_template(user: dict = Depends(get_current_user)) -> Response:
 
 
 def import_links(session, ctx: AccessCtx):
-    """``(saved_model, saved_rbd)``: id -> the saved model / diagram the
-    importing user can open, else None (see
-    :func:`backend.services.rbd_import.link_references`)."""
+    """``(saved_model, saved_rbd, named)``: id -> the saved model / diagram in the
+    active workspace (or a sample), else None, and a name -> the ids of the
+    workspace's models called that (see
+    :func:`backend.services.rbd_import.link_references`).
+
+    This workspace's only, whatever else the person can open: a diagram brought
+    from one team into another kept its links to the first one's models, which
+    nobody in the second could see and the block's own list didn't show."""
     from backend.services import models as models_service
 
+    owners = [ctx.write_owner, SAMPLE_OWNER]
+
     def saved_model(model_id: str):
-        return models_service.get_model(session, model_id, ctx.read_owners)
+        return models_service.get_model(session, model_id, owners)
 
     def saved_rbd(rbd_id: str):
-        rbd = rbds_service.get_rbd(session, rbd_id, ctx.read_owners)
+        rbd = rbds_service.get_rbd(session, rbd_id, owners)
         return rbd if rbd is not None and rbd.id not in ctx.hidden else None
 
-    return saved_model, saved_rbd
+    def named(name: str) -> list[str]:
+        found = session.models.find({"name": name, "owner_id": ctx.write_owner}, {"_id": 1})
+        return [d["_id"] for d in found.sort("created_at", -1).limit(20)]
+
+    return saved_model, saved_rbd, named
 
 
 @router.post("/rbds/import")
@@ -216,12 +274,12 @@ def import_rbd_file(
             kwargs["excel_mapping"] = json.loads(mapping)
         except ValueError:
             return JSONResponse(status_code=422, content={"detail": "The column mapping isn't valid JSON."})
-    saved_model, saved_rbd = import_links(session, ctx)
+    saved_model, saved_rbd, named = import_links(session, ctx)
 
     def parse():
         found = rbd_import.import_file(data, file.filename or "", **kwargs)
         # RePyability JSON from Reliafy: links back to what this user can open.
-        rbd_import.link_references(found, saved_model, saved_rbd)
+        rbd_import.link_references(found, saved_model, saved_rbd, named)
         return found
 
     try:
@@ -252,6 +310,7 @@ def import_rbd_file(
             "name": d.name,
             "source_format": d.source_format,
             "warnings": d.warnings,
+            "non_repairable_notes": d.non_repairable_notes,
             "graph": graph,
             "n_nodes": len(graph["nodes"]),
             "n_edges": len(graph["edges"]),
@@ -271,7 +330,12 @@ def get_rbd(
     if rbd is None or rbd.id in ctx.hidden:
         return JSONResponse(status_code=404, content={"detail": "RBD not found."})
     # Its unit in the one spelling the app shows (#265); the stored one is kept.
-    return JSONResponse(content={**_summary(rbd, ctx), "graph": rbds_service.display_graph(rbd.graph)})
+    # The saved models its blocks link to, by their names now (a block keeps the name it was linked with).
+    names = rbds_service.linked_model_names(session, rbd.graph or {}, [*ctx.read_owners, rbd.owner_id])
+    # The time it was last calculated at (what its shared page is read at): the Calculator opens there.
+    calc = rbds_service.saved_calc(session.rbds.find_one({"_id": rbd.id}))
+    return JSONResponse(content={**_summary(rbd, ctx), "graph": rbds_service.display_graph(rbd.graph),
+                                 "model_names": names, "calc_time": calc["evaluate_at"]})
 
 
 @router.patch("/rbds/{rbd_id}")
@@ -308,6 +372,11 @@ def delete_rbd(
             rbds_service.delete_rbd(session, rbd_id, ctx.write_owner)
         except rbds_service.RbdNotFound:
             return JSONResponse(status_code=404, content={"detail": "RBD not found."})
+        if ((rbd.graph or {}).get("mission_of") or {}).get("position_id"):
+            # A design's mission RBD: its built items' unedited copies go with it.
+            from backend.maintenance import built_missions
+
+            built_missions.delete_copies(session, rbd_id, ctx.write_owner)
     elif samples_service.is_sample(rbd.owner_id) or access_service.is_shared_with(session, ctx.uid, rbd_id):
         # Samples and shared-with-me diagrams are hidden, not deleted.
         samples_service.hide_sample(session, ctx.uid, rbd_id)
@@ -317,277 +386,103 @@ def delete_rbd(
     return JSONResponse(content={"ok": True})
 
 
-# The availability simulation (repairable RBDs) runs thousands of Monte-Carlo
-# replications, so running it is a paid feature. Every user gets the exact
-# figures (#154: long-run, and over time where RePyability has an exact
-# route), and any saved (cached) simulation result; in the app a user without
-# Pro can run a quick, time-capped simulation (#147), a few a day.
-AVAILABILITY_PRO_PAYLOAD = {
-    "detail": (
-        "Availability simulation is part of Pro. Subscribe to Pro — or download "
-        "the diagram and run it locally with RePyability."
-    ),
-    "code": "pro_required",
-    "upgrade": True,
-}
+def _remember_calc(session, ctx: AccessCtx, rbd_id: str, graph: dict, evaluate_at, band,
+                   only_if_none: bool = False) -> None:
+    """A non-repairable diagram calculated (or saved) as saved, by someone who may edit it: keep the
+    time and band, so its shared page and report sections show it at that time, and who kept it.
+    ``only_if_none`` (a Calculate): only when none is kept yet. A diagram that has a public link, or is in a
+    report, keeps the time it has (none included) either way: what somebody was sent changes only when
+    "Show … on shared pages" is pressed (:func:`set_rbd_calc`)."""
+    try:
+        doc = session.rbds.find_one({"_id": rbd_id})
+        if doc is None or not access_service.can_write(ctx, doc.get("owner_id")) or not matches_saved(doc, graph):
+            return
+        if any(reports_service.shown_on(session, "rbds", doc).values()):
+            return
+        rbds_service.remember_calc(session, doc, evaluate_at, band, by=access_service.editor_of(ctx).get("name"),
+                                   only_if_none=only_if_none)
+    except Exception:  # noqa: BLE001 - remembering the settings never fails a calculation
+        logger.exception("Couldn't keep the RBD's calculation settings")
 
 
-def quick_sims_allowed(surface: str) -> bool:
-    """Whether a user without premium compute may run quick simulations on
-    this surface: always in the app; over MCP only with MCP_FREE_QUICK_SIMS."""
-    if int(config.FREE_SIMS_PER_DAY) <= 0 or float(config.FREE_SIM_SECONDS) <= 0:
-        return False
-    return surface == "app" or config.MCP_FREE_QUICK_SIMS
-
-
-SIMULATION_PRO_MESSAGE = (
-    "The simulation adds what only it gives (the spread of outcomes, the chance of no outage, "
-    "percentiles and criticality indices): it's part of Pro — or download the "
-    "diagram and run it locally with RePyability."
-)
-
-
-def _matches_saved(doc: dict | None, graph: dict) -> bool:
-    """Whether ``graph`` is the diagram as saved (layout aside)."""
-    if doc is None:
-        return False
-    return rbds_service.availability_cache_key(graph) == rbds_service.availability_cache_key(doc.get("graph") or {})
-
-
-def _availability_at(session, graph: dict, times, state, resolve_owners) -> dict:
-    """Availability read at the times asked about (:func:`rbd_analysis.availability_at_times`)."""
-    from backend.services import rbd_analysis
-
-    def resolve_model(model_id: str) -> dict | None:
-        return models_service.get_live_model(session, model_id, resolve_owners)
-
-    return rbd_analysis.availability_at_times(graph, times, resolve_model=resolve_model, state=state)
-
-
-def exact_payload(session, graph: dict, t_max, state, doc, writable: bool, resolve_owners,
-                  requested: bool) -> dict:
-    """The free part of an availability result (#154): the exact long-run
-    figures and the ``exact`` block over time, from the cache when it holds
-    them. Above the size cap the figures over time wait for a request
-    (``requested``), and the long-run figures come alone. A from-new result
-    for the diagram as saved is kept on its document (when the caller may
-    edit it); every result is kept in the process's cache."""
-    from backend.services import rbd_analysis
-
-    deferral = rbd_analysis.exact_deferral(graph, requested)
-    if deferral is not None:
-        return {**rbds_service.long_run_only(session, graph, resolve_owners, t_max, state), "exact": deferral}
-    # The referenced saved models' fits are in the key, so a refit makes a
-    # saved result stale (#92).
-    models = rbds_service.model_fingerprints(session, graph, resolve_owners)
-    keys = rbds_service.exact_cache_keys(doc, graph, t_max, state, models)
-    key = keys[0]
-    hit = rbds_service.cached_exact(doc, keys, resolve_owners)
-    if hit is not None:
-        return {**hit, "exact": {**(hit.get("exact") or {}), "cached": True}}
-    result = rbds_service.analyze_exact(session, graph, resolve_owners, t_max, state)
-    rbds_service.remember_exact(key, result, resolve_owners)
-    if writable and state is None and _matches_saved(doc, graph):
-        rbds_service.store_exact(session, doc["_id"], key, result)
-    return {**result, "exact": {**result["exact"], "cached": False}}
-
-
-#: Routes a simulation would add nothing to when they're all exact or
-#: numerical; ``availability`` is the simulation's own route (always simulated).
-_SIMULATION_ROUTE = "availability"
-
-
-def exact_complete(payload: dict) -> bool:
-    """Whether a free payload already holds every figure exactly (#262): the
-    long-run values and the figures over time, each by an exact or numerical
-    route — a simulation would add only their spread (percentiles, P(no
-    outage), criticality)."""
-    exact = payload.get("exact") or {}
-    routes = exact.get("routes")
-    if exact.get("status") != "ok" or not isinstance(routes, dict) or not routes:
-        return False
-    if payload.get("steady_state_availability") is None:
-        return False
-    method = (payload.get("long_run_method") or {}).get("route")
-    if method is not None and method not in ("exact", "numerical"):
-        return False
-    return all((r or {}).get("route") in ("exact", "numerical")
-               for key, r in routes.items() if key != _SIMULATION_ROUTE)
-
-
-def _has_figures(payload: dict) -> bool:
-    """Whether a free payload has anything to show: the exact long-run
-    availability, or the figures over time (computed, or on request)."""
-    exact = payload.get("exact") or {}
-    return payload.get("steady_state_availability") is not None or exact.get("status") in ("ok", "on_request")
-
-
-def availability_payload(
-    session, ctx: AccessCtx, graph: dict, t_max, rbd, force: bool, resolve_owners,
-    *, simulate: bool | None = None, current_state=None, exact: bool = False,
-    quick: bool = False, surface: str = "app", auto: bool = False, run_token: str | None = None,
-    at_times: list[float] | None = None,
-) -> tuple[int, dict]:
-    """A repairable (availability) analysis as ``(status, payload)``.
-
-    Every user gets the exact figures (#154): the long-run values and, where
-    RePyability's ``analysis_routes()`` has an exact or numerical route, the
-    availability over time and the window's expected failures, outages,
-    downtime and cost (``payload["exact"]``), from new or from
-    ``current_state`` (#155). The Monte-Carlo simulation stays paid (Pro):
-    ``simulate`` None runs it when the user is entitled
-    and no saved result matches (the API's behaviour before #154), False
-    never runs it (a saved result is still served), True runs it; ``force``
-    re-runs over a saved one. A user who isn't entitled gets the exact
-    figures with ``simulation_status.state == "pro_required"`` — or, when
-    the diagram has no exact figures at all (simulation-only), 402 +
-    :data:`AVAILABILITY_PRO_PAYLOAD` as before.
-
-    ``rbd`` is the saved diagram the request is about (None for an unsaved
-    graph, whose simulation is never saved). A fresh simulation is written
-    back only when the caller may edit the diagram, and never one from a
-    current state; read-only viewers (samples, shares) get the computation
-    without touching the owner's document. ``exact`` asks for the figures
-    over time of a diagram above the automatic size cap. Shared by the REST
-    endpoints below and the MCP server, so both apply the same paid gate.
-
-    Free quick runs (#147): where quick runs are allowed (``surface``: "app",
-    or "mcp" with ``MCP_FREE_QUICK_SIMS``), a user who isn't entitled sees
-    ``simulation_status.quick`` (seconds, runs left today) beside the exact
-    figures — or, for a simulation-only diagram, in the 402 — and asking with
-    ``quick`` (and ``simulate`` not false) runs one: 429 ``free_sim_cap`` once
-    the day's runs are used.
-
-    The simulation runs in-process, or — with the compute queue configured —
-    as a job (#146): then the answer is 202, the exact figures with ``job``
-    ``{job_id, status, queue_position}`` to poll at
-    ``GET /api/rbd-jobs/{job_id}``, whose result is the whole payload (see
-    :func:`rbd_jobs.availability_out`).
-
-    ``auto`` (the MCP's default, #262), with ``simulate`` None and no
-    ``force``: run the simulation only where it adds a figure. A diagram from
-    new whose figures are all exact or numerical (:func:`exact_complete`)
-    gets them without one (a matching saved one is still served), and
-    ``simulation_status.on_request`` says one can be asked for; otherwise it
-    runs as asked for (``quick`` included). The app never passes it.
-    ``run_token`` (the app's) lets the user cancel a run that computes in
-    this process (see :func:`rbd_jobs.cancel_token`).
-    Raises :class:`AnalysisError` for an invalid current state.
-    """
-    from backend.services import rbd_live_models
-
-    graph = rbd_live_models.refresh(session, graph, resolve_owners)  # linked blocks on the model's fit
+def _shared_graph(session, ctx: AccessCtx, rbd: Rbd) -> tuple[dict, dict]:
+    """An availability diagram as its shared page reads it (with the planned work of the positions its
+    blocks come from), and its models: what its saved figures are looked up by."""
     from backend.maintenance import rbd_tree_plan
-    from backend.services import rbd_analysis
 
-    # A block standing for a position takes its planned work from the position's tasks, read now
-    # (rbd_tree_plan.py): the tasks are the one source, never a copy kept in the diagram.
-    graph, tree = rbd_tree_plan.for_saved_rbd(ctx, rbd, graph)
-    state = rbd_analysis.parse_current_state(graph, current_state)
-    doc = session.rbds.find_one({"_id": rbd.id}) if rbd is not None else None
-    tasks_now = rbd_tree_plan.fingerprint(tree) if tree else {}
-    tasks_changed = []
-    saved_tasks = (doc or {}).get("tree_tasks") or {}
-    saved_entry = (doc or {}).get("availability_cache") or {}
-    if saved_entry.get("key") and saved_tasks.get("key") == saved_entry.get("key"):
-        tasks_changed = rbd_tree_plan.changed_tasks(saved_tasks.get("tasks"), tasks_now,
-                                                    rbd_tree_plan.task_names(tree))
-    if tasks_changed and simulate is None and not force:
-        simulate = False  # the saved run is out of date: said so, never rerun unasked
-    writable = rbd is not None and access_service.can_write(ctx, rbd.owner_id)
-    entitled = billing_service.premium_compute_allowed(session, ctx.user)
-    free = exact_payload(session, graph, t_max, state, doc, writable, resolve_owners, exact)
-    if at_times:
-        free = {**free, "exact": {**(free.get("exact") or {}), "at_times": _availability_at(
-            session, graph, at_times, state, resolve_owners)}}
-    on_request = False
-    if auto and simulate is None and not force:
-        if state is None and exact_complete(free):
-            simulate, on_request = False, True
-        else:
-            simulate, quick = True, True
+    graph = rbd_tree_plan.for_shared_rbd(session, ctx.uid, rbd.owner_id, rbd.id, rbd.graph)
+    return graph, rbds_service.model_fingerprints(session, graph, [*ctx.read_owners, rbd.owner_id])
 
-    # The simulation: the saved one (from new only), or a run.
-    models = rbds_service.model_fingerprints(session, graph, resolve_owners)
-    keys = rbds_service.availability_cache_keys(doc, graph, t_max, models)
-    key = keys[0]
-    cached = rbds_service.cached_availability(doc, keys) if state is None else None
-    wanted = bool(force) or (entitled if simulate is None else bool(simulate))
-    run = entitled and wanted and (cached is None or bool(force))
-    # A free quick run (#147): asked for, allowed here, and nothing saved to show.
-    quick_ok = not entitled and quick_sims_allowed(surface)
-    run_quick = quick_ok and bool(quick) and simulate is not False and cached is None
-    sim = None
-    job = None
-    if (run or run_quick) and rbd is not None and writable and state is None:
-        # Which version of each tree task this run used, so a later read can say it's out of date.
-        session.rbds.update_one({"_id": rbd.id}, {"$set": {"tree_tasks": {"key": key, "tasks": tasks_now}}})
-    if run or run_quick:
-        code, res = rbd_jobs_service.run_availability(
-            session,
-            uid=ctx.uid,
-            graph=graph,
-            cache_key=key,
-            t_max=t_max,
-            resolve_owners=resolve_owners,
-            rbd_id=rbd.id if rbd is not None else None,
-            # Never a result from a current state on the diagram.
-            store=writable and state is None,
-            entitled=entitled,
-            quick=run_quick,
-            force=force,
-            state=state,
-            context={"exact": free.get("exact")},
-            # Who ran it, from the app or which connector (#112).
-            # How long it's kept, from their plan now (#282).
-            run_info={**rbd_runs_service.run_info(ctx, surface, db=session,
-                                                  rbd_owner=rbd.owner_id if rbd is not None else ctx.write_owner),
-                      **({"run_token": run_token} if run_token else {})},
-        )
-        if code == 200:
-            sim = res
-            status = {"state": "done"}
-        elif code == 202:
-            job = res
-            status = {"state": res["status"], "job_id": res["job_id"]}
-        else:  # 429 (today's free runs used) or 503 (the queue is unavailable)
-            return code, res
-    elif cached is not None:
-        sim = cached
-        status = {"state": "saved"}
-    elif not entitled:
-        status = {"state": "pro_required", "message": SIMULATION_PRO_MESSAGE}
-        if quick_ok:
-            status["quick"] = free_sims_service.summary(session, ctx.uid)
-    else:
-        status = {"state": "not_run"}
-    if on_request and sim is None:
-        status["on_request"] = True
-    if tasks_changed and cached is None and sim is None:
-        status["tasks_changed"] = tasks_changed
-        status["saved_at"] = saved_entry.get("computed_at")
 
-    if sim is None and job is None and not entitled and not _has_figures(free):
-        # Simulation-only diagram (no exact figures at all): the paywall, as
-        # before — with the free quick run where it's allowed.
-        if quick_ok:
-            return 402, {**AVAILABILITY_PRO_PAYLOAD, "quick": free_sims_service.summary(session, ctx.uid)}
-        return 402, AVAILABILITY_PRO_PAYLOAD
+@router.get("/rbds/{rbd_id}/calc")
+def get_rbd_calc(rbd_id: str, session=Depends(get_session), ctx: AccessCtx = Depends(get_access)) -> JSONResponse:
+    """The time (and band) the diagram's shared pages and report sections show it at, and who kept
+    it: ``{"evaluate_at", "band", "set_by", "set_at"}`` (None each when not kept), and ``shared``,
+    how many public links and reports show it at that time. An availability diagram has no time to
+    keep: ``availability`` says whether its page has figures to show ("kept", "changed" since they
+    were calculated, or "none")."""
+    rbd, _ = access_service.fetch_readable(session, "rbds", Rbd, rbd_id, ctx)
+    if rbd is None or rbd.id in ctx.hidden:
+        return JSONResponse(status_code=404, content={"detail": "RBD not found."})
+    doc = session.rbds.find_one({"_id": rbd_id})
+    kept = {**rbds_service.saved_calc(doc), "shared": reports_service.shown_on(session, "rbds", doc)}
+    if (rbd.graph or {}).get("repairable"):
+        graph, models = _shared_graph(session, ctx, rbd)
+        kept = {**kept, "availability": rbds_service.availability_kept(doc, graph, models)}
+    return JSONResponse(content=kept)
 
-    out = rbd_jobs_service.availability_out(
-        sim, free, status=status, state=state, entitled=entitled, graph=graph)
-    if tree:
-        out["tree_plan"] = {"position": tree["position"], "tasks": tasks_now}
-    if sim is not None and sim.get("free_sims"):
-        out["free_sims"] = sim["free_sims"]
-    if job is not None:
-        # With the runtime quote and the wait from the jobs ahead (#286).
-        out["job"] = {k: job.get(k) for k in ("job_id", "status", "queue_position", "quick", "quote", "wait_s",
-                                              "wait_text")}
-        if job.get("free_sims"):
-            out["free_sims"] = job["free_sims"]
-        return 202, out
-    return 200, out
+
+def _last_window(session, ctx: AccessCtx, rbd: Rbd) -> float | None:
+    if not (rbd.graph or {}).get("repairable"):
+        return None
+    graph, models = _shared_graph(session, ctx, rbd)
+    return rbds_service.last_window(session.rbds.find_one({"_id": rbd.id}), graph, models)
+
+
+@router.put("/rbds/{rbd_id}/calc")
+def set_rbd_calc(
+    rbd_id: str,
+    evaluate_at: float = Body(...),
+    band: dict | None = Body(default=None),
+    session=Depends(get_session),
+    ctx: AccessCtx = Depends(get_access),
+) -> JSONResponse:
+    """Use a time (and band) for the saved diagram's shared pages and report sections (non-repairable):
+    the Calculator's "Show … on shared pages". Kept with who set it and when."""
+    rbd, _ = access_service.fetch_readable(session, "rbds", Rbd, rbd_id, ctx)
+    if rbd is None or rbd.id in ctx.hidden:
+        return JSONResponse(status_code=404, content={"detail": "RBD not found."})
+    denial = access_service.write_denial(ctx, rbd.owner_id)
+    if denial:
+        status, payload = denial
+        return JSONResponse(status_code=status, content=payload)
+    if (rbd.graph or {}).get("repairable"):
+        return JSONResponse(status_code=422, content={"detail": "An availability diagram has no time to keep: "
+                                                                "its shared page shows the saved simulation."})
+    if isinstance(evaluate_at, bool) or not math.isfinite(evaluate_at) or evaluate_at <= 0:
+        return JSONResponse(status_code=422, content={"detail": "The time must be a positive number, in the "
+                                                                "diagram's unit."})
+    doc = session.rbds.find_one({"_id": rbd_id})
+    rbds_service.remember_calc(session, doc, evaluate_at, _saved_band(band), by=access_service.editor_of(ctx).get("name"))
+    return JSONResponse(content={**rbds_service.saved_calc(session.rbds.find_one({"_id": rbd_id}, {"calc": 1})),
+                                 "shared": reports_service.shown_on(session, "rbds", doc)})
+
+
+def _saved_band(band) -> dict | None:
+    """A band sent with a save, kept only in the shape a calculation takes (a level, and B-lives and
+    times :func:`rbd_uncertainty.parse_targets` accepts); anything else keeps no band."""
+    from backend.services import rbd_uncertainty
+
+    if not isinstance(band, dict):
+        return None
+    level = band.get("level", rbd_uncertainty.DEFAULT_LEVEL)
+    if isinstance(level, bool) or not isinstance(level, (int, float)) or not 0.5 <= float(level) < 1.0:
+        return None
+    try:
+        rbd_uncertainty.parse_targets(band)
+    except AnalysisError:
+        return None
+    return {"level": float(level), "b_lives": band.get("b_lives"), "times": band.get("times")}
 
 
 def _check_times(times):
@@ -646,22 +541,6 @@ def bound_blocks(graph: dict = Body(..., embed=True), session=Depends(get_sessio
     return JSONResponse(content={"blocks": blocks, "conditions": (graph or {}).get("conditions") or []})
 
 
-def standby_simulation(session, ctx: AccessCtx):
-    """Leave to simulate the standby blocks set to be simulated (those
-    RePyability has no exact reliability for): Pro only, like every
-    simulation; without it they're refused (:func:`standby_pro_payload`)."""
-    entitled = billing_service.premium_compute_allowed(session, ctx.user)
-    return rbd_standby.simulation("run" if entitled else None)
-
-
-def standby_pro_payload(exc: Exception) -> dict:
-    """The 402 for a diagram whose standby block needs the simulation: the
-    library's plain refusal, then what Pro adds."""
-    reason = client_message(exc).split(" It's set to be simulated")[0]
-    return {"detail": f"{reason} {rbd_standby.PRO_MESSAGE}", "code": "pro_required", "upgrade": True,
-            "simulated_block": True}
-
-
 @router.post("/rbds/analyze")
 def analyze_graph(
     graph: dict = Body(..., embed=True),
@@ -679,6 +558,7 @@ def analyze_graph(
     run_token: str | None = Body(default=None),
     evaluate_at: float | None = Body(default=None),
     times: list[float] | None = Body(default=None, max_length=20),
+    first_failure: bool = Body(default=False),
     session=Depends(get_session),
     ctx: AccessCtx = Depends(get_access),
 ) -> JSONResponse:
@@ -694,7 +574,8 @@ def analyze_graph(
     Repairable graphs get the exact availability figures (free) and the
     availability simulation (paid; see :func:`availability_payload`).
     ``rbd_id`` names the saved diagram being edited so a saved result can be
-    served / stored; ``force`` re-runs even when a saved result matches
+    served / stored (a non-repairable one calculated as saved keeps its
+    ``evaluate_at`` and ``band``, which its shared page and report sections use); ``force`` re-runs even when a saved result matches
     (entitled users only); ``simulate`` false skips the simulation, true asks
     for it; ``current_state`` (``{node_id: {"down": true, "since": …} |
     {"age": …}}``) starts the figures from now, over ``t_max``; ``exact``
@@ -710,8 +591,30 @@ def analyze_graph(
     ``evaluate_at`` is the time the importance measures and the common-cause
     comparison are worked out at (default: the time the system reliability
     falls to 90%).
+
+    ``first_failure`` (repairable graphs): instead of the availability, the
+    reliability: the time to the first system failure, in the non-repairable
+    result's shape (``kind: "first_failure"``), from new or from
+    ``current_state``, with ``target_reliability``, ``evaluate_at``, ``band``
+    and ``times`` as for a non-repairable diagram (see
+    :func:`first_failure_payload`; ``quick`` runs the free quick simulation
+    where only the simulation gives it).
     """
     try:
+        if graph.get("repairable"):
+            # The Calculator's covariate values onto their blocks: every repairable figure is worked out
+            # at the values the result is labelled with, not the fit's defaults.
+            graph = with_covariate_values(graph, covariates)
+        if graph.get("repairable") and first_failure:
+            rbd = None
+            if rbd_id:
+                rbd, _ = access_service.fetch_readable(session, "rbds", Rbd, rbd_id, ctx)
+            usage_service.set_feature("rbd_first_failure")
+            status, payload = first_failure_payload(
+                session, ctx, graph, rbd, ctx.read_owners, t_max=t_max, covariates=covariates, band=band,
+                current_state=current_state, target_reliability=target_reliability, evaluate_at=evaluate_at,
+                at_times=_check_times(times), quick=quick, surface="app")
+            return JSONResponse(status_code=status, content=payload)
         if graph.get("repairable"):
             rbd = None
             if rbd_id:
@@ -732,6 +635,8 @@ def analyze_graph(
                 target_reliability=target_reliability,
                 evaluate_at=evaluate_at,
             )
+        if rbd_id and current_state is None and not conditional_age:
+            _remember_calc(session, ctx, rbd_id, graph, evaluate_at, band, only_if_none=True)
         return JSONResponse(content=content)
     except rbd_standby.SimulationNeedsPro as exc:
         return JSONResponse(status_code=402, content=standby_pro_payload(exc))
@@ -787,9 +692,11 @@ def analyze_rbd(
 
 
 def python_download(filename: str, source: str) -> Response:
-    """A generated script as a file download."""
+    """A generated script as a file download, its run line naming the file."""
+    from backend.services import python_export
+
     return Response(
-        content=source,
+        content=python_export.with_name(source, filename),
         media_type="text/x-python; charset=utf-8",
         headers={
             "Content-Disposition": f'attachment; filename="{filename}"',
@@ -807,14 +714,16 @@ def export_rbd_python(
     Free for anyone who can view the diagram (owner, team, share recipient,
     samples) — not metered and not plan-gated. Sub-systems and saved models
     resolve in the same scope as the diagram's analysis. ``t`` (the
-    Calculator's "Evaluate at t") is the time the script ranks importance at.
+    Calculator's "Running time") is the time the script ranks importance at; an availability diagram's
+    script covers the window it was last calculated over.
     """
     rbd, _ = access_service.fetch_readable(session, "rbds", Rbd, rbd_id, ctx)
     if rbd is None or rbd.id in ctx.hidden:
         return JSONResponse(status_code=404, content={"detail": "RBD not found."})
     try:
         filename, source = rbds_service.export_python(
-            session, rbd.name, rbd.graph or {}, [*ctx.read_owners, rbd.owner_id], evaluate_at=t
+            session, rbd.name, rbd.graph or {}, [*ctx.read_owners, rbd.owner_id], evaluate_at=t,
+            window=_last_window(session, ctx, rbd),
         )
     except Exception:  # pragma: no cover - defensive
         logger.exception("Failed to export RBD %s as Python", rbd_id)

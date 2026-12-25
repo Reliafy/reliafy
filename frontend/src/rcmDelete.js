@@ -6,6 +6,7 @@
 // functions, tested in rcmDelete.test.js.
 
 // The tree's row types to the server's kinds.
+import { formatCount } from "./format.js";
 export const RCM_DELETE_KIND = { fn: "function", std: "standard", fail: "functional_failure", mode: "failure_mode" };
 
 const WHAT = {
@@ -24,7 +25,7 @@ export function rcmDeleteId(r) {
   return r.type === "std" ? r.ref.standard_id : r.ref.id;
 }
 
-const n = (count, one, many = `${one}s`) => `${Number(count || 0).toLocaleString("en-AU")} ${count === 1 ? one : many}`;
+const n = (count, one, many = `${one}s`) => `${formatCount(count || 0)} ${count === 1 ? one : many}`;
 const quoted = (s) => {
   const text = String(s || "it").replace(/\s+/g, " ").trim();
   return `“${text.slice(0, 80)}${text.length > 80 ? "…" : ""}”`;

@@ -15,9 +15,11 @@
 
 import {
   AP_LABEL, CLASS_LABEL, RATE_FROM_LABEL, SOURCE_LABEL, STATUS_LABEL, cmOf, criticalityOf, criticalityText, criticalityTip, fmt3, rateOf,
-  rpnOf, score,
+  rpnOf, score, statusText,
 } from "./fmea.js";
 import { COLUMN as RCM_COLUMN, blank as rcmBlank, checkValue as rcmCheckValue, modeCounts } from "./rcmWorksheet.js";
+import { formatCount } from "./format.js";
+import { explorerCmms } from "./explorerTabs.js";
 
 const isMode = (r) => r.type === "mode";
 // The Rate source cell: the label typed on a mode with a rate of its own; else where the
@@ -28,7 +30,7 @@ export function rateSourceText(m) {
   const label = SOURCE_LABEL[m.rate_source] || "";
   return typed && m.rate_from?.position_rate != null ? `${label || "Typed"} (override)` : label;
 }
-const n = (count, one, many = `${one}s`) => `${count.toLocaleString("en-AU")} ${count === 1 ? one : many}`;
+const n = (count, one, many = `${one}s`) => `${formatCount(count)} ${count === 1 ? one : many}`;
 
 // ---- counts -----------------------------------------------------------------------
 // A failure mode's own FMEA counts (each 0 or 1, but max_rpn and cr), added
@@ -96,7 +98,7 @@ const textCol = (id, label, width, min, title, on = true) => ({
 });
 const scoreOf = (field) => (r) => (isMode(r) ? score(r.ref[field]) : null);
 const scoreCol = (id, label, title) => ({
-  id, label, width: 46, min: 40, on: true, align: "num", title,
+  id, label, width: 46, min: 38, on: true, align: "num", title,
   text: (r) => (isMode(r) ? (score(r.ref[id]) != null ? String(score(r.ref[id])) : "") : ""),
   sort: scoreOf(id), edit: "number", can: isMode, field: id, range: { min: 1, max: 10, integer: true },
 });
@@ -117,7 +119,7 @@ const AP_RANK = { H: 3, M: 2, L: 1 };
 
 export const COLUMNS = [
   {
-    id: "failure", label: "Functional failure", width: 130, min: 84, on: true,
+    id: "failure", label: "Functional failure", width: 130, min: 116, on: true,
     title: "From the RCM tab: the functional failure the mode sits under (none for a mode written here)",
     text: (r) => (isMode(r) ? r.ref.failure_text || "" : ""),
     sort: (r) => (isMode(r) ? r.ref.failure_text || null : null),
@@ -141,15 +143,15 @@ export const COLUMNS = [
     sort: rpnOfRow,
   },
   {
-    id: "ap", label: "AP", width: 112, min: 64, on: true,
-    title: "Action priority from S, O and D: High (act), Medium (act or say why not), Low (a parent row: how many of each)",
+    id: "ap", label: "AP", width: 122, min: 116, on: true,
+    title: "Action priority from S, O and D: High (act), Medium (act or say why not), Low. It goes by severity first, then occurrence, then detection, so a High can have a lower RPN than a Medium (a parent row: how many of each)",
     text: (r) => (isMode(r) ? AP_LABEL[r.ref.ap] || "" : apSummary(r.sum)),
     sort: (r) => (isMode(r) ? AP_RANK[r.ref.ap] ?? null : r.sum.high ? 3 : r.sum.medium ? 2 : r.sum.low ? 1 : null),
   },
   {
     // Mode criticality (MIL-STD-1629A): β × α × λ × t, with the operating time it's for; "–" and
     // the reason (its tooltip) when a figure is missing: never a made-up number.
-    id: "cm", label: "Criticality (Cm)", width: 140, min: 100, on: true, align: "num",
+    id: "cm", label: "Criticality (Cm)", width: 130, min: 118, on: true, align: "num",
     title: "Mode criticality, Cm = β × α × λ × t: the expected failures of this mode over the operating time that end in "
       + "the loss its severity class names. λ is the rate typed on the mode, else the position's own. A parent row: Cr, the sum over the modes inside it",
     text: (r) => (isMode(r) ? criticalityText(r.ref) : r.sum.with_cm ? fmt3(r.sum.cr) : ""),
@@ -157,7 +159,8 @@ export const COLUMNS = [
       : r.sum.with_cm ? `Cr: the sum of Cm over the ${r.sum.with_cm === 1 ? "1 failure mode" : `${r.sum.with_cm} failure modes`} inside with one` : undefined),
     sort: (r) => (isMode(r) ? criticalityOf(r.ref).cm ?? null : r.sum.with_cm ? r.sum.cr : null),
   },
-  textCol("action", "Recommended action", 170, 100, "What should be done about it"),
+  // Its heading in the table is the short word: "Recommended action" was cut where the column narrows.
+  { ...textCol("action", "Recommended action", 170, 92, "What should be done about it"), head: "Action" },
   textCol("action_owner", "Owner", 100, 70, "Who the action is with"),
   {
     id: "action_due", label: "Due", width: 104, min: 96, on: true, title: "When the action is due",
@@ -166,7 +169,7 @@ export const COLUMNS = [
     edit: "date", can: isMode, field: "action_due",
   },
   { ...choiceCol("action_status", "Status", 100, 84, "Open, In progress or Done", STATUS_LABEL), on: true,
-    text: (r) => (isMode(r) ? STATUS_LABEL[r.ref.action_status] || "" : r.sum.action_open ? `${r.sum.action_open} open` : "") },
+    text: (r) => (isMode(r) ? statusText(r.ref) : r.sum.action_open ? `${r.sum.action_open} open` : "") },
   // Off by default: the RCM's own columns, then the figures behind the criticality.
   { ...RCM_COLUMN.consequence, on: false, rcm: true },
   { ...RCM_COLUMN.decision, on: false, rcm: true },
@@ -188,6 +191,20 @@ export const COLUMNS = [
   choiceCol("severity_class", "Severity class", 110, 90, "I Catastrophic, II Critical, III Marginal, IV Minor", CLASS_LABEL),
 ];
 export const COLUMN = Object.fromEntries(COLUMNS.map((c) => [c.id, c]));
+// With the asset tree alone (explorerTabs.js explorerCmms): none of the RCM's columns, and no words
+// that name its tab or a position's own rate, which that account has neither of.
+const TREE_TITLE = {
+  effects: "What happens to the whole system or mission",
+  cm: "Mode criticality, Cm = β × α × λ × t: the expected failures of this mode over the operating time that end in "
+    + "the loss its severity class names. A parent row: Cr, the sum over the modes inside it",
+  failure_rate: "λ: failures per unit of time (the time unit column)",
+  rate_source: "Where the failure rate came from",
+};
+const TREE_COLUMNS = COLUMNS.filter((c) => !c.rcm && c.id !== "failure")
+  .map((c) => (TREE_TITLE[c.id] ? { ...c, title: TREE_TITLE[c.id] } : c));
+const TREE_COLUMN = Object.fromEntries(TREE_COLUMNS.map((c) => [c.id, c]));
+export const columnsOffered = () => (explorerCmms() ? COLUMNS : TREE_COLUMNS);
+export const columnOffered = () => (explorerCmms() ? COLUMN : TREE_COLUMN);
 export const DEFAULT_COLUMNS = COLUMNS.filter((c) => c.on).map((c) => c.id);
 export const NAME_COLUMN = { id: "name", label: "Function or failure mode", width: 270, min: 180 };
 export const TREE_HEAD = "Function or failure mode";
@@ -203,19 +220,25 @@ export const FIELDS = new Set(["severity", "occurrence", "detection", "cause", "
 // keeps the cause, the end effect, S, O, D, RPN, AP, the criticality and the
 // action; between the two, the local and next higher effects, the detection
 // method and the owner wait in the Columns menu (so the criticality is in view
-// beside AP). A set chosen there is kept whatever the width.
+// beside AP), and the due date too until an action has one (`due`): its empty
+// column took the room the others' words need. A set chosen there is kept whatever the width.
 export const NARROW_TABLE = 1400;
 export const WIDE_TABLE = 1700;
 const MEDIUM_OFF = ["effect_local", "effect_next", "detection_method", "action_owner"];
-const NARROW_OFF = [...MEDIUM_OFF, "action_due", "action_status"];
-export function usualCols({ narrow = false, wide = false } = {}) {
-  const off = wide ? [] : narrow ? NARROW_OFF : MEDIUM_OFF;
-  return DEFAULT_COLUMNS.filter((id) => !off.includes(id));
+const NARROW_OFF = [...MEDIUM_OFF, "failure", "action_due", "action_status"];
+export function usualCols({ narrow = false, wide = false, due = true } = {}) {
+  const off = wide ? [] : narrow ? NARROW_OFF : due ? MEDIUM_OFF : [...MEDIUM_OFF, "action_due"];
+  return DEFAULT_COLUMNS.filter((id) => !off.includes(id) && columnOffered()[id]);
 }
-const inOrder = (ids) => COLUMNS.map((c) => c.id).filter((id) => ids.includes(id));
+const inOrder = (ids) => columnsOffered().map((c) => c.id).filter((id) => ids.includes(id));
 // The columns shown: the ones chosen in the Columns menu, else the usual ones for the width.
-export function tableCols(prefs, { narrow = false, wide = false } = {}) {
-  return inOrder(prefs.colsChosen ? prefs.cols || DEFAULT_COLUMNS : usualCols({ narrow, wide }));
+export function tableCols(prefs, { narrow = false, wide = false, due = true } = {}) {
+  return inOrder(prefs.colsChosen ? prefs.cols || DEFAULT_COLUMNS : usualCols({ narrow, wide, due }));
+}
+// Whether any failure mode in the tree has a due date for its action (what `due` asks above).
+export function anyDue(display) {
+  for (const r of display?.rows?.values() || []) if (isMode(r) && r.ref.action_due) return true;
+  return false;
 }
 export function withTableCols(prefs, next, { reset = false } = {}) {
   if (reset) {
@@ -313,12 +336,31 @@ export function phoneLine(r) {
   const rpn = rpnOfRow(r);
   const cm = criticalityOf(m).cm;
   return [...sc, rpn != null ? `RPN ${rpn}` : sc.length ? "not fully scored" : "Not scored", AP_LABEL[m.ap], cm != null ? `Cm ${fmt3(cm)}` : null,
-    STATUS_LABEL[m.action_status]].filter(Boolean).join(" · ");
+    statusText(m)].filter(Boolean).join(" · ");
 }
 
 // ---- a cell's value -------------------------------------------------------------------
 // A cell's new value, checked as the server will check it: {value} or {error}
 // in the server's own words. Blank clears a field (null).
+// A value written over another, for the message with its Undo: "Detection of “Seal leaks”: 9 → 3."
+const SCORE_NAME = { severity: "Severity", occurrence: "Occurrence", detection: "Detection" };
+export function changedText(col, row, was, now) {
+  const say = (v) => {
+    const t = v == null || v === "" ? "blank" : String(col.labels?.[v] ?? v);
+    return t.length > 40 ? `${t.slice(0, 39).trimEnd()}…` : t;
+  };
+  const of = row.ref.text ? ` of “${say(row.ref.text)}”` : "";
+  return `${SCORE_NAME[col.field] || col.label}${of}: ${say(was)} → ${say(now)}.`;
+}
+
+// The cells copied from one row of a sheet, or null when what's pasted is a single value (the box
+// takes it itself). `rows`: how many rows were copied.
+export function pastedCells(text) {
+  const lines = String(text || "").replace(/\r\n?/g, "\n").replace(/\n+$/, "").split("\n");
+  if (lines.length === 1 && !lines[0].includes("\t")) return null;
+  return { rows: lines.length, cells: lines[0].split("\t").map((c) => c.trim()) };
+}
+
 export const SCORE_ERROR = {
   severity: "Severity is a whole number from 1 (no effect) to 10 (hazardous without warning).",
   occurrence: "Occurrence is a whole number from 1 (almost never) to 10 (almost certain).",

@@ -4,6 +4,7 @@ the REST routes), the check that only reads get through, the caps, the rows as
 JSON, and run_query's steps on a stand-in session. (With a Neo4j:
 test_maintenance_graph_cypher_neo4j.py.)"""
 
+from backend.maintenance import runtime as maintenance_runtime
 import types
 
 import anyio
@@ -325,7 +326,6 @@ def test_refused_before_running(fake, monkeypatch):
 def env(monkeypatch):
     from backend import db
     from backend.maintenance import mcp_tools
-    from backend.routers import maintenance as router
     from backend.services import tokens
 
     monkeypatch.setattr(config, "AUTH_DISABLED", False)
@@ -337,7 +337,7 @@ def env(monkeypatch):
     test_db = mongomock.MongoClient()["reliafy_graph_cypher"]
     monkeypatch.setattr(db, "_db", test_db)
     monkeypatch.setattr(db, "_simulated", True)
-    monkeypatch.setattr(router, "_store", GraphStore(":memory:", PROJECTORS))
+    monkeypatch.setattr(maintenance_runtime, "_store", GraphStore(":memory:", PROJECTORS))
     for uid, email in ((OWNER, "owner@example.org"), (OTHER, "m@example.org")):
         test_db.users.insert_one({"_id": uid, "email": email, "name": uid, "email_verified": True})
     mcp_tools.register()

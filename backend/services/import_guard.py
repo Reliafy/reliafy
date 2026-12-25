@@ -30,8 +30,9 @@ import contextvars
 import time
 import uuid
 from contextlib import contextmanager
-from datetime import datetime, timedelta, timezone
+from datetime import timedelta
 from typing import Iterator, Optional
+from backend.clock import utc_now as _now
 
 BUDGET_SECONDS = 120.0
 WAIT_SECONDS = 15.0
@@ -67,10 +68,6 @@ def check() -> None:
     deadline = _deadline.get()
     if deadline is not None and time.monotonic() > deadline:
         raise ImportBudgetExceeded(BUDGET_MESSAGE)
-
-
-def _now() -> datetime:
-    return datetime.now(timezone.utc)
 
 
 def _try_acquire(db, uid: str, nonce: str) -> bool:

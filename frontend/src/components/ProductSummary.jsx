@@ -8,25 +8,40 @@
 // made of). The tree's Parts tab (ProductPartsList at the top of it) is hidden
 // for now (explorerTabs.js), so the Summary is where the parts list is.
 import { useCallback, useEffect, useState } from "react";
-import { Link, useNavigate } from "react-router-dom";
-import { generatePositionRbd, getPartStructure, getProduct, listProductItems, listRbds } from "../api.js";
+import { Link, useNavigate, useSearchParams } from "react-router-dom";
+import {
+  generatePositionRbd, getDesignChanges, getPartStructure, getProduct, listProductItems, listRbds,
+} from "../api.js";
+import { behindText, revisionRows } from "../designApply.js";
 import Section from "./ui/Section.jsx";
 import { useConfirm } from "./ConfirmProvider.jsx";
 import RedundancyAsk from "./RedundancyAsk.jsx";
+import { useViewOnly } from "./MaintenanceDoor.jsx";
 import { arrangementsFrom, askProblem } from "../redundancyAsk.js";
-import { fmtDate } from "./MaintenanceParts.jsx";
+import { fmtDate, fmtDated } from "./MaintenanceParts.jsx";
 import { RollupCard, StructureTree } from "./MaintenanceStructure.jsx";
+import ItemReadings from "./ItemReadings.jsx";
 import { BuildItemModal, DesignReports } from "./ProductPanels.jsx";
 import TreeSummary from "./TreeSummary.jsx";
 import { newPredictionPath } from "../predictions.js";
 import {
-  hoursText, itemPagePath, itemTreePath, itemsBuiltText, productRbds, revText,
+  builtText, hoursText, itemPagePath, itemTreePath, itemsBuiltText, productRbds, revText,
 } from "../products.js";
 import "../views/MaintenanceProducts.css";
 import LoadFailed from "./LoadFailed.jsx";
 import Loading from "./ui/Loading.jsx";
+import Button from "./ui/Button.jsx";
+import { TimedOut, withTimeout } from "../timeout.js";
+import Panel from "./Panel.jsx";
+import { formatCount } from "../format.js";
+import EmptyState from "./ui/EmptyState.jsx";
 
-const quiet = (text) => <span className="td-quiet">{text}</span>;
+// How long Make an RBD waits before it gives up and offers Try again.
+const MAKE_WAIT_MS = 60000;
+const MAKE_LATE = "Making the RBD took more than a minute, so it stopped waiting. The server may be busy. "
+  + "Try again: it checks first, so if the RBD was made after all, it offers that one rather than a second copy.";
+
+const quiet = (text) => <span className="text-muted sm">{text}</span>;
 
 function useProduct(id, version) {
   const [state, setState] = useState({ id: null, product: null, error: null });
@@ -43,10 +58,10 @@ function ProductFacts({ product }) {
   const rows = [
     ["Revision", product.rev ? revText(product.rev) : quiet("None")],
     ["Part", product.part ? <><Link to={`/asset-register/parts/${product.part.id}`}>{product.part.part_number}</Link>
-      <span className="td-quiet td-sub">{product.part.name}</span></> : quiet("No part yet")],
-    ["Positions", Number(product.positions || 0).toLocaleString("en-AU")],
+      <span className="text-muted xs td-sub">{product.part.name}</span></> : quiet("No part yet")],
+    ["Positions", formatCount(product.positions || 0)],
     ["Items built", itemsBuiltText(product.items_built, product.items_of_part)],
-    ["Open failure reports", product.open_reports ? Number(product.open_reports).toLocaleString("en-AU") : quiet("None")],
+    ["Open failure reports", product.open_reports ? formatCount(product.open_reports) : quiet("None")],
   ];
   return (
     <Section title="Facts">
@@ -57,37 +72,52 @@ function ProductFacts({ product }) {
   );
 }
 
-// The items built from the product: serial, revision, hours, where, open reports.
-function BuiltItems({ product, version, onBuild }) {
+// The items built from the product: serial, revision, how far behind the design (a count of its
+// changes not on the item, which opens Apply to built items for it), hours, where, open reports;
+// then the readings (`children`), what a new item needs next, and the design's revisions.
+function BuiltItems({ product, version, onBuild, children }) {
   const [data, setData] = useState(null);
+  const [changes, setChanges] = useState(null);
   const [error, setError] = useState(null);
+  const [, setParams] = useSearchParams();
   useEffect(() => {
     listProductItems(product.id).then(setData).catch((e) => setError(e.message));
+    // Behind the design and the revisions: left out quietly if they can't be read.
+    getDesignChanges(product.id).then(setChanges).catch(() => setChanges(null));
   }, [product.id, version]);
   const rows = data?.items || [];
+  const hours = rows.some((r) => r.hours?.value != null); // each item's own meter; its parts' are under Readings
+  const behind = new Map((changes?.items || []).map((r) => [r.top_position_id, r.behind]));
+  const openApply = (top) => setParams((q) => { q.set("apply", product.id); q.set("applyitem", top); return q; });
   return (
+    <>
     <Section title="Built items" count={rows.length || null} id="built-items"
-             action={{ label: "Build an item…", onClick: onBuild }}>
+             action={onBuild ? { label: "Build an item…", onClick: onBuild } : null}>
       {error ? <p className="field-error" role="alert">The items didn't load: {error}</p>
         : !data ? <Loading inline as="p" />
         : rows.length === 0 ? (
-          <p className="td-quiet">No items built yet. Build one for each serial number: it copies this structure into the
-            item's own tree, so its fitments, readings and failure reports are its own and roll up here.</p>
+          <EmptyState inline>No items built yet. Build one for each serial number: it copies this structure into the
+            item's own tree, so its fitments, readings and failure reports are its own and roll up here.</EmptyState>
         ) : (
           <div className="maint-scroll">
-            <table className="lib-table pp-table">
-              <thead><tr><th>Serial</th><th>Revision</th><th className="num">Hours</th><th>Where</th><th className="num">Open failure reports</th></tr></thead>
+            <table className="table">
+              <thead><tr><th>Serial</th><th>Revision</th><th className="num">Behind the design</th>{hours && <th className="num">Hours</th>}<th>Where</th><th className="num">Open failure reports</th></tr></thead>
               <tbody>
                 {rows.map((r) => (
                   <tr key={r.top_position_id}>
-                    <td>{r.item ? <Link to={itemPagePath(r.item.id)}>{r.serial || "(no serial)"}</Link> : (r.serial || "(no serial)")}
-                      <div className="lib-date"><Link to={itemTreePath(r.top_position_id)}>Its tree</Link>
-                        {r.built_on && ` · built ${fmtDate(r.built_on)}`}</div></td>
-                    <td data-label="Revision">{r.rev || <span className="lib-date">—</span>}</td>
-                    <td className="num" data-label="Hours">{hoursText(r.hours)}</td>
-                    <td data-label="Where" className="lib-date">{r.location?.display || "Not at a location"}</td>
+                    <td><Link to={itemTreePath(r.top_position_id)}>{r.serial || "(no serial)"}</Link>
+                      <div className="text-muted sm">{r.item && <Link to={itemPagePath(r.item.id)}>Its details</Link>}
+                        {r.built?.precision === "unknown" ? " · build date unknown"
+                          : r.built_on && ` · built ${fmtDated(r.built?.on || r.built_on, r.built?.precision)}`}</div></td>
+                    <td data-label="Revision">{r.rev || <span className="text-muted sm">—</span>}</td>
+                    <td className="num" data-label="Behind the design">{behind.get(r.top_position_id)
+                      ? <button type="button" className="plain link" onClick={() => openApply(r.top_position_id)}>
+                          {behindText(behind.get(r.top_position_id))} ›</button>
+                      : <span className="text-muted sm">{behindText(0)}</span>}</td>
+                    {hours && <td className="num" data-label="Hours">{hoursText(r.hours)}</td>}
+                    <td data-label="Where" className="text-muted sm">{r.location?.display || "Not at a location"}</td>
                     <td className="num" data-label="Open failure reports">{r.open_reports > 0
-                      ? <Link to={`${itemTreePath(r.top_position_id)}&tab=reports`}>{r.open_reports}</Link> : <span className="lib-date">0</span>}</td>
+                      ? <Link to={`${itemTreePath(r.top_position_id)}&tab=reports`}>{r.open_reports}</Link> : <span className="text-muted sm">0</span>}</td>
                   </tr>
                 ))}
               </tbody>
@@ -95,6 +125,23 @@ function BuiltItems({ product, version, onBuild }) {
           </div>
         )}
     </Section>
+    {children}
+      {changes?.revisions?.length > 0 && (
+        <Section title="Revisions" count={changes.revisions.length} id="design-revisions">
+          <div className="maint-scroll">
+            <table className="table table-compact">
+              <thead><tr><th>Revision</th><th>Made</th><th>What changed</th><th className="num">Items on it</th></tr></thead>
+              <tbody>
+                {revisionRows(changes.revisions).map((r) => (
+                  <tr key={r.rev}><td>{r.rev}</td><td>{r.on ? fmtDate(r.on) : "—"}</td>
+                    <td className="text-muted sm">{r.note || "—"}</td><td className="num">{r.items}</td></tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        </Section>
+      )}
+    </>
   );
 }
 
@@ -118,15 +165,15 @@ function BillOfMaterials({ product }) {
              action={part ? { label: "Change it…", onClick: () => navigate(`/asset-register/parts/${part.id}`), ariaLabel: `Change it on ${part.part_number}'s page` } : null}
              tip="The parts list: the structure of the product's part, as designed. Add or change what goes in it on the part's page.">
       {!part ? (
-        <p className="td-quiet">This product has no part yet, so it has no bill of materials.</p>
+        <p className="text-muted sm m-0">This product has no part yet, so it has no bill of materials.</p>
       ) : error ? <p className="field-error" role="alert">The bill of materials didn't load: {error}</p>
         : !structure ? <Loading inline as="p" />
-        : empty ? <p className="td-quiet">Nothing inside {part.part_number} yet: add what goes in it on the part's page.</p>
+        : empty ? <EmptyState inline>Nothing inside {part.part_number} yet: add what goes in it on the part's page.</EmptyState>
         : (
           <>
-            <p className="td-quiet">As designed: what {part.part_number} ({part.name}) is made of.</p>
+            <p className="text-muted sm m-0">As designed: what {part.part_number} ({part.name}) is made of.</p>
             <div className="maint-scroll"><StructureTree tree={structure.tree} /></div>
-            <RollupCard structure={structure} design />
+            <RollupCard structure={structure} design designId={product.id} rev={product.rev} />
           </>
         )}
     </Section>
@@ -136,6 +183,7 @@ function BillOfMaterials({ product }) {
 // The analyses of the design: its RBDs (made from its structure, or named
 // after it), Make an RBD from this structure, and a reliability prediction.
 function Analyses({ product }) {
+  const viewOnly = useViewOnly();
   const navigate = useNavigate();
   const confirm = useConfirm();
   const [rbds, setRbds] = useState(null);
@@ -152,8 +200,17 @@ function Analyses({ product }) {
   useEffect(() => {
     listRbds().then((d) => setRbds(productRbds(product, d.rbds || []))).catch((e) => setError(e.message));
   }, [product]);
-  const fail = (e) => { setError(`The RBD wasn't made: ${e.message}`); setBusy(false); };
-  const make = (arrangements = [], existing = mode) => generatePositionRbd(product.id, {
+  // `timedOut`: the last try gave up waiting, so the error offers Try again.
+  const [timedOut, setTimedOut] = useState(false);
+  const fail = (e) => {
+    const late = e instanceof TimedOut;
+    setTimedOut(late);
+    setError(late ? e.message : `The RBD wasn't made: ${e.message}`);
+    setBusy(false);
+  };
+  // Every call gives up after MAKE_WAIT_MS, so "Making…" never stays for good (a build takes about a second).
+  const ask = (body) => withTimeout((signal) => generatePositionRbd(product.id, body, { signal }), MAKE_WAIT_MS, MAKE_LATE);
+  const make = (arrangements = [], existing = mode) => ask({
     ...(arrangements.length ? { arrangements } : {}), ...(existing ? { existing } : {}),
   }).then((r) => navigate(`/systems/b/${r.rbd_id}`)).catch(fail);
   const unanswered = sets ? askProblem(sets, answers) : null;
@@ -178,6 +235,7 @@ function Analyses({ product }) {
   };
   const derive = () => {
     setError(null);
+    setTimedOut(false);
     if (sets?.length) {
       setTried(true);
       if (unanswered) return;
@@ -186,9 +244,24 @@ function Analyses({ product }) {
       return;
     }
     setBusy(true);
-    generatePositionRbd(product.id, { check: true }).then((r) => {
+    ask({ check: true }).then((r) => {
       setBusy(false);
       if (r.existing) { setFound({ ...r.existing, ask: r.ask || [] }); return; }
+      if (r.ask?.length) { setSets(r.ask); return; }
+      setBusy(true);
+      make();
+    }).catch(fail);
+  };
+  // After a timeout: check first (the build may have finished after all), then carry on
+  // from where it stopped, with the look-alikes' answers kept.
+  const retry = () => {
+    setError(null);
+    setTimedOut(false);
+    setBusy(true);
+    ask({ check: true }).then((r) => {
+      setBusy(false);
+      if (r.existing && !mode) { setSets(null); setFound({ ...r.existing, ask: r.ask || [] }); return; }
+      if (sets?.length) { derive(); return; }
       if (r.ask?.length) { setSets(r.ask); return; }
       setBusy(true);
       make();
@@ -197,20 +270,23 @@ function Analyses({ product }) {
   return (
     <Section title="Analyses of this design" count={rbds?.length || null} id="design-analysis">
       {error && <p className="field-error" role="alert">{error}</p>}
+      {timedOut && !busy && (
+        <div className="maint-row"><Button variant="secondary" size="sm" onClick={retry}>Try again</Button></div>
+      )}
       {rbds === null ? (!error && <Loading inline as="p" />) : rbds.length === 0 ? (
-        <p className="td-quiet">No RBD of this product yet.</p>
+        <EmptyState inline>No RBD of this product yet.</EmptyState>
       ) : (
         <ul className="pp-links">
           {rbds.map((r) => (
-            <li key={r.id}><Link to={`/systems/b/${r.id}`}>{r.name}</Link>
-              {r.updated_at && <span className="lib-date"> · updated {fmtDate(String(r.updated_at).slice(0, 10))}</span>}</li>
+            <li key={r.id}><Link className="link quiet" to={`/systems/b/${r.id}`}>{r.name}</Link>
+              {r.updated_at && <span className="text-muted sm"> · updated {fmtDate(r.updated_at)}</span>}</li>
           ))}
         </ul>
       )}
       {found && (
         <div className="pp-existing" role="group" aria-label="An RBD from this structure exists">
           <p>An RBD was made from this structure before: <Link to={`/systems/b/${found.rbd_id}`}>{found.name}</Link>
-            {found.updated_at && <span className="lib-date"> · updated {fmtDate(String(found.updated_at).slice(0, 10))}</span>}.
+            {found.updated_at && <span className="text-muted"> · updated {fmtDate(found.updated_at)}</span>}.
             {" "}Open it to keep your edits, or make a new copy beside it.</p>
           <div className="maint-row">
             <button type="button" className="sm" onClick={() => navigate(`/systems/b/${found.rbd_id}`)}>
@@ -226,7 +302,7 @@ function Analyses({ product }) {
       )}
       <div className="maint-row">
         {!found && (
-          <button type="button" className="secondary sm" onClick={derive} disabled={busy}>
+          <button type="button" className="secondary sm" onClick={derive} disabled={!!viewOnly || busy}>
             {busy ? "Making…" : !sets?.length ? "Make an RBD from this structure"
               : mode === "copy" ? "Make the copy" : mode === "rebuild" ? "Rebuild the RBD" : "Make the RBD"}</button>
         )}
@@ -237,7 +313,7 @@ function Analyses({ product }) {
           New prediction from its parts list
         </button>
       </div>
-      <p className="td-quiet">Making an RBD turns each part directly under {product.name} into a block, wired by its connections
+      <p className="text-muted sm m-0">Making an RBD turns each part directly under {product.name} into a block, wired by its connections
         and redundancy sets. Each block takes its position's model (or its class's, or its parts-count rate; a part made of
         others becomes a sub-system); only one with none of these gets a placeholder, which the RBD says. Parts that look
         alike are asked about first. Making it again never changes the one you have unless you choose to rebuild it. A prediction is
@@ -249,12 +325,13 @@ function Analyses({ product }) {
 // The product's own row: its Summary.
 export default function ProductSummary({ row, version: treeVersion = 0, actions = [], ...props }) {
   const [version, setVersion] = useState(0);
+  const viewOnly = useViewOnly();
   const [building, setBuilding] = useState(false);
   const [said, setSaid] = useState(null);
   const { product, error } = useProduct(row.key, `${treeVersion}:${version}`);
   const built = useCallback((out) => {
     setBuilding(false);
-    setSaid(`Built ${out.name}: ${out.counts.positions} positions, with the item (serial ${out.serial}) fitted at the top.`);
+    setSaid(builtText(out));
     setVersion((v) => v + 1);
   }, []);
   const facts = error ? <p className="field-error" role="alert">The product didn't load: {error}</p>
@@ -262,11 +339,13 @@ export default function ProductSummary({ row, version: treeVersion = 0, actions 
   return (
     <>
       {/* Build an item… is the Built items section's button here, not a footer one. */}
-      <TreeSummary row={row} {...props} actions={actions.filter((a) => a.id !== "build-item")} design facts={facts}>
+      <TreeSummary row={row} {...props} version={treeVersion} actions={actions.filter((a) => a.id !== "build-item")} design facts={facts}>
         {said && <p className="pp-said" role="status">{said}</p>}
         {product && (
           <>
-            <BuiltItems product={product} version={version} onBuild={() => setBuilding(true)} />
+            <BuiltItems product={product} version={version} onBuild={viewOnly ? null : () => setBuilding(true)}>
+              <ItemReadings productId={product.id} version={`${treeVersion}:${version}`} onSaved={() => setVersion((v) => v + 1)} />
+            </BuiltItems>
             <Section title="Failure reports on the built items" count={product.open_reports || null} id="design-reports"
                      tip="A report is about an item, filed on its tree; here they roll up to the design.">
               <DesignReports positionId={product.id} />
@@ -295,11 +374,8 @@ export function ProductPartsList({ productId }) {
   if (!product) return <Loading card />;
   if (!part) {
     return (
-      <section className="card empty">
-        <h2>No part yet</h2>
-        <p>The parts list is the bill of materials of the product's part. This product has no part yet: make one with
-          {" "}New part below, then give it to the product.</p>
-      </section>
+      <EmptyState level={2} title="No part yet"
+                  body="The parts list is the bill of materials of the product's part. This product has no part yet: make one with New part below, then give it to the product." />
     );
   }
   if (error) return <LoadFailed what="Couldn't load the parts list." error={error} />;
@@ -307,16 +383,12 @@ export function ProductPartsList({ productId }) {
   const empty = !(structure.tree?.children || []).length;
   return (
     <>
-      <section className="card">
-        <div className="maint-head">
-          <h2>Parts list</h2>
-          <Link to={`/asset-register/parts/${part.id}`}>Change it on {part.part_number}'s page</Link>
-        </div>
-        <p className="lib-date">As designed: the structure of the product's part, {part.part_number} ({part.name}).</p>
+      <Panel.Section title="Parts list" headingLevel={2} page aside={<><Link to={`/asset-register/parts/${part.id}`}>Change it on {part.part_number}'s page</Link></>}>
+        <p className="text-muted">As designed: the structure of the product's part, {part.part_number} ({part.name}).</p>
         {empty ? <p>Nothing inside {part.part_number} yet: add what goes in it on the part's page, or import a BOM below.</p>
           : <div className="maint-scroll"><StructureTree tree={structure.tree} /></div>}
-      </section>
-      {!empty && <RollupCard structure={structure} design />}
+      </Panel.Section>
+      {!empty && <RollupCard structure={structure} design designId={productId} rev={product.rev} />}
     </>
   );
 }

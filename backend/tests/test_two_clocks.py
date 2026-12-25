@@ -261,13 +261,13 @@ def test_rbd_band_carries_the_two_clock_fits_uncertainty(rbd_db):
     assert fast["value"] < slow["value"]
 
 
-def test_rbd_block_without_a_rate_says_to_set_one(rbd_db):
+def test_rbd_block_without_a_rate_asks_for_phase_counts_first(rbd_db):
     from backend.services import rbd_analysis as ra
     from backend.services import rbds
 
     doc = _save_two_clock(rbd_db)
     _, resolve_model = rbds.resolvers(rbd_db, OWNER)
-    with pytest.raises(ra.AnalysisError, match="set its usage rate, starts per hour"):
+    with pytest.raises(ra.AnalysisError, match=r"count its starts on the phases .* usage rate \(starts per hour"):
         ra.analyze(_diagram({"source": "saved", "kind": "two_clock", "modelId": doc.id}),
                    resolve_model=resolve_model, at_times=[1000.0])
 

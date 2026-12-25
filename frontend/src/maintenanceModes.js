@@ -17,8 +17,21 @@ export function failureModeReady(value) {
   return value?.choice !== "new" || !!(value.typed || "").trim();
 }
 
+// What's missing from it, for a form's greyed submit, or null.
+export const failureModeMissing = (value) => (failureModeReady(value) ? null : "Name the new failure mode.");
+
 // Whether a mode is named at all.
 export function failureModeNamed(value) {
   const body = failureModeBody(value);
   return !!(body.failure_mode_id || body.failure_mode_text);
+}
+
+// How an open failure report already says the item failed, for the form that takes it out:
+// { value (the picker's), report (its label) }, or null. The newest report with a mode named.
+export function modeFromReports(position) {
+  const said = (position?.open_failure_reports || []).find((r) => r.failure_mode?.text);
+  if (!said) return null;
+  const { id, text } = said.failure_mode;
+  const own = (position.failure_modes || []).some((m) => m.id === id);
+  return { value: own ? { choice: `id:${id}`, typed: "" } : { choice: "new", typed: text }, report: said.label };
 }

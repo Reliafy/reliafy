@@ -25,6 +25,16 @@
   font-variant-numeric: tabular-nums;
 }
 
+/* What the short list leaves out of the sentence's count. */
+.wc-left-out {
+  margin: 0;
+  padding: var(--space-3) var(--space-4);
+}
+
+.wc-sentence + .wc-left-out {
+  padding-top: 0;
+}
+
 .wc-list {
   list-style: none;
   margin: 0;
@@ -32,6 +42,7 @@
 }
 
 .wc-sentence + .wc-list,
+.wc-list + .wc-left-out,
 .wc-list li + li {
   border-top: 1px solid var(--border-subtle);
 }
@@ -44,6 +55,7 @@
   color: var(--text);
   text-decoration: none;
   font-size: var(--fs-14);
+  line-height: var(--lh-14);
 }
 
 .wc-row:hover,
@@ -53,8 +65,6 @@
 
 .wc-kind {
   flex: 0 0 168px;
-  color: var(--text-secondary);
-  font-size: var(--fs-13);
 }
 
 .wc-list-chips .wc-kind {
@@ -77,15 +87,12 @@
 }
 
 .wc-detail {
-  color: var(--text-secondary);
-  font-size: var(--fs-13);
   font-variant-numeric: tabular-nums;
+  white-space: pre-line; /* what's yours to do, a line each (home.js reportRows) */
 }
 
 .wc-when {
   flex: none;
-  color: var(--text-tertiary);
-  font-size: var(--fs-13);
 }
 
 /* The full page */
@@ -105,9 +112,6 @@
 .wc-not-compared {
   margin: 0;
   padding-left: var(--space-4);
-  font-size: var(--fs-13);
-  color: var(--text-secondary);
-  line-height: var(--lh-13);
 }
 
 .wc-not-compared li + li {
@@ -123,7 +127,7 @@
   .wc-row {
     flex-wrap: wrap;
     gap: var(--space-1) var(--space-3);
-    min-height: 44px;
+    min-height: var(--control-touch);
   }
 
   .wc-kind,

@@ -2,7 +2,7 @@
 // the position it stands for (POST /api/maintenance/rbd-ages-now). A block the user has already
 // set keeps their value; a block with an age gets it as "Running" with where it came from; a
 // block with none says why, so nothing is quietly taken as new. Pure, so `node --test` covers it.
-import { formatNumber } from "./format.js";
+import { formatNumber, roundSig } from "./format.js";
 
 const BASIS = {
   counter: "its counter",
@@ -22,7 +22,7 @@ export function prefillAges(ages, blocks, states) {
     const own = states?.[b.id];
     const touched = own && (own.mode !== "new" || own.value !== "") && !own.fromTree;
     if (row && row.age != null && Number.isFinite(Number(row.age))) {
-      const value = String(Number(Number(row.age).toPrecision(4)));
+      const value = String(roundSig(Number(row.age), 4));
       if (!touched) next[b.id] = { mode: "age", value, fromTree: true };
       sources[b.id] = {
         text: `${formatNumber(Number(value))} from ${row.item ? `${row.item}: ` : ""}${BASIS[row.basis] || "the tree"}`

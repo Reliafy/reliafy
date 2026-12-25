@@ -136,7 +136,7 @@ def test_scores_are_one_event_each_and_rebuild_the_same(m):
     [seal] = p["unassigned"]
     assert seal["id"] == other["id"] and seal["severity"] is None and seal["rpn"] is None and seal["cm"] is None
     assert p["fmea"] == {"modes": 2, "scored": 1, "high": 1, "medium": 0, "low": 0, "max_rpn": 72, "cr": None,
-                         "cr_by_class": {}}
+                         "cr_by_class": {}, "mode_ratio_total": None, "mode_ratio_note": None}
     _rebuilds_the_same(m)
 
 
@@ -322,7 +322,7 @@ def test_an_fmea_sheet_imports_with_its_scores(m):
     [warning] = [w for w in out["warnings"] if "RPN" in w]
     assert "row 3" in warning
     assert p["fmea"] == {"modes": 3, "scored": 3, "high": 1, "medium": 0, "low": 2, "max_rpn": 216, "cr": None,
-                         "cr_by_class": {}}
+                         "cr_by_class": {}, "mode_ratio_total": None, "mode_ratio_note": None}
     # The same sheet again adds nothing.
     again = rcm_sheet.run(m, pid, table, opts, dry_run=False)
     assert again["counts"]["modes"] == 0 and again["counts"]["modes_existing"] == 3
@@ -337,6 +337,23 @@ def test_an_fmea_sheet_imports_with_its_scores(m):
         "Row 3, Severity “11”: Severity is a whole number from 1 (no effect) to 10 (hazardous without warning)."]
     assert m.s.event_count(ORG) == events
     _rebuilds_the_same(m)
+
+
+def test_an_exported_action_with_no_status_reads_open_and_comes_back_unchanged(m):
+    pump, fn, ff = _pump(m)
+    waiting = m.add_failure_mode(pump["id"], "Impeller worn", functional_failure_id=ff["id"])
+    m.score_failure_mode(waiting["id"], {"action": "Quarterly test"})
+    m.score_failure_mode(m.add_failure_mode(pump["id"], "Seal leaks", functional_failure_id=ff["id"])["id"], {"severity": 4})
+    header, *body = fmea_sheet.rows(m.rcm_worksheet(pump["id"], "this"))
+    mode, status = header.index("Failure mode"), header.index("Action status")
+    assert {r[mode]: r[status] for r in body} == {"Impeller worn": "Open", "Seal leaks": ""}  # as the tab says it
+    table = rcm_sheet.read_table(_xlsx(header, body), "pump.xlsx")
+    opts = rcm_sheet.default_options(table)
+    assert opts["mapping"]["action_status"] == "Action status"
+    before = m.s.snapshot()
+    out = rcm_sheet.run(m, pump["id"], table, opts, dry_run=False)
+    assert out["ok"], out["errors"]
+    assert m.rcm_mode(waiting["id"])["action_status"] is None and m.s.snapshot() == before
 
 
 # ---- the routes, MCP and the Excel export --------------------------------------------------
@@ -393,7 +410,7 @@ def test_over_the_routes_with_the_excel_export(api):  # noqa: F811
     row = dict(zip(header, [c.value for c in ws[2]]))
     assert row["Failure mode"] == "Bearing seizure" and row["Functional failure"] is None  # directly under the function
     assert (row["Severity"], row["Occurrence"], row["Detection"], row["RPN"], row["Action priority"]) == (9, 4, 6, 216, "High")
-    assert row["Mode criticality"] == pytest.approx(1.2e-3) and row["Severity class"] == "I" and row["Effects"] == "Pump stops"
+    assert row["Mode criticality"] == 0.0012 and row["Severity class"] == "I" and row["Effects"] == "Pump stops"
     assert api.get(f"{M}/positions/nope/fmea.xlsx").status_code == 404
     assert api.get(f"{M}/positions/{plant['id']}/fmea.xlsx?scope=nope").status_code == 422
 

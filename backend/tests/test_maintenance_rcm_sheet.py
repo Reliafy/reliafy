@@ -3,6 +3,7 @@
 written only through the service's methods, only ever adding, checked
 first and all or nothing; over REST (preview and import) and MCP (change import_excel target=rcm position_id). Invented worksheets only."""
 
+from backend.maintenance import runtime as maintenance_runtime
 import io
 
 import mongomock
@@ -165,9 +166,14 @@ def test_it_only_adds_reusing_what_matches_and_changing_nothing(m):
     assert [x["text"] for x in move["failures"][0]["modes"]] == ["Belt torn", "Head pulley bearing seizes"]
     kept = move["failures"][0]["modes"][0]
     assert kept["consequence"] == "safety" and kept["decision"]["outcome"] == "redesign"
-    assert [mo["id"] for mo in p["unassigned"]] == [loose["id"]]  # not moved under the sheet's failure
+    # The one that was under nothing goes under the failure its row names: the same mode, not a second one.
     stop = p["functions"][1]
-    assert stop["failures"][0]["text"] == "Doesn't stop the belt" and stop["failures"][0]["modes"] == []
+    assert stop["failures"][0]["text"] == "Doesn't stop the belt" and p["unassigned"] == []
+    assert [mo["id"] for mo in stop["failures"][0]["modes"]] == [loose["id"]] and out["counts"]["modes_placed"] == 1
+    assert any("is under nothing yet, so it goes where the sheet puts it (row 6)" in w for w in out["warnings"])
+    # With nothing decided on it, it takes the sheet's decision; a decided one (the belt) keeps its own.
+    assert out["counts"]["modes_decided"] == 1 and stop["failures"][0]["modes"][0]["decision"]["outcome"] == "failure_finding"
+    assert any("has no decision, so it takes the sheet's (row 6)" in w for w in out["warnings"])
     _rebuilds_the_same(m)
 
 
@@ -277,8 +283,8 @@ def api(monkeypatch, tmp_path):
     test_db = mongomock.MongoClient()["maint_rcm_sheet"]
     monkeypatch.setattr(db, "_db", test_db)
     monkeypatch.setattr(db, "_simulated", True)
-    monkeypatch.setattr(router, "_store", GraphStore(":memory:", PROJECTORS))
-    monkeypatch.setattr(router, "_photo_store", photos.FilePhotoStore(str(tmp_path)))
+    monkeypatch.setattr(maintenance_runtime, "_store", GraphStore(":memory:", PROJECTORS))
+    monkeypatch.setattr(maintenance_runtime, "_photo_store", photos.FilePhotoStore(str(tmp_path)))
     users = {UID: {"uid": UID, "email": "r@example.org", "name": "R", "email_verified": True},
              OTHER: {"uid": OTHER, "email": "s@example.org", "name": "S", "email_verified": True},
              "user-t": {"uid": "user-t", "email": "t@example.org", "name": "T", "email_verified": True}}
@@ -374,6 +380,13 @@ def test_the_column_mapper_reads_csv_too(api):
             "action_owner", "action_due", "severity_class"} <= set(fields)
 
 
+def test_the_column_mapper_shows_a_cell_as_the_import_will_read_it(api):
+    sheet = {"file": ("c2.csv", b"Function,Failure mode\n'+24 V supply,'A' seal\n")}
+    shown = lambda **data: api["client"].post("/api/excel/table", files=sheet, data=data).json()["rows"]  # noqa: E731
+    assert shown(target="rcm") == [["+24 V supply", "'A' seal"]]
+    assert shown() == [["'+24 V supply", "'A' seal"]]  # any other sheet: as it's written
+
+
 def test_the_routes_take_a_workbooks_size():
     from backend import http_limits
 
@@ -394,7 +407,6 @@ def test_usage_names_the_import():
 @pytest.fixture()
 def mcp(monkeypatch, mcp_on):
     from backend import config
-    from backend.routers import maintenance as router
     from backend.tests import test_mcp_uploads as up
 
     env = up.env.__wrapped__(monkeypatch)
@@ -402,7 +414,7 @@ def mcp(monkeypatch, mcp_on):
     monkeypatch.setattr(config, "MAINTENANCE_ENABLED", True)
     monkeypatch.setattr(config, "MAINTENANCE_EMAILS", {f"{up.A}@example.org"})
     store = GraphStore(":memory:", PROJECTORS)
-    monkeypatch.setattr(router, "_store", store)
+    monkeypatch.setattr(maintenance_runtime, "_store", store)
     env.store, env.up = store, up
     return env
 
@@ -855,3 +867,138 @@ def test_a_plan_with_no_tasks_says_so_in_task_words(m):
     pid = m.create_position("Power module")["id"]
     with pytest.raises(Exception, match="No tasks found"):
         rcm_sheet.run(m, pid, table, _plan_options(table), dry_run=True)
+
+
+# ---- the Position column: one sheet for a position and what's inside it ---------------------
+
+def _pumps(m):
+    """Two like pump sets, each a pump with its seal and bearing; the seals already have a mode (from history)."""
+    hall = m.create_position("Pump hall")["id"]
+    out = {}
+    for n in (1, 2):
+        top = m.create_position(f"Pump set P-{n}", tag=f"P-{n}", parent_id=hall)["id"]
+        pump = m.create_position("Pump", parent_id=top)["id"]
+        seal = m.create_position("Mechanical seal", parent_id=pump, tag=f"P-{n}-MS")["id"]
+        bearing = m.create_position("Drive-end bearing", parent_id=pump)["id"]
+        worn = m.add_failure_mode(seal, "Seal faces worn")["id"]
+        out[n] = {"top": top, "pump": pump, "seal": seal, "bearing": bearing, "worn": worn}
+    return hall, out
+
+
+PLACED = ("Position,Function,Performance standard,Functional failure,Caused by (below),Failure mode,Consequence,Decision,"
+          "Task,Interval,Interval unit,Failure mode notes\n"
+          "{at},Pump water,180 L/s,Delivers less,Drive-end bearing › Doesn't carry the shaft,,,,,,,\n"
+          "{at} › Pump › Mechanical seal,,,,,Seal faces worn,Operational,On condition,Check the seal,11,days,Cheap to look at\n"
+          "{at} › Pump › Drive-end bearing,Carry the shaft,,Doesn't carry the shaft,,Bearing spalls,Operational,On condition,"
+          "Measure vibration,4,weeks,\n")
+
+
+def _placed(at, header=None):
+    text = PLACED.format(at=at)
+    return excel.read_csv((text.replace("Position,", f"{header},", 1) if header else text).encode(), "P RCM.csv")
+
+
+def test_each_row_goes_on_the_position_its_cell_names(m):
+    hall, pumps = _pumps(m)
+    one = pumps[1]
+    t = _placed("Pump hall › Pump set P-1")  # as exported from above
+    opts = rcm_sheet.default_options(t)
+    assert opts["mapping"]["position"] == "Position"
+    dry = rcm_sheet.run(m, one["top"], t, opts)
+    assert dry["ok"] and dry["dry_run"] and not dry["errors"], dry
+    assert [(p["name"], p["modes"], p["decisions"], p["tasks"]) for p in dry["positions"]] == [
+        ("Pump set P-1", 0, 0, 0), ("Mechanical seal", 0, 1, 1), ("Drive-end bearing", 1, 1, 1)]
+    assert [(f["text"], f["position"]["name"]) for f in dry["functions"]] == [
+        ("Pump water", "Pump set P-1"), ("Carry the shaft", "Drive-end bearing")]
+    assert not any("Imported" in w for w in dry["warnings"])  # the seal's row goes under no stand-in
+    out = rcm_sheet.run(m, one["top"], t, opts, dry_run=False)
+    assert out["ok"] and out["counts"] == dry["counts"] | {"errors": 0}
+    seal, bearing, top = _rcm(m, one["seal"]), _rcm(m, one["bearing"]), _rcm(m, one["top"])
+    # The seal's own mode, there with nothing decided, took the decision and stayed where it was.
+    assert [(x["id"], x["decision"]["task"], x["decision"]["interval"], x["notes"]) for x in seal["unassigned"]] == [
+        (one["worn"], "Check the seal", 11, "Cheap to look at")]
+    assert seal["functions"] == []  # no stand-in function made for it
+    assert bearing["functions"][0]["failures"][0]["modes"][0]["text"] == "Bearing spalls"
+    # The pump's failure is caused by the bearing's, which the same sheet made.
+    assert [c["text"] for c in top["functions"][0]["failures"][0]["causes"]] == ["Doesn't carry the shaft"]
+    assert [t["name"] for t in m._tasks_on(pumps[2]["seal"])] == []
+    events = m.s.event_count(ORG)
+    again = rcm_sheet.run(m, one["top"], t, opts, dry_run=False)
+    assert again["ok"] and m.s.event_count(ORG) == events and again["counts"]["modes_decided"] == 0
+    # One file for the hall reaches each pump by its path; a tag alone does too.
+    both = rcm_sheet.run(m, hall, _placed("P-2"), opts, dry_run=False)
+    assert both["ok"], both
+    assert _rcm(m, pumps[2]["seal"])["unassigned"][0]["decision"]["interval"] == 11
+    _rebuilds_the_same(m)
+
+
+def test_a_like_positions_sheet_goes_on_the_same_places_here(m):
+    _, pumps = _pumps(m)
+    for at in ("Pump set P-1", "Works › Pump hall › Pump set P-1"):
+        t = _placed(at)
+        out = rcm_sheet.run(m, pumps[2]["top"], t, rcm_sheet.default_options(t))
+        assert out["ok"], out
+        assert "The sheet is for “Pump set P-1”: each row goes on the same place in Pump set P-2." in out["warnings"]
+        assert [p["id"] for p in out["positions"]] == [pumps[2]["top"], pumps[2]["seal"], pumps[2]["bearing"]]
+
+
+def test_a_place_the_target_hasnt_got_is_a_row_error_and_nothing_is_written(m):
+    _, pumps = _pumps(m)
+    m.retire_position(pumps[2]["bearing"])
+    t = _placed("Pump set P-1")
+    events = m.s.event_count(ORG)
+    out = rcm_sheet.run(m, pumps[2]["top"], t, rcm_sheet.default_options(t), dry_run=False)
+    assert not out["ok"] and m.s.event_count(ORG) == events
+    assert "Row 4: there is no position “Drive-end bearing” inside Pump." in out["errors"]
+    # Two of one name: which one isn't guessed.
+    m.create_position("Mechanical seal", parent_id=pumps[1]["pump"])
+    out = rcm_sheet.run(m, pumps[1]["top"], t, rcm_sheet.default_options(t))
+    assert any("two positions inside Pump are called “Mechanical seal”: put the tag in the cell" in e for e in out["errors"])
+
+
+def test_a_position_column_that_names_nothing_here_is_left_out_and_said(m):
+    pid = m.create_position("Conveyor C-9")["id"]
+    t = excel.read_csv(b"Position,Function,Failure mode\n1,Move grain,Belt torn\n2,,Belt slips\n", "x.csv")
+    out = rcm_sheet.run(m, pid, t, rcm_sheet.default_options(t), dry_run=False)
+    assert out["ok"] and "positions" not in out and out["counts"]["modes"] == 2
+    assert any("The Position column names no position in Conveyor C-9, so it isn't used" in w for w in out["warnings"])
+
+
+def test_a_like_positions_sheet_puts_a_waiting_mode_under_the_failure_it_names(m):
+    """The seal's mode came from its history, under nothing. The like pump's sheet has it under a functional
+    failure, which the pump's own failure is caused by: it goes there, and the pump's analysis is whole."""
+    _, pumps = _pumps(m)
+    two = pumps[2]
+    sheet = (b"Position,Function,Functional failure,Caused by (below),Failure mode,Consequence,Decision,Task,Interval,Interval unit\n"
+             b"Pump set P-1,Pump water,Delivers less,Mechanical seal \xe2\x80\xba Leaks at the shaft,,,,,,\n"
+             b"Pump set P-1 \xe2\x80\xba Pump \xe2\x80\xba Mechanical seal,Hold the water in,Leaks at the shaft,,Seal faces worn,Operational,"
+             b"On condition,Check the seal,2,weeks\n")
+    t = excel.read_csv(sheet, "P RCM.csv")
+    opts = rcm_sheet.default_options(t)
+    dry = rcm_sheet.run(m, two["top"], t, opts)
+    assert dry["ok"] and dry["counts"]["modes_placed"] == 1 and _rcm(m, two["seal"])["functions"] == []
+    out = rcm_sheet.run(m, two["top"], t, opts, dry_run=False)
+    assert out["ok"], out
+    seal = _rcm(m, two["seal"])
+    assert seal["unassigned"] == [] and seal["functions"][0]["failures"][0]["modes"][0]["id"] == two["worn"]
+    assert seal["functions"][0]["failures"][0]["modes"][0]["decision"]["task"] == "Check the seal"
+    # Where someone has put it since, it stays; and the same sheet again adds nothing.
+    events = m.s.event_count(ORG)
+    again = rcm_sheet.run(m, two["top"], t, opts, dry_run=False)
+    assert again["ok"] and again["counts"]["modes_placed"] == 0 and m.s.event_count(ORG) == events
+    _rebuilds_the_same(m)
+
+
+def test_a_mode_under_a_function_alone_in_the_sheet_goes_under_it_and_a_stand_in_takes_none(m):
+    pid = m.create_position("Conveyor C-9")["id"]
+    torn = m.add_failure_mode(pid, "Belt torn")["id"]
+    m.decide_failure_mode(torn, "operational", {"outcome": "rtf", "rtf_basis": "random"})
+    t = excel.read_csv(b"Failure mode,Decision,Consequence\nBelt torn,Run to failure,Operational\n", "x.csv")
+    out = rcm_sheet.run(m, pid, t, rcm_sheet.default_options(t), dry_run=False)
+    assert out["counts"]["modes_placed"] == 0 and _rcm(m, pid)["unassigned"][0]["id"] == torn
+    t = excel.read_csv(b"Function,Failure mode\nMove grain,Belt torn\n", "x.csv")
+    out = rcm_sheet.run(m, pid, t, rcm_sheet.default_options(t), dry_run=False)
+    assert out["ok"] and out["counts"]["modes_placed"] == 1 and not any("left as it is" in w for w in out["warnings"])
+    p = _rcm(m, pid)
+    assert p["unassigned"] == [] and [x["id"] for x in p["functions"][0]["modes"]] == [torn]
+    _rebuilds_the_same(m)

@@ -1,19 +1,24 @@
 import { useEffect, useState } from "react";
 import { Link, useLocation, useNavigate, useParams, useSearchParams } from "react-router-dom";
+import DeleteMenuItem from "../components/DeleteMenuItem.jsx";
 import ErrorBoundary from "../components/ErrorBoundary.jsx";
 import ModelNotFound, { ModelDrawFailed } from "../components/ModelNotFound.jsx";
 import ResultView from "../components/ResultView.jsx";
-import EditFitModal from "../components/EditFitModal.jsx";
+import EditFitPane from "../components/EditFitPane.jsx";
+import usePhone from "../usePhone.js";
 import { ParamsModal } from "../components/ModelTable.jsx";
 import { enteredOfModel } from "../explorerModels.js";
 import { AddToLibraryDialog } from "../components/LibraryParts.jsx";
 import ProTag from "../components/ProTag.jsx";
+import { usePageGuide } from "../components/HelpButton.jsx";
+import { lifeModelGuide } from "../guideFilter.js";
 import FromLibrary from "../components/FromLibrary.jsx";
 import { ShareButton } from "../components/ShareDialog.jsx";
 import { compareModel, getModel, deleteModel, downloadModelPython, renameModel } from "../api.js";
 import DownloadPythonItem from "../components/model/DownloadPythonItem.jsx";
 import { relativeTime } from "../instrument.js";
 import Chip from "../components/ui/Chip.jsx";
+import SameItemsNote from "../components/SameItemsNote.jsx";
 import ModelFrame from "../components/model/ModelFrame.jsx";
 import useTabParam from "../components/model/useTabParam.js";
 import { itemName } from "../components/LibRows.jsx";
@@ -23,12 +28,17 @@ import { otherModelPage } from "../modelRoute.js";
 import { answerParts, modelTabs } from "../modelFrame.js";
 import { useAskText, useConfirm } from "../components/ConfirmProvider.jsx";
 import { changedText, deleteOrRemoveConfirm, renamePrompt } from "../confirm.js";
+import { keptInIssues } from "../issuesHolding.js";
 import { PageTitle } from "../components/usePageTitle.js";
 import LoadFailed from "../components/LoadFailed.jsx";
 import ModelSetsInterval from "../components/ModelSetsInterval.jsx";
+import ModelUsedIn from "../components/ModelUsedIn.jsx";
 import Loading from "../components/ui/Loading.jsx";
 import AdjustModelPanel from "../components/AdjustModelPanel.jsx";
+import { askedTimes } from "../calcMemory.js";
 import { adjustableWhy, adjustedLine } from "../modelAdjust.js";
+import Callout from "../components/ui/Callout.jsx";
+import Card from "../components/ui/Card.jsx";
 
 const CRUMBS = [{ label: "Models", to: "/models" }, { label: "Non-repairable", to: "/models/life" }];
 
@@ -40,9 +50,12 @@ export default function ModelPage() {
   const navigate = useNavigate();
   const [model, setModel] = useState(null);
   const [error, setError] = useState(null);
+  usePageGuide(model?.results ? lifeModelGuide(model.results) : null); // the top bar's "?"
   // Not on this list (404): ModelNotFound looks in the others.
   const [missing, setMissing] = useState(false);
+  // Edit fit opens as a pane beside the model's tabs (a sheet on a phone), not a dialog.
   const [editing, setEditing] = useState(false);
+  const phone = usePhone();
   const [editingParams, setEditingParams] = useState(false);
   const [adding, setAdding] = useState(false);
   const [tab, setTab] = useTabParam();
@@ -59,6 +72,7 @@ export default function ModelPage() {
     setError(null);
     setLoadError(null);
     setMissing(false);
+    setEditing(false);
     getModel(id)
       .then((m) => {
         // A condition and life model is stored with these: open its own page.
@@ -82,13 +96,13 @@ export default function ModelPage() {
     } catch (e) { setError(e.message); }
   };
   const onDelete = async () => {
-    if (!(await confirm(deleteOrRemoveConfirm(model, "model", { name: itemName(model) })))) return;
+    if (!(await confirm(deleteOrRemoveConfirm(model, "model", { name: itemName(model), also: keptInIssues("models", id) })))) return;
     await deleteModel(id);
     navigate("/models/life");
   };
 
   // A competing-risks fit (#177) is refitted from the wizard, not edited here.
-  // One adjusted for conditions is another model's fit with a hazard ratio: refit the original instead.
+  // One adjusted for conditions is another model's fit with a factor on it: refit the original instead.
   const canEdit = model && !model.read_only && model.dataset_id && model.kind !== "competing_risks" && !model.spec?.adjusted;
   const canAdjust = !!model && adjustableWhy(model) == null;
   const adjusted = adjustedLine(model?.results);
@@ -102,15 +116,9 @@ export default function ModelPage() {
   const split = results?.split || null;
   const title = model ? itemName(model) : "Model";
   const badges = model?.is_sample && <Chip>Sample</Chip>;
-  const editModal = editing && model && (
-    <EditFitModal
-      model={model}
-      onClose={() => setEditing(false)}
-      onUpdated={(updated) => {
-        setModel(updated);
-        setEditing(false);
-      }}
-    />
+  // A refit redraws the page with the updated model straight away (no reload); the pane stays open.
+  const editPane = editing && canEdit && (
+    <EditFitPane model={model} phone={phone} onClose={() => setEditing(false)} onUpdated={setModel} />
   );
 
   const tabs = results ? modelTabs(results) || [] : [];
@@ -128,59 +136,67 @@ export default function ModelPage() {
       id={model?.id}
       menu={model && (
         <>
-          <DownloadPythonItem download={() => downloadModelPython("life", model.id)} onError={setError} />
-          {!model.read_only && <button className="ovm-item" onClick={onRename}>Rename</button>}
+          <DownloadPythonItem download={() => downloadModelPython("life", model.id, askedTimes(model.id, results?.unit))} onError={setError} />
+          {!model.read_only && <button className="ovm-item" onClick={onRename}>Rename…</button>}
           {canEdit && <button className="ovm-item" onClick={() => setEditing(true)}>Edit fit</button>}
+          {canEdit && (
+            <button className="ovm-item" title="A second model of the same data; this one stays as it is"
+                    onClick={() => navigate(`/models/new?dataset=${encodeURIComponent(model.dataset_id)}`)}>Fit another model</button>
+          )}
           {entered && <button className="ovm-item" onClick={() => setEditingParams(true)}>Edit parameters</button>}
           {canAdjust && <button className="ovm-item" onClick={() => setAdjust(true)}>Adjust for conditions…</button>}
           {canAddToLibrary && <button className="ovm-item" onClick={() => setAdding(true)}>Add to library… <ProTag /></button>}
-          <button className="ovm-item danger" onClick={onDelete}>
-            {model.read_only ? "Remove from my view" : "Delete"}
-          </button>
+          <DeleteMenuItem item={model} onDelete={onDelete} />
         </>
       )}
       notice={(
         <>
+          {model && <SameItemsNote datasetId={model.dataset_id} after />}
           {model && <ModelSetsInterval modelId={model.id} />}
-          {model?.from_library && <FromLibrary from={model.from_library} className="mf-notice" />}
+          {model && <ModelUsedIn modelId={model.id} />}
+          {model?.from_library && <FromLibrary from={model.from_library} open={model.library_open} className="mf-notice" />}
           {savedNote && <p className="mf-notice adj-from" role="status">{savedNote}</p>}
           {adjusted && (
             <p className="mf-notice adj-from">
               Adjusted for conditions from <Link to={`/models/m/${adjusted.from}`}>{adjusted.name}</Link>:
-              {" "}{adjusted.ratio} times its hazard at every age, the same shape.
+              {" "}{adjusted.how}, the same shape.{adjusted.reason ? ` ${adjusted.reason}.` : ""}
             </p>
           )}
-          {error && <div className="card error mf-notice" role="alert">{error}</div>}
+          {error && <Callout tone="danger">{error}</Callout>}
         </>
       )}
     >
       {model && adjustOpen && canAdjust ? (
-        <div className="mf-body mf-single">
+        <Card className="mf-card mf-body mf-single">
           <section className="adj-page" aria-labelledby="adj-title">
             <h2 id="adj-title" className="card-title">Adjust for conditions</h2>
             <AdjustModelPanel model={model} onCancel={() => setAdjust(false)}
                               onSaved={(doc, text) => navigate(`/models/m/${doc.id}`, { state: { note: text } })} />
           </section>
-        </div>
+        </Card>
       ) : model ? (
-        // A model this page can't draw shows a card here, not the whole-app error page.
-        <ErrorBoundary key={model.id} fallback={<ModelDrawFailed />}>
-          <ResultView
-            result={results}
-            modelId={model.id}
-            name={model.name}
-            split={split}
-            datasetId={model.dataset_id || null}
-            compare={["distribution", "flexible"].includes(model.kind) && model.dataset_id ? () => compareModel(model.id) : null}
-            tab={tab}
-            onTab={(t) => setTab(t, tabs[0]?.id)}
-          />
-        </ErrorBoundary>
+        <div className={"mf-split" + (editPane && !phone ? " has-pane" : "")}>
+          <div className="mf-split-main">
+            {/* A model this page can't draw shows a card here, not the whole-app error page. */}
+            <ErrorBoundary key={model.id} fallback={<ModelDrawFailed />}>
+              <ResultView
+                result={results}
+                modelId={model.id}
+                name={model.name}
+                split={split}
+                datasetId={model.dataset_id || null}
+                compare={["distribution", "flexible"].includes(model.kind) && model.dataset_id ? () => compareModel(model.id) : null}
+                tab={tab}
+                onTab={(t) => setTab(t, tabs[0]?.id)}
+              />
+            </ErrorBoundary>
+          </div>
+          {editPane}
+        </div>
       ) : missing ? <ModelNotFound id={id} kind="life" />
         : loadError ? <LoadFailed what="Couldn't open this model." error={loadError} to="/models" label="See all your models"
                                   onRetry={() => setAttempt((n) => n + 1)} />
         : !error && <div className="mf-body mf-single"><Loading /></div>}
-      {editModal}
       {editingParams && entered && (
         <ParamsModal
           link={{ model_id: model.id, model: { name: model.name, entered } }}

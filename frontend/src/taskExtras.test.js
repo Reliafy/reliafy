@@ -4,7 +4,7 @@ import { readFileSync } from "node:fs";
 import { costWords, labourWords, partWords, taskExtras } from "./taskExtras.js";
 import { EXTRA_TYPE, TASK_TYPE, extraKey, graftTasks, isExtraRow, rollupText, taskKey } from "./explorerTasks.js";
 import { moreScheduleSummary, taskUnitChoices, withUnit, formFromTask, changeType } from "./howOften.js";
-import { RESPONSE_KIND, responseKindOf, responseLine, responseTrigger } from "./failureCosts.js";
+import { RESPONSE_KIND, foundNote, responseKindOf, responseLine, responseTrigger } from "./failureCosts.js";
 import { fromText, kindText } from "./lsaTab.js";
 
 // A task's Cost, Labour and Parts (Derryn, 23 Nov 2026): one line each, the same words in the
@@ -87,6 +87,14 @@ test("a failure mode's responses are tasks: their kind, where from, and the RCM'
   assert.equal(set.text, "If it fails: Replace drive belt (1.5 h, $85)");
   assert.equal(set.action, "Edit in Maintenance");
   assert.match(responseLine("failure", { name: "Replace", cost_each: 85 }, { per_failure: 285 }).text, /a failure costs \$285 all in$/);
+  // What the check says to do when it finds it is said, not "Nothing recorded".
+  assert.equal(responseLine("found", null).text, "Nothing recorded for when it's found");
+  assert.equal(responseLine("found", null, null, "Plan a seal change within 7 days.").text,
+    "If an inspection finds it: Plan a seal change within 7 days (no task yet)");
+  assert.equal(responseLine("failure", null, null, "Plan a seal change").text, "No response if it fails");
+  assert.equal(foundNote({ on_found: "Plan a change" }), "Plan a change");
+  assert.equal(foundNote({ outcomes: [{ on_found: "Top up" }, { on_found: "" }, { on_found: "Plan a change" }] }), "Top up; Plan a change");
+  assert.equal(foundNote(null), "");
 });
 
 // What an RCM decision owns is edited on the RCM tab only (Derryn, 23 Nov 2026): in the Maintenance
@@ -113,11 +121,11 @@ test("an RCM task's kind, failure modes and reason aren't editable in the Mainte
   assert.doesNotMatch(readFileSync(new URL("./components/TaskSchedule.jsx", import.meta.url), "utf8"), /ChoiceChips/);
 });
 
-test("one compact title line for a task on the RCM and Maintenance tabs (PanelKind)", () => {
+test("one compact title line for a task on the RCM and Maintenance tabs (the Panel's kind line)", () => {
   const rcm = readFileSync(new URL("./components/RcmWorksheet.jsx", import.meta.url), "utf8");
   const side = readFileSync(new URL("./components/TaskTreeTable.jsx", import.meta.url), "utf8");
-  assert.match(rcm, /<PanelKind type=\{r\.type\}>/);
-  assert.match(side, /<PanelKind type="task"/);
+  assert.match(rcm, /kind=\{level\.label\} kindIcon=\{<LevelIcon type=\{r\.type\} \/>\}/);
+  assert.match(side, /kindIcon: rates \? null : <LevelIcon type="task" \/>/);
 });
 
 // A task's own reference (a manual's section) and a supporting task's reference interval were one

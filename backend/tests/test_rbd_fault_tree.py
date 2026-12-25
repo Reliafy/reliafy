@@ -352,3 +352,28 @@ def test_api_reports_conversion_problems_as_422(client):
     r = client.post("/api/rbds/fault-tree", json={"graph": {"nodes": _io_nodes(), "edges": []}})
     assert r.status_code == 422
     assert r.json()["detail"] == "The diagram has no blocks yet. Add blocks between Input and Output, and connect them."
+
+
+@pytest.mark.parametrize("kind,gate", [("parallel", "and"), ("series", "or")])
+def test_n_identical_block_is_developed_into_its_units(kind, gate):
+    """A Series / Parallel (n identical) block shows its n units under the gate its arrangement
+    means, named after the block; the top event is the calculator's, unchanged."""
+    block = _weibull("p", "Pumps", 900)
+    block["type"] = kind
+    block["data"] = {**block["data"], "kind": kind, "n": 3}
+    graph = {
+        "nodes": _io_nodes() + [block, _weibull("v", "Valve", 4000)],
+        "edges": [_edge("input", "p"), _edge("p", "v"), _edge("v", "output")],
+    }
+    res = fault_tree(graph, t=500.0)
+    dev = next(g for g in res["gates"] if g.get("role") == "n_identical")
+    assert dev["label"] == "Pumps" and dev["kind"] == gate and dev["arrangement"] == kind
+    assert _inputs(dev) == ["p:unit1", "p:unit2", "p:unit3"]
+    unit = _event(res, "p:unit2")
+    assert unit["label"] == "Pumps, unit 2 of 3" and unit["node_type"] == "unit"
+    q = 1.0 - float(np.exp(-((500.0 / 900) ** 1.5)))
+    assert unit["probability"] == pytest.approx(q)
+    assert dev["probability"] == pytest.approx(q ** 3 if kind == "parallel" else 1 - (1 - q) ** 3)
+    assert res["top_event_probability"] == pytest.approx(_unreliability(graph, 500.0), abs=1e-12)
+    assert res["n_events"] == 4
+    assert any("Split into n blocks" in note for note in res["notes"])

@@ -9,6 +9,7 @@
 .sg h3 {
   margin: 0;
   font-size: var(--fs-14);
+  line-height: var(--lh-14);
 }
 
 .sg .card {
@@ -26,15 +27,7 @@
   border-top: 1px solid var(--border);
 }
 
-.sg-fitted-head + .sg-meta {
-  margin-top: calc(-1 * var(--space-2));
-}
 
-.sg-empty p {
-  margin: var(--space-2) 0 var(--space-3);
-  max-width: 60ch;
-  color: var(--text-secondary);
-}
 
 .sg-actions {
   display: flex;
@@ -44,46 +37,18 @@
 }
 
 .sg-bar {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: flex-end;
-  gap: var(--space-2) var(--space-3);
   margin-bottom: var(--space-2);
-}
-
-.sg-h {
-  margin-right: auto;
-  align-self: center;
 }
 
 .sg-name {
   font-size: var(--fs-14);
+  line-height: var(--lh-14);
 }
 
 .sg-help {
   margin-left: auto;
   font-size: var(--fs-13);
-}
-
-.sg-field {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-1);
-  font-size: var(--fs-12);
-  color: var(--text-secondary);
-  min-width: 0;
-}
-
-.sg-field input,
-.sg-field select, .sg-field .sel-trigger {
-  font-size: var(--fs-13);
-  max-width: 100%;
-}
-
-.sg-inline {
-  flex-direction: row;
-  align-items: center;
-  gap: var(--space-1-5);
+  line-height: var(--lh-13);
 }
 
 .sg-grid {
@@ -97,26 +62,19 @@
 .sg-hint,
 .sg-note {
   margin: 0;
-  font-size: var(--fs-13);
-  color: var(--text-secondary);
 }
 
 .sg-hint {
   margin-top: var(--space-1-5);
-  font-size: var(--fs-12);
 }
 
 .sg-bad {
   color: var(--danger-text);
 }
 
+/* The snapshots' key (a shared Legend of removable chips): its place over the chart. */
 .sg-legend {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-1-5) var(--space-2);
-  list-style: none;
   margin: 0 0 var(--space-1-5);
-  padding: 0;
 }
 
 .sg-chip {
@@ -127,6 +85,7 @@
   border: 1px solid var(--border);
   border-radius: var(--radius-full);
   font-size: var(--fs-12);
+  line-height: var(--lh-12);
   background: var(--bg-surface);
   color: var(--text);
   cursor: default;
@@ -143,15 +102,11 @@
   background: var(--accent-subtle);
 }
 
-.sg-swatch {
-  width: 14px;
-  height: 3px;
-  border-radius: var(--radius-full);
-  display: inline-block;
-}
-
+/* A plain button (Button.md); its own size on a phone. */
 .sg-x {
-  all: unset;
+  display: inline;
+  min-height: 0;
+  border-radius: 0;
   cursor: pointer;
   padding: 0 var(--space-0-5);
   color: var(--text-secondary);
@@ -206,6 +161,7 @@
 .sg-date {
   font-variant-numeric: tabular-nums;
   font-size: var(--fs-13);
+  line-height: var(--lh-13);
   color: var(--text);
   min-width: 11ch;
 }
@@ -215,12 +171,14 @@
   align-items: center;
   gap: var(--space-1);
   font-size: var(--fs-13);
+  line-height: var(--lh-13);
 }
 
 .sg-cue {
   font-size: var(--fs-12);
+  line-height: var(--lh-12);
   color: var(--accent-text);
-  animation: sg-cue 0.45s ease-out;
+  animation: sg-cue var(--duration-cue) var(--ease-enter);
 }
 
 @keyframes sg-cue {
@@ -232,44 +190,19 @@
   .sg-cue { animation: none; }
 }
 
-.sg-table {
-  width: 100%;
-  border-collapse: collapse;
-  font-size: var(--fs-13);
-}
-
-.sg-table th,
-.sg-table td {
-  text-align: left;
-  padding: var(--space-1-5) var(--space-2);
-  border-bottom: 1px solid var(--border);
-  vertical-align: top;
-}
-
 @media (max-width: 720px) {
   .sg-band input[type="number"] { width: 84px; }
-  .sg-play { min-height: 44px; }
+  .sg-play { min-height: var(--control-touch); }
   .sg-x { padding: var(--space-1-5); }
 }
 
 /* ---- slice 2 ---- */
-.sg-inline-row {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: flex-end;
-  gap: var(--space-1-5) var(--space-2);
-}
 
 .sg-storage {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: var(--space-1) var(--space-3);
-  padding: var(--space-2) var(--space-3);
-  border: 1px solid var(--border);
-  border-radius: var(--radius-lg);
-  font-size: var(--fs-13);
-  color: var(--text-secondary);
 }
 
 .sg-over {
@@ -281,6 +214,7 @@
   margin: 0;
   padding-left: var(--space-4);
   font-size: var(--fs-13);
+  line-height: var(--lh-13);
 }
 
 .sg-edit {
@@ -292,6 +226,7 @@
 .sg-edit h4 {
   margin: 0 0 var(--space-2);
   font-size: var(--fs-13);
+  line-height: var(--lh-13);
 }
 
 .sg-toggles {
@@ -302,42 +237,8 @@
   margin: var(--space-1) 0 var(--space-1-5);
 }
 
-.sg-seg {
-  display: inline-flex;
-  border: 1px solid var(--border);
-  border-radius: var(--radius-md);
-  overflow: hidden;
-}
-
-.sg-seg button {
-  border: 0;
-  border-radius: 0;
-  background: transparent;
-  color: var(--text);
-  padding: var(--space-1) var(--space-3);
-  min-height: 30px;
-  font-size: var(--fs-13);
-}
-
-.sg-seg button[aria-pressed="true"] {
-  background: var(--accent);
-  color: var(--text-on-fill);
-}
-
 .sg-settings {
   margin-top: var(--space-2);
   font-size: var(--fs-13);
-}
-
-.sg-settings summary {
-  cursor: pointer;
-  color: var(--text-secondary);
-}
-
-@media (max-width: 720px) {
-  .sg-seg button { min-height: 40px; padding: var(--space-1-5) var(--space-3); }
-}
-
-.sg-rowact {
-  white-space: nowrap;
+  line-height: var(--lh-13);
 }

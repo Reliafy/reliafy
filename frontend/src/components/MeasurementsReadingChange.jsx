@@ -1,11 +1,14 @@
 import { useState } from "react";
+import { roleNames } from "../roleNames.js";
 import ColumnMapper from "./ColumnMapper.jsx";
 import { ErrorNotice } from "./StorageCap.jsx";
+import { InlineError } from "./ui/Callout.jsx";
 
+import Card from "./ui/Card.jsx";
 const ROWS = ["i", "x", "m"];
 const WORDS = {
   i: "which item each reading belongs to",
-  x: "when the reading was taken",
+  x: "hours, cycles, days…",
   m: "the measured value",
 };
 
@@ -18,12 +21,12 @@ export default function MeasurementsReadingChange({ name, columns, facts = {}, v
     i: value?.i || "", x: value?.x || "", m: value?.m || "", unit: value?.unit || "", m_unit: value?.m_unit || "",
   }));
   const picked = ROWS.map((r) => draft[r]).filter(Boolean);
-  const waiting = !draft.i || !draft.x || !draft.m ? "Pick i, x and m: which item, when, and the measured value."
-    : new Set(picked).size < picked.length ? "i, x and m must be three different columns." : null;
+  const waiting = !draft.i || !draft.x || !draft.m ? `Pick a column for ${roleNames(ROWS.filter((r) => !draft[r]), "readings")}.`
+    : new Set(picked).size < picked.length ? `${roleNames(ROWS, "readings")} must be three different columns.` : null;
   return (
-    <section className="reading-change" aria-label="Change how the measurements are read">
+    <Card as="section" size="inner" pad="sm" className="reading-change" aria-label="Change how the measurements are read">
       <h3 className="reading-change-h">Change how the measurements of “{name}” are read</h3>
-      <p className="muted-line m-0">
+      <p className="text-muted m-0">
         {readOnly
           ? "This dataset isn't yours to change, so this reading is used for this fit only."
           : "Kept with the dataset: later models use it. Models already made keep the reading they were fitted with."}
@@ -38,6 +41,7 @@ export default function MeasurementsReadingChange({ name, columns, facts = {}, v
         onMUnitChange={(u) => setDraft((d) => ({ ...d, m_unit: u }))}
         facts={facts}
         rows={ROWS}
+        kind="readings"
         range={false}
         words={WORDS}
         lifeRules={false}
@@ -45,11 +49,11 @@ export default function MeasurementsReadingChange({ name, columns, facts = {}, v
       <ErrorNotice error={error} />
       <div className="row reading-change-foot m-0">
         <button type="button" className="secondary" onClick={onCancel} disabled={saving}>Cancel</button>
-        {waiting && <span className="hint ds-next-why m-0" role="status">{waiting}</span>}
+        {waiting && <InlineError as="span" warning className="ds-next-why">{waiting}</InlineError>}
         <button type="button" onClick={() => onKeep({ ...draft, source: "saved" })} disabled={!!waiting || saving}>
           {saving ? "Saving…" : readOnly ? "Use this reading" : "Save the reading"}
         </button>
       </div>
-    </section>
+    </Card>
   );
 }

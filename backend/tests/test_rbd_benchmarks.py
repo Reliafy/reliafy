@@ -254,12 +254,12 @@ def _mttf(q):
 def rbc_availability():
     graph = import_graph(RBC, "rbc.dft")
     assert graph["repairable"] is True
-    old = rbd_analysis._AVAIL_SIMS
-    rbd_analysis._AVAIL_SIMS = 50  # the Monte-Carlo part isn't compared; keep it quick
+    old = rbd_analysis.limits._AVAIL_SIMS
+    rbd_analysis.limits._AVAIL_SIMS = 50  # the Monte-Carlo part isn't compared; keep it quick
     try:
         return graph, rbds.analyze_graph(None, graph, "benchmark")
     finally:
-        rbd_analysis._AVAIL_SIMS = old
+        rbd_analysis.limits._AVAIL_SIMS = old
 
 
 def test_rbc_oracle_agrees_with_published_unavailability():

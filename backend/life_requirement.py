@@ -19,6 +19,7 @@ import math
 from typing import Optional
 
 from backend import life_bounds
+from backend.optional import left_out
 
 VERDICTS = ("meets", "does_not_meet", "unknown")
 
@@ -124,6 +125,7 @@ def check_requirement(model, b, life, confidence: float = life_bounds.DEFAULT_CO
         try:
             out["chance"] = chance_at_least(model, b / 100.0, life)
         except Exception:  # noqa: BLE001 - the verdict stands without it
+            left_out("life_requirement.check_requirement")
             out["chance"] = None
     out["summary"] = summary(out, unit)
     if out.get("chance") is not None:

@@ -46,6 +46,8 @@ from dataclasses import dataclass, field
 from datetime import date, datetime, time, timedelta
 from typing import Any, Iterator, Optional
 
+from backend.services.text_tables import as_text
+
 # Same ceilings as the RBD importer (backend/services/rbd_import/types.py):
 # the raw upload, and everything the zip would inflate to.
 MAX_FILE_BYTES = 50 * 1024 * 1024
@@ -658,10 +660,7 @@ def read_csv(data: bytes, filename: str = "", max_rows: Optional[int] = None) ->
         raise ExcelError("The file is empty.")
     if len(data) > MAX_FILE_BYTES:
         raise ExcelError(f"The file is larger than {MAX_FILE_BYTES // (1024 * 1024)} MB.")
-    try:
-        text = data.decode("utf-8-sig")
-    except UnicodeDecodeError:
-        text = data.decode("latin-1")
+    text = as_text(data)
     header_raw: list = []
     header_row = 0
     rows: list[list] = []
@@ -735,6 +734,26 @@ def download_cell(value: Any) -> Any:
     if isinstance(value, str) and value.startswith(_FORMULA_START) and not _NUMBER.fullmatch(value):
         return "'" + value
     return value
+
+
+def entered_cell(value: Any) -> Any:
+    """A cell of a file being imported, as it was entered: :func:`download_cell`
+    the other way round. The one leading ``'`` it puts in front goes, so a name
+    exported to a CSV comes back the same; any other ``'`` is the cell's own
+    ("'A' pump", "'-5") and stays."""
+    if isinstance(value, str) and value.startswith("'") and download_cell(value[1:]) != value[1:]:
+        return value[1:]
+    return value
+
+
+def text_cells(ws) -> None:
+    """Every text cell of a sheet written with openpyxl kept as text, whatever it
+    starts with ("=1+1 pump"), so it reads back as it was entered with nothing put
+    in front. Numbers stay numbers."""
+    for row in ws.iter_rows():
+        for cell in row:
+            if isinstance(cell.value, str):
+                cell.data_type = "s"
 
 
 def to_csv(table: Table) -> bytes:

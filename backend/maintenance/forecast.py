@@ -90,8 +90,11 @@ def _calendar_age(m: Maintenance, position_id: str, fitment: dict) -> float:
 
 def _counter_rate(readings: list[dict]) -> tuple[float | None, int]:
     """Use per day from a counter's readings over the last year: the fleet
-    ingest's EWMA estimate, fed the readings in order. ``(None, 0)`` when there
-    aren't two readings at least a day apart."""
+    ingest's EWMA estimate, fed the readings in order. With fewer than two in the
+    last year, the latest two however far apart (as the forecast's hours and a
+    task's next due read them, service._rate), so a counter read once a year or
+    less still gives its parts an age. ``(None, 0)`` when there aren't two
+    readings at least a day apart."""
     from backend.services import ingest
 
     if not readings:
@@ -104,7 +107,14 @@ def _counter_rate(readings: list[dict]) -> tuple[float | None, int]:
             ingest.apply_reading(scratch, float(r["value"]), at, 1.0)
     n = int(scratch.get("estimated_rate_n") or 0)
     rate = scratch.get("estimated_rate")
-    return (max(0.0, float(rate)), n) if n and rate is not None else (None, 0)
+    if n and rate is not None:
+        return max(0.0, float(rate)), n
+    if len(readings) >= 2:
+        # One reading in the last year: the rate since the one before it, however long ago.
+        back = svc._rate(readings)
+        if back is not None:
+            return max(0.0, float(back)), 1
+    return None, 0
 
 
 def _plan_rate(m: Maintenance, position_id: str, counter: dict, readings: list[dict], horizon_days: float):
@@ -142,11 +152,13 @@ def _clock_age(m: Maintenance, position_id: str, fitment: dict, unit: str = "hou
             "note": f"No {word} counter: age {running_clock.note(conv, age)} since it was fitted."}
 
 
-def _use_age(m: Maintenance, position_id: str, fitment: dict, unit: str, horizon_days: float = 0.0) -> dict:
+def _use_age(m: Maintenance, position_id: str, fitment: dict, unit: str, horizon_days: float = 0.0,
+             age_only: bool = False) -> dict:
     """Age and rate in a unit of use, from the position's counter in that unit: {age,
     per_day, counter, basis} or {reason} when they can't be had. The rate is the operating
     plan's average over the horizon where the position has a plan (or inherits one), else
-    the counter's recent rate."""
+    the counter's recent rate. ``age_only``: only the age is wanted (an "as today" start), so a
+    counter read today needs no rate (``per_day`` then None): nothing has to be carried forward."""
     # Its own counter, else the one above it (a propeller's flight hours are its air vehicle's).
     counter = m._use_counter(position_id, unit)
     if counter is None:
@@ -159,20 +171,116 @@ def _use_age(m: Maintenance, position_id: str, fitment: dict, unit: str, horizon
     basis = "counter"
     if planned is not None:
         per_day, basis = planned[0], "plan"
-    if per_day is None:
-        return {"reason": f"its {unit} counter needs two readings at least a day apart in the last year "
-                          "for a usage rate"}
-    start = svc._reading_at(readings, fitment["from"])
+    read_today = bool(readings) and readings[-1]["on"] >= m.today()
+    # An age alone (an "as today" start) from a counter with no rate: its latest reading is the age at
+    # that reading, not carried on to today (FLT-J08: one reading on 30 Nov is 6,100 h, never "no age").
+    held_at_reading = age_only and per_day is None and bool(readings) and not read_today
+    if per_day is None and not (age_only and readings):
+        return {"reason": f"its {unit} counter needs two readings at least a day apart for a usage rate"}
+    zero = None
+    if fitment.get("from_precision") == svc.UNKNOWN and readings:
+        # Fitted on an unknown date: never "new on the day it was recorded" (that read the counter's own
+        # reading as its zero, age 0). The counter is the only information, so its latest reading is the
+        # age, counted from the counter's 0, and said.
+        start = 0.0
+        zero = {"how": "counter_zero", "note": "counted from the counter's 0: the date it was fitted is unknown, "
+                                               "so it's taken as in since the counter started"}
+    else:
+        start = svc._reading_at(readings, fitment["from"])
     if start is None:
         since = [r for r in readings if r["on"] >= fitment["from"]]
         if not since:
             return {"reason": f"no {unit} reading since the item was fitted"}
-        start = since[0]["value"]
+        got = _zero_at_fitting(m, position_id, fitment, counter, since[0], per_day, unit)
+        if "reason" in got:
+            return got
+        start, zero = got["start"], got["zero"]
     last = readings[-1]
-    # Read some days ago: what it has added since, at its rate.
-    ahead = max(0, (date.fromisoformat(m.today()) - date.fromisoformat(last["on"])).days) * per_day
+    # Read some days ago: what it has added since, through its operating plan where it has one (from the
+    # reading's moment to the start of today, the hours the plan runs in between), else at its rate.
+    ahead = None if held_at_reading else _since_reading(m, position_id, counter, readings)
+    by = "plan"
+    if ahead is None:
+        ahead = max(0, (date.fromisoformat(m.today()) - date.fromisoformat(last["on"])).days) * (per_day or 0.0)
+        by = "plan" if basis == "plan" else "rate"
+    fitted_on = str(fitment.get("from") or "")[:10]
+    if zero is None and ahead > 0 and fitted_on > last["on"]:
+        # Fitted after the latest reading: only the use since it was fitted is its own, not the use
+        # carried on from the reading (#1129: a part fitted yesterday, read 11 days ago, was 8.04 h old
+        # where 0.73 h was right). The use between the reading and today is shared out by day.
+        whole = (date.fromisoformat(m.today()) - date.fromisoformat(last["on"])).days
+        mine = max(0, (date.fromisoformat(m.today()) - date.fromisoformat(fitted_on)).days)
+        start = float(last["value"])
+        ahead = ahead * mine / whole if whole > 0 else 0.0
+    # Said beside the age: what was added since the reading, and how (its operating plan, or its rate).
+    projected = {"added": ahead, "by": by} if ahead > 0 else None
     return {"age": max(0.0, float(last["value"]) - float(start) + ahead), "per_day": per_day, "basis": basis,
-            "counter": {"id": counter["id"], "name": counter["name"], "reading": last["value"], "read_on": last["on"]}}
+            "counter": {"id": counter["id"], "name": counter["name"], "reading": last["value"], "read_on": last["on"]},
+            **({"zero": zero} if zero else {}), **({"projected": projected} if projected else {}),
+            **({"as_of": last["on"]} if held_at_reading else {})}
+
+
+def _since_reading(m: Maintenance, position_id: str, counter: dict, readings: list[dict]) -> float | None:
+    """The use a counter has added between its latest reading and the start of today through the
+    position's operating plan (its own or the nearest above), the same map the forecast's hours are
+    anchored on: a reading of 2,610 h at 00:00 on a Tuesday with 06:00 to 22:00 shifts is 2,626 h at
+    the start of Wednesday, not 2,610 h plus a day at the year's average rate. None with no plan
+    driving this counter, or nothing to add (read today)."""
+    today = m.today()
+    if not readings or readings[-1]["on"][:10] >= today:
+        return None
+    mapped = m._usage_map(position_id, counter, readings, start=readings[-1]["on"][:10],
+                          end=(date.fromisoformat(today) + timedelta(days=1)).isoformat())
+    if mapped is None:
+        return None
+    try:
+        return max(0.0, float(mapped["usage"].at(today)[mapped["meter"]]) - float(readings[-1]["value"]))
+    except Exception:  # noqa: BLE001 - a plan that can't be read here falls back to the rate
+        return None
+
+
+def _fitted_new(m: Maintenance, fitment: dict) -> bool:
+    """Whether the fitment put the item in new: its date is known and the item was never fitted
+    anywhere before it."""
+    if fitment.get("from_precision") == svc.UNKNOWN:
+        return False
+    held = m.s.inn(m.org, fitment["id"], "IN")
+    if not held:
+        return False
+    return not any(f["id"] != fitment["id"] and f["from"] <= fitment["from"] for f in m._fitments_of(held[0]["id"]))
+
+
+def _zero_at_fitting(m: Maintenance, position_id: str, fitment: dict, counter: dict, first: dict,
+                     per_day: float | None, unit: str) -> dict:
+    """The counter's value when the item was fitted, for a counter whose readings all came after the
+    fitting: never its first reading, which would make the use before that reading
+    vanish (a lone reading of 310 h read as age 0).
+
+    The rule: the position's own counter, with the item fitted new, counted from 0 at the fitting
+    (its readings are the item's use since it went in). Otherwise (a counter above the position,
+    or an item fitted used or on an unknown date) its first reading carried back to the fitting at
+    the counter's rate. With no rate either, the age before the first reading is unknown: refused in
+    words, saying which reading to add. {start, zero: {how, note}} or {reason}."""
+    on, value = fitment["from"], float(first["value"])
+    word = unit
+    own = svc._counter_on(m.s, m.org, position_id, unit)
+    if own is not None and own["id"] == counter["id"] and _fitted_new(m, fitment):
+        return {"start": 0.0, "zero": {"how": "fitted_new", "note": (
+            f"counted from 0 on {on}, when the item went in new (no reading at fitting; first reading "
+            f"{_num(value)} {word} on {first['on']})")}}
+    if per_day:
+        days = max(0, (date.fromisoformat(first["on"]) - date.fromisoformat(on)).days)
+        start = max(0.0, value - per_day * days)
+        return {"start": start, "zero": {"how": "projected", "note": (
+            f"carried back to {on} at its rate ({_num(per_day)} {word} a day): no reading at fitting; first reading "
+            f"{_num(value)} {word} on {first['on']}")}}
+    return {"reason": (f"its {counter['name']} starts at {_num(value)} {word} on {first['on']}, after the item was "
+                       f"fitted ({on}), so its age before then is unknown: add the counter's reading at fitting "
+                       "(0 if it went in new)")}
+
+
+def _num(x: float) -> str:
+    return f"{x:,.0f}" if abs(x) >= 100 else f"{x:,.3g}"
 
 
 def _planned(m: Maintenance, positions: list[dict], starts: list[str], end: str,
@@ -199,7 +307,8 @@ def _planned(m: Maintenance, positions: list[dict], starts: list[str], end: str,
             min_age = (_older_than(task, unit, per_day)
                        if shutdown and age_now is not None and task.get("older_than") else None)
             renewed_on = None  # a counted replacement: the age counts from it
-            due = m._task_view(task)["scheduled_due"]
+            view = m._task_view(task)
+            due = view["scheduled_due"]
             seen = 0
             while due and due < end and seen < 1000:
                 seen += 1
@@ -217,7 +326,11 @@ def _planned(m: Maintenance, positions: list[dict], starts: list[str], end: str,
                     counts[k] += 1
                 if not svc._is_calendar(task["unit"]):
                     break
-                due = svc.add_interval(due, task["interval"], task["unit"])
+                due = m.due_after(task, due)
+                one_job = view.get("due_by") == "package" or view["counts_from"]["value"] == "plan"
+                while due and one_job and due <= today.isoformat():
+                    # Those that have passed are one job, for the first of them (visits_owed.py, plan_dates.py).
+                    due = m.due_after(task, due)
     return counts
 
 
@@ -282,6 +395,31 @@ def class_forecast(m: Maintenance, position_class, period: str = "month", period
     return copy.deepcopy(out)
 
 
+def _no_class_model(m: Maintenance, name: str) -> str:
+    """Why a class has no forecast, and what to do. The class forecast runs on one model for the whole
+    class, the one fitted to its pooled history; a saved model typed in (a data sheet's) and attached
+    position by position isn't the class's (SPC-J01), so the message names the routes that take it."""
+    label = m._class_label(name)
+    fit = "on any of its positions, open the Models tab and choose Fit a life model."
+    positions = _class_positions(m, name)
+    typed = 0
+    for p in positions:
+        link = m.in_use_link(p["id"])
+        if link and link.get("model_type") == "model" and link.get("role") != "class":
+            typed += 1
+    if typed:
+        # They are forecast, position by position, from the asset: said first.
+        all_of = typed == len(positions) and typed > 1
+        whose = "has a life model of its own: its" if typed == 1 else "have a life model of their own: their"
+        return (f"{'All ' if all_of else ''}{typed} {'' if all_of else f'of the {len(positions)} '}{label} positions {whose} "
+                "failures, and how many spares to hold for them, are on the Spares forecast opened from the asset "
+                "(Forecast: Spares, above its tabs). The class as a whole has no fitted life model yet: to forecast it "
+                f"as one, fit its pooled history: {fit}")
+    return (f"{label} has no fitted life model yet, so there's nothing to forecast from. "
+            f"Fit one from the class's pooled history: {fit} With no history to fit, a data-sheet model works in "
+            "Fleet forecasts or the Spares forecast, with each unit's age.")
+
+
 def _forecast(m: Maintenance, name: str, period: str, periods: int, days: float, opts: dict | None = None) -> dict:
     from backend.maintenance.loop import FEW_FAILURES
     from backend.services import fleet
@@ -290,9 +428,7 @@ def _forecast(m: Maintenance, name: str, period: str, periods: int, days: float,
     node = m.s.node(m.org, class_id(m.org, name)) or {}
     model = node.get("model")
     if not model:
-        raise Invalid(f"{m._class_label(name)} has no fitted life model yet, so there's nothing to forecast from. "
-                      "Fit one from the class's pooled history: on any of its positions, open the Models tab "
-                      "and choose Fit a life model.", agent="Fit it with maintenance reliability.fit_class_model.")
+        raise Invalid(_no_class_model(m, name), agent="Fit it with maintenance reliability.fit_class_model.")
     unit = svc._norm_unit(model.get("unit")) or "days"
     calendar = unit in svc.CALENDAR_UNITS
     if (model.get("extras") or {}).get("p") is not None:
@@ -303,6 +439,12 @@ def _forecast(m: Maintenance, name: str, period: str, periods: int, days: float,
     except StrategyError as exc:
         raise Invalid(f"The class's model can't be evaluated: {exc}") from None
 
+    # Fitted on other records than today's (more or fewer failures or suspensions, changed dates):
+    # said beside every number it feeds, never refitted behind the user's back (model_basis.py).
+    out_of_date = m.class_model_out_of_date(name)
+    if out_of_date:
+        out_of_date["note"] = (f"Model out of date: {out_of_date['text'][0].lower()}{out_of_date['text'][1:]}. "
+                               "Refit the class's model to forecast from today's records.")
     today = m.today()
     start = date.fromisoformat(today)
     starts = [(start + timedelta(days=round(k * days))).isoformat() for k in range(periods + 1)]
@@ -316,7 +458,8 @@ def _forecast(m: Maintenance, name: str, period: str, periods: int, days: float,
             continue
         item = m.s.inn(m.org, fitment["id"], "IN")
         row = {"id": p["id"], "name": p["name"], "position": brief, "fitted_on": fitment["from"],
-               "item": m._item_brief(item[0] if item else None)}
+               "item": m._item_brief(item[0] if item else None),
+               "fitted_date_unknown": fitment.get("from_precision") == svc.UNKNOWN}
         if calendar:
             per = svc._DAYS_PER[unit]
             row.update(age=_calendar_age(m, p["id"], fitment) / per, rate=days / per, rate_basis="calendar")
@@ -337,16 +480,21 @@ def _forecast(m: Maintenance, name: str, period: str, periods: int, days: float,
         **m._class_view(name), "status": "ok", "today": today, "period": period, "periods": periods,
         "period_days": days, "horizon_end": starts[-1], "interval_level": LEVEL,
         "model": {k: model.get(k) for k in ("model_id", "distribution", "params", "fitted_on", "failures",
-                                            "suspensions")} | {"unit": unit},
+                                            "suspensions")} | {"unit": unit, "out_of_date": out_of_date},
         "n_positions": len(positions), "n_forecast": len(units),
         "n_not_forecast": len(skipped), "not_forecast": skipped[:MAX_RANKED],
     }
     notes = []
+    if out_of_date:
+        notes.append(out_of_date["note"])
     if (model.get("failures") or 0) < FEW_FAILURES:
         notes.append(f"The model rests on {model.get('failures') or 0} failures: treat the forecast as rough.")
     if any(s["reason"] != "nothing fitted" for s in skipped):
         notes.append("Positions without a usage rate aren't forecast (not counted as no failures): record "
                      f"readings on their {unit} counter.")
+    unknown_note = svc.unknown_fit_note([u["name"] for u in units if u.get("fitted_date_unknown")])
+    if unknown_note:
+        notes.append(unknown_note)
     clocked = [u for u in units if u.get("clock")]
     if clocked:
         on_duty = sum(1 for u in clocked if u["clock"]["basis"] == "duty")
@@ -419,7 +567,7 @@ STOCKING_NOTE = (
     "Stock levels are read off the simulated demand itself, not a normal approximation. Hold covers each part's "
     "lead time plus the review period at its service level; reorder at covers the lead time alone. Usable stock in "
     "every store counts as one stock: a single site. A repairable part's pool covers its repair turnaround (one "
-    "repair shop, every unit sent comes back).")
+    "repair shop, counting every unit sent as coming back, so none scrapped).")
 
 
 def _days(v: float) -> str:

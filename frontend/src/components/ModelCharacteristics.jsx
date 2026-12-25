@@ -4,12 +4,13 @@ import RegressionLife from "./RegressionLife.jsx";
 import { useTvcEvaluation } from "./TvcResult.jsx";
 import { AUTO_BOUND } from "../levels.js";
 import { lifeAt } from "../api.js";
-import { formatNumber } from "../format.js";
+import { formatBound, formatNumber, formatRange, roundSig } from "../format.js";
+import { extraParamView } from "../paramLabels.js";
 import { boundWords, timeAtValue } from "../lifeResults.js";
 import { boundUnavailable, meanLevels, meanLifeAnswer, medianOf } from "../meanLife.js";
 import { unitInText } from "./unitText.js";
 import { paramView } from "./LifeSummary.jsx";
-import { SHARED_SHAPE_NOTE, intervalLevel, sharesShape } from "../modelFrame.js";
+import { SHARED_SHAPE_NOTE, intervalLevel, lifeFactorFact, sharesShape } from "../modelFrame.js";
 import { withUnit as covariateWithUnit } from "./stressName.js";
 import FriendlyUnitSwitch, { useFriendlyUnit } from "./FriendlyUnit.jsx";
 import { friendlyText } from "../friendlyTime.js";
@@ -17,6 +18,10 @@ import { SPREAD_LABEL, rateSpread, spreadMean, spreadTime, spreadWords } from ".
 import CsvButton from "./CsvButton.jsx";
 import { csvFileName } from "../csv.js";
 import { bLivesCsvRows, paramsCsvRows } from "../modelCsv.js";
+import Panel from "./Panel.jsx";
+import Field from "./ui/Field.jsx";
+import QuantityInput from "./ui/QuantityInput.jsx";
+import "./ModelCharacteristics.css";
 
 // The Model characteristics tab's mean life: the MTTF with its one-sided
 // lower bound at the page's confidence (shared with the calculator), and for
@@ -24,19 +29,6 @@ import { bLivesCsvRows, paramsCsvRows } from "../modelCsv.js";
 // The fit carries its life at 90%; another level or horizon is fetched from
 // the model's life path and kept here, so going back to it doesn't ask again.
 const cache = new Map();
-
-// What the mean is beside the median, and which way round they are here:
-// a long right tail puts the mean later; a mixture's early group, or a
-// left-skewed curve, can put it earlier.
-export function meanVsMedian(noun, answer, median) {
-  const lead = `The average ${noun} to failure. It isn't the median (B50, when half have failed)`;
-  const mean = Number(answer?.value);
-  const med = Number(median);
-  if (!Number.isFinite(mean) || !Number.isFinite(med) || median == null) return `${lead}.`;
-  if (mean > med * 1.005) return `${lead}: a few long-lived units pull the mean up, so here it's the later of the two.`;
-  if (mean < med * 0.995) return `${lead}: a group of early failures pulls the mean down, so here it's the earlier of the two.`;
-  return `${lead}, though here the two are about the same.`;
-}
 
 function useMeanLife(result, level, tau) {
   const path = result.functions?.life_path;
@@ -76,7 +68,7 @@ function useMeanLife(result, level, tau) {
 // The horizon of a non-parametric mean life (#85), typed in place: sent when
 // it is a time above zero; the answer refetches after a pause.
 function HorizonInput({ tau, unit, onChange }) {
-  const show = (v) => (v != null ? String(+Number(v).toPrecision(6)) : "");
+  const show = (v) => (v != null ? String(roundSig(Number(v), 6)) : "");
   const [text, setText] = useState(show(tau));
   const [prev, setPrev] = useState(tau);
   if (tau !== prev) {
@@ -84,20 +76,23 @@ function HorizonInput({ tau, unit, onChange }) {
     if (Number(text) !== Number(tau)) setText(show(tau));
   }
   return (
-    <label className="calc-t model-chars-horizon">
-      <span>Count up to{unit ? ` (${unit})` : ""}</span>
-      <input
-        type="number" inputMode="decimal" min="0" step="any"
+    <Field size="compact" label="Count up to">
+      <QuantityInput
+        min="0" suffix={unit || null} chars={8}
         value={text}
-        onChange={(e) => {
-          setText(e.target.value);
-          const v = Number(e.target.value);
-          if (e.target.value !== "" && Number.isFinite(v) && v > 0) onChange(v);
+        onChange={(t) => {
+          setText(t);
+          const v = Number(t);
+          if (t !== "" && Number.isFinite(v) && v > 0) onChange(v);
         }}
       />
-    </label>
+    </Field>
   );
 }
+
+// A one-sided lower bound in the Panel's form: "≥ 467 hours · 90% one-sided" (a Bayesian
+// update's: "… one-sided credible").
+const lowerBound = (lo, level, credible = false) => formatBound(null, { lower: lo }, { side: "lower", level, credible });
 
 // The usual B-lives: the time by which 1%, 5%, 10% and half have failed.
 const B_LABELS = [["B1", 0.01], ["B5", 0.05], ["B10", 0.1], ["B50", 0.5]];
@@ -116,39 +111,30 @@ function BLivesCard({ life, level, pending, unit, noun = "time", credible = fals
     return r ? `${formatNumber(r.lower)} – ${r.upper == null ? "no limit" : formatNumber(r.upper)}` : "";
   };
   return (
-    <section className="gof-card model-chars-card" aria-labelledby="model-chars-blives">
-      <div className="gofh life-card-head">
-        <h3 id="model-chars-blives" className="model-chars-h">B-lives</h3>
-        {spread ? <span className="gof-sub">{SPREAD_LABEL}</span>
-          : rows.some((b) => b.lower != null) && <span className="gof-sub">≥ lower bound at {formatNumber(level)}%{credible ? " credible" : ""}</span>}
-        {rows.length > 0 && (
-          <CsvButton what="the B-lives" filename={csvFileName(name, "B-lives")}
-                     rows={() => bLivesCsvRows({ rows, unit, level, credible, spread: spread ? (b) => spreadTime(spread, 1 - b.p) : null })} />
-        )}
-      </div>
-      {!rows.length && <p className="mf-note">{pending ? "Working out the B-lives…" : "This model gives no B-lives."}</p>}
-      {rows.map((b) => (
-        <div className="gofr life-row" key={b.label}
-             title={`${b.label}: the ${noun} by which ${Math.round(b.p * 100)}% have failed`}>
-          <span className="gk">{B_NAMES[b.label] || b.label}</span>
-          <span className="gv">{b.value != null ? `${formatNumber(b.value)}${u}`
-            : b.between ? `${formatNumber(b.between[0])}–${formatNumber(b.between[1])}${u}` : "—"}
-            {b.value != null && also(b.value) && <span className="friendly-unit">{also(b.value)}</span>}</span>
-          <span className="life-lo" title={b.lower_note || undefined}>
-            {spread ? across(b) : b.lower != null ? `≥ ${formatNumber(b.lower)}` : pending ? "…" : b.lower_note ? "no bound" : ""}
-          </span>
-        </div>
-      ))}
+    <Panel mode="inline" compact className="model-chars-card" title="B-lives"
+           aside={rows.length > 0 && (
+             <CsvButton what="the B-lives" filename={csvFileName(name, "B-lives")}
+                        rows={() => bLivesCsvRows({ rows, unit, level, credible, spread: spread ? (b) => spreadTime(spread, 1 - b.p) : null })} />
+           )}
+           facts={rows.map((b) => ({
+             key: b.label,
+             label: B_NAMES[b.label] || b.label,
+             value: <>{b.value != null ? `${formatNumber(b.value)}${u}`
+               : b.between ? `${formatNumber(b.between[0])}–${formatNumber(b.between[1])}${u}` : "—"}
+               {b.value != null && also(b.value) && <span className="friendly-unit text-muted xs">{also(b.value)}</span>}</>,
+             bound: spread ? (across(b) ? `${across(b)}${u} · ${SPREAD_LABEL}` : null)
+               : b.lower != null ? lowerBound(`${formatNumber(b.lower)}${u}`, level, credible)
+               : pending ? "…" : b.lower_note ? "no bound" : null,
+             title: b.lower_note || `${b.label}: the ${noun} by which ${Math.round(b.p * 100)}% have failed`,
+           }))}>
+      {!rows.length && <p className="text-muted sm mf-pad">{pending ? "Working out the B-lives…" : "This model gives no B-lives."}</p>}
       {rows.some((b) => b.between) && (
-        <p className="mf-note">
+        <p className="text-muted sm mf-pad">
           Inspection data: each B-life is the interval between the two inspections it falls in; the data can&apos;t
           say where within it.{rows.some((b) => b.lower_note) ? ` ${rows.find((b) => b.lower_note).lower_note}` : ""}
         </p>
       )}
-      <p className="mf-note">
-        B10 is the {noun} by which 10% have failed (90% still running): the usual design life.
-      </p>
-    </section>
+    </Panel>
   );
 }
 
@@ -187,29 +173,31 @@ function LifeCharacteristics({ result, level, onLevel, onBLives = null, name = "
   const unavailable = boundUnavailable(error, result.life?.confidence);
   // A Bayesian update's bounds are credible ones, and its parameters are shown here (it may have no plot tab).
   const lv = intervalLevel(result);
-  const levelText = `${formatNumber(shownLevel)}%${lv.credible ? " credible" : ""}`;
   const discrete = result.kind === "discrete";
   const noun = discrete ? "count" : "time";
   // A library model (NRC/INL): its rate's spread across plants, said in words first.
   const spread = rateSpread(result);
   const spreadLife = spreadMean(spread);
 
-  // The rows of the mean-life section: [key, label, value, note under it].
+  // The rows of the mean-life section: [key, label, value, bound under it, a note in the card].
   let rows;
   if (!life) {
-    rows = [["mean", "Mean life (MTTF)", pending ? "…" : "—", pending ? null : unavailable || "This model gives no mean life."]];
+    rows = [["mean", "Mean life (MTTF)", pending ? "…" : "—", null, pending ? null : unavailable || "This model gives no mean life."]];
   } else if (answer.kind === "none") {
-    rows = [["mean", "Mean life (MTTF)", "None", answer.why]];
+    rows = [["mean", "Mean life (MTTF)", "None", null, answer.why]];
   } else {
     const meanAlso = friendlyText(answer.value, result.unit, friendly);
     const lower = spreadLife
-      ? `${SPREAD_LABEL}: ${withUnit(spreadLife.lower)} to ${spreadLife.upper == null ? "no upper limit" : withUnit(spreadLife.upper)}`
-      : answer.lower != null ? `≥ ${withUnit(answer.lower)}${also(answer.lower)} at ${levelText}` : pending ? "…" : null;
+      ? (spreadLife.upper == null
+        ? `≥ ${withUnit(spreadLife.lower)} · ${SPREAD_LABEL}`
+        : `${formatRange(spreadLife.lower, spreadLife.upper)}${unit ? ` ${unit}` : ""} · ${SPREAD_LABEL}`)
+      : answer.lower != null ? lowerBound(`${withUnit(answer.lower)}${also(answer.lower)}`, shownLevel, lv.credible) : pending ? "…" : null;
     rows = [[
       "mean",
       answer.kind === "restricted" ? `Mean to ${withUnit(answer.tau)}` : "Mean life (MTTF)",
-      <>{withUnit(answer.value)}{meanAlso && <span className="friendly-unit">{meanAlso}</span>}</>,
+      <>{withUnit(answer.value)}{meanAlso && <span className="friendly-unit text-muted xs">{meanAlso}</span>}</>,
       lower,
+      null,
     ]];
   }
   const bound = answer.lower != null ? boundWords(shownLevel, "lower", answer.lower, null, withUnit) : "";
@@ -217,58 +205,47 @@ function LifeCharacteristics({ result, level, onLevel, onBLives = null, name = "
   return (
     <div className="detail-panel mf-l6 model-chars">
       {spread && (
-        <section className="gof-card model-chars-card" aria-labelledby="model-chars-rate">
-          <div className="gofh life-card-head"><h3 id="model-chars-rate" className="model-chars-h">Failure rate</h3></div>
-          <p className="mf-note model-chars-spread">{spreadWords(spread)}</p>
-          <p className="mf-note">
+        <Panel mode="inline" compact className="model-chars-card" title="Failure rate">
+          <p className="mf-pad model-chars-spread">{spreadWords(spread)}</p>
+          <p className="text-muted sm mf-pad">
             The ranges here are that spread from plant to plant, as the source gives it, not confidence or credible
             intervals from a fit: reliability at a time lies between e<sup>−λ95·t</sup> and e<sup>−λ5·t</sup>, the mean
             life between 1/λ95 and 1/λ5.
           </p>
-        </section>
+        </Panel>
       )}
-      <section className="gof-card model-chars-card" aria-labelledby="model-chars-mean">
-        <div className="gofh life-card-head">
-          <h3 id="model-chars-mean" className="model-chars-h">Mean life</h3>
-          {canPick && life && (
-            <Select
-              value={lvl}
-              onChange={(v) => onLevel(Number(v))}
-              className="model-chars-conf"
-              ariaLabel="Confidence of the lower bound"
-              title="The confidence of the lower bound (one-sided), shared with the Calculator"
-              options={meanLevels(lvl).map((l) => ({ value: l, label: `${l}% lower bound` }))}
-            />
-          )}
-        </div>
-        {rows.map(([key, label, value, sub]) => (
-          <div className="gofr" key={key} title={bound ? `${label}: ${withUnit(answer.value)}; ${bound}.` : undefined}>
-            <span className="gk">{label}</span>
-            <span className="gv-col">
-              <span className="gv">{value}</span>
-              {sub && <span className="param-ci">{sub}</span>}
-            </span>
-          </div>
-        ))}
+      <Panel mode="inline" compact className="model-chars-card" title="Mean life"
+             aside={canPick && life && (
+               <Select
+                 value={lvl}
+                 onChange={(v) => onLevel(Number(v))}
+                 className="model-chars-conf"
+                 ariaLabel="Confidence of the lower bound"
+                 title="The confidence of the lower bound (one-sided), shared with the Calculator"
+                 options={meanLevels(lvl).map((l) => ({ value: l, label: `${l}% lower bound` }))}
+               />
+             )}
+             facts={rows.map(([key, label, value, sub]) => ({
+               key, label, value, bound: sub,
+               title: bound ? `${label}: ${withUnit(answer.value)}; ${bound}.` : undefined,
+             }))}>
+        {rows.map(([key, , , , note]) => note && <p className="text-muted sm mf-pad" key={`${key}-note`}>{note}</p>)}
         {np && life && horizon != null && (
-          <div className="gofr model-chars-input">
+          <div className="model-chars-input">
             <HorizonInput tau={horizon} unit={unit} onChange={setTau} />
           </div>
         )}
         {life && (
-          <div className="model-chars-what">
-            {answer.kind !== "none" && <p>
-              {answer.kind === "restricted"
-                ? "The average time to failure, counting only up to that time: some units were still running at the end of the data, so the full mean can't be estimated. Move the time to see how the mean grows."
-                : meanVsMedian(noun, answer, median)}
-              {median != null && answer.kind === "mean" && <> Here the median is <b>{withUnit(median)}{also(median)}</b>.</>}
-            </p>}
-            {answer.kind === "none" && median != null && (
-              <p>The median (B50, when half have failed) is <b>{withUnit(median)}{also(median)}</b>: quote that instead.</p>
+          <div className="model-chars-what text-muted sm">
+            {answer.kind === "restricted" && (
+              <p>Restricted mean: counted up to the time above (some units were still running at the end of the data).</p>
             )}
-            {answer.caveat && <p className="hint">{answer.caveat}</p>}
-            {unavailable && <p className="hint">{unavailable}</p>}
-            {life.bounds_note && !spread && <p className="muted-line">{life.bounds_note}</p>}
+            {median != null && answer.kind !== "restricted" && (
+              <p>Median (B50): <b>{withUnit(median)}{also(median)}</b></p>
+            )}
+            {answer.caveat && <p className="text-muted">{answer.caveat}</p>}
+            {unavailable && <p className="text-muted">{unavailable}</p>}
+            {life.bounds_note && !spread && <p className="text-muted">{life.bounds_note}</p>}
           </div>
         )}
         {life && <FriendlyUnitSwitch unit={result.unit} value={friendly} className="model-chars-friendly" />}
@@ -277,42 +254,36 @@ function LifeCharacteristics({ result, level, onLevel, onBLives = null, name = "
             Another reliability: use Time at reliability in the Calculator ›
           </button>
         )}
-      </section>
+      </Panel>
       <BLivesCard life={life} level={shownLevel} pending={pending} unit={unit} noun={noun} credible={lv.credible}
                   spread={spread} friendly={friendly} name={name} />
-      {lv.credible && <CredibleParams result={result} label={lv.label} name={name} />}
+      {(lv.credible || result.adjusted) && <ParamsCard result={result} lv={lv} name={name} />}
     </div>
   );
 }
 
-// A Bayesian update's parameters (posterior medians) with their credible
-// intervals, and why there's no probability plot when there isn't one.
-function CredibleParams({ result, label, name = "" }) {
+// The parameters of a model with no probability plot to show them beside: a Bayesian update's
+// (posterior medians with their credible intervals, and why there's no plot), and those of one
+// adjusted for conditions, with the factor put on it and where that came from.
+function ParamsCard({ result, lv, name = "" }) {
   const params = result.params || [];
+  const label = lv.label;
+  const factor = lifeFactorFact(result);
   if (!params.length) return null;
   return (
-    <section className="gof-card model-chars-card" aria-labelledby="model-chars-params">
-      <div className="gofh life-card-head">
-        <h3 id="model-chars-params" className="model-chars-h">Parameters</h3>
-        <span className="gof-sub">median, {label} interval</span>
-        <CsvButton what="the parameters" filename={csvFileName(name, "parameters")}
-                   rows={() => paramsCsvRows({ params: params.map((p) => ({ ...p, label: paramView(result, p).label })), ciLabel: label })} />
-      </div>
-      {params.map((p) => {
-        const v = paramView(result, p);
-        return (
-          <div className="gofr" key={p.name}>
-            <span className="gk">{v.label}</span>
-            <span className="gv-col">
-              <span className="gv">{v.value}</span>
-              {v.ci && <span className="param-ci">{label} {v.ci}</span>}
-            </span>
-          </div>
-        );
-      })}
-      {result.bayes?.label && <p className="mf-note">{result.bayes.label}. {result.bayes.words}</p>}
-      {result.plot_note && <p className="mf-note">{result.plot_note}</p>}
-    </section>
+    <Panel mode="inline" compact className="model-chars-card" title="Parameters" sub={lv.credible ? `median, ${label} interval` : null}
+           aside={<CsvButton what="the parameters" filename={csvFileName(name, "parameters")}
+                             rows={() => paramsCsvRows({ params: params.map((p) => ({ ...p, label: paramView(result, p).label })), ciLabel: label })} />}
+           facts={[
+             ...params.map((p) => ({ key: p.name, ...paramView(result, p) })),
+             ...(result.extra_params || []).map((p) => ({
+               key: p.name, ...extraParamView(p.name, p.value, result.unit, (x) => formatNumber(x), p.ci),
+             })),
+           ].map((v) => ({ key: v.key, label: v.label, value: v.value, bound: v.ci ? `${v.ci} · ${lv.credible ? label : `${label} two-sided`}` : null }))
+             .concat(factor ? [factor] : [])}>
+      {result.bayes?.label && <p className="text-muted sm mf-pad">{result.bayes.label}. {result.bayes.words}</p>}
+      {result.plot_note && <p className="text-muted sm mf-pad">{result.plot_note}</p>}
+    </Panel>
   );
 }
 
@@ -351,18 +322,15 @@ function RegressionCharacteristics({ result, level, onLevel, calc, onCalc }) {
     : null;
   return (
     <div className="detail-panel mf-l6 model-chars">
-      <section className="gof-card model-chars-card" aria-labelledby="model-chars-at">
-        <div className="gofh life-card-head">
-          <h3 id="model-chars-at" className="model-chars-h">At these covariates</h3>
-          {fns.life_path && <LevelSelect level={lvl} onLevel={onLevel} />}
-        </div>
-        <p className="mf-note">
+      <Panel mode="inline" compact className="model-chars-card" title="At these covariates"
+             aside={fns.life_path && <LevelSelect level={lvl} onLevel={onLevel} />}>
+        <p className="text-muted sm mf-pad">
           A regression model's life depends on the covariates. These figures are at <b>{at || "the defaults"}</b>
           {calc?.series?.length > 1 ? " (the Calculator's first combination)" : ""}.
           {onCalc && <> <button type="button" className="link" onClick={onCalc}>Change them in the Calculator ›</button></>}
         </p>
-        {sharesShape(result) && <p className="mf-note">{SHARED_SHAPE_NOTE}</p>}
-      </section>
+        {sharesShape(result) && <p className="text-muted sm mf-pad">{SHARED_SHAPE_NOTE}</p>}
+      </Panel>
       {fns.life_path ? (
         <div className="model-chars-card rl-wrap">
           <RegressionLife path={fns.life_path} note={fns.life_note} values={s0?.values} level={lvl} unit={result.unit} />
@@ -370,7 +338,7 @@ function RegressionCharacteristics({ result, level, onLevel, calc, onCalc }) {
       ) : (
         <>
           <BLivesCard life={{ b_lives: read || [] }} level={lvl} pending={false} unit={unit} />
-          {fns.life_note && <p className="hint model-chars-note">{fns.life_note}</p>}
+          {fns.life_note && <p className="text-muted model-chars-note">{fns.life_note}</p>}
         </>
       )}
     </div>
@@ -396,22 +364,21 @@ function TvcCharacteristics({ result, tvc, onCalc }) {
   const sched = body?.schedule || [];
   return (
     <div className="detail-panel mf-l6 model-chars">
-      <section className="gof-card model-chars-card" aria-labelledby="model-chars-sched">
-        <div className="gofh life-card-head"><h3 id="model-chars-sched" className="model-chars-h">On this schedule</h3></div>
-        <p className="mf-note">
-          These figures follow the Calculator's covariate schedule
-          {sched.length ? ` (${sched.length} step${sched.length === 1 ? "" : "s"})` : ""}.
-          {onCalc && <> <button type="button" className="link" onClick={onCalc}>Change it in the Calculator ›</button></>}
-        </p>
-        {result.tvc?.mean && (
-          <div className="gofr">
-            <span className="gk">Mean life</span>
-            <span className="gv">{res?.mean != null && Number.isFinite(Number(res.mean)) ? `${formatNumber(res.mean)}${u}` : res ? "—" : "…"}</span>
-          </div>
-        )}
-        {body?.error && <p className="hint mf-note">{body.error}</p>}
-        {error && <p className="hint mf-note">Couldn't evaluate the schedule: {error}</p>}
-      </section>
+      <Panel mode="inline" compact className="model-chars-card" title="On this schedule"
+             sub={<>
+               These figures follow the Calculator's covariate schedule
+               {sched.length ? ` (${sched.length} step${sched.length === 1 ? "" : "s"})` : ""}.
+               {onCalc && <> <button type="button" className="link" onClick={onCalc}>Change it in the Calculator ›</button></>}
+             </>}
+             facts={[
+               result.tvc?.mean && {
+                 key: "mean", label: "Mean life",
+                 value: res?.mean != null && Number.isFinite(Number(res.mean)) ? `${formatNumber(res.mean)}${u}` : res ? "—" : "…",
+               },
+             ]}>
+        {body?.error && <p className="text-muted sm mf-pad">{body.error}</p>}
+        {error && <p className="text-muted sm mf-pad">Couldn't evaluate the schedule: {error}</p>}
+      </Panel>
       <BLivesCard life={{ b_lives: curves ? rows : [] }} level={90} pending={!res && !error} unit={unit} />
     </div>
   );

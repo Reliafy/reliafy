@@ -69,8 +69,10 @@ def test_repairable_rbd_reports_availability_and_downtime_split():
     # Every component contributes downtime; the redundant pumps dominate.
     ids = {n["id"] for n in res["per_node"]}
     assert ids == {"ctrl", "pumpA", "pumpB"}
-    assert sum(n["share"] for n in res["per_node"]) == pytest.approx(1.0, abs=1e-6)
-    assert res["per_node"][0]["id"] in ("pumpA", "pumpB")  # sorted by share desc
+    # own_share is of the blocks' own downtime (adds to 1); share is of the system's (#1137).
+    assert sum(n["own_share"] for n in res["per_node"]) == pytest.approx(1.0, abs=1e-6)
+    assert all(0.0 <= n["share"] <= 1.0 for n in res["per_node"])
+    assert res["per_node"][0]["share"] == max(n["share"] for n in res["per_node"])  # sorted by share desc
 
 
 def test_repairable_requires_repair_time_on_components():
@@ -99,7 +101,6 @@ def test_load_sharing_node_analyses_and_k_lowers_reliability():
     from backend.services import datasets as dsvc, models as msvc, rbds as rbds_service
 
     U = "u1"
-    rng = np.random.default_rng(2)
     rows = []
     for L in (1.0, 2.0, 4.0):
         for xv in np.abs(sp.Weibull.random(60, max(1000.0 * L ** -1.5, 1.0), 2.0)):
@@ -142,9 +143,101 @@ def test_common_cause_lowers_redundant_reliability():
     assert ccf["groups"] == [{"members": ["Pump A", "Pump B"], "beta": 0.1, "basis": "rate"}]
     # Common cause erodes the redundancy benefit.
     assert ccf["reliability_with"] < ccf["reliability_without"]
+    # The mean life without the coupling is the structure's own, above the one with it.
+    g0 = {k: v for k, v in graph.items() if k != "ccf_groups"}
+    assert ccf["mttf_without"] == pytest.approx(analyze(g0)["mttf"], rel=1e-6)
+    assert ccf["mttf_without"] > res["mttf"]
     # A graph without groups carries no ccf payload.
     g2 = {k: v for k, v in graph.items() if k != "ccf_groups"}
     assert analyze(g2)["ccf"] is None
+
+
+def test_cut_sets_carry_the_common_cause():
+    # Two pumps in a 1-of-2 pair with a beta-factor group: the shared cause fails both at once, so
+    # it is an order-1 cut set of its own beside "Pump A · Pump B".
+    graph = {
+        "unit": "hours",
+        "nodes": _io_nodes() + [
+            _component("pA", "Pump A", "weibull", [("alpha", 900), ("beta", 1.4)]),
+            _component("pB", "Pump B", "weibull", [("alpha", 900), ("beta", 1.4)]),
+            _component("v", "Valve", "weibull", [("alpha", 5000), ("beta", 1.0)]),
+        ],
+        "edges": [
+            _edge("input", "pA"), _edge("input", "pB"),
+            _edge("pA", "v"), _edge("pB", "v"), _edge("v", "output"),
+        ],
+        "ccf_groups": [{"id": "g1", "members": ["pA", "pB"], "beta": 0.1}],
+    }
+    s = analyze(graph)["structure"]
+    assert sorted(s["min_cut_sets"]) == sorted([["Valve"], ["Common cause of Pump A & Pump B"],
+                                                ["Pump A", "Pump B"]])
+    assert s["n_min_cut_sets"] == 3
+    # Without the group the structure alone: no common-cause event.
+    g2 = {k: v for k, v in graph.items() if k != "ccf_groups"}
+    s2 = analyze(g2)["structure"]
+    assert sorted(s2["min_cut_sets"]) == [["Pump A", "Pump B"], ["Valve"]] and s2["n_min_cut_sets"] == 2
+
+
+def test_a_block_with_copies_is_no_single_point_of_failure():
+    # Rev B as "Apply to diagram" draws it: Controller ×2 and Fan ×2 are one parallel node each, a
+    # cut set of one node that needs two failures. Airend, Motor and Valve are the 3 single points.
+    def copies(nid, label, n):
+        node = _component(nid, label, "weibull", [("alpha", 9000), ("beta", 1.5)])
+        node["type"] = "parallel"
+        node["data"].update({"kind": "parallel", "n": n})
+        return node
+
+    chain = ["air", "ctl", "fan", "mot", "val"]
+    graph = {
+        "unit": "hours",
+        "nodes": _io_nodes() + [
+            _component("air", "Airend", "weibull", [("alpha", 26600), ("beta", 2.35)]),
+            copies("ctl", "Controller", 2),
+            copies("fan", "Fan", 2),
+            _component("mot", "Motor", "weibull", [("alpha", 60000), ("beta", 1.2)]),
+            _component("val", "Valve", "weibull", [("alpha", 40000), ("beta", 1.0)]),
+        ],
+        "edges": [_edge(a, b) for a, b in zip(["input", *chain], [*chain, "output"])],
+    }
+    s = analyze(graph)["structure"]
+    assert len([c for c in s["min_cut_sets"] if len(c) == 1]) == 5  # the diagram's own nodes
+    assert s["single_points"] == ["Airend", "Motor", "Valve"]
+    # The list says so too: the ×2 blocks are named with the failures they take, after the single
+    # points, so no entry reads as a cut set of one unit that the count leaves out.
+    assert sorted(s["min_cut_sets"][:3]) == [["Airend"], ["Motor"], ["Valve"]]
+    assert sorted(s["min_cut_sets"][3:]) == [["Controller (needs 2 failures)"], ["Fan (needs 2 failures)"]]
+    plain = [c for c in s["min_cut_sets"] if len(c) == 1 and "needs" not in c[0]]
+    assert sorted(c[0] for c in plain) == s["single_points"]
+    # One copy only: the block is a single point again.
+    graph["nodes"][3]["data"]["n"] = 1
+    assert analyze(graph)["structure"]["single_points"] == ["Airend", "Controller", "Motor", "Valve"]
+
+
+def test_block_failure_order():
+    assert ra.block_failure_order({"type": "component", "data": {}}) == 1
+    assert ra.block_failure_order({"type": "series", "data": {"n": 3}}) == 1
+    assert ra.block_failure_order({"type": "parallel", "data": {"n": 3}}) == 3
+    assert ra.block_failure_order({"type": "standby", "data": {"spares": 2}}) == 3
+    assert ra.block_failure_order({"type": "loadshare", "data": {"units": 3, "k": 2}}) == 2
+    assert ra.block_failure_order(None) == 1
+
+
+def test_common_cause_of_a_two_of_three_group_is_one_event():
+    from backend.services.rbd_analysis import _with_common_cause_cuts
+
+    class _G:
+        def __init__(self, members):
+            self.members, self.model = members, object()
+
+    class _R:
+        ccf_groups = [_G(["a", "b", "c"])]
+
+    cuts = [frozenset("ab"), frozenset("ac"), frozenset("bc"), frozenset("d")]
+    out, added = _with_common_cause_cuts(_R(), cuts)
+    assert added == 1 and out[-1] == frozenset({("common cause", ("a", "b", "c"))})
+    # A group member in a cut set with another block: the event takes the members' place.
+    out, added = _with_common_cause_cuts(type("R", (), {"ccf_groups": [_G(["a", "b"])]})(), [frozenset("abx")])
+    assert out[-1] == frozenset({"x", ("common cause", ("a", "b"))})
 
 
 def test_validate_repairable_requires_repair_times():
@@ -170,12 +263,13 @@ def test_validate_repairable_requires_repair_times():
 def test_validate_repairable_rejects_unsupported_blocks():
     graph = {
         "unit": "hours", "repairable": True,
-        "nodes": _io_nodes() + [{"id": "sb", "type": "parallel", "data": {"label": "Bank"}}],
+        "nodes": _io_nodes() + [{"id": "sb", "type": "loadshare", "data": {"label": "Bank"}}],
         "edges": [_edge("input", "sb"), _edge("sb", "output")],
     }
     v = validate_graph(graph)
     assert not v["valid"]
-    assert any("isn't supported in a repairable" in e for e in v["errors"])
+    # Series, parallel (n identical) and sub-system blocks are taken; load-sharing isn't yet.
+    assert any("load-sharing block, which a repairable diagram can't take yet" in e for e in v["errors"])
 
 
 def test_validate_warns_on_asymmetric_common_cause():
@@ -864,7 +958,7 @@ def test_availability_curve_is_indexed_by_event_times_not_array_position(monkeyp
 def test_instrument_air_availability_importance_and_exact_figures(monkeypatch):
     from backend.services import samples
 
-    monkeypatch.setattr(ra, "_AVAIL_SIMS", 300)  # keep the suite quick
+    monkeypatch.setattr(ra.limits, "_AVAIL_SIMS", 300)  # keep the suite quick
     graph = samples._instrument_air_availability_graph()
     res = ra.analyze_availability(graph)
     import json
@@ -904,7 +998,7 @@ def test_instrument_air_availability_importance_and_exact_figures(monkeypatch):
 
 
 def test_availability_honours_pinned_blocks_without_repair_models(monkeypatch):
-    monkeypatch.setattr(ra, "_AVAIL_SIMS", 200)
+    monkeypatch.setattr(ra.limits, "_AVAIL_SIMS", 200)
     graph = _series_repairable_graph()
     graph["nodes"].append(_component("c", "C", "weibull", [("alpha", 50), ("beta", 1)]))
     graph["nodes"][-1]["data"]["state"] = "working"  # pinned: no repair needed
@@ -987,10 +1081,19 @@ def test_evaluate_at_sets_the_importance_time():
     birnbaum = rbd.birnbaum_importance(t)
     for node, value in imp["birnbaum"].items():
         assert value == pytest.approx(float(np.atleast_1d(birnbaum[node])[0]), abs=1e-12)
-    # A different time gives different measures; nothing else moves.
+    # A different time gives different measures; nothing else moves (the
+    # curve gains the asked time as one more point, where the default run
+    # has its half-axis answer time instead).
     default = ra.analyze(graph)
     assert default["importance"]["birnbaum"] != imp["birnbaum"]
-    assert default["mttf"] == res["mttf"] and default["system"]["sf"] == res["system"]["sf"]
+    assert default["mttf"] == res["mttf"]
+    assert t in res["time"] and t not in default["time"]
+    half = default["answer_time"]
+    assert res["answer_time"] == t and half in default["time"] and half not in res["time"]
+    i = res["time"].index(t)
+    j = default["time"].index(half)
+    assert res["system"]["sf"][:i] + res["system"]["sf"][i + 1:] == \
+        default["system"]["sf"][:j] + default["system"]["sf"][j + 1:]
 
 
 @pytest.mark.parametrize("bad", [0, -5, float("nan"), float("inf"), "soon", True])
@@ -1048,3 +1151,36 @@ def test_a_sub_system_block_never_needs_a_model_of_its_own():
         {"id": "s", "type": "component", "data": {"label": "Gimbal", "rbd": {"id": "r1"}}},
         {"id": "c", "type": "component", "data": {"label": "Comms"}}]}
     assert blocks_needing_models(graph) == [{"id": "c", "label": "Comms"}]
+
+
+def test_a_block_set_to_failed_in_a_common_cause_group_is_named_before_and_at_calculate():
+    """RePyability doesn't work a beta-factor group out with a member held: the check said "Valid"
+    and Calculate failed with nothing to act on. A shock group takes one, so it isn't refused."""
+    def graph(group, state="failed"):
+        return {
+            "nodes": [*_io_nodes(),
+                      
+                      _component("a", "Compressor A", "weibull", [("alpha", 1000), ("beta", 2.0)]), _component("b", "Compressor B", "weibull", [("alpha", 1000), ("beta", 2.0)])],
+            "edges": [{"source": "input", "target": n} for n in "ab"] + [{"source": n, "target": "output"} for n in "ab"],
+            "ccf_groups": [{"id": "g1", "members": ["a", "b"], **group}],
+            "held": state,
+        }
+
+    def held(g):
+        next(n for n in g["nodes"] if n["id"] == "a")["data"]["state"] = g.pop("held")
+        return g
+
+    for state in ("failed", "working"):
+        g = held(graph({"beta": 0.1}, state))
+        out = validate_graph(g)
+        assert not out["valid"] and not out["can_calculate"]
+        assert out["errors"] == [
+            f"Compressor A is set to {state} and is in a common-cause group with Compressor B. The two can't be "
+            "worked out together yet: set its status back to Not set, or take it out of the group "
+            "(Common-cause groups in the builder)."]
+        with pytest.raises(AnalysisError) as exc:
+            analyze(g)
+        assert str(exc.value) == out["errors"][0]
+    shocks = held(graph({"shocks": {"rate": 1e-4, "p": 0.5}}))
+    assert validate_graph(shocks)["valid"]
+    assert analyze(shocks)["mttf"] > 0

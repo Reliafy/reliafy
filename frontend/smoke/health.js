@@ -35,6 +35,13 @@ export const test = base.extend({
     // The browser's own dialogs are never used (the app has its own confirm
     // dialog): one opening is a failure, dismissed so the test doesn't hang.
     page.on("dialog", (dialog) => {
+      // Leaving a page with work not kept (an unsaved fit, an RBD's edits: useLeaveGuard) asks the
+      // browser's own "Leave site?", the one native dialog the app means to use. A test that goes
+      // on to another address leaves, as the person would.
+      if (dialog.type() === "beforeunload") {
+        dialog.accept().catch(() => {});
+        return;
+      }
       problems.push(`native ${dialog.type()} dialog: ${dialog.message()}`);
       dialog.dismiss().catch(() => {});
     });

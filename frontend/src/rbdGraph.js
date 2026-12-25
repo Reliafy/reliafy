@@ -4,6 +4,10 @@
 // input/output handles on the sides, edges styled, non-repairable models fleshed out, and
 // a tidy left-to-right layered layout so the agent never has to place nodes.
 
+// What a diagram holds that isn't one of its blocks: its ends, and where paths join or vote. The
+// lists count blocks this way too (block_count in backend/routers/rbds.py).
+export const NOT_BLOCKS = new Set(["input", "output", "knode"]);
+
 const COL_GAP = 280;
 const ROW_GAP = 150;
 

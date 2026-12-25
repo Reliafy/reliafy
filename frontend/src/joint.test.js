@@ -1,8 +1,8 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
-  covariateParts, fleetAnswer, rankColumn, guessLifetimeColumns, lifeLeftNumber, riskText, sortRiskRows, guessReadingColumns, jointBlockLine, jointBlockModel, medianText,
-  paramGroups, parseReadings, positionFacts, positionRisk, medianLowerText, readingsText, riskBoundNote, riskTone, riskUpperText, sortColumn,
+  covariateParts, fittedPastAge, fleetAnswer, rankColumn, guessLifetimeColumns, lifeLeftNumber, riskText, sortRiskRows, guessReadingColumns, jointBlockLine, jointBlockModel, medianText,
+  paramGroups, parseReadings, positionFacts, positionRisk, medianLowerText, readingsText, riskBoundNote, riskTone, riskUpperText, sortColumn, elapsedWords, fitTimeWords, riskCsvRows,
 } from "./joint.js";
 
 const col = (name, dtype = "float64", values = null) => ({ name, dtype, values });
@@ -205,7 +205,7 @@ test("each chance of failing carries its 90% upper bound, or the table says why 
   assert.equal(riskUpperText(0.99995), "≤ 100%");
   assert.equal(medianLowerText({ median_remaining: 10.9, median_lower: 6.6 }, "Days"), "≥ 6.6 days");
   assert.equal(medianLowerText({ median_remaining: null, median_reached: false, median_lower: 6.6 }), "");
-  assert.match(riskBoundNote([{ risk: [0.2, 0.6], risk_upper: [0.3, 0.8] }]), /90% upper bound.*at most/);
+  assert.match(riskBoundNote([{ risk: [0.2, 0.6], risk_upper: [0.3, 0.8] }]), /90% one-sided upper bound/);
   assert.match(riskBoundNote([{ risk: [0.2, 0.6] }]), /^No 90% bounds.*saved before.*Fit a new model/);
   assert.equal(riskBoundNote([]), "");
 });
@@ -267,4 +267,48 @@ test("condition monitoring below a node in one line: counts and the highest, nev
     belowAnswer({ positions: 3, scored: 2, horizons, members: [row("Pump A1", [0.01, 0.05, 0.4]), row("Pump B1", [0.02, 0.2, 0.9]), { position: { name: "Pump B2" }, scored: false }] }),
     "3 positions with condition monitoring here and below · 2 with risk now · highest: Pump B1, 20% in the next 90 days",
   );
+});
+
+test("jointFitSentence: the How it was fitted note, words joined with spaces", async () => {
+  const { jointFitSentence } = await import("./joint.js");
+  const base = { path_label: "Linear", path_formula: "a + b·t", link: "value", covariates: ["load"] };
+  assert.equal(jointFitSentence(base),
+    "The reading follows a linear path (a + b·t) for each unit, with the units' paths spread about the mean; "
+    + "the failure risk is Weibull, raised or lowered by the reading's current value and the covariates.");
+  assert.match(jointFitSentence({ ...base, link: "value_slope" }), /how fast it is changing and the covariates\.$/);
+  assert.match(jointFitSentence({ ...base, covariates: [] }), /by the reading's current value\.$/);
+  assert.doesNotMatch(jointFitSentence(base), /valueand|\s{2}/);
+  assert.match(jointFitSentence({ link: "slope" }), /^The reading follows its path for each unit/);
+});
+
+test("a unit entered at an earlier age than the data runs to says what the model was fitted to", () => {
+  assert.equal(fittedPastAge({ age: 5000, fitted_to: 12000 }, "Hours"),
+    "Fitted to data up to 12,000 hours. For what was known at this age, fit a dataset that stops at it.");
+  assert.equal(fittedPastAge({ age: 12000, fitted_to: 12000 }, "Hours"), "");
+  assert.equal(fittedPastAge({ age: 5000 }, "Hours"), ""); // a running unit of the model's own, or an older answer
+});
+
+test("the running units as CSV: every stretch, each chance and life left with its 90% bound", () => {
+  const rows = [
+    { id: "GB-60", age: 5000, risk: [0.92, 0.999], risk_upper: [0.996, 1], median_remaining: 221.4, median_lower: 127.2, median_reached: true },
+    { id: "GB-15", age: 5000, risk: [0.004, 0.02], median_reached: false, median_remaining: null },
+    { id: "GB-99", age: 10 },
+  ];
+  const out = riskCsvRows(rows, ["720 hours (30 days)", "1,000 hours"], "Hours");
+  assert.deepEqual(out[0], ["Unit", "Age (hours)",
+    "Chance of failing in the next 720 hours (30 days)", "At most (90% one-sided), next 720 hours (30 days)",
+    "Chance of failing in the next 1,000 hours", "At most (90% one-sided), next 1,000 hours",
+    "Median life left (hours)", "Median life left, at least (90% one-sided) (hours)"]);
+  assert.deepEqual(out[1], ["GB-60", 5000, 0.92, 0.996, 0.999, 1, 221.4, 127.2]);
+  assert.deepEqual(out[2], ["GB-15", 5000, 0.004, "", 0.02, "", "not reached", ""]);
+  assert.equal(out.length, 3); // one with no risk has nothing to give
+});
+
+test("a fit's wait: a range from its readings, and how long it has been", () => {
+  assert.equal(fitTimeWords(40), "a few seconds to 20 seconds");
+  assert.equal(fitTimeWords(504), "20 seconds to 3 minutes");
+  assert.equal(fitTimeWords(6000), "2 minutes to 30 minutes");
+  assert.equal(fitTimeWords(undefined), "");
+  assert.equal(elapsedWords(7.9), "7 s");
+  assert.equal(elapsedWords(125), "2 min 5 s");
 });

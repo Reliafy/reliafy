@@ -1,5 +1,6 @@
 // Item classes and the manufacturer register (Reliafy Maintenance): how classes,
 // attributes and import results read, and the attribute editor's rows.
+import { roundSig } from "./format.js";
 
 export const ATTRIBUTE_KINDS = [
   { id: "number", label: "Number" },
@@ -19,7 +20,7 @@ export function attributeValueText(a) {
   if (!a || a.value === null || a.value === undefined || a.value === "") return "—";
   if (a.kind === "number") {
     const n = Number(a.value);
-    return `${Number.isInteger(n) ? n : Number(n.toPrecision(6))}${a.unit ? ` ${a.unit}` : ""}`;
+    return `${Number.isInteger(n) ? n : roundSig(n, 6)}${a.unit ? ` ${a.unit}` : ""}`;
   }
   return String(a.value);
 }

@@ -20,7 +20,7 @@ export default function ModelSetsInterval({ modelId }) {
   }, [modelId, on]);
   if (!tasks.length) return null;
   return (
-    <p className="mf-notice model-sets" role="note">
+    <p className="mf-notice model-sets text-muted sm" role="note">
       Sets the interval of{" "}
       {tasks.map((t, i) => (
         <span key={t.task_id}>

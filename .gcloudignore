@@ -34,5 +34,7 @@ frontend/dist/
 data/
 # ...but the reliability data library's records are part of the app.
 !backend/library/data/
+# ...and so is the datasets package (code, not a data folder).
+!backend/services/data/
 .pytest_cache/
 *.pyc

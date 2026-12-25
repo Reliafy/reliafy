@@ -1,8 +1,9 @@
 import { useState } from "react";
 import { updateMaintenanceItem, updateMaintenanceLocation, updateMaintenancePosition } from "../api.js";
-import { DESCRIPTION_HINT, tooLong } from "../maintenanceText.js";
-import { Field, FormModal } from "./MaintenanceParts.jsx";
-import { Select } from "./ui/Controls.jsx";
+import { DESCRIPTION_HINT, lengthMissing } from "../maintenanceText.js";
+import { Field } from "./MaintenanceParts.jsx";
+import FormModal from "./ui/FormModal.jsx";
+import { Select, TextInput } from "./ui/Controls.jsx";
 
 // The dialogs behind the Explorer's row menu on the Summary tab
 // (treeRowMenu.js): rename and move to another place in the tree (Delete… is
@@ -20,15 +21,16 @@ export function RenameModal({ row, onClose, onDone }) {
   const kind = KIND[row.type];
   const save = (body) => (row.type === "pos" ? updateMaintenancePosition(row.key, body)
     : row.type === "loc" ? updateMaintenanceLocation(row.key, body) : updateMaintenanceItem(row.key, body));
+  const missing = !name.trim() ? "Give it a name." : name.trim() === before.trim() ? "Type its new name." : lengthMissing(name, "the name");
   return (
     <FormModal title={`Rename this ${kind}`} submitLabel="Rename" pendingLabel="Renaming…" onClose={onClose}
-               canSubmit={!!name.trim() && name.trim() !== before.trim() && !tooLong(name)}
+               canSubmit={!missing} missing={missing}
                onSubmit={async () => {
                  await save({ name: name.trim() });
                  onDone(name.trim());
                }}>
       <Field label="Name" text={name} hint={row.type === "pos" ? DESCRIPTION_HINT : ""}>
-        <input autoFocus value={name} onChange={(e) => setName(e.target.value)}
+        <TextInput autoFocus value={name} onChange={(e) => setName(e.target.value)}
                onFocus={(e) => e.target.select()} />
       </Field>
     </FormModal>
@@ -46,14 +48,14 @@ export function MoveModal({ row, targets, parentId, topLabel = null, onClose, on
   const nameOf = (id) => (id ? targets.find((t) => t.id === id)?.name : null);
   return (
     <FormModal title={`Move ${quoted(row.ref.name)}`} submitLabel="Move" pendingLabel="Moving…" onClose={onClose}
-               canSubmit={(to || "") !== (parentId || "")}
+               canSubmit={(to || "") !== (parentId || "")} missing={(to || "") === (parentId || "") ? "It's there now: choose somewhere else." : null}
                onSubmit={async () => {
                  const body = { parent_id: to || null };
                  if (row.type === "pos") await updateMaintenancePosition(row.key, body);
                  else await updateMaintenanceLocation(row.key, body);
                  onDone(nameOf(to));
                }}>
-      <p className="lib-date">
+      <p className="text-muted">
         Everything inside it moves with it.
         {row.type === "pos" ? " Its RCM, tasks, history and what's fitted stay with it." : " The positions and spares there stay with it."}
       </p>

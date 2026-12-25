@@ -121,7 +121,7 @@ test("missions: a product's mission by phase, its covariates with the blocks the
   await expect(surveyCovs).toContainText("The other uses 1800 rpm (this phase)");
   await pane.getByRole("button", { name: "Calculate" }).click();
   const answer = pane.locator(".mission-answer");
-  await expect(answer).toContainText(/the mission completes with probability/i, { timeout: 30_000 });
+  await expect(answer).toContainText("Completes", { timeout: 30_000 });
   await expect(takeoff).toContainText("Completes");
   await expect(survey).toContainText("still going");
   await expect(survey).toContainText("Weakest:");
@@ -157,7 +157,7 @@ test("missions: a product's mission by phase, its covariates with the blocks the
   await open(page, `/asset-register/explorer?arrange=positions&sel=${drone.id}&tab=models&mission=${built.model_id}:${made.mission.id}&on=${drone.id}`);
   await expect(pane).toBeVisible();
   await expect(pane.getByRole("button", { name: "Back to the table" })).toBeVisible();
-  await expect(pane.locator(".mission-answer")).toContainText(/the mission completes with probability/i, { timeout: 30_000 });
+  await expect(pane.locator(".mission-answer")).toContainText("Completes", { timeout: 30_000 });
   await expect.poll(() => sideways(page)).toBeLessThanOrEqual(0);
   await shot(page, "mission-open-400");
   await page.setViewportSize({ width: 1440, height: 900 });
@@ -214,11 +214,16 @@ test("missions: each mission builds its own RBD; blocks set working, standby or 
   await choose(grid.getByRole("combobox", { name: `Pump B ${tag} in Day` }), "standby");
   await choose(grid.getByRole("combobox", { name: `Pump A ${tag} in Night` }), "standby");
   await expectChosen(grid.getByRole("combobox", { name: `Pump A ${tag} in Day` }), "working");
+  // Each Standby cell has its Chance it starts beside it (100% unless set); Pump B's is 98% by day.
+  await expect(grid.getByLabel(`Chance Pump A ${tag} starts in Night (%)`)).toHaveValue("100");
+  await grid.getByLabel(`Chance Pump B ${tag} starts in Day (%)`).fill("98");
   await shot(page, "mission-grid-1440");
   await pane.getByRole("button", { name: "Calculate" }).click();
   const answer = pane.locator(".mission-answer");
-  await expect(answer).toContainText("The mission completes with probability", { timeout: 30_000 });
+  await expect(answer).toContainText("Completes", { timeout: 30_000 });
   await expect(answer).toContainText("Standby: the block is idle until the phase needs it");
+  // The start chances it counted, said on the result: never a silent 100%.
+  await expect(answer).toContainText(`Standby start chance used: Pump B ${tag} 98% in Day; Pump A ${tag} 100% in Night (none set: a perfect start).`);
   // A18: one curve through the whole mission (simulated here: Weibull spares, so its band too).
   await expect(pane.locator(".mission-curve .js-plotly-plot")).toBeVisible({ timeout: 20_000 });
   await answer.scrollIntoViewIfNeeded();
@@ -348,7 +353,7 @@ test("missions: a mission with blocks on no model names them, and can leave them
   await note.getByRole("button", { name: "Leave all 3 out" }).click();
   await expectChosen(grid.getByRole("combobox", { name: `Battery ${tag} in Run` }), "off");
   await pane.getByRole("button", { name: "Calculate" }).click();
-  await expect(answer).toContainText("The mission completes with probability", { timeout: 30_000 });
+  await expect(answer).toContainText("Completes", { timeout: 30_000 });
   await expect(note).toHaveCount(0);
   await expect(pane).toContainText("left out of this mission (Not needed in every phase)");
   await expect(phases.nth(1)).toContainText("Weakest:");
@@ -382,7 +387,7 @@ test("missions: the RBD's phased mission shows one curve and what drives each ph
   await page.getByRole("tab", { name: "Calculator" }).click();
   await page.locator('[data-wt="rbd-calculate"]').click();
   const mission = page.getByRole("region", { name: "Phased mission" });
-  await expect(mission).toContainText("worked out exactly", { timeout: 30_000 });
+  await expect(mission).toContainText("Worked out exactly", { timeout: 30_000 });
   await expect(mission).toContainText("81.6%");
   await expect(mission.locator(".mission-curve .js-plotly-plot")).toBeVisible();
   await mission.scrollIntoViewIfNeeded();

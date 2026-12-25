@@ -4,18 +4,23 @@ import Modal from "./Modal.jsx";
 import "./GlobalSearch.css";
 import { searchEverything } from "../api.js";
 import { guides } from "../guides.js";
+import { openGuide } from "./HelpButton.jsx";
 import { useAppConfig } from "../ConfigProvider.jsx";
 import { useRoles } from "../RolesProvider.jsx";
 import { useWorkspace } from "../WorkspaceProvider.jsx";
 import {
-  contextLine, featureHref, featureList, flatResults, highlight, mergeGroups, moveActive, searchFeatures, searchGuides,
+  contextLine, featureHref, featureList, flatResults, highlight, mergeGroups, moveActive, noRecordsLine, pageAnswers, recentGroup, searchFeatures,
+  searchGuides,
 } from "../globalSearch.js";
+import { placeOf } from "../pageTitle.js";
+import { pagesOpened } from "../recentOpened.js";
 
 // One search for everything (globalSearch.js): a box in the top bar, and ⌘K / Ctrl-K from
 // anywhere, open a search dialog over the page (the shared Modal: focus kept in, Escape closes
 // and returns focus; full screen on a phone). Results come grouped by kind, best match first;
 // ↑ ↓ move, Tab jumps a group, Enter opens. Records open where they live (a position in the
-// Explorer on its own asset), pages and tabs on themselves, guides in the help drawer.
+// Explorer on its own asset), pages and tabs on themselves, guides in the help drawer. Before
+// anything is typed it lists the records opened lately on this device.
 const SearchIcon = () => (
   <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round"
        strokeLinejoin="round" aria-hidden="true">
@@ -58,7 +63,7 @@ function SearchDialog({ onClose }) {
   const { pathname, search } = useLocation();
   const config = useAppConfig();
   const { live, has } = useRoles();
-  const { activeTeam } = useWorkspace();
+  const { activeTeam, workspace } = useWorkspace();
   const [q, setQ] = useState("");
   const [server, setServer] = useState({ q: "", groups: [], error: null });
   const [active, setActive] = useState(0);
@@ -88,9 +93,11 @@ function SearchDialog({ onClose }) {
   const words = q.trim();
   const waiting = !!words && server.q !== words;
   const groups = useMemo(() => {
-    if (!words) return [];
+    if (!words) return recentGroup(pagesOpened(workspace), pathname, placeOf);
     return mergeGroups(server.q === words ? server.groups : [], searchFeatures(features, words), searchGuides(guides, words));
-  }, [words, server, features]);
+  }, [words, server, features, workspace, pathname]);
+  const none = waiting || server.error ? "" : noRecordsLine(server.groups, groups, words, activeTeam?.name || "your personal workspace");
+  const answered = pageAnswers(groups);
   const flat = useMemo(() => flatResults(groups), [groups]);
   useEffect(() => setActive(0), [words]);
   const shown = Math.min(active, Math.max(flat.length - 1, 0));
@@ -103,6 +110,10 @@ function SearchDialog({ onClose }) {
     onClose();
     if (r.kind === "guide") {
       window.dispatchEvent(new CustomEvent("reliafy:help", { detail: { guide: r.slug } }));
+      return;
+    }
+    if (r.guide) { // a guide's section: the help drawer, at it
+      openGuide(r.guide, r.anchor);
       return;
     }
     navigate(r.kind === "feature" ? featureHref(r, pathname, search) : r.path);
@@ -134,7 +145,8 @@ function SearchDialog({ onClose }) {
           value={q}
           onChange={(e) => setQ(e.target.value)}
           onKeyDown={onKeyDown}
-          placeholder={has.maintenance ? "Assets, parts, models, pages, guides…" : "Data, models, diagrams, pages, guides…"}
+          placeholder={has.maintenance ? "Assets, parts, models, pages, guides…"
+            : has.tree ? "Assets, data, models, diagrams, guides…" : "Data, models, diagrams, pages, guides…"}
           aria-label="Search everything"
           role="combobox"
           aria-expanded={flat.length > 0}
@@ -147,20 +159,21 @@ function SearchDialog({ onClose }) {
       </div>
       <div className="gsearch-results" ref={listRef}>
         {!words && (
-          <p className="gsearch-hint">
-            {has.maintenance ? "Type a name, tag, serial or part number" : "Type a name"}, or what you want to do
+          <p className="gsearch-hint text-muted sm">
+            {has.maintenance ? "Type a name, tag, serial or part number" : has.tree ? "Type a name, tag or serial" : "Type a name"}, or what you want to do
             (“test planning”, “availability”).
             Use ↑ ↓ to move, Tab to jump a group, Enter to open.
           </p>
         )}
         {server.error && server.q === words && (
-          <p className="gsearch-hint" role="status">
+          <p className="gsearch-hint text-muted sm" role="status">
             Couldn't search your records just now ({server.error.message || "no answer"}). Pages and guides are still listed.
           </p>
         )}
         {words && !waiting && !flat.length && !server.error && (
-          <p className="gsearch-hint" role="status">Nothing matches “{words}”. Try fewer words, or another spelling.</p>
+          <p className="gsearch-hint text-muted sm" role="status">Nothing matches “{words}”. Try fewer words, or another spelling.</p>
         )}
+        {none && !answered && <p className="gsearch-hint text-muted sm" role="status">{none}</p>}
         <div id={listId} role="listbox" aria-label="Search results">
           {groups.map((g, gi) => (
             <div key={g.kind} role="group" aria-labelledby={`${listId}-g${gi}`} className="gsearch-group">
@@ -177,14 +190,15 @@ function SearchDialog({ onClose }) {
                        onMouseDown={(e) => e.preventDefault()}
                        onClick={() => openResult(r)}>
                     <div className="gsearch-name"><Marked text={r.name} q={words} /></div>
-                    <div className="gsearch-context"><Marked text={contextLine(r)} q={words} /></div>
+                    <div className="gsearch-context text-muted xs"><Marked text={contextLine(r)} q={words} /></div>
                   </div>
                 );
               })}
             </div>
           ))}
         </div>
-        {waiting && <p className="gsearch-hint gsearch-waiting" aria-live="polite">Searching your records…</p>}
+        {none && answered && <p className="gsearch-hint text-muted sm" role="status">{none}</p>}
+        {waiting && <p className="gsearch-hint gsearch-waiting text-muted sm" aria-live="polite">Searching your records…</p>}
       </div>
     </Modal>
   );

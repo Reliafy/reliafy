@@ -208,7 +208,7 @@ def test_planned_work_gives_the_achieved_figure_beside_the_inherent():
 def test_recorded_repairs_are_the_mean_of_the_finished_unplanned_outages():
     from types import SimpleNamespace
 
-    from backend.routers import rbd_repair_availability as route
+    from backend.services import rbd_requests as route
     from backend.services import outage_logs
 
     db = mongomock.MongoClient()["reliafy_repair_avail"]
@@ -223,7 +223,7 @@ def test_recorded_repairs_are_the_mean_of_the_finished_unplanned_outages():
 
 
 def test_a_positions_maintainability_prediction_gives_its_mct():
-    from backend.routers import rbd_repair_availability as route
+    from backend.services import rbd_requests as route
     from backend.services import maintainability
 
     db = mongomock.MongoClient()["reliafy_repair_avail"]
@@ -261,8 +261,8 @@ def test_rest_and_mcp_give_the_same_answer(monkeypatch):
     from backend import mcp_server
 
     saved = rbds_service.save_rbd(test_db, "Line", g, "u-mcp")
-    monkeypatch.setattr(mcp_server, "_caller", lambda ctx: {"uid": saved.owner_id, "email": "x@example.org"})
-    monkeypatch.setattr(mcp_server, "_owners", lambda uid: [uid])
+    monkeypatch.setattr("backend.mcp.auth._caller", lambda ctx: {"uid": saved.owner_id, "email": "x@example.org"})
+    monkeypatch.setattr("backend.mcp.auth._owners", lambda uid: [uid])
     out = mcp_server.analyze_rbd(None, saved.id, with_repairs=True, repair_times={"a": 10, "b": 4})
     assert out["rbd_id"] == saved.id
     assert out["inherent"]["steady_state"] == pytest.approx(rest["inherent"]["steady_state"], rel=1e-12)
@@ -278,7 +278,7 @@ def test_a_diagram_built_from_the_tree_reads_its_positions(monkeypatch):
     from backend.maintenance import rbd_tree_plan as tp
     from backend.maintenance.service import PROJECTORS, Maintenance
     from backend.maintenance.store import GraphStore
-    from backend.routers import rbd_repair_availability as route
+    from backend.services import rbd_requests as route
     from backend.services import maintainability, samples
     from backend.services import rbds as rbds_service
 
@@ -299,14 +299,14 @@ def test_a_diagram_built_from_the_tree_reads_its_positions(monkeypatch):
     graph = rbd.graph
     bid = {n["data"]["label"]: n["id"] for n in graph["nodes"] if n.get("type") == "component"}
 
-    first = route.availability_payload(db, object(), graph, rbd, owners)
+    first = route.repair_availability_payload(db, object(), graph, rbd, owners)
     assert first["status"] == "needs_repairs" and first["needs"] == ["Pump B"]
     rows = {r["label"]: r for r in first["repairs"]}
     assert rows["Pump A"]["source"] == "prediction" and rows["Pump A"]["mttr"] == 6.0
     assert rows["Pump A"]["position"]["id"] == a
     assert "Pump A repairs" in rows["Pump A"]["detail"]
 
-    out = route.availability_payload(db, object(), graph, rbd, owners, repairs={bid["Pump B"]: 6})
+    out = route.repair_availability_payload(db, object(), graph, rbd, owners, repairs={bid["Pump B"]: 6})
     assert out["status"] == "ok" and out["achieved"] is None
     inherent = out["inherent"]["steady_state"]
     # The same diagram drawn as repairable by hand, each block repaired in 6 h (exponential).
@@ -321,20 +321,30 @@ def test_a_diagram_built_from_the_tree_reads_its_positions(monkeypatch):
 
     task = m.create_task(a, "Replace the bearing", 6, "months", outcome="fixed_interval")
     m.set_task_resources(task["id"], {"duration_hours": 8})
-    planned = route.availability_payload(db, object(), graph, rbd, owners, repairs={bid["Pump B"]: 6})
+    planned = route.repair_availability_payload(db, object(), graph, rbd, owners, repairs={bid["Pump B"]: 6})
     assert planned["achieved"] is not None
     assert planned["inherent"]["steady_state"] == pytest.approx(inherent, rel=1e-12)
     assert planned["kind_words"] == "achieved: repairs and planned work"
 
 
-def test_a_diagram_only_a_simulation_can_answer_says_so():
-    """A cold standby group on a wear-out life has no exact long-run value in RePyability: the
-    answer says so and how to get it, with no figure made up."""
+def test_a_cold_standby_pair_on_a_wear_out_life_has_an_exact_long_run_value():
+    """A cold standby pair on a wear-out life: RePyability 0.21 works out its long-run values (it
+    refused them up to 0.20, when only a simulation gave them); over the period only the simulation
+    still gives it, and the answer says so, with no figure made up.
+
+    By hand: the system is down only when the working unit fails while the other is in repair (both
+    repaired at once, exponential, mean 10 h). A unit as new fails within an exponential repair time T
+    with chance about E[(T/1000)^2] = 2e-4, and the system is then down for the shorter of the two
+    repairs, about 5 h, once per unit life (886 h): unavailability about 1.1e-6."""
     w = {"source": "params", "distribution": "Weibull", "distribution_id": "weibull",
          "params": [{"name": "alpha", "value": 1000}, {"name": "beta", "value": 2}]}
     g = _graph([_node("s", "standby", model=w, spares=1, dormancy=0)], [("input", "s"), ("s", "output")])
     out = _answer(g, {"s": 10})
-    assert out["status"] == "simulation_only"
-    assert out["inherent"]["steady_state"] is None and out["inherent"]["period_availability"] is None
-    assert out["answer"].startswith("Only a simulation can work out this diagram's availability")
-    assert "repairable" in out["answer"]
+    assert out["status"] == "ok"
+    inherent = out["inherent"]
+    assert inherent["long_run_method"] == "exact"
+    assert inherent["steady_state"] == pytest.approx(0.99999887, abs=1e-8)
+    assert 1 - inherent["steady_state"] == pytest.approx(2e-4 * 5 / 886.2, rel=0.1)
+    assert inherent["mean_down_time"] == pytest.approx(5.0, rel=1e-6)
+    assert inherent["period_availability"] is None and inherent["exact_status"] == "simulation_only"
+    assert "only the availability simulation gives it" in out["answer"]

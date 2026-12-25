@@ -1,6 +1,7 @@
 // A competing-risks fit (#177): life data by failure mode, in the model
 // frame's tabs (components/model/). Failure modes (the incidence chart and
-// each mode's share), Effects (with covariates: the regression by mode),
+// each mode's share), Effects (with covariates: the regression by mode), Life by mode (each mode's own
+// Weibull, and the life with one eliminated: CompetingRisksLives.jsx),
 // Calculator (the stored curves read at a time, or the time to a chance),
 // Diagnostics (how much data stands behind each curve, Gray's test, the
 // regression's fit) and Data (the counts, the incidence table, every
@@ -14,19 +15,26 @@ import SegmentedControl from "./ui/SegmentedControl.jsx";
 import { ModelTabs } from "./model/ModelFrame.jsx";
 import { CheckCard, ChecksGrid, PlotCard, PlotPanel, ScrollCard, TablePanel } from "./model/ModelLayouts.jsx";
 import { ForestChart } from "./model/Effects.jsx";
+import { LivesTab, OwnParamsCard } from "./CompetingRisksLives.jsx";
+import Panel from "./Panel.jsx";
 import { unitInText } from "./unitText.js";
 import { formatNumber } from "../format.js";
 import { DATA_INK, referenceShape } from "../plotTheme.js";
 import { modelTabs, resolveTab } from "../modelFrame.js";
 import {
   ANY_MODE, anyAt, bLives, causesAt, effectsByMode, incidenceCsv, incidenceRows, leadSentence, modeSupport, pct,
-  readingAt, timeToChance, widestBand,
+  timeToChance, widestBand,
 } from "../competingRisks.js";
 import { ciPct, levelPct } from "../levels.js";
 import { csvFileName } from "../csv.js";
 import "./NonParametric.css";
 import "./CompetingRisks.css";
+import Callout, { InlineError } from "./ui/Callout.jsx";
+import Field from "./ui/Field.jsx";
+import QuantityInput from "./ui/QuantityInput.jsx";
+import Swatch from "./ui/Swatch.jsx";
 
+import Card from "./ui/Card.jsx";
 const cap = (s) => (s ? s.charAt(0).toUpperCase() + s.slice(1) : s);
 const pText = (p) => (p == null ? "—" : p < 0.001 ? "< 0.001" : formatNumber(p, { sig: 2 }));
 const band = (lo, hi) => (lo != null && hi != null ? `${pct(lo)}–${pct(hi)}` : "—");
@@ -35,10 +43,7 @@ const at = (v, unit) => `${formatNumber(v)}${unit ? ` ${unit}` : ""}`;
 
 function ModeName({ name, i }) {
   return (
-    <span className="cr-name">
-      <span className="cr-dot" style={{ background: causeColor(i) }} aria-hidden="true" />
-      {cap(name)}
-    </span>
+    <Swatch color={causeColor(i)} className="cr-name">{cap(name)}</Swatch>
   );
 }
 
@@ -58,9 +63,15 @@ function b10Text(life, unit, twoSided = "90%") {
   return `B10 ${at(life.time, unit)}${bound}`;
 }
 
+// Gray's test as a label for the panel row: the smallest p-value over the modes.
+function grayMinP(gray) {
+  const ps = (gray.results || []).map((r) => r.p_value).filter((p) => p != null && Number.isFinite(p));
+  return ps.length ? `Gray's test, smallest p ${Math.min(...ps) < 0.001 ? "" : "= "}${pText(Math.min(...ps))}` : "Gray's test";
+}
+
 // The panel beside the chart: each mode's share of the failures by the
 // horizon, its count and the chance of failing from it by then, the data,
-// the group comparison (in Diagnostics) and the reading.
+// the group comparison (in Diagnostics) and when the highest mode changes.
 function ModesAside({ result, onGroups }) {
   const unit = unitOf(result);
   const when = at(result.horizon, unit);
@@ -68,130 +79,56 @@ function ModesAside({ result, onGroups }) {
   const gray = result.gray;
   const running = result.running || 0;
   const lead = leadSentence(result.leads, unit);
-  const top = causes.reduce((a, b) => ((b.at?.cif || 0) > (a?.at?.cif || 0) ? b : a), null);
   const lives = bLives(result);
   const any = anyAt(result, result.horizon);
   return (
     <>
-      <section className="gof-card" aria-labelledby="cr-modes-title">
-        <div className="gofh mf-card-head">
-          <span>
-            <h3 className="mf-card-title" id="cr-modes-title">Failure modes</h3>
-            <span className="gof-sub">by {when}</span>
-          </span>
-        </div>
-        <div className="gofr cr-mode-head" aria-hidden="true">
-          <span className="gk">Mode</span>
-          <span className="gk" title="Its chance by then over any mode's: the estimate, allowing for units still running">Share of failures</span>
-        </div>
-        {causes.map((k, i) => (
-          <div className="gofr cr-mode-row" key={k.name}>
-            <span className="gk">
-              <ModeName name={k.name} i={i} />
-              <span className="cr-mode-sub">
-                {pct(k.at?.cif)} of units{k.at?.lower != null && k.at?.upper != null ? ` (${ciPct(result)} two-sided ${band(k.at.lower, k.at.upper)})` : ""}
-              </span>
-              <span className="cr-mode-sub">
-                {formatNumber(k.failures_by ?? k.failures)} failure{(k.failures_by ?? k.failures) === 1 ? "" : "s"} by then
-                {k.failures_by != null && k.failures_by !== k.failures ? ` (${formatNumber(k.failures)} in all)` : ""}
-              </span>
-              <span className="cr-mode-sub">{b10Text(lives.find((b) => b.mode === k.name), unit, ciPct(result))}</span>
-            </span>
-            <span className="gv"><span className="sr-only">Share of failures: </span>{pct(k.share)}</span>
-          </div>
-        ))}
-        {causes.length > 1 && any && (
-          <div className="gofr cr-mode-row">
-            <span className="gk">
-              Any mode
-              <span className="cr-mode-sub">
-                {pct(any.cif)} of units{any.lower != null && any.upper != null ? ` (${ciPct(result)} two-sided ${band(any.lower, any.upper)})` : ""}
-              </span>
-              <span className="cr-mode-sub">{b10Text(lives[0], unit, ciPct(result))}</span>
-            </span>
-            <span className="gv"><span className="sr-only">Share of failures: </span>100%</span>
-          </div>
-        )}
-        <div className="gofr">
-          <span className="gk">Data</span>
-          <span className="gv">
-            {formatNumber(result.failed)} failed{running ? `, ${formatNumber(running)} running` : ""}
-          </span>
-        </div>
-        {gray && (gray.available ? (
-          <button type="button" className="gofr gofr-link" onClick={onGroups}>
-            <span className="gk">By {gray.group_column}</span>
-            <span className="gv">{gray.results.some((r) => r.significant) ? "Differs" : "No clear difference"} ›</span>
-          </button>
-        ) : (
-          <div className="gofr"><span className="gk cr-note">{gray.reason}</span></div>
-        ))}
-      </section>
-      <div className="life-reading">
-        <div className="life-reading-title">{causes.length > 1 && top ? `${cap(top.name)} leads` : "Reading"}</div>
-        <div>{readingAt(result, result.horizon, unit)}{lead ? ` ${lead}` : ""}</div>
-      </div>
-      <EliminatedCard result={result} />
-    </>
-  );
-}
-
-// Life if one mode were eliminated (training out installation errors, say):
-// a Weibull fitted to the other modes' failures, with that mode's failures
-// counted as still running. B10 with its 90% one-sided lower bound.
-function EliminatedCard({ result }) {
-  const rows = result.eliminated || [];
-  if (!rows.length) return null;
-  const unit = unitOf(result);
-  const level = levelPct(rows.find((r) => r.confidence)?.confidence ?? 0.9);
-  // The B10 as it is now, every mode, beside the ones with a mode taken out.
-  const now = timeToChance(result, ANY_MODE, 0.1);
-  return (
-    <section className="gof-card cr-eliminated" aria-labelledby="cr-elim-title">
-      <div className="gofh mf-card-head">
-        <span>
-          <h3 className="mf-card-title" id="cr-elim-title">If a mode were eliminated</h3>
-          <span className="gof-sub">B10, at least at {level} one-sided</span>
-        </span>
-      </div>
-      {now && (
-        <div className="gofr">
-          <span className="gk">
-            As now, every mode
-            <span className="cr-mode-sub">from the curves, no distribution assumed</span>
-          </span>
-          <span className="gv">
-            {now.time != null ? at(now.time, unit) : "—"}
-            {now.time != null && now.lower != null && now.bound === "lower" && <span className="life-lo"> ≥ {at(now.lower, unit)}</span>}
-            {now.time == null && <span className="cr-mode-sub">not reached within the data</span>}
-          </span>
+      <Panel mode="inline" compact className="cr-modes" title="Failure modes"
+             sub={<span title="Each mode's chance of failing by then over any mode's: the estimate, allowing for units still running. The share of the failures counted is under each mode.">share of the estimated chance of failing by {when}</span>}
+             facts={[
+               ...causes.map((k, i) => ({
+                 key: `m-${k.name}`, className: "cr-mode-row",
+                 label: <>
+                   <ModeName name={k.name} i={i} />
+                   <span className="cr-mode-sub text-muted xs">
+                     {pct(k.at?.cif)} of units{k.at?.lower != null && k.at?.upper != null ? ` (${ciPct(result)} two-sided ${band(k.at.lower, k.at.upper)})` : ""}
+                   </span>
+                   <span className="cr-mode-sub text-muted xs">
+                     {formatNumber(k.failures_by ?? k.failures)} failure{(k.failures_by ?? k.failures) === 1 ? "" : "s"} by then
+                     {result.failed > 0 ? ` · ${formatNumber(k.failures)} of ${formatNumber(result.failed)} counted (${pct(k.failures / result.failed)})` : ""}
+                   </span>
+                   <span className="cr-mode-sub text-muted xs">{b10Text(lives.find((b) => b.mode === k.name), unit, ciPct(result))}</span>
+                 </>,
+                 value: <><span className="sr-only">Share of the estimated chance: </span>{pct(k.share)}</>,
+               })),
+               causes.length > 1 && any && {
+                 key: "any", className: "cr-mode-row",
+                 label: <>
+                   Any mode
+                   <span className="cr-mode-sub text-muted xs">
+                     {pct(any.cif)} of units{any.lower != null && any.upper != null ? ` (${ciPct(result)} two-sided ${band(any.lower, any.upper)})` : ""}
+                   </span>
+                   <span className="cr-mode-sub text-muted xs">{b10Text(lives[0], unit, ciPct(result))}</span>
+                 </>,
+                 value: <><span className="sr-only">Share of the estimated chance: </span>100%</>,
+               },
+               { key: "data", label: "Data", value: `${formatNumber(result.failed)} failed${running ? `, ${formatNumber(running)} running` : ""}` },
+               gray?.available && {
+                 key: "groups", label: `By ${gray.group_column}`, onClick: onGroups,
+                 value: grayMinP(gray),
+                 ariaLabel: `By ${gray.group_column}: ${grayMinP(gray)}. Open Diagnostics`,
+               },
+             ]}>
+        {causes.length > 1 && <p className="text-muted xs cr-note mf-pad">A mode&apos;s B10 here is with the other modes acting. Life by mode gives it as if it were the only mode.</p>}
+        {gray && !gray.available && <p className="text-muted xs cr-note mf-pad">{gray.reason}</p>}
+      </Panel>
+      {lead && (
+        <div className="life-reading">
+          <div className="life-reading-title">Highest chance by mode</div>
+          <div>{lead}</div>
         </div>
       )}
-      {rows.map((r) => (
-        <div className="gofr" key={r.cause}>
-          <span className="gk">
-            No {r.cause.toLowerCase()}
-            <span className="cr-mode-sub">
-              {r.remaining.length === 1 ? `${cap(r.remaining[0])} alone` : `${r.remaining.map(cap).join(", ")} left`}
-              {r.beta != null ? ` · Weibull shape ${formatNumber(r.beta, { sig: 3 })}` : ""}
-            </span>
-          </span>
-          <span className="gv">
-            {r.b_life != null ? at(r.b_life, unit) : "—"}
-            {r.lower != null && <span className="life-lo"> ≥ {at(r.lower, unit)}</span>}
-            {r.b_life != null && now?.time != null && (
-              <span className="cr-mode-sub">{r.b_life >= now.time ? "+" : "−"}{at(Math.abs(r.b_life - now.time), unit)} on now</span>
-            )}
-            {r.reason && <span className="cr-mode-sub">{r.reason}</span>}
-          </span>
-        </div>
-      ))}
-      <p className="mf-note">
-        &ldquo;As now&rdquo; is read off the curves with no distribution assumed. Each &ldquo;No …&rdquo; is a Weibull
-        fitted to the other modes&apos; failures, with the eliminated mode&apos;s failures counted as still running at
-        the time they failed. They assume the modes act independently: fixing one doesn&apos;t change how the others wear.
-      </p>
-    </section>
+    </>
   );
 }
 
@@ -250,25 +187,24 @@ function EffectsTab({ result, name }) {
       )}
       side={(
         <>
-          <ScrollCard title="In words" sub={reg.model === "Cox" ? "cause-specific Cox" : "Fine-Gray"}>
+          <ScrollCard title="Each effect" sub={reg.model === "Cox" ? "cause-specific Cox" : "Fine-Gray"}>
             <ul className="mf-effects-words">
               {words.flatMap((m) => m.lines.map((l) => (
                 <li key={`${m.mode}|${l.covariate}`}>
                   {l.text}
-                  {l.p != null && <span className="mf-effect-p"> p {l.p < 0.001 ? "" : "= "}{pText(l.p)}.</span>}
+                  {l.p != null && <span className="text-muted sm"> · p {l.p < 0.001 ? "" : "= "}{pText(l.p)}</span>}
                 </li>
               )))}
             </ul>
           </ScrollCard>
-          <section className="gof-card mf-flex-none">
-            <p className="mf-note">
+          <Panel mode="inline" compact className="mf-flex-none" title="The ratios">
+            <p className="text-muted sm mf-pad">
               {reg.model === "Cox"
-                ? "A ratio multiplies the failure rate from that mode, among units still running."
-                : "A ratio multiplies the chance of failing from that mode, with the other modes acting."}{" "}
-              Above 1 the mode comes sooner; below 1, later.
+                ? "Cause-specific hazard ratios: on the failure rate from that mode, among units still running."
+                : "Subdistribution hazard ratios: on the chance of failing from that mode, with the other modes acting."}
             </p>
-            {failed && <p className="mf-note cr-warn">The fit has no finite maximum: these ratios aren&apos;t estimates.</p>}
-          </section>
+            {failed && <InlineError role={null} className="mf-pad">The fit has no finite maximum: these ratios aren&apos;t estimates.</InlineError>}
+          </Panel>
         </>
       )}
       sideClassName="cr-side cr-side-wide"
@@ -306,17 +242,17 @@ function CrCalculator({ result, name, state, setState }) {
     shapes = tOk ? [referenceShape({ x: tNum, line: { dash: "dot" } })] : [];
     const top = rows.reduce((a, b) => ((b.cif || 0) > (a?.cif || 0) ? b : a), null);
     answer = (
-      <div className="calc-answer">
+      <Card size="inner" pad="sm" className="calc-answer">
         <span>
           Chance of failing by <b>{tOk ? at(tNum, unit) : "—"}</b>
           {top?.cif ? <>: <b>{top.name}</b> leads with <b>{pct(top.cif)}</b> of units</> : null}
           {causes.length > 1 && any?.cif != null ? <>; any mode <b>{pct(any.cif)}</b></> : null}
         </span>
-      </div>
+      </Card>
     );
     table = tOk && (
-      <div className="cr-calc-table">
-        <table className="calc-table">
+      <div className="cr-calc-scroll">
+        <table className="table table-numbers">
           <thead>
             <tr><th>Failure mode</th><th>Chance by then</th><th>{ciPct(result)} band (two-sided)</th><th>Share of failures</th></tr>
           </thead>
@@ -352,27 +288,27 @@ function CrCalculator({ result, name, state, setState }) {
     if (r?.time != null) {
       if (r.bound === "lower") {
         // A life: 90% one-sided lower bound (the B-life rule).
-        range = r.lower != null ? `we're ${levelPct(r.level)} sure it's at least ${at(r.lower, unit)} (one-sided)` : null;
-      } else if (r.lower != null && r.upper != null) range = `we're ${ciPct(result)} sure it's between ${at(r.lower, unit)} and ${at(r.upper, unit)}`;
-      else if (r.lower != null) range = `we're ${ciPct(result)} sure it's after ${at(r.lower, unit)}; the data can't bound it from above`;
+        range = r.lower != null ? `at least ${at(r.lower, unit)} (${levelPct(r.level)} one-sided)` : null;
+      } else if (r.lower != null && r.upper != null) range = `${at(r.lower, unit)} to ${at(r.upper, unit)} (${ciPct(result)} two-sided)`;
+      else if (r.lower != null) range = `at least ${at(r.lower, unit)} (${ciPct(result)}; no upper bound from these data)`;
     }
     answer = (
-      <div className="calc-answer">
+      <Card size="inner" pad="sm" className="calc-answer">
         <span>
           Time until <b>{pOk ? `${formatNumber(pNum)}%` : "—"}</b> of units have failed from <b>{whichLabel}</b>:
         </span>
         <span className="calc-answer-value">
           {r?.time != null ? <b>{at(r.time, unit)}</b> : <b>—</b>}
-          {range && <span className="calc-answer-ci"> — {range}</span>}
+          {range && <span className="calc-answer-ci text-muted"> — {range}</span>}
         </span>
-      </div>
+      </Card>
     );
     if (pOk && r?.time == null) {
       table = (
-        <p className="calc-warn">
+        <Callout tone="warning">
           Not reached within the data: {whichLabel} reaches only {pct(r?.top ?? 0)} by{" "}
           {at(r?.last, unit)}, the last time in the data.
-        </p>
+        </Callout>
       );
     }
   }
@@ -384,10 +320,10 @@ function CrCalculator({ result, name, state, setState }) {
         <div className="calc-main">
           {answer}
           {beyond && (
-            <p className="calc-warn">
+            <Callout tone="warning">
               {at(tNum, unit)} is past the last time in the data ({at(last, unit)}): the curves stop there, so
               these are the values at {at(last, unit)}.
-            </p>
+            </Callout>
           )}
           {table}
           <CompetingRisksPlot
@@ -402,8 +338,7 @@ function CrCalculator({ result, name, state, setState }) {
           />
         </div>
         <div className="calc-side-rail">
-          <div className="calc-rail-card calc-eval-card">
-            <div className="gofh">Inputs</div>
+          <Panel mode="inline" compact className="calc-rail-panel" title="Inputs">
             <div className="calc-eval-body">
               <SegmentedControl
                 label="What to calculate"
@@ -419,8 +354,7 @@ function CrCalculator({ result, name, state, setState }) {
               />
               {timeMode ? (
                 <>
-                  <label className="calc-t">
-                    <span>Failed from</span>
+                  <Field size="compact" label="Failed from">
                     <Select
                       value={state.which}
                       onChange={(v) => set({ which: v })}
@@ -430,28 +364,26 @@ function CrCalculator({ result, name, state, setState }) {
                         ...causes.map((k) => ({ value: k.name, label: cap(k.name) })),
                       ]}
                     />
-                  </label>
-                  <label className="calc-t">
-                    <span>Share of units failed %</span>
-                    <input type="number" inputMode="decimal" min={0.01} max={99.99} step="any"
-                           value={state.p} onChange={(e) => set({ p: e.target.value })} />
-                  </label>
-                  {!pOk && state.p !== "" && <p className="calc-note">Give a share between 0 and 100%.</p>}
+                  </Field>
+                  <Field size="compact" label="Share of units failed">
+                    <QuantityInput min={0.01} max={99.99} unit="%" chars={5}
+                                   value={state.p} onChange={(v) => set({ p: v })} />
+                  </Field>
+                  {!pOk && state.p !== "" && <InlineError>Give a share between 0 and 100%.</InlineError>}
                 </>
               ) : (
-                <label className="calc-t">
-                  <span>By{unit ? ` (${unit})` : ""}</span>
-                  <input type="number" inputMode="decimal" min={0} step="any"
-                         value={state.t} onChange={(e) => set({ t: e.target.value })} />
-                </label>
+                <Field size="compact" label="By">
+                  <QuantityInput min={0} suffix={unit || null} chars={8}
+                                 value={state.t} onChange={(v) => set({ t: v })} />
+                </Field>
               )}
-              <p className="calc-note">
+              <p className="calc-note text-muted xs">
                 Read off the curves on the Failure modes tab
                 {result.mode_bounds === false ? ", whose modes have no band of their own" : `, with their ${ciPct(result)} bands`}.
                 {last != null && ` The data ends at ${at(last, unit)}.`}
               </p>
             </div>
-          </div>
+          </Panel>
         </div>
       </div>
     </div>
@@ -492,15 +424,13 @@ function BandsChart({ result, name }) {
 
 function GrayCheck({ gray, unit }) {
   if (!gray.available) {
-    return <CheckCard question={`Do the modes differ by ${gray.group_column}?`} term="Gray's test" verdict={gray.reason} />;
+    return <CheckCard question={`Do the modes differ by ${gray.group_column}?`} term="Gray's test" finding={gray.reason} />;
   }
-  const hit = gray.results.some((r) => r.significant);
   return (
     <CheckCard question={`Do the modes differ by ${gray.group_column}?`} term="Gray's test"
-               tone={hit ? undefined : "good"} verdict={gray.sentence}
                footer={`The share of each group's units failing from each mode by ${at(gray.horizon, unit)}; `
-                 + "under 0.05, a mode clearly differs."}>
-      <table className="mini-table cr-table">
+                 + "p-values under 0.05 are marked."}>
+      <table className="table table-compact table-numbers">
         <thead>
           <tr>
             <th>Failure mode</th>
@@ -511,7 +441,7 @@ function GrayCheck({ gray, unit }) {
         <tbody>
           {gray.results.map((r) => (
             <tr key={r.cause} className={r.significant ? "cr-sig" : undefined}>
-              <td>{cap(r.cause)}{r.significant && <span className="sr-only"> (differs)</span>}</td>
+              <td>{cap(r.cause)}{r.significant && <span className="sr-only"> (p under 0.05)</span>}</td>
               {r.by_group.map((b) => <td key={b.group}>{pct(b.cif)}</td>)}
               <td title={r.error || undefined}>{r.error ? "—" : pText(r.p_value)}</td>
             </tr>
@@ -527,12 +457,11 @@ function RegressionCheck({ reg }) {
   const notes = reg.warnings || [];
   return (
     <CheckCard question="Did the regression fit?" term={reg.model === "Cox" ? "cause-specific Cox" : "Fine-Gray"}
-               tone={ok ? (notes.length ? "caveat" : "good") : "bad"}
-               verdict={ok
+               finding={ok
                  ? `The fit found its maximum${notes.length ? ", with a note from the fit" : ""}.`
                  : "The fit has no finite maximum: the ratios on Effects aren't estimates."}>
-      {reg.aic != null && <p className="muted-line">AIC {formatNumber(reg.aic, { sig: 5 })}</p>}
-      {notes.map((w) => <p className="muted-line" key={w}>{w}</p>)}
+      {reg.aic != null && <p className="text-muted">AIC {formatNumber(reg.aic, { sig: 5 })}</p>}
+      {notes.map((w) => <p className="text-muted" key={w}>{w}</p>)}
     </CheckCard>
   );
 }
@@ -548,32 +477,27 @@ function CrDiagnostics({ result, name }) {
       className="cr-checks"
       side={(
         <>
-          <section className="gof-card mf-flex-none" aria-labelledby="cr-diag-data">
-            <div className="gofh"><h3 className="mf-card-title" id="cr-diag-data">The data</h3></div>
-            <div className="gofr"><span className="gk">Units</span><span className="gv">{formatNumber(n, { sig: 6 })}</span></div>
-            <div className="gofr"><span className="gk">Failed</span><span className="gv">{formatNumber(result.failed, { sig: 6 })}</span></div>
-            <div className="gofr">
-              <span className="gk">Still running</span>
-              <span className="gv">{formatNumber(running, { sig: 6 })}{n ? ` (${pct(running / n)})` : ""}</span>
-            </div>
-            <div className="gofr"><span className="gk">Failure modes</span><span className="gv">{support.rows.length}</span></div>
-            {result.last_failure != null && (
-              <div className="gofr"><span className="gk">Last failure</span><span className="gv">{at(result.last_failure, unit)}</span></div>
-            )}
-          </section>
-          <section className="gof-card mf-flex-none">
-            <p className="mf-note">
+          <Panel mode="inline" compact className="mf-flex-none" title="The data"
+                 facts={[
+                   { key: "units", label: "Units", value: formatNumber(n, { sig: 6 }) },
+                   { key: "failed", label: "Failed", value: formatNumber(result.failed, { sig: 6 }) },
+                   { key: "running", label: "Still running", value: `${formatNumber(running, { sig: 6 })}${n ? ` (${pct(running / n)})` : ""}` },
+                   { key: "modes", label: "Failure modes", value: String(support.rows.length) },
+                   result.last_failure != null && { key: "last", label: "Last failure", value: at(result.last_failure, unit) },
+                 ]} />
+          <Panel mode="inline" compact className="mf-flex-none" title="About these checks">
+            <p className="text-muted sm mf-pad">
               No distribution is assumed, so there is no fit to test: each curve is the data&apos;s own. These checks
               say how much data stands behind each curve
               {result.gray ? " and whether the groups differ" : ""}.
             </p>
-          </section>
+          </Panel>
         </>
       )}
     >
-      <CheckCard question="Is there enough data for each mode?" term="failures per mode" tone={support.tone}
-                 verdict={support.words}>
-        <table className="mini-table cr-table">
+      <CheckCard question="How many failures does each mode have?" term="failures per mode"
+                 finding={support.words}>
+        <table className="table table-compact table-numbers">
           <thead><tr><th>Failure mode</th><th>Failures</th><th>Share of failures by {at(result.horizon, unit)}</th></tr></thead>
           <tbody>
             {support.rows.map((r, i) => (
@@ -587,7 +511,7 @@ function CrDiagnostics({ result, name }) {
         </table>
       </CheckCard>
       <CheckCard chart question="How sure is each mode's chance?" term={result.mode_bounds === false ? "Kaplan-Meier bounds" : `Aalen's ${ciPct(result)} bounds`}
-                 verdict={result.mode_bounds === false
+                 finding={result.mode_bounds === false
                    ? "Each mode's curve comes without a band here; only any mode has one."
                    : widestBand(result, unit)}>
         <BandsChart result={result} name={name} />
@@ -630,19 +554,17 @@ function CrDataTab({ result, datasetId }) {
       className="mf-l5-wide"
       main={(
         <>
-          <section className="gof-card mf-flex-none" aria-labelledby="cr-data-counts">
-            <div className="gofh mf-card-head">
-              <h3 className="mf-card-title" id="cr-data-counts">What it was fitted to</h3>
-              {datasetId && <Link className="link" to={`/data/${datasetId}`}>Open the dataset ›</Link>}
-            </div>
-            {result.n != null && <div className="gofr"><span className="gk">Units</span><span className="gv">{formatNumber(result.n, { sig: 6 })}</span></div>}
-            <div className="gofr"><span className="gk">Failed</span><span className="gv">{formatNumber(result.failed, { sig: 6 })}</span></div>
-            {running > 0 && <div className="gofr"><span className="gk">Still running</span><span className="gv">{formatNumber(running, { sig: 6 })}</span></div>}
-            <div className="gofr"><span className="gk">Failure modes</span><span className="gv">{names.length}</span></div>
-            {result.unit && <div className="gofr"><span className="gk">Time unit</span><span className="gv">{unit}</span></div>}
-          </section>
+          <Panel mode="inline" compact className="mf-flex-none" title="What it was fitted to"
+                 aside={datasetId && <Link className="link" to={`/data/${datasetId}`}>Open the dataset ›</Link>}
+                 facts={[
+                   result.n != null && { key: "units", label: "Units", value: formatNumber(result.n, { sig: 6 }) },
+                   { key: "failed", label: "Failed", value: formatNumber(result.failed, { sig: 6 }) },
+                   running > 0 && { key: "running", label: "Still running", value: formatNumber(running, { sig: 6 }) },
+                   { key: "modes", label: "Failure modes", value: String(names.length) },
+                   result.unit && { key: "unit", label: "Time unit", value: unit },
+                 ]} />
           <ScrollCard title="Chance of failing by each time" sub="at each failure time, from the data">
-            <table className="mini-table">
+            <table className="table table-compact">
               <thead>
                 <tr>
                   <th>Time{unit ? ` (${unit})` : ""}</th>
@@ -665,15 +587,9 @@ function CrDataTab({ result, datasetId }) {
       )}
       side={(
         <>
-          <section className="gof-card mf-flex-none" aria-labelledby="cr-data-modes">
-            <div className="gofh mf-card-head">
-              <span>
-                <h3 className="mf-card-title" id="cr-data-modes">Failures by mode</h3>
-                <span className="gof-sub">by {at(result.horizon, unit)}</span>
-              </span>
-            </div>
+          <Panel mode="inline" compact className="mf-flex-none" title="Failures by mode" sub={`by ${at(result.horizon, unit)}`}>
             <div className="cr-table-wrap">
-              <table className="mini-table cr-table">
+              <table className="table table-compact table-numbers">
                 <thead><tr><th>Mode</th><th>Failures by then</th><th>Share of failures</th><th>Chance</th><th>{ciPct(result)} band (two-sided)</th></tr></thead>
                 <tbody>
                   {(result.causes || []).map((k, i) => (
@@ -688,12 +604,12 @@ function CrDataTab({ result, datasetId }) {
                 </tbody>
               </table>
             </div>
-          </section>
-          {reg ? (
+          </Panel>
+          {reg && (
             <ScrollCard title="Every coefficient" sub={`per mode, with ${ciPct(result)} intervals`}>
-              <table className="mini-table cr-table cr-coef-table">
+              <table className="table table-compact table-numbers">
                 <thead>
-                  <tr><th>Mode</th><th>Covariate</th><th>β</th>
+                  <tr><th>Mode</th><th className="lbl">Covariate</th><th>β</th>
                     <th>{reg.ratio_label === "hazard ratio" ? "Hazard ratio" : "Subdist. HR"}</th>
                     <th>{ciPct(result)} interval</th><th>p</th></tr>
                 </thead>
@@ -701,7 +617,7 @@ function CrDataTab({ result, datasetId }) {
                   {reg.coefficients.map((c) => (
                     <tr key={`${c.cause}|${c.covariate}`}>
                       <td>{cap(c.cause)}</td>
-                      <td>{c.covariate}</td>
+                      <td className="lbl">{c.covariate}</td>
                       <td>{formatNumber(c.coef, { sig: 4 })}</td>
                       <td>{formatNumber(c.ratio, { sig: 3 })}</td>
                       <td>{c.ratio_ci?.[0] != null ? `${formatNumber(c.ratio_ci[0])}–${formatNumber(c.ratio_ci[1])}` : "—"}</td>
@@ -711,16 +627,11 @@ function CrDataTab({ result, datasetId }) {
                 </tbody>
               </table>
             </ScrollCard>
-          ) : (
-            <section className="gof-card mf-flex-none">
-              <div className="gofh">Parameters</div>
-              <p className="mf-note">None: the curves assume no distribution, so there are no fitted parameters.</p>
-            </section>
           )}
-          <section className="gof-card mf-flex-none" aria-labelledby="cr-data-how">
-            <div className="gofh"><h3 className="mf-card-title" id="cr-data-how">How it was fitted</h3></div>
-            {howNotes(result).map((t) => <p className="mf-note" key={t}>{t}</p>)}
-          </section>
+          {(result.own_lives || []).some((r) => r.params) && <OwnParamsCard result={result} />}
+          <Panel mode="inline" compact className="mf-flex-none" title="How it was fitted">
+            {howNotes(result).map((t) => <p className="text-muted sm mf-pad" key={t}>{t}</p>)}
+          </Panel>
         </>
       )}
     />
@@ -756,6 +667,9 @@ export default function CompetingRisksResult({ result, name = null, datasetId = 
       break;
     case "effects":
       body = <EffectsTab result={result} name={name} />;
+      break;
+    case "lives":
+      body = <LivesTab result={result} name={name} />;
       break;
     case "calc":
       body = <CrCalculator result={result} name={name} state={calc} setState={setCalc} />;

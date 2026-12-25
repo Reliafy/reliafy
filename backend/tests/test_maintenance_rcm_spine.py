@@ -206,6 +206,11 @@ def test_an_interval_with_no_unit_is_checked_in_the_tasks_unit(m, db):
     assert got["decision"]["interval_unit"] == "days"
     # Days and the analysis's hours are both time: checked after conversion, not a mismatch.
     assert got["decision"]["status"] == "supported" and "converted at 1 day = 24 hours" in got["decision"]["summary"]
+    # The Excel file says it in the app's word, not the code.
+    from backend.maintenance import fmea_sheet
+
+    header, row = fmea_sheet.rows(graph)[:2]
+    assert row[header.index("Evidence check")] == "Supported"
     # In the analysis's unit the decision is supported.
     m.decide_failure_mode(mode["id"], decision={**decision, "interval_unit": "hours"})
     graph = rcm_graph.resolve(db, m.rcm_worksheet(pid, "this"), owners)

@@ -27,7 +27,10 @@
 //
 // Pure data and functions (no React): the Sidebar draws it, section headers
 // take their breadcrumbs from it, Home reads the roles, and the tests check it.
-import { ORDERS_PATH, PACKAGES_PATH } from "./maintenanceOrders.js";
+import { APPROVALS_PATH } from "./approvals.js";
+import { CALENDAR_PATH, ORDERS_PATH, PACKAGES_PATH, PERFORMANCE_PATH, PLANS_PATH, STORES_PATH } from "./maintenanceOrders.js";
+import { MY_WORK_PATH } from "./maintenancePeople.js";
+import { REQUESTS_PATH } from "./maintenanceRequests.js";
 
 // System models' block diagrams: the menu's word, the list page's title
 // (so the two agree) and its address. Change them here, in this one place.
@@ -42,7 +45,16 @@ export const FAULT_TREES_PATH = "/systems/fault-trees";
 export const MODELS_LABEL = "Models";
 // Maintenance's sub-pages: the menu's words (each page's title) and addresses.
 export const ORDERS_LABEL = "Orders";
+export const MY_WORK_LABEL = "My work";
 export const PACKAGES_LABEL = "Packages";
+export const APPROVALS_LABEL = "Approvals";
+export const PLANS_LABEL = "Plans";
+// The jobs and visits by day, and the hours each week needs.
+export const CALENDAR_LABEL = "Calendar";
+export const STORES_LABEL = "Stores";
+export const PERFORMANCE_LABEL = "Performance";
+// The problems people report, for somebody to take up.
+export const REQUESTS_LABEL = "Requests";
 export { ORDERS_PATH, PACKAGES_PATH };
 
 // The Explorer, Assets' tree pane over the register: its name on the page and
@@ -57,13 +69,21 @@ export const EXPLORER_PATH = "/asset-register/explorer";
 export const STRUCTURE_PATH = "/systems/structure";
 
 // `needs` names what an entry or child needs: "maintenance" (Reliafy
-// Maintenance is on and the user may use it), "agent" (the Reliability Agent
+// Maintenance is on and the user may use it), "tree" (Maintenance is on: the
+// asset tree and its failure reports, open to every signed-in account since
+// 12 Dec 2026), "agent" (the Reliability Agent
 // is on), "risk" (the workspace uses it: it tracks items or has a degradation
 // or condition-and-life model; or the menu preview is on), "preview" (the
 // deployment shows the menu's not-yet-built entries as blank pages,
 // plannedPages.js; nothing else has them, so they stay hidden), "work_orders"
 // (Reliafy Maintenance with work management on: off, WORK_MANAGEMENT,
-// Maintenance opens on Packages and there's no Orders, workManagement.js).
+// Maintenance opens on Packages and there's no Orders, workManagement.js),
+// "my_work" (work orders, in a team's workspace),
+// "approvals" (a team's workspace with an approval rule, or a request ever sent).
+//
+// `count`: the number shown beside it (RolesProvider), nothing at 0: "waiting" (the
+// requests waiting for this person's approval) or "new_requests" (the problems
+// reported that nobody has answered, for whoever can).
 //
 // `landingNeeds`: the entry's own landing page needs that; without it the
 // entry opens on its first live child instead, and that child isn't repeated
@@ -80,7 +100,6 @@ export const STRUCTURE_PATH = "/systems/structure";
 // place rather than navigating (sidebarMenu.js), so its own landing page,
 // when that isn't one of its children (/models, /strategy), isn't in the
 // menu: it's reached from breadcrumbs, links and the collapsed rail.
-const ASSETS_PATH = "/asset-register";
 
 export const ENTRIES = [
   { id: "home", label: "Home", to: "/home" },
@@ -94,23 +113,32 @@ export const ENTRIES = [
   // tabs), and every position's, location's, item's and part's own page. One
   // entry, no children.
   {
-    id: "assets", label: "Assets", to: "/asset-register", needs: "maintenance",
+    id: "assets", label: "Assets", to: "/asset-register", needs: "tree",
     match: ["/asset-register", STRUCTURE_PATH],
   },
 
   {
     // Maintenance opens on Orders (/maintenance itself redirects there,
-    // redirects.js): the work orders, by tab (Open, Due soon, Closed), then
-    // the work packages. Both are Reliafy Maintenance's.
+    // redirects.js): the work orders, by tab (Open, Due soon, Closed), then,
+    // in a team, the ones assigned to whoever is looking (My work), then the
+    // work packages. All are Reliafy Maintenance's.
     id: "maintenance", label: "Maintenance", to: ORDERS_PATH, match: ["/maintenance"], landingNeeds: "work_orders",
     opensOnFirstChild: true,
     children: [
       { to: ORDERS_PATH, label: ORDERS_LABEL, needs: "work_orders" },
+      { to: MY_WORK_PATH, label: MY_WORK_LABEL, needs: "my_work" },
+      { to: CALENDAR_PATH, label: CALENDAR_LABEL, needs: "work_orders" },
       { to: PACKAGES_PATH, label: PACKAGES_LABEL, needs: "maintenance" },
+      // After Packages: with work orders off Maintenance opens on its first entry, the plan.
+      { to: REQUESTS_PATH, label: REQUESTS_LABEL, needs: "maintenance", count: "new_requests" },
+      { to: PLANS_PATH, label: PLANS_LABEL, needs: "maintenance" },
+      { to: STORES_PATH, label: STORES_LABEL, needs: "maintenance" },
+      // How it went over a period. Not "Reports": that's saved analyses, field reports and failure reports.
+      { to: PERFORMANCE_PATH, label: PERFORMANCE_LABEL, needs: "work_orders" },
+      { to: APPROVALS_PATH, label: APPROVALS_LABEL, needs: "approvals", count: "waiting" },
       // Standalone RCM worksheets, for every account: without Reliafy
       // Maintenance, "Maintenance" opens on them.
       { to: "/maintenance/rcm", label: "RCM studies" },
-      { to: "/maintenance/inbox", label: "Requests", needs: "preview" },
     ],
   },
 
@@ -232,14 +260,15 @@ export const ROLES = [
   },
   {
     // Looks after many items in service (trucks, pumps, aircraft): their
-    // forecasts, the items' condition, and what's due on them.
+    // forecasts, the items' condition, what's due on them, and the products
+    // they're built from (each one's Built items and their missions).
     id: "fleet", label: "Fleet manager",
-    entries: ["decisions", "assets", "maintenance", "modelling", "libraries", "reports"],
+    entries: ["decisions", "products", "assets", "maintenance", "modelling", "libraries", "reports"],
     home: ["fleets", "due"],
   },
   {
     id: "logistics", label: "Supportability / logistics",
-    entries: ["assets", "products", "decisions", "modelling", "libraries", "reports"],
+    entries: ["assets", "products", "maintenance", "decisions", "modelling", "libraries", "reports"],
     home: ["spares", "due"],
   },
   {
@@ -266,17 +295,22 @@ function liveEntry(e, has) {
   }
   let children = (e.children || []).filter((c) => available(c, has));
   let to = e.to;
+  let onChild = false;
   if (!available(e, has, "landingNeeds")) {
     if (!children.length) return null;
     to = children[0].to;
-    children = children.slice(1);
+    // With other children it stays a list (the full menu's entry only opens it), so the child it
+    // opens on stays listed first: else it could only be reached by its address (PLN-RET-01:
+    // Maintenance › Packages, with work management off). Alone, the entry is that page's link.
+    if (children.length > 1) onChild = true;
+    else children = [];
   }
   const out = { ...e, to, match: e.match || [e.to] };
-  // No landing page of its own for this user: nothing to list under `landingLabel`,
-  // and the child it opened on (the landing page) isn't there to open on.
+  // No landing page of its own for this user: nothing to list under `landingLabel`.
   if (to !== e.to) {
     delete out.landingLabel;
-    delete out.opensOnFirstChild;
+    if (onChild) out.opensOnFirstChild = true;
+    else delete out.opensOnFirstChild;
   }
   if (children.length) out.children = children;
   else delete out.children;

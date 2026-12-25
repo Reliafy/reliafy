@@ -10,6 +10,16 @@
 export const AUTH_DISABLED =
   String(import.meta.env.VITE_AUTH_DISABLED || "").toLowerCase() === "true";
 
+// Local accounts (VITE_AUTH_MODE=local, a self-hosted organisation): sign-in
+// with an email and password kept in the install's own database, through a
+// session cookie (AuthProvider.jsx). No Firebase is loaded.
+export const LOCAL_AUTH =
+  !AUTH_DISABLED && String(import.meta.env.VITE_AUTH_MODE || "").toLowerCase() === "local";
+
+// A self-hosted build (single-user or local accounts): no marketing pages,
+// links to them go to the public site, and nothing loads from third parties.
+export const SELF_HOSTED = AUTH_DISABLED || LOCAL_AUTH;
+
 // Auth-disabled builds (local dev, self-hosted instances) ship only the app,
 // the how-to guides and share pages: the marketing pages (blog, Learn,
 // Reference, What's new) aren't routed, so an in-app link to one would fall
@@ -29,7 +39,7 @@ export function isLocalPublicPath(path) {
 
 export function publicUrl(path = "/") {
   const p = path.startsWith("/") ? path : `/${path}`;
-  return AUTH_DISABLED && !isLocalPublicPath(p) ? `${PUBLIC_SITE}${p}` : p;
+  return SELF_HOSTED && !isLocalPublicPath(p) ? `${PUBLIC_SITE}${p}` : p;
 }
 
 let authModule = null;
@@ -37,7 +47,7 @@ let authModule = null;
 // The Firebase auth module ({ auth, googleProvider, signInWithPopup, … }),
 // loaded once. Resolves to null when auth is disabled.
 export function loadAuth() {
-  if (AUTH_DISABLED) return Promise.resolve(null);
+  if (SELF_HOSTED) return Promise.resolve(null);
   if (!authModule) {
     authModule = import("./firebaseAuth.js").catch((err) => {
       authModule = null; // let the next call retry (e.g. after a network blip)

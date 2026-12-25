@@ -68,6 +68,23 @@ def test_a_duty_at_the_site_is_inherited_below_and_overridable(m):
     assert m.duty_of(pump)["inherited_from"]["id"] == site
 
 
+def test_with_no_duty_the_row_says_the_hour_meters_rate_its_dates_run_at(m):
+    site, line, pump = _site(m)
+    assert _rows(m, root=site)["Pump 1"]["duty"]["meter"] is None  # nothing read: taken to run all the time
+    meter = m.add_point(line, "Hour meter", kind="counter", unit="hours")["id"]
+    m.record_reading(meter, 0, on="2026-11-03")
+    m.record_reading(meter, 190, on="2026-11-23")
+    rows = _rows(m, root=site)
+    # Kept on the line, it counts for the pump inside it, not for the site above.
+    assert rows["Line 1"]["duty"]["meter"] == {"id": meter, "name": "Hour meter", "rate_per_day": 9.5}
+    assert rows["Pump 1"]["duty"]["meter"] == rows["Line 1"]["duty"]["meter"]
+    assert rows["Site A"]["duty"]["meter"] is None
+    assert m.operating_plan(pump)["meter"]["rate_per_day"] == 9.5  # what the Summary says
+    # A duty set: it runs to that, and the meter isn't said.
+    m.set_operating_plan(site, {"background": {"kind": "continuous"}})
+    assert "meter" not in _rows(m, root=site)["Pump 1"]["duty"]
+
+
 def test_the_asset_opened_bounds_inheritance(m):
     site, line, pump = _site(m)
     m.set_operating_plan(site, {"background": {"kind": "rate", "amount": 8, "per": "day"}})

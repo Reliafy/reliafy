@@ -1,0 +1,95 @@
+/* ---- Landing: quiet nav links ------------------------------------------- */
+.landing-nav-link {
+  text-decoration: none;
+  color: var(--text-secondary);
+  font-size: var(--fs-14); line-height: var(--lh-14);
+  font-weight: 500;
+  padding: var(--space-1-5) var(--space-3);
+  border-radius: var(--radius-md);
+  transition: color var(--duration-base), background var(--duration-base);
+}
+.landing-nav-link:hover { color: var(--accent-text); background: var(--accent-subtle); }
+@media (max-width: 720px) {
+  .landing-nav-link { padding: var(--space-1-5) var(--space-2); }
+}
+/* Lower-priority nav links: above the phone breakpoint the nav doesn't wrap,
+   so drop them until there's room (they stay in the footer). */
+@media (min-width: 721px) and (max-width: 1100px) {
+  .landing-nav-link.nav-extra { display: none; }
+}
+
+/* ---- Landing: product spotlights ----------------------------------------- */
+.landing-spotlight {
+  max-width: 1120px;
+  margin: 0 auto;
+  padding: 72px var(--space-6) var(--space-6);
+  display: grid;
+  grid-template-columns: 5fr 7fr;
+  gap: var(--space-12);
+  align-items: center;
+}
+.landing-spotlight.reverse .spotlight-text { order: 2; }
+.landing-spotlight.reverse .spotlight-shot { order: 1; }
+.spotlight-text h2 {
+  font-size: var(--fs-32);
+  line-height: var(--lh-32);
+  letter-spacing: -0.02em;
+  margin: var(--space-2) 0 var(--space-3);
+}
+.spotlight-text p {
+  margin: 0 0 var(--space-3);
+}
+.spotlight-shot img {
+  width: 100%;
+  height: auto;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-lg);
+}
+@media (max-width: 900px) {
+  .landing-spotlight { grid-template-columns: 1fr; gap: var(--space-6); padding-top: var(--space-12); }
+  .landing-spotlight.reverse .spotlight-text { order: 1; }
+  .landing-spotlight.reverse .spotlight-shot { order: 2; }
+}
+
+/* ---- Landing: teams / assistant / open-source trio ------------------------ */
+.landing-trio {
+  max-width: 1120px;
+  margin: 0 auto;
+  padding: 56px var(--space-6) var(--space-2);
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: var(--space-5);
+}
+.trio-card {
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  background: var(--bg-surface);
+  padding: var(--space-6) var(--space-6);
+}
+.trio-card h3 { margin: 0 0 var(--space-2); font-size: var(--fs-16); line-height: var(--lh-16); }
+.trio-card p { margin: 0; }
+@media (max-width: 900px) {
+  .landing-trio { grid-template-columns: 1fr; }
+}
+
+/* Feature-grid additions for the RCM mini-viz */
+.viz-row-box { fill: var(--bg-canvas); stroke: var(--border); }
+.viz-ok { fill: var(--success-bg); stroke: var(--success-border); }
+.viz-bad { fill: var(--danger-bg); stroke: var(--danger-border); }
+
+/* Assistant panel resize handle (left edge) */
+.chat-resize {
+  position: absolute;
+  left: -3px;
+  top: 0;
+  bottom: 0;
+  width: 7px;
+  cursor: col-resize;
+  z-index: calc(var(--z-sticky) + 3);
+}
+.chat-resize:hover,
+.chat-resize:active {
+  background: linear-gradient(to right, transparent 2px, var(--accent-subtle) 2px, var(--accent-subtle) 5px, transparent 5px);
+}
+

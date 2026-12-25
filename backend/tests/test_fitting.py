@@ -80,9 +80,26 @@ def test_fit_surfaces_negative_value_error():
         fit("weibull", df, {"x": "x"})
 
 
+def test_failures_at_zero_point_to_zero_inflated_and_a_range():
+    """EDU-J07: lives of 0 on a lognormal were refused, naming the rows, but pointed nowhere; units dead on
+    arrival have two ways in (Zero-inflated, or a range from 0 to the first check), so the refusal names them,
+    and the zero-inflated fit then takes the same rows."""
+    df = _df("x\n0\n0\n500\n900\n1200\n1500\n2000\n")
+    with pytest.raises(FitError) as err:
+        fit("lognormal", df, {"x": "x"})
+    text = str(err.value)
+    assert "rows 1 and 2" in text.lower() and "Zero-inflated under Advanced fit options" in text
+    assert "xl to xr" in text
+    assert fit("lognormal", df, {"x": "x"}, options={"zi": True})["extra_params"]
+    # A time below 0 isn't a unit dead on arrival: no pointer.
+    with pytest.raises(FitError) as err:
+        fit("weibull", _df("x\n-1\n2\n3\n4\n"), {"x": "x"})
+    assert "Zero-inflated" not in str(err.value)
+
+
 def test_fit_surfaces_non_numeric_error():
     df = _df("x\n10\nabc\n30\n40\n")
-    with pytest.raises(FitError, match="NaN"):
+    with pytest.raises(FitError, match="no number in “x”: row 2"):
         fit("weibull", df, {"x": "x"})
 
 
@@ -523,3 +540,42 @@ def test_expo_weibull_paper_transform_is_stable_and_matches_surpyval():
         assert np.allclose(_expo_weibull_paper_y(p, mu), ref, rtol=1e-12, atol=1e-12)
     tiny = _expo_weibull_paper_y(p, 5e-4)
     assert np.isfinite(tiny).all() and np.all(np.diff(tiny) > 0)  # still monotone
+
+
+def test_a_plot_of_failures_all_at_one_time_has_an_axis_to_draw_on():
+    """Four failures found at the same yearly proof test: the axis ran from 365 to 365, so the
+    fitted line and its band were a dot. It runs from 0 to twice that time instead."""
+    import surpyval
+
+    from backend.fitting import _shape_plot
+
+    model = surpyval.Exponential.fit([365.0] * 120, [0] * 4 + [1] * 116)
+    plot = _shape_plot(model, surpyval.Exponential)
+    assert plot["x_range"] == [0.0, 730.0]
+    assert plot["scatter"]["x"] == [365.0]
+    # On exponential paper y is the cumulative hazard: λt, a straight line through the point's height.
+    at = dict(zip(plot["line"]["x"], plot["line"]["y"]))
+    assert at[730.0] == pytest.approx(730 * model.params[0])
+    assert plot["y_range"][1] > plot["bounds"]["upper"][-1] > at[730.0] > plot["bounds"]["lower"][-1]
+    assert plot["y_ticks"]["labels"] == ["1%", "2%", "5%", "10%"]
+
+
+def test_a_plot_of_one_failure_among_units_run_hardly_further_keeps_its_axis():
+    """One found leaking at 500 hours, one unit run to 501: the axis ran from 500 to 501. It runs from a quarter
+    of the failure's time to twice it on a log axis, and from nought on a plain one."""
+    import surpyval
+
+    from backend.fitting import _shape_plot
+
+    x, c = [500.0] * 30 + [501.0], [-1] + [1] * 30
+    plot = _shape_plot(surpyval.Weibull.fit(x, c), surpyval.Weibull, "Turnbull")
+    assert np.exp(plot["x_range"]) == pytest.approx([125, 1000])
+    assert plot["x_ticks"]["labels"] == ["125", "250", "500", "1000"]
+    assert plot["y_range"][0] < plot["line"]["y"][0] < plot["line"]["y"][-1] < plot["y_range"][1]
+    plain = _shape_plot(surpyval.Exponential.fit(x, c), surpyval.Exponential, "Turnbull")
+    assert plain["x_range"] == [0.0, 1000.0]
+    # Failures at two times, or units run well past the one: the data's own range.
+    for more in ([500.0] * 30 + [900.0], [500.0] * 29 + [502.0, 501.0]):
+        flags = c if more[-1] == 900 else [0] + [1] * 28 + [0, 1]
+        got = _shape_plot(surpyval.Weibull.fit(more, flags), surpyval.Weibull, "Turnbull")
+        assert np.exp(got["x_range"][0]) > 450

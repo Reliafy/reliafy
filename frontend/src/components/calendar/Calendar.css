@@ -1,0 +1,112 @@
+/* Maintenance › Calendar: the grid of days, the entries on them, and the weeks ahead (components/calendar/). */
+
+.cal .psec-head { flex-wrap: wrap; }
+.cal-steps { margin-left: auto; }
+.cal-strip { margin-bottom: var(--space-4); }
+
+.cal-grid {
+  background: var(--bg-surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  overflow: hidden;
+}
+.cal-grid table { width: 100%; table-layout: fixed; border-collapse: separate; border-spacing: 0; }
+.cal-grid th { padding: var(--space-2); background: var(--bg-subtle); text-align: left; }
+.cal-day {
+  height: 7rem;
+  padding: var(--space-1);
+  border-top: 1px solid var(--border-subtle);
+  vertical-align: top;
+}
+.cal-day + .cal-day { border-left: 1px solid var(--border-subtle); }
+.cal-week .cal-day { height: 24rem; }
+.cal-day.is-off { background: var(--bg-subtle); }
+.cal-day.is-shut { opacity: 0.5; }
+.cal-day.is-target { background: var(--accent-subtle); box-shadow: inset 0 0 0 2px var(--accent); }
+.cal-day.is-refused { box-shadow: inset 0 0 0 2px var(--danger-border); }
+
+.cal-day-head {
+  display: flex;
+  align-items: baseline;
+  gap: var(--space-1);
+  min-height: var(--space-5);
+  padding: 0 var(--space-1);
+  font-size: var(--fs-12);
+  line-height: var(--lh-12);
+}
+.cal-day-number { flex: none; font-weight: 600; font-variant-numeric: tabular-nums; }
+.cal-day.is-today .cal-day-number { color: var(--accent-text); }
+.cal-day-note {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.cal-shutdown { align-self: flex-start; height: auto; max-width: 100%; margin-bottom: var(--space-1); white-space: normal; overflow-wrap: anywhere; }
+
+.cal-entries {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.cal-row { display: grid; grid-template-columns: repeat(auto-fill, minmax(15rem, 1fr)); gap: var(--space-2); }
+
+/* A job is solid, with its number; a visit nobody has raised a job for is dashed. */
+.cal-entry {
+  position: relative;
+  min-width: 0;
+  padding: var(--space-1) var(--space-1-5);
+  background: var(--bg-surface);
+  border: 1px solid var(--border-control);
+  border-radius: var(--radius-md);
+  font-size: var(--fs-12);
+  line-height: var(--lh-12);
+}
+.cal-entry.cal-visit { border-style: dashed; }
+.cal-entry[draggable="true"] { cursor: grab; }
+.cal-entry:hover { background: var(--accent-wash); }
+.cal-entry.is-dragged { opacity: 0.5; }
+.cal-entry.is-carried { border-color: var(--accent); box-shadow: var(--shadow-md); }
+.cal-entry-text { display: flex; flex-direction: column; min-width: 0; }
+.cal-entry .cal-entry-name { min-height: 0; } /* the whole entry is the link, not only its name */
+.cal-entry-name::after { content: ""; position: absolute; inset: 0; }
+.cal-entry .cal-entry-name { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cal-entry-name:focus-visible { outline-offset: -1px; }
+.cal-entry-meta, .cal-entry-when {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.cal-entry-chips { display: flex; flex-wrap: wrap; gap: var(--space-1); margin-top: var(--space-1); }
+.cal-entry-when.is-late { color: var(--danger-text); font-weight: 500; white-space: normal; } /* its date is never cut */
+.cal-week .cal-entry-name, .cal-week .cal-entry-meta { white-space: normal; overflow-wrap: anywhere; }
+
+/* On the grid the ⋯ shows over the end of the entry when it's pointed at or reached with Tab. */
+.cal-entry > .row-more { position: absolute; inset: 0 0 0 auto; height: auto; background: inherit; border-radius: var(--radius-md); }
+@media (hover: hover) {
+  .cal-entry:not(.cal-line, :hover, :focus-within) > .row-more { opacity: 0; }
+}
+
+/* A list: a phone, a narrow page, or the whole of one day. */
+.cal-list { display: flex; flex-direction: column; gap: var(--space-4); margin: 0; padding: 0; list-style: none; }
+.cal-line {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-2) var(--space-3);
+  font-size: var(--fs-13);
+  line-height: var(--lh-13);
+}
+.cal-line .cal-entry-text { flex: 1 1 auto; }
+.cal-line .cal-entry-name, .cal-line .cal-entry-meta, .cal-line .cal-entry-when { white-space: normal; overflow-wrap: anywhere; }
+.cal-line > .row-more { position: relative; inset: auto; flex: none; }
+.cal-whole { max-height: 60vh; overflow-y: auto; }
+
+/* What the two kinds of entry are, under the days. */
+.cal-key { display: flex; flex-wrap: wrap; gap: var(--space-2); margin: var(--space-3) 0 0; }
+.cal-key > span { padding: 0 var(--space-2); border: 1px solid var(--border-control); border-radius: var(--radius-md); background: var(--bg-surface); }
+.cal-key > .cal-visit { border-style: dashed; }
+
+.cal-week-card { padding: var(--space-3) 0; }

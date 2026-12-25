@@ -5,14 +5,19 @@
 // zone. One server read gives every position (GET /api/maintenance/operations, inheritance worked
 // out there, the same rule every calculation uses). An item runs as the position it's fitted to.
 
-import { formatDate } from "./dates.js";
-import { hoursWords, planWords } from "./operatingPlan.js";
+import { formatDate, formatDay } from "./dates.js";
+import { bookedWords, dutyWords, hoursWords, onlyByUse } from "./operatingPlan.js";
 import { EXPLORER_PATH } from "./navigation.js";
+import { formatDecimals, formatNumber } from "./format.js";
 
 export const OPS_TREE_HEAD = "Position";
 
 export const OPS_COLUMNS = [
   { id: "duty", label: "Duty", width: 300 },
+  // The set runs booked on top of the duty (a campaign, a night's pumping): their own column, so
+  // the duty never truncates into "1 set run fir…" and the runs say when they are.
+  { id: "booked", label: "Booked runs", width: 220,
+    title: "Set times booked on top of the duty: on those days only these times run; the duty applies again after them" },
   { id: "source", label: "From", width: 160 },
   { id: "use", label: "Other use", width: 120 },
   { id: "windows", label: "Shutdowns and outages", width: 230 },
@@ -24,12 +29,18 @@ export function opsById(read) {
   return new Map((read?.positions || []).map((p) => [p.id, p]));
 }
 
-// The duty in words: "Monday to Friday, 06:00 to 22:00 · about 80 hours a week"; none: all the time.
+// No duty set, but an hour meter with a rate: dates by use and forecasts run at that rate, so it's said
+// in the same words wherever the duty is ("" with no rate).
+export const meterDutyText = (rate) => (rate ? `About ${formatNumber(rate)} h a day by its hour meter (no duty set)` : "");
+
+// The duty in words: "Monday to Friday, 06:00 to 22:00 · about 80 hours a week"; none: its hour
+// meter's rate, else all the time.
 export function dutyText(op) {
   const plan = op?.duty?.plan;
-  if (!plan) return "All the time (no duty set)";
-  const words = plan.plan ? planWords(plan.plan) : plan.text;
-  return plan.hours_per_week != null ? `${words} · ${hoursWords(plan.hours_per_week)}` : words;
+  if (!plan) return meterDutyText(op?.duty?.meter?.rate_per_day) || "All the time (no duty set)";
+  // The booked runs have their own column (bookedText), so they're left out here.
+  const words = plan.plan ? dutyWords(plan.plan, { runs: false }) : plan.text;
+  return plan.hours_per_week != null && !onlyByUse(plan.plan) ? `${words} · ${hoursWords(plan.hours_per_week)}` : words;
 }
 
 // Where it comes from: "Own", "From Site A", "None here or above".
@@ -40,6 +51,9 @@ export function sourceText(op) {
   return `From ${d.from?.name || "the position above"}`;
 }
 
+// Both in one line: "Own · Monday to Friday, 06:00 to 22:00 · about 80 hours a week"; with none, just that.
+export const dutyHeadline = (op) => (!op?.duty || op.duty.source === "none" ? dutyText(op) : `${sourceText(op)} · ${dutyText(op)}`);
+
 // What Clear leaves it on: "Clear (use Site A's)"; "Clear (run all the time)" with nothing above.
 export function clearLabel(op) {
   const up = op?.parent_duty;
@@ -47,15 +61,21 @@ export function clearLabel(op) {
   return `Clear (use ${up.from.name}'s)`;
 }
 
-export function useText(op) {
+// The booked runs: "14 runs, 4 Jan to 17 Jan 2027 · 224 h"; "" with none.
+export function bookedText(op) {
+  const plan = op?.duty?.plan?.plan;
+  return plan ? bookedWords(plan, (d) => formatDate(d)) : "";
+}
+
+export function opUseText(op) {
   const use = op?.other_use || [];
   return use.length ? use.map((u) => u.text).join(" · ") : "";
 }
 
 function windowWhen(w) {
-  const start = formatDate(String(w.start).slice(0, 10));
-  if (w.kind === "shutdown") return `${start}${w.hours != null ? `, ${Number(w.hours).toLocaleString("en-AU")} h` : ""}`;
-  return w.end ? `${start} to ${formatDate(String(w.end).slice(0, 10))}` : `from ${start}, no return date`;
+  const start = formatDay(w.start);
+  if (w.kind === "shutdown") return `${start}${w.hours != null ? `, ${formatDecimals(w.hours)} h` : ""}`;
+  return w.end ? `${start} to ${formatDay(w.end)}` : `from ${start}, no return date`;
 }
 
 // One window in words: "Annual shut · 1 Mar 2027, 72 h · from Line 1".
@@ -83,8 +103,9 @@ export function zoneText(op, workspaceZone = null) {
 export function opsCellText(op, col, workspaceZone = null) {
   switch (col) {
     case "duty": return dutyText(op);
+    case "booked": return bookedText(op);
     case "source": return sourceText(op);
-    case "use": return useText(op);
+    case "use": return opUseText(op);
     case "windows": return windowsCell(op);
     case "zone": return zoneText(op, workspaceZone);
     default: return "";
@@ -94,7 +115,9 @@ export function opsCellText(op, col, workspaceZone = null) {
 // A row's second line on a phone: "Own · Monday to Friday …" or "From Site A · …".
 export function opsPhoneLine(op) {
   if (!op) return "";
-  const parts = [sourceText(op), dutyText(op)];
+  const parts = [dutyHeadline(op)];
+  const booked = bookedText(op);
+  if (booked) parts.push(`booked ${booked}`);
   const ws = windowsCell(op);
   if (ws) parts.push(ws);
   return parts.join(" · ");

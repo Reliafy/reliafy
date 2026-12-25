@@ -9,6 +9,7 @@ value (and a covariate), so the fit should recover the parameters.
 """
 
 import json
+import time
 
 import matplotlib
 
@@ -102,6 +103,24 @@ def test_the_results_say_the_hazard_ratios_plainly_and_list_the_running_units(fi
     json.dumps(fitted["out"], allow_nan=False)  # strict JSON: it crosses the wire and into Mongo
 
 
+def test_a_new_units_survival_band_is_90_percent_two_sided_and_says_so(fitted):
+    """The Calculator's "A new unit's survival" band: 90% two-sided (the rule for bounds that aren't a
+    life), carried as alpha_ci so the chart names its level rather than assuming 95%."""
+    r = fitted["out"]["results"]
+    curve = r["survival_new"]
+    assert curve["alpha_ci"] == pytest.approx(0.10) and r["confidence"] == pytest.approx(0.90)
+    new = joint.predict(fitted["model"], r["typical_covariates"], None, None)
+    x = np.asarray(curve["x"], dtype=float)
+    with np.errstate(all="ignore"):
+        at90 = new.to_dict(x=x, alpha_ci=0.10)
+        at95 = new.to_dict(x=x, alpha_ci=0.05)
+    assert np.allclose(curve["sf_lower"], at90["sf_lower"], rtol=1e-6, atol=1e-9, equal_nan=True)
+    assert np.allclose(curve["sf_upper"], at90["sf_upper"], rtol=1e-6, atol=1e-9, equal_nan=True)
+    # Narrower than a 95% band wherever the curve is uncertain.
+    mid = len(x) // 2
+    assert at95["sf_lower"][mid] < curve["sf_lower"][mid] <= curve["sf"][mid] <= curve["sf_upper"][mid] < at95["sf_upper"][mid]
+
+
 def test_each_running_units_chance_carries_its_90_percent_upper_bound(fitted):
     """The pull list says how sure: each chance of failing with its one-sided
     90% upper bound (one less the lower bound on survival), and each median
@@ -121,12 +140,22 @@ def test_each_running_units_chance_carries_its_90_percent_upper_bound(fitted):
             assert u["median_lower"] <= u["median_remaining"] + 1e-9
 
 
-def test_risk_bounds_stop_at_their_time_budget(fitted):
+def test_risk_bounds_stop_at_their_time_budget(fitted, monkeypatch):
     model, units = fitted["model"], fitted["out"]["units"]
     h = fitted["out"]["results"]["horizons"]["values"]
     rows, notes = joint.risk_table(model, units, h, bounds_seconds=-1.0)
     assert rows and not any(u.get("risk_upper") for u in rows)
     assert any("90% bounds" in n for n in notes)
+    # What time there is goes to the units most likely to fail: the bounds run from the top down.
+    monkeypatch.setattr(joint, "risk_upper", lambda pred, h: time.sleep(0.05) or [1.0] * len(h))
+    monkeypatch.setattr(joint, "median_left_lower", lambda pred: None)
+    rows, notes = joint.risk_table(model, units, h, bounds_seconds=0.12)
+    has = [bool(u.get("risk_upper")) for u in rows]
+    assert has[0] and not has[-1] and has == sorted(has, reverse=True)
+    assert any("most likely to fail" in n for n in notes)
+    own = joint.risk_over(model, units, rows[::-1], [90.0], bounds_seconds=0.12)
+    has = [bool(u["risk_upper"]) for u in own]
+    assert has[0] and not has[-1] and has == sorted(has, reverse=True)
     # The whole table has a budget too: past it, the rest are left to the unit view.
     rows, notes = joint.risk_table(model, units, h, risk_seconds=-1.0)
     assert rows == [] and any("would take too long" in n for n in notes)
@@ -138,6 +167,11 @@ def test_the_data_checks_say_what_to_fix():
     bad.loc[0, "age"] = 999.0
     with pytest.raises(joint.FitError, match="reading after their age"):
         joint.build_items(L, bad, LIFE_MAP, READ_MAP)
+    # Asked to, it goes on without that reading: as though the row weren't there, and the notes name it.
+    items, summary = joint.build_items(L, bad, LIFE_MAP, READ_MAP, leave_out_late=True)
+    same, plain = joint.build_items(L, R.drop(index=0), LIFE_MAP, READ_MAP)
+    assert items == same and summary["n_late_left_out"] == 1 and "n_late_left_out" not in plain
+    assert any("after their unit's age left out" in n and "999" in n for n in summary["notes"])
     twice = pd.concat([L, L.iloc[[0]]])
     with pytest.raises(joint.FitError, match="appears more than once"):
         joint.build_items(twice, R, LIFE_MAP, READ_MAP)
@@ -150,6 +184,12 @@ def test_the_data_checks_say_what_to_fix():
     flipped = L.assign(running=1 - L.running)
     items, _ = joint.build_items(flipped, R, LIFE_MAP, READ_MAP, c_invert=True)
     assert [it["c"] for it in items] == L.running.tolist()
+    # CMA-J05: a status in words, read as the dataset's reading reads it (c_map), not refused.
+    worded = L.assign(running=L.running.map({0: "failed", 1: "running"}))
+    items, _ = joint.build_items(worded, R, LIFE_MAP, READ_MAP, c_map={"failed": 0, "running": 1})
+    assert [it["c"] for it in items] == L.running.tolist()
+    with pytest.raises(joint.FitError):
+        joint.build_items(worded, R, LIFE_MAP, READ_MAP)
 
 
 def test_a_saved_fit_round_trips(fitted):
@@ -235,6 +275,29 @@ def test_repairable_diagrams_and_several_unit_blocks_refuse_joint_blocks(fitted)
     # As of now: the block is already as of now; another age is refused.
     with pytest.raises(rbd_analysis.AnalysisError, match="already as of now"):
         rbd_analysis.analyze(_graph(fitted), resolve_model=_resolver(fitted), current_state={"a": {"age": 10}})
+
+
+def test_age_now_runs_a_joint_block_from_its_readings_and_ages_the_rest(fitted):
+    """#998 (planning): the whole system's "Age now" with a condition-based block was a 500. The
+    block is already as of now from its unit's readings, so it is taken as working now and runs on
+    from them; the motor beside it is aged by the system's 40 days: R = pred.sf(age + t) / sf(age)
+    x e^(-t / 2,000), and the result says the block wasn't aged again."""
+    from backend.services import rbd_analysis
+
+    g = _graph(fitted)
+    g["nodes"][2]["data"]["model"] = {"distribution_id": "weibull", "unit": "Days",
+                                      "params": [{"name": "alpha", "value": 400.0}, {"name": "beta", "value": 2.0}]}
+    g["nodes"][2]["data"]["label"] = "Motor"
+    t = np.array([5.0, 15.0, 40.0])
+    for s in (1.0, 5.0, 10.0, 40.0):
+        out = rbd_analysis.analyze(g, resolve_model=_resolver(fitted), at_times=t.tolist(), conditional_age=s)
+        inp = fitted["out"]["units"][list(fitted["out"]["units"])[0]]
+        pa = joint.predict(fitted["model"], inp["covariates"], inp["markers"], inp["age"])
+        motor = np.exp(-((s + t) / 400.0) ** 2) / np.exp(-(s / 400.0) ** 2)
+        assert out["at"]["sf"] == pytest.approx((pa.sf(pa.age + t) * motor).tolist(), rel=1e-9)
+        assert any("Pump A is already as of now (judged on its unit's readings)" in w for w in out["warnings"])
+        node_a = next(n for n in out["nodes"] if n["id"] == "a")
+        assert node_a["joint_age"] == inp["age"]
 
 
 def test_no_mean_life_for_a_unit_whose_reading_falls_away(fitted):
@@ -555,6 +618,14 @@ def test_fitting_is_pro_and_the_saved_model_reads_back(client):
     r = client.post("/api/joint/models", json=body)
     assert r.status_code == 402 and r.json()["code"] == "pro_required" and r.json()["upgrade"] is True
     assert client.post("/api/joint/check", json=body).json()["n_units"] == 60  # checking the data is free
+    # A reading after its unit's age: refused with a code, and left out if asked.
+    L, R = fleet(n=60)
+    late = pd.concat([R, pd.DataFrame([{"unit": L["unit"].iloc[0], "age": 9e4, "value": 3.0}])])
+    past = {**body, "dataset_id": paste_dataset(client, L, late)}
+    r = client.post("/api/joint/check", json=past)
+    assert r.status_code == 422 and r.json()["code"] == "late_readings" and "after their age" in r.json()["detail"]
+    r = client.post("/api/joint/check", json={**past, "leave_out_late": True}).json()
+    assert r["n_late_left_out"] == 1 and r["n_readings"] == len(R)
 
     client.act_as(PRO)
     body = _body(client)
@@ -572,6 +643,11 @@ def test_fitting_is_pro_and_the_saved_model_reads_back(client):
     entered = client.post(f"/api/joint/models/{mid}/predict",
                           json={"age": 50, "markers": [[0, 2.0], [40, 3.1]], "covariates": {"load": 1}})
     assert entered.status_code == 200 and entered.json()["age"] == 50
+    # With the last age in the data it was fitted to, worked out for a model saved before it was kept.
+    results = detail["results"]
+    assert entered.json()["fitted_to"] == results["last_age"] == joint.last_age(results) > 50
+    older = {k: v for k, v in results.items() if k != "last_age"}
+    assert joint.last_age(older) == pytest.approx(results["last_age"], rel=1e-5)
     bad = client.post(f"/api/joint/models/{mid}/predict", json={"age": 50, "markers": [[0, 2.0]]})
     assert bad.status_code == 422 and "load" in bad.json()["detail"]
     py = client.get(f"/api/joint/models/{mid}/export.py")
@@ -735,3 +811,84 @@ def test_a_joint_model_saved_before_the_unit_loads_with_its_saved_unit(fitted):
                 serialized={"format": "surpyval_joint", "model": old})
     assert joint_service.live(doc).unit == "Days"
     assert "unit" not in doc.serialized["model"]  # nothing rewritten
+
+
+def test_the_fit_request_keeps_a_status_read_by_words():
+    from backend.services import joint as joint_service
+
+    spec = joint_service.spec_from({"dataset_id": "d1", "mapping": LIFE_MAP, "readings_mapping": READ_MAP,
+                                    "c_map": {"failed": 0, "running": "1"}})
+    assert spec["c_map"] == {"failed": 0, "running": 1}
+    assert "c_map" not in joint_service.spec_from({"dataset_id": "d1", "mapping": LIFE_MAP,
+                                                   "readings_mapping": READ_MAP})
+    with pytest.raises(joint.FitError, match="failed \\(0\\) or still running \\(1\\)"):
+        joint_service.spec_from({"dataset_id": "d1", "mapping": LIFE_MAP, "readings_mapping": READ_MAP,
+                                 "c_map": {"lost": 2}})
+
+
+def test_an_hours_model_says_its_horizons_in_hours():
+    """CMA-J05: "30 days" on a model whose ages are hours read as unclear; the hours come first."""
+    h = joint.horizons("Hours")
+    assert h["values"] == [720.0, 2160.0, 8760.0]
+    assert h["labels"] == ["720 hours (30 days)", "2,160 hours (90 days)", "8,760 hours (365 days)"]
+    assert joint.horizons("Days")["labels"] == ["30 days", "90 days", "365 days"]
+
+
+def test_every_unit_with_a_reading_out_of_place_is_named():
+    L, R = fleet(n=12)
+    last = R.groupby("unit")["age"].max()
+    a, b = [u for u in last.index if last[u] > 0][:2]
+    late = pd.concat([R, pd.DataFrame({"unit": [a, b], "age": [9e4, 9e4], "value": [3.0, 3.0]})])
+    first = R[R["unit"] == b].iloc[0]
+    late = pd.concat([late, pd.DataFrame([first])])
+    with pytest.raises(joint.FitError) as e:
+        joint.build_items(L, late, LIFE_MAP, READ_MAP, ["load"])
+    text = str(e.value)
+    assert f"{a} (a reading at 90000" in text and f"{b} (a reading at 90000" in text
+    assert f"several readings at one age: {b} (2 at {first['age']:g})." in text
+    # On its own a repeated age is averaged, and the note names the unit.
+    _, summary = joint.build_items(L, pd.concat([R, pd.DataFrame([first])]), LIFE_MAP, READ_MAP, ["load"])
+    assert any(n.endswith(f"averaged with it: {b} (2 at {first['age']:g}).") for n in summary["notes"])
+
+
+def test_reading_ages_rounded_for_some_units_only_are_pointed_out():
+    life = pd.DataFrame({"unit": ["A", "B", "C"], "age": [4000, 3811, 4000], "status": [0, 1, 1]})
+    every = [(u, a) for u in "AB" for a in range(500, 4000, 500)]
+    rows = every + [("C", round(a / 1000) * 1000) for a in range(500, 4001, 500)]
+    readings = pd.DataFrame([{"unit": u, "age": a, "value": 1 + a / 1000} for u, a in rows])
+    maps = ({"id": "unit", "x": "age", "c": "status"}, {"id": "unit", "age": "age", "value": "value"})
+    said = "Every reading age of C is a multiple of 1,000; the other units' aren't all."
+    _, summary = joint.build_items(life, readings, *maps)
+    assert said in summary["notes"] and any("averaged" in n for n in summary["notes"])
+    # Said with the refusal too, where a rounded age puts a reading after its unit's own.
+    readings.loc[readings["unit"] == "B", "age"] = [1000, 1000, 2000, 2000, 3000, 3000, 4000]
+    with pytest.raises(joint.LateReadings, match="Every reading age of B; C is a multiple of 1,000"):
+        joint.build_items(life, readings, *maps)
+    # Every unit read on round ages: nothing to say.
+    even = readings.assign(age=(readings["age"] / 1000).round() * 1000).query("age <= 3000")
+    assert not any("multiple of" in n for n in joint.build_items(life, even, *maps)[1]["notes"])
+
+
+def test_the_risk_over_a_stretch_of_your_own(client):
+    client.act_as(PRO)
+    mid = client.post("/api/joint/models", json=_body(client)).json()["model_id"]
+    saved = client.get(f"/api/joint/models/{mid}").json()["results"]
+    out = client.get(f"/api/joint/models/{mid}/risk", params={"within": 45}).json()
+    assert out["horizons"]["values"] == [45.0] and out["horizons"]["labels"] == ["45 days"]
+    assert len(out["risk"]) == len(saved["risk"])
+    chances = [r["risk"][0] for r in out["risk"]]
+    assert chances == sorted(chances, reverse=True)
+    # Between the same unit's chances over 30 and 90 days, and the unit's own view leads with it.
+    top = out["risk"][0]
+    usual = next(r for r in saved["risk"] if r["id"] == top["id"])
+    assert usual["risk"][0] < top["risk"][0] < usual["risk"][1]
+    unit = client.get(f"/api/joint/models/{mid}/units/{top['id']}", params={"within": 45}).json()
+    assert unit["horizons"]["labels"][0] == "45 days" and len(unit["risk"]) == 4
+    assert unit["risk"][0] == pytest.approx(top["risk"][0])
+    body = {"age": 50, "markers": [[0, 2.0], [40, 3.1]], "covariates": {"load": 1}}
+    assert len(client.post(f"/api/joint/models/{mid}/predict", json=body).json()["risk"]) == 3
+    own = client.post(f"/api/joint/models/{mid}/predict", json={**body, "within": 45}).json()
+    assert own["horizons"]["labels"][0] == "45 days" and len(own["risk_upper"]) == 4
+    assert client.get(f"/api/joint/models/{mid}/risk", params={"within": 0}).status_code == 422
+    client.act_as(FREE)
+    assert client.get(f"/api/joint/models/{mid}/risk", params={"within": 45}).status_code == 404

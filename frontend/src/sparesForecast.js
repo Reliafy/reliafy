@@ -6,14 +6,19 @@
 // saved-fleet engine (POST /api/fleet/scratch-forecast) feeds all three; nothing is saved. A node
 // in the Explorer can fill it in (Open in ›, ?from=<kind>:<id>&root=<asset>). These are the page's
 // pure parts. Tested in sparesForecast.test.js; drawn by views/ForecastTool.jsx.
+import { formatCount, formatNumber, roundSig } from "./format.js";
 
 export const VIEWS = [
   { value: "spares", label: "Spares", path: "/forecasts/spares", title: "Spares forecast",
-    purpose: "How many spares a set of units will use over a horizon, and how many to hold: a quick forecast, not saved." },
-  { value: "hours", label: "Labour hours", path: "/forecasts/hours", title: "Hours forecast",
-    purpose: "The maintenance hours a set of units will need over a horizon: planned task hours plus corrective hours. A quick forecast, not saved." },
+    purpose: "How many spares a set of units will use over a horizon, and how many to hold: a quick forecast, not saved.",
+    ofRecords: "How many spares this will use over a window, and how many to hold, from its records." },
+  { value: "hours", label: "Hours", path: "/forecasts/hours", title: "Hours forecast",
+    purpose: "The maintenance hours a set of units will need over a horizon: planned task hours plus corrective hours. A quick forecast, not saved.",
+    // Opened from a position, its plan and meter say how many hours it runs too.
+    ofRecords: "The hours it runs over the window, and the labour hours its work needs, from its records." },
   { value: "costs", label: "Costs", path: "/forecasts/costs", title: "Cost forecast",
-    purpose: "What a set of units will cost to maintain over a horizon: planned work, corrective work and spares. A quick forecast, not saved." },
+    purpose: "What a set of units will cost to maintain over a horizon: planned work, corrective work and spares. A quick forecast, not saved.",
+    ofRecords: "What this will cost to maintain over a window, from its records: planned work, corrective work and spares." },
 ];
 export const viewOf = (pathname) => VIEWS.find((v) => pathname.startsWith(v.path)) || VIEWS[0];
 
@@ -24,6 +29,23 @@ export function toolLink(view = "spares", { kind = null, id = null, root = null 
   if (root) q.set("root", root);
   const text = q.toString();
   return `${(VIEWS.find((v) => v.value === view) || VIEWS[0]).path}${text ? `?${text}` : ""}`;
+}
+// The way back to the Explorer from a position's forecast: to the tab it was opened from (?tab=), where the
+// address says one; else the server's own link. A task's or package's stays on the Maintenance tab, its own.
+export function backLink(from, tab) {
+  if (!from?.link || from.kind !== "position" || !/^[a-z]+$/.test(tab || "")) return from?.link || "";
+  const [path, query] = from.link.split("?");
+  const q = new URLSearchParams(query);
+  q.set("tab", tab);
+  return `${path}?${q}`;
+}
+// The asset a position is in: the top of its tree, from the tree's rows ([{id, parent_id}]). A forecast opened
+// from it stays inside that asset.
+export function assetOf(rows, id) {
+  const by = new Map((rows || []).map((r) => [r.id, r]));
+  let at = by.get(id);
+  for (let k = 0; at?.parent_id && by.has(at.parent_id) && k < by.size; k += 1) at = by.get(at.parent_id);
+  return at?.id || null;
 }
 // ?from=position:<id> (or the first links' ?position= / ?task=): {kind, id} or null.
 export function fromParam(params) {
@@ -131,7 +153,7 @@ export function requestOf(f, model, unit) {
 }
 
 const word = (label, n = 2) => (n === 1 ? String(label).replace(/s$/, "") : String(label));
-const sig3 = (v) => Number(v).toLocaleString("en-GB", { maximumSignificantDigits: 3 });
+const sig3 = (v) => formatNumber(v);
 
 // The parts used each period: failures, plus planned replacements under a planned policy.
 export function partsByPeriod(fc) {
@@ -160,7 +182,7 @@ export function whenNext(fc, limit = 20) {
 }
 
 // "Spare 3 · month 2" (the period's word from the forecast's label).
-export const whenText = (fc, x) => `Spare ${x.n.toLocaleString("en-GB")} · ${word(fc.period_label || "periods", 1)} ${x.period}`;
+export const whenText = (fc, x) => `Spare ${formatCount(x.n)} · ${word(fc.period_label || "periods", 1)} ${x.period}`;
 
 // The answer first: "≈ 12 spares in the next 12 months: 12 failures." (planned ones counted too).
 export function answerText(fc) {
@@ -191,7 +213,7 @@ export function viewNeeds(view, f) {
 }
 
 // The rows of a view's table by period, and its CSV.
-const n4 = (v) => (v == null || !Number.isFinite(Number(v)) ? "" : Number(Number(v).toPrecision(4)));
+const n4 = (v) => (v == null || !Number.isFinite(Number(v)) ? "" : roundSig(Number(v), 4));
 export function viewCsv(fc, view) {
   const label = word(fc.period_label || "periods", 1);
   if (view === "hours" && fc.views?.hours) {

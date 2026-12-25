@@ -3,6 +3,7 @@ the typed tools' own actions with refs between them, checked on a throwaway
 copy before anything is written; deletes name what they delete; the answer
 carries per-operation results, counts and the reverse operations."""
 
+from backend.maintenance import runtime as maintenance_runtime
 import json
 
 import pytest
@@ -169,7 +170,7 @@ def test_deletes_need_confirm_dry_run_by_default_and_undo_restores(env):
 def test_what_a_batch_cant_carry_and_its_limits(env):
     async def flow(client):
         return (await _apply(client, [{"do": "reliability.fit_class_model", "args": {"position_class": "x"}}]),
-                await _apply(client, [{"do": "workspace.set_time_zone", "args": {"time_zone": "UTC"}}]),
+                await _apply(client, [{"do": "workspace.time_zone", "args": {"time_zone": "UTC"}}]),
                 await _apply(client, [{"do": "attachments.add_document", "args": {"upload_id": "u", "target_id": "t"}}]),
                 await _apply(client, [{"do": "positions.nope", "args": {}}]),
                 await _apply(client, [{"do": "rockets.launch", "args": {}}]),
@@ -257,7 +258,7 @@ def test_the_dry_pass_leaves_bytes_outside_the_log_alone(env, monkeypatch, tmp_p
     from backend.routers import maintenance as router
 
     store = photos.FilePhotoStore(str(tmp_path))
-    monkeypatch.setattr(router, "_photo_store", store)
+    monkeypatch.setattr(maintenance_runtime, "_photo_store", store)
     m = Maintenance(router.get_store(), UID, UID)
     pid = m.create_position("Pump")["id"]
     photo = "photo1"

@@ -1,0 +1,6 @@
+{
+  "counts": {},
+  "notRows": {
+    "components/RcmFunctionPdfs.jsx:Remove…": "Already inside the PDF chip's ⋯ menu (an OverflowMenu item, not a button in the row); OverflowMenu moving onto RowMenu is role 22."
+  }
+}

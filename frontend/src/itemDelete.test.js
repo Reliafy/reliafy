@@ -8,6 +8,8 @@ test("what goes with an item, in plain words", () => {
   assert.deepEqual(itemDeleteLines({ tree: { name: "UAV · Q-7", positions: 12, tasks: 3, open_work_orders: 1 }, tasks: 0 }),
                    ["Its tree, UAV · Q-7, with the 12 positions and 3 tasks in it.", "1 open work order on the tree, cancelled."]);
   assert.deepEqual(itemDeleteLines({ tree: { name: "T", positions: 0, tasks: 0, open_work_orders: 0 } }), ["Its tree, T."]);
+  assert.deepEqual(itemDeleteLines({ tree: null, tasks: 0, unfitted_from: { id: "p", name: "Mill motor" } }),
+                   ["Taken out of Mill motor (that position was deleted)."]);
   assert.equal(itemDeleteButton({ tree: { name: "T" } }), "Delete the item and its tree");
   assert.equal(itemDeleteButton({ tree: null }), "Delete the item");
 });

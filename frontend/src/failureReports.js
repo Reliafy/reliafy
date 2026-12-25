@@ -9,6 +9,8 @@
 // what the screen offers; the server checks again and its reason is shown.
 
 import { formatDateTime } from "./dates.js";
+import { formatCount } from "./format.js";
+import { lastedText } from "./maintenanceFields.js";
 
 // The loop in flow order, then the one outside it.
 export const STATUSES = ["reported", "investigating", "corrective_action", "verifying", "closed"];
@@ -88,10 +90,30 @@ export const RESULTS = [
   { id: "not_worked", label: "It didn't work: the failure came back" },
   { id: "unclear", label: "Too early to say" },
 ];
-export const resultLabel = (r) => ({ worked: "Worked", not_worked: "Didn't work", unclear: "Unclear" })[r] || "";
+export const resultLabel = (r) => ({ worked: "Worked", not_worked: "Didn't work", unclear: "Too early to say" })[r] || "";
 
 export const ACTION_STATUSES = { open: "Open", done: "Done", dropped: "Dropped" };
 export const MAX_WHYS = 7;
+
+// What saving the Investigation card sends: only the fields changed from the
+// report as it was read (`inv`), each with what was read (`base`). The server
+// keeps a field left out, so two people working on different fields both keep
+// their words, and it refuses a field someone else has changed since (409)
+// rather than put an older copy over it. A category cleared goes as "".
+export function investigationBody(inv, form) {
+  const whys = (list) => (list || []).map((w) => String(w || "").trim()).filter(Boolean);
+  const was = { notes: inv?.notes || "", root_cause_category: inv?.root_cause_category || "",
+    root_cause: inv?.root_cause || "", whys: whys(inv?.whys) };
+  const now = { notes: (form.notes || "").trim(), root_cause_category: form.category || "",
+    root_cause: (form.rootCause || "").trim(), whys: whys(form.whys) };
+  const body = { base: {} };
+  for (const k of Object.keys(now)) {
+    if (JSON.stringify(now[k]) === JSON.stringify(was[k])) continue;
+    body[k] = now[k];
+    body.base[k] = was[k];
+  }
+  return body;
+}
 
 // The stage the loop is at, for which card to fold open: the status, or
 // "closed" / "rejected" (nothing to fold open; the sign-off shows instead).
@@ -101,11 +123,15 @@ export const stageOf = (report) => report?.status || "reported";
 // server's ({kind, positions: n}; a design's: {kind: "design", items: n}); `counts` its totals ({open, ...} over the
 // scope with the filters but status applied). `total` is what the status
 // filter left. A location or item: "at this location" / "on this item".
-export function countsSentence(counts, scope, { kind = "pos" } = {}) {
+// `notFailures`: how many of them don't count as a failure (no fault found, rejected, only looked at);
+// `undecided`: how many of those are still to be looked at, so nobody has said yet.
+export function countsSentence(counts, scope, { kind = "pos", notFailures = 0, undecided = 0 } = {}) {
   const c = counts || {};
   const all = ALL_STATUSES.reduce((t, k) => t + (c[k] || 0), 0);
-  const n = (x, one, many = `${one}s`) => `${(x || 0).toLocaleString("en-AU")} ${x === 1 ? one : many}`;
-  const head = `${(c.open || 0).toLocaleString("en-AU")} open · ${all.toLocaleString("en-AU")} in all`;
+  const n = (x, one, many = `${one}s`) => `${formatCount(x || 0)} ${x === 1 ? one : many}`;
+  const decided = notFailures - undecided;
+  const apart = [undecided && `${formatCount(undecided)} to look at`, decided && `${formatCount(decided)} not ${decided === 1 ? "a failure" : "failures"}`].filter(Boolean).join(", ");
+  const head = `${formatCount(c.open || 0)} open · ${formatCount(all)} in all${apart ? ` (${apart})` : ""}`;
   const positions = Math.max(0, (scope?.positions ?? 1) - (kind === "pos" ? 1 : 0));
   let where;
   // A product's design position: the reports on the items built from the product.
@@ -140,17 +166,34 @@ export function itemText(item) {
 
 // The repeat check, in a sentence: "No repeat failure at this position since
 // 12 Oct 2026", or "2 repeat failures since 12 Oct 2026, 1 of the same
-// failure mode". `fmt` formats a date.
-export function repeatSentence(check, fmt = (d) => d) {
+// failure mode". With actions still open it says how many, so a clean record isn't read as the
+// whole fix's doing. `fmt` formats a date.
+export function repeatSentence(check, fmt = (d) => d, today = null) {
   if (!check) return "";
-  const since = check.since ? ` since ${fmt(check.since)}` : "";
+  // Counted from a day that hasn't come (a pump due back on its line): nothing to say yet.
+  if (check.since && today && check.since > today) return `Repeat failures are counted from ${fmt(check.since)}.`;
+  const since = check.since ? ` since ${fmt(check.since)}${check.set ? " (the day set for the check)" : ""}` : "";
   const n = check.repeats || 0;
-  if (!n) return `No repeat failure at this position${since}.`;
+  const open = check.waiting ? ` ${check.waiting} ${check.waiting === 1 ? "action is" : "actions are"} still open.` : "";
+  if (!n) return `No repeat failure at this position${since}.${open}`;
   const same = check.same_mode_repeats || 0;
   const head = `${n} repeat ${n === 1 ? "failure" : "failures"} at this position${since}`;
-  if (!same) return `${head}, none of the same failure mode.`;
-  return `${head}, ${same} of the same failure mode.`;
+  if (!same) return `${head}, none of the same failure mode.${open}`;
+  return `${head}, ${same} of the same failure mode.${open}`;
 }
+
+// What was in a position on a day, from its fitments ([{from, to, end_reason, item}]): the item a report of a failure that day is
+// about, by the server's own rule (ops/failure_reports.py _item_fitted_on). On a day it was swapped
+// for a failure, the one that came out. No day: what's there now.
+export function itemOn(fitments, day) {
+  const there = (fitments || []).filter((f) => (day ? f.from <= day && (!f.to || f.to >= day) : !f.to))
+    .sort((a, b) => a.from.localeCompare(b.from));
+  return (there.find((f) => f.to && f.to === day && f.end_reason === "failure") || there.at(-1))?.item || null;
+}
+
+// The actions still open, out of how many there are: "2 of 3 actions still open", "1 action still open".
+export const stillOpen = (open, all = open) => (all > open ? `${formatCount(open)} of ${formatCount(all)} actions still open`
+  : `${formatCount(open)} ${open === 1 ? "action" : "actions"} still open`);
 
 // Why the report can't be closed now, in words (null: it can). The server's
 // own reasons come back in `can.reasons`; without a verification there's
@@ -211,6 +254,13 @@ export function filtering(filters, defaults = DEFAULT_FILTERS) {
   return f.status !== defaults.status || !!f.consequence || !!f.failure_mode_id || !!f.part_id || !!f.since || !!f.until || !!(f.q && f.q.trim());
 }
 
+// How many of the list's own controls are in force (the search, the pick-lists, the dates and the order), for the
+// button they're folded behind on a phone. The stage chips are never folded.
+export function filtersOn(filters, q = "", defaults = DEFAULT_FILTERS) {
+  const f = { ...defaults, ...(filters || {}) };
+  return [f.consequence, f.failure_mode_id, f.part_id, f.since, f.until, q.trim(), f.sort !== defaults.sort].filter(Boolean).length;
+}
+
 // The built items a failure report can be filed on from a product's design
 // position: the server's design roll-up items (getDesignRollup), each the position
 // implementing it on one item. Retired ones left out; by serial.
@@ -251,20 +301,22 @@ export function positionsInScope(display, row) {
   if (!display || !row) return [];
   const out = [];
   const seen = new Set();
-  const walk = (key, depth) => {
+  const walk = (key, path) => {
     const r = display.rows.get(key);
     if (!r) return;
-    if (r.type === "pos" && !seen.has(r.key)) {
+    const pos = r.type === "pos";
+    const name = r.ref.name || "(no name)";
+    if (pos && !seen.has(r.key)) {
       seen.add(r.key);
-      out.push({ id: r.key, name: r.ref.name || "(no name)", depth });
+      out.push({ id: r.key, name, depth: path.length, path, ...(r.ref.tag ? { tag: r.ref.tag } : {}) });
     }
-    for (const k of r.kids) walk(k, r.type === "pos" ? depth + 1 : depth);
+    for (const k of r.kids) walk(k, pos ? [...path, name] : path);
   };
   if (row.type === "item" && row.ref.fitted_to?.id) {
     seen.add(row.ref.fitted_to.id);
-    out.push({ id: row.ref.fitted_to.id, name: row.ref.fitted_to.name || "(no name)", depth: 0 });
+    out.push({ id: row.ref.fitted_to.id, name: row.ref.fitted_to.name || "(no name)", depth: 0, path: [] });
   }
-  walk(row.key, 0);
+  walk(row.key, []);
   return out;
 }
 
@@ -283,15 +335,48 @@ export function signOffText(kind, record, fmt = (d) => d) {
   return `${kind}${when}${who}${note}`;
 }
 
-// History, newest first.
-export function historyRows(history) {
-  return [...(history || [])].reverse();
+// Who added a corrective action and who finished it, for its Status cell:
+// "added by Ana · done by Ben, 12 Dec 2026". A done action takes the day it was
+// done; a dropped one the day it was dropped. "" when nothing is known.
+export function actionWhoText(action, fmt = (d) => d) {
+  if (!action) return "";
+  const parts = [];
+  if (action.added?.by) parts.push(`added by ${action.added.by}`);
+  if (action.status === "done" || action.status === "dropped") {
+    const ended = action.ended || {};
+    const on = action.status === "done" ? action.done_on || ended.on : ended.on;
+    // Entered on a later day than it was done: both, so nobody reads it as said at the time.
+    const late = on && ended.on && ended.on > on ? `, recorded ${fmt(ended.on)}` : "";
+    parts.push(`${action.status}${ended.by ? ` by ${ended.by}` : ""}${on ? `, ${fmt(on)}` : ""}${late}`);
+  }
+  return parts.join(" · ");
+}
+
+// The days in the log's own words, before the ":" (what somebody wrote after it stays as they wrote it).
+export const changeText = (change, fmt = (d) => d) => String(change || "")
+  .replace(/^(?:Given to|Changed what|What will show it worked)[^:]*/, (words) => words.replace(/\d{4}-\d{2}-\d{2}/g, (d) => fmt(d)));
+
+// History, newest first, in the page's words (the log says "unclear" for "Too early to say", and
+// "by 2027-01-22" when a report is given to somebody). `fmt`: how the page writes a day. `actions`: the
+// report's, so an action recorded late says the day it was done too, not only the day it was typed.
+export function historyRows(history, fmt = (d) => d, actions = []) {
+  return [...(history || [])].reverse().map((h) => {
+    if (h.change === "Verified: unclear") return { ...h, change: "Checked: too early to say" };
+    if (/^Action done: /.test(h.change || "")) {
+      const said = h.change.slice(13).split("…")[0];
+      const day = String(h.at || "").slice(0, 10);
+      const a = actions.find((x) => x.status === "done" && x.done_on && x.ended?.on === day && (x.what.startsWith(said) || said.startsWith(x.what)));
+      return a && a.done_on !== day ? { ...h, change: `${h.change} · done on ${fmt(a.done_on)}` } : h;
+    }
+    const change = changeText(h.change, fmt);
+    return change === h.change ? h : { ...h, change };
+  });
 }
 
 // A history line's time, for the page: "1 Nov 2026, 14:05" in the viewer's time zone.
 export function fmtWhen(iso) {
   if (!iso) return "";
-  return formatDateTime(new Date(iso)) || iso;
+  return formatDateTime(iso) || iso;
 }
 
 // Where a report opens from elsewhere (a work order that's its corrective action): its
@@ -334,7 +419,32 @@ export function lifeDataText(life, fmt = (d) => d) {
   if (!life) return "";
   if (!life.counts) return life.why ? `Not in the life data: ${life.why}.` : "";
   const item = life.item?.name ? `${life.item.name}${life.item.serial ? ` (${life.item.serial})` : ""}` : "The item";
-  return `In the life data: ${item} counts as failed on ${fmt(life.on)}` +
-    (life.replaced ? ", the day this report gives (its replacement ends the same life: not a second failure)."
+  const lasted = lastedText(life.life);
+  return `In the life data: ${item} counts as failed on ${fmt(life.on)}${lasted ? `, ${lasted} fitted here` : ""}` +
+    (life.replaced ? ". Its replacement ends the same life: not a second failure."
       : ". If it's replaced later for this failure, that ends the same life: not a second failure.");
+}
+
+// How long an open report has been open, for its row: "open 203 days" ("" on its first day).
+export function openFor(filed, today) {
+  const n = daysBetween(filed, today);
+  return n > 0 ? `open ${formatCount(n)} ${n === 1 ? "day" : "days"}` : "";
+}
+// The failures beside the reports counted: the ranking counts both.
+export const unreportedText = (n) => (n ? `${formatCount(n)} more ${n === 1 ? "failure" : "failures"} with no report` : "");
+const daysBetween = (from, to) => (from && to ? Math.round((Date.parse(`${to}T00:00:00Z`) - Date.parse(`${from}T00:00:00Z`)) / 86400000) : "");
+
+// The list as a sheet, with the failures nobody reported under it: what a yearly summary is made from.
+// `unreported`: GET /failure-reports/unreported's failures.
+export function reportsCsv(list, unreported, today) {
+  const days = daysBetween;
+  const head = ["Report", "What happened", "Position", "Item", "Serial", "Happened", "Reported", "Status", "Counts as a failure", "Failure mode",
+    "Consequence", "With", "Open actions", "Signed off", "Days from report to sign-off", "Days open so far"];
+  const rows = (list || []).map((r) => [r.label, r.title, (r.level?.length ? levelText(r.level) : r.position?.name) || "", r.item?.name || "", r.item?.serial || "",
+    r.occurred_on || "", r.filed_on || "", statusLabel(r.status), r.failure ? "Yes" : r.to_look_at && isOpen(r.status) ? "Not confirmed" : "No", r.failure_mode?.text || "",
+    r.consequence ? consequenceLabel(r.consequence) : "", (isOpen(r.status) && r.with?.name) || "", r.open_actions || 0, r.status === "closed" ? r.closed_on || "" : "",
+    r.status === "closed" ? days(r.filed_on, r.closed_on) : "", isOpen(r.status) ? days(r.filed_on, today) : ""]);
+  const others = (unreported || []).map((x) => ["No report", x.how ? x.how[0].toUpperCase() + x.how.slice(1) : "", [...(x.position?.path || []).map((p) => p.name), x.position?.name].filter(Boolean).join(" › "),
+    x.item || "", x.serial || "", x.on || "", "", "", "Yes", x.failure_mode || "", "", "", "", "", "", ""]);
+  return [head, ...rows, ...others];
 }

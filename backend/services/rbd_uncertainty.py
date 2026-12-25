@@ -33,6 +33,10 @@ own), and each draw is the plain distribution that draw's life at the block's ra
 is in hours (``two_clocks.as_distribution``): the band carries the uncertainty in
 ``k`` as well as in the life.
 
+A block on a saved constant rate (exponential) fit draws it from the exact chi-square bounds the
+model's own page gives (``exact_exponential.RateSpread``), not from the covariance, whose bounds are
+too narrow with few failures: four failures put the lower end 29% too high.
+
 A saved model from a library rate record (NRC/INL) has no fit to draw from:
 its source gives the failure rate as a gamma (or lognormal) across plants, and
 each draw takes its rate from that (``rate_draws``); the block says so.
@@ -43,12 +47,36 @@ A block on a saved Bayesian update is its posterior predictive (see
 band over them is a *credible* band, and ``kind`` says "confidence",
 "credible" or "mixed" as RePyability's ``band`` does.
 
+A block on a saved regression (proportional-hazards / AFT ...) model, and a
+load-sharing group (its units a saved AFT load-life model), draw the regression's
+parameters from its covariance (RePyability's ``"fit"`` draws of a regression,
+through ``repy_compat.regression_draws``, 0.17+), and each draw rebuilds the block
+with the drawn regression in place of the fitted one: at the block's own
+covariates, or the group's load. Every block on one saved regression shares each
+draw, whatever its covariates. A load-sharing group is rebuilt per draw (each
+~0.1 s for Weibull units: RePyability sets up its numerical reliability), so a
+diagram with one uses fewer draws, as with standby blocks. A regression with no
+covariance (a Cox model) stays fixed and says so.
+
+A one-shot (per-demand) block on a saved per-demand fit draws its chance of working from its test
+counts: ``n`` demands with ``f`` failures give draws from Beta(n - f, f + 1), the distribution whose
+lower quantiles are the exact one-sided (Clopper-Pearson) lower bounds on that chance. So the band's
+one-sided bound carries every block's evidence at once, and a block alone gets exactly its fit's own
+bound. Every block on the same saved fit shares each draw. A zero-failure fit (point value 100%)
+is drawn the same way. A chance typed by hand stays fixed and says so.
+
+A condition-and-life (joint) block stays fixed at its unit's prediction, and
+the result names each such block. SurPyval 0.32 can rebuild a joint model at
+other parameters (so RePyability can draw one), but each drawn unit's
+reliability is a numerical integral per time point, about a second a draw for
+two blocks on this band's grids: far too slow at these draw counts.
+
 Saved models persist their fitted surpyval model (with its covariance), so no
 refit is needed; older saved models without it are refitted once from their
 dataset by the existing refit-on-demand path and cached. Blocks with
-hand-entered parameters, regression (proportional-hazards / AFT) models,
-non-parametric models and load-sharing groups stay fixed, and the result says
-which blocks carried uncertainty and why the others didn't.
+hand-entered parameters, non-parametric models and condition-and-life blocks
+stay fixed, and the result says which blocks carried uncertainty and why the
+others didn't.
 """
 
 from __future__ import annotations
@@ -58,13 +86,15 @@ from typing import Any, Callable, Optional
 
 import numpy as np
 
+from backend import exact_exponential
 from backend.fitting import DISTRIBUTIONS
 from backend.levels import LIFE_BOUND
-from backend.services import rbd_analysis as ra
+from backend.services import rbd_analysis as ra, rbd_one_shot
 from repyability import UncertaintyResult
 from repyability.rbd.helper_classes import PerfectReliability
 from repyability.rbd.uncertainty import CONFIDENCE, CREDIBLE, GIVEN, band as band_kind, draw_models
 from repyability.utils.wrappers import conditional_survival
+from backend.optional import left_out
 
 DEFAULT_LEVEL = 0.90  # two-sided, the app's rule (backend.levels); a request may ask for another
 # Draws of every uncertain model. Cold/warm standby blocks are rebuilt per draw
@@ -72,7 +102,7 @@ DEFAULT_LEVEL = 0.90  # two-sided, the app's rule (backend.levels); a request ma
 # uncertain standby blocks use fewer draws to keep the band quick.
 _MAX_DRAWS = 1000
 _MIN_DRAWS = 200
-_STANDBY_DRAW_BUDGET = 300  # draws x uncertain standby blocks
+_STANDBY_DRAW_BUDGET = 300  # draws x uncertain standby (and load-sharing) blocks
 # Fixed seed: the same diagram gives the same band every time.
 SEED = 20261
 # Points on the long grid the per-draw MTTF / B-lives are integrated over.
@@ -82,13 +112,20 @@ _CHUNK_ELEMENTS = 2_000_000
 
 # Why a block didn't carry uncertainty — shown to the user.
 _HAND_ENTERED = "hand-entered parameters"
+_DEGRADING = "a degrading block: its stages are held at their point values for now"
 _REGRESSION = "regression (covariate) model — kept at its fitted curve"
 _NONPARAMETRIC = "non-parametric model"
-_JOINT = "condition-based block — kept at its unit's prediction"
+_JOINT = ("condition-and-life block — kept at its unit's prediction (drawing its joint model "
+          "would take too long here)")
 _LOADSHARE = "load-sharing group — kept at its fitted load-life model"
 _STALE = ("its parameters differ from the saved model's current fit — "
           "re-pick the model to refresh them")
 _UNREADABLE = "the saved model's fit couldn't be loaded"
+_ONE_SHOT_HAND = "hand-entered chance per demand"
+_ONE_SHOT_NO_COUNTS = "a chance per demand with no test counts to draw from"
+# A one-shot block's spread: its chance per demand drawn from its test counts.
+ONE_SHOT_COUNTS = ("chance per demand drawn from its test counts (its one-sided bound alone is the "
+                   "exact Clopper-Pearson bound)")
 # A library model's spread: the rate drawn from the source's distribution across plants.
 SOURCE_SPREAD = ("failure rate drawn from the source's spread across plants (a library record's gamma), "
                  "not a fit's confidence")
@@ -112,6 +149,32 @@ class _SavedDraws:
         # A life on hours and starts: ``params`` are the whole fit's (the distribution's, then k),
         # turned into a block's life at its own rate per draw (``_drawn_two_clock``).
         self.two_clock = two_clock
+
+
+class _RefitDraws:
+    """The draws of one saved regression model (a regression block's, or a load-sharing group's
+    load-life model), shared by every block using it: ``models`` holds one drawn regression per
+    draw, put in place of the fitted one when each block is rebuilt (``_resolver_at``)."""
+
+    kind = CONFIDENCE
+    from_source = False
+
+    def __init__(self, model_id: str, entry: dict, models: list):
+        self.model_id = model_id
+        self.entry = entry
+        self.models = models
+
+
+def _resolver_at(resolve_model, refits: dict, i: int):
+    """``resolve_model`` with draw ``i`` of each regression in ``refits`` (model id ->
+    ``_RefitDraws``) in place of its fitted model."""
+    def resolve(model_id):
+        got = refits.get(model_id)
+        if got is not None:
+            return {**got.entry, "model": got.models[i]}
+        return resolve_model(model_id) if resolve_model else None
+
+    return resolve
 
 
 def _two_clock_draws(model_id: str, live, n: int, rng):
@@ -200,12 +263,63 @@ class _Collector:
             self._cache[model_id] = self._load(model_id, label)
         return self._cache[model_id]
 
+    def one_shot(self, model: dict):
+        """``n_draws`` chances of working per demand for a one-shot block on a saved per-demand fit,
+        drawn from its test counts (Beta(n - f, f + 1)), shared by every block on the same fit; or
+        a reason string."""
+        bound = model.get("bound") or {}
+        try:
+            n, f = int(bound["demands"]), int(bound["failures"])
+        except (KeyError, TypeError, ValueError):
+            return _ONE_SHOT_NO_COUNTS if model.get("source") in ("saved", "library") else _ONE_SHOT_HAND
+        if not (n > 0 and 0 <= f < n):
+            return _ONE_SHOT_NO_COUNTS
+        key = ("one_shot", model.get("modelId") or model.get("model_id") or f"{n}/{f}", n, f)
+        if key not in self._cache:
+            rng = np.random.default_rng([self.seed, zlib.crc32(f"{key[1]}:{n}:{f}".encode())])
+            # Successes n - f, failures f + 1: its (1 - C) quantile is the Clopper-Pearson one-sided
+            # lower bound at confidence C. A draw is never 0 (a chance of working must be above 0).
+            draws = np.clip(rng.beta(n - f, f + 1, self.n_draws), np.finfo(float).tiny, 1.0)
+            self._cache[key] = draws
+        return self._cache[key]
+
+    def refits(self, model_id: str, label: str):
+        """``_RefitDraws`` for a saved regression model, or a reason string."""
+        key = ("regression", model_id)
+        if key not in self._cache:
+            self._cache[key] = self._load_regression(model_id, label)
+        return self._cache[key]
+
+    def _load_regression(self, model_id: str, label: str):
+        from backend.services import repy_compat
+
+        if self.resolve_model is None:
+            return _UNREADABLE
+        try:
+            entry = self.resolve_model(model_id)
+        except Exception:  # noqa: BLE001 - a refit that fails leaves it fixed
+            left_out("rbd_uncertainty._load_regression")
+            entry = None
+        live = (entry or {}).get("model")
+        if live is None:
+            return _UNREADABLE
+        rng = np.random.default_rng([self.seed, zlib.crc32(model_id.encode())])
+        try:
+            models = repy_compat.regression_draws(live, self.n_draws, rng, label)
+        except ValueError as exc:
+            return str(exc).split(": ", 1)[-1]
+        except Exception:  # noqa: BLE001 - a model RePyability can't draw stays fixed
+            left_out("rbd_uncertainty._load_regression#2")
+            return "its regression model's parameters couldn't be drawn"
+        return _RefitDraws(model_id, entry, models)
+
     def _load(self, model_id: str, label: str):
         if self.resolve_model is None:
             return _UNREADABLE
         try:
             entry = self.resolve_model(model_id)
         except Exception:  # noqa: BLE001 - a refit that fails leaves it fixed
+            left_out("rbd_uncertainty._load")
             entry = None
         live = (entry or {}).get("model")
         from backend import two_clocks
@@ -241,6 +355,12 @@ class _Collector:
             draws = rate_draws(rate, self.n_draws, rng)
             if draws is not None:
                 return _SavedDraws(model_id, live, [[float(v)] for v in draws], from_source=True)
+        exact = exact_exponential.life_data(live)
+        if exact:
+            # A constant rate: drawn so that a block alone gets its model's own exact (chi-square) bounds.
+            rng = np.random.default_rng([self.seed, zlib.crc32(model_id.encode())])
+            return _SavedDraws(model_id, live,
+                               [[float(v)] for v in exact_exponential.RateSpread(exact).draws(self.n_draws, rng)])
         from backend.fitting import _covariance_of
 
         if _covariance_of(live) is None:
@@ -424,8 +544,37 @@ def _draw_graph(
             if sub is not None:
                 drawn[nid] = sub
             continue
+        refits: dict[str, _RefitDraws] = {}
         if ntype == "loadshare":
-            collector.fixed.append({"id": nid, "label": label, "reason": _LOADSHARE})
+            ls_model = data.get("model") or {}
+            ls_id = ls_model.get("modelId") or ls_model.get("model_id")
+            got = collector.refits(ls_id, label) if ls_id else _HAND_ENTERED
+            if not isinstance(got, _RefitDraws):
+                collector.fixed.append({"id": nid, "label": label, "reason": f"{_LOADSHARE} ({got})"})
+                continue
+            refits[ls_id] = got
+            with ra.in_unit(graph.get("unit")):
+                drawn[nid] = [ra._node_reliability(node, None, set(), _resolver_at(resolve_model, refits, i),
+                                                   covariates)[0] for i in range(n)]
+            collector.uncertain.append({"id": nid, "label": label,
+                                        "models": [ls_model.get("name") or "saved load-life model"],
+                                        "model_ids": [ls_id], "kind": CONFIDENCE})
+            continue
+        if ntype in ("component", "series", "parallel") and rbd_one_shot.is_one_shot(data.get("model")):
+            # Before the PerfectReliability skip: a zero-failure fit's point value is 100%, but its
+            # test counts still bound it.
+            model = data["model"]
+            got = collector.one_shot(model)
+            if isinstance(got, str):
+                collector.fixed.append({"id": nid, "label": label, "reason": got})
+                continue
+            plain = {k: v for k, v in model.items() if k != "bound"}
+            with ra.in_unit(graph.get("unit")):
+                drawn[nid] = [ra._node_reliability({**node, "data": {**data, "model": {**plain, "reliability": float(r)}}},
+                                                   None, set(), resolve_model, covariates)[0] for r in got]
+            collector.uncertain.append({"id": nid, "label": label, "models": [model.get("name") or "saved per-demand fit"],
+                                        "model_ids": [i for i in [model.get("modelId") or model.get("model_id")] if i],
+                                        "kind": CONFIDENCE, "from_counts": ONE_SHOT_COUNTS})
             continue
         slots = _model_slots(node)
         if not slots or base is PerfectReliability:
@@ -438,12 +587,20 @@ def _draw_graph(
                 continue
             kind = model.get("kind")
             model_id = _saved_id(model)
-            if kind == "regression":
+            if kind == "regression" and model_id is not None:
+                got = collector.refits(model_id, label)
+                if isinstance(got, _RefitDraws):
+                    refits[model_id] = got
+                else:
+                    reasons.append(f"{_REGRESSION} ({got})")
+            elif kind == "regression":
                 reasons.append(_REGRESSION)
             elif kind == "nonparametric":
                 reasons.append(_NONPARAMETRIC)
             elif kind == "joint":
                 reasons.append(_JOINT)
+            elif kind == "degrading":
+                reasons.append(_DEGRADING)
             elif model_id is None:
                 reasons.append(_HAND_ENTERED)
             else:
@@ -456,7 +613,7 @@ def _draw_graph(
                     reasons.append(_STALE)
                 else:
                     swaps[slot] = got
-        if not swaps:
+        if not swaps and not refits:
             reason = reasons[0] if reasons else _HAND_ENTERED
             collector.fixed.append({"id": nid, "label": label, "reason": reason})
             continue
@@ -473,15 +630,18 @@ def _draw_graph(
                 rbd_standby.set_path(new_data, slot, _drawn_model(
                     _slot(data, slot), saved.params[i], saved.extras[i] if saved.extras else None))
             node_i = {**node, "data": new_data}
-            rel, _ = ra._node_reliability(node_i, None, set(), resolve_model, covariates)
+            resolve_i = _resolver_at(resolve_model, refits, i) if refits else resolve_model
+            rel, _ = ra._node_reliability(node_i, None, set(), resolve_i, covariates)
             models.append(rel)
         drawn[nid] = models
+        used = [*swaps.values(), *refits.values()]
+        named = [slot for slot in slots if (_slot(data, slot) or {}) and (
+            slot in swaps or _saved_id(_slot(data, slot)) in refits)]
         entry = {"id": nid, "label": label,
-                 "models": sorted({(_slot(data, slot).get("name") or "saved model")
-                                   for slot in swaps}),
-                 "model_ids": sorted({s.model_id for s in swaps.values()}),
-                 "kind": band_kind(s.kind for s in swaps.values())}
-        if any(s.from_source for s in swaps.values()):
+                 "models": sorted({(_slot(data, slot).get("name") or "saved model") for slot in named}),
+                 "model_ids": sorted({s.model_id for s in used}),
+                 "kind": band_kind(s.kind for s in used)}
+        if any(s.from_source for s in used):
             entry["from_source"] = SOURCE_SPREAD
         if reasons:  # e.g. a standby spare with hand-entered parameters
             entry["partly_fixed"] = reasons[0]
@@ -506,6 +666,10 @@ def _count_slow_standby(graph: dict, resolve_subsystem, visited=frozenset()) -> 
             _saved_id(_slot(data, s)) for s in _model_slots(node)
         ):
             count += 1
+        elif node.get("type") == "loadshare":
+            # Rebuilt per draw too, and slower (its numerical reliability set up each time, ~0.1 s):
+            # it takes the fewest draws.
+            count += 2
     return count
 
 
@@ -586,6 +750,15 @@ def _interval(values: np.ndarray, level: float, life: bool = False) -> dict:
     return out
 
 
+def sf_bound(drawn, level: float) -> list:
+    """The one-sided lower bound at ``level`` on the reliability at each time, from RePyability's
+    summary of its draws (``drawn``, an ``UncertaintyResult``): the draws' ``1 - level`` percentile,
+    read the same way as its two-sided ``interval``, so it is exactly the lower end of the two-sided
+    interval at ``2 * level - 1`` (90% one-sided = the 80% band's lower end)."""
+    with np.errstate(all="ignore"):
+        return ra._clean(drawn.percentile(100.0 * (1.0 - level)))
+
+
 def system_band(
     graph: dict,
     rbd,
@@ -641,6 +814,8 @@ def system_band(
         "fixed": collector.fixed,
         "sf_lower": None,
         "sf_upper": None,
+        "sf_bound": None,
+        "sf_bound_side": LIFE_BOUND,
         "mttf": None,
         "blife": None,
         **({"design_life": None} if target is not None else {}),
@@ -653,6 +828,9 @@ def system_band(
     lower, upper = band.interval(level)
     out["sf_lower"] = ra._clean(lower)
     out["sf_upper"] = ra._clean(upper)
+    # The stated answer's bound (the app's rule): a chance of surviving gets a one-sided lower bound at
+    # ``level`` — "at least this likely to survive" — while the band drawn stays two-sided.
+    out["sf_bound"] = sf_bound(band, level)
 
     # MTTF / B-lives per draw, over a grid long enough for the draws to decay.
     life = _life_grid(drawn, float(grid[-1]) if grid[-1] > 0 else 1.0, s, n)
@@ -674,10 +852,14 @@ def system_band(
         }
         if times:
             at = np.asarray([float(t) for t in times], dtype=float)
-            drawn_at = UncertaintyResult(samples=_conditional(drawn, at, s, n), nominal=None, n_draws=n)
+            samples_at = _conditional(drawn, at, s, n)
+            drawn_at = UncertaintyResult(samples=samples_at, nominal=None, n_draws=n)
             lo, hi = drawn_at.interval(level)
+            # A reliability's one-sided lower bound too (the app's rule): "at least this likely to survive".
+            bound = np.percentile(samples_at, 100.0 * (1.0 - level), axis=0, method="inverted_cdf")
             out["targets"]["reliability"] = [
-                {"t": float(t), "lower": ra._f(np.asarray(lo)[i]), "upper": ra._f(np.asarray(hi)[i])}
+                {"t": float(t), "lower": ra._f(np.asarray(lo)[i]), "upper": ra._f(np.asarray(hi)[i]),
+                 "bound": ra._f(np.asarray(bound)[i]), "bound_side": LIFE_BOUND}
                 for i, t in enumerate(at)]
     return out
 

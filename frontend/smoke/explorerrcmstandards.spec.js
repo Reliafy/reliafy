@@ -125,7 +125,7 @@ test("the function's one text splits into a list on confirm; add, edit, reorder,
   await expect(moveDlg.getByRole("status")).not.toContainText("checking");
   await moveDlg.getByRole("button", { name: "Move", exact: true }).click();
   await expect(moveDlg).toHaveCount(0);
-  await expect(page.locator(".rcm-toast")).toContainText(`“pH above 7.8 ${tag}” now breaches “pH 7.4-7.6”.`);
+  await expect(page.locator(".toast-screen")).toContainText(`“pH above 7.8 ${tag}” now breaches “pH 7.4-7.6”.`);
   // Picked in its new place: the panel shows it, under the standard.
   await expect(panel(page).getByRole("navigation", { name: "Inside" })).toContainText("pH 7.4-7.6");
   await page.keyboard.press("Escape");

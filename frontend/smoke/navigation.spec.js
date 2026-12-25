@@ -118,8 +118,8 @@ test("no roles: every entry in one flat list, nothing under More", async ({ page
   // included) lands on the Assets list to pick one, and the asset picked opens on that tab.
   await open(page, "/systems/fmeca");
   await expect(page).toHaveURL(/\/asset-register$/);
-  await expect(page.getByText("Pick an asset to open it in the Explorer.")).toBeVisible();
-  await expect(page.locator("tr.lib-row a.lib-name").first()).toHaveAttribute("href", /root=.*tab=fmea|tab=fmea.*root=/);
+  await expect(page.getByText("Pick an asset to open it in the Explorer, on its FME(C)A tab.")).toBeVisible();
+  await expect(page.locator("tr.is-clickable a.lib-name").first()).toHaveAttribute("href", /root=.*tab=fmea|tab=fmea.*root=/);
   await expect(mainMenu(page).locator(".side-item.active")).toHaveText("Assets");
   // RCM studies are a page under Maintenance.
   await open(page, "/maintenance/rcm");
@@ -146,7 +146,7 @@ test("no roles: every entry in one flat list, nothing under More", async ({ page
   // A stale address that names one of the hidden tabs: the asset picked opens on Summary.
   await open(page, "/asset-register/explorer?tab=parts&scope=all");
   await expect(page).toHaveURL(/\/asset-register$/);
-  await page.locator("tr.lib-row a.lib-name").first().click();
+  await page.locator("tr.is-clickable a.lib-name").first().click();
   await expect(page).toHaveURL(/\/asset-register\/explorer\?.*root=/);
   await expect(page.getByRole("tab", { name: "Summary" })).toHaveAttribute("aria-selected", "true");
   await expect(page.getByRole("tab", { name: "Parts and stock" })).toHaveCount(0);
@@ -189,12 +189,13 @@ test("switching roles in Settings: technician, then every role, then none", asyn
   await expect(more.getByRole("button", { name: "Modelling", exact: true })).toBeVisible();
   await expect(more.getByRole("button", { name: "Decisions", exact: true })).toBeVisible();
   // Maintenance has pages under it, so it opens its list in place: Orders
-  // (where it opens) first, then Packages and RCM studies.
+  // (where it opens) first, then Packages, Plans and RCM studies.
   const maintenance = mainMenu(page).getByRole("button", { name: "Maintenance", exact: true });
   await maintenance.click();
   await expect(maintenance).toHaveAttribute("aria-expanded", "true");
   await expect(mainMenu(page).getByRole("link", { name: "RCM studies", exact: true })).toBeVisible();
   await expect(mainMenu(page).getByRole("link", { name: "Packages", exact: true })).toBeVisible();
+  await expect(mainMenu(page).getByRole("link", { name: "Plans", exact: true })).toBeVisible();
   await mainMenu(page).getByRole("link", { name: "Orders", exact: true }).click();
   await expect(page).toHaveURL(/\/maintenance\/work-orders$/);
   await expect(page.getByRole("tab", { name: "Open" })).toHaveAttribute("aria-selected", "true");
@@ -257,10 +258,15 @@ const EMPTY = {
   datasets: { datasets: [] },
   rbds: { rbds: [] },
   strategy_analyses: { analyses: [] },
+  predictions: { predictions: [] },
+  maintainability_predictions: { predictions: [] },
+  reports: { reports: [] },
   maintenance_overview: {
     summary: { positions: 0, items: 0, tasks: 0 }, time_zone: null, today: "2026-10-16", due: [],
-    open_work_orders: [], proposals: [], critical_spares: [],
+    open_work_orders: [], proposals: [], critical_spares: [], critical_marked: 0,
   },
+  // Packages and tasks changed lately count as work of one's own (other specs make some on this server).
+  maintenance_recent: [],
 };
 
 test("Home for a user with no data, every role's cards", async ({ page, request, problems }) => {
@@ -278,7 +284,7 @@ test("Home for a user with no data, every role's cards", async ({ page, request,
   for (const text of [
     "No models of your own yet.", "No datasets of your own yet.", "No block diagrams of your own yet.",
     ...(workOrdersOff ? [] : ["Nothing due in the next 30 days.", "No open work orders."]),
-    "Every critical spare is stocked.", "No fleets of your own yet.",
+    "No critical spares marked yet, so there's no stock to check.", "No fleet forecasts of your own yet.",
   ]) {
     await expect(page.getByText(text).first()).toBeVisible();
   }
@@ -435,3 +441,26 @@ test("Skip to content is the first Tab stop and moves focus to the page", async 
   await expect(page.locator("#main-content")).toBeFocused();
   await expect(page).toHaveURL(/\/home$/);
 });
+
+for (const width of [1280, 400]) {
+  test(`the browser's Back asks before typed work is lost at ${width} px`, async ({ page, problems }) => {
+    await page.setViewportSize({ width, height: 860 });
+    await open(page, "/models/life");
+    await page.getByRole("main").getByText("New model").first().click();
+    await page.getByText("Fit to data", { exact: true }).first().click();
+    await page.getByRole("radio", { name: "Paste or type" }).click();
+    const box = page.getByRole("textbox", { name: /values|data/i }).last();
+    await box.fill("120\n340\n560");
+    const ask = page.getByRole("alertdialog", { name: "Leave without saving this fit?" });
+    await page.evaluate(() => window.history.back());
+    await expect(ask).toBeVisible();
+    await expect(page).toHaveURL(/\/models\/new/); // the address is back where it was
+    await ask.getByRole("button", { name: "Keep fitting" }).click();
+    await expect(box).toHaveValue("120\n340\n560");
+    await page.evaluate(() => window.history.back());
+    await ask.getByRole("button", { name: "Leave without saving" }).click();
+    await expect(page).toHaveURL(/\/models\/life$/);
+    await expect(page.getByRole("heading", { level: 1, name: "Non-repairable models" })).toBeVisible();
+    await expectHealthy(page, problems, { label: `Back at ${width}` });
+  });
+}

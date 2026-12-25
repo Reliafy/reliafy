@@ -1,20 +1,5 @@
 /* Reliafy Maintenance pages. */
 
-.maint-head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--space-4);
-  margin-bottom: var(--space-3);
-}
-
-.maint-head h2 {
-  margin: 0;
-}
-/* A picker in a card's heading (Open work orders: In <location>): a long
-   location path shortens the box rather than widening the page on a phone. */
-.maint-head > label { min-width: 0; max-width: 100%; }
-.maint-head > label select, .maint-head > label .sel-trigger { min-width: 0; max-width: 100%; text-overflow: ellipsis; }
 
 .maint-row {
   display: flex;
@@ -24,37 +9,14 @@
   margin-top: var(--space-3);
 }
 
-.maint-tree,
-.maint-tree ul {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-}
-
-.maint-tree ul {
-  padding-left: var(--space-5);
-  border-left: 1px solid var(--border);
-  margin-left: var(--space-1-5);
-}
-
-.maint-node {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  gap: var(--space-2);
-  padding: var(--space-1-5) 0;
-}
-
+/* A record's name in the register lists. */
 .maint-node-name {
   font-weight: 600;
 }
 
-.maint-node-item {
-  color: var(--text-secondary);
-}
-
 .maint-badge {
   font-size: var(--fs-13);
+  line-height: var(--lh-13);
   padding: 0.05rem var(--space-2);
   border-radius: var(--radius-full);
   background: var(--accent-subtle);
@@ -83,12 +45,10 @@
 .maint-group h3 {
   margin: 0 0 var(--space-2);
   font-size: var(--fs-16);
+  line-height: var(--lh-16);
 }
 
 .maint-action {
-  border: 1px solid var(--border);
-  border-radius: var(--radius-lg);
-  padding: var(--space-3);
   margin-bottom: var(--space-3);
 }
 
@@ -143,16 +103,7 @@
   margin-left: auto;
 }
 
-.maint-place-modes {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-1-5);
-}
-
 .maint-place-hints {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-1-5);
   margin-top: var(--space-1);
 }
 
@@ -167,18 +118,6 @@
   max-height: 70vh;
   display: block;
   margin: 0 auto;
-}
-
-.maint-ask {
-  background: var(--accent-subtle);
-  border: 1px solid var(--accent-border);
-  border-radius: var(--radius-lg);
-  padding: var(--space-3);
-  margin-bottom: var(--space-3);
-}
-
-.maint-ask p {
-  margin: 0 0 var(--space-2);
 }
 
 .maint-plate {
@@ -219,38 +158,14 @@
   margin-top: var(--space-3);
 }
 
-.maint-reading-struck {
-  color: var(--text-secondary);
-  text-decoration: line-through;
-}
-
-/* A wide table scrolls on its own on a phone. Positioned, so screen-reader-only
-   labels (absolutely positioned) stay inside it instead of widening the page. */
-.maint-scroll {
-  overflow-x: auto;
-  position: relative;
-}
+/* .maint-scroll, the box a wide table scrolls inside, is in table.css, so every page has it. */
 
 /* A part of a card: the class forecast's positions, spares and budget. */
-.maint-sub {
-  margin: var(--space-5) 0 var(--space-2);
-  font-size: var(--fs-16);
-}
-
-/* The chosen class in the list (its page). */
-.lib-row[aria-current="true"] td {
-  font-weight: 600;
-}
-
-/* Item classes: the chosen class in the tree. */
-.maint-tree button.link.maint-node-name[aria-current="true"] {
-  text-decoration: underline;
-}
-
-/* The Classes page's parts: position classes, item classes, then conditions. */
-.maint-section {
-  margin: var(--space-6) 0 var(--space-3);
-  font-size: var(--fs-20);
+/* A part of a page or card headed by a CardHeader (the Classes page's position classes, item
+   classes and conditions; a class's spares and stock): space above it, the heading's own type. */
+.card-head.maint-section {
+  margin-top: var(--space-6);
+  margin-bottom: var(--space-3);
 }
 
 /* Conditions: one chip each, set here (solid), inherited (dashed, with where from) or
@@ -293,31 +208,15 @@
   color: var(--text-secondary);
 }
 
-.maint-chip-actions {
-  display: inline-flex;
-  gap: var(--space-2);
-}
-
 .maint-chip-small {
   padding: 0.05rem var(--space-2);
   font-size: var(--fs-13);
+  line-height: var(--lh-13);
   margin-right: var(--space-1-5);
 }
 
-/* Product structure (#435): a part's tree, with a toggle per line that has parts
-   inside it, the line's quantity before the part, and the indenture level list. */
-.maint-toggle {
-  display: inline-block;
-  width: 1.1rem;
-  text-align: center;
-  flex: none;
-}
-
-button.maint-toggle {
-  padding: 0;
-  text-decoration: none;
-}
-
+/* Product structure (#435): the line's quantity before the part (in NestedList), and the
+   indenture level list. */
 .maint-qty {
   color: var(--text-secondary);
   font-variant-numeric: tabular-nums;
@@ -354,7 +253,7 @@ button.maint-toggle {
   box-shadow: var(--focus-ring);
 }
 
-.maint-levels .lib-date {
+.maint-levels .text-muted {
   white-space: nowrap;
 }
 
@@ -379,15 +278,6 @@ button.maint-toggle {
   text-align: left;
 }
 
-/* "Remove it?" asked in the row itself. */
-.maint-confirm {
-  display: inline-flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--space-1-5);
-  margin-left: var(--space-1);
-}
-
 .maint-pdf-meta {
   margin-top: 0;
 }
@@ -406,7 +296,7 @@ button.maint-toggle {
 }
 
 /* Phones rarely show a PDF in a frame: the buttons open their own viewer. */
-@media (max-width: 600px) {
+@media (max-width: 720px) {
   .maint-pdf-frame {
     display: none;
   }
@@ -416,110 +306,15 @@ button.maint-toggle {
   }
 }
 
-/* A name or title nearing its length limit, and past it. */
-.maint-length {
-  display: block;
-  margin-top: var(--space-1);
-  color: var(--text-secondary);
-  font-size: var(--fs-13);
-}
-
-.maint-length-over {
-  color: var(--danger-text);
-  font-weight: 600;
-}
-
-/* Assets: the top-level places, with the positions at no place last. */
-.maint-assets .num {
-  text-align: right;
-  font-variant-numeric: tabular-nums;
-}
-
-.maint-assets td:first-child {
-  min-width: 11rem;
-}
-
-.maint-assets .maint-not-placed td {
-  border-top: 2px solid var(--border);
-}
-
-.maint-assets .maint-not-placed td:first-child > a {
-  font-style: italic;
-}
-
-/* On a phone each asset is a block: its name, then the counts in a row, each
-   labelled, and what's due beneath (no table to scroll sideways). */
-@media (max-width: 640px) {
-  .maint-assets thead {
-    display: none;
-  }
-
-  .maint-assets tr {
-    display: grid;
-    grid-template-columns: repeat(3, 1fr);
-    gap: var(--space-1-5) var(--space-3);
-    padding: var(--space-3) var(--space-1);
-    border-bottom: 1px solid var(--border);
-  }
-
-  .maint-assets td {
-    display: block;
-    padding: 0;
-    border: 0;
-  }
-
-  .maint-assets td:first-child,
-  .maint-assets td:last-child {
-    grid-column: 1 / -1;
-    min-width: 0;
-  }
-
-  .maint-assets .num {
-    text-align: left;
-  }
-
-  .maint-assets td[data-label]::before {
-    content: attr(data-label);
-    display: block;
-    font-size: var(--fs-12);
-    color: var(--text-secondary);
-  }
-
-  .maint-assets .maint-not-placed {
-    border-top: 2px solid var(--border);
-  }
-
-  .maint-assets .maint-not-placed td {
-    border-top: 0;
-  }
-}
-
-/* A filter that's on, above a list, with the way to clear it. */
-.maint-filter-note {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  gap: var(--space-2);
-  margin: 0 0 var(--space-3);
-}
-
 /* A photo thumbnail is a button (keyboard-reachable), drawn as just the image. */
 .maint-photo-btn {
   display: block;
   width: 100%;
-  padding: 0;
-  border: none;
-  background: none;
-  box-shadow: none;
   border-radius: var(--radius-md);
   cursor: pointer;
 }
 .maint-photo-btn:focus-visible { outline: none; box-shadow: var(--focus-ring); }
-.maint-photo-btn:hover:not(:disabled) { background: none; opacity: 0.9; }
-
-/* Assets' landing: links to the register's other pages (they aren't in the menu). */
-.assets-links { display: flex; flex-wrap: wrap; gap: var(--space-1) var(--space-4); margin: calc(-1 * var(--space-1)) 0 var(--space-3); font-size: var(--fs-14); }
-.assets-links a { color: var(--accent-text); font-weight: 500; }
+.maint-photo-btn:hover:not(:disabled) { opacity: 0.9; }
 
 /* A work order's Readings and settings: a label (name, then why and the last value) and a value box per point. */
 .wor-row { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-1) var(--space-3);
@@ -527,23 +322,13 @@ button.maint-toggle {
 .wor-label { display: flex; flex-direction: column; min-width: 0; flex: 1 1 14rem; }
 .wor-name { font-weight: 500; overflow-wrap: anywhere; }
 .wor-detail { overflow-wrap: anywhere; }
-.wor-input { width: 9rem; max-width: 100%; }
 .wor-other { margin-top: var(--space-2); }
-.wor-other summary { cursor: pointer; padding: var(--space-1) 0; }
-.wor-taken-head { font-size: var(--fs-16); margin: var(--space-3) 0 var(--space-1); }
+.wor-taken-head { font-size: var(--fs-16); line-height: var(--lh-16); margin: var(--space-3) 0 var(--space-1); }
 .maint-line-readings { margin-left: var(--space-2); }
 
-/* The Maintenance page's time-zone line: the sentence, then "Use <zone>" and the
-   link to choose another, wrapping on a phone. */
-.maint-tz {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--space-1) var(--space-2);
-}
-
 /* A work package's work order: a line per task, answered Done, a problem or Not done. */
-.pkg-lines { list-style: none; margin: 0; padding: 0; }
+.pkg-lines,
+.fr-open { list-style: none; margin: 0; padding: 0; }
 .pkg-line { display: flex; flex-direction: column; gap: var(--space-1-5); padding: var(--space-2) 0; min-width: 0; }
 .pkg-line + .pkg-line { border-top: 1px solid var(--border-subtle); }
 .pkg-line-name { overflow-wrap: anywhere; }
@@ -557,6 +342,7 @@ button.maint-toggle {
 .maint-answer {
   margin: var(--space-1) 0 var(--space-3);
   font-size: var(--fs-16);
+  line-height: var(--lh-16);
 }
 .maint-filters { margin-top: 0; margin-bottom: var(--space-2); }
 /* The area picker shrinks to the bar (a long location name mustn't widen the page). */
@@ -567,25 +353,9 @@ button.maint-toggle {
   .maint-filters label { flex: 1 1 100%; }
   .maint-filters label select, .maint-filters label .sel-trigger { flex: 1 1 auto; width: 0; }
 }
-.maint-subhead {
-  margin: var(--space-4) 0 var(--space-1-5);
-  font-size: var(--fs-14);
-}
 .maint-nowrap { white-space: nowrap; }
-.maint-head.maint-wrap { flex-wrap: wrap; }
-.maint-create {
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: var(--space-2);
-}
-/* A table row that doesn't open anything: spaced like a list's rows (.lib-row). */
-.lib-table tr.maint-plain-row td {
-  padding: var(--space-3) var(--space-3);
-  border-bottom: 1px solid var(--border-subtle);
-  font-size: var(--fs-14);
-  vertical-align: middle;
-}
+/* A cell of a few words in a table that scrolls sideways: a few lines on a phone, not a word on each. */
+.maint-words { min-width: 7.5rem; white-space: normal; }
 .maint-dl {
   display: grid;
   grid-template-columns: max-content 1fr;
@@ -607,73 +377,42 @@ button.maint-toggle {
 /* A work package's own page: the content, and Edit in a pane beside it. */
 .pkg-page { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-4); align-items: start; }
 .pkg-page.is-editing { grid-template-columns: minmax(0, 1fr) minmax(320px, 400px); }
-.pkg-main { min-width: 0; }
-.pkg-main > .card:first-child { margin-top: 0; }
+.pkg-main { min-width: 0; display: flex; flex-direction: column; gap: var(--space-6); }
+@media (max-width: 720px) { .pkg-main { gap: var(--space-4); } }
 .pkg-page.is-editing .pkg-edit { position: sticky; top: 12px; max-height: calc(100vh - 24px); overflow: auto; }
 .pkg-edit-form { padding: var(--space-3) var(--space-4) var(--space-4); display: flex; flex-direction: column; gap: var(--space-1); }
 .pkg-edit-form textarea { width: 100%; resize: vertical; }
 .pkg-rules { border: 1px solid var(--border-subtle); border-radius: var(--radius-md); padding: var(--space-2) var(--space-3); margin: var(--space-2) 0; min-width: 0; }
-.pkg-rules legend { font-size: var(--fs-13); color: var(--text-secondary); padding: 0 var(--space-1); }
+.pkg-rules legend { font-size: var(--fs-13); line-height: var(--lh-13); color: var(--text-secondary); padding: 0 var(--space-1); }
 .pkg-rule { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-1-5) var(--space-2); padding: var(--space-1-5) 0; }
 .pkg-rule + .pkg-rule { border-top: 1px solid var(--border-subtle); }
-.pkg-rule-name { flex: 1 1 100%; font-size: var(--fs-14); overflow-wrap: anywhere; }
-.pkg-rule-n { width: 5em; }
-.pkg-edit-actions { display: flex; flex-wrap: wrap; gap: var(--space-2); margin-top: var(--space-2); }
+.pkg-rule-name { flex: 1 1 100%; font-size: var(--fs-14); line-height: var(--lh-14); overflow-wrap: anywhere; }
+.pkg-edit-actions { margin-top: var(--space-2); }
+/* Why a line was left off its visit: a sentence, so its column stays readable on a phone (the table scrolls). */
+.pkg-left-off { min-width: 14rem; }
 .pkg-notes { white-space: pre-wrap; }
 @media (max-width: 1100px) {
   .pkg-page.is-editing { grid-template-columns: minmax(0, 1fr) minmax(300px, 340px); }
 }
 
-/* Field reports: one report opened under its row. */
-.field-report {
+/* Requests: the list's first column, then one request's words, photos and sound. */
+.request-name { min-width: 200px; overflow-wrap: anywhere; }
+.request-said {
   display: grid;
   gap: var(--space-2);
   max-width: 900px;
 }
-.field-report-panel {
-  border-top: 1px solid var(--border);
-  margin-top: var(--space-3);
-  padding-top: var(--space-3);
-}
-.field-report-panel h3 {
-  margin: 0 0 var(--space-2);
-}
-.field-report-name {
-  min-width: 200px;
-}
-tr.field-report-open {
-  background: var(--accent-subtle);
-}
-.field-report-notes {
+.request-words {
   margin: 0;
   white-space: pre-wrap;
   overflow-wrap: anywhere;
 }
-.field-report-sound {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--space-2);
-}
-.field-report-sound audio {
-  max-width: 100%;
-}
-.field-report-actions {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--space-2);
-}
-.field-report-actions .grow {
-  flex: 1;
-}
+.request-sound audio { max-width: 100%; }
 
 /* A package group's "Raise this visit" in Due soon: beside its name, wrapping on a phone. */
 .maint-group-btn { margin-left: var(--space-2); vertical-align: middle; }
 
 /* A place with no positions yet: the sentence, then its main action under it. */
-.maint-empty-add { display: flex; flex-direction: column; align-items: flex-start; gap: var(--space-2); }
-.maint-head { flex-wrap: wrap; gap: var(--space-2); }
 
 /* Assets' Excel import and export (TreeSheetPane): a card under the header, above the list
    (on a phone it takes the screen, TreeSheetPane.css). */
@@ -698,7 +437,7 @@ tr.field-report-open {
   display: flex;
   flex-direction: column;
   gap: var(--space-1);
-  min-height: 44px;
+  min-height: var(--control-touch);
   padding: var(--space-3) 0;
   color: var(--text);
   text-decoration: none;
@@ -717,9 +456,6 @@ tr.field-report-open {
 }
 
 .maint-card-meta {
-  font-size: var(--fs-13);
-  line-height: var(--lh-13);
-  color: var(--text-secondary);
   font-variant-numeric: tabular-nums;
 }
 
@@ -727,3 +463,54 @@ tr.field-report-open {
   color: var(--danger-text);
   font-weight: 500;
 }
+
+/* A card row's ⋯ (RowMore) at the right, centred on the row; the link keeps the rest of the row. */
+.maint-cards > li { position: relative; }
+.maint-cards > li:has(> .row-more) > .maint-card-row { padding-right: calc(var(--control-lg) + var(--space-2)); }
+.maint-cards > li > .row-more {
+  position: absolute;
+  top: 50%;
+  right: var(--space-1);
+  transform: translateY(-50%);
+}
+/* My work: Start at a row's right, the link keeping the rest of it. */
+.my-work-row > .maint-card-row { flex: 1 1 auto; min-width: 0; }
+.my-work-row > button { flex: none; }
+/* A card row's tick box, at the left. */
+.maint-cards > li:has(> .maint-card-pick) > .maint-card-row { padding-left: calc(var(--control-lg) + var(--space-1)); }
+.maint-cards > li > .maint-card-pick { position: absolute; top: 0; bottom: 0; left: var(--space-3); align-items: center; }
+
+/* A record's own page (a position, an item, a part, a work order, a place): one Panel inline at page
+   width (Panel.jsx), bare, drawing no frame of its own; its parts are Panel sections, each a
+   bordered card with a ruled head that folds. A maintenance card on its own (the Classes tab, a
+   class's forecast under Forecasts) is the same Panel section, `page` (Panel.css: a page card). */
+.maint-record.pnl-inline { display: block; border: 0; border-radius: 0; box-shadow: none; background: transparent; overflow: visible; }
+.maint-record > .pnl-sec { margin-top: var(--space-6); box-shadow: var(--shadow-sm); }
+/* A section's own buttons sit on its head's row, and wrap under the title on a phone. */
+/* A picker in a section's head (Open work orders: In <location>): a long location path shortens the
+   box rather than widening the page on a phone. */
+.pnl-sec-head > label { min-width: 0; max-width: 100%; }
+.pnl-sec-head > label select, .pnl-sec-head > label .sel-trigger { min-width: 0; max-width: 100%; text-overflow: ellipsis; }
+.pnl-sec-head > .maint-row { margin: 0; flex: 0 1 auto; min-width: 0; flex-wrap: wrap; justify-content: flex-end; }
+/* A wide table in a card scrolls inside it, never the page sideways. */
+.maint-record > .pnl-sec > .pnl-sec-body { overflow-x: auto; }
+@media (max-width: 720px) {
+  .maint-record > .pnl-sec { margin-top: var(--space-4); }
+  .maint-record > .pnl-sec > .pnl-sec-head { flex-wrap: wrap; }
+}
+
+/* A checklist line that asks for more than a tick (ChecklistLine.jsx), and what each asks for in the task's form (ChecklistField.jsx). */
+.ck-line { padding: var(--space-2) 0; min-width: 0; }
+.ck-line > input { width: 100%; max-width: 32rem; }
+.ck-line-ask { width: 100%; }
+.ck-line-text { flex: 1 1 14rem; min-width: 0; overflow-wrap: anywhere; }
+.ck-wrong { color: var(--danger-text); overflow-wrap: anywhere; }
+.ck-ask { min-width: 0; }
+.ck-ask + .ck-ask { border-top: 1px solid var(--border-subtle); padding-top: var(--space-3); }
+.ck-ask-more > * { flex: 1 1 8rem; min-width: 0; }
+
+/* When an asset was stopped (AssetStops.jsx): what and how long, then its button and ⋯. */
+.stop-list { list-style: none; padding-left: 0; }
+.stop-list li { padding: var(--space-2) 0; }
+.stop-list li + li { border-top: 1px solid var(--border-subtle); }
+.stop-what { flex: 1 1 auto; min-width: 0; overflow-wrap: anywhere; }

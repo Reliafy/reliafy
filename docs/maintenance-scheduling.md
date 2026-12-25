@@ -653,8 +653,8 @@ Keep to the project's rules (`CLAUDE.md`):
   now = calendar_next("weibull", bearing, age=200, unit="Days", today="2026-10-18",
                       opportunities=shuts, failure_cost=400, anytime_cost=150)
   now["recommendation"]
-  # "Keep it: replace it at the shut on 17 Mar 2027. Replacing now becomes the
-  #  best choice from an age of 264 days."
+  # "Minimum-cost choice: replace at the shut on 17 Mar 2027. Age from which
+  #  replacing now is the minimum-cost choice: 264 days."
   ```
 
   - **Dates to model time:** today is 0, at the start of the day; a model in
@@ -1010,7 +1010,7 @@ Saturday of every month, the first Tuesday of November every year.
 ## The forecast on a position
 
 `backend/maintenance/position_forecast.py`: a position and everything inside it (inside the asset
-opened), from today to the end of the last whole period. Tasks on dates are the library's
+opened), from today for exactly `periods` periods (12 months from 2 Dec ends on 1 Dec). Tasks on dates are the library's
 `Task.due` (each assumed done on its due date; an interval counts again from then, a pattern keeps
 its dates; a date set by hand comes first); work per period is `work_by_period` per position,
 summed; failures per period are `failures_by_period` for the life model in use on each position

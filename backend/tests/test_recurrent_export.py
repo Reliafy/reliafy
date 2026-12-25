@@ -217,3 +217,51 @@ def test_a_repairable_model_saved_before_the_unit_loads_with_its_saved_unit(api)
     assert "unit" not in (before["serialized"].get("model") or {})
     assert _fresh_live(detail["id"]).unit == "Hours"
     assert coll.find_one(key)["serialized"] == before["serialized"]
+
+
+@pytest.mark.parametrize("model", ["crow_amsaa", "duane", "hpp", "cox_lewis"])
+def test_the_script_prints_the_next_failure_the_calculator_gives(api, tmp_path, model):
+    detail = _save(api, {**FLEET_FORM, "model": model}, _events_csv())
+    res = detail["results"]
+    age = float(res["end_of_observation"])
+    nf = api.post(f"/api/recurrent/models/{detail['id']}/next-failure",
+                  json={"age": age, "within": [age / 10], "quantiles": [0.5]}).json()
+    out = python_scripts.run(_script(api, detail["id"]), tmp_path)
+    row = out[f"Chance of a failure in the next {age / 10:g}"]
+    python_scripts.close(row["value"], nf["within"][0]["prob_failure"])
+    python_scripts.close(row["bound"], nf["within"][0]["prob_failure_upper"])
+    med = out["Median time to the next failure"]
+    python_scripts.close(med["value"], nf["quantiles"][0]["time_ahead"])
+    python_scripts.close(med["bound"], nf["quantiles"][0]["time_ahead_lower"])
+
+
+@pytest.mark.parametrize("model", ["grp_i", "grp_ii", "ara", "ari", "g1", "renewal"])
+def test_the_script_prints_an_imperfect_repair_next_failure_with_its_bounds(api, tmp_path, model):
+    import re
+
+    form = {**FLEET_FORM, "model": model, **({"dist": "weibull"} if model == "renewal" else {})}
+    detail = _save(api, form, _events_csv())
+    source = _script(api, detail["id"])
+    age = float(re.search(r"^AGE = (.+)$", source, re.M).group(1))
+    ahead = float(re.search(r"^AHEAD = (.+)$", source, re.M).group(1))
+    nf = api.post(f"/api/recurrent/models/{detail['id']}/next-failure",
+                  json={"age": age, "within": [ahead], "quantiles": [0.5]}).json()
+    assert nf["within"][0]["prob_failure_upper"] is not None
+    out = python_scripts.run(source, tmp_path)
+    row = out[f"Chance of a failure in the next {ahead:g}"]
+    python_scripts.close(row["value"], nf["within"][0]["prob_failure"])
+    python_scripts.close(row["bound"], nf["within"][0]["prob_failure_upper"])
+    med = out["Median time to the next failure"]
+    python_scripts.close(med["value"], nf["quantiles"][0]["time_ahead"])
+    python_scripts.close(med["bound"], nf["quantiles"][0]["time_ahead_lower"])
+
+
+def test_blank_failure_modes_script_counts_what_the_page_counts(api, tmp_path):
+    """SUP-J15: rows with a blank failure mode (no status column) aren't failures on the page, so
+    the script's data leaves them out the same way and prints the same numbers."""
+    csv = ("system,time,obs_end,mode\nA,100,1000,seal\nA,300,1000,\nA,500,1000,pump\nB,200,1000,\n"
+           "B,800,1000,seal\nB,950,1000,\nC,400,1000,\nC,600,1000,seal\n").encode()
+    detail = _save(api, {**FLEET_FORM, "mode": "mode", "model": "crow_amsaa"}, csv)
+    assert detail["results"]["n_events"] == 4
+    out = python_scripts.run(_script(api, detail["id"]), tmp_path)
+    _check_nhpp(out, detail["results"])

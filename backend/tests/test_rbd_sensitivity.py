@@ -6,14 +6,13 @@ Checked against RePyability directly (the same derivatives, its own
 block, and through the app, the queue and MCP."""
 
 import copy
-import json
 import math
+import json
 
 import matplotlib
 
 matplotlib.use("Agg")
 
-import numpy as np
 import pytest
 
 from backend.services import rbd_analysis as ra
@@ -204,6 +203,20 @@ def test_ranked_by_benefit_with_plain_words():
         rs.analyze_sensitivity(_one(), rank_by="cost")
 
 
+def test_a_shape_or_spread_step_says_how_it_moves_the_mean():
+    """The model's other parameters are held: a lognormal's mean is exp(mu + sigma²/2), so sigma from 1
+    to 0.9 takes a 48 h mean repair to 48 e^((0.81 - 1)/2) = 43.65 h (it was read as a gain from
+    steadier repairs alone)."""
+    mu = math.log(48) - 0.5
+    repair = {"source": "params", "distribution_id": "lognormal",
+              "params": [{"name": "mu", "value": mu}, {"name": "sigma", "value": 1.0}]}
+    out = rs.analyze_sensitivity(_parallel(_node("a", model=_exp(1e-3), repair=repair),
+                                           _node("b", model=_exp(1e-3), repair=_exp(0.05))))
+    rows = _rows(out)
+    assert rows["a|repairability.sigma"]["mean_moves"] == pytest.approx([48.0, 48 * math.exp((0.81 - 1) / 2)])
+    assert "mean_moves" not in rows["a|repairability.mu"]
+
+
 def test_a_bigger_step_and_counts():
     """A 50% step (halving the mean repair time is 50% shorter); one more
     repair crew is RePyability's change for one more."""
@@ -220,6 +233,29 @@ def test_a_bigger_step_and_counts():
     assert rs.parse_step("25") == 0.25
     with pytest.raises(AnalysisError):
         rs.parse_step(0.95)
+
+
+def test_one_more_spare_of_a_standby_group_against_its_closed_form():
+    """A group that runs three with one spare, each failed unit repaired at once: a step is one more spare, its
+    gain the difference of two birth-death chains (up while no more than the spares are down)."""
+    def available(running, spares, mtbf=9000, mttr=336):
+        weights = [1.0]
+        for down in range(running + spares):
+            weights.append(weights[-1] * min(running, running + spares - down) / mtbf / ((down + 1) / mttr))
+        return sum(weights[:spares + 1]) / sum(weights)
+
+    fans = {"id": "fans", "type": "standby", "position": {"x": 0, "y": 0}, "data": {
+        "label": "Fans", "k": 3, "spares": 1, "dormancy": 0,
+        "model": _exp(1 / 9000), "repair": _exp(1 / 336)}}
+    row = _rows(rs.analyze_sensitivity(_series(fans)))["fans|standby.units"]
+    assert row["change"] == "one more spare" and row["plain"].startswith("One more spare for Fans raises")
+    # The value counts the running units too, and its name says so.
+    assert (row["name"], row["shown_value"], row["shown_to"]) == ("Units, running and spare", 4, 5)
+    gain = available(3, 2) - available(3, 1)
+    assert row["effect"]["availability"] == pytest.approx(gain, rel=1e-6)
+    # With a price for the spare, what it gains for the money (the Design tab sends people here for it).
+    priced = _rows(rs.analyze_sensitivity(_series(fans), costs={"fans|standby.units": 1500.0}, order="benefit_per_cost"))
+    assert priced["fans|standby.units"]["benefit_per_cost"] == pytest.approx(gain / 1500, rel=1e-6)
 
 
 def test_over_a_window_the_derivatives_are_repyabilitys():
@@ -464,3 +500,105 @@ def test_the_exported_script_ranks_as_the_app(make, tmp_path):
         assert mine["effect"] == pytest.approx(theirs["effect"]["availability"], rel=1e-9, abs=1e-15)
         assert mine["derivative"] == pytest.approx(theirs["derivative"]["availability"], rel=1e-12)
     assert "What to improve (long run" in proc.stdout
+
+
+# ---- #1136: group intervals, impossible gains, no-effect levers, noisy directions ----------
+
+def _two_lines(policy="block"):
+    """Two identical lines in parallel, each replaced every 1,000 h in one
+    maintenance group (both stop together), the stop exponential with mean 24 h."""
+    pm = {"policy": policy, "interval": 1000, "duration": _exp(1 / 24)}
+    return _parallel(_node("a", model=_w(3000, 3), repair=_ln(2, 0.5), preventive=dict(pm), maintenance_group="turn"),
+                     _node("b", model=_w(3000, 3), repair=_ln(2, 0.5), preventive=dict(pm), maintenance_group="turn"),
+                     maintenance_groups={"turn": {"setup_cost": 0}})
+
+
+def test_a_groups_interval_is_one_lever_moved_together():
+    """ANL-J13: stepping one member's interval alone split the group's stop
+    (the lines then never came out together) and ranked that artefact a gain.
+    Hand check: the system is down only while both lines are in the stop,
+    min of two exponential(24 h) stops = 12 h a stop, so the unavailability
+    is about 12/1000 = 0.012; a 10% longer group interval gives 12/1100,
+    a gain of 12/1000 − 12/1100 = 0.0010909 (the lines' rare failures add a
+    little)."""
+    rows = _rows(rs.analyze_sensitivity(_two_lines()))
+    assert "a|preventive.interval" not in rows and "b|preventive.interval" not in rows
+    group = rows["a+b|preventive.interval"]
+    assert group["change"] == "a 10% longer replacement interval of group “turn”"
+    assert group["effect"]["availability"] == pytest.approx(12 / 1000 - 12 / 1100, rel=0.02)
+    # The derivative is the group's, moved together: about 12/T² per hour of interval.
+    assert group["derivative"]["availability"] == pytest.approx(12 / 1000 ** 2, rel=0.05)
+
+
+def test_no_gain_beyond_the_downtime_and_no_effect_levers_are_not_gains():
+    """MNE-STR-06: instant repair, so the diagram is never down (unavailability
+    ~1e-14). A numerical derivative's round-off made "a 10% shorter
+    replacement interval" a gain of 1.6e-10 (availability shown above 100%)
+    and listed "a 10% shorter mean life" as a gain. Nothing can gain more
+    than the unavailability: every lever is now "no effect" and none ranks."""
+    g = _series(_node("filter", model=_w(60, 3.2), instant_repair=True, costs={"repair": 1500},
+                      preventive={"policy": "block", "interval": 30, "cost": 40}, maintenance_group="Visit"),
+                _node("pump", model=_w(500, 2.6), instant_repair=True, costs={"repair": 6000},
+                      preventive={"policy": "block", "interval": 180, "cost": 900}, maintenance_group="Visit"),
+                maintenance_groups={"Visit": {"setup_cost": 120}}, unit="days")
+    result = rs.analyze_sensitivity(g)
+    assert result["availability"] <= 1.0
+    for row in result["levers"]:
+        assert row.get("no_effect") and row.get("benefit") is None, row["id"]
+        assert row.get("change") is None
+    assert result["top"].startswith("No lever improves")
+    assert rs._bounded({"availability": 1.6e-10}, {"unavailability": 4e-14}) == {"availability": 0.0}
+    assert rs._bounded({"availability": 0.02}, {"unavailability": 0.01}) == {"availability": 0.01}
+
+
+def test_simulated_levers_take_the_way_that_helps_not_the_noisier_one():
+    """ANL-J13: the simulated route took whichever way gave the larger noisy
+    gain, so "a 10% longer mean repair time" ranked as a gain. A step the
+    simulation can't tell from no change goes the way the lever helps (a
+    longer life, a shorter repair) and ranks below every gain it can tell."""
+    result = rs.analyze_sensitivity(_crews(), n_simulations=40, seed=3)
+    rows = result["levers"]
+    for row in rows:
+        if row.get("kind") != "mean" or row.get("distinguishable"):
+            continue
+        life = row["lever"].startswith("reliability.")
+        assert row["direction"] == ("increase" if life else "decrease"), row["id"]
+    seen_unclear = False
+    for row in rows:
+        if row.get("distinguishable") is False:
+            seen_unclear = True
+        elif seen_unclear and (row.get("benefit") or 0) > 0:
+            raise AssertionError(f"{row['id']} ranks below a step inside the noise")
+
+
+def test_a_pairs_shared_proof_test_interval_has_its_effect():
+    """Two channels in a common-cause group are tested together: the library has no derivative for that
+    interval, and the table showed "—" for it. Its effect is the rebuilt diagram's, and near the pair's own
+    formula, (1 − β)²λ²T²/3 + βλT/2."""
+    def tested(node_id, rate):
+        node = _node(node_id, model=_exp(rate), inspection={"interval": 8760})
+        node["data"].update(instant_repair=True)
+        node["data"].pop("repair", None)
+        return node
+
+    rate, beta = 3e-7, 0.05
+    edges = [("in", "a"), ("in", "b"), ("a", "v"), ("b", "v"), ("v", "out")]
+    graph = {"nodes": [{"id": "in", "type": "input", "data": {}}, tested("a", rate), tested("b", rate),
+                       tested("v", 1e-6), {"id": "out", "type": "output", "data": {}}],
+             "edges": [{"id": f"{a}-{b}", "source": a, "target": b} for a, b in edges],
+             "repairable": True, "unit": "hours", "safety_function": True,
+             "ccf_groups": [{"id": "g", "members": ["a", "b"], "beta": beta}]}
+    out = rs.analyze_sensitivity(graph)
+    pair, = [r for r in out["levers"] if r["lever"] == "inspection.interval" and r["block_id"] != "v"]
+    assert not pair.get("unranked") and pair["direction"] == "decrease" and pair["to"] == pytest.approx(7884)
+
+    def pfd(t):
+        moved = copy.deepcopy(graph)
+        for node in moved["nodes"]:
+            if node["id"] in ("a", "b"):
+                node["data"]["inspection"]["interval"] = t
+        return ra.analyze_availability(moved, t_simulation=8760)["safety"]["pfd_avg"]
+
+    assert pair["effect"]["availability"] == pytest.approx(pfd(8760) - pfd(7884), rel=1e-6)
+    by_hand = [((1 - beta) * rate * t) ** 2 / 3 + beta * rate * t / 2 for t in (8760, 7884)]
+    assert pair["effect"]["availability"] == pytest.approx(by_hand[0] - by_hand[1], rel=0.03)

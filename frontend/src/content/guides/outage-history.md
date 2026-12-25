@@ -88,7 +88,8 @@ hours. Under it:
 - **Observed MTBF**: uptime per system failure, here **2,185 hours**.
 
 The timeline shows the system up or down along the top, and each block's
-outages beneath it: failures in red, planned outages in amber.
+outages beneath it: failures in red, planned outages in pink, with
+hatching.
 
 **System outages** lists each one, with **Caused by** (the block whose outage
 took the system down) and **Also down** (blocks that were already down). In the
@@ -114,16 +115,21 @@ pessimistic, mostly about the controller.
 
 **Life and repair models from this log**, at the bottom of the tab, closes the
 loop. Press **Fit models from the log**. Reliafy fits a Weibull to each block's
-times between failures and a lognormal to its repair times:
+times between failures and a lognormal to its repair times, each parameter with
+its 90% two-sided bounds. A block with fewer than 5 failures (or repairs) gets an
+exponential instead, a constant rate, with a warning: a few failures can't pin
+down a Weibull's shape (two failures close together can give a shape over 100).
 
 ![Life and repair models fitted from the outage log, ready to put on the blocks](/guides/img/outage-02-fit.png)
 
 The times between failures are life data like any other. An up period ended by
 a failure counts as a failure. One cut short by a planned outage, or by the end
 of the window, counts as *still running* (right-censored), because the block
-hadn't failed yet. The controller's fit, α = 2,670 hours with repairs around
-4.5 hours, explains the better record: it lasts longer and is fixed faster
-than the estimate in the diagram.
+hadn't failed yet. A year of this log has only 3 or 4 failures per block, so
+each gets an exponential. The controller's, a failure rate of 0.000343 an hour
+(about 2,900 hours between failures, though its bounds run from 0.0000935 to
+0.000887) with repairs around 5 hours, explains the better record: it lasts
+longer and is fixed faster than the estimate in the diagram.
 
 Tick the blocks whose models you want and press **Use on the ticked blocks**.
 The models go onto those blocks in the builder. Save the diagram to keep them,
@@ -141,8 +147,8 @@ people you share the diagram with or on a public link.
 ## Simulation runs
 
 A different kind of history: every availability simulation you run on a
-repairable diagram is recorded. On the **Calculator** tab, open **Details**
-after a simulation and follow **Run history**. The **[Simulation runs](/systems/runs)** page
+repairable diagram is recorded. On the **Calculator** tab, open **Details
+and simulation** after a simulation and follow **Run history**. The **[Simulation runs](/systems/runs)** page
 lists them, newest first, with the availability over the window, the method,
 the runtime and who ran each one, from the app or a connected AI agent.
 

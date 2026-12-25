@@ -2,12 +2,13 @@
 re-importing without duplicates, moves, problems by row, limits, the REST and MCP
 ways in."""
 
+from backend.maintenance import runtime as maintenance_runtime
 import csv
 import io
 
 import pytest
 
-from backend.maintenance import hierarchy, service
+from backend.maintenance import hierarchy, hierarchy_columns, service
 from backend.maintenance.service import PROJECTORS, Invalid, Maintenance
 from backend.maintenance.store import GraphStore
 
@@ -85,7 +86,8 @@ def test_export_writes_every_column_with_paths_ids_items_and_side_sheets(m):
                  "name": "Feed pump A", "tag": "P-101", "position_class": "Centrifugal pump", "description": "",
                  "location": "Site A > Pump house", "item_id": ids["item"], "item": "KSB Etanorm 50",
                  "serial": "SN-1", "part_number": "ETN-50", "manufacturer": "KSB", "model": "Etanorm",
-                 "item_class": "Rotating > Pump", "installed_on": "2023-04-01"}
+                 "item_class": "Rotating > Pump", "installed_on": "2023-04-01",
+                 "counter": "", "reading": "", "read_on": ""}
     assert rows["Plant 1 > Unit 2 > Feed pump B"]["installed_on"] == "2022"  # a year stays a year
     assert rows["Plant 1"]["location"] == "Site A" and rows["Plant 1"]["parent_id"] == ""
     assert [x["path"] for x in data["locations"]] == ["Site A", "Site A > Pump house"]
@@ -123,9 +125,9 @@ def test_xlsx_and_csv_files_read_back_to_the_same_rows(m):
     wb = load_workbook(io.BytesIO(hierarchy.to_xlsx(data)))
     assert wb.sheetnames == ["Hierarchy", "Locations", "Classes", "Read me"]
     readme = [row[0] for row in wb["Read me"].iter_rows(values_only=True)]
-    assert all(h in readme for h in hierarchy.HEADINGS)
+    assert all(h in readme for h in hierarchy_columns.HEADINGS)
     text = hierarchy.to_csv(data).decode("utf-8-sig")
-    assert next(csv.reader(io.StringIO(text))) == hierarchy.HEADINGS
+    assert next(csv.reader(io.StringIO(text))) == hierarchy_columns.HEADINGS
 
 
 # ---- the round trip ------------------------------------------------------------------------------
@@ -242,6 +244,15 @@ def test_items_already_fitted_are_left_alone_with_a_note(m):
 
 # ---- problems ----------------------------------------------------------------------------------
 
+def test_a_slip_in_a_parents_name_is_offered_back(m):
+    text = ("Path\nKarri Flat\nKarri Flat > Pump set 1\nKarri Flat > Pump set 2\n"
+            "Karri Flat > Pumpset 2 > Pump\nKarri Flat > Pump set 3 > Pump\n")
+    out = hierarchy.run(m, hierarchy.read_file(text.encode(), "slip.csv"), dry_run=True)
+    said = {p["row"]: p["text"] for p in out["problems"]}
+    assert "Did you mean Karri Flat > Pump set 2?" in said[5]
+    assert "Did you mean" not in said[6]  # a third pump set nobody listed, not a slip for the second
+
+
 def test_problems_are_listed_by_row_and_nothing_is_written(m):
     _seed(m)
     text = ("Path,Name,Installed on,Fitted item,Item class\n"
@@ -250,13 +261,14 @@ def test_problems_are_listed_by_row_and_nothing_is_written(m):
             "Plant 1 > New,,,,\n"                        # 4: duplicate path
             "Plant 1 > Later,,2150-01-01,Pump,\n"        # 5: in the future
             "Plant 1 > Odd,,not a date,Pump,\n"          # 6: not a date
-            "Plant 1 > Classy,,,Pump,Rotating > Pump > New kind\n")  # 7: a new class is made, not refused
+            "Plant 1 > Classy,,2024-01-01,Pump,Rotating > Pump > New kind\n")  # 7: a new class is made, not refused
     sheets = hierarchy.read_file(text.encode(), "bad.csv")
     n = _events(m)
     dry = hierarchy.run(m, sheets, dry_run=True)
     by_row = {p["row"]: p["text"] for p in dry["problems"]}
     assert set(by_row) == {2, 4, 5, 6}
     assert "Plant 9 isn't in the file or in Reliafy" in by_row[2]
+    assert "Did you mean" not in by_row[2]  # Plant 1 is another plant, not a slip
     assert "Same path as row 3" in by_row[4]
     assert "in the future" in by_row[5] and "isn't a date" in by_row[6]
     assert dry["classes_created"] == 1 and not dry["ok"]
@@ -325,7 +337,7 @@ def api(monkeypatch):
     test_db = mongomock.MongoClient()["maint_tree_sheet"]
     monkeypatch.setattr(db, "_db", test_db)
     monkeypatch.setattr(db, "_simulated", True)
-    monkeypatch.setattr(router, "_store", GraphStore(":memory:", PROJECTORS))
+    monkeypatch.setattr(maintenance_runtime, "_store", GraphStore(":memory:", PROJECTORS))
     users = {UID: {"uid": UID, "email": "h@example.org", "name": "H", "email_verified": True},
              OTHER: {"uid": OTHER, "email": "o@example.org", "name": "O", "email_verified": True}}
     for u in users.values():
@@ -364,9 +376,11 @@ def test_rest_export_preview_import_and_again(api):
     bad = up(b"Path\nNowhere > X\n", "bad.csv", dry_run="false")
     assert bad.status_code == 422 and "Nothing imported" in bad.json()["detail"]
     assert up(b"\x00\x01garbage", "x.xlsx").status_code == 422
-    api["who"]["uid"] = OTHER  # Maintenance isn't on for them: the routes aren't there
-    assert c.get("/api/maintenance/hierarchy/export").status_code == 404
-    assert up(new, "more.csv").status_code == 404
+    # Open to every account with the tree (22 Dec 2026), each on its own: theirs is empty.
+    api["who"]["uid"] = OTHER
+    theirs = c.get("/api/maintenance/hierarchy/export", params={"format": "csv"})
+    assert theirs.status_code == 200 and "Pump" not in theirs.text
+    assert not up(new, "more.csv").json()["ok"]  # its parent, Plant 1, is the first account's, not theirs
 
 
 def test_mcp_list_tree_and_import_history_sheet_tree(env_mcp=None):
@@ -374,7 +388,7 @@ def test_mcp_list_tree_and_import_history_sheet_tree(env_mcp=None):
     from backend.maintenance import mcp_tools
 
     _, table = mcp_tools.TABLES["maintenance_workspace"]
-    assert table["import_history"][:2] == ("rows", "dry_run sheet")
+    assert table["import_history"][:2] == ("", "rows upload_id profile dry_run sheet")
     _, kinds = mcp_tools.TABLES["maintenance_list"]
     assert kinds["tree"][:2] == ("", "position_id format")
     rows = [{"path": "Plant 1"}, {"Path": "Plant 1 > Pump A", "fitted item": "Pump", "installed on": "2024"}]
@@ -485,3 +499,86 @@ def test_a_comma_csv_with_semicolons_in_a_name_stays_a_comma_csv():
     text = "Path,Tag,Description\nPlant 1,P1,\"wet; dusty\"\n"
     rows = hierarchy.read_file(text.encode(), "tree.csv")["hierarchy"]
     assert rows[0][1]["Description"] == "wet; dusty"
+
+
+def test_counters_and_a_first_reading_come_in_with_the_tree(m):
+    # SPC-J01: twelve drives' bearing hours had to be typed in one position at a time. The sheet now
+    # takes an optional Counter (its unit), Reading and Read on.
+    text = ("Path,Counter,Reading,Read on\n"
+            "Conveyor,,,\n"
+            "Conveyor > Drive 01,hours,3000,2026-12-01\n"
+            "Conveyor > Drive 02,Hours,\"30,000\",\n")
+    sheets = hierarchy.read_file(text.encode(), "drives.csv")
+    dry = hierarchy.run(m, sheets)
+    assert dry["ok"], dry["problems"]
+    assert (dry["counters_created"], dry["readings_added"]) == (2, 2)
+    assert "2 counters" in dry["summary"] and "record 2 readings" in dry["summary"]
+    hierarchy.run(m, sheets, dry_run=False)
+    drive = {p["name"]: p["id"] for p in m.s.nodes(ORG, "Position")}
+    one = [p for p in m._points_on(drive["Drive 01"]) if p["kind"] == "counter"]
+    assert len(one) == 1 and one[0]["unit"] == "hours" and one[0]["reading"] == 3000
+    assert one[0]["read_at"] == "2026-12-01"
+    two = [p for p in m._points_on(drive["Drive 02"]) if p["kind"] == "counter"]
+    assert two[0]["reading"] == 30000 and two[0]["read_at"] == m.today()  # blank Read on: the import's day
+    # The export writes them, and importing it again changes nothing (no second counter or reading).
+    row = next(r for r in hierarchy.export(m)["hierarchy"] if r["name"] == "Drive 01")
+    assert (row["counter"], row["reading"], row["read_on"]) == ("hours", "3000", "2026-12-01")
+    again = hierarchy.run(m, _sheets(hierarchy.export(m)), dry_run=False)
+    assert (again["counters_created"], again["readings_added"]) == (0, 0) and not again["notes"]
+    assert len([p for p in m._points_on(drive["Drive 01"]) if p["kind"] == "counter"]) == 1
+    # A later reading goes on the same counter; an earlier one is left alone with a note.
+    later = hierarchy.read_file(b"Path,Counter,Reading,Read on\nConveyor > Drive 01,hours,3100,2026-12-05\n", "x.csv")
+    assert hierarchy.run(m, later, dry_run=False)["readings_added"] == 1
+    early = hierarchy.read_file(b"Path,Counter,Reading,Read on\nConveyor > Drive 01,hours,2900,2026-11-01\n", "x.csv")
+    out = hierarchy.run(m, early)
+    assert out["ok"] and out["readings_added"] == 0 and "left alone" in out["notes"][0]["text"]
+    _rebuilds(m)
+
+
+def test_counter_cells_are_checked_by_row(m):
+    text = ("Path,Counter,Reading,Read on\n"
+            "A,hours,,\n"
+            "B,months,10,\n"
+            "C,hours,ten,\n"
+            "D,hours,5,2099-01-01\n")
+    out = hierarchy.run(m, hierarchy.read_file(text.encode(), "bad.csv"))
+    texts = {p["row"]: p["text"] for p in out["problems"]}
+    assert "needs both its Counter" in texts[2]
+    assert "isn't a unit of use" in texts[3]
+    assert "isn't a number" in texts[4]
+    assert "in the future" in texts[5]
+
+
+def test_a_plain_equipment_list_goes_in_as_it_is(m):
+    """Equipment, Tag, Unit fitted, Serial, Fitted on: refused for having no Path column, though
+    every column says what it is."""
+    text = ("No,Equipment,Tag,Unit fitted,Serial,Fitted on\n1,Dosing skid,,,,\n"
+            "2,Dosing pump A,DP-1A,Diaphragm pump,GD41505,2024-08-19\n"
+            "3,Dosing pump B,DP-1B,Diaphragm pump,GD41939,2025-03-04\n"
+            "4,Dosing pump 1 A,DP1A,Diaphragm pump,GD41505,2024-08-19\n")
+    sheets = hierarchy.read_file(text.encode(), "list.csv")
+    dry = hierarchy.run(m, sheets, dry_run=True)
+    assert dry["ok"], dry["problems"]
+    assert dry["columns"] == {
+        "read": [{"heading": "Equipment", "as": "Name"}, {"heading": "Unit fitted", "as": "Fitted item"},
+                 {"heading": "Serial", "as": "Item serial"}, {"heading": "Fitted on", "as": "Installed on"}],
+        "named": ["Tag"], "unused": ["No"], "flat": True}
+    # One pump listed twice: its serial is on two rows, and its tag is written two ways.
+    assert {(n["row"], n["text"]) for n in dry["notes"]} >= {
+        (5, "The tag DP1A is on row 3 too, as DP-1A."),
+        (5, "Serial GD41505 is on row 3 too: importing both makes two items with that serial. If it's one item, "
+            "remove a row.")}
+    hierarchy.run(m, sheets, dry_run=False)
+    pump = next(p for p in m.tree() if p["name"] == "Dosing pump A")
+    assert m.position(pump["id"])["fitted"]["item"]["serial"] == "GD41505"
+    # Another position with that serial: noted against the one that's there.
+    more = hierarchy.read_file(b"Name,Fitted item,Serial,Installed on\nSpare skid,Pump,GD41505,2026-01-05\n", "more.csv")
+    notes = [n["text"] for n in hierarchy.run(m, more, dry_run=True)["notes"]]
+    assert any(x.startswith("Diaphragm pump in Reliafy has the serial GD41505 already") for x in notes)
+
+
+def test_a_paths_own_equipment_column_is_still_the_item(m):
+    sheets = hierarchy.read_file(b"Path,Equipment,Installed on\nPlant > Pump,Seal kit,2026-01-05\n", "a.csv")
+    assert hierarchy.run(m, sheets, dry_run=True)["columns"]["read"] == [{"heading": "Equipment", "as": "Fitted item"}]
+    none = hierarchy.run(m, hierarchy.read_file(b"Colour,Size\nred,2\n", "b.csv"), dry_run=True)
+    assert "call it Path" in none["problems"][0]["text"]

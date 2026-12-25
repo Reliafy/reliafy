@@ -2,6 +2,7 @@
 failures, decisions with the evidence check, and the evidence-link check on
 write (the same as a study's)."""
 
+from backend.maintenance import runtime as maintenance_runtime
 import mongomock
 import pytest
 
@@ -20,7 +21,6 @@ def api(monkeypatch):
     from backend import config, db
     from backend.auth import get_current_user
     from backend.main import app
-    from backend.routers import maintenance as router
     from backend.services import samples
 
     monkeypatch.setattr(config, "AUTH_DISABLED", False)
@@ -31,7 +31,7 @@ def api(monkeypatch):
     samples.seed_samples(test_db)
     monkeypatch.setattr(db, "_db", test_db)
     monkeypatch.setattr(db, "_simulated", True)
-    monkeypatch.setattr(router, "_store", GraphStore(":memory:", PROJECTORS))
+    monkeypatch.setattr(maintenance_runtime, "_store", GraphStore(":memory:", PROJECTORS))
     user = {"uid": UID, "email": "r@example.org", "name": "R", "email_verified": True}
     test_db.users.insert_one({"_id": UID, "email": "r@example.org", "name": "R", "email_verified": True})
     app.dependency_overrides[get_current_user] = lambda: user

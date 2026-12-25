@@ -3,6 +3,8 @@ import { createPortal } from "react-dom";
 import { portalHost } from "../fullScreen.js";
 import { EDGE } from "../menuPlace.js";
 import { menuMove } from "../treeControls.js";
+import { formatCount } from "../format.js";
+import { TextInput } from "./ui/Controls.jsx";
 
 // The tree pane's ⋯ menu, beside the filter box: how far the tree is open
 // (the levels, Close everything), what it shows (the Show only filters, ticked
@@ -176,15 +178,15 @@ export default function TreeControlsMenu({
       {levels && (
         <div className="tm-sec" role="group" aria-labelledby={`${id}-lvl`}>
           <div className="tm-label" id={`${id}-lvl`}>Open to level</div>
-          <div className="tm-seg">
+          <div className="seg seg-sm seg-fill tm-seg">
             {LEVELS.map((n) => (
               <button key={n} type="button" role="menuitemradio" aria-checked={levelOn(n)} tabIndex={-1}
                       data-id={`lvl:${n}`} data-row="lvl" aria-label={`Open to level ${n}`} title={`Open to level ${n}`}
-                      className={"tm-seg-btn" + (levelOn(n) ? " on" : "")} onClick={() => levels.onLevel(n)}>{n}</button>
+                      className={"seg-btn" + (levelOn(n) ? " active" : "")} onClick={() => levels.onLevel(n)}>{n}</button>
             ))}
             <button type="button" role="menuitemradio" aria-checked={levelOn(Infinity)} tabIndex={-1}
                     data-id="lvl:all" data-row="lvl" aria-label="Open everything" title="Open everything"
-                    className={"tm-seg-btn" + (levelOn(Infinity) ? " on" : "")} onClick={() => levels.onLevel(Infinity)}>All</button>
+                    className={"seg-btn" + (levelOn(Infinity) ? " active" : "")} onClick={() => levels.onLevel(Infinity)}>All</button>
           </div>
           <button type="button" role="menuitemradio" aria-checked={levelOn(0)} tabIndex={-1} data-id="lvl:0"
                   className="ovm-item tm-item" onClick={levels.onCloseAll}>
@@ -200,22 +202,22 @@ export default function TreeControlsMenu({
                     title={c.title} className={"ovm-item tm-item" + (c.on ? " on" : "")} onClick={() => onChip(c.id)}>
               <Tick on={c.on} />{c.label}
               {c.mark && <span className={`tp-mini tm-mark ${c.mark.kind}`} aria-hidden="true">{c.mark.text}</span>}
-              {c.count != null && !c.mark && <span className="tm-n">{c.count.toLocaleString("en-AU")}<span className="sr-only"> {c.count === 1 ? "row" : "rows"}</span></span>}
+              {c.count != null && !c.mark && <span className="tm-n">{formatCount(c.count)}<span className="sr-only"> {c.count === 1 ? "row" : "rows"}</span></span>}
             </button>
           ))}
           {floor && (
             <label className="tm-item tm-floor">
               <span className="tm-floor-l">{floor.label}</span>
-              <input type="number" inputMode="numeric" min={1} max={floor.max} step={1} data-id="floor" tabIndex={-1}
+              <TextInput size="compact" type="number" inputMode="numeric" min={1} max={floor.max} step={1} data-id="floor" tabIndex={-1}
                      value={floor.value ?? ""} placeholder="any" aria-describedby={`${id}-floor`}
                      onChange={(e) => floor.onChange(e.target.value)}
                      onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); close(true); } }} />
               <span className="tm-n" id={`${id}-floor`}>
-                {floor.count != null ? `${floor.count.toLocaleString("en-AU")} ${floor.count === 1 ? "row" : "rows"}` : ""}
+                {floor.count != null ? `${formatCount(floor.count)} ${floor.count === 1 ? "row" : "rows"}` : ""}
               </span>
             </label>
           )}
-          {markNote && chips.some((c) => c.mark) && <p className="tm-note">{markNote}</p>}
+          {markNote && chips.some((c) => c.mark) && <p className="tm-note text-muted xs">{markNote}</p>}
         </div>
       )}
       {actions.length > 0 && (
@@ -228,7 +230,7 @@ export default function TreeControlsMenu({
         </>
       )}
       <div className="tm-sep" role="separator" />
-      <div className="tm-foot">
+      <div className="actions flex-nowrap items-stretch gap-1">
         {changed.length > 0 && (
           <button type="button" role="menuitem" tabIndex={-1} data-id="reset" data-row="foot" className="ovm-item tm-item tm-reset"
                   title={`Back to the whole tree, level 2 and no filters (now: ${changed.map((c) => c.label).join(", ")})`} onClick={onReset}>

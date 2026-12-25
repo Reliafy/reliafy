@@ -2,13 +2,17 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { Link, useLocation } from "react-router-dom";
 import { backInService, getOperations, takeOutOfService } from "../api.js";
 import { saveErrorText } from "../confirm.js";
-import { opsById, opsCellText, opsPhoneLine, sourceText, windowText } from "../explorerOperations.js";
+import { dutyHeadline, opsById, opsCellText, opsPhoneLine, windowText } from "../explorerOperations.js";
 import { latestOnly } from "../explorerMissions.js";
 import { useConfirm } from "./ConfirmProvider.jsx";
+import ServiceReturnDialog from "./ServiceReturnDialog.jsx";
 import Chip from "./ui/Chip.jsx";
 import { TextInput } from "./ui/Controls.jsx";
 import { DateInput } from "./ui/DateTimeInput.jsx";
 import "./OperationsTable.css";
+import { exactCost } from "../money.js";
+import EmptyState from "./ui/EmptyState.jsx";
+import { CardHeader } from "./ui/Card.jsx";
 
 // The Explorer's Operations tab (explorerOperations.js): the read of every position's operations,
 // a position row's cells, its phone line, and the shutdowns section of its details (the operating
@@ -41,7 +45,7 @@ export function OpsCell({ r, col, op, zone }) {
   }
   if (!text) return <span className="rw-blank">—</span>;
   const quiet = col.id === "duty" && op.duty?.source === "none";
-  return <span className={"ops-cell" + (quiet ? " ops-quiet" : "")} title={text}>{text}</span>;
+  return <span className={"ops-cell" + (quiet ? " text-muted sm" : "")} title={text}>{text}</span>;
 }
 
 export function opsPhoneRow(r, op) {
@@ -50,10 +54,10 @@ export function opsPhoneRow(r, op) {
   return { line: opsPhoneLine(op), status: null };
 }
 
-// The heading's one line for the position picked: "Own · Monday to Friday …".
+// The heading's one line for the position picked: "Own · Monday to Friday …"; "All the time (no duty set)".
 export function opsHeadline(op) {
   if (!op) return "";
-  return `${sourceText(op)} · ${opsCellText(op, "duty")}`;
+  return dutyHeadline(op);
 }
 
 // The details' shutdowns section: every window that takes the position off-line in the year ahead
@@ -90,27 +94,28 @@ export function OperationsShutdowns({ op, position, readOnly = null, onChanged, 
       setSaving(false);
     }
   };
+  // Out already: what its tasks' dates do is chosen in the dialog. Not begun: nothing to choose.
+  const [returning, setReturning] = useState(false);
   const back = async () => {
+    if (!planned) { setReturning(true); return; }
     const ok = await confirm({
-      title: planned ? "Cancel the outage?" : "Back in service?",
-      body: planned ? `${position.name}'s planned outage is taken off; its tasks stay due as usual.`
-        : `${position.name}'s outage ends today, and its tasks fall due again from today.`,
-      confirmLabel: planned ? "Cancel the outage" : "Back in service", pendingLabel: "Saving…", failedWhat: "end it",
+      title: "Cancel the outage?", body: `${position.name}'s planned outage is taken off; its tasks stay due as usual.`,
+      confirmLabel: "Cancel the outage", pendingLabel: "Saving…", failedWhat: "end it",
       run: () => backInService(position.id).then(() => true),
     });
-    if (ok) onChanged?.(planned ? `${position.name}'s planned outage is cancelled.` : `${position.name} is back in service.`);
+    if (ok) onChanged?.(`${position.name}'s planned outage is cancelled.`);
   };
   return (
     <section className="op-history ops-shut" aria-label="Shutdowns and outages">
-      <h3 className="op-sub">Shutdowns and outages · the year ahead</h3>
+      <CardHeader level={3} spaced title="Shutdowns and outages · the year ahead" />
       {windows.length ? (
         <ul className="td-rows">
           {windows.map((w, i) => (
             <li key={`${w.kind}:${w.package_id || w.source?.id}:${w.start}:${i}`} className="op-hist-row ops-win">
               <span>{windowText(w, { from: false })}</span>
-              <span className="lib-date">
+              <span className="text-muted sm">
                 {w.own ? "Set here" : `From ${w.source?.name || "above"}`}
-                {w.kind === "shutdown" && w.cost != null ? ` · costs ${Number(w.cost).toLocaleString("en-AU")} each time` : ""}
+                {w.kind === "shutdown" && w.cost != null ? ` · costs ${exactCost(w.cost)} each time` : ""}
                 {w.rule ? ` · ${w.rule}` : ""}
                 {w.kind === "shutdown" && w.package_id && (
                   <>{" · "}<Link to={pkgLink(w.package_id)}>Open the package</Link></>
@@ -120,8 +125,10 @@ export function OperationsShutdowns({ op, position, readOnly = null, onChanged, 
           ))}
         </ul>
       ) : (
-        <p className="lib-date">None planned here or above it. A shutdown is a work package (Maintenance tab) that takes its position off-line; an outage is set here.</p>
+        <EmptyState inline>None planned here or above it. A shutdown is a work package (Maintenance tab) that takes its position off-line; an outage is set here.</EmptyState>
       )}
+      {returning && <ServiceReturnDialog id={position.id} name={position.name} onClose={() => setReturning(false)}
+                                         onDone={(text) => { setReturning(false); onChanged?.(text); }} />}
       {failed && <p className="field-error" role="alert">{failed}</p>}
       {!readOnly && !form && (
         <div className="op-actions">
@@ -143,7 +150,7 @@ export function OperationsShutdowns({ op, position, readOnly = null, onChanged, 
             <TextInput id="ops-reason" className="op-name" value={form.reason} maxLength={200} placeholder="e.g. Rebuild" disabled={saving}
                        onChange={(e) => setForm({ ...form, reason: e.target.value })} />
           </div>
-          <p className="lib-date op-text">Its tasks, and those of everything inside it, aren&apos;t due meanwhile. Leave the date blank for today.</p>
+          <p className="text-muted op-text">Its tasks, and those of everything inside it, aren&apos;t due meanwhile. Leave the date blank for today.</p>
           <div className="op-actions">
             <button type="submit" disabled={saving}>{saving ? "Saving…" : "Save the outage"}</button>
             <button type="button" className="secondary" onClick={() => setForm(null)} disabled={saving}>Cancel</button>

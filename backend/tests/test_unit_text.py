@@ -42,10 +42,17 @@ def test_unit_in_text():
 
 def test_rbd_unit_warning_reads_lower_case():
     graph = {"unit": "Hours", "nodes": [
-        {"id": "a", "data": {"label": "Pump", "model": {"name": "Pump life", "unit": "Cycles"}}}]}
+        {"id": "a", "data": {"label": "Pump", "model": {"name": "Pump life", "unit": "flight hours"}}}]}
     (warning,) = rbd_analysis.unit_warnings(graph)
     _clean(warning)
-    assert "fitted in cycles" in warning and "diagram's unit is hours" in warning
+    assert "fitted in flight hours" in warning and "diagram's unit is hours" in warning
+    # Cycles in an hours diagram is refused until the block has a usage rate (no warning beside a number).
+    graph["nodes"][0]["data"]["model"]["unit"] = "Cycles"
+    assert rbd_analysis.unit_warnings(graph) == []
+    (blocked,) = rbd_analysis.unconverted_blocks(graph)
+    msg = rbd_analysis.unconverted_message([blocked])
+    _clean(msg)
+    assert "model in cycles" in msg and "counts in hours" in msg and "cycles per hour" in msg
     # A unit of the same kind (months in hours) is converted, not warned about.
     graph["nodes"][0]["data"]["model"]["unit"] = "Months"
     assert rbd_analysis.unit_warnings(graph) == []

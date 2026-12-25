@@ -9,6 +9,10 @@ import Card, { CardHeader } from "./ui/Card.jsx";
 import ScrollCue from "./ui/ScrollCue.jsx";
 import { useConfirm } from "./ConfirmProvider.jsx";
 import Loading from "./ui/Loading.jsx";
+import Callout from "./ui/Callout.jsx";
+import { TextInput } from "./ui/Controls.jsx";
+import LoadFailed from "./LoadFailed.jsx";
+import EmptyState from "./ui/EmptyState.jsx";
 
 // No app yet: how to connect Claude, with the MCP address to copy.
 function ConnectClaude() {
@@ -16,18 +20,18 @@ function ConnectClaude() {
   const url = `${origin}/mcp`;
   const [copied, copy] = useCopyId(url);
   return (
-    <div className="connect-empty">
+    <EmptyState card={false} className="connect-how">
       <p className="connect-lead">Connect Claude: add this address as a connector.</p>
       <div className="pl-link-url">
-        <input type="text" readOnly value={url} aria-label="MCP address" onFocus={(e) => e.target.select()} />
+        <TextInput readOnly value={url} aria-label="MCP address" onFocus={(e) => e.target.select()} />
         <button type="button" onClick={copy}>{copied ? "Copied ✓" : "Copy"}</button>
       </div>
-      <ol className="connect-steps">
+      <ol className="connect-steps text-muted sm">
         <li>In Claude, open Customize → Connectors → Add custom connector.</li>
         <li>Paste the address above and add it.</li>
         <li>Sign in to Reliafy when asked and approve. The app then shows here.</li>
       </ol>
-    </div>
+    </EmptyState>
   );
 }
 
@@ -38,13 +42,15 @@ function ConnectClaude() {
 export default function ConnectedAppsPanel() {
   const [grants, setGrants] = useState(null);
   const [error, setError] = useState(null);
+  const [loadError, setLoadError] = useState(null);
   const [busy, setBusy] = useState("");
   const { mcp } = useAppConfig();
 
   const refresh = useCallback(() => {
+    setLoadError(null);
     listOAuthGrants()
       .then((d) => setGrants(d.grants))
-      .catch((e) => setError(e.message));
+      .catch((e) => setLoadError(e.message));
   }, []);
   useEffect(() => refresh(), [refresh]);
 
@@ -65,22 +71,24 @@ export default function ConnectedAppsPanel() {
 
   return (
     <div className="set-section">
-      <p className="muted-line mt-0">
+      <p className="text-muted mt-0">
         Apps you've allowed to use Reliafy on your behalf, such as Claude. They work with
         your account's access; disconnect one to cut it off straight away.
       </p>
 
       <Card>
         <CardHeader title="Connected apps" />
-        {error && <div className="error mt-0">{error}</div>}
+        {error && <Callout tone="danger" className="mt-0">{error}</Callout>}
         {!mcp && grants?.length > 0 && <McpOnRequest />}
-        {grants === null ? (
+        {grants === null && loadError ? (
+          <LoadFailed what="Couldn't list your connected apps." error={loadError} onRetry={refresh} className="mt-0" />
+        ) : grants === null ? (
           <Loading />
         ) : grants.length === 0 ? (
           mcp ? <ConnectClaude /> : <McpOnRequest />
         ) : (
           <ScrollCue className="usage-table-wrap">
-            <table className="lib-table">
+            <table className="table">
               <thead>
                 <tr>
                   <th>App</th>
@@ -91,13 +99,13 @@ export default function ConnectedAppsPanel() {
               </thead>
               <tbody>
                 {grants.map((g) => (
-                  <tr key={g.id} className="lib-row">
+                  <tr key={g.id} className="is-clickable">
                     <td>
                       {g.client_name}
-                      {g.client_host && <span className="muted-line"> · {g.client_host}</span>}
+                      {g.client_host && <span className="text-muted"> · {g.client_host}</span>}
                     </td>
-                    <td className="lib-date">{relativeTime(g.created_at)}</td>
-                    <td className="lib-date">{g.last_used_at ? relativeTime(g.last_used_at) : "never"}</td>
+                    <td className="text-muted sm">{relativeTime(g.created_at)}</td>
+                    <td className="text-muted sm">{g.last_used_at ? relativeTime(g.last_used_at) : "never"}</td>
                     <td className="lib-actions">
                       <Button variant="ghost" size="sm" disabled={busy === g.id} onClick={() => onRevoke(g)}>
                         {busy === g.id ? "Disconnecting…" : "Disconnect"}

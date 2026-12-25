@@ -2,7 +2,7 @@ import { forwardRef, useCallback, useEffect, useId, useLayoutEffect, useRef, use
 import { createPortal } from "react-dom";
 import { portalHost } from "../fullScreen.js";
 import { bestMatchIndex, filterOptions } from "../selectSearch.js";
-import { longList, nativeSelected, optionsFromChildren } from "../selectOptions.js";
+import { longList, menuLeft, nativeSelected, optionsFromChildren, tellApart } from "../selectOptions.js";
 import { useField } from "./ui/Field.jsx";
 
 // Fully-styled dropdown replacing native <select> (whose popup list can't be
@@ -12,6 +12,9 @@ import { useField } from "./ui/Field.jsx";
 //
 //   <Select value={v} onChange={setV} options=[{value, label, hint?, disabled?}]
 //           placeholder? disabled? className? title? ariaLabel? searchable? />
+//
+// A list of saved things passes `savedAt` (when each was saved) on its options: rows
+// that would read the same then say it, and no others do.
 //
 // `searchable` puts a "Find…" box at the top of the open list (a long list of
 // saved models, a tree of positions): typing narrows it to the rows holding every
@@ -68,7 +71,7 @@ const Select = forwardRef(function Select({
   const listId = useId();
   // Written as <option> children: string values, matched the way a browser does.
   const fromChildren = options == null;
-  const all = (fromChildren ? optionsFromChildren(children) : options).map(norm);
+  const all = tellApart((fromChildren ? optionsFromChildren(children) : options).map(norm));
   const selected = fromChildren ? nativeSelected(all, value) : all.find((o) => !o._header && o.value === value);
   // Shown but not chosen (value matches no row): picking it still calls onChange.
   const matched = !!selected && (!fromChildren || selected.value === String(value ?? ""));
@@ -112,6 +115,13 @@ const Select = forwardRef(function Select({
       up,
     });
   }, []);
+
+  // Drawn at its control, then moved back if it would run off the right of the screen.
+  useLayoutEffect(() => {
+    if (!open || !pos || !menuRef.current) return;
+    const left = menuLeft(pos.left, menuRef.current.offsetWidth, window.innerWidth);
+    if (left < pos.left) setPos((p) => ({ ...p, left }));
+  }, [open, pos]);
 
   // seed: a letter typed on the closed trigger of a searchable list starts the search.
   const openMenu = (seed = "") => {
@@ -220,7 +230,8 @@ const Select = forwardRef(function Select({
         type="button"
         ref={setTrigger}
         id={id || field?.id}
-        className={"sel-trigger" + (open ? " open" : "") + (className ? " " + className : "")}
+        className={"sel-trigger" + (open ? " open" : "") + (className ? " " + className : "")
+          + (field?.size === "compact" && !/\bctl-sm\b/.test(className) ? " ctl-sm" : "")}
         onClick={() => (open ? setOpen(false) : openMenu())}
         onKeyDown={onKeyDown}
         onBlur={onBlur && blurOut}
@@ -239,7 +250,7 @@ const Select = forwardRef(function Select({
         aria-haspopup="listbox"
       >
         <span className={"sel-label" + (selected ? "" : " placeholder")}>
-          {selected ? selected.label : placeholder}
+          {selected ? selected.shown ?? selected.label : placeholder}
         </span>
         <span className="sel-chevron"><Chevron /></span>
       </button>
@@ -297,7 +308,7 @@ const Select = forwardRef(function Select({
                 aria-selected={isChosen(o)}
                 data-value={String(o.value)}
                 className={
-                  "sel-option" +
+                  "plain sel-option" +
                   (isChosen(o) ? " selected" : "") +
                   (i === active ? " active" : "") +
                   (o.disabled ? " disabled" : "")

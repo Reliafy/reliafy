@@ -2,6 +2,7 @@
 of the full reads: the overview without its tree, the RCM rollup alone, the linked
 evidence read in one query per kind, and every class's forecast in one request."""
 
+from backend.maintenance import runtime as maintenance_runtime
 import mongomock
 import pytest
 
@@ -103,12 +104,11 @@ def fapi(monkeypatch):
     from backend import config, db
     from backend.auth import get_current_user
     from backend.main import app
-    from backend.routers import maintenance as router
 
     monkeypatch.setattr(db, "_db", mongomock.MongoClient()["reliafy_forecasts"])
     monkeypatch.setattr(db, "_simulated", True)
     store = GraphStore(":memory:", PROJECTORS)
-    monkeypatch.setattr(router, "_store", store)
+    monkeypatch.setattr(maintenance_runtime, "_store", store)
     monkeypatch.setattr(config, "MAINTENANCE_ENABLED", True)
     monkeypatch.setattr(config, "MAINTENANCE_EMAILS", {"a@x.com"})
     app.dependency_overrides[get_current_user] = lambda: {

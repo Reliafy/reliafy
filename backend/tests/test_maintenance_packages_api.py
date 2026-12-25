@@ -115,13 +115,13 @@ def test_pause_season_and_out_of_service_over_mcp(env):
             {"do": "positions.out_of_service", "args": {"position_id": site["id"], "reason": "resurfacing",
                                                         "until": "2099-02-01"}}]}))
         dry = _ok(await client.call_tool("maintenance", {"action": "apply", "dry_run": True, "operations": [
-            {"do": "positions.back_in_service", "args": {"position_id": site["id"]}}]}))
+            {"do": "positions.in_service", "args": {"position_id": site["id"]}}]}))
         package = _ok(await _get(client, "package", made["results"][0]["result"]["id"]))
         position = _ok(await _get(client, "position", site["id"]))
         return made, dry, package, position
 
     made, dry, package, position = _session(env["token"], flow)
-    assert [u["do"] for u in made["undo"]] == ["positions.back_in_service", "packages.resume", "packages.retire"]
+    assert [u["do"] for u in made["undo"]] == ["positions.in_service", "packages.resume", "packages.retire"]
     assert dry["dry_run"] and dry["ok"]
     assert package["status"] == "paused" and package["pause"]["until"] == "2099-01-01"
     assert package["season"]["months"] == [1, 2, 3, 10, 11, 12]

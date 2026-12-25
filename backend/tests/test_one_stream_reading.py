@@ -84,7 +84,8 @@ def test_one_stream_fits_as_one_system(web):
 
 # ---- The dataset's own end of record ------------------------------------------
 
-_SUP_J17 = "/Users/derrynknife/Projects/reliafy/planning/testing/data/sup-j17-lift-pump-replacements.csv"
+# A real lift-pump replacement log, kept outside the repo: set RELIAFY_LIFT_PUMP_LOG to its CSV to run the check.
+_LIFT_PUMP_LOG = __import__("os").environ.get("RELIAFY_LIFT_PUMP_LOG", "")
 
 
 def _fit_form(dataset_id, **extra):
@@ -130,10 +131,10 @@ def test_a_fit_with_no_end_given_uses_the_datasets_end(web):
     assert saved.json()["results"]["end_of_observation"] == 216000
 
 
-@pytest.mark.skipif(not __import__("os").path.exists(_SUP_J17), reason="planning test data not checked out")
-def test_the_sup_j17_log_fits_to_its_datasets_end(web):
+@pytest.mark.skipif(not (_LIFT_PUMP_LOG and __import__("os").path.exists(_LIFT_PUMP_LOG)), reason="lift-pump log not given")
+def test_the_lift_pump_log_fits_to_its_datasets_end(web):
     client, _ = web
-    with open(_SUP_J17) as f:
+    with open(_LIFT_PUMP_LOG) as f:
         content = f.read()
     d = _upload(client, content, record_end=216000, not_used=["date", "genset", "part", "reason", "replacement"])
     out = client.post("/api/recurrent/fit", data=_fit_form(d["id"])).json()["results"]

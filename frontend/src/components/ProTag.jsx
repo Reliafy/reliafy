@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { getBilling } from "../api.js";
 import { useAppConfig } from "../ConfigProvider.jsx";
 import { showProTags } from "../plan.js";
+import { ProMark } from "./ui/ProPrompt.jsx";
 
 // The plan, fetched once per page load and shared by every tag.
 let billingPromise = null;
@@ -29,5 +30,5 @@ export function useProTags() {
 export default function ProTag({ always = false }) {
   const show = useProTags();
   if (!show && !always) return null;
-  return <span className="pro-tag" title="Part of Pro">Pro</span>;
+  return <ProMark />;
 }

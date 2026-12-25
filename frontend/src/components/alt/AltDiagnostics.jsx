@@ -10,7 +10,7 @@ import { Link } from "react-router-dom";
 import Plot from "../Plot.jsx";
 import { CheckCard, ChecksGrid } from "../model/ModelLayouts.jsx";
 import { diagnoseAlt } from "../../api.js";
-import { formatNumber } from "../../format.js";
+import { formatCount, formatDecimals, formatNumber } from "../../format.js";
 import { ACCENT, BAND_FILL, DATA_INK, INK, SURFACE } from "../../plotTheme.js";
 import {
   compareCheck, distanceCheck, distanceWords, levelWords, lifeCheck, shapeCheck, shapeParam,
@@ -18,6 +18,7 @@ import {
 import { altPlanLink, altPrefill } from "../../testPlanning.js";
 import { unitInText } from "../unitText.js";
 import { ciPct } from "../../levels.js";
+import { CompareDistributions } from "../LifeSummary.jsx";
 
 const SMALL = { margin: { t: 6, r: 10, b: 44, l: 54 } };
 // A tested level as a category on a small chart's axis: one stress a line.
@@ -45,7 +46,7 @@ function useDiagnostics(modelId, use) {
 }
 
 function noOwnFits() {
-  return <p className="muted-line">Not stored with this model: fit it again to see each level's own fit.</p>;
+  return <p className="text-muted">Not stored with this model: fit it again to see each level's own fit.</p>;
 }
 
 // Each level's own shape (fitted to that level alone, with its interval, 90%)
@@ -123,7 +124,7 @@ function LifeChart({ results, name }) {
 function deltaText(d) {
   if (!Number.isFinite(d)) return "—";
   if (Math.abs(d) < 0.05) return "0";
-  return `${d > 0 ? "+" : "−"}${Math.abs(d).toFixed(1)}`;
+  return `${d > 0 ? "+" : "−"}${formatDecimals(Math.abs(d), { min: 1, max: 1 })}`;
 }
 
 // Why a life model in the comparison isn't one you can fit here.
@@ -138,7 +139,7 @@ function CompareTable({ diag, unit }) {
   const u = unit ? unitInText(unit) : "";
   return (
     <>
-    <table className="mini-table">
+    <table className="table table-compact">
       <thead>
         <tr><th>Life model</th><th className="mf-num">ΔAIC</th>{hasUse && <th className="mf-num">Life at use{u ? ` (${u})` : ""}</th>}</tr>
       </thead>
@@ -147,9 +148,9 @@ function CompareTable({ diag, unit }) {
           <tr key={r.name} className={r.current ? "current" : undefined}>
             <td>
               {r.name}
-              {r.current && <span className="gof-sub"> · this model</span>}
+              {r.current && <span className="text-muted xs"> · this model</span>}
               {!r.current && !r.life_model_id && (
-                <span className="gof-sub" title={NOT_OFFERED[r.name] || "A form the library compares against; Reliafy doesn't fit it as a model."}>
+                <span className="text-muted xs" title={NOT_OFFERED[r.name] || "A form the library compares against; Reliafy doesn't fit it as a model."}>
                   {" "}· for comparison only
                 </span>
               )}
@@ -161,7 +162,7 @@ function CompareTable({ diag, unit }) {
       </tbody>
     </table>
     {rows.some((r) => !r.current && !r.life_model_id) && (
-      <p className="mf-note">
+      <p className="text-muted sm mf-pad">
         Rows marked “for comparison only” are forms the check fits for reference; they aren't offered as models
         here ({rows.filter((r) => !r.current && !r.life_model_id).map((r) => NOT_OFFERED[r.name]
           ? r.name.toLowerCase() : null).filter(Boolean).join(", ") || "see each row"}: hover for why).
@@ -175,7 +176,7 @@ function DistanceTable({ diag }) {
   const rows = diag?.extrapolation || [];
   const hasUse = rows.some((r) => r.use != null);
   return (
-    <table className="mini-table">
+    <table className="table table-compact">
       <thead>
         <tr>
           <th>Stress</th><th className="mf-num">Levels</th><th className="mf-num">Tested</th>
@@ -197,7 +198,49 @@ function DistanceTable({ diag }) {
   );
 }
 
-export default function AltDiagnostics({ results, modelId, name, use }) {
+// Best fit's ranking (the fit chose the distribution and/or the life-stress
+// relationship): the non-repairable Best fit table, with each candidate's B10
+// at the use stress when one was typed before fitting. ``onPick(distribution,
+// lifeModel)`` (a fit not saved yet) refits with the chosen pair.
+function BestFitCard({ results, onPick }) {
+  const sel = results.selection;
+  const n = sel.candidates.length;
+  const what = (sel.over || []).join(" and ") || "candidates";
+  const u = unitInText(results.unit);
+  const columns = sel.use_stress ? [{
+    key: "b10",
+    label: `B10 at use${u ? ` (${u})` : ""}`,
+    title: "The time by which 10% have failed at the use stress typed before fitting (point estimate)",
+    render: (c) => (c?.b10_use != null ? formatNumber(c.b10_use, { sig: 4 }) : "—"),
+  }] : [];
+  const stressUnit = (j) => results.stresses?.[j]?.entered_unit || results.stresses?.[j]?.unit || "";
+  const useWords = (sel.use_stress || [])
+    .map((v, j) => `${formatNumber(v)}${stressUnit(j) ? ` ${stressUnit(j)}` : ""}`).join(", ");
+  const pick = onPick ? (id) => {
+    const row = sel.candidates.find((c) => c.id === id);
+    if (row) onPick(row.distribution_id, row.life_model_id);
+  } : null;
+  const current = sel.candidates.find((c) => c.distribution_id === results.distribution_id
+    && c.life_model_id === results.life_model_id)?.id ?? null;
+  return (
+    <CheckCard className="alt-best-fit" question="Which model fits these data best?" term="Best fit"
+               finding={`Best fit compared ${n} ${n === 1 ? "candidate" : "candidates"} across the ${what}, `
+                 + "each fitted to the same data, and this model scored lowest."}
+               footer={(sel.use_stress || sel.summary) && (
+                 <>
+                   {sel.use_stress && <p className="text-muted">Use stress for the B10 column: {useWords}.</p>}
+                   {sel.summary && <p className="text-muted">{sel.summary}</p>}
+                 </>
+               )}>
+      {/* The summary goes in the footer, so the table gets the card's height. */}
+      <CompareDistributions result={{ ...results, selection: { ...sel, summary: null } }} onPick={pick} title={null}
+                            nameHeading="Life-stress · distribution"
+                            currentId={current} columns={columns} />
+    </CheckCard>
+  );
+}
+
+export default function AltDiagnostics({ results, modelId, name, use, onPick = null }) {
   const r = results || {};
   const { data: diag, busy, error } = useDiagnostics(modelId, use);
   const pending = !modelId ? SAVE_FIRST : busy ? "Running the checks…" : error ? `Couldn't run the checks: ${error}` : null;
@@ -210,29 +253,30 @@ export default function AltDiagnostics({ results, modelId, name, use }) {
   // fit) go under the check they are about.
   const notes = diag?.notes || [];
   const noteOf = (re) => notes.filter((n) => re.test(n));
-  const noteLines = (list) => list.map((n) => <p className="muted-line" key={n}>{n}</p>);
+  const noteLines = (list) => list.map((n) => <p className="text-muted" key={n}>{n}</p>);
   const stats = (r.gof || []).map((g) => `${g.label} ${formatNumber(g.value, { sig: 5 })}`);
   // Two columns of checks over the whole width: on a laptop screen each
-  // question and verdict then takes a line or two, and the charts the rest.
+  // question and finding then take a line or two, and the charts the rest.
   return (
     <ChecksGrid className="alt-checks">
+      {(r.selection?.candidates?.length || 0) > 1 && <BestFitCard results={r} onPick={onPick} />}
       <CheckCard chart question="Is the failure mechanism the same at every stress?" term="common-shape test"
-                 tone={shape?.tone} verdict={shape?.words || pending}
+                 figure={shape?.figure} finding={shape?.words || pending}
                  footer={r.distribution_id !== "exponential" && (
                    <>
-                     {shape?.detail && <p className="muted-line alt-shape-test">{shape.detail}</p>}
-                     {shape?.leftOut && <p className="muted-line">{shape.leftOut}</p>}
-                     <p className="muted-line">Dots: each level fitted alone, with its {ciPct(results, 0.9)} interval. Line and band: the model's one shape.</p>
+                     {shape?.detail && <p className="text-muted alt-shape-test">{shape.detail}</p>}
+                     {shape?.leftOut && <p className="text-muted">{shape.leftOut}</p>}
+                     <p className="text-muted">Dots: each level fitted alone, with its {ciPct(results, 0.9)} interval. Line and band: the model's one shape.</p>
                      {noteLines(noteOf(/common-shape/))}
                    </>
                  )}>
         {r.distribution_id === "exponential" ? null : <ShapeChart results={r} name={name} />}
       </CheckCard>
       <CheckCard chart question="Do the levels follow the life model?" term="lack-of-fit test"
-                 tone={life?.tone} verdict={life?.words || pending}
+                 figure={life?.figure} finding={life?.words || pending}
                  footer={(
                    <>
-                     <p className="muted-line">Dots: each level's own life, with its {ciPct(results, 0.9)} interval. Diamonds: the life the model gives it.</p>
+                     <p className="text-muted">Dots: each level's own life, with its {ciPct(results, 0.9)} interval. Diamonds: the life the model gives it.</p>
                      {noteLines(noteOf(/life-stress test/))}
                    </>
                  )}>
@@ -241,13 +285,13 @@ export default function AltDiagnostics({ results, modelId, name, use }) {
       {/* A fit not saved yet (the wizard) has the charts; the other two
           checks ask the saved model. */}
       {modelId && <CheckCard question="Would another life model fit better?" term="AIC ranking"
-                 tone={compare?.tone} verdict={compare?.words || pending}
+                 finding={compare?.words || pending}
                  footer={(
                    <>
-                     {diag && <p className="muted-line">Lower AIC is better; under 2 apart, the data can't tell two models apart.</p>}
+                     {diag && <p className="text-muted">Lower AIC is better; under 2 apart, the data can't tell two models apart.</p>}
                      {stats.length > 0 && (
-                       <p className="muted-line alt-fit-stats">
-                         This model: {stats.join(" · ")}{r.n != null ? ` · ${Number(r.n).toLocaleString()} observations` : ""}.
+                       <p className="text-muted alt-fit-stats">
+                         This model: {stats.join(" · ")}{r.n != null ? ` · ${formatCount(Number(r.n))} observations` : ""}.
                        </p>
                      )}
                      {noteLines(notes.filter((n) => !/common-shape|life-stress test/.test(n)))}
@@ -256,9 +300,9 @@ export default function AltDiagnostics({ results, modelId, name, use }) {
         {diag && <CompareTable diag={diag} unit={r.unit} />}
       </CheckCard>}
       {modelId && <CheckCard question="How far is the use stress from the tested stresses?" term="extrapolation"
-                 tone={distance?.tone} verdict={distance?.words || pending}
+                 finding={distance?.words || pending}
                  footer={plan && (
-                   <p className="muted-line">
+                   <p className="text-muted">
                      Testing again? <Link to={altPlanLink(modelId, use)}>Plan the next test from this fit</Link>.
                    </p>
                  )}>

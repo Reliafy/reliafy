@@ -12,7 +12,8 @@ all for a copy of a diagram with one change, where every other block pairs up.
 
 Like the availability analysis, the comparison runs to a precision target on
 the difference (in batches, until its confidence interval is within the
-tolerance) inside the same time budget. The exact long-run availabilities of
+tolerance, and at least 30 paired simulations differ, so a rare-event
+difference isn't judged on a handful) inside the same time budget. The exact long-run availabilities of
 both designs, and their difference, come alongside; they don't depend on the
 simulation.
 
@@ -42,7 +43,7 @@ from typing import Optional
 import numpy as np
 
 from backend.services import rbd_analysis as ra
-from backend.services import repy_compat
+from backend.services import rbd_compare_output, repy_compat
 from backend.services.rbd_analysis import AnalysisError
 from backend.warn_capture import ignore_warnings
 
@@ -55,11 +56,22 @@ _PILOT_BATCH = 2**31 - 1
 # typically moves the unavailability by a few percent, and common random
 # numbers make that precision cheap — usually one batch.
 _TOLERANCE_FRACTION = 0.2
+# A paired difference is only as well known as the simulations in which the
+# designs differ at all. Where that is rare (a second crew that matters only
+# when two blocks are down together, an extra spare), nearly every paired
+# difference is 0 and, after one batch of 500, a handful of non-zero ones
+# set the standard error: the interval is then far too narrow (ANA-SYS-03:
+# +0.000031 points, with an interval excluding the hand estimate). The run
+# goes on until at least this many simulations differ, as the normal
+# interval needs, or to its cap, where the precision isn't reached.
+_MIN_DIFFERING = 30
 
 
 def _design(graph: dict, resolve_model) -> dict:
     """A repairable RBD built exactly as the availability analysis builds it,
     with its pins/voting gates and exact long-run availability."""
+    from backend.services import rbd_repairable_expand
+    graph = rbd_repairable_expand.expand(graph, resolve_model)  # sub-system and n-identical blocks
     if not (graph or {}).get("repairable"):
         raise AnalysisError(
             "Only repairable (availability) diagrams can be compared — both "
@@ -83,8 +95,10 @@ def _design(graph: dict, resolve_model) -> dict:
             cost_rate = None
     acquisition = float(rbd.acquisition_cost)
     return {
+        "downtime": _long_run_split(graph, rbd, overrides, steady),
         "rbd": rbd,
         "graph": graph,
+        "resolve_model": resolve_model,
         "overrides": overrides,
         "steady": steady,
         # Running costs (the paired run's cost samples), and purchases too:
@@ -96,7 +110,49 @@ def _design(graph: dict, resolve_model) -> dict:
         "blocks": {nid for nid in rbd.components if nid not in gate_ids},
         # Common-cause groups (#226): in the design's figures, or not and why.
         "common_cause": ra.common_cause_status(rbd),
+        "safety": _safety(graph, rbd, resolve_model, overrides, steady),
     }
+
+
+def _safety(graph: dict, rbd, resolve_model, overrides: dict, steady) -> Optional[dict]:
+    """A safety function's PFDavg and SIL, as its own page gives them (its common-cause groups with
+    it where they can be), or None for any other diagram."""
+    from backend.services.rbd_policies import safety_summary
+
+    said = safety_summary(graph, rbd, resolve_model, overrides, steady, None, 0.0)
+    if said is None:
+        return None
+    # The highest PFD over a test cycle, just before a test: the figure beside the average on its page.
+    peak = ra._safety_pfd_at(rbd, graph, [], [], overrides, {}).get("peak_pfd")
+    return {**{k: said.get(k) for k in ("pfd_avg", "sil", "target_sil", "meets_target")},
+            **({"peak_pfd": peak} if peak else {})}
+
+
+def _long_run_split(graph: dict, rbd, overrides: dict, steady) -> Optional[dict]:
+    """The design's long-run downtime split into unplanned (failures) and
+    planned (maintenance and test time), exact, as the Calculator's Planned vs
+    unplanned works it out (:func:`rbd_maintenance.downtime_split`); each a
+    share of the time, with ``units_per_year`` to say it in time a year. None
+    where there's no exact long-run value."""
+    if steady is None:
+        return None
+    from backend.services import rbd_maintenance as rm
+    from backend.units import normalize_unit
+
+    try:
+        split = rm.downtime_split(graph, rbd, overrides, steady, None, 0.0)
+    except Exception:  # noqa: BLE001 - the comparison stands without it
+        split = None
+    per_year = rm.UNITS_PER_YEAR.get(normalize_unit(graph.get("unit")) or "")
+    outages = any(rm._has_outage(d.get("preventive")) or rm._has_outage(d.get("inspection"))
+                  for d in ((n.get("data") or {}) for n in rm.maintained_blocks(graph)))
+    if split is None and not outages:  # no planned outages: all its downtime is failures
+        total = max(1.0 - steady, 0.0)
+        return {"total": total, "unplanned": total, "planned": 0.0, "units_per_year": per_year}
+    if split is None or split.get("basis") != "exact":
+        return None
+    return {"total": split["total"], "unplanned": split["failures"], "planned": split["maintenance"],
+            "units_per_year": per_year}
 
 
 def _key(entropy) -> int:
@@ -180,6 +236,7 @@ def compare_availability(
     t_simulation: Optional[float] = None,
     n_simulations: Optional[int] = None,
     exact: bool = True,
+    periods: Optional[int] = None,
 ) -> dict:
     """Design B against design A: the difference in the window's mean
     availability (B − A) — exact where both designs have exact values over
@@ -192,7 +249,8 @@ def compare_availability(
     ``t_simulation`` is given. ``n_simulations`` runs exactly that many
     simulations of each instead of running to the precision target, and,
     like ``exact=False`` (``compare``'s ``control_variate=False``), simulates
-    every quantity."""
+    every quantity. ``periods``: the simulated periods a guarantee is counted
+    on by output (:func:`.rbd_compare_output.output_comparison`)."""
     a = _design(graph_a, resolve_model_a)
     b = _design(graph_b, resolve_model_b)
     t_chosen, capped = ra.chosen_horizon(t_simulation, graph_a, graph_b)
@@ -206,7 +264,7 @@ def compare_availability(
     simulate_all = bool(n_simulations) or not exact
     exacts = {} if simulate_all else _exact_window(a, b, t_sim, quantities)
     if all(q in exacts for q in quantities):
-        return _result(a, b, graph_a, t_sim, capped, exacts, None)
+        return _result(a, b, graph_a, t_sim, capped, exacts, None, periods)
     # Pilot: time paired replications (and learn whether the blocks' draws
     # can be replayed for common random numbers at all). A chosen window is
     # probed with a couple first, and the pilot batch skipped when it alone
@@ -262,6 +320,8 @@ def compare_availability(
         est, se = _difference(np.asarray(fa), np.asarray(fb), paired)
         # Batches that saw no downtime in either design say nothing yet.
         evidence = not expect_downtime or min(min(fa), min(fb)) < 1.0
+        if paired and evidence:
+            evidence = _differing(fa, fb) >= min(_MIN_DIFFERING, len(fa))
         reached = bool(np.isfinite(se) and z_stop * se <= tolerance and evidence)
         if reached and not n_simulations:
             break
@@ -272,6 +332,7 @@ def compare_availability(
             **_interval(est, se, z),
             "tolerance": tolerance,
             "reached": reached,
+            **({"differing": _differing(fa, fb)} if paired else {}),
             "values": (ra._f(np.mean(fa_arr)), ra._f(np.mean(fb_arr))),
         },
     }
@@ -287,7 +348,12 @@ def compare_availability(
         "common_random_numbers": paired,
         "shortened": shortened,
     }
-    return _result(a, b, graph_a, t_sim, capped, exacts, run)
+    return _result(a, b, graph_a, t_sim, capped, exacts, run, periods)
+
+
+def _differing(fa: list, fb: list) -> int:
+    """How many paired simulations gave the two designs different availabilities."""
+    return int(np.count_nonzero(np.asarray(fb) != np.asarray(fa)))
 
 
 def _interval(est: float, se: float, z: float) -> dict:
@@ -379,7 +445,7 @@ def _window_value(design: dict, t_sim: float, quantity: str) -> float:
 
 
 def _result(a: dict, b: dict, graph_a: dict, t_sim: float, capped: bool, exact: dict,
-            run: Optional[dict]) -> dict:
+            run: Optional[dict], periods: Optional[int] = None) -> dict:
     """The comparison: each quantity exact where :func:`_exact_window` found
     it, else from the paired simulation ``run`` (None: nothing simulated)."""
     sims = (run or {}).get("simulated") or {}
@@ -421,6 +487,8 @@ def _result(a: dict, b: dict, graph_a: dict, t_sim: float, capped: bool, exact: 
         row = {
             "steady_state_availability": exact_value,
             "unavailability": (1.0 - exact_value) if exact_value is not None else None,
+            "downtime": design.get("downtime"),
+            **({"safety": design["safety"]} if design.get("safety") else {}),
             "window_availability": ra._f(windows["availability"][i]),
             "window_availability_basis": differences["availability"].get("route", "simulation")
             if differences["availability"]["method"] == "exact" else "simulation",
@@ -436,6 +504,8 @@ def _result(a: dict, b: dict, graph_a: dict, t_sim: float, capped: bool, exact: 
         if costed and row["window_cost"] is not None:
             row["window_running_cost"] = ra._f(row["window_cost"] - design["acquisition"])
         designs[key] = row
+    # What each delivers, where the blocks have capacities: availability alone counts any output as up.
+    output = rbd_compare_output.output_comparison(a, b, float(t_sim), periods)
     return {
         "kind": "repairable_comparison",
         "unit": (graph_a.get("unit") or "").strip(),
@@ -445,6 +515,7 @@ def _result(a: dict, b: dict, graph_a: dict, t_sim: float, capped: bool, exact: 
         "designs": designs,
         "differences": differences,
         "cost_note": cost_note,
+        **({"output": output} if output is not None else {}),
         "n_simulations": (run or {}).get("n_simulations", 0) if simulated_any else 0,
         "max_simulations": (run or {}).get("max_simulations") if simulated_any else None,
         "common_random_numbers": (run or {}).get("common_random_numbers", True) if simulated_any else None,
@@ -476,7 +547,7 @@ def _cost_simulated(a: dict, b: dict, ca: np.ndarray, cb: np.ndarray, paired: bo
 
 
 def compare_graphs(db, graph_a: dict, graph_b: dict, owners_a, owners_b,
-                   t_simulation: Optional[float] = None) -> dict:
+                   t_simulation: Optional[float] = None, periods: Optional[int] = None) -> dict:
     """:func:`compare_availability` with each diagram's saved-model references
     resolved in its own scope (as :func:`backend.services.rbds.analyze_graph`
     resolves them)."""
@@ -486,5 +557,5 @@ def compare_graphs(db, graph_a: dict, graph_b: dict, owners_a, owners_b,
         return lambda model_id: models_service.get_live_model(db, model_id, owners)
 
     return compare_availability(
-        graph_a, graph_b, resolver(owners_a), resolver(owners_b), t_simulation=t_simulation,
+        graph_a, graph_b, resolver(owners_a), resolver(owners_b), t_simulation=t_simulation, periods=periods,
     )

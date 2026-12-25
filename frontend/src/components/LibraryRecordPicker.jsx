@@ -2,12 +2,14 @@ import { useEffect, useId, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import { getLibrarySources, searchLibrary } from "../api.js";
 import Modal from "./Modal.jsx";
-import { Select, TextInput } from "./ui/Controls.jsx";
+import { Select } from "./ui/Controls.jsx";
 import { KIND_LABEL, leftOutWords, rangeText, recordPath, sig } from "../libraryModels.js";
 import {
   defaultLibrary, facetOptions, lastLibrary, libraryOptions, moveHighlight, rememberLibrary, rowDetail, showsKind, valueText,
 } from "../libraryPicker.js";
 import "./LibraryRecordPicker.css";
+import ListSearch from "./ListSearch.jsx";
+import EmptyState from "./ui/EmptyState.jsx";
 
 // "Pick a library record": a wide modal search over the data library, opened over a dialog with
 // little room (the Fit dialog's Prior, Life model › From the data library…). A search box, the
@@ -102,9 +104,9 @@ export default function LibraryRecordPicker({ use = "prior", selectedId = null, 
            footer={<button type="button" className="secondary" onClick={onClose}>Cancel</button>}>
       <div className="lib-pick-body" onKeyDown={onKeyDown}>
         <div className="lib-pick-filters">
-          <TextInput type="search" role="combobox" aria-expanded="true" aria-controls={listId} aria-autocomplete="list"
-                     aria-activedescendant={rows[hi] ? rowId(hi) : undefined} autoFocus value={q} onChange={(e) => setQ(e.target.value)}
-                     placeholder="Name, equipment, failure mode" aria-label="Search the data library" className="lib-pick-q" />
+          <ListSearch role="combobox" aria-expanded="true" aria-controls={listId} aria-autocomplete="list"
+                      aria-activedescendant={rows[hi] ? rowId(hi) : undefined} autoFocus value={q} onChange={setQ}
+                      placeholder="Name, equipment, failure mode" label="Search the data library" className="lib-pick-q" />
           <Select aria-label="Library" value={source ?? ""} onChange={(e) => changeLibrary(e.target.value)} disabled={sources === null}>
             {libraryOptions(sources).map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
             <option value="">Every library</option>
@@ -124,7 +126,7 @@ export default function LibraryRecordPicker({ use = "prior", selectedId = null, 
             </Select>
           )}
         </div>
-        <p className="lib-pick-status" role="status">
+        <p className="lib-pick-status text-muted xs" role="status">
           {found === null ? "Searching…" : found.failed ? `The library didn't answer: ${found.failed}`
             : found.total > rows.length ? `The first ${rows.length} of ${found.total} records: search or filter to narrow them.`
               : `${found.total} ${found.total === 1 ? "record" : "records"}.`}
@@ -133,10 +135,8 @@ export default function LibraryRecordPicker({ use = "prior", selectedId = null, 
         </p>
         <div className="lib-pick-list" ref={listRef}>
           {found && !found.failed && rows.length === 0 ? (
-            <div className="lib-pick-empty">
-              <p>No records match.</p>
-              {filtered && <button type="button" className="secondary sm" onClick={clear}>Clear the filters</button>}
-            </div>
+            <EmptyState card={false} className="lib-pick-nomatch" body="No records match."
+                        action={filtered && <button type="button" className="secondary sm" onClick={clear}>Clear the filters</button>} />
           ) : (
             <>
               <div className="lib-pick-row lib-pick-head" aria-hidden="true">
@@ -148,8 +148,8 @@ export default function LibraryRecordPicker({ use = "prior", selectedId = null, 
                   <div key={r.id} id={rowId(i)} data-index={i} role="option" aria-selected={i === hi}
                        className={"lib-pick-row" + (i === hi ? " hi" : "") + (r.id === selectedId ? " chosen" : "")}
                        onClick={() => pick(r)} onMouseMove={() => i !== hi && setHi(i)}>
-                    <span className="lib-pick-name">{r.label}{r.id === selectedId ? <span className="lib-pick-now"> (chosen)</span> : null}</span>
-                    <span className="lib-pick-detail">{rowDetail(r, labels)}</span>
+                    <span className="lib-pick-name">{r.label}{r.id === selectedId ? <span className="text-muted sm"> (chosen)</span> : null}</span>
+                    <span className="lib-pick-detail text-muted xs">{rowDetail(r, labels)}</span>
                     <span className="lib-pick-col">{labels[r.equipment_type] || r.equipment_type}</span>
                     <span className="lib-pick-col">{r.failure_mode}</span>
                     <span className="lib-pick-col">{KIND_LABEL[r.kind] || r.kind}</span>
@@ -186,7 +186,7 @@ export function PickedRecord({ record, onPick }) {
     return <button type="button" className="secondary lib-picked-pick" onClick={onPick}>Pick a library record…</button>;
   }
   return (
-    <div className="lib-picked" role="group" aria-label="The library record">
+    <div className="stack gap-1" role="group" aria-label="The library record">
       <p className="lib-picked-line">
         {record.label ? <><strong>{record.label}</strong>{[valueText(record), record.source].filter(Boolean).map((x) => ` · ${x}`).join("")}</>
           : "Reading the record…"}

@@ -39,7 +39,7 @@ def test_anything_else_is_logged_and_answered_generically(exc, caplog):
     with caplog.at_level(logging.ERROR, logger="reliafy.errors"):
         text = client_message(exc)
     assert text.startswith(GENERIC) and str(exc) not in text
-    ref = re.search(r"reference ([0-9a-f]{10})", text).group(1)
+    ref = re.search(r"reference (E-[0-9A-Z]{5})", text).group(1)
     record = next(r for r in caplog.records if ref in r.getMessage())
     assert record.exc_info[1] is exc
 

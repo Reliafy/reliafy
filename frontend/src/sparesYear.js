@@ -2,6 +2,7 @@
 // answer reads. The server works the numbers out (maintenance get.spares_year); this words them.
 import { formatDate } from "./dates.js";
 import { formatNumber } from "./format.js";
+import { levelPct } from "./levels.js";
 
 // "13 Nov 2026".
 export function dayText(iso) {
@@ -18,16 +19,29 @@ export function countedText(row, today) {
   return `counted ${Math.round(days / 30.4375)} months ago`;
 }
 
+// Which stores a package's "usable now" is in (one part of get.package_parts, and how many stores there are):
+// it counts them all, and the visit takes its parts from its own. Nothing to say with one store.
+export function usableWhere(row, stores) {
+  if (!(stores > 1)) return "";
+  const from = row.draws_on || [];
+  if (!from.length) return "in all stores; none is set for this visit";
+  const here = from.reduce((n, x) => n + x.quantity, 0);
+  const names = from.map((x) => (from.length > 1 ? `${formatNumber(x.quantity)} in ${x.location.name}` : x.location.name)).join(", ");
+  if (from.length > 1) return `in all stores: ${names}, which this visit uses`;
+  if (row.usable_now > 0 && here >= row.usable_now) return `in ${names}, the store this visit uses`;
+  return `in all stores, ${here > 0 ? formatNumber(here) : "none"} in ${names}, the one this visit uses`;
+}
+
 // A count is old once it's more than 12 weeks back (or never made): the stock may be out of date.
 export function countIsOld(row, today) {
   if (!row?.counted_on) return true;
   return (new Date(`${today}T00:00:00`) - new Date(`${row.counted_on}T00:00:00`)) / 864e5 > 84;
 }
 
-// The demand: "≈ 5.4 (likely 4–7)" and its split "4.5 failures + 0.91 planned".
+// The demand: "≈ 5.4 (4–7 · 90% two-sided)" and its split "4.5 failures + 0.91 planned".
 export function demandText(d) {
   if (!d) return "";
-  return `≈ ${formatNumber(d.mean, { sig: 2 })} (likely ${formatNumber(d.p10)}–${formatNumber(d.p90)})`;
+  return `≈ ${formatNumber(d.mean, { sig: 2 })} (${formatNumber(d.low ?? d.p10)}–${formatNumber(d.high ?? d.p90)} · ${d.low != null ? levelPct(d.level) : "80%"} two-sided)`;
 }
 export function splitText(d) {
   if (!d || !(d.planned > 0)) return d && d.mean > 0 ? "all failures" : "";
@@ -39,7 +53,10 @@ export function splitText(d) {
 export function orderLines(row) {
   const out = [];
   if (row.order_now > 0) out.push(`${formatNumber(row.order_now)} now${row.arrives ? ` (lands ${dayText(row.arrives)})` : ""}`);
-  for (const o of row.order_by || []) out.push(`${formatNumber(o.qty)} by ${dayText(o.by)}`);
+  // Orders due the same day are one line ("3 by 22 Aug 2027", not "1 by 22 Aug 2027" three times).
+  const byDay = new Map();
+  for (const o of row.order_by || []) byDay.set(o.by, (byDay.get(o.by) || 0) + o.qty);
+  for (const [by, qty] of byDay) out.push(`${formatNumber(qty)} by ${dayText(by)}`);
   return out;
 }
 

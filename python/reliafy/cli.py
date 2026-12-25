@@ -16,6 +16,7 @@
     reliafy document get DOCUMENT_ID -o manual.pdf
     reliafy ingest usage fleet.csv --fleet FLEET_ID
     reliafy ingest readings readings.csv
+    reliafy ingest history history.csv --profile "Plant system" --dry-run    # items fitted, removed, failed
     reliafy ingest snapshot burst.json
     reliafy mission create --position POSITION_ID --name "10 flight-hour sortie" --length 10 \
         --hours-called "flight hours" --phase Take-off:0.2 --phase Transit:2 ...   # made once, re-runs change it
@@ -37,6 +38,7 @@ import getpass
 import glob
 import hashlib
 import json
+import math
 import os
 import sys
 import time
@@ -282,6 +284,7 @@ def _apply_globals(client: Client, ns) -> None:
         client.base_url = ns.base_url.rstrip("/")
     if getattr(ns, "token", None):
         client.token = ns.token
+        client.token_source = "the --token option"
 
 
 def cmd_login(client: Client, ns) -> int:
@@ -291,6 +294,8 @@ def cmd_login(client: Client, ns) -> int:
         print("No token given.", file=sys.stderr)
         return 2
     client.token = token
+    client.token_source = "the --token option" if ns.token else (
+        "the RELIAFY_TOKEN environment variable" if os.environ.get("RELIAFY_TOKEN") else "the token typed at login")
     account = client.call("get", "account")
     data = _config.load()
     data.update({"token": token, "base_url": client.base_url})
@@ -365,12 +370,18 @@ def _read_lives(path: str, time_column: str | None, censor_column: str | None, c
         raise ReliafyError(f"{path} has no rows.")
     cols = list(rows[0])
 
-    def numeric(c):
+    def number(text):
         try:
-            [float(r[c]) for r in rows if r[c] not in ("", None)]
-            return True
-        except ValueError:
-            return False
+            v = float(text)
+        except (TypeError, ValueError):
+            return None
+        return v if math.isfinite(v) else None
+
+    def numeric(c):
+        # A number column with a few bad cells ("n/a", a note) is still the time column; its bad rows are
+        # named below rather than the column being passed over.
+        filled = [r[c] for r in rows if (r[c] or "").strip()]
+        return bool(filled) and sum(number(v) is not None for v in filled) > len(filled) / 2
 
     time_column = time_column or next((c for c in cols if numeric(c)), None)
     if time_column not in cols:
@@ -388,14 +399,43 @@ def _read_lives(path: str, time_column: str | None, censor_column: str | None, c
                 f"Column {flag!r} looks like a censoring flag. Say how to read it: --censor-column {flag} "
                 f"(Reliafy reads 0 = failed, 1 = still running), adding --c-invert if 1 means failed.")
     data, censored, counts = [], [], []
-    for r in rows:
-        if r[time_column] in ("", None):
-            continue
-        data.append(float(r[time_column]))
+    bad: dict[str, list[str]] = {}
+
+    def problem(col, n, text):
+        text = (text or "").strip()
+        bad.setdefault(col, []).append(f"row {n:,} ({'blank' if not text else repr(text)})")
+
+    for n, r in enumerate(rows, start=1):  # rows from 1 under the header, as the server names them
+        if not any((v or "").strip() for v in r.values() if isinstance(v, str)):
+            continue  # a wholly blank row is no unit (the server drops it too)
+        t = number(r[time_column])
+        if t is None:
+            problem(time_column, n, r[time_column])
         if censor_column:
-            censored.append(int(float(r[censor_column] or 0)))
+            raw = (r[censor_column] or "").strip()
+            c = number(raw) if raw else 0.0
+            if c is None or c != int(c):
+                problem(censor_column, n, raw)
+            elif t is not None:
+                censored.append(int(c))
         if count_column:
-            counts.append(int(float(r[count_column] or 1)))
+            raw = (r[count_column] or "").strip()
+            k = number(raw) if raw else 1.0
+            if k is None or k != int(k) or k <= 0:
+                problem(count_column, n, raw)
+            elif t is not None:
+                counts.append(int(k))
+        if t is not None:
+            data.append(t)
+    if bad:
+        parts = []
+        for col, cells in bad.items():
+            shown = ", ".join(cells[:20]) + (f" and {len(cells) - 20:,} more" if len(cells) > 20 else "")
+            what = "no number" if col == time_column else "no usable value"
+            parts.append(f"{'One row has' if len(cells) == 1 else f'{len(cells):,} rows have'} {what} in "
+                         f"{col!r}: {shown}.")
+        raise ReliafyError(" ".join(parts) + f" Fill them in or leave those rows out of {path}, then run fit "
+                           "again.")
     return data, (censored or None), (counts or None), time_column, censor_column
 
 
@@ -437,14 +477,19 @@ def cmd_upload(client: Client, ns) -> int:
                                      ("record_end", getattr(ns, "record_end", None)),
                                      ("z_cols", [c.strip() for c in ns.z_cols.split(",") if c.strip()]
                                       if ns.z_cols is not None else None),
+                                     ("layout", getattr(ns, "layout", None)),
                                      ("library_id", getattr(ns, "library_id", None))) if v is not None}
+        if reading.get("layout") and not ns.unit:
+            raise ReliafyError("upload --layout warranty needs --unit: the length of one period (months, weeks…).")
         render(client.upload_dataset(ns.file, name=ns.name, sheet=ns.sheet, **reading), ns.json)
     return 0
 
 
 def cmd_import(client: Client, ns) -> int:
     if ns.what == "rbd":
-        result = client.import_rbd(ns.file, name=ns.name, format=ns.format)
+        # Sent only when asked for, so a server without the option still takes the plain import.
+        extra = {"as_fault_tree": True} if getattr(ns, "as_fault_tree", False) else {}
+        result = client.import_rbd(ns.file, name=ns.name, format=ns.format, **extra)
     elif ns.what == "rcm":
         if not ns.position:
             raise ReliafyError("import rcm needs --position POSITION_ID.")
@@ -600,6 +645,19 @@ def cmd_capture(client: Client, ns) -> int:
     return 0
 
 
+def _push_history(client: Client, ns) -> dict:
+    """A CSV file, or a JSON one: a list of rows, or {"rows": [...], "profile"?: ...}."""
+    if not ns.file.lower().endswith(".json"):
+        return client.push_history(file=ns.file, profile=ns.profile, dry_run=ns.dry_run)
+    with open(ns.file, encoding="utf-8") as fh:
+        body = json.load(fh)
+    rows = body.get("rows") if isinstance(body, dict) else body
+    if not isinstance(rows, list):
+        raise ReliafyError(f"{ns.file} should hold a list of rows, or " + '{"rows": [...]}.')
+    saved = body.get("profile") if isinstance(body, dict) else None
+    return client.push_history(rows, profile=ns.profile or saved, dry_run=ns.dry_run)
+
+
 def cmd_ingest(client: Client, ns) -> int:
     if ns.what == "usage":
         if not ns.fleet:
@@ -607,6 +665,8 @@ def cmd_ingest(client: Client, ns) -> int:
         result = client.push_usage(ns.fleet, file=ns.file)
     elif ns.what == "readings":
         result = client.push_readings(file=ns.file)
+    elif ns.what == "history":
+        result = _push_history(client, ns)
     elif ns.what == "snapshot":
         result = client.push_snapshot(file=ns.file)
     elif ns.what == "measurements":
@@ -783,8 +843,12 @@ def builtin_parser() -> argparse.ArgumentParser:
     sp.add_argument("--one-stream", dest="one_stream", action="store_true",
                     help="No item column: every row is one stream of events (one system); tags it repairable.")
     sp.add_argument("--record-end", dest="record_end", type=float, metavar="X",
-                    help="Repairable data: where observation stopped, in x's unit (216000); later fits use it.")
+                    help="Repairable data: where observation stopped, in x's unit (90000); later fits use it.")
     sp.add_argument("--unit", help="x's unit (hours, cycles, km…).")
+    sp.add_argument("--layout", choices=["warranty", "warranty_age"],
+                    help="The file is a warranty table (Nevada chart): one row per shipment, its label, units "
+                         "shipped, then its returns in each period. warranty: the columns are calendar periods "
+                         "(the staircase); warranty_age: periods in service. Needs --unit (one period).")
     sp.add_argument("--library-id", dest="library_id", metavar="LIBRARY_ID",
                     help="Also add the dataset to this library of yours, as a snapshot.")
     sp = add("import", cmd_import, "Import a diagram file (rbd), an .xlsx workbook (excel), or an RCM worksheet "
@@ -793,6 +857,9 @@ def builtin_parser() -> argparse.ArgumentParser:
     sp.add_argument("file")
     sp.add_argument("--name")
     sp.add_argument("--format", help="rbd: blocksim, openpsa, galileo, excel or repyability (default: detected).")
+    sp.add_argument("--as-fault-tree", dest="as_fault_tree", action="store_true",
+                    help="rbd, Open-PSA or Galileo only: save each top event as a fault tree instead of an RBD "
+                         "(keeps NOT gates and dynamic gates).")
     sp.add_argument("--target", help="excel: dataset, rcm or rbd.")
     sp.add_argument("--sheet")
     sp.add_argument("--position", help="rcm, or excel --target rcm: add the worksheet (.xlsx or .csv) to this "
@@ -831,12 +898,16 @@ def builtin_parser() -> argparse.ArgumentParser:
     sp.add_argument("--mine", action="store_true", help="list: only reports you made.")
     sp.add_argument("--limit", type=int)
     sp.add_argument("-o", "--output", help="download: where to save it.")
-    sp = add("ingest", cmd_ingest, "Push usage, readings, measurements or life data from a CSV file, or a signal snapshot from a JSON file.")
-    sp.add_argument("what", choices=["usage", "readings", "snapshot", "measurements", "lives"])
+    sp = add("ingest", cmd_ingest, "Push usage, readings, maintenance history, measurements or life data from a CSV file, "
+                                   "or a signal snapshot from a JSON file.")
+    sp.add_argument("what", choices=["usage", "readings", "history", "snapshot", "measurements", "lives"])
     sp.add_argument("file")
     sp.add_argument("--fleet")
     sp.add_argument("--dataset")
     sp.add_argument("--no-refit", action="store_true")
+    sp.add_argument("--profile", help="history: the name of a mapping saved in the app, which says how to read the file.")
+    sp.add_argument("--dry-run", action="store_true", dest="dry_run", help="history: check every row and say what would "
+                                                                           "be made, without writing it.")
     sp = add("mission", cmd_mission, "Missions on a maintenance position: make or change one (a re-run with the "
                                      "same --ref or name changes it), list them, or read its answers.")
     sp.add_argument("verb", choices=["create", "list", "get"])

@@ -12,12 +12,17 @@ test("a set reads in a line, and its members carry a short badge", () => {
   assert.deepEqual(badge({ ...SET, mode: "active" }), { text: "1 of 2", title: "In the redundancy set Pumps: Any 1 of 2 needed, all running" });
   assert.equal(badge(SET).text, "Standby set");
   assert.equal(badge(null), null);
+  assert.equal(setWords({ ...SET, mode: "active", k: 2 }), "All 2 needed");
+  assert.equal(badge({ ...SET, mode: "active", k: 2 }).text, "All needed");
 });
 
 test("a draft needs two members and a k below their count; percentages are checked", () => {
   const d = { ...blankDraft(), members: ["a"] };
   assert.match(draftProblems(d)[0], /at least two/);
-  assert.match(draftProblems({ ...d, members: ["a", "b"], k: 2 })[0], /from 1 to 1/);
+  assert.match(draftProblems({ ...d, members: ["a", "b"], k: 3 })[0], /from 1 to 2/);
+  // Every one needed: an active set may have k = n (look-alikes said not to back each other up); standby may not.
+  assert.deepEqual(draftProblems({ ...d, members: ["a", "b"], k: 2 }), []);
+  assert.match(draftProblems({ ...d, members: ["a", "b"], k: 2, mode: "standby" })[0], /from 1 to 1/);
   assert.deepEqual(draftProblems({ ...d, members: ["a", "b"] }), []);
   const sb = { ...d, members: ["a", "b"], mode: "standby", start: "120" };
   assert.match(draftProblems(sb)[0], /starts/);

@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { Link, useLocation } from "react-router-dom";
 import Logo from "../components/Logo.jsx";
 import { unsubscribeEmail, resubscribeEmail } from "../api.js";
+import Callout from "../components/ui/Callout.jsx";
 
 // One-click unsubscribe from product-update emails. The link in each email
 // carries a signed token (?t=); opening the page unsubscribes straight away —
@@ -62,7 +63,7 @@ export default function Unsubscribe() {
   return (
     <div className="login-wrap">
       <div className="login-card">
-        <Link className="login-brand" to="/" style={{ textDecoration: "none", color: "inherit" }}>
+        <Link className="login-brand cluster flex-nowrap gap-3" to="/" style={{ textDecoration: "none", color: "inherit" }}>
           <Logo size={34} />
           <span className="brand-name">Reliafy</span>
         </Link>
@@ -70,19 +71,19 @@ export default function Unsubscribe() {
         {state === "loading" && (
           <>
             <h1 className="login-h1">Updating your preferences…</h1>
-            <p className="login-sub">One moment.</p>
+            <p className="login-sub text-muted">One moment.</p>
           </>
         )}
 
         {state === "unsubscribed" && (
           <>
             <h1 className="login-h1">You're unsubscribed</h1>
-            <p className="login-sub">
+            <p className="login-sub text-muted">
               You've been unsubscribed from Reliafy product updates and tips
               {email ? <> (<strong>{email}</strong>)</> : null}. You'll still get
               emails you trigger yourself, like team invites and shares.
             </p>
-            {error && <div className="error mt-0 mb-3">{error}</div>}
+            {error && <Callout tone="danger" className="mt-0 mb-3">{error}</Callout>}
             <button
               type="button"
               className="secondary"
@@ -98,7 +99,7 @@ export default function Unsubscribe() {
         {state === "resubscribed" && (
           <>
             <h1 className="login-h1">You're subscribed again.</h1>
-            <p className="login-sub">
+            <p className="login-sub text-muted">
               We'll keep sending Reliafy product updates
               {email ? <> to <strong>{email}</strong></> : null} — a short
               monthly note on what's new. You can turn them off any time in{" "}
@@ -110,7 +111,7 @@ export default function Unsubscribe() {
         {state === "invalid" && (
           <>
             <h1 className="login-h1">This link doesn't work</h1>
-            <p className="login-sub">
+            <p className="login-sub text-muted">
               We couldn't match this unsubscribe link to an account — it may be
               incomplete or out of date. Sign in and turn product-update emails
               off in {settingsLink} instead.
@@ -121,7 +122,7 @@ export default function Unsubscribe() {
         {state === "error" && (
           <>
             <h1 className="login-h1">Something went wrong</h1>
-            <p className="login-sub">
+            <p className="login-sub text-muted">
               We couldn't update your preferences just now. Try the link again in
               a moment, or sign in and turn product-update emails off in{" "}
               {settingsLink}.
@@ -129,7 +130,7 @@ export default function Unsubscribe() {
           </>
         )}
 
-        <p className="login-legal">
+        <p className="login-legal text-muted xs">
           <Link to="/whats-new">What's new</Link> · <Link to="/privacy">Privacy Policy</Link>
         </p>
       </div>

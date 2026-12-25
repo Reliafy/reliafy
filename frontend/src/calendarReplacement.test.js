@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
-  buildRequest, dearer, formatDate, localToday, newShut, parseDates, timeUnit, visibleSchedule,
+  buildRequest, calendarClock, dearer, formatDate, localToday, newShut, parseDates, timeUnit, visibleSchedule,
 } from "./calendarReplacement.js";
 import { everyUnitText } from "./calendarReplacement.js";
 
@@ -75,4 +75,10 @@ test("a shut's every-unit reads with its count", () => {
   assert.equal(everyUnitText(4, "week"), "weeks");
   assert.equal(everyUnitText(1, "month"), "month");
   assert.equal(everyUnitText(2, "months"), "months");
+});
+
+test("a model in hours says it is taken to run all day, and how to give the life of a unit that doesn't", () => {
+  assert.match(calendarClock("hours"), /^Dates become hours at 24 a day \(8,766 a year\)\. For a unit that runs fewer/);
+  assert.match(calendarClock("Hours", true), /this position's duty/);
+  for (const u of ["Days", "Years", ""]) assert.match(calendarClock(u), /^Dates become model time at 24 hours, 7 days/);
 });

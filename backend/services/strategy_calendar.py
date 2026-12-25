@@ -47,6 +47,8 @@ from backend.units import canonical_unit, normalize_unit, unit_in_text
 from backend.fitting import surpyval_extras
 from backend.warn_capture import collect_warnings, ignore_warnings
 from repyability import NonRepairable, Opportunities, Opportunity
+from backend.numbers import finite_or_none as _finite
+from backend.optional import left_out
 
 #: Model units a date converts to, per day.
 UNITS_PER_DAY = {
@@ -438,14 +440,6 @@ class _Inputs:
 # ---------------------------------------------------------------------------
 
 
-def _finite(v) -> Optional[float]:
-    try:
-        f = float(v)
-    except (TypeError, ValueError):
-        return None
-    return f if math.isfinite(f) else None
-
-
 def _comparisons(inp: _Inputs, policy) -> list[dict]:
     """What simpler rules cost: running to failure, age replacement ignoring
     the shuts (with an any-day price), and replacing at every shut of a kind."""
@@ -456,6 +450,7 @@ def _comparisons(inp: _Inputs, policy) -> list[dict]:
         try:
             mean = _finite(np.atleast_1d(model.mean())[0])
         except Exception:  # noqa: BLE001
+            left_out("strategy_calendar._comparisons")
             mean = None
     part = inp.part
     if mean and mean > 0:
@@ -469,6 +464,7 @@ def _comparisons(inp: _Inputs, policy) -> list[dict]:
             found = age_part.optimal_replacement_policy()
             interval, rate = _finite(found.interval), _finite(found.cost_rate)
         except Exception:  # noqa: BLE001 - no optimum (no wear-out): it is running to failure
+            left_out("strategy_calendar._comparisons#2")
             interval, rate = None, None
         if interval is not None and rate is not None:
             out.append({"policy": "age", "label": f"Age replacement at {fmt_num(interval)} "
@@ -630,16 +626,16 @@ def _headline(inp: _Inputs, policy, comparisons: list[dict], lines: list[dict]) 
     per_year = inp.per_year(policy.cost_rate)
     used = [ln for ln in lines if ln["used"]]
     if not used:
-        how = "Run the part to failure: no planned replacement pays at these prices."
+        how = "Minimum-cost rule: run to failure."
     else:
         how = " ".join(ln["text"] for ln in used)
     rtf = next((c for c in comparisons if c["policy"] == "run_to_failure"), None)
     age = next((c for c in comparisons if c["policy"] == "age"), None)
     bits = [f"Long-run cost about {fmt_num(per_year)} a year"]
     if rtf and rtf["cost_rate"] and policy.cost_rate < rtf["cost_rate"] * 0.995:
-        bits.append(f"{1 - policy.cost_rate / rtf['cost_rate']:.0%} less than running to failure")
+        bits.append(f"run to failure about {fmt_num(inp.per_year(rtf['cost_rate']))} a year")
     if age and age["cost_rate"] and policy.cost_rate < age["cost_rate"] * 0.995:
-        bits.append(f"{1 - policy.cost_rate / age['cost_rate']:.0%} less than plain age replacement")
+        bits.append(f"plain age replacement about {fmt_num(inp.per_year(age['cost_rate']))} a year")
     return f"{how} {', '.join(bits)}."
 
 
@@ -759,6 +755,7 @@ def _next_outages(inp: _Inputs, age: float = 0.0) -> tuple[list[tuple[float, flo
         alive = float(np.ravel(inp.model.sf(age))[0])
         far = float(np.ravel(inp.model.qf(1.0 - _NEXT_FAR * alive))[0]) - age if alive > 0 else math.inf
     except Exception:  # noqa: BLE001 - no quantile function (an LFP fit): the horizon alone limits it
+        left_out("strategy_calendar._next_outages")
         far = math.inf
     found, today_shut = [], None
     seen = set()
@@ -857,15 +854,15 @@ def calendar_next(distribution_id: str, params: list, *, age, now_cost=None, **k
                          f"on {say_date(d)}, if it hasn't failed by then.")}
     u = unit_in_text(inp.unit)
     if best["kind"] == "now":
-        sentence = f"Replace it now ({fmt_num(now)})."
+        sentence = f"Minimum-cost choice: replace now ({fmt_num(now)})."
     elif best["kind"] == "outage":
-        sentence = f"Keep it: replace it at the {best.get('shut', 'next shut')} on {say_date(best['date'])}."
+        sentence = f"Minimum-cost choice: replace at the {best.get('shut', 'next shut')} on {say_date(best['date'])}."
     elif best["kind"] == "planned":
-        sentence = f"Keep it for now: replace it between shuts in about {fmt_num(best['time'])} {u}."
+        sentence = f"Minimum-cost choice: replace between shuts in about {fmt_num(best['time'])} {u}."
     else:
-        sentence = "Keep it running: no planned replacement beats running it to failure."
+        sentence = "Minimum-cost choice: run to failure."
     if replace_from is not None:
-        sentence += f" Replacing it now would be best only once it is older than {fmt_num(replace_from)} {u}."
+        sentence += f" Age from which replacing now is the minimum-cost choice: {fmt_num(replace_from)} {u}."
     return {
         "kind": "calendar_next",
         "unit": inp.unit,

@@ -5,10 +5,9 @@
 // under the pointer (the RCM function rows). The rule is written at no weight.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
-import { fileURLToPath } from "node:url";
+import { readStyles } from "./styles/chain.js";
 
-const css = readFileSync(fileURLToPath(new URL("./index.css", import.meta.url)), "utf8");
+const css = readStyles();
 
 test("the default button hover carries no weight of its own", () => {
   assert.match(css, /button:where\(:hover:not\(:disabled\)\)\s*\{\s*background: var\(--accent-hover\);/);

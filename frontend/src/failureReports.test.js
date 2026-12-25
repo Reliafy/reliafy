@@ -2,10 +2,27 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {
   CONSEQUENCES, DEFAULT_FILTERS, DESIGN_FILTERS, OPEN_STATUSES, STATUSES, STATUS_CHIPS, canMoveTo, closeBlock, consequenceLabel,
-  consequenceShort, countsSentence, defaultFoundBy, filtering, fmtWhen, historyRows, isOpen, itemText, levelText, nextStatus,
-  builtItemChoices, builtItemPlace, lifeDataText, positionsInScope, positionsWithin, ALL_STATUSES, queryParams, repeatSentence, reportLink, scopeOf, signOffText, statusLabel,
+  consequenceShort, countsSentence, defaultFoundBy, filtering, filtersOn, fmtWhen, historyRows, isOpen, itemOn, itemText, levelText, nextStatus,
+  builtItemChoices, builtItemPlace, reportsCsv, lifeDataText, positionsInScope, positionsWithin, ALL_STATUSES, queryParams, repeatSentence, reportLink, scopeOf, signOffText, statusLabel, actionWhoText, openFor, unreportedText,
 } from "./failureReports.js";
 import { buildDisplay } from "./assetTree.js";
+
+test("the item a failure was on is the one there that day, not the one fitted since", () => {
+  const fits = [
+    { from: "2027-01-14", to: null, item: { serial: "C" } },
+    { from: "2026-06-16", to: "2027-01-14", end_reason: "failure", item: { serial: "B" } },
+    { from: "2025-05-29", to: "2026-06-16", end_reason: "failure", item: { serial: "A" } },
+  ];
+  assert.equal(itemOn(fits, "2026-01-01").serial, "A");
+  assert.equal(itemOn(fits, "2026-06-16").serial, "A"); // swapped that day for the failure: the one that came out
+  assert.equal(itemOn(fits, "2027-01-14").serial, "B");
+  assert.equal(itemOn(fits, "2027-01-15").serial, "C");
+  assert.equal(itemOn(fits, "2024-01-01"), null);
+  assert.equal(itemOn(fits, "").serial, "C"); // no day given: what's there now
+  // Swapped on a planned visit that day: the new one is what's there when something fails.
+  assert.equal(itemOn([{ ...fits[0] }, { ...fits[1], end_reason: "planned" }], "2027-01-14").serial, "C");
+  assert.equal(itemOn(undefined, "2027-01-14"), null);
+});
 
 test("the loop in order, Rejected outside it", () => {
   assert.deepEqual(STATUSES, ["reported", "investigating", "corrective_action", "verifying", "closed"]);
@@ -55,11 +72,29 @@ test("the words: consequence, item line, repeat check, sign-off", () => {
     "No repeat failure at this position since 2026-10-12.");
   assert.equal(repeatSentence({ since: "2026-10-12", repeats: 2, same_mode_repeats: 1, latest: "2026-10-30" }, (d) => `[${d}]`),
     "2 repeat failures at this position since [2026-10-12], 1 of the same failure mode.");
+  assert.equal(repeatSentence({ since: "2026-10-12", set: true, repeats: 0, same_mode_repeats: 0 }),
+    "No repeat failure at this position since 2026-10-12 (the day set for the check).");
+  // Counted from a day still to come: no clean record to report yet.
+  const later = { since: "2027-02-12", repeats: 0, same_mode_repeats: 0 };
+  assert.equal(repeatSentence(later, (d) => d, "2027-01-20"), "Repeat failures are counted from 2027-02-12.");
+  assert.equal(repeatSentence(later, (d) => d, "2027-02-13"), "No repeat failure at this position since 2027-02-12.");
   assert.equal(repeatSentence({ since: null, repeats: 1, same_mode_repeats: 0 }), "1 repeat failure at this position, none of the same failure mode.");
   assert.equal(signOffText("Closed", { on: "2026-10-12", by: "Sam", note: "Seal replaced" }, (d) => d), "Closed on 2026-10-12 by Sam: Seal replaced");
   assert.equal(signOffText("Rejected", { on: "2026-10-12", by: "", note: "" }), "Rejected on 2026-10-12");
   assert.equal(signOffText("Closed", null), "");
+  assert.deepEqual([openFor("2027-01-18", "2027-08-09"), openFor("2027-01-18", "2027-01-19"), openFor("2027-01-18", "2027-01-18"), openFor(null, "2027-01-18")],
+    ["open 203 days", "open 1 day", "", ""]);
+  assert.deepEqual([unreportedText(2), unreportedText(1), unreportedText(0), unreportedText(undefined)],
+    ["2 more failures with no report", "1 more failure with no report", "", ""]);
+  // An action recorded months after it was done says both days.
+  const late = historyRows([{ at: "2027-08-09T15:00:00Z", change: "Action done: Rewrite CP-14 (Read to nights)" }], (d) => `day ${d}`,
+    [{ what: "Rewrite CP-14", status: "done", done_on: "2027-02-10", ended: { on: "2027-08-09" } }]);
+  assert.equal(late[0].change, "Action done: Rewrite CP-14 (Read to nights) · done on day 2027-02-10");
   assert.deepEqual(historyRows([{ change: "a" }, { change: "b" }]).map((h) => h.change), ["b", "a"]);
+  const given = [{ change: "Given to Robin Vale, by 2027-01-22: Look by 2027-01-20?" }, { change: "Given to Lee: By 2027-01-22" }];
+  assert.deepEqual(historyRows(given, (d) => `day ${d}`).map((h) => h.change), ["Given to Lee: By 2027-01-22", "Given to Robin Vale, by day 2027-01-22: Look by 2027-01-20?"]);
+  assert.equal(historyRows([{ change: "What will show it worked, counted from 2027-02-12, to look at on 2027-08-06: Dry from 2027-02-12" }], (d) => `day ${d}`)[0].change,
+    "What will show it worked, counted from day 2027-02-12, to look at on day 2027-08-06: Dry from 2027-02-12");
   assert.equal(defaultFoundBy({ displayName: "Dev User", email: "dev@local" }), "Dev User");
   assert.equal(defaultFoundBy({ email: "dev@local" }), "dev@local");
   assert.equal(defaultFoundBy(null), "");
@@ -161,7 +196,7 @@ test("the positions a report can be filed at from a row", () => {
 });
 
 test("a history line's time reads day first on a 24-hour clock", () => {
-  // No zone on the timestamp: the viewer's own, so the same on any machine.
+  // No zone on the timestamp: it's shown as written, so the same on any machine.
   assert.equal(fmtWhen("2026-11-01T14:05:00"), "1 Nov 2026, 14:05");
   assert.equal(fmtWhen("2026-11-01T08:04:00"), "1 Nov 2026, 08:04");
   assert.equal(fmtWhen(""), "");
@@ -171,7 +206,10 @@ test("a history line's time reads day first on a 24-hour clock", () => {
 test("a report says what it does to the life data, and opens from a work order", () => {
   assert.equal(lifeDataText({ counts: true, on: "2026-11-09", item: { name: "Diaphragm", serial: "D2" }, replaced: false }),
     "In the life data: Diaphragm (D2) counts as failed on 2026-11-09. If it's replaced later for this failure, that ends the same life: not a second failure.");
-  assert.match(lifeDataText({ counts: true, on: "2026-11-09", item: null, replaced: true }), /^In the life data: The item counts as failed on 2026-11-09, the day/);
+  assert.match(lifeDataText({ counts: true, on: "2026-11-09", item: null, replaced: true }), /^In the life data: The item counts as failed on 2026-11-09\. Its replacement ends the same life/);
+  // The age it failed at was in no part of the app the report could be read from.
+  assert.match(lifeDataText({ counts: true, on: "2026-12-13", item: { name: "Pump" }, life: { x: 846, from: "2024-08-19" } }),
+    /counts as failed on 2026-12-13, after 846 days \(2\.3 years\) fitted here\. If/);
   assert.equal(lifeDataText({ counts: false, why: "rejected: not counted as a failure" }), "Not in the life data: rejected: not counted as a failure.");
   assert.equal(lifeDataText(null), "");
   assert.equal(reportLink({ id: "r1", position_id: "p1" }), "/asset-register/explorer?arrange=positions&tab=reports&sel=p1&report=r1");
@@ -200,4 +238,68 @@ test("a report with no item, and a no fault found, say why they aren't in the li
     "Not in the life data: nothing was fitted at this position that day.");
   assert.match(lifeDataText({ counts: false, removal: true, why: "no fault found: kept as a removal, not counted as a failure" }),
     /^Not in the life data: no fault found/);
+});
+
+test("saving an investigation sends only what changed, with what was read", async () => {
+  const { investigationBody } = await import("./failureReports.js");
+  const inv = { notes: "Winding burnt", root_cause_category: "design", root_cause: "", whys: ["No grease"] };
+  // Nothing changed: nothing to put over anyone's words.
+  assert.deepEqual(investigationBody(inv, { notes: " Winding burnt ", category: "design", rootCause: "", whys: ["No grease", ""] }), { base: {} });
+  // One field changed: that field, and what it was.
+  assert.deepEqual(investigationBody(inv, { notes: "Winding burnt", category: "design", rootCause: "Undersized", whys: ["No grease"] }),
+    { root_cause: "Undersized", base: { root_cause: "" } });
+  // A category cleared goes as "" (null would keep the old one); the first save has an empty base.
+  assert.deepEqual(investigationBody(inv, { notes: "Winding burnt", category: "", rootCause: "", whys: ["No grease"] }),
+    { root_cause_category: "", base: { root_cause_category: "design" } });
+  assert.deepEqual(investigationBody(null, { notes: "Dry", category: "", rootCause: "", whys: ["", "Why"] }),
+    { notes: "Dry", whys: ["Why"], base: { notes: "", whys: [] } });
+});
+
+test("who added an action and who finished it", () => {
+  const added = { on: "2026-12-01", by: "Ana" };
+  assert.equal(actionWhoText({ status: "open", added, ended: null }), "added by Ana");
+  assert.equal(actionWhoText({ status: "done", done_on: "2026-12-12", added, ended: { on: "2026-12-13", by: "Ben", status: "done" } }),
+    "added by Ana · done by Ben, 2026-12-12, recorded 2026-12-13");
+  assert.equal(actionWhoText({ status: "done", done_on: "2026-12-12", added, ended: { on: "2026-12-12", by: "Ben", status: "done" } }),
+    "added by Ana · done by Ben, 2026-12-12");
+  assert.equal(actionWhoText({ status: "dropped", added, ended: { on: "2026-12-13", by: "Cy", status: "dropped" } }, (d) => `[${d}]`),
+    "added by Ana · dropped by Cy, [2026-12-13]");
+  // From before anyone was recorded: what's known.
+  assert.equal(actionWhoText({ status: "done", done_on: "2026-12-12", added: { by: "" } }), "done, 2026-12-12");
+  assert.equal(actionWhoText({ status: "open" }), "");
+  assert.equal(actionWhoText(null), "");
+});
+
+test("the list's count says how many aren't failures", () => {
+  const counts = { open: 2, investigating: 2, closed: 3 };
+  assert.equal(countsSentence(counts, { positions: 1 }, { notFailures: 1 }), "2 open · 5 in all (1 not a failure), at this position");
+  assert.equal(countsSentence(counts, { positions: 1 }, { notFailures: 2 }), "2 open · 5 in all (2 not failures), at this position");
+  // Something to look at hasn't been decided yet: it isn't called "not a failure" until it has.
+  assert.equal(countsSentence({ open: 1, reported: 1 }, { positions: 1 }, { notFailures: 1, undecided: 1 }), "1 open · 1 in all (1 to look at), at this position");
+  assert.equal(countsSentence(counts, { positions: 1 }, { notFailures: 3, undecided: 1 }), "2 open · 5 in all (1 to look at, 2 not failures), at this position");
+});
+
+test("how many of the list's controls are in force, for the button they fold behind", () => {
+  assert.equal(filtersOn(DEFAULT_FILTERS), 0);
+  assert.equal(filtersOn({ ...DEFAULT_FILTERS, status: "all" }), 0); // the chips show it
+  assert.equal(filtersOn({ ...DEFAULT_FILTERS, since: "2026-01-01", sort: "oldest" }, " seal "), 3);
+  assert.equal(filtersOn(DESIGN_FILTERS, "", DESIGN_FILTERS), 0);
+});
+
+test("the list as a sheet: how long each took, and the failures nobody reported under it", () => {
+  const base = { title: "Seal leaking", level: ["Line 2", "P-302"], position: { name: "P-302" }, item: { name: "Seal", serial: "S-1" }, occurred_on: "2026-01-02",
+    filed_on: "2026-01-03", failure: true, failure_mode: null, consequence: null, with: null, open_actions: 0 };
+  const [head, closed, open, look, none] = reportsCsv([
+    { ...base, label: "FR-1", status: "closed", closed_on: "2026-01-13" }, { ...base, label: "FR-2", status: "investigating", with: { name: "Alex Reid" }, open_actions: 2 },
+    { ...base, label: "FR-3", status: "closed", closed_on: "2026-01-03", failure: false, to_look_at: true, with: { name: "Robin Vale" } }],
+  [{ position: { name: "P-304", path: [{ name: "Line 2" }] }, on: "2026-03-01", item: "Seal", serial: "S-9", failure_mode: "Leaks", how: "removed for a failure" }], "2026-02-02");
+  const of = (row) => Object.fromEntries(head.map((h, i) => [h, row[i]]));
+  assert.equal(of(closed)["Days from report to sign-off"], 10);
+  assert.equal(of(closed)["Days open so far"], "");
+  assert.deepEqual([of(open)["Days open so far"], of(open).With, of(open)["Open actions"], of(open).Position], [30, "Alex Reid", 2, "Line 2 › P-302"]);
+  assert.equal(of(look)["Counts as a failure"], "No");
+  assert.equal(of(look).With, ""); // closed: with nobody now
+  assert.deepEqual([of(none).Report, of(none).Position, of(none).Serial, of(none).Happened, of(none)["Counts as a failure"], of(none)["What happened"]],
+    ["No report", "Line 2 › P-304", "S-9", "2026-03-01", "Yes", "Removed for a failure"]);
+  assert.ok([closed, open, look, none].every((r) => r.length === head.length));
 });

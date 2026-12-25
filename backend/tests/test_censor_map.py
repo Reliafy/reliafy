@@ -170,3 +170,32 @@ def test_c_map_travels_through_fit_save_refit_and_the_dataset(client):
     by_id = client.post("/api/fit/weibull",
                         data={**form, "dataset_id": body["dataset_id"], "c_map": json.dumps(_MAP)})
     assert by_id.status_code == 200, by_id.text
+
+
+_WORDS_CSV = (
+    "actuator,cycles,state\n"
+    "A1,1200,failed\nA2,2300,in service\nA3,3100,failed\nA4,800,failed\n"
+    "A5,4100,In Service\nA6,1900,failed\nA7,2600,failed\n"
+)
+
+
+def test_status_words_with_no_map_are_read_as_the_page_reads_them():
+    """ANA-API-01: an API upload kept "in service" unmapped and the fit died with
+    SurPyval's "Variable 'c' cannot contain NaN values". Common words are now read
+    at fit time, and the result is the same fit as one given the map."""
+    df = _df(_WORDS_CSV)
+    r = fitting.fit("weibull", df, {"x": "cycles", "c": "state"})
+    mapped = fitting.fit("weibull", df, {"x": "cycles", "c": "state"},
+                         options={"c_map": {"failed": 0, "in service": 1, "In Service": 1}})
+    assert [p["value"] for p in r["params"]] == pytest.approx([p["value"] for p in mapped["params"]])
+    assert r["options"]["c_map"] == {"failed": 0, "in service": 1, "In Service": 1}
+    words = {"running": 1, "suspended": 1, "removed": 1, "failed": 0, "Failed": 0}
+    assert fitting.status_words_map(pd.DataFrame({"s": list(words)}), "s") == words
+
+
+def test_an_unreadable_status_word_is_refused_by_name_with_how_to_map_it():
+    df = _df(_WORDS_CSV.replace("A2,2300,in service", "A2,2300,maybe").replace("A5,4100,In Service", "A5,4100,maybe"))
+    with pytest.raises(FitError) as err:
+        fitting.fit("weibull", df, {"x": "cycles", "c": "state"})
+    msg = str(err.value)
+    assert "'maybe' (2 rows)" in msg and "c_meanings" in msg and "cannot contain NaN" not in msg

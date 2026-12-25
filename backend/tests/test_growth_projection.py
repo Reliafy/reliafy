@@ -247,6 +247,8 @@ def test_mcp_growth_projection_from_a_saved_model(env):
 
     payload = recurrent_service.run_projection(env.db, doc, fef=FEF, test_end=400)
     recurrent_service.save_projection(env.db, doc, payload, None, A)
+    # A projection adds figures to the model's page, so the date its figures last changed moves.
+    assert env.db.recurrent_models.find_one({"_id": doc.id})["figures_changed_at"] > doc.created_at.replace(tzinfo=None)
     out = _ok(_call(env.token[A], "analyse", {"action": "growth_projection", "model_id": doc.id}))
     assert out["projected"]["mtbf"] == pytest.approx(62.8, abs=0.01)
     brief = _ok(_call(env.token[A], "get", {"kind": "model", "id": doc.id}))["growth_projection"]
@@ -361,3 +363,80 @@ def test_mcp_next_failure(env):
     assert out["unit"] == "Hours" and out["model_id"] == doc.id and "Minimal repair" in out["assumption"]
     assert "not found" in _err(_call(env.token[B], "analyse", {"action": "next_failure",
                                                                            "model_id": doc.id, "age": 400}))
+
+
+# TQE-J09's growth test: one system to 2,400 h, 14 failures; A and E fixed during the test (BC),
+# C, D and B delayed fixes (BD) at FEF 0.7.
+GROWTH_X = [22.1, 83.4, 118.4, 173.9, 216.7, 422.9, 483.7, 851.4, 886.5, 1020.2, 1333.4, 1546.8, 1661.6, 2218.6]
+GROWTH_M = ["C", "C", "A", "D", "C", "A", "D", "E", "C", "E", "E", "C", "B", "D"]
+
+
+def test_negative_a_and_bc_term_is_taken_as_zero_and_flagged():
+    """TQE-J09: with BC modes the demonstrated intensity is Crow-AMSAA's at T with the bias-corrected
+    shape, 13 * 0.58861 / 2,400 = 0.003188, below the BD modes' own rate 9 / 2,400 = 0.00375. The A
+    and BC term (their difference, -0.000562) was subtracted, inflating the projected MTBF to 1,264 h,
+    past the 1 / (0.3 * 9 / 2,400) = 888.9 h the BD fixes alone allow. It is now taken as 0 and
+    flagged; the projected MTBF and growth potential are upper limits.
+    By hand: BD modes C, D, B first at 22.1, 173.9, 1,661.6; bias-corrected shape
+    (3 - 1) / sum ln(2400 / first) and h(T) = 3 * shape / 2,400; unseen BD = 0.7 * h(T)."""
+    import math
+
+    from backend import recurrent as rec
+
+    df = pd.DataFrame({"sys": "P1", "t": GROWTH_X, "m": GROWTH_M})
+    out = rec.growth_projection(df, MAP, {"C": 0.7, "D": 0.7, "B": 0.7}, bc=["A", "E"], test_end=2400)
+    log_sum = sum(math.log(2400 / f) for f in (22.1, 173.9, 1661.6))
+    unseen = 0.7 * 3 * (2 / log_sum) / 2400
+    residual = 0.3 * 9 / 2400
+    lim = out["limit"]
+    assert lim["unfixed"] == pytest.approx(13 * 0.5886129 / 2400 - 9 / 2400, rel=1e-5)
+    assert lim["unfixed"] == pytest.approx(-0.000562, abs=5e-7) and "upper limits" in lim["text"]
+    assert out["components"]["unfixed"] == 0.0
+    assert out["components"]["bd_residual"] == pytest.approx(residual, rel=1e-12)
+    assert out["components"]["unseen_bd"] == pytest.approx(unseen, rel=1e-9)
+    assert out["growth_potential"]["mtbf"] == pytest.approx(2400 / 2.7, rel=1e-12)  # 888.9 h, never above
+    assert out["projected"]["mtbf"] == pytest.approx(1 / (residual + unseen), rel=1e-9)
+    assert out["projected"]["at_most"] and out["growth_potential"]["at_most"]
+    assert out["projected"]["mtbf"] < out["growth_potential"]["mtbf"] < 1264
+    # The demonstrated figure is Crow-AMSAA's at T (313.6 h), not 2,400 / 14 = 171.4 h.
+    assert out["demonstrated_basis"] == "crow_amsaa"
+    assert out["demonstrated"]["mtbf"] == pytest.approx(313.6, abs=0.1)
+
+
+def test_projection_of_a_saved_model_uses_only_its_chosen_systems(env):
+    """ANA-REP-03: a model fitted to some systems only ("Only some") projected the whole dataset,
+    so every model on it showed the fleet's figures. It now projects its own systems: the same as
+    projecting their rows directly."""
+    from backend import recurrent as rec
+    from backend.services import recurrent as recurrent_service
+
+    df = _three_systems()
+    mapping = {**MAP, "tr": "window"}
+    doc = _saved(env, df, mapping)
+    env.db.recurrent_models.update_one({"_id": doc.id}, {"$set": {"spec.systems": ["P1", "P3"]}})
+    doc.spec = {**doc.spec, "systems": ["P1", "P3"]}
+    fef = {"seal": 0.8, "pump": 0.6}
+    out = recurrent_service.run_projection(env.db, doc, fef=fef)
+    want = rec.growth_projection(df[df.sys.isin(["P1", "P3"])], mapping, fef)
+    whole = rec.growth_projection(df, mapping, fef)
+    assert out["systems"] == 2 and whole["systems"] == 3
+    assert out["failures"] == want["failures"]
+    assert out["projected"]["mtbf"] == pytest.approx(want["projected"]["mtbf"], rel=1e-12)
+    assert out["projected"]["mtbf"] != pytest.approx(whole["projected"]["mtbf"], rel=1e-6)
+
+
+def test_projection_starts_from_the_end_of_test_the_model_was_fitted_to(env):
+    """A model of one stream of events with its end of test typed (or its dataset's) refused to project until
+    the same end was typed again. With none typed it now uses the model's; one typed still wins."""
+    from backend.services import recurrent as recurrent_service
+
+    df = _one_system().drop(columns="sys")
+    doc = _saved(env, df, {"one_stream": True, "x": "t", "mode": "m"})
+    with pytest.raises(recurrent_service.FitError, match="time-terminated"):  # it stopped at the last failure
+        recurrent_service.run_projection(env.db, doc, fef=FEF)
+    doc.spec = {**doc.spec, "record_end": 400}
+    out = recurrent_service.run_projection(env.db, doc, fef=FEF)
+    typed = recurrent_service.run_projection(env.db, doc, fef=FEF, test_end=400)
+    assert out["T"] == typed["T"] == 400
+    assert out["projected"]["mtbf"] == pytest.approx(typed["projected"]["mtbf"], rel=1e-12)
+    assert recurrent_service.run_projection(env.db, doc, fef=FEF, test_end=450)["T"] == 450

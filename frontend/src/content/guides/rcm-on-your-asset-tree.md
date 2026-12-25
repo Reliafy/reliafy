@@ -37,18 +37,18 @@ design.
 The five levels under a position are the ones classic RCM uses, and the tasks
 that answer them:
 
-- **Function** — what the position must do: *Pump cooling water to the heat
-  exchangers*.
+- **Function** — what the position must do: *Carry passengers up to the
+  platform*.
 - **Performance standard** — how well it must do it, one parameter and one
-  limit each: *At least 40 L/s*. A function may have several;
-  each is a row under the function. A function with none has its functional
+  limit each: *At least 0.5 m/s*. A function may have several; each is a row
+  under the function. A function with none has its functional
   failures right under it.
 - **Functional failure** — how it fails to do it, nested under the performance standard
-  it is the loss of: *Flow below 40 L/s*. A total loss, or a failure
+  it is the loss of: *Slower than 0.5 m/s*. A total loss, or a failure
   not tied to one performance standard yet, sits under a grey **No performance standard** row.
-- **Failure mode** — what causes that failure: *Impeller worn*.
+- **Failure mode** — what causes that failure: *Step chain stretched*.
 - **Task** — what's done about it, one row for each task of the failure mode's
-  decision: *Check flow against the pump curve*, its kind (*On condition*) in
+  decision: *Measure the chain's stretch*, its kind (*On condition*) in
   the Decision column and how often (*every 3 months*) in the Task column. A task
   that serves several failure modes has a row under each of them, marked
   **Serves N here** (N failure modes on this position or inside it); one done on a work package's visits is marked **In:** and
@@ -61,11 +61,12 @@ The columns beside the tree are the worksheet: **Failure effects**,
 linked, **Evidence check**. On a narrower screen the interval folds into the
 Task cell (*every 3 months*). A position, function or functional failure row
 counts what's inside it, for example *1 to decide*, so you can close it and
-still see what needs doing. A position counts the positions inside it too: a
+still see what needs doing; press it to go to the first one. A position counts the positions inside it too: a
 closed *Pump set* row shows its pumps' contradicted evidence. On a wide screen the tree
 column widens to fit the names on show; drag its edge to set your own width
 (double-click the edge to let it fit again). Click a row to open its **Details** beside the
-table: for a failure mode, that's its effects, consequence, notes, the decision,
+table (**Failure effects** and **Consequence** step aside until you close them, as the
+details say them): for a failure mode, that's its effects, consequence, notes, the decision,
 its tasks and the link to the evidence with one line saying what it shows, for
 example *Optimal interval ≈ 132 hours (73% saving vs run-to-failure)*. Move up
 and down the tree with the arrow keys and the Details follow.
@@ -106,10 +107,15 @@ To find your way around a big tree:
   position's on the RCM and FME(C)A tabs too; or press **Delete** on the row)
   deletes it. Everything inside it goes too: the
   positions inside, their tasks and their RCM; open work orders are cancelled.
-  Items are never deleted: those fitted there are taken out and kept, not
-  fitted anywhere. The dialog counts what will go before you confirm. Its history
-  stays, and **Undo** in the message that follows (or Ctrl+Z, Cmd+Z on a Mac)
-  brings it all back.
+  Items fitted there are taken out and retired with it; their fitments and age
+  stay in the history. Deleting a location does the same for an item kept there
+  that has positions of its own (a truck at the depot): its positions go and it
+  retires with the items fitted to them. Spares and items fitted elsewhere aren't touched. An item
+  that can't be retired yet (positions on it still in use, or an open work order
+  on it) is taken out and kept instead. The dialog counts what will go and names
+  the items it retires before you confirm. Its history stays, and **Undo** in the
+  message that follows (or Ctrl+Z, Cmd+Z on a Mac) brings it all back, the
+  retired items fitted again where they were.
 - **Columns…**, in the **⋯** menu at the top right of the panel, shows or hides columns, such as **Evidence**, **What the evidence shows** and **Decision notes** (the failure mode's notes and rationale). Drag a
   column's edge to resize it. The Explorer remembers these choices on this
   device.
@@ -128,8 +134,11 @@ you can add inside it, then **Open…** and the rest. Build from the top down:
 
 1. **Add function** in the position's row menu (right-click the row, press
    its **⋯** button, or Shift+F10). Type
-   what the position must do and press **Add function**.
-2. In the function's row menu, **Add a performance standard…** adds a performance
+   what the position must do and press **Add function**. If you know them
+   already, type its performance standard, how it fails to do it and what causes
+   that in the same dialog: they are all written together, and the row to go on
+   from opens.
+2. For more of them, in the function's row menu, **Add a performance standard…** adds a performance
    standard (one parameter and one limit), and **Add functional failure**
    adds a way it can fail. In a performance standard's row menu, **Add a functional
    failure…** adds one that breaches that performance standard, nested under it.
@@ -164,35 +173,41 @@ fields, then the quieter things at the foot:
   offers what's done instead (**Run to failure**, **Accept**, **Redesign**, as
   allowed), and run to failure asks why. Until step 2 is answered the choices
   wait, greyed out. Below them is the list of the decision's tasks, one line
-  each (*Weekly water level check · On condition · every 1 week*); each name
+  each (*Weekly water level check · On condition · every week*); each name
   is a link that picks the task's own row in the tree, where it's changed (see
   the task, below). Run to failure shows **When it fails:** with what's done on
   failure; accept **Accepted:** and redesign **Change:**, each with the first
   line of the notes and rationale. A task kind with no task yet shows a small
   form: the task's name and how often (and, for a check, what's done when it
   finds it), or an existing task. **+ Add a task** adds another (see below);
-  the new task's row is picked once it's saved. **Evidence**, open at the foot,
-  shows the evidence (**Link evidence…** opens the evidence picker). Why you
-  decided goes in the failure mode's **Notes and rationale**, under its title:
-  there's one place for it.
+  the new task's row is picked once it's saved. At the foot, its
+  **Rationale**: the evidence it's based on (**Link…** or **Change…** picks
+  it), whether that backs the decision, and your notes on why. Evidence that
+  contradicts the decision also says why at the top, under the name. Beside the
+  table, the steps you've answered fold to one line each once it's decided,
+  with the answer on it; press one to open it.
 - a task: its title is its name (click it to change it; a task that serves
   several failure modes changes for all of them). Its rows read like a failure
   mode's, one line each: **Kind** (a chip, offering only the kinds the
-  decision diagram allows); **Interval** (*every N unit*, typed where it's
-  shown and kept on Enter; a task by use also says what it counts, in one line
-  with **Change…**); **Interval based on**, what the interval rests on in one
+  decision diagram allows); **Interval**, how often in words, with
+  **Change…** to set it: every so many hours, days, weeks or months, a second
+  limit (*whichever comes first*), a calendar pattern (*the first Monday of
+  September, every year*), planned shutdowns, or only part of the year. A task
+  by use also says what it counts, and with nothing to count it, has no due date
+  until you **Add an hours counter…** there; **Interval based on**, what the interval rests on in one
   line (*Check every 60 hours · from a P-F interval of 120 hours*) with its
-  evidence's status and **Work it out…** or **Change…**, which opens the
+  evidence's status and **Calculate…** or **Change…**, which opens the
   calculation in place (see Working out the interval); **Then, if found**
   (**Then, if failed** for failure finding), what's done when the check finds
   something; for a check, **Outcome**: pass or fail unless you **Add a
-  measurement…** (the measuring point it reads, one line: *Reads: Belt
-  deflection, mm*); **Serves**, the failure modes it serves here, each a link
+  measurement…** (the measuring point it reads, picked or made there, one
+  line: *Reads: Belt deflection, mm*); **Serves**, the failure modes it serves here, each a link
   with **Remove** at its right, and **Link to another failure mode…**; and
-  **Cost and needs**: its **Cost**, **Labour**, **Parts** and **Tools and
-  method**, the same fold-outs as its details on the Maintenance tab, each with
-  the way to change them there. How it's done (its
-  instructions) belongs to the LSA, not here. Raising a task on an event is set
+  **Cost and needs**: its **Labour**, **Parts**, **Tools, permits and method**
+  and **Cost**, the same fold-outs and fields as its details on the Maintenance
+  tab, filled in here and kept as you leave each box. A spare typed by name has no price: **Give
+  it one…** makes it a part. The step-by-step instructions are on the
+  Maintenance tab. Raising a task on an event is set
   on the Maintenance tab. At its foot, **Retire the task** (when it serves only this failure
   mode) or **Remove from this failure mode** (when it serves others too).
 
@@ -244,7 +259,7 @@ Reliafy follows the decision diagram of SAE JA1011 and RCM II (Moubray).
   **Safety**, **Environmental**, **Operational**, **Non-operational**. For a
   hidden failure, it's what the *multiple failure* would do: the hidden
   failure plus the one it was there to protect against.
-- **Tasks, in order.** An on condition task first, then a fixed interval task
+- **Tasks, in order.** An on condition task first, then a replace at age task
   (scheduled restoration or discard), then, for a hidden failure only, a
   failure finding task. For safety or environmental, a task is worth doing
   only if it makes the risk tolerable; cost isn't the test. For operational or
@@ -281,7 +296,7 @@ none is:
 | Decision | Evidence it expects |
 |---|---|
 | **On condition** | A degradation model that shows the failure develops measurably, or a saved check interval from the P-F calculator |
-| **Fixed interval** | A saved optimal-replacement analysis with a worthwhile interval |
+| **Replace at age** | A saved optimal-replacement analysis with a worthwhile interval |
 | **Failure finding** (hidden failures only) | A saved failure-finding analysis, or a saved test interval |
 | **Run to failure**, *failures are random* | A Weibull fit whose β interval contains 1, or an exponential fit |
 | **Run to failure**, *prevention isn't economic* | A saved optimal-replacement analysis that finds no worthwhile interval |
@@ -296,7 +311,7 @@ decision can go without one, when another task already covers it: no task is
 made, so say in **Notes** what covers it. While **Apply** can't be pressed, the
 dialog says beside it what's missing.
 
-**4. Link the evidence (optional).** Pick the kind of evidence, then one item,
+**4. Link the evidence** (optional). Pick the kind of evidence, then one item,
 and press **Apply**. The decision is saved straight away.
 
 - **Models** lists only what the decision expects: your non-repairable models
@@ -315,6 +330,15 @@ A decision with an interval becomes a scheduled task on the position, shown in
 the **Task** column. Change the decision and the task follows; a decision with
 no schedule (run-to-failure, redesign, accept) retires it.
 
+When the task is in a work package, or on an open work order, Reliafy says
+what the change touches before it saves. An oil change moved from 500 to 1,000
+hours in a 500 hour service is still visited every 500 hours, so it offers to
+do it on every 2nd visit, move it to another package or take it out. Ask for
+every 250 hours instead and the service doesn't come round often enough, so
+moving it or taking it out is picked for you. A work
+order that hasn't started can lose the task's line. One that has started keeps
+it, and says why.
+
 ### Combine tasks in one decision
 
 Sometimes no single task is good enough on its own. RCM II calls the answer a
@@ -322,13 +346,13 @@ Sometimes no single task is good enough on its own. RCM II calls the answer a
 say. One kind can come more than once: a weekly acid top-up and an annual deep
 clean are both fixed-interval tasks, beside an on-condition shop test. In the
 decision dialog, choose the first outcome, then pick under **Add another
-task**: *On condition*, *Fixed interval replacement* or *Failure finding*
+task**: *On condition*, *Replace at age* or *Failure finding*
 (failure finding only for a hidden failure). Each click adds a task with its
 own name and interval, and each becomes its own scheduled task on the
 position; **Remove** takes one back out. A **Redesign** can sit beside the
 tasks, the tasks done until the change is made. Run-to-failure and accept stand
 alone. The notes are once for the whole decision, and the **Decision** column
-reads *On condition + 2 fixed interval*.
+reads *On condition + 2 replace at age*.
 
 Each task of a combination needs its own evidence. The evidence you link in
 step 4 counts for every task it fits: a degradation model backs the
@@ -355,7 +379,7 @@ many other failure modes share it.
 
 - **+ Add a task**, the dashed row under the list of tasks, adds a task to
   the decision, making it a combination of tasks. It asks its kind in place
-  first (*On condition*, *Fixed interval* or *Failure finding*, or a
+  first (*On condition*, *Replace at age* or *Failure finding*, or a
   *Redesign* beside the tasks), then its name and how often, then Enter. The
   new task's row is picked (its instructions go in the LSA, from **Open in
   LSA**). One kind can come more than once (two fixed-interval tasks, each with
@@ -492,14 +516,14 @@ goes to the corrective line) and the forecast says **Add the P-F interval**.
 
 ## Working out the interval
 
-Each scheduled task's details have **Interval based on**: **Work it out…** (or
+Each scheduled task's details have **Interval based on**: **Calculate…** (or
 **Change…** once there's a calculation) opens the calculator the kind of task
 calls for in place, under the line, not in a dialog. It says in a sentence or
 two what it works out, and starts from what
 the failure mode already has: its linked model or analysis, and the failures
 recorded at the position, or the calculation saved with the task, which it
 works out again at once. Anything it assumed says so; change any input and
-press **Work it out** again. **Use** saves the interval with the calculation,
+press **Calculate again**. **Use** saves the interval with the calculation,
 which becomes (or replaces) the task's evidence.
 
 - **On condition: the P-F calculator.** A failure often gives a warning first
@@ -522,7 +546,7 @@ which becomes (or replaces) the task's evidence.
   shows yours beside it, for example *1 month → 0.42% unavailability*. Costs
   are optional: the test cost, the demand rate and what a demand on a failed
   device costs add the cheapest interval (clear the target to use that alone).
-- **Fixed interval: the replacement age.** The same calculation as
+- **Replace at age: the replacement age.** The same calculation as
   [optimal replacement](/guides/optimal-replacement-interval), from a
   non-repairable model and the planned and unplanned costs, in the model's
   time unit.
@@ -551,13 +575,20 @@ tree kept beside it, with one section for each failure mode the task prevents:
   age with the lowest long-run cost, the planned cost being the task's own
   (its LSA's labour and parts, or the figure typed on it) and the unplanned
   cost what a failure costs (a figure saved before, its class's, or typed
-  here). The answer comes first in words, with how far the best age moves
+  here). It shows the optimal replacement age and the cost rate against
+  running to failure as labelled figures, with how far the best age moves
   across the model's 90% parameter bounds, then the cost curve. Check
-  condition: half the P-F interval. Check a hidden function: the longest test
-  interval that meets the target unavailability. Routine work, a task that
+  condition: half the P-F interval (**Check every**, the P-F figure, and the
+  current interval against the P-F limit). Check a hidden function: the
+  longest test interval that meets the target unavailability (**Test every**,
+  the share of time failed when needed, **At the current interval**: that
+  share on average over the task's interval now, against the target, and
+  **Failed today**: the chance the device has failed since its last test, from
+  the task's last-done date). With no interval found, the figure reads *None found* and the line
+  under it says why. Routine work, a task that
   restores only part of the age, and run to failure have nothing to optimise,
   and say so.
-- Change any input and press **Work it out again**.
+- Change any input and press **Calculate again**.
 
 **Use every 96 h** (or whatever it found) sets the task's interval in its own
 unit (running hours meet the calendar at the position's duty), saves the
@@ -578,7 +609,9 @@ A supporting task with an impact (**If it isn't done: failure rate × k**) gets 
 doing costs less than the failures one interval of it holds off. For an oil
 change the engine's life assumes every 250 h, at × 2.5 if it isn't done, with
 0.688 engine failures expected in 7,300 h at $180,000 each: $180,000 × (0.688 ÷
-7,300 h) × 1.5 × 250 h = about **$6,360** a change, against its $562.50. With
+7,300 h) × 1.5 × 250 h = about **$6,360** a change (**Break-even, one
+doing**), against its $562.50 (**It costs**, shown as a share of the
+break-even): one doing costing less than the break-even pays for itself. With
 an inspection finding some problems early, a problem costs the follow-on for
 the share found and the corrective response for the share missed, so the
 break-even is lower. A failure mode with no cost of a failure is left out and
@@ -662,8 +695,9 @@ worksheet…** in the position's row menu (or in the **⋯** menu at the top
 right of its panel). Drop in the workbook or CSV, pick the
 sheet and header row for a workbook, and map its columns: **Function**,
 **Functional failure**, **Failure mode**, **Effects**, **Consequence**,
-**Decision / task type**, **Task**, **Interval** and **Interval unit**. A
-run-to-failure row needs its basis: give it in a **Run-to-failure basis**
+**Decision / task type**, **Task**, **Interval** and **Interval unit**, and
+**Next one counts from** (*the day it was done*, or *the plan's dates*) for the
+tasks it makes. A run-to-failure row needs its basis: give it in a **Run-to-failure basis**
 column (*random* or *uneconomic*, as the export writes it) or pick it when
 you map the decision values. Each
 level's notes and rationale has its own column: **Function notes**,
@@ -673,6 +707,9 @@ the failure mode. Only **Failure mode** is required; without a Function or
 Functional failure column everything goes under *Imported*. Blank function and failure cells carry down
 from the row above, as most worksheets expect.
 
+When every column matched by its name (Reliafy's own export, say), the mapping is
+one line, **Columns** · *All 46 matched by name*; open it to change one.
+
 Reliafy lists the distinct values it finds in the consequence and decision
 columns, guesses what each means, and lets you correct any guess. Other
 columns, such as severity, occurrence and RPN, are kept in each failure mode's
@@ -681,12 +718,53 @@ and any rows it will skip, before you press **Add to “…”**.
 
 The import only adds. A function or functional failure with the same text is
 used as it is, and a failure mode already on the position is left alone, so
-importing the same file again adds nothing. The one exception is notes: a
+importing the same file again adds nothing. Two things fill a blank. A failure
+mode already there with nothing decided takes the file's decision. And a
 function, performance standard or functional failure already there with no
 notes takes the file's; one with notes of its own keeps them. **Export CSV**, beside **Import
 worksheet…**, downloads a position's RCM (and everything inside it) one row per
 failure mode, with each decision's evidence and status and every row's notes,
 in the same layout the import reads.
+
+A **Position** column says which position each row is on, by name, tag or path
+(*Escalator 3 › Drive unit › Step chain*), so one file covers an escalator, its drive and
+its chain. The export writes it. The preview says how much goes on each
+position, and a name it can't find there is a row to fix before anything is
+added.
+
+<a id="same-analysis"></a>
+
+### Copy an RCM: the same analysis on like positions
+
+Six escalators that fail the same way need the analysis written once:
+
+1. On the escalator that has it, choose **Export CSV** in its row menu.
+2. On the next escalator, choose **Import worksheet…** and pick that file.
+3. Check the preview (*The sheet is for “Escalator 1”: each row goes
+   on the same place in Escalator 2*), then press **Add to “…”**.
+
+**What comes with it:** functions, performance standards, functional failures,
+failure modes and their causes, effects, FME(C)A scores, decisions, notes, and
+each task with its interval and how it's done (labour, trade, tools, spares,
+consumables, permits, downtime and cost).
+
+**What doesn't:** the evidence linked to a decision, life models, the measuring
+point a check reads, counters and readings, when each task was last done, and
+work packages. The preview lists the measuring points and the evidence under
+**Not brought**. Once the rows are in, it offers this escalator's own measuring
+points, each with a name, unit and alarm limits filled in from the file: change
+what differs and press **Add**, or **Not now**. Link the rest yourself: a task
+counted in hours needs an hours counter on the escalator it's on.
+
+The file's last columns say what each check reads (**Measuring point**,
+**Measuring unit**, **Alarm above**, **Alarm below**) and what its interval was
+worked out from (**P-F interval**, **Time to act**). **Cost each time** holds a
+cost you typed; one worked out from labour and parts is in **Cost worked out**,
+and **Not in that cost** lists hours with no trade rate and parts with no price.
+On the copy, **Interval
+based on** says the same from the notes until you work it out there.
+
+Each escalator then has its own copy. Changing one later doesn't change the others.
 
 ### Start from the plan you have
 
@@ -694,8 +772,8 @@ An existing maintenance plan, one task per row with no failure modes yet, is
 imported on the **Maintenance** tab, not here: choose **Import maintenance
 plan…** in the position's **⋯** menu there (under **More**). Each row becomes a
 task on the position, with its interval, unit, task type, **Task ID**,
-**Trade** and **Labour hours**, matched by Task ID (or name) so importing it
-again adds nothing. (A worksheet here with a row that
+**Trade**, **Labour hours**, tools, spares and the rest of what it takes, matched
+by Task ID (or name) so importing it again adds nothing. (A worksheet here with a row that
 has a task and a blank **Failure mode** still adds that row as a task on the
 position, as before.)
 
@@ -735,7 +813,8 @@ the rows:
   another to change the order (from the keyboard: **Move up** and **Move
   down** in its menu).
 - Which performance standard a functional failure breaches is where it sits in
-  the tree. To change it, drag it onto another performance standard (or onto
+  the tree. Added from a function with one performance standard, it goes under
+  that one; with several, under **No performance standard** until you say. To change it, drag it onto another performance standard (or onto
   **No performance standard**, for the whole function, as a total loss is), or
   use **Move to…** in its menu.
 - A performance standard's Details have its text and the functional failures
@@ -791,7 +870,7 @@ can drag rows in the RCM table to rearrange it:
 - **A performance standard** onto another function, on any position. It takes
   everything under it: the functional failures that breach it, their failure
   modes, decisions and tasks. The label says what moves, for example "the
-  performance standard “At least 50 L/s” and its 3 functional failures". Drop it above or
+  performance standard “At least 0.5 m/s” and its 3 functional failures". Drop it above or
   below another performance standard to change the order.
 - **A functional failure** onto another function, onto a performance standard (it then
   breaches that one) or onto **No performance standard**, or above or below another
@@ -890,9 +969,10 @@ because the ground heaves links two functional failures on the same position.
 
 - **From the effect:** right-click the functional failure and choose **Link
   to a cause…**. The list starts with its own position and the positions
-  inside it, then the rest of the tree, branch by branch; type in the filter
-  box to search the whole tree. Tick the causes. If one isn't written yet, use
-  **New functional failure…** at the foot of the list: it is written and
+  inside it, then the rest of the tree, branch by branch; type a name, a tag or
+  a failure in the search box to search the whole tree. Tick the causes. If one
+  isn't written yet, press the position it's on: type its function, how it
+  fails to do it and, if you like, its failure mode. It is all written and
   linked together.
 - **From the cause:** right-click the functional failure and choose **Link to
   an effect…**. The list starts with its own position and the positions above

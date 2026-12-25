@@ -2,6 +2,7 @@
 cancelled work orders, with what was done), searching the work orders, and what's
 due within a chosen window."""
 
+from backend.maintenance import runtime as maintenance_runtime
 from datetime import date
 
 import mongomock
@@ -78,11 +79,10 @@ def test_the_api_lists_history_searches_and_reads_due_by_window(monkeypatch, tod
     from backend import config, db
     from backend.auth import get_current_user
     from backend.main import app
-    from backend.routers import maintenance as router
 
     monkeypatch.setattr(db, "_db", mongomock.MongoClient()["reliafy_order_lists"])
     monkeypatch.setattr(db, "_simulated", True)
-    monkeypatch.setattr(router, "_store", GraphStore(":memory:", PROJECTORS))
+    monkeypatch.setattr(maintenance_runtime, "_store", GraphStore(":memory:", PROJECTORS))
     monkeypatch.setattr(config, "MAINTENANCE_ENABLED", True)
     monkeypatch.setattr(config, "MAINTENANCE_EMAILS", {"o@x.com"})
     app.dependency_overrides[get_current_user] = lambda: {

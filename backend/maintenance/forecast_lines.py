@@ -24,6 +24,7 @@ certain lines are added to both ends. Built from ``position_forecast``'s answer;
 
 from __future__ import annotations
 
+import math
 from collections import defaultdict
 
 import numpy as np
@@ -31,6 +32,8 @@ import numpy as np
 LEVELS = (0.05, 0.95)
 MAX_SUPPORT = 20_000  # amounts in a sum worked out exactly; past this it is sampled (seeded)
 SAMPLES = 20_000
+#: Said where a failure mode has no response: its spares are still counted, one like item a failure.
+LIKE_ITEM = "; its spares count a like item for each failure"
 
 
 def _r(v, digits: int = 9):
@@ -95,6 +98,23 @@ def _convolve(a: dict, b: dict) -> dict | None:
     return dict(out)
 
 
+def _count_sum(pmfs) -> np.ndarray:
+    """The chance of 0, 1, 2… failures in all over independent lives, each with its own (pmf): worked out
+    exactly. Whole counts, so a fleet's hundreds of lives take a moment (``_convolve`` takes any amounts)."""
+    mass = np.ones(1)
+    for p in pmfs:
+        mass = np.convolve(mass, np.clip(np.asarray(p, dtype=float), 0, None))
+    return mass
+
+
+def _same_amount(parts) -> float | None:
+    """What each failure comes to when it's the same in every part and none is found first; else None."""
+    if any(part[0] == "joint" or part[1] > 0 for part in parts):
+        return None
+    amounts = {part[2] for part in parts}
+    return amounts.pop() if len(amounts) == 1 else None
+
+
 def _quantiles(dist: dict) -> tuple[float, float, float]:
     xs = np.array(sorted(dist))
     ps = np.array([dist[x] for x in xs])
@@ -127,6 +147,11 @@ def _chance_sum(parts) -> dict | None:
     """{expected, interval, method} of the sum over failure lines' amounts; None with none."""
     if not parts:
         return None
+    each = _same_amount(parts)
+    if each is not None:
+        got = {round(n * each, 6): float(p) for n, p in enumerate(_count_sum([x[0] for x in parts]))} if each else {0.0: 1.0}
+        mean, lo, hi = _quantiles(got)
+        return {"expected": mean, "interval": [lo, hi], "method": "worked out"}
     dist: dict | None = {0.0: 1.0}
     for part in parts:
         if part[0] == "joint":
@@ -146,6 +171,31 @@ def _chance_sum(parts) -> dict | None:
         return {"expected": mean, "interval": [lo, hi], "method": "worked out"}
     mean, lo, hi = _sampled(parts)
     return {"expected": mean, "interval": [lo, hi], "method": "sampled"}
+
+
+HOLD_LEVEL = 0.95  # the service level a part's "how many to hold" is given at; the page can change it
+
+
+def _count_cdf(pmfs: list[list[float]]) -> list[float] | None:
+    """The chance of that many or fewer, for 0, 1, 2… of a count summed over independent lives (each
+    one's pmf): worked out exactly. Cut once it reaches 0.99999, so any service level up to 99.9% can
+    be read off it. None with nothing to go on."""
+    if not pmfs:
+        return None
+    mass = _count_sum(pmfs)
+    cdf = np.minimum(np.cumsum(mass) / mass.sum(), 1.0)
+    cut = int(np.searchsorted(cdf, 0.99999 - 1e-12))
+    return [round(float(c), 6) for c in cdf[: min(cut + 1, len(cdf))]]
+
+
+def hold_at(cdf: list[float] | None, level: float = HOLD_LEVEL) -> dict | None:
+    """How many to hold for a service level (the chance of not running out over the window): the
+    smallest stock whose chance of that many failures or fewer reaches it. {level, hold, enough (its
+    chance), one_less (the chance with one fewer)}."""
+    if not cdf:
+        return None
+    at = min(int(np.searchsorted(np.asarray(cdf), level - 1e-9)), len(cdf) - 1)
+    return {"level": level, "hold": at, "enough": cdf[at], "one_less": cdf[at - 1] if at > 0 else 0.0}
 
 
 def _count_range(pmf: list[float] | None, share: float) -> list | None:
@@ -172,9 +222,15 @@ def build(m, fc: dict, model_rows: list[dict], tree, root) -> dict:
     from backend.maintenance import responses, supporting
     from backend.maintenance.position_forecast import _explorer_link
 
+    # A window that starts later, cut out of the forecast from today (not one that takes every item as working then).
+    later = bool(fc.get("starts_later")) and not fc.get("working_at_start")
     lines: list[dict] = []
     gaps = {"hours": [], "cost": [], "spares": []}
     not_counted: list[dict] = []
+    if fc.get("truncated"):
+        from backend.maintenance.forecasting.windows import cut_short
+
+        not_counted.append({"kind": "truncated", "text": cut_short(), "fix": "", "link": ""})
     support_of: dict = {}
     for r in model_rows:
         for c in r["row"].get("tasks_not_counted") or []:
@@ -276,13 +332,15 @@ def build(m, fc: dict, model_rows: list[dict], tree, root) -> dict:
     # follow-on's. The same failure mode on several positions at the same cost (three spindle
     # bearings) is one owner, its counts summed and its range over all of them.
     cost_parts, spare_parts = [], []
-    no_response = False
     hour_parts = []
     groups: dict = {}
     for r in model_rows:
         row, lib = r["row"], r["fc"]
         found = float(row.get("found_share") or 0.0)
-        left = float(row["expected_failures"] or 0.0)
+        # The library's own figure, not the row's 4-figure rounding: a line's cost is that times the cost
+        # each, so it rounds to the same dollar as the forecast's failure cost ($4,516, never $4,517 beside it).
+        exact = (getattr(lib, "total", None) or {}).get("expected_failures")
+        left = float(exact if exact is not None else row["expected_failures"] or 0.0)
         n_all = left / (1.0 - found) if found and found < 1.0 else left
         each = row.get("cost_per_failure")
         follow = responses.response_view(m, row["response_mode"], "found") if found and row.get("response_mode") else None
@@ -330,11 +388,14 @@ def build(m, fc: dict, model_rows: list[dict], tree, root) -> dict:
         number = "simulated" if "simulated" in g["methods"] else "worked out"
         prob = g["rows"][0].get("probability") if not found and not many else None
         gid = f"mode:{k}"
+        g["where"] = positions_words(m, g["positions"])
         rows0 = g["rows"][0]
         group = {"id": gid, "owner": owner, "owner_kind": "failure_mode", "kind": "failures", "number": number,
-                 "positions": g["positions"], "position": where, "on": on, "life": rows0.get("name"),
+                 "positions": g["positions"], "position": where, "on": on, "where": g["where"], "life": rows0.get("name"),
                  "distribution": rows0.get("distribution"), "unit": rows0.get("unit"),
-                 "ages": [x.get("age") for x in g["rows"]],
+                 # A later window is cut out of the forecast from today: the ages are today's.
+                 "ages": [x.get("age_today") if later and x.get("age_today") is not None else x.get("age")
+                          for x in g["rows"]],
                  "times": {"expected": _r(n_all), "interval": count_range(g, 1.0), "probability": prob},
                  "found_share": _r(found, 3) if found else None, "hours": None, "cost": None, "spares": [], "gaps": [],
                  "link": _explorer_link(where["id"], root, "rcm")}
@@ -351,14 +412,14 @@ def build(m, fc: dict, model_rows: list[dict], tree, root) -> dict:
                       "response": ({"id": response["id"], "name": response["name"]} if response else None),
                       "hours": None, "cost": None, "spares": [], "gaps": []}
         if response is None:
-            no_response = True
             corrective["spares"] = [{"name": f"a like item ({owner})", "expected": _r(missed_n)}]
             corrective["gaps"].append({"view": "hours", "text": "no response if it fails, so the hours to put a "
                                                                 "failure right are unknown"})
             gaps["hours"].append(f"{owner} on {on} (no response if it fails)")
             not_counted.append({"kind": "no_response", "position": where,
-                                "text": f"{owner}: no response if it fails, so the hours and spares to put a failure "
-                                        "right are unknown", "fix": "Add", "link": respond_link})
+                                # Its spares are counted (a like item, above): only the hours are left out.
+                                "text": f"{owner}: no response if it fails, so the hours to put a failure right are "
+                                        f"unknown{LIKE_ITEM}", "fix": "Add", "link": respond_link})
         else:
             if response.get("hours_each") is not None:
                 corrective["hours"] = {"expected": _r(missed_n * response["hours_each"]), "interval": None,
@@ -466,6 +527,17 @@ def build(m, fc: dict, model_rows: list[dict], tree, root) -> dict:
                 cur["owners"].append(x["owner"])
     # The like items failures use: one range over every life (independent).
     likes = _chance_sum(spare_parts) if spare_parts else None
+    # How many to hold, per part (each failure mode's like items, over every position it's on) and for
+    # them all: the count's chance of that many or fewer (cdf) and the stock at the default service level.
+    hold_parts = []
+    for g in groups.values():
+        cdf = _count_cdf(g["pmfs"]) if g["ranged"] else None
+        if cdf:
+            hold_parts.append({"name": g["owner"], "positions": len(g["positions"]), "where": g["where"],
+                               **part_words(m, g["positions"]),
+                               "expected": _r(sum(sum(n * q for n, q in enumerate(p)) for p in g["pmfs"])),
+                               "cdf": cdf, "hold": hold_at(cdf)})
+    likes_cdf = _count_cdf([x[0] for x in spare_parts]) if likes else None
 
     # Not counted: every gap, with where to fix it.
     prompts = fc.get("prompts") or {}
@@ -474,8 +546,8 @@ def build(m, fc: dict, model_rows: list[dict], tree, root) -> dict:
             what = x["mode"]["text"] if x.get("mode") else x.get("life") or "A life"
             same = next((y for y in not_counted if y["kind"] == "no_response" and y["text"].startswith(f"{what}:")), None)
             if same is not None:
-                same["text"] = f"{what}: no response if it fails, so the hours, spares and cost to put a failure right " \
-                               "are unknown"
+                same["text"] = f"{what}: no response if it fails, so the hours and cost to put a failure right are " \
+                               f"unknown{LIKE_ITEM}"
                 continue
             not_counted.append({"kind": "no_failure_cost", "position": x["position"],
                                 "text": f"{what}: no response if it fails, so its failure cost is unknown",
@@ -517,8 +589,13 @@ def build(m, fc: dict, model_rows: list[dict], tree, root) -> dict:
         "totals": {"hours": hours_total, "cost": cost_total,
                    "spares": {"items": list(spares.values()),
                               "like_items": ({"expected": _r(likes["expected"]),
-                                              "interval": [_r(likes["interval"][0]), _r(likes["interval"][1])]}
+                                              "interval": [_r(likes["interval"][0]), _r(likes["interval"][1])],
+                                              "cdf": likes_cdf, "hold": hold_at(likes_cdf)}
                                              if likes else None),
+                              "parts": hold_parts,
+                              "hold_note": ("How many to hold: the smallest stock with at least the service level's "
+                                            "chance of not running out over the window (the lead time), failures "
+                                            "replaced with like items, the lives failing independently."),
                               "known": not gaps["spares"], "leaves_out": gaps["spares"]}},
         "not_counted": not_counted,
         "range": "90% two-sided: the 5th to the 95th percentile",
@@ -531,6 +608,41 @@ MONTHS = (12, 24, 36, 60)
 
 
 MAX_WORTH = 8  # supporting tasks valued one by one in a forecast
+
+
+def positions_words(m, positions: list[dict]) -> str:
+    """Which positions a line is on, as people name them: one by its name; several by how many and their
+    names ("12 positions: Drive bearing", "3 positions: Motor 1, Motor 2, Motor 3"), or past three names the
+    class they share, else the first three and how many more."""
+    if len(positions) == 1:
+        return positions[0]["name"]
+    names = list(dict.fromkeys(x["name"] for x in positions))
+    words = ", ".join(names[:3]) + (f" and {len(names) - 3} more" if len(names) > 3 else "")
+    if len(names) > 3:
+        shared = {(m.s.node(m.org, x["id"]) or {}).get("position_class") or "" for x in positions}
+        if len(shared) == 1 and any(shared):
+            words = m._class_label(shared.pop())
+    return f"{len(positions)} positions: {words}"
+
+
+def part_words(m, positions: list[dict]) -> dict:
+    """What's held for a line, as the storeroom names it: the name its positions share ("Drive bearing"), else
+    the class they share, else None; and the part number of the items fitted, where they all have the same."""
+    names = {x["name"] for x in positions}
+    part = names.pop() if len(names) == 1 else None
+    if part is None:
+        shared = {(m.s.node(m.org, x["id"]) or {}).get("position_class") or "" for x in positions}
+        if len(shared) == 1 and any(shared):
+            part = m._class_label(shared.pop())
+    numbers = set()
+    for x in positions:
+        fitted = m.current_fitment(x["id"])
+        item = next((n for n in m.s.inn(m.org, fitted["id"], "IN") if n["label"] == "Item"), None) if fitted else None
+        numbers.add(str((item or {}).get("part_number") or ""))
+        if len(numbers) > 1:
+            break
+    number = numbers.pop() if len(numbers) == 1 else ""
+    return {"part": part, "part_number": number or None}
 
 
 def _failure_side(lines: dict) -> tuple[float, float, bool]:
@@ -564,33 +676,219 @@ def worth(base: dict, dropped: dict, task: dict) -> dict:
            "reference": ((task.get("support") or {}).get("reference") or {}).get("value")}
     if known and own is not None:
         out["net"] = _r((c1 - c0) - own)
-        out["words"] = (f"Worth: avoids about ${c1 - c0:,.0f} of failures for ${own:,.0f}" if c1 - c0 >= own else
-                        f"Worth: avoids about ${c1 - c0:,.0f} of failures for ${own:,.0f}: it costs more than it saves "
-                        "here")
+        out["words"] = f"Worth: avoids about ${c1 - c0:,.0f} of failures for ${own:,.0f}"
     else:
         out["words"] = (f"Worth: avoids about {count_words(n1 - n0)} failures; their cost is unknown, so not in money"
                         if not known else f"Worth: avoids about ${c1 - c0:,.0f} of failures; its own cost isn't known")
     return out
 
 
-def node_forecast(m, fetch, kind: str, node_id: str, root: str | None = None, months=12, whatif=None) -> dict:
+WINDOW_UNITS = {"days": 1, "weeks": 7}
+HOURS_WORDS = {"h", "hr", "hrs", "hour", "hours", "operating hours", "running hours"}
+MAX_WINDOW_DAYS = 3653
+
+
+def _sig3(x: float) -> str:
+    """3 significant figures, whole numbers from 100 up: 3.66, 20, 10.9, 1,234."""
+    return f"{round(x):,}" if abs(x) >= 100 else f"{float(f'{x:.3g}'):,.6g}"
+
+
+def _plural(value: float, unit: str) -> str:
+    word = unit[:-1] if abs(value - 1) < 1e-12 and unit.endswith("s") else unit
+    return f"{value:,.6g} {word}"
+
+
+def window_end(m, position_id: str, root, start, window) -> tuple:
+    """``(last day, window)`` for a window of so many days, weeks or months, or operating hours: those
+    go on the calendar through the position's own hours (its duty, else its hours counter's rate, as
+    its forecast counts them), and the conversion is said. With neither, refused: never assumed."""
+    from datetime import timedelta
+
+    from dateutil.relativedelta import relativedelta
+
+    from backend.maintenance import position_forecast as pf
+    from backend.maintenance.service import Invalid
+
+    if not isinstance(window, dict):
+        raise Invalid("window is {value, unit}: days, weeks, months or operating hours.")
+    try:
+        value = float(window.get("value"))
+    except (TypeError, ValueError):
+        raise Invalid("Say how long the window is: so many days, weeks, months or operating hours.") from None
+    if not (math.isfinite(value) and value > 0):
+        raise Invalid("The window must be more than 0.")
+    unit = str(window.get("unit") or "days").strip().lower()
+    unit = unit if unit.endswith("s") or unit in HOURS_WORDS else unit + "s"
+    out = {"value": value, "conversion": None, "basis": None}
+    if unit in WINDOW_UNITS:
+        end = start + timedelta(days=max(1, math.ceil(value * WINDOW_UNITS[unit] - 1e-9)) - 1)
+        out["unit"] = unit
+    elif unit in ("months", "years"):
+        months = value * (12 if unit == "years" else 1)
+        if abs(months - round(months)) > 1e-9:
+            raise Invalid(f"A window in {unit} is a whole number of months: give it in days or weeks instead.")
+        end = start + relativedelta(months=int(round(months))) - relativedelta(days=1)
+        out["unit"] = unit
+    elif unit in HOURS_WORDS:
+        pos = m._get(position_id, "Position")
+        far = start + timedelta(days=MAX_WINDOW_DAYS + 1)
+        hours = pf._hours_map(m, pos, root, start, far)
+        name = (m.s.node(m.org, pos["id"]) or {}).get("name") or "This position"
+        if hours is None:
+            raise Invalid(f"{name} has no duty and no hours readings to give a rate, so a window in operating hours "
+                          "can't be put on dates. Set its duty (operating plan), or give the window in days, weeks or "
+                          "months. It isn't assumed.")
+        usage = hours["usage"]
+        try:
+            now = float(usage.at(start)["hours"])
+            crossing = usage.when(hours=now + value)
+        except (KeyError, ValueError, TypeError):
+            crossing = None
+        moment = getattr(crossing, "moment", None)
+        if moment is None:
+            raise Invalid(f"{name} doesn't run {_plural(value, 'operating hours')} within 10 years on its duty: give a "
+                          "shorter window, or one in days, weeks or months.")
+        day = moment.date() if hasattr(moment, "date") else moment
+        if hasattr(moment, "hour") and (moment.hour, moment.minute, moment.second, moment.microsecond) == (0, 0, 0, 0):
+            day = day - timedelta(days=1)  # reached at midnight: the day before is the window's last
+        end = max(start, day)
+        out["unit"] = "operating hours"
+        out["basis"] = hours["basis"]["text"]
+        days = (end - start).days + 1
+        # Said as the sum it is: "2,000 h ≈ 547 days at 3.66 h a day", then the window's last day (a
+        # window ends on its last whole day, as "12 months to 30 Nov" does: the hours run out at its end).
+        out["rate_per_day"] = value / days
+        out["conversion"] = (f"{value:,.6g} h ≈ {_plural(days, 'days')} at {_sig3(value / days)} h a day, so the "
+                             f"window runs to the end of {end:%a} {end.day} {end:%b %Y}: {name}'s next "
+                             f"{_plural(value, 'operating hours')}. {hours['basis']['text']}.")
+    else:
+        raise Invalid("The window is in days, weeks, months or operating hours.")
+    days = (end - start).days + 1
+    if days > MAX_WINDOW_DAYS:
+        raise Invalid("The window is at most 10 years.")
+    out["days"] = days
+    out["text"] = f"the next {_plural(value, out['unit'])}" + (f" ({_plural(days, 'days')})" if out["conversion"] else "")
+    return end, out
+
+
+def _side(fc: dict) -> dict:
+    """A forecast's figures to set beside another's: failures, chance of none, costs, hours and each
+    task's dates."""
+    t = fc["totals"]
+    lt = fc["lines"]["totals"]
+    return {"failures": t.get("failures"), "failures_range": t.get("failures_range"),
+            "probability": t.get("probability"), "no_failure": (t.get("no_failure") or {}).get("probability"),
+            "no_failure_percent": (t.get("no_failure") or {}).get("percent"),
+            "failure_cost": t.get("failure_cost"), "planned_cost": t.get("planned_cost"),
+            "cost": lt["cost"].get("expected"), "cost_range": lt["cost"].get("interval"),
+            "tasks": t.get("tasks"), "hours": t.get("hours"),
+            "use": [{k: u[k] for k in ("unit", "total", "items")} for u in fc.get("use_by_period") or []],
+            "hours_by_position": [{"position": x["position"], "total": x["total"]}
+                                  for x in fc.get("hours_by_position") or []],
+            # Each position's own failures, so the what-if's split by part follows its plan too (FLT-J04).
+            "parts": [{"position": x["position"], "failures": x["failures"]}
+                      for x in fc.get("by_position") or [] if x.get("failures")],
+            "services": [{"id": x["id"], "name": x["name"], "position": x["position"], "dates": x["dates"],
+                          "moments": x["moments"], "cost_known": x.get("cost_each") is not None}
+                         for x in fc.get("tasks") or []]}
+
+
+def _hours_of(fc: dict, position_id: str, opened: bool):
+    """One position's operating hours over a forecast's window: its own (``hours_by_position``), else,
+    for the position opened, the forecast's hours; None where it has none to go on."""
+    for x in fc.get("hours_by_position") or []:
+        if (x.get("position") or {}).get("id") == position_id:
+            return x.get("total")
+    return (fc.get("totals") or {}).get("hours") if opened else None
+
+
+def _unchanged_why(out: dict, said: dict, as_is: dict, alt: dict) -> str | None:
+    """Why a what-if plan changes nothing in the forecast (None when it changes something): a
+    what-if that changes nothing says so, and why, rather than reading as "no effect"."""
+    from backend.maintenance.position_forecast import _short
+
+    same = (as_is.get("hours") == alt.get("hours") and as_is.get("failures") == alt.get("failures")
+            and as_is.get("cost") == alt.get("cost")
+            and [x["moments"] for x in as_is["services"]] == [x["moments"] for x in alt["services"]])
+    if not same:
+        return None
+    name = said["position"]["name"]
+    end = (out.get("of") or {}).get("end")
+    if end and said["from"] > end:
+        return (f"Nothing changes: the what-if starts on {_short(said['from'])}, after the window ends on "
+                f"{_short(end)}. Give a longer window, or an earlier From date.")
+    if as_is.get("hours") is None:
+        return (f"Nothing changes: no life or task here counts {name}'s operating hours (they're in calendar "
+                "time, or have no hours to go on), so its plan doesn't move them.")
+    return (f"Nothing changes: the what-if gives {name} the same operating hours in the window as the plan "
+            "as it is, or no life or task here counts them.")
+
+
+def plan_whatif_side(m, out: dict, run, position_id: str, raw, root: str | None = None) -> dict:
+    """The forecast with a position on an unsaved operating plan (``raw`` {plan, from?, position_id?}:
+    the plan as Operations takes it, from a date, today or later; default the position opened), set
+    beside the forecast on the plans as they are: {position, from, text, as_is, whatif (the same
+    figures each), rows, lines, hours_basis, ended, left_out}. Nothing is saved: the records are read
+    as if the plan were set (Maintenance.plan_whatif)."""
+    from backend.maintenance.service import Invalid
+
+    if not isinstance(raw, dict) or not isinstance(raw.get("plan"), dict):
+        raise Invalid("plan_whatif is {plan: {background, specific?}, from?: a date, position_id?}: the plan as "
+                      "Operations takes it.")
+    target = str(raw.get("position_id") or position_id)
+    scope = {x["position"]["id"] for x in out.get("by_position") or []}
+    if target not in scope:
+        raise Invalid("A what-if plan goes on the position opened or one inside it.")
+    with m.plan_whatif(target, raw["plan"], raw.get("from"), raw.get("time_zone"), root=root) as said:
+        changed = run()
+    from backend.maintenance.position_forecast import _short
+
+    words = f"What if {said['position']['name']} ran {said['text']}, from {_short(said['from'])}"
+    if said.get("inherited_from"):
+        words += f" (until then, as {said['inherited_from']['name']} runs)"
+    as_is, alt = _side(out), _side(changed)
+    # Like with like (FLT-J04): the what-if position's own operating hours on both sides, never the
+    # parts' hours added up on one side against the position's on the other.
+    opened = target == str(position_id)
+    for side, fc in ((as_is, out), (alt, changed)):
+        side["target_hours"] = _hours_of(fc, target, opened)
+    return {"position": said["position"], "from": said["from"], "plan": said["plan"], "text": said["text"],
+            "words": words, "as_is": as_is, "whatif": alt, "rows": changed["rows"],
+            "unchanged": _unchanged_why(out, said, as_is, alt), "inherited_from": said.get("inherited_from"),
+            "lines": changed["lines"], "hours_basis": changed.get("hours_basis"),
+            "use_by_period": changed.get("use_by_period") or [],
+            "ended": [{"name": p["name"], "text": p["text"], "from": p["from"]} for p in said["ended"]],
+            "left_out": [{"name": p["name"], "text": p["text"], "from": p["from"]} for p in said["left_out"]],
+            "note": "An unsaved what-if: the operating plans as recorded are unchanged and nothing is written."}
+
+
+
+def node_forecast(m, fetch, kind: str, node_id: str, root: str | None = None, months=12, whatif=None,
+                  window=None, start=None, plan_whatif=None, working_at_start: bool = False) -> dict:
     """The forecast with its lines for an Explorer node (Open in ›): a position and everything
     below it, one task (the position it's on, that task and the failures of the modes it serves),
-    or a work package (its tasks, from where they meet). From today for ``months`` whole months."""
+    or a work package (its tasks, from where they meet). From today (or ``start``, an ISO date
+    today or later: a window that starts in the future, counting what falls inside it of the forecast from
+    today; ``working_at_start``: every item in place today taken to be working then) for ``months`` whole
+    months, or for ``window`` {value, unit}: days,
+    weeks, months or the opened position's operating hours (:func:`window_end`). ``plan_whatif``
+    {plan, from?, position_id?}: the same forecast with that position (default the one opened) running
+    to an unsaved operating plan from a date, beside it (:func:`plan_whatif_side`)."""
     from datetime import date
 
     from dateutil.relativedelta import relativedelta
 
     from backend.maintenance import position_forecast as pf
-    from backend.maintenance.forecast_details import _package_tasks
+    from backend.maintenance.forecast_details import _package_tasks, _plan_link
     from backend.maintenance.service import Invalid, _subject
 
-    try:
-        months = int(months or 12)
-    except (TypeError, ValueError):
-        raise Invalid("months is 12, 24, 36 or 60.") from None
-    if months not in MONTHS:
-        raise Invalid("months is 12, 24, 36 or 60.")
+    if window in (None, "", {}):
+        try:
+            months = int(months or 12)
+        except (TypeError, ValueError):
+            raise Invalid("months is 12, 24, 36 or 60.") from None
+        if months not in MONTHS:
+            raise Invalid("months is 12, 24, 36 or 60.")
     task_ids = None
     if kind == "position":
         position_id = m._get(str(node_id), "Position")["id"]
@@ -636,14 +934,29 @@ def node_forecast(m, fetch, kind: str, node_id: str, root: str | None = None, mo
             position_id = chains[0][-1]
     else:
         raise Invalid("Forecast a position, a task or a package.")
-    start = date.fromisoformat(m.today())
-    end = start + relativedelta(months=months) - relativedelta(days=1)
+    start = pf.window_start(m.today(), start)
+    later = start > date.fromisoformat(m.today())
+    said = None
+    if window in (None, "", {}):
+        end = start + relativedelta(months=months) - relativedelta(days=1)
+    else:
+        end, said = window_end(m, position_id, root, start, window)
+        months = None
+    # By month; a window under about four months by week.
+    period = "week" if said and said["days"] <= 122 else "month"
+
     def run(plan=None):
-        return pf.position_forecast(m, position_id, root, "month", None, fetch=fetch, end=end.isoformat(),
-                                    task_ids=task_ids, whatif=plan)
+        return pf.position_forecast(m, position_id, root, period, None, fetch=fetch, end=end.isoformat(),
+                                    task_ids=task_ids, whatif=plan, start=start.isoformat(),
+                                    working_at_start=working_at_start)
 
     out = run()
-    out["of"] = {"kind": kind, "id": str(node_id), "name": name, "months": months}
+    span = (f"{start.day} {start:%b %Y} to {end.day} {end:%b %Y}" if later else None)
+    out["of"] = {"kind": kind, "id": str(node_id), "name": name, "months": months, "window": said,
+                 "period": period, "start": start.isoformat(), "end": end.isoformat(), "starts_later": later,
+                 "span_text": span,
+                 **({"working_at_start": bool(working_at_start), "starts_text": pf.later_words(start, working_at_start)}
+                    if later else {})}
     # Supporting tasks: each one's worth (dropped against as planned), and the what-if asked for.
     from backend.maintenance import support_whatif
 
@@ -668,10 +981,26 @@ def node_forecast(m, fetch, kind: str, node_id: str, root: str | None = None, mo
         ratios = [r["support_hr"] for r in changed.get("models") or [] if r.get("support_hr")]
         out["whatif"] = {"plan": whatif, "lines": changed["lines"], "rows": changed["rows"],
                          "ratios": ratios, "approximate": any(r["approximate"] for r in ratios)}
+    if plan_whatif not in (None, "", {}):
+        out["plan_whatif"] = plan_whatif_side(m, out, run, position_id, plan_whatif, root)
     from backend.maintenance.forecast_start import _explorer_link as link_to
     from backend.maintenance.forecast_start import _path
 
     sel = {"task": f"MT:{node_id}", "package": f"MP:{node_id}"}.get(kind)
+    # Lives counted at 24 h a day, for want of a duty or an hours counter: how many, and where to set a duty
+    # (the opened position's own reaches everything inside it).
+    models = out.get("models") or []
+    assumed = sum(1 for x in models if x.get("assumes_24h"))
+    out["assumes_24h"] = ({"lives": assumed, "of": len(models),
+                           "link": _plan_link(position_id, root)} if assumed else None)
+    # How the lives here run, the most common first: said beside the stock to hold, with where to change it.
+    ways: dict[str, dict] = {}
+    for x in models:
+        if x.get("runs"):
+            way = ways.setdefault(x["runs"]["text"], {**x["runs"], "lives": 0})
+            way["lives"] += 1
+    out["running"] = ({"ways": sorted(ways.values(), key=lambda w: -w["lives"]), "of": len(models),
+                       "link": _plan_link(position_id, root)} if ways else None)
     out["from"] = {"kind": kind, "name": name, "path": _path(m, position_id, root),
                    "link": link_to(position_id, root, sel=sel)}
     return out

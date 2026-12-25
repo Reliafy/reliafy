@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
-import { useNavigate } from "react-router-dom";
+import Fold from "../components/ui/Fold.jsx";
+import "./ReliabilityAgent.css";
 import {
   reliabilityAgentInfo,
   reliabilityAgentUpload,
@@ -12,7 +13,13 @@ import { useSpreadsheet } from "../components/ExcelSheetPicker.jsx";
 import { renderAgentMarkdown } from "../agentMarkdown.js";
 import { relativeTime } from "../instrument.js";
 import Loading from "../components/ui/Loading.jsx";
+import Callout from "../components/ui/Callout.jsx";
+import EmptyState from "../components/ui/EmptyState.jsx";
+import PageHeader from "../components/ui/PageHeader.jsx";
+import Chip from "../components/ui/Chip.jsx";
+import ProPrompt from "../components/ui/ProPrompt.jsx";
 
+import Card from "../components/ui/Card.jsx";
 // A conversational chat with the Reliability Agent (Anthropic Managed Agents).
 // The agent assesses the task, builds the solution with surpyval/repyability in
 // its sandbox, proposes a plan, and — after the user approves — calls Reliafy
@@ -42,16 +49,13 @@ function Part({ p, onApprove, approvable }) {
   // thread. Actionable only on the latest turn; otherwise it shows as resolved.
   if (p.type === "approval")
     return (
-      <div className="agent-approve-inline">
-        <div className="agent-approve-msg">
-          Ready to build{p.summary ? <> — <strong>{p.summary}</strong></> : ""}. Approve to proceed?
-        </div>
-        {approvable ? (
-          <button className="chat-approve-btn" onClick={onApprove}>✓ Approve &amp; build</button>
-        ) : (
-          <span className="agent-approve-done">Approval requested</span>
-        )}
-      </div>
+      <Callout tone="info" role={null} actions={approvable ? (
+        <button className="chat-approve-btn" onClick={onApprove}>✓ Approve &amp; build</button>
+      ) : (
+        <span className="agent-approve-done text-muted sm">Approval requested</span>
+      )}>
+        Ready to build{p.summary ? <> — <strong>{p.summary}</strong></> : ""}. Approve to proceed?
+      </Callout>
     );
   if (p.type === "text")
     return p.text ? (
@@ -62,17 +66,15 @@ function Part({ p, onApprove, approvable }) {
     ) : null;
   if (p.type === "code")
     return (
-      <details className="agent-step">
-        <summary><span className="agent-step-k">$</span> {p.name || "ran code"}</summary>
+      <Fold className="agent-step" title={`$ ${p.name || "ran code"}`}>
         <pre>{p.code}</pre>
-      </details>
+      </Fold>
     );
   if (p.type === "result")
     return (
-      <details className="agent-step">
-        <summary><span className="agent-step-k">»</span> output</summary>
+      <Fold className="agent-step" title="» output">
         <pre>{p.output}</pre>
-      </details>
+      </Fold>
     );
   // The agent invoking a Reliafy tool (the approved load), then its outcome.
   if (p.type === "tool_call")
@@ -82,7 +84,7 @@ function Part({ p, onApprove, approvable }) {
   if (p.type === "tool_done")
     return <div className={"agent-load done" + (p.ok ? "" : " err")}>{p.ok ? "✓ " : "✕ "}{p.summary}</div>;
   if (p.type === "error")
-    return <div className="chat-error">{p.detail}</div>;
+    return <Callout tone="danger">{p.detail}</Callout>;
   return null;
 }
 
@@ -107,7 +109,6 @@ function Bubble({ msg, onApprove, approvable }) {
 }
 
 export default function ReliabilityAgent() {
-  const navigate = useNavigate();
   const [info, setInfo] = useState(null);
   const [messages, setMessages] = useState([]); // [{role, text} | {role:'agent', parts:[], status, pending}]
   const [input, setInput] = useState("");
@@ -267,48 +268,31 @@ export default function ReliabilityAgent() {
 
   return (
     <div className="app agent-page">
-      <header>
-        <div>
-          {view === "chat" && (
-            <div className="crumb">
-              <button className="crumb-link" onClick={backToList}>Reliability Agent</button> /{" "}
-              <b>Chat</b>
-            </div>
-          )}
-          <h1>Reliability Agent <span className="agent-poc">POC</span></h1>
-          {view === "list" && info?.enabled && (
-            <p className="muted-line m-0">
-              Analyse data, fit models, and build RBDs — each run is saved here to reopen or continue.
-            </p>
-          )}
-          {!info?.enabled && (
-            <p className="muted-line m-0">
-              Not configured yet — set ANTHROPIC_API_KEY on the server to enable.
-            </p>
-          )}
-        </div>
-        <div className="row" style={{ margin: 0, gap: "0.6rem", alignItems: "center" }}>
+      <PageHeader
+        crumbs={view === "chat" ? [{ label: "Reliability Agent", onClick: backToList }] : []}
+        title={view === "chat" ? "Chat" : "Reliability Agent"}
+        badges={<Chip tone="accent">POC</Chip>}
+        meta={!info?.enabled ? "Not configured yet — set ANTHROPIC_API_KEY on the server to enable."
+          : view === "list" ? "Analyse data, fit models, and build RBDs — each run is saved here to reopen or continue."
+          : null}
+        actions={<>
           {credit != null && info?.billing_enabled && (
-            <span className="muted-line m-0">{credit} credits</span>
+            <span className="text-muted m-0">{credit} credits</span>
           )}
           {view === "chat" && (
             <button className="secondary" onClick={backToList} disabled={busy}>← All chats</button>
           )}
-          {info?.enabled && !upgradeRequired && (
-            <button onClick={newChat} disabled={busy}>New chat</button>
-          )}
-        </div>
-      </header>
+        </>}
+        primary={info?.enabled && !upgradeRequired ? (
+          <button onClick={newChat} disabled={busy}>New chat</button>
+        ) : null}
+      />
 
       {upgradeRequired && (
-        <div className="card agent-upgrade">
-          <strong>The Reliability Agent is a paid feature.</strong>
-          <p className="muted-line" style={{ margin: "0.35rem 0 0.7rem" }}>
-            It runs Python (surpyval/repyability) in a managed sandbox to build and save models
-            for you. Subscribe to Pro or buy AI credits to use it — the everyday assistant stays free.
-          </p>
-          <button className="chat-approve-btn" onClick={() => navigate("/billing")}>Get Pro or credits →</button>
-        </div>
+        <ProPrompt className="agent-upgrade" role={null} title="The Reliability Agent is a paid feature.">
+          It runs Python (surpyval/repyability) in a managed sandbox to build and save models for you. Subscribe to
+          Pro or buy AI credits to use it — the everyday assistant stays free.
+        </ProPrompt>
       )}
 
       {view === "list" ? (
@@ -316,35 +300,29 @@ export default function ReliabilityAgent() {
         sessions === null ? (
           <Loading card />
         ) : sessions.length === 0 ? (
-          <div className="card empty-note">
-            <p>No conversations yet.</p>
-            <p className="muted-line">
-              Start a new chat — attach a CSV and tell the agent what to analyse or build.
-            </p>
-            {info?.enabled && !upgradeRequired && <button onClick={newChat}>New chat</button>}
-          </div>
+          <EmptyState className="agent-sess-start" title="No conversations yet"
+                      body="Start a new chat — attach a CSV and tell the agent what to analyse or build."
+                      actions={info?.enabled && !upgradeRequired ? [{ id: "chat-new", label: "New chat", primary: true, onSelect: newChat }] : []} />
         ) : (
-          <div className="card">
+          <Card>
             <div className="agent-sess-list">
               {sessions.map((s) => (
                 <button key={s.id} className="agent-sess-row" onClick={() => openSession(s.id)} title={s.title}>
                   <span className="agent-sess-title">{s.title}</span>
-                  <span className="agent-sess-meta">
+                  <span className="agent-sess-meta text-muted xs">
                     {relativeTime(s.updated_at)} · {s.turns} turn{s.turns === 1 ? "" : "s"}
                   </span>
                 </button>
               ))}
             </div>
-          </div>
+          </Card>
         )
       ) : (
         <>
           <div className="chat" ref={scrollRef}>
-            {loadingTx && <div className="chat-empty"><p className="chat-empty-head">Loading conversation…</p></div>}
+            {loadingTx && <Loading inline as="p" label="Loading the conversation…" />}
             {info?.enabled && messages.length === 0 && !upgradeRequired && !loadingTx && (
-              <div className="chat-empty">
-                <p className="chat-empty-head">Tell me what to build — attach data if you have it.</p>
-              </div>
+              <EmptyState card={false} title="Tell me what to build — attach data if you have it." />
             )}
             {messages.map((m, i) => (
               <Bubble key={i} msg={m} onApprove={approve}
@@ -352,7 +330,7 @@ export default function ReliabilityAgent() {
             ))}
           </div>
 
-          {error && <div className="card error mt-2">{error}</div>}
+          {error && <Callout tone="danger" className="mt-2">{error}</Callout>}
 
           <div className="chat-composer">
             <label className="chat-attach" title={file ? file.name : "Attach a CSV or Excel file"}>

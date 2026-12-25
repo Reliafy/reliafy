@@ -70,6 +70,11 @@ The frontend build has one flag: `VITE_AUTH_DISABLED=true` (a Docker build arg
 in docker-compose) bakes single-user mode into the bundle — no login page and
 no marketing pages, straight into the app.
 
+For a team on your own server, use **local accounts** instead of single-user
+mode: email-and-password sign-in, an Organisation page for administrators, one
+shared workspace, structured logs that carry no data, and a diagnostic bundle.
+See [docs/self-hosting.md](docs/self-hosting.md).
+
 ## Local development
 
 ### Backend

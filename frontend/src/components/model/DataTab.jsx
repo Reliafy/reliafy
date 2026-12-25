@@ -3,20 +3,25 @@
 // options, the notes that used to sit under "Details") and every parameter
 // with its interval.
 import { extraParamView } from "../../paramLabels.js";
+import { modelRateReadings } from "../../constantRate.js";
+import { everyParameter } from "../../correlatedLives.js";
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import CiNote from "../CiNote.jsx";
 import PreviewTable from "../PreviewTable.jsx";
 import { paramView } from "../LifeSummary.jsx";
 import { ScrollCard, TablePanel } from "./ModelLayouts.jsx";
+import Panel from "../Panel.jsx";
 import { getDataset } from "../../api.js";
-import { formatNumber, formatPercent } from "../../format.js";
+import { formatCount, formatNumber, formatPercent } from "../../format.js";
 import { bestFitSentence, compareRows } from "../../lifeResults.js";
-import { dataWords, intervalLevel, ratioSign } from "../../modelFrame.js";
+import { dataWords, intervalLevel, lifeFactorFact, ratioSign } from "../../modelFrame.js";
 import { ciPct, levelPct } from "../../levels.js";
+import { failedValues } from "../../datasetReading.js";
 import { unitInText } from "../unitText.js";
 import { fmtP } from "../RegressionChecks.jsx";
 import Loading from "../ui/Loading.jsx";
+import ColumnTip from "../ui/ColumnTip.jsx";
 
 const fmtCi = (ci) => (ci && ci[0] != null && ci[1] != null ? `${formatNumber(ci[0])}–${formatNumber(ci[1])}` : "—");
 const PART = { baseline: "Baseline", coefficients: "Covariate", frailty: "Groups", parameters: "Spline" };
@@ -63,7 +68,7 @@ function howWords(result) {
   if (result.interval_censored) out.push("Inspection data: each failure lies between two inspections.");
   if (result.late_entry?.units) {
     const n = result.late_entry.units;
-    out.push(`${n.toLocaleString()} ${n === 1 ? "unit" : "units"} entered late (observed from “${result.late_entry.column}”): accounted for, so ${n === 1 ? "it counts" : "they count"} only from when ${n === 1 ? "it was" : "they were"} first seen.`);
+    out.push(`${formatCount(n)} ${n === 1 ? "unit" : "units"} entered late (observed from “${result.late_entry.column}”): accounted for, so ${n === 1 ? "it counts" : "they count"} only from when ${n === 1 ? "it was" : "they were"} first seen.`);
   }
   switch (result.kind) {
     case "nonparametric":
@@ -75,9 +80,14 @@ function howWords(result) {
     case "discrete":
       out.push("Discrete distribution: fitted to whole counts to failure (cycles, shocks or demands), so it has no probability plot.");
       break;
+    case "correlated_lives":
+      if (result.copula?.method) out.push(result.copula.method);
+      out.push(`Lives: ${(result.lives || []).map((l) => `${l.column}${l.status_column ? ` (status ${l.status_column})` : ""}, ${l.distribution}`).join("; ")}.`);
+      break;
     default:
   }
-  if (result.params_only) out.push("Made from parameters, not fitted to data: the functions and life figures work, but there's nothing to check it against.");
+  if (result.rate_evidence) out.push(`A constant rate: the failures over the total running time. ${result.ci_note || ""}`.trim());
+  else if (result.params_only) out.push("Made from parameters, not fitted to data: the functions and life figures work, but there's nothing to check it against.");
   if (result.tvc) {
     const t = result.tvc;
     out.push(`Each item's covariates follow its rows (${t.layout === "timeline" ? "timeline rows" : "start and stop rows"}).`);
@@ -86,31 +96,36 @@ function howWords(result) {
 }
 
 function Counts({ result, split, datasetId }) {
+  const [name, setName] = useState(null);
+  useEffect(() => {
+    if (!datasetId) return undefined;
+    let live = true;
+    getDataset(datasetId).then((d) => live && setName(d.name || null)).catch(() => {}); // the link stays
+    return () => { live = false; };
+  }, [datasetId]);
   const s = split || result.split;
   const rows = [];
   if (result.tvc) {
     rows.push(["Items", result.tvc.items], ["Rows", result.tvc.rows], ["Failures", result.tvc.failures]);
   } else if (s && Number.isFinite(s.failed)) {
-    rows.push(["Failed", s.failed]);
+    if (s.failed || !s.other) rows.push(["Failed", s.failed]);
     if (s.running) rows.push(["Still running", s.running]);
-    if (s.other) rows.push(["Other censored", s.other]);
+    if (s.other) rows.push(["Found failed, at a check or between two", s.other]);
   }
+  if (result.rate_evidence) rows.push(["Failures", result.rate_evidence.r], ["Total running time", result.rate_evidence.T]);
   if (result.n != null) rows.push(["Observations", result.n]);
   if (result.frailty) rows.push([`Groups (${result.frailty.group_column})`, result.frailty.n_groups]);
   return (
-    <section className="gof-card mf-flex-none" aria-labelledby="mf-data-counts">
-      <div className="gofh mf-card-head">
-        <h3 className="mf-card-title" id="mf-data-counts">What it was fitted to</h3>
-        {datasetId && <Link className="link" to={`/data/${datasetId}`}>Open the dataset ›</Link>}
-      </div>
-      {rows.filter(([, v]) => v != null).map(([k, v]) => (
-        <div className="gofr" key={k}><span className="gk">{k}</span><span className="gv">{Number(v).toLocaleString()}</span></div>
-      ))}
-      {!rows.length && <p className="mf-note">{result.params_only ? "No data: made from parameters." : dataWords(result, s) || "—"}</p>}
-      {result.unit && (
-        <div className="gofr"><span className="gk">Time unit</span><span className="gv">{unitInText(result.unit)}</span></div>
-      )}
-    </section>
+    <Panel mode="inline" compact className="mf-flex-none" title="What it was fitted to"
+           aside={datasetId && <Link className="link" to={`/data/${datasetId}`}>Open the dataset ›</Link>}
+           facts={[
+             name && { key: "dataset", label: "Dataset", value: name },
+             ...rows.filter(([, v]) => v != null).map(([k, v]) => ({ key: k, label: k, value: formatCount(Number(v)) })),
+             failedValues(result.options) && { key: "failed-values", label: "Status read as", value: failedValues(result.options) },
+             result.unit && { key: "unit", label: "Time unit", value: unitInText(result.unit) },
+           ]}>
+      {!rows.length && <p className="text-muted sm mf-pad">{result.params_only ? "No data: made from parameters." : dataWords(result, s) || "—"}</p>}
+    </Panel>
   );
 }
 
@@ -126,20 +141,22 @@ export function DatasetRows({ datasetId }) {
   }, [datasetId]);
   if (!datasetId) return null;
   return (
-    <ScrollCard title="The data" sub={ds ? `first ${ds.preview?.length || 0} of ${Number(ds.n_rows).toLocaleString()} rows` : null}>
-      {error ? <p className="mf-note">Couldn't load the data: {error}</p>
+    <ScrollCard title="The data" sub={ds ? `first ${ds.preview?.length || 0} of ${formatCount(Number(ds.n_rows))} rows` : null}>
+      {error ? <p className="text-muted sm mf-pad">Couldn't load the data: {error}</p>
         : !ds ? <Loading />
         : <PreviewTable columns={ds.preview_columns} rows={ds.preview} />}
     </ScrollCard>
   );
 }
 
-function FailuresTable({ result }) {
+function FailuresTable({ result, split = null }) {
   const e = result.plot?.empirical;
+  // One row for each time: failures at the same time share it.
+  const failed = Number((split || result.split)?.failed);
   const u = result.unit ? ` (${unitInText(result.unit)})` : "";
   return (
-    <ScrollCard title="The failures" sub={`${e.x.length} · fraction failed by each, from the data (${e.method}) and the model`}>
-      <table className="mini-table">
+    <ScrollCard title="The failures" sub={`${failed > e.x.length ? `${formatCount(failed)} at ${formatCount(e.x.length)} times` : e.x.length} · fraction failed by each, from the data (${e.method}) and the model`}>
+      <table className="table table-compact">
         <thead><tr><th>Time{u}</th><th className="mf-num">Data</th><th className="mf-num">Model</th></tr></thead>
         <tbody>
           {e.x.map((x, i) => (
@@ -163,7 +180,7 @@ function LifeTable({ result }) {
   return (
     <ScrollCard title={result.kind === "flexible" ? "The data's Kaplan-Meier curve" : "Life table"}
                 sub={table ? "units at risk and failing at each failure time" : null}>
-      <table className="mini-table">
+      <table className="table table-compact">
         <thead>
           <tr>
             <th>Time{u}</th>
@@ -193,7 +210,7 @@ function CountsTable({ result }) {
   const k = result.counts;
   return (
     <ScrollCard title="Failures at each count" sub="observed and what the model expects">
-      <table className="mini-table">
+      <table className="table table-compact">
         <thead>
           <tr><th>Count</th><th className="mf-num">At risk</th><th className="mf-num">Failed</th>
             <th className="mf-num">Expected</th><th className="mf-num">Model's chance</th></tr>
@@ -231,12 +248,12 @@ function Parameters({ result }) {
     const showSe = table.some((r) => r.se != null);
     return (
       <ScrollCard title="Every parameter" sub={`with ${ciPct(result)} intervals`}>
-        <table className="mini-table">
+        <table className="table table-compact">
           <thead>
             <tr>
               <th>Term</th><th className="mf-num">Estimate</th>
               {showRatio && <th className="mf-num">{ratio[0].toUpperCase() + ratio.slice(1)}</th>}
-              {showSe && <th className="mf-num" title="Standard error of the estimate">SE</th>}
+              {showSe && <th className="mf-num">SE <ColumnTip about="SE">Standard error of the estimate</ColumnTip></th>}
               <th className="mf-num">{ciPct(result)} interval</th>{showP && <th className="mf-num">p</th>}
             </tr>
           </thead>
@@ -246,7 +263,7 @@ function Parameters({ result }) {
               const ci = r.part === "coefficients" && coef?.ci ? coef.ci : r.ci;
               return (
                 <tr key={`${r.part}-${r.name}`}>
-                  <td>{parts.length > 1 && <span className="mm-part">{PART[r.part] || r.part} · </span>}{r.name}</td>
+                  <td>{parts.length > 1 && <span className="text-muted sm">{PART[r.part] || r.part} · </span>}{r.name}</td>
                   <td className="mf-num">{formatNumber(r.value, { sig: 4 })}</td>
                   {showRatio && <td className="mf-num">{ratioOf(r) != null ? formatNumber(ratioOf(r), { sig: 4 }) : "—"}</td>}
                   {showSe && <td className="mf-num">{r.se != null ? formatNumber(r.se, { sig: 3 }) : "—"}</td>}
@@ -260,18 +277,18 @@ function Parameters({ result }) {
       </ScrollCard>
     );
   }
-  const params = result.params || [];
+  const params = result.kind === "correlated_lives" ? everyParameter(result) : result.params || [];
   const extra = result.extra_params || [];
   const coefs = result.coefficients || [];
   if (!params.length && !extra.length && !coefs.length) {
     return (
-      <section className="gof-card mf-flex-none">
-        <div className="gofh">Parameters</div>
-        <p className="mf-note">None: {result.kind === "nonparametric" ? "the estimate assumes no distribution." : "this model has none."}</p>
-      </section>
+      <Panel mode="inline" compact className="mf-flex-none" title="Parameters">
+        <p className="text-muted sm mf-pad">None: {result.kind === "nonparametric" ? "the estimate assumes no distribution." : "this model has none."}</p>
+      </Panel>
     );
   }
   const lv = intervalLevel(result);
+  const factor = lifeFactorFact(result);
   // A regression's standard errors and Wald p-values, where the fit gives them.
   const showSe = !lv.credible && [...params, ...coefs].some((p) => p.se != null);
   const showP = coefs.some((c) => c.p != null);
@@ -279,13 +296,13 @@ function Parameters({ result }) {
   const pCell = (p) => showP && <td className="mf-num">{p != null ? fmtP(p) : "—"}</td>;
   return (
     <ScrollCard title="Every parameter" sub={params.some((p) => p.ci) ? `with ${lv.label} intervals` : null}>
-      <table className="mini-table">
+      <table className="table table-compact">
         <thead>
           <tr>
             <th>Parameter</th><th className="mf-num">{lv.credible ? "Median" : "Estimate"}</th>
-            {showSe && <th className="mf-num" title="Standard error of the estimate">SE</th>}
+            {showSe && <th className="mf-num">SE <ColumnTip about="SE">Standard error of the estimate</ColumnTip></th>}
             <th className="mf-num">{lv.label} interval</th>
-            {showP && <th className="mf-num" title="Wald test that the coefficient is 0 (no effect)">p</th>}
+            {showP && <th className="mf-num">p <ColumnTip about="p">Wald test that the coefficient is 0 (no effect)</ColumnTip></th>}
           </tr>
         </thead>
         <tbody>
@@ -293,13 +310,19 @@ function Parameters({ result }) {
             const v = paramView(result.kind === "regression" ? base : result, p);
             return <tr key={p.name}><td>{v.label}</td><td className="mf-num">{formatNumber(p.value, { sig: 4 })}</td>{se(p)}<td className="mf-num">{v.ci || "—"}</td>{pCell(null)}</tr>;
           })}
+          {modelRateReadings(result).map((q) => (
+            <tr key={q.key}><td>{q.label}</td><td className="mf-num">{q.value}</td>{se({})}<td className="mf-num">{q.ci || "—"}</td>{pCell(null)}</tr>
+          ))}
           {extra.map((p) => {
-            const v = extraParamView(p.name, p.value, result.unit, (x) => formatNumber(x, { sig: 4 }));
-            return <tr key={p.name}><td>{v.label}</td><td className="mf-num">{v.value}</td>{se({})}<td className="mf-num">—</td>{pCell(null)}</tr>;
+            const v = extraParamView(p.name, p.value, result.unit, (x) => formatNumber(x, { sig: 4 }), p.ci);
+            return <tr key={p.name}><td>{v.label}</td><td className="mf-num">{v.value}</td>{se(p)}<td className="mf-num">{v.ci || "—"}</td>{pCell(null)}</tr>;
           })}
+          {factor && (
+            <tr><td>{factor.label}</td><td className="mf-num">{factor.value}</td>{se({})}<td className="mf-num">—</td>{pCell(null)}</tr>
+          )}
           {coefs.map((c) => (
             <tr key={`c-${c.name}`}>
-              <td>{c.name}{c.covariate_unit ? <span className="mm-part"> (per {c.covariate_unit})</span> : null}</td>
+              <td>{c.name}{c.covariate_unit ? <span className="text-muted sm"> (per {c.covariate_unit})</span> : null}</td>
               <td className="mf-num">β {formatNumber(c.value, { sig: 4 })}</td>
               {se(c)}
               <td className="mf-num">{fmtCi(c.ci)}</td>
@@ -309,8 +332,8 @@ function Parameters({ result }) {
         </tbody>
       </table>
       {lv.credible || result.method === "library"
-        ? result.ci_note && <p className="param-ci-note">{result.ci_note}</p>
-        : <CiNote params={params} note={result.ci_note} level={lv.label} />}
+        ? result.ci_note && <p className="param-ci-note text-muted xs">{result.ci_note}</p>
+        : <CiNote params={params} note={result.ci_note} level={lv.label} exact={result.bounds_method?.id === "chi_square"} />}
     </ScrollCard>
   );
 }
@@ -322,7 +345,7 @@ function GroupFrailties({ frailty }) {
   return (
     <ScrollCard title={`Each ${frailty.group_column || "group"}'s frailty`}
                 sub="above 1: fails sooner than the average group with the same covariates">
-      <table className="mini-table">
+      <table className="table table-compact">
         <thead><tr><th>{frailty.group_column || "Group"}</th><th className="mf-num">Frailty</th></tr></thead>
         <tbody>
           {groups.map((g) => (
@@ -337,7 +360,7 @@ function GroupFrailties({ frailty }) {
 export default function DataTab({ result, split, datasetId = null }) {
   const notes = howWords(result);
   let table = null;
-  if (result.plot?.empirical) table = <FailuresTable result={result} />;
+  if (result.plot?.empirical) table = <FailuresTable result={result} split={split} />;
   else if (result.estimate?.x?.length) table = <LifeTable result={result} />;
   else if (result.counts?.k?.length) table = <CountsTable result={result} />;
   else if (datasetId) table = <DatasetRows datasetId={datasetId} />;
@@ -352,10 +375,9 @@ export default function DataTab({ result, split, datasetId = null }) {
         <>
           <Parameters result={result} />
           {notes.length > 0 && (
-            <section className="gof-card mf-flex-none" aria-labelledby="mf-data-how">
-              <div className="gofh"><h3 className="mf-card-title" id="mf-data-how">How it was fitted</h3></div>
-              {notes.map((n, i) => <p className="mf-note" key={i}>{n}</p>)}
-            </section>
+            <Panel mode="inline" compact className="mf-flex-none" title="How it was fitted">
+              {notes.map((n, i) => <p className="text-muted sm mf-pad" key={i}>{n}</p>)}
+            </Panel>
           )}
         </>
       }

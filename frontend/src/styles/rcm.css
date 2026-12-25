@@ -1,0 +1,147 @@
+/* ---- RCM: study tree, decision flow, evidence -------------------------- */
+.head-actions { display: inline-flex; flex-wrap: wrap; gap: var(--space-2); align-items: center; }
+/* A page header's buttons are all control-md (control-lg on a phone, the touch rule): an
+   outlined button's own padding comes to 30px, the ⋯ trigger's used to stretch the row to 42. */
+.head-actions :is(button, a.btn):not(.ovm-item, .link) { min-height: var(--control-md); }
+@media (max-width: 720px) {
+  .head-actions :is(button, a.btn):not(.ovm-item, .link) { min-height: var(--control-lg); }
+}
+.card.note {
+  font-size: var(--fs-13);
+  line-height: var(--lh-13);
+  color: var(--text-secondary);
+  background: var(--bg-canvas);
+}
+.card.note p { margin: 0; }
+.tree-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-1-5) var(--space-2);
+  border-radius: var(--radius-md);
+  min-height: 34px;
+}
+.tree-row:hover { background: var(--bg-canvas); }
+/* The row's ⋯: shown on hover or when the keyboard is in the row; always on a touch screen. */
+.tree-row .row-more { margin-left: auto; opacity: 0; }
+.tree-row:hover .row-more, .tree-row:focus-within .row-more { opacity: 1; }
+@media (hover: none) { .tree-row .row-more { opacity: 1; } }
+.tree-children {
+  margin-left: var(--space-3);
+  padding-left: var(--space-3);
+  border-left: 1px solid var(--border-subtle);
+}
+/* Plain buttons (Button.md); min-height 0 keeps them their own size on a phone. */
+.tree-chevron {
+  min-height: 0;
+  border-radius: 0;
+  cursor: pointer;
+  width: 16px;
+  height: 16px;
+  display: inline-flex;
+  color: var(--text-secondary);
+  flex: none;
+}
+.tree-chevron svg { width: 16px; height: 16px; }
+.tree-text { font-size: var(--fs-14); line-height: var(--lh-14); display: inline-flex; align-items: center; gap: var(--space-1); min-width: 0; }
+/* No level tags (#310): indentation and weight say function, failure, mode. */
+.fn-row > .tree-text { font-weight: 600; }
+.fail-row > .tree-text { font-weight: 500; }
+/* The chevron stays beside its text when the text wraps. */
+.fn-row,
+.fail-row { flex-wrap: nowrap; }
+.mode-row { padding-left: var(--space-3); }
+/* Phone: shallower indents leave the worksheet's text room to breathe. */
+@media (max-width: 720px) {
+  .tree-children { margin-left: var(--space-2); padding-left: var(--space-2); }
+  .mode-row { padding-left: var(--space-1); }
+  .mode-detail, .mode-evidence { margin-left: var(--space-1); }
+}
+/* An empty decision: dashed, so it reads as a slot to fill. */
+.chip.chip-empty { border-style: dashed; background: none; }
+.tree-placeholder { color: var(--text-tertiary); font-style: italic; }
+button.tree-placeholder { font-size: inherit; padding: 0; }
+.tree-edit {
+  font: inherit;
+  font-size: var(--fs-14);
+  border: 1px solid var(--accent);
+  border-radius: var(--radius-md);
+  padding: var(--space-1) var(--space-2);
+  min-width: min(320px, 100%);
+}
+.tree-add {
+  min-height: 0;
+  white-space: normal;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  font-size: var(--fs-13);
+  line-height: var(--lh-13);
+  color: var(--text-secondary);
+  padding: var(--space-1) var(--space-2);
+  border-radius: var(--radius-md);
+  margin: var(--space-0-5) 0 var(--space-1) var(--space-6);
+}
+.tree-add:hover { color: var(--accent-text); background: var(--bg-canvas); }
+.tree-add svg { width: 13px; height: 13px; }
+.tree-add-fn { margin-left: var(--space-2); margin-top: var(--space-2); }
+
+.mode-evidence {
+  display: flex;
+  align-items: baseline;
+  gap: var(--space-2);
+  flex-wrap: wrap;
+  margin: calc(-1 * var(--space-0-5)) 0 var(--space-1) var(--space-2);
+}
+.evidence-reason { min-width: 0; }
+
+/* Decision modal */
+.modal.decision-modal { width: min(680px, calc(100vw - 32px)); }
+/* Its numbered questions, a step apart. */
+.decision-modal .rcm-form { gap: var(--space-4); }
+.field-label {
+  display: block;
+  font-size: var(--fs-13);
+  line-height: var(--lh-13);
+  color: var(--text-secondary);
+  margin: 0 0 var(--space-1-5);
+  font-weight: 500;
+}
+.option-hint { margin: var(--space-2) 0 0; }
+.field-row { display: flex; gap: var(--space-2); }
+.field-row input[type="text"] { flex: 1; }
+.interval-input { width: 110px; }
+.interval-input[aria-invalid="true"] { border-color: var(--danger); }
+/* Task and interval side by side: the task takes the room left, the interval only what it needs. */
+.decision-task-row { flex-wrap: wrap; align-items: flex-start; }
+.decision-task { flex: 1 1 14rem; }
+.decision-cost { margin-top: var(--space-3); }
+/* A combination of tasks: each further task's name and interval under the choice. */
+/* The decision diagram's tasks, in order, each with what makes it worth doing here. */
+.decision-default { margin: var(--space-2) 0 0; padding: var(--space-2) var(--space-3); border-left: 3px solid var(--accent); background: var(--bg-surface);
+  font-size: var(--fs-13); line-height: var(--lh-13); }
+.decision-extra { margin-top: var(--space-3); }
+.decision-extra .field-row { flex-wrap: wrap; }
+.decision-extra .field-row input[type="text"] { min-width: 12rem; }
+
+/* Evidence picker */
+.evidence-picker { max-height: 220px; overflow-y: auto; min-width: 0; }
+/* Found here (EvidencePicker): search and kind side by side (stacked on a phone), the
+   candidates grouped by where each is from, a history's window and a fit on part of it. */
+.evidence-found { display: flex; flex-direction: column; gap: var(--space-3); min-width: 0; }
+.evidence-found-bar { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 14rem); gap: var(--space-2); align-items: end; }
+.evidence-found-bar .field { min-width: 0; }
+.evidence-found .evidence-picker { max-height: 280px; }
+.evidence-window { border: 1px solid var(--border-subtle); border-radius: var(--radius-md); padding: var(--space-2) var(--space-3); margin: 0; min-width: 0; }
+.evidence-window-row { display: flex; flex-wrap: wrap; gap: var(--space-2); }
+.evidence-window-row .field { flex: 1 1 10rem; min-width: 0; }
+.evidence-fit-body { display: flex; flex-direction: column; gap: var(--space-2); padding-top: var(--space-2); align-items: flex-start; }
+.evidence-fit-body .evidence-window-row { align-self: stretch; }
+@media (max-width: 720px) {
+  .evidence-found-bar { grid-template-columns: minmax(0, 1fr); }
+}
+
+.rcm-form { display: flex; flex-direction: column; gap: var(--space-3); }
+

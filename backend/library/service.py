@@ -504,7 +504,7 @@ def sources(mine: Optional[dict] = None) -> dict:
     for s in (mine or {}).get("sources", {}).values():
         out.append({k: s.get(k) for k in (
             "id", "name", "short_name", "description", "notes", "basis", "licence", "records", "components", "kinds",
-            "equipment_types", "mine", "read_only", "created_at", "updated_at", "owner_id")})
+            "equipment_types", "mine", "read_only", "made_in", "created_at", "updated_at", "owner_id")})
     for s in lib["sources"].values():
         out.append({k: s.get(k) for k in (
             "id", "name", "short_name", "publisher", "title", "report", "edition", "year", "url", "home",

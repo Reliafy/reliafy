@@ -63,14 +63,18 @@ def _module(name: str):
 
 
 def import_file(data: bytes, filename: str, excel_mapping: Optional[dict] = None,
-                format: Optional[str] = None, time_unit: Optional[str] = None) -> list[ImportedDiagram]:
+                format: Optional[str] = None, time_unit: Optional[str] = None,
+                as_fault_tree: bool = False) -> list[ImportedDiagram]:
     """Parse an uploaded file into one or more diagrams.
 
     ``excel_mapping`` (Excel workbooks only) says which sheets and columns
     hold the blocks and connections when the workbook doesn't follow the
     template (see :func:`.excel.parse`). ``format`` (a :data:`FORMATS` key)
     skips the sniffing and parses the file as that format. ``time_unit`` is
-    the diagrams' unit when the file states none (see :func:`apply_time_unit`)."""
+    the diagrams' unit when the file states none (see :func:`apply_time_unit`).
+    ``as_fault_tree``: the file is read for a fault tree, so a Galileo file's
+    dynamic gates stay gates (:func:`.galileo.parse`) and an Open-PSA ``not``
+    a NOT gate (:func:`.openpsa.parse`)."""
     if not data:
         raise RbdImportError("The file is empty.")
     if len(data) > MAX_UPLOAD_BYTES:
@@ -87,6 +91,8 @@ def import_file(data: bytes, filename: str, excel_mapping: Optional[dict] = None
         if format or mod.sniff(data, filename or ""):
             if name == "excel":
                 diagrams = mod.parse(data, filename or "", excel_mapping)
+            elif name in ("galileo", "openpsa") and as_fault_tree:
+                diagrams = mod.parse(data, filename or "", as_fault_tree=True)
             else:
                 diagrams = mod.parse(data, filename or "")
             for d in diagrams:
@@ -112,6 +118,8 @@ def note_vote_nodes(diagrams: list[ImportedDiagram]) -> None:
 
     for d in diagrams:
         graph = d.graph or {}
+        if graph.get("network"):
+            continue  # its points join lines: they don't vote
         edges = []
         for e in graph.get("edges") or []:
             if isinstance(e, dict):
@@ -125,14 +133,16 @@ def note_vote_nodes(diagrams: list[ImportedDiagram]) -> None:
                 d.warnings.append(note["message"])
 
 
-def link_references(diagrams: list[ImportedDiagram], saved_model=None, saved_rbd=None) -> None:
+def link_references(diagrams: list[ImportedDiagram], saved_model=None, saved_rbd=None, named=None) -> None:
     """Restore the links an imported diagram may carry to the user's saved
     models and sub-system diagrams (RePyability JSON written by Reliafy).
 
     ``saved_model`` / ``saved_rbd`` map an id to the saved model / diagram the
-    importing user can open (None otherwise). Without this call a diagram
+    importing user can open (None otherwise). ``named`` maps a name to the ids
+    of their models called that, so a model copied here is found by its name
+    and parameters. Without this call a diagram
     keeps no links: each block keeps its own parameters and each sub-system
     is drawn in place, so the graph is valid for anyone."""
     for d in diagrams:
         if d.links is not None:
-            d.links(saved_model, saved_rbd)
+            d.links(saved_model, saved_rbd, named)

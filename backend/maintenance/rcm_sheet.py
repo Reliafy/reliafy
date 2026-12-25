@@ -12,11 +12,17 @@ no functional failure for it), ``update_failure_mode`` (effects, notes),
 (consequence and decision; a scheduled decision with an interval gets its
 task, as when it's decided by hand).
 
+A **Position** column says which position each row is on, inside the one imported onto (the
+export writes it), so one file covers a pump, its seal and its bearing; a like position's file
+goes on the same places inside this one (:mod:`backend.maintenance.rcm_sheet_places`).
+
 Only ever adds. Every function and functional failure in the sheet is on the
 position afterwards: one already there with the same text (case and spacing
 aside; a functional failure under the same function) is used as it is. A
 failure mode already on the position is left as it is, wherever it is (a
-position's failure modes are unique by text). Nothing on the position is
+position's failure modes are unique by text), except that one with no
+decision yet takes the sheet's, and one under nothing yet (from the failure
+history) goes under the functional failure, or function, its row names. Nothing decided or written on the position is
 changed or removed, so importing the same sheet again adds nothing. The
 one exception is notes: a function, performance standard or functional
 failure already there with no notes takes the sheet's (Function notes,
@@ -47,11 +53,12 @@ added.
 from __future__ import annotations
 
 import re
+from dataclasses import replace
 
-from backend.maintenance import fmea, rcm_decisions
+from backend.maintenance import fmea, plan_dates, rcm_decisions, rcm_sheet_places
 from backend.maintenance.service import (
-    BASIS_TEXT, LONG_TEXT, MAX_CAUSES, MAX_EVENTS, MAX_TASKS, SCHEDULED_OUTCOMES, SHORT_TEXT, Invalid, LimitReached,
-    Maintenance, _basis_text, _interval, _norm_unit, _same_text, merged_notes, shortened,
+    BASIS_TEXT, LONG_TEXT, MAX_AMOUNT, MAX_CAUSES, MAX_EVENTS, MAX_TASKS, SCHEDULED_OUTCOMES, SHORT_TEXT, Invalid, LimitReached,
+    Maintenance, _basis_text, _interval, _norm_unit, _same_text, merged_notes, mode_notes, shortened,
 )
 from backend.services import excel, rcm_import
 
@@ -71,7 +78,7 @@ def read_table(data: bytes, filename: str = "", sheet: str | None = None, header
     if len(table.rows) > MAX_ROWS:
         raise excel.ExcelError(f"The sheet has more than {MAX_ROWS:,} rows. Split it into smaller sheets, or "
                                "import one system at a time.")
-    return table
+    return replace(table, rows=[[excel.entered_cell(v) for v in r] for r in table.rows])
 
 
 def default_options(table) -> dict:
@@ -139,10 +146,12 @@ class _Places:
 
 
 def _resolve_causes(m: Maintenance, places: _Places, ff_match: dict | None, causes: list[dict],
-                    errors: list[str]) -> list[dict]:
+                    errors: list[str], coming: dict | None = None) -> list[dict]:
     """The links one functional failure's "Caused by (below)" cells name: each
-    ``{row, cause_id, position, text, existing}``. A cell that can't be resolved
-    is a row error (nothing is written); the lower failure must be there already."""
+    ``{row, cause_id, position, position_id, text, existing}``. A cell that can't be resolved
+    is a row error (nothing is written); the lower failure must be there already, or among
+    ``coming`` ({position id: its functional failures this sheet adds}: cause_id None, found
+    by its text once it's written)."""
     out: list[dict] = []
     linked = {c["id"] for c in m.s.out(m.org, ff_match["id"], "RESULTS_FROM")} if ff_match else set()
     for cell in causes:
@@ -163,26 +172,35 @@ def _resolve_causes(m: Maintenance, places: _Places, ff_match: dict | None, caus
             found = next((f for fn in m._functions_of(pos["id"]) for f in m._failures_of(fn["id"])
                           if _same_text(f["text"], text)), None)
             if found is None:
+                text = next((t for t in (coming or {}).get(pos["id"], ()) if _same_text(t, text)), text)
+                if any(_same_text(t, text) for t in (coming or {}).get(pos["id"], ())):
+                    if not any(o["position_id"] == pos["id"] and _same_text(o["text"], text) for o in out):
+                        out.append({"row": row, "cause_id": None, "position": pos["name"], "position_id": pos["id"],
+                                    "text": text, "existing": False})
+                    continue
                 errors.append(f"Row {row}: no functional failure ‘{shortened(text, 80)[0]}’ on {pos['name']} yet. "
                               "Import that position's rows first, or correct the cell.")
                 continue
             if any(o["cause_id"] == found["id"] for o in out):
                 continue
-            out.append({"row": row, "cause_id": found["id"], "position": pos["name"], "text": found["text"],
-                        "existing": found["id"] in linked})
+            out.append({"row": row, "cause_id": found["id"], "position": pos["name"], "position_id": pos["id"],
+                        "text": found["text"], "existing": found["id"] in linked})
     return out
 
 
-def plan(m: Maintenance, position_id: str, table, options: dict | None) -> dict:
-    """What the sheet adds to the position (nothing is written). Raises
+def plan(m: Maintenance, position_id: str, table, options: dict | None, coming: dict | None = None) -> dict:
+    """What the sheet's rows for one position add to it (nothing is written). Raises
     NotFound for a position that isn't in this workspace, Invalid for a
     mapping or sheet that can't be imported at all; problems with single rows
-    are in ``errors`` (any error: nothing may be written) and ``warnings``."""
+    are in ``errors`` (any error: nothing may be written) and ``warnings``.
+    ``coming``: one position's rows of a sheet that covers several ({position id: the functional
+    failures its rows add}, filled in here), so none of its rows adding anything isn't an error."""
     position = m._get(position_id, "Position")
     if position.get("retired"):
         raise Invalid(f"{position['name']} has been retired: pick a position that's still in use.")
     try:
-        built = rcm_import.build_tree(table.header, table.rows, options or {}, table.row_numbers, keep_rows=True)
+        built = rcm_import.build_tree(table.header, table.rows, options or {}, table.row_numbers, keep_rows=True,
+                                      allow_empty=coming is not None)
     except rcm_import.RcmImportError as err:
         raise Invalid(str(err)) from None
 
@@ -197,6 +215,7 @@ def plan(m: Maintenance, position_id: str, table, options: dict | None) -> dict:
                   for t in m._tasks_on(position_id)}
     sheet_tasks: dict[str, dict] = {}
     already: list[int] = []  # rows whose failure mode is on the position already
+    fills: list[dict] = []  # ... with no decision yet: it takes the row's
     repeated: list[int] = []
     no_unit: list[int] = []
     shortened_rows: list[int] = []
@@ -217,8 +236,38 @@ def plan(m: Maintenance, position_id: str, table, options: dict | None) -> dict:
     functions: list[dict] = []
     counts = {"functions": 0, "failures": 0, "modes": 0, "decisions": 0, "scored": 0, "tasks": 0, "tasks_linked": 0,
               "standards": 0, "functions_existing": 0, "failures_existing": 0, "modes_existing": 0, "links": 0,
-              "links_existing": 0, "modes_direct": 0, "combinations": 0}
+              "links_existing": 0, "modes_direct": 0, "combinations": 0, "modes_decided": 0, "modes_placed": 0}
     places = _Places(m, position_id)
+    parts = _Parts(m)
+
+    def needs(mode: dict) -> dict | None:
+        return _checked_needs(m, mode.get("task_lsa"), mode["row"], parts, errors)
+
+    left: list[dict] = []  # what the rows say and an import leaves: the point a check reads, the evidence linked
+
+    def leave(planned: dict, mode: dict, task: str | None, shared: bool) -> None:
+        """Notes how a further row's interval was worked out on the mode it adds to, and lists what stays behind."""
+        said = mode.get("left") or {}
+        # (A failure mode here with notes of its own keeps them as they are.)
+        worked = said.get("worked")
+        if worked and not planned.get("own_notes") and not rcm_import.says_working(planned["notes"], worked):
+            planned["notes"] = shortened(f"{planned['notes']}\n{worked}".strip(), LONG_TEXT)[0]
+        kept = {k: said[k] for k in ("point", "evidence") if said.get(k) and (k != "point" or (task and not shared))}
+        if kept:
+            left.append({"position": {"id": position_id, "name": position["name"]}, "task": task, "row": mode["row"]} | kept)
+
+    placing: dict[str, int] = {}  # modes here under nothing yet -> the row that says where they go
+
+    def waiting(modes: list[dict]) -> list[str]:
+        """The failure modes here already, under no functional failure or function (from the history,
+        say), that these rows put under one: their ids. One that's under something stays there."""
+        out = []
+        for mode in modes:
+            there = here.get(_norm(shortened(mode["text"], SHORT_TEXT)[0]))
+            if there and there["id"] not in placing and not m._on_spine(there["id"]) and not m._direct_under(there["id"]):
+                placing[there["id"]] = mode["row"]
+                out.append(there["id"])
+        return out
 
     def plan_mode(mode: dict) -> dict | None:
         """One sheet row's failure mode as the import adds it, or None when it's
@@ -231,18 +280,21 @@ def plan(m: Maintenance, position_id: str, table, options: dict | None) -> dict:
             full = mode["text"]
             shortened_rows.append(row)
         key = " ".join(text.lower().split())
-        if key in here:
+        decision, counted = mode.get("decision"), _counts_from(mode, errors)
+        there = here.get(key)
+        if there is not None and key not in seen and (there.get("outcome") or not decision):
             already.append(row)
             return None
-        decision = mode.get("decision")
         if key in seen:
             # The same failure mode again: another member of its decision (a
             # combination of tasks), another task for it (the export writes one
             # row per task), or a repeat to pass over.
             member = _member(decision, seen[key], live_tasks, sheet_tasks, row, errors)
             if member is not None and mode.get("task_lsa") and member.get("task"):
-                member["task_lsa"] = mode["task_lsa"]
+                member["task_lsa"] = needs(mode)
             if member is not None:
+                leave(seen[key], mode, member.get("task"), member["shared"])
+                member["counts_from"] = counted
                 counts["combinations"] += not seen[key]["members"]
                 seen[key]["members"].append(member)
                 if member.get("task"):
@@ -253,7 +305,9 @@ def plan(m: Maintenance, position_id: str, table, options: dict | None) -> dict:
                 repeated.append(row)
             else:
                 if mode.get("task_lsa"):
-                    extra["task_lsa"] = mode["task_lsa"]
+                    extra["task_lsa"] = needs(mode)
+                extra["counts_from"] = counted
+                leave(seen[key], mode, extra["name"], extra["shared"])
                 seen[key]["extra_tasks"].append(extra)
                 counts["tasks_linked" if extra["shared"] else "tasks"] += 1
             return None
@@ -280,10 +334,24 @@ def plan(m: Maintenance, position_id: str, table, options: dict | None) -> dict:
             "consequence": mode.get("consequence"), "hidden": mode.get("hidden"), "decision": decision, "task": task,
             "shared": shared, "extra_tasks": [], "scores": scores,
             "members": [],  # further outcomes of its decision, from repeated rows (a combination)
-            # Its task's Task ID, trade and labour hours (put on the task after it's made).
-            "task_lsa": mode.get("task_lsa") if task else None,
+            # Its task's Task ID and what it takes (put on the task after it's made).
+            "task_lsa": needs(mode) if task else None,
+            "counts_from": counted,  # what its task's next one counts from (plan_dates.py)
         }
+        leave(planned, mode, decision.get("task") if task else None, shared)
         seen[key] = planned
+        if there is not None:
+            # On the position with nothing decided: it takes the row's decision, where it is, and
+            # only what it has none of (its own effects, notes, consequence and scores stay).
+            own_notes = bool(mode_notes(there.get("notes"), there.get("decision_notes")))
+            fills.append(planned | {"id": there["id"], "scores": {}, "effects": "" if there.get("effects") else planned["effects"],
+                                    "notes": "" if own_notes else planned["notes"], "own_notes": own_notes,
+                                    "consequence": there.get("consequence") or planned["consequence"],
+                                    "hidden": planned["hidden"] if there.get("hidden") is None else there["hidden"]})
+            seen[key] = fills[-1]
+            counts["modes_decided"] += 1
+            counts["tasks" if not shared else "tasks_linked"] += task
+            return None
         counts["modes"] += 1
         counts["decisions"] += bool(decision)
         counts["scored"] += bool(scores)
@@ -337,7 +405,8 @@ def plan(m: Maintenance, position_id: str, table, options: dict | None) -> dict:
                    # Every standard the sheet lists (to name the one a failure breaches).
                    "standards_listed": listed,
                    # Modes with no functional failure in the sheet: directly under the function.
-                   "modes": []}
+                   "modes": [],
+                   "waiting": waiting(fn.get("modes") or []) if fn["text"] != rcm_import.IMPORTED else []}
         for mode in fn.get("modes") or []:
             planned = plan_mode(mode)
             if planned is not None:
@@ -348,9 +417,10 @@ def plan(m: Maintenance, position_id: str, table, options: dict | None) -> dict:
             ff_match = next((f for f in existing_ffs if _same_text(f["text"], ff["text"])), None)
             ff_plan = {"text": ff["text"], "id": ff_match and ff_match["id"], "modes": [], "links": [],
                        "breaches": ff.get("breaches") or "",
+                       "waiting": waiting(ff["modes"]) if ff["text"] != rcm_import.IMPORTED else [],
                        "notes": notes_for(ff_match, ff.get("notes") or "", f"“{shortened(ff['text'], 60)[0]}”")}
             if ff.get("causes"):
-                ff_plan["links"] = _resolve_causes(m, places, ff_match, ff["causes"], errors)
+                ff_plan["links"] = _resolve_causes(m, places, ff_match, ff["causes"], errors, coming)
                 counts["links_existing"] += sum(1 for k in ff_plan["links"] if k["existing"])
                 counts["links"] += sum(1 for k in ff_plan["links"] if not k["existing"])
                 have = len(m.s.out(m.org, ff_match["id"], "RESULTS_FROM")) if ff_match else 0
@@ -368,23 +438,32 @@ def plan(m: Maintenance, position_id: str, table, options: dict | None) -> dict:
             continue
         counts["functions_existing" if match else "functions"] += 1
         functions.append(fn_plan)
-    counts["modes_existing"] = len(already)
-    plain = _plan_plain_tasks(m, position_id, built.get("tasks") or [], live_tasks, sheet_tasks, errors, no_unit)
+    counts["modes_existing"] = len(already) + len(fills)  # modes_decided of them take the sheet's decision
+    counts["modes_placed"] = len(placing)  # ... and these go under the functional failure (or function) it names
+    if coming is not None:
+        coming[position_id] = [ff["text"] for fn in functions for ff in fn["failures"]]
+    plain = [t if t["existing"] else _checked_needs(m, t, t["row"], parts, errors)
+             for t in _plan_plain_tasks(m, position_id, built.get("tasks") or [], live_tasks, sheet_tasks, errors, no_unit)]
     counts["plain_tasks"] = sum(1 for t in plain if not t["existing"])
     counts["plain_tasks_existing"] = sum(1 for t in plain if t["existing"])
-    if counts["modes"] > MAX_MODES:
-        raise Invalid(f"The sheet would add {counts['modes']:,} failure modes; one import adds at most {MAX_MODES:,} "
-                      "to a position. Split the sheet (by system or function) and import each part.")
-
-    if counts["links"] > MAX_LINKS:
-        raise Invalid(f"The sheet would add {counts['links']:,} links between functional failures; one import adds "
-                      f"at most {MAX_LINKS:,}. Split the sheet and import each part.")
-
     name = position["name"]
+    # A row whose failure mode is here already goes under nothing the sheet makes.
+    placed = {f"Row {n}: no function above this failure mode" for n in already + [x["row"] for x in fills]}
+    warnings = [w for w in warnings if w.partition(" — ")[0] not in placed]
+    already = [n for n in already if n not in placing.values()]
+    if placing:
+        one = len(placing) == 1
+        warnings.append(f"{_plural(len(placing), 'failure mode', 'failure modes')} on {name} already "
+                        f"{'is' if one else 'are'} under nothing yet, so {'it goes' if one else 'they go'} where the sheet "
+                        f"puts {'it' if one else 'them'} ({_rows(sorted(placing.values()))}).")
     if already:
         warnings.append(f"{_plural(len(already), 'failure mode is', 'failure modes are')} on {name} already, so "
                         f"{'it was' if len(already) == 1 else 'they were'} left as {'it is' if len(already) == 1 else 'they are'} "
                         f"({_rows(already)}).")
+    if fills:
+        warnings.append(f"{_plural(len(fills), 'failure mode', 'failure modes')} on {name} already "
+                        f"{'has' if len(fills) == 1 else 'have'} no decision, so {'it takes' if len(fills) == 1 else 'they take'} "
+                        f"the sheet's ({_rows([x['row'] for x in fills])}).")
     if repeated:
         warnings.append(f"{_plural(len(repeated), 'row repeats', 'rows repeat')} a failure mode from earlier in the "
                         f"sheet; only the first is added ({_rows(repeated)}).")
@@ -405,21 +484,42 @@ def plan(m: Maintenance, position_id: str, table, options: dict | None) -> dict:
         warnings.append(f"“{text[:80]}” is on {name} already with notes and rationale of its own; the sheet's working "
                         "wasn't added to them (add it there by hand if it belongs).")
 
+    return {"position": {"id": position_id, "name": name}, "functions": functions, "counts": counts, "plain": plain,
+            "fills": fills, "built": built, "errors": errors, "warnings": warnings, "left": left}
+
+
+def _within_limits(m: Maintenance, counts: dict) -> None:
+    """The most one import adds, over every position it's for (Invalid or LimitReached)."""
+    if counts["modes"] > MAX_MODES:
+        raise Invalid(f"The sheet would add {counts['modes']:,} failure modes; one import adds at most {MAX_MODES:,} "
+                      "to a position. Split the sheet (by system or function) and import each part.")
+
+    if counts["links"] > MAX_LINKS:
+        raise Invalid(f"The sheet would add {counts['links']:,} links between functional failures; one import adds "
+                      f"at most {MAX_LINKS:,}. Split the sheet and import each part.")
     if m.limited:
         events = counts["functions"] + counts["failures"] + 4 * counts["modes"] + counts["tasks"] + counts["links"] \
-            + counts["standards"] + counts["scored"] + 3 * counts["plain_tasks"]
+            + counts["standards"] + counts["scored"] + 3 * counts["plain_tasks"] + 3 * counts["modes_decided"] + counts["modes_placed"]
         if m.s.event_count(m.org) + events > MAX_EVENTS:
             raise LimitReached(f"This maintenance workspace can't take {events:,} more recorded changes "
                                f"(its limit is {MAX_EVENTS:,}).")
         m._quota("Task", MAX_TASKS, adding=counts["tasks"] + counts["plain_tasks"])
-    return {"position": {"id": position_id, "name": name}, "functions": functions, "counts": counts, "plain": plain,
-            "built": built, "errors": errors, "warnings": warnings}
+
+
+def _counts_from(row: dict, errors: list[str]) -> str | None:
+    """A row's "Next one counts from" cell as done or plan (plan_dates.py), None when blank; anything else is a
+    row error."""
+    try:
+        return plan_dates.choice(row["counts_from"]) if row.get("counts_from") else None
+    except Invalid as err:
+        errors.append(f"Row {row['row']}: {err} Change it in the sheet and try again.")
+        return None
 
 
 def _plan_plain_tasks(m: Maintenance, position_id: str, tasks: list[dict], live_tasks: dict, sheet_tasks: dict,
                       errors: list[str], no_unit: list[int]) -> list[dict]:
     """The sheet's plain tasks (rows with a task and no failure mode) as the import adds them:
-    each ``{row, name, interval, unit, outcome, reference, trade, hours, existing}``. One already
+    each ``{row, name, interval, unit, outcome, reference, trade, hours, …, existing}``. One already
     on the position (the same Task ID, else the same name), or made by an earlier row, is
     ``existing`` and left as it is, so importing the same plan again adds nothing."""
     refs = {_norm(t.get("reference")) for t in m._tasks_on(position_id) if t.get("reference")}
@@ -442,7 +542,8 @@ def _plan_plain_tasks(m: Maintenance, position_id: str, tasks: list[dict], live_
             sheet_tasks[key] = {"name": name, "interval": interval, "unit": unit, "row": row}
             if ref:
                 refs.add(ref)
-        out.append({**t, "name": name, "interval": interval, "unit": unit, "existing": bool(existing)})
+        out.append({**t, "name": name, "interval": interval, "unit": unit, "existing": bool(existing),
+                    "counts_from": _counts_from(t, errors)})
     return out
 
 
@@ -532,11 +633,51 @@ def _extra_task(decision, planned: dict, live_tasks: dict, sheet_tasks: dict, ro
             "outcome": decision["outcome"], "shared": shared}
 
 
+class _Parts:
+    """The parts register by name and part number, read once, when a sheet's Spares cells first ask."""
+
+    def __init__(self, m: Maintenance):
+        self.m, self.by_key = m, None
+
+    def find(self, text: str) -> str | None:
+        """The id of the one live part with that name or part number; None with none, or several."""
+        if self.by_key is None:
+            self.by_key = {}
+            for part in self.m.s.nodes(self.m.org, "Part"):
+                if not part.get("retired"):
+                    for key in {_norm(part.get("name")), _norm(part.get("part_number"))} - {""}:
+                        self.by_key.setdefault(key, set()).add(part["id"])
+        found = self.by_key.get(_norm(text), ())
+        return next(iter(found)) if len(found) == 1 else None
+
+
+def _checked_needs(m: Maintenance, lsa: dict | None, row: int, parts: _Parts, errors: list[str]) -> dict | None:
+    """What a row says its task takes (backend.services.task_needs.read), checked before anything is
+    written: its sections as the task's record holds them, in ``record``. What the record wouldn't take
+    is a row error."""
+    if not lsa:
+        return lsa
+    spares = [{**x} | ({"part_id": found} if (found := parts.find(x["name"])) else {}) for x in lsa.get("spares") or []]
+    access = {k: lsa[k] for k in ("permits", "downtime_hours") if lsa.get(k) is not None}
+    record = {}
+    for key, value in (("labour", lsa.get("labour")), ("tools", lsa.get("tools")), ("spares", spares),
+                       ("consumables", lsa.get("consumables")), ("access", access)):
+        try:
+            checked = m._checked_resource(key, value) if value else None
+        except Invalid as err:
+            errors.append(f"Row {row}: {err}")
+            continue
+        if checked is not None:
+            record[key] = checked
+    if lsa.get("cost") is not None and lsa["cost"] > MAX_AMOUNT:
+        errors.append(f"Row {row}: what the task costs each time is at most {MAX_AMOUNT:,.0f}.")
+    return {**lsa, "record": record}
+
+
 def _put_task_lsa(m: Maintenance, task_id: str | None, lsa: dict | None) -> None:
-    """A row's Task ID, trade and labour hours on the task it made or names: its
-    reference, its trade and one labour line (one person, those hours, that trade).
-    Only adds, as the import does: a task already carrying a reference, a trade or
-    labour keeps its own."""
+    """A row's Task ID, trade, labour, tools, parts, permits and cost on the task it made or names: its
+    reference, its trade, its LSA record (Labour hours alone are one labour line: one person, that
+    trade) and its cost each time. Only adds, as the import does: what the task has of its own stays."""
     if not task_id or not lsa:
         return
     task = m._get(task_id, "Task")
@@ -549,16 +690,33 @@ def _put_task_lsa(m: Maintenance, task_id: str | None, lsa: dict | None) -> None
         changes["trade"] = shortened(lsa["trade"], SHORT_TEXT)[0]
     if changes:
         m.update_task(task_id, **changes)
-    if lsa.get("hours") is not None and not (task.get("resources") or {}).get("labour"):
+    has = task.get("resources") or {}
+    record = {k: v for k, v in (lsa.get("record") or {}).items() if not has.get(k)}
+    if lsa.get("hours") is not None and not has.get("labour"):
         trade = shortened(lsa.get("trade") or task.get("trade") or "", SHORT_TEXT)[0]
-        m.set_task_resources(task_id, {"labour": [{"trade": trade, "people": 1, "hours": lsa["hours"]}]})
+        record["labour"] = [{"trade": trade, "people": 1, "hours": lsa["hours"]}]
+    if record:
+        m.set_task_resources(task_id, record)
+    if lsa.get("cost") is not None and task.get("cost") is None:
+        m.set_task_cost(task_id, lsa["cost"])
 
 
-def _write(m: Maintenance, position_id: str, functions: list[dict]) -> None:
+def _task_on(m: Maintenance, position_id: str, name) -> str | None:
+    """A live task on the position with that name (one the sheet made just now too)."""
+    key = _norm(name)
+    return next((t["id"] for t in m._tasks_on(position_id) if _norm(t["name"]) == key), None) if key else None
+
+
+def _write(m: Maintenance, position_id: str, functions: list[dict], fills: list[dict]) -> None:
+    there = {t["id"] for t in m._tasks_on(position_id)}
+
+    def counts_from(task_id: str | None, row: dict) -> None:
+        """What the next one of a task the sheet made counts from; one there already keeps its own."""
+        if task_id and row.get("counts_from") and task_id not in there:
+            m.set_task_counts_from(task_id, row["counts_from"])
+
     def task_named(name) -> str | None:
-        """A live task on the position with that name (one the sheet made just now too)."""
-        key = _norm(name)
-        return next((t["id"] for t in m._tasks_on(position_id) if _norm(t["name"]) == key), None) if key else None
+        return _task_on(m, position_id, name)
 
     def write_mode(mode: dict, mode_id: str) -> None:
         """What a planned mode carries beyond its text: effects and notes, its
@@ -594,11 +752,12 @@ def _write(m: Maintenance, position_id: str, functions: list[dict]) -> None:
             fm = m._get(mode_id, "FailureMode")
             if fm.get("outcomes"):
                 # A combination: its members in order, the first row's then each repeated row's.
-                rows_lsa = [mode.get("task_lsa")] + [x.get("task_lsa") for x in mode.get("members") or []]
-                for member, lsa in zip(fm["outcomes"], rows_lsa):
-                    _put_task_lsa(m, member.get("task_id"), lsa)
+                for member, row in zip(fm["outcomes"], [mode, *(mode.get("members") or [])]):
+                    _put_task_lsa(m, member.get("task_id"), row.get("task_lsa"))
+                    counts_from(member.get("task_id"), row)
             else:
                 _put_task_lsa(m, fm.get("task_id"), mode.get("task_lsa"))
+                counts_from(fm.get("task_id"), mode)
         for extra in mode.get("extra_tasks") or []:
             have = task_named(extra["name"])
             if have:
@@ -607,6 +766,7 @@ def _write(m: Maintenance, position_id: str, functions: list[dict]) -> None:
                 have = m.add_mode_task(mode_id, extra["name"], extra["interval"], extra["unit"], extra["outcome"],
                                        strict=False)["id"]
             _put_task_lsa(m, have, extra.get("task_lsa"))
+            counts_from(have, extra)
 
     for fn in functions:
         # A new function with one standard keeps the one text; with several (or
@@ -632,6 +792,8 @@ def _write(m: Maintenance, position_id: str, functions: list[dict]) -> None:
         by_text = {_norm(st["text"]): st["id"] for st in m._standards_of(fn_id)}
         for mode in fn.get("modes") or []:  # directly under the function: no functional failure in the sheet
             write_mode(mode, m.add_failure_mode(position_id, mode["text"], function_id=fn_id)["id"])
+        for mode_id in fn.get("waiting") or []:
+            m.assign_failure_mode(mode_id, None, function_id=fn_id)
         for ff in fn["failures"]:
             breach = by_text.get(_norm(ff.get("breaches")))
             if ff["id"]:
@@ -644,43 +806,100 @@ def _write(m: Maintenance, position_id: str, functions: list[dict]) -> None:
                 ff_id = m.add_functional_failure(fn_id, ff["text"], standard_id=breach, notes=ff.get("notes") or None)["id"]
             for mode in ff["modes"]:
                 write_mode(mode, m.add_failure_mode(position_id, mode["text"], functional_failure_id=ff_id)["id"])
+            for mode_id in ff["waiting"]:
+                m.assign_failure_mode(mode_id, ff_id)
             for link in ff["links"]:
-                if not link["existing"]:
-                    m.link_cause(ff_id, link["cause_id"])
+                if link["existing"]:
+                    continue
+                # One this sheet adds too is on its position by now (positions below are written first).
+                cause = link["cause_id"] or next(f["id"] for g in m._functions_of(link["position_id"])
+                                                 for f in m._failures_of(g["id"]) if _same_text(f["text"], link["text"]))
+                m.link_cause(ff_id, cause)
+    for mode in fills:
+        write_mode(mode, mode["id"])
+
+
+def _plan_places(m: Maintenance, position_id: str, table, options: dict | None) -> tuple[list[dict], dict]:
+    """The sheet planned position by position (its Position column, :mod:`rcm_sheet_places`; the one
+    imported onto when there's none): the plans in the sheet's order, and what they come to
+    together ({position, counts, errors, warnings, values, skipped_rows, outcome_source})."""
+    top = m._get(position_id, "Position")
+    if top.get("retired"):
+        raise Invalid(f"{top['name']} has been retired: pick a position that's still in use.")
+    groups, errors, warnings = rcm_sheet_places.split(m, position_id, table, options)
+    coming: dict | None = {} if len(groups) > 1 else None
+    plans: dict[str, dict] = {}
+    # The lowest first: a failure's causes are on positions inside its own, and may be this sheet's too.
+    for g in sorted(groups, key=lambda g: -g["depth"]):
+        plans[g["position_id"]] = plan(m, g["position_id"], g["table"], options, coming) | {"depth": g["depth"]}
+    ordered = [plans[g["position_id"]] for g in groups]
+    counts: dict[str, int] = {}
+    values: dict[str, dict] = {}
+    for p in ordered:
+        for k, n in p["counts"].items():
+            counts[k] = counts.get(k, 0) + n
+        for kind, seen in p["built"]["values"].items():
+            merged = values.setdefault(kind, {})
+            for v in seen:
+                merged[v["value"]] = {**v, "count": v["count"] + merged.get(v["value"], {}).get("count", 0)}
+        errors += p["errors"]
+        warnings += p["warnings"]
+    if coming is not None and not (counts["modes"] or counts["modes_existing"] or counts["links"] or counts["links_existing"]
+                                   or counts["plain_tasks"] or counts["plain_tasks_existing"]):
+        raise Invalid("No failure modes found in the sheet. Check the header row and the column mapped to Failure mode.")
+    _within_limits(m, counts)
+    return ordered, {
+        "position": {"id": position_id, "name": top["name"]}, "counts": counts, "errors": errors, "warnings": warnings,
+        "values": {k: list(v.values()) for k, v in values.items()},
+        "left": [x for p in ordered for x in p["left"]],
+        "skipped_rows": sum(p["built"]["counts"]["skipped_rows"] for p in ordered),
+        "outcome_source": ordered[0]["built"]["outcome_source"] if ordered else None}
 
 
 def run(m: Maintenance, position_id: str, table, options: dict | None, dry_run: bool = True) -> dict:
-    """Add the sheet to the position's RCM (see :func:`plan`). With any error,
-    or ``dry_run``, nothing is written. The answer is the same either way:
-    what is (or would be) added, what's there already, and why rows were
-    skipped."""
-    p = plan(m, position_id, table, options)
-    write = not dry_run and not p["errors"]
+    """Add the sheet to the position's RCM, each row on the position its Position cell names
+    (see :func:`plan`). With any error, or ``dry_run``, nothing is written. The answer is the
+    same either way: what is (or would be) added, what's there already, and why rows were
+    skipped; ``positions``, when it covers more than one, says how much goes on each."""
+    plans, total = _plan_places(m, position_id, table, options)
+    write = not dry_run and not total["errors"]
     if write:
-        _write(m, position_id, p["functions"])
-        for t in p["plain"]:
-            if t["existing"]:
-                continue
-            made = m.create_task(position_id, t["name"], t["interval"], t["unit"], outcome=t.get("outcome"),
-                                 reference=shortened(t.get("reference") or "", SHORT_TEXT)[0],
-                                 trade=shortened(t.get("trade") or "", SHORT_TEXT)[0])
-            if t.get("hours") is not None:
-                _put_task_lsa(m, made["id"], {"hours": t["hours"], "trade": t.get("trade") or ""})
-    built = p["built"]
-    counts = {**p["counts"], "rows": len(table.rows), "skipped_rows": built["counts"]["skipped_rows"],
-              "errors": len(p["errors"])}
+        for p in sorted(plans, key=lambda p: -p["depth"]):
+            _write(m, p["position"]["id"], p["functions"], p["fills"])
+            for t in p["plain"]:
+                if t["existing"]:
+                    continue
+                made = m.create_task(p["position"]["id"], t["name"], t["interval"], t["unit"], outcome=t.get("outcome"),
+                                     reference=shortened(t.get("reference") or "", SHORT_TEXT)[0],
+                                     trade=shortened(t.get("trade") or "", SHORT_TEXT)[0],
+                                     counts_from=t.get("counts_from"))
+                _put_task_lsa(m, made["id"], {k: v for k, v in t.items() if k in ("hours", "trade", "record", "cost")})
+    counts = {**total["counts"], "rows": len(table.rows), "skipped_rows": total["skipped_rows"],
+              "errors": len(total["errors"])}
+    several = len(plans) > 1
     preview = [{
         "text": fn["text"], "new": not fn["id"], "modes": len(fn.get("modes") or []),
         "failures": [{"text": ff["text"], "new": not ff["id"], "modes": len(ff["modes"])} for ff in fn["failures"]],
-    } for fn in p["functions"][:SHOWN]]
+    } | ({"position": p["position"]} if several else {}) for p in plans for fn in p["functions"]][:SHOWN]
     out = {
-        "dry_run": not write, "ok": not p["errors"], "position": p["position"],
+        "dry_run": not write, "ok": not total["errors"], "position": total["position"],
         "sheet": table.sheet, "header_row": table.header_row,
         "counts": counts, "functions": preview,
         # The plain tasks (rows with a task and no failure mode): what each adds, or that it's there.
         "tasks": [{"row": t["row"], "name": t["name"], "interval": t["interval"], "unit": t["unit"],
-                   "reference": t.get("reference") or "", "new": not t["existing"]} for t in p["plain"][:SHOWN]],
-        "errors": p["errors"][:SHOWN], "warnings": p["warnings"], "notes": table.notes,
-        "values": built["values"], "outcome_source": built["outcome_source"],
+                   "reference": t.get("reference") or "", "new": not t["existing"]}
+                  for p in plans for t in p["plain"]][:SHOWN],
+        "errors": total["errors"][:SHOWN], "warnings": total["warnings"], "notes": table.notes,
+        "values": total["values"], "outcome_source": total["outcome_source"],
+        # What the sheet says and an import leaves: each check's measuring point (task_id once it's added, so this
+        # position's own can be made for it), and the evidence its decisions had.
+        "left": {"points": [{**x["point"], "task": x["task"], "position": x["position"], "row": x["row"]}
+                            | ({"task_id": _task_on(m, x["position"]["id"], x["task"])} if write else {})
+                            for x in total["left"] if x.get("point")],
+                 "evidence": list(dict.fromkeys(x["evidence"] for x in total["left"] if x.get("evidence")))},
     }
+    if several:
+        out["positions"] = [{**p["position"], "modes": p["counts"]["modes"], "decisions": p["counts"]["decisions"]
+                             + p["counts"]["modes_decided"], "tasks": p["counts"]["tasks"] + p["counts"]["plain_tasks"]}
+                            for p in plans]
     return out

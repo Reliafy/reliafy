@@ -47,13 +47,13 @@ async function pickRecord(page, words, label) {
 test("a component: a standby pump's failure modes together, and its chance of failing over a period", async ({ page, problems }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await open(page, "/libraries/nrc-inl-2020");
-  await page.getByRole("button", { name: "By component" }).click();
+  await page.getByRole("radio", { name: "By component" }).click();
   await page.getByRole("searchbox", { name: "Search the components" }).fill("motor-driven pump");
   await page.getByRole("link", { name: PUMP, exact: true }).click();
   await expect(page).toHaveURL(/\/libraries\/nrc-inl-2020\/components\/motor-driven-pump-normally-standby$/);
   await expect(page.getByRole("heading", { name: PUMP })).toBeVisible();
   await expect(page.getByRole("heading", { name: "How its modes combine" })).toBeVisible();
-  const modes = page.locator(".lib-table tbody tr");
+  const modes = page.locator("table.table tbody tr");
   await expect(modes).toHaveCount(5);
   await expect(modes.first()).toContainText("Fails to start");
   // Try it: 12 starts and 24 running hours over a year (the defaults filled in).
@@ -166,7 +166,7 @@ test("the Fit dialog's record prior takes the pipe's length", async ({ page, req
   await cov.getByLabel("Pipe length (L)").fill("20000");
   await expect(cov.locator(".cov-out")).toContainText("failures per calendar hour");
   await choose(fit.getByRole("combobox", { name: "Distribution" }), "exponential");
-  await expect(fit.locator("p.ml-lead[role=status]")).toContainText("Pipe length 20000 ft", { timeout: 30_000 });
+  await expect(fit.locator(".fit2-how")).toContainText("Pipe length 20000 ft", { timeout: 30_000 });
   await shot(page, "fit-pipe-prior-1440");
   await expectHealthy(page, problems, { label: "a record prior with its covariates" });
   // At 400 px the pane fits (the fit's chart, unchanged here, logs a Plotly legend warning when it's

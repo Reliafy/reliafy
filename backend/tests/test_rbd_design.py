@@ -285,7 +285,7 @@ def test_front_respects_weight_limits():
         (None, None, {"budget": None}, "budget, or a target"),
         (None, None, {"target": 1.0, "budget": None}, "below 1"),
         (None, None, {"t": 0}, "mission time"),
-        (None, None, {"budget": {"cost": 1}}, "already costs 2. Enter a total above that"),
+        (None, None, {"budget": {"cost": 1}}, "already costs 2. Enter at least that"),
         (None, None, {"target": 0.999999, "budget": None}, "can.t be reached"),
     ],
 )
@@ -759,6 +759,26 @@ def test_an_unreachable_target_says_the_target_and_what_to_do():
         rd.design_redundancy(graph, T, blocks, budget={"cost": 3}, target=0.85)
     text = str(exc.value)
     assert "85%" in text and "within the budget" in text and "Raise the budget" in text
+
+
+def test_a_target_out_of_reach_names_the_block_left_as_drawn():
+    """More copies of the others can't make up for it, so the advice isn't "allow more copies"."""
+    with pytest.raises(DesignError) as exc:
+        rd.design_redundancy(_series((0.0002, 0.004)), T, [_block("b", 1, 2)], target=0.99)
+    text = str(exc.value)
+    assert f"A ({_p(0.0002) * 100:.4g}%) stays as drawn, which holds the system to {_p(0.0002) * 100:.4g}% at most" in text
+    assert "allow more copies" not in text and "Design it too" in text
+    # Where the rest isn't what stops it, the copies are.
+    with pytest.raises(DesignError, match="allow more copies"):
+        rd.design_redundancy(_series((0.0002, 0.004)), T, [_block("b", 1, 2)], target=0.95)
+    # A pair left as drawn, neither a single point of failure.
+    with pytest.raises(DesignError, match="the blocks that stay as drawn fall short on their own"):
+        rd.design_redundancy(_bridge_free(), T, [_block("ctrl", 1, 3)], target=0.99)
+
+
+def test_no_copies_says_how_to_leave_a_block_out():
+    with pytest.raises(DesignError, match="untick it"):
+        rd.design_redundancy(_series(), T, [_block("a", 1, 0)], target=0.9)
 
 
 # ---------------------------------------------------------------------------

@@ -1,0 +1,6 @@
+/* A library entry's detail, opened in place (LibraryEntries.jsx): a compact inline Panel. Its
+   first rows or its parameters, the owner's actions in the footer. Guideline: panel.md. */
+.lib-detail-panel { margin-top: var(--space-1); }
+.lib-detail-panel .lib-detail-note { margin: 0; padding: var(--space-3) var(--space-4); }
+.lib-detail-panel > .pnl-body > .lib-scroll { padding: 0 var(--space-2) var(--space-2); }
+.lib-detail-panel .pnl-foot .lib-made, .lib-detail-panel .pnl-foot .field-error { flex-basis: 100%; margin: 0; }

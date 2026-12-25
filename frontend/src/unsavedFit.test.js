@@ -48,7 +48,7 @@ test("a large upload isn't copied into the browser: the reminder offers a refit"
 test("remembered per workspace until saved or dismissed", () => {
   withStorage(() => {
     const rec = unsavedFitRecord({ ...FIT, datasetId: "ds1" });
-    rememberUnsavedFit("u1:personal", rec);
+    assert.equal(rememberUnsavedFit("u1:personal", rec), true);
     assert.deepEqual(loadUnsavedFit("u1:personal"), rec);
     assert.equal(loadUnsavedFit("u1:team-2"), null);
     forgetUnsavedFit("u1:personal");
@@ -58,7 +58,7 @@ test("remembered per workspace until saved or dismissed", () => {
 
 test("no storage, or a broken record, is no reminder", () => {
   assert.equal(loadUnsavedFit("u1:personal"), null);
-  rememberUnsavedFit("u1:personal", unsavedFitRecord(FIT)); // no throw
+  assert.equal(rememberUnsavedFit("u1:personal", unsavedFitRecord(FIT)), false); // no throw, and not said to be kept
   withStorage((data) => {
     data.set("reliafy:unsaved-fit:u1:personal", "{not json");
     assert.equal(loadUnsavedFit("u1:personal"), null);

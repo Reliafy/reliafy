@@ -143,7 +143,7 @@ def test_millions_of_cut_sets_fall_back_to_the_lowest_order():
 
 
 def test_listing_limit_is_configurable(monkeypatch):
-    monkeypatch.setattr(ra, "_MAX_ENUMERATED_SETS", 3)
+    monkeypatch.setattr(ra.limits, "_MAX_ENUMERATED_SETS", 3)
     st = ra.analyze(_stages(4))["structure"]  # 16 path sets, 4 cut sets
     assert st["n_min_path_sets"] == 16 and st["min_path_sets"] == []
     assert st["cut_sets_complete"] is False
@@ -175,9 +175,9 @@ def test_horizon_ignores_blocks_that_carry_no_downtime():
 
 
 def test_simulation_is_sized_to_the_time_budget(monkeypatch):
-    monkeypatch.setattr(ra, "_AVAIL_SIMS", 200)
-    monkeypatch.setattr(ra, "_AVAIL_MIN_SIMS", 30)
-    monkeypatch.setattr(ra, "_AVAIL_TIME_BUDGET", 1e-9)  # nothing fits
+    monkeypatch.setattr(ra.limits, "_AVAIL_SIMS", 200)
+    monkeypatch.setattr(ra.limits, "_AVAIL_MIN_SIMS", 30)
+    monkeypatch.setattr(ra.limits, "_AVAIL_TIME_BUDGET", 1e-9)  # nothing fits
     graph = _stages(2, repairable=True)
     default = ra.analyze_availability(graph)
     assert default["n_simulations"] == 30 and default["horizon_shortened"] is True
@@ -193,7 +193,7 @@ def test_simulation_is_sized_to_the_time_budget(monkeypatch):
 
 
 def test_generous_budget_runs_the_full_count(monkeypatch):
-    monkeypatch.setattr(ra, "_AVAIL_SIMS", 60)
+    monkeypatch.setattr(ra.limits, "_AVAIL_SIMS", 60)
     res = ra.analyze_availability(_stages(2, repairable=True))
     assert res["n_simulations"] == 60 and res["horizon_shortened"] is False
 

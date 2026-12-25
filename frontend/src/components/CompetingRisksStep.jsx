@@ -1,4 +1,5 @@
 import Select from "./Select.jsx";
+import Field from "./ui/Field.jsx";
 import "./CompetingRisks.css";
 
 // The fit wizard's Model step when a failure-mode column is mapped (#177):
@@ -23,18 +24,16 @@ export default function CompetingRisksStep({ options, value, onChange, columns, 
     ...columns.filter((c) => !taken.has(c)).map((c) => ({ value: c, label: c })),
   ];
   return (
-    <div className="dist-picker">
-      <div className="dist-field">
-        <span className="dist-label">Model</span>
+    <div className="dist-picker stack">
+      <Field label="Model">
         <Select value={selected?.id} onChange={onChange}
                 options={options.map((o) => ({ value: o.id, label: o.name }))} />
-      </div>
-      {selected && <p className="dist-blurb">{selected.blurb}</p>}
-      <div className="dist-field cr-group-field">
-        <span className="dist-label">Compare groups (optional)</span>
+      </Field>
+      {selected && <p className="dist-blurb text-muted">{selected.blurb}</p>}
+      <Field className="cr-group-field" label="Compare groups" optional>
         <Select value={mapping.g || ""} onChange={(g) => onMapping({ ...mapping, g })} options={groupOptions} />
-      </div>
-      <p className="dist-blurb">
+      </Field>
+      <p className="dist-blurb text-muted">
         Pick a column such as site or supplier: Gray's test then asks whether each mode's chance differs
         between its groups.
       </p>

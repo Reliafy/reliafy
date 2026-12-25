@@ -17,13 +17,19 @@
 
 // [kind, label, what it means]. The words say what each kind is, never an example that could
 // be read as the user's own times (the form's "Reads as" line says those, from what's entered).
+import { formatCount, formatDecimals, formatNumber } from "./format.js";
 export const PLAN_KINDS = [
-  ["shifts", "Repeating week", "The same clock times every week, on the days you tick"],
+  ["shifts", "Every week", "The same clock times every week, on the days you tick"],
   ["roster", "Roster", "A run of days on, then days off, over and over"],
   ["rate", "Rate", "A rough amount of running, spread over each day"],
-  ["runs", "Runs", "Only the runs you list, each an on and an off time"],
+  ["runs", "Runs", "Only the runs you list, each an on and an off time, and off between them. For a campaign on top of a weekly plan, pick Every week and use Add runs on top below it"],
+  ["use", "Km or cycles", "Distance or counts at a rate: kilometres, cycles, landings. For what wears by use, not by hours"],
   ["continuous", "All the time", "Around the clock, every day"],
 ];
+// A plan of km (or cycles) alone is kept as one that runs all the time with that rate (the saved shape has no
+// kind for it): the form opens it as "Km or cycles", and its hours are said to be an assumption, not entered.
+export const onlyByUse = (plan) => plan?.background?.kind === "continuous" && !!plan.meters?.length
+  && !plan.specific?.length && plan.utilisation == null;
 export const WEEKDAYS = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"];
 export const RATE_PER = { day: 1, week: 7, month: 365.25 / 12, year: 365.25 };
 const DAY_MS = 86400000;
@@ -86,14 +92,40 @@ export function parseRuns(text) {
 }
 export const runsText = (runs = []) => runs.map(([a, b]) => `${a.replace("T", " ")}, ${b.replace("T", " ")}`).join("\n");
 
+// A campaign of the same run every day (every day from 7 to 20 Dec, 06:00 to 02:00): its runs as lines
+// for the runs box, one a day, a stop before the start ending the next morning. {lines, n} or
+// {problem} in words. At most a year of days.
+export function dailyRuns({ from, to, start, stop } = {}) {
+  const day = (t) => (/^\d{4}-\d{2}-\d{2}$/.test(String(t || "")) ? Date.parse(`${t}T00:00:00Z`) : NaN);
+  const time = (t) => /^([01]\d|2[0-3]):[0-5]\d$/.test(String(t || ""));
+  const a = day(from);
+  const b = day(to);
+  if (!Number.isFinite(a) || !Number.isFinite(b)) return { problem: "Give the first and last days." };
+  if (b < a) return { problem: "The last day is before the first." };
+  if (!time(start) || !time(stop)) return { problem: "Give the start and stop times, like 08:30 and 17:00." };
+  if (start === stop) return { problem: "The stop time is the start time: give it a length." };
+  const n = Math.round((b - a) / 86400000) + 1;
+  if (n > 366) return { problem: "At most a year of days at once." };
+  const overnight = stop < start;
+  const lines = [];
+  for (let k = 0; k < n; k += 1) {
+    const on = isoDay(a + k * 86400000);
+    const off = isoDay(a + (k + (overnight ? 1 : 0)) * 86400000);
+    lines.push(`${on} ${start}, ${off} ${stop}`);
+  }
+  return { lines, n };
+}
+
 // ---- the form ------------------------------------------------------------------------------
 
+// With no plan (brief null) the form opens empty: no kind picked, so nothing reads as a plan until
+// one is chosen and saved. Each kind's fields hold a starting point, shown once it's picked.
 export function formFromPlan(brief, today) {
   const p = brief?.plan;
-  const bg = p?.background || { kind: "shifts", shifts: [{ days: WEEKDAYS.slice(0, 5), start: "06:00", stop: "22:00" }] };
+  const bg = p?.background || { kind: "" };
   const specific = p?.specific || [];
   return {
-    kind: bg.kind,
+    kind: onlyByUse(p) ? "use" : bg.kind,
     shifts: bg.kind === "shifts" ? bg.shifts.map((s) => ({ ...s, days: [...s.days] }))
       : [{ days: WEEKDAYS.slice(0, 5), start: "06:00", stop: "22:00" }],
     roster: bg.kind === "roster" ? { on: String(bg.on), off: String(bg.off), anchor: bg.anchor, start: bg.start, stop: bg.stop }
@@ -119,12 +151,14 @@ const CLOCK = /^([01]\d|2[0-3]):[0-5]\d$/;
 // The plan the form says, or {problem}.
 export function planFromForm(form) {
   let background;
-  if (form.kind === "continuous") background = { kind: "continuous" };
+  if (!form.kind) return { problem: "Pick how it runs.", empty: true };
+  const useOnly = form.kind === "use";
+  if (form.kind === "continuous" || useOnly) background = { kind: "continuous" };
   else if (form.kind === "shifts") {
     if (!form.shifts.length) return { problem: "Add a shift." };
     for (const [i, s] of form.shifts.entries()) {
       if (!s.days.length) return { problem: `Shift ${i + 1}: tick the days it runs.` };
-      if (!CLOCK.test(s.start) || !CLOCK.test(s.stop)) return { problem: `Shift ${i + 1}: times are like 06:00.` };
+      if (!CLOCK.test(s.start) || !CLOCK.test(s.stop)) return { problem: `Shift ${i + 1}: times are like 08:30.` };
       if (s.start === s.stop) return { problem: `Shift ${i + 1}: the start and stop are the same. For all day, pick All the time.` };
     }
     background = { kind: "shifts", shifts: form.shifts.map((s) => ({ days: WEEKDAYS.filter((d) => s.days.includes(d)), start: s.start, stop: s.stop })) };
@@ -136,11 +170,12 @@ export function planFromForm(form) {
     if (!(Number.isInteger(Number(r.off)) && Number(r.off) >= 0)) return { problem: "Days off is a whole number, 0 or more." };
     if (!/^\d{4}-\d{2}-\d{2}$/.test(r.anchor || "")) return { problem: "Say the first day on." };
     if (!CLOCK.test(r.start) || !CLOCK.test(r.stop)) return { problem: "Times are like 07:00." };
+    if (r.start === r.stop) return { problem: "The start and stop are the same: give each day on a length, like 07:00 to 19:00 (00:00 to 23:59 for nearly all day)." };
     background = { kind: "roster", on: Number(r.on), off: Number(r.off), anchor: r.anchor, start: r.start, stop: r.stop };
   } else if (form.kind === "rate") {
     const n = Number(form.rate.amount);
     if (!(n > 0)) return { problem: "Say about how many hours it runs: a number more than 0." };
-    if (n > 24 * RATE_PER[form.rate.per]) return { problem: `There are only ${Math.round(24 * RATE_PER[form.rate.per]).toLocaleString("en-GB")} hours in a ${form.rate.per}.` };
+    if (n > 24 * RATE_PER[form.rate.per]) return { problem: `There are only ${formatCount(24 * RATE_PER[form.rate.per])} hours in a ${form.rate.per}.` };
     background = { kind: "rate", amount: n, per: form.rate.per, meter: "hours" };
   } else {
     const { runs, problems } = parseRuns(form.runs);
@@ -149,24 +184,25 @@ export function planFromForm(form) {
     background = { kind: "runs", runs };
   }
   const plan = { version: 1, background, specific: [] };
-  if (form.utilisation != null && form.utilisation !== "" && Number(form.utilisation) < 1) {
+  if (!useOnly && form.utilisation != null && form.utilisation !== "" && Number(form.utilisation) < 1) {
     const u = Number(form.utilisation);
     if (!(u > 0)) return { problem: "Utilisation is a share more than 0 (1 is all of it)." };
     plan.utilisation = u;
   }
   const use = form.use || {};
   const meters = [];
+  if (useOnly && !(Number(use.amount) > 0)) return { problem: "Say about how many km, cycles or landings it does: a number more than 0.", empty: String(use.amount ?? "").trim() === "" };
   if (String(use.amount ?? "").trim() !== "" || String(use.meter ?? "").trim() !== "") {
     const amount = Number(use.amount);
     const meter = String(use.meter || "").trim();
-    if (!meter) return { problem: "Say what the other use counts: km, cycles, landings." };
+    if (!meter) return { problem: `Say what ${useOnly ? "it" : "the other use"} counts: km, cycles, landings.` };
     if (/^(h|hrs?|hours?|starts?)$/i.test(meter)) return { problem: `${meter} come from how it runs above, not a rate of their own.` };
     if (!(amount > 0)) return { problem: `Say about how many ${meter} a ${use.per || "day"}: a number more than 0.` };
     meters.push({ meter, amount, per: use.per || "day" });
   }
   for (const m of form.otherUse || []) if (!meters.some((x) => x.meter.toLowerCase() === m.meter.toLowerCase())) meters.push(m);
   if (meters.length) plan.meters = meters;
-  if (form.kind !== "runs" && form.specific.trim()) {
+  if (form.kind !== "runs" && !useOnly && form.specific.trim()) {
     const { runs, problems } = parseRuns(form.specific);
     if (problems.length) return { problem: problems[0] };
     if (runs.length) {
@@ -252,6 +288,38 @@ export function hoursByDay(plan, startIso, days = 14) {
   return Array.from({ length: days }, (_, k) => dayRuns(plan, isoDay(dayMs(startIso) + k * DAY_MS)));
 }
 
+// A day some days on (or back, below zero) from another.
+export const dayAfter = (iso, days) => isoDay(dayMs(iso) + days * DAY_MS);
+
+// Where the preview's two weeks start: at the first set run (a campaign is what's being added, whether it's
+// to come or already running), else the plan's own first day when that's still ahead, else today.
+export function stripStart(plan, { from = "", today }) {
+  const runs = plan.background.kind === "runs" ? plan.background.runs : (plan.specific || []).flatMap((s) => s.runs);
+  const first = runs.map((r) => r[0].slice(0, 10)).sort()[0];
+  return first || (from > today ? from : today);
+}
+
+// The set runs that start before the plan's own first day, so aren't in it: {n, of, first} (null for none).
+export function runsBefore(plan, from) {
+  const runs = plan.background.kind === "runs" ? plan.background.runs : (plan.specific || []).flatMap((s) => s.runs);
+  const early = runs.map((r) => r[0].slice(0, 10)).filter((d) => from && d < from).sort();
+  return early.length ? { n: early.length, of: runs.length, first: early[0] } : null;
+}
+
+// The preview's hours in each of 12 calendar months from this one (from the plan's own first month when
+// that's ahead), the days gone since it began included: [{start, hours}], as the server gives a saved plan's.
+export function hoursByMonth(plan, { from = "", today, months = 12 }) {
+  const month = `${today.slice(0, 7)}-01`;
+  const start = from > month ? from : month;
+  const [y, m] = start.split("-").map(Number);
+  const ends = Array.from({ length: months }, (_, k) => isoDay(Date.UTC(y, m + k, 1)));
+  return ends.map((end, k) => {
+    const first = k ? ends[k - 1] : start;
+    const days = hoursByDay(plan, first, Math.round((dayMs(end) - dayMs(first)) / DAY_MS));
+    return { start: first, hours: days.reduce((t, d) => t + d.hours, 0) };
+  });
+}
+
 // The background's hours in an ordinary week (null for runs only).
 export function typicalWeek(plan) {
   const bg = plan.background;
@@ -274,11 +342,11 @@ export function typicalWeek(plan) {
 export function hoursWords(h) {
   if (h == null) return "";
   const r = h >= 10 ? Math.round(h) : Math.round(h * 10) / 10;
-  return `about ${r.toLocaleString("en-GB")} hour${r === 1 ? "" : "s"} a week`;
+  return `about ${formatDecimals(r)} hour${r === 1 ? "" : "s"} a week`;
 }
 const hrs = (h) => {
   const r = h >= 10 ? Math.round(h) : Math.round(h * 10) / 10;
-  return `${r.toLocaleString("en-GB")} h`;
+  return `${formatDecimals(r)} h`;
 };
 export { hrs as hoursShort };
 
@@ -291,12 +359,38 @@ export function overnightTimes(form) {
   return pairs.filter(([a, b]) => CLOCK.test(a || "") && CLOCK.test(b || "") && b < a && !seen.has(`${a}-${b}`) && seen.add(`${a}-${b}`));
 }
 
-// The plan in words: "Monday to Friday, 06:00 to 22:00", "3 hours a day".
-export function planWords(plan) {
+// The use a plan gives besides hours, to lead with where the people count in it: "About 3,220 km a week",
+// "About 3,220 km a week, 40 landings a day"; "" with none.
+export function otherUseWords(plan) {
+  const said = (plan?.meters || []).map((m) => `${formatDecimals(m.amount)} ${m.meter} a ${m.per}`).join(", ");
+  return said && `About ${said}`;
+}
+
+// What a plan's use comes to at other lengths of time, to check it against what you know: "460 km a day ·
+// 3,220 km a week · 14,000 km a month · 168,000 km a year" (3 significant figures; the rate as entered whole).
+export function ratesOfUse(m) {
+  const aDay = Number(m.amount) / RATE_PER[m.per];
+  return ["day", "week", "month", "year"]
+    .map((p) => `${p === m.per ? formatDecimals(m.amount) : formatNumber(aDay * RATE_PER[p], { sig: 3 })} ${m.meter} a ${p}`).join(" \u00b7 ");
+}
+
+// The use in each of the next 12 whole calendar months: [{month: "2027-01-01", amount}], for the picture beside it.
+export function monthsOfUse(m, todayIso, months = 12) {
+  const aDay = Number(m.amount) / RATE_PER[m.per];
+  const y = Number(todayIso.slice(0, 4));
+  const mo = Number(todayIso.slice(5, 7)); // the month after this one, counted from 0
+  return Array.from({ length: months }, (_, k) => {
+    const from = Date.UTC(y, mo + k, 1);
+    return { month: isoDay(from), amount: aDay * Math.round((Date.UTC(y, mo + k + 1, 1) - from) / DAY_MS) };
+  });
+}
+
+// The plan in words: "Monday to Friday, 06:00 to 22:00", "3 hours a day"; without `use`, when it runs alone.
+export function planWords(plan, { runs = true, use = true } = {}) {
   const bg = plan.background;
   let text;
   if (bg.kind === "continuous") text = "All the time";
-  else if (bg.kind === "rate") text = `About ${bg.amount.toLocaleString("en-GB")} hours a ${bg.per}`;
+  else if (bg.kind === "rate") text = `About ${formatDecimals(bg.amount)} hours a ${bg.per}`;
   else if (bg.kind === "roster") text = `${bg.on} days on, ${bg.off} off, ${bg.start} to ${bg.stop}`;
   else if (bg.kind === "runs") text = `${bg.runs.length} run${bg.runs.length === 1 ? "" : "s"} only`;
   else {
@@ -308,8 +402,37 @@ export function planWords(plan) {
     }).join("; ");
   }
   if (plan.utilisation) text += `, ${Math.round(plan.utilisation * 100)}% utilisation`;
-  for (const m of plan.meters || []) text += `; about ${Number(m.amount).toLocaleString("en-GB")} ${m.meter} a ${m.per}`;
+  for (const m of (use && plan.meters) || []) text += `; about ${formatDecimals(m.amount)} ${m.meter} a ${m.per}`;
   const n = (plan.specific || []).reduce((t, s) => t + s.runs.length, 0);
-  if (n) text += `; ${n} set run${n === 1 ? "" : "s"} first`;
+  if (n && runs) text += `; ${n} set run${n === 1 ? "" : "s"} on top`;
   return text;
+}
+
+// How it runs, in words: a plan of km alone by its km ("About 3,220 km a week"), any other as planWords says it.
+export const dutyWords = (plan, opts) => (onlyByUse(plan) ? otherUseWords(plan) : planWords(plan, opts));
+
+// The set runs a plan books on top of its duty (its `specific` layers): how many, the first day
+// and the last, and their hours added up, so a summary can say "14 booked runs, 4 Jan to 17 Jan
+// 2027 · 412 h". Null when it has none. Days are the plan's wall-clock days (ISO).
+export function bookedRuns(plan) {
+  const runs = (plan?.specific || []).flatMap((s) => s.runs || []);
+  if (!runs.length) return null;
+  const sorted = [...runs].sort((a, b) => (a[0] < b[0] ? -1 : a[0] > b[0] ? 1 : 0));
+  const ms = (t) => Date.parse(`${t.slice(0, 16)}:00Z`);
+  const hours = sorted.reduce((t, [on, off]) => t + Math.max(0, ms(off) - ms(on)) / 3.6e6, 0);
+  return {
+    count: sorted.length,
+    from: sorted[0][0].slice(0, 10),
+    to: sorted.reduce((m, r) => (r[1] > m ? r[1] : m), sorted[0][1]).slice(0, 10),
+    hours: Math.round(hours * 10) / 10,
+  };
+}
+
+// The booked runs in words: "14 runs, 4 Jan to 17 Jan 2027 · 224 h"; "" with none. `fmt` formats
+// an ISO day.
+export function bookedWords(plan, fmt) {
+  const b = bookedRuns(plan);
+  if (!b) return "";
+  const days = b.from === b.to ? fmt(b.from) : `${fmt(b.from)} to ${fmt(b.to)}`;
+  return `${formatCount(b.count)} run${b.count === 1 ? "" : "s"}, ${days} · ${formatDecimals(b.hours, { max: 1 })} h`;
 }

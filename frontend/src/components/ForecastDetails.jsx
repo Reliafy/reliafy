@@ -2,13 +2,15 @@ import { useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import { getForecastDetails } from "../api.js";
 import { promptGroups } from "../failureCosts.js";
-import { formatChance } from "../format.js";
+import { csvFileName } from "../csv.js";
+import { formatChance, formatCount } from "../format.js";
 import {
   BASES, CAL_HORIZONS, HOURS_HORIZONS, bars, columns, detailsCsv, detailsQuery, emptyColumns, everyFor, groupsFor, horizonText,
   meterText, pageOf, rowLabel, whatText, whenText,
 } from "../forecastDetails.js";
 import { costRangeText, dayText, failuresText, hoursText, moneyText, sig } from "../positionForecast.js";
 import { saveText } from "../sparesPlan.js";
+import { ASSUMES_24H, byReason, inferredRateText, notCountedLines, positionsText } from "../forecastLines.js";
 import { tabPlace } from "../explorerTabs.js";
 import { ShowMe } from "./SectionPage.jsx";
 import ChoiceChips from "./ui/ChoiceChips.jsx";
@@ -18,6 +20,11 @@ import { DateInput } from "./ui/DateTimeInput.jsx";
 import { TextInput } from "./ui/Controls.jsx";
 import ResultSummary, { ResultDetails } from "./ui/ResultSummary.jsx";
 import "./PositionForecast.css";
+import { LEVEL_TEXT } from "../levels.js";
+import Callout from "./ui/Callout.jsx";
+import Loading from "./ui/Loading.jsx";
+import EmptyState from "./ui/EmptyState.jsx";
+import ColumnTip from "./ui/ColumnTip.jsx";
 
 // The one forecast view (Derryn, 23 Nov 2026): a task's or a package's Forecast row opened, and a
 // level's Forecast… (that position and everything inside it), the same component. Choose the basis
@@ -33,13 +40,23 @@ import "./PositionForecast.css";
 
 const DEFAULTS = { months: "12", end: "", group: "month", hours: "1000", every: "100", reading: "" };
 
-// The answer's numbers in bold, after its date ("To 30 Nov 2027: **58** tasks, …").
-function boldNumbers(text) {
-  const s = String(text || "");
-  const at = s.indexOf(": ");
-  const head = at < 0 ? "" : s.slice(0, at + 2);
-  const parts = s.slice(head.length).split(/(\$?\d[\d,]*(?:\.\d+)?%?)/);
-  return [head, ...parts.map((part, i) => (i % 2 ? <b key={i}>{part}</b> : part))];
+// The totals as tiles: times done, labour, planned cost and expected failures (the table's
+// "In all" row, at most four), or none when there's nothing here to forecast.
+function totalTiles(d, cols) {
+  const t = d.totals || {};
+  if (!t.tasks && t.failures == null) return [];
+  const want = ["tasks", "labour_hours", "planned_cost", "failures"];
+  return want.map((id) => cols.find((c) => c.id === id)).filter(Boolean)
+    .map((c) => ({ label: c.label, value: c.cell(t) }));
+}
+
+// How the failures were counted, when it rests on an assumed or worked-out duty.
+function basisNote(d) {
+  const t = d.totals || {};
+  if (t.failures == null) return "";
+  if (t.assumes_24h) return `Failures ${ASSUMES_24H}.`;
+  const inferred = inferredRateText(d);
+  return inferred ? `Failures ${inferred}.` : "";
 }
 
 function Bars({ d }) {
@@ -50,11 +67,11 @@ function Bars({ d }) {
     <figure className="fcd-chart" aria-label={`Times done each ${word}: ${counts.join(", ")}`}>
       <div className="fcd-chart-head" aria-hidden="true">
         <span>Times done each {word}</span>
-        <span className="fcd-chart-max">{max.toLocaleString("en-GB")}</span>
+        <span className="fcd-chart-max">{formatCount(max)}</span>
       </div>
       <div className="fcd-bars" role="presentation">
         {counts.map((n, i) => (
-          <span key={i} className="fcd-bar" title={`${rowLabel(d, d.rows[i], i)}: ${n.toLocaleString("en-GB")}`}
+          <span key={i} className="fcd-bar" title={`${rowLabel(d, d.rows[i], i)}: ${formatCount(n)}`}
                 style={{ "--fcd-h": `${(n / max) * 100}%` }} />
         ))}
       </div>
@@ -72,9 +89,9 @@ function WhenNext({ d }) {
   useEffect(() => { setPage(0); }, [key]);
   const p = pageOf(d.occurrences, page);
   return (
-    <section className="fcd-next" aria-label="When next">
+    <section className="stack" aria-label="When next">
       <h3 className="fc-enter-title">When next</h3>
-      {!p.total ? <p className="lib-date">Nothing falls due in {horizonText(d)}.</p> : (
+      {!p.total ? <EmptyState inline>Nothing falls due in {horizonText(d)}.</EmptyState> : (
         <>
           <ol className="td-rows fc-list fcd-next-list" start={p.from}>
             {p.items.map((o, i) => (
@@ -82,12 +99,12 @@ function WhenNext({ d }) {
                 <span className="fcd-when">{whenText(d, o)}</span>
                 {o.overdue && <span className="pk-overdue"> · overdue, done first</span>}
                 <div>{whatText(o)}{d.by_position?.length > 1 || (o.position && d.position && o.position.id !== d.position.id)
-                  ? <span className="lib-date"> · {o.position.name}</span> : null}</div>
+                  ? <span className="text-muted sm"> · {o.position.name}</span> : null}</div>
               </li>
             ))}
           </ol>
-          <div className="fcd-pager">
-            <span className="lib-date" aria-live="polite">{p.from.toLocaleString("en-GB")}–{p.to.toLocaleString("en-GB")} of {p.total.toLocaleString("en-GB")}{d.occurrences_cut ? " (the first 5,000)" : ""}</span>
+          <div className="fcd-pager cluster justify-end">
+            <span className="text-muted sm" aria-live="polite">{formatCount(p.from)}–{formatCount(p.to)} of {formatCount(p.total)}{d.occurrences_cut ? " (the first 5,000)" : ""}</span>
             <button type="button" className="secondary sm" disabled={p.page === 0} onClick={() => setPage(p.page - 1)}>Previous</button>
             <button type="button" className="secondary sm" disabled={p.page >= p.pages - 1} onClick={() => setPage(p.page + 1)}>Next</button>
           </div>
@@ -123,23 +140,26 @@ export default function ForecastDetails({ positionId, root = null, name = "", su
   const error = state.key === key ? state.error : null;
   const cols = d ? columns(d) : [];
   const groups = d?.prompts ? promptGroups(d.prompts) : [];
-  const left = d ? [...(d.not_placed || []), ...(d.not_forecast || []).map((x) => ({ ...x, life: true }))] : [];
+  // What couldn't be placed: over three lives left out for one reason are one line.
+  const lives = byReason(d?.not_forecast, (x) => `${x.name}|${x.reason}`).map((all) => ({ ...all[0], all, life: true }));
+  const left = d ? [...(d.not_placed || []), ...lives] : [];
+  const leftCount = d ? (d.not_placed || []).length + (d.not_forecast || []).length : 0;
   const shownBasis = basis || d?.basis || "calendar";
   const what = subject.kind === "task" ? "this task" : subject.kind === "package" ? "this package" : `${name || "here"} and everything inside it`;
-  const csvName = `forecast-${(subject.name || name || "here").toLowerCase().replace(/[^a-z0-9]+/g, "-")}.csv`;
+  const csvName = csvFileName(subject.name || name, "forecast");
 
   return (
     <section className="fc-view fcd" aria-label="Forecast" aria-busy={busy || undefined}>
-      <div className="fcd-controls">
+      <div className="cluster items-end gap-3">
         <SegmentedControl size="sm" showLabel label="Basis" value={shownBasis} onChange={(v) => setBasis(v)} options={BASES} />
         {shownBasis === "calendar" ? (
           <>
-            <Field label="Horizon" as="fieldset" className="fcd-field">
+            <Field label="Horizon" as="fieldset">
               <ChoiceChips label="Horizon" value={ctl.months} onChange={(v) => v && set("months")(v)} options={CAL_HORIZONS} />
             </Field>
             {ctl.months === "custom" && (
-              <div className="fcd-range">
-                <span className="lib-date">From today{d?.today ? `, ${dayText(d.today)}` : ""}, to</span>
+              <div className="cluster">
+                <span className="text-muted">From today{d?.today ? `, ${dayText(d.today)}` : ""}, to</span>
                 <DateInput value={ctl.end} min={d?.today || undefined} onChange={(e) => set("end")(e.target.value)} aria-label="Last day of the forecast" />
               </div>
             )}
@@ -147,30 +167,32 @@ export default function ForecastDetails({ positionId, root = null, name = "", su
           </>
         ) : (
           <>
-            <Field label="Horizon" as="fieldset" className="fcd-field">
+            <Field label="Horizon" as="fieldset">
               <ChoiceChips label="Horizon" value={ctl.hours} onChange={(v) => v && set("hours")(v)} options={HOURS_HORIZONS} />
             </Field>
             <SegmentedControl size="sm" showLabel label="Group every" value={ctl.every} onChange={set("every")} options={everyFor(ctl.hours)} />
-            <Field label="Meter now" optional help="The hours reading to count from; blank: the latest recorded" className="fcd-field fcd-reading">
+            <Field label="Meter now" optional help="The hours reading to count from; blank: the latest recorded" className="fcd-reading">
               <TextInput inputMode="decimal" value={ctl.reading} placeholder={d?.reading != null ? sig(d.reading) : ""}
                          onChange={(e) => set("reading")(e.target.value.replace(/[^0-9.]/g, ""))} />
             </Field>
           </>
         )}
-        <div className="fcd-actions">
+        <div className="fcd-actions actions">
           <ShowMe help={{ guide: "forecast-the-maintenance-plan" }} asHelp />
           <button type="button" className="secondary sm" disabled={!d?.rows?.length} onClick={() => saveText(detailsCsv(d), csvName)}>Export CSV</button>
           {bar}
         </div>
       </div>
-      {waiting && <p className="lib-date">Pick the last day of the forecast.</p>}
-      {error && <div className="card error" role="alert">Couldn&apos;t work out the forecast: {error}</div>}
-      {!d && !error && !waiting && <div className="card empty">Working out the forecast…</div>}
+      {waiting && <p className="text-muted">Pick the last day of the forecast.</p>}
+      {error && <Callout tone="danger">Couldn&apos;t work out the forecast: {error}</Callout>}
+      {!d && !error && !waiting && <Loading card label="Working out the forecast…" />}
       {d && (
         <div className={"fcd-body" + (busy ? " is-busy" : "")}>
-          <ResultSummary className="fc-summary" tone={(d.states || []).length || left.length || d.assumed ? "caveat" : "neutral"} sentence={boldNumbers(d.answer)}>
-            For {what}, {horizonText(d)}. {d.duty ? `Duty: ${d.duty.text}${d.duty.inherited_from ? `, from ${d.duty.inherited_from.name}` : ""}.` : null}{" "}
-            Ranges are 90% two-sided (the 5th to 95th percentile).
+          <ResultSummary className="fc-summary" stats={totalTiles(d, cols)}>
+            {!d.totals?.tasks && d.totals?.failures == null
+              ? "Not enough to forecast: nothing here has a task, or an item fitted with a life model. " : null}
+            For {what}, {horizonText(d)}. {basisNote(d)} {d.duty ? `Duty: ${d.duty.text}${d.duty.inherited_from ? `, from ${d.duty.inherited_from.name}` : ""}.` : null}{" "}
+            Ranges are {LEVEL_TEXT} two-sided (the 5th to 95th percentile).
           </ResultSummary>
           {d.assumed && (
             <p className="fc-state fcd-assumed" role="note"><span className="fc-state-icon" aria-hidden="true">!</span>
@@ -179,19 +201,19 @@ export default function ForecastDetails({ positionId, root = null, name = "", su
           )}
           {(d.states || []).length > 0 && (
             <ul className="fc-states" aria-label="What's missing">
-              {d.states.map((s, i) => (
-                <li key={i} className={`fc-state fc-${s.kind}`}><span className="fc-state-icon" aria-hidden="true">!</span>{s.text}</li>
+              {notCountedLines(d.states).map((s, i) => (
+                <li key={i} className="fc-state"><span className="fc-state-icon" aria-hidden="true">!</span>{s.text}</li>
               ))}
             </ul>
           )}
           <Bars d={d} />
           <div className="maint-scroll fc-scroll">
-            <table className="lib-table fc-table fcd-table">
+            <table className="table table-numbers table-compact">
               <caption className="sr-only">The forecast by {d.basis === "hours" ? "running hours" : d.period}</caption>
               <thead>
                 <tr>
                   <th scope="col">{d.basis === "hours" ? "Running hours" : GROUP_WORD[d.period] || "Period"}</th>
-                  {cols.map((c) => <th key={c.id} scope="col" className="num" title={c.title}>{c.label}</th>)}
+                  {cols.map((c) => <th key={c.id} scope="col" className="num">{c.label} <ColumnTip about={c.label}>{c.title}</ColumnTip></th>)}
                 </tr>
               </thead>
               <tbody>
@@ -211,18 +233,18 @@ export default function ForecastDetails({ positionId, root = null, name = "", su
             </table>
           </div>
           {emptyColumns(d).length > 0 && d.rows.some((r) => r.tasks) && (
-            <p className="lib-date">No {emptyColumns(d).join(", ")} in this forecast: set them in each task&apos;s What it needs (labour, spares and consumables, at the trade rates) or a package&apos;s visit cost.</p>
+            <p className="text-muted">No {emptyColumns(d).join(", ")} in this forecast: set them in each task&apos;s What it needs (labour, spares and consumables, at the trade rates) or a package&apos;s visit cost.</p>
           )}
-          {d.totals?.probability != null && <p className="lib-date">{formatChance(d.totals.probability)} chance of at least one failure in {horizonText(d)}.</p>}
+          {d.totals?.probability != null && <p className="text-muted">Chance of at least one failure, {horizonText(d)}: {formatChance(d.totals.probability)}</p>}
           <WhenNext d={d} />
           {left.length > 0 && (
-            <ResultDetails summary={`Not placed (${left.length})`} open={left.length <= 4}>
+            <ResultDetails summary={`Not placed (${formatCount(leftCount)})`} open={left.length <= 4}>
               <ul className="td-rows fc-list">
                 {left.map((x) => (x.life ? (
-                  <li key={`m-${x.link_id}-${x.position.id}`}><strong>{x.position.name}</strong>: {x.name}<div className="lib-date">Failures not forecast: {x.reason}.</div></li>
+                  <li key={`m-${x.link_id}-${x.position.id}`}><strong>{x.all.length > 1 ? positionsText(x.all) : x.position.name}</strong>: {x.name}<div className="text-muted sm">Failures not forecast: {x.reason}.</div></li>
                 ) : (
-                  <li key={`t-${x.task.id}`}><strong>{x.task.name}</strong> <span className="lib-date">· {x.position.name}</span>
-                    <div className="lib-date">{x.reason}{x.link ? <> · <Link to={x.link}>Set a duty</Link></> : null}</div></li>
+                  <li key={`t-${x.task.id}`}><strong>{x.task.name}</strong> <span className="text-muted sm">· {x.position.name}</span>
+                    <div className="text-muted sm">{x.reason}{x.link ? <> · <Link to={x.link}>Set a duty</Link></> : null}</div></li>
                 )))}
               </ul>
             </ResultDetails>
@@ -232,13 +254,13 @@ export default function ForecastDetails({ positionId, root = null, name = "", su
               {groups.map((g) => (
                 <section key={g.id} className="fc-enter-group" aria-label={g.title}>
                   <h3 className="fc-enter-title">{g.title}</h3>
-                  <p className="lib-date">{g.lead}</p>
+                  <p className="text-muted">{g.lead}</p>
                   <ul className="td-rows fc-list">
                     {g.items.map((x) => (
                       <li key={x.key}>
-                        <strong>{x.name}</strong> <span className="lib-date">· {x.where}</span>
+                        <strong>{x.name}</strong> <span className="text-muted sm">· {x.where}</span>
                         {x.link && <> · <Link to={x.link}>{x.action}</Link></>}
-                        <div className="lib-date">{x.why}</div>
+                        <div className="text-muted sm">{x.why}</div>
                       </li>
                     ))}
                   </ul>
@@ -247,7 +269,7 @@ export default function ForecastDetails({ positionId, root = null, name = "", su
             </ResultDetails>
           )}
           <ResultDetails summary={`Failures: the life models used (${(d.models || []).length})`}>
-            {!(d.models || []).length && <p className="lib-date">No life model counted here. Attach one in {tabPlace("models")}{subject.kind !== "level" ? ", on a failure mode this task serves" : ""}.</p>}
+            {!(d.models || []).length && <EmptyState inline>No life model counted here. Attach one in {tabPlace("models")}{subject.kind !== "level" ? ", on a failure mode this task serves" : ""}.</EmptyState>}
             <ul className="td-rows fc-list">
               {(d.models || []).map((m) => (
                 <li key={`${m.link_id}-${m.position.id}`}>
@@ -256,8 +278,9 @@ export default function ForecastDetails({ positionId, root = null, name = "", su
                   <div>{failuresText(m.expected_failures, m.failures_range)} failures expected
                     {m.expected_cost != null ? `, ${costRangeText(m.expected_cost, m.cost_range)}` : ""}
                     {m.probability != null ? ` · ${formatChance(m.probability)} chance of at least one` : ""}
+                    {m.assumes_24h ? ` · ${ASSUMES_24H}` : ""}
                   </div>
-                  <div className="lib-date">{m.rests_on}</div>
+                  <div className="text-muted sm">{m.rests_on}</div>
                 </li>
               ))}
             </ul>
@@ -265,7 +288,7 @@ export default function ForecastDetails({ positionId, root = null, name = "", su
           {(d.by_position || []).length > 1 && (
             <ResultDetails summary={`By position (${d.by_position.length})`}>
               <div className="maint-scroll">
-                <table className="lib-table fc-table">
+                <table className="table table-numbers table-compact">
                   <thead>
                     <tr><th scope="col">Position</th><th scope="col" className="num">Times done</th><th scope="col" className="num">Labour</th>
                       <th scope="col" className="num">Planned cost</th><th scope="col" className="num">Expected failures</th><th scope="col" className="num">Failure cost</th></tr>
@@ -286,7 +309,7 @@ export default function ForecastDetails({ positionId, root = null, name = "", su
               </div>
             </ResultDetails>
           )}
-          {(d.notes || []).length > 0 && <ul className="lib-date fc-notes">{d.notes.map((n, i) => <li key={i}>{n}</li>)}</ul>}
+          {(d.notes || []).length > 0 && <ul className="text-muted fc-notes">{d.notes.map((n, i) => <li key={i}>{n}</li>)}</ul>}
         </div>
       )}
     </section>

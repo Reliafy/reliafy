@@ -206,3 +206,25 @@ def test_mcp_tools_answer_in_plain_words(env, make, gap):
     rid = _saved(env, make(repairable=True))
     for action in ("rbd", "rbd_fault_tree", "rbd_sensitivity", "rbd_optimise_intervals"):
         assert GAP_MESSAGES[gap] in _err(_call(env.token[A], "analyse", {"action": action, "rbd_id": rid})), action
+
+
+def test_parameters_sent_as_a_mapping_are_kept_as_the_list_every_reader_takes(client):  # noqa: F811
+    """A script that saved {"alpha": 3200, "beta": 2} had a diagram the app couldn't open."""
+    client.act_as(PRO)
+    graph = _graph([_w("a")], [("in", "a"), ("a", "out")])
+    block = next(n for n in graph["nodes"] if n["id"] == "a")
+    listed = block["data"]["model"]["params"]
+    block["data"]["model"]["params"] = {p["name"]: p["value"] for p in listed}
+    saved = client.post("/api/rbds", json={"name": "From a script", "graph": graph})
+    assert saved.status_code == 200, saved.text
+    rbd_id = saved.json()["id"]
+
+    def params():
+        nodes = client.get(f"/api/rbds/{rbd_id}").json()["graph"]["nodes"]
+        return next(n for n in nodes if n["id"] == "a")["data"]["model"]["params"]
+
+    assert params() == listed
+    # One saved before: listed as it's read.
+    doc = client.db.rbds.find_one({"_id": rbd_id})
+    client.db.rbds.update_one({"_id": rbd_id}, {"$set": {"graph": {**doc["graph"], "nodes": graph["nodes"]}}})
+    assert params() == listed

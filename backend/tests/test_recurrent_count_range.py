@@ -95,3 +95,19 @@ def test_from_now_gives_the_same_count_range_and_stock(fitted):
     assert now["mean_interval"][0] < now["expected"] < now["mean_interval"][1]
     assert now["stock"]["hold"] in (13.0, 14.0)
     assert now["constant_rate"]["expected"] == pytest.approx(16.0)
+
+
+def test_constant_rate_counts_failures_found_at_inspections():
+    """Counts at inspections (TQE-J04): 21 failures found over 100 trials is
+    an average rate of 0.21 per trial, not 0 (the counts are c = 2 rows)."""
+    from backend import recurrent as rec
+    from backend import recurrent_forecast as rf
+
+    df = pd.DataFrame({"system": ["A"] * 5, "trials": [20, 40, 60, 80, 100], "failures": [8, 5, 4, 2, 2]})
+    payload, cid = rec.fit(df, {"i": "system", "x": "trials", "n": "failures", "panel": True}, "crow_amsaa",
+                           "trials", gof_test=False)
+    live = rec.get_live(cid)
+    cr = rf.constant_rate(live)
+    assert cr["failures"] == 21 and cr["exposure"] == 100 and cr["rate"] == pytest.approx(0.21)
+    w = rf.calculate(live, payload, 160, start=140)["window"]
+    assert w["constant_rate"]["expected"] == pytest.approx(0.21 * 20)

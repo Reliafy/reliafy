@@ -1,3 +1,4 @@
+import { runLabel } from "../components/ToolPage.jsx";
 import { useEffect, useMemo, useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import {
@@ -6,7 +7,10 @@ import {
 } from "../api.js";
 import { useAppConfig } from "../ConfigProvider.jsx";
 import PageHeader from "../components/ui/PageHeader.jsx";
-import { CapRefusal } from "../components/StorageCap.jsx";
+import ScrollCue from "../components/ui/ScrollCue.jsx";
+import { CapRefusal, NewCapNotice, usePlaces } from "../components/StorageCap.jsx";
+import { capReason } from "../plan.js";
+import Button from "../components/ui/Button.jsx";
 import Field from "../components/ui/Field.jsx";
 import { TextArea, TextInput } from "../components/ui/Controls.jsx";
 import InputGroup, { Addon } from "../components/ui/InputGroup.jsx";
@@ -16,9 +20,10 @@ import PartTypeCell from "../components/PartTypeCell.jsx";
 import ConditionsModal from "../components/ConditionsModal.jsx";
 import { conditionsLabel, isCovariateLine } from "../predictionPane.js";
 import PredictionResult from "../components/PredictionResult.jsx";
-import { TrashIcon } from "../components/LibRows.jsx";
 import { ShowMe } from "../components/SectionPage.jsx";
 import { useConfirm } from "../components/ConfirmProvider.jsx";
+import { leaveConfirm } from "../confirm.js";
+import { useTypedLeaveGuard } from "../useLeaveGuard.js";
 import { itemName } from "../components/LibRows.jsx";
 import {
   DEFAULT_ENVIRONMENT, DEFAULT_MISSION_HOURS, PREDICTIONS_GUIDE, PREDICTIONS_LABEL, PREDICTIONS_PATH, blankLine,
@@ -29,7 +34,10 @@ import { productPath } from "../products.js";
 import "./Predictions.css";
 import LoadFailed from "../components/LoadFailed.jsx";
 import Loading from "../components/ui/Loading.jsx";
+import Callout from "../components/ui/Callout.jsx";
+import ColumnTip from "../components/ui/ColumnTip.jsx";
 
+import Card from "../components/ui/Card.jsx";
 const HELP = { guide: PREDICTIONS_GUIDE };
 const PASTE_HINT = "One part per line: name, quantity, assembly (commas or tabs), or \"4 x Motor\". The quantity is 1 when left out.";
 
@@ -45,6 +53,7 @@ export default function ReliabilityPredictionNew() {
   const productId = params.get("product");
   const { maintenance } = useAppConfig();
   const confirm = useConfirm();
+  const touched = useTypedLeaveGuard(".pred-new", () => confirm(leaveConfirm("prediction"))); // lines typed and not saved
 
   const [name, setName] = useState("");
   const [environment, setEnvironment] = useState(DEFAULT_ENVIRONMENT);
@@ -66,6 +75,8 @@ export default function ReliabilityPredictionNew() {
   const [capError, setCapError] = useState(null); // a save refused at the Free storage limit
   const [conditionsOf, setConditionsOf] = useState(null); // the line whose NSWC-11 conditions are open
   const [saving, setSaving] = useState(false);
+  const places = usePlaces("reliability_predictions"); // the Free plan's places
+  const full = editing ? null : places.hit; // a change to one that's saved takes no place
 
   useEffect(() => {
     getPredictionEnvironments()
@@ -174,6 +185,7 @@ export default function ReliabilityPredictionNew() {
       const doc = editing
         ? await updatePrediction(editing.id, { name: name.trim(), inputs })
         : await savePrediction(name.trim(), inputs);
+      touched.current = false;
       navigate(predictionPath(doc.id));
     } catch (e) {
       if (e.code === "cap") setCapError(e);
@@ -187,7 +199,7 @@ export default function ReliabilityPredictionNew() {
   const typed = lines.filter((l) => String(l.name || "").trim());
   const assigned = typed.filter((l) => !l.excluded && (l.record_id || String(l.user_rate ?? "").trim() !== "")).length;
   const leftOut = typed.filter((l) => l.excluded).length;
-  const canSave = Boolean(results && !stale && name.trim() && !problem);
+  const canSave = Boolean(!full && results && !stale && name.trim() && !problem);
 
   if (loadError) {
     return (
@@ -206,11 +218,16 @@ export default function ReliabilityPredictionNew() {
         title={editing ? `Edit ${editing.name}` : "New prediction"}
         badges={editing ? null : (fromId ? <Chip>Copy</Chip> : null)}
         meta={<>A parts count: each line's handbook rate for the environment × a quality factor × its quantity, added up. <ShowMe help={HELP} /></>}
-        primary={<button onClick={save} disabled={!canSave || saving}>{saving ? "Saving…" : editing ? "Save changes" : "Save prediction"}</button>}
+        primary={(
+          <Button onClick={save} disabled={!canSave || saving} reason={capReason("reliability_predictions", full) || null}>
+            {saving ? "Saving…" : editing ? "Save changes" : "Save prediction"}
+          </Button>
+        )}
       />
+      {!editing && <NewCapNotice kind="reliability_predictions" can="work one out here" hit={full} />}
 
       <div className="pred-grid">
-        <section className="card pred-setup">
+        <Card as="section" className="pred-setup stack gap-3">
           <h2>Conditions</h2>
           <Field label="Name">
             <TextInput value={name} onChange={(e) => setName(e.target.value)} placeholder="e.g. Controller box, rev B" />
@@ -229,19 +246,19 @@ export default function ReliabilityPredictionNew() {
             <TextArea rows={2} value={notes} onChange={(e) => setNotes(e.target.value)} placeholder="Where the parts list came from, what's left out…" />
           </Field>
           {product && (
-            <p className="hint">
+            <p className="text-muted">
               From the product <b>{product.name}</b>{product.rev ? `, rev ${product.rev}` : ""}{product.part_number ? ` (part ${product.part_number})` : ""}
               {product.id && maintenance ? <> · <Link to={productPath(product.id, "parts")}>its parts list</Link></> : null}.
             </p>
           )}
-        </section>
+        </Card>
 
-        <section className="card pred-lines">
+        <Card as="section" className="pred-lines">
           <div className="card-head">
             <h2>Parts list</h2>
             <div className="card-head-actions pred-lines-actions">
               {maintenance && products && products.length > 0 && (
-                <div className="pred-from-product">
+                <div className="cluster">
                   <Select ariaLabel="Product" placeholder="From a product…" value={chosenProduct} onChange={setChosenProduct}
                           options={products.map((p) => ({ value: p.id, label: p.name }))} />
                   <button type="button" className="secondary sm" disabled={!chosenProduct} onClick={() => loadProduct(chosenProduct)}>Load parts list</button>
@@ -262,15 +279,15 @@ export default function ReliabilityPredictionNew() {
               </div>
             </div>
           )}
-          <div className="pred-scroll">
-            <table className="lib-table pred-table pred-edit">
+          <ScrollCue className="pred-scroll pred-edit">
+            <table className="table">
               <thead>
                 <tr>
                   <th>Part</th>
                   <th>Assembly</th>
                   <th className="num">Qty</th>
                   <th>Handbook part type</th>
-                  <th className="num" title="πQ: the handbook's factor for the part's quality grade. Left blank, the part type's default (1, or the lowest grade for a parts-count type such as a commercial microcircuit); each part type's grades show on the box.">Quality factor</th>
+                  <th className="num">Quality factor <ColumnTip about="Quality factor">πQ: the handbook's factor for the part's quality grade. Left blank, the part type's default (1, or the lowest grade for a parts-count type such as a commercial microcircuit); each part type's grades show on the box.</ColumnTip></th>
                   <th><span className="sr-only">Remove</span></th>
                 </tr>
               </thead>
@@ -278,11 +295,11 @@ export default function ReliabilityPredictionNew() {
                 {lines.map((l, i) => (
                   <tr key={i}>
                     <td>
-                      <input type="text" value={l.name} aria-label={`Part ${i + 1}`} placeholder="Part" onChange={(e) => setLine(i, { name: e.target.value })} />
-                      {l.reference && <div className="lib-date">{l.reference}</div>}
+                      <TextInput size="compact" value={l.name} aria-label={`Part ${i + 1}`} placeholder="Part" onChange={(e) => setLine(i, { name: e.target.value })} />
+                      {l.reference && <div className="text-muted xs">{l.reference}</div>}
                     </td>
-                    <td><input type="text" value={l.assembly} aria-label={`Assembly of part ${i + 1}`} placeholder="optional" onChange={(e) => setLine(i, { assembly: e.target.value })} /></td>
-                    <td className="num"><input type="number" inputMode="decimal" min="0" step="any" value={l.quantity} aria-label={`Quantity of part ${i + 1}`} onChange={(e) => setLine(i, { quantity: e.target.value })} /></td>
+                    <td><TextInput size="compact" value={l.assembly} aria-label={`Assembly of part ${i + 1}`} placeholder="optional" onChange={(e) => setLine(i, { assembly: e.target.value })} /></td>
+                    <td className="num"><TextInput size="compact" type="number" inputMode="decimal" min="0" step="any" value={l.quantity} aria-label={`Quantity of part ${i + 1}`} onChange={(e) => setLine(i, { quantity: e.target.value })} /></td>
                     <td>
                       <PartTypeCell name={`part ${i + 1}`} record={l.record} rate={l.user_rate} rateMode={l.rate_mode} excluded={l.excluded}
                                     onChange={(c) => setLine(i, {
@@ -299,9 +316,9 @@ export default function ReliabilityPredictionNew() {
                         </button>
                       ) : (
                         <span className="pred-q-cell">
-                          <input type="number" inputMode="decimal" min="0" step="any" value={l.quality_factor} placeholder={defaultQuality(l.record)} aria-label={`Quality factor of part ${i + 1}`}
-                                 title={qualityHint(l.record)}
-                                 disabled={!l.record_id || l.excluded} onChange={(e) => setLine(i, { quality_factor: e.target.value })} />
+                          <TextInput size="compact" type="number" inputMode="decimal" min="0" step="any" value={l.quality_factor} placeholder={defaultQuality(l.record)} aria-label={`Quality factor of part ${i + 1}`}
+                                     title={qualityHint(l.record)}
+                                     disabled={!l.record_id || l.excluded} onChange={(e) => setLine(i, { quality_factor: e.target.value })} />
                           {l.record_id && !l.excluded && (
                             <button type="button" className="secondary sm" aria-label={`Environment and grade of part ${i + 1}`} onClick={() => setConditionsOf(i)}>
                               {handbookConditionsLabel(l)}
@@ -311,36 +328,35 @@ export default function ReliabilityPredictionNew() {
                       )}
                     </td>
                     <td className="lib-actions">
-                      <div className="lib-acts">
-                        <button type="button" className="act del" title="Remove" aria-label={`Remove part ${i + 1}`} onClick={() => removeLine(i)}><TrashIcon /></button>
-                      </div>
+                      {/* A line of the form being edited: its one action is to go, so it keeps its ✕. */}
+                      <button type="button" className="ghost sm" title="Remove" aria-label={`Remove part ${i + 1}`} onClick={() => removeLine(i)}>×</button>
                     </td>
                   </tr>
                 ))}
               </tbody>
             </table>
-          </div>
-          <p className="hint pred-count">
+          </ScrollCue>
+          <p className="text-muted pred-count">
             {typed.length} {typed.length === 1 ? "line" : "lines"}, {assigned} with a part type or a rate{leftOut ? `, ${leftOut} not electronic` : ""}.
             {" "}The handbook covers electronic parts only: tick “Not electronic” for mechanical parts (airframe, propellers) to leave them out,
             and give a part it doesn’t have (a battery) a rate of your own. Lines with neither stay in the list and are left out of the total.
           </p>
-        </section>
+        </Card>
       </div>
 
       <div className="pred-actions">
-        <button onClick={calculate} disabled={Boolean(problem) || computing}>{computing ? "Calculating…" : "Calculate"}</button>
-        {problem && <span className="hint">{problem}</span>}
-        {!problem && stale && <span className="hint">The inputs changed: calculate again before saving.</span>}
-        {!problem && results && !stale && !name.trim() && <span className="hint">Give it a name, then Save prediction.</span>}
+        <button onClick={calculate} disabled={Boolean(problem) || computing}>{runLabel({ busy: computing, stale: !!results && stale })}</button>
+        {problem && <span className="text-muted">{problem}</span>}
+        {!problem && stale && <span className="text-muted">The inputs changed: calculate again before saving.</span>}
+        {!problem && results && !stale && !name.trim() && <span className="text-muted">Give it a name, then Save prediction.</span>}
       </div>
-      {error && <div className="card error" role="alert">{error}</div>}
+      {error && <Callout tone="danger">{error}</Callout>}
       <CapRefusal error={capError} />
 
       {results && (
-        <section className={"card pred-result-card" + (stale ? " is-stale" : "")} aria-live="polite">
+        <Card as="section" className={"pred-result-card" + (stale ? " is-stale" : "")} aria-live="polite">
           <PredictionResult results={results} name={name || "Reliability prediction"} />
-        </section>
+        </Card>
       )}
       {conditionsOf != null && lines[conditionsOf] && (
         <ConditionsModal line={{ ...lines[conditionsOf], name: lines[conditionsOf].name || `part ${conditionsOf + 1}` }} environment={environment}

@@ -27,7 +27,7 @@ export default function ModelLibrary({ models, hrefFor, onDelete, help, empty, l
         <th key="a"><span className="sr-only">Actions</span></th>,
       ]}
       render={(m) => (
-        <tr key={m.id} className="lib-row" onClick={rowOpen(navigate, hrefFor(m.id))}>
+        <tr key={m.id} className="is-clickable" onClick={rowOpen(navigate, hrefFor(m.id))}>
           <td>
             <div className="lib-name">
               <RowLink to={hrefFor(m.id)}>{itemName(m)}</RowLink>
@@ -41,7 +41,7 @@ export default function ModelLibrary({ models, hrefFor, onDelete, help, empty, l
             </Chip>
           </td>
           <td className="lib-n lib-opt" style={{ whiteSpace: "nowrap" }} title={listN(m).title}>{listN(m).text}</td>
-          <td className="lib-date lib-opt">{relativeTime(m.created_at)}</td>
+          <td className="text-muted sm lib-opt">{relativeTime(m.created_at)}</td>
           <RowActions item={m} to={hrefFor(m.id)} onDelete={() => onDelete(m)} />
         </tr>
       )}

@@ -21,6 +21,8 @@ from typing import Optional
 
 import numpy as np
 from backend.warn_capture import ignore_warnings
+from backend.numbers import finite_or_none as _num
+from backend.optional import left_out
 
 BAND_METHODS = ("hall-wellner", "nair")
 BAND_CONFIDENCE = 0.90  # two-sided, the app's rule (backend.levels)
@@ -29,14 +31,6 @@ BAND_CONFIDENCE = 0.90  # two-sided, the app's rule (backend.levels)
 def is_nonparametric(model) -> bool:
     """A SurPyval non-parametric estimate (an empirical curve, no ``dist``)."""
     return hasattr(model, "R") and hasattr(model, "mean_cb") and not hasattr(model, "dist")
-
-
-def _num(v) -> Optional[float]:
-    try:
-        f = float(v)
-    except (TypeError, ValueError):
-        return None
-    return f if math.isfinite(f) else None
 
 
 def last_time(model) -> Optional[float]:
@@ -79,15 +73,18 @@ def mean_life(model, alpha: float, tau=None) -> dict:
         try:
             out["value"] = _num(model.mean(tau=horizon))
         except Exception:  # noqa: BLE001 - no mean: shown as a dash
+            left_out("np_life.mean_life")
             return out
         try:
             out["restricted"] = not float(np.ravel(model.sf(horizon))[0]) <= 0.0
         except Exception:  # noqa: BLE001 - say restricted: the safe reading
+            left_out("np_life.mean_life#2")
             out["restricted"] = True
         try:
             lo, hi = np.ravel(np.asarray(model.mean_cb(tau=horizon, alpha_ci=min(2 * alpha, 0.999)), dtype=float))[:2]
             out["lower"], out["upper"] = _num(lo), _num(hi)
         except Exception:  # noqa: BLE001 - the value stands without its bounds
+            left_out("np_life.mean_life#3")
             pass
     if out["lower"] is not None and out["value"] is not None:
         # A normal interval can reach below zero; a mean life can't.
@@ -110,6 +107,7 @@ def bands(model, confidence: float = BAND_CONFIDENCE) -> dict:
             with np.errstate(all="ignore"), ignore_warnings(RuntimeWarning):
                 b = np.asarray(model.band(xs, method=method, alpha_ci=1.0 - confidence), dtype=float).reshape(-1, 2)
         except Exception:  # noqa: BLE001 - that band isn't available for these data
+            left_out("np_life.bands")
             continue
         keep = np.isfinite(b[:, 0]) & np.isfinite(b[:, 1])
         if keep.sum() < 2:

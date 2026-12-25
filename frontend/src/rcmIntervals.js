@@ -3,14 +3,16 @@
 // schedule in, and the one paragraph appended to the failure mode's notes and rationale.
 
 import { formatDate } from "./dates.js";
+import { formatNumber } from "./format.js";
+import { costLeftOut, needsRate } from "./taskCosts.js";
 
 export const TIME_UNITS = ["hours", "days", "weeks", "months", "years"];
 
 // The calculator for a task's kind (its decision member's outcome), or null.
 export const CALCULATOR = {
-  on_condition: { key: "pf", title: "Work out the check interval", name: "P-F calculator", word: "check interval" },
-  failure_finding: { key: "ff", title: "Work out the test interval", name: "failure-finding calculator", word: "test interval" },
-  fixed_interval: { key: "fixed", title: "Work out the replacement interval", name: "replacement calculator", word: "replacement interval" },
+  on_condition: { key: "pf", title: "Calculate the check interval", name: "P-F calculator", word: "check interval" },
+  failure_finding: { key: "ff", title: "Calculate the test interval", name: "failure-finding calculator", word: "test interval" },
+  fixed_interval: { key: "fixed", title: "Calculate the replacement interval", name: "replacement calculator", word: "replacement interval" },
 };
 export const calculatorFor = (outcome) => CALCULATOR[outcome] || null;
 
@@ -24,8 +26,11 @@ export function taskCostWords(cost, money = (v) => `$${v}`) {
   if (!cost || cost.amount == null) {
     return "This task has no cost yet. Set it once on its Maintenance tab (typed, or from its LSA) and every calculation uses it.";
   }
-  const where = cost.source === "typed" ? "typed on the task" : "from its LSA";
-  return `The task's cost each time, ${money(cost.amount)} (${where}, on its Maintenance tab). Change it there to change it everywhere.`;
+  const where = cost.source === "typed" ? "typed on the task"
+    : cost.source === "class" ? `a planned replacement in its class${cost.class ? `, ${cost.class}` : ""}` : "from its LSA";
+  const out = costLeftOut(cost);
+  return `The task's cost each time, ${money(cost.amount)} (${where}, on its Maintenance tab). Change it there to change it everywhere.`
+    + (out.length ? ` Not counted: ${out.join(", ")}.${needsRate(cost) ? " Trade rates… on that tab sets one." : ""}` : "");
 }
 
 const ALIASES = {
@@ -44,9 +49,7 @@ export function taskUnit(unit) {
 export function num(value) {
   const v = Number(value);
   if (!Number.isFinite(v)) return String(value);
-  if (v !== 0 && (Math.abs(v) < 0.001 || Math.abs(v) >= 1e9)) return v.toPrecision(3);
-  const r = Number(v.toPrecision(3));
-  return r.toLocaleString("en-AU", { maximumFractionDigits: 6 });
+  return formatNumber(v);
 }
 
 export const money = (value) => (value == null || !Number.isFinite(Number(value)) ? "–" : `$${num(value)}`);
@@ -56,7 +59,7 @@ export function pct(p) {
   const v = 100 * Number(p);
   if (!Number.isFinite(v)) return "–";
   if (v >= 10) return `${Math.round(v)}%`;
-  return `${Number(v.toPrecision(2))}%`;
+  return `${formatNumber(v, { sig: 2 })}%`;
 }
 
 // "1 month", "2 months", "490 hours".
@@ -64,6 +67,13 @@ export function withUnit(value, unit) {
   const u = taskUnit(unit);
   const one = Number(value) === 1 && TIME_UNITS.includes(u);
   return `${num(value)} ${one ? u.slice(0, -1) : u}`.trim();
+}
+
+// "15 days (rounded down to 2 weeks)"; "4 weeks" when there was nothing to round.
+export function roundedWords(value, unit, use) {
+  const said = withUnit(value, unit);
+  const to = use ? withUnit(use.value, use.unit) : said;
+  return to === said ? said : `${said} (rounded down to ${to})`;
 }
 
 // An interval in a model's own unit, rounded down for the task to three significant figures (as
@@ -99,11 +109,14 @@ export function rationale(key, inputs, result, use, date = new Date()) {
     const why = use.cheapest ? "the cheapest interval"
       : result.basis === "net_pf" ? "the net P-F interval" : "half the P-F interval";
     let tail = "";
+    const at = use.cheapest ? result.cost_optimal?.at_recommended : result.at_recommended;
+    const left = Number(inputs.act_time) > 0 && at?.left_to_act
+      ? `; ${leftToActLabel(inputs.detection_probability).toLowerCase()}: ${withUnit(at.left_to_act.value, at.left_to_act.unit)}` : "";
     if (priced) {
-      const cost = use.cheapest ? result.cost_optimal?.at_recommended?.cost_rate : result.at_recommended?.cost_rate;
+      const cost = at?.cost_rate;
       tail = `; cost rate ${money(cost)}/year (letting it fail: ${money(result.run_to_failure_cost_rate)}/year)`;
     }
-    return `Interval from the P-F calculator (${when}): ${parts.join(", ")} → ${to} (${why})${tail}.`;
+    return `Interval from the P-F calculator (${when}): ${parts.join(", ")} → ${to} (${why}${left})${tail}.`;
   }
   if (key === "ff") {
     const dev = result.device || {};
@@ -127,6 +140,9 @@ export function rationale(key, inputs, result, use, date = new Date()) {
     + `cost rate ${money(result.optimal_cost_rate)}/${unit.replace(/s$/, "")} against ${money(result.run_to_failure_cost_rate)}/${unit.replace(/s$/, "")} `
     + `running to failure${saving}.`;
 }
+
+// The time from finding the warning to the failure. A check that can miss it leaves less when it does.
+export const leftToActLabel = (detection) => (Number(detection ?? 1) < 1 ? "Left to act, if the first check finds it" : "Left to act, at the least");
 
 // The notes with the paragraph added at the end (a blank line between).
 export function appendNotes(notes, line) {
@@ -200,7 +216,7 @@ export function foundPct(p) {
   if (!Number.isFinite(v)) return "–";
   if (v >= 100) return "100%";
   if (v >= 99.9) return `${Math.floor(v * 100) / 100}%`;
-  if (v >= 10) return `${Number(v.toPrecision(3))}%`;
+  if (v >= 10) return `${formatNumber(v)}%`;
   return pct(p);
 }
 

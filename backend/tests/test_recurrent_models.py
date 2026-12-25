@@ -82,6 +82,8 @@ def test_proportional_intensity_matches_surpyval_and_reads_each_covariate():
     site = by_name["site: Inland"]
     assert site["effect"] == "higher" and "Coastal" in site["reading"] and "×" in site["reading"]
     assert by_name["duty_pct"]["effect"] == "higher" and "% more often" in by_name["duty_pct"]["reading"]
+    assert all("sure" not in c["reading"] for c in by_name.values() if c.get("reading"))
+    assert "(90% two-sided:" in site["reading"]
     assert payload["covariates"][0] == {"column": "site", "kind": "category", "reference": "Coastal",
                                         "levels": ["Coastal", "Inland"]}
     # One fitted line per site, the average pump's for the calculator.
@@ -141,7 +143,8 @@ def test_generalized_renewal_matches_surpyval(model_id, kijima):
     verdict = payload["repair_test"]
     assert verdict["perfect"]["p_value"] == pytest.approx(rt.perfect.p_value, rel=1e-6)
     assert verdict["minimal"]["p_value"] == pytest.approx(rt.minimal.p_value, rel=1e-6)
-    assert verdict["verdict"] == "partial"  # the interval excludes both ends on the compressors
+    assert "verdict" not in verdict and "sentence" not in verdict  # labelled numbers only
+    assert verdict["level"] == 0.1  # not 0.09999999999999998 ("ruled out when p < 0.1")
     assert 1 - hi > 0 and 1 - lo < 1
 
     # Each compressor's next failure, from SurPyval's next-failure survival.
@@ -225,11 +228,16 @@ def test_by_cause_matches_cause_specific_mcf_and_nhpp():
     # The causes' likelihoods are separate: the joint AIC is the sum.
     assert bc["aic"] == pytest.approx(sum(m.aic() for m in para.models.values()), rel=1e-6)
 
-    # A blank cause on a failure is counted as such, not dropped.
-    blank = df.copy()
+    # A blank cause on a row a status column calls a failure is counted as such, not dropped.
+    blank = df.copy().assign(status=0)
     blank.loc[0, "failure_mode"] = None
-    labels = [c["label"] for c in rec.fit(blank, CMP_MAP, "hpp", gof_test=False)[0]["by_cause"]["causes"]]
+    labels = [c["label"] for c in rec.fit(blank, {**CMP_MAP, "c": "status"}, "hpp",
+                                          gof_test=False)[0]["by_cause"]["causes"]]
     assert "No cause given" in labels
+    # With no status column a blank cause is a system still running, as the dataset reads it (SUP-J15).
+    no_status = rec.fit(blank.drop(columns="status"), CMP_MAP, "hpp", gof_test=False)[0]
+    assert "No cause given" not in [c["label"] for c in no_status["by_cause"]["causes"]]
+    assert no_status["n_events"] == 29
 
 
 # ---- Gapped observation windows --------------------------------------------------
@@ -369,7 +377,7 @@ def test_samples_seed_the_new_models(monkeypatch):
     assert site["effect"] == "higher" and pump["growth"] == "deteriorating"
     assert [c["label"] for c in pump["by_cause"]["causes"]][0] == "seal"
     grp = db.recurrent_models.find_one({"_id": "sample-rec-compressors-grp"})["results"]
-    assert grp["repair_test"]["verdict"] == "partial" and 0.7 < grp["restoration"]["effectiveness"] < 0.9
+    assert "verdict" not in grp["repair_test"] and 0.7 < grp["restoration"]["effectiveness"] < 0.9
     assert grp["gof_test"]["adequate"] is True
 
 
@@ -432,3 +440,26 @@ def test_get_model_matches_only_a_string_id():
     assert recurrent_service.get_model(db, {"$ne": None}) is None
     assert recurrent_service.get_model(db, "") is None
     assert recurrent_service.get_model(db, "nope") is None
+
+
+def test_a_clipped_restored_share_is_labelled_with_its_unclipped_value():
+    from backend import recurrent_models as rec
+    # The page and the Python export agree: the export prints −14%, the page
+    # shows 0% and says it was clipped from −14%.
+    assert rec.clipped_pct(0.52) == "52%"
+    assert rec.clipped_pct(-0.14) == "0% (clipped; unclipped −14%)"
+    assert rec.clipped_pct(-0.005) == "0% (clipped; unclipped −0.5%)"
+    assert rec.clipped_pct(1.14) == "100% (clipped; unclipped 114%)"
+    words = rec.restored_range_words([-0.14, 0.70], "grp_i")
+    assert words == "90% two-sided range 0% (clipped; unclipped −14%) to 70%, reaching as bad as old"
+
+
+def test_an_effect_with_no_finite_range_reads_without_one():
+    """An upper end too large for a number is left out of the words, never written as "inf"."""
+    from backend import recurrent_models as rec
+
+    category = [{"column": "site", "kind": "category", "reference": "East"}]
+    for name, meta in (("load", []), ("site: West", category)):
+        text, effect = rec._ratio_reading(name, meta, 1.0, [0.0, float("inf")])
+        assert "inf" not in text and "two-sided" not in text and effect == "unclear"
+        assert "two-sided" in rec._ratio_reading(name, meta, 1.5, [1.2, 1.9])[0]

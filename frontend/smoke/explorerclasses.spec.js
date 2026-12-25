@@ -1,6 +1,6 @@
 // The Explorer by Classes on one asset's tree, and a class's one tab. Two
 // assets carry items of one item class; opened on one of them (?root=), the
-// class tree, its count, "No class" and the class's fleet cover only the
+// class tree, its count, "No item class" and the class's fleet cover only the
 // positions inside that asset, while the whole Explorer covers both. A class
 // row has a tab bar with one tab, Condition monitoring: its fleet. Choosing
 // Classes with a row of an asset picked (an asset opened from the Assets page)
@@ -26,7 +26,7 @@ async function asset(request, name, tag, cls, n) {
   const pumps = [];
   for (let i = 1; i <= n; i += 1) {
     const pos = await postOk(request, `${M}/positions`, { name: `${name} pump ${i} ${tag}`, parent_id: top.id });
-    await postOk(request, `${M}/positions/${pos.id}/fit`, { new_item: { name: `${name} pump unit ${i} ${tag}`, serial: `${name}-${i}-${tag}` } });
+    await postOk(request, `${M}/positions/${pos.id}/fit`, { new_item: { name: `${name} pump unit ${i} ${tag}`, serial: `${name}-${i}-${tag}` }, on: "2025-06-02" });
     const item = (await (await request.get(`${M}/positions/${pos.id}`)).json()).fitted.item;
     await postOk(request, `${M}/item-classes/assign`, { target_id: item.id, item_class_id: cls.id });
     pumps.push(pos);
@@ -98,10 +98,10 @@ test("Classes on one asset's tree covers only that asset; a class opens on Condi
   await expect(page.getByRole("tree", { name: "Classes" })).toBeVisible();
   await expect(classRow.locator(".tp-cnt")).toHaveText("2 positions");
   await expect(row(page, `South pump 1 ${tag}`)).toHaveCount(0);
-  // "No class": the asset's own top position, and nothing from the rest of the register.
-  const noClass = row(page, "No class");
+  // "No item class": the asset's own top position, and nothing from the rest of the register.
+  const noClass = row(page, "No item class");
   await expect(noClass).toBeVisible();
-  await expect(page.getByRole("treeitem")).toHaveCount(5); // the class, its two positions, No class, the top
+  await expect(page.getByRole("treeitem")).toHaveCount(5); // the class, its two positions, No item class, the top
   await classRow.click();
   await expect(page.locator(".cf-answer")).toContainText("2 positions");
   const fleet = page.getByRole("region", { name: "Risk now" });
@@ -156,7 +156,7 @@ test("an asset opened from Assets, then Classes: only that asset's classes, coun
     const top = await postOk(request, `${M}/positions`, { name: `${name} plant ${tag}`, location_id: loc.id });
     for (const [i, cls] of classes.entries()) {
       const pos = await postOk(request, `${M}/positions`, { name: `${name} pump ${i + 1} ${tag}`, parent_id: top.id });
-      const fit = await postOk(request, `${M}/positions/${pos.id}/fit`, { new_item: { name: `${name} unit ${i + 1} ${tag}`, serial: `${name}-${i}-${tag}` } });
+      const fit = await postOk(request, `${M}/positions/${pos.id}/fit`, { new_item: { name: `${name} unit ${i + 1} ${tag}`, serial: `${name}-${i}-${tag}` }, on: "2025-06-02" });
       await postOk(request, `${M}/item-classes/assign`, { target_id: fit.fitted.item.id, item_class_id: cls.id });
     }
     return { loc, top };
@@ -176,7 +176,7 @@ test("an asset opened from Assets, then Classes: only that asset's classes, coun
   await expect(sharedRow.locator(".tp-cnt")).toHaveText("2 positions");
   await expect(row(page, `Pool pump ${tag}`)).toHaveCount(0);
   await expect(row(page, `Pool pump 1 ${tag}`)).toHaveCount(0);
-  await expect(page.getByRole("treeitem")).toHaveCount(5); // the class, its two pumps, No class, the plant
+  await expect(page.getByRole("treeitem")).toHaveCount(5); // the class, its two pumps, No item class, the plant
   await sharedRow.click();
   await expect(page.locator(".cf-answer")).toContainText("2 positions");
   const fleet = page.getByRole("region", { name: "Risk now" });
@@ -249,7 +249,7 @@ test("a position's Condition monitoring: its risk in words and two charts, or wh
   await expect(page).toHaveURL(/tab=condition/);
   const words = risk.locator(".joint-unit-sum");
   await expect(words).toContainText(`Position Feed pump A ${tag}, age 90 days, 3 readings.`);
-  for (const horizon of ["30 days", "90 days", "365 days"]) await expect(words).toContainText(`chance of failing in the next ${horizon}`);
+  for (const horizon of ["30 days", "90 days", "365 days"]) await expect(words.getByRole("row", { name: new RegExp(`^${horizon} `) })).toContainText("%");
   // The median now carries its one-sided 90% lower bound (#821).
   await expect(words).toContainText(/Median life left: (not reached|[\d.,]+ days( \((at least [\d.,]+ days, 90%|no 90% bound here)\))?)\./);
   await expect(risk.getByRole("heading", { name: "Survival from now" })).toBeVisible();
@@ -378,4 +378,87 @@ test("a position's Condition monitoring on a phone: the words and the charts fit
   await panel.getByRole("button", { name: /Explorer/ }).click();
   await expect(row(page, `Feed pump C ${tag}`)).toBeVisible();
   await expectHealthy(page, problems, { label: "a position's Condition monitoring on a phone" });
+});
+
+test("a class whose positions carry their own models: its Spares tab and its address lead to the asset's Spares forecast", async ({ page, request }) => {
+  const tag = `o${Date.now()}`;
+  const cls = await postOk(request, `${M}/item-classes`, { name: `Drive bearing ${tag}` });
+  const top = await postOk(request, `${M}/positions`, { name: `Conveyor ${tag}` });
+  for (const k of [1, 2]) {
+    const p = await postOk(request, `${M}/positions`, { name: `Bearing ${k} ${tag}`, parent_id: top.id, position_class: `Bearing duty ${tag}` });
+    const fit = await postOk(request, `${M}/positions/${p.id}/fit`, { new_item: { name: `Unit ${k} ${tag}` }, on: "2026-06-02" });
+    await postOk(request, `${M}/item-classes/assign`, { target_id: fit.fitted.item.id, item_class_id: cls.id });
+    await postOk(request, `${M}/positions/${p.id}/models`, { model_id: "sample-model-bearings-weibull" });
+  }
+  await page.setViewportSize({ width: 1440, height: 900 });
+  // By its address: the class has no fitted model, so its card names the life its positions carry and opens their forecast.
+  await page.goto(`/forecasts?class=${encodeURIComponent(`Bearing duty ${tag}`)}`);
+  const own = page.getByRole("region", { name: `Bearing duty ${tag}: life models on its positions` });
+  await expect(own).toContainText("2 of 2 positions", { timeout: 20_000 });
+  await expect(own.getByRole("link", { name: "Failures and spares" })).toHaveAttribute("href", `/forecasts/spares?from=position:${top.id}&root=${top.id}`);
+  await page.goto(`/asset-register/explorer?arrange=classes&root=${top.id}&sel=cls%3A${cls.id}&tab=spares`);
+  // Its positions have lives, so it leads with their forecast: no refusal, and no form to type a life into again.
+  const lives = page.getByRole("region", { name: `Bearing duty ${tag}: spares` });
+  await expect(lives).toContainText("2 of 2 positions", { timeout: 20_000 });
+  await expect(page.getByRole("link", { name: `Spares forecast for Bearing duty ${tag}` })).toHaveCount(0);
+  await lives.getByRole("link", { name: `Spares forecast of Conveyor ${tag}` }).click();
+  await expect(page.locator(".ft-hold")).toContainText("2 positions · ", { timeout: 30_000 });
+  // The hours the answer rests on are beside it, with where to change them.
+  await expect(page.locator(".ft-hold")).toContainText("All the time, 24 h a day (no duty set)");
+  await expect(page.locator(".ft-hold").getByRole("link", { name: "Set a duty in Operations" })).toHaveAttribute("href", new RegExp(`plan=${top.id}`));
+  expect(await sideways(page)).toBeLessThanOrEqual(0);
+});
+
+// A new item class is named where an item's class is picked, and Save makes it: no button between the two to miss.
+test("an item's page: a class named there is made by Save", async ({ page, request, problems }) => {
+  const tag = `k${Date.now()}`;
+  const pos = await postOk(request, `${M}/positions`, { name: `Drive ${tag}` });
+  const fit = await postOk(request, `${M}/positions/${pos.id}/fit`, { new_item: { name: `Controller ${tag}` }, on: "2025-06-02" });
+  await page.setViewportSize({ width: 400, height: 850 });
+  await open(page, `/asset-register/items/${fit.fitted.item.id}`);
+  await page.getByRole("button", { name: "Class, model and maker" }).click();
+  const form = page.getByRole("dialog");
+  await form.getByRole("combobox").nth(1).click();
+  await page.getByRole("option", { name: "New item class…" }).click();
+  await expect(form.getByRole("button", { name: "Save" })).toBeDisabled();
+  await expect(form.getByText("Name the new item class, or cancel it.")).toBeVisible();
+  await form.getByLabel("New item class").fill(`Motor controller ${tag}`);
+  await form.getByRole("button", { name: "Save" }).click();
+  await expect(form).toHaveCount(0);
+  await expect(page.locator(".maint-plate").getByText(`Motor controller ${tag}`)).toBeVisible();
+  await expectHealthy(page, problems, { label: "an item's new class" });
+});
+
+// A built position's class is its place on the design. The class typed there is said beside it, so it isn't
+// taken for lost (or for another class) on the built item.
+test("a built position says the class typed on its design", async ({ page, request, problems }) => {
+  const tag = `bc${Date.now()}`;
+  const product = await postOk(request, `${M}/products`, { name: `Tractor ${tag}`, part_number: tag, rev: "A" });
+  await postOk(request, `${M}/positions`, { name: "Drive tyre 1", parent_id: product.id, position_class: `Drive tyre ${tag}` });
+  const built = await postOk(request, `${M}/products/${product.id}/build`, { serial: `S-${tag}`, date_unknown: true, dry_run: false });
+  const tree = await (await request.get(`${M}/positions/${built.top_position_id}`)).json();
+  const tyre = tree.children.find((c) => c.name === "Drive tyre 1");
+  await open(page, `/asset-register/explorer?arrange=positions&root=${built.top_position_id}&sel=${tyre.id}`);
+  await expect(page.getByText(`From its product's design, where its class reads Drive tyre ${tag}`)).toBeVisible();
+  await expectHealthy(page, problems, { label: "a built position's class" });
+});
+
+test("a class with no life model: its Spares tab opens the quick Spares forecast with the part's name and how many are fitted", async ({ page, request }) => {
+  const tag = `n${Date.now()}`;
+  const cls = await postOk(request, `${M}/item-classes`, { name: `Drive bearing ${tag}` });
+  const top = await postOk(request, `${M}/positions`, { name: `Conveyor ${tag}` });
+  for (const k of [1, 2]) {
+    const p = await postOk(request, `${M}/positions`, { name: `Bearing ${k} ${tag}`, parent_id: top.id, position_class: `Bearing duty ${tag}` });
+    const fit = await postOk(request, `${M}/positions/${p.id}/fit`, { new_item: { name: `Unit ${k} ${tag}` }, on: "2026-06-02" });
+    await postOk(request, `${M}/item-classes/assign`, { target_id: fit.fitted.item.id, item_class_id: cls.id });
+  }
+  await page.goto(`/asset-register/explorer?arrange=classes&root=${top.id}&sel=cls%3A${cls.id}&tab=spares`);
+  // Where the stock is kept, too: a position's own parts list, which the page opens at.
+  await page.getByRole("link", { name: `Parts of Bearing 1 ${tag}` }).click();
+  await expect(page.getByRole("heading", { name: "Parts", exact: true })).toBeInViewport({ timeout: 20_000 });
+  await page.goBack();
+  await page.getByRole("link", { name: `Spares forecast for Bearing duty ${tag}` }).click();
+  await expect(page.locator("#ft-partName")).toHaveValue(`Bearing duty ${tag}`);
+  await expect(page.getByLabel("Units", { exact: true })).toHaveValue("2");
+  await expect(page.getByRole("radio", { name: "Type parameters" })).toBeChecked();
 });

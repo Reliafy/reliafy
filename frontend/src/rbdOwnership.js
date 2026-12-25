@@ -2,8 +2,8 @@
 // safety function's PFD(t) chart (#322), shared by AvailabilityCosts,
 // RbdCheapestDesign and RbdPfdChart (and tested with node --test).
 import { unitInText } from "./components/unitText.js";
+import { formatNumber } from "./format.js";
 
-const fmtT = (v) => (v == null || !Number.isFinite(v) ? "—" : Number(v.toPrecision(5)).toLocaleString());
 
 // A horizon in words: "5 years", "87,600 hours", or "For ever" (endless).
 export function horizonWords(row, unit) {
@@ -13,13 +13,13 @@ export function horizonWords(row, unit) {
     const n = Math.round(years);
     return `${n} year${n === 1 ? "" : "s"}`;
   }
-  return `${fmtT(row.horizon)}${unit ? ` ${unitInText(unit)}` : ""}`;
+  return `${formatNumber(row.horizon, { sig: 5 })}${unit ? ` ${unitInText(unit)}` : ""}`;
 }
 
 // The copies a horizon's cheapest design adds: "Pump ×2, Valve ×2", or "As drawn".
 export function copiesText(copies) {
-  const more = (copies || []).filter((c) => c.copies !== 1);
-  return more.length ? more.map((c) => `${c.label} ×${c.copies}`).join(", ") : "As drawn";
+  const more = (copies || []).filter((c) => c.copies !== (c.now ?? 1));
+  return more.length ? more.map((c) => `${c.label} ×${c.copies}${c.now > 1 ? ` (now ${c.now})` : ""}`).join(", ") : "As drawn";
 }
 
 // SIL n is [10^-(n+1), 10^-n) (IEC 61508-1, low demand): its upper limit.
@@ -39,6 +39,19 @@ export function pfdRange(values, pfdAvg, limit) {
   const top = Math.max(highest, limit ? silLimit(limit) : 0, pfdAvg || 0);
   const hi = Math.min(0, Math.floor(Math.log10(top) + 1e-9) + 1);
   return [lo, Math.max(hi, lo + 1)];
+}
+
+// A PFD as a safety function's figures show it, the average and its peak alike: four figures ("0.01297"), so an
+// average that rounds to two ("0.013") can still be checked.
+export const pfdText = (v) => formatNumber(v, { sig: 4 });
+
+// Where a PFD axis over [lo, hi] (powers of ten) is labelled: 1, 2 and 5 of each decade, so a value between two
+// powers can be read off it; the powers alone over more than three.
+export function pfdTicks([lo, hi]) {
+  const steps = hi - lo > 3 ? [1] : [1, 2, 5];
+  const out = [];
+  for (let d = lo; d <= hi; d += 1) for (const k of steps) if (k === 1 || d < hi) out.push(k / 10 ** -d);
+  return out;
 }
 
 // The SIL bands (1–4) inside a range of decades.

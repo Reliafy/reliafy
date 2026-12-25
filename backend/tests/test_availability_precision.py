@@ -47,8 +47,8 @@ def test_tolerance_is_relative_to_the_unavailability():
 
 
 def test_plan_turns_the_budget_into_whole_batches(monkeypatch):
-    monkeypatch.setattr(ra, "_AVAIL_BATCH", 100)
-    monkeypatch.setattr(ra, "_AVAIL_TIME_BUDGET", 10.0)
+    monkeypatch.setattr(ra.limits, "_AVAIL_BATCH", 100)
+    monkeypatch.setattr(ra.limits, "_AVAIL_TIME_BUDGET", 10.0)
     # 1 ms per replication: 10 000 fit, capped at n_max, in whole batches.
     assert ra._plan_simulation(1e-3, 20_000, 50.0, False) == (100, 10_000, 50.0, False)
     assert ra._plan_simulation(1e-3, 2_550, 50.0, False) == (100, 2_500, 50.0, False)
@@ -84,9 +84,9 @@ def test_the_window_mean_is_exact_and_the_interval_the_simulations(monkeypatch):
     The app simulates plainly: the stopping rule, curve and criticality stay
     the simulation's, and the window's mean is the exact mission availability
     beside the simulated interval."""
-    monkeypatch.setattr(ra, "_AVAIL_BATCH", 40)
-    monkeypatch.setattr(ra, "_AVAIL_SIMS", 400)
-    monkeypatch.setattr(ra, "_AVAIL_REL_TOLERANCE", 0.02)  # more than one batch's worth
+    monkeypatch.setattr(ra.limits, "_AVAIL_BATCH", 40)
+    monkeypatch.setattr(ra.limits, "_AVAIL_SIMS", 400)
+    monkeypatch.setattr(ra.limits, "_AVAIL_REL_TOLERANCE", 0.02)  # more than one batch's worth
     graph = _pumps()
     res = ra.analyze_availability(graph)
     prec = res["precision"]
@@ -102,9 +102,9 @@ def test_the_window_mean_is_exact_and_the_interval_the_simulations(monkeypatch):
 
 
 def test_run_stops_at_the_limit_when_the_target_is_out_of_reach(monkeypatch):
-    monkeypatch.setattr(ra, "_AVAIL_BATCH", 40)
-    monkeypatch.setattr(ra, "_AVAIL_SIMS", 120)
-    monkeypatch.setattr(ra, "_AVAIL_REL_TOLERANCE", 1e-6)  # unreachable
+    monkeypatch.setattr(ra.limits, "_AVAIL_BATCH", 40)
+    monkeypatch.setattr(ra.limits, "_AVAIL_SIMS", 120)
+    monkeypatch.setattr(ra.limits, "_AVAIL_REL_TOLERANCE", 1e-6)  # unreachable
     res = ra.analyze_availability(_series_repairable_graph())
     prec = res["precision"]
     assert res["n_simulations"] == prec["max_simulations"] == 120
@@ -137,8 +137,8 @@ def test_a_first_batch_without_downtime_is_not_taken_as_precise(monkeypatch):
     """A highly available system whose first batch never goes down has a
     zero-width interval; that's no evidence, so the run carries on to its
     limit (and doesn't claim the target unless it then sees downtime)."""
-    monkeypatch.setattr(ra, "_AVAIL_BATCH", 20)
-    monkeypatch.setattr(ra, "_AVAIL_SIMS", 60)
+    monkeypatch.setattr(ra.limits, "_AVAIL_BATCH", 20)
+    monkeypatch.setattr(ra.limits, "_AVAIL_SIMS", 60)
     graph = _series_repairable_graph()
     res = ra.analyze_availability(graph, t_simulation=1.0)  # far too short to fail
     prec = res["precision"]

@@ -1,9 +1,52 @@
-/* The RCM worksheet's pieces (RcmWorksheet.jsx): its cells, the cell editor,
-   the details panel and the column chooser, as the Explorer's RCM tab draws
-   them in its table (TreePane). The `.rw` grid rules are the outline grid the
-   pieces were made for; the Explorer's own grid is `.tt-*` (TreePane.css). */
+/* The one stylesheet for both RCM worksheets, one class set (rw-*):
+   - the Explorer's RCM tab (RcmWorksheet.jsx): its cells, the cell editor and the
+     details panel, drawn in the Explorer's table (TreePane; its grid is `.tt-*`,
+     TreePane.css);
+   - the RCM study page (RcmStudyPage, RcmStudyWorksheet.jsx): the page's frame
+     and the `.rw` outline grid below, with its own details panel (`.rw-pnl`).
+   Other panes borrow the cell and panel pieces (LSA, fitting, measurements). */
 
-/* ---- the worksheet ------------------------------------------------------------ */
+/* ---- the RCM study page's frame ---------------------------------------------------
+   Desktop: the page is the window's height below the top bar; the header and the
+   tabs take what they need and the worksheet the rest, its rows scrolling inside
+   their card under a sticky header and first column. Phone (720 px and under): the
+   page scrolls as usual and the worksheet is nearly a screen tall, with two-line rows. */
+
+.app.rcm-frame {
+  display: flex;
+  flex-direction: column;
+  padding: var(--space-4) var(--space-8) var(--space-4);
+  min-width: 0;
+}
+@media (min-width: 721px) {
+  .app.rcm-frame {
+    height: calc(100vh - 59px);
+    height: calc(100dvh - 59px);
+    overflow: hidden;
+  }
+}
+.rcm-frame > * { flex: none; }
+.rcm-frame > .page-header .title-row h1 { font-size: var(--fs-24); line-height: var(--lh-24); }
+.rcm-frame > .card { margin: var(--space-2) 0 0; }
+.rcm-frame > .tabs-strip { margin: var(--space-2) 0 0; }
+.rcm-frame > .rcm-body {
+  flex: 1 1 auto;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  margin-top: var(--space-2);
+}
+.rcm-body > .card.rcm-tree-card { flex: 1 1 auto; min-height: 0; overflow: auto; margin: 0; }
+.rcm-body > .card.rw-card {
+  flex: 1 1 auto;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  padding: var(--space-2) var(--space-3) var(--space-3);
+}
+
+/* ---- the worksheet (the study's outline grid) --------------------------------------- */
 
 .rw {
   flex: 1 1 auto;
@@ -14,28 +57,10 @@
   min-width: 0;
 }
 .rw > * { flex: none; }
-
-.rw-bar {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--space-2) var(--space-3);
-}
 .rw-filter { flex: 1 1 260px; max-width: 380px; }
 .rw-tools { display: flex; align-items: center; gap: var(--space-2); margin-left: auto; flex-wrap: wrap; }
-.rw button.rw-btn { min-height: 30px; padding: 0 var(--space-3); font-size: var(--fs-13); }
+.rw button.rw-btn { min-height: 30px; padding: 0 var(--space-3); font-size: var(--fs-13); line-height: var(--lh-13); }
 
-.rw button.tp-icon-btn {
-  min-width: 30px;
-  height: 30px;
-  padding: 0 var(--space-2);
-  justify-content: center;
-  border: 1px solid var(--border);
-  background: var(--bg-surface);
-  color: var(--text-secondary);
-  box-shadow: none;
-}
-.rw button.tp-icon-btn:hover:not(:disabled) { background: var(--bg-subtle); color: var(--text); }
 
 .rw-chips {
   display: flex;
@@ -45,13 +70,13 @@
 .rw button.rw-chip {
   flex: none;
   min-height: 26px;
-  padding: 1px var(--space-3);
+  padding: var(--space-0-5) var(--space-3);
   border: 1px solid var(--border);
   border-radius: var(--radius-full);
   background: var(--bg-surface);
   color: var(--text);
   box-shadow: none;
-  font-size: var(--fs-12);
+  font-size: var(--fs-12); line-height: var(--lh-12);
   font-weight: 500;
 }
 .rw button.rw-chip:hover:not(:disabled) { border-color: var(--accent); background: var(--accent-wash); }
@@ -66,11 +91,7 @@
   justify-content: space-between;
   gap: var(--space-1) var(--space-4);
 }
-.rw-legend, .rw-status {
-  margin: 0;
-  font-size: var(--fs-12);
-  color: var(--text-secondary);
-}
+.rw-legend, .rw-status { margin: 0; }
 .rw-legend { display: flex; flex-wrap: wrap; gap: var(--space-1) var(--space-3); align-items: center; }
 .rw-legend > span { display: inline-flex; align-items: center; gap: var(--space-1); }
 .rw-legend .rw-ic { margin: 0; }
@@ -103,12 +124,12 @@
   gap: var(--space-2);
   padding: var(--space-1) var(--space-1-5);
   border-radius: var(--radius-sm);
-  font-size: var(--fs-13);
+  font-size: var(--fs-13); line-height: var(--lh-13);
   cursor: pointer;
 }
 .rw-pop-item:hover { background: var(--accent-wash); }
 .rw-pop-item input { margin: 0; }
-.rw button.rw-pop-reset { align-self: flex-start; margin: var(--space-1-5) var(--space-1-5) var(--space-0-5); font-size: var(--fs-13); }
+.rw button.rw-pop-reset { align-self: flex-start; margin: var(--space-1-5) var(--space-1-5) var(--space-0-5); font-size: var(--fs-13); line-height: var(--lh-13); }
 .rw-sig { color: var(--text-disabled); font-weight: 500; }
 
 /* The grid and the panel beside it. */
@@ -146,7 +167,7 @@
   display: flex;
   align-items: center;
   padding: 0 var(--space-1-5) 0 var(--space-2);
-  font-size: var(--fs-12);
+  font-size: var(--fs-12); line-height: var(--lh-12);
   font-weight: 600;
   color: var(--text-secondary);
   min-width: 0;
@@ -154,19 +175,14 @@
 .rw-h.num { justify-content: flex-end; }
 .rw-h.rw-name { position: sticky; left: 0; z-index: var(--z-sticky); background: var(--bg-subtle); padding-left: var(--space-3); border-right: 1px solid var(--border); }
 .rw button.rw-hs {
-  border: 0;
-  background: none;
-  box-shadow: none;
   padding: var(--space-1) var(--space-0-5);
   min-height: 0;
-  font: inherit;
-  color: inherit;
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
   max-width: 100%;
 }
-.rw button.rw-hs:hover { color: var(--text); background: none; }
+.rw button.rw-hs:hover { color: var(--text); }
 .rw-h[aria-sort] { color: var(--text); }
 .rw-rz {
   position: absolute;
@@ -194,7 +210,7 @@
   align-items: stretch;
   border-bottom: 1px solid var(--border-subtle);
   background: var(--bg-surface);
-  font-size: var(--fs-14);
+  font-size: var(--fs-13); line-height: var(--lh-13);
   cursor: pointer;
   outline: none;
 }
@@ -217,7 +233,7 @@
   display: flex;
   align-items: center;
   gap: var(--space-1);
-  padding: 0 var(--space-2);
+  padding: 0 var(--table-cell-pad);
   min-width: 0;
   overflow: hidden;
   white-space: nowrap;
@@ -236,7 +252,7 @@
 }
 .rw-indent { flex: none; }
 .rw-chev { cursor: pointer; }
-.rw-ic { flex: none; color: var(--text-secondary); margin: 0 var(--space-1) 0 1px; }
+.rw-ic { flex: none; color: var(--text-secondary); margin: 0 var(--space-1) 0 var(--space-0-5); }
 .rw-fn .rw-ic { color: var(--accent-text); }
 .rw-fail .rw-ic { color: var(--warning-text); }
 .rw-ic-task { margin: 0 var(--space-0-5) 0 0; }
@@ -255,7 +271,10 @@
 .rw-task-t { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .rw-task .rw-more { flex: none; margin-left: var(--space-1); white-space: nowrap; color: var(--text-secondary); }
 .rw-blank { color: var(--text-secondary); font-style: italic; }
-.rw-sum { color: var(--text-secondary); font-size: var(--fs-12); overflow: hidden; text-overflow: ellipsis; }
+/* A performance standard's text in its cell. */
+.rw-withinfo { display: flex; align-items: center; min-width: 0; width: 100%; }
+.rw-withinfo > .rw-txt { flex: 0 1 auto; min-width: 0; }
+.rw-sum { overflow: hidden; text-overflow: ellipsis; }
 .rw-todo {
   display: inline-flex;
   align-items: center;
@@ -272,14 +291,13 @@
 .rw button.rw-todo-btn { min-height: 0; box-shadow: none; cursor: pointer; }
 .rw button.rw-todo-btn:hover { border-style: solid; }
 .rw-done { color: var(--success-text); }
-.rw-checks { display: inline-flex; gap: var(--space-1-5); font-size: var(--fs-12); font-variant-numeric: tabular-nums; }
+.rw-checks { display: inline-flex; gap: var(--space-1-5); font-size: var(--fs-12); line-height: var(--lh-12); font-variant-numeric: tabular-nums; }
 .rw-ck { font-weight: 600; white-space: nowrap; }
 .rw-ck.contradicted { color: var(--danger-text); }
 .rw-ck.unsure, .rw-ck.differs { color: var(--warning-text); }
 .rw-ck.stale { color: var(--text-secondary); }
 .rw-ck.supported { color: var(--success-text); }
 /* A decision with no evidence linked: quiet, not a warning. */
-.rw-quiet { color: var(--text-secondary); }
 .rw-c .chip { flex: none; }
 
 /* A cell being edited. */
@@ -294,32 +312,26 @@
   height: calc(100% - 6px);
   min-height: 22px;
   padding: 0 var(--space-1-5);
-  font-size: var(--fs-13);
+  font-size: var(--fs-13); line-height: var(--lh-13);
   border: 1px solid var(--accent);
   border-radius: var(--radius-md);
   box-shadow: var(--focus-ring);
 }
-.rw-unit { color: var(--text-secondary); font-size: var(--fs-12); flex: none; }
+.rw-unit { flex: none; }
 /* A function's text being typed in its cell: the counter at its end. */
-.rw-count { font-size: var(--fs-12); margin-left: 0; }
-.rw-flabel-count { display: flex; align-items: baseline; gap: var(--space-2); }
-.rw-flabel-count .char-count { font-weight: 500; }
-.rw-flabel-count .char-count.near, .rw-flabel-count .char-count.over { font-weight: 600; }
-.rw-field textarea[aria-invalid="true"], .rw-field input[aria-invalid="true"], .rw .rw-edit[aria-invalid="true"] { border-color: var(--danger); }
-
-.rw-empty {
+.rw-count { font-size: var(--fs-12); line-height: var(--lh-12); margin-left: 0; }
+/* Where the rows would be when there are none (an EmptyState). Its own class:
+   .rw-blank is the italic "(no description yet)" placeholder in a row and the panel title. */
+.rw-norows {
   position: absolute;
   left: 0;
   right: 0;
   top: 64px;
   padding: var(--space-6);
-  text-align: center;
-  color: var(--text-secondary);
 }
-.rw-empty p { margin: 0 0 var(--space-2); }
+
 
 /* Compact rows. */
-.rw.compact .rw-row { font-size: var(--fs-13); }
 .rw.compact .rw-c .chip { line-height: 16px; }
 
 /* The details panel: 14 px text throughout (link-buttons inherit it), 13 px
@@ -336,44 +348,18 @@
   display: flex;
   flex-direction: column;
   gap: var(--space-3);
-  font-size: var(--fs-14);
+  font-size: var(--fs-14); line-height: var(--lh-14);
 }
 .rw-panel-head { display: flex; align-items: center; justify-content: space-between; gap: var(--space-2); }
-.rw-panel-kind { display: inline-flex; align-items: center; gap: var(--space-1); font-size: var(--fs-13); color: var(--text-secondary); font-weight: 600; }
-/* Expand / Back to table and Close: icon buttons, the word in the label and tooltip. */
-.rw button.rw-x { width: 30px; height: 30px; min-height: 0; padding: 0; justify-content: center; color: var(--text-secondary); }
-.rw button.rw-x:hover:not(:disabled) { color: var(--text); }
-.rw button.rw-x:focus-visible { outline: none; box-shadow: var(--focus-ring); }
-.rw button.rw-x svg { width: 16px; height: 16px; }
-/* The way up: one muted line, the nearest kept and those above folded into
-   "…" when they don't fit (Crumbs); each cut short with an ellipsis if need be. */
-.rw-crumbs { flex: none; display: flex; flex-wrap: nowrap; align-items: baseline; gap: var(--space-1-5); min-width: 0; overflow: hidden; font-size: var(--fs-13); color: var(--text-secondary); }
-.rw-crumbs.all { flex-wrap: wrap; }
-.rw-crumbs button.link {
-  display: block; flex: none; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-align: left;
-  color: var(--text-secondary); font-weight: 400; text-decoration: none;
-}
-.rw-crumbs button.link:last-child { flex: 0 1 auto; min-width: min(100%, 8em); }
-.rw-crumbs.all button.link { flex: 0 1 auto; min-width: 0; }
-.rw-crumbs button.link:hover:not(:disabled) { color: var(--accent-text); text-decoration: underline; }
-.rw-crumbs button.link:focus-visible {  }
-.rw-crumbs button + button::before { content: "›"; color: var(--text-tertiary); margin-right: var(--space-1-5); }
-/* A long description: two lines at most (the whole of it is in the tooltip,
-   and in the Description field below). */
-.rw-panel-title {
-  margin: 0; font-size: var(--fs-16); line-height: var(--lh-16); outline: none; overflow-wrap: anywhere;
-  display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow: hidden;
-  flex: none; /* clipped, it would otherwise shrink to nothing in the panel's column */
-}
-.rw-inside { margin: 0; font-size: var(--fs-13); color: var(--text-secondary); }
+.rw-inside { margin: 0; }
 .rw-fields { display: flex; flex-direction: column; gap: var(--space-3); }
-.rw-field { display: flex; flex-direction: column; gap: var(--space-1); min-width: 0; }
+/* The study's details panel (`.rw-pnl`, the shared Panel beside the grid; the whole
+   screen on a phone): read-only label and value pairs, set closer. */
+.rw-pnl.pnl-side { flex: none; width: 340px; min-height: 0; }
+.rw-pnl .rw-fields { gap: var(--space-2); }
+.rw-flabel { font-size: var(--fs-12); line-height: var(--lh-12); font-weight: 600; color: var(--text-secondary); }
 /* One label style (as the model and RBD dialogs): 13 px, 500, muted;
    "optional" quieter beside it, not in brackets. */
-.rw-flabel { font-size: var(--fs-13); font-weight: 500; color: var(--text-secondary); }
-.rw-opt { font-weight: 400; color: var(--text-tertiary); margin-left: var(--space-1); }
-.rw-fin { display: flex; align-items: center; gap: var(--space-1-5); min-width: 0; }
-.rw-fin input, .rw-fin textarea { flex: 1; min-width: 0; width: 100%; }
 /* One control style for every input, textarea and select in the panel (and
    its add and edit forms): white, a 1 px line, 34 px tall, 14 px text. */
 /* :where keeps it at no weight, so a control with a class of its own (the
@@ -391,7 +377,7 @@
   line-height: var(--lh-14);
   color: var(--text);
   background: var(--bg-surface);
-  transition: border-color 0.15s, box-shadow 0.15s;
+  transition: border-color var(--duration-base), box-shadow var(--duration-base);
 }
 .rw-panel select, .rw-panel .sel-trigger { box-sizing: border-box; min-width: 0; max-width: 100%; min-height: 34px; font-size: var(--fs-14); padding: var(--space-1-5) var(--space-8) var(--space-1-5) var(--space-3); line-height: var(--lh-14); }
 .rw-panel .sel-trigger { padding-right: var(--space-2); } /* its chevron is inside it */
@@ -402,9 +388,7 @@
 /* Textareas start at one line and grow with their text (useAutoGrow where
    the browser can't size them itself); no resize handle. */
 :where(.rw-panel) :where(textarea) { resize: none; field-sizing: content; overflow: hidden; display: block; width: 100%; }
-.rw-field select, .rw-field .sel-trigger { max-width: 100%; }
-.rw-fval { font-size: var(--fs-14); overflow-wrap: anywhere; }
-.rw-fhelp { font-size: var(--fs-12); color: var(--text-secondary); }
+.rw-fval { font-size: var(--fs-14); line-height: var(--lh-14); overflow-wrap: anywhere; }
 /* One error style: 12 px, 500, red, a round "!" before it (so it isn't told
    by colour alone). */
 .rw-ferr, .rw-panel .tm-err {
@@ -412,17 +396,16 @@
   font-size: var(--fs-12); color: var(--danger-text); font-weight: 500; line-height: var(--lh-12); margin: 0;
 }
 .rw-ferr::before, .rw-panel .tm-err::before {
-  content: "!"; flex: none; display: inline-grid; place-items: center; width: 14px; height: 14px; margin-top: 1px;
+  content: "!"; flex: none; display: inline-grid; place-items: center; width: 14px; height: 14px; margin-top: var(--space-0-5);
   border-radius: var(--radius-full); background: var(--danger); color: var(--text-on-fill); font-size: var(--fs-12); font-weight: 600; line-height: 1;
 }
-.rw-decision { display: flex; flex-direction: column; gap: var(--space-2); border-top: 1px solid var(--border-subtle); padding-top: var(--space-3); }
-.rw-decision h3 { margin: 0; font-size: var(--fs-14); font-weight: 600; }
-.rw-dline { margin: 0; font-size: var(--fs-14); }
-.rw-evidence { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-1-5) var(--space-2); font-size: var(--fs-13); }
-.rw-evidence p { margin: 0; flex-basis: 100%; color: var(--text-secondary); }
-p.rw-evidence.rw-unlinked { margin: 0; display: block; color: var(--text-secondary); }
+.rw-decision { display: flex; flex-direction: column; gap: var(--space-2); }
+.rw-decision h3 { margin: 0; font-size: var(--fs-14); line-height: var(--lh-14); font-weight: 600; }
+.rw-dline { margin: 0; font-size: var(--fs-14); line-height: var(--lh-14); }
+.rw-evidence { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-1-5) var(--space-2); font-size: var(--fs-13); line-height: var(--lh-13); }
 .rw-decision > button { align-self: flex-start; }
-.rw-panel-acts { display: flex; flex-wrap: wrap; gap: var(--space-2); border-top: 1px solid var(--border-subtle); padding-top: var(--space-3); }
+.rw-pnl .rw-evidence p { margin: 0; flex-basis: 100%; }
+p.rw-evidence.rw-unlinked { margin: 0; display: block; }
 
 /* The panel's head: its kind, then Expand (or Back to table) and Close. */
 .rw-panel-btns { display: flex; gap: var(--space-1-5); flex: none; }
@@ -431,86 +414,61 @@ p.rw-evidence.rw-unlinked { margin: 0; display: block; color: var(--text-seconda
    its own "+ Add"), then this level's own fields, then the quieter things at
    the foot, smaller and muted. Each block opens on a hairline. */
 .rw-pbody { display: flex; flex-direction: column; gap: var(--space-2); min-width: 0; }
-.rw-own, .rw-foot { border-top: 1px solid var(--border-subtle); padding-top: var(--space-3); }
+.rw-foot { border-top: 1px solid var(--border-subtle); padding-top: var(--space-3); }
 .rw-foot { display: flex; flex-direction: column; gap: var(--space-3); }
 .rw-foot-note { margin: 0; }
 .rw-foot .rw-checkable { margin: 0; padding-top: 0; border-top: 0; }
 .rw-foot > .rw-limit { border-top: 0; padding-top: 0; }
 .rw-panel.is-expanded { padding: var(--space-4) var(--space-5) var(--space-5); gap: var(--space-3); }
-.rw-panel.is-expanded > .rw-panel-head,
-.rw-panel.is-expanded > .rw-crumbs,
-.rw-panel.is-expanded > .rw-panel-title,
-.rw-panel.is-expanded > .rw-inside,
-.rw-panel.is-expanded > .rw-pbody,
-.rw-panel.is-expanded > .rw-panel-acts { width: 100%; max-width: 760px; box-sizing: border-box; }
-.rw-panel.is-expanded > .rw-pbody { gap: var(--space-4); }
-.rw-panel.is-expanded .rw-panel-title { font-size: var(--fs-20); -webkit-line-clamp: 3; line-clamp: 3; }
-.rw-fstatus { margin: 0; font-size: var(--fs-13); color: var(--text-secondary); }
+.rw-fstatus { margin: 0; }
 /* A performance standard's structured limit, when it applies and its source. */
 .rw-limit { margin: 0; padding: 0; border: 0; min-width: 0; display: flex; flex-direction: column; gap: var(--space-2); }
 .rw-limit legend { padding: 0; margin-bottom: var(--space-0-5); }
 /* "Limit" heads its own group of fields: a small section heading, not a label. */
-.rw-legend-h { font-size: var(--fs-14); font-weight: 600; color: var(--text); }
-.rw-limit-row { display: flex; flex-wrap: wrap; gap: var(--space-2) var(--space-3); }
-.rw-limit-row > .rw-field { flex: 1 1 120px; min-width: 0; }
-.rw-limit-row select, .rw-limit-row .sel-trigger { width: 100%; }
 /* What's inside the row, each a link that shows it in the panel. */
 .rw-kids { display: flex; flex-direction: column; gap: var(--space-1-5); border-top: 1px solid var(--border-subtle); padding-top: var(--space-3); }
-.rw-kids h3 { margin: 0; font-size: var(--fs-14); }
+.rw-kids h3 { margin: 0; font-size: var(--fs-14); line-height: var(--lh-14); }
 .rw-klist { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: var(--space-1-5); }
 .rw-klist li { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--space-0-5) var(--space-2); min-width: 0; }
 .rw-kgo { display: inline-flex; align-items: center; gap: var(--space-1); text-align: left; overflow-wrap: anywhere; min-width: 0; }
 .rw-kgo .rw-ic { flex: none; }
-.rw-panel.sheet :is(input, textarea, select, .sel-trigger) { font-size: var(--fs-16); } /* no zoom on focus */
-.rw-panel.sheet button.rw-x { width: 40px; height: 40px; }
+.rw-panel.sheet :is(input, textarea, select, .sel-trigger) { font-size: var(--fs-16); line-height: var(--lh-16); } /* no zoom on focus */
 
 /* A failure mode's decision (its Decision section): the decision in words, its
    evidence, then its tasks (RcmModeTasks.jsx), one row each, with the add row
    and the edit form in place. */
-.rw-dsum { display: flex; flex-direction: column; gap: var(--space-1); min-width: 0; }
-.rw-dwords { margin: 0; font-size: var(--fs-14); overflow-wrap: anywhere; }
-.rw-dsum .rw-evlabel { color: var(--text-secondary); }
-.rw-members { margin: 0; padding-left: 1.1em; font-size: var(--fs-13); }
-.rim-tasks { display: flex; flex-direction: column; gap: var(--space-2); }
-.rim-tasks h4.rim-before { margin: 0; font-size: var(--fs-13); font-weight: 600; color: var(--text-secondary); }
-.rim-tkind { font-weight: 600; }
-.rim-tev { margin: 0; padding-left: var(--space-5); font-size: var(--fs-13); color: var(--text-secondary); overflow-wrap: anywhere; }
+.rw-members { margin: 0; padding-left: 1.1em; font-size: var(--fs-13); line-height: var(--lh-13); }
 .rim-addform { border: 0; padding: 0; }
-.rim-addform .rim-use { align-self: flex-start; font-size: var(--fs-13); }
 .rim-addform .ctl-group > input[type="number"] { width: 6.5rem; }
-.rim-tlist { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: var(--space-2); }
-.rim-tlist li { display: flex; align-items: flex-start; justify-content: space-between; gap: var(--space-2); }
-.rim-tmain { display: flex; align-items: flex-start; gap: var(--space-1-5); min-width: 0; font-size: var(--fs-14); }
-.rim-tmain .rw-ic { flex: none; margin-top: var(--space-1); }
-.rim-tbody { display: flex; flex-direction: column; gap: var(--space-0-5); min-width: 0; overflow-wrap: anywhere; }
-.rim-tinst { font-size: var(--fs-13); color: var(--text-secondary); white-space: pre-wrap; }
+.rim-tinst { white-space: pre-wrap; }
 /* Two lines, "Show all" for the rest. */
 .rim-tinst.clamped { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow: hidden; }
-.rim-tmore { align-self: flex-start; font-size: var(--fs-13); }
+.rim-tmore { align-self: flex-start; font-size: var(--fs-13); line-height: var(--lh-13); }
 .rim-tacts { display: flex; gap: var(--space-2); flex: none; }
-.rim-tacts .link { font-size: var(--fs-13); min-height: 28px; }
-.rim-tadd { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-3); }
+.rim-tacts .link { font-size: var(--fs-13); line-height: var(--lh-13); min-height: var(--control-sm); }
 .rim-tform { display: flex; flex-direction: column; gap: var(--space-3); padding: var(--space-3); border: 1px solid var(--border); border-radius: var(--radius-md); min-width: 0; }
-.rim-tform h4 { margin: 0; font-size: var(--fs-14); font-weight: 600; }
+.rim-tform h4 { margin: 0; font-size: var(--fs-14); line-height: var(--lh-14); font-weight: 600; }
 .rim-tform .rw-fhelp { margin: 0; }
-.rim-thint { color: var(--warning-text); }
 .rim-trow { display: flex; flex-wrap: wrap; gap: var(--space-3); min-width: 0; }
 /* A task's trigger (When an event happens): its fields grouped, the checkbox on one line. */
 .rim-trigger { display: flex; flex-direction: column; gap: var(--space-3); margin: 0; padding: 0; border: 0; min-width: 0; }
-.rim-trigger .rim-check { display: flex; align-items: center; gap: var(--space-2); font-size: var(--fs-14); }
-.rim-trow > .rw-field { flex: 1 1 140px; }
-.rim-trow .rw-fin { display: flex; gap: var(--space-1-5); }
+.rim-trigger .rim-check { display: flex; align-items: center; gap: var(--space-2); font-size: var(--fs-14); line-height: var(--lh-14); }
 .rim-trow input[type="number"] { width: 6.5rem; flex: 1 1 5rem; }
-.rim-trow .rw-fin select, .rim-trow .rw-fin .sel-trigger { flex: 1 1 auto; }
 .rim-tform-acts { display: flex; flex-wrap: wrap; gap: var(--space-2); justify-content: flex-end; }
-@media (max-width: 600px) {
-  .rim-tlist li { flex-wrap: wrap; }
+@media (max-width: 720px) {
   .rim-tacts .link { min-height: 36px; }
 }
 
 /* ---- phone ---------------------------------------------------------------------- */
 
 @media (max-width: 720px) {
+  .app.rcm-frame { padding: var(--space-3) var(--space-4) var(--space-6); }
+  .rcm-body > .card.rw-card {
+    height: calc(100dvh - 80px);
+    min-height: 420px;
+    padding: var(--space-2);
+  }
+  .rcm-body > .card.rcm-tree-card { overflow: visible; }
   .rw-filter { flex-basis: 100%; max-width: none; }
   .rw-tools { margin-left: 0; }
   .rw-chips { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
@@ -523,64 +481,48 @@ p.rw-evidence.rw-unlinked { margin: 0; display: block; color: var(--text-seconda
   flex-direction: column;
   align-items: stretch;
   justify-content: center;
-  font-size: var(--fs-14);
+  font-size: var(--fs-14); line-height: var(--lh-14);
 }
-.rw.phone .rw-l1 { display: flex; align-items: center; height: 32px; padding-right: var(--space-2); min-width: 0; }
+.rw.phone .rw-l1 { display: flex; align-items: center; height: var(--control-md); padding-right: var(--space-2); min-width: 0; }
 .rw.phone .rw-l1 .rw-name { flex: 1 1 auto; position: static; border: 0; background: none; padding-left: var(--space-1-5); min-width: 0; }
 .rw.phone .rw-row.focus .rw-name, .rw.phone .rw-row:hover .rw-name { background: none; }
 .rw.phone .rw-st { flex: none; display: flex; gap: var(--space-1); }
 .rw.phone .rw-l2 {
   height: 20px;
   padding-right: var(--space-3);
-  font-size: var(--fs-12);
-  color: var(--text-secondary);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
 }
 .rw.phone .rw-chev, .rw.phone .rw-chev-sp { width: 30px; height: 30px; }
 .rw.phone .rw-main { gap: 0; }
-/* The phone sheet sits over the page and the menu drawer (70) but under every
-   dialog (.overlay, 100) and dropdown (200): the dialogs it opens (Decide…,
-   Link a cause…, confirms) must come up on top of it, not greyed out behind. */
-.rw-panel.sheet {
-  position: fixed;
-  left: 0;
-  right: 0;
-  bottom: 0;
-  width: auto;
-  max-height: 78dvh;
-  z-index: var(--z-sheet);
-  border-radius: var(--radius-lg) var(--radius-lg) 0 0;
-  box-shadow: var(--shadow-lg);
-  padding-bottom: calc(16px + env(safe-area-inset-bottom, 0px));
-}
+/* The phone sheet (Panel's sheet mode, Panel.css) sits over the page and the menu drawer (70) but
+   under every dialog (.overlay, 100) and dropdown (200): the dialogs it opens (Decide…, Link a
+   cause…, confirms) come up on top of it. */
 .rw-scrim { position: fixed; inset: 0; z-index: calc(var(--z-sheet) - 1); background: var(--scrim); }
 
 /* ---- a function's PDFs, at the end of its notes and rationale (RcmFunctionPdfs.jsx) ---- */
 
 .rw-fpdfs { display: flex; flex-direction: column; gap: var(--space-1-5); margin-top: var(--space-2); min-width: 0; }
 .rw-fpdfs p { margin: 0; }
-.rw-basis-links { display: flex; flex-wrap: wrap; gap: var(--space-1) var(--space-3); font-size: var(--fs-13); }
-.rw-basis-acts { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-1-5); }
+.rw-basis-links { display: flex; flex-wrap: wrap; gap: var(--space-1) var(--space-3); font-size: var(--fs-13); line-height: var(--lh-13); }
 .rw-basis-attach { display: flex; flex-direction: column; gap: var(--space-1-5); padding: var(--space-2); border: 1px solid var(--border); border-radius: var(--radius-md); background: var(--bg-subtle); }
 .rw-basis-file { display: flex; align-items: center; gap: var(--space-2); min-width: 0; }
 .rw-basis-filename { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
 
 .rw-pdfs { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: var(--space-1); }
-.rw-pdf { display: flex; align-items: center; flex-wrap: wrap; gap: var(--space-1-5); min-width: 0; font-size: var(--fs-13); }
-.rw-pdf-mark { flex: none; font-size: var(--fs-12); font-weight: 600; letter-spacing: .03em; color: var(--text-on-fill); background: var(--danger); border-radius: var(--radius-sm); padding: var(--space-0-5) var(--space-1); }
+.rw-pdf { display: flex; align-items: center; flex-wrap: wrap; gap: var(--space-1-5); min-width: 0; font-size: var(--fs-13); line-height: var(--lh-13); }
+.rw-pdf-mark { flex: none; font-size: var(--fs-12); line-height: var(--lh-12); font-weight: 600; letter-spacing: .03em; color: var(--text-on-fill); background: var(--danger); border-radius: var(--radius-sm); padding: var(--space-0-5) var(--space-1); }
 .rw-pdf-title { min-width: 0; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; display: block; text-align: left; flex: 0 1 auto; }
-.rw-pdf-confirm { display: inline-flex; flex-wrap: wrap; align-items: center; gap: var(--space-1-5); }
 .rw-pdf .ovm { margin-left: auto; }
-.rw-pdf .ovm-trigger { min-height: 28px; padding: 0 var(--space-1-5); }
+.rw-pdf .ovm-trigger { min-height: var(--control-sm); padding: 0 var(--space-1-5); }
 
 /* The rendered Markdown: headings kept small; tables and code scroll inside
    their own blocks, so a wide one never widens the panel. */
 .rw-md { font-size: var(--fs-13); line-height: var(--lh-13); overflow-wrap: anywhere; min-width: 0; }
 .rw-md > :first-child { margin-top: 0; }
 .rw-md > :last-child { margin-bottom: 0; }
-.rw-md h1, .rw-md h2, .rw-md h3, .rw-md h4, .rw-md h5, .rw-md h6 { font-size: var(--fs-13); margin: var(--space-2) 0 var(--space-1); }
+.rw-md h1, .rw-md h2, .rw-md h3, .rw-md h4, .rw-md h5, .rw-md h6 { font-size: var(--fs-13); line-height: var(--lh-13); margin: var(--space-2) 0 var(--space-1); }
 .rw-md p, .rw-md ul, .rw-md ol, .rw-md blockquote { margin: 0 0 var(--space-2); }
 .rw-md ul, .rw-md ol { padding-left: var(--space-5); }
 .rw-md blockquote { padding-left: var(--space-3); border-left: 3px solid var(--border); color: var(--text-secondary); }
@@ -591,26 +533,19 @@ p.rw-evidence.rw-unlinked { margin: 0; display: block; color: var(--text-seconda
 .rw-md th { background: var(--bg-subtle); }
 
 /* A failure mode's tasks in the Details (its decision's own first). */
-.rw-tasks { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: var(--space-1); font-size: var(--fs-13); }
-.rw-tasks li { display: flex; align-items: flex-start; gap: var(--space-1-5); overflow-wrap: anywhere; }
-.rw-tasks .rw-ic { flex: none; margin-top: var(--space-1); }
 
 /* A function's performance standards as a list (RcmFunctionStandards.jsx), in
    the function's Details. */
 .rfs { display: flex; flex-direction: column; gap: var(--space-2); border-top: 1px solid var(--border-subtle); padding-top: var(--space-3); }
-.rfs h3 { margin: 0; font-size: var(--fs-14); }
-.rfs-list { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: var(--space-1-5); font-size: var(--fs-14); }
+.rfs h3 { margin: 0; font-size: var(--fs-14); line-height: var(--lh-14); }
+.rfs-list { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: var(--space-1-5); font-size: var(--fs-14); line-height: var(--lh-14); }
 .rfs-list li { display: flex; align-items: flex-start; justify-content: space-between; gap: var(--space-2); }
 .rfs-main { display: flex; flex-direction: column; gap: var(--space-0-5); min-width: 0; overflow-wrap: anywhere; }
-.rfs-acts { display: flex; gap: var(--space-2); flex: none; }
-.rfs-acts .link { font-size: var(--fs-13); min-height: 28px; }
-.rfs-hint { margin: 0; }
 .rfs-add { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-3); }
 .rfs-form { display: flex; flex-direction: column; gap: var(--space-3); padding: var(--space-3); border: 1px solid var(--border); border-radius: var(--radius-md); min-width: 0; }
-.rfs-form h4 { margin: 0; font-size: var(--fs-14); font-weight: 600; }
+.rfs-form h4 { margin: 0; font-size: var(--fs-14); line-height: var(--lh-14); font-weight: 600; }
 .rfs-form .rw-fhelp { margin: 0; }
-.rfs-fold { align-self: flex-start; font-size: var(--fs-13); }
-.rfs-limit { display: flex; flex-direction: column; gap: var(--space-2); }
+.rfs-fold { align-self: flex-start; font-size: var(--fs-13); line-height: var(--lh-13); }
 .rfs-limit input { max-width: 100%; }
 .rfs-split { margin: 0; padding: 0 0 0 var(--space-5); display: flex; flex-direction: column; gap: var(--space-1-5); }
 .rfs-split li { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-1-5); }
@@ -618,76 +553,51 @@ p.rw-evidence.rw-unlinked { margin: 0; display: block; color: var(--text-seconda
 .rfs-split li.dropped input { text-decoration: line-through; color: var(--text-secondary); }
 .rfs .rim-tform-acts { display: flex; flex-wrap: wrap; gap: var(--space-2); justify-content: flex-end; }
 .rfs .rim-trow { display: flex; flex-wrap: wrap; gap: var(--space-3); }
-@media (max-width: 600px) {
+@media (max-width: 720px) {
   .rfs-list li { flex-wrap: wrap; }
-  .rfs-acts .link { min-height: 36px; }
 }
 
 /* ---- the panel's head, title and cards (shared Field, Section, chips) ------------ */
 
 /* The head: the kind and its icon buttons; "in ‹the way up›"; the title (the
    description, a click edits it); the status chips. */
-.rw-panel-top { display: flex; flex-direction: column; gap: var(--space-1-5); flex: none; }
-.rw-panel.is-expanded > .rw-panel-top { width: 100%; max-width: 760px; box-sizing: border-box; }
-.rw-grab { align-self: center; width: 36px; height: 4px; border-radius: var(--radius-full); background: var(--border); margin: calc(-1 * var(--space-1)) 0 var(--space-0-5); flex: none; }
-.rw-in { flex: none; color: var(--text-secondary); }
-.rw-crumbs .rw-in + button::before { content: none; }
 .rw-title-btn {
-  all: unset; box-sizing: border-box; display: block; width: 100%; cursor: text; border-radius: var(--radius-md);
+  box-sizing: border-box; display: block; width: 100%; cursor: text; border-radius: var(--radius-md); text-align: left; white-space: normal;
   margin: calc(-1 * var(--space-0-5)) calc(-1 * var(--space-1-5)); padding: var(--space-0-5) var(--space-1-5); width: calc(100% + 12px);
   display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-clamp: 2; overflow: hidden;
 }
 .rw-panel.is-expanded .rw-title-btn { -webkit-line-clamp: 3; line-clamp: 3; }
 .rw-title-btn:hover { background: var(--accent-wash); box-shadow: inset 0 0 0 1px var(--border); }
 .rw-title-btn:focus-visible { box-shadow: var(--focus-ring); }
-.rw-panel-title:has(> .rw-title-btn) { display: block; -webkit-line-clamp: unset; line-clamp: unset; overflow: visible; }
+.pnl-title:has(> .rw-title-btn) { display: block; -webkit-line-clamp: unset; line-clamp: unset; overflow: visible; }
 .rw-title-edit .ctl.rw-title-box { font-size: var(--fs-16); font-weight: 600; line-height: var(--lh-16); }
-.rw-title-edit .ctl.rw-title-box.big { font-size: var(--fs-20); }
-.rw-chips-row { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-1-5); }
+.rw-title-edit .ctl.rw-title-box.big { font-size: var(--fs-20); line-height: var(--lh-20); }
 
 .rw-sec-note { margin: calc(-1 * var(--space-1)) 0 0; }
 .rw-limit { border-top: 1px solid var(--border-subtle); padding-top: var(--space-4); }
 .rw-fields > .field + .rw-limit, .rw-fields > .rw-limit:first-child { border-top: 0; padding-top: 0; }
 
-/* The decision as label/value rows, as on the model page's cards. */
-.rw-card { margin: 0; border: 1px solid var(--border); border-radius: var(--radius-md); padding: var(--space-2) var(--space-3); background: var(--bg-surface); }
-.rw-dcard > div { display: grid; grid-template-columns: 6.5rem 1fr; gap: var(--space-2); padding: var(--space-1) 0; font-size: var(--fs-13); }
-.rw-dcard dt { color: var(--text-secondary); }
-.rw-dcard dd { margin: 0; min-width: 0; overflow-wrap: anywhere; }
-.rw-dcard .rw-evidence { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-1) var(--space-1-5); font-size: var(--fs-13); }
-.rw-dwhy { margin: var(--space-1) 0 0; font-size: var(--fs-12); color: var(--text-secondary); }
+.rw-dwhy { margin: var(--space-1) 0 0; }
 
 /* What's inside: one row each, the icon, the name (a link) and a meta line. */
 .rw-klist li { flex-wrap: nowrap; align-items: flex-start; gap: var(--space-1-5); }
 .rw-klist li > .rw-ic { flex: none; margin-top: var(--space-1); color: var(--text-secondary); }
-.rw-kbody { display: flex; flex-direction: column; gap: 1px; min-width: 0; }
-.rw-kgo { font-size: var(--fs-14); }
+.rw-kbody { display: flex; flex-direction: column; gap: var(--space-0-5); min-width: 0; }
+.rw-kgo { font-size: var(--fs-14); line-height: var(--lh-14); }
 
-/* The footer: add inside (left), delete as red text (right; it asks first). */
-.rw-panel-acts { justify-content: space-between; align-items: center; }
-.rw-panel.is-expanded > .rw-panel-acts { width: 100%; max-width: 760px; box-sizing: border-box; }
-.rw-panel-acts button.rw-del { margin-left: auto; color: var(--danger-text); }
-.rw-panel-acts button.rw-del:hover:not(:disabled) { background: var(--danger-bg); color: var(--danger-text); }
-.rw-panel-acts button.rw-del:focus-visible { outline: none; box-shadow: var(--focus-ring); }
 
 /* A task card: the name, chips for its interval and kind, its instructions
    folded to two lines, ⋯ for Edit and Remove; Edit opens the form in the
    card, with an accent border. */
-.rim-tlist { gap: var(--space-2); }
-.rim-tlist li.rim-card { display: flex; flex-direction: column; align-items: stretch; gap: var(--space-1-5); }
 .rim-card { border: 1px solid var(--border); border-radius: var(--radius-md); padding: var(--space-2) var(--space-3); background: var(--bg-surface); min-width: 0; }
 .rim-card.editing { border-color: var(--accent-border); box-shadow: 0 0 0 1px var(--accent-border); padding: 0; }
 .rim-card.editing > .rim-tform { border: 0; }
-.rim-chead { display: flex; align-items: flex-start; gap: var(--space-1-5); min-width: 0; }
-.rim-chead .rw-ic { flex: none; margin-top: var(--space-1); }
-.rim-tname { flex: 1 1 auto; min-width: 0; font-weight: 600; font-size: var(--fs-14); overflow-wrap: anywhere; }
-.rim-chead .more-btn { margin: calc(-1 * var(--space-1)) calc(-1 * var(--space-1-5)) calc(-1 * var(--space-1)) 0; flex: none; }
+.rim-tname { flex: 1 1 auto; min-width: 0; font-weight: 600; font-size: var(--fs-14); line-height: var(--lh-14); overflow-wrap: anywhere; }
 .rim-chips { display: flex; flex-wrap: wrap; gap: var(--space-1); padding-left: var(--space-5); }
 .rim-card .rim-tinst { padding-left: var(--space-5); }
 .rim-card .rim-tmore { margin-left: var(--space-5); }
-.rim-tadd { display: flex; flex-direction: column; align-items: flex-start; gap: var(--space-2); }
 .rim-tform-acts { align-items: center; }
-.rim-why { margin: 0 auto 0 0; font-size: var(--fs-12); color: var(--text-secondary); min-width: 0; flex: 1 1 10rem; }
+.rim-why { margin: 0 auto 0 0; min-width: 0; flex: 1 1 10rem; }
 .rim-trow > .field { flex: 1 1 140px; min-width: 0; }
 
 /* A performance standard's row: a grip to drag it, the text and its limit,
@@ -706,7 +616,7 @@ p.rw-evidence.rw-unlinked { margin: 0; display: block; color: var(--text-seconda
 .rfs-grip { flex: none; display: inline-flex; align-items: center; color: var(--text-disabled); cursor: grab; margin-top: var(--space-0-5); }
 .rfs-grip svg { width: 14px; height: 14px; }
 .rfs-main { flex: 1 1 auto; }
-.rfs-text { font-size: var(--fs-14); }
+.rfs-text { font-size: var(--fs-14); line-height: var(--lh-14); }
 .rfs-list .more-btn { flex: none; margin: calc(-1 * var(--space-1)) 0; }
 /* The ⋯ shows on hover or focus on a wide screen; always on a touch screen. */
 @media (hover: hover) and (pointer: fine) {
@@ -731,7 +641,7 @@ p.rw-evidence.rw-unlinked { margin: 0; display: block; color: var(--text-seconda
   white-space: normal; overflow-wrap: anywhere;
 }
 .rw-cell-why::before {
-  content: "!"; flex: none; display: inline-grid; place-items: center; width: 14px; height: 14px; margin-top: 1px;
+  content: "!"; flex: none; display: inline-grid; place-items: center; width: 14px; height: 14px; margin-top: var(--space-0-5);
   border-radius: var(--radius-full); background: var(--danger); color: var(--text-on-fill); font-size: var(--fs-12); font-weight: 600; line-height: 1;
 }
 .rw .rw-edit[aria-invalid="true"] { border-color: var(--danger); box-shadow: 0 0 0 2px var(--danger-border); }
@@ -739,35 +649,16 @@ p.rw-evidence.rw-unlinked { margin: 0; display: block; color: var(--text-seconda
 /* The limit's comparator: as wide as "between (between)" needs, no wider. */
 .ctl-group > select.ctl.rw-cmp, .rfs-limit .ctl-group > select.ctl, .ctl-group > .sel-trigger.ctl.rw-cmp, .rfs-limit .ctl-group > .sel-trigger.ctl { flex: 0 0 6.5rem; width: 6.5rem; }
 /* Touch targets on a phone: the footer's buttons and the title at 40 px. */
-.rw-panel.sheet .rw-panel-acts button { min-height: 40px; }
-.rw-panel.sheet .rw-title-btn { min-height: 40px; }
+.rw-panel.sheet .rw-title-btn { min-height: var(--control-lg); }
 
 /* The new row of each list (the add row, pressed): the same row as the ones
    above it, its text a box. A standard keeps the grip's column, blank. */
 .rfs-list li.rfs-row.rfs-new { background: none; }
 .rfs-list li.rfs-new .rfs-grip { width: 14px; }
 .rw-klist li.rw-knew > .rw-ic { margin-top: var(--space-2); }
-/* The new task row: one frame (the card; the name box sits borderless inside
-   it and the card takes the focus ring), the icon in line with the text, and
-   on a wide panel "name ........ every [ 6 ] [hours]" on one line. */
-.rim-tlist li.rim-card.rim-new { flex-direction: row; flex-wrap: nowrap; align-items: flex-start; gap: var(--space-2); padding: var(--space-1-5) var(--space-3); }
-.rim-tlist li.rim-card.rim-new:has(.ia-box:focus) { border-color: var(--accent); box-shadow: var(--focus-ring); }
-.rim-tlist li.rim-new > .rw-ic { flex: none; margin: var(--space-2) 0 0; }
-.rim-tlist li.rim-new > .ia-main { flex-direction: row; flex-wrap: wrap; align-items: center; gap: var(--space-1) var(--space-3); }
-.rim-tlist li.rim-new .ctl.ia-box, .rim-tlist li.rim-new .ctl.ia-box:focus {
-  flex: 1 1 12rem; width: auto; min-width: 0; padding-left: 0; border-color: transparent; border-radius: 0; box-shadow: none; background: transparent;
-}
-.rim-tlist li.rim-new .ia-main > .field-error, .rim-tlist li.rim-new .ia-main > .field-help { flex: 0 0 100%; }
-.rim-every { display: flex; flex: none; align-items: center; gap: var(--space-1-5); min-width: 0; font-size: var(--fs-13); color: var(--text-secondary); }
-@media (max-width: 600px) {
-  /* Two tidy lines: the name, then every + number + unit. */
-  .rim-tlist li.rim-new > .rw-ic { margin-top: var(--space-3); }
-  .rim-tlist li.rim-new .ctl.ia-box, .rim-tlist li.rim-new .ctl.ia-box:focus { flex: 1 1 100%; }
-  .rim-every { flex: 1 1 100%; }
-}
 /* A performance standard's limit as data, folded: one quiet line at the panel's foot. */
-.rw-checkable { margin: var(--space-4) 0 0; padding-top: var(--space-3); border-top: 1px solid var(--border-subtle); font-size: var(--fs-13); color: var(--text-secondary); overflow-wrap: anywhere; }
-.rw-checkable button.link { min-height: 32px; }
+.rw-checkable { margin: var(--space-4) 0 0; padding-top: var(--space-3); border-top: 1px solid var(--border-subtle); overflow-wrap: anywhere; }
+.rw-checkable button.link { min-height: var(--control-md); }
 
 /* ---- notes and rationale ------------------------------------------------------------ */
 
@@ -780,7 +671,6 @@ p.rw-evidence.rw-unlinked { margin: 0; display: block; color: var(--text-seconda
 /* The section in the details (RcmNotes.jsx): the first section, directly below the title's chips,
    with the shared heading; empty, its prompt and the dashed add row. */
 .rw-notes { min-width: 0; margin-top: var(--space-2); }
-.rw-notes-prompt { margin: 0; line-height: 1.4; }
 /* A function's notes (Markdown, as they hold the working): about six lines folded, Show all for the rest. */
 .rw-notes-md:not(.open) { max-height: 9em; overflow: hidden; }
 .rw-notes-hint { margin: 0 0 var(--space-1-5); }
@@ -788,41 +678,17 @@ p.rw-evidence.rw-unlinked { margin: 0; display: block; color: var(--text-seconda
 /* A failure mode's three steps (Derryn, 9 Nov 2026): "1. Failure effects", "2. Failure consequences",
    "3. Proactive task or default action", each compact, each opening on a hairline. Step 3 is edited in place:
    its chip rows, the task cards (Edit, Remove), a dashed add row, then the evidence and notes, open. */
-.rw-step { display: flex; flex-direction: column; gap: var(--space-1-5); border-top: 1px solid var(--border-subtle); padding-top: var(--space-3); min-width: 0; }
 .rw-stepn { color: var(--accent-text); font-variant-numeric: tabular-nums; }
-.rw-step .psec-head { min-height: 24px; }
-.rw-step .field-saved { margin-left: auto; }
-.rw-howbad { gap: var(--space-2); }
-.rw-howbad .rw-eyebrow { gap: var(--space-1); }
-.rw-howbad .rw-eyebrow .field-label { font-size: var(--fs-12); }
-.rim-dcard { display: flex; flex-direction: column; gap: var(--space-1-5); }
-.rim-dhead { display: flex; align-items: flex-start; gap: var(--space-2); min-width: 0; }
-.rim-dhead > .rim-lines, .rim-dhead > .rim-none { flex: 1 1 auto; min-width: 0; }
-.rim-dhead > button.sm { flex: none; }
-.rim-dhead .more-btn { margin: calc(-1 * var(--space-1)) calc(-1 * var(--space-1-5)) calc(-1 * var(--space-1)) 0; flex: none; }
-.rim-none { margin: 0; font-size: var(--fs-14); font-weight: 600; align-self: center; }
 .rim-lines { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: var(--space-1-5); min-width: 0; }
 .rim-line { display: flex; flex-direction: column; gap: var(--space-1); min-width: 0; }
 .rim-line .rim-tname { font-weight: 400; }
 .rim-line .rim-tevery { white-space: nowrap; }
-.rim-dcard .rim-chips { padding-left: 0; }
-.rim-dcard .rim-tinst { padding-left: 0; }
-.rim-dcard .rim-tmore { margin-left: 0; }
-.rim-dcard h4.rim-before { margin: var(--space-0-5) 0 0; font-size: var(--fs-13); font-weight: 600; color: var(--text-secondary); }
 .rim-own { display: flex; flex-direction: column; gap: var(--space-2); }
-.rim-done { align-self: flex-start; font-size: var(--fs-13); }
-.rim-whybtn { align-self: flex-start; display: inline-flex; align-items: center; gap: var(--space-1); font-size: var(--fs-13); }
-.rim-chev { flex: none; transition: transform 0.15s; }
-.rim-chev.open { transform: rotate(90deg); }
-.rim-whybody { display: flex; flex-direction: column; gap: var(--space-2); border-top: 1px solid var(--border-subtle); padding-top: var(--space-2); min-width: 0; }
-.rim-whybody .rw-dwhy { margin: 0; }
-@media (prefers-reduced-motion: reduce) { .rim-chev { transition: none; } }
 .rim-step { display: flex; flex-direction: column; gap: var(--space-2); min-width: 0; }
 .rim-step .task-choice { display: flex; flex-direction: column; gap: var(--space-2); min-width: 0; }
 .rim-step .task-choice .rw-eyebrow { gap: var(--space-1); }
-.rim-step .task-choice .rw-eyebrow .field-label { font-size: var(--fs-12); }
+.rim-step .task-choice .rw-eyebrow .field-label { font-size: var(--fs-12); line-height: var(--lh-12); }
 .rim-step .task-choice .field-help { margin: 0; }
-.rim-cards .rim-chead { align-items: baseline; }
 .rim-cards .rim-tacts { margin-left: auto; }
 .rim-step .rim-tform { background: var(--bg-surface); }
 .rim-adding { padding: 0; }
@@ -832,13 +698,8 @@ button.rim-addrow {
   border-radius: var(--radius-md); background: transparent; color: var(--accent-text); font-weight: 500; box-shadow: none;
 }
 button.rim-addrow:hover:not(:disabled) { border-color: var(--accent); background: transparent; color: var(--accent-text); }
-.rim-whyopen { display: flex; flex-direction: column; gap: var(--space-2); border-top: 1px solid var(--border-subtle); padding-top: var(--space-2); min-width: 0; }
-.rim-whyopen h4.rim-before { margin: 0; font-size: var(--fs-13); font-weight: 600; color: var(--text-secondary); }
-.rim-whyopen .rw-dwhy { margin: 0; }
 .decision-modal .task-choice { display: flex; flex-direction: column; gap: var(--space-2); }
-@media (max-width: 600px) {
-  .rim-whybtn, .rim-done { min-height: 36px; }
-  .rim-cards .rim-chead { flex-wrap: wrap; }
+@media (max-width: 720px) {
   .rim-cards .rim-tacts .link { min-height: 36px; }
   .rim-line .rim-tevery { white-space: normal; }
 }
@@ -847,7 +708,7 @@ button.rim-addrow:hover:not(:disabled) { border-color: var(--accent); background
 .rim-trole { font-weight: 600; }
 .rim-tname .rim-trole { margin-right: 0; }
 .rim-empty { color: var(--text-secondary); font-weight: 400; font-style: italic; }
-.rim-found { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-1) var(--space-2); margin: 0; padding-left: var(--space-5); font-size: var(--fs-14); min-width: 0; overflow-wrap: anywhere; }
+.rim-found { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-1) var(--space-2); margin: 0; padding-left: var(--space-5); font-size: var(--fs-14); line-height: var(--lh-14); min-width: 0; overflow-wrap: anywhere; }
 .rim-found > .ctl { flex: 1 1 12rem; min-width: 0; }
 .rim-found > .field-error { flex-basis: 100%; margin: 0; }
 .rim-card .rim-own { padding-left: var(--space-5); }
@@ -863,9 +724,7 @@ button.rim-addrow:hover:not(:disabled) { border-color: var(--accent); background
 span.rim-tname.rim-r1-body { display: block; }
 .rim-r1 .rim-tacts { margin-left: auto; display: flex; gap: var(--space-2); align-items: center; flex: none; }
 .rim-r1 .rim-in-name { flex: 1 1 12rem; min-width: 0; }
-.rim-every { display: inline-flex; align-items: center; gap: var(--space-1-5); flex: 0 1 auto; min-width: 0; }
-.rim-every-word { color: var(--text-secondary); }
-.rim-r2 { display: flex; align-items: center; flex-wrap: wrap; gap: var(--space-1) var(--space-2); font-size: var(--fs-14); min-width: 0; overflow-wrap: anywhere; }
+.rim-r2 { display: flex; align-items: center; flex-wrap: wrap; gap: var(--space-1) var(--space-2); font-size: var(--fs-14); line-height: var(--lh-14); min-width: 0; overflow-wrap: anywhere; }
 .rim-r2 > .ctl { flex: 1 1 12rem; min-width: 0; }
 .rim-r2 > .field-error { flex-basis: 100%; margin: 0; }
 .rim-r3 { display: flex; flex-direction: column; gap: var(--space-1-5); min-width: 0; }
@@ -874,17 +733,15 @@ span.rim-tname.rim-r1-body { display: block; }
 .rim-tinst.clamped.one { -webkit-line-clamp: 1; line-clamp: 1; }
 .rim-card.rim-one .rim-own { padding-left: 0; }
 .rim-top { display: flex; flex-wrap: wrap; gap: var(--space-1-5) var(--space-3); align-items: center; }
-.rim-seg .choice-chip { font-size: var(--fs-13); }
-@media (max-width: 600px) {
+.rim-seg .choice-chip { font-size: var(--fs-13); line-height: var(--lh-13); }
+@media (max-width: 720px) {
   .rim-r1 .rim-tacts { flex-basis: 100%; justify-content: flex-end; }
-  .rim-every { flex-basis: 100%; }
-  .rim-every .ctl-group { flex: 1 1 auto; }
 }
 
 /* "Calculate…" beside a task's "every N unit" (IntervalCalculator.jsx has the dialog's styles). */
-.rim-calc { font-size: var(--fs-13); white-space: nowrap; }
+.rim-calc { font-size: var(--fs-13); line-height: var(--lh-13); white-space: nowrap; }
 .rim-tcalc { flex: none; margin-left: var(--space-2); }
-@media (max-width: 480px) { .rim-calc { min-height: 36px; } }
+@media (max-width: 720px) { .rim-calc { min-height: 36px; } }
 
 /* Tasks as the RCM tree's fifth level (Derryn, 9 Nov 2026). A task row's Task cell: how
    often, then its chips; the mode's step 3 lists its tasks as links. How often is shown
@@ -906,16 +763,8 @@ span.rim-tname.rim-r1-body { display: block; }
 .rim-tasklist { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: var(--space-1-5); min-width: 0; }
 .rim-tasklist li { display: flex; align-items: flex-start; gap: var(--space-1-5); min-width: 0; }
 .rim-tasklist li > .rw-ic { flex: none; margin-top: var(--space-1); color: var(--text-secondary); }
-.rim-tl-body { min-width: 0; overflow-wrap: anywhere; }
-.rim-tmeta { color: var(--text-secondary); }
-.rim-tkind { margin: 0; font-weight: 600; }
-.rim-tevery-line { margin: var(--space-1) 0 0; overflow-wrap: anywhere; }
-.rim-ivform { display: flex; flex-direction: column; gap: var(--space-2); margin-top: var(--space-1); min-width: 0; }
-.rim-ivrow { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-1-5) var(--space-2); min-width: 0; }
-.rim-ivacts { display: flex; gap: var(--space-2); justify-content: flex-end; flex-wrap: wrap; }
-.rw-serves .rw-serves-rm { margin-left: auto; flex: none; }
-@media (max-width: 600px) {
-  .rim-tasklist .rim-tgo, .rw-serves .rw-serves-rm { min-height: 36px; }
+@media (max-width: 720px) {
+  .rim-tasklist .rim-tgo { min-height: 36px; }
 }
 /* A failure mode's steps as one grid, "step | choice" (Derryn, 9 Nov 2026): a fixed left
    column with the step's name (its number in the accent colour), the choice on the right,
@@ -926,6 +775,8 @@ span.rim-tname.rim-r1-body { display: block; }
 .rw-sg > .rw-sl, .rw-sg > .rw-sc { border-top: 1px solid var(--border-subtle); padding: var(--space-2) 0; min-width: 0; }
 .rw-steps-first > .rw-sl:first-child, .rw-steps-first > .rw-sc:nth-child(2),
 .rw-steps-first > .rw-sg > .rw-sl:first-child, .rw-steps-first > .rw-sg > .rw-sc:nth-child(2) { border-top-color: var(--border); }
+/* First in the panel's card (Panel.Section), the card's edge is the rule above it. */
+.pnl-sec-bare > .rw-steps-first:first-child > .rw-sl:first-child, .pnl-sec-bare > .rw-steps-first:first-child > .rw-sc:nth-child(2) { border-top: 0; }
 .rw-sl { display: flex; align-items: flex-start; justify-content: space-between; gap: var(--space-1); font-size: var(--fs-12); font-weight: 600; color: var(--text-secondary); line-height: var(--lh-12); padding-top: var(--space-2) !important; }
 .rw-sl .rw-stepn { color: var(--accent-text); }
 .rw-sl .field-saved { font-weight: 400; }
@@ -935,39 +786,41 @@ span.rim-tname.rim-r1-body { display: block; }
 .rw-sc .rw-evidence { margin: 0; }
 .rim-step.rw-sg { gap: 0 var(--space-3); }
 .rim-tasks-cell { gap: var(--space-1-5); }
-.rim-tasks-cell button.rim-addrow { align-self: flex-start; min-height: 28px; padding: 0 var(--space-3); font-size: var(--fs-13); }
-.rw-sc.rim-whyopen { border-top: 1px solid var(--border-subtle); padding-top: var(--space-2); }
+.rim-tasks-cell button.rim-addrow { align-self: flex-start; min-height: var(--control-sm); padding: 0 var(--space-3); font-size: var(--fs-13); line-height: var(--lh-13); }
 .task-choice.bare { display: flex; flex-direction: column; gap: var(--space-1); min-width: 0; }
-.task-choice.bare .tc-line { margin: 0; font-size: var(--fs-12); color: var(--text-secondary); }
+.task-choice.bare .tc-line { margin: 0; }
 .task-choice.bare .tc-sub { display: flex; align-items: center; flex-wrap: wrap; gap: var(--space-1) var(--space-2); }
-.task-choice.bare .tc-sublabel { font-size: var(--fs-12); color: var(--text-secondary); }
+.task-choice.bare .tc-sublabel { font-size: var(--fs-12); line-height: var(--lh-12); color: var(--text-secondary); }
 .choice-chips.sm { gap: var(--space-1); }
-.choice-chips.sm .choice-chip { min-height: 26px; padding: var(--space-0-5) var(--space-2); font-size: var(--fs-13); }
-@media (max-width: 600px) {
+.choice-chips.sm .choice-chip { min-height: 26px; padding: var(--space-0-5) var(--space-2); font-size: var(--fs-13); line-height: var(--lh-13); }
+@media (max-width: 720px) {
   .rw-sg, .rw-sgwrap > .rw-sg { grid-template-columns: minmax(0, 1fr); }
   .rw-sg > .rw-sc { border-top: 0; padding-top: var(--space-0-5); }
   .rw-sg > .rw-sl { padding-bottom: 0; }
-  .choice-chips.sm .choice-chip { min-height: 36px; }
+  .choice-chips.sm .choice-chip { min-height: var(--control-lg); }
 }
 /* A failure mode's Rationale row, the grid's foot: "Based on:" its evidence as citations,
    the status at the right, then the notes (Derryn, 9 Nov 2026). */
 .rw-rationale .rw-notes.bare { display: flex; flex-direction: column; gap: var(--space-1-5); border: 0; padding: 0; margin: 0; min-width: 0; }
+/* A step already answered, in the details beside the table: one line, its answer on it. */
+.rw-stepline { position: relative; border-top: 1px solid var(--border-subtle); padding-top: var(--space-2); min-width: 0; }
+.rw-stepline > .field-saved { position: absolute; top: var(--space-2); right: 0; }
+.rw-stepfold .rw-stepn { color: var(--accent-text); }
+.rw-stepfold .fold-sum { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
 .rw-basedon-wrap { display: flex; flex-direction: column; gap: var(--space-1); min-width: 0; }
-.rw-basedon { display: flex; align-items: center; flex-wrap: wrap; gap: var(--space-1) var(--space-2); font-size: var(--fs-13); min-width: 0; }
+.rw-basedon { display: flex; align-items: center; flex-wrap: wrap; gap: var(--space-1) var(--space-2); font-size: var(--fs-13); line-height: var(--lh-13); min-width: 0; }
 .rw-basedon-lead { font-weight: 600; }
 .rw-basedon-cites { flex: 1 1 auto; min-width: 0; overflow-wrap: anywhere; }
-.rw-basedon-none { color: var(--text-secondary); }
 .rw-basedon-status { margin-left: auto; flex: none; }
-.rw-basedon-wrap .rw-dwhy, .rw-basedon-wrap .rw-members { margin: 0; font-size: var(--fs-13); color: var(--text-secondary); }
-.rw-notes-foot { display: flex; align-items: center; gap: var(--space-2); }
-.rw-notes-foot .rw-notes-act { font-size: var(--fs-13); }
+.rw-basedon-wrap .rw-dwhy, .rw-basedon-wrap .rw-members { margin: 0; }
+.rw-notes-foot .rw-notes-act { font-size: var(--fs-13); line-height: var(--lh-13); }
 /* A task's kind in the Tasks row and its panel: a small chip that changes it. */
 select.rim-kindchip, .sel-trigger.rim-kindchip {
   appearance: auto; height: 24px; padding: 0 var(--space-1-5); border: 1px solid var(--border-control); border-radius: var(--radius-full);
   background: var(--bg-surface); color: inherit; font: inherit; font-size: var(--fs-12); max-width: 100%;
 }
 select.rim-kindchip:focus-visible, .sel-trigger.rim-kindchip:focus-visible { outline: none; box-shadow: var(--focus-ring); }
-@media (max-width: 600px) { select.rim-kindchip, .sel-trigger.rim-kindchip { height: 32px; } }
+@media (max-width: 720px) { select.rim-kindchip, .sel-trigger.rim-kindchip { height: var(--control-md); } }
 /* The Tasks row's list (Derryn, 9 Nov 2026): one line per task, columns aligned across the
    tasks (kind · name · how often · chips) through a subgrid; at phone width a block per task. */
 .rim-tasklist {
@@ -984,7 +837,7 @@ select.rim-kindchip:focus-visible, .sel-trigger.rim-kindchip:focus-visible { out
 .rim-tl-name .rim-tgo, .rim-tl-name > span {
   display: block; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-align: left;
 }
-.rim-tl-when { color: var(--text-secondary); font-size: var(--fs-13); white-space: nowrap; }
+.rim-tl-when { white-space: nowrap; }
 .rim-tl-chips { gap: var(--space-1); justify-content: flex-end; flex-wrap: nowrap; }
 .rim-tl-chips .chip { white-space: nowrap; }
 /* The kind: a compact chip-styled picker, no visible border or chevron until hover or focus. */
@@ -1014,7 +867,7 @@ select.rim-kindchip:focus-visible, .sel-trigger.rim-kindchip:focus-visible { out
    details are narrow, the label above its control, so no column is squeezed to nothing. */
 .rim-tasks-cell { container-type: inline-size; container-name: rimtasks; }
 .rw-pbody { container-type: inline-size; container-name: rwbody; }
-@container rwbody (max-width: 460px) {
+@container rwbody (max-width: 600px) {
   .rw-sg, .rw-sgwrap > .rw-sg { grid-template-columns: minmax(0, 1fr); }
   .rw-sg > .rw-sc { border-top: 0; padding-top: var(--space-0-5); }
   .rw-sg > .rw-sl { padding-bottom: 0; }
@@ -1031,7 +884,7 @@ select.rim-kindchip:focus-visible, .sel-trigger.rim-kindchip:focus-visible { out
   .rim-tl-chips { grid-area: chips; justify-content: flex-start; flex-wrap: wrap; }
   .rim-tl-chips:empty { display: none; }
 }
-@media (max-width: 600px) {
+@media (max-width: 720px) {
   .rim-tasklist { display: flex; flex-direction: column; align-items: stretch; }
   .rim-tasklist li {
     display: grid; grid-template-columns: max-content minmax(0, 1fr); grid-template-areas: "name name" "kind when" "chips chips";
@@ -1042,38 +895,34 @@ select.rim-kindchip:focus-visible, .sel-trigger.rim-kindchip:focus-visible { out
   .rim-tl-when { grid-area: when; white-space: normal; }
   .rim-tl-chips { grid-area: chips; justify-content: flex-start; flex-wrap: wrap; }
   .rim-tl-chips:empty { display: none; }
-  select.rim-kindchip, .rim-kindtext, .sel-trigger.rim-kindchip { height: 32px; line-height: 30px; }
+  select.rim-kindchip, .rim-kindtext, .sel-trigger.rim-kindchip { height: var(--control-md); line-height: 30px; }
 }
 /* A task's panel in the same "step | choice" grid (Derryn, 9 Nov 2026): one line per row,
    quiet words in the muted colour, the edits where the words are. */
-.rim-tcell { gap: var(--space-1); font-size: var(--fs-13); }
-.rim-tquiet { margin: 0; color: var(--text-secondary); font-size: var(--fs-13); overflow-wrap: anywhere; }
-button.link.rim-tquietlink { align-self: flex-start; font-size: var(--fs-13); }
-.rim-tline { margin: 0; overflow-wrap: anywhere; }
+.rim-tcell { gap: var(--space-1); font-size: var(--fs-13); line-height: var(--lh-13); }
+button.link.rim-tquietlink { align-self: flex-start; font-size: var(--fs-13); line-height: var(--lh-13); }
 .rim-ivline { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-1) var(--space-2); min-width: 0; }
 /* When a calendar task falls due: "First due 1 Oct 2027 · Change…", and its date box in place. */
 .rim-tdue { margin: 0; }
-.rim-tdueform { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-1) var(--space-2); min-width: 0; font-size: var(--fs-13); }
+.rim-tdueform { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-1) var(--space-2); min-width: 0; font-size: var(--fs-13); line-height: var(--lh-13); }
 .rim-tdueform > .ctl { flex: 0 1 11rem; min-width: 0; }
-.rim-ivinline { display: inline-flex; flex-wrap: wrap; align-items: center; gap: var(--space-1) var(--space-2); min-width: 0; }
-.rim-ivinline .rim-every { display: inline-flex; align-items: center; gap: var(--space-1-5); }
 .rim-counts:empty { display: none; }
 .rw-servelist { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; min-width: 0; }
 .rw-servelist li { display: flex; align-items: center; gap: var(--space-1-5); min-height: 26px; border-bottom: 1px solid var(--border-subtle); min-width: 0; }
 .rw-servelist li:last-child { border-bottom: 0; }
 .rw-servelist .rw-kgo { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-align: left; }
-.rw-servelist .rw-serves-rm { margin-left: auto; flex: none; }
-@media (max-width: 600px) {
+.rw-servelist .row-more { margin-left: auto; flex: none; }
+@media (max-width: 720px) {
   .rw-servelist li { min-height: 36px; }
 }
 
 /* A saved decision that breaks the decision rules: "Needs review" beside it in the Decision
    cell, and the advice under a failure mode's chips in its panel (the reason in words). */
 .rw .rw-review-note { border: 0; padding: 0; background: none; font-weight: 600; }
-.rw-advice { margin: var(--space-1-5) 0 0; font-size: var(--fs-12); line-height: var(--lh-12); color: var(--text-secondary); }
-.rw-advice-review { color: var(--warning-text); border-left: 3px solid var(--warning-border); padding-left: var(--space-2); }
+.rw-advice { margin: var(--space-1-5) 0 0; }
+.rw-advice-review { font-size: var(--fs-12); line-height: var(--lh-12); color: var(--warning-text); border-left: 3px solid var(--warning-border); padding-left: var(--space-2); }
 /* "2 failure reports · Open" under a failure mode's chips. */
-.rw-mode-reports { margin: var(--space-1-5) 0 0; font-size: var(--fs-12); color: var(--text-secondary); }
+.rw-mode-reports { margin: var(--space-1-5) 0 0; }
 
 /* Step 3's task costs (RcmModeTasks TaskCosts): read from each task on its position. */
 .rim-costs { display: flex; flex-direction: column; gap: var(--space-0-5); margin-top: var(--space-1-5); min-width: 0; }
@@ -1082,11 +931,10 @@ button.link.rim-tquietlink { align-self: flex-start; font-size: var(--fs-13); }
 
 /* A failure mode's responses, read-only (ModeResponseLinks.jsx): one line each, the way to Maintenance. */
 .mresp-links { display: flex; flex-direction: column; gap: var(--space-1); min-width: 0; }
-.mresp-line { margin: 0; font-size: var(--fs-13); line-height: var(--lh-13); color: var(--text-secondary); overflow-wrap: anywhere; }
+.mresp-line { margin: 0; overflow-wrap: anywhere; }
 .mresp-go { text-decoration: none; }
 .mresp-go:hover { text-decoration: underline; }
 .mresp-gap { color: var(--warning-text); }
-.rw-panel-where { font-weight: 400; }
 
 /* A task's details (Derryn, 23 Nov 2026: "it doesn't look very good"): each row one line with one
    quiet action; links and actions in a row aren't underlined until hovered. */
@@ -1094,10 +942,8 @@ button.link.rim-tquietlink { align-self: flex-start; font-size: var(--fs-13); }
 .rw-basis-line { display: flex; align-items: baseline; flex-wrap: wrap; gap: var(--space-1) var(--space-2); margin: 0; min-width: 0; font-size: var(--fs-13); line-height: var(--lh-13); }
 .rw-basis-text { flex: 1 1 12rem; min-width: 0; overflow-wrap: anywhere; color: var(--text); }
 .rw-basis-status { flex: none; margin-left: auto; }
-.rw-basis-saved { font-size: var(--fs-12); line-height: var(--lh-12); }
-.rw-reading-edit { display: flex; flex-direction: column; gap: var(--space-2); }
 .rim-tcell :is(a, button.link), .rim-quietgo, .rw-basis-go, .rw-basis-link { text-decoration: none; }
 .rim-tcell :is(a, button.link):hover, .rim-quietgo:hover, .rw-basis-go:hover, .rw-basis-link:hover { text-decoration: underline; }
-.rw-basis-go { flex: none; font-size: var(--fs-13); }
+.rw-basis-go { flex: none; font-size: var(--fs-13); line-height: var(--lh-13); }
 .rw-logistics .mt-extras { gap: 0; }
 .rw-logistics .fold-body { padding-top: var(--space-1); gap: var(--space-1); }

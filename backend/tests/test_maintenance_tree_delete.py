@@ -2,6 +2,7 @@
 everything below it, keeps the history, and comes back as a unit (restore with
 cascade). A rebuilt graph is the same as the live one at every step."""
 
+from backend.maintenance import runtime as maintenance_runtime
 import pytest
 
 from backend.maintenance.service import PROJECTORS, Invalid, Maintenance
@@ -145,20 +146,32 @@ def test_a_location_delete_takes_the_places_inside_and_the_positions_there(m):
     _same_after_rebuild(m)
 
 
-def test_a_delete_never_retires_an_item(m):
-    """Derryn: "The 'delete' shouldn't delete items... they just become loose again." Every
-    item fitted anywhere in the branch is kept, alive and unfitted; Undo refits them."""
+def test_a_delete_retires_the_items_fitted_there(m):
+    """Derryn, 7 Dec 2026: deleting a position retires the item fitted there (it used to be kept,
+    loose). Every item fitted anywhere in the branch is taken out and retired, except one that can't
+    be retired on its own (Motor SN1 carries a position in use, Motor SN2 has an open work order on
+    it): those are kept, unfitted. Undo restores the retired ones and refits all of them."""
     p = _plant(m)
     m.fit(p["brg"], new_item={"name": "Bearing SN7"})
     m.fit(p["m2"], new_item={"name": "Motor SN2"})
+    sn2 = m.s.inn(m.org, m.current_fitment(p["m2"])["id"], "IN")[0]["id"]
+    m.open_work_order(None, "Check the windings", item_id=sn2)
+    brg = m.s.inn(m.org, m.current_fitment(p["brg"])["id"], "IN")[0]["id"]
     items = [i["id"] for i in m.s.nodes(m.org, "Item")]
     assert len(items) == 3
-    m.retire_location(p["site"], cascade=True)
+    preview = m.retire_location(p["site"], cascade=True, dry_run=True)
+    assert preview["items_retired"] == 1 and preview["items_unfitted"] == 2
+    assert preview["retired_items"] == [{"id": brg, "name": "Bearing SN7"}]
+    assert "Also retires 1 fitted item: Bearing SN7." in preview["summary"]
+    out = m.retire_location(p["site"], cascade=True)
+    assert out["items_retired"] == [brg] and sorted(out["items_unfitted"]) == sorted([p["item"], sn2])
+    assert "Also retired 1 fitted item" in out["summary"]
     for iid in items:
-        assert not m.item(iid)["retired"] and m._current_fitment_of_item(iid) is None
-    assert {i["id"] for i in m.items()} >= set(items)  # still listed in Items
+        assert m._current_fitment_of_item(iid) is None
+        assert m.item(iid)["retired"] is (iid == brg)
     back = m.restore_location(p["site"], cascade=True)
-    assert back["items_refitted"] == 3
+    assert back["items_restored"] == 1 and back["items_refitted"] == 3
+    assert not any(m.item(iid)["retired"] for iid in items)
     assert all(m._current_fitment_of_item(iid) for iid in items)
     with pytest.raises(Invalid, match="position or a location"):
         m.delete_tree("item", items[0])
@@ -195,11 +208,10 @@ def env_client(monkeypatch):
     from backend import config, db
     from backend.auth import get_current_user
     from backend.main import app
-    from backend.routers import maintenance as router
 
     monkeypatch.setattr(db, "_db", mongomock.MongoClient()["reliafy_test"])
     monkeypatch.setattr(db, "_simulated", True)
-    monkeypatch.setattr(router, "_store", GraphStore(":memory:", PROJECTORS))
+    monkeypatch.setattr(maintenance_runtime, "_store", GraphStore(":memory:", PROJECTORS))
     monkeypatch.setattr(config, "MAINTENANCE_ENABLED", True)
     monkeypatch.setattr(config, "MAINTENANCE_EMAILS", {"a@x.com"})
     app.dependency_overrides[get_current_user] = lambda: {
@@ -209,3 +221,222 @@ def env_client(monkeypatch):
     motor = client.post("/api/maintenance/positions", json={"name": "Motor", "parent_id": prop}).json()["id"]
     yield client, prop, motor
     app.dependency_overrides.pop(get_current_user, None)
+
+
+def test_deleting_a_position_retires_its_items_over_rest(env_client):
+    """Persona MNE-MIS-01: a location with a motor position (two bearings inside), every empty position
+    fitted at once, a counter with readings; then the motor position deleted. Its items must be taken out
+    (item.removed, through the log) and retired (Derryn, 7 Dec 2026), each item's page must say "Not
+    fitted"; the location must have no positions left. A rebuilt graph matches the live one."""
+
+    client = env_client[0]
+    loc = client.post("/api/maintenance/locations", json={"name": "Mill"}).json()["id"]
+    motor = client.post("/api/maintenance/positions", json={"name": "Mill motor", "location_id": loc}).json()["id"]
+    for name in ("DE bearing", "NDE bearing"):
+        assert client.post("/api/maintenance/positions", json={"name": name, "parent_id": motor}).status_code == 200
+    fitted = client.post("/api/maintenance/setup/fit-every-empty",
+                         json={"root_id": motor, "on": "2025-12-06", "dry_run": False})
+    assert fitted.status_code == 200, fitted.text
+    items = [f["item_id"] for f in fitted.json()["fitments"]]
+    assert len(items) == 3  # the motor and both bearings
+    point = client.post(f"/api/maintenance/positions/{motor}/points",
+                        json={"name": "Hour meter", "kind": "counter", "unit": "hours"}).json()["id"]
+    for body in ({"value": 6000}, {"value": 0, "on": "2025-12-06"}):
+        assert client.post(f"/api/maintenance/points/{point}/readings", json=body).status_code == 200
+
+    preview = client.post(f"/api/maintenance/positions/{motor}/retire", json={"cascade": True, "dry_run": True})
+    assert preview.json()["items_retired"] == 3 and preview.json()["items_unfitted"] == 0
+    done = client.post(f"/api/maintenance/positions/{motor}/retire", json={"cascade": True})
+    assert done.status_code == 200, done.text
+    # Since 7 Dec 2026 the delete retires them (it used to leave them loose, to be deleted by hand).
+    assert sorted(done.json()["items_retired"]) == sorted(items)
+    for item in items:
+        page = client.get(f"/api/maintenance/items/{item}").json()
+        assert page["fitted_to"] is None and page["retired"]
+        again = client.post(f"/api/maintenance/items/{item}/delete", json={"dry_run": True})
+        assert again.status_code == 422 and "already deleted" in again.text
+    loc_preview = client.post(f"/api/maintenance/locations/{loc}/retire", json={"cascade": True, "dry_run": True})
+    assert loc_preview.status_code == 200 and loc_preview.json()["positions"] == 0
+    store = maintenance_runtime._store
+    before = store.snapshot()
+    store.rebuild()
+    assert store.snapshot() == before
+
+
+def test_an_item_left_fitted_to_a_deleted_position_can_be_deleted(m):
+    """Persona MNE-MIS-01: items still showed as fitted to a deleted position and refused deletion ("Take it
+    out first"). Such leftovers (a log written before deletes unfitted, here a position.retired straight
+    into the log) must delete: the delete ends the fitment through the log (item.removed), then retires
+    the item. A rebuilt graph matches the live one."""
+    pos = m.create_position("Mill motor")["id"]
+    m.fit(pos, new_item={"name": "Motor SN1"}, on="2025-12-06")
+    fit = m.current_fitment(pos)
+    item = m.s.inn(m.org, fit["id"], "IN")[0]["id"]
+    m._emit("position.retired", {"id": pos, "on": m.today(), "reason": ""})  # the leftover state
+    assert m.item(item)["fitted_to"]["id"] == pos
+    plan = m.delete_item(item)
+    assert plan["unfitted_from"] == {"id": pos, "name": "Mill motor"}
+    m.delete_item(item, dry_run=False)
+    page = m.item(item)
+    assert page["retired"] and page["fitted_to"] is None
+    assert m.s.node(m.org, fit["id"])["to"] == m.today()
+    _same_after_rebuild(m)
+
+
+def test_an_item_fitted_to_a_live_position_still_refuses(m):
+    pos = m.create_position("Mill motor")["id"]
+    m.fit(pos, new_item={"name": "Motor SN1"}, on="2025-12-06")
+    item = m.s.inn(m.org, m.current_fitment(pos)["id"], "IN")[0]["id"]
+    with pytest.raises(Invalid, match="Take it out first"):
+        m.delete_item(item)
+
+
+def test_a_deleted_product_s_missions_leave_the_rbd_list_and_come_back_with_an_undo(m):
+    """SYS-RED-01: deleting a product left its mission's RBD in the RBD list, and the delete didn't
+    mention it. The preview names the missions on it or inside it; once deleted their RBDs drop out
+    of the list (the delete can be undone, so they're kept), and an undo brings them back."""
+    import mongomock
+
+    from backend.maintenance import rbd_tree_plan as tp
+    from backend.routers import rbds as rbds_router
+
+    db = mongomock.MongoClient().db
+    skid = m.create_position("CB-2 air skid")["id"]
+    dryer = m.create_position("Dryer", parent_id=skid)["id"]
+    other = m.create_position("Elsewhere")["id"]
+    db.rbds.insert_many([
+        {"_id": "r1", "owner_id": ORG, "name": "CB-2 — 2000 h", "graph": {"mission_of": {"position_id": skid},
+                                                                       "mission_name": "2000 h mission"}},
+        {"_id": "r2", "owner_id": ORG, "name": "Dryer — warm-up", "graph": {"mission_of": {"position_id": dryer},
+                                                                         "mission_name": "Warm-up"}},
+        {"_id": "r3", "owner_id": ORG, "name": "Other", "graph": {"mission_of": {"position_id": other},
+                                                                "mission_name": "Other"}},
+    ])
+    assert [x["name"] for x in tp.missions_holding(m, db, [ORG], set(), skid)] == ["2000 h mission", "Warm-up"]
+
+    def node(pid):
+        return m.s.node(m.org, pid, "Position")
+
+    graphs = {d["_id"]: d["graph"] for d in db.rbds.find()}
+    assert not any(rbds_router._mission_of_retired(g, node) for g in graphs.values())
+    m.retire_position(skid, cascade=True)
+    assert [k for k, g in graphs.items() if rbds_router._mission_of_retired(g, node)] == ["r1", "r2"]
+    m.restore_position(skid, cascade=True)
+    assert not any(rbds_router._mission_of_retired(g, node) for g in graphs.values())
+
+
+def test_deleting_a_parent_retires_the_items_fitted_in_it_and_undo_refits_them_over_rest(env_client):
+    """Derryn, 7 Dec 2026: a position with a fitted item, and a child position with a fitted item;
+    deleting the parent retires both items (taken out through the log first, fitments and age kept);
+    a spare elsewhere is untouched. Undo brings both back, active and fitted where they were."""
+
+    client = env_client[0]
+    pump = client.post("/api/maintenance/positions", json={"name": "Pump P-101"}).json()["id"]
+    motor = client.post("/api/maintenance/positions", json={"name": "Motor", "parent_id": pump}).json()["id"]
+    elsewhere = client.post("/api/maintenance/positions", json={"name": "Pump P-102"}).json()["id"]
+    item = {name: client.post("/api/maintenance/items", json={"name": name}).json()["id"]
+            for name in ("Pump P-101-A", "Motor M-7", "Spare motor", "Pump P-102-A")}
+    for pos, name in ((pump, "Pump P-101-A"), (motor, "Motor M-7"), (elsewhere, "Pump P-102-A")):
+        r = client.post(f"/api/maintenance/positions/{pos}/fit", json={"item_id": item[name], "on": "2025-01-10"})
+        assert r.status_code == 200, r.text
+    before = {k: client.get(f"/api/maintenance/items/{v}").json() for k, v in item.items()}
+
+    preview = client.post(f"/api/maintenance/positions/{pump}/retire", json={"cascade": True, "dry_run": True})
+    assert preview.status_code == 200, preview.text
+    assert preview.json()["items_retired"] == 2
+    assert sorted(i["name"] for i in preview.json()["retired_items"]) == ["Motor M-7", "Pump P-101-A"]
+    assert "Also retires 2 fitted items" in preview.json()["summary"]
+    done = client.post(f"/api/maintenance/positions/{pump}/retire", json={"cascade": True})
+    assert done.status_code == 200, done.text
+    assert sorted(done.json()["items_retired"]) == sorted([item["Pump P-101-A"], item["Motor M-7"]])
+    # Through the log: taken out, then retired (retiring an item refuses while it's fitted).
+    assert len(maintenance_runtime._store.events(ORG, 1000, type="item.removed")) == 2
+    assert len(maintenance_runtime._store.events(ORG, 1000, type="item.retired")) == 2
+    for name in ("Pump P-101-A", "Motor M-7"):
+        page = client.get(f"/api/maintenance/items/{item[name]}").json()
+        assert page["retired"] is True and page["fitted_to"] is None
+        assert len(page["history"]) == len(before[name]["history"]) == 1  # the fitment kept, now ended
+        assert page["history"][0]["from"] == before[name]["history"][0]["from"]
+    for name in ("Spare motor", "Pump P-102-A"):  # not fitted there: untouched
+        page = client.get(f"/api/maintenance/items/{item[name]}").json()
+        assert page["retired"] is False and page["fitted_to"] == before[name]["fitted_to"]
+
+    back = client.post(f"/api/maintenance/positions/{pump}/restore", json={"cascade": True})
+    assert back.status_code == 200, back.text
+    assert back.json()["items_restored"] == 2 and back.json()["items_refitted"] == 2
+    for name, pos in (("Pump P-101-A", pump), ("Motor M-7", motor)):
+        page = client.get(f"/api/maintenance/items/{item[name]}").json()
+        assert page["retired"] is False and page["fitted_to"]["id"] == pos
+    store = maintenance_runtime._store
+    snap = store.snapshot()
+    store.rebuild()
+    assert store.snapshot() == snap
+
+
+def test_a_location_delete_retires_an_item_kept_there_with_its_fitted_items(m):
+    """Deleting a location retires what the Explorer shows under it: a truck kept at the depot carries
+    an engine position with an engine fitted. The engine position goes, the engine is taken out and
+    retired, then the truck retires. A plain spare there only loses its place; a spare kept elsewhere
+    and an assembly with an open work order are kept. Undo brings it all back as it was."""
+    depot = m.create_location("Depot")["id"]
+    yard = m.create_location("Yard")["id"]
+    truck = m.create_item("Truck 7")["id"]
+    m.place_item(truck, depot)
+    engine = m.create_position("Engine", parent_id=truck)["id"]
+    m.fit(engine, new_item={"name": "Engine SN3"})
+    sn3 = m.s.inn(m.org, m.current_fitment(engine)["id"], "IN")[0]["id"]
+    grease = m.create_task(None, "Grease the fifth wheel", 1, "months", item_id=truck)["id"]
+    spare = m.create_item("Spare tyre")["id"]
+    m.place_item(spare, depot)
+    elsewhere = m.create_item("Spare pump")["id"]
+    m.place_item(elsewhere, yard)
+    ute = m.create_item("Ute 2")["id"]
+    m.place_item(ute, depot)
+    m.create_position("Alternator", parent_id=ute)
+    m.open_work_order(None, "Rego check", item_id=ute)
+
+    preview = m.retire_location(depot, cascade=True, dry_run=True)
+    assert preview["positions"] == 1 and preview["items_retired"] == 2 and preview["assemblies_retired"] == 1
+    assert preview["items_placed"] == 2  # the spare tyre and the ute (open work order) lose their place
+    assert {x["name"] for x in preview["retired_items"]} == {"Engine SN3", "Truck 7"}
+    assert "Also retires 2 items: Engine SN3, Truck 7." in preview["summary"]
+    assert "2 stored items kept, with no place" in preview["summary"]
+    out = m.retire_location(depot, cascade=True)
+    assert sorted(out["items_retired"]) == sorted([sn3, truck]) and sorted(out["items_unplaced"]) == sorted([spare, ute])
+    assert m.position(engine)["retired"] and m.item(truck)["retired"] and m.item(sn3)["retired"]
+    assert m._current_fitment_of_item(sn3) is None and m.s.node(m.org, grease)["retired"]
+    assert not m.item(spare)["retired"] and m._placement_now(spare) is None
+    assert not m.item(ute)["retired"] and not m.item(elsewhere)["retired"]
+    assert m._placement_now(elsewhere)[1]["id"] == yard
+    _same_after_rebuild(m)
+
+    back = m.restore_location(depot, cascade=True)
+    assert back["items_restored"] == 2 and back["items_refitted"] == 1 and back["positions_restored"] == 1
+    assert not m.item(truck)["retired"] and not m.item(sn3)["retired"] and not m.position(engine)["retired"]
+    assert m.s.inn(m.org, m.current_fitment(engine)["id"], "IN")[0]["id"] == sn3
+    assert m._placement_now(truck)[1]["id"] == depot and m._placement_now(spare)[1]["id"] == depot
+    assert not m.s.node(m.org, grease)["retired"]
+    _same_after_rebuild(m)
+
+
+def test_deleting_a_location_retires_its_items_over_rest(env_client):
+    """The same over REST: a location with a position fitted (an item carrying positions of its own kept
+    unfitted, as for a position delete) and a truck kept there; the dry run names what retires, and
+    restore with cascade undoes it."""
+    client = env_client[0]
+    loc = client.post("/api/maintenance/locations", json={"name": "Plant room"}).json()["id"]
+    pump = client.post("/api/maintenance/positions", json={"name": "Pump", "location_id": loc}).json()["id"]
+    fitted = client.post("/api/maintenance/setup/fit-every-empty",
+                         json={"root_id": pump, "on": "2025-12-06", "dry_run": False})
+    assert fitted.status_code == 200, fitted.text
+    pump_item = fitted.json()["fitments"][0]["item_id"]
+    preview = client.post(f"/api/maintenance/locations/{loc}/retire", json={"cascade": True, "dry_run": True})
+    assert preview.status_code == 200 and preview.json()["items_retired"] == 1
+    assert preview.json()["retired_items"] == [{"id": pump_item, "name": preview.json()["retired_items"][0]["name"]}]
+    done = client.post(f"/api/maintenance/locations/{loc}/retire", json={"cascade": True})
+    assert done.status_code == 200 and done.json()["items_retired"] == [pump_item]
+    assert client.get(f"/api/maintenance/items/{pump_item}").json()["retired"]
+    back = client.post(f"/api/maintenance/locations/{loc}/restore", json={"cascade": True})
+    assert back.status_code == 200 and back.json()["items_restored"] == 1 and back.json()["items_refitted"] == 1
+    page = client.get(f"/api/maintenance/items/{pump_item}").json()
+    assert not page["retired"] and page["fitted_to"]["id"] == pump

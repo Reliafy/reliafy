@@ -1,57 +1,63 @@
 /* Phased missions and networks (#160): the Phases editor, the Calculator
    tab's "Phased mission" section and the network panel. */
 
-/* --- The Phases editor --------------------------------------------------- */
-.rbd-phases-modal { max-width: 680px; }
-.rbd-phase-list { list-style: none; margin: 0 0 var(--space-3); padding: 0; display: flex; flex-direction: column; gap: var(--space-2); }
-.rbd-phase { border: 1px solid var(--border); border-radius: var(--radius-md); padding: var(--space-2) var(--space-3); }
+/* --- The Phases editor (RbdPhasesPane.jsx) ----------------------------- */
+/* The builder's stage: the canvas, and beside it the Phased mission pane while it's open. Without
+   the pane the stage draws no box (display: contents), so the canvas lays out as it always has.
+   With it, the stage takes the canvas's place (its edge-to-edge margins and top rule) and the
+   canvas gives the pane its width; the pane scrolls inside its own slot, so its length never
+   stretches the canvas. A phone shows the pane as a sheet over the screen instead (Panel). */
+.rbd-stage { display: contents; }
+.rbd-builder .rbd-stage.has-side {
+  display: flex; flex: 1 1 auto; min-width: 0; min-height: 440px;
+  margin: 0 calc(-1 * var(--wrap-pad)) calc(-1 * var(--wrap-pad));
+  border-top: 1px solid var(--border-subtle);
+}
+.rbd-builder .rbd-stage.has-side > .rbd-canvas { flex: 1 1 auto; min-width: 0; height: auto; min-height: 0; margin: 0; border-top: 0; }
+.rbd-builder.is-full .rbd-stage.has-side { margin: 0 calc(-1 * var(--wrap-pad)); }
+.rbd-phases-slot { position: relative; flex: 0 0 clamp(20rem, 36%, 30rem); min-width: 0; }
+.rbd-phases-slot > .pnl-side { position: absolute; inset: 0; border-width: 0 0 0 1px; border-radius: 0; box-shadow: none; }
+.rbd-phases-body > .rbd-phase-add { align-self: flex-start; }
+/* In the pane's width: the number, the name and its ↑ ↓ × on one line, the duration (and any
+   counts) on the next, rather than the tools wrapping alone under them. */
+.rbd-phases-pane .rbd-phase-head { gap: var(--space-2) var(--space-3); }
+.rbd-phases-pane .rbd-phase-name { flex: 1 1 10rem; }
+.rbd-phases-pane .rbd-phase-tools { order: 1; }
+.rbd-phases-pane .rbd-phase-head > .field:not(.rbd-phase-name) { order: 2; }
+.rbd-phase-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: var(--space-2); }
+.rbd-phase { border: 1px solid var(--border); border-radius: var(--radius-md); padding: var(--space-2) var(--space-3); background: var(--bg-surface); }
 .rbd-phase-head { display: flex; align-items: flex-end; gap: var(--space-3); flex-wrap: wrap; }
 .rbd-phase-n {
-  min-width: 16px; line-height: var(--lh-13); color: var(--text-secondary); font-size: var(--fs-13);
+  min-width: 16px;
   font-variant-numeric: tabular-nums;
 }
-.rbd-phase-name, .rbd-phase-duration { display: flex; flex-direction: column; gap: var(--space-1); font-size: var(--fs-12); color: var(--text-secondary); }
 .rbd-phase-name { flex: 1 1 180px; min-width: 0; }
-.rbd-phases-modal input {
-  background: var(--bg-surface); border: 1px solid var(--border-control); border-radius: var(--radius-md); color: var(--text);
-  padding: var(--space-2) var(--space-3); font-size: var(--fs-14); font-family: inherit; min-height: 36px;
-}
-.rbd-phases-modal input:focus { outline: none; border-color: var(--accent); box-shadow: var(--focus-ring); }
-.rbd-phase-name input { width: 100%; }
-.rbd-phase-duration input { width: 120px; font-variant-numeric: tabular-nums; }
+.ctl.rbd-phase-usage { width: 7rem; font-variant-numeric: tabular-nums; }
 .rbd-phase-tools { display: flex; gap: var(--space-0-5); margin-left: auto; }
 .rbd-phase-tools button { min-width: 32px; justify-content: center; }
-.rbd-phase-needs { margin-top: var(--space-2); font-size: var(--fs-13); }
-.rbd-phase-needs > summary { cursor: pointer; color: var(--text-secondary); }
-.rbd-phase-needs[open] > summary { margin-bottom: var(--space-2); }
-.rbd-phase-blocks { display: flex; flex-direction: column; gap: var(--space-1-5); margin-bottom: var(--space-2); }
-.rbd-phase-k { font-size: var(--fs-12); color: var(--text-secondary); }
+.rbd-phase-needs { margin-top: var(--space-2); font-size: var(--fs-13); line-height: var(--lh-13); }
+.rbd-phase-blocks { margin-bottom: var(--space-2); }
 .chip.rbd-need { line-height: 26px; padding: 0 var(--space-2); }
 .chip.rbd-need.is-off { text-decoration: line-through; }
-.rbd-phase-vote { display: flex; align-items: center; gap: var(--space-2); flex-wrap: wrap; margin-top: var(--space-1-5); color: var(--text-secondary); }
-.rbd-phase-vote input { width: 72px; font-variant-numeric: tabular-nums; }
+.rbd-phase-vote { margin-top: var(--space-1-5); }
 
 /* --- The Calculator's "Phased mission" section --------------------------- */
 .rbd-mission { margin-top: var(--space-6); padding-top: var(--space-4); border-top: 1px solid var(--border); }
 .rbd-mission-head { display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); margin-bottom: var(--space-3); }
-.rbd-mission-head h3 { margin: 0; font-size: var(--fs-16); font-weight: 600; color: var(--text); }
-.rbd-mission-body { transition: opacity 0.15s; }
+.rbd-mission-head h3 { margin: 0; font-size: var(--fs-16); line-height: var(--lh-16); font-weight: 600; color: var(--text); }
+.rbd-mission-body { transition: opacity var(--duration-base); }
 .rbd-mission-body.is-stale { opacity: 0.6; }
 .rbd-mission-chart { margin-top: var(--space-3); }
-.rbd-mission-error { color: var(--danger-text); font-size: var(--fs-13); margin: 0 0 var(--space-2); }
-.rbd-mission-table td, .rbd-mission-table th { white-space: nowrap; }
-.rbd-mission-table thead th:first-child { text-align: left; }
-.rbd-mission-table .calc-row-label { flex-direction: column; align-items: flex-start; gap: var(--space-0-5); }
-.rbd-mission-needs { display: block; color: var(--text-secondary); font-size: var(--fs-12); font-weight: 400; white-space: normal; }
+.rbd-mission-needs { display: block; white-space: normal; }
 
 /* --- The network panel ---------------------------------------------------- */
 .calc-controls.rbd-network-controls { justify-content: flex-start; gap: var(--space-3) var(--space-6); }
 .rbd-network-controls .sel-trigger { min-width: 150px; }
+.rbd-network-points { flex-basis: 100%; }
 .rbd-network .result-summary { margin-bottom: var(--space-3); }
 
-@media (max-width: 640px) {
-  .rbd-phase-duration input { width: 100px; }
-  .rbd-network-controls .calc-t { flex: 1 1 140px; }
+@media (max-width: 720px) {
+  .rbd-network-controls > .field { flex: 1 1 140px; }
   .rbd-network-controls .sel-trigger { min-width: 0; width: 100%; }
 }
 /* Each block's state and each covariate's value in a phase (the same settings as the Explorer's mission tree). */
@@ -67,13 +73,10 @@
 
 /* MissionCurve.jsx: the whole mission as one curve (Missions tab and the RBD's Calculator). */
 .mission-curve { margin: var(--space-3) 0 0; min-width: 0; }
-.mission-curve figcaption { margin-top: var(--space-1); font-size: var(--fs-12); line-height: var(--lh-12); color: var(--text-secondary); }
+.mission-curve figcaption { margin-top: var(--space-1); }
 /* MissionCurve.jsx's MissionProNote: a mission only a simulation can work out, without Pro. */
-.mission-pro p { margin: 0 0 var(--space-2); }
 
 /* RbdRepairAvailability.jsx: the Calculator's "Availability with repairs" section. */
-.rbd-repair-period { display: flex; align-items: center; gap: var(--space-2); font-size: var(--fs-13); line-height: var(--lh-13); color: var(--text-secondary); }
-.rbd-repair-period input { width: 7rem; font-variant-numeric: tabular-nums; }
 .rbd-repair-purpose { margin: 0 0 var(--space-3); }
 .rbd-repair-drivers, .rbd-repair-times { margin-top: var(--space-4); }
 .rbd-repair-drivers h4, .rbd-repair-times h4 { margin: 0 0 var(--space-2); font-size: var(--fs-14); line-height: var(--lh-14); font-weight: 600; color: var(--text); }
@@ -81,12 +84,19 @@
 .rbd-repair-drivers li { position: relative; display: flex; justify-content: space-between; gap: var(--space-3); padding: 2px var(--space-2); font-size: var(--fs-13); line-height: var(--lh-13); min-width: 0; }
 .rbd-repair-drivers li > span:not(.rbd-repair-bar) { position: relative; }
 .rbd-repair-bar { position: absolute; left: 0; top: 0; bottom: 0; background: var(--accent-subtle); border-radius: var(--radius-sm); }
-.rbd-repair-share { font-variant-numeric: tabular-nums; color: var(--text-secondary); }
-.rbd-repair-table td, .rbd-repair-table th { white-space: nowrap; }
-.rbd-repair-table thead th:first-child { text-align: left; }
-.rbd-repair-table input { width: 7rem; font-variant-numeric: tabular-nums; }
-.rbd-repair-table tr.is-missing .calc-row-label { color: var(--warning-text); }
+.rbd-repair-share { font-variant-numeric: tabular-nums; }
+.rbd-repair-times .table input { width: 7rem; font-variant-numeric: tabular-nums; }
+.rbd-repair-times tr.is-missing > td:first-child { color: var(--warning-text); }
 .rbd-repair-missing { color: var(--warning-text); }
-@media (max-width: 640px) {
+@media (max-width: 720px) {
   .rbd-repair-avail .rbd-mission-head { flex-wrap: wrap; }
 }
+/* A block's state in a phase, and under a standby block its start chance and dormancy (#990). */
+.rbd-phase-state.rbd-phase-block { flex-direction: column; align-items: stretch; gap: var(--space-1); }
+.rbd-phase-state-row { display: flex; align-items: center; justify-content: space-between; gap: var(--space-2); min-width: 0; }
+.rbd-phase-state-row > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.rbd-phase-state.is-off .rbd-phase-state-row > span { text-decoration: line-through; color: var(--text-secondary); }
+.rbd-phase-state .rbd-phase-standby .ctl.qty-num { width: calc(var(--qty-chars, 6) * 1ch + 2 * var(--space-3)); flex: 0 1 auto; }
+/* Each two points of a network: two short columns, so a phone shows both and a long pair of names wraps. */
+.rbd-net-pairs .table { min-width: 0; }
+.rbd-net-pairs .table td:first-child { white-space: normal; }

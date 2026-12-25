@@ -1,6 +1,7 @@
 """The Python client and the ``reliafy`` command (python/reliafy) against a
 real local server: the app on a free port in a thread, auth on, API tokens."""
 
+from backend.maintenance import runtime as maintenance_runtime
 import matplotlib
 
 matplotlib.use("Agg")
@@ -37,7 +38,6 @@ def server(monkeypatch, tmp_path):
     from backend.maintenance.service import PROJECTORS
     from backend.maintenance.store import GraphStore
     from backend.routers import ingest as ingest_router
-    from backend.routers import maintenance as router
     from backend.services import tokens
 
     monkeypatch.setattr(config, "AUTH_DISABLED", False)
@@ -47,9 +47,9 @@ def server(monkeypatch, tmp_path):
     test_db = mongomock.MongoClient()["reliafy_cli"]
     monkeypatch.setattr(db, "_db", test_db)
     monkeypatch.setattr(db, "_simulated", True)
-    monkeypatch.setattr(router, "_store", GraphStore(":memory:", PROJECTORS))
-    monkeypatch.setattr(router, "_photo_store", photos.FilePhotoStore(str(tmp_path / "photos")))
-    monkeypatch.setattr(router, "_document_store", documents.FileDocumentStore(str(tmp_path / "documents")))
+    monkeypatch.setattr(maintenance_runtime, "_store", GraphStore(":memory:", PROJECTORS))
+    monkeypatch.setattr(maintenance_runtime, "_photo_store", photos.FilePhotoStore(str(tmp_path / "photos")))
+    monkeypatch.setattr(maintenance_runtime, "_document_store", documents.FileDocumentStore(str(tmp_path / "documents")))
     ingest_router._hits.clear()
     test_db.users.insert_one({"_id": UID, "email": "cli@example.org", "name": "CLI", "email_verified": True})
     test_db.users.insert_one({"_id": OTHER, "email": "o@example.org", "name": "O", "email_verified": True})
@@ -213,6 +213,9 @@ def test_cli_fit_upload_import_push_ingest(server, capsys):
     dft.write_text('toplevel "Sys";\n"Sys" and "A" "B";\n"A" lambda=0.001;\n"B" lambda=0.002;\n')
     code, out, _ = run(capsys, "import", "rbd", str(dft), "--name", "From DFT", "--json")
     assert code == 0 and json.loads(out)["diagrams"][0]["name"] == "From DFT"
+    # ANA-API-02: the same file as a fault tree, straight from `reliafy import`.
+    code, out, _ = run(capsys, "import", "rbd", str(dft), "--name", "DFT tree", "--as-fault-tree", "--json")
+    assert code == 0 and json.loads(out)["fault_trees"][0]["name"] == "DFT tree", out
 
     model = tmp / "model.json"
     model.write_text(json.dumps({"distribution": "weibull", "params": [{"value": 1200}, {"value": 2.5}]}))
@@ -238,6 +241,36 @@ def test_cli_fit_upload_import_push_ingest(server, capsys):
     assert code == 0 and json.loads(out)["stored"] == 1
     code, out, _ = run(capsys, "ingest", "snapshot", str(snap), "--json")
     assert code == 0 and json.loads(out)["duplicates"] == 1
+
+
+def test_cli_and_client_push_history(server, capsys):
+    tmp = server["tmp"]
+    sheet = tmp / "history.csv"
+    sheet.write_text("Position,External id,Item,Fitted,Removed,Failed\n"
+                     "Mill > Fan,00021,Howden 21,2020-01-02,2024-05-06,yes\nMill > Fan,00022,Howden 22,2024-05-07,,\n")
+    code, out, _ = run(capsys, "ingest", "history", str(sheet), "--dry-run", "--json")
+    assert code == 0 and json.loads(out)["dry_run"] and json.loads(out)["new"] == 2, out
+    code, out, _ = run(capsys, "ingest", "history", str(sheet), "--json")
+    assert code == 0 and json.loads(out)["new"] == 2 and json.loads(out)["failures"] == 1, out
+    code, out, _ = run(capsys, "ingest", "history", str(sheet), "--json")
+    assert code == 0 and json.loads(out)["already_there"] == 2 and json.loads(out)["new"] == 0
+
+    rows = [{"position": "Mill > Pump", "external_id": "31", "item": "KSB 80", "fitted": "2021-03-01"}]
+    as_json = tmp / "history.json"
+    as_json.write_text(json.dumps({"rows": rows}))
+    code, out, _ = run(capsys, "ingest", "history", str(as_json), "--dry-run", "--json")
+    assert code == 0 and json.loads(out)["new"] == 1 and json.loads(out)["dry_run"]
+    rf = Client()
+    assert rf.push_history(rows)["new"] == 1 and rf.push_history(rows)["already_there"] == 1
+    mapping = {"columns": {"position": "Where", "external_id": "Number", "item": "What", "fitted": "When"},
+               "date_format": "day_first"}
+    ours = "Where,Number,What,When\nMill > Pump,31,KSB 80,01/03/2021\n"
+    assert rf.push_history(csv=ours, profile=mapping)["already_there"] == 1
+    with pytest.raises(Exception) as err:
+        rf.push_history([{**rows[0], "external_id": ""}])
+    assert err.value.status == 422 and err.value.body["problems"][0]["column"] == "external_id"
+    code, _, err = run(capsys, "ingest", "history", str(sheet), "--profile", "Nope")
+    assert code == 1 and "Nope" in err
 
 
 def _jpeg() -> bytes:
@@ -494,11 +527,10 @@ def test_cli_capture(server, capsys, monkeypatch):
     """A field report from the command line: notes, a photo and a sound recording
     sent in pieces; run again with the same id, nothing arrives twice."""
     from backend.maintenance import captures
-    from backend.routers import field_reports
     from backend.tests.test_maintenance_captures import m4a
 
     tmp = server["tmp"]
-    monkeypatch.setattr(field_reports, "_capture_store", captures.FileCaptureStore(str(tmp / "captures")))
+    monkeypatch.setattr(maintenance_runtime, "_capture_store", captures.FileCaptureStore(str(tmp / "captures")))
     monkeypatch.setattr(captures, "CHUNK_BYTES", 700)  # several pieces each
     rf = Client()
     pid = rf.call("maintenance", "positions.create", name="Pump A")["id"]
@@ -547,6 +579,18 @@ def test_cli_and_client_upload_typed_lives(server, capsys):
     assert made["columns"] == ["i", "x", "c"]
 
 
+def test_cli_uploads_a_warranty_table(server, capsys, tmp_path):
+    table = tmp_path / "returns.csv"
+    table.write_text("Shipment,Shipped,Jun,Jul,Aug\nJun,100,3,3,5\nJul,140,,2,4\nAug,150,,,4\n")
+    code, out, _ = run(capsys, "upload", str(table), "--layout", "warranty", "--name", "Returns",
+                       "--unit", "months", "--json")
+    assert code == 0, out
+    got = json.loads(out)
+    assert got["columns"] == ["xl", "xr", "c", "n"] and got["read_as"].startswith("3 shipments, 390 units")
+    code, _, err = run(capsys, "upload", str(table), "--layout", "warranty", "--name", "Returns")
+    assert code == 1 and "--unit" in err
+
+
 def test_cli_and_client_make_a_sortie_once(server, capsys):
     """reliafy mission create | list | get: a phased mission on a position, made once however often
     it's re-run, then its answers."""
@@ -573,3 +617,66 @@ def test_cli_and_client_make_a_sortie_once(server, capsys):
     assert rf.mission_answers(rbd_id)["phases"][2]["name"] == "Survey"
     code, _, err = run(capsys, "mission", "create", "--position", pos, "--phase", "Take-off")
     assert code == 1 and "NAME:DURATION" in err
+
+
+def test_cli_fit_names_blank_and_text_cells_instead_of_crashing(tmp_path):
+    """DSC: `reliafy fit` on a local CSV with blank or "n/a" cells crashed with a ValueError; it now names
+    the rows, as the server does (#1453). A wholly blank row is still no unit."""
+    data = tmp_path / "lives.csv"
+    data.write_text("hours,c\n120,0\n,0\nn/a,1\n510,1\n,\n700,x\n")
+    with pytest.raises(cli.ReliafyError) as err:
+        cli._read_lives(str(data), None, None, None)
+    text = str(err.value)
+    assert "2 rows have no number in 'hours': row 2 (blank), row 3 ('n/a')." in text
+    assert "One row has no usable value in 'c': row 6 ('x')." in text
+    assert "row 5" not in text  # the wholly blank row
+    # The time column is still found with a bad cell in it, and clean rows read as before.
+    clean = tmp_path / "clean.csv"
+    clean.write_text("unit,hours,c,n\nA,120,0,2\nB,340,1,\n")
+    assert cli._read_lives(str(clean), None, None, "n")[:3] == ([120.0, 340.0], [0, 1], [2, 1])
+
+
+class _Refuses(BaseHTTPRequestHandler):
+    def _no(self):
+        self.rfile.read(int(self.headers.get("Content-Length") or 0))
+        body = json.dumps({"detail": "Invalid, expired or revoked token."}).encode()
+        self.send_response(401)
+        self.send_header("Content-Type", "application/json")
+        self.end_headers()
+        self.wfile.write(body)
+
+    do_GET = do_POST = _no
+
+    def log_message(self, *args):  # noqa: D401 - quiet
+        pass
+
+
+def test_a_401_names_the_server_and_where_the_token_came_from(capsys, monkeypatch, tmp_path):
+    """DSC-J08: a token saved for another server gave a bare 401. The error now names the server and
+    the token's source (option, environment variable or config file path), never the token."""
+    from reliafy import ReliafyError
+    from reliafy import config as rconfig
+
+    httpd = HTTPServer(("127.0.0.1", 0), _Refuses)
+    threading.Thread(target=httpd.serve_forever, daemon=True).start()
+    base = f"http://127.0.0.1:{httpd.server_address[1]}"
+    secret = "rlf_saved_secret_123"
+    monkeypatch.setenv("RELIAFY_CONFIG_DIR", str(tmp_path))
+    monkeypatch.delenv("RELIAFY_TOKEN", raising=False)
+    monkeypatch.delenv("RELIAFY_BASE_URL", raising=False)
+    path = rconfig.save({"token": secret, "base_url": "https://reliafy.com"})
+    try:
+        with pytest.raises(ReliafyError) as err:
+            Client(base_url=base).request("GET", "/api/v1/account")
+        text = str(err.value)
+        assert f"Server: {base}" in text and f"the config file {path}" in text
+        assert "saved for https://reliafy.com" in text and secret not in text
+        monkeypatch.setenv("RELIAFY_TOKEN", "rlf_env_secret")
+        with pytest.raises(ReliafyError) as err:
+            Client(base_url=base).request("GET", "/api/v1/account")
+        assert "RELIAFY_TOKEN environment variable" in str(err.value) and "rlf_env_secret" not in str(err.value)
+        code, out, errtext = run(capsys, "--base-url", base, "--token", "rlf_flag_secret", "call", "get", "account")
+        assert code != 0 and "Token from the --token option" in out + errtext
+        assert "rlf_flag_secret" not in out + errtext
+    finally:
+        httpd.shutdown()

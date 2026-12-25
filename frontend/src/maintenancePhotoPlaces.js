@@ -3,15 +3,19 @@
 // order, on its position and location too); these are the words and links for
 // them, and the choices in the "Link or move" picker.
 
+import { REQUESTS_PATH } from "./maintenanceRequests.js";
+
 export const PLACE_KINDS = ["Position", "Location", "Item", "WorkOrder"];
 
-// A failure report (the Explorer's Failure reports tab) holds photos too, but
-// isn't a place a photo is linked or moved to from the picker.
-const WORDS = { Position: "position", Location: "location", Item: "item", WorkOrder: "work order", FailureReport: "failure report" };
-// Each kind's pages: the register's under Assets, work orders under Maintenance.
+// A failure report (the Explorer's Failure reports tab) and a request ("Capture") hold photos too, but aren't
+// places a photo is linked or moved to from the picker.
+const WORDS = {
+  Position: "position", Location: "location", Item: "item", WorkOrder: "work order", FailureReport: "failure report", Capture: "request",
+};
+// Each kind's pages: the register's under Assets, work orders and requests under Maintenance.
 const PATHS = {
   Position: "/asset-register/positions/", Location: "/asset-register/locations/", Item: "/asset-register/items/",
-  WorkOrder: "/maintenance/work-orders/",
+  WorkOrder: "/maintenance/work-orders/", Capture: `${REQUESTS_PATH}/`,
 };
 
 // "work order" for "WorkOrder"; also takes the lower-case kinds work order
@@ -29,8 +33,8 @@ export function normaliseKind(kind) {
 
 // The page a place is on, or null for a kind without one.
 export function placePath(place) {
-  const k = normaliseKind(place?.kind);
-  return k && place.id ? `${PATHS[k]}${place.id}` : null;
+  const path = PATHS[normaliseKind(place?.kind) || place?.kind];
+  return path && place.id ? `${path}${place.id}` : null;
 }
 
 // "also on Pool pump and 2 more" under a thumbnail; "" when it's only here.

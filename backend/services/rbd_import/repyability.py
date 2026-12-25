@@ -165,28 +165,45 @@ class _Saved:
         d = ImportedDiagram(self.name or stem, {}, [], "Reliafy (RePyability JSON)")
         d.graph, d.warnings = self.portable(None, None)
 
-        def links(saved_model: Optional[Callable], saved_rbd: Optional[Callable]) -> None:
-            d.graph, d.warnings = self.portable(saved_model, saved_rbd)
+        def links(saved_model: Optional[Callable], saved_rbd: Optional[Callable],
+                  named: Optional[Callable] = None) -> None:
+            d.graph, d.warnings = self.portable(saved_model, saved_rbd, named)
 
         d.links = links
         return d
 
     # -- links to the importing user's saved models and diagrams ---------
-    def portable(self, saved_model, saved_rbd) -> tuple[dict, list[str]]:
+    def portable(self, saved_model, saved_rbd, named=None) -> tuple[dict, list[str]]:
         """The stored graph, keeping only the links ``saved_model`` /
-        ``saved_rbd`` (id -> the user's readable saved model / diagram, or
-        None) confirm; the rest are cut (a block keeps its own parameters, a
-        sub-system is drawn in place)."""
+        ``saved_rbd`` (id -> the workspace's saved model / diagram, or
+        None) confirm. A model copied into the workspace has another id:
+        ``named`` (a name -> the ids of the workspace's models called that)
+        finds it, and it's linked when its parameters are the block's too. The
+        rest are cut (a block keeps its own parameters, a sub-system is drawn
+        in place), and the notes name every block either way."""
         notes: list[str] = []
         unlinked: list[str] = []
-        graph = self._relink(self.graph, saved_model, saved_rbd, unlinked, notes, frozenset())
+        matched: list[str] = []
+
+        def copied(model: dict, label: str) -> Optional[dict]:
+            for model_id in (named(str(model.get("name") or "")) if named and model.get("name") else []):
+                found = {**{k: v for k, v in model.items() if k != "model_id"}, "modelId": model_id}
+                if _same_saved_model(found, saved_model):
+                    matched.append(label)
+                    return found
+            return None
+
+        graph = self._relink(self.graph, saved_model, saved_rbd, copied, unlinked, notes, frozenset())
         if unlinked:
             notes.insert(0, (
-                f"{_names(unlinked)} used saved models you can't open here (or that were refit since): "
+                f"{_names(unlinked)} used saved models that aren't in this workspace (or were refit since): "
                 "they keep the parameters in the file, without the link."))
+        if matched:
+            notes.insert(0, f"{_names(matched)}: linked to this workspace's model of the same name, "
+                            "which has the same parameters.")
         return graph, notes
 
-    def _relink(self, graph, saved_model, saved_rbd, unlinked, notes, visited) -> dict:
+    def _relink(self, graph, saved_model, saved_rbd, copied, unlinked, notes, visited) -> dict:
         graph = json.loads(json.dumps(graph))  # a private copy
         nodes: list[dict] = []
         more_edges: list[dict] = []
@@ -207,8 +224,10 @@ class _Saved:
                 model = rbd_standby.get_path(data, path)
                 if isinstance(model, dict) and (model.get("modelId") or model.get("model_id")):
                     if not _same_saved_model(model, saved_model):
-                        rbd_standby.set_path(data, path, _unlinked(model))
-                        unlinked.append(label)
+                        found = copied(model, label)
+                        rbd_standby.set_path(data, path, found or _unlinked(model))
+                        if not found:
+                            unlinked.append(label)
             ref = data.get("rbd")
             if node.get("type") == "subsystem" and isinstance(ref, dict) and ref.get("id"):
                 sub_id = str(ref["id"])
@@ -216,14 +235,14 @@ class _Saved:
                     sub = self.subsystems.get(sub_id)
                     if sub is None or sub_id in visited or len(visited) >= MAX_DEPTH:
                         raise RbdImportError(f"“{label}”: its sub-system diagram is missing from the file.")
-                    inner = self._relink(sub["graph"], saved_model, saved_rbd, unlinked, notes,
+                    inner = self._relink(sub["graph"], saved_model, saved_rbd, copied, unlinked, notes,
                                          visited | {sub_id})
                     new_nodes, new_edges, new_ccf, ends[str(node.get("id"))] = _inline(node, inner)
                     nodes.extend(new_nodes)
                     more_edges.extend(new_edges)
                     more_ccf.extend(new_ccf)
-                    notes.append(f"“{label}” linked the sub-system “{sub['name']}”, which you can't open here "
-                                 "(or which has changed since): its diagram is drawn in place.")
+                    notes.append(f"“{label}” linked the sub-system “{sub['name']}”, which isn't in this workspace "
+                                 "(or has changed since): its diagram is drawn in place.")
                     if data.get("state") == "working":
                         notes.append(f"“{label}” was pinned working; the pin was dropped when its diagram was "
                                      "drawn in place.")
@@ -505,6 +524,21 @@ class _Converter:
         if not isinstance(d, dict):
             return None, f"its {what} model isn't a model"
         kind = d.get("kind")
+        if kind == "degrading" and what == "life":
+            # Stages, each a capacity and the life spent in it (a degrading block).
+            from backend.services import rbd_degrading
+
+            stages = d.get("stages")
+            if not isinstance(stages, list) or not 1 <= len(stages) <= rbd_degrading.MAX_STAGES:
+                return None, f"its degrading model has no stages, or more than {rbd_degrading.MAX_STAGES}"
+            out = []
+            for i, stage in enumerate(stages, start=1):
+                cap = _finite(stage.get("capacity")) if isinstance(stage, dict) else None
+                life, why = self.life(stage.get("model") if isinstance(stage, dict) else None, label, f"stage {i}")
+                if life is None or cap is None or cap <= 0:
+                    return None, why or f"its stage {i} has no positive capacity"
+                out.append({"capacity": cap, "model": life})
+            return {"kind": "degrading", "stages": out}, None
         if kind == "surpyval":
             m = d.get("model")
             if not isinstance(m, dict):
@@ -736,6 +770,11 @@ class _Converter:
             if node is None or node["type"] not in rbd_capacity.CAPACITY_TYPES:
                 skipped.append(_label(name))
                 continue
+            if (node["data"].get("model") or {}).get("kind") == "degrading":
+                # Its stages give its capacity in Reliafy: the file's own is left out.
+                self.note(f"“{_label(name)}” is a degrading block, whose stages give its capacity, so the file's "
+                          f"capacity of {value} for it isn't imported.")
+                continue
             node["data"]["capacity"] = value
         if skipped:
             self.note(f"The capacities of {_names(skipped)} aren't imported: only single components and standby "
@@ -767,7 +806,7 @@ class _Converter:
             self.note(f"“{label}” has failed for good (perfect unreliability): it was imported pinned failed.")
             n = self.add(nid, "component", {"label": label, "state": "failed"})
             return n, n
-        if kind in ("surpyval", "parametric"):
+        if kind in ("surpyval", "parametric", "degrading"):
             model, why = self.life(value, label)
             n = self.add(nid, "component", {"label": label, "model": model}) if model else \
                 self.without_model(nid, label, why)
@@ -1062,10 +1101,26 @@ class _Converter:
 
             # The beta factor or the multiple Greek letter model (#84).
             letters = rbd_ccf_models.from_document(model)
+            if letters is not None and letters.get("shocks"):
+                # Shocks at a rate of their own: no basis, no beta.
+                if len(set(members)) < 2:
+                    self.note("A common-cause group whose members aren't plain blocks isn't imported.")
+                    continue
+                if self.repairable:
+                    self.note("A shock common-cause group in a repairable diagram isn't imported: its figures "
+                              "don't follow shocks yet.")
+                    continue
+                self.ccf.append({"id": f"ccf-{len(self.ccf) + 1}", "members": list(dict.fromkeys(members)),
+                                 "shocks": letters["shocks"]})
+                continue
             # RePyability's default basis is the probability (a file leaves it out).
             basis = model.get("basis", "probability")
             if letters is None or basis not in ("probability", "rate"):
-                self.note("A common-cause group that isn't a beta-factor or MGL model isn't imported.")
+                self.note("A common-cause group that isn't a beta-factor, MGL, alpha-factor or shocks model isn't "
+                          "imported.")
+                continue
+            if letters.get("alpha") and len(letters["alpha"]) != len(set(members)):
+                self.note("An alpha-factor common-cause group whose members aren't all plain blocks isn't imported.")
                 continue
             if letters.get("mgl") and len(letters["mgl"]) != len(set(members)) - 2:
                 self.note("A multiple Greek letter common-cause group whose members aren't all plain blocks "
@@ -1078,6 +1133,10 @@ class _Converter:
             group = {"id": f"ccf-{len(self.ccf) + 1}", "members": list(dict.fromkeys(members)), "beta": beta}
             if letters.get("mgl"):
                 group["mgl"] = letters["mgl"]
+            if letters.get("alpha"):
+                group["alpha"] = letters["alpha"]
+                if letters.get("testing"):
+                    group["testing"] = letters["testing"]
             # Reliafy's default (#210) is the rate for lifetime analysis and the
             # probability in a repairable diagram: the basis is kept only
             # where it differs, so a file Reliafy wrote reads back unchanged.

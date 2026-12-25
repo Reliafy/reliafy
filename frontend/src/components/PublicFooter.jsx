@@ -1,11 +1,11 @@
 import { Link } from "react-router-dom";
-import { AUTH_DISABLED } from "../firebase.js";
+import { SELF_HOSTED } from "../firebase.js";
 
 // Shared footer for all public pages. The software links double as sitewide
 // internal links to the SEO product pages. With sign-in off only the guides
 // are routed here, so the footer keeps to them.
 export default function PublicFooter() {
-  if (AUTH_DISABLED) {
+  if (SELF_HOSTED) {
     return (
       <footer className="landing-foot foot-stack">
         <div className="foot-row">

@@ -34,6 +34,7 @@ from surpyval import (
     BuckleyJames,
     CoxFrailty,
     Discretize,
+    Exponential,
     ExponentialFrailty,
     Frailty,
     Gamma,
@@ -41,12 +42,16 @@ from surpyval import (
     LogLogistic,
     LogNormal,
     LogNormalFrailty,
+    MixtureCure,
     ProportionalOdds,
     RoystonParmar,
     Uniform,
+    Weibull,
     WeibullFrailty,
 )
 from backend.warn_capture import collect_warnings, ignore_warnings
+from backend.numbers import exp_interval, finite_or_none as _f
+from backend.optional import left_out
 
 # ``more``: listed under "More models" in the picker, out of the way of the
 # everyday ones. ``bounded``: a support with a finite end, so not a Best-fit
@@ -61,9 +66,9 @@ BOUNDED = {
 # Discretize(Weibull) is the discrete Weibull already listed, and
 # Discretize(Exponential) the geometric, so neither is repeated.
 DISCRETIZED = {
-    "discretized_lognormal": {"name": "Discretized lognormal", "dist": Discretize(LogNormal), "more": True},
-    "discretized_gamma": {"name": "Discretized gamma", "dist": Discretize(Gamma), "more": True},
-    "discretized_loglogistic": {"name": "Discretized log-logistic", "dist": Discretize(LogLogistic),
+    "discretized_lognormal": {"name": "Discretised lognormal", "dist": Discretize(LogNormal), "more": True},
+    "discretized_gamma": {"name": "Discretised gamma", "dist": Discretize(Gamma), "more": True},
+    "discretized_loglogistic": {"name": "Discretised log-logistic", "dist": Discretize(LogLogistic),
                                 "more": True},
 }
 
@@ -92,7 +97,29 @@ FRAILTY = {
                     "frailty": True, "semi": True, "more": True},
 }
 
-REGRESSION = {**SEMI_PARAMETRIC, **FRAILTY}
+# Cure regression (a mixture-cure model, a limited failure population with
+# covariates): a share of the units never fails, and covariates act both on
+# the chance of ever failing (``lfp_p``, logit link: exp(coefficient) is an
+# odds ratio of ever failing) and on the life of the units that can fail
+# (the latency's life parameter: exp(±coefficient) is a time ratio).
+# ``life_param``: the latency parameter the covariates act on; ``rate``: it is
+# a rate (a larger value, a shorter life), so the time ratio is its inverse.
+CURE = {
+    "weibull_cure": {"name": "Weibull cure regression", "fitter": MixtureCure(Weibull), "effect": "aft",
+                     "cure": True, "more": True, "life_param": "alpha", "rate": False},
+    "lognormal_cure": {"name": "Lognormal cure regression", "fitter": MixtureCure(LogNormal), "effect": "aft",
+                       "cure": True, "more": True, "life_param": "mu", "rate": False},
+    "loglogistic_cure": {"name": "LogLogistic cure regression", "fitter": MixtureCure(LogLogistic),
+                         "effect": "aft", "cure": True, "more": True, "life_param": "alpha", "rate": False},
+    "exponential_cure": {"name": "Exponential cure regression", "fitter": MixtureCure(Exponential),
+                         "effect": "aft", "cure": True, "more": True, "life_param": "failure_rate", "rate": True},
+    "gamma_cure": {"name": "Gamma cure regression", "fitter": MixtureCure(Gamma), "effect": "aft",
+                   "cure": True, "more": True, "life_param": "beta", "rate": True},
+}
+#: The incidence part's parameter: the chance a unit can ever fail.
+CURE_INCIDENCE = "lfp_p"
+
+REGRESSION = {**SEMI_PARAMETRIC, **FRAILTY, **CURE}
 
 # The distribution of the shared frailty itself. Gamma (mean 1, variance θ) is
 # the default; log-normal (the log of the frailty is normal with variance θ,
@@ -191,7 +218,8 @@ def regression_fit_kwargs(distribution: str, mapping: dict, fit_kwargs: dict) ->
     from backend.fitting import FitError
 
     entry = REGRESSION.get(distribution)
-    if entry is None:
+    if entry is None or entry.get("cure"):
+        # A cure regression takes every data form a parametric regression takes.
         return fit_kwargs
     name = entry["name"]
     if "xl_col" in fit_kwargs:
@@ -208,14 +236,6 @@ def regression_fit_kwargs(distribution: str, mapping: dict, fit_kwargs: dict) ->
     return out
 
 
-def _f(v) -> Optional[float]:
-    try:
-        f = float(v)
-    except (TypeError, ValueError):
-        return None
-    return f if math.isfinite(f) else None
-
-
 def _attribute_values(model, name: str, k: int) -> list:
     """``model.<name>`` (a method on some models, an array on others) as
     ``k`` floats or Nones."""
@@ -223,6 +243,7 @@ def _attribute_values(model, name: str, k: int) -> list:
     try:
         arr = np.asarray(v() if callable(v) else v, dtype=float).ravel()
     except Exception:  # noqa: BLE001 - not available
+        left_out("more_models._attribute_values")
         return [None] * k
     return [_f(a) for a in arr] if arr.size == k else [None] * k
 
@@ -270,6 +291,7 @@ def summary_rows(model, ratio: bool = False) -> list[dict]:
             except TypeError:  # a summary that takes no level (its columns then say 95%)
                 table = model.summary()
     except Exception:  # noqa: BLE001 - no table: read the attributes
+        left_out("more_models.summary_rows")
         table = None
     if not isinstance(table, pd.DataFrame):
         return _rows_from_attributes(model, ratio)
@@ -310,6 +332,7 @@ def _frailty_block(model, mapping: dict) -> dict:
         if cb.size == 2:
             ci = [_f(cb[0]), _f(cb[1])]
     except Exception:  # noqa: BLE001 - no interval rather than a wrong one
+        left_out("more_models._frailty_block")
         ci = None
     tau = _f(getattr(model, "kendall_tau", None))
     frailties = getattr(model, "frailties", None) or {}
@@ -341,6 +364,135 @@ def frailty_reading(theta: Optional[float], ci) -> str:
             "explain (θ is above zero at 90% confidence).")
 
 
+CURE_PARTS = {"incidence": "Chance of ever failing", "life": "Life of the units that can fail",
+              "shape": "Shape"}
+
+
+def cure_coefficients(distribution: str, model) -> list[dict]:
+    """A cure regression's coefficients, one per covariate per part: the chance of ever
+    failing (its ratio an odds ratio of ever failing, exp(coefficient)) and the life of
+    the units that can fail (a time ratio, what that life is multiplied by). SurPyval's
+    ``feature_names`` lists each covariate once, so the rows come from its
+    ``parameter_names`` (``alpha_z``, ``lfp_p_z``), split at the parameter's name. Each
+    row's interval is the 90% Wald interval from SurPyval's standard error; its p-value
+    the two-sided Wald test of no effect."""
+    from backend.fitting import wald_p
+    from backend.param_intervals import wald_interval
+
+    entry = CURE[distribution]
+    names = list(getattr(model, "parameter_names", None) or [])
+    params = np.asarray(getattr(model, "params", []), dtype=float).ravel()
+    k_dist = int(getattr(model, "k_dist", 0) or 0)
+    if len(names) != params.size:
+        return []
+    try:
+        ses = np.asarray(model.standard_errors(), dtype=float).ravel()
+        if ses.size != params.size:
+            ses = None
+    except Exception:  # noqa: BLE001 - no intervals rather than wrong ones
+        left_out("more_models.cure_coefficients")
+        ses = None
+    signs = getattr(model, "coefficient_signs", None) or {}
+    if callable(signs):
+        signs = signs()
+    dist_names = sorted(names[:k_dist], key=len, reverse=True)
+    rows = []
+    for i in range(k_dist, len(names)):
+        param = next((p for p in dist_names if names[i].startswith(p + "_")), None)
+        if param is None:
+            continue
+        covariate = names[i][len(param) + 1:]
+        value = _f(params[i])
+        se = _f(ses[i]) if ses is not None else None
+        ci = wald_interval(value, se) if value is not None and se is not None else None
+        ci = [_f(ci[0]), _f(ci[1])] if ci else None
+        if param == CURE_INCIDENCE:
+            part, ratio_label, k = "incidence", "odds ratio of ever failing", 1.0
+        elif param == entry["life_param"]:
+            # The sign SurPyval writes the covariate with, and a rate's inverse: life × exp(k β).
+            part, ratio_label = "life", "time ratio"
+            k = float(signs.get(param, 1.0)) * (-1.0 if entry["rate"] else 1.0)
+        else:
+            part, ratio_label, k = "shape", None, None
+        row = {"name": covariate, "param": param, "part": part, "label": f"{covariate} · {CURE_PARTS[part].lower()}",
+               "value": value, "se": se, "ci": ci, "p": wald_p(value, se)}
+        if k is not None and value is not None and abs(value) < 700:
+            row["ratio"] = _f(math.exp(k * value))
+            row["ratio_ci"] = exp_interval(ci, k)
+            row["ratio_label"] = ratio_label
+        rows.append(row)
+    return rows
+
+
+def _susceptible_interval(model, Z, level: float = 0.90) -> Optional[list]:
+    """A two-sided interval on the share that can ever fail at ``Z`` (SurPyval's
+    ``susceptible_probability``): the delta method on its logit, with SurPyval's covariance of
+    the parameters and the gradient by central differences (so it holds whatever the incidence
+    link or the covariates' coding), mapped back through the inverse logit so it stays in (0, 1).
+    None when the covariance or a finite gradient isn't available."""
+    from scipy.stats import norm
+
+    cov = getattr(model, "covariance", None)
+    try:
+        C = np.asarray(cov() if callable(cov) else cov, dtype=float)
+        theta = np.array(model.params, dtype=float)
+    except Exception:  # noqa: BLE001 - no interval rather than a wrong one
+        left_out("more_models._susceptible_interval")
+        return None
+    if C.shape != (theta.size, theta.size) or not np.all(np.isfinite(C)):
+        return None
+
+    def logit_pi(params) -> float:
+        model.params = params
+        with ignore_warnings():
+            p = float(np.asarray(model.susceptible_probability(Z), dtype=float).ravel()[0])
+        return math.log(p / (1.0 - p)) if 0.0 < p < 1.0 else float("nan")
+
+    try:
+        centre = logit_pi(theta.copy())
+        grad = np.zeros(theta.size)
+        for i in range(theta.size):
+            h = 1e-5 * max(1.0, abs(theta[i]))
+            up, down = theta.copy(), theta.copy()
+            up[i] += h
+            down[i] -= h
+            grad[i] = (logit_pi(up) - logit_pi(down)) / (2.0 * h)
+    except Exception:  # noqa: BLE001
+        left_out("more_models._susceptible_interval#2")
+        return None
+    finally:
+        model.params = theta
+    var = float(grad @ C @ grad)
+    if not (math.isfinite(centre) and np.all(np.isfinite(grad)) and math.isfinite(var) and var >= 0.0):
+        return None
+    half = float(norm.ppf(0.5 + level / 2.0)) * math.sqrt(var)
+    expit = lambda v: 1.0 / (1.0 + math.exp(-v))  # noqa: E731
+    return [_f(expit(centre - half)), _f(expit(centre + half))]
+
+
+def cure_block(model, fields: list) -> Optional[dict]:
+    """The share that never fails with every covariate at the calculator's defaults (each
+    number at its mean, a category at its most common level): SurPyval's
+    ``cure_probability``; and the share that can ever fail (its complement) with a 90%
+    two-sided interval (:func:`_susceptible_interval`)."""
+    susceptible_ci = None
+    try:
+        Z = pd.DataFrame({f["name"]: [f["default"]] for f in fields}) if fields else None
+        with ignore_warnings():
+            cured = _f(np.asarray(model.cure_probability(Z), dtype=float).ravel()[0]) if Z is not None else None
+        if cured is not None:
+            susceptible_ci = _susceptible_interval(model, Z)
+    except Exception:  # noqa: BLE001
+        left_out("more_models.cure_block")
+        cured = None
+    return {"incidence_link": getattr(model, "incidence_link", "logit"),
+            "cured_at_defaults": cured,
+            "susceptible_at_defaults": None if cured is None else _f(1.0 - cured),
+            "susceptible_ci": susceptible_ci,
+            "susceptible_ci_level": 0.90 if susceptible_ci else None,
+            "covariates": [{"name": f["name"], "value": f["default"]} for f in fields or []]}
+
+
 def enrich_regression(distribution: str, model, result: dict, mapping: dict) -> dict:
     """What these regressions report beyond the generic fields: the full
     coefficient table, bootstrap intervals for Buckley-James (which has no
@@ -359,11 +511,12 @@ def enrich_regression(distribution: str, model, result: dict, mapping: dict) -> 
     if distribution == "buckley_james" and coefficients and not out.get("no_finite_maximum"):
         try:
             with ignore_warnings():
-                boot = np.asarray(model.bootstrap_ci(alpha_ci=0.10, n_boot=200, random_state=0), dtype=float)
+                boot = np.asarray(model.param_cb(alpha_ci=0.10, n_boot=200, random_state=0), dtype=float)
             if boot.shape == (len(coefficients), 2):
                 coefficients = [dict(c, ci=[_f(lo), _f(hi)]) for c, (lo, hi) in zip(coefficients, boot)]
                 out["ci_method"] = "bootstrap (200 resamples)"
         except Exception:  # noqa: BLE001 - no interval rather than a wrong one
+            left_out("more_models.enrich_regression")
             pass
     out["coefficients"] = coefficients
     if entry.get("frailty"):
@@ -377,6 +530,14 @@ def enrich_regression(distribution: str, model, result: dict, mapping: dict) -> 
             out["params"] = [{"name": r["name"], "value": r["value"], "ci": r["ci"]} for r in baseline]
     if entry.get("semi"):
         out["semi_parametric"] = True
+    if entry.get("cure"):
+        cure_rows = cure_coefficients(distribution, model)
+        if cure_rows:
+            out["coefficients"] = cure_rows
+        out["cure"] = cure_block(model, ((out.get("functions") or {}).get("covariates")) or [])
+        # Two kinds of ratio, one per part: each coefficient carries its own label.
+        out["ratio_label"] = None
+        out["ratio_labels"] = {"incidence": "odds ratio of ever failing", "life": "time ratio"}
     note = NO_LIKELIHOOD_NOTE.get(distribution)
     if note and not out.get("gof"):
         out["gof_note"] = note
@@ -403,13 +564,15 @@ def _km_estimate(kwargs: dict) -> Optional[dict]:
     hard = "xl" in kwargs or "tl" in kwargs or "tr" in kwargs or bool(np.any((c == -1) | (c == 2)))
     try:
         with ignore_warnings():
-            est = (Turnbull if hard else KaplanMeier).fit(**kwargs)
+            # Turnbull's NPMLE (the product-limit over its sets), not SurPyval's default Fleming-Harrington.
+            est = Turnbull.fit(**kwargs, turnbull_estimator="Kaplan-Meier") if hard else KaplanMeier.fit(**kwargs)
         xs = np.asarray(est.x, dtype=float)
         R = np.asarray(est.R, dtype=float)
         keep = np.isfinite(xs) & np.isfinite(R)
         return {"x": xs[keep].tolist(), "R": R[keep].tolist(), "cb_lower": [], "cb_upper": [],
                 "label": "Turnbull" if hard else "Kaplan-Meier"}
     except Exception:  # noqa: BLE001 - the overlay is a convenience
+        left_out("more_models._km_estimate")
         return None
 
 
@@ -423,12 +586,12 @@ def fit_flexible(distribution: str, df: pd.DataFrame, mapping: dict) -> dict:
     Kaplan-Meier curve, the goodness of fit (comparable with the plain
     distributions' AIC on the same data), and B-lives with bounds."""
     from backend import fitting, life_bounds
-    from backend.services.method_labels import note_fit
+    from backend.method_labels import note_fit
 
     entry = FLEXIBLE[distribution]
     try:
         kwargs = fitting.build_fit_inputs(df, mapping)
-        fitting.check_fittable(kwargs, entry["name"])
+        fitting.check_fittable(kwargs, entry["name"], fitting.uses_codes(df, mapping))
         with collect_warnings() as caught:
             model = note_fit(entry["fitter"].fit(**kwargs))
         fitting.reissue_deprecations(caught)

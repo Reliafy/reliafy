@@ -5,8 +5,6 @@
 /* ---- List ------------------------------------------------------------------ */
 /* "Used by 2 models": a quiet fact, not a figure to compare. */
 .ds-used {
-  font-size: var(--fs-13);
-  color: var(--text-secondary);
   white-space: nowrap;
 }
 .ds-row-link { display: inline-flex; color: inherit; text-decoration: none; }
@@ -16,22 +14,9 @@
 /* ---- Dataset page ------------------------------------------------------------ */
 /* The two parts (life data, measurements) as tabs above the preview. */
 .ds-main .tabs-strip.ds-tabs { margin-bottom: var(--space-3); }
-.ds-part-empty {
-  padding: var(--space-4) var(--space-3);
-  border: 1px dashed var(--border);
-  border-radius: var(--radius-lg);
-  color: var(--text);
-  font-size: var(--fs-14);
-  max-width: 60ch;
-}
-.ds-part-empty p { margin: 0 0 var(--space-3); }
-.ds-part-empty p:last-child { margin-bottom: 0; }
-.ds-split-note { display: flex; flex-direction: column; gap: var(--space-3); }
-.ds-part-actions { display: flex; flex-wrap: wrap; gap: var(--space-2); }
 /* A part's input (a file or a paste) in the dialogs. */
-.ds-part-input { display: flex; flex-direction: column; gap: var(--space-3); }
 .dropzone.ds-part-drop { padding: var(--space-5) var(--space-4); }
-.ds-meas > summary { margin-top: var(--space-2); }
+.ds-meas { margin-top: var(--space-2); }
 /* Every preview row shows: the page has room, so no inner scroller. */
 .preview-wrap.ds-preview {
   max-height: none;
@@ -44,15 +29,15 @@
   overflow: auto;
   margin-bottom: 0;
 }
-.preview-wrap.ds-allrows .preview-table thead th {
+.preview-wrap.ds-allrows .table thead th {
   position: sticky;
   top: 0;
   z-index: var(--z-raised);
   background: var(--bg-subtle);
 }
 /* The row numbers: quiet, narrow, right-aligned. */
-.ds-allrows .preview-table th:first-child,
-.ds-allrows .preview-table td:first-child {
+.ds-allrows .table th:first-child,
+.ds-allrows .table td:first-child {
   color: var(--text-secondary);
   text-align: right;
   font-variant-numeric: tabular-nums;
@@ -66,13 +51,11 @@
   gap: var(--space-2) var(--space-3);
   margin-top: var(--space-3);
   font-size: var(--fs-13);
+  line-height: var(--lh-13);
 }
 /* Each column's type, under its name. */
-.preview-table .pv-type {
+.table .pv-type {
   display: block;
-  font-size: var(--fs-12);
-  font-weight: 400;
-  color: var(--text-secondary);
 }
 /* A long model name shortens with an ellipsis instead of running into its chip. */
 .ds-model-row .ds-model-name {
@@ -93,19 +76,16 @@
   border-radius: var(--radius-md);
   background: var(--bg-surface);
   font-size: var(--fs-14);
+  line-height: var(--lh-14);
   color: var(--text);
 }
 
 /* ---- Compare groups: the answer and plot left, the inputs on the right ------- */
-.cg-card { margin-top: var(--space-6); }
+.cg-card { margin-top: var(--space-6); scroll-margin-top: 84px; }
 .cg-head {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  gap: var(--space-4);
   margin-bottom: var(--space-3);
 }
-.cg-card h2 { display: flex; align-items: center; margin: 0; font-size: var(--fs-16); }
+.cg-card h2 { display: flex; align-items: center; margin: 0; font-size: var(--fs-16); line-height: var(--lh-16); }
 .cg-about { margin: 0 0 var(--space-4); max-width: 72ch; }
 .cg-warn { margin: 0 0 var(--space-4); }
 .cg-panel {
@@ -114,55 +94,45 @@
   align-items: flex-start;
 }
 .cg-main { flex: 1; min-width: 0; }
-.cg-main > .error { margin-top: 0; }
 .cg-aside {
   flex: 0 0 248px;
   display: flex;
   flex-direction: column;
   gap: var(--space-3);
-  padding: var(--space-4);
-  border: 1px solid var(--border);
-  border-radius: var(--radius-lg);
-  background: var(--bg-surface);
 }
-.cg-aside .calc-t { min-width: 0; }
-.cg-aside .calc-t input,
 .cg-aside .sel-trigger { width: 100%; box-sizing: border-box; }
-.cg-read-as { margin: 0; font-size: var(--fs-13); }
-.cg-aside .ds-status { margin-top: calc(-1 * var(--space-1)); }
-.cg-aside .cg-invert { margin-top: calc(-1 * var(--space-1)); font-weight: 500; font-size: var(--fs-13); }
+.cg-read-as { margin: 0; }
+/* A value over its switch: beside it, "101 rows" broke to a letter or two a line. */
+.cg-aside .ds-status { margin-top: calc(-1 * var(--space-1)); grid-template-columns: minmax(0, 1fr); row-gap: var(--space-1); }
+.cg-aside .ds-status-row + .ds-status-row .ds-status-value { margin-top: var(--space-2); }
+.cg-aside .cg-invert { margin-top: calc(-1 * var(--space-1)); font-weight: 500; font-size: var(--fs-13); line-height: var(--lh-13); }
 .cg-pair { display: grid; grid-template-columns: 1fr 1fr; gap: var(--space-2); }
 .cg-run { width: 100%; justify-content: center; margin-top: var(--space-1); }
-.cg-empty {
-  margin: 0;
-  padding: var(--space-8) var(--space-4);
-  border: 1px dashed var(--border);
-  border-radius: var(--radius-lg);
-  text-align: center;
-}
-.cg-result > .result-summary:first-child { margin-top: 0; }
+.cg-before { margin-top: 0; }
+.cg-asked { margin: 0 0 var(--space-4); }
+/* Two or three groups side by side: the figures' names keep to one side, so the groups' columns are as wide as each other. */
+.cg-across .table { min-width: 0; }
+.cg-across td, .cg-across thead th:not(:first-child) { width: 26%; }
+.cg-across .th-unit { white-space: normal; }
+/* Two groups: what was seen and each one's fit, beside each other where there's room. */
+.cg-tables { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 384px), 1fr)); column-gap: var(--space-6); align-items: start; }
 /* "vs [group ▾] (95% CI)": the reference group is chosen in the column head. */
-.cg-ref { display: inline-flex; align-items: center; gap: var(--space-1); }
-.cg-ref .sel-trigger { padding: var(--space-0-5) var(--space-2); font-size: var(--fs-12); font-weight: 600; }
+.cg-ref .sel-trigger { padding: var(--space-0-5) var(--space-2); font-size: var(--fs-12); line-height: var(--lh-12); font-weight: 600; }
 
-@media (max-width: 860px) {
-  /* Settings, then the answer, on a narrow screen. */
+@media (max-width: 900px) {
+  /* The settings over the curves and tables, on a narrow screen: the key figures are above both. */
   .cg-panel { flex-direction: column; align-items: stretch; }
   .cg-aside { flex-basis: auto; order: -1; }
 }
-@media (max-width: 640px) {
-  .cg-run { min-height: 44px; }
+@media (max-width: 720px) {
+  .cg-run { min-height: var(--control-touch); }
 }
 
 /* ---- New dataset ----------------------------------------------------------------- */
-/* The one primary sits on the right, with or without a Back beside it. */
-.ds-foot-primary { margin-left: auto; }
 /* Its previews show their five rows whole, not in a scroller. */
 .ds-new .preview-wrap { max-height: none; margin-bottom: 0; }
 .ds-new-alt {
   margin: 0;
-  font-size: var(--fs-14);
-  color: var(--text-secondary);
   text-align: center;
 }
 .ds-file-line {
@@ -171,67 +141,48 @@
   align-items: baseline;
   gap: var(--space-1) var(--space-3);
   font-size: var(--fs-14);
+  line-height: var(--lh-14);
   color: var(--text);
 }
 .ds-file-line .ds-file-name { font-weight: 600; overflow-wrap: anywhere; }
-.ds-file-line .muted { color: var(--text-secondary); }
 /* How number columns with thousands separators or decimal commas were read (under the preview). */
 .ds-number-notes { margin: var(--space-2) 0 0; padding-left: var(--space-4); }
-/* Form entry: a plain label over each list, its count on the right. */
-.ds-flabel {
-  display: flex;
-  justify-content: space-between;
-  gap: var(--space-2);
-  font-size: var(--fs-13);
-  font-weight: 500;
-  color: var(--text);
-}
-.ds-flabel .ds-listcount { padding: 0; }
+/* Form entry: a Field over each list, its count at the label's end. */
 .ds-listcount.bad { color: var(--danger-text); font-weight: 600; }
-.ds-fieldwrap { display: flex; flex-direction: column; gap: var(--space-1); }
-.ds-fieldwrap .ds-listinput {
-  padding-inline: var(--space-3);
-  font-family: inherit;
-  font-size: var(--fs-14);
-  font-variant-numeric: tabular-nums;
-}
+.ds-fieldwrap .ds-listinput { font-variant-numeric: tabular-nums; }
 .ds-pair > .ds-fieldwrap { flex: 1; min-width: 0; }
-.ds-fieldwrap.disabled .ds-flabel { color: var(--text-secondary); }
-.ds-more { font-size: var(--fs-14); }
-.ds-more > summary { cursor: pointer; color: var(--accent-text); font-weight: 500; width: max-content; }
-.ds-more[open] > summary { margin-bottom: var(--space-2); }
-.ds-more-body { display: flex; flex-direction: column; gap: var(--space-2); }
+.ds-more { font-size: var(--fs-14); line-height: var(--lh-14); }
 
 /* What a dataset holds (#261): small tags on one line, the units count, and Fit. */
 .ds-tags { display: flex; flex-wrap: nowrap; gap: var(--space-1); overflow: hidden; }
-.ds-tags .chip { font-size: var(--fs-12); padding: 1px var(--space-1-5); white-space: nowrap; }
+.ds-tags .chip { font-size: var(--fs-12); line-height: var(--lh-12); padding: 1px var(--space-1-5); white-space: nowrap; }
 .section-tags { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-1); margin-left: var(--space-3); }
-.section-tags .chip { font-size: var(--fs-12); padding: 1px var(--space-2); }
-.section-tags .linkish { font-size: var(--fs-12); }
-.ds-units { font-size: var(--fs-13); color: var(--text-secondary); }
+.section-tags .chip { font-size: var(--fs-12); line-height: var(--lh-12); padding: 1px var(--space-2); }
+.section-tags .link { font-size: var(--fs-12); line-height: var(--lh-12); }
 /* The breakdown after a dataset's first two facts wraps beneath them, so one
    long summary (interval data) can't stretch the column and push the page
    sideways. */
-.ds-units-more { font-size: var(--fs-12); margin-top: 1px; }
+.ds-units-more { font-size: var(--fs-12); line-height: var(--lh-12); margin-top: 1px; }
 /* The name is what people scan: it keeps room, and a long unbroken one wraps. */
-.ds-lib .lib-table td:first-child, .ds-lib .lib-table th:first-child { min-width: 220px; }
+.ds-lib .table td:first-child, .ds-lib .table th:first-child { min-width: 220px; }
 .ds-lib .ds-row-link { overflow-wrap: anywhere; }
 .ds-menu { position: absolute; right: 0; top: calc(100% + 4px); z-index: var(--z-dropdown); min-width: 260px;
   display: flex; flex-direction: column; background: var(--bg-surface); border: 1px solid var(--border);
   border-radius: var(--radius-md); box-shadow: var(--shadow-md); padding: var(--space-1); text-align: left; }
-.ds-menu button { text-align: left; background: none; border: 0; box-shadow: none; min-height: 0; color: inherit; font-size: var(--fs-13); font-weight: 400; padding: var(--space-2) var(--space-3); border-radius: var(--radius-md); }
+.ds-menu button { text-align: left; min-height: 0; font-size: var(--fs-13); line-height: var(--lh-13); font-weight: 400; padding: var(--space-2) var(--space-3); border-radius: var(--radius-md); }
 .ds-menu button:hover, .ds-menu button:focus { background: var(--bg-subtle); }
-.ds-menu-h { font-size: var(--fs-12); font-weight: 400; color: var(--text-secondary); opacity: .75; padding: var(--space-2) var(--space-3) var(--space-0-5); pointer-events: none; }
+.ds-menu-h { padding: var(--space-2) var(--space-3) var(--space-0-5); pointer-events: none; }
 .ds-menu-h + button, .ds-menu-h ~ button:not(.ds-menu-del) { padding-left: var(--space-4); }
 .ds-menu-sep { height: 1px; background: var(--border); margin: var(--space-1) var(--space-1-5); }
 .ds-menu .ds-menu-del { color: var(--danger); }
 .ds-units-h { width: 200px; }
-@media (max-width: 640px) {
+@media (max-width: 720px) {
   .ds-units-h { width: 34%; }
+  /* The name gives up its 220px floor, so the ⋯ column stays on screen at 400px. */
+  .ds-lib .table td:first-child, .ds-lib .table th:first-child { min-width: 0; }
   .section-tags { margin-left: 0; }
-  .ds-units { font-size: var(--fs-12); }
+  .ds-units { font-size: var(--fs-12); line-height: var(--lh-12); }
 }
-.ds-tu { font-size: var(--fs-13); color: var(--text-secondary); }
 .ds-tu-none { color: var(--text-disabled); }
 
 /* The dataset page's fit action can be a long label ("Fit a non-repairable
@@ -245,21 +196,19 @@
 
 /* New dataset's "Type it in": the text box, what can be typed, and the live reading. */
 .ds-notation { display: flex; flex-direction: column; gap: var(--space-3); min-width: 0; }
-.ds-notation-text { font-family: var(--font-mono); min-height: calc(4 * var(--control-md)); }
+.ds-notation .ctl.ds-notation-text { font-family: var(--font-mono); min-height: calc(4 * var(--control-md)); }
 .ds-notation-rules { display: flex; flex-direction: column; gap: var(--space-1); margin: 0; }
 .ds-notation-rule { display: grid; grid-template-columns: minmax(9em, auto) 1fr; gap: var(--space-3); }
 .ds-notation-rule dt, .ds-notation-rule dd { margin: 0; }
-.ds-notation-rule dd { color: var(--text-secondary); }
 .ds-notation-read { display: flex; flex-direction: column; gap: var(--space-2); min-width: 0; }
 .ds-notation-summary { font-size: var(--fs-16); line-height: var(--lh-16); }
-@media (max-width: 480px) {
+@media (max-width: 720px) {
   .ds-notation-rule { grid-template-columns: 1fr; gap: 0; }
 }
 
 /* The dataset page's "Show as text". */
-.ds-astext { display: flex; flex-direction: column; gap: var(--space-2); margin-top: var(--space-3); }
+.ds-astext { margin-top: var(--space-3); }
 .ds-astext textarea { font-family: var(--font-mono); min-height: calc(3 * var(--control-md)); }
-.ds-astext-actions { display: flex; flex-wrap: wrap; gap: var(--space-2); align-items: center; }
 .ds-preview-actions { display: flex; flex-wrap: wrap; gap: var(--space-2); margin-top: var(--space-3); }
 .ds-preview-actions:empty { display: none; }
 .ds-preview-actions .ds-allrows-open { margin-top: 0; }

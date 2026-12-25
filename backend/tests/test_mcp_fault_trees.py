@@ -90,3 +90,41 @@ def test_import_as_fault_tree(env):
         "content": dft, "format": "galileo", "as_fault_tree": True, "time_unit": "Hours", "name": "Plant"}}))
     row = out["fault_trees"][0]
     assert out["saved"] and row["fault_tree_id"] and row["n_gates"] == 2 and row["unit"] == "Hours"
+
+
+def test_not_gate_prime_implicants_over_mcp(env):
+    # Top: a and b, or c while a hasn't occurred = 0.1 * 0.2 + 0.9 * 0.3.
+    nodes = [
+        {"id": "top", "type": "gate", "gate": "or", "label": "Top", "inputs": ["ab", "nac"]},
+        {"id": "ab", "type": "gate", "gate": "and", "label": "A and B", "inputs": ["a", "b"]},
+        {"id": "nac", "type": "gate", "gate": "and", "label": "C without A", "inputs": ["na", "c"]},
+        {"id": "na", "type": "gate", "gate": "not", "label": "A works", "inputs": ["a"]},
+        {"id": "a", "type": "event", "label": "A", "probability": 0.1},
+        {"id": "b", "type": "event", "label": "B", "probability": 0.2},
+        {"id": "c", "type": "event", "label": "C", "probability": 0.3},
+    ]
+    tid = _ok(_save(env, name="Non-coherent", nodes=nodes))["id"]
+    res = _ok(_call(env.token[A], "analyse", {"action": "fault_tree", "args": {"fault_tree_id": tid}}))
+    assert res["top_event_probability"] == pytest.approx(0.29) and res["logic"] == "non_coherent"
+    assert res["cut_sets"]["basis"] == "prime_implicants" and "prime implicants" in res["cut_sets"]["note"]
+    first = res["cut_sets"]["listed"][0]
+    assert first["events"] == ["C"] and first["not_occurred"] == ["A"]
+    assert res["events"][0]["name"] == "C"  # ranked by |Birnbaum|: 0.9
+
+
+def test_spare_gate_over_mcp(env):
+    nodes = [
+        {"id": "top", "type": "gate", "gate": "spare", "dormancy": 1, "label": "Pumps", "inputs": ["p", "s"]},
+        {"id": "p", "type": "event", "label": "Duty pump", "model": {
+            "distribution_id": "exponential", "params": [{"name": "failure_rate", "value": 1e-3}]}},
+        {"id": "s", "type": "event", "label": "Standby pump", "model": {
+            "distribution_id": "exponential", "params": [{"name": "failure_rate", "value": 2e-3}]}},
+    ]
+    tid = _ok(_save(env, name="Spare", nodes=nodes, unit="hours"))["id"]
+    res = _ok(_call(env.token[A], "analyse", {"action": "fault_tree", "args": {
+        "fault_tree_id": tid, "t": 1000.0, "include_gates": True}}))
+    # A hot spare is a parallel pair: (1 - e^-1)(1 - e^-2).
+    e = 2.718281828459045
+    assert res["top_event_probability"] == pytest.approx((1 - e ** -1) * (1 - e ** -2), abs=1e-8)
+    assert res["logic"] == "dynamic" and res["method"] == "integration" and res["cut_sets"]["listed"] == []
+    assert res["gates"][0]["dormancy"] == 1.0

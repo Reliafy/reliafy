@@ -1,0 +1,149 @@
+/* Buttons */
+button {
+  background: var(--accent);
+  color: var(--text-on-fill);
+  border: none;
+  border-radius: var(--radius-md);
+  padding: 6px var(--space-4);
+  line-height: var(--lh-14);
+  font-family: inherit;
+  font-size: var(--fs-14);
+  font-weight: 600;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  box-shadow: var(--shadow-sm);
+  white-space: nowrap;
+  transition: background var(--duration-base), opacity var(--duration-base);
+}
+
+button svg {
+  width: var(--icon-md);
+  height: var(--icon-md);
+}
+button.sm svg {
+  width: var(--icon-sm);
+  height: var(--icon-sm);
+}
+
+/* The darker hover belongs to the bare primary only. It's written at no
+   weight (:where) so a button reset by a single class (a list row, a title,
+   a close "x" with `all: unset` or `background: none`) keeps its own quiet
+   hover instead of turning solid blue: as `button:hover:not(:disabled)` it
+   outranked every `.x:hover`, which painted the RCM function rows. Variants
+   that want a darker hover on their own fill say so themselves. */
+button:where(:hover:not(:disabled)) {
+  background: var(--accent-hover);
+}
+
+/* A plain button (`className="plain …"`): a row, a title, a disclosure or a
+   text action that is a <button> for the keyboard but draws nothing of its
+   own. It takes away the primary's fill, border, shadow and padding (on
+   hover too) and takes the font and colour from where it sits; the
+   component's own class then adds what it needs. Written as
+   `button:where(.plain)` so it weighs the same as the bare `button` above
+   (and wins by coming later) while any single class still beats it, so a
+   component's own padding, colour or hover always applies. Use it instead
+   of repeating `background: none; border: 0; box-shadow: none; padding: 0;
+   font: inherit` in a component's rule. Not for a real action: those are
+   `Button` (components/Button.md). */
+button:where(.plain) {
+  background: none;
+  border: 0;
+  box-shadow: none;
+  padding: 0;
+  color: inherit;
+  font: inherit;
+}
+
+button:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+/* Button variants (#310; components/ui/Button.jsx). A bare button is the
+   primary; .secondary, .ghost, .danger (with .secondary) and .link are the
+   others, and .sm is the compact size for toolbars, rows and cards. */
+button.secondary {
+  padding-top: var(--space-1);
+  padding-bottom: var(--space-1);
+  background: var(--bg-surface);
+  color: var(--text);
+  border: 1px solid var(--border-control);
+  box-shadow: none;
+  font-weight: 500;
+}
+
+/* Default outlined-element hover — the "model flow" hover: accent border + a
+   faint accent tint (not the heavy dark-blue fill of solid buttons). */
+button.secondary:hover:not(:disabled) {
+  border-color: var(--accent);
+  background: var(--accent-wash);
+  color: var(--accent-text);
+}
+
+button.secondary.danger {
+  color: var(--danger-text);
+  border-color: var(--danger-border);
+}
+button.secondary.danger:hover:not(:disabled) {
+  background: var(--danger-bg);
+  border-color: var(--danger);
+  color: var(--danger-text);
+}
+
+button.ghost {
+  padding-top: var(--space-1);
+  padding-bottom: var(--space-1);
+  background: transparent;
+  color: var(--text-secondary);
+  border: 1px solid transparent;
+  box-shadow: none;
+  font-weight: 500;
+}
+button.ghost:hover:not(:disabled) {
+  background: var(--bg-subtle);
+  color: var(--text);
+}
+
+/* One height per size (Button.md): the outlined variants are control-md (32px)
+   like the primary, control-sm (28px) small. Their 1px border would make the
+   primary's padding 30px at both sizes, so they take a minimum height instead,
+   written at no weight (:where) so a button that sets its own size on purpose
+   (the "?" tip, an icon button) keeps it, and the phone's touch rule, later in
+   this file, still lifts them to control-lg. */
+:where(button.secondary, button.ghost) { min-height: var(--control-md); }
+:where(button.secondary.sm, button.ghost.sm) { min-height: var(--control-sm); }
+button.secondary.sm,
+button.ghost.sm {
+  padding-top: var(--space-0-5);
+  padding-bottom: var(--space-0-5);
+}
+/* An inline text link that runs an action: the button resets only; the look
+   is `.link` (the links block at the top of this file). */
+button.link {
+  background: none;
+  border: none;
+  box-shadow: none;
+  padding: 0;
+  font: inherit;
+  font-weight: 500;
+  color: var(--accent-text);
+  white-space: normal;
+}
+button.link:hover:not(:disabled) {
+  background: none;
+  color: var(--accent-text);
+}
+
+button.sm {
+  padding: 4px var(--space-3);
+  line-height: var(--lh-13);
+  font-size: var(--fs-13);
+  gap: var(--space-1-5);
+}
+button.link.sm {
+  padding: 0;
+}
+

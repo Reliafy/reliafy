@@ -102,7 +102,6 @@ def test_compare_two_converts_a_side_in_another_unit():
 # ---- Maintenance class proposals -------------------------------------------------------------
 
 def test_a_class_model_in_km_proposes_for_a_task_in_miles():
-    import mongomock
 
     from backend.maintenance import loop
     from backend.maintenance.service import PROJECTORS, Maintenance, class_id

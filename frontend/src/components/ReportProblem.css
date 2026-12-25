@@ -1,0 +1,29 @@
+/* Report a problem: what's open already, and the photos picked before they're sent. */
+.report-already { margin: var(--space-2) 0 0; padding-left: var(--space-5); overflow-wrap: anywhere; }
+.report-photos {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(calc(var(--space-16) + var(--space-4)), 1fr));
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.report-photos > li { position: relative; }
+.report-photos img,
+.report-photo-name {
+  display: block;
+  width: 100%;
+  aspect-ratio: 1;
+  object-fit: cover;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  background: var(--bg-subtle);
+  overflow: hidden;
+  overflow-wrap: anywhere;
+}
+.report-photo-name { padding: var(--space-2); }
+.report-photos .icon-btn { position: absolute; top: var(--space-1); right: var(--space-1); }
+
+/* The top of an asset's page on a phone (PhoneAsset.jsx): the one button first, the page's width. */
+.phone-asset { margin: var(--space-4) 0 var(--space-5); }
+.phone-asset-report { justify-content: center; width: 100%; min-height: var(--control-touch); }

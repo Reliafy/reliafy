@@ -5,6 +5,8 @@ import { portalHost } from "../fullScreen.js";
 import { listPlace } from "../listPlace.js";
 import "../views/Predictions.css";
 import { NO_PART_TYPE_HINT, fmtPerMillion } from "../predictions.js";
+import { TextInput } from "./ui/Controls.jsx";
+import { InlineError } from "./ui/Callout.jsx";
 
 // The handbook sources a parts count draws on (backend/services/reliability_prediction.py):
 // MIL-HDBK-217F for electronic parts, NSWC-11 (covariate models) for mechanical ones.
@@ -142,7 +144,7 @@ export default function PartTypePicker({ value, onChange, onUseRate = null, labe
   if (value && !open) {
     return (
       <div className="ptp ptp-chosen">
-        <button type="button" className="ptp-name" title={`${value.name} (click to change)`} onClick={() => setOpen(true)}
+        <button type="button" className="plain ptp-name" title={`${value.name} (click to change)`} onClick={() => setOpen(true)}
                 aria-label={`${label}: ${value.name}. Change it`}>
           {value.name}
         </button>
@@ -154,7 +156,7 @@ export default function PartTypePicker({ value, onChange, onUseRate = null, labe
   const listId = `${id}-list`;
   return (
     <div className="ptp" ref={box}>
-      <input
+      <TextInput
         ref={input}
         type="text"
         value={query}
@@ -174,9 +176,9 @@ export default function PartTypePicker({ value, onChange, onUseRate = null, labe
       />
       {open && place && createPortal(
         <ul className="ptp-list" id={listId} role="listbox" aria-label={`${label} matches`} ref={list} style={place}>
-          {error && <li className="ptp-note" role="presentation">{error}</li>}
+          {error && <InlineError as="li" className="ptp-note" role="presentation">{error}</InlineError>}
           {!error && !rows.length && (
-            <li className="ptp-note" role="presentation">
+            <li className="ptp-note text-muted xs" role="presentation">
               {busy ? "Searching…" : `No handbook part type matches. Try another word: microprocessor, motor, capacitor, connector; bearing, seal, pump, spring, gear. ${NO_PART_TYPE_HINT}`}
             </li>
           )}
@@ -196,16 +198,16 @@ export default function PartTypePicker({ value, onChange, onUseRate = null, labe
               onMouseEnter={() => setActive(i)}
             >
               <span className="ptp-item-name">{r.name}</span>
-              <span className="ptp-item-meta">
+              <span className="text-muted xs">
                 {rateMeta(r)}{SECTION.test(r.citation || "") ? ` · ${SECTION.exec(r.citation)[0]}` : ""}
               </span>
             </li>,
           ])}
           {total > rows.length && (
-            <li className="ptp-note" role="presentation">{total - rows.length} more match: add a word to narrow it.</li>
+            <li className="ptp-note text-muted xs" role="presentation">{total - rows.length} more match: add a word to narrow it.</li>
           )}
           {onUseRate && (
-            <li className="ptp-note" role="presentation">
+            <li className="ptp-note text-muted xs" role="presentation">
               <button type="button" className="link" onMouseDown={(e) => {
                 e.preventDefault();
                 setOpen(false);

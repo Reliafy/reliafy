@@ -26,8 +26,8 @@ at reliability** and click **B10** (reliability 90%). Keep **Confidence bound**
 at **Lower** and **Confidence level %** at **90**, the requirement's
 confidence. The answer is the B10 life with its lower bound:
 
-> Time when reliability falls to 90% (the B10 life): **582 hours** — we're 90%
-> sure it's at least 467 hours
+> Time when reliability falls to 90% (the B10 life): **582 hours** — at least
+> 467 hours (90% one-sided)
 
 ![The calculator's B10 life and its 90% lower bound](/guides/img/blife-02-calculator.png)
 
@@ -56,10 +56,10 @@ life)**, then the **B-life (% failed)** to **10**, the **Life required** to
 **500** and the **Confidence (%)** to **90**: a pass/fail test of **B10 ≥ 500
 hours at 90%**, solving for the number of units to test.
 
-Press **Compute** with **Failures allowed** at **0** and a **Test length per
+Press **Calculate** with **Failures allowed** at **0** and a **Test length per
 unit** of **1** (× the life):
 
-> Test **22 units** for **500 hours** each; pass if **none** fail.
+> **Units:** 22 · **Time each:** 500 hours · **Failures allowed:** 0
 
 That's the classic success run: if 22 units all survive 500 hours, B10 ≥ 500 is
 shown at 90% confidence. It needs no assumption about the distribution, which is
@@ -73,7 +73,7 @@ short one (the extended success run, or Weibayes). Choose **Lower bound 1.96
 (conservative)** for β, set the **Test length per unit** to **2** (× the life),
 and compute:
 
-> Test **6 units** for **1,000 hours** each; pass if none fail.
+> **Units:** 6 · **Time each:** 1,000 hours · **Failures allowed:** 0
 
 Six units instead of 22, at the price of 1,000 hours on test each. Use the lower
 bound of β rather than the estimate: if the true shape is lower than assumed,
@@ -83,8 +83,8 @@ so.
 ## Keep a good design from failing the test
 
 A zero-failure test sized only for the consumer's risk has a catch: a design
-that is genuinely good can still fail it by bad luck. The result says how
-likely that is for a design exactly at the target (it passes 8.5% of the time),
+that is genuinely good can still fail it by bad luck. The result gives the
+pass chance for a design exactly at the target (it passes 8.5% of the time),
 but not for a better one.
 
 Fill in **Design's true reliability** (the reliability you expect the design
@@ -92,10 +92,10 @@ really has at 500 hours, say **97%**) and a **Producer's risk** (the chance you
 accept of failing that good design, say **20%**). The plan now chooses the
 failures allowed as well:
 
-> Test **18 units** for **1,000 hours** each; pass if **≤ 3** fail.
+> **Units:** 18 · **Time each:** 1,000 hours · **Failures allowed:** 3 ·
+> **Pass chance at the target:** 9.6%
 >
-> A design at the target still passes 9.6% of the time; one with 97%
-> reliability fails 13.5%.
+> Fail chance at 97% reliability: 13.5%
 
 ![The demonstration test plan: 18 units for 1,000 hours, pass if 3 or fewer fail](/guides/img/req-02-plan.png)
 
@@ -115,6 +115,37 @@ the test, in one picture.
 **Save analysis** keeps the plan under **Strategy**, so the
 reasoning behind the test is on record when someone asks why it's 18 units.
 
+**Open in Test planning**, on the saved plan, puts its inputs back in the form, to
+change one and calculate again.
+
+When each unit runs for longer than the life, **Details** also has **If the shape
+is different**: what this plan shows, and the units it would need, if the true
+shape is a quarter lower or higher than the one you assumed.
+
+## Read a finished test
+
+A test rarely ends exactly as planned. On the **Demonstration** tab, set **The
+test** to **Read a finished test** and give what happened: the units tested and
+the failures seen, or for an **MTBF (constant rate)** test the total test time and
+the failures. Say 80 bike helmets were each dropped once and two
+cracked, against a target of 96% at 90% confidence:
+
+> **Reliability shown:** ≥ 93.4% · **Best estimate:** 97.5% · **Confidence in the
+> target:** 62.5% · **Target at 90% confidence:** Not met
+
+The best estimate is the share of units that survived. The reliability shown is
+the lower bound the evidence supports, so it's the figure to quote. The chart
+gives it at every other confidence. Leave the target empty to see only what the
+test shows.
+
+When the target is missed, a line under the figures gives **More units to reach it,
+none failing**: 52 here, 132 in all, or the extra test time for an MTBF test. It's the
+size one test would need with that many failures. Agree the longer test before you go
+on: adding units after a failure gives a weak design a second chance to pass.
+
+If the units ran for different lengths of time, use an MTBF test when the failure
+rate is constant, or [fit their times as a model](/guides/fit-your-first-model).
+
 ## Without a model
 
 The planner works without a fitted model too: open **Decisions → Strategy → Test planning**
@@ -132,7 +163,7 @@ SurPyval's test-planning functions from the inputs you gave, and prints the same
 
 A demonstration test answers one question: *does it meet the target?* The other
 tabs on **Test planning** answer the questions that come before and after it.
-Each opens with a worked example: press **Compute** to see it, then put in your
+Each opens with a worked example: press **Calculate** to see it, then put in your
 own numbers. Every plan is free.
 
 - **Demonstration**: show a design meets a reliability, B-life or MTBF target.
@@ -141,8 +172,8 @@ own numbers. Every plan is free.
   stop as soon as the answer is clear. Use it when test time is dear. The
   example (show an MTBF of 1,000 hours, where a good design has 2,000) decides a
   good design after about 12,800 hours of testing on average, against 20,100
-  for a fixed-length test with the same risks. The headline says the confidence
-  the test gives as run: the lines are drawn so that stopping at the longest
+  for a fixed-length test with the same risks. The line under the figures gives
+  the risks as run: the lines are drawn so that stopping at the longest
   test still keeps the confidence you asked for. The accept and reject lines tell
   you, failure by failure, whether to stop. **Save analysis** keeps the agreed
   rule under **Strategy** before the data comes in; give the failures and test
@@ -159,16 +190,34 @@ own numbers. Every plan is free.
 - **Comparison**: did a change work? The operating time (one fleet, before and
   after) or the units (old and new side by side) it takes to tell a real drop in
   the failure rate from luck. Use it before you claim a design change or a new
-  maintenance task made a difference.
+  maintenance task made a difference. **Confidence** says under it whether it's
+  one-sided (tick **Only looking for an improvement**) or two-sided. With
+  **Looks at the failures** above 1, **Also stop early for futility** needs a
+  one-sided test: on a two-sided one it's greyed, with the reason beside it, and
+  the plan has no futility boundary. **Save analysis** keeps the plan and its
+  stopping boundaries under **Strategy**, on record before the first look.
+- **[Reliability growth](/strategy/test-planning/growth)**: how long a test, analyse and fix
+  programme takes to reach an MTBF. Give the first phase's test time, the average MTBF
+  you expect over it, the growth rate and the target. The example (150 hours averaging
+  30, growing at 0.4) reaches 100 hours after 849 hours of test. There's no **Calculate**: the
+  answer follows what you type. **Save as a model** keeps the plan as a
+  [repairable model](/guides/recurrent-events), and once the test has run its fitted
+  curve can be drawn beside it.
+
+Every **Confidence** on these tabs says whether it's one-sided (Demonstration,
+Sequential test: a lower bound) or two-sided (Life test, Accelerated test: the
+interval around the estimate). 100% reliability or confidence can't be shown
+by any finite test, so a value below 100% is asked for.
 
 ![The Sequential test tab: decide as the failures come in](/guides/img/req-03-sequential.png)
 
 The precision a life or accelerated plan quotes is an approximation that holds
 for large tests. **Simulate this test** (Pro) checks it: Reliafy runs your exact
 test hundreds of times, fits each result, and shows how far the estimates
-spread. It also counts the simulated tests that ended with too few failures to
-fit at all: when more than one in ten do, it calls the plan weak, however
-tight the others look.
+spread: **Simulated tests**, **Too few failures to fit**, **Spread factor,
+simulated** (against the planned factor) and **Within the planned factor**.
+When more than one in ten simulated tests end with too few failures to fit, a
+warning says so, however tight the others look.
 
 Old links to the demonstration test page still work: they open the
 **Demonstration** tab.

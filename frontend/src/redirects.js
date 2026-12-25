@@ -17,6 +17,7 @@
 //
 import { EXPLORER_PARTS_CLASSES_TABS } from "./explorerTabs.js";
 import { ORDERS_PATH, PACKAGES_PATH } from "./maintenanceOrders.js";
+import { REQUESTS_PATH } from "./maintenanceRequests.js";
 
 // A `:name` in `to` takes the value of the same `:name` in `path`.
 //
@@ -26,6 +27,7 @@ import { ORDERS_PATH, PACKAGES_PATH } from "./maintenanceOrders.js";
 // picked there) and carry no ?scope, ?show or ?class, which only those tabs read.
 // Switched on again, they open the tabs as they were.
 const EXPLORER = "/asset-register/explorer";
+const RCM_STUDIES_PATH = "/maintenance/rcm";
 const ASSETS = "/asset-register";
 const tabAt = (query) => (EXPLORER_PARTS_CLASSES_TABS ? `${EXPLORER}?${query}` : ASSETS);
 
@@ -33,8 +35,22 @@ const tabAt = (query) => (EXPLORER_PARTS_CLASSES_TABS ? `${EXPLORER}?${query}` :
 // place their old addresses redirect to, without the extra hop. A class's
 // name opens its panel.
 export const partsPath = () => tabAt("tab=parts&scope=all");
+// Whether Parts and stock can be seen anywhere (its Explorer tab switched on): while it's
+// hidden, partsPath() is only the Assets list, so a link that promises parts mustn't use it.
+export const partsShown = () => EXPLORER_PARTS_CLASSES_TABS;
+// A position's empty Parts list (SPC-J03): it names the parts catalogue as a link only where Parts and
+// stock is switched on; off, partsPath() lands on the Assets list, so the sentence ends without it.
+export const NO_PARTS_TEXT = "No parts listed. Add the part that replaces what's fitted, and the kits and consumables its maintenance uses";
+export const partsCatalogueLinked = () => !!partsShown();
 export const classesPath = (name) =>
   tabAt(name == null ? "tab=classes&scope=all" : `tab=classes&scope=all&class=${encodeURIComponent(name)}`);
+
+// A position class's own page, for a link from a position: its panel on the Classes tab when that's
+// switched on, else its row in Fleet forecasts (?class= opens its whole forecast: the periods, the
+// positions most at risk, the spares and how many to hold). A class with no fitted model isn't in
+// that list, so the page then lists the classes that have one.
+export const positionClassPath = (name) =>
+  (EXPLORER_PARTS_CLASSES_TABS ? classesPath(name) : `/forecasts?class=${encodeURIComponent(name)}`);
 
 export const MOVED = [
   // The reliability data library moved from Data to Models (9 Nov 2026), then to Libraries with
@@ -93,8 +109,8 @@ export const MOVED = [
   // The Demonstration test page is Test planning's first tab.
   { path: "/strategy/demonstration-test", to: "/strategy/test-planning" },
   // RCM studies were first at /rcm; they live under Maintenance.
-  { path: "/rcm", to: "/maintenance/rcm" },
-  { path: "/rcm/studies", to: "/maintenance/rcm" },
+  { path: "/rcm", to: RCM_STUDIES_PATH },
+  { path: "/rcm/studies", to: RCM_STUDIES_PATH },
   { path: "/rcm/studies/:id", to: "/maintenance/rcm/:id" },
   // Maintenance's own page (what's due, the open work orders) → its sub-pages:
   // Maintenance › Orders, with tabs for the open work orders, what's due soon and
@@ -114,6 +130,8 @@ export const MOVED = [
   { path: "/maintenance/classes/:name", to: tabAt("tab=classes&scope=all&class=:name") },
   { path: "/maintenance/parts", to: tabAt("tab=parts&scope=all") },
   { path: "/maintenance/parts/:id", to: "/asset-register/parts/:id" },
+  // What people send from the field is in Requests, with the problems reported in the browser.
+  { path: "/maintenance/field-reports", to: REQUESTS_PATH },
   // Design › Systems opens on its RBDs, the list of diagrams, at their own address.
   { path: "/systems", to: "/systems/rbds" },
   // Assets › Positions and Locations → one page, Assets › Explorer, arranged
@@ -177,8 +195,10 @@ export function movedHref(to, search = "", hash = "") {
 
 // Where an earlier address lands in this deployment: its row's `to`, except that
 // with work management turned off (workManagement.js) Maintenance's own address opens
-// on Packages, its landing page then, rather than on Orders.
-export function movedTarget(row, { workOrders = true } = {}) {
+// on Packages, its landing page then, rather than on Orders. `cmms`: false for an account with the
+// asset tree and failure reports alone, whose Maintenance is RCM studies, as its menu entry opens.
+export function movedTarget(row, { workOrders = true, cmms = true } = {}) {
+  if (!cmms && row.to === ORDERS_PATH) return RCM_STUDIES_PATH;
   if (!workOrders && row.to === ORDERS_PATH) return PACKAGES_PATH;
   return row.to;
 }

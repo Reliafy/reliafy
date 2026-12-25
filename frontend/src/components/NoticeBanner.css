@@ -1,0 +1,35 @@
+/* A deployment's notice above the app layout (NoticeBanner.jsx). */
+.notice-banner {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-2);
+  padding: var(--space-2) var(--space-4);
+  border-bottom: 1px solid var(--border);
+  background: var(--bg-subtle);
+  color: var(--text);
+  font-size: var(--fs-13);
+  line-height: var(--lh-13);
+}
+
+.notice-glyph {
+  font-weight: 600;
+  flex: none;
+}
+
+.notice-warning {
+  background: var(--warning-bg);
+  border-bottom-color: var(--warning-border);
+}
+
+.notice-warning .notice-glyph {
+  color: var(--warning-text);
+}
+
+.notice-danger {
+  background: var(--danger-bg);
+  border-bottom-color: var(--danger-border);
+}
+
+.notice-danger .notice-glyph {
+  color: var(--danger-text);
+}

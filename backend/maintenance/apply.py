@@ -20,12 +20,16 @@ and retire it made.
 
 from __future__ import annotations
 
+import contextlib
 import contextvars
 import hashlib
 import json
 import re
 from datetime import datetime, timedelta, timezone
 from typing import Any
+
+from backend.maintenance import calendar_tables, job_tables, plan_tables, request_tables, store_tables
+from backend.maintenance.write_classes import SCREEN_AREA
 
 MAX_OPS = 200
 MAX_DELETES = 50
@@ -45,12 +49,15 @@ DRY: contextvars.ContextVar = contextvars.ContextVar("maintenance_apply_dry", de
 #: Actions a batch can't carry: not tree edits, or with their own dry run, or
 #: with side effects outside the event log. They stay single calls.
 EXCLUDED = {
-    "reliability.fit_class_model", "topology.generate_rbd", "workspace.set_time_zone",
+    "reliability.fit_class_model", "topology.generate_rbd", "workspace.time_zone", "workspace.work_orders",
     "workspace.import_history", "parts.import_bom", "parts.build_positions", "item_classes.import",
-    "item_classes.load_starter", "item_classes.import_conditions", "manufacturers.link_by_name",
+    "item_classes.load_starter", "item_classes.import_conditions", "manufacturers.link_names",
     "positions.adopt_placements", "attachments.photo_link",
     "failure_modes.split_standard", "signals.add_snapshot", "signals.add_band", "signals.add_level", "signals.update_band",
-    "signals.set_storage_cap", "products.build", "models.link",
+    "signals.storage_cap", "products.build", "models.link", "positions.add_many", "visits.spread",
+    "fitments.fit_empty", "approvals.send", "approvals.answer", "approvals.withdraw", "people.set_rate",
+    *plan_tables.NOT_IN_A_BATCH, *calendar_tables.NOT_IN_A_BATCH, *job_tables.NOT_IN_A_BATCH,
+    *request_tables.NOT_IN_A_BATCH,
 }
 
 #: Delete-type actions: the argument naming what goes, for the confirm check.
@@ -61,15 +68,16 @@ DELETES = {
     "failure_modes.remove_standard": "standard_id",
     "failure_modes.merge": "failure_mode_id", "work_orders.cancel": "work_order_id",
     "work_orders.remove_entry": "entry_id", "measurements.void": "reading_id",
-    "measurements.retire_point": "point_id", "parts.retire": "part_id", "parts.remove_from_position": "listing_id",
+    "measurements.retire_point": "point_id", "parts.retire": "part_id", "parts.remove_listing": "listing_id",
     "parts.remove_component": "component_id", "parts.unlink": "other_part_id", "topology.disconnect": "interface_id",
     "topology.retire_group": "group_id", "item_classes.retire": "item_class_id",
     "item_classes.retire_condition": "condition_id", "item_classes.remove_condition": "condition_id",
     "manufacturers.retire": "manufacturer_id", "manufacturers.merge": "manufacturer_id",
     "attachments.remove_photo": "photo_id", "attachments.unlink_photo": "photo_id",
-    "attachments.remove_document": "document_id", "attachments.clear_coordinates": "target_id",
+    "attachments.remove_document": "document_id", "attachments.clear_coords": "target_id",
     "packages.retire": "package_id", "signals.retire_channel": "channel_id", "signals.remove_band": "point_id",
-    "products.clear": "product_id",
+    "products.clear": "product_id", "stops.remove": "stop_id", "order_views.remove": "view_id",
+    **store_tables.DELETES,
 }
 
 #: Creates, and the delete that undoes each: (action, the argument it takes).
@@ -82,6 +90,7 @@ CREATES = {
     "failure_modes.add_task": ("tasks.retire", "task_id"),
     "failure_modes.add_standard": ("failure_modes.remove_standard", "standard_id"),
     "tasks.create": ("tasks.retire", "task_id"), "work_orders.open": ("work_orders.cancel", "work_order_id"),
+    "work_orders.copy": ("work_orders.cancel", "work_order_id"),
     "measurements.add_point": ("measurements.retire_point", "point_id"), "parts.create": ("parts.retire", "part_id"),
     "topology.connect": ("topology.disconnect", "interface_id"),
     "topology.create_group": ("topology.retire_group", "group_id"),
@@ -89,7 +98,8 @@ CREATES = {
     "item_classes.create_condition": ("item_classes.retire_condition", "condition_id"),
     "manufacturers.create": ("manufacturers.retire", "manufacturer_id"),
     "attachments.add_document": ("attachments.remove_document", "document_id"),
-    "packages.create": ("packages.retire", "package_id"),
+    "packages.create": ("packages.retire", "package_id"), "stops.add": ("stops.remove", "stop_id"),
+    **store_tables.CREATES, **request_tables.CREATES,
 }
 
 #: Retires and the restore that undoes each (and back).
@@ -99,7 +109,7 @@ RESTORES = {
     "measurements.retire_point": "measurements.restore_point", "item_classes.retire": "item_classes.restore",
     "item_classes.retire_condition": "item_classes.restore_condition", "manufacturers.retire": "manufacturers.restore",
     "topology.disconnect": "topology.reconnect", "topology.retire_group": "topology.restore_group",
-    "attachments.remove_document": "attachments.restore_document",
+    "attachments.remove_document": "attachments.restore_doc",
     "packages.retire": "packages.restore",
 }
 RETIRES = {restore: retire for retire, restore in RESTORES.items()}
@@ -114,11 +124,13 @@ def _without_none(**kw) -> dict:
     return {k: v for k, v in kw.items() if v is not None}
 
 
-def _service_undo(area: str, arg: str, a: dict, r: dict) -> dict:
+def _service_undo(area: str, arg: str, a: dict, r: dict) -> dict | None:
     """The reverse of an out-of-service change: back to the mark it replaced, or none."""
     previous = r.get("previous")
     if not previous:
-        return {"do": f"{area}.back_in_service", "args": {arg: a.get(arg)}}
+        return {"do": f"{area}.in_service", "args": {arg: a.get(arg)}}
+    if r.get("dates"):
+        return None  # its tasks' dates moved with it: nothing puts those back
     return {"do": f"{area}.out_of_service", "args": _without_none(**{arg: a.get(arg)}, reason=previous.get("reason"),
                                                                     until=previous.get("until"),
                                                                     start=previous.get("from"))}
@@ -175,11 +187,15 @@ MOVES = {
     "packages.resume": lambda a, r: {"do": "packages.pause", "args": _without_none(
         package_id=a.get("package_id"), reason=(r.get("previous") or {}).get("reason") or "resumed by mistake",
         until=(r.get("previous") or {}).get("until"))},
+    # A visit put off or skipped: put back (a job a skip cancelled isn't reopened: it's raised again).
+    "visits.defer": lambda a, r: {"do": "visits.put_back", "args": {"target_id": a.get("target_id")}},
+    "visits.skip": lambda a, r: {"do": "visits.put_back", "args": {"target_id": r.get("id") or a.get("target_id")}},
     # Out of service and back: each put back by the other, with the mark it replaced.
     "positions.out_of_service": lambda a, r: _service_undo("positions", "position_id", a, r),
     "items.out_of_service": lambda a, r: _service_undo("items", "item_id", a, r),
-    "positions.back_in_service": lambda a, r: _service_undo("positions", "position_id", a, r),
-    "items.back_in_service": lambda a, r: _service_undo("items", "item_id", a, r),
+    "positions.in_service": lambda a, r: _service_undo("positions", "position_id", a, r),
+    "items.in_service": lambda a, r: _service_undo("items", "item_id", a, r),
+    **store_tables.MOVES,
 }
 
 #: The arranging actions the app's RCM tab sends as one batch per drop (``POST
@@ -205,7 +221,7 @@ ARRANGE = {
 _UPDATE_WORDS = ("update", "set_", "assign", "decide", "move", "link", "correct", "check", "status", "place",
                  "reorder", "stock", "labour", "part_used", "cost", "accept", "reject", "apply_", "exclude_",
                  "add_to_position", "add_component", "fit", "remove", "close", "generate", "record", "photo",
-                 "coordinates", "restore", "reconnect", "unlink_cause", "link_cause", "add_past")
+                 "coordinates", "restore", "reconnect", "receive", "receipt", "plan_part", "unlink_cause", "link_cause", "add_past")
 
 
 class BatchRefused(ValueError):
@@ -231,9 +247,10 @@ def classify(do: str) -> str:
     return "other"
 
 
-def parse(operations, tables: dict) -> list[dict]:
+def parse(operations, tables: dict, kept=()) -> list[dict]:
     """The operations checked for shape: a list of {ref?, do, args, confirm?},
-    each ``do`` a known write action, refs unique and never forward."""
+    each ``do`` a known write action, refs unique and never forward. ``kept``: operations stored by
+    a draft or a request, which may be ones a batch can't be given (plan_drafts.py)."""
     if not isinstance(operations, list) or not operations:
         raise BatchRefused("operations is a list of {do, args, ref?, confirm?}, at least one.")
     if len(operations) > MAX_OPS:
@@ -250,11 +267,15 @@ def parse(operations, tables: dict) -> list[dict]:
             raise BatchRefused(f"{at}: do is '<area>.<action>', e.g. 'positions.create'.")
         area, action = do.split(".", 1)
         table = tables.get(f"maintenance_{area}")
-        if table is None or action not in table[1]:
-            areas = ", ".join(sorted(t[len("maintenance_"):] for t in tables))
+        let_in = op in kept
+        if not let_in and (table is None or action not in table[1]):
+            # The areas a batch can use: not one whose every action is excluded (approvals).
+            names = {t[len("maintenance_"):]: actions for t, (_, actions) in tables.items()}
+            areas = ", ".join(sorted(a for a, actions in names.items()
+                                     if any(f"{a}.{x}" not in EXCLUDED for x in actions)))
             raise BatchRefused(f"{at}: no write action '{do}'. Areas: {areas}; each tool's description lists its "
                                "actions.")
-        if do in EXCLUDED:
+        if do in EXCLUDED and not let_in:
             raise BatchRefused(f"{at}: {do} isn't allowed in a batch (it has its own dry run, or acts outside the "
                                f"tree): call maintenance_{area} {action} on its own.")
         args = op.get("args")
@@ -262,7 +283,7 @@ def parse(operations, tables: dict) -> list[dict]:
             args = {}
         if not isinstance(args, dict):
             raise BatchRefused(f"{at} ({do}): args is an object of the action's arguments.")
-        if do == "attachments.add_document" and args.get("upload_id"):
+        if do == "attachments.add_document" and args.get("upload_id") and not let_in:
             raise BatchRefused(f"{at} ({do}): a PDF (upload_id) goes through maintenance attachments.add_document "
                                "on its own; in a batch, add a link (url).")
         ref = op.get("ref")
@@ -271,7 +292,7 @@ def parse(operations, tables: dict) -> list[dict]:
                 raise BatchRefused(f"{at}: ref is a short name (letters, digits, _ and -), e.g. 'p1'.")
             if ref in seen:
                 raise BatchRefused(f"{at}: ref '{ref}' is used twice.")
-        for name, _ in _refs_in(args):
+        for name, _ in _refs_in(args) if area != SCREEN_AREA else ():  # an "@" there is what somebody typed
             if name not in seen:
                 raise BatchRefused(f"{at} ({do}): @{name} isn't the ref of an earlier operation (refs can't point "
                                    "forward).")
@@ -371,6 +392,8 @@ def _names_of(m, node: dict) -> list[str]:
             out.append(f"{src[0]['name']} > {dst[0]['name']}")
     elif label == "Stock":
         pass
+    elif label == "PartOrder":
+        out += [node.get("reference") or "", m.s.out(m.org, node["id"], "ORDER_OF")[0]["part_number"]]
     return [x for x in out if x]
 
 
@@ -407,10 +430,10 @@ def _undo_for(op: dict, result) -> dict | None:
     do = op["do"]
     if do in CREATES:
         reverse, arg = CREATES[do]
-        if not isinstance(result, dict) or not result.get("id"):
+        if not isinstance(result, dict) or not result.get("id") or result.get("already_raised"):
             return None
         name = result.get("name") or result.get("text") or result.get("title") or result.get("part_number")
-        if do == "work_orders.open" and result.get("number") is not None:
+        if reverse == "work_orders.cancel" and result.get("number") is not None:
             name = f"#{result['number']}"
         return {"do": reverse, "args": {arg: result["id"]}, **({"confirm": name} if name else {})}
     if do in RESTORES:
@@ -466,14 +489,24 @@ def arrange(m, do: str, args: dict):
     return getattr(m, method)(*given)
 
 
+@contextlib.contextmanager
+def acting(m, dry: bool):
+    """Within it, a tool body acts on ``m``; ``dry``: and leaves what's kept outside the event log alone."""
+    token_m, token_dry = ACTIVE_M.set(m), DRY.set(dry)
+    try:
+        yield
+    finally:
+        ACTIVE_M.reset(token_m)
+        DRY.reset(token_dry)
+
+
 def run_pass(ops: list[dict], call, m, on_error: str, dry: bool) -> dict:
     """Run the operations in order through ``call(area, action, args)`` with
     ``m`` as the Maintenance they act on. Returns the per-op results."""
-    token_m, token_dry = ACTIVE_M.set(m), DRY.set(dry)
     results: list[dict] = []
     by_ref: dict[str, Any] = {}
     failed = None
-    try:
+    with acting(m, dry):
         for op in ops:
             entry = {"index": op["index"], "do": op["do"]}
             if op["ref"]:
@@ -483,7 +516,7 @@ def run_pass(ops: list[dict], call, m, on_error: str, dry: bool) -> dict:
                 continue
             at = f"op {op['index']} ({op['do']})"
             try:
-                args = resolve(op["args"], by_ref, at)
+                args = op["args"] if op["area"] == SCREEN_AREA else resolve(op["args"], by_ref, at)
                 result = call(op["area"], op["action"], args)
             except BatchRefused as err:
                 text = str(err)
@@ -511,9 +544,6 @@ def run_pass(ops: list[dict], call, m, on_error: str, dry: bool) -> dict:
             if undo:
                 entry["undo"] = undo
             results.append(entry)
-    finally:
-        ACTIVE_M.reset(token_m)
-        DRY.reset(token_dry)
     return {"results": results, "failed": failed}
 
 

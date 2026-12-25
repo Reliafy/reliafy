@@ -30,15 +30,16 @@ def _builtins() -> set:
 def registry(monkeypatch):
     from backend import config, mcp_server
     from backend.maintenance import mcp_tools
-    from backend.routers import api_tools, field_reports, maintenance_sync, public_api, support
+    from backend.routers import api_tools, field_reports, maintenance_exports, maintenance_sync, public_api, support
 
     monkeypatch.setattr(config, "MAINTENANCE_ENABLED", True)
     mcp_tools.register()
     actions = {(tool, a) for tool, (_, table) in mcp_server._all_tables().items() for a in table}
     plain = {t.name for t in mcp_server.mcp._tool_manager.list_tools()} - {t for t, _ in actions}
     # Fixed /api/v1 routes outside the tool registry: the offline sync (#802,
-    # #804) and field reports (v1_router) are mounted before the generic ones.
-    routers = [m.router for m in (public_api, support, api_tools, maintenance_sync)] + [field_reports.v1_router]
+    # #804), the maintenance export and field reports (v1_router) are mounted before the generic ones.
+    routers = [m.router for m in (public_api, support, api_tools, maintenance_sync, maintenance_exports)]
+    routers.append(field_reports.v1_router)
     fixed = [re.compile("^" + re.sub(r"\{[^/]+\}", "[^/]+", r.path) + "$")
              for rt in routers for r in rt.routes
              if r.path.startswith("/api/v1") and not r.path.startswith("/api/v1/{")]

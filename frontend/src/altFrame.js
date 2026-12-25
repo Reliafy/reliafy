@@ -6,11 +6,12 @@
 // plot (each tested level on probability paper), Calculator (the model at a
 // use stress), Diagnostics (can I trust it?) and Data (what it was fitted
 // to, and every parameter).
-import { formatNumber } from "./format.js";
+import { formatBound, formatCount, formatNumber, roundSig } from "./format.js";
 import { unitInText } from "./components/unitText.js";
 import { stressName, withUnit as nameWithUnit } from "./components/stressName.js";
-import { ciPct } from "./levels.js";
+import { ciLevelOf } from "./levels.js";
 import { stressExtrapolation } from "./extrapolation.js";
+import { checkFigure } from "./modelChecks.js";
 
 export const ALT_TAB_LABELS = {
   life: "Life-stress",
@@ -134,13 +135,12 @@ export function lifeLineFor(along, which, testedLives = null) {
   return { line, points };
 }
 
-// "β 0.78 (90% two-sided 0.63–0.96)".
+// "β 0.78 (0.63 to 0.96, 90% two-sided)".
 export function shapeWords(results) {
   const s = shapeParam(results);
   if (!s || !Number.isFinite(Number(s.value))) return null;
-  const ci = Array.isArray(s.ci) && s.ci.every((v) => Number.isFinite(Number(v)))
-    ? ` (${ciPct(results, 0.9)} two-sided ${formatNumber(s.ci[0])}–${formatNumber(s.ci[1])})` : "";
-  return `${s.symbol} ${formatNumber(s.value)}${ci}`;
+  const ci = Array.isArray(s.ci) ? s.ci.map(Number) : [];
+  return `${s.symbol} ${formatBound(s.value, { lower: ci[0], upper: ci[1] }, { level: ciLevelOf(results, 0.9), form: "sentence" })}`;
 }
 
 // ---- A temperature given in °C or °F ------------------------------------------
@@ -150,7 +150,7 @@ export function shapeWords(results) {
 // and asks the model in kelvin.
 
 export const enteredUnit = (s) => (s?.entered_unit === "°C" || s?.entered_unit === "°F" ? s.entered_unit : "");
-const tidy = (v) => Number(Number(v).toPrecision(12));
+const tidy = (v) => roundSig(Number(v), 12);
 export function fromKelvin(v, unit) {
   const k = Number(v);
   if (!Number.isFinite(k)) return k;
@@ -175,7 +175,7 @@ export function inputStressName(s) {
 
 // The use stress as typed (the user's units) → the model's units (kelvin),
 // or null while any is blank or not a number.
-export function useForModel(results, values) {
+export function stressAtUseFor(results, values) {
   const n = parseUse(values);
   if (!n) return null;
   const ss = results?.stresses || [];
@@ -226,6 +226,20 @@ export function seriesLabel(series, stresses) {
   }).join(" · ");
 }
 
+// The tested levels' key said once: "Temperature (°C)=60 · Load=0.5" and its like become the title
+// "Temperature (°C) · Load" over "60 · 0.5", so six levels fit above the chart on a phone. The labels
+// as they are when they don't all name the same stresses.
+export function levelKey(labels) {
+  const parts = (labels || []).map((l) => String(l ?? "").split(" · ").map((p) => {
+    const at = p.lastIndexOf("=");
+    return at < 0 ? null : [p.slice(0, at), p.slice(at + 1)];
+  }));
+  const names = (row) => (row.every(Boolean) ? row.map((p) => p[0]).join(" · ") : null);
+  const title = parts.length ? names(parts[0]) : null;
+  if (!title || parts.some((row) => names(row) !== title)) return { title: null, labels: labels || [] };
+  return { title, labels: parts.map((row) => row.map((p) => p[1]).join(" · ")) };
+}
+
 // "40 °C is 313.15 K" for a converted use stress; null when nothing is converted.
 export function kelvinWords(results, values) {
   const ss = results?.stresses || [];
@@ -257,9 +271,9 @@ export function failureWords(results) {
   const r = results || {};
   if (Number.isFinite(r.n_failures)) {
     const running = Number.isFinite(r.n) ? r.n - r.n_failures : 0;
-    return `${r.n_failures.toLocaleString("en-US")} failed${running > 0 ? `, ${running.toLocaleString("en-US")} still running` : ""}`;
+    return `${formatCount(r.n_failures)} failed${running > 0 ? `, ${formatCount(running)} still running` : ""}`;
   }
-  return Number.isFinite(r.n) ? `${r.n.toLocaleString("en-US")} observations` : null;
+  return Number.isFinite(r.n) ? `${formatCount(r.n)} observations` : null;
 }
 
 // The line under the model's name: the model, its shape, how far the life
@@ -269,7 +283,7 @@ export function altAnswerParts(results, { saved = null } = {}) {
   const parts = [];
   const add = (p) => p && parts.push(p);
   add(r.life_model ? `${r.life_model} model${r.distribution ? ` (${r.distribution})` : ""}` : r.distribution);
-  add(shapeWords(r));
+  add(shapeWords(r) && `shape ${shapeWords(r)}`);
   const lives = (r.levels || []).map((l) => l.characteristic_life).filter((v) => Number.isFinite(v));
   if (lives.length > 1) {
     add(`life ${formatNumber(Math.min(...lives))}–${withUnit(Math.max(...lives), r.unit)} across ${lives.length} tested levels`);
@@ -313,29 +327,23 @@ export function pWords(p) {
   return p < 0.001 ? "p < 0.001" : `p = ${formatNumber(p, { sig: 2 })}`;
 }
 
-const TONE = { ok: "good", warn: "caveat", fail: "bad" };
-
 // "Is the failure mechanism the same at every stress?" — SurPyval's
 // likelihood-ratio test of one shape at every tested level against a shape
 // for each (common_shape_test(), chi-squared on k − 1 degrees of freedom).
-// The test and what it means, never a verdict word: ``words`` is the line
+// The test's result as numbers, never a reading: ``words`` is the line
 // under the question, ``detail`` the statistic, each level's shape and any
-// level left out. A p-value under 0.05 is flagged to check (tone "caveat").
-export const SHAPE_ALPHA = 0.05;
+// level left out; ``figure`` the statistic and p-value for the card's head.
 export function shapeCheck(diag, results) {
   const r = results || {};
   if (r.distribution_id === "exponential" || (diag && diag.common_shape === null)) {
-    return { tone: null, words: "Nothing to test: an exponential has no shape, only a constant failure rate at each stress." };
+    return { figure: null, words: "Nothing to test: an exponential has no shape, only a constant failure rate at each stress." };
   }
   const s = diag?.common_shape;
   if (!s) return null;
-  if (!s.computed) return { tone: null, words: `Can't tell: ${s.detail}.` };
+  if (!s.computed) return { figure: null, words: `Can't tell: ${s.detail}.` };
   const p = pWords(s.p);
   const sym = shapeParam(r)?.symbol || s.parameter || "shape";
-  const differ = Number.isFinite(s.p) && s.p < SHAPE_ALPHA;
-  const words = differ
-    ? `The shapes differ (${p}): one ${sym} doesn't fit every tested stress, which can mean a different failure mechanism at some of them. Extrapolation is unreliable.`
-    : `The shapes are consistent (${p}): one ${sym} fits every tested stress, so extrapolating to the use stress rests on that.`;
+  const words = `Common-shape test (one ${sym} at every tested stress): ${p}.`;
   const ss = r.stresses || [];
   const parts = [];
   if (Number.isFinite(s.statistic) && Number.isFinite(s.df)) {
@@ -351,7 +359,7 @@ export function shapeCheck(diag, results) {
     ? `Left out of the test: ${left.join(", ")}. A level needs two failures for a shape of its own.`
     : null;
   return {
-    tone: differ ? "caveat" : null,
+    figure: checkFigure({ symbol: "χ²", statistic: s.statistic, p: s.p, fmtP: pWords }),
     words,
     detail: parts.length ? `${parts.join("; ")}.` : null,
     leftOut,
@@ -363,12 +371,11 @@ export function shapeCheck(diag, results) {
 export function lifeCheck(diag, results) {
   const s = diag?.life_stress;
   if (!s) return null;
-  if (!s.computed) return { tone: null, words: `Can't tell: ${s.detail}.` };
+  if (!s.computed) return { figure: null, words: `Can't tell: ${s.detail}.` };
   const p = pWords(s.p);
   const model = results?.life_model || "life";
-  if (s.verdict === "ok") return { tone: "good", words: `Yes: each level's own life sits on the ${model} line (${p}).` };
-  if (s.verdict === "warn") return { tone: "caveat", words: `Perhaps not: the levels stray a little from the ${model} line (${p}).` };
-  return { tone: "bad", words: `No: the levels' own lives stray from the ${model} line (${p}).` };
+  // The test's statistic and p-value for the card's head; the words are the test and its p-value.
+  return { figure: checkFigure({ statistic: s.statistic, p: s.p, fmtP: pWords }), words: `Lack-of-fit test against the ${model} line: ${p}.` };
 }
 
 // "Would another life model fit better?" — every other life model for the
@@ -376,17 +383,15 @@ export function lifeCheck(diag, results) {
 export function compareCheck(diag) {
   const rows = diag?.comparison || [];
   if (!rows.length) return null;
-  const better = rows.filter((r) => !r.current && Number.isFinite(r.delta) && r.delta < -2)
+  const lowerRows = rows.filter((r) => !r.current && Number.isFinite(r.delta) && r.delta < 0)
     .sort((a, b) => a.delta - b.delta);
-  if (!better.length) {
-    return { tone: "good", words: "No: none of the other life models fits clearly better (AIC lower by more than 2)." };
-  }
-  const lower = (r) => `AIC ${formatNumber(-r.delta, { sig: 2 })} lower`;
-  const best = better[0];
-  const offered = better.find((r) => r.life_model_id);
-  let words = `Yes: ${best.name} fits better (${lower(best)}${best.life_model_id ? "" : "; not offered here"})`;
-  if (!best.life_model_id && offered) words += `, and so does ${offered.name} (${lower(offered)})`;
-  return { tone: "caveat", words: `${words}. Prefer another only where its physics suits the stress.` };
+  if (!lowerRows.length) return { words: "Lowest AIC: this life model." };
+  const lower = (r) => `AIC ${formatNumber(-r.delta, { sig: 2 })} lower than this one`;
+  const best = lowerRows[0];
+  const offered = lowerRows.find((r) => r.life_model_id);
+  let words = `Lowest AIC: ${best.name} (${lower(best)}${best.life_model_id ? "" : "; not offered here"})`;
+  if (!best.life_model_id && offered) words += `; ${offered.name}: ${lower(offered)}`;
+  return { words: `${words}.` };
 }
 
 // "How far is the use stress from the tested stresses?" — the levels tested
@@ -407,12 +412,12 @@ export function distanceCheck(diag) {
   const hasUse = rows.some((r) => r.use != null);
   if (!hasUse) {
     words.push("Enter your use stress (on Life-stress or the Calculator) to see how far it is.");
-    return { tone: few.length ? "caveat" : null, words: words.join(" ") };
+    return { words: words.join(" ") };
   }
   if (!far.length && !few.length) {
-    return { tone: "good", words: "Close: the use stress is within one range-width of the tested stresses." };
+    return { words: "Use stress: within one range-width of the tested stresses." };
   }
-  return { tone: "caveat", words: words.join(" ") };
+  return { words: words.join(" ") };
 }
 
 // "1.07×" — a distance in range widths; "inside" for none.
@@ -430,7 +435,7 @@ export function distanceWords(r) {
 // the shared ExtrapolationNote). ``useModel``: the use stress in the model's
 // units (kelvin for a temperature); ``af``: the acceleration factor against
 // the reference. null when the use stress is within the tested stresses.
-export function useRangeWarning(results, useModel, af = null) {
+export function rangeWarningAtUse(results, useModel, af = null) {
   const ss = results?.stresses || [];
   const levels = results?.levels || [];
   if (!useModel || !levels.length) return null;

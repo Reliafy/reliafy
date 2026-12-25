@@ -35,20 +35,25 @@ P-08,1960,seal leak,B
 The sample *Pump failures by mode* has 72 pumps like this: 50 failed from three
 modes and 22 still running.
 
+Each unit needs one time. Failures known only to lie between two inspections
+can't be split by mode yet: give each one a single time in the file (the middle
+of the range is the usual choice), or fit every failure as one, which reads the
+ranges as they are.
+
 ## Fit by failure mode
 
 Go to **Modelling → Models → Non-repairable**, start a new model and choose **Fit to data**.
 Pick your file or dataset. Reliafy reads the dataset's columns and shows how in
 one line on the **Model** step; a blank mode is a unit still running. If the
-mode column isn't named as **failure mode**, press **Change** and choose it
-there (*optional, competing risks*).
+mode column isn't shown as **Failure mode**, press **Change** and choose it
+under **More columns**.
 
 When the file has no status column and some rows have no mode, the reading says
-so: *c = none: a blank failure mode is still running*. To treat every row as a
+so: *Failed or still running (c) = none: a blank failure mode is still running*. To treat every row as a
 failure instead, press **Change**, set the failure mode to none and use it for
 this fit only.
 
-You can still choose a column for **c** (*failed or still running*) under **Change** if your file has a status column
+You can still choose a column for **Failed or still running (c)** under **Change** if your file has a status column
 as well. Otherwise the blank modes say which units are running.
 
 The **Model** step reads *Failure modes from "failure_mode"
@@ -57,13 +62,13 @@ mode)**. No distribution is assumed: the curves come straight from the data.
 
 ![The Model step with a failure-mode column mapped: competing risks, and an optional column to compare groups](/guides/img/crisk-01-model-step.png)
 
-**Compare groups (optional)** takes a column such as site or supplier. Leave it
+**Compare groups** (optional) takes a column such as site or supplier. Leave it
 blank for now. Press **Fit by failure mode**, then **Save this model**.
 
 ## Read the result
 
-The model page has tabs: **Failure modes**, **Calculator**, **Diagnostics** and
-**Data** (and **Effects** when the fit has covariates). The line under the
+The model page has tabs: **Failure modes**, **Life by mode**, **Calculator**,
+**Diagnostics** and **Data** (and **Effects** when the fit has covariates). The line under the
 model's name gives the answer: the number of modes, the leading mode's chance
 by a round time near the last failure, the chance of failing from any mode, and
 the data.
@@ -86,11 +91,10 @@ mode, the same share on every tab), the share of units that failed from it
 | Seal leak | 21% | 13%–29% |
 | Impeller damage | 8.7% | 4.1%–15% |
 
-The reading under it says it in words: *Bearing wear causes 58% of failures by
-5,000 hours … Seal leak leads early; bearing wear overtakes it at about 2,810
-hours.* That's the practical point. Early in life, seal leaks are the problem
-to fix. Later, bearing wear takes over, and that's what a replacement interval
-should target.
+When the mode with the highest chance changes over time, **Highest chance by
+mode** under it says where: *Seal leak to 2,810 hours, then bearing wear*. In
+this sample, early in life seal leaks are the larger share; later, bearing wear
+takes over, which is the mode a replacement interval would target.
 
 ### Ask the model a question
 
@@ -98,17 +102,27 @@ The **Calculator** tab reads the same curves at any time you choose. **Chance
 by a time** gives each mode's chance of failing by then, with its 90% band, and
 the chance from any mode. **Time to a chance** turns it round: pick a mode (or
 **Any mode**) and a share of units, and it gives the time by which that share
-has failed, with the time we're 90% sure it's at least (a life, so the bound
-is one-sided, as for a B-life). If the curve never gets that high within the
+has failed, with its 90% one-sided lower bound (a life, so the bound is
+one-sided, as for a B-life). If the curve never gets that high within the
 data, it says how far it gets by the last time in the data instead.
 
 ### Life if a mode were eliminated
 
-Under the reading, **If a mode were eliminated** answers "what does fixing one
-mode buy?". For each mode it fits a Weibull to the other modes' failures, with
+The **Life by mode** tab charts the B10 now and with each mode gone, the longest
+first, with a dotted line at the life now. It answers "what does fixing one
+mode buy?". **If a mode were eliminated** lists the figures: for each mode it fits a Weibull to the other modes' failures, with
 the eliminated mode's failures counted as still running when they failed, and
-gives that life's B10 with its 90% one-sided lower bound. It assumes the modes
-act independently: fixing one doesn't change how the others wear.
+gives that life's B10 with its 90% one-sided lower bound. **As now** is a
+Weibull fitted to every mode's failures, the same method, so each "+N on now"
+compares like with like (the curves' own B10 is shown beside it). It assumes the
+modes act independently: fixing one doesn't change how the others wear.
+
+**Each mode on its own** gives each mode's own Weibull: its scale, its shape
+and its B10, fitted to that mode's failures with the others counted as still
+running. A shape above 1 means the mode comes with age, below 1 that it comes
+early. It's the life if that were the only mode. The **Data** tab lists the same scales and shapes with their
+90% two-sided intervals, and **⋯ › Download as Python** writes a script that
+fits them all again from your data.
 
 ### Can you trust it?
 
@@ -123,19 +137,19 @@ every failure time, and how the model was fitted.
 
 A common shortcut fits a distribution to one mode and treats every other
 failure as "still running". That answers a different question: how long a unit
-would last if no other mode existed. Add those up and you over-count, because a
+would last if no other mode existed (the one **Each mode on its own** answers). Add those up and you over-count, because a
 unit can only fail once. Cumulative incidence counts each unit once, by the
 mode that actually ended its life.
 
 ## Do the modes differ between groups?
 
-Fit again with a column in **Compare groups (optional)**, such as `site`. The
+Fit again with a column in **Compare groups** (optional), such as `site`. The
 panel gains a **By site** row; click it to open **Diagnostics**, where **Do the
 modes differ by site?** has **Gray's test** on each mode. The sample model
-already has this:
-
-> Seal leak differs by site (Gray's test, p < 0.001): by 5,000 hours, 35% of
-> site B's units fail from it, against 6.2% of site A's.
+already has this. A table gives the share of each site's units that failed from
+each mode by 5,000 hours, and the test's p-value, with any mode below 0.05
+picked out. Seal leaks do differ by site (p < 0.001): 35% of site B's units
+failed from one, against 6.2% of site A's.
 
 ![Gray's test by site: seal leaks differ, bearing wear and impeller damage don't clearly](/guides/img/crisk-03-by-site.png)
 
@@ -145,9 +159,10 @@ how site B installs or runs its seals.
 
 ## What drives each mode
 
-To measure how a factor changes each mode, tick it as a covariate in the Data
-step, under **Advanced (regression): covariates**. The Model step then offers
-two regressions by mode:
+To measure how a factor changes each mode, choose **Regression on Z** on the
+**Model** step, and tick the covariates to use. If your factor isn't there,
+press **Change** and add it to the dataset's **Covariates (Z)**. **Model** then
+offers two regressions by mode:
 
 - **Cause-specific Cox**: how each covariate changes the failure rate from each
   mode, among units still running. Use it to understand *why* a mode happens.
@@ -156,10 +171,9 @@ two regressions by mode:
   take.
 
 The result gains an **Effects** tab: each mode's ratio on a chart with its 90%
-interval, and each effect in words. The **Data** tab lists every coefficient with
-its p-value. With `duty_pct` as the covariate, the sample gives:
-
-> Each +1 in duty_pct multiplies the bearing wear failure rate by 1.14.
+interval, and each effect listed with its interval and p-value. The **Data** tab lists every coefficient with
+its p-value. With `duty_pct` as the only covariate, the sample's cause-specific Cox fit gives,
+per +1 of duty:
 
 | Failure mode | Hazard ratio | 90% interval | p-value |
 |---|---|---|---|

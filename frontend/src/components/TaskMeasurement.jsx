@@ -1,12 +1,16 @@
 import { useEffect, useRef, useState } from "react";
 import { getTaskMeasurement } from "../api.js";
-import { FormModal, fmtDate } from "./MaintenanceParts.jsx";
+import { fmtDate } from "./MaintenanceParts.jsx";
+import FormModal from "./ui/FormModal.jsx";
 import {
   RELATION_WORDS, atLastDoneText, checkChoice, choiceBody, choiceLabel, fieldBody, measurementLines, pointLabel,
   readingText, startChoice,
 } from "../taskMeasurement.js";
+import CounterOffer from "./CounterOffer.jsx";
 import "./TaskMeasurement.css";
 import { Radio, Select } from "./ui/Controls.jsx";
+import QuantityInput from "./ui/QuantityInput.jsx";
+import Loading from "./ui/Loading.jsx";
 
 const CALENDAR_UNITS = ["days", "weeks", "months", "years"];
 
@@ -19,16 +23,15 @@ function LastDoneReading({ name, lastDone, unit, estimate, mode, value, disabled
       <legend>Its reading when it was last done ({fmtDate(lastDone)})</legend>
       <Radio className="tm-opt" name={`${name}-reading`} checked={mode === "estimate"} disabled={disabled}
              onChange={() => onMode("estimate")}
-             label={<>Work it out from the date{estimate ? `: ${estimate}` : ""} <span className="tm-help">(marked as an estimate)</span></>} />
+             label={<>Work it out from the date{estimate ? `: ${estimate}` : ""} <span className="tm-help text-muted sm">(marked as an estimate)</span></>} />
       <Radio className="tm-opt tm-enter" name={`${name}-reading`} checked={mode === "enter"} disabled={disabled}
              onChange={() => onMode("enter")}
              label={<>
                <span>Enter it</span>
                {mode === "enter" && (
-                 <span className="tm-num">
-                   <input type="number" className="ctl" inputMode="decimal" step="any" value={value} disabled={disabled} autoFocus
-                          aria-label={`Reading when it was last done, in ${unit}`} onChange={(e) => onValue(e.target.value)} />
-                   <span>{unit}</span>
+                 <span className="tm-num cluster inline-flex gap-1-5">
+                   <QuantityInput label={`Reading when it was last done, in ${unit}`} suffix={unit || null} chars={8} value={value}
+                                  disabled={disabled} autoFocus onChange={onValue} />
                  </span>
                )}
              </>} />
@@ -45,13 +48,15 @@ function LastDoneReading({ name, lastDone, unit, estimate, mode, value, disabled
 // {point_id, last_done_reading?} (null: no change), and what's missing.
 // `compact` (the RCM task panel, Derryn, 23 Nov 2026: "no large empty bordered box"): one quiet line,
 // "Counts: <what> · Change…", the picker only once Change… is pressed; no box round it.
-export function TaskMeasurementField({ taskId, unit, disabled = false, onChange, compact = false }) {
+// `onCounter(text)` (with `rows`, the tree's): a counter can be added here, where the task has none to count.
+export function TaskMeasurementField({ taskId, unit, disabled = false, onChange, compact = false, onCounter = null, rows = null }) {
   const [view, setView] = useState(null);
   const [failed, setFailed] = useState(null);
   const [editing, setEditing] = useState(false);
   const [pick, setPick] = useState("");
   const [readingMode, setReadingMode] = useState("estimate");
   const [reading, setReading] = useState("");
+  const [attempt, setAttempt] = useState(0);
   const report = useRef(onChange);
   report.current = onChange;
 
@@ -63,7 +68,7 @@ export function TaskMeasurementField({ taskId, unit, disabled = false, onChange,
       setPick(v.chosen ? v.measurement?.id || "" : "");
     }, (e) => live && setFailed(e.message || "Couldn't read what it counts."));
     return () => { live = false; };
-  }, [taskId]);
+  }, [taskId, attempt]);
 
   useEffect(() => {
     if (!view || !editing) return report.current?.(null, null);
@@ -74,7 +79,7 @@ export function TaskMeasurementField({ taskId, unit, disabled = false, onChange,
   }, [view, editing, pick, readingMode, reading]);
 
   if (failed) return <p className="tm-help tm-err" role="alert">{failed}</p>;
-  if (!view) return <p className="tm-help">Reading what it counts…</p>;
+  if (!view) return <Loading inline as="p" label="Reading what it counts…" />;
   if (!view.by_use) return null;
   const lines = measurementLines(view, fmtDate);
   const relation = view.measurement?.relation && view.measurement.relation !== "here" ? RELATION_WORDS[view.measurement.relation] : "";
@@ -86,27 +91,34 @@ export function TaskMeasurementField({ taskId, unit, disabled = false, onChange,
   const norm = (u) => String(u || "").trim().toLowerCase().replace(/s$/, "");
   const unitChanged = !!unit && norm(unit) !== norm(view.unit);
   const Box = compact ? "div" : "fieldset";
+  // Nothing here, above or below counts its unit: the way on is a counter, not a list with nothing in it.
+  if (onCounter && !unitChanged && view.needs_counter) {
+    return (
+      <CounterOffer unit={view.needs_counter} position={view.subject} byDate={view.by_date} rows={rows} inForm={!compact}
+                    onAdded={(text) => { setAttempt((n) => n + 1); onCounter(text); }} />
+    );
+  }
   return (
-    <Box className={compact ? "tm-field tm-compact" : "tm-field"} {...(compact ? { role: "group", "aria-label": "Measurement" } : {})}>
+    <Box className={compact ? "tm-field tm-compact text-muted sm" : "tm-field"} {...(compact ? { role: "group", "aria-label": "Measurement" } : {})}>
       {!compact && <legend>Measurement</legend>}
       <p className="tm-counts">
-        {compact ? "Counted on: " : ""}{lines.counts}{relation && <span className="tm-help"> ({relation})</span>}
+        {compact ? "Counted on: " : ""}{lines.counts}{relation && <span className="tm-help text-muted sm"> ({relation})</span>}
         {compact && !editing && !unitChanged && (
           <> · <button type="button" className="link tm-change" disabled={disabled} onClick={() => setEditing(true)}>
             {view.measurement ? "Change…" : "Set one…"}
           </button></>
         )}
       </p>
-      {lines.reads && (!compact || editing) && <p className="tm-help">{lines.reads}</p>}
-      {lines.lastDone && (!compact || editing) && <p className="tm-help">{lines.lastDone}</p>}
+      {lines.reads && (!compact || editing) && <p className="tm-help text-muted sm">{lines.reads}</p>}
+      {lines.lastDone && (!compact || editing) && <p className="tm-help text-muted sm">{lines.lastDone}</p>}
       {unitChanged ? (
-        <p className="tm-help">Save the new unit first, then pick the measurement in it.</p>
+        <p className="tm-help text-muted sm">Save the new unit first, then pick the measurement in it.</p>
       ) : !editing ? (compact ? null : (
         <button type="button" className="link tm-change" disabled={disabled} onClick={() => setEditing(true)}>
           Change the measurement…
         </button>
       )) : (
-        <div className="tm-edit">
+        <div className="tm-edit stack">
           <label className="tm-label">
             <span>Count</span>
             <Select value={pick} disabled={disabled} onChange={(e) => setPick(e.target.value)} aria-label="Measurement to count">
@@ -115,7 +127,7 @@ export function TaskMeasurementField({ taskId, unit, disabled = false, onChange,
             </Select>
           </label>
           {!view.choices.length && (
-            <p className="tm-help">No other {view.unit} counter on this position, above or below it, or on the fitted item. Add one on the position first.</p>
+            <p className="tm-help text-muted sm">No other {view.unit} counter on this position, above or below it, or on the fitted item. Add one on the position first.</p>
           )}
           {view.last_done && pick !== was && (
             <LastDoneReading name={`tm-${taskId}`} lastDone={view.last_done} unit={view.unit} estimate={atLastDoneText(picked, view.unit)}
@@ -151,7 +163,7 @@ function MoveChoice({ view, there, state, many, disabled, onState }) {
              onChange={() => set("mode")("switch")}
              label={<>Count a measurement on {there} instead</>} />
       {!view.choices.length && (
-        <p className="tm-help tm-sub">{there} has no {view.unit} counter, and nor do the positions above or below it. Add one there first, or choose below.</p>
+        <p className="tm-help text-muted sm tm-sub">{there} has no {view.unit} counter, and nor do the positions above or below it. Add one there first, or choose below.</p>
       )}
       {state.mode === "switch" && view.choices.length > 0 && (
         <div className="tm-sub">
@@ -171,13 +183,11 @@ function MoveChoice({ view, there, state, many, disabled, onState }) {
       <Radio className="tm-opt" name={id} checked={state.mode === "calendar"} disabled={disabled} onChange={() => set("mode")("calendar")}
              label="Go by calendar time instead" />
       {state.mode === "calendar" && (
-        <div className="tm-sub tm-num">
+        <div className="tm-sub tm-num cluster inline-flex gap-1-5">
           <span>Every</span>
-          <input type="number" className="ctl" inputMode="decimal" min="0" step="any" value={state.interval} disabled={disabled} autoFocus
-                 aria-label={`How often ${view.name} falls due`} onChange={(e) => set("interval")(e.target.value)} />
-          <Select value={state.calendarUnit} disabled={disabled} aria-label="Calendar unit" onChange={(e) => set("calendarUnit")(e.target.value)}>
-            {CALENDAR_UNITS.map((u) => <option key={u} value={u}>{u}</option>)}
-          </Select>
+          <QuantityInput label={`How often ${view.name} falls due`} unitLabel="Calendar unit" min="0" value={state.interval}
+                         disabled={disabled} autoFocus onChange={set("interval")}
+                         units={CALENDAR_UNITS} unit={state.calendarUnit} onUnitChange={set("calendarUnit")} />
         </div>
       )}
     </fieldset>
@@ -204,7 +214,7 @@ export function MeasurementMoveModal({ need, onChoose, onCancel }) {
              await onChoose(Object.fromEntries(tasks.map((t) => [t.task_id, choiceBody(states[t.task_id], t)])));
            }}>
       <div className="tm-move">
-        <p className="tm-help">
+        <p className="tm-help text-muted sm">
           A measurement belongs to the position it describes. Say what {many ? "each task" : "the task"} should count once it moves, so
           its next due date stays right.
         </p>

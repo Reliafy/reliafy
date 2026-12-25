@@ -264,15 +264,15 @@ test("row menus: add a standard, a failure under it, change a failure's standard
   // Delete: the counted dialog; the failures breaching it go with it, and Undo brings them all back.
   menu = await menuOf(page, ph);
   await menu.getByRole("menuitem", { name: "Delete…" }).click();
-  const confirm = page.getByRole("dialog", { name: /and everything under it\?$/ });
-  await expect(confirm.getByTestId("delete-counts")).toContainText("2 functional failures");
+  const confirm = page.getByRole("alertdialog", { name: /and everything under it\?$/ });
+  await expect(confirm).toContainText("2 functional failures");
   await confirm.getByRole("button", { name: "Delete the performance standard" }).click();
   await expect(ph).toHaveCount(0);
   const high = trow(page, `^Functional failure: pH above 7.8 ${tag}`);
   await expect(high).toHaveCount(0);
   fn = await readFn(request, p.balance.id);
   expect(fn.standards.length).toBe(2);
-  await page.locator(".rcm-toast").getByRole("button", { name: "Undo" }).click();
+  await page.locator(".toast-screen").getByRole("button", { name: "Undo" }).click();
   await expect(high).toBeVisible();
   fn = await readFn(request, p.balance.id);
   expect(fn.standards.length).toBe(3);
@@ -460,7 +460,9 @@ test("at 400 px the rows held at the top while scrolling are the first row's own
   await held();
   let deepest = 0;
   let marked = 0;
-  for (let y = 54; y <= room; y += 54) {
+  // A row at a time, at the phone table row's own height (56 px since #1398).
+  const step = await page.locator(".tp-body > .tp-row").first().evaluate((el) => Math.round(el.getBoundingClientRect().height));
+  for (let y = step; y <= room; y += step) {
     // The held rows are drawn in the frame after the scroll.
     await scroller.evaluate((el, top) => new Promise((done) => {
       el.scrollTop = top;
@@ -499,9 +501,12 @@ test("screenshots: a product's RCM, and a function with three standards (SMOKE_S
   // smoke/seed.js added the smoke test pump skid.
   const { products } = await (await request.get(`${M}/products`)).json();
   const sampleId = products.find((x) => x.name === "Smoke test pump skid").id;
+  // The tree opens down to the row picked: Motor 1, whose RCM the skid was given.
+  const inside = async (id, name) => (await (await request.get(`${M}/positions/${id}`)).json()).children.find((c) => c.name === name).id;
+  const motor = await inside(await inside(sampleId, "Drive"), "Motor 1");
   for (const [w, h] of [[1280, 800], [400, 860]]) {
     await page.setViewportSize({ width: w, height: h });
-    await open(page, `/products/${sampleId}?view=rcm&sel=${sampleId}`);
+    await open(page, `/products/${sampleId}?view=rcm&sel=${motor}`);
     await expect(trow(page, "^Function: Drive the pump at 1,480 rpm").first()).toBeVisible();
     await page.waitForTimeout(300);
     await page.screenshot({ path: `${SHOTS}/rcm-standards-tree-product-${w}.png` });

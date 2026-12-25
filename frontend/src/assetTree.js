@@ -13,7 +13,7 @@
 // (/items); the tree shows an item only where it sits.
 
 import { EXPLORER_PATH } from "./navigation.js";
-import { filterRows } from "./outlineTree.js";
+import { codeKey, codeMatches, filterRows } from "./outlineTree.js";
 import { RCM_CHIPS, isRcmRow, rcmRowText } from "./explorerRcm.js";
 import { CHIPS as FMEA_CHIPS } from "./fmeaWorksheet.js";
 import { NOFAIL_HINT } from "./rcmWorksheet.js";
@@ -21,6 +21,8 @@ import { MEAS_CHIPS, isMeasRow } from "./explorerMeasurements.js";
 import { MODEL_CHIPS, isModelRow } from "./explorerModels.js";
 import { flattenClasses } from "./maintenanceItemClasses.js";
 import { riskText } from "./joint.js";
+import { formatCount } from "./format.js";
+import { explorerCmms } from "./explorerTabs.js";
 
 // The outline's own model (open to a level, flatten, pinned rows, the drawn
 // window, type-ahead), shared with the RCM worksheet.
@@ -31,7 +33,7 @@ export {
 export const ARRANGEMENTS = [
   { value: "positions", label: "Positions", title: "What each position does, inside what", tree: "Positions" },
   { value: "locations", label: "Locations", title: "Where things are", tree: "Locations" },
-  { value: "classes", label: "Classes", title: "What kind of thing is fitted: the item classes, each with its positions", tree: "Classes" },
+  { value: "classes", label: "Classes", title: "What kind of thing is fitted: the item classes (not the positions' own classes), each with its positions", tree: "Classes" },
 ];
 const MODES = new Set(ARRANGEMENTS.map((a) => a.value));
 
@@ -42,9 +44,17 @@ const RETIRED = new Set(["items", "flat"]);
 // The arrangement an address asks for (?arrange=), else the one used last
 // here, else Positions.
 export function arrangementOf(param, remembered) {
-  if (MODES.has(param)) return param;
-  if (RETIRED.has(param)) return "positions";
-  return MODES.has(remembered) ? remembered : "positions";
+  const modes = new Set(arrangementsOffered().map((a) => a.value));
+  if (modes.has(param)) return param;
+  if (RETIRED.has(param) || MODES.has(param)) return "positions";
+  return modes.has(remembered) ? remembered : "positions";
+}
+
+// The arrangements on offer: Classes (item classes) is the rest of Maintenance's, so an
+// account with the tree and failure reports alone (explorerTabs.js explorerCmms) has Positions
+// and Locations.
+export function arrangementsOffered() {
+  return explorerCmms() ? ARRANGEMENTS : ARRANGEMENTS.filter((a) => a.value !== "classes");
 }
 
 // The arrangement the Explorer shows: by positions on the RCM and FME(C)A
@@ -55,23 +65,29 @@ export function arrangementOf(param, remembered) {
 // nothing fitted), Classes; else as arrangementOf.
 export function arrangementFor({ param = null, remembered = null, rcm = false, scoped = false, classes = false } = {}) {
   if (rcm) return "positions";
-  if (scoped) return param === "locations" || (classes && param === "classes") ? param : "positions";
+  if (scoped) return param === "locations" || (classes && explorerCmms() && param === "classes") ? param : "positions";
   return arrangementOf(param, remembered);
 }
 
 // The arrangements one tree on show offers: an asset's tree, all three; a
 // product's design, Positions and Locations (`classes` as arrangementFor's).
 export function scopedArrangements(classes = false) {
-  return classes ? ARRANGEMENTS : ARRANGEMENTS.filter((a) => a.value !== "classes");
+  return classes && explorerCmms() ? ARRANGEMENTS : ARRANGEMENTS.filter((a) => a.value !== "classes");
 }
 
 // One tree's address for an arrangement (a product's page leaves Positions
 // out of it: that's how it opens), without a pin from the other arrangement.
-export function scopedArrangeQuery(params, mode, { ownPage = false } = {}) {
+// `sel`, when given, is the row carried into the new arrangement (carryOver's, null
+// for none): an address naming any other row stops naming it (the carried row is
+// picked as before, not written in). A place asset opened from Assets names itself
+// (?sel=root); kept on a switch to Positions, where the place is the tree's heading
+// and not a row, it read as an old link to the place and sent the tree back to Locations.
+export function scopedArrangeQuery(params, mode, { ownPage = false, sel } = {}) {
   const q = new URLSearchParams(params);
   if (ownPage && mode === "positions") q.delete("arrange");
   else q.set("arrange", mode);
   q.delete("pin");
+  if (sel !== undefined && q.has("sel") && q.get("sel") !== sel) q.delete("sel");
   return q;
 }
 
@@ -105,6 +121,34 @@ export function assetOf(data, row) {
     p = pos.get(p.parent_id);
   }
   return p ? p.id : null;
+}
+
+// A position or place just created, put into the tree read at once (the tree is read again
+// after, and that read replaces this): so the new row can be picked and shown straight away
+// instead of after the read lands. kind "position" or "location"; `made` is what the create
+// answered ({id, name, tag, position_class}); parentId and locationId what the dialog sent.
+// A position at no place of its own sits where its parent is (inherited). The same read back
+// when the row is already there or the read hasn't loaded.
+export function withNewRow(data, kind, made, { parentId = null, locationId = null } = {}) {
+  if (!data || !made?.id) return data;
+  if (kind === "location") {
+    const locations = data.locations || [];
+    if (locations.some((l) => l.id === made.id)) return data;
+    return { ...data, locations: [...locations, { id: made.id, name: made.name || "", parent_id: parentId ?? null }] };
+  }
+  const positions = data.positions || [];
+  if (positions.some((p) => p.id === made.id)) return data;
+  const parent = parentId ? positions.find((p) => p.id === parentId) : null;
+  const place = locationId ? (data.locations || []).find((l) => l.id === locationId) : null;
+  const location = place ? { id: place.id, name: place.name || "", inherited: false }
+    : parent?.location ? { ...parent.location, inherited: true } : null;
+  const row = { id: made.id, name: made.name || "", parent_id: parent ? parent.id : null };
+  if (made.tag) row.tag = made.tag;
+  if (made.position_class) row.position_class = made.position_class;
+  if (place) row.location_id = place.id;
+  if (location) row.location = location;
+  if (data.scope?.kind === "design") row.in_design = true; // as scopeTree marks a design's positions
+  return { ...data, positions: [...positions, row] };
 }
 
 // The asset a row id is in (assetOf's answer, from the id alone): a position, a place, or an item
@@ -155,6 +199,14 @@ export function rcmPositionOf(rcm, id) {
 export function opensAsset(data, row, mode) {
   if (!row || row.parent != null || mode === "classes" || (row.type !== "pos" && row.type !== "loc")) return false;
   return assetOf(data, row) === row.key;
+}
+
+// The arrangement an asset opens in from its top row: a place opened by Positions draws as the
+// tree's heading, not a row, so the click landed on its first position instead
+// (a click on the generator set opened its Alternator). A place opens by Locations, where it is a
+// row and is the one picked; anything else keeps the arrangement on show.
+export function assetOpenMode(row, mode) {
+  return row?.type === "loc" && mode === "positions" ? "locations" : mode;
 }
 
 // The Explorer's address for an arrangement, with any other query
@@ -256,12 +308,46 @@ export function panelRow(r) {
 }
 
 // The last group in Classes: positions with nothing fitted, or whose item has
-// no item class.
-export const NO_CLASS = { name: "No class", note: "Positions with nothing fitted, or whose item has no item class" };
+// no item class. It says "item class": a position may well have a position class.
+export const NO_CLASS = { name: "No item class", note: "Positions with nothing fitted, or whose item has no item class. "
+  + "Classes here are the items'; a position's own class is separate." };
+
+// The position classes of the positions in a row's group, most positions first: [{name, n}]. The way
+// from "No item class" to the class someone gave the positions.
+export function positionClassesIn(row, rows) {
+  const n = new Map();
+  for (const k of row?.kids || []) {
+    const name = rows.get(k)?.ref?.position_class;
+    if (name) n.set(name, (n.get(name) || 0) + 1);
+  }
+  return [...n].map(([name, count]) => ({ name, n: count })).sort((a, b) => b.n - a.n || byName(a, b));
+}
 
 // An item class's row key in the Classes arrangement (a class id alone could
 // be mistaken for a position's).
 export const classKey = (id) => `cls:${id}`;
+
+// Rows with the same name as another row of their kind (four "Hydraulic pump"s, one in each rig)
+// carry `where`: the name of the row they sit in (by Classes, of the position they're inside: 32 units'
+// "Door engine D01"s are all in one class), shown after the name so a click lands on the
+// right one (persona runs, Dec 2026). Rows named uniquely carry none.
+export function markTwins(rows) {
+  const seen = new Map();
+  for (const r of rows.values()) {
+    if (r.type !== "pos" && r.type !== "loc" && r.type !== "item") continue;
+    const k = `${r.type}:${String(r.ref?.name || "").trim().toLowerCase()}`;
+    if (!seen.has(k)) seen.set(k, []);
+    seen.get(k).push(r);
+  }
+  for (const same of seen.values()) {
+    if (same.length < 2) continue;
+    for (const r of same) {
+      const over = r.parent != null ? rows.get(r.parent) : null;
+      const up = over && (over.type === "cls" || over.key === "G:noclass") ? rows.get(r.ref?.parent_id) : over;
+      if (up?.ref?.name) r.where = up.ref.name;
+    }
+  }
+}
 
 // The display tree for one arrangement: rows {key, type (pos | loc | item |
 // cls | group), ref, parent, kids, depth, own, sum} keyed by id, and the tops.
@@ -432,6 +518,7 @@ export function buildDisplay(data, mode) {
   rollUp(rows, roots);
   let items = 0;
   for (const r of rows.values()) items += r.type === "item";
+  markTwins(rows);
   return { rows, roots, positions: positions.length, items };
 }
 
@@ -530,6 +617,19 @@ export function chipsFor({ tab = null, design = false } = {}) {
   return CHIPS.filter((c) => (!c.rcmOnly || (tab && (!c.tab || c.tab === tab))) && !(design && c.asset));
 }
 
+// The tag said quietly after a position's name in the tree: "" when it has none, or its name says it.
+export function rowTag(r) {
+  const tag = r.type === "pos" && !r.ref?.via ? String(r.ref?.tag || "").trim() : "";
+  return tag && !codeKey(r.ref.name).includes(codeKey(tag)) ? tag : "";
+}
+
+// A tag, serial or part number found however its dashes and spaces are typed: dp1a is DP-1A
+// (backend/codes.py, the same rule as the search).
+function hasCode(r, q) {
+  if (isRcmRow(r) || !r.ref) return false;
+  return codeMatches([r.ref.tag, r.ref.item?.serial, r.ref.serial, r.ref.part_number], q);
+}
+
 // The filter: the rows that match the text and every chip that's on (and the
 // extra test, if any), and every row on the way down to one (keep). null when
 // nothing filters.
@@ -537,12 +637,12 @@ export function computeFilter(display, { query = "", chips = [], extra = null } 
   const q = query.trim().toLowerCase();
   const tests = CHIPS.filter((c) => chips.includes(c.id));
   if (!q && !tests.length && !extra) return null;
-  return filterRows(display, (r) => (!q || rowText(r).includes(q))
+  return filterRows(display, (r) => (!q || rowText(r).includes(q) || hasCode(r, q))
     && (!tests.length || tests.every((c) => c.test(r)))
     && (!extra || extra(r)));
 }
 
-const plural = (n, one, many = `${one}s`) => `${n.toLocaleString("en-AU")} ${n === 1 ? one : many}`;
+const plural = (n, one, many = `${one}s`) => `${formatCount(n)} ${n === 1 ? one : many}`;
 
 // Derryn, 8 Nov 2026: hidden for now, may come back. False: the tree rows draw
 // no status markers (overdue, open work, alarm, open reports, not analysed,
@@ -634,7 +734,7 @@ export function statusWords(r) {
 }
 
 // What would put a position's own unschedulable tasks on dates, from why each
-// has no date (its limits' notes, e.g. "needs a hours counter on the
+// has no date (its limits' notes, e.g. "needs an hours counter on the
 // position"): "add an hours counter", "record its counter readings", or null
 // when there's no one fix for them all. `tasks`: the position's tasks (and its
 // item's) as the position read gives them.
@@ -690,7 +790,7 @@ export function summaryStatus(r, { risk = null, riskAsked = false, tasks = null 
 // "84 positions · 4 empty" for what's inside a row ("" for nothing).
 export function insideWords(r) {
   if (!r.sum.positions) return "";
-  return [plural(r.sum.positions, "position"), r.sum.empty ? `${r.sum.empty.toLocaleString("en-AU")} empty` : null]
+  return [plural(r.sum.positions, "position"), r.sum.empty ? `${formatCount(r.sum.empty)} empty` : null]
     .filter(Boolean).join(" · ");
 }
 
@@ -751,7 +851,7 @@ export function clampWidth(width, windowWidth) {
 // keeps the usual width, so the columns keep theirs. rows: [{depth, text}].
 // (The second review, Nov 2026: at 1440 px the RCM's long failure-mode names were still
 // cut, so the share and the cap went up from 0.36 and 600.)
-export const TREE_FIT = { charPx: 7, extraPx: 72, cap: 660, share: 0.43, from: 1400 };
+export const TREE_FIT = { charPx: 6.5, extraPx: 72, cap: 660, share: 0.43, from: 1400 };
 export function fitTreeWidth(rows, windowWidth) {
   if (!(windowWidth >= TREE_FIT.from)) return PANE.initial;
   let need = 0;

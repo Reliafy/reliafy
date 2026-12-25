@@ -14,28 +14,51 @@ import uuid
 from collections import OrderedDict
 from datetime import datetime, timezone
 
+import numpy as np
 import surpyval
 
-from backend import fitting, regression_bands
+from backend import fitting, life_bounds, regression_bands
 from backend.services import access
 from backend.db import from_doc, to_doc
 from backend.schema import Model
 from backend.units import canonical_unit
 from backend.services import datasets as datasets_service
+from backend.services.access import list_query as _list_query
+from backend.optional import left_out
 
 # Maps a persistent model id -> the ephemeral fitting cache id of its live,
 # re-fitted model. Bounded; entries are rebuilt on a miss.
 _LIVE: "OrderedDict[str, str]" = OrderedDict()
 _LIVE_MAX = 64
+# The saved model's ``updated_at`` each live model was built from, where known.
+# With several worker processes, another one may refit or change the model:
+# a live model built from an older version is then rebuilt, not served.
+_LIVE_AT: dict[str, str] = {}
 
 
+def _version(updated_at) -> str:
+    """``updated_at`` as stored: MongoDB keeps milliseconds, and may hand it
+    back without a time zone (UTC)."""
+    if isinstance(updated_at, datetime):
+        if updated_at.tzinfo is None:
+            updated_at = updated_at.replace(tzinfo=timezone.utc)
+        updated_at = updated_at.astimezone(timezone.utc)
+        return updated_at.replace(microsecond=updated_at.microsecond // 1000 * 1000).isoformat()
+    return str(updated_at)
 
-def _list_query(owner_id, shared=frozenset()):
-    """Owner-scoped filter, optionally unioned with directly-shared ids."""
-    query = {"owner_id": {"$in": access.owner_in(owner_id)}}
-    if shared:
-        return {"$or": [query, {"_id": {"$in": sorted(shared)}}]}
-    return query
+
+def _stale(model_id: str, model) -> bool:
+    """Whether the live model kept for ``model_id`` was built from an older
+    version of the saved model than ``model`` (another worker changed it)."""
+    seen = _LIVE_AT.get(model_id)
+    return seen is not None and seen != _version(getattr(model, "updated_at", None))
+
+
+def _forget_live(model_id: str) -> None:
+    _LIVE.pop(model_id, None)
+    _LIVE_AT.pop(model_id, None)
+
+
 
 class ModelNotFound(KeyError):
     """Raised when a model id is unknown."""
@@ -43,6 +66,11 @@ class ModelNotFound(KeyError):
 
 def _spec(model: Model) -> dict:
     return model.spec or {}
+
+
+#: Rows that may be one period's failures and what was in service at its end, every unit counted from new:
+#: the fit page's question wasn't answered, or was answered yes.
+ONE_PERIOD = ("unanswered", "yes")
 
 
 def save_model(
@@ -57,15 +85,22 @@ def save_model(
     owner_id: str = "",
     options: dict | None = None,
     covariate_units: dict | None = None,
+    reading_once: bool = False,
+    one_period: str | None = None,
 ) -> Model:
     """Fit and persist a model. Raises ``fitting.FitError`` on a bad fit.
+    ``reading_once``: the columns were read this way for this fit only
+    (``dataset_reading.last_model_mapping``).
     ``covariate_units`` (optional, regression only: ``{column: unit}``) is
-    kept in the spec, so a refit shows the same units (#265)."""
+    kept in the spec, so a refit shows the same units (#265).
+    ``one_period`` (ONE_PERIOD): kept with the results, for the note beside the life."""
     df = datasets_service.load_dataframe(dataset)
     result = fitting.fit(
         distribution_id, df, mapping, covariates, formula, unit, options=options,
         covariate_units=covariate_units,
     )
+    if one_period in ONE_PERIOD:
+        result["one_period"] = one_period
     # "Best fit" resolves to a concrete winner at fit time: persist that, so
     # the saved model (and its refit-on-demand spec) is stable forever.
     resolved_id = result.get("distribution_id", distribution_id)
@@ -93,6 +128,7 @@ def save_model(
             **({"covariate_units": result["covariate_units"]} if result.get("covariate_units") else {}),
             # How the dataset read its columns when this model was fitted.
             **({"reading": dict(dataset.reading)} if getattr(dataset, "reading", None) else {}),
+            **({"reading_once": True} if reading_once else {}),
         },
         results=result,
         serialized=serialized,
@@ -102,7 +138,7 @@ def save_model(
     db.models.insert_one(to_doc(model))
     # The fit just made is the saved model's live one: the calculator answers
     # from it at once, rather than each of its first requests fitting again.
-    keep_live(model.id, fcache)
+    keep_live(model.id, fcache, updated_at=model.updated_at)
     return model
 
 
@@ -118,6 +154,7 @@ def import_model(
     extras: dict | None = None,
     notes: str | None = None,
     source_dataset_id: str | None = None,
+    evidence: dict | None = None,
 ) -> Model:
     """Create a model from an external fit (e.g. a SurPyval notebook).
 
@@ -131,13 +168,27 @@ def import_model(
       Reliability functions and life metrics are available; there's no plot.
       ``notes`` and ``source_dataset_id`` (the dataset the parameters were
       fitted to elsewhere) are kept in the spec as references only — the
-      model is never refitted from that dataset.
+      model is never refitted from that dataset. ``evidence`` (``{"failures",
+      "total_time", "terminated"?}``) in place of ``params``: a constant rate
+      known as failures in a total time, with its exact bounds.
 
     Raises ``fitting.FitError`` on a bad distribution/params/data.
     """
     import pandas as pd
 
     distribution_id = fitting.resolve_distribution_id(distribution)
+    seen = None
+    if evidence:
+        from backend import exact_exponential
+
+        if distribution_id != "exponential":
+            raise fitting.FitError("Failures in a total time give a constant rate: use the exponential distribution.")
+        try:
+            seen = exact_exponential.experience(evidence.get("failures"), evidence.get("total_time"),
+                                                evidence.get("terminated") or exact_exponential.TIME)
+        except ValueError as exc:
+            raise fitting.FitError(str(exc)) from exc
+        params = [{"name": "failure_rate", "value": seen["r"] / seen["T"]}]
 
     if data and data.get("x"):
         x = list(data["x"])
@@ -167,7 +218,7 @@ def import_model(
         v = (extras or {}).get(key)
         if v is not None and float(v) != default:
             clean[key] = float(v)
-    result = fitting.result_from_params(distribution_id, params, clean or None, unit)
+    result = fitting.result_from_params(distribution_id, params, clean or None, unit, seen)
     spec = {"distribution_id": distribution_id, "unit": canonical_unit(unit),
             "params_only": True, "options": result.get("options") or None}
     if (notes or "").strip():
@@ -190,10 +241,58 @@ def import_model(
     return model
 
 
+def save_two_clock_from_params(db, uid: str, name: str, distribution: str, params: dict, unit: str | None = None,
+                               second_unit: str | None = None, usage_rate=None, notes: str | None = None) -> Model:
+    """Save a model on two clocks typed in from its parameters (``params``: the distribution's by
+    SurPyval name plus ``k``). Saved like a fitted one (kind two_clock, its live model serialised),
+    so missions, RBD blocks, the Explorer and forecasts take it the same way. Raises FitError."""
+    from backend import two_clocks
+
+    try:
+        live = two_clocks.from_params(distribution, params, canonical_unit(unit), second_unit or "")
+        result = two_clocks.params_result(live, distribution, canonical_unit(unit), usage_rate)
+    except two_clocks.TwoClockError as exc:
+        raise fitting.FitError(str(exc)) from None
+    grid = (result.get("at_rate") or {}).get("curves", {}).get("x") or [0.0, 1.0]
+    cache_id = fitting.store_live(live, grid)
+    fitting.stamp_unit(live, unit)
+    result["unit"] = fitting.model_unit(live, unit)
+    result["options"] = {two_clocks.UNIT_KEY: result["second_unit"]}
+    result["functions"] = {"model_id": cache_id}
+    result = fitting._json_safe(result)
+    spec = {"distribution_id": distribution, "unit": canonical_unit(unit), "params_only": True,
+            "options": result["options"]}
+    if (notes or "").strip():
+        spec["notes"] = notes.strip()
+    model = Model(
+        id=uuid.uuid4().hex,
+        name=name,
+        owner_id=uid,
+        dataset_id="",
+        kind=two_clocks.KIND,
+        distribution_id=distribution,
+        spec=spec,
+        results=result,
+        serialized=fitting.serialize_live(cache_id),
+        surpyval_version=getattr(surpyval, "__version__", None),
+        status="ready",
+    )
+    db.models.insert_one(to_doc(model))
+    keep_live(model.id, cache_id, updated_at=model.updated_at)
+    return model
+
+
+#: Earlier versions kept on a model edited from parameters (spec.versions).
+MAX_VERSIONS = 50
+
+
 def update_params(db, model_id: str, owner_id: str, distribution: str, params: list, unit: str | None = None) -> Model:
-    """Change a parameters-only model's numbers in place (same id: everything using it sees them):
-    a figure typed in wrong (an MTBF typed as a rate) is put right without unlinking and entering it
-    again. Only for a distribution saved from parameters alone; its notes and references stay.
+    """Change a parameters-only model's numbers or unit as a new version (same id: everything using
+    it takes them): a figure typed in wrong (an MTBF typed as a rate, a life saved in running hours
+    that's in flight hours) is put right without unlinking and entering it again. The version it
+    replaces is kept in ``spec.versions`` ({version, distribution_id, unit, params, from, to}) and
+    ``spec.version`` counts up, so its rows, missions and forecasts say it was edited. Only for a
+    distribution saved from parameters alone; its notes and references stay.
     Raises ModelNotFound, or FitError for one fitted to data or bad parameters."""
     model = get_model(db, model_id, owner_id)
     if model is None or model.owner_id != owner_id:
@@ -204,18 +303,33 @@ def update_params(db, model_id: str, owner_id: str, distribution: str, params: l
                                "fitted to data.")
     distribution_id = fitting.resolve_distribution_id(distribution)
     extras = {k: v for k, v in ((model.results or {}).get("extras") or {}).items() if k in ("gamma", "p", "f0", "hr")}
-    result = fitting.result_from_params(distribution_id, params, extras or None, unit)
     before = model.results
-    spec.update(distribution_id=distribution_id, unit=canonical_unit(unit), options=result.get("options") or None)
+    # A rate entered as failures in a total time keeps them while its figure stands (its unit put right);
+    # another figure has nothing behind it.
+    seen = (before or {}).get("rate_evidence") if [q.get("value") for q in (before or {}).get("params") or []] == \
+        fitting.param_values(distribution_id, params) else None
+    result = fitting.result_from_params(distribution_id, params, extras or None, unit, seen)
     now = datetime.now(timezone.utc)
+    # Each edit is a new version: the one it replaces is kept (its distribution, unit and numbers, and
+    # when it was made), so its history stays and what uses it can say it changed (never silently).
+    kept = [v for v in spec.get("versions") or [] if isinstance(v, dict)]
+    was = int(spec.get("version") or 1)
+    kept.append({"version": was, "distribution_id": model.distribution_id or spec.get("distribution_id"),
+                 "unit": (before or {}).get("unit") or spec.get("unit") or "",
+                 "params": [{"name": q.get("name"), "value": q.get("value")}
+                            for q in (before or {}).get("params") or [] if isinstance(q, dict)],
+                 "from": _version(model.updated_at), "to": now.isoformat()})
+    spec.update(distribution_id=distribution_id, unit=canonical_unit(unit), options=result.get("options") or None,
+                version=was + 1, versions=kept[-MAX_VERSIONS:], edited_at=now.isoformat())
     db.models.update_one({"_id": model_id, "owner_id": owner_id}, {"$set": {
         "results": result, "distribution_id": distribution_id, "spec": spec, "updated_at": now,
-        "surpyval_version": getattr(surpyval, "__version__", None)}})
-    _LIVE.pop(model_id, None)
+        "figures_changed_at": now, "surpyval_version": getattr(surpyval, "__version__", None)}})
+    _forget_live(model_id)
     from backend.services import workspace_changes
 
     workspace_changes.record_refit(db, model_id, owner_id, before, result)
     model.results, model.spec, model.distribution_id, model.updated_at = result, spec, distribution_id, now
+    model.figures_changed_at = now
     return model
 
 
@@ -254,20 +368,37 @@ def create_per_demand(db, uid: str, name: str, demands=None, failures=None, conf
 # picker built on it): condition-based (joint) models, which are fitted to
 # two tables and predict a unit given its readings, not a population's life.
 # They have their own list (``backend.services.joint``).
-SEPARATE_KINDS = ("joint",)
+# Correlated lives (a copula over two or more lives of one unit) are listed with
+# the non-repairable models on the Models page only (``list_models(...,
+# with_correlated=True)``): they are not one life, so no picker of a life model
+# (an RBD block, a calculator, a forecast) may offer them.
+SEPARATE_KINDS = ("joint", "correlated_lives")
+
+
+# What a list of models leaves in the database: the serialised live model (the calculator's)
+# and the results' curves and plot points, about 50 kB of a 50 kB model. A list of 500 models
+# read 25 MB for names, distributions and sizes.
+BRIEF_PROJECTION = {
+    "serialized": 0,
+    **{f"results.{k}": 0 for k in ("functions", "plot", "curves", "path", "survival_new", "risk", "one_sided",
+                                    "diagnostics")},
+}
 
 
 def list_models(db, owner_id: str | list[str], hidden=frozenset(), shared=frozenset(),
-                kinds: tuple | None = None) -> list[Model]:
+                kinds: tuple | None = None, brief: bool = False, with_correlated: bool = False) -> list[Model]:
     """The owner's models plus the shared samples, minus hidden samples.
     ``kinds``: only those kinds; by default every kind but the
-    :data:`SEPARATE_KINDS`."""
+    :data:`SEPARATE_KINDS`. ``brief``: without the serialised live model and
+    the results' curves (:data:`BRIEF_PROJECTION`), which only a model's own
+    page needs, for a list of hundreds."""
     query = _list_query(owner_id, shared)
-    kind_filter = {"kind": {"$in": list(kinds)}} if kinds else {"kind": {"$nin": list(SEPARATE_KINDS)}}
+    separate = [k for k in SEPARATE_KINDS if not (with_correlated and k == "correlated_lives")]
+    kind_filter = {"kind": {"$in": list(kinds)}} if kinds else {"kind": {"$nin": separate}}
     return [
         from_doc(Model, m)
         for m in db.models.find(
-            {"$and": [query, kind_filter]}
+            {"$and": [query, kind_filter]}, BRIEF_PROJECTION if brief else None
         ).sort("created_at", -1)
         if m["_id"] not in hidden
     ]
@@ -344,7 +475,7 @@ def update_fit(
         "options": result.get("options") or None,
         **({"covariate_units": result["covariate_units"]} if result.get("covariate_units") else {}),
     }
-    model.updated_at = datetime.now(timezone.utc)
+    model.updated_at = model.figures_changed_at = datetime.now(timezone.utc)
     fcache = (result.get("functions") or {}).get("model_id")
     model.serialized = fitting.serialize_live(fcache) if (fcache and result.get("kind") != "regression") else None
     db.models.update_one(
@@ -357,16 +488,32 @@ def update_fit(
             "serialized": model.serialized,
             "surpyval_version": getattr(surpyval, "__version__", None),
             "updated_at": model.updated_at,
+            "figures_changed_at": model.figures_changed_at,
         }},
     )
     # The cached live model is stale now: this refit's takes its place.
-    _LIVE.pop(model_id, None)
-    keep_live(model_id, fcache)
+    _forget_live(model_id)
+    keep_live(model_id, fcache, updated_at=model.updated_at)
     # Its answer before and after, for "what changed" (#41).
     from backend.services import workspace_changes
 
     workspace_changes.record_refit(db, model_id, owner_id, before_results, result)
     return model
+
+
+def figures_changed_at(db, model: Model) -> str | None:
+    """When the model's figures last changed (ISO), or None when that isn't known. For a model saved before
+    the date was recorded: its last change of parameters (``spec.edited_at``) or the last refit logged."""
+    if model.figures_changed_at is not None:
+        return model.figures_changed_at.isoformat()
+    edited = (model.spec or {}).get("edited_at")
+    if edited:
+        return str(edited)
+    row = db.model_refits.find_one({"model_id": model.id}, {"at": 1}, sort=[("at", -1)])
+    if row is None or not isinstance(row.get("at"), datetime):
+        return None
+    at = row["at"]
+    return (at if at.tzinfo else at.replace(tzinfo=timezone.utc)).isoformat()
 
 
 def rename_model(db, model_id: str, name: str, owner_id: str) -> Model:
@@ -380,6 +527,7 @@ def rename_model(db, model_id: str, name: str, owner_id: str) -> Model:
         {"_id": model_id, "owner_id": owner_id},
         {"$set": {"name": model.name, "updated_at": model.updated_at}},
     )
+    _restamp(model_id, model.updated_at)
     return model
 
 
@@ -398,6 +546,7 @@ def set_notes(db, model_id: str, notes: str, owner_id: str) -> Model:
         update["$unset"] = {"spec.notes": ""}
         model.spec = {k: v for k, v in (model.spec or {}).items() if k != "notes"}
     db.models.update_one({"_id": model_id, "owner_id": owner_id}, update)
+    _restamp(model_id, model.updated_at)
     return model
 
 
@@ -405,7 +554,7 @@ def delete_model(db, model_id: str, owner_id: str) -> None:
     result = db.models.delete_one({"_id": model_id, "owner_id": owner_id})
     if result.deleted_count == 0:
         raise ModelNotFound(model_id)
-    _LIVE.pop(model_id, None)
+    _forget_live(model_id)
 
 
 def public_results(model: Model) -> dict:
@@ -439,8 +588,9 @@ def public_results(model: Model) -> dict:
         # Cox PH has none, and says why.
         if results.get("method") == "bayesian_update":
             # Credible intervals, not confidence bounds: the same paths answer with the posterior's
-            # cri / quantile_cri (life_bounds, fitting.confidence_bounds), and the note says what they are.
-            functions["bands_note"] = results.get("ci_note") or "A Bayesian update has credible intervals, not confidence bounds."
+            # cri / quantile_cri (life_bounds, fitting.confidence_bounds), and the note says what they are
+            # at whatever level is asked (the stored ``ci_note`` is the parameters', at 90%).
+            functions["bands_note"] = life_bounds.CREDIBLE_CURVE_NOTE
             functions["confidence_path"] = f"/api/models/{model.id}/confidence"
             functions["life_path"] = f"/api/models/{model.id}/life"
         elif model.kind in ("distribution", "discrete", "nonparametric", fitting.more_models.FLEXIBLE_KIND) or \
@@ -451,6 +601,10 @@ def public_results(model: Model) -> dict:
             functions.update(regression_bands.notes(results))
         if model.kind == "regression":  # the residual plots (#61)
             functions["residuals_path"] = f"/api/models/{model.id}/residuals"
+        if model.kind == "correlated_lives":  # the joint reliability at one time per life
+            for key in ("confidence_path", "life_path", "evaluate_path"):
+                functions.pop(key, None)
+            functions["joint_path"] = f"/api/models/{model.id}/joint-reliability"
         results["functions"] = functions
     elif functions and is_params_only(model):
         # Made from parameters: the model is its parameters, so the calculator answers from them —
@@ -458,7 +612,9 @@ def public_results(model: Model) -> dict:
         functions = dict(functions)
         functions["evaluate_path"] = f"/api/models/{model.id}/evaluate"
         functions["life_path"] = f"/api/models/{model.id}/life"
-        if not results.get("rate_uncertainty"):  # a library rate shows its spread across plants instead
+        if results.get("rate_evidence"):  # failures in a total time: bounded exactly
+            functions["confidence_path"] = f"/api/models/{model.id}/confidence"
+        elif not results.get("rate_uncertainty"):  # a library rate shows its spread across plants instead
             functions["bands_note"] = PARAMS_ONLY_BOUNDS_NOTE
         results["functions"] = functions
     return results
@@ -479,7 +635,6 @@ def _params_live(model: Model) -> str | None:
     isn't one (or its parameters no longer make a model)."""
     if not is_params_only(model):
         return None
-    import numpy as np
 
     results = model.results or {}
     dist_id = results.get("distribution_id") or model.distribution_id
@@ -489,7 +644,10 @@ def _params_live(model: Model) -> str | None:
     try:
         live = entry["dist"].from_params(fitting.param_values(dist_id, results["params"]),
                                          **fitting.surpyval_extras(results.get("extras")))
+        if results.get("rate_evidence"):
+            live.rate_evidence = results["rate_evidence"]
     except Exception:  # noqa: BLE001 - parameters that make no model: not found, as before
+        left_out("models._params_live")
         return None
     grid = ((results.get("functions") or {}).get("curves") or {}).get("x") or []
     return fitting.store_live(live, np.asarray(grid, dtype=float))
@@ -531,7 +689,9 @@ def _live_cache_id(db, model_id: str, owner_id: str | list[str]) -> str:
 
     def cached():
         cache_id = _LIVE.get(model_id)
-        return cache_id if cache_id is not None and cache_id in fitting._MODEL_STORE else None
+        if cache_id is None or cache_id not in fitting._MODEL_STORE or _stale(model_id, model):
+            return None
+        return cache_id
 
     cache_id = cached()
     if cache_id is not None:
@@ -547,11 +707,12 @@ def _live_cache_id(db, model_id: str, owner_id: str | list[str]) -> str:
                 try:
                     cache_id = fitting.restore_live(model.serialized)
                 except Exception:  # noqa: BLE001 - fall back to a fresh fit
+                    left_out("models._live_cache_id")
                     cache_id = None
             if cache_id is None:
                 cache_id = _params_live(model)  # no data to refit: the model is its parameters
             if cache_id is None:
-                cache_id = _with_hazard_ratio(model, _refit(model))
+                cache_id = _with_adjustment(model, _refit(model))
             if model.kind == "two_clock":
                 # The second clock's unit is the saved model's ("starts" for one saved before it had one),
                 # however the live fit came back (its to_dict, or a refit that guesses from the column).
@@ -565,9 +726,20 @@ def _live_cache_id(db, model_id: str, owner_id: str | list[str]) -> str:
             fitting.stamp_unit((fitting._MODEL_STORE.get(cache_id) or {}).get("model"),
                                (model.results or {}).get("unit") or _spec(model).get("unit"))
             _LIVE[model_id] = cache_id
+            _LIVE_AT[model_id] = _version(model.updated_at)
             while len(_LIVE) > _LIVE_MAX:
-                _LIVE.popitem(last=False)
+                _LIVE_AT.pop(_LIVE.popitem(last=False)[0], None)
     return cache_id
+
+
+def live_model(db, model: Model, owner_id) -> object:
+    """A saved model's live SurPyval model (rehydrated from its saved fit, else refitted).
+    Raises ``ModelNotFound``."""
+    entry = fitting._MODEL_STORE.get(_live_cache_id(db, model.id, owner_id))
+    live = (entry or {}).get("model")
+    if live is None:
+        raise ModelNotFound(model.id)
+    return live
 
 
 def two_clock_live(db, model: Model, owner_id) -> object:
@@ -644,7 +816,6 @@ def evaluate_at(db, model: Model, times, owner_id, covariates: dict | None = Non
     regression models, ``"covariates": [{name, value, source}]``. Non-finite
     values are None. Raises ``fitting.FitError`` for bad covariates.
     """
-    import numpy as np
     import pandas as pd
 
     t = np.asarray([float(v) for v in times], dtype=float)
@@ -680,6 +851,7 @@ def evaluate_at(db, model: Model, times, owner_id, covariates: dict | None = Non
                     f = getattr(live, fn)
                     y = np.asarray(f(t) if Z is None else f(t, Z), dtype=float).ravel()
             except Exception:  # noqa: BLE001 - a function the model lacks is just absent
+                left_out("models.evaluate_at")
                 y = np.full(t.shape, np.nan)
             out["values"][fn] = [float(v) if np.isfinite(v) else None for v in y]
         if used is not None:
@@ -707,7 +879,7 @@ def confidence(db, model_id: str, params: dict, owner_id: str, x_min=None, x_max
     """Confidence bounds of a saved model's function (configurable level /
     bound), re-fitting on demand if the live model isn't cached."""
     model = get_model(db, model_id, owner_id)
-    if model is not None and is_params_only(model):
+    if model is not None and is_params_only(model) and not (model.results or {}).get("rate_evidence"):
         raise fitting.FitError(PARAMS_ONLY_BOUNDS_NOTE)
     return fitting.confidence_bounds(
         _live_cache_id(db, model_id, owner_id),
@@ -726,8 +898,6 @@ def life(db, model_id: str, body: dict, owner_id) -> dict:
     reliabilities (#288), of a saved model — see
     :func:`backend.life_bounds.answer`. Re-fits on demand like
     :func:`confidence`; a fit with no finite maximum gets values only."""
-    from backend import life_bounds
-
     model = get_model(db, model_id, owner_id)
     if model is None:
         raise ModelNotFound(model_id)
@@ -736,7 +906,7 @@ def life(db, model_id: str, body: dict, owner_id) -> dict:
     if regression_bands.is_regression(entry):  # at the body's covariates (#54)
         return regression_bands.life_answer(entry.get("model"), entry["fields"], body, no_finite_maximum=no_max)
     out = life_bounds.answer(entry.get("model"), body, no_finite_maximum=no_max)
-    if is_params_only(model) and out.get("bounds_note"):
+    if is_params_only(model) and out.get("bounds_note") and not (model.results or {}).get("rate_evidence"):
         out["bounds_note"] = PARAMS_ONLY_BOUNDS_NOTE
     return out
 
@@ -754,12 +924,15 @@ def compare(db, model: Model) -> dict:
     # Only the options Best fit applies to every candidate, and how the fit read
     # the censor column (the flip, or a status column's words: "F"/"S" mapped to
     # 0/1). Without the mapping a status column isn't numbers and nothing fits.
+    # The fit method too: an MPS fit is ranked among MPS fits, never against
+    # maximum-likelihood ones (their AICs aren't comparable). A probability-plot
+    # fit's own plotting choices apply to one distribution, so they stay out.
     options = {k: v for k, v in (spec.get("options") or {}).items()
-               if k in ("offset", "zi", "lfp", fitting.CENSOR_INVERT_KEY, fitting.CENSOR_MAP_KEY)}
+               if k in ("offset", "zi", "lfp", "how", fitting.CENSOR_INVERT_KEY, fitting.CENSOR_MAP_KEY)}
     result = fitting.fit(fitting.BEST_ID, datasets_service.load_dataframe(dataset),
                          spec.get("mapping", {}), unit=spec.get("unit"), options=options)
     selection = result.get("selection") or {}
-    return {k: selection[k] for k in ("criterion", "candidates", "failed") if k in selection}
+    return {k: selection[k] for k in ("criterion", "candidates", "failed", "left_out") if k in selection}
 
 
 def get_live_model(db, model_id: str, owner_id: str | list[str]) -> dict | None:
@@ -783,8 +956,16 @@ def get_live_model(db, model_id: str, owner_id: str | list[str]) -> dict | None:
         try:
             live = recurrent_service.get_live_model(db, ref, owner_id)
         except Exception:  # noqa: BLE001 - a fit that can't be rebuilt reads as not found
+            left_out("models.get_live_model")
             return None
         return {"model": live, "name": doc.name, "results": doc.results or {}, "spec": doc.spec or {}}
+    if isinstance(model_id, str) and model_id.startswith("rbd:"):
+        # A sub-system block on a repairable diagram (rbd_repairable_expand): the saved diagram's
+        # graph, in the same owner scope as every other block's model.
+        from backend.services import rbds as rbds_service
+
+        doc = rbds_service.get_rbd(db, model_id[len("rbd:"):], owner_id)
+        return {"graph": doc.graph or {}, "name": doc.name} if doc is not None else None
     model = get_model(db, model_id, owner_id)
     if model is None:
         return None
@@ -805,6 +986,30 @@ def get_live_model(db, model_id: str, owner_id: str | list[str]) -> dict | None:
     return fitting._MODEL_STORE.get(_live_cache_id(db, model_id, owner_id))
 
 
+def live_entry_with_data(db, model_id: str, owner_id: str | list[str]) -> dict | None:
+    """:func:`get_live_model`, but with the fit's data on it, for what needs the data as well as the
+    parameters (the likelihood contour, the goodness-of-fit test). A saved fit rehydrated from its
+    ``to_dict`` (another worker, a restart: so any model fitted through the API and opened in the app
+    elsewhere) has no data; it's refitted from its dataset here, same spec, so same parameters, and kept
+    as the live model. ``None``, or the entry without data, when there's no dataset to refit from."""
+    entry = get_live_model(db, model_id, owner_id)
+    live = (entry or {}).get("model")
+    if live is None or getattr(live, "data", None) is not None:
+        return entry
+    model = get_model(db, model_id, owner_id)
+    if model is None or not model.dataset_id or _spec(model).get("method") == "bayesian_update":
+        return entry
+    try:
+        cache_id = _with_adjustment(model, _refit(model))
+    except (ModelNotFound, fitting.FitError):
+        return entry
+    refit = fitting._MODEL_STORE.get(cache_id)
+    if not refit or getattr(refit.get("model"), "data", None) is None:
+        return entry
+    keep_live(model_id, cache_id, replace=True, updated_at=model.updated_at)
+    return refit
+
+
 def metrics_at_covariate_means(db, model: Model, owner_id) -> dict | None:
     """A regression model's median / B10 / MTTF at its covariate means (#265):
     as stored with the fit, or — for a model saved before — from the live
@@ -819,6 +1024,7 @@ def metrics_at_covariate_means(db, model: Model, owner_id) -> dict | None:
     try:
         entry = get_live_model(db, model.id, owner_id)
     except Exception:  # noqa: BLE001 - dataset gone / no longer fits: none
+        left_out("models.metrics_at_covariate_means")
         return None
     if not entry or entry.get("model") is None:
         return None
@@ -847,17 +1053,26 @@ def _refit(model: Model) -> str:
     return cache_id
 
 
-def _with_hazard_ratio(model: Model, cache_id: str) -> str:
+def _with_adjustment(model: Model, cache_id: str) -> str:
     """A refit of a model adjusted for conditions (model_adjust.py) is its original's fit: the
-    saved hazard ratio is set on it again (SurPyval's ``hr``), so the live model is the saved one."""
-    hr = ((model.results or {}).get("extras") or {}).get("hr")
+    saved hazard ratio is set on it again (SurPyval's ``hr``) and its life scaled again
+    (``rescale_time``), so the live model is the saved one."""
+    results = model.results or {}
+    hr = (results.get("extras") or {}).get("hr")
+    scale = (results.get("adjusted") or {}).get("total_life_scale")
     entry = fitting._MODEL_STORE.get(cache_id) or {}
-    live = entry.get("model")
-    if hr is None or live is None or getattr(live, "hr", 1) == float(hr):
+    live, grid = entry.get("model"), entry.get("grid")
+    if live is None:
         return cache_id
     from backend.services import model_adjust
 
-    return fitting.store_live(model_adjust.with_hr(live, float(hr)), entry.get("grid"))
+    adjusted = live
+    if hr is not None and getattr(live, "hr", 1) != float(hr):
+        adjusted = model_adjust.with_hr(adjusted, float(hr))
+    if scale is not None and float(scale) != 1.0:
+        adjusted = model_adjust.with_scale(adjusted, float(scale))
+        grid = None if grid is None else np.asarray(grid, dtype=float) * float(scale)
+    return cache_id if adjusted is live else fitting.store_live(adjusted, grid)
 
 
 def _refit_result(model: Model, dataset) -> dict:
@@ -877,15 +1092,27 @@ def _refit_result(model: Model, dataset) -> dict:
     return result
 
 
-def keep_live(model_id: str, cache_id: str | None, replace: bool = False) -> None:
+def keep_live(model_id: str, cache_id: str | None, replace: bool = False, updated_at=None) -> None:
     """Keep a refit's live model as the saved model's (for the calculator),
-    unless it already has one and ``replace`` is false."""
+    unless it already has one and ``replace`` is false. ``updated_at`` is the
+    saved version it was fitted for, when known (see :func:`_stale`)."""
     if not cache_id or (model_id in _LIVE and not replace):
         return
     _LIVE[model_id] = cache_id
     _LIVE.move_to_end(model_id)
+    if updated_at is not None:
+        _LIVE_AT[model_id] = _version(updated_at)
+    else:
+        _LIVE_AT.pop(model_id, None)
     while len(_LIVE) > _LIVE_MAX:
-        _LIVE.popitem(last=False)
+        _LIVE_AT.pop(_LIVE.popitem(last=False)[0], None)
+
+
+def _restamp(model_id: str, updated_at) -> None:
+    """A change that leaves the fit as it was (a name, notes): the live model
+    kept here still stands for the new version."""
+    if model_id in _LIVE_AT:
+        _LIVE_AT[model_id] = _version(updated_at)
 
 
 def ensure_validation(db, model: Model) -> dict | None:

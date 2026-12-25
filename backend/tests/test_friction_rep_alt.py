@@ -8,7 +8,6 @@ matplotlib.use("Agg")
 
 import mongomock
 import numpy as np
-import pandas as pd
 
 from backend import alt
 from backend import recurrent_models as rm

@@ -5,15 +5,22 @@ import Select from "./Select.jsx";
 import TablePane from "./TablePane.jsx";
 import MaintenanceTask, { TradeRates } from "./MaintenanceTask.jsx";
 import RbdTaskUses from "./RbdTaskUses.jsx";
-import PanelKind from "./PanelKind.jsx";
-import { CloseIcon, ExpandIcon, ShrinkIcon } from "./icons.jsx";
-import { useSendOnce } from "./MaintenanceParts.jsx";
+import { LevelIcon } from "./PanelKind.jsx";
+import Panel from "./Panel.jsx";
+import { panelMode } from "./panel.js";
+import { useSendOnce } from "./ui/useSendOnce.js";
 import { AddPackageDialog, PackageTasks, PackageView, overdueNote } from "./LsaPanel.jsx";
 import { latestOnly } from "../explorerMissions.js";
-import { EXTRA_TYPE, PKG_REF_TYPE, PKG_TYPE, levelDueCell, packageCell, packageWhere, rankPackages, taskCell, visitFor } from "../explorerTasks.js";
+import { EXTRA_TYPE, PKG_REF_TYPE, PKG_TYPE, levelDueCell, packageCell, rankPackages, taskCell, visitFor } from "../explorerTasks.js";
 import { cadenceWords, ordinal, packageScope, taskOnText } from "../lsaTab.js";
 import "./LsaPanel.css";
 import "./TaskTreeTable.css";
+import { formatCount } from "../format.js";
+import { addedNote } from "../packageLimits.js";
+import Loading from "./ui/Loading.jsx";
+import Callout from "./ui/Callout.jsx";
+import LoadFailed from "./LoadFailed.jsx";
+import EmptyState from "./ui/EmptyState.jsx";
 
 // The Explorer's Maintenance tab is the tree with each position's tasks in it (explorerTasks.js),
 // like the Modelling and Missions tabs: the read of every task in the asset opened, each task
@@ -96,12 +103,16 @@ export function PackageCell({ r, col }) {
   return <span className={col.num ? "ml-num" : "ml-src"} title={c.title || c.text}>{c.text}</span>;
 }
 
+const DueChip = ({ due, word }) => (
+  <Chip tone={due.overdue ? "danger" : "neutral"} title={due.title || undefined}>{due.overdue ? "Overdue" : word} {due.words}</Chip>
+);
+
 // A row's second line on a phone: a task's interval, next due and cost; a level's roll-up.
 export function taskPhoneRow(r, rollup) {
   if (r.type === PKG_TYPE) {
     const due = packageCell(r, "due");
     return { line: [packageCell(r, "interval").text, packageCell(r, "package").text, packageCell(r, "cost").text].filter(Boolean).join(" · "),
-      status: <Chip tone="neutral" title={due.title || undefined}>{due.words ? `Next ${due.words}` : "Package"}</Chip> };
+      status: due.words ? <DueChip due={due} word="Next" /> : <Chip tone="neutral" title={due.title || undefined}>Package</Chip> };
   }
   if (r.type === PKG_REF_TYPE) return { line: `On ${r.ref.on}`, status: null };
   if (r.type === EXTRA_TYPE) return { line: "", status: null };
@@ -114,7 +125,7 @@ export function taskPhoneRow(r, rollup) {
   const cost = taskCell(t, "cost");
   return {
     line: [taskCell(t, "interval").text, cost.text ? `${cost.text} each time` : null, t.package?.name, t.support?.text].filter(Boolean).join(" · "),
-    status: due.words ? <Chip tone={due.overdue ? "danger" : "neutral"} title={due.title || undefined}>{due.overdue ? "Overdue " : "Due "}{due.words}</Chip> : null,
+    status: due.words ? <DueChip due={due} word="Due" /> : null,
   };
 }
 
@@ -124,47 +135,34 @@ export function taskPhoneRow(r, rollup) {
 // The head (where it is, Expand or Back to table, Close) is the same as the Models and RCM panels';
 // the task's form draws its own title, body and footer under it, so its Save sits in the footer.
 // `needs`: open the form's What it needs section (?needs=1: an old address, or a link to it).
-export function TaskSide({ holder, taskId = null, taskName = "", rates = false, needs = false, section = null, respond = null, phone, expanded = false, onExpand, onCollapse, headingRef, onClose, onDone, onChanged, onOptimise = null }) {
+export function TaskSide({ holder, taskId = null, taskName = "", rates = false, needs = false, section = null, respond = null, phone, expanded = false, onExpand, onCollapse, headingRef, onClose, onDone, onChanged, onOptimise = null, dirtyRef = null, rows = null }) {
   const title = rates ? "Trade rates" : taskId ? (taskName || "Maintenance task") : respond ? "Add a response" : "Add a task";
-  // The compact title line the RCM's task panel has too (PanelKind): the spanner, "Task · <where>".
-  const head = (
-    <div className="rw-panel-head">
-      {rates ? <div className="rw-panel-kind">{holder?.ref?.name || "Maintenance"}</div>
-        : <PanelKind type="task" where={holder?.ref?.name || ""}>{taskId ? "Task" : "New task"}</PanelKind>}
-      <div className="rw-panel-btns">
-        {!phone && taskId && onExpand && (expanded ? (
-          <button type="button" className="ghost sm rw-x" onClick={onCollapse} title="Show the table again, with these details beside it (Esc)" aria-label="Back to table"><ShrinkIcon /></button>
-        ) : (
-          <button type="button" className="ghost sm rw-x" onClick={onExpand} title="Show these details across the table, the tree kept beside them" aria-label="Expand the details"><ExpandIcon /></button>
-        ))}
-        <button type="button" className="ghost sm rw-x" onClick={onClose} aria-label={`Close ${rates ? "trade rates" : taskId ? "the task" : "add a task"}`} title="Close (Esc)"><CloseIcon /></button>
-      </div>
-    </div>
-  );
+  // The compact title line the RCM's task panel has too: the spanner, "Task · <where>". The task's
+  // form draws the head itself (PanelHead), with these, so its Save sits in the panel's footer.
+  const mode = panelMode({ phone, expanded });
+  const canExpand = !!(taskId && onExpand && onCollapse);
+  const head = {
+    mode,
+    kind: rates ? (holder?.ref?.name || "Maintenance") : taskId ? "Task" : "New task",
+    kindIcon: rates ? null : <LevelIcon type="task" />,
+    where: rates ? "" : holder?.ref?.name || "",
+    onExpand: canExpand ? onExpand : null, onCollapse: canExpand ? onCollapse : null, onClose,
+    closeLabel: `Close ${rates ? "trade rates" : taskId ? "the task" : "add a task"}`,
+  };
   return (
-    <aside className={"rw-panel mt-panel mt-task-panel" + (phone ? " sheet" : "") + (expanded ? " is-expanded" : "")} aria-label={title}
-           onKeyDown={(e) => {
-             if (e.key !== "Escape" || e.defaultPrevented || e.target.closest("input, textarea, select")) return;
-             e.stopPropagation();
-             if (expanded && onCollapse) onCollapse(); else onClose();
-           }}>
+    <Panel mode={mode} className="mt-panel mt-task-panel" ariaLabel={title} escIgnore="input, textarea, select" bare={!rates}
+           {...(rates ? { ...head, title, headingRef } : { onExpand: head.onExpand, onCollapse: head.onCollapse, onClose })}>
       {rates ? (
-        <>
-          <div className="rw-panel-top">
-            {head}
-            <h2 className="rw-panel-title" tabIndex={-1} ref={headingRef}>{title}</h2>
-          </div>
-          <div className="rw-pbody pk-panel">
-            <TradeRates onChanged={onChanged} />
-          </div>
-        </>
+        <Panel.Section className="pk-panel">
+          <TradeRates onChanged={onChanged} />
+        </Panel.Section>
       ) : holder && (
         <MaintenanceTask key={`${holder.key}:${taskId || (respond ? `resp:${respond.kind}:${respond.mode || ""}` : "new")}`} row={holder} taskId={taskId} taskName={taskName}
-                         section={section} respond={respond}
+                         section={section} respond={respond} dirtyRef={dirtyRef} onChanged={onChanged} rows={rows}
                          head={head} headingRef={headingRef} onBack={onClose} onDone={onDone} onOptimise={taskId ? onOptimise : null} needsOpen={needs}
                          uses={taskId ? <RbdTaskUses taskIds={[taskId]} /> : null} />
       )}
-    </aside>
+    </Panel>
   );
 }
 
@@ -172,29 +170,14 @@ export function TaskSide({ holder, taskId = null, taskName = "", rates = false, 
 // and the parts for its next visit, beside the table (?mpkg=). The head is the other panels'.
 export function PackageSide({ id, name = "", where = "", at = null, today, phone, expanded = false, onExpand = null, onCollapse = null, headingRef, onClose, onOpen, onChanged, onTask = null }) {
   return (
-    <aside className={"rw-panel mt-panel mt-task-panel" + (phone ? " sheet" : "") + (expanded ? " is-expanded" : "")} aria-label={name || "Work package"}
-           onKeyDown={(e) => {
-             if (e.key !== "Escape" || e.defaultPrevented || e.target.closest("input, textarea, select")) return;
-             e.stopPropagation();
-             if (expanded && onCollapse) onCollapse(); else onClose();
-           }}>
-      <div className="rw-panel-top">
-        <div className="rw-panel-head">
-          <div className="rw-panel-kind" title={where || undefined}>Work package</div>
-          <div className="rw-panel-btns">
-            {!phone && onExpand && (expanded ? (
-              <button type="button" className="ghost sm rw-x" onClick={onCollapse} title="Show the table again, with these details beside it (Esc)" aria-label="Back to table"><ShrinkIcon /></button>
-            ) : (
-              <button type="button" className="ghost sm rw-x" onClick={onExpand} title="Show these details across the table, the tree kept beside them" aria-label="Expand the details"><ExpandIcon /></button>
-            ))}
-            <button type="button" className="ghost sm rw-x" onClick={onClose} aria-label="Close the package" title="Close (Esc)"><CloseIcon /></button>
-          </div>
-        </div>
-      </div>
-      <div className="rw-pbody pk-panel">
+    <Panel mode={panelMode({ phone, expanded })} className="mt-panel mt-task-panel" ariaLabel={name || "Work package"}
+           escIgnore="input, textarea, select" kind="Work package" kindTitle={where || undefined}
+           onExpand={onExpand && onCollapse ? onExpand : null} onCollapse={onExpand && onCollapse ? onCollapse : null}
+           onClose={onClose} closeLabel="Close the package">
+      <Panel.Section className="pk-panel">
         <PackageView key={id} id={id} today={today} onOpen={onOpen} onChanged={onChanged} onTask={onTask} headingRef={headingRef} at={at} where={where} />
-      </div>
-    </aside>
+      </Panel.Section>
+    </Panel>
   );
 }
 
@@ -217,7 +200,7 @@ export function PaneForm({ submitLabel, pendingLabel = "Saving…", onClose, onS
   const { busy, error, submit } = useSendOnce(onSubmit, canSubmit);
   return (
     <form className="mt-pane-form" onSubmit={(e) => { e.preventDefault(); submit(); }}>
-      {error && <div className="card error" role="alert">{error}</div>}
+      {error && <Callout tone="danger">{error}</Callout>}
       <div className="rcm-form">{children}</div>
       <div className="mt-pane-foot">
         <button type="button" className="secondary" onClick={onClose} disabled={busy}>Cancel</button>
@@ -227,7 +210,7 @@ export function PaneForm({ submitLabel, pendingLabel = "Saving…", onClose, onS
   );
 }
 
-const plural = (n, one, many = `${one}s`) => `${n.toLocaleString("en-AU")} ${n === 1 ? one : many}`;
+const plural = (n, one, many = `${one}s`) => `${formatCount(n)} ${n === 1 ? one : many}`;
 
 // Package… and Add to package… on the tasks selected (Derryn, 22 Nov 2026: "select multiple rows
 // in the table and right click and 'package'"; "right click a task and 'add to package'"), in the
@@ -245,12 +228,12 @@ export function PackagePane({ kind, tasks, holder, asset, display, phone, headin
                headingRef={headingRef} onClose={onClose} closeLabel={`Close ${title.toLowerCase()}`}>
       <div className="td-tab-page pk-panel rw mt-pkg-pane">
         {left > 0 && (
-          <p className="lib-date" role="note">
+          <p className="text-muted" role="note">
             {plural(left, "task")} selected {left === 1 ? "isn't" : "aren't"} included: {tasks.filter((t) => t.package || t.why_not)
               .map((t) => `${t.name} (${t.package ? `in ${t.package.name}` : t.why_not})`).join("; ")}.
           </p>
         )}
-        {!free.length ? <p className="lib-date">None of the tasks selected can go in a package.</p>
+        {!free.length ? <p className="text-muted">None of the tasks selected can go in a package.</p>
           : kind === "new" ? (
             <AddPackageDialog key={free.map((t) => t.id).join(",")} scope={packageScope(holder)} where={where} tasks={free} named
                               Frame={PaneForm} onClose={onClose} onDone={(text, id) => onDone(text, id)} />
@@ -292,23 +275,25 @@ function AddToPackage({ asset, tasks, display, onClose, onDone }) {
     if (chosen) setRules(Object.fromEntries(tasks.map((t) => [t.id, visitFor(chosen.pkg, t).every_nth || 1])));
   }, [chosen?.pkg.id]); // eslint-disable-line react-hooks/exhaustive-deps
   const submit = async () => {
+    let last = null;
     for (const t of tasks) {
       const n = Number(rules[t.id]) || 1;
-      await addPackageTask(chosen.pkg.id, { task_id: t.id, ...(n > 1 ? { visit_rule: "nth", every_nth: n } : { visit_rule: "every" }) });
+      last = await addPackageTask(chosen.pkg.id, { task_id: t.id, ...(n > 1 ? { visit_rule: "nth", every_nth: n } : { visit_rule: "every" }) });
     }
-    onDone(`Added ${plural(tasks.length, "task")} to ${chosen.pkg.name}.`, chosen.pkg.id);
+    onDone([`Added ${plural(tasks.length, "task")} to ${chosen.pkg.name}.`, addedNote(last, tasks.map((t) => t.id))]
+      .filter(Boolean).join(" "), chosen.pkg.id);
   };
   const fits = ranked ? ranked.filter((x) => !x.why).length : 0;
   return (
     <PaneForm submitLabel="Add" pendingLabel="Adding…" canSubmit={!!chosen} onClose={onClose} onSubmit={submit}>
-      <p className="lib-date">{tasks.map(taskOnText).join(", ")}.</p>
+      <p className="text-muted">{tasks.map(taskOnText).join(", ")}.</p>
       {tasks.some((t) => t.overdue) && <p className="maint-overdue" role="status">{overdueNote(tasks.filter((t) => t.overdue).length)}</p>}
-      {error && <div className="card error">Couldn&apos;t load the packages: {error}</div>}
-      {!ranked && !error && <p className="lib-date">Loading…</p>}
-      {ranked && ranked.length === 0 && <p className="lib-date">No packages on this asset yet: use Package… to make one.</p>}
+      {error && <LoadFailed what="Couldn't load the packages." error={error} />}
+      {!ranked && !error && <Loading inline as="p" />}
+      {ranked && ranked.length === 0 && <EmptyState inline>No packages on this asset yet: use Package… to make one.</EmptyState>}
       {ranked && ranked.length > 0 && (
         <>
-          {!fits && <p className="lib-date" role="note">None of the packages here can take {tasks.length === 1 ? "this task" : "these tasks"}: each says why. Use Package… to make one that can.</p>}
+          {!fits && <p className="text-muted" role="note">None of the packages here can take {tasks.length === 1 ? "this task" : "these tasks"}: each says why. Use Package… to make one that can.</p>}
           <ul className="pk-pick mt-pk-pick" role="radiogroup" aria-label="Packages">
             {ranked.map(({ pkg, why }) => (
               <li key={pkg.id} className={why ? "is-off" : undefined}>
@@ -317,8 +302,8 @@ function AddToPackage({ asset, tasks, display, onClose, onDone }) {
                          aria-describedby={why ? `mt-pk-why-${pkg.id}` : undefined} />
                   <span>
                     {pkg.parent ? "↳ " : ""}{pkg.name}{" "}
-                    <span className="lib-date">· {cadenceWords(pkg)}{pkg.trade ? ` · ${pkg.trade}` : ""}{pkg.subject?.name ? ` · on ${pkg.subject.name}` : ""} · {plural(pkg.task_count || 0, "task")}</span>
-                    {why && <span className="mt-pk-why" id={`mt-pk-why-${pkg.id}`}>{why}</span>}
+                    <span className="text-muted sm">· {cadenceWords(pkg)}{pkg.trade ? ` · ${pkg.trade}` : ""}{pkg.subject?.name ? ` · on ${pkg.subject.name}` : ""} · {plural(pkg.task_count || 0, "task")}</span>
+                    {why && <span className="mt-pk-why text-muted xs" id={`mt-pk-why-${pkg.id}`}>{why}</span>}
                   </span>
                 </label>
               </li>
@@ -331,7 +316,7 @@ function AddToPackage({ asset, tasks, display, onClose, onDone }) {
           <legend>On its visits</legend>
           {tasks.map((t) => (
             <label key={t.id} className="mt-pk-rule">
-              <span>{t.name} <span className="lib-date">· {taskCell(t, "interval").text || "no interval"}</span></span>
+              <span>{t.name} <span className="text-muted sm">· {taskCell(t, "interval").text || "no interval"}</span></span>
               <Select value={String(rules[t.id] || 1)} onChange={(v) => setRules((r) => ({ ...r, [t.id]: Number(v) }))}
                       ariaLabel={`${t.name}: on which visits`}
                       options={[...new Set([...RULES, rules[t.id] || 1])].sort((a, b) => a - b)

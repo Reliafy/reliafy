@@ -151,6 +151,59 @@ def test_rcm_evidence_in_hours_meets_a_task_in_days_at_the_positions_duty(db):
     assert note == "evidence in hours, task interval in days: converted at 1 day = 24 hours (running all the time)"
 
 
+def test_a_designs_evidence_also_says_the_interval_at_the_duty_its_items_run_to(db):
+    """A design isn't operated, so its hours meet the calendar at 24 a day; the items built from it run
+    8 h a day, three times as long. Said beside it only while every item runs to the same duty."""
+    from backend.services.samples import SAMPLE_OWNER
+
+    m = Maintenance(GraphStore(":memory:", PROJECTORS), "user-clock-built", "tester")
+    owners = ["user-clock-built", SAMPLE_OWNER]
+    t = float(_sample_analysis(db)["results"]["optimal_time"])
+    skid = m.create_product("Fuel skid", part_number="FS-1", rev="A")
+    pump = m.create_position("Pump", parent_id=skid["id"])["id"]
+    ff = m.add_functional_failure(m.add_function(pump, "Pump")["id"], "Seized")
+    mode = m.add_failure_mode(pump, "Bearing fatigue", functional_failure_id=ff["id"])
+    m.decide_failure_mode(mode["id"], "operational", {
+        "outcome": "fixed_interval", "interval": round(t / 8), "interval_unit": "days",
+        "evidence": {"type": "strategy_analysis", "id": "sample-strategy-bearing-replacement"}})
+
+    def got():
+        m._memo.clear()
+        sheet = rcm_graph.resolve(db, m.rcm_worksheet(pump, "this"), owners, m=m)
+        whole = sheet["positions"][0]["functions"][0]["failures"][0]["modes"][0]["decision"]
+        one = rcm_graph.mode_status(db, m.rcm_mode(mode["id"]), owners, m=m, position_id=pump)["decision"]
+        assert one["unit_conversion"] == whole["unit_conversion"]
+        assert "_built_clock" not in whole
+        return whole
+
+    alone = f"{strategy.fmt_num(t)} h ≈ {strategy.fmt_num(t / 24)} days, assuming it runs all the time (no duty set for this position)"
+    before = got()
+    assert before["unit_conversion"] == alone
+    tops = [m.build_item(skid["id"], f"FS-{n}", dry_run=False)["top_position_id"] for n in (1, 2)]
+    assert got()["unit_conversion"] == alone  # built, with no duty of their own
+    for top in tops:
+        m.set_operating_plan(top, {"background": {"kind": "rate", "amount": 8, "per": "day"}})
+    both = got()
+    # The duty its items run to first, and the figure with none named as the assumption it is.
+    words = (f"{strategy.fmt_num(t)} h ≈ {strategy.fmt_num(t / 8)} days at the duty of the 2 items built from it "
+             f"(about 8 hours a day); {strategy.fmt_num(t / 24)} days if it ran all the time")
+    assert both["unit_conversion"] == words and words in both["summary"]
+    assert f", about {strategy.fmt_num(t / 8)} days (" in both["summary"]
+    assert both["status"] == before["status"]  # the check itself is as it was
+    m.set_operating_plan(tops[1], {"background": {"kind": "rate", "amount": 4, "per": "day"}})
+    assert got()["unit_conversion"] == alone  # they differ: neither is the design's
+    m.set_operating_plan(pump, {"background": {"kind": "rate", "amount": 12, "per": "day"}})
+    # A duty on the design itself is the one it's read at.
+    assert got()["unit_conversion"].endswith(" days at this position's duty (12 h a day)")
+
+
+def test_no_duty_comes_into_days_and_months():
+    built = (rc.Clock(8.0, "duty"), 2)
+    assert rc.built_conversion("days", "months", built) is None and rc.built_note("days", "months", built, 60) == ""
+    assert rc.built_note("hours", "days", built, 80) == \
+        "80 h ≈ 10 days at the duty of the 2 items built from it (8 h a day); 3.33 days if it ran all the time"
+
+
 def test_rcm_evidence_in_hours_and_a_task_in_flight_hours_are_one_clock_at_a_position(db):
     from backend.services.samples import SAMPLE_OWNER
 
@@ -220,17 +273,17 @@ def test_optimal_replacement_from_a_position_gives_the_interval_on_its_calendar(
 
 def test_the_strategy_routes_resolve_the_positions_clock(m, monkeypatch):
     from backend.maintenance import rbd_tree_plan
-    from backend.routers import strategy as strategy_router
+    from backend.services.running_clock import position_clock
 
     pump = m.create_position("Pump")
     m.set_operating_plan(pump["id"], EIGHT_A_DAY)
     spare = m.create_position("Spare")
     monkeypatch.setattr(rbd_tree_plan, "maintenance_for", lambda ctx: m)
-    got = strategy_router._position_clock(None, pump["id"], "hours")
+    got = position_clock(None, pump["id"], "hours")
     assert got["hours_per_day"] == pytest.approx(8) and got["clock"]["basis"] == "duty"
-    assert strategy_router._position_clock(None, spare["id"], "flight hours")["hours_per_day"] == 24
-    assert strategy_router._position_clock(None, pump["id"], "days") == {}  # a calendar model: nothing to do
-    assert strategy_router._position_clock(None, None, "hours") == {}  # stand-alone: as before
+    assert position_clock(None, spare["id"], "flight hours")["hours_per_day"] == 24
+    assert position_clock(None, pump["id"], "days") == {}  # a calendar model: nothing to do
+    assert position_clock(None, None, "hours") == {}  # stand-alone: as before
 
 
 def test_shutdown_replacement_from_a_position_meets_the_dates_at_its_duty():

@@ -11,9 +11,16 @@
 //
 // Pure logic, tested in percent.test.js; PercentField.jsx shows it.
 
-const trimNum = (n) => String(Number(n.toPrecision(6)));
+import { ungroup } from "./typedNumber.js";
+import { roundSig } from "./format.js";
 
-export const RANGE_MESSAGE = "Enter a percentage between 0 and 100, e.g. 95.";
+const trimNum = (n) => String(roundSig(n, 6));
+
+export const RANGE_MESSAGE = "Enter a percentage above 0 and below 100, e.g. 95.";
+// 100% where it can't be reached (a reliability or a confidence no finite test can show): the default,
+// and the test plans' own (``fullMessage``) that says why.
+export const FULL_MESSAGE = "100% can't be used here: enter a percentage below 100, e.g. 99.9.";
+export const FULL_TEST_MESSAGE = "No finite test can show 100% (it would need endless testing): enter a percentage below 100, e.g. 99.9.";
 
 // The state of one percentage field's text:
 //   { state: "ok", fraction, percent }       usable
@@ -27,17 +34,20 @@ export const RANGE_MESSAGE = "Enter a percentage between 0 and 100, e.g. 95.";
 //                  small percentage is normal, like a B-life's "% failed")
 //   allowMax       100 itself is allowed (a share that can be all of them)
 //   example        the example in messages (default 95)
-export function checkPercent(text, { optional = false, fractionCheck = true, allowMax = false, example = 95 } = {}) {
+//   fullMessage    what to say for 100 when it isn't allowed (default FULL_MESSAGE)
+export function checkPercent(text, { optional = false, fractionCheck = true, allowMax = false, example = 95, fullMessage = FULL_MESSAGE } = {}) {
   const raw = String(text ?? "").trim();
   const explicit = raw.endsWith("%");
-  const body = (explicit ? raw.slice(0, -1) : raw).trim().replace(/,/g, "");
-  const range = example === 95 ? RANGE_MESSAGE : `Enter a percentage between 0 and 100, e.g. ${example}.`;
+  const body = ungroup((explicit ? raw.slice(0, -1) : raw).trim());
+  const range = allowMax ? `Enter a percentage above 0, up to 100, e.g. ${example}.`
+    : example === 95 ? RANGE_MESSAGE : `Enter a percentage above 0 and below 100, e.g. ${example}.`;
   if (body === "") {
     return optional ? { state: "empty" } : { state: "error", message: `Enter a percentage, e.g. ${example}.` };
   }
   const v = Number(body);
   if (!Number.isFinite(v)) return { state: "error", message: `Enter a number, e.g. ${example}.` };
-  if (v <= 0 || v > 100 || (v === 100 && !allowMax)) return { state: "error", message: range };
+  if (v === 100 && !allowMax) return { state: "error", message: fullMessage };
+  if (v <= 0 || v > 100) return { state: "error", message: range };
   if (fractionCheck && !explicit && v <= 1) {
     const meant = v * 100;
     if (meant < 100 || (allowMax && meant === 100)) {
@@ -46,7 +56,7 @@ export function checkPercent(text, { optional = false, fractionCheck = true, all
     }
     return { state: "confirm", message: `Is ${trimNum(v)}% right? This field is a percentage.`, suggestion: null };
   }
-  return { state: "ok", fraction: Number((v / 100).toPrecision(12)), percent: v };
+  return { state: "ok", fraction: roundSig(v / 100, 12), percent: v };
 }
 
 // The fraction for a field's text, or null when it isn't usable yet (blank,
@@ -72,4 +82,16 @@ export function percentApiMessage(message) {
   const m = String(message ?? "");
   if (/between 0 and 1\b/i.test(m) || /\(e\.g\. 0\.\d+\)/.test(m)) return RANGE_MESSAGE;
   return m;
+}
+
+// What a value under 1 in a percentage box was read as (NET-J06): shown under the box, so a 0–1
+// number pasted from a spreadsheet is never taken silently: 0.5 is 0.5%, not 50%. For a box with its
+// own checks (a CCF shock chance, a target unavailability); PercentField asks instead. 1 is plainly
+// 1% (a common target), so it says nothing; nor for a blank, above 1, or a value typed with its %.
+export function percentReadAs(text) {
+  const raw = String(text ?? "").trim();
+  if (raw === "" || raw.endsWith("%")) return null;
+  const v = Number(ungroup(raw));
+  if (!Number.isFinite(v) || v <= 0 || v >= 1) return null;
+  return `Read as ${trimNum(v)}%, not ${trimNum(v * 100)}%.`;
 }

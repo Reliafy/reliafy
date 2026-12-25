@@ -233,3 +233,77 @@ def test_lognormal_band_survives_the_grids_zero():
         expected = np.ravel(model.cb([out["x"][mid]], on="sf", alpha_ci=0.1, bound=bound))
         assert out["lower"][mid] == pytest.approx(float(expected[0]), rel=1e-6)
         assert sum(v is None for v in out["lower"]) == 0
+
+
+def test_count_model_b_life_lower_bounds_sit_below_their_values():
+    # A Poisson fit to demands-to-failure, 51 failures at 5, 10, …, 255 and 9 still working at 600.
+    # SurPyval's Fisher-matrix band on the quantile breaks down this far into the tail and gave
+    # "≥ 934" for every B-life (B1 169, B10 183, B50 201). Independent check: a Poisson quantile
+    # rises with μ, so its lower bound is the quantile at μ's own 90% lower bound,
+    # poisson.ppf(p, μ_lower) = 166, 180, 198.
+    import scipy.stats as sst
+    import surpyval as surv
+
+    from backend import life_bounds as lb
+
+    x = np.r_[np.arange(5, 260, 5), np.full(9, 600)]
+    c = np.r_[np.zeros(51), np.ones(9)].astype(int)
+    model = surv.Poisson.fit(x=x, c=c)
+    out = lb.life_summary(model, 0.9)
+    lives = {b["label"]: b for b in out["b_lives"]}
+    mu_lo = float(np.ravel(model.param_cb("mu", alpha_ci=0.1, bound="lower", method="lr"))[0])
+    for label, p in (("B1", 0.01), ("B10", 0.10), ("B50", 0.50)):
+        assert lives[label]["lower"] == sst.poisson.ppf(p, mu_lo)
+        assert lives[label]["lower"] <= lives[label]["value"]
+    assert (lives["B1"]["value"], lives["B1"]["lower"]) == (169, 166)
+    assert out["bounds_note"] == lb.LR_NOTE
+    assert out["mttf"]["lower"] is not None and out["mttf"]["lower"] < out["mttf"]["value"]
+
+
+def test_a_bound_on_the_wrong_side_with_no_other_method_is_dropped():
+    from backend import life_bounds as lb
+
+    class Stub:  # a model whose only bound is on the wrong side of its value
+        def quantile_cb(self, p, alpha_ci, bound, method=None):
+            raise ValueError("no other method")
+
+    lo, hi, note = lb._right_side(Stub(), np.array([0.1, 0.5]), [100.0, 200.0],
+                                  np.array([150.0, 180.0]), None, 0.1, "lower")
+    assert np.isnan(lo[0]) and lo[1] == 180.0
+    assert note == lb.WRONG_SIDE_NOTE
+
+
+def test_time_at_reliability_refuses_targets_above_a_zero_inflated_start():
+    # Weibull η 30, β 2.5 with f0 = 0.002: R(0) = 1 − 0.002 = 99.8%.
+    # 99.9% is never reached (was "0 years"); 99.8% is reached at 0 exactly (was 2.36e-6);
+    # 90% is the Weibull quantile of the remaining share: F(t) = 0.002 + 0.998·(1 − e^-(t/30)^2.5) = 0.1
+    # → t = 30·(−ln(0.9/0.998))^(1/2.5).
+    import surpyval as surv
+
+    from backend import life_bounds as lb
+
+    model = surv.Weibull.from_params([30.0, 2.5], f0=0.002)
+    out = lb.time_at_reliability(model, [0.999, 0.998, 0.9], with_bounds=False)
+    above, at, b10 = out["points"]
+    assert above["time"] is None and "starts at 99.8%" in above["note"]
+    assert at["time"] == 0.0 and "note" not in at
+    assert b10["time"] == pytest.approx(30.0 * (-np.log(0.9 / 0.998)) ** (1 / 2.5), rel=1e-6)
+
+
+def test_offset_fit_bounds_say_gamma_is_held_fixed():
+    # A 3-parameter Weibull: SurPyval's Fisher-matrix B10 bound holds γ at its estimate. The bound
+    # stays (it is what SurPyval gives, and the likelihood-ratio one is undefined at this level), and
+    # the card now says γ's uncertainty isn't in it; the mean life keeps its bound under that note.
+    from backend import life_bounds as lb
+
+    x = np.array([1764.0, 1870, 2007, 2101, 2154, 2230, 2302, 2390, 2460, 2551, 2680, 2790, 2950, 3200, 3500,
+                  3900, 4400, 5100])
+    model = Weibull.fit(x=x, offset=True)
+    assert model.gamma > 0
+    out = lb.life_summary(model, 0.9)
+    assert out["bounds_note"] == lb.OFFSET_NOTE
+    b10 = next(b for b in out["b_lives"] if b["label"] == "B10")
+    assert b10["lower"] is not None and b10["lower"] < b10["value"]
+    assert out["mttf"]["lower"] is not None
+    plain = lb.life_summary(Weibull.fit(x=x), 0.9)
+    assert plain["bounds_note"] is None

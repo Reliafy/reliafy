@@ -1,0 +1,8 @@
+{
+ "note": "Controls under 40px tall at 400px wide, per page, when the check came in (December 2026). It may only shrink: fix one and take it out.",
+ "pages": {
+  "order": [
+   "textarea.ctl.ctl-area"
+  ]
+ }
+}

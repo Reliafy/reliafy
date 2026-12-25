@@ -4,6 +4,7 @@ blocks age across the whole mission (one life through every phase, not a fresh s
 a block whose covariates change by phase carries its age into the next. A phase missing a value
 waits rather than guessing."""
 
+from backend.maintenance import runtime as maintenance_runtime
 import math
 
 import mongomock
@@ -80,8 +81,8 @@ def test_missions_are_saved_renamed_and_deleted_on_the_rbd():
         rm.remove(g, one["id"])
     with pytest.raises(GraphError, match="two missions are named"):
         normalize_graph({**g, "missions": [{"id": "x1", "name": "A"}, {"id": "x2", "name": "a"}]})
-    with pytest.raises(rm.MissionError, match="non-repairable"):
-        rm.save({**g, "repairable": True}, name="No")
+    # A repairable diagram takes a mission too: its next one, flown with no repairs.
+    assert rm.save({**g, "repairable": True}, name="Next run")[1]["name"] == "Next run"
 
 
 def test_a_diagram_s_own_phases_read_as_one_mission_and_stay_where_they_are():
@@ -268,11 +269,12 @@ def test_an_alt_block_follows_its_phases_by_cumulative_exposure(db):
     rows = rm.gather(g, lambda b: cb.inputs_of(b, db, OWNERS))["rows"]
     [temp] = rows
     assert temp["role"] == "environment" and temp["blocks"][0]["label"] == "Seal"
-    phases = [{"name": "Cool", "duration": 200, "values": {temp["name"]: 70}},
-              {"name": "Hot", "duration": 300, "values": {temp["name"]: 95}}]
+    # 70 and 95 °C, in kelvin: the seal model is fitted in kelvin and its input reads K.
+    phases = [{"name": "Cool", "duration": 200, "values": {temp["name"]: 343.15}},
+              {"name": "Hot", "duration": 300, "values": {temp["name"]: 368.15}}]
     out = rm.analyze(db, OWNERS, g, phases)
     live = alt_service.get_live_model(db, ALT, OWNERS)
-    s = StepSchedule.from_changepoints([0.0, 200.0], np.array([[70, 0.6], [95, 0.6]]))
+    s = StepSchedule.from_changepoints([0.0, 200.0], np.array([[343.15, 0.6], [368.15, 0.6]]))
     want = float(live.sf_tvc(np.array([500.0]), s)[0])
     assert out["reliability"] == pytest.approx(want, rel=1e-6)
     assert out["reliability"] < out["phases"][0]["reliability_at_end"]
@@ -324,14 +326,13 @@ def client(monkeypatch):
     from backend.main import app
     from backend.maintenance.service import PROJECTORS
     from backend.maintenance.store import GraphStore
-    from backend.routers import maintenance as router
     from backend.services import samples
 
     d = mongomock.MongoClient()["rbd_missions_rest"]
     samples.seed_samples(d)
     monkeypatch.setattr(db_mod, "_db", d)
     monkeypatch.setattr(db_mod, "_simulated", True)
-    monkeypatch.setattr(router, "_store", GraphStore(":memory:", PROJECTORS))
+    monkeypatch.setattr(maintenance_runtime, "_store", GraphStore(":memory:", PROJECTORS))
     monkeypatch.setattr(config, "MAINTENANCE_ENABLED", True)
     monkeypatch.setattr(config, "MAINTENANCE_EMAILS", {"a@x.com"})
     app.dependency_overrides[get_current_user] = lambda: {
@@ -411,3 +412,24 @@ def test_a_named_mission_flies_from_the_blocks_ages_now_over_rest(client):
     listed = _ok(client.get(f"/api/rbds/{rbd}/missions"))["missions"]
     assert listed[0]["result"]["reliability"] == pytest.approx(new["reliability"])
     assert client.post(url, json={"current_state": {"nope": {"age": 1}}}).status_code == 422
+
+
+def test_986_a_mission_says_which_measures_its_phases_count_and_keeps_them_through_a_save(db):
+    """The Explorer's phase editor gets a box per measure besides time (landings) its blocks count,
+    and a save with the phases read back keeps each phase's landings, rates and demands."""
+    gear = {**_weibull(5000, 2), "unit": "landings"}
+    graph = {**_two_motors(), "nodes": [*_two_motors()["nodes"], _node("g", "Gear", gear)]}
+    phases = [{"name": "Take-off", "duration": 0.1, "usage": {"Landings": 1}},
+              {"name": "Survey landings", "duration": 0, "usage": {"Landings": 40}}]
+    g, m = rm.save(graph, name="Survey", phases=phases)
+    s = rm.summary(g, m)
+    assert s["measures"] == ["landings"]
+    assert s["phase_usage"] == [{"Landings": 1}, {"Landings": 40}]
+    d = rm.detail(db, OWNERS, g, rm.find(g, m["id"]))
+    assert d["measures"] == ["landings"]
+    # Saved again with the phases as read (what the Explorer sends): the counts are still there.
+    g2, m2 = rm.save(g, m["id"], None, rm.find(g, m["id"])["phases"])
+    assert [p.get("usage") for p in rm.find(g2, m2["id"])["phases"]] == [{"Landings": 1}, {"Landings": 40}]
+    # A diagram on hours alone counts nothing else: no measures, no phase_usage.
+    g3, m3 = rm.save(_two_motors(), name="Plain", phases=[{"name": "Run", "duration": 5}])
+    assert "measures" not in rm.summary(g3, m3) and "phase_usage" not in rm.summary(g3, m3)

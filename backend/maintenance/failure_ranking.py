@@ -6,18 +6,20 @@ What's counted, in one place:
 * **failure reports** at the position and everything inside it, by when they occurred,
   except rejected ones; **no fault found** is a removal, not a failure, so it is shown as
   its own count and never ranked;
-* **corrective failures in the log**: an item taken off for a failure (``item.removed``
-  or a past fitment with reason failure), an item an inspection found failed
-  (``fitment.found_failed``) and a repair recorded against a failure mode. Each is the same
-  failure as a report when a report at the same position names the same failure mode (or
+* **corrective failures in the log** (``recorded_failures.py``, which says what is one failure): an
+  item an inspection found failed or that was taken off for a failure, a repair recorded against a
+  failure mode, and any of them on a position with nothing fitted when the failure mode is named. Each is
+  the same failure as a report when a report at the same position names the same failure mode (or
   either names none) within ``SAME_FAILURE_DAYS`` days of it (an item with several reports
-  is several failures, so the life data's one-failure-per-fitment rule isn't used here). One report
+  is several failures, and so is one that fails again after a repair: the life data's
+  one-failure-per-fitment rule isn't used here). One report
   takes the place of at most one event.
 
 Each group's **operating hours** over the window come from each position's running time,
-on one stated basis (Derryn, 21 Nov 2026): its duty (the operating plan's hours a day,
-``running_clock``), else its hours counter's recent rate, else running all the time (24 h
-a day). The rate a group has is ``failures / hours``, with a **90% two-sided** range from
+on one stated basis (Derryn, 21 Nov 2026): its duty (the operating plan's own hours over the
+window's days; before its first plan, that plan's general pattern), else its hours counter's
+recent rate, else running all the time (24 h a day); each position from when it first had an
+item fitted (or the window's start, if earlier is unknown). The rate a group has is ``failures / hours``, with a **90% two-sided** range from
 the exact Poisson (chi-square) limits. Its **expected** count is what it would have at the
 pooled rate of every group here given its hours, and the p-value is the exact Poisson
 chance of this many or more (or this few or fewer) by chance alone. No verdicts: the
@@ -40,14 +42,13 @@ from dateutil.relativedelta import relativedelta
 from scipy import stats
 
 from backend.maintenance import service as svc
-from backend.maintenance.service import Invalid, Maintenance, NOT_FAILURE_STATUSES
+from backend.maintenance.recorded_failures import SAME_FAILURE_DAYS, not_reported, recorded_failures
+from backend.maintenance.service import Invalid, Maintenance, _day, counts_as_failure
 from backend.services import running_clock
 
 RANK_BY = ("failures", "rate", "downtime", "cost")
 GROUP_BY = ("position", "part", "failure_mode")
 WINDOWS = ("12m", "all", "range")
-#: A corrective event this close to a report at the same position is the same failure.
-SAME_FAILURE_DAYS = 14
 #: Fewer failures than this, with fewer expected too: "too few to tell".
 TOO_FEW = 3
 LEVEL = 0.90
@@ -156,6 +157,44 @@ class _Hours:
     def hours(self, pid: str, days: float) -> float:
         return self.rate(pid)[0] * max(0.0, days)
 
+    def between(self, pid: str, a: date, b: date) -> float:
+        """The position's operating hours from ``a`` to ``b`` (days, both included). On a duty: the
+        plan's own hours over those days (a run booked next year adds nothing to last year; PLN-J06:
+        HLP-03's 1 Dec to 1 Mar run had inflated every past year to about 1,980 h), and before its
+        first plan began, that plan's general pattern (its background, without set runs). Else
+        the rate (readings, or 24 h a day) over the days."""
+        from datetime import datetime
+
+        from backend.maintenance import schedule
+
+        days = (b - a).days + 1
+        if days <= 0:
+            return 0.0
+        if self.rate(pid)[1] != "duty":
+            return self.hours(pid, days)
+        try:
+            duty = self.m.duty_of(pid, self.root)
+        except Exception:  # noqa: BLE001 - no plan to read now: the clock's rate, as before
+            duty = None
+        if not duty or not duty.get("records"):
+            return self.hours(pid, days)
+        def run(plan, x: date, y: date) -> float:
+            t0, t1 = datetime.combine(x, datetime.min.time()), datetime.combine(y, datetime.min.time())
+            usage = plan.forecast(t0, t1)
+            return float(usage.at(t1)["hours"]) - float(usage.at(t0)["hours"])
+
+        first_rec = duty["records"][0]
+        first = date.fromisoformat(first_rec["from"][:10])
+        total = 0.0
+        if a < first:
+            bg = first_rec["plan"]["background"]
+            if bg["kind"] != "runs":
+                part = schedule.background_part(bg, utilisation=first_rec["plan"].get("utilisation"))
+                total += run(schedule.DutyPlan(part), a, min(b + timedelta(days=1), first))
+        if max(a, first) <= b:
+            total += run(duty["plan"], max(a, first), b + timedelta(days=1))
+        return max(0.0, total)
+
 
 def _window(m: Maintenance, window, since, until) -> dict:
     today = date.fromisoformat(m.today())
@@ -198,49 +237,54 @@ def _report_part(r: dict) -> tuple[str, str, str | None] | None:
     return None
 
 
-def _events(m: Maintenance, positions: list[str]) -> list[dict]:
-    """Corrective failures recorded in the log at these positions (not yet matched to reports)."""
+#: How many of the newest removals (or fittings) are read to say who recorded one.
+REMOVALS = 1000
+
+
+def _took_off(m: Maintenance, fitments: set) -> dict[str, str]:
+    """Who recorded each of these fitments' ends, by fitment id, from the log."""
+    return _recorded(m, "item.removed", fitments)
+
+
+def put_in(m: Maintenance, fitments: set) -> dict[str, str]:
+    """Who recorded each of these items going in, by fitment id, from the log."""
+    return _recorded(m, "item.fitted", fitments)
+
+
+def _recorded(m: Maintenance, event: str, fitments: set) -> dict[str, str]:
+    if not fitments:
+        return {}
+    return {e["payload"]["fitment_id"]: e["actor"] for e in reversed(m.s.events(m.org, REMOVALS, type=event))
+            if e.get("actor") and e["payload"].get("fitment_id") in fitments}
+
+
+def unreported_failures(m: Maintenance, position_id, since=None, until=None, limit: int = 20) -> dict:
+    """The failures recorded in the history of a position, or of one inside it, that no failure report was
+    filed for: what a reader of its reports would otherwise miss. ``{total, failures: [{position: {id, name,
+    path}, on, item, failure_mode, failure_mode_id, how, by}]}``, newest first; since / until bound the day it failed; ``by`` is
+    the id of who took the part off (None when the log doesn't say). A product's design has none of its own."""
+    m._get(position_id, "Position")
+    if m._design_root_of(position_id):
+        return {"total": 0, "failures": []}
+    lo, hi = (_day(x, what) if x else None for x, what in ((since, "since date"), (until, "until date")))
+    positions, _ = _scope_tree(m, position_id)
     wanted = set(positions)
+    reports = sorted((r for r in m.s.nodes(m.org, "FailureReport")
+                      if r.get("position_id") in wanted and r.get("occurred_on") and r.get("status") != "rejected"),
+                     key=lambda r: (r["occurred_on"], r["number"]))
+    rows = [e for e in not_reported(reports, recorded_failures(m, positions).failures)
+            if (not lo or e["day"] >= lo) and (not hi or e["day"] <= hi)][::-1]
     out = []
-    for pid in positions:
-        fitments = m._fitments_at(pid)
-        if not fitments:
-            continue
-        for f in fitments:
-            day, source = None, None
-            if f.get("found_failed"):
-                day, source = f["found_failed"]["on"], "found failed at an inspection"
-            elif f.get("end_reason") == "failure" and f.get("to"):
-                day, source = f["to"], "removed for a failure"
-            if day is None:
-                continue
-            item = m.s.inn(m.org, f["id"], "IN")
-            out.append({"position_id": pid, "day": day[:10], "mode_id": f.get("failure_mode_id"),
-                        "item": item[0] if item else None, "source": source, "fitment_id": f["id"]})
-    for a in m.s.nodes(m.org, "Action"):
-        if a.get("kind") != "repair":
-            continue
-        modes = m.s.out(m.org, a["id"], "FOUND")
-        on = m.s.out(m.org, a["id"], "ON")
-        fitment = next((x for x in on if x["label"] == "Fitment"), None)
-        at = fitment and m.s.out(m.org, fitment["id"], "AT")
-        pid = at[0]["id"] if at else None
-        if not modes or pid not in wanted:
-            continue
-        item = m.s.inn(m.org, fitment["id"], "IN")
-        out.append({"position_id": pid, "day": str(a["on"])[:10], "mode_id": modes[0]["id"],
-                    "item": item[0] if item else None, "source": "a repair", "action_id": a["id"]})
-    return out
-
-
-def _same(r: dict, e: dict) -> bool:
-    if r["position_id"] != e["position_id"]:
-        return False
-    gap = abs((date.fromisoformat(r["occurred_on"]) - date.fromisoformat(e["day"])).days)
-    if gap > SAME_FAILURE_DAYS:
-        return False
-    a, b = r.get("failure_mode_id"), e.get("mode_id")
-    return not a or not b or a == b
+    shown = rows[:max(1, min(int(limit), 200))]
+    who = _took_off(m, {e["fitment_id"] for e in shown if e.get("fitment_id")})
+    for e in shown:
+        at = m.s.node(m.org, e["position_id"]) or {}
+        mode = m.s.node(m.org, e["mode_id"], "FailureMode") if e["mode_id"] else None
+        out.append({"position": {"id": e["position_id"], "name": at.get("name"), "path": [{"id": x["id"], "name": x["name"]} for x in m._position_path(e["position_id"])]},
+                    "on": e["day"], "item": (e["item"] or {}).get("name"),
+                    "serial": (e["item"] or {}).get("serial"),
+                    "failure_mode": (mode or {}).get("text"), "failure_mode_id": (mode or {}).get("id"), "how": e["source"], "by": who.get(e.get("fitment_id"))})
+    return {"total": len(rows), "failures": out}
 
 
 # ---- the ranking ---------------------------------------------------------------------------
@@ -291,7 +335,7 @@ def failure_ranking(m: Maintenance, position_id, group_by="position", rank_by="f
     wanted = set(positions)
     reports = [r for r in m.s.nodes(m.org, "FailureReport")
                if r.get("position_id") in wanted and r.get("occurred_on") and r.get("status") != "rejected"]
-    events = _events(m, positions)
+    events = recorded_failures(m, positions).failures
     starts = [r["occurred_on"] for r in reports] + [e["day"] for e in events]
     if win["since"] is None:
         froms = [f["from"][:10] for pid in positions for f in m._fitments_at(pid) if f.get("from")]
@@ -300,21 +344,33 @@ def failure_ranking(m: Maintenance, position_id, group_by="position", rank_by="f
     lo, hi = win["since"].isoformat(), win["until"].isoformat()
     days = (win["until"] - win["since"]).days + 1
 
+    # Each position's hours run from when it's first known to have had an item (its own earliest
+    # fitting, or one inside it), not from the window's start: an item fitted today has a day's hours
+    # in every window (SUP-J06: "All" gave 197 h and "Last 12 months" 72,000 h for the same units).
+    first_fit: dict[str, str] = {}
+    for pid in positions:
+        froms = [f["from"][:10] for f in m._fitments_at(pid) if f.get("from") and not f.get("voided")]
+        if froms:
+            first_fit[pid] = min(froms)
+    if not design:
+        for pid in list(first_fit):
+            up = parent.get(pid)
+            while up is not None and up != position_id and up in parent:
+                first_fit[up] = min(first_fit.get(up, first_fit[pid]), first_fit[pid])
+                up = parent.get(up)
+
+    def exposure(pid: str) -> float:
+        start = max(win["since"], date.fromisoformat(first_fit[pid])) if pid in first_fit else win["since"]
+        return hours.between(pid, start, win["until"])
+
     def inside(day: str) -> bool:
         return lo <= day[:10] <= hi
 
     nff = [r for r in reports if r["status"] == "no_fault_found" and inside(r["occurred_on"])]
-    counted_reports = sorted((r for r in reports if r["status"] not in NOT_FAILURE_STATUSES),
+    counted_reports = sorted((r for r in reports if counts_as_failure(r)),
                              key=lambda r: (r["occurred_on"], r["number"]))
-    taken: set = set()
-    kept_events, merged = [], 0
-    for e in sorted(events, key=lambda e: e["day"]):
-        match = next((r for r in counted_reports if r["id"] not in taken and _same(r, e)), None)
-        if match is not None:
-            taken.add(match["id"])
-            merged += 1
-        else:
-            kept_events.append(e)
+    kept_events = not_reported(counted_reports, events)
+    merged = len(events) - len(kept_events)
     failures = []
     for r in counted_reports:
         if inside(r["occurred_on"]):
@@ -376,12 +432,12 @@ def failure_ranking(m: Maintenance, position_id, group_by="position", rank_by="f
             serial = next((u["serial"] for u in unit_of.values() if u["top_position_id"] == top), None) if design \
                 else None
             group("pos:" + top, f"{name} (serial {serial})" if serial else name, {"kind": "position", "id": top},
-                  {"position_id": top}, hours.hours(top, days))
+                  {"position_id": top}, exposure(top))
         if not tops or any(position_group(f["position_id"]) == position_id for f in failures):
             # At the position opened itself; its hours are its children's when it has any.
             group("pos:" + position_id, f"{root['name']} itself" if tops else root["name"],
                   {"kind": "position", "id": position_id}, {"position_id": position_id, "below": False},
-                  None if tops else hours.hours(position_id, days))
+                  None if tops else exposure(position_id))
     elif group_by == "failure_mode":
         for pid in positions:
             for fm in m._modes_on(pid):
@@ -392,7 +448,7 @@ def failure_ranking(m: Maintenance, position_id, group_by="position", rank_by="f
                     g["filter"]["failure_mode_id"] = ",".join(ids + [fm["id"]])
                 if pid not in g["positions"]:
                     g["positions"].add(pid)
-                    g["hours"] += hours.hours(pid, days)
+                    g["hours"] += exposure(pid)
     else:
         for pid in positions:
             fitments = sorted(m._fitments_at(pid), key=lambda f: f["from"])
@@ -401,15 +457,15 @@ def failure_ranking(m: Maintenance, position_id, group_by="position", rank_by="f
                 part = _part_key(m, item[0] if item else None)
                 if not part:
                     continue
-                # The first item known here is taken to have been there since the window began.
-                a = win["since"] if k == 0 else max(win["since"], date.fromisoformat(f["from"][:10]))
+                # Each item from when it was fitted (or the window's start) to its removal (or the end).
+                a = max(win["since"], date.fromisoformat(f["from"][:10]))
                 b = min(win["until"], date.fromisoformat(f["to"][:10]) if f.get("to") else win["until"])
                 span = (b - a).days + (0 if f.get("to") else 1)
                 if span <= 0:
                     continue
                 g = group(part[0], part[1], {"kind": "part", "id": part[2]} if part[2] else None,
                           {"part_id": part[2]} if part[2] else {}, 0.0)
-                g["hours"] = (g["hours"] or 0.0) + hours.hours(pid, span)
+                g["hours"] = (g["hours"] or 0.0) + hours.between(pid, a, a + timedelta(days=span - 1))
                 g["positions"].add(pid)
 
     for f in failures:
@@ -530,7 +586,9 @@ def failure_ranking(m: Maintenance, position_id, group_by="position", rank_by="f
     notes = [
         "Counted: failure reports (not rejected; no fault found is shown on its own and never counted as a "
         "failure) and the corrective failures in the log (items removed for a failure, found failed at an "
-        "inspection, or repaired for a failure mode). A logged failure within "
+        "inspection, or repaired for a failure mode). A logged failure lasts from when it's found until it's repaired "
+        "or taken off, so what one work order found and repaired is one failure, and what fails after a repair is "
+        "another; two failure modes are two failures. A logged failure within "
         f"{SAME_FAILURE_DAYS} days of a report at the same position, with the same failure mode or none, is "
         "the same failure and counted once" + (f" ({_plural(merged, 'was', 'were')} merged)." if merged else "."),
         "Rates are failures per 1,000 operating hours, with a 90% two-sided range (exact Poisson).",
@@ -539,8 +597,8 @@ def failure_ranking(m: Maintenance, position_id, group_by="position", rank_by="f
         "typed on the report" + (f"; {_plural(missing_cost, 'failure')} had no cost set." if missing_cost else "."),
     ]
     if group_by == "part":
-        notes.append("A part's hours are the hours of the positions it was fitted at; the first item known at a "
-                     "position is taken to have been there since the window began.")
+        notes.append("A part's hours are the hours of the positions it was fitted at, from each item's fitting "
+                     "to its removal.")
     return {
         "scope": {"id": position_id, "name": root["name"], "kind": "design" if design else "position",
                   "positions": len(positions)},

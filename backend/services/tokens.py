@@ -20,12 +20,12 @@ scope (:func:`scopes_of`), so existing integrations carry on working.
 
 from __future__ import annotations
 
-import hashlib
 import secrets
 import uuid
-from datetime import datetime, timezone
 
 from backend.services import email_trust
+from backend.hashing import sha256_hex as _hash
+from backend.clock import utc_now as _now
 
 MAX_TOKENS_PER_USER = 10
 _PREFIX = "rlf_"
@@ -37,14 +37,6 @@ class TokenError(ValueError):
     def __init__(self, message: str, status: int = 400):
         super().__init__(message)
         self.status = status
-
-
-def _now():
-    return datetime.now(timezone.utc)
-
-
-def _hash(raw: str) -> str:
-    return hashlib.sha256(raw.encode()).hexdigest()
 
 
 def clean_scopes(scopes) -> list[str]:
@@ -81,9 +73,10 @@ def has_scope(user: dict, scope: str) -> bool:
 
 
 def scope_message(scope: str) -> str:
-    labels = {"ingest": "push data (ingest)", "read": "read", "write": "write"}
-    return (f"This API token doesn't have the '{scope}' scope, needed to {labels.get(scope, scope)} here. "
-            "Create a token with that scope under Settings > API access.")
+    # The name of the tick box on the token form, then the scope's own name in the API.
+    ticked = {"ingest": "Push data", "read": "Read", "write": "Write"}.get(scope, scope)
+    return (f"This API token can't do this: it needs \"{ticked}\" (the '{scope}' scope). A token's scopes can't "
+            f"be changed, so create one with \"{ticked}\" ticked under Settings > API access.")
 
 
 def create_token(db, uid: str, name: str, scopes=None) -> dict:

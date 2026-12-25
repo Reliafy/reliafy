@@ -213,6 +213,18 @@ def test_api_flow_caps_isolation_conflict(client, monkeypatch):
     })
     assert stale.status_code == 409 and stale.json()["code"] == "conflict"
 
+    # A rename moves the stamp and returns it: saving with the returned stamp
+    # is not a conflict (the page keeps it after a rename).
+    current = client.get(f"/api/fleet/fleets/{fid}").json()["updated_at"]
+    renamed = client.patch(f"/api/fleet/fleets/{fid}", json={"name": "F1 renamed"})
+    assert renamed.status_code == 200
+    assert renamed.json()["updated_at"] != current
+    after = client.put(f"/api/fleet/fleets/{fid}/items", json={
+        "settings": body["settings"], "items": body["items"],
+        "expected_updated_at": renamed.json()["updated_at"],
+    })
+    assert after.status_code == 200, after.json()
+
     # Validation errors are 422.
     r = client.put(f"/api/fleet/fleets/{fid}/items", json={
         "settings": {"periods": 0}, "items": [],

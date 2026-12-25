@@ -1,14 +1,16 @@
+import { RunButton } from "./ToolPage.jsx";
 import { useState } from "react";
 import { useLocation } from "react-router-dom";
 import ModelPicker from "./ModelPicker.jsx";
 import FfiResult from "./FfiResult.jsx";
 import SaveAnalysisButton from "./SaveAnalysisButton.jsx";
-import { ComputeReason } from "./StrategyTool.jsx";
 import { failureFindingMissing, strategyUnit } from "../strategyTools.js";
 import { failureFinding } from "../api.js";
 import { analysisName, modelFromSearch } from "../modelNext.js";
 import PercentField from "./PercentField.jsx";
 import Field from "./ui/Field.jsx";
+import { TextInput } from "./ui/Controls.jsx";
+import { QuantityInput } from "./ui/QuantityInput.jsx";
 import ChoiceChips from "./ui/ChoiceChips.jsx";
 import StrategyUnit from "./StrategyUnit.jsx";
 import { readPercents } from "../percentForms.js";
@@ -17,6 +19,7 @@ import { useCurrency } from "../WorkspaceProvider.jsx";
 import { costLabel } from "../money.js";
 import { unitInText } from "./unitText.js";
 import { savedInputs } from "../analysisInputs.js";
+import Callout from "./ui/Callout.jsx";
 
 // Failure-finding interval tool: how often to check a HIDDEN function (e.g. a
 // protective device) so its availability stays above the target.
@@ -77,7 +80,7 @@ export default function FailureFinding({ modelId = null, target = null, extraInp
       const res = await failureFinding(
         body.distribution_id, body.params, body.target_availability, body.unit, body.extras,
         { test_duration: body.test_duration, test_cost: body.test_cost, renewed_at_test: body.renewed_at_test,
-          position_id: extraInputs?.position_id },
+          position_id: extraInputs?.position_id, model_id: body.model_id },
       );
       setResult(res);
       setInputs(body);
@@ -98,22 +101,20 @@ export default function FailureFinding({ modelId = null, target = null, extraInp
         <ModelPicker label="Non-repairable model of the hidden function" value={model} onChange={pickModel} preferSaved wanted={wanted}
                      onSource={setSource} meanEntry="Mean life (MTBF)" unit={strategyUnit(model, unit) || ""} />
         {isRegression && (
-          <p className="hint">Pick a plain distribution — proportional-hazards models aren't supported here.</p>
+          <p className="text-muted">Pick a plain distribution — proportional-hazards models aren't supported here.</p>
         )}
         <div className="strategy-costs">
           <PercentField label="Target availability" value={availability} onChange={setAvailability}
             check={availCheck} />
           <StrategyUnit model={model} unit={unit} onUnit={setUnit} />
-          <label className="calc-t">
-            <span>Each test takes{u ? ` (${u})` : ""}</span>
-            <input type="number" inputMode="decimal" min="0" step="any" value={duration} placeholder="0 (on-line test)"
-                   onChange={(e) => setDuration(e.target.value)} />
-          </label>
-          <label className="calc-t">
-            <span>{costLabel("Cost per test", currency)}</span>
-            <input type="number" inputMode="decimal" min="0" step="any" value={testCost} placeholder="optional"
-                   onChange={(e) => setTestCost(e.target.value)} />
-          </label>
+          <Field label="Each test takes">
+            <QuantityInput label="Each test takes" value={duration} min="0" placeholder="0 (on-line test)" chars={10}
+                           unit={u || undefined} onChange={setDuration} />
+          </Field>
+          <Field label={costLabel("Cost per test", currency)}>
+            <TextInput type="number" inputMode="decimal" min="0" step="any" value={testCost} placeholder="optional"
+                       onChange={(e) => setTestCost(e.target.value)} />
+          </Field>
           {/* Asked, not a pre-ticked box: the answer can move by a factor of 3 (both are shown with the result). */}
           <Field label="Does a test overhaul or replace the device?"
                  help="Changes the interval; the result shows the answer both ways.">
@@ -124,23 +125,21 @@ export default function FailureFinding({ modelId = null, target = null, extraInp
                            { value: "no", label: "No, a working device is left as it was" },
                          ]} />
           </Field>
-          <button onClick={run} disabled={!canRun || loading}
-                  aria-describedby={missing ? "ffi-why" : undefined}>
-            {loading ? "Computing…" : "Compute"}
-          </button>
-          <ComputeReason id="ffi-why" reason={missing} />
         </div>
+        <RunButton onClick={run} busy={loading} stale={!!result && stale} disabled={!canRun} reason={missing} />
       </div>
 
-      {error && <div className="error">{error}</div>}
+      {error && <Callout tone="danger">{error}</Callout>}
 
       {result?.calendar && (
-        <p className="hint" data-testid="ffi-calendar">On the calendar: {result.calendar.note.replace(/\.$/, "")}.</p>
+        <p className="text-muted" data-testid="ffi-calendar">On the calendar: {result.calendar.note.replace(/\.$/, "")}.</p>
       )}
       {result && (
         <FfiResult
           result={result}
           stale={stale}
+          inputs={inputs}
+          name={ranWith?.name}
           actions={inputs && (
             <SaveAnalysisButton
               kind="failure_finding"

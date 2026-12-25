@@ -19,11 +19,17 @@ import {
   PLACE_KINDS, alsoOnText, assetLists, inAsset, photoLabel, photoStep, placeKindWord, placeOptions, placePath, suggestions,
 } from "../maintenancePhotoPlaces.js";
 import Modal from "./Modal.jsx";
-import { Field, FormModal, flatten, fmtDate } from "./MaintenanceParts.jsx";
+import { Field, flatten, fmtDate } from "./MaintenanceParts.jsx";
+import FormModal from "./ui/FormModal.jsx";
 import { useConfirm } from "./ConfirmProvider.jsx";
 import { EXPLORER_PATH } from "../navigation.js";
-import { Checkbox, Radio, Select } from "./ui/Controls.jsx";
+import { Checkbox, Radio, Select, TextInput } from "./ui/Controls.jsx";
+import Panel from "./Panel.jsx";
 
+import { formatDecimals } from "../format.js";
+import Callout from "./ui/Callout.jsx";
+import EmptyState from "./ui/EmptyState.jsx";
+import { useViewOnly } from "./MaintenanceDoor.jsx";
 // What the picker can choose from, loaded once per kind when it's first asked for.
 const LOADERS = {
   Position: () => getMaintenanceOverview().then((d) => ({ positions: flatten(d.tree) })),
@@ -79,17 +85,17 @@ function PhotoPlaceModal({ photo, here, hereLabel, related, onClose, onDone }) {
   };
   return (
     <FormModal title="Link or move this photo" submitLabel={mode === "move" ? "Move" : "Link"} canSubmit={!!to}
-               onClose={onClose} onSubmit={submit}>
-      <div className="maint-place-modes" role="radiogroup" aria-label="Link or move">
+               missing={to ? null : mode === "move" ? "Choose where to move it." : "Choose where else to show it."} onClose={onClose} onSubmit={submit}>
+      <div className="stack gap-1-5" role="radiogroup" aria-label="Link or move">
         <Radio name="photo-place-mode" checked={mode === "link"} onChange={() => setMode("link")}
-               label={<>Also show it there <span className="lib-date">(it stays here too)</span></>} />
+               label={<>Also show it there <span className="text-muted">(it stays here too)</span></>} />
         <Radio name="photo-place-mode" checked={mode === "move"} onChange={() => setMode("move")}
-               label={<>Move it there <span className="lib-date">(off {hereLabel})</span></>} />
+               label={<>Move it there <span className="text-muted">(off {hereLabel})</span></>} />
       </div>
       {hints.length > 0 && (
         <div>
-          <span className="lib-date">Suggested</span>
-          <div className="maint-place-hints">
+          <span className="text-muted">Suggested</span>
+          <div className="maint-place-hints cluster items-stretch gap-1-5">
             {hints.map((h) => (
               <button key={h.id} type="button" className={to === h.id ? "" : "secondary"}
                       onClick={() => { setKind(h.kind); setTo(h.id); }}>
@@ -112,7 +118,7 @@ function PhotoPlaceModal({ photo, here, hereLabel, related, onClose, onDone }) {
       </Field>
       {within && (
         <Checkbox className="maint-place-any" checked={anyAsset} onChange={(e) => { setAnyAsset(e.target.checked); setTo(""); }}
-                  label={<>Any asset <span className="lib-date">(not only the one open)</span></>} />
+                  label={<>Any asset <span className="text-muted">(not only the one open)</span></>} />
       )}
     </FormModal>
   );
@@ -147,6 +153,7 @@ function AuthImage({ photoId, size = "thumb", alt, className, onClick }) {
 // related: places to suggest ({id, kind, name}).
 export default function MaintenancePhotos({ title = "Photos", targetId, targetName, targetKind, photos, onChanged,
   related }) {
+  const viewOnly = useViewOnly();
   const hereLabel = targetKind ? `this ${placeKindWord(targetKind)}` : "this page";
   const input = useRef(null);
   const [busy, setBusy] = useState(null);
@@ -242,41 +249,34 @@ export default function MaintenancePhotos({ title = "Photos", targetId, targetNa
   };
 
   return (
-    <section className="card">
-      <div className="maint-head">
-        <h2>{title}</h2>
-        <div className="maint-row mt-0">
-          <button className="secondary" onClick={phoneLink}>Link for a phone</button>
-          <button onClick={() => input.current?.click()} disabled={!!busy}>{busy || "Add photos"}</button>
+    <Panel.Section title={title} headingLevel={2} page aside={<><div className="maint-row mt-0">
+          <button disabled={!!viewOnly} className="secondary" onClick={phoneLink}>Link for a phone</button>
+          <button className="secondary" onClick={() => input.current?.click()} disabled={!!viewOnly || !!busy}>{busy || "Add photos"}</button>
         </div>
         <input ref={input} type="file" accept="image/*,.heic,.heif" multiple hidden
-               onChange={(e) => { onFiles([...e.target.files]); e.target.value = ""; }} />
-      </div>
-      {error && <div className="card error">{error}</div>}
+               onChange={(e) => { onFiles([...e.target.files]); e.target.value = ""; }} /></>}>
+      {error && <Callout tone="danger">{error}</Callout>}
       {offer && (
-        <div className="maint-ask">
-          <p>
-            A photo has a location ({offer.lat.toFixed(5)}, {offer.lon.toFixed(5)}). Save it as where{" "}
-            {targetName || "this equipment"} is?
-          </p>
-          <div className="maint-row mt-0">
-            <button onClick={() => answer(true)}>Save location</button>
-            <button className="secondary" onClick={() => answer(false)}>No thanks</button>
-          </div>
-        </div>
+        <Callout tone="info" role={null} actions={<>
+          <button onClick={() => answer(true)}>Save location</button>
+          <button className="secondary" onClick={() => answer(false)}>No thanks</button>
+        </>}>
+          A photo has a location ({formatDecimals(offer.lat, { min: 5, max: 5 })}, {formatDecimals(offer.lon, { min: 5, max: 5 })}). Save it as where{" "}
+          {targetName || "this equipment"} is?
+        </Callout>
       )}
       {photos.length === 0 ? (
-        <p className="lib-date">No photos yet. Nameplates are the most useful: make, model and serial.</p>
+        <EmptyState inline>No photos yet. Nameplates are the most useful: make, model and serial.</EmptyState>
       ) : (
         <div className="maint-photos">
           {photos.map((p, i) => (
             <figure key={p.id}>
               {/* A real button, so the keyboard reaches it (Tab, then Enter or Space). */}
-              <button type="button" className="maint-photo-btn" aria-label={photoLabel(i, photos.length, p.caption)}
+              <button type="button" className="plain maint-photo-btn" aria-label={photoLabel(i, photos.length, p.caption)}
                       ref={(el) => { thumbs.current[p.id] = el; }} onClick={() => setOpen(p)}>
                 <AuthImage photoId={p.id} className="maint-photo" alt="" />
               </button>
-              <figcaption className="lib-date">
+              <figcaption className="text-muted">
                 {p.caption || fmtDate(p.taken_on || p.uploaded_on)}
                 {p.also_on?.length > 0 && <span className="maint-photo-also">{alsoOnText(p.also_on)}</span>}
               </figcaption>
@@ -284,7 +284,7 @@ export default function MaintenancePhotos({ title = "Photos", targetId, targetNa
           ))}
         </div>
       )}
-      <p className="lib-date">Photos are stored without their location or camera details.</p>
+      <p className="text-muted">Photos are stored without their location or camera details.</p>
 
       {open && (
         <Modal title={`${open.caption || "Photo"}${photos.length > 1 && openIndex >= 0 ? ` (${openIndex + 1} of ${photos.length})` : ""}`}
@@ -294,29 +294,29 @@ export default function MaintenancePhotos({ title = "Photos", targetId, targetNa
                    <button className="secondary" onClick={() => step("ArrowLeft")} aria-label="Previous photo">←</button>
                    <button className="secondary" onClick={() => step("ArrowRight")} aria-label="Next photo">→</button>
                  </>}
-                 <button className="secondary" onClick={() => remove(open)}>Remove</button>
-                 <button className="secondary" onClick={() => setPlacing(open)}>Link or move…</button>
+                 <button disabled={!!viewOnly} className="secondary" onClick={() => remove(open)}>Remove</button>
+                 <button disabled={!!viewOnly} className="secondary" onClick={() => setPlacing(open)}>Link or move…</button>
                  <button onClick={close} autoFocus>Close</button>
                </>}>
           <AuthImage photoId={open.id} size="full" className="maint-photo-full" alt={open.caption || "Photo"} />
-          <p className="lib-date">
+          <p className="text-muted">
             {open.taken_on ? `Taken ${fmtDate(open.taken_on)} · ` : ""}added {fmtDate(open.uploaded_on)}
           </p>
           {open.also_on?.length > 0 && (
             <div className="maint-photo-places">
-              <span className="lib-date">Shows on</span>
+              <span className="text-muted">Shows on</span>
               <ul>
                 <li>
                   <span>{hereLabel.replace(/^./, (c) => c.toUpperCase())}</span>
-                  <button className="secondary maint-chip-small" onClick={() => unlink(open, { id: targetId, name: hereLabel })}>
+                  <button disabled={!!viewOnly} className="secondary maint-chip-small" onClick={() => unlink(open, { id: targetId, name: hereLabel })}>
                     Take off
                   </button>
                 </li>
                 {open.also_on.map((x) => (
                   <li key={x.id}>
                     {placePath(x) ? <Link to={placePath(x)} onClick={() => setOpen(null)}>{x.name}</Link> : x.name}
-                    <span className="lib-date"> · {placeKindWord(x.kind)}</span>
-                    <button className="secondary maint-chip-small" onClick={() => unlink(open, x)}>Take off</button>
+                    <span className="text-muted"> · {placeKindWord(x.kind)}</span>
+                    <button disabled={!!viewOnly} className="secondary maint-chip-small" onClick={() => unlink(open, x)}>Take off</button>
                   </li>
                 ))}
               </ul>
@@ -334,9 +334,11 @@ export default function MaintenancePhotos({ title = "Photos", targetId, targetNa
                footer={<button onClick={() => setLink(null)}>Done</button>}>
           <p>Open this link on the phone (no sign-in needed). It takes up to {link.max_photos} photos and
             expires in 30 minutes.</p>
-          <p><input readOnly value={link.url} style={{ width: "100%" }} onFocus={(e) => e.target.select()} /></p>
+          <Field label="Link for the phone">
+            <TextInput readOnly value={link.url} onFocus={(e) => e.target.select()} />
+          </Field>
         </Modal>
       )}
-    </section>
+    </Panel.Section>
   );
 }

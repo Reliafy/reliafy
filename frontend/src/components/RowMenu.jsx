@@ -18,10 +18,11 @@ import ProTag from "./ProTag.jsx";
 //
 // Type a letter to jump to the next item starting with it (the letters typed together, a word).
 //
-// items: [{id, label, danger?, disabled?, reason?, pro?, items?} | {separator: true} | {heading: true, label}]; onChoose(id) runs
+// items: [{id, label, danger?, disabled?, reason?, note?, pro?, items?} | {separator: true} | {heading: true, label}]; onChoose(id) runs
 // after the menu has closed. A disabled item stays in the menu (so it can be
 // found and its reason read: under its label, and to a screen reader as its
-// description) but does nothing.
+// description) but does nothing. `note` is a line under an item that can be used, in the same place: what
+// else it takes, where its name can't say it (Import worksheet…).
 //
 // An item with `items` is a submenu ("Focus ›"). On a wide screen it opens
 // beside the menu (pointing at it, or → / Enter / Space; ← or Esc goes back to
@@ -69,6 +70,9 @@ export default function RowMenu({ items, at, label, anchorId, onChoose, onClose 
     return true;
   };
   useMenuDismiss(true, close, ref);
+  // Opened from inside a dialog (a share's people, its public links): drawn over the dialog,
+  // not under it (a row menu otherwise sits under dialogs).
+  const [overDialog] = useState(() => !!document.getElementById(anchorId)?.closest?.("[role='dialog'], [role='alertdialog']"));
 
   // Measured where it has the whole width (hidden at the top left until placed): measured at the
   // pointer near the right edge, its items wrapped narrow, so placed by that width it then spilled
@@ -79,8 +83,13 @@ export default function RowMenu({ items, at, label, anchorId, onChoose, onClose 
     el.style.left = "0px";
     el.style.top = "0px";
     const r = el.getBoundingClientRect();
-    setPos(placeMenu(at, { w: r.width, h: r.height }, { vw: window.innerWidth, vh: window.innerHeight }));
-  }, [at, phone && sub?.id]); // eslint-disable-line react-hooks/exhaustive-deps
+    const spot = placeMenu(at, { w: r.width, h: r.height }, { vw: window.innerWidth, vh: window.innerHeight });
+    // Put back here too: placed again at the same spot, React sees no change in the style and would
+    // leave the menu in the corner it was measured in.
+    el.style.left = `${spot.left}px`;
+    el.style.top = `${spot.top}px`;
+    setPos(spot);
+  }, [at.x, at.y, phone && sub?.id]); // eslint-disable-line react-hooks/exhaustive-deps
 
   useEffect(() => {
     if (pos && !sub) ref.current?.querySelector("[role^='menuitem']")?.focus({ preventScroll: true });
@@ -183,7 +192,8 @@ export default function RowMenu({ items, at, label, anchorId, onChoose, onClose 
     : it.heading ? <div key={`h-${key}`} role="presentation" className="row-menu-heading">{it.label}</div> : null);
   const button = (it, path, { hover = null } = {}) => {
     const radio = typeof it.checked === "boolean";
-    const why = it.disabled && it.reason ? `${uid}-${path}` : undefined;
+    const said = it.disabled ? it.reason : it.note;
+    const why = said ? `${uid}-${path}` : undefined;
     // An item with `to` is a link (Open the full page): a real address, opened by the router.
     if (it.to && !it.disabled) {
       return (
@@ -205,13 +215,15 @@ export default function RowMenu({ items, at, label, anchorId, onChoose, onClose 
         {radio && <span className="row-menu-tick" aria-hidden="true">{it.checked ? "✓" : ""}</span>}
         {it.label}
         {it.pro && <> <ProTag /></>}
-        {why && <span id={why} className="row-menu-why">{it.reason}</span>}
+        {why && it.disabled && <span id={why} className="row-menu-why text-muted xs">{said}</span>}
+        {/* Its description, so not part of its name too. */}
+        {why && !it.disabled && <span id={why} className="row-menu-why ovm-why" aria-hidden="true">{said}</span>}
       </button>
     );
   };
 
   return createPortal(
-    <div ref={ref} className="ovm-menu row-menu" role="menu" aria-label={label} tabIndex={-1}
+    <div ref={ref} className={"ovm-menu row-menu" + (overDialog ? " over-dialog" : "")} role="menu" aria-label={label} tabIndex={-1}
          style={pos ? { left: pos.left, top: pos.top } : { left: 0, top: 0, visibility: "hidden" }}
          onKeyDown={onKeyDown} onContextMenu={(e) => e.preventDefault()}>
       {items.map((it, i) => {
@@ -235,7 +247,7 @@ export default function RowMenu({ items, at, label, anchorId, onChoose, onClose 
               </div>
             )}
             {open && !phone && (
-              <div ref={subRef} className="ovm-menu row-menu row-submenu" role="menu" aria-label={it.label} tabIndex={-1}
+              <div ref={subRef} className={"ovm-menu row-menu row-submenu" + (overDialog ? " over-dialog" : "")} role="menu" aria-label={it.label} tabIndex={-1}
                    style={subPos ? { left: subPos.left, top: subPos.top } : { left: 0, top: 0, visibility: "hidden" }}
                    onKeyDown={onSubKey}>
                 {it.items.map((s, j) => (s.separator || s.heading ? nonItem(s, `${i}.${j}`) : button(s, `${i}.${j}`)))}

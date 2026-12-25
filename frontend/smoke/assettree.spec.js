@@ -3,7 +3,7 @@
 // picked, the Locations, Items and Flat arrangements, the old Positions,
 // Items and Locations addresses, and the phone's slide to the panel and back.
 // Each test makes its own small plant through the API.
-import { test, expect, open, expectHealthy } from "./health.js";
+import { test, expect, open, expectHealthy, postOk } from "./health.js";
 import { details, headItem, phoneTree } from "./explorer.js";
 import { expectChosen } from "./select.js";
 
@@ -317,12 +317,25 @@ async function ctxPlant(request, tag) {
     return res.json();
   };
   const pump = await post(`${M}/positions`, { name: `Ctx pump ${tag}`, description: "Centrifugal pump, 50 L/s" });
-  await post(`${M}/positions/${pump.id}/fit`, { new_item: { name: `Ctx unit ${tag}`, serial: `CU-${tag}` } });
+  await post(`${M}/positions/${pump.id}/fit`, { new_item: { name: `Ctx unit ${tag}`, serial: `CU-${tag}` }, on: "2025-06-02" });
   const fitted = (await (await request.get(`${M}/positions/${pump.id}`)).json()).fitted.item;
   return { pump, fitted };
 }
 
 const contextOf = async (request, id) => (await (await request.get(`${M}/positions/${id}`)).json()).operating_context;
+
+test("Position inside, on a position's page: once made, its form closes on the new position's page", async ({ page, request, problems }) => {
+  const tag = `in${Date.now()}`;
+  const pump = await postOk(request, "/api/maintenance/positions", { name: `Dredge pump ${tag}` });
+  await open(page, `/asset-register/positions/${pump.id}`);
+  await page.getByRole("button", { name: "Position inside" }).click();
+  const form = page.getByRole("dialog", { name: "New position" });
+  await form.getByRole("textbox", { name: "Name" }).fill(`Impeller ${tag}`);
+  await form.getByRole("button", { name: "Create position" }).click();
+  await expect(page.getByRole("heading", { level: 1, name: `Impeller ${tag}` })).toBeVisible();
+  await expect(page.getByRole("dialog")).toHaveCount(0); // left open, a second press made a second one
+  await expectHealthy(page, problems, { label: "position inside" });
+});
 
 test("add, edit, cancel and clear a position's operating context", async ({ page, request, problems }) => {
   const tag = `o${Date.now()}`;
@@ -432,4 +445,175 @@ test("on a phone: the card fits and edits in place", async ({ page, request, pro
   await page.goBack();
   await expect(page.getByRole("tree", { name: "Positions" })).toBeVisible();
   await expectHealthy(page, problems, { label: "the operating context card on a phone" });
+});
+
+// Add a counter… (#1006): on an asset's Summary, under Measurements, never a dialog: what it counts,
+// its first reading and a line saying which parts it ages (the starter's life is in starts).
+test("Add a counter… on an asset's Summary says which parts it ages and saves its first reading", async ({ page, request, problems }) => {
+  const tag = `c${Date.now()}`;
+  const post = async (path, data) => {
+    const res = await request.post(path, { data });
+    expect(res.ok(), await res.text()).toBeTruthy();
+    return res.json();
+  };
+  const set = await post(`${M}/positions`, { name: `Gen set ${tag}` });
+  const starter = await post(`${M}/positions`, { name: `Starter ${tag}`, parent_id: set.id });
+  const model = await post("/api/models/from-params", { name: `Starter life ${tag}`, distribution: "weibull", unit: "starts",
+    params: [{ name: "alpha", value: 1500 }, { name: "beta", value: 1.5 }] });
+  await post(`${M}/positions/${starter.id}/models`, { model_id: model.id, model_type: "model" });
+  for (const [width, height] of [[400, 860], [1440, 900]]) {
+    await page.setViewportSize({ width, height });
+    await open(page, `/asset-register/explorer?arrange=positions&root=${set.id}&sel=${set.id}`);
+    if (width <= 720) await page.locator(`.tp-row[data-key="${set.id}"] .tp-nm`).click();
+    const meas = page.getByRole("region", { name: "Measurements", exact: true });
+    await meas.getByRole("button", { name: "Add a counter…" }).click();
+    const form = page.getByRole("form", { name: `Add a counter at Gen set ${tag}` });
+    await expect(page.getByRole("dialog")).toHaveCount(0);
+    // The Summary's slower parts push the form down as they arrive, and an open list closes once its
+    // control is out of sight: wait for them before opening it.
+    await page.waitForLoadState("networkidle");
+    await form.getByRole("button", { name: "Counts" }).or(form.getByLabel("Counts")).first().click();
+    await page.getByRole("option", { name: "starts", exact: true }).click();
+    await expect(form).toContainText(`It ages Starter ${tag}: its life is in starts.`);
+    if (process.env.SMOKE_SHOTS_DIR) await form.screenshot({ path: `${process.env.SMOKE_SHOTS_DIR}/add-counter-${width}.png` });
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+    // The first reading starts blank (a 0 there once took "2900" as 29,000): Add counter waits for it.
+    const first = form.getByRole("textbox", { name: "First reading" });
+    await expect(first).toHaveValue("");
+    // Read on starts at today, written as every date on the page is ("2 Dec 2026"), never a blank dd/mm/yyyy.
+    await expect(form.getByLabel("Read on")).toHaveValue(/^\d{1,2} [A-Z][a-z]{2} \d{4}$/);
+    await expect(form.getByRole("button", { name: "Add counter" })).toBeDisabled();
+    if (width > 720) {
+      await first.click();
+      await page.keyboard.type("2,900");
+      await expect(form.getByRole("textbox", { name: "First reading" })).toHaveValue("2,900");
+      await form.getByLabel("Read on").fill("02/06/2025");
+      await form.getByLabel("Read on").press("Tab");
+      await form.getByRole("button", { name: "Add counter" }).click();
+      await expect(form).toHaveCount(0);
+      // Listed at once, with its reading; Readings… adds a backdated one under it, with the history.
+      const listed = page.getByRole("region", { name: "Measurements", exact: true });
+      await expect(listed).toContainText("2,900 starts");
+      await listed.getByRole("button", { name: /^Add a reading to Starts counter/ }).click();
+      const add = page.getByRole("form", { name: "Add a reading to Starts counter" });
+      await expect(add).toContainText("counted from the start of that day");
+      await add.getByRole("textbox", { name: "Reading" }).fill("3 100");
+      await add.getByLabel("Read on").fill("01/09/2025");
+      await add.getByLabel("Read on").press("Tab");
+      await add.getByRole("button", { name: "Add reading" }).click();
+      await expect(listed).toContainText("3,100");
+      await expect(listed).toContainText("read 1 Sep 2025");
+      await expect(listed).toContainText("2 Jun 2025");
+      await expectHealthy(page, problems, { label: "Add a counter" });
+    } else {
+      await form.getByRole("button", { name: "Cancel" }).click();
+    }
+  }
+});
+
+// The Explorer aggregates downwards: a counter on a part below shows on the position's Summary,
+// under Measurements with where it lives, and Here and below counts it.
+test("a counter on a part below shows on the Summary with where it lives", async ({ page, request, problems }) => {
+  const tag = `cb${Date.now()}`;
+  const post = async (path, data) => {
+    const res = await request.post(path, { data });
+    expect(res.ok(), await res.text()).toBeTruthy();
+    return res.json();
+  };
+  const pump = await post(`${M}/positions`, { name: `Booster pump ${tag}` });
+  const seal = await post(`${M}/positions`, { name: `Seal ${tag}`, parent_id: pump.id });
+  const meter = await post(`${M}/positions/${seal.id}/points`, { name: `Seal hours ${tag}`, kind: "counter", unit: "hours" });
+  await post(`${M}/points/${meter.id}/readings`, { value: 2010 });
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await open(page, `/asset-register/explorer?arrange=positions&root=${pump.id}&sel=${pump.id}`);
+  const meas = page.getByRole("region", { name: "Measurements", exact: true });
+  await expect(meas).toContainText(`Seal hours ${tag}`);
+  await expect(meas).toContainText("2,010 hours");
+  await expect(meas.locator(".where-lives-name")).toHaveText(`Seal ${tag}`);
+  await expect(meas).not.toContainText("Nothing measured here yet");
+  await expect(page.getByRole("region", { name: "Here and below" })).toContainText("1 measurement point");
+  await expectHealthy(page, problems, { label: "counter below on Summary" });
+});
+
+// Setup on many parts (#1011, persona runs SYS-BLD-01/03, PLN-BLD-02): one saved life on several
+// positions at once, picked by a name like "Motor *", in the table area, never a dialog.
+test("Use on several positions…: one life model on every motor, matched by name", async ({ page, request, problems }) => {
+  const tag = `u${Date.now()}`;
+  const post = async (path, data) => {
+    const res = await request.post(path, { data });
+    expect(res.ok(), await res.text()).toBeTruthy();
+    return res.json();
+  };
+  const drone = await post(`${M}/positions`, { name: `Drone ${tag}` });
+  const motors = [];
+  for (const n of [1, 2, 3]) motors.push(await post(`${M}/positions`, { name: `Motor ${n}`, parent_id: drone.id }));
+  await post(`${M}/positions`, { name: "Spray pump", parent_id: drone.id });
+  const model = await post("/api/models/from-params", { name: `Motor life ${tag}`, distribution: "exponential", unit: "hours",
+    params: [{ name: "failure_rate", value: 0.0002 }] });
+  await post(`${M}/positions/${motors[0].id}/models`, { model_id: model.id, model_type: "model" });
+  for (const [width, height] of [[400, 860], [1440, 900]]) {
+    await page.setViewportSize({ width, height });
+    await open(page, `/asset-register/explorer?arrange=positions&root=${drone.id}&sel=${motors[0].id}&tab=models`);
+    const row = page.locator(".tp-row", { has: page.locator(".tp-nm", { hasText: `Motor life ${tag}` }) });
+    await row.locator(".tp-nm").click({ button: "right" });
+    const menu = page.getByRole("menu").last();
+    const item = menu.getByRole("menuitem", { name: "Use on several positions…" });
+    if (!(await item.count())) await menu.getByRole("menuitem", { name: "More" }).click();
+    await page.getByRole("menuitem", { name: "Use on several positions…" }).click();
+    const pane = page.getByRole("region", { name: "Use on several positions" });
+    await expect(pane).toBeVisible();
+    await expect(page.getByRole("dialog")).toHaveCount(0);
+    // Motor 1 has it already: shown, ticked and greyed.
+    await expect(pane.getByRole("checkbox", { name: /^Motor 1/ })).toBeDisabled();
+    await pane.getByLabel("Names like").fill("Motor *");
+    await expect(pane.getByRole("checkbox", { name: /Spray pump/ })).toHaveCount(0);
+    await pane.getByRole("checkbox", { name: "Every position matching (2)" }).check();
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(width);
+    if (width > 720) {
+      await pane.getByRole("button", { name: "Attach to 2 positions" }).click();
+      await expect(pane).toContainText(`Attached Motor life ${tag} to 2 positions.`);
+      await pane.getByRole("button", { name: "Done" }).click();
+      await expect(pane).toHaveCount(0);
+      const res = await request.get(`${M}/position-models?within=${drone.id}`);
+      const links = (await res.json()).links.filter((l) => l.model_id === model.id);
+      expect(links.map((l) => l.position_id).sort()).toEqual(motors.map((m) => m.id).sort());
+      await expectHealthy(page, problems, { label: "Use on several positions" });
+    } else {
+      await pane.getByRole("button", { name: /Back|Cancel/ }).first().click();
+    }
+  }
+});
+
+// The tree's last row offers Add several… beside New position inside (a product's eight motors),
+// and a position with no class gets one where its costs are, then the costs (#1011).
+test("Add several… from the tree's last row, and a class set where the costs are", async ({ page, request, problems }) => {
+  const tag = `a${Date.now()}`;
+  const res = await request.post(`${M}/positions`, { data: { name: `Dredge ${tag}` } });
+  const dredge = await res.json();
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await open(page, `/asset-register/explorer?arrange=positions&root=${dredge.id}`);
+  await page.locator(".tp-addrow-several").click();
+  // A list of parts with their lives, pasted with its heading; the other way makes numbered ones.
+  const list = page.getByRole("form", { name: `Add a list of parts inside Dredge ${tag}` });
+  await list.getByRole("textbox", { name: "Part, row 1" }).evaluate((el, text) => {
+    const data = new DataTransfer();
+    data.setData("text", text);
+    el.dispatchEvent(new ClipboardEvent("paste", { clipboardData: data, bubbles: true, cancelable: true }));
+  }, "Part\tScale\tShape\nImpeller\t9,000\t2.1\nGearbox\t30,000\t1.6\nHull");
+  await list.getByRole("button", { name: "Add 3 parts and 2 life models" }).click();
+  await expect(page.getByText(`Added 3 positions and 2 life models inside Dredge ${tag}.`)).toBeVisible({ timeout: 30_000 });
+  await page.getByRole("button", { name: "Undo" }).click();
+  await expect(page.getByText("Undone: 3 positions taken back.")).toBeVisible({ timeout: 30_000 });
+  await page.getByRole("button", { name: "Done" }).click();
+  await page.locator(".tp-addrow-several").click();
+  await page.getByRole("radio", { name: "Like parts, numbered" }).click();
+  await expect(page.getByRole("form", { name: `Add several positions inside Dredge ${tag}` })).toBeVisible();
+  await page.getByRole("button", { name: "Cancel" }).click();
+  // No class yet: the costs fold asks for one, in place.
+  const costs = page.locator(".class-costs");
+  await costs.getByRole("button", { name: /Failure and replacement costs/ }).click();
+  await costs.getByRole("combobox", { name: "Class" }).fill(`Dredge impeller ${tag}`);
+  await costs.getByRole("button", { name: "Set the class" }).click();
+  await expect(costs.getByRole("form", { name: `Costs of a Dredge impeller ${tag}` })).toBeVisible();
+  await expectHealthy(page, problems, { label: "Class from the costs fold" });
 });

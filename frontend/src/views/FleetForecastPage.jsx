@@ -1,32 +1,55 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
+import DeleteMenuItem from "../components/DeleteMenuItem.jsx";
 import LoadFailed from "../components/LoadFailed.jsx";
-import Plot from "../components/Plot.jsx";
-import { ACCENT, INK, sentence } from "../plotTheme.js";
+import { sentence } from "../plotTheme.js";
 import Select from "../components/Select.jsx";
 import FleetAlertsCard from "../components/FleetAlertsCard.jsx";
 import { ShareButton } from "../components/ShareDialog.jsx";
 import { useAskText, useConfirm } from "../components/ConfirmProvider.jsx";
-import { changedText, deleteOrRemoveConfirm, renamePrompt } from "../confirm.js";
+import { afterRename, changedText, deleteOrRemoveConfirm, leaveConfirm, renamePrompt } from "../confirm.js";
+import { useLeaveGuard } from "../useLeaveGuard.js";
 import { deleteFleet, duplicateFleet, getFleet, putFleetItems, renameFleet } from "../api.js";
-import { fleetForecastCsv } from "../fleetCsv.js";
+import { fleetForecastRows, fleetForecastTableRows } from "../fleetCsv.js";
+import OverflowMenu from "../components/OverflowMenu.jsx";
+import { csvFileName, downloadCsv } from "../csv.js";
+import { workspaceCurrency } from "../money.js";
 import { rangeLevelText } from "../levels.js";
 import Chip from "../components/ui/Chip.jsx";
-import { CardHeader } from "../components/ui/Card.jsx";
+import Card, { CardHeader } from "../components/ui/Card.jsx";
 import PageHeader from "../components/ui/PageHeader.jsx";
 import ResultSummary, { ResultDetails } from "../components/ui/ResultSummary.jsx";
-import { formatNumber, formatPercent } from "../format.js";
+import { expectedTitle, formatCount, formatExpected, formatFailureChance, formatNumber, formatPercent, formatRange } from "../format.js";
 import { PlusIcon, itemName } from "../components/LibRows.jsx";
+import PickBar from "../components/PickBar.jsx";
 import { unitInText } from "../components/unitText.js";
-import { convertPeriod, itemsWithoutUsage, periodDays, periodsText, periodWord as periodName, usageInputValue } from "../fleetUsage.js";
+import { convertPeriod, horizonCheck, itemsWithoutUsage, periodDays, periodsText, periodWord as periodName, usageInputValue } from "../fleetUsage.js";
 import ScrollCue from "../components/ui/ScrollCue.jsx";
 import FleetSparesCard from "../components/FleetSparesCard.jsx";
+import FleetModelModal from "../components/FleetModelModal.jsx";
 import FleetStrategyCard, { FailureCostField, FleetStrategyFields } from "../components/FleetStrategy.jsx";
-import FleetItemsImport, { runningUnitsLabel, useRunningUnits } from "../components/FleetItemsImport.jsx";
-import { mergeItems, patchSelected, removeSelected, unitTotal } from "../fleetItemsImport.js";
+import FleetItemsImport, { runningUnitsLabel, runningUnitsWhose, useRunningUnits } from "../components/FleetItemsImport.jsx";
+import { MAX_ITEMS, mergeItems, patchSelected, removeSelected, unitTotal } from "../fleetItemsImport.js";
 import { PageTitle } from "../components/usePageTitle.js";
 import Loading from "../components/ui/Loading.jsx";
-import { Checkbox } from "../components/ui/Controls.jsx";
+import { Checkbox, TextInput } from "../components/ui/Controls.jsx";
+import Field from "../components/ui/Field.jsx";
+import QuantityInput from "../components/ui/QuantityInput.jsx";
+import Callout, { InlineError } from "../components/ui/Callout.jsx";
+import EmptyState from "../components/ui/EmptyState.jsx";
+import Reason from "../components/ui/Reason.jsx";
+import ColumnTip from "../components/ui/ColumnTip.jsx";
+import { formatDate } from "../dates.js";
+import { modelChangedText } from "../modelChanged.js";
+import { capReason } from "../plan.js";
+import { usePlaces } from "../components/StorageCap.jsx";
+import { forecastAssumptions, itemChanceText, enteredUseText, equalUseText, carriedUseText, modelDataText, warrantyLeftOutText } from "../fleetAssumptions.js";
+import ForecastChart from "../components/ForecastChart.jsx";
+import { chartBars } from "../fleetStrategy.js";
+import ForecastPeriods from "../components/ForecastPeriods.jsx";
+import { workspaceToday } from "../workspaceDate.js";
+import { laterStart } from "../fleetUsage.js";
+import { periodLabelError, periodStart } from "../fleetPeriods.js";
 
 const METHOD_OPTIONS = [
   { value: "renewals", label: "Failures with replacement", hint: "Failed items are replaced and can fail again — spares demand." },
@@ -46,12 +69,6 @@ const isCalendarUnit = (label) => {
   return CALENDAR_UNITS.includes(key) || (key.endsWith("s") && CALENDAR_UNITS.includes(key.slice(0, -1)));
 };
 
-const TrashIcon = () => (
-  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-    <path d="M4 7h16M9 7V5h6v2M7 7l1 13h8l1-13" />
-  </svg>
-);
-
 const blank = (v) => v === null || v === undefined || v === "";
 
 // A covariate value as typed: numbers go to the server as numbers.
@@ -61,12 +78,13 @@ const coerce = (field, raw) =>
 // One covariate (regression) or stress (ALT) input (#234): a number box, or
 // the model's levels for a categorical covariate. Blank = the default shown.
 // ``compact`` (an item's cell) shows the inherited value alone, greyed.
-function CovariateInput({ field, value, placeholder, disabled, onChange, className, compact = false }) {
+function CovariateInput({ field, value, placeholder, disabled, onChange, className, compact = false, ariaLabel }) {
   const inherited = blank(placeholder) ? null : compact ? String(placeholder) : `default (${placeholder})`;
   if (field.type !== "number" && (field.options || []).length) {
     return (
       <Select
         value={blank(value) ? "" : String(value)}
+        ariaLabel={ariaLabel}
         onChange={(v) => onChange(v)}
         disabled={disabled}
         placeholder={inherited || "choose…"}
@@ -78,36 +96,44 @@ function CovariateInput({ field, value, placeholder, disabled, onChange, classNa
     );
   }
   return (
-    <input className={className} type={field.type === "number" ? "number" : "text"} step="any"
-           value={blank(value) ? "" : value}
-           placeholder={inherited || "required"}
-           disabled={disabled}
-           onChange={(e) => onChange(coerce(field, e.target.value))} />
+    <TextInput className={className} type={field.type === "number" ? "number" : "text"} step="any"
+               size={compact ? "compact" : undefined} aria-label={ariaLabel}
+               value={blank(value) ? "" : value}
+               placeholder={inherited || "required"}
+               disabled={disabled}
+               onChange={(e) => onChange(coerce(field, e.target.value))} />
   );
+}
+
+// Each forecast gets a page of its own: a copy (or one opened from the search) while another is on screen
+// starts empty. The page before must not stay up to be typed in, then be replaced when the new one arrives.
+export default function FleetForecastPage() {
+  const { id } = useParams();
+  return <FleetForecast key={id} id={id} />;
 }
 
 // One fleet forecast: settings + items in local state; Save PUTs the whole
 // set and returns a freshly computed forecast (never stored server-side).
-export default function FleetForecastPage() {
-  const { id } = useParams();
+function FleetForecast({ id }) {
   const [fleet, setFleet] = useState(null);
+  const confirm = useConfirm(); // before the early returns below: hooks run in the same order every render
   const [settings, setSettings] = useState(null);
   const [items, setItems] = useState([]);
+  // What's typed now, for a save still being calculated: anything changed meanwhile is kept.
+  const typed = useRef(null);
+  typed.current = { items, settings };
   const [dirty, setDirty] = useState(false);
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState(null);
   const [conflict, setConflict] = useState(false);
-  // Items and settings live only on this page until Save & forecast: closing or
-  // reloading the tab with them unsaved asks first (the browser's own prompt).
-  useEffect(() => {
-    if (!dirty) return undefined;
-    const ask = (e) => { e.preventDefault(); e.returnValue = ""; };
-    window.addEventListener("beforeunload", ask);
-    return () => window.removeEventListener("beforeunload", ask);
-  }, [dirty]);
+  // Items and settings live only on this page until Save & forecast: a link, Back, and closing or
+  // reloading the tab with them unsaved ask first.
+  useLeaveGuard(() => dirty, () => confirm(leaveConfirm("forecast")));
   const askText = useAskText();
-  // The assumptions line opens into its form (#311); a new forecast starts open.
+  const full = usePlaces("fleets").hit; // the Free plan's places: a duplicate needs one
+  // The assumptions line opens into its form (#311); a new forecast starts open, and folds once it's worked out.
   const [editing, setEditing] = useState(false);
+  const [pickingModel, setPickingModel] = useState(false);
   // Adding items in bulk: "paste", "file" or "model" (the model's running units).
   const [importMode, setImportMode] = useState(null);
   // Rows ticked for a change to many at once (indexes into items).
@@ -120,8 +146,9 @@ export default function FleetForecastPage() {
   // What's typed in Period while it can't be taken (the horizon isn't a whole
   // number of it): shown until the box loses focus, never saved.
   const [periodDraft, setPeriodDraft] = useState(null);
+  const [periodError, setPeriodError] = useState(null);
   const navigate = useNavigate();
-  const runningUnits = useRunningUnits(id, !!fleet && !fleet.read_only && fleet.model_kind !== "alt");
+  const runningUnits = useRunningUnits(id, !!fleet && !fleet.read_only && fleet.model_kind !== "alt", fleet?.model_id);
 
   const load = () => {
     getFleet(id)
@@ -134,6 +161,7 @@ export default function FleetForecastPage() {
         setPeriodNote(null);
         setDirty(false);
         setConflict(false);
+        setError(null);
         setSelected(new Set());
         setEditing((open) => open || (!f.read_only && !(f.items || []).length));
       })
@@ -160,10 +188,20 @@ export default function FleetForecastPage() {
     || (fleet.model_kind === "alt" ? `/models/alt/${fleet.model_id}`
       : repairable ? `/models/recurrent/${fleet.model_id}` : `/models/m/${fleet.model_id}`);
   const single = (settings.method || "renewals") === "single";
-  const showService = single && !repairable && !blank(settings.warranty_periods);
+  // A warranty limit counts failures up to each item's warranty end: first
+  // failures, or with replacements (a replacement covered for the rest of the
+  // original term) when run to failure from today. Planned replacement and a
+  // later start simulate on their own clock, so the limit is greyed there.
+  const warrantyBlocked = repairable || single ? null
+    : settings.strategy === "age" ? "Not with planned replacement: switch the strategy to run to failure"
+    : laterStart(settings.start_date, workspaceToday()) ? "Not with a later start date: the horizon must start today"
+    : null;
+  const warrantyOn = !repairable && !warrantyBlocked && (!blank(settings.warranty_use) || !blank(settings.warranty_periods));
+  const showService = warrantyOn && !blank(settings.warranty_periods);
   const nameById = Object.fromEntries(items.map((it) => [it.id, it.name]));
-  // An item can stand for many identical units (a count from the model's data):
-  // the table then has a Units column and the card counts units as well.
+  // An item can stand for many identical units (a batch: 830 drives aged 12
+  // months): the Units column is always there to type a count, and the card
+  // counts units as well once any row stands for more than one.
   const hasCounts = items.some((it) => Number(it.count) > 1);
   const units = unitTotal(items);
   // Items with no usage never age, so the forecast would read "≈ 0": ask for
@@ -182,6 +220,14 @@ export default function FleetForecastPage() {
   // calendar length ("cycles") is just renamed, and typing passes through
   // partial words ("quar…") without converting.
   const setPeriod = (label) => {
+    // A date or a number typed here isn't a period: kept in the box with the reason, never saved.
+    const bad = periodLabelError(label);
+    if (bad) {
+      setPeriodDraft(label);
+      setPeriodError(bad);
+      return;
+    }
+    setPeriodError(null);
     const converted = periodBasis ? convertPeriod({ ...settings, period_label: label }, items, periodBasis, label) : null;
     if (converted?.blocked) {
       // The typed horizon can't be said in the new period: keep the one typed.
@@ -260,11 +306,17 @@ export default function FleetForecastPage() {
       // A blank usage per period (no item relies on it) is sent as 0.
       const sent = settings.default_rate === "" ? { ...settings, default_rate: 0 } : settings;
       const fresh = await putFleetItems(id, sent, items, fleet.updated_at);
-      setFleet(fresh);
-      setSettings(fresh.settings || {});
-      setItems(fresh.items || []);
-      setPeriodNote(null);
-      setDirty(false);
+      // Renamed while it calculated: the new name stays (it's already saved).
+      setFleet((cur) => (cur && cur.name !== fleet.name
+        ? { ...fresh, name: cur.name, updated_at: [cur.updated_at, fresh.updated_at].sort().pop() } : fresh));
+      if (typed.current.items === items && typed.current.settings === settings) {
+        setSettings(fresh.settings || {});
+        setItems(fresh.items || []);
+        setPeriodNote(null);
+        setDirty(false);
+        // Worked out: the answer comes up under the line that says its settings, which opens them again.
+        if (fresh.forecast?.status === "ok" && (fresh.items || []).length && !itemsWithoutUsage(fresh.settings, fresh.items)) setEditing(false);
+      }
     } catch (err) {
       if (err.code === "conflict") { setError(err.message); setConflict(true); }
       else setError(err.message);
@@ -282,7 +334,6 @@ export default function FleetForecastPage() {
     }
   };
 
-  const confirm = useConfirm();
   // Delete (or, for a sample or a shared forecast, remove from the list), then back to Forecasts.
   const onDelete = async () => {
     if (!(await confirm(deleteOrRemoveConfirm(fleet, "forecast", { name: itemName(fleet) })))) return;
@@ -299,30 +350,37 @@ export default function FleetForecastPage() {
     if (!name) return;
     try {
       const updated = await renameFleet(id, name);
-      setFleet((f) => ({ ...f, name: updated.name }));
+      setFleet((f) => afterRename(f, updated));
     } catch (err) {
       setError(err.message);
     }
   };
 
-  const exportCsv = () => {
-    const text = fleetForecastCsv({ items, perItem, fields, defaultRate: settings.default_rate,
-                                    covariateDefault: fleetDefault, forecast, repairable });
-    const blob = new Blob([text], { type: "text/csv;charset=utf-8" });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement("a");
-    a.href = url;
-    a.download = `${fleet.name.replace(/[^\w\- ]+/g, "").trim() || "fleet-forecast"}.csv`;
-    a.click();
-    URL.revokeObjectURL(url);
+  // ``script``: under short names, in the order a script written for it reads.
+  const exportCsv = (script) => {
+    const rows = (script ? fleetForecastRows : fleetForecastTableRows)({ items, perItem, fields, defaultRate: settings.default_rate,
+                                     covariateDefault: fleetDefault, forecast, repairable, name: fleet.name,
+                                     unit, currency: workspaceCurrency(),
+                                     warranty: warrantyOn ? { periods: settings.warranty_periods, use: settings.warranty_use, unit } : null });
+    downloadCsv(rows, csvFileName(fleet.name, "forecast"));
   };
 
-  const periodLabels = Array.from({ length: forecast.periods || 0 }, (_, i) => i + 1);
-  const periodBand = forecast.per_period_interval;
+  // Whether its periods have dates ("Jul 2027"): a period with no calendar length is numbered.
+  const dated = !!periodStart(forecast.start_date, forecast.period_label, 0);
+  // With a warranty limit applied, the failures counted are the returns under warranty.
+  const returns = forecast.out_of_warranty != null;
   const periodWord = String(forecast.period_label || "period").replace(/s$/, "");
   const settingsPeriod = String(settings.period_label || "periods");
   const settingsWord = settingsPeriod.replace(/s$/i, "");
   const horizon = `${forecast.periods} ${Number(forecast.periods) === 1 ? periodWord : forecast.period_label}`;
+  // The day the horizon starts: today unless one is set (a calendar-year budget from 1 Jan).
+  const today = workspaceToday();
+  const startsLater = laterStart(forecast.start_date, today);
+  // A later one: the ages in the table are today's, carried on to it.
+  const carried = carriedUseText({ start: settings.start_date, today });
+  // A start day already gone: the forecast starts today, said beside the box.
+  const startPassed = !blank(settings.start_date) && settings.start_date < today;
+  const windowText = startsLater ? `${horizon} from ${formatDate(forecast.start_date)}` : `next ${horizon}`;
 
   // Settings, items, then the answer (#311). The answer, Export CSV and the
   // alerts wait for the first computed save: until then the page asks for
@@ -330,15 +388,16 @@ export default function FleetForecastPage() {
   const computed = (fleet.items || []).length > 0;
   const showAnswer = computed && forecast.status === "ok" && savedNoUsage === 0;
   const [lo, hi] = forecast.interval || [];
-  const range = lo != null && hi != null ? `${formatNumber(lo, { sig: 3 })}–${formatNumber(hi, { sig: 3 })}` : null;
+  const range = lo != null && hi != null ? formatRange(lo, hi, formatExpected) : null;
   const counted = repairable
     ? ", including repeat failures after repair"
     : forecast.strategy?.kind === "age" ? ", with planned replacement as well"
     : forecast.method === "renewals" ? ", including replacements failing again" : "";
-  const rangeHint = forecast.interval_method === "exact"
-    ? "Exact, given the model"
+  const rangeHint = forecast.fit_uncertainty ? "Chance and the fit's uncertainty"
+    : forecast.interval_method === "exact"
+    ? "Exact. Chance only: takes the model as right"
     : repairable && forecast.interval_method === "simulated" ? "Chance and the fit's uncertainty"
-    : repairable ? "Poisson, given the model" : "From simulation";
+    : repairable ? "Poisson. Chance only: takes the model as right" : "Simulated. Chance only: takes the model as right";
   // P(failure) says nothing when every item is near-certain to fail.
   const hideProb = showAnswer && !dirty && (forecast.per_item || []).length > 0
     && (forecast.per_item || []).every((r) => r.prob_any > 0.95);
@@ -346,24 +405,20 @@ export default function FleetForecastPage() {
   // One line of assumptions under the header; "Change settings" opens the form (#311).
   // Missing usage keeps the form open: it's the next step.
   const formOpen = !readOnly && (editing || noUsage > 0);
-  const methodText = repairable
-    ? "every failure counted (repairable)"
-    : single ? "first failures only"
-    : settings.strategy === "age" && !blank(settings.replace_at)
-      ? `replaced at ${formatNumber(settings.replace_at, { sig: 6 })}${unit ? ` ${unitInText(unit)}` : ""} or on failure`
-      : "failed items replaced";
-  const assumptions = [
-    Number(settings.default_rate) > 0
-      ? `${formatNumber(settings.default_rate, { sig: 6 })}${unit ? ` ${unitInText(unit)}` : ""} of use a ${settingsWord} per item`
-      : items.length > 0 && noUsage === 0 ? "each item at its own rate" : `no usage per ${settingsWord} yet`,
-    periodsText(settings.periods ?? 12, settingsPeriod),
-    methodText,
-    settings.rate_source === "estimated" ? "rates from API readings" : null,
-    single && !repairable && (!blank(settings.warranty_use) || !blank(settings.warranty_periods)) ? "warranty limits" : null,
-  ].filter(Boolean);
+  const assumptions = forecastAssumptions({ settings, items, repairable, unit, today });
   // The per-item figures are blank while they're out of date: unsaved edits,
   // or a forecast saved without usage (every item at 0).
   const itemFiguresStale = dirty || savedNoUsage > 0;
+  // How each item's expected failures were worked out: exact (first failures,
+  // or the renewal expectation run to failure), else simulated with its runs.
+  const itemSims = forecast.per_item_sims;
+  const itemExact = forecast.method === "single" || forecast.per_item_method === "exact";
+  const itemExpectedTip = itemExact
+    ? (forecast.method === "single"
+      ? "Exact, given the model: each item's chance of failing within the horizon (it fails at most once)."
+      : "Exact, given the model: the expected failures of the item and its replacements over its use in the horizon.")
+    : `Simulated${itemSims ? ` (${formatCount(itemSims)} runs)` : ""}, to 2 significant figures: items with the same inputs can still differ slightly. Never shown below the item's P(failure).`;
+  const itemChanceTip = itemChanceText(forecast, today);
   // Figures the user typed, shown as text on a read-only forecast: exact, with separators.
   const asText = (v) => (blank(v) ? "—" : formatNumber(v, { sig: 6 }));
 
@@ -383,41 +438,63 @@ export default function FleetForecastPage() {
         meta={
           <span data-wt="fleet-model">
             Against{" "}
-            <Link to={modelUrl} className="evidence-link">
+            <Link to={modelUrl} className="link">
               {forecast.model_name || "the linked model"}
             </Link>
+            {modelDataText(forecast.model_split)}
             {forecast.model_kind === "alt" ? " (ALT)" : forecast.model_kind === "regression" ? " (regression)" : ""}
             {unit ? ` · time in ${unitInText(unit)}` : ""}
             {fleet.updated_by ? ` · last edited by ${fleet.updated_by}` : ""}
           </span>
         }
-        actions={computed && savedNoUsage === 0 && <button className="secondary" onClick={exportCsv}>Export CSV</button>}
+        actions={
+          <>
+            <ShareButton collection="fleets" artifactId={fleet.id} name={fleet.name} readOnly={readOnly} />
+            {/* Greyed until the figures are the settings' own (it gave the last forecast's under the new name). */}
+            {computed && savedNoUsage === 0 && (
+              <OverflowMenu label="Export CSV" look="secondary" disabled={saving || dirty}>
+                <button type="button" className="ovm-item" onClick={() => exportCsv(false)}>
+                  For a spreadsheet<span className="ovm-why">Plain headings, with units</span>
+                </button>
+                <button type="button" className="ovm-item" onClick={() => exportCsv(true)}>
+                  For a script<span className="ovm-why">Short names, then the same tables</span>
+                </button>
+              </OverflowMenu>
+            )}
+          </>
+        }
         // With no items yet, "Add item" is the next step, not saving.
         primary={!readOnly && (items.length > 0 || dirty) && (
-          <button onClick={onSave} disabled={saving || !dirty || noUsage > 0}
-                  title={noUsage > 0 ? `Set the usage per ${settingsWord} first` : undefined}>
-            {saving ? "Computing…" : dirty ? "Save & forecast" : "Saved"}
-          </button>
+          <>
+            {noUsage > 0 && <Reason>Set the usage per {settingsWord} first</Reason>}
+            <button onClick={onSave} disabled={saving || !dirty || noUsage > 0}>
+              {saving ? "Calculating…" : dirty ? "Save & forecast" : "Saved"}
+            </button>
+          </>
         )}
         id={fleet.id}
         menu={
           <>
-            <ShareButton collection="fleets" artifactId={fleet.id} name={fleet.name} readOnly={readOnly} className="ovm-item" />
-            {!readOnly && <button className="ovm-item" onClick={onRename}>Rename</button>}
-            {(!readOnly || fleet.is_sample) && (
-              <button className="ovm-item" onClick={onDuplicate} disabled={dirty}
-                      title={dirty ? "Save first: the copy is of the saved forecast" : "A copy to change for another scenario"}>
-                Duplicate
+            {!readOnly && <button className="ovm-item" onClick={onRename}>Rename…</button>}
+            {!readOnly && fleet.model_kind === "life" && (
+              <button className="ovm-item" onClick={() => setPickingModel(true)} disabled={dirty}>
+                Change model…
+                {dirty && <span className="ovm-why">Save first: it works out the saved forecast again</span>}
               </button>
             )}
-            <button className="ovm-item danger" onClick={onDelete}>
-              {fleet.is_sample ? "Remove sample" : readOnly ? "Remove from view" : "Delete"}
-            </button>
+            {(!readOnly || fleet.is_sample) && (
+              <button className="ovm-item" onClick={onDuplicate} disabled={dirty || !!full}
+                      title={dirty || full ? undefined : "A copy to change for another scenario"}>
+                Duplicate
+                {(dirty || full) && <span className="ovm-why">{full ? capReason("fleets", full) : "Save first: the copy is of the saved forecast"}</span>}
+              </button>
+            )}
+            <DeleteMenuItem item={fleet} onDelete={onDelete} />
           </>
         }
       >
         <div className="fleet-assume-line" data-wt="fleet-assume">
-          <span><span className="fleet-assume-k">Assumes</span> {assumptions.join(" · ")}</span>
+          <span><span className="text-muted">Assumes</span> {assumptions.join(" · ")}</span>
           {!readOnly && noUsage === 0 && (
             <button className="secondary sm" onClick={() => setEditing((v) => !v)} aria-expanded={editing}>
               {editing ? "Hide settings" : "Change settings"}
@@ -426,57 +503,111 @@ export default function FleetForecastPage() {
         </div>
       </PageHeader>
 
+      {pickingModel && (
+        <FleetModelModal fleet={fleet} unit={unit} onClose={() => setPickingModel(false)}
+                         onDone={(fresh) => { setPickingModel(false); setFleet(fresh); setSettings(fresh.settings || {}); setItems(fresh.items || []); }} />
+      )}
+
       {error && (
-        <div className="card error">
+        <Callout tone="danger">
           {error}
           {conflict && (
             <div className="mt-2">
               <button className="secondary" onClick={load}>Reload latest version</button>
             </div>
           )}
-        </div>
+        </Callout>
       )}
 
       {forecast.status === "stale" && (
-        <div className="card upgrade-nudge">
-          <p>{forecast.reason || "The linked non-repairable model is unavailable."}</p>
-        </div>
+        <Callout tone="warning">{forecast.reason || "The linked non-repairable model is unavailable."}</Callout>
+      )}
+
+      {/* The model changed since this forecast was last worked out: from what to what, and its last figure. */}
+      {forecast.status === "ok" && forecast.model_changed && (
+        <Callout tone="warning" role={null}>{modelChangedText(forecast.model_changed, forecast.expected)}</Callout>
       )}
 
       {forecast.status === "ok" && (forecast.warnings || []).map((w) => (
-        <div key={w} className="card upgrade-nudge"><p>{w}</p></div>
+        <Callout key={w} tone="warning" role={null}>{w}</Callout>
       ))}
 
       {formOpen && (
-        <div className="card">
+        <Card>
           <div className="row" style={{ gap: "0.8rem", alignItems: "flex-end", flexWrap: "wrap", marginTop: 0 }}>
-            <label className="login-field" style={{ width: 190 }}>
-              <span>Usage per {settingsWord}{unit ? ` (${unit})` : ""}</span>
-              <input type="number" inputMode="decimal" min="0" step="any" value={usageInputValue(settings.default_rate)}
-                     placeholder="required" required aria-invalid={noUsage > 0}
-                     aria-describedby={noUsage > 0 ? "fleet-usage-missing" : undefined}
-                     onChange={(e) => setSetting("default_rate", e.target.value)} />
-            </label>
-            <label className="login-field" style={{ width: 110 }}>
-              <span>Horizon</span>
-              <input type="number" inputMode="decimal" min="1" max="120" value={settings.periods ?? 12}
-                     onChange={(e) => setSetting("periods", e.target.value)} />
-            </label>
-            <label className="login-field" style={{ width: 130 }}>
-              <span>Period</span>
-              <input type="text" value={periodDraft ?? settings.period_label ?? "months"} list="fleet-period-options"
-                     onChange={(e) => setPeriod(e.target.value)} onBlur={() => setPeriodDraft(null)} />
+            <Field label={`Usage per ${settingsWord}`}>
+              <QuantityInput label={`Usage per ${settingsWord}${unit ? ` (${unit})` : ""}`} suffix={unit || null} min="0" chars={8}
+                             value={usageInputValue(settings.default_rate)}
+                             placeholder="required" required invalid={noUsage > 0}
+                             aria-describedby={noUsage > 0 ? "fleet-usage-missing" : undefined}
+                             onChange={(text) => setSetting("default_rate", text)} />
+            </Field>
+            <Field label="Horizon">
+              <QuantityInput label="Horizon" suffix={settings.period_label || "months"} chars={4} min="1" max="120" step="1"
+                             value={settings.periods ?? 12} validate={horizonCheck}
+                             onChange={(text) => setSetting("periods", text)} />
+            </Field>
+            <Field label="Starts" title="The day the horizon starts: 1 Jan for a calendar-year budget. Items keep running, failing and being replaced from today until then.">
+              <TextInput type="date" value={settings.start_date || today}
+                         aria-describedby={startPassed ? "fleet-start-passed" : undefined}
+                         onChange={(e) => setSetting("start_date", e.target.value && e.target.value !== today ? e.target.value : null)} />
+            </Field>
+            <Field label="Period" className="fleet-fld-period">
+              <TextInput value={periodDraft ?? settings.period_label ?? "months"} list="fleet-period-options"
+                         aria-invalid={periodError ? true : undefined}
+                         onChange={(e) => setPeriod(e.target.value)} onBlur={() => { setPeriodDraft(null); setPeriodError(null); }} />
+              {periodError && <InlineError>{periodError}</InlineError>}
               <datalist id="fleet-period-options">
                 {["days", "weeks", "months", "quarters", "years"].map((p) => <option key={p} value={p} />)}
               </datalist>
-            </label>
+            </Field>
           </div>
-          {periodNote && <p className="hint mb-0" data-testid="fleet-period-note">{periodNote}</p>}
+          {startPassed && (
+            <p className="text-muted mb-0" id="fleet-start-passed">
+              {formatDate(settings.start_date)} has passed: the forecast starts today, with each item’s use carried on to today.
+            </p>
+          )}
+          {carried && <p className="text-muted mb-0">{carried}</p>}
+          {periodNote && <p className="text-muted mb-0" data-testid="fleet-period-note">{periodNote}</p>}
           {noUsage > 0 && (
-            <p id="fleet-usage-missing" className="hint fleet-alert-warn mb-0">
+            <Callout tone="warning" id="fleet-usage-missing" role={null} className="mb-0">
               Set the usage per {settingsWord}: {noUsage === items.length ? "the items have" : `${noUsage} item${noUsage === 1 ? " has" : "s have"}`} no
               own rate, so without it they don’t age and the forecast can’t count any failures.
-            </p>
+            </Callout>
+          )}
+
+          {/* A warranty count is first failures up to a limit: both are asked here, not under Advanced. */}
+          {!repairable && (
+            <>
+              <CardHeader level={3} spaced title="What’s counted" />
+              <div className="row fleet-warranty">
+                <Field label="Counting method" className="fleet-fld-select">
+                  <Select value={settings.method || "renewals"} onChange={(v) => setSetting("method", v)}
+                          options={byConditions
+                            ? METHOD_OPTIONS.map((o) => (o.value === "renewals"
+                              ? { ...o, disabled: true, hint: "Each item is forecast at its own conditions: first failures only." }
+                              : o))
+                            : METHOD_OPTIONS} />
+                </Field>
+                <Field label="Warranty: time in service">
+                  <QuantityInput label={`Warranty: ${settings.period_label || "periods"} in service`} suffix={settings.period_label || "periods"}
+                                 min="0" value={settings.warranty_periods ?? ""} placeholder="no limit" disabled={!!warrantyBlocked}
+                                 onChange={(text) => setSetting("warranty_periods", text === "" ? null : text)} />
+                </Field>
+                <Field label="Warranty: use">
+                  <QuantityInput label={`Warranty: use${unit ? ` (${unit})` : ""}`} suffix={unit || null} min="0"
+                                 value={settings.warranty_use ?? ""} placeholder="no limit" disabled={!!warrantyBlocked}
+                                 onChange={(text) => setSetting("warranty_use", text === "" ? null : text)} />
+                </Field>
+              </div>
+              {warrantyBlocked ? <Reason>{warrantyBlocked}</Reason> : (
+                <p className="text-muted mt-1 mb-0">
+                  {single
+                    ? "Failures after an item's warranty ends (whichever limit comes first) aren't counted."
+                    : "Failures after an item's warranty ends (whichever limit comes first) aren't counted; a replacement is covered for the rest of the original item's term."}
+                </p>
+              )}
+            </>
           )}
 
           {!repairable && !byConditions && !single && (
@@ -485,7 +616,7 @@ export default function FleetForecastPage() {
           {(repairable || byConditions || single) && (
             <div className="row" style={{ gap: "0.8rem", alignItems: "flex-end", flexWrap: "wrap" }}>
               <FailureCostField settings={settings} readOnly={readOnly} onSetting={setSetting} />
-              <p className="muted-line" style={{ margin: 0, flex: "1 1 220px" }}>
+              <p className="text-muted" style={{ margin: 0, flex: "1 1 220px" }}>
                 With the cost of a failure, the forecast adds what failures cost each year.
               </p>
             </div>
@@ -493,19 +624,18 @@ export default function FleetForecastPage() {
 
           {fields.length > 0 && (
             <>
-              <h3 className="fleet-assume-h">{forecast.model_kind === "alt" ? "Operating stress" : "Operating conditions"}</h3>
-              <p className="muted-line mt-0">
+              <CardHeader level={3} spaced title={forecast.model_kind === "alt" ? "Operating stress" : "Operating conditions"} />
+              <p className="text-muted mt-0">
                 {forecast.model_kind === "alt"
                   ? "The stress every item runs at, unless an item sets its own."
                   : "The covariate values every item runs at, unless an item sets its own. Blank uses the model's default (the training-data mean, or its most common level)."}
               </p>
               <div className="row" style={{ gap: "0.8rem", alignItems: "flex-end", flexWrap: "wrap" }}>
                 {fields.map((f) => (
-                  <label key={f.name} className="login-field" style={{ width: 190 }}>
-                    <span>{fieldLabel(f)}</span>
+                  <Field key={f.name} label={fieldLabel(f)} className="fleet-fld-cov">
                     <CovariateInput field={f} value={fleetCovariates[f.name]} placeholder={f.default}
                                     onChange={(v) => setFleetCovariate(f.name, v)} />
-                  </label>
+                  </Field>
                 ))}
               </div>
             </>
@@ -513,131 +643,66 @@ export default function FleetForecastPage() {
 
           <ResultDetails summary="Advanced">
             <div className="row" style={{ gap: "0.8rem", alignItems: "flex-end", flexWrap: "wrap" }}>
-              {!repairable && (
-                <label className="login-field" style={{ minWidth: 230 }}>
-                  <span>Counting method</span>
-                  <Select value={settings.method || "renewals"} onChange={(v) => setSetting("method", v)}
-                          options={byConditions
-                            ? METHOD_OPTIONS.map((o) => (o.value === "renewals"
-                              ? { ...o, disabled: true, hint: "Each item is forecast at its own conditions: first failures only." }
-                              : o))
-                            : METHOD_OPTIONS} />
-                </label>
-              )}
-              <label className="login-field" style={{ minWidth: 250 }}>
-                <span>Usage rate</span>
+              <Field label="Usage rate" className="fleet-fld-select">
                 <Select value={settings.rate_source || "manual"} onChange={(v) => setSetting("rate_source", v)}
                         options={RATE_SOURCE_OPTIONS} />
-              </label>
+              </Field>
             </div>
             {repairable && (
-              <p className="rs-note">
+              <p className="text-muted sm mt-1 mb-0">
                 Repairable items: each failure is repaired and the item runs on, so every repeat failure is counted
                 from the item’s age (time since new) under the repairable model. An item named as one of the model’s
                 systems uses that system’s own history.
               </p>
             )}
-            {single && !repairable && (
-              <div className="row fleet-warranty">
-                <label className="login-field" style={{ width: 200 }}>
-                  <span>Warranty: use{unit ? ` (${unit})` : ""}</span>
-                  <input type="number" inputMode="decimal" min="0" step="any" value={settings.warranty_use ?? ""} placeholder="no limit"
-                         onChange={(e) => setSetting("warranty_use", e.target.value === "" ? null : e.target.value)} />
-                </label>
-                <label className="login-field" style={{ width: 200 }}>
-                  <span>Warranty: {settings.period_label || "periods"} in service</span>
-                  <input type="number" inputMode="decimal" min="0" step="any" value={settings.warranty_periods ?? ""} placeholder="no limit"
-                         onChange={(e) => setSetting("warranty_periods", e.target.value === "" ? null : e.target.value)} />
-                </label>
-                <p className="muted-line">
-                  Failures after an item's warranty ends (whichever limit comes first) aren't counted.
-                  {forecast.out_of_warranty
-                    ? ` ${forecast.out_of_warranty} item${forecast.out_of_warranty === 1 ? " is" : "s are"} already out of warranty.`
-                    : ""}
-                </p>
-              </div>
-            )}
-            <p className="rs-note">
+            <p className="text-muted sm mt-1 mb-0">
               {settings.rate_source === "estimated"
                 ? "Each item uses the rate estimated from meter readings sent through the API with a read_at time; items without one fall back to their own rate, then the usage per period."
                 : "Rates come from the usage per period and each item's own rate. Switch to “Estimated” to use rates learned from timestamped API meter readings."}
             </p>
             {settings.rate_source === "estimated" && !isCalendarUnit(settings.period_label) && (
-              <p className="hint fleet-alert-warn mb-0">
+              <Callout tone="warning" className="mb-0">
                 “{settings.period_label}” isn’t a calendar unit (days, weeks, months, quarters or years), so usage
                 rates can’t be estimated from API readings — items use their manual rates.
-              </p>
+              </Callout>
             )}
           </ResultDetails>
-        </div>
+        </Card>
       )}
 
       {/* The answer and its months come first; the items behind it follow. */}
       {!readOnly && (!computed || (forecast.status === "ok" && savedNoUsage > 0)) && (
-        <p className={"fleet-gate" + (computed ? " warn" : "")}>
-          {computed
-            ? `Set the usage per ${settingsWord}, then Save & forecast.`
-            : `Add items and set the usage per ${settingsWord}, then Save & forecast.`}
-        </p>
+        computed
+          ? <InlineError warning className="fleet-gate">{`Set the usage per ${settingsWord}, then Save & forecast.`}</InlineError>
+          : <p className="fleet-gate text-muted">{`Add items and set the usage per ${settingsWord}, then Save & forecast.`}</p>
       )}
 
       {showAnswer && (
-        <div className="card mt-4">
+        <Card className="mt-4">
           <ResultSummary
             wt="fleet-answer"
-            sentence={
-              single && !repairable ? (
-                <>≈ <b>{formatNumber(forecast.expected)}</b> items fail in the next <b>{horizon}</b>.</>
-              ) : (
-                <>≈ <b>{formatNumber(forecast.expected)}</b> failures in the next <b>{horizon}</b>{counted}.</>
-              )
-            }
             stats={[
+              { label: returns ? `Expected warranty returns, ${windowText}`
+                : single && !repairable ? `Expected items failing, ${windowText}` : `Expected failures, ${windowText}`,
+                value: formatExpected(forecast.expected, { approx: true }), title: expectedTitle(forecast.expected), hint: counted ? sentence(counted.replace(/^, /, "")) : undefined },
               range && { label: `Likely range (${rangeLevelText(forecast.interval_level)} two-sided)`, value: range, hint: rangeHint },
               forecast.periods > 1 && {
                 label: `Average a ${periodWord}`,
-                value: `≈ ${formatNumber(forecast.expected / forecast.periods, { sig: 2 })}`,
+                value: formatExpected(forecast.expected / forecast.periods, { approx: true }), title: expectedTitle(forecast.expected / forecast.periods),
               },
             ]}
           >
-            {dirty ? "Unsaved changes — Save & forecast to keep them and update." : repairable ? forecast.units?.text : null}
+            {dirty ? "Unsaved changes — Save & forecast to keep them and update." : repairable ? forecast.units?.text : warrantyLeftOutText(forecast)}
           </ResultSummary>
           {(forecast.per_period || []).some((v) => v > 0) && (
             <>
-              <Plot
-                data={[{
-                  type: "bar",
-                  x: periodLabels,
-                  y: forecast.per_period,
-                  marker: { color: ACCENT },
-                  ...(periodBand ? {
-                    error_y: {
-                      type: "data",
-                      symmetric: false,
-                      array: forecast.per_period.map((v, i) => Math.max(0, (periodBand[i]?.[1] ?? v) - v)),
-                      arrayminus: forecast.per_period.map((v, i) => Math.max(0, v - (periodBand[i]?.[0] ?? v))),
-                      color: INK,
-                      thickness: 1,
-                      width: 3,
-                    },
-                    customdata: periodBand,
-                    hovertemplate: "%{y:.2f} expected (likely %{customdata[0]}–%{customdata[1]})<extra></extra>",
-                  } : { hovertemplate: "%{y:.2f} expected<extra></extra>" }),
-                }]}
-                layout={{
-                  height: 260,
-                  bargap: 0.35,
-                  // Whole periods, at most about a dozen labels.
-                  xaxis: { title: { text: sentence(forecast.period_label || "period") }, tick0: 1, dtick: Math.max(1, Math.ceil(periodLabels.length / 12)) },
-                  yaxis: { title: { text: `Expected failures a ${periodWord}` }, rangemode: "tozero" },
-                }}
-              />
-              {periodBand && (
-                <p className="rs-note">Whiskers: each {periodWord}’s likely range ({rangeLevelText(forecast.interval_level)}).</p>
-              )}
+              <CardHeader level={3} spaced title={`Expected ${returns ? "returns" : chartBars(forecast).planned ? "failures and planned replacements" : "failures"} per ${chartBars(forecast).word}`} />
+              <ForecastChart forecast={forecast} returns={returns} ranges />
+              {dated && equalUseText(forecast.period_label) && <p className="text-muted sm mt-1 mb-0" data-testid="fleet-equal-use">{equalUseText(forecast.period_label)}</p>}
+              <ForecastPeriods forecast={forecast} returns={returns} />
             </>
           )}
-        </div>
+        </Card>
       )}
 
       {/* The strategy's failures, planned replacements, parts and cost, by year. */}
@@ -649,14 +714,14 @@ export default function FleetForecastPage() {
                          onChange={(v) => setSetting("spares", v)} />
       )}
 
-      <div className="card mt-4">
+      <Card className="mt-4">
         <CardHeader
           title="Items"
           subtitle={items.length > 0
-            ? `${items.length.toLocaleString("en-GB")} item${items.length === 1 ? "" : "s"}${hasCounts ? ` · ${units.toLocaleString("en-GB")} units` : ""}`
+            ? `${formatCount(items.length)} item${items.length === 1 ? "" : "s"}${hasCounts ? ` · ${formatCount(units)} units` : ""}`
             : undefined}
           actions={!readOnly && items.length > 0 && (
-            <div className="fleet-items-tools">
+            <div className="fleet-items-tools cluster justify-end">
               {!importMode && runningUnits?.running > 0 && (
                 <button className="secondary sm" onClick={takeModelUnits}>{runningUnitsLabel(runningUnits)}</button>
               )}
@@ -669,56 +734,49 @@ export default function FleetForecastPage() {
           <FleetItemsImport mode={importMode} onMode={setImportMode} existing={items} onApply={replaceItems}
                             unit={unit} fields={fields} repairable={repairable} warranty={showService}
                             defaultRate={settings.default_rate} periodLabel={settings.period_label || "months"}
-                            runningUnits={runningUnits} />
+                            runningUnits={runningUnits} useNote={enteredUseText({ start: settings.start_date, today })} />
         )}
+        {items.length > 0 && !importMode && carried && <p className="text-muted mt-0" data-testid="fleet-use-carried">{carried}</p>}
         {items.length === 0 ? (
           !importMode && (
-            <div className="fleet-items-empty">
-              <p className="muted-line">
-                No items yet. Paste a list from Excel, upload a file{runningUnits?.running ? ", use the units in the model's data" : ""}, or
-                add each in-service unit with its accumulated use.
-              </p>
-              {!readOnly && (
-                <div className="fleet-items-tools" style={{ justifyContent: "flex-start" }}>
-                  {runningUnits?.running > 0 && <button onClick={takeModelUnits}>{runningUnitsLabel(runningUnits)}</button>}
-                  <button className={runningUnits?.running ? "secondary" : undefined} onClick={() => setImportMode("paste")}>
-                    Paste from Excel
-                  </button>
-                  <button className="secondary" onClick={() => setImportMode("file")}>Upload file</button>
-                  <button className="secondary" onClick={addItem}><PlusIcon /> Add item</button>
-                </div>
-              )}
-            </div>
+            <EmptyState card={false} title="No items yet"
+                        body={<>
+                          Add each unit in service with its accumulated use, paste a list from Excel or upload a file. A forecast
+                          holds {MAX_ITEMS} rows, and one row can be a batch of identical units.
+                          {runningUnits?.running > 0 && ` ${runningUnitsWhose(runningUnits)}`}
+                        </>}
+                        action={!readOnly && <>
+                          <button onClick={addItem}><PlusIcon /> Add item</button>
+                          <button className="secondary" onClick={() => setImportMode("paste")}>Paste from Excel</button>
+                          <button className="secondary" onClick={() => setImportMode("file")}>Upload file</button>
+                          {runningUnits?.running > 0 && <button className="secondary" onClick={takeModelUnits}>{runningUnitsLabel(runningUnits)}</button>}
+                        </>} />
           )
         ) : (
           <>
-          {!readOnly && selected.size > 0 && (
-            <div className="fleet-bulk-bar" role="group" aria-label="Change the selected items" data-testid="fleet-bulk-bar">
-              <b>{selected.size} selected</b>
-              <label className="login-field">
-                <span>Current use{unit ? ` (${unit})` : ""}</span>
-                <input type="number" inputMode="decimal" min="0" step="any" value={bulk.current_use}
-                       onChange={(e) => setBulk((b) => ({ ...b, current_use: e.target.value }))}
-                       onKeyDown={(e) => e.key === "Enter" && setForSelected("current_use")} />
-              </label>
+          {!readOnly && (
+            <PickBar count={selected.size} onClear={() => setSelected(new Set())} data-testid="fleet-bulk-bar">
+              <Field label="Current use" size="compact">
+                <QuantityInput label={`Current use${unit ? ` (${unit})` : ""}`} suffix={unit || null} min="0" value={bulk.current_use}
+                               onChange={(text) => setBulk((b) => ({ ...b, current_use: text }))}
+                               onKeyDown={(e) => e.key === "Enter" && setForSelected("current_use")} />
+              </Field>
               <button className="secondary sm" onClick={() => setForSelected("current_use")} disabled={bulk.current_use === ""}>
                 Set
               </button>
-              <label className="login-field">
-                <span>Own rate a {settingsWord}</span>
-                <input type="number" inputMode="decimal" min="0" step="any" value={bulk.rate} placeholder="blank: fleet's"
-                       onChange={(e) => setBulk((b) => ({ ...b, rate: e.target.value }))}
-                       onKeyDown={(e) => e.key === "Enter" && setForSelected("rate")} />
-              </label>
+              <Field label={`Own rate a ${settingsWord}`} size="compact">
+                <QuantityInput label={`Own rate a ${settingsWord}`} suffix={unit || null} min="0" value={bulk.rate} placeholder="blank: fleet's"
+                               chars={9} onChange={(text) => setBulk((b) => ({ ...b, rate: text }))}
+                               onKeyDown={(e) => e.key === "Enter" && setForSelected("rate")} />
+              </Field>
               <button className="secondary sm" onClick={() => setForSelected("rate")}>Set</button>
               <button className="secondary sm danger" onClick={() => replaceItems(removeSelected(items, selected))}>
                 Remove {selected.size}
               </button>
-              <button className="secondary sm" onClick={() => setSelected(new Set())}>Clear</button>
-            </div>
+            </PickBar>
           )}
-          <ScrollCue className="fleet-items-scroll" data-wt="fleet-items">
-            <table className={"fleet-items" + (repairable ? " repairable" : "")}>
+          <ScrollCue className={"fleet-items-scroll" + (repairable ? " repairable" : "")} data-wt="fleet-items">
+            <table className="table">
               <thead>
                 <tr>
                   {!readOnly && (
@@ -729,20 +787,27 @@ export default function FleetForecastPage() {
                     </th>
                   )}
                   <th>Item</th>
-                  {hasCounts && (
-                    <th className="num" style={{ width: 90 }} title="Identical units the row stands for: each is forecast on its own">
+                  {(hasCounts || !readOnly) && (
+                    <th className="num" style={{ width: 90 }}>
                       Units
-                    </th>
+                    <ColumnTip about="Units">Identical units the row stands for (a batch of the same age and use): each is forecast on its own</ColumnTip></th>
                   )}
-                  <th className="num" style={{ width: 90 }}
-                      title="From the simulation, to 2 significant figures: items with the same inputs can still differ slightly.">
+                  <th className="num" style={{ width: 90 }}>
                     Expected failures
+                  <ColumnTip about="Expected failures">{itemExpectedTip}</ColumnTip></th>
+                  {!hideProb && (
+                    <th className="num" style={{ width: 100 }}>
+                      {repairable ? "P(≥1 failure)" : "P(failure)"}
+                    <ColumnTip about="P(failure)">{itemChanceTip}</ColumnTip></th>
+                  )}
+                  <th className="num" style={{ width: 130 }}>
+                    Current use{unit ? ` (${unit})` : ""}
+                    {/* Entered for a start date that has passed: the day it's as at (the forecast carries it to today). */}
+                    {!dirty && forecast.use_as_at && <div className="text-muted sm">as at {formatDate(forecast.use_as_at)}</div>}
                   </th>
-                  {!hideProb && <th className="num" style={{ width: 100 }}>{repairable ? "P(≥1 failure)" : "P(failure)"}</th>}
-                  <th className="num" style={{ width: 130 }}>Current use{unit ? ` (${unit})` : ""}</th>
-                  <th className="num" style={{ width: 120 }} title={`Usage per ${settingsWord}; blank uses the fleet's ${asText(settings.default_rate || 0)}`}>
+                  <th className="num" style={{ width: 120 }}>
                     Own rate
-                  </th>
+                  <ColumnTip about="Own rate">{`Usage per ${settingsWord}; blank uses the fleet's ${asText(settings.default_rate || 0)}`}</ColumnTip></th>
                   {fields.map((f) => <th key={f.name} style={{ minWidth: 130 }}>{fieldLabel(f)}</th>)}
                   {showService && <th className="num" style={{ width: 130 }}>In service ({settings.period_label || "periods"})</th>}
                   {repairable && <th className="num" style={{ width: 140 }}>Next service at</th>}
@@ -754,7 +819,7 @@ export default function FleetForecastPage() {
                 {items.map((it, idx) => {
                   const r = perItem[it.id] || {};
                   return (
-                    <tr key={it.id || idx} className={selected.has(idx) ? "selected" : undefined}>
+                    <tr key={it.id || idx} className={selected.has(idx) ? "is-selected" : undefined}>
                       {!readOnly && (
                         <td className="fleet-items-sel">
                           <Checkbox checked={selected.has(idx)} onChange={() => toggle(idx)}
@@ -765,15 +830,15 @@ export default function FleetForecastPage() {
                         {readOnly ? (
                           <span className="fleet-item-name">{it.name}</span>
                         ) : (
-                          <input className="cell-input fleet-item-name" type="text" value={it.name}
+                          <TextInput size="compact" className="cell-input fleet-item-name" type="text" value={it.name}
                                  placeholder="e.g. Truck 07" aria-label="Item name"
                                  onChange={(e) => setItem(idx, "name", e.target.value)} />
                         )}
                       </td>
-                      {hasCounts && (
+                      {(hasCounts || !readOnly) && (
                         <td className="num">
                           {readOnly ? asText(it.count ?? 1) : (
-                            <input className="cell-input" type="number" inputMode="numeric" min="1" step="1"
+                            <TextInput size="compact" className="cell-input" type="number" inputMode="numeric" min="1" step="1"
                                    value={it.count ?? 1} aria-label={`Units of ${it.name || "item"}`}
                                    onChange={(e) => setItem(idx, "count", e.target.value === "" ? null : e.target.value)} />
                           )}
@@ -782,35 +847,41 @@ export default function FleetForecastPage() {
                       <td className="num fleet-expected"
                           title={r.history && r.rate_factor != null && !itemFiguresStale
                             ? `${r.history.system}: ${formatNumber(r.history.failures)} failures where the fleet model expects ${formatNumber(r.history.expected, { sig: 3 })}, so ×${formatNumber(r.rate_factor, { sig: 2 })} the fleet rate`
-                            : r.from_new && !itemFiguresStale ? "Not in the model's data: taken as run since new with no failure yet" : undefined}>
-                        {r.expected === undefined || itemFiguresStale ? "—" : formatNumber(r.expected, { sig: 2 })}
+                            : r.from_new && !itemFiguresStale ? "Not in the model's data: taken as run since new with no failure yet"
+                            : itemFiguresStale ? undefined : expectedTitle(r.expected)}>
+                        {r.expected === undefined || itemFiguresStale ? "—" : formatExpected(r.expected)}
                         {!itemFiguresStale && r.rate_factor != null && Math.abs(r.rate_factor - 1) >= 0.1 && (
-                          <div className="hint">×{formatNumber(r.rate_factor, { sig: 2 })} fleet rate</div>
+                          <div className="text-muted">×{formatNumber(r.rate_factor, { sig: 2 })} fleet rate</div>
                         )}
                       </td>
                       {!hideProb && (
                         <td className="num">
-                          {r.prob_any === undefined || itemFiguresStale ? "—" : formatPercent(r.prob_any)}
-                          {Number(it.count) > 1 && r.prob_any !== undefined && !itemFiguresStale && <div className="hint">each unit</div>}
+                          {r.prob_any === undefined || itemFiguresStale ? "—" : formatFailureChance(r.prob_any)}
+                          {Number(it.count) > 1 && r.prob_any !== undefined && !itemFiguresStale && <div className="text-muted">each unit</div>}
                         </td>
                       )}
                       <td className="num">
                         {readOnly ? asText(it.current_use) : (
-                          <input className="cell-input" type="number" inputMode="decimal" min="0" step="any" value={it.current_use}
+                          <TextInput size="compact" className="cell-input" type="number" inputMode="decimal" min="0" step="any" value={it.current_use}
                                  aria-label={`Current use of ${it.name || "item"}`}
                                  onChange={(e) => setItem(idx, "current_use", e.target.value)} />
+                        )}
+                        {!dirty && r.use_now != null && (
+                          <div className="text-muted sm">
+                            {forecast.use_as_at ? "" : `as at ${formatDate(r.use_as_at)} · `}{formatNumber(r.use_now)} today
+                          </div>
                         )}
                       </td>
                       <td className="num">
                         {readOnly ? asText(it.rate) : (
-                          <input className="cell-input" type="number" inputMode="decimal" min="0" step="any"
+                          <TextInput size="compact" className="cell-input" type="number" inputMode="decimal" min="0" step="any"
                                  value={it.rate ?? ""} placeholder="—"
                                  aria-label={`Own usage rate of ${it.name || "item"}`}
                                  title={`Blank uses the fleet's ${asText(settings.default_rate || 0)} per ${settingsWord}`}
                                  onChange={(e) => setItem(idx, "rate", e.target.value === "" ? null : e.target.value)} />
                         )}
                         {it.estimated_rate_n >= 1 && (
-                          <div className="hint fleet-rate-est"
+                          <div className="text-muted sm fleet-rate-est"
                                title={`Estimated from ${it.estimated_rate_n} interval(s) between API meter readings`}>
                             est. {formatNumber(it.estimated_rate)} / {settingsWord}
                             {!dirty && r.rate_basis === "estimated" ? " · in use" : ` · n=${it.estimated_rate_n}`}
@@ -820,6 +891,7 @@ export default function FleetForecastPage() {
                       {fields.map((f) => (
                         <td key={f.name}>
                           <CovariateInput field={f} className="cell-input" value={it.covariates?.[f.name]}
+                                          ariaLabel={`${fieldLabel(f)} of ${it.name || "item"}`}
                                           placeholder={fleetDefault(f)} disabled={readOnly} compact
                                           onChange={(v) => setItemCovariate(idx, f.name, v)} />
                         </td>
@@ -827,8 +899,9 @@ export default function FleetForecastPage() {
                       {showService && (
                         <td className="num">
                           {readOnly ? asText(it.service_periods) : (
-                            <input className="cell-input" type="number" inputMode="decimal" min="0" step="any"
+                            <TextInput size="compact" className="cell-input" type="number" inputMode="decimal" min="0" step="any"
                                    value={it.service_periods ?? ""} placeholder="from use ÷ rate"
+                                   aria-label={`Time in service of ${it.name || "item"}`}
                                    title="How long the item has been in service; blank estimates it from its use at its rate."
                                    onChange={(e) => setItem(idx, "service_periods", e.target.value === "" ? null : e.target.value)} />
                           )}
@@ -837,8 +910,9 @@ export default function FleetForecastPage() {
                       {repairable && (
                         <td className="num">
                           {readOnly ? asText(it.next_service_at) : (
-                            <input className="cell-input" type="number" inputMode="decimal" min="0" step="any"
+                            <TextInput size="compact" className="cell-input" type="number" inputMode="decimal" min="0" step="any"
                                    value={it.next_service_at ?? ""} placeholder="—"
+                                   aria-label={`Next service of ${it.name || "item"}`}
                                    title={`The use${unit ? ` (${unit})` : ""} the item is next serviced at`}
                                    onChange={(e) => setItem(idx, "next_service_at", e.target.value === "" ? null : e.target.value)} />
                           )}
@@ -857,11 +931,9 @@ export default function FleetForecastPage() {
                       )}
                       {!readOnly && (
                         <td className="lib-actions">
-                          <div className="lib-acts">
-                            <button className="act del" title="Remove item" aria-label="Remove item" onClick={() => removeItem(idx)}>
-                              <TrashIcon />
-                            </button>
-                          </div>
+                          {/* A line of the form being edited: its one action is to go, so it keeps its ✕. */}
+                          <button type="button" className="ghost sm" title="Remove" aria-label={`Remove ${it.name || `item ${idx + 1}`}`}
+                                  onClick={() => removeItem(idx)}>×</button>
                         </td>
                       )}
                     </tr>
@@ -872,13 +944,24 @@ export default function FleetForecastPage() {
           </ScrollCue>
           </>
         )}
-        {hideProb && (
-          <p className="rs-note">Every item is more than 95% likely to fail within the horizon.</p>
+        {showAnswer && !itemFiguresStale && !repairable && forecast.per_item_method === "simulated" && items.length > 0 && (
+          <p className="text-muted sm mt-1 mb-0" data-testid="fleet-items-simulated">
+            {forecast.prob_any_method === "simulated" ? "Each item’s chance of failing and expected failures" : "Expected failures per item"}: simulated{itemSims ? `, ${formatCount(itemSims)} runs` : ""}.
+          </p>
         )}
-      </div>
+        {hideProb && (
+          <p className="text-muted sm mt-1 mb-0">Every item is more than 95% likely to fail within the horizon.</p>
+        )}
+      </Card>
+
+      {/* Not worked out yet: the spares' settings are asked for with the items, so one Save gives both answers.
+          Once there's an answer the card sits under it, above. */}
+      {!readOnly && !computed && items.length > 0 && !importMode && (
+        <FleetSparesCard fleet={fleet} settings={settings} forecast={forecast} dirty first onChange={(v) => setSetting("spares", v)} />
+      )}
 
       {atRisk.length > 0 && (
-        <div className="card mt-4">
+        <Card className="mt-4">
           <CardHeader
             title="Most at risk"
             subtitle={`The items most likely to fail within ${forecast.periods} ${forecast.period_label}${byConditions ? ", each at its own conditions" : ""}.`}
@@ -887,16 +970,16 @@ export default function FleetForecastPage() {
             {atRisk.map((r) => (
               <li key={r.id}>
                 <span className="fleet-risk-name">{nameById[r.id] || r.id}</span>
-                <span className="fleet-risk-p">{formatPercent(r.prob_any)}</span>
+                <span className="fleet-risk-p">{formatFailureChance(r.prob_any)}</span>
                 {r.covariates && Object.keys(r.covariates).length > 0 && (
-                  <span className="hint fleet-risk-cond">
+                  <span className="text-muted fleet-risk-cond">
                     {fields.map((f) => `${fieldLabel(f)} ${r.covariates[f.name]}`).join(" · ")}
                   </span>
                 )}
               </li>
             ))}
           </ol>
-        </div>
+        </Card>
       )}
 
       {!readOnly && computed && <FleetAlertsCard fleetId={fleet.id} version={fleet.updated_at} />}

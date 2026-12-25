@@ -25,6 +25,7 @@ from backend.maintenance.service import (
 )
 from backend.maintenance.taxonomy import MAX_TEXT, SHOWN, _path
 from backend.errors import client_message
+from backend.services.excel import download_cell, entered_cell
 
 FORMAT = "reliafy-conditions"
 
@@ -97,7 +98,7 @@ def rows_from_csv(text) -> list[dict]:
     for n, row in enumerate(reader, start=2):
         if not any(c.strip() for c in row):
             continue
-        get = lambda f: row[cols[f]].strip() if f in cols and cols[f] < len(row) else ""  # noqa: E731
+        get = lambda f: entered_cell(row[cols[f]]).strip() if f in cols and cols[f] < len(row) else ""  # noqa: E731
         try:
             _flatten([{f: get(f) for f in _COLUMNS}], [], out, "")
         except Invalid as err:
@@ -231,5 +232,5 @@ def export_csv(m: Maintenance) -> str:
     w = csv.writer(buf)
     w.writerow(["path", "kind", "unit", "code", "description"])
     for r in export_rows(m):
-        w.writerow([r["path"], r["kind"], r["unit"], r["code"], r["description"]])
+        w.writerow([download_cell(v) for v in (r["path"], r["kind"], r["unit"], r["code"], r["description"])])
     return buf.getvalue()

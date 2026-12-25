@@ -6,6 +6,7 @@
 import { num } from "./rcmIntervals.js";
 import { explorerPath } from "./assetTree.js";
 import { explorerHere } from "./products.js";
+import { formatDecimals, roundSig } from "./format.js";
 
 const SHORT = { hours: "h", hour: "h", h: "h" };
 
@@ -19,7 +20,7 @@ export function every(value, unit) {
 }
 
 // The button that uses an answer: "Use every 96 h".
-export const useLabel = (use) => (use ? `Use every ${every(use.value, use.unit)}` : "Use");
+export const usageLabel = (use) => (use ? `Use every ${every(use.value, use.unit)}` : "Use");
 
 // Where the model a mode's interval rests on came from, in words.
 export function modelSource(model) {
@@ -57,7 +58,7 @@ export function bodyFor(modeId, edits = {}, model = null) {
 }
 
 // An input box's starting text: the figure the server started from ("" when it has none).
-export const startText = (input) => (input?.value == null ? "" : String(Number(Number(input.value).toPrecision(6))));
+export const startText = (input) => (input?.value == null ? "" : String(roundSig(Number(input.value), 6)));
 
 // A model row's "Sets the interval of": "Replace spark plugs (every 96 h)".
 export const setsLine = (t) => `${t.name}${t.interval != null ? ` (every ${every(t.interval, t.unit)})` : ""}`;
@@ -86,12 +87,13 @@ export function basisText(row) {
 // gives a break-even, never an interval.
 export function breakEvenTiles(b) {
   if (!b || b.break_even == null) return [];
-  const whole = (v) => `$${Number(v).toLocaleString("en-GB", { maximumFractionDigits: v >= 100 ? 0 : 2 })}`;
-  const exact = Number.isInteger(Number(b.task_cost)) ? {} : { minimumFractionDigits: 2, maximumFractionDigits: 2 };
-  const cents = (v) => `$${Number(v).toLocaleString("en-GB", exact)}`;
+  const whole = (v) => `$${formatDecimals(v, { max: v >= 100 ? 0 : 2 })}`;
+  const exact = Number.isInteger(Number(b.task_cost)) ? {} : { min: 2, max: 2 };
+  const cents = (v) => `$${formatDecimals(v, exact)}`;
   return [
     { label: "Break-even, one doing", value: whole(b.break_even) },
-    b.task_cost != null && { label: "It costs", value: cents(b.task_cost) },
+    b.task_cost != null && { label: "It costs", value: cents(b.task_cost),
+      hint: b.ratio != null ? `${formatDecimals(b.ratio * 100, { max: 0 })}% of break-even` : undefined },
     { label: "If it isn't done", value: `Failure rate × ${b.k}` },
     { label: "Its life assumes", value: `Every ${every(b.reference, b.unit)}` },
   ].filter(Boolean);
@@ -104,4 +106,13 @@ export function optimisePath(t, here = null) {
   const extra = { sel: t.position_id, tab: "maintenance", optimise: t.task_id, on: t.position_id };
   if (here) return explorerHere(here.pathname, here.search, extra);
   return explorerPath("positions", { ...(t.root ? { root: t.root } : {}), ...extra });
+}
+
+// Optimal replacement filled in from the task (the row menu's Open in › Optimise), keeping the asset
+// opened (`root`) when the Explorer has one.
+export function scratchOptimise(taskId, search = "") {
+  const q = new URLSearchParams({ from: `task:${taskId}` });
+  const root = new URLSearchParams(search || "").get("root");
+  if (root) q.set("root", root);
+  return `/strategy/replacement?${q}`;
 }

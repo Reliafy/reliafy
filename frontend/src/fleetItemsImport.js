@@ -3,9 +3,15 @@
 // by header, then each row read into an item with the reason any row is left
 // out. Pure, so `node --test src/` covers it (FleetItemsImport.jsx is the panel).
 
-import { CONVERTIBLE_UNITS, guessUnit, timeUnitOf } from "./datasetGuess.js";
+import { CONVERTIBLE_UNITS, guessUnit, looksLikeYear, namedYear, timeUnitOf } from "./datasetGuess.js";
+import { dayText } from "./dates.js";
+import { formatDecimals, roundSig } from "./format.js";
 
 export const MAX_ITEMS = 500; // a fleet's limit on rows (backend/services/fleet.py)
+export const ROWS_NOTE = `A forecast holds ${MAX_ITEMS} rows: identical units can share one, with a Units column.`;
+// Units that arrive during the forecast can't be told to it: said where their rows are left out.
+export const LATER_NOTE = "A forecast counts every item from its first day, so a unit that enters service later can't be added with its date.";
+export const MAX_UNITS = 20000; // and on units across every row (an item's count)
 
 // Hours in one of each calendar unit, to convert ages typed in another.
 const HOURS = { Minutes: 1 / 60, Hours: 1, Days: 24, Weeks: 168, Months: 730.5, Years: 8766 };
@@ -98,30 +104,48 @@ export function readDate(cell) {
   return back.getUTCMonth() === mo && back.getUTCDate() === d ? ms : null;
 }
 
+// A calendar year on its own ("2021", an install year) as a UTC day (ms), or null: the middle of it, 1 July, and
+// for the year ``today`` is in, midway from its first day to today. A later year is its 1 January.
+export function readYear(cell, today = Date.now()) {
+  if (!looksLikeYear(cell)) return null;
+  const y = Math.round(Number(cell));
+  const now = new Date(today).getUTCFullYear();
+  const start = Date.UTC(y, 0, 1);
+  return y < now ? Date.UTC(y, 6, 1) : y > now ? start : start + Math.floor((today - start) / 172800000) * 86400000;
+}
+
 // ---- Columns ----------------------------------------------------------------------
 
 const NAME_RE = /^(name|id|unit|units|unit id|serial|serial no|serial number|s n|sn|asset|asset id|asset tag|item|item id|tag|tag no|equipment|equipment id|pump|truck|machine|position|system|description|fleet no)\b/;
 const AGE_RE = /\b(age|current|use|used|hours?|hrs?|running|run|operating|km|kms|miles?|cycles?|starts?|life|time|odometer|meter|reading)\b/;
 const RATE_RE = /\b(rate|per (day|week|month|quarter|year)|a (day|week|month|quarter|year)|usage|utili[sz]ation|duty)\b/;
-const DATE_RE = /\b(date|replaced|installed|fitted|changed|in service|commissioned|since)\b/;
+const DATE_RE = /\b(date|replaced|installed|fitted|changed|in service|commissioned|delivered|delivery|since)\b/;
 const NEXT_SERVICE_RE = /\b(next service|service due|due at|next overhaul|next pm)\b/;
 const IN_SERVICE_RE = /\b(in service|time in service|service (months?|periods?))\b/;
+// How many identical units a row stands for ("Units", "Qty", "Count", "Drives").
+const COUNT_RE = /^(n|count|counts|qty|quantity|units|no of units|number of units|number|how many|population|units in service|in field|shipped)$/;
 
 // A converted figure without floating-point noise (2.24 years is 26.88 months, not 26.880000000000003).
-const clean = (v) => Number(Number(v).toPrecision(12));
+const clean = (v) => roundSig(Number(v), 12);
 
 const words = (s) => String(s || "").toLowerCase().replace(/[_/\-()[\].,:#]+/g, " ").replace(/\s+/g, " ").trim();
 
+export const ADD_TO_NAME = "name_also";
+
 // What each column can map to, for the forecast's kind: the item's name, its
-// current use (age), the date it was last replaced (an age from the date), its
+// current use (age), the date or year it was last replaced (an age from it), its
 // own usage rate, and per kind its covariates, its time in service or its next
 // service. ``fields``: the model's covariate (or stress) fields.
 export function targets({ fields = [], repairable = false, warranty = false } = {}) {
   return [
     { key: "name", label: "Name" },
+    // A site or a type, kept after the name ("PS-09 · South"). Not for repairable items: a name there can
+    // be one of the model's systems, whose own history the forecast uses.
+    ...(repairable ? [] : [{ key: ADD_TO_NAME, label: "Add to the name", many: true }]),
     { key: "current_use", label: "Current use (age)" },
-    { key: "last_replaced", label: "Last replaced (date)" },
+    { key: "last_replaced", label: "In service since, or last replaced (date or year)" },
     { key: "rate", label: "Own usage rate" },
+    { key: "count", label: "Units (count)" },
     ...(warranty ? [{ key: "service_periods", label: "Time in service" }] : []),
     ...(repairable ? [{ key: "next_service_at", label: "Next service at" }] : []),
     ...fields.map((f) => ({ key: `cov:${f.name}`, label: f.label || f.name, field: f })),
@@ -161,9 +185,14 @@ export function guessMapping(headers, rows, opts = {}) {
     if (j >= 0) claim(j, t.key);
   }
   named.forEach((h, j) => { if (datey[j] && (DATE_RE.test(h) || !h)) claim(j, "last_replaced"); });
+  // "install_year" of 2021 is when it went in, not an age of 2,021.
+  headers.forEach((h, j) => { if (!datey[j] && namedYear(h) && share(columns[j], looksLikeYear) === 1) claim(j, "last_replaced"); });
   named.forEach((h, j) => { if (opts.repairable && NEXT_SERVICE_RE.test(h) && numeric[j]) claim(j, "next_service_at"); });
   named.forEach((h, j) => { if (opts.warranty && IN_SERVICE_RE.test(h) && numeric[j]) claim(j, "service_periods"); });
   named.forEach((h, j) => { if (RATE_RE.test(h) && numeric[j]) claim(j, "rate"); });
+  named.forEach((h, j) => {
+    if (COUNT_RE.test(h) && numeric[j] && share(columns[j], (v) => Number.isInteger(readNumber(v)?.value)) === 1) claim(j, "count");
+  });
   named.forEach((h, j) => { if (NAME_RE.test(h) && !datey[j]) claim(j, "name"); });
   named.forEach((h, j) => { if (AGE_RE.test(h) && numeric[j] && !DATE_RE.test(h)) claim(j, "current_use"); });
   // Still unclaimed: the first text column is the name, the first number column the age.
@@ -176,6 +205,27 @@ export function guessMapping(headers, rows, opts = {}) {
     if (j >= 0) claim(j, "current_use");
   }
   return out;
+}
+
+// Whether the ages of a column are all calendar years (1998, 2021), in a unit no item could have run that many of.
+export function yearsNotAges(values = [], unit = "") {
+  const filled = values.filter((v) => String(v ?? "").trim() !== "");
+  return ["Years", "Months"].includes(calendarUnit(unit)) && filled.length > 0 && filled.every(looksLikeYear);
+}
+
+// Column ``j`` set to ``key``: a target takes one column (the one that had it is left out again), except one
+// that takes ``many``.
+export function mapColumn(mapping, j, key, options) {
+  const many = options.find((t) => t.key === key)?.many;
+  return mapping.map((m, k) => (k === j ? key : m === key && key && !many ? "" : m));
+}
+
+// The columns left out of the items, named under the list ("Not kept: Site.") with the way to keep one.
+export function leftOutText(headers, mapping, options) {
+  const names = headers.filter((_, j) => !mapping[j]);
+  if (!names.length) return null;
+  const how = options.some((t) => t.key === ADD_TO_NAME) ? " Choose Add to the name to see it on each item and in the CSV." : "";
+  return `Not kept: ${names.join(", ")}.${how}`;
 }
 
 // The unit the age column is in, from its header ("Age (days)") or the units
@@ -207,7 +257,7 @@ export function unitFactor(from, to) {
 
 // ``rows`` (after the header) into items, ``mapping`` the target of each
 // column. ``modelUnit`` the forecast's time unit; ``ageUnit`` the unit the
-// ages were typed in (converted when both are calendar units). A date of last
+// ages were typed in (converted when both are calendar units). A date or year of last
 // replacement becomes an age: the time since, at the item's usage rate (own,
 // else ``defaultRate``) per ``periodLabel`` when there is one, else in the
 // model's unit when that is a calendar unit. ``today`` (UTC ms) for tests.
@@ -226,11 +276,13 @@ export function readItems(rows, mapping, {
   const day = 86400000;
   const todayUtc = Math.floor(today / day) * day;
   const perDays = periodDays(periodLabel);
+  const also = mapping.flatMap((m, j) => (m === ADD_TO_NAME ? [j] : []));
   rows.forEach((r, k) => {
     const row = firstRow + k;
     const skip = (why) => skipped.push({ row, why });
-    const name = at(r, "name") || (col("name") < 0 ? `Item ${k + 1}` : "");
-    if (!name) return skip("no name");
+    const own = at(r, "name") || (col("name") < 0 ? `Item ${k + 1}` : "");
+    if (!own) return skip("no name");
+    const name = [own, ...also.map((j) => String(r[j] ?? "").trim()).filter(Boolean)].join(" · ");
     const item = { name: name.slice(0, 200), current_use: null, rate: null };
     const rate = at(r, "rate");
     if (rate) {
@@ -250,23 +302,34 @@ export function readItems(rows, mapping, {
     }
     const replaced = at(r, "last_replaced");
     if (item.current_use === null && replaced) {
-      const when = readDate(replaced);
-      if (when === null) return skip(`“${replaced.slice(0, 20)}” isn't a date`);
+      const year = readYear(replaced, todayUtc);
+      const when = readDate(replaced) ?? year;
+      if (when === null) return skip(`“${replaced.slice(0, 20)}” isn't a date or a year`);
       const days = (todayUtc - when) / day;
-      if (days < 0) return skip("the replacement date is in the future");
+      if (days < 0) {
+        notes.add(LATER_NOTE);
+        return skip(year === null ? `its date, ${dayText(new Date(when).toISOString().slice(0, 10))}, is after today` : `its year, ${replaced.trim()}, is after today`);
+      }
+      if (year !== null) notes.add("A year on its own is read as the middle of it, 1 July.");
       const use = item.rate ?? (Number(defaultRate) > 0 ? Number(defaultRate) : null);
       if (use !== null && perDays) {
         item.current_use = clean((days / perDays) * use);
-        notes.add(`Ages from the replacement dates: the time since, at each item's usage per ${String(periodLabel).replace(/s$/i, "")}.`);
+        notes.add(`Ages from the dates: the time since, at each item's usage per ${String(periodLabel).replace(/s$/i, "")}.`);
       } else if (target) {
         item.current_use = clean(days * (HOURS.Days / HOURS[target]));
-        notes.add(`Ages from the replacement dates: the ${target.toLowerCase()} since.`);
+        notes.add(`Ages from the dates: the ${target.toLowerCase()} since.`);
       } else {
         return skip("an age from a date needs the usage per period set first");
       }
       if (perDays) item.service_periods = clean(days / perDays);
     }
-    if (item.current_use === null) return skip("no current use or replacement date");
+    if (item.current_use === null) return skip("no current use or date");
+    const count = at(r, "count");
+    if (count) {
+      const n = readNumber(count);
+      if (!n || !Number.isInteger(n.value) || n.value < 1) return skip(`the units “${count.slice(0, 20)}” isn't a whole number of at least 1`);
+      if (n.value > 1) item.count = n.value;
+    }
     const inService = at(r, "service_periods");
     if (inService) {
       const n = readNumber(inService);
@@ -301,6 +364,31 @@ export function readItems(rows, mapping, {
   return { items, skipped, notes: [...notes] };
 }
 
+// A block longer than the forecast can hold, cut before it is read: reading
+// and previewing 8,000 pasted rows froze the page for over a minute before the
+// limit was mentioned. Counts the lines (cheaply, no parsing) and keeps the
+// first ``limit`` after an optional header. { text, rows, cut } with ``rows``
+// the non-blank lines in the whole block (header included) and ``cut`` true
+// when lines were dropped.
+export function capBlock(text, limit = MAX_ITEMS) {
+  const s = String(text || "");
+  let rows = 0;
+  let keepEnd = s.length;
+  let start = 0;
+  // limit + 1 lines: the header, if there is one, plus the rows that fit.
+  while (start <= s.length) {
+    let end = s.indexOf("\n", start);
+    if (end < 0) end = s.length;
+    if (s.slice(start, end).trim()) {
+      rows += 1;
+      if (rows === limit + 1) keepEnd = end;
+    }
+    start = end + 1;
+  }
+  const cut = rows > limit + 1;
+  return { text: cut ? s.slice(0, keepEnd) : s, rows, cut };
+}
+
 // Everything from a pasted block or a file's text: { headers, rows, header,
 // mapping, firstRow }. ``mapping`` is the first guess; the panel lets the user
 // change it.
@@ -324,7 +412,7 @@ export function unitTotal(items = []) {
   return items.reduce((sum, it) => sum + (Number(it.count) > 1 ? Math.floor(Number(it.count)) : 1), 0);
 }
 
-const thousands = (v) => Number(v).toLocaleString("en-GB");
+const thousands = (v) => formatDecimals(v);
 
 export function summary({ items = [], skipped = [] }, existing = 0) {
   const n = items.length;
@@ -334,6 +422,7 @@ export function summary({ items = [], skipped = [] }, existing = 0) {
   let text = parts.join("; ");
   const room = MAX_ITEMS - existing;
   if (n > room) text += ` (a forecast holds ${MAX_ITEMS} items: only the first ${Math.max(room, 0)} fit)`;
+  if (units > MAX_UNITS) text += ` (a forecast holds ${thousands(MAX_UNITS)} units in all)`;
   return text;
 }
 

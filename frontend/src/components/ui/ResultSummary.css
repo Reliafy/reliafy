@@ -1,0 +1,13 @@
+/* ResultDetails (ResultSummary.jsx): the shared Fold under a result. The fold already spaces its
+   body, so the body's own top padding (index.css .rs-details-body) goes. */
+.rs-details > .fold-body > .rs-details-body { padding-top: 0; min-width: 0; }
+/* A title that carries its own words after it (the Data step's "More columns late entry, item…")
+   wraps inside the line rather than pushing it wider. */
+.rs-details > .fold-head { flex-wrap: nowrap; }
+.rs-details > .fold-head > .fold-title { flex: 1 1 auto; min-width: 0; white-space: normal; overflow-wrap: anywhere; }
+
+/* Three short figures in one row, in a pane too narrow for three whole tiles: wrapped, the third
+   leaves an empty cell beside it. A phone keeps two to a row (styles/phone.css). */
+@media (min-width: 721px) {
+  .result-summary.rs-three .stats { grid-template-columns: repeat(3, minmax(0, 232px)); }
+}

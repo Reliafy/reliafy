@@ -8,19 +8,21 @@ import { SectionHeader } from "../components/SectionPage.jsx";
 import UnsavedFitReminder from "../components/UnsavedFitReminder.jsx";
 import { useConfirm } from "../components/ConfirmProvider.jsx";
 import { deleteOrRemoveConfirm } from "../confirm.js";
+import { keptInIssues } from "../issuesHolding.js";
 import { StorageCapNotice } from "../components/StorageCap.jsx";
+import Callout from "../components/ui/Callout.jsx";
 
 const HELP = { walkthrough: "fit", guide: "fit-your-first-model" };
 
 // Models › Non-repairable: the life-data models list.
 export default function ModellingHome() {
   const navigate = useNavigate();
-  const { models, loading, error: loadError, refresh } = useModels();
+  const { models, loading, error: loadError, refresh } = useModels({ withCorrelated: true });
   const [error, setError] = useState(null);
 
   const confirm = useConfirm();
   const onDelete = async (m) => {
-    if (!(await confirm(deleteOrRemoveConfirm(m, "model", { name: itemName(m) })))) return;
+    if (!(await confirm(deleteOrRemoveConfirm(m, "model", { name: itemName(m), also: keptInIssues("models", m.id) })))) return;
     try {
       await deleteModel(m.id);
       refresh();
@@ -42,8 +44,8 @@ export default function ModellingHome() {
 
       <UnsavedFitReminder />
 
-      {error && <div className="card error">{error}</div>}
-      <StorageCapNotice kind="models" one="saved model" many="saved models" refreshKey={models} />
+      {error && <Callout tone="danger">{error}</Callout>}
+      <StorageCapNotice kind="models" one="saved model" many="saved models" rows={models} />
 
       <ModelLibrary
         loadError={loadError}

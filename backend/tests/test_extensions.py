@@ -233,3 +233,41 @@ def test_content_job_runs_extension_steps(dummy, monkeypatch):
     actions = content_jobs.run(db, now=when, dry_run=True)["actions"]
     assert actions[0] == {"step": "dummy", "dry_run": True}
     assert actions[1]["step"] == "extension:dummy" and "RuntimeError" in actions[1]["error"]
+
+
+def test_extension_middleware_startup_notices_and_status():
+    """The hooks a deployment add-on uses: ASGI middleware, start-up steps,
+    notices for the banner (shape-checked), account limits and status."""
+    seen = []
+
+    class Tag:
+        def __init__(self, app):
+            self.app = app
+
+        async def __call__(self, scope, receive, send):
+            async def _send(m):
+                if m["type"] == "http.response.start":
+                    m = {**m, "headers": [*m.get("headers", []), (b"x-tag", b"1")]}
+                await send(m)
+            await self.app(scope, receive, _send)
+
+    ext = extensions.Extension(
+        name="hooks", middleware=[Tag], startup=[lambda db: seen.append(db)],
+        notices=[lambda: [{"id": "n1", "level": "warning", "text": " Ends soon "},
+                          {"text": ""}, "junk", {"level": "loud", "text": "x" * 500}]],
+        account_checks=[lambda db: "full"], status={"ok": lambda: {"a": 1}, "bad": lambda: 1 / 0})
+    app = FastAPI()
+    app.get("/ping")(lambda: {"ok": True})
+    extensions.reset()
+    try:
+        extensions.register(app, ext)
+        assert TestClient(app).get("/ping").headers["x-tag"] == "1"
+        extensions.run_startup("DB")
+        assert seen == ["DB"]
+        notes = extensions.notices()
+        assert notes[0] == {"id": "n1", "level": "warning", "text": "Ends soon"}
+        assert len(notes) == 2 and notes[1]["level"] == "info" and len(notes[1]["text"]) == 400
+        assert [c(None) for c in extensions.account_checks()] == ["full"]
+        assert extensions.status() == {"ok": {"a": 1}, "bad": {"error": "unavailable"}}
+    finally:
+        extensions.reset()

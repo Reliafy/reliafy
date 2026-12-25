@@ -3,7 +3,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
   PLAN_SUPPORTS, costText, parsePercent, percentText, dutyText, dutyWords, intervalBasis, parseCost, parseDuty, parseNumber, planColumns,
-  planCounts, planRows, rowProblems, setDuty, setGroup, setInterval, setIntervalBasis, setScheduleField, setTask,
+  planCounts, sharedTest, testEvery, planRows, rowProblems, setDuty, setGroup, setInterval, setIntervalBasis, setScheduleField, setTask,
   taskOf, taskSummary, toCalendar, toOperating, withTaskBasis, calendarNote, onCalendar,
 } from "./rbdMaintenancePlan.js";
 
@@ -19,6 +19,15 @@ test("the plan lists component blocks, not repeats, gates or standby groups", ()
     block("d"),
   ]);
   assert.deepEqual(rows.map((r) => [r.id, r.task]), [["a", "block"], ["c", "test"], ["d", "none"]]);
+});
+
+test("a Series or Parallel (n identical) block gets a plan row: its task is every unit's (DES-J11)", () => {
+  const rows = planRows([
+    { id: "s", type: "series", data: { label: "Pumps", n: 3, preventive: { policy: "age", interval: 900 } } },
+    { id: "p", type: "parallel", data: { label: "Fans" } },
+    block("c"),
+  ]);
+  assert.deepEqual(rows.map((r) => [r.id, r.task, r.units]), [["s", "age", 3], ["p", "none", 2], ["c", "none", undefined]]);
 });
 
 test("the crew column shows only with limited crews; nothing the library can't do yet is offered", () => {
@@ -101,6 +110,12 @@ test("a threshold and a coverage are typed as percentages and kept as fractions"
   assert.deepEqual(parsePercent("12.5 %"), { value: 0.125, error: null });
   assert.deepEqual(parsePercent(""), { value: null, error: null });
   assert.match(parsePercent("120").error, /0 to 100/);
+  // c1207 FSE-J09: 120% is kept as typed (1.2) for the diagram's check to refuse, not dropped for the
+  // last good value (blank = every failure found), which let the diagram calculate as "Valid".
+  assert.equal(parsePercent("120").invalid, 1.2);
+  assert.equal(parsePercent("-5").invalid, -0.05);
+  assert.equal(parsePercent("abc").invalid, undefined);
+  assert.deepEqual(setScheduleField(setTask({}, "test"), "coverage", parsePercent("120").invalid).inspection.coverage, 1.2);
   assert.equal(percentText(0.05), "5");
   assert.equal(percentText(null), "");
   assert.match(rowProblems(setInterval(setTask({}, "condition"), 100)).join(), /as a %/);
@@ -172,4 +187,18 @@ test("the plan's counts", () => {
     block("c"),
   ]);
   assert.deepEqual(planCounts(rows), { blocks: 3, planned: 2, withDuty: 1, problems: 1 });
+});
+
+test("one proof-test interval for every block of a safety function", () => {
+  const nodes = [{ id: "in", type: "input", data: {} },
+    { id: "a", type: "component", data: { label: "Scanner", inspection: { interval: 4380, coverage: 0.9 } } },
+    { id: "b", type: "component", data: { label: "Valve" } }, { id: "c", type: "component", data: { label: "Pump", preventive: { policy: "age", interval: 100 } } }];
+  assert.equal(sharedTest(nodes), null);
+  const set = testEvery(nodes, 8760, ["c"]);
+  assert.deepEqual(set[1].data.inspection, { interval: 8760, coverage: 0.9 }); // its cover is kept
+  assert.deepEqual(set[2].data.inspection, { interval: 8760 });
+  assert.equal(set[3], nodes[3]); // read from the tree: left
+  assert.equal(set[0], nodes[0]);
+  assert.equal(sharedTest(set, ["c"]), 8760);
+  assert.equal(sharedTest(set), null);
 });

@@ -18,9 +18,11 @@ from backend.auth import get_current_user
 from backend.db import get_session
 from backend.request_ip import client_ip as _client_ip
 from backend.services import public_links as links_service
+from backend.services import rbd_live_models, rbd_network
 from backend.services import rbds as rbds_service
+from backend.services import report_issues as issues_service
 from backend.services.access import AccessCtx, get_access
-from backend.services.method_labels import generic_engine_fields
+from backend.method_labels import generic_engine_fields
 from backend.services.rbd_analysis import AnalysisError
 from backend.errors import client_message
 from backend.fitting import FitError
@@ -68,7 +70,9 @@ def list_links(
     found = links_service.list_links(session, ctx.uid, collection, artifact_id)
     if not artifact_id:
         found = links_service.in_workspace(session, found, ctx.write_owner)
-    links = [links_service.public(link) for link in found]
+    issues = issues_service.about_links(session, found)
+    links = [{**links_service.public(link), **({"issue": issues[link["artifact_id"]]} if link["artifact_id"] in issues else {})}
+             for link in found]
     return {"links": links, "link": links[0] if links else None}
 
 
@@ -109,7 +113,8 @@ def revoke_link(
 # Detail handlers per collection, replayed under the guest ctx. Imported
 # lazily inside the endpoint to avoid circular imports at module load.
 def _detail_handler(collection: str):
-    from backend.routers import alt, degradation, fault_trees, fleet, models, predictions, rbds, recurrent, strategy
+    from backend.routers import (
+        alt, degradation, fault_trees, fleet, maintainability, models, predictions, rbds, recurrent, strategy)
 
     return {
         "models": models.get_model,
@@ -123,13 +128,33 @@ def _detail_handler(collection: str):
         "alt_models": alt.get_model,
         "fault_trees": fault_trees.get_fault_tree,
         "reliability_predictions": predictions.get_prediction,
+        "maintainability_predictions": maintainability.get_prediction,
     }[collection]
 
 
-AVAILABILITY_NOT_RUN = "The owner hasn't run the availability simulation for this diagram yet."
+# Why a repairable diagram's page has no figures (rbds_service.availability_kept).
+AVAILABILITY_NOTES = {
+    "none": "The owner hasn't calculated this diagram's availability yet.",
+    "changed": "This diagram has changed since its availability was last calculated, so the earlier figures aren't shown.",
+}
 
 
-def _with_rbd_analysis(session, payload: dict, rbd_id: str, owner_id: str, ctx) -> dict:
+def _with_production(session, graph: dict, analysis: dict, owners) -> dict:
+    """A diagram whose blocks carry capacities, with what it delivers (its Production section): exact and quick,
+    so worked out here from the shared graph, over the window of the owner's own result."""
+    from backend.services import rbd_capacity
+
+    if not rbd_capacity.has_capacity(graph) or graph.get("safety_function"):
+        return analysis
+    window = (analysis.get("exact") or {}).get("window") or analysis.get("t_simulation")
+    try:
+        made = rbd_capacity.production_for_owner(session, graph, owners, t=window)
+    except (rbd_capacity.CapacityError, AnalysisError):
+        return analysis
+    return {**analysis, "production": made} if made else analysis
+
+
+def _with_rbd_analysis(session, payload: dict, rbd_id: str, owner_id: str, ctx, at: float | None = None) -> dict:
     """Attach the server-side analysis to a public RBD payload.
 
     The graph is analysed under the grantor's read scope (plus the diagram's
@@ -146,32 +171,48 @@ def _with_rbd_analysis(session, payload: dict, rbd_id: str, owner_id: str, ctx) 
     """
     graph = payload.get("graph") or {}
     note = None
+    evaluated_at = None
     try:
         if graph.get("repairable"):
+            from backend.maintenance import rbd_tree_plan
+
+            # Tree-linked blocks with their positions' planned work, as the owner calculated it:
+            # the chips show the plan used, and the owner's saved result matches (it was keyed on it).
+            graph = rbd_tree_plan.for_shared_rbd(session, ctx.uid, owner_id, rbd_id, graph)
             doc = session.rbds.find_one({"_id": rbd_id})
             # Keyed on the referenced saved models' fits too (#92): a result
             # saved before a refit is stale, not served.
             models = rbds_service.model_fingerprints(session, graph, [*ctx.read_owners, owner_id])
-            analysis = rbds_service.cached_availability(
-                doc, rbds_service.availability_cache_keys(doc, graph, models=models)
-            )
+            # Over the window the owner ran it over (the default, or one picked in the Calculator).
             # The owner's saved exact figures (#154) ride along, or stand in
             # for a simulation that hasn't been run: read, never computed here.
-            exact = rbds_service.cached_exact(doc, rbds_service.exact_cache_keys(doc, graph, None, None, models))
+            analysis, exact = rbds_service.saved_availability(doc, graph, models)
             if analysis is not None:
                 analysis = {**analysis, "has_simulation": True,
                             **({"exact": exact["exact"]} if exact else {})}
             elif exact is not None:
                 analysis = {**exact, "has_simulation": False, "cached": False, "computed_at": None}
             else:
-                note = AVAILABILITY_NOT_RUN
+                note = AVAILABILITY_NOTES.get(rbds_service.availability_kept(doc, graph, models))
             if analysis is not None:
                 from backend.services import rbd_policies
 
                 # As in the builder (#265): no proof tests, common cause, A(t)'s saw-tooth.
                 analysis = rbd_policies.safety_notes(graph, analysis)
+                analysis = _with_production(session, graph, analysis, [*ctx.read_owners, owner_id])
         else:
-            analysis = rbds_service.analyze_graph(session, graph, [*ctx.read_owners, owner_id])
+            # At the time the owner calculated it with, with its band when that was on; none
+            # kept, the analysis' own default and the page reads it mid-axis. ``at``: a report
+            # section's own time, whatever the diagram's.
+            calc = rbds_service.saved_calc(session.rbds.find_one({"_id": rbd_id}))
+            owners = [*ctx.read_owners, owner_id]
+            if graph.get("network"):  # do its points stay connected: the Calculator tab's own answer
+                analysis = {"kind": "network", **rbd_network.analyze_for_owner(
+                    session, rbd_live_models.refresh(session, graph, owners), owners, t=at or calc["evaluate_at"])}
+            else:
+                analysis = rbds_service.analyze_graph(session, graph, owners,
+                                                      band=calc["band"], evaluate_at=at or calc["evaluate_at"])
+            evaluated_at = at or calc["evaluate_at"]
         error = None
     except AnalysisError as exc:
         analysis, error = None, client_message(exc)
@@ -184,6 +225,8 @@ def _with_rbd_analysis(session, payload: dict, rbd_id: str, owner_id: str, ctx) 
         "analysis": generic_engine_fields(analysis),
         "analysis_error": error,
         "analysis_note": note,
+        # The time the owner calculated the diagram at (non-repairable), None when not kept.
+        "evaluated_at": evaluated_at if analysis is not None else None,
     }
 
 
@@ -352,9 +395,13 @@ def view_public(token: str, request: Request, session=Depends(get_session)) -> J
 
     if link["collection"] == "reports":
         # A report (#30): each section is rendered as its own share page would be.
-        from backend.services import report_view
+        from backend.routers import report_view
 
-        return _shared(session, link, report_view.build(session, doc, link["grantor_uid"]))
+        report = report_view.build(session, doc, link["grantor_uid"])
+        return _shared(session, link, links_service.report_page(report, shared=True))
+    if link["collection"] == issues_service.COLLECTION:
+        # An issue of a report: the page as it was, by today's rules on what a reader may see.
+        return _shared(session, link, issues_service.page_of(doc, shared=True))
 
     ctx = links_service.guest_ctx(doc["owner_id"], link["grantor_uid"])
     response = _detail_handler(link["collection"])(link["artifact_id"], session, ctx)
@@ -364,7 +411,35 @@ def view_public(token: str, request: Request, session=Depends(get_session)) -> J
     payload = json.loads(response.body)
     if link["collection"] == "rbds":
         payload = _with_rbd_analysis(session, payload, link["artifact_id"], doc["owner_id"], ctx)
-    return _shared(session, link, links_service.sanitize(payload))
+    elif link["collection"] == "datasets":
+        payload = _with_dataset_rows(session, payload, link["artifact_id"], doc["owner_id"])
+    return _shared(session, link, links_service.without_prices(link["collection"], links_service.sanitize(payload)))
+
+
+#: A shared dataset shows its rows up to this many (scrolling inside the card), and says "first N of M"
+#: past it (EDU-J04: the 8-row preview hid most of an exercise's data).
+PUBLIC_DATASET_ROWS = 1000
+
+
+def _with_dataset_rows(session, payload: dict, dataset_id: str, owner_id: str) -> dict:
+    """A shared dataset's rows in place of the 8-row preview, life part and readings part alike, each
+    with its ``n_rows``; the payload as it was if the rows can't be read."""
+    from backend.services import datasets as datasets_service
+
+    dataset = datasets_service.get_dataset(session, dataset_id, owner_id=owner_id)
+    if dataset is None:
+        return payload
+    try:
+        life = datasets_service.rows_window(dataset, "life", 0, PUBLIC_DATASET_ROWS)
+        out = {**payload, "preview": life["rows"], "preview_columns": life["columns"], "n_rows": life["n_rows"]}
+        if dataset.measurements is not None and isinstance(payload.get("measurements"), dict):
+            readings = datasets_service.rows_window(dataset, "measurements", 0, PUBLIC_DATASET_ROWS)
+            out["measurements"] = {**payload["measurements"], "preview": readings["rows"],
+                                   "preview_columns": readings["columns"], "n_rows": readings["n_rows"]}
+    except Exception:  # noqa: BLE001 - the preview still stands
+        logger.warning("Failed to read a shared dataset's rows", exc_info=True)
+        return payload
+    return out
 
 
 def _shared(session, link: dict, payload: dict) -> JSONResponse:
@@ -377,4 +452,6 @@ def _shared(session, link: dict, payload: dict) -> JSONResponse:
         "artifact": payload,
         "shared_by": grantor.get("name") or "a Reliafy user",
         "protected": links_service.is_protected(link),
+        # When the link stops opening (CMA-J07: the page now says so), or None for a link that doesn't expire.
+        "expires_at": links_service.expires_iso(link),
     }, headers=headers)

@@ -347,16 +347,19 @@ def test_an_alt_fit_names_the_row():
 # Expectations that moved
 # ---------------------------------------------------------------------------
 def test_turnbull_fits_untruncated_interval_data_by_the_em_icm():
-    """#620: Turnbull's default (Fleming-Harrington) curve on untruncated
-    interval data comes from the non-parametric MLE's expected counts. On
-    SurPyval's five-interval example R(5) moves 0.2948 (0.22, EM) -> 0.2771
-    (0.23, EM-ICM), and R(9) 0.2631 -> 0.2771."""
+    """#620: Turnbull on untruncated interval data is fitted by the EM-ICM.
+    The app shows the NPMLE itself (Dec 2026; before, SurPyval's default
+    Fleming-Harrington reading of it: R(5) 0.2771, R(10) 0.1019). On
+    SurPyval's five-interval example the NPMLE puts 0.4 on [2, 3], 0.4 at 5
+    and 0.2 on [9, 10] (self-consistent by hand: [2,3] and [3,6] each give
+    their unit to one interval, [1,5] and [1,8] split theirs evenly)."""
     df = pd.DataFrame({"lo": [1, 2, 3, 1, 9], "hi": [5, 3, 6, 8, 10]})
     r = fitting.fit("turnbull", df, {"xl": "lo", "xr": "hi"}, None, None, "hours")
     R = dict(zip(r["estimate"]["x"], r["estimate"]["R"]))
-    assert R[5.0] == pytest.approx(0.27711205, abs=1e-6)
-    assert R[9.0] == pytest.approx(0.27711205, abs=1e-6)
-    assert R[10.0] == pytest.approx(0.10194383, abs=1e-6)
+    assert R[3.0] == pytest.approx(0.6, abs=1e-6)
+    assert R[5.0] == pytest.approx(0.2, abs=1e-6)
+    assert R[9.0] == pytest.approx(0.2, abs=1e-6)
+    assert R[10.0] == pytest.approx(0.0, abs=1e-6)
 
 
 def test_cox_reports_partial_likelihood_criteria_and_coefficient_cis():

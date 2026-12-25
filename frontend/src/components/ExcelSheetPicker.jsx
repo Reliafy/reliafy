@@ -1,8 +1,13 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import Modal from "./Modal.jsx";
+import FormModal from "./ui/FormModal.jsx";
+import Button from "./ui/Button.jsx";
+import { useSendOnce } from "./ui/useSendOnce.js";
 import Select from "./Select.jsx";
 import { excelToCsvFile, inspectExcel, isSpreadsheetFile } from "../api.js";
 import { nextSheet, rememberSheet, usedSheets } from "../sheetChoice.js";
+import { formatCount } from "../format.js";
+import Loading from "./ui/Loading.jsx";
+import Callout from "./ui/Callout.jsx";
 
 // Choose a sheet of an Excel workbook and the row holding its column headers.
 // ``inspection`` is the /api/excel/inspect response; ``value`` = { sheet,
@@ -34,7 +39,7 @@ export default function ExcelSheetPicker({ inspection, value, onChange, sheetLab
   const firstRow = rowOptions.length > 1 ? Number(rowOptions[0].value) : 0;
 
   return (
-    <div className="xl-picker">
+    <div className="xl-picker stack gap-3">
       <div className="xl-picker-bar">
         {sheets.length > 1 ? (
           <label className="xl-inline">
@@ -45,12 +50,12 @@ export default function ExcelSheetPicker({ inspection, value, onChange, sheetLab
               options={sheets.map((s) => ({
                 value: s.name,
                 label: s.name,
-                hint: s.rows ? `${s.rows.toLocaleString()} rows × ${s.cols} cols` : "empty",
+                hint: s.rows ? `${formatCount(s.rows)} rows × ${s.cols} cols` : "empty",
               }))}
             />
           </label>
         ) : (
-          <span className="xl-sheet-name">
+          <span className="xl-sheet-name text-muted">
             {sheetLabel}: <b>{current.name}</b>
           </span>
         )}
@@ -58,16 +63,16 @@ export default function ExcelSheetPicker({ inspection, value, onChange, sheetLab
           <span>Header row</span>
           <Select value={String(header)} onChange={(v) => setHeader(Number(v))} options={rowOptions} />
         </label>
-        <span className="xl-dim">
-          {current.rows.toLocaleString()} non-blank row{current.rows === 1 ? "" : "s"} · {current.cols} column{current.cols === 1 ? "" : "s"}
+        <span className="text-muted sm">
+          {formatCount(current.rows)} non-blank row{current.rows === 1 ? "" : "s"} · {current.cols} column{current.cols === 1 ? "" : "s"}
         </span>
       </div>
 
       {current.rows === 0 ? (
-        <p className="hint">This sheet is empty — pick another.</p>
+        <p className="text-muted">This sheet is empty — pick another.</p>
       ) : (
         <div className="xl-preview">
-          <table className="preview-table">
+          <table className="table table-sticky">
             <thead>
               <tr>
                 <th className="xl-rn" />
@@ -105,7 +110,7 @@ export default function ExcelSheetPicker({ inspection, value, onChange, sheetLab
           <button type="button" className="link" onClick={() => setHeader(firstRow)}>Undo</button>
         </p>
       ) : null}
-      <p className="hint m-0">
+      <p className="text-muted m-0">
         {header
           ? <>Row {header} holds the column names{header > 1 ? "; rows above it are skipped" : ""}. Click another row to change it.</>
           : <>No header row — every row is data. Click a row to use it as the header.</>}
@@ -145,64 +150,53 @@ export function useExcelInspection(file) {
 function SheetModal({ file, confirmLabel, onDone, convert, inline = false }) {
   const { inspection, error, loading } = useExcelInspection(file);
   const [value, setValue] = useState(null);
-  const [busy, setBusy] = useState(false);
-  const [convError, setConvError] = useState(null);
   useEffect(() => {
     // A sheet not used yet from this workbook (its readings after its life data).
     const first = nextSheet(inspection?.sheets, usedSheets(file));
     if (first) setValue({ sheet: first.name, headerRow: first.guessed_header_row });
   }, [inspection, file]);
 
+  // Converting the sheet can be refused: the dialog stays open, saying why.
   const confirm = async () => {
     rememberSheet(file, value?.sheet);
     if (!convert) return onDone(value);
-    setBusy(true);
-    setConvError(null);
-    try {
-      onDone(await excelToCsvFile(file, value.sheet, value.headerRow));
-    } catch (e) {
-      setConvError(e.message);
-      setBusy(false);
-    }
+    return onDone(await excelToCsvFile(file, value.sheet, value.headerRow));
   };
   const current = inspection?.sheets?.find((s) => s.name === value?.sheet);
-  const buttons = (
-    <>
-      <button className="secondary" onClick={() => onDone(null)} disabled={busy}>Cancel</button>
-      <button onClick={confirm} disabled={busy || !value || !current?.rows}>
-        {busy ? "Reading…" : confirmLabel}
-      </button>
-    </>
-  );
+  const ready = !!value && !!current?.rows;
+  const why = ready ? null : error ? "This workbook couldn't be read." : !value ? "Reading the workbook…" : "This sheet is empty: pick another.";
   const body = (
     <>
-      {loading && <p className="hint">Reading the workbook…</p>}
-      {error && <div className="error mt-0">{error}</div>}
+      {loading && <Loading inline as="p" label="Reading the workbook…" />}
+      {error && <Callout tone="danger" className="m-0">{error}</Callout>}
       {inspection && value && (
         <ExcelSheetPicker inspection={inspection} value={value} onChange={setValue} />
       )}
-      {convError && <div className="error">{convError}</div>}
     </>
   );
-  if (inline) {
-    return (
-      <section className="xl-inline-panel" aria-label={`Import from ${file.name}`}>
-        <h3 className="xl-inline-title">Which sheet of {file.name}?</h3>
-        {body}
-        <div className="row xl-inline-actions">{buttons}</div>
-      </section>
-    );
-  }
+  if (inline) return <InlineSheetPanel file={file} body={body} ready={ready} confirmLabel={confirmLabel} onConfirm={confirm} onCancel={() => onDone(null)} />;
   return (
-    <Modal
-      title={`Import from ${file.name}`}
-      className="modal-xl"
-      locked={busy}
-      onClose={() => onDone(null)}
-      footer={buttons}
-    >
+    <FormModal title={`Import from ${file.name}`} className="modal-xl" submitLabel={confirmLabel} pendingLabel="Reading…"
+               canSubmit={ready} missing={why} onClose={() => onDone(null)} onSubmit={confirm}>
       {body}
-    </Modal>
+    </FormModal>
+  );
+}
+
+// The picker drawn in the page it was opened from (the fit flow's source step), with the same
+// send as the dialog: once, "Reading…" meanwhile, a refusal said under it.
+function InlineSheetPanel({ file, body, ready, confirmLabel, onConfirm, onCancel }) {
+  const { busy, error, submit } = useSendOnce(onConfirm, ready);
+  return (
+    <section className="xl-inline-panel" aria-label={`Import from ${file.name}`}>
+      <h3 className="xl-inline-title">Which sheet of {file.name}?</h3>
+      {body}
+      {error && <Callout tone="danger">{error}</Callout>}
+      <div className="row xl-inline-actions">
+        <Button variant="secondary" onClick={onCancel} disabled={busy}>Cancel</Button>
+        <Button onClick={submit} disabled={busy || !ready} aria-busy={busy || undefined}>{busy ? "Reading…" : confirmLabel}</Button>
+      </div>
+    </section>
   );
 }
 

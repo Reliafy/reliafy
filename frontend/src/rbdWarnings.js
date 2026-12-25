@@ -18,3 +18,18 @@ export function foldWarnings(validation) {
     summary: `${hints.length} groups of like blocks are in series: check whether any are redundant`,
   };
 }
+
+// "Both needed" on a like-blocks-in-series hint (SUP-AVL-02): the run of blocks the hint is about,
+// from the check's ``series_runs`` ([{ids, message}]), or null for any other warning.
+export function allNeededFor(message, runs) {
+  const run = (runs || []).find((r) => r.message === message);
+  return run && run.ids?.length > 1 ? run : null;
+}
+
+// The answer saved on the blocks: each takes the same ``data.all_needed`` mark (as an answer on the
+// tree saves), so the check doesn't ask about them again. Other blocks unchanged.
+export function markAllNeeded(nodes, ids) {
+  const want = new Set(ids);
+  const mark = `said-${ids[0]}`;
+  return nodes.map((n) => (want.has(n.id) ? { ...n, data: { ...n.data, all_needed: mark } } : n));
+}

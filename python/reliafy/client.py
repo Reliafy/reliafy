@@ -37,12 +37,14 @@ _FINISHED = ("done", "failed", "error", "cancelled", "canceled", "expired")
 
 class ReliafyError(RuntimeError):
     """A refused or failed call. ``status`` is the HTTP status (None when the
-    server couldn't be reached); ``detail`` is the server's message."""
+    server couldn't be reached); ``detail`` is the server's message, and
+    ``body`` its whole answer (``push_history``'s ``problems``, row by row)."""
 
-    def __init__(self, message: str, status: int | None = None, detail: Any = None):
+    def __init__(self, message: str, status: int | None = None, detail: Any = None, body: dict | None = None):
         super().__init__(message)
         self.status = status
         self.detail = detail if detail is not None else message
+        self.body = body or {}
 
 
 class ServerTooOld(ReliafyError):
@@ -79,6 +81,18 @@ class Client:
 
             saved = _config.load()
         self.token = token if token is not None else (os.environ.get("RELIAFY_TOKEN") or saved.get("token"))
+        # Where the token came from, for a 401's message (never the token itself).
+        if token is not None:
+            self.token_source = "the token passed to Client"
+        elif os.environ.get("RELIAFY_TOKEN"):
+            self.token_source = "the RELIAFY_TOKEN environment variable"
+        elif saved.get("token"):
+            from reliafy import config as _config
+
+            self.token_source = f"the config file {_config.config_path()}"
+        else:
+            self.token_source = None
+        self._saved_base = (saved.get("base_url") or "").rstrip("/") or None if saved.get("token") else None
         self.base_url = (base_url or os.environ.get("RELIAFY_BASE_URL") or saved.get("base_url")
                          or DEFAULT_BASE).rstrip("/")
         self.timeout = timeout
@@ -111,12 +125,14 @@ class Client:
             with urllib.request.urlopen(req, timeout=self.timeout) as resp:
                 raw = resp.read()
         except urllib.error.HTTPError as exc:
-            body = exc.read()
+            answer: dict = {}
             try:
-                detail = json.loads(body).get("detail", exc.reason)
+                answer = json.loads(exc.read())
+                detail = answer.get("detail", exc.reason)
             except Exception:  # noqa: BLE001
-                detail = exc.reason
-            raise ReliafyError(f"Reliafy returned {exc.code}: {detail}", exc.code, detail) from None
+                answer, detail = {}, exc.reason
+            where = self._auth_context() if exc.code == 401 and auth else ""
+            raise ReliafyError(f"Reliafy returned {exc.code}: {detail}{where}", exc.code, detail, answer) from None
         except urllib.error.URLError as exc:
             raise ReliafyError(f"Couldn't reach Reliafy at {target}: {exc.reason}") from None
         if not raw:
@@ -125,6 +141,17 @@ class Client:
             return json.loads(raw)
         except ValueError:
             raise ReliafyError(f"Reliafy at {target} didn't answer with JSON (is the base URL right?).") from None
+
+    def _auth_context(self) -> str:
+        """For a 401: the server asked and where the token came from (never the token)."""
+        if not self.token:
+            return f" Server: {self.base_url}. No token was sent: run reliafy login, or set RELIAFY_TOKEN."
+        source = getattr(self, "token_source", None) or "an unknown source"
+        text = f" Server: {self.base_url}. Token from {source}."
+        saved = getattr(self, "_saved_base", None)
+        if source.startswith("the config file") and saved and saved != self.base_url:
+            text += f" That token was saved for {saved}: run reliafy login for this server, or pass --token."
+        return text
 
     def _tools_api(self, exc: ReliafyError) -> ReliafyError:
         """A 404/405 from a tools route: a server without the tools API, or a
@@ -508,6 +535,23 @@ class Client:
         """Readings for Reliafy Maintenance's measurement points: rows of
         ``{tag, value, time?}``, CSV text or a CSV file."""
         return self._ingest("/api/ingest/maintenance/readings", rows, csv, file, "readings")
+
+    def push_history(self, rows: Iterable[dict] | None = None, *, csv: str | None = None, file: str | None = None,
+                     profile: str | dict | None = None, dry_run: bool = False) -> dict:
+        """History for Reliafy Maintenance from another system: rows of ``{position, external_id,
+        item?, serial?, fitted, removed?, failed?, failure_mode?}``, CSV text or a CSV file. Each
+        needs its ``external_id`` (the item's own id there): a row sent again adds nothing, so a
+        batch can be sent twice. ``profile``: a mapping saved in the app, by name, for a file with
+        its own headings and codes. All of it goes in or none: a refusal's ``body["problems"]``
+        lists what's wrong by row. ``dry_run`` only says what would be made."""
+        path = "/api/ingest/maintenance/history"
+        if file is None and csv is None:
+            return self.request("POST", path, {"rows": list(rows or []), "dry_run": dry_run,
+                                               **({"profile": profile} if profile else {})})
+        asked = {"dry_run": "true"} if dry_run else {}
+        if profile:
+            asked["profile"] = profile if isinstance(profile, str) else json.dumps(profile)
+        return self._ingest(path + (f"?{urllib.parse.urlencode(asked)}" if asked else ""), None, csv, file)
 
     def push_snapshot(self, snapshot: dict | None = None, *, file: str | None = None,
                       snapshots: Iterable[dict] | None = None) -> dict:

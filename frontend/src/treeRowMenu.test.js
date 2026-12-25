@@ -29,16 +29,16 @@ const opts = (mode, extra = {}) => ({ mode, kidsOf: (k) => liveKids(DATA.positio
 test("a position's menu: new inside, add failure report, rename, move, delete; Pin goes before Delete", () => {
   const d = buildDisplay(DATA, "positions");
   const skim = summaryActions(d.rows.get("skim"), opts("positions"));
-  assert.deepEqual(ids(skim), ["tree-new", "report-new", "event-log", "tree-rename", "tree-move", "tree-export", "tree-delete"]);
-  assert.deepEqual(skim.map((i) => i.label), ["New position inside", "Add failure report…", "Log an event…", "Rename…", "Move to…", "Export this branch…", "Delete…"]);
+  assert.deepEqual(ids(skim), ["tree-new", "tree-backup", "report-new", "event-log", "fit-change", "tree-rename", "tree-move", "tree-export", "tree-labels", "tree-delete"]);
+  assert.deepEqual(skim.map((i) => i.label), ["New position inside", "Add a backup…", "New failure report…", "Log an event…", "Fit an item…", "Rename…", "Move to…", "Export this branch…", "Print labels…", "Delete…"]);
   assert.ok(skim.every((i) => !i.disabled));
   assert.equal(skim.at(-1).danger, true);
   assert.deepEqual(ids(withPin(skim, [{ id: "pin", label: "Pin this branch" }])),
-    ["tree-new", "report-new", "event-log", "tree-rename", "tree-move", "tree-export", "pin", "tree-delete"]);
+    ["tree-new", "tree-backup", "report-new", "event-log", "fit-change", "tree-rename", "tree-move", "tree-export", "tree-labels", "pin", "tree-delete"]);
   assert.deepEqual(ids(withPin([{ id: "tree-rename" }], [{ id: "pin" }])), ["tree-rename", "pin"]);
   // Locations: a position's place there is where it is, so no Move.
   assert.deepEqual(ids(summaryActions({ key: "skim", type: "pos", ref: DATA.positions[4], kids: [] }, opts("locations"))),
-    ["tree-new", "report-new", "event-log", "tree-rename", "tree-export", "tree-delete"]);
+    ["tree-new", "tree-backup", "report-new", "event-log", "fit-change", "tree-rename", "tree-export", "tree-labels", "tree-delete"]);
 });
 
 test("Delete is never greyed for what's inside: a delete takes it all (and Undo brings it back)", () => {
@@ -56,13 +56,15 @@ test("Delete is never greyed for what's inside: a delete takes it all (and Undo 
 test("a team that's view only: every change greyed with the reason; Pin still works", () => {
   assert.equal(viewOnlyReason(null), null);
   assert.equal(viewOnlyReason({ can_edit: true }), null);
-  assert.match(viewOnlyReason({ frozen: true }), /lapsed/);
+  assert.match(viewOnlyReason({ frozen: true }), /until its owner has Pro/);
+  assert.match(viewOnlyReason({ frozen: true, role: "owner" }), /until you have Pro/);
   assert.match(viewOnlyReason({ can_edit: false }), /needs a Pro plan/);
   const d = buildDisplay(DATA, "positions");
   const items = summaryActions(d.rows.get("skim"), opts("positions", { viewOnly: "View only: editing this team needs a Pro plan." }));
-  // Every change greyed; Export this branch… only reads, so it stays.
-  assert.ok(items.filter((i) => i.id !== "tree-export").every((i) => i.disabled && /View only/.test(i.reason)));
-  assert.equal(items.find((i) => i.id === "tree-export").disabled, undefined);
+  // Every change greyed; Export this branch… and Print labels… only read, so they stay.
+  const reads = ["tree-export", "tree-labels"];
+  assert.ok(items.filter((i) => !reads.includes(i.id)).every((i) => i.disabled && /View only/.test(i.reason)));
+  assert.deepEqual(items.filter((i) => reads.includes(i.id)).map((i) => i.disabled), [undefined, undefined]);
   const withPinned = withPin(items, [{ id: "pin", label: "Pin this branch" }]);
   assert.equal(withPinned.find((i) => i.id === "pin").disabled, undefined);
 });
@@ -70,12 +72,12 @@ test("a team that's view only: every change greyed with the reason; Pin still wo
 test("locations: new position here, new inside, rename, move, delete; items: rename (never delete); headings: nothing", () => {
   const d = buildDisplay(DATA, "locations");
   assert.deepEqual(summaryActions(d.rows.get("shed"), opts("locations")).map((i) => i.label),
-    ["New position here", "New location inside", "Rename…", "Move to…", "Delete…"]);
+    ["New position here", "New location inside", "Rename…", "Move to…", "Print labels…", "Delete…"]);
   // A product's layout or a place an item carries holds no positions of its own.
   const design = { key: "lay", type: "loc", ref: { name: "Arm", design_of: { id: "p1" } }, kids: [] };
   assert.equal(summaryActions(design, opts("locations"))[0].id, "tree-new");
   // An item row (a spare, or one with no home yet).
-  assert.deepEqual(ids(summaryActions(ITEM_ROW, opts("locations"))), ["tree-rename"]);
+  assert.deepEqual(ids(summaryActions(ITEM_ROW, opts("locations"))), ["tree-rename", "tree-labels"]);
   assert.deepEqual(summaryActions({ key: "G:nohome", type: "group", ref: { name: "No home yet" }, kids: [] }, opts("locations")), []);
   assert.deepEqual(summaryActions(null), []);
 });
@@ -114,17 +116,17 @@ test("Focus: What (Focus here, or the tab's kinds), then Depth as deep as the ro
   assert.deepEqual(["rcm", "fmea", "measurements", "models", "missions", "summary"].map((t) => focusNoun(t)), ["failure modes", "failure modes", "measurements", "models", "missions", ""]);
   // Before Delete, with Pin this branch after it.
   const skim = summaryActions({ key: "a", type: "pos", kids: ["b"], ref: {} }, { mode: "positions" });
-  assert.deepEqual(withPin(skim, [...items, { id: "pin" }]).map((i) => i.id), ["tree-new", "report-new", "event-log", "tree-rename", "tree-move", "tree-export", "isolate:all", "isolate:1", "isolate:2", "isolate:3", "pin", "tree-delete"]);
+  assert.deepEqual(withPin(skim, [...items, { id: "pin" }]).map((i) => i.id), ["tree-new", "tree-backup", "report-new", "event-log", "fit-change", "tree-rename", "tree-move", "tree-export", "tree-labels", "isolate:all", "isolate:1", "isolate:2", "isolate:3", "pin", "tree-delete"]);
 });
 
-test("Add failure report…: positions only (a report sits at a position), greyed when the team is view only", () => {
+test("New failure report…: positions only (a report sits at a position), greyed when the team is view only", () => {
   const d = buildDisplay(DATA, "positions");
   const add = summaryActions(d.rows.get("pump"), opts("positions")).find((i) => i.id === "report-new");
-  assert.equal(add.label, "Add failure report…");
+  assert.equal(add.label, "New failure report…");
   assert.equal(add.disabled, undefined);
   assert.ok(!summaryActions(buildDisplay(DATA, "locations").rows.get("shed"), opts("locations")).some((i) => i.id === "report-new"));
   assert.ok(!summaryActions(ITEM_ROW, opts("locations")).some((i) => i.id === "report-new"));
-  const viewOnly = summaryActions(d.rows.get("pump"), opts("positions", { viewOnly: "View only: the team's Pro plan has lapsed." }))
+  const viewOnly = summaryActions(d.rows.get("pump"), opts("positions", { viewOnly: "View only: this team is read-only until its owner has Pro." }))
     .find((i) => i.id === "report-new");
   assert.equal(viewOnly.disabled, true);
   assert.match(viewOnly.reason, /View only/);
@@ -145,15 +147,15 @@ test("New position inside is first on the Summary tab only: another tab's adds c
   const pin = [{ id: "isolate:1", label: "Focus to a depth" }, { id: "pin", label: "Pin this branch" }];
   // Summary: unchanged (the changes to the tree, Focus and Pin before Delete…).
   assert.equal(skim[0].id, "tree-new");
-  assert.deepEqual(ids(tabMenu("summary", skim, { pin })), ["tree-new", "report-new", "event-log", "tree-rename", "tree-move", "tree-export", "isolate:1", "pin", "tree-delete"]);
-  // Failure reports: Add failure report… first, a line, then the rest as they were (New position inside kept).
+  assert.deepEqual(ids(tabMenu("summary", skim, { pin })), ["tree-new", "tree-backup", "report-new", "event-log", "fit-change", "tree-rename", "tree-move", "tree-export", "tree-labels", "isolate:1", "pin", "tree-delete"]);
+  // Failure reports: New failure report… first, a line, then the rest as they were (New position inside kept).
   const reports = tabMenu("reports", skim);
-  assert.deepEqual(ids(reports), ["report-new", undefined, "tree-new", "event-log", "tree-rename", "tree-move", "tree-export", "tree-delete"]);
+  assert.deepEqual(ids(reports), ["report-new", undefined, "tree-new", "tree-backup", "event-log", "fit-change", "tree-rename", "tree-move", "tree-export", "tree-labels", "tree-delete"]);
   assert.equal(reports[1].separator, true);
   assert.deepEqual(TAB_LEADS.reports, ["report-new"]);
-  // Measurements: its four adds, a line, then the Summary menu.
+  // Measurements: its five adds, a line, then the Summary menu.
   const meas = addsFirst(measAddActions(d.rows.get("skim")), skim);
-  assert.deepEqual(ids(meas).slice(0, 6), ["meas-add-point", "meas-add-setting", "meas-add-consumable", "meas-add-channel", undefined, "tree-new"]);
+  assert.deepEqual(ids(meas).slice(0, 7), ["meas-add-counter", "meas-add-point", "meas-add-setting", "meas-add-consumable", "meas-add-channel", undefined, "tree-new"]);
   // Pin this branch still goes before Delete….
   assert.deepEqual(ids(withPin(meas, [{ id: "pin", label: "Pin this branch" }])).slice(-2), ["pin", "tree-delete"]);
   assert.deepEqual(addsFirst([], skim), skim);
@@ -167,14 +169,14 @@ test("the LSA tab: Package the tasks here… leads a position's and a place's me
   assert.deepEqual(lead, [{ id: "lsa-package", label: "Package the tasks here…" }]);
   const menu = tabMenu("lsa", summaryActions(row, opts("positions")), { lead, pin });
   assert.deepEqual(menu.map((i) => i.label || "---"), [
-    "Package the tasks here…", "---", "New position inside", "Add failure report…", "Log an event…", "Rename…", "Move to…", "Export this branch…", "Focus to a depth", "Pin this branch", "Delete…",
+    "Package the tasks here…", "---", "New position inside", "Add a backup…", "New failure report…", "Log an event…", "Fit an item…", "Rename…", "Move to…", "Export this branch…", "Print labels…", "Focus to a depth", "Pin this branch", "Delete…",
   ]);
   // A place has packages too.
   const shed = buildDisplay(DATA, "locations").rows.get("shed");
   assert.deepEqual(tabMenu("lsa", summaryActions(shed, opts("locations")), { lead: lsaLead(shed), pin }).map((i) => i.label || "---"),
-    ["Package the tasks here…", "---", "New position here", "New location inside", "Rename…", "Move to…", "Focus to a depth", "Pin this branch", "Delete…"]);
+    ["Package the tasks here…", "---", "New position here", "New location inside", "Rename…", "Move to…", "Print labels…", "Focus to a depth", "Pin this branch", "Delete…"]);
   // View only: greyed with the reason, like every change.
-  const off = lsaLead(row, { viewOnly: "View only: the team's Pro plan has lapsed." })[0];
+  const off = lsaLead(row, { viewOnly: "View only: this team is read-only until its owner has Pro." })[0];
   assert.equal(off.disabled, true);
   assert.match(off.reason, /View only/);
   // A design's row (a design has no packages), an item, a heading: nothing of the tab's own.
@@ -190,21 +192,21 @@ test("a tab with nothing of its own for a row: the changes to the tree go last, 
   // A design's position on the LSA tab (no failure reports or events in a design).
   const inDesign = designActions(summaryActions(d.rows.get("skim"), opts("positions")), true, { row: d.rows.get("skim") });
   assert.deepEqual(labels(tabMenu("lsa", inDesign, { lead: lsaLead(d.rows.get("skim"), { design: true }), pin })),
-    ["Focus to a depth", "Pin this branch", "---", "New position inside", "Rename…", "Move to…", "Delete…"]);
+    ["Focus to a depth", "Pin this branch", "---", "New position inside", "Add a backup…", "Rename…", "Move to…", "Delete…"]);
   // The product's own row keeps Build an item… first: it isn't a change to the tree.
   const product = { key: "pool", type: "pos", ref: { id: "pool", name: "Quadcopter", design: {} }, kids: ["circ"] };
   assert.deepEqual(labels(tabMenu("lsa", designActions(summaryActions(product, opts("positions")), true, { row: product }), { pin })),
-    ["Build an item…", "Focus to a depth", "Pin this branch", "---", "New position inside", "Rename…", "Move to…", "Delete…"]);
+    ["Build an item…", "Apply to built items…", "New revision…", "Focus to a depth", "Pin this branch", "---", "New position inside", "Add a backup…", "Rename…", "Move to…", "Delete…"]);
   // A place on Failure reports has no report to add (a report sits at a position).
   const shed = summaryActions(buildDisplay(DATA, "locations").rows.get("shed"), opts("locations"));
-  assert.deepEqual(labels(tabMenu("reports", shed, { pin })), ["Focus to a depth", "Pin this branch", "---", "New position here", "New location inside", "Rename…", "Move to…", "Delete…"]);
+  assert.deepEqual(labels(tabMenu("reports", shed, { pin })), ["Print labels…", "Focus to a depth", "Pin this branch", "---", "New position here", "New location inside", "Rename…", "Move to…", "Delete…"]);
   // Any other plain-tree tab (Parts and stock, Classes, when they're switched on): the same rule.
-  assert.deepEqual(labels(tabMenu("parts", shed, { pin })), ["Focus to a depth", "Pin this branch", "---", "New position here", "New location inside", "Rename…", "Move to…", "Delete…"]);
+  assert.deepEqual(labels(tabMenu("parts", shed, { pin })), ["Print labels…", "Focus to a depth", "Pin this branch", "---", "New position here", "New location inside", "Rename…", "Move to…", "Delete…"]);
   assert.deepEqual(labels(tabMenu("classes", summaryActions(d.rows.get("skim"), opts("positions")), { pin })),
-    ["Add failure report…", "Log an event…", "Export this branch…", "Focus to a depth", "Pin this branch", "---", "New position inside", "Rename…", "Move to…", "Delete…"]);
+    ["New failure report…", "Log an event…", "Fit an item…", "Export this branch…", "Print labels…", "Focus to a depth", "Pin this branch", "---", "New position inside", "Add a backup…", "Rename…", "Move to…", "Delete…"]);
   // No line with nothing on one side of it; an item's Rename… goes last as well.
-  assert.deepEqual(labels(tabMenu("reports", shed)), ["New position here", "New location inside", "Rename…", "Move to…", "Delete…"]);
-  assert.deepEqual(labels(tabMenu("reports", summaryActions(ITEM_ROW, opts("locations")), { pin })), ["Focus to a depth", "Pin this branch", "---", "Rename…"]);
+  assert.deepEqual(labels(tabMenu("reports", shed)), ["Print labels…", "---", "New position here", "New location inside", "Rename…", "Move to…", "Delete…"]);
+  assert.deepEqual(labels(tabMenu("reports", summaryActions(ITEM_ROW, opts("locations")), { pin })), ["Print labels…", "Focus to a depth", "Pin this branch", "---", "Rename…"]);
 });
 
 test("the tree's last row (+ New position inside …) shows on the Summary tab only", () => {
@@ -234,4 +236,16 @@ test("one asset open: its top row merges into another asset; a row inside become
   const greyed = withAssetMoves(items, top, { root: "site", viewOnly: "View only" }).find((i) => i.id === ASSET_MERGE.id);
   assert.equal(greyed.disabled, true);
   assert.equal(greyed.reason, "View only");
+});
+
+test("#989: Replace… on a fitted position, Fit an item… on an empty one, none where an item carries it", async () => {
+  const { designActions } = await import("./products.js");
+  const row = (ref) => ({ type: "pos", key: "b1", kids: [], ref: { name: "Brake 1", ...ref } });
+  const fit = (r, o = {}) => summaryActions(r, { mode: "positions", ...o }).find((a) => a.id === "fit-change");
+  assert.equal(fit(row({ item: { id: "i1", name: "Brake unit" } })).label, "Replace…");
+  assert.equal(fit(row({})).label, "Fit an item…");
+  assert.equal(fit(row({ carried_by: { id: "x" } })), undefined);
+  assert.equal(fit(row({}), { viewOnly: "View only." }).disabled, true);
+  // A product's design has nothing fitted: no Replace there.
+  assert.ok(!designActions(summaryActions(row({}), { mode: "positions" }), true).some((a) => a.id === "fit-change"));
 });

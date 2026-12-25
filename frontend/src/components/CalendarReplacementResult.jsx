@@ -2,17 +2,18 @@ import { useState } from "react";
 import Plot from "./Plot.jsx";
 import ResultSummary, { ResultDetails } from "./ui/ResultSummary.jsx";
 import ScrollCue from "./ui/ScrollCue.jsx";
+import { csvFileName } from "../csv.js";
 import { formatNumber, formatPercent } from "../format.js";
 import { ACCENT, REFERENCE } from "../plotTheme.js";
 import { unitInText } from "./unitText.js";
 import { calendarCsv, dearer, everyUnitText, formatDate, visibleSchedule } from "../calendarReplacement.js";
 import { saveText } from "../sparesPlan.js";
 import { useCurrency } from "../WorkspaceProvider.jsx";
-import { formatCost, formatCostRate, labelCostsInText } from "../money.js";
+import { formatCost, formatCostRate } from "../money.js";
 import "./CalendarReplacement.css";
+import Callout from "./ui/Callout.jsx";
 
-// The answer of replacement over a shutdown calendar: the rule in plain words
-// and its cost a year first, then what simpler rules cost (a chart and a
+// The answer of replacement over a shutdown calendar: its cost a year first, then what simpler rules cost (a chart and a
 // table), where the cost goes, and the next months' shuts by date.
 // ``actions`` (the live tool's Save) sits with the answer; Export CSV is
 // always there.
@@ -41,7 +42,6 @@ export default function CalendarReplacementResult({ result, wt, actions = null, 
   const rtf = result.savings_vs_run_to_failure;
   const age = result.savings_vs_age_rule;
   const used = (result.rule || []).filter((r) => r.used);
-  const tone = used.length ? "good" : "caveat";
 
   const rules = [
     { label: "Best rule over the calendar", cost: result.cost_per_year, best: true },
@@ -70,10 +70,9 @@ export default function CalendarReplacementResult({ result, wt, actions = null, 
   return (
     <>
       <ResultSummary
-        tone={tone}
         wt={wt}
-        sentence={labelCostsInText(result.recommendation, currency)}
         stats={[
+          !used.length && { label: "Best rule over the calendar", value: "Run to failure" },
           // A sampled cost's ± is its 90% sampling range (1.645 standard errors).
           { label: "Cost a year", value: se ? `${year(result.cost_per_year)} ± ${year(SAMPLING_Z90 * se)}` : year(result.cost_per_year),
             hint: se ? "long-run average · ± is the 90% sampling range" : "long-run average" },
@@ -87,8 +86,7 @@ export default function CalendarReplacementResult({ result, wt, actions = null, 
       <div className="rs-actions">
         {actions}
         <button type="button" className="secondary"
-                onClick={() => saveText(calendarCsv(result),
-                  `${String(name || "Shutdown calendar").replace(/[^\w\- ]+/g, "").trim() || "shutdown-calendar"}.csv`)}>
+                onClick={() => saveText(calendarCsv(result), csvFileName(name || "Shutdown calendar", "replacement by calendar"))}>
           Export CSV
         </button>
       </div>
@@ -106,7 +104,7 @@ export default function CalendarReplacementResult({ result, wt, actions = null, 
         <h3>Against simpler rules</h3>
         <Plot data={chart.data} layout={chart.layout} download="Calendar replacement — cost a year by rule" />
         <ScrollCue className="table-scroll">
-          <table className="mini-table">
+          <table className="table table-compact table-numbers">
             <thead><tr><th>Rule</th><th>Cost a year</th><th>Against the best</th></tr></thead>
             <tbody>
               {rules.map((r) => (
@@ -124,7 +122,7 @@ export default function CalendarReplacementResult({ result, wt, actions = null, 
       <section className="cal-block">
         <h3>Where the cost goes</h3>
         <ScrollCue className="table-scroll">
-          <table className="mini-table">
+          <table className="table table-compact table-numbers">
             <thead><tr><th>Replaced</th><th>Price</th><th>Replacements a year</th><th>Cost a year</th><th>Share</th></tr></thead>
             <tbody>
               {(result.by_kind || []).map((k) => (
@@ -144,12 +142,12 @@ export default function CalendarReplacementResult({ result, wt, actions = null, 
       {(result.schedule || []).length > 0 && (
         <section className="cal-block" data-testid="calendar-schedule">
           <h3>The next {result.horizon_months} months</h3>
-          <p className="muted-line">
+          <p className="text-muted">
             At each shut, replace the part if it's older than the age shown. The chance is how often that happens
             in the long run.
           </p>
           <ScrollCue className="table-scroll">
-            <table className="mini-table">
+            <table className="table table-compact table-numbers">
               <thead><tr><th>Date</th><th>Shut</th><th>Price</th><th>Replace if older than</th><th>Chance</th></tr></thead>
               <tbody>
                 {schedule.map((r) => (
@@ -172,7 +170,7 @@ export default function CalendarReplacementResult({ result, wt, actions = null, 
         </section>
       )}
 
-      {(result.notes || []).map((n, i) => <div key={i} className="calc-warn">{n}</div>)}
+      {(result.notes || []).map((n, i) => <Callout tone="warning" key={i}>{n}</Callout>)}
 
       <ResultDetails
         summary="How the dates became model time"
@@ -186,7 +184,7 @@ export default function CalendarReplacementResult({ result, wt, actions = null, 
           result.mc_samples && { label: "Samples", value: result.mc_samples },
         ]}
       >
-        <p className="rs-note">{result.convention}</p>
+        <p className="text-muted sm mt-1 mb-0">{result.convention}</p>
         <ul className="cal-rule">
           {(result.opportunities || []).map((o) => (
             <li key={o.name}>

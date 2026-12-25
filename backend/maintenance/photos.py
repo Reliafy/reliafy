@@ -20,7 +20,6 @@ stored only as a hash, like upload links (backend/services/uploads.py).
 
 from __future__ import annotations
 
-import hashlib
 import hmac
 import io
 import os
@@ -30,6 +29,8 @@ from datetime import datetime, timedelta, timezone
 
 from PIL import Image, ImageCms, ImageOps
 from PIL import JpegImagePlugin, MpoImagePlugin, PngImagePlugin, WebPImagePlugin  # noqa: F401 - FORMATS
+from backend.hashing import sha256_hex as _hash
+from backend.clock import utc_now as _now
 
 # HEIC/HEIF, an iPhone's default (and many Android phones'). pi-heif is the
 # decode-only build of pillow-heif: libheif and libde265 (LGPL), with no HEVC
@@ -256,14 +257,6 @@ class FilePhotoStore:
 
 
 # ---- photo links ------------------------------------------------------------------------
-
-def _hash(token: str) -> str:
-    return hashlib.sha256(token.encode()).hexdigest()
-
-
-def _now() -> datetime:
-    return datetime.now(timezone.utc)
-
 
 def _aware(value: datetime) -> datetime:
     return value if value.tzinfo else value.replace(tzinfo=timezone.utc)

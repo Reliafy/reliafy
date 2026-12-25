@@ -1,0 +1,4 @@
+{
+ "note": "Underlined stand-alone links allowed per page at 1280px (standalonelinks.spec.js). None since December 2026; linkGuard.test.js keeps the total at or under its baseline (standalone).",
+ "pages": {}
+}

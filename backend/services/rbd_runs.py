@@ -33,11 +33,12 @@ import io
 import json
 import logging
 import time
-from datetime import datetime, timedelta, timezone
+from datetime import datetime, timedelta
 from typing import Optional
 
 from backend import config
 from backend.services import runtime_quote
+from backend.clock import utc_now as _now
 
 logger = logging.getLogger(__name__)
 
@@ -46,10 +47,6 @@ MAX_COMPARE = 6
 DEFAULT_LIMIT = 50
 # A queued job of another kind, or from before quotes, counts this long.
 _UNQUOTED_JOB_S = 20.0
-
-
-def _now() -> datetime:
-    return datetime.now(timezone.utc)
 
 
 def _aware(dt):
@@ -373,8 +370,28 @@ def _headline(result: dict) -> Optional[dict]:
     value = precision.get("window_availability")
     if value is None:
         return None
-    return {"value": value, "lower": precision.get("lower"), "upper": precision.get("upper"),
-            "confidence": precision.get("confidence")}
+    out = {"value": value, "lower": precision.get("lower"), "upper": precision.get("upper"),
+           "confidence": precision.get("confidence")}
+    basis, simulated = _interval_centre(precision)
+    out["basis"] = basis
+    if simulated is not None:
+        # The headline is exact (or numerical) and the interval is the
+        # simulation's, around its own mean: name that mean, so the point
+        # isn't read as the centre of an interval it can sit outside.
+        out["simulated"] = simulated
+    return out
+
+
+def _interval_centre(precision: dict):
+    """``(basis, simulated mean)``: the window availability's basis
+    ("exact", "numerical" or "simulation") and, when it isn't the
+    simulation, the simulation's own mean, which ``lower``/``upper``
+    surround."""
+    basis = precision.get("window_availability_basis") or "simulation"
+    simulated = precision.get("simulated_window_availability")
+    if basis in ("exact", "numerical") and simulated is not None:
+        return basis, simulated
+    return "simulation", None
 
 
 def summary(job: dict, ctx_uid: str, names: Optional[dict] = None) -> dict:
@@ -392,6 +409,8 @@ def summary(job: dict, ctx_uid: str, names: Optional[dict] = None) -> dict:
         "created_at": _iso(job.get("created_at")),
         "started_at": _iso(job.get("started_at")),
         "finished_at": _iso(job.get("finished_at")),
+        # Set by the plan the run was made on: one made on Pro is kept its longer time after Pro ends.
+        "kept_until": _iso(job.get("expires_at")),
         "by": {"you": mine, "name": run_by.get("name") if not mine else None},
         "via": _via(job),
         "method": _method(job),
@@ -550,6 +569,7 @@ def compare(db, ctx, run_ids: list[str]) -> dict:
         row.update(
             curve={k: curve.get(k) for k in ("t", "availability", "lower", "upper", "confidence")} if curve else None,
             steady_state_availability=result.get("steady_state_availability"),
+            simulated_long_run=result.get("simulated_long_run"),
             precision=result.get("precision"),
         )
         runs.append(row)
@@ -577,8 +597,20 @@ def export_csv(view: dict) -> str:
     put(["quantity", "block", "time", "value", "lower", "upper"])
     result = view.get("result") or {}
     precision = result.get("precision") or {}
-    put(["window_availability", "", result.get("t_simulation"), precision.get("window_availability"),
-         precision.get("lower"), precision.get("upper")])
+    basis, simulated = _interval_centre(precision)
+    if simulated is not None:
+        # The exact figure on its own row; the interval on the simulation's
+        # own mean, which it surrounds.
+        put(["window_availability", "", result.get("t_simulation"), precision.get("window_availability"), "", ""])
+        put(["simulated_window_availability", "", result.get("t_simulation"), simulated,
+             precision.get("lower"), precision.get("upper")])
+    else:
+        put(["window_availability", "", result.get("t_simulation"), precision.get("window_availability"),
+             precision.get("lower"), precision.get("upper")])
+    long_run = result.get("simulated_long_run") or {}
+    if long_run.get("settled"):
+        put(["simulated_long_run_availability", "", long_run["to"], long_run["availability"],
+             long_run["lower"], long_run["upper"]])
     for key in ("steady_state_availability", "mean_up_time", "mean_down_time", "failure_frequency"):
         if result.get(key) is not None:
             put([key, "", "", result.get(key), "", ""])

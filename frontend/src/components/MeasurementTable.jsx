@@ -3,17 +3,21 @@ import {
   listMeasurementPoints, recordConsumableUse, recordMeasurementReading, removePositionPart, retireMeasurementPoint,
 } from "../api.js";
 import Chip from "./ui/Chip.jsx";
+import { TextInput } from "./ui/Controls.jsx";
 import { ChannelPane, LimitsModal, PointView } from "./MeasurementViews.jsx";
+import MeterReplacedDialog from "./MeterReplaced.jsx";
 import { AddConsumableModal, ConsumablePane, ConsumableUseModal, UseBars } from "./ConsumableViews.jsx";
-import { CloseIcon, ExpandIcon, ShrinkIcon } from "./icons.jsx";
+import Panel from "./Panel.jsx";
+import { panelMode } from "./panel.js";
 import NewChannel from "./SignalChannelForm.jsx";
 import PointMoveModal from "./PointMoveModal.jsx";
 import { PointModal, PointReadingModal } from "../views/MaintenancePosition.jsx";
 import { measurementAsk } from "../explorerMeasurements.js";
-import { MEAS_COLUMNS, checkValue, rowMenu, savedText, whenText } from "../measurementsTable.js";
-import { recentValues, withUnit } from "../measurementsTab.js";
-import { numberText } from "../measuringPoint.js";
+import { MEAS_COLUMNS, checkValue, rowMenu, savedText, valueText, whenText } from "../measurementsTable.js";
+import { recentValues } from "../measurementsTab.js";
+import { readingValueText as numberText } from "../measuringPoint.js";
 import "./MeasurementTable.css";
+import { useViewOnly } from "./MaintenanceDoor.jsx";
 
 // The Explorer's Measurements tab is the tree with each position's measurement
 // rows in it (explorerMeasurements.js), like the RCM tab. This file has what
@@ -59,11 +63,11 @@ export function useTreeMeasurements({ on, display }) {
 // The last few values as a line at a fixed 120 × 28 px, alarm limits dashed;
 // a setting's as steps.
 const TREND_W = 120, TREND_H = 28;
-const fmtValue = (v) => (typeof v === "number" ? Number(v.toPrecision(4)) : v);
+const fmtValue = (v) => (typeof v === "number" ? numberText(v) : v);
 export function Trend({ point, values = null }) {
   const rs = values || recentValues(point, 12);
   if (rs.length < 2) {
-    return <span className="lib-date ms-no-trend" title={rs.length ? "One reading so far" : "No readings yet"}>—</span>;
+    return <span className="text-muted sm ms-no-trend" title={rs.length ? "One reading so far" : "No readings yet"}>—</span>;
   }
   const W = TREND_W, H = TREND_H;
   const vals = rs.map((r) => r.value).concat([point.alarm_above, point.alarm_below].filter((v) => v != null));
@@ -90,14 +94,16 @@ export function Trend({ point, values = null }) {
 // much was added, today). "✓ Saved" ("✓ Set to 28 °C", "✓ Added 20 kg") for a
 // few seconds; a refusal stays under it.
 export function RecordBox({ row, onSaved }) {
+  const viewOnly = useViewOnly();
   const p = row.item;
   const [text, setText] = useState("");
   const [busy, setBusy] = useState(false);
   const [said, setSaid] = useState(null); // {ok, text}
   const timer = useRef(null);
   useEffect(() => () => clearTimeout(timer.current), []);
+  if (viewOnly) return <span className="text-muted sm ms-rec-none" aria-label="View only">—</span>;
   if (!row.canRecord) {
-    return <span className="lib-date ms-rec-none" title={row.type === "channel" ? "Its sensor sends the values" : "Read by a feed"}>—</span>;
+    return <span className="text-muted sm ms-rec-none" title={row.type === "channel" ? "Its sensor sends the values" : "Read by a feed"}>—</span>;
   }
   const save = async () => {
     const got = checkValue(text, p);
@@ -124,7 +130,7 @@ export function RecordBox({ row, onSaved }) {
   const used = row.type === "consumable";
   return (
     <span className="ms-rec" onClick={(e) => e.stopPropagation()} onDoubleClick={(e) => e.stopPropagation()}>
-      <input type="text" inputMode="decimal" className="ms-rec-input" value={text} disabled={busy}
+      <TextInput size="compact" inputMode="decimal" className="ms-rec-input" value={text} disabled={busy}
              placeholder={used ? "Add" : setting ? "Set to…" : "Record…"}
              aria-label={used ? `Quantity of ${p.name} added${p.unit ? ` (${p.unit})` : ""}` : `${setting ? "New setting" : "New reading"} for ${p.name}${p.unit ? ` (${p.unit})` : ""}`}
              title={used ? `Type how much was added${p.unit ? ` in ${p.unit}` : ""} and press Enter: recorded today. ${row.stock}`
@@ -147,16 +153,17 @@ export function MeasCell({ r, col, onSaved }) {
     case "kind": return <Chip tone={row.kind === "Setting" ? "accent" : "neutral"} className="pk-kind">{row.kind}</Chip>;
     case "latest":
       return row.value == null ? <span className="rw-blank">—</span> : (
-        <span className="mt-latest" title={whenText(row.when)}>
-          <strong>{withUnit(numberText(row.value), row.unit)}</strong>
-          <span className="rw-sum">{whenText(row.when)}</span>
+        <span className="mt-latest" title={[valueText(row, { whole: true }), whenText(row.when)].filter(Boolean).join(", ")}>
+          <strong>{valueText(row)}</strong>
+          <span className="rw-sum text-muted xs">{whenText(row.when)}</span>
         </span>
       );
     case "state": return <Chip tone={row.state.tone} className="ms-chip" title={[row.state.title, row.stock].filter(Boolean).join(". ")}>{row.state.label}</Chip>;
     case "trend":
       if (row.bars) return <UseBars values={row.values} unit={row.unit} name={row.name} />;
       return <Trend point={{ ...row.item, kind: row.step ? "setting" : row.item.kind, name: row.name }} values={row.values} />;
-    case "due": return row.due ? <span className={row.state.label === "Due" || row.state.label === "No reading" ? "pk-overdue" : undefined}>{whenText(row.due)}</span> : null;
+    case "due": return row.due ? <span className={row.state.label === "Due" || row.state.label === "No reading" ? "pk-overdue" : undefined}
+      title={row.dueEstimate ? "Expected from its past gaps: no task reads it" : undefined}>{row.dueEstimate ? "≈ " : ""}{whenText(row.due)}</span> : null;
     case "record": return <RecordBox row={row} onSaved={onSaved} />;
     default: return null;
   }
@@ -166,7 +173,7 @@ export function MeasCell({ r, col, onSaved }) {
 export function measPhoneRow(r, rollup) {
   if (r.type !== "meas") return { line: rollup || "", status: null };
   const row = r.ref.row;
-  const latest = row.value == null ? "" : `${withUnit(numberText(row.value), row.unit)} · ${whenText(row.when)}`;
+  const latest = row.value == null ? "" : `${valueText(row)} · ${whenText(row.when)}`;
   return {
     line: [row.kind, latest].filter(Boolean).join(" · "),
     status: <Chip tone={row.state.tone} className="ms-chip" title={row.state.title}>{row.state.label}</Chip>,
@@ -182,32 +189,15 @@ export function MeasSide({ r, phone, expanded, onExpand, onCollapse, onClose, he
   const row = r.ref.row;
   const kind = row.type === "consumable" ? "Consumable" : row.type === "channel" ? "Sensor channel" : row.kind === "Setting" ? "Setting" : "Measuring point";
   return (
-    <aside className={"rw-panel mt-panel" + (phone ? " sheet" : "") + (expanded ? " is-expanded" : "")} aria-label="Details"
-           onKeyDown={(e) => {
-             if (e.key !== "Escape" || e.defaultPrevented || e.target.closest("input, textarea, select, .sel-trigger, .sel-menu")) return;
-             e.stopPropagation();
-             if (expanded) onCollapse(); else onClose();
-           }}>
-      <div className="rw-panel-top">
-        <div className="rw-panel-head">
-          <div className="rw-panel-kind">{kind}</div>
-          <div className="rw-panel-btns">
-            {!phone && (expanded ? (
-              <button type="button" className="ghost sm rw-x" onClick={onCollapse} title="Show the table again, with these details beside it (Esc)" aria-label="Back to table"><ShrinkIcon /></button>
-            ) : (
-              <button type="button" className="ghost sm rw-x" onClick={onExpand} title="Show these details across the table, the tree kept beside them" aria-label="Expand the details"><ExpandIcon /></button>
-            ))}
-            <button type="button" className="ghost sm rw-x" onClick={onClose} aria-label="Close the details" title="Close (Esc)"><CloseIcon /></button>
-          </div>
-        </div>
-        <h2 className="rw-panel-title" tabIndex={-1} ref={headingRef}>{row.name}</h2>
-      </div>
-      <div className="rw-pbody mt-pbody">
+    <Panel mode={panelMode({ phone, expanded })} className="mt-panel" ariaLabel="Details" kind={kind}
+           title={row.name} headingRef={headingRef} onExpand={onExpand} onCollapse={onCollapse} onClose={onClose}
+           bodyClassName="mt-pbody">
+      <Panel.Section>
         {row.type === "consumable" ? <ConsumablePane key={row.item.key} id={row.item.key} today={today} onMenu={onMenu} />
           : row.type === "channel" ? <ChannelPane key={row.item.id} id={row.item.id} onMenu={onMenu} />
             : <PointView key={row.item.id} id={row.item.id} onMenu={onMenu} onChanged={onChanged} />}
-      </div>
-    </aside>
+      </Panel.Section>
+    </Panel>
   );
 }
 
@@ -222,6 +212,7 @@ export function MeasDialogs({ modal, onClose, onDone, onSaid }) {
     case "consumable": return <AddConsumableModal position={modal.position} onClose={onClose} onDone={done} />;
     case "channel": return <NewChannel target={modal.target.kind === "item" ? { itemId: modal.target.id } : { positionId: modal.target.id }} onCancel={onClose} onDone={() => done()} />;
     case "read": return <PointReadingModal point={modal.item} onClose={onClose} onDone={() => done()} />;
+    case "meter": return <MeterReplacedDialog point={modal.item} onClose={onClose} onDone={() => done()} />;
     case "limits": return <LimitsModal point={modal.item} onClose={onClose} onDone={() => done()} />;
     case "move": return <PointMoveModal point={modal.item} onClose={onClose} onDone={(r) => done(`${r.name} moved to ${r.position?.name || "its new position"}.${r.note ? ` ${r.note}` : ""}`)} />;
     case "use": return <ConsumableUseModal consumable={modal.item} onClose={onClose} onDone={() => done()} />;

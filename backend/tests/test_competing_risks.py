@@ -78,7 +78,8 @@ def test_incidence_bounds_and_horizon_are_surpyvals():
 def test_the_reading_and_who_leads_when():
     r = fitting.fit("competing_risks", _sample(), MAPPING, unit="hours")
     assert r["reading"].startswith("Bearing wear causes 58% of failures by 5,000 hours: 40% of units fail")
-    assert "(we're 90% sure it's between 30% and 51%)" in r["reading"]  # the mode's own band
+    assert "(90% two-sided: 30% to 51%)" in r["reading"]
+    assert "sure" not in r["reading"]  # the mode's own band
     assert [ld["cause"] for ld in r["leads"]] == ["seal leak", "bearing wear"]
     assert "Seal leak leads early; bearing wear overtakes it at about 2,810 hours." in r["reading"]
 

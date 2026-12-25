@@ -81,3 +81,24 @@ export function answerFor(entry, key, fn, { canAsk, gridValue = null } = {}) {
   const v = gridValue ? gridValue() : null;
   return v == null ? { value: null, state: "none" } : { value: v, state: "approx" };
 }
+
+// The time at a target reliability (B10 and the like) from the life path's
+// fetched entry ({ key, data, error }) when ``key`` is what's asked now,
+// in the same states as ``answerFor``. While the model's own answer is on its
+// way it is "working", never the drawn curve's crossing: for a Bayesian model
+// the curve is the posterior predictive, whose B10 is a different quantity
+// from the posterior median the answer gives (5,410 h read off the curve
+// against 5,590 h), so showing it first put a wrong number on screen.
+// ``curveTime``: the drawn curve's crossing, used only when the model can't
+// be asked (no life path, a level it can't use) or the route refused.
+export function timeAnswerFor(entry, key, curveTime, { canAsk }) {
+  if (canAsk) {
+    if (entry?.key === key && entry.data) {
+      const t = entry.data.points?.[0]?.time;
+      return t != null && Number.isFinite(t) ? { value: t, state: "exact" } : { value: null, state: "none" };
+    }
+    if (!(entry?.key === key && entry.error)) return { value: null, state: "working" };
+  }
+  return curveTime == null || !Number.isFinite(curveTime) ? { value: null, state: "none" }
+    : { value: curveTime, state: "approx" };
+}

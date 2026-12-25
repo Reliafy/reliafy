@@ -49,6 +49,8 @@ CLIENT_EVENTS = frozenset({
     # Download as Python on the model pages and the test-planning calculators.
     "model_export_python",
     "test_plan_export_python",
+    "strategy_export_python",
+    "stress_strength_export_python",
     "alt_save",
     "degradation_save",
     "rcm_create",

@@ -48,7 +48,7 @@ class _Manager:
 @pytest.fixture()
 def endpoint(monkeypatch, caplog):
     caplog.set_level(logging.INFO, logger=mcp_server.logger.name)
-    monkeypatch.setattr(mcp_server, "_authenticate_request", lambda _a: (200, USER, ""))
+    monkeypatch.setattr("backend.mcp.auth._authenticate_request", lambda _a: (200, USER, ""))
     monkeypatch.setattr(usage_service, "enabled", lambda: False)
     monkeypatch.setattr(config, "MCP_REQUEST_TIMEOUT_S", 0.5)
 
@@ -92,3 +92,14 @@ def test_rpc_summary_names_methods_and_replies_only():
     assert mcp_server._rpc_summary(json.dumps(batch).encode()) == "notifications/initialized,response"
     assert mcp_server._rpc_summary(b"{not json") == "(not JSON)"
     assert mcp_server._rpc_summary(None) == "(body not read)"
+
+
+def test_rpc_summary_keeps_an_odd_message_to_one_short_line():
+    def said(msg):
+        return mcp_server._rpc_summary(json.dumps(msg).encode())
+
+    assert said({"method": 5}) == "?" and said({"method": None}) == "?"
+    assert said({"method": "a\nb"}) == "a b"
+    assert said({"method": "tools/call", "params": ["x"]}) == "tools/call:?"
+    assert said({"method": "tools/call", "params": {"name": "get"}}) == "tools/call:get"
+    assert len(said({"method": "x" * 5000})) == 80

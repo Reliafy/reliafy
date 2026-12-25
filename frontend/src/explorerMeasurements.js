@@ -14,6 +14,7 @@
 // inside, Rename…, …) after a line.
 
 import { sortRows, tableRows } from "./measurementsTable.js";
+import { formatCount } from "./format.js";
 
 export const MEAS_TYPE = "meas";
 export const isMeasRow = (r) => r?.type === MEAS_TYPE;
@@ -21,10 +22,11 @@ export const isMeasRow = (r) => r?.type === MEAS_TYPE;
 // A measurement row's key in the tree (a point's id could be any row's key).
 export const measKey = (rowKey) => `M:${rowKey}`;
 
-// Adding under a position: a measuring point, a setting, a consumable, a sensor
-// channel ([] for any other row). `viewOnly`: the reason the workspace can't be
+// Adding under a position: a counter (an hour meter, km, landings), a measuring point, a setting, a
+// consumable, a sensor channel ([] for any other row). `viewOnly`: the reason the workspace can't be
 // changed (each greyed with it), else null.
 export const MEAS_ADDS = [
+  { id: "meas-add-counter", label: "Add a counter…" },
   { id: "meas-add-point", label: "Add a measuring point…" },
   { id: "meas-add-setting", label: "Add a setting…" },
   { id: "meas-add-consumable", label: "Add a consumable…" },
@@ -134,8 +136,8 @@ export function graftMeasurements(display, data, today, fittedAt = new Map()) {
 export function rollupText(r, open = false) {
   const s = open ? r.msum : r.mall;
   if (!s?.n) return "";
-  const pts = `${s.n.toLocaleString("en-AU")} point${s.n === 1 ? "" : "s"}`;
-  return s.attention ? `${pts} · ${s.attention.toLocaleString("en-AU")} need${s.attention === 1 ? "s" : ""} attention` : pts;
+  const pts = `${formatCount(s.n)} point${s.n === 1 ? "" : "s"}`;
+  return s.attention ? `${pts} · ${formatCount(s.attention)} need${s.attention === 1 ? "s" : ""} attention` : pts;
 }
 
 // The tab's chip: rows that need a look (past or near a limit, a reading due,

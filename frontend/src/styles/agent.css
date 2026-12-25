@@ -1,0 +1,219 @@
+/* ---- Reliability Agent — chat UX ------------------------------------------ */
+/* Fill the viewport: thread scrolls, composer pinned at the bottom. */
+/* Full-height page: header + chat (scrolls) + composer pinned to the bottom,
+   like .rbd-app. Overrides .app's tall padding so it fits the viewport. */
+.agent-page {
+  display: flex;
+  flex-direction: column;
+  height: calc(100vh - 58px);
+  padding: var(--space-5) 38px var(--space-5);
+  overflow: hidden;
+}
+.agent-page header { flex: 0 0 auto; }
+.agent-upgrade { flex: 0 0 auto; margin: var(--space-1-5) 0 var(--space-1); }
+.chat {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  padding: var(--space-2) var(--space-1) var(--space-4);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+
+.chat-row { display: flex; }
+.chat-row.user { justify-content: flex-end; }
+.chat-row.agent { justify-content: flex-start; }
+.chat-bubble {
+  max-width: 78%;
+  border-radius: var(--radius-lg);
+  padding: var(--space-2) var(--space-3);
+  line-height: var(--lh-14);
+}
+.chat-bubble.user {
+  background: var(--accent);
+  color: var(--text-on-fill);
+  border-bottom-right-radius: var(--radius-md);
+  white-space: pre-wrap;
+}
+.chat-bubble.agent {
+  background: var(--bg-surface);
+  border: 1px solid var(--border);
+  border-bottom-left-radius: var(--radius-md);
+  white-space: pre-wrap;
+}
+
+/* Rendered-markdown agent message: compact, chat-appropriate element styles. */
+.chat-bubble.agent.md { white-space: normal; }
+.chat-bubble.agent.md > :first-child { margin-top: 0; }
+.chat-bubble.agent.md > :last-child { margin-bottom: 0; }
+.chat-bubble.agent.md p { margin: var(--space-2) 0; }
+.chat-bubble.agent.md h1,
+.chat-bubble.agent.md h2,
+.chat-bubble.agent.md h3,
+.chat-bubble.agent.md h4 {
+  margin: var(--space-3) 0 var(--space-1-5);
+  line-height: 1.25;
+  font-weight: 600;
+}
+.chat-bubble.agent.md h1 { font-size: var(--fs-20); line-height: var(--lh-20); }
+.chat-bubble.agent.md h2 { font-size: var(--fs-16); line-height: var(--lh-16); }
+.chat-bubble.agent.md h3 { font-size: var(--fs-16); line-height: var(--lh-16); }
+.chat-bubble.agent.md h4 { font-size: var(--fs-16); line-height: var(--lh-16); color: var(--text-secondary); }
+.chat-bubble.agent.md ul,
+.chat-bubble.agent.md ol { margin: var(--space-1-5) 0; padding-left: var(--space-5); }
+.chat-bubble.agent.md li { margin: var(--space-0-5) 0; }
+.chat-bubble.agent.md li > p { margin: var(--space-0-5) 0; }
+.chat-bubble.agent.md strong { font-weight: 600; }
+.chat-bubble.agent.md a { color: var(--accent-text); text-decoration: underline; }
+.chat-bubble.agent.md code {
+  font-family: var(--font-mono);
+  font-size: 0.9em;
+  background: var(--bg-subtle);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-md);
+  padding: 0.05em 0.35em;
+}
+.chat-bubble.agent.md pre {
+  margin: var(--space-2) 0;
+  padding: var(--space-2) var(--space-3);
+  overflow-x: auto;
+  background: var(--bg-subtle);
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-md);
+}
+.chat-bubble.agent.md pre code { background: none; border: none; padding: 0; font-size: 0.9em; }
+.chat-bubble.agent.md blockquote {
+  margin: var(--space-2) 0;
+  padding-left: var(--space-3);
+  border-left: 3px solid var(--border);
+  color: var(--text-secondary);
+}
+.chat-bubble.agent.md table {
+  border-collapse: collapse;
+  margin: var(--space-2) 0;
+  font-size: 0.9em;
+}
+.chat-bubble.agent.md th,
+.chat-bubble.agent.md td {
+  border: 1px solid var(--border-subtle);
+  padding: var(--space-1) var(--space-2);
+  text-align: left;
+}
+.chat-bubble.agent.md th { background: var(--bg-subtle); font-weight: 600; }
+.chat-bubble.agent.md hr { border: none; border-top: 1px solid var(--border-subtle); margin: var(--space-3) 0; }
+
+/* An agent turn is a left-aligned stack of prose bubbles + step chips. */
+.agent-stack {
+  max-width: 88%;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-2);
+}
+.agent-stack > * { max-width: 100%; align-self: stretch; }
+.agent-stack > .chat-bubble.agent { align-self: flex-start; max-width: 100%; }
+
+/* Sandbox activity: a compact folded "step" (a Fold, folded by default), distinct from messages. */
+.agent-step {
+  border: 1px solid var(--border-subtle);
+  border-radius: var(--radius-md);
+  background: var(--bg-subtle);
+  overflow: hidden;
+}
+.agent-step pre {
+  margin: 0;
+  padding: var(--space-1) var(--space-3) var(--space-2);
+  overflow-x: auto;
+  font-family: var(--font-mono);
+  font-size: var(--fs-12);
+  line-height: var(--lh-12);
+  white-space: pre-wrap;
+  border-top: 1px solid var(--border-subtle);
+}
+
+/* Reliafy tool call + outcome (the approved load) — distinct accented chips. */
+.agent-load {
+  font-size: var(--fs-12);
+  line-height: var(--lh-12);
+  color: var(--text-secondary);
+  padding: var(--space-0-5) var(--space-0-5);
+  font-variant-numeric: tabular-nums;
+}
+.agent-load.done {
+  font-weight: 600;
+  color: var(--accent-text);
+  background: var(--accent-subtle);
+  border-radius: var(--radius-md);
+  padding: var(--space-1) var(--space-3);
+}
+.agent-load.done.err { color: var(--danger-text); background: var(--danger-bg); }
+.agent-load.blocked {
+  background: var(--bg-subtle);
+  border: 1px dashed var(--border);
+  border-radius: var(--radius-md);
+  padding: var(--space-1) var(--space-3);
+}
+
+.chat-approve-btn {
+  flex: 0 0 auto;
+  background: var(--accent);
+  color: var(--text-on-fill);
+  font-weight: 600;
+  border: none;
+  border-radius: var(--radius-md);
+  padding: var(--space-2) var(--space-3);
+  cursor: pointer;
+}
+.chat-approve-btn:hover:not(:disabled) { background: var(--accent-hover); }
+.chat-typing, .chat-status {
+  font-size: var(--fs-12);
+  line-height: var(--lh-12);
+  color: var(--text-secondary);
+  font-variant-numeric: tabular-nums;
+}
+
+/* Composer pinned at the bottom. */
+.chat-composer {
+  flex: 0 0 auto;
+  display: flex;
+  align-items: flex-end;
+  gap: var(--space-2);
+  padding-top: var(--space-2);
+  border-top: 1px solid var(--border-subtle);
+}
+.chat-composer textarea {
+  flex: 1 1 auto;
+  resize: none;
+  max-height: 160px;
+  min-height: 42px;
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--border-control);
+  border-radius: var(--radius-lg);
+  background: var(--bg-surface);
+  color: var(--text);
+  font: inherit;
+  line-height: 1.4;
+}
+.chat-composer textarea:focus {
+  outline: none;
+  border-color: var(--accent);
+  box-shadow: var(--focus-ring);
+}
+.chat-attach {
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  height: 42px;
+  padding: 0 var(--space-3);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  background: var(--bg-surface);
+  white-space: nowrap;
+  font-size: var(--fs-14);
+  line-height: var(--lh-14);
+}
+.chat-composer button {
+  height: 42px;
+}
+

@@ -285,6 +285,15 @@ def test_inspect_endpoint(client):
     assert [s["name"] for s in r.json()["sheets"]] == ["FMEA", "Data"]
 
 
+def test_inspect_endpoint_with_an_empty_sheet(client):
+    def build(wb):
+        wb.active.append(["hours", "failed"])
+        wb.create_sheet("Blank")
+    r = client.post("/api/excel/inspect", files=_files(_xlsx(build)))
+    assert r.status_code == 200, r.text
+    assert [s["name"] for s in r.json()["sheets"]] == ["Sheet", "Blank"]
+
+
 def test_endpoints_refuse_bad_files_with_422(client):
     for path in ("/api/excel/inspect", "/api/excel/table", "/api/excel/csv"):
         r = client.post(path, files=_files(b"\xd0\xcf\x11\xe0\xa1\xb1\x1a\xe1" + b"\0" * 64, "old.xls"))

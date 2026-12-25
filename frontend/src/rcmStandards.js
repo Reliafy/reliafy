@@ -17,6 +17,21 @@ export function standardsShown(fn) {
   return text ? [{ id: null, text, order: 1, legacy: true, failures: 0 }] : [];
 }
 
+// Where a functional failure added from its function's row goes: under the function's one listed
+// standard ({id, text}), else under none (null: several, and which it breaches is the reader's to
+// say; or its one text, which every failure reads under already). Moved like any other afterwards.
+export function onlyStandard(fn) {
+  const listed = fn?.standards || [];
+  return listed.length === 1 ? { id: listed[0].id, text: listed[0].text || "" } : null;
+}
+// What's said once it's added, when the function has a list: where it went.
+export function addedFailureText(r) {
+  const one = r?.type === "fn" ? onlyStandard(r.ref) : null;
+  if (one) return `Added the functional failure under “${one.text}”.`;
+  return r?.type === "fn" && (r.ref.standards || []).length > 1
+    ? "Added the functional failure under No performance standard: drag it onto the one it breaches." : "Added the functional failure.";
+}
+
 // Whether the split helper is offered: the function has its one text, no
 // list, and the text reads as several (';' or line breaks in it).
 export const canSplit = (fn) => !(fn?.standards || []).length && /[;\n\r]/.test(String(fn?.standard || ""));

@@ -38,7 +38,10 @@ block, drawn in each place but analysed as one component (see
 :mod:`.fault_tree`).
 
 Refused: non-coherent logic (``not``, ``xor``, ``nand``, ``nor``, ``iff``,
-``imply``) and basic events with no data at all.
+``imply``) and basic events with no data at all. Read for a fault tree
+(``as_fault_tree``), a ``not`` of one argument is kept as a NOT gate, the
+tree is not converted to an RBD and the diagram's ``graph`` holds only its
+unit; the other non-coherent operators are still refused.
 
 Parsing uses ``defusedxml`` (no entity expansion, no external entities or DTD
 fetching) and bounds the element depth.
@@ -177,6 +180,12 @@ def _children(el):
     return [c for c in el if _tag(c) not in ("label", "attributes")]
 
 
+def _shown(name: str) -> str:
+    """A gate's name as the file gives it: an inline formula's internal name (``"G #1"``) is shown as the
+    named gate it sits in."""
+    return re.sub(r"(\s#\d+)+$", "", name)
+
+
 def _label(el) -> Optional[str]:
     for c in el:
         if _tag(c) == "label" and (c.text or "").strip():
@@ -185,8 +194,9 @@ def _label(el) -> Optional[str]:
 
 
 class _Converter:
-    def __init__(self, model: _Model):
+    def __init__(self, model: _Model, as_fault_tree: bool = False):
         self.m = model
+        self.as_fault_tree = as_fault_tree
         self.warnings: list[str] = []
         self.nodes: dict[str, ft.Node] = {}
         self.units: set[str] = set()
@@ -254,9 +264,24 @@ class _Converter:
         if depth > ft.MAX_DEPTH:
             raise RbdImportError("The fault tree's formulas are nested too deeply.")
         t = _tag(el)
+        if t == "not" and self.as_fault_tree:
+            kids = _children(el)
+            if len(kids) != 1:
+                raise RbdImportError(f"Gate “{name}”: <not> takes exactly one argument, it has {len(kids)}.")
+            return ft.Gate(name, "not", [self.operand(kids[0], name, depth + 1)], label=label)
+        if t == "not":
+            raise RbdImportError(
+                f"Gate “{_shown(name)}” uses NOT logic. A reliability block diagram can only express coherent logic "
+                "(AND / OR / at-least), so this tree can't be imported as an RBD. Import it as a fault tree "
+                "instead, which keeps NOT gates: on the Fault trees page, with `reliafy import rbd FILE "
+                "--as-fault-tree`, or with import_rbd's as_fault_tree.")
+        if t in _NON_COHERENT and self.as_fault_tree:
+            raise RbdImportError(
+                f"Gate “{_shown(name)}” uses {_NON_COHERENT[t]} logic, which a fault tree here doesn't take: it takes AND, "
+                "OR, at-least and NOT. Rewrite the gate with those (e.g. XOR as (a AND NOT b) OR (NOT a AND b)).")
         if t in _NON_COHERENT:
             raise RbdImportError(
-                f"Gate “{name}” uses {_NON_COHERENT[t]} logic. A reliability block diagram can only "
+                f"Gate “{_shown(name)}” uses {_NON_COHERENT[t]} logic. A reliability block diagram can only "
                 "express coherent logic (AND / OR / at-least), so this tree can't be imported.")
         if t in ("and", "or", "atleast", "cardinality"):
             kids = _children(el)
@@ -306,7 +331,14 @@ class _Converter:
             self.nodes[aname] = self.formula(el, aname, None, depth)
         finally:
             self.depth -= 1
-        self.nodes[aname].label = parent
+        node = self.nodes[aname]
+        if isinstance(node, ft.Gate) and node.op == "not" and len(node.children) == 1:
+            # An inline <not> has no name of its own: call it after what it negates, never after the gate
+            # around it (which keeps its own name, so the two can't be mistaken for each other).
+            child = self.nodes.get(node.children[0])
+            node.label = f"NOT {getattr(child, 'label', None) or node.children[0]}"
+        else:
+            node.label = parent
         return aname
 
     def reference(self, kind: str, ref: str, parent: str) -> str:
@@ -595,6 +627,11 @@ def _ccf_groups(conv: _Converter, used: set[str]) -> list[dict]:
             continue
         model = (g.get("model") or "").lower()
         factors = [c for c in g.iter() if _tag(c) == "factor"]
+        if model == "alpha-factor":
+            group = _alpha_group(conv, name, members, factors, used)
+            if group is not None:
+                out.append(group)
+            continue
         if model == "mgl" and len(set(members)) > 2:
             # The multiple Greek letter model (#84): a factor per level, 2 to n.
             group = _mgl_group(conv, name, members, factors, used)
@@ -604,8 +641,8 @@ def _ccf_groups(conv: _Converter, used: set[str]) -> list[dict]:
         # An MGL group of two has one factor, its beta: a beta-factor group (#229).
         pair_mgl = model == "mgl" and len(set(members)) == 2 and len(factors) == 1
         if model != "beta-factor" and not pair_mgl:
-            conv.warn(f"Common-cause group “{name}” uses the {g.get('model')} model; only beta-factor "
-                      "and MGL groups are imported, so this one was skipped.")
+            conv.warn(f"Common-cause group “{name}” uses the {g.get('model')} model; only beta-factor, "
+                      "MGL and alpha-factor groups are imported, so this one was skipped.")
             continue
         if len(factors) != 1:
             conv.warn(f"Common-cause group “{name}”: expected one beta factor; skipped.")
@@ -653,6 +690,40 @@ def _mgl_group(conv: _Converter, name: str, members: list, factors: list, used: 
     return {"name": name, "members": [m for m in members if m in used], "beta": letters[0], "mgl": letters[1:]}
 
 
+def _alpha_group(conv: _Converter, name: str, members: list, factors: list, used: set) -> Optional[dict]:
+    """An alpha-factor group: a factor per level from 1 to n (the share of
+    the group's failure events that failed exactly that many), adding up to 1."""
+    from backend.services import rbd_ccf_models
+
+    count = len(set(members))
+
+    def level(f):
+        try:
+            return int(f.get("level"))
+        except (TypeError, ValueError):
+            return None
+
+    levels = [level(f) for f in factors]
+    if None in levels or sorted(levels) != list(range(1, count + 1)):
+        conv.warn(f"Common-cause group “{name}”: an alpha-factor group of {count} members needs a factor for each "
+                  f"level from 1 to {count}; skipped.")
+        return None
+    values = []
+    for f in sorted(factors, key=level):
+        kids = _children(f)
+        values.append(conv.num(kids[0], name) if kids else float("nan"))
+    try:
+        alpha = rbd_ccf_models.alphas({"alpha": values}, f"Common-cause group “{name}”")
+    except Exception as exc:  # noqa: BLE001 - its own words
+        conv.warn(f"{exc} Skipped.")
+        return None
+    beta = rbd_ccf_models.implied_beta(alpha)
+    if not 0 < beta < 1:
+        conv.warn(f"Common-cause group “{name}”: alpha_1 is 1, so no failure is shared; skipped.")
+        return None
+    return {"name": name, "members": [m for m in members if m in used], "beta": beta, "alpha": alpha}
+
+
 def _roots(model: _Model) -> list[str]:
     referenced: set[str] = set()
     for name, el in model.gates.items():
@@ -665,7 +736,9 @@ def _roots(model: _Model) -> list[str]:
     return [g for g in model.gates if g not in referenced]
 
 
-def parse(data: bytes, filename: str) -> list[ImportedDiagram]:
+def parse(data: bytes, filename: str, as_fault_tree: bool = False) -> list[ImportedDiagram]:
+    """The file's diagrams, one per top event. ``as_fault_tree``: read for a
+    fault tree, so a ``not`` stays a NOT gate (see the module notes)."""
     root = _parse_xml(data)
     model = _Model(root)
     if not model.gates:
@@ -686,7 +759,7 @@ def parse(data: bytes, filename: str) -> list[ImportedDiagram]:
     diagrams, failures = [], []
     for top in roots:
         try:
-            diagrams.append(_convert(model, top))
+            diagrams.append(_convert(model, top, as_fault_tree))
         except RbdImportError as exc:
             if len(roots) == 1:
                 raise
@@ -703,8 +776,8 @@ def parse(data: bytes, filename: str) -> list[ImportedDiagram]:
     return diagrams
 
 
-def _convert(model: _Model, top: str) -> ImportedDiagram:
-    conv = _Converter(model)
+def _convert(model: _Model, top: str, as_fault_tree: bool = False) -> ImportedDiagram:
+    conv = _Converter(model, as_fault_tree)
     conv.gate(top)
     tree = ft.FaultTree(conv.nodes, top)
     # Only report problems for events actually under this top event.
@@ -745,7 +818,11 @@ def _convert(model: _Model, top: str) -> ImportedDiagram:
     elif len(conv.units) > 1:
         conv.warn(f"Parameters use several time units ({', '.join(sorted(conv.units))}); the "
                   "diagram's unit was left blank — check the rates are consistent.")
-    graph, more = ft.to_graph(tree, unit=unit, repairable=repairable, ccf_groups=ccf)
+    if any(isinstance(n, ft.Gate) and n.op == "not" for n in tree.nodes.values()):
+        # Read for a fault tree only (NOT is refused otherwise): no RBD to draw.
+        graph, more = {"unit": unit, "nodes": [], "edges": []}, []
+    else:
+        graph, more = ft.to_graph(tree, unit=unit, repairable=repairable, ccf_groups=ccf)
     name = top
     ft_name = model.gate_ft.get(top)
     if ft_name and ft_name != top:

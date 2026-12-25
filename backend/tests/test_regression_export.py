@@ -4,6 +4,7 @@ prints the numbers the model page shows."""
 
 import io
 import json
+import math
 
 import matplotlib
 
@@ -190,7 +191,7 @@ def test_cox_ph_with_ties_and_strata(client, tmp_path):
 def test_buckley_james(client, tmp_path):
     saved = _save(client, FLEET, distribution="buckley_james", x="hours", c="status", z=["load"])
     done = _check(client, saved, tmp_path)
-    assert "bootstrap_ci(" in done["source"]
+    assert "param_cb(alpha_ci=0.10, n_boot=200" in done["source"]
 
 
 def test_shared_frailty(client, tmp_path):
@@ -239,3 +240,21 @@ def test_a_non_regression_model_is_refused():
                   results={"kind": "distribution"})
     with pytest.raises(fitting.FitError):
         regression_export.script(model, FLEET)
+
+
+def test_an_effect_the_data_cant_pin_down_prints_with_no_range():
+    """An interval too wide for a ratio leaves the range off that line; the script carries on."""
+    entry = fitting.REGRESSION_MODELS["weibull_ph"]
+    lines = regression_export._effect_lines(entry, "weibull_ph", {})
+    loop = lines[next(i for i, line in enumerate(lines) if line.startswith("for j, name in enumerate(features)")):]
+    printed = {}
+    wide, narrow = [-9.4e7, 9.4e7], [0.1, 1.0]
+    exec("\n".join(loop), {  # noqa: S102 - the script's own lines
+        "math": math, "np": np, "features": ["a", "b", "c"], "params": [0.0, 0.5, 0.2], "k": 0,
+        "cis": [wide, narrow, None], "wald_cis": [wide, narrow, None], "label": str,
+        "print_interval": lambda name, value, low, high, unit="": printed.update({name: (value, low, high)}),
+    })
+    assert printed["Coefficient a"] == (0.0, -9.4e7, 9.4e7)
+    assert printed["Hazard ratio a"] == (1.0, None, None)
+    assert printed["Hazard ratio b"][1:] == pytest.approx((np.exp(0.1), np.exp(1.0)))
+    assert printed["Hazard ratio c"][1:] == (None, None)

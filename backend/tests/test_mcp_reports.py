@@ -39,7 +39,7 @@ def test_agent_creates_a_report_and_a_viewer_opens_it(env):
         "title": "Pump skid review",
         "author": "Alice, Acme",
         "introduction": "What the diagram says.",
-        "items": [{"kind": "rbd", "id": rid, "note": "Two pumps in parallel."},
+        "items": [{"kind": "rbd", "id": rid, "note": "Two pumps in parallel.", "at": 500},
                   {"kind": "strategy_analysis", "id": "sample-strategy-bearing-replacement"}],
         "label": "for the client",
     }))
@@ -55,6 +55,7 @@ def test_agent_creates_a_report_and_a_viewer_opens_it(env):
     assert report["name"] == "Pump skid review" and report["author"] == "Alice, Acme"
     rbd, strategy = report["sections"]
     assert rbd["note"] == "Two pumps in parallel." and rbd["artifact"]["analysis"]["mttf"] > 0
+    assert rbd["artifact"]["evaluated_at"] == 500  # the section's own time
     assert strategy["artifact"]["results"]["optimal_time"] > 0
 
     # The share-link tools manage it like any other link.

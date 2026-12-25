@@ -4,12 +4,12 @@
 // sampled and turned into the chart's traces. One line per unit (per system
 // for repairable data): where it came under observation, and how it ended.
 import { DATA_INK, INK, REFERENCE, COLORWAY, withAlpha } from "./plotTheme.js";
-import { formatNumber } from "./format.js";
+import { formatCount, formatNumber } from "./format.js";
 
 // Above this many lines the chart shows an even sample, with Show all.
 export const SAMPLE_LINES = 200;
 
-const plural = (n, one, many = one + "s") => `${n.toLocaleString()} ${n === 1 ? one : many}`;
+const plural = (n, one, many = one + "s") => `${formatCount(n)} ${n === 1 ? one : many}`;
 
 // The legend in words, one entry per kind of mark the lines hold.
 export const MARK_WORDS = {
@@ -33,12 +33,12 @@ export function summaryText(payload) {
     return `${stream ? "1 stream" : plural(s.units, "system")} · ${plural(s.events, "failure")}`;
   }
   const parts = [];
-  if (s.failed) parts.push(`${s.failed.toLocaleString()} failed`);
-  if (s.running) parts.push(`${s.running.toLocaleString()} still running`);
-  if (s.window) parts.push(`${s.window.toLocaleString()} in a window`);
-  if (s.before) parts.push(`${s.before.toLocaleString()} failed before their first look`);
+  if (s.failed) parts.push(`${formatCount(s.failed)} failed`);
+  if (s.running) parts.push(`${formatCount(s.running)} still running`);
+  if (s.window) parts.push(`${formatCount(s.window)} in a window`);
+  if (s.before) parts.push(`${formatCount(s.before)} failed before their first look`);
   let text = `${plural(s.units, "unit")}${parts.length ? ": " + parts.join(", ") : ""}`;
-  if (s.late) text += ` · ${s.late.toLocaleString()} entered late`;
+  if (s.late) text += ` · ${formatCount(s.late)} entered late`;
   return text;
 }
 
@@ -153,7 +153,7 @@ export function lifetimesTraces(lines, { mode = "rows", unit = "", colourBy = fa
     lt.y.push(y, y, null);
     if (l.entered != null) push(t.entered, l.entered, y, `${name}: observed from ${at(l.entered)}`);
     for (const m of l.marks || []) {
-      const n = m.n > 1 ? ` (${m.n.toLocaleString()} units)` : "";
+      const n = m.n > 1 ? ` (${formatCount(m.n)} units)` : "";
       if (m.kind === "failed") push(t.failed, m.at, y, `${name}: ${mode === "repairable" ? "failure" : "failed"} at ${at(m.at)}${n}`);
       else if (m.kind === "running") push(t.running, m.at, y, `${name}: still running at ${at(m.at)}${n}`);
       else if (m.kind === "before") push(t.before, m.at, y, `${name}: found failed by ${at(m.at)}${n}`);
@@ -166,7 +166,7 @@ export function lifetimesTraces(lines, { mode = "rows", unit = "", colourBy = fa
         push(t.windowEnds, m.from, y, text);
         push(t.windowEnds, m.at, y, text);
       }
-      if (m.n > 1) push(counts, m.at, y, ` ${m.n.toLocaleString()}×`);
+      if (m.n > 1) push(counts, m.at, y, ` ${formatCount(m.n)}×`);
     }
   });
   const marks = [t.entered, t.step, t.bound, t.failed, t.running, t.before];

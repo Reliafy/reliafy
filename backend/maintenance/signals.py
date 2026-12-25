@@ -43,6 +43,11 @@ import numpy as np
 
 from backend.maintenance import derived
 from backend.maintenance.series import parse_time
+from backend.maintenance.core import errors as _errors
+from backend.maintenance.core import helpers as _helpers
+from backend.maintenance.core import limits as _limits
+from backend.maintenance import store as _store_mod
+from backend.maintenance.core import terms as _terms
 
 MAX_SNAPSHOT_BYTES = 5_000_000  # a request body
 MAX_VALUES = 500_000  # numbers in one snapshot, all axes (about 5 MB as JSON text)
@@ -334,7 +339,6 @@ class _Rule:
             yield datetime.fromtimestamp(doc["t_ms"] / 1000, timezone.utc), doc
 
     def _check_axis(self, m, source, spec):
-        sv = _sv()
         axis = spec.get("axis")
         known = list(source.get("axes") or [])
         if not known:
@@ -346,9 +350,9 @@ class _Rule:
             elif not known:
                 axis = "value"  # a single-axis channel's unnamed axis
             else:
-                raise sv.Invalid(f"Say which axis (axis): one of {', '.join(known)}.")
+                raise _errors.Invalid(f"Say which axis (axis): one of {', '.join(known)}.")
         elif known and axis not in known:
-            raise sv.Invalid(f"The channel has no axis {axis}: its axes are {', '.join(known)}.")
+            raise _errors.Invalid(f"The channel has no axis {axis}: its axes are {', '.join(known)}.")
         return str(axis)
 
 
@@ -356,14 +360,13 @@ class BandRule(_Rule):
     """RMS level inside a frequency range (Hz, or multiples of the running speed)."""
 
     def validate(self, m, source, spec):
-        sv = _sv()
-        low = sv._number(spec.get("low"), "low", 0, 1e7)
-        high = sv._number(spec.get("high"), "high", 0, 1e7)
+        low = _helpers._number(spec.get("low"), "low", 0, 1e7)
+        high = _helpers._number(spec.get("high"), "high", 0, 1e7)
         if high <= low:
-            raise sv.Invalid("The band's top (high) must be above its bottom (low).")
+            raise _errors.Invalid("The band's top (high) must be above its bottom (low).")
         unit = spec.get("in") or "Hz"
         if unit not in ("Hz", "orders"):
-            raise sv.Invalid("in is Hz or orders (multiples of the running speed).")
+            raise _errors.Invalid("in is Hz or orders (multiples of the running speed).")
         return {"type": "band", "axis": self._check_axis(m, source, spec), "low": low, "high": high, "in": unit,
                 "measure": "rms"}
 
@@ -392,10 +395,9 @@ class LevelRule(_Rule):
     """An overall level of the snapshot: rms, peak, crest, kurtosis, mean or a scalar value."""
 
     def validate(self, m, source, spec):
-        sv = _sv()
         stat = spec.get("stat")
         if stat not in STATS:
-            raise sv.Invalid(f"stat is one of {', '.join(STATS)}.")
+            raise _errors.Invalid(f"stat is one of {', '.join(STATS)}.")
         return {"type": "level", "axis": self._check_axis(m, source, spec), "stat": stat}
 
     def unit(self, source, spec):
@@ -413,12 +415,6 @@ derived.register("band", BandRule())
 derived.register("level", LevelRule())
 
 
-def _sv():
-    from backend.maintenance import service
-
-    return service
-
-
 # ---- the operations (a mixin of Maintenance) -----------------------------------------------
 
 
@@ -427,10 +423,9 @@ def snapshot_id(channel_id: str, t_ms: int) -> str:
 
 
 def split_snapshot_id(value: str) -> tuple[str, int]:
-    sv = _sv()
     channel, _, t = str(value or "").rpartition(":")
     if not channel or not t.lstrip("-").isdigit():
-        raise sv.Invalid("A snapshot id looks like <channel id>:<milliseconds>; take it from the channel's snapshots.")
+        raise _errors.Invalid("A snapshot id looks like <channel id>:<milliseconds>; take it from the channel's snapshots.")
     return channel, int(t)
 
 
@@ -448,24 +443,23 @@ class SignalOps:
         """A signal channel on a position or an item: a sensor that sends snapshots (a burst
         of samples, a device's spectrum or a scalar). ``axes`` names its axes (a triaxial
         accelerometer: X, Y, Z); ``rpm`` is the running speed, for bands in multiples of it."""
-        sv = _sv()
         _, on = self._subject_ref("signal channel", position_id, item_id, live_position=False)
-        name = sv._text(name, "channel's name", required=True)
-        unit = sv._text(unit, "unit", required=True)[:UNIT_MAX]
-        tag = sv._text(tag, "tag")[:sv.SHORT_TEXT]
+        name = _helpers._text(name, "channel's name", required=True)
+        unit = _helpers._text(unit, "unit", required=True)[:UNIT_MAX]
+        tag = _helpers._text(tag, "tag")[:_limits.SHORT_TEXT]
         if tag and any(c.get("tag") == tag and not c.get("retired") for c in self.s.nodes(self.org, "SignalChannel")):
-            raise sv.Invalid(f"Tag {tag} is already used by another channel.")
-        axes = [sv._text(a, "axis name", required=True)[:40] for a in (axes or [])]
+            raise _errors.Invalid(f"Tag {tag} is already used by another channel.")
+        axes = [_helpers._text(a, "axis name", required=True)[:40] for a in (axes or [])]
         if len(set(axes)) != len(axes) or len(axes) > MAX_AXES:
-            raise sv.Invalid(f"Axis names must be different, and at most {MAX_AXES}.")
-        rate = None if sample_rate in (None, "") else sv._number(sample_rate, "sample rate", 0.001, 1e7)
-        speed = None if rpm in (None, "") else sv._number(rpm, "rpm", 0.001, 1e6)
+            raise _errors.Invalid(f"Axis names must be different, and at most {MAX_AXES}.")
+        rate = None if sample_rate in (None, "") else _helpers._number(sample_rate, "sample rate", 0.001, 1e7)
+        speed = None if rpm in (None, "") else _helpers._number(rpm, "rpm", 0.001, 1e6)
         self._quota("SignalChannel", MAX_CHANNELS, what="signal channels")
-        cid = sv.new_id()
+        cid = _store_mod.new_id()
         self._emit("signal_channel.added", {
-            "id": cid, **on, "name": name, "unit": unit, "quantity": sv._text(quantity, "quantity")[:40],
+            "id": cid, **on, "name": name, "unit": unit, "quantity": _helpers._text(quantity, "quantity")[:40],
             "sample_rate": rate, "axes": axes, "rpm": speed, "tag": tag,
-            "mount": sv._text(mount, "mount")[:sv.SHORT_TEXT], "on": self.today()})
+            "mount": _helpers._text(mount, "mount")[:_limits.SHORT_TEXT], "on": self.today()})
         return self.signal_channel(cid)
 
     def update_signal_channel(self, channel_id, name=None, rpm=..., tag=None, mount=None, sample_rate=...,
@@ -473,7 +467,6 @@ class SignalOps:
         """Rename a channel, change its running speed (new snapshots take it; stored ones keep theirs),
         tag, mount text or nominal sample rate. ``speed_channel_id`` names a channel of single rpm
         readings to take the running speed from (the nearest reading in time); '' clears it."""
-        sv = _sv()
         ch = self._live_channel(channel_id)
         changes: dict = {}
         if speed_channel_id is not ...:
@@ -482,23 +475,23 @@ class SignalOps:
             else:
                 src = self._live_channel(speed_channel_id)
                 if src["id"] == ch["id"]:
-                    raise sv.Invalid("A channel can't take its own speed from itself.")
+                    raise _errors.Invalid("A channel can't take its own speed from itself.")
                 if str(src.get("unit", "")).strip().lower() not in SPEED_UNITS:
-                    raise sv.Invalid(f"{src['name']} is in {src.get('unit') or 'no unit'}; a speed channel must be in rpm.")
+                    raise _errors.Invalid(f"{src['name']} is in {src.get('unit') or 'no unit'}; a speed channel must be in rpm.")
                 changes["speed_channel_id"] = src["id"]
         if name is not None:
-            changes["name"] = sv._text(name, "channel's name", required=True)
+            changes["name"] = _helpers._text(name, "channel's name", required=True)
         if rpm is not ...:
-            changes["rpm"] = None if rpm in (None, "") else sv._number(rpm, "rpm", 0.001, 1e6)
+            changes["rpm"] = None if rpm in (None, "") else _helpers._number(rpm, "rpm", 0.001, 1e6)
         if sample_rate is not ...:
-            changes["sample_rate"] = None if sample_rate in (None, "") else sv._number(sample_rate, "sample rate", 0.001, 1e7)
+            changes["sample_rate"] = None if sample_rate in (None, "") else _helpers._number(sample_rate, "sample rate", 0.001, 1e7)
         if mount is not None:
-            changes["mount"] = sv._text(mount, "mount")[:sv.SHORT_TEXT]
+            changes["mount"] = _helpers._text(mount, "mount")[:_limits.SHORT_TEXT]
         if tag is not None:
-            tag = sv._text(tag, "tag")[:sv.SHORT_TEXT]
+            tag = _helpers._text(tag, "tag")[:_limits.SHORT_TEXT]
             if tag and any(c.get("tag") == tag and c["id"] != channel_id and not c.get("retired")
                            for c in self.s.nodes(self.org, "SignalChannel")):
-                raise sv.Invalid(f"Tag {tag} is already used by another channel.")
+                raise _errors.Invalid(f"Tag {tag} is already used by another channel.")
             changes["tag"] = tag
         if changes:
             self._emit("signal_channel.updated", {"id": ch["id"], "changes": changes})
@@ -506,38 +499,34 @@ class SignalOps:
 
     def retire_signal_channel(self, channel_id, reason="") -> dict:
         """Stop a channel taking snapshots (what it holds stays; so do its bands' series)."""
-        sv = _sv()
         ch = self._live_channel(channel_id)
-        self._emit("signal_channel.retired", {"id": ch["id"], "on": self.today(), "reason": sv._text(reason, "reason")})
+        self._emit("signal_channel.retired", {"id": ch["id"], "on": self.today(), "reason": _helpers._text(reason, "reason")})
         return {"retired": channel_id}
 
     def restore_signal_channel(self, channel_id) -> dict:
-        sv = _sv()
         ch = self._get(str(channel_id or ""), "SignalChannel")
         tag = ch.get("tag")
         if tag and any(c.get("tag") == tag and c["id"] != channel_id and not c.get("retired")
                        for c in self.s.nodes(self.org, "SignalChannel")):
-            raise sv.Invalid(f"Tag {tag} is used by another channel now: change that channel's tag first.")
+            raise _errors.Invalid(f"Tag {tag} is used by another channel now: change that channel's tag first.")
         self._emit("signal_channel.restored", {"id": ch["id"], "on": self.today()})
         return self.signal_channel(channel_id)
 
     def _live_channel(self, channel_id) -> dict:
-        sv = _sv()
         ch = self._get(str(channel_id or ""), "SignalChannel")
         if ch.get("retired"):
-            raise sv.Invalid(f"{ch['name']} has been retired: restore it first.")
+            raise _errors.Invalid(f"{ch['name']} has been retired: restore it first.")
         return ch
 
     def _channel_by(self, channel_id, tag) -> dict:
-        sv = _sv()
         if channel_id:
             return self._live_channel(channel_id)
         if tag:
             found = [c for c in self.s.nodes(self.org, "SignalChannel") if c.get("tag") == tag and not c.get("retired")]
             if found:
                 return found[0]
-            raise sv.Invalid(f"No channel has the tag {tag}.")
-        raise sv.Invalid("Say which channel: channel_id or its tag.")
+            raise _errors.Invalid(f"No channel has the tag {tag}.")
+        raise _errors.Invalid("Say which channel: channel_id or its tag.")
 
     def _channel_band(self, point: dict, channel_id: str) -> dict:
         rule = point["derived"]["rule"]
@@ -668,12 +657,11 @@ class SignalOps:
         """One snapshot: its levels and spectrum (thinned to ``max_points`` per axis by keeping each
         stretch's peak, so no peak is lost; ask for ``f_min`` / ``f_max`` for full detail in a range).
         ``raw`` adds the samples (at most 20,000 per axis, thinned evenly)."""
-        sv = _sv()
         channel_id, t_ms = split_snapshot_id(snapshot)
         ch = self._get(channel_id, "SignalChannel")
         doc = self.s.snapshots.get(self.org, ch["id"], t_ms)
         if doc is None:
-            raise sv.NotFound("Snapshot")
+            raise _errors.NotFound("Snapshot")
         out = self._head_view({**_head(doc), "channel_id": ch["id"]}) | {
             "channel_id": ch["id"], "unit": doc.get("unit", ""), "sample_rate": doc.get("sample_rate"),
             "window": doc.get("window"), "note": doc.get("note", ""), "axes": doc.get("axes") or []}
@@ -681,7 +669,7 @@ class SignalOps:
         if doc.get("spectrum"):
             for a in axes:
                 if a not in doc["spectrum"]:
-                    raise sv.Invalid(f"The snapshot has no axis {a}: its axes are {', '.join(doc['axes'])}.")
+                    raise _errors.Invalid(f"The snapshot has no axis {a}: its axes are {', '.join(doc['axes'])}.")
             n = int(doc["bins"])
             f = unpack64(doc["freqs"]) if doc.get("freqs") else doc.get("f0", 0.0) + doc["df"] * np.arange(n)
             lo = 0 if f_min in (None, "") else float(f_min)
@@ -711,7 +699,7 @@ class SignalOps:
                                "amplitude": "peak", "df": doc.get("df")}
         if raw:
             if not doc.get("raw"):
-                raise sv.Invalid("This snapshot has no samples (only a spectrum or a value).")
+                raise _errors.Invalid("This snapshot has no samples (only a spectrum or a value).")
             out["samples"] = {}
             for a in axes:
                 x = unpack(doc["raw"][a])
@@ -722,8 +710,7 @@ class SignalOps:
 
     def signal_spectra(self, snapshots, axis=None, f_min=None, f_max=None, max_points=600) -> dict:
         """Several snapshots' spectra for one axis (the chart overlays them)."""
-        sv = _sv()
-        ids = sv._list(snapshots, "snapshots", 60)
+        ids = _helpers._list(snapshots, "snapshots", 60)
         return {"spectra": [self.signal_snapshot(i, axis, f_min, f_max, max_points) for i in ids]}
 
     # -- snapshots
@@ -733,12 +720,11 @@ class SignalOps:
                             note="") -> dict:
         """Store one snapshot and add a value to every watch band and level of the channel.
         Idempotent on (channel, time to the millisecond): a repeat is reported, not stored again."""
-        sv = _sv()
         ch = self._channel_by(channel_id, tag)
         try:
             when = parse_time(self._need_zone(time))
         except ValueError as err:
-            raise sv.Invalid(str(err)) from None
+            raise _errors.Invalid(str(err)) from None
         t_ms = int(round(when.timestamp() * 1000))
         when = datetime.fromtimestamp(t_ms / 1000, timezone.utc)
         base = {"snapshot_id": snapshot_id(ch["id"], t_ms), "channel_id": ch["id"], "t": _iso(t_ms)}
@@ -752,7 +738,7 @@ class SignalOps:
             used = getattr(self.s, "snapshot_days", {})
             used = {k: v for k, v in used.items() if k[1] == day}
             if used.get((self.org, day), 0) >= MAX_SNAPSHOTS_PER_DAY:
-                raise sv.RateLimited(f"This workspace has stored {MAX_SNAPSHOTS_PER_DAY:,} snapshots today, the limit "
+                raise _errors.RateLimited(f"This workspace has stored {MAX_SNAPSHOTS_PER_DAY:,} snapshots today, the limit "
                                      "for a day.")
             used[(self.org, day)] = used.get((self.org, day), 0) + 1
             self.s.snapshot_days = used
@@ -767,9 +753,8 @@ class SignalOps:
 
     @staticmethod
     def _need_zone(time):
-        sv = _sv()
         if time in (None, ""):
-            raise sv.Invalid("A snapshot needs its time (ISO 8601 with a time zone, like 2026-11-03T10:00:00+10:00 "
+            raise _errors.Invalid("A snapshot needs its time (ISO 8601 with a time zone, like 2026-11-03T10:00:00+10:00 "
                              "or ...Z): there's no default, so a batch of old files isn't all stamped today.")
         if isinstance(time, str):
             text = time.strip().replace("Z", "+00:00")
@@ -778,30 +763,29 @@ class SignalOps:
             except ValueError:
                 return time  # a number as text, or nonsense: parse_time says which
             if parsed.tzinfo is None:
-                raise sv.Invalid(f"The time {time[:40]} has no time zone: add Z or an offset like +10:00.")
+                raise _errors.Invalid(f"The time {time[:40]} has no time zone: add Z or an offset like +10:00.")
         return time
 
     def _build_snapshot(self, ch, t_ms, axes, samples, sample_rate, unit, spectrum, value, values, running,
                         rpm, note):
-        sv = _sv()
         notes: list[str] = []
         if samples is not None:
             if axes:
-                raise sv.Invalid("Give either axes (name: samples) or samples (one axis), not both.")
+                raise _errors.Invalid("Give either axes (name: samples) or samples (one axis), not both.")
             axes = {(ch.get("axes") or ["value"])[0]: samples}
         given = [k for k, v in (("axes/samples", axes), ("spectrum", spectrum), ("value", value),
                                 ("values", values)) if v not in (None, {}, [])]
         if not given or (len(given) > 1 and not (axes and spectrum and len(given) == 2)):
-            raise sv.Invalid("Send samples (axes), a spectrum, or a value/values: "
+            raise _errors.Invalid("Send samples (axes), a spectrum, or a value/values: "
                              + ("one of them." if not given else "not a mix of those."))
-        u = sv._text(unit, "unit")[:UNIT_MAX] if unit else ""
+        u = _helpers._text(unit, "unit")[:UNIT_MAX] if unit else ""
         if u and ch.get("unit") and u != ch["unit"]:
-            raise sv.Invalid(f"The snapshot is in {u} but the channel is in {ch['unit']}; Reliafy doesn't convert. "
+            raise _errors.Invalid(f"The snapshot is in {u} but the channel is in {ch['unit']}; Reliafy doesn't convert. "
                              "Send it in the channel's unit.")
         u = u or ch.get("unit", "")
         speed, speed_from = ch.get("rpm"), None
         if rpm not in (None, ""):
-            speed = sv._number(rpm, "rpm", 0.001, 1e6)
+            speed = _helpers._number(rpm, "rpm", 0.001, 1e6)
         elif ch.get("speed_channel_id"):
             near = self._nearest_speed(ch["speed_channel_id"], t_ms)
             if near:
@@ -810,21 +794,21 @@ class SignalOps:
             else:
                 notes.append("No speed reading within an hour of this snapshot: the channel's own rpm was used.")
         doc: dict = {"channel_id": ch["id"], "t_ms": t_ms, "running": None if running is None else bool(running),
-                     "rpm": speed, "note": sv._text(note, "note")[:500], "unit": u}
+                     "rpm": speed, "note": _helpers._text(note, "note")[:500], "unit": u}
         if speed_from:
             doc["speed_from"] = speed_from
         total = 0
         if axes:
             arrays = self._arrays(axes, ch)
-            rate = sv._number(sample_rate if sample_rate not in (None, "") else ch.get("sample_rate"),
+            rate = _helpers._number(sample_rate if sample_rate not in (None, "") else ch.get("sample_rate"),
                               "sample rate (Hz)", 0.001, 1e7) if (sample_rate not in (None, "")
                                                                or ch.get("sample_rate")) else None
             if rate is None:
-                raise sv.Invalid("Samples need a sample_rate in Hz (on the snapshot, or set on the channel).")
+                raise _errors.Invalid("Samples need a sample_rate in Hz (on the snapshot, or set on the channel).")
             names = list(arrays)
             n = len(next(iter(arrays.values())))
             if n < MIN_SAMPLES:
-                raise sv.Invalid(f"A snapshot needs at least {MIN_SAMPLES} samples per axis.")
+                raise _errors.Invalid(f"A snapshot needs at least {MIN_SAMPLES} samples per axis.")
             total = n * len(names)
             if spectrum:
                 notes.append("The spectrum you sent was not stored: with samples, the spectrum is computed from "
@@ -844,14 +828,14 @@ class SignalOps:
         else:
             scalars = values if values else {(ch.get("axes") or ["value"])[0]: value}
             if not isinstance(scalars, dict) or not scalars:
-                raise sv.Invalid("values is {axis: number}.")
+                raise _errors.Invalid("values is {axis: number}.")
             levels = {}
             for a, v in scalars.items():
-                levels[str(a)[:40]] = {"value": sv._number(v, "value", -sv.MAX_AMOUNT, sv.MAX_AMOUNT)}
+                levels[str(a)[:40]] = {"value": _helpers._number(v, "value", -_limits.MAX_AMOUNT, _limits.MAX_AMOUNT)}
             self._check_axis_names(list(levels), ch)
             doc |= {"source": "value", "axes": list(levels), "levels": levels, "has_raw": False}
         if total > MAX_VALUES:
-            raise sv.Invalid(f"This snapshot has {total:,} numbers; the most is {MAX_VALUES:,} (about 5 MB). "
+            raise _errors.Invalid(f"This snapshot has {total:,} numbers; the most is {MAX_VALUES:,} (about 5 MB). "
                              "Send it in shorter bursts.")
         doc["size"] = _size(doc)
         return doc, notes
@@ -874,60 +858,57 @@ class SignalOps:
         return best and {"rpm": best[2], "t": _iso(best[1]), "gap_s": round(best[0] / 1000, 1)}
 
     def _check_axis_names(self, names, ch):
-        sv = _sv()
         declared = ch.get("axes") or []
         if len(names) > MAX_AXES:
-            raise sv.Invalid(f"At most {MAX_AXES} axes.")
+            raise _errors.Invalid(f"At most {MAX_AXES} axes.")
         if declared:
             bad = [a for a in names if a not in declared]
             if bad:
-                raise sv.Invalid(f"The channel's axes are {', '.join(declared)}; the snapshot has {', '.join(bad)}.")
+                raise _errors.Invalid(f"The channel's axes are {', '.join(declared)}; the snapshot has {', '.join(bad)}.")
 
     def _arrays(self, axes, ch) -> dict:
-        sv = _sv()
         if not isinstance(axes, dict) or not axes:
-            raise sv.Invalid("axes is {axis name: [samples]}.")
+            raise _errors.Invalid("axes is {axis name: [samples]}.")
         self._check_axis_names([str(a) for a in axes], ch)
         out = {}
         for a, v in axes.items():
             try:
                 x = np.asarray(v, dtype=float)
             except (TypeError, ValueError):
-                raise sv.Invalid(f"Axis {a}: samples must be a list of numbers.") from None
+                raise _errors.Invalid(f"Axis {a}: samples must be a list of numbers.") from None
             if x.ndim != 1:
-                raise sv.Invalid(f"Axis {a}: samples must be a flat list of numbers.")
+                raise _errors.Invalid(f"Axis {a}: samples must be a flat list of numbers.")
             if not np.isfinite(x).all():
-                raise sv.Invalid(f"Axis {a} has a value that isn't a finite number (NaN or infinity).")
+                raise _errors.Invalid(f"Axis {a} has a value that isn't a finite number (NaN or infinity).")
             out[str(a)[:40]] = x
         if len({len(x) for x in out.values()}) != 1:
-            raise sv.Invalid("Every axis needs the same number of samples.")
+            raise _errors.Invalid("Every axis needs the same number of samples.")
         return out
 
     def _vendor_spectrum(self, ch, spectrum) -> dict:
-        sv = _sv()
         if not isinstance(spectrum, dict):
-            raise sv.Invalid("spectrum is {df or freqs, amplitudes, window?, amplitude?}.")
+            raise _errors.Invalid("spectrum is {df or freqs, amplitudes, window?, amplitude?}.")
         amps = spectrum.get("amplitudes")
         if isinstance(amps, list):
             amps = {(ch.get("axes") or ["value"])[0]: amps}
         if not isinstance(amps, dict) or not amps:
-            raise sv.Invalid("spectrum.amplitudes is {axis name: [amplitude per line]} (or one list).")
+            raise _errors.Invalid("spectrum.amplitudes is {axis name: [amplitude per line]} (or one list).")
         self._check_axis_names([str(a) for a in amps], ch)
         arrays = {}
         for a, v in amps.items():
             try:
                 y = np.asarray(v, dtype=float)
             except (TypeError, ValueError):
-                raise sv.Invalid(f"Axis {a}: amplitudes must be numbers.") from None
+                raise _errors.Invalid(f"Axis {a}: amplitudes must be numbers.") from None
             if y.ndim != 1 or len(y) < 2 or not np.isfinite(y).all() or (y < 0).any():
-                raise sv.Invalid(f"Axis {a}: amplitudes must be a list of at least 2 finite numbers, none negative.")
+                raise _errors.Invalid(f"Axis {a}: amplitudes must be a list of at least 2 finite numbers, none negative.")
             arrays[str(a)[:40]] = y
         bins = len(next(iter(arrays.values())))
         if len({len(y) for y in arrays.values()}) != 1:
-            raise sv.Invalid("Every axis needs the same number of spectrum lines.")
+            raise _errors.Invalid("Every axis needs the same number of spectrum lines.")
         kind = spectrum.get("amplitude") or "peak"
         if kind not in ("peak", "rms"):
-            raise sv.Invalid("spectrum.amplitude is peak or rms.")
+            raise _errors.Invalid("spectrum.amplitude is peak or rms.")
         factor = math.sqrt(2.0) if kind == "rms" else 1.0
         window = str(spectrum.get("window") or "unknown").lower()
         out: dict = {"source": "spectrum", "axes": list(arrays), "bins": bins, "has_raw": False,
@@ -935,15 +916,15 @@ class SignalOps:
         if spectrum.get("freqs") is not None:
             f = np.asarray(spectrum["freqs"], dtype=float)
             if f.shape != (bins,) or not np.isfinite(f).all() or (np.diff(f) <= 0).any():
-                raise sv.Invalid("spectrum.freqs must be increasing, one per amplitude.")
+                raise _errors.Invalid("spectrum.freqs must be increasing, one per amplitude.")
             df = float((f[-1] - f[0]) / (bins - 1))
             if np.allclose(f, f[0] + df * np.arange(bins), rtol=1e-6, atol=df * 1e-6):
                 out |= {"df": df, "f0": float(f[0])}
             else:
                 out |= {"df": df, "f0": float(f[0]), "freqs": pack64(f)}
         else:
-            df = sv._number(spectrum.get("df"), "spectrum.df (Hz per line)", 1e-9, 1e7)
-            out |= {"df": df, "f0": sv._number(spectrum.get("f0") or 0, "spectrum.f0", 0, 1e7)}
+            df = _helpers._number(spectrum.get("df"), "spectrum.df (Hz per line)", 1e-9, 1e7)
+            out |= {"df": df, "f0": _helpers._number(spectrum.get("f0") or 0, "spectrum.f0", 0, 1e7)}
         freqs = unpack64(out["freqs"]) if out.get("freqs") else out["f0"] + out["df"] * np.arange(bins)
         out["spectrum"] = {a: pack(y * factor) for a, y in arrays.items()}
         out["levels"] = {a: {"rms": band_rms(0, 0, y * factor, 0, float("inf"), out["enbw"], freqs)}
@@ -953,9 +934,8 @@ class SignalOps:
     # -- bands and levels
 
     def _check_band_limit(self, ch):
-        sv = _sv()
         if len(derived.points_of(self, ch["id"])) >= MAX_BANDS_PER_CHANNEL:
-            raise sv.Invalid(f"A channel can have at most {MAX_BANDS_PER_CHANNEL} bands and levels.")
+            raise _errors.Invalid(f"A channel can have at most {MAX_BANDS_PER_CHANNEL} bands and levels.")
 
     def add_signal_band(self, channel_id, name, low, high, axis=None, unit="Hz", alarm_above=None,
                         alarm_below=None, warn_above=None, warn_below=None) -> dict:
@@ -963,10 +943,9 @@ class SignalOps:
         'orders') whose RMS level each snapshot adds to a measurement point. Backfilled from the
         snapshots already stored. Its alarm limits work like any condition point's; warning
         levels (warn_above / warn_below) are drawn as lines and open no work."""
-        sv = _sv()
         ch = self._live_channel(channel_id)
         self._check_band_limit(ch)
-        name = sv._text(name, "band's name", required=True)
+        name = _helpers._text(name, "band's name", required=True)
         return self._add_derived(ch, name, {"type": "band", "axis": axis, "low": low, "high": high, "in": unit},
                                  alarm_above, alarm_below, warn_above, warn_below)
 
@@ -974,23 +953,21 @@ class SignalOps:
                          warn_above=None, warn_below=None) -> dict:
         """An overall level (rms, peak, crest, kurtosis, mean, or a scalar value) of each snapshot,
         as a measurement point. A channel with only scalar readings (a pressure) uses 'value'."""
-        sv = _sv()
         ch = self._live_channel(channel_id)
         self._check_band_limit(ch)
-        name = sv._text(name, "level's name", required=True)
+        name = _helpers._text(name, "level's name", required=True)
         return self._add_derived(ch, name, {"type": "level", "axis": axis, "stat": stat}, alarm_above, alarm_below,
                                  warn_above, warn_below)
 
     def _warn_pair(self, warn_above, warn_below, alarm_above, alarm_below):
         """Check and clean warning levels: the warning comes before the alarm."""
-        sv = _sv()
         above, below = self._amount_or_none(warn_above), self._amount_or_none(warn_below)
         if above is not None and below is not None and below >= above:
-            raise sv.Invalid("The low warning must be below the high warning.")
+            raise _errors.Invalid("The low warning must be below the high warning.")
         if above is not None and alarm_above is not None and above >= alarm_above:
-            raise sv.Invalid("The high warning must be below the high alarm.")
+            raise _errors.Invalid("The high warning must be below the high alarm.")
         if below is not None and alarm_below is not None and below <= alarm_below:
-            raise sv.Invalid("The low warning must be above the low alarm.")
+            raise _errors.Invalid("The low warning must be above the low alarm.")
         return above, below
 
     def _add_derived(self, ch, name, rule, alarm_above, alarm_below, warn_above=None, warn_below=None,
@@ -1007,10 +984,9 @@ class SignalOps:
 
     def remove_signal_band(self, point_id, reason="") -> dict:
         """Stop a band or level adding values (what it has recorded stays; retire only)."""
-        sv = _sv()
         point = self._get(str(point_id or ""), "MeasurementPoint")
         if not point.get("derived"):
-            raise sv.Invalid("That point isn't a band or level of a channel.")
+            raise _errors.Invalid("That point isn't a band or level of a channel.")
         return self.retire_point(point_id, reason)
 
     def _versions(self, head: dict) -> list[dict]:
@@ -1032,24 +1008,23 @@ class SignalOps:
         were measured) and the new one takes snapshots that arrive from now, so the trend shows one
         line with the change marked. Earlier snapshots are not re-read with the new range: to see
         them that way, add a new band (which is worked out from everything stored)."""
-        sv = _sv()
         point = self._live_point(point_id)
         if not point.get("derived"):
-            raise sv.Invalid("That point isn't a band or level of a channel.")
+            raise _errors.Invalid("That point isn't a band or level of a channel.")
         ch = self._get(point["derived"]["from"], "SignalChannel")
         old = point["derived"]["rule"]
         rule = derived.RULES[old["type"]]
         new_range = any(v is not None for v in (low, high, axis, unit))
         if new_range and old["type"] != "band":
-            raise sv.Invalid("Only a band has a range to change.")
+            raise _errors.Invalid("Only a band has a range to change.")
         above = point.get("alarm_above") if alarm_above is ... else self._amount_or_none(alarm_above)
         below = point.get("alarm_below") if alarm_below is ... else self._amount_or_none(alarm_below)
         w_above = point.get("warn_above") if warn_above is ... else warn_above
         w_below = point.get("warn_below") if warn_below is ... else warn_below
         if above is not None and below is not None and below >= above:
-            raise sv.Invalid("The low alarm must be below the high alarm.")
+            raise _errors.Invalid("The low alarm must be below the high alarm.")
         warn = self._warn_pair(w_above, w_below, above, below)
-        new_name = point["name"] if name is None else sv._text(name, "band's name", required=True)
+        new_name = point["name"] if name is None else _helpers._text(name, "band's name", required=True)
         spec = None
         if new_range:
             spec = rule.validate(self, ch, {"axis": old["axis"] if axis in (None, "") else axis,
@@ -1075,11 +1050,11 @@ class SignalOps:
             # Check that the old version can stop before the new one starts.
             if any(t for t in self.s.nodes(self.org, "Task")
                    if not t.get("retired") and (t.get("point_id") or t.get("meter_id")) == point_id):
-                raise sv.Invalid(f"A task goes by {point['name']}: point it at another counter first (maintenance "
+                raise _errors.Invalid(f"A task goes by {point['name']}: point it at another counter first (maintenance "
                                  "tasks.update point_id), then change the range.")
-            if any(w["label"] == "WorkOrder" and w["status"] in sv.OPEN_STATUSES
+            if any(w["label"] == "WorkOrder" and w["status"] in _terms.OPEN_STATUSES
                    for w in self.s.inn(self.org, point_id, "ALARM_FOR")):
-                raise sv.Invalid("It has an open alarm work order. Close or cancel it first.")
+                raise _errors.Invalid("It has an open alarm work order. Close or cancel it first.")
             last = self.s.snapshots.heads(self.org, ch["id"], limit=1)
             after = _iso(last[0]["t_ms"]) if last else datetime.now(timezone.utc).isoformat().replace("+00:00", "Z")
             made = self._add_derived(ch, new_name, spec, above, below, warn[0], warn[1], supersedes=point_id,
@@ -1111,8 +1086,7 @@ class SignalOps:
 
     def set_signal_storage_cap(self, cap_mb=None) -> dict:
         """Set (or, with no value, clear) the size in MB at which channel pages warn. Default: off."""
-        sv = _sv()
-        cap = None if cap_mb in (None, "", 0) else sv._number(cap_mb, "cap (MB)", 1, 1e6)
+        cap = None if cap_mb in (None, "", 0) else _helpers._number(cap_mb, "cap (MB)", 1, 1e6)
         self._emit("signal_settings.set", {"storage_cap_mb": cap})
         return self.signal_storage()
 

@@ -1,25 +1,30 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { Link } from "react-router-dom";
 import Plot from "./Plot.jsx";
 import { bandPair, fitLine, legendBg } from "../plotTheme.js";
 import { altBounds, cancelRbdJob, evaluateAlt, getRbdJob } from "../api.js";
 import { CANCELLED_TEXT } from "../jobCancel.js";
+import { pollJob } from "../jobPolling.js";
 import { unitInText } from "./unitText.js";
 import SegmentedControl from "./ui/SegmentedControl.jsx";
 import { PlotCard } from "./model/ModelLayouts.jsx";
-import { enteredUnit, fromKelvin, inputStressName, kelvinWords, meanAtUse, toKelvin, useForModel, useRangeWarning } from "../altFrame.js";
+import { enteredUnit, fromKelvin, inputStressName, kelvinWords, meanAtUse, toKelvin, stressAtUseFor, rangeWarningAtUse } from "../altFrame.js";
 import ProTag from "./ProTag.jsx";
 import ExtrapolationNote from "./ui/ExtrapolationNote.jsx";
-import { formatReadable } from "../format.js";
-import { Checkbox } from "./ui/Controls.jsx";
+import { formatBound, formatChanceSig, formatRange, formatReadable } from "../format.js";
+import { levelPct } from "../levels.js";
+import { Checkbox, TextInput } from "./ui/Controls.jsx";
+import Field from "./ui/Field.jsx";
+import QuantityInput from "./ui/QuantityInput.jsx";
+import Panel from "./Panel.jsx";
+import { missionPlaceholder } from "./calcRail.js";
+import "./CalcRail.css";
+import Callout from "./ui/Callout.jsx";
+import EmptyState from "./ui/EmptyState.jsx";
+import ProPrompt from "./ui/ProPrompt.jsx";
 
-const fmt = (v) =>
-  v == null || !Number.isFinite(v)
-    ? "—"
-    : Math.abs(v) >= 1e-4 || v === 0
-      ? Number(v).toLocaleString(undefined, { maximumSignificantDigits: 4 })
-      : formatReadable(v, { sig: 3 });
-const pct = (v) => (v == null || !Number.isFinite(v) ? "—" : `${(v * 100).toPrecision(4).replace(/\.?0+$/, "")}%`);
+// Four figures; very small or large values as "5.16 × 10⁻²⁶".
+const fmt = (v) => formatReadable(v, { sig: 4 });
+const pct = (v) => formatChanceSig(v, { sig: 4 });
 
 const FUNCS = [
   { id: "sf", label: "Reliability R(t)", y: "Reliability" },
@@ -36,8 +41,6 @@ const METHODS = [
   { id: "bootstrap", label: "Bootstrap", hint: "200 refits — Pro" },
 ];
 const LEVELS = [0.9, 0.95, 0.99];
-const POLL_FIRST_MS = 1500;
-const POLL_MAX_MS = 6000;
 
 // The calculator's inputs and its last answer, kept by the page so they
 // survive a switch of tab. The use stress itself is the page's (the
@@ -109,7 +112,7 @@ export default function AltCalculator({ modelId, results, use, onUse, state, set
   const run = async () => {
     setBusy(true); setError(null);
     try {
-      const u = useForModel(results, use);
+      const u = stressAtUseFor(results, use);
       if (!u) throw new Error("Enter a number for each use-level stress.");
       const rf = st.refOn ? st.ref.map((v, j) => toKelvin(Number(v), enteredUnit(stresses[j]))) : undefined;
       if (rf && rf.some((v) => !Number.isFinite(v))) throw new Error("Enter a number for each reference stress.");
@@ -139,39 +142,23 @@ export default function AltCalculator({ modelId, results, use, onUse, state, set
   const jobId = st.job?.job_id;
   useEffect(() => {
     if (!jobId) return undefined;
-    let cancelled = false;
-    let timer = null;
-    let delay = POLL_FIRST_MS;
-    let failures = 0;
     setBoundsBusy(true);
-    const poll = async () => {
-      try {
-        const view = await getRbdJob(jobId);
-        if (cancelled) return;
-        failures = 0;
-        if (view.status === "done") {
-          set({ job: null, bounds: view.result }); setBoundsBusy(false);
-          return;
-        }
-        if (view.status === "failed" || view.status === "cancelled") {
-          set({ job: null }); setBoundsBusy(false);
-          setBoundsError(view.status === "cancelled" ? CANCELLED_TEXT : view.error || "The calculation failed.");
-          return;
-        }
-        set((cur) => ({ job: cur.job && cur.job.job_id === jobId ? { ...cur.job, ...view } : cur.job }));
-      } catch (err) {
-        if (cancelled) return;
-        if (err.status === 404 || ++failures >= 6) {
-          set({ job: null }); setBoundsBusy(false);
-          setBoundsError(err.status === 404 ? "The calculation was lost — run it again." : err.message);
-          return;
-        }
+    return pollJob(() => getRbdJob(jobId), (view) => {
+      if (view.status === "done") {
+        set({ job: null, bounds: view.result }); setBoundsBusy(false);
+        return true;
       }
-      delay = Math.min(delay * 1.3, POLL_MAX_MS);
-      timer = setTimeout(poll, delay);
-    };
-    timer = setTimeout(poll, POLL_FIRST_MS);
-    return () => { cancelled = true; clearTimeout(timer); };
+      if (view.status === "failed" || view.status === "cancelled") {
+        set({ job: null }); setBoundsBusy(false);
+        setBoundsError(view.status === "cancelled" ? CANCELLED_TEXT : view.error || "The calculation failed.");
+        return true;
+      }
+      set((cur) => ({ job: cur.job && cur.job.job_id === jobId ? { ...cur.job, ...view } : cur.job }));
+      return false;
+    }, (err) => {
+      set({ job: null }); setBoundsBusy(false);
+      setBoundsError(err.status === 404 ? "The calculation was lost — run it again." : err.message);
+    });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [jobId]);
 
@@ -184,7 +171,7 @@ export default function AltCalculator({ modelId, results, use, onUse, state, set
   const band = bounds?.band;
   const showBand = band && (active === "sf" || active === "ff");
   const conf = bounds?.confidence ?? st.confidence;
-  const levelText = `${Math.round(conf * 100)}%`;
+  const levelText = levelPct(conf);
 
   const traces = useMemo(() => {
     const out = [];
@@ -215,15 +202,16 @@ export default function AltCalculator({ modelId, results, use, onUse, state, set
   const mb = bounds?.mission;
   const u = unit ? ` ${unitInText(unit)}` : "";
   // B-life and mission bounds are one-sided lower bounds; the life's range is two-sided.
-  const lower = (b) => (b && b.lower != null ? <small className="alt-lower">≥ {fmt(b.lower)} ({levelText} one-sided)</small> : null);
+  const lower = (b) => (b && b.lower != null
+    ? <small className="text-muted xs">{formatBound(null, { lower: b.lower }, { side: "lower", level: conf, unit: unitInText(unit), fmt })}</small> : null);
   // The answer on screen is for another use stress than the one entered now.
-  const stale = res && JSON.stringify(useForModel(results, use)) !== JSON.stringify(res.use_stress);
+  const stale = res && JSON.stringify(stressAtUseFor(results, use)) !== JSON.stringify(res.use_stress);
   const inKelvin = kelvinWords(results, use);
   // The range on the life at the use stress (two-sided), where the bounds give one.
   const lifeCi = Array.isArray(bounds?.characteristic_life?.ci) && bounds.characteristic_life.ci.every(Number.isFinite)
     ? bounds.characteristic_life.ci : null;
   // Far outside the tested stresses: said in words beside the answer.
-  const farWarning = res ? useRangeWarning(results, res.use_stress, af) : null;
+  const farWarning = res ? rangeWarningAtUse(results, res.use_stress, af) : null;
 
   return (
     <div className="alt-calc mf-alt-calc">
@@ -233,14 +221,14 @@ export default function AltCalculator({ modelId, results, use, onUse, state, set
             <div className="alt-metrics" role="status" aria-live="polite">
               <div className="alt-metric">
                 <span className="k">Characteristic life</span><span className="v">{fmt(m.characteristic_life)}{u}</span>
-                {lifeCi && <small className="alt-lower">{fmt(lifeCi[0])}–{fmt(lifeCi[1])} ({levelText} two-sided)</small>}
+                {lifeCi && <small className="text-muted xs">{formatBound(null, { lower: lifeCi[0], upper: lifeCi[1] }, { level: conf, unit: unitInText(unit), fmt })}</small>}
               </div>
               {mean && (
                 <div className="alt-metric">
                   <span className="k">Mean life (MTTF)</span><span className="v">{fmt(mean.value)}{u}</span>
                   {mean.ci && (
-                    <small className="alt-lower" title="Wald (the delta method on the log of the mean), whichever bounds method is chosen">
-                      {fmt(mean.ci[0])}–{fmt(mean.ci[1])} ({Math.round(mean.level * 100)}% two-sided)
+                    <small className="text-muted xs" title="Wald (the delta method on the log of the mean), whichever bounds method is chosen">
+                      {formatBound(null, { lower: mean.ci[0], upper: mean.ci[1] }, { level: mean.level, unit: unitInText(unit), fmt })}
                     </small>
                   )}
                 </div>
@@ -252,7 +240,7 @@ export default function AltCalculator({ modelId, results, use, onUse, state, set
                 <div className="alt-metric">
                   <span className="k">R({fmt(m.mission_time)}{u})</span>
                   <span className="v">{pct(m.mission_reliability)}</span>
-                  {mb && mb.lower != null && <small className="alt-lower">≥ {pct(mb.lower)} ({levelText} one-sided)</small>}
+                  {mb && mb.lower != null && <small className="text-muted xs">{formatBound(null, { lower: mb.lower }, { side: "lower", level: conf, fmt: pct })}</small>}
                 </div>
               )}
               {af && (
@@ -262,28 +250,25 @@ export default function AltCalculator({ modelId, results, use, onUse, state, set
                 </div>
               )}
             </div>
-            {stale && <p className="hint alt-calc-note">You changed the use stress: press Compute to update.</p>}
+            {stale && <p className="text-muted alt-calc-note">You changed the use stress: Calculate again to update.</p>}
             <ExtrapolationNote words={farWarning} />
-            {res.no_finite_maximum && <div className="calc-warn">{res.no_finite_maximum.message || "This fit has no finite maximum: the extrapolation means nothing."}</div>}
+            {res.no_finite_maximum && <Callout tone="warning">{res.no_finite_maximum.message || "This fit has no finite maximum likelihood estimate."}</Callout>}
             {boundsBusy && (
-              <p className="hint alt-calc-note" role="status" aria-live="polite">
-                {st.job ? jobText(st.job) : `Computing ${METHODS.find((x) => x.id === st.method)?.label.toLowerCase()} bounds…`}{" "}
+              <p className="text-muted alt-calc-note" role="status" aria-live="polite">
+                {st.job ? jobText(st.job) : `Calculating ${METHODS.find((x) => x.id === st.method)?.label.toLowerCase()} bounds…`}{" "}
                 <button type="button" className="link sm" onClick={cancelBounds}>Cancel</button>
               </p>
             )}
             {needsPro && (
-              <div className="card note alt-calc-note" role="status">
-                <p className="m-0">
-                  <b>Bootstrap bounds are part of Pro.</b> They refit the model 200 times on Reliafy's calculation
-                  service. Wald and likelihood-ratio bounds are free.
-                </p>
-                <div className="rbd-upgrade-actions"><Link className="cta cta-solid" to="/billing">Upgrade to Pro</Link></div>
-              </div>
+              <ProPrompt className="alt-calc-note" title="Bootstrap bounds are part of Pro.">
+                They refit the model 200 times on Reliafy's calculation service. Wald and likelihood-ratio bounds
+                are free.
+              </ProPrompt>
             )}
-            {boundsError && <div className="calc-warn">{boundsError}</div>}
-            {res.bounds_note && st.method === "wald" && !bounds && <div className="calc-warn">{res.bounds_note}</div>}
-            {curves.warning && <div className="calc-warn">{curves.warning}</div>}
-            {(bounds?.warnings || []).map((w, i) => <div key={i} className="calc-warn">{w}</div>)}
+            {boundsError && <Callout tone="warning">{boundsError}</Callout>}
+            {res.bounds_note && st.method === "wald" && !bounds && <Callout tone="warning">{res.bounds_note}</Callout>}
+            {curves.warning && <Callout tone="warning">{curves.warning}</Callout>}
+            {(bounds?.warnings || []).map((w, i) => <Callout tone="warning" key={i}>{w}</Callout>)}
             <PlotCard controls={(
               <>
                 <SegmentedControl
@@ -294,7 +279,7 @@ export default function AltCalculator({ modelId, results, use, onUse, state, set
                   options={FUNCS.map((f) => ({ value: f.id, label: f.label }))}
                 />
                 {bounds && (
-                  <span className="muted alt-band-note">
+                  <span className="text-muted xs">
                     {bounds.method_name} bounds{bounds.n_boot ? ` (${bounds.n_boot} refits)` : ""}: band two-sided {levelText}
                     {" "}on {active === "ff" ? "F(t)" : "R(t)"}; B-life and mission figures one-sided {levelText} lower bounds.
                   </span>
@@ -305,40 +290,34 @@ export default function AltCalculator({ modelId, results, use, onUse, state, set
             </PlotCard>
           </>
         ) : (
-          <div className="alt-calc-empty">
-            <p>Enter your use stress on the right and press{" "}
-              <button type="button" className="link" onClick={run} disabled={busy}>Compute at use level</button>:
-              the life, the B-lives and the reliability there, with their bounds.</p>
-          </div>
+          <EmptyState card={false} className="alt-calc-before" body={<>Enter your use stress on the right and press{" "}
+              <button type="button" className="link" onClick={run} disabled={busy}>Calculate at use level</button>:
+              the life, the B-lives and the reliability there, with their bounds.</>} />
         )}
       </div>
 
-      <div className="calc-rail-card calc-eval-card alt-calc-rail">
-        <div className="gofh">Inputs</div>
+      <Panel mode="inline" compact className="calc-rail-panel alt-calc-rail" title="Inputs">
         <div className="alt-calc-inputs">
           {stresses.map((s, j) => (
-            <label key={s.key} className="alt-use-field">
-              <span>Use {inputStressName(s)}</span>
-              <input type="number" value={use[j] ?? ""} inputMode="decimal" step="any"
-                     onChange={(e) => onUse(use.map((v, k) => (k === j ? e.target.value : v)))} />
-            </label>
+            <Field key={s.key} size="compact" label={`Use ${inputStressName(s)}`}>
+              <TextInput type="number" value={use[j] ?? ""} inputMode="decimal" step="any"
+                         onChange={(e) => onUse(use.map((v, k) => (k === j ? e.target.value : v)))} />
+            </Field>
           ))}
-          {inKelvin && <p className="muted alt-use-kelvin">{inKelvin}: the model is fitted in kelvin.</p>}
+          {inKelvin && <p className="text-muted sm">{inKelvin}: the model is fitted in kelvin.</p>}
           <Checkbox className="alt-ref-toggle" checked={st.refOn} onChange={(e) => set({ refOn: e.target.checked })}
                     label="Acceleration factor against a reference" />
           {st.refOn && stresses.map((s, j) => (
-            <label key={s.key} className="alt-use-field">
-              <span>Reference {inputStressName(s)}</span>
-              <input type="number" value={st.ref[j] ?? ""} inputMode="decimal" step="any"
-                     onChange={(e) => set((cur) => ({ ref: cur.ref.map((v, k) => (k === j ? e.target.value : v)) }))} />
-            </label>
+            <Field key={s.key} size="compact" label={`Reference ${inputStressName(s)}`}>
+              <TextInput type="number" value={st.ref[j] ?? ""} inputMode="decimal" step="any"
+                         onChange={(e) => set((cur) => ({ ref: cur.ref.map((v, k) => (k === j ? e.target.value : v)) }))} />
+            </Field>
           ))}
-          <label className="alt-use-field">
-            <span>Mission time{unit ? ` (${unit})` : ""} <span className="muted">optional</span></span>
-            <input type="number" value={st.mission} inputMode="decimal" min="0" step="any" placeholder="e.g. 8760"
-                   onChange={(e) => set({ mission: e.target.value })} />
-          </label>
-          <div className="alt-bounds-pick">
+          <Field size="compact" label="Mission time" optional>
+            <QuantityInput value={st.mission} min="0" placeholder={missionPlaceholder(unit)} suffix={unit || null} chars={12}
+                           onChange={(v) => set({ mission: v })} />
+          </Field>
+          <div className="alt-bounds-pick stack items-start gap-1-5">
             <span className="alt-bounds-k">Confidence bounds</span>
             <SegmentedControl
               label="Confidence level"
@@ -357,24 +336,23 @@ export default function AltCalculator({ modelId, results, use, onUse, state, set
                 value: x.id, title: x.hint, label: x.id === "bootstrap" ? <>{x.label}<ProTag /></> : x.label,
               }))}
             />
-            <span className="muted alt-method-hint">
+            <span className="text-muted xs">
               {METHODS.find((x) => x.id === st.method)?.hint}
               {!methods.includes("bootstrap") && interval && " · Bootstrap bounds aren't available for inspection (interval) data."}
             </span>
           </div>
-          <button onClick={run} disabled={busy}>{busy ? "Computing…" : "Compute at use level"}</button>
-          {error && <div className="error" role="alert">{error}</div>}
+          <button onClick={run} disabled={busy}>{busy ? "Calculating…" : "Calculate at use level"}</button>
+          {error && <Callout tone="danger">{error}</Callout>}
           {(bounds?.coefficients || []).length > 0 && (
             <div className="alt-calc-cis">
               <div className="alt-bounds-k">Parameter intervals ({levelText}, {bounds.method_name})</div>
-              <table className="mini-table alt-ci-table">
-                <thead><tr><th>Parameter</th><th>Estimate</th><th>Interval</th></tr></thead>
+              <table className="table table-compact table-numbers">
+                <thead><tr><th>Parameter</th><th>Estimate<span className="th-unit">and its interval</span></th></tr></thead>
                 <tbody>
                   {bounds.coefficients.map((c) => (
                     <tr key={c.name}>
-                      <td>{c.name} <span className="muted">({c.kind === "shape" ? "shape" : "life-stress"})</span></td>
-                      <td>{fmt(c.value)}</td>
-                      <td>{c.ci ? `${fmt(c.ci[0])} – ${fmt(c.ci[1])}` : "—"}</td>
+                      <td>{c.name} <span className="text-muted sm">({c.kind === "shape" ? "shape" : "life-stress"})</span></td>
+                      <td>{fmt(c.value)}<span className="cell-range text-muted sm">{c.ci ? formatRange(c.ci[0], c.ci[1], fmt) : "no interval"}</span></td>
                     </tr>
                   ))}
                 </tbody>
@@ -382,7 +360,7 @@ export default function AltCalculator({ modelId, results, use, onUse, state, set
             </div>
           )}
         </div>
-      </div>
+      </Panel>
     </div>
   );
 }

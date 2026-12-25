@@ -169,7 +169,7 @@ def test_a_task_serves_modes_on_its_position_and_inside_it_never_above(m):
         "Acid under-dosed", "Salinity low"]
     choices = m.mode_tasks(salt["id"])
     assert [t["name"] for t in choices["tasks"]] == ["Weekly pH check"]
-    other = m.create_task(pool["id"], "Backwash the filter", 1, "months")
+    m.create_task(pool["id"], "Backwash the filter", 1, "months")
     choices = m.mode_tasks(salt["id"])
     assert [(t["name"], t["position"]["name"], t["serves"]) for t in choices["available"]] == [("Backwash the filter", "Pool", 0)]
     # Not the other way round: a task on the cell can't serve the pool's modes.
@@ -319,6 +319,8 @@ def test_copying_keeps_every_link_and_the_decisions_own_task(m):
 
 # ---- older code ---------------------------------------------------------------------
 
+@pytest.mark.sqlite_only  # reopens the SQLite file
+@pytest.mark.no_rebuild_check  # older projectors on purpose
 def test_older_code_replays_the_one_link_it_knows_and_passes_over_the_rest(tmp_path):
     path = str(tmp_path / "g.sqlite")
     m = Maintenance(GraphStore(path, PROJECTORS), ORG, "tester")
@@ -426,5 +428,7 @@ def test_a_work_order_names_its_tasks_kind_so_closing_a_check_starts_at_checked(
     assert check["task"] == {"id": own, "name": "Weekly pH check", "outcome": "on_condition"}
     other = m.work_order(m.open_work_order(pool["id"], "Backwash", type="preventive", task_id=plain["id"])["id"])
     assert other["task"]["outcome"] is None
-    assert len(m.s.events(ORG, 5000)) == events_before + 2  # the two work orders opened, nothing else
+    # The two work orders opened, each with the copy of what its task needs, and nothing else.
+    since = m.s.events(ORG, 5000)[:-events_before]
+    assert [e["type"] for e in reversed(since)] == ["work_order.opened", "work_order.needs_copied"] * 2
     _rebuilds_the_same(m)

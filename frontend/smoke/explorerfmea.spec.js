@@ -81,7 +81,7 @@ test("FME(C)A: the worksheet on the tree; a score edited in place changes the RP
   // (no functional failure level).
   const heads = (await table(page).getByRole("columnheader").allInnerTexts()).map((t) => t.trim());
   expect(heads.slice(0, 13)).toEqual(["Function or failure mode", "Functional failure", "Cause", "End effect", "S", "O", "D", "RPN", "AP",
-    "Criticality (Cm)", "Recommended action", "Due", "Status"]);
+    "Criticality (Cm)", "Action", "Due", "Status"]);
   await openColumns(page);
   await expect(page.getByRole("group", { name: "Columns to show" }).getByRole("checkbox", { name: "Local effect" })).not.toBeChecked();
   await expect(page.getByRole("group", { name: "Columns to show" }).getByRole("checkbox", { name: "Criticality (Cm)" })).toBeChecked();
@@ -98,7 +98,7 @@ test("FME(C)A: the worksheet on the tree; a score edited in place changes the RP
   await expect(await cellOf(page, `^Failure mode: Bearing seizes ${tag}`, "AP")).toHaveText("High");
   // Its criticality, by hand: β 1 × α 0.5 × λ 8e-5 /h × t 100 h = 0.004, with the time it's for;
   // a mode without the figures shows a dash and says why.
-  await expect(await cellOf(page, `^Failure mode: Bearing seizes ${tag}`, "Criticality (Cm)")).toHaveText("0.004 in 100 hours");
+  await expect(await cellOf(page, `^Failure mode: Bearing seizes ${tag}`, "Criticality (Cm)")).toHaveText("0.004 in 100 h");
   const noCm = await cellOf(page, `^Failure mode: Seal leaks ${tag}`, "Criticality (Cm)");
   await expect(noCm).toHaveText("–");
   await expect(noCm.locator("span").first()).toHaveAttribute("title", /^No criticality: needs a failure rate/);
@@ -186,6 +186,7 @@ test("FME(C)A: the worksheet on the tree; a score edited in place changes the RP
   // The panel is as wide here as on the other tabs (a wide table doesn't squeeze it), and the modes
   // ranked by criticality fit it: the criticality itself in view, nothing to scroll sideways for.
   const rank = details.getByRole("table", { name: "Failure modes by criticality, highest first" });
+  await rank.scrollIntoViewIfNeeded(); // below the matrix and the Highest first list
   await expect(rank.getByRole("columnheader", { name: "Cm" })).toBeInViewport({ ratio: 1 });
   const fits = await rank.evaluate((el) => {
     const sc = el.closest(".maint-scroll");
@@ -205,6 +206,44 @@ test("FME(C)A: the worksheet on the tree; a score edited in place changes the RP
   const after = await (await request.get(`${M}/positions/${p.pump.id}/rcm?scope=this`)).json();
   expect(after.positions[0].functions[0].modes.map((m) => m.text)).toContain(`Coupling slips ${tag}`);
   await expectHealthy(page, problems, { label: "fmea tab" });
+});
+
+test("FME(C)A tab: a click on a picked row's cell edits it, a sheet's cells paste across, a score written over comes back with Undo; Export to Excel… opens", async ({ page, request, problems }) => {
+  const tag = `c${Date.now()}`;
+  const p = await plant(request, tag);
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await open(page, `/asset-register/explorer?arrange=positions&tab=fmea&sel=${p.pump.id}`);
+  const name = `^Failure mode: Impeller worn ${tag}`;
+  const field = (col) => page.getByRole("spinbutton", { name: new RegExp(`^${col} of Impeller worn ${tag}`) });
+  await pickRow(page, name);
+  await expect(page.getByRole("complementary", { name: "Details" })).toBeVisible();
+  // One click on the row already picked: its S cell is a box.
+  const s = await cellOf(page, name, "S");
+  await s.scrollIntoViewIfNeeded();
+  await s.click();
+  await expect(field("S")).toBeFocused();
+  // Three cells copied from a sheet: S, O and D, not "745" in one. One out of range: none is written.
+  const paste = (text) => field("S").evaluate((el, t) => {
+    const data = new DataTransfer();
+    data.setData("text/plain", t);
+    el.dispatchEvent(new ClipboardEvent("paste", { clipboardData: data, bubbles: true, cancelable: true }));
+  }, text);
+  await paste("7\t14\t5\n");
+  await expect(page.getByRole("alert")).toContainText("Occurrence is a whole number from 1");
+  await paste("7\t4\t5\n");
+  await expect(await cellOf(page, name, "RPN")).toHaveText("140");
+  // Written over: the message says both scores, and Ctrl+Z puts the first back.
+  await (await cellOf(page, name, "D")).click();
+  await field("D").fill("3");
+  await field("D").press("Enter");
+  await expect(await cellOf(page, name, "RPN")).toHaveText("84");
+  await expect(page.getByText(`Detection of “Impeller worn ${tag}”: 5 → 3.`)).toBeVisible();
+  await page.keyboard.press("Control+z");
+  await expect(await cellOf(page, name, "RPN")).toHaveText("140");
+  // The register's export is asked for from here: it opens, and doesn't stop at the Summary.
+  await (await openTreeMenu(page)).getByRole("menuitem", { name: "Export to Excel…" }).click();
+  await expect(page.getByRole("button", { name: "Download Excel" })).toBeVisible();
+  await expectHealthy(page, problems, { label: "fmea cells" });
 });
 
 test("RCM: a mode written on the FME(C)A tab shows under \"No functional failure yet\"; assigning it keeps its id", async ({ page, request, problems }) => {
@@ -274,17 +313,46 @@ test("the print view: one plain worksheet table with the FME(C)A's columns", asy
   const tag = `w${Date.now()}`;
   const p = await plant(request, tag);
   await open(page, `/asset-register/positions/${p.top.id}/fmea`);
-  const sheet = page.locator("table.fm-sheet");
+  const sheet = page.locator(".fm-print table");
   await expect(sheet).toBeVisible();
   await expect(page.getByRole("heading", { name: `Fmea plant ${tag}` })).toBeVisible();
   const heads = (await sheet.getByRole("columnheader").allInnerTexts()).map((t) => t.trim());
-  expect(heads.slice(0, 6)).toEqual(["Position", "Function", "Functional failure", "Failure mode", "Cause", "Local effect"]);
-  expect(heads).toContain("Action priority");
+  expect(heads.slice(0, 2)).toEqual(["Functional failure", "Failure mode"]);
+  await expect(sheet.getByRole("row", { name: `Pump water ${tag}` })).toBeVisible(); // the function heads its failure modes
+  expect(heads.join(" ")).toContain("S O D RPN Action priority");
   expect(heads).toContain("Mode criticality");
   const row = sheet.getByRole("row", { name: new RegExp(`Bearing seizes ${tag}`) });
   await expect(row).toContainText("216");
   await expect(row).toContainText("High");
   await expect(row).toContainText("0.004");
+  await page.getByRole("radio", { name: "Highest first" }).click();
+  await expect(sheet.getByRole("row").nth(1)).toContainText(`Bearing seizes ${tag}`);
+  await page.getByRole("radio", { name: "As in the tree" }).click();
+  // Every column a sheet can have is more than a laptop is wide: the table scrolls in its own frame and shows
+  // there's more, and its headings wrap, so a sheet with fewer filled in fits.
+  const [frame, inside] = [page.locator(".fm-print .scroll-cue"), page.locator(".fm-print .maint-scroll")];
+  for (const width of [1440, 400]) {
+    await page.setViewportSize({ width, height: 900 });
+    await expect(frame).toHaveClass(/cue-end/);
+    await inside.evaluate((el) => el.scrollTo(el.scrollWidth, 0));
+    await expect(frame).not.toHaveClass(/cue-end/);
+    await expect(sheet.getByRole("columnheader", { name: "Severity class" })).toBeInViewport();
+    expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0);
+    await inside.evaluate((el) => el.scrollTo(0, 0));
+  }
+  expect(await sheet.getByRole("columnheader", { name: "Next higher effect" }).evaluate((el) => el.offsetHeight)).toBeGreaterThan(40);
+  // On paper no heading runs into the next, on A4 or US Letter.
+  await page.emulateMedia({ media: "print" });
+  for (const width of [1032, 966]) { // landscape, less the 12 mm margins, at 96 dpi
+    await page.setViewportSize({ width, height: 700 });
+    const touching = await sheet.evaluate((el) => {
+      const words = (th) => { const r = document.createRange(); r.selectNodeContents(th); return r.getBoundingClientRect(); };
+      const heads = [...el.querySelectorAll("thead th")].map(words);
+      return heads.filter((b, i) => i > 0 && b.left < heads[i - 1].right + 2).length;
+    });
+    expect(touching, `headings that touch at ${width} px`).toBe(0);
+  }
+  await page.emulateMedia({ media: null });
   await expect(page.getByRole("button", { name: "Print" })).toBeVisible();
   await expectHealthy(page, problems, { label: "fmea print view" });
 });

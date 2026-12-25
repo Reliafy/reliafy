@@ -1,6 +1,6 @@
 // The Explorer's panel tabs (explorerTabs.js EXPLORER_PANEL_TABS): one flat row ordered by use,
 // the tabs that don't fit folded into a last "⋯ N" tab (the shared Tabs with `overflow`). A tab's
-// inner views (Monitoring: Readings · Life left) switch the body; Maintenance is one table (an old
+// inner views (Monitoring: Readings · Life left; Maintenance: Tasks · Strategy) switch the body (an old
 // ?tab=lsa or ?mview= address opens it); an old address (?tab=condition) opens its tab and inner view; picking a folded tab from "⋯" swaps it into the
 // row; the keyboard reaches "⋯" and its menu; at 400 px nothing scrolls sideways. The seeded depot
 // conveyor (smoke/seed.js) has a task in a package and measuring points.
@@ -29,10 +29,11 @@ test("panel tabs: the flat row, inner views, an old address", async ({ page, req
   await expect(tabs.getByRole("tab")).toHaveText(ALL);
   await expect(tabs.getByRole("tab", { name: "Summary" })).toHaveAttribute("aria-selected", "true");
 
-  // Maintenance: the address says ?tab=maintenance; one table, no inner views (Derryn, 22 Nov 2026).
+  // Maintenance: the address says ?tab=maintenance; one table of tasks, with Strategy beside it (12 Dec 2026).
   await tabs.getByRole("tab", { name: "Maintenance" }).click();
   await expect(page).toHaveURL(/tab=maintenance/);
-  await expect(page.getByRole("radiogroup", { name: "Maintenance: what to show" })).toHaveCount(0);
+  await expect(page.getByRole("radiogroup", { name: "Maintenance: what to show" }).getByRole("radio")).toHaveText(["Tasks", "Strategy"]);
+  await expect(page.getByRole("radiogroup", { name: "Maintenance: what to show" }).getByRole("radio", { name: "Tasks" })).toBeChecked();
   // Its package is a row of the table (where its tasks meet).
   await expect(page.locator(".tp-row", { has: page.locator(".tp-nm", { hasText: "Smoke test weekly round" }) }).first()).toBeVisible();
   await expectHealthy(page, problems, { root: ".tx" });
@@ -105,6 +106,6 @@ test("panel tabs at 400 px: the row fits with ⋯, nothing scrolls sideways", as
   await expect(tabs.getByRole("tab", { name: /more tabs?:/ })).toBeVisible();
   const sideways = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
   expect(sideways).toBeLessThanOrEqual(0);
-  // Maintenance has no inner views (Monitoring and Models keep theirs).
-  await expect(page.getByRole("radiogroup", { name: "Maintenance: what to show" })).toHaveCount(0);
+  // Its two inner views (Tasks and Strategy) fit too.
+  await expect(page.getByRole("radiogroup", { name: "Maintenance: what to show" }).getByRole("radio", { name: "Tasks" })).toBeChecked();
 });

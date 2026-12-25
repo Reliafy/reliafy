@@ -33,7 +33,7 @@ async function plant(request, tag) {
       await post(`${M}/positions/${pump.id}/failure-modes`, { text: `Seal leaks ${x} ${f} ${tag}`, functional_failure_id: ff.id });
     }
   }
-  await post(`${M}/positions/${pump.id}/fit`, { new_item: { name: `Steady item ${tag}`, serial: `ST-${tag}` } });
+  await post(`${M}/positions/${pump.id}/fit`, { new_item: { name: `Steady item ${tag}`, serial: `ST-${tag}` }, on: "2025-06-02" });
   return { top, pump, empty: units[1] };
 }
 

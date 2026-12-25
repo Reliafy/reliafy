@@ -36,6 +36,7 @@ from datetime import datetime, timedelta, timezone
 from types import SimpleNamespace
 
 from backend.config import SAMPLE_OWNER
+from backend.clock import utc_now as _now
 
 logger = logging.getLogger(__name__)
 
@@ -64,7 +65,9 @@ COLLECTIONS = {
     "alt_models": ("Accelerated test model", "/models/alt/"),
     "degradation_models": ("Degradation model", "/models/degradation/"),
     "datasets": ("Dataset", "/data/"),
-    "rbds": ("Block diagram", "/systems/b/"),
+    "reports": ("Report", "/reports?open="),
+    "report_issues": ("Report issue", "/reports?open="),  # opened at its report: _issue_row
+    "rbds": ("RBD", "/systems/b/"),  # as the menu names them ("RBDs")
     "fleets": ("Failure forecast", "/forecasts/"),
     "tracked_fleets": ("Tracked fleet", "/risk/"),
     "strategy_analyses": ("Strategy analysis", "/strategy/analyses/"),
@@ -111,10 +114,6 @@ NOT_COMPARED = [
 
 class PeriodError(ValueError):
     """A period the summary can't use (HTTP 422)."""
-
-
-def _now() -> datetime:
-    return datetime.now(timezone.utc)
 
 
 def _aware(value):
@@ -183,9 +182,22 @@ def record_refit(db, model_id: str, owner_id: str, before_results, after_results
         logger.warning("refit log failed model=%s", model_id, exc_info=True)
 
 
-def note_forecast(db, fleet, forecast: dict | None, now=None) -> None:
+def _model_stamp(db, fleet, owners=None):
+    from backend.services import fleet as fleet_service
+
+    try:
+        return fleet_service.model_stamp(db, fleet, owners if owners is not None else [fleet.owner_id, SAMPLE_OWNER])
+    except Exception:  # noqa: BLE001 - no fingerprint: the figure is still logged
+        logger.warning("model stamp failed fleet=%s", getattr(fleet, "id", None), exc_info=True)
+        return None
+
+
+def note_forecast(db, fleet, forecast: dict | None, now=None, stamp=None) -> None:
     """Log a fleet's expected failures from a forecast just computed, at most
-    once a day while it holds (best-effort)."""
+    once a day while it and the model it was worked out from hold (best-effort).
+    Each row keeps the model's fingerprint and summary (``stamp``, from
+    ``fleet.model_stamp``; looked up when not given), so a later view can say the
+    model changed since (:func:`seen_forecast`)."""
     try:
         if fleet is None or fleet.owner_id == SAMPLE_OWNER or not forecast:
             return
@@ -193,13 +205,18 @@ def note_forecast(db, fleet, forecast: dict | None, now=None) -> None:
             return
         expected = float(forecast["expected"])
         now = now or _now()
+        if stamp is None:
+            stamp = _model_stamp(db, fleet)
         last = db.fleet_forecasts.find_one({"fleet_id": fleet.id}, sort=[("at", -1)])
         if last is not None:
             same = abs(float(last.get("expected") or 0.0) - expected) <= 1e-9 * max(1.0, abs(expected))
-            if same and now - _aware(last["at"]) < FORECAST_LOG_EVERY:
+            same_model = not stamp or last.get("model_key") == stamp["key"]
+            if same and same_model and now - _aware(last["at"]) < FORECAST_LOG_EVERY:
+                # The same figure again (its spares saved, say): no new row, but it's as new as this.
+                db.fleet_forecasts.update_one({"_id": last["_id"]}, {"$set": {"seen_at": now}})
                 return
         settings = fleet.settings or {}
-        db.fleet_forecasts.insert_one({
+        row = {
             "_id": uuid.uuid4().hex,
             "fleet_id": fleet.id,
             "owner_id": fleet.owner_id,
@@ -207,9 +224,103 @@ def note_forecast(db, fleet, forecast: dict | None, now=None) -> None:
             "expected": expected,
             "periods": forecast.get("periods", settings.get("periods")),
             "period_label": forecast.get("period_label", settings.get("period_label")),
-        })
+        }
+        if stamp:
+            row.update({"model_key": stamp["key"], "model": stamp["model"]})
+        db.fleet_forecasts.insert_one(row)
     except Exception:  # noqa: BLE001
         logger.warning("forecast log failed fleet=%s", getattr(fleet, "id", None), exc_info=True)
+
+
+def aware(value):
+    """A stored time as an aware UTC datetime (None when it isn't one)."""
+    return _aware(value)
+
+
+def last_forecasts(db, fleet_ids) -> dict:
+    """{fleet id: its newest ``fleet_forecasts`` row} for these fleets, in one read."""
+    ids = [i for i in fleet_ids or [] if i]
+    if not ids:
+        return {}
+    try:
+        rows = db.fleet_forecasts.aggregate([
+            {"$match": {"fleet_id": {"$in": ids}}},
+            {"$sort": {"at": -1}},
+            {"$group": {"_id": "$fleet_id", "row": {"$first": "$$ROOT"}}},
+        ])
+        return {r["_id"]: r["row"] for r in rows}
+    except Exception:  # noqa: BLE001 - the list shows no figures rather than failing
+        logger.warning("last forecasts read failed", exc_info=True)
+        return {}
+
+
+def keep_forecast(db, fleet_id: str, was, now) -> None:
+    """A change that leaves the figure as it was (the forecast renamed, ``was`` its stamp before and ``now``
+    after): a figure worked out since the change before it still holds. Best-effort."""
+    try:
+        last = last_forecasts(db, [fleet_id]).get(fleet_id)
+        if last is not None and was is not None and figure_holds_to(last) >= _aware(was):
+            db.fleet_forecasts.update_one({"_id": last["_id"]}, {"$set": {"holds_to": now}})
+    except Exception:  # noqa: BLE001
+        logger.warning("forecast figure not kept fleet=%s", fleet_id, exc_info=True)
+
+
+def figure_at(row: dict):
+    """When a logged figure was last worked out."""
+    return max(t for t in (_aware(row.get("at")), _aware(row.get("seen_at"))) if t)
+
+
+def figure_holds_to(row: dict):
+    """The latest change a logged figure still answers for."""
+    return max(t for t in (figure_at(row), _aware(row.get("holds_to"))) if t)
+
+
+def model_change(db, fleet, last: dict | None, stamp: dict | None) -> dict | None:
+    """Whether the fleet's model changed since its forecast was last worked out (``last``, its
+    newest ``fleet_forecasts`` row): ``{"since", "was", "now", "last"}`` (``was`` None when the row
+    is from before models were fingerprinted: then a refit logged since tells the change, not what
+    it was), else None."""
+    if last is None or not stamp:
+        return None
+    at = _aware(last.get("at"))
+    if at is None:
+        return None
+    if last.get("model_key"):
+        if last["model_key"] == stamp["key"]:
+            return None
+        was = last.get("model")
+    else:
+        if fleet.model_kind not in ("life", "regression"):
+            return None
+        if db.model_refits.find_one({"model_id": fleet.model_id, "at": {"$gt": at}}) is None:
+            return None
+        was = None
+    return {
+        "since": _iso(at), "was": was, "now": stamp["model"],
+        "last": {"expected": last.get("expected"), "at": _iso(at),
+                 "periods": last.get("periods"), "period_label": last.get("period_label")},
+    }
+
+
+def seen_forecast(db, fleet, forecast: dict | None, owners=None, now=None, record: bool = True) -> dict | None:
+    """A forecast as it's viewed or saved: with ``model_changed`` (:func:`model_change`) when the
+    model it's worked out from changed since it was last worked out, then logged
+    (:func:`note_forecast`), so the next view compares with this one. ``record`` False only
+    looks (an agent's or a script's read leaves the notice for the next view in the app)."""
+    if fleet is None or not forecast:
+        return forecast
+    change = None
+    stamp = None
+    try:
+        if forecast.get("status") == "ok" and fleet.owner_id != SAMPLE_OWNER:
+            stamp = _model_stamp(db, fleet, owners)
+            last = db.fleet_forecasts.find_one({"fleet_id": fleet.id}, sort=[("at", -1)])
+            change = model_change(db, fleet, last, stamp)
+    except Exception:  # noqa: BLE001 - the notice is best-effort; the forecast stands without it
+        logger.warning("model change check failed fleet=%s", getattr(fleet, "id", None), exc_info=True)
+    if record:
+        note_forecast(db, fleet, forecast, now=now, stamp=stamp)
+    return {**forecast, "model_changed": change} if change else forecast
 
 
 def note_visit(db, uid: str, now=None) -> None:
@@ -228,7 +339,8 @@ def note_visit(db, uid: str, now=None) -> None:
 # ---- The period ----------------------------------------------------------------------
 
 def _plural(n: int, one: str, many: str | None = None) -> str:
-    return f"{n} {one if n == 1 else (many or one + 's')}"
+    # "1,310 items": counts are written in full, with the thousands separator.
+    return f"{n:,} {one if n == 1 else (many or one + 's')}"
 
 
 def _day_text(dt: datetime) -> str:
@@ -289,11 +401,29 @@ def _in_period(value, since, until) -> bool:
     return value is not None and since <= value <= until
 
 
+# Saves this soon after an item was made are its making (a diagram saves itself as it's drawn), not an edit.
+FIRST_SAVES = timedelta(minutes=1)
+
+
 def _who(doc: dict, uid: str):
     by = doc.get("updated_by") or {}
     if not by or by.get("uid") == uid:
         return None
     return by.get("name")
+
+
+def _saved_by(doc: dict, uid: str) -> dict:
+    """Who saved it last, on its row: ``by``, a teammate's name, or ``by_you``."""
+    who = _who(doc, uid)
+    if who:
+        return {"by": who}
+    return {"by_you": True} if (doc.get("updated_by") or {}).get("uid") == uid else {}
+
+
+def _issue_row(doc: dict) -> dict:
+    """An issue of a report, named as its report was then ("Pump review, issue 2") and opened from there."""
+    return {"name": f"{doc.get('name') or 'Untitled'}, issue {doc.get('number')}",
+            "url": f"{COLLECTIONS['report_issues'][1]}{doc.get('report_id')}&issue={doc['_id']}"}
 
 
 def _items(db, owners, since, until, uid) -> tuple[list, list, dict]:
@@ -303,17 +433,27 @@ def _items(db, owners, since, until, uid) -> tuple[list, list, dict]:
     for coll in COLLECTIONS:
         ids[coll] = {}
         for doc in db[coll].find({"owner_id": {"$in": owners}},
-                                 {"name": 1, "created_at": 1, "updated_at": 1, "updated_by": 1, "kind": 1}):
+                                 {"name": 1, "created_at": 1, "updated_at": 1, "updated_by": 1, "kind": 1, "edited": 1,
+                                  "report_id": 1, "number": 1}):
             ids[coll][doc["_id"]] = doc
             label, prefix = _label_and_prefix(coll, doc)
+            if doc.get("edited"):  # a save that only kept a diagram's Design settings is no change to it
+                from backend.services.rbds import last_edited
+
+                at, by = last_edited(doc)
+                doc = {**doc, "updated_at": at, "updated_by": by}
             created, updated = _aware(doc.get("created_at")), _aware(doc.get("updated_at"))
             row = {"collection": coll, "type": label, "id": doc["_id"], "name": doc.get("name") or "Untitled",
-                   "url": prefix + doc["_id"]}
+                   "url": prefix + doc["_id"], **(_issue_row(doc) if coll == "report_issues" else {})}
+            who = _saved_by(doc, uid)
             if created and since <= created <= until:
-                new.append({**row, "at": created.isoformat()})
+                # Whoever saved it last: its maker, unless it's been saved again since. A later edit is
+                # dated (``saved_at``): the row is the item's only one, and "new" alone hid the edit.
+                again = bool(updated and updated > created)
+                new.append({**row, "at": created.isoformat(), **who, **({"saved_again": again} if who else {}),
+                            **({"saved_at": updated.isoformat()} if again and updated - created > FIRST_SAVES else {})})
             elif updated and since <= updated <= until and (created is None or updated > created):
-                who = _who(doc, uid)
-                changed.append({**row, "at": updated.isoformat(), **({"by": who} if who else {})})
+                changed.append({**row, "at": updated.isoformat(), **who})
     # Tracked fleets change when readings arrive on their items.
     tracked = ids["tracked_fleets"]
     if tracked:
@@ -471,16 +611,16 @@ def _rcm_modes(owners: list, user: dict | None, evidence_ids=None, rcm_all=None)
     evidence_ids, so the whole RCM gives the same rows."""
     from backend.maintenance.access import allowed
 
-    if not allowed(user):
+    # Whose Maintenance the reader may open, workspace by workspace.
+    owners = [org for org in owners if org != SAMPLE_OWNER and allowed(user, org)]
+    if not owners:
         return []
     from backend.maintenance.service import Maintenance
-    from backend.routers.maintenance import get_store
+    from backend.maintenance.runtime import get_store
 
     store = get_store()
     out = []
     for org in owners:
-        if org == SAMPLE_OWNER:
-            continue
         read = (rcm_all or {}).get(org)
         if read is None:
             read = Maintenance(store, org, (user or {}).get("uid") or org).rcm_all(evidence_ids=evidence_ids, shared=True)
@@ -597,6 +737,8 @@ def _sentence(label: str, counts: dict) -> str:
         parts.append(f"{total} answers moved ({', '.join(_plural(n, word) for n, word in kinds)})")
     if counts["rcm_evidence"]:
         parts.append("evidence changed on " + _plural(counts["rcm_evidence"], "RCM decision"))
+    if counts.get("failure_reports"):
+        parts.append(_plural(counts["failure_reports"], "failure report") + " changed")
     if counts["new"]:
         parts.append(_plural(counts["new"], "item") + (" was added" if counts["new"] == 1 else " were added"))
     if counts["changed"]:
@@ -613,12 +755,14 @@ FLEETS_LEFT_OUT = {"what": "Fleet forecasts and alerts",
 
 
 def summarize(db, list_owners, uid: str, period: dict, fleets: bool = True, user: dict | None = None,
-              rcm_all=None) -> dict:
+              rcm_all=None, reports=None) -> dict:
     """The workspace's changes over ``period`` (from :func:`resolve_period`).
     ``fleets`` false leaves fleet forecasts and alerts out (a plan without them).
     ``user`` (the caller) decides whether the RCM on the asset tree is read
     (Reliafy Maintenance): without it, or without Maintenance, no RCM rows.
-    ``rcm_all``: the RCM already read, per organisation (:func:`_rcm_modes`)."""
+    ``rcm_all``: the RCM already read, per organisation (:func:`_rcm_modes`).
+    ``reports(since, until)``: the failure reports changed in it (maintenance/recent_work.py
+    changed_reports), given by the caller, which may read Maintenance."""
     since, until = period["since"], period["until"]
     owners = _scope(list_owners)
     new, changed, ids = _items(db, owners, since, until, uid)
@@ -632,13 +776,14 @@ def summarize(db, list_owners, uid: str, period: dict, fleets: bool = True, user
         forecasts, unrecorded, alerts = [], 0, []
     rcm = _rcm(db, ids["models"], refit_rows, owners, user, rcm_all)
     runs = _runs(db, ids["rbds"], since, until, owners)
+    reports = list(reports(since, until)) if reports else []
 
     counts = {
         "items": sum(len(docs) for docs in ids.values()),
         "new": len(new), "changed": len(changed),
         "refits": len(refits), "refits_moved": sum(1 for r in refits if r["moved"]),
         "forecasts_moved": sum(1 for r in forecasts if r["moved"]),
-        "alerts": len(alerts), "rcm_evidence": len(rcm),
+        "alerts": len(alerts), "rcm_evidence": len(rcm), "failure_reports": len(reports),
         "runs": sum(r["runs"] for r in runs), "runs_moved": sum(1 for r in runs if r["moved"]),
     }
     not_compared = list(NOT_COMPARED)
@@ -656,7 +801,7 @@ def summarize(db, list_owners, uid: str, period: dict, fleets: bool = True, user
         "counts": counts,
         "new": new[:MAX_ROWS], "changed": changed[:MAX_ROWS],
         "refits": refits[:MAX_ROWS], "forecasts": forecasts, "alerts": alerts[:MAX_ROWS],
-        "rcm_evidence": rcm[:MAX_ROWS], "simulations": runs[:MAX_ROWS],
+        "rcm_evidence": rcm[:MAX_ROWS], "simulations": runs[:MAX_ROWS], "failure_reports": reports[:MAX_ROWS],
         "thresholds": {"relative": MOVE_FRACTION, "availability_points": AVAILABILITY_POINTS * 100},
         "not_compared": not_compared,
     }

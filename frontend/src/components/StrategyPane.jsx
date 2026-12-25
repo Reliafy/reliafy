@@ -70,7 +70,8 @@ export default function StrategyPane({ link, position, saved = [], how = null, o
       case "conditionMonitoring":
         body = (
           <p className="sp-link">
-            {tool.words} <Link to={explorerPath("positions", { root: position.root || null, sel: position.id, tab: "condition" })}>Open {tabPlace("condition")} →</Link>
+            {tool.words} <Link to={explorerPath("positions", { root: position.root || null, sel: position.id, tab: "condition" })}
+                                state={{ treeDetail: position.id }}>Open {tabPlace("condition")} →</Link>
           </p>
         );
         break;
@@ -88,21 +89,21 @@ export default function StrategyPane({ link, position, saved = [], how = null, o
             <ul className="strategy-saved-list">
               {saved.map((a) => (
                 <li key={a.id}>
-                  <Link to={`/strategy/analyses/${encodeURIComponent(a.id)}`}>{a.name}</Link>
-                  {a.headline && <span className="strategy-saved-result">{a.headline}</span>}
+                  <Link className="link quiet" to={`/strategy/analyses/${encodeURIComponent(a.id)}`}>{a.name}</Link>
+                  {a.headline && <span className="strategy-saved-result text-muted">{a.headline}</span>}
                 </li>
               ))}
             </ul>
           </section>
         )}
-        {!choices.length ? <p className="hint">{none}</p> : (
+        {!choices.length ? <p className="text-muted">{none}</p> : (
           <>
             {choices.length > 1 && (
               <Tabs label="Strategies for this model" idPrefix="sp" value={tool.id} onChange={(id) => onHow?.(id)}
                     tabs={choices.map((c) => ({ id: c.id, label: c.label, title: c.words }))} />
             )}
             <div id="sp-panel" role={choices.length > 1 ? "tabpanel" : undefined} className="sp-tool">
-              <p className="sp-what">{tool.words}{from ? ` ${from}` : ""}</p>
+              <p className="sp-what text-muted sm">{tool.words}{from ? ` ${from}` : ""}</p>
               {body}
             </div>
           </>

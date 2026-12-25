@@ -1,17 +1,21 @@
 // Pieces Maintenance's pages share: the time-zone line, what a row is on, and
 // the New position and Import from a spreadsheet forms. (Maintenance's own page
 // is now its sub-pages: Orders, MaintenanceOrders.jsx, and Packages.)
+import PositionClassInput from "../components/PositionClassInput.jsx";
 import { useState } from "react";
 import { Link } from "react-router-dom";
-import { createMaintenancePosition, importMaintenanceSheet, setTeamTimeZone } from "../api.js";
-import { Field, FormModal, PositionPicker } from "../components/MaintenanceParts.jsx";
+import { createMaintenancePosition, setTeamTimeZone } from "../api.js";
+import { Field, PositionPicker } from "../components/MaintenanceParts.jsx";
+import FormModal from "../components/ui/FormModal.jsx";
+import { TreeCapNotice, useTreeFull } from "../components/StorageCap.jsx";
 import { useWorkspace } from "../WorkspaceProvider.jsx";
 import { browserTimeZone, shouldSuggestTimeZone } from "../workspaceDate.js";
 import { itemAtText, subjectBadge, subjectPath } from "../maintenanceSubjects.js";
 import "./Maintenance.css";
-import { DESCRIPTION_HINT, tooLong } from "../maintenanceText.js";
+import { explorerCmms } from "../explorerTabs.js";
+import { DESCRIPTION_HINT, nameMissing } from "../maintenanceText.js";
 import { locationChoices } from "../maintenanceAssets.js";
-import { Select } from "../components/ui/Controls.jsx";
+import { Select, TextInput } from "../components/ui/Controls.jsx";
 
 // One quiet line when the workspace has no time zone and this device isn't on
 // UTC: the dates here follow UTC until it's set. One button sets this device's
@@ -42,12 +46,12 @@ export function TimeZoneNudge({ zone, onSet }) {
     }
   };
   return (
-    <div className="muted-line maint-tz">
+    <div className="text-muted cluster">
       <span>Dates here follow UTC: today ends at midnight UTC, not where you are.</span>{" "}
       <button type="button" className="secondary sm" onClick={use} disabled={busy}>
         {busy ? "Saving…" : `Use ${place}`}
       </button>{" "}
-      <Link to={team ? "/team" : "/settings"}>Choose another time zone</Link>
+      <Link className="link quiet" to={team ? "/team" : "/settings"}>Choose another time zone</Link>
       {failed && <span className="field-error" role="alert"> {failed}</span>}
     </div>
   );
@@ -61,9 +65,9 @@ export function SubjectCell({ subject, at, link = true }) {
   const badge = subjectBadge(subject);
   return (
     <>
-      {subject.within && <span className="lib-date" title={`Inside ${subject.within}`}>{subject.within} › </span>}
+      {subject.within && <span className="text-muted sm" title={`Inside ${subject.within}`}>{subject.within} › </span>}
       {name}{badge && <> <span className="maint-badge">{badge}</span></>}
-      {at && <div className="lib-date">{itemAtText(at)}</div>}
+      {at && <div className="text-muted sm">{itemAtText(at)}</div>}
     </>
   );
 }
@@ -72,29 +76,37 @@ export function SubjectCell({ subject, at, link = true }) {
 // shown as a Location box (left out when none are given); `locationId` fills it
 // with the place you came from, so a position made at a place is at that place.
 // Left empty, a position inside another is wherever that one is.
-export function NewPositionModal({ positions, parentId = null, locations = null, locationId = null, onClose, onCreated }) {
+// `positions` null: still being read. `parentName`: the parent's name, shown while they are.
+// `emptyLabel`: what "inside nothing" means here (at a place: straight at that place).
+export function NewPositionModal({ positions, parentId = null, parentName = "", locations = null, locationId = null,
+  emptyLabel = "None (top level)", onClose, onCreated }) {
   const [name, setName] = useState("");
   const [tag, setTag] = useState("");
   const [positionClass, setPositionClass] = useState("");
   const [parent, setParent] = useState(parentId);
   const [location, setLocation] = useState(locationId || "");
   const places = locations ? locationChoices(locations) : [];
+  const full = useTreeFull();
   return (
     <FormModal
       title="New position"
       submitLabel="Create position"
+      submitOnEnter
       pendingLabel="Adding…"
-      canSubmit={!!name.trim() && !tooLong(name)}
+      canSubmit={!full.why && !nameMissing(name)}
+      missing={full.why || nameMissing(name, "the position")}
       onClose={onClose}
       onSubmit={async () => onCreated(await createMaintenancePosition({
         name, tag, position_class: positionClass, parent_id: parent, ...(location ? { location_id: location } : {}),
-      }))}
+      }), { parentId: parent || null, locationId: location || null })}
     >
-      <Field label="Name" text={name} hint={DESCRIPTION_HINT}>
-        <input autoFocus value={name} placeholder="e.g. Hot water system" onChange={(e) => setName(e.target.value)} />
+      <TreeCapNotice hit={full.hit} />
+      <Field label="Name" text={name} hint={DESCRIPTION_HINT} help="What it does, such as Hot water system or Pump A.">
+        <TextInput autoFocus value={name} onChange={(e) => setName(e.target.value)} />
       </Field>
-      <Field label="Inside">
-        <PositionPicker positions={positions} value={parent} onChange={setParent} />
+      <Field label="Inside" help="The position it's part of: the escalator a handrail drive sits in.">
+        <PositionPicker positions={positions} value={parent} onChange={setParent} emptyLabel={emptyLabel}
+                        current={parentId && parentName ? { id: parentId, name: parentName } : null} />
       </Field>
       {places.length > 0 && (
         <Field label="Location (where it physically is; what's inside follows)">
@@ -104,34 +116,15 @@ export function NewPositionModal({ positions, parentId = null, locations = null,
           </Select>
         </Field>
       )}
-      <Field label="Tag (optional)">
-        <input value={tag} placeholder="e.g. =HOUSE.HWS" onChange={(e) => setTag(e.target.value)} />
+      <Field label="Tag" optional help="Its code on drawings, such as =HOUSE.HWS or P-201.">
+        <TextInput value={tag} onChange={(e) => setTag(e.target.value)} />
       </Field>
-      <Field label="Class (optional, to compare like positions)">
-        <input value={positionClass} placeholder="e.g. Electric storage water heater" onChange={(e) => setPositionClass(e.target.value)} />
+      <Field label="Class" optional help={explorerCmms()
+        ? "Pick one or type a new one, such as Electric storage water heater. Like positions share its costs."
+        : "The kind of job it does, such as Electric storage water heater. Give like positions the same one."}>
+        <PositionClassInput value={positionClass} onChange={setPositionClass} placeholder="" />
       </Field>
     </FormModal>
   );
 }
 
-export function ImportModal({ onClose, onDone }) {
-  const [file, setFile] = useState(null);
-  const [preview, setPreview] = useState(null);
-  const check = async () => setPreview(await importMaintenanceSheet(file, true));
-  return (
-    <FormModal title="Import from a spreadsheet" submitLabel={preview ? "Import" : "Check it"} canSubmit={!!file}
-               onClose={onClose} onSubmit={async () => (preview ? onDone(await importMaintenanceSheet(file, false)) : check())}>
-      <p className="lib-date">
-        A CSV or Excel sheet, one row per item per position. Columns: position (a path like House &gt; Pool &gt; Pump),
-        and optionally class, item, serial, manufacturer, model, fitted, removed, failed (yes/no) and failure mode.
-        Every row is checked first; if any is wrong, nothing is imported.
-      </p>
-      <Field label="File"><input type="file" accept=".csv,.xlsx,.xlsm" onChange={(e) => { setFile(e.target.files[0] || null); setPreview(null); }} /></Field>
-      {preview && (
-        <p>It will make {preview.positions_created} position{preview.positions_created === 1 ? "" : "s"},{" "}
-          {preview.items_created} item{preview.items_created === 1 ? "" : "s"} and {preview.fitments} fitments,
-          {" "}{preview.failures} of them ending in a failure.</p>
-      )}
-    </FormModal>
-  );
-}

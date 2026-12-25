@@ -112,15 +112,32 @@ times over. So read a parts count as it's meant to be read:
   handbook's models date from 1995 and are known to be pessimistic for modern
   parts; a prediction is often several times the failure rate seen in service.
 
+## Set it beside the field
+
+Once units are running, the question is whether the prediction holds. On a saved prediction, under
+**Against the field**, type the **Failures seen** and the **Total running time** (every unit's hours added up;
+*4.2 million* is fine) and press **Compare**. The chart draws both rates on one scale, the field's with its 90%
+interval. The table gives the failures the prediction would have led to in that time beside those seen, and puts the predicted and the field failure rates in the same
+units: per million hours, in **FIT** (failures per billion hours), as failures a year per 100 units running all the
+time, and as an MTBF, with the field's exact 90% interval and how many times the prediction it is. A lighting
+controller predicted at 800 FIT that failed 6 times in 4.2 million hours shows 1,429 FIT (622 to 2,820), or 1.25% a
+year against 0.701%: 1.79 times the prediction (0.778 to 3.52).
+
+**Enter it as a model**, under the table, carries the failures and the hours over to a constant-rate model, for a
+block diagram or a forecast.
+
+The interval is what chance alone allows. A field rate is an average over the ages your units have reached: if
+you have each unit's age, [fit a model](/guides/fit-your-first-model) to see whether it changes with age.
+
 ## Size spares from a prediction
 
 Before there are failures, a prediction's rate can size the spares. On a saved
 prediction, **Forecast spares from this rate** makes a constant-rate model from
 it (named with the rate, so you can see where it came from) and opens a new
 [fleet forecast](/guides/forecast-fleet-failures-and-spares) on it. Add the
-fleet (10 units, say), set the usage (150 hours a year) and the lead time, and
-the forecast gives the failures a year (60.4 per million hours × 150 hours × 10
-units ≈ 0.09) and how many to hold.
+fleet (40 units, say), set the usage (300 hours a year) and the lead time, and
+the forecast gives the failures a year (60.4 per million hours × 300 hours × 40
+units ≈ 0.72) and how many to hold.
 
 The moment you have failures of your own, fit a model to them instead
 ([fit a non-repairable model](/guides/fit-your-first-model)): data from your

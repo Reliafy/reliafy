@@ -4,14 +4,14 @@
 // costs, the test that it matters, the life at the fleet's low, typical and high rates,
 // the parameters) and Data. Every word uses the model's units. A fresh fit asks its at_rate_path; a saved model its
 // /at-rate route.
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import TwoClockLife from "./TwoClockLife.jsx";
 import DataTab from "./model/DataTab.jsx";
 import { ModelTabs } from "./model/ModelFrame.jsx";
 import { ScrollCard, TablePanel } from "./model/ModelLayouts.jsx";
 import { fitAtRate, modelAtRate } from "../api.js";
 import { modelTabs, resolveTab } from "../modelFrame.js";
-import { formatNumber } from "../format.js";
+import { formatBound, formatNumber } from "../format.js";
 import { unitInText } from "./unitText.js";
 import { clockWords, kTestWords, kWords, rateLabel } from "../twoClocks.js";
 
@@ -38,12 +38,25 @@ export default function TwoClockResult({ result, modelId = null, split = null, d
     } finally { setBusy(false); }
   };
 
+  // No rate saved with the model (typed in from parameters, no fleet to take a typical rate from):
+  // show the life with none of the second clock, so the tab opens on an answer, and say so.
+  const asked = useRef(false);
+  const canAsk = !!(modelId || result.functions?.at_rate_path);
+  useEffect(() => {
+    if (tab !== "rate" || atRate || asked.current || !canAsk) return;
+    asked.current = true;
+    ask(0).catch(() => {});
+  }, [tab, atRate, canAsk]); // eslint-disable-line react-hooks/exhaustive-deps
+  const noRate = result.default_rate == null && atRate?.rate === 0
+    ? { kind: "default", text: `No usage rate is saved with this model, so this is the life with no ${words.second_word}. Type your own rate.` }
+    : null;
+
   let body = null;
   if (tab === "rate") {
     body = (
       <div className="detail-panel tc-panel">
         <p className="tc-headline">{kWords(result)}</p>
-        <TwoClockLife atRate={atRate} unit={unit} onRate={ask} busy={busy} clocks={words} />
+        <TwoClockLife atRate={atRate} unit={unit} onRate={ask} busy={busy} clocks={words} source={noRate} />
       </div>
     );
   } else if (tab === "chars") {
@@ -51,38 +64,38 @@ export default function TwoClockResult({ result, modelId = null, split = null, d
       <TablePanel main={<>
         <ScrollCard title={`What a ${words.second_one} costs`}>
           <p>{kWords(result)}</p>
-          <p className="muted-line">{kTestWords(result, pText)}</p>
+          <p className="text-muted">{kTestWords(result, pText)}</p>
         </ScrollCard>
-        <ScrollCard title="Life by duty" sub={`The fleet's own low, typical and high ${words.rate_unit}; B10 with its 90% lower bound.`}>
+        <ScrollCard title="Life by duty" sub={`The fleet's own low, typical and high ${words.rate_unit}; B10 with its one-sided lower bound.`}>
           <div className="maint-scroll">
-            <table className="mini-table">
-              <thead><tr><th></th><th>{rateLabel(words)}</th><th>B10 life ({u})</th><th>At least (90%)</th><th>Mean life ({u})</th></tr></thead>
+            <table className="table table-compact table-numbers">
+              <thead><tr><th></th><th>{rateLabel(words)}</th><th>B10 life ({u})</th><th>Lower bound</th><th>Mean life ({u})</th></tr></thead>
               <tbody>
                 {(result.rate_table || []).map((r) => (
                   <tr key={r.label}>
                     <td>{r.label}</td><td>{r.rate_words}</td><td>{formatNumber(r.b10)}</td>
-                    <td>{formatNumber(r.b10_lower)}</td><td>{formatNumber(r.mean)}</td>
+                    <td>{formatBound(r.b10, { lower: r.b10_lower }, { side: "lower" }) || "—"}</td><td>{formatNumber(r.mean)}</td>
                   </tr>
                 ))}
               </tbody>
             </table>
           </div>
         </ScrollCard>
-        <ScrollCard title="Parameters" sub={`${result.distribution}; 90% two-sided intervals.`}>
+        <ScrollCard title="Parameters" sub={result.distribution}>
           <div className="maint-scroll">
-            <table className="mini-table">
-              <thead><tr><th>Parameter</th><th>Value</th><th>90% range</th></tr></thead>
+            <table className="table table-compact table-numbers">
+              <thead><tr><th>Parameter</th><th>Value</th><th>Interval</th></tr></thead>
               <tbody>
                 {(result.params || []).map((p) => (
                   <tr key={p.name}>
                     <td><code>{p.name}</code> {p.words}</td><td>{formatNumber(p.value, { sig: 4 })}</td>
-                    <td>{p.ci?.[0] != null ? `${formatNumber(p.ci[0])}–${formatNumber(p.ci[1])}` : "—"}</td>
+                    <td>{formatBound(p.value, { lower: p.ci?.[0], upper: p.ci?.[1] }) || "—"}</td>
                   </tr>
                 ))}
               </tbody>
             </table>
           </div>
-          <p className="muted-line">
+          <p className="text-muted">
             alpha is in combined {u} ({u} plus k × {words.second_word}); k is in {u} per {words.second_one}.
           </p>
         </ScrollCard>

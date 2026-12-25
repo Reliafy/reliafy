@@ -8,6 +8,7 @@ censored), a life the readings can't bound is left out and counted.
 
 Classes that run on the calendar keep every number they had (the last tests)."""
 
+from backend.maintenance import runtime as maintenance_runtime
 from datetime import date, timedelta
 
 import mongomock
@@ -213,12 +214,11 @@ def test_the_rest_routes_take_the_unit(monkeypatch):
     from backend import config, db
     from backend.auth import get_current_user
     from backend.main import app
-    from backend.routers import maintenance as router
 
     monkeypatch.setattr(db, "_db", mongomock.MongoClient()["reliafy_uas"])
     monkeypatch.setattr(db, "_simulated", True)
     store = GraphStore(":memory:", PROJECTORS)
-    monkeypatch.setattr(router, "_store", store)
+    monkeypatch.setattr(maintenance_runtime, "_store", store)
     monkeypatch.setattr(config, "MAINTENANCE_ENABLED", True)
     monkeypatch.setattr(config, "MAINTENANCE_EMAILS", {"a@x.com"})
     app.dependency_overrides[get_current_user] = lambda: {

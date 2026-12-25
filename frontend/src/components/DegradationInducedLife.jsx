@@ -1,11 +1,16 @@
 import { useEffect, useState } from "react";
 import Plot from "./Plot.jsx";
 import { CheckCard } from "./model/ModelLayouts.jsx";
+import Panel from "./Panel.jsx";
+import Field from "./ui/Field.jsx";
+import QuantityInput from "./ui/QuantityInput.jsx";
 import { fitLine, referenceLine, legendBg } from "../plotTheme.js";
 import { degradationInducedLife } from "../api.js";
-import { formatNumber, formatPercent } from "../format.js";
-import { routesVerdict } from "../degradationFrame.js";
+import { formatCount, formatNumber, formatPercent, roundSig } from "../format.js";
+import { reliabilityAt, routesCheck, timeAtReliability } from "../degradationFrame.js";
 import { unitInText } from "./unitText.js";
+import Loading from "./ui/Loading.jsx";
+import { InlineError } from "./ui/Callout.jsx";
 
 // The degradation model's induced life, a check on its Diagnostics tab: the
 // failure-time distribution the path model itself implies (Lu-Meeker: path
@@ -32,7 +37,7 @@ export function useInducedLife(modelId) {
       .then((d) => {
         if (!live) return null;
         if (d.median == null) return d;
-        const start = Number(d.median.toPrecision(2)); // a round time near the median
+        const start = roundSig(d.median, 2); // a round time near the median
         return degradationInducedLife(modelId, { times: [start], reliability: [0.9] });
       })
       .then((d) => {
@@ -60,17 +65,17 @@ export function useInducedLife(modelId) {
 }
 
 // "Do the two routes to a life agree?": the two reliability curves, and the
-// verdict on their medians.
+// figures on their medians.
 export function InducedLifeCheck({ induced, unit, name }) {
   const { data, error } = induced;
-  const v = routesVerdict(data, unit);
+  const v = routesCheck(data, unit);
   let body;
-  let verdict = v?.words || null;
+  let finding = v?.words || null;
   if (!data) {
-    body = <p className="muted-line">{error || "Drawing 10,000 paths from the fitted population…"}</p>;
-    verdict = null;
+    body = <p className="text-muted">{error || "Drawing 10,000 paths from the fitted population…"}</p>;
+    finding = null;
   } else if (!data.available) {
-    body = <p className="muted-line">No induced life for this model: {data.reason}</p>;
+    body = <p className="text-muted">No induced life for this model: {data.reason}</p>;
   } else {
     const curve = data.curve || {};
     const traces = [];
@@ -99,10 +104,10 @@ export function InducedLifeCheck({ induced, unit, name }) {
   }
   return (
     <CheckCard chart question="Do the two routes to a life agree?" term="induced life, Lu–Meeker"
-               tone={v?.tone} verdict={verdict}
+               finding={finding}
                footer={data?.available && (
-                 <p className="muted-line">
-                   Solid: {Number(data.n_samples || 0).toLocaleString("en-US")} paths drawn from the fitted population, each
+                 <p className="text-muted">
+                   Solid: {formatCount(Number(data.n_samples || 0))} paths drawn from the fitted population, each
                    run to the threshold. Dashed: the life model fitted to the items' own crossing times.
                    {data.curve?.beyond > 0 && <> The chart stops at {formatNumber(data.curve.x[data.curve.x.length - 1])}{unit ? ` ${unitInText(unit)}` : ""}: {formatPercent(data.curve.beyond)} of the drawn paths cross later or never.</>}
                  </p>
@@ -112,8 +117,10 @@ export function InducedLifeCheck({ induced, unit, name }) {
   );
 }
 
-// The induced life's figures, and a time or reliability to read it at.
-export function InducedLifeCard({ induced, unit }) {
+// The induced life's figures, and a time or reliability to read it at. Each has the other route's figure under it
+// (``curves``: the life fitted to the crossing times, which the Calculator reads), so the two don't pass for one
+// question answered twice.
+export function InducedLifeCard({ induced, unit, curves = null }) {
   const { data, error, busy, ask } = induced;
   const [t, setT] = useState(() => (data?.at_times?.[0]?.t != null ? String(data.at_times[0].t) : ""));
   const [relPct, setRelPct] = useState(90);
@@ -127,54 +134,39 @@ export function InducedLifeCard({ induced, unit }) {
   const atT = data.at_times?.[0];
   const atR = data.at_reliability?.[0];
   const commit = () => ask(t, relPct);
+  const crossing = (words) => (words ? `by the crossing times, as the Calculator: ${words}` : undefined);
+  const calcR = atT && reliabilityAt(curves, atT.t)?.value;
+  const calcT = atR && timeAtReliability(curves, atR.reliability)?.value;
   return (
-    <section className="gof-card mf-flex-none" aria-labelledby="deg-induced-h">
-      <div className="gofh life-card-head">
-        <h3 className="mf-card-title" id="deg-induced-h">Induced life</h3>
-        <span className="gof-sub">by the path model</span>
-      </div>
+    <Panel mode="inline" compact className="mf-flex-none deg-induced" title="Induced life" sub="a new item's, by the path model">
       <div className="calc-eval-body deg-induced-inputs">
-        <label className="calc-t">
-          <span>Time{unit ? ` (${unitInText(unit)})` : ""}</span>
-          <input type="number" inputMode="decimal" min="0" step="any" value={t}
-                 onChange={(e) => setT(e.target.value)} onBlur={commit}
-                 onKeyDown={(e) => { if (e.key === "Enter") commit(); }} />
-        </label>
-        <label className="calc-t">
-          <span>Reliability %</span>
-          <input type="number" inputMode="numeric" min="1" max="99" step="1" value={relPct}
-                 onChange={(e) => setRelPct(Number(e.target.value))} onBlur={commit}
-                 onKeyDown={(e) => { if (e.key === "Enter") commit(); }} />
-        </label>
+        <Field size="compact" label="Time">
+          <QuantityInput min="0" suffix={unit ? unitInText(unit) : null} chars={8} value={t}
+                         onChange={setT} onBlur={commit}
+                         onKeyDown={(e) => { if (e.key === "Enter") commit(); }} />
+        </Field>
+        <Field size="compact" label="Reliability">
+          <QuantityInput inputMode="numeric" min="1" max="99" step="1" unit="%" chars={4} value={relPct}
+                         onChange={(v) => setRelPct(Number(v))} onBlur={commit}
+                         onKeyDown={(e) => { if (e.key === "Enter") commit(); }} />
+        </Field>
       </div>
-      {atT && (
-        <div className="gofr">
-          <span className="gk">Reliability at {formatNumber(atT.t)}{u}</span>
-          <span className="gv">{atT.reliability != null ? formatPercent(atT.reliability, { sig: 3 }) : "—"}</span>
-        </div>
-      )}
-      {atR && (
-        <div className="gofr">
-          <span className="gk">Time to {formatNumber(atR.reliability * 100)}% reliability</span>
-          <span className="gv">{atR.t != null ? `${formatNumber(atR.t)}${u}` : "never reached"}</span>
-        </div>
-      )}
-      <div className="gofr"><span className="gk">Median life</span><span className="gv">{formatNumber(data.median)}{u}</span></div>
-      {data.life_median != null && (
-        <div className="gofr"><span className="gk">By the crossing times</span><span className="gv">{formatNumber(data.life_median)}{u}</span></div>
-      )}
-      {/* Some paths never reaching the threshold make the mean infinite. */}
-      {data.mean != null && !(data.prob_never_fails > 0) && (
-        <div className="gofr"><span className="gk">Mean life</span><span className="gv">{formatNumber(data.mean)}{u}</span></div>
-      )}
-      {data.prob_never_fails > 0 && (
-        <div className="gofr">
-          <span className="gk">Never reach the threshold</span>
-          <span className="gv">{formatPercent(data.prob_never_fails)}</span>
-        </div>
-      )}
-      {busy && <p className="mf-note">Working…</p>}
-      {error && <p className="mf-note" role="alert">{error}</p>}
-    </section>
+      {/* The figures under the time and reliability they're read at: the Panel's ruled rows. */}
+      <Panel.Facts className="deg-induced-facts" facts={[
+        atT && { key: "at-t", label: `Reliability at ${formatNumber(atT.t)}${u}`,
+                 value: atT.reliability != null ? formatPercent(atT.reliability, { sig: 3 }) : "—",
+                 bound: crossing(calcR != null && formatPercent(calcR, { sig: 3 })) },
+        atR && { key: "at-r", label: `Time to ${formatNumber(atR.reliability * 100)}% reliability`,
+                 value: atR.t != null ? `${formatNumber(atR.t)}${u}` : "never reached",
+                 bound: crossing(calcT != null && `${formatNumber(calcT)}${u}`) },
+        { key: "median", label: "Median life", value: `${formatNumber(data.median)}${u}`,
+          bound: crossing(data.life_median != null && `${formatNumber(data.life_median)}${u}`) },
+        // Some paths never reaching the threshold make the mean infinite.
+        data.mean != null && !(data.prob_never_fails > 0) && { key: "mean", label: "Mean life", value: `${formatNumber(data.mean)}${u}` },
+        data.prob_never_fails > 0 && { key: "never", label: "Never reach the threshold", value: formatPercent(data.prob_never_fails) },
+      ]} />
+      {busy && <Loading inline as="p" label="Calculating…" className="mf-pad" />}
+      {error && <InlineError className="mf-pad">{error}</InlineError>}
+    </Panel>
   );
 }

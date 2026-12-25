@@ -13,18 +13,23 @@ Owner-scoping and shared-sample semantics mirror the other stores
 from __future__ import annotations
 
 import uuid
-from datetime import datetime, timezone
 
 from backend.services import access
 from backend.db import from_doc, to_doc
 from backend.schema import StrategyAnalysis
 from backend.services import strategy as strategy_service
+from backend.services.decisions.strategy.common import fmt_needed
 from backend.services.strategy import StrategyError
 from backend.units import unit_in_text, with_unit
+from backend.services.access import list_query as _list_query
+from backend.clock import utc_now as _now
 
 KINDS = ("optimal_replacement", "compare_two", "failure_finding", "demonstration_test",
          "on_condition_interval", "failure_finding_interval", "calendar_replacement", "overhaul_replace",
-         "sequential_test")
+         "sequential_test", "comparison_test", "release_time")
+
+# The best release time's inputs (a software growth model's Plan ahead), as saved with the model's name and unit.
+RELEASE_INPUTS = ("test_cost", "fix_cost", "field_cost", "life", "reliability", "mission", "data_end", "per_week")
 
 # The shutdown-calendar calculator's inputs (the endpoint body shape), as saved.
 CALENDAR_INPUTS = (
@@ -47,7 +52,7 @@ FAILURE_FINDING_INPUTS = (
 DEMO_INPUTS = (
     "method", "reliability", "confidence", "mission_time", "failures", "test_multiple",
     "shape", "units", "mtbf", "design_reliability", "design_mtbf", "unit", "producer_risk",
-    "b_life", "shape_interval", "shape_model", "failure_terminated",
+    "b_life", "shape_interval", "shape_model", "failure_terminated", "finished", "test_time",
 )
 
 # The sequential test's inputs (the Test planning endpoint body shape): the
@@ -57,26 +62,38 @@ SEQUENTIAL_INPUTS = (
     "failures_seen", "time_seen", "units_seen",
 )
 
+# The comparison planner's inputs (Test planning › Comparison, the endpoint body shape): saved so the
+# agreed plan and its stopping boundaries are on record before the first look.
+COMPARISON_INPUTS = (
+    "kind", "solve_for", "hazard_ratio", "event_probability", "units_per_group", "allocation_ratio", "power",
+    "confidence", "one_sided", "failures_before", "exposure_before", "exposure_after", "rate_ratio", "unit",
+    "looks", "boundary", "futility",
+)
 
-def _list_query(owner_id, shared=frozenset()):
-    """Owner-scoped filter, optionally unioned with directly-shared ids."""
-    query = {"owner_id": {"$in": access.owner_in(owner_id)}}
-    if shared:
-        return {"$or": [query, {"_id": {"$in": sorted(shared)}}]}
-    return query
 
 class AnalysisNotFound(KeyError):
     """Raised when a saved analysis id is unknown / not visible."""
 
 
-def _now():
-    return datetime.now(timezone.utc)
-
-
-def compute(kind: str, inputs: dict) -> dict:
+def compute(kind: str, inputs: dict, live=None, others=None) -> dict:
     """Run the calculator for ``kind`` on ``inputs`` (the endpoint body shape,
     including a fitted model's ``extras`` — offset, LFP fraction, zero
-    inflation — so a saved analysis matches what the calculator showed)."""
+    inflation — so a saved analysis matches what the calculator showed).
+    ``live``: the fitted repairable model a release time or a replacement interval is
+    worked out on (its range needs the fit, not only the parameters), read by the caller, and
+    ``others`` the growth models fitted beside it, for their own answers."""
+    if kind == "release_time":
+        from backend import recurrent_software
+        from backend.fitting import FitError
+
+        if live is None:
+            raise StrategyError("A release time is worked out on a saved software growth model: open the model and "
+                                "save it from Plan ahead.")
+        try:
+            plan = recurrent_software.release_plan(live, **{k: inputs.get(k) for k in RELEASE_INPUTS}, others=others)
+        except FitError as exc:
+            raise StrategyError(str(exc)) from exc
+        return {**plan, "unit": inputs.get("unit") or ""}
     if kind in ("optimal_replacement", "failure_finding") and inputs.get("clock"):
         # Run from a position: its answer on the calendar too, at the position's duty (running_clock).
         from backend.services import running_clock
@@ -94,6 +111,8 @@ def compute(kind: str, inputs: dict) -> dict:
             extras=inputs.get("extras"),
             use_per_year=inputs.get("use_per_year"),
             units=inputs.get("units"),
+            covariance=inputs.get("covariance"),
+            current_interval=inputs.get("current_interval"),
         )
     if kind == "compare_two":
         return strategy_service.compare_two(
@@ -109,6 +128,7 @@ def compute(kind: str, inputs: dict) -> dict:
             test_duration=inputs.get("test_duration"),
             test_cost=inputs.get("test_cost"),
             renewed_at_test=inputs.get("renewed_at_test", True),
+            covariance=inputs.get("covariance"),
         )
     if kind == "on_condition_interval":
         from backend.services import rcm_intervals
@@ -136,7 +156,8 @@ def compute(kind: str, inputs: dict) -> dict:
         from backend.services import overhaul_replace
 
         try:
-            return overhaul_replace.from_inputs(inputs)
+            return overhaul_replace.from_inputs(inputs, fit=live, data_end=inputs.get("data_end"),
+                                                one_system=inputs.get("one_system"))
         except FitError as exc:
             raise StrategyError(str(exc)) from exc
     if kind == "demonstration_test":
@@ -147,16 +168,32 @@ def compute(kind: str, inputs: dict) -> dict:
         from backend.services import test_planning
 
         return test_planning.sequential_test(**{k: inputs[k] for k in SEQUENTIAL_INPUTS if k in inputs})
+    if kind == "comparison_test":
+        from backend.services import test_planning
+
+        return test_planning.comparison(**{k: inputs[k] for k in COMPARISON_INPUTS if k in inputs})
     raise StrategyError(f"Unknown analysis kind '{kind}'.")
 
 
-def save_analysis(db, name: str, kind: str, inputs: dict, owner_id: str) -> StrategyAnalysis:
+def save_analysis(db, name: str, kind: str, inputs: dict, owner_id: str, live=None,
+                  others=None) -> StrategyAnalysis:
+    doc = new_analysis(name, kind, inputs, owner_id, live, others)
+    insert_analysis(db, doc)
+    return doc
+
+
+def insert_analysis(db, doc: StrategyAnalysis) -> None:
+    db.strategy_analyses.insert_one(to_doc(doc))
+
+
+def new_analysis(name: str, kind: str, inputs: dict, owner_id: str, live=None, others=None) -> StrategyAnalysis:
+    """An analysis worked out and given its id, to be saved later (insert_analysis)."""
     if not (name or "").strip():
         raise StrategyError("The analysis needs a name.")
     if kind not in KINDS:
         raise StrategyError(f"kind must be one of: {', '.join(KINDS)}.")
-    results = compute(kind, inputs or {})
-    doc = StrategyAnalysis(
+    results = compute(kind, inputs or {}, live, others)
+    return StrategyAnalysis(
         id=uuid.uuid4().hex,
         name=name.strip(),
         owner_id=owner_id,
@@ -164,8 +201,6 @@ def save_analysis(db, name: str, kind: str, inputs: dict, owner_id: str) -> Stra
         inputs=inputs or {},
         results=results,
     )
-    db.strategy_analyses.insert_one(to_doc(doc))
-    return doc
 
 
 def list_analyses(db, owner_id: str | list[str], hidden=frozenset(), shared=frozenset()) -> list[StrategyAnalysis]:
@@ -204,32 +239,28 @@ def delete_analysis(db, analysis_id: str, owner_id: str) -> None:
         raise AnalysisNotFound(analysis_id)
 
 
-def _about(value) -> str:
-    """An interval for a list row, rounded as the result page shows it (3
-    significant figures) before it is written: "~2,000 hours", not the
-    "~1,999" that 1,999.4 gave beside the page's "2,000"."""
-    return strategy_service.fmt_num(float(f"{float(value):.3g}"))
-
-
 def headline(doc: StrategyAnalysis) -> str:
-    """One-line summary for list rows."""
+    """One line for list rows: the key figure as a label and its value ("Optimal replacement
+    age: 580 hours"), or a factual state ("Lowest-cost plan: Run to failure"). Never advice."""
     r = doc.results or {}
     if doc.kind == "optimal_replacement":
         if r.get("beneficial"):
             unit = f" {unit_in_text(r['unit'])}" if r.get("unit") else ""
             t = r.get("optimal_time")
-            return f"Replace at ~{_about(t)}{unit}" if t is not None else "Beneficial"
-        return "Run-to-failure is optimal (no beneficial interval)"
+            return f"Optimal replacement age: {strategy_service.fmt_about(t)}{unit}" if t is not None else "Optimal replacement age"
+        return "Lowest-cost plan: Run to failure"
     if doc.kind == "compare_two":
-        return strategy_service.compare_headline(r) or (r.get("verdict") or {}).get("text") or "Comparison"
+        return strategy_service.compare_headline(r) or "Comparison"
     if doc.kind == "failure_finding":
         unit = f" {unit_in_text(r['unit'])}" if r.get("unit") else ""
         i = r.get("interval")
-        return f"Check every ~{_about(i)}{unit}" if i is not None else "Failure finding"
+        return f"Check interval: {strategy_service.fmt_about(i)}{unit}" if i is not None else "Failure finding"
     if doc.kind == "demonstration_test":
         return demonstration_headline(r)
     if doc.kind == "sequential_test":
         return sequential_headline(r)
+    if doc.kind == "comparison_test":
+        return comparison_headline(r)
     if doc.kind == "calendar_replacement":
         text = str(r.get("recommendation") or "Shutdown calendar")
         return text.split(". ")[0].rstrip(".") + "."
@@ -237,13 +268,39 @@ def headline(doc: StrategyAnalysis) -> str:
         from backend.services import overhaul_replace
 
         return overhaul_replace.headline(r)
+    if doc.kind == "release_time":
+        unit = f" {unit_in_text(r['unit'])}" if r.get("unit") else ""
+        if r.get("reached"):
+            return f"Least-cost release time: before the {strategy_service.fmt_about(r['data_end'])}{unit} tested"
+        return f"Release time: {strategy_service.fmt_about(r['time'])}{unit}" if r.get("time") is not None else "Release time"
     if doc.kind in ("on_condition_interval", "failure_finding_interval"):
         rec = r.get("recommended")
+        what = "Check interval" if doc.kind == "on_condition_interval" else "Test interval"
         if not rec:
-            return "Checking never pays"
-        verb = "Check" if doc.kind == "on_condition_interval" else "Test"
-        return f"{verb} every {strategy_service.fmt_num(rec['value'])} {unit_in_text(rec['unit'])}"
+            return f"{what}: none found"
+        return f"{what}: {strategy_service.fmt_num(rec['value'])} {unit_in_text(rec['unit'])}"
     return doc.kind
+
+
+def comparison_headline(r: dict) -> str:
+    """The plan in a few words: 'Comparison: at most 230 failures, 144 / 144 units, 4 looks' (a
+    side-by-side plan), or the operating time after a change for a before-and-after one."""
+    fmt = strategy_service.fmt_num
+    gs = r.get("group_sequential") or {}
+    if gs.get("max_events") is not None:
+        units = (f", {fmt(r['units_new'])} / {fmt(r['units_old'])} units"
+                 if r.get("units_new") is not None and r.get("units_old") is not None else "")
+        looks = f", {gs['looks']} looks" if gs.get("looks") else ""
+        return f"Comparison: at most {fmt(gs['max_events'])} failures{units}{looks}"
+    if r.get("kind") == "logrank":
+        if r.get("solve_for") == "power" and r.get("power") is not None:
+            return f"Comparison: power {fmt(100 * float(r['power']))}%"
+        if r.get("events") is not None:
+            return f"Comparison: {fmt(r['events'])} failures, {fmt(r['units_new'])} / {fmt(r['units_old'])} units"
+    if r.get("exposure_after") is not None:
+        unit = unit_in_text(r["unit"]) if r.get("unit") else ""
+        return f"Comparison: operating time after {with_unit(fmt(r['exposure_after']), unit)}"
+    return "Comparison"
 
 
 def sequential_headline(r: dict) -> str:
@@ -264,8 +321,10 @@ def sequential_headline(r: dict) -> str:
 
 
 def demonstration_headline(r: dict) -> str:
-    """'59 units × 1,000 hours, 0 failures' — the plan in a few words."""
+    """'59 units × 1,000 hours, 0 failures' — the plan in a few words; a finished test's result."""
     fmt = strategy_service.fmt_num
+    if r.get("finished"):
+        return str(r.get("summary") or "Finished test").split(": shows ")[-1].split(". ")[0].rstrip(".")
     unit = unit_in_text(r["unit"]) if r.get("unit") else ""
     failures = r.get("failures") or 0
     allowed = (
@@ -276,7 +335,7 @@ def demonstration_headline(r: dict) -> str:
     if r.get("method") == "mtbf":
         total = r.get("total_test_time")
         return (
-            f"{with_unit(fmt(total), unit)} total test time, {allowed}"
+            f"{with_unit(fmt_needed(total), unit)} total test time, {allowed}"
             if total is not None
             else "MTBF test"
         )
@@ -286,8 +345,53 @@ def demonstration_headline(r: dict) -> str:
     per_unit = r.get("test_time_per_unit")
     k = r.get("test_multiple") or 1
     length = (
-        with_unit(fmt(per_unit), unit)
+        with_unit(fmt_needed(per_unit), unit)
         if per_unit is not None
         else f"{fmt(k)} mission{'s' if k != 1 else ''}"
     )
     return f"{n:,} units × {length}, {allowed}"
+
+
+def _param_map(params) -> dict:
+    """{name: value} of a parameter list ({name, value} or bare numbers in order)."""
+    out = {}
+    for i, p in enumerate(params or []):
+        if isinstance(p, dict):
+            name, value = str(p.get("name") or i), p.get("value")
+        else:
+            name, value = str(i), p
+        try:
+            out[name] = float(value)
+        except (TypeError, ValueError):
+            continue
+    return out
+
+
+def model_change(db, doc: StrategyAnalysis, owners) -> dict | None:
+    """Whether the saved model an analysis was worked out on (``inputs.model_id``) has changed
+    since it was saved (NEW-J16): ``{"since"`` (when it was saved), ``"was"`` ({distribution_id,
+    params} it used), ``"now"`` (the model's summary, as ``fleet.model_stamp`` gives it)}``, else
+    None (no linked model, the model gone, or the same numbers)."""
+    from backend.services import models as models_service
+
+    inputs = doc.inputs or {}
+    model_id = inputs.get("model_id")
+    if not isinstance(model_id, str) or not model_id or not inputs.get("params"):
+        return None
+    model = models_service.get_model(db, model_id, owners)
+    if model is None:
+        return None
+    results = model.results or {}
+    was, now = _param_map(inputs.get("params")), _param_map(results.get("params"))
+    same_dist = not inputs.get("distribution_id") or inputs.get("distribution_id") == results.get("distribution_id")
+    if not now or (same_dist and set(was) == set(now)
+                   and all(abs(was[k] - now[k]) <= 1e-9 * max(1.0, abs(now[k])) for k in now)):
+        return None
+    return {
+        "since": doc.created_at.isoformat(),
+        "was": {"distribution_id": inputs.get("distribution_id"), "unit": inputs.get("model_unit") or "",
+                "params": [{"name": k, "value": v} for k, v in was.items()]},
+        "now": {"name": model.name, "distribution": results.get("distribution"),
+                "distribution_id": results.get("distribution_id"), "unit": results.get("unit") or "",
+                "params": [{"name": k, "value": v} for k, v in now.items()]},
+    }

@@ -29,6 +29,7 @@ from typing import Any, Optional
 
 from backend.library import schema
 from backend.units import canonical_unit
+from backend.clock import utc_now as _now
 
 COLLECTION = "libraries"
 RECORDS = "library_records"
@@ -57,10 +58,6 @@ class LibraryError(ValueError):
 
 class LibraryNotFound(KeyError):
     """An unknown, hidden or not-owned library or record id."""
-
-
-def _now() -> datetime:
-    return datetime.now(timezone.utc)
 
 
 def _text(value, what: str, limit: int, required: bool = False) -> str:
@@ -325,6 +322,7 @@ def mine(db, owners, hidden=frozenset(), can_write=None) -> dict[str, Any]:
     for lib in libs:
         src = source_of(lib, by_lib[lib["_id"]])
         src["read_only"] = not can_write(lib.get("owner_id")) if can_write else False
+        src["made_in"] = str(lib.get("owner_id") or "").removeprefix("team:")
         sources[lib["_id"]] = src
         records.extend(by_lib[lib["_id"]])
     return {"sources": sources, "records": records}

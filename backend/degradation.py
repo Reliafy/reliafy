@@ -14,6 +14,7 @@ re-fitted on demand from the stored dataset + spec by the service layer.
 
 from __future__ import annotations
 
+import re
 import uuid
 from collections import OrderedDict
 from datetime import datetime, timezone
@@ -21,16 +22,28 @@ from datetime import datetime, timezone
 import numpy as np
 import pandas as pd
 
+from backend import levels
 from backend.fitting import DISTRIBUTIONS, FitError, _json_safe, surpyval_unit
-from backend.services.method_labels import hides_solver_names, note_fit
+from backend.method_labels import hides_solver_names, note_fit
 from backend.units import canonical_unit
 from surpyval.degradation import PATH_MODELS as _SURPYVAL_PATHS
 from surpyval.degradation import DegradationAnalysis
 from backend.errors import client_message
+from backend.optional import left_out
+from backend.warn_capture import collect_warnings
 
 # Path-model registry for the API/UI (display names from surpyval instances).
 PATH_MODELS = {name: {"id": name, "name": pm.name} for name, pm in _SURPYVAL_PATHS.items()}
-PATH_CHOICES = ["best", *PATH_MODELS.keys()]
+# Wear processes (backend/wear_process.py): the whole population shares two
+# parameters read off the increments, instead of a path per item.
+PROCESS_PATHS = {"gamma_process": "gamma", "wiener_process": "wiener"}
+PATH_CHOICES = ["best", *PATH_MODELS.keys(), *PROCESS_PATHS]
+
+
+def is_process(spec_or_results: dict) -> bool:
+    """Whether a spec (``path``) or results (``model_type``) is a wear process."""
+    d = spec_or_results or {}
+    return d.get("model_type") == "process" or d.get("path") in PROCESS_PATHS
 
 POPULATION_METHODS = ["moments", "reml"]
 
@@ -66,6 +79,7 @@ def serialize_live(cache_id: str) -> dict | None:
     try:
         return {"model": m.to_dict()}
     except Exception:  # noqa: BLE001 - never block a save on serialisation
+        left_out("degradation.serialize_live")
         return None
 
 
@@ -101,6 +115,26 @@ def build_inputs(df: pd.DataFrame, mapping: dict) -> tuple:
     )
 
 
+def without(df: pd.DataFrame, mapping: dict, left_out: list | None) -> pd.DataFrame:
+    """The readings less those left out of the fit: ``[{item, time, value}]``, each matched on all three.
+    The dataset keeps them; a model says which it was fitted without."""
+    if not left_out:
+        return df
+    x, y, i = (df[mapping[k]] if mapping.get(k) in df.columns else None for k in ("x", "y", "i"))
+    if x is None or y is None or i is None:
+        return df  # build_inputs says what's missing
+    x, y, i = pd.to_numeric(x, errors="coerce"), pd.to_numeric(y, errors="coerce"), i.astype(str)
+    keep = np.ones(len(df), dtype=bool)
+    for row in left_out:
+        hit = ((i == str(row["item"])) & np.isclose(x, float(row["time"]), rtol=1e-12, atol=0.0)
+               & np.isclose(y, float(row["value"]), rtol=1e-12, atol=0.0)).to_numpy()
+        if not hit.any():
+            raise FitError(f"The reading to leave out isn't in the data: {row['item']} at {row['time']}, "
+                           f"{row['value']}.")
+        keep &= ~hit
+    return df[keep]
+
+
 @hides_solver_names
 def fit(
     df: pd.DataFrame,
@@ -111,14 +145,32 @@ def fit(
     population_method: str = "moments",
     unit: str = "",
     measurement_unit: str = "",
+    y0=None,
+    leave_out: list | None = None,
 ) -> tuple[dict, str]:
     """Fit a degradation model and build the JSON-safe results payload.
 
     Returns ``(payload, cache_id)`` where ``cache_id`` addresses the live model
     in the in-memory store (for tracked-item predictions).
+
+    ``path`` "gamma_process" or "wiener_process" fits a wear process instead
+    (:mod:`backend.wear_process`; ``y0`` a new part's wear, where every item
+    starts at time 0); the distribution and population method don't apply.
+    ``leave_out`` ``[{item, time, value}]``: readings the fit is made without (``without``), listed on
+    the payload as ``left_out``.
     """
+    if leave_out:
+        payload, cache_id = fit(without(df, mapping, leave_out), mapping, threshold, path, distribution_id,
+                                population_method, unit, measurement_unit, y0)
+        return {**payload, "left_out": list(leave_out)}, cache_id
     if path not in PATH_CHOICES:
         raise FitError(f"Unknown path model '{path}'. Choose one of: {', '.join(PATH_CHOICES)}.")
+    if path in PROCESS_PATHS:
+        from backend import wear_process
+
+        payload, model = wear_process.fit(df, mapping, threshold, PROCESS_PATHS[path], y0=y0, unit=unit,
+                                          measurement_unit=measurement_unit)
+        return payload, store_live(model)
     if distribution_id not in DISTRIBUTIONS:
         raise FitError(f"Unknown life distribution '{distribution_id}'.")
     if population_method not in POPULATION_METHODS:
@@ -132,24 +184,218 @@ def fit(
 
     x, y, i = build_inputs(df, mapping)
 
+    def run(shape):
+        try:
+            with collect_warnings() as caught:
+                model = note_fit(DegradationAnalysis.fit(
+                    x,
+                    y,
+                    i,
+                    threshold=threshold,
+                    path=shape,
+                    distribution=DISTRIBUTIONS[distribution_id]["dist"],
+                    population_method=population_method,
+                    unit=surpyval_unit(unit),  # the time unit; the measurement's is the payload's own
+                ))
+        except FitError:
+            raise
+        except Exception as exc:  # noqa: BLE001 - surface SurPyval's message
+            raise FitError(str(exc)) from exc
+        # Each fitted model keeps whether its own population estimate warned (a shape
+        # tried and left out by the heading rule doesn't mark the one kept).
+        model._app_cov_boundary = any(_COV_BOUNDARY.search(str(w.message)) for w in caught)
+        return model
+
+    choice = None
     try:
-        model = note_fit(DegradationAnalysis.fit(
-            x,
-            y,
-            i,
-            threshold=threshold,
-            path=path,
-            distribution=DISTRIBUTIONS[distribution_id]["dist"],
-            population_method=population_method,
-            unit=surpyval_unit(unit),  # the time unit; the measurement's is the payload's own
-        ))
+        model = run(path)
     except FitError:
-        raise
-    except Exception as exc:  # noqa: BLE001 - surface SurPyval's message
-        raise FitError(str(exc)) from exc
+        # Two or three readings an item leave no shape with anything to be scored on: a straight line,
+        # the one shape two readings can give, rather than a failure of the default choice.
+        times = {str(u): len(np.unique(x[i == u])) for u in np.unique(i)}
+        fewest = min(times.values())
+        if fewest < 2:
+            alone = [u for u, n in times.items() if n < 2]
+            more = f" and {len(alone) - 6} more" if len(alone) > 6 else ""
+            raise FitError(f"A path needs an item's readings at two times or more. With only one: "
+                           f"{', '.join(alone[:6])}{more}.") from None
+        if path != "best" or not 2 <= fewest <= _FEW_READINGS:
+            raise
+        model = run("linear")
+        choice = {"rule": "too few readings an item to compare shapes", "left_out": [], "flagged": [],
+                  "too_few": int(fewest)}
+    if path == "best" and choice is None:
+        model, choice = _heading_choice(model, run)
 
     payload = _build_payload(model, distribution_id, unit, measurement_unit)
+    if path == "best":
+        payload["path_choice"] = choice
     return payload, store_live(model)
+
+
+#: At this many readings an item or fewer, "best" falls back to a straight line when no shape can be scored.
+_FEW_READINGS = 3
+#: How far past the data a path is followed to see whether it turns back (times the latest reading).
+_TURN_WINDOW = 2.0
+
+
+def _turns_back(model) -> list[str]:
+    """The items whose fitted path turns back before it reaches the threshold (CMA-J01): a quadratic
+    wall-loss path that curves up again, so the item would "never" reach the limit. Followed from the
+    item's first reading to twice the latest reading of any item; an item that crosses first is fine.
+    The heading is from the readings: towards the threshold from where the items start."""
+    x = np.asarray(model.x, dtype=float)
+    y = np.asarray(model.y, dtype=float)
+    thr = float(model.threshold)
+    t_end = _TURN_WINDOW * float(np.max(x)) if x.size else 0.0
+    out = []
+    for u in model.units:
+        mask = model.i == u
+        ux, uy = x[mask], y[mask]
+        if not ux.size:
+            continue
+        down = float(uy[np.argmin(ux)]) > thr  # falling to the threshold
+        grid = np.linspace(float(ux.min()), max(t_end, float(ux.max())), 400)
+        try:
+            path = np.asarray(model.path(grid, u), dtype=float)
+        except Exception:  # noqa: BLE001 - no path to judge
+            left_out("degradation._turns_back")
+            continue
+        if not np.isfinite(path).all():
+            continue
+        gap = (path - thr) if down else (thr - path)  # > 0 while short of the threshold
+        crossed = np.nonzero(gap <= 0)[0]
+        stop = int(crossed[0]) if crossed.size else grid.size
+        if stop < 3:
+            continue
+        g = gap[:stop]
+        k = int(np.argmin(g))
+        # It turns back when the closest approach is inside the stretch and it then moves away again.
+        if not crossed.size and 0 < k < stop - 1 and g[-1] - g[k] > 1e-9 * max(1.0, abs(thr)):
+            out.append(str(u))
+    return out
+
+
+def _heading_choice(model, run):
+    """The best path by AICc whose paths keep heading to the threshold: a shape with a lower AICc whose
+    path turns back for some item before it reaches the threshold is left out, and named, and the next
+    is fitted. When every scored shape turns back, the lowest AICc stays and the items are flagged.
+    Returns (model, {rule, left_out: [{id, name, items}], flagged: [items]})."""
+    choice = {"rule": "lowest AICc of the shapes whose paths keep heading to the threshold",
+              "left_out": [], "flagged": []}
+    scores = getattr(model, "path_selection", None) or {}
+    ranked = sorted((n for n, v in scores.items() if v is not None and np.isfinite(v)), key=lambda n: scores[n])
+    by_name = {pm.name: key for key, pm in _SURPYVAL_PATHS.items()}
+    current = model
+    for idx, name in enumerate(ranked):
+        if idx:
+            try:
+                current = run(by_name.get(name, name))
+            except FitError:
+                continue
+            current.path_selection = scores  # the ranking stays the whole comparison
+        back = _turns_back(current)
+        if not back:
+            return current, choice
+        choice["left_out"].append({"id": by_name.get(name, name.lower()), "name": name, "items": back[:6]})
+    # Every shape turns back somewhere: the lowest AICc, flagged.
+    first = choice["left_out"][0] if choice["left_out"] else None
+    choice["left_out"] = []
+    choice["flagged"] = first["items"] if first else []
+    return model, choice
+
+
+#: SurPyval's warnings that the between-unit covariance of the path parameters is on the boundary of
+#: the positive semi-definite cone (moments: clipped; REML: singular). The standard errors and the
+#: life bounds drawn from it are then unreliable (CMA-J08).
+_COV_BOUNDARY = re.compile(
+    r"between-unit covariance of the path parameters (was not positive semi-definite|\(.*\) is singular)"
+    r"|REML estimate of the between-unit covariance",
+    re.IGNORECASE,
+)
+
+#: What the results say when ``_COV_BOUNDARY`` warned: what it means and what to do about it.
+BOUNDS_CAVEAT = (
+    "How much the items really differ can't be told apart from the scatter of the readings, so the lower "
+    "bounds on life are unreliable. Check any readings that move away from the threshold first: one bad "
+    "reading can do this. More items, more readings on each, or a path with fewer parameters also help."
+)
+
+
+def against_wear(model) -> list[str]:
+    """The items with a reading that moves away from the threshold, against the wear direction (a
+    wall that reads thicker at a later survey): gauge scatter or a mistaken reading the analyst
+    may want to set aside. The direction is from where the items start, as in ``_turns_back``."""
+    x = np.asarray(model.x, dtype=float)
+    y = np.asarray(model.y, dtype=float)
+    thr = float(model.threshold)
+    out = []
+    for u in model.units:
+        mask = model.i == u
+        order = np.argsort(x[mask], kind="stable")
+        uy = y[mask][order]
+        if uy.size < 2:
+            continue
+        down = float(uy[0]) > thr
+        step = np.diff(uy)
+        if np.any(step > 0) if down else np.any(step < 0):
+            out.append(str(u))
+    return out
+
+
+#: More readings than this moving away is the scatter of a gauge, not mistakes to pick out by hand; an
+#: item with more readings than the second is only counted.
+_LISTED_AWAY = 60
+_PICKED_FROM = 500
+
+
+def readings_check(df: pd.DataFrame, mapping: dict, direction: str | None = None) -> dict:
+    """What the fit form needs to know of the readings before a fit: ``direction``, the way they go to
+    failure ("falls" or "rises": how most items' last reading compares with their first; None when it
+    can't be told), and the ones that move away from it. ``moving_away`` are the fewest readings to take
+    out of each item for the rest to keep heading one way, each with the kept one before it (or after, for
+    an item's first): ``[{item, time, value, near_time, near_value}]``, with ``n_moving_away`` their count
+    (the list is empty above ``_LISTED_AWAY``). One marked ``needed: True`` can't be left out: the item would
+    have readings at one time left, and no path."""
+    x, y, i = build_inputs(df, mapping)
+    items = [(u, np.argsort(x[i == u], kind="stable")) for u in np.unique(i)]
+    ends = [np.sign(y[i == u][o][-1] - y[i == u][o][0]) for u, o in items]
+    if direction not in ("falls", "rises"):
+        falls, rises = ends.count(-1.0), ends.count(1.0)
+        direction = "falls" if falls > rises else "rises" if rises > falls else None
+    away: list[dict] = []
+    count = 0
+    for u, order in items if direction else []:
+        ux, uy = x[i == u][order], y[i == u][order]
+        level = -uy if direction == "falls" else uy  # rising to failure either way
+        if level.size > _PICKED_FROM:
+            count += int(np.sum(np.diff(level) < 0))
+            continue
+        kept = _heading_run(level)
+        needed = {"needed": True} if len(np.unique(ux[kept])) < 2 else {}
+        for k in sorted(set(range(level.size)) - set(kept)):
+            near = max((j for j in kept if j < k), default=min(kept))
+            away.append({"item": str(u), "time": float(ux[k]), "value": float(uy[k]),
+                         "near_time": float(ux[near]), "near_value": float(uy[near]), **needed})
+            count += 1
+    return {"direction": direction, "n_items": len(items), "n_readings": int(x.size), "n_moving_away": count,
+            "moving_away": away if count <= _LISTED_AWAY else []}
+
+
+def _heading_run(level: np.ndarray) -> list[int]:
+    """The longest run of readings that never goes back (its positions), the earliest where several tie."""
+    best = np.ones(level.size, dtype=int)
+    before = np.full(level.size, -1)
+    for k in range(1, level.size):
+        reach = np.where(level[:k] <= level[k], best[:k], 0)
+        if reach.max(initial=0) > 0:
+            before[k] = int(np.argmax(reach))
+            best[k] = int(reach.max()) + 1
+    run, k = [], int(np.argmax(best))
+    while k >= 0:
+        run.append(k)
+        k = int(before[k])
+    return run[::-1]
 
 
 _DEFAULT_ALPHA = 0.10  # 90% two-stage confidence band by default
@@ -187,6 +433,8 @@ def reliability_curves(model, alpha_ci: float = _DEFAULT_ALPHA) -> dict | None:
     ``life_lower``, the reliability's one-sided 90% lower bound (``life_level``),
     whatever ``alpha_ci``: the B-lives' and the design life's lower bounds are
     read off it, by the rule for life bounds (90% one-sided, backend.levels)."""
+    if not hasattr(model, "life_model"):
+        return None  # a wear process: its curve is in its results (wear_process.life_numbers)
     try:
         life = model.life_model
         t_hi = float(life.qf(0.99))
@@ -201,6 +449,7 @@ def reliability_curves(model, alpha_ci: float = _DEFAULT_ALPHA) -> dict | None:
                 out["lower"] = _col(_steady_bound(sf, cb[:, 0], lower=True))
                 out["upper"] = _col(_steady_bound(sf, cb[:, 1], lower=False))
         except Exception:  # pragma: no cover - bounds are optional
+            left_out("degradation.reliability_curves")
             pass
         try:
             lo = np.asarray(model.cb(grid, on="sf", alpha_ci=LIFE_LEVEL_ALPHA, bound="lower"), dtype=float).ravel()
@@ -208,14 +457,17 @@ def reliability_curves(model, alpha_ci: float = _DEFAULT_ALPHA) -> dict | None:
                 out["life_lower"] = _col(_steady_bound(sf, lo, lower=True))
                 out["life_level"] = 1.0 - LIFE_LEVEL_ALPHA
         except Exception:  # pragma: no cover - bounds are optional
+            left_out("degradation.reliability_curves#2")
             pass
         return out
     except Exception:  # pragma: no cover - defensive; curves are optional
+        left_out("degradation.reliability_curves#3")
         return None
 
 
 def _build_payload(model, distribution_id: str, unit: str, measurement_unit: str) -> dict:
     units_payload = []
+    ahead = crossings(model)
     for idx, u in enumerate(model.units):
         mask = model.i == u
         ux = np.asarray(model.x[mask], dtype=float)
@@ -237,6 +489,7 @@ def _build_payload(model, distribution_id: str, unit: str, measurement_unit: str
             "residuals": _col(resid),
             "pseudo_failure_time": pft,
             "censored": censored,
+            "ahead": ahead.get(str(u)),
         })
 
     selection = None
@@ -247,9 +500,23 @@ def _build_payload(model, distribution_id: str, unit: str, measurement_unit: str
                 display_name.lower(),
             )
 
+        early = bool(np.any(np.asarray(model.x, dtype=float) <= 0))
+
+        def _why(name: str):
+            """Why a shape has no AICc: not defined at t <= 0 where there are readings there, or not
+            fitted to every item."""
+            pm = _SURPYVAL_PATHS.get(_path_id(name))
+            if early and pm is not None:
+                try:
+                    pm.check_data(np.asarray(model.x, dtype=float), np.ones(len(model.x)))
+                except ValueError:
+                    return "not defined at time 0, and there are readings there"
+            return "couldn't be fitted to every item's readings"
+
         selection = sorted(
             (
-                {"id": _path_id(name), "name": name, "aicc": float(score)}
+                {"id": _path_id(name), "name": name, "aicc": float(score),
+                 **({} if np.isfinite(score) else {"not_fitted": _why(name)})}
                 for name, score in model.path_selection.items()
             ),
             key=lambda r: (not np.isfinite(r["aicc"]), r["aicc"]),
@@ -265,6 +532,7 @@ def _build_payload(model, distribution_id: str, unit: str, measurement_unit: str
     try:
         mean_life = float(life.mean())
     except Exception:  # pragma: no cover - defensive
+        left_out("degradation._build_payload")
         mean_life = None
 
     payload = {
@@ -296,7 +564,59 @@ def _build_payload(model, distribution_id: str, unit: str, measurement_unit: str
             "curves": curves,
         },
     }
+    if getattr(model, "_app_cov_boundary", False):
+        payload["bounds_caveat"] = BOUNDS_CAVEAT
+    backwards = against_wear(model)
+    if backwards:
+        payload["against_wear"] = backwards
     return _json_safe(payload)
+
+
+def crossings(model) -> dict:
+    """When each fitted item reaches the threshold, from its own readings and the spread of all the items'
+    paths, as a tracked item's prediction is worked out (``predict_item``):
+    ``{item: {time, lower, level}}``, ``lower`` the 90% one-sided lower bound; None where the readings
+    leave no scatter to work a range from (two each) or most of its possible paths never get there."""
+    out: dict = {}
+    if not hasattr(model, "predict_rul"):
+        return out
+    for u in model.units:
+        mask = model.i == u
+        p = predict_item(model, model.x[mask], model.y[mask])
+        gets_there = p.get("method") == "bayesian" and (p.get("prob_never_fails") or 0) <= 0.5
+        lower = (p.get("failure_time_interval") or [None])[0]
+        out[str(u)] = ({"time": p["failure_time"], "lower": lower, "level": 1.0 - LIFE_ALPHA_CI / 2}
+                       if gets_there and p.get("failure_time") is not None and lower is not None else None)
+    return out
+
+
+#: Draws behind a chance of having got there: enough for a tenth of a percent to be steady.
+_CHANCE_SAMPLES = 20_000
+
+
+def reached_by(model, by: float) -> dict:
+    """The chance each fitted item has reached the threshold by the time ``by``, from the same spread of
+    possible paths as ``crossings`` gives its time from: ``{by, items: [{id, chance}], any}``. ``chance`` is
+    None where the readings leave no scatter to work one from; ``any`` is the chance at least one of the
+    others has, taking them as independent (None with none)."""
+    by = float(by)
+    if not np.isfinite(by):
+        raise FitError("The time must be a number.")
+    items = []
+    for u in model.units if hasattr(model, "predict_rul") else []:
+        mask = model.i == u
+        try:
+            pred = model.predict_rul(np.asarray(model.x[mask], dtype=float), np.asarray(model.y[mask], dtype=float),
+                                     n_samples=_CHANCE_SAMPLES, random_state=_RUL_SEED)
+            chance = float(np.mean(np.asarray(pred.samples, dtype=float) <= by))
+        except Exception:  # noqa: BLE001 - no scatter, or a path that can't be drawn from: no chance to give
+            left_out("degradation.reached_by")
+            chance = None
+        items.append({"id": str(u), "chance": chance})
+    known = [x["chance"] for x in items if x["chance"] is not None]
+    # Never less than the likeliest one's own, which a product of (1 - p) is by a rounding error when one stands alone.
+    any_of = max(*known, 1.0 - float(np.prod([1.0 - p for p in known]))) if known else None
+    return {"by": by, "items": items, "any": any_of}
 
 
 # A tracked item's stored prediction: a two-sided 80% interval, whose lower end is the 90%
@@ -343,6 +663,7 @@ def predict_item(model, t, y, alpha_ci: float = LIFE_ALPHA_CI) -> dict:
             "projection": _projection(model, pred.posterior_mean, t, pred),
         })
     except Exception:  # noqa: BLE001 - fall back to the point estimate
+        left_out("degradation.predict_item")
         pass
 
     try:
@@ -360,6 +681,7 @@ def predict_item(model, t, y, alpha_ci: float = LIFE_ALPHA_CI) -> dict:
             "projection": None,
         })
     except Exception as exc:  # noqa: BLE001
+        left_out("degradation.predict_item#2")
         return _json_safe({
             **base,
             "method": "error",
@@ -386,11 +708,13 @@ def _projection(model, theta, t, pred) -> dict | None:
             J = np.asarray(model.path_model.jacobian(grid, *theta), dtype=float)
             cov = np.asarray(pred.posterior_cov, dtype=float)
             se = np.sqrt(np.maximum(np.einsum("ij,jk,ik->i", J, cov, J), 0.0))
-            z = 1.6448536269514722  # 90% two-sided (the rule for bounds other than life's)
+            z = levels.Z  # 90% two-sided (the rule for bounds other than life's)
             out["lo"] = (vals - z * se).tolist()
             out["hi"] = (vals + z * se).tolist()
         except Exception:  # pragma: no cover - band is optional
+            left_out("degradation._projection")
             pass
         return out
     except Exception:  # pragma: no cover - projection is cosmetic
+        left_out("degradation._projection#2")
         return None

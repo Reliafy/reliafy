@@ -1,19 +1,15 @@
 /* The accelerated life model page in the model frame (AltResultView and
    components/alt/). The frame's own layouts (ModelFrame.css) size the tabs;
    these rules only fit the ALT pieces into them. */
-
-.alt-notices { display: flex; flex-direction: column; gap: var(--space-1-5); }
 .alt-notices > * { margin: 0; }
 
 /* Life-stress: the use stress and the figures beside the chart(s). */
 .alt-use-box { padding: var(--space-2) var(--space-4) var(--space-1-5); display: flex; flex-direction: column; gap: var(--space-1-5); border-bottom: 1px solid var(--border-subtle); }
-.alt-use-inputs { display: flex; flex-direction: column; gap: var(--space-2); }
-.alt-use-field { display: flex; flex-direction: column; gap: var(--space-1); min-width: 0; }
-.alt-use-field > span { font-size: var(--fs-12); color: var(--text-secondary); }
-.alt-use-field input { width: 100%; box-sizing: border-box; padding: var(--space-1-5) var(--space-2); font-size: var(--fs-14); }
-.alt-use-hint { margin: 0; font-size: var(--fs-12); color: var(--text-secondary); }
-.alt-use-hint.error-text { color: var(--danger); }
-.alt-ci { display: block; text-align: right; }
+.alt-use-hint { margin: 0; }
+/* The figures under the use stress: the Panel's ruled rows, flush in the compact card. */
+.alt-use-card .pnl-facts.alt-use-facts { margin: 0; border: 0; border-radius: 0; }
+.alt-use-card .alt-use-facts > .pnl-fact { padding: var(--space-3) var(--space-4); align-items: center; }
+.alt-use-card .alt-use-facts .pnl-v { font-size: var(--fs-13); line-height: var(--lh-13); }
 
 /* The Calculator: the answer and the chart, the inputs in a rail on the right. */
 .mf-body .alt-calc.mf-alt-calc {
@@ -29,43 +25,28 @@
 .mf-alt-calc .alt-calc-out > .mf-plot-card { flex: 1 1 auto; }
 .mf-alt-calc .alt-metrics { gap: var(--space-2); }
 .mf-alt-calc .alt-metric { padding: var(--space-1-5) var(--space-3); min-width: 96px; }
-.mf-alt-calc .alt-metric .k { font-size: var(--fs-12); }
-.mf-alt-calc .alt-metric .v { font-size: var(--fs-16); }
+.mf-alt-calc .alt-metric .k { font-size: var(--fs-12); line-height: var(--lh-12); }
+.mf-alt-calc .alt-metric .v { font-size: var(--fs-16); line-height: var(--lh-16); }
 .mf-alt-calc .alt-calc-note { margin: 0; }
 .mf-alt-calc .mf-plot-controls .seg { flex-wrap: wrap; max-width: 100%; }
-.mf-alt-calc .alt-band-note { font-size: var(--fs-12); line-height: var(--lh-12); }
 .mf-alt-calc .alt-calc-rail { min-height: 0; overflow-y: auto; overscroll-behavior: contain; align-self: stretch; }
 .mf-alt-calc .alt-calc-inputs { padding: var(--space-3) var(--space-3) var(--space-3); gap: var(--space-2); }
 .mf-alt-calc .alt-calc-inputs > button { width: 100%; }
 .mf-alt-calc .alt-calc-cis { display: flex; flex-direction: column; gap: var(--space-1); }
-.mf-alt-calc .alt-calc-cis .mini-table { width: 100%; font-size: var(--fs-12); }
-.mf-alt-calc .alt-calc-cis .mini-table td:nth-child(2),
-.mf-alt-calc .alt-calc-cis .mini-table td:nth-child(3),
-.mf-alt-calc .alt-calc-cis .mini-table th:nth-child(3) { text-align: right; white-space: nowrap; }
-.alt-calc-empty {
-  flex: 1 1 auto;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  border: 1px dashed var(--border);
-  border-radius: var(--radius-lg);
-  padding: var(--space-6);
-  text-align: center;
-  color: var(--text-secondary);
-  font-size: var(--fs-14);
-}
-.alt-calc-empty p { max-width: 36em; margin: 0; }
+/* Before the first Compute: the EmptyState fills the answer's place. */
+.alt-calc-before { flex: 1 1 auto; margin-top: 0; max-width: none; }
 
 /* Diagnostics: four checks over the whole width (no side column), two by two. */
 .detail-panel.mf-l3.alt-checks { grid-template-columns: minmax(0, 1fr); }
-.alt-checks .mf-check-foot .muted-line + .muted-line { margin-top: var(--space-0-5); }
-.alt-checks .mf-check .mini-table td, .alt-checks .mf-check .mini-table th { padding-top: var(--space-1); padding-bottom: var(--space-1); }
+.alt-checks .mf-check-foot .text-muted + .text-muted { margin-top: var(--space-0-5); }
 .alt-checks .mf-check tr.current td { background: var(--accent-subtle); }
+/* Best fit's ranking: the whole width and two rows' height, so its table has room. */
+.alt-checks .mf-checks > .alt-best-fit { grid-column: 1 / -1; grid-row: span 2; }
 
 @media (max-width: 720px) {
   .mf-body .alt-calc.mf-alt-calc { display: flex; flex-direction: column; }
   /* The inputs first on a phone: enter, then read the answer below. */
   .mf-alt-calc .alt-calc-rail { order: -1; overflow: visible; }
   .mf-alt-calc .alt-calc-out > .mf-plot-card { flex: none; }
-  .alt-calc-empty { flex: none; }
+  .alt-calc-before { flex: none; }
 }

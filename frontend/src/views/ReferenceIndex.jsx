@@ -3,6 +3,8 @@ import { Link } from "react-router-dom";
 import PublicNav from "../components/PublicNav.jsx";
 import PublicFooter from "../components/PublicFooter.jsx";
 import { families, modifiers, totalEntries } from "../reference.js";
+import ListSearch from "../components/ListSearch.jsx";
+import EmptyState from "../components/ui/EmptyState.jsx";
 
 // Every entry flattened once, for the filter box.
 const ALL = families.flatMap((f) =>
@@ -33,7 +35,7 @@ export default function ReferenceIndex() {
         <header className="blog-head">
           <div className="landing-eyebrow">Reference</div>
           <h1>Every model Reliafy fits</h1>
-          <p>
+          <p className="text-muted lg">
             {totalEntries} models across {families.length} families — parameters,
             functional forms, what each is for, and what to watch out for. The
             parameters and bounds here are generated from the code that does the
@@ -42,12 +44,11 @@ export default function ReferenceIndex() {
         </header>
 
         <div className="ref-search">
-          <input
-            type="search"
+          <ListSearch
             value={q}
-            onChange={(e) => setQ(e.target.value)}
+            onChange={setQ}
             placeholder="Filter models — weibull, cox_ph, arrhenius…"
-            aria-label="Filter models"
+            label="Filter models"
           />
         </div>
 
@@ -57,23 +58,23 @@ export default function ReferenceIndex() {
               <li key={`${e.family}/${e.id}`}>
                 <Link to={`/reference/${e.family}#${e.id}`}>
                   <strong>{e.name}</strong>
-                  <code>{e.id}</code>
-                  <span className="ref-hit-family">{e.familyTitle}</span>
+                  <code className="text-muted xs">{e.id}</code>
+                  <span className="ref-hit-family text-muted sm">{e.familyTitle}</span>
                 </Link>
               </li>
             ))}
-            {hits.length === 0 && <li className="ref-empty">No model matches “{q}”.</li>}
+            {hits.length === 0 && <EmptyState inline as="li" className="ref-nomatch">No model matches “{q}”.</EmptyState>}
           </ul>
         ) : (
           <ul className="blog-posts">
             {families.map((f) => (
               <li key={f.id}>
                 <Link className="blog-card" to={`/reference/${f.id}`}>
-                  <div className="blog-card-meta">
+                  <div className="cluster flex-nowrap text-muted sm">
                     <span>{f.entries.length} models</span>
                   </div>
                   <h3>{f.title}</h3>
-                  <p>{f.description}</p>
+                  <p className="text-muted">{f.description}</p>
                   <span className="blog-more">Open reference →</span>
                 </Link>
               </li>
@@ -84,7 +85,7 @@ export default function ReferenceIndex() {
         {!query && (
           <div className="guide-group">
             <h2 className="guide-group-h">Modifiers</h2>
-            <p className="ref-modifier-intro">
+            <p className="ref-modifier-intro text-muted">
               These aren't models in their own right — they change how a model is
               fitted, and can be combined with the families above.
             </p>
@@ -92,7 +93,7 @@ export default function ReferenceIndex() {
               {modifiers.map((m) => (
                 <li key={m.id}>
                   <strong>{m.name}</strong>
-                  <span>{m.applies_to}</span>
+                  <span className="text-muted">{m.applies_to}</span>
                 </li>
               ))}
             </ul>

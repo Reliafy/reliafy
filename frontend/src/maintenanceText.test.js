@@ -57,3 +57,14 @@ test("a text saved before the limit stays as it is, red, and a change can't be s
   assert.equal(shortened.over, false);
   assert.equal(charCount("x".repeat(30), { max: 20 }).blocked, true);
 });
+
+test("a greyed Create names the missing field", async () => {
+  const { lengthMissing, nameMissing } = await import("./maintenanceText.js");
+  assert.equal(nameMissing("", "the item", "save it"), "Give the item a name to save it.");
+  assert.equal(lengthMissing("x".repeat(4001), "the details", 4000), "Shorten the details to 4,000 characters.");
+  assert.equal(lengthMissing("x".repeat(200), "the title"), null);
+  assert.equal(nameMissing("", "the product"), "Give the product a name to create it.");
+  assert.equal(nameMissing("  "), "Give it a name to create it.");
+  assert.match(nameMissing("x".repeat(201)), /Shorten the name/);
+  assert.equal(nameMissing("Pump"), "");
+});

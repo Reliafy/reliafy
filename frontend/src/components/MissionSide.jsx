@@ -1,18 +1,24 @@
 import { useEffect, useRef, useState } from "react";
-import { calculateMission, getMission, updateMission } from "../api.js";
+import { calculateMission, getMission, refreshPositionMission, updateMission } from "../api.js";
+import { OutOfDate } from "./MissionAnswers.jsx";
 import Chip from "./ui/Chip.jsx";
 import Field from "./ui/Field.jsx";
 import { Select, TextInput } from "./ui/Controls.jsx";
 import QuantityInput from "./ui/QuantityInput.jsx";
-import { CloseIcon, ExpandIcon, ShrinkIcon } from "./icons.jsx";
+import Panel from "./Panel.jsx";
+import { panelMode } from "./panel.js";
 import { saveErrorText } from "../confirm.js";
+import { formatBound } from "../format.js";
 import {
-  BLOCK_STATES, MAX_PHASES, changedPhases, startText, completesText, covStatus, covValueText, isCovRow, isPhaseRow, isRuleRow, lengthText,
+  BLOCK_STATES, MAX_PHASES, changedPhases, startText, completesText, modelsChangedText, covStatus, covValueText, isCovRow, isPhaseRow, isRuleRow, lengthText, missionLengthText,
   pct, phaseKey, phaseOfText, phaseResult, phaseSettingsText, placeholderTitle, placeholderTone, ruleKey, ruleState, ruleText, covKey,
   withBlockState, withValue, isSchedule,
 } from "../explorerMissions.js";
 import PhaseCovValue from "./PhaseCovValue.jsx";
 import "./MissionSide.css";
+import EmptyState from "./ui/EmptyState.jsx";
+import Section from "./ui/Section.jsx";
+import Reason from "./ui/Reason.jsx";
 
 // The details beside the Missions tab's tree for the row picked (Derryn, 15 Nov 2026: "I want the
 // mission, and the phases to have their own details panel"), the Modelling tab's pattern: a mission
@@ -76,45 +82,42 @@ export default function MissionSide({ r, phone, expanded, onExpand, onCollapse, 
     }
   };
   const atPhase = (i, fn) => (rows) => rows.map((p, j) => (j === i ? { ...p, ...fn(p) } : p));
+  // An out-of-date mission (a position's model in use changed since it was built): each such block
+  // takes the model in use now, then it's worked out again.
+  const refreshMission = async () => {
+    setBusy(true);
+    setError(null);
+    try {
+      const got = await refreshPositionMission(m.out_of_date.position_id, rbd.id);
+      await calculateMission(rbd.id, m.id).catch(() => null);
+      if (live.current) onChanged?.(`Refreshed ${m.name}: ${(got.refreshed || []).map((b) => `${b.label} now uses ${b.now}`).join("; ") || "already up to date"}.`);
+    } catch (e) {
+      if (live.current) setError(e.status ? saveErrorText(e, { offline: navigator.onLine === false }) : e.message);
+    } finally {
+      if (live.current) setBusy(false);
+    }
+  };
 
   const kind = isCovRow(r) ? `Covariate · ${cap(r.ref.cov.role || "use")}` : isRuleRow(r) ? "Node status rule"
     : isPhaseRow(r) ? phaseOfText(r.ref.phase) : "Mission";
   const where = isPhaseRow(r) ? `In ${m.name}` : isCovRow(r) || isRuleRow(r) ? `${r.ref.phase.name} · ${m.name}`
     : plainMission(m) ? (m.phases ? `${lengthText(m.duration, m.unit)} · ${startText(m).toLowerCase()}` : "No length yet")
-      : m.phases ? `${m.phases} phase${m.phases === 1 ? "" : "s"} · ${lengthText(m.duration, m.unit)}` : "No phases yet";
+      : m.phases ? `${m.phases} phase${m.phases === 1 ? "" : "s"} · ${missionLengthText(m)}` : "No phases yet";
 
-  const props = { r, m, rbd, busy, viewOnly, savePhases, atPhase, onAction, onSelect };
+  const props = { r, m, rbd, busy, viewOnly, savePhases, refreshMission, atPhase, onAction, onSelect };
   return (
-    <aside className={"rw-panel mt-panel msd-panel" + (phone ? " sheet" : "") + (expanded ? " is-expanded" : "")} aria-label="Details"
-           onKeyDown={(e) => {
-             if (e.key !== "Escape" || e.defaultPrevented || e.target.closest("input, textarea, select, .sel-trigger, .sel-menu")) return;
-             e.stopPropagation();
-             if (expanded) onCollapse(); else onClose();
-           }}>
-      <div className="rw-panel-top">
-        <div className="rw-panel-head">
-          <div className="rw-panel-kind">{kind}</div>
-          <div className="rw-panel-btns">
-            {!phone && (expanded ? (
-              <button type="button" className="ghost sm rw-x" onClick={onCollapse} title="Show the table again, with these details beside it (Esc)" aria-label="Back to table"><ShrinkIcon /></button>
-            ) : (
-              <button type="button" className="ghost sm rw-x" onClick={onExpand} title="Show these details across the table, the tree kept beside them" aria-label="Expand the details"><ExpandIcon /></button>
-            ))}
-            <button type="button" className="ghost sm rw-x" onClick={onClose} aria-label="Close the details" title="Close (Esc)"><CloseIcon /></button>
-          </div>
-        </div>
-        <h2 className="rw-panel-title" tabIndex={-1} ref={headingRef}>{r.ref.name || "(no name)"}</h2>
-        <p className="rw-sum msd-where">{where}</p>
-      </div>
-      <div className="rw-pbody msd-body" aria-busy={busy || undefined}>
-        {viewOnly && <p className="rim-tquiet">{viewOnly}</p>}
+    <Panel mode={panelMode({ phone, expanded })} className="mt-panel msd-panel" ariaLabel="Details" kind={kind}
+           title={r.ref.name || "(no name)"} headingRef={headingRef} sub={where}
+           onExpand={onExpand} onCollapse={onCollapse} onClose={onClose} busy={busy}>
+      <Panel.Section className="msd-body">
+        {viewOnly && <p className="text-muted sm wrap-anywhere m-0">{viewOnly}</p>}
         {error && <p className="field-error" role="alert">Not saved: {error}</p>}
         {isCovRow(r) ? <CovDetails {...props} />
           : isRuleRow(r) ? <RuleDetails {...props} />
             : isPhaseRow(r) ? <PhaseDetails {...props} addRule={addRule} />
               : <MissionDetails {...props} />}
-      </div>
-    </aside>
+      </Panel.Section>
+    </Panel>
   );
 }
 
@@ -125,7 +128,7 @@ const cap = (t) => String(t || "").charAt(0).toUpperCase() + String(t || "").sli
 
 // ---- a mission ---------------------------------------------------------------------------------
 
-function MissionDetails({ r, m, rbd, busy, viewOnly, savePhases, onAction, onSelect }) {
+function MissionDetails({ r, m, rbd, busy, viewOnly, savePhases, refreshMission: refresh, onAction, onSelect }) {
   const [name, setName] = useState(m.name);
   useEffect(() => setName(m.name), [m.name]);
   const res = m.result;
@@ -134,29 +137,32 @@ function MissionDetails({ r, m, rbd, busy, viewOnly, savePhases, onAction, onSel
   const trimmed = name.trim();
   const plain = plainMission(m);
   const lb = res?.lower_bound;
+  const lowerText = res?.reliability != null && lb ? formatBound(res.reliability, { lower: lb.lower }, { side: "lower", level: lb.confidence, fmt: pct }) : "";
   return (
     <>
       <section aria-label="The answer" className="msd-answer">
-        {!names.length ? <p className="rim-tquiet">{plain ? "No length yet: open it in the mission editor to give it one." : "No phases yet: add one to work the mission out."}</p>
-          : !res ? <p className="rim-tquiet">Working the mission out…</p>
+        {!names.length ? <p className="text-muted sm wrap-anywhere m-0">{plain ? "No length yet: open it in the mission editor to give it one." : "No phases yet: add one to work the mission out."}</p>
+          : !res ? <p className="text-muted sm wrap-anywhere m-0">Working the mission out…</p>
             : res.reliability == null ? (
               <p><Chip tone="warning">Needs values</Chip> {res.through ? `Worked out to the end of ${res.through.phase} (${pct(res.through.reliability)} still going).` : "A phase still needs covariate values."}</p>
             ) : (
               <p className="msd-big">
                 <span className="msd-figure">{completesText(m)}</span> chance of completing the mission
                 {placeholderTone(res) ? <> <Chip tone={placeholderTone(res)} title={placeholderTitle(res)}>Placeholders</Chip></> : null}
+                {/* Its one-sided lower bound on the line under the figure, the row form (format.md). */}
+                {lowerText ? <span className="text-muted sm msd-sub wrap-anywhere">{lowerText}</span> : null}
               </p>
             )}
-        {res?.reliability != null && lb && <p>At least <b>{pct(lb.lower)}</b> ({Math.round(lb.confidence * 100)}% one-sided lower bound).</p>}
-        {res?.reliability != null && <p className="rim-tquiet">{res.method === "simulated" ? "Simulated" : "Worked out exactly"} {plain ? `${startText(m).toLowerCase()}, ` : "from each block's model at its point values, "}over {lengthText(m.duration, m.unit)}.</p>}
+        {res?.models_changed?.length > 0 && <p className="ml-stale" role="note">{modelsChangedText(res)}</p>}
+        {res?.reliability != null && !m.out_of_date && !res.models_changed && <p className="text-muted sm wrap-anywhere m-0">{res.method === "simulated" ? "Simulated" : "Worked out exactly"} {plain ? `${startText(m).toLowerCase()}, ` : "from each block's model at its point values, "}over {lengthText(m.duration, m.unit)}.</p>}
       </section>
+      {m.out_of_date && <OutOfDate stale={m.out_of_date} busy={busy} onRefresh={viewOnly ? null : () => refresh()} />}
 
       {!plain && (
-      <section aria-labelledby={`msd-ph-${r.key}`}>
-        <h3 className="ml-h" id={`msd-ph-${r.key}`}>Phases, in order</h3>
+      <Section id={`msd-ph-${r.key}`} title="Phases, in order">
         {names.length ? (
           <div className="maint-scroll">
-            <table className="msd-table">
+            <table className="table table-compact">
               <thead><tr><th scope="col">#</th><th scope="col">Phase</th><th scope="col" className="num">Length</th><th scope="col" className="num">Gets through</th></tr></thead>
               <tbody>
                 {names.map((n, i) => {
@@ -174,25 +180,24 @@ function MissionDetails({ r, m, rbd, busy, viewOnly, savePhases, onAction, onSel
               <tfoot><tr><td /><th scope="row">In all</th><td className="num">{lengthText(m.duration, m.unit)}</td><td className="num">{res?.reliability != null ? pct(res.reliability) : "—"}</td></tr></tfoot>
             </table>
           </div>
-        ) : <p className="rim-tquiet">None yet.</p>}
-        <div className="msd-actions">
+        ) : <EmptyState inline>None yet.</EmptyState>}
+        <div className="actions items-stretch">
           <button type="button" className="secondary sm" disabled={!!viewOnly || busy || names.length >= MAX_PHASES}
-                  title={names.length >= MAX_PHASES ? `A mission has at most ${MAX_PHASES} phases.` : undefined}
                   onClick={() => onAction(r, "mission-phase-add")}>Add a phase</button>
+          {names.length >= MAX_PHASES && <Reason>A mission has at most {MAX_PHASES} phases.</Reason>}
         </div>
-      </section>
+      </Section>
       )}
 
-      <section aria-labelledby={`msd-rbd-${r.key}`}>
-        <h3 className="ml-h" id={`msd-rbd-${r.key}`}>Its RBD</h3>
+      <Section id={`msd-rbd-${r.key}`} title="Its RBD">
         <p className="msd-line">Flies <b>{rbd.name}</b>{rbd.unit ? `, in ${String(rbd.unit).toLowerCase()}` : ""}.{plain ? " Its length and the age it starts at are set in the mission editor." : " Covariates come from the life models in it; node status rules set a block's state in a phase."}</p>
-        <div className="msd-actions">
+        <div className="actions items-stretch">
           <button type="button" className="secondary sm" onClick={() => onAction(r, "mission-rbd")}>Open in the RBD builder</button>
           <button type="button" className="secondary sm" onClick={() => onAction(r, "mission-open")}>Open in the mission editor</button>
         </div>
-      </section>
+      </Section>
 
-      <form className="msd-form" onSubmit={(e) => {
+      <form className="msd-form stack" onSubmit={(e) => {
         e.preventDefault();
         if (trimmed && trimmed !== m.name) savePhases((rows) => rows, `Renamed the mission ${trimmed}.`, { name: trimmed });
       }}>
@@ -201,7 +206,7 @@ function MissionDetails({ r, m, rbd, busy, viewOnly, savePhases, onAction, onSel
         </Field>
         <button type="submit" className="secondary sm" disabled={!!viewOnly || busy || !trimmed || trimmed === m.name}>Rename</button>
       </form>
-      <div className="msd-actions msd-end">
+      <div className="actions items-stretch msd-end">
         <button type="button" className="secondary danger sm" disabled={!!viewOnly || busy} onClick={() => onAction(r, "mission-delete")}>Delete the mission…</button>
       </div>
     </>
@@ -217,30 +222,61 @@ function PhaseDetails({ r, m, rbd, busy, viewOnly, savePhases, atPhase, onAction
   const [name, setName] = useState(r.ref.phase.name);
   const [len, setLen] = useState(r.ref.phase.duration ?? "");
   const [adding, setAdding] = useState(addRule);
+  // What the phase counts besides time (landings, starts): a box for each measure its blocks count.
+  const measures = m.measures || [];
+  const usedText = (u) => Object.fromEntries(measures.map((k) => [k, u?.[k] ?? ""]));
+  const [use, setUse] = useState(() => usedText(r.ref.phase.usage));
+  const useKey = JSON.stringify(r.ref.phase.usage || {});
+  // A one-shot block's demands in the phase (how many times it is called on), a box for each, as the
+  // builder has: blank in every phase, it is called on its own number of times in the first phase that
+  // needs it.
+  const shots = m.one_shots || [];
+  const shotText = (d) => Object.fromEntries(shots.map((b) => [b.id, d?.[b.id] ?? ""]));
+  const [calls, setCalls] = useState(() => shotText(r.ref.phase.demands));
+  const callsKey = JSON.stringify(r.ref.phase.demands || {});
   useEffect(() => { setName(r.ref.phase.name); setLen(r.ref.phase.duration ?? ""); }, [r.key, r.ref.phase.name, r.ref.phase.duration]);
+  useEffect(() => { setUse(usedText(r.ref.phase.usage)); }, [r.key, useKey, measures.join("|")]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { setCalls(shotText(r.ref.phase.demands)); }, [r.key, callsKey, shots.map((b) => b.id).join("|")]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { if (addRule) setAdding(true); }, [addRule, r.key]);
   const unit = String(m.unit || "").toLowerCase();
   const n = Number(len);
   const lenOk = String(len).trim() !== "" && Number.isFinite(n) && n >= 0;
-  const changed = name.trim() !== r.ref.phase.name || (lenOk && n !== Number(r.ref.phase.duration));
+  const useOk = measures.every((k) => String(use[k] ?? "").trim() === "" || (Number.isFinite(Number(use[k])) && Number(use[k]) >= 0));
+  const useChanged = measures.some((k) => String(use[k] ?? "").trim() !== String(r.ref.phase.usage?.[k] ?? ""));
+  const callOk = (v) => String(v ?? "").trim() === "" || (Number.isInteger(Number(v)) && Number(v) >= 0);
+  const callsOk = shots.every((b) => callOk(calls[b.id]));
+  const callsChanged = shots.some((b) => String(calls[b.id] ?? "").trim() !== String(r.ref.phase.demands?.[b.id] ?? ""));
+  const changed = name.trim() !== r.ref.phase.name || (lenOk && n !== Number(r.ref.phase.duration)) || (useOk && useChanged)
+    || (callsOk && callsChanged);
+  // The phase's demands as saved: blanks dropped, so a block left blank falls back to its own count.
+  const demandsOf = (p) => {
+    const out = { ...(p.demands || {}) };
+    for (const b of shots) {
+      const t = String(calls[b.id] ?? "").trim();
+      if (t === "") delete out[b.id];
+      else out[b.id] = Number(t);
+    }
+    return out;
+  };
   const ruled = new Set((settings.rules || []).map((x) => x.block));
   const free = (m.blocks || []).filter((b) => !ruled.has(b.id));
   return (
     <>
       <section aria-label="The answer" className="msd-answer">
-        {!pr ? <p className="rim-tquiet">Not worked out yet.</p>
+        {!pr ? <p className="text-muted sm wrap-anywhere m-0">Not worked out yet.</p>
           : pr.waiting ? <p><Chip tone="warning">Needs values</Chip> A covariate below needs a value before this phase can be worked out.</p>
             : (
               <p className="msd-big"><span className="msd-figure">{pr.completes == null ? "—" : pct(pr.completes)}</span> chance of getting through it, once started
-                {pr.atEnd != null && <span className="rim-tquiet msd-sub"> · the mission is still going at its end with {pct(pr.atEnd)}</span>}</p>
+                {pr.atEnd != null && <span className="text-muted sm msd-sub wrap-anywhere"> · the mission is still going at its end with {pct(pr.atEnd)}</span>}</p>
             )}
-        <p className="rim-tquiet">{phaseSettingsText(settings)}.</p>
+        <p className="text-muted sm wrap-anywhere m-0">{phaseSettingsText(settings)}.</p>
       </section>
 
-      <form className="msd-form" onSubmit={(e) => {
+      <form className="msd-form stack" onSubmit={(e) => {
         e.preventDefault();
-        if (!changed || !name.trim() || !lenOk) return;
-        savePhases(atPhase(index, () => ({ name: name.trim(), duration: n })), `Saved ${name.trim()}.`);
+        if (!changed || !name.trim() || !lenOk || !useOk || !callsOk) return;
+        savePhases(atPhase(index, (p) => ({ name: name.trim(), duration: n, ...(measures.length ? { usage: { ...(p.usage || {}), ...use } } : {}),
+          ...(shots.length ? { demands: demandsOf(p) } : {}) })), `Saved ${name.trim()}.`);
       }}>
         <Field label="Name">
           <TextInput value={name} maxLength={80} disabled={!!viewOnly || busy} onChange={(e) => setName(e.target.value)} />
@@ -248,11 +284,25 @@ function PhaseDetails({ r, m, rbd, busy, viewOnly, savePhases, atPhase, onAction
         <Field label="Duration" error={lenOk ? null : "A duration of 0 or more."}>
           <QuantityInput label={`Duration${unit ? ` (${unit})` : ""}`} suffix={unit} min="0" value={len} disabled={!!viewOnly || busy} onChange={setLen} />
         </Field>
-        <button type="submit" className="secondary sm" disabled={!!viewOnly || busy || !changed || !name.trim() || !lenOk}>Save</button>
+        {measures.map((k) => (
+          <Field key={k} label={k} error={useOk || String(use[k] ?? "").trim() === "" || (Number.isFinite(Number(use[k])) && Number(use[k]) >= 0) ? null : "A count of 0 or more."}
+                 help={`Blocks with a life in ${k.toLowerCase()} wear by this count, not the duration.`}>
+            <QuantityInput label={`${k} in ${r.ref.phase.name}`} suffix={k.toLowerCase()} min="0" placeholder="0" value={use[k] ?? ""}
+                           disabled={!!viewOnly || busy} onChange={(x) => setUse((u) => ({ ...u, [k]: x }))} />
+          </Field>
+        ))}
+        {shots.map((b) => (
+          <Field key={b.id} label={`${b.label}: times called on`} error={callOk(calls[b.id]) ? null : "A whole number of 0 or more."}
+                 help="Blank in every phase: its own count, at the first phase that needs it.">
+            <QuantityInput label={`${b.label}: times called on in ${r.ref.phase.name}`} suffix="times" min="0" step="1" inputMode="numeric"
+                           placeholder="its own" value={calls[b.id] ?? ""} disabled={!!viewOnly || busy}
+                           onChange={(x) => setCalls((c) => ({ ...c, [b.id]: x }))} />
+          </Field>
+        ))}
+        <button type="submit" className="secondary sm" disabled={!!viewOnly || busy || !changed || !name.trim() || !lenOk || !useOk || !callsOk}>Save</button>
       </form>
 
-      <section aria-labelledby={`msd-cov-${r.key}`}>
-        <h3 className="ml-h" id={`msd-cov-${r.key}`}>Covariates in this phase</h3>
+      <Section id={`msd-cov-${r.key}`} title="Covariates in this phase">
         {(settings.covariates || []).length ? (
           <ul className="msd-list">
             {settings.covariates.map((c) => {
@@ -260,28 +310,27 @@ function PhaseDetails({ r, m, rbd, busy, viewOnly, savePhases, atPhase, onAction
               return (
                 <li key={c.name}>
                   <button type="button" className="link" onClick={() => onSelect?.(covKey(rbd.id, m.id, index, c.name))}>{c.name}</button>
-                  <span className={st.flag ? "" : "msd-val"} title={st.title}>
+                  <span className={st.flag ? "" : "msd-val text-muted"} title={st.title}>
                     {st.flag === "needs" ? <Chip tone="warning">Needs a value</Chip> : st.flag === "unset" ? <Chip tone="neutral">{st.text}</Chip> : st.text}
                   </span>
                 </li>
               );
             })}
           </ul>
-        ) : <p className="rim-tquiet">None: no life model in the mission&apos;s RBD takes covariates. A proportional-hazards, accelerated life or covariate model adds its own here.</p>}
-      </section>
+        ) : <p className="text-muted sm wrap-anywhere m-0">None: no life model in the mission&apos;s RBD takes covariates. A proportional-hazards, accelerated life or covariate model adds its own here.</p>}
+      </Section>
 
-      <section aria-labelledby={`msd-rule-${r.key}`}>
-        <h3 className="ml-h" id={`msd-rule-${r.key}`}>Node status rules</h3>
+      <Section id={`msd-rule-${r.key}`} title="Node status rules">
         {(settings.rules || []).length ? (
           <ul className="msd-list">
             {settings.rules.map((x) => (
               <li key={x.block}>
                 <button type="button" className="link" onClick={() => onSelect?.(ruleKey(rbd.id, m.id, index, x.block))}>{x.label}</button>
-                <span className="msd-val">{ruleText(x)}</span>
+                <span className="msd-val text-muted">{ruleText(x)}</span>
               </li>
             ))}
           </ul>
-        ) : <p className="rim-tquiet">None: every block is working in this phase.</p>}
+        ) : <p className="text-muted sm wrap-anywhere m-0">None: every block is working in this phase.</p>}
         {adding ? (
           <RuleForm blocks={free} busy={busy} onCancel={() => setAdding(false)}
                     onSave={async ({ block, state, dormancy, start }) => {
@@ -291,15 +340,15 @@ function PhaseDetails({ r, m, rbd, busy, viewOnly, savePhases, atPhase, onAction
                       if (ok) setAdding(false);
                     }} />
         ) : (
-          <div className="msd-actions">
+          <div className="actions items-stretch">
             <button type="button" className="secondary sm" disabled={!!viewOnly || busy || !free.length}
-                    title={!free.length ? "Every block has a rule in this phase already." : undefined}
                     onClick={() => setAdding(true)}>Add node status rule…</button>
+            {!free.length && <Reason>Every block has a rule in this phase already.</Reason>}
           </div>
         )}
-      </section>
+      </Section>
 
-      <div className="msd-actions msd-end">
+      <div className="actions items-stretch msd-end">
         <button type="button" className="secondary sm" disabled={!!viewOnly || busy || index === 0} onClick={() => onAction(r, "mission-phase-earlier")}>Move earlier</button>
         <button type="button" className="secondary sm" disabled={!!viewOnly || busy || index >= of - 1} onClick={() => onAction(r, "mission-phase-later")}>Move later</button>
         <button type="button" className="secondary sm" onClick={() => onAction(r, "mission-phase-open")}>Open in the mission editor</button>
@@ -324,7 +373,7 @@ export function RuleForm({ blocks = null, initial = null, busy = false, onSave, 
   const startOk = state !== "standby" || (String(starts).trim() !== "" && Number.isFinite(p) && p >= 0 && p <= 100);
   const help = BLOCK_STATES.find((s) => s.id === state)?.title;
   return (
-    <form className="msd-form msd-rule" onSubmit={(e) => {
+    <form className="msd-form stack msd-rule" onSubmit={(e) => {
       e.preventDefault();
       if (!block || !dormOk || !startOk) return;
       const standby = state === "standby";
@@ -354,7 +403,7 @@ export function RuleForm({ blocks = null, initial = null, busy = false, onSave, 
           <QuantityInput label="Chance it starts (%)" suffix="%" chars={4} min="0" max="100" value={starts} disabled={busy} onChange={setStarts} />
         </Field>
       )}
-      <div className="msd-actions">
+      <div className="actions items-stretch">
         <button type="submit" disabled={busy || !block || !dormOk || !startOk}>{initial ? "Save" : "Add the rule"}</button>
         {onCancel && <button type="button" className="secondary" onClick={onCancel} disabled={busy}>Cancel</button>}
         {onRemove && <button type="button" className="secondary danger" onClick={onRemove} disabled={busy}>Delete…</button>}
@@ -370,7 +419,7 @@ function RuleDetails({ r, busy, viewOnly, savePhases, atPhase, onAction }) {
   return (
     <>
       <p className="msd-big"><span className="msd-figure-sm">{ruleText(rule)}</span> in {phase.name}</p>
-      <p className="rim-tquiet">Blocks without a rule are working (running, ageing, able to fail). This one is set for this phase only; the block keeps its age across the whole mission.</p>
+      <p className="text-muted sm wrap-anywhere m-0">Blocks without a rule are working (running, ageing, able to fail). This one is set for this phase only; the block keeps its age across the whole mission.</p>
       {viewOnly ? null : (
         <RuleForm key={r.key} initial={rule} busy={busy}
                   onSave={({ state, dormancy, start }) => savePhases(atPhase(phase.index, (p) => withBlockState(p, rule.block, state, dormancy, start)),
@@ -398,10 +447,10 @@ function CovDetails({ r, busy, viewOnly, savePhases, atPhase, onAction }) {
     <>
       <p className="msd-big">
         {st.flag === "needs" ? <Chip tone="warning">Needs a value</Chip>
-          : st.flag === "unset" ? <><Chip tone="neutral">Not set</Chip> <span className="rim-tquiet">{st.title}{cov.used != null ? `: ${covValueText(cov.used, unit)}` : ""}.</span></>
+          : st.flag === "unset" ? <><Chip tone="neutral">Not set</Chip> <span className="text-muted sm wrap-anywhere">{st.title}{cov.used != null ? `: ${covValueText(cov.used, unit)}` : ""}.</span></>
             : <span className="msd-figure-sm">{st.text}</span>}
       </p>
-      <form className="msd-form" onSubmit={(e) => {
+      <form className="msd-form stack" onSubmit={(e) => {
         e.preventDefault();
         if (!ok || same) return;
         const v = sched ? value : String(value).trim() === "" ? "" : choice ? value : num;
@@ -422,16 +471,15 @@ function CovDetails({ r, busy, viewOnly, savePhases, atPhase, onAction }) {
                        disabled={!!viewOnly || busy} onChange={(e) => setValue(e.target.value)} />
           )} />
         </Field>
-        <div className="msd-actions">
+        <div className="actions items-stretch">
           <button type="submit" disabled={!!viewOnly || busy || !ok || same}>Save</button>
           <button type="button" className="secondary" disabled={!!viewOnly || busy || cov.value == null} onClick={() => onAction(r, "mission-cov-clear")}>Clear the value</button>
         </div>
       </form>
-      <section aria-label="What it feeds">
-        <h3 className="ml-h">Feeds</h3>
+      <Section title="Feeds">
         <p className="msd-line">{(cov.feeds || []).join(", ") || "—"}{cov.role ? ` · ${cap(cov.role)} covariate` : ""}</p>
-        <p className="rim-tquiet">It comes from the life models in the mission&apos;s RBD, so it&apos;s listed in every phase and goes when no model uses it. A block&apos;s own value for a phase is set in the mission editor.</p>
-      </section>
+        <p className="text-muted sm wrap-anywhere m-0">It comes from the life models in the mission&apos;s RBD, so it&apos;s listed in every phase and goes when no model uses it. A block&apos;s own value for a phase is set in the mission editor.</p>
+      </Section>
     </>
   );
 }

@@ -17,6 +17,7 @@
 // At most MAX_ITEMS items at each level: the middle's overflow folds into "More ›".
 //
 // Pure functions (no React), tested in menuStandard.test.js.
+import { formatCount } from "./format.js";
 
 export const MAX_ITEMS = 10;
 
@@ -261,7 +262,7 @@ export function menuProblems(items, { max = MAX_ITEMS } = {}) {
 export function counted(one, n, noun = "tasks") {
   if (!(n > 1)) return one;
   const verb = String(one).replace(/…$/, "");
-  return `${verb} ${n.toLocaleString("en-AU")} ${noun}${String(one).endsWith("…") ? "…" : ""}`;
+  return `${verb} ${formatCount(n)} ${noun}${String(one).endsWith("…") ? "…" : ""}`;
 }
 
 // The ids every surface handles the same way, whatever the row: Copy link puts `url` on the

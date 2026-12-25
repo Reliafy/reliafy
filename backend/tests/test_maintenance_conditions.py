@@ -3,6 +3,7 @@ are exposed to (Outdoor, Seawater, Zone 1, Ambient temperature). A register of t
 workspace's own, applied to things and inherited down the trees when read.
 (Condition monitoring, measurement points with alarms, is test_maintenance_condition.py.)"""
 
+from backend.maintenance import runtime as maintenance_runtime
 import json
 
 import mongomock
@@ -289,7 +290,6 @@ def test_positions_inside_an_item_take_the_items_and_its_positions_conditions(m)
 
 
 def test_removing_applies_only_to_what_is_set_there_and_limits_hold(m, monkeypatch):
-    from backend.maintenance import service
 
     p = _plant(m)
     outdoor = m.create_condition("Outdoor")
@@ -298,12 +298,12 @@ def test_removing_applies_only_to_what_is_set_there_and_limits_hold(m, monkeypat
         m.remove_condition(p["pump"]["id"], outdoor["id"])
     with pytest.raises(NotFound):
         m.apply_condition(m.create_task(p["pump"]["id"], "Grease", 6)["id"], outdoor["id"])
-    monkeypatch.setattr(service, "MAX_CONDITIONS_EACH", 1)
+    monkeypatch.setattr("backend.maintenance.core.limits.MAX_CONDITIONS_EACH", 1)
     other = m.create_condition("Coastal")
     with pytest.raises(LimitReached):
         m.apply_condition(p["site"]["id"], other["id"])
     m.apply_condition(p["site"]["id"], outdoor["id"], note="changing one already there is fine")
-    monkeypatch.setattr(service, "MAX_CONDITIONS", 2)
+    monkeypatch.setattr("backend.maintenance.core.limits.MAX_CONDITIONS", 2)
     with pytest.raises(LimitReached):
         m.create_condition("Third")
 
@@ -317,7 +317,6 @@ def api(monkeypatch):
     from backend import config, db
     from backend.auth import get_current_user
     from backend.main import app
-    from backend.routers import maintenance as router
 
     monkeypatch.setattr(config, "AUTH_DISABLED", False)
     monkeypatch.setattr(config, "BILLING_ENABLED", False)
@@ -326,7 +325,7 @@ def api(monkeypatch):
     test_db = mongomock.MongoClient()["maint_conditions_api"]
     monkeypatch.setattr(db, "_db", test_db)
     monkeypatch.setattr(db, "_simulated", True)
-    monkeypatch.setattr(router, "_store", GraphStore(":memory:", PROJECTORS))
+    monkeypatch.setattr(maintenance_runtime, "_store", GraphStore(":memory:", PROJECTORS))
     user = {"uid": "user-c2", "email": "c@example.org", "name": "C", "email_verified": True}
     test_db.users.insert_one({"_id": "user-c2", "email": "c@example.org", "name": "C", "email_verified": True})
     app.dependency_overrides[get_current_user] = lambda: user

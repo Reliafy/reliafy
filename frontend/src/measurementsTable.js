@@ -8,14 +8,17 @@
 // Pure functions, tested in measurementsTable.test.js. The tab draws them as
 // rows of the tree (explorerMeasurements.js, components/MeasurementTable.jsx).
 
-import { toCsv } from "./csv.js";
+import { sheetCsv } from "./csv.js";
 import { nextSort, sortParam } from "./lsaTab.js";
-import { dayText, numberText } from "./measuringPoint.js";
+import { dayOf } from "./dates.js";
+import { dayText, fedValueText, readingValueText } from "./measuringPoint.js";
 import { consumableState, monthlyTotals, qtyText, stockText } from "./consumables.js";
 import {
-  STATES, channelChip, channelPlace, channelValues, isFed, isSetting, needsAttention, nextReadingOn, placeOf, pointChip,
+  STATES, channelChip, channelPlace, channelValues, isFed, isSetting, needsAttention, nextReading, nextReadingOn, placeOf, pointChip,
   pointState, readingDue, recentValues, withUnit,
 } from "./measurementsTab.js";
+import { typedNumber } from "./typedNumber.js";
+import { canReplaceMeter, meterReading } from "./restarts.js";
 
 export { nextSort, sortParam };
 
@@ -23,10 +26,10 @@ export const MEAS_COLUMNS = [
   { id: "position", label: "Position", width: 170, title: "The position (or item) it's on" },
   { id: "point", label: "Point", width: 200, title: "Its name, and the tag a feed sends" },
   { id: "kind", label: "Kind", width: 104, title: "Condition, setting, counter, or fed (a sensor or a feed sends it)" },
-  { id: "latest", label: "Latest", width: 150, num: true, title: "The latest value, and when" },
+  { id: "latest", label: "Latest", width: 170, num: true, align: "num", title: "The latest value, and when" },
   { id: "state", label: "State", width: 150, title: "OK, needs attention, a reading due, or no reading yet; a setting says when it was set" },
   { id: "trend", label: "Trend", width: 132, title: "The recent values (a setting: a step line)" },
-  { id: "due", label: "Next due", width: 112, title: "When the next hand reading falls due, by its usual round" },
+  { id: "due", label: "Next due", width: 112, title: "When the next hand reading falls due: the last reading plus the interval of the task that reads it; with no task, an estimate from its usual gap" },
   { id: "record", label: "Record", width: 128, title: "Type a value and press Enter to record it now" },
 ];
 export const DEFAULT_MEAS_COLUMNS = MEAS_COLUMNS.map((c) => c.id);
@@ -60,7 +63,7 @@ export function rowState(r, today) {
   const chip = pointChip(r, today);
   if (isSetting(r)) {
     return r.reading != null
-      ? { label: `Set ${dayText(String(r.read_at || "").slice(0, 10))}`, tone: "accent", rank: 5, title: chip.title }
+      ? { label: `Set ${dayText(r.read_at)}`, tone: "accent", rank: 5, title: chip.title }
       : { label: "Not set", tone: "neutral", rank: 5, title: chip.title };
   }
   const s = pointState(r, today);
@@ -89,6 +92,8 @@ export function tableRows(points = [], channels = [], today, fittedAt = new Map(
       value: p.reading, unit: p.unit || "", when: p.read_at ? String(p.read_at) : null,
       state: rowState(p, today), values: recentValues(p, 12), step: isSetting(p),
       due: isSetting(p) ? null : (p.reading == null && readingDue(p, today) ? today : nextReadingOn(p)),
+      // An estimate from past gaps (no task reads it): the cell says so ("≈ 15 Nov").
+      dueEstimate: !isSetting(p) && p.reading != null && nextReading(p)?.basis === "gaps",
       canRecord: p.source === "manual" && !p.derived && !p.retired,
       attention: isSetting(p) ? false : needsAttention(p, today),
     });
@@ -121,7 +126,12 @@ export function tableRows(points = [], channels = [], today, fittedAt = new Map(
 }
 
 // When a value was taken, short: "18 Oct 2026" (a feed's instant: its day).
-export const whenText = (when) => (when ? dayText(String(when).slice(0, 10)) : "");
+export const whenText = (when) => (when ? dayText(when) : "");
+
+// A row's latest value with its unit: a fed one to the figures that say its size, one typed as it was typed
+// (`whole`: a fed one as it came, for the tooltip).
+export const valueText = (r, { whole = false } = {}) =>
+  (r.value == null ? "" : withUnit((r.kind === "Fed" && !whole ? fedValueText : readingValueText)(r.value), r.unit));
 
 // What a column shows for a row (and what it searches by).
 export function cellText(r, col) {
@@ -129,7 +139,7 @@ export function cellText(r, col) {
     case "position": return r.place.name;
     case "point": return [r.name, r.tag].filter(Boolean).join(" ");
     case "kind": return r.kind;
-    case "latest": return r.value == null ? "" : `${withUnit(numberText(r.value), r.unit)} ${whenText(r.when)}`.trim();
+    case "latest": return r.value == null ? "" : `${valueText(r)} ${whenText(r.when)}`.trim();
     case "state": return r.state.label;
     case "due": return r.due ? dayText(r.due) : "";
     default: return "";
@@ -184,17 +194,18 @@ export function sortRows(rows, keys = []) {
 // A value typed in the Record box: a number, or the reason it isn't one (or is
 // outside a setting's allowed range).
 export function checkValue(text, point) {
-  const t = String(text ?? "").trim().replace(",", ".");
-  if (t === "") return { error: "Type a value" };
-  const v = Number(t);
-  if (!Number.isFinite(v)) return { error: "Not a number" };
+  const v = typedNumber(text);
+  if (v === null) return { error: "Type a value" };
+  if (!Number.isFinite(v)) return { error: "Not a number: write 2,900 or 2900; a decimal takes a point" };
   if (point.uses !== undefined && point.position) return v > 0 ? { value: v } : { error: "The quantity must be more than 0" };
   if (isSetting(point)) {
     if (point.range_min != null && v < point.range_min) return { error: `Lowest allowed is ${withUnit(point.range_min, point.unit || "")}` };
     if (point.range_max != null && v > point.range_max) return { error: `Highest allowed is ${withUnit(point.range_max, point.unit || "")}` };
   }
-  if (point.kind === "counter" && point.reading != null && v < point.reading) {
-    return { error: `A counter only goes up: the last was ${withUnit(numberText(point.reading), point.unit || "")}` };
+  // As the meter there now shows it (its use goes on past one that's been replaced).
+  const last = meterReading(point);
+  if (point.kind === "counter" && last != null && v < last) {
+    return { error: `A counter only goes up: the last was ${withUnit(readingValueText(last), point.unit || "")}. New meter? Pick Meter replaced… from its ⋯` };
   }
   return { value: v };
 }
@@ -202,7 +213,7 @@ export function checkValue(text, point) {
 // What the box says once saved: "✓ Saved", or for a setting "✓ Set to 28 °C".
 export function savedText(point, value) {
   if (point.uses !== undefined && point.position) return `✓ Added ${qtyText(value, point.unit)}`;
-  return isSetting(point) ? `✓ Set to ${withUnit(numberText(value), point.unit || "")}` : "✓ Saved";
+  return isSetting(point) ? `✓ Set to ${withUnit(readingValueText(value), point.unit || "")}` : "✓ Saved";
 }
 
 // The row's ⋯ menu: Open, Record a reading… (a setting: Record a change…), Edit
@@ -224,20 +235,21 @@ export function rowMenu(r) {
     { id: "page", label: "Open" },
     manual ? { id: "record", label: record }
       : { id: "record", label: record, disabled: true, reason: p.derived ? "Worked out from a signal channel" : `Read by a feed${p.tag ? ` (${p.tag})` : ""}` },
+    canReplaceMeter(p) && { id: "meter", label: "Meter replaced…" },
     { id: "limits", label: p.kind === "condition" ? "Edit limits…" : "Edit…" },
     p.derived ? { id: "move", label: "Move…", disabled: true, reason: "Stays with its signal channel" }
       : !p.position?.id ? { id: "move", label: "Move…", disabled: true, reason: "An item's point travels with the item" }
         : { id: "move", label: "Move…" },
     p.derived ? { id: "retire", label: "Retire…", disabled: true, reason: "Stop watching the band on its channel instead", danger: true }
       : { id: "retire", label: "Retire…", danger: true },
-  ];
+  ].filter(Boolean);
 }
 
 // The rows shown, as CSV: every column in words, with the value and unit apart.
 export function measurementsCsv(rows) {
   const head = ["Position", "Point", "Tag", "Kind", "Latest", "Unit", "When", "State", "Next due"];
-  return toCsv([head, ...rows.map((r) => [
+  return sheetCsv([head, ...rows.map((r) => [
     r.place.name, r.name, r.tag, r.kind, r.value == null ? "" : Number(r.value), r.unit,
-    r.when ? String(r.when).slice(0, 10) : "", r.state.label, r.due || "",
+    r.when ? dayOf(r.when) : "", r.state.label, r.due || "",
   ])]);
 }

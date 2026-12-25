@@ -3,7 +3,11 @@
 // first guesses for the two tables' columns, the covariate parts, the risk
 // table's words and a block's one line. `node --test src/` covers them.
 import { censorInverted, guessLifeColumns, guessUnit, isNumeric } from "./datasetGuess.js";
-import { formatNumber, formatPercent } from "./format.js";
+import { formatCount, formatDecimals, formatNumber, formatPercent, formatPercentDecimals, formatWithUnit } from "./format.js";
+import { LEVEL_TEXT } from "./levels.js";
+import { unitInText } from "./components/unitText.js";
+import { pickValue } from "./lifeData.js";
+import { roleName, roleNames } from "./roleNames.js";
 
 // A column name as words: "unit_id" → "unit id".
 const words = (name) =>
@@ -111,7 +115,7 @@ export function bandLevel(alpha, fallback = 0.05) {
 export function lifeLeftNumber(v) {
   const n = Number(v);
   if (v == null || !Number.isFinite(n)) return "—";
-  return Math.abs(n) < 100 ? n.toFixed(1) : formatNumber(n);
+  return Math.abs(n) < 100 ? formatDecimals(n, { min: 1, max: 1 }) : formatNumber(n);
 }
 
 // A model's chance of failing: never "100%" or "0%", which would read as
@@ -122,7 +126,7 @@ export function riskText(p) {
   const v = Number(p);
   if (v >= 0.999) return "> 99.9%";
   if (v < 0.001) return "< 0.1%";
-  if (v >= 0.99) return `${(Math.floor(v * 1000) / 10).toFixed(1)}%`;
+  if (v >= 0.99) return formatPercentDecimals(Math.floor(v * 1000) / 1000, { decimals: 1 });
   return formatPercent(v);
 }
 
@@ -138,6 +142,37 @@ export function medianLowerText(row, unit = "") {
   return `≥ ${lifeLeftNumber(row.median_lower)}${unit ? ` ${unit.toLowerCase()}` : ""}`;
 }
 
+// The risk table as CSV, every stretch in it (a phone shows one): each chance as a number from 0 to 1 with its
+// 90% upper bound, and the median life left with its 90% lower bound.
+export function riskCsvRows(rows, labels = [], unit = "") {
+  const u = unit ? ` (${unit.toLowerCase()})` : "";
+  const known = (rows || []).filter((r) => r.risk);
+  return [
+    ["Unit", `Age${u}`,
+      ...labels.flatMap((l) => [`Chance of failing in the next ${l}`, `At most (${LEVEL_TEXT} one-sided), next ${l}`]),
+      `Median life left${u}`, `Median life left, at least (${LEVEL_TEXT} one-sided)${u}`],
+    ...known.map((r) => [r.id, r.age ?? "", ...labels.flatMap((_, i) => [r.risk[i] ?? "", r.risk_upper?.[i] ?? ""]),
+      r.median_reached === false ? "not reached" : r.median_remaining ?? "",
+      r.median_reached === false ? "" : r.median_lower ?? ""]),
+  ];
+}
+
+// How long a fit takes, from its readings: a range as wide as it is (it depends on the path, on what the risk
+// follows and on how busy the service is). "a few seconds to 40 seconds", "10 seconds to 3 minutes".
+export function fitTimeWords(readings) {
+  const n = Number(readings);
+  if (!(n > 0)) return "";
+  const [low, high] = [n * FIT_SECONDS[0], n * FIT_SECONDS[1]];
+  const words = (s) => (s < 60 ? `${Math.max(10, Math.ceil(s / 10) * 10)} seconds`
+    : `${Math.ceil(s / 60)} minute${Math.ceil(s / 60) === 1 ? "" : "s"}`);
+  return `${low < 5 ? "a few seconds" : words(low)} to ${words(high)}`;
+}
+// Seconds a reading, from timed fits: alone on a machine, and on a busy one.
+const FIT_SECONDS = [0.02, 0.3];
+
+// "45 s", "2 min 5 s": how long something has been going.
+export const elapsedWords = (s) => (s < 60 ? `${Math.floor(s)} s` : `${Math.floor(s / 60)} min ${Math.floor(s % 60)} s`);
+
 // What the risk table says about its bounds: the level when rows carry them,
 // else why there are none. ``rows``: the table's rows with a risk.
 export function riskBoundNote(rows, level = 0.9) {
@@ -145,8 +180,7 @@ export function riskBoundNote(rows, level = 0.9) {
   if (!scored.length) return "";
   const pct = `${Math.round(level * 100)}%`;
   if (scored.some((r) => r.risk_upper)) {
-    return `Under each chance, its ${pct} upper bound (we're ${pct} sure the chance is at most that); `
-      + `under each median life left, its ${pct} lower bound.`;
+    return `Under each chance, its ${pct} one-sided upper bound; under each median life left, its ${pct} one-sided lower bound.`;
   }
   return `No ${pct} bounds on these chances: this model was saved before they were worked out. `
     + "Fit a new model from the same data to see them.";
@@ -179,12 +213,12 @@ export function rankColumn(rows, labels) {
 export function fleetAnswer(fleet) {
   if (!fleet) return "";
   const n = fleet.positions;
-  const parts = [`${n.toLocaleString("en-AU")} position${n === 1 ? "" : "s"}`];
+  const parts = [`${formatCount(n)} position${n === 1 ? "" : "s"}`];
   if (fleet.scored) {
     const scored = fleet.members.filter((m) => m.scored);
     const col = rankColumn(scored, fleet.horizons.labels);
     const top = sortRiskRows(scored, col)[0];
-    parts.push(`${fleet.scored === n ? "all" : fleet.scored.toLocaleString("en-AU")} with risk now`);
+    parts.push(`${fleet.scored === n ? "all" : formatCount(fleet.scored)} with risk now`);
     if (top) parts.push(`highest: ${top.position.name || "(no name)"}, ${riskText(top.risk[col])} in the next ${fleet.horizons.labels[col]}`);
   } else {
     parts.push("no risk now yet");
@@ -197,13 +231,13 @@ export function fleetAnswer(fleet) {
 // highest. Risks are never added up: chances of failing don't sum across positions.
 export function belowAnswer(read) {
   if (!read) return "";
-  const k = (v, one, many = `${one}s`) => `${v.toLocaleString("en-AU")} ${v === 1 ? one : many}`;
+  const k = (v, one, many = `${one}s`) => `${formatCount(v)} ${v === 1 ? one : many}`;
   const parts = [`${k(read.positions, "position")} with condition monitoring here and below`];
   if (read.scored) {
     const scored = read.members.filter((m) => m.scored);
     const col = rankColumn(scored, read.horizons.labels);
     const top = sortRiskRows(scored, col)[0];
-    parts.push(`${read.scored === read.positions ? "all" : read.scored.toLocaleString("en-AU")} with risk now`);
+    parts.push(`${read.scored === read.positions ? "all" : formatCount(read.scored)} with risk now`);
     if (top) parts.push(`highest: ${top.position.name || "(no name)"}, ${riskText(top.risk[col])} in the next ${read.horizons.labels[col]}`);
   } else if (read.positions) {
     parts.push("no risk now yet");
@@ -333,14 +367,14 @@ export function jointIssues(map, rmap) {
   const out = [];
   const add = (table, row, text) => out.push({ table, row, text });
   const range = !!(map.xl || map.xr);
-  if (!map.id) add("life", "i", "Pick i: the column saying which item each row is.");
-  if (map.x && range) add("life", "x", "Condition and life takes x or a range (xl to xr), not both: clear one.");
-  else if (range && !(map.xl && map.xr)) add("life", "x", "Pick both xl and xr for the range, or neither.");
-  else if (!map.x && !range) add("life", "x", "Pick x: the column with the value when each item failed or was last seen.");
-  if (!map.c) add("life", "c", "Pick c: the column saying whether each item failed or is still running.");
-  if (!rmap.id) add("reads", "i", "Pick i: the column saying which item each reading belongs to.");
-  if (!rmap.age) add("reads", "x", "Pick x: the column saying when each reading was taken.");
-  if (!rmap.value) add("reads", "m", "Pick m: the column with the measured value.");
+  if (!map.id) add("life", "i", `Pick a column for ${roleName("i")}: which item each row is.`);
+  if (map.x && range) add("life", "x", `Condition and life takes ${roleName("x")} or a range (${roleNames(["xl", "xr"])}), not both: clear one.`);
+  else if (range && !(map.xl && map.xr)) add("life", "x", `Pick both ${roleName("xl")} and ${roleName("xr")} for the range, or neither.`);
+  else if (!map.x && !range) add("life", "x", pickValue());
+  if (!map.c) add("life", "c", `Pick a column for ${roleName("c")}.`);
+  if (!rmap.id) add("reads", "i", `Pick a column for ${roleName("i")}: which item each reading belongs to.`);
+  if (!rmap.age) add("reads", "x", pickValue("readings"));
+  if (!rmap.value) add("reads", "m", `Pick a column for ${roleName("m")}: the measured value.`);
   return out;
 }
 
@@ -350,9 +384,10 @@ export function jointIssues(map, rmap) {
 // reading of the measurements part (``r.measurements``: i, x, m), or, for one
 // table holding both (``combined``), the main reading's i, x and m. The fit
 // takes c as 0/1 codes: a status read by words (c_map) is turned into
-// c_invert when its values are 0 and 1, else said in ``statusIssue``.
+// c_invert when its values are 0 and 1, else sent as ``cMap`` (the words'
+// codes); a word read as anything but 0 or 1 is said in ``statusIssue``.
 // Covariates: Z, numeric columns only (``lifeFacts``: column facts).
-// { map, rmap, invert, unit, markerUnit, covariates, statusIssue }.
+// { map, rmap, invert, cMap, unit, markerUnit, covariates, statusIssue }.
 export function jointMappingsFromReading(r, { combined = false, lifeFacts = {} } = {}) {
   const life = r || {};
   const map = {
@@ -363,27 +398,31 @@ export function jointMappingsFromReading(r, { combined = false, lifeFacts = {} }
   const rmap = { id: meas.i || "", age: meas.x || "", value: meas.m || "" };
   let invert = !!life.c_invert && !!life.c;
   let statusIssue = null;
+  let cMap = null;
   if (life.c && life.c_map && Object.keys(life.c_map).length) {
     const entries = Object.entries(life.c_map);
     if (entries.every(([k, v]) => ["0", "1"].includes(String(k).trim()) && [0, 1].includes(Number(v)))) {
       invert = entries.some(([k, v]) => String(k).trim() === "1" && Number(v) === 0);
+    } else if (entries.every(([, v]) => [0, 1].includes(Number(v)))) {
+      // Words ("failed", "running"): sent as the reading reads them (CMA-J05), not refused.
+      cMap = Object.fromEntries(entries.map(([k, v]) => [k, Number(v)]));
     } else {
-      const words = entries.map(([k]) => k).slice(0, 3).join(", ");
-      statusIssue = `c (“${life.c}”) says failed or running in words (${words}); condition and life reads 0/1 codes `
-        + "only. Change the reading to a column of 0 = failed, 1 = running codes.";
+      statusIssue = `${roleName("c")}, “${life.c}”, reads some values as neither failed nor still running; condition and life `
+        + "takes failed (0) or still running (1) only. Change the reading of c.";
     }
   }
   const covariates = (life.z || []).filter((c) => !lifeFacts[c]?.dtype || isNumeric(lifeFacts[c].dtype));
-  return { map, rmap, invert, unit: life.unit || "", markerUnit: meas.m_unit || "", covariates, statusIssue };
+  return { map, rmap, invert, cMap, unit: life.unit || "", markerUnit: meas.m_unit || "", covariates, statusIssue };
 }
 
 // The fit request's column fields, as the page sends them (with dataset_id,
 // name, path_model, unit, marker and marker_unit beside).
-export function jointRequest(map, rmap, invert, covs) {
+export function jointRequest(map, rmap, invert, covs, cMap = null) {
   return {
     mapping: jointLifeMapping(map),
     readings_mapping: rmap,
     c_invert: invert,
+    ...(cMap ? { c_map: cMap } : {}),
     ...covariateParts(covs),
   };
 }
@@ -404,6 +443,17 @@ export function jointLinkWords(link) {
   if (link === "value_slope") return "the reading's current value and how fast it is changing";
   if (link === "cumulative") return "the reading's accumulated total since new (the area under its path)";
   return "the reading's current value";
+}
+
+// The "How it was fitted" note in one sentence: "The reading follows a linear path (a + b·t)
+// for each unit, with the units' paths spread about the mean; the failure risk is Weibull,
+// raised or lowered by the reading's current value and the covariates."
+export function jointFitSentence(r) {
+  const path = String(r?.path_label || "").toLowerCase();
+  const formula = r?.path_formula ? ` (${r.path_formula})` : "";
+  const covs = (r?.covariates || []).length ? " and the covariates" : "";
+  return `The reading follows ${path ? `a ${path} path${formula}` : `its path${formula}`} for each unit, with the units' `
+    + `paths spread about the mean; the failure risk is Weibull, raised or lowered by ${jointLinkWords(r?.link)}${covs}.`;
 }
 
 // Whether a link can go with a path; the reason when it can't.
@@ -431,4 +481,12 @@ export function exposureUnit(markerUnit, unit) {
 export function timeWord(unit) {
   const t = String(unit || "").trim().toLowerCase();
   return !t ? "time unit" : t.endsWith("s") ? t.slice(0, -1) : t;
+}
+
+// Said with a prediction entered at an age before the last one in the data ("Fitted to data up to 12,000 hours…"):
+// the model already knows what happened after it, so as a look back it isn't what was known then. "" otherwise.
+export function fittedPastAge(view, unit = "") {
+  const to = Number(view?.fitted_to);
+  if (view?.fitted_to == null || !Number.isFinite(to) || !(Number(view.age) < to)) return "";
+  return `Fitted to data up to ${formatWithUnit(to, unitInText(unit))}. For what was known at this age, fit a dataset that stops at it.`;
 }

@@ -183,6 +183,8 @@ def test_splitting_proposes_and_never_writes_on_its_own(m):
     _rebuilds_the_same(m)
 
 
+@pytest.mark.sqlite_only  # reopens the SQLite file
+@pytest.mark.no_rebuild_check  # older projectors on purpose
 def test_older_code_shows_the_function_without_the_list(tmp_path):
     path = str(tmp_path / "g.sqlite")
     m = Maintenance(GraphStore(path, PROJECTORS), ORG, "tester")

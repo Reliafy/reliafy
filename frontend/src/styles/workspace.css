@@ -1,0 +1,98 @@
+/* ---- Workspace switcher (teams, in the top bar) -------------------------- */
+.nav-workspace {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+.nav-workspace select {
+  padding: var(--space-1-5) var(--space-8) var(--space-1-5) var(--space-3);
+  width: 288px;
+}
+.nav-workspace .nav-workspace-select { box-sizing: border-box; height: var(--control-bar); }
+.nav-team-settings {
+  display: inline-flex;
+  align-items: center;
+  color: var(--text-secondary);
+  padding: var(--space-1);
+  border-radius: var(--radius-md);
+}
+.nav-team-settings svg { width: 17px; height: 17px; }
+.nav-team-settings:hover { color: var(--accent-text); background: var(--accent-subtle); }
+.nav-team-settings.active { color: var(--accent-text); }
+/* Phone: a long team name shrinks rather than pushing the bar wider than the screen: its start is cut to an
+   ellipsis and its last word stays, as two clients' teams often start alike. */
+.nav-cut { display: flex; min-width: 0; white-space: pre; }
+.nav-cut-start { min-width: 3ch; overflow: hidden; text-overflow: ellipsis; }
+.nav-cut-end { flex: none; }
+@media (max-width: 720px) {
+  .nav-workspace { min-width: 0; }
+  .nav-workspace .nav-workspace-select { max-width: 140px; }
+  /* In a team's workspace its name says whose work this is: it takes the brand word's room. So does an
+     invitation, which left the workspace's name no room at all. */
+  .navbar.needs-room .brand-name { display: none; }
+  .navbar.needs-room .nav-workspace-select { max-width: 200px; }
+  /* Something to answer and "View only" together left the name no room: the pages say it's read-only too. */
+  .navbar.is-asked .nav-view-only { display: none; }
+}
+
+/* ---- Sharing ------------------------------------------------------------ */
+.share-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  margin-top: var(--space-1-5);
+  font-size: var(--fs-13);
+  line-height: var(--lh-13);
+}
+/* Per-demand batches (#233): label, demands, failures, remove. */
+.pd-batch { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: var(--space-2); align-items: center; max-width: 460px; }
+.pd-batch.multi { grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr) minmax(0, 1fr) 34px; max-width: 640px; }
+.pd-batch-head { font-size: var(--fs-14); line-height: var(--lh-14); color: var(--text); font-weight: 600; }
+.pd-batch .ctl { width: 100%; }
+.pd-remove { padding: var(--space-1-5) 0; width: 34px; line-height: 1; justify-content: center; }
+.pd-add { align-self: flex-start; margin-top: var(--space-1); }
+.pd-batch-scroll { overflow-x: auto; margin-top: var(--space-2); max-width: 640px; }
+
+/* Blog post images (screenshots) */
+.blog-prose img {
+  display: block;
+  width: 100%;
+  height: auto;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  margin: var(--space-5) 0 var(--space-1-5);
+  box-shadow: var(--shadow-sm);
+}
+.blog-prose img + em,
+.blog-prose em.caption {
+  display: block;
+  font-size: var(--fs-13);
+  line-height: var(--lh-13);
+  color: var(--text-secondary);
+  text-align: center;
+  margin-bottom: var(--space-5);
+}
+
+/* Live list search (replaces the old inert placeholder) */
+.search.live input {
+  border: none;
+  background: none;
+  outline: none;
+  font: inherit;
+  font-size: var(--fs-13);
+  color: var(--text);
+  width: 160px;
+  /* The whole field takes the click, not a 19px line inside it. */
+  align-self: stretch;
+  padding-block: 0;
+}
+/* A list search is a control: exactly control-md (control-lg on a phone). */
+.search.live:not(.gsearch-box) { box-sizing: border-box; height: var(--control-md); }
+/* Every list search shows keyboard focus, in a table toolbar or not. */
+.search.live:focus-within { border-color: var(--accent); box-shadow: var(--focus-ring); }
+.search.live input::placeholder { color: var(--text-tertiary); }
+

@@ -192,6 +192,12 @@ def test_the_preview_dates_for_each_type(m):
         m.schedule_dates({"kind": "shutdowns", "every": 2, "unit": "months"}, start="2026-12-01")
 
 
+def test_every_4_weeks_after_last_done_mon_7_dec_is_mon_4_jan(m):
+    # PLN-SCH-02: what the Add task preview asks for with Last done 7 Dec typed (start = that day, after).
+    out = m.schedule_dates({"kind": "every", "every": 4, "unit": "weeks"}, start="2026-12-07", count=3, after=True)
+    assert out["dates"] == ["2027-01-04", "2027-02-01", "2027-03-01"]
+
+
 def test_a_package_on_set_dates_counts_from_its_anchor(m):
     out = m.schedule_dates({"kind": "every", "every": 2, "unit": "weeks", "anchor": "2026-11-02"},
                            start="2026-11-14", count=3)

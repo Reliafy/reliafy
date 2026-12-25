@@ -5,6 +5,7 @@ import PublicFooter from "../components/PublicFooter.jsx";
 import ListSearch from "../components/ListSearch.jsx";
 import { guidesByCategory } from "../guides.js";
 import { filterGuideGroups } from "../guideFilter.js";
+import EmptyState from "../components/ui/EmptyState.jsx";
 
 // Public index of the task-oriented product guides, grouped by category, with the same
 // filter box as the in-app Guides drawer (guideFilter.js).
@@ -19,17 +20,17 @@ export default function GuidesIndex() {
         <header className="blog-head">
           <div className="landing-eyebrow">Guides</div>
           <h1>How to do it in Reliafy</h1>
-          <p>
+          <p className="text-muted lg">
             Step-by-step walkthroughs — do a real task in the app, with a
             screenshot for every step.
           </p>
         </header>
 
-        <div className="tablebar guides-filter">
+        <div className="guides-filter">
           <ListSearch value={query} onChange={setQuery} placeholder="Filter guides…" />
         </div>
         {groups.length === 0 && (
-          <p className="guides-none" role="status">No guide matches “{query.trim()}”. Try fewer words.</p>
+          <EmptyState inline status>No guide matches “{query.trim()}”. Try fewer words.</EmptyState>
         )}
 
         {groups.map((group) => (
@@ -39,11 +40,11 @@ export default function GuidesIndex() {
               {group.items.map((g) => (
                 <li key={g.slug}>
                   <Link className="blog-card" to={`/guides/${g.slug}`}>
-                    <div className="blog-card-meta">
+                    <div className="cluster flex-nowrap text-muted sm">
                       <span>{g.minutes} min read</span>
                     </div>
                     <h3>{g.title}</h3>
-                    <p>{g.task}</p>
+                    <p className="text-muted">{g.task}</p>
                     <span className="blog-more">Open guide →</span>
                   </Link>
                 </li>

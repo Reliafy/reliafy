@@ -20,7 +20,8 @@ from fastapi.responses import JSONResponse
 from backend import config
 from backend.db import get_session
 from backend.fitting import FitError
-from backend.routers.ingest import _rate_check, read_scope, write_scope
+from backend.routers.ingest import read_scope, write_scope
+from backend.services.api_rate import _rate_check
 from backend.services import datasets as datasets_service
 from backend.services import fleet as fleet_service
 from backend.services import metrics as metrics_service
@@ -248,7 +249,12 @@ def api_fleet_forecast(
     fleet = fleet_service.get_fleet(session, fleet_id, _read_owners(user["uid"]))
     if fleet is None:
         return _err(404, "Fleet not found.")
-    forecast = fleet_service.compute(session, fleet, [*_read_owners(user["uid"]), fleet.owner_id])
+    owners = [*_read_owners(user["uid"]), fleet.owner_id]
+    forecast = fleet_service.compute(session, fleet, owners)
+    # model_changed when its model changed since the app last worked it out (only looked at).
+    from backend.services import workspace_changes
+
+    forecast = workspace_changes.seen_forecast(session, fleet, forecast, owners, record=False)
     return JSONResponse(content={
         "fleet": {"id": fleet.id, "name": fleet.name, "model_id": fleet.model_id},
         "forecast": forecast,
@@ -276,7 +282,9 @@ def api_optimal_replacement(
     """Cost-optimal preventive-replacement interval.
 
     Body: ``distribution_id``, ``params``, ``planned_cost``,
-    ``unplanned_cost``, optional ``unit``.
+    ``unplanned_cost``, optional ``unit`` and ``current_interval`` (the
+    replacement age in use now, in the model's unit: ``current`` then gives its
+    cost rate and how far that is above the lowest).
     """
     return _strategy("optimal_replacement", body, user["uid"])
 
@@ -314,5 +322,9 @@ def api_demonstration_test(
     B10) with ``mission_time`` states the target as "B10 ≥ mission_time"
     instead of ``reliability``; ``shape_interval`` [lower, upper] (β's
     interval) adds ``shape_sensitivity``, warning when β is poorly known.
+    ``finished=true`` reads a test that is over instead: ``failures`` among
+    ``units`` (or, for an MTBF test, in ``test_time`` of total test time)
+    give the reliability or MTBF shown at ``confidence``, the best estimate
+    and, with the target, the confidence in it.
     """
     return _strategy("demonstration_test", body, user["uid"])

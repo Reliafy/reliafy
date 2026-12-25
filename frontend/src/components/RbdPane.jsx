@@ -9,6 +9,7 @@ import RedundancyAsk from "./RedundancyAsk.jsx";
 import { arrangementsFrom, askProblem } from "../redundancyAsk.js";
 import { linkPositionModel } from "../api.js";
 import { plainLoadError } from "./loadFailed.js";
+import Loading from "./ui/Loading.jsx";
 
 // The builder loads with the pane (React Flow is large), as it does with its own page.
 const RbdEditor = lazy(() => import("./RbdEditor.jsx"));
@@ -22,14 +23,32 @@ const RbdEditor = lazy(() => import("./RbdEditor.jsx"));
 //   rbdId     the diagram           position  {id, name}: the position it's linked to
 //   built     just built or rebuilt from what's inside: no note any more (the builder's blocks show
 //             their placeholders); kept so callers needn't change
-//   onRebuild  Rebuild from what's inside… was chosen: the question is asked here, over the diagram
-//             it would change (no dialog), and nothing happens until Rebuild is pressed. Cancel
-//             leaves the diagram open as it is.
+//   onRebuild(arrangements)  Rebuild from what's inside… was chosen: the question is asked here, over
+//             the diagram it would change (no dialog), with any look-alikes inside that have no set
+//             (RedundancyAsk), and nothing happens until Rebuild is pressed (with the answers, saved
+//             as sets). Cancel leaves the diagram open as it is.
 //   onDirty(changed)   onSaved(id)   onOpenFull(event, path): may stop the link (unsaved changes)
 //   phone, headingRef, onClose: TablePane's
-export default function RbdPane({ rbdId, position, built = null, onRebuild = null, phone = false, headingRef = null, onClose, onDirty, onSaved, onOpenFull }) {
+export default function RbdPane({ rbdId, position, onRebuild = null, phone = false, headingRef = null, onClose, onDirty, onSaved, onOpenFull }) {
   const [failed, setFailed] = useState(null);
   const [asking, setAsking] = useState(!!onRebuild);
+  // Look-alikes inside with no set and no answer are asked about before rebuilding, as before a
+  // first build (RedundancyAsk); the answers are saved as sets on the tree.
+  const [sets, setSets] = useState([]);
+  const [answers, setAnswers] = useState({});
+  const [tried, setTried] = useState(false);
+  useEffect(() => {
+    if (!onRebuild) return undefined;
+    let live = true;
+    linkPositionModel(position.id, { build_rbd: true, check: true })
+      .then((r) => { if (live) setSets(r.ask || []); }).catch(() => {});
+    return () => { live = false; };
+  }, [position.id, !!onRebuild]); // eslint-disable-line react-hooks/exhaustive-deps
+  const rebuild = () => {
+    setTried(true);
+    if (askProblem(sets, answers)) return;
+    onRebuild(arrangementsFrom(sets, answers));
+  };
   const path = `/systems/b/${encodeURIComponent(rbdId)}`;
   return (
     <TablePane title="RBD" subject={position.name} phone={phone} headingRef={headingRef} onClose={onClose}
@@ -41,10 +60,12 @@ export default function RbdPane({ rbdId, position, built = null, onRebuild = nul
             <p>
               <strong>Rebuild from what’s inside {position.name}?</strong>{" "}
               Each position inside that the diagram has no block for is added, in series before the output.
-              Everything else in the diagram stays as it is.
+              A block whose position now uses another model takes that model, sub-systems built from the tree
+              included. Everything else in the diagram stays as it is.
             </p>
+            <RedundancyAsk sets={sets} answers={answers} onChange={setAnswers} tried={tried} />
             <div className="rbd-pane-ask-btns">
-              <button type="button" className="sm" onClick={onRebuild}>Rebuild</button>
+              <button type="button" className="sm" onClick={rebuild}>Rebuild</button>
               <button type="button" className="secondary sm" onClick={() => setAsking(false)}>Cancel</button>
             </div>
           </div>
@@ -58,7 +79,7 @@ export default function RbdPane({ rbdId, position, built = null, onRebuild = nul
             </p>
           </div>
         ) : (
-          <Suspense fallback={<p className="rim-tquiet rbd-pane-wait">Opening the diagram…</p>}>
+          <Suspense fallback={<Loading inline as="p" label="Opening the diagram…" className="rbd-pane-wait" />}>
             <RbdEditor rbdId={rbdId} embedded onDirty={onDirty} onSaved={onSaved} onLoadError={setFailed}
                        pane={phone ? null : { onClose, closeLabel: "Close the RBD", fullPath: path, onOpenFull }} />
           </Suspense>
@@ -114,14 +135,14 @@ export function NewRbdPane({ position, kids = [], phone = false, headingRef = nu
                help="Saved under this name on Systems › RBDs and on this position's Models tab.">
           <TextInput value={name} maxLength={200} autoFocus disabled={busy} onChange={(e) => setName(e.target.value)} />
         </Field>
-        <p className="rbd-new-what">
+        <p className="rbd-new-what text-muted sm">
           One block for each of the {kids.length} position{kids.length === 1 ? "" : "s"} inside {position.name}
           {shown.length ? `: ${shown.join(", ")}${kids.length > shown.length ? ", …" : ""}` : ""}. A part with no model
           of its own gets a diagram of its own, made from its parts, named after it and listed under this one; a
           block with nothing to go on is a placeholder, marked as one.
         </p>
         <RedundancyAsk sets={sets} answers={answers} onChange={setAnswers} disabled={busy} tried={tried} />
-          <div className="rbd-new-foot">
+          <div className="actions items-stretch justify-end">
           <button type="button" className="secondary" onClick={onClose} disabled={busy}>Cancel</button>
           <button type="submit" disabled={busy} aria-busy={busy || undefined}>{busy ? "Building…" : "Build the RBD"}</button>
         </div>

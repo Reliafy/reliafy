@@ -178,3 +178,19 @@ def test_two_valves_in_parallel_make_the_final_element_tolerant():
     hft = ra.analyze_availability(g, simulate=False)["safety"]["fault_tolerance"]
     by = {tuple(sorted(s["ids"])): s["hft"] for s in hft["subsystems"]}
     assert by[("valve", "valve2")] == 1 and by[("ls",)] == 0
+
+
+def test_the_pfd_curve_falls_to_nothing_at_each_test_and_climbs_to_the_same_height():
+    """Evenly spaced times caught each yearly test at a different point, so perfect tests looked as if
+    they did less every year. The curve is read just before and at each one."""
+    exact = ra.exact_availability(_sif(), horizon=87600.0)
+    at = dict(zip(exact["curve"]["t"], exact["curve"]["unavailability"]))
+    tests = [8760.0 * k for k in range(1, 10)]
+    before = [at[t * (1 - 1e-9)] for t in tests]
+    assert before == pytest.approx([before[0]] * 9, rel=1e-4)
+    assert max(abs(at[t]) for t in tests) < 1e-12
+    assert exact["planned_dips"] is False  # a test that takes no time takes nothing out of service
+    from backend.services.rbd_analysis import planned_times as pt
+
+    assert pt.planned_work(_sif()) == [(8760.0, 8760.0, pytest.approx(175.2))]
+    assert pt.planned_work(_sif(), instant=False) == []

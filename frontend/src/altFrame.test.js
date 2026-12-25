@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
   plotInEnteredUnits,
-  seriesLabel,
+  levelKey, seriesLabel,
   accelerationRows, altAnswerParts, altTabs, compareCheck, defaultUse, distanceCheck, distanceWords,
   failureWords, levelWords, lifeCheck, parseUse, pWords, resolveAltTab, shapeCheck, shapeParam, shapeWords,
 } from "./altFrame.js";
@@ -41,7 +41,7 @@ test("tabs: old ids and names open the tab that holds them now", () => {
 test("answer line: the model, its shape, the life across the levels, the data", () => {
   assert.deepEqual(altAnswerParts(FLUID, { saved: "saved 1 min ago" }), [
     "Inverse power law model (Weibull)",
-    "β 0.777 (90% two-sided 0.63–0.959)",
+    "shape β 0.777 (0.63 to 0.959, 90% two-sided)",
     "life 18.4–1,950 minutes across 2 tested levels",
     "70 failed, 6 still running",
     "saved 1 min ago",
@@ -94,21 +94,20 @@ test("diagnostics in words", () => {
       { label: "Load", levels: 2, levels_verdict: "warn", use: 0.35, distance: 0.61, use_verdict: "ok" },
     ],
   };
-  assert.equal(shapeCheck(diag, FLUID).tone, null);
-  assert.match(lifeCheck(diag, { life_model: "Temperature–nonthermal" }).words, /^No: .*Temperature–nonthermal line \(p = 0.021\)/);
+  assert.ok(!("tone" in shapeCheck(diag, FLUID)));
+  const life = lifeCheck(diag, { life_model: "Temperature–nonthermal" });
+  assert.equal(life.words, "Lack-of-fit test against the Temperature–nonthermal line: p = 0.021.");
+  assert.ok(!("tone" in life));
   const c = compareCheck(diag);
-  assert.equal(c.tone, "caveat");
-  assert.equal(c.words, "Yes: General log-linear fits better (AIC 6.8 lower; not offered here), and so does "
-    + "Dual power (AIC 3.8 lower). Prefer another only where its physics suits the stress.");
+  assert.equal(c.words, "Lowest AIC: General log-linear (AIC 6.8 lower than this one; not offered here); "
+    + "Dual power: AIC 3.8 lower than this one.");
   const d = distanceCheck(diag);
-  assert.equal(d.tone, "caveat");
   assert.match(d.words, /Temperature \(°C\): the use stress is 1.1 times/);
   assert.match(d.words, /Load was tested at only 2 levels/);
   assert.equal(distanceWords(diag.extrapolation[0]), "1.1× the range");
   assert.equal(distanceWords({ use: 30, distance: 0 }), "inside");
   // No use stress yet: it asks for one.
   const none = distanceCheck({ extrapolation: [{ label: "Voltage (kV)", levels: 4, levels_verdict: "ok" }] });
-  assert.equal(none.tone, null);
   assert.match(none.words, /Enter your use stress/);
   // An exponential has no shape to test; a test that couldn't run says why.
   assert.match(shapeCheck({ common_shape: null }, { distribution_id: "exponential" }).words, /no shape/);
@@ -116,46 +115,46 @@ test("diagnostics in words", () => {
   assert.equal(shapeCheck({ common_shape: { computed: false, detail: "one level has two failures" } }, {}).words,
     "Can't tell: one level has two failures.");
   assert.equal(lifeCheck({ life_stress: { computed: false, detail: "two levels" } }).words, "Can't tell: two levels.");
-  assert.equal(compareCheck({ comparison: [{ current: true, delta: 0 }, { delta: 1.2 }] }).tone, "good");
+  assert.equal(compareCheck({ comparison: [{ current: true, delta: 0 }, { delta: 1.2 }] }).words, "Lowest AIC: this life model.");
 });
 
 test("the shape's interval says its level: 90% by the rule, a fit's own level where it carries one", () => {
-  assert.equal(altAnswerParts({ ...FLUID, ci_level: 0.9 })[1], "β 0.777 (90% two-sided 0.63–0.959)");
-  assert.equal(altAnswerParts({ ...FLUID, ci_level: 0.95 })[1], "β 0.777 (95% two-sided 0.63–0.959)");
+  assert.equal(altAnswerParts({ ...FLUID, ci_level: 0.9 })[1], "shape β 0.777 (0.63 to 0.959, 90% two-sided)");
+  assert.equal(altAnswerParts({ ...FLUID, ci_level: 0.95 })[1], "shape β 0.777 (0.63 to 0.959, 95% two-sided)");
 });
 
 test("a temperature given in °C is shown and entered in °C, asked in kelvin", async () => {
-  const { defaultUse, useForModel, levelWords, kelvinWords, inputStressName } = await import("./altFrame.js");
+  const { defaultUse, stressAtUseFor, levelWords, kelvinWords, inputStressName } = await import("./altFrame.js");
   const r = {
     stresses: [{ key: "s1", column: "temp_C", label: "Temperature", unit: "K", entered_unit: "°C" }],
     levels: [{ stress: [378.15] }, { stress: [398.15] }, { stress: [418.15] }],
   };
   assert.deepEqual(defaultUse(r), [105]);
-  assert.deepEqual(useForModel(r, ["40"]), [313.15]);
+  assert.deepEqual(stressAtUseFor(r, ["40"]), [313.15]);
   assert.equal(levelWords([378.15], r.stresses), "105 °C");
   assert.equal(kelvinWords(r, ["40"]), "40 °C is 313.15 K");
   assert.equal(inputStressName(r.stresses[0]), "Temperature (°C)");
   // A model fitted in kelvin is as before.
   const k = { stresses: [{ key: "s1", label: "Temperature", unit: "K" }], levels: [{ stress: [378.15] }] };
-  assert.deepEqual(useForModel(k, ["313.15"]), [313.15]);
+  assert.deepEqual(stressAtUseFor(k, ["313.15"]), [313.15]);
   assert.equal(kelvinWords(k, ["313.15"]), null);
   const f = { stresses: [{ unit: "K", entered_unit: "°F", label: "T" }], levels: [{ stress: [313.15] }] };
   assert.deepEqual(defaultUse(f), [104]);
-  assert.deepEqual(useForModel(f, ["104"]), [313.15]);
+  assert.deepEqual(stressAtUseFor(f, ["104"]), [313.15]);
 });
 
-test("useRangeWarning: says when the use stress is far from the tested ones", async () => {
-  const { useRangeWarning } = await import("./altFrame.js");
+test("rangeWarningAtUse: says when the use stress is far from the tested ones", async () => {
+  const { rangeWarningAtUse } = await import("./altFrame.js");
   const r = { stresses: [{ label: "Voltage", unit: "kV" }], levels: [{ stress: [30] }, { stress: [33] }, { stress: [36] }] };
-  const w = useRangeWarning(r, [20], { value: 10990 });
+  const w = rangeWarningAtUse(r, [20], { value: 10990 });
   assert.match(w, /^20 kV is well below the tested 30–36 kV \(an acceleration factor of 10,990×\)/);
   // Outside at all is an extrapolation; inside is not.
-  assert.match(useRangeWarning(r, [27]), /^27 kV is below the tested 30–36 kV\. The life here rests on/);
-  assert.equal(useRangeWarning(r, [33]), null);
-  assert.equal(useRangeWarning(r, [36]), null);
+  assert.match(rangeWarningAtUse(r, [27]), /^27 kV is below the tested 30–36 kV\. The life here rests on/);
+  assert.equal(rangeWarningAtUse(r, [33]), null);
+  assert.equal(rangeWarningAtUse(r, [36]), null);
   // A temperature entered in °C reads back in °C.
   const t = { stresses: [{ label: "Temperature", entered_unit: "°C" }], levels: [{ stress: [378.15] }, { stress: [418.15] }] };
-  assert.match(useRangeWarning(t, [313.15]), /^40 °C is well below the tested 105–145 °C/);
+  assert.match(rangeWarningAtUse(t, [313.15]), /^40 °C is well below the tested 105–145 °C/);
 });
 
 test("activationEnergy: SurPyval's own value; a × k only for the temperature–nonthermal model", async () => {
@@ -182,17 +181,16 @@ test("shapeCheck: the common-shape test in plain words, with its statistic and t
     shapes: [{ stress: [378.15], shape: 2.474 }, { stress: [398.15], shape: 1.69 }, { stress: [418.15], shape: 2.602 }],
     left_out: [],
   } }, r);
-  assert.equal(same.tone, null);
-  assert.equal(same.words, "The shapes are consistent (p = 0.43): one β fits every tested stress, so extrapolating "
-    + "to the use stress rests on that.");
+  assert.equal(same.figure, "χ² 1.68 · p = 0.43");
+  assert.equal(same.words, "Common-shape test (one β at every tested stress): p = 0.43.");
   assert.equal(same.detail, "Likelihood-ratio statistic 1.68 on 2 degrees of freedom (χ²); each level's own β 2.47 "
     + "at 105 °C, 1.69 at 125 °C, 2.6 at 145 °C; one β for all 2.24.");
   assert.equal(same.leftOut, null);
   const differ = shapeCheck({ common_shape: {
     computed: true, p: 0.003, statistic: 9.1, df: 1, shapes: [], left_out: [{ stress: [358.15], failures: 1 }],
   } }, r);
-  assert.equal(differ.tone, "caveat");
-  assert.match(differ.words, /^The shapes differ \(p = 0.003\): .* Extrapolation is unreliable\.$/);
+  assert.equal(differ.figure, "χ² 9.1 · p = 0.003");
+  assert.equal(differ.words, "Common-shape test (one β at every tested stress): p = 0.003.");
   assert.match(differ.detail, /on 1 degree of freedom/);
   assert.equal(differ.leftOut, "Left out of the test: 85 °C (1 failure). A level needs two failures for a shape of its own.");
   // No verdict words.
@@ -229,4 +227,13 @@ test("a temperature typed in °C reads in °C on the charts, not kelvin", () => 
   assert.equal(seriesLabel({ label: "Temperature (K)=387.15", stress: [387.15] }, k), "Temperature (K)=387.15");
   const same = { x_label: "Temperature (K)", lines: [] };
   assert.equal(plotInEnteredUnits(same, k, 0), same);
+});
+
+test("the tested levels' key names the stresses once, over each level's values", () => {
+  assert.deepEqual(levelKey(["Temperature (°C)=60 · Load=0.5", "Temperature (°C)=80 · Load=0.9"]),
+    { title: "Temperature (°C) · Load", labels: ["60 · 0.5", "80 · 0.9"] });
+  assert.deepEqual(levelKey(["Voltage=5"]), { title: "Voltage", labels: ["5"] });
+  assert.deepEqual(levelKey(["Voltage=5", "Load=5"]), { title: null, labels: ["Voltage=5", "Load=5"] });
+  assert.deepEqual(levelKey(["Bench A"]), { title: null, labels: ["Bench A"] });
+  assert.deepEqual(levelKey([]), { title: null, labels: [] });
 });

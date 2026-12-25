@@ -1,0 +1,86 @@
+{
+  "note": "One-off heading classes still to move onto CardHeader, Section or Panel.Section (design system role 8). It may only shrink. Down from 153 uses in 69 files (December 2026).",
+  "reasons": {
+    "lp-pos, lp-sec (FailureLinks)": "sticky group labels inside a scrolling picker list, not card headings; they move with the saved-record picker (role 17)",
+    "help-group-h, guide-group-h (HelpButton, GuidesIndex, ReferenceIndex)": "group labels in the Help drawer's and the public site's guide indexes (article layout)",
+    "ref-entry-h (ReferenceEntry)": "public reference article layout",
+    "mf-plot-title, mf-check-q (model/ModelLayouts)": "the model frame's chart title and its check question: move with the charts consolidation (role 15)",
+    "everything else": "a single one-off pane or card heading not moved yet (each a CardHeader, Section or Panel.Section): next pass"
+  },
+  "files": {
+    "components/CalendarReplacement.jsx": {
+      "cal-h": 1
+    },
+    "components/ClassFleet.jsx": {
+      "cf-title": 1
+    },
+    "components/CounterReadings.jsx": {
+      "td-readings-head": 1
+    },
+    "components/ExcelSheetPicker.jsx": {
+      "xl-inline-title": 1
+    },
+    "components/FailureLinks.jsx": {
+      "lp-sec": 1,
+      "lp-pos": 2
+    },
+    "components/ForecastDetails.jsx": {
+      "fc-enter-title": 2
+    },
+    "components/HelpButton.jsx": {
+      "help-group-h": 1
+    },
+    "components/LifeSummary.jsx": {
+      "compare-dists-title": 2
+    },
+    "components/MeasurementsReadingChange.jsx": {
+      "reading-change-h": 1
+    },
+    "components/RcmModeTasks.jsx": {
+      "rim-before": 1
+    },
+    "components/ReadingSummary.jsx": {
+      "reading-change-h": 1
+    },
+    "components/RedundancyPane.jsx": {
+      "redundancy-form-title": 1
+    },
+    "components/ReferenceEntry.jsx": {
+      "ref-entry-h": 1
+    },
+    "components/StrategyPane.jsx": {
+      "sp-h": 1
+    },
+    "components/TreeSheetPane.jsx": {
+      "ts-sub": 1
+    },
+    "components/WhatToImprove.jsx": {
+      "rbd-improve-q": 1
+    },
+    "components/WorkOrderReadings.jsx": {
+      "wor-taken-head": 1
+    },
+    "components/ZeroFailureBound.jsx": {
+      "zero-failure-title": 1
+    },
+    "components/model/ModelLayouts.jsx": {
+      "mf-plot-title": 1,
+      "mf-check-q": 1
+    },
+    "features/rbd/editor/RbdEditor.jsx": {
+      "rbd-pane-title": 1
+    },
+    "views/GuidesIndex.jsx": {
+      "guide-group-h": 1
+    },
+    "views/NewModelPage.jsx": {
+      "new-model-sample-h": 1
+    },
+    "views/ReferenceIndex.jsx": {
+      "guide-group-h": 1
+    },
+    "views/ReportsPage.jsx": {
+      "rc-bar-title": 1
+    }
+  }
+}

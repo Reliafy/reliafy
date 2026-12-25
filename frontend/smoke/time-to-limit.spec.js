@@ -1,8 +1,7 @@
-// Signals tab › Time to the limit: a scalar level that drifts up toward its alarm limit gets a
+// Time to the limit, on a sensor channel in the Measurements tab: a scalar level that drifts up toward its alarm limit gets a
 // most-likely date and a range; a level with too few readings gets a plain message and no dates.
 // At 400 px nothing scrolls the page sideways. Names start "Ttl" so they sort after the other specs' plants.
 import { test, expect, open, expectHealthy } from "./health.js";
-import { EXPLORER_SIGNALS_TAB } from "../src/explorerTabs.js";
 
 const M = "/api/maintenance";
 const SHOTS = process.env.SMOKE_SHOTS_DIR || "";
@@ -32,9 +31,8 @@ async function plant(request, tag, readings) {
 }
 
 test("Time to the limit: a date and a range, and the two ways on", async ({ page, request, problems }) => {
-  test.skip(!EXPLORER_SIGNALS_TAB, "the Signals tab is hidden for now: the hidden-tab test covers it");
   const p = await plant(request, "A", 16);
-  await open(page, `/asset-register/explorer?arrange=positions&sel=${p.pump.id}&tab=signals`);
+  await open(page, `/asset-register/explorer?arrange=positions&sel=${p.pump.id}&tab=measurements&channel=${p.channel.id}`);
   const panel = page.getByRole("region", { name: "Time to the limit" });
   await expect(panel).toBeVisible();
   await expect(panel.getByRole("status").first()).toContainText("most likely to reach", { timeout: 15_000 });
@@ -56,13 +54,36 @@ test("Time to the limit: a date and a range, and the two ways on", async ({ page
   await expectHealthy(page, problems, { label: "time to the limit" });
 });
 
+test("Time to the limit: Watch in Risk closed before the fleets arrive stays closed", async ({ page, request, problems }) => {
+  const p = await plant(request, "C", 8);
+  // The list of fleets answers only when this test lets it.
+  let answer;
+  const held = new Promise((resolve) => { answer = resolve; });
+  await page.route("**/api/fleet/tracked", async (route) => { await held; await route.continue(); });
+  await open(page, `/asset-register/explorer?arrange=positions&sel=${p.pump.id}&tab=measurements&channel=${p.channel.id}`);
+  const panel = page.getByRole("region", { name: "Time to the limit" });
+  const dialog = page.getByRole("dialog", { name: "Watch in Risk" });
+  await panel.getByRole("button", { name: "Watch in Risk" }).click();
+  // It says it's looking, not that there are none.
+  await expect(dialog.getByText("Looking for your tracked fleets…")).toBeVisible();
+  await expect(dialog.getByText(/no tracked fleet/)).toHaveCount(0);
+  await dialog.getByRole("button", { name: "Cancel" }).click();
+  await expect(dialog).toHaveCount(0);
+  const answered = page.waitForResponse("**/api/fleet/tracked");
+  answer();
+  await (await answered).finished();
+  await page.waitForTimeout(300);
+  await expect(dialog).toHaveCount(0);
+  // Opened again, it reads the list as usual.
+  await panel.getByRole("button", { name: "Watch in Risk" }).click();
+  await expect(dialog.getByText(/no tracked fleet|Add this band/)).toBeVisible();
+  expect(problems, "errors on the page").toEqual([]);
+});
+
 test("Time to the limit: too few readings gives a message and fits a phone", async ({ page, request, problems }) => {
-  test.skip(!EXPLORER_SIGNALS_TAB, "the Signals tab is hidden for now: the hidden-tab test covers it");
   const p = await plant(request, "B", 3);
   await page.setViewportSize({ width: 400, height: 800 });
-  await open(page, `/asset-register/explorer?arrange=positions&sel=${p.pump.id}&tab=signals`);
-  // The row in the tree (the tabs' "For …" line names it too).
-  await page.getByLabel("Positions").getByText("Ttl pump B", { exact: true }).click();
+  await open(page, `/asset-register/explorer?arrange=positions&sel=${p.pump.id}&tab=measurements&channel=${p.channel.id}`);
   const panel = page.getByRole("region", { name: "Time to the limit" });
   await expect(panel.getByRole("status").first()).toContainText("at least 6", { timeout: 15_000 });
   await expect(panel.locator(".js-plotly-plot")).toHaveCount(0);

@@ -11,6 +11,8 @@ import { choose, optionLabels } from "./select.js";
 
 const M = "/api/maintenance";
 const SAMPLE = "Bearing life — Weibull";
+// The sample's radio: its name, kind and unit, then where it is used, if anywhere ("· on Motor 1").
+const sampleRadio = new RegExp(`^${SAMPLE} Weibull · Hours( · on .+)?$`);
 const row = (page, key) => page.locator(`.tp-row[data-key="${key}"]`);
 const side = (page) => page.locator(".ml-panel");
 const sideways = (page) => page.evaluate(() => document.documentElement.scrollWidth);
@@ -85,25 +87,29 @@ test("attach a sample model to a position, see its row and its details, then unl
     "Assign a saved model…", "From the class…", "Enter parameters…"]);
   await page.getByRole("menu", { name: "Life model" }).getByRole("menuitem", { name: "Assign a saved model…" }).click();
   const dialog = page.getByRole("dialog", { name: "Assign a saved model" });
-  // The radio's accessible name is the model's name, then its kind and unit. Matched exactly (no
-  // regex to escape), because saved updates of it (other tests, repeats) carry its name inside theirs.
-  await dialog.getByRole("radio", { name: `${SAMPLE} Weibull · Hours`, exact: true }).check();
+  // The radio's accessible name is the model's name, then its kind and unit, then where it's used.
+  // Anchored at the start, because saved updates of it (other tests, repeats) carry its name inside theirs.
+  await dialog.getByRole("radio", { name: sampleRadio }).check();
   await dialog.getByRole("button", { name: "Attach" }).click();
   await expect(dialog).toHaveCount(0);
 
   const pos = row(page, pump.id);
-  await expect(pos.locator(".tt-rollup-t")).toHaveText("1 model");
+  // Picked, its row offers a second one (another failure mode) after its count.
+  await expect(pos.locator(".tt-rollup-t")).toHaveText("1 model · Add another life model…");
+  await expect(pos.getByRole("button", { name: "Add another life model…" })).toBeVisible();
   const model = page.locator(".tp-row", { has: page.locator(".tp-nm", { hasText: SAMPLE }) });
   await expect(model.locator(".mt-c-kind")).toHaveText("Weibull");
   await expect(model.locator(".mt-c-source")).toContainText(`Assigned: ${SAMPLE}`);
-  await expect(model.locator(".mt-c-numbers")).toContainText(/Life [\d,]+ hours \([\d,]+–[\d,]+\) · shape/);
+  await expect(model.locator(".mt-c-numbers")).toContainText(/Scale η [\d,]+ hours \([\d,]+ to [\d,]+, 90% two-sided\) · shape β/); // the bound form of #1323
+  // The parameters by their meaning, never SurPyval's names.
+  await expect(model.locator(".mt-c-numbers")).not.toContainText(/alpha|beta/);
   await expect(model.locator(".mt-c-quality")).toContainText("Good");
 
   // Spread across the table (a double-click): the plot, the parameters with bounds, the data.
   await model.locator(".tp-nm").dblclick();
   await expect(side(page).getByRole("heading", { name: SAMPLE })).toBeVisible();
   await expect(side(page).locator(".js-plotly-plot")).toBeVisible();
-  await expect(side(page).locator(".ml-params tbody tr")).toHaveCount(2);
+  await expect(side(page).locator("section[aria-label=\"Parameters\"] table tbody tr")).toHaveCount(2);
   await expect(side(page).getByText("30 failures, 0 suspensions").first()).toBeVisible();
   await expectHealthy(page, problems, { label: "Modelling tree-table" });
 
@@ -126,7 +132,7 @@ test("the Modelling tab at 400 px: a model's line under it, its details as a she
   await page.setViewportSize({ width: 400, height: 860 });
   await open(page, `/asset-register/explorer?arrange=positions&sel=${pump.id}&tab=models`);
   const model = page.locator(".tp-row", { has: page.locator(".tp-nm", { hasText: SAMPLE }) });
-  await expect(model.locator(".tt-l2")).toContainText("Weibull · Life");
+  await expect(model.locator(".tt-l2")).toContainText("Weibull · Scale η");
   expect(await sideways(page)).toBeLessThanOrEqual(400);
   await model.locator(".tp-nm").click();
   await expect(side(page).getByRole("heading", { name: SAMPLE })).toBeVisible();
@@ -149,22 +155,57 @@ test("update a baseline with a position's one failure, and save it as the positi
   await dialog.getByRole("radio", { name: "With a prior" }).click();
   await choose(dialog.getByRole("combobox", { name: "Prior", exact: true }), "model");
   await choose(dialog.getByRole("combobox", { name: "Prior model" }), { label: /Bearing life — Weibull/ });
-  // A fit with a prior runs on SurPyval's grid: on a shared CI runner it can still be "Working it
-  // out…" after an expect's 10 s (release PR #884), so wait for the answer as saveFit does.
-  await expect(dialog.getByRole("status")).toContainText("90% one-sided credible bound", { timeout: 60_000 }); // B-life bounds are one-sided (#818)
+  // A fit with a prior runs on SurPyval's grid: on a shared CI runner it can still be
+  // "Calculating…" after an expect's 10 s (release PR #884), so wait for the answer as saveFit does.
+  await expect(dialog.locator(".fit2-numbers tr", { hasText: "B10 life" }).locator("td").nth(1)).toContainText("90% one-sided", { timeout: 60_000 }); // B-life bounds are one-sided (#818)
   await expect(dialog.locator(".js-plotly-plot")).toBeVisible();
   await expect(dialog.getByRole("checkbox")).toHaveCount(2);
   await saveFit(page, dialog, pump.id);
   const model = page.locator(".tp-row", { has: page.locator(".tp-nm", { hasText: "Bayesian update of" }) });
   await expect(model.locator(".mt-c-kind")).toHaveText("Weibull (Bayesian)");
   await expect(model.locator(".mt-c-source")).toContainText(/^Bayesian update of .* · 1 failure, 1 suspension/);
-  await expect(model.locator(".mt-c-numbers")).toContainText(/Life [\d,.]+ hours, 90% credible [\d,.]+–[\d,.]+/);
+  await expect(model.locator(".mt-c-numbers")).toContainText(/Scale η [\d,.]+ hours \([\d,.]+ to [\d,.]+, 90% two-sided credible\)/);
   // Its details: the credible interval named as such, and the curve with its credible band.
   await model.locator(".tp-nm").click();
-  await expect(side(page).locator(".ml-params thead")).toContainText("90% credible interval");
-  await expect(side(page).locator(".ml-params thead")).not.toContainText(/bounds|confidence/i);
+  await expect(side(page).locator("section[aria-label=\"Parameters\"] table thead")).toContainText("90% credible interval");
+  await expect(side(page).locator("section[aria-label=\"Parameters\"] table thead")).not.toContainText(/bounds|confidence/i);
   await expect(side(page).locator(".js-plotly-plot .legendtext", { hasText: "90% credible band" })).toHaveCount(1);
   await expectHealthy(page, problems, { label: "a Bayesian update" });
+});
+
+// An action binds to the position its dialog names when it opens, never the tree's selection when
+// it's saved: the selection moved under an open Assign a saved model…, Attach still goes to the
+// first position (build round 9 read a wrong-target attach; this keeps it from ever being one).
+test("an open Assign dialog keeps its position when the selection changes under it", async ({ page, request, problems }) => {
+  const tag = `b${Date.now()}`;
+  const fleet = await postOk(request, `${M}/positions`, { name: `Fleet ${tag}` });
+  const three = await postOk(request, `${M}/positions`, { name: `Rig 3 pump ${tag}`, parent_id: fleet.id });
+  const four = await postOk(request, `${M}/positions`, { name: `Rig 4 pump ${tag}`, parent_id: fleet.id });
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await open(page, `/asset-register/explorer?arrange=positions&root=${fleet.id}&sel=${three.id}&tab=models`);
+  await expect(row(page, three.id)).toBeVisible();
+  await headPick(page, "Life model", "Assign a saved model…");
+  const dialog = page.getByRole("dialog", { name: "Assign a saved model" });
+  await expect(dialog).toContainText(`to Rig 3 pump ${tag}`);
+  // The selection moves to Rig 4's pump while the dialog is open (the address, as a click or a late
+  // reveal would change it).
+  await page.evaluate((id) => {
+    const u = new URL(window.location.href);
+    u.searchParams.set("sel", id);
+    window.history.pushState(window.history.state, "", u.toString());
+    window.dispatchEvent(new PopStateEvent("popstate", { state: window.history.state }));
+  }, four.id);
+  await expect(page).toHaveURL(new RegExp(`sel=${four.id}`));
+  await expect(dialog).toContainText(`to Rig 3 pump ${tag}`);
+  await dialog.getByRole("radio", { name: sampleRadio }).check();
+  const saved = page.waitForResponse((r) => r.request().method() === "POST" && /\/api\/maintenance\/positions\/[^/]+\/models$/.test(r.url()));
+  await dialog.getByRole("button", { name: "Attach" }).click();
+  expect((await saved).url()).toContain(`/positions/${three.id}/models`);
+  await expect(dialog).toHaveCount(0);
+  const linksOf = async (id) => (await (await request.get(`${M}/position-models?position_ids=${id}`)).json()).links;
+  expect((await linksOf(three.id)).map((l) => l.position_id)).toEqual([three.id]);
+  expect(await linksOf(four.id)).toEqual([]);
+  await expectHealthy(page, problems, { label: "Assign kept its position" });
 });
 
 // An accelerated-life model attached as it is (the stress is set where it's used), and a
@@ -196,7 +237,7 @@ test("an ALT model attached as fitted, and a prediction row from the parts list"
   await expect(pred.locator(".mt-c-kind")).toHaveText("Prediction (parts count)");
   await expect(pred.locator(".mt-c-source")).toContainText("Predicted from its parts list (parts count");
   await expect(pred.locator(".mt-c-numbers")).toContainText(/MTBF [\d,]+ hours/);
-  await expect(row(page, ctl.id).locator(".tt-rollup-t")).toHaveText("1 model");
+  await expect(row(page, ctl.id).locator(".tt-rollup-t")).toHaveText(/^1 model( · Add another life model…)?$/);
   await pred.locator(".tp-nm").click();
   await expect(side(page).getByRole("link", { name: "Open in Predictions" })).toBeVisible();
   await expect(side(page)).toContainText(`Bypass capacitor ${tag}`);
@@ -206,7 +247,7 @@ test("an ALT model attached as fitted, and a prediction row from the parts list"
   const pd = page.getByRole("region", { name: "Refresh the prediction" });
   await expect(page.getByRole("dialog", { name: "Refresh the prediction" })).toHaveCount(0);
   await expect(pd.locator(".table-pane-title")).toHaveText(`Refresh the prediction · Controller ${tag}`);
-  await expect(pd.locator(".pred2-table tbody tr")).toHaveCount(1);
+  await expect(pd.locator(".pred2-lines tbody tr")).toHaveCount(1);
   await expect(pd.getByRole("status")).toContainText("failures per million hours");
   await pd.getByRole("button", { name: "Cancel" }).click();
   await expect(pd).toHaveCount(0);
@@ -357,7 +398,9 @@ test("an RBD row opens in the table area: reload, edit and save, unsaved changes
   const savedBlocks = async () => ((await (await request.get(`/api/rbds/${built.model_id}`)).json()).graph.nodes || []).length;
   const addBlock = async () => {
     await pane.getByRole("button", { name: "Add block" }).click();
-    await pane.locator(".ovm-item", { hasText: /^Component$/ }).click();
+    await pane.locator(".ovm-item").and(page.getByRole("button", { name: "Component", exact: true })).click();
+    // Its own dialog opens: left empty here.
+    await page.getByRole("dialog").getByRole("button", { name: "Cancel" }).click();
   };
   // An edit saves itself (autosave), so × closes without asking.
   await addBlock();
@@ -500,12 +543,12 @@ test("a Bayesian update from numbers I know, on a position whose class has no mo
   await choose(dialog.getByRole("combobox", { name: "Prior", exact: true }), "params");
   await expect(dialog).not.toContainText("no history besides");
   await expect(dialog).toContainText("Give the prior's numbers.");
-  await dialog.getByLabel("Characteristic life (alpha)").fill("4");
-  await dialog.getByLabel("Shape (beta)").fill("2");
+  await dialog.getByLabel(/^Scale η/).fill("4");
+  await dialog.getByLabel("Shape β").fill("2");
   await choose(dialog.getByLabel("Unit"), "years");
-  // A fit with a prior runs on SurPyval's grid: on a shared CI runner it can still be "Working it
-  // out…" after an expect's 10 s (release PR #884), so wait for the answer as saveFit does.
-  await expect(dialog.getByRole("status")).toContainText("90% one-sided credible bound", { timeout: 60_000 }); // B-life bounds are one-sided (#818)
+  // A fit with a prior runs on SurPyval's grid: on a shared CI runner it can still be
+  // "Calculating…" after an expect's 10 s (release PR #884), so wait for the answer as saveFit does.
+  await expect(dialog.locator(".fit2-numbers tr", { hasText: "B10 life" }).locator("td").nth(1)).toContainText("90% one-sided", { timeout: 60_000 }); // B-life bounds are one-sided (#818)
   await expect(dialog.getByRole("status")).toContainText("1 failure at");
   await expect(dialog.locator(".js-plotly-plot")).toBeVisible();
   await expect(dialog.getByRole("checkbox")).toHaveCount(2);
@@ -529,7 +572,7 @@ test("a position's row menu on the Modelling tab is two levels, and Enter parame
   // under More ›), then Delete… after a line.
   await expect(menu.locator(":scope > [role='menuitem']")).toHaveText(["Open", "Rename…", "Move to…", "Focus", "Pin this branch", "Copy link", "Life model", "RBD", "More", "Delete…"]);
   await expect(menu.locator(":scope > [role='separator']")).toHaveCount(2);
-  for (const gone of ["New position inside", "Add failure report…", "Log an event…"]) {
+  for (const gone of ["New position inside", "New failure report…", "Log an event…"]) {
     await expect(menu.getByRole("menuitem", { name: gone })).toHaveCount(0);
   }
   // The keyboard: → opens a group.
@@ -543,14 +586,127 @@ test("a position's row menu on the Modelling tab is two levels, and Enter parame
   await page.getByRole("menuitem", { name: "Life model", exact: true }).click();
   await page.getByRole("menu", { name: "Life model" }).getByRole("menuitem", { name: "Enter parameters…" }).click();
   const dialog = page.getByRole("dialog", { name: "Enter parameters" });
-  await dialog.getByLabel("Characteristic life (alpha)").fill("5000");
-  await dialog.getByLabel("Shape (beta)").fill("1.5");
+  await dialog.getByLabel(/^Scale η/).fill("5000");
+  await dialog.getByLabel("Shape β").fill("1.5");
   await dialog.getByRole("button", { name: "Save and attach" }).click();
   await expect(dialog).toHaveCount(0);
-  const model = page.locator(".tp-row", { has: page.locator(".tp-nm", { hasText: `Menu pump ${tag} (entered)` }) });
+  // Named after the part it's for, with no "(entered)" (#1012): the row whose kind is the model's.
+  const model = page.locator(".tp-row", { has: page.locator(".tp-nm", { hasText: `Menu pump ${tag}` }) })
+    .filter({ has: page.locator(".mt-c-kind", { hasText: "Weibull" }) });
   await expect(model.locator(".mt-c-kind")).toContainText("Weibull");
-  await expect(model.locator(".mt-c-numbers")).toContainText("Life 5,000 hours");
+  await expect(model.locator(".mt-c-numbers")).toContainText("Scale η 5,000 hours");
+  await expect(model.locator(".mt-c-numbers")).not.toContainText(/alpha|beta/);
   await expectHealthy(page, problems, { label: "the Modelling row menu" });
+});
+
+// Add a life model… (#1005): one visible way on a position, in the Summary's Life model section and
+// the Models tab's empty state, opening the parameters form beside the table (never a dialog). An
+// exponential is given as an MTBF first, with the failure rate it means shown under it.
+test("Add a life model… from the Summary opens the parameters form beside the table", async ({ page, request, problems }) => {
+  const tag = `l${Date.now()}`;
+  const set = await postOk(request, `${M}/positions`, { name: `Gen set ${tag}` });
+  const pump = await postOk(request, `${M}/positions`, { name: `Fuel pump ${tag}`, parent_id: set.id });
+  for (const [width, height] of [[1440, 900], [400, 860]]) {
+    await page.setViewportSize({ width, height });
+    await open(page, `/asset-register/explorer?arrange=positions&root=${set.id}&sel=${pump.id}`);
+    const life = page.getByRole("region", { name: "Life model", exact: true });
+    // On a phone (after the desktop pass added it): the Summary names the model in use.
+    await expect(life).toContainText(width > 720 ? "None yet" : "MTBF 8,000 hours");
+    await shot(page, `add-life-summary-${width}`);
+    if (width > 720) {
+      await life.getByRole("button", { name: "Add a life model…" }).click();
+      const form = page.locator(".ml-add-life");
+      await expect(form).toBeVisible();
+      await expect(page.getByRole("dialog")).toHaveCount(0);
+      await choose(form.getByLabel("Distribution"), "exponential");
+      await form.getByRole("textbox", { name: /^MTBF/ }).fill("8000");
+      await expect(form).toContainText("Failure rate 0.000125 per hour");
+      await shot(page, `add-life-form-${width}`);
+      await form.getByRole("button", { name: "Save and attach" }).click();
+      await expect(form).toHaveCount(0);
+      // Named after the position, with no "(entered)" (#1012): the model's row is the one with a kind.
+      const model = page.locator(".tp-row", { has: page.locator(".tp-nm", { hasText: `Fuel pump ${tag}` }) })
+        .filter({ has: page.locator(".mt-c-kind", { hasText: "Exponential" }) });
+      await expect(model.locator(".mt-c-numbers")).toContainText("8,000");
+      await expectHealthy(page, problems, { label: "Add a life model" });
+    }
+    expect(await sideways(page)).toBeLessThanOrEqual(width);
+  }
+});
+
+// A life already in Models goes on from the same place, not only from the row's ⋯ menu; with nothing on the
+// position its Spares forecast says a life is what's missing, and leads here.
+test("Add a life model… takes a saved model, from an empty Spares forecast's own link", async ({ page, request, problems }) => {
+  const tag = `v${Date.now()}`;
+  const cart = await postOk(request, `${M}/positions`, { name: `Cart ${tag}` });
+  const tyre = await postOk(request, `${M}/positions`, { name: `Tyre ${tag}`, parent_id: cart.id });
+  await postOk(request, "/api/models/from-params", { name: `Tyre life ${tag}`, distribution: "weibull", params: [3010, 2.2], unit: "hours" });
+  for (const width of [1440, 400]) {
+    await page.setViewportSize({ width, height: 900 });
+    await open(page, `/forecasts/spares?from=position:${tyre.id}&root=${cart.id}`);
+    const hold = page.locator(".ft-hold");
+    if (width > 720) {
+      await expect(hold).toContainText(`Tyre ${tag} has no life model on it or on anything inside it`, { timeout: 30_000 });
+      await hold.getByRole("link", { name: "Add a life model" }).click();
+      await page.getByRole("button", { name: "Add a life model…" }).first().click();
+      const form = page.locator(".ml-add-life");
+      await form.getByRole("radio", { name: "Saved model" }).click();
+      await expect(form.getByRole("button", { name: "Attach" })).toBeDisabled();
+      await form.getByRole("radio", { name: new RegExp(`Tyre life ${tag}`) }).click();
+      await form.getByRole("button", { name: "Attach" }).click();
+      await expect(page.getByText(`Attached Tyre life ${tag} to Tyre ${tag}.`).first()).toBeVisible();
+    } else {
+      // With the life on it, an item is what's missing.
+      await expect(hold).toContainText("has a life model and no item fitted", { timeout: 30_000 });
+    }
+    expect(await sideways(page)).toBeLessThanOrEqual(width);
+    await expectHealthy(page, problems, { label: "a saved life" });
+  }
+});
+
+// On a phone the tree is the screen, with no empty state beside it (#1012): the picked position with
+// no model of its own has Add a life model… on its row, opening the same form.
+test("Add a life model… on a phone: on the picked position's row in the Models tab", async ({ page, request, problems }) => {
+  const tag = `q${Date.now()}`;
+  const pump = await postOk(request, `${M}/positions`, { name: `Phone life ${tag}` });
+  await page.setViewportSize({ width: 400, height: 860 });
+  await open(page, `/asset-register/explorer?arrange=positions&root=${pump.id}&sel=${pump.id}&tab=models`);
+  const add = row(page, pump.id).getByRole("button", { name: "Add a life model…" });
+  await expect(add).toBeVisible();
+  await add.click();
+  const form = page.locator(".ml-add-life");
+  await expect(form).toBeVisible();
+  await expect(form.getByLabel(/^Scale η/)).toBeVisible();
+  await expect(form.getByLabel("Shape β")).toBeVisible();
+  await expect(form.getByLabel("Name")).toHaveValue(`Phone life ${tag}`);
+  // A sheet over the page, not a column of it under the shade: it can be pressed.
+  await form.getByRole("radio", { name: "Saved model" }).click();
+  await expect(form.getByLabel("Kind of model")).toBeVisible();
+  expect(await sideways(page)).toBeLessThanOrEqual(400);
+  await expectHealthy(page, problems, { label: "Add a life model on a phone" });
+});
+
+// A new life on a position takes its unit from the counter that ages it (landings), never a silent
+// hours; with counters in two units it asks which.
+test("Add a life model…: the unit comes from the counters that age the position", async ({ page, request, problems }) => {
+  const tag = `c${Date.now()}`;
+  const plane = await postOk(request, `${M}/positions`, { name: `Plane ${tag}` });
+  const brake = await postOk(request, `${M}/positions`, { name: `Brake ${tag}`, parent_id: plane.id });
+  await postOk(request, `${M}/positions/${plane.id}/points`, { name: "Landings", kind: "counter", unit: "landings" });
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await open(page, `/asset-register/explorer?arrange=positions&root=${plane.id}&sel=${brake.id}&tab=models`);
+  await page.getByRole("button", { name: "Add a life model…" }).first().click();
+  const form = page.locator(".ml-add-life");
+  await expect(form).toContainText("From its landings counter.");
+  await postOk(request, `${M}/positions/${plane.id}/points`, { name: "Hours", kind: "counter", unit: "hours" });
+  await open(page, `/asset-register/explorer?arrange=positions&root=${plane.id}&sel=${brake.id}&tab=models`);
+  await page.getByRole("button", { name: "Add a life model…" }).first().click();
+  await expect(form).toContainText("pick the one its life is in");
+  await expect(form.getByRole("button", { name: "Save and attach" })).toBeDisabled();
+  // A unit neither counter counts is warned before saving.
+  await choose(form.getByRole("combobox", { name: "Unit" }), "cycles");
+  await expect(form).toContainText("Check the unit: the counters that age it count landings and running hours, not cycles.");
+  await expectHealthy(page, problems, { label: "the unit from the counters" });
 });
 
 test("the Modelling row menu at 400 px: groups open in place", async ({ page, request }) => {
@@ -594,7 +750,7 @@ test("Fit a life model… through each Data choice on a class of two positions",
   await expect(dialog).toContainText(`2 positions of ${klass}: 5 failures, 2 suspensions`);
   await expect(dialog.getByRole("status")).toContainText("5 failures and 2 suspensions in the class");
   await choose(dialog.getByRole("combobox", { name: "Data" }), "both");
-  await expect(dialog.getByRole("status")).toContainText("counted as half of its evidence");
+  await expect(dialog.locator(".fit2-how")).toContainText("counted as half of its evidence");
   await expect(dialog.locator(".fit2-numbers thead")).toContainText("90% credible interval");
   await expect(dialog.locator(".js-plotly-plot")).toBeVisible();
   await saveFit(page, dialog, b.id);
@@ -657,7 +813,7 @@ test("the fit beside the tree at 1280 px stacks its two parts, neither over the 
   // The tallest the inputs get: a prior, typed as ranges.
   await dialog.getByRole("radio", { name: "With a prior" }).click();
   await choose(dialog.getByRole("combobox", { name: "Prior", exact: true }), "around");
-  await expect(dialog.getByRole("group", { name: "Around a value, between two bounds" })).toBeVisible();
+  await expect(dialog.getByRole("group", { name: "Numbers, each with its own range or spread" })).toBeVisible();
   const save = dialog.getByRole("button", { name: "Save as this position's model" });
   const parts = () => dialog.evaluate((el) => {
     const box = (sel) => { const e = el.querySelector(sel); const r = e.getBoundingClientRect(); return { top: r.top, bottom: r.bottom, left: r.left, spills: e.scrollHeight - e.clientHeight }; };
@@ -737,14 +893,14 @@ test("Fit a life model… with a prior around a value, between two bounds", asyn
   await dialog.getByRole("radio", { name: "With a prior" }).click();
   await choose(dialog.getByRole("combobox", { name: "Prior", exact: true }), "around");
   await expect(dialog.getByRole("radiogroup", { name: "How much to trust the prior" })).toHaveCount(0);
-  const rows = dialog.getByRole("group", { name: "Around a value, between two bounds" });
+  const rows = dialog.getByRole("group", { name: "Numbers, each with its own range or spread" });
   await rows.getByLabel("Characteristic life (alpha) about").fill("400");
   await rows.getByLabel("Characteristic life (alpha) between").fill("300");
   await rows.getByLabel("Characteristic life (alpha) and").fill("600");
   await rows.getByLabel("Shape (beta) between").fill("1.5");
   await rows.getByLabel("Shape (beta) and").fill("4");
   await choose(rows.getByLabel("Unit"), "days");
-  await expect(dialog.getByRole("status")).toContainText("(as stated)");
+  await expect(dialog.getByRole("status")).toContainText("1 failure at 350 days, 1 unit still running");
   await expect(dialog.locator(".fit2-how")).toContainText("alpha about 400, 90% between 267 and 600 (widened from 300–600 to keep 400 in the middle); beta 90% between 1.5 and 4");
   // A bound the wrong way round is refused in words, before asking.
   await rows.getByLabel("Shape (beta) and").fill("1");
@@ -853,8 +1009,8 @@ test("Add a prediction… opens in the table area: live result, the part-type li
   expect(paneBox.width).toBeGreaterThan(800);  // the table's room
   // The parts across the pane, every column in view; at this width the result under them, in view
   // with Save (side by side on a wider screen: the product test below).
-  await expect(pane.locator(".pred2-table tbody tr")).toHaveCount(3);
-  await expect(pane.locator(".pred2-table thead th")).toHaveText(["Part", "Qty", "Handbook part type", "Quality or conditions", "Not electronic", "Your own rate", "λ per 10⁶ h", "Actions"]);
+  await expect(pane.locator(".pred2-lines tbody tr")).toHaveCount(3);
+  await expect(pane.locator(".pred2-lines thead th")).toHaveText(["Part", "Qty", "Handbook part type", /^Quality or conditions/, /^Not electronic/, "Your own rate", "λ per 10⁶ h", "Actions"]);
   const inBox = await pane.locator(".pred2-in").boundingBox();
   const outBox = await pane.locator(".pred2-out").boundingBox();
   expect(outBox.y).toBeGreaterThan(inBox.y + inBox.height - 2);
@@ -877,7 +1033,7 @@ test("Add a prediction… opens in the table area: live result, the part-type li
   await expect(pane).toHaveCount(0);
   await expect(row(page, ctl.id)).toBeFocused();
   await headPick(page, "Prediction", "Add a prediction (parts count)…");
-  await expect(pane.locator(".pred2-table tbody tr")).toHaveCount(3);
+  await expect(pane.locator(".pred2-lines tbody tr")).toHaveCount(3);
   await row(page, other.id).locator(".tp-nm").click();
   await expect(pane).toHaveCount(0);
   await expect(page.getByRole("alertdialog", { name: "Discard this prediction?" })).toHaveCount(0);
@@ -887,7 +1043,7 @@ test("Add a prediction… opens in the table area: live result, the part-type li
   await headPick(page, "Prediction", "Add a prediction (parts count)…");
   await page.reload();
   await expect(pane).toBeVisible();
-  await expect(pane.locator(".pred2-table tbody tr")).toHaveCount(3);
+  await expect(pane.locator(".pred2-lines tbody tr")).toHaveCount(3);
 
   // A part type from the search: the list shows whole over the pane, not cut off by the table.
   const picker = pane.getByRole("combobox", { name: `Handbook part type of Bypass capacitor ${tag}` });
@@ -949,7 +1105,7 @@ test("the prediction at 400 px takes the screen: the parts, then the result, not
   await row(page, ctl.id).locator(".tp-nm").click({ button: "right" });
   await pickIn(page, page.getByRole("menu").first(), "Prediction", "Add a prediction (parts count)…");
   const pane = page.getByRole("region", { name: "Add a prediction" });
-  await expect(pane.locator(".pred2-table tbody tr")).toHaveCount(3);
+  await expect(pane.locator(".pred2-lines tbody tr")).toHaveCount(3);
   await expect(page.getByRole("dialog", { name: "Add a prediction" })).toHaveCount(0);
   const paneBox = await pane.boundingBox();
   expect(Math.round(paneBox.width)).toBe(400);
@@ -1010,14 +1166,15 @@ test("the prediction's lines: add a part on a child, leave one out and put it ba
     await expect(dlg).toHaveCount(0);
   };
   await addPart(`C-${tag}`, `Capacitor ${tag}`, board, 2);
-  const rows = pane.locator(".pred2-table tbody tr");
+  const rows = pane.locator(".pred2-lines tbody tr");
   await expect(rows).toHaveCount(1);
   const capType = pane.getByRole("combobox", { name: `Handbook part type of Capacitor ${tag}` });
   await expect(capType).toBeFocused();
   await expect(rows.first().locator(".pred2-ref")).toContainText(`Board ${tag}`);
   await capType.fill("capacitor");
   await page.getByRole("listbox", { name: `Handbook part type of Capacitor ${tag} matches` }).getByRole("option").first().click();
-  const status = pane.getByRole("status");
+  // The result's status, not the inline toast ("Added … to … parts list"), which is a status too since #1333.
+  const status = pane.locator(".pred2-status");
   const big = pane.locator(".pred2-big b");
   await expect(status).toContainText("failures per million hours");
   const one = await big.textContent();
@@ -1063,7 +1220,7 @@ test("the prediction's lines: add a part on a child, leave one out and put it ba
   // Remove the opto-isolator from its parts list (right-click), asked first; Undo puts it back.
   await optoRow.click({ button: "right" });
   await page.getByRole("menu", { name: `Actions for Opto-isolator ${tag}` }).getByRole("menuitem", { name: "Remove from the parts list…" }).click();
-  const ask = page.getByRole("dialog", { name: "Remove from the parts list" });
+  const ask = page.getByRole("alertdialog", { name: "Remove from the parts list?" });
   await expect(ask).toContainText(`Remove Opto-isolator ${tag} from Power ${tag}’s parts list? It also leaves the BOM and the LSA. The part itself stays in your parts.`);
   await ask.getByRole("button", { name: "Remove" }).click();
   await expect(rows).toHaveCount(1);
@@ -1102,7 +1259,7 @@ test("a product's Modelling tab: Add a prediction… in the table area, on the s
     await expect(pane).toBeVisible();
     await expect(page.getByRole("dialog")).toHaveCount(0);
     await expect(pane.locator(".table-pane-title")).toContainText("Smoke test pump skid");
-    await expect(pane.locator(".pred2-table tbody tr").first()).toBeVisible();
+    await expect(pane.locator(".pred2-lines tbody tr").first()).toBeVisible();
     await expect(pane.getByRole("status")).toBeVisible();
     // A few parts given their types, the mechanical ones left out, the battery a rate of its own.
     for (const [part, words] of [["Controller board", "microprocessor"], ["Motor 30 kW", "motor"]]) {
@@ -1162,11 +1319,11 @@ test("a built RBD opens whole, and its like-blocks hints fold into one line", as
     await expect(pane.locator(".react-flow__node").first()).toBeVisible();
     await expect.poll(async () => { const b = await blocksInView(pane); return b.all > 10 && b.inside === b.all; }).toBe(true);
     await pane.getByRole("tab", { name: "Calculator" }).click();
-    await pane.getByRole("button", { name: "Calculate" }).click();
-    const fold = pane.locator("details.rbd-check-fold:visible").first();
-    await expect(fold.locator("summary")).toHaveText("⚠ 3 groups of like blocks are in series: check whether any are redundant");
+    await pane.getByRole("button", { name: "Calculate", exact: true }).click();
+    const fold = pane.locator(".rbd-check-fold:visible").first();
+    await expect(fold.locator(".fold-title")).toHaveText("⚠ 3 groups of like blocks are in series: check whether any are redundant");
     await expect(fold.locator("li").first()).toBeHidden();
-    await fold.locator("summary").click();
+    await fold.locator(".fold-head").click();
     await expect(fold.locator("li")).toHaveCount(3);
     await expect(fold.locator("li").filter({ hasText: "“Motor 1”, “Motor 2”, “Motor 3” and “Motor 4”" })).toHaveCount(1);
     expect(await sideways(page)).toBeLessThanOrEqual(width);

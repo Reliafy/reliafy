@@ -1,9 +1,312 @@
 # Changelog
 
+## 0.12.9 (unreleased)
+
+Needs a server on the same release.
+
+- **History from another maintenance system, as it happens** (Reliafy Maintenance): `push_history` and `reliafy
+  ingest history FILE` send items fitted, removed and failed to `POST /api/ingest/maintenance/history`, as rows, CSV
+  or a JSON file. Every row needs its `external_id`, so a batch sent twice adds nothing the second time. `profile` (or
+  `--profile`) names a mapping saved in the app, and `dry_run` (`--dry-run`) only says what would be made. A
+  refused call's `ReliafyError` now has the server's whole answer in `body`, with `problems` row by row.
+- **More kinds of sheet, and mappings kept by name** (Reliafy Maintenance, server change): `maintenance
+  workspace.import_history` takes a file (`upload_id`), a `profile` (a saved mapping, or one in full) and, in `sheet`,
+  `work_orders`, `parts` and `plan` beside `history`. `workspace.save_import_profile`, `workspace.remove_import_profile`
+  and `list.import_profiles` keep the mappings. A date that could be two days (03/04/2021) is now refused unless the
+  mapping or another date in the sheet says which way round it is.
+- **Open work orders from another system** (Reliafy Maintenance, server change): sheet `work_orders` of `maintenance
+  workspace.import_history` takes the ones still open as well as the closed ones, with `status`, `due`, `planned`, `priority`,
+  `assignee`, `trade`, `task`, `notes` and `place`. Rows with no closing date used to be left out: they now come in as open
+  work orders. The answer counts `closed_orders` and `open_orders`, those that took the number of one already open here
+  (`matched`) and those closed since (`closed_here`); `left_out` counts the cancelled ones.
+
+- **The replacement interval in use now** (server change): `analyse optimal_replacement`, `change
+  optimal_replacement_save` and `POST /api/v1/strategy/optimal-replacement` take `current_interval` (in the
+  model's unit) and answer `current`: its `cost_rate` and `above_minimum`, the share above the lowest cost rate
+  (`minimum` says whether that is the optimum's or run to failure's), with `cost_per_year` when `use_per_year` is
+  given. `reliafy.strategy.optimal_replacement(…, current_interval=…)` and `--current-interval` on the command
+  line. Without it the answer is as before.
+
+- **A constant rate from failures in a total running time** (server change): `change model_save` takes
+  `failures` and `total_time` (and `stopped_at_failure`) in place of `params` for an exponential, and answers with
+  the rate's exact 90% interval (chi-square). The model has bounds wherever it's used. `params` is now optional.
+
+- **Networks: every point, or several, staying connected** (server change): a diagram's `network` takes
+  `terminals`, `"all"` or a list of node ids, beside `source` and `target`: the chance that every one of them stays
+  connected to the others. The answer names them in `terminals`. Each block in its `importance` also has
+  `improvement` (how much the reliability would rise if it never failed) and `criticality`, and `cut_sets` lists the
+  smallest groups of blocks whose failing together parts the points. A network built or edited without positions is
+  laid out by what joins what.
+
+- **An availability contract counted on output** (server change): when a diagram's blocks have capacities, a
+  simulated `analyse rbd`'s `contract` has `output`: the chance a period delivers at least the target share of the
+  demand (`of: "demand"`) or of the full output (`"full_output"`), with its 90% one-sided bound (`met`), the spread
+  of the periods' shares (`share`) and the amount it's a share of (`against`). It is counted on the same simulated
+  periods. `contract`'s own figures are unchanged and count hours with any output, as its `counts` now says.
+  `analyse rbd_compare` (and `POST /api/rbds/compare`) gives `output` for such diagrams: each design's production
+  availability in the long run and over the window, the average output it comes to, and the chance of falling below
+  the contract's target with the difference's 90% interval.
+
+- **Comparing groups of units that entered late** (server change): `analyse compare_groups` takes `trunc_left`
+  (inline) or `trunc_left_column`, the age each unit was first watched at, and counts it only from then on. From a
+  dataset, the count and entry-age columns its reading names are now used unless others are given (`""` for none), so
+  the answer changes for a dataset that has them. Each group also has `rate`: its failures over the time watched,
+  with exact 90% bounds.
+
+- **A finished demonstration test read back** (server change): `analyse plan_demonstration_test` and
+  `POST /api/v1/strategy/demonstration-test` take `finished: true` with the units tested (or `test_time`, the total
+  test time, for an MTBF test) and the failures seen. The answer has `demonstrated_reliability` or
+  `demonstrated_mtbf` at the confidence, `best_estimate` and, with a target, `confidence_in_target` and `met`.
+  A missed target also has `more_needed`: the extra units (or test time) and the total that would show it with no more
+  failures.
+  `reliafy.strategy.demonstration_test(…, finished=True, test_time=…)` in the client.
+  A plan for a test longer than the mission also has `at_other_shapes`: what it shows, and what it would need, if
+  the shape is a quarter lower or higher than assumed.
+
+- **Past failure reports in the history import** (server change, operators): `maintenance
+  workspace.import_history` takes `sheet: "failure_reports"`, one row per report with its dates, investigation,
+  up to five corrective actions, verification and closure (a dry run by default; with any error nothing is
+  written). `maintenance list.failure_reports` takes `format: "sheet"` and writes the same rows. On the command
+  line: `reliafy maintenance workspace.import_history --sheet failure_reports --rows @reports.json`.
+
+- **Fault trees whose dynamic gates share basic events** (server change): `analyse fault_tree` (and
+  `reliafy analyse fault_tree`) simulates a tree whose PAND, SPARE or SEQ gates share basic events with the rest
+  of it, for Pro: `method: "simulation"`, `top_event_range` (90% two-sided) and `simulation` (`seed`, `samples`,
+  `batches`). A new optional `seed` repeats a run. Without Pro the answer is `available: false`,
+  `code: "pro_required"`; before, every plan was refused. Exact trees stay free.
+
+- **Design changes reaching built items** (server change, operators): `maintenance products.changes`, `products.apply`
+  (a dry run by default), `products.undo`, `products.revise` and `products.follow_design`, over REST and as CLI
+  commands. They answer over MCP too, but aren't in the maintenance tool's listing (its action list is at its cap):
+  guide topic products names them.
+
+- **SurPyval 0.31 and RePyability 0.21** (server change): the app runs the latest packages; Download as Python
+  scripts ask for `surpyval>=0.31` and RePyability at tag v0.21. Intentional number changes:
+  - a model adjusted by a hazard ratio now has a 90% one-sided lower bound on its mean life (SurPyval's, the
+    ratio held fixed), where it had none and a note said so;
+  - a cold standby pair on a wear-out life gets its exact long-run availability, mean up and down times and
+    failure frequency (RePyability 0.21), where only the simulation gave them; over a period it is still
+    simulated.
+  A phased mission whose two-clock part changes its usage rate by phase (SYS-MIS-06) already gave the
+  combined-clock answer, 0.5918, in the app; RePyability 0.21's own switch now agrees with it (0.20 gave 0.6204).
+- **SurPyval 0.32** (server change): the app runs SurPyval 0.32 with RePyability 0.21 (which targets 0.31),
+  and Download as Python scripts ask for `surpyval>=0.32`. Intentional number changes:
+  - a mixture-cure regression whose share that can ever fail reaches its limit with every covariate at 0 shows
+    no bounds anywhere, with a `bounds_note` saying why (SurPyval 0.32 refuses those Wald bounds); before, a
+    row whose own share was clear of the limit could show SurPyval's bounds;
+  - a gamma or Wiener wear process's 90% band keeps its digits where the chance of having reached the limit is
+    tiny (SurPyval 0.32), so the app no longer replaces it with the curve there; it moves by under 1e-6 and the
+    B-lives are unchanged.
+- **SurPyval 0.34** (server change): the app runs SurPyval 0.34 with RePyability 0.21, and Download as Python
+  scripts ask for `surpyval>=0.34`. Intentional number changes:
+  - with interval- or left-censored rows, the Turnbull estimate no longer has the bands that cover the whole curve at once
+    (Nair, Hall-Wellner), which don't hold for it. The bounds at each time stay;
+  - a Cox or proportional-odds model's hazard and density are 0 after the last failure in the data, where they used
+    to hold the last step's value.
+- **SurPyval 0.35** (server change): the app runs SurPyval 0.35 with RePyability 0.21, and Download as Python
+  scripts ask for `surpyval>=0.35`. Intentional number changes:
+  - an Exponentiated Weibull whose fit is a local maximum (`maximum: "local maximum"`: a curve that it only
+    approaches fits better) says so in `warnings`, and Best fit lists it under `left_out` instead of ranking it. Its
+    numbers are the ones it gave before;
+  - an additive hazards fit (`_ah`) can say `"local maximum"` too. That is usual for the model, and its estimates
+    stand;
+  - on rows only seen if they ended by a time (`tr`), a fit whose best estimate runs off to the edge says
+    `"no finite maximum"` where some said `"verified"`. Where that is every distribution, Best fit is refused with
+    what to do about it.
+- **Next failure under Jelinski-Moranda** (server change): `analyse next_failure` (and the REST route) on a
+  Jelinski-Moranda model answered with an error; it now gives the closed form from the faults left: exponential at
+  the rate now, with 90% one-sided bounds from the fit's likelihood-ratio bounds. After the last fault (none left)
+  `mean_finite` is false, the mean `null`, `prob_no_further_failure` 1 and no quantile is reached. The age must be
+  on or after the last failure found.
+- **Mean time to the next failure where failures level off** (server change, intentional number change):
+  `analyse next_failure` (and the Calculator's Next failure card) under Goel-Okumoto, Yamada delayed S,
+  inflection S, or Cox-Lewis with beta below 0, has a chance of no further failure, so the mean time to the next
+  failure is infinite. It is now `null` with `mean_finite: false`, and `prob_no_further_failure` (with its 90%
+  one-sided lower bound, `prob_no_further_failure_lower`) is given; before, a numerical integral gave a finite
+  wrong number (Goel-Okumoto a = 30, b = 0.01 at age 400: 36.1, with a 58% chance of no further failure).
+  A quantile past that chance has `reached: false` and no time, and its lower bound counts draws that never
+  reach it. Other models' numbers are unchanged; every minimal-repair quantile row now has `reached`.
+- **A 401 says where it went**: "Reliafy returned 401" now names the server and where the token came from
+  (`--token`, `RELIAFY_TOKEN` or the config file's path), and says when a saved token was saved for another
+  server. The token itself is never printed.
+- **`looks` described as analyses** (server change): `analyse plan_comparison`'s `looks` is the number of
+  analyses, including the final one (two looks part-way and the final one is 3), not "interim looks".
+- **Download as Python for correlated lives** (server change): a copula model's script fits each life and the
+  copula with SurPyval; the joint answers also give `all_fail` (every life failed by its time) with
+  `all_fail_upper` (90% one-sided) and `all_fail_independent`.
+- **A changed model, said** (server change): `analyse fleet_forecast` (as saved) gives `forecast.model_changed`
+  ({since, was, now, last}) when the fleet's model changed since the app last worked the forecast out; a saved
+  start date that has passed carries the items' use to today (`forecast.use_as_at`, each item's `use_now`).
+- **Packages in search** (server change): `list search` takes kind `package` (Reliafy Maintenance users).
+- **`reliafy fit` names bad rows**: a local CSV with blank or text ("n/a") cells in the time, status or count
+  column is refused naming every such row, as the server does, instead of crashing; a wholly blank row is
+  skipped, and a time column with a few bad cells is still found.
+- **`analyse reliability_at` always gives bounds** (server change): with no `confidence`, the app's rule, a 90%
+  one-sided lower bound on reliability (`reliability_lower`) and upper on failure probability, with the 90%
+  two-sided intervals, as the page shows.
+- **Survival copulas** (server change): correlated lives take `copula` `gumbel_survival`, `clayton_survival`
+  and `joe_survival` (the families turned 180 degrees: early failures together for Gumbel and Joe), and `best`
+  fits them too.
+- **Fit statistics by method** (server change): a fit by MPS, MPP, MSE or MOM labels its log-likelihood, AIC
+  and BIC with the method and says in `gof_note` they don't compare with maximum-likelihood fits; Best fit with
+  a method ranks every candidate by that method.
+
+- **Bad rows named** (server change): `change dataset_upload` returns `problem_rows` (every row of the time
+  column a fit can't take: row, column, value, and blank / not a number / below 0) and `problem_note`, and a fit
+  of that dataset is refused naming them all instead of "Variable 'x' cannot contain NaN values".
+- **Planned vs unplanned downtime** (server change): `analyse rbd` on a diagram with scheduled replacements or
+  proof tests returns `downtime_split` (each part's unavailability, share and hours a year, and the method), as
+  the page's Details show.
+- **Unequal groups in a comparison plan** (server change): `analyse plan_comparison` takes `allocation_ratio`
+  (new units per old, default 1) for a log-rank plan, fixed or group-sequential.
+- **Count blocks in repairable diagrams export** (server change): `rbd_export_python` draws a repairable
+  diagram's n-identical blocks out as the analysis does, so the script runs; `structure_summary` no longer calls
+  a series-parallel diagram whose ends are named `in` / `out` "Not series-parallel".
+- **`reliafy import rbd --as-fault-tree`**: saves each top event of an Open-PSA or Galileo file as a fault tree
+  (keeping NOT and dynamic gates) instead of an RBD; the server's "uses NOT logic" refusal now names it.
+- **Status words read at fit time** (server change): a status column of words with no `c_meanings` ("failed",
+  "in service", "running", "suspended", "removed") is read the way the dataset page reads it; a word it can't
+  read is refused by name, with how to map it, instead of "Variable 'c' cannot contain NaN values".
+- **Delete a fleet** (server change): `change fleet_delete` (`fleet_id`) deletes one of your own fleets and its
+  alert rules, as the app's Delete does. `fleet_create` and `fleet_update` now also return `fleet_id` at the top
+  level (as `model_save` returns `model_id`); the nested `fleet` object is unchanged.
+- **`model_save` params as a plain object** (server change): `params` takes `{"alpha": 5000, "beta": 2}` as well
+  as `[{"name": "alpha", "value": 5000}, …]`.
+- **Split datasets keep their name** (server change): `change dataset_upload` with `dataset_col` names each part
+  "<name> – <value>" (was the value alone, "A", "B"), so the name given isn't lost.
+- **A bare `status` column reads 0 = failed** (server change): a 0/1 column named just "status" doesn't say which
+  way round it is, so it's read Reliafy's way (0 = failed, 1 = still running) unless `c_invert` says otherwise;
+  "failed", "event" and headers such as "status (1 = failed)" still read 1 = failed.
+- **Networks take junctions** (server change): in a network diagram a junction (a 1-of-n gate) is a point where
+  lines meet, which never fails; a vote needing two or more is still refused, named as the user sees it.
+- **Acceleration factors in an accelerated test plan** (server change): `analyse plan_accelerated_test` gives each
+  row's `acceleration_factor` (life at the use stress over life at that stress), and a test with too few stresses
+  is refused naming the model picked ("The Arrhenius model has 2 parameters…").
+- **Correlated lives and cure regression** (server change): `analyse fit` and `change model_fit` take
+  `distribution` `correlated_lives` with `lives` (`[{column, censor_column?, distribution?}]`, two to six
+  columns of one dataset) and `copula` (`best` by default): each life's distribution, the copula's parameters
+  with 90% two-sided intervals, Kendall's tau and `joint_reliability` with 90% one-sided lower bounds; `list
+  models` adds `correlated_lives_models`. The cure regressions `weibull_cure`, `lognormal_cure`,
+  `loglogistic_cure`, `exponential_cure` and `gamma_cure` give a coefficient per covariate per `part`
+  (`incidence`: odds ratio of ever failing; `life`: time ratio) and `cure.cured_at_defaults`.
+
+- **A repairable block's unit now by its condition** (server change): `analyse rbd` (and `rbd_simulate`) on a
+  repairable diagram takes `current_state {node: {joint: {saved_model_id, joint_unit}}}`, the unit in service now
+  as one unit of a condition and life model; the block's own model is the life of the units that replace it.
+  Repairable diagrams also take series / parallel (n identical) and subsystem blocks (`change rbd_edit`).
+- **A 90% interval on a Strategy optimum** (server change): `analyse optimal_replacement` with a saved `model_id`
+  adds `optimal_time_interval` (the best age's 90% two-sided interval from the fit's parameter uncertainty, an end
+  possibly run to failure) and `optimal_time_interval_note`; `analyse failure_finding_interval` adds `interval_ci`
+  and `interval_ci_note`. `optimal_time_range` and `interval_bound` stay, as the one-at-a-time sensitivity check.
+- **One planned replacement**: `analyse next_replacement` takes `every`, `due_in` and `planned_cost` (a plan on
+  fixed times) in place of `shuts`, with an optional `delay`: as planned, now, deferred or skipped, each option's
+  expected cost, with `delay_effect` and `slack_effect`.
+- **A warranty table as a dataset**: `change dataset_upload` takes `layout` (`warranty`: shipments by calendar
+  return period, the staircase; `warranty_age`: by period in service) with `csv` or `upload_id` and `unit`: saved as
+  Non-repairable life data (returns interval censored in their period, survivors right censored at their age);
+  `read_as` and `shipments` say what was read. `reliafy upload FILE --layout warranty --unit months`.
+- **A likelihood contour on asking**: `get model` takes `contour`: a two-parameter distribution adds its 90% joint
+  likelihood-ratio region (the boundary's points, each parameter's least and greatest value in it, the method).
+- **Group-sequential comparison plans** (server change): `analyse plan_comparison` (kind `logrank`, solve_for
+  `sample_size`) takes `looks` (2-10 equally spaced interim looks), `boundary` (`obrien_fleming` or `pocock`
+  spending) and `futility` (one-sided, non-binding): `group_sequential` gives each look's failures, z and
+  hazard-ratio boundaries, nominal p and stopping chances, plus the most and the expected failures.
+- **A budget on the forecast**: `analyse forecast` takes `budget`: `totals.cost.budget.chance_above`.
+- **Software reliability and counts at inspections** (server change): `change model_fit_recurrent` takes the models
+  `jelinski_moranda` and `littlewood_verrall` (one test campaign), `counts` (inline) or `count_column` (counts found
+  at inspections, the times being the inspection times; minimal-repair models only), `release_costs` (the best
+  release time with its 90% interval, `release`) and `prediction_check` (each software model's one-step predictions
+  scored, `prediction_check`).
+- **Repair again or replace, for a fleet**: `analyse repair_or_replace` (CLI `reliafy analyse repair_or_replace`)
+  takes a joint frailty model as parameters (`recurrent_scale`, `recurrent_shape`, `write_off_scale`,
+  `write_off_shape`, `frailty_variance`, `frailty_power`) and costs (`cost_repair`, `cost_replace`, `cost_failure`,
+  `cost_write_off`): each rule's long-run cost rate (keep repairing, replace at the best age, replace at the best
+  failure count) and the lowest. Numerical, free.
+- **Downtime risk and availability contracts on a repairable diagram** (server change): `change rbd_edit`'s
+  `set costs` takes `downtime_threshold` and `contract` (`target` %, `penalty_per_point`, `bonus_per_point`, `cap`,
+  `period`); a simulated `analyse rbd` adds `downtime_risk` (the window's downtime and its cost: mean, median, 90%
+  band, and the chance above the threshold with its 90% one-sided upper bound) and `contract` (the chance a period
+  meets the target with its 90% one-sided lower bound, and the expected penalty and bonus per period).
+
+- **The value of a maintenance task** (operators): `maintenance rcm.optimise` takes `value` (and `months`,
+  default 12): what a replace task is worth against not doing it, per failure mode (expected failures with
+  and without it, their cost, the task's own cost and the difference, not discounted), with a range across
+  the model's 90% parameter bounds.
+- **Layered visits** (operators): `maintenance get.package` takes `layers` (and `light_task_id`,
+  `deep_task_id`): a task every visit and one every k-th, the cost a year now, the best interval and k, and
+  running both to failure.
+- **Seasons and excluded dates on a task** (operators): `maintenance tasks.update` takes `season` and
+  `excluding`; next due and the forecasts skip the dates out of them.
+- **An aged block's stress so far in a mission**: `analyse rbd_mission`'s `current_state` takes
+  `stress_so_far` beside a block's `age` (`{temp_C: 75}`, keyed as a phase's `block_values`): the values it ran at
+  before the mission, in place of the first phase's. `change rbd_mission`'s `setup` takes `stress_so_far` and
+  `renew` (block ids that start new, a what-if) for a mission started as today. On a product design's mission,
+  `analyse rbd_mission` with `answers` adds `built_items` (each built item's chance from its own ages, and all of
+  them together). `analyse rbd` refuses `stress_so_far` over time (a phased mission only).
+- **NOT and dynamic fault-tree gates**: `change fault_tree_save` takes gates `not`, `pand`, `spare` (with
+  `dormancy`, 0 cold to 1 hot) and `seq`. `analyse fault_tree` adds `logic` (`coherent`, `non_coherent`,
+  `dynamic`) and `method` (`exact`, `exact_bdd`, `integration`); with NOT gates the cut sets are prime implicants
+  (`basis` `prime_implicants`, each row's `not_occurred`), with dynamic gates there are none (`basis` `none`).
+  `change import_rbd` with `as_fault_tree` keeps a Galileo file's spare, PAND and SEQ gates.
+- **Create and edit fleets**: `change fleet_create` (name, model_id, model_kind, settings, items) and
+  `change fleet_update` (rename, merge settings, replace `items` or add `add_items`), also on REST
+  (`POST /api/v1/change/fleet_create`, `/fleet_update`) and in the CLI. Pro, like every fleet action.
+- **A fleet forecast's start date**: a fleet's `settings.start_date` (ISO; unset = today) starts the horizon on
+  that day, for a calendar-year budget; `analyse fleet_forecast` takes `start_date` to try one without saving, and
+  the forecast says its `start_date`.
+- **A chance of surviving is quoted with a one-sided lower bound** (server change; the 90% rule):
+  `analyse reliability_at` with `confidence` adds `reliability_lower` and `failure_upper` at each time (the
+  one-sided bounds to quote) beside the two-sided `reliability_bounds` / `failure_bounds`; `analyse rbd`
+  with `confidence` adds `lower_bound` to each `reliability_at` row (the diagram's results carry `band.sf_bound`);
+  `analyse predict_joint` adds `survival_lower` (with `survival_lower_level`) beside the two-sided `survival_ci`.
+- **Time to the first system failure of a repairable diagram**: `analyse rbd` takes `first_failure` (with
+  `times`, `target_reliability`, `confidence`, `b_lives` and `current_state`, as for a non-repairable diagram):
+  the reliability instead of the availability, repairs of redundant blocks before the first failure counted.
+  `first_failure.method` says whether it's exact (`series`, `markov`) or `simulated` (Pro).
+- **Alpha factors on common-cause groups**: `change rbd_edit` `add_ccf` takes `alpha` (alpha_1 … alpha_m, one per
+  member, adding up to 1) and `testing` (`staggered`, the default, or `non-staggered`) instead of `beta`.
+- **Shocks on common-cause groups**: `add_ccf` also takes `shocks` (`{rate, p}`: outside events per unit of the
+  diagram's time, each failing a member with chance `p`) on non-repairable diagrams.
+- **Degrading blocks**: a block's `model` can be `{stages: [{capacity, model}, ...]}` (1 to 6 stages) on
+  `change rbd_create` and `rbd_edit`.
+- **Every block shape over the tools**: a block's `model` takes `kind` (`per_demand`, `wear`, `degrading`,
+  `repairable`, `bound`) with each shape's fields (a one-shot's `reliability` and `demands`; a wear block's
+  `process`, `alpha`/`beta` or `mu`/`sigma`, `threshold`, `y0`, `unit`, `level_unit`). Before, `kind` and those
+  fields were dropped. A field the block doesn't take, or a shape missing what it needs, is now refused and named.
+  `get kind rbd` reads a degrading block's stages back.
+- **Shorter maintenance action names** (the operator-only `maintenance` tool, to keep its schema within its
+  size limit): `positions.add_many` and `fitments.fit_empty` (were `add_several` and `fit_every_empty`, new in
+  this release), `positions.in_service` and `items.in_service` (were `back_in_service`),
+  `attachments.set_coords`, `clear_coords`, `update_doc` and `restore_doc` (were `set_coordinates`,
+  `clear_coordinates`, `update_document`, `restore_document`), `parts.remove_listing` (was
+  `remove_from_position`), `manufacturers.link_names` (was `link_by_name`), `reliability.class_costs`,
+  `signals.storage_cap` and `workspace.time_zone` (were `set_class_costs`, `set_storage_cap`, `set_time_zone`). No aliases.
+- **Building an item takes its date**: `maintenance products.build` takes `on` (or `date_unknown: true`) to build.
+- **More kinds from parameters**: `reliafy change model_save` (`POST /api/v1/change/model_save`) also saves a life
+  on two clocks (`weibull_two_clock` and the others, params plus `k`; `second_clock_unit`, `usage_rate`), a wear
+  process (`gamma_process` or `wiener_process` with `threshold`, `y0`, `measurement_unit`) and a Crow-AMSAA or
+  Duane model (`crow_amsaa`, `duane` with `horizon`), each working wherever its fitted twin does.
+- **Blocks marked Working**: a diagram node's `state` (`working`: it never fails, needing no model, like the
+  builder's "Never fails"; or `failed`) on `change rbd_create` and `change rbd_edit` `update_node` (`clear:
+  ["state"]` unpins it); a mission phase's `guaranteed` is documented beside it, and a phase's `usage_rates`
+  sets a two-clock block's starts per hour in that phase.
+- **Stress-strength interference**: `reliafy analyse stress_strength --model-id STRENGTH --other-model-id STRESS`
+  (`POST /api/v1/analyse/stress_strength`) gives the chance a part's strength beats the stress it sees, `R`, over
+  `n_loads` loads in a row, with its 90% one-sided lower bound; `model_is: "stress"` swaps the roles, and
+  `distribution` with `params` types the other side in. Both models must be in the same unit. `python: true` adds
+  the script that reproduces it.
+- **Wear blocks over the API**: an RBD block takes a saved wear process as `model: {wear_model_id}`, and
+  `analyse rbd` / `analyse rbd_mission` take a block's measured wear as `current_state: {id: {level}}`.
+
 ## 0.12.8 (unreleased)
 
 Needs a server on the same release.
 
+- **Goodness-of-fit p-value on asking**: a plain fit's `gof_test` now carries the Anderson-Darling statistic only
+  (`p_value` null, `p_available` true), so fits answer as fast as before. The p-value refits the model, so it comes
+  from `reliafy analyse model_gof_test --model-id ID` (or `POST /api/v1/analyse/model_gof_test`) on a saved model:
+  capped at about 10 seconds, with `n_boot` saying how many refits it used. Four-parameter Beta and Uniform fits get
+  the statistic only.
 - **Missions on a position** (Reliafy Maintenance): `maintenance models.link` with `mission` makes a mission on a
   position with an RBD of its own, as the Explorer's Missions tab does, and sets its phases in the same
   call: `clock` (operating, the default, with `label` e.g. "flight hours"; or calendar with `start`,

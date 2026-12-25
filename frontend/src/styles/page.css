@@ -1,0 +1,113 @@
+/* PageHeader (#310; components/ui/PageHeader.jsx): breadcrumb, the item's
+   name, one muted meta line; actions on the right. */
+.page-header .ph-main { min-width: 0; flex: 1 1 22rem; }
+/* One title position (design system, PageHeader.md): a page's header always has its
+   breadcrumb's line, empty on a page with no parents (or with the crumb hidden), so the
+   title is at the same height on a list, a model, an RBD, an order or a package. The
+   actions sit on the title's line, not the breadcrumb's. Scoped to a page's own header
+   (.app > .page-header): a header inside a pane (the Explorer's) stays compact. */
+.page-header { --ph-crumb: calc(var(--lh-13) + var(--space-2)); }
+.ph-crumb-space { display: none; }
+.app > .page-header .ph-crumb-space { display: block; height: var(--ph-crumb); }
+@media (min-width: 721px) {
+  .app > .page-header { row-gap: 0; }
+  .app > .page-header > .head-actions { margin-top: var(--ph-crumb); }
+}
+.page-header .title-row h1 { overflow-wrap: anywhere; }
+.ph-meta {
+  margin-top: var(--space-1-5);
+  font-size: var(--fs-14);
+  line-height: var(--lh-14);
+  color: var(--text-secondary);
+  max-width: 72ch;
+}
+.ph-meta a { color: var(--accent-text); }
+/* A page's description under its meta line (a position's): folded, with Show all. */
+.page-header .ph-desc { margin-top: var(--space-1-5); max-width: 72ch; }
+.page-header .ph-desc .clampl-text { font-size: var(--fs-14); line-height: var(--lh-14); color: var(--text-secondary); }
+.ph-chips { margin-top: var(--space-2); }
+
+/* Title + distribution pill on the model-detail header. */
+.title-row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+}
+
+.title-row h1 {
+  font-size: var(--fs-24);
+  line-height: var(--lh-24);
+}
+
+/* One page-title size (UX audit, Nov 2026): every PageHeader, list or
+   detail, uses the list pages' 24 px, so the title doesn't jump in size as
+   you open an item. */
+.page-header .title-row h1 { font-size: var(--fs-24); line-height: var(--lh-24); }
+
+.card {
+  background: var(--bg-surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  padding: var(--space-6);
+  box-shadow: var(--shadow-sm);
+}
+/* Card size="inner" (Card.md): a box inside a card or a pane. A border, no shadow,
+   16px padding (12px with pad="sm"). */
+.card-inner {
+  background: var(--bg-surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  padding: var(--space-4);
+}
+.card-inner.card-inner-sm { padding: var(--space-3); }
+/* A card carries no margin: the page gives the gap (Card.md). In the page's flow
+   (the page itself, or a Settings tab's section), a card sits a card gap below what's
+   above it; in a grid, a flex stack or a pane, the gap is that layout's own.
+   (:where keeps it at one class's weight, as the card's own margin was.) */
+:where(.app > *, .set-section > *) + .card { margin-top: var(--space-6); }
+
+/* A card's title: 16px semibold, not the browser's 24px h2. */
+.card h2 {
+  font-size: var(--fs-16);
+  line-height: var(--lh-16);
+  margin: var(--space-6) 0 var(--space-3);
+}
+.card h2:first-child {
+  margin-top: 0;
+}
+
+/* CardHeader (#310; components/ui/Card.jsx): title + optional subtitle on the
+   left, actions on the right; they wrap under on a phone. */
+.card-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  flex-wrap: wrap;
+  gap: var(--space-2) var(--space-4);
+  margin-bottom: var(--space-4);
+}
+.card-head-text { min-width: 0; }
+/* CardHeader spaced: a later part of a card (after a chart or a table). */
+.card-head.spaced { margin: var(--space-5) 0 var(--space-2); }
+.card .card-title,
+.card-title {
+  margin: 0;
+  font-size: var(--fs-16);
+  font-weight: 600;
+  line-height: var(--lh-16);
+  letter-spacing: normal;
+}
+.card-sub {
+  margin: var(--space-1) 0 0;
+  font-size: var(--fs-13);
+  line-height: var(--lh-13);
+  color: var(--text-secondary);
+  max-width: 68ch;
+}
+.card-head-actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+

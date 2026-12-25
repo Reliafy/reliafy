@@ -7,7 +7,7 @@ import PageHeader from "../components/ui/PageHeader.jsx";
 import LoadFailed from "../components/LoadFailed.jsx";
 import Field from "../components/ui/Field.jsx";
 import { Checkbox, Radio, Select, TextInput } from "../components/ui/Controls.jsx";
-import { SectionHeader, ShowMe } from "../components/SectionPage.jsx";
+import { SectionHeader, SectionToolbar, countText } from "../components/SectionPage.jsx";
 import ProTag from "../components/ProTag.jsx";
 import { LIBRARIES_PRO_TITLE, LIBRARIES_PRO_TEXT, LibrariesProNotice } from "../components/LibrariesPro.jsx";
 import { useConfirm } from "../components/ConfirmProvider.jsx";
@@ -20,11 +20,19 @@ import { EntryList, LibraryAbout, LibraryCard, LibraryChips, useRobots } from ".
 import { PageTitle } from "../components/usePageTitle.js";
 import { LibrarySource } from "./LibraryPages.jsx";
 import {
-  LIBRARIES_PATH, VISIBILITY_WORDS, addWorkspaceId, countsText, groupLibraries, libraryMatches, libraryPath, sharingProblems,
+  LIBRARIES_PATH, VISIBILITY_WORDS, addWorkspaceId, countsText, groupLibraries, namedWorkspaces, libraryMatches, otherWorkspaceOf, libraryPath, sharingProblems, splitShared,
   visibilityBody,
 } from "../libraries.js";
 import "./LibraryPages.css";
 import Loading from "../components/ui/Loading.jsx";
+import Callout from "../components/ui/Callout.jsx";
+import EmptyState from "../components/ui/EmptyState.jsx";
+import Section from "../components/ui/Section.jsx";
+import Fold from "../components/ui/Fold.jsx";
+import Button from "../components/ui/Button.jsx";
+import Chip from "../components/ui/Chip.jsx";
+import Card, { CardHeader } from "../components/ui/Card.jsx";
+import { useWorkspace } from "../WorkspaceProvider.jsx";
 
 // Libraries (Derryn, 13 Nov 2026): your own libraries of datasets and models (copies, kept as they
 // were when added), shared with other workspaces by their IDs or published, beside the built-in
@@ -33,8 +41,10 @@ import Loading from "../components/ui/Loading.jsx";
 
 const HELP = { guide: "build-and-share-a-library" };
 const CRUMBS = [{ label: "Libraries", to: LIBRARIES_PATH }];
+const ELSEWHERE = "From your other workspaces";
 const SECTIONS = [
   { key: "yours", title: "Yours" },
+  { key: "elsewhere", title: ELSEWHERE },
   { key: "shared", title: "Shared with you" },
   { key: "public", title: "Public" },
 ];
@@ -52,7 +62,7 @@ function WorkspaceIdLine({ id, children }) {
     }
   };
   return (
-    <p className="libs-row lib-quiet">
+    <p className="libs-row libs-ws-line cluster text-muted sm">
       <span>Your workspace ID: <code>{id}</code></span>
       <button type="button" className="secondary sm" onClick={copy}>{copied ? "Copied" : "Copy"}</button>
       {children && <span>{children}</span>}
@@ -62,6 +72,7 @@ function WorkspaceIdLine({ id, children }) {
 
 // /libraries: one card per library you can see, in three sections, with a search.
 export default function LibrariesHome() {
+  const here = useWorkspace();
   const [d, setD] = useState(null);
   const [error, setError] = useState(null);
   const [q, setQ] = useState("");
@@ -74,7 +85,11 @@ export default function LibrariesHome() {
     listLibraries().then((x) => live && setD(x), (e) => live && setError(e));
     return () => { live = false; };
   }, [attempt]);
-  const groups = useMemo(() => groupLibraries((d?.libraries || []).filter((l) => libraryMatches(l, q))), [d, q]);
+  const groups = useMemo(() => {
+    const g = groupLibraries((d?.libraries || []).filter((l) => libraryMatches(l, q)));
+    return { ...g, ...splitShared(g.shared, here) };
+  }, [d, q, here]);
+  const shownCount = groups.yours.length + groups.elsewhere.length + groups.shared.length + groups.public.length;
   // Making a library is Pro (public libraries are free to use): without it New library… carries the
   // Pro tag and opens the upgrade prompt.
   const locked = d?.signed_in === true && d?.can_make === false;
@@ -89,39 +104,44 @@ export default function LibrariesHome() {
       {d === null && !error && <Loading card />}
       {d && (
         <>
-          <div className="lib-filters">
-            <TextInput type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Name, purpose, source or citation"
-                       aria-label="Search the libraries" />
-          </div>
+          <SectionToolbar count={countText(shownCount, (d.libraries || []).length, ["library", "libraries"])}
+                          search={{ value: q, onChange: setQ, placeholder: "Search the libraries…", label: "Search the libraries by name, purpose, source or citation" }} />
           {SECTIONS.map(({ key, title }) => {
             const cards = groups[key];
             if (key === "yours" && !anyYours && !q) {
               return (
-                <section key={key} aria-labelledby={`lib-${key}`}>
-                  <h2 id={`lib-${key}`} className="lib-section">{title}</h2>
-                  <div className="card empty section-empty">
-                    <h3 className="lib-h">{locked ? LIBRARIES_PRO_TITLE : "No libraries of your own yet"}</h3>
-                    <p>{locked ? LIBRARIES_PRO_TEXT
-                      : "A library keeps copies of your datasets and models together, to share with your team or publish."}</p>
-                    <div className="section-empty-action">{newButton}</div>
-                    <p className="section-empty-more"><ShowMe help={HELP} /></p>
-                  </div>
-                </section>
+                <Section key={key} id={`lib-${key}`} className="libs-section" headingLevel={2} title={title}>
+                  <EmptyState title={locked ? LIBRARIES_PRO_TITLE : "No libraries of your own yet"}
+                              body={locked ? LIBRARIES_PRO_TEXT
+                                : "A library keeps copies of your datasets and models together, to share with your team or publish."}
+                              action={newButton} help={HELP} />
+                </Section>
               );
             }
             if (!cards.length) return null;
+            const list = (
+              <div className="lib-sources">
+                {cards.map((l) => <LibraryCard key={l.id} lib={l} to={l.url || libraryPath(l.id)} from={otherWorkspaceOf(l.made_in, here)} />)}
+              </div>
+            );
+            // On a team's page they're folded: one client's names don't stand on another's screen.
+            if (key === "elsewhere" && here.activeTeam) {
+              return (
+                <Fold key={key} id={`lib-${key}`} className="libs-section" title={title}
+                      summary={`${cards.length === 1 ? "1 library" : `${cards.length} libraries`}. Others in ${here.activeTeam.name} see one only if it's shared with them.`}>
+                  {list}
+                </Fold>
+              );
+            }
             return (
-              <section key={key} aria-labelledby={`lib-${key}`}>
-                <h2 id={`lib-${key}`} className="lib-section">{title}</h2>
-                <div className="lib-sources">
-                  {cards.map((l) => <LibraryCard key={l.id} lib={l} to={l.url || libraryPath(l.id)} />)}
-                </div>
-              </section>
+              <Section key={key} id={`lib-${key}`} className="libs-section" headingLevel={2} title={title}>
+                {list}
+              </Section>
             );
           })}
           <WorkspaceIdLine id={d.workspace_id}>Give it to a library’s owner to have it shared with you.</WorkspaceIdLine>
-          {q && !groups.yours.length && !groups.shared.length && !groups.public.length && (
-            <p className="lib-quiet">No library matches “{q}”.</p>
+          {q && !shownCount && (
+            <EmptyState inline>No library matches “{q}”.</EmptyState>
           )}
         </>
       )}
@@ -147,6 +167,13 @@ export function LibraryEntriesPage({ type }) {
   }, [type, attempt]);
   const isModel = type === "model";
   const title = isModel ? "Models" : "Data";
+  const here = useWorkspace();
+  // On a team's page the entries of your other workspaces' libraries are folded, as All libraries has them:
+  // one client's names and figures don't stand on another's screen.
+  const { elsewhere, shared: entries } = useMemo(() => (here.activeTeam
+    ? splitShared(d?.entries || [], here, (e) => e.library?.made_in) : { elsewhere: [], shared: d?.entries || [] }), [d, here]);
+  const where = elsewhere.length ? "this workspace’s libraries" : "any library you can see";
+  const kind = elsewhere.length === 1 ? (isModel ? "model" : "dataset") : (isModel ? "models" : "datasets");
   return (
     <div className="app">
       <PageTitle name={`${title} in libraries`} />
@@ -156,7 +183,7 @@ export function LibraryEntriesPage({ type }) {
                        : "Every dataset in the libraries you can see: yours, shared with you and public."} />
       {error && <LoadFailed what={`Couldn't load the ${isModel ? "models" : "data"} in your libraries.`} error={error}
                             onRetry={() => setAttempt((n) => n + 1)} />}
-      <section className="card">
+      <Card as="section">
         {isModel && d?.builtin?.length > 0 && (
           <p className="lib-builtin-links">
             Plus the published handbooks’ rates:{" "}
@@ -166,12 +193,18 @@ export function LibraryEntriesPage({ type }) {
           </p>
         )}
         {d === null && !error ? <Loading /> : d && (
-          <EntryList entries={d.entries || []} showLibrary showKind={false}
+          <EntryList entries={entries} showLibrary showKind={false}
                      emptyText={isModel
-                       ? "No models in any library you can see yet. Add one with Add to library… in a model’s ⋯ menu."
-                       : "No data in any library you can see yet. Add one with Add to library… in a dataset’s ⋯ menu."} />
+                       ? `No models in ${where} yet. Add one with Add to library… in a model’s ⋯ menu.`
+                       : `No data in ${where} yet. Add one with Add to library… on a dataset’s own page.`} />
         )}
-      </section>
+      </Card>
+      {elsewhere.length > 0 && (
+        <Fold id="lib-elsewhere" className="libs-section" title={ELSEWHERE}
+              summary={`${elsewhere.length} ${kind}. Others in ${here.activeTeam.name} see one only if its library is shared with them.`}>
+          <Card as="section"><EntryList entries={elsewhere} showLibrary showKind={false} /></Card>
+        </Fold>
+      )}
     </div>
   );
 }
@@ -179,6 +212,7 @@ export function LibraryEntriesPage({ type }) {
 // The owner's Sharing panel, in the page: Private, Shared with workspaces (their IDs), or Public
 // (a licence, a citation and the right to publish).
 function SharingPanel({ lib, onSaved, onClose }) {
+  const { teams } = useWorkspace();
   const [meta, setMeta] = useState(null);
   const [visibility, setVisibility] = useState(lib.visibility || "private");
   const [workspaces, setWorkspaces] = useState(lib.shared_with || []);
@@ -198,6 +232,7 @@ function SharingPanel({ lib, onSaved, onClose }) {
   const state = { visibility, workspaces, licence, source, citation, rights };
   const problems = sharingProblems(state);
   const add = () => { setWorkspaces((w) => addWorkspaceId(w, adding)); setAdding(""); };
+  const named = namedWorkspaces(workspaces, teams);
   const save = async () => {
     setTried(true);
     if (problems.length) return;
@@ -213,11 +248,11 @@ function SharingPanel({ lib, onSaved, onClose }) {
   };
   const choice = (value, label, words) => (
     <Radio className="lib-share-choice" name="lib-visibility" value={value} checked={visibility === value} onChange={() => setVisibility(value)}
-           label={<><strong>{label}</strong><br /><span className="lib-quiet">{words}</span></>} />
+           label={<><strong>{label}</strong><br /><span className="text-muted sm">{words}</span></>} />
   );
   return (
-    <section className="card lib-share" aria-labelledby="lib-share-h">
-      <h2 id="lib-share-h" className="lib-h">Sharing</h2>
+    <Card as="section" className="lib-share stack" aria-labelledby="lib-share-h">
+      <CardHeader id="lib-share-h" title="Sharing" />
       <fieldset>
         <legend className="sr-only">Who can see this library</legend>
         {choice("private", "Private", VISIBILITY_WORDS.private)}
@@ -226,27 +261,35 @@ function SharingPanel({ lib, onSaved, onClose }) {
       </fieldset>
       {visibility === "workspaces" && <WorkspaceIdLine id={meta?.workspace_id}>Others find theirs on their All libraries page.</WorkspaceIdLine>}
       {visibility === "workspaces" && (
-        <div className="lib-share">
-          <p className="lib-preview-note">Ask each workspace for its ID: it shows on their All libraries page.</p>
-          <div className="libs-row">
+        <div className="lib-share stack">
+          {named.teams.length > 0 && (
+            <div className="libs-row cluster">
+              <span>Your teams:</span>
+              {named.teams.map((t) => (
+                <Button key={t.id} variant="secondary" size="sm" onClick={() => setWorkspaces((w) => addWorkspaceId(w, t.id))}>Add {t.name}</Button>
+              ))}
+            </div>
+          )}
+          <p className="lib-preview-note">Ask any other workspace for its ID: it shows on their All libraries page.</p>
+          <div className="libs-row cluster">
             <TextInput value={adding} onChange={(e) => setAdding(e.target.value)} placeholder="A workspace ID" aria-label="Workspace ID to add"
                        onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); add(); } }} />
             <button type="button" className="secondary" onClick={add} disabled={!adding.trim()}>Add</button>
           </div>
           {workspaces.length > 0 ? (
             <ul className="lib-ws" aria-label="Shared with">
-              {workspaces.map((w) => (
+              {named.shared.map(({ id: w, name }) => (
                 <li key={w}>
-                  <code>{w}</code>
-                  <button type="button" className="link sm" aria-label={`Remove ${w}`} onClick={() => setWorkspaces((xs) => xs.filter((x) => x !== w))}>Remove</button>
+                  {name ? <span>{name}</span> : <code>{w}</code>}
+                  <button type="button" className="ghost sm" title="Remove" aria-label={`Remove ${name || w}`} onClick={() => setWorkspaces((xs) => xs.filter((x) => x !== w))}>×</button>
                 </li>
               ))}
             </ul>
-          ) : <p className="lib-quiet">No workspaces yet.</p>}
+          ) : <EmptyState inline>No workspaces yet.</EmptyState>}
         </div>
       )}
       {visibility === "public" && (
-        <div className="lib-share">
+        <div className="lib-share stack">
           <p className="lib-preview-note">Only public-domain, open or CC BY data may be published, each cited.</p>
           <Field label="Licence">
             <Select value={licence} onChange={(e) => setLicence(e.target.value)}>
@@ -266,11 +309,11 @@ function SharingPanel({ lib, onSaved, onClose }) {
       )}
       {tried && problems.length > 0 && <ul className="field-error" role="alert">{problems.map((p) => <li key={p}>{p}</li>)}</ul>}
       {failed && <p className="field-error" role="alert">{failed}</p>}
-      <div className="libs-row">
+      <div className="libs-row cluster">
         <button type="button" onClick={save} disabled={busy} aria-busy={busy || undefined}>{busy ? "Saving…" : "Save"}</button>
         <button type="button" className="secondary" onClick={onClose} disabled={busy}>Close</button>
       </div>
-    </section>
+    </Card>
   );
 }
 
@@ -290,9 +333,9 @@ function AddMenu({ onUpload, onOpen }) {
       </button>
       {open && (
         <div className="ds-menu" role="menu">
-          <button type="button" role="menuitem" onClick={() => { setOpen(false); onUpload(); }}>Upload data…</button>
+          <button type="button" role="menuitem" className="plain" onClick={() => { setOpen(false); onUpload(); }}>Upload data…</button>
           <div className="ds-menu-sep" />
-          <div className="ds-menu-h">Already saved? Open the dataset or model and choose Add to library…</div>
+          <div className="ds-menu-h text-muted xs">Already saved? Open the dataset or model and choose Add to library…</div>
           <Link role="menuitem" className="lib-add-link" to="/data" onClick={close}>Your data</Link>
           <Link role="menuitem" className="lib-add-link" to="/models" onClick={close}>Your models</Link>
         </div>
@@ -341,6 +384,7 @@ export function LibraryPage() {
     });
     return () => { live = false; };
   }, [id, tick, attempt]);
+  const here = useWorkspace();
   useEffect(() => setAdded(null), [id]);
   useEffect(() => {
     if (!added) return undefined;
@@ -349,15 +393,16 @@ export function LibraryPage() {
     return () => document.removeEventListener("click", next);
   }, [added]);
   useRobots(!!lib?.indexable);
+  const from = otherWorkspaceOf(lib?.made_in, here);
   if (lib?.builtin) return <LibrarySource sourceId={lib.id} />;
   if (missing) {
     return (
       <div className="app">
         <PageHeader crumbs={CRUMBS} title="Library not found" />
-        <div className="card" role="alert">
+        <Card role="alert">
           <p className="mt-0">We couldn’t find this library. It may have been deleted or made private, or the link may be mistyped.</p>
           <p className="mb-0"><Link to={LIBRARIES_PATH}>All libraries</Link></p>
-        </div>
+        </Card>
       </div>
     );
   }
@@ -394,7 +439,7 @@ export function LibraryPage() {
   return (
     <div className="app">
       <PageTitle name={lib?.name} />
-      <PageHeader crumbs={CRUMBS} title={lib?.name || "Library"} badges={<LibraryChips lib={lib} />}
+      <PageHeader crumbs={CRUMBS} title={lib?.name || "Library"} badges={<><LibraryChips lib={lib} />{from && <Chip>In {from}</Chip>}</>}
                   meta={lib && [lib.description, countsText(lib)].filter(Boolean).join(" · ")}
                   primary={canEdit && <AddMenu onOpen={clearAdded} onUpload={() => setUploading(true)} />}
                   actions={lib && (
@@ -414,7 +459,7 @@ export function LibraryPage() {
                   )}
                   menu={(canEdit || lib?.can_delete) && <button type="button" className="ovm-item danger" onClick={onDelete}>Delete…</button>}
                   id={lib?.id} />
-      {error && <div className="card error" role="alert">{error}</div>}
+      {error && <Callout tone="danger">{error}</Callout>}
       {!lib && loadError && <LoadFailed what="Couldn't open this library." error={loadError} to="/libraries" label="See all libraries"
                                         onRetry={() => setAttempt((n) => n + 1)} />}
       {!lib && !error && !loadError && <Loading card />}
@@ -432,20 +477,20 @@ export function LibraryPage() {
             </LibrariesProNotice>
           )}
           <LibraryAbout lib={lib} />
-          <section className="card" aria-labelledby="lib-entries-h">
-            <h2 id="lib-entries-h" className="lib-h">Entries</h2>
+          <Card as="section" aria-labelledby="lib-entries-h">
+            <CardHeader id="lib-entries-h" title="Entries" />
             {canEdit && !(lib.entries || []).length ? (
-              <p className="lib-quiet">
+              <EmptyState inline>
                 Nothing in this library yet. Choose <strong>Add…</strong> › <strong>Upload data…</strong>, or open a{" "}
-                <Link to="/data">dataset</Link> or a <Link to="/models">model</Link> and choose <strong>Add to library…</strong> from
-                its ⋯ menu. The library keeps a copy as it is then.
-              </p>
+                <Link to="/data">dataset</Link> or a <Link to="/models">model</Link> and choose <strong>Add to library…</strong>
+                there. The library keeps a copy as it is then.
+              </EmptyState>
             ) : (
               <EntryList libraryId={lib.id} entries={lib.entries || []} canEdit={canEdit}
                          onChanged={(entry) => entry && setEntries((xs) => xs.map((e) => (e.id === entry.id ? { ...e, ...entry } : e)))}
                          onRemoved={(entryId) => setEntries((xs) => xs.filter((e) => e.id !== entryId))} />
             )}
-          </section>
+          </Card>
         </>
       )}
       {uploading && lib && (

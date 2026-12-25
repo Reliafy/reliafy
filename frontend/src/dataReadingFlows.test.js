@@ -55,10 +55,10 @@ test("degradation: the measurements part's reading is used when the dataset has 
 
 test("degradation: what the reading lacks is said plainly", () => {
   const none = degradationMappingFromReading({ ...emptyReading(), x: "hours", c: "status" });
-  assert.match(none.missing, /needs i \(which item each reading belongs to\) and m \(the measured value\)/);
+  assert.match(none.missing, /needs Item \(i\) and Reading \(m\)\. .* read without them/);
   assert.match(none.missing, /change the reading to pick them/);
   const part = degradationMappingFromReading({ ...emptyReading(), measurements: { i: "pad", x: "", m: "wear" } });
-  assert.match(part.missing, /needs x \(when each reading was taken\)\. The dataset's measurements are read without it/);
+  assert.match(part.missing, /needs When it was read \(x\)\. The dataset's measurements are read without it/);
 });
 
 // What the joint page sent before, for a sheet pair: its own guesses.
@@ -126,8 +126,13 @@ test("condition and life: status words become c_invert when they are 0/1 codes, 
   assert.equal(jointMappingsFromReading({ ...base, c_invert: true }).invert, true);
   assert.equal(jointMappingsFromReading({ ...base, c_map: { 1: 0, 0: 1 } }).invert, true);
   assert.equal(jointMappingsFromReading({ ...base, c_map: { 0: 0, 1: 1 } }).invert, false);
+  // CMA-J05: words the reading already maps are sent as that mapping, not refused.
   const words = jointMappingsFromReading({ ...base, c: "Status", c_map: { Failed: 0, Running: 1 } });
-  assert.match(words.statusIssue, /“Status”.*in words \(Failed, Running\).*0\/1 codes/);
+  assert.equal(words.statusIssue, null);
+  assert.deepEqual(words.cMap, { Failed: 0, Running: 1 });
+  assert.deepEqual(jointRequest(words.map, words.rmap, words.invert, [], words.cMap).c_map, { Failed: 0, Running: 1 });
+  const odd = jointMappingsFromReading({ ...base, c: "Status", c_map: { Failed: 0, Lost: 2 } });
+  assert.match(odd.statusIssue, /“Status”.*neither failed nor still running/);
   // The range in place of x; never both sent.
   const range = jointMappingsFromReading({ ...base, x: "", xl: "a", xr: "b" });
   assert.deepEqual(jointRequest(range.map, range.rmap, false, []).mapping, { id: "u", xl: "a", xr: "b", c: "flag" });

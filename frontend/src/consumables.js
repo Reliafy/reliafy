@@ -7,9 +7,10 @@
 // tasks list)}. Pure functions, tested in consumables.test.js.
 
 import { MONTHS } from "./dates.js";
-import { dayText, numberText } from "./measuringPoint.js";
+import { dayText, numberText, readingValueText } from "./measuringPoint.js";
 import { withUnit } from "./measurementsTab.js";
 
+import { formatDecimals } from "./format.js";
 const DAY = 86400000;
 const ms = (d) => Date.parse(`${String(d).slice(0, 10)}T00:00:00Z`);
 const iso = (t) => new Date(t).toISOString().slice(0, 10);
@@ -18,7 +19,7 @@ const iso = (t) => new Date(t).toISOString().slice(0, 10);
 export const WINDOW_DAYS = 90;
 
 // A quantity with its unit, as people write it: "20 kg", "1.5 L".
-export const qtyText = (qty, unit) => withUnit(numberText(qty), unit || "");
+export const qtyText = (qty, unit) => withUnit(readingValueText(qty), unit || "");
 
 // "1 Sep" (this year) or "1 Sep 2025".
 export function shortDay(d, today) {
@@ -74,7 +75,7 @@ export function stockText(row) {
 }
 
 // A use in words: "20 kg · 18 Oct 2026".
-export const useText = (u, unit) => `${qtyText(u.qty, unit)} · ${dayText(u.on)}`;
+export const consumedText = (u, unit) => `${qtyText(u.qty, unit)} · ${dayText(u.on)}`;
 
 // Who added it: "WO 123" or "by hand".
 export const byText = (u) => (u.work_order ? `WO ${u.work_order.number}` : "by hand");
@@ -107,5 +108,5 @@ export function yearTotal(row, today) {
   const costs = recent.filter((u) => u.cost != null);
   const cost = costs.reduce((n, u) => n + Number(u.cost), 0);
   if (!recent.length) return "Nothing added in the last 12 months.";
-  return `In the last 12 months: ${qtyText(qty, row.unit)} in ${recent.length} addition${recent.length === 1 ? "" : "s"}${costs.length ? `, costing ${cost.toFixed(2)}` : ""}.`;
+  return `In the last 12 months: ${qtyText(qty, row.unit)} in ${recent.length} addition${recent.length === 1 ? "" : "s"}${costs.length ? `, costing ${formatDecimals(cost, { min: 2, max: 2 })}` : ""}.`;
 }

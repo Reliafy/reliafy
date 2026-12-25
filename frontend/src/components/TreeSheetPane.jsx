@@ -2,12 +2,18 @@ import { useRef, useState } from "react";
 import { downloadTreeSheet, importTreeSheet } from "../api.js";
 import { saveErrorText } from "../confirm.js";
 import {
-  ACCEPT, doneText, exportChoices, importBlocker, notInFileText, previewLines, roomText, sortedByRow, whereText,
+  ACCEPT, columnLines, doneText, exportChoices, importBlocker, notInFileText, previewLines, roomText, sortedByRow, whereText,
 } from "../treeSheet.js";
 import TablePane from "./TablePane.jsx";
 import "../views/Maintenance.css";
 import "./TreeSheetPane.css";
 import { Radio } from "./ui/Controls.jsx";
+import { CardHeader } from "./ui/Card.jsx";
+import ProPrompt from "./ui/ProPrompt.jsx";
+import { CapRefusal } from "./StorageCap.jsx";
+import { isCapRefusal } from "../plan.js";
+import Button from "./ui/Button.jsx";
+import Fold from "./ui/Fold.jsx";
 
 // The asset tree in a spreadsheet, in the Explorer's table area beside the tree (no modal):
 // Import from Excel (pick a file, see what it would change and any problems by row, then Import:
@@ -36,6 +42,9 @@ export default function TreeSheetPane({ start = "import", branch = null, whole =
   const input = useRef(null);
 
   const pick = async (f) => {
+    // The box is emptied, so the same file chosen again, once it's corrected, is read again: a
+    // browser won't re-read a file that has changed since it was chosen.
+    if (input.current) input.current.value = "";
     setFile(f || null);
     setReport(null);
     setDone(null);
@@ -61,7 +70,7 @@ export default function TreeSheetPane({ start = "import", branch = null, whole =
       if (input.current) input.current.value = "";
       onChanged?.(doneText(out));
     } catch (e) {
-      setFailed(saveErrorText(e, { what: "import it", offline: navigator.onLine === false }));
+      setFailed(isCapRefusal(e) ? e : saveErrorText(e, { what: "import it", offline: navigator.onLine === false }));
     } finally {
       setImporting(false);
     }
@@ -85,20 +94,28 @@ export default function TreeSheetPane({ start = "import", branch = null, whole =
 
   const importPart = (
     <section className="ts-part" aria-labelledby="ts-import">
-      <h3 id="ts-import" className="ts-title">Import from Excel</h3>
-      <p className="rim-tquiet ts-intro">
-        One row per position: its Path (Plant 1 &gt; Unit 2 &gt; Feed pump A), and if you like its tag, class, location
-        and the item fitted there. Start from an export to get the columns. Rows match by ID, else Path: matches are
-        updated, new rows added, and nothing is deleted. You see what will change before anything is written.
+      <CardHeader level={3} id="ts-import" title="Import from Excel" />
+      <p className="text-muted sm ts-intro wrap-anywhere m-0">
+        One row per position: its Path (Site 1 &gt; Greenhouse 2 &gt; Fan A), and if you like its tag, class, location,
+        the item fitted there and what its counter reads (Counter: hours or km, Reading, Read on). Start from an export
+        to get the columns. Rows match by ID, else Path: matches are
+        updated, new rows added, and nothing is deleted. A built item&apos;s row (FL-03 &gt; Mast) takes a reading and nothing else. You see what will change before anything is written. A plain
+        equipment list works too: a column of names (Equipment), then Tag, Unit fitted, Serial and Fitted on.
       </p>
-      {readOnly && <p className="rim-tquiet" role="note">{readOnly}</p>}
+      {readOnly && <p className="text-muted sm wrap-anywhere m-0" role="note">{readOnly}</p>}
       <label className="ts-file">
         <span className="ts-label">Excel or CSV file</span>
-        <input ref={input} type="file" accept={ACCEPT} disabled={!!readOnly || checking || importing}
+        <input ref={input} type="file" className="sr-only" tabIndex={-1} accept={ACCEPT} disabled={!!readOnly || checking || importing}
                onChange={(e) => pick(e.target.files?.[0])} />
       </label>
-      {checking && <p className="rim-tquiet" role="status">Checking every row…</p>}
-      {failed && <p className="field-error" role="alert">{failed}</p>}
+      <div className="cluster">
+        <Button variant="secondary" onClick={() => input.current?.click()} disabled={!!readOnly || checking || importing}>
+          {report?.problem_count ? "Choose the corrected file…" : file ? "Choose another file…" : "Choose a file…"}
+        </Button>
+        <span className="text-muted sm wrap-anywhere">{file ? file.name : "No file chosen"}</span>
+      </div>
+      {checking && <p className="text-muted sm wrap-anywhere m-0" role="status">Checking every row…</p>}
+      {failed && (isCapRefusal(failed) ? <CapRefusal error={failed} /> : <p className="field-error" role="alert">{failed}</p>)}
       {done && (
         <div className="ts-done" role="status">
           <p><strong>Imported.</strong> {done.summary}</p>
@@ -110,18 +127,19 @@ export default function TreeSheetPane({ start = "import", branch = null, whole =
           <p className="ts-summary"><strong>{report.summary}</strong></p>
           <ul className="ts-lines">{previewLines(report).map((l) => <li key={l.key}>{l.text}</li>)}</ul>
           {report.moves?.length > 0 && (
-            <details className="ts-moves">
-              <summary>{report.moves.length === 1 ? "The move" : `The ${report.moves.length} moves`}</summary>
+            <Fold className="ts-moves" title={report.moves.length === 1 ? "The move" : `The ${report.moves.length} moves`}>
               <ul>{report.moves.map((mv) => <li key={mv.row}>Row {mv.row}: {mv.from} → {mv.to}</li>)}</ul>
-            </details>
+            </Fold>
           )}
-          {notInFileText(report) && <p className="rim-tquiet">{notInFileText(report)}</p>}
-          {roomText(report) && <p className="rim-tquiet">{roomText(report)}</p>}
+          {columnLines(report).map((l) => <p key={l.key} className="text-muted sm wrap-anywhere m-0">{l.text}</p>)}
+          {notInFileText(report) && <p className="text-muted sm wrap-anywhere m-0">{notInFileText(report)}</p>}
+          {report.cap && <ProPrompt role="alert">{report.cap}</ProPrompt>}
+          {roomText(report) && <p className="text-muted sm wrap-anywhere m-0">{roomText(report)}</p>}
           {problems.length > 0 && (
             <>
               <h4 className="ts-sub">{report.problem_count === 1 ? "1 problem to fix in the file" : `${report.problem_count} problems to fix in the file`}</h4>
-              <div className="maint-scroll">
-                <table className="ts-table">
+              <div className="maint-scroll ts-problems">
+                <table className="table">
                   <thead><tr><th scope="col">Where</th><th scope="col">What to fix</th></tr></thead>
                   <tbody>
                     {problems.map((p, i) => (
@@ -130,26 +148,23 @@ export default function TreeSheetPane({ start = "import", branch = null, whole =
                   </tbody>
                 </table>
               </div>
-              {more > 0 && <p className="rim-tquiet">And {more} more: fix these and check it again.</p>}
+              {more > 0 && <p className="text-muted sm wrap-anywhere m-0">And {more} more: fix these and choose it again.</p>}
             </>
           )}
         </div>
       )}
       {notes.length > 0 && (
-        <details className="ts-notes" open={notes.length <= 5}>
-          <summary>{notes.length === 1 ? "1 thing left as it is" : `${notes.length} things left as they are`}</summary>
+        <Fold key={notes.length <= 5 ? "few" : "many"} className="ts-notes" defaultOpen={notes.length <= 5}
+              title={notes.length === 1 ? "1 note on the file" : `${notes.length} notes on the file`}>
           <ul>{notes.map((p, i) => <li key={i}>{whereText(p)}: {p.text}</li>)}</ul>
-        </details>
+        </Fold>
       )}
       {report && (
-        <div className="ts-actions">
+        <div className="ts-actions actions gap-3">
           <button type="button" onClick={run} disabled={!!blocked || importing}>
             {importing ? "Importing…" : "Import"}
           </button>
-          <button type="button" className="secondary" onClick={() => pick(file)} disabled={!file || checking || importing}>
-            Check again
-          </button>
-          {blocked && <span className="rim-tquiet">{blocked}</span>}
+          {blocked && <span className="text-muted sm wrap-anywhere">{blocked}</span>}
         </div>
       )}
     </section>
@@ -157,10 +172,15 @@ export default function TreeSheetPane({ start = "import", branch = null, whole =
 
   const exportPart = (
     <section className="ts-part" aria-labelledby="ts-export">
-      <h3 id="ts-export" className="ts-title">Export</h3>
-      <p className="rim-tquiet ts-intro">
+      <CardHeader level={3} id="ts-export" title="Export" />
+      <p className="text-muted sm ts-intro wrap-anywhere m-0">
         The positions with their tags, classes, locations and the items fitted now, plus a Read me sheet on each column.
         Edit it in Excel and import it again: nothing is duplicated. CSV holds the Hierarchy sheet alone.
+      </p>
+      <p className="text-muted sm ts-intro wrap-anywhere m-0">
+        Items built from a product&apos;s design are on a sheet of their own, Built items: each position with its counters and
+        their last readings. Type new readings there and import it to record them. Left out: the designs themselves, tasks,
+        failure modes and history.
       </p>
       {branch && (
         <fieldset className="ts-scope">
@@ -171,7 +191,7 @@ export default function TreeSheetPane({ start = "import", branch = null, whole =
           ))}
         </fieldset>
       )}
-      <div className="ts-actions">
+      <div className="ts-actions actions gap-3">
         <button type="button" onClick={() => download("xlsx")} disabled={!!downloading}>
           {downloading === "xlsx" ? "Preparing…" : "Download Excel"}
         </button>

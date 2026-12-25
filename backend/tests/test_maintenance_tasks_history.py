@@ -2,12 +2,12 @@
 added or typed in at a failure (and merged later), placement dates that follow
 the fitment, and past fitments put into a position's history."""
 
+from backend.maintenance import runtime as maintenance_runtime
 from datetime import date, timedelta
 
 import mongomock
 import pytest
 
-from backend.maintenance import loop
 from backend.maintenance.service import PROJECTORS, Invalid, Maintenance
 from backend.maintenance.store import GraphStore
 from backend.tests.rcm_tree import apply_tree, position_with_rcm
@@ -298,11 +298,10 @@ def test_the_rest_routes(monkeypatch):
     from backend import config, db
     from backend.auth import get_current_user
     from backend.main import app
-    from backend.routers import maintenance as router
 
     monkeypatch.setattr(db, "_db", mongomock.MongoClient()["reliafy_tasks"])
     monkeypatch.setattr(db, "_simulated", True)
-    monkeypatch.setattr(router, "_store", GraphStore(":memory:", PROJECTORS))
+    monkeypatch.setattr(maintenance_runtime, "_store", GraphStore(":memory:", PROJECTORS))
     monkeypatch.setattr(config, "MAINTENANCE_ENABLED", True)
     monkeypatch.setattr(config, "MAINTENANCE_EMAILS", {"t@x.com"})
     client = TestClient(app)

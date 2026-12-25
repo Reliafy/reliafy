@@ -118,3 +118,62 @@ def test_a_failed_importance_pass_is_logged(monkeypatch, caplog):
     assert "Fault-tree importance measures failed" in caplog.text
     # The tree, cut sets and Fussell-Vesely still stand.
     assert all("fussell_vesely" in e["importance"] for e in res["events"])
+
+
+def test_first_failure_is_series_tells_a_series_from_a_redundant_pair():
+    unit = {"reliability": sv.Exponential.from_params([0.01]), "repairability": sv.Exponential.from_params([0.1])}
+    series = RepairableRBD([("s", "a"), ("a", "b"), ("b", "t")], {"a": dict(unit), "b": dict(unit)})
+    pair = RepairableRBD([("s", "a"), ("s", "b"), ("a", "t"), ("b", "t")], {"a": dict(unit), "b": dict(unit)})
+    assert repy_compat.first_failure_is_series(series) is True
+    assert repy_compat.first_failure_is_series(pair) is False
+    # Wear-out lives in a redundant pair: no exact route, so not "series" either.
+    assert repy_compat.first_failure_is_series(_pumps()) is False
+
+
+def test_maintenance_split_is_repyabilitys_planned_and_unplanned_downtime():
+    pump = {"reliability": sv.Weibull.from_params([1000.0, 3.0]), "repairability": sv.Exponential.from_params([1 / 20.0]),
+            "preventive": {"interval": 600.0, "duration": sv.ExactEventTime.from_params([8.0])}}
+    rbd = RepairableRBD([("s", "p"), ("p", "t")], {"p": pump})
+    split = repy_compat.maintenance_split(rbd)
+    assert split["method"] == "exact"
+    assert split["planned"] == pytest.approx(0.01112, abs=1e-5)  # RePyability's own example
+    assert split["planned"] + split["unplanned"] == pytest.approx(split["total"], rel=1e-12)
+    assert split["total"] == pytest.approx(1 - float(rbd.mean_availability()), rel=1e-9)
+
+
+def test_regression_draws_give_regressions_from_the_fits_covariance():
+    import pandas as pd
+
+    rng = np.random.default_rng(0)
+    age = rng.normal(50, 10, 60)
+    x = sv.Weibull.random(60, 10, 2.0, random_state=0) * np.exp(-(0.05 * (age - 50)) / 2)
+    fit = sv.WeibullPH.fit_from_df(pd.DataFrame({"t": x, "age": age}), x_col="t", Z_cols=["age"])
+    drawn = repy_compat.regression_draws(fit, 50, np.random.default_rng(1), "Engine")
+    assert len(drawn) == 50
+    Z = pd.DataFrame({"age": [50.0]})
+    values = np.array([float(m.sf(np.array([5.0]), Z)[0]) for m in drawn])
+    assert np.all((values > 0) & (values < 1)) and values.std() > 0.005
+    params = np.array([m.params for m in drawn])
+    # Centred on the fit: each parameter's draws' mean within 4 standard errors of its estimate.
+    spread = params.std(axis=0) / np.sqrt(len(drawn))
+    assert np.all(np.abs(params.mean(axis=0) - np.asarray(fit.params)) < 4 * spread)
+
+
+def test_next_replacement_options_reach_the_part_calculators():
+    from repyability.non_repairable import NonRepairable
+
+    part = NonRepairable(sv.Weibull.from_params([365.0, 2.0]), planned_cost=150.0, unplanned_cost=400.0)
+    got = repy_compat.next_replacement_options(part, age=200.0, due_in=30.0, every=180.0, delay=30.0)
+    assert [o.kind for o in got["comparison"].options] == ["replace", "now", "defer", "skip"]
+    assert got["delay"].added_failure_probability > 0 and got["slack"].added_risk > 0
+    assert set(repy_compat.next_replacement_options(part, age=0.0, due_in=180.0, every=180.0)) == {"comparison"}
+
+
+def test_stress_strength_over_time_gives_each_ages_interference():
+    # Strength Normal(100 - 2t, 8) against stress Normal(60, 6): R(t) = Φ((40 - 2t) / 10), by hand.
+    from scipy.stats import norm
+
+    curve = repy_compat.stress_strength_over_time(lambda t: sv.Normal.from_params([100.0 - 2.0 * t, 8.0]),
+                                                  sv.Normal.from_params([60.0, 6.0]), [0.0, 10.0])
+    assert np.allclose(curve.reliability, [norm.cdf(4.0), norm.cdf(2.0)], rtol=1e-9)
+    assert np.allclose(curve.failure_probability, 1 - curve.reliability, rtol=1e-9)

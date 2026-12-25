@@ -295,7 +295,15 @@ def position_summary(modes) -> dict:
         cls = m.get("severity_class")
         if cls:
             by_class[cls] = by_class.get(cls, 0.0) + m["cm"]
+    # Mode ratios (α) are each mode's share of the item's failures: across its modes they total 1.
+    ratios = [float(m["mode_ratio"]) for m in modes if m.get("mode_ratio") is not None]
+    ratio_total = sum(ratios) if ratios else None
+    ratio_note = None
+    if ratio_total is not None and (ratio_total > 1.005 or (len(ratios) == len(modes) and ratio_total < 0.995)):
+        ratio_note = (f"Mode ratios total {ratio_total:.3g} across {len(ratios)} mode{'s' if len(ratios) != 1 else ''}: "
+                      "an item's mode ratios total 1.")
     return {
+        "mode_ratio_total": ratio_total, "mode_ratio_note": ratio_note,
         "modes": len(modes), "scored": len(scored),
         "high": by_ap["H"], "medium": by_ap["M"], "low": by_ap["L"],
         "max_rpn": max((m["rpn"] for m in scored), default=None),

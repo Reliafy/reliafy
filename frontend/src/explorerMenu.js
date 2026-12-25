@@ -5,7 +5,7 @@
 // Pure functions, tested in explorerMenu.test.js.
 import { COPY_LINK, OPEN, standardMenu } from "./menuStandard.js";
 
-// A row with no record of its own: a group ("No class", "No home yet"), the RCM's placeholders.
+// A row with no record of its own: a group ("No item class", "No home yet"), the RCM's placeholders.
 // Its menu holds only what it can do (the RCM placeholders' adds), and none at all when that's
 // nothing: never a list of greyed general slots (Derryn, 23 Nov 2026). A position shown above a
 // place's positions (assetTree.js VIA, a "group" row with `ref.via`) isn't one of these: it's a
@@ -54,7 +54,7 @@ const reasonsFor = (type) => {
   return out;
 };
 
-// The Monitoring tab's four adds in one submenu: Add › [Measuring point… · Setting… · Consumable… ·
+// The Monitoring tab's five adds in one submenu: Add › [Counter… · Measuring point… · Setting… · Consumable… ·
 // Sensor channel…].
 const MEAS_ADD_GROUP = { id: "meas-add", label: "Add", add: true, test: (it) => /^meas-add-/.test(String(it.id)) };
 

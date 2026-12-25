@@ -152,7 +152,7 @@ def test_only_the_mirrored_workspace_reaches_neo4j_and_the_examples_run_on_it(en
     assert {(c["from"], c["to"]) for c in rels["AT"]["connects"]} == {
         ("Fitment", "Position"), ("Placement", "Location"), ("Stock", "Location")}
     assert {"PART_OF", "LOCATED_AT", "IN", "FROM", "TO", "IN_GROUP", "LISTED_AT", "SUPERSEDED_BY"} <= set(rels)
-    assert 8 <= len(schema["examples"]) <= 12 and schema["freshness"]["up_to_date"]
+    assert 8 <= len(schema["examples"]) <= 15 and schema["freshness"]["up_to_date"]
 
 
 def test_reads_only_three_ways_and_the_limits(env, monkeypatch):
@@ -194,9 +194,12 @@ def test_reads_only_three_ways_and_the_limits(env, monkeypatch):
     assert "hint" in run("MATCH (n:Position) RETURN count(n) AS n")  # no org: $org
 
     # The plan's estimate, and the timeout.
+    # Two UNWINDs, which the planner estimates at 10 rows each whatever the data,
+    # so the estimate is the same on an empty CI database as on a busy one.
     monkeypatch.setattr(config, "GRAPH_QUERY_MAX_ESTIMATED_ROWS", 50)
     with pytest.raises(graph_cypher.Refused, match="estimates about"):
-        run("MATCH (a:Node {ns: $ns, org: $org}), (b:Node {ns: $ns, org: $org}) RETURN count(*) AS n")
+        run("UNWIND range(1, 1000) AS x UNWIND range(1, 1000) AS y WITH x, y WHERE $org IS NOT NULL "
+            "RETURN count(*) AS n")
     monkeypatch.setattr(config, "GRAPH_QUERY_MAX_ESTIMATED_ROWS", 10 ** 12)
     monkeypatch.setattr(config, "GRAPH_QUERY_TIMEOUT_S", 1)
     with pytest.raises(graph_cypher.Refused, match="ran past the 1 s limit"):

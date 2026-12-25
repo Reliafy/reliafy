@@ -54,11 +54,12 @@ import json
 import re
 
 from backend.maintenance.service import Maintenance
+from backend.units import HOURS_PER
 
 _ORDER = {"fixed_interval": 0, "on_condition": 1, "failure_finding": 2}
 _PLAN_TASK = {"on_condition": "condition", "failure_finding": "test"}
 _KIND_WORDS = {"fixed_interval": "Replace at age", "on_condition": "On condition", "failure_finding": "Failure finding"}
-_HOURS_IN = {"hour": 1.0, "day": 24.0, "week": 168.0, "month": 730.5, "year": 8766.0, "minute": 1 / 60}
+_HOURS_IN = HOURS_PER  # the one table (backend/units.py)
 RESTORATION_NOTE = "As new: the task renews it."
 #: What a saved task says while the library can't use it in results yet.
 PENDING = "Saved — used in results once the next library update is in."
@@ -387,6 +388,26 @@ def rbds_holding(m: Maintenance, db, owners, hidden, position_id: str) -> list[d
     return out
 
 
+def missions_holding(m: Maintenance, db, owners, hidden, position_id: str) -> list[dict]:
+    """The missions on ``position_id`` or a position inside it: [{id, name}] (each mission's own RBD).
+    Deleting the position takes them out of the RBD list with it (undo brings them back), so the
+    delete names them."""
+    from backend.services import rbd_missions
+    from backend.services.access import owner_in
+
+    if db is None or m.s.node(m.org, position_id, "Position") is None:
+        return []
+    gone = [position_id] + [c["id"] for c in _children(m, position_id)] + [c["id"] for c in _below(m, position_id, 12)]
+    out = []
+    for doc in db.rbds.find({"graph.mission_of.position_id": {"$in": gone}, "owner_id": {"$in": owner_in(owners)}}):
+        if doc["_id"] in (hidden or ()):
+            continue
+        graph = doc.get("graph") or {}
+        out.append({"id": doc["_id"], "name": graph.get("mission_name") or doc.get("name") or rbd_missions.LEGACY_NAME})
+    out.sort(key=lambda r: str(r["name"]).lower())
+    return out
+
+
 def gone_blocks(m: Maintenance, top_id: str, graph: dict, built_ids) -> list[dict]:
     """The diagram's blocks built from a position that has since been deleted, or moved out of
     ``top_id``: [{id, label, position: {id, name}, why: "deleted" | "moved"}]. A rebuild keeps them
@@ -455,12 +476,15 @@ def plans_for_graph(m: Maintenance, rbd_id: str, graph: dict) -> dict:
             "shutdowns": shuts, "supports": can, "gone": gone}
 
 
-def block_age(m: Maintenance, position: dict, unit: str) -> dict:
+def block_age(m: Maintenance, position: dict, unit: str, unfitted_counter: bool = False) -> dict:
     """How long the item fitted at ``position`` has run, in the diagram's ``unit``, for the
     Calculator's "As of now": {age, basis, note, item, fitted_on, counter?} or {reason} in plain
     words. Calendar units count the days since it was fitted; any other unit reads the position's
     counter in it (or, for hours with no counter, the position's duty, else all the time), as the
-    position's forecast does. ``basis`` says which, so the Calculator can show what it assumed."""
+    position's forecast does. ``basis`` says which, so the Calculator can show what it assumed.
+    ``unfitted_counter`` (a mission flown "as today"): with nothing fitted, the counter on the position
+    (or the nearest above it) in the unit is read from its 0, the part taken as in since the counter
+    started, and said (``no_item``); without one, the reason says there's no counter either."""
     from backend.maintenance import forecast as class_fc
     from backend.maintenance import service as svc
 
@@ -469,13 +493,19 @@ def block_age(m: Maintenance, position: dict, unit: str) -> dict:
         return {"reason": "the diagram has no time unit, so an age can't be put in it"}
     fitment = m.current_fitment(position["id"])
     if fitment is None:
+        if unfitted_counter:
+            return _unfitted_age(m, position, u)
         return {"reason": f"nothing is fitted at {position['name']}"}
     held = m.s.inn(m.org, fitment["id"], "IN")
     item = m._item_brief(held[0] if held else None)
     base = {"item": (item or {}).get("name"), "fitted_on": fitment["from"], "position": position["name"]}
+    unknown = fitment.get("from_precision") == svc.UNKNOWN
+    since = svc.fitted_words(fitment) if unknown else f"since it was fitted on {fitment['from']}"
+    if unknown:
+        base["fitted_date_unknown"] = True
     if u in svc.CALENDAR_UNITS:
         age = class_fc._calendar_age(m, position["id"], fitment) / svc._DAYS_PER[u]
-        return {**base, "age": age, "basis": "calendar", "note": f"{u} since it was fitted on {fitment['from']}"}
+        return {**base, "age": age, "basis": "calendar", "note": f"{u} {since}"}
     # The item's own counter first (it travels with the item, like an hour meter on a pump): its
     # latest reading is the item's age in that unit, wherever it has been fitted.
     own = svc._counter_on(m.s, m.org, held[0]["id"], u) if held else None
@@ -486,16 +516,76 @@ def block_age(m: Maintenance, position: dict, unit: str) -> dict:
             counter = {"id": own["id"], "name": own["name"], "reading": last["value"], "read_on": last["on"]}
             return {**base, "age": max(0.0, float(last["value"])), "basis": "counter", "counter": counter,
                     "note": f"its own {own['name']}, read {last['on']}"}
-    use = class_fc._use_age(m, position["id"], fitment, u)
+    use = class_fc._use_age(m, position["id"], fitment, u, age_only=True)
     if "reason" in use:
-        return {**base, "reason": use["reason"]}
+        return {**base, "reason": use["reason"] + _other_measure(m, position["id"], u)}
     counter = use.get("counter")
-    if counter:
-        note = f"from its {counter['name']} (read {counter['read_on']}) since it was fitted on {fitment['from']}"
+    if counter and use.get("zero"):
+        note = f"from its {counter['name']} (read {counter['read_on']}), {use['zero']['note']}"
+        base["zero"] = use["zero"]["how"]
+    elif counter:
+        note = f"from its {counter['name']} (read {counter['read_on']}) {since}"
     else:
-        note = use.get("note") or f"since it was fitted on {fitment['from']}"
+        note = use.get("note") or since
+        if unknown and "unknown" not in note:
+            note += f"; {since}"
+    if use.get("as_of"):
+        # One reading some days ago and no rate: the age at that reading, said (FLT-J08).
+        note += f"; its age on {use['as_of']}, not carried on to today: add a second reading for a usage rate"
+        base["as_of"] = use["as_of"]
     return {**base, "age": float(use["age"]), "basis": use.get("basis") or "counter", "note": note,
-            **({"counter": counter} if counter else {})}
+            **({"counter": counter} if counter else {}), **({"projected": use["projected"]} if use.get("projected") else {})}
+
+
+def _unfitted_age(m: Maintenance, position: dict, u: str) -> dict:
+    """An empty position's age in ``u`` for a mission flown as today (MNE-MIS-01, MNE-RED-01): the
+    latest reading of its counter in that unit (its own, else the nearest above), counted from the
+    counter's 0, with nothing fitted to say when the part went in. Calendar units and positions with no
+    such counter (or no reading) give a reason, so the block starts new and says why."""
+    from backend.maintenance import service as svc
+
+    name = position["name"]
+    if u in svc.CALENDAR_UNITS:
+        return {"reason": f"nothing is fitted at {name}, so there's no fitting date to count {u} from"}
+    counter = m._use_counter(position["id"], u)
+    readings = svc._readings(m.s, m.org, counter, m.tz) if counter is not None else []
+    if not readings:
+        # A counter there and never read: named, so a reading goes on it rather than on a second one.
+        unread = {"counter": {"id": counter["id"], "name": counter["name"], "reading": None, "read_on": None}} \
+            if counter is not None else {}
+        return {"reason": f"nothing is fitted at {name} and it has no {u} counter with a reading", **unread}
+    last = readings[-1]
+    counter_row = {"id": counter["id"], "name": counter["name"], "reading": last["value"], "read_on": last["on"]}
+    return {"position": name, "item": None, "fitted_on": None, "no_item": True,
+            "age": max(0.0, float(last["value"])), "basis": "counter", "counter": counter_row,
+            "note": f"from its {counter['name']} (read {last['on']}), counted from the counter's 0: no item is "
+                    f"recorded as fitted at {name}, so what's there is taken to have been in since then"}
+
+
+COUNT_MEASURES = ("landings", "cycles", "starts")
+
+
+def _other_measure(m: Maintenance, position_id: str, unit: str) -> str:
+    """A model's life is in one count (landings) and the position counts another (cycles): said, never
+    matched silently, since a cycle isn't always a landing."""
+    from backend.maintenance import service as svc
+
+    if unit not in COUNT_MEASURES:
+        return ""
+    for other in COUNT_MEASURES:
+        if other != unit and svc._use_counter_at(m.s, m.org, position_id, other) is not None:
+            return (f" (it has a {other} counter; its model's life is in {unit}, so that counter isn't read: "
+                    f"if each {other[:-1]} is a {unit[:-1]} here, add a {unit} counter)")
+    return ""
+
+
+def _mission_position(m: Maintenance, graph: dict) -> list[dict]:
+    """A mission's own RBD isn't linked as a position model: it stands for the position its mission is
+    on (``mission_of``), as the mission's own answers read it (#1124). [{id, name}] or []."""
+    owner = (graph or {}).get("mission_of")
+    pid = str(owner.get("position_id") or "") if isinstance(owner, dict) else ""
+    p = m.s.node(m.org, pid, "Position") if pid else None
+    return [{"id": pid, "name": p.get("name") or ""}] if p else []
 
 
 def ages_for_graph(m: Maintenance, rbd_id: str, graph: dict) -> dict:
@@ -504,7 +594,7 @@ def ages_for_graph(m: Maintenance, rbd_id: str, graph: dict) -> dict:
     stand for none, so the Calculator can say which have no age to read."""
     unit = (graph or {}).get("unit") or ""
     blocks = _component_blocks(graph)
-    positions = positions_of_rbd(m, rbd_id)
+    positions = positions_of_rbd(m, rbd_id) or _mission_position(m, graph)
     if not positions:
         return {"position": None, "unit": unit, "blocks": {}, "unlinked": [b["id"] for b in blocks]}
     top = positions[0]
@@ -685,14 +775,10 @@ def changed_tasks(used: dict | None, now: dict | None, names: dict | None = None
 def maintenance_for(ctx) -> Maintenance | None:
     """The caller's Maintenance workspace, or None where they can't use it (it's off, or not for
     them): their diagrams are then calculated as drawn."""
-    from fastapi import HTTPException
-
     try:
-        from backend.routers.maintenance import maintenance
+        from backend.maintenance.runtime import maintenance_or_none
 
-        return maintenance(ctx)
-    except HTTPException:
-        return None
+        return maintenance_or_none(ctx)
     except Exception:  # noqa: BLE001 - a diagram is never kept from calculating by the tree
         import logging
 
@@ -712,6 +798,34 @@ def for_saved_rbd(ctx, rbd, graph: dict) -> tuple[dict, dict | None]:
     if not plans["blocks"]:
         return graph, None
     return apply(graph, plans), plans
+
+
+def for_shared_rbd(session, grantor_uid: str, owner_id: str, rbd_id: str, graph: dict) -> dict:
+    """A saved repairable diagram as its owner's own calculation reads it, for a share page or a
+    report section (a public-link reader has no Maintenance of its own): every tree-linked block
+    with its position's planned work, so its chips and the saved result it's matched with are the
+    ones the owner calculated. As drawn where the grantor's own calculation wouldn't read the tree
+    (Maintenance not theirs, nothing linked)."""
+    if not (graph or {}).get("repairable") or not grantor_uid:
+        return graph
+    from backend.maintenance.access import allowed
+    from backend.maintenance.runtime import get_store
+    from backend.services import email_trust
+
+    doc = session.users.find_one({"_id": grantor_uid}) or {}
+    user = {"uid": grantor_uid, "email": doc.get("email"),
+            "email_verified": email_trust.profile_flag(session, grantor_uid, doc)}
+    if not allowed(user, owner_id):
+        return graph
+    try:
+        m = Maintenance(get_store(), owner_id, grantor_uid)
+        plans = plans_for_graph(m, rbd_id, graph)
+    except Exception:  # noqa: BLE001 - a shared page is never kept from showing by the tree
+        import logging
+
+        logging.getLogger(__name__).exception("Couldn't read the tree's plan for a shared RBD")
+        return graph
+    return apply(graph, plans) if plans["blocks"] else graph
 
 
 def task_names(plans: dict | None) -> dict:

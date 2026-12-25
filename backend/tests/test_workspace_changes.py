@@ -1,6 +1,7 @@
 """What changed in a workspace over a period (#41): every fact from stored
 data — timestamps, the refit and forecast logs, alert firings and runs."""
 
+from backend.maintenance import runtime as maintenance_runtime
 import matplotlib
 
 matplotlib.use("Agg")
@@ -76,7 +77,7 @@ WEIBULL_RESULTS = {"kind": "distribution", "distribution_id": "weibull", "distri
 
 def test_new_and_changed_items_are_the_workspaces_own(client):
     db = client.db
-    put(db, "models", "pump-model", A, ago(days=5), results=WEIBULL_RESULTS)
+    put(db, "models", "pump-model", A, ago(days=5), results=WEIBULL_RESULTS, updated_by={"uid": B, "name": "Bob"})
     put(db, "rbds", "skid-diagram", A, ago(days=60), ago(days=3), updated_by={"uid": B, "name": "Bob"})
     put(db, "datasets", "old-data", A, ago(days=60))
     put(db, "models", "someone-elses", C, ago(days=1))
@@ -84,9 +85,19 @@ def test_new_and_changed_items_are_the_workspaces_own(client):
     out = changes(client)
     assert [(r["collection"], r["id"], r["url"]) for r in out["new"]] == [
         ("models", "pump-model", "/models/m/pump-model")]
+    # Who made it, for a teammate's item; one's own says nothing.
+    assert [(r["by"], r["saved_again"]) for r in out["new"]] == [("Bob", False)]
     assert [(r["id"], r.get("by")) for r in out["changed"]] == [("skid-diagram", "Bob")]
     assert out["counts"]["items"] == 3
     assert out["sentence"] == "In the last 30 days: 1 item was added and 1 changed."
+    # Its last save says so when it was one's own.
+    put(db, "rbds", "my-diagram", A, ago(minutes=50), ago(minutes=5), updated_by={"uid": A, "name": "Ann"})
+    put(db, "rbds", "just-drawn", A, ago(seconds=50), ago(seconds=20), updated_by={"uid": A, "name": "Ann"})
+    drawn, mine = changes(client)["new"][:2]
+    assert (drawn["id"], drawn["by_you"], "saved_at" in drawn) == ("just-drawn", True, False)
+    # Edited since it was made: the row it's listed on once says when.
+    assert (mine["id"], mine["by_you"], mine["saved_at"][:16]) == ("my-diagram", True, ago(minutes=5).isoformat()[:16])
+    db.rbds.delete_many({"_id": {"$in": ["my-diagram", "just-drawn"]}})
     # A shorter period leaves the five-day-old model out.
     short = changes(client, days=4)
     assert short["new"] == [] and [r["id"] for r in short["changed"]] == ["skid-diagram"]
@@ -278,18 +289,17 @@ def test_rcm_evidence_whose_model_was_refitted_shows_its_status_before_and_now(c
     from backend import config
     from backend.maintenance.service import PROJECTORS, Maintenance
     from backend.maintenance.store import GraphStore
-    from backend.routers import maintenance as maintenance_router
     from backend.services import workspace_changes as wc
 
     db = client.db
     monkeypatch.setattr(config, "MAINTENANCE_ENABLED", True)
     monkeypatch.setattr(config, "MAINTENANCE_EMAILS", {"a@x.com"})
-    monkeypatch.setattr(maintenance_router, "_store", GraphStore(":memory:", PROJECTORS))
+    monkeypatch.setattr(maintenance_runtime, "_store", GraphStore(":memory:", PROJECTORS))
     wear_out = {**WEIBULL_RESULTS, "randomness": {"verdict": "wear_out", "beta": 3.1, "beta_ci": [2.2, 4.4]}}
     random_ = {**WEIBULL_RESULTS, "randomness": {"verdict": "random", "beta": 1.1, "beta_ci": [0.7, 1.6]}}
     put(db, "models", "seal-model", A, ago(days=90), results=wear_out)
     put(db, "models", "other-model", A, ago(days=90), results=random_)
-    m = Maintenance(maintenance_router._store, A, A)
+    m = Maintenance(maintenance_runtime._store, A, A)
     pid = m.create_position("Pump")["id"]
     ff = m.add_functional_failure(m.add_function(pid, "Pump water")["id"], "No flow")
     for text, model_id in (("Seal leak", "seal-model"), ("Bearing", "other-model")):
@@ -499,3 +509,40 @@ def test_a_since_date_and_the_labels_are_in_the_workspaces_time_zone():
     db.users.insert_one({"_id": A, "previous_visit_at": datetime(2026, 10, 13, 22, tzinfo=timezone.utc)})
     visit = workspace_changes.resolve_period(db, A, since="last_visit", now=now, tz=ZoneInfo("Australia/Brisbane"))
     assert visit["label"] == "since your last visit (14 Oct 2026)"
+
+
+def test_prices_kept_with_a_diagram_are_no_edit_and_reports_are_listed(client):
+    graph = {"unit": "Hours", "nodes": [{"id": "in", "type": "input"}, {"id": "out", "type": "output"}], "edges": []}
+    saved = client.post("/api/rbds", json={"name": "Skid", "graph": graph}).json()
+    old = ago(days=40)
+    client.db.rbds.update_one({"_id": saved["id"]}, {"$set": {"created_at": old, "updated_at": old}})
+
+    def save(**more):
+        at = client.get(f"/api/rbds/{saved['id']}").json()["updated_at"]
+        r = client.post("/api/rbds", json={"name": "Skid", "graph": {**graph, **more}, "id": saved["id"],
+                                           "expected_updated_at": at})
+        assert r.status_code == 200, r.text
+        return r.json()
+
+    kept = save(tab_settings={"design": {"t": "2000"}})
+    assert kept["updated_at"] > kept["edited_at"] and kept["edited_at"][:10] == old.isoformat()[:10]
+    again = save(tab_settings={"design": {"t": "3000"}})  # and the one after it
+    assert again["edited_at"] == kept["edited_at"]
+    assert client.get(f"/api/rbds/{saved['id']}").json()["edited_at"][:19] == kept["edited_at"][:19]
+    # The first save from the builder adds what its canvas keeps: a block's size, which is selected, settings that are off.
+    canvas = [{**n, "position": {"x": 0.1, "y": 0}, "selected": n["id"] == "in", "width": 44, "height": 95, "data": {}}
+              for n in graph["nodes"]]
+    placed = save(nodes=[{**n, "position": {"x": 0, "y": 0}} for n in graph["nodes"]])
+    client.db.rbds.update_one({"_id": saved["id"]}, {"$set": {"updated_at": old, "edited": None}})
+    opened = save(nodes=canvas, repairable=False, ccf_groups=[], tab_settings={"design": {"t": "3000"}})
+    assert placed["edited_at"] == placed["updated_at"] and opened["edited_at"][:10] == old.isoformat()[:10]
+    assert [c for c in changes(client)["changed"] if c["collection"] == "rbds"] == []
+    graph["nodes"] = canvas
+    drawn = save(unit="Days")
+    assert drawn["edited_at"] == drawn["updated_at"]
+    assert [c["id"] for c in changes(client)["changed"] if c["collection"] == "rbds"] == [saved["id"]]
+
+    report = client.post("/api/reports", json={"title": "PDR record", "sections": [{"collection": "rbds", "artifact_id": saved["id"]}]})
+    assert report.status_code == 200, report.text
+    (row,) = [n for n in changes(client)["new"] if n["collection"] == "reports"]
+    assert row["name"] == "PDR record" and row["type"] == "Report" and row["url"] == f"/reports?open={report.json()['id']}"

@@ -20,7 +20,7 @@ import pandas as pd  # noqa: E402
 import pytest  # noqa: E402
 import pytest
 
-from backend.services import method_labels  # noqa: E402
+from backend import method_labels  # noqa: E402
 from backend.services import rbd_analysis as ra  # noqa: E402
 from backend.tests.test_availability_paid import PRO, _analyze, _save, client  # noqa: E402,F401 - fixture
 from backend.tests.test_compute_service import _mcp_queue  # noqa: E402

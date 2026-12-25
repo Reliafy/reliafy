@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { listModels, listStrategyAnalyses, listDegradationModels } from "../api.js";
-import { Radio } from "./ui/Controls.jsx";
+import Loading from "./ui/Loading.jsx";
+import ChoiceTile from "./ui/ChoiceTile.jsx";
 
 const VERDICT_LABEL = {
   random: "random ✓",
@@ -56,7 +57,7 @@ export default function RcmStudyEvidencePicker({ expectedType, analysisKind, val
   }, [expectedType, analysisKind]);
 
   if (!expectedType) return null;
-  if (options === null) return <p className="muted-line">Loading evidence options…</p>;
+  if (options === null) return <Loading inline as="p" label="Loading evidence options…" />;
   if (options.length === 0) {
     const what = {
       model: "non-repairable models (fit one under Models)",
@@ -65,24 +66,13 @@ export default function RcmStudyEvidencePicker({ expectedType, analysisKind, val
         : "saved replacement analyses (run Optimal replacement and save it)",
       degradation_model: "degradation models (create one under Model → Degradation)",
     }[expectedType];
-    return <p className="muted-line">No {what} available yet.</p>;
+    return <p className="text-muted">No {what} available yet.</p>;
   }
 
   return (
     <div className="evidence-picker">
-      {options.map((o) => (
-        <Radio
-          key={o.id}
-          className={"evidence-option" + (value === o.id ? " selected" : "")}
-          name="evidence"
-          checked={value === o.id}
-          onChange={() => onChange(o.id)}
-          label={<>
-            <span className="evidence-name">{o.label}</span>
-            <span className="evidence-meta">{o.meta}</span>
-          </>}
-        />
-      ))}
+      <ChoiceTile size="sm" label="Evidence" value={value} onChange={onChange}
+                  options={options.map((o) => ({ value: o.id, title: o.label, body: o.meta }))} />
     </div>
   );
 }

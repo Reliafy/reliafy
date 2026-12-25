@@ -27,7 +27,7 @@ async function plant(request, tag) {
   const prop = await post(`${M}/positions`, { name: `Zdel propulsion ${tag}`, parent_id: top.id });
   const motor = await post(`${M}/positions`, { name: `Zdel motor ${tag}`, parent_id: prop.id });
   const esc = await post(`${M}/positions`, { name: `Zdel esc ${tag}`, parent_id: prop.id });
-  await post(`${M}/positions/${motor.id}/fit`, { new_item: { name: `Zdel unit ${tag}` } });
+  await post(`${M}/positions/${motor.id}/fit`, { new_item: { name: `Zdel unit ${tag}` }, on: "2025-06-02" });
   await post(`${M}/positions/${motor.id}/tasks`, { name: `Zdel grease ${tag}`, interval: 3, unit: "months" });
   await post(`${M}/work-orders`, { position_id: esc.id, title: `Zdel check ${tag}` });
   return { top, prop, motor, esc };
@@ -45,10 +45,11 @@ test("Delete a branch: the server's counts, one click, gone; Undo brings it all 
 
   await row(page, `Zdel propulsion ${tag}`).locator(".tp-nm").click({ button: "right" });
   await rowMenu(page, `Zdel propulsion ${tag}`).getByRole("menuitem", { name: "Delete…" }).click();
-  const dialog = page.getByRole("dialog", { name: `Delete “Zdel propulsion ${tag}” and everything inside it?` });
-  const counts = dialog.getByTestId("delete-counts");
+  const dialog = page.getByRole("alertdialog", { name: `Delete “Zdel propulsion ${tag}” and everything inside it?` });
+  const counts = dialog;
   await expect(counts).toContainText("2 positions inside it");
-  await expect(counts).toContainText("1 fitted item kept, unfitted: it stays on the Assets list");
+  // The item fitted inside is retired with it (since 7 Dec 2026), and comes back with Undo.
+  await expect(counts).toContainText(`Also retires 1 fitted item: Zdel unit ${tag}`);
   await expect(counts).toContainText("1 scheduled task: no longer scheduled");
   await expect(counts).toContainText("1 open work order: cancelled");
   await expect(counts).toContainText("Its history stays in the log");
@@ -58,14 +59,14 @@ test("Delete a branch: the server's counts, one click, gone; Undo brings it all 
   await expect(row(page, `Zdel propulsion ${tag}`)).toHaveCount(0);
   await expect(row(page, `Zdel motor ${tag}`)).toHaveCount(0);
   await expect(row(page, `Zdel craft ${tag}`)).toHaveAttribute("aria-selected", "true");
-  const toast = page.locator(".rcm-toast");
+  const toast = page.locator(".toast-screen");
   await expect(toast).toContainText(`Deleted Zdel propulsion ${tag} and 2 positions inside it.`);
   await shot(page, "delete-2-toast-1280");
 
   await toast.getByRole("button", { name: "Undo" }).click();
   await expect(toast).toContainText(`Undone: Zdel propulsion ${tag} and everything inside it are back.`);
   await expect(row(page, `Zdel propulsion ${tag}`)).toBeVisible();
-  // The item was kept (never deleted) and is back in its position.
+  // The item retired with the branch is back, and refitted in its position.
   const back = await (await request.get(`${M}/positions/${p.motor.id}`)).json();
   expect(back.retired).toBe(false);
   expect(back.fitted?.item?.name).toBe(`Zdel unit ${tag}`);
@@ -84,13 +85,13 @@ test("Delete from the keyboard, Undo with Ctrl+Z; at 400 px the dialog fits", as
   await esc.click();
   await expect(esc).toBeFocused();
   await esc.press("Delete");
-  let dialog = page.getByRole("dialog", { name: `Delete “Zdel esc ${tag}”?` });
-  await expect(dialog.getByTestId("delete-counts")).toContainText("1 open work order: cancelled");
+  let dialog = page.getByRole("alertdialog", { name: `Delete “Zdel esc ${tag}”?` });
+  await expect(dialog).toContainText("1 open work order: cancelled");
   await dialog.getByRole("button", { name: "Delete the position" }).click();
   await expect(row(page, `Zdel esc ${tag}`)).toHaveCount(0);
-  await expect(page.locator(".rcm-toast")).toContainText(`Deleted Zdel esc ${tag}.`);
+  await expect(page.locator(".toast-screen")).toContainText(`Deleted Zdel esc ${tag}.`);
   await page.keyboard.press("ControlOrMeta+z");
-  await expect(page.locator(".rcm-toast")).toContainText("Undone");
+  await expect(page.locator(".toast-screen")).toContainText("Undone");
   await expect(row(page, `Zdel esc ${tag}`)).toBeVisible();
 
   // A phone: the ⋯ button, Delete…, the dialog fits; Backspace opens it too.
@@ -98,7 +99,7 @@ test("Delete from the keyboard, Undo with Ctrl+Z; at 400 px the dialog fits", as
   await open(page, `/asset-register/explorer?arrange=positions&sel=${p.top.id}`);
   await row(page, `Zdel propulsion ${tag}`).getByRole("button", { name: /^Actions for / }).click();
   await rowMenu(page, `Zdel propulsion ${tag}`).getByRole("menuitem", { name: "Delete…" }).click();
-  dialog = page.getByRole("dialog", { name: `Delete “Zdel propulsion ${tag}” and everything inside it?` });
+  dialog = page.getByRole("alertdialog", { name: `Delete “Zdel propulsion ${tag}” and everything inside it?` });
   await expect(dialog.getByRole("button", { name: "Delete 3 positions" })).toBeVisible();
   const box = await dialog.boundingBox();
   expect(box.x).toBeGreaterThanOrEqual(0);
@@ -107,7 +108,7 @@ test("Delete from the keyboard, Undo with Ctrl+Z; at 400 px the dialog fits", as
   await shot(page, "delete-3-dialog-phone-400");
   await dialog.getByRole("button", { name: "Delete 3 positions" }).click();
   await expect(dialog).toHaveCount(0);
-  const toast = page.locator(".rcm-toast");
+  const toast = page.locator(".toast-screen");
   await expect(toast).toContainText(`Deleted Zdel propulsion ${tag}`);
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(400);
   await shot(page, "delete-4-toast-phone-400");
@@ -126,13 +127,13 @@ test("A location's Delete… takes the places inside it", async ({ page, request
   await open(page, `/asset-register/explorer?arrange=locations&sel=${site.id}`);
   await row(page, `Zdel site ${tag}`).locator(".tp-nm").click({ button: "right" });
   await rowMenu(page, `Zdel site ${tag}`).getByRole("menuitem", { name: "Delete…" }).click();
-  const dialog = page.getByRole("dialog", { name: `Delete “Zdel site ${tag}” and everything inside it?` });
-  await expect(dialog.getByTestId("delete-counts")).toContainText("1 location inside it");
+  const dialog = page.getByRole("alertdialog", { name: `Delete “Zdel site ${tag}” and everything inside it?` });
+  await expect(dialog).toContainText("1 location inside it");
   await dialog.getByRole("button", { name: "Delete 2 locations" }).click();
   // The asset opened was the site itself: nothing left to show, so the Assets list, with Undo.
   await expect(page).toHaveURL(/\/asset-register$/);
   await expect(page.getByRole("link", { name: `Zdel site ${tag}` })).toHaveCount(0);
-  await page.locator(".undo-toast").getByRole("button", { name: "Undo" }).click();
+  await page.locator(".toast-screen").getByRole("button", { name: "Undo" }).click();
   await expect(page.getByRole("link", { name: `Zdel site ${tag}` })).toBeVisible();
   await expectHealthy(page, problems, { label: "delete a location" });
   await request.post(`${M}/locations/${site.id}/retire`, { data: { cascade: true } });

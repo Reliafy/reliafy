@@ -37,6 +37,11 @@ def test_a_calendar_task_with_no_record_is_blank_not_a_year_from_today(monkeypat
     row = _row(m, pool, t["id"])
     assert row["next"]["on"] is None and row["next"]["why"] == "No record of when this was last done"
     assert row["next"]["overdue"] is False
+    assert row["next"]["counted"] == "2027-12-01"  # the date Orders lists it on, said beside the blank
+    # Once it has a record, it's known, and nothing is counted from the day it was added.
+    m.set_last_done(t["id"], "2026-11-01")
+    known = _row(m, pool, t["id"])["next"]
+    assert known["on"] == "2027-11-01" and "counted" not in known
 
 
 def test_last_done_start_or_a_pattern_give_a_date(monkeypatch):
@@ -122,3 +127,84 @@ def test_a_calendar_package_has_its_next_visit(monkeypatch):
     assert listed["next"]["on"] == listed["next_visit"] == "2026-12-05"
     # A task in it is due on the package's visit.
     assert _row(m, pool, t)["next"]["on"] == "2026-12-05"
+
+
+def test_a_plan_saved_after_the_only_reading_keeps_the_hours_in_between(monkeypatch):
+    # CD-201's hours counter read once, 31,250 h on 16 Nov, when the
+    # diaphragms were changed (every 2,860 h); the plan "All the time" saved from 12 Dec. Before the
+    # plan the counter runs all the time too, so: 31,250 + 2,860 = 34,110 h, reached 2,860 / 24 =
+    # 119.2 days after 16 Nov = 15 Mar 2027 (was 10 Apr: the 26 days to 12 Dec, 624 h, were dropped).
+    _clock(monkeypatch, "2026-12-12")
+    m = _m()
+    m.today = lambda: "2026-12-12"
+    cd = m.create_position("Diaphragm pump CD-201")["id"]
+    hours = m.add_point(cd, "Hours run", kind="counter", unit="hours")["id"]
+    m.record_reading(hours, 31250, on="2026-11-16")
+    m.set_operating_plan(cd, {"background": {"kind": "continuous"}}, from_="2026-12-12")
+    task = m.create_task(cd, "Change the diaphragms", 2860, "hours", last_done="2026-11-16")["id"]
+    nxt = _row(m, cd, task)["next"]
+    assert nxt["at_reading"] == 34110
+    assert nxt["on"] == "2027-03-15"
+    assert "at 24 h a day" in nxt["basis"]
+
+
+def test_a_task_nothing_can_date_is_said_beside_whats_due(monkeypatch):
+    """A task by hours with no hours counter has no due date: the list of what's due says so, not nothing."""
+    _clock(monkeypatch)
+    m = _m()
+    dosing = m.create_position("Chemical dosing")["id"]
+    pump = m.create_position("CD-201", parent_id=dosing)["id"]
+    t = m.create_task(pump, "Replace the diaphragm", 2860, "hours")["id"]
+    m.create_task(pump, "Grease it", 1, "weeks")
+    m.create_task(pump, "After a storm", None, None, trigger={"kind": "event", "event_type": "Storm"})
+    due, undated = m.due_and_undated(30)
+    assert [x["name"] for x in due] == ["Grease it"] and due == m.due_tasks(30)
+    assert [(x["id"], x["name"], x["subject"]["within"], x["why"]) for x in undated] == [
+        (t, "Replace the diaphragm", "Chemical dosing", "needs an hours counter on the position")]
+    # Once its counter is there and read, it has a date and leaves the list.
+    meter = m.add_point(pump, "Hours", kind="counter", unit="hours")["id"]
+    m.record_reading(meter, 0, on="2026-11-01")
+    m.record_reading(meter, 500, on="2026-11-30")
+    assert m.due_and_undated(30)[1] == []
+
+
+def test_a_task_nothing_counts_says_which_counter_it_needs(monkeypatch):
+    """The unit is its own key, so a page can offer to add that counter there; gone once one is there, above or below."""
+    _clock(monkeypatch)
+    m = _m()
+    dosing = m.create_position("Chemical dosing")["id"]
+    pump = m.create_position("CD-201", parent_id=dosing)["id"]
+    t = m.create_task(pump, "Replace the diaphragm", 2860, "hours")["id"]
+    weekly = m.create_task(pump, "Grease it", 1, "weeks")["id"]
+
+    def limits():
+        return m.task_lsa(t)["task"]["limits"]
+
+    assert [(lim["note"], lim["needs_counter"]) for lim in limits()] == [("needs an hours counter on the position", "hours")]
+    assert m.task_measurement(t)["needs_counter"] == "hours"
+    assert m.task_measurement(weekly)["needs_counter"] is None
+    # The same, asked of a position before there's a task: while the interval is being set.
+    assert m.counter_need(pump, "Hours") == {"position": {**m._subject_brief(m._get(pump, "Position"))}, "unit": "hours", "needs_counter": "hours", "by_date": False}
+    assert [m.counter_need(pump, u)["needs_counter"] for u in ("weeks", "", "cycles")] == [None, None, "cycles"]
+    # A second limit by the calendar still dates it, however the two are set: said, so nothing calls it undated.
+    either = m.create_task(pump, "Change the oil", 500, "hours", also_interval=6, also_unit="months")["id"]
+    assert m.task_lsa(either)["task"]["next_due"] == "2027-06-01"
+    assert [(v["needs_counter"], v["by_date"]) for v in map(m.task_measurement, (t, either))] == [("hours", False), ("hours", True)]
+    assert [m.counter_need(pump, "hours", x)["by_date"] for x in (None, t, weekly, either)] == [False, False, False, True]
+    # A design's task is counted on what's built from it, not on the design.
+    motor = m.create_position("Motor", parent_id=m.create_product("Drone", "D-1")["id"])["id"]
+    assert m.counter_need(motor, "hours")["needs_counter"] is None
+    assert m.task_measurement(m.create_task(motor, "Change the bearing", 500, "hours")["id"])["needs_counter"] is None
+    # With a counter there but not read, it's the reading that's missing.
+    meter = m.add_point(pump, "Hours", kind="counter", unit="hours")["id"]
+    assert m.task_measurement(t)["needs_counter"] is None and m.counter_need(pump, "hours")["needs_counter"] is None
+    assert [(lim["note"], lim.get("needs_counter")) for lim in limits()] == [("needs counter readings", None)]
+    m.record_reading(meter, 0, on="2026-11-30")
+    assert limits()[0]["next_due"]
+
+
+def test_the_article_goes_by_the_sound():
+    from backend.maintenance.core.helpers import _a
+
+    assert [_a(x) for x in ("hours", "Hours", "landings", "engine starts", "km")] == [
+        "an hours", "an Hours", "a landings", "an engine starts", "a km"]

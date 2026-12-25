@@ -65,7 +65,7 @@ function ScrollTabs({ tabs, value, onChange, label, className, idPrefix, wholeTa
           aria-controls={idPrefix ? panelId(idPrefix) : undefined}
           aria-selected={value === t.id}
           tabIndex={focusable === t.id ? 0 : -1}
-          className={"tab" + (value === t.id ? " active" : "")}
+          className={"plain tab" + (value === t.id ? " active" : "")}
           title={t.title}
           data-wt={t.wt}
           onClick={() => onChange(t.id)}
@@ -176,7 +176,7 @@ function OverflowTabs({ tabs, value, onChange, label, className, idPrefix }) {
       aria-controls={idPrefix ? panelId(idPrefix) : undefined}
       aria-selected={value === t.id}
       tabIndex={tabStop === t.id ? 0 : -1}
-      className={"tab" + (value === t.id ? " active" : "")}
+      className={"plain tab" + (value === t.id ? " active" : "")}
       title={t.title}
       data-wt={t.wt}
       onFocus={() => setFocusId(t.id)}
@@ -201,7 +201,7 @@ function OverflowTabs({ tabs, value, onChange, label, className, idPrefix }) {
             aria-expanded={!!open}
             aria-label={`${hidden.length} more tab${hidden.length === 1 ? "" : "s"}: ${hidden.map((t) => t.label).join(", ")}`}
             tabIndex={tabStop === MORE ? 0 : -1}
-            className={"tab tab-more" + (open ? " open" : "")}
+            className={"plain tab tab-more" + (open ? " open" : "")}
             title={hidden.map((t) => t.label).join(", ")}
             onFocus={() => setFocusId(MORE)}
             onClick={() => (open ? setOpen(null) : openMenu())}

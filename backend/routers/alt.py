@@ -21,6 +21,10 @@ from backend.services import shares as shares_service
 from backend.services.access import AccessCtx, get_access
 from backend.schema import AltModelDoc
 from backend.errors import client_message
+from backend.library.entries import came_from
+from backend.services.save_requests import creation_denied as _creation_denied
+from backend.services.save_requests import resolve_dataset as _resolve_dataset
+from backend.services.save_requests import status_meanings
 
 logger = logging.getLogger(__name__)
 router = APIRouter(prefix="/api")
@@ -28,7 +32,7 @@ router = APIRouter(prefix="/api")
 
 def _spec_from_form(x, s1, s2, distribution, life_model, unit, *, c=None, n=None,
                     xl=None, xr=None, tl=None, tr=None, s1_label=None, s2_label=None,
-                    s1_unit=None, s2_unit=None) -> dict:
+                    s1_unit=None, s2_unit=None, c_map=None, c_invert=None) -> dict:
     # The failure time ``x``, or inspection data's interval ``xl``/``xr``
     # (#237); build_inputs checks it's one or the other.
     mapping = {"x": x} if x else {}
@@ -39,8 +43,11 @@ def _spec_from_form(x, s1, s2, distribution, life_model, unit, *, c=None, n=None
     stress_labels = [s1_label or s1] + ([s2_label or s2] if s2 else [])
     # Optional stress units (#265): "K", "kV", … — kept only when one is given.
     stress_units = [(s1_unit or "").strip()] + ([(s2_unit or "").strip()] if s2 else [])
+    # What the status column's values mean, as the dataset's reading keeps them: each word's code, or 1 = failed.
+    status = status_meanings(c_map, c_invert) if c else {}
     return {
         "mapping": mapping,
+        **status,
         "stress_cols": stress_cols,
         "stress_labels": stress_labels,
         **({"stress_units": stress_units} if any(stress_units) else {}),
@@ -48,6 +55,13 @@ def _spec_from_form(x, s1, s2, distribution, life_model, unit, *, c=None, n=None
         "life_model_id": (life_model or "arrhenius"),
         "unit": canonical_unit(unit),
     }
+
+
+def _criterion(value):
+    """Best fit's ranking score from a form field (AIC when blank)."""
+    from backend.fitting import clean_criterion
+
+    return clean_criterion("best", value)
 
 
 def _json_list(text):
@@ -77,25 +91,11 @@ def _model_summary(doc, ctx: AccessCtx) -> dict:
         "unit": r.get("unit", ""),
         "dataset_id": doc.dataset_id,
         "is_sample": samples_service.is_sample(doc.owner_id),
-        **({"from_library": doc.from_library} if doc.from_library else {}),
         "read_only": not access_service.can_write(ctx, doc.owner_id),
         "updated_by": (doc.updated_by or {}).get("name"),
         "created_at": doc.created_at.isoformat(),
         "updated_at": doc.updated_at.isoformat(),
     }
-
-
-def _resolve_dataset(session, ctx: AccessCtx, dataset_id, file):
-    if dataset_id:
-        dataset = datasets_service.get_dataset(session, dataset_id, owner_id=ctx.write_owner)
-        if dataset is None:
-            raise FitError("Dataset not found.")
-        return dataset
-    if file is not None:
-        return datasets_service.create_dataset(
-            session, file.filename or "dataset.csv", read_upload(file), ctx.write_owner
-        )
-    raise FitError("Provide a CSV file or a dataset_id.")
 
 
 @router.get("/alt/options")
@@ -111,6 +111,8 @@ def alt_options(ctx: AccessCtx = Depends(get_access)) -> dict:
             {"id": k, "name": alt_fit.DISTRIBUTIONS[k]["name"]}
             for k in alt_fit.ALT_DISTRIBUTIONS
         ],
+        # Either choice may be this: fit every candidate and keep the best.
+        "best_id": alt_fit.BEST_ID,
     }
 
 
@@ -134,25 +136,41 @@ def fit_preview(
     unit: str | None = Form(default=None),
     s1_unit: str | None = Form(default=None),
     s2_unit: str | None = Form(default=None),
+    c_map: str | None = Form(default=None),
+    c_invert: str | None = Form(default=None),
+    criterion: str | None = Form(default=None),
+    use_stress: str | None = Form(default=None),
     session=Depends(get_session),
     ctx: AccessCtx = Depends(get_access),
 ) -> JSONResponse:
     """Fit an ALT model for preview. Nothing is stored: an uploaded CSV is
-    parsed in memory (``dataset_id`` is null) and stored on save."""
+    parsed in memory (``dataset_id`` is null) and stored on save.
+
+    ``distribution`` and/or ``life_model`` "best" runs Best fit: every
+    candidate ranked by ``criterion`` (AIC unless given), the winner's
+    results with the ranking as ``selection``. ``use_stress`` (a JSON list,
+    the stresses' units as typed) adds each candidate's B10 life there."""
     try:
         contents = read_upload(file) if (file is not None and not dataset_id) else None
         df, preview_dataset_id = datasets_service.preview_frame(session, ctx.write_owner, dataset_id, contents)
         spec = _spec_from_form(x, s1, s2, distribution, life_model, unit,
                                c=c, n=n, xl=xl, xr=xr, tl=tl, tr=tr,
                                s1_label=s1_label, s2_label=s2_label,
-                               s1_unit=s1_unit, s2_unit=s2_unit)
-        spec = alt_fit.with_kelvin(spec, df)
-        payload, _ = alt_fit.fit(
-            df, spec["mapping"], spec["stress_cols"],
-            distribution_id=spec["distribution_id"], life_model_id=spec["life_model_id"],
-            unit=spec["unit"], stress_labels=spec["stress_labels"],
-            stress_units=spec.get("stress_units"), kelvin_from=spec.get("kelvin_from"),
-        )
+                               s1_unit=s1_unit, s2_unit=s2_unit, c_map=c_map, c_invert=c_invert)
+        df = alt_fit.with_status_codes(df, spec)
+        if alt_fit.is_best(spec):
+            use = alt_service.clean_use_stress(_json_list(use_stress), len(spec["stress_cols"]))
+            payload, _, spec = alt_fit.fit_best(df, spec, criterion=_criterion(criterion), use_stress=use)
+        else:
+            if criterion:
+                raise FitError("criterion chooses how Best fit ranks the candidates: choose Best fit, or drop it.")
+            spec = alt_fit.with_kelvin(spec, df)
+            payload, _ = alt_fit.fit(
+                df, spec["mapping"], spec["stress_cols"],
+                distribution_id=spec["distribution_id"], life_model_id=spec["life_model_id"],
+                unit=spec["unit"], stress_labels=spec["stress_labels"],
+                stress_units=spec.get("stress_units"), kelvin_from=spec.get("kelvin_from"),
+            )
     except FitError as exc:
         return JSONResponse(status_code=422, content={"detail": client_message(exc)})
     except HTTPException:
@@ -184,18 +202,16 @@ def save_model(
     unit: str | None = Form(default=None),
     s1_unit: str | None = Form(default=None),
     s2_unit: str | None = Form(default=None),
+    c_map: str | None = Form(default=None),
+    c_invert: str | None = Form(default=None),
     use_stress: str | None = Form(default=None),
+    criterion: str | None = Form(default=None),
     session=Depends(get_session),
     ctx: AccessCtx = Depends(get_access),
 ) -> JSONResponse:
-    denied = access_service.workspace_write_denial(ctx)
+    denied = _creation_denied(session, ctx, "models")
     if denied is not None:
-        status, payload = denied
-        return JSONResponse(status_code=status, content=payload)
-    if (ctx.is_personal and not billing_service.is_admin_user(ctx.user)
-            and billing_service.would_exceed_cap(session, ctx.uid, "models")):
-        return JSONResponse(status_code=402, content={
-            "detail": billing_service.cap_message(session, ctx.uid, "models"), "code": "cap", "upgrade": True})
+        return denied
     denied = datasets_service.upload_denial(session, ctx, dataset_id, file)
     if denied is not None:
         status, payload = denied
@@ -205,12 +221,15 @@ def save_model(
         spec = _spec_from_form(x, s1, s2, distribution, life_model, unit,
                                c=c, n=n, xl=xl, xr=xr, tl=tl, tr=tr,
                                s1_label=s1_label, s2_label=s2_label,
-                               s1_unit=s1_unit, s2_unit=s2_unit)
+                               s1_unit=s1_unit, s2_unit=s2_unit, c_map=c_map, c_invert=c_invert)
         # The use stress typed on the Model step (the user's units), so the saved page opens at it.
         use = alt_service.clean_use_stress(_json_list(use_stress), len(spec["stress_cols"]))
         if use is not None:
             spec["use_stress"] = use
-        doc = alt_service.save_model(session, name, dataset, spec, ctx.write_owner)
+        if criterion and not alt_fit.is_best(spec):
+            raise FitError("criterion chooses how Best fit ranks the candidates: choose Best fit, or drop it.")
+        doc = alt_service.save_model(session, name, dataset, spec, ctx.write_owner,
+                                     criterion=_criterion(criterion))
         access_service.stamp_editor(session, "alt_models", doc.id, ctx)
     except FitError as exc:
         return JSONResponse(status_code=422, content={"detail": client_message(exc)})
@@ -239,7 +258,8 @@ def get_model(model_id: str, session=Depends(get_session), ctx: AccessCtx = Depe
         return JSONResponse(status_code=404, content={"detail": "Model not found."})
     # A fit saved before #262 gets its positive coefficients' intervals on the log scale.
     results = alt_fit.positive_coefficient_intervals(doc.results)
-    return JSONResponse(content={**_model_summary(doc, ctx), "spec": doc.spec, "results": results})
+    return JSONResponse(content={**_model_summary(doc, ctx), "spec": doc.spec, "results": results,
+                                 **came_from(session, doc.from_library, ctx)})
 
 
 @router.get("/alt/models/{model_id}/export.py")

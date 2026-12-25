@@ -9,7 +9,9 @@
 // label. Several comparable series (covariate combinations, stress levels,
 // items) take COLORWAY in order.
 
-import { formatPercent, formatWithUnit } from "./format.js";
+import { csvFileName } from "./csv.js";
+import { formatPercent, formatPlain, formatWithUnit, roundSig } from "./format.js";
+import { plain } from "./chartNumbers.js";
 
 export const ACCENT = "#235edf"; // accent (blue-600)
 export const INK = "#1b1915"; // text (neutral-950)
@@ -134,10 +136,45 @@ export function deepMerge(base, over) {
 }
 
 const AXIS_KEY = /^[xy]axis\d*$/;
+const NAME_GAP = 8; // px between a list of names up the side and the plot: a marker at 0 reaches 5 or 6 of them
 
 // The chart's layout over the theme. Extra axes (xaxis2, yaxis2) get the same
 // axis defaults as the first pair. `narrow` (a phone): level tick labels, and
 // fewer of them on x.
+const insidePlot = (l) => !!l && l.y >= 0 && l.y <= 1 && l.x >= 0 && l.x <= 1;
+
+// A phone's plot is about 40 characters wide: a longer x-axis title ran out of the picture at both ends,
+// so it goes on to more lines there. One with lines of its own is left as it is.
+const TITLE_CHARS = 40;
+// Names down the side (a category axis) take about a third of that width.
+const TITLE_CHARS_BESIDE_NAMES = 26;
+export function wrapTitle(text, most = TITLE_CHARS) {
+  if (typeof text !== "string" || text.length <= most || text.includes("<")) return text;
+  const lines = [""];
+  for (const word of text.split(" ")) {
+    const line = lines[lines.length - 1];
+    if (line && line.length + 1 + word.length > most) lines.push(word);
+    else lines[lines.length - 1] = line ? `${line} ${word}` : word;
+  }
+  return lines.join("<br>");
+}
+
+// An axis of fixed percentages with the labels that would run into the one before left out. A line of labels
+// is about a fourteenth of a phone's plot. The top one is kept in place of its neighbour, so the axis still
+// says where it ends. Other fixed ticks (names, Up and Down) are left alone.
+const LABEL_GAP = 0.07;
+function spacedPercents(ax) {
+  const { tickvals: at, ticktext: words } = ax || {};
+  if (!Array.isArray(at) || at.length < 3 || !Array.isArray(words) || !words.every((w) => String(w).endsWith("%"))) return ax;
+  const [from, to] = Array.isArray(ax.range) ? ax.range : [at[0], at[at.length - 1]];
+  const gap = Math.abs(to - from) * LABEL_GAP;
+  const kept = [0];
+  for (let i = 1; i < at.length; i++) if (Math.abs(at[i] - at[kept[kept.length - 1]]) >= gap) kept.push(i);
+  const last = at.length - 1;
+  if (kept[kept.length - 1] !== last && kept.length > 1) kept[kept.length - 1] = last;
+  return { ...ax, tickvals: kept.map((i) => at[i]), ticktext: kept.map((i) => words[i]) };
+}
+
 export function themedLayout(layout = {}, { narrow = false } = {}) {
   let base = BASE_LAYOUT;
   for (const k of Object.keys(layout)) {
@@ -154,8 +191,24 @@ export function themedLayout(layout = {}, { narrow = false } = {}) {
       base[k] = { ...base[k], tickangle: 0, ...(k.startsWith("x") && over.type !== "category" ? { nticks: 4 } : {}) };
     }
   }
+  // Bars that touch have square corners: Plotly loses a rounded one that comes to half a pixel high
+  // (a share of 0.3%, say), with an error in the console.
+  if (layout.bargap === 0) base = { ...base, barcornerradius: 0 };
+  // Names down the side stand clear of the first mark: a dot at 0 is centred on the axis, over the end of its name.
+  if (layout.yaxis?.type === "category") base = { ...base, yaxis: { ...base.yaxis, ticklabelstandoff: NAME_GAP } };
   const merged = deepMerge(base, layout);
+  // On a phone a legend inside the plot covers the points beside it: it goes above, as every other one.
+  if (narrow && insidePlot(layout.legend)) merged.legend = BASE_LAYOUT.legend;
   if (narrow) {
+    const most = merged.yaxis?.type === "category" ? TITLE_CHARS_BESIDE_NAMES : TITLE_CHARS;
+    for (const k of Object.keys(merged)) {
+      const title = AXIS_KEY.test(k) && k.startsWith("x") ? merged[k]?.title : null;
+      if (title?.text) merged[k] = { ...merged[k], title: { ...title, text: wrapTitle(title.text, most) } };
+    }
+    // Probability paper's percentages up the side bunch towards the top: those a line apart or more are kept.
+    for (const k of Object.keys(merged)) {
+      if (k.startsWith("y") && AXIS_KEY.test(k)) merged[k] = spacedPercents(merged[k]);
+    }
     // Fixed ticks (probability paper) ignore nticks: keep every k-th on x.
     for (const k of Object.keys(merged)) {
       const ax = merged[k];
@@ -170,6 +223,37 @@ export function themedLayout(layout = {}, { narrow = false } = {}) {
     }
   }
   return merged;
+}
+
+// Tiny numbers on an axis (FSE-J06: a fault tree's 2e-7 to 8e-7). The theme's exponentformat "none"
+// writes them out in full, and Plotly then shows float noise ("4.004999999", "2.005e-7"). An axis whose
+// values all sit below 0.001 gets three significant figures in powers of ten instead, unless the chart
+// set its own tick format, or the axis is a log, date or category one. Pure: `node --test` covers it.
+const SMALL = 1e-3;
+
+export function smallValueAxes(layout = {}, data = []) {
+  const most = {};
+  for (const trace of data || []) {
+    for (const dim of ["x", "y"]) {
+      const values = trace?.[dim];
+      if (!Array.isArray(values)) continue;
+      const ref = String(trace[`${dim}axis`] || dim);
+      const key = `${dim}axis${ref.slice(1)}`;
+      for (const v of values) {
+        const n = typeof v === "number" ? Math.abs(v) : NaN;
+        if (Number.isFinite(n)) most[key] = Math.max(most[key] ?? 0, n);
+      }
+    }
+  }
+  let out = layout;
+  for (const [key, top] of Object.entries(most)) {
+    if (!(top > 0 && top < SMALL)) continue;
+    const ax = (layout || {})[key] || {};
+    if (ax.tickformat != null || ax.exponentformat != null || ax.tickvals != null
+        || ["log", "date", "category"].includes(ax.type)) continue;
+    out = { ...out, [key]: { ...ax, tickformat: ".3~g", exponentformat: "power" } };
+  }
+  return out;
 }
 
 export const themedConfig = (config = {}) => deepMerge(PLOT_CONFIG, config);
@@ -199,6 +283,28 @@ export const dataPoints = role({
   mode: "markers",
   marker: { color: DATA_INK, size: 7, line: { color: SURFACE, width: 1 } },
 });
+
+// The dash of the i-th of several lines that are secondary to a solid one (a diagram's blocks): with
+// its colour, so a reader who can't tell the colours, or a grey print, still matches line and legend.
+const DASHES = ["dot", "dash", "dashdot", "longdash", "longdashdot"];
+export const seriesDash = (i) => DASHES[i % DASHES.length];
+
+// Several lines of equal standing (stress levels, groups, items): the first solid, the rest each with a
+// dash, and each one's points a shape of their own.
+export const lineDash = (i) => (i % (DASHES.length + 1) === 0 ? "solid" : seriesDash((i % (DASHES.length + 1)) - 1));
+const SYMBOLS = ["circle", "square", "diamond", "triangle-up", "cross", "x", "triangle-down", "star"];
+export const seriesSymbol = (i) => SYMBOLS[i % SYMBOLS.length];
+
+// What a chart is, in words, for a screen reader: its name (else its axes), then its lines.
+export function chartName(name, layout = {}, data = []) {
+  const title = (ax) => plain(ax?.title); // an axis with no title has only its font
+  const y = title(layout?.yaxis);
+  const x = title(layout?.xaxis);
+  const what = name || (y && x ? `${y} against ${x}` : y || x);
+  const lines = [...new Set((data || []).filter((t) => t?.name && t.showlegend !== false).map((t) => String(t.name)))];
+  const shown = lines.length > 8 ? `${lines.slice(0, 8).join(", ")} and ${lines.length - 8} more` : lines.join(", ");
+  return [what || "Chart", lines.length > 1 ? shown : ""].filter(Boolean).join(": ");
+}
 
 // A line through observed data (e.g. an empirical step curve).
 export const dataLine = role({ mode: "lines", line: { color: DATA_INK, width: 1.5 } });
@@ -289,6 +395,26 @@ export function reachesCorner(corner, boxes) {
   );
 }
 
+// The box of something drawn with a stroke, a half pixel out each way: a level line's own box has no height,
+// and a box with none counts as not drawn (above). One that isn't drawn at all stays empty.
+export function strokeBox({ left, right, top, bottom }) {
+  if (!(right > left || bottom > top)) return { left, right, top, bottom };
+  return { left: left - 0.5, right: right + 0.5, top: top - 0.5, bottom: bottom + 0.5 };
+}
+
+// Whether a line runs under `corner`: `at(distance)` is the point {x, y} that far along it, of `length` px in
+// all. Read every few pixels, so a line that only starts low and ends high isn't taken for one that fills its box.
+const LINE_STEP = 6;
+export function lineReachesCorner(corner, length, at) {
+  if (!(length > 0)) return false;
+  const steps = Math.ceil(length / LINE_STEP);
+  for (let i = 0; i <= steps; i++) {
+    const { x, y } = at((length * i) / steps);
+    if (x > corner.left && x < corner.right && y > corner.top && y < corner.bottom) return true;
+  }
+  return false;
+}
+
 // The height of a chart that has one of its own (not one filling its box),
 // `less` px of it given up to the buttons' row.
 export function ownHeight(layout, less = 0) {
@@ -322,21 +448,12 @@ export function shorterBy(layout = {}, px = DOWNLOAD_ROW) {
 // An axis title from the backend in sentence case: "test length" -> "Test length".
 export const sentence = (text) => (text ? String(text).charAt(0).toUpperCase() + String(text).slice(1) : text);
 
-// "Bearings — probability plot" -> "bearings-probability-plot".
-export function slugify(text) {
-  const s = String(text || "")
-    .normalize("NFKD")
-    .replace(/[̀-ͯ]/g, "")
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, "-")
-    .replace(/^-+|-+$/g, "")
-    .slice(0, 80);
-  return s || "chart";
-}
-
-// A downloaded chart's file name: its title, slugged, with the format's extension.
+// A downloaded chart's file name, as the CSVs are named (csvFileName): what it's of, then what it is.
+// "Bearings — probability plot" -> "Bearings probability plot.png".
 export function chartFileName(title, format = "png") {
-  return `${slugify(title)}.${format}`;
+  const text = String(title || "").trim();
+  const at = text.lastIndexOf(" — ");
+  return at < 0 ? csvFileName(text || "Chart", "", format) : csvFileName(text.slice(0, at), text.slice(at + 3), format);
 }
 
 // Ticks for a log axis over [lo, hi] (values, not logs), labelled in full:
@@ -349,8 +466,7 @@ const MANTISSAS = [
   [1, 2, 3, 5, 7], [1, 2, 5], [1, 3], [1],
 ];
 export function logTickText(v) {
-  const r = Number(Number(v).toPrecision(3));
-  return r.toLocaleString("en-US", { maximumFractionDigits: 12 });
+  return formatPlain(v, { sig: 3 });
 }
 export function logTicks(lo, hi, max = 9) {
   if (!(lo > 0 && hi > lo && Number.isFinite(lo) && Number.isFinite(hi))) return null;
@@ -360,7 +476,7 @@ export function logTicks(lo, hi, max = 9) {
     const out = [];
     for (let k = k0; k <= k1; k++) {
       for (const m of set) {
-        const v = Number((m * 10 ** k).toPrecision(12));
+        const v = roundSig(m * 10 ** k, 12);
         if (v >= lo && v <= hi) out.push(v);
       }
     }
@@ -377,8 +493,69 @@ export function logTicks(lo, hi, max = 9) {
     const p = 10 ** Math.floor(Math.log10(raw));
     const step = [1, 2, 2.5, 5, 10].map((m) => m * p).find((s) => s >= raw) || 10 * p;
     const out = [];
-    for (let v = Math.ceil(lo / step) * step; v <= hi + step * 1e-9; v += step) out.push(Number(v.toPrecision(12)));
+    for (let v = Math.ceil(lo / step) * step; v <= hi + step * 1e-9; v += step) out.push(roundSig(v, 12));
     if (out.length >= (vals?.length || 0)) vals = out;
   }
   return { tickvals: vals, ticktext: vals.map(logTickText) };
+}
+
+// ---- Zoom and reset -----------------------------------------------
+// Every cartesian chart can be zoomed (drag a box) and panned. Plot.jsx shows
+// a "Reset zoom" button while any axis is off the range the chart was drawn
+// with. Plotly writes the user's range into the layout it was handed, so the
+// ranges drawn are snapshotted from the layout before Plotly sees it. (AXIS_KEY: above.)
+
+// {xaxis: {range: [a, b] | null, autorange}, …} for each axis the layout names.
+export function axisRanges(layout) {
+  const out = {};
+  for (const [key, ax] of Object.entries(layout || {})) {
+    if (!AXIS_KEY.test(key) || !ax || typeof ax !== "object") continue;
+    out[key] = {
+      range: Array.isArray(ax.range) ? [...ax.range] : null,
+      autorange: ax.autorange === undefined ? true : ax.autorange,
+    };
+  }
+  return out;
+}
+
+const sameRange = (a, b) => Array.isArray(a) && Array.isArray(b) && a.length === b.length && a.every((v, i) => String(v) === String(b[i]));
+
+// The axes of the chart now drawn (`current`, the graph div's layout) that the
+// user zoomed or panned away from the ranges snapshotted with axisRanges.
+export function zoomedAxes(current, initial) {
+  const out = [];
+  for (const [key, ax] of Object.entries(current || {})) {
+    if (!AXIS_KEY.test(key) || !ax || typeof ax !== "object") continue;
+    const start = initial?.[key];
+    if (start?.range) {
+      if (ax.range && !sameRange(ax.range, start.range)) out.push(key);
+    } else if (ax.autorange === false) {
+      // Zooming or panning turns autorange off; the chart was drawn with it on.
+      out.push(key);
+    }
+  }
+  return out;
+}
+
+// The Plotly.relayout update that puts those axes back as they were drawn.
+export function resetZoomUpdate(axes, initial) {
+  const update = {};
+  for (const key of axes) {
+    const start = initial?.[key];
+    if (start?.range) {
+      update[`${key}.range`] = [...start.range];
+      update[`${key}.autorange`] = false;
+    } else {
+      update[`${key}.autorange`] = start?.autorange ?? true;
+    }
+  }
+  return update;
+}
+
+// Probability paper's marks as the fitting library labels them: in percent, but with the sign only from 2% up
+// ("0.5", "1.0", "2%"). Every one gets it, so 0.5% isn't read as a half.
+export function percentTicks(labels) {
+  const all = (labels || []).map((l) => String(l).trim());
+  if (!all.some((l) => l.endsWith("%"))) return labels;
+  return all.map((l) => (/^\d+(\.\d+)?$/.test(l) ? `${Number(l)}%` : l));
 }

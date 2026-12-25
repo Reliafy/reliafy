@@ -27,12 +27,12 @@ test("a forecast's likely range: 90% now, 80% for one made before (P10–P90)", 
   assert.equal(rangeLevelText("P10–P90"), "80%");
 });
 
-test("an effect in words carries its result's level", () => {
+test("an effect's label carries its result's level", () => {
   const result = { kind: "regression", ratio_label: "hazard ratio", ci_level: 0.9,
     coefficients: [{ name: "temp_C", value: 0.138, ratio: 1.148, ci: [0.1005, 0.1759] }] };
   const [row] = forestRows(result);
   assert.equal(row.level, "90%");
-  assert.match(effectText(row, "hazard ratio"), /\(90% 1\.11 to 1\.19\)/);
+  assert.match(effectText(row, "hazard ratio"), /\(1\.11 to 1\.19, 90% two-sided\)/);
 });
 
 test("a calculator's bound sits on the safe side for the function shown", () => {

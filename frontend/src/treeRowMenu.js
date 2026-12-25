@@ -1,6 +1,7 @@
 // The Explorer's row menu on the Summary tab (right-click a row, its ⋯
 // button, or Shift+F10): changing the tree itself. New position (or location)
-// inside, Add failure report… (a position: a report sits at a position),
+// inside, New failure report… (a position: a report sits at a position),
+// Add a backup… (a position: copies beside it and the redundancy set they make with it),
 // Rename, Move to…, Export this branch… (to Excel) and Delete…, beside Focus › and Pin this branch. The RCM
 // tab's rows keep their own menu (explorerRcm.js rowActions).
 //
@@ -8,9 +9,9 @@
 // (Derryn, 10 Nov 2026: "The relevant 'add' should be the top item"): New
 // position inside is first on the Summary tab only. Elsewhere the tab's adds
 // come first, then a line, then these items (addsFirst, tabMenu): Failure
-// reports puts Add failure report… first; the LSA tab Package the tasks here…
+// reports puts New failure report… first; the LSA tab Package the tasks here…
 // (lsaLead: the drafts open in the panel beside the tree); Measurements its
-// four adds (explorerMeasurements.js measAddActions); RCM, FME(C)A, Modelling
+// five adds (explorerMeasurements.js measAddActions); RCM, FME(C)A, Modelling
 // and Missions build their own menus (explorerRcm.js, explorerFmea.js,
 // explorerModels.js, explorerMissions.js). Where a tab has nothing of its own
 // for a row (a design's row on the LSA tab: a design has no packages; a place
@@ -26,13 +27,15 @@
 //
 // Pure functions (no React), tested in treeRowMenu.test.js.
 
+import { explorerCmms } from "./explorerTabs.js";
+
 const write = (item, blocked) => (blocked ? { ...item, disabled: true, reason: blocked } : item);
 
 // Why a team's workspace can't be changed by this user (null: it can). The
 // same words as the "View only" chip in the top bar.
 export function viewOnlyReason(team) {
   if (!team) return null;
-  if (team.frozen) return "View only: the team's Pro plan has lapsed.";
+  if (team.frozen) return `View only: this team is read-only until ${team.role === "owner" ? "you have" : "its owner has"} Pro.`;
   if (team.can_edit === false) return "View only: editing this team needs a Pro plan.";
   return null;
 }
@@ -43,15 +46,23 @@ export function viewOnlyReason(team) {
 // branch is added by the page.
 const DELETE = { id: "tree-delete", label: "Delete…", danger: true };
 export const POS_HERE = { id: "pos-here", label: "New position here" };
+export const BACKUP = { id: "tree-backup", label: "Add a backup…" };
 export const TREE_EXPORT = { id: "tree-export", label: "Export this branch…" };
+// QR labels for it and everything inside it, ticked to start with (MaintenanceLabels.jsx).
+export const TREE_LABELS = { id: "tree-labels", label: "Print labels…" };
 export function summaryActions(r, { mode, viewOnly = null } = {}) {
   if (!r) return [];
   const out = [];
   if (r.type === "pos") {
     out.push(write({ id: "tree-new", label: "New position inside" }, viewOnly));
-    out.push(write({ id: "report-new", label: "Add failure report…" }, viewOnly));
+    // Copies beside it that back it up, saved as a redundancy set with it (BackupPane.jsx).
+    out.push(write(BACKUP, viewOnly || (r.ref.carried_by ? "It sits on an item: add the backup on the item's product." : null)));
+    out.push(write({ id: "report-new", label: "New failure report…", add: true }, viewOnly));
     // Something that happened there (a storm, a lightning strike): tasks triggered by it raise their work.
     out.push(write({ id: "event-log", label: "Log an event…" }, viewOnly));
+    // What's fitted (#989): Replace… (a renewal) where an item is fitted, else Fit an item…; its form
+    // opens in the Summary panel (Remove… is there too). Not where an item carries the position.
+    if (!r.ref.carried_by) out.push(write({ id: "fit-change", label: r.ref.item ? "Replace…" : "Fit an item…" }, viewOnly));
     out.push(write({ id: "tree-rename", label: "Rename…" }, viewOnly));
     // Its place in the positions tree (in Locations, a position's place is
     // where it is, set on its own page).
@@ -62,6 +73,7 @@ export function summaryActions(r, { mode, viewOnly = null } = {}) {
     // To Excel (TreeSheetPane): reading, so never greyed for a view-only team. Not a position
     // an item carries (it goes with its item's tree).
     if (!r.ref.carried_by) out.push(TREE_EXPORT);
+    out.push(TREE_LABELS);
     out.push(write(DELETE, viewOnly));
   } else if (r.type === "loc") {
     // A place you look after holds positions (Derryn, 12 Nov 2026: "New asset" makes a place that
@@ -71,12 +83,17 @@ export function summaryActions(r, { mode, viewOnly = null } = {}) {
     out.push(write({ id: "tree-new", label: "New location inside" }, viewOnly));
     out.push(write({ id: "tree-rename", label: "Rename…" }, viewOnly));
     out.push(write({ id: "tree-move", label: "Move to…" }, viewOnly));
+    if (!r.ref?.design_of) out.push(TREE_LABELS);
     out.push(write(DELETE, viewOnly));
   } else if (r.type === "item") {
     out.push(write({ id: "tree-rename", label: "Rename…" }, viewOnly));
+    out.push(TREE_LABELS);
   }
-  return out;
+  // With the tree and failure reports alone (explorerTabs.js explorerCmms): no event log, the rest of
+  // Maintenance's. Export comes with the tree (22 Dec 2026).
+  return explorerCmms() ? out : out.filter((a) => !CMMS_ACTIONS.has(a.id));
 }
+const CMMS_ACTIONS = new Set(["event-log"]);
 
 // A tab's own adds first, then a line, then the rest (the rest alone with no adds).
 export function addsFirst(adds, rest) {
@@ -144,7 +161,7 @@ export const showsAddRow = (tab) => !tab || tab === "summary";
 //   A tab with nothing of its own for it: New … inside, Rename…, Move to… and
 //   Delete… go last, after Focus and Pin (they change the tree, not what the
 //   tab shows), so the tab never opens on New position inside.
-const TREE_CHANGES = ["pos-here", "tree-new", "tree-rename", "tree-move", "tree-delete"];
+const TREE_CHANGES = ["pos-here", "tree-new", "tree-backup", "tree-rename", "tree-move", "tree-delete"];
 export function tabMenu(tab, items, { lead = [], pin = [] } = {}) {
   if (!tab || tab === "summary") return withPin(items, pin);
   const ids = TAB_LEADS[tab] || [];

@@ -1,0 +1,98 @@
+:root {
+  --mono: var(--font-mono);
+
+  font-family: var(--font-sans);
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+/* Read by screen readers, not shown. */
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+/* Shared mono / tabular-numeral helper used by Instrument screens. */
+.mono {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+}
+
+* {
+  box-sizing: border-box;
+}
+
+/* The base text style is `body` (14/20, design system › Type): text with no
+   size of its own (a bare dd, a link, a list) is on the scale, and a rule that
+   sets only a size inherits a 20px line height, never `normal`. */
+body {
+  margin: 0;
+  background: var(--bg-canvas);
+  color: var(--text);
+  font-size: var(--fs-14);
+  line-height: var(--lh-14);
+}
+
+/* ---- Links: one look (docs/design-system/components/Link.md) --------------
+   A link in running text is the accent colour, weight 500 and underlined, so
+   colour is never the only signal: a bare <a> or <Link> (no class of its own),
+   and `link` on an <a>, a <Link> or a <button> that runs an action. Standing
+   alone (a "See all →", a card's "Start →", "Open in RCM ›") it is
+   `link quiet`: no underline until hover or focus. A link in a table cell
+   (a form table's "+ type" too), a nav, a menu, a tab list, a tree, a Panel's
+   fact rows (`pnl-facts`, the detail's `td-kv`) or a section's or Panel's head
+   (`psec-head`, `pnl-sec-head`, `pnl-titleaside`) is quiet by context. `sm`
+   is the 13px size.
+   A link with any other class (a row name, a menu entry, a breadcrumb, a tab,
+   a button-like link) takes its look from that class; :where() keeps these
+   rules at zero or class weight, so that class still wins, on hover too. */
+:where(a) { color: var(--accent-text); text-decoration: none; }
+:where(a):hover, :where(a):focus-visible { text-decoration: underline; text-underline-offset: 2px; }
+:where(a:not([class])), .link {
+  color: var(--accent-text);
+  font-weight: 500;
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  text-decoration-thickness: 1px;
+}
+:where(td, th, nav, [role="menu"], [role="tablist"], [role="tree"], .pnl-facts, .td-kv, .psec-head, .pnl-sec-head, .pnl-titleaside) :where(a:not([class])),
+:where(td, th, .pnl-facts, .td-kv, .psec-head, .pnl-sec-head, .pnl-titleaside) .link, .link.quiet { text-decoration: none; }
+:where(td, th, nav, [role="menu"], [role="tablist"], [role="tree"], .pnl-facts, .td-kv, .psec-head, .pnl-sec-head, .pnl-titleaside) :where(a:not([class])):is(:hover, :focus-visible),
+:where(td, th, .pnl-facts, .td-kv, .psec-head, .pnl-sec-head, .pnl-titleaside) .link:is(:hover, :focus-visible),
+.link.quiet:is(:hover, :focus-visible) { text-decoration: underline; }
+.link.sm { font-size: var(--fs-13); line-height: var(--lh-13); }
+
+/* One focus ring (design system › Focus): every keyboard focus stop shows the
+   same 2px accent ring, 2px clear of the control. Drawn as an outline, so it
+   never fights a component's own box-shadow and no control falls back to the
+   browser's ring. Don't write another focus style: where an outer ring would be
+   clipped (a row in a scroller, a tab, a joined group) set only
+   `outline-offset: -2px` on that element's :focus-visible. Mouse focus shows
+   nothing; text fields keep their accent border and ring on any focus. */
+:focus-visible { outline: 2px solid var(--focus-ink); outline-offset: 2px; }
+:focus:not(:focus-visible) { outline: none; }
+
+/* Three weights only (400, 500, 600): bold elements use the 600 face. */
+b,
+strong,
+th,
+h1,
+h2,
+h3,
+h4,
+h5,
+h6 {
+  font-weight: 600;
+}
+/* A heading with no size of its own stays on the type scale (the browser's
+   h3 is 18.72px). No weight, so every class rule still wins. */
+:where(h3) { font-size: var(--fs-16); line-height: var(--lh-16); }
+:where(h4, h5, h6) { font-size: var(--fs-14); line-height: var(--lh-14); }
+

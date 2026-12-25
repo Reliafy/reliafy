@@ -1,7 +1,6 @@
-// The compact title line of a panel in the Explorer (the RCM tab's details, the Maintenance tab's
-// task): the row's kind icon (a spanner for a task, a bolt for a failure mode, …) and its kind in
-// words, with where it is after a "·" when the panel says so ("Task · TR-48 mower"). One component,
-// so a task reads the same on the RCM and Maintenance tabs (Derryn, 23 Nov 2026). Guideline:
+// A row's kind icon (a spanner for a task, a bolt for a failure mode, …), used in the tree's rows
+// and lists and on the shared Panel's kind line (Panel.jsx `kindIcon`), so a task reads the same
+// on the RCM and Maintenance tabs. The kind line itself is the Panel's now. Guideline:
 // docs/design-system/components/PanelKind.md.
 
 const ICONS = {
@@ -19,14 +18,5 @@ export function LevelIcon({ type, className = "rw-ic" }) {
     <svg className={type === "std" ? `${className} rw-ic-std` : className} viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" aria-hidden="true">
       {ICONS[type]}
     </svg>
-  );
-}
-
-
-export default function PanelKind({ type, children, where = "", title }) {
-  return (
-    <div className="rw-panel-kind" title={title || (where ? `${children} · ${where}` : undefined)}>
-      <LevelIcon type={type} /> {children}{where ? <span className="rw-panel-where"> · {where}</span> : null}
-    </div>
   );
 }

@@ -17,7 +17,18 @@ The object is an :class:`Extension` (or a callable returning one). It can:
   ``GET /api/extensions``, and only they can download its module or assets:
   anyone else gets a 404, so a page's code is never served to them;
 * add steps to the scheduled content job (``jobs``, see
-  :mod:`backend.services.content_jobs`).
+  :mod:`backend.services.content_jobs`);
+* add ASGI middleware (``middleware``: classes taking ``app``), outermost
+  after the app's own;
+* run functions once at start (``startup``: ``fn(db)``), after the database
+  is ready;
+* show notices to everyone (``notices``: ``fn() -> list[dict]`` of
+  ``{"id", "level": "info"|"warning"|"danger", "text"}``), sent in
+  ``GET /api/config`` and shown as a banner;
+* limit how many local accounts may be active (``account_checks``:
+  ``fn(db) -> str | None``, a reason when no more may be);
+* report status for logs and the diagnostic bundle (``status``:
+  ``{name: fn() -> dict | bool | str}``), never data.
 
 With nothing installed the app is unchanged: no extra routes, no extra pages.
 A broken extension is logged and skipped; it never stops the app starting.
@@ -81,6 +92,11 @@ class Extension:
     routers: list = field(default_factory=list)
     mounts: list[Mount] = field(default_factory=list)
     jobs: list[Callable[..., Any]] = field(default_factory=list)
+    middleware: list = field(default_factory=list)
+    startup: list[Callable[..., Any]] = field(default_factory=list)
+    notices: list[Callable[[], list]] = field(default_factory=list)
+    account_checks: list[Callable[..., Any]] = field(default_factory=list)
+    status: dict[str, Callable[[], Any]] = field(default_factory=dict)
 
 
 _installed: dict[str, Extension] = {}
@@ -140,6 +156,8 @@ def register(app, ext: Extension) -> Extension:
         for router in ext.routers:
             app.include_router(router)
         _move_before_catch_all(app, first_new)
+        for mw in ext.middleware:
+            app.add_middleware(mw)
     _installed[ext.name] = ext
     return ext
 
@@ -218,3 +236,50 @@ def has_pages() -> bool:
 
 def job_steps() -> list[tuple[str, Callable[..., Any]]]:
     return [(ext.name, step) for ext in installed() for step in ext.jobs]
+
+
+def run_startup(db) -> None:
+    """Each extension's start-up functions; a failure is logged, never raised."""
+    for ext in installed():
+        for fn in ext.startup:
+            try:
+                fn(db)
+            except Exception:  # noqa: BLE001
+                logger.exception("extension %s: start-up step failed", ext.name)
+
+
+_LEVELS = ("info", "warning", "danger")
+
+
+def notices() -> list[dict]:
+    """Every installed extension's notices, checked for shape."""
+    out = []
+    for ext in installed():
+        for fn in ext.notices:
+            try:
+                items = fn() or []
+            except Exception:  # noqa: BLE001
+                logger.exception("extension %s: notice failed", ext.name)
+                continue
+            for n in items:
+                if isinstance(n, dict) and isinstance(n.get("text"), str) and n["text"].strip():
+                    out.append({"id": str(n.get("id") or ext.name)[:60],
+                                "level": n.get("level") if n.get("level") in _LEVELS else "info",
+                                "text": n["text"].strip()[:400]})
+    return out
+
+
+def account_checks() -> list[Callable[..., Any]]:
+    return [fn for ext in installed() for fn in ext.account_checks]
+
+
+def status() -> dict[str, Any]:
+    """``{name: value}`` from every extension's status functions."""
+    out: dict[str, Any] = {}
+    for ext in installed():
+        for name, fn in ext.status.items():
+            try:
+                out[name] = fn()
+            except Exception:  # noqa: BLE001
+                out[name] = {"error": "unavailable"}
+    return out

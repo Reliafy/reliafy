@@ -33,7 +33,7 @@ gathers the records they need and writes back what the user chose.
 from __future__ import annotations
 
 import math
-from datetime import date
+from datetime import date, datetime, timedelta
 from typing import Any, Optional
 
 from backend.services import running_clock
@@ -156,13 +156,14 @@ def life_of(model_type: str, doc) -> dict:
 
 
 def _analysis_life(artifact) -> dict | None:
-    """A saved replacement or failure-finding analysis's own figures, when no model is linked."""
+    """A saved replacement or failure-finding analysis's own figures, when no model is linked. A failure-finding
+    one has two units: ``model_unit``, which its life is in, and ``unit``, which its answer is given in."""
     inputs = artifact.inputs or {}
     if artifact.kind not in ("optimal_replacement", "failure_finding_interval", "failure_finding") \
             or not inputs.get("distribution_id"):
         return None
     return {"type": None, "id": None, "name": artifact.name, "path": f"/strategy/analyses/{artifact.id}",
-            "family": "analysis", "usable": True, "unit": inputs.get("unit") or inputs.get("model_unit") or "",
+            "family": "analysis", "usable": True, "unit": inputs.get("model_unit") or inputs.get("unit") or "",
             "distribution_id": inputs["distribution_id"], "params": inputs.get("params") or [],
             "extras": inputs.get("extras") or None, "words": str(inputs["distribution_id"]).capitalize(),
             "note": f"No model is linked: these are the figures saved with “{artifact.name}”. Link the model "
@@ -193,8 +194,12 @@ def _member(decision: dict | None, task_id: str) -> dict | None:
 
 
 def _evidence_of(decision: dict | None, task_id: str) -> dict:
-    holder = _member(decision, task_id)
-    return (holder or {}).get("evidence") or ((decision or {}).get("evidence") if holder is not None else None) or {}
+    """The task's own evidence (rcm_decisions.task_evidence); {} for a task the decision doesn't name."""
+    from backend.maintenance.rcm_decisions import task_evidence
+
+    if _member(decision, task_id) is None:
+        return {}
+    return task_evidence(decision, task_id)
 
 
 # ---- reading a task --------------------------------------------------------------------
@@ -207,7 +212,8 @@ def _task_info(m, task_id: str) -> dict:
     return {"id": task["id"], "name": task.get("name") or "", "interval": task.get("interval"), "unit": unit,
             "outcome": task.get("outcome"), "position_id": subject.get("id") if subject.get("kind") == "position" else None,
             "position_name": subject.get("name"), "modes": lsa.get("modes") or [],
-            "restoration": task.get("restoration") or {}, "rule": task.get("rule")}
+            "restoration": task.get("restoration") or {}, "rule": task.get("rule"),
+            "last_done": (m.s.node(m.org, task["id"]) or {}).get("last_done")}
 
 
 def _kind_for(task: dict, mode: dict) -> str | None:
@@ -288,11 +294,35 @@ def _to_task_unit(value: float, model_unit, task_unit, clock) -> tuple[Optional[
     why = running_clock.refusal(model_unit, task_unit, clock)
     if why:
         return None, why
+    if running_clock.is_running_hours(model_unit) and running_clock.is_calendar(task_unit) \
+            and running_clock.has_timeline(clock):
+        # The plan as it runs from today (a campaign counts as it runs), not its yearly average (Dec 2026).
+        days, words = running_clock.timeline_days(clock, value)
+        if days is None:
+            return None, words
+        return days / running_clock.days_in(task_unit), words
     conv = running_clock.conversion(model_unit, task_unit, clock)
     if not conv:
         return None, (f"The model is in {_unit_words(model_unit)} and the task in {_unit_words(task_unit)}: "
                       "they can't be compared. Change the task's unit, or pick a model in its unit.")
     return value * conv["factor"], running_clock.note(conv, value)
+
+
+def _to_model_unit(value, task_unit, model_unit, clock) -> Optional[float]:
+    """The task's ``value`` (its interval now) in the model's unit, the other way round from
+    :func:`_to_task_unit`; None for no interval, or when the two units can't meet."""
+    if not value or float(value) <= 0:
+        return None
+    value = float(value)
+    one, _how = _to_task_unit(1.0, model_unit, task_unit, clock)
+    if one is None:
+        return None
+    if running_clock.is_running_hours(model_unit) and running_clock.is_calendar(task_unit) \
+            and running_clock.has_timeline(clock):
+        start = datetime.fromisoformat(str(clock.start)[:10])
+        end = start + timedelta(days=value * running_clock.days_in(task_unit))
+        return running_clock.hours_between(clock, start, end) or None
+    return value / one
 
 
 def _source(value, source: str, text: str) -> dict:
@@ -321,7 +351,7 @@ def failure_cost_of(m, mode, position, prev: dict, previous, cls: dict) -> dict:
                                     "and the call-out.")
 
 
-def _replacement(m, mode, position, task, life, previous, over: dict) -> dict:
+def _replacement(m, mode, position, task, life, previous, over: dict, covariance=None) -> dict:
     """The cost-optimal replacement age for one mode."""
     from backend.services import strategy
 
@@ -331,6 +361,11 @@ def _replacement(m, mode, position, task, life, previous, over: dict) -> dict:
     planned = over.get("planned_cost")
     if planned is not None:
         planned = _source(planned, "typed", "Typed here.")
+    elif cost.get("source") == "class":
+        lsa = cost.get("lsa") or {}
+        why = (f"its LSA prices only labour ({fmt_num(lsa['amount'])})" if lsa.get("amount") is not None
+               else "the task has no cost of its own")
+        planned = _source(cost["amount"], "class", f"From its class, {cost.get('class')}: {why}.")
     elif cost.get("amount") is not None and (cost.get("source") == "typed" or (cost.get("lsa") or {}).get("complete", True)):
         where = "typed on the task" if cost.get("source") == "typed" else "from its LSA: labour at the trade rates, and parts"
         planned = _source(cost["amount"], "task", f"The task's cost each time ({where}).")
@@ -358,35 +393,59 @@ def _replacement(m, mode, position, task, life, previous, over: dict) -> dict:
         return {"inputs": inputs}
     if planned["value"] is None or unplanned["value"] is None:
         return {"inputs": inputs, "problem": (planned if planned["value"] is None else unplanned)["text"]}
+    clock = running_clock.for_position(m, position["id"])
+    now = _to_model_unit(task.get("interval"), task["unit"], life.get("unit"), clock)
     try:
         out = strategy.optimal_replacement(life["distribution_id"], life["params"], planned["value"],
-                                           unplanned["value"], unit=life.get("unit") or None, extras=life.get("extras"))
+                                           unplanned["value"], unit=life.get("unit") or None, extras=life.get("extras"),
+                                           covariance=covariance, current_interval=now)
     except StrategyError as exc:
         return {"inputs": inputs, "problem": str(exc)}
     sent = {"distribution_id": life["distribution_id"], "params": life["params"], "planned_cost": planned["value"],
-            "unplanned_cost": unplanned["value"], "unit": life.get("unit") or None, "extras": life.get("extras")}
+            "unplanned_cost": unplanned["value"], "unit": life.get("unit") or None, "extras": life.get("extras"),
+            **({} if now is None else {"current_interval": now})}
+    if out.get("current"):
+        # The task's own interval, as it's planned, beside the figure at it.
+        out = {**out, "current": {**out["current"], "task_interval": task["interval"], "task_unit": task["unit"]}}
     if not out.get("beneficial") or out.get("optimal_time") is None:
         return {"inputs": inputs, "result": out, "sent": sent, "words": out.get("recommendation") or "",
                 "use": None, "none": out.get("recommendation") or "No replacement age pays off."}
-    clock = running_clock.for_position(m, position["id"])
     value, how = _to_task_unit(float(out["optimal_time"]), life.get("unit"), task["unit"], clock)
     if value is None:
         return {"inputs": inputs, "result": out, "sent": sent, "problem": how}
     use = round_down(value)
+    ci = out.get("optimal_time_interval") or {}
     span = out.get("optimal_time_range") or {}
     rng = None
-    if span.get("lower") is not None and span.get("upper") is not None:
+    if ci:
+        def end(key):
+            if ci.get(f"{key}_run_to_failure"):
+                return None
+            return _to_task_unit(float(ci[key]), life.get("unit"), task["unit"], clock)[0]
+
+        lo, hi = end("lower"), end("upper")
+        rng = {"lower": lo, "upper": hi, "unit": task["unit"], "level": ci.get("level") or 0.9, "side": "two-sided",
+               "method": ci.get("method"), "lower_run_to_failure": bool(ci.get("lower_run_to_failure")),
+               "upper_run_to_failure": bool(ci.get("upper_run_to_failure")),
+               "note": out.get("optimal_time_interval_note")}
+    elif span.get("lower") is not None and span.get("upper") is not None:
         lo, _ = _to_task_unit(float(span["lower"]), life.get("unit"), task["unit"], clock)
         hi, _ = _to_task_unit(float(span["upper"]), life.get("unit"), task["unit"], clock)
         if lo is not None and hi is not None:
             rng = {"lower": lo, "upper": hi, "unit": task["unit"], "level": span.get("level") or 0.9,
-                   "note": out.get("optimal_time_range_note")}
+                   "sensitivity": True, "note": out.get("optimal_time_range_note")}
     saving = out.get("savings") or 0
     words = (f"Replace every {_with_unit(use, task['unit'])}: the lowest long-run cost, {saving:.0%} below running "
              "to failure.")
-    if rng:
-        words += (f" Across the model's {rng['level']:.0%} parameter bounds the best age runs from "
-                  f"{_with_unit(rng['lower'], task['unit'])} to {_with_unit(rng['upper'], task['unit'])}.")
+    if rng and not rng.get("sensitivity"):
+        def said(key):
+            return "run to failure" if rng[f"{key}_run_to_failure"] or rng[key] is None else _with_unit(rng[key], task["unit"])
+
+        words += f" Best age, 90% two-sided: {said('lower')} to {said('upper')}."
+    elif rng:
+        words += (f" Optimum with each parameter at its {rng['level']:.0%} bounds, one at a time: "
+                  f"{_with_unit(rng['lower'], task['unit'])} to {_with_unit(rng['upper'], task['unit'])} "
+                  "(a sensitivity check, not a confidence interval).")
     else:
         words += f" {out.get('optimal_time_range_note') or ''}".rstrip()
     return {"inputs": inputs, "result": out, "sent": sent, "words": words,
@@ -475,6 +534,9 @@ def _ff(m, mode, position, task, life, previous, over: dict) -> dict:
         out = rcm_intervals.failure_finding_interval(**sent)
     except StrategyError as exc:
         return {"inputs": inputs, "problem": str(exc)}
+    today = _failed_today(m, position, task, life)
+    if today is not None:
+        out = {**out, "since_last_test": today}
     rec = out.get("recommended") or {}
     if not rec.get("value"):
         return {"inputs": inputs, "result": out, "sent": sent, "words": out.get("summary") or "", "use": None,
@@ -482,6 +544,47 @@ def _ff(m, mode, position, task, life, previous, over: dict) -> dict:
     return {"inputs": inputs, "result": out, "sent": sent, "words": out.get("summary") or "",
             "use": {"value": _plain(float(rec["value"])), "unit": rec.get("unit") or task["unit"]}, "range": None,
             "range_note": "No range: the test interval is worked out at the model's estimate."}
+
+
+def _failed_today(m, position, task, life) -> dict | None:
+    """The chance the device is failed today, from its last test: F(age), its age the time since the
+    test (which left it working) in the model's unit; running hours at the position's duty, else all
+    the time. ``current`` is something else: the average over a whole interval. None with no last
+    test, or a model in a unit of use."""
+    import numpy as np
+
+    from backend.services.strategy import _model_from_params
+    from backend.services.rcm_intervals import DAYS_IN
+
+    last = task.get("last_done")
+    if not last or life is None:
+        return None
+    try:
+        days = (date.fromisoformat(m.today()) - date.fromisoformat(str(last)[:10])).days
+    except ValueError:
+        return None
+    if days < 0:
+        return None
+    unit = life.get("unit")
+    if running_clock.is_running_hours(unit) or normalize_unit(unit) == "hour":
+        clock = running_clock.for_position(m, position["id"])
+        if not clock.converts:
+            return None
+        age = days * clock.hours_per_day
+    elif normalize_unit(unit) in DAYS_IN:
+        age = days / DAYS_IN[normalize_unit(unit)]
+    else:
+        return None
+    try:
+        model, _name = _model_from_params(life["distribution_id"], [{k: p[k] for k in ("name", "value")}
+                                                                   for p in life["params"]], life.get("extras"))
+        chance = float(np.ravel(model.ff(age))[0])
+    except (StrategyError, ValueError, TypeError):
+        return None
+    if not math.isfinite(chance):
+        return None
+    return {"last_done": str(last)[:10], "as_at": m.today(), "days": days, "age": age, "age_unit": unit,
+            "chance_failed": chance}
 
 
 NOTHING = {
@@ -560,7 +663,13 @@ def optimise(m, db, owners, hidden, task_id: str, *, failure_mode_id: str | None
             row["nothing"] = partial
             row["calculator"] = None
         elif calc["key"] == "replacement":
-            row.update(_replacement(m, mode, position, task, life, previous, over))
+            cov = None
+            if life and life.get("usable") and life.get("family") == "life" and life.get("type") == "model":
+                from backend.services import strategy_uncertainty
+
+                cov = strategy_uncertainty.saved_covariance(db, life["id"], owners, life["distribution_id"],
+                                                            life["params"])
+            row.update(_replacement(m, mode, position, task, life, previous, over, cov))
         elif calc["key"] == "pf":
             row.update(_pf(m, mode, position, task, previous, over))
         else:
@@ -663,9 +772,10 @@ def use(m, db, owners, hidden, owner_id: str, task_id: str, failure_mode_id: str
     word = calc["word"]
     name = f"{text}: {word}" if len(text) + len(word) + 2 <= 120 else f"{text[:120 - len(word) - 3]}…: {word}"
     try:
-        saved = strategy_store.save_analysis(db, name, calc["analysis"], _analysis_inputs(row, task, life), owner_id)
+        saved = strategy_store.new_analysis(name, calc["analysis"], _analysis_inputs(row, task, life), owner_id)
     except StrategyError as exc:
         raise OptimiseError(str(exc)) from None
+    m.afterwards(lambda on: strategy_store.insert_analysis(db, saved))
     on = date.fromisoformat(str(m.today())[:10])
     based = f" on “{life['name']}”" if life and life.get("name") else ""
     set_to = row["use_rule"]["words"] if as_rule else f"every {_with_unit(row['use']['value'], row['use']['unit'])}"
@@ -682,17 +792,19 @@ def use(m, db, owners, hidden, owner_id: str, task_id: str, failure_mode_id: str
 
             clock = running_clock.for_position(m, row["position_id"])
             status = rcm_decisions.resolve_decision(decision, evidence_fetcher(db, owners, hidden), clock).get("status")
-    return {"task_id": task_id, "failure_mode_id": failure_mode_id, "interval": row["use"]["value"],
+    out = {"task_id": task_id, "failure_mode_id": failure_mode_id, "interval": row["use"]["value"],
             "unit": row["use"]["unit"], "words": row.get("words"), "notes_added": line,
             **({"rule": row["use_rule"]["rule"], "rule_text": row["use_rule"]["words"]} if as_rule else {}),
             "analysis": {"id": saved.id, "name": saved.name, "kind": saved.kind},
             "model": {k: life.get(k) for k in ("type", "id", "name", "path")} if life and life.get("id") else None,
             "evidence_linked": linked, **({"evidence_not_linked": why} if why else {}), "evidence_status": status}
+    return m.with_package_fit(out, task_id)
 
 
 def _link_evidence(m, mode_id: str, task_id: str, evidence: dict, Invalid) -> tuple[bool, str | None]:
     """Make ``evidence`` the mode's evidence for this task (replacing what it had: the user chose
-    to use this answer). A combination's member takes it on the member."""
+    to use this answer). A combination's member takes it on the member; every other task keeps its
+    own (rcm_decisions.with_task_evidence)."""
     fm = m.rcm_mode(mode_id)
     decision = fm.get("decision")
     if not decision:
@@ -701,16 +813,10 @@ def _link_evidence(m, mode_id: str, task_id: str, evidence: dict, Invalid) -> tu
     if members:
         if not any(o.get("task_id") == task_id for o in members):
             return False, "The task isn't one of this failure mode's decided tasks."
-        body = {"outcome": members[0]["outcome"], "evidence": None,
-                "outcomes": [{"outcome": o["outcome"]} | ({"task_id": o["task_id"]} if o.get("task_id") else {})
-                             | ({"evidence": evidence} if o.get("task_id") == task_id
-                                else {"evidence": o["evidence"]} if o.get("evidence") else {})
-                             | ({"on_found": o["on_found"]} if o.get("on_found") else {})
-                             for o in members]}
-        if decision.get("rtf_basis"):
-            body["rtf_basis"] = decision["rtf_basis"]
+        from backend.maintenance.rcm_decisions import with_task_evidence
+
         try:
-            m.decide_failure_mode(mode_id, decision=body)
+            m.decide_failure_mode(mode_id, decision=with_task_evidence(decision, task_id, evidence))
         except Invalid as err:
             return False, str(err)
         return True, None

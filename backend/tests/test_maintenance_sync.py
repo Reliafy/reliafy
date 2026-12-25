@@ -365,13 +365,12 @@ def test_a_push_is_at_most_fifty_ops(m):
 
 
 def test_too_many_changes_this_minute_says_retry_and_keeps_the_op(m, monkeypatch):
-    from backend.maintenance import service
 
     _pos, _hours, wo = _job(m)
     d = Device()
     ops = [d.op("work_orders.update", {"work_order_id": wo["id"], "append_note": f"n{i}"}) for i in range(3)]
     m.s.write_windows.clear()
-    monkeypatch.setattr(service, "WRITES_PER_MINUTE", 2)
+    monkeypatch.setattr("backend.maintenance.core.limits.WRITES_PER_MINUTE", 2)
     out = d.push(Maintenance(m.s, m.org, "tester", time_zone=BNE), *ops)
     assert _statuses(out) == ["applied", "applied", "retry"]
     m.s.write_windows.clear()

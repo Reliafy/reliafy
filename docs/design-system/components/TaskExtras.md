@@ -1,6 +1,6 @@
 # TaskExtras
 
-A task's optional extras, **Cost**, **Labour**, **Parts** and **Tools and method** (tools, consumables, access, method and instructions), each a `Fold` with one line saying what's set ("$40 each time", "1.5 h mechanic", "Spindle kit × 1"). One component for both tabs (Derryn, 23 Nov 2026): the Maintenance tab's task panel edits them (with a corrective response's "Cost of the failure itself" as a fourth); the RCM tab's task panel reads them under **Cost and needs**, each with the way to change it on the Maintenance tab (`?msec=`). The file is `frontend/src/components/TaskExtras.jsx`; the words come from `taskExtras.js`, the same as the tree's rows under a task.
+A task's optional extras, **Cost**, **Labour**, **Parts** and **Tools and method** (tools, consumables, access, method and instructions), each a `Fold` with one line saying what's set ("$40 each time", "1.5 h mechanic", "Spindle kit × 1"). One component for both tabs (Derryn, 23 Nov 2026): the Maintenance tab's task panel has them among its fields (with a corrective response's "Cost of the failure itself", and **Checklist**, its lines and what each asks for: [`ChecklistLine.md`](ChecklistLine.md)); the RCM tab's task panel has them under **Cost and needs** (`RcmTaskNeeds.jsx`), filled in there with the same fields (`TaskNeeds.jsx`), so writing up a job doesn't take a trip to the other tab. The file is `frontend/src/components/TaskExtras.jsx`; the words come from `taskExtras.js`, the same as the tree's rows under a task.
 
 ## Props
 
@@ -10,6 +10,9 @@ A task's optional extras, **Cost**, **Labour**, **Parts** and **Tools and method
 
 ## Rules
 
-- The summary says what's set, in the words of `taskExtras.js`; nothing set, the title alone. A cost from the LSA (nothing typed) says so: "$45 each time, from its LSA".
+- The summary says what's set, in the words of `taskExtras.js`; nothing set, the title alone. A cost worked out (nothing typed) says so, and what it leaves out: "$45 each time, from its labour and parts", "$180 each time, without 1.5 h Fitter (no rate)" (`taskCosts.js` `workedCostLine`).
 - Folds sit `space-1` apart; don't add help paragraphs between them.
-- Read-only (RCM), a body is one quiet line with one action ("Change in Maintenance ›"), never a form.
+- On the RCM tab nothing in the panel waits for a Save, nor do they: a box is kept as you leave it (or press Enter), a pick or a line taken out at once, with "✓ Saved" by **Cost and needs**. A line not finished says what it wants ("Give the hours for Fitter to save it."), and leaving with one (another row, another tab, the panel's close) asks first. One the server refuses stays as typed, with why and **Try again**. "Open in Maintenance ›" goes to the whole task.
+- Labour and Parts opened with nothing set start on a blank line. A blank line is never saved and isn't a change.
+- A spare typed by name has no price: "No price · Give it one…" makes it a part (the New part form, its number and name filled in), and the line takes that part. A priced one says "$180 each".
+- To someone who can't edit, the same fields, disabled, and no Save.

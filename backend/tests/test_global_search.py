@@ -4,6 +4,7 @@ and totals, and access: the active workspace's records only, samples the viewer 
 out, Reliafy Maintenance's records only for its users, work orders only with work
 management on."""
 
+from backend.maintenance import runtime as maintenance_runtime
 from datetime import datetime, timezone
 
 import mongomock
@@ -40,6 +41,12 @@ def test_tiers_exact_prefix_word_inside_near():
     assert Matcher("P-101").tier(["Filter pump", "P-101"]) == 0  # a tag is a key
     assert Matcher("io-16").tier(["IO-16-A module"]) == 1
     assert Matcher("gs-1001").tier(["TP-1001 · Transfer pump"]) is None  # codes only as typed
+    # The same code with its dashes and spaces typed another way: the site's own list has both.
+    assert Matcher("dp1a").tier(["Dosing pump A", "DP-1A"]) == 1
+    assert Matcher("DP 1A").tier(["Dosing pump A", "DP-1A"]) == 1
+    assert Matcher("dosing dp1a").tier(["Dosing pump A", "DP-1A"]) == 3
+    assert Matcher("dp1b").tier(["Dosing pump A", "DP-1A"]) is None
+    assert Matcher("d1").tier(["Dosing pump A", "D-1"]) is None  # too short to be told from a word
     assert Matcher("pump").tier(["Valve"], ["notes about a pump"]) == 2  # extra words match, never exact
     assert Matcher("valve").tier(["Valve"], ["x"]) == 0
     assert not Matcher("   ") and Matcher("  ").tier(["x"]) is None
@@ -131,6 +138,11 @@ def test_a_position_by_tag_opens_in_the_explorer_on_its_asset(m):
     assert hits[0]["id"] == ids["p1"] and hits[0]["name"] == "P-101 · Filter pump" and hits[0]["tier"] == 0
     assert hits[0]["path"] == f"/asset-register/explorer?arrange=locations&root={ids['site']}&sel={ids['p1']}"
     assert "Riverside" in hits[0]["context"]
+    # A tree with no place yet is an asset of its own: only its location is missing.
+    skid = m.create_position("Dosing skid")
+    m.create_position("Relief valve", parent_id=skid["id"], tag="PRV-1")
+    assert _find(m, "dosing", ["position"])["position"][1][0]["context"] == "Not at a location yet"
+    assert _find(m, "prv-1", ["position"])["position"][1][0]["context"].startswith("Dosing skid")
 
 
 def test_assets_locations_and_items(m):
@@ -162,6 +174,17 @@ def test_work_orders_by_number_or_title(m):
     assert hits[0]["id"] == wo["id"] and hits[0]["path"] == f"/maintenance/work-orders/{wo['id']}"
 
 
+def test_maintenance_packages_by_name_with_their_pause(m, monkeypatch):
+    """PLN-RET-01: a planner searched her package's name and found nothing."""
+    ids = _plant(m)
+    pkg = m.create_package("Conveyor CV-4 four-weekly", position_id=ids["p1"], every=4, unit="weeks")
+    m.pause_package(pkg["id"], "belt replacement", until="2099-01-01")
+    total, hits = _find(m, "four-weekly", ["package"])["package"]
+    assert total == 1 and hits[0]["id"] == pkg["id"] and hits[0]["path"] == f"/maintenance/packages/{pkg['id']}"
+    assert hits[0]["context"].startswith("Maintenance package") and "paused until 2099-01-01" in hits[0]["context"]
+    assert "package" in global_search.KINDS and "package" in global_search.MAINTENANCE_KINDS
+
+
 # ---- over HTTP: access ---------------------------------------------------------------------
 
 @pytest.fixture()
@@ -171,7 +194,6 @@ def client(monkeypatch):
     from backend import config, db
     from backend.auth import get_current_user
     from backend.main import app
-    from backend.routers import maintenance as router
 
     monkeypatch.setattr(config, "AUTH_DISABLED", False)
     monkeypatch.setattr(config, "BILLING_ENABLED", False)
@@ -183,7 +205,7 @@ def client(monkeypatch):
     monkeypatch.setattr(db, "_db", test_db)
     monkeypatch.setattr(db, "_simulated", True)
     store = GraphStore(":memory:", PROJECTORS)
-    monkeypatch.setattr(router, "_store", store)
+    monkeypatch.setattr(maintenance_runtime, "_store", store)
     for uid, u in USERS.items():
         test_db.users.update_one({"_id": uid}, {"$set": {"email": u["email"], "email_lc": u["email"],
                                                          "email_verified": True, "name": u["name"]}}, upsert=True)
@@ -255,6 +277,41 @@ def test_each_kind_of_saved_record_is_found_and_opens_on_its_page(client):
     assert client.get("/api/search", params={"q": " "}).json() == {"q": "", "groups": [], "took_ms": 0}
 
 
+def test_a_kind_of_record_is_found_by_what_it_is_after_the_names(client):
+    db = client.db
+    _doc(db, "models", "c1", "Seal and bearing", A, kind="correlated_lives",
+         results={"distribution": "Correlated lives (Joe copula)"})
+    _doc(db, "models", "w1", "Seal", A, kind="distribution", results={"distribution": "Weibull"})
+    _doc(db, "models", "w2", "Weibull of the pump", A, kind="distribution", results={"distribution": "Lognormal"})
+    client.act_as(A)
+    assert _names(_search(client, "correlated lives"), "model") == ["Seal and bearing"]
+    assert _names(_search(client, "weibull"), "model") == ["Weibull of the pump", "Seal"]  # its name comes first
+    assert "model" not in _search(client, "model")  # what every one of them is
+
+
+def test_updated_times_are_sent_with_their_zone(client):
+    """Mongo gives times back naive (UTC). Sent without a zone, the app reads
+    them as a wall clock, so a save at 23:30 UTC (09:30 next day in
+    Brisbane) showed the UTC day. They go out in UTC, with the zone."""
+    db = client.db
+    db.rbds.insert_one({"_id": "b1", "name": "Late pump system", "owner_id": A,
+                        "updated_at": datetime(2026, 12, 10, 23, 30)})
+    client.act_as(A)
+    [row] = _search(client, "late pump")["rbd"]["results"]
+    assert row["updated_at"] == "2026-12-10T23:30:00+00:00"
+
+
+def test_utc_iso_attaches_utc_to_stored_times():
+    from datetime import timedelta
+
+    from backend.clock import utc_iso
+
+    assert utc_iso(datetime(2026, 12, 10, 23, 30)) == "2026-12-10T23:30:00+00:00"
+    brisbane = timezone(timedelta(hours=10))
+    assert utc_iso(datetime(2026, 12, 11, 9, 30, tzinfo=brisbane)) == "2026-12-10T23:30:00+00:00"
+    assert utc_iso(None) is None and utc_iso("2026-12-10") == "2026-12-10"
+
+
 def test_the_best_group_comes_first_and_limits_hold(client):
     db = client.db
     for i in range(8):
@@ -312,8 +369,39 @@ def test_maintenance_records_only_for_its_users_and_work_orders_only_with_work_m
     assert _names(_search(client, "replace seal"), "work_order") == ["Replace seal"]
     monkeypatch.setattr(config, "WORK_MANAGEMENT", False)
     assert "work_order" not in _search(client, "replace seal")
-    client.act_as(A)  # not one of Maintenance's users
+    client.act_as(A)  # not one of Maintenance's users: its parts stay out
     assert not set(_search(client, "oil filter")) & set(global_search.MAINTENANCE_KINDS)
+
+
+def test_every_account_finds_its_own_asset_tree_and_failure_reports(client, monkeypatch):
+    # An ordinary account's tag, serial and report number gave "Nothing matches", though it has the tree.
+    from backend import config
+
+    m = Maintenance(client.store, A, A)
+    ids = _plant(m)
+    fr = m.file_failure_report(ids["p1"], "Seal leaking onto the floor", occurred_on="2026-01-05", consequence="operational")
+    m.add_corrective_action(fr["id"], "Order a seal")
+    client.act_as(A)
+    before = _search(client, "P-101")
+    assert [r["id"] for r in before["position"]["results"]][0] == ids["p1"]
+    tag = m.s.node(A, ids["p1"])
+    assert _names(before, "position")[0] == f"{tag['tag']} · {tag['name']}"
+    [hit] = _search(client, "FR-1")["failure_report"]["results"]
+    assert hit["name"] == "FR-1 · Seal leaking onto the floor"
+    assert hit["context"] == "Filter pump · 5 Jan 2026 · Reported · 1 open action"
+    assert f"report={fr['id']}" in hit["path"] and "tab=reports" in hit["path"]
+    # The rest of Maintenance's records stay out of it: its parts, products (and their design), and work orders.
+    m.open_work_order(ids["p1"], "Replace seal")
+    for q in ("oil filter", "replace seal"):
+        assert not set(_search(client, q)) & {"part", "product", "work_order", "package"}
+    assert set(_search(client, "pump")) & set(global_search.MAINTENANCE_KINDS) <= {
+        "asset", "location", "position", "item", "failure_report"}
+    # Nobody else's: B's search doesn't have them, and with Maintenance off nor does A's.
+    client.act_as(B)
+    assert not set(_search(client, "P-101")) & set(global_search.MAINTENANCE_KINDS)
+    client.act_as(A)
+    monkeypatch.setattr(config, "MAINTENANCE_ENABLED", False)
+    assert not set(_search(client, "P-101")) & set(global_search.MAINTENANCE_KINDS)
 
 
 def test_the_mcp_and_rest_twin(client, monkeypatch, mcp_on):

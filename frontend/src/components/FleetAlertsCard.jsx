@@ -1,20 +1,19 @@
 import { useEffect, useState } from "react";
-import { Link } from "react-router-dom";
 import { createFleetAlert, deleteFleetAlert, listFleetAlerts, updateFleetAlert } from "../api.js";
 import { formatDateTime } from "../dates.js";
-import { CardHeader } from "./ui/Card.jsx";
+import Card, { CardHeader } from "./ui/Card.jsx";
 import Switch from "./ui/Switch.jsx";
-import { PlusIcon } from "./LibRows.jsx";
+import { PlusIcon, RowMore } from "./LibRows.jsx";
+import { useConfirm } from "./ConfirmProvider.jsx";
 import { Radio } from "./ui/Controls.jsx";
+import Field from "./ui/Field.jsx";
+import QuantityInput from "./ui/QuantityInput.jsx";
+import { formatDecimals } from "../format.js";
+import Callout, { InlineError } from "./ui/Callout.jsx";
+import ProPrompt from "./ui/ProPrompt.jsx";
 
-const TrashIcon = () => (
-  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-    <path d="M4 7h16M9 7V5h6v2M7 7l1 13h8l1-13" />
-  </svg>
-);
 
-const fmt = (v, d = 1) =>
-  v === null || v === undefined ? "—" : Number(v).toLocaleString(undefined, { maximumFractionDigits: d });
+const fmt = (v, d = 1) => formatDecimals(v, { max: d });
 
 const periodsText = (y, label) => {
   const unit = String(label || "periods");
@@ -50,6 +49,7 @@ export default function FleetAlertsCard({ fleetId, version }) {
   const [y, setY] = useState("3");
   const [busy, setBusy] = useState(false);
   const [adding, setAdding] = useState(false);
+  const confirm = useConfirm();
 
   const load = () =>
     listFleetAlerts(fleetId)
@@ -66,7 +66,7 @@ export default function FleetAlertsCard({ fleetId, version }) {
   }, [loaded]);
 
   if (!data) {
-    return error ? <div className="card error mt-4">{error}</div> : null;
+    return error ? <Callout tone="danger" className="mt-4">{error}</Callout> : null;
   }
 
   const label = data.period_label || "periods";
@@ -105,6 +105,7 @@ export default function FleetAlertsCard({ fleetId, version }) {
   };
 
   const onDelete = async (rule) => {
+    if (!(await confirm({ title: "Delete this alert?", body: `“${conditionText(rule, label)}” stops being checked, and no more emails go out for it.`, confirmLabel: "Delete alert" }))) return;
     try {
       await deleteFleetAlert(fleetId, rule.id);
       await load();
@@ -114,7 +115,7 @@ export default function FleetAlertsCard({ fleetId, version }) {
   };
 
   return (
-    <div className="card fleet-alerts mt-4" id="alerts">
+    <Card className="fleet-alerts mt-4" id="alerts">
       <CardHeader
         title="Alerts"
         subtitle={
@@ -128,10 +129,9 @@ export default function FleetAlertsCard({ fleetId, version }) {
         )}
       />
       {!canFire && (
-        <p className="muted-line warn fleet-alert-plan">
-          Usage arrives through the API only on Pro, so on your plan these alerts won’t fire.{" "}
-          <Link to="/billing" className="evidence-link">Upgrade to Pro</Link>
-        </p>
+        <ProPrompt role={null} className="fleet-alert-plan">
+          Usage arrives through the API only on Pro, so on your plan these alerts won’t fire.
+        </ProPrompt>
       )}
 
       {rules.length > 0 && (
@@ -140,27 +140,23 @@ export default function FleetAlertsCard({ fleetId, version }) {
             <li key={rule.id} className={"fleet-alert-row" + (rule.enabled ? "" : " off")}>
               <div className="fleet-alert-main">
                 <div className="fleet-alert-cond">{conditionText(rule, label)}</div>
-                <div className="hint">
+                <div className="text-muted">
                   {rule.kind === "within" && rule.current_value != null && <>Now {fmt(rule.current_value, 2)} · </>}
                   {rule.last_fired_at
-                    ? `Last fired ${formatDateTime(new Date(rule.last_fired_at))}${rule.last_fired_value != null ? ` at ${fmt(rule.last_fired_value)}` : ""}`
+                    ? `Last fired ${formatDateTime(rule.last_fired_at)}${rule.last_fired_value != null ? ` at ${fmt(rule.last_fired_value)}` : ""}`
                     : "Not fired yet"}
                   {!rule.mine && " · set by a teammate"}
                 </div>
                 {rule.truncated && (
-                  <div className="hint fleet-alert-warn">
+                  <InlineError as="div" warning role={null}>
                     The horizon is now {periodsText(data.periods, label)} — shorter than this window, so it's
                     checked over the {label} available.
-                  </div>
+                  </InlineError>
                 )}
               </div>
               <Switch className="fleet-alert-toggle" checked={rule.enabled} onChange={() => onToggle(rule)}
                       label={rule.enabled ? "On" : "Off"} ariaLabel={`Alert: ${conditionText(rule, label)}`} />
-              <div className="lib-acts">
-                <button className="act del" title="Delete alert" aria-label="Delete alert" onClick={() => onDelete(rule)}>
-                  <TrashIcon />
-                </button>
-              </div>
+              <RowMore name={conditionText(rule, label)} onDelete={() => onDelete(rule)} />
             </li>
           ))}
         </ul>
@@ -177,30 +173,26 @@ export default function FleetAlertsCard({ fleetId, version }) {
           </div>
           <div className="row fleet-alert-fields">
             {kind === "above" && (
-              <label className="login-field" style={{ width: 170 }}>
-                <span>Expected failures (N)</span>
-                <input type="number" inputMode="decimal" min="0" step="any" required value={threshold}
-                       placeholder={fmt(data.current_value)} onChange={(e) => setThreshold(e.target.value)} />
-              </label>
+              <Field label="Expected failures (N)">
+                <QuantityInput label="Expected failures (N)" suffix="failures" min="0" required value={threshold}
+                               placeholder={fmt(data.current_value)} onChange={setThreshold} />
+              </Field>
             )}
             {kind === "change" && (
-              <label className="login-field" style={{ width: 150 }}>
-                <span>Percent (P)</span>
-                <input type="number" inputMode="decimal" min="0.1" max="1000" step="any" required value={percent}
-                       onChange={(e) => setPercent(e.target.value)} />
-              </label>
+              <Field label="Percent (P)">
+                <QuantityInput label="Percent (P)" suffix="%" chars={5} min="0.1" max="1000" required value={percent}
+                               onChange={setPercent} />
+              </Field>
             )}
             {kind === "within" && (
               <>
-                <label className="login-field" style={{ width: 130 }}>
-                  <span>Failures (X)</span>
-                  <input type="number" inputMode="decimal" min="0.01" step="any" required value={x} onChange={(e) => setX(e.target.value)} />
-                </label>
-                <label className="login-field" style={{ width: 150 }}>
-                  <span>Within (Y {label})</span>
-                  <input type="number" inputMode="decimal" min="0.1" max={data.periods || undefined} step="any" required value={y}
-                         onChange={(e) => setY(e.target.value)} />
-                </label>
+                <Field label="Failures (X)">
+                  <QuantityInput label="Failures (X)" suffix="failures" min="0.01" required value={x} onChange={setX} />
+                </Field>
+                <Field label={`Within (Y ${label})`}>
+                  <QuantityInput label={`Within (Y ${label})`} suffix={label} chars={4} min="0.1" max={data.periods || undefined} required value={y}
+                                 onChange={setY} />
+                </Field>
               </>
             )}
             <button type="submit" disabled={busy}>{busy ? "Adding…" : "Add alert"}</button>
@@ -208,8 +200,8 @@ export default function FleetAlertsCard({ fleetId, version }) {
           </div>
         </form>
       )}
-      {full && <p className="muted-line">This fleet has the maximum of {data.max_alerts} alerts.</p>}
-      {error && <div className="error mt-2 mb-0">{error}</div>}
-    </div>
+      {full && <p className="text-muted">This fleet has the maximum of {data.max_alerts} alerts.</p>}
+      {error && <Callout tone="danger" className="mt-2 mb-0">{error}</Callout>}
+    </Card>
   );
 }

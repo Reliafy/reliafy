@@ -4,6 +4,8 @@
 
 import { EXPLORER_PARTS_CLASSES_TABS } from "./explorerTabs.js";
 import { explorerPath } from "./assetTree.js";
+import { formatCount, formatDecimals } from "./format.js";
+import { APPLY_DESIGN, NEW_REVISION } from "./designApply.js";
 
 export const PRODUCTS_PATH = "/products";
 export const PRODUCTS_GUIDE = "products-and-items";
@@ -26,9 +28,10 @@ export function productPath(id, tab = null) {
 }
 
 // A product's design on one of its structure's tabs (view: "rcm", "fmea"), the
-// top position picked.
-export function productViewPath(id, view = "fmea") {
-  return `${productPath(id)}?view=${encodeURIComponent(view)}&sel=${encodeURIComponent(id)}`;
+// top position picked, or `sel` with anything else the address holds (a task: { sel, mtask }).
+export function productViewPath(id, view = "fmea", { sel = id, ...extra } = {}) {
+  const more = Object.entries(extra).map(([k, v]) => `&${k}=${encodeURIComponent(v)}`).join("");
+  return `${productPath(id)}?view=${encodeURIComponent(view)}&sel=${encodeURIComponent(sel)}${more}`;
 }
 
 // A link to another row or tab of the tree being looked at (the RCM's "Open in
@@ -159,6 +162,11 @@ function scopePositions(data, root) {
 }
 
 // Is the tree scoped to a product's design (not an item's tree)?
+// The revision of the design on show ("B"), or "" (an asset's tree, or a design with none).
+export function designRev(data, root) {
+  return (root && data?.positions?.find((p) => p.id === root)?.design?.rev) || "";
+}
+
 export function isDesignScope(data, root) {
   return !!(root && data?.positions?.find((p) => p.id === root)?.design);
 }
@@ -174,28 +182,36 @@ export function scopeHasClasses(data, { ownPage = false } = {}) {
 
 // A design's rows: no failure report is filed there (a report is about an item).
 // The product's own row (the design's top position, `r`) adds Build an item…
-// first, as its Summary does (greyed with the reason when the workspace is
-// view only).
+// first, as its Summary does, then Apply to built items… and New revision…
+// (design changes reaching built items; greyed with the reason when the
+// workspace is view only).
 export const BUILD_ITEM = { id: "build-item", label: "Build an item…" };
+// On a tab whose menu keeps its own short list (Models, Missions, Maintenance): the product's row offers
+// Build an item… there too, so it's in the same menu whichever tab is open.
+export function buildItems(design, { row = null, viewOnly = null } = {}) {
+  if (!design || row?.type !== "pos" || !row.ref?.design) return [];
+  return [viewOnly ? { ...BUILD_ITEM, disabled: true, reason: viewOnly } : BUILD_ITEM];
+}
 export function designActions(actions, design, { row = null, viewOnly = null } = {}) {
   if (!design) return actions;
   // A design's (and a built unit's) tree isn't in the Excel export: it's the product's.
-  const out = actions.filter((a) => a.id !== "report-new" && a.id !== "event-log" && a.id !== "pos-here" && a.id !== "tree-export");
+  const out = actions.filter((a) => a.id !== "report-new" && a.id !== "event-log" && a.id !== "pos-here" && a.id !== "tree-export"
+    && a.id !== "tree-labels" && a.id !== "fit-change");
   if (row?.type !== "pos" || !row.ref?.design) return out;
   const offer = (a) => (viewOnly ? { ...a, disabled: true, reason: viewOnly } : a);
-  return [offer(BUILD_ITEM), ...out];
+  return [offer(BUILD_ITEM), offer(APPLY_DESIGN), offer(NEW_REVISION), ...out];
 }
 
 // Words.
-const n = (count, one, many = `${one}s`) => `${Number(count || 0).toLocaleString("en-AU")} ${count === 1 ? one : many}`;
+const n = (count, one, many = `${one}s`) => `${formatCount(count || 0)} ${count === 1 ? one : many}`;
 export const itemsText = (count) => n(count, "item");
 // The product's "Items built" fact. Items registered as its part without being built from
 // the design aren't "built", so say both rather than a bare "0 items" beside a list of them.
 export function itemsBuiltText(built, ofPart) {
   const extra = Number(ofPart || 0) - Number(built || 0);
   if (extra <= 0) return itemsText(built);
-  const more = `${extra.toLocaleString("en-AU")} more ${extra === 1 ? "item" : "items"} of its part`;
-  return `${Number(built || 0).toLocaleString("en-AU")} built from this design · ${more}`;
+  const more = `${formatCount(extra)} more ${extra === 1 ? "item" : "items"} of its part`;
+  return `${formatCount(built || 0)} built from this design · ${more}`;
 }
 export const reportsText = (count) => n(count, "open report");
 
@@ -203,7 +219,7 @@ export const reportsText = (count) => n(count, "open report");
 export function hoursText(hours) {
   if (!hours || hours.value == null) return "—";
   const v = Number(hours.value);
-  const shown = Number.isInteger(v) ? v.toLocaleString("en-AU") : v.toLocaleString("en-AU", { maximumFractionDigits: 1 });
+  const shown = formatDecimals(v, { max: 1 });
   return `${shown} ${hours.unit || "hours"}`;
 }
 
@@ -211,7 +227,7 @@ export function hoursText(hours) {
 export const revText = (rev) => (rev ? `Rev ${rev}` : "");
 
 // The RBDs of a product: those named after it (one made from its structure is
-// "<product> (from Maintenance)"; the sample's is "<product>: …").
+// "<product> (from its structure)"; the sample's is "<product>: …").
 export function productRbds(product, rbds = []) {
   if (!product?.name) return [];
   const name = product.name.toLowerCase();
@@ -221,8 +237,43 @@ export function productRbds(product, rbds = []) {
   });
 }
 
+// The serials typed for a build: one, or several, one per line (or separated by commas), or a run,
+// "ET4-001 to ET4-004" or "0010 to 0015", its leading zeros kept. Each once, in the order typed.
+export const MAX_BUILD = 50;
+export function serialsOf(text) {
+  const out = [];
+  for (const part of String(text || "").split(/[\n,;]+/).map((s) => s.trim()).filter(Boolean)) {
+    const m = /^(\S*?)(\d+)\s+to\s+(\S*?)(\d+)$/i.exec(part);
+    const from = m ? Number(m[2]) : 0, to = m ? Number(m[4]) : 0;
+    if (m && (!m[3] || m[3] === m[1]) && to >= from) {
+      // One past the most is enough to say there are too many.
+      for (let n = from; n <= to && n - from <= MAX_BUILD; n += 1) out.push(`${m[1]}${String(n).padStart(m[2].length, "0")}`);
+    } else out.push(part);
+  }
+  return [...new Set(out)];
+}
+
+// "0010", "0010 and 0011", "0010, 0011, … and 0020": the serials built, said shortly.
+export function serialsText(serials) {
+  if (serials.length < 2) return serials.join("");
+  const last = serials[serials.length - 1];
+  const shown = serials.length > 5 ? [...serials.slice(0, 2), "…"] : serials.slice(0, -1);
+  return `${shown.join(", ")} and ${last}`;
+}
+
+// What the page says once they're built.
+export function builtText(out) {
+  const at = `${out.counts.positions} positions`;
+  if ((out.serials || []).length > 1) return `Built ${out.serials.length} items (${serialsText(out.serials)}): ${at} each, with the item fitted at the top.`;
+  return `Built ${out.name}: ${at}, with the item (serial ${out.serial}) fitted at the top.`;
+}
+
 // A serial already used: the build's refusal in plain words is the server's own;
 // an empty serial is caught before asking.
-export function buildProblem(serial) {
-  return String(serial || "").trim() ? null : "Give the item's serial number.";
+// Why Build an item's Check is greyed (said beside it): the serial, then the day it was built
+// (`dated`: a date given or Date unknown ticked; left out, only the serial is asked about).
+export function buildProblem(serial, { dated = true } = {}) {
+  if (!String(serial || "").trim()) return dated ? "Give the item's serial number." : "Give the item's serial number, and say when it was built or tick Date unknown.";
+  if (serialsOf(serial).length > MAX_BUILD) return `At most ${MAX_BUILD} at a time.`;
+  return dated ? null : "Say when it was built, or tick Date unknown.";
 }

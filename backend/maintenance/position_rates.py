@@ -5,8 +5,14 @@ of their own (a motor: 30 per million hours in the parts count, 80 typed in the
 FME(C)A, 1,000 as an RBD placeholder). They now read the position's rate from
 here, and say where it came from (plan row Q13, 10 Nov 2026; W3, 19 Nov):
 
-1. its model in use, when that is a constant rate (exponential): "parts count"
-   for a parts-count prediction, else "fitted model" or "assigned model";
+1. its model in use: "parts count" for a parts-count prediction, else "fitted
+   model" or "assigned model". A constant rate (exponential) is that rate; any
+   other life model (a Weibull) gives the average rate over the mode's operating
+   time t, H(t) / t, its cumulative hazard from new (Dec 2026: a Weibull in use
+   never reached the criticality). Rates are per operating hour: a model in
+   calendar time is put in operating hours at the position's duty, else all the
+   time (running_clock), and the text says which (a crusher's MTBF of 147.5
+   days on 5,500 h a year is 2,223 operating hours, not 3,540);
 2. else the parts count: the parts on the position's parts list (replacement
    parts and components, as the parts count counts them), each at its part
    number's rate in the nearest saved parts count, on the position or the
@@ -31,25 +37,90 @@ ROLE_WORDS = {"prediction": "parts count", "fitted": "fitted model", "bayesian":
 
 
 def _exp_rate(doc) -> float | None:
-    """A saved model's constant failure rate per hour, or None (not exponential, or not in hours)."""
+    """A saved model's constant failure rate per hour, or None (not exponential, or not in hours).
+    Calendar units at 24 h a day: for a position, :func:`_model_rate` goes by its duty."""
+    got = _model_life(doc)
+    if got is None or got[0] != "exponential":
+        return None
+    _kind, rate, unit, _dist = got
+    per = {"hour": 1.0, "day": 24.0, "week": 168.0, "month": 730.5, "year": 8766.0}.get(unit)
+    return rate / per if per is not None else None
+
+
+def _model_life(doc):
+    """(kind, rate per model unit or None, the model's unit, the distribution or None) for a saved
+    plain life model, or None (another kind of model, or one that can't be read).
+    kind: "exponential" (a constant rate) or "life" (any other distribution)."""
     from backend.units import normalize_unit
 
     if doc is None or getattr(doc, "kind", "distribution") not in ("distribution", None):
         return None
     r = doc.results or {}
-    if (r.get("distribution_id") or getattr(doc, "distribution_id", None)) != "exponential":
-        return None
-    params = {p.get("name"): p.get("value") for p in r.get("params") or [] if isinstance(p, dict)}
-    rate = params.get("failure_rate")
+    dist_id = r.get("distribution_id") or getattr(doc, "distribution_id", None)
     unit = normalize_unit(r.get("unit") or "hours") or "hour"
-    per = {"hour": 1.0, "day": 24.0, "week": 168.0, "month": 730.5, "year": 8766.0}.get(unit)
+    params = [p for p in r.get("params") or [] if isinstance(p, dict)]
+    if dist_id == "exponential":
+        try:
+            rate = float({p.get("name"): p.get("value") for p in params}.get("failure_rate"))
+        except (TypeError, ValueError):
+            return None
+        return ("exponential", rate, unit, None) if rate >= 0 else None
+    if not dist_id or not params:
+        return None
+    from backend.services.strategy import StrategyError, _model_from_params
+
     try:
-        rate = float(rate)
-    except (TypeError, ValueError):
+        dist, _label = _model_from_params(dist_id, params, r.get("extras"))
+    except (StrategyError, ValueError, TypeError):
         return None
-    if per is None or rate < 0:
+    return "life", None, unit, dist
+
+
+def _hours_per_unit(unit: str, clock) -> tuple[float | None, bool]:
+    """(operating hours in one of the model's ``unit``, whether that went through the position's
+    duty): an hour is an hour of running; a calendar unit is that many days at the position's
+    hours a day (``clock``: running_clock). None: a unit that isn't time, or a duty with no running."""
+    from backend.services import running_clock
+
+    if unit == "hour" or running_clock.is_running_hours(unit):
+        return 1.0, False
+    days = running_clock.CALENDAR_DAYS.get(unit)
+    if days is None or not clock.converts:
+        return None, False
+    return days * clock.hours_per_day, True
+
+
+def _model_rate(doc, clock, name: str, source: str, model: dict) -> dict | None:
+    """The position's rate from its model in use, per operating hour. A model in calendar time is
+    put in operating hours at the position's duty (else all the time, 24 h a day), and says so. A
+    constant rate is that rate; any other life model has a rate that depends on the operating time
+    over which it's taken: its cumulative hazard from new, H(t) / t (``cum_hazard``, per mode)."""
+    import math
+
+    got = _model_life(doc)
+    if got is None:
         return None
-    return rate / per
+    kind, rate, unit, dist = got
+    hours, via_duty = _hours_per_unit(unit, clock)
+    if hours is None:
+        return None
+    what = "From the parts count" if source == "parts count" else f"From its {source}"
+    basis = f"; its {unit}s in operating hours{clock.where()}" if via_duty else ""
+    if kind == "exponential":
+        per_hour = rate / hours
+        return _out(per_hour, source, f"{what}: {_fmt(per_hour * PER_MILLION)} per million operating hours "
+                                      f"({name}{basis})", model=model, hours_per_day=clock.hours_per_day)
+
+    def cum_hazard(t_hours: float) -> float | None:
+        try:
+            v = float(dist.Hf(float(t_hours) / hours))
+        except Exception:  # noqa: BLE001 - a model that can't be evaluated there: no rate
+            return None
+        return v if math.isfinite(v) and v >= 0 else None
+
+    return {"per_hour": None, "per_million_hours": None, "source": source, "model": model,
+            "hours_per_day": clock.hours_per_day, "cum_hazard": cum_hazard,
+            "text": f"{what}: its average rate over the operating time, H(t) / t ({name}{basis})"}
 
 
 def _out(per_hour: float, source: str, text: str, **extra) -> dict:
@@ -147,10 +218,22 @@ def position_rate(m, db, owners, position_id: str, fetch=None) -> dict | None:
         fetch = fetcher(db, owners)
     x = m.in_use_link(position_id)
     if x is not None and x.get("model_type") == "model":
-        rate = _exp_rate(fetch("model", x["model_id"]))
-        if rate is not None:
-            source = ROLE_WORDS.get(x.get("role"), "assigned model")
-            what = "From the parts count" if source == "parts count" else f"From its {source}"
-            return _out(rate, source, f"{what}: {_fmt(rate * PER_MILLION)} per million hours ({x.get('name') or 'its model'})",
-                        model={"id": x["model_id"], "name": x.get("name") or ""})
-    return parts_count_rate(m, db, owners, position_id)
+        from backend.services import running_clock
+
+        source = ROLE_WORDS.get(x.get("role"), "assigned model")
+        got = _model_rate(fetch("model", x["model_id"]), running_clock.for_position(m, position_id),
+                          x.get("name") or "its model", source,
+                          {"id": x["model_id"], "name": x.get("name") or ""})
+        if got is not None:
+            return got
+    got = parts_count_rate(m, db, owners, position_id)
+    if got is not None:
+        from backend.services import running_clock
+
+        got["hours_per_day"] = running_clock.for_position(m, position_id).hours_per_day
+    return got
+
+
+def public(rate: dict | None) -> dict | None:
+    """A position's rate as a read returns it (no function in it)."""
+    return None if rate is None else {k: v for k, v in rate.items() if k != "cum_hazard"}

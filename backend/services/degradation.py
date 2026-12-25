@@ -13,9 +13,11 @@ measurement is appended (never on reads, so listing a fleet is cheap).
 
 from __future__ import annotations
 
+import re
 import uuid
 from collections import OrderedDict
-from datetime import datetime, timezone
+from datetime import date, datetime
+from typing import TYPE_CHECKING
 
 import surpyval
 
@@ -26,18 +28,17 @@ from backend.fitting import FitError, stamp_unit
 from backend.schema import DegradationModelDoc, TrackedItem
 from backend.services import datasets as datasets_service
 from backend.errors import client_message
+from backend.services.access import list_query as _list_query
+from backend.clock import utc_now as _now
+from backend.optional import left_out
+
+if TYPE_CHECKING:
+    from backend.schema import TrackedFleet
 
 _LIVE: "OrderedDict[str, str]" = OrderedDict()
 _LIVE_MAX = 64
 
 
-
-def _list_query(owner_id, shared=frozenset()):
-    """Owner-scoped filter, optionally unioned with directly-shared ids."""
-    query = {"owner_id": {"$in": access.owner_in(owner_id)}}
-    if shared:
-        return {"$or": [query, {"_id": {"$in": sorted(shared)}}]}
-    return query
 
 class ModelNotFound(KeyError):
     """Raised when a degradation model id is unknown / not visible."""
@@ -45,10 +46,6 @@ class ModelNotFound(KeyError):
 
 class ItemNotFound(KeyError):
     """Raised when a tracked item id is unknown / not visible."""
-
-
-def _now():
-    return datetime.now(timezone.utc)
 
 
 # ---- Models ----------------------------------------------------------------
@@ -70,12 +67,44 @@ def save_model(db, name: str, dataset, spec: dict, owner_id: str) -> Degradation
         population_method=spec.get("population_method", "moments"),
         unit=spec.get("unit", ""),
         measurement_unit=spec.get("measurement_unit", ""),
+        y0=spec.get("y0"),
+        leave_out=spec.get("leave_out"),
     )
     doc = DegradationModelDoc(
         id=uuid.uuid4().hex,
         name=name,
         owner_id=owner_id,
         dataset_id=dataset.id,
+        spec=spec,
+        results=payload,
+        serialized=degradation_fit.serialize_live(cache_id),
+        surpyval_version=getattr(surpyval, "__version__", None),
+        status="ready",
+    )
+    db.degradation_models.insert_one(to_doc(doc))
+    _remember_live(doc.id, cache_id)
+    return doc
+
+
+def save_process_from_params(db, name: str, process: str, params: dict, threshold, owner_id: str, y0=None,
+                             unit: str = "", measurement_unit: str = "", notes: str | None = None) -> DegradationModelDoc:
+    """Save a wear process (gamma or Wiener) typed in from its parameters: no dataset. Saved like a
+    fitted one (its live model serialised, its RBD wear block in the results), so a diagram's wear
+    block, a mission and a position take it the same way. Raises ``FitError``."""
+    from backend import wear_process
+
+    payload, live = wear_process.from_params(process, params, threshold, y0, unit, measurement_unit)
+    spec = {"path": f"{process}_process", "mapping": {}, "threshold": payload["threshold"],
+            "y0": payload["y0"], "unit": payload["unit"], "measurement_unit": payload["measurement_unit"],
+            "params_only": True, "params": [{"name": p["name"], "value": p["value"]} for p in payload["params"]]}
+    if (notes or "").strip():
+        spec["notes"] = notes.strip()
+    cache_id = degradation_fit.store_live(live)
+    doc = DegradationModelDoc(
+        id=uuid.uuid4().hex,
+        name=name,
+        owner_id=owner_id,
+        dataset_id="",
         spec=spec,
         results=payload,
         serialized=degradation_fit.serialize_live(cache_id),
@@ -104,16 +133,44 @@ def get_model(db, model_id: str, owner_id: str | list[str] | None = None) -> Deg
     return from_doc(DegradationModelDoc, db.degradation_models.find_one(query))
 
 
-def rename_model(db, model_id: str, name: str, owner_id: str) -> DegradationModelDoc:
+_SINCE = re.compile(r"^(?:years|days) since (.+?)(?: \(\d+\))?$", re.IGNORECASE)
+
+
+def time_zero(doc: DegradationModelDoc) -> str:
+    """The day every item's times count from, as an ISO day, so they can be read as dates: the one kept with
+    the model, else the one its time column is named by where the app worked the ages out from one start
+    ("Years since 2012", "Days since 5 Mar 2012"). "" with neither (or once cleared)."""
+    spec = doc.spec or {}
+    if spec.get("time_zero") is not None:
+        return spec["time_zero"]
+    named = _SINCE.match(str((spec.get("mapping") or {}).get("x") or "").strip())
+    if named:
+        for form in ("%Y", "%d %b %Y"):
+            try:
+                return datetime.strptime(named.group(1), form).date().isoformat()
+            except ValueError:
+                continue
+    return ""
+
+
+def update_model(db, model_id: str, owner_id: str, name: str | None = None, zero: str | None = None) -> DegradationModelDoc:
+    """Rename a model, or keep the day its times count from (``zero``, an ISO day; "" for none). No figure of
+    the model's changes. Raises :class:`FitError` for a day that isn't one."""
     doc = get_model(db, model_id, owner_id)
     if doc is None or doc.owner_id != owner_id:
         raise ModelNotFound(model_id)  # unknown, not owned, or read-only sample
-    doc.name = name
     doc.updated_at = _now()
-    db.degradation_models.update_one(
-        {"_id": model_id, "owner_id": owner_id},
-        {"$set": {"name": name, "updated_at": doc.updated_at}},
-    )
+    changed: dict = {"updated_at": doc.updated_at}
+    if name is not None:
+        doc.name = changed["name"] = name
+    if zero is not None:
+        try:
+            zero = date.fromisoformat(zero).isoformat() if zero else ""
+        except ValueError as exc:
+            raise FitError("The day the times count from must be a date (2012-01-31).") from exc
+        doc.spec = {**(doc.spec or {}), "time_zero": zero}
+        changed["spec.time_zero"] = zero
+    db.degradation_models.update_one({"_id": model_id, "owner_id": owner_id}, {"$set": changed})
     return doc
 
 
@@ -148,6 +205,7 @@ def get_live_model(db, model_id: str, owner_id: str | list[str]):
                 _remember_live(doc.id, cid)
                 live = degradation_fit.get_live(cid)
             except Exception:  # noqa: BLE001 - fall back to a fresh fit
+                left_out("degradation.get_live_model")
                 live = None
         if live is None:
             live = _refit(db, doc)
@@ -169,7 +227,13 @@ def current_results(db, doc: DegradationModelDoc, owner_id) -> dict:
     try:
         live = get_live_model(db, doc.id, owner_id)
         curves = degradation_fit.reliability_curves(live) if live is not None else None
+        units = results.get("units") or []
+        if live is not None and units and "ahead" not in units[0]:
+            # Saved before each item's own crossing came with its lower bound.
+            ahead = degradation_fit._json_safe(degradation_fit.crossings(live))
+            results = {**results, "units": [{**u, "ahead": ahead.get(str(u.get("id")))} for u in units]}
     except Exception:  # noqa: BLE001 - the stored curve still reads
+        left_out("degradation.current_results")
         curves = None
     if not curves:
         return results
@@ -191,6 +255,8 @@ def _refit(db, doc: DegradationModelDoc):
         population_method=spec.get("population_method", "moments"),
         unit=spec.get("unit", ""),
         measurement_unit=spec.get("measurement_unit", ""),
+        y0=spec.get("y0"),
+        leave_out=spec.get("leave_out"),
     )
     _remember_live(doc.id, cache_id)
     return degradation_fit.get_live(cache_id)
@@ -216,11 +282,22 @@ def _clean_measurements(measurements) -> list[dict]:
     return [{"t": t, "y": cleaned[t]} for t in sorted(cleaned)]
 
 
+PROCESS_NO_TRACKING = ("Tracked items need a path model: a wear process gives the whole population's time to "
+                       "the limit, not each item's own path. Fit a path model to the same readings to track "
+                       "items, or use this one in an RBD wear block with an item's measured wear.")
+
+
+def _tracking_allowed(doc) -> None:
+    if degradation_fit.is_process(doc.results or {}):
+        raise FitError(PROCESS_NO_TRACKING)
+
+
 def create_item(db, model_id: str, name: str, measurements, owner_id: str,
                 meta: dict | None = None, fleet_id: str | None = None) -> TrackedItem:
     doc = get_model(db, model_id, owner_id)
     if doc is None:
         raise ModelNotFound(model_id)
+    _tracking_allowed(doc)
     if not (name or "").strip():
         raise FitError("The item needs a name.")
 
@@ -238,6 +315,16 @@ def create_item(db, model_id: str, name: str, measurements, owner_id: str,
     return item
 
 
+def untracked_units(db, doc: DegradationModelDoc, fleet_id: str, owner_id: str) -> list[dict]:
+    """The items the model was fitted to that the fleet doesn't track yet, by name: ``[{name, measurements}]``."""
+    _tracking_allowed(doc)
+    held = {it.name for it in list_items(db, doc.id, owner_id, fleet_id=fleet_id)}
+    return [
+        {"name": str(u["id"]), "measurements": [{"t": t, "y": y} for t, y in zip(u["scatter"]["x"], u["scatter"]["y"])]}
+        for u in (doc.results or {}).get("units") or [] if str(u.get("id")) not in held
+    ]
+
+
 def list_items(db, model_id: str, owner_id: str | list[str], hidden=frozenset(),
                fleet_id: str | None = None) -> list[TrackedItem]:
     """The owner's items on this model, plus sample items, minus hidden ones."""
@@ -249,6 +336,25 @@ def list_items(db, model_id: str, owner_id: str | list[str], hidden=frozenset(),
         for d in db.tracked_items.find(query).sort("created_at", -1)
         if d["_id"] not in hidden
     ]
+
+
+def items_by_model(db, models, read_owners, hidden=frozenset()) -> dict[str, list[TrackedItem]]:
+    """``{model_id: items}`` for every model in one query: each model's items as
+    :func:`list_items` reads them (the reader's owners plus the model's owner,
+    newest first, minus hidden ones), only the fields a list needs (no readings)."""
+    owners_of = {m.id: set(access.owner_in([*read_owners, m.owner_id])) for m in models}
+    out: dict[str, list[TrackedItem]] = {m.id: [] for m in models}
+    if not models:
+        return out
+    every = sorted(set().union(*owners_of.values()))
+    for d in db.tracked_items.find(
+        {"model_id": {"$in": list(out)}, "owner_id": {"$in": every}},
+        {"measurements": 0},
+    ).sort("created_at", -1):
+        if d["_id"] in hidden or d.get("owner_id") not in owners_of.get(d.get("model_id"), ()):
+            continue
+        out[d["model_id"]].append(from_doc(TrackedItem, d))
+    return out
 
 
 def get_item(db, model_id: str, item_id: str, owner_id: str) -> TrackedItem | None:
@@ -363,8 +469,10 @@ def create_tracked_fleet(db, name: str, model_id: str, owner_id: str) -> "Tracke
 
     if not (name or "").strip():
         raise FitError("The fleet needs a name.")
-    if get_model(db, model_id, owner_id) is None:
+    doc = get_model(db, model_id, owner_id)
+    if doc is None:
         raise ModelNotFound(model_id)
+    _tracking_allowed(doc)
     fleet = TrackedFleet(id=uuid.uuid4().hex, name=name.strip(),
                          owner_id=owner_id, model_id=model_id)
     db.tracked_fleets.insert_one(to_doc(fleet))

@@ -36,17 +36,18 @@ def _fresh(session, fleet):
 @pytest.mark.parametrize("method", ["renewals", "single"])
 def test_a_hit_is_the_same_forecast(session, method):
     from backend.services import fleet as fs
+    from backend.services.decisions.fleet import life
 
     model = _make_model(session, A)
     fleet = _fleet_with(session, A, model, ITEMS, method=method, rate=2.0)
     first = _fresh(session, fleet)
     calls = []
-    real = fs._compute_life
-    fs._compute_life = lambda inputs: calls.append(1) or real(inputs)
+    real = life._compute_life
+    life._compute_life = lambda inputs: calls.append(1) or real(inputs)
     try:
         again = fs.compute(session, fleet, [A])
     finally:
-        fs._compute_life = real
+        life._compute_life = real
     assert calls == []  # handed back, not worked out
     assert again == first
     assert again["status"] == "ok" and again["expected"] > 0

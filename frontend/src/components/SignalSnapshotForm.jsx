@@ -6,8 +6,12 @@ import {
   fmt, localToIso, parseCsv, parseJsonSnapshots, parseWav, sizeProblem, snapshotBody, thinWave, trimAxes,
 } from "../signals.js";
 import { DateTimeInput } from "./ui/DateTimeInput.jsx";
-import { Select } from "./ui/Controls.jsx";
+import { Select, TextInput } from "./ui/Controls.jsx";
+import Field from "./ui/Field.jsx";
+import { InlineError } from "./ui/Callout.jsx";
+import { formatCount } from "../format.js";
 
+import Card from "./ui/Card.jsx";
 // "Add a snapshot" on a channel (Signals tab): choose a JSON, CSV or WAV file,
 // see what it holds, fill in what the file doesn't say (when it was taken, the
 // sample rate, the axis names), and add it. The numbers are read in the browser
@@ -77,6 +81,8 @@ export default function SignalSnapshotForm({ ch, onDone, onCancel }) {
   const nameList = names.split(",").map((n) => n.trim()).filter(Boolean);
   const namesOk = parsed?.kind !== "axes" || (nameList.length === axisKeys.length && new Set(nameList).size === nameList.length);
   const per = axisKeys.length ? parsed.axes[axisKeys[0]].length : 0;
+  // The axis drawn below, by the name typed for it, else the file's own.
+  const drawnName = nameList[0] || axisKeys[0];
   const wave = useMemo(() => (axisKeys.length ? thinWave(parsed.axes[axisKeys[0]]) : null), [parsed]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const trim = () => setParsed((p) => ({ ...p, axes: trimAxes(p.axes, problem.fits) }));
@@ -122,20 +128,20 @@ export default function SignalSnapshotForm({ ch, onDone, onCancel }) {
     && (parsed.kind === "json" ? parsed.list.every((i) => i.time || time) : (time && Number(rate) > 0));
 
   return (
-    <form className="card sg-new" onSubmit={submit} aria-label="Add a snapshot">
+    <Card as="form" className="sg-new" onSubmit={submit} aria-label="Add a snapshot">
       <h3>Add a snapshot to {ch.name}</h3>
-      <p className="sg-hint">
+      <p className="sg-hint text-muted xs">
         Choose a file from the sensor or logger: JSON (the format in the guide), CSV or text with one column of numbers per axis,
         or a WAV recording. Reliafy works out the spectrum when you add it. Values are taken to be in {ch.unit}.
       </p>
-      <label className="sg-field">File (.json, .csv, .txt or .wav)
+      <Field label="File (.json, .csv, .txt or .wav)" size="compact">
         <input type="file" accept=".json,.csv,.txt,.wav,application/json,text/csv,audio/wav" onChange={(e) => read(e.target.files?.[0])} />
-      </label>
-      {error && <p className="sg-note sg-bad" role="alert">{error}</p>}
+      </Field>
+      {error && <InlineError className="sg-note">{error}</InlineError>}
 
       {parsed?.kind === "json" && (
         <div className="maint-scroll">
-          <table className="sg-table">
+          <table className="table">
             <thead><tr><th>Snapshot</th><th>Time in the file</th><th>Holds</th></tr></thead>
             <tbody>
               {parsed.list.map((item, i) => (
@@ -148,19 +154,19 @@ export default function SignalSnapshotForm({ ch, onDone, onCancel }) {
 
       {parsed?.kind === "axes" && (
         <>
-          <p className="sg-meta">
-            {fileName}: {axisKeys.length} axis{axisKeys.length === 1 ? "" : "es"}, {per.toLocaleString("en-GB")} samples each
+          <p className="sg-meta text-muted sm">
+            {fileName}: {axisKeys.length} axis{axisKeys.length === 1 ? "" : "es"}, {formatCount(per)} samples each
             {Number(rate) > 0 ? <>, {fmt(per / Number(rate))} s at {fmt(Number(rate))} Hz</> : null}.
             {parsed.source === "wav" ? " WAV values run from −1 to 1 (full scale): set the scale below to turn them into " + ch.unit + "." : ""}
           </p>
           {wave && (
-            <Plot data={[{ type: "scatter", mode: "lines", x: wave.x, y: wave.y, line: { color: ACCENT, width: 1 }, name: axisKeys[0], hoverinfo: "skip" }]}
-                  layout={{ height: 140, showlegend: false, margin: { t: 6, b: 28 }, xaxis: { title: { text: "Sample number" } }, yaxis: { title: { text: `${axisKeys[0]}` } } }} />
+            <Plot data={[{ type: "scatter", mode: "lines", x: wave.x, y: wave.y, line: { color: ACCENT, width: 1 }, name: drawnName, hoverinfo: "skip" }]}
+                  layout={{ height: 140, showlegend: false, margin: { t: 6, b: 28 }, xaxis: { title: { text: "Sample number" } }, yaxis: { title: { text: drawnName } } }} />
           )}
           {problem && (
-            <p className="sg-note sg-bad" role="alert">
-              {problem.message} <button type="button" className="secondary sm" onClick={trim}>Use the first {problem.fits.toLocaleString("en-GB")}</button>
-            </p>
+            <InlineError className="sg-note">
+              {problem.message} <button type="button" className="secondary sm" onClick={trim}>Use the first {formatCount(problem.fits)}</button>
+            </InlineError>
           )}
         </>
       )}
@@ -168,39 +174,39 @@ export default function SignalSnapshotForm({ ch, onDone, onCancel }) {
       {parsed && (
         <div className="sg-grid">
           {needsTime && (
-            <label className="sg-field">Time taken{parsed.kind === "json" ? " (for any snapshot without one)" : ""}
-              <span className="sg-inline-row">
-                <DateTimeInput value={time} onChange={(e) => setTime(e.target.value)} required={parsed.kind === "axes"} />
+            <Field as="fieldset" label={`Time taken${parsed.kind === "json" ? " (for any snapshot without one)" : ""}`} size="compact"
+                   help="In your browser's time zone. Reliafy never guesses a time.">
+              <span className="cluster items-end">
+                <DateTimeInput aria-label="Time taken" value={time} onChange={(e) => setTime(e.target.value)} required={parsed.kind === "axes"} />
                 <button type="button" className="secondary sm" onClick={() => setTime(nowLocal())}>Now</button>
               </span>
-              <span className="sg-hint">In your browser's time zone. Reliafy never guesses a time.</span>
-            </label>
+            </Field>
           )}
           {parsed.kind === "axes" && (
             <>
-              <label className="sg-field">Sample rate, Hz
-                <input type="number" inputMode="decimal" min="0" step="any" value={rate} onChange={(e) => setRate(e.target.value)} required />
-              </label>
-              <label className="sg-field">Axis names (one per column)
-                <input value={names} onChange={(e) => setNames(e.target.value)} placeholder="X, Y, Z" aria-invalid={!namesOk} />
-                {!namesOk && <span className="sg-bad">Give {axisKeys.length} different name{axisKeys.length === 1 ? "" : "s"}, separated by commas.</span>}
-              </label>
+              <Field label="Sample rate, Hz" size="compact">
+                <TextInput type="number" inputMode="decimal" min="0" step="any" value={rate} onChange={(e) => setRate(e.target.value)} required />
+              </Field>
+              <Field label="Axis names (one per column)" size="compact"
+                     error={namesOk ? null : `Give ${axisKeys.length} different name${axisKeys.length === 1 ? "" : "s"}, separated by commas.`}>
+                <TextInput value={names} onChange={(e) => setNames(e.target.value)} placeholder="X, Y, Z" aria-invalid={!namesOk} />
+              </Field>
               {parsed.source === "wav" && (
-                <label className="sg-field">{ch.unit} per full scale
-                  <input type="number" inputMode="decimal" step="any" value={scale} onChange={(e) => setScale(e.target.value)} />
-                </label>
+                <Field label={`${ch.unit} per full scale`} size="compact">
+                  <TextInput type="number" inputMode="decimal" step="any" value={scale} onChange={(e) => setScale(e.target.value)} />
+                </Field>
               )}
-              <label className="sg-field">Running speed, rpm (optional)
-                <input type="number" inputMode="decimal" min="0" step="any" value={rpm} onChange={(e) => setRpm(e.target.value)} placeholder={ch.rpm ? `${ch.rpm} (the channel's)` : ""} />
-              </label>
-              <label className="sg-field">Was the machine running?
+              <Field label="Running speed, rpm" optional size="compact">
+                <TextInput type="number" inputMode="decimal" min="0" step="any" value={rpm} onChange={(e) => setRpm(e.target.value)} placeholder={ch.rpm ? `${ch.rpm} (the channel's)` : ""} />
+              </Field>
+              <Field label="Was the machine running?" size="compact">
                 <Select value={running} onChange={(e) => setRunning(e.target.value)}>
                   <option value="unknown">Not stated</option>
                   <option value="yes">Running</option>
                   <option value="no">Stopped</option>
                 </Select>
-              </label>
-              <label className="sg-field">Note (optional)<input value={note} onChange={(e) => setNote(e.target.value)} maxLength={500} /></label>
+              </Field>
+              <Field label="Note" optional size="compact"><TextInput value={note} onChange={(e) => setNote(e.target.value)} maxLength={500} /></Field>
             </>
           )}
         </div>
@@ -211,7 +217,7 @@ export default function SignalSnapshotForm({ ch, onDone, onCancel }) {
           {results.map((o, i) => (
             <li key={i} className={o.error ? "sg-bad" : ""}>
               {o.error ? `${o.label}: ${o.error}` : o.r.duplicate ? `${o.label}: already stored for that time; nothing changed.` : `${o.label}: added.`}
-              {o.r?.notes?.map((n) => <span key={n} className="sg-hint"> {n}</span>)}
+              {o.r?.notes?.map((n) => <span key={n} className="sg-hint text-muted xs"> {n}</span>)}
             </li>
           ))}
         </ul>
@@ -220,6 +226,6 @@ export default function SignalSnapshotForm({ ch, onDone, onCancel }) {
         <button type="submit" disabled={!canAdd}>{busy ? "Adding…" : "Add the snapshot"}</button>
         <button type="button" className="secondary" onClick={onCancel}>{results ? "Close" : "Cancel"}</button>
       </div>
-    </form>
+    </Card>
   );
 }

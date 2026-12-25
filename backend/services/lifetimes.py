@@ -29,6 +29,7 @@ from typing import Any
 import numpy as np
 import pandas as pd
 
+from backend.codes import typed_two_ways, unit_key
 from backend.fitting import FitError
 
 #: The most lines sent to the browser; past it an even sample of the lines
@@ -39,12 +40,67 @@ MAX_LINES = 5000
 MAX_GROUP_LEVELS = 12
 ROW_COLUMN = "__lifetimes_row__"
 STATUS_COLUMN = "__lifetimes_status__"
+# Pairs typed two ways named one by one, and rows named in each.
+_LISTED = 5
 
 _KIND = {0: "failed", 1: "running", -1: "before", 2: "window"}
 
 
 class LifetimesError(ValueError):
-    """Why the rows can't be drawn, in words for the user (what a fit would say)."""
+    """Why the rows can't be drawn, in words for the user (what a fit would say).
+    ``fit``: whether a fit would refuse the rows too (False where only the
+    drawing, an item's rows joined into one line, can't take them)."""
+
+    def __init__(self, message: str = "", *, fit: bool = True):
+        super().__init__(message)
+        self.fit = fit
+
+
+def repeated_rows(df: pd.DataFrame) -> list[int]:
+    """The rows (data rows from 1) that repeat an earlier row exactly, every
+    column the same (NEW-J14: two seals entered twice were counted, 6% off
+    the mean, with nothing said)."""
+    if df.empty:
+        return []
+    keyed = df.astype(str).apply(lambda col: col.str.strip())
+    return [int(k) + 1 for k in np.flatnonzero(keyed.duplicated(keep="first").to_numpy())]
+
+
+def typed_two_ways_rows(df: pd.DataFrame, i: str | None = None, *, lives: bool = True) -> list[str]:
+    """Rows that look like one unit typed two ways, said and left alone: rows the same as another but for how
+    something is typed ("MS-109" and "ms-109": both counted, with nothing said, where an exact repeat is
+    named), and ids in the unit column ``i`` that differ that way alone. ``lives``: each row is one life."""
+    raw = df.astype(str).apply(lambda col: col.str.strip())
+    text = [c for c in df.columns if not pd.api.types.is_numeric_dtype(df[c])]
+    if df.empty or not text:
+        return []
+    keyed = raw.assign(**{c: raw[c].map({v: " ".join(unit_key(v)) or v for v in raw[c].unique()}) for c in text})
+    said, seen = [], set()
+    alike = keyed[keyed.duplicated(keep=False).to_numpy()]
+    if lives and not alike.empty:
+        for _, at in alike.groupby(list(alike.columns), sort=False, dropna=False).indices.items():
+            rows = alike.index[at]
+            group = raw.loc[rows]
+            typed = next((list(dict.fromkeys(group[c])) for c in text if group[c].nunique() > 1
+                          and (c == i or any(ch.isdigit() for v in group[c] for ch in v))), None)
+            if typed:  # an id: "North" and "north" in a site column are two units, as two alike rows are
+                seen.add(frozenset(typed))
+                numbers = [int(r) + 1 for r in rows]
+                said.append(f"Counted as {len(numbers)} lives: {_rows_words(numbers)}, the same but for "
+                            f"{' and '.join(f'“{v}”' for v in typed)}. If they are one unit typed two ways, take "
+                            f"{'one' if len(numbers) == 2 else 'all but one'} out of the data.")
+    for ids in typed_two_ways(raw[i][df[i].notna()]) if i in raw.columns else []:
+        if frozenset(ids) not in seen:
+            numbers = [int(k) + 1 for k in np.flatnonzero(raw[i].isin(ids).to_numpy())]
+            said.append(f"Counted as different units: {' and '.join(f'“{v}”' for v in ids)} ({_rows_words(numbers[:_LISTED])}"
+                        f"{'…' if len(numbers) > _LISTED else ''}). If they are one unit typed two ways, make them the same in the data.")
+    more = len(said) - _LISTED
+    return said[:_LISTED] + ([f"And {more} more like {'that' if more == 1 else 'those'}."] if more > 0 else [])
+
+
+def _rows_words(rows: list[int]) -> str:
+    rows = [str(r) for r in rows]
+    return f"row {rows[0]}" if len(rows) == 1 else f"rows {', '.join(rows[:-1])} and {rows[-1]}"
 
 
 def _finite(v) -> float | None:
@@ -197,6 +253,26 @@ def life_data(df: pd.DataFrame, reading: dict):
     return data, rows[keep], left_out
 
 
+def _stretches(df: pd.DataFrame, reading: dict) -> bool:
+    """Whether an item's rows are stretches of its one life (start and stop
+    rows: a tl and tr pair, or each row starting where the item's previous
+    row stopped), the only non-repairable layout whose rows share a line. Any
+    other item column names the unit of each row, one life per row, as the
+    fit reads it."""
+    i = reading.get("i")
+    if reading.get("tl") and reading.get("tr"):
+        return True
+    tl, x, xl, xr = (reading.get(k) or "" for k in ("tl", "x", "xl", "xr"))
+    start, stop = (tl, x) if tl and x else ((xl, xr) if xl and xr and not x else ("", ""))
+    if not (i and start) or not {i, start, stop} <= set(df.columns):
+        return False
+    rows = df[[i, start, stop]].dropna(subset=[i])
+    lo = pd.to_numeric(rows[start], errors="coerce")
+    previous = pd.to_numeric(rows[stop], errors="coerce").groupby(rows[i]).shift(1)
+    follows = previous.notna() & lo.notna()
+    return bool(follows.any()) and float((lo[follows] == previous[follows]).mean()) >= 0.8
+
+
 def item_data(df: pd.DataFrame, reading: dict):
     """``(SurpyvalData, None, left_out)`` for rows that follow an item over
     time (an item column, not repairable): start and stop rows each a stretch
@@ -209,7 +285,10 @@ def item_data(df: pd.DataFrame, reading: dict):
         raise LifetimesError("Say which column holds each row's time (x), or the end of its stretch (xr).")
     frame = pd.DataFrame({"i": df[i], "end": _numbers(df, end_col)})
     frame["start"] = _numbers(df, start_col) if start_col else np.nan
-    frame["c"] = _numbers(df, c) if c else (np.nan if not reading.get("all_failed") else 0.0)
+    # No status column: every row is a failure, as the fits read such a table (a blank in a status column
+    # carries on to the next row instead). It was read as still running, so the dataset page said
+    # "150 units: 150 still running" for data the fit took as 150 failures.
+    frame["c"] = _numbers(df, c) if c else 0.0
     frame["n"] = _numbers(df, reading.get("n")) if reading.get("n") else 1.0
     keep = frame["i"].notna() & np.isfinite(frame["end"])
     left_out = int((~keep).sum())
@@ -218,6 +297,18 @@ def item_data(df: pd.DataFrame, reading: dict):
         raise LifetimesError(f"No row has both an item in “{i}” and a time in “{end_col}”.")
     prev = frame.groupby("i", sort=False)["end"].shift(1)
     frame["start"] = frame["start"].where(frame["start"].notna(), prev)
+    # Two rows of one item at the same time leave a stretch of no length between them, which a line
+    # can't draw. Said in plain words, naming them (a fit reads each row on its own, so it doesn't
+    # refuse them).
+    flat = frame["start"].notna() & (frame["start"] >= frame["end"])
+    if flat.any():
+        first = frame.index[flat][0]
+        item, at = frame.at[first, "i"], frame.at[first, "end"]
+        same = frame.index[(frame["i"] == item) & (frame["end"] == at)]
+        raise LifetimesError(
+            f"“{item}” has {len(same)} rows at {at:g} ({_rows_words([int(k) + 1 for k in same])}), so its "
+            f"lifetimes can't be drawn one after another: each of an item's rows has to be at a later time "
+            f"than its last. If a row was entered twice, leave one out.", fit=False)
     # A blank status carries on to the next row (on an item's last row: still running).
     frame["c"] = frame["c"].fillna(1).astype(int)
     tl = frame["start"].to_numpy(dtype=float)
@@ -236,6 +327,7 @@ def repairable_data(df: pd.DataFrame, reading: dict):
     from backend import recurrent
 
     mapping = {k: reading.get(k) for k in ("x", "c", "n", "tl", "tr", "i") if reading.get(k)}
+    mapping.update({k: reading[k] for k in ("c_map", "c_invert") if reading.get(k) and mapping.get("c")})
     mapping["one_stream"] = bool(reading.get("one_stream"))
     df, mapping = recurrent.one_stream(df, mapping)
     try:
@@ -300,7 +392,7 @@ def _thin(lines: list, groups: dict, limit: int) -> tuple[list, dict]:
 def for_frame(df: pd.DataFrame, reading: dict, *, repairable: bool = False, limit: int = MAX_LINES) -> dict:
     """The Lifetimes payload for a table read with ``reading``:
     ``{mode, lines, summary, floor, ceiling, unit, total, sampled, groups,
-    left_out, notes}``. ``mode``: "rows" (one line per row, a row with a
+    left_out, notes, repeated_rows, typed_two_ways}``. ``mode``: "rows" (one line per row, a row with a
     count for several units), "items" (an item's rows on its line) or
     "repairable" (a system's events on its line). Raises LifetimesError."""
     reading = dict(reading or {})
@@ -308,6 +400,7 @@ def for_frame(df: pd.DataFrame, reading: dict, *, repairable: bool = False, limi
         raise LifetimesError("Say which column holds x (the time each unit failed or was last seen), then the "
                              "lifetimes show here.")
     df = df.dropna(how="all").reset_index(drop=True)
+    typed = df  # as it was typed, before a status or a time is worked out from it
     notes = []
     df, note = _units(df, reading)
     if note:
@@ -325,17 +418,30 @@ def for_frame(df: pd.DataFrame, reading: dict, *, repairable: bool = False, limi
         df = df.assign(**{STATUS_COLUMN: [1 if _label(v) is None else 0 for v in df[e].tolist()]})
         reading = {**reading, "c": STATUS_COLUMN, "c_map": None, "c_invert": False, "all_failed": False}
     stream = bool(reading.get("one_stream")) and not reading.get("i")
+    # Exact repeats, flagged where rows carry an item's id (without one, two units failing at the same
+    # time are two identical rows, and nothing's wrong).
+    repeats = repeated_rows(df) if reading.get("i") else []
     if repairable or stream:
         mode = "repairable"
         data, rows, left_out = repairable_data(df, reading)
-    elif reading.get("i"):
+    elif reading.get("i") and _stretches(df, reading):
         mode = "items"
-        data, rows, left_out = item_data(df, reading)
+        # Each drawn once (a repeat would be a stretch of no length); every row still counts in a fit.
+        data, rows, left_out = item_data(df.drop(index=[r - 1 for r in repeats]), reading)
     else:
+        # An item column on non-repairable data names the units; each row is
+        # still one life, as the fit reads it. Read as one item followed over
+        # time, 14 lives on 2 pumps showed as "2 units: 2 failed" (SYS-HND-01).
         mode = "rows"
         data, rows, left_out = life_data(df, reading)
     drawn = lines_of(data, rows)
     lines = drawn["lines"]
+    if mode == "rows" and reading.get("i") in df.columns:
+        names = df[reading["i"]].to_numpy()
+        for line in lines:
+            first = (line.get("rows") or [None])[0]
+            if first is not None and not pd.isna(names[first - 1]):
+                line["id"] = str(names[first - 1])
     for line in lines:
         bounds = [m["at"] for m in line["marks"] if m["kind"] == "bound"]
         if mode == "repairable" and bounds:
@@ -356,7 +462,8 @@ def for_frame(df: pd.DataFrame, reading: dict, *, repairable: bool = False, limi
     return {
         "mode": mode, "lines": lines, "summary": summary, "floor": drawn["floor"], "ceiling": drawn["ceiling"],
         "unit": reading.get("unit") or "", "total": total, "sampled": sampled, "groups": groups,
-        "left_out": left_out, "notes": notes,
+        "left_out": left_out, "notes": notes, "repeated_rows": repeats, 
+        "typed_two_ways": typed_two_ways_rows(typed, reading.get("i"), lives=mode == "rows"),
     }
 
 

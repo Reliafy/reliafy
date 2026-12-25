@@ -3,12 +3,13 @@ quantity and a ref), indenture levels from the workspace's own list, where a par
 quantities rolled up the tree, positions made from a structure, and a BOM imported from CSV
 or Excel."""
 
+from backend.maintenance import runtime as maintenance_runtime
 import io
 
 import mongomock
 import pytest
 
-from backend.maintenance import bom, service
+from backend.maintenance import bom
 from backend.maintenance.service import PROJECTORS, Invalid, LimitReached, Maintenance, NotFound
 from backend.maintenance.store import GraphStore
 from backend.tests.neo4j_support import plant
@@ -140,6 +141,31 @@ def test_where_used_lists_parent_parts_positions_and_items(m):
         m.where_used("nope")
 
 
+def test_where_used_lists_the_tasks_that_use_it_and_the_modes_they_serve(m):
+    element = m.create_part("CE-42", "Coupling element", unit="each")["id"]
+    product = m.create_product("Transfer skid", part_number="FT-90")["id"]
+    pump = m.create_position("Pump set 1", parent_id=product)["id"]
+    fn = m.add_function(pump, "Move fuel")["id"]
+    ff = m.add_functional_failure(fn, "Moves none")["id"]
+    mode = m.add_failure_mode(pump, "Coupling element fails", functional_failure_id=ff)["id"]
+    m.decide_failure_mode(mode, consequence="operational", decision={
+        "outcome": "fixed_interval", "task": "Replace coupling element", "interval": 12, "interval_unit": "months"})
+    task = m.position(pump)["tasks"][0]["id"]
+    m.set_task_resources(task, {"spares": [{"part_id": element, "qty": 2}]})
+    other = m.create_task(pump, "Look at it", 1, "weeks")["id"]
+    m.set_task_resources(other, {"tools": [{"name": "Torch"}]})
+    m.build_item(product, "0001", dry_run=False)  # its copy of the task uses the part too
+
+    used = m.where_used(element)
+    assert used["tasks_total"] == 2
+    design, built = used["tasks"]
+    assert (design["name"], design["quantity"], design["on"]["name"]) == ("Replace coupling element", 2, "Pump set 1")
+    assert design["design"] == {"id": product, "name": "Transfer skid"} and built["design"] is None
+    assert [x["text"] for x in design["failure_modes"]] == ["Coupling element fails"]
+    m.retire_task(task)
+    assert m.where_used(element)["tasks_total"] == 1
+
+
 def test_quantities_roll_up_for_a_component_shared_by_two_assemblies(m):
     part = lambda number, level="": m.create_part(number, number.title(), unit="each")["id"]  # noqa: E731
     system, drive, gearbox, motor, bearing = (part(n) for n in ("SYSTEM", "DRIVE", "GEARBOX", "MOTOR", "BEARING"))
@@ -244,7 +270,7 @@ def test_positions_from_structure_by_the_levels_chosen(m):
 def test_positions_from_structure_has_a_ceiling(m, monkeypatch):
     big = m.create_part("BIG", "Big")["id"]
     m.add_component(big, m.create_part("BOLT", "Bolt")["id"], 40)
-    monkeypatch.setattr(service, "MAX_COPY_NODES", 30)
+    monkeypatch.setattr("backend.maintenance.core.limits.MAX_COPY_NODES", 30)
     with pytest.raises(Invalid, match="more than 30 positions"):
         m.positions_from_structure(big)
 
@@ -300,11 +326,11 @@ def test_structure_lines_are_checked(m, monkeypatch):
     events = m.s.event_count(ORG)
     m.update_component(a, b, 2, "R1, R2")
     assert m.s.event_count(ORG) == events  # nothing changed
-    monkeypatch.setattr(service, "MAX_COMPONENTS_EACH", 1)
+    monkeypatch.setattr("backend.maintenance.projectors.structure.MAX_COMPONENTS_EACH", 1)
     with pytest.raises(LimitReached):
         m.add_component(a, c)
-    monkeypatch.setattr(service, "MAX_COMPONENTS_EACH", 500)
-    monkeypatch.setattr(service, "MAX_STRUCTURE_LEVELS", 2)
+    monkeypatch.setattr("backend.maintenance.projectors.structure.MAX_COMPONENTS_EACH", 500)
+    monkeypatch.setattr("backend.maintenance.projectors.structure.MAX_STRUCTURE_LEVELS", 2)
     with pytest.raises(Invalid, match="at most 2 levels"):
         m.add_component(b, c)
     monkeypatch.setattr(bom, "MAX_STRUCTURE_LEVELS", 2)
@@ -567,7 +593,6 @@ def api(monkeypatch):
     from backend import config, db
     from backend.auth import get_current_user
     from backend.main import app
-    from backend.routers import maintenance as router
 
     monkeypatch.setattr(config, "AUTH_DISABLED", False)
     monkeypatch.setattr(config, "BILLING_ENABLED", False)
@@ -576,7 +601,7 @@ def api(monkeypatch):
     test_db = mongomock.MongoClient()["maint_structure_api"]
     monkeypatch.setattr(db, "_db", test_db)
     monkeypatch.setattr(db, "_simulated", True)
-    monkeypatch.setattr(router, "_store", GraphStore(":memory:", PROJECTORS))
+    monkeypatch.setattr(maintenance_runtime, "_store", GraphStore(":memory:", PROJECTORS))
     user = {"uid": "user-s", "email": "s@example.org", "name": "S", "email_verified": True}
     test_db.users.insert_one({"_id": "user-s", "email": "s@example.org", "name": "S", "email_verified": True})
     app.dependency_overrides[get_current_user] = lambda: user
@@ -636,3 +661,20 @@ def test_product_structure_through_the_api(api):
                                                                           "name": "NEW-SUB"}
     named = api.post(f"{base}/parts/import-bom", files=indented, data={"levels_by_depth": "true"}).json()
     assert named["parts_created"][1]["level"] == "Subsystem"
+
+
+def test_a_row_repeated_with_the_same_ref_is_flagged_not_added_up(m):
+    """The oil filter on the engine at LCN ABA, listed twice (a copy-paste in the sheet): one
+    filter, not two. The import refuses it, naming both rows; refs A1 and A2 still add up."""
+    text = ("NHA,PN,Qty,Description,Ref\n"
+            "ENG-1,FLT-OIL,1,Oil filter,LCN ABA\n"
+            "ENG-1,BRG-6310,2,Bearing,LCN ABB\n"
+            "ENG-1,FLT-OIL,1,Oil filter,lcn  aba\n")
+    got = _import(m, text, dry_run=False)
+    assert not got["ok"] and got["dry_run"]  # nothing written
+    assert got["errors"] == [{"row": 4, "error": "Row 4 repeats row 2: FLT-OIL in ENG-1 with the same ref (lcn  aba). "
+                                                 "Remove the duplicate, or give each its own ref if there really are two."}]
+    assert m.s.nodes(m.org, "Part") == []
+    fixed = _import(m, text.rsplit("\n", 2)[0] + "\n", dry_run=False)
+    assert fixed["ok"]
+    assert {c["part_number"]: c["qty"] for c in m.part(_pid(m, "ENG-1"))["components"]} == {"FLT-OIL": 1.0, "BRG-6310": 2.0}

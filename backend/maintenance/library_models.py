@@ -25,14 +25,9 @@ probabilities per demand with a beta) and handbook base rates. A record can be u
 """
 
 from __future__ import annotations
+from backend.maintenance.core import errors as _errors
 
 DEFAULT_SHAPE = (0.5, 5.0)
-
-
-def _sv():
-    from backend.maintenance import service
-
-    return service
 
 
 def mine_for(db, owners) -> dict | None:
@@ -49,11 +44,10 @@ def record(record_id: str, db=None, owners=None) -> dict:
     Invalid in words."""
     from backend.library import service as library_service
 
-    sv = _sv()
     try:
         return library_service.get(str(record_id or ""), mine_for(db, owners))
     except Exception:  # noqa: BLE001 - an unknown id
-        raise sv.Invalid(f"There's no library record '{record_id}': search the data library for one.") from None
+        raise _errors.Invalid(f"There's no library record '{record_id}': search the data library for one.") from None
 
 
 def brief(rec: dict, mine: dict | None = None) -> dict:
@@ -109,7 +103,7 @@ def _evaluate(rec: dict, covariates: dict, time_unit: str = "hours") -> dict:
     try:
         return rc.evaluate(rec, covariates, time_unit)
     except rc.RecordCovariateError as exc:
-        err = _sv().Invalid(" ".join(exc.problems))
+        err = _errors.Invalid(" ".join(exc.problems))
         err.missing = exc.missing
         raise err from None
 
@@ -149,13 +143,13 @@ def save_record_model(db, owner_id: str, record_id: str, name: str | None = None
     rec = record(record_id, db, owners if owners is not None else [owner_id])
     words = why_not(rec, "model")
     if words:
-        raise _sv().Invalid(words)
+        raise _errors.Invalid(words)
     b = brief(rec, mine)
     if rec.get("kind") == "life":
         return _save_life_model(db, owner_id, rec, b, name, mine), rec
     cov = record_covariates(rec, covariates, length_ft)
     if rc.LENGTH in cov and not rc.per_foot(rec):
-        raise _sv().Invalid(f"“{b['label']}” isn't a rate per foot of pipe: leave out the length.")
+        raise _errors.Invalid(f"“{b['label']}” isn't a rate per foot of pipe: leave out the length.")
     made = _evaluate(rec, cov)
     used = made["covariates"]
     said = rc.words(rec, {k: v for k, v in used.items() if made["covariates_from"].get(k) == "given"})
@@ -201,19 +195,18 @@ def save_component_model(db, owner_id: str, component_id: str, covariates: dict 
     from backend.library import components
     from backend.services import models as models_service
 
-    sv = _sv()
     try:
         comp = components.get(component_id)
         got = components.evaluate(comp, covariates or {})
     except components.ComponentNotFound as exc:
-        raise sv.Invalid(str(exc)) from None
+        raise _errors.Invalid(str(exc)) from None
     except components.ComponentError as exc:
-        err = sv.Invalid(" ".join(exc.problems))
+        err = _errors.Invalid(" ".join(exc.problems))
         err.missing = exc.missing
         raise err from None
     rate = got["rate_per_calendar_hour"]
     if not rate > 0:
-        raise sv.Invalid("Its rate comes out at 0 for these covariates: give some demands, running or calendar hours.")
+        raise _errors.Invalid("Its rate comes out at 0 for these covariates: give some demands, running or calendar hours.")
     model = models_service.import_model(
         db, owner_id, (name or f"{comp['label']} (NRC/INL 2020)")[:200], "exponential", unit="Hours",
         params=[{"name": "failure_rate", "value": rate}],
@@ -321,7 +314,7 @@ def attach(m, db, owner_id: str, position_id: str, record_id: str, failure_mode_
         try:
             model_adjust.check_hr(hazard_ratio)
         except model_adjust.AdjustError as exc:
-            raise _sv().Invalid(str(exc)) from None
+            raise _errors.Invalid(str(exc)) from None
     model, rec = save_record_model(db, owner_id, record_id, owners=owners, length_ft=length_ft, covariates=covariates)
     adjusted = None
     if hazard_ratio is not None:
@@ -330,7 +323,7 @@ def attach(m, db, owner_id: str, position_id: str, record_id: str, failure_mode_
             model = model_adjust.adjust(db, base, owners if owners is not None else [owner_id], owner_id,
                                         hazard_ratio=hazard_ratio)
         except model_adjust.AdjustError as exc:
-            raise _sv().Invalid(str(exc)) from None
+            raise _errors.Invalid(str(exc)) from None
         adjusted = {"from_model_id": base.id, "from_name": base.name, "hazard_ratio": float(hazard_ratio)}
     if rec is None:  # a component: its modes together
         lib = dict(((base if adjusted else model).results or {}).get("library") or {})
@@ -365,10 +358,13 @@ def recently_used(db, owners, limit: int = 5) -> list[dict]:
 
 def fit_dataset(db, owners, dataset_id: str | None, time_column: str, censor_column: str | None, unit: str,
                 prior: dict, distribution: str = "exponential", trust: str = "guide", c_invert: bool = False,
-                hidden=(), content: bytes | None = None, c_map: dict | None = None, age=None, need=None):
+                hidden=(), content: bytes | None = None, c_map: dict | None = None, age=None, need=None,
+                xl_column: str | None = None, xr_column: str | None = None):
     """Life data fitted with a prior: a saved dataset (``dataset_id``) or a table given as CSV
     (``content``: values pasted or a file, on New model), its ``time_column`` and ``censor_column``
-    (0 failed, 1 still running; ``c_invert`` flips 0/1, ``c_map`` maps other values to 0 or 1).
+    (0 failed, 1 still running, -1 found failed some time before; ``c_invert`` flips 0/1, ``c_map`` maps
+    other values to those). ``xl_column`` / ``xr_column``: last seen working and found failed, read on the
+    rows whose time is blank (or on every row, with no time column), as a plain fit reads them.
     The prior is any but the class's history (fit_life.prior_base: a library record, a saved model,
     numbers, around a value or a B10), read the way the Explorer's "Fit a life model…" reads it.
     Returns (the SurPyval model or None, the result as the fit dialogs show it)."""
@@ -377,29 +373,29 @@ def fit_dataset(db, owners, dataset_id: str | None, time_column: str, censor_col
     from backend.services import bayes_life as bl
     from backend.services import datasets as datasets_service
 
-    sv = _sv()
     if (prior or {}).get("kind") == "class":
-        raise sv.Invalid("A class's history is a prior only on a position (in the Explorer); here choose a saved "
+        raise _errors.Invalid("A class's history is a prior only on a position (in the Explorer); here choose a saved "
                          "model, a library record, numbers you know, a range or a B10.")
     if (prior or {}).get("kind") not in fit_life.PRIOR_KINDS:
-        raise sv.Invalid(f"The prior's kind is one of {', '.join(fit_life.PRIOR_KINDS)}.")
+        raise _errors.Invalid(f"The prior's kind is one of {', '.join(fit_life.PRIOR_KINDS)}.")
     ds = None
     if content is not None:
         try:
             df = fitting.read_dataframe(content)
         except fitting.FitError as err:
-            raise sv.Invalid(str(err)) from None
+            raise _errors.Invalid(str(err)) from None
     else:
         ds = datasets_service.get_dataset(db, str(dataset_id or ""), owners)
         if ds is None:
-            raise sv.NotFound(f"Dataset {dataset_id}")
+            raise _errors.NotFound(f"Dataset {dataset_id}")
         df = datasets_service.load_dataframe(ds)
-    if time_column not in df.columns:
-        raise sv.Invalid(f"The data has no column '{time_column}'.")
-    if censor_column and censor_column not in df.columns:
-        raise sv.Invalid(f"The data has no column '{censor_column}'.")
+    ranged = bool(xl_column and xr_column)
+    for column in ([time_column] if time_column or not ranged else []) + [
+            col for col in (censor_column, xl_column, xr_column) if col]:
+        if column not in df.columns:
+            raise _errors.Invalid(f"The data has no column '{column}'.")
     # The prior is built in the data's unit, so the fit, its numbers and the saved model are all in it.
-    prior = _typed_in_unit(dict(prior), unit, sv)
+    prior = _typed_in_unit(dict(prior), unit)
     if prior.get("kind") == "library":
         base = prior_base(prior, distribution, db, owners, to_unit=unit)
     else:
@@ -407,33 +403,53 @@ def fit_dataset(db, owners, dataset_id: str | None, time_column: str, censor_col
         if not base.get("unit"):
             base = {**base, "unit": unit}  # a prior with no unit of its own is in the data's
         if prior.get("kind") == "model":
-            base = _base_in_unit(base, unit, sv)
-    per = _per(unit, base["unit"], sv)  # 1 unless the data's unit isn't one of time
-    times = df[time_column]
-    if not all(isinstance(v, (int, float)) for v in times.dropna().tolist()) or times.isna().any():
-        raise sv.Invalid(f"“{time_column}” must hold a number on every row: the time to failure or removal.")
-    x = [float(v) * per for v in times.tolist()]
-    c = [_flag(v, c_invert, c_map, censor_column, sv) for v in df[censor_column].tolist()] if censor_column \
-        else [0] * len(x)
+            base = _base_in_unit(base, unit)
+    per = _per(unit, base["unit"])  # 1 unless the data's unit isn't one of time
+    if censor_column:
+        df = df.assign(**{censor_column: [_flag(v, c_invert, c_map, censor_column) for v in df[censor_column].tolist()]})
+    if ranged:
+        x, c = _windows(df, {"x": time_column, "c": censor_column, "xl": xl_column, "xr": xr_column}, per)
+    else:
+        times = df[time_column]
+        if not all(isinstance(v, (int, float)) for v in times.dropna().tolist()) or times.isna().any():
+            raise _errors.Invalid(f"“{time_column}” must hold a number on every row: the time to failure or removal.")
+        x = [float(v) * per for v in times.tolist()]
+        c = df[censor_column].tolist() if censor_column else [0] * len(x)
     try:
         rows = bl.given_rows(x, c)
     except bl.BayesError as err:
-        raise sv.Invalid(str(err)) from None
+        raise _errors.Invalid(str(err)) from None
     priors, extra = fit_life.prior_priors(base, trust)
     if base.get("unit_note"):
         extra = f"{extra} {base['unit_note']}".strip()
     try:
         model, result, _ = bl.update(base, trust if base["source"] != "update" else "guide", rows,
-                                     float(age) * per if age else None, priors, subject="the best B10",
+                                     float(age) * per if age else None, priors,
                                      need=float(need) * per if need else None)
     except Exception as err:  # noqa: BLE001 - SurPyval's refusals in words
-        raise sv.Invalid(f"The fit with that prior didn't work: {err}") from None
+        raise _errors.Invalid(f"The fit with that prior didn't work: {err}") from None
     result.update(method="bayes", interval_label=f"{bl.LEVEL:.0%} credible interval", prior_kind=prior.get("kind"),
                   dataset={"id": ds.id, "name": ds.name} if ds is not None else None)
     if extra:
         result["prior_note"] = extra
         result["words"] = f"{result.get('words', '')} {extra}".strip()
     return model, result
+
+
+def _windows(df, mapping: dict, per: float) -> tuple[list, list]:
+    """Rows with a last-seen-working and a found-failed column as ``bayes_life.given_rows`` takes them, read the
+    way a plain fit reads them (backend/fitting/inputs.py): an exact time, still running, found failed at the
+    first look, or failed between the two."""
+    from backend import fitting
+
+    try:
+        kwargs = fitting.build_fit_inputs(df, mapping)
+    except fitting.FitError as err:
+        raise _errors.Invalid(str(err)) from None
+    lo, hi = kwargs["xl"].tolist(), kwargs["xr"].tolist()
+    c = kwargs["c"].tolist() if kwargs.get("c") is not None else [0 if a == b else 2 for a, b in zip(lo, hi)]
+    x = [(a * per, b * per) if int(flag) == 2 else (a if int(flag) == 1 else b) * per for a, b, flag in zip(lo, hi, c)]
+    return x, [int(flag) for flag in c]
 
 
 def scale_param(name: str, value, k: float):
@@ -454,14 +470,14 @@ def scale_param(name: str, value, k: float):
     return v
 
 
-def _typed_in_unit(prior: dict, unit: str, sv) -> dict:
+def _typed_in_unit(prior: dict, unit: str) -> dict:
     """Numbers typed for the prior (params, around, a B10) in the data's unit: converted when given in another
     unit of time; with no unit, they are the data's."""
     kind = prior.get("kind")
     if kind not in ("params", "around", "b10"):
         return prior
     given = prior.get("unit") or unit
-    k = _per(unit, given, sv)
+    k = _per(unit, given)
     out = {**prior, "unit": unit}
     if k == 1.0:
         return out
@@ -484,10 +500,10 @@ def _typed_in_unit(prior: dict, unit: str, sv) -> dict:
     return out
 
 
-def _base_in_unit(base: dict, unit: str, sv) -> dict:
+def _base_in_unit(base: dict, unit: str) -> dict:
     """A saved model (or an earlier update) as the prior, in the data's unit: its numbers moved to it and the
     prior built from them (fit_life.prior_priors), and said so. In the same unit it's kept as it is."""
-    k = _per(unit, base["unit"], sv)
+    k = _per(unit, base["unit"])
     if k == 1.0:
         return base
     from backend.services import bayes_life as bl
@@ -500,7 +516,7 @@ def _base_in_unit(base: dict, unit: str, sv) -> dict:
             "unit": unit, "unit_note": note}
 
 
-def _flag(v, c_invert: bool, c_map: dict | None, column: str, sv) -> int:
+def _flag(v, c_invert: bool, c_map: dict | None, column: str) -> int:
     """A status cell as 0 (failed) or 1 (still running): through ``c_map`` (keys compared as text) when
     given, else a 0/1 code, flipped by ``c_invert``."""
     if c_map:
@@ -510,15 +526,15 @@ def _flag(v, c_invert: bool, c_map: dict | None, column: str, sv) -> int:
         for k, meaning in c_map.items():
             if str(k).strip().lower() == key:
                 return int(meaning)
-        raise sv.Invalid(f"“{column}” has the value “{v}”, which isn't given a meaning (failed or still running).")
+        raise _errors.Invalid(f"“{column}” has the value “{v}”, which isn't given a meaning (failed or still running).")
     try:
         code = int(float(v))
     except (TypeError, ValueError):
-        raise sv.Invalid(f"“{column}” has the value “{v}”: a status is 0 (failed) or 1 (still running).") from None
+        raise _errors.Invalid(f"“{column}” has the value “{v}”: a status is 0 (failed) or 1 (still running).") from None
     return 1 - code if c_invert and code in (0, 1) else code
 
 
-def _per(unit: str, base_unit: str, sv) -> float:
+def _per(unit: str, base_unit: str) -> float:
     """How many of the prior's unit one data unit is: time units convert; a unit of use (cycles,
     kilometres) only matches itself."""
     from backend.services import bayes_life as bl
@@ -529,7 +545,7 @@ def _per(unit: str, base_unit: str, sv) -> float:
     try:
         return bl.time_factor(unit) / bl.time_factor(base_unit)
     except bl.BayesError:
-        raise sv.Invalid(f"The data is in {unit} and the record in {base_unit or 'its own unit'}: give the data in "
+        raise _errors.Invalid(f"The data is in {unit} and the record in {base_unit or 'its own unit'}: give the data in "
                          "the record's unit, or choose a record in a unit of time.") from None
 
 
@@ -548,15 +564,14 @@ def prior_base(prior: dict, distribution: str, db=None, owners=None, to_unit: st
 
     from backend.services import bayes_life as bl
 
-    sv = _sv()
     mine = mine_for(db, owners)
     rec = record(prior.get("record_id"), db, owners)
     words = why_not(rec, "prior")
     if words:
-        raise sv.Invalid(words)
+        raise _errors.Invalid(words)
     b = brief(rec, mine)
     if rec.get("kind") == "life":
-        return _life_prior_base(rec, b, mine, sp, bl, sv, to_unit)
+        return _life_prior_base(rec, b, mine, sp, bl, to_unit)
     from backend.library import record_covariates as rc
 
     cov = record_covariates(rec, prior.get("covariates"), prior.get("length_ft"))
@@ -578,7 +593,7 @@ def prior_base(prior: dict, distribution: str, db=None, owners=None, to_unit: st
     # In the data's unit: a rate per hour times the hours in one data unit is the rate per data unit.
     unit_out, k = "hours", 1.0
     if to_unit:
-        k = _per(to_unit, "hours", sv)
+        k = _per(to_unit, "hours")
         unit_out = to_unit
         mean, p05, p95 = mean * k, (float(p05) * k if p05 else p05), (float(p95) * k if p95 else p95)
     u_word = "hours" if unit_out == "hours" else unit_out
@@ -596,15 +611,15 @@ def prior_base(prior: dict, distribution: str, db=None, owners=None, to_unit: st
             note = ("The record's mean rate, 90% between its 5% and 95% values, is the prior on the failure rate."
                     + cov_note)
         else:
-            raise sv.Invalid("That record gives no uncertainty range to use as a prior.")
+            raise _errors.Invalid("That record gives no uncertainty range to use as a prior.")
         return {"source": "library", "name": name, "distribution": "exponential", "unit": unit_out,
                 "params": {"failure_rate": mean}, "priors": priors, "note": note, **extra}
     if not (p05 and p95):
-        raise sv.Invalid("That record gives no uncertainty range to use as a prior.")
+        raise _errors.Invalid("That record gives no uncertainty range to use as a prior.")
     shape = prior.get("shape") or list(DEFAULT_SHAPE)
     lo, hi = bl._f(shape[0]), bl._f(shape[1])
     if not (lo and hi and 0 < lo < hi):
-        raise sv.Invalid("The shape's bounds must be low < high, both above 0.")
+        raise _errors.Invalid("The shape's bounds must be low < high, both above 0.")
     shape_name = "beta" if dist_id == "weibull" else "sigma"
     priors = sp.prior.on_quantities(bl.DISTS[dist_id], mean=sp.prior.around(1 / mean, between=(1 / float(p95), 1 / float(p05))),
                                     **{shape_name: sp.prior.between(lo, hi)})
@@ -623,7 +638,7 @@ def prior_base(prior: dict, distribution: str, db=None, owners=None, to_unit: st
 DEFAULT_WITHIN = 0.30
 
 
-def _life_prior_base(rec: dict, b: dict, mine: dict | None, sp, bl, sv, to_unit: str | None = None) -> dict:
+def _life_prior_base(rec: dict, b: dict, mine: dict | None, sp, bl, to_unit: str | None = None) -> dict:
     """A life record (a saved model's snapshot) as the prior: in the record's own family and unit.
     With bounds on every parameter, each is "about its value, (the bounds' level) between them"
     (SurPyval's ``around``); without, each is within about 30% of its value (``from_params``), and
@@ -631,7 +646,7 @@ def _life_prior_base(rec: dict, b: dict, mine: dict | None, sp, bl, sv, to_unit:
     d = rec["distribution"]
     family = d["family"]
     if family not in bl.DISTS:
-        raise sv.Invalid(f"“{b['label']}” is a {family} model: a fit with a prior takes a Weibull, exponential or "
+        raise _errors.Invalid(f"“{b['label']}” is a {family} model: a fit with a prior takes a Weibull, exponential or "
                          "lognormal record.")
     dist = bl.DISTS[family]
     values = {p["name"]: float(p["value"]) for p in d["params"]}
@@ -640,7 +655,7 @@ def _life_prior_base(rec: dict, b: dict, mine: dict | None, sp, bl, sv, to_unit:
     unit = (rec.get("units") or {}).get("value") or "hours"
     if to_unit:
         # In the data's unit: each parameter (and its bounds) moved to it.
-        k = _per(to_unit, unit, sv)
+        k = _per(to_unit, unit)
         if k != 1.0:
             values = {n: scale_param(n, v, k) for n, v in values.items()}
             bounds = {n: sorted(scale_param(n, float(v), k) for v in ci) for n, ci in bounds.items()}

@@ -1,38 +1,30 @@
 /* RBD builder: the "Outage history" tab (OutageHistory.jsx). */
 .outage-history { display: flex; flex-direction: column; gap: var(--space-3); max-width: 1100px; }
-.outage-history > .hint { margin: 0; }
+.outage-history > .text-muted { margin: 0; }
 
 .outage-import { display: flex; flex-direction: column; gap: var(--space-2); padding: var(--space-3) var(--space-4); }
-.outage-import .hint { margin: 0; }
-.outage-import-src { display: flex; gap: var(--space-3); align-items: stretch; flex-wrap: wrap; }
-.outage-paste {
-  flex: 1 1 360px; min-width: 0; font-family: var(--font-mono); font-size: var(--fs-12); line-height: var(--lh-12);
-  border: 1px solid var(--border); border-radius: var(--radius-md); padding: var(--space-2) var(--space-3); background: var(--bg-surface);
-  color: var(--text); resize: vertical;
-}
+.outage-import .text-muted { margin: 0; }
+.outage-paste-field { flex: 1 1 360px; }
+.ctl.outage-paste { min-height: calc(6 * var(--lh-12) + 2 * var(--space-2)); font-family: var(--font-mono); font-size: var(--fs-12); line-height: var(--lh-12); }
 .outage-import-side { display: flex; flex-direction: column; gap: var(--space-2); flex: 0 1 200px; min-width: 160px; }
 .outage-file {
-  display: inline-flex; align-items: center; justify-content: center; cursor: pointer; font-size: var(--fs-13);
+  display: inline-flex; align-items: center; justify-content: center; cursor: pointer; font-size: var(--fs-13); line-height: var(--lh-13);
   border: 1px solid var(--border); border-radius: var(--radius-md); padding: var(--space-2) var(--space-3); background: var(--bg-surface);
 }
 .outage-file:hover { border-color: var(--accent); color: var(--accent-text); }
-.outage-input {
-  border: 1px solid var(--border); border-radius: var(--radius-md); padding: var(--space-1-5) var(--space-2); font-size: var(--fs-13); min-width: 0;
-  background: var(--bg-surface); color: var(--text);
-}
-.outage-input:focus { outline: none; border-color: var(--accent); box-shadow: var(--focus-ring); }
 
 .outage-mapper { display: flex; flex-direction: column; gap: var(--space-2); }
 .outage-map-fields { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--space-2); }
+/* Whole words here ("Duration"), where the fit form's fields have a letter or two. */
+.outage-map-fields .map-badge { width: 5rem; }
 .outage-opts { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--space-2) var(--space-3); }
-.outage-opts label { display: flex; flex-direction: column; gap: var(--space-1); font-size: var(--fs-12); color: var(--text-secondary); }
 
 .outage-check p { margin: 0 0 var(--space-2); }
 .outage-assets { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: var(--space-1-5) var(--space-3); }
-.outage-asset { display: grid; grid-template-columns: minmax(70px, 1fr) auto minmax(120px, 1.2fr); gap: var(--space-2); align-items: center; font-size: var(--fs-13); }
+.outage-asset { display: grid; grid-template-columns: minmax(70px, 1fr) auto minmax(120px, 1.2fr); gap: var(--space-2); align-items: center; font-size: var(--fs-13); line-height: var(--lh-13); }
 .outage-asset-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 500; }
 .outage-asset.unmapped .outage-asset-name { color: var(--danger-text); }
-.outage-notes { margin: 0; padding-left: var(--space-4); font-size: var(--fs-13); color: var(--text-secondary); display: flex; flex-direction: column; gap: var(--space-1); }
+.outage-notes { margin: 0; padding-left: var(--space-4); display: flex; flex-direction: column; gap: var(--space-1); }
 .outage-errors ul { margin: var(--space-1-5) 0 0; padding-left: var(--space-4); }
 
 .outage-bar, .outage-window { display: flex; flex-wrap: wrap; gap: var(--space-2); align-items: center; }
@@ -40,10 +32,9 @@
 .outage-window .outage-input { width: 150px; }
 
 .outage-chart { width: 100%; min-width: 0; }
-.outage-table td { white-space: nowrap; }
 
 @media (max-width: 720px) {
-  .outage-map-fields { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .outage-map-fields { grid-template-columns: minmax(0, 1fr); }
   .outage-opts { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .outage-import-side { flex: 1 1 100%; }
   .outage-bar > :first-child { min-width: 0; flex: 1 1 100%; }

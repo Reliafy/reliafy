@@ -6,6 +6,7 @@ A few tools, each with actions (maintenance_<area>(action, ...)) or kinds
 arguments, and plan gating, the heavy slots and the usage log go by
 tool.action."""
 
+from backend.maintenance import runtime as maintenance_runtime
 from datetime import datetime, timezone
 
 import json
@@ -29,7 +30,6 @@ def env(monkeypatch):
     from backend.maintenance.service import PROJECTORS
     from backend.maintenance.store import GraphStore
     from backend.routers import ingest as ingest_router
-    from backend.routers import maintenance as router
     from backend.services import tokens
 
     monkeypatch.setattr(config, "AUTH_DISABLED", False)
@@ -39,7 +39,7 @@ def env(monkeypatch):
     test_db = mongomock.MongoClient()["reliafy_maint_mcp"]
     monkeypatch.setattr(db, "_db", test_db)
     monkeypatch.setattr(db, "_simulated", True)
-    monkeypatch.setattr(router, "_store", GraphStore(":memory:", PROJECTORS))
+    monkeypatch.setattr(maintenance_runtime, "_store", GraphStore(":memory:", PROJECTORS))
     ingest_router._hits.clear()
     test_db.users.insert_one({"_id": UID, "email": "m@example.org", "name": "M", "email_verified": True})
     mcp_tools.register()
@@ -108,7 +108,8 @@ def test_one_tool_with_every_areas_actions(env):
     assert set(tools) == EXPECTED_TOOLS == set(mcp_tools.TOOL_NAMES)
     t = tools["maintenance"]
     _, table = mcp_tools.TOOL_TABLES["maintenance"]
-    assert t.input_schema["properties"]["action"]["enum"] == [a for a in table if not a.startswith("graph_")]
+    assert t.input_schema["properties"]["action"]["enum"] == [a for a in table if not a.startswith("graph_")
+                                                               and a not in mcp_tools.GUIDE_ONLY]
     assert set(t.input_schema["properties"]) == {"action", "args"}
     assert t.input_schema["properties"]["args"] == {"type": "object"}
     assert "Arguments go in args: guide(action='maintenance.<action>') lists them." in t.description
@@ -123,6 +124,8 @@ def test_one_tool_with_every_areas_actions(env):
     # rcm.optimise (Nov 2026) took the enum to 5,909: trimmed (the args help, the action's name), never raised.
     # get.operations (Nov 2026) took it to 5,916: the args object's description left out of this one
     # tool's schema (its intro says where arguments are), 5,861.
+    # products.changes / apply / undo / revise / follow_design (Dec 2026) would take it to 5,989: they answer
+    # but aren't listed (GUIDE_ONLY; guide topic products names them).
     assert len(t.description) < 7_800 and len(json.dumps(t.input_schema)) < 5_900
     for action, (required, optional, _) in table.items():
         own = mcp_server.ACTION_SCHEMAS[("maintenance", action)]
@@ -300,7 +303,7 @@ def test_the_guide_by_topic(env):
     index, pages, bad = _session(env["token"], flow)
     assert set(index["topics"]) == {"start", "model", "register", "plan", "run", "learn", "modelling", "decide", "data",
                                     "classes", "conditions", "structure", "signals", "failures", "products", "apply",
-                                    "operating_plan", "forecast"}
+                                    "operating_plan", "forecast", "import", "approvals", "stores"}
     apply = pages["apply"]["guide"]
     assert "maintenance apply" in apply and "@p" in apply and "confirm" in apply and "dry_run" in apply
     structure = pages["structure"]["guide"]
@@ -336,7 +339,7 @@ def test_read_only_token_reads_but_cant_write(env):
                 await client.call_tool("maintenance", {"action": "guide", "topic": "data"}),
                 await _get(client, "position", "nope"),
                 await _do(client, "maintenance", "positions.create", name="Pump"),
-                await _do(client, "maintenance", "workspace.set_time_zone", time_zone="Australia/Brisbane"))
+                await _do(client, "maintenance", "workspace.time_zone", time_zone="Australia/Brisbane"))
 
     overview, locations, guide, missing, create, tz = _session(read, flow)
     assert not overview.is_error and not locations.is_error and not guide.is_error
@@ -430,7 +433,7 @@ def test_fitting_a_class_model_is_pro_only_but_the_tools_other_actions_are_not(f
         names = {t.name for t in (await client.list_tools()).tools}
         assert "maintenance" in names
         _ok(await _do(client, "maintenance", "positions.create", name="Pump", position_class="Pool pump"))
-        costs = await _do(client, "maintenance", "reliability.set_class_costs", position_class="Pool pump",
+        costs = await _do(client, "maintenance", "reliability.class_costs", position_class="Pool pump",
                           planned_cost=100, failure_cost=1000)
         fit = await _do(client, "maintenance", "reliability.fit_class_model", position_class="Pool pump")
         return costs, fit
@@ -459,9 +462,8 @@ def _fitted_class(name="Pool pump"):
     """Two pumps of a class with items in and the class's model, as fit_class_model
     records it (straight into the store the MCP tools read)."""
     from backend.maintenance.service import Maintenance, class_id
-    from backend.routers import maintenance as router
 
-    m = Maintenance(router._store, UID, UID)
+    m = Maintenance(maintenance_runtime._store, UID, UID)
     for i in (1, 2):
         pid = m.create_position(f"Pump {i}", position_class=name)["id"]
         m.fit(pid, new_item={"name": f"Pump {i}"}, on="2025-01-01")
@@ -492,9 +494,8 @@ def test_a_class_forecast_over_mcp(env):
 
 def test_a_class_with_no_model_says_so_in_words_and_names_the_tool_over_mcp(env):
     from backend.maintenance.service import Maintenance
-    from backend.routers import maintenance as router
 
-    m = Maintenance(router._store, UID, UID)
+    m = Maintenance(maintenance_runtime._store, UID, UID)
     m.create_position("Feed pump", position_class="Feed pump")
 
     async def flow(client):
@@ -512,11 +513,10 @@ def test_spares_stock_levels_over_mcp(env):
     # plan with maintenance get.class_forecast / spares_plan.
     from backend import mcp_server
     from backend.maintenance.service import Maintenance
-    from backend.routers import maintenance as router
 
     assert "maintenance_get.spares_plan" in mcp_server.HEAVY_TOOLS
     _fitted_class()
-    m = Maintenance(router._store, UID, UID)
+    m = Maintenance(maintenance_runtime._store, UID, UID)
     positions = [p["id"] for p in m.s.nodes(UID, "Position")]
 
     async def flow(client):
@@ -601,7 +601,7 @@ def test_notes_and_reading_corrections_over_mcp(env):
                                reason="duplicate"))
         read = _ok(await _get(client, "measurement_point", point["id"]))
 
-        fitted = _ok(await _do(client, "maintenance", "fitments.fit", position_id=pos["id"], item_name="Pump"))
+        fitted = _ok(await _do(client, "maintenance", "fitments.fit", position_id=pos["id"], item_name="Pump", date_unknown=True))
         item_id = fitted["fitted"]["item"]["id"]
         _ok(await _do(client, "maintenance", "items.update", item_id=item_id, notes="Diagnosis: worn bearing"))
         item = _ok(await _do(client, "maintenance", "items.update", item_id=item_id, append_note="Bearing ordered"))
@@ -692,7 +692,7 @@ def test_structured_fields_through_mcp(env):
         assert bad.is_error and "http" in bad.content[0].text
         _ok(await _do(client, "maintenance", "attachments.add_document", url="https://example.com/ds",
                       position_class="Pool pump", kind="datasheet"))
-        cls = _ok(await _do(client, "maintenance", "reliability.set_class_costs", position_class="Pool pump",
+        cls = _ok(await _do(client, "maintenance", "reliability.class_costs", position_class="Pool pump",
                             replacement_cost={"amount": 800}))
         assert cls["replacement_cost"]["amount"] == 800 and cls["documents"][0]["kind"] == "datasheet"
         assert cls["costs"]["planned_cost"] is None
@@ -733,7 +733,7 @@ def test_a_parts_list_through_mcp(env):
         detail = _ok(await _get(client, "work_order", wo["id"]))
         closed = _ok(await _do(client, "maintenance", "work_orders.close", work_order_id=wo["id"],
                                actions=[{"kind": "replace", "part_id": part, "from_location_id": store}]))
-        removed = _ok(await _do(client, "maintenance", "parts.remove_from_position", listing_id=lid))
+        removed = _ok(await _do(client, "maintenance", "parts.remove_listing", listing_id=lid))
         return overview, cover, changed, got, position, detail, closed, removed
 
     overview, cover, changed, got, position, detail, closed, removed = _session(env["token"], flow)
@@ -790,7 +790,7 @@ def test_positions_and_locations_through_mcp(env):
         assert mcc["location"]["display"] == "Site › Substation 2"
         feeder = _ok(await _do(client, "maintenance", "positions.create", name="Feeder 13", parent_id=mcc["id"]))
         assert feeder["location"]["inherited_from"]["name"] == "MCC-3"
-        pos = _ok(await _do(client, "maintenance", "fitments.fit", position_id=feeder["id"], item_name="Breaker"))
+        pos = _ok(await _do(client, "maintenance", "fitments.fit", position_id=feeder["id"], item_name="Breaker", date_unknown=True))
         iid = pos["fitted"]["item"]["id"]
         refused = await _do(client, "maintenance", "items.place", item_id=iid, location_id=site)
         assert refused.is_error and "position's location instead (its location_id)" in refused.content[0].text
@@ -848,9 +848,9 @@ def test_the_workspaces_time_zone_over_mcp(env):
     async def flow(client):
         before = _ok(await client.call_tool("maintenance", {"action": "overview"}))
         assert before["time_zone"] is None and before["today"]
-        bad = await _do(client, "maintenance", "workspace.set_time_zone", time_zone="Mars/Olympus_Mons")
+        bad = await _do(client, "maintenance", "workspace.time_zone", time_zone="Mars/Olympus_Mons")
         assert bad.is_error and "isn't a time zone" in bad.content[0].text
-        assert _ok(await _do(client, "maintenance", "workspace.set_time_zone", time_zone="Australia/Brisbane")) == {
+        assert _ok(await _do(client, "maintenance", "workspace.time_zone", time_zone="Australia/Brisbane")) == {
             "time_zone": "Australia/Brisbane"}
         after = _ok(await client.call_tool("maintenance", {"action": "overview"}))
         assert after["time_zone"] == "Australia/Brisbane"
@@ -861,6 +861,21 @@ def test_the_workspaces_time_zone_over_mcp(env):
     after = _session(env["token"], flow)
     assert after["today"] == time_zones.today("Australia/Brisbane").isoformat()
     assert env["db"].users.find_one({"_id": UID})["time_zone"] == "Australia/Brisbane"
+
+
+def test_a_time_zone_set_before_the_app_was_ever_opened_is_kept(env, monkeypatch):
+    """A self-hosted app set up by an agent first has no profile yet: the zone was answered as set and lost."""
+    from backend import config
+
+    monkeypatch.setattr(config, "AUTH_DISABLED", True)
+
+    async def flow(client):
+        assert _ok(await _do(client, "maintenance", "workspace.time_zone", time_zone="Australia/Brisbane")) == {
+            "time_zone": "Australia/Brisbane"}
+        return _ok(await client.call_tool("maintenance", {"action": "overview"}))
+
+    env["db"].users.delete_one({"_id": config.DEV_USER_ID})
+    assert _session("", flow)["time_zone"] == "Australia/Brisbane"
 
 
 def test_tasks_on_items_and_locations_through_mcp(env):
@@ -926,7 +941,7 @@ def test_item_classes_and_the_nameplate_flow_over_mcp(env):
                                       "restore_condition", "apply_condition", "exclude_condition",
                                       "remove_condition", "import_conditions"]
         assert [a.split(".", 1)[1] for a in enum if a.startswith("manufacturers.")] == [
-            "create", "update", "merge", "retire", "restore", "link", "link_by_name"]
+            "create", "update", "merge", "retire", "restore", "link", "link_names"]
         assert _ok(await _list(client, "item_classes"))["tree"] == []
         dry = _ok(await _do(client, "maintenance", "item_classes.load_starter"))
         assert dry["dry_run"] and dry["source"] == "Reliafy starter taxonomy"
@@ -945,7 +960,7 @@ def test_item_classes_and_the_nameplate_flow_over_mcp(env):
 
         pos = _ok(await _do(client, "maintenance", "positions.create", name="Fire pump 1"))
         fitted = _ok(await _do(client, "maintenance", "fitments.fit", position_id=pos["id"], item_name="Fire pump",
-                               manufacturer="K.S.B."))
+                               manufacturer="K.S.B.", date_unknown=True))
         item_id = fitted["fitted"]["item"]["id"]
         assert _ok(await _get(client, "manufacturer_match", text="K.S.B."))["match"] is None
         ksb = _ok(await _do(client, "maintenance", "manufacturers.create", name="KSB", aliases=["KSB SE & Co. KGaA"]))
@@ -960,7 +975,7 @@ def test_item_classes_and_the_nameplate_flow_over_mcp(env):
         assert wrong.is_error and "m3/h" in wrong.content[0].text
         listed = _ok(await _list(client, "items", item_class_id=pump["id"]))
         by_maker = _ok(await _list(client, "parts", manufacturer_id=ksb["id"]))
-        linked = _ok(await _do(client, "maintenance", "manufacturers.link_by_name", dry_run=False))
+        linked = _ok(await _do(client, "maintenance", "manufacturers.link_names", dry_run=False))
         exported = _ok(await _list(client, "item_classes", format="csv"))
         imported = _ok(await _do(client, "maintenance", "item_classes.import", csv="path,code\nSkids > Pump skid,SK\n"))
         both = await _do(client, "maintenance", "item_classes.import")
@@ -1116,7 +1131,7 @@ def test_a_delete_and_its_undo_through_mcp(env):
     async def flow(client):
         top = _ok(await _do(client, "maintenance", "positions.create", name="Propulsion"))
         motor = _ok(await _do(client, "maintenance", "positions.create", name="Motor", parent_id=top["id"]))
-        _ok(await _do(client, "maintenance", "fitments.fit", position_id=motor["id"], item_name="M1"))
+        _ok(await _do(client, "maintenance", "fitments.fit", position_id=motor["id"], item_name="M1", date_unknown=True))
         preview = _ok(await _do(client, "maintenance", "positions.retire", position_id=top["id"], cascade=True,
                                 dry_run=True))
         done = _ok(await _do(client, "maintenance", "positions.retire", position_id=top["id"], cascade=True))
@@ -1124,9 +1139,10 @@ def test_a_delete_and_its_undo_through_mcp(env):
         return preview, done, back
 
     preview, done, back = _session(env["token"], flow)
-    assert preview["dry_run"] and preview["positions_inside"] == 1 and preview["items_unfitted"] == 1
-    assert done["positions"] == 2 and len(done["items_unfitted"]) == 1
-    assert back["positions_restored"] == 2 and back["items_refitted"] == 1
+    assert preview["dry_run"] and preview["positions_inside"] == 1 and preview["items_retired"] == 1
+    assert [i["name"] for i in preview["retired_items"]] == ["M1"]
+    assert done["positions"] == 2 and len(done["items_retired"]) == 1
+    assert back["positions_restored"] == 2 and back["items_restored"] == 1 and back["items_refitted"] == 1
 
 
 def test_a_consumable_used_through_the_record_action(env):
@@ -1153,11 +1169,10 @@ def test_an_item_class_fleet_over_mcp_and_rest(env):
     from backend.main import app
     from backend.maintenance import position_models as pm
     from backend.maintenance.service import Maintenance
-    from backend.routers import maintenance as router
     from backend.services import samples
 
     samples.seed_samples(env["db"])
-    m = Maintenance(router._store, UID, UID)
+    m = Maintenance(maintenance_runtime._store, UID, UID)
     day = lambda ago: (date.fromisoformat(m.today()) - timedelta(days=ago)).isoformat()  # noqa: E731
     pump = m.create_item_class("Pump")["id"]
     load = m.create_condition("Load", kind="value")["id"]
@@ -1225,10 +1240,9 @@ def test_a_class_model_by_use_over_mcp(env):
     """unit on class_life_data, fit_class_model and plan_economics: the belts' lives in
     flight hours from their air vehicles' counters (test_maintenance_class_life_by_use)."""
     from backend.maintenance.service import Maintenance
-    from backend.routers import maintenance as router
     from backend.tests.test_maintenance_class_life_by_use import FLEET, _fleet
 
-    m = Maintenance(router._store, UID, UID)
+    m = Maintenance(maintenance_runtime._store, UID, UID)
     _fleet(m)
     m.set_class_costs("Generator belt", planned_cost=200, failure_cost=3000)
 
@@ -1255,11 +1269,10 @@ def test_spares_for_the_year_and_a_stock_count_over_mcp_and_rest(env):
     from backend import mcp_server
     from backend.main import app
     from backend.maintenance.service import Maintenance
-    from backend.routers import maintenance as router
 
     assert {"maintenance_get.spares_year", "maintenance_get.package_parts"} <= set(mcp_server.HEAVY_TOOLS)
     _fitted_class()
-    m = Maintenance(router._store, UID, UID)
+    m = Maintenance(maintenance_runtime._store, UID, UID)
     positions = [p["id"] for p in m.s.nodes(UID, "Position") if p.get("position_class")]
     store = m.create_location("Plant room")["id"]
 

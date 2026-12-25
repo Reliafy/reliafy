@@ -2,8 +2,13 @@
 // top, and its Edit pane's form, checked, and turned into the update's body
 // (only what changed). Pure: no React, so the tests can hold it.
 import { cadenceWords, daysLate } from "./lsaTab.js";
+import { lateBy, lateVisit } from "./visitLate.js";
+import { taskEveryText } from "./taskEvery.js";
 import { doneText } from "./maintenanceOrders.js";
-import { formatDate } from "./dates.js";
+import { formatDay } from "./dates.js";
+import { formatDecimals } from "./format.js";
+import { exactCost } from "./money.js";
+import { visitHeldOn } from "./visitMoves.js";
 import { CALENDAR, cadenceOf, formFromPackage, howOftenProblem, packageBody } from "./howOften.js";
 
 // A package's cadence is edited with the shared "How often" control (HowOften.jsx).
@@ -17,7 +22,7 @@ const plural = (n, one, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
 export function visitDay(iso, today = null) {
   if (!iso) return "";
   const sameYear = !!today && String(today).slice(0, 4) === String(iso).slice(0, 4);
-  return formatDate(String(iso).slice(0, 10), { weekday: true, year: !sameYear }) || String(iso);
+  return formatDay(iso, { weekday: true, year: !sameYear }) || String(iso);
 }
 
 // A package as its page shows it with work management turned off (workManagement.js): a
@@ -30,7 +35,8 @@ export function packageWithoutWorkOrders(pkg, workOrders = true) {
   };
 }
 
-// The page's first line, the answer first: "Every Saturday, next visit Sat 14 Nov; 1 visit late".
+// The page's first line, the answer first: "Every Saturday, next visit Sat 14 Nov", "Every month on the
+// 10th, visit of Thu 10 Sep still to do; 3 visits late, by 66 days".
 export function packageSentence(pkg, today = null) {
   if (!pkg) return "";
   const cadence = cadenceWords(pkg) || "No timing set";
@@ -43,17 +49,35 @@ export function packageSentence(pkg, today = null) {
     return parts[0] + ".";
   }
   const wo = pkg.open_work_order;
-  if (wo) parts[0] += `, visit of ${visitDay(wo.visit_on, today)} open (#${wo.number})`;
-  else if (pkg.next_visit) parts[0] += `, next visit ${visitDay(pkg.next_visit, today)}`;
+  if (wo) parts[0] += `, visit of ${visitDay(visitHeldOn(wo), today)} open (#${wo.number})`;
+  else if (pkg.owed_visit) {
+    const until = !pkg.owed_visit.late && pkg.owed_visit.on_time_until;
+    parts[0] += `, visit of ${visitDay(visitHeldOn(pkg.owed_visit), today)} still to do${until ? `, on time until ${visitDay(until, today)}` : ""}`;
+  } else if (pkg.next_visit) parts[0] += `, next visit ${visitDay(pkg.next_visit, today)}`;
   else parts[0] += ", no visit due";
   const late = daysLate(pkg, today);
   if (late > 0) {
-    const missed = Math.max(1, wo?.visits_missed || 0);
-    parts.push(`${plural(missed, "visit")} late, by ${plural(late, "day")}`);
+    const visit = lateVisit(pkg);
+    const missed = Math.max(1, visit?.visits_missed || 0);
+    parts.push(`${plural(missed, "visit")} late, by ${lateBy(visit, late)}`);
   }
   if (pkg.season && pkg.in_season === false) parts.push(`out of season (${pkg.season.text})`);
   return parts.join("; ") + ".";
 }
+
+// Its on-time window in words: in days, or by the hour meter; in hours on a package that goes by
+// dates it's kept but can't be counted.
+export function onTimeText(pkg) {
+  const tol = pkg?.tolerance;
+  if (!tol?.amount) return "";
+  const n = plural(Number(tol.amount), tol.unit === "hours" ? "hour" : "day");
+  if (tol.unit !== "hours") return `${n} after the visit date`;
+  return tol.enforced ? `${n} after the visit is due, on its hour meter`
+    : `${n} after the visit date (not counted: its visits are on dates)`;
+}
+
+// A task's own interval, with its second limit: "every 500 hours or 6 months", "every month", "the first Saturday of every month".
+export const everyText = (task) => (task.rule_text ? taskEveryText(task) : `every ${taskEveryText(task).replace(/^1 /, "")}`);
 
 // A visit rule in words, for a task's row: "every visit", "every 4th visit (the first, then every 4th)".
 export function ruleOf(task) {
@@ -80,6 +104,13 @@ export function initialForm(pkg) {
     shutIdle: pkg?.shutdown ? pkg.shutdown.idle_ageing !== false : true,
   };
 }
+
+// What each shutdown visit takes: "Off-line 72 h each time · costs $18,000 · idle items don't age".
+export const shutdownWords = (sd) => [
+  `Off-line ${formatDecimals(sd.duration_hours)} h each time`,
+  sd.cost != null ? `costs ${exactCost(sd.cost)}` : null,
+  sd.idle_ageing === false ? "idle items don't age" : null,
+].filter(Boolean).join(" · ");
 
 // The shutdown the form says (null: an ordinary package); its scope and dates are kept as they are.
 export function shutdownOf(pkg, form) {
@@ -112,7 +143,7 @@ export function formProblem(form, pkg) {
     if (pkg?.parent) return "A layer visits on its top package's dates: make the top package the shutdown.";
     if (!(Number(form.shutHours) > 0)) return "Say how long the shutdown takes the position off-line, in hours.";
     if (form.shutCost !== "" && !(Number(form.shutCost) >= 0)) return "The shutdown's cost is 0 or more.";
-    if (form.timing !== "fixed" && !pkg?.shutdown?.dates) return "A shutdown is on set dates: choose Set dates.";
+    if (form.timing !== "fixed" && !pkg?.shutdown?.dates) return "A shutdown is on the plan's dates: count the next one from The plan's dates.";
   }
   for (const [id, r] of Object.entries(form.rules)) {
     if (r.rule === "nth" && !whole(r.nth, 2, 100)) {
@@ -134,7 +165,7 @@ export function editBody(pkg, form) {
   if ((form.visitCost ?? "") !== start.visitCost) body.visit_cost = form.visitCost === "" ? null : Number(form.visitCost);
   if (form.timing !== start.timing || JSON.stringify(form.how) !== JSON.stringify(start.how)) {
     body.timing = pkg?.parent ? "fixed" : form.timing;
-    // Counted from the last visit: no pattern (the next is the close date plus the interval).
+    // Counted from the day it was done: no pattern (the next is the close date plus the interval).
     Object.assign(body, packageBody(body.timing === "fixed" ? form.how : { ...form.how, ...cadenceOf(form.how), type: "interval" }));
   }
   if (!pkg?.parent && (form.tolerance !== start.tolerance || form.toleranceUnit !== start.toleranceUnit)) {

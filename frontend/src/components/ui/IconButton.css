@@ -1,0 +1,32 @@
+/* IconButton (IconButton.jsx; docs/design-system/components/IconButton.md): a square button
+   that is only an icon. control-md (control-sm small), control-lg on a phone. Ghost by
+   default: no fill or outline until hovered; secondary: outlined on white. */
+button.icon-btn {
+  flex: none;
+  box-sizing: border-box;
+  width: var(--control-md);
+  height: var(--control-md);
+  min-height: 0;
+  padding: 0;
+  gap: 0;
+  justify-content: center;
+  border: 1px solid transparent;
+  border-radius: var(--radius-md);
+  background: transparent;
+  color: var(--text-secondary);
+  box-shadow: none;
+  font-size: var(--fs-16);
+  line-height: var(--lh-16);
+  font-weight: 600;
+}
+button.icon-btn:hover:not(:disabled) { background: var(--bg-subtle); color: var(--text); }
+button.icon-btn svg { width: var(--icon-md); height: var(--icon-md); }
+button.icon-btn.icon-btn-secondary { border-color: var(--border); background: var(--bg-surface); }
+button.icon-btn.icon-btn-secondary:hover:not(:disabled) { background: var(--bg-subtle); color: var(--text); }
+button.icon-btn[aria-pressed="true"],
+button.icon-btn[aria-pressed="true"]:hover:not(:disabled) { border-color: var(--accent-border); background: var(--accent-subtle); color: var(--accent-text); }
+button.icon-btn.icon-btn-sm { width: var(--control-sm); height: var(--control-sm); }
+button.icon-btn.icon-btn-sm svg { width: var(--icon-sm); height: var(--icon-sm); }
+@media (max-width: 720px) {
+  button.icon-btn, button.icon-btn.icon-btn-sm { width: var(--control-lg); height: var(--control-lg); }
+}

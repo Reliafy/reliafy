@@ -109,6 +109,7 @@ rf.download_document(document_id, "manual.pdf")
 
 reliafy.push_usage(fleet_id, [{"name": "Truck 01", "current_use": 5230}])
 reliafy.push_readings([{"tag": "PT-101", "value": 4.2}])
+reliafy.push_history(file="changes.csv", profile="Plant system")   # Reliafy Maintenance: items fitted, removed, failed
 reliafy.push_lives(dataset_id, file="new_failures.csv")
 ```
 
@@ -171,8 +172,11 @@ reliafy fit failures.csv --dist best --criterion bic   # Best fit ranked by aic 
 reliafy push model.json                          # {distribution, params | data, name?, unit?}
 reliafy upload bearings.xlsx --name Bearings
 reliafy upload --notation "120, 310, [400, 450], 1000+" --name Seals --unit hours   # a few lives typed in
-reliafy upload replacements.csv --x-col fleet_hours --one-stream --record-end 216000   # one stream of events, observed to 216000
+reliafy upload returns.csv --layout warranty --name Returns --unit months   # a warranty table (Nevada chart)
+reliafy upload failures.csv --x-col hours --i-col truck --tr-col record_end --unit hours   # several machines' failures, each with its own end of record
+reliafy upload replacements.csv --x-col fleet_hours --one-stream --record-end 90000   # one stream of events, observed to 90000
 reliafy import rbd plant.xml
+reliafy import rbd tree.xml --as-fault-tree   # Open-PSA or Galileo top events as fault trees (keeps NOT gates)
 reliafy import rcm fmea.csv --position POSITION_ID --dry-run   # an RCM worksheet or task plan, previewed
 reliafy analyse fault_tree --fault-tree-id TREE_ID  # a saved fault tree's top event, cut sets and importance
 reliafy photo add IMG_*.jpg --to POSITION_ID --caption Nameplate
@@ -186,7 +190,7 @@ reliafy ingest snapshot burst.json               # a signal channel's snapshot (
 reliafy maintenance progression.time_to_limit --point-id BAND_POINT_ID   # when a watched band reaches its limit (a range, not a date)
 reliafy maintenance progression.series --point-id BAND_POINT_ID          # the band as a degradation series (rows and CSV)
 reliafy maintenance products.build --product-id PRODUCT_ID --serial 0007            # what it would make (a dry run)
-reliafy maintenance products.build --product-id PRODUCT_ID --serial 0007 --dry-run false   # build the item
+reliafy maintenance products.build --product-id PRODUCT_ID --serial 0007 --on 2025-06-02 --dry-run false   # build the item, built on that day
 reliafy maintenance get.design_rollup --id DESIGN_POSITION_ID   # one design position across every item built
 reliafy maintenance get.item_class --id ITEM_CLASS_ID --fleet true   # a class's positions, with risk now where a model is linked
 reliafy apply ops.json --run                     # maintenance changes in one call (dry run without --run)

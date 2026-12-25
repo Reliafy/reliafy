@@ -9,9 +9,12 @@
 // drawn by ModelTable.jsx. The links come from GET /api/maintenance/position-models.
 
 import { classKey } from "./positionClass.js";
+import { formatBound, formatCount, formatNumber, formatPlain, roundSig } from "./format.js";
 import { handbookCovariates } from "./predictions.js";
 import { isCovariateId, lineConditions } from "./covariate.js";
 import { strategiesFor, strategyKey } from "./positionStrategy.js";
+import { LEVEL_TEXT, levelPct } from "./levels.js";
+import { readEntry } from "./modelPickerSource.js";
 
 export const MODEL_TYPE = "pmodel";
 export const isModelRow = (r) => r?.type === MODEL_TYPE;
@@ -26,41 +29,38 @@ const blank = () => ({ n: 0, stale: 0, missing: 0 });
 export const MODEL_COLUMNS = [
   { id: "kind", label: "Kind", width: 150 },
   { id: "source", label: "Source", width: 230 },
-  { id: "numbers", label: "Headline", width: 260, title: "The model's main numbers in its unit, with 90% bounds where it has them" },
-  { id: "mean", label: "Mean life", width: 150, num: true, title: "The mean life, with its 90% lower bound" },
-  { id: "b10", label: "B10 life", width: 150, num: true, usual: false, title: "The age by which 10% have failed, with its 90% lower bound" },
-  { id: "quality", label: "Confidence", width: 150, title: "How much data is behind it, in a word" },
+  { id: "numbers", label: "Headline", width: 260, title: `The model's main numbers in its unit, with ${LEVEL_TEXT} bounds where it has them` },
+  { id: "mean", label: "Mean life", width: 150, num: true, title: `The mean life, with its ${LEVEL_TEXT} lower bound` },
+  { id: "b10", label: "B10 life", width: 150, num: true, usual: false, title: `The age by which 10% have failed, with its ${LEVEL_TEXT} lower bound` },
+  { id: "quality", label: "Data behind it", width: 150, title: "Typed in, not fitted to data: where the numbers came from (Supplier's figure, Handbook, Our estimate), else Assumed. Rough, Fair or Good: how many failures it was fitted to. Check: the fit came with a warning" },
   { id: "used", label: "Used by", width: 150, title: "RCM decisions that link it as evidence, and RBD blocks on it" },
 ];
 export const MODEL_USUAL = MODEL_COLUMNS.filter((c) => c.usual !== false).map((c) => c.id);
 export const MODEL_TREE_HEAD = "Position, its models and their missions";
 
-// A number to 3–4 significant figures, thousands separated; "—" for none.
+// A number in the app's shared format (format.js formatNumber: three significant figures,
+// thousands separated), so a model's mean life reads the same here as on its own page (it was
+// four figures here, 5,324 h beside the page's 5,320 h); "—" for none.
 export function fmt(v) {
-  const x = Number(v);
-  if (v == null || !Number.isFinite(x)) return "—";
-  if (x !== 0 && (Math.abs(x) < 0.001 || Math.abs(x) >= 1e9)) return x.toPrecision(3);
-  const sig = Math.abs(x) >= 1000 ? 4 : 3;
-  return Number(x.toPrecision(sig)).toLocaleString("en-AU", { maximumFractionDigits: 6 });
+  return formatNumber(v);
 }
 
 // The bound beside a fitted number: "1,410–2,530" (two-sided), or "≥ 467" (one-sided
 // lower). A B-life or mean life fitted with a prior carries its level (bayes_life.py):
-// "≥ 3,814 at 90% credible", as the saved model's page says it; a plain fit's
-// (``kind: "confidence"``) "≥ 3,810 at 90%". null with no bound.
+// "≥ 3,810 · 90% one-sided credible", as the saved model's page says it; a plain fit's
+// (``kind: "confidence"``) "≥ 3,810 · 90% one-sided". null with no bound.
 export function rangeBound(p) {
   if (!p || p.lower == null) return null;
-  if (p.upper != null) return `${fmt(p.lower)}–${fmt(p.upper)}`;
-  const word = p.kind === "confidence" ? "" : " credible";
-  const level = p.bound === "lower" && p.level ? ` at ${Math.round(p.level * 100)}%${word}` : "";
-  return `≥ ${fmt(p.lower)}${level}`;
+  if (p.upper != null) return formatBound(null, { lower: p.lower, upper: p.upper }, { level: p.level });
+  if (!(p.bound === "lower" && p.level)) return `≥ ${fmt(p.lower)}`;
+  return formatBound(null, { lower: p.lower }, { side: "lower", level: p.level, credible: p.kind !== "confidence" });
 }
 
 // A model's time unit as people write it ("Hours" → "hours").
 export const unitWord = (unit) => String(unit || "").trim().toLowerCase();
 
 // A level as a percentage: 0.9 → "90%".
-const pct = (level) => `${Math.round(Number(level || 0.9) * 100)}%`;
+const pct = (level) => levelPct(Number(level || 0.9));
 
 // What a model's intervals are, for a column or a legend: a Bayesian update's are
 // credible intervals at its level ("90% credible interval"), never "bounds" or
@@ -69,17 +69,16 @@ export const boundsLabel = (model) => (model?.credible ? `${pct(model.credible_l
   : `${pct(model?.ci_level ?? 0.9)} bounds`);
 
 // One number with its bounds and unit: "1,435 hours (1,234–1,669)"; a one-sided lower
-// bound: "1,239 hours (≥ 1,109)"; a credible interval (a Bayesian update, `level` its
-// level): "4.15 years, 90% credible 3.23–5.35".
+// bound: "1,239 hours (at least 1,109, 90% one-sided)"; a credible interval (a Bayesian
+// update, `level` its level): "4.15 years (3.23 to 5.35, 90% two-sided credible)".
 export function withBounds(n, level = 0.9) {
   if (!n) return "—";
   if (n.text) return n.text;
-  const u = n.unit ? ` ${unitWord(n.unit)}` : "";
   const lo = n.lower != null ? fmt(n.lower) : null;
   const hi = n.upper != null ? fmt(n.upper) : null;
-  if (n.bound === "credible") return `${fmt(n.value)}${u}${lo && hi ? `, ${pct(level)} credible ${lo}–${hi}` : ""}`;
-  const b = lo && hi ? ` (${lo}–${hi})` : lo && n.bound === "lower" ? ` (≥ ${lo})` : "";
-  return `${fmt(n.value)}${u}${b}`;
+  if (n.bound === "credible") return formatBound(n.value, { lower: n.lower, upper: n.upper }, { level, form: "sentence", unit: unitWord(n.unit), credible: true });
+  const side = lo && hi ? "two" : n.bound === "lower" ? "lower" : "two";
+  return formatBound(n.value, { lower: n.lower, upper: n.upper }, { side, form: "sentence", unit: unitWord(n.unit) });
 }
 
 const byId = (model, id) => (model?.numbers || []).find((n) => n.id === id) || null;
@@ -94,12 +93,17 @@ export function headline(model) {
   const lv = model.credible_level;
   const life = byId(model, "char_life");
   const shape = byId(model, "shape");
-  if (life) parts.push(`Life ${withBounds(life, lv)}`);
-  if (shape) parts.push(`shape ${withBounds(shape, lv)}`);
+  // A Weibull's parameters by their names (scale η, shape β), as the model pages give them; an
+  // accelerated-life model's is its characteristic life at the level named after it.
+  const alt = !!byId(model, "reference");
+  if (life) parts.push(`${alt ? "Characteristic life" : "Scale η"} ${withBounds(life, lv)}`);
+  if (shape) parts.push(`shape β ${withBounds(shape, lv)}`);
   const mtbf = byId(model, "mtbf");
   const rate = byId(model, "rate");
-  if (rate) parts.push(`Rate ${withBounds(rate)}`);
-  else if (mtbf) parts.push(`MTBF ${withBounds(mtbf)}`);
+  // A repairable model's rate is at the position's age ("at 3,200 hours (its age now)"), or says
+  // where it's taken when no age can be read (the end of its record, the model's horizon).
+  if (rate) parts.push(`Rate ${withBounds(rate)}${rate.at ? ` ${rate.at}` : ""}`);
+  else if (mtbf) parts.push(`MTBF ${withBounds(mtbf)}${mtbf.at ? ` ${mtbf.at}` : ""}`);
   if (model.trend) parts.push(model.trend);
   for (const id of ["threshold", "marker", "reference"]) {
     const n = byId(model, id);
@@ -120,13 +124,13 @@ export const b10Text = (model) => (byId(model, "b10") ? withBounds(byId(model, "
 // The data behind it in a few words: "30 failures, 0 suspensions", "6 units measured".
 export function countsText(model) {
   const c = model?.counts || {};
-  const n = (v, one, many = `${one}s`) => `${Number(v).toLocaleString("en-AU")} ${Number(v) === 1 ? one : many}`;
+  const n = (v, one, many = `${one}s`) => `${formatCount(v)} ${Number(v) === 1 ? one : many}`;
   if (c.units != null) return n(c.units, "unit measured", "units measured");
   if (c.blocks != null) {
     // Placeholders are counted through every sub-system ("27 of 27 basic blocks placeholders").
     const basic = c.basic_blocks;
     if (c.placeholders && basic != null && c.nested) {
-      return `${n(c.blocks, "block")}; ${Number(c.placeholders).toLocaleString("en-AU")} of ${n(basic, "basic block")} ${c.placeholders === 1 ? "is a placeholder" : "are placeholders"}`;
+      return `${n(c.blocks, "block")}; ${formatCount(c.placeholders)} of ${n(basic, "basic block")} ${c.placeholders === 1 ? "is a placeholder" : "are placeholders"}`;
     }
     return [n(c.blocks, "block"), c.placeholders ? n(c.placeholders, "placeholder") : ""].filter(Boolean).join(", ");
   }
@@ -235,18 +239,21 @@ export function graftModels(display, links = [], strategies = {}) {
 export function rollupText(r, open = false) {
   const s = open ? r.lsum : r.lall;
   if (!s?.n) return "";
-  const parts = [`${s.n.toLocaleString("en-AU")} model${s.n === 1 ? "" : "s"}`];
-  if (s.stale) parts.push(`${s.stale.toLocaleString("en-AU")} stale`);
-  if (s.missing) parts.push(`${s.missing.toLocaleString("en-AU")} missing`);
+  const parts = [`${formatCount(s.n)} model${s.n === 1 ? "" : "s"}`];
+  if (s.stale) parts.push(`${formatCount(s.stale)} stale`);
+  if (s.missing) parts.push(`${formatCount(s.missing)} missing`);
   // The model in use, where a position has several (its own life model, its RBD, its prediction).
   if (open && r.inUse && (r.lsum?.n || 0) > 1) parts.push(`in use: ${inUseWords(r.inUse)}`);
   return parts.join(" · ");
 }
 
 // A position with no model of its own whose class has a fitted one (`classModels`: the
-// position-models read's {class name: {failures, failures_now}}): "Its class has a model:
-// From the class… (1 new failure since its fit)"; "" otherwise. The class's model isn't the
-// position's until it's attached, so the roll-up never counts it.
+// position-models read's {class name: {failures, failures_now, out_of_date}}): "Its class has a
+// model: From the class…", and when the class's records differ from those the model was fitted on
+// (more or fewer failures or suspensions, changed dates: `out_of_date`, or failures_now above
+// failures from an older read) "(out of date: fitted on 8 failures, 5 suspensions; records now
+// 5 failures, 4 suspensions: refit it)"; "" otherwise. The class's model isn't the position's until
+// it's attached, so the roll-up never counts it.
 export function classModelHint(r, classModels, { short = false } = {}) {
   if (!r || r.type !== "pos" || (r.lsum?.n || 0) > 0) return "";
   // Keyed by the class's key: a built position's is its design position's ("design:<id>").
@@ -254,8 +261,10 @@ export function classModelHint(r, classModels, { short = false } = {}) {
   const cm = name && classModels ? classModels[name] : null;
   if (!cm) return "";
   const fresh = Number.isFinite(cm.failures_now) && Number.isFinite(cm.failures) ? cm.failures_now - cm.failures : 0;
-  const since = fresh > 0 ? ` (fitted before ${fresh.toLocaleString("en-AU")} new failure${fresh === 1 ? "" : "s"}: refit it)` : "";
-  if (short) return fresh > 0 ? `class model · ${fresh.toLocaleString("en-AU")} new failure${fresh === 1 ? "" : "s"} since` : "class model to attach";
+  const ood = cm.out_of_date?.text
+    || (fresh > 0 ? `${formatCount(fresh)} new failure${fresh === 1 ? "" : "s"} since it was fitted` : "");
+  if (short) return ood ? "class model · out of date" : "class model to attach";
+  const since = ood ? ` (out of date: ${ood.charAt(0).toLowerCase()}${ood.slice(1)}: refit it)` : "";
   return `No model here yet. Its class (${name}) has one: Life model › From the class…${since}`;
 }
 
@@ -282,6 +291,9 @@ export function rowActions(r, { viewOnly = null } = {}) {
   return [
     opensInPane(link) ? { id: "model-rbd-pane", label: "Open in the pane" } : { id: "model-open", label: "Open" },
     link.model?.path ? { id: "model-page", label: rbd ? "Open full page" : "Open in Models" } : null,
+    // Typed-in parameters (Assumed): its unit and numbers edited as a new version, without unlinking
+    // and entering them again; near the top, so it isn't folded under More.
+    link.model?.entered ? { id: "model-params-edit", label: "Edit unit and parameters…", ...off } : null,
     r.ref.many && !link.in_use ? { id: "model-use", label: "Use this one", ...off,
       title: viewOnly || "Make this the position's model in use: what its roll-up, the RCM and a parent's RBD take" } : null,
     rbd && link.source?.built_from != null ? { id: "model-rebuild", label: "Rebuild from what's inside…", ...off } : null,
@@ -297,12 +309,22 @@ export function rowActions(r, { viewOnly = null } = {}) {
     link.model_type === "model" && link.model?.adjustable ? { id: "model-adjust", label: "Adjust for conditions…", ...off } : null,
     // A life model (not an RBD or a prediction) can be snapshotted into one of the user's data libraries.
     isLifeModelLink(link) ? { id: "model-to-library", label: "Add to library…", pro: true, ...off } : null,
-    // Typed-in parameters (Assumed): changed in place, without unlinking and entering them again.
-    link.model?.entered ? { id: "model-params-edit", label: "Edit parameters…", ...off } : null,
+    // One saved life on many like positions (eight motors, #1011): the same model attached to each.
+    isLifeModelLink(link) ? { id: "model-use-on", label: "Use on several positions…", ...off } : null,
     strategy,
     rbd ? null : { id: "model-replace", label: "Replace with…", ...off },
     { id: "model-unlink", label: "Unlink…", danger: true, ...off },
   ].filter(Boolean);
+}
+
+// What a stale row's details say, and the button that puts it right: {text, action: {id, label} or null}. A class's
+// model is refitted on the class, so that one only says so; so does a row nobody here may change.
+export function staleSaid(link, { canEdit = true } = {}) {
+  if (!link?.stale) return null;
+  const action = !canEdit ? null : link.role === "fitted" ? { id: "model-refit", label: "Refit it…" }
+    : link.role === "bayesian" ? { id: "model-bayes", label: "Update it…" } : null;
+  // The button says what to do, so the words needn't.
+  return { text: action ? link.stale.replace(/(\. Refit it|: update it with (them|it))$/, "") : link.stale, action };
 }
 
 // A row whose model takes covariates that can be fixed at the position: {source, ref}, or null. An
@@ -338,7 +360,7 @@ export function lifeModelOf(links, positionId) {
 // The tab's chip: models behind their history or gone.
 export const MODEL_CHIPS = [
   { id: "stale", label: "Stale", rcmOnly: true, tab: "models",
-    title: "Fitted models with failures recorded since, and models that are gone", test: (r) => isModelRow(r) && !r.ref.strategy && (!!r.ref.link.stale || !r.ref.link.model) },
+    title: "Models fitted on other records than today's (out of date), and models that are gone", test: (r) => isModelRow(r) && !r.ref.strategy && (!!r.ref.link.stale || !r.ref.link.model) },
 ];
 
 // The positions to open when the tab opens: the way down to the one picked.
@@ -474,35 +496,71 @@ export const MODEL_POSITION_ITEMS = ["tree-rename"];
 // failure rate, in the model's unit. A handbook MTBF typed where a rate was asked for (90,000 as
 // 90,000 failures an hour) made a part that fails every 0.04 s.
 const ONE = { hours: "hour", days: "day", weeks: "week", months: "month", years: "year", cycles: "cycle" };
-export const unitOne = (unit) => ONE[unit] || String(unit || "unit").replace(/s$/, "");
+export const unitOne = (unit) => ONE[String(unit || "").trim().toLowerCase()] || String(unit || "unit").trim().replace(/s$/, "");
 
 export function exponentialLabel(expAs, unit) {
   return expAs === "rate" ? `Failure rate (failures per ${unitOne(unit)})` : `MTBF (mean ${unit || "time"} between failures)`;
 }
 
 // The parameters saved, by name (SurPyval's): an exponential's MTBF turned into its failure rate.
-export function enteredParams(distribution, names, values, expAs = "mtbf") {
+export function enteredParams(distribution, names, values, expAs = "mtbf", unit = "") {
   return names.map(([k]) => {
+    if (distribution === "exponential" && k === "failure_rate") {
+      const rate = exponentialRate(expAs, values[k], unit);
+      return { name: k, value: Number.isFinite(rate) ? rate : Number(values[k]) };
+    }
     const v = Number(values[k]);
-    if (distribution === "exponential" && k === "failure_rate" && expAs !== "rate") return { name: k, value: v > 0 ? 1 / v : v };
     return { name: k, value: v };
   });
 }
 
-// A typed-in exponential that can't be what was meant: a rate of one or more failures per unit of
-// time (an MTBF typed as a rate, most likely), or an MTBF under one unit. Words, or null.
+// The other figure, shown under the one typed (#1005): an MTBF's failure rate ("Failure rate 0.000125
+// per hour"), or a rate's MTBF ("MTBF 8,000 hours"); "" until a number above 0 is typed.
+export function exponentialOther(expAs, value, unit) {
+  const v = typedFigure(expAs, value, unit);
+  if (!(v > 0) || !Number.isFinite(v)) return "";
+  const sig = (x) => formatPlain(x, { sig: 4 });
+  return expAs === "rate" ? `MTBF ${sig(1 / v)}${unit ? ` ${unit}` : ""}` : `Failure rate ${sig(1 / v)} per ${unitOne(unit)}`;
+}
+
+// Hours in one of a unit of time ("days" 24), or null for a unit of use (cycles, km, landings).
+const HOURS_IN = {
+  second: 1 / 3600, seconds: 1 / 3600, minute: 1 / 60, minutes: 1 / 60, h: 1, hr: 1, hrs: 1, hour: 1, hours: 1,
+  "flight hours": 1, "operating hours": 1, "running hours": 1, day: 24, days: 24, week: 168, weeks: 168,
+  month: 730.5, months: 730.5, year: 8766, years: 8766,
+};
+export function hoursIn(unit) {
+  return HOURS_IN[String(unit || "").trim().toLowerCase()] ?? null;
+}
+
+// The figure as typed, in the unit: a number, or one with its own words ("412 FIT", "35 per million hours",
+// "12 years"); NaN while it isn't one.
+const typedFigure = (expAs, value, unit) => readEntry(value, unit, expAs === "rate" ? "rate" : "mean")?.value ?? NaN;
+
+// The failure rate an exponential's typed figure means: 1 ÷ an MTBF, or the rate as typed; NaN until
+// a number above 0 is typed.
+export function exponentialRate(expAs, value, unit = "") {
+  const v = typedFigure(expAs, value, unit);
+  if (!(v > 0) || !Number.isFinite(v)) return NaN;
+  return expAs === "rate" ? v : 1 / v;
+}
+
+// A typed-in exponential that can't be what was meant (#1010): an MTBF under about an hour (a 2,500
+// typed as a rate is a failure every 1.4 s), or under one unit for a unit of use. Words, or null.
 export function implausibleExponential(expAs, value, unit) {
-  const v = Number(value);
+  const v = typedFigure(expAs, value, unit);
   if (!(v > 0) || !Number.isFinite(v)) return null;
+  const mtbf = expAs === "rate" ? 1 / v : v;
+  const h = hoursIn(unit);
+  if (h != null ? mtbf * h >= 1 : mtbf >= 1) return null;
   const one = unitOne(unit);
-  const fmtN = (x) => Number(x.toPrecision(3)).toLocaleString("en-AU", { maximumSignificantDigits: 3 });
-  if (expAs === "rate" && v >= 1) {
-    return `${fmtN(v)} failures every ${one} is an MTBF of ${fmtN(1 / v)} ${unit}. If ${fmtN(v)} is the MTBF, choose MTBF above.`;
+  const fmtN = (x) => formatPlain(x);
+  const inHours = h != null && h !== 1 ? ` (about ${fmtN(mtbf * h)} hours)` : "";
+  const often = h != null ? "more than once an hour" : `more than once every ${one}`;
+  if (expAs === "rate") {
+    return `${fmtN(v)} failures every ${one} is an MTBF of ${fmtN(mtbf)} ${unit || "units"}${inHours}: it fails ${often}. If ${fmtN(v)} is the MTBF, give it as the MTBF.`;
   }
-  if (expAs !== "rate" && v < 1) {
-    return `An MTBF under one ${one} means it fails more than once every ${one}. If ${fmtN(v)} is a failure rate, choose Failure rate above.`;
-  }
-  return null;
+  return `An MTBF of ${fmtN(v)} ${unit || "units"}${inHours} means it fails ${often}. If ${fmtN(v)} is a failure rate, give it as a failure rate.`;
 }
 
 // Edit parameters…: the form's starting values from a row's entered model (an exponential shown as
@@ -510,7 +568,7 @@ export function implausibleExponential(expAs, value, unit) {
 export function enteredStart(entered) {
   const values = Object.fromEntries(Object.entries(entered?.params || {}).map(([k, v]) => [k, v == null ? "" : String(v)]));
   if (entered?.distribution === "exponential" && Number(values.failure_rate) > 0) {
-    values.failure_rate = String(Number((1 / Number(values.failure_rate)).toPrecision(6)));
+    values.failure_rate = String(roundSig(1 / Number(values.failure_rate), 6));
   }
   return values;
 }
@@ -526,4 +584,70 @@ export function enteredOfModel(model) {
       || !EDITABLE.includes(dist)) return null;
   const params = Object.fromEntries((model.results?.params || []).map((p) => [String(p.name), p.value]));
   return { distribution: dist, unit: spec.unit || model.results?.unit || "", params };
+}
+
+// "Assign a saved model…": the kinds of saved model it lists. `type` is the store a link names
+// (a condition-and-life model is saved with the non-repairable ones, so it links as "model").
+export const ASSIGN_KINDS = [
+  { value: "model", type: "model", label: "Non-repairable" },
+  { value: "recurrent_model", type: "recurrent_model", label: "Repairable" },
+  { value: "degradation_model", type: "degradation_model", label: "Degradation" },
+  { value: "alt_model", type: "alt_model", label: "Accelerated life" },
+  { value: "joint", type: "model", label: "Condition and life" },
+];
+
+// Where a model is used, in words: "on Motor 1 and Motor 2", "on Pump 3 (Dredge 2) and 2 more".
+function whereWords(uses, withTop) {
+  const names = [...new Set(uses.map((u) => (withTop && u.top_name && u.top_name !== u.position_name
+    ? `${u.position_name} (${u.top_name})` : u.position_name)).filter(Boolean))];
+  if (!names.length) return "";
+  if (names.length <= 2) return `on ${names.join(" and ")}`;
+  return `on ${names.slice(0, 2).join(", ")} and ${names.length - 2} more`;
+}
+
+// The Assign list's groups: this tree's models first ("On Drone X"), then those used on other
+// assets or products (saying where), then the user's models on no position yet, then the samples.
+// `uses` and `top` come from getPositionModelUses; `type` is the store the list's kind links as.
+// Each model gets `where` (its line under the name). Groups with nothing are left out.
+// `uses` null: not read yet, so nothing is said to be on no position (a model just attached to Pump A
+// was listed under "Not on any position yet" while the uses were still coming): one plain group.
+export function assignGroups(list, { uses = [], top = null, type = "model" } = {}) {
+  if (uses == null) {
+    const mine = (list || []).filter((m) => !m.is_sample).map((m) => ({ ...m, where: "" }));
+    const samples = (list || []).filter((m) => m.is_sample).map((m) => ({ ...m, where: "" }));
+    return [["Your models", mine], ["Samples", samples]].filter(([, g]) => g.length);
+  }
+  const byModel = new Map();
+  for (const u of uses || []) {
+    if ((u.model_type || "model") !== type) continue;
+    const at = byModel.get(u.model_id) || [];
+    at.push(u);
+    byModel.set(u.model_id, at);
+  }
+  const here = [];
+  const elsewhere = [];
+  const unused = [];
+  const samples = [];
+  for (const m of list || []) {
+    const at = byModel.get(m.id) || [];
+    const mine = at.filter((u) => u.here);
+    if (mine.length) here.push({ ...m, where: whereWords(mine, false) });
+    else if (at.length) elsewhere.push({ ...m, where: whereWords(at, true) });
+    else if (m.is_sample) samples.push({ ...m, where: "" });
+    else unused.push({ ...m, where: m.shared_by ? `shared by ${m.shared_by}` : "" });
+  }
+  return [
+    [top?.name ? `On ${top.name}` : "On this asset", here],
+    ["Used elsewhere", elsewhere],
+    ["Not on any position yet", unused],
+    ["Samples", samples],
+  ].filter(([, g]) => g.length);
+}
+
+// A saved model with the same name as one about to be saved (case and spaces ignored), or null:
+// the Add a life model panel offers it rather than saving a second one silently.
+export function sameNamed(list, name) {
+  const key = String(name || "").trim().replace(/\s+/g, " ").toLowerCase();
+  if (!key) return null;
+  return (list || []).find((m) => !m.is_sample && String(m.name || "").trim().replace(/\s+/g, " ").toLowerCase() === key) || null;
 }

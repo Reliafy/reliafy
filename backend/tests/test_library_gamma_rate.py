@@ -3,6 +3,7 @@ conversion scales the gamma with the model's rate (time unit, pipe length, clock
 carries it (``rate_uncertainty``), a model saved before this gets it back from its record on load,
 and an RBD band draws the rate from it."""
 
+from backend.maintenance.core.errors import Invalid
 import mongomock
 import numpy as np
 import pytest
@@ -99,14 +100,14 @@ def test_use_as_a_model_keeps_the_gamma_and_the_length(db):
 
     # A per-foot record with no length is refused: the pipe's length is a covariate with no default,
     # never guessed (it used to be taken as one foot). A length on another record is refused too.
-    with pytest.raises(lm._sv().Invalid, match="Pipe length is needed"):
+    with pytest.raises(Invalid, match="Pipe length is needed"):
         lm.save_record_model(db, ORG, PIPE)
     one, _ = lm.save_record_model(db, ORG, PIPE, covariates={"length_ft": 1})
     assert one.results["params"][0]["value"] == pytest.approx(2.53e-11, rel=0.01)
     assert one.results["rate_uncertainty"]["length_ft"] == 1.0
-    with pytest.raises(lm._sv().Invalid, match="isn't a rate per foot"):
+    with pytest.raises(Invalid, match="isn't a rate per foot"):
         lm.save_record_model(db, ORG, RATE, length_ft=10)
-    with pytest.raises(lm._sv().Invalid, match="must be more than 0 ft"):
+    with pytest.raises(Invalid, match="must be more than 0 ft"):
         lm.save_record_model(db, ORG, PIPE, length_ft=0)
 
 

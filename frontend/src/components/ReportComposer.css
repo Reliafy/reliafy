@@ -1,9 +1,8 @@
 /* The report composer (#30): a section of the Reports page, then the share links. */
 
 .report-composer { display: flex; flex-direction: column; gap: var(--space-4); max-width: 760px; min-width: 0; }
-.report-composer .rc-heading { margin: 0; font-size: var(--fs-16); }
-.report-composer .rc-lede { margin: 0; font-size: var(--fs-13); }
-.report-composer textarea { width: 100%; box-sizing: border-box; resize: vertical; }
+.report-composer .rc-heading { margin: 0; font-size: var(--fs-16); line-height: var(--lh-16); }
+.report-composer .rc-lede { margin: 0; }
 .rc-foot {
   display: flex;
   flex-wrap: wrap;
@@ -13,33 +12,15 @@
   padding-top: var(--space-3);
   border-top: 1px solid var(--border);
 }
-
-.rc-row { display: flex; flex-wrap: wrap; gap: var(--space-3); }
 .rc-title { flex: 3 1 240px; min-width: 0; }
 .rc-author { flex: 2 1 200px; min-width: 0; }
 
-.rc-label-row {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--space-2);
-  font-size: var(--fs-13);
-  color: var(--text-secondary);
-  font-weight: 500;
-}
+/* The Introduction field, with "Draft notes" at its label's right end. */
+.rc-intro { position: relative; min-width: 0; }
+.rc-intro-draft { position: absolute; top: calc(-1 * var(--space-1)); right: 0; }
 
 .rc-draft {
   margin-top: calc(-1 * var(--space-2));
-  font-size: var(--fs-13);
-  color: var(--text-secondary);
-  line-height: var(--lh-13);
-}
-.rc-draft-warn {
-  color: var(--warning-text);
-  background: var(--warning-bg);
-  border: 1px solid var(--warning-border);
-  border-radius: var(--radius-md);
-  padding: var(--space-2) var(--space-3);
 }
 .rc-draft .link { font-size: inherit; }
 
@@ -51,7 +32,7 @@
   flex-direction: column;
   gap: var(--space-2);
 }
-.rc-empty { margin: 0 0 var(--space-2); font-size: var(--fs-13); }
+.rc-line { margin: 0 0 var(--space-2); }
 .rc-section {
   border: 1px solid var(--border);
   border-radius: var(--radius-md);
@@ -59,12 +40,9 @@
   background: var(--bg-surface);
 }
 .rc-section-head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--space-2);
   margin-bottom: var(--space-2);
 }
+.rc-section > .field + .field { margin-top: var(--space-2); }
 .rc-section-name {
   display: flex;
   flex-wrap: wrap;
@@ -72,43 +50,26 @@
   gap: 2px var(--space-2);
   min-width: 0;
   font-size: var(--fs-14);
+  line-height: var(--lh-14);
   font-weight: 500;
   overflow-wrap: anywhere;
 }
-.rc-section-kind { font-size: var(--fs-12); font-weight: 400; color: var(--text-secondary); }
 .rc-section-acts { display: flex; flex: none; gap: var(--space-0-5); }
 .rc-section-acts button { padding: var(--space-1-5); min-width: 30px; justify-content: center; }
-.rc-section textarea {
-  border: 1px solid var(--border-control);
-  border-radius: var(--radius-md);
-  padding: var(--space-2) var(--space-3);
-  font: inherit;
-  font-size: var(--fs-13);
-  color: var(--text);
-  background: var(--bg-canvas);
-}
-.rc-section textarea:focus { outline: none; border-color: var(--accent); box-shadow: var(--focus-ring); }
 
-.rc-error { margin: 0; }
-.rc-error a { color: inherit; font-weight: 600; }
-.rc-publish .pl-section { margin-top: 0; }
-.rc-hint { margin: 0 0 var(--space-2); font-size: var(--fs-13); }
+.rc-hint { margin: 0 0 var(--space-2); }
 
-.rc-foot-actions { display: flex; gap: var(--space-2); margin-left: auto; }
-.rc-confirm { font-size: var(--fs-13); color: var(--text-secondary); }
+.rc-foot-actions { margin-left: auto; }
 
-@media (max-width: 700px) {
-  .rc-section-acts button { min-width: 40px; min-height: 40px; }
+@media (max-width: 720px) {
+  .rc-section-acts button { min-width: 40px; min-height: var(--control-lg); }
 }
 
 /* The item picker: search and a kind filter over one short list; each row
    says its kind and when it was saved, with Add (and Rename for your own). */
 .rc-add-label { display: block; margin-top: var(--space-2); }
-.rc-picker { display: flex; flex-direction: column; gap: var(--space-2); }
-.rc-picker-tools { display: flex; flex-wrap: wrap; gap: var(--space-2); }
 .rc-picker-search { flex: 3 1 220px; min-width: 0; }
 .rc-picker-kind { flex: 1 1 160px; min-width: 0; }
-.rc-picker-tools input,
 .rc-picker-tools select, .rc-picker-tools .sel-trigger { width: 100%; box-sizing: border-box; }
 .rc-picker-list {
   list-style: none;
@@ -117,7 +78,7 @@
   max-height: 260px;
   overflow-y: auto;
   border: 1px solid var(--border);
-  border-radius: var(--radius-md);
+  border-radius: var(--radius-lg);
 }
 .rc-pick {
   display: flex;
@@ -135,12 +96,12 @@
   align-items: baseline;
   gap: 2px var(--space-2);
   font-size: var(--fs-14);
+  line-height: var(--lh-14);
   font-weight: 500;
   overflow-wrap: anywhere;
 }
-.rc-pick-meta { font-size: var(--fs-12); color: var(--text-secondary); }
 .rc-pick-acts { display: flex; flex: none; gap: var(--space-1); }
-.rc-pick-acts button { min-height: 32px; }
+.rc-pick-acts button { min-height: var(--control-md); }
 
 /* Reports › a report: View | Edit and the way back, above the report. */
 .rc-bar {
@@ -150,9 +111,15 @@
   gap: var(--space-2) var(--space-3);
   margin-bottom: var(--space-4);
 }
-.rc-bar .rc-bar-title { margin: 0; font-size: var(--fs-18); min-width: 0; overflow-wrap: anywhere; flex: 1 1 200px; }
-.rc-bar-acts { display: flex; flex-wrap: wrap; gap: var(--space-2); align-items: center; }
+.rc-bar .rc-bar-title { margin: 0; font-size: var(--fs-16); line-height: var(--lh-16); min-width: 0; overflow-wrap: anywhere; flex: 1 1 200px; }
+.rc-bar .rc-bar-saved { flex: 1 0 100%; margin: 0; }
 .rc-view { min-width: 0; }
+/* A report's issues, between its bar and the report. */
+.rc-issues { max-width: 900px; min-width: 0; }
+.rc-issues:not(:empty) { margin-bottom: var(--space-6); }
+.rc-issue-note { overflow-wrap: anywhere; }
+/* Read inside the app, a report's reader is signed in: "Sign in to change this" is for the shared page. */
+.rc-view .sign-in-note { display: none; }
 .rc-view .report { max-width: 900px; }
 
 /* Printing a report read in the app: the report alone. */
@@ -162,9 +129,11 @@
   body.printing-report .sidebar-backdrop,
   body.printing-report .skip-link,
   body.printing-report .rc-bar,
+  body.printing-report .rc-issues,
   body.printing-report .section-header,
   body.printing-report .plot-dl,
-  body.printing-report .modebar-container { display: none !important; }
+  body.printing-report .modebar-container,
+  body.printing-report .report-open { display: none !important; }
   body.printing-report .layout,
   body.printing-report .content { display: block; margin: 0; padding: 0; }
   @page { margin: 14mm 12mm; }

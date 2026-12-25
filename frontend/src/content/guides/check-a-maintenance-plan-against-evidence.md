@@ -23,7 +23,7 @@ Work in an [RCM study](/guides/rcm-study): one study for the system the plan
 covers. For each task in the plan, add the **failure mode** it guards against
 (a function and a functional failure above it, if you don't have them, can be
 one line each: *Run the line*, *The line stops*). Give each failure mode a
-decision of **Fixed-interval replacement**, name the task, and enter its
+decision of **Replace at age**, name the task, and enter its
 **Interval** and unit exactly as the plan has them. One row per task keeps the
 check clear.
 
@@ -33,7 +33,7 @@ work down your list in order.
 
 ## Back each task with evidence
 
-A fixed-interval decision expects a **saved optimal-replacement analysis**. It
+A Replace at age decision expects a **saved optimal-replacement analysis**. It
 is the working of the cheapest age to replace, from your failure data, the cost
 of a planned replacement and the cost of a failure.
 
@@ -42,8 +42,8 @@ of a planned replacement and the cost of a failure.
 2. Run [optimal replacement](/guides/optimal-replacement-interval) with the
    model and your two costs, and press **Save analysis**.
 3. In the study, click the failure mode's **Decision** (**To decide**, or
-   **Change the decision…** in its details), keep **Fixed-interval
-   replacement**, and under the evidence pick the saved analysis. Use the same
+   **Change the decision…** in its details), keep **Replace at
+   age**, and under the evidence pick the saved analysis. Use the same
    unit as the analysis: if they disagree, the check says *inconclusive* rather
    than convert. Press **Apply**, then **Save study**.
 

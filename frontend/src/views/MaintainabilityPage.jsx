@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
+import DeleteMenuItem from "../components/DeleteMenuItem.jsx";
 import LoadFailed from "../components/LoadFailed.jsx";
 import MaintainabilityResult from "../components/MaintainabilityResult.jsx";
 import Chip from "../components/ui/Chip.jsx";
@@ -12,9 +13,11 @@ import {
   deleteMaintainabilityPrediction, getMaintainabilityPrediction, renameMaintainabilityPrediction,
 } from "../api.js";
 import { MAINTAINABILITY_PATH } from "../maintainability.js";
+import { reportHref } from "../reportComposer.js";
 import "./Maintainability.css";
 import Loading from "../components/ui/Loading.jsx";
 
+import Card from "../components/ui/Card.jsx";
 // A saved maintainability prediction, read-only from its stored results.
 // "Edit a copy" opens the calculator with its lines, to change and save anew.
 export default function MaintainabilityPage() {
@@ -89,16 +92,19 @@ export default function MaintainabilityPage() {
         primary={<button onClick={editCopy}>Edit a copy</button>}
         menu={
           <>
-            {!doc.read_only && <button type="button" className="ovm-item" onClick={onRename}>Rename</button>}
-            <button type="button" className="ovm-item danger" onClick={onDelete}>
-              {doc.read_only ? "Remove from my list" : "Delete"}
+            {/* A prediction has no link of its own: a report holds it, to print or share. */}
+            <button type="button" className="ovm-item"
+                    onClick={() => navigate(reportHref({ add: { collection: "maintainability_predictions", artifact_id: doc.id } }))}>
+              Add to a report…
             </button>
+            {!doc.read_only && <button type="button" className="ovm-item" onClick={onRename}>Rename…</button>}
+            <DeleteMenuItem item={doc} onDelete={onDelete} />
           </>
         }
       />
-      <div className="card">
+      <Card>
         <MaintainabilityResult result={doc.results} />
-      </div>
+      </Card>
     </div>
   );
 }

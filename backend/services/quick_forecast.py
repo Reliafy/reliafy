@@ -18,7 +18,9 @@ number it is (certain, worked out or simulated) and what it leaves out. A total 
 "known" total and lists what it leaves out; nothing is filled in (forecast-rules 1.6). Ranges are
 90% two-sided; a sum of a certain line and a chance adds the certain part to both ends (1.4). The
 time basis is the one typed ("12 h a week"), else running all the time, and the result says which.
-Nothing is saved.
+The window is 12 to 60 months, or so many days, weeks, operating hours or the part's own unit (300
+landings): a window in use goes on the calendar at its rate, said on the answer, and is refused with no
+rate. Nothing is saved.
 """
 
 from __future__ import annotations
@@ -30,6 +32,7 @@ import numpy as np
 
 from backend.services import fleet as fleet_service
 from backend.services.fleet import FleetValidationError
+from backend.services.spares import MAX_LEAD_DAYS
 
 PERIOD_DAYS = {"months": 30.4375, "quarters": 91.3125}
 HORIZONS = (12, 24, 36, 60)
@@ -38,6 +41,7 @@ CALENDAR_DAYS = {"days": 1.0, "day": 1.0, "weeks": 7.0, "week": 7.0, "months": 3
                  "years": 365.25, "year": 365.25}
 WORK_UNITS = ("hours", "days", "weeks", "months", "years")
 RANGE_WORDS = "90% two-sided: in nine years out of ten it falls inside"
+MAX_WINDOW_DAYS = 3652.5  # a window of up to 10 years
 MAX_UNITS = fleet_service.MAX_SCRATCH_UNITS
 
 
@@ -86,24 +90,100 @@ def _running(raw) -> dict:
     return {"per_day": per_day, "per": per, "hours": hours, "text": f"{hours:g} h a {per}", "assumed": False}
 
 
-def _horizon(body: dict) -> dict:
+def _start(body: dict) -> date:
+    try:
+        return date.fromisoformat(str(body.get("start"))[:10]) if body.get("start") else date.today()
+    except ValueError:
+        raise FleetValidationError("start is a date, such as 2026-11-24.") from None
+
+
+def _by_months(months: int, start: date) -> dict:
+    # Group by month up to two years, by quarter beyond (forecast-rules 5.5: chosen for you).
+    label = "months" if months <= 24 or months % 3 else "quarters"
+    periods = months if label == "months" else months // 3
+    days = PERIOD_DAYS[label] * periods
+    end = start + timedelta(days=round(days) - 1)
+    return {"months": months, "start": start, "end": end, "period_label": label, "periods": periods,
+            "period_days": PERIOD_DAYS[label], "days": days}
+
+
+def _horizon(body: dict, run: dict | None = None, part: dict | None = None) -> dict:
+    """The forecast's window and how it's split: ``months`` (12, 24, 36 or 60), or ``window`` {value,
+    unit}: days, weeks, months or years; operating hours (through the running hours given); or the
+    part's own unit, such as landings (through the use a unit adds a day). A window in use is put on
+    the calendar by its rate, and the conversion is said; with no rate it's refused, never assumed."""
+    start = _start(body)
+    if body.get("window") not in (None, "", {}):
+        return _window(body["window"], start, run or _running(body.get("running")), part)
     try:
         months = int(body.get("months") or 12)
     except (TypeError, ValueError):
         raise FleetValidationError("The horizon is 12, 24, 36 or 60 months.") from None
     if months not in HORIZONS:
         raise FleetValidationError("The horizon is 12, 24, 36 or 60 months.")
-    try:
-        start = date.fromisoformat(str(body.get("start"))[:10]) if body.get("start") else date.today()
-    except ValueError:
-        raise FleetValidationError("start is a date, such as 2026-11-24.") from None
-    # Group by month up to two years, by quarter beyond (forecast-rules 5.5: chosen for you).
-    label = "months" if months <= 24 else "quarters"
-    periods = months if label == "months" else months // 3
-    days = PERIOD_DAYS[label] * periods
-    end = start + timedelta(days=round(days) - 1)
-    return {"months": months, "start": start, "end": end, "period_label": label, "periods": periods,
-            "period_days": PERIOD_DAYS[label]}
+    return {**_by_months(months, start), "window": None}
+
+
+def _plural(value: float, unit: str) -> str:
+    word = unit[:-1] if abs(value - 1) < 1e-12 and unit.endswith("s") else unit
+    return f"{value:,.6g} {word}"
+
+
+def _window(raw, start: date, run: dict, part: dict | None) -> dict:
+    """See :func:`_horizon`. {…, window {value, unit, days, text, conversion}}."""
+    if not isinstance(raw, dict):
+        raise FleetValidationError("The window is {value, unit}: such as {value: 60, unit: days} or "
+                                   "{value: 300, unit: landings}.")
+    value = _num(raw.get("value"), "The window", positive=True)
+    if value is None:
+        raise FleetValidationError("Say how long the window is: so many days, weeks, months, operating hours or "
+                                   "the part's own unit.")
+    unit = _norm(raw.get("unit") or "days")
+    life = _norm(part["unit"]) if part else ""
+    conversion = None
+    if unit in CALENDAR_DAYS:
+        unit = unit if unit.endswith("s") else unit + "s"
+        days = value * CALENDAR_DAYS[unit]
+        shown = unit
+    elif unit in HOURS:
+        if run.get("assumed"):
+            raise FleetValidationError("A window in operating hours needs how many hours a unit runs: give its hours a "
+                                       "day or a week, or say it runs all the time. It isn't assumed.")
+        days = value / run["per_day"]
+        shown = "operating hours"
+        conversion = (f"{_plural(value, 'operating hours')} at {run['text']} is {_plural(days, 'days')} on the "
+                      "calendar.")
+    elif part is not None and unit == life and life not in HOURS and life not in CALENDAR_DAYS:
+        if not part["use_per_day"]:
+            raise FleetValidationError(f"A window in {part['unit']} needs how many {part['unit']} a unit adds a day: "
+                                       "give it, or give the window in days, weeks or months. It isn't assumed.")
+        days = value / part["use_per_day"]
+        shown = part["unit"]
+        conversion = (f"{_plural(value, part['unit'])} at {part['use_per_day']:,.6g} {part['unit']} a day "
+                      f"(each unit) is {_plural(days, 'days')} on the calendar.")
+    else:
+        own = (f", or the part's own unit ({part['unit']})" if part is not None and life not in HOURS
+               and life not in CALENDAR_DAYS else "")
+        raise FleetValidationError(f"The window is in days, weeks, months, years or operating hours{own}.")
+    if not 1 - 1e-9 <= days <= MAX_WINDOW_DAYS:
+        raise FleetValidationError(f"The window is from 1 day to 10 years: this one is {_plural(days, 'days')}.")
+    text = f"the next {_plural(value, shown)}" + (f" ({_plural(days, 'days')})" if conversion else "")
+    window = {"value": _sig(value), "unit": shown, "days": _sig(days), "text": text, "conversion": conversion}
+    months = value * (12 if unit == "years" else 1) if unit in ("months", "years") else None
+    if months is not None and abs(months - round(months)) < 1e-9 and 1 <= round(months) <= 120:
+        return {**_by_months(int(round(months)), start), "window": window}
+    whole = abs(days - round(days)) < 1e-9
+    if whole and round(days) <= 92:
+        label, periods = "days", int(round(days))
+    elif whole and round(days) % 7 == 0 and round(days) // 7 <= 120:
+        label, periods = "weeks", int(round(days)) // 7
+    else:
+        # Equal periods of about a week (about a month past half a year), the last ending at the window's end.
+        label = "periods"
+        periods = min(120, max(1, math.ceil(days / (7.0 if days <= 183 else PERIOD_DAYS["months"]) - 1e-9)))
+    end = start + timedelta(days=max(0, math.ceil(days - 1e-9) - 1))
+    return {"months": None, "start": start, "end": end, "period_label": label, "periods": periods,
+            "period_days": days / periods, "days": days, "window": window}
 
 
 def _ages(body: dict, part: dict) -> tuple[list[float], int]:
@@ -366,12 +446,43 @@ def _worked_out(part: dict, ages, counts, rate: float, hz: dict, replace_at, wor
     cf, cp = part["cost_if_fails"], (work or {}).get("cost_each") if planned else None
     if cf is not None or sc or cp is not None:
         a, b = (cf or 0.0) + sc, ((cp or 0.0) + sc) if planned else 0.0
+        cost_joint = (got["total"], a, b)
         views["costs"] = {"total": blk(got["total"], a, b),
                           "per_period": [{"period": k + 1, "cost": blk(j, a, b)} for k, j in enumerate(got["windows"])]}
-    return {"status": "ok", "interval_method": "exact", "strategy": st, "views": views,
+    joint = {"cost_joint": cost_joint} if "costs" in views else {}
+    return {"status": "ok", "interval_method": "exact", "strategy": st, "views": views, **joint,
             "per_item": [{"prob_any": worked_part.chance_any(got["total"]), "count": 1}],
             "period_label": hz["period_label"], "periods": n, "model_name": part["name"], "unit": part["unit"],
             "settings": {"period_label": hz["period_label"], "periods": n}, "items": []}
+
+
+_SPARES_DURATIONS = {"lead_time": "lead time", "review": "review period", "turnaround": "repair turnaround"}
+
+
+def spares_in_periods(spares, period_label, days_each=None):
+    """The stock question's lengths of time in the forecast's periods. Each has a unit of its own
+    (``lead_time_unit``, ``review_unit``, ``turnaround_unit``: days, weeks, months…), else ``time_unit``
+    for all three: 26 weeks stays 26 weeks whatever the window is counted in (26 weeks once became
+    26 quarters, "Hold 3 … 73%"). ``days_each``: a period's length where its label isn't a length of
+    time ("periods"). With no unit, or one that isn't a length of time, they're as given."""
+    if not isinstance(spares, dict):
+        return spares
+    out = {k: v for k, v in spares.items() if k != "time_unit" and not k.endswith("_unit")}
+    now = fleet_service.period_days(period_label) or days_each
+    for key, what in _SPARES_DURATIONS.items():
+        unit = spares.get(f"{key}_unit") or spares.get("time_unit")
+        value, was = out.get(key), fleet_service.period_days(unit)
+        if value is None or value == "" or not was or not now:
+            continue
+        try:
+            length = float(value) * was
+        except (TypeError, ValueError):
+            continue  # left for the spares check to refuse
+        if length > MAX_LEAD_DAYS:
+            raise FleetValidationError(f"The {what} can be up to {MAX_LEAD_DAYS / 365.25:g} years.")
+        if was != now:
+            out[key] = length / now
+    return out
 
 
 def quick_forecast(body: dict) -> dict:
@@ -448,18 +559,48 @@ def _quick_worth(base: dict, dropped: dict) -> dict:
     return out
 
 
+def _budget(body: dict, certain_cost: float, engine: dict | None, total: dict | None) -> dict | None:
+    """The chance the window's cost passes ``budget``: exact from the part's worked-out joint distribution of
+    failures and planned replacements (worked_part.py), plus the certain work's cost; None without a budget."""
+    from backend.services import worked_part
+
+    amount = _num((body or {}).get("budget"), "The budget", positive=True)
+    if amount is None or total is None:
+        return None
+    out = {"amount": _sig(amount)}
+    if total.get("leaves_out"):
+        return {**out, "chance_above": None, "note": "No chance of passing the budget: the total leaves costs out."}
+    if engine is None:
+        return {**out, "chance_above": 1.0 if certain_cost > amount else 0.0, "method": "certain"}
+    joint = engine.get("cost_joint")
+    if joint is None:
+        return {**out, "chance_above": None,
+                "note": "No chance of passing the budget: worked out only for up to "
+                        f"{_worked_groups()} different ages (simulated here)."}
+    j, a, b = joint
+    return {**out, "chance_above": _sig(worked_part.chance_above(j, a, b, amount - certain_cost), 4),
+            "method": "worked out"}
+
+
+def _worked_groups() -> int:
+    from backend.services import worked_part
+
+    return worked_part.MAX_GROUPS
+
+
 def _one(body: dict) -> dict:
     """See the module docstring. {units?, running? {hours, per: day | week} | {all_the_time}, months
-    (12, 24, 36 or 60), start? (a date; default today), work? {name, every, unit, effect (none |
+    (12, 24, 36 or 60) or window? {value, unit} (:func:`_horizon`), start? (a date; default today), work? {name, every, unit, effect (none |
     replaces), hours_each?, cost_each?, spares_each?, spare_name?}, part? {distribution_id, params,
     extras?, unit, name?, age or ages, hours_if_fails?, cost_if_fails?, spare_cost?, use_per_day?},
-    spares? (stock to hold: as the scratch forecast)}: lines, totals per view and rows by period."""
+    spares? (stock to hold: as the scratch forecast, each length of time in a unit of its own:
+    :func:`spares_in_periods`)}: lines, totals per view and rows by period."""
     body = body or {}
     work, part = _work(body.get("work")), _part(body.get("part"))
     if work is None and part is None:
         raise FleetValidationError("Fill in at least one: work on a schedule, or a part that fails.")
     run = _running(body.get("running"))
-    hz = _horizon(body)
+    hz = _horizon(body, run, part)
     units = _units(body)
     ages = counts = None
     if part is not None:
@@ -491,7 +632,12 @@ def _one(body: dict) -> dict:
                                        "in the life's unit to replace the part at that age.")
 
     if work is not None and replace_at is None:
-        dates = _work_dates(work, run, hz)
+        # A day further than the window: a job due at its very end (four quarters of a year) belongs to the
+        # next window, and the answer says when it falls.
+        after = hz["end"] + timedelta(days=1)
+        dates = _work_dates(work, run, {**hz, "end": after})
+        due_after = bool(dates) and dates[-1] == after
+        dates = [d for d in dates if d <= hz["end"]]
         each = len(dates)
         times = each * units
         for d in dates:
@@ -501,6 +647,7 @@ def _one(body: dict) -> dict:
                 "times": {"expected": times, "interval": None, "each_unit": each},
                 "every": {"value": work["every"], "unit": work["unit"]},
                 "first": dates[0].isoformat() if dates else None, "last": dates[-1].isoformat() if dates else None,
+                **({"next_due": after.isoformat()} if due_after else {}),
                 "hours": None, "cost": None, "spares": None, "gaps": []}
         for key, view, word in (("hours_each", "hours", "no hours each time"), ("cost_each", "cost", "no cost each time"),
                                 ("spares_each", "spares", "no spares each time")):
@@ -521,18 +668,21 @@ def _one(body: dict) -> dict:
         notes.append(f"{work['name']}: assumed just done at the start, then every {work['every']:g} {work['unit']}"
                      + (f", through the running hours ({run['text']})" if work["unit"] == "hours" else
                         " on the calendar") + ".")
+        if due_after:
+            notes.append(f"The next one falls due on {after.isoformat()}, the day after this forecast ends "
+                         f"({hz['end'].isoformat()}): it isn't counted.")
 
     if part is not None:
         rate = _rate(part, run, hz)
         scratch = {"distribution_id": part["distribution_id"], "params": part["params"], "extras": part["extras"],
                    "unit": part["unit"], "name": part["name"],
                    "ages": ages[0] if len(ages) == 1 else ages, "units": units if len(ages) == 1 else len(ages),
-                   "rate": rate, "periods": n, "period_label": hz["period_label"],
+                   "rate": rate, "periods": n, "period_label": hz["period_label"], "period_days": hz["period_days"],
                    "strategy": "age" if replace_at is not None else "run_to_failure", "replace_at": replace_at,
                    "failure_cost": part["cost_if_fails"], "corrective_hours": part["hours_if_fails"],
                    "planned_cost": work["cost_each"] if replace_at is not None else None,
                    "planned_hours": work["hours_each"] if replace_at is not None else None,
-                   "spare_cost": part["spare_cost"], "spares": body.get("spares")}
+                   "spare_cost": part["spare_cost"], "spares": spares_in_periods(body.get("spares"), hz["period_label"], hz["period_days"])}
         engine = _worked_out(part, ages, counts, rate, hz, replace_at, work, body)
         if engine is None:
             # Too many different ages to work out one by one: the saved-fleet engine's seeded runs.
@@ -565,6 +715,9 @@ def _one(body: dict) -> dict:
         for r, row in zip(st.get("per_period") or [], per_period):
             row["failures"] = float(r["failures"]["expected"])
             row["planned"] = float((r.get("planned") or {}).get("expected") or 0.0)
+            if replace_at is not None:
+                # Work that replaces the part is done at each planned replacement: its times done.
+                row["work"] = row["planned"]
         views = engine.get("views") or {}
         hours_view, cost_view = views.get("hours"), views.get("costs")
         fail_line = {"id": "failures", "owner": part["name"], "owner_kind": "failure", "kind": "corrective",
@@ -624,6 +777,11 @@ def _one(body: dict) -> dict:
         chance = {"hours": None, "cost": None}
         method, prob_any, bound = None, None, None
 
+    if hz["window"] and hz["window"]["conversion"]:
+        notes.insert(0, f"The window: {hz['window']['conversion']}")
+    if hz["period_label"] == "periods":
+        notes.append(f"Split into {n} equal periods of {_plural(hz['period_days'], 'days')} each.")
+
     def total(view: str) -> dict | None:
         has_any = any(line.get(view) is not None for line in lines)
         if not has_any:
@@ -637,10 +795,17 @@ def _one(body: dict) -> dict:
               "spares": {"items": spares, "known": not gaps["spares"], "leaves_out": gaps["spares"]}}
     rows = [{**r, "hours": _sig(r["hours"]), "cost": _sig(r["cost"]), "failures": _sig(r["failures"]),
              "planned": _sig(r["planned"]), "work": _sig(r["work"])} for r in per_period]
+    budget = _budget(body, certain["cost"], engine, totals["cost"])
+    if budget is not None and totals["cost"] is not None:
+        totals["cost"]["budget"] = budget
+    if engine:
+        engine.pop("cost_joint", None)
     by_period = engine.get("views") if engine else None
     return {
         "status": "ok", "saved": False, "units": units,
         "start": hz["start"].isoformat(), "end": hz["end"].isoformat(), "months": hz["months"],
+        # The window as given (days, operating hours, landings…) and how it was put on the calendar.
+        "window": hz["window"], "days": _sig(hz["days"]), "period_days": _sig(hz["period_days"]),
         "period_label": hz["period_label"], "periods": n,
         "running": {"text": run["text"], "assumed": run["assumed"], "per_day": _sig(run["per_day"])},
         "range": RANGE_WORDS, "range_level": 0.9,

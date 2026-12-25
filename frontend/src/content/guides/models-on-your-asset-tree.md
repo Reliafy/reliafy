@@ -41,8 +41,9 @@ missions of different lengths sit side by side under it. Each model row shows:
   MTBF; for a repairable model the failure rate now and whether it's getting
   worse.
 - **Mean life** (or **B10 life**, from **Columns…**).
-- **Confidence**: how much data is behind it, in one word (Rough, Fair, Good;
-  Assumed for typed-in numbers; Stale when failures have been recorded since
+- **Data behind it**: how much data is behind it, in one word (Rough, Fair, Good;
+  for typed-in numbers, where they came from: Supplier's figure, Handbook or
+  Our estimate, or Assumed when no source was given; Stale when failures have been recorded since
   it was fitted).
 - **Used by**: the RCM decisions that link it as evidence, and RBD blocks on it.
 
@@ -53,6 +54,28 @@ behind it and where its time starts, and what uses it. **Open in Models** goes
 to the model's own page.
 
 ## Attach a model
+
+The quickest way: pick the position and press **Add a life model…**. It's on
+the Models tab beside the table when the position has no model of its own
+(on a phone, on the position's row once you pick it), and in the **Life
+model** section of its **Summary** (which says which model it has, once it
+has one). It opens the parameters form beside the table, not in a dialog: the
+distribution, the unit (a measure of use or calendar time), then the numbers.
+A Weibull asks for its **Scale η**, the characteristic life, and its
+**Shape β**. An exponential takes one figure, its **MTBF**, and shows the
+failure rate it means under it; **Give a failure rate instead** takes the rate
+the other way round. Until the numbers are in, a line under **Save and attach**
+says what's still missing. The model is named after the position (Motor 5);
+rename it there or later in Models. **Where the numbers come from** (optional:
+**Supplier's figure**, **Handbook** or **Our estimate**, with a reference such as
+the data sheet) is kept with the model and shown as its **Source** in the table.
+**Fit one from it instead** in the form, or **Fit from failure history…** beside
+it, fits one from the position's history.
+
+Once it's saved, the message at the top offers **Use it on other positions
+too…**: the same model on the other motors, typed once. Attached to the wrong
+position? **Unlink…** in the Summary's **Life model** section (or on the
+model's row) takes it off; the model stays in Models.
 
 The heading's **…** (and a position's **⋯**) has three groups, **Life
 model**, **RBD** and **Prediction**; point at one (or press →) to see its
@@ -73,7 +96,12 @@ items. Under **Life model**:
   (the class's history then counts as all, half or a fifth of its
   evidence). The class's history can't be both the data and the prior. Tick
   the failure modes it's for; failures by other modes count as still running.
-- **Assign a saved model…** links a model from your library, or a sample.
+- **Assign a saved model…** links a model from your library, or a sample:
+  non-repairable, repairable, degradation, accelerated life, or condition and
+  life (fitted to failures and readings). The list shows this product's or
+  asset's models first (**On Drone X**, with the positions they're on), then
+  models **Used elsewhere** (saying where), then those **Not on any position
+  yet**, then the samples.
 - **From the class…** links the model fitted to the position's class.
   A class's model counts lives in days, or in a counter's unit when its
   positions have one (their own, or one above them: a belt's flight hours are
@@ -87,11 +115,35 @@ items. Under **Life model**:
   a cost a year through each position's operating plan, or its counter's
   recent rate.
 - **Enter parameters…** saves a model from numbers you have (a data sheet, a
-  handbook) and attaches it. An exponential takes an MTBF (what handbooks
-  give) or a failure rate, in the unit you pick; a figure that can't be what
-  you meant (more than one failure an hour, an MTBF under an hour) says so. A
-  model entered this way has **Edit parameters…** on its row's **⋯**, which
-  changes its numbers wherever it's used.
+  handbook) and attaches it. Its unit is a measure of use (hours, flight
+  hours, landings, starts, cycles, km) or calendar time (days to years); a
+  life in a measure of use is aged on a counter in the same unit, so the
+  counters offer the same list. An exponential takes its MTBF first (what
+  handbooks give), with the failure rate it means shown under it, or a failure
+  rate if you choose; a figure that means an MTBF under about an hour says so,
+  with one click to take it the other way. The same form is on Models › New
+  model › Enter parameters, and wherever a tool takes typed parameters. A
+  model entered this way has **Edit unit and parameters…** on its row's
+  **⋯**: saving makes a new version, used wherever the model is, and the
+  earlier one is kept. The row then says which version it is and what the
+  last one was, a forecast that uses it names the version, and a mission
+  worked out on the earlier version keeps its figure marked **model edited**
+  until you calculate it again. If a life's unit isn't one any counter
+  ageing the position counts (an engine's life in running hours on an
+  aircraft whose counters count flight hours and landings), its row shows
+  **Check unit**, also when the counter is added later. **Wear process** in the
+  distribution list is for a part that fails when its wear reaches a limit (a
+  liner worn to 12 mm): **Only grows (gamma)** takes a shape per hour and a
+  rate per mm of wear, **Can dip (Wiener)** a drift and a spread, then the
+  limit and the wear unit. It's saved as a degradation model and attached. If
+  the name you type is already a model in Models, the form says so and offers
+  **Use it here**, so the same supplier's figure isn't saved twice.
+- **Use on several positions…** on a life model's row puts the same model on
+  other positions too: tick them, or type a name such as `Motor *` and tick
+  every match. Attaching a life to one position offers it at once, as **Use it
+  on other positions too…**. It's one model, kept once, so a supplier's figure is typed once
+  for eight motors. A life model belongs to the position (the job), not the
+  item fitted there; an item's page says so and links to it.
 - **From the data library…** attaches a published record (Models ›
   Library). Every input a record needs before it gives a rate is one of its
   **covariates**, and they open in **Fix covariates** beside the tree: a
@@ -114,13 +166,26 @@ its design's models when it's built, as it takes the RCM.
 ### Adjust a model for the conditions here
 
 A model row's **⋯ → Adjust for conditions…** opens in the table area: give a hazard ratio
-(1.5 is 1.5 times the hazard, harsher), or for a Weibull or exponential how long it lasts
-here. It shows the B10 and mean life now and adjusted, then saves a new model with the ratio
+(1.5 is 1.5 times the hazard, harsher), how many times as long it lasts here, or the
+temperatures it was tested and is used at. It shows the B10 and mean life now and adjusted,
+then saves a new model with the factor
 and either uses it here in place of the row's model (the default) or adds it beside it. The
 original model, and every other position and RBD that uses it, is unchanged. Adding a record
 from the data library takes the same hazard ratio as an option (with every covariate fixed,
 for a record that has them). The [Fit your first model](/guides/fit-your-first-model)
 guide says more.
+
+A part that never fails (a base frame, a bracket) needs no model. On its **Models** tab,
+choose **Doesn't fail (always works)**: the tab and its Summary then say so instead of
+"No model yet", and an RBD built from what it sits in draws it as a block that's always
+working. **It can fail** takes the mark off.
+
+What a failure and a planned replacement cost is on the position's class, so like
+positions share it. Open **Failure and replacement costs** under a position's facts on
+its **Summary**, or under **Costs** in a life model's details, to see or change them. A
+position with no class gets one right there (pick one or type a new name, such as Escalator
+handrail), or in **Fit an item**. A
+failure mode's own costs, on the RCM tab, win over the class's.
 
 ## Accelerated-life and covariate models
 
@@ -150,6 +215,11 @@ an RBD built from the tree, on each block, or once for the whole diagram under
 the calculator's **Covariates…** (its Use and Environment values, which every
 block with a covariate of that name and unit takes unless it sets its own).
 Until every block has its values, the calculator says which blocks need what.
+An accelerated life model's temperature was fitted in kelvin, so its field has a
+unit beside it: type the number and pick **°C**, **K** or **°F**. A new value
+starts in the unit the test data were in. A number below absolute zero is
+refused, and so is a bare number below 200 K (colder than −73 °C), which is
+almost surely °C typed without its unit.
 Fix every covariate and it's a constant-rate model at that position. Change
 them later with **Fix covariates at this position…** on the row's ⋯ menu.
 
@@ -241,8 +311,9 @@ their own plan.
 Blocks built from the tree are in series unless the tree says otherwise.
 Positions inside that look like units of one job (the same name but for a
 number or letter, and the same class) with no set marked are asked about when
-you build: **Every one needed**, **Fewer will do** (with how many are needed,
-for three or more) or **Duty and standby**. The last two are saved as a set,
+you build: **Every one needed**, **Fewer will do** (with how many are needed:
+chosen for three or more, and said beside the choice for two, where 1 of 2 is
+the only answer) or **Duty and standby**. The last two are saved as a set,
 as below. To say
 two or more positions inside one back each other up, open the position's
 **⋯** menu on the **Models** tab and choose **RBD ›
@@ -257,8 +328,8 @@ tick the positions, then say how they back each other up:
   chance a waiting one starts when it's switched in (blank: it always does).
 
 **Mark the set** saves it, and each member shows a small badge in the tree
-("1 of 2", or "Standby set"; hover for the set). A position is in one set at
-most. **Edit** and **Remove…** change a set later; it stays in the history.
+where there's room for it ("1 of 2", or "Standby set"). Hover over the
+position's name for the set. A position is in one set at most. **Edit** and **Remove…** change a set later; it stays in the history.
 
 **Build from what's inside…** then wires each set as redundancy, never in
 series: an "any of them" set as a k-of-n vote; a standby set of identical
@@ -317,9 +388,10 @@ running units move that prior.
    - *Only a starting point*: within about 60%, or a fifth of it.
 3. Check the history it will use, and untick anything that doesn't belong.
 
-The result says first what moved and how far, for example "2 failures at 1,400
-and 1,900 hours pulled the characteristic life from 3,000 hours to about 2,600
-hours; the shape barely moved". Then the numbers before and after, each with
+The result lists the data used and each number before and after, for example
+"Data: 2 failures at 1,400 and 1,900 hours. Characteristic life: baseline 3,000
+hours, posterior 2,650 hours", then the prior's B10 and the posterior B10 with
+its 90% one-sided lower credible bound. Then the numbers before and after, each with
 a **90% credible interval**: there's a 90% chance the value lies in it, given
 the baseline and the data. The plot shows the baseline dashed and the update
 with its band. **Save as this position's model** keeps it in Models and
@@ -411,4 +483,8 @@ A task's **Optimise…** (on the Maintenance tab) works its interval out from
 the model of the failure mode it prevents. Once used, the model's row says
 *Sets the interval of* that task, linked to its Optimise, in **Used by**; when
 the model is refitted it says so, and the task can be re-optimised. The RCM
-tab's guide says how, under *Optimise a task from its model*.
+tab's guide says how, under *Optimise a task from its model*. A task that
+prevents no failure mode yet says so, and offers **Open Optimal replacement
+from this task**: the age-replacement tool filled in from the position's own
+life model (the same as the row's **Open in › Optimise**), which doesn't
+change the task.

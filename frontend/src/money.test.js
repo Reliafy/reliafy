@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { costLabel, formatCost, formatCostRate } from "./money.js";
+import { costLabel, exactCost, formatCost, formatCostRate } from "./money.js";
 
 test("a cost carries the workspace's symbol", () => {
   assert.equal(formatCost(255.4, "$"), "$255");
@@ -31,6 +31,17 @@ test("a cost rate reads per unit of time", () => {
 test("a field label names the symbol", () => {
   assert.equal(costLabel("Planned replacement cost", "€"), "Planned replacement cost (€)");
   assert.equal(costLabel("Cost each"), "Cost each ($)");
+});
+
+test("an amount somebody entered is shown as entered, to the cent", () => {
+  assert.equal(formatCost(1255), "$1,260"); // a worked-out one: three figures
+  assert.equal(exactCost(1255), "$1,255");
+  assert.equal(exactCost(13.5), "$13.50");
+  assert.equal(exactCost(18000, "AUD"), "AUD 18,000");
+  assert.equal(exactCost(10 / 3), "$3.33");
+  assert.equal(exactCost(-0.001), "$0");
+  assert.equal(exactCost(-12.5, "€"), "−€12.50");
+  for (const none of [null, undefined, "", "x"]) assert.equal(exactCost(none), "—");
 });
 
 test("a server sentence's costs get the symbol", async () => {

@@ -10,13 +10,13 @@ from __future__ import annotations
 
 import logging
 import uuid
-from datetime import datetime, timezone
 
 from backend.services import access
 from backend.services import email as email_service
 from backend.services import email_trust
 from backend.services import rate_limit
 from backend.services import samples as samples_service
+from backend.clock import utc_now as _now
 
 logger = logging.getLogger(__name__)
 
@@ -41,10 +41,6 @@ class ShareError(ValueError):
     def __init__(self, message: str, status: int = 400):
         super().__init__(message)
         self.status = status
-
-
-def _now():
-    return datetime.now(timezone.utc)
 
 
 def create_share(db, collection: str, artifact_id: str, email: str, grantor: dict) -> dict:

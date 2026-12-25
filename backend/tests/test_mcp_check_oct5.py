@@ -81,7 +81,7 @@ def test_simulation_note_names_a_parameter_analyze_rbd_has(pro):
     edited = _ok(_call(pro.token[A], "change", {"action": "rbd_edit", "rbd_id": rid, "ops": [
         {"op": "update_node", "id": "p1", "model": _weibull(500, 1.2)}]}))
     note = edited["simulation_note"]
-    tools = {t.name: t for t in _run(pro.token[A], lambda c: c.list_tools()).tools}
+    _run(pro.token[A], lambda c: c.list_tools())
     from backend.mcp_server import action_schema
 
     params = set(action_schema("analyse.rbd")["arguments"]["properties"])
@@ -214,7 +214,7 @@ def test_simulation_still_runs_where_a_figure_needs_it(pro):
 
 
 def test_exact_complete_reads_every_route():
-    from backend.routers.rbds import exact_complete
+    from backend.services.rbd_requests import exact_complete
 
     routes = {"mean_availability": {"route": "exact"}, "point_availability": {"route": "numerical"},
               "availability": {"route": "simulated"}}
@@ -282,7 +282,7 @@ def test_fault_tree_cut_set_share_alone_and_the_overlap_note(env):
     assert "share_alone" in action_schema("analyse.rbd_fault_tree")["does"]
 
 
-def test_rebuilt_interval_that_overflows_is_null_not_inf():
+def test_rebuilt_interval_that_overflows_is_null_not_inf(monkeypatch):
     """A coefficient tiny next to its standard error (the insulating-fluid
     sample's inverse-power ``a``, about 5e-26) can overflow on the log scale:
     the end is sent as null, so the model page's JSON stays valid."""
@@ -290,9 +290,12 @@ def test_rebuilt_interval_that_overflows_is_null_not_inf():
 
     from fastapi.testclient import TestClient
 
+    from backend import config
     from backend.auth import get_current_user
     from backend.main import app
 
+    # The samples are its data, whatever another test did to the shared database.
+    monkeypatch.setattr(config, "SEED_SAMPLES", True)
     app.dependency_overrides[get_current_user] = lambda: {"uid": "u-alt-inf", "email": "a@example.org", "name": "A"}
     try:
         with TestClient(app) as c:

@@ -300,14 +300,14 @@ def test_a_combination_exported_and_imported_gives_the_same_decisions(m):
     # One row per member, in its order (the redesign too; one kind twice).
     assert [(r[col["Failure mode"]], r[col["Decision"]], r[col["Task"]]) for r in rows[1:]] == [
         ("Bearing worn", "On condition", "Vibration check"),
-        ("Bearing worn", "Fixed interval", "Replace the bearing"),
+        ("Bearing worn", "Replace at age", "Replace the bearing"),
         ("Bearing worn", "On condition", "Oil sample"),
         ("Seal leaks", "On condition", "Daily walk-round"),
         ("Seal leaks", "Redesign", ""),
         ("Leak alarm dead", "Failure finding", "Test the alarm"),
         ("Leak alarm dead", "On condition", "Check the sensor"),
-        ("Leak alarm dead", "Fixed interval", "Replace the sensor"),
-        ("Impeller wear", "Fixed interval", "Swap impeller"),
+        ("Leak alarm dead", "Replace at age", "Replace the sensor"),
+        ("Impeller wear", "Replace at age", "Swap impeller"),
     ]
     table = excel.read_csv(_sheet_csv(rows), "Pump FMECA.csv")
     fresh = m.create_position("Pump 2")["id"]
@@ -422,5 +422,5 @@ def test_evidence_per_member_of_one_kind_names_the_task_that_has_none(m):
         {**POOL["outcomes"][0], "evidence": {"type": "strategy_analysis", "id": "sa1"}}, POOL["outcomes"][1]]})["decision"]
     out = rcm_decisions.resolve_decision(d, lambda t, i: analysis if (t, i) == ("strategy_analysis", "sa1") else None)
     assert out["status"] == "partly"
-    assert out["reason"] == "Partly evidenced: the fixed interval “Deep clean” task has none."
+    assert out["reason"] == "Partly evidenced: the replace at age “Deep clean” task has none."
     assert [o["status"] for o in out["outcomes"]] == ["supported", "unevidenced"]

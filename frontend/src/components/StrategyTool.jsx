@@ -7,6 +7,7 @@ import { itemName } from "./LibRows.jsx";
 import Chip from "./ui/Chip.jsx";
 import { SAVED_EVENT } from "./SaveAnalysisButton.jsx";
 
+import Card from "./ui/Card.jsx";
 const SHOWN = 5;
 
 // Under a Strategy tool: the saved analyses of the kind it makes, the user's
@@ -34,39 +35,32 @@ export function SavedOfKind({ kind, noun }) {
   const newest = [...rows].sort((a, b) =>
     String(b.updated_at || b.created_at || "").localeCompare(String(a.updated_at || a.created_at || "")));
   return (
-    <section className="card strategy-saved" aria-labelledby={`saved-${kind}`}>
-      <div className="strategy-saved-head">
+    <Card as="section" className="strategy-saved" aria-labelledby={`saved-${kind}`}>
+      <div className="strategy-saved-head cluster items-baseline justify-between gap-3">
         <h2 id={`saved-${kind}`}>Saved {noun}</h2>
-        {rows.length > 0 && <Link to={strategyListFor(kind)}>See all {rows.length} →</Link>}
+        {rows.length > 0 && <Link className="link quiet" to={strategyListFor(kind)}>See all {rows.length} →</Link>}
       </div>
       {rows.length === 0 ? (
-        <p className="hint">None yet. Compute a result and press Save to keep it here and link it as evidence for an RCM decision.</p>
+        <p className="text-muted">None yet. Calculate a result and press Save to keep it here and link it as evidence for an RCM decision.</p>
       ) : (
         <ul className="strategy-saved-list">
           {newest.slice(0, SHOWN).map((a) => (
             <li key={a.id}>
-              <Link to={`/strategy/analyses/${encodeURIComponent(a.id)}`}>{itemName(a)}</Link>
+              <Link className="link quiet" to={`/strategy/analyses/${encodeURIComponent(a.id)}`}>{itemName(a)}</Link>
               {a.is_sample && <Chip>Sample</Chip>}
-              {a.headline && <span className="strategy-saved-result">{a.headline}</span>}
-              {!a.is_sample && <span className="lib-date">{relativeTime(a.updated_at || a.created_at)}</span>}
+              {a.headline && <span className="strategy-saved-result text-muted">{a.headline}</span>}
+              {!a.is_sample && <span className="text-muted sm">{relativeTime(a.updated_at || a.created_at)}</span>}
             </li>
           ))}
         </ul>
       )}
-    </section>
+    </Card>
   );
-}
-
-// Why Compute is greyed out, beside it ("Enter both costs."). Nothing when
-// it's ready.
-export function ComputeReason({ id, reason }) {
-  if (!reason) return null;
-  return <p className="hint compute-why" id={id} role="status">{reason}</p>;
 }
 
 // While an exact compute runs in the request itself: after a few seconds, say
 // what it's doing and how long it has taken, so a long wait isn't a silent
-// "Computing…" (Cancel sits beside the button).
+// "Calculating…" (Cancel sits beside the button).
 export function ComputeWait({ running, doing }) {
   const [secs, setSecs] = useState(0);
   useEffect(() => {
@@ -77,7 +71,7 @@ export function ComputeWait({ running, doing }) {
   }, [running]);
   if (!running || secs < 3) return null;
   return (
-    <p className="hint" role="status" aria-live="polite" data-testid="compute-wait">
+    <p className="text-muted" role="status" aria-live="polite" data-testid="compute-wait">
       {computeWaitText(doing, secs)}
     </p>
   );

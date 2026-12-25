@@ -30,6 +30,7 @@ import math
 from typing import Optional
 
 from backend import levels
+from backend.optional import left_out
 
 Z95 = levels.Z95  # the two-sided 95% normal quantile: intervals saved before the 90% rule
 Z = levels.Z  # the two-sided 90% one every interval is at now
@@ -133,6 +134,25 @@ def bounds_of(dist) -> dict:
     return out
 
 
+# Distributions with fitted ends (a lower and an upper limit on life). An end is a threshold: the
+# likelihood isn't regular there (the data bound it: a ≤ the earliest failure, b ≥ the latest time),
+# so a Wald interval from the Fisher information has no basis and can include ends the data rule out
+# (ANA-NRP-24: a up to 229 h with the shortest life 209 h). The ends go without an interval, saying why.
+FITTED_ENDS = {"beta4": ("a", "b"), "uniform": ("a", "b")}
+ENDS_REASON = ("No interval: a fitted end is a threshold the data bound (it can't pass the earliest failure or the "
+               "latest time seen), so a Wald interval has no basis there.")
+
+
+def without_end_intervals(distribution_id: str | None, params):
+    """``params`` with no standard error or interval on a fitted end (Beta four-parameter, Uniform),
+    each with ``ci_reason``; anything else as it is."""
+    ends = FITTED_ENDS.get(distribution_id or "")
+    if not ends or not isinstance(params, list):
+        return params
+    return [{**p, "se": None, "ci": None, "ci_reason": ENDS_REASON}
+            if isinstance(p, dict) and p.get("name") in ends else p for p in params]
+
+
 def _symmetric(value: float, lo: float, hi: float) -> bool:
     # Relative to the numbers themselves: a coefficient of 5e-26 is not "about zero".
     return abs((lo + hi) / 2.0 - value) <= 1e-9 * max(abs(value), abs(hi - lo), 1e-300)
@@ -169,6 +189,25 @@ def corrected_params(params, bounds: dict, z_stored: float = Z) -> tuple[list, b
     return out, changed
 
 
+# Fit methods other than maximum likelihood: no covariance, so no parameter intervals.
+NOT_MLE = ("MPP", "MSE", "MPS", "MOM")
+
+
+def _without_non_mle_intervals(results: dict) -> dict:
+    """A saved MPP, MSE, MPS or MOM fit's results without the parameter intervals and standard
+    errors a fit saved before #1151 carried: they came from the likelihood's Hessian at estimates
+    the likelihood didn't choose, so they had no basis."""
+    how = str(((results.get("options") or {}).get("how")) or "").upper()
+    params = results.get("params")
+    if how not in NOT_MLE or not isinstance(params, list):
+        return results
+    if not any(isinstance(p, dict) and (p.get("ci") or p.get("se") is not None) for p in params):
+        return results
+    out = {**results, "params": [{**p, "se": None, "ci": None} if isinstance(p, dict) else p for p in params]}
+    out.pop("ci_note", None)
+    return out
+
+
 def corrected_results(results):
     """A saved fit's results with every bounded parameter's interval on the
     log (or logit) scale, and ``ci_note`` saying so. Results without
@@ -180,12 +219,18 @@ def corrected_results(results):
     kind = results.get("kind")
     if kind not in ("distribution", "discrete", "regression"):
         return results
+    if results.get("distribution_id") in FITTED_ENDS and any(
+            isinstance(p, dict) and p.get("name") in FITTED_ENDS[results["distribution_id"]] and p.get("ci")
+            for p in results.get("params") or []):
+        results = {**results, "params": without_end_intervals(results["distribution_id"], results["params"])}
+    results = _without_non_mle_intervals(results)
     params = results.get("params")
     if not isinstance(params, list) or not any(isinstance(p, dict) and p.get("ci") for p in params):
         return results
     try:
         bounds = distribution_bounds(results.get("distribution_id"))
     except Exception:  # noqa: BLE001 - never fail a read over the intervals
+        left_out("param_intervals.corrected_results")
         return results
     fixed, changed = corrected_params(params, bounds)
     if not changed and results.get("ci_note"):
@@ -313,6 +358,7 @@ def at_level(results, z_from: float = Z95):
     try:
         bounds = distribution_bounds(results.get("distribution_id"))
     except Exception:  # noqa: BLE001 - never fail a read over the intervals
+        left_out("param_intervals.at_level")
         bounds = {}
     out = dict(results)
     out["params"] = [_rescaled(p, bounds.get(p.get("name")), z_from) if isinstance(p, dict) else p
@@ -332,6 +378,7 @@ def at_level(results, z_from: float = Z95):
                 out["tvc"] = {**t, "readings": tvc.readings(out["coefficients"], out.get("effect"),
                                                             t.get("covariates") or [])}
             except Exception:  # noqa: BLE001 - keep the saved sentences
+                left_out("param_intervals.at_level#2")
                 pass
     out["ci_level"] = levels.LEVEL
     frailty = out.get("frailty")
@@ -341,6 +388,7 @@ def at_level(results, z_from: float = Z95):
     try:
         plot = _band_at_level(results, z_from)
     except Exception:  # noqa: BLE001 - the band keeps its saved level and says so
+        left_out("param_intervals.at_level#3")
         plot = None
     if plot is not None:
         out["plot"] = plot

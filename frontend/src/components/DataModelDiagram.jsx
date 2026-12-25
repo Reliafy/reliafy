@@ -198,7 +198,7 @@ const DataModelDiagram = forwardRef(function DataModelDiagram(
   return (
     <div className="dm-canvas-wrap">
       <div ref={box} className="dm-canvas" role="img" aria-label={label} data-state={state} />
-      {state === "loading" && <div className="dm-canvas-note muted">Drawing the diagram…</div>}
+      {state === "loading" && <div className="text-muted sm dm-canvas-note">Drawing the diagram…</div>}
       {state === "failed" && (
         <div className="dm-canvas-note">The diagram couldn't be drawn here. The Table view shows the same thing.</div>
       )}

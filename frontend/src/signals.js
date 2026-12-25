@@ -5,6 +5,7 @@
 
 import { formatDate, formatDateTime } from "./dates.js";
 import { measurementAddress } from "./measurementsTab.js";
+import { formatCount, formatDecimals, roundSig } from "./format.js";
 
 // ---- the player ---------------------------------------------------------------------
 //
@@ -246,9 +247,9 @@ export function sizeProblem(axes, limit = MAX_VALUES) {
   const fits = Math.floor(limit / names.length);
   return {
     total, perAxis: per, fits,
-    message: `This file has ${total.toLocaleString("en-GB")} numbers (${per.toLocaleString("en-GB")} on each of ${names.length} axis${names.length === 1 ? "" : "es"}). `
-      + `One snapshot can hold at most ${limit.toLocaleString("en-GB")} (about 5 MB). `
-      + `Use only the first ${fits.toLocaleString("en-GB")} samples of each axis, or split the recording into shorter files.`,
+    message: `This file has ${formatCount(total)} numbers (${formatCount(per)} on each of ${names.length} axis${names.length === 1 ? "" : "es"}). `
+      + `One snapshot can hold at most ${formatCount(limit)} (about 5 MB). `
+      + `Use only the first ${formatCount(fits)} samples of each axis, or split the recording into shorter files.`,
   };
 }
 export function trimAxes(axes, n) {
@@ -330,24 +331,24 @@ export function fmt(v, digits = 3) {
   if (n === 0) return "0";
   const a = Math.abs(n);
   if (a >= 1e5 || a < 1e-3) return n.toExponential(digits - 1).replace("e", " × 10^").replace("+", "");
-  return String(Number(n.toPrecision(digits)));
+  return String(roundSig(n, digits));
 }
 
 export function fmtBytes(b) {
   if (!Number.isFinite(b)) return "–";
   if (b < 1e3) return `${b} B`;
-  if (b < 1e6) return `${(b / 1e3).toFixed(0)} kB`;
-  return `${(b / 1e6).toFixed(1)} MB`;
+  if (b < 1e6) return `${formatDecimals(b / 1e3, { min: 0, max: 0 })} kB`;
+  return `${formatDecimals(b / 1e6, { min: 1, max: 1 })} MB`;
 }
 
 export function fmtMB(bytes) {
   if (!Number.isFinite(bytes)) return "–";
-  return bytes < 1e5 ? `${(bytes / 1e3).toFixed(0)} kB` : `${(bytes / 1e6).toFixed(bytes < 1e7 ? 2 : 1)} MB`;
+  return bytes < 1e5 ? `${formatDecimals(bytes / 1e3, { min: 0, max: 0 })} kB` : `${formatDecimals(bytes / 1e6, { min: bytes < 1e7 ? 2 : 1, max: bytes < 1e7 ? 2 : 1 })} MB`;
 }
 
 export function fmtWhen(iso, { time = true } = {}) {
-  const d = new Date(iso);
-  return time ? formatDateTime(d) : formatDate(d);
+  // Straight to dates.js: a time with no zone shows as written, an instant on the workspace's clock.
+  return time ? formatDateTime(iso) : formatDate(iso);
 }
 
 // Which snapshots to offer in the picker when there are many: all of them are

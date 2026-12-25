@@ -4,8 +4,8 @@
 // prior: the class's history, a saved model, numbers you know or a B10 you believe). These are the
 // dialog's rules and the request it sends; the arithmetic is the server's (fit_life.py).
 
-import { baselineOf } from "./bayesUpdate.js";
-import { formatNumber } from "./format.js";
+import { baselineOf, priorEntryError, priorNames } from "./bayesUpdate.js";
+import { formatNumber, formatRange } from "./format.js";
 
 export const DATA_CHOICES = [
   { value: "position", label: "This position's history" },
@@ -21,21 +21,50 @@ export const PRIOR_CHOICES = [
   { value: "model", label: "A saved model" },
   { value: "library", label: "A library record" },
   { value: "params", label: "Numbers I know" },
-  { value: "around", label: "Around a value, between two bounds" },
+  { value: "around", label: "Numbers, each with its own range or spread" },
   { value: "b10", label: "A B10 I believe" },
 ];
+
+// The numbers typed under one kind of prior, for the other that asks for the same ones: nothing is typed twice.
+// The changes to make to the state (none where there's nothing to carry).
+export function carryNumbers(s, kind) {
+  const dist = s.distribution === "best" ? "weibull" : s.distribution;
+  const names = (AROUND_PARAMS[dist] || []).map(([k]) => k);
+  if (kind === "around") {
+    const typed = names.filter((k) => num(s.params?.[k]) != null && !s.around?.[k]?.about);
+    return typed.length ? { around: { ...s.around, ...Object.fromEntries(typed.map((k) => [k, { ...s.around?.[k], about: s.params[k] }])) } } : {};
+  }
+  if (kind === "params") {
+    const typed = names.filter((k) => num(s.around?.[k]?.about) != null && !s.params?.[k]);
+    return typed.length ? { params: { ...s.params, ...Object.fromEntries(typed.map((k) => [k, s.around[k].about])) } } : {};
+  }
+  return {};
+}
 
 // Trust (a weight or a width) applies where the prior is evidence or numbers; around/between and a
 // B10 state their own ranges.
 export const showsTrust = (kind) => ["class", "model", "params"].includes(kind);
 
-// "Around a value, between two bounds": the rows for each distribution (a parameter left empty is
+// "Numbers, each with its own range or spread": the rows for each distribution (a parameter left empty is
 // the data's alone; an exponential's by its mean life or its rate).
 export const AROUND_PARAMS = {
   weibull: [["alpha", "Characteristic life (alpha)"], ["beta", "Shape (beta)"]],
   exponential: [["mean", "Mean life"], ["failure_rate", "Failure rate"]],
   lognormal: [["mu", "mu (log of the median)"], ["sigma", "sigma (spread)"]],
 };
+// A maker's uncertainty is often one number, the standard deviation of the parameter's natural log ("a
+// spread of 0.3 on the log scale"): the 90% range it means, value × e^(±1.645 × spread). mu is a log already,
+// so its range is mu ± 1.645 × spread.
+export const AROUND_BY = [
+  { value: "bounds", label: "Two bounds" },
+  { value: "spread", label: "A spread on the log scale" },
+];
+const Z90 = 1.6448536269514722;
+export function spreadBounds(name, about, spread) {
+  const v = num(about), s = num(spread);
+  if (!Number.isFinite(v) || !(s > 0) || v == null || (name !== "mu" && !(v > 0))) return null;
+  return name === "mu" ? [v - Z90 * s, v + Z90 * s] : [v * Math.exp(-Z90 * s), v * Math.exp(Z90 * s)];
+}
 const aroundDist = (s) => (s.distribution && s.distribution !== "best" ? s.distribution : "weibull");
 const num = (v) => (v === "" || v == null ? null : Number(v));
 
@@ -45,6 +74,13 @@ export function aroundParams(s) {
   const out = {};
   for (const [name, label] of AROUND_PARAMS[aroundDist(s)]) {
     const r = s.around?.[name] || {};
+    if (s.aroundBy === "spread") {
+      if (num(r.about) == null && num(r.spread) == null) continue;
+      const between = spreadBounds(name, r.about, r.spread);
+      if (!between) return { problem: `Give ${label} its value and a spread above 0, or leave it empty.` };
+      out[name] = { about: num(r.about), between };
+      continue;
+    }
     const about = num(r.about), lo = num(r.lo), hi = num(r.hi);
     if (about == null && lo == null && hi == null) continue;
     if (lo == null || hi == null || !Number.isFinite(lo) || !Number.isFinite(hi)) return { problem: `Give ${label} both bounds, or leave it empty.` };
@@ -94,6 +130,8 @@ export function problem(s) {
     return null;
   }
   if (method === "bayes" && priorKind !== "class" && !baselineOf({ ...s, kind: priorKind })) {
+    const typed = priorKind === "params" && priorNames(s.distribution).map((k) => priorEntryError(k, s.params?.[k], s.unit)).find(Boolean);
+    if (typed) return typed;
     return priorKind === "model" ? "Pick the model to use as the prior." : priorKind === "params"
       ? "Give the prior's numbers." : "Give the B10 with the values you'd be surprised under and over.";
   }
@@ -141,6 +179,10 @@ export const DATA_CHIPS = [
 export const METHOD_LINE = {
   mle: "Maximum likelihood: the numbers that make the data most likely, with 90% confidence bounds.",
   bayes: "Bayesian: the prior moved by the data, with 90% credible intervals.",
+  MPP: "Probability plot: a straight line through the points on probability paper, as drawn by hand. No bounds on the B-lives.",
+  MPS: "Maximum product spacing: the numbers that space the data most evenly along the curve.",
+  MSE: "Mean square error: the curve closest to the data's own estimate, by least squares.",
+  MOM: "Method of moments: the distribution's mean and spread matched to the data's.",
 };
 
 // "For": every failure of the position, one mode by name, or "3 of 8 picked".
@@ -159,14 +201,16 @@ export function countsWords(counts) {
 }
 
 // A history row as the table shows it: when (the day it ended, or began if still running),
-// what happened, its age in the result's unit, and failure or suspension.
+// what happened, its age in the result's unit, and failure or suspension. With no life yet (fitted
+// today) a fit can't count it (none).
 export function historyRow(r, unit = "") {
   const u = String(unit || "").toLowerCase();
-  const n = (v) => Number(Number(v).toPrecision(4)).toLocaleString("en-AU");
-  const age = r.c === 2 ? `${n(r.xl)}–${n(r.xr)}` : n(r.x);
+  const n = (v) => formatNumber(v, { sig: 4 });
+  const age = r.c === 2 ? formatRange(r.xl, r.xr, n) : n(r.x);
   const what = r.c === 1 ? (r.status === "removed" ? "Removed" : "Still running") : (r.failure_mode || "Failed");
-  return { when: r.to || r.from || "", what: [what, r.item, r.position].filter(Boolean).join(" · "), age: `${age}${u ? ` ${u}` : ""}`,
-    kind: r.c === 1 ? "Suspension" : "Failure" };
+  const none = !((r.c === 2 ? r.xr : r.x) > 0);
+  return { none, when: r.to || r.from || "", what: [what, r.item, r.position].filter(Boolean).join(" · "), age: `${age}${u ? ` ${u}` : ""}`,
+    kind: none ? "Not counted yet" : r.c === 1 ? "Suspension" : "Failure" };
 }
 
 // A refusal's words as shown: the distribution named as everywhere else in the

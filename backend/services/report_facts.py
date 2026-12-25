@@ -96,11 +96,6 @@ def _model(payload: dict) -> list[str]:
     for c in r.get("coefficients") or []:
         ratio = c.get("hazard_ratio") or c.get("ratio")
         _add(lines, f"Effect of {c.get('name')} ({r.get('ratio_label') or 'ratio'} per unit)", num(ratio))
-    verdict = (r.get("randomness") or payload.get("randomness") or {}).get("verdict")
-    if verdict:
-        _add(lines, "Failure pattern", {"wear_out": "wear-out (failure rate rises with age)",
-                                        "infant": "early-life failures (failure rate falls with age)",
-                                        "random": "random (no clear trend with age)"}.get(verdict, verdict))
     return lines
 
 
@@ -117,7 +112,6 @@ def _recurrent(payload: dict) -> list[str]:
     demo = r.get("demonstrated_mtbf") or {}
     _add(lines, "Demonstrated MTBF (lower bound)", _with_unit(demo.get("lower"), unit))
     _add(lines, "Repair effectiveness", (r.get("restoration") or {}).get("short"))
-    _add(lines, "Repair quality", (r.get("repair_test") or {}).get("sentence"))
     return lines
 
 
@@ -128,6 +122,7 @@ def _degradation(payload: dict) -> list[str]:
     _add(lines, "Wear path", (r.get("path_model") or {}).get("name"))
     _add(lines, "Units measured", num(r.get("n_units")))
     _add(lines, "Measurements", num(r.get("n_measurements")))
+    _add(lines, "Readings left out of the fit", num(len(r.get("left_out") or [])) if r.get("left_out") else None)
     threshold = num(r.get("threshold"))
     if threshold is not None:
         _add(lines, "Failure threshold", f"{threshold} {r.get('measurement_unit') or ''}".strip())
@@ -147,8 +142,26 @@ def _strategy(payload: dict) -> list[str]:
     _add(lines, "Planned cost", num(r.get("planned_cost")))
     _add(lines, "Unplanned cost", num(r.get("unplanned_cost")))
     _add(lines, "Check interval", _with_unit(r.get("interval"), unit))
-    _add(lines, "Check interval, cautious (90% one-sided)", _with_unit((r.get("interval_bound") or {}).get("interval"),
-                                                                       unit))
+    oi = r.get("optimal_time_interval") or {}
+    if oi:
+        lo = "run to failure" if oi.get("lower_run_to_failure") else _with_unit(oi.get("lower"), unit)
+        hi = "run to failure" if oi.get("upper_run_to_failure") else _with_unit(oi.get("upper"), unit)
+        _add(lines, "Replace at, 90% two-sided", f"{lo} to {hi}" if lo and hi else None)
+    ci = r.get("interval_ci") or {}
+    if ci:
+        _add(lines, "Check interval, 90% two-sided",
+             f"{_with_unit(ci.get('lower'), unit)} to {_with_unit(ci.get('upper'), unit)}")
+    elif not (r.get("interval_bound") or {}).get("sensitivity"):
+        # A one-parameter model's bound is the interval at the rate's bound (no sensitivity check).
+        _add(lines, "Check interval, cautious (90% one-sided)",
+             _with_unit((r.get("interval_bound") or {}).get("interval"), unit))
+    if r.get("binding"):  # the best release time
+        _add(lines, "More testing", _with_unit(r.get("more"), unit))
+        ci = r.get("ci") or []
+        _add(lines, "Release time, 90% two-sided",
+             f"{num(ci[0])} to {_with_unit(ci[1], unit)}" if len(ci) == 2 else None)
+        _add(lines, "Expected total cost", num(r.get("cost")))
+        _add(lines, "Faults left at release", num((r.get("at_release") or {}).get("left")))
     # A target as typed: 99.5% never reads as 100%.
     _add(lines, "Target availability", pct(r.get("target_availability"), 10))
     return lines
@@ -186,6 +199,15 @@ def _rbd(payload: dict) -> list[str]:
         _add(lines, "Long-run availability", pct(a.get("steady_state_availability"), 4))
         _add(lines, "Mean up time", _with_unit(a.get("mean_up_time"), unit))
         _add(lines, "Mean down time", _with_unit(a.get("mean_down_time"), unit))
+        return lines
+    if a.get("kind") == "network":
+        ends = [str(p.get("label")) for p in a.get("terminals") or []]
+        _add(lines, "Points kept connected", ", ".join(ends) if len(ends) <= 12 else num(len(ends)))
+        _add(lines, f"Chance they're connected at {_with_unit(a.get('t'), unit)}", pct(a.get("reliability"), 4))
+        _add(lines, "Mean time until they part", _with_unit(a.get("mttf"), unit))
+        gains = sorted(a.get("importance") or [], key=lambda r: -(r.get("improvement") or 0))
+        if gains and gains[0].get("improvement"):
+            _add(lines, "Most to gain", gains[0].get("label"))
         return lines
     _add(lines, "System MTTF", _with_unit(a.get("mttf"), unit))
     blife = a.get("blife") or {}

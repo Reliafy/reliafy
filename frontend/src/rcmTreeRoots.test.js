@@ -29,6 +29,9 @@ test("each row says where it is, so rows with one name tell apart", () => {
   assert.deepEqual(roots.map((r) => [r.name, r.path]), [["Bearing", "Station › Pump 1"], ["Bearing", "Station › Pump 2"]]);
   assert.equal(rcmDecidedText(roots[0]), "1 of 1");
   assert.equal(rcmDecidedText({ modes: 0, decided: 0 }), "No failure modes yet");
+  // One decided against the decision rules: the asset tree says "1 to review" for it, and so does this.
+  const against = { ...data, positions: [{ id: "b1", name: "Bearing", functions: [], unassigned: [{ id: "m1", decision: {}, needs_review: true }, { id: "m2" }] }] };
+  assert.equal(rcmDecidedText(rcmTreeRoots(against)[0]), "1 of 2 · 1 to review");
   // An older reply with no names: the path is what's known, never a crash.
   assert.equal(rcmTreeRoots({ ...data, names: undefined })[0].path, "Unnamed position › Unnamed position");
 });

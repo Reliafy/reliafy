@@ -1,3 +1,4 @@
+import { roundSig } from "./format.js";
 // Next steps from a fitted non-repairable model (#294): which tools can take it, the
 // links that open them with the model chosen, the model a Strategy tool
 // starts on, a saved model as a picker / RBD block value, and the block a
@@ -24,6 +25,10 @@ export function nextStepsFor(result) {
     fleet: block && !result?.tvc,
     test: kind === "distribution" || kind === "nonparametric" || kind === "flexible" || kind === "discrete",
     rbd: block && !result?.tvc,
+    // As modelAdjust.js adjustableWhy: one distribution with parameters it can put a factor on.
+    // On the asset register: any one life, or a regression at each position's own covariates.
+    positions: block && !result?.tvc,
+    adjust: parametric && (result?.params || []).length > 0 && !result?.no_finite_maximum && result?.method !== "bayesian_update",
   };
 }
 
@@ -35,6 +40,8 @@ export const STEP_LABELS = {
   fleet: "Forecast a fleet",
   test: "Plan a demonstration test",
   rbd: "Add to an RBD",
+  positions: "Put it on positions",
+  adjust: "Adjust for other conditions",
 };
 export const STEP_WHAT = {
   replacement: "The age to replace at for the lowest cost, from this model and your planned and failure costs.",
@@ -42,12 +49,15 @@ export const STEP_WHAT = {
   fleet: "How many failures a fleet will see over a horizon, and the spares to hold.",
   test: "How many units to test, and for how long, to show a reliability target.",
   rbd: "This model as a block in a reliability block diagram: a new one or one of yours.",
+  positions: "On your assets: each position it's on is forecast from it, at its own age.",
+  adjust: "The life somewhere hotter or milder, by a factor or two temperatures, saved as a new model.",
 };
 
-// The steps a result offers, in that order, less any in ``skip``.
-export function stepsFor(result, skip = []) {
+// The steps a result offers, in that order, less any in ``skip``. ``register``: the account has the asset
+// register's models, so the life can go on positions.
+export function stepsFor(result, skip = [], { register = false } = {}) {
   const can = nextStepsFor(result);
-  return Object.keys(STEP_LABELS).filter((s) => can[s] && !skip.includes(s));
+  return Object.keys(STEP_LABELS).filter((s) => can[s] && !skip.includes(s) && (s !== "positions" || register));
 }
 
 const withModel = (path, id, extra = {}) => {
@@ -60,6 +70,7 @@ export function nextStepLink(step, id, { unit = "" } = {}) {
   if (step === "replacement") return withModel("/strategy/replacement", id);
   if (step === "failureFinding") return withModel("/strategy/failure-finding", id);
   if (step === "fleet") return withModel("/forecasts", id, { new: "1" });
+  if (step === "adjust") return `/models/m/${encodeURIComponent(id)}?adjust=1`;
   if (step === "test") return withModel("/strategy/test-planning", id, unit ? { unit } : {});
   return null;
 }
@@ -134,7 +145,7 @@ export function degradationLifeRef(full) {
   const life = full?.results?.life_model;
   if (!life?.distribution_id || !(life.params || []).length) return null;
   const r = full.results;
-  const limit = r.threshold != null ? ` to ${Number(r.threshold.toPrecision(4))}${r.measurement_unit ? ` ${r.measurement_unit}` : ""}` : "";
+  const limit = r.threshold != null ? ` to ${roundSig(r.threshold, 4)}${r.measurement_unit ? ` ${r.measurement_unit}` : ""}` : "";
   return {
     source: "saved",
     kind: "degradation",

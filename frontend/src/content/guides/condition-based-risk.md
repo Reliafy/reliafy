@@ -69,8 +69,9 @@ on its last row — upload it as it is: its page notices and offers to **split**
 it into the two parts.
 
 If failures were found at inspections, so you only know a unit failed between
-two ages, leave **x** empty and map the range **xl to xr** under it. Units that
-were already in service when your records began can take a **tl** (late entry).
+two ages, leave **Time to failure (x)** empty and give the range under it instead: **Last seen
+working (xl)** and **Found failed (xr)**. Units that
+were already in service when your records began can take an **Observed from (tl)** (late entry).
 
 ## Fit the model
 
@@ -80,15 +81,16 @@ with its measurements come first; a dataset with life data alone says to add its
 its page). Its two parts show beside the list. Or press **Upload or paste a new dataset…** to
 add one with its measurements. Under **2. How the data is read**, each part's
 reading shows in one line, with **Change** (the same selectors as the other
-fits, labelled with SurPyval's names); a reading Reliafy guessed says *guessed —
+fits); a reading Reliafy guessed says *guessed —
 check it*:
 
-- **Life data**: **i** (which item each row is), **x** (the value when it
-  failed, or now if still running) with its unit, or a range **xl to xr**, **c**
+- **Life data**: **Item (i)**, **Time to failure (x)** (or the time so far, if it's still
+  running) with its unit, or a range, **Failed or still running (c)**
   (0 = failed, 1 = still running; tick **my column uses 1 = failed** if yours is
-  the other way round) and **tl**.
-- **Measurements**: **i** (which item each reading belongs to), **x** (when the
-  reading was taken, in the same unit) and **m** (the measured value) with its
+  the other way round; a status in words, such as failed and running, is read
+  the way the dataset's reading maps it) and **Observed from (tl)**.
+- **Measurements**: **Item (i)**, **When it was read (x)**, in the same unit, and
+  **Reading (m)**, the measured value, with its
   unit. These are readings, not covariates.
 
 ![A new condition and life model: the dataset's two parts and their columns, with load ticked as a covariate](/guides/img/cbr-01-new.png)
@@ -157,8 +159,14 @@ the **Diagnostics** tab: lower is better.
 
 Name what is read (vibration, say), and press
 **Check data**. It counts the units, failures, running units and readings, and
-says if anything doesn't line up. Then press **Fit model**. A fleet takes from a
-few seconds to about a minute.
+says if anything doesn't line up. A reading taken after its unit's own age stops
+the fit, as one of the two is wrong: put it right in the dataset, or press
+**Leave those readings out** to fit without them (the dataset keeps them). Several
+readings of a unit at one age are averaged, and the check names the unit; where all
+its ages are rounder than the other units' (all in whole hundreds, say), it says
+that too. Then press **Fit model**. A small fleet takes
+a few seconds and one with 500 readings can take minutes: the page says how long
+one of your size usually takes, and how long this one has been going.
 
 ## Read the risk table
 
@@ -170,10 +178,13 @@ to.
 
 On **Risk now**, **Running units' risk** lists every unit still in service, highest risk first,
 with its chance of failing in the next **30, 90 and 365 days** (for a model in
-hours, days, weeks, months or years; other units get horizons in their own
-terms) and its **Median life left**: the time by which it has an even chance of
+hours, days, weeks, months or years; a model in hours says them in hours first,
+such as *720 hours (30 days)*; other units get horizons in their own terms) and its **Median life left**: the time by which it has an even chance of
 having failed. The table ranks by the horizon that tells the units apart best
-(the line above it names it), and **Rank by** lets you pick another.
+(the line above it names it). Pick another above the table, or type your own
+under **or in the next**: *1,000 hours* until the next service, say. The
+**Calculator** takes your own too, as **Look ahead**. **CSV**, beside the table's
+heading, downloads it with every bound.
 
 ![The risk table: each running unit's chance of failing, from its own readings](/guides/img/cbr-02-risk.png)
 
@@ -183,25 +194,38 @@ vibration has climbed fastest, has a 92% chance of failing in the next 30 days.
 That's the one to look at first.
 
 The **Effects** tab charts each hazard ratio with its interval and puts the
-fitted effects in words: *each 1 mm/s higher vibration multiplies the failure
-rate by 2.79*. A hazard ratio of 2 doubles the failure rate at any moment; 0.5
-halves it. When the interval includes 1, it says the data can't rule out no
-effect. The **Data** tab has every fitted value with its 90% interval and a
-line on what it means. **Diagnostics** draws the units' readings against the
+fitted effects as labelled figures: *vibration, per +1 mm/s: hazard ratio
+2.79*, with its interval. A hazard ratio of 2 doubles the failure rate at any
+moment; 0.5 halves it. When the interval includes 1, the data can't rule out no
+effect. The **Data** tab has every fitted value with its 90% interval, in
+four groups:
+
+- **Path**: the reading's starting level (at age 0, for a linear path), its
+  rate (how fast the reading changes with age), its curvature, and how each
+  covariate shifts them.
+- **Spread**: how much each path parameter differs from unit to unit (a
+  standard deviation), and how they move together (a correlation, −1 to 1).
+- **Reading scatter**: how far single readings fall from a unit's own path.
+- **Life**: the Weibull scale (the characteristic life with the reading held
+  steady and covariates at 0) and shape, and each effect as the change in the
+  log failure rate per unit of the reading or covariate; exp of it is the
+  hazard ratio.
+
+**Diagnostics** draws the units' readings against the
 fitted path, says whether the fit settled, and gives its fit statistics.
 
 ## One unit's view
 
 Beside the table is the chosen unit's updating prediction (the riskiest unit
-first): press **View** on a row, or the row itself, for another. You get two
-charts:
+first): press **View** on a row, or the row itself, for another. There are two
+charts, and a switch between them where only one fits:
 
 - **Survival from now**: the chance it is still running at each age ahead. It
   starts at 1 at its age now, because it has survived that far.
 - **Its vibration**: its readings, its own path through them, and where that
   path is heading, with a 90% band.
 
-![One unit's view: its survival from now and its own reading path](/guides/img/cbr-03-unit.png)
+![One unit's view: its readings, its own path through them and where it is heading](/guides/img/cbr-03-unit.png)
 
 Each new reading moves the answer. To try one before it is in your data, use
 **copy its readings**: the **Calculator** tab opens with them under **Enter a
@@ -210,26 +234,53 @@ for a unit that wasn't in the fit at all: give its age now, its covariates and
 its readings so far. Until you predict, the Calculator shows a new unit's
 survival with typical covariates.
 
+A unit entered at an age before the last one in the data says **Fitted to data
+up to** that last age. For a younger unit that is what you want: the model has
+seen where such units go. Looking back, to check what you would have said at
+the time, it isn't: the model already knows what happened next. Make a copy
+of the data that stops at that age (units that ran past it are still running
+at it, and later readings go), and fit that.
+
 ## Use a unit in an RBD
 
 A unit's risk can drive a block in a reliability block diagram, so the system's
 reliability reflects the condition of the actual units in it. In a
-non-repairable diagram, open a block, choose **Condition-based** as its life
-model, pick the model, and then **A running unit** (or **Enter a unit**).
+non-repairable diagram, open a block, choose **Condition and life** as its life
+model, pick the model, and then **A running unit** (or **Enter a unit**). It
+works in a phased mission on the diagram too.
+
+In a repairable diagram the block keeps an ordinary life model, because a
+replacement unit has none of the old unit's readings. Judge the unit in service
+now by its condition instead: in the Calculator tick **As of now**, set the
+block's **State now** to **By condition**, then pick the model and the unit
+below it. The unit in service now then runs on from its readings, and each unit
+that replaces it follows the block's own life model. For example, a fan
+replaced at once on failure: today's unit judged on its bearing temperatures, the next
+ones by the fans' age alone. The result lists the readings it was judged on.
 
 ![A block that is one unit of a condition and life model](/guides/img/cbr-04-rbd.png)
 
 The block's reliability runs from the unit's age now, given its readings, and
-the results say so: *Pump P8 (runs from age 120 days)*. Two worn pumps in
-parallel are a weaker pair than two new ones, and the diagram now shows it. See
+the results say so: *Pump P8 (runs from age 120 days)*. They also say what it
+was judged on: its readings up to its age now, or, when the latest reading is
+older than the unit (readings stopped at 9 months on a fan now 14 months
+old), how old that reading is. Its condition since then is projected from the
+readings' trend by the model, not measured, so take a new reading to judge it
+on today's condition. Two worn pumps in
+parallel are a weaker pair than two new ones, and the diagram now shows it. The
+Calculator's **Age now** (the whole system's age) doesn't age this block again:
+it is already as of now, so it is taken as working now and runs on from its
+readings, while the other blocks are aged, and the result says so. See
 [build an RBD](/guides/build-an-rbd) for the rest of the diagram.
 
 ## Limits
 
 - **Fitting a model is part of Pro.** Opening a saved one, reading its risk
   table and the unit view are free.
-- **RBD blocks need a non-repairable diagram.** A repairable diagram replaces a
-  failed unit with a new one, which has none of the old unit's readings.
+- **In a repairable diagram, only the unit in service now** is judged by its
+  condition (As of now › By condition): the units that replace it have none of its
+  readings, so they follow the block's own life model. A block that runs part of
+  the time, or follows a load schedule, can't take it yet.
 - **One reading per model.** Vibration or oil debris, not both at once.
 - A fit takes up to 2,000 units and 20,000 readings (600 units for the
   quadratic path).

@@ -5,7 +5,7 @@ friction fixes that live in the backend.
 - A constant-rate (exponential) forecast is exact: Poisson, mean use / MTBF.
 - Open as RBD names blocks for the part that works, not the failure.
 - The Open-PSA download keeps the tree's name.
-- The RBD script ranks importance at the Calculator's "Evaluate at t" and
+- The RBD script ranks importance at the Calculator's "Running time" and
   never waits on a plot window.
 - A saved report can be read inside the app (Reports › View).
 """
@@ -22,17 +22,32 @@ from backend.tests.test_reports import _fit_model, _report, client  # noqa: E402
 
 
 def test_saved_list_rounds_the_interval_as_the_result_does():
-    from backend.services.strategy_store import _about
+    from backend.services.strategy import fmt_about  # what both the page and the saved list use
 
-    assert _about(1999.4) == "2,000"
-    assert _about(1764.9) == "1,760"
-    assert _about(316.4) == "316"
-    assert _about(0.000123) == "0.000123"
+    assert fmt_about(1999.4) == "2,000"
+    assert fmt_about(1764.9) == "1,760"
+    assert fmt_about(316.4) == "316"
+    assert fmt_about(0.000123) == "0.000123"
+
+
+def _poisson_over_fit(mean: float, failures: int) -> list:
+    """P5 and P95 of a Poisson count with mean ``mean × λ/λ̂``, λ unknown: an exponential fitted to
+    ``failures`` complete lives has var(λ̂) = λ̂² / failures, so log λ is normal with sd
+    1/√failures. The mixture by Gauss-Hermite quadrature, independent of the app's 400 draws."""
+    import numpy as np
+
+    z, w = np.polynomial.hermite_e.hermegauss(80)
+    means = mean * np.exp(z / np.sqrt(failures))
+    k = np.arange(0, int(3 * mean) + 20)
+    cdf = (poisson.cdf(k[:, None], means[None, :]) * w).sum(axis=1) / w.sum()
+    return [float(k[np.searchsorted(cdf, 0.05)]), float(k[np.searchsorted(cdf, 0.95)])]
 
 
 def test_constant_rate_forecast_is_exact(session):
     """20 items, MTBF from the fit, 730 h a month for 12 months: expected
-    failures are use / MTBF exactly, flat by month, with Poisson ranges."""
+    failures are use / MTBF exactly, flat by month. The model is fitted (80
+    failures), so the range is the Poisson count mixed over the fit's
+    uncertainty in the rate, worked out exactly, never narrower than Poisson."""
     from backend.services import fleet as fs
 
     model = _make_model(session, A, distribution="exponential", kind="random")
@@ -43,24 +58,43 @@ def test_constant_rate_forecast_is_exact(session):
     assert f["status"] == "ok"
     total = 20 * 12 * 10.0 * lam
     assert f["expected"] == pytest.approx(total, rel=1e-9)
-    assert f["interval"] == [poisson.ppf(0.05, total), poisson.ppf(0.95, total)]
+    assert f["fit_uncertainty"] is True
+    chance = [poisson.ppf(0.05, total), poisson.ppf(0.95, total)]
+    lo, hi = f["interval"]
+    assert lo <= chance[0] and hi >= chance[1]
+    ref = _poisson_over_fit(total, 80)
+    assert abs(lo - ref[0]) <= 1 and abs(hi - ref[1]) <= 1
     assert f["per_period"] == pytest.approx([total / 12] * 12, rel=1e-9)
-    assert f["interval_method"] == "exact"
+    assert f["interval_method"] == "exact" and f["constant_rate"] is True
     assert all(row["expected"] == pytest.approx(120.0 * lam, rel=1e-9) for row in f["per_item"])
     st = f["strategy"]
     assert st["total"]["failures"]["expected"] == pytest.approx(total, rel=1e-9)
     assert [p["failures"]["expected"] for p in st["per_period"]] == pytest.approx([total / 12] * 12, rel=1e-9)
     if st.get("yearly"):
         assert st["yearly"][0]["failures"]["expected"] == pytest.approx(total, rel=1e-6)
+    assert st["total"]["failures"]["interval"] == f["interval"]
 
 
-def test_wear_out_forecast_is_still_simulated(session):
+def test_constant_rate_from_typed_parameters_keeps_the_poisson_range():
+    """No fit, no fit uncertainty: the range is the Poisson count's, exactly."""
+    from backend.services.decisions.fleet.forecast import scratch_forecast
+
+    lam = 0.01
+    f = scratch_forecast({"distribution_id": "exponential", "params": [{"name": "failure_rate", "value": lam}],
+                          "ages": 50.0, "units": 20, "rate": 10.0, "periods": 12})
+    total = 20 * 12 * 10.0 * lam
+    assert f["expected"] == pytest.approx(total, rel=1e-9)
+    assert not f.get("fit_uncertainty")
+    assert f["interval"] == [poisson.ppf(0.05, total), poisson.ppf(0.95, total)]
+
+
+def test_only_a_constant_rate_says_it_is_one(session):
     from backend.services import fleet as fs
 
     model = _make_model(session, A)  # Weibull, wearing out
     items = [{"name": "a", "current_use": 10.0}]
     f = fs.compute(session, _fleet_with(session, A, model, items, "renewals", periods=6, rate=5.0), A)
-    assert f["status"] == "ok" and f.get("interval_method") != "exact"
+    assert f["status"] == "ok" and "constant_rate" not in f
 
 
 @pytest.mark.parametrize("label, block", [

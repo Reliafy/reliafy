@@ -16,7 +16,7 @@ Breakdowns: about 3.3 a year on the 25 h plan, 1.55 on the 50 h plan.
 """
 
 import math
-from datetime import datetime
+from datetime import date, datetime, timedelta
 
 import mongomock
 import pytest
@@ -29,6 +29,11 @@ TODAY = "2026-11-22"
 PLUG = (345.8092446733276, 2.5808620343628226)
 BELT = (700.8901065749543, 1.1884968004024286)
 SPINDLE = (1536.7783816057677, 3.0383434806650134)
+
+
+def _after(end: str) -> str:
+    """The day after a forecast's last day: the library's window end (exclusive)."""
+    return (date.fromisoformat(end) + timedelta(days=1)).isoformat()
 
 
 def _life(db, mid, name, alpha, beta):
@@ -133,7 +138,7 @@ def test_a_replacement_takes_the_failures_off_by_the_library(setting):
     b = _mower(m, db, "Mower", 50)
     fc = pf.position_forecast(m, b, root=b, period="year", periods=2, fetch=fetch)
     row = next(r for r in fc["models"] if r["name"] == "Spark plug life")
-    usage = DutyPlan(Rate(12, per="week")).forecast(fc["start"], "2029-01-01", readings={"hours": 0})
+    usage = DutyPlan(Rate(12, per="week")).forecast(fc["start"], _after(fc["end"]), readings={"hours": 0})
     part = NonRepairable(surv.Weibull.from_params(list(PLUG)), unplanned_cost=1.0, planned_cost=0.0)
     age_repl = failures_by_period(part, usage, "year", age=0.0, unit="hours", every=100.0, resets=True)
     assert row["replacing_task"]["resets"] is True

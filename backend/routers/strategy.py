@@ -20,6 +20,7 @@ from backend.services.strategy import StrategyError
 from backend.services import billing as billing_service
 from backend.services import strategy_calendar
 from backend.services import strategy_calendar_api
+from backend.services import running_clock
 from backend.services.rbd_analysis import AnalysisError
 from backend.errors import client_message
 
@@ -27,28 +28,15 @@ logger = logging.getLogger(__name__)
 router = APIRouter(prefix="/api/strategy")
 
 
-def _position_clock(ctx: AccessCtx, position_id, unit) -> dict:
-    """Run from a position (the Explorer's Strategy pane, or MCP analyse with position_id) with a
-    model in running hours or in use (km, cycles): the position's clock, ``{"clock"}``, and
-    ``"hours_per_day"`` (the model's units a day there: its duty's hours, else 24; its km a day)
-    when the duty gives a rate in that unit (running_clock). Without one, the clock alone: the
-    calculators then say plainly why the model can't meet the calendar. Empty otherwise (no
-    position, a calendar or blank unit, or a position the reader can't read)."""
-    from backend.maintenance.rbd_tree_plan import maintenance_for
-    from backend.services import running_clock
+def _covariance(session, ctx: AccessCtx, model_id, distribution_id, params) -> dict:
+    """``{"covariance": …}`` from a saved model's live fit when ``params`` are its own (the 90% interval
+    on the optimum, strategy_uncertainty.py); empty otherwise."""
+    from backend.services import strategy_uncertainty
 
-    if not position_id or not (running_clock.is_running_hours(unit) or running_clock.is_use(unit)):
+    if not model_id or not distribution_id:
         return {}
-    m = maintenance_for(ctx)
-    if m is None:
-        return {}
-    try:
-        m._any(str(position_id))
-    except Exception:  # noqa: BLE001 - not a position the reader has: stand-alone
-        return {}
-    clock = running_clock.for_position(m, str(position_id))
-    rate = clock.per_day(unit)
-    return {"clock": clock.to_dict(), **({"hours_per_day": rate[0]} if rate else {})}
+    cov = strategy_uncertainty.saved_covariance(session, model_id, ctx.read_owners, distribution_id, params or [])
+    return {"covariance": cov} if cov is not None else {}
 
 
 @router.post("/optimal-replacement")
@@ -61,11 +49,16 @@ def optimal_replacement_endpoint(
     extras: dict | None = Body(default=None),
     use_per_year: float | None = Body(default=None),
     units: float | None = Body(default=None),
+    current_interval: float | None = Body(default=None),
     position_id: str | None = Body(default=None, max_length=200),
+    model_id: str | None = Body(default=None, max_length=200),
+    session=Depends(get_session),
     ctx: AccessCtx = Depends(get_access),
 ) -> JSONResponse:
     """Compute the cost-optimal preventive-replacement interval (and the
-    saving a year with ``use_per_year``). With
+    saving a year with ``use_per_year``). ``current_interval``: the replacement age in use now, in the
+    model's unit; ``current`` then gives its cost rate and how far that is above the lowest. With ``model_id`` (the saved model the parameters are from),
+    the best age gets its 90% two-sided interval from that fit's covariance. With
     ``position_id`` and a model in running hours, ``calendar`` gives the interval in days at
     the position's duty (else running all the time)."""
     try:
@@ -73,7 +66,9 @@ def optimal_replacement_endpoint(
             content=strategy_store.compute("optimal_replacement", {
                 "distribution_id": distribution_id, "params": params, "planned_cost": planned_cost,
                 "unplanned_cost": unplanned_cost, "unit": unit, "extras": extras, "use_per_year": use_per_year,
-                "units": units, **_position_clock(ctx, position_id, unit)})
+                "units": units, "current_interval": current_interval,
+                **_covariance(session, ctx, model_id, distribution_id, params),
+                **running_clock.position_clock(ctx, position_id, unit)})
         )
     except StrategyError as exc:
         return JSONResponse(status_code=422, content={"detail": client_message(exc)})
@@ -94,15 +89,17 @@ def overhaul_replace_endpoint(
     against running to failure, overhauling only and replacing only (RePyability, exact: free).
     JSON: ``recurrent_model_id`` (a saved repairable model; its unit is used) or ``form`` +
     ``params``, with ``cost_repair``, ``cost_overhaul``, ``cost_replace``, ``overhaul_restores``
-    (% of its age an overhaul takes off), optional downtimes (hours) with ``downtime_cost``, and
-    ``max_overhauls``. Read-only: nothing is saved."""
+    (% of its age an overhaul takes off), optional downtimes (hours) with ``downtime_cost``,
+    ``max_overhauls``, ``current_interval`` and ``use_per_year`` (what a unit runs a year, given back with
+    the answer). Leave out both ``cost_overhaul`` and
+    ``overhaul_restores`` for a unit that's only repaired and replaced. Read-only: nothing is saved."""
     from backend.fitting import FitError
     from backend.schema import RecurrentModelDoc
     from backend.services import overhaul_replace
     from backend.services import recurrent as recurrent_service
 
     inputs = dict(body or {})
-    live = None
+    live, data_end, one = None, None, None
     try:
         mid = inputs.get("recurrent_model_id")
         if mid:
@@ -111,13 +108,37 @@ def overhaul_replace_endpoint(
                 return JSONResponse(status_code=404, content={"detail": "Repairable model not found."})
             live = recurrent_service.get_live_model(session, doc.id, [*ctx.read_owners, doc.owner_id])
             inputs["unit"] = (doc.results or {}).get("unit") or inputs.get("unit") or ""
-        return JSONResponse(content=overhaul_replace.from_inputs(inputs, live))
+            data_end = (doc.results or {}).get("end_of_observation")
+            one = overhaul_replace.one_systems_failures(doc.results)
+        return JSONResponse(content=overhaul_replace.from_inputs(inputs, live, data_end=data_end, one_system=one))
     except recurrent_service.ModelNotFound:
         return JSONResponse(status_code=404, content={"detail": "Repairable model not found."})
     except (FitError, StrategyError, ValueError, TypeError) as exc:
         return JSONResponse(status_code=422, content={"detail": client_message(exc)})
     except Exception:  # pragma: no cover - defensive
         logger.exception("Overhaul and replace failed")
+        return JSONResponse(
+            status_code=500, content={"detail": "Calculation failed. The error has been logged."}
+        )
+
+
+@router.post("/repair-or-replace")
+def repair_or_replace_endpoint(body: dict = Body(...), ctx: AccessCtx = Depends(get_access)) -> JSONResponse:
+    """Repair again or replace, for a fleet: the long-run cost rate of keeping on repairing a new
+    unit until it is written off, replacing it at the best age and replacing it at the best count
+    of failures, from a joint frailty model typed as parameters (RePyability, numerical: free).
+    JSON: ``recurrent_scale``, ``recurrent_shape``, ``write_off_scale``, ``write_off_shape``,
+    ``frailty_variance``, optional ``frailty_power`` (1), ``cost_repair``, ``cost_replace``,
+    optional ``cost_failure``, ``cost_write_off``, ``max_failures`` (30) and ``unit``. Read-only."""
+    from backend.fitting import FitError
+    from backend.services import repair_or_replace
+
+    try:
+        return JSONResponse(content=repair_or_replace.from_inputs(dict(body or {})))
+    except (FitError, ValueError, TypeError) as exc:
+        return JSONResponse(status_code=422, content={"detail": client_message(exc)})
+    except Exception:  # pragma: no cover - defensive
+        logger.exception("Repair or replace failed")
         return JSONResponse(
             status_code=500, content={"detail": "Calculation failed. The error has been logged."}
         )
@@ -155,7 +176,7 @@ def calendar_replacement_endpoint(
     user = ctx.user
     try:
         # Run from a position: its running hours meet the shut dates at its duty (running_clock).
-        inputs.update(_position_clock(ctx, position_id, unit))
+        inputs.update(running_clock.position_clock(ctx, position_id, unit))
         code, payload = strategy_calendar_api.run(
             session, user, inputs, entitled=billing_service.premium_compute_allowed(session, user))
         return JSONResponse(status_code=code, content=payload)
@@ -193,7 +214,7 @@ def calendar_next_endpoint(
         return JSONResponse(content=strategy_calendar.calendar_next(
             distribution_id, params, age=age, now_cost=now_cost, extras=extras, unit=unit, today=today,
             opportunities=opportunities, failure_cost=failure_cost, anytime_cost=anytime_cost,
-            max_age=max_age, **_position_clock(ctx, position_id, unit),
+            max_age=max_age, **running_clock.position_clock(ctx, position_id, unit),
         ))
     except StrategyError as exc:
         return JSONResponse(status_code=422, content={"detail": client_message(exc)})
@@ -204,20 +225,61 @@ def calendar_next_endpoint(
         )
 
 
+@router.post("/replacement-options")
+def replacement_options_endpoint(
+    distribution_id: str = Body(...),
+    params: list = Body(default=[]),
+    extras: dict | None = Body(default=None),
+    unit: str | None = Body(default=None),
+    planned_cost: float | None = Body(default=None),
+    unplanned_cost: float | None = Body(default=None),
+    age: float | None = Body(default=None),
+    due_in: float | None = Body(default=None),
+    every: float | None = Body(default=None),
+    delay: float | None = Body(default=None),
+    ctx: AccessCtx = Depends(get_access),
+) -> JSONResponse:
+    """One unit and its next planned replacement on a plan on fixed times: as planned, now, deferred by
+    ``delay``, or skipped, each option's expected cost (exact, free); with ``delay``, what the slip adds.
+    MCP: analyse next_replacement with ``every``."""
+    try:
+        return JSONResponse(content=strategy_service.replacement_options(
+            distribution_id, params, planned_cost, unplanned_cost, age, due_in, every, delay=delay, unit=unit,
+            extras=extras))
+    except StrategyError as exc:
+        return JSONResponse(status_code=422, content={"detail": client_message(exc)})
+    except Exception:  # pragma: no cover - defensive
+        logger.exception("Replacement options failed")
+        return JSONResponse(status_code=500, content={"detail": "Calculation failed. The error has been logged."})
+
+
 def _saved_bounds(session, model_id, ctx: AccessCtx) -> dict | None:
-    """A saved model's B10 and median lower bounds (90% one-sided), or None
-    when it can't be read or bounded (the comparison stands without them)."""
+    """A saved model's own B10, median and mean life with their lower bounds (90% one-sided),
+    as its model page shows them (a Bayesian update's are posterior quantiles and credible
+    bounds), or None when it can't be read (the comparison stands without them)."""
+    from backend import life_bounds
     from backend.services import models as models_service
 
     try:
-        out = models_service.life(session, str(model_id), {"reliability": [0.9, 0.5], "confidence": 0.9},
-                                  ctx.read_owners)
+        out = models_service.life(session, str(model_id), {"confidence": 0.9}, ctx.read_owners)
     except Exception:  # noqa: BLE001 - the comparison doesn't depend on its bounds
         return None
-    pts = out.get("points") or []
-    if len(pts) < 2:
+    lives = {b.get("label"): b for b in out.get("b_lives") or []}
+    if "B10" not in lives or "B50" not in lives:
         return None
-    return {"b10": pts[0].get("lower"), "median": pts[1].get("lower"), "note": out.get("bounds_note")}
+    b10, b50, mean = lives["B10"], lives["B50"], out.get("mttf") or {}
+    return {"b10": b10.get("lower"), "median": b50.get("lower"), "mttf": mean.get("lower"),
+            "values": {"b10": b10.get("value"), "median": b50.get("value"), "mttf": mean.get("value")},
+            "credible": out.get("bounds_note") == life_bounds.CREDIBLE_NOTE,
+            "note": out.get("bounds_note")}
+
+
+def _scaled(side: dict, factor: float) -> dict:
+    """A saved side's numbers converted to the comparison's unit."""
+    def times(d: dict) -> dict:
+        return {m: (d[m] * factor if d.get(m) is not None else None) for m in ("b10", "median", "mttf")}
+
+    return {**side, **times(side), **({"values": times(side["values"])} if side.get("values") else {})}
 
 
 @router.post("/compare-two")
@@ -239,8 +301,7 @@ def compare_two_endpoint(
         # A side converted to the comparison's unit: its saved fit's bounds are converted too.
         for k, factor in (result.get("factors") or {}).items():
             if bounds.get(k):
-                bounds[k] = {**bounds[k], **{m: (bounds[k][m] * factor if bounds[k].get(m) is not None else None)
-                                             for m in ("b10", "median")}}
+                bounds[k] = _scaled(bounds[k], factor)
         if any(bounds.values()):
             result = strategy_service.with_life_bounds(result, bounds)
         return JSONResponse(content=result)
@@ -264,6 +325,8 @@ def failure_finding_endpoint(
     test_cost: float | None = Body(default=None),
     renewed_at_test: bool = Body(default=True),
     position_id: str | None = Body(default=None, max_length=200),
+    model_id: str | None = Body(default=None, max_length=200),
+    session=Depends(get_session),
     ctx: AccessCtx = Depends(get_access),
 ) -> JSONResponse:
     """Failure-finding interval for a hidden failure (protective device),
@@ -274,7 +337,9 @@ def failure_finding_endpoint(
             content=strategy_store.compute("failure_finding", {
                 "distribution_id": distribution_id, "params": params, "target_availability": target_availability,
                 "unit": unit, "extras": extras, "test_duration": test_duration, "test_cost": test_cost,
-                "renewed_at_test": renewed_at_test, **_position_clock(ctx, position_id, unit)})
+                "renewed_at_test": renewed_at_test,
+                **_covariance(session, ctx, model_id, distribution_id, params),
+                **running_clock.position_clock(ctx, position_id, unit)})
         )
     except StrategyError as exc:
         return JSONResponse(status_code=422, content={"detail": client_message(exc)})
@@ -304,9 +369,12 @@ def demonstration_test_endpoint(
     shape_interval: list[float] | None = Body(default=None),
     shape_model: str | None = Body(default=None, max_length=200),
     failure_terminated: bool | None = Body(default=None),
+    finished: bool | None = Body(default=None),
+    test_time: float | None = Body(default=None),
     user: dict = Depends(get_current_user),
 ) -> JSONResponse:
-    """Plan a reliability demonstration test: units, test time and allowed failures
+    """Plan a reliability demonstration test: units, test time and allowed failures, or with ``finished``
+    read one that is over: what its units (or total ``test_time``) and failures show
     (with ``producer_risk`` and the good design, a plan that keeps both risks;
     with ``b_life``, for a B-life requirement; with ``shape_interval``, how far
     the plan moves across β's interval — #295)."""
@@ -318,7 +386,7 @@ def demonstration_test_endpoint(
                 method=method, mtbf=mtbf, design_reliability=design_reliability,
                 design_mtbf=design_mtbf, unit=unit, producer_risk=producer_risk,
                 b_life=b_life, shape_interval=shape_interval, shape_model=shape_model,
-                failure_terminated=failure_terminated,
+                failure_terminated=failure_terminated, finished=finished, test_time=test_time,
             )
         )
     except StrategyError as exc:
@@ -328,6 +396,40 @@ def demonstration_test_endpoint(
         return JSONResponse(
             status_code=500, content={"detail": "Calculation failed. The error has been logged."}
         )
+
+
+@router.post("/{kind}/export.py")
+def export_python(kind: str, body: dict = Body(default={}), session=Depends(get_session),
+                  ctx: AccessCtx = Depends(get_access)):
+    """Download as Python for an optimal replacement or failure-finding answer: a SurPyval and RePyability
+    script that works it out from the calculator's inputs (its body) and prints the page's numbers; with
+    ``model_id``, the 90% interval on the answer from that fit's covariance too. Free, like the calculators.
+    ``kind``: optimal-replacement or failure-finding."""
+    from backend.routers.rbds import python_download
+    from backend.services import strategy_export
+
+    fields = strategy_export.FIELDS.get(kind)
+    if fields is None:
+        return JSONResponse(status_code=404, content={
+            "detail": f"No such Strategy download: choose one of {', '.join(strategy_export.KINDS)}."})
+    if not isinstance(body, dict):
+        return JSONResponse(status_code=422, content={"detail": "The body must be a JSON object."})
+    unknown = sorted(set(body) - fields)
+    if unknown:
+        return JSONResponse(status_code=422, content={
+            "detail": f"Unknown field{'s' if len(unknown) > 1 else ''}: {', '.join(unknown)}."})
+    body = {k: v for k, v in body.items() if k != "covariance"}  # only ever from the saved fit itself
+    body.update(_covariance(session, ctx, body.get("model_id"), body.get("distribution_id"), body.get("params")))
+    try:
+        filename, source = strategy_export.export_python(kind, body)
+    except StrategyError as exc:
+        return JSONResponse(status_code=422, content={"detail": client_message(exc)})
+    except (TypeError, ValueError) as exc:
+        return JSONResponse(status_code=422, content={"detail": client_message(exc, "Invalid inputs.")})
+    except Exception:  # pragma: no cover - defensive
+        logger.exception("Strategy export (%s) failed", kind)
+        return JSONResponse(status_code=500, content={"detail": "Export failed. The error has been logged."})
+    return python_download(filename, source)
 
 
 # ---- Saved analyses ----------------------------------------------------------
@@ -350,6 +452,28 @@ def _analysis_summary(doc, ctx: AccessCtx) -> dict:
     }
 
 
+def _growth_model(session, ctx: AccessCtx, model_id) -> tuple | None:
+    """A saved repairable model the caller can read: the fitted model, what a saved release time keeps of
+    it (its id, name, unit and where its data stop), and the other growth models' fits; None when there's none."""
+    from backend.schema import RecurrentModelDoc
+    from backend.services import overhaul_replace
+    from backend.services import recurrent as recurrent_service
+
+    if not isinstance(model_id, str) or not model_id:
+        return None
+    doc, _ = access_service.fetch_readable(session, "recurrent_models", RecurrentModelDoc, model_id, ctx)
+    if doc is None or doc.id in ctx.hidden:
+        return None
+    try:
+        live = recurrent_service.get_live_model(session, doc.id, [*ctx.read_owners, doc.owner_id])
+    except recurrent_service.ModelNotFound:
+        return None
+    results = doc.results or {}
+    return live, {"model_id": doc.id, "model_name": doc.name, "unit": results.get("unit") or "",
+                  "data_end": results.get("end_of_observation"),
+                  "one_system": overhaul_replace.one_systems_failures(results)}, (results.get("faults") or {}).get("others")
+
+
 @router.post("/analyses")
 def save_analysis(
     name: str = Body(...),
@@ -368,8 +492,24 @@ def save_analysis(
         if kind in ("optimal_replacement", "failure_finding", "calendar_replacement") and \
                 (inputs or {}).get("position_id") and "clock" not in (inputs or {}):
             # Saved from a position: the duty it was run at is kept with it, so it recomputes the same.
-            inputs = {**inputs, **_position_clock(ctx, inputs["position_id"], inputs.get("unit"))}
-        doc = strategy_store.save_analysis(session, name, kind, inputs, ctx.write_owner)
+            inputs = {**inputs, **running_clock.position_clock(ctx, inputs["position_id"], inputs.get("unit"))}
+        if kind in ("optimal_replacement", "failure_finding") and "covariance" not in (inputs or {}):
+            # A saved model's fit gives the optimum its 90% interval; kept with the inputs, so it recomputes the same.
+            inputs = {**(inputs or {}), **_covariance(session, ctx, (inputs or {}).get("model_id"),
+                                                      (inputs or {}).get("distribution_id"), (inputs or {}).get("params"))}
+        live, others = None, None
+        if kind == "release_time":
+            found = _growth_model(session, ctx, (inputs or {}).get("model_id"))
+            if found is None:
+                return JSONResponse(status_code=404, content={"detail": "Repairable model not found."})
+            live, about, others = found
+            inputs = {**{k: v for k, v in inputs.items() if k in strategy_store.RELEASE_INPUTS},
+                      **{k: v for k, v in about.items() if k != "one_system"}}
+        if kind == "overhaul_replace" and (found := _growth_model(session, ctx, (inputs or {}).get("model_id"))):
+            # Worked out from the parameters sent, with the range and the length of record of the fit they came from.
+            live, about, _ = found
+            inputs = {**inputs, "data_end": about["data_end"], "one_system": about["one_system"]}
+        doc = strategy_store.save_analysis(session, name, kind, inputs, ctx.write_owner, live, others)
         access_service.stamp_editor(session, "strategy_analyses", doc.id, ctx)
     except StrategyError as exc:
         return JSONResponse(status_code=422, content={"detail": client_message(exc)})
@@ -393,6 +533,10 @@ def get_analysis(
     if doc is None or doc.id in ctx.hidden:
         return JSONResponse(status_code=404, content={"detail": "Analysis not found."})
     payload = {**_analysis_summary(doc, ctx), "inputs": doc.inputs, "results": doc.results}
+    # Its results are as saved: say when the model they were worked out on has changed since.
+    change = strategy_store.model_change(session, doc, [*ctx.read_owners, doc.owner_id])
+    if change:
+        payload["model_changed"] = change
     if via_share:
         payload["shared_by"] = shares_service.shared_by_for(session, ctx.uid, doc.id)
     return JSONResponse(content=payload)

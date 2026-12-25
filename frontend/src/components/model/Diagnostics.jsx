@@ -1,29 +1,37 @@
 // The Diagnostics tab: "Can I trust this model?" Each check is a small chart
-// or table titled with its question, the technical name in brackets and a
-// one-line verdict; the fit statistics and the comparison with other models
+// or table titled with its question, the technical name in brackets and its
+// result as labelled numbers (no reading of it); the fit statistics and the comparison with other models
 // sit in the column beside them. Every number is one the fit (or the
-// model's own endpoints) already gives: nothing here resamples.
+// model's own endpoints) already gives; the goodness-of-fit test's
+// bootstrap runs with the fit (or once, on asking, for a model saved before).
 import { useEffect, useRef, useState } from "react";
 import Plot from "../Plot.jsx";
 import Select from "../Select.jsx";
-import Chip from "../ui/Chip.jsx";
 import SegmentedControl from "../ui/SegmentedControl.jsx";
 import RegressionChecks from "../RegressionChecks.jsx";
 import { CheckCard, ChecksGrid } from "./ModelLayouts.jsx";
-import { getModelValidation, getResiduals } from "../../api.js";
-import { formatNumber } from "../../format.js";
-import { bestFitSentence, compareRows, criterionLabel } from "../../lifeResults.js";
-import { COLORWAY, DATA_INK, dataPoints, fitLine, referenceShape, legendBg } from "../../plotTheme.js";
-import { checkRows, checksTone, phDisagreement } from "../../modelChecks.js";
+import GroupCurvesCheck from "./GroupCurves.jsx";
+import Panel from "../Panel.jsx";
+import { getModelValidation, getResiduals, likelihoodContour } from "../../api.js";
+import { contourFigure } from "../../likelihoodContour.js";
+import { FitTest, PValueButton, formatAd, useGofPValue } from "../GoodnessOfFit.jsx";
+import { formatDecimals, formatNumber } from "../../format.js";
+import { compareRows, criterionLabel, fitStatsCounts } from "../../lifeResults.js";
+import { COLORWAY, DATA_INK, DOWNLOAD_OVER, INK, REFERENCE, dataPoints, fitLine, referenceShape, withAlpha } from "../../plotTheme.js";
+import { checkFigure, checkRows, pText } from "../../modelChecks.js";
 import { termName } from "../../modelFrame.js";
 import { countsSummary, curveSummary, hazardShape, oddUnits, ppSummary } from "../../modelFrame.js";
 import { unitInText } from "../unitText.js";
 import { levelPct } from "../../levels.js";
 import { valueAxisTitle } from "../../lifeData.js";
+import ColumnTip from "../ui/ColumnTip.jsx";
+import EmptyState from "../ui/EmptyState.jsx";
 
 const fmt5 = (v) => formatNumber(v, { sig: 5 });
 const tAxis = (unit) => ({ title: { text: valueAxisTitle(unit) }, rangemode: "tozero" });
 const SMALL = { margin: { t: 6, r: 10, b: 40, l: 50 } };
+// Without a legend above it, a chart starts below its download icon, which else sits on the line's end.
+const NO_LEGEND = { margin: { ...SMALL.margin, t: DOWNLOAD_OVER }, showlegend: false };
 
 // ---- The column beside the checks --------------------------------------------
 
@@ -32,30 +40,25 @@ const SMALL = { margin: { t: 6, r: 10, b: 40, l: 50 } };
 const BETTER = { log_likelihood: "higher is better", aic: "lower is better", aic_c: "lower is better",
   aicc: "lower is better", bic: "lower is better" };
 
-// AIC and the other criteria (today's "Fit statistics"), in the panel's card style.
+// AIC and the other criteria (today's "Fit statistics"), in the panel's card style. Beside
+// the rows (Observations), the failures BIC and AICc count as their n, said as a fact.
 export function FitStatsCard({ gof, n, note, extra = [] }) {
   const rows = [...(gof || []), ...extra];
+  const counts = fitStatsCounts(gof, n);
   return (
-    <section className="gof-card" aria-labelledby="mf-fit-stats">
-      <div className="gofh life-card-head">
-        <h3 className="mf-card-title" id="mf-fit-stats">Fit statistics</h3>
-      </div>
-      {rows.length ? rows.map((g) => (
-        <div className="gofr" key={g.id}>
-          <span className="gk">
-            {g.label}
-            {BETTER[g.id] && <span className="gof-sub"> · {BETTER[g.id]}</span>}
-          </span>
-          <span className="gv">{fmt5(g.value)}</span>
-        </div>
-      )) : <p className="mf-note">No fit statistics for this model.</p>}
-      {n != null && (
-        <div className="gofr"><span className="gk">Observations</span><span className="gv">{Number(n).toLocaleString()}</span></div>
-      )}
-      <p className="mf-note">
-        {note ? `${note} ` : ""}These only mean something beside another model fitted to the same data.
+    <Panel mode="inline" compact title="Fit statistics"
+           facts={[
+             ...rows.map((g) => ({
+               key: g.id, value: fmt5(g.value),
+               label: <>{g.label}{BETTER[g.id] && <span className="text-muted xs"> · {BETTER[g.id]}</span>}</>,
+             })),
+             ...counts.facts,
+           ]}>
+      {!rows.length && <p className="text-muted sm mf-pad">No fit statistics for this model.</p>}
+      <p className="text-muted sm mf-pad">
+        {note ? `${note} ` : ""}{counts.note ? `${counts.note} ` : ""}Comparable only between models fitted to the same data.
       </p>
-    </section>
+    </Panel>
   );
 }
 
@@ -85,74 +88,97 @@ function useComparison(result, compare, key) {
   return { selection: own || state?.data || null, busy: !!state?.busy, error: state?.error || null };
 }
 
-export function CompareCheck({ result, compare, onPick, cacheKey, question = "Would another distribution fit better?" }) {
+// Optional, for other model families (a repairable Fit best): ``currentId``
+// names this model's row among the candidates (no "this model" row is
+// added); ``showReasons`` gives why each failed candidate couldn't be fitted, and
+// lists ``selection.left_out`` with why each was left out.
+export function CompareCheck({ result, compare, onPick, cacheKey, question = "Would another distribution fit better?",
+  currentId = null, showReasons = false }) {
   const aic = (result.gof || []).find((g) => g.id === "aic")?.value;
   // Kept per model and fit: an edited fit compares again.
   const { selection, busy, error } = useComparison(result, compare, cacheKey ? `${cacheKey}:${result.n}:${aic}` : null);
   const key = selection?.criterion || "aic";
   const label = criterionLabel(key);
-  const plain = result.kind === "distribution" && result.distribution_id !== "mixture";
-  const current = plain ? result.distribution_id : "self";
+  const plain = currentId != null || (result.kind === "distribution" && result.distribution_id !== "mixture");
+  const current = currentId ?? (plain ? result.distribution_id : "self");
   let candidates = selection?.candidates || [];
   const ownValue = (result.gof || []).find((g) => g.id === key)?.value;
   if (!plain && selection && Number.isFinite(Number(ownValue))) {
     candidates = [...candidates, { id: "self", name: `${result.distribution} (this model)`, [key]: ownValue }];
   }
   const rows = compareRows(candidates, key, current);
+  // Each candidate's Anderson-Darling statistic, where the ranking carries it (a column, added only then).
+  const adOf = Object.fromEntries(candidates.filter((c) => c.ad != null).map((c) => [c.id, c.ad]));
+  const hasAd = Object.keys(adOf).length > 0;
+  // Software growth models: the faults each leaves and when it has 95% of them found, a line under its name (two
+  // more columns didn't fit the panel).
+  const faultsOf = Object.fromEntries(candidates.filter((c) => c.faults_left != null).map((c) => [c.id, c]));
+  const faultUnit = result.unit ? ` ${unitInText(result.unit)}` : "";
+  const faultWords = (c) => `${formatNumber(c.faults_left)} faults left`
+    + (c.faults_found_by != null ? ` · 95% found by ${formatNumber(c.faults_found_by)}${faultUnit}` : "");
   const mine = rows.find((r) => r.current);
-  let tone;
-  let verdict;
+  let finding;
   if (!selection) {
-    verdict = busy ? "Fitting every distribution to the same data…"
+    finding = busy ? "Fitting every distribution to the same data…"
       : error ? `Couldn't compare: ${error}`
       : "Comparing needs the model's data, which isn't here.";
-  } else if (!mine) {
-    verdict = bestFitSentence(rows);
-  } else if (mine.verdict === "best" || mine.verdict === "about") {
-    tone = "good";
-    verdict = mine.verdict === "best"
-      ? `No: this model has the lowest ${label}.`
-      : `No: ${rows[0].name} is within 2 of it, so the data can't tell them apart.`;
-  } else {
-    tone = mine.verdict === "clearly" ? "bad" : "caveat";
-    verdict = `Yes: ${rows[0].name} fits better (${label} lower by ${mine.delta.toFixed(1)}).`;
+  } else if (rows.length) {
+    const score = (r) => formatDecimals(r.value, { min: 1, max: 1 });
+    finding = `Lowest ${label}: ${rows[0].name}, ${score(rows[0])}`
+      + (mine && mine.delta > 0 ? ` · this model: ${score(mine)}` : "");
   }
   return (
-    <CheckCard question={question} term={`${label} ranking`} tone={tone} verdict={verdict}
+    <CheckCard question={question} term={`${label} ranking`} finding={finding} className="mf-check-compare"
                footer={rows.length > 0 && (
-                 <p className="muted-line">
-                   Lower {label} is better; under 2 apart, the data can't tell two models apart.
+                 <p className="text-muted">
+                   Lower {label} is better.
                    {onPick ? " Pick a name to fit that one instead." : ""}
                  </p>
                )}>
       {rows.length > 0 && (
-        <table className="mini-table compare-table">
-          <thead><tr><th>Model</th><th>Δ{label}</th><th>Verdict</th></tr></thead>
+        <table className="table table-compact table-numbers">
+          <thead><tr><th>Model</th><th>k <ColumnTip about="k">Number of parameters</ColumnTip></th><th>Δ{label}</th>
+            {hasAd && <th>A-D <ColumnTip about="A-D">Anderson-Darling statistic: how far the data sit from each curve, tails weighted. Lower is closer.</ColumnTip></th>}
+</tr></thead>
           <tbody>
             {rows.map((r) => {
               const pick = onPick && !r.current && r.id !== "self" && !String(r.id).includes(":");
               return (
-                <tr key={r.id} className={r.current ? "current" : undefined}>
+                <tr key={r.id} className={r.current ? "is-selected" : undefined}>
                   <td>
                     {pick ? (
                       <button type="button" className="link" onClick={() => onPick(r.id)}
                               title={`Fit ${r.name} to these data instead`}>{r.name}</button>
                     ) : r.name}
-                    {r.current && r.id !== "self" && <span className="gof-sub"> · this model</span>}
+                    {r.current && r.id !== "self" && <span className="text-muted xs"> · this model</span>}
+                    {faultsOf[r.id] && <div className="text-muted xs">{faultWords(faultsOf[r.id])}</div>}
                   </td>
-                  <td>{r.delta === 0 ? "—" : `+${r.delta.toFixed(1)}`}</td>
-                  <td>
-                    {r.verdict === "best" ? <Chip tone="success">Best</Chip>
-                      : <span className={r.verdict === "about" ? "" : "compare-worse"}>{r.verdictLabel}</span>}
-                  </td>
+                  <td>{r.k ?? "—"}</td>
+                  <td>{r.delta === 0 ? "0 (lowest)" : `+${formatDecimals(r.delta, { min: 1, max: 1 })}`}</td>
+                  {hasAd && <td>{formatAd(adOf[r.id])}</td>}
                 </tr>
               );
             })}
           </tbody>
         </table>
       )}
-      {selection?.failed?.length > 0 && (
-        <p className="muted-line">Couldn't fit: {selection.failed.map((f) => f.name).join(", ")}.</p>
+      {hasAd && (
+        <p className="text-muted">
+          A-D: each candidate's Anderson-Darling statistic, how far the data sit from its curve (lower is closer).
+          Whether this model fits at all is the goodness-of-fit test below.
+        </p>
+      )}
+      {selection?.failed?.length > 0 && (showReasons ? (
+        <ul className="text-muted compare-notes">
+          {selection.failed.map((f) => <li key={f.id || f.name}>Couldn&rsquo;t fit {f.name}: {f.reason}.</li>)}
+        </ul>
+      ) : (
+        <p className="text-muted">Couldn't fit: {selection.failed.map((f) => f.name).join(", ")}.</p>
+      ))}
+      {showReasons && selection?.left_out?.length > 0 && (
+        <ul className="text-muted compare-notes">
+          {selection.left_out.map((f) => <li key={f.id || f.name}>Not ranked, {f.name}: {f.reason}.</li>)}
+        </ul>
       )}
     </CheckCard>
   );
@@ -160,7 +186,7 @@ export function CompareCheck({ result, compare, onPick, cacheKey, question = "Wo
 
 function WarningCard({ result }) {
   const warnings = [result.fit_warning && !result.no_finite_maximum ? result.fit_warning : null, ...(result.warnings || [])]
-    .filter(Boolean);
+    .filter((w) => w && w !== result.unit_conversion?.note); // a note, said beside the parameters
   if (!warnings.length) return null;
   return (
     <div className="life-reading caveat">
@@ -172,7 +198,7 @@ function WarningCard({ result }) {
 // ---- Non-repairable: a distribution or a mixture -------------------------------
 
 function noPoints() {
-  return <p className="muted-line">Not stored with this model: refit it (⋯ › Edit fit) to see this check.</p>;
+  return <p className="text-muted">Not stored with this model: refit it (⋯ › Edit fit) to see this check.</p>;
 }
 
 function CurveOverData({ result, name }) {
@@ -188,11 +214,11 @@ function CurveOverData({ result, name }) {
   if (c?.x) traces.push(fitLine({ x: c.x, y: c.sf, name: "The model", hovertemplate: "%{x:,.4~g}: R=%{y:.3f}<extra>model</extra>" }));
   return (
     <CheckCard chart question="Does the curve follow the data?" term="fitted curve over the data's own estimate"
-               verdict={s?.words || null}>
+               finding={s?.words || null}>
       {e ? (
         <Plot fill data={traces} download={`${name || result.distribution} — curve over the data`}
               layout={{ ...SMALL, xaxis: tAxis(result.unit), yaxis: { title: { text: "Reliability, R(t)" }, range: [0, 1.02] },
-                        showlegend: true, legend: { x: 1, xanchor: "right", y: 1, yanchor: "top", bgcolor: legendBg() } }} />
+                        showlegend: true }} />
       ) : noPoints()}
     </CheckCard>
   );
@@ -202,20 +228,68 @@ function PPCheck({ result, name }) {
   const e = result.plot?.empirical;
   const s = ppSummary(e, result.unit);
   const traces = e ? [
-    { type: "scatter", mode: "lines", x: [0, 1], y: [0, 1], line: { color: "#9aa0a8", width: 1, dash: "dash" },
+    { type: "scatter", mode: "lines", x: [0, 1], y: [0, 1], line: { color: REFERENCE, width: 1, dash: "dash" },
       hoverinfo: "skip", name: "Where the points should lie" },
     dataPoints({ x: e.model_F, y: e.F, name: "Failures", customdata: e.x,
                  hovertemplate: "at %{customdata:,.4~g}: model %{x:.2f}, data %{y:.2f}<extra></extra>" }),
   ] : [];
   return (
     <CheckCard chart question="Are the failures where the model expects?" term="P-P plot"
-               verdict={s?.words || null}>
+               finding={s?.words || null}>
       {e ? (
         <Plot fill data={traces} download={`${name || result.distribution} — P-P plot`}
-              layout={{ ...SMALL, showlegend: false,
+              layout={{ ...NO_LEGEND,
                         xaxis: { title: { text: "Model's fraction failed" }, range: [0, 1] },
                         yaxis: { title: { text: "Data's fraction failed" }, range: [0, 1] } }} />
       ) : noPoints()}
+    </CheckCard>
+  );
+}
+
+// "Does the distribution fit the data at all?": the Anderson-Darling statistic, and its bootstrap p-value
+// on asking (never inside the fit: it refits the model). AIC only ranks; this is the check that the best of
+// them describes the data. Shown as the numbers, never a verdict or a reading.
+function GofTestCheck({ result, modelId }) {
+  const gof = useGofPValue(result.gof_test || null, modelId, result.functions?.gof_test_path || null);
+  if (result.distribution_id === "mixture" || result.no_finite_maximum) return null;
+  const test = gof.test;
+  const p = test?.p_value;
+  // A model saved before fits carried the statistic: the button still works it out.
+  const legacy = !test && modelId ? { ...gof, canRun: true } : null;
+  return (
+    <CheckCard question="Does the distribution fit the data at all?" term="Anderson-Darling test"
+               finding={p != null ? `Anderson-Darling p-value: ${p < 0.001 ? "< 0.001" : formatNumber(p, { sig: 2 })}` : null}>
+      {test ? <FitTest test={test} bare gof={gof} />
+        : legacy ? <PValueButton gof={legacy} />
+        : <p className="text-muted">No test for this fit.</p>}
+    </CheckCard>
+  );
+}
+
+// "Which pairs of parameter values fit the data?": the log-likelihood over the two parameters, with the 90%
+// joint region's edge (likelihood ratio), for a two-parameter distribution. Worked out on asking (the model's
+// own endpoint, or an unsaved fit's contour_path), never stored with the fit.
+function ContourCheck({ result, name, modelId }) {
+  const path = result.functions?.contour_path || null;
+  const key = modelId || path;
+  const two = result.kind === "distribution" && result.distribution_id !== "mixture" && !result.no_finite_maximum
+    && (result.params || []).length === 2;
+  const { value: c, loading, error } = useFetched(null, () => likelihoodContour(modelId, modelId ? null : path),
+                                                  two ? key : null);
+  if (!two || !key) return null;
+  const fig = contourFigure(c, result.distribution_id, result.unit);
+  const term = "likelihood contour, likelihood-ratio region";
+  if (loading) return <CheckCard question="Which pairs of parameter values fit the data?" term={term} finding="Working out the contour…" />;
+  if (error || !fig) {
+    return <CheckCard question="Which pairs of parameter values fit the data?" term={term}
+                      finding={`Not available. ${error || c?.reason || ""}`.trim()} />;
+  }
+  return (
+    <CheckCard chart question="Which pairs of parameter values fit the data?" term={term} finding={fig.finding}
+               footer={c.method}>
+      <Plot fill data={fig.traces} download={`${name || result.distribution} — likelihood contour`}
+            layout={{ ...SMALL, xaxis: { title: { text: fig.xTitle } }, yaxis: { title: { text: fig.yTitle } },
+                      showlegend: true }} />
     </CheckCard>
   );
 }
@@ -226,14 +300,16 @@ function DistributionDiagnostics({ result, name, compare, onPick, modelId }) {
       side={
         <>
           <WarningCard result={result} />
-          <CompareCheck result={result} compare={compare} onPick={onPick} cacheKey={modelId}
+          <CompareCheck result={result} compare={compare} onPick={onPick} cacheKey={modelId} showReasons
                         question={result.distribution_id === "mixture" ? "Is a mixture worth it?" : undefined} />
+          <GofTestCheck result={result} modelId={modelId} />
           <FitStatsCard gof={result.gof} n={result.n} note={result.gof_note} />
         </>
       }
     >
       <CurveOverData result={result} name={name} />
       <PPCheck result={result} name={name} />
+      <ContourCheck result={result} name={name} modelId={modelId} />
     </ChecksGrid>
   );
 }
@@ -255,13 +331,13 @@ function FlexibleDiagnostics({ result, name, compare, modelId }) {
       }
     >
       <CheckCard chart question="Is the hazard shape believable?" term="fitted hazard rate"
-                 verdict={shape ? `${shape.words} Does that match what you know of these units?` : null}>
+                 finding={shape ? shape.words : null}>
         {c.hf ? (
           <Plot fill data={[fitLine({ x: c.x, y: c.hf, name: "Hazard rate", hovertemplate: "%{x:,.4~g}: h=%{y:.3~g}<extra></extra>" })]}
                 download={`${name || result.distribution} — hazard rate`}
-                layout={{ ...SMALL, showlegend: false, xaxis: tAxis(result.unit),
+                layout={{ ...NO_LEGEND, xaxis: tAxis(result.unit),
                           yaxis: { title: { text: "Hazard rate, h(t)" }, rangemode: "tozero" } }} />
-        ) : <p className="muted-line">This model gives no hazard rate.</p>}
+        ) : <p className="text-muted">This model gives no hazard rate.</p>}
       </CheckCard>
     </ChecksGrid>
   );
@@ -274,13 +350,21 @@ function DiscreteDiagnostics({ result, name }) {
   const u = result.unit ? unitInText(result.unit) : "count";
   const s = countsSummary(k, result.unit);
   return (
-    <ChecksGrid side={<><WarningCard result={result} /><FitStatsCard gof={result.gof} n={result.n} /></>}>
+    <ChecksGrid side={<>
+      <WarningCard result={result} />
+      {/* Best fit for counts: the ranking of every discrete model on the same counts. */}
+      {(result.selection?.candidates?.length || 0) > 1 && (
+        <CompareCheck result={result} currentId={result.distribution_id} showReasons
+                      question="Would another count model fit better?" />
+      )}
+      <FitStatsCard gof={result.gof} n={result.n} />
+    </>}>
       <CheckCard chart question="Do the failures at each count match the model?" term="observed against expected"
-                 verdict={s ? `${s.words} Units still running count only up to the count they reached.` : null}>
+                 finding={s ? `${s.words} Units still running count only up to the count they reached.` : null}>
         {k ? (
           <Plot fill download={`${name || result.distribution} — observed and expected failures`}
                 data={[
-                  { type: "bar", x: k.k, y: k.failed, name: "Failed (the data)", marker: { color: "rgba(20,23,28,0.35)" } },
+                  { type: "bar", x: k.k, y: k.failed, name: "Failed (the data)", marker: { color: withAlpha(INK, 0.35) } },
                   { type: "scatter", mode: "lines+markers", x: k.k, y: k.expected, name: "Expected (the model)",
                     line: { color: COLORWAY[0], width: 2 }, marker: { size: 6 } },
                 ]}
@@ -308,8 +392,12 @@ function useFetched(stored, fetcher, key) {
   return { value: stored || got?.v || null, loading: !stored && !!key && !got, error: got?.error || null };
 }
 
-// "site[T.North]" in a sentence → "site = North".
-const plainTerms = (text) => String(text || "").replace(/(?:C\(\s*)?`?([\w.]+)`?\)?\[T\.([^\]]+)\]/g, "$1 = $2");
+// The PH test's result as numbers: its global p, then any covariate below its level.
+function phResult(ph) {
+  const flagged = (ph.flagged || []).map((c) => termName(c).label);
+  return [`Global ${pText(ph.global?.p)}`, flagged.length ? `p < ${ph.alpha}: ${flagged.join(", ")}` : null]
+    .filter(Boolean).join(" · ");
+}
 
 function ResidualChecks({ result, name }) {
   const path = result.functions?.residuals_path;
@@ -318,20 +406,27 @@ function ResidualChecks({ result, name }) {
   const [which, setWhich] = useState(0);
   const u = result.unit ? ` (${unitInText(result.unit)})` : "";
   const dots = (color) => ({ type: "scatter", mode: "markers", marker: { size: 4, color, opacity: 0.55 }, hoverinfo: "x+y" });
-  const empty = (text) => <p className="muted-line">{text}</p>;
-  const body = (draw) => (loading ? empty("Computing the residuals…")
+  const empty = (text) => <p className="text-muted">{text}</p>;
+  const body = (draw) => (loading ? empty("Calculating the residuals…")
     : error ? empty(`Couldn't load the residuals: ${error}`)
     : !res ? empty("No residuals for this model.")
-    : !res.available ? empty(res.reason || "Not available for this model.")
     : draw());
   const sch = res?.schoenfeld || [];
   const s = sch[Math.min(which, sch.length - 1)];
   const odd = res?.available ? oddUnits(res.deviance) : null;
+  // None of the three can be drawn, for one reason: say it once, on one line.
+  if (res && !res.available) {
+    return (
+      <EmptyState inline className="rg-residuals">
+        <b>Residual plots (Schoenfeld, martingale, deviance).</b> {res.reason || "Not available for this model."}
+      </EmptyState>
+    );
+  }
   return (
     <>
       <CheckCard chart question="Does each effect stay constant over time?" term="Schoenfeld residuals, PH test"
-                 tone={ph?.available ? ph.tone : undefined}
-                 verdict={ph?.available ? [plainTerms(ph.reading), phDisagreement(ph, result.diagnostics?.model_checks)].filter(Boolean).join(" ")
+                 figure={ph?.available ? checkFigure({ symbol: "χ²", statistic: ph.global?.statistic, p: ph.global?.p }) : null}
+                 finding={ph?.available ? phResult(ph)
                    : ph?.reason ? ph.reason.replace(/^Not available:\s*/, "") : null}
                  footer={sch.length > 1 && (
                    <Select value={String(Math.min(which, sch.length - 1))} onChange={(v) => setWhich(Number(v))}
@@ -344,26 +439,25 @@ function ResidualChecks({ result, name }) {
                   { type: "scatter", mode: "lines", x: s.trend.x, y: s.trend.y, line: { color: COLORWAY[0], width: 2 },
                     name: "Trend", hoverinfo: "skip" },
                 ]}
-                layout={{ ...SMALL, showlegend: false, shapes: [referenceShape({ y: s.coef, line: { dash: "dot" } })],
+                layout={{ ...NO_LEGEND, shapes: [referenceShape({ y: s.coef, line: { dash: "dot" } })],
                           xaxis: { title: { text: `Failure time${u}` } },
                           yaxis: { title: { text: `Effect of ${termName(s.covariate).label}, β(t)` } } }} />
         ) : empty("No covariates to check.")))}
       </CheckCard>
-      <CheckCard chart question="Is each effect a straight line?" term="martingale residuals"
-                 verdict="A curve in the points suggests a covariate needs another form (a log, say).">
+      <CheckCard chart question="Is each effect a straight line?" term="martingale residuals">
         {body(() => (
           <Plot fill download={`${name || "Model"} — martingale residuals`}
                 data={[{ ...dots(COLORWAY[0]), x: res.martingale.x, y: res.martingale.y, name: "martingale" }]}
-                layout={{ ...SMALL, showlegend: false, shapes: [referenceShape({ y: 0, line: { dash: "dot" } })],
+                layout={{ ...NO_LEGEND, shapes: [referenceShape({ y: 0, line: { dash: "dot" } })],
                           xaxis: { title: { text: "Linear predictor" } }, yaxis: { title: { text: "Martingale residual" } } }} />
         ))}
       </CheckCard>
-      <CheckCard chart question="Any odd units?" term="deviance residuals" tone={odd?.tone === "neutral" ? undefined : odd?.tone}
-                 verdict={odd?.words || null}>
+      <CheckCard chart question="Any odd units?" term="deviance residuals"
+                 finding={odd?.words || null}>
         {body(() => (
           <Plot fill download={`${name || "Model"} — deviance residuals`}
                 data={[{ ...dots(COLORWAY[0]), x: res.deviance.x, y: res.deviance.y, name: "deviance" }]}
-                layout={{ ...SMALL, showlegend: false,
+                layout={{ ...NO_LEGEND,
                           shapes: [referenceShape({ y: 2.5, line: { dash: "dot" } }), referenceShape({ y: -2.5, line: { dash: "dot" } })],
                           xaxis: { title: { text: "Linear predictor" } }, yaxis: { title: { text: "Deviance residual" } } }} />
         ))}
@@ -373,37 +467,26 @@ function ResidualChecks({ result, name }) {
 }
 
 // The model's own assumption checks (SurPyval's diagnose()): a table of
-// tests with a verdict each, the reading first, then what to try.
+// tests with each one's statistic and p-value; no reading and no advice.
 function ModelChecksCard({ checks }) {
   if (!checks) return null;
   if (!checks.available) {
     return <CheckCard question="Do the model's own assumptions hold?"
-                      verdict={checks.reason || "Not available for this model."} />;
+                      finding={checks.reason || "Not available for this model."} />;
   }
   const rows = checkRows(checks);
-  const tone = checksTone(checks);
   return (
-    <CheckCard question="Do the model's own assumptions hold?" term="model checks" tone={tone}
-               verdict={checks.reading}
-               footer={checks.advice?.length > 0 && (
-                 <ul className="muted-line model-checks-advice">
-                   {checks.advice.map((a) => <li key={a.check}><b>{a.title}.</b> {a.text}</li>)}
-                 </ul>
-               )}>
+    <CheckCard question="Do the model's own assumptions hold?" term="model checks">
       <div className="rs-table-wrap">
-        <table className="mini-table model-checks">
-          <thead><tr><th>Check</th><th>Covariate</th><th>Result</th></tr></thead>
+        <table className="table table-compact">
+          <thead><tr><th>Check</th><th>Covariate</th><th className="num">Statistic</th><th className="num">p-value</th></tr></thead>
           <tbody>
             {rows.map((r) => (
               <tr key={r.key} title={r.detail}>
-                <td>{r.title}<span className="gof-sub"> · {r.sub}</span></td>
+                <td>{r.title}<span className="text-muted xs"> · {r.sub}</span></td>
                 <td>{r.covariates || "—"}</td>
-                <td>
-                  <Chip tone={r.verdict === "ok" ? "success" : r.verdict === "fail" ? "danger" : "warning"}>
-                    {r.verdictLabel}
-                  </Chip>
-                  {r.p && <span className="gof-sub"> {r.p}</span>}
-                </td>
+                <td className="num">{r.statistic || "—"}</td>
+                <td className="num">{r.p ? r.p.replace(/^p (= )?/, "") : "—"}</td>
               </tr>
             ))}
           </tbody>
@@ -413,51 +496,48 @@ function ModelChecksCard({ checks }) {
   );
 }
 
-const RATING_TONE = { strong: "good", good: "good", moderate: "caveat", weak: "caveat", "no better than chance": "bad" };
-const n2 = (v) => Number(v).toFixed(2);
-const n3 = (v) => Number(v).toFixed(3);
+const n2 = (v) => formatDecimals(v, { min: 2, max: 2 });
+const n3 = (v) => formatDecimals(v, { min: 3, max: 3 });
 
 function AccuracyChecks({ result, modelId }) {
   const stored = result.validation;
   const { value: v, loading, error } = useFetched(stored, () => getModelValidation(modelId), stored ? null : modelId);
   const u = result.unit ? ` ${unitInText(result.unit)}` : "";
-  const time = (t) => Number(t).toLocaleString(undefined, { maximumSignificantDigits: 3 });
-  if (loading) return <CheckCard question="How good is this model?" verdict="Scoring the model against its data…" />;
+  const time = (t) => formatNumber(t);
+  if (loading) return <CheckCard question="How good is this model?" finding="Scoring the model against its data…" />;
   if (!v || error || !v.available) {
     const reason = error ? "The scores couldn't be loaded." : v?.reason || "Not computed for this model.";
-    return <CheckCard question="How good is this model?" verdict={`Not available. ${reason.replace(/^Not available:\s*/, "")}`} />;
+    return <CheckCard question="How good is this model?" finding={`Not available. ${reason.replace(/^Not available:\s*/, "")}`} />;
   }
   const c = v.concordance;
   const b = v.brier;
   return (
     <>
-      <CheckCard question="Does it put units in the right order?" term="Harrell's C" tone={RATING_TONE[c.rating]}
-                 verdict={c.reading}
-                 footer={(v.note || v.sample_note) && <p className="muted-line">{v.note} {v.sample_note || ""}</p>}>
+      <CheckCard question="Does it put units in the right order?" term="Harrell's C"
+                 footer={(v.note || v.sample_note) && <p className="text-muted">{v.note} {v.sample_note || ""}</p>}>
         <p className="mf-big-number">{n2(c.value)}</p>
-        <p className="muted-line">0.5 is a coin toss, 1 is perfect.</p>
+        <p className="text-muted">Reference: 0.5 = random order, 1 = perfect order.</p>
       </CheckCard>
       <CheckCard question="How far off are its predictions?" term="integrated Brier score"
-                 tone={b ? (b.model < b.baseline ? "good" : "caveat") : undefined}
-                 verdict={b ? b.reading : "Not available: too few distinct failure times to score over."}>
+                 finding={b ? null : "Not available: too few distinct failure times to score over."}>
         {b && (
           <>
             <p className="mf-big-number">{n3(b.model)}</p>
-            <p className="muted-line">
-              {n3(b.baseline)} with one survival curve for every unit (no covariates). Lower is better; from{" "}
+            <p className="text-muted">
+              No-covariate baseline (one survival curve for every unit): {n3(b.baseline)}. Lower is better; from{" "}
               {time(b.from)} to {time(b.to)}{u}.
             </p>
           </>
         )}
       </CheckCard>
       <CheckCard chart={v.auc?.length > 0} question="Does it tell failed from running?" term="time-dependent AUC"
-                 verdict="How well it separates units that have failed by each time from those still running (0.5 is a coin toss, 1 is perfect).">
+                 finding="Reference: 0.5 = random, 1 = perfect separation of failed from running units.">
         {v.auc?.length > 0 ? (
           <Plot fill data={[{ type: "bar", x: v.auc.map((a) => `by ${time(a.time)}${u}`), y: v.auc.map((a) => a.value),
                               marker: { color: COLORWAY[0] }, hovertemplate: "%{x}: %{y:.2f}<extra></extra>" }]}
-                layout={{ ...SMALL, showlegend: false, yaxis: { range: [0, 1], title: { text: "AUC" } },
+                layout={{ ...NO_LEGEND, yaxis: { range: [0, 1], title: { text: "AUC" } },
                           xaxis: { type: "category" }, shapes: [referenceShape({ y: 0.5, line: { dash: "dot" } })] }} />
-        ) : <p className="muted-line">Not available for this model.</p>}
+        ) : <p className="text-muted">Not available for this model.</p>}
       </CheckCard>
     </>
   );
@@ -476,7 +556,7 @@ function RegressionDiagnostics({ result, name, modelId }) {
     return (
       <ChecksGrid side={<><WarningCard result={result} />{stats}</>}>
         <CheckCard question="Do the fixed-covariate checks apply?"
-                   verdict="No: each unit's covariates change along its life, so the proportional-hazards test, the residuals and the ranking scores (which take one set of values per unit) don't apply here." />
+                   finding="No: each unit's covariates change along its life, so the proportional-hazards test, the residuals and the ranking scores (which take one set of values per unit) don't apply here." />
       </ChecksGrid>
     );
   }
@@ -490,10 +570,11 @@ function RegressionDiagnostics({ result, name, modelId }) {
     return <ChecksGrid toolbar={toolbar} side={stats}><AccuracyChecks result={result} modelId={modelId} /></ChecksGrid>;
   }
   return (
-    <ChecksGrid toolbar={toolbar}
+    <ChecksGrid toolbar={toolbar} className="rg-checks"
                 side={<><WarningCard result={result} />
                   <RegressionChecks diagnostics={result.diagnostics} modelId={modelId}
                                     residualsPath={result.functions?.residuals_path} unit={result.unit} /></>}>
+      <GroupCurvesCheck result={result} name={name} modelId={modelId} />
       {/* The residual plots are a Cox model's (and a proportional-hazards model's). */}
       {result.effect === "hazard" && !result.frailty ? <ResidualChecks result={result} name={name} /> : null}
       <ModelChecksCard checks={result.diagnostics?.model_checks} />
@@ -513,21 +594,20 @@ export function JointDiagnostics({ results, name, PathChart }) {
     <ChecksGrid
       side={
         <>
-          <CheckCard question="Did the fit settle?" term="maximum likelihood" tone={r.fit_ok ? "good" : "caveat"}
-                     verdict={r.fit_ok ? "Yes: the fit reached a verified maximum."
+          <CheckCard question="Did the fit settle?" term="maximum likelihood"
+                     finding={r.fit_ok ? "Yes: the fit reached a verified maximum."
                        : "No: the fit didn't reach a verified maximum, so treat these numbers with care."} />
           <FitStatsCard gof={extra} n={r.n_items} />
           {(r.notes || []).length > 0 && (
-            <div className="gof-card">
-              <div className="gofh">Notes</div>
-              {r.notes.map((n) => <p className="mf-note" key={n}>{n}</p>)}
-            </div>
+            <Panel mode="inline" compact title="Notes">
+              {r.notes.map((n) => <p className="text-muted sm mf-pad" key={n}>{n}</p>)}
+            </Panel>
           )}
         </>
       }
     >
       <CheckCard chart question={`Do the units' readings follow the fitted path?`} term={`${(r.path_label || "").toLowerCase()} path`}
-                 verdict={`Faint lines: some units' readings of ${r.marker || "the reading"}. The band is where ${levelPct(r.confidence ?? 0.95)} of units' true paths lie (a new unit with typical covariates); readings far outside it don't follow the path.`}>
+                 finding={`Faint lines: some units' readings of ${r.marker || "the reading"}. The band is where ${levelPct(r.confidence ?? 0.95)} of units' true paths lie (a new unit with typical covariates).`}>
         <PathChart results={r} name={name} fill />
       </CheckCard>
     </ChecksGrid>

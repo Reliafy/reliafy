@@ -1,10 +1,13 @@
-import { useId, useMemo, useRef, useState } from "react";
-import Modal from "./Modal.jsx";
+import { useMemo, useState } from "react";
+import FormModal from "./ui/FormModal.jsx";
 import EvidencePicker from "./RcmStudyEvidencePicker.jsx";
-import Select from "./Select.jsx";
 import Chip from "./ui/Chip.jsx";
+import ChoiceChips from "./ui/ChoiceChips.jsx";
 import { saveErrorText } from "../confirm.js";
 import { INTERVAL_UNITS, NEEDS_INTERVAL, checkDecision, rememberUnit, startUnit } from "../decisionCheck.js";
+import { TextArea, TextInput } from "./ui/Controls.jsx";
+import Field from "./ui/Field.jsx";
+import QuantityInput from "./ui/QuantityInput.jsx";
 
 // The RCM study's decision dialog for one failure mode: consequence → outcome
 // (suggested first, per the classic decision diagram) → task details →
@@ -16,7 +19,6 @@ import { INTERVAL_UNITS, NEEDS_INTERVAL, checkDecision, rememberUnit, startUnit 
 // asks evident or hidden as a separate question and takes combinations of
 // tasks. A study keeps the five consequences it has always had.
 export default function RcmStudyDecisionModal({ options, mode, onSave, onClose, limits = false }) {
-  const id = useId();
   const existing = mode.decision || {};
   const [consequence, setConsequence] = useState(mode.consequence || null);
   const [outcome, setOutcome] = useState(existing.outcome || null);
@@ -53,13 +55,9 @@ export default function RcmStudyDecisionModal({ options, mode, onSave, onClose, 
   const check = checkDecision({ outcome, rtfBasis, task, interval, intervalUnit, notes, fields }, { limits });
   const canSave = check.blockers.length === 0;
   const needsInterval = NEEDS_INTERVAL.has(outcome) && fields.includes("interval");
-  // One save at a time: a second click (or Enter) while one is on its way does nothing.
-  const [saving, setSaving] = useState(false);
-  const [failed, setFailed] = useState(null);
-  const busy = useRef(false);
-
+  // FormModal sends it once, says "Saving…" and keeps the dialog open till the study's tree has it;
+  // a refusal shows there, everything as typed.
   const save = async () => {
-    if (!canSave || busy.current) return;
     const decision = { outcome };
     if (outcome === "rtf") decision.rtf_basis = rtfBasis;
     if (fields.includes("task") && task.trim()) decision.task = task.trim();
@@ -72,150 +70,83 @@ export default function RcmStudyDecisionModal({ options, mode, onSave, onClose, 
     decision.evidence = expectedEvidence && evidenceId
       ? { type: expectedEvidence, id: evidenceId }
       : null;
-    busy.current = true;
-    setFailed(null);
-    const done = onSave({ consequence, decision });
-    if (!done || typeof done.then !== "function") return;
-    setSaving(true);
     try {
-      await done;
+      await onSave({ consequence, decision });
     } catch (e) {
-      busy.current = false;
-      setSaving(false);
-      setFailed(saveErrorText(e, { offline: navigator.onLine === false }));
+      throw new Error(saveErrorText(e, { offline: navigator.onLine === false }));
     }
   };
 
   return (
-    <Modal
+    <FormModal
       title={`Decision — ${mode.text || "failure mode"}`}
       onClose={onClose}
-      locked={saving}
       className="decision-modal"
-      footer={
-        <>
-          <button className="secondary" onClick={onClose} disabled={saving}>Cancel</button>
-          <div className="decision-apply">
-            {(failed || !canSave) && (
-              <p className={"decision-why" + (failed ? " error" : "")} id={`${id}-why`} role={failed ? "alert" : "status"}>
-                {failed || check.blockers.join(" ")}
-              </p>
-            )}
-            <button onClick={save} disabled={!canSave || saving} aria-busy={saving || undefined}
-                    aria-describedby={failed || !canSave ? `${id}-why` : undefined}>
-              {saving ? "Saving…" : "Apply"}
-            </button>
-          </div>
-        </>
-      }
+      submitLabel="Apply"
+      onSubmit={save}
+      canSubmit={canSave}
+      missing={check.blockers.join(" ")}
     >
       <div className="decision-step">
         <label className="field-label">1. Consequence of failure</label>
-        <div className="option-grid">
-          {options.consequences.map((c) => (
-            <button
-              key={c.id}
-              type="button"
-              className={"option-tile" + (consequence === c.id ? " selected" : "")}
-              aria-pressed={consequence === c.id}
-              onClick={() => setConsequence(c.id)}
-            >
-              <span className="option-title">{c.label}</span>
-            </button>
-          ))}
-        </div>
-        {consequenceOpt && <p className="option-hint">{consequenceOpt.hint}</p>}
+        <ChoiceChips label="Consequence of failure" value={consequence} onChange={setConsequence}
+                     options={options.consequences.map((c) => ({ value: c.id, label: c.label }))} />
+        {consequenceOpt && <p className="option-hint text-muted xs">{consequenceOpt.hint}</p>}
       </div>
 
       <div className="decision-step">
         <label className="field-label">2. Maintenance decision</label>
-        <div className="option-grid">
-          {orderedOutcomes.map((o) => (
-            <button
-              key={o.id}
-              type="button"
-              className={
-                "option-tile" +
-                (outcome === o.id ? " selected" : "") +
-                (suggested.includes(o.id) ? " suggested" : "")
-              }
-              aria-pressed={outcome === o.id}
-              onClick={() => {
-                setOutcome(o.id);
-                if (o.id !== "rtf") setRtfBasis(null);
-                setEvidenceId(null);
-              }}
-            >
-              <span className="option-title">
-                {o.label}
-                {suggested.includes(o.id) && <Chip tone="accent" style={{ marginLeft: 6 }}>Suggested</Chip>}
-              </span>
-            </button>
-          ))}
-        </div>
-        {outcomeOpt && <p className="option-hint">{outcomeOpt.hint}</p>}
+        <ChoiceChips label="Maintenance decision" value={outcome}
+                     onChange={(v) => { setOutcome(v); if (v !== "rtf") setRtfBasis(null); setEvidenceId(null); }}
+                     options={orderedOutcomes.map((o) => ({
+                       value: o.id,
+                       label: <>{o.label}{suggested.includes(o.id) && <Chip tone="accent" style={{ marginLeft: 6 }}>Suggested</Chip>}</>,
+                     }))} />
+        {outcomeOpt && <p className="option-hint text-muted xs">{outcomeOpt.hint}</p>}
       </div>
 
       {outcome === "rtf" && (
         <div className="decision-step">
           <label className="field-label">Why run-to-failure?</label>
-          <div className="option-grid">
-            {options.rtf_bases.map((b) => (
-              <button
-                key={b.id}
-                type="button"
-                className={"option-tile" + (rtfBasis === b.id ? " selected" : "")}
-                aria-pressed={rtfBasis === b.id}
-                onClick={() => { setRtfBasis(b.id); setEvidenceId(null); }}
-              >
-                <span className="option-title">{b.label}</span>
-              </button>
-            ))}
-          </div>
-          {rtfBasisOpt && <p className="option-hint">{rtfBasisOpt.hint}</p>}
+          <ChoiceChips label="Why run-to-failure?" value={rtfBasis} onChange={(v) => { setRtfBasis(v); setEvidenceId(null); }}
+                       options={options.rtf_bases.map((b) => ({ value: b.id, label: b.label }))} />
+          {rtfBasisOpt && <p className="option-hint text-muted xs">{rtfBasisOpt.hint}</p>}
         </div>
       )}
 
       {(fields.includes("task") || fields.includes("interval")) && (
         <div className="decision-step">
-          <label className="field-label">{needsInterval ? "Task and interval (the interval is needed)" : "Task"}</label>
-          <div className="field-row">
+          <div className="field-row decision-task-row">
             {fields.includes("task") && (
-              <input
-                type="text"
-                value={task}
-                placeholder={outcome === "rtf" ? "Corrective action on failure (optional)" : "e.g. Replace brake pads"}
-                onChange={(e) => setTask(e.target.value)}
-              />
+              <Field label="Task" className="decision-task">
+                <TextInput
+                  value={task}
+                  placeholder={outcome === "rtf" ? "Corrective action on failure (optional)" : "e.g. Replace brake pads"}
+                  onChange={(e) => setTask(e.target.value)}
+                />
+              </Field>
             )}
             {fields.includes("interval") && (
-              <>
-                <input
-                  type="number" inputMode="decimal"
-                  className="interval-input"
-                  min="0"
-                  step="any"
+              <Field label={needsInterval ? "Interval (needed)" : "Interval"} error={check.intervalError}
+                     title="Use the same time unit as the linked analysis — a mismatch resolves as inconclusive.">
+                <QuantityInput
+                  label={needsInterval ? "Interval (needed)" : "Interval"}
                   value={interval}
+                  onChange={setInterval_}
+                  min="0"
                   placeholder="Interval"
-                  aria-label={needsInterval ? "Interval (needed)" : "Interval"}
+                  units={INTERVAL_UNITS}
+                  unit={intervalUnit}
+                  unitLabel="Interval unit"
+                  onUnitChange={(u) => { setIntervalUnit(u); rememberUnit(u); }}
                   aria-required={needsInterval || undefined}
-                  aria-invalid={check.intervalError ? "true" : undefined}
-                  aria-describedby={check.intervalError ? `${id}-interval` : undefined}
-                  onChange={(e) => setInterval_(e.target.value)}
                 />
-                <Select
-                  value={intervalUnit}
-                  onChange={(u) => { setIntervalUnit(u); rememberUnit(u); }}
-                  title="Use the same time unit as the linked analysis — a mismatch resolves as inconclusive."
-                  options={INTERVAL_UNITS}
-                />
-              </>
+              </Field>
             )}
           </div>
-          {check.intervalError && <p className="field-error decision-interval-error" id={`${id}-interval`}>{check.intervalError}</p>}
-          {check.notice && <p className="option-hint decision-notice" role="note">{check.notice}</p>}
+          {check.notice && <p className="option-hint text-muted xs decision-notice" role="note">{check.notice}</p>}
           {fields.includes("interval") && expectedEvidence && (
-            <p className="option-hint">
+            <p className="option-hint text-muted xs">
               Use the same time unit as the linked analysis — mismatched units
               resolve as inconclusive.
             </p>
@@ -236,14 +167,15 @@ export default function RcmStudyDecisionModal({ options, mode, onSave, onClose, 
       )}
 
       <div className="decision-step">
-        <label className="field-label">Notes</label>
-        <textarea
-          rows={2}
-          value={notes}
-          placeholder={outcome === "redesign" || outcome === "accept" ? "Document the rationale" : "Optional"}
-          onChange={(e) => setNotes(e.target.value)}
-        />
+        <Field label="Notes">
+          <TextArea
+            rows={2}
+            value={notes}
+            placeholder={outcome === "redesign" || outcome === "accept" ? "Document the rationale" : "Optional"}
+            onChange={(e) => setNotes(e.target.value)}
+          />
+        </Field>
       </div>
-    </Modal>
+    </FormModal>
   );
 }

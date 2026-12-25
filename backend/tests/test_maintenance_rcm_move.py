@@ -196,6 +196,7 @@ def test_a_task_keeps_its_link_only_when_the_mode_is_on_the_target(m):
 
 
 @pytest.mark.sqlite_only
+@pytest.mark.no_rebuild_check  # writes the graph without the log on purpose
 def test_a_task_left_pointing_at_a_mode_on_the_target_keeps_the_link(m):
     pump = m.create_position("Pump A")
     other = m.create_position("Pump B")

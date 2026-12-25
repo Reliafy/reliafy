@@ -39,7 +39,7 @@
   .chart-pair-cells,
   .chart-pair-stack > .chart-pair-cells { display: flex; flex-direction: column; flex: none; overflow: visible; }
   .chart-pair-cell > * { flex: none; }
-  .chart-pair-pick .seg-btn { min-height: 40px; }
+  .chart-pair-pick .seg-btn { min-height: var(--control-lg); }
 }
 @media print {
   .chart-pair, .chart-pair-cells { overflow: visible !important; }

@@ -6,9 +6,10 @@
 // fitted from the same log, ready to put on the blocks.
 import { useCallback, useEffect, useMemo, useState } from "react";
 import Plot from "./Plot.jsx";
-import { ACCENT, CATEGORY, DANGER, GRID } from "../plotTheme.js";
+import { ACCENT, CATEGORY, DANGER, GRID, SURFACE } from "../plotTheme.js";
 import Select from "./Select.jsx";
-import RbdEmptyState, { TabEmptyState } from "./RbdEmptyState.jsx";
+import RbdEmptyState from "./RbdEmptyState.jsx";
+import EmptyState from "./ui/EmptyState.jsx";
 import { diagramGap } from "../rbdReadiness.js";
 import {
   deleteOutageLog,
@@ -24,8 +25,13 @@ import { unitInText } from "./unitText.js";
 import Chip from "./ui/Chip.jsx";
 import ScrollCue from "./ui/ScrollCue.jsx";
 import Loading from "./ui/Loading.jsx";
-import { Checkbox } from "./ui/Controls.jsx";
+import { Checkbox, TextArea, TextInput } from "./ui/Controls.jsx";
+import Field from "./ui/Field.jsx";
+import { formatBound, formatNumber, formatPercentDecimals, roundSig } from "../format.js";
+import Callout, { InlineError } from "./ui/Callout.jsx";
+import ColumnTip from "./ui/ColumnTip.jsx";
 
+import Card from "./ui/Card.jsx";
 const FIELDS = [
   { key: "asset", label: "Asset", help: "The block (its label or id) each outage belongs to", req: true },
   { key: "start", label: "Down", help: "When the outage started (date-time or a number)", req: true },
@@ -48,13 +54,7 @@ function unitSeconds(unit) {
 const FAIL = DANGER;
 const PLANNED = CATEGORY.pink;
 
-function fmt(v, digits = 4) {
-  if (v == null || !Number.isFinite(Number(v))) return "—";
-  const n = Number(v);
-  if (n !== 0 && (Math.abs(n) >= 1e6 || Math.abs(n) < 1e-3)) return n.toExponential(2);
-  return Number(n.toPrecision(digits)).toLocaleString();
-}
-const pct = (v, d = 2) => (v == null ? "—" : `${(v * 100).toFixed(d)}%`);
+const pct = (v, d = 2) => (v == null ? "—" : formatPercentDecimals(v, { decimals: d }));
 const when = (iso) => (iso ? iso.replace("T", " ") : "");
 
 // ---------------------------------------------------------------------------
@@ -149,44 +149,45 @@ function ImportPanel({ rbdId, unit, blocks: initialBlocks, onSaved, onCancel }) 
   const columnOptions = [{ value: "", label: "— none —" }, ...headers.map((h) => ({ value: h, label: h }))];
 
   return (
-    <div className="outage-import card">
+    <Card className="outage-import">
       <div className="ds-section-h">Import an outage log</div>
-      <p className="hint">
+      <p className="text-muted">
         One row per outage: the asset, when it went down and when it came back (blank = still down), with an
         optional reason and planned flag. Dates (ISO or day/month/year) are converted to the diagram's unit
         {unit ? ` (${unitInText(unit)})` : ""}; plain numbers are read as times in it.
       </p>
-      <div className="outage-import-src">
-        <textarea
-          className="outage-paste"
-          rows={6}
-          placeholder={"asset,down,back up,reason\nPump A,2024-03-14 08:00,2024-03-14 11:30,seal leak"}
-          value={csv}
-          onChange={(e) => { setCsv(e.target.value); setPreview(null); setMapping(null); }}
-          aria-label="Paste the outage log"
-        />
+      <div className="cluster items-stretch gap-3">
+        <Field label="Paste the outage log" labelHidden className="outage-paste-field">
+          <TextArea
+            className="outage-paste"
+            rows={6}
+            placeholder={"asset,down,back up,reason\nPump A,2024-03-14 08:00,2024-03-14 11:30,seal leak"}
+            value={csv}
+            onChange={(e) => { setCsv(e.target.value); setPreview(null); setMapping(null); }}
+          />
+        </Field>
         <div className="outage-import-side">
           <label className="secondary outage-file">
             Choose a CSV file…
             <input type="file" accept=".csv,.tsv,.txt,text/csv,text/plain" onChange={onFile} hidden />
           </label>
-          <input
-            className="outage-input"
-            placeholder="Name (optional)"
-            value={name}
-            onChange={(e) => setName(e.target.value)}
-            aria-label="Log name"
-          />
+          <Field label="Log name" optional size="compact">
+            <TextInput
+              placeholder="Name"
+              value={name}
+              onChange={(e) => setName(e.target.value)}
+            />
+          </Field>
           <button type="button" disabled={!csv.trim() || busy} onClick={() => run(null, opts, assetMap)}>
             {preview ? "Check again" : "Read columns"}
           </button>
           {onCancel && (
-            <button type="button" className="linkish" onClick={onCancel}>Cancel</button>
+            <button type="button" className="link" onClick={onCancel}>Cancel</button>
           )}
         </div>
       </div>
 
-      {error && <div className="error">{error}</div>}
+      {error && <Callout tone="danger">{error}</Callout>}
 
       {preview && mapping && (
         <>
@@ -215,20 +216,17 @@ function ImportPanel({ rbdId, unit, blocks: initialBlocks, onSaved, onCancel }) 
               </div>
             </div>
             <div className="outage-opts">
-              <label>
-                <span>Window start</span>
-                <input className="outage-input" value={opts.window_start} placeholder="first outage"
+              <Field label="Window start" size="compact">
+                <TextInput value={opts.window_start} placeholder="first outage"
                   onChange={(e) => setOpt("window_start", e.target.value)}
                   onBlur={() => run(mapping, opts, assetMap)} />
-              </label>
-              <label>
-                <span>Window end</span>
-                <input className="outage-input" value={opts.window_end} placeholder="last record"
+              </Field>
+              <Field label="Window end" size="compact">
+                <TextInput value={opts.window_end} placeholder="last record"
                   onChange={(e) => setOpt("window_end", e.target.value)}
                   onBlur={() => run(mapping, opts, assetMap)} />
-              </label>
-              <label>
-                <span>Dates like 03/04</span>
+              </Field>
+              <Field label="Dates like 03/04" size="compact">
                 <Select
                   value={opts.date_order}
                   onChange={(v) => { const o = { ...opts, date_order: v }; setOpts(o); run(mapping, o, assetMap); }}
@@ -238,13 +236,12 @@ function ImportPanel({ rbdId, unit, blocks: initialBlocks, onSaved, onCancel }) 
                     { value: "mdy", label: "Month first" },
                   ]}
                 />
-              </label>
-              <label>
-                <span>Numbers / durations in</span>
-                <input className="outage-input" value={opts.unit} placeholder={unit || "diagram unit"}
+              </Field>
+              <Field label="Numbers / durations in" size="compact">
+                <TextInput value={opts.unit} placeholder={unit || "diagram unit"}
                   onChange={(e) => setOpt("unit", e.target.value)}
                   onBlur={() => run(mapping, opts, assetMap)} />
-              </label>
+              </Field>
             </div>
           </div>
 
@@ -252,14 +249,14 @@ function ImportPanel({ rbdId, unit, blocks: initialBlocks, onSaved, onCancel }) 
             <div className="outage-check">
               <p>
                 <b>{preview.n_outages}</b> outage{preview.n_outages === 1 ? "" : "s"} over a window of{" "}
-                <b>{fmt(preview.window.end - preview.window.start)}</b> {preview.unit}
+                <b>{formatNumber(preview.window.end - preview.window.start, { sig: 4 })}</b> {preview.unit}
                 {preview.origin ? ` from ${when(preview.origin)}` : ""}.
               </p>
               <div className="outage-assets">
                 {preview.assets.map((a) => (
                   <div className={"outage-asset" + (a.node_id ? "" : " unmapped")} key={a.name}>
                     <span className="outage-asset-name" title={a.name}>{a.name}</span>
-                    <span className="muted-line">{a.n_outages} outage{a.n_outages === 1 ? "" : "s"} →</span>
+                    <span className="text-muted">{a.n_outages} outage{a.n_outages === 1 ? "" : "s"} →</span>
                     <Select
                       value={a.node_id || ""}
                       onChange={(v) => mapAsset(a.name, v)}
@@ -269,7 +266,7 @@ function ImportPanel({ rbdId, unit, blocks: initialBlocks, onSaved, onCancel }) 
                 ))}
               </div>
               {preview.notes?.length > 0 && (
-                <ul className="outage-notes">
+                <ul className="outage-notes text-muted sm">
                   {preview.notes.map((n, i) => <li key={i}>{n}</li>)}
                 </ul>
               )}
@@ -278,7 +275,7 @@ function ImportPanel({ rbdId, unit, blocks: initialBlocks, onSaved, onCancel }) 
               </div>
             </div>
           ) : (
-            <div className="error outage-errors">
+            <Callout tone="danger" className="outage-errors">
               {preview.errors?.length ? (
                 <>
                   <b>{preview.errors.length} row{preview.errors.length === 1 ? "" : "s"} can't be read:</b>
@@ -287,11 +284,11 @@ function ImportPanel({ rbdId, unit, blocks: initialBlocks, onSaved, onCancel }) 
               ) : (
                 preview.error
               )}
-            </div>
+            </Callout>
           )}
         </>
       )}
-    </div>
+    </Card>
   );
 }
 
@@ -299,7 +296,7 @@ function ImportPanel({ rbdId, unit, blocks: initialBlocks, onSaved, onCancel }) 
 // Results
 // ---------------------------------------------------------------------------
 
-function TimelineChart({ history, labels }) {
+function TimelineChart({ history, labels, name }) {
   const unit = history.unit || "";
   const sec = unitSeconds(unit);
   const origin = history.window_dates?.start ? new Date(history.window_dates.start + "Z") : null;
@@ -315,6 +312,15 @@ function TimelineChart({ history, labels }) {
     return ids.sort((a, b) => (rank[b] ?? 0) - (rank[a] ?? 0));
   }, [history]);
 
+  // For the chart's table: the drawn lengths are milliseconds on a date axis (chartNumbers.js).
+  const when = dated ? "" : ` (${unit || "diagram unit"})`;
+  const columnsOf = (bars) => [
+    { name: "Block", cells: bars.map((b) => labels[b.node_id] || b.node_id) },
+    { name: `Start${when}`, cells: bars.map((b) => toX(b.start)) },
+    { name: `End${when}`, cells: bars.map((b) => (b.ongoing ? "still down" : toX(b.end))) },
+    { name: `Down${unit ? ` (${unitInText(unit)})` : ""}`, cells: bars.map((b) => roundSig(b.end - b.start, 6)) },
+  ];
+
   const barTrace = (planned) => {
     const bars = history.bars.filter((b) => b.planned === planned);
     return {
@@ -324,9 +330,13 @@ function TimelineChart({ history, labels }) {
       y: bars.map((b) => labels[b.node_id] || b.node_id),
       base: bars.map((b) => toX(b.start)),
       x: bars.map((b) => span(b.start, b.end)),
-      customdata: bars.map((b) => [fmt(b.end - b.start), b.ongoing ? " (still down)" : ""]),
+      meta: { columns: columnsOf(bars) },
+      customdata: bars.map((b) => [formatNumber(b.end - b.start, { sig: 4 }), b.ongoing ? " (still down)" : ""]),
       hovertemplate: `%{y}: down %{customdata[0]} ${unit}%{customdata[1]}<extra></extra>`,
-      marker: { color: planned ? PLANNED : FAIL, line: { width: 0 } },
+      // Planned ones are hatched as well as coloured, so the two differ in greyscale and in print.
+      marker: planned
+        ? { color: PLANNED, line: { color: PLANNED, width: 1 }, pattern: { shape: "/", size: 5, solidity: 0.4, bgcolor: SURFACE, fgcolor: PLANNED } }
+        : { color: FAIL, line: { width: 0 } },
       xaxis: "x",
       yaxis: "y",
       width: 0.6,
@@ -341,6 +351,7 @@ function TimelineChart({ history, labels }) {
       x: history.series.t.map(toX),
       y: history.series.up,
       line: { shape: "hv", color: ACCENT, width: 2 },
+      meta: { columns: [{ name: `From${when}`, cells: history.series.t.map(toX) }, { name: "System", cells: history.series.up.map((v) => (v ? "up" : "down")) }] },
       hovertemplate: "%{y:.0f}<extra>System up (1) / down (0)</extra>",
       xaxis: "x",
       yaxis: "y2",
@@ -355,6 +366,8 @@ function TimelineChart({ history, labels }) {
   return (
     <div className="outage-chart">
       <Plot
+        label="Outages by block over time, with the system up or down"
+        download={`${name || "System"} — outages by block`}
         data={data}
         layout={{
           height,
@@ -394,40 +407,41 @@ function OutageTable({ history }) {
   const [all, setAll] = useState(false);
   const unit = history.unit || "";
   const rows = all ? history.outages : history.outages.slice(0, 50);
-  if (!history.outages.length) return <p className="muted-line">The system never went down in the window.</p>;
+  if (!history.outages.length) return <p className="text-muted">The system never went down in the window.</p>;
   return (
     <div className="rbd-avail-imp">
       <div className="ds-section-h">System outages</div>
       <ScrollCue className="rbd-avail-imp-scroll">
-        <table className="calc-table outage-table">
+        <table className="table table-numbers">
           <thead>
             <tr>
               <th>#</th>
               <th>Down</th>
               <th>Duration ({unit || "unit"})</th>
-              <th title="The block whose outage took the system down (RePyability's attribution)">Caused by</th>
-              <th title="Other blocks already down when the system went down">Also down</th>
+              <th className="lbl">Kind</th>
+              <th className="lbl">Caused by <ColumnTip about="Caused by">The block whose outage took the system down (RePyability's attribution)</ColumnTip></th>
+              <th className="lbl">Also down <ColumnTip about="Also down">Other blocks already down when the system went down</ColumnTip></th>
             </tr>
           </thead>
           <tbody>
             {rows.map((o) => (
               <tr key={o.n}>
                 <td>{o.n}</td>
-                <td>{o.start_at ? when(o.start_at) : fmt(o.start, 6)}</td>
+                <td>{o.start_at ? when(o.start_at) : formatNumber(o.start, { sig: 6 })}</td>
                 <td>
-                  {fmt(o.duration)}
+                  {formatNumber(o.duration, { sig: 4 })}
                   {o.ongoing && <Chip tone="danger" style={{ marginLeft: 6 }}>Still down</Chip>}
-                  {o.planned && <Chip style={{ marginLeft: 6 }}>Planned</Chip>}
                 </td>
-                <td className="calc-row-label"><b>{o.cause_label}</b></td>
-                <td>{o.down_with_labels.join(", ") || "—"}</td>
+                <td className="lbl">{o.planned ? "Planned" : "Unplanned"}</td>
+                <td className="lbl"><b>{o.cause_label}</b></td>
+                <td className="lbl">{o.down_with_labels.join(", ") || "—"}</td>
               </tr>
             ))}
           </tbody>
         </table>
       </ScrollCue>
       {history.outages.length > rows.length && (
-        <button type="button" className="linkish" onClick={() => setAll(true)}>
+        <button type="button" className="link" onClick={() => setAll(true)}>
           Show all {history.outages.length} outages
         </button>
       )}
@@ -448,19 +462,19 @@ function Ranking({ history }) {
             <span className="rbd-avail-bar-track">
               <span className="rbd-avail-bar-fill" style={{ width: `${Math.round((c.share || 0) * 100)}%` }} />
             </span>
-            <span className="rbd-avail-bar-pct">{((c.share || 0) * 100).toFixed(1)}%</span>
+            <span className="rbd-avail-bar-pct text-muted sm">{pct(c.share || 0, 1)}</span>
           </div>
         ))}
       </div>
       <ScrollCue className="rbd-avail-imp-scroll">
-        <table className="calc-table">
+        <table className="table table-numbers">
           <thead>
             <tr>
               <th>Block</th>
-              <th title="System outages this block caused">System outages</th>
-              <th title="System downtime in the outages it caused">System downtime</th>
+              <th>System outages <ColumnTip about="System outages">System outages this block caused</ColumnTip></th>
+              <th>System downtime <ColumnTip about="System downtime">System downtime in the outages it caused</ColumnTip></th>
               <th>Share</th>
-              <th title="The block's own outages (failures + planned)">Own outages</th>
+              <th>Own outages <ColumnTip about="Own outages">The block's own outages (failures + planned)</ColumnTip></th>
               <th>Own downtime</th>
               <th>Own availability</th>
             </tr>
@@ -468,12 +482,12 @@ function Ranking({ history }) {
           <tbody>
             {comps.map((c) => (
               <tr key={c.node_id}>
-                <td className="calc-row-label">{c.label}</td>
+                <td>{c.label}</td>
                 <td>{c.system_outages}</td>
-                <td>{fmt(c.system_downtime)} {unit}</td>
+                <td>{formatNumber(c.system_downtime, { sig: 4 })} {unit}</td>
                 <td>{pct(c.share, 1)}</td>
                 <td>{c.outages}{c.planned_outages ? ` (${c.planned_outages} planned)` : ""}</td>
-                <td>{fmt(c.downtime)} {unit}</td>
+                <td>{formatNumber(c.downtime, { sig: 4 })} {unit}</td>
                 <td>{pct(c.availability, 2)}</td>
               </tr>
             ))}
@@ -484,7 +498,28 @@ function Ranking({ history }) {
   );
 }
 
-const paramText = (params) => (params || []).map((p) => `${p.name} ${fmt(p.value)}`).join(", ");
+// A fitted model in a cell: its distribution, each parameter with its two-sided bounds, and the
+// fit's warning (too few failures for a shape, so an exponential) where it has one.
+function FittedModel({ info }) {
+  if (!info?.model) return <span className="text-muted">{info?.error}</span>;
+  const fmt = (n) => formatNumber(n, { sig: 4 });
+  return (
+    <>
+      <div>{info.distribution || info.distribution_id}</div>
+      {(info.params || []).map((p) => (
+        <div key={p.name}>
+          {p.name} {fmt(p.value)}
+          {p.ci && (
+            <span className="text-muted">
+              {" "}({formatBound(p.value, { lower: p.ci[0], upper: p.ci[1] }, { level: info.ci_level, fmt })})
+            </span>
+          )}
+        </div>
+      ))}
+      {info.warning && <InlineError as="div" warning role={null}>{info.warning}</InlineError>}
+    </>
+  );
+}
 
 function FitPanel({ rbdId, logId, readOnly, onApplyModels }) {
   const [result, setResult] = useState(null);
@@ -524,9 +559,10 @@ function FitPanel({ rbdId, logId, readOnly, onApplyModels }) {
   return (
     <div className="rbd-avail-imp">
       <div className="ds-section-h">Life and repair models from this log</div>
-      <p className="hint">
+      <p className="text-muted">
         Fits a Weibull to each block's times between failures (the last up period, and any cut short by a planned
-        outage, right-censored) and a lognormal to its repair times.
+        outage, right-censored) and a lognormal to its repair times; with fewer than 5 failures or repairs, an
+        exponential.
       </p>
       {!result && (
         <div>
@@ -535,17 +571,17 @@ function FitPanel({ rbdId, logId, readOnly, onApplyModels }) {
           </button>
         </div>
       )}
-      {error && <div className="error">{error}</div>}
+      {error && <Callout tone="danger">{error}</Callout>}
       {result && (
         <>
           <ScrollCue className="rbd-avail-imp-scroll">
-            <table className="calc-table">
+            <table className="table table-numbers">
               <thead>
                 <tr>
                   <th />
-                  <th>Block</th>
-                  <th>Life (Weibull)</th>
-                  <th>Repair (lognormal)</th>
+                  <th className="lbl">Block</th>
+                  <th className="lbl">Life model</th>
+                  <th className="lbl">Repair model</th>
                 </tr>
               </thead>
               <tbody>
@@ -559,27 +595,27 @@ function FitPanel({ rbdId, logId, readOnly, onApplyModels }) {
                         aria-label={`Use the models for ${c.label}`}
                       />
                     </td>
-                    <td className="calc-row-label">{c.label}</td>
-                    <td>
-                      {c.life?.model ? paramText(c.life.params) : <span className="muted-line">{c.life?.error}</span>}
-                      <div className="muted-line">{c.life?.failures} failures, {c.life?.censored} censored</div>
+                    <td className="lbl">{c.label}</td>
+                    <td className="lbl">
+                      <FittedModel info={c.life} />
+                      <div className="text-muted">{c.life?.failures} failures, {c.life?.censored} censored</div>
                     </td>
-                    <td>
-                      {c.repair?.model ? paramText(c.repair.params) : <span className="muted-line">{c.repair?.error}</span>}
+                    <td className="lbl">
+                      <FittedModel info={c.repair} />
                     </td>
                   </tr>
                 ))}
               </tbody>
             </table>
           </ScrollCue>
-          <p className="muted-line">{result.note}</p>
+          <p className="text-muted">{result.note}</p>
           {!readOnly && onApplyModels && (
             <div className="rbd-calc-actions">
               <button type="button" onClick={apply} disabled={!Object.values(picked).some(Boolean)}>
                 Use on the ticked blocks
               </button>
               {applied != null && (
-                <span className="rbd-saved-note">
+                <span className="rbd-saved-note text-muted sm">
                   Put on {applied} block{applied === 1 ? "" : "s"} in the builder — save the diagram to keep them.
                 </span>
               )}
@@ -591,16 +627,16 @@ function FitPanel({ rbdId, logId, readOnly, onApplyModels }) {
   );
 }
 
-function HistoryView({ history, labels }) {
+function HistoryView({ history, labels, name }) {
   const k = history.kpis;
   const unit = history.unit || "";
   const u = unit ? ` ${unitInText(unit)}` : "";
   return (
-    <div className="rbd-avail">
+    <div className="rbd-avail stack gap-4">
       <div className="rbd-avail-hero">
         <div className="rbd-avail-big">{pct(k.availability, 3)}</div>
-        <div className="rbd-avail-cap">
-          Observed availability over {fmt(k.window)}
+        <div className="text-muted sm">
+          Observed availability over {formatNumber(k.window, { sig: 4 })}
           {u}
           {history.window_dates ? ` (${when(history.window_dates.start)} to ${when(history.window_dates.end)})` : ""}
         </div>
@@ -608,15 +644,15 @@ function HistoryView({ history, labels }) {
       <div className="rbd-avail-metrics">
         <div className="alt-metric"><span className="k">System outages</span><span className="v">{k.outages}</span></div>
         <div className="alt-metric"><span className="k">Failures / planned</span><span className="v">{k.failures} / {k.planned_outages}</span></div>
-        <div className="alt-metric"><span className="k">Total downtime</span><span className="v">{fmt(k.downtime)}{u}</span></div>
-        <div className="alt-metric"><span className="k">Mean downtime</span><span className="v">{fmt(k.mean_downtime)}{k.mean_downtime != null ? u : ""}</span></div>
-        <div className="alt-metric" title="Uptime per system failure"><span className="k">Observed MTBF</span><span className="v">{fmt(k.mtbf)}{k.mtbf != null ? u : ""}</span></div>
+        <div className="alt-metric"><span className="k">Total downtime</span><span className="v">{formatNumber(k.downtime, { sig: 4 })}{u}</span></div>
+        <div className="alt-metric"><span className="k">Mean downtime</span><span className="v">{formatNumber(k.mean_downtime, { sig: 4 })}{k.mean_downtime != null ? u : ""}</span></div>
+        <div className="alt-metric" title="Uptime per system failure"><span className="k">Observed MTBF</span><span className="v">{formatNumber(k.mtbf, { sig: 4 })}{k.mtbf != null ? u : ""}</span></div>
       </div>
-      <TimelineChart history={history} labels={labels} />
+      <TimelineChart history={history} labels={labels} name={name} />
       <OutageTable history={history} />
       <Ranking history={history} />
       {history.notes?.length > 0 && (
-        <ul className="outage-notes">
+        <ul className="outage-notes text-muted sm">
           {history.notes.map((n, i) => <li key={i}>{n}</li>)}
         </ul>
       )}
@@ -683,24 +719,18 @@ export default function OutageHistory({ rbdId, graph, readOnly, onApplyModels, o
   }
   if (!rbdId) {
     return (
-      <TabEmptyState
-        title={OUTAGE_TITLE}
-        need="A log is kept with a saved diagram: save this one first."
-        action={onSave && { label: "Save…", onClick: onSave }}
-      />
+      <EmptyState status className="rbd-gap" title={OUTAGE_TITLE} body="A log is kept with a saved diagram: save this one first."
+          actions={onSave ? [{ id: "save", label: "Save…", onSelect: onSave }] : []} />
     );
   }
   // A shared sample keeps no logs: a neutral next step, not an error.
   if (sample) {
     return (
-      <TabEmptyState
-        title={OUTAGE_TITLE}
-        need="This is a shared sample: logs go on your own diagrams, so save a copy of it to import one."
-        action={onSaveCopy && { label: "Save a copy", onClick: onSaveCopy }}
-      />
+      <EmptyState status className="rbd-gap" title={OUTAGE_TITLE} body="This is a shared sample: logs go on your own diagrams, so save a copy of it to import one."
+          actions={onSaveCopy ? [{ id: "save-copy", label: "Save a copy", onSelect: onSaveCopy }] : []} />
     );
   }
-  if (error && !logs?.length) return <div className="error">{error}</div>;
+  if (error && !logs?.length) return <Callout tone="danger">{error}</Callout>;
   if (logs == null) return <Loading />;
 
   const active = logs.find((l) => l.id === activeId);
@@ -729,10 +759,9 @@ export default function OutageHistory({ rbdId, graph, readOnly, onApplyModels, o
 
   return (
     <div className="outage-history">
-      <p className="hint">
-        The diagram's <b>observed</b> availability: real outages of its blocks, merged through its structure
-        (series, parallel, k-of-n) by RePyability's timelines, with every system outage traced to the block that
-        took it down. It works for any diagram, repairable or not, and uses the diagram as last saved.
+      <p className="text-muted">
+        The diagram's <b>observed</b> availability: real outages of its blocks, put together as the
+        diagram is (series, parallel, k-of-n), with every system outage traced to the block that took it down. It works for any diagram, repairable or not, and uses the diagram as last saved.
       </p>
       {!readOnly && (logs.length === 0 || importing) && (
         <ImportPanel
@@ -743,7 +772,7 @@ export default function OutageHistory({ rbdId, graph, readOnly, onApplyModels, o
           onCancel={logs.length ? () => setImporting(false) : null}
         />
       )}
-      {readOnly && logs.length === 0 && <p className="muted-line">No outage logs on this diagram.</p>}
+      {readOnly && logs.length === 0 && <EmptyState inline>No outage logs on this diagram.</EmptyState>}
 
       {logs.length > 0 && !importing && (
         <div className="outage-bar">
@@ -760,23 +789,23 @@ export default function OutageHistory({ rbdId, graph, readOnly, onApplyModels, o
           )}
         </div>
       )}
-      {error && logs.length > 0 && <div className="error">{error}</div>}
+      {error && logs.length > 0 && <Callout tone="danger">{error}</Callout>}
 
       {active && !importing && history && (
         <>
           {!readOnly && (
             <div className="outage-window">
-              <span className="muted-line">Observation window:</span>
-              <input
-                className="outage-input"
+              <span className="text-muted">Observation window:</span>
+              <TextInput
+                size="compact" className="outage-input"
                 key={`s-${active.id}`}
                 defaultValue={history.window_dates ? when(history.window_dates.start) : history.window.start}
                 onBlur={(e) => e.target.value !== String(e.target.defaultValue) && moveWindow("window_start", e.target.value)}
                 aria-label="Window start"
               />
-              <span className="muted-line">to</span>
-              <input
-                className="outage-input"
+              <span className="text-muted">to</span>
+              <TextInput
+                size="compact" className="outage-input"
                 key={`e-${active.id}`}
                 defaultValue={history.window_dates ? when(history.window_dates.end) : history.window.end}
                 onBlur={(e) => e.target.value !== String(e.target.defaultValue) && moveWindow("window_end", e.target.value)}
@@ -784,11 +813,11 @@ export default function OutageHistory({ rbdId, graph, readOnly, onApplyModels, o
               />
             </div>
           )}
-          <HistoryView history={history} labels={labels} />
+          <HistoryView history={history} labels={labels} name={logs?.find((l) => l.id === activeId)?.name} />
           <FitPanel rbdId={rbdId} logId={active.id} readOnly={readOnly} onApplyModels={onApplyModels} />
         </>
       )}
-      {active && !importing && !history && !error && <p className="muted-line">Merging the outages…</p>}
+      {active && !importing && !history && !error && <p className="text-muted">Merging the outages…</p>}
     </div>
   );
 }

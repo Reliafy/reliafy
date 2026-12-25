@@ -37,16 +37,15 @@ test("packages sit where their tasks meet; Next due by row and by level, sorted;
   const p = await mower(request, tag);
   await page.setViewportSize({ width: 1440, height: 900 });
   await open(page, `/asset-register/explorer?arrange=positions&root=${p.top.id}&sel=${p.top.id}&tab=maintenance`);
-  // No inner views on the tab.
-  await expect(page.getByRole("radiogroup", { name: "Maintenance: what to show" })).toHaveCount(0);
+  // It opens on its Tasks view (Strategy is the other).
+  await expect(page.getByRole("radiogroup", { name: "Maintenance: what to show" }).getByRole("radio", { name: "Tasks" })).toBeChecked();
   const svc = page.locator(`[id="tp-MP:${p.service.id}"]`);
   const eng = page.locator(`[id="tp-MP:${p.engineOnly.id}"]`);
   // Engine and deck tasks meet at the mower: its package is a row right under it.
   await expect(svc).toBeVisible();
   await expect(svc).toHaveAttribute("aria-level", "2");
   // The engine-only package was made on the mower, but sits at the engine.
-  await expect(eng).toHaveCount(0);
-  await nameRow(page, `Engine ${tag}`).locator(".tp-chev").click();
+  // (A tree this small opens down to its tasks when the tab does.)
   await expect(eng).toBeVisible();
   await expect(eng).toHaveAttribute("aria-level", "3");
   // No task under it (no double up): its tasks show under their own positions only, marked Packaged.
@@ -117,13 +116,31 @@ test("the Maintenance tree at 400 px: a package with its next visit, nothing scr
   await expectHealthy(page, problems, { label: "maintenance tree 400" });
 });
 
+for (const width of [1280, 400]) {
+  test(`the Strategy table shows its last column at ${width} px`, async ({ page, request, problems }) => {
+    const tag = `s${width}${Date.now()}`;
+    const p = await mower(request, tag);
+    await page.setViewportSize({ width, height: 860 });
+    await open(page, `/asset-register/explorer?arrange=positions&root=${p.top.id}&sel=${p.top.id}&tab=maintenance`);
+    await page.getByRole("radio", { name: "Strategy" }).click();
+    // On a phone the tree is a page of its own: a tap on the row opens its details.
+    if (width === 400) await page.locator(".tp-nm", { hasText: `Mower ${tag}` }).first().click();
+    const box = page.locator(".explorer-strategy .table-scroll").first();
+    await expect(box.getByRole("columnheader", { name: "When visits meet" })).toBeVisible();
+    await expect(box.getByRole("link", { name: `Monthly service ${tag}` })).toBeVisible();
+    await expect(box.getByText("Next visits", { exact: true }).first()).toBeVisible();
+    expect(await box.evaluate((n) => n.scrollWidth - n.clientWidth)).toBeLessThanOrEqual(0);
+    expect(await sideways(page)).toBeLessThanOrEqual(0);
+    await expectHealthy(page, problems, { label: `strategy at ${width} px`, root: ".explorer-strategy" });
+  });
+}
+
 test("Add to package… takes a task from another branch of the asset; the package moves up to where its tasks meet", async ({ page, request, problems }) => {
   const tag = `v${Date.now()}`;
   const p = await mower(request, tag);
   await page.setViewportSize({ width: 1440, height: 900 });
   await open(page, `/asset-register/explorer?arrange=positions&root=${p.top.id}&sel=${p.top.id}&tab=maintenance`);
   const eng = page.locator(`[id="tp-MP:${p.engineOnly.id}"]`);
-  await nameRow(page, `Deck ${tag}`).locator(".tp-chev").click();
   await nameRow(page, `Clean under the deck ${tag}`).locator(".tp-nm").click({ button: "right" });
   // Open in › keeps its place in the menu; Add to package… is under More ›.
   await page.getByRole("menu").getByRole("menuitem", { name: /^More/ }).click();

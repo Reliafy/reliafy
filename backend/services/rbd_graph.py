@@ -20,6 +20,8 @@ Compact node (what an assistant writes and reads)::
      "inspection": {"interval": 8760, "duration": 0, "cost": 300},  # hidden failures
      # a task counted in running hours: "basis": "operating" in preventive or inspection
      "duty": 0.25,                            # repairable: runs a quarter of the time (life in operating time)
+     "start_chance": 0.98,                    # repairable component: chance it starts at the window's start
+     "state": "working",                      # pinned: never fails (a frame, a base; needs no model) or "failed"
      # a per-action cost may be a range, drawn uniformly: "repair": {"min": 150, "max": 250}
      "n": 2, "k": 3, "spares": 1, "cold": true,
      "standbyModel": {...}, "startProb": 0.98,  # every spare's own model; chance a spare starts
@@ -52,6 +54,7 @@ import math
 from typing import Callable, Optional
 
 from backend.services import rbd_repeats
+from backend.services.rbd_network_layout import layout_network
 
 COL_GAP = 280
 ROW_GAP = 150
@@ -63,7 +66,7 @@ _ARROW = {"type": "arrowclosed", "width": 18, "height": 18}
 #: Repairable block fields beyond the models (#99/#100), carried as given.
 MAINTENANCE_KEYS = ("instant_repair", "costs", "preventive", "inspection",
                     "maintenance_group", "crew_priority", "repair_one_at_a_time", "repair_quality", "duty",
-                    "replacement")
+                    "replacement", "start_chance")
 #: Diagram-level settings of a repairable diagram (#99, #156, #157), carried as given.
 DIAGRAM_KEYS = ("costs", "repair_crews", "maintenance_groups", "safety_function", "target_sil", "conditions")
 #: A block's values for the covariates its position left open, and which of the diagram's
@@ -72,6 +75,31 @@ COVARIATE_KEYS = ("covariate_values", "covariate_map")
 #: A block's capacity and the diagram's demand (#122, :mod:`.rbd_capacity`).
 CAPACITY_KEYS = ("capacity",)
 PRODUCTION_KEYS = ("production",)
+#: A block pinned working (it never fails: structure such as a frame, needing no model; the builder's
+#: "Never fails" and Status > Working) or failed, on the block types that take a model.
+STATES = ("working", "failed")
+STATE_TYPES = ("component", "series", "parallel", "standby")
+#: A junction (knode) never fails, so "working" says nothing there; it can be pinned failed, a gate
+#: that cuts off every path through it (BlockSim's "set as failed" node or subdiagram). The analysis
+#: holds it broken: non-repairable through RePyability's broken nodes, repairable as a stand-in held down.
+FAILED_ONLY_TYPES = ("knode",)
+
+
+def check_state(ntype: str, data: dict, where: str) -> None:
+    """A block's pinned ``state``: working or failed, on a block that takes a model, or failed on a
+    junction (a cut-off gate); blank drops it."""
+    if data.get("state") in (None, ""):
+        data.pop("state", None)
+        return
+    if data["state"] not in STATES:
+        raise GraphError(f"{where}: state is working (never fails) or failed.")
+    if ntype in FAILED_ONLY_TYPES:
+        if data["state"] != "failed":
+            raise GraphError(f"{where}: a junction never fails already; its state can only be failed.")
+        return
+    if ntype not in STATE_TYPES:
+        raise GraphError(f"{where}: only {', '.join(STATE_TYPES)} blocks take a state "
+                         "(a junction takes failed only).")
 
 
 class GraphError(ValueError):
@@ -163,6 +191,26 @@ def check_limits(graph) -> None:
         check_counts(str(raw.get("type") or ""), fields, f"node '{label}'")
 
 
+def listed_params(graph: dict) -> dict:
+    """The graph with each block's life and repair parameters as the list every reader takes. A client
+    that saved ``{"alpha": 3200, "beta": 2}`` had a diagram the builder couldn't open; the same graph
+    when there's nothing to change."""
+    def listed(node):
+        data = node.get("data") if isinstance(node, dict) else None
+        if not isinstance(data, dict):
+            return node
+        new = {key: {**data[key], "params": [{"name": str(k), "value": v} for k, v in data[key]["params"].items()]}
+               for key in ("model", "repair")
+               if isinstance(data.get(key), dict) and isinstance(data[key].get("params"), dict)}
+        return {**node, "data": {**data, **new}} if new else node
+
+    nodes = graph.get("nodes") if isinstance(graph, dict) else None
+    if not isinstance(nodes, list):
+        return graph
+    out = [listed(n) for n in nodes]
+    return graph if all(a is b for a, b in zip(out, nodes)) else {**graph, "nodes": out}
+
+
 # A diagram with nothing to analyse yet (#271): only Input and Output, or
 # blocks with no path through them from Input to Output. Every analysis
 # answers these in the same plain words (a 422 for the API and MCP callers);
@@ -214,6 +262,12 @@ def gap_message(graph) -> Optional[str]:
     """The plain message for :func:`diagram_gap`, or None."""
     gap = diagram_gap(graph)
     return GAP_MESSAGES[gap] if gap else None
+
+
+def arrange(nodes: list[dict], edges: list[dict], network: bool = False) -> list[dict]:
+    """The nodes placed for reading: a block diagram left to right in columns, a network by what joins
+    what (:mod:`rbd_network_layout`)."""
+    return (layout_network(nodes, edges) if network else None) or layout_graph(nodes, edges)
 
 
 def layout_graph(nodes: list[dict], edges: list[dict]) -> list[dict]:
@@ -477,6 +531,11 @@ def _saved_model(model_id: str, where: str, resolve_saved_model, joint_unit=None
             # How to say its clocks ("landings per hour"): a model saved before the unit existed reads starts.
             "clocks": two_clocks_words(r),
         }
+    if saved.kind == "per_demand":
+        # A per-demand (one-shot) fit: its chance per demand, with the bound from its test counts.
+        from backend.services import rbd_one_shot
+
+        return rbd_one_shot.from_saved(saved)
     if saved.kind not in ("distribution", "regression"):
         raise GraphError(
             f"{where}: model “{saved.name}” is a {saved.kind} model — RBD blocks need a "
@@ -502,6 +561,18 @@ def _saved_model(model_id: str, where: str, resolve_saved_model, joint_unit=None
 def _model(model, where: str, resolve_saved_model) -> dict:
     if not isinstance(model, dict):
         raise GraphError(f"{where}: model must be an object.")
+    if model.get("wear_model_id"):
+        # The MCP spelling of a block linked to a saved wear-process model (gamma or Wiener).
+        model = {**{k: v for k, v in model.items() if k != "wear_model_id"}, "kind": "wear",
+                 "saved_model_id": str(model["wear_model_id"])}
+    if model.get("kind") == "subsystem" or model.get("subsystem_rbd_id"):
+        # A standby block's unit that is a whole saved diagram (duty/standby pump sets).
+        ref = model.get("rbd") if isinstance(model.get("rbd"), dict) else {}
+        sub_id = str(model.get("subsystem_rbd_id") or ref.get("id") or "").strip()
+        if not sub_id:
+            raise GraphError(f"{where}: a sub-system unit needs subsystem_rbd_id (the saved RBD it is).")
+        name = model.get("name") or ref.get("name")
+        return {"kind": "subsystem", "rbd": {"id": sub_id, **({"name": str(name)} if name else {})}}
     if model.get("kind") == "bound":
         # A covariate model with some covariates left open at its position (covariate_binding.py):
         # the binding as given; the block's and the diagram's values fill the rest at calculation.
@@ -515,6 +586,51 @@ def _model(model, where: str, resolve_saved_model) -> dict:
             if model.get(key):
                 out[key] = model[key]
         return out
+    from backend.services import rbd_degrading
+
+    if model.get("stages") and not model.get("kind") and not model.get("distribution_id"):
+        model = {**model, "kind": rbd_degrading.KIND}  # an agent's stages, kind left out
+    if rbd_degrading.is_degrading(model):
+        # Stages, each a capacity and a life model (any a block takes): each life normalised as a block's.
+        try:
+            return rbd_degrading.normalise(model, where, lambda m, w: _model(m, w, resolve_saved_model))
+        except rbd_degrading.DegradingError as exc:
+            raise GraphError(str(exc)) from None
+    from backend.services import rbd_one_shot
+
+    if rbd_one_shot.is_one_shot(model) and not (model.get("saved_model_id") or model.get("modelId")
+                                                 or model.get("model_id")):
+        # A chance per demand (a one-shot block), typed or from a library record.
+        try:
+            return rbd_one_shot.normalise(model, where)
+        except rbd_one_shot.OneShotError as exc:
+            raise GraphError(str(exc)) from None
+    from backend.services import rbd_wear
+
+    if rbd_wear.is_wear(model):
+        # A wear process to a limit (gamma or Wiener), typed or linked to a saved wear-process model
+        # (the Degradation page's), whose current fit every read and analysis puts in
+        # (rbd_live_models): its settings as given, checked.
+        link = rbd_wear.linked_id(model)
+        if link and not any(model.get(k) not in (None, "") for k in ("alpha", "beta", "mu", "sigma")):
+            # Linked by id alone (an agent's saved_model_id): the model's fit fills it on refresh.
+            return {"kind": "wear", "source": "saved", "modelId": link,
+                    **{k: str(model[k])[:40] for k in ("name",) if model.get(k)}}
+        try:
+            s = rbd_wear.spec(model, where)
+        except rbd_wear.WearError as exc:
+            raise GraphError(str(exc)) from None
+        names = ("alpha", "beta") if s["process"] == "gamma" else ("mu", "sigma")
+        out = {"kind": "wear", "source": "saved" if link else "params", "process": s["process"],
+               names[0]: s["a"], names[1]: s["b"], "threshold": s["threshold"]}
+        if link:
+            out["modelId"] = link
+        if s["y0"]:
+            out["y0"] = s["y0"]
+        for key in ("unit", "level_unit", "name"):
+            if model.get(key):
+                out[key] = str(model[key])[:40]
+        return out
     if model.get("repairable_form") and not model.get("form"):  # the MCP spelling
         model = {**model, "kind": "repairable", "form": model["repairable_form"],
                  **({"options": model["repairable_options"]} if model.get("repairable_options") else {})}
@@ -523,6 +639,12 @@ def _model(model, where: str, resolve_saved_model) -> dict:
     saved_id = model.get("saved_model_id") or model.get("modelId") or model.get("model_id")
     if saved_id:
         out = _saved_model(str(saved_id), where, resolve_saved_model, model.get("joint_unit"))
+        if out.get("kind") == rbd_one_shot.KIND:  # a saved per-demand fit: its demands are the block's
+            try:
+                return rbd_one_shot.normalise({**out, **{k: model[k] for k in (
+                    "demands", "demand_rate", "demand_rate_unit", "demands_per") if model.get(k) not in (None, "")}}, where)
+            except rbd_one_shot.OneShotError as exc:
+                raise GraphError(str(exc)) from None
         if out.get("kind") == "joint":
             if model.get("distribution_id") or model.get("params"):
                 raise GraphError(f"{where}: a condition-based block takes saved_model_id and joint_unit only.")
@@ -550,8 +672,24 @@ def _model(model, where: str, resolve_saved_model) -> dict:
                 "model, or drop saved_model_id to use them.")
         if model.get("placeholder"):
             out["placeholder"] = True
+        return _with_usage_rate(out, model, where)
+    return _with_usage_rate(_inline_model(model, where), model, where)
+
+
+def _with_usage_rate(out: dict, model: dict, where: str) -> dict:
+    """``out`` with the block's usage rate (``usage_rate``: the model's units per diagram unit, 30
+    cycles per hour), for a model counted in another kind of unit from the diagram's."""
+    raw = model.get("usage_rate")
+    if raw in (None, ""):
         return out
-    return _inline_model(model, where)
+    try:
+        rate = float(raw)
+    except (TypeError, ValueError):
+        rate = None
+    if isinstance(raw, bool) or rate is None or not math.isfinite(rate) or rate <= 0:
+        raise GraphError(f"{where}: usage_rate is how many of the model's units the block uses per unit of the "
+                         "diagram (30 cycles per hour is 30): a number above 0.")
+    return {**out, "usage_rate": rate}
 
 
 def _repairable_model(model: dict, where: str, resolve_saved_model) -> dict:
@@ -640,7 +778,7 @@ def normalize_node(raw, resolve_saved_model: Optional[Callable[[str], object]] =
     data = dict(raw.get("data") or {})
     for key in ("label", "model", "repair", "n", "k", "spares", "cold", "dormancy",
                 "standbyModel", "startProb", "runningModels", "spareModels", "simulate",
-                "repeat_of") + MAINTENANCE_KEYS + CAPACITY_KEYS + COVARIATE_KEYS:
+                "repeat_of", "separate_from", "state") + MAINTENANCE_KEYS + CAPACITY_KEYS + COVARIATE_KEYS:
         if raw.get(key) is not None and key not in data:
             data[key] = raw[key]
     if raw.get("subsystem_rbd_id") and "rbd" not in data:
@@ -657,6 +795,9 @@ def normalize_node(raw, resolve_saved_model: Optional[Callable[[str], object]] =
             raise GraphError(f"{where}: {key} must be a list of models (null keeps the block's model).")
         data[key] = [normalize_model(m, f"{where} {what} {i + 1}", resolve_saved_model) if m is not None else None
                      for i, m in enumerate(data[key])]
+    if ntype != "standby" and (data.get("model") or {}).get("kind") == "subsystem":
+        raise GraphError(f"{where}: a whole saved RBD is a sub-system block (type subsystem, subsystem_rbd_id); "
+                         "only a standby block takes one as a unit's model.")
     if data.get("simulate") is not None:
         data["simulate"] = bool(data["simulate"]) or None
         if data["simulate"] is None:
@@ -700,6 +841,7 @@ def normalize_node(raw, resolve_saved_model: Optional[Callable[[str], object]] =
             data[key] = {**spec, "duration": _inline_model(spec["duration"], f"{where} {key} duration")}
     check_counts(ntype, data, where)
     _check_capacity(ntype, data, where)
+    check_state(ntype, data, where)
     if not data.get("label"):
         data["label"] = "Input" if ntype == "input" else "Output" if ntype == "output" else nid
 
@@ -719,8 +861,8 @@ def _check_capacity(ntype: str, data: dict, where: str) -> None:
     if data.get("capacity") in (None, "", []):
         data.pop("capacity", None)
         return
-    if ntype not in rbd_capacity.CAPACITY_TYPES:
-        raise GraphError(f"{where}: only component and standby blocks take a capacity.")
+    if ntype not in rbd_capacity.CAPACITY_TYPES + rbd_capacity.COUNT_TYPES:
+        raise GraphError(f"{where}: only component, series, parallel (each unit's) and standby blocks take a capacity.")
     try:
         data["capacity"] = rbd_capacity.parse_capacity(data["capacity"], where)
     except rbd_capacity.CapacityError as exc:
@@ -771,7 +913,7 @@ def normalize_graph(
     if positions is not None:
         placed = [{**n, "position": positions[n["id"]]} for n in nodes]
     else:
-        placed = layout_graph(nodes, edges)
+        placed = arrange(nodes, edges, network=bool(graph.get("network")))
     out = {"nodes": placed, "edges": edges, "unit": str(graph.get("unit") or "")}
     if graph.get("repairable"):
         out["repairable"] = True
@@ -838,14 +980,33 @@ def _compact_model(m: dict) -> dict:
         cm = {"saved_model_id": m.get("modelId"), "joint_unit": m.get("joint_unit")}
     if m.get("kind") == "bound":  # covariates left open at its position
         cm = {"kind": "bound", "binding": m.get("binding")}
+    if m.get("kind") == "subsystem":  # a standby unit that is a saved diagram
+        cm = {"kind": "subsystem", "subsystem_rbd_id": (m.get("rbd") or {}).get("id")}
     if m.get("kind") == "repairable":  # a fitted repairable model (#367)
         cm = {"repairable_form": m.get("form"), "params": m.get("params")}
         if m.get("options"):
             cm["repairable_options"] = m["options"]
         if m.get("source") == "saved" and m.get("modelId"):
             cm["repairable_model_id"] = m["modelId"]
+    if m.get("kind") == "wear":  # a wear process to a limit
+        cm = {k: m[k] for k in ("kind", "process", "alpha", "beta", "mu", "sigma", "threshold", "y0", "unit",
+                                "level_unit") if m.get(k) is not None}
+        if str(m.get("modelId") or "").startswith("degradation:"):
+            cm["wear_model_id"] = m["modelId"].split(":", 1)[1]
+    if m.get("kind") == "per_demand":  # a one-shot block: its chance per demand and its demands
+        cm = {k: m[k] for k in ("kind", "reliability", "demands", "demand_rate", "demand_rate_unit", "demands_per", "bound")
+              if m.get(k) is not None}
+        if m.get("modelId"):
+            cm["saved_model_id"] = m["modelId"]
+    if m.get("kind") == "degrading":  # stages, each a capacity and a life in the same compact form
+        cm = {"kind": "degrading", "stages": [
+            {"capacity": st.get("capacity"),
+             "model": _compact_model(st["model"]) if isinstance(st.get("model"), dict) else st.get("model")}
+            for st in m.get("stages") or [] if isinstance(st, dict)]}
     if m.get("placeholder"):
         cm["placeholder"] = True
+    if m.get("usage_rate") and m.get("kind") in (None, "", "distribution", "regression"):
+        cm["usage_rate"] = m["usage_rate"]  # its units per diagram unit (30 cycles per hour)
     if m.get("extras") and not m.get("modelId"):
         cm["extras"] = m["extras"]
     return cm
@@ -866,7 +1027,8 @@ def compact_graph(graph: dict) -> dict:
         for key in ("runningModels", "spareModels"):  # standby units with models of their own
             if isinstance(d.get(key), list) and any(isinstance(m, dict) for m in d[key]):
                 node[key] = [_compact_model(m) if isinstance(m, dict) else None for m in d[key]]
-        for key in ("n", "k", "spares", "cold", "dormancy", "startProb", "simulate", "repeat_of") \
+        for key in ("n", "k", "spares", "cold", "dormancy", "startProb", "simulate", "repeat_of", "separate_from",
+                    "state") \
                 + MAINTENANCE_KEYS + CAPACITY_KEYS:
             if d.get(key) is not None:
                 node[key] = d[key]

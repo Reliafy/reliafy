@@ -1,9 +1,13 @@
 import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
-import Modal from "./Modal.jsx";
+import UseModelDialog from "./UseModelDialog.jsx";
+import FormModal from "./ui/FormModal.jsx";
 import Select from "./Select.jsx";
+import Field from "./ui/Field.jsx";
 import { getModel, listRbds } from "../api.js";
-import { STEP_LABELS, STEP_WHAT, nextStepLink, nextStepsFor, plainName, savedModelRef, stepsFor } from "../modelNext.js";
+import { STEP_LABELS, STEP_WHAT, nextStepLink, plainName, savedModelRef, stepsFor } from "../modelNext.js";
+import { useCmms } from "../RolesProvider.jsx";
+import PutOnPositionsModal from "./PutOnPositionsModal.jsx";
 
 // "Use this model" (#294): the tools a fitted non-repairable model feeds, each opened
 // with the model chosen. One quiet button in the panel beside the plot
@@ -20,44 +24,49 @@ export function useNextStep({ result, modelId = null, onUse = null }) {
   const [busy, setBusy] = useState(null);
   const [error, setError] = useState(null);
   const [rbdOpen, setRbdOpen] = useState(false);
+  const [onPositions, setOnPositions] = useState(null); // {id, name}: the model being put on positions
 
   const resolve = async () => modelId || (onUse ? await onUse() : null);
 
-  const go = async (step, rbdId = null) => {
+  // Resolve, then open the step; throws when it can't (the diagram dialog shows why).
+  const openStep = async (step, rbdId = null) => {
+    const id = await resolve();
+    if (!id) throw new Error("Save the model first.");
+    if (step === "rbd") {
+      const full = await getModel(id);
+      navigate(rbdId ? `/systems/b/${rbdId}` : "/systems/b", { state: { addModel: savedModelRef({ ...full, id }) } });
+    } else if (step === "positions") {
+      setOnPositions({ id, name: plainName((await getModel(id)).name) });
+    } else {
+      navigate(nextStepLink(step, id, { unit: result?.unit || "" }));
+    }
+  };
+  // ``done``: called once it's open, for a step that opens on this same page.
+  const go = async (step, done = null) => {
     setError(null);
     setBusy(step);
     try {
-      const id = await resolve();
-      if (!id) throw new Error("Save the model first.");
-      if (step === "rbd") {
-        const full = await getModel(id);
-        navigate(rbdId ? `/systems/b/${rbdId}` : "/systems/b", { state: { addModel: savedModelRef({ ...full, id }) } });
-      } else {
-        navigate(nextStepLink(step, id, { unit: result?.unit || "" }));
-      }
+      await openStep(step);
+      if (done) { setBusy(null); done(); }
     } catch (err) {
       setError(err.message);
       setBusy(null);
     }
   };
 
-  const open = (step) => (step === "rbd" ? setRbdOpen(true) : go(step));
-  const modal = rbdOpen && (
-    <AddToRbdModal
-      busy={busy === "rbd"}
-      error={error}
-      onClose={() => { setRbdOpen(false); setError(null); }}
-      onAdd={(rbdId) => go("rbd", rbdId)}
-    />
+  const open = (step, done = null) => (step === "rbd" ? setRbdOpen(true) : go(step, done));
+  const modal = onPositions ? <PutOnPositionsModal model={onPositions} onClose={() => setOnPositions(null)} /> : rbdOpen && (
+    <AddToRbdModal onClose={() => setRbdOpen(false)} onAdd={(rbdId) => openStep("rbd", rbdId)} />
   );
-  return { open, busy, error: rbdOpen ? null : error, modal };
+  return { open, busy, error, modal };
 }
 
 export default function ModelNextSteps({ result, modelId = null, onUse = null, skip = [], variant = "button" }) {
   const [listOpen, setListOpen] = useState(false);
+  const register = useCmms();
   const { open, busy, error, modal } = useNextStep({ result, modelId, onUse });
   if (!modelId && !onUse) return null;
-  const steps = stepsFor(result, skip);
+  const steps = stepsFor(result, skip, { register });
   if (!steps.length) return null;
 
   if (variant === "menu") {
@@ -72,10 +81,10 @@ export default function ModelNextSteps({ result, modelId = null, onUse = null, s
       </>
     );
   }
-  // The diagram picker replaces the list rather than opening over it.
+  // The diagram picker (and the positions') replaces the list rather than opening over it.
   const pick = (s) => {
     if (s === "rbd") setListOpen(false);
-    open(s);
+    open(s, s === "adjust" || s === "positions" ? () => setListOpen(false) : null);
   };
   return (
     <>
@@ -92,47 +101,18 @@ export default function ModelNextSteps({ result, modelId = null, onUse = null, s
         </button>
       )}
       {listOpen && (
-        <Modal title="Use this model" className="modal-sm use-model-modal" onClose={() => setListOpen(false)}
-               locked={!!busy && busy !== "rbd"}>
-          <p className="muted-line use-model-intro">Open a tool with this model already chosen.</p>
-          <ul className="use-model-list">
-            {steps.map((s) => (
-              <li key={s}>
-                <button type="button" className="use-model-step" onClick={() => pick(s)} disabled={!!busy}>
-                  <span className="use-model-step-name">
-                    {busy === s ? "Opening…" : STEP_LABELS[s]}
-                    <span aria-hidden="true"> ›</span>
-                  </span>
-                  <span className="use-model-step-what">{STEP_WHAT[s]}</span>
-                </button>
-              </li>
-            ))}
-          </ul>
-          {!modelId && <p className="muted-line use-model-note">Saves the model first, under the name beside Save.</p>}
-          {error && <p className="error use-model-note" role="alert">{error}</p>}
-        </Modal>
+        <UseModelDialog steps={steps.map((id) => ({ id, label: STEP_LABELS[id], what: STEP_WHAT[id] }))}
+                        intro="Open a tool with this model already chosen." busy={busy} onPick={pick} error={error}
+                        note={modelId ? null : "Saves the model first, under the name beside Save."}
+                        onClose={() => setListOpen(false)} />
       )}
       {modal}
     </>
   );
 }
 
-// The replacement-interval action under the wear-out reading.
-export function ReplacementLink({ result, modelId = null, onUse = null }) {
-  const { open, busy, error } = useNextStep({ result, modelId, onUse });
-  if ((!modelId && !onUse) || !nextStepsFor(result).replacement) return null;
-  return (
-    <>
-      <button type="button" className="link life-reading-action" onClick={() => open("replacement")} disabled={!!busy}>
-        {busy ? "Opening…" : `${STEP_LABELS.replacement} ›`}
-      </button>
-      {error && <span className="error life-reading-error" role="alert">{error}</span>}
-    </>
-  );
-}
-
 // Which diagram to add the block to: a new one, or one of the user's own.
-function AddToRbdModal({ busy, error, onClose, onAdd }) {
+function AddToRbdModal({ onClose, onAdd }) {
   const [rbds, setRbds] = useState(null);
   const [target, setTarget] = useState("");
   useEffect(() => {
@@ -141,22 +121,10 @@ function AddToRbdModal({ busy, error, onClose, onAdd }) {
       .catch(() => setRbds([]));
   }, []);
   return (
-    <Modal
-      title="Add to an RBD"
-      className="modal-sm"
-      onClose={onClose}
-      locked={busy}
-      footer={
-        <div className="row m-0 ml-auto">
-          <button type="button" className="secondary" onClick={onClose} disabled={busy}>Cancel</button>
-          <button type="button" onClick={() => onAdd(target || null)} disabled={busy || rbds === null}>
-            {busy ? "Opening…" : "Add block"}
-          </button>
-        </div>
-      }
-    >
-      <label className="login-field">
-        <span>Diagram</span>
+    <FormModal title="Add to an RBD" className="modal-sm" submitLabel="Add block" pendingLabel="Opening…"
+               canSubmit={rbds !== null} missing={rbds === null ? "Reading your diagrams…" : null}
+               onClose={onClose} onSubmit={() => onAdd(target || null)}>
+      <Field label="Diagram">
         <Select
           value={target}
           onChange={setTarget}
@@ -165,13 +133,12 @@ function AddToRbdModal({ busy, error, onClose, onAdd }) {
             ...(rbds || []).map((r) => ({ value: r.id, label: plainName(r.name) || "Untitled RBD" })),
           ]}
         />
-      </label>
-      <p className="muted-line">
+      </Field>
+      <p className="text-muted m-0">
         {target
           ? "The block is added below the others, not wired in yet: connect it where it belongs, then Save."
           : "A new diagram with this block from Input to Output, ready to calculate."}
       </p>
-      {error && <div className="error">{error}</div>}
-    </Modal>
+    </FormModal>
   );
 }

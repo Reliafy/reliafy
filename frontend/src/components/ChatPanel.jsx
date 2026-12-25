@@ -4,6 +4,11 @@ import { makeExecutor } from "../agent.js";
 import { runTurn } from "../llm.js";
 import { getAssistantInfo } from "../api.js";
 import { renderAgentMarkdown } from "../agentMarkdown.js";
+import { formatCount } from "../format.js";
+import EmptyState from "./ui/EmptyState.jsx";
+import Button from "./ui/Button.jsx";
+import Callout from "./ui/Callout.jsx";
+import IconButton from "./ui/IconButton.jsx";
 
 const OPEN_KEY = "reliafy_chat_open";
 const WIDTH_KEY = "reliafy_chat_width";
@@ -30,7 +35,7 @@ const TOOL_LABEL = {
 };
 
 // Users see AI usage as "credits", never dollars (1 credit == 1 cent internally).
-const credits = (cents) => (cents || 0).toLocaleString();
+const credits = (cents) => formatCount(cents || 0);
 
 // Right-side assistant. Runs on Reliafy's metered backend (no API key needed);
 // usage is billed against the signed-in user's AI credit balance.
@@ -224,36 +229,35 @@ export default function ChatPanel() {
       />
       <header className="chat-head">
         <div className="chat-title"><ChatIcon /><span>Assistant</span></div>
-        <div className="chat-head-actions">
+        <div className="actions flex-nowrap items-stretch gap-0-5">
           {showBalance && (
             <button className="chat-balance" title="AI credits — click to top up" onClick={() => navigate("/billing")}>
               {credits(balance)} cr
             </button>
           )}
-          <button className="chat-iconbtn" title="New chat" onClick={newChat}><NewIcon /></button>
-          <button className="chat-iconbtn" title="Close" onClick={() => setOpen(false)}><CloseIcon /></button>
+          <IconButton label="New chat" onClick={newChat}><NewIcon /></IconButton>
+          <IconButton label="Close" onClick={() => setOpen(false)}><CloseIcon /></IconButton>
         </div>
       </header>
 
       <div className="chat-scroll" ref={scroller}>
         {messages.length === 0 && (
-          <div className="chat-empty">
-            {info && !info.enabled ? (
-              <p>The AI assistant isn't available yet. Please check back soon.</p>
-            ) : (
+          <EmptyState card={false} body={info && !info.enabled
+            ? "The AI assistant isn't available yet. Please check back soon."
+            : "I can help with reliability engineering and act in Reliafy — fit models, build RBDs, run replacement and failure-finding calculations, track degradation, forecast fleet failures, and save the analyses your RCM decisions cite as evidence."}>
+            {!(info && !info.enabled) && (
               <>
-                <p>I can help with reliability engineering and act in Reliafy — fit models, build RBDs, run replacement and failure-finding calculations, track degradation, forecast fleet failures, and save the analyses your RCM decisions cite as evidence.</p>
-                <div className="chat-suggest">
+                <div className="chat-suggest stack">
                   {[
   "What can you do?",
 ].map((s) => <button key={s} onClick={() => setInput(s)}>{s}</button>)}
                 </div>
                 {showBalance && (
-                  <p className="chat-credit-note">AI usage draws on your credit balance ({credits(balance)} credits). <button className="linkish" onClick={() => navigate("/billing")}>Manage credits</button></p>
+                  <p className="chat-credit-note text-muted xs">AI usage draws on your credit balance ({credits(balance)} credits). <button className="link" onClick={() => navigate("/billing")}>Manage credits</button></p>
                 )}
               </>
             )}
-          </div>
+          </EmptyState>
         )}
 
         {messages.map((m) => {
@@ -277,16 +281,12 @@ export default function ChatPanel() {
           );
         })}
         {pending && (
-          <div className="chat-confirm" role="alertdialog" aria-label={pending.title}>
-            <div className="chat-confirm-title">{pending.title}</div>
-            <p>{pending.body}</p>
-            <div className="chat-confirm-actions">
-              <button type="button" className="chat-confirm-go" onClick={() => answer(true)}>
-                {pending.confirmLabel || "Continue"}
-              </button>
-              <button type="button" className="chat-confirm-cancel" onClick={() => answer(false)}>Cancel</button>
-            </div>
-          </div>
+          <Callout tone="info" role="alertdialog" aria-label={pending.title} title={pending.title} actions={<>
+            <Button variant="secondary" size="sm" onClick={() => answer(false)}>Cancel</Button>
+            <Button size="sm" onClick={() => answer(true)}>{pending.confirmLabel || "Continue"}</Button>
+          </>}>
+            <p className="m-0 wrap-anywhere">{pending.body}</p>
+          </Callout>
         )}
         {busy && !pending && <div className="chat-typing"><span /><span /><span /></div>}
       </div>

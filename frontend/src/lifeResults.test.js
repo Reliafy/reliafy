@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {
-  bestFitSentence, boundSideFor, boundWords, checkTime, compareRows, perUnit, precisePercent, startingTime, stretchTo,
+  bestFitSentence, boundSideFor, boundWords, checkTime, compareRows, exponentialMean, medianLife, perUnit, precisePercent, startingTime, stretchTo,
   timeAtValue, timeInWords,
 } from "./lifeResults.js";
 
@@ -15,14 +15,13 @@ const CANDIDATES = [
   { id: "logistic", name: "Logistic", aic: Number.NaN },
 ];
 
-test("compareRows: sorted by the criterion, with ΔAIC and a verdict", () => {
+test("compareRows: sorted by the criterion, with ΔAIC and no grading", () => {
   const rows = compareRows(CANDIDATES, "aic", "weibull");
   assert.deepEqual(rows.map((r) => r.id), ["rayleigh", "lognormal", "weibull", "gamma", "normal", "exponential"]);
-  assert.deepEqual(rows.map((r) => r.verdict), ["best", "about", "about", "about", "worse", "clearly"]);
+  assert.ok(rows.every((r) => !("verdict" in r) && !("verdictLabel" in r)));
   assert.equal(rows[0].delta, 0);
   assert.ok(Math.abs(rows[2].delta - 1.3) < 1e-9);
   assert.equal(rows.find((r) => r.current).id, "weibull");
-  assert.equal(rows[4].verdictLabel, "Worse");
 });
 
 test("compareRows: nothing to rank", () => {
@@ -30,35 +29,30 @@ test("compareRows: nothing to rank", () => {
   assert.deepEqual(compareRows([{ id: "x", name: "X" }]), []);
 });
 
-test("bestFitSentence: best with its gloss, the ties named, the rest counted or named", () => {
-  assert.equal(
-    bestFitSentence(compareRows(CANDIDATES)),
-    "Rayleigh (a Weibull with β = 2) fits best; Lognormal, Weibull and Gamma are about as good; " +
-      "Normal and Exponential are worse. Rayleigh assumes the Weibull shape is exactly 2; the Weibull " +
-      "estimates it, so its bounds also carry that uncertainty."
-  );
-  const clear = compareRows([
-    { id: "weibull", name: "Weibull", aic: 10 },
-    { id: "exponential", name: "Exponential", aic: 40 },
-  ]);
-  assert.equal(bestFitSentence(clear), "Weibull fits best; Exponential is clearly worse.");
-  const many = compareRows([
-    { id: "weibull", name: "Weibull", aic: 10 },
-    { id: "a", name: "A", aic: 30 }, { id: "b", name: "B", aic: 31 }, { id: "c", name: "C", aic: 32 },
-  ]);
-  assert.equal(bestFitSentence(many), "Weibull fits best; the other 3 are clearly worse.");
-  assert.equal(bestFitSentence(compareRows([{ id: "weibull", name: "Weibull", aic: 1 }])), "Weibull fits best.");
+test("bestFitSentence: the lowest one named, its gloss, no grading of the rest", () => {
+  assert.match(bestFitSentence(compareRows(CANDIDATES)), /^Lowest AIC: /);
+  assert.equal(bestFitSentence(compareRows([{ id: "weibull", name: "Weibull", aic: 1 }, { id: "exponential", name: "Exponential", aic: 30 }])),
+    "Lowest AIC: Weibull.");
+  assert.equal(bestFitSentence(compareRows([{ id: "weibull", name: "Weibull", aic_c: 1 }], "aic_c"), "AICc"), "Lowest AICc: Weibull.");
+  assert.doesNotMatch(bestFitSentence(compareRows(CANDIDATES)), /worse|about as good|fits best/);
   assert.equal(bestFitSentence([]), "");
 });
 
-test("boundWords: one-sided and two-sided bounds in words", () => {
+test("boundWords: one-sided and two-sided bounds as labels", () => {
   const pct = (v) => `${Math.round(v * 100)}%`;
-  assert.equal(boundWords(90, "lower", 0.38, null, pct), "we're 90% sure it's at least 38%");
-  assert.equal(boundWords(95, "upper", null, 0.6, pct), "we're 95% sure it's at most 60%");
-  assert.equal(boundWords(95, "two-sided", 0.29, 0.57, pct), "we're 95% sure it's between 29% and 57%");
+  assert.equal(boundWords(90, "lower", 0.38, null, pct), "at least 38% (90% one-sided)");
+  assert.equal(boundWords(95, "upper", null, 0.6, pct), "at most 60% (95% one-sided)");
+  // A fit with a prior: its bounds are credible ones, and say so.
+  assert.equal(boundWords(95, "upper", null, 0.6, pct, "", true), "at most 60% (95% one-sided credible)");
+  assert.equal(boundWords(95, "two-sided", 0.29, 0.57, pct), "29% to 57% (95% two-sided)");
   assert.equal(boundWords(90, "lower", null, null, pct), "");
-  assert.equal(boundWords(97.5, "lower", 3, null, String, "B10"), "we're 97.5% sure B10's at least 3");
+  assert.equal(boundWords(97.5, "lower", 3, null, String, "B10"), "B10: at least 3 (97.5% one-sided)");
+  // Below what a percentage shows, or exactly 0: named as the bound, never "at least under …" or "at least 0%".
+  assert.equal(boundWords(90, "lower", 1e-12, null, precisePercent), "lower bound under 0.0000001% (90% one-sided)");
+  assert.equal(boundWords(90, "lower", 0, null, precisePercent), "lower bound 0% (90% one-sided)");
+  assert.equal(boundWords(90, "upper", null, 1e-12, precisePercent), "at most 0.0000001% (90% one-sided)");
 });
+
 
 test("timeAtValue: interpolates where a falling curve crosses the target", () => {
   const x = [0, 10, 20, 30];
@@ -205,4 +199,63 @@ test("startingTime: inside the data, and says where it came from", () => {
   assert.deepEqual(startingTime({ x: [0, 100, 200], sf: [1, 0.95, 0.85] }, null), { t: 150, from: "b10" });
   // Nothing better: the middle of the grid, as before.
   assert.deepEqual(startingTime({ x: [0, 10, 20], sf: [1, 1, 1] }, []), { t: 10, from: "grid" });
+});
+
+test("fit statistics say which n BIC and AICc use: the failures, beside the rows", async () => {
+  const { fitStatsCounts } = await import("./lifeResults.js");
+  const gof = [
+    { id: "log_likelihood", label: "Log-likelihood", value: -90.678 },
+    { id: "aic", label: "AIC", value: 185.356 },
+    { id: "aic_c", label: "AICc", value: 187.07, n: 10 },
+    { id: "bic", label: "BIC", value: 185.96, n: 10 },
+  ];
+  const c = fitStatsCounts(gof, 30);
+  assert.deepEqual(c.facts.map((f) => [f.label, f.value]), [["Failures", "10"], ["Observations", "30"]]);
+  assert.equal(c.note, "BIC and AICc use n = failures (10).");
+  // A model saved before its entries carried n: the rows only, and nothing claimed.
+  const old = fitStatsCounts(gof.map(({ n, ...g }) => g), 30);
+  assert.deepEqual(old.facts.map((f) => f.label), ["Observations"]);
+  assert.equal(old.note, null);
+});
+
+test("precisePercent: never rounds up to a round threshold (98.97% is not 99%)", () => {
+  // A 170 h burn-in left 98.973% reliability, which read "99%".
+  assert.equal(precisePercent(0.98973), "98.97%");
+  assert.equal(precisePercent(0.9895), "98.95%");
+  assert.equal(precisePercent(0.98995), "99.00%");
+  assert.notEqual(precisePercent(0.98999), "99%");
+  assert.equal(precisePercent(0.9902), "99.02%");
+  assert.equal(precisePercent(0.99), "99%");
+  assert.equal(precisePercent(0.9504), "95.04%");
+  // The low end too: just under 10% never reads "10%".
+  assert.equal(precisePercent(0.09996), "10.00%");
+  assert.equal(precisePercent(0.1), "10%");
+});
+
+test("a missing score is no score, never 0: the rows LifeSummary, Diagnostics and the path ranking share (CMA-J03)", async () => {
+  const { compareRows } = await import("./lifeResults.js");
+  const rows = compareRows([{ id: "a", name: "A", aic: 58.6 }, { id: "b", name: "B", aic: null }, { id: "c", name: "C", aic: "" },
+    { id: "d", name: "D", aic: 60 }], "aic", "a");
+  assert.deepEqual(rows.map((r) => r.id), ["a", "d"]);
+  assert.equal(rows[0].delta, 0);
+  assert.ok(rows[0].current);
+});
+
+test("exponentialMean: an offset exponential's mean is γ + 1/λ, not 1/λ", () => {
+  // ANA-FIT-07: γ 1,764 h, 1/λ 1,810 h → mean 3,574 h (the header's 3,570), not 1,810.
+  const params = [{ name: "failure_rate", value: 1 / 1810 }];
+  assert.equal(Math.round(exponentialMean({ params, extras: { gamma: 1764 } })), 3574);
+  assert.equal(Math.round(exponentialMean({ params })), 1810);
+  assert.equal(exponentialMean({ params: [] }), null);
+  // An updated model's λ is a middle value; its mean life is its own, as the heading quotes it.
+  assert.equal(exponentialMean({ method: "bayesian_update", params, metrics: { mttf: 1900 } }), 1900);
+});
+
+test("medianLife: the model's own B50, an inspection interval, never the drawn curve when B-lives exist", () => {
+  const curve = () => 5020;  // a line through the grid
+  assert.deepEqual(medianLife({ life: { b_lives: [{ label: "B50", value: 278 }] } }, () => 277.29), { value: 278 });
+  assert.deepEqual(medianLife({ life: { b_lives: [{ label: "B50", value: null, between: [4000, 5000] }] } }, curve),
+    { between: [4000, 5000] });
+  assert.equal(medianLife({ life: { b_lives: [{ label: "B50", value: null }] } }, curve), null);
+  assert.deepEqual(medianLife({}, curve), { value: 5020 });  // no B-lives at all: the curve is all there is
 });

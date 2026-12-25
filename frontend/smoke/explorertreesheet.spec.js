@@ -2,6 +2,7 @@
 // time) and an asset's tree ⋯ menu in the Explorer open Excel import and export (no dialog); a CSV is checked (what it will make, problems by row),
 // imported (all or nothing), and importing it again makes nothing. A position's row menu exports
 // its branch. A phone: the pane takes the screen, and nothing scrolls sideways at 400 px.
+import { readFileSync } from "node:fs";
 import { test, expect, open, postOk } from "./health.js";
 import { subItem } from "./explorer.js";
 
@@ -66,10 +67,10 @@ for (const [width, height, label] of [[1440, 900, "1440"], [400, 860, "400"]]) {
     ].join("\n") + "\n");
     await pane(page).locator("input[type=file]").setInputFiles(bad);
     await expect(pane(page).getByText("3 problems to fix in the file")).toBeVisible();
-    await expect(pane(page).locator(".ts-table")).toContainText("Row 2");
-    await expect(pane(page).locator(".ts-table")).toContainText(`Nowhere ${tag} isn't in the file or in Reliafy`);
+    await expect(pane(page).locator(".ts-problems table")).toContainText("Row 2");
+    await expect(pane(page).locator(".ts-problems table")).toContainText(`Nowhere ${tag} isn't in the file or in Reliafy`);
     await expect(pane(page).getByRole("button", { name: "Import", exact: true })).toBeDisabled();
-    await pane(page).locator(".ts-table").scrollIntoViewIfNeeded();
+    await pane(page).locator(".ts-problems table").scrollIntoViewIfNeeded();
     await shot(page, `${label}-import-problems`);
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 1)).toBe(true);
     expect(problems).toEqual([]);
@@ -97,6 +98,7 @@ test("export every asset from Assets; an asset opened on its own exports its bra
   // One asset (a position): the tree's ⋯ menu exports that asset, never the whole register's tree.
   await open(page, `/asset-register/explorer?arrange=positions&sel=${plant.id}`);
   await expect(page).toHaveURL(new RegExp(`root=${plant.id}`));
+  await expect(page.getByRole("treeitem", { name: /^Feed pump A/ })).toContainText("P-101"); // its tag, beside its name
   await treeMenu(page, "Export to Excel…");
   await expect(pane(page)).toBeVisible();
   await expect(pane(page).getByRole("radio", { name: `This branch: Plant ${tag}` })).toBeChecked();
@@ -118,5 +120,25 @@ test("export every asset from Assets; an asset opened on its own exports its bra
   ]);
   expect(download.suggestedFilename()).toMatch(new RegExp(`^Plant ${tag} \\d{4}-\\d{2}-\\d{2}\\.xlsx$`));
   await shot(page, "1440-export-pane");
+  expect(problems).toEqual([]);
+});
+
+test("the file it exports imports back with nothing to change, whatever the names start with", async ({ page, request, problems }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  const tag = `b${Date.now()}`;
+  const plant = await postOk(request, `${M}/positions`, { name: `=1+1 plant ${tag}`, tag: `+${tag} A` });
+  for (const name of ["+24 V supply", "-2 level pump", "@home pump", "'A' pump", "-5"]) {
+    await postOk(request, `${M}/positions`, { name, parent_id: plant.id, tag: `${name} ${tag}`, description: name });
+  }
+  await open(page, `/asset-register/explorer?arrange=positions&sel=${plant.id}`);
+  await treeMenu(page, "Export to Excel…");
+  for (const [button, ending] of [["Download Excel", "xlsx"], ["Download CSV", "csv"]]) {
+    const [download] = await Promise.all([page.waitForEvent("download"), pane(page).getByRole("button", { name: button }).click()]);
+    expect(download.suggestedFilename()).toMatch(new RegExp(`\\.${ending}$`));
+    const file = { name: download.suggestedFilename(), mimeType: "application/octet-stream", buffer: readFileSync(await download.path()) };
+    await pane(page).locator("input[type=file]").setInputFiles(file);
+    await expect(pane(page).getByText(file.name)).toBeVisible();
+    await expect(pane(page).locator(".ts-summary")).toHaveText("Nothing to change: everything in the file is already in Reliafy.");
+  }
   expect(problems).toEqual([]);
 });

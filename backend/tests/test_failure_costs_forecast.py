@@ -13,11 +13,12 @@ drive belt and $900 a spindle bearing, 4 h out of use a breakdown:
   check's $1,430 adds $33 of oil and air past their limits, which have no life in the forecast).
 """
 
+from backend.maintenance import runtime as maintenance_runtime
 import pytest
 
 from backend.maintenance import position_forecast as pf
 from backend.maintenance.service import Invalid
-from backend.tests.test_forecast_counts_maintenance import _mower, setting  # noqa: F401
+from backend.tests.test_forecast_counts_maintenance import _after, _mower, setting  # noqa: F401
 from backend.tests.test_maintenance_forecast_engine import _rebuilds_the_same
 from backend.tests.test_maintenance_mcp import env  # noqa: F401
 from backend.tests.test_maintenance_rcm_api import api  # noqa: F401
@@ -175,11 +176,10 @@ def test_the_forecast_lists_what_to_enter_with_links(setting):  # noqa: F811
 
 
 def test_costs_through_the_rest_routes(api, monkeypatch):  # noqa: F811
-    from backend.routers import maintenance as router
     from backend.tests.test_maintenance_forecast_engine import _m
     from backend.tests.test_maintenance_rcm_api import UID
 
-    m = _m(UID, router._store)
+    m = _m(UID, maintenance_runtime._store)
     pump = m.create_position("Pump")["id"]
     m.update_position(pump, position_class="Pumps")
     seal = m.add_failure_mode(pump, "Seal leaks")["id"]
@@ -198,7 +198,7 @@ def test_costs_through_the_rest_routes(api, monkeypatch):  # noqa: F811
 
 
 def test_costs_over_mcp(env):  # noqa: F811
-    """failure_modes.update and reliability.set_class_costs take the figures; the forecast tool reads them."""
+    """failure_modes.update and reliability.class_costs take the figures; the forecast tool reads them."""
     from backend.tests.test_maintenance_mcp import _do, _get, _ok, _session
 
     async def flow(client):
@@ -206,7 +206,7 @@ def test_costs_over_mcp(env):  # noqa: F811
         mode = _ok(await _do(client, "maintenance", "failure_modes.add", position_id=pos, text="Seal leaks"))["id"]
         set_ = _ok(await _do(client, "maintenance", "failure_modes.update", failure_mode_id=mode, failure_cost=1500,
                              downtime_hours=3))
-        cls = _ok(await _do(client, "maintenance", "reliability.set_class_costs", position_class="Pumps",
+        cls = _ok(await _do(client, "maintenance", "reliability.class_costs", position_class="Pumps",
                             downtime_rate=40))
         cleared = _ok(await _do(client, "maintenance", "failure_modes.update", failure_mode_id=mode,
                                 clear=["downtime_hours"]))
@@ -289,7 +289,7 @@ def test_a_degradation_models_limit_crossings_are_the_modes_failures(setting):  
     row = next(r for r in fc["models"] if r["model_type"] == "degradation_model")
     assert row["distribution"].startswith("time to the limit (25 A/cm)")
     assert row["tasks_counted"][0]["task"]["name"] == "Change engine oil"
-    usage = DutyPlan(Rate(12, per="week")).forecast(fc["start"], "2037-01-01", readings={"hours": 0})
+    usage = DutyPlan(Rate(12, per="week")).forecast(fc["start"], _after(fc["end"]), readings={"hours": 0})
     direct = failures_by_period(NonRepairable(surv.LogNormal.from_params([mu, sigma]), unplanned_cost=250.0,
                                               planned_cost=0.0), usage, "year", age=0.0, unit="hours", every=100.0,
                                 resets=False, since_renewal=0.0)

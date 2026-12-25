@@ -316,7 +316,10 @@ def tools() -> list:
                     "model": {"type": "string", "enum": list(rec_fit.MODEL_CHOICES),
                               "description": "crow_amsaa = the standard NHPP power-law growth model (default); "
                                              "duane = the log-log cumulative-MTBF fit; hpp = constant rate, the null model; "
-                                             "cox_lewis = log-linear NHPP, an alternative trend shape."},
+                                             "cox_lewis = log-linear NHPP, an alternative trend shape; "
+                                             "goel_okumoto, yamada_delayed_s, inflection_s, musa_okumoto = software "
+                                             "reliability growth (faults found in testing; all but musa_okumoto give "
+                                             "the faults left)."},
                     "censored_column": {"type": "string", "description": "Optional censoring column (surpyval c) — marks the end-of-observation row per system."},
                     "count_column": {"type": "string", "description": "Optional counts column (surpyval n)."},
                     "left_truncation_column": {"type": "string", "description": "Optional left-truncation column (surpyval tl)."},

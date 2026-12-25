@@ -6,6 +6,7 @@
 // costs where known. Pure functions, tested in positionStrategy.test.js.
 
 import { tabPlace } from "./explorerTabs.js";
+import { roundSig } from "./format.js";
 
 // The strategy tools, each the shared Strategy component (one per job) shown in the pane.
 export const STRATEGY_CHOICES = {
@@ -82,7 +83,7 @@ export function strategyHeadline(saved = []) {
 // the hidden function's availability target (as a percentage) and the replacement cost.
 export function classPresets(cls) {
   const c = cls?.costs || {};
-  const pct = c.availability_target != null ? Number((c.availability_target * 100).toPrecision(10)) : null;
+  const pct = c.availability_target != null ? roundSig(c.availability_target * 100, 10) : null;
   const replace = cls?.replacement_cost?.amount ?? null;
   return { planned: c.planned_cost ?? null, unplanned: c.failure_cost ?? null, target: pct, replace };
 }

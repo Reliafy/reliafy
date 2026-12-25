@@ -4,21 +4,19 @@
 
 import { termName } from "./modelFrame.js";
 
-const VERDICT_WORDS = { ok: "Passes", warn: "Borderline", fail: "Fails" };
-
-// The card's tone: bad if any check fails, caveat if any is borderline.
-export function checksTone(mc) {
-  if (!mc?.available || !mc.rows?.length) return undefined;
-  if (mc.rows.some((r) => r.verdict === "fail")) return "bad";
-  if (mc.rows.some((r) => r.verdict === "warn")) return "caveat";
-  return "good";
+import { formatDecimals, formatNumber, roundSig } from "./format.js";
+// "p = 0.012", "p < 0.001", or "" when the check has no p-value.
+// A test's significance level as a threshold: 0.09999999999999998 → "p < 0.1".
+export function pBelowText(level) {
+  const v = Number(level);
+  if (level == null || !Number.isFinite(v) || v <= 0) return "";
+  return `p < ${roundSig(v, 3)}`;
 }
 
-// "p = 0.012", "p < 0.001", or "" when the check has no p-value.
 export function pText(p) {
   if (p == null || !Number.isFinite(Number(p))) return "";
   const v = Number(p);
-  return v < 0.001 ? "p < 0.001" : `p = ${v.toFixed(v < 0.01 ? 4 : 3)}`;
+  return v < 0.001 ? "p < 0.001" : `p = ${formatDecimals(v, { min: v < 0.01 ? 4 : 3, max: v < 0.01 ? 4 : 3 })}`;
 }
 
 // The table rows, problems first (fail, then borderline, then passing),
@@ -30,8 +28,7 @@ export function checkRows(mc) {
       key: `${r.check}-${(r.covariates || []).join("+")}-${i}`,
       title: r.title,
       covariates: (r.covariates || []).map((c) => termName(c).label).join(", "),
-      verdict: r.verdict,
-      verdictLabel: VERDICT_WORDS[r.verdict] || r.verdict,
+      statistic: Number.isFinite(r.statistic) ? formatNumber(r.statistic, { sig: 3 }) : "",
       p: pText(r.p),
       detail: r.detail,
       // Several rows share a check (calibration at three times): say which.
@@ -42,33 +39,29 @@ export function checkRows(mc) {
     .sort((a, b) => a.order - b.order || a.i - b.i);
 }
 
-// The two proportional-hazards checks on one page can disagree: the card's
-// Grambsch–Therneau test (a steady drift in an effect over time, from a Cox
-// model on the same covariates) and the model's own check in the table (a
-// step in the effect at the median failure time). A sentence that says which
-// covariates they disagree on and how to read it; null when they agree.
-// ``ph``: diagnostics.ph_test; ``mc``: diagnostics.model_checks.
-export function phDisagreement(ph, mc) {
-  if (!ph?.available || !mc?.available) return null;
-  const stepRows = (mc.rows || []).filter((r) => r.check === "proportional_hazards" && (r.covariates || []).length === 1);
-  if (!stepRows.length) return null;
-  const step = Object.fromEntries(stepRows.map((r) => [r.covariates[0], r]));
-  const alpha = Number(ph.alpha) || 0.05;
-  const drift = (ph.rows || []).filter((r) => step[r.covariate]);
-  const onlyDrift = drift.filter((r) => Number(r.p) < alpha && step[r.covariate].verdict === "ok");
-  const onlyStep = drift.filter((r) => Number(r.p) >= alpha && step[r.covariate].verdict === "fail");
-  if (!onlyDrift.length && !onlyStep.length) return null;
-  const names = (rows) => rows.map((r) => termName(r.covariate).label).join(", ");
+// A test's figure for a check card's head: its statistic (with its symbol) and its p-value,
+// "χ² 3.21 · p = 0.201"; null when the test gave neither. Numbers only, never a reading.
+// ``fmtP`` writes the p-value the way the card's own line does (default pText).
+export function checkFigure({ symbol = "", statistic = null, p = null, fmtP = pText } = {}) {
   const parts = [];
-  if (onlyDrift.length) {
-    parts.push(`For ${names(onlyDrift)}, this test sees a slow drift over time (${onlyDrift.map((r) => pText(r.p)).join(", ")}) `
-      + `but the model's own check below finds no jump at the median failure time (${onlyDrift.map((r) => pText(step[r.covariate].p)).join(", ")}).`);
+  if (statistic != null && Number.isFinite(Number(statistic))) {
+    parts.push(`${symbol ? `${symbol} ` : ""}${formatNumber(Number(statistic), { sig: 3 })}`);
   }
-  if (onlyStep.length) {
-    parts.push(`For ${names(onlyStep)}, the model's own check below finds a jump at the median failure time, `
-      + "though this test sees no steady drift.");
-  }
-  parts.push("They look for different shapes of change, so one flag alone is weak evidence: look at the residual "
-    + "plot for a trend before acting on it.");
-  return parts.join(" ");
+  const pt = p != null && Number.isFinite(Number(p)) ? fmtP(Number(p)) : "";
+  if (pt) parts.push(pt);
+  return parts.length ? parts.join(" · ") : null;
+}
+
+// The model's own test of proportional hazards, for the panel whose test (Grambsch-Therneau) needs exact failure
+// times: { available, test, global: { p }, alpha, flagged } in that test's shape, or null without one.
+export function ownHazardsTest(mc) {
+  const rows = (mc?.rows || []).filter((r) => r.check === "proportional_hazards" && Number.isFinite(r.p));
+  if (!rows.length) return null;
+  const joint = (r) => /\(GLOBAL\)/.test(r.test || "");
+  const alpha = mc.alpha ?? 0.05;
+  return {
+    available: true, alpha, global: { p: (rows.find(joint) || rows[0]).p },
+    test: String(rows[0].test || "").split(" of ")[0],
+    flagged: rows.filter((r) => !joint(r) && r.p < alpha).map((r) => (r.covariates || []).map((c) => termName(c).label).join(", ")),
+  };
 }

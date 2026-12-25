@@ -1,4 +1,5 @@
 import { useEffect, useId, useMemo, useState } from "react";
+import Fold from "./ui/Fold.jsx";
 import { linkPositionModel, listEvidenceCandidates, listModels, listPositionModels, listReports, listStrategyAnalyses,
   listDegradationModels } from "../api.js";
 import { attachedFor } from "../explorerModels.js";
@@ -7,9 +8,12 @@ import { EVIDENCE_KIND_LABEL, evidenceKinds, startKind } from "../rcmWorksheet.j
 import SegmentedControl from "./ui/SegmentedControl.jsx";
 import ChoiceChips from "./ui/ChoiceChips.jsx";
 import Field from "./ui/Field.jsx";
-import { Radio, TextInput } from "./ui/Controls.jsx";
+import { TextInput } from "./ui/Controls.jsx";
+import ChoiceTile from "./ui/ChoiceTile.jsx";
 import Button from "./ui/Button.jsx";
 import Select from "./Select.jsx";
+import Loading from "./ui/Loading.jsx";
+import ListSearch from "./ListSearch.jsx";
 
 const VERDICT_LABEL = {
   random: "random ✓",
@@ -137,7 +141,7 @@ export default function EvidencePicker({ expectedType, analysisKind, value, onCh
 
   const typeOf = (k) => (k === "model" ? expectedType : k);
   const optType = (o) => o.type || typeOf(shown);
-  const isChosen = (o) => !!value && value.id === o.id && value.type === optType(o);
+  const optKey = (o) => `${optType(o)}:${o.id}`;
   const empty = {
     model: {
       model: "non-repairable models (fit one under Models)",
@@ -154,27 +158,17 @@ export default function EvidencePicker({ expectedType, analysisKind, value, onCh
     <div className="evidence-kinds">
       <SegmentedControl size="sm" label="Kind of evidence" value={shown} onChange={setKind}
                         options={kinds.map((k) => ({ value: k, label: EVIDENCE_KIND_LABEL[k] }))} />
-      <p className="option-hint">{shown === "model" && expectedType === "strategy_analysis" && analysisKind !== "failure_finding"
+      <p className="option-hint text-muted xs">{shown === "model" && expectedType === "strategy_analysis" && analysisKind !== "failure_finding"
         ? "A saved analysis is checked: the evidence check says whether it supports the interval. A life model is linked, not checked: it shows how the item fails."
         : KIND_HINT[shown]}</p>
       {shown === "found" ? (
         <FoundEvidence positionId={positionId} modeId={modeId} value={value} onChange={onChange} group={group} />
-      ) : list === null ? <p className="muted-line">Loading evidence options…</p>
-        : list.length === 0 ? <p className="muted-line">No {empty}</p> : (
-          <div className="evidence-picker" role="radiogroup" aria-label={EVIDENCE_KIND_LABEL[shown]}>
-            {list.map((o) => (
-              <Radio
-                key={`${optType(o)}:${o.id}`}
-                className={"evidence-option" + (isChosen(o) ? " selected" : "")}
-                name={`evidence-${group}`}
-                checked={isChosen(o)}
-                onChange={() => onChange({ type: optType(o), id: o.id })}
-                label={<>
-                  <span className="evidence-name">{o.label}</span>
-                  <span className="evidence-meta">{o.meta}</span>
-                </>}
-              />
-            ))}
+      ) : list === null ? <Loading inline as="p" label="Loading evidence options…" />
+        : list.length === 0 ? <p className="text-muted">No {empty}</p> : (
+          <div className="evidence-picker">
+            <ChoiceTile size="sm" label={EVIDENCE_KIND_LABEL[shown]} value={value ? `${value.type}:${value.id}` : null}
+                        onChange={(k) => { const o = list.find((x) => optKey(x) === k); onChange({ type: optType(o), id: o.id }); }}
+                        options={list.map((o) => ({ value: optKey(o), title: o.label, body: o.meta }))} />
           </div>
         )}
       {value && (
@@ -188,7 +182,7 @@ export default function EvidencePicker({ expectedType, analysisKind, value, onCh
 // type and filtered by kind, grouped by where each is from. A failure history can be limited to the
 // lives fitted between two dates, and "Fit a life model on part of the history" fits one on them
 // (saved to Models, attached to the position for this mode) and picks it, its window kept with it.
-function FoundEvidence({ positionId, modeId, value, onChange, group }) {
+function FoundEvidence({ positionId, modeId, value, onChange }) {
   const [data, setData] = useState(null);
   const [failed, setFailed] = useState(null);
   const [q, setQ] = useState("");
@@ -206,6 +200,7 @@ function FoundEvidence({ positionId, modeId, value, onChange, group }) {
   const groups = groupByScope(shown);
   const chosen = (c) => !!value && value.type === c.type && value.id === c.id;
   const pick = (c) => onChange(evidenceBody({ type: c.type, id: c.id, window: c.window || null }));
+  const foundKey = value ? `${value.type}:${value.id}` : null;
   const picked = (data?.candidates || []).find(chosen) || null;
   const windowed = picked && picked.type === "history";
   const setWindow = (since, until) => onChange(evidenceBody({ ...value, window: windowFrom(since, until) }));
@@ -227,36 +222,29 @@ function FoundEvidence({ positionId, modeId, value, onChange, group }) {
     <div className="evidence-found">
       <div className="evidence-found-bar">
         <Field label="Search the evidence" labelHidden>
-          <TextInput type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search by name, date or mode" />
+          <ListSearch value={q} onChange={setQ} placeholder="Search by name, date or mode" />
         </Field>
         <Select ariaLabel="Kind of evidence" value={kind} onChange={setKind} options={kindOptions(data?.kinds)} />
       </div>
-      {data === null ? <p className="muted-line">Finding what's on record…</p>
+      {data === null ? <p className="text-muted">Finding what's on record…</p>
         : failed ? <p className="field-error" role="alert">Couldn't list the evidence: {failed}</p>
         : !groups.length ? (
-          <p className="muted-line">{(data.candidates || []).length
+          <p className="text-muted">{(data.candidates || []).length
             ? "Nothing matches the search: clear it or choose every kind."
             : "Nothing on record here yet: fit a model, save an analysis, record failures or readings, or file a failure report."}</p>
         ) : (
-          <div className="evidence-picker" role="radiogroup" aria-label="Evidence found here">
-            {groups.map((g) => (
-              <div key={g.scope} className="evidence-group" role="group" aria-label={g.words}>
-                <p className="evidence-group-head">{g.words}</p>
-                {g.items.map((c) => (
-                  <Radio key={`${c.type}:${c.id}`} className={"evidence-option" + (chosen(c) ? " selected" : "")}
-                         name={`evidence-${group}`} checked={chosen(c)} onChange={() => pick(c)}
-                         label={<>
-                           <span className="evidence-name">{c.label}</span>
-                           <span className="evidence-meta">{c.meta}</span>
-                         </>} />
-                ))}
-              </div>
-            ))}
+          <div className="evidence-picker">
+            <ChoiceTile size="sm" label="Evidence found here" value={foundKey}
+                        onChange={(k) => pick(groups.flatMap((g) => g.items).find((c) => `${c.type}:${c.id}` === k))}
+                        groups={groups.map((g) => ({
+                          title: g.words,
+                          options: g.items.map((c) => ({ value: `${c.type}:${c.id}`, title: c.label, body: c.meta })),
+                        }))} />
           </div>
         )}
       {windowed && (
         <fieldset className="evidence-window">
-          <legend className="field-label">Only the lives fitted (optional)</legend>
+          <legend><span className="field-name"><span className="field-label">Only the lives fitted</span> <span className="field-opt">optional</span></span></legend>
           <div className="evidence-window-row">
             <Field label="From">
               <TextInput type="date" value={value?.window?.since || ""} onChange={(e) => setWindow(e.target.value, value?.window?.until || "")} />
@@ -265,14 +253,14 @@ function FoundEvidence({ positionId, modeId, value, onChange, group }) {
               <TextInput type="date" value={value?.window?.until || ""} onChange={(e) => setWindow(value?.window?.since || "", e.target.value)} />
             </Field>
           </div>
-          {value?.window && <p className="option-hint">The rationale will say it rests on {windowWords(value.window)}.</p>}
+          {value?.window && <p className="option-hint text-muted xs">The rationale will say it rests on {windowWords(value.window)}.</p>}
         </fieldset>
       )}
       {value?.type === "model" && value.window && !windowed && (
-        <p className="option-hint">This model was fitted on {windowWords(value.window)}; the rationale says so.</p>
+        <p className="option-hint text-muted xs">This model was fitted on {windowWords(value.window)}; the rationale says so.</p>
       )}
-      <details className="evidence-fit" open={fit.open} onToggle={(e) => { const open = e.currentTarget.open; setFit((f) => (f.open === open ? f : { ...f, open })); }}>
-        <summary>Fit a life model on part of the history…</summary>
+      <Fold className="evidence-fit" title="Fit a life model on part of the history…" open={fit.open}
+            onToggle={(open) => setFit((f) => (f.open === open ? f : { ...f, open }))}>
         <div className="evidence-fit-body">
           <ChoiceChips label="History" value={fit.data} onChange={(v) => setFit((f) => ({ ...f, data: v || "position" }))}
                        options={[{ value: "position", label: "This position's" }, { value: "class", label: "Its class's, pooled" }]} />
@@ -284,14 +272,14 @@ function FoundEvidence({ positionId, modeId, value, onChange, group }) {
               <TextInput type="date" value={fit.until} onChange={(e) => setFit((f) => ({ ...f, until: e.target.value }))} />
             </Field>
           </div>
-          <p className="option-hint">A Weibull fitted only on the items that went in between these dates, saved to Models,
+          <p className="option-hint text-muted xs">A Weibull fitted only on the items that went in between these dates, saved to Models,
             attached here{modeId ? " for this failure mode" : ""} and picked as the evidence.</p>
           {fit.error && <p className="field-error" role="alert">{fit.error}</p>}
           <Button variant="secondary" size="sm" onClick={runFit} disabled={fit.busy} aria-busy={fit.busy || undefined}>
             {fit.busy ? "Fitting…" : "Fit and pick it"}
           </Button>
         </div>
-      </details>
+      </Fold>
     </div>
   );
 }

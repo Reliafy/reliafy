@@ -343,6 +343,10 @@ def _on_condition_interval(pf_interval=None, pf_unit=None, onset_rate=None, insp
     day = DAYS_IN[pf_key]
     pf_days, act_days = pf * day, act * day
     half, net = pf_days / 2, pf_days - act_days
+    # A warning is found in time only in the first net P-F interval: after that there's no longer
+    # time to act on it. So the chance of finding it in time and the costs are worked on the net
+    # P-F interval (the whole P-F interval when there's nothing to act on), MNE-J03.
+    window = net
     by_net = net < half
     rule_days = net if by_net else half
     if not unit and pf_key == "hour" and (not current_unit or normalize_unit(current_unit) == "hour"):
@@ -351,7 +355,7 @@ def _on_condition_interval(pf_interval=None, pf_unit=None, onset_rate=None, insp
         unit = "hours"
     nice = _as_unit(rule_days, unit)
     shown_key = normalize_unit(nice["unit"])
-    at = 1.0 - _miss_fixed(pf_days, nice["days"], p)
+    at = 1.0 - _miss_fixed(window, nice["days"], p)
     out = {
         "kind": "on_condition_interval",
         "pf_interval": pf, "pf_unit": TASK_UNIT[pf_key], "act_time": act or None, "detection_probability": p,
@@ -359,8 +363,11 @@ def _on_condition_interval(pf_interval=None, pf_unit=None, onset_rate=None, insp
         "basis": "net_pf" if by_net else "half_pf",
         "unit": nice["unit"], "interval": rule_days / DAYS_IN[shown_key],
         "recommended": {"value": nice["value"], "unit": nice["unit"]},
+        # left_to_act: from the check that finds the warning to the failure, at the least (the warning
+        # came just after the check before), in the P-F interval's unit.
         "at_recommended": {"detection_probability": at,
-                           "failures_per_year": None if onset is None else onset * (1 - at)},
+                           "failures_per_year": None if onset is None else onset * (1 - at),
+                           "left_to_act": _left_to_act(pf_days, nice["days"], pf_key)},
         "rule_of_thumb": {"value": half / DAYS_IN[shown_key], "unit": nice["unit"],
                           "text": f"Rule of thumb: check at least every half P-F interval, {_with_unit(pf / 2, TASK_UNIT[pf_key])}."},
         "explanation": ("A failure gives a warning a while before it happens: the P-F interval. Checks at least every "
@@ -378,21 +385,22 @@ def _on_condition_interval(pf_interval=None, pf_unit=None, onset_rate=None, insp
     if priced:
         per_day = onset / DAYS_A_YEAR
         rtf = onset * failed
-        best_days = _optimal_on_condition(pf_days, per_day, inspection, found, failed, p)
-        here = _on_condition_numbers(pf_days, nice["days"], p, per_day, inspection, found, failed)
+        best_days = _optimal_on_condition(window, per_day, inspection, found, failed, p)
+        here = _on_condition_numbers(window, nice["days"], p, per_day, inspection, found, failed)
         out["at_recommended"]["cost_rate"] = here["cost_rate"] * DAYS_A_YEAR
         out |= {"inspection_cost": inspection, "found_cost": found, "failure_cost": failed,
                 "run_to_failure_cost_rate": rtf}
         if math.isfinite(best_days):
-            best = _on_condition_numbers(pf_days, best_days, p, per_day, inspection, found, failed)
+            best = _on_condition_numbers(window, best_days, p, per_day, inspection, found, failed)
             cheap = _as_unit(best_days, unit)
-            cheap_at = _on_condition_numbers(pf_days, cheap["days"], p, per_day, inspection, found, failed)
+            cheap_at = _on_condition_numbers(window, cheap["days"], p, per_day, inspection, found, failed)
             out["cost_optimal"] = {
                 "interval": best_days / DAYS_IN[normalize_unit(cheap["unit"])], "unit": cheap["unit"],
                 "recommended": {"value": cheap["value"], "unit": cheap["unit"]},
                 "cost_rate": best["cost_rate"] * DAYS_A_YEAR,
                 "at_recommended": {"cost_rate": cheap_at["cost_rate"] * DAYS_A_YEAR,
-                                   "detection_probability": cheap_at["detection_probability"]},
+                                   "detection_probability": cheap_at["detection_probability"],
+                                   "left_to_act": _left_to_act(pf_days, cheap["days"], pf_key)},
                 "worth_it": best["cost_rate"] * DAYS_A_YEAR < rtf,
             }
             worth = out["cost_optimal"]["worth_it"]
@@ -400,8 +408,7 @@ def _on_condition_interval(pf_interval=None, pf_unit=None, onset_rate=None, insp
             worth = False
         out["worth_it"] = here["cost_rate"] * DAYS_A_YEAR < rtf
         out["summary"] += (f" At these prices it costs about ${fmt_num(out['at_recommended']['cost_rate'])} a year, "
-                           f"against ${fmt_num(rtf)} a year letting it fail: "
-                           + ("the check pays for itself." if out["worth_it"] else "the check costs more than the failures it prevents."))
+                           f"against ${fmt_num(rtf)} a year letting it fail.")
         if out["cost_optimal"] and worth:
             c = out["cost_optimal"]
             out["summary"] += (f" The cheapest interval is {_with_unit(c['recommended']['value'], c['unit'])} "
@@ -410,10 +417,10 @@ def _on_condition_interval(pf_interval=None, pf_unit=None, onset_rate=None, insp
         cur = _number(current_interval, "task's interval now", positive=True)
         cur_days = cur * DAYS_IN[_time_unit(current_unit, "task's interval now")]
         now = {"value": cur, "unit": current_unit,
-               "detection_probability": 1.0 - _miss_fixed(pf_days, cur_days, p),
+               "detection_probability": 1.0 - _miss_fixed(window, cur_days, p),
                "within": cur_days <= rule_days * 1.0001}
         if priced:
-            now["cost_rate"] = _on_condition_numbers(pf_days, cur_days, p, onset / DAYS_A_YEAR, inspection, found,
+            now["cost_rate"] = _on_condition_numbers(window, cur_days, p, onset / DAYS_A_YEAR, inspection, found,
                                                      failed)["cost_rate"] * DAYS_A_YEAR
         out["current"] = now
     return out
@@ -432,6 +439,13 @@ def _same_use_unit(unit, use_unit, label: str) -> None:
     if unit and normalize_unit(unit) != normalize_unit(use_unit):
         raise IntervalError(f"An interval by use is answered in the {label}'s unit ({unit_in_text(use_unit)}), "
                             f"not {unit_in_text(unit)}.")
+
+
+def _left_to_act(pf_days: float, every_days: float, unit_key: str) -> Optional[dict]:
+    """The least time from finding a warning to the failure, checking every ``every_days``; None when a
+    check can come after the failure."""
+    left = pf_days - every_days
+    return {"value": left / DAYS_IN[unit_key], "unit": TASK_UNIT[unit_key]} if left > 0 else None
 
 
 def _on_condition_by_use(pf, pf_unit, act_time, detection_probability, onset_rate, inspection_cost, found_cost,
@@ -457,7 +471,7 @@ def _on_condition_by_use(pf, pf_unit, act_time, detection_probability, onset_rat
     by_net = net < half
     rule = net if by_net else half
     value = _floor_value(rule)
-    at = 1.0 - _miss_fixed(pf, value, p)
+    at = 1.0 - _miss_fixed(net, value, p)  # found in time: within the net P-F interval
     why = (f"the net P-F interval ({_with_unit(net, word)}: {_with_unit(pf, word)} less {_with_unit(act, word)} to act)"
            if by_net else f"half the P-F interval of {_with_unit(pf, word)}")
     out = {
@@ -466,7 +480,8 @@ def _on_condition_by_use(pf, pf_unit, act_time, detection_probability, onset_rat
         "basis": "net_pf" if by_net else "half_pf",
         "unit": word, "interval": rule,
         "recommended": {"value": value, "unit": word},
-        "at_recommended": {"detection_probability": at, "failures_per_year": None},
+        "at_recommended": {"detection_probability": at, "failures_per_year": None,
+                           "left_to_act": {"value": pf - value, "unit": word}},
         "rule_of_thumb": {"value": half, "unit": word,
                           "text": f"Rule of thumb: check at least every half P-F interval, {_with_unit(half, word)}."},
         "explanation": ("A failure gives a warning a while before it happens: the P-F interval, here in use "
@@ -480,7 +495,7 @@ def _on_condition_by_use(pf, pf_unit, act_time, detection_probability, onset_rat
     if current_interval not in (None, ""):
         cur = _number(current_interval, "task's interval now", positive=True)
         if normalize_unit(current_unit) == normalize_unit(pf_unit):
-            out["current"] = {"value": cur, "unit": current_unit, "detection_probability": 1.0 - _miss_fixed(pf, cur, p),
+            out["current"] = {"value": cur, "unit": current_unit, "detection_probability": 1.0 - _miss_fixed(net, cur, p),
                               "within": cur <= rule * 1.0001}
     return out
 
@@ -841,12 +856,10 @@ def history_rate(rows: list[dict], mode_text: str = "") -> Optional[dict]:
 
 def _evidence_for(decision: dict, task_id: Optional[str]) -> dict:
     """The evidence a task's interval rests on: its own member's in a combination of tasks
-    (each member keeps its own), else the decision's."""
-    if task_id:
-        for member in decision.get("outcomes") or []:
-            if isinstance(member, dict) and member.get("task_id") == task_id and (member.get("evidence") or {}).get("id"):
-                return member["evidence"]
-    return decision.get("evidence") or {}
+    (each member keeps its own; the decision's stands only for its own task), else the decision's."""
+    from backend.maintenance.rcm_decisions import task_evidence
+
+    return task_evidence(decision, task_id)
 
 
 def starting_inputs(mode: dict, rows: list[dict], fetch, attached: list | None = None,

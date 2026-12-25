@@ -5,10 +5,10 @@ import PageHeader from "../components/ui/PageHeader.jsx";
 import ResultSummary from "../components/ui/ResultSummary.jsx";
 import Chip from "../components/ui/Chip.jsx";
 import Plot from "../components/Plot.jsx";
-import { COLORWAY, bandPair, fitLine } from "../plotTheme.js";
+import { COLORWAY, bandPair, fitLine, withAlpha, lineDash } from "../plotTheme.js";
 import { rollingMean } from "../components/RbdCalculator.jsx";
 import { unitInText } from "../components/unitText.js";
-import { formatNumber } from "../format.js";
+import { formatCount, formatNumber } from "../format.js";
 import { formatDateTime } from "../dates.js";
 import { availabilityText, compareSummary, runsPath, runtimeText } from "../rbdRuns.js";
 import { availabilityPct } from "../components/availabilityPrecision.js";
@@ -17,14 +17,13 @@ import { RBDS_PATH, SYSTEM_MODELS_LABEL } from "../navigation.js";
 import { RowLink, rowOpen } from "../components/LibRows.jsx";
 import LoadFailed from "../components/LoadFailed.jsx";
 import Loading from "../components/ui/Loading.jsx";
+import EmptyState from "../components/ui/EmptyState.jsx";
 
+import Card from "../components/ui/Card.jsx";
 const when = (iso) =>
-  iso ? formatDateTime(new Date(iso), { year: false }) : "—";
+  iso ? formatDateTime(iso, { year: false }) : "—";
 
-function tint(hex, alpha) {
-  const n = parseInt(hex.slice(1), 16);
-  return `rgba(${(n >> 16) & 255}, ${(n >> 8) & 255}, ${n & 255}, ${alpha})`;
-}
+const tint = withAlpha;
 
 // Several runs' A(t), each with its band, on one chart (#112): the same
 // diagram run again, over another window, or after a change.
@@ -50,7 +49,7 @@ function OverlayChart({ runs, unit }) {
     }
     if (band) traces.push(...bandPair(c.t, lower, upper, { fillcolor: tint(color, 0.1) }));
     traces.push(fitLine({
-      x: c.t, y: mid, name: `Run ${i + 1}`, line: { color },
+      x: c.t, y: mid, name: `Run ${i + 1}`, line: { color, dash: lineDash(i) },
       hovertemplate: `Run ${i + 1}<br>t = %{x:,.4~g}${unit ? ` ${unitInText(unit)}` : ""}<br>A(t) = %{y:.5f}<extra></extra>`,
     }));
   });
@@ -58,6 +57,7 @@ function OverlayChart({ runs, unit }) {
   const pad = Math.max((hi - lo) * 0.25, 1e-5);
   return (
     <Plot
+      download="Availability of each run"
       data={traces}
       layout={{
         height: 320,
@@ -105,36 +105,31 @@ export default function RbdRunsCompare() {
       {/* Opened with fewer than two runs (a bookmark, the back button, a
           shared link): nothing to compare yet, not an error. */}
       {tooFew && (
-        <div className="card empty">
-          <h2>Nothing to compare yet</h2>
-          <p>Pick two or more finished runs on Simulation runs to compare them.</p>
-          <p><Link to={runsPath()}>Open Simulation runs</Link></p>
-        </div>
+        <EmptyState level={2} title="Nothing to compare yet"
+                    body="Pick two or more finished runs on Simulation runs to compare them."
+                    action={<Link to={runsPath()}>Open Simulation runs</Link>} />
       )}
       {error && <LoadFailed what="Couldn't compare the runs." error={error} />}
       {!data && !error && !tooFew && <Loading card />}
       {data && (
-        <div className="card">
+        <Card>
           {sum ? (
             <ResultSummary
-              sentence={
-                <>
-                  Over their windows, the <b>{sum.count} runs</b> put availability between <b>{sum.low}</b> and{" "}
-                  <b>{sum.high}</b>
-                  {sum.overlap === true && "; their intervals overlap."}
-                  {sum.overlap === false && "; their intervals don't all overlap."}
-                  {sum.overlap == null && "."}
-                </>
-              }
+              stats={[
+                { label: "Runs", value: String(sum.count) },
+                { label: "Lowest availability over the window", value: sum.low },
+                { label: "Highest availability over the window", value: sum.high },
+                sum.overlap != null && { label: "Intervals overlap", value: sum.overlap ? "All" : "Not all" },
+              ]}
             >
               {data.missing?.length ? `${data.missing.length} run${data.missing.length === 1 ? " isn't" : "s aren't"} shown: not finished, or no longer kept.` : null}
             </ResultSummary>
           ) : (
-            <p className="rbd-runs-note">These runs have no simulated figures to compare.</p>
+            <p className="rbd-runs-note text-muted sm">These runs have no simulated figures to compare.</p>
           )}
           <OverlayChart runs={runs} unit={unit} />
           <div className="lib">
-            <table className="lib-table rbd-runs-table">
+            <table className="table">
               <thead>
                 <tr>
                   <th>Run</th>
@@ -148,20 +143,21 @@ export default function RbdRunsCompare() {
               <tbody>
                 {runs.map((r, i) => {
                   const a = availabilityText(r.availability);
-                  const ss = r.steady_state_availability;
+                  const long = r.simulated_long_run;
+                  const ss = r.steady_state_availability ?? (long?.settled ? long.availability : null);
                   return (
-                    <tr key={r.run_id} className="lib-row" onClick={rowOpen(navigate, `/systems/runs/${r.run_id}`)}>
+                    <tr key={r.run_id} className="is-clickable" onClick={rowOpen(navigate, `/systems/runs/${r.run_id}`)}>
                       <td>
                         <RowLink to={`/systems/runs/${r.run_id}`}><Chip dot={COLORWAY[i % COLORWAY.length]}>Run {i + 1}</Chip></RowLink>{" "}
-                        <span className="lib-date">{when(r.created_at)}</span>
+                        <span className="text-muted sm">{when(r.created_at)}</span>
                       </td>
                       <td className="lib-n">
                         {a.value}
-                        {a.interval && <span className="rbd-runs-ci"> {a.interval}</span>}
+                        {a.interval && <span className="rbd-runs-ci text-muted sm"> {a.interval}</span>}
                       </td>
-                      <td className="lib-opt lib-n">{ss != null ? availabilityPct(ss) : "—"}</td>
+                      <td className="lib-opt lib-n">{ss != null ? availabilityPct(ss) : "—"}{long?.settled && <span className="text-muted sm"> simulated</span>}</td>
                       <td className="lib-opt lib-n">{r.window != null ? `${formatNumber(r.window)}${u}` : "—"}</td>
-                      <td className="lib-opt lib-n">{r.replications != null ? r.replications.toLocaleString() : "—"}</td>
+                      <td className="lib-opt lib-n">{formatCount(r.replications)}</td>
                       <td className="lib-opt lib-n">{runtimeText(r.runtime_s)}</td>
                     </tr>
                   );
@@ -169,7 +165,7 @@ export default function RbdRunsCompare() {
               </tbody>
             </table>
           </div>
-        </div>
+        </Card>
       )}
     </div>
   );

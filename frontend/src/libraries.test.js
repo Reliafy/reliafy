@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
   addWorkspaceId, countsText, dataLine, datasetModelsForLibrary, entryAnchor, entryPath, entryTags, filterEntries, groupLibraries, libraryMatches,
-  libraryPath, modelBasis, modelHeadline, previewRowsText, publicLibraryId, sharingProblems, showsPublicLibrary, usedLinks, visibilityBody,
+  libraryPath, entrySource, modelBasis, modelHeadline, namedWorkspaces, otherWorkspaceOf, previewRowsText, publicLibraryId, sharingProblems, showsPublicLibrary, usedLinks, visibilityBody,
 } from "./libraries.js";
 
 test("a library's address, and which addresses the public page answers", () => {
@@ -22,6 +22,15 @@ test("signed out, or Preview as public, shows the standalone page; signed in sho
   assert.equal(showsPublicLibrary("/libraries/abc", "?as=public", true), true);
   assert.equal(showsPublicLibrary("/libraries/data", "?as=public", false), false);
   assert.equal(showsPublicLibrary("/models/m/1", "", false), false);
+});
+
+test("a library says which of your other workspaces it was made in", () => {
+  const teams = [{ id: "a1", name: "Client A" }, { id: "b2", name: "Client B" }];
+  assert.equal(otherWorkspaceOf("a1", { workspace: "b2", teams }), "Client A");
+  assert.equal(otherWorkspaceOf("me-uid", { workspace: "b2", teams }), "Personal");
+  assert.equal(otherWorkspaceOf("b2", { workspace: "b2", teams }), null);
+  assert.equal(otherWorkspaceOf("me-uid", { workspace: "personal", teams }), null);
+  assert.equal(otherWorkspaceOf(null, { workspace: "b2", teams }), null);
 });
 
 test("the cards' counts and the three sections", () => {
@@ -63,11 +72,19 @@ test("entries filter by kind, tag and words", () => {
 
 test("a model's headline, and where it came from: fitted on a dataset in the library, or its basis in words", () => {
   // The model page's rounding and words, whatever the stored sentence says.
-  assert.equal(modelHeadline(FITTED.model), "B10 1,230 hours (≥ 979 at 90%)");
+  assert.equal(modelHeadline(FITTED.model), "B10 1,230 hours (at least 979, 90% one-sided)");
   assert.equal(modelHeadline({ headline: { label: "B10", value: 6322, lower: null, confidence: 0.9, unit: "hours" } }),
     "B10 6,320 hours (no confidence bound: not fitted to data)");
   assert.equal(modelHeadline({ headline: { text: "B10 5 days (no confidence bound)" } }), "B10 5 days (no confidence bound)");
   assert.equal(modelHeadline(PARAMS.model), "Exponential, in hours");
+  // A rate stored with a two-sided between-site interval: its own quantity, unit and both ends, in
+  // plain figures (never "years (at least 7.72e-4, 90% one-sided)").
+  const rate = { label: "Rate", value: 0.196, lower: 0.000772, upper: 0.754, confidence: 0.9, bound: "two-sided",
+    unit: "Years", text: "0.196 per turbine per year (90% for a site like yours: 0.000772 to 0.754)" };
+  assert.equal(modelHeadline({ headline: rate }), "Rate 0.196 per year (0.000772 to 0.754, 90% two-sided)");
+  // An upper bound is said as one; a two-sided one missing an end falls back to the stored sentence.
+  assert.equal(modelHeadline({ headline: { ...rate, bound: "upper", lower: null } }), "Rate 0.196 per year (at most 0.754, 90% one-sided)");
+  assert.equal(modelHeadline({ headline: { ...rate, upper: null } }), rate.text);
   assert.deepEqual(modelBasis(FITTED.model), { fittedOn: { entry_id: "L:1", name: "Bearing lives" } });
   // Not fitted on data: its basis, never a gap or a warning.
   assert.deepEqual(modelBasis(PARAMS.model), { text: "From parameters" });
@@ -148,4 +165,38 @@ test("a dataset's Add to library offers the models fitted to it that a library c
     { id: "r", name: "Crow-AMSAA", collection: "recurrent_models" },
   ]);
   assert.deepEqual(datasetModelsForLibrary(null), []);
+});
+
+test("your own teams are named, and offered until they're on the list", () => {
+  const teams = [{ id: "a1", name: "Client A" }, { id: "b2", name: "Client B" }];
+  const out = namedWorkspaces(["a1", "zz9"], teams);
+  assert.deepEqual(out.shared, [{ id: "a1", name: "Client A" }, { id: "zz9", name: null }]);
+  assert.deepEqual(out.teams, [teams[1]]);
+  assert.deepEqual(namedWorkspaces(), { shared: [], teams: [] });
+});
+
+test("an entry says what it came from once", () => {
+  const said = { type: "model", source: "Gate records 2025", model: { basis_text: "Fitted to data (31 failed, 29 still running): Gate records 2025" } };
+  assert.equal(entrySource(said), null);
+  assert.equal(entrySource({ ...said, model: { fitted_on: { entry_id: "e1", name: "Lives" } } }), "Gate records 2025");
+  assert.equal(entrySource({ type: "data", source: "Gate records 2025", data: {} }), "Gate records 2025");
+  assert.equal(entrySource({ type: "data", source: "", data: {} }), null);
+});
+
+test("a team's page keeps the libraries of your other workspaces apart from what's shared with you", async () => {
+  const { splitShared } = await import("./libraries.js");
+  const here = { workspace: "b2", teams: [{ id: "a1", name: "Client A" }, { id: "b2", name: "Client B" }] };
+  const cards = [{ id: "x", made_in: "a1" }, { id: "y", made_in: null }];
+  assert.deepEqual(splitShared(cards, here), { elsewhere: [cards[0]], shared: [cards[1]] });
+  assert.deepEqual(splitShared([], here), { elsewhere: [], shared: [] });
+  // An entry says it on its library (Libraries › Models and Data).
+  const entries = [{ id: "e1", library: { made_in: "a1" } }, { id: "e2", library: { made_in: "b2" } }];
+  assert.deepEqual(splitShared(entries, here, (e) => e.library.made_in), { elsewhere: [entries[0]], shared: [entries[1]] });
+});
+
+test("a copied model says when it brings the failure times it was fitted to", async () => {
+  const { carriesTimes } = await import("./libraries.js");
+  assert.equal(carriesTimes({ type: "model", model: { basis_text: "Fitted to data (6 failed, 2 still running)" } }), true);
+  assert.equal(carriesTimes({ type: "model", model: { basis_text: "Typed in" } }), false);
+  assert.equal(carriesTimes({ type: "data", data: {} }), false);
 });

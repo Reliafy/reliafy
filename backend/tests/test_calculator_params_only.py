@@ -133,3 +133,30 @@ def test_a_library_rate_model_keeps_its_spread_and_no_bounds_note(client):
     fns = client.get(f"/api/models/{m['id']}").json()["results"]["functions"]
     assert fns["life_path"].endswith("/life") and "confidence_path" not in fns
     assert "bands_note" not in fns
+
+
+def test_an_edit_is_a_new_version_and_the_earlier_one_is_kept(client):
+    """Edit unit and parameters: saved as version 2 (same id, so everything using it takes it), with
+    version 1's distribution, unit and numbers kept, and a third edit keeps both earlier ones."""
+    m = _make(client, "weibull", WEIBULL)
+    r = client.put(f"/api/models/{m['id']}/params", json={
+        "distribution": "weibull", "unit": "flight hours", "params": [{"name": "alpha", "value": 3000},
+                                                                     {"name": "beta", "value": 1.4}]})
+    assert r.status_code == 200, r.text
+    spec = client.db.models.find_one({"_id": m["id"]})["spec"]
+    assert spec["version"] == 2 and spec["edited_at"]
+    [v1] = spec["versions"]
+    assert v1["version"] == 1 and v1["distribution_id"] == "weibull"
+    assert [p["value"] for p in v1["params"]] == [p["value"] for p in WEIBULL]
+    client.put(f"/api/models/{m['id']}/params", json={
+        "distribution": "exponential", "unit": "flight hours", "params": [{"name": "failure_rate", "value": 0.0004}]})
+    spec = client.db.models.find_one({"_id": m["id"]})["spec"]
+    assert spec["version"] == 3 and [v["version"] for v in spec["versions"]] == [1, 2]
+    assert spec["versions"][1]["unit"].lower() == "flight hours"
+
+    from backend.maintenance.position_models import edited_words
+
+    got = edited_words(spec)
+    assert got["version"] == 3 and got["text"].startswith("Version 3, edited ")
+    assert got["text"].endswith("version 2 was Weibull, α 3,000, β 1.4, in flight hours")
+    assert edited_words({}) is None

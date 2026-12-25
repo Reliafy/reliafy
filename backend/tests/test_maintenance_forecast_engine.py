@@ -4,6 +4,7 @@ plan, and the forecast on a position (Example A, B and C of the forecasting plan
 and checked against the library called directly), with inheritance, asset isolation, plan
 against actual and the states the screen shows."""
 
+from backend.maintenance import runtime as maintenance_runtime
 import json
 from datetime import date, datetime, timezone
 
@@ -191,10 +192,9 @@ def _library_example_a():
 
 def test_example_a_end_to_end_through_the_api(api, monkeypatch):  # noqa: F811
     from backend import db as db_mod
-    from backend.routers import maintenance as router
 
     _clock(monkeypatch, "2026-11-16")
-    m = _m(UID, router._store)
+    m = _m(UID, maintenance_runtime._store)
     pump, ring, tasks = _example_a(m)
     db_mod.get_db().models.insert_one({**RING, "owner_id": UID, "created_at": datetime(2026, 1, 1),
                                        "updated_at": datetime(2026, 1, 1)})
@@ -208,7 +208,12 @@ def test_example_a_end_to_end_through_the_api(api, monkeypatch):  # noqa: F811
         "2027-04-08", "2027-04-08T18:00", "2027-04-08T22:00")
     assert limit["basis"]["kind"] == "plan" and "12,340 h on 16 Nov 2026" in limit["basis"]["text"]
 
+    # The default: 12 months from today exactly (16 Nov 2026 to 15 Nov 2027), part months at each end.
     r = api.get(f"{M}/positions/{pump}/forecast")
+    assert r.status_code == 200, r.text
+    assert (r.json()["start"], r.json()["end"], len(r.json()["rows"])) == ("2026-11-16", "2027-11-15", 13)
+    # Example A runs to the end of November 2027.
+    r = api.get(f"{M}/positions/{pump}/forecast", params={"end": "2027-11-30"})
     assert r.status_code == 200, r.text
     fc = r.json()
     usage, ring_fc = _library_example_a()
@@ -262,7 +267,7 @@ def test_example_a_over_mcp(env, monkeypatch):  # noqa: F811
 
     fc, quarters, dates, hours = _session(env["token"], flow)
     assert fc["period"] == "month" and fc["hours_source"] == "plan" and fc["totals"]["tasks"] == 0
-    assert quarters["period"] == "quarter" and quarters["end"] == "2027-12-31"
+    assert quarters["period"] == "quarter" and quarters["end"] == "2027-11-15"
     assert dates["dates"] == ["2026-12-05", "2027-01-02", "2027-02-06", "2027-03-06"]
     assert dates["words"] == "the first Saturday of every month" and dates["saved"] is False
     # Example D: 14 h 56 min; 486.2 h -> 501.13 h; 500 h crossed at 02:19 on Sunday, the stop at 03:27.
@@ -439,3 +444,25 @@ def test_the_states_the_screen_shows(monkeypatch):
     assert "plan_ended" in {s["kind"] for s in ended["states"]} and ended["rows"][1]["hours"] == 0
     # Nothing is written as a reading.
     assert len(m.s.inn(m.org, meter, "OF")) == 2
+
+
+# ---- the meter a position's ages count on, with its latest reading ------------------------------
+
+def test_operating_plan_gives_the_hours_meter_and_its_latest_reading(monkeypatch):
+    """A summary shows the age a forecast starts from: the hours counter (its own or the nearest
+    above it), its latest reading and date, and the readings' rate (what a date by use rests on
+    with no duty)."""
+    _clock(monkeypatch, "2026-12-01")
+    m = _m()
+    m.today = lambda: "2026-12-01"
+    pump = m.create_position("Booster pump BP-2")["id"]
+    seal = m.create_position("Seal", parent_id=pump)["id"]
+    hours = m.add_point(pump, "BP-2 hours", kind="counter", unit="hours")["id"]
+    m.record_reading(hours, 1000, on="2026-10-02")
+    m.record_reading(hours, 1220, on="2026-12-01")
+    own = m.operating_plan(pump)["meter"]
+    assert own["name"] == "BP-2 hours" and own["reading"] == 1220 and own["read_on"] == "2026-12-01"
+    assert own["on"] is None and own["rate_per_day"] == pytest.approx(220 / 60, abs=1e-3)
+    above = m.operating_plan(seal)["meter"]
+    assert above["reading"] == 1220 and above["on"] == {"id": pump, "name": "Booster pump BP-2"}
+    assert m.operating_plan(m.create_position("Spare stand")["id"])["meter"] is None

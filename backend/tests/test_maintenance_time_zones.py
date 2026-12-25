@@ -2,7 +2,7 @@
 Maintenance's calendar days following it: today, work orders' dates, feed
 readings' days, due and overdue, and the daily run."""
 
-import os
+from backend.maintenance import runtime as maintenance_runtime
 import time
 from datetime import date, datetime, timedelta, timezone
 from zoneinfo import ZoneInfo
@@ -56,7 +56,6 @@ def api(monkeypatch):
     from backend import config, db
     from backend.auth import get_current_user
     from backend.main import app
-    from backend.routers import maintenance as router
 
     monkeypatch.setattr(config, "AUTH_DISABLED", False)
     monkeypatch.setattr(config, "BILLING_ENABLED", False)
@@ -65,7 +64,7 @@ def api(monkeypatch):
     test_db = mongomock.MongoClient()["maint_tz_api"]
     monkeypatch.setattr(db, "_db", test_db)
     monkeypatch.setattr(db, "_simulated", True)
-    monkeypatch.setattr(router, "_store", GraphStore(":memory:", PROJECTORS))
+    monkeypatch.setattr(maintenance_runtime, "_store", GraphStore(":memory:", PROJECTORS))
     users = {u: {"uid": u, "email": f"{n}@example.org", "name": n, "email_verified": True}
              for u, n in ((UID, "tz"), ("user-mate", "mate"))}
     for u in users.values():
@@ -225,3 +224,20 @@ def test_the_daily_run_works_out_each_workspaces_dates_in_its_zone(monkeypatch, 
     assert opened == {"user-bne": ["2026-10-16"], "user-la": ["2026-10-15"]}
     assert "Overdue: 1 task" in sent["bne@example.org"]
     assert "Overdue" not in sent["la@example.org"]
+
+
+def test_unset_is_utc_whatever_the_machines_zone(monkeypatch):
+    """A server east of UTC (a laptop in Brisbane, a self-hosted box) with no workspace zone: today is
+    UTC's day, as a reading's time is, so a reading dated today isn't refused as in the future."""
+    monkeypatch.setenv("TZ", "Australia/Brisbane")
+    time.tzset()
+    try:
+        _at(monkeypatch, "2026-12-01T16:03:00")  # 02:03 on the 2nd in Brisbane
+        m = Maintenance(GraphStore(":memory:", PROJECTORS), UID)
+        assert m.today() == "2026-12-01"
+        pid = m.create_position("Pump")["id"]
+        point = m.add_point(pid, "Run hours", kind="counter", unit="hours")["id"]
+        m.record_reading(point, 310, at=f"{m.today()}T00:00")
+    finally:
+        monkeypatch.undo()
+        time.tzset()

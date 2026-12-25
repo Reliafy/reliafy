@@ -7,10 +7,14 @@ is the user's own items; a team workspace is the team's
 
 from __future__ import annotations
 
+from functools import partial
+
 from fastapi import APIRouter, Depends
 from fastapi.responses import JSONResponse
 
 from backend.db import get_session
+from backend.maintenance.recent_work import changed_reports
+from backend.maintenance.runtime import maintenance_or_none
 from backend.services import time_zones, workspace_changes
 from backend.services.access import AccessCtx, get_access
 from backend.errors import client_message
@@ -33,5 +37,6 @@ def changes_payload(session, ctx: AccessCtx, days: int | None = None, since: str
     already read as ``rcm_all``); raises PeriodError for a bad one."""
     period = workspace_changes.resolve_period(session, ctx.uid, since=since, days=days,
                                               tz=time_zones.zone(ctx.time_zone))
-    return workspace_changes.summarize(session, ctx.list_owners, ctx.uid, period, user=ctx.user,
-                                       rcm_all=rcm_all)
+    m = maintenance_or_none(ctx, tree=True)
+    return workspace_changes.summarize(session, ctx.list_owners, ctx.uid, period, user=ctx.user, rcm_all=rcm_all,
+                                       reports=partial(changed_reports, m) if m else None)

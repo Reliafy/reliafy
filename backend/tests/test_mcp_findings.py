@@ -5,7 +5,6 @@ helpers and ``env`` fixture come from test_mcp) or, for shared validation,
 through the service the web app uses too.
 """
 
-import math
 
 import numpy as np
 import pandas as pd
@@ -225,7 +224,8 @@ def test_unit_mismatch_is_in_the_apps_validation_and_blank_is_unknown():
             {"id": "output", "type": "output", "data": {}}],
             "edges": [{"source": "input", "target": "a"}, {"source": "a", "target": "output"}]}
 
-    assert any("Seal life" in w for w in rbd_analysis.validate_graph(graph("hours", "cycles"))["warnings"])
+    check = rbd_analysis.validate_graph(graph("hours", "cycles"))
+    assert not check["valid"] and any("Seal" in e and "usage rate" in e for e in check["errors"])
     for d, m in (("Hours", "hrs"), ("hours", ""), ("", "cycles"), ("Hours", None)):
         assert rbd_analysis.unit_warnings(graph(d, m)) == [], (d, m)
 
@@ -322,7 +322,7 @@ def test_redundant_pair_in_series_is_a_warning(env):
     out = _ok(_call(env.token[A], "change", {"action": "rbd_create", "name": "Pumps", **_chain("Pump A", "Pump B (standby)")}))
     assert any("Pump A" in w and "Pump B (standby)" in w and "parallel" in w for w in out["warnings"])
     res = _ok(_call(env.token[A], "analyse", {"action": "rbd", "rbd_id": out["id"]}))
-    assert any("redundant pair" in w for w in res["warnings"])
+    assert any("are both needed?" in w for w in res["warnings"])
 
 
 def test_redundancy_heuristic_keeps_false_positives_low():
@@ -378,9 +378,9 @@ def test_a_run_of_like_blocks_in_series_is_one_warning():
 
     graph = rbd_graph.normalize_graph(_chain("Motor 1", "Motor 2", "Motor 3", "Motor 4", "ESC 1", "ESC 2", "Battery"))
     motors, escs = rbd_analysis.series_redundancy_warnings(graph)
-    assert motors.startswith("“Motor 1”, “Motor 2”, “Motor 3” and “Motor 4” are wired in series but look like redundant units")
-    assert "keep them in series only if every one must work" in motors
-    assert escs.startswith("“ESC 1” and “ESC 2” are wired in series but look like a redundant pair")
+    assert motors.startswith("“Motor 1”, “Motor 2”, “Motor 3” and “Motor 4” are wired in series (")
+    assert "are all of them needed?" in motors and "mark them all needed" in motors
+    assert escs.startswith("“ESC 1” and “ESC 2” are wired in series (") and "are both needed?" in escs
     assert rbd_analysis.design_warnings(graph) == [motors, escs]
     # A run stops where the reason changes: "Pump 2" beside a spare is its own pair.
     graph = rbd_graph.normalize_graph(_chain("Pump 1", "Pump 2", "Spare fan"))
@@ -397,9 +397,29 @@ def test_the_app_is_told_which_warnings_are_series_hints():
     assert "series_hints" not in check and len(check["warnings"]) == 2
     told = rbds_service.with_series_hints(check, graph)
     assert told["series_hints"] == check["warnings"] and told["warnings"] == check["warnings"]
+    # Each hint's blocks, so the builder can offer "Both needed" on it.
+    assert [r["ids"] for r in told["series_runs"]] == [["n0", "n1"], ["n2", "n3"]]
+    assert [r["message"] for r in told["series_runs"]] == check["warnings"]
     other = rbd_graph.normalize_graph(_chain("Motor", "Gearbox"))
     plain = rbd_analysis.validate_graph(other)
     assert rbds_service.with_series_hints(plain, other) is plain  # none of its warnings is a hint
+
+
+def test_series_pumps_marked_both_needed_are_not_asked_again():
+    """SUP-AVL-02: Pump 1 and Pump 2 really are in series. The warning asks (it never says they're
+    redundant), and once both are marked all needed (a shared ``data.all_needed``, as an answer on the
+    tree saves) it isn't raised again. A different mark on each still asks."""
+    from backend.services import rbd_analysis, rbd_graph
+
+    graph = rbd_graph.normalize_graph(_chain("Pump 1", "Pump 2"))
+    (text,) = rbd_analysis.series_redundancy_warnings(graph)
+    assert "are both needed?" in text and "redundant pair" not in text
+    for n in graph["nodes"]:
+        if n["id"] in ("n0", "n1"):
+            n["data"] = {**(n.get("data") or {}), "all_needed": "said-n0"}
+    assert rbd_analysis.series_redundancy_warnings(graph) == []
+    next(n for n in graph["nodes"] if n["id"] == "n1")["data"]["all_needed"] = "said-other"
+    assert len(rbd_analysis.series_redundancy_warnings(graph)) == 1
 
 
 # ---- P2.8 conflicting inputs are refused, never resolved silently ----------------
@@ -519,7 +539,6 @@ def test_censoring_errors_name_the_c_invert_parameter(env):
 
 
 def test_left_censoring_is_documented_and_explained(env):
-    from backend.tests.test_mcp import _run
 
     from backend.mcp_server import full_schema
 
@@ -585,7 +604,7 @@ def _fitted_weibull(env, name, seed, beta, n=30, cutoff=7000.0):
     return out["model_id"], b
 
 
-def test_optimal_replacement_flags_weak_wear_out_evidence(env):
+def test_optimal_replacement_shape_interval_ends(env):
     costs = {"planned_cost": 4000, "unplanned_cost": 25000}
     # β ≈ 1.97, 90% CI ≈ [1.35, 2.88] — on the log scale since #265, at 90% since Nov 2026.
     weak, b = _fitted_weibull(env, "Weak", seed=1, beta=1.77)
@@ -595,14 +614,14 @@ def test_optimal_replacement_flags_weak_wear_out_evidence(env):
     su = out["shape_uncertainty"]
     assert su["beta_ci"] == [float(f"{v:.4g}") for v in b["ci"]] and su["held_fixed"] == "alpha at its estimate"
     assert su["at_beta_lower"]["savings"] < 0.5 * out["savings"] < su["at_beta_upper"]["savings"]
-    assert "reaches down to 1.35" in out["uncertainty_note"] and "weakly" in out["uncertainty_note"]
+    assert "uncertainty_note" not in out  # numbers at each end, no advice sentence
 
     # β ≈ 1.43, 90% log-scale CI ≈ [0.95, 2.15] (#265: seed 3's interval no longer reaches 1;
     # seed 13's 90% interval no longer does either).
     random_ish, b = _fitted_weibull(env, "Random-ish", seed=53, beta=1.77)
     assert b["ci"][0] < 1 < b["ci"][1]
     out = _ok(_call(env.token[A], "analyse", {"action": "optimal_replacement", "model_id": random_ish, **costs}))
-    assert "includes 1" in out["uncertainty_note"]
+    assert "uncertainty_note" not in out
     assert out["shape_uncertainty"]["at_beta_lower"]["beneficial"] is False
 
     clear, b = _fitted_weibull(env, "Clear", seed=7, beta=4.0, n=60, cutoff=1e9)
@@ -618,8 +637,7 @@ def test_optimal_replacement_flags_weak_wear_out_evidence(env):
 
 def test_failure_finding_interval_gets_the_shape_treatment(env):
     """#189 follow-up: the failure-finding interval at each end of a fitted
-    Weibull's β interval (α held), and a note when an end asks for a test
-    interval 20%+ shorter than the estimate's — the unsafe side."""
+    Weibull's β interval (α held), as numbers only."""
     target = {"target_availability": 0.99}
     early, b = _fitted_weibull(env, "Early", seed=3, beta=0.6, n=20, cutoff=1e9)  # β ≈ 0.62, CI ≈ [0.41, 0.83]
     out = _ok(_call(env.token[A], "analyse", {"action": "failure_finding_interval", "model_id": early, **target}))
@@ -636,7 +654,7 @@ def test_failure_finding_interval_gets_the_shape_treatment(env):
         assert su[end]["interval"] == pytest.approx(expected, rel=1e-3)
     # Early failures (β < 1): the low end of β, more of them, asks for the shorter interval.
     assert su["at_beta_lower"]["interval"] < 0.8 * out["interval"]
-    assert "as short as" in out["uncertainty_note"] and "shorter one" in out["uncertainty_note"]
+    assert "uncertainty_note" not in out  # numbers at each end, no advice sentence
     # The fit's bounds ride along from the saved model: the cautious end is in the answer too.
     assert out["interval_bound"]["interval"] < out["interval"]
 
@@ -668,8 +686,7 @@ def _nhpp_model(env, name, seed, beta, systems, window):
 
 def test_optimal_overhaul_gets_the_shape_treatment(env):
     """#189 follow-up: the overhaul optimum at each end of the Crow-AMSAA
-    β interval (α held, savings over the estimate's horizon), and the same
-    notes as analyse optimal_replacement."""
+    β interval (α held, savings over the estimate's horizon), as numbers only."""
     from backend import recurrent as recurrent_fit
     from backend.services import recurrent as recurrent_service
 
@@ -691,9 +708,7 @@ def test_optimal_overhaul_gets_the_shape_treatment(env):
     out = _ok(_call(env.token[A], "analyse", {"action": "optimal_overhaul", "model_id": weak.id, **costs}))
     assert out["optimal"] and out["shape_uncertainty"]["beta_ci"][0] < 1
     assert out["shape_uncertainty"]["at_beta_lower"]["pays"] is False
-    # States the fact (the interval includes 1, so a constant rate fits) and leaves the call to the analyst.
-    note = out["uncertainty_note"]
-    assert "includes 1" in note and "constant failure rate" in note and "analyst decide" in note
+    assert "uncertainty_note" not in out  # the numbers at each end; the call is the analyst's
 
     # A model saved before intervals were stored gets one from a refit, kept on the model.
     params = [{k: v for k, v in p.items() if k != "ci"} for p in clear.results["params"]]
@@ -961,7 +976,6 @@ def test_every_rbd_field_the_server_reads_is_in_the_published_schema(env):
     discover. Every field the server reads in change rbd_edit's ops and change rbd_create's
     nodes and diagram settings must be published, with a description."""
     from backend.services import rbd_edit, rbd_graph, rbd_maintenance, rbd_policies
-    from backend.tests.test_mcp import _run
 
     from backend.mcp_server import full_schema
 
@@ -971,7 +985,7 @@ def test_every_rbd_field_the_server_reads_is_in_the_published_schema(env):
     set_reads = _reads(rbd_edit._Editor.set, "op") | _reads(rbd_edit._Editor._set_repairable_settings, "op")
     assert set_reads <= _props(edit, "SetOp"), set_reads - _props(edit, "SetOp")
     cost_reads = _reads(rbd_maintenance.diagram_costs, "costs") | _reads(rbd_edit._Editor._set_costs, "costs")
-    assert cost_reads == {"downtime_rate", "horizon", "discount_rate"}
+    assert cost_reads == {"downtime_rate", "horizon", "discount_rate", "contract"}
     for schema in (edit, create):
         assert cost_reads <= _props(schema, "DiagramCosts")
     # The diagram settings a graph holds: set and change rbd_create both take each one.

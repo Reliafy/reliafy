@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router-dom";
+import DeleteMenuItem from "../components/DeleteMenuItem.jsx";
 import ErrorBoundary from "../components/ErrorBoundary.jsx";
 import ModelNotFound, { ModelDrawFailed } from "../components/ModelNotFound.jsx";
 import AltResultView from "../components/AltResultView.jsx";
@@ -10,16 +11,18 @@ import Chip from "../components/ui/Chip.jsx";
 import ModelFrame from "../components/model/ModelFrame.jsx";
 import DownloadPythonItem from "../components/model/DownloadPythonItem.jsx";
 import useTabParam from "../components/model/useTabParam.js";
-import { altAnswerParts, useForModel } from "../altFrame.js";
+import { altAnswerParts, stressAtUseFor } from "../altFrame.js";
 import { itemName } from "../components/LibRows.jsx";
 import { altPlanLink, altPrefill } from "../testPlanning.js";
 import { useAskText, useConfirm } from "../components/ConfirmProvider.jsx";
 import { changedText, deleteOrRemoveConfirm, renamePrompt } from "../confirm.js";
+import { keptInIssues } from "../issuesHolding.js";
 import { PageTitle } from "../components/usePageTitle.js";
 import { AddToLibraryDialog } from "../components/LibraryParts.jsx";
 import ProTag from "../components/ProTag.jsx";
 import FromLibrary from "../components/FromLibrary.jsx";
 import Loading from "../components/ui/Loading.jsx";
+import Callout from "../components/ui/Callout.jsx";
 
 // A saved accelerated life model in the model frame: the answer line, the
 // result's tabs (Life-stress, Probability plot, Calculator, Diagnostics,
@@ -57,7 +60,7 @@ export default function AltModelPage() {
   const confirm = useConfirm();
   const askText = useAskText();
   const onDelete = async () => {
-    if (!(await confirm(deleteOrRemoveConfirm(model, "model", { name: itemName(model) })))) return;
+    if (!(await confirm(deleteOrRemoveConfirm(model, "model", { name: itemName(model), also: keptInIssues("alt_models", id) })))) return;
     try {
       await deleteAltModel(id);
       navigate("/models/alt");
@@ -89,22 +92,20 @@ export default function AltModelPage() {
           <DownloadPythonItem download={() => downloadModelPython("alt", model.id)} onError={setError} />
           {altPrefill(r) && (
             <Link className="ovm-item" to={altPlanLink(model.id, useStress
-              ?? (Array.isArray(model.spec?.use_stress) ? useForModel(r, model.spec.use_stress) : null))}
+              ?? (Array.isArray(model.spec?.use_stress) ? stressAtUseFor(r, model.spec.use_stress) : null))}
                   title="The stresses, the units at each and the failures to expect, from this fit">
               Plan the next test
             </Link>
           )}
-          {!model.read_only && <button type="button" className="ovm-item" onClick={onRename}>Rename</button>}
+          {!model.read_only && <button type="button" className="ovm-item" onClick={onRename}>Rename…</button>}
           <button type="button" className="ovm-item" onClick={() => setAdding(true)}>Add to library… <ProTag /></button>
-          <button type="button" className="ovm-item danger" onClick={onDelete}>
-            {model.read_only ? "Remove from my view" : "Delete"}
-          </button>
+          <DeleteMenuItem item={model} onDelete={onDelete} />
         </>
       )}
       notice={(error || model?.from_library) && (
         <>
-          {model?.from_library && <FromLibrary from={model.from_library} className="mf-notice" />}
-          {error && <div className="card error mf-notice" role="alert">{error}</div>}
+          {model?.from_library && <FromLibrary from={model.from_library} open={model.library_open} className="mf-notice" />}
+          {error && <Callout tone="danger">{error}</Callout>}
         </>
       )}
     >

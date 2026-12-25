@@ -1,20 +1,35 @@
 // The Maintenance tab's Forecast view (PositionForecast.jsx): words and numbers for the screen,
 // from GET /api/maintenance/positions/{id}/forecast (backend/maintenance/position_forecast.py).
+import { dayText } from "./dates.js";
 import { formatCost } from "./money.js";
+import { formatCount, formatPlain } from "./format.js";
 
 const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 
 // A period's label: "Tue 1 Dec 2026", "Week of 7 Dec 2026", "Nov 2026", "Q4 2026", "2027"; a first
 // period cut short says from when (a last one, `last`, to when, when it ends early).
 const WEEKDAYS = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
-export function periodLabel(row, period, first = false) {
+export function periodLabel(row, period, first = false, last = false) {
   const [y, m, d] = row.start.split("-").map(Number);
   if (period === "day") return `${WEEKDAYS[new Date(Date.UTC(y, m - 1, d)).getUTCDay()]} ${d} ${MONTHS[m - 1]} ${y}`;
-  if (period === "week") return `${first && new Date(Date.UTC(y, m - 1, d)).getUTCDay() !== 1 ? "From" : "Week of"} ${d} ${MONTHS[m - 1]} ${y}`;
-  let text = period === "year" ? String(y) : period === "quarter" ? `Q${Math.floor((m - 1) / 3) + 1} ${y}` : `${MONTHS[m - 1]} ${y}`;
-  if (first && d !== 1) text += ` (from ${d} ${MONTHS[m - 1]})`;
-  else if (first && period !== "month" && (period === "year" ? m !== 1 : (m - 1) % 3 !== 0)) text += ` (from ${d} ${MONTHS[m - 1]})`;
-  return text;
+  const to = last ? cutShort(row, period) : "";
+  if (period === "week") return `${first && new Date(Date.UTC(y, m - 1, d)).getUTCDay() !== 1 ? "From" : "Week of"} ${d} ${MONTHS[m - 1]} ${y}${to && ` (${to})`}`;
+  const text = period === "year" ? String(y) : period === "quarter" ? `Q${Math.floor((m - 1) / 3) + 1} ${y}` : `${MONTHS[m - 1]} ${y}`;
+  const late = first && (d !== 1 || (period !== "month" && (period === "year" ? m !== 1 : (m - 1) % 3 !== 0)));
+  const part = [late && `from ${d} ${MONTHS[m - 1]}`, to].filter(Boolean).join(" ");
+  return part ? `${text} (${part})` : text;
+}
+
+// "to 22 Dec" for a row whose last day (`end`) comes before its period's own; "" for a whole one.
+function cutShort(row, period) {
+  if (!row.end) return "";
+  const [y, m, d] = row.start.split("-").map(Number);
+  const months = period === "year" ? 12 : period === "quarter" ? 3 : 1;
+  const start = new Date(Date.UTC(y, m - 1, d));
+  const whole = period === "week" ? new Date(Date.UTC(y, m - 1, d + ((7 - start.getUTCDay()) % 7)))
+    : new Date(Date.UTC(y, Math.floor((m - 1) / months) * months + months, 0));
+  const [, em, ed] = row.end.split("-").map(Number);
+  return row.end < whole.toISOString().slice(0, 10) ? `to ${ed} ${MONTHS[em - 1]}` : "";
 }
 
 // A number to 3 significant figures for the screen, never a 15-digit float.
@@ -22,8 +37,8 @@ export function sig(v, digits = 3) {
   if (v == null || !Number.isFinite(Number(v))) return "";
   const n = Number(v);
   if (n === 0) return "0";
-  if (Math.abs(n) >= 100) return Math.round(n).toLocaleString("en-GB");
-  return Number(n.toPrecision(digits)).toLocaleString("en-GB", { maximumFractionDigits: 6 });
+  if (Math.abs(n) >= 100) return formatCount(n);
+  return formatPlain(n, { sig: digits });
 }
 
 export function hoursText(v) {
@@ -65,12 +80,8 @@ export function besidesRoutine(row, tasks, few = 4) {
   return out;
 }
 
-// A day-first date ("14 Nov 2026") from an ISO date, as the design system writes dates.
-export function dayText(iso) {
-  if (!iso) return "";
-  const [y, m, d] = String(iso).slice(0, 10).split("-").map(Number);
-  return `${d} ${MONTHS[m - 1]} ${y}`;
-}
+// A day-first date ("14 Nov 2026") from an ISO date, as the design system writes dates (dates.js).
+export { dayText };
 
 // A task's interval in words: "every week", "every 2,000 hours"; a pattern's own words
 // ("the first Saturday of every month") pass through.
@@ -80,7 +91,7 @@ export function everyText(limit) {
   const n = Number(m[1]);
   const unit = m[2];
   if (n === 1) return `every ${unit.replace(/s$/, "")}`;
-  return `every ${n.toLocaleString("en-GB")} ${unit}`;
+  return `every ${formatCount(n)} ${unit}`;
 }
 
 // A task's dates in short: the first few, then how many more.

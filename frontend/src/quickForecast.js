@@ -1,5 +1,6 @@
 // The quick forecast tool as a sentence (Decisions › Forecasts; forecast plan step 1, Nov 2026).
-// "[1] unit, running [12 h a week], over the next [12 months]", then two optional clauses, at least
+// "[1] unit, running [12 h a week], over the next [12 months]" (or 60 days, 500 operating hours, 300
+// landings: windowOf), then two optional clauses, at least
 // one filled in: work on a schedule (a certain count, no model) and a part that fails (the saved-fleet
 // engine). Each view asks only its own extra: "each time" and "if it fails" are hours on the Hours
 // view, a cost on the Costs view and spares on the Spares view; a value typed in one view is kept in
@@ -7,6 +8,11 @@
 // These are the page's pure parts, tested in quickForecast.test.js; drawn by views/ForecastTool.jsx.
 
 import { parseAges } from "./sparesForecast.js";
+import { typedNumber } from "./typedNumber.js";
+import { expectedTitle, formatBound, formatCount, formatDecimals, formatExpected, formatNumber, formatPercent } from "./format.js";
+import { formatDate } from "./dates.js";
+import { LEVEL_TEXT } from "./levels.js";
+import { lengthUnit } from "./sparesPlan.js";
 
 export const RUNNING = [
   { value: "all", label: "all the time" },
@@ -29,6 +35,15 @@ export const HORIZON_OPTIONS = [
   { value: "12", label: "12 months" }, { value: "24", label: "2 years" },
   { value: "36", label: "3 years" }, { value: "60", label: "5 years" },
 ];
+// The window ("Next 60 days", "Next 300 landings"): on the calendar, in operating hours (through the running
+// hours) or in the part's own unit (through the use a unit adds a day). The server puts a window in use on
+// the calendar at its rate and says so; with no rate it refuses, never assumes.
+export const CALENDAR_WINDOW = ["days", "weeks", "months", "years"];
+export const HOURS_WINDOW = "operating hours";
+export function windowUnits(partUnit = "") {
+  const own = partUnit && !isHours(partUnit) && !isCalendar(partUnit) ? [String(partUnit).trim()] : [];
+  return [...CALENDAR_WINDOW, HOURS_WINDOW, ...own];
+}
 
 export const BLANK_WORK = { name: "", every: "", unit: "hours", effect: "none", onReplace: "restart", hoursEach: "", costEach: "", sparesEach: "", spareName: "",
   impactK: "", grace: "", whatif: "", whatifEvery: "" };
@@ -38,13 +53,14 @@ export const ON_REPLACE = [
   { value: "keep", label: "Keep its schedule (block replacement)" },
 ];
 export const BLANK = {
-  units: "1", runPer: "all", runHours: "", horizon: "12",
+  partName: "", units: "1", runPer: "all", runHours: "", horizon: "12", horizonUnit: "months",
   work: null, part: false, ages: "", partUnit: "hours", hoursIfFails: "", costIfFails: "", spareCost: "", usePerDay: "", spares: {},
+  budget: "",
 };
 // The units a typed life (and its age) can be in; hours by default. A saved model brings its own.
 export const PART_UNITS = ["hours", "days", "weeks", "months", "years", "cycles", "starts", "km", "miles", "operations"];
 
-const num = (v) => (String(v ?? "").trim() === "" ? null : Number(String(v).replace(/,/g, "")));
+const num = (v) => typedNumber(v);
 const HOURS = new Set(["h", "hr", "hrs", "hour", "hours", "operating hours", "running hours"]);
 const CALENDAR = new Set(["day", "days", "week", "weeks", "month", "months", "year", "years"]);
 export const isHours = (unit) => HOURS.has(String(unit || "").trim().toLowerCase());
@@ -53,7 +69,7 @@ export const isCalendar = (unit) => CALENDAR.has(String(unit || "").trim().toLow
 // What blocks a calculation, field by field: [{field, text}] (empty: ready). `field` names the input to mark
 // and focus (ForecastTool.jsx gives each that id: "ft-<field>"). Calculate is never disabled for these:
 // pressed, it says them beside their fields.
-export function problems(f, model, unit) {
+export function problems(f, model, unit, view = null) {
   const out = [];
   const add = (field, text) => out.push({ field, text });
   if (!f.work && !f.part) add("add", "Add work on a schedule, or a part that fails.");
@@ -74,17 +90,35 @@ export function problems(f, model, unit) {
       add("whatifEvery", "Enter the interval to stretch it to.");
     }
   }
+  const hu = f.horizonUnit || "months";
+  if (!(num(f.horizon) > 0)) add("horizon", "Enter how long the window is: so many days, weeks, months or more.");
+  else if (!windowUnits(f.part ? unit : "").includes(hu)) {
+    add("horizon", "Give the window in days, weeks, months, years or operating hours, or the part's own unit.");
+  }
   if (f.part) {
     if (!model) add("life", "Pick a saved model, or type the distribution's parameters.");
     else if (!unit) add("unit", "Pick the unit of its age and its life.");
     const a = parseAges(f.ages);
-    if (a.error) add("age", "Enter how old it is now: one age, or one per unit under More options.");
+    if (a.error && !(ageless(model) && blankAges(f))) add("age", "Enter how old it is now: one age, or one per unit under More options.");
     if (unit && !isHours(unit) && !isCalendar(unit) && !(num(f.usePerDay) > 0)) {
       add("usePerDay", `Enter the ${unit} a unit adds a day.`);
+    }
+    // The stock question, where it's asked: started (a stock typed, repairable ticked) and without its time.
+    const sp = f.spares || {};
+    if (view === "spares" && sp.repairable && !(num(sp.turnaround) > 0)) add("turnaround", "Enter how long a repair takes.");
+    if (view === "spares" && !sp.repairable && num(sp.stock) != null && !(num(sp.lead_time) > 0)) {
+      add("leadTime", "Enter how long a new one takes to arrive.");
     }
   }
   return out;
 }
+
+// A constant failure rate from new: its age makes no difference, so it isn't asked for (a failure-free
+// time, or a share that never fails, brings it back).
+export function ageless(model) {
+  return model?.distribution_id === "exponential" && !Object.values(model.extras || {}).some((v) => Number(v) > 0);
+}
+const blankAges = (f) => String(f.ages ?? "").trim() === "";
 
 // The first thing that blocks a calculation, in words (null: ready).
 export function missing(f, model, unit) {
@@ -92,12 +126,22 @@ export function missing(f, model, unit) {
 }
 
 // The request (POST /api/fleet/quick-forecast). `start` (an ISO date): today where the user is.
+// The window as the server takes it: months for the four month presets, else {value, unit}.
+export function windowOf(f) {
+  const hu = f.horizonUnit || "months";
+  const v = num(f.horizon);
+  if (hu === "months" && HORIZON_OPTIONS.some((o) => Number(o.value) === v)) return { months: v };
+  return { window: { value: v, unit: hu === HOURS_WINDOW ? "hours" : hu } };
+}
+
 export function requestOf(f, model, unit, start = null) {
   const body = {
-    units: Number(f.units), months: Number(f.horizon),
+    units: Number(f.units), ...windowOf(f),
     running: f.runPer === "all" ? { all_the_time: true } : { hours: num(f.runHours), per: f.runPer },
   };
   if (start) body.start = start;
+  // A budget for the window's cost: the chance it's passed (the cost view; totals.cost.budget).
+  if (num(f.budget) != null) body.budget = num(f.budget);
   if (f.work) {
     const w = f.work;
     body.work = {
@@ -114,7 +158,7 @@ export function requestOf(f, model, unit, start = null) {
     }
   }
   if (f.part && model) {
-    const { ages } = parseAges(f.ages);
+    const ages = ageless(model) && blankAges(f) ? [0] : parseAges(f.ages).ages;
     body.part = {
       distribution_id: model.distribution_id, params: model.params, extras: model.extras || null,
       unit, name: model.name || "The part",
@@ -123,18 +167,21 @@ export function requestOf(f, model, unit, start = null) {
       use_per_day: num(f.usePerDay),
     };
     if (ages.length > 1) body.units = ages.length;
-    const spares = f.spares && Object.values(f.spares).some((v) => v != null && v !== "") ? f.spares : null;
-    if (spares) body.spares = spares;
+    // Each length of time goes with its own unit (lead_time_unit…): the server converts.
+    const spares = f.spares && Object.entries(f.spares).some(([k, v]) => !k.endsWith("_unit") && v != null && v !== "") ? f.spares : null;
+    // One price of a spare: what the hold is worth and what each failure uses.
+    if (spares) body.spares = num(f.spareCost) != null ? { ...spares, unit_cost: num(f.spareCost) } : spares;
   }
   return body;
 }
 
-const sig = (v, n = 3) => Number(v).toLocaleString("en-GB", { maximumSignificantDigits: n });
-const rangeOf = (b, fmt) => (b?.interval ? `${fmt(b.interval[0])} to ${fmt(b.interval[1])}` : null);
+const sig = (v, n = 3) => formatNumber(v, { sig: n });
+// The likely range in a tile under its label: "$16,313–$196,313 · 90% two-sided".
+const rangeOf = (b, fmt) => (b?.interval ? formatBound(b.expected, { lower: b.interval[0], upper: b.interval[1] }, { fmt }) || null : null);
 const KIND_WORDS = {
-  certain: "Certain: a schedule, no chance involved",
-  "worked out": "Worked out exactly, not simulated",
-  simulated: "Simulated",
+  certain: "From the schedule: no chance involved",
+  "worked out": "From the life model, exactly (not simulated)",
+  simulated: "Simulated from the life model",
 };
 export const kindWords = (line) => line.method || KIND_WORDS[line.number] || line.number;
 
@@ -146,69 +193,98 @@ export const horizonWords = (months) => {
   const m = Number(months);
   return m % 12 === 0 && m > 12 ? `the next ${m / 12} years` : `the next ${m} months`;
 };
+// A result's window in words: as given ("the next 300 landings (60 days)"), else its months.
+export const windowWords = (out) => out?.window?.text || horizonWords(out?.months);
+// The same with its last day: "the next 12 months, to 22 Dec 2027".
+export const windowToWords = (out) => windowWords(out) + (out?.end ? `, to ${formatDate(out.end)}` : "");
+// A job due the day after the window ends isn't counted in it: said, with its date. Null for none.
+export function nextDueText(out) {
+  const next = out?.lines?.find((l) => l.owner_kind === "task" && l.next_due)?.next_due;
+  return next ? `The next one falls due on ${formatDate(next)}, the day after this forecast ends: it isn’t counted.` : null;
+}
+// The window as typed, before a result: "the next 60 days".
+export function formWindowWords(f) {
+  const hu = f.horizonUnit || "months";
+  if (hu === "months") return horizonWords(f.horizon);
+  const v = typedNumber(f.horizon);
+  const one = v === 1 && hu.endsWith("s") ? hu.slice(0, -1) : hu;
+  return `the next ${Number.isFinite(v) ? formatDecimals(v) : f.horizon} ${one}`;
+}
 
-// The answer first, for a view: {lead, detail [{label, value}] (the tiles), known, leavesOut[]}. `money(v)` formats a cost.
+// What the stock to hold was worked out for, under its title: "10 units · lead time 6 weeks · stock checked every 2 weeks".
+export function heldFor(spares, units) {
+  const sp = spares || {};
+  const span = (key) => {
+    const v = num(sp[key]);
+    const unit = lengthUnit(sp, key);
+    return `${formatDecimals(v)} ${v === 1 ? unit.replace(/s$/, "") : unit}`;
+  };
+  return [`${formatCount(units)} ${units === 1 ? "unit" : "units"}`,
+    sp.repairable ? `back from repair in ${span("turnaround")}` : `lead time ${span("lead_time")}`,
+    num(sp.review) > 0 ? `stock checked every ${span("review")}` : null,
+    num(sp.per_failure) > 1 ? `${formatCount(num(sp.per_failure))} a failure` : null].filter(Boolean).join(" · ");
+}
+
+// A view's figures, as labelled tiles: {tiles [{label, value, hint?}] (at most 4), note (what's missing, or
+// null), known, leavesOut[]}. The window goes on the note line under them (windowWords). `money(v)` formats a cost.
 export function answerOf(out, view, money = (v) => `$${sig(v, 4)}`) {
-  const when = horizonWords(out.months);
   const fail = out.lines.find((l) => l.owner_kind === "failure");
   const work = out.lines.find((l) => l.owner_kind === "task");
   const key = viewKey(view);
-  const detail = [];
+  const tiles = [];
   if (key === "spares") {
     const items = out.totals.spares.items || [];
+    const leavesOut = out.totals.spares.leaves_out || [];
     if (!items.length) {
-      return { lead: work ? `${sig(work.times.expected)} times in ${when}: no spares given for it.` : `No spares in ${when}.`,
-        detail, known: false, leavesOut: out.totals.spares.leaves_out || [] };
+      if (work) tiles.push({ label: "Times done", value: sig(work.times.expected) });
+      tiles.push({ label: "Spares", value: "None given" });
+      return { tiles, note: null, known: false, leavesOut };
     }
-    // Plain: "About 99 spares in the next 12 months (90% range: 91–107)." The part's name, when the user gave
-    // it, goes on the line below (Answer), not in brackets here.
     const chance = items.filter((x) => x.number !== "certain");
     const certain = items.filter((x) => x.number === "certain");
-    const about = (v) => (v >= 10 ? Math.round(v).toLocaleString("en-GB") : sig(v, 2));
-    const bits = [];
-    let range = "";
+    const about = (v) => (v >= 10 ? formatCount(v) : sig(v, 2));
     if (chance.length) {
       const total = chance.reduce((t, x) => t + Number(x.expected || 0), 0);
-      bits.push(`About ${about(total)} ${Math.abs(total - 1) < 1e-9 ? "spare" : "spares"}`);
       const iv = chance.length === 1 ? chance[0].interval : null;
-      if (iv) range = ` (90% range${certain.length ? " for the spares" : ""}: ${sig(iv[0])}–${sig(iv[1])})`;
+      tiles.push({ label: "Expected spares", value: about(total),
+        hint: iv ? formatBound(total, { lower: iv[0], upper: iv[1] }, { fmt: about }) || undefined : undefined });
     }
-    for (const x of certain) bits.push(`${sig(x.expected)} × ${x.name}`);
-    return { lead: `${bits.join(" and ")} in ${when}${range}.`, detail, known: out.totals.spares.known, leavesOut: out.totals.spares.leaves_out || [] };
+    for (const x of certain) tiles.push({ label: x.name, value: sig(x.expected), hint: "From the schedule" });
+    return { tiles: tiles.slice(0, 4), note: null, known: out.totals.spares.known, leavesOut };
   }
   const t = out.totals[key];
   const fmt = key === "hours" ? (v) => `${sig(v)} h` : money;
   if (!t || t.expected == null) {
-    return { lead: key === "hours" ? "No hours given: enter the hours each time or if it fails." : "No costs given: enter the cost each time or if it fails.",
-      detail, known: false, leavesOut: t?.leaves_out || [] };
+    return { tiles, note: key === "hours" ? "No hours given: enter the hours each time or if it fails." : "No costs given: enter the cost each time or if it fails.",
+      known: false, leavesOut: t?.leaves_out || [] };
   }
-  const one = fail && out.units === 1 && fail.times.probability != null && fail.times.expected < 1;
-  let lead;
-  if (!fail && work) {
-    lead = `${sig(work.times.expected)} times in ${when}: ${fmt(t.expected)}.`;
-  } else if (one && !work) {
-    lead = `${Math.round(fail.times.probability * 100)}% chance it fails in ${when}: ${fmt(t.expected)} expected.`;
-  } else {
-    lead = `${fmt(t.expected)} expected in ${when}${t.known ? "" : " (known " + (key === "hours" ? "hours" : "costs") + ")"}.`;
-  }
+  tiles.push({ label: key === "hours" ? "Expected hours" : "Expected cost", value: fmt(t.expected),
+    hint: t.known ? undefined : `Known ${key === "hours" ? "hours" : "costs"} only` });
+  if (!fail && work) tiles.push({ label: "Times done", value: sig(work.times.expected) });
   if (fail) {
     const r = rangeOf(t, fmt);
-    if (r) detail.push({ label: "Likely range (90% two-sided)", value: r });
-    detail.push({ label: "Failures expected", value: sig(fail.times.expected) });
+    if (r) tiles.push({ label: "Likely range", value: r });
+    const b = key === "cost" ? t.budget : null;
+    if (b && b.chance_above != null) {
+      tiles.push({ label: `Chance above ${fmt(b.amount)}`, value: formatPercent(b.chance_above), hint: b.method === "worked out" ? "Worked out exactly" : undefined });
+    }
+    tiles.push({ label: "Failures expected", value: formatExpected(fail.times.expected), title: expectedTitle(fail.times.expected) });
     if (fail.times.probability != null && out.units === 1) {
-      detail.push({ label: "Chance of one or more", value: `${Math.round(fail.times.probability * 100)}%` });
+      tiles.push({ label: "Chance of one or more", value: `${Math.round(fail.times.probability * 100)}%` });
     }
   }
-  return { lead, detail, known: t.known, leavesOut: t.leaves_out || [] };
+  const budgetNote = key === "cost" && t.budget && t.budget.chance_above == null ? t.budget.note || null : null;
+  return { tiles: tiles.slice(0, 4), note: budgetNote, known: t.known, leavesOut: t.leaves_out || [] };
 }
 
-// "90% chance of no failure before month 2" (90% one-sided), from the part's life bound.
-export function boundText(out) {
+// The time with a 90% chance of no failure, from the part's life bound, as a tile:
+// "No failure before: month 2 · 90% one-sided". Null without one.
+export function noFailureTile(out) {
   const b = out?.no_failure_before;
   if (!b || b.days == null) return null;
   const months = b.days / 30.4375;
   const when = months < 1 ? `${sig(b.days, 2)} days` : `month ${Math.floor(months) + 1}`;
-  return `90% chance of no failure before ${when} (90% one-sided).`;
+  return { label: `${LEVEL_TEXT} chance of no failure before`, value: when, hint: `${LEVEL_TEXT} one-sided` };
 }
 
 // One line's cells for a view: the times and the view's amount, in words.
@@ -236,10 +312,13 @@ export function seriesOf(out, view) {
     const eng = key === "hours" ? engine?.hours?.per_period?.[i]?.hours : key === "cost" ? engine?.costs?.per_period?.[i]?.cost
       : out.part?.strategy?.per_period?.[i]?.parts;
     const value = key === "spares" ? r.work * sparesEach + (eng?.expected ?? 0) : r[key] ?? 0;
-    const certain = value - (eng?.expected ?? 0);
-    const low = eng?.interval ? certain + eng.interval[0] : value;
-    const high = eng?.interval ? certain + eng.interval[1] : value;
-    return { period: r.period, work: r.work, failures: r.failures, value, low: Math.max(0, low), high };
+    // The row's figure is rounded on the server and the engine's mean isn't: what's left over is
+    // rounding, not certain work, so it isn't added to the range (it read "$3.24e-6", "−$1.91e-6").
+    let certain = value - (eng?.expected ?? 0);
+    if (Math.abs(certain) <= 1e-6 * Math.max(1, Math.abs(value))) certain = 0;
+    const low = Math.max(0, eng?.interval ? certain + eng.interval[0] : value);
+    const high = Math.max(low, eng?.interval ? certain + eng.interval[1] : value);
+    return { period: r.period, work: r.work, failures: r.failures, value, low, high };
   });
 }
 

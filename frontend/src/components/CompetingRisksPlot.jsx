@@ -1,16 +1,12 @@
 import Plot from "./Plot.jsx";
-import { COLORWAY, DATA_INK, NEUTRAL_BAND_FILL, bandPair } from "../plotTheme.js";
+import { COLORWAY, DATA_INK, NEUTRAL_BAND_FILL, bandPair, withAlpha, lineDash } from "../plotTheme.js";
 import { ciPct } from "../levels.js";
 import { valueAxisTitle } from "../lifeData.js";
 
 // Each failure mode's colour, in the fit's order (most failures first).
 export const causeColor = (i) => COLORWAY[i % COLORWAY.length];
 
-function tint(hex, alpha) {
-  const h = hex.replace("#", "");
-  const [r, g, b] = [0, 2, 4].map((i) => parseInt(h.slice(i, i + 2), 16));
-  return `rgba(${r}, ${g}, ${b}, ${alpha})`;
-}
+const tint = withAlpha;
 
 const sum = (a, b) => a.map((v, i) => (v == null || b[i] == null ? null : v + b[i]));
 
@@ -53,7 +49,7 @@ export default function CompetingRisksPlot({ result, unit, stacked = true, downl
       }));
       traces.push({
         type: "scatter", mode: "lines", x, y: c.cif?.[name], name, legendgroup: name,
-        line: { color: causeColor(i), width: 2, shape: "hv" },
+        line: { color: causeColor(i), width: 2, shape: "hv", dash: lineDash(i) },
         hovertemplate: `${name}: %{y:.1%}<extra></extra>`,
       });
     });
@@ -67,7 +63,8 @@ export default function CompetingRisksPlot({ result, unit, stacked = true, downl
     if (showAll && (c.all || []).length) {
       traces.push({
         type: "scatter", mode: "lines", x, y: c.all, name: "any mode",
-        line: { color: DATA_INK, width: 1.5, dash: "dash", shape: "hv" },
+        // The total: a dash no single mode has until the sixth.
+        line: { color: DATA_INK, width: 1.5, dash: "longdashdot", shape: "hv" },
         hovertemplate: "any mode: %{y:.1%}<extra></extra>",
       });
     }

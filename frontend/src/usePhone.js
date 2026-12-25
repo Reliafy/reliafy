@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import useMediaQuery from "./useMediaQuery.js";
 
 // True while the window is phone-width (720 px and under), following it as
 // it changes. Pages that lay out differently on a phone (the asset Explorer,
@@ -6,12 +6,5 @@ import { useEffect, useState } from "react";
 export const PHONE_QUERY = "(max-width: 720px)";
 
 export default function usePhone() {
-  const [phone, setPhone] = useState(() => window.matchMedia(PHONE_QUERY).matches);
-  useEffect(() => {
-    const mq = window.matchMedia(PHONE_QUERY);
-    const onChange = () => setPhone(mq.matches);
-    mq.addEventListener("change", onChange);
-    return () => mq.removeEventListener("change", onChange);
-  }, []);
-  return phone;
+  return useMediaQuery(PHONE_QUERY);
 }

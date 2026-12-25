@@ -29,6 +29,7 @@ import logging
 import numpy as np
 import pandas as pd
 from backend.warn_capture import ignore_warnings
+from backend.optional import left_out
 
 logger = logging.getLogger(__name__)
 
@@ -108,6 +109,7 @@ def _risk(model, x_ref: float, Z: pd.DataFrame) -> np.ndarray:
         if risk.size == len(Z):
             return risk
     except Exception:  # noqa: BLE001 - fall back to 1 - sf
+        left_out("model_validation._risk")
         pass
     return 1.0 - np.asarray(model.sf(xs, Z), dtype=float).ravel()
 
@@ -142,7 +144,7 @@ def _survival(model, Z, times) -> np.ndarray:
 
 def _validate(model, df: pd.DataFrame, mapping: dict, covariates: list) -> dict:
     from surpyval import KaplanMeier
-    from surpyval.metrics import auc_td, concordance_index, integrated_brier_score, survival_probability
+    from surpyval.metrics import auc_td, concordance_index, integrated_brier_score
 
     mapping = {k: v for k, v in (mapping or {}).items() if v}
     for key in ("xl", "xr"):

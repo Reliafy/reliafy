@@ -23,17 +23,14 @@ shutdown is a package (``set_package_shutdown``) and an outage is ``take_out_of_
 from __future__ import annotations
 
 from datetime import date, datetime, timedelta
+from backend.maintenance.core import errors as _errors
+from backend.maintenance.core.measurements import _use_counter_at
+from backend.maintenance.rcm_decisions import norm_unit as _norm_unit
 
 #: How far ahead windows are listed by default (days from today).
 HORIZON_DAYS = 365
 #: At most this many windows per shutdown package in a range (a weekly shut over years).
 MAX_WINDOWS = 200
-
-
-def _sv():
-    from backend.maintenance import service
-
-    return service
 
 
 class OperationsOps:
@@ -82,7 +79,7 @@ class OperationsOps:
             return [pid for pid in live if pid not in designs]
         node = self.s.node(self.org, str(root))
         if node is None or node.get("retired"):
-            raise _sv().NotFound(root)
+            raise _errors.NotFound(root)
         if node["label"] == "Item":
             # An item's own tree: the positions it carries, and everything inside them.
             kids: dict[str | None, list[str]] = {}
@@ -96,7 +93,7 @@ class OperationsOps:
                 level = [k for pid in level for k in kids.get(pid, ()) if k not in out]
             return out
         if node["label"] not in ("Position", "Location"):
-            raise _sv().NotFound(root)
+            raise _errors.NotFound(root)
         return [pid for pid in self.positions_inside(node["id"]) if pid in live]
 
     # ---- duty: own, or inherited -----------------------------------------------------------------
@@ -135,6 +132,28 @@ class OperationsOps:
             memo[record["id"]] = {k: brief[k] for k in ("id", "name", "text", "hours_per_week", "time_zone", "from",
                                                        "until")} | {"plan": record["plan"]}
         return memo[record["id"]]
+
+    def _ops_meter(self, position_id: str) -> dict | None:
+        """With no duty, what its dates and forecasts run at instead: its hour meter's recent rate
+        ({id, name, rate_per_day}); None with no rate, when it's taken to run all the time. Each
+        meter is read once."""
+        hours = self._memo.get("ops_hour_meters")
+        if hours is None:
+            hours = self._memo["ops_hour_meters"] = {
+                p["id"] for p in self.s.nodes(self.org, "MeasurementPoint")
+                if p.get("kind") == "counter" and not p.get("retired") and _norm_unit(p.get("unit")) == "hours"}
+        if not hours:
+            return None
+        counter = _use_counter_at(self.s, self.org, position_id, "hours")
+        if counter is None:
+            return None
+        briefs = self._memo.setdefault("ops_meter_brief", {})
+        if counter["id"] not in briefs:
+            briefs[counter["id"]] = self._meter_brief(position_id)
+        brief = briefs[counter["id"]]
+        if not brief or not brief["rate_per_day"]:
+            return None
+        return {"id": brief["id"], "name": brief["name"], "rate_per_day": brief["rate_per_day"]}
 
     @staticmethod
     def _other_use(plan: dict | None) -> list[dict]:
@@ -184,10 +203,9 @@ class OperationsOps:
                 rule = "on set dates"
             else:
                 try:
-                    days = [d.isoformat() for d in self._cadence(pkg).dates(start, end, MAX_WINDOWS)]
+                    days = self.days_held(pkg, start.isoformat(), end.isoformat(), MAX_WINDOWS)
                 except (ValueError, TypeError, KeyError):
                     days = []
-                days = [d for d in days if self._in_season(pkg, d)]
                 rule = self._cadence_text(pkg)
             hours = float(sd["duration_hours"])
             windows = []
@@ -230,15 +248,14 @@ class OperationsOps:
 
         Each says ``source`` {id, name} (where it's set) and ``own``. ``root``: the asset opened;
         a shutdown set above it doesn't count. This is the read "at shutdowns" schedules use."""
-        sv = _sv()
         node = self.s.node(self.org, str(position_id or ""))
         if node is None or node["label"] != "Position" or node.get("retired"):
-            raise sv.NotFound(f"Position {position_id}")
+            raise _errors.NotFound(f"Position {position_id}")
         today = self.today()
         lo = date.fromisoformat(str(start)[:10]) if start not in (None, "") else date.fromisoformat(today)
         hi = date.fromisoformat(str(end)[:10]) if end not in (None, "") else lo + timedelta(days=HORIZON_DAYS)
         if hi < lo:
-            raise sv.Invalid("The end of the range is on or after its start.")
+            raise _errors.Invalid("The end of the range is on or after its start.")
         allowed = None
         if root not in (None, ""):
             allowed = set(self._ops_scope(root))
@@ -272,16 +289,17 @@ class OperationsOps:
         asset), or one position's (``position_id``), in one read: {today, time_zone (the
         workspace's), horizon {from, to}, positions: [{id, name, parent_id, duty {source "own" |
         "inherited" | "none", from {id, name} (inherited), plan {id, name, text, hours_per_week,
-        time_zone, from, until, plan}}, own_plan (its own plan in force today, or None), parent_duty
+        time_zone, from, until, plan}, meter (none only: {id, name, rate_per_day}, the hour meter's
+        rate its dates and forecasts run at)}, own_plan (its own plan in force today, or None), parent_duty
         (what Clear would leave it on: {source, from, text} or None), other_use [{meter, amount,
         per, text}], windows (operation_windows: own and inherited), time_zone {zone, source}}]}."""
         live, parent = self._ops_parents()
         if position_id not in (None, ""):
             node = self.s.node(self.org, str(position_id))
             if node is None or node["label"] != "Position" or node.get("retired"):
-                raise _sv().NotFound(f"Position {position_id}")
+                raise _errors.NotFound(f"Position {position_id}")
             if root not in (None, "") and node["id"] not in set(self._ops_scope(root)):
-                raise _sv().NotFound(f"Position {position_id}")
+                raise _errors.NotFound(f"Position {position_id}")
             ids = [node["id"]]
         else:
             ids = self._ops_scope(root)
@@ -296,7 +314,7 @@ class OperationsOps:
             holder, record = duty[pid]
             plan = self._ops_plan(record) if record else None
             if record is None:
-                d = {"source": "none", "from": None, "plan": None}
+                d = {"source": "none", "from": None, "plan": None, "meter": self._ops_meter(pid)}
             elif holder == pid:
                 d = {"source": "own", "from": None, "plan": plan}
             else:

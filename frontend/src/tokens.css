@@ -7,7 +7,10 @@
    - Roles (bg-*, border*, text*, accent*, success*, warning*, danger*, cat-*,
      chart-*): what rules use. Light is the default; [data-theme="dark"]
      remaps the roles onto the same ramps.
-   - fs-N always goes with lh-N; space-N is N x 4px; one control height per size. */
+   - fs-N always goes with lh-N; space-N is N x 4px; one control height per size.
+   - duration-* and ease-* (motion): every transition and animation names one.
+   - .type-<style> (type.groups): the README's named type styles, one class each,
+     built from the fs/lh/weight tokens. */
 :root, [data-theme="light"] {
   --neutral-0: #ffffff;
   --neutral-50: #faf9f7;
@@ -254,9 +257,9 @@
   --z-drawer: 70;
   --z-sheet: 90;
   --z-sheet-menu: 95;
+  --z-toast: 98;
   --z-overlay: 100;
   --z-overlay-menu: 200;
-  --z-toast: 900;
   --z-fullscreen: 1000;
   --z-top: 1100;
   --control-sm: 28px;
@@ -267,6 +270,21 @@
   --icon-sm: 14px;
   --icon-md: 16px;
   --icon-lg: 20px;
+  --swatch-sm: 6px;
+  --swatch-md: 10px;
+  --swatch-lg: 12px;
+  --swatch-line: 20px;
+  --swatch-stroke: 2px;
+  --duration-instant: 0s;
+  --duration-fast: 120ms;
+  --duration-base: 150ms;
+  --duration-slow: 200ms;
+  --duration-cue: 450ms;
+  --duration-loop: 1200ms;
+  --duration-wait: 1600ms;
+  --ease-standard: ease;
+  --ease-enter: ease-out;
+  --ease-loop: ease-in-out;
   --fs-12: 12px;
   --fs-13: 13px;
   --fs-14: 14px;
@@ -289,3 +307,17 @@
   --font-sans: "IBM Plex Sans", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
   --font-mono: "IBM Plex Mono", ui-monospace, "SFMono-Regular", Menlo, monospace;
 }
+.type-display-lg { font-size: var(--fs-40); line-height: var(--lh-40); font-weight: var(--weight-semibold); letter-spacing: -0.02em; }
+.type-display { font-size: var(--fs-32); line-height: var(--lh-32); font-weight: var(--weight-semibold); letter-spacing: -0.02em; }
+.type-heading-lg { font-size: var(--fs-24); line-height: var(--lh-24); font-weight: var(--weight-semibold); letter-spacing: -0.01em; }
+.type-heading { font-size: var(--fs-20); line-height: var(--lh-20); font-weight: var(--weight-semibold); letter-spacing: -0.01em; }
+.type-heading-sm { font-size: var(--fs-16); line-height: var(--lh-16); font-weight: var(--weight-semibold); }
+.type-heading-xs { font-size: var(--fs-14); line-height: var(--lh-14); font-weight: var(--weight-semibold); }
+.type-body-lg { font-size: var(--fs-16); line-height: var(--lh-16); font-weight: var(--weight-regular); }
+.type-body { font-size: var(--fs-14); line-height: var(--lh-14); font-weight: var(--weight-regular); }
+.type-body-strong { font-size: var(--fs-14); line-height: var(--lh-14); font-weight: var(--weight-semibold); }
+.type-small { font-size: var(--fs-13); line-height: var(--lh-13); font-weight: var(--weight-regular); }
+.type-label { font-size: var(--fs-13); line-height: var(--lh-13); font-weight: var(--weight-medium); }
+.type-caption { font-size: var(--fs-12); line-height: var(--lh-12); font-weight: var(--weight-medium); }
+.type-help { font-size: var(--fs-12); line-height: var(--lh-12); font-weight: var(--weight-regular); }
+.type-mono { font-size: var(--fs-13); line-height: var(--lh-13); font-weight: var(--weight-regular); font-family: var(--font-mono); font-variant-numeric: tabular-nums; }

@@ -12,20 +12,30 @@ hidden: true
 The Explorer doesn't forecast any more (23 Nov 2026): a quick forecast is a tool
 in the left menu, and a deliberate, saved one is a mission on the Models tab.
 
-On the Explorer's **Maintenance** tab, choose **Open in ›** in a position's, a
-task's or a work package's menu, then **Spares forecast**, **Hours forecast** or
-**Cost forecast**. The tool in **Decisions › Forecasts** opens filled in from
+Pick a position in the Explorer and use the **Forecast** buttons on its **Summary** tab
+(or in the heading of its **Operations** tab): **Cost**, **Spares** or
+**Hours**. On the **Maintenance** tab, a position's, a task's or a work
+package's menu has the same under **Open in ›**. The tool in **Decisions › Forecasts** opens filled in from
 that row and everything below it: the life model in use, the units and their
 ages, the hours a day from the duty, and a task's interval, hours and cost. It
 shows the spares, the labour hours (planned plus corrective) and the costs
 (planned, corrective and spares) by period, each with its 90% two-sided range.
 Nothing is saved.
 
+A life in km, cycles or landings goes on dates the same way as one in hours: by
+the use its operating plan gives (**Other use**: *About 2,400 km a week*), else
+by the rate its counter's readings show. With neither, the forecast says which
+positions it left out, and what to set. A replacement task that goes by km isn't
+counted against a life in km yet, and is listed as not counted.
+
+Opened on a whole fleet, the lines add up every position below it, up to 1,000;
+past that the page says so. Several hundred lives take up to a minute to work out.
+
 See [Quick forecasts: spares, labour hours and costs](/guides/forecast-tools).
 
 The table's **Next due** column says when each task is next due, only when
-that's known: from when it was last done, a start date set on it, or a calendar
-rule. A task by running hours shows the reading it falls due at ("at 1,250 h"),
+that's known: from when it was last done, the plan's dates, a start date set on
+it, or a calendar rule. A task by running hours shows the reading it falls due at ("at 1,250 h"),
 with a date only when the position has a duty or measured readings. A task with
 no record of when it was last done shows a dash, and its tooltip says why.
 
@@ -39,8 +49,8 @@ whether a new item restarts the task's schedule or not:
   spindle doesn't restart the deck's greasing: only a new item at the task's
   position or above it does.
 - **Keep** (the default for a calendar pattern, such as the first
-  Tuesday, and for a task in a package, whose visits set its dates): it runs on
-  from when it was last done, whatever is fitted.
+  Tuesday, for a task on the plan's dates, and for a task in a package, whose
+  visits set its dates): its dates run on, whatever is fitted.
 
 In forecasts, a task that replaces the part follows the same setting: restart
 is age replacement (a failure restarts its clock, so how many planned changes

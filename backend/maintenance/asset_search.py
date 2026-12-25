@@ -11,19 +11,23 @@ product, so they're reachable from Assets as well as from Products.
 retired (``item.retired``), so its fitments, work orders and readings stay in the
 history, and Restore brings it back. An item built from a product, still at the
 top of its own tree, takes that tree with it (the same delete as the Explorer's,
-so the tree comes back with the item). Refused, with what to do, while it's fitted
-to any other position, has positions inside it in use, or has open work orders.
+so the tree comes back with the item). One left fitted to a deleted position is
+taken out of it first (``item.removed``). Refused, with what to do, while it's
+fitted to any other position, has positions inside it in use, or has open work
+orders.
 """
 
 from __future__ import annotations
 
+from datetime import date
+
+from backend.codes import code_in, code_key, is_code
+from backend.maintenance.core import errors as _errors
+from backend.maintenance.core import terms as _terms
+
 MAX_SEARCH = 50  # results of each kind one search returns
-
-
-def _sv():
-    from backend.maintenance import service
-
-    return service
+# What the one search finds for an account with the asset tree alone (access.py): the kinds whose pages it has.
+TREE_KINDS = frozenset({"asset", "location", "position", "item", "failure_report"})
 
 
 def _words(q) -> list[str]:
@@ -31,12 +35,14 @@ def _words(q) -> list[str]:
 
 
 def _rank(words: list[str], exact: list) -> int:
-    """0 for an exact tag or serial, 1 for one starting with the query, else 2."""
+    """0 for an exact tag or serial (however it's typed: dp1a is DP-1A), 1 for one starting with
+    the query, else 2."""
     whole = " ".join(words)
     keys = [str(x or "").lower() for x in exact if x]
-    if whole in keys:
+    codes = [code_key(k) for k in keys] if is_code(whole) else []
+    if whole in keys or code_key(whole) in codes:
         return 0
-    if any(k.startswith(whole) for k in keys):
+    if any(k.startswith(whole) for k in keys) or any(k.startswith(code_key(whole)) for k in codes):
         return 1
     return 2
 
@@ -83,16 +89,17 @@ class AssetSearchOps:
         try:
             limit = max(1, min(int(limit), MAX_SEARCH))
         except (TypeError, ValueError):
-            raise _sv().Invalid("limit is a whole number.")
+            raise _errors.Invalid("limit is a whole number.")
         designs = self._design_ids()
 
         def hit(*texts) -> bool:
             text = " ".join(str(t or "") for t in texts).lower()
-            return all(w in text for w in words)
+            return all(w in text or code_in(w, *texts) for w in words) or code_in(" ".join(words), *texts)
 
         found_pos = []
         for p in self.s.nodes(self.org, "Position"):
-            if p.get("retired") or p["id"] in designs or not hit(p.get("name"), p.get("tag")):
+            if p.get("retired") or p["id"] in designs or not hit(p.get("name"), p.get("tag"),
+                                                                            p.get("external_id")):
                 continue
             found_pos.append((_rank(words, [p.get("tag"), p.get("name")]), (p.get("name") or "").lower(), p))
         found_pos.sort(key=lambda r: (r[0], r[1]))
@@ -100,7 +107,7 @@ class AssetSearchOps:
         found_items = []
         for it in self.s.nodes(self.org, "Item"):
             if it.get("retired") or not hit(it.get("name"), it.get("serial"), it.get("part_number"),
-                                            it.get("manufacturer"), it.get("model")):
+                                            it.get("manufacturer"), it.get("model"), it.get("external_id")):
                 continue
             found_items.append((_rank(words, [it.get("serial"), it.get("part_number"), it.get("name")]),
                                 (it.get("name") or "").lower(), it))
@@ -128,10 +135,14 @@ class AssetSearchOps:
         {kind, id, name, tier, context, path}, best first, the first ``limit`` of each.
         ``tier(keys, extra)`` ranks a record (None: no match; global_search.Matcher.tier).
         Kinds: asset (a top place), location, position (a product's design positions too,
-        opening on the product), item, part, product, work_order. Each opens where it lives:
+        opening on the product), item, failure_report, part, product, work_order, package. An account
+        with the asset tree alone (``cmms`` off) finds TREE_KINDS, and no design. Each opens where it lives:
         a place, position or item in the Explorer on its own asset (?root=) with it picked;
-        a design's position on its product's page; a part, product or work order on its page."""
+        a design's position on its product's page; a report on its position, open; a part, product or
+        work order on its page."""
         designs = self._design_ids()
+        if not self.cmms:
+            kinds = set(kinds) & TREE_KINDS
         found: dict[str, list] = {k: [] for k in kinds}
 
         def keep(kind, node, keys, extra=()):
@@ -151,12 +162,20 @@ class AssetSearchOps:
             for p in self.s.nodes(self.org, "Position"):
                 if p.get("retired") or (p.get("design") and self._parent(p["id"]) is None):
                     continue
-                keep("position", p, [p.get("name"), p.get("tag")])
+                if p["id"] in designs and not self.cmms:
+                    continue
+                keep("position", p, [p.get("name"), p.get("tag"), p.get("external_id")])
         if "item" in found:
             for it in self.s.nodes(self.org, "Item"):
                 if not it.get("retired"):
-                    keep("item", it, [it.get("name"), it.get("serial"), it.get("part_number")],
+                    keep("item", it, [it.get("name"), it.get("serial"), it.get("part_number"), it.get("external_id")],
                          [it.get("manufacturer"), it.get("model")])
+        if "failure_report" in found:
+            for r in self.s.nodes(self.org, "FailureReport"):
+                where = self.s.node(self.org, r["position_id"], "Position")
+                if where and not where.get("retired"):
+                    keep("failure_report", r, [self._report_label(r), r.get("title")],
+                         [where.get("name"), where.get("tag"), r.get("item_serial")])
         if "part" in found:
             for pt in self.s.nodes(self.org, "Part"):
                 if not pt.get("retired"):
@@ -166,9 +185,14 @@ class AssetSearchOps:
                 if p.get("design") and not p.get("retired") and self._parent(p["id"]) is None:
                     part = self._part_view((p.get("design") or {}).get("part_id")) or {}
                     keep("product", p, [p.get("name"), part.get("part_number")], [p.get("description")])
+        if "package" in found:
+            # Maintenance packages by name (PLN-RET-01: a planner couldn't find hers again).
+            for pkg in self.s.nodes(self.org, "WorkPackage"):
+                if not pkg.get("retired"):
+                    keep("package", pkg, [pkg.get("name")], [pkg.get("notes")])
         if "work_order" in found:
             for w in self.s.nodes(self.org, "WorkOrder"):
-                keep("work_order", w, [w.get("title"), str(w.get("number") or "")])
+                keep("work_order", w, [w.get("title"), str(w.get("number") or ""), w.get("external_id")])
 
         out = {}
         for kind, rows in found.items():
@@ -214,9 +238,10 @@ class AssetSearchOps:
                         + (" · " + " › ".join(n["name"] for n in way[1:]) if len(way) > 1 else ""),
                         "path": f"/products/{product['id']}?sel={node['id']}"}
             site = self._site_of_position(node["id"], way)
-            where = site.get("unit") or site.get("name") or "Not at an asset yet"
+            # The top of a tree with no place yet is its own asset: said as its Summary says it.
+            where = site.get("unit") or site.get("name") or "Not at a location yet"
             down = " › ".join(n["name"] for n in way)
-            return {"name": title, "context": " · ".join(x for x in (where, down) if x and x != name),
+            return {"name": title, "context": " · ".join(x for x in dict.fromkeys((where, down)) if x and x != name),
                     "path": at_position(node["id"], node["id"])}
         if kind == "item":
             hit = self._item_hit(node)
@@ -232,9 +257,23 @@ class AssetSearchOps:
             serial = hit["serial"] and hit["serial"] not in name and f"serial {hit['serial']}"
             product = hit["product"] and f"{'built from' if hit['product']['built'] else 'a'} {hit['product']['name']}"
             return {"name": name, "context": " · ".join(x for x in (serial, where, product) if x), "path": path}
+        if kind == "failure_report":
+            brief = self._report_brief(node, None, {})
+            n = brief["open_actions"]
+            day = date.fromisoformat(node["occurred_on"]) if node.get("occurred_on") else None
+            q = {"arrange": "positions", "root": self._asset_top(node["position_id"]), "sel": node["position_id"],
+                 "tab": "reports", "report": node["id"]}
+            return {"name": f"{brief['label']} · {node.get('title') or 'Failure report'}",
+                    "context": " · ".join(x for x in (
+                        brief["position"]["name"], day and f"{day.day} {day:%b %Y}",
+                        _terms.REPORT_STATUS_WORDS.get(node.get("status"), ""),
+                        n and f"{n} open action{'' if n == 1 else 's'}") if x),
+                    "path": "/asset-register/explorer?" + urlencode({k: v for k, v in q.items() if v})}
         if kind == "part":
             pt = self.part(node["id"])
-            stock = f"{pt['on_hand']:g} on hand" + (" · low" if pt.get("low") else "") if pt.get("stock") else "no stock kept"
+            # A critical spare says its keep, what's usable and how short, as its part page and
+            # parts lists do; any other part what's on hand (0 with none on record).
+            stock = pt.get("critical_text") or (f"{pt['on_hand']:g} on hand" + (" · low" if pt.get("low") else ""))
             by = pt.get("superseded_by") and f"superseded by {pt['superseded_by']['part_number']}"
             title = f"{pt['part_number']} · {pt['name']}" if pt.get("name") and pt["name"] != pt["part_number"] else pt["part_number"]
             return {"name": title, "context": " · ".join(x for x in ("Part", stock, by) if x),
@@ -246,6 +285,15 @@ class AssetSearchOps:
             return {"name": name, "context": " · ".join(x for x in (
                 "Product", part and f"part {part}", f"{built} built" if built else "none built yet") if x),
                     "path": f"/products/{node['id']}"}
+        if kind == "package":
+            from urllib.parse import quote
+
+            n = len(node.get("members") or [])
+            paused = self._pause_now(node)
+            return {"name": name, "context": " · ".join(x for x in (
+                "Maintenance package", f"{n} task{'s' if n != 1 else ''}",
+                paused and (f"paused until {paused['until']}" if paused.get("until") else "paused")) if x),
+                    "path": f"/maintenance/packages/{quote(node['id'], safe='')}"}
         if kind == "work_order":
             due = node.get("due") and f"due {node['due']}"
             return {"name": node.get("title") or node.get("number") or "Work order",
@@ -282,7 +330,12 @@ class AssetSearchOps:
     def product_items_list(self) -> dict:
         """Every item (not retired) of a product: built from one (at the top of a tree
         built from it) or of a product's part (a spare, or one whose tree was deleted),
-        by product then serial, each as a search result."""
+        by product then serial, each as a search result. Read in bulk (_read_in_bulk)."""
+        with self._read_in_bulk(("Position", "Item", "Fitment", "Placement", "Location", "Part"),
+                                ("PART_OF", "LOCATED_AT", "AT", "IN", "OF_PART", "DESIGN_OF")):
+            return self._product_items_list()
+
+    def _product_items_list(self) -> dict:
         out = []
         for it in self.s.nodes(self.org, "Item"):
             if it.get("retired"):
@@ -296,32 +349,35 @@ class AssetSearchOps:
     # -- deleting an item
 
     def _item_delete_plan(self, item_id: str) -> dict:
-        sv = _sv()
         item = self._get(item_id, "Item")
         if item.get("retired"):
-            raise sv.Invalid(f"{item['name']} is already deleted. Restore it from its page to use it again.")
+            raise _errors.Invalid(f"{item['name']} is already deleted. Restore it from its page to use it again.")
         f = self._current_fitment_of_item(item_id)
-        tree = None
+        tree = stranded = None
         if f:
             pos = self.s.out(self.org, f["id"], "AT")[0]
-            if self._built_top(pos) and not pos.get("retired"):
+            if pos.get("retired"):
+                # Left fitted to a deleted position (a log from before deletes unfitted, or a delete
+                # cut short): nothing to take it out of, so the delete ends that fitment first.
+                stranded = {"fitment": f, "position": pos}
+            elif self._built_top(pos):
                 tree = self.delete_preview("position", pos["id"])
             else:
-                raise sv.Invalid(f"{item['name']} is fitted to {pos['name']}. Take it out first (Remove on "
+                raise _errors.Invalid(f"{item['name']} is fitted to {pos['name']}. Take it out first (Remove on "
                                  f"{pos['name']}'s page, or a work order's Replace), then delete it.")
         own = [c for c in self.s.inn(self.org, item_id, "PART_OF") if c["label"] == "Position" and not c.get("retired")]
         if own:
             names = ", ".join(sorted(c["name"] for c in own)[:3])
-            raise sv.Invalid(f"Positions inside {item['name']} are still in use ({names}). Delete or move them "
+            raise _errors.Invalid(f"Positions inside {item['name']} are still in use ({names}). Delete or move them "
                              "first, then delete the item.")
         open_wos = [w for w in self.s.inn(self.org, item_id, "ON")
-                    if w["label"] == "WorkOrder" and w["status"] in sv.OPEN_STATUSES]
+                    if w["label"] == "WorkOrder" and w["status"] in _terms.OPEN_STATUSES]
         if open_wos:
             n = len(open_wos)
-            raise sv.Invalid(f"{item['name']} has {n} open work order{'' if n == 1 else 's'}. Close or cancel "
+            raise _errors.Invalid(f"{item['name']} has {n} open work order{'' if n == 1 else 's'}. Close or cancel "
                              f"{'it' if n == 1 else 'them'} first, then delete the item.")
         tasks = [t["id"] for t in self._tasks_on(item_id)]
-        return {"item": item, "tree": tree, "tasks": tasks}
+        return {"item": item, "tree": tree, "tasks": tasks, "stranded": stranded}
 
     def delete_item(self, item_id: str, dry_run: bool = True, reason="") -> dict:
         """Delete an item (see the module docstring): dry_run (the default) only says
@@ -335,6 +391,8 @@ class AssetSearchOps:
                                  "positions": tree.get("positions_inside", 0), "tasks": tree.get("tasks", 0),
                                  "open_work_orders": tree.get("open_work_orders", 0)},
                "tasks": len(plan["tasks"]),
+               "unfitted_from": plan["stranded"] and {"id": plan["stranded"]["position"]["id"],
+                                                      "name": plan["stranded"]["position"]["name"]},
                "history": {"fitments": len(self._fitments_of(item["id"])),
                            "work_orders": sum(1 for w in self.s.inn(self.org, item["id"], "ON")
                                               if w["label"] == "WorkOrder")}}
@@ -342,16 +400,21 @@ class AssetSearchOps:
             return out
         if tree:
             self.delete_tree("position", tree["id"], reason or f"Deleted with {item['name']}.")
-        self.retire_item(item["id"], reason or "Deleted.")
+        if plan["stranded"]:
+            f = plan["stranded"]["fitment"]
+            today = self.today()
+            self._emit("item.removed", {"fitment_id": f["id"], "on": max(today, f.get("from") or today),
+                                        "reason": "other", "failure_mode_id": None})
+        if not self._get(item["id"], "Item").get("retired"):  # the tree's delete retires what's fitted at its top
+            self.retire_item(item["id"], reason or "Deleted.")
         return out | {"deleted": item["id"]}
 
     def restore_deleted_item(self, item_id: str) -> dict:
         """Undo delete_item: the item back, and the tree that went with it (back at the
         top of it, as it was)."""
-        sv = _sv()
         item = self._get(str(item_id or ""), "Item")
         if not item.get("retired"):
-            raise sv.Invalid(f"{item['name']} isn't deleted.")
+            raise _errors.Invalid(f"{item['name']} isn't deleted.")
         # The tree deleted with it: the latest delete that took this item out of a built top.
         tree = None
         for d in sorted(self.s.nodes(self.org, "Deletion"), key=lambda d: d.get("n") or 0, reverse=True):

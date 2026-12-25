@@ -5,7 +5,7 @@ import {
   BLOCK_STATES, MAX_PHASES, covKey, ruleKey, isCovRow, isRuleRow, covStatus, ruleText, ruleState, phaseSettingsText, answerText, leaveOut, placeholderTitle, placeholderTone, placeholderWarning, blockState, fadedIn, withBlockState, changedPhases, cleanPhases, completesText, editablePhase, feedsText, graftMissions, isMissionRow,
   isPhaseRow, latestOnly, lengthText, missionKey, missionParam, missionRowActions, movePhase, newPhase, parseMissionParam, phaseCompletes,
   phaseCovariates, phaseKey, phaseLengthText, phaseLine, phaseNeeds, phaseOfText, phasesText, positionMissionActions, rollupText, startText, typed,
-  withBlockValue, withNewPhase, withoutPhase, withValue,
+  withBlockValue, withNewPhase, withoutPhase, withValue, modelsChangedText, weakestParts,
 } from "./explorerMissions.js";
 
 const DATA = {
@@ -34,7 +34,7 @@ test("missions hang under their own position, never a parent's", () => {
   assert.deepEqual(drone.kids.slice(0, 2), [missionKey("r1", "m1"), missionKey("r1", "m2")]);
   assert.ok(isMissionRow(d.rows.get(missionKey("r1", "m1"))));
   assert.equal(d.rows.get(missionKey("r1", "m1")).ref.position_id, "drone");
-  assert.equal(rollupText(drone, true), "2 missions");
+  assert.equal(rollupText(drone, true), "2 missions · Add a mission");
   assert.equal(rollupText(d.rows.get("gimbal"), true), "No missions yet · Add a mission");
   assert.equal(rollupText(d.rows.get("battery"), true), "No missions yet · needs a life model or positions inside");
   assert.equal(rollupText(d.rows.get("arm"), true), "No missions yet · Add a mission");
@@ -60,10 +60,18 @@ test("a mission row's cells in words", () => {
   assert.equal(phasesText(m2), "No phases yet");
   assert.equal(lengthText(1.5, "Hours"), "1.5 hours");
   assert.equal(lengthText(1, "Hours"), "1 hour");
-  assert.equal(completesText(m1), "98.2%");
+  assert.equal(completesText(m1), "98.21%"); // four significant figures from 90% up (FLT-J08)
   assert.equal(completesText(m2), "—");
   assert.equal(completesText({ result: { reliability: null, through: { phase: "Take-off", reliability: 0.999 } } }),
     "Waiting · 99.90% to Take-off");
+});
+
+test("the parts level with the weakest are named with it, each with its share", () => {
+  const drivers = [{ label: "Transmission", share: 0.302 }, { label: "Engine", share: 0.301 }, { label: "Pump", share: 0.22 }];
+  assert.deepEqual(weakestParts({ weakest: drivers[0], drivers }).map((d) => d.label), ["Transmission", "Engine"]);
+  assert.deepEqual(weakestParts({ weakest: drivers[2], drivers: [drivers[2]] }).map((d) => d.label), ["Pump"]);
+  assert.deepEqual(weakestParts({ weakest: drivers[0] }).map((d) => d.label), ["Transmission"]);
+  assert.deepEqual(weakestParts(null), []);
 });
 
 test("a position's actions: Add a mission (an RBD of its own), wherever one can be built", () => {
@@ -98,7 +106,7 @@ test("a mission's own RBD hangs its one mission under the position, and isn't of
   const d = graftMissions(buildDisplay(DATA, "positions"), [...LINKS, own]);
   const arm = d.rows.get("arm");
   assert.equal(arm.kids[0], missionKey("r9", "mission"));
-  assert.equal(rollupText(arm, true), "1 mission");
+  assert.equal(rollupText(arm, true), "1 mission · Add a mission");
   assert.deepEqual(positionMissionActions(arm).map((a) => a.id), ["mission-new", "mission-build-rbd", "mission-redundancy"]);
   const acts = missionRowActions(d.rows.get(missionKey("r9", "mission")));
   assert.equal(acts.find((a) => a.id === "mission-rbd").label, "Open its RBD");
@@ -152,6 +160,13 @@ test("a value set once for the phase reaches every block; a block can override i
   assert.deepEqual(speed.blocks.map((b) => [b.used, b.source]), [[1800, "diagram"], [900, "own"]]);
   assert.deepEqual(temp.blocks.map((b) => b.source), ["default"]);
   assert.equal(feedsText(radial), "Feeds Input bearing and Output bearing (2 blocks)");
+  // The phase's value beats a block's own value in the RBD (#1126); only a phase override beats it.
+  const [, fast] = phaseCovariates(ROWS, withValue({ name: "Climb" }, "Operating speed", "3600"));
+  assert.deepEqual(fast.blocks.map((b) => [b.used, b.source]), [["3600", "phase"], ["3600", "phase"]]);
+  // A value saved under another name the row is known by still counts.
+  const [renamed] = phaseCovariates([{ ...ROWS[0], name: "F_R", aliases: ["F_R", "Radial load"] }],
+    withValue({ name: "Climb" }, "Radial load", "800"));
+  assert.equal(renamed.value, "800");
 });
 
 test("a missing value says which blocks need it", () => {
@@ -182,8 +197,7 @@ test("a phase's line and the answer in words", () => {
   const votes = [{ id: "k1", label: "Motors", inputs: 6 }];
   assert.equal(phaseLine({ not_needed: ["cam"], votes: { k1: 4 }, values: { a: 1 } }, { blocks, votes }),
     "Doesn't need Camera · Motors: 4 of 6 · 1 value set");
-  assert.equal(answerText({ reliability: 0.95, riskiest: { name: "Survey" }, phases: [{}, {}] }),
-    "The mission completes with probability 95.0%. Survey is the riskiest phase.");
+  assert.equal(answerText({ reliability: 0.95, riskiest: { name: "Survey" }, phases: [{}, {}] }), "");
   assert.equal(answerText({ reliability: null, through: { phase: "Take-off", reliability: 0.999 },
     phases: [{ name: "Take-off" }, { name: "Cruise", waiting: true }] }),
   "Worked out to the end of Take-off (99.90% still going); Cruise needs values first.");
@@ -202,9 +216,9 @@ test("a result resting on placeholders says so first, with the figure without th
   // Three of five: most of the answer rests on placeholders, so it says so first.
   assert.equal(ph.mostly, true);
   assert.equal(answerText(result),
-    "Not a real figure: 3 of 5 blocks have no model, so most of this answer rests on invented lives. With placeholders standing in, the mission completes with probability 73.7%.");
+    "Not a real figure: 3 of 5 blocks have no model, so most of this answer rests on invented lives.");
   assert.equal(answerText({ ...result, placeholders: result.placeholders.slice(0, 1) }),
-    "Not a real figure yet: 1 of 5 blocks have no model. With a placeholder standing in for it, the mission completes with probability 73.7%.");
+    "Not a real figure yet: 1 of 5 blocks have no model; a placeholder stands in for it.");
   // A list row's kept result: labels and the number.
   const kept = { reliability: 0.7366, placeholders: ["Battery"], without_placeholders: 0.99431 };
   assert.equal(placeholderWarning(kept).count, "1 block has no model");
@@ -268,7 +282,7 @@ test("a mission's phases hang under it in the tree, in order", () => {
   assert.equal(phaseLengthText(old.rows.get(phaseKey("r1", "m1", 0)).ref.phase, "Hours"), "");
   assert.deepEqual(d.rows.get(missionKey("r1", "m2")).kids, []); // no phases yet
   // The position's counts are its missions', not their phases.
-  assert.equal(rollupText(d.rows.get("drone"), true), "2 missions");
+  assert.equal(rollupText(d.rows.get("drone"), true), "2 missions · Add a mission");
 });
 
 test("menus: a mission's starts with Add a phase; a phase's opens, moves and deletes it", () => {
@@ -335,7 +349,7 @@ test("a leaf whose model can't be a block says so; a chance past 99.99% isn't a 
   assert.equal(p(0.99999985), "> 99.99%");
   assert.equal(p(1.5e-7), "< 0.01%");
   assert.equal(p(1), "100%");
-  assert.equal(p(0.9), "90.0%");
+  assert.equal(p(0.9), "90%");
   assert.equal(line({}, { blocks: [] }), "Every block in use, wired as in the RBD");
 });
 
@@ -441,11 +455,18 @@ test("the roll-up over the tab counts the missions below at every depth, and how
   ];
   const d = graftMissions(buildDisplay(DATA, "positions"), links);
   // Its own two kept as they are; the motor's, two levels down, counted below it.
-  assert.equal(headRollupText(d.rows.get("drone")), "2 missions here · 1 on 1 position below · 2 of 3 worked out");
-  assert.deepEqual(d.rows.get("drone").mall, { rbds: 3, missions: 3, done: 2, with: 2 });
+  assert.equal(headRollupText(d.rows.get("drone")), "2 missions here · 1 on 1 position below · 2 of 3 worked out · Add a mission");
+  assert.deepEqual(d.rows.get("drone").mall, { rbds: 3, missions: 3, done: 2, today: 0, with: 2 });
   // None of its own, one below: says so, and offers to add one.
   assert.equal(headRollupText(d.rows.get("arm")), "No missions here · 1 on 1 position below · 1 of 1 worked out · Add a mission");
-  assert.equal(headRollupText(d.rows.get("arm-motor")), "1 mission here · 1 of 1 worked out");
+  assert.equal(headRollupText(d.rows.get("arm-motor")), "1 mission here · 1 of 1 worked out · Add a mission");
+  // One flown as today keeps no figure: it isn't said to be waiting to be worked out.
+  const today = (links2) => headRollupText(graftMissions(buildDisplay(DATA, "positions"), links2).rows.get("arm-motor"));
+  const asToday = { id: "m4", name: "Next week", phases: 1, phase_names: ["All"], phase_durations: [140], duration: 140, unit: "Hours", setup: { from: "today" } };
+  assert.equal(today([{ ...links[links.length - 1], missions: [asToday] }]), "1 mission here · worked out as today when opened · Add a mission");
+  assert.equal(today([{ ...links[links.length - 1], missions: [...links[links.length - 1].missions, asToday] }]),
+    "2 missions here · 1 of 1 worked out · 1 worked out as today when opened · Add a mission");
+  assert.equal(completesText(asToday), "Open to work out");
   // Nothing here or below: the row's own words.
   assert.equal(headRollupText(d.rows.get("battery")), "No missions yet · needs a life model or positions inside");
 });
@@ -578,4 +599,89 @@ test("a plain life model's mission is a length from a starting age: no phase row
   assert.equal(phasesText(long.ref.mission), "From 500 hours");
   assert.equal(phasesText(d.rows.get(missionKey("r9", "mission")).ref.mission), "From its age now");
   assert.equal(startText({ start: { new: true } }), "From new");
+});
+
+test("#986: a phase's landings, two-clock rates and one-shot demands survive every Explorer save", async () => {
+  const { changedPhases, cleanPhases, editablePhase, movePhase, withNewPhase, phaseLengthText, missionLengthText } = await import("./explorerMissions.js");
+  const stored = [
+    { name: "Take-off", duration: 0.1, usage: { Landings: 1 }, demands: { gear: 1 }, usage_rates: { pump: 0.5 } },
+    { name: "Survey landings", duration: 0, usage: { Landings: 40 }, demands: { gear: 40 } },
+  ];
+  const detail = { mission: { phases: stored }, blocks: [{ id: "gear" }, { id: "pump" }], votes: [] };
+  // A save that only renames (the pane always sends its phases) gives back the same counts.
+  const renamed = changedPhases(detail, (rows) => rows.map((r, i) => (i === 0 ? { ...r, name: "Departure" } : r)));
+  assert.deepEqual(renamed.errors, []);
+  assert.deepEqual(renamed.phases[0], { ...stored[0], name: "Departure" });
+  assert.deepEqual(renamed.phases[1], stored[1]);
+  // Reload (read the saved phases back into the pane) and save again: still the same.
+  const again = cleanPhases(renamed.phases.map(editablePhase), { blocks: detail.blocks });
+  assert.deepEqual(again.phases, renamed.phases);
+  // Moving and adding keep them too; a block no longer in the RBD drops its own entries.
+  assert.deepEqual(changedPhases(detail, (rows) => movePhase(rows, 1, -1)).phases[0].usage, { Landings: 40 });
+  assert.deepEqual(changedPhases(detail, withNewPhase).phases[1].demands, { gear: 40 });
+  assert.equal(changedPhases({ ...detail, blocks: [{ id: "gear" }] }, (r) => r).phases[0].usage_rates, undefined);
+  // A count typed in the pane is saved as a number; a negative one is refused in words.
+  const typed = cleanPhases([editablePhase({ name: "A", duration: 0, usage: { Landings: "12", Starts: "" } })]);
+  assert.deepEqual(typed.phases[0].usage, { Landings: 12 });
+  assert.deepEqual(cleanPhases([editablePhase({ name: "A", duration: 0, usage: { Landings: "-1" } })]).errors,
+    ["“A”: its landings must be a number of 0 or more."]);
+  // A phase of landings only reads as its landings, not "0 flight hours".
+  assert.equal(phaseLengthText({ duration: 0, usage: { Landings: 40 } }, "flight hours"), "40 landings");
+  assert.equal(phaseLengthText({ duration: 0.5, usage: { Landings: 1 } }, "hours"), "0.5 hours · 1 landing");
+  assert.equal(phaseLengthText({ duration: 2 }, "hours"), "2 hours");
+  assert.equal(missionLengthText({ duration: 0.1, unit: "hours", phase_usage: [{ Landings: 1 }, { Landings: 40 }] }), "0.1 hours · 41 landings");
+});
+
+test("missionHref opens a built item's mission or its design's in the Explorer (#967)", async () => {
+  const { missionHref } = await import("./explorerMissions.js");
+  assert.equal(missionHref({ top: "t1", position: "p1", rbdId: "r1" }),
+    "/asset-register/explorer?root=t1&sel=p1&arrange=positions&tab=missions&mission=r1%3Amission&on=p1");
+  assert.equal(missionHref({ position: "p1", rbdId: "r1" }).startsWith("/asset-register/explorer?root=p1&"), true);
+  assert.equal(missionHref({ position: null, rbdId: "r1" }), null);
+});
+
+test("New mission says which position it makes the mission on", async () => {
+  const { newMissionLabel } = await import("./explorerMissions.js");
+  assert.equal(newMissionLabel("Pump A"), "New mission on Pump A…");
+  assert.equal(newMissionLabel(""), "New mission…");
+  assert.equal(newMissionLabel("A very long position name that keeps on going"), "New mission on A very long position name that k…");
+});
+
+test("a phase that only counts landings takes no time; a blank duration shows blank", () => {
+  const { phases, errors } = cleanPhases([{ name: "Patrol", duration: "10" }, { name: "Landings", duration: "", usage: { Landings: "50" } }]);
+  assert.deepEqual(errors, []);
+  assert.deepEqual(phases[1], { name: "Landings", duration: 0, usage: { Landings: 50 } });
+  assert.deepEqual(cleanPhases([{ name: "Hot", duration: "" }]).errors, ["“Hot” needs a duration of 0 or more."]);
+});
+
+test("a result worked out before a saved model was edited says so", () => {
+  assert.equal(modelsChangedText({}), "");
+  assert.equal(modelsChangedText({ models_changed: ["Engine life"] }),
+    "Worked out before Engine life was edited: this figure is from the earlier version. Calculate it again for the new one.");
+  assert.match(modelsChangedText({ models_changed: ["A", "B", "C"] }), /^Worked out before A, B and 1 more were edited/);
+});
+
+test("a standby cell's Chance it starts: 100 when none is set, a typed percentage saved 0–1", async () => {
+  const { startPctOf, withStartChance } = await import("./explorerMissions.js");
+  const p = { standby: ["b"], start_probability: { c: 0.5 } };
+  assert.equal(startPctOf(p, "b"), "100");
+  assert.equal(startPctOf({ start_probability: { b: 0.98 } }, "b"), "98");
+  assert.deepEqual(withStartChance(p, "b", "98"), { start_probability: { c: 0.5, b: 0.98 } });
+  assert.deepEqual(withStartChance({ start_probability: { b: 0.98 } }, "b", "100"), { start_probability: {} });
+  assert.deepEqual(withStartChance({ start_probability: { b: 0.98 } }, "b", ""), { start_probability: {} });
+  assert.equal(withStartChance(p, "b", "120"), null);
+  assert.equal(withStartChance(p, "b", "abc"), null);
+});
+
+test("FLT-J08: every models' reload in the Explorer reads the missions again (no stale 'needs a life model')", async () => {
+  const { readFileSync } = await import("node:fs");
+  const { readdirSync } = await import("node:fs");
+  const dir = new URL("./features/explorer/", import.meta.url);
+  // The only direct models' read is inside reloadModels, which also reloads the missions.
+  for (const f of readdirSync(dir).filter((x) => /\.jsx?$/.test(x))) {
+    assert.equal((readFileSync(new URL(f, dir), "utf8").match(/pmodels\.load\(/g) || []).length, 0, f);
+  }
+  const src = readFileSync(new URL("rows.js", dir), "utf8");
+  assert.match(src, /const reloadModels = useCallback\(\(at = null\) => \{\n\s*const done = loadModels\(at\);\n\s*missionsReload\.current\?\.\(\);/);
+  assert.match(src, /missionsReload\.current = missionsOn \? pmissions\.load : null;/);
 });

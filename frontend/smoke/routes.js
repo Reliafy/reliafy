@@ -32,7 +32,11 @@ function productPaths() {
 }
 
 // The gates in AppShell.jsx, as the /api/config flags behind them.
-const GATE_FLAGS = { agentEnabled: "reliability_agent", maintenanceEnabled: "maintenance", billing: "billing" };
+const GATE_FLAGS = {
+  agentEnabled: "reliability_agent", maintenanceEnabled: "maintenance", billing: "billing",
+  // Local accounts (a self-hosted organisation's build): off in the smoke run.
+  LOCAL_AUTH: "local_accounts",
+};
 
 // The signed-in app's pages, minus the catch-all; `flag` is the /api/config
 // capability a gated route needs (the test skips it when that's off). The
@@ -57,9 +61,9 @@ export function appRoutes() {
 // (sign-in off) run has its own test (sharepage.spec.js).
 export const BOTH_MODES = new Set(["/guides", "/guides/:slug", "/p/:token"]);
 
-// The public pages (cloud builds: App.jsx gates most on !AUTH_DISABLED).
+// The public pages (cloud builds: App.jsx gates most on !SELF_HOSTED).
 export function publicRoutes() {
-  return routesIn("App.jsx").filter((r) => r.gate === "!AUTH_DISABLED" || BOTH_MODES.has(r.path));
+  return routesIn("App.jsx").filter((r) => r.gate === "!SELF_HOSTED" || BOTH_MODES.has(r.path));
 }
 
 export const hasParam = (path) => path.includes("/:");
@@ -110,14 +114,28 @@ export const DETAIL_IDS = {
   // A maintainability prediction: smoke/seed.js saves one.
   "/maintainability/:id": ["/api/maintainability/predictions", list("predictions")],
   "/risk/:fleetId": ["/api/fleet/tracked", list("fleets")],
-  "/forecasts/:id": ["/api/fleet/fleets", list("fleets")],
+  // Fleets with items (the page draws a chart only then): another spec running alongside makes a
+  // fleet with none yet, its empty state, which the chart check would call broken. Samples first.
+  "/forecasts/:id": ["/api/fleet/fleets", (body) => list("fleets")(body).filter((x) => x.n_items > 0)
+    .sort((x, y) => Number(!!y.is_sample) - Number(!!x.is_sample))],
   "/asset-register/positions/:id": ["/api/maintenance/overview", list("tree")],
   // The FME(C)A print view: the same positions.
   "/asset-register/positions/:id/fmea": ["/api/maintenance/overview", list("tree")],
+  // A failure report to print: smoke/seed.js files two on 0007's Motor 1.
+  "/asset-register/failure-reports/:id/print": ["/api/maintenance/failure-reports", list("reports")],
+  "/maintenance/work-orders/:id/print": ["/api/maintenance/work-orders", list("work_orders")],
   "/maintenance/work-orders/:id": ["/api/maintenance/work-orders", list("work_orders")],
   // A work package: smoke/seed.js packages the smoke test position's weekly check.
   "/maintenance/packages/:id": ["/api/maintenance/packages", list("packages")],
+  // An asset's plan (any position's or place's id opens it, with or without a record), and the draft of
+  // changes smoke/seed.js starts.
+  "/maintenance/plans/:id": ["/api/maintenance/overview", list("tree")],
+  "/maintenance/plans/drafts/:id": ["/api/maintenance/plan-drafts", list("drafts")],
   "/asset-register/items/:id": ["/api/maintenance/items", list("items")],
+  // A request: smoke/seed.js reports two problems on the smoke test position.
+  "/maintenance/inbox/:id": ["/api/maintenance/requests", list("requests")],
+  // A printed label's address: any asset's id opens its page.
+  "/a/:id": ["/api/maintenance/overview", list("tree")],
   // A product: smoke/seed.js adds the smoke test pump skid.
   "/products/:id": ["/api/maintenance/products", list("products")],
   "/asset-register/locations/:id": ["/api/maintenance/locations", list("locations")],
@@ -150,7 +168,7 @@ export function idSource(route) {
 // or a test of the record shown). The chart library loads with the first page
 // that needs it, so a broken chart chunk shows up here.
 const CHART_PAGES = {
-  // A per-demand model is one probability, with no chart.
+  // A chance per check or demand is drawn only where it has an interval.
   "/models/m/:id": (model) => model.kind !== "per_demand",
   "/models/degradation/:id": true,
   "/models/recurrent/:id": true,

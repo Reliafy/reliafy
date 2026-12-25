@@ -1,9 +1,11 @@
-import { useCallback, useEffect, useState } from "react";
+import { Fragment, useCallback, useEffect, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { getLibrarySources, getLibraryUsed } from "../api.js";
 import { LIBRARY_PATH, recordPath, sourcePath } from "../libraryModels.js";
+import { otherWorkspaceOf } from "../libraries.js";
+import { useWorkspace } from "../WorkspaceProvider.jsx";
 import { relativeTime } from "../instrument.js";
-import { TYPE_LABEL, TYPE_FILTERS, deleteAnyModel, loadAllModels } from "../allModels.js";
+import { MODEL_COLLECTIONS, TYPE_LABEL, TYPE_FILTERS, deleteAnyModel, loadAllModels } from "../allModels.js";
 import Chip from "../components/ui/Chip.jsx";
 import { PlusIcon, RowActions, RowLink, itemName, rowOpen } from "../components/LibRows.jsx";
 import { SectionHeader, SectionList } from "../components/SectionPage.jsx";
@@ -12,6 +14,11 @@ import { useActivation } from "../components/FirstRun.jsx";
 import UnsavedFitReminder from "../components/UnsavedFitReminder.jsx";
 import { useConfirm } from "../components/ConfirmProvider.jsx";
 import { deleteOrRemoveConfirm } from "../confirm.js";
+import { keptInIssues } from "../issuesHolding.js";
+import Panel from "../components/Panel.jsx";
+import "./AllModelsPage.css";
+import Callout from "../components/ui/Callout.jsx";
+import { CardHeader } from "../components/ui/Card.jsx";
 
 export const MODELLING_HELP = { walkthrough: "fit", guide: "fit-your-first-model" };
 
@@ -33,7 +40,7 @@ export default function AllModelsPage() {
 
   const confirm = useConfirm();
   const onDelete = async (row) => {
-    if (!(await confirm(deleteOrRemoveConfirm(row, "model", { name: itemName(row) })))) return;
+    if (!(await confirm(deleteOrRemoveConfirm(row, "model", { name: itemName(row), also: keptInIssues(MODEL_COLLECTIONS[row.type], row.id) })))) return;
     try {
       await deleteAnyModel(row);
       load();
@@ -54,9 +61,9 @@ export default function AllModelsPage() {
       {/* A fit left without saving, with its one-click save (#434). */}
       <UnsavedFitReminder />
 
-      {error && <div className="card error">{error}</div>}
+      {error && <Callout tone="danger">{error}</Callout>}
       {/* The Free limit counts every saved model kind (the server's "models"). */}
-      <StorageCapNotice kind="models" one="saved model" many="saved models" refreshKey={rows} />
+      <StorageCapNotice kind="models" one="saved model" many="saved models" rows={rows} />
 
       <SectionList
         loadError={loadError}
@@ -83,7 +90,7 @@ export default function AllModelsPage() {
           <th key="a"><span className="sr-only">Actions</span></th>,
         ]}
         render={(r) => (
-          <tr key={`${r.type}-${r.id}`} className="lib-row" onClick={rowOpen(navigate, r.to)}>
+          <tr key={`${r.type}-${r.id}`} className="is-clickable" onClick={rowOpen(navigate, r.to)}>
             <td>
               <div className="lib-name">
                 <RowLink to={r.to}>{itemName(r)}</RowLink>
@@ -97,7 +104,7 @@ export default function AllModelsPage() {
             </td>
             <td className="lib-opt">{TYPE_LABEL[r.type]}</td>
             <td><Chip dot={r.color}>{r.detail}</Chip></td>
-            <td className="lib-date lib-opt">{relativeTime(r.created_at)}</td>
+            <td className="text-muted sm lib-opt">{relativeTime(r.created_at)}</td>
             <RowActions item={r} to={r.to} onDelete={() => onDelete(r)} />
           </tr>
         )}
@@ -111,6 +118,7 @@ export default function AllModelsPage() {
 // uncertainty: models to use as they are or as priors), its sources with their record counts, and
 // the records used lately.
 function LibraryList() {
+  const { workspace, teams } = useWorkspace();
   const [sources, setSources] = useState(null);
   const [used, setUsed] = useState([]);
   useEffect(() => {
@@ -118,41 +126,46 @@ function LibraryList() {
     getLibraryUsed().then((d) => setUsed(d.records || []), () => {});
   }, []);
   if (!sources?.length) return null;
-  const mine = sources.filter((s) => s.mine);
+  // Libraries are yours in each of your workspaces: one made in another says which.
+  const mine = sources.filter((s) => s.mine).map((s) => ({ ...s, from: otherWorkspaceOf(s.made_in, { workspace, teams }) }));
+  const groups = [["Yours", mine.filter((s) => !s.from)], ["From your other workspaces", mine.filter((s) => s.from)]];
   const published = sources.filter((s) => !s.mine);
   return (
-    <section className="card" aria-labelledby="models-library">
-      <div className="maint-head">
-        <h2 id="models-library">Libraries</h2>
-        <Link to={LIBRARY_PATH}>All libraries</Link>
-      </div>
-      <p className="hint">Published failure rates and probabilities with their uncertainty, and libraries of your own data and models.</p>
+    <Panel.Section title="Libraries" headingLevel={2} className="models-libraries" id="models-library" aside={<Link to={LIBRARY_PATH}>All libraries</Link>}>
+      <p className="text-muted">Published failure rates and probabilities with their uncertainty, and libraries of your own data and models.</p>
       {mine.length > 0 && (
         <>
-          <h3 className="lib-h">Yours</h3>
-          <ul className="lib-list">
-            {mine.map((s) => (
-              <li key={s.id}><Link to={sourcePath(s.id)}>{s.name}</Link> <span className="lib-date">{s.records} {s.records === 1 ? "record" : "records"}</span></li>
-            ))}
-          </ul>
-          <h3 className="lib-h">Published</h3>
+          {groups.filter(([, rows]) => rows.length > 0).map(([title, rows]) => (
+            <Fragment key={title}>
+              <CardHeader level={3} title={title} />
+              <ul className="lib-list">
+                {rows.map((s) => (
+                  <li key={s.id}>
+                    <Link to={sourcePath(s.id)}>{s.name}</Link>{" "}
+                    <span className="text-muted sm">{s.records} {s.records === 1 ? "record" : "records"}{s.from ? ` · in ${s.from}` : ""}</span>
+                  </li>
+                ))}
+              </ul>
+            </Fragment>
+          ))}
+          <CardHeader level={3} title="Published" />
         </>
       )}
       <ul className="lib-list">
         {published.map((s) => (
-          <li key={s.id}><Link to={sourcePath(s.id)}>{s.name}</Link> <span className="lib-date">{s.records} records</span></li>
+          <li key={s.id}><Link to={sourcePath(s.id)}>{s.name}</Link> <span className="text-muted sm">{s.records} records</span></li>
         ))}
       </ul>
       {used.length > 0 && (
         <>
-          <h3 className="lib-h">Used lately</h3>
+          <CardHeader level={3} title="Used lately" />
           <ul className="lib-list">
             {used.map((u) => (
-              <li key={u.record_id}><Link to={recordPath(u.record_id)}>{u.label}</Link> <span className="lib-date">{u.source} · as <Link to={`/models/m/${u.model.id}`}>{u.model.name}</Link></span></li>
+              <li key={u.record_id}><Link to={recordPath(u.record_id)}>{u.label}</Link> <span className="text-muted sm">{u.source} · as <Link to={`/models/m/${u.model.id}`}>{u.model.name}</Link></span></li>
             ))}
           </ul>
         </>
       )}
-    </section>
+    </Panel.Section>
   );
 }

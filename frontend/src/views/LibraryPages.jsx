@@ -3,14 +3,15 @@ import { Link, useNavigate, useParams } from "react-router-dom";
 import { getLibraryComponent, getLibraryComponents, getLibraryRecord, getLibrarySources, removeLibraryRecord, searchLibrary } from "../api.js";
 import PageHeader from "../components/ui/PageHeader.jsx";
 import Plot from "../components/Plot.jsx";
-import { Select, TextInput } from "../components/ui/Controls.jsx";
+import { Select } from "../components/ui/Controls.jsx";
 import Chip from "../components/ui/Chip.jsx";
+import SegmentedControl from "../components/ui/SegmentedControl.jsx";
 import { UseAsModelDialog, UseAsPriorDialog } from "../components/LibraryParts.jsx";
 import { useConfirm } from "../components/ConfirmProvider.jsx";
 import { ACCENT } from "../plotTheme.js";
 import { formatDate } from "../dates.js";
 import CovariateCalculator from "../components/CovariateCalculator.jsx";
-import { TRIGGER_WORDS, isCovariate, modeRows, modelShape, modelWords, unitShort } from "../covariate.js";
+import { TRIGGER_WORDS, isCovariate, modeRows, modelShape, modelWords, tryStart, unitShort } from "../covariate.js";
 import {
   BASIS_LABEL as BASIS, KIND_LABEL as KIND, LIBRARY_PATH, curve, distributionWords, evidenceWords, isLife, lifeCurve, lifeWords,
   asGivenWords, componentIdOf, componentPath, rangeText, recordIdOf, recordPath, sig, sourcePath, unitsMeaning, whyNot,
@@ -18,6 +19,13 @@ import {
 import "./LibraryPages.css";
 import LoadFailed from "../components/LoadFailed.jsx";
 import Loading from "../components/ui/Loading.jsx";
+import { formatCount } from "../format.js";
+import ListSearch from "../components/ListSearch.jsx";
+import Callout from "../components/ui/Callout.jsx";
+import EmptyState from "../components/ui/EmptyState.jsx";
+import Card, { CardHeader } from "../components/ui/Card.jsx";
+import Section from "../components/ui/Section.jsx";
+import ScrollCue from "../components/ui/ScrollCue.jsx";
 
 // The built-in handbooks under Libraries (moved from Models › Library, 13 Nov 2026), three levels (and an NRC/INL source's components:
 // an equipment type in one pooling group, its failure modes together, each with its own page) (Derryn, 9 Nov 2026): the libraries
@@ -50,9 +58,9 @@ function Actions({ rec, inline = false }) {
   const whyPrior = whyNot(rec, "prior");
   const why = [...new Set([whyModel, whyPrior].filter(Boolean))];
   const buttons = (
-    <span className="lib-actions">
-      <button type="button" className="secondary sm" disabled={!!whyModel} title={whyModel || undefined} onClick={() => setOpen("model")}>Use as a model…</button>
-      <button type="button" className="secondary sm" disabled={!!whyPrior} title={whyPrior || undefined} onClick={() => setOpen("prior")}>Use as a prior…</button>
+    <span className="cluster">
+      <button type="button" className="secondary sm" disabled={!!whyModel} onClick={() => setOpen("model")}>Use as a model…</button>
+      <button type="button" className="secondary sm" disabled={!!whyPrior} onClick={() => setOpen("prior")}>Use as a prior…</button>
       {open === "model" && <UseAsModelDialog record={rec} onClose={() => setOpen(null)} />}
       {open === "prior" && <UseAsPriorDialog record={rec} onClose={() => setOpen(null)} />}
     </span>
@@ -61,7 +69,7 @@ function Actions({ rec, inline = false }) {
   return (
     <span className="lib-actions-col">
       {buttons}
-      {why.map((w) => <span key={w} className="lib-why">{w}</span>)}
+      {why.map((w) => <span key={w} className="lib-why text-muted sm">{w}</span>)}
     </span>
   );
 }
@@ -124,18 +132,16 @@ export function LibrarySource({ sourceId: given = null }) {
     <div className="app">
       <PageHeader crumbs={crumbsFor(source || { id: sourceId })} title={source?.name || sourceId} meta={meta}
                   badges={<Chip>Built-in</Chip>} />
-      {error && <div className="card error">{error}</div>}
+      {error && <Callout tone="danger">{error}</Callout>}
       {source?.disclaimer && <CovariateSourceIntro source={source} />}
       {comps?.length > 0 && (
-        <div className="lib-view" role="group" aria-label="Show">
-          <button type="button" className={view === "records" ? "" : "secondary"} aria-pressed={view === "records"} onClick={() => setView("records")}>Records</button>
-          <button type="button" className={view === "components" ? "" : "secondary"} aria-pressed={view === "components"} onClick={() => setView("components")}>By component</button>
-        </div>
+        <SegmentedControl label="Show" value={view} onChange={setView}
+                          options={[{ value: "records", label: "Records" }, { value: "components", label: "By component" }]} />
       )}
       {view === "components" && comps?.length > 0 ? <ComponentTable comps={comps} q={q} setQ={setQ} /> : (
-      <section className="card">
-        <div className="lib-filters">
-          <TextInput type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Name, equipment, failure mode" aria-label="Search this library" />
+      <Card as="section">
+        <div className="lib-filters cluster items-stretch">
+          <ListSearch value={q} onChange={setQ} placeholder="Name, equipment, failure mode" label="Search this library" />
           <Select aria-label="Equipment type" value={equipment} onChange={(e) => setEquipment(e.target.value)}>
             <option value="">Every equipment type</option>{equipments.map((x) => <option key={x} value={x}>{x}</option>)}
           </Select>
@@ -149,12 +155,12 @@ export function LibrarySource({ sourceId: given = null }) {
             <option value="name">By name</option><option value="mean">By mean, lowest first</option>
           </Select>
         </div>
-        {offWhy.length > 0 && !covariateRows && <p className="lib-why">{offWhy.length === 1 && offWhy[0].all ? "Every record here: " : "Some records here: "}{offWhy.map((w) => w.text).join(" ")}</p>}
+        {offWhy.length > 0 && !covariateRows && <p className="lib-why text-muted sm">{offWhy.length === 1 && offWhy[0].all ? "Every record here: " : "Some records here: "}{offWhy.map((w) => w.text).join(" ")}</p>}
         {rows !== null && covariateRows ? (
           <CovariateTable rows={covariateRows} total={rows.length} shown={shown.length} />
-        ) : rows === null ? <p className="rim-tquiet">Loading the records…</p> : (
-          <div className="maint-scroll lib-scroll">
-            <table className="lib-table">
+        ) : rows === null ? <Loading inline as="p" label="Loading the records…" /> : (<>
+          <ScrollCue className="maint-scroll lib-scroll">
+            <table className="table">
               <thead><tr><th>Record</th><th>Equipment</th><th>Failure mode</th><th>Kind</th><th className="num">Mean</th><th className="num">5–95%</th><th>Units</th><th /></tr></thead>
               <tbody>
                 {shown.map((r) => (
@@ -167,10 +173,10 @@ export function LibrarySource({ sourceId: given = null }) {
                 ))}
               </tbody>
             </table>
-            <p className="rim-tquiet">{shown.length} of {rows.length} records.</p>
-          </div>
-        )}
-      </section>
+          </ScrollCue>
+          <p className="text-muted sm wrap-anywhere m-0">{shown.length} of {rows.length} records.</p>
+        </>)}
+      </Card>
       )}
     </div>
   );
@@ -182,29 +188,29 @@ function ComponentTable({ comps, q, setQ }) {
   const t = q.trim().toLowerCase();
   const shown = comps.filter((c) => !t || `${c.label} ${c.mode_names.join(" ")} ${c.equipment_type}`.toLowerCase().includes(t));
   return (
-    <section className="card" aria-label="Components">
-      <p className="rw-fhelp">Each component brings its failure modes together: those per demand (fails to start, open or close),
+    <Card as="section" aria-label="Components">
+      <p className="rw-fhelp text-muted xs">Each component brings its failure modes together: those per demand (fails to start, open or close),
         per hour of running (fails to run) and per calendar hour (leaks, spurious operation). Open one for its chance of failing
         over a period, with the demands and hours you give.</p>
-      <div className="lib-filters">
-        <TextInput type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Component or failure mode" aria-label="Search the components" />
+      <div className="lib-filters cluster items-stretch">
+        <ListSearch value={q} onChange={setQ} placeholder="Component or failure mode" label="Search the components" />
       </div>
-      <div className="maint-scroll lib-scroll">
-        <table className="lib-table">
+      <ScrollCue className="maint-scroll lib-scroll">
+        <table className="table">
           <thead><tr><th>Component</th><th>Failure modes</th><th>Set off by</th></tr></thead>
           <tbody>
             {shown.map((c) => (
               <tr key={c.id}>
                 <td><Link to={componentPath(c.id)}>{c.label}</Link></td>
-                <td>{c.mode_names.join(", ")}{c.alternatives ? <span className="rim-tquiet"> (+{c.alternatives} not added)</span> : null}</td>
+                <td>{c.mode_names.join(", ")}{c.alternatives ? <span className="text-muted sm wrap-anywhere"> (+{c.alternatives} not added)</span> : null}</td>
                 <td>{c.triggers.map((x) => TRIGGER_WORDS[x] || x).join("; ")}</td>
               </tr>
             ))}
           </tbody>
         </table>
-        <p className="rim-tquiet">{shown.length} of {comps.length} components.</p>
-      </div>
-    </section>
+      </ScrollCue>
+      <p className="text-muted sm wrap-anywhere m-0">{shown.length} of {comps.length} components.</p>
+    </Card>
   );
 }
 
@@ -219,18 +225,18 @@ export function LibraryComponent() {
   const [d, setD] = useState(null);
   const [error, setError] = useState(null);
   const [missing, setMissing] = useState(false);
-  const [values, setValues] = useState({ demands: "12", running_hours: "24" });
+  const [values, setValues] = useState({});
   const [using, setUsing] = useState(false);
   useEffect(() => {
     setD(null);
     setMissing(false);
-    getLibraryComponent(id).then(setD, (e) => (e.status === 404 ? setMissing(true) : setError(e.message)));
+    getLibraryComponent(id).then((c) => { setValues(tryStart(c.inputs)); setD(c); }, (e) => (e.status === 404 ? setMissing(true) : setError(e.message)));
   }, [id]);
   if (missing) {
     return (
       <div className="app">
         <PageHeader crumbs={crumbsFor(source || { id: sourceId })} title="Component not found" />
-        <div className="card" role="alert"><p>We couldn't find this component. <Link to={sourcePath(sourceId)}>See the library</Link>.</p></div>
+        <Card role="alert"><p>We couldn't find this component. <Link to={sourcePath(sourceId)}>See the library</Link>.</p></Card>
       </div>
     );
   }
@@ -244,41 +250,40 @@ export function LibraryComponent() {
       {error && <LoadFailed what="Couldn't load the component." error={error} />}
       {!d && !error && <Loading card />}
       {d && (
-        <div className="lib-record">
-          <section className="card">
-            <h2 className="lib-h">How its modes combine</h2>
+        <div className="lib-record stack gap-6">
+          <Card as="section">
+            <CardHeader title="How its modes combine" />
             <p>{d.how}</p>
-            <p className="rim-tquiet">From {d.citation}. Industry averages, not this equipment’s own data.</p>
-          </section>
-          <section className="card">
-            <h2 className="lib-h">Try it</h2>
-            <p className="rw-fhelp">The demands, running hours and calendar hours over the period you have in mind (a year is 8,760 hours; a 24-hour mission with one start is 1 demand and 24 running hours).</p>
+            <p className="text-muted sm wrap-anywhere m-0">From {d.citation}. Industry averages, not this equipment’s own data.</p>
+          </Card>
+          <Card as="section">
+            <CardHeader title="Try it" />
+            <p className="rw-fhelp text-muted xs">The demands, running hours and calendar hours over the period you have in mind (a year is 8,760 hours; a 24-hour mission with one start is 1 demand and 24 running hours).</p>
             <CovariateCalculator recordId={id} inputs={d.inputs} values={values} onChange={setValues} idPrefix="comp" />
-          </section>
-          <section className="card">
-            <h2 className="lib-h">Its failure modes</h2>
-            <div className="maint-scroll lib-scroll">
-              <table className="lib-table">
+          </Card>
+          <Card as="section">
+            <CardHeader title="Its failure modes" />
+            <ScrollCue className="maint-scroll lib-scroll">
+              <table className="table">
                 <thead><tr><th>Failure mode</th><th>Set off by</th><th className="num">Mean</th><th>Units</th><th className="num">5–95%</th></tr></thead>
                 <tbody>
                   {counted.map((m) => (
                     <tr key={m.record_id}>
-                      <td><Link to={recordPath(m.record_id)}>{m.mode}</Link> <span className="rim-tquiet">{m.code}</span></td>
+                      <td><Link to={recordPath(m.record_id)}>{m.mode}</Link> <span className="text-muted sm wrap-anywhere">{m.code}</span></td>
                       <td>{TRIGGER_WORDS[m.trigger] || m.trigger_words}</td>
                       <td className="num">{sig(m.record.mean)}</td><td>{m.record.units}</td><td className="num">{rangeText(m.record)}</td>
                     </tr>
                   ))}
                 </tbody>
               </table>
-            </div>
+            </ScrollCue>
             {alts.length > 0 && (
-              <>
-                <h3 className="lib-h3">Listed, not added</h3>
+              <Section className="ruled" title="Listed, not added">
                 <ul>{alts.map((m) => <li key={m.record_id}><Link to={recordPath(m.record_id)}>{m.mode}</Link> ({m.code}): {m.not_added}.</li>)}</ul>
-              </>
+              </Section>
             )}
-          </section>
-          {(d.caveats || []).length > 0 && <section className="card"><h2 className="lib-h">Caveats</h2><ul>{d.caveats.map((c) => <li key={c}>{c}</li>)}</ul></section>}
+          </Card>
+          {(d.caveats || []).length > 0 && <Card as="section"><CardHeader title="Caveats" /><ul>{d.caveats.map((c) => <li key={c}>{c}</li>)}</ul></Card>}
         </div>
       )}
       {using && d && <UseAsModelDialog record={{ id, label: d.label, source: source?.short_name || sourceId, kind: "component" }} onClose={() => setUsing(false)} />}
@@ -289,14 +294,14 @@ export function LibraryComponent() {
 // A covariate source's page intro (NSWC-11): what its models are, in words, and the Navy's statement.
 function CovariateSourceIntro({ source }) {
   return (
-    <section className="card lib-cov-intro" aria-label="About these models">
-      <h2 className="lib-h">Covariate models: base rate × condition factors</h2>
+    <Card as="section" className="lib-cov-intro" aria-label="About these models">
+      <CardHeader title="Covariate models: base rate × condition factors" />
       <p>Each component’s failure rate starts at a base rate and is scaled by factors for the conditions it works in:
         load, speed, temperature, pressure, contamination, material and more. Open a component to see its model in words,
         its factors and the handbook’s limits on every input, and try it with your own conditions. In a reliability
         prediction, a mechanical part can take one of these with its conditions.</p>
-      <p className="lib-disclaimer"><strong>Not endorsed by the Navy.</strong> {source.disclaimer}</p>
-    </section>
+      <Callout tone="warning" role={null} className="lib-disclaimer"><strong>Not endorsed by the Navy.</strong> {source.disclaimer}</Callout>
+    </Card>
   );
 }
 
@@ -304,20 +309,22 @@ function CovariateSourceIntro({ source }) {
 // part, its base rate with the unit, and how many condition factors scale it.
 function CovariateTable({ rows, total, shown }) {
   return (
-    <div className="maint-scroll lib-scroll">
-      <table className="lib-table">
-        <thead><tr><th>Component</th><th>Part or failure mode</th><th>Base rate</th><th className="num">Factors</th><th>Equation</th></tr></thead>
-        <tbody>
-          {rows.map((r) => (
-            <tr key={r.id}>
-              <td><Link to={recordPath(r.recordId)}>{r.component}</Link></td>
-              <td>{r.mode}</td><td>{r.base}</td><td className="num">{r.factors}</td><td>Eq. {r.equation}</td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
-      <p className="rim-tquiet">{rows.length} parts and failure modes in {shown} of {total} components.</p>
-    </div>
+    <>
+      <ScrollCue className="maint-scroll lib-scroll">
+        <table className="table">
+          <thead><tr><th>Component</th><th>Part or failure mode</th><th>Base rate</th><th className="num">Factors</th><th>Equation</th></tr></thead>
+          <tbody>
+            {rows.map((r) => (
+              <tr key={r.id}>
+                <td><Link to={recordPath(r.recordId)}>{r.component}</Link></td>
+                <td>{r.mode}</td><td>{r.base}</td><td className="num">{r.factors}</td><td>Eq. {r.equation}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </ScrollCue>
+      <p className="text-muted sm wrap-anywhere m-0">{rows.length} parts and failure modes in {shown} of {total} components.</p>
+    </>
   );
 }
 
@@ -326,13 +333,16 @@ function CovariateTable({ rows, total, shown }) {
 function RecordTry({ rec, inputs }) {
   const [values, setValues] = useState({});
   return (
-    <section className="card">
-      <h2 className="lib-h">Try it</h2>
-      <p className="rw-fhelp">What it needs before it gives a rate (its covariates). The same inputs appear wherever it’s used: Use as a model…, a prior in a fit, a position, an RBD block.</p>
+    <Card as="section">
+      <CardHeader title="Try it" />
+      <p className="rw-fhelp text-muted xs">What it needs before it gives a rate (its covariates). The same inputs appear wherever it’s used: Use as a model…, a prior in a fit, a position, an RBD block.</p>
       <CovariateCalculator recordId={rec.id} inputs={inputs} values={values} onChange={setValues} idPrefix="try" />
-    </section>
+    </Card>
   );
 }
+
+// One row of a record's facts: what it is, then its value beside it (under it on a phone).
+const Fact = ({ label, className, children }) => <div><dt>{label}</dt><dd className={className}>{children}</dd></div>;
 
 // A covariate record's own sections (NSWC-11): the model in words first, then the formula with
 // each factor (what it's for, its figure or table and page), the inputs with their units, defaults
@@ -343,60 +353,59 @@ function CovariateRecord({ rec, d, source }) {
   const [values, setValues] = useState({});
   const cite = rec.citation || {};
   return (
-    <div className="lib-record">
-      <section className="card">
-        <h2 className="lib-h">The model in words</h2>
+    <div className="lib-record stack gap-6">
+      <Card as="section">
+        <CardHeader title="The model in words" />
         <p>{modelWords(rec)}</p>
-        <dl className="ml-dl">
-          <dt>Rate</dt><dd>{(rec.units?.as_given || "").replace(/^./, (c) => c.toUpperCase())} ({unitShort(m.rate_unit)}){cov.per_cycle ? ". In a prediction it needs how many cycles it makes an hour." : "."}</dd>
-          <dt>Shape</dt><dd>{modelShape(cov)}</dd>
-          {rec.notes && <><dt>Notes</dt><dd className="lib-notes">{rec.notes}</dd></>}
+        <dl className="lib-dl">
+          <Fact label="Rate">{(rec.units?.as_given || "").replace(/^./, (c) => c.toUpperCase())} ({unitShort(m.rate_unit)}){cov.per_cycle ? ". In a prediction it needs how many cycles it makes an hour." : "."}</Fact>
+          <Fact label="Shape">{modelShape(cov)}</Fact>
+          {rec.notes && <Fact label="Notes" className="lib-notes">{rec.notes}</Fact>}
         </dl>
-      </section>
-      <section className="card">
-        <h2 className="lib-h">The formula</h2>
-        <p className="lib-formula"><code>{m.formula}</code> <span className="rim-tquiet">(Eq. {m.equation}, p. {m.page})</span></p>
+      </Card>
+      <Card as="section">
+        <CardHeader title="The formula" />
+        <p className="lib-formula"><code>{m.formula}</code> <span className="text-muted sm wrap-anywhere">(Eq. {m.equation}, p. {m.page})</span></p>
         {(m.modes || []).map((mode) => (
-          <div key={mode.key} className="lib-cov-mode">
-            <h3 className="lib-h3">{mode.name}{mode.symbol ? ` (${mode.symbol})` : ""}{mode.count ? " × how many there are" : ""}</h3>
+          <Section key={mode.key} className="ruled" title={`${mode.name}${mode.symbol ? ` (${mode.symbol})` : ""}${mode.count ? " × how many there are" : ""}`}>
             {mode.uses ? (
               <p>Its own model: <Link to={recordPath(mode.uses)}>{(cov.modes || []).find((x) => x.key === mode.key)?.uses_name || mode.uses}</Link>{mode.note ? `. ${mode.note}` : "."}</p>
             ) : (
-              <div className="maint-scroll">
-                <table className="lib-table lib-cov-factors">
-                  <thead><tr><th>Symbol</th><th>Factor</th><th>From</th><th>Page</th></tr></thead>
+              <ScrollCue className="maint-scroll">
+                <table className="table">
+                  <thead><tr><th>Symbol</th><th>Factor</th><th>From</th><th className="num">Page</th></tr></thead>
                   <tbody>
-                    <tr><td>{mode.base.symbol}</td><td>{mode.base.name}{"value" in mode.base ? `: ${mode.base.value} ${unitShort(m.rate_unit)}` : ""}</td><td>{mode.base.equation ? `Eq. ${mode.base.equation}` : mode.base.source || "—"}</td><td>{mode.base.page}</td></tr>
+                    <tr><td>{mode.base.symbol}</td><td>{mode.base.name}{"value" in mode.base ? `: ${mode.base.value} ${unitShort(m.rate_unit)}` : ""}</td><td>{mode.base.equation ? `Eq. ${mode.base.equation}` : mode.base.source || "—"}</td><td className="num">{mode.base.page}</td></tr>
                     {(mode.factors || []).map((f) => (
-                      <tr key={f.symbol}><td>{f.symbol}</td><td>{f.name}{f.words ? <span className="rim-tquiet"> · {f.words}</span> : null}</td>
-                        <td>{[f.equation ? `Eq. ${f.equation}` : null, f.source].filter(Boolean).join(", ") || "—"}</td><td>{f.page}</td></tr>
+                      <tr key={f.symbol}><td>{f.symbol}</td><td>{f.name}{f.words ? <span className="text-muted sm wrap-anywhere"> · {f.words}</span> : null}</td>
+                        <td>{[f.equation ? `Eq. ${f.equation}` : null, f.source].filter(Boolean).join(", ") || "—"}</td><td className="num">{f.page}</td></tr>
                     ))}
                   </tbody>
                 </table>
-              </div>
+              </ScrollCue>
             )}
-            {mode.note && !mode.uses && <p className="rim-tquiet">{mode.note}</p>}
-          </div>
+            {mode.note && !mode.uses && <p className="text-muted sm wrap-anywhere m-0">{mode.note}</p>}
+          </Section>
         ))}
-      </section>
-      <section className="card" aria-labelledby="cov-try">
-        <h2 id="cov-try" className="lib-h">Try it</h2>
-        <p className="rim-tquiet">Change the conditions to see the rate. Blank inputs take the default shown; the handbook’s limits are under each one.</p>
+      </Card>
+      <Card as="section" aria-labelledby="cov-try">
+        <CardHeader id="cov-try" title="Try it" />
+        <p className="text-muted sm wrap-anywhere m-0">Change the conditions to see the rate. Blank inputs take the default shown; the handbook’s limits are under each one.</p>
         <CovariateCalculator recordId={rec.id} inputs={cov.inputs || []} unit={m.rate_unit} values={values} onChange={setValues} idPrefix="try" />
-      </section>
+      </Card>
       {(rec.failure_modes || []).length > 0 && (
-        <section className="card">
-          <h2 className="lib-h">Failure modes it covers</h2>
+        <Card as="section">
+          <CardHeader title="Failure modes it covers" />
           <ul>{rec.failure_modes.map((f) => <li key={f}>{f}</li>)}</ul>
-        </section>
+        </Card>
       )}
-      <section className="card">
-        <h2 className="lib-h">Source and licence</h2>
+      <Card as="section">
+        <CardHeader title="Source and licence" />
         <p>{cite.title}{cite.report ? ` (${cite.report})` : ""}, {cite.table}, p. {cite.page}, {cite.year}.</p>
-        {d.disclaimer && <p className="lib-disclaimer"><strong>Not endorsed by the Navy.</strong> {d.disclaimer}</p>}
-        {source?.licence && <p className="rim-tquiet">{source.licence.name}.</p>}
+        {d.disclaimer && <Callout tone="warning" role={null} className="lib-disclaimer"><strong>Not endorsed by the Navy.</strong> {d.disclaimer}</Callout>}
+        {source?.licence && <p className="text-muted sm wrap-anywhere m-0">{source.licence.name}.</p>}
         {(d.caveats || []).length > 0 && <ul>{d.caveats.filter((c) => c !== d.disclaimer).map((c) => <li key={c}>{c}</li>)}</ul>}
-      </section>
+      </Card>
     </div>
   );
 }
@@ -450,13 +459,13 @@ export function LibraryRecord() {
     return (
       <div className="app">
         <PageHeader crumbs={crumbsFor(source || { id: sourceId })} title="Record not found" />
-        <div className="card" role="alert">
+        <Card role="alert">
           <p className="mt-0">We couldn't find this record. It may have been removed, or the link may be mistyped.</p>
           <p className="mb-0">
             {source && <><Link to={sourcePath(source.id)}>See {source.short_name || source.name}</Link> · </>}
             <Link to={LIBRARY_PATH}>The library</Link> · <Link to="/models">All models</Link>
           </p>
-        </div>
+        </Card>
       </div>
     );
   }
@@ -465,55 +474,55 @@ export function LibraryRecord() {
       <PageHeader crumbs={crumbsFor(source || { id: sourceId }, true)} title={rec?.label || "Record"}
                   meta={rec ? `${KIND[rec.kind] || rec.kind} · ${lib ? "Your library" : BASIS[rec.basis] || rec.basis}` : null}
                   primary={brief ? (
-                    <span className="lib-actions">
+                    <span className="cluster">
                       <Actions rec={brief} inline />
                       {lib && !lib.read_only && <button type="button" className="secondary sm danger" onClick={onRemove}>Remove from library</button>}
                     </span>
                   ) : null} />
-      {error && <div className="card error" role="alert">{error}</div>}
+      {error && <Callout tone="danger">{error}</Callout>}
       {!rec && !error && <Loading card />}
       {rec && isCovariate(rec) && <CovariateRecord rec={rec} d={d} source={source} />}
       {rec && !isCovariate(rec) && (
-        <div className="lib-record">
-          <section className="card">
-            <h2 className="lib-h">What it is</h2>
+        <div className="lib-record stack gap-6">
+          <Card as="section">
+            <CardHeader title="What it is" />
             <p>{rec.name}{rec.failure_mode?.name ? `: ${rec.failure_mode.name}` : ""}{rec.failure_mode?.meaning ? `. ${rec.failure_mode.meaning}` : "."}</p>
-            <dl className="ml-dl">
-              <dt>Distribution</dt><dd>{life ? lifeWords(rec.distribution, rec.units?.as_given) : distributionWords(rec.distribution)}</dd>
+            <dl className="lib-dl">
+              <Fact label="Distribution">{life ? lifeWords(rec.distribution, rec.units?.as_given) : distributionWords(rec.distribution)}</Fact>
               {life ? (
                 <>
-                  <dt>Mean life</dt><dd>{summary.mean == null ? "Not finite for these parameters" : `${sig(summary.mean)} ${rec.units?.as_given}`}</dd>
-                  {summary.b10 != null && <><dt>B10 life</dt><dd>{sig(summary.b10)} {rec.units?.as_given}</dd></>}
-                  {summary.median != null && <><dt>Median</dt><dd>{sig(summary.median)} {rec.units?.as_given}</dd></>}
-                  <dt>5–95% lives</dt><dd>{rangeText(summary)} {rec.units?.as_given}</dd>
+                  <Fact label="Mean life">{summary.mean == null ? "Not finite for these parameters" : `${sig(summary.mean)} ${rec.units?.as_given}`}</Fact>
+                  {summary.b10 != null && <Fact label="B10 life">{sig(summary.b10)} {rec.units?.as_given}</Fact>}
+                  {summary.median != null && <Fact label="Median">{sig(summary.median)} {rec.units?.as_given}</Fact>}
+                  <Fact label="5–95% lives">{rangeText(summary)} {rec.units?.as_given}</Fact>
                 </>
               ) : (
                 <>
-                  <dt>Mean</dt><dd>{sig(summary.mean)} {valueUnits}{given ? ` (${given}, as the source gives it)` : ""}</dd>
-                  {summary.median != null && <><dt>Median</dt><dd>{sig(summary.median)}</dd></>}
-                  <dt>5–95%</dt><dd>{rangeText(summary)}{summary.error_factor ? ` (error factor ${sig(summary.error_factor)})` : ""}</dd>
+                  <Fact label="Mean">{sig(summary.mean)} {valueUnits}{given ? ` (${given}, as the source gives it)` : ""}</Fact>
+                  {summary.median != null && <Fact label="Median">{sig(summary.median)}</Fact>}
+                  <Fact label="5–95%">{rangeText(summary)}{summary.error_factor ? ` (error factor ${sig(summary.error_factor)})` : ""}</Fact>
                 </>
               )}
-              <dt>Units</dt><dd>{valueUnits}: {unitsMeaning(rec.kind, valueUnits)}</dd>
+              <Fact label="Units">{valueUnits}: {unitsMeaning(rec.kind, valueUnits)}</Fact>
               {rec.kind === "rate" && ["gamma", "lognormal"].includes(rec.distribution?.family) && (
-                <><dt>As a model</dt><dd>
+                <Fact label="As a model">
                   Use as a model… saves an exponential at the mean rate and keeps this {rec.distribution.family} on the
                   rate (times to failure are exponential at a plant’s rate; the {rec.distribution.family} is how that rate
                   varies from plant to plant). The model’s page shows the 5–95% range across plants beside each value.
                   {/per foot/i.test(valueUnits) ? " Give the pipe’s length: the model is for that length." : ""}
                   {" "}Its covariates (below) say what else it needs.
-                </dd></>
+                </Fact>
               )}
-              {life && evidenceWords(rec.evidence) && <><dt>Evidence</dt><dd>{evidenceWords(rec.evidence)}</dd></>}
-              {!life && rec.evidence?.failures != null && <><dt>Evidence</dt><dd>{[rec.evidence.failures != null && `${rec.evidence.failures} failures`,
-                rec.evidence.demands && `${Number(rec.evidence.demands).toLocaleString("en-AU")} demands`,
-                rec.evidence.components && `${rec.evidence.components} components`, rec.evidence.period, rec.evidence.method].filter(Boolean).join(" · ")}</dd></>}
-              {rec.notes && <><dt>Notes</dt><dd className="lib-notes">{rec.notes}</dd></>}
+              {life && evidenceWords(rec.evidence) && <Fact label="Evidence">{evidenceWords(rec.evidence)}</Fact>}
+              {!life && rec.evidence?.failures != null && <Fact label="Evidence">{[rec.evidence.failures != null && `${rec.evidence.failures} failures`,
+                rec.evidence.demands && `${formatCount(rec.evidence.demands)} demands`,
+                rec.evidence.components && `${rec.evidence.components} components`, rec.evidence.period, rec.evidence.method].filter(Boolean).join(" · ")}</Fact>}
+              {rec.notes && <Fact label="Notes" className="lib-notes">{rec.notes}</Fact>}
             </dl>
-          </section>
+          </Card>
           {pts && (
-            <section className="card">
-              <h2 className="lib-h">The distribution</h2>
+            <Card as="section">
+              <CardHeader title="The distribution" />
               <Plot data={[{ x: pts.x, y: pts.y, mode: "lines", line: { color: ACCENT, width: 2 }, name: "Density" }]}
                     layout={{ height: 260,
                       // Powers of ten on the log axis (not "1.0000005e-12"); the density in SI prefixes.
@@ -522,18 +531,18 @@ export function LibraryRecord() {
                           title: { text: rec.kind === "per_demand" ? "Probability per demand" : "Failure rate (per hour)" } },
                       yaxis: { title: { text: "Density" }, rangemode: "tozero", exponentformat: "SI", showexponent: "all" } }}
                     download={`${rec.label} — distribution`} />
-            </section>
+            </Card>
           )}
           {(d.covariates || []).length > 0 && <RecordTry rec={rec} inputs={d.covariates} />}
           {(d.components || []).length > 0 && (
-            <section className="card">
-              <h2 className="lib-h">Part of {d.components.length === 1 ? "a component" : "these components"}</h2>
-              <p className="rw-fhelp">With the component’s other failure modes, for its chance of failing over a period.</p>
+            <Card as="section">
+              <CardHeader title={<>Part of {d.components.length === 1 ? "a component" : "these components"}</>} />
+              <p className="rw-fhelp text-muted xs">With the component’s other failure modes, for its chance of failing over a period.</p>
               <ul>{d.components.map((c) => <li key={c.id}><Link to={componentPath(c.id)}>{c.label}</Link> ({c.modes} failure modes)</li>)}</ul>
-            </section>
+            </Card>
           )}
-          <section className="card">
-            <h2 className="lib-h">Source and licence</h2>
+          <Card as="section">
+            <CardHeader title="Source and licence" />
             {lib ? (
               <>
                 <p>
@@ -541,19 +550,19 @@ export function LibraryRecord() {
                   {link ? (link.exists
                     ? <>, a snapshot of the model <Link to={`/models/m/${link.id}`}>{link.name}</Link> when it was added</>
                     : <>, a snapshot of the model {link.name || rec.model?.name} (since deleted) when it was added</>) : ""}
-                  {rec.created_at ? ` on ${formatDate(new Date(rec.created_at))}` : ""}.
+                  {rec.created_at ? ` on ${formatDate(rec.created_at)}` : ""}.
                   {" "}A later refit of the model doesn’t change this record.
                 </p>
-                {lib.notes ? <p className="lib-notes rim-tquiet">{lib.notes}</p> : <p className="rim-tquiet">No notes or licence text on this library yet.</p>}
+                {lib.notes ? <p className="text-muted sm lib-notes wrap-anywhere m-0">{lib.notes}</p> : <EmptyState inline>No notes or licence text on this library yet.</EmptyState>}
               </>
             ) : (
               <>
                 <p>{cite.title || source?.title}{cite.report ? ` (${cite.report})` : ""}{cite.table ? `, ${cite.table}` : ""}{cite.page ? `, p. ${cite.page}` : ""}{cite.year ? `, ${cite.year}` : ""}.</p>
-                {source?.licence && <p className="rim-tquiet">{source.licence.name}. {source.licence.attribution}</p>}
+                {source?.licence && <p className="text-muted sm wrap-anywhere m-0">{source.licence.name}. {source.licence.attribution}</p>}
               </>
             )}
             {(d.caveats || []).length > 0 && <ul>{d.caveats.map((c) => <li key={c}>{c}</li>)}</ul>}
-          </section>
+          </Card>
         </div>
       )}
     </div>

@@ -131,4 +131,5 @@ def test_an_interval_past_the_data_says_how_far_past():
     out = beyond_data(20200.0, 11800.0)
     assert out["data_end"] == 11800.0 and out["times"] == pytest.approx(1.712, abs=1e-3)
     assert out["note"].startswith("This is 1.7× the longest record in the data (11,800)")
+    assert beyond_data(1080.0, 1040.0)["note"].startswith("This is just past the longest record in the data (1,040)")
     assert beyond_data(9000.0, 11800.0) is None and beyond_data(20200.0, None) is None

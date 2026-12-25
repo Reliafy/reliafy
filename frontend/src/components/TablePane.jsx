@@ -1,6 +1,7 @@
 import { CloseIcon } from "./icons.jsx";
 import "./RcmWorksheet.css";
 import "./TablePane.css";
+import IconButton from "./ui/IconButton.jsx";
 
 // Work that fills the Explorer's table area on the Modelling tab, the tree kept beside it (Fit a
 // life model…, Add a prediction…): a heading saying what it does and the position it's for
@@ -39,8 +40,8 @@ export default function TablePane({ title, subject, phone = false, busy = false,
           <div className="rw-panel-btns">
             {actions}
             {!phone && (
-              <button type="button" className="ghost sm rw-x" onClick={onClose} disabled={busy}
-                      aria-label={closeLabel || `Close ${title.toLowerCase()}`} title="Back to the table (Esc)"><CloseIcon /></button>
+              <IconButton onClick={onClose} disabled={busy}
+                          label={closeLabel || `Close ${title.toLowerCase()}`} title="Back to the table (Esc)"><CloseIcon /></IconButton>
             )}
           </div>
         )}

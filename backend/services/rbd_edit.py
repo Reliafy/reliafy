@@ -18,10 +18,11 @@ Ops (plain dicts, already shape-checked by the MCP layer's pydantic models)::
      "safety_function"?, "target_sil"?, "costs"?: {"downtime_rate"?, "horizon"?, "discount_rate"?},
      "production"?: {"demand"?, "unit"?, "period"?}}
     {"op": "add_ccf", "members": [...], "beta": ..., "basis"?, "mgl"?: [gamma, ...], "id"?}
+    {"op": "add_ccf", "members": [...], "alpha": [alpha_1, ...], "testing"?, "basis"?, "id"?}
     {"op": "remove_ccf", "id": ...}
 
 Layout: whenever an op changes which nodes exist or how they connect, the
-whole diagram is re-laid out with :func:`rbd_graph.layout_graph` — the same
+whole diagram is re-laid out with :func:`rbd_graph.arrange` — the same
 layered left-to-right layout ``change rbd_create`` gives a new diagram (and the
 builder's Auto-arrange), so new and rewired blocks never overlap. Positions
 can't simply be cleared: the builder loads saved nodes as they are and needs
@@ -55,8 +56,8 @@ _FIELD_TYPES = {
     # A repairable block's costs and maintenance (#99, #100, #156, #157).
     "instant_repair": ("component",),
     "costs": ("component", "standby"),
-    "preventive": ("component",),
-    "inspection": ("component",),
+    "preventive": ("component", "series", "parallel"),  # n identical: every unit's
+    "inspection": ("component", "series", "parallel"),
     "maintenance_group": ("component",),
     "crew_priority": ("component", "standby"),
     "repair_one_at_a_time": ("standby",),
@@ -66,15 +67,20 @@ _FIELD_TYPES = {
     "repair_quality": ("component",),
     # When a block on a fitted repairable model is replaced with a new one (#367).
     "replacement": ("component",),
+    # Its chance of starting when the window starts with a demand (rbd_start_chance).
+    "start_chance": ("component",),
     # Throughput while it works (#122).
     "capacity": ("component", "standby"),
     # A regression block's covariates over time (#52).
     "covariate_schedules": ("component", "series", "parallel"),
+    # Pinned working (never fails: a frame, a base) or failed (rbd_graph.check_state).
+    "state": rbd_graph.STATE_TYPES,
 }
 UPDATE_FIELDS = ("label", *_FIELD_TYPES)
 #: Block settings ``update_node``'s ``clear`` can remove.
 CLEARABLE = ("costs", "preventive", "inspection", "maintenance_group", "crew_priority", "instant_repair",
-             "repair_one_at_a_time", "repair_quality", "capacity", "covariate_schedules", "duty", "replacement")
+             "repair_one_at_a_time", "repair_quality", "capacity", "covariate_schedules", "duty", "replacement",
+             "start_chance", "state")
 
 
 class EditError(ValueError):
@@ -258,9 +264,24 @@ class _Editor:
                     group["mgl"] = list(g["mgl"])[:len(members) - 2]
                     if not group["mgl"]:
                         group.pop("mgl")
+                alpha_note = ""
+                if g.get("alpha"):
+                    # Alpha factors count events by how many of the group they failed, so they
+                    # fit only its size: the group keeps the share they put down to the shared
+                    # cause as a beta factor.
+                    from backend.services import rbd_ccf_models
+
+                    try:
+                        beta = rbd_ccf_models.effective_beta(g)
+                    except Exception:  # noqa: BLE001 - a broken group keeps its stored beta
+                        beta = g.get("beta")
+                    for key in ("alpha", "testing"):
+                        group.pop(key, None)
+                    group["beta"] = beta
+                    alpha_note = f"; its alpha factors fit {len(g['members'])} members, so it's a beta factor now (β {beta:g})"
                 groups.append(group)
                 notes.append(f"left common-cause group {g.get('id')}"
-                             + ("; its last Greek letter went with it" if g.get("mgl") else ""))
+                             + ("; its last Greek letter went with it" if g.get("mgl") else "") + alpha_note)
             else:
                 notes.append(f"dropped common-cause group {g.get('id')} (under 2 members)")
         if notes:
@@ -332,6 +353,7 @@ class _Editor:
                 except rbd_tvc.ScheduleError as exc:
                     raise EditError(f"{where}: {exc}") from None
             rbd_graph.check_counts(ntype, data, where)
+            rbd_graph.check_state(ntype, data, where)
             node["data"] = data
         parts = [f"updated {', '.join(changes)}"] if changes else []
         if clear:
@@ -434,7 +456,7 @@ class _Editor:
         merged = dict(self.graph.get("costs") or {})
         parts = []
         names = {"downtime_rate": "system downtime cost", "horizon": "ownership horizon",
-                 "discount_rate": "discount rate"}
+                 "discount_rate": "discount rate", "downtime_threshold": "downtime threshold"}
         for key, name in names.items():
             if costs.get(key) is None:
                 continue
@@ -445,11 +467,41 @@ class _Editor:
             else:
                 merged.pop(key, None)
                 parts.append(f"{name} cleared")
+        if costs.get("contract") is not None:
+            parts.append(self._set_contract(merged, costs["contract"]))
         if merged:
             self.graph["costs"] = merged
         else:
             self.graph.pop("costs", None)
         return parts
+
+    @staticmethod
+    def _set_contract(merged: dict, given) -> str:
+        """``set costs``' availability contract (gap 4.6): fields given replace the contract's,
+        0 clears an optional one, and {} or a target of 0 clears the contract."""
+        from backend.services import rbd_downtime_risk
+        from backend.services.rbd_analysis import AnalysisError
+
+        given = dict(given or {})
+        if not given or given.get("target") in (0, 0.0):
+            merged.pop("contract", None)
+            return "availability contract cleared"
+        terms = dict(merged.get("contract") or {})
+        for key in ("target", "penalty_per_point", "bonus_per_point", "cap", "period"):
+            if given.get(key) is None:
+                continue
+            if given[key] in (0, 0.0) and key in ("bonus_per_point", "cap", "period"):
+                terms.pop(key, None)
+            else:
+                terms[key] = float(given[key])
+        try:
+            parsed = rbd_downtime_risk.parse({"costs": {"contract": terms}})["contract"]
+        except AnalysisError as exc:
+            raise EditError(str(exc)) from None
+        if parsed is None:
+            raise EditError("An availability contract needs its target availability (%) and penalty per point short.")
+        merged["contract"] = terms
+        return f"availability contract: {parsed['target']:g}% target, {parsed['penalty_per_point']:g} a point short"
 
     def _set_repairable_settings(self, op: dict) -> list[str]:
         """``set``'s repairable-diagram settings (#156, #157) and costs (#219)."""
@@ -505,10 +557,33 @@ class _Editor:
     def add_ccf(self, op: dict) -> str:
         # In a repairable diagram a group is followed over time (RePyability
         # 0.12, #226) where its chains take it; validation says when not.
-        try:
-            beta = float(op.get("beta"))
-        except (TypeError, ValueError):
-            raise EditError("beta must be a number.") from None
+        shock_spec = op.get("shocks")
+        if shock_spec:
+            return self._add_shocks(op, shock_spec)
+        alpha = op.get("alpha")
+        if alpha:
+            # The alpha factors (alpha_1 … alpha_m, one per member, adding up to 1): beta is what they imply.
+            from backend.services import rbd_ccf_models
+
+            if op.get("beta") is not None or op.get("mgl"):
+                raise EditError("give alpha (the alpha factors) or beta (with mgl for MGL), not both.")
+            members_given = list(dict.fromkeys(op.get("members") or []))
+            if len(alpha) != len(members_given):
+                raise EditError(f"an alpha-factor group of {len(members_given)} members takes {len(members_given)} "
+                                f"alpha factors (alpha_1 … alpha_{len(members_given)}); got {len(alpha)}.")
+            try:
+                values = rbd_ccf_models.alphas({"alpha": list(alpha)}, "alpha")
+                scheme = rbd_ccf_models.testing({"testing": op.get("testing")}, "testing")
+                beta = rbd_ccf_models.implied_beta(values, scheme)
+            except Exception as exc:  # noqa: BLE001 - its own words
+                raise EditError(str(exc)) from None
+            if not 0 < beta < 1:
+                raise EditError("alpha_1 is 1: no failure is shared, so there is no common cause to group.")
+        else:
+            try:
+                beta = float(op.get("beta"))
+            except (TypeError, ValueError):
+                raise EditError("beta must be a number (or give alpha, the alpha factors).") from None
         if not 0 < beta < 1:
             raise EditError(f"beta = {beta:g} is out of range — it's the fraction of each component's failures "
                             "that are shared-cause, 0 < beta < 1 (typically 0.01–0.2).")
@@ -535,6 +610,10 @@ class _Editor:
                 i += 1
             gid = f"ccf-{i}"
         group = {"id": gid, "members": members, "beta": beta}
+        if alpha:
+            group["alpha"] = values
+            if scheme != "staggered":
+                group["testing"] = scheme
         if basis is not None:
             # Optional (#210): the rate basis is the lifetime default.
             group["basis"] = basis
@@ -555,7 +634,52 @@ class _Editor:
         shown = f"; {basis} basis" if basis is not None else ""
         if mgl:
             shown += "; MGL " + ", ".join(f"{x:g}" for x in group["mgl"])
+        if alpha:
+            shown += "; alpha factors " + ", ".join(f"{x:g}" for x in group["alpha"]) + (
+                f", {scheme}" if scheme != "staggered" else "")
         return f"added common-cause group {gid} ({', '.join(members)}; beta {beta:g}{shown})"
+
+    def _add_shocks(self, op: dict, spec) -> str:
+        """A shock group: outside events at ``rate`` per unit of the diagram's time, each failing every
+        member (or each with chance ``p``), on top of the members' own lives."""
+        from backend.services import rbd_ccf_models
+
+        if op.get("beta") is not None or op.get("mgl") or op.get("alpha"):
+            raise EditError("give shocks, or beta (with mgl) or alpha, not both.")
+        if self.graph.get("repairable"):
+            raise EditError(rbd_ccf_models.SHOCKS_REPAIRABLE.format(where="shocks"))
+        if not isinstance(spec, dict):
+            raise EditError("shocks must be {rate, p}: shocks per unit of the diagram's time, and the chance each "
+                            "fails a member (default 1).")
+        group_spec = {k: spec[k] for k in ("rate", "p", "lethal_rate") if spec.get(k) is not None}
+        try:
+            rate, p, lethal = rbd_ccf_models.shocks({"shocks": group_spec}, "shocks")
+        except Exception as exc:  # noqa: BLE001 - its own words
+            raise EditError(str(exc)) from None
+        members = list(dict.fromkeys(op.get("members") or []))
+        if not 2 <= len(members) <= rbd_ccf_models.SHOCK_MAX_MEMBERS:
+            raise EditError(f"a shock group takes 2 to {rbd_ccf_models.SHOCK_MAX_MEMBERS} distinct component blocks.")
+        groups = list(self.graph.get("ccf_groups") or [])
+        grouped = {m: g.get("id") for g in groups for m in g.get("members") or []}
+        for m in members:
+            if self.node(m).get("type") != "component":
+                raise EditError(f"'{m}' isn't a component block — common-cause groups couple component blocks.")
+            if m in grouped:
+                raise EditError(f"'{m}' is already in common-cause group {grouped[m]} (remove_ccf it first).")
+        taken = {g.get("id") for g in groups}
+        gid = op.get("id")
+        if gid and gid in taken:
+            raise EditError(f"common-cause group id '{gid}' is already in use.")
+        if not gid:
+            i = 1
+            while f"ccf-{i}" in taken:
+                i += 1
+            gid = f"ccf-{i}"
+        group = {"id": gid, "members": members,
+                 "shocks": {"rate": rate, "p": p, **({"lethal_rate": lethal} if lethal else {})}}
+        self._set_ccf([*groups, group])
+        return (f"added common-cause group {gid} ({', '.join(members)}; shocks about once every {1 / rate:g} "
+                f"units of time{f', each failing a member with chance {p:g}' if p < 1 else ''})")
 
     def remove_ccf(self, op: dict) -> str:
         gid = op["id"]
@@ -619,5 +743,5 @@ def apply_ops(
     relaid = ed.topology_changed
     if relaid:
         nodes = [{k: v for k, v in n.items() if k != "positionAbsolute"} for n in ed.nodes]
-        ed.graph["nodes"] = rbd_graph.layout_graph(nodes, ed.edges)
+        ed.graph["nodes"] = rbd_graph.arrange(nodes, ed.edges, network=bool(ed.graph.get("network")))
     return EditResult(graph=ed.graph, name=ed.name, applied=applied, relaid_out=relaid)

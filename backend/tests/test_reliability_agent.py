@@ -7,11 +7,9 @@ Reliafy-side tool execution (``_execute_tool``) is tested for real against a
 mongomock db.
 """
 
-import io
 import json
 
 import mongomock
-import pandas as pd
 from fastapi.testclient import TestClient
 
 U = "agent-user"

@@ -72,6 +72,43 @@ def test_the_one_parameter_distributions_still_fit_one_failure(dist):
     assert r["params"]
 
 
+def _checks(found=1, checks=46):
+    return pd.DataFrame({"hours": [6000.0] * checks, "result": ["finding"] * found + ["clear"] * (checks - found)})
+
+
+@pytest.mark.parametrize("dist", ["weibull", "lognormal"])
+def test_words_read_as_failed_are_not_told_about_codes(dist):
+    """One finding in 46 checks, each word already said to mean failed or running: nothing is the
+    wrong way round, so the message says what the rows can still give instead of the 0/1 codes."""
+    with pytest.raises(FitError) as e:
+        fitting.fit(dist, _checks(), {"x": "hours", "c": "result"}, options={"c_map": {"finding": 0, "clear": 1}})
+    msg = str(e.value)
+    assert "Only 1 of the 46 rows is a failure" in msg and "at least two observed failures" in msg
+    assert "0 = the unit failed" not in msg and "invert" not in msg
+    assert fitting.PRIOR_WAY in msg and "an Exponential" in msg and f"{fitting.PER_CHECK_WAY} (1 in 46)" in msg
+
+
+def test_no_failure_in_words_keeps_the_zero_failure_bound_and_the_ways_on():
+    with pytest.raises(FitError) as e:
+        fitting.fit("weibull", _checks(0), {"x": "hours", "c": "result"}, options={"c_map": {"finding": 0, "clear": 1}})
+    msg = str(e.value)
+    assert "nothing for Weibull to fit" in msg and "zero-failure bound" in msg
+    assert "0 = the unit failed" not in msg
+    assert "(0 in 46)" in msg and "an Exponential" not in msg
+
+
+def test_a_window_has_no_codes_and_no_prior():
+    """Found failed at one check, the rest clear at theirs: a prior takes one time per row, so it isn't offered."""
+    df = pd.DataFrame({"clear_at": [None] + [6000.0] * 45, "found_at": [6000.0] + [None] * 45})
+    with pytest.raises(FitError) as e:
+        fitting.fit("weibull", df, {"xl": "clear_at", "xr": "found_at"})
+    msg = str(e.value)
+    assert "Only 1 of the 46 rows" in msg and "0 = the unit failed" not in msg
+    assert fitting.PRIOR_WAY not in msg and "(1 in 46)" in msg
+    # And what the message offers does fit.
+    assert fitting.fit("exponential", df, {"xl": "clear_at", "xr": "found_at"})["params"]
+
+
 def test_a_mixture_gets_the_same_guard():
     with pytest.raises(FitError, match="0 = the unit failed"):
         fitting.fit("mixture", _df(), {"x": "Time", "c": "Censored"})

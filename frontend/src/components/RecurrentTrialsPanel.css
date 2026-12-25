@@ -1,0 +1,15 @@
+/* Success or failure trials typed a block a row (RecurrentTrialsPanel.jsx): the reliability each row works out to
+   beside its counts, and the row's × at the end. */
+.trials-entry { max-width: 640px; }
+.trials-row { display: grid; grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr) minmax(0, 1fr) 84px 34px; gap: var(--space-2); align-items: center; }
+.trials-row .ctl { width: 100%; min-width: 0; }
+.trials-row output { text-align: right; font-size: var(--fs-14); line-height: var(--lh-14); font-variant-numeric: tabular-nums; }
+.trials-head { font-size: var(--fs-13); line-height: var(--lh-13); font-weight: 500; }
+.trials-head span:nth-child(4) { text-align: right; }
+.trials-model { width: 320px; max-width: 100%; }
+/* On a phone a block's name has its own line, so it can be read. */
+@media (max-width: 720px) {
+  .trials-row { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) 64px 40px; gap: var(--space-1-5); padding-bottom: var(--space-2); }
+  .trials-row > :first-child { grid-column: 1 / -1; }
+  .trials-head { padding-bottom: 0; }
+}

@@ -3,6 +3,7 @@ changes the SQLite graph keeps for a mirror, the graph queries' Python answers,
 and a mirror's trouble never reaching a request or the hourly job. (With a
 Neo4j: test_maintenance_neo4j.py.)"""
 
+from backend.maintenance import runtime as maintenance_runtime
 import json
 
 import pytest
@@ -45,6 +46,7 @@ def test_changes_record_the_last_event_to_write_each_node_and_edge(m):
 
 
 @pytest.mark.sqlite_only
+@pytest.mark.no_rebuild_check  # writes the graph without the log on purpose
 def test_a_graph_kept_before_changes_were_counts_them_from_where_it_was(tmp_path):
     path = str(tmp_path / "g.sqlite")
     store = GraphStore(path, PROJECTORS)
@@ -129,7 +131,6 @@ class _Unreachable:
 @pytest.mark.sqlite_only
 def test_neo4j_unreachable_never_fails_a_write_or_the_hourly_job(m, monkeypatch):
     from backend import config
-    from backend.routers import maintenance as router
     from backend.services import content_jobs
 
     mirror = mirror_mod.Neo4jMirror(m.s, _Unreachable(), namespace="x", orgs=[ORG]).attach()
@@ -138,7 +139,7 @@ def test_neo4j_unreachable_never_fails_a_write_or_the_hourly_job(m, monkeypatch)
     got = mirror_mod.catch_up(m.s)
     assert got["step"] == "maintenance_mirror" and "OSError" in got["error"]
 
-    monkeypatch.setattr(router, "_store", m.s)
+    monkeypatch.setattr(maintenance_runtime, "_store", m.s)
     monkeypatch.setattr(config, "MAINTENANCE_GRAPH_MIRROR", "neo4j")
     step = content_jobs._maintenance_graph_step(dry_run=False)
     assert "error" in step and json.dumps(step)

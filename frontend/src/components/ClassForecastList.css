@@ -1,0 +1,2 @@
+/* Forecasts' second list, the position classes: the class forecast opened under the list. */
+.class-forecast-open { padding-top: var(--space-3); border-top: 1px solid var(--border-subtle); }

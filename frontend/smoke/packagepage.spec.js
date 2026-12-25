@@ -31,7 +31,7 @@ for (const width of [1440, 400]) {
     const pane = page.getByRole("region", { name: "Edit package" });
     await expect(pane).toBeVisible();
     await expect(page.getByRole("dialog")).toHaveCount(0);
-    await pane.getByLabel("Trade (optional)").fill("Fitter");
+    await pane.getByLabel("Trade", { exact: true }).fill("Fitter");
     await choose(pane.getByLabel(`Grease ${tag}: on which visits`), "every");
     await pane.getByRole("button", { name: "Save changes" }).click();
     await expect(page.getByRole("status")).toHaveText("Saved.");

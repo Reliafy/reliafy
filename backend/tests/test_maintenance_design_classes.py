@@ -176,7 +176,7 @@ def test_the_routes(api):  # noqa: F811
     root = client.post("/api/maintenance/products", json={"name": "UAV", "part_number": "UAV-9"}).json()["id"]
     motor = client.post("/api/maintenance/positions", json={"name": "Motor 1", "parent_id": root,
                                                             "position_class": "Motor"}).json()["id"]
-    r = client.post(f"/api/maintenance/products/{root}/build", json={"serial": "0001", "dry_run": False})
+    r = client.post(f"/api/maintenance/products/{root}/build", json={"serial": "0001", "dry_run": False, "on": "2025-06-02"})
     assert r.status_code == 200, r.text
     classes = client.get("/api/maintenance/classes").json()["classes"]
     mine = next(c for c in classes if c.get("design_position_id") == motor)
@@ -191,7 +191,8 @@ def test_over_mcp(env):  # noqa: F811
         root = _ok(await _do(client, "maintenance", "products.create", name="UAV", part_number="UAV-8"))["id"]
         motor = _ok(await _do(client, "maintenance", "positions.create", name="Motor 1", parent_id=root,
                               position_class="Motor"))["id"]
-        _ok(await _do(client, "maintenance", "products.build", product_id=root, serial="0001", dry_run=False))
+        _ok(await _do(client, "maintenance", "products.build", product_id=root, serial="0001", dry_run=False,
+                      on="2025-06-02"))
         classes = _ok(await _list(client, "position_classes"))["classes"]
         mine = next(c for c in classes if c.get("design_position_id") == motor)
         life = _ok(await _get(client, "class_life_data", mine["class_key"]))

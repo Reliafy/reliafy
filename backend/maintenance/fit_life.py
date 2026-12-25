@@ -26,6 +26,8 @@ from __future__ import annotations
 import io
 
 import numpy as np
+from backend.maintenance import model_basis
+from backend.maintenance.core import errors as _errors
 
 DATA = ("position", "class", "both")
 METHODS = ("mle", "bayes")
@@ -33,16 +35,10 @@ DISTRIBUTIONS = ("weibull", "exponential", "lognormal", "best")
 WIDE = 20.0  # the class fit's life within a factor of this, when a weight below one needs it
 
 
-def _sv():
-    from backend.maintenance import service
-
-    return service
-
-
 def _refused(message: str, context: dict):
     """A refusal that still carries what the dialog shows beside it (the history used, its counts,
     the class's numbers): the preview answers it in words with these."""
-    err = _sv().Invalid(message)
+    err = _errors.Invalid(message)
     err.context = context
     return err
 
@@ -69,31 +65,32 @@ def _counts(rows: list[dict]) -> dict:
 
 
 def class_summary(m, position_id: str) -> dict | None:
-    """The class's pooled history in numbers: {name, positions, failures, suspensions}, or None."""
+    """The class's pooled history in numbers, as a fit counts it (an item fitted today has no life yet): {name,
+    positions, failures, suspensions}, or None."""
     p = m._get(position_id, "Position")
     key = m._class_key(p)
     if not key:
         return None
     try:
         data = m.class_life_data(key)
-    except _sv().NotFound:
+    except _errors.NotFound:
         return {"name": m._class_label(key), "class_key": key, "positions": 0, "failures": 0, "suspensions": 0}
+    failures, suspensions = model_basis.counts(data["rows"])
     return {"name": data["position_class"], "class_key": key, "positions": len({r["position_id"] for r in data["rows"]}),
-            "failures": data["failures"], "suspensions": data["suspensions"]}
+            "failures": failures, "suspensions": suspensions}
 
 
 def _rows(m, position_id: str, scope: str, texts: set, exclude, per: float) -> list[dict]:
     from backend.maintenance.position_models import _rows_for
 
-    sv = _sv()
     p = m._get(position_id, "Position")
     if scope == "class":
         name = m._class_key(p)
         if not name:
-            raise sv.Invalid(f"{p['name']} has no position class, so there's no class history to use.")
+            raise _errors.Invalid(f"{p['name']} has no position class, so there's no class history to use.")
         try:
             raw = m.class_life_data(name)["rows"]
-        except sv.NotFound:
+        except _errors.NotFound:
             raw = []
     else:
         raw = m.design_rollup(position_id)["life_data"]["rows"] if m._design_root_of(position_id) else m.life_data(position_id)
@@ -120,39 +117,37 @@ def fit(m, db, owners, hidden, position_id: str, data: str = "position", method:
     model | params | b10, ...} for method bayes (kind class is the class's history as a power prior;
     the others as bayes_life.baseline_from takes them: model_id; distribution, params, unit; b10,
     shape, unit). ``data`` both is this position's history with the class's history as the prior."""
-    import surpyval as sp
 
     from backend.services import bayes_life as bl
 
-    sv = _sv()
     if data not in DATA:
-        raise sv.Invalid(f"The data is one of {', '.join(DATA)}.")
+        raise _errors.Invalid(f"The data is one of {', '.join(DATA)}.")
     if method not in METHODS:
-        raise sv.Invalid(f"The method is one of {', '.join(METHODS)} (mle: a plain fit; bayes: with a prior).")
+        raise _errors.Invalid(f"The method is one of {', '.join(METHODS)} (mle: a plain fit; bayes: with a prior).")
     if distribution not in DISTRIBUTIONS:
-        raise sv.Invalid(f"The distribution is one of {', '.join(DISTRIBUTIONS)}.")
+        raise _errors.Invalid(f"The distribution is one of {', '.join(DISTRIBUTIONS)}.")
     p = m._get(position_id, "Position")
     if p.get("retired"):
-        raise sv.Invalid(f"{p['name']} has been retired: restore it first.")
+        raise _errors.Invalid(f"{p['name']} has been retired: restore it first.")
     prior = dict(prior or {})
     if data == "both":
         if prior and prior.get("kind") not in (None, "class"):
-            raise sv.Invalid("“Both” already uses the class's history as the prior; to use another prior, choose "
+            raise _errors.Invalid("“Both” already uses the class's history as the prior; to use another prior, choose "
                              "this position's history with that prior.")
         method, prior = "bayes", {"kind": "class"}
     if method == "bayes":
         if not prior:
             prior = {"kind": "class"}
         if data == "class" and prior.get("kind") == "class":
-            raise sv.Invalid("The class's pooled history is the data here, so it can't be the prior too: that would "
+            raise _errors.Invalid("The class's pooled history is the data here, so it can't be the prior too: that would "
                              "count it twice. Choose a saved model, numbers you know or a B10 as the prior.")
         if distribution == "best":
-            raise sv.Invalid("“Best of” is for a plain fit; with a prior, choose Weibull, exponential or lognormal.")
+            raise _errors.Invalid("“Best of” is for a plain fit; with a prior, choose Weibull, exponential or lognormal.")
     modes = m._mode_ids_on(position_id, failure_mode_ids)
     texts = {(m.s.node(m.org, mid) or {}).get("text", "").strip().lower() for mid in modes}
     cls = class_summary(m, position_id)
     if (data == "class" or prior.get("kind") == "class") and (cls is None or not cls["failures"] + cls["suspensions"]):
-        raise sv.Invalid(f"{p['name']} has no class history to use: " + (
+        raise _errors.Invalid(f"{p['name']} has no class history to use: " + (
             "it has no position class." if cls is None else f"no position of the class {cls['name']} has any history yet.")
             + " Choose this position's history, or another prior.")
 
@@ -165,14 +160,14 @@ def fit(m, db, owners, hidden, position_id: str, data: str = "position", method:
     try:
         per = bl.time_factor(unit)
     except bl.BayesError as err:
-        raise sv.Invalid(str(err)) from None
+        raise _errors.Invalid(str(err)) from None
     rows = _rows(m, position_id, "class" if data == "class" else "position", texts, exclude, per)
     counts = _counts(rows)
     context = {"rows": rows, "counts": counts, "class_history": cls, "unit": unit, "method": method, "data": data}
     try:
         return _fit_on(m, db, p, position_id, data, method, prior, distribution, modes, texts, trust, age, save, name,
                        note, replace_link_id, owner_id, cls, base, unit, per, rows, counts)
-    except sv.Invalid as err:
+    except _errors.Invalid as err:
         if getattr(err, "context", None) is None:
             raise _refused(str(err), context) from None
         raise
@@ -184,37 +179,37 @@ def _fit_on(m, db, p, position_id, data, method, prior, distribution, modes, tex
 
     from backend.services import bayes_life as bl
 
-    sv = _sv()
 
     if method == "mle":
         result, model = _mle(p, rows, counts, distribution, unit, data, cls)
         c = result.get("curves") or {}
+        live_id = result.pop("_live_id", None)
         if age and c.get("x") and c.get("sf"):
-            # Reliability at the age asked, read off the fitted curve (and its 90% band).
+            # Reliability at the age asked, read off the fitted curve, with its 90% one-sided lower bound at
+            # exactly that age (the app's rule for a chance of surviving; the plotted band stays two-sided).
             t = float(age)
-            at = lambda ys: float(np.interp(t, c["x"], ys)) if ys else None  # noqa: E731
-            result["at_age"] = {"age": t, "reliability": at(c["sf"]), "lower": at(c.get("sf_lower")),
-                                "upper": at(c.get("sf_upper"))}
+            result["at_age"] = {"age": t, "reliability": float(np.interp(t, c["x"], c["sf"])),
+                                "lower": _sf_lower_at(live_id, t), "upper": None, "bound": "lower"}
     else:
         if prior.get("kind") == "class":
             # The class's other positions: this one's own history is the data, so it isn't in the prior too.
             class_rows = [r for r in _rows(m, position_id, "class", texts, (), per) if r.get("position_id") != position_id]
             if not class_rows:
-                raise sv.Invalid(f"The class {cls['name']} has no history besides {p['name']}'s own, so there's no class "
+                raise _errors.Invalid(f"The class {cls['name']} has no history besides {p['name']}'s own, so there's no class "
                                  "prior to use: fit this position's history, or choose another prior.")
             base, priors, extra = _class_prior(sp, distribution, class_rows, trust, cls, unit)
             try:
                 bl.update(base, trust, rows, None, priors) if not extra else None
             except ValueError as err:
                 if "finite mass" not in str(err):
-                    raise sv.Invalid(f"The fit with that prior didn't work: {err}") from None
+                    raise _errors.Invalid(f"The fit with that prior didn't work: {err}") from None
                 base, priors, extra = _class_prior(sp, distribution, class_rows, trust, cls, unit, force_wide=True)
         else:
             priors, extra = prior_priors(base, trust)
         try:
             model, result, priors = bl.update(base, trust if base["source"] != "update" else "guide", rows, age, priors)
         except Exception as err:  # noqa: BLE001 - SurPyval refuses some posteriors in words: pass them on
-            raise sv.Invalid(f"The fit with that prior didn't work: {err}") from None
+            raise _errors.Invalid(f"The fit with that prior didn't work: {err}") from None
         result.update(method="bayes", interval_label=f"{bl.LEVEL:.0%} credible interval", data=data,
                       class_history=cls, prior_kind=prior.get("kind"))
         if extra:
@@ -242,7 +237,6 @@ def prior_base(prior: dict, distribution: str, db, owners, hidden=()) -> dict:
     ...} (bayes_life.baseline_from). Raises Invalid with the reason in words."""
     from backend.services import bayes_life as bl
 
-    sv = _sv()
     kind = (prior or {}).get("kind")
     if kind == "library":
         from backend.maintenance import library_models
@@ -254,7 +248,7 @@ def prior_base(prior: dict, distribution: str, db, owners, hidden=()) -> dict:
     try:
         return bl.baseline_from(db, owners, hidden, spec)
     except bl.BayesError as err:
-        raise sv.Invalid(str(err)) from None
+        raise _errors.Invalid(str(err)) from None
 
 
 def prior_priors(base: dict, trust: str):
@@ -272,7 +266,7 @@ def prior_priors(base: dict, trust: str):
     try:
         return bl.priors_for(base, trust), bl.belief_note(base)
     except bl.BayesError as err:
-        raise _sv().Invalid(str(err)) from None
+        raise _errors.Invalid(str(err)) from None
 
 
 def _class_prior(sp, distribution: str, class_rows: list[dict], trust: str, cls: dict, unit: str,
@@ -318,6 +312,21 @@ def _class_prior(sp, distribution: str, class_rows: list[dict], trust: str, cls:
     return base, priors, extra
 
 
+def _sf_lower_at(live_id, t: float):
+    """The 90% one-sided lower bound on the reliability at ``t`` (SurPyval's ``cb``, bound="lower"), or
+    None where the fit has none."""
+    from backend import fitting
+
+    if not live_id:
+        return None
+    try:
+        lower = fitting.confidence_bounds(live_id, on="sf", bound="lower", at=[t]).get("lower")
+    except Exception:  # noqa: BLE001 - the answer stands without its bound
+        return None
+    v = lower[0] if lower else None
+    return float(v) if v is not None and np.isfinite(v) else None
+
+
 def _mle(p, rows: list[dict], counts: dict, distribution: str, unit: str, data: str, cls):
     """A plain fit (maximum likelihood) in the shape the dialog shows, with 90% confidence bounds."""
     import pandas as pd
@@ -325,13 +334,12 @@ def _mle(p, rows: list[dict], counts: dict, distribution: str, unit: str, data: 
     from backend import fitting
     from backend.maintenance import loop
 
-    sv = _sv()
     used = [r for r in rows if r.get("used", True)]
     needed = 1 if distribution == "exponential" else loop.MIN_FAILURES
     if counts["failures"] < needed:
         hint = " With one failure, fit exponential (a constant failure rate), or use a prior." \
             if counts["failures"] == 1 and distribution != "exponential" else " Or fit with a prior."
-        raise sv.Invalid(f"{_words_for_data(data, cls)[0].upper()}{_words_for_data(data, cls)[1:]} has "
+        raise _errors.Invalid(f"{_words_for_data(data, cls)[0].upper()}{_words_for_data(data, cls)[1:]} has "
                          f"{counts['failures']} failure{'s' if counts['failures'] != 1 else ''}; a plain "
                          f"{distribution} fit needs at least {needed}.{hint}")
     df, mapping = _frame(pd, used)
@@ -378,6 +386,7 @@ def _mle(p, rows: list[dict], counts: dict, distribution: str, unit: str, data: 
         "mean": {"point": mttf.get("value"), "lower": mttf.get("lower"), "upper": None, "bound": "lower",
                  "level": life.get("confidence"), "kind": "confidence"} if mttf else None,
         "curves": out_curves, "words": words, "can_save": True,
+        "_live_id": (res.get("functions") or {}).get("model_id"),
         "label": f"{p['name']}: plain fit to {_words_for_data(data, cls)}",
     }
     return result, None
@@ -409,7 +418,7 @@ def _save(m, db, p, result, model, rows, modes, data, method, distribution, unit
 
     if method == "bayes":
         if model is None:
-            raise _sv().Invalid("There's no history to fit to yet: nothing to save.")
+            raise _errors.Invalid("There's no history to fit to yet: nothing to save.")
         doc = bl.save(db, owner, model, result, None, name, note)
         source = {"method": bl.METHOD, "label": result["label"], "baseline": result["baseline"]["name"],
                   "baseline_model_id": result["baseline"].get("model_id"), "trust": result["trust"]["id"],
@@ -441,20 +450,19 @@ def given_with_class_prior(m, position_id: str, rows: list[dict], distribution: 
 
     from backend.services import bayes_life as bl
 
-    sv = _sv()
     if distribution not in bl.DISTS:
-        raise sv.Invalid("With a prior, the distribution is weibull, exponential or lognormal.")
+        raise _errors.Invalid("With a prior, the distribution is weibull, exponential or lognormal.")
     cls = class_summary(m, position_id)
     if cls is None or not cls["failures"] + cls["suspensions"]:
-        raise sv.Invalid("That position has no class history to use as the prior.")
+        raise _errors.Invalid("That position has no class history to use as the prior.")
     class_rows = [r for r in _rows(m, position_id, "class", set(), (), 1.0) if r.get("position_id") != position_id]
     if not class_rows:
-        raise sv.Invalid("That position's class has no history besides its own to use as the prior.")
+        raise _errors.Invalid("That position's class has no history besides its own to use as the prior.")
     base, priors, extra = _class_prior(sp, distribution, class_rows, trust, cls, "days", force_wide=True)
     try:
         _, result, _ = bl.update(base, trust, rows, age, priors)
     except Exception as err:  # noqa: BLE001
-        raise sv.Invalid(f"The fit with that prior didn't work: {err}") from None
+        raise _errors.Invalid(f"The fit with that prior didn't work: {err}") from None
     result.update(method="bayes", interval_label=f"{bl.LEVEL:.0%} credible interval", class_history=cls)
     if extra:
         result["words"] = f"{result.get('words', '')} {extra}".strip()
@@ -471,23 +479,25 @@ def around_prior(prior: dict, distribution: str) -> dict:
     (90% of the prior between them; about the middle, else just between them), SurPyval's
     prior.around(about, between=(lo, hi)) or prior.between(lo, hi). A parameter left out is the data's
     alone. An exponential's may be given as its mean life (mean) instead of its rate. Returns the base
-    the update reads: {source: around, name (the belief in words), distribution, unit, params, priors}."""
+    the update reads: {source: around, name (the belief in words), spreads (each number's distribution
+    and spread in words), distribution, unit, params, priors}."""
+    import math
+
     import surpyval as sp
 
     from backend.services import bayes_life as bl
 
-    sv = _sv()
     dist_id = (prior.get("distribution") or distribution or "weibull").lower()
     if dist_id not in bl.DISTS:
-        raise sv.Invalid("Around a value, between two bounds takes a Weibull, exponential or lognormal.")
+        raise _errors.Invalid("Around a value, between two bounds takes a Weibull, exponential or lognormal.")
     given = prior.get("params") or {}
     if not isinstance(given, dict):
-        raise sv.Invalid("The prior's params are {name: {about, between: [low, high]}}.")
+        raise _errors.Invalid("The prior's params are {name: {about, between: [low, high]}}.")
     allowed = AROUND_PARAMS[dist_id]
     stray = sorted(set(given) - set(allowed))
     if stray:
-        raise sv.Invalid(f"A {dist_id} prior takes {', '.join(allowed)}; not {', '.join(stray)}.")
-    priors, words, params = {}, [], {}
+        raise _errors.Invalid(f"A {dist_id} prior takes {', '.join(allowed)}; not {', '.join(stray)}.")
+    priors, words, params, shape = {}, [], {}, []
     for name in allowed:
         spec = given.get(name)
         if not spec:
@@ -497,19 +507,19 @@ def around_prior(prior: dict, distribution: str) -> dict:
         about = bl._f(spec.get("about"))
         label = _AROUND_WORDS[name]
         if lo is None or hi is None:
-            raise sv.Invalid(f"Give {label} both bounds (between a low and a high), or leave it out.")
+            raise _errors.Invalid(f"Give {label} both bounds (between a low and a high), or leave it out.")
         if not lo < hi:
-            raise sv.Invalid(f"For {label}, the low bound must be below the high one.")
+            raise _errors.Invalid(f"For {label}, the low bound must be below the high one.")
         if about is not None and not lo < about < hi:
-            raise sv.Invalid(f"For {label}, “about” must lie between the bounds.")
+            raise _errors.Invalid(f"For {label}, “about” must lie between the bounds.")
         positive = name != "mu"
         if positive and lo <= 0:
-            raise sv.Invalid(f"{label[0].upper()}{label[1:]} is positive: give bounds above 0.")
+            raise _errors.Invalid(f"{label[0].upper()}{label[1:]} is positive: give bounds above 0.")
         key, lo_k, hi_k, about_k = name, lo, hi, about
         if name == "mean":  # an exponential's mean life, as its rate
             key, lo_k, hi_k, about_k = "failure_rate", 1 / hi, 1 / lo, (1 / about if about else None)
         if key in priors:
-            raise sv.Invalid("Give the exponential's rate or its mean life, not both.")
+            raise _errors.Invalid("Give the exponential's rate or its mean life, not both.")
         if about_k is not None:
             # Centred on the value said ("about"), not the middle of the bounds (bayes_life.about).
             priors[key], built = bl.about(about_k, lo_k, hi_k, positive=positive)
@@ -521,9 +531,14 @@ def around_prior(prior: dict, distribution: str) -> dict:
                          + (f" (widened from {bl.num(lo)}–{bl.num(hi)} to keep {bl.num(about)} in the middle)" if wide else ""))
         else:
             priors[key] = sp.prior.between(lo_k, hi_k)
+            built = (lo, hi)
             words.append(f"{label} 90% between {bl.num(lo)} and {bl.num(hi)}")
+        # The spread a reader can put in their own sum: half the 90% range, in standard deviations.
+        spread = (math.log(built[1] / built[0]) if positive else built[1] - built[0]) / (2 * bl.Z90)
+        shape.append(f"{label} log-normal, spread {bl.num(spread, 3)} on the log scale" if positive
+                     else f"{label} normal, standard deviation {bl.num(spread, 3)}")
     if not priors:
-        raise sv.Invalid("Give at least one parameter's bounds (the others are left to the data).")
+        raise _errors.Invalid("Give at least one parameter's bounds (the others are left to the data).")
     names = bl.DISTS[dist_id].parameter_names
-    return {"source": "around", "name": "; ".join(words), "distribution": dist_id, "unit": prior.get("unit") or "days",
+    return {"source": "around", "name": "; ".join(words), "spreads": "; ".join(shape), "distribution": dist_id, "unit": prior.get("unit") or "days",
             "params": params if all(n in params for n in names) else {}, "priors": priors}

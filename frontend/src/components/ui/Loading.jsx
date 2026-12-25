@@ -1,5 +1,6 @@
 import "./Loading.css";
 
+import Card from "./Card.jsx";
 // The one loading state: what sits where something will be while it loads.
 // Guideline: docs/design-system/components/Loading.md.
 //
@@ -35,11 +36,11 @@ export default function Loading({
   }
   const fields = shape === "fields";
   const body = (
-    <div className={"wait-rows view-loading" + (fields ? " wait-fields" : "") + (className && !card ? ` ${className}` : "")}
+    <div className={"wait-rows view-loading" + (fields ? " stack gap-4" : "") + (className && !card ? ` ${className}` : "")}
          role={label ? "status" : undefined}>
       {label && <span className="sr-only">{label}</span>}
       {Array.from({ length: rows }, (_, i) => fields ? (
-        <div className="wait-field" key={i} aria-hidden="true">
+        <div className="wait-field stack" key={i} aria-hidden="true">
           <span className="wait-bar wait-label" />
           <span className="wait-bar wait-box" />
         </div>
@@ -54,5 +55,5 @@ export default function Loading({
       ))}
     </div>
   );
-  return card ? <div className={"card loading-card" + (className ? ` ${className}` : "")}>{body}</div> : body;
+  return card ? <Card className={"loading-card" + (className ? ` ${className}` : "")}>{body}</Card> : body;
 }

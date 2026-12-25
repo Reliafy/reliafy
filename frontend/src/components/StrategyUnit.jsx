@@ -1,4 +1,6 @@
 import { unitInText } from "./unitText.js";
+import Field from "./ui/Field.jsx";
+import { TextInput } from "./ui/Controls.jsx";
 
 // The time unit of a Strategy tool's model: shown, not asked for, when the
 // model has one (a saved model brings its unit); a field only when it hasn't
@@ -15,10 +17,9 @@ export default function StrategyUnit({ model, unit, onUnit }) {
     );
   }
   return (
-    <label className="calc-t">
-      <span>Unit of the model's times</span>
-      <input type="text" placeholder="e.g. days" required aria-required="true" value={unit}
-             onChange={(e) => onUnit(e.target.value)} />
-    </label>
+    <Field label="Unit of the model's times">
+      <TextInput placeholder="e.g. days" required aria-required="true" value={unit}
+                 onChange={(e) => onUnit(e.target.value)} />
+    </Field>
   );
 }

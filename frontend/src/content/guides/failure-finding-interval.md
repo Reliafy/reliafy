@@ -9,8 +9,8 @@ order: 23
 ---
 
 Some failures announce themselves: a pump stops and the line goes quiet. Others
-don't. A relief valve that has seized, a trip that won't trip, a standby
-generator that won't start: each looks fine until the day it's needed. These
+don't. A relief valve that has seized, a trip that won't trip, a float
+switch that has stuck: each looks fine until the day it's needed. These
 are **hidden failures**, and the only way to find one before it matters is to
 test for it.
 
@@ -26,11 +26,11 @@ function**, choose where the non-repairable model comes from:
 
 - **Saved model** — a fit from your own failure data.
 - **Mean** — the mean life (MTBF) typed in, for a vendor or handbook MTBF.
-- **Parameters** — a distribution and its parameters typed in, for a handbook
+- **Type parameters** — a distribution and its parameters typed in, for a handbook
   or vendor figure.
 
 For a protective device the vendor figure is usually a constant failure rate.
-Choose **Parameters**, set the **Distribution** to **Exponential**, and enter
+Choose **Type parameters**, set the **Distribution** to **Exponential**, and enter
 the **Failure rate λ**. For a trip that fails, on average, once a year (8,760
 hours), that's 1 ÷ 8,760 = 0.000114 per hour. If you have the MTBF instead,
 choose **Mean** and type 8760. A rate above 1 per hour reads like an MTBF
@@ -41,8 +41,8 @@ Then set the **Target availability**, as a percentage: the share of time the
 device must be able to work when demanded. 99 is a common starting point; your
 safety study may set a stricter one. Type 99, not 0.99: a value of 1 or less
 asks "Did you mean 99%?" before anything is computed. A saved model brings its
-time unit; with parameters typed in, add the **Unit** (hours here) so the
-answer reads in it.
+time unit; with parameters typed in, add the **Unit of the
+model's times** (hours here) so the answer reads in it.
 
 Then the inputs that shape the answer:
 
@@ -56,19 +56,24 @@ Then the inputs that shape the answer:
   wearing-out device the two answers can differ several times over, so the
   result gives both.
 
-Press **Compute**.
+Press **Calculate**.
 
-![The failure-finding interval: test every 176 hours for 99% availability](/guides/img/ff-01-result.png)
+![The failure-finding interval: a test interval of 176 hours for 99% availability](/guides/img/ff-01-result.png)
 
 ## Read the answer
 
-The answer is one sentence: *Test every ≈ 176 hours to keep average
-availability at 99%.* Beside it is the device's mean life, the **MTTF**, here
-8,760 hours. For a model fitted to data, a second figure is the **cautious
-end**: the interval at the fit's 90% one-sided bound, the shorter one. Use it
-when the decision is close, for example between six-monthly and yearly tests.
-When the answer depends on whether a test renews the device, the sentence and a
-tile give the other answer too, and the MTTF moves under **Details**.
+The first tile is the **test interval** for your availability target, here
+≈ 176 hours for 99%. Beside it is the device's mean life, the **MTTF**, here
+8,760 hours. For a saved model fitted to data, the test interval's tile also
+shows its **90% two-sided interval**, from the fit's parameter uncertainty (the
+Fisher-matrix method on the interval, or for a one-parameter model such as an
+exponential, the interval at each end of its rate's 90% interval). **Details**
+says which. A model typed in has no interval; if several of its parameters carry
+bounds, **Details** shows the **Shortest with each parameter at its 90% one-sided
+bound, one at a time**, a sensitivity check rather than a confidence interval.
+**Download CSV** saves the figures and **Download as Python** a script that works
+them out with SurPyval and RePyability. When the answer depends on whether a test renews the device, a tile gives
+the other interval too, and the MTTF moves under **Details**.
 
 In plain words: if the device fails at a random moment between tests, it sits
 failed and unnoticed until the next test finds it. Reliafy works out, from the

@@ -37,7 +37,7 @@ test("saved strategies are grouped by the model row they were saved for, newest 
   ]);
   assert.deepEqual(Object.keys(by).sort(), ["L1", "L2"]);
   assert.deepEqual(by.L1.map((a) => a.id), ["b", "a"]);
-  assert.equal(strategyHeadline([{ headline: "Check every ~1 year" }, { headline: "x" }]), "Check every ~1 year · 1 more");
+  assert.equal(strategyHeadline([{ headline: "Check interval: 1 year" }, { headline: "x" }]), "Check interval: 1 year · 1 more");
   assert.equal(strategyHeadline([]), "");
 });
 

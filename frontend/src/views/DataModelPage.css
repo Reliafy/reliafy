@@ -1,28 +1,22 @@
 /* The Data model page (DataModelPage.jsx). */
 
 .dm-toolbar {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--space-3);
   margin-top: var(--space-4);
 }
 .dm-toolbar .seg { flex-wrap: wrap; max-width: 100%; }
-.dm-search input {
+.dm-search {
   width: 240px;
   max-width: 100%;
-  padding: var(--space-1-5) var(--space-3);
-  font-size: var(--fs-13);
 }
 .dm-check {
   display: inline-flex;
   align-items: center;
   gap: var(--space-1);
   font-size: var(--fs-13);
-  color: var(--text-secondary);
+  line-height: var(--lh-13);
   cursor: pointer;
 }
-.dm-search-result { min-height: 1.2em; margin: var(--space-1) 0 0; font-size: var(--fs-12); }
+.dm-search-result { min-height: 1.2em; margin: var(--space-1) 0 0; }
 .dm-note {
   margin: var(--space-2) 0 0;
   padding: var(--space-2) var(--space-3);
@@ -30,26 +24,13 @@
   background: var(--warning-bg);
   border-radius: var(--radius-md);
   font-size: var(--fs-13);
+  line-height: var(--lh-13);
 }
-.dm-updated { margin: var(--space-2) 0 0; font-size: var(--fs-12); }
+.dm-updated { margin: var(--space-2) 0 0; }
 
-.dm-legend {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-2) var(--space-4);
-  list-style: none;
-  padding: 0;
-  margin: var(--space-3) 0;
-  font-size: var(--fs-12);
-  color: var(--text-secondary);
-}
-.dm-legend li { display: inline-flex; align-items: center; gap: var(--space-1-5); }
-.dm-key { display: inline-block; flex-shrink: 0; }
-.dm-key-node { width: 12px; height: 12px; border-radius: var(--radius-full); background: var(--accent); }
-.dm-key-line, .dm-key-dash, .dm-key-warn { width: 26px; height: 0; border-top: 2px solid var(--text-secondary); }
-.dm-key-dash { border-top-style: dashed; border-top-color: var(--text); }
-.dm-key-warn { border-top-width: 3px; }
-.dm-key-loop { width: 12px; height: 12px; border: 2px solid var(--text-secondary); border-radius: var(--radius-full); border-bottom-color: transparent; }
+/* The diagram's key (a shared Legend): its place under the toolbar. A loop's key is an open ring, a shape no colour gives. */
+.dm-legend { margin: var(--space-3) 0; }
+.swatch.dm-key-loop { background: none; border: var(--swatch-stroke) solid var(--text-secondary); border-bottom-color: transparent; }
 
 .dm-main {
   display: grid;
@@ -57,16 +38,12 @@
   gap: var(--space-4);
   align-items: start;
 }
-@media (max-width: 960px) {
+@media (max-width: 900px) {
   .dm-main { grid-template-columns: minmax(0, 1fr); }
 }
 
 .dm-diagram-card, .dm-table-card { padding: var(--space-3); min-width: 0; }
 .dm-diagram-tools {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: var(--space-2);
   margin-bottom: var(--space-2);
 }
 .dm-diagram-tools .grow { flex: 1; }
@@ -89,36 +66,26 @@
   text-align: center;
   padding: var(--space-4);
   font-size: var(--fs-13);
+  line-height: var(--lh-13);
   pointer-events: none;
 }
-.dm-hint { margin: var(--space-2) 0 0; font-size: var(--fs-12); }
+.dm-hint { margin: var(--space-2) 0 0; }
 
-.dm-table { width: 100%; border-collapse: collapse; font-size: var(--fs-13); }
-.dm-table th, .dm-table td { text-align: left; padding: var(--space-1-5) var(--space-3); border-bottom: 1px solid var(--border); white-space: nowrap; }
-.dm-table th { font-size: var(--fs-12); color: var(--text-secondary); font-weight: 500; }
-.dm-table .num { text-align: right; font-variant-numeric: tabular-nums; }
-.dm-table tr.dm-hit td { background: var(--accent-subtle); }
-.dm-table tr.dm-sel td { box-shadow: inset 0 -2px 0 var(--accent); }
-.dm-kind { display: inline-flex; align-items: center; gap: var(--space-1-5); }
-.dm-type, .dm-mono { font-family: var(--font-mono); font-size: var(--fs-12); }
-.dm-dot { display: inline-block; width: 10px; height: 10px; border-radius: var(--radius-full); margin-right: var(--space-1-5); vertical-align: -1px; flex-shrink: 0; }
-.dm-kind .dm-dot { margin-right: 0; }
+/* The table view: the shared table (src/table.css); a search hit is
+   is-highlighted, the picked row is-selected. Its cells stay on one line. */
+.dm-table-card td { white-space: nowrap; }
+.dm-type, .dm-mono { font-family: var(--font-mono); font-size: var(--fs-12); line-height: var(--lh-12); }
 
-.dm-details { padding: var(--space-4); font-size: var(--fs-13); min-width: 0; overflow-wrap: anywhere; }
-.dm-details h2 { margin: 2px 0 var(--space-2); font-size: var(--fs-16); }
-.dm-details h3 { margin: var(--space-3) 0 var(--space-1); font-size: var(--fs-13); font-weight: 600; }
-.dm-details p { margin: 0 0 var(--space-2); }
-.dm-details-kind { font-size: var(--fs-12); margin: 0; }
+/* The details: the shared Panel (Panel.jsx) beside the diagram or table. */
+.dm-details { min-width: 0; overflow-wrap: anywhere; }
+.dm-details .pnl-sec-body { font-size: var(--fs-13); line-height: var(--lh-13); }
+.dm-details .pnl-sec-body p { margin: 0; }
 .dm-text { white-space: pre-line; }
-.dm-dl { display: grid; grid-template-columns: auto 1fr; gap: 4px var(--space-3); margin: var(--space-2) 0; }
-.dm-dl dt { color: var(--text-secondary); }
-.dm-dl dd { margin: 0; }
 .dm-props, .dm-edges { list-style: none; padding: 0; margin: 0; display: grid; gap: var(--space-1); }
-.dm-props code { font-family: var(--font-mono); font-size: var(--fs-12); }
+.dm-props code { font-family: var(--font-mono); font-size: var(--fs-12); line-height: var(--lh-12); }
 
 @media (max-width: 720px) {
-  .dm-search, .dm-search input { width: 100%; }
-  .dm-toolbar .seg-btn { min-height: 44px; }
-  .dm-diagram-tools button { min-height: 44px; }
+  .dm-search { width: 100%; }
+  .dm-diagram-tools button { min-height: var(--control-touch); }
   .dm-canvas { height: 56vh; min-height: 300px; }
 }

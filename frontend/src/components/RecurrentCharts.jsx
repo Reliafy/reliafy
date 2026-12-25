@@ -1,11 +1,16 @@
 import Plot from "./Plot.jsx";
-import Chip from "./ui/Chip.jsx";
-import { COLORWAY, DATA_INK, NEUTRAL_BAND_FILL, band, dataLine, dataPoints, fitLine, legendBg } from "../plotTheme.js";
-import { formatNumber } from "../format.js";
-import { ciText, effectTone, familyOf } from "../recurrentResults.js";
+import Panel from "./Panel.jsx";
+import { ACCENT, COLORWAY, DATA_INK, INK, NEUTRAL_BAND_FILL, band, dataLine, dataPoints, fitLine, legendBg, optimumMarker,
+  referenceShape, seriesDash, withAlpha, lineDash } from "../plotTheme.js";
+import { growthAhead } from "../otherGrowth.js";
+import { pct } from "../recurrentResults.js";
+import { formatBound, formatNumber } from "../format.js";
+import { ciText, familyOf, hasSpreadBand, observedSteps, ratioText } from "../recurrentResults.js";
 import { ForestChart } from "./model/Effects.jsx";
 import { PlotCard, PlotPanel, ScrollCard, TablePanel } from "./model/ModelLayouts.jsx";
-import { ciPct } from "../levels.js";
+import { ciLevelOf, ciPct } from "../levels.js";
+import { csvFileName } from "../csv.js";
+import { causesCsvRows, mcfCsvRows, nextFailureCsvRows } from "../recurrentCsv.js";
 
 // The charts of a repairable model's tabs, each filling its box in the model
 // frame (components/model/): the mean cumulative function (all failures, or
@@ -18,7 +23,7 @@ const LEGEND_IN = {
 };
 const MARGIN = { t: 8, r: 12, b: 44 };
 
-export const xTitle = (unit) => (unit ? `Time (${String(unit).toLowerCase()})` : "Time");
+export const xTitle = (unit) => (String(unit || "").toLowerCase() === "trials" ? "Trials" : unit ? `Time (${String(unit).toLowerCase()})` : "Time");
 
 function bandTrace(obs, extra = {}) {
   return band({
@@ -30,43 +35,66 @@ function bandTrace(obs, extra = {}) {
   });
 }
 
+// A software growth model past the end of its test: its curve on (dashed) to where ``share`` of the faults are
+// found, that point with its range, and the curves of the others fitted to the same data (otherGrowth.js).
+function aheadTraces(ahead, unit) {
+  const u = unit ? ` ${String(unit).toLowerCase()}` : "";
+  const { beyond, reach } = ahead;
+  return [
+    ...ahead.others.map((o, k) => fitLine({ x: o.x, y: o.y, name: o.name,
+      line: { color: withAlpha(COLORWAY[(k + 1) % COLORWAY.length], 0.75), width: 1.25, dash: seriesDash(k + 1) } })),
+    fitLine({ x: beyond.x, y: beyond.y, name: "If testing goes on", line: { color: ACCENT, dash: "dash" }, showlegend: false }),
+    ...(reach ? [optimumMarker({
+      x: [reach.t], y: [reach.y], name: `${pct(reach.share)} found`, textposition: "top left",
+      ...(reach.ci ? { error_x: { type: "data", symmetric: false, array: [reach.ci[1] - reach.t], arrayminus: [reach.t - reach.ci[0]],
+        color: INK, thickness: 1.25, width: 5 } } : {}),
+      hovertemplate: `${pct(reach.share)} of all faults found by ${formatNumber(reach.t, { sig: 3 })}${u}`
+        + `${reach.ci ? ` (${formatNumber(reach.ci[0], { sig: 3 })} to ${formatNumber(reach.ci[1], { sig: 3 })})` : ""}<extra></extra>`,
+    })] : []),
+  ];
+}
+
 // The MCF: the observed step with its band (90%), and the fitted model's
 // curve (one per level of a covariate model's first text covariate).
-export function McfPlot({ r, name }) {
+export function McfPlot({ r, name, share = 0.95 }) {
   const obs = r.mcf?.observed || {};
   const fit = r.mcf?.fitted || {};
   const groups = r.mcf?.groups || [];
   const fam = familyOf(r);
   const traces = [];
-  if (obs.lower && obs.upper) traces.push(bandTrace(obs, { name: `${ciPct(r)} band` }));
+  // One system has no spread between systems to draw a band from (its bounds sit on the step).
+  if (hasSpreadBand(r, obs)) traces.push(bandTrace(obs, { name: `${ciPct(r)} band` }));
   if (obs.x?.length) {
+    const steps = observedSteps(r);
     traces.push(dataPoints({
-      x: obs.x, y: obs.mcf, mode: "lines+markers",
+      x: steps.x, y: steps.y, mode: "lines+markers",
       line: { color: DATA_INK, width: 1.25, shape: "hv" },
-      marker: { size: 5, line: { width: 0 } }, name: "Failures so far (per system)",
+      marker: { size: steps.sizes, line: { width: 0 } }, name: "Failures so far (per system)",
     }));
   }
   if (fam === "regression" && groups.length) {
-    groups.forEach((g, k) => traces.push(fitLine({ x: g.x, y: g.mcf, name: g.label, line: { color: COLORWAY[k % COLORWAY.length] } })));
+    groups.forEach((g, k) => traces.push(fitLine({ x: g.x, y: g.mcf, name: g.label, line: { color: COLORWAY[k % COLORWAY.length], dash: lineDash(k) } })));
   } else if (fit.x) {
     const label = fit.simulated ? `${r.model?.name || "Fitted"} (simulated)` : r.model?.name || "Fitted";
     traces.push(fitLine({ x: fit.x, y: fit.mcf, name: label }));
   }
+  const ahead = growthAhead(r, share);
+  if (ahead) traces.push(...aheadTraces(ahead, r.unit));
   const layout = {
     margin: MARGIN,
-    legend: LEGEND_IN,
-    xaxis: { title: { text: xTitle(r.unit) }, rangemode: "tozero" },
-    yaxis: { title: { text: "Cumulative failures per system (MCF)" }, rangemode: "tozero" },
+    // Curves that level off leave the bottom right empty, not the top left.
+    legend: ahead ? { ...LEGEND_IN, x: 0.985, xanchor: "right", y: 0.03, yanchor: "bottom" } : LEGEND_IN,
+    xaxis: { title: { text: xTitle(r.unit) }, rangemode: "tozero", ...(ahead ? { range: [0, ahead.until] } : {}) },
+    ...(ahead ? { shapes: [referenceShape({ x: ahead.at })],
+      annotations: [{ x: ahead.at, y: 0, yref: "paper", yanchor: "bottom", xanchor: "right", xshift: -4, text: "End of test", showarrow: false }] } : {}),
+    yaxis: { title: { text: r.trials ? "Failures so far" : "Cumulative failures per system (MCF)" }, rangemode: "tozero" },
   };
-  return <Plot fill data={traces} layout={layout} download={`${name || r.model?.name || "Repairable model"} — MCF`} />;
+  const title = name || r.model?.name || "Repairable model";
+  return <Plot fill data={traces} layout={layout} download={`${title} — MCF`}
+               csv={{ rows: () => mcfCsvRows(r), filename: csvFileName(title, "MCF") }} />;
 }
 
-// "#2f6df6" → "rgba(47,109,246,a)".
-function hexA(hex, a) {
-  const h = hex.replace("#", "");
-  const n = parseInt(h.length === 3 ? h.split("").map((c) => c + c).join("") : h, 16);
-  return `rgba(${(n >> 16) & 255},${(n >> 8) & 255},${n & 255},${a})`;
-}
+const hexA = withAlpha;
 
 // Failures by cause: each cause's MCF, and the band of the one chosen (the
 // first when none is).
@@ -76,12 +104,12 @@ export function CausesPlot({ r, name, chosen }) {
   const traces = [];
   causes.forEach((c, k) => {
     const color = COLORWAY[k % COLORWAY.length];
-    if (c.label === pick && c.mcf.lower && c.mcf.upper) {
+    if (c.label === pick && hasSpreadBand(r, c.mcf)) {
       traces.push(bandTrace(c.mcf, { name: `${c.label}: ${ciPct(r)} band`, fillcolor: hexA(color, 0.12) }));
     }
     traces.push(dataLine({
       x: c.mcf.x, y: c.mcf.mcf, name: c.label,
-      line: { color, width: c.label === pick ? 2.25 : 1.5, shape: "hv" },
+      line: { color, width: c.label === pick ? 2.25 : 1.5, shape: "hv", dash: lineDash(k) },
     }));
   });
   const layout = {
@@ -90,11 +118,12 @@ export function CausesPlot({ r, name, chosen }) {
     xaxis: { title: { text: xTitle(r.unit) }, rangemode: "tozero" },
     yaxis: { title: { text: "Cumulative failures per system" }, rangemode: "tozero" },
   };
-  return <Plot fill data={traces} layout={layout} download={`${name || "Repairable model"} — MCF by cause`} />;
+  return <Plot fill data={traces} layout={layout} download={`${name || "Repairable model"} — MCF by cause`}
+               csv={{ rows: () => causesCsvRows(r), filename: csvFileName(name || "Repairable model", "MCF by cause") }} />;
 }
 
 // The Effects tab (covariate models): each covariate's rate ratio with its 90%
-// interval (1 is no effect), each one in words, and the baseline beside them.
+// interval (a reference line at 1), each one as a labelled figure, and the baseline beside them.
 export function RecurrentEffects({ r, name }) {
   const coefs = r.coefficients || [];
   const rows = coefs.filter((c) => c.ratio != null).map((c) => ({
@@ -112,16 +141,17 @@ export function RecurrentEffects({ r, name }) {
         </PlotCard>
       }
       below={
-        <ScrollCard title="In words" className="mf-effects-table">
+        <ScrollCard title="Each effect" className="mf-effects-card">
           <ul className="mf-effects-words">
             {coefs.map((c) => (
               <li key={c.name} className="rec-effect-line">
-                {c.effect && (
-                  <Chip tone={effectTone(c.effect)}>
-                    {c.effect === "higher" ? "More failures" : c.effect === "lower" ? "Fewer failures" : "Unclear"}
-                  </Chip>
-                )}
-                <span>{c.reading}</span>
+                <span>
+                  {c.name.replace(": ", " ")}: failure rate ratio{" "}
+                  {c.ratio != null
+                    ? formatBound(ratioText(c.ratio).replace(/^×/, ""), { lower: c.ratio_ci?.[0], upper: c.ratio_ci?.[1] },
+                      { level: ciLevelOf(r), form: "sentence", fmt: (v) => formatNumber(v, { sig: 3 }) })
+                    : "not estimable from these data"}
+                </span>
               </li>
             ))}
           </ul>
@@ -129,25 +159,18 @@ export function RecurrentEffects({ r, name }) {
       }
       side={
         <>
-          <div className="gof-card">
-            <div className="gofh">Baseline</div>
-            <div className="gofr"><span className="gk">Model</span><span className="gv">{r.baseline?.name || "Crow-AMSAA"}</span></div>
-            {shape && (
-              <div className="gofr">
-                <span className="gk">Shape {r.baseline?.id === "duane" ? "α" : "β"}</span>
-                <span className="gv-col">
-                  <span className="gv">{formatNumber(shape.value, { sig: 3 })}</span>
-                  {ciText(shape.ci) && <span className="param-ci">{ciPct(r)} {ciText(shape.ci)}</span>}
-                </span>
-              </div>
-            )}
-            {cats.map((m) => (
-              <div className="gofr" key={m.column}><span className="gk">{m.column} compared with</span><span className="gv">{m.reference}</span></div>
-            ))}
-          </div>
-          <p className="life-method">
-            A ratio of 2 means failures come twice as often; 0.5, half as often. A text covariate is compared with the
-            level most systems have. Every coefficient is in the Data tab.
+          <Panel mode="inline" compact title="Baseline"
+                 facts={[
+                   { key: "model", label: "Model", value: r.baseline?.name || "Crow-AMSAA" },
+                   shape && {
+                     key: "shape", label: `Shape ${r.baseline?.id === "duane" ? "α" : "β"}`,
+                     value: formatNumber(shape.value, { sig: 3 }),
+                     bound: ciText(shape.ci) ? `${ciText(shape.ci)} · ${ciPct(r)} two-sided` : null,
+                   },
+                   ...cats.map((m) => ({ key: `cat-${m.column}`, label: `${m.column} compared with`, value: m.reference })),
+                 ]} />
+          <p className="life-method text-muted xs">
+            A text covariate is compared with the level most systems have. Every coefficient is in the Data tab.
           </p>
         </>
       }
@@ -161,7 +184,7 @@ export function NextFailureView({ r, name }) {
   const nf = r.next_failure || {};
   const unit = String(r.unit || "").trim().toLowerCase();
   const traces = (nf.curves || []).map((c, k) => fitLine({
-    x: nf.x, y: c.sf, name: c.system, line: { color: COLORWAY[k % COLORWAY.length], width: 1.75 },
+    x: nf.x, y: c.sf, name: c.system, line: { color: COLORWAY[k % COLORWAY.length], width: 1.75, dash: lineDash(k) },
   }));
   const layout = {
     margin: MARGIN,
@@ -174,13 +197,14 @@ export function NextFailureView({ r, name }) {
       className="rec-next"
       main={
         <PlotCard title="Each system's chance of running on without a failure">
-          <Plot fill data={traces} layout={layout} download={`${name || "Repairable model"} — next failure`} />
+          <Plot fill data={traces} layout={layout} download={`${name || "Repairable model"} — next failure`}
+                csv={{ rows: () => nextFailureCsvRows(r), filename: csvFileName(name || "Repairable model", "next failure") }} />
         </PlotCard>
       }
       side={
         <>
           <ScrollCard title="Next failure" sub={unit ? `${unit} from now, soonest first` : "soonest first"}>
-            <table className="mini-table rec-nf-table">
+            <table className="table table-compact table-numbers">
               <thead><tr><th>System</th><th>Failures</th><th>Median</th><th>10% by</th></tr></thead>
               <tbody>
                 {(nf.units || []).map((u) => (
@@ -194,7 +218,7 @@ export function NextFailureView({ r, name }) {
               </tbody>
             </table>
           </ScrollCard>
-          <p className="life-method mf-flex-none">
+          <p className="life-method text-muted xs mf-flex-none">
             Median: half the chance of a failure by then. 10% by: a 1-in-10 chance of a failure by then. {nf.note}
           </p>
         </>

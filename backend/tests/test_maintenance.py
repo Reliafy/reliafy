@@ -1,6 +1,7 @@
 """Reliafy Maintenance: the event-sourced graph store, RCM decisions to tasks,
 work orders, fitments and the life data they give."""
 
+from backend.maintenance import runtime as maintenance_runtime
 from datetime import date, timedelta
 
 import mongomock
@@ -158,12 +159,11 @@ def test_api_is_off_unless_enabled_and_works_when_on(monkeypatch):
     from backend import config, db
     from backend.auth import get_current_user
     from backend.main import app
-    from backend.routers import maintenance as router
 
     test_db = mongomock.MongoClient()["reliafy_test"]
     monkeypatch.setattr(db, "_db", test_db)
     monkeypatch.setattr(db, "_simulated", True)
-    monkeypatch.setattr(router, "_store", GraphStore(":memory:", PROJECTORS))
+    monkeypatch.setattr(maintenance_runtime, "_store", GraphStore(":memory:", PROJECTORS))
     client = TestClient(app)
     app.dependency_overrides[get_current_user] = lambda: {
         "uid": ORG, "email": "a@x.com", "name": "A", "email_verified": True}
@@ -173,10 +173,12 @@ def test_api_is_off_unless_enabled_and_works_when_on(monkeypatch):
         assert client.get("/api/config").json()["maintenance"] is False
 
         monkeypatch.setattr(config, "MAINTENANCE_ENABLED", True)
-        assert client.get("/api/maintenance/access").json() == {"allowed": False, "graph": False}
+        access = client.get("/api/maintenance/access").json()  # in full: test_maintenance_access.py
+        assert (access["allowed"], access["tree"], access["graph"]) == (False, True, False)
         assert client.get("/api/maintenance/overview").status_code == 404  # not on the list
         monkeypatch.setattr(config, "MAINTENANCE_EMAILS", {"a@x.com"})
-        assert client.get("/api/maintenance/access").json() == {"allowed": True, "graph": False}
+        access = client.get("/api/maintenance/access").json()
+        assert (access["allowed"], access["tree"], access["graph"]) == (True, True, False)
         made = client.post("/api/maintenance/positions", json={"name": "Pool pump"})
         assert made.status_code == 200, made.text
         pid = made.json()["id"]
@@ -192,7 +194,9 @@ def test_api_is_off_unless_enabled_and_works_when_on(monkeypatch):
         assert client.get(f"/api/maintenance/positions/{pid}").json()["tasks"][0]["name"] == "Empty the pump basket"
 
         assert client.post(f"/api/maintenance/positions/{pid}/fit",
-                           json={"new_item": {"name": "Astral CTX"}}).status_code == 200
+                           json={"new_item": {"name": "Astral CTX"}}).status_code == 422
+        assert client.post(f"/api/maintenance/positions/{pid}/fit",
+                           json={"new_item": {"name": "Astral CTX"}, "date_unknown": True}).status_code == 200
         wo = client.post("/api/maintenance/work-orders",
                          json={"position_id": pid, "title": "Noisy", "type": "corrective"}).json()
         bad = client.post(f"/api/maintenance/work-orders/{wo['id']}/close", json={"actions": [{"kind": "explode"}]})
@@ -207,14 +211,13 @@ def test_api_is_off_unless_enabled_and_works_when_on(monkeypatch):
         app.dependency_overrides.pop(get_current_user, None)
 
 
-def test_a_shared_mongo_log_keeps_every_process_in_step():
+def test_a_shared_mongo_log_keeps_every_process_in_step(shared_mongo):
     """Two processes (two graph copies in memory) on one MongoDB log: each sees
     the other's writes after a sync, and a rebuild gives the same graph."""
     from backend.maintenance.store import MongoEventLog
 
-    mongo = mongomock.MongoClient()["maint_log"]
-    a = Maintenance(GraphStore(":memory:", PROJECTORS, MongoEventLog(mongo)), ORG)
-    b = Maintenance(GraphStore(":memory:", PROJECTORS, MongoEventLog(mongo)), ORG)
+    a = Maintenance(GraphStore(":memory:", PROJECTORS, MongoEventLog(shared_mongo())), ORG)
+    b = Maintenance(GraphStore(":memory:", PROJECTORS, MongoEventLog(shared_mongo())), ORG)
     pos = _hws(a)["position"]
     b.s.sync()
     assert b.position(pos["id"])["tasks"][0]["name"] == "Replace sacrificial anode"
@@ -226,19 +229,18 @@ def test_a_shared_mongo_log_keeps_every_process_in_step():
     a.s.rebuild()
     assert a.s.snapshot() == before
     # A fresh process (a new Cloud Run instance) starts empty and catches up.
-    c = GraphStore(":memory:", PROJECTORS, MongoEventLog(mongo))
+    c = GraphStore(":memory:", PROJECTORS, MongoEventLog(shared_mongo()))
     c.sync()
     assert c.snapshot() == before
 
 
-def test_a_shared_mongo_log_reads_its_own_writes_from_memory_and_others_from_the_log(monkeypatch):
+def test_a_shared_mongo_log_reads_its_own_writes_from_memory_and_others_from_the_log(monkeypatch, shared_mongo):
     """Catching up after its own write, a process takes the event it just appended from memory (no range
     query: on the in-memory simulator each was a scan of the whole log); another process's events, or a
     mix, are still read from the log, in order."""
     from backend.maintenance.store import MongoEventLog
 
-    mongo = mongomock.MongoClient()["maint_log_own"]
-    log_a, log_b = MongoEventLog(mongo), MongoEventLog(mongo)
+    log_a, log_b = MongoEventLog(shared_mongo()), MongoEventLog(shared_mongo())
     a = Maintenance(GraphStore(":memory:", PROJECTORS, log_a), ORG)
     b = Maintenance(GraphStore(":memory:", PROJECTORS, log_b), ORG)
     queried = []

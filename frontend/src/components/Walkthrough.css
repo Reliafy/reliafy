@@ -9,7 +9,7 @@
      through: the page stays usable. */
   box-shadow: 0 0 0 2px var(--accent), 0 0 0 9999px color-mix(in srgb, var(--scrim) 40%, transparent);
   pointer-events: none;
-  transition: top 0.15s ease, left 0.15s ease, width 0.15s ease, height 0.15s ease;
+  transition: top var(--duration-base) var(--ease-standard), left var(--duration-base) var(--ease-standard), width var(--duration-base) var(--ease-standard), height var(--duration-base) var(--ease-standard);
 }
 
 .wt-callout {
@@ -25,6 +25,7 @@
   box-shadow: var(--shadow-lg);
   color: var(--text);
   font-size: var(--fs-14);
+  line-height: var(--lh-14);
 }
 .wt-callout:focus {
   outline: none;
@@ -35,17 +36,13 @@
 
 .wt-head {
   font-size: var(--fs-12);
+  line-height: var(--lh-12);
   color: var(--text-secondary);
   font-variant-numeric: tabular-nums;
 }
 .wt-text {
   margin: var(--space-2) 0 var(--space-3);
   line-height: 1.45;
-}
-.wt-actions {
-  display: flex;
-  align-items: center;
-  gap: var(--space-2);
 }
 .wt-grow {
   flex: 1;
@@ -63,7 +60,7 @@
   max-width: none;
 }
 .wt-sheet .wt-actions button {
-  min-height: 44px;
+  min-height: var(--control-touch);
   min-width: 44px;
 }
 
@@ -78,12 +75,6 @@
 button.link.wt-launch {
   display: inline;
   text-align: left;
-}
-.first-run-more button.link.wt-launch {
-  text-decoration: none;
-}
-.first-run-more button.link.wt-launch:hover {
-  text-decoration: underline;
 }
 
 /* Room at the end of the page, so the last control can scroll up above the

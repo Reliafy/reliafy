@@ -2,12 +2,19 @@ import { useEffect, useState } from "react";
 import Select from "./Select.jsx";
 import RefLink from "./RefLink.jsx";
 import { CRITERION_CHOICES, CRITERION_HELP, FRAILTY_FAMILIES, MORE_DESCRIPTIONS, familyApplies,
-  pickerGroups } from "../moreModels.js";
-import { Checkbox } from "./ui/Controls.jsx";
+  inspectionWindows, pickerGroups, pickerOption } from "../moreModels.js";
+import { Checkbox, TextInput } from "./ui/Controls.jsx";
+import Field from "./ui/Field.jsx";
+import { paramLabel } from "../paramLabels.js";
+import Reason from "./ui/Reason.jsx";
+import Card from "./ui/Card.jsx";
+import Button from "./ui/Button.jsx";
+import { DEFAULT_MARGIN, MAX_LIVES, correlatedProblem, familiesFor } from "../correlatedLives.js";
 // Short blurbs shown under the dropdown for context (keyed by distribution id).
 const DESCRIPTIONS = {
   best: "Fits every distribution and keeps the winner on the score you choose (AIC unless changed) — let the data decide.",
-  weibull: "Two-parameter (α scale, β shape). The most common non-repairable model.",
+  best_discrete: "Fits every count model (Poisson, Geometric, Negative Binomial, Discrete Weibull, Beta-Geometric, the discretised ones) and keeps the winner on the score you choose.",
+  weibull: "Two-parameter (scale η, shape β). The most common non-repairable model.",
   exponential: "Single rate parameter; constant hazard.",
   normal: "Gaussian location–scale model.",
   lognormal: "Normal on the log scale; right-skewed lifetimes.",
@@ -77,6 +84,10 @@ const OPTION_HELP = {
     + "parameters, decides only whether the best mixture beats the best single distribution.",
 };
 
+// How many of the advanced options are in use.
+const activeOptions = (opts) => (opts?.how && opts.how !== "MLE" ? 1 : 0)
+  + (opts?.offset ? 1 : 0) + (opts?.zi ? 1 : 0) + (opts?.lfp ? 1 : 0) + Object.keys(opts?.fixed || {}).length;
+
 // Distribution picker plus advanced fit options (offset / LFP / zero
 // inflation / fixed parameters). ``options`` come from the backend
 // ([{ id, name, params, offsetable }]); ``fitOpts``/``onFitOpts`` hold
@@ -84,9 +95,9 @@ const OPTION_HELP = {
 // (#179) asks for its Group by column: ``columns`` to choose from (less
 // ``usedColumns``), ``group`` / ``onGroup``.
 export default function DistributionStep({ options, value, onChange, fitOpts, onFitOpts,
-                                          fitMethods = [], mapping = {}, columns = [], usedColumns = null,
+                                          fitMethods = [], mppChoices = null, mapping = {}, columns = [], usedColumns = null,
                                           group = "", onGroup = null }) {
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useState(() => activeOptions(fitOpts) > 0); // what the address asks for, or came back, shows
   const selected = options.find((d) => d.id === value);
   // Advanced fit options (offset/LFP/ZI/fixed) apply to continuous parametric
   // distributions only — not to discrete, non-parametric or regression models.
@@ -99,7 +110,8 @@ export default function DistributionStep({ options, value, onChange, fitOpts, on
   // Advanced options carry the mixture's own settings, so the section is shown
   // for a mixture too — with the adjustments that can't apply disabled.
   const isPlain =
-    selected && !selected.covariates && !selected.nonparametric && !selected.discrete && !selected.flexible;
+    selected && !selected.covariates && !selected.nonparametric && !selected.discrete && !selected.flexible
+    && !selected.correlated;
   const blurb = DESCRIPTIONS[value] || MORE_DESCRIPTIONS[value];
   const opts = fitOpts || {};
 
@@ -160,16 +172,13 @@ export default function DistributionStep({ options, value, onChange, fitOpts, on
     onFitOpts({ ...opts, fixed });
   };
 
-  const activeCount =
-    (opts.how && opts.how !== "MLE" ? 1 : 0) +
-    (opts.offset ? 1 : 0) + (opts.zi ? 1 : 0) + (opts.lfp ? 1 : 0) +
-    Object.keys(opts.fixed || {}).length;
+  const activeCount = activeOptions(opts);
 
   // Group the picker into sections when more than one group is present. The
   // covariate path lists regression models — split into proportional-hazards
   // and accelerated-failure-time; the no-covariate path splits into Continuous /
   // Discrete / Non-parametric.
-  const asOpt = (d) => ({ value: d.id, label: d.name });
+  const asOpt = (d) => pickerOption(d, mapping);
   const isCovariateList = options.some((d) => d.covariates);
   // Rare and advanced models sit last, under "More models" (#179).
   const groups = pickerGroups(options, isCovariateList);
@@ -179,20 +188,25 @@ export default function DistributionStep({ options, value, onChange, fitOpts, on
       : options.map(asOpt);
 
   return (
-    <div className="dist-picker">
-      <div className="dist-field">
-        <span className="dist-label">Model</span>
+    <div className="dist-picker stack">
+      <Field label="Model">
         <Select value={value} onChange={onChange} options={selectOptions} />
-      </div>
+      </Field>
+      {isCovariateList && inspectionWindows(mapping) && (
+        <p className="dist-blurb text-muted">
+          Failures found at inspections: Cox and the shared-frailty models need each failure's exact age, so they
+          can't be fitted. <b>Compare groups</b>, on the dataset, tests the groups with no distribution assumed.
+        </p>
+      )}
       {isMixture && (
-        <p className="dist-blurb">
+        <p className="dist-blurb text-muted">
           Several copies of one distribution fitted at once, for data holding more
           than one failure mode — the case that curves on probability paper. Pick
           the distribution and how many components under Advanced fit options.
         </p>
       )}
       {!isMixture && blurb && (
-        <p className="dist-blurb">
+        <p className="dist-blurb text-muted">
           {value === "best" && opts.include_mixtures
             ? "Fits every distribution and two-mode Weibull and LogNormal mixtures. The best mixture wins only if its BIC beats the best single distribution’s."
             : blurb}
@@ -200,48 +214,44 @@ export default function DistributionStep({ options, value, onChange, fitOpts, on
         </p>
       )}
       {selected?.frailty && onGroup && (
-        <div className="dist-field">
-          <span className="dist-label">Group by (site or batch)</span>
+        <Field label="Group by (site or batch)"
+               help="Units in one group share a hidden risk; the fit says how much the groups differ.">
           <Select
             value={group || ""}
             onChange={onGroup}
             placeholder="Choose a column"
             options={columns.filter((c) => !usedColumns?.has(c) || c === group).map((c) => ({ value: c, label: c }))}
           />
-          <span className="muted-line">
-            Units in one group share a hidden risk; the fit says how much the groups differ.
-          </span>
-        </div>
+        </Field>
+      )}
+      {selected?.correlated && (
+        <CorrelatedLivesFields selected={selected} value={opts.correlated || {}} mapping={mapping}
+                               columns={columns} usedColumns={usedColumns}
+                               onChange={(v) => setOpt("correlated", v)} />
       )}
       {familyApplies(selected) && (
-        <div className="dist-field">
-          <span className="dist-label">Frailty distribution</span>
+        <Field label="Frailty distribution"
+               help="How the hidden group risk varies. Log-normal lets a few very frail groups stand out without dragging the rest.">
           <Select
             value={opts.frailty_family || "gamma"}
             onChange={(v) => setOpt("frailty_family", v === "gamma" ? "" : v)}
             options={FRAILTY_FAMILIES}
           />
-          <span className="muted-line">
-            How the hidden group risk varies. Log-normal lets a few very frail groups stand out without
-            dragging the rest.
-          </span>
-        </div>
+        </Field>
       )}
-      {value === "best" && (
-        <div className="dist-field">
-          <span className="dist-label">Rank by</span>
+      {(value === "best" || value === "best_discrete") && (
+        <Field label="Rank by" help={CRITERION_HELP[opts.criterion || "aic"]}>
           <Select
             value={opts.criterion || "aic"}
             onChange={(v) => setOpt("criterion", v === "aic" ? "" : v)}
             options={CRITERION_CHOICES}
           />
-          <span className="muted-line">{CRITERION_HELP[opts.criterion || "aic"]}</span>
-        </div>
+        </Field>
       )}
       {value === "best" && (
         <Checkbox
           className="fitopts-row fitopts-mixtures"
-          title={mixturesBlocked || OPTION_HELP.include_mixtures}
+          title={OPTION_HELP.include_mixtures}
           checked={!!opts.include_mixtures}
           disabled={!!mixturesBlocked && !opts.include_mixtures}
           onChange={(e) => setOpt("include_mixtures", e.target.checked)}
@@ -250,22 +260,21 @@ export default function DistributionStep({ options, value, onChange, fitOpts, on
             (an S-bend on the probability plot). Slower. A mixture wins only if it
             beats the best single distribution on BIC, so it has to earn its extra
             parameters; the single distributions keep their usual ranking.
-            {mixturesBlocked && <span className="muted-line"> {mixturesBlocked}</span>}
+            {mixturesBlocked && <span className="text-muted"> {mixturesBlocked}</span>}
           </span>}
         />
       )}
 
       {isPlain && (
         <div className="fitopts">
-          <button type="button" className="fitopts-toggle" onClick={() => setOpen((o) => !o)}>
+          <button type="button" className="plain fitopts-toggle" onClick={() => setOpen((o) => !o)}>
             {open ? "▾" : "▸"} Advanced fit options{activeCount > 0 ? ` (${activeCount} active)` : ""}
           </button>
           {open && (
-            <div className="fitopts-body">
+            <Card size="inner" pad="sm" className="fitopts-body stack">
               {isMixture && (
-                <div className="fitopts-mixture">
-                  <div className="dist-field" style={{ width: 220 }}>
-                    <span className="dist-label">Distribution to mix</span>
+                <div className="fitopts-mixture cluster items-end gap-3">
+                  <Field label="Distribution to mix">
                     <Select
                       value={opts.mixture_distribution || "weibull"}
                       onChange={(v) => setOpt("mixture_distribution", v)}
@@ -273,16 +282,15 @@ export default function DistributionStep({ options, value, onChange, fitOpts, on
                         value: d.id, label: d.name,
                       }))}
                     />
-                  </div>
-                  <div className="dist-field" style={{ width: 150 }}>
-                    <span className="dist-label">Components</span>
+                  </Field>
+                  <Field label="Components">
                     <Select
                       value={String(opts.mixture || 2)}
                       onChange={(v) => setOpt("mixture", Number(v))}
                       options={[2, 3, 4].map((m) => ({ value: String(m), label: String(m) }))}
                     />
-                  </div>
-                  <p className="muted-line" style={{ margin: "0.4rem 0 0", width: "100%" }}>
+                  </Field>
+                  <p className="text-muted" style={{ margin: "0.4rem 0 0", width: "100%" }}>
                     More components always fit better, so compare the AIC against a
                     single fit and keep the simplest that clearly wins. A mixture's
                     parameters carry no intervals.
@@ -291,8 +299,7 @@ export default function DistributionStep({ options, value, onChange, fitOpts, on
               )}
               {!isMixture && fitMethods.length > 0 && (
                 <div className="fitopts-method">
-                  <div className="dist-field" style={{ width: 280 }}>
-                    <span className="dist-label">Fit method</span>
+                  <Field label="Fit method">
                     <Select
                       value={how}
                       onChange={(v) => setOpt("how", v === "MLE" ? "" : v)}
@@ -303,72 +310,169 @@ export default function DistributionStep({ options, value, onChange, fitOpts, on
                         hint: methodBlockers[m.id] || m.hint,
                       }))}
                     />
-                  </div>
-                  <p className="muted-line" style={{ margin: "0.3rem 0 0" }}>
+                  </Field>
+                  <p className="text-muted" style={{ margin: "0.3rem 0 0" }}>
                     {methodBlockers[how]
                       || fitMethods.find((m) => m.id === how)?.hint}
                   </p>
+                  {/* A probability-plot fit: which plotting positions, and which way the line is regressed. */}
+                  {how === "MPP" && value !== "best" && mppChoices?.positions?.length > 0 && (
+                    <div className="fitopts-mpp cluster items-stretch gap-3">
+                      <Field label="Plotting position">
+                        <Select
+                          ariaLabel="Plotting position"
+                          value={opts.heuristic || mppChoices.positions[0].id}
+                          onChange={(v) => setOpt("heuristic", v === mppChoices.positions[0].id ? "" : v)}
+                          options={mppChoices.positions.map((m) => ({ value: m.id, label: m.name, hint: m.hint }))}
+                        />
+                      </Field>
+                      <Field label="Regression">
+                        <Select
+                          ariaLabel="Regression direction"
+                          value={opts.rr || mppChoices.directions[0].id}
+                          onChange={(v) => setOpt("rr", v === mppChoices.directions[0].id ? "" : v)}
+                          options={mppChoices.directions.map((m) => ({ value: m.id, label: m.name, hint: m.hint }))}
+                        />
+                      </Field>
+                      <p className="text-muted" style={{ margin: "0.3rem 0 0", width: "100%" }}>
+                        {mppChoices.directions.find((m) => m.id === (opts.rr || mppChoices.directions[0].id))?.hint}
+                      </p>
+                    </div>
+                  )}
                 </div>
               )}
-              <span className="dist-label">Model adjustments (optional)</span>
-              {(selected.offsetable || isMixture) && (
+              <Field as="fieldset" className="fitopts-adjust" label="Model adjustments" optional>
+                {(selected.offsetable || isMixture) && (
+                  <Checkbox
+                    className="fitopts-row"
+                    title={OPTION_HELP.offset}
+                    checked={!!opts.offset}
+                    disabled={isMixture || mixturesOn}
+                    onChange={(e) => setOpt("offset", e.target.checked)}
+                    label={<span><b>Offset (3-parameter)</b> — failure-free period γ</span>}
+                  />
+                )}
                 <Checkbox
                   className="fitopts-row"
-                  title={OPTION_HELP.offset}
-                  checked={!!opts.offset}
-                  disabled={isMixture || mixturesOn}
-                  onChange={(e) => setOpt("offset", e.target.checked)}
-                  label={<span><b>Offset (3-parameter)</b> — failure-free period γ</span>}
+                  title={OPTION_HELP.lfp}
+                  checked={!!opts.lfp}
+                  disabled={isMixture || mixturesOn || Boolean(zilfpBlocked)}
+                  onChange={(e) => setOpt("lfp", e.target.checked)}
+                  label={<span><b>Limited failure population</b> — a fraction p never fails<Reason under>{zilfpBlocked}</Reason></span>}
                 />
-              )}
-              <Checkbox
-                className="fitopts-row"
-                title={zilfpBlocked || OPTION_HELP.lfp}
-                checked={!!opts.lfp}
-                disabled={isMixture || mixturesOn || Boolean(zilfpBlocked)}
-                onChange={(e) => setOpt("lfp", e.target.checked)}
-                label={<span><b>Limited failure population</b> — a fraction p never fails</span>}
-              />
-              <Checkbox
-                className="fitopts-row"
-                title={ziBlocked || OPTION_HELP.zi}
-                checked={!!opts.zi}
-                disabled={isMixture || mixturesOn || Boolean(ziBlocked)}
-                onChange={(e) => setOpt("zi", e.target.checked)}
-                label={<span><b>Zero-inflated</b> — a fraction f₀ failed at t = 0</span>}
-              />
+                <Checkbox
+                  className="fitopts-row"
+                  title={OPTION_HELP.zi}
+                  checked={!!opts.zi}
+                  disabled={isMixture || mixturesOn || Boolean(ziBlocked)}
+                  onChange={(e) => setOpt("zi", e.target.checked)}
+                  label={<span><b>Zero-inflated</b> — a fraction f₀ failed at t = 0<Reason under>{ziBlocked}</Reason></span>}
+                />
+              </Field>
 
               {!isMixture && (selected.params || []).length > 0 && (
-                <div className="fitopts-fixed">
-                  <span className="dist-label" title={fixedBlocked || undefined}>
-                    Fix parameters (optional)
-                  </span>
-                  <div className="fitopts-fixed-row">
+                <Field as="fieldset" className="fitopts-fixed"
+                       label="Fix parameters" optional
+                       help="A fixed parameter is held at the given value while the rest are estimated — e.g. fix β = 2 for a known wear-out slope.">
+                  <div className="fitopts-fixed-row cluster items-stretch">
                     {selected.params.map((p) => (
-                      <label key={p} className="login-field" style={{ width: 120 }}>
-                        <span>{p}</span>
-                        <input
+                      <Field key={p} label={paramLabel(selected.id, p)}>
+                        <TextInput
                           type="number"
                           step="any"
                           placeholder="free"
                           value={opts.fixed?.[p] ?? ""}
                           disabled={!!fixedBlocked}
-                          title={fixedBlocked || undefined}
                           onChange={(e) => setFixed(p, e.target.value)}
                         />
-                      </label>
+                      </Field>
                     ))}
                   </div>
-                  <p className="muted-line" style={{ margin: "0.3rem 0 0" }}>
-                    A fixed parameter is held at the given value while the rest
-                    are estimated — e.g. fix β = 2 for a known wear-out slope.
-                  </p>
-                </div>
+                  <Reason under>{fixedBlocked}</Reason>
+                </Field>
               )}
-            </div>
+            </Card>
           )}
         </div>
       )}
+    </div>
+  );
+}
+
+// Correlated lives: the first life is the reading's time (and status) column; the
+// other lives are chosen here, each a column of the same dataset (one row per unit),
+// with an optional status column, a distribution per life and the copula.
+function CorrelatedLivesFields({ selected, value, mapping, columns, usedColumns, onChange }) {
+  const lives = value.lives?.length ? value.lives : [{ x: "", c: "" }];
+  const margins = value.margins || [];
+  const nLives = 1 + lives.filter((l) => l.x).length;
+  const families = familiesFor(selected.families, Math.max(nLives, 2));
+  const copula = families.some((f) => f.id === value.copula) ? value.copula : "best";
+  const marginOpts = (selected.margins || []).map((m) => ({ value: m.id, label: m.name }));
+  const taken = new Set([mapping.x, mapping.c, mapping.n, ...lives.flatMap((l) => [l.x, l.c])].filter(Boolean));
+  const free = (own) => columns.filter((c) => c === own || (!taken.has(c) && !usedColumns?.has(c)))
+    .map((c) => ({ value: c, label: c }));
+  const set = (patch) => onChange({ ...value, lives, margins, copula, ...patch });
+  const setLife = (k, key, v) => set({ lives: lives.map((l, i) => (i === k ? { ...l, [key]: v } : l)) });
+  const setMargin = (k, v) => {
+    const next = Array.from({ length: lives.length + 1 }, (_, i) => margins[i] || DEFAULT_MARGIN);
+    next[k] = v;
+    set({ margins: next });
+  };
+  const problem = correlatedProblem({ ...value, lives }, mapping);
+  return (
+    <div className="stack" role="group" aria-label="Lives">
+      <p className="text-muted sm">
+        One row per unit, one column per life (left and right brake, pump and seal). Status: 0 failed, 1 still
+        running, read the way the first life&rsquo;s status is read.
+      </p>
+      <div className="cluster items-end gap-3">
+        <Field label="Life 1 (from the reading)">
+          <TextInput value={mapping.x || ""} readOnly disabled aria-label="Life 1 column" />
+        </Field>
+        <Field label="Status column">
+          <TextInput value={mapping.c || "Every row failed"} readOnly disabled aria-label="Life 1 status column" />
+        </Field>
+        <Field label="Distribution">
+          <Select value={margins[0] || DEFAULT_MARGIN} onChange={(v) => setMargin(0, v)} options={marginOpts} ariaLabel="Life 1 distribution" />
+        </Field>
+      </div>
+      {lives.map((life, k) => (
+        <div key={k} className="cluster items-end gap-3">
+          <Field label={`Life ${k + 2}`}>
+            <Select value={life.x || ""} onChange={(v) => setLife(k, "x", v)} placeholder="Choose a column"
+                    options={free(life.x)} ariaLabel={`Life ${k + 2} column`} />
+          </Field>
+          <Field label="Status column" optional>
+            <Select value={life.c || ""} onChange={(v) => setLife(k, "c", v)} placeholder="Every row failed"
+                    options={[{ value: "", label: "Every row failed" }, ...free(life.c)]} ariaLabel={`Life ${k + 2} status column`} />
+          </Field>
+          <Field label="Distribution">
+            <Select value={margins[k + 1] || DEFAULT_MARGIN} onChange={(v) => setMargin(k + 1, v)} options={marginOpts}
+                    ariaLabel={`Life ${k + 2} distribution`} />
+          </Field>
+          {lives.length > 1 && (
+            <Button variant="ghost" onClick={() => set({ lives: lives.filter((_, i) => i !== k),
+                                                        margins: margins.filter((_, i) => i !== k + 1) })}>
+              Remove
+            </Button>
+          )}
+        </div>
+      ))}
+      {lives.length + 1 < MAX_LIVES && (
+        <Button variant="ghost" onClick={() => set({ lives: [...lives, { x: "", c: "" }] })}>Add a life</Button>
+      )}
+      <div className="cluster items-end gap-3">
+        <Field label="Copula">
+          <Select value={copula} onChange={(v) => set({ copula: v })} ariaLabel="Copula"
+                  options={families.map((f) => ({ value: f.id, label: f.name }))} />
+        </Field>
+      </div>
+      <p className="text-muted xs">
+        Best fits every copula that takes this many lives and keeps the lowest AIC. Frank, Clayton, Gumbel and Joe,
+        and their Survival turns (the same families for the other tail), join two lives only.
+      </p>
+      <Reason under>{problem}</Reason>
     </div>
   );
 }

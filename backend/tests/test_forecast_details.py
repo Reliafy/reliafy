@@ -2,6 +2,7 @@
 work and costs to come, by the calendar or by running hours, with or without a duty. Hours stay
 hours without a duty: nothing by use is put on dates, and nothing on the calendar in hours."""
 
+from backend.maintenance import runtime as maintenance_runtime
 from datetime import date, datetime, timezone
 
 import pytest
@@ -209,10 +210,9 @@ def test_a_package_shows_which_tasks_ride_on_each_visit(monkeypatch):
 
 
 def test_the_rest_route(api, monkeypatch):  # noqa: F811
-    from backend.routers import maintenance as router
 
     _clock(monkeypatch)
-    m = Maintenance(router._store, UID, "tester")
+    m = Maintenance(maintenance_runtime._store, UID, "tester")
     cv = m.create_position("Conveyor R")["id"]
     walk = m.create_task(cv, "Belt walk", 1, "weeks", last_done="2026-11-30")["id"]
     r = api.get(f"/api/maintenance/positions/{cv}/forecast/details",

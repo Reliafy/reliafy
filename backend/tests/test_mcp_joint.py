@@ -61,6 +61,13 @@ def test_fit_joint_reports_and_models_fit_joint_saves(env):
     one = _ok(_call(a, "analyse", {"action": "predict_joint", "model_id": mid, "unit_id": uid}))
     assert one["unit_id"] == uid and set(one["survival"]) == {"30 days", "90 days", "365 days"}
     assert one["median_remaining_life"] == "not reached" or one["median_remaining_life"] > 0
+    # A chance of surviving is quoted with its 90% one-sided lower bound (the app's rule), never above the
+    # value, and at or above the two-sided 90% interval's lower end.
+    assert one["survival_lower_level"] == 0.9 and set(one["survival_lower"]) == set(one["survival"])
+    for label, low in one["survival_lower"].items():
+        assert low <= one["survival"][label] + 1e-9
+        if (one["survival_ci"] or {}).get(label):
+            assert low >= one["survival_ci"][label][0] - 2e-3
     entered = _ok(_call(a, "analyse", {"action": "predict_joint", "model_id": mid, "age_now": 50,
                                                   "readings": [[0, 2.0], [40, 3.1]],
                                                   "unit_covariates": {"load": 1}}))

@@ -1,5 +1,6 @@
-import { forwardRef, useId, useState } from "react";
+import { forwardRef } from "react";
 import { PlusIcon } from "../icons.jsx";
+import { TipButton, TipText, useTip } from "./Tip.jsx";
 
 // A section of a panel or form (#UI): a 14 px heading, a count pill, and one
 // small action at the right ("+ Add", "Change…"). Sections sit 16 px apart
@@ -9,22 +10,17 @@ import { PlusIcon } from "../icons.jsx";
 // `tip`: a few words of guidance behind a small "?" by the heading (shown on
 // press, so it works on a phone and from the keyboard), kept out of the way.
 // `aside`: a node between the heading and the action (a sort, "✓ Saved"); `id`
-// on the section, for a link or a scroll to it.
-export default function Section({ title, count = null, action = null, label, className = "", children, headingLevel = 3, tip = null, aside = null, id }) {
+// on the section, for a link or a scroll to it. Any other attribute (data-testid,
+// onBlur) goes on the <section>.
+export default function Section({ title, count = null, action = null, label, className = "", children, headingLevel = 3, tip = null, aside = null, id, ...rest }) {
   const H = `h${headingLevel}`;
-  const [tipOpen, setTipOpen] = useState(false);
-  const tipId = useId();
+  const tipState = useTip();
   return (
-    <section id={id} className={"psec" + (className ? ` ${className}` : "")} aria-label={label || title}>
+    <section {...rest} id={id} className={"psec" + (className ? ` ${className}` : "")} aria-label={label || title}>
       <div className="psec-head">
         <H className="psec-title">{title}</H>
         {count != null && <span className="psec-count">{count}</span>}
-        {tip && (
-          <button type="button" className="ghost sm psec-tip" aria-expanded={tipOpen} aria-controls={tipId}
-                  aria-label={`About ${String(title).toLowerCase()}`} title={tip} onClick={() => setTipOpen((o) => !o)}>
-            ?
-          </button>
-        )}
+        {tip && <TipButton tip={tip} about={title} state={tipState} />}
         {aside}
         {action && (
           <button ref={action.ref} type="button" className={"sm psec-act " + (action.plus || action.quiet ? "ghost" : "secondary")} disabled={action.disabled}
@@ -35,7 +31,7 @@ export default function Section({ title, count = null, action = null, label, cla
           </button>
         )}
       </div>
-      {tip && tipOpen && <p id={tipId} className="field-help psec-tipText">{tip}</p>}
+      {tip && <TipText tip={tip} state={tipState} className="psec-tipText" />}
       {children}
     </section>
   );

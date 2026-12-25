@@ -1,18 +1,26 @@
 import { useMemo, useRef, useState } from "react";
-import { Link } from "react-router-dom";
 import { analyzeRbd, getRbdJob, optimiseIntervals } from "../api.js";
+import { waitForJob } from "../jobPolling.js";
 import { graphSignature } from "./RbdValidation.jsx";
 import { fmtMoney } from "./AvailabilityCosts.jsx";
+import { workspaceCurrency } from "../money.js";
 import SegmentedControl from "./ui/SegmentedControl.jsx";
 import Chip from "./ui/Chip.jsx";
 import PercentField from "./PercentField.jsx";
 import { readPercents } from "../percentForms.js";
-import { intervalBasis, withTaskBasis } from "../rbdMaintenancePlan.js";
+import { intervalBasis } from "../rbdMaintenancePlan.js";
+import { applyIntervals, drawnApart, maintainedBlocks, savedOn, setElsewhere, unfinishedAge, unitCount, unitsRunning, unplannedBlocks, withPlannedJobs } from "../rbdIntervals.js";
 import "./RbdIntervals.css";
 import ScrollCue from "./ui/ScrollCue.jsx";
 import ProTag from "./ProTag.jsx";
-import { Checkbox, Select } from "./ui/Controls.jsx";
+import { Checkbox, Select, TextInput } from "./ui/Controls.jsx";
+import { formatCount, formatDecimals, formatNumber, formatPercentDecimals, roundSig } from "../format.js";
+import Callout from "./ui/Callout.jsx";
+import Field from "./ui/Field.jsx";
+import QuantityInput from "./ui/QuantityInput.jsx";
+import ProPrompt from "./ui/ProPrompt.jsx";
 
+import Card from "./ui/Card.jsx";
 // Maintenance and proof-test intervals chosen together (#172, #228), on the
 // Design tab of a repairable diagram: RePyability's
 // optimal_replacement_intervals / optimal_inspection_intervals, scored by the
@@ -28,62 +36,21 @@ import { Checkbox, Select } from "./ui/Controls.jsx";
 // some failures (coverage below 1, #323) is chosen among the intervals that
 // divide its full test's, with what its untested fraction costs said.
 
-const POLL_FIRST_MS = 1500;
-const POLL_MAX_MS = 6000;
 const UNITS_PER_YEAR = { hour: 8760, hours: 8760, h: 8760, day: 365, days: 365, week: 365 / 7, weeks: 365 / 7,
   month: 12, months: 12, year: 1, years: 1 };
 const MONTHS = [1, 3, 6, 12, 24, 36, 48];
 
-const num = (v) => {
-  if (v == null || !Number.isFinite(v)) return "—";
-  const r = Number(v.toPrecision(4));
-  return Math.abs(r) >= 1000 ? Math.round(r).toLocaleString() : r.toString();
-};
-const pct = (v) => (v == null || !Number.isFinite(v) ? "—" : `${(v * 100).toFixed(4)}%`);
-const sci = (v) => (v == null || !Number.isFinite(v) ? "—" : v >= 0.01 ? v.toFixed(4) : v.toExponential(2));
+const pct = (v) => (v == null || !Number.isFinite(v) ? "—" : formatPercentDecimals(v, { decimals: 4 }));
+const sci = (v) => (v == null || !Number.isFinite(v) ? "—" : v >= 0.01 ? formatDecimals(v, { min: 4, max: 4 }) : v.toExponential(2));
 const per = (unit) => (unit ? ` /${unit.toLowerCase().replace(/s$/, "")}` : " per unit time");
 
 // The default proof-test calendar in the diagram's unit (as the backend's).
 function calendar(unit) {
   const perYear = UNITS_PER_YEAR[String(unit || "").trim().toLowerCase()];
-  return perYear ? MONTHS.map((m) => Number(((m * perYear) / 12).toPrecision(6))) : null;
+  return perYear ? MONTHS.map((m) => roundSig((m * perYear) / 12, 6)) : null;
 }
 
-// The diagram with a plan's rows on its blocks (as rbd_intervals.apply_plan):
-// each interval, a proof test's first test, and "never" removing the schedule.
-export function applyIntervals(graph, rows) {
-  const byId = Object.fromEntries(rows.map((r) => [r.id, r]));
-  const nodes = (graph.nodes || []).map((n) => {
-    const r = byId[n.id];
-    if (!r) return n;
-    const data = { ...n.data };
-    if (data.preventive) {
-      if (r.never) delete data.preventive;
-      // In the task's own unit, as the plan answers: a running-hours task stays one (#365).
-      else data.preventive = { ...withTaskBasis(data).preventive, interval: r.interval };
-    } else if (data.inspection) {
-      const test = { ...data.inspection, interval: r.interval };
-      if (r.offset) test.offset = r.offset;
-      else delete test.offset;
-      data.inspection = test;
-    }
-    return { ...n, data };
-  });
-  return { ...graph, nodes };
-}
-
-// The blocks with age replacement and with proof tests (tests that miss some
-// failures included, #323).
-export function maintainedBlocks(graph) {
-  const out = { replacement: [], proof_test: [] };
-  for (const n of graph.nodes || []) {
-    if (n.type !== "component") continue;
-    const d = n.data || {};
-    if (d.preventive && (d.preventive.policy || "age") === "age") out.replacement.push(n);
-    else if (d.inspection) out.proof_test.push(n);
-  }
-  return out;
-}
+const names = (blocks) => blocks.map((n) => n.data?.label || n.id).join(", ");
 
 // A test coverage below 1, or null.
 const partialCoverage = (n) => {
@@ -91,23 +58,9 @@ const partialCoverage = (n) => {
   return c !== undefined && c !== null && c !== "" && Number(c) < 1 ? Number(c) : null;
 };
 
-async function poll(jobId, live, ticket) {
-  let delay = POLL_FIRST_MS;
-  let failures = 0;
-  for (;;) {
-    await new Promise((r) => setTimeout(r, delay));
-    if (live.current !== ticket) return null;
-    try {
-      const view = await getRbdJob(jobId);
-      failures = 0;
-      if (view.status === "done") return view.result;
-      if (view.status === "failed") throw new Error(view.error || "The calculation failed.");
-    } catch (err) {
-      if (err.status === 404 || ++failures >= 6) throw err;
-    }
-    delay = Math.min(delay * 1.3, POLL_MAX_MS);
-  }
-}
+// The job's answer, or null once another run has started. A failed job stops
+// the polling and its error is shown.
+const poll = (jobId, live, ticket) => waitForJob(() => getRbdJob(jobId), { isLive: () => live.current === ticket });
 
 // A block's interval in its task's own unit: running hours for a task counted in them (#365).
 function Interval({ row, unit, schedule, basis = row.basis }) {
@@ -115,18 +68,59 @@ function Interval({ row, unit, schedule, basis = row.basis }) {
   const u = basis === "operating" ? ` running ${unit ? unit.toLowerCase() : "time"}` : unit ? ` ${unit.toLowerCase()}` : "";
   return (
     <>
-      {num(row.interval)}{u}
-      {schedule === "proof_test" && row.offset ? <div className="muted">first at {num(row.offset)}{u}</div> : null}
+      {formatNumber(row.interval, { sig: 4 })}{u}
+      {schedule === "proof_test" && row.offset ? <div className="text-muted xs">first at {formatNumber(row.offset, { sig: 4 })}{u}</div> : null}
     </>
   );
 }
 
-export default function RbdIntervals({ graph, onApply, onView }) {
-  const found = useMemo(() => maintainedBlocks(graph), [graph]);
-  const kinds = ["proof_test", "replacement"].filter((k) => found[k].length);
+// The planned job of each block that has none: its time and cost are all the choice needs, so nobody
+// has to type an age to be told one.
+function PlannedJobs({ blocks, jobs, onChange, unit }) {
+  const set = (id, key) => (v) => onChange({ ...jobs, [id]: { ...jobs[id], [key]: v } });
+  const time = unit ? unit.toLowerCase() : null;
+  return (
+    <div className="rbd-intervals-blocks">
+      <span className="rbd-intervals-blocks-label" id="rbd-intervals-jobs">Blocks with no planned work</span>
+      <p className="text-muted sm m-0">
+        Fill in what replacing a block before it fails would take and cost, and its age is chosen. A row left blank runs to
+        failure.
+      </p>
+      <ScrollCue className="rbd-avail-imp-scroll">
+        <table className="table" aria-labelledby="rbd-intervals-jobs">
+          <thead><tr><th scope="col">Block</th><th scope="col">Planned job takes</th><th scope="col">Planned job costs</th></tr></thead>
+          <tbody>
+            {blocks.map((n) => {
+              const name = n.data?.label || n.id;
+              return (
+                <tr key={n.id}>
+                  <td>
+                    {name}{unitCount(n) > 1 && <div className="text-muted xs">each of its {unitCount(n)} units</div>}
+                    {unfinishedAge(n.data) && <div className="text-muted xs">set to Replace at age, no figures yet</div>}
+                  </td>
+                  <td><QuantityInput label={`What replacing ${name} takes`} unit={time} min="0" chars={6}
+                                     value={jobs[n.id]?.duration ?? ""} onChange={set(n.id, "duration")} /></td>
+                  <td><QuantityInput label={`What replacing ${name} costs`} unit={workspaceCurrency()} min="0" chars={6}
+                                     value={jobs[n.id]?.cost ?? ""} onChange={set(n.id, "cost")} /></td>
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
+      </ScrollCue>
+    </div>
+  );
+}
+
+export default function RbdIntervals({ graph: drawn, onApply, onView }) {
+  const [jobs, setJobs] = useState({}); // {id: {duration, cost}}, for the blocks with no planned work
+  const unplanned = useMemo(() => unplannedBlocks(drawn), [drawn]);
+  const { graph, ids: starting } = useMemo(() => withPlannedJobs(drawn, jobs), [drawn, jobs]);
+  const found = useMemo(() => maintainedBlocks(drawn), [drawn]);
+  const kinds = ["proof_test", "replacement"].filter((k) => found[k].length || (k === "replacement" && unplanned.length));
   const safety = !!graph.safety_function;
   const [schedule, setSchedule] = useState(null);
-  const kind = schedule && found[schedule].length ? schedule : kinds[0];
+  const kind = schedule && kinds.includes(schedule) ? schedule : kinds[0];
   const [target, setTarget] = useState(safety ? (graph.target_sil ? "sil" : "pfd") : "cost"); // cost | availability | pfd | sil | budget
   const [value, setValue] = useState(safety ? (graph.target_sil ? String(graph.target_sil) : "0.001") : "");
   const [allowedText, setAllowedText] = useState("");
@@ -144,7 +138,8 @@ export default function RbdIntervals({ graph, onApply, onView }) {
   const cal = calendar(unit);
   const candidates = kind ? found[kind] : [];
   const picked = candidates.filter((n) => !unticked.has(n.id));
-  const tested = kind === "proof_test" ? picked.length : found.proof_test.length;
+  const started = kind === "replacement" ? starting : [];
+  const tested = (kind === "proof_test" ? picked : found.proof_test).reduce((n, b) => n + unitCount(b), 0);
   const toggle = (id) => setUnticked((prev) => {
     const next = new Set(prev);
     if (next.has(id)) next.delete(id); else next.add(id);
@@ -153,9 +148,9 @@ export default function RbdIntervals({ graph, onApply, onView }) {
 
   if (!kinds.length) {
     return (
-      <div className="rbd-design rbd-intervals">
+      <div className="rbd-design rbd-intervals stack">
         <div className="ds-section-h">Maintenance and proof-test intervals</div>
-        <p className="muted-line m-0">
+        <p className="text-muted m-0">
           Give blocks <b>age replacement</b> or <b>proof tests</b> (double-click a block on the Builder tab → Cost
           &amp; maintenance) to choose their intervals together here — the cheapest, or the cheapest that keeps the
           availability (or a safety function's PFDavg) on target.
@@ -186,9 +181,9 @@ export default function RbdIntervals({ graph, onApply, onView }) {
         ? allowedText.split(/[\s,;]+/).filter(Boolean).map(Number)
         : null;
       let res = await optimiseIntervals({
-        graph,
+        graph: kind === "replacement" ? graph : drawn,
         schedule: kind,
-        blocks: picked.length < candidates.length ? picked.map((n) => n.id) : null,
+        blocks: picked.length < candidates.length ? [...picked.map((n) => n.id), ...started] : null,
         ...targetBody(),
         allowed: kind === "proof_test" ? allowed : null,
         stagger: kind === "proof_test" && stagger && tested > 1,
@@ -218,17 +213,26 @@ export default function RbdIntervals({ graph, onApply, onView }) {
   const appliedCurrent = applied && applied.sig === sig;
   const stale = run != null && run.sig !== sig && !appliedCurrent;
   const rows = result?.blocks || [];
+  const elsewhere = setElsewhere(rows);
+  const apart = drawnApart(rows);
+  const canWrite = result?.changed && rows.some((r) => r.changed && !r.inside);
   const crews = result?.crews;
   const together = result?.together;
 
   const apply = () => {
-    const prev = { nodes: graph.nodes, edges: graph.edges };
-    const next = applyIntervals(graph, rows);
+    const prev = { nodes: drawn.nodes, edges: drawn.edges };
+    // A block whose row was left blank stays as it was drawn, its unfinished task too.
+    const was = Object.fromEntries(drawn.nodes.map((n) => [n.id, n]));
+    const kept = new Set(unplanned.filter((n) => !starting.includes(n.id)).map((n) => n.id));
+    const written = applyIntervals(graph, rows);
+    const next = { ...written, nodes: written.nodes.map((n) => (kept.has(n.id) ? was[n.id] : n)) };
     onApply(next);
-    setApplied({ prev, sig: graphSignature(next) });
+    setApplied({ prev, jobs, sig: graphSignature(next) });
+    setJobs({}); // on the blocks now
   };
   const undo = () => {
     onApply(applied.prev);
+    setJobs(applied.jobs);
     setApplied(null);
   };
 
@@ -278,20 +282,24 @@ export default function RbdIntervals({ graph, onApply, onView }) {
     cost: sim.costs?.cost_rate,
   };
   const showTogether = together && kind === "proof_test";
+  const perYear = UNITS_PER_YEAR[String(unit).trim().toLowerCase()];
+  // Nothing drawn has an age: as drawn is run to failure, one column.
+  const bare = rows.length > 0 && rows.every((r) => r.never_now) && !fixedRows.length;
   const cols = [
-    { key: "now", label: "As drawn", fig: result?.current },
+    ...(result?.run_to_failure ? [{ key: "never", label: "Run to failure", fig: result.run_to_failure }] : []),
+    ...(bare ? [] : [{ key: "now", label: "As drawn", fig: result?.current }]),
     ...(showTogether ? [{ key: "together", label: "Best, tests together", fig: together.met ? together : null }] : []),
     { key: "plan", label: result?.stagger ? "Best, staggered" : "Chosen", fig: result?.plan },
   ];
   const waits = crews?.waits;
 
   return (
-    <div className="rbd-design rbd-intervals">
+    <div className="rbd-design rbd-intervals stack">
       <div className="ds-section-h">Maintenance and proof-test intervals</div>
-      <p className="muted-line mt-0">
-        Every block's interval chosen together — a block whose failure stops the system is worth maintaining
-        sooner than one with a standby. Each candidate plan is scored by the diagram's exact long-run cost and
-        availability{safety ? " (PFDavg, with its common-cause groups)" : ""}.
+      <p className="text-muted mt-0">
+        Every block's interval chosen together. Each depends on how the block wears out, what its failures cost and
+        whether another block covers for it. Plans are compared by the diagram's long-run cost and
+        availability{safety ? " (PFDavg, with its common-cause groups)" : ""}, calculated rather than simulated.
       </p>
 
       {kinds.length > 1 && (
@@ -316,7 +324,7 @@ export default function RbdIntervals({ graph, onApply, onView }) {
               return (
                 <Chip key={n.id} tone={on ? "accent" : "neutral"} onClick={() => toggle(n.id)} aria-pressed={on}
                       title={on ? "Chosen: click to keep its interval as drawn" : "Kept as drawn: click to choose it"}>
-                  {on ? "✓ " : ""}{n.data?.label || n.id}{cov != null ? ` · finds ${Math.round(cov * 100)}%` : ""}
+                  {on ? "✓ " : ""}{n.data?.label || n.id}{unitCount(n) > 1 ? ` · ${unitCount(n)} units` : ""}{cov != null ? ` · finds ${Math.round(cov * 100)}%` : ""}
                 </Chip>
               );
             })}
@@ -324,9 +332,12 @@ export default function RbdIntervals({ graph, onApply, onView }) {
         </div>
       )}
 
+      {kind === "replacement" && unplanned.length > 0 && (
+        <PlannedJobs blocks={unplanned} jobs={jobs} onChange={setJobs} unit={unit} />
+      )}
+
       <div className="param-fields rbd-cheapest-inputs">
-        <label className="param-field rbd-cost-field">
-          <span>Choose for</span>
+        <Field label="Choose for" size="compact">
           <Select value={target} onChange={(e) => {
             const t = e.target.value;
             setTarget(t);
@@ -338,34 +349,33 @@ export default function RbdIntervals({ graph, onApply, onView }) {
             {safety && <option value="sil">Lowest cost, reaching SIL</option>}
             <option value="budget">Most available within a cost rate</option>
           </Select>
-        </label>
+        </Field>
         {target === "availability" && (
-          <PercentField className="param-field rbd-cost-field" label="Minimum availability" value={value}
+          <PercentField size="compact" label="Minimum availability" value={value}
             onChange={setValue} check={availPct.checks.availability} hint="e.g. 99.9" />
         )}
         {target !== "cost" && target !== "availability" && (
-          <label className="param-field rbd-cost-field">
-            <span>{{ availability: "Minimum availability", pfd: "Maximum PFDavg", sil: "Target SIL", budget: "Maximum cost rate" }[target]}</span>
+          <Field label={{ availability: "Minimum availability", pfd: "Maximum PFDavg", sil: "Target SIL", budget: "Maximum cost rate" }[target]}
+                 help={{ availability: "% (e.g. 99.9)", pfd: "e.g. 0.001", sil: "PFDavg below the band's top", budget: `${per(unit).trim()}` }[target]}
+                 size="compact">
             {target === "sil" ? (
               <Select value={value} onChange={(e) => setValue(e.target.value)}>
                 {[1, 2, 3, 4].map((s) => <option key={s} value={String(s)}>SIL {s}</option>)}
               </Select>
             ) : (
-              <input type="number" inputMode="decimal" step="any" min="0" value={value} onChange={(e) => setValue(e.target.value)} />
+              <TextInput type="number" inputMode="decimal" step="any" min="0" value={value} onChange={(e) => setValue(e.target.value)} />
             )}
-            <small>{{ availability: "% (e.g. 99.9)", pfd: "e.g. 0.001", sil: "PFDavg below the band's top", budget: `${per(unit).trim()}` }[target]}</small>
-          </label>
+          </Field>
         )}
         {kind === "proof_test" && (
-          <label className="param-field rbd-cost-field rbd-intervals-allowed"
-                 title="The test intervals each block chooses from, separated by commas.">
-            <span>Intervals to choose from</span>
-            <input type="text" value={allowedText} onChange={(e) => setAllowedText(e.target.value)}
-                   placeholder={cal ? "monthly … four-yearly" : "e.g. 100, 250, 500"} />
-            <small>{cal ? `${unit || "time"} · blank: ${cal.map(num).join(", ")} and each block's own` : unit || "time"}
-              {found.proof_test.some((n) => intervalBasis(n.data) === "operating")
-                ? " · a test counted in running hours reads these as running hours (blank: the same calendar at its Runs share)" : ""}</small>
-          </label>
+          <Field label="Intervals to choose from" className="rbd-intervals-allowed" size="compact"
+                 title="The test intervals each block chooses from, separated by commas."
+                 help={<>{cal ? `${unit || "time"} · blank: ${cal.map((v) => formatNumber(v, { sig: 4 })).join(", ")} and each block's own` : unit || "time"}
+                   {found.proof_test.some((n) => intervalBasis(n.data) === "operating")
+                     ? " · a test counted in running hours reads these as running hours (blank: the same calendar at its Runs share)" : ""}</>}>
+            <TextInput type="text" value={allowedText} onChange={(e) => setAllowedText(e.target.value)}
+                       placeholder={cal ? "monthly … four-yearly" : "e.g. 100, 250, 500"} />
+          </Field>
         )}
       </div>
       {kind === "proof_test" && tested > 1 && (
@@ -377,30 +387,30 @@ export default function RbdIntervals({ graph, onApply, onView }) {
       )}
       <div className="rbd-calc-actions">
         <button type="button" onClick={choose}
-                disabled={phase === "working" || picked.length === 0 || (target !== "cost" && value === "") || (target === "availability" && !availPct.ready) || (kind === "proof_test" && !cal && !allowedText.trim() && tested > 1)}>
+                disabled={phase === "working" || picked.length + started.length === 0 || (target !== "cost" && value === "") || (target === "availability" && !availPct.ready) || (kind === "proof_test" && !cal && !allowedText.trim() && tested > 1)}>
           {phase === "working" ? "Choosing…" : "Choose intervals"}
         </button>
-        <span className="hint">
-          {picked.length === 0
-            ? "Tick at least one block."
-            : candidates.length > 1
-            ? `${picked.length} of ${candidates.length} blocks${picked.length < candidates.length ? "; the rest keep their intervals" : ""}`
-            : `${candidates[0].data?.label || candidates[0].id}`}
+        <span className="text-muted">
+          {picked.length + started.length === 0
+            ? (candidates.length ? "Tick at least one block." : "Fill in a planned job for at least one block.")
+            : picked.length + started.length === 1
+            ? names([...picked, ...unplanned.filter((n) => started.includes(n.id))])
+            : `${picked.length + started.length} blocks${picked.length < candidates.length ? "; the others drawn with an interval keep it" : ""}`}
         </span>
       </div>
       {job && (
-        <p className="rbd-job-status" role="status" aria-live="polite">
+        <p className="rbd-job-status text-muted sm" role="status" aria-live="polite">
           {job.status === "running" ? "Searching the intervals…" : job.queue_position > 0 ? `Queued — ${job.queue_position} ahead of you…` : "Queued — you're next…"}
         </p>
       )}
-      {error && <div className="card error">{error}</div>}
+      {error && <Callout tone="danger">{error}</Callout>}
 
       {result && result.status === "ok" && (
         <div className={"rbd-cheapest-result" + (stale ? " stale" : "")}>
-          {stale && <p className="hint">The diagram changed since these intervals were chosen — choose them again.</p>}
+          {stale && <p className="text-muted">The diagram changed since these intervals were chosen — choose them again.</p>}
           <p className={`rbd-compare-verdict ${result.changed ? "b_higher" : ""}`}>
             {!result.changed
-              ? <>The intervals as drawn are already the best for this target.</>
+              ? <>Chosen intervals: as drawn{result.current?.cost_rate != null && <> · running cost <b>{fmtMoney(result.current.cost_rate)}</b>{per(unit)}</>}.</>
               : <>
                   {result.plan.cost_rate != null && result.current?.cost_rate != null && (
                     <>Running cost {fmtMoney(result.current.cost_rate)} → <b>{fmtMoney(result.plan.cost_rate)}</b>{per(unit)}</>
@@ -414,24 +424,20 @@ export default function RbdIntervals({ graph, onApply, onView }) {
                   .
                 </>}
             {showTogether && together.met && together.cost_rate > 0 && result.plan.cost_rate != null && (
-              <> Staggered, the tests cost{" "}
-                {result.plan.cost_rate < together.cost_rate
-                  ? <b>{Math.round((1 - result.plan.cost_rate / together.cost_rate) * 100)}% less</b>
-                  : "no less"}{" "}
-                than the best plan with every test at once ({fmtMoney(together.cost_rate)}{per(unit)}).</>
+              <> Every test at once: running cost {fmtMoney(together.cost_rate)}{per(unit)}.</>
             )}
-            {showTogether && !together.met && <> Tested at once, no intervals to choose from meet the target: staggering does.</>}
+            {showTogether && !together.met && <> Every test at once: no intervals meet the target.</>}
             {untested.map((u) => (
               <span key={u.id}>
                 {" "}The {Math.round((1 - u.coverage) * 100)}% of {u.label}'s failures its tests miss{" "}
                 {safety
-                  ? <>add <b>{sci(u.pfd_cost)}</b> to the PFDavg{result.plan.pfd_avg ? ` (${Number(((u.pfd_cost / result.plan.pfd_avg) * 100).toPrecision(2))}% of it)` : ""}.</>
-                  : <>cost <b>{(u.availability_cost * 100).toPrecision(2)}</b> points of availability.</>}
+                  ? <>add <b>{sci(u.pfd_cost)}</b> to the PFDavg{result.plan.pfd_avg ? ` (${formatNumber((u.pfd_cost / result.plan.pfd_avg) * 100, { sig: 2 })}% of it)` : ""}.</>
+                  : <>cost <b>{formatNumber(u.availability_cost * 100, { sig: 2 })}</b> points of availability.</>}
               </span>
             ))}
           </p>
           <ScrollCue className="rbd-avail-imp-scroll">
-            <table className="calc-table rbd-costs-table">
+            <table className="table table-numbers">
               <thead>
                 <tr>
                   <th>Block</th>
@@ -445,11 +451,13 @@ export default function RbdIntervals({ graph, onApply, onView }) {
                   const t = showTogether && together.met ? together.blocks.find((b) => b.id === r.id) : null;
                   return (
                     <tr key={r.id} className={r.changed ? "changed" : ""}>
-                      <td className="calc-row-label">
+                      <td>
                         {r.label}
-                        {r.coverage != null && <div className="muted">tests find {Math.round(r.coverage * 100)}%</div>}
+                        {r.n > 1 && <div className="text-muted xs">each of its {r.n} units</div>}
+                        {r.inside && <div className="text-muted xs">in the sub-system {r.inside}</div>}
+                        {r.coverage != null && <div className="text-muted xs">tests find {Math.round(r.coverage * 100)}%</div>}
                       </td>
-                      <td><Interval row={{ interval: r.interval_now, offset: r.offset_now }} unit={unit} schedule={kind} basis={r.basis} /></td>
+                      <td><Interval row={{ never: r.never_now, interval: r.interval_now, offset: r.offset_now }} unit={unit} schedule={kind} basis={r.basis} /></td>
                       {showTogether && <td>{t ? <Interval row={t} unit={unit} schedule={kind} basis={r.basis} /> : "—"}</td>}
                       <td><Interval row={r} unit={unit} schedule={kind} /></td>
                     </tr>
@@ -457,17 +465,17 @@ export default function RbdIntervals({ graph, onApply, onView }) {
                 })}
                 {fixedRows.map((r) => (
                   <tr key={r.id} className="is-fixed">
-                    <td className="calc-row-label">{r.label}<div className="muted">kept as drawn</div></td>
+                    <td>{r.label}<div className="text-muted xs">{r.n > 1 ? `${r.n} units, ` : ""}kept as drawn</div></td>
                     <td><Interval row={r} unit={unit} schedule={kind} /></td>
-                    {showTogether && <td className="muted">kept</td>}
-                    <td className="muted">kept</td>
+                    {showTogether && <td className="text-muted sm">kept</td>}
+                    <td className="text-muted sm">kept</td>
                   </tr>
                 ))}
               </tbody>
             </table>
           </ScrollCue>
           <ScrollCue className="rbd-avail-imp-scroll">
-            <table className="calc-table rbd-costs-table">
+            <table className="table table-numbers">
               <thead>
                 <tr>
                   <th></th>
@@ -477,38 +485,59 @@ export default function RbdIntervals({ graph, onApply, onView }) {
               </thead>
               <tbody>
                 <tr>
-                  <td className="calc-row-label">Running cost{per(unit)}</td>
+                  <td>Running cost{per(unit)}</td>
                   {cols.map((c) => <td key={c.key}>{c.fig?.cost_rate != null ? fmtMoney(c.fig.cost_rate) : "—"}</td>)}
                   {waits && <td>{simFig?.cost != null ? fmtMoney(simFig.cost) : "—"}</td>}
                 </tr>
+                {perYear > 1 && cols.some((c) => c.fig?.cost_rate > 0) && (
+                  <tr>
+                    <td>Running cost /year</td>
+                    {cols.map((c) => <td key={c.key}>{c.fig?.cost_rate != null ? fmtMoney(c.fig.cost_rate * perYear) : "—"}</td>)}
+                    {waits && <td>{simFig?.cost != null ? fmtMoney(simFig.cost * perYear) : "—"}</td>}
+                  </tr>
+                )}
+                {result.run_to_failure && cols.some((c) => c.key !== "never" && savedOn(result.run_to_failure, c.fig)) && (
+                  <tr>
+                    <td>Saved on running to failure{perYear > 1 ? " /year" : per(unit)}</td>
+                    {cols.map((c) => {
+                      const saved = c.key === "never" ? null : savedOn(result.run_to_failure, c.fig);
+                      return (
+                        <td key={c.key}>
+                          {saved ? <>{fmtMoney(saved.rate * (perYear > 1 ? perYear : 1))}<div className="text-muted xs">{formatPercentDecimals(saved.share, { decimals: 0 })}</div></> : "—"}
+                        </td>
+                      );
+                    })}
+                    {waits && <td>—</td>}
+                  </tr>
+                )}
                 {safety ? (
                   <>
                     <tr>
-                      <td className="calc-row-label">PFDavg</td>
+                      <td>PFDavg</td>
                       {cols.map((c) => <td key={c.key}>{sci(c.fig?.pfd_avg)}</td>)}
                       {waits && <td>{simFig ? sci(simFig.pfd) : "—"}</td>}
                     </tr>
                     <tr>
-                      <td className="calc-row-label">SIL band</td>
+                      <td>SIL band</td>
                       {cols.map((c) => <td key={c.key}>{c.fig ? (c.fig.sil ? `SIL ${c.fig.sil}` : "none") : "—"}</td>)}
                       {waits && <td>{simFig ? (simFig.sil ? `SIL ${simFig.sil}` : "none") : "—"}</td>}
                     </tr>
                   </>
                 ) : (
                   <tr>
-                    <td className="calc-row-label">Availability</td>
+                    <td>Availability</td>
                     {cols.map((c) => <td key={c.key}>{pct(c.fig?.availability)}</td>)}
                     {waits && (
                       <td>
                         {pct(simFig?.availability)}
-                        {simFig?.lower != null && <div className="muted">{pct(simFig.lower)} – {pct(simFig.upper)}</div>}
+                        {simFig?.lower != null && <div className="text-muted xs">{pct(simFig.lower)} – {pct(simFig.upper)}</div>}
                       </td>
                     )}
                   </tr>
                 )}
                 {result.target?.type !== "lowest_cost" && (
                   <tr>
-                    <td className="calc-row-label">Meets the target</td>
+                    <td>Meets the target</td>
                     {cols.map((c) => <td key={c.key}>{c.fig?.meets_target == null ? "—" : c.fig.meets_target ? "yes" : "no"}</td>)}
                     {waits && <td>—</td>}
                   </tr>
@@ -516,37 +545,37 @@ export default function RbdIntervals({ graph, onApply, onView }) {
               </tbody>
             </table>
           </ScrollCue>
-          {showTogether && !together.met && <p className="hint m-0">Tests together: {together.message}</p>}
+          <p className="text-muted sm m-0">
+            {[`Lost production: ${graph.costs?.downtime_rate != null ? `${fmtMoney(Number(graph.costs.downtime_rate))}${per(unit)} the whole system is down` : "no cost set"}`,
+              ...unitsRunning(graph)].join(" · ")}
+          </p>
+          {showTogether && !together.met && <p className="text-muted m-0">Tests together: {together.message}</p>}
           {result.current == null && result.current_note && (
-            <p className="hint m-0">As drawn: {result.current_note}</p>
+            <p className="text-muted m-0">As drawn: {result.current_note}</p>
           )}
 
           {waits && (
-            <div className="card note" role="status">
+            <Card className="note" role="status">
               <p className="m-0">
                 {crews.note} These intervals are chosen as if every repair started at once.
               </p>
               {crewSim?.state === "done" ? (
                 <p style={{ margin: "6px 0 0" }}>
                   With your {crews.crews} crew{crews.crews === 1 ? "" : "s"}, simulated
-                  {sim.quick ? " (a quick estimate)" : ""} over {num(sim.t_simulation)}{unit ? ` ${unit.toLowerCase()}` : ""} from
-                  new ({(sim.n_simulations || 0).toLocaleString()} runs):{" "}
+                  {sim.quick ? " (a quick estimate)" : ""} over {formatNumber(sim.t_simulation, { sig: 4 })}{unit ? ` ${unit.toLowerCase()}` : ""} from
+                  new ({formatCount(sim.n_simulations || 0)} runs):{" "}
                   {safety
                     ? <>PFDavg <b>{sci(simFig.pfd)}</b> against {sci(result.plan.pfd_avg)} with no waiting.</>
                     : <>availability <b>{pct(simFig.availability)}</b> against {pct(result.plan.availability)} with no waiting.</>}
                 </p>
               ) : crewSim?.state === "pro" ? (
-                <div style={{ margin: "6px 0 0" }}>
-                  <p className="m-0">Simulating the plan with your crews is part of Pro.</p>
-                  <div className="rbd-upgrade-actions">
-                    {crewSim.quick?.remaining_today > 0 && (
-                      <button type="button" onClick={() => simulateCrews(true)}>
-                        Quick estimate ({crewSim.quick.remaining_today} left today)
-                      </button>
-                    )}
-                    <Link className="cta cta-solid" to="/billing">Upgrade to Pro</Link>
-                  </div>
-                </div>
+                <ProPrompt className="mt-2" actions={crewSim.quick?.remaining_today > 0 && (
+                  <button type="button" onClick={() => simulateCrews(true)}>
+                    Quick estimate ({crewSim.quick.remaining_today} left today)
+                  </button>
+                )}>
+                  Simulating the plan with your crews is part of Pro.
+                </ProPrompt>
               ) : (
                 <div className="rbd-upgrade-actions">
                   <button type="button" disabled={crewSim?.state === "running" || stale} onClick={() => simulateCrews(false)}>
@@ -554,31 +583,38 @@ export default function RbdIntervals({ graph, onApply, onView }) {
                   </button>
                 </div>
               )}
-              {crewSim?.state === "error" && <p className="hint" style={{ margin: "6px 0 0" }}>{crewSim.message}</p>}
-            </div>
+              {crewSim?.state === "error" && <p className="text-muted" style={{ margin: "6px 0 0" }}>{crewSim.message}</p>}
+            </Card>
           )}
-          {result.common_cause?.note && <p className="hint m-0">{result.common_cause.note}</p>}
-          {(result.notes || []).map((n) => <p key={n} className="hint m-0">{n}</p>)}
+          {result.common_cause?.note && <p className="text-muted m-0">{result.common_cause.note}</p>}
+          {(result.notes || []).map((n) => <p key={n} className="text-muted m-0">{n}</p>)}
 
-          {result.changed && (!stale || appliedCurrent) && (
+          {elsewhere.some((r) => r.changed) && (
+            <p className="text-muted m-0">
+              {elsewhere.filter((r) => r.changed).map((r) => r.label).join(", ")}: set {elsewhere.length > 1 ? "these" : "this"} in
+              the sub-system's own diagram.
+            </p>
+          )}
+          {canWrite && (!stale || appliedCurrent) && (
             <div className="rbd-calc-actions">
               {appliedCurrent ? (
                 <>
                   <button type="button" onClick={() => onView?.()}>View on canvas</button>
                   <button type="button" className="secondary" onClick={undo}>Undo</button>
-                  <span className="hint">Written on the blocks — review and save when you're happy.</span>
+                  <span className="text-muted">Written on the blocks — review and save when you're happy.</span>
                 </>
               ) : (
                 <>
-                  <button type="button" onClick={apply} title="Write these intervals on the blocks — nothing is saved">
+                  <button type="button" onClick={apply} title="Write these intervals on the blocks — nothing is saved until you save">
                     Apply to diagram
                   </button>
-                  <span className="hint">Writes the intervals{kind === "proof_test" ? " and first tests" : ""} on the blocks; nothing is saved.</span>
+                  <span className="text-muted">Writes the intervals{kind === "proof_test" ? " and first tests" : ""} on the blocks; nothing is saved until you press Save.{apart.length > 0
+                    ? ` ${apart.map((b) => b.label).join(", ")} ${apart.length > 1 ? "are" : "is"} drawn as separate units, tested at different times.` : ""}</span>
                 </>
               )}
             </div>
           )}
-          <p className="muted-line m-0">
+          <p className="text-muted m-0">
             RePyability {result.repyability_version} ·{" "}
             {kind === "replacement"
               ? "optimal_replacement_intervals: a gradient search over the exact long-run values, shown to four significant figures."

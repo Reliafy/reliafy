@@ -3,6 +3,7 @@
 // other branch closes, still on show. The tree column's header says "Focused: <name>" with Clear
 // focus, which puts back what was open before. Nothing is pinned and the address doesn't change.
 // At 400 px the same from the row's ⋯, the pill under the search box, nothing scrolling sideways.
+// A filter typed on one tab and finding nothing on the next is cleared there, and said.
 // Each test makes its own small plant through the API.
 //
 // With SMOKE_SHOTS_DIR set, it also saves screenshots there (for the pull request).
@@ -82,6 +83,29 @@ test("the tasks tab: Focus tasks on a mid-level position opens only its branch, 
   await expect(nameRow(page, `Grease pump B ${tag}`)).toBeVisible();
   await expect(nameRow(page, `Check seal A ${tag}`)).toBeVisible();
   await expectHealthy(page, problems, { label: "focus on the tasks tab", root: ".tx" });
+});
+
+test("a filter typed on one tab follows to the next where it finds something; where it finds nothing it's cleared, and said", async ({ page, request, problems }) => {
+  const tag = `q${Date.now()}`;
+  const p = await plant(request, tag);
+  await postOk(request, `${M}/positions/${p.pumpA.id}/failure-modes`, { text: `Impeller ruptures ${tag}` });
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await open(page, `/asset-register/explorer?arrange=positions&root=${p.top.id}&sel=${p.pumpA.id}&tab=rcm`);
+  const box = page.getByPlaceholder(/^Filter/);
+  await box.fill("ruptures");
+  await expect(nameRow(page, `Impeller ruptures ${tag}`)).toBeVisible();
+  await expect(nameRow(page, `Focus line B ${tag}`)).toHaveCount(0);
+  // A failure mode's word finds no task: not an empty table that reads as "no tasks".
+  await page.getByRole("tab", { name: "Maintenance", exact: true }).click();
+  await expect(page.getByText("Nothing here matches “ruptures”, so the filter was cleared.")).toBeVisible();
+  await expect(box).toHaveValue("");
+  await expect(nameRow(page, `Focus line B ${tag}`)).toBeVisible();
+  // A position's name finds its rows on every tab: it stays.
+  await box.fill("pump A");
+  await page.getByRole("tab", { name: "RCM", exact: true }).click();
+  await expect(nameRow(page, `Focus pump A ${tag}`)).toBeVisible();
+  await expect(box).toHaveValue("pump A");
+  await expectHealthy(page, problems, { label: "a filter from another tab" });
 });
 
 test("at 400 px: Focus tasks from the row's ⋯; the pill under the search box; Clear focus from the tree's ⋯", async ({ page, request, problems }) => {

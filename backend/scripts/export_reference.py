@@ -16,25 +16,14 @@ from __future__ import annotations
 
 import argparse
 import json
-import math
 import pathlib
 import sys
+from backend.numbers import finite_or_none as _num
 
 OUT = (
     pathlib.Path(__file__).resolve().parents[2]
     / "frontend" / "src" / "content" / "reference" / "catalogue.json"
 )
-
-
-def _num(v):
-    """JSON-safe bound: infinities become null."""
-    if v is None:
-        return None
-    try:
-        f = float(v)
-    except (TypeError, ValueError):
-        return None
-    return None if math.isinf(f) or math.isnan(f) else f
 
 
 def _params(dist) -> list:
@@ -55,7 +44,7 @@ def _support(dist) -> dict | None:
 
 
 def build() -> dict:
-    from backend import alt, fitting, recurrent
+    from backend import alt, fitting, recurrent, recurrent_software
 
     families = []
 
@@ -157,6 +146,8 @@ def build() -> dict:
         "blurb": "Repairable systems — how often a fleet fails, and whether it's improving.",
         "entries": [
             {"id": eid, "name": e["name"]} for eid, e in recurrent.MODELS.items()
+        ] + [
+            {"id": eid, "name": e["name"]} for eid, e in recurrent_software.FAULT_COUNT.items()
         ],
     })
 

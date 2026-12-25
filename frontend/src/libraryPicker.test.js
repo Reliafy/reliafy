@@ -63,7 +63,7 @@ const LIFE = { id: "u1:x", label: "Gearbox: Bearing wear", kind: "life", family:
   equipment_type: "rotating", failure_mode: "Bearing wear" };
 
 test("a picked record's summary: name, value with unit, short source", () => {
-  assert.equal(recordSummary(RATE), "Motor-driven pump: fails to run · 2.26e−6 per hour (running) · NRC/INL 2020");
+  assert.equal(recordSummary(RATE), "Motor-driven pump: fails to run · 2.26 × 10⁻⁶ per hour (running) · NRC/INL 2020");
   assert.equal(recordSummary(LIFE), "Gearbox: Bearing wear · mean life 2,130 hours · Site gearboxes");
   assert.equal(recordSummary(null), "");
   assert.equal(valueText({ kind: "life", family: "weibull" }), "Weibull");
@@ -71,7 +71,7 @@ test("a picked record's summary: name, value with unit, short source", () => {
 
 test("a row on a phone: one grey line with the table's other columns", () => {
   assert.equal(rowDetail(RATE, { pump: "Pumps" }),
-    "Pumps · Fails to run · Failure rate · 2.26e−6 per hour (running) · 5–95%: 3.94e−7 – 5.38e−6 · NRC/INL 2020");
+    "Pumps · Fails to run · Failure rate · 2.26 × 10⁻⁶ per hour (running) · 5–95%: 3.94 × 10⁻⁷ – 5.38 × 10⁻⁶ · NRC/INL 2020");
 });
 
 test("a full record becomes a row for a dialog opened with it chosen", () => {
@@ -80,7 +80,7 @@ test("a full record becomes a row for a dialog opened with it chosen", () => {
     summary: { mean: 2.54e-8, p05: 1.93e-8, p95: 3.23e-8 }, distribution: { family: "gamma", params: [] } } };
   const row = rowFromDetail(detail, [NRC]);
   assert.equal(row.source, "NRC/INL 2020");
-  assert.equal(recordSummary(row), "Motor-operated valve: spurious operation · 2.54e−8 per hour (calendar) · NRC/INL 2020");
+  assert.equal(recordSummary(row), "Motor-operated valve: spurious operation · 2.54 × 10⁻⁸ per hour (calendar) · NRC/INL 2020");
   assert.equal(rowFromDetail(detail, []).source, "nrc");
   assert.equal(rowFromDetail(null), null);
 });

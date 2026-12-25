@@ -43,6 +43,8 @@ from backend.services.strategy import fmt_num
 from backend.units import unit_in_text
 from backend.warn_capture import collect_warnings, ignore_warnings
 from backend.errors import client_reason
+from backend.numbers import finite_or_none as _num
+from backend.optional import left_out
 
 # The mapping keys this model reads beyond x / c / n.
 CAUSE_KEY = "e"
@@ -59,9 +61,11 @@ RATIO_LABELS = {"Cox": "hazard ratio", "Fine-Gray": "subdistribution hazard rati
 
 ALPHA = 0.10  # 90% two-sided bounds on the incidence curves (backend.levels)
 # What a result holds: 2 adds the failures counted by the horizon, the
-# one-sided bounds a time to a share reads, and life with a mode eliminated.
+# one-sided bounds a time to a share reads, and life with a mode eliminated;
+# 3 the life as now on the same (Weibull) basis, each mode's gain read against it;
+# 4 each mode's own Weibull (:func:`own_lives`).
 # A model saved before is refitted from its data when read (:func:`refreshed`).
-VERSION = 2
+VERSION = 4
 # Life with one mode eliminated: the B-life it quotes, with its 90% one-sided lower bound.
 ELIMINATED_B = 0.10
 SIGNIFICANCE = 0.05  # Gray's test and the coefficients' p-values: a test, not a bound
@@ -84,14 +88,6 @@ def plain_mapping(mapping: dict) -> dict:
     """``mapping`` without the failure-mode and group columns, for every
     other model: a single distribution reads x / c / n / … only."""
     return {k: v for k, v in (mapping or {}).items() if k not in EXTRA_KEYS}
-
-
-def _num(v) -> Optional[float]:
-    try:
-        f = float(v)
-    except (TypeError, ValueError):
-        return None
-    return f if math.isfinite(f) else None
 
 
 def _nums(a) -> list:
@@ -238,6 +234,7 @@ def _cif_upper_one(model, cause, t) -> Optional[np.ndarray]:
         try:
             return np.asarray(cb(t, cause, on="cif", alpha_ci=ALPHA, bound="upper"), dtype=float).ravel()
         except Exception:  # noqa: BLE001 - the time then goes without its bound
+            left_out("competing_risks._cif_upper_one")
             return None
 
 
@@ -251,17 +248,77 @@ def _all_cause_upper_one(prep: dict, grid: np.ndarray, everything: np.ndarray) -
     return cb
 
 
-def eliminated(prep: dict, cause: str) -> dict:
-    """Life if ``cause`` were eliminated: a Weibull fitted to the other
-    modes' failures, with this mode's failures treated as still running at
-    the time they failed (the standard approach; it assumes the modes act
-    independently). Its shape, scale and B10 with the 90% one-sided lower
-    bound; a plain reason when it can't be fitted."""
+GAIN_REASON = ("No gain shown: this B10 is below the Weibull fitted to every mode's failures, so that single "
+               "Weibull doesn't describe the modes together (their shapes differ) and the difference isn't a gain.")
+
+
+def _weibull_b10(prep: dict, keep: np.ndarray, params: bool = False) -> dict:
+    """A Weibull fitted to the failures in ``keep`` (every other row counted as still running at its
+    time): ``{"alpha", "beta", "b_life", "lower", "confidence"}``, or ``{"reason"}``. ``params`` adds
+    the two parameters with their 90% two-sided intervals."""
     from surpyval import Weibull
 
     from backend import life_bounds
 
-    x, e, c, n = prep["x"], prep["e"], prep["c"], prep["n"]
+    x, n = prep["x"], prep["n"]
+    cc = np.where(keep, 0, 1)
+    try:
+        with np.errstate(all="ignore"), ignore_warnings():
+            m = Weibull.fit(x, c=cc, n=n)
+            life = life_bounds.time_at_reliability(m, [1.0 - ELIMINATED_B], 1.0 - ALPHA, "lower")
+    except Exception as exc:  # noqa: BLE001 - the rest of the result stands
+        left_out("competing_risks.eliminated")
+        return {"reason": f"The Weibull fit didn't converge ({client_reason(exc, where='competing risks')})."}
+    point = life["points"][0]
+    out = {"alpha": _num(m.params[0]), "beta": _num(m.params[1]),
+           "b_life": point["time"], "lower": point["lower"], "confidence": 1.0 - ALPHA}
+    if params:
+        from backend import param_intervals
+        from backend.fitting.covariance import _params_with_uncertainty
+
+        rows = _params_with_uncertainty(m, ["alpha", "beta"], param_intervals.bounds_of(Weibull))
+        out["params"] = [{"name": r["name"], "value": r["value"], "ci": r.get("ci")} for r in rows]
+    return out
+
+
+def own_lives(prep: dict) -> list[dict]:
+    """Each mode's own life: a Weibull fitted to its failures, with every other mode's failures counted
+    as still running at the time they failed. The life if it were the only mode: its scale and shape
+    (each with its 90% two-sided interval) and its B10 with the 90% one-sided lower bound, or a plain
+    reason when it can't be fitted (the page said "Parameters: None")."""
+    out = []
+    for cause in prep["causes"]:
+        row = {"cause": cause, "failures": prep["failures"][cause], "distribution": "Weibull", "b": ELIMINATED_B}
+        if row["failures"] < 2:
+            row["reason"] = "One failure: too few to fit a life to."
+        else:
+            row.update(_weibull_b10(prep, (prep["c"] == 0) & (prep["e"] == cause), params=True))
+        out.append(row)
+    return out
+
+
+def as_now(prep: dict) -> dict:
+    """Life as it is now on the same basis as :func:`eliminated`: a Weibull fitted to every mode's
+    failures, its B10 with the 90% one-sided lower bound. Each eliminated mode's gain is read against
+    this, never against the curves' (non-parametric) B10: two methods' difference isn't a gain
+    (REL-04: +203 h shown where the like-for-like gain is +67 h; ANA-NRP-12: a negative one)."""
+    keep = prep["c"] == 0
+    out = {"failures": float(prep["n"][keep].sum()), "distribution": "Weibull", "b": ELIMINATED_B}
+    if out["failures"] < 2:
+        out["reason"] = "Fewer than two failures: nothing to fit a life to."
+        return out
+    out.update(_weibull_b10(prep, keep))
+    return out
+
+
+def eliminated(prep: dict, cause: str, now: dict | None = None) -> dict:
+    """Life if ``cause`` were eliminated: a Weibull fitted to the other
+    modes' failures, with this mode's failures treated as still running at
+    the time they failed (the standard approach; it assumes the modes act
+    independently). Its shape, scale and B10 with the 90% one-sided lower
+    bound, and ``gain`` on ``now`` (:func:`as_now`, the same method on every
+    mode); a plain reason when it can't be fitted."""
+    e, c, n = prep["e"], prep["c"], prep["n"]
     keep = (c == 0) & (e != cause)
     others = [k for k in prep["causes"] if k != cause]
     out = {"cause": cause, "remaining": others, "failures": float(n[keep].sum()), "distribution": "Weibull",
@@ -270,20 +327,25 @@ def eliminated(prep: dict, cause: str) -> dict:
         out["reason"] = ("Fewer than two failures from the other modes: nothing to fit a life to." if others
                          else "With this mode gone no failures remain: no other mode has been seen.")
         return out
-    cc = np.where(keep, 0, 1)
-    try:
-        with np.errstate(all="ignore"), ignore_warnings():
-            m = Weibull.fit(x, c=cc, n=n)
-            life = life_bounds.time_at_reliability(m, [1.0 - ELIMINATED_B], 1.0 - ALPHA, "lower")
-    except Exception as exc:  # noqa: BLE001 - the rest of the result stands
-        out["reason"] = f"The Weibull fit didn't converge ({client_reason(exc, where='competing risks')})."
-        return out
-    point = life["points"][0]
-    out.update({
-        "alpha": _num(m.params[0]), "beta": _num(m.params[1]),
-        "b_life": point["time"], "lower": point["lower"], "confidence": 1.0 - ALPHA,
-    })
+    out.update(_weibull_b10(prep, keep))
+    base = (now or {}).get("b_life")
+    if out.get("b_life") is not None and base is not None:
+        gain = out["b_life"] - base
+        if gain >= 0:
+            out["gain"] = gain
+        else:
+            # Taking a mode out can't shorten life: below the all-mode Weibull means one Weibull doesn't
+            # describe every mode's failures together (ANA-NRP-12: −42 h), so no gain is given.
+            out["gain_reason"] = GAIN_REASON
     return out
+
+
+def _eliminated_all(prep: dict, causes: list) -> dict:
+    """``{"eliminated", "eliminated_now"}``: each mode taken out, and every mode on the same basis."""
+    if len(causes) <= 1:
+        return {"eliminated": []}
+    now = as_now(prep)
+    return {"eliminated": [eliminated(prep, k, now) for k in causes], "eliminated_now": now}
 
 
 def _all_cause_bounds(prep: dict, grid: np.ndarray, everything: np.ndarray) -> np.ndarray:
@@ -352,7 +414,7 @@ def _reading(causes: list[dict], horizon: float, leads: list[dict], us: str) -> 
     text = (f"{top['name'][:1].upper()}{top['name'][1:]} causes {_pct(top['share'])} of failures by {when}: "
             f"{_pct(at['cif'])} of units fail from it by then")
     if at.get("lower") is not None and at.get("upper") is not None:
-        text += f" (we're 90% sure it's between {_pct(at['lower'])} and {_pct(at['upper'])})"
+        text += f" (90% two-sided: {_pct(at['lower'])} to {_pct(at['upper'])})"
     text += "."
     if len(leads) > 1:
         first, then = leads[0], leads[1]
@@ -382,6 +444,7 @@ def _gray(prep: dict, horizon: float, group_column: str, us: str) -> dict:
         try:
             per_group[g] = CompetingRisks.fit(x[sel], e[sel], c[sel], n[sel], how="Kaplan-Meier")
         except Exception:  # noqa: BLE001 - a group with no failures has no curve
+            left_out("competing_risks._gray")
             per_group[g] = None
     results = []
     for cause in prep["causes"]:
@@ -405,6 +468,7 @@ def _gray(prep: dict, horizon: float, group_column: str, us: str) -> dict:
             row.update({"statistic": _num(r.statistic), "df": int(r.df), "p_value": p,
                         "significant": p is not None and p < SIGNIFICANCE})
         except Exception as exc:  # noqa: BLE001 - one mode failing shouldn't sink the rest
+            left_out("competing_risks._gray#2")
             row.update({"error": str(exc) or type(exc).__name__, "significant": False})
         results.append(row)
     name = _named(group_column)
@@ -457,6 +521,7 @@ def _values(model, name: str, k: int) -> list:
         v = v() if callable(v) else v
         arr = np.asarray(v, dtype=float).ravel()
     except Exception:  # noqa: BLE001 - not available: shown as a dash
+        left_out("competing_risks._values")
         return [None] * k
     return [_num(a) for a in arr] if arr.size == k else [None] * k
 
@@ -493,6 +558,7 @@ def _regression(kind: str, prep: dict, df: pd.DataFrame, covariates: list) -> di
                 own = _one_mode(kind, frame, cause, covariates)
                 ses[cause], ps[cause] = _values(own, "standard_errors", k), _values(own, "p_values", k)
             except Exception:  # noqa: BLE001 - the coefficients stand without their intervals
+                left_out("competing_risks._regression")
                 ses[cause] = ps[cause] = [None] * k
     from backend.fitting import reissue_deprecations  # local: fitting imports this module
     from backend.param_intervals import wald_interval
@@ -515,6 +581,7 @@ def _regression(kind: str, prep: dict, df: pd.DataFrame, covariates: list) -> di
         try:
             out["aic"] = _num(model.aic())
         except Exception:  # noqa: BLE001 - the coefficients stand without it
+            left_out("competing_risks._regression#2")
             pass
     notes = sorted({str(w.message).strip() for w in caught
                     if not issubclass(w.category, (DeprecationWarning, FutureWarning))})
@@ -601,8 +668,10 @@ def fit(distribution: str, df: pd.DataFrame, mapping: dict, covariates: Optional
             "upper": {k: _nums(u) for k in causes if (u := _cif_upper_one(model, k, grid)) is not None},
             "all_upper": _nums(_all_cause_upper_one(prep, grid, everything)),
         },
+        # Each mode's own Weibull (the other modes' failures as still running).
+        "own_lives": own_lives(prep),
         # Life if each mode were eliminated (the others' failures fitted, this one's as still running).
-        "eliminated": [eliminated(prep, k) for k in causes] if len(causes) > 1 else [],
+        **_eliminated_all(prep, causes),
         "version": VERSION,
         "reading": _reading(rows, horizon, leads, us),
         "cause_column": mapping.get(CAUSE_KEY),
@@ -642,6 +711,7 @@ def refreshed(db, model):
                                 options=spec.get("options") or None)
             out = {**results, **{k: v for k, v in fresh.items() if k not in ("functions",)}}
     except Exception:  # noqa: BLE001 - serve the saved results rather than fail the page
+        left_out("competing_risks.refreshed")
         out = results
     _REFRESHED[key] = out
     if len(_REFRESHED) > 500:

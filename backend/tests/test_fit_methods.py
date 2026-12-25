@@ -149,3 +149,28 @@ def test_the_picker_advertises_the_same_capabilities():
         assert by_id[did]["offsetable"] == caps["offsetable"]
     # "Best fit" fits every candidate, so it can only offer their intersection.
     assert "MPP" not in by_id["best"]["methods"]
+
+
+def test_an_mps_fit_says_its_fit_statistics_dont_compare_with_maximum_likelihood(clean):
+    """ANA-DAT-01: an MPS fit's AIC sat beside maximum-likelihood fits' with nothing saying they can't be
+    compared. Each figure now names its method, and the note says so."""
+    r = fitting.fit("weibull", clean, {"x": "hours"}, options={"how": "MPS"})
+    aic = next(g for g in r["gof"] if g["id"] == "aic")
+    assert aic["label"] == "AIC (MPS)" and aic["method"] == "MPS"
+    assert aic["value"] == pytest.approx(float(sp.Weibull.fit(clean["hours"].to_numpy(), how="MPS").aic()),
+                                         rel=1e-9)
+    assert "not comparable with maximum-likelihood" in r["gof_note"]
+    mle = fitting.fit("weibull", clean, {"x": "hours"})
+    assert "gof_note" not in mle and all("method" not in g for g in mle["gof"])
+
+
+def test_best_fit_by_mps_ranks_mps_fits_only(clean):
+    """Best fit never ranks across methods: with MPS chosen, every candidate is an MPS fit and the AIC it
+    is ranked by is that MPS fit's (it was each distribution's maximum-likelihood AIC, then the winner
+    refitted by MPS)."""
+    r = fitting.fit("best", clean, {"x": "hours"}, options={"how": "MPS"})
+    ranked = {c["id"]: c for c in r["selection"]["candidates"]}
+    x = clean["hours"].to_numpy()
+    assert ranked["weibull"]["aic"] == pytest.approx(float(sp.Weibull.fit(x, how="MPS").aic()), rel=1e-6)
+    assert ranked["weibull"]["aic"] != pytest.approx(float(sp.Weibull.fit(x).aic()), rel=1e-6)
+    assert r["options"]["how"] == "MPS" and "not comparable" in r["gof_note"]

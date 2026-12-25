@@ -1,0 +1,199 @@
+/* ---- Datasets ------------------------------------------------------------ */
+
+.ds-ic {
+  width: 30px;
+  height: 30px;
+  border-radius: var(--radius-md);
+  background: var(--bg-canvas);
+  border: 1px solid var(--border);
+  display: grid;
+  place-items: center;
+  color: var(--text-secondary);
+  flex-shrink: 0;
+}
+
+.ds-ic svg {
+  width: 16px;
+  height: 16px;
+}
+
+/* Detail: the preview on the left, models-using aside on the right. */
+.ds-grid {
+  display: flex;
+  gap: var(--space-5);
+  margin-top: var(--space-5);
+  align-items: flex-start;
+}
+
+.ds-main {
+  flex: 1;
+  min-width: 0;
+}
+
+.ds-aside {
+  width: 280px;
+  flex: 0 0 auto;
+}
+
+.ds-section-h {
+  font-size: var(--fs-14);
+  line-height: var(--lh-14);
+  color: var(--text);
+  margin-bottom: var(--space-2);
+  font-weight: 600;
+}
+
+.ds-model-row {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  padding: var(--space-3) var(--space-4);
+  border-bottom: 1px solid var(--border-subtle);
+  cursor: pointer;
+  text-align: left;
+}
+
+.ds-model-row:last-child {
+  border-bottom: none;
+}
+
+.ds-model-row:hover {
+  background: var(--accent-wash);
+}
+
+.ds-model-name {
+  min-width: 0;
+  font-size: var(--fs-13);
+  line-height: var(--lh-13);
+  font-weight: 600;
+  color: var(--text);
+  text-align: left;
+}
+.ds-model-row .chip {
+  flex: none;
+}
+
+.ds-aside-note { padding: var(--space-3) var(--space-4); }
+
+/* ---- Auth: login screen + sign-out --------------------------------------- */
+.auth-loading {
+  display: grid;
+  place-items: center;
+  height: 100vh;
+  font-variant-numeric: tabular-nums;
+}
+
+.login-wrap {
+  min-height: 100vh;
+  display: grid;
+  place-items: center;
+  background: var(--bg-canvas);
+  padding: var(--space-6);
+}
+
+.login-card {
+  width: 100%;
+  max-width: 400px;
+  background: var(--bg-surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--shadow-lg);
+  padding: var(--space-8) var(--space-8);
+}
+
+.login-brand {
+  margin-bottom: var(--space-5);
+}
+
+.login-h1 {
+  margin: 0;
+  font-size: var(--fs-20);
+  line-height: var(--lh-20);
+  font-weight: 600;
+  letter-spacing: -0.02em;
+}
+
+.login-sub {
+  margin: var(--space-2) 0 var(--space-5);
+}
+
+.google-btn {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-2);
+  background: var(--bg-surface);
+  color: var(--text);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  padding: var(--space-3) var(--space-3);
+  font-size: var(--fs-14);
+  line-height: var(--lh-14);
+  font-weight: 500;
+  box-shadow: none;
+  cursor: pointer;
+}
+
+.google-btn:hover:not(:disabled) {
+  background: var(--bg-canvas);
+}
+
+.login-or {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  margin: var(--space-4) 0;
+  color: var(--text-secondary);
+  font-size: var(--fs-13);
+  line-height: var(--lh-13);
+  font-weight: 500;
+}
+
+.login-or::before,
+.login-or::after {
+  content: "";
+  flex: 1;
+  height: 1px;
+  background: var(--border);
+}
+
+.login-toggle {
+  margin-top: var(--space-4);
+  text-align: center;
+}
+
+.login-toggle button:hover {
+  text-decoration: underline;
+}
+
+/* Sign-out control in the sidebar footer: the fold toggle's size. */
+.side-signout {
+  margin-left: auto;
+  width: var(--control-md);
+  height: var(--control-md);
+  border-radius: var(--radius-md);
+  display: grid;
+  place-items: center;
+  background: var(--bg-surface);
+  border: 1px solid var(--border);
+  box-shadow: none;
+  color: var(--text-secondary);
+  cursor: pointer;
+  padding: 0;
+  flex-shrink: 0;
+}
+
+.side-signout svg {
+  width: 16px;
+  height: 16px;
+}
+
+.side-signout:hover {
+  background: var(--bg-canvas);
+  border-color: var(--text-disabled);
+  color: var(--text);
+}
+

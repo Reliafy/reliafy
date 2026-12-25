@@ -294,7 +294,6 @@ def time_to_limit(m, point_id, process="wiener", limit=None, since=None, confide
     for h in HORIZONS_DAYS:
         if h > grid[-1]:
             continue
-        i = int(np.searchsorted(grid, h))
         entry = {"days": h, "chance": _sig(float(np.interp(h, grid, ff)))}
         if bounds is not None and np.isfinite(bounds).all() and bounds.shape == (len(grid), 2):
             entry["low"] = _sig(float(np.interp(h, grid, bounds[:, 0])))

@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
-  formFromPackage, formFromTask, howOftenProblem, packageBody, previewFor, ruleOf, stepChoices, taskBody, typesFor,
+  formFromPackage, formFromTask, howOftenProblem, newTaskHow, packageBody, previewFor, ruleOf, stepChoices, taskAnchor, taskBody, typesFor,
 } from "./howOften.js";
 
 const TODAY = "2026-12-01";
@@ -19,7 +19,20 @@ test("a task on the first Saturday of every month: its form, its rule and its bo
   assert.equal(form.step, "months:1");
   assert.deepEqual(ruleOf(form), { kind: "monthly", every: 1, weekday: "Saturday", nth: 1 });
   assert.deepEqual(taskBody(form, TODAY), { interval: 1, unit: "months", also_interval: 0, also_unit: null,
-    rule: { kind: "monthly", every: 1, weekday: "Saturday", nth: 1, anchor: TODAY } });
+    rule: { kind: "monthly", every: 1, weekday: "Saturday", nth: 1, anchor: TODAY }, start: "" });
+});
+
+test("a first due date: sent as the start, and a rule counts from it (PLN-SCH-02)", () => {
+  const form = { ...formFromTask({ interval: 4, unit: "weeks", rule: { kind: "weekly", every: 4, weekdays: ["Monday"] } }),
+    firstDue: "2027-01-04" };
+  const body = taskBody(form, "2026-12-06");
+  assert.equal(body.start, "2027-01-04");
+  assert.deepEqual(body.rule, { kind: "weekly", every: 4, weekdays: ["Monday"], anchor: "2027-01-04" });
+  assert.equal(taskAnchor(null, "2026-12-06", form), "2027-01-04");
+  assert.match(moreScheduleSummary(form), /first due 4 Jan 2027/i);
+  // Read back from a task with one set; a task by use takes none.
+  assert.equal(formFromTask({ interval: 3, unit: "months", first_due: "2027-02-01" }).firstDue, "2027-02-01");
+  assert.equal("start" in taskBody({ ...formFromTask({ interval: 500, unit: "hours" }), firstDue: "2027-01-04" }), false);
 });
 
 test("1 March and 1 September; the last day of each quarter; every second Tuesday", () => {
@@ -86,4 +99,82 @@ test("a package's cadence round-trips through the form", () => {
 test("a rule's step not in the list (every 9 weeks, from Optimise) is still offered", () => {
   assert.equal(stepChoices("weeks:9").at(-1)[1], "every 9 weeks");
   assert.equal(stepChoices("months:1").length, stepChoices(null).length);
+});
+
+// #993: a new task on a position with an hours counter starts by running hours; otherwise by months.
+test("a new task's How often: hours where there's an hours counter, else months", () => {
+  assert.deepEqual([newTaskHow(["hours"]).type, newTaskHow(["hours"]).unit], ["hours", "hours"]);
+  assert.equal(newTaskHow(["h", "km"]).unit, "hours");
+  assert.deepEqual([newTaskHow([]).type, newTaskHow([]).unit], ["interval", "months"]);
+  assert.equal(newTaskHow(["km"]).unit, "months");
+  assert.equal(newTaskHow(["hours"]).every, "");
+});
+
+// ---- a season and excluded dates (gap 2.7) ----
+import { excludedRows, monthsBetween, moreScheduleSummary, seasonBody, seasonEnds, seasonProblem, takesSeason } from "./howOften.js";
+
+test("a season runs from one month to another, across the new year", () => {
+  assert.deepEqual(monthsBetween(10, 3), [10, 11, 12, 1, 2, 3]);
+  assert.deepEqual(monthsBetween(4, 4), [4]);
+  assert.equal(monthsBetween(5, 4), null); // all twelve: no season
+  assert.deepEqual(seasonEnds({ months: [1, 2, 3, 10, 11, 12] }), { from: "10", to: "3" });
+  assert.equal(seasonEnds({ months: [1, 3] }), null);
+  assert.equal(seasonEnds({ start: "10-01", end: "03-31" }), null);
+});
+
+test("a saved task's season and excluded dates round-trip through the form", () => {
+  const form = formFromTask({ interval: 1, unit: "months", season: { months: [10, 11, 12, 1, 2, 3] },
+    excluding: ["2026-12-25", ["2026-12-24", "2027-01-02"]] });
+  assert.ok(takesSeason(form));
+  assert.deepEqual(excludedRows(["2026-12-25"]), [{ from: "2026-12-25", to: "" }]);
+  assert.deepEqual(seasonBody(form), { season: { months: [10, 11, 12, 1, 2, 3] }, excluding: ["2026-12-25", ["2026-12-24", "2027-01-02"]] });
+  const body = taskBody(form);
+  assert.deepEqual([body.season, body.excluding.length], [{ months: [10, 11, 12, 1, 2, 3] }, 2]);
+  // By hours: nothing to send but clears.
+  assert.deepEqual([taskBody({ ...form, type: "hours", unit: "hours" }).season], [null]);
+  assert.equal(seasonProblem({ excluding: [{ from: "2027-01-02", to: "2026-12-24" }] }), "An excluded range's last day comes after its first.");
+  assert.equal(moreScheduleSummary(form), "October to March only · 2 excluded dates");
+});
+
+test("a season can start and end on a day (SUP-SCH-01: 12 June to 4 October)", async () => {
+  const { daysInMonth, seasonFrom, seasonSpan, seasonWords } = await import("./howOften.js");
+  assert.deepEqual(seasonFrom({ from: "6", fromDay: "12", to: "10", toDay: "4" }), { start: "06-12", end: "10-04" });
+  // A day left blank is the month's first or last.
+  assert.deepEqual(seasonFrom({ from: "6", fromDay: "12", to: "10", toDay: "" }), { start: "06-12", end: "10-31" });
+  assert.deepEqual(seasonFrom({ from: "12", fromDay: "", to: "2", toDay: "10" }), { start: "12-01", end: "02-10" });
+  // Whole months stay months; a day past the month's end is its last.
+  assert.deepEqual(seasonFrom({ from: "10", fromDay: "", to: "3", toDay: "" }), { months: [10, 11, 12, 1, 2, 3] });
+  assert.deepEqual(seasonFrom({ from: "4", fromDay: "31", to: "4", toDay: "" }), { start: "04-30", end: "04-30" });
+  assert.equal(seasonFrom({ from: "" }), null);
+  assert.equal(daysInMonth(2), 29);
+  // Back into the boxes, and in words.
+  assert.deepEqual(seasonSpan({ start: "06-12", end: "10-04" }), { from: "6", fromDay: "12", to: "10", toDay: "4" });
+  assert.deepEqual(seasonSpan({ start: "06-01", end: "10-31" }), { from: "6", fromDay: "", to: "10", toDay: "" });
+  assert.deepEqual(seasonSpan({ months: [6, 7, 8] }), { from: "6", to: "8", fromDay: "", toDay: "" });
+  assert.equal(seasonWords({ start: "06-12", end: "10-04" }), "12 June to 4 October");
+  assert.equal(moreScheduleSummary({ type: "interval", unit: "weeks", season: { start: "06-12", end: "10-04" } }),
+    "12 June to 4 October only");
+});
+
+test("every date in a window: the preview's request until the window's last day, and a CSV", async () => {
+  const { WINDOW_MONTHS, datesCsv, windowEnd, windowRequest } = await import("./howOften.js");
+  assert.ok(WINDOW_MONTHS.includes(12));
+  assert.equal(windowEnd("2027-01-01", 12), "2027-12-31");
+  assert.equal(windowEnd("2027-06-12", 3), "2027-09-11");
+  assert.equal(windowEnd("2028-02-29", 12), "2029-02-28");
+  const req = { rule: { kind: "weekly", weekdays: ["Monday"] }, start: "2027-01-01", after: false, count: 5,
+    season: { start: "06-12", end: "10-04" }, excluding: ["2027-06-14"] };
+  assert.deepEqual(windowRequest(req, 12), { rule: req.rule, start: "2027-01-01", after: false,
+    season: req.season, excluding: req.excluding, until: "2027-12-31" });
+  assert.equal(windowRequest(null, 12), null);
+  assert.equal(datesCsv(["2027-06-21", "2027-10-04"]), "date,weekday\n2027-06-21,Monday\n2027-10-04,Monday\n");
+});
+
+// PLN-HND-01: "last done 15 Oct 2026" can be said on a task from the task pane.
+import { lastDoneChange } from "./howOften.js";
+test("a task's Last done box sends only a change", () => {
+  assert.equal(lastDoneChange({ last_done: null }, "2026-10-15"), "2026-10-15");
+  assert.equal(lastDoneChange({ last_done: "2026-10-15" }, "2026-10-15"), null);
+  assert.equal(lastDoneChange({ last_done: "2026-10-15" }, ""), "none");
+  assert.equal(lastDoneChange({}, ""), null);
 });

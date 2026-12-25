@@ -4,13 +4,14 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
-  costText, costValue, datedText, daysText, daysTitle, documentFileProblem, fileSizeText, lifeOutcomeText, moneyText, roughDateInput,
+  costText, costValue, datedText, daysText, daysTitle, documentFileProblem, fileSizeText, lastedText, lifeOutcomeText, moneyText, roughDateInput,
   roughDateValue, safeHref,
 } from "./maintenanceFields.js";
 
 test("a rough date is shown as it's known, never as a made-up day", () => {
   assert.equal(datedText("2022-01-01", "year"), "2022");
   assert.equal(datedText("2022-03-01", "month"), "Mar 2022");
+  assert.equal(datedText("2026-12-01", "unknown"), "Unknown (by 1 Dec 2026)");
   assert.equal(datedText("2022-03-20", "estimated"), "~Mar 2022");
   assert.equal(datedText("2022-03-05", "exact"), "5 Mar 2022");
   assert.equal(datedText("2022-03-05", undefined, (d) => `day ${d}`), "day 2022-03-05");
@@ -76,14 +77,23 @@ test("a life row says how its failure is known: a check that found it failed, or
   assert.match(daysTitle(found), /between the last good check and the finding/);
   assert.equal(lifeOutcomeText({ status: "failed", found_failed: { on: "2026-11-12", last_good: null } }),
     "found failed 2026-11-12: failed some time since it went in");
-  assert.equal(lifeOutcomeText({ status: "failed", failed_on: "2026-11-09", report: { label: "FR-16" } }), "failed 2026-11-09 (FR-16)");
+  assert.equal(lifeOutcomeText({ status: "failed", failed_on: "2026-11-09", report: { label: "FR-16" } }), "failed 2026-11-09");
   assert.equal(lifeOutcomeText({ status: "still fitted" }), "still fitted");
   assert.equal(daysTitle({ x: 4 }), undefined);
 });
 
 test("a life counted by use says what its range means", async () => {
-  const { useLifeTitle } = await import("./maintenanceFields.js");
-  assert.match(useLifeTitle({ x: 136.5, c: 2, xl: 109.2, xr: 163.8 }), /between two counter readings/);
-  assert.match(useLifeTitle({ x: 80, c: 1 }), /surely had/);
-  assert.equal(useLifeTitle({ x: 80, c: 0 }), undefined);
+  const { usageLifeTitle } = await import("./maintenanceFields.js");
+  assert.match(usageLifeTitle({ x: 136.5, c: 2, xl: 109.2, xr: 163.8 }), /between two counter readings/);
+  assert.match(usageLifeTitle({ x: 80, c: 1 }), /surely had/);
+  assert.equal(usageLifeTitle({ x: 80, c: 0 }), undefined);
+});
+
+test("lastedText: how long an item had been fitted when it failed", () => {
+  assert.equal(lastedText({ x: 846, c: 0 }), "after 846 days (2.3 years)");
+  assert.equal(lastedText({ x: 400 }), "after 400 days");
+  assert.equal(lastedText({ x: 1 }), "after 1 day");
+  assert.equal(lastedText({ x: 1845, xl: 1830, xr: 1860, from_precision: "month" }), "after 1,830 to 1,860 days");
+  assert.equal(lastedText({ x: 846, from_precision: "unknown" }), "after at least 846 days");
+  assert.equal(lastedText(null), "");
 });

@@ -13,7 +13,6 @@ matplotlib.use("Agg")
 import anyio
 import httpx2
 import mongomock
-import numpy as np
 import pandas as pd
 import pytest
 from fastapi.testclient import TestClient
@@ -77,7 +76,9 @@ def env(monkeypatch):
     monkeypatch.setattr(config, "AUTH_DISABLED", False)
     monkeypatch.setattr(config, "BILLING_ENABLED", False)
     monkeypatch.setattr(config, "ADMIN_EMAILS", set())
-    monkeypatch.setattr(rbd_analysis, "_AVAIL_SIMS", 20)  # keep the suite quick
+    monkeypatch.setattr(rbd_analysis.limits, "_AVAIL_SIMS", 20)  # keep the suite quick
+    # Modules outside the package still read this on the package (the runtime quote, Download as Python).
+    monkeypatch.setattr(rbd_analysis, "_AVAIL_SIMS", 20)
     test_db = mongomock.MongoClient()["reliafy_mcp_test"]
     monkeypatch.setattr(db, "_db", test_db)
     monkeypatch.setattr(db, "_simulated", True)
@@ -263,6 +264,7 @@ def test_c_invert_flips_the_flags(env):
 def test_fit_errors_are_user_facing(env):
     msg = _err(_call(env.token[A], "analyse", {"action": "fit", "data": [100, 200], "censored": [1, 1]}))
     assert "marked as censored" in msg and "Traceback" not in msg
+    assert "analyse bayes_update" in msg and "analyse fit_per_demand" in msg  # the ways on, by the actions' names
     msg = _err(_call(env.token[A], "analyse", {"action": "fit", "data": TIMES, "distribution": "nope"}))
     assert "isn't a supported" in msg
 

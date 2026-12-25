@@ -4,6 +4,11 @@ import { recordWorkOrderReadings } from "../api.js";
 import { pointPagePath } from "../measurementsTab.js";
 import { boxLabel, boxProblem, clearSent, progressText, readingRows, readingsToSend, rowDetail, takenText } from "../workOrderReadings.js";
 import { fmtDate } from "./MaintenanceParts.jsx";
+import Panel from "./Panel.jsx";
+import Fold from "./ui/Fold.jsx";
+import Callout from "./ui/Callout.jsx";
+import QuantityInput from "./ui/QuantityInput.jsx";
+import { useViewOnly } from "./MaintenanceDoor.jsx";
 
 // A work order's "Readings and settings" (workOrderReadings.js): a value box for
 // each point it asks for (its tasks' tools, trigger and counter, the settings
@@ -14,10 +19,11 @@ import { fmtDate } from "./MaintenanceParts.jsx";
 export default function WorkOrderReadings({ wo, values, setValues, onRecorded }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState(null);
-  const open = !["closed", "cancelled"].includes(wo.status);
+  const viewOnly = useViewOnly();
+  const open = !viewOnly && !["closed", "cancelled"].includes(wo.status);
   const rows = readingRows(wo);
   const taken = wo.readings_taken || [];
-  if (!rows.length && !taken.length) return null;
+  if ((!open || !rows.length) && !taken.length) return null;
   const asked = rows.filter((r) => r.group === "asked");
   const other = rows.filter((r) => r.group === "other");
   const pending = readingsToSend(rows, values);
@@ -46,35 +52,31 @@ export default function WorkOrderReadings({ wo, values, setValues, onRecorded })
     <div key={r.id} className="wor-row">
       <label className="wor-label" htmlFor={`wor-${r.id}`}>
         <span className="wor-name">{boxLabel(r)}</span>
-        <span className="lib-date wor-detail">{rowDetail(r)}</span>
+        <span className="text-muted wor-detail">{rowDetail(r)}</span>
       </label>
-      <input id={`wor-${r.id}`} type="number" inputMode="decimal" step="any" className="wor-input"
-             value={values[r.id]?.value ?? ""} placeholder={r.last != null ? `last: ${r.last}` : ""}
-             min={r.range[0] ?? undefined} max={r.range[1] ?? undefined}
-             aria-invalid={problem ? "true" : undefined} aria-describedby={problem ? `wor-${r.id}-why` : undefined}
-             onChange={(e) => set(r.id, e.target.value)} />
+      {/* A row of a list: named by the label beside it (its name, unit and why it's asked). */}
+      <QuantityInput id={`wor-${r.id}`} className="wor-input" chars={9} suffix={r.unit || null}
+                     value={values[r.id]?.value ?? ""} placeholder={r.last != null ? `last: ${r.last}` : ""}
+                     min={r.range[0] ?? undefined} max={r.range[1] ?? undefined}
+                     invalid={problem ? true : undefined} aria-describedby={problem ? `wor-${r.id}-why` : undefined}
+                     onChange={(text) => set(r.id, text)} />
       {problem && <p className="field-error wor-problem" id={`wor-${r.id}-why`} role="alert">{problem}</p>}
     </div>
     );
   };
 
   return (
-    <section className="card" aria-label="Readings and settings">
-      <div className="maint-head">
-        <h2>Readings and settings</h2>
-        {single && <span className="lib-date">{progressText(single)}</span>}
-      </div>
-      {error && <div className="card error" role="alert">{error}</div>}
+    <Panel.Section title="Readings and settings" headingLevel={2} page aside={<>{single && <span className="text-muted sm">{progressText(single)}</span>}</>} label="Readings and settings">
+      {error && <Callout tone="danger">{error}</Callout>}
       {open && (
         <>
-          <p className="lib-date">Fill in what was read or set; an empty box records nothing. They're recorded when you close the
+          <p className="text-muted">Fill in what was read or set; an empty box records nothing. They're recorded when you close the
             work order, or now with Record, and each one's history names this work order.</p>
           {asked.map(box)}
           {other.length > 0 && (
-            <details className="wor-other" open={!asked.length}>
-              <summary>Other measurements here ({other.length})</summary>
+            <Fold className="wor-other" title="Other measurements here" summary={`${other.length}`} defaultOpen={!asked.length}>
               {other.map(box)}
-            </details>
+            </Fold>
           )}
           <div className="maint-row">
             <button type="button" className="secondary" disabled={busy || !pending.length || problems.length > 0} onClick={record}>
@@ -90,12 +92,12 @@ export default function WorkOrderReadings({ wo, values, setValues, onRecorded })
             {taken.map((r) => (
               <li key={r.id}>
                 <Link to={pointPagePath(r.point)}>{takenText(r)}</Link>
-                <span className="lib-date"> · {fmtDate(r.on)}{r.task ? ` · ${r.task.name}` : ""}</span>
+                <span className="text-muted sm"> · {fmtDate(r.on)}{r.task ? ` · ${r.task.name}` : ""}</span>
               </li>
             ))}
           </ul>
         </>
       )}
-    </section>
+    </Panel.Section>
   );
 }

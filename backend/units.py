@@ -118,6 +118,9 @@ def clean_label_unit(unit) -> str:
 # 24 hours a day, 7 days a week, 365.25 / 12 days a month, 365.25 days a year.
 DAYS_PER = {"second": 1 / 86400, "minute": 1 / 1440, "hour": 1 / 24, "day": 1.0, "week": 7.0,
             "month": 365.25 / 12, "year": 365.25}
+# The same convention in hours (a month is 730.5 hours, a year 8,766), for the units a task
+# interval, a duty or a rate is given in. No "second": nothing here is set by the second.
+HOURS_PER = {"hour": 1.0, "day": 24.0, "week": 168.0, "month": 730.5, "year": 8766.0, "minute": 1 / 60}
 # Distance, in kilometres.
 KM_PER = {"km": 1.0, "mile": 1.609344}
 _KINDS = (DAYS_PER, KM_PER)

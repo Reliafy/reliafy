@@ -2,12 +2,13 @@
 // observation windows, each system's failures) and how, with every parameter.
 import { Link } from "react-router-dom";
 import { ScrollCard, TablePanel } from "./model/ModelLayouts.jsx";
+import Panel from "./Panel.jsx";
 import { DatasetRows } from "./model/DataTab.jsx";
-import { formatNumber } from "../format.js";
+import { formatCount, formatNumber } from "../format.js";
 import {
-  boundsWords, ciText, familyOf, fitSystemsHref, orderedParams, pct, ratioCiText, ratioText, scaledParam, terminationText,
+  boundsWords, ciText, familyOf, fitSystemsHref, orderedParams, pct, ratioCiText, ratioText, scaledParam, systemRates, terminationText, endNumber,
 } from "../recurrentResults.js";
-import { ciPct } from "../levels.js";
+import { LEVEL_TEXT, ciPct } from "../levels.js";
 
 const sig = (v) => formatNumber(v, { sig: 4 });
 
@@ -18,9 +19,10 @@ export function howWords(r) {
   if (r.from_params) {
     out.push(`${r.model?.name || "Model"} made from parameters, not fitted to data: the calculator and the planning tools work, but there's nothing to check it against.`);
   } else {
-    out.push(`${r.model?.name || "Model"}, fitted by maximum likelihood.`);
+    out.push(r.fit_method?.text || `${r.model?.name || "Model"}, fitted by maximum likelihood.`);
   }
-  if (fam === "nhpp") out.push("Minimal repair: each repair puts a system back as it was just before the failure (as bad as old).");
+  if (r.trials) out.push("Each block of trials is a count of failures; the clock is the number of trials so far.");
+  else if (fam === "nhpp") out.push("Minimal repair: each repair puts a system back as it was just before the failure (as bad as old).");
   if (fam === "regression") {
     out.push(`Covariates scale one ${r.baseline?.name || "Crow-AMSAA"} failure rate up or down for each system. Rates "now" are for each level of the first category, and for a system at the fleet's average covariates (no real system).`);
   }
@@ -31,9 +33,10 @@ export function howWords(r) {
   }
   if (r.mcf?.fitted?.simulated) out.push("Its curve of expected failures is simulated (a fixed seed), so the calculator reads it within the fitted range.");
   if (r.bounds_method) {
-    out.push(r.bounds_method === "crow"
-      ? "Rate bounds: Crow's exact bounds (MIL-HDBK-189C), as the test design allows: 90% two-sided intervals, and a 90% one-sided lower bound on the MTBF now."
-      : "Rate bounds: Wald (delta method): 90% two-sided intervals, and a 90% one-sided lower bound on the MTBF now.");
+    out.push(r.bounds_method === "chi_square" ? r.bounds_text
+      : r.bounds_method === "crow"
+      ? `Rate bounds: Crow's exact bounds (MIL-HDBK-189C), as the test design allows: ${LEVEL_TEXT} two-sided intervals, and a ${LEVEL_TEXT} one-sided lower bound on the MTBF now.`
+      : `Rate bounds: Wald (delta method): ${LEVEL_TEXT} two-sided intervals, and a ${LEVEL_TEXT} one-sided lower bound on the MTBF now.`);
   }
   if (r.windows) {
     out.push(`Observed in ${r.windows.windows} windows; ${r.windows.systems_with_gaps} system${r.windows.systems_with_gaps === 1 ? " has" : "s have"} gaps (${formatNumber(r.windows.gap_time)}${r.unit ? ` ${String(r.unit).toLowerCase()}` : ""} not observed).`);
@@ -44,25 +47,23 @@ export function howWords(r) {
 function Counts({ r, datasetId }) {
   const unit = String(r.unit || "").trim().toLowerCase();
   const rows = [
-    ["Systems", r.subset?.systems?.length ? `${r.subset.systems.join(", ")} (${r.subset.systems.length} of ${r.subset.of})` : r.n_systems],
+    r.trials?.blocks ? ["Blocks", r.trials.blocks.length] : ["Systems", r.subset?.systems?.length ? `${r.subset.systems.join(", ")} (${r.subset.systems.length} of ${r.subset.of})` : r.n_systems],
+    r.event_free?.n > 0 && ["Of them, with no failures", r.event_free.n],
     ["Failures", r.n_events],
-    [r.from_params ? "Horizon" : "Observed to", r.end_of_observation ?? r.horizon, unit],
+    [r.from_params ? "Horizon" : "Observed to", r.end_of_observation ?? r.horizon, unit, true],
     r.windows && ["Observation windows", r.windows.windows],
   ].filter((row) => row && row[1] != null);
   const ends = terminationText(r);
   return (
-    <section className="gof-card mf-flex-none" aria-labelledby="rec-data-counts">
-      <div className="gofh mf-card-head">
-        <h3 className="mf-card-title" id="rec-data-counts">What it was fitted to</h3>
-        {datasetId && <Link className="link" to={`/data/${datasetId}`}>Open the dataset ›</Link>}
-      </div>
-      {rows.map(([k, v, u]) => (
-        <div className="gofr" key={k}><span className="gk">{k}</span><span className="gv">{formatNumber(v, { sig: 6 })}{u ? ` ${u}` : ""}</span></div>
-      ))}
-      {ends && <div className="gofr"><span className="gk">Record ends</span><span className="gv">{ends.charAt(0).toUpperCase() + ends.slice(1)}</span></div>}
-      {!rows.length && <p className="mf-note">No data: made from parameters.</p>}
-      {unit && <div className="gofr"><span className="gk">Time unit</span><span className="gv">{unit}</span></div>}
-    </section>
+    <Panel mode="inline" compact className="mf-flex-none" title="What it was fitted to"
+           aside={datasetId && <Link className="link" to={`/data/${datasetId}`}>Open the dataset ›</Link>}
+           facts={[
+             ...rows.map(([k, v, u, end]) => ({ key: k, label: k, value: `${end ? endNumber(v) : formatNumber(v, { sig: 6 })}${u ? ` ${u}` : ""}` })),
+             ends && { key: "ends", label: "Record ends", value: ends.charAt(0).toUpperCase() + ends.slice(1) },
+             unit && { key: "unit", label: "Time unit", value: unit },
+           ]}>
+      {!rows.length && <p className="text-muted sm mf-pad">No data: made from parameters.</p>}
+    </Panel>
   );
 }
 
@@ -70,7 +71,7 @@ function Counts({ r, datasetId }) {
 // (imperfect repair) with its age and time since its last failure; with its
 // downtime and cost when the data has a column for each (``system_costs``).
 // A saved model's rows link to fitting that system by itself.
-const money = (v) => (v == null ? "—" : `$${Math.round(v).toLocaleString("en-US")}`);
+const money = (v) => (v == null ? "—" : `$${formatCount(v)}`);
 const hours = (v) => (v == null ? "—" : formatNumber(v, { sig: 4 }));
 
 function FitAlone({ modelId, system }) {
@@ -84,7 +85,7 @@ function CostNote({ r }) {
   const sc = r.system_costs;
   if (!sc) {
     return (
-      <p className="mf-note">
+      <p className="text-muted sm mf-pad">
         Downtime and cost per failure aren't in this data. To see each system's hours stopped and cost here, give
         the data a column for each (one number per failure) and pick them under Downtime and cost when you fit.
       </p>
@@ -100,7 +101,7 @@ function CostNote({ r }) {
   const from = [sc.columns.downtime && `“${sc.columns.downtime}” (hours)`, sc.columns.cost && `“${sc.columns.cost}”`]
     .filter(Boolean).join(" and ");
   return (
-    <p className="mf-note">
+    <p className="text-muted sm mf-pad">
       {`All these systems: ${formatNumber(t.failures)} failures, ${parts.join(", ")}. From the column${sc.columns.downtime && sc.columns.cost ? "s" : ""} ${from}`}
       {miss.length ? `; ${miss.join(", ")} (left out of the totals).` : "."}
     </p>
@@ -149,7 +150,7 @@ function Systems({ r, modelId }) {
   if (nf.length) {
     return (
       <ScrollCard title="Each system" sub={`${nf.length} · failures and where its history ends`} actions={pick}>
-        <table className="mini-table rec-stats-table">
+        <table className="table table-compact table-numbers">
           <thead><tr><th>System</th><th>Failures</th><th>Age now{u}</th><th>Since the last{u}</th>{costHeads}{fitHead}</tr></thead>
           <tbody>
             {order(nf).map((s) => (
@@ -165,17 +166,20 @@ function Systems({ r, modelId }) {
     );
   }
   if (res.length || sc) {
+    const rates = systemRates(r);
+    const rateOf = new Map((rates?.rows || []).map((s) => [s.system, s]));
     const rows = res.length ? res : sc.systems.map((s) => ({ system: s.system, failures: s.failures }));
     return (
       <ScrollCard title="Each system" actions={pick}
-                  sub={`${rows.length}${r.n_systems > rows.length ? ` of ${r.n_systems}` : ""} · failures${res.length ? " and what the model expects" : ""}`}>
-        <table className="mini-table rec-stats-table">
-          <thead><tr><th>System</th><th>Failures</th>{res.length > 0 && <th>Expected</th>}{costHeads}{fitHead}</tr></thead>
+                  sub={`${rows.length}${r.n_systems > rows.length ? ` of ${r.n_systems}` : ""} · failures${res.length ? " and what the model expects" : ""}${rates ? `; rate ${rates.per}` : ""}`}>
+        <table className="table table-compact table-numbers">
+          <thead><tr><th>System</th><th>Failures</th>{res.length > 0 && <th>Expected</th>}{rates && <><th>Rate</th><th>{ciPct(r)} range</th></>}{costHeads}{fitHead}</tr></thead>
           <tbody>
             {order(rows).map((s) => (
               <tr key={s.system}>
                 <td>{s.system}</td><td>{formatNumber(s.failures)}</td>
                 {res.length > 0 && <td>{formatNumber(s.expected, { sig: 3 })}</td>}
+                {rates && <><td>{rateOf.get(s.system)?.rate ?? "—"}</td><td>{rateOf.get(s.system)?.range ?? "—"}</td></>}
                 {costCells(s.system)}{fitCell(s.system)}
               </tr>
             ))}
@@ -193,7 +197,7 @@ function Parameters({ r }) {
   const coefs = r.coefficients || [];
   return (
     <ScrollCard title="Every parameter" sub={params.some((p) => p.ci) ? `with ${ciPct(r)} intervals` : null}>
-      <table className="mini-table rec-stats-table">
+      <table className="table table-compact table-numbers">
         <thead><tr><th>Parameter</th><th>Estimate</th><th>{ciPct(r)} interval</th></tr></thead>
         <tbody>
           {params.map((p) => {
@@ -202,23 +206,23 @@ function Parameters({ r }) {
           })}
           {coefs.map((c) => (
             <tr key={c.name}>
-              <td>{c.name.replace(": ", " ")} <span className="gof-sub">coefficient</span></td>
+              <td>{c.name.replace(": ", " ")} <span className="text-muted xs">coefficient</span></td>
               <td>{sig(c.coef)}</td>
               <td>{ciText(c.coef_ci) || "—"}</td>
             </tr>
           ))}
           {coefs.filter((c) => c.ratio != null).map((c) => (
             <tr key={`${c.name}-ratio`}>
-              <td>{c.name.replace(": ", " ")} <span className="gof-sub">rate ratio</span></td>
+              <td>{c.name.replace(": ", " ")} <span className="text-muted xs">rate ratio</span></td>
               <td>{ratioText(c.ratio)}</td>
               <td>{ratioCiText(c.ratio_ci) || "—"}</td>
             </tr>
           ))}
         </tbody>
       </table>
-      {boundsWords(r).map((w) => <p className="param-ci-note" key={w}>{w}</p>)}
+      {boundsWords(r).map((w) => <p className="param-ci-note text-muted xs" key={w}>{w}</p>)}
       {coefs.length > 0 && (
-        <p className="mf-note">
+        <p className="text-muted sm mf-pad">
           The baseline is a system with every covariate at 0 and each text covariate at its reference level; a
           coefficient is the log of its rate ratio.
         </p>
@@ -240,10 +244,9 @@ export default function RecurrentData({ r, datasetId = null, modelId = null }) {
       side={
         <>
           <Parameters r={r} />
-          <section className="gof-card mf-flex-none" aria-labelledby="rec-data-how">
-            <div className="gofh"><h3 className="mf-card-title" id="rec-data-how">How it was fitted</h3></div>
-            {notes.map((n, i) => <p className="mf-note" key={i}>{n}</p>)}
-          </section>
+          <Panel mode="inline" compact className="mf-flex-none" title="How it was fitted">
+            {notes.map((n, i) => <p className="text-muted sm mf-pad" key={i}>{n}</p>)}
+          </Panel>
         </>
       }
     />

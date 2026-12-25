@@ -1,7 +1,7 @@
 // Block capacities and the production figures (#122): the shapes the block
 // dialog edits and the sentences the Calculator's Production section shows.
 // No reliability maths here: the figures come from the backend (RePyability).
-import { formatNumber } from "./format.js";
+import { formatNumber, formatPercentDecimals, roundSig } from "./format.js";
 
 // A probability near 1 as a percentage with the decimals that show its gap to
 // 100% (to two figures): 0.99598 → "99.60%", 0.9999 → "99.990%", 0.646 → "64.6%".
@@ -9,7 +9,7 @@ export function pctNear1(v) {
   if (v == null || !Number.isFinite(v)) return "—";
   const gap = (1 - v) * 100;
   const digits = gap > 0 ? Math.min(6, Math.max(1, Math.ceil(-Math.log10(gap) - 1e-9) + 1)) : 1;
-  return `${(v * 100).toFixed(digits)}%`;
+  return formatPercentDecimals(v, { decimals: digits });
 }
 
 // A stored capacity (a number, or [{value, probability}]) as the dialog's
@@ -19,7 +19,7 @@ export function capacityRows(capacity) {
   if (Array.isArray(capacity)) {
     return capacity.map((l) => ({
       value: String(l.value),
-      share: String(Number((Number(l.probability) * 100).toPrecision(6))),
+      share: String(roundSig(Number(l.probability) * 100, 6)),
     }));
   }
   return [{ value: String(capacity), share: "100" }];
@@ -71,32 +71,28 @@ export function capacitySummary(capacity, unit = "") {
 // Whether any block of a graph carries a capacity.
 export function hasCapacity(graph) {
   return (graph?.nodes || []).some((n) => {
+    // A degrading block's stages each carry a capacity.
+    if (n.data?.model?.kind === "degrading") return true;
     const c = n.data?.capacity;
     return c != null && c !== "" && !(Array.isArray(c) && !c.length);
   });
 }
 
-// The Production section's answer sentence, with **…** around the numbers
-// to show in bold (see ``boldParts``). The numbers are the backend's.
-export function productionSentence(p, timeUnit = "") {
-  if (!p) return null;
-  const cu = p.capacity_unit ? ` ${p.capacity_unit}` : "";
-  if (p.production_availability == null) {
-    return `The system delivers **${formatNumber(p.mean_capacity)}${cu}** on average${
-      p.kind === "repairable" ? " in the long run" : ""
-    }. Set a demand to see the share of it delivered.`;
-  }
-  const share = pctNear1(p.production_availability);
-  const plain = pctNear1(p.availability);
-  const demand = `**${formatNumber(p.demand)}${cu}**`;
-  if (p.kind === "repairable") {
-    return `In the long run the system delivers **${share}** of the ${demand} demand, against **${plain}** plain availability.`;
-  }
-  const at = `${formatNumber(p.t)}${timeUnit ? ` ${timeUnit.toLowerCase()}` : ""}`;
-  return `At ${at} the system can deliver **${share}** of the ${demand} demand, on average.`;
-}
-
-// "a **b** c" → [["a ", false], ["b", true], [" c", false]].
-export function boldParts(text) {
-  return String(text ?? "").split("**").map((s, i) => [s, i % 2 === 1]).filter(([s]) => s);
+// The answer card's production rows for a diagram with capacities: the share of the demand (or, with
+// none set, of the most it can deliver) that it gives, over the same stretch as the availability where
+// that was worked out, and the block that loses the most output. ``p``: the server's production result;
+// ``windowed``, ``over``: the card's own stretch ("over the first year").
+export function outputAnswer(p, { windowed = false, over = "in the long run" } = {}) {
+  if (!p || p.kind !== "repairable") return null;
+  const span = windowed && p.period && !p.period.from_settings ? p.period : null;
+  const share = (span || p)[p.demand != null ? "production_availability" : "share_of_full"];
+  if (share == null) return null;
+  const unit = p.capacity_unit ? ` ${p.capacity_unit}` : "";
+  return {
+    value: pctNear1(share),
+    of: p.demand != null ? `of the ${formatNumber(p.demand)}${unit} demand delivered`
+      : `of its ${formatNumber(p.full_output)}${unit} full output delivered`,
+    over: span ? over : "in the long run",
+    worst: p.lost_by?.[0]?.gain > 0 ? p.lost_by[0] : null,
+  };
 }

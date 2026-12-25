@@ -20,14 +20,9 @@ built from the tree, or the diagram's Use and Environment values.
 from __future__ import annotations
 
 from types import SimpleNamespace
+from backend.maintenance.core import errors as _errors
 
 MODEL_TYPE = "covariate_record"
-
-
-def _sv():
-    from backend.maintenance import service
-
-    return service
 
 
 def record_doc(db, record_id: str, owners=None):
@@ -105,11 +100,10 @@ def bind(m, db, owner_id: str, owners, position_id: str, binding, failure_mode_i
     from backend.services import model_adjust
     from backend.services import models as models_service
 
-    sv = _sv()
     try:
         model_adjust.check_hr(hazard_ratio)
     except model_adjust.AdjustError as exc:
-        raise sv.Invalid(str(exc)) from None
+        raise _errors.Invalid(str(exc)) from None
     link = _bind(m, db, owner_id, owners, position_id, binding, failure_mode_ids, note, replace_link_id,
                  need_constant=True)
     base = models_service.get_model(db, link["model_id"], owners)
@@ -117,7 +111,7 @@ def bind(m, db, owner_id: str, owners, position_id: str, binding, failure_mode_i
         child = model_adjust.adjust(db, base, owners, owner_id, hazard_ratio=hazard_ratio)
     except model_adjust.AdjustError as exc:
         m.unlink_position_model(link["id"])
-        raise sv.Invalid(str(exc)) from None
+        raise _errors.Invalid(str(exc)) from None
     source = {**(link.get("source") or {}),
               "adjusted": {"from_model_id": base.id, "from_name": base.name, "hazard_ratio": float(hazard_ratio)}}
     return m.link_position_model(position_id, "model", child.id, link.get("role") or "library",
@@ -128,16 +122,15 @@ def _bind(m, db, owner_id: str, owners, position_id: str, binding, failure_mode_
           replace_link_id: str | None = None, need_constant: bool = False) -> dict:
     from backend.services import covariate_binding as cb
 
-    sv = _sv()
     try:
         b = cb.normalise(binding, db, owners)
         inputs = cb.inputs_of(b, db, owners)
     except cb.BindingError as exc:
-        raise sv.Invalid(str(exc)) from None
+        raise _errors.Invalid(str(exc)) from None
     inputs = cb.needed_inputs(inputs, b["fixed"])  # running hours a year only with a changed clock
     open_ = [i for i in inputs if i["key"] not in b["fixed"]]
     if need_constant and (open_ or b["source"] in ("alt", "ph")):
-        raise sv.Invalid("To adjust it for conditions here, fix every covariate at this position (a constant-rate "
+        raise _errors.Invalid("To adjust it for conditions here, fix every covariate at this position (a constant-rate "
                          "model), or adjust the saved model afterwards.")
     words = binding_words(b, inputs)
     source = {"binding": b, "binding_words": words}
@@ -187,7 +180,7 @@ def _bind(m, db, owner_id: str, owners, position_id: str, binding, failure_mode_
     model_type = "alt_model" if b["source"] == "alt" else "model"
     doc = fetcher(db, owners)(model_type, b["ref"])
     if doc is None:
-        raise sv.NotFound(f"Model {b['ref']}")
+        raise _errors.NotFound(f"Model {b['ref']}")
     return m.link_position_model(position_id, model_type, doc.id, "assigned", failure_mode_ids, doc.name, note,
                                  source, replace_link_id)
 
@@ -197,11 +190,10 @@ def _constant_nswc(m, db, owner_id, position_id, rec, b, source, failure_mode_id
     from backend.services import covariate_binding as cb
     from backend.services import models as models_service
 
-    sv = _sv()
     try:
         made = cb.concrete(b, b["fixed"], "hours")
     except cb.BindingError as exc:
-        raise sv.Invalid(str(exc)) from None
+        raise _errors.Invalid(str(exc)) from None
     rate = made["params"][0]["value"]
     p = m._get(position_id, "Position")
     name = f"{rec['name']} at {p['name']} (NSWC-11)"[:200]
