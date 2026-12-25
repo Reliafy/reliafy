@@ -12,6 +12,7 @@
 // the server's roll-up, Maintenance.subtree_ids, never another asset's). Pure functions, tested in
 // explorerTasks.test.js; the cells are drawn by TaskTreeTable.jsx.
 
+import { partUnit } from "./partUnits.js";
 import { counted } from "./menuStandard.js";
 import { cellText, costWhere, fromRcm, kindText, money, tradeText } from "./lsaTab.js";
 import { costCellText } from "./taskCosts.js";
@@ -567,7 +568,7 @@ export function taskParts(task) {
 
 // "6 × Spin-on oil filter, 12 L Engine oil" (a count says ×; "each" is a count).
 const COUNTED = new Set(["", "each", "ea", "no", "pcs", "piece", "pieces"]);
-export const partsText = (parts) => parts.map((x) => `${sig(x.qty)}${COUNTED.has(String(x.unit).toLowerCase()) ? " ×" : ` ${x.unit}`} ${x.name}`).join(", ");
+export const partsText = (parts) => parts.map((x) => `${sig(x.qty)}${COUNTED.has(String(x.unit).toLowerCase()) ? " ×" : ` ${partUnit(x.qty, x.unit)}`} ${x.name}`).join(", ");
 
 // A package row's menu, and a reference's.
 export const PKG_OPEN = "mpkg-open";

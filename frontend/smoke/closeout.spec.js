@@ -240,6 +240,9 @@ test("a report whose check says too early to say is closed with a reason", async
     await shot(page, `report-ends-${width}`);
     const [button, card] = await Promise.all([detail.getByRole("button", { name: "Give it back to someone…" }), detail].map((x) => x.boundingBox()));
     expect(button.x).toBeGreaterThan(card.x);
+    // The reason and the buttons, then who did what: not at the foot of a long table.
+    const table = await detail.locator(".fr-who").boundingBox();
+    expect(table.y).toBeGreaterThan(button.y);
     expect(await sideways(page)).toBeLessThanOrEqual(0);
   }
   const detail = page.locator(".fr-detail");

@@ -98,6 +98,16 @@ def test_the_data_choices_and_the_labels(m, db):
         fit_life.fit(m, db, OWNERS, set(), new, method="bayes", distribution="best")
 
 
+def test_an_item_fitted_today_isnt_counted_in_the_class_until_it_has_a_life(m, db):
+    new = _plant(m)
+    spare = m.create_position("Pump D", position_class="Slurry pump")["id"]
+    m.fit(spare, new_item={"name": "Fitted just now"}, on=m.today())
+    got = fit_life.fit(m, db, OWNERS, set(), new, data="class")
+    assert (got["class_history"]["failures"], got["class_history"]["suspensions"]) == (8, 3)
+    assert got["counts"] == {"failures": 8, "suspensions": 3}  # the fit's own
+    assert [r["used"] for r in got["rows"] if r["position_id"] == spare] == [False]
+
+
 def test_both_with_no_class_history_refuses_in_words(m, db):
     lone = m.create_position("Odd pump")["id"]
     _history(m, lone, [200])

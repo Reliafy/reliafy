@@ -7,6 +7,12 @@
 /* Words in a cell wrap to a readable width, on a table that scrolls sideways. */
 .plan-why { min-width: 12rem; max-width: 22rem; }
 .plan-name { min-width: 10rem; }
+/* The versions on a phone: each is its number, why, and the rest in a line of words. What isn't there isn't said. */
+@media (max-width: 720px) {
+  .plan-versions > .table > tbody > tr > td.is-none { display: none; }
+  .plan-versions > .table > tbody > tr > td:not(:first-child) div { display: inline; }
+  .plan-versions .cell-range { display: inline; margin-left: var(--space-1); }
+}
 /* Room for both choices on one line: their words would break letter by letter in a narrow column. */
 .plan-choice { min-width: 14rem; }
 /* Steps and instructions, as they were typed. */

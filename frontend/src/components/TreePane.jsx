@@ -337,7 +337,8 @@ function TreeBit({ r, v, open, phone, query, rcm, pinRoot, onGoto, info = null }
       <RowIcon r={r} />
       {pinRoot && <span className="tp-pinmark" title={`Pinned: ${pinRoot.path}`}><PinIcon size={13} /><span className="sr-only">Pinned: </span></span>}
       {isRcmRow(r) && <span className="sr-only">{LEVEL_OF[r.type]?.label}: </span>}
-      <span className="tp-nm" title={r.type === "cause" ? causeTip(r) : r.ref?.via ? `${label(r)}: ${r.ref.note}` : label(r).length > 24 ? label(r) : undefined}>
+      <span className="tp-nm" title={r.type === "cause" ? causeTip(r) : r.ref?.via ? `${label(r)}: ${r.ref.note}`
+        : r.type === "pos" && r.ref?.redundancy ? `${label(r)}. ${redundancyBadge(r.ref.redundancy).title}` : label(r).length > 24 ? label(r) : undefined}>
         <Highlight text={label(r)} query={query} />
         {r.ref?.via && <span className="sr-only"> (not at this place)</span>}
       </span>
@@ -350,7 +351,8 @@ function TreeBit({ r, v, open, phone, query, rcm, pinRoot, onGoto, info = null }
       {/* In a redundancy set (Redundancy inside… on its parent): "1 of 2", or "Standby set". */}
       {r.type === "pos" && r.ref?.redundancy && (() => {
         const b = redundancyBadge(r.ref.redundancy);
-        return <span className="redundancy-badge" title={b.title}><span className="sr-only">Redundancy: </span>{b.text}</span>;
+        // Whole or not at all: the name and the tag come first, and the name's tooltip says the set.
+        return <span className="tp-set"><span className="redundancy-badge" title={b.title}><span className="sr-only">Redundancy: </span>{b.text}</span></span>;
       })()}
       {/* A check's task: what's done when it finds it, quietly after its name (the rows are one line high). */}
       {r.type === "task" && r.ref.on_found && !phone && (

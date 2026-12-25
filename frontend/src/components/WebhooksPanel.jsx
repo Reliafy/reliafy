@@ -105,7 +105,7 @@ export default function WebhooksPanel() {
         Have another system told when maintenance work changes: a ticketing system, a chat channel, a script of
         your own. Reliafy sends each event to the address you give, a moment after it happens.
       </p>
-      {!workOrders && <p className="text-muted">Work orders are off here, so only proposals are sent.</p>}
+      {!workOrders && <p className="text-muted">Work orders are off here, so only proposed changes to tasks are sent.</p>}
 
       {!plan && (
         <ProPrompt role={null} link={!!billing} title="Webhooks are part of Pro.">

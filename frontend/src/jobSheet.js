@@ -1,6 +1,7 @@
 // A job on paper: what its sheet says, from GET /work-orders/sheets (backend/maintenance/job_sheets.py). The
 // pages are views/JobSheets.jsx, a sheet components/jobsheet/JobSheet.jsx. Pure functions, tested in
 // jobSheet.test.js.
+import { partUnit } from "./partUnits.js";
 import { limitsText, answerText } from "./checklistAnswers.js";
 import { formatDate } from "./dates.js";
 import { formatNumber } from "./format.js";
@@ -149,7 +150,7 @@ export function needOf(s) {
 export function partRows(s) {
   return (s.parts || []).map((p) => ({
     number: p.part_number, name: p.name,
-    quantity: p.quantity == null ? "" : `${formatNumber(p.quantity, { sig: 6 })}${p.unit && p.unit !== "each" ? ` ${p.unit}` : ""}`,
+    quantity: p.quantity == null ? "" : `${formatNumber(p.quantity, { sig: 6 })}${p.unit && p.unit !== "each" ? ` ${partUnit(p.quantity, p.unit)}` : ""}`,
     from: [p.store, p.shelf].filter(Boolean).join(", "), used: !!p.used,
   }));
 }

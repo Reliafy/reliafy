@@ -3,9 +3,9 @@ import assert from "node:assert/strict";
 import { formFromTask } from "./howOften.js";
 import { initialForm } from "./packagePage.js";
 import {
-  PACKAGE_STATES,
+  PACKAGE_STATES, approvedBy,
   beforeAfterRows, changeWords, changedYearRows, compareRows, conflictRows, draftMeta, draftStatus, hasHiddenWording, jobLines, listedDrafts,
-  leavesOut, packageEditOps, planChangeNotes, planChoices, planDraftPath, planGaps, planMeta, planMoney, planPath, shownPlans, shownTasks, taskAddOps, taskEditOps,
+  packageEditOps, planChangeNotes, planChoices, planDraftPath, planGaps, planMeta, planMoney, planPath, shownPlans, shownTasks, taskAddOps, taskEditOps,
   taskPackageOps, taskRetireOps, valueText, wordsNotKept, yearTiles,
 } from "./maintenancePlans.js";
 
@@ -48,7 +48,27 @@ test("before and after, with the difference", () => {
   assert.equal(by.Cost.change, "+$255");
   // A side with nothing entered has no difference to give.
   assert.deepEqual([by.Labour.after, by.Labour.change], ["Not entered", "—"]);
-  assert.equal(leavesOut({ no_hours: 1, no_cost: 0 }), "Leaves out 1 task with no hours entered.");
+  assert.deepEqual([by.Labour.notes.after, by.Cost.notes.before, by["Package visits"].notes], ["", "", { before: "", after: "", change: "" }]);
+});
+
+test("a task with no cost entered isn't shown as a saving", () => {
+  const rows = (change, after) => Object.fromEntries(beforeAfterRows({ before: year({ no_cost: 1 }), after: year(after), change }).map((r) => [r.label, r]));
+  // Fewer visits, and a new task nobody has costed: the totals say what they leave out, and the difference isn't known.
+  const mixed = rows({ no_cost: 1, no_hours: 1 }, { cost: 12241, no_cost: 2, labour_hours: 41, no_hours: 1 });
+  assert.deepEqual([mixed.Cost.after, mixed.Cost.notes.after, mixed.Cost.change, mixed.Cost.notes.change],
+    ["$12,241", "2 tasks with no cost", "Not known", "1 changed task with no cost"]);
+  assert.deepEqual([mixed.Cost.notes.before, mixed.Labour.change, mixed.Labour.notes.change], ["1 task with no cost", "Not known", "1 changed task with no hours"]);
+  assert.equal(mixed["Times a task is done"].change, "No change");
+  // One with no cost that stays as it is takes nothing from the difference.
+  assert.deepEqual([rows({ no_cost: 0, no_hours: 0 }, { cost: 12241, no_cost: 1 }).Cost.change], ["−$104"]);
+});
+
+test("a version says who approved it", () => {
+  const v = (approval, draft = { id: "d", number: 3 }) => approvedBy({ draft, approval });
+  assert.deepEqual(v({ id: "r", status: "approved", said: [{ by: "Bea", for: null, on: "2027-01-03", text: "Watch the drive end" }, { by: "Fay", for: "Eli", on: "2027-01-05", text: "" }] }),
+    { people: [{ who: "Bea", on: "3 Jan 2027", said: "Watch the drive end" }, { who: "Fay for Eli", on: "5 Jan 2027", said: "" }], note: "" });
+  assert.deepEqual([v(null).note, v(null, null).note], ["Not needed", "—"]);
+  assert.deepEqual([v({ status: "waiting", said: [] }).note, v({ status: "rejected", said: [] }).note], ["Made, waiting for approval", "Made, not approved"]);
 });
 
 test("the tasks whose year changes: new, taken out, or moved", () => {

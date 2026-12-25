@@ -11,7 +11,7 @@ import Loading from "./ui/Loading.jsx";
 import LoadFailed from "./LoadFailed.jsx";
 import { ShowMe } from "./SectionPage.jsx";
 import { planPath } from "../maintenancePlans.js";
-import "./ExplorerStrategy.css";
+import usePhone from "../usePhone.js";
 
 // The Explorer's Maintenance › Strategy view (explorerTabs.js PANEL_TABS; operators only, as the
 // rest of Maintenance): the packages on the asset the position picked is in, longest interval
@@ -55,6 +55,7 @@ function MeetCell({ lines, to }) {
 }
 
 export default function ExplorerStrategy({ row, version = 0 }) {
+  const phone = usePhone();
   const { pathname, search } = useLocation();
   const navigate = useNavigate();
   const scope = strategyScope(row);
@@ -106,13 +107,13 @@ export default function ExplorerStrategy({ row, version = 0 }) {
       <Card as="section" aria-label={strategyHeading(read)}>
         <CardHeader title={strategyHeading(read)} subtitle={strategySubtitle(read, row)}
                     actions={<><Link className="link" to={planPath(positionId)}>Open the plan</Link><ShowMe help={GUIDE} asHelp /></>} />
-        <div className="table-scroll xst-scroll">
+        <div className="table-scroll">
           <table className="table">
             <thead>
               <tr>
                 <th scope="col">Package</th>
-                <th scope="col">How often</th>
-                <th scope="col">Window</th>
+                {!phone && <th scope="col">How often</th>}
+                {!phone && <th scope="col">Window</th>}
                 <th scope="col">When visits meet</th>
               </tr>
             </thead>
@@ -130,15 +131,17 @@ export default function ExplorerStrategy({ row, version = 0 }) {
                             {p.shutdown && <Chip>Shutdown</Chip>}
                           </span>
                         )}
+                        {/* On a phone, under the name: four columns ran off the screen. */}
+                        {phone && <span className="text-muted sm">{p.every}<br />{p.window}</span>}
                       </div>
                     </th>
-                    <td>{p.every}</td>
-                    <td>{p.window}</td>
+                    {!phone && <td>{p.every}</td>}
+                    {!phone && <td>{p.window}</td>}
                     <td><MeetCell lines={p.lines} to={to} /></td>
                   </tr>
                   {p.notes.length > 0 && (
                     <tr>
-                      <td colSpan={4}>
+                      <td colSpan={phone ? 2 : 4}>
                         <div className="stack gap-2">
                           {p.notes.map((text) => (
                             <Callout key={text} tone="warning" role={null} className="mt-0">{text}</Callout>

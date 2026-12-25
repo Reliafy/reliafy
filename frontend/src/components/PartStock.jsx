@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { getStores, listPartOrders } from "../api.js";
-import { amount, isShort, orderStatus, stockChips, storesPath } from "../stores.js";
+import { amount, freeText, isShort, orderStatus, stockChips, storesPath } from "../stores.js";
 import { workspaceToday } from "../workspaceDate.js";
 import { useWorkManagementOn } from "../ConfigProvider.jsx";
 import { RowActions } from "./LibRows.jsx";
@@ -12,6 +12,12 @@ import Callout from "./ui/Callout.jsx";
 import Chip from "./ui/Chip.jsx";
 import EmptyState from "./ui/EmptyState.jsx";
 import Section from "./ui/Section.jsx";
+
+// What's free in a store, the jobs' share taken off; what they need beyond the shelf is said under it.
+export function Free({ r, part = r.part }) {
+  const { free, more } = freeText(r, part);
+  return <>{free}{more && <span className="cell-range text-muted sm">{more}</span>}</>;
+}
 
 // A part's page: where it's kept, what's needed and free there, and what's on order. `stamp`: changes when the
 // page reads the part again; `onChanged`: something here changed, so it should.
@@ -44,7 +50,7 @@ export default function PartStock({ part, viewOnly, onChanged }) {
               <td><span className="lib-name">{r.location ? r.location.name : "No store chosen"} {stockChips(r).map((c) => <Chip key={c.text} tone={c.tone}>{c.text}</Chip>)}</span></td>
               <td className="num" data-label="On hand">{r.location ? amount(r.on_hand, part) : "—"}</td>
               {workOrders && <><td className="num" data-label="Needed">{amount(r.needed, part)}</td>
-                <td className={isShort(r) ? "num maint-overdue" : "num"} data-label="Free">{amount(r.free, part)}</td></>}
+                <td className={isShort(r) ? "num maint-overdue" : "num"} data-label="Free"><Free r={r} part={part} /></td></>}
               <td className="num" data-label="On order">{amount(r.on_order, part)}</td>
               <td data-label="Shelf">{r.shelf || "—"}</td>
               <td className="num lib-opt">{amount(r.reorder_point, part)}</td>

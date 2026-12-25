@@ -201,14 +201,16 @@ export function countsWords(counts) {
 }
 
 // A history row as the table shows it: when (the day it ended, or began if still running),
-// what happened, its age in the result's unit, and failure or suspension.
+// what happened, its age in the result's unit, and failure or suspension. With no life yet (fitted
+// today) a fit can't count it (none).
 export function historyRow(r, unit = "") {
   const u = String(unit || "").toLowerCase();
   const n = (v) => formatNumber(v, { sig: 4 });
   const age = r.c === 2 ? formatRange(r.xl, r.xr, n) : n(r.x);
   const what = r.c === 1 ? (r.status === "removed" ? "Removed" : "Still running") : (r.failure_mode || "Failed");
-  return { when: r.to || r.from || "", what: [what, r.item, r.position].filter(Boolean).join(" · "), age: `${age}${u ? ` ${u}` : ""}`,
-    kind: r.c === 1 ? "Suspension" : "Failure" };
+  const none = !((r.c === 2 ? r.xr : r.x) > 0);
+  return { none, when: r.to || r.from || "", what: [what, r.item, r.position].filter(Boolean).join(" · "), age: `${age}${u ? ` ${u}` : ""}`,
+    kind: none ? "Not counted yet" : r.c === 1 ? "Suspension" : "Failure" };
 }
 
 // A refusal's words as shown: the distribution named as everywhere else in the

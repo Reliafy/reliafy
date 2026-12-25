@@ -26,6 +26,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+from datetime import date, timedelta
 
 from backend.maintenance import how_often, plan_year
 from backend.maintenance import task_season as _task_season
@@ -238,9 +239,24 @@ class PlanOps:
         return self._plan_view(plan) | {"versions": self._plan_versions(plan["id"])}
 
     def _plan_versions(self, plan_id: str) -> list[dict]:
+        """A plan's versions, newest first: who made each, when and with what note; the draft it came from with its
+        reason; and the yeses it was issued on (``approval``)."""
         found = sorted(self.s.inn(self.org, plan_id, "VERSION_OF"), key=lambda v: v["version"], reverse=True)
-        return [{k: v.get(k) for k in ("version", "on", "by", "by_name", "note", "draft")}
-                | {"year": (v.get("summary") or {}).get("year")} for v in found]
+        out = []
+        for v in found:
+            draft = self.s.node(self.org, (v.get("draft") or {}).get("id") or "", "PlanDraft") or {}
+            out.append({k: v.get(k) for k in ("version", "on", "by", "by_name", "note", "draft")} | {
+                "reason": draft.get("reason") or "", "approval": self._issued_on(draft.get("approval_id")),
+                "year": (v.get("summary") or {}).get("year")})
+        return out
+
+    def _issued_on(self, approval_id: str | None) -> dict | None:
+        """The request a draft was issued on: ``{id, status, after, said: [{by, for, on, text}]}``, each yes with
+        what was said with it. None: nobody had to approve it."""
+        r = self.s.node(self.org, approval_id or "", "ApprovalRequest")
+        return r and {"id": r["id"], "status": r["status"], "after": bool(r["after"]), "said": [
+            {"by": a["by"]["name"], "for": (a.get("for") or {}).get("name"), "on": a["on"], "text": a["text"]}
+            for a in r["answers"] if a["answer"] == "approve" and not a.get("late")]}
 
     def _review(self, every, unit) -> dict:
         if every in (None, "", 0):
@@ -498,7 +514,7 @@ class PlanOps:
                     for p in self._plan_packages(ids, year, set())]
         return {"format": SUMMARY, "tasks": tasks, "packages": packages, "count": len(tasks), "year": None if year_note else {
             **{k: year["totals"][k] for k in ("visits", "jobs", "labour_hours", "cost")},
-            "from": year["from"], "to": year["to"]}}
+            "no_cost": year["no_cost"], "no_hours": year["no_hours"], "from": year["from"], "to": year["to"]}}
 
     def _to_keep(self, plan: dict, summary: dict) -> tuple[dict, dict]:
         """(a summary as a version keeps it, {fingerprint: the words} no earlier version of the plan has).
@@ -657,10 +673,11 @@ def _next_visits(year: dict) -> list[dict]:
     if not year.get("to"):
         return []  # too many to add up
     rows: dict[tuple, dict] = {}
+    last = (date.fromisoformat(year["to"]) + timedelta(days=1)).isoformat()  # the day a year on counts too (plan_year.py)
     for t in [*year["tasks"].values(), *year["undated"].values()]:
         package = year["packages"].get(t.get("package_id"))
         for on in t["days"][:NEXT_VISITS]:
-            if on > year["to"]:
+            if on > last:
                 break
             row = rows.setdefault((on, package["id"] if package else t["id"]), {
                 "on": on, "overdue": False, "tasks": 0, **(

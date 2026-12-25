@@ -78,10 +78,14 @@ class FailureModeOps:
         return fid
 
     def _mode_view(self, fm: dict) -> dict:
+        """A failure mode as lists show it. functional_failure ({id, text}): the one it's under in the position's RCM;
+        ``failure`` is only the words typed with the mode itself."""
         if not self.cmms:  # the asset tree alone (access.py): its decision is the rest of Maintenance's
             fm = {k: v for k, v in fm.items() if k not in ("outcome", "outcomes")}
         return {k: fm.get(k) for k in ("id", "text", "function", "failure", "consequence", "outcome")} | {
             "ad_hoc": bool(fm.get("ad_hoc")),
+            "functional_failure": next(({"id": ff["id"], "text": ff["text"]} for ff in self.s.inn(self.org, fm["id"], "CAUSED_BY")
+                                        if not ff.get("removed")), None),
         } | ({"outcomes": [o["outcome"] for o in fm["outcomes"]]} if fm.get("outcomes") else {})
 
     def class_failure_modes(self, position_id: str) -> list[str]:

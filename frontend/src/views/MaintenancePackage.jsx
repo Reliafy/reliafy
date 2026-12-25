@@ -134,7 +134,7 @@ export default function MaintenancePackage() {
         crumbs={[{ label: "Maintenance", to: workOrders ? ORDERS_PATH : PACKAGES_PATH }, { label: PACKAGES_LABEL, to: PACKAGES_PATH }]}
         title={pkg.name}
         badges={<StatusChips pkg={pkg} today={today} why={false} />}
-        meta={[pkg.subject && `on ${pkg.subject.name}`, pkg.trade && `needs: ${pkg.trade}`, `${plural(pkg.tasks?.length || 0, "task")}`]
+        meta={[pkg.subject && `on ${pkg.subject.name}`, pkg.trade && `trade: ${pkg.trade}`, `${plural(pkg.tasks?.length || 0, "task")}`]
           .filter(Boolean).join(" · ")}
         primary={live ? <button disabled={!!viewOnly} onClick={() => setEditing(true)} aria-expanded={editing}>Edit</button> : null}
         menu={menu}

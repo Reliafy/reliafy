@@ -42,7 +42,8 @@ function Close({ report, user, today, busy, onGive, onEnd }) {
           <ul className="fr-still-open">{open.map((line) => <li key={line}>{line}</li>)}</ul>
         </div>
       )}
-      {!look && (open.length === 0 || unchecked) && <WhoDidWhat report={report} today={today} />}
+      {/* Closed without a check: the reason and the button come first, or they're below a long table. */}
+      {!look && !unchecked && open.length === 0 && <WhoDidWhat report={report} today={today} />}
       {unchecked && (
         <Field label="Why it's closed without a check that worked" text={why} max={LONG_TEXT} help="Kept on the report. Leave it empty to check first.">
           <TextArea rows={2} value={why} placeholder="e.g. The pump is being replaced in March" onChange={(e) => setWhy(e.target.value)} />
@@ -60,6 +61,7 @@ function Close({ report, user, today, busy, onGive, onEnd }) {
           {busy ? "Closing…" : unchecked ? "Close without a check" : "Close report"}
         </Button>
       </div>
+      {!look && unchecked && <div className="mt-4"><WhoDidWhat report={report} today={today} /></div>}
     </div>
   );
 }

@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {
-  answerAs, approvalPath, blankRule, blankTry, conditionsOf, groupLabel, joinNames, needText, noCostNote, personText, placeOptions, requestLine, whatText,
+  answerAs, approvalPath, blankRule, blankTry, changeIsTo, conditionsOf, groupLabel, joinNames, needText, noCostNote, personText, placeOptions, requestLine, whatText,
   ruleForm, ruleMissing, ruleSent, standInText, stepText, subjectLink, trySent, waitingRows, whoOptions, withdrawText,
 } from "./approvals.js";
 
@@ -137,6 +137,19 @@ test("Home lists what waits for you, then what nobody can answer", () => {
     ["Approve", null, "Changing a plan, sent 3 Jan 2027 by Alex"], ["Nobody can answer", "warning", "Nobody in Compliance can answer."]]);
   assert.equal(rows[0].url, "/maintenance/approvals?id=r%201");
   assert.equal(approvalPath("x"), "/maintenance/approvals?id=x");
+});
+
+test("what a request's change is to: its plan, or what it's on", () => {
+  const says = ["New task “Flush the line”: every 6 months"];
+  assert.deepEqual(changeIsTo({ says, to: [{ id: "p", name: "Feed pump", label: "Plan" }] }),
+    { label: "Plan", things: [{ id: "p", name: "Feed pump", to: "/maintenance/plans/p" }], more: 0 });
+  const many = Array.from({ length: 6 }, (_, i) => ({ id: `${i}`, name: `Pump ${i}`, label: "Position" }));
+  const to = changeIsTo({ says, to: many });
+  assert.deepEqual([to.label, to.things.length, to.more, to.things[0].to], ["To", 4, 2, "/asset-register/positions/0"]);
+  // A task has no page of its own; something new has no record yet, and is titled by what changes.
+  assert.deepEqual(changeIsTo({ says, to: [{ id: "t", name: "Grease the bearings", label: "Task" }] }).things, [{ id: "t", name: "Grease the bearings", to: "" }]);
+  assert.equal(changeIsTo({ says, to: [{ id: "d", name: `${says[0]} and 1 more`, label: "Task" }] }), null);
+  assert.equal(changeIsTo({ says }), null);
 });
 
 test("names, groups and stand-ins", () => {

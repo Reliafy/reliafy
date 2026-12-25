@@ -196,8 +196,9 @@ export default function FailureReportDetail({ id, today, viewOnly, onBack, onSta
   const stage = stageOf(report);
   const stageCard = CARD_OF_STAGE[stage];
   const saidBy = (card) => (message?.card === card ? message : null);
-  // What it's with somebody for is at the top of the page: not here a second time.
-  const asked = open && report.with?.note;
+  // What it's with somebody for is at the top of the page: not here a second time. Once they've done it, it's
+  // with the notes.
+  const asked = open && !report.with?.answered && report.with?.note;
   const talk = conversation(report).filter((n) => !(asked && n.to === report.with.name && n.text === report.with.note));
   const byDefault = (key) => key === stageCard || (key === "notes" && talk.length > 0) || (key === "close" && (report.to_look_at || stage === "verifying")) || (key === "history" && !open);
   const isFolded = (key) => !(folds[key] ?? byDefault(key));

@@ -18,6 +18,9 @@ from backend.maintenance.store import new_id
 # What an attached address opens (for its label); anything else is a plain "link".
 LINK_KINDS = ("model", "comparison", "dataset", "diagram", "forecast", "analysis", "test_plan", "report", "document",
               "link")
+# A report's history lines (projectors/failure_reports.py) that answer what someone was given it for. Read in their
+# order: two can carry the same second.
+PART_DONE = {"Investigated": "investigated", "Verified": "checked"}
 MAX_URL = 2000  # a comparison's address carries its settings
 
 
@@ -167,6 +170,25 @@ class ReportHandoverOps:
             if item and f["from"] >= r["occurred_on"] and item[0]["id"] != r.get("item_id"):
                 return {"item": self._item_brief(item[0]), "from": f["from"], "fitment_id": f["id"]}
         return None
+
+    @staticmethod
+    def report_given(r: dict) -> dict | None:
+        """Who has a report (its ``with``), with ``answered`` ({at, what}) once they've done their part: since it was given
+        to them they recorded the investigation or a check, and no action of theirs is open. What they were asked, and the
+        day it was wanted by, are behind them then, though the report is still theirs. Read, never recorded."""
+        given = r.get("with")
+        if not given:
+            return None
+        them = {"uid": given.get("uid"), "name": given["name"]}
+        if any(a.get("status") == "open" and same_person(a.get("owner"), them, a.get("owner_uid")) for a in r.get("actions") or []):
+            return given
+        for h in reversed(r.get("history") or []):
+            if h["change"].startswith(("Given to ", "Changed what ")):
+                break
+            what = next((what for word, what in PART_DONE.items() if h["change"].startswith(word)), None)
+            if what and same_person(h.get("by"), them):
+                return {**given, "answered": {"at": h["at"], "what": what}}
+        return given
 
     def report_waits_on(self, r: dict, user: dict | None) -> dict:
         """What of an open report waits on ``user``: {given: it's with them, actions: [their open actions]}."""

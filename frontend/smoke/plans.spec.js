@@ -58,6 +58,15 @@ for (const width of [1280, 400]) {
     await expect(page.getByRole("heading", { name: "Issued" })).toBeVisible({ timeout: 30_000 });
     await expect(page.getByRole("link", { name: "Version 1" })).toBeVisible();
     expect(await everyNow()).not.toBe(was);
+    // The plan's Versions tab: from which draft, with what note, and that nobody had to approve it.
+    await page.getByRole("link", { name: "Version 1" }).click();
+    await page.getByRole("tab", { name: "Versions" }).click();
+    const row = page.locator(".plan-versions tbody tr").first();
+    await expect(row).toContainText("Agreed on the smoke test");
+    await expect(row.getByRole("link", { name: /^Draft \d+: / })).toBeVisible();
+    await expect(row).toContainText("Not needed");
+    await fits();
+    await shot(page, `versions-${width}`);
     const after = await (await request.get(`/api/maintenance/tasks/${task.id}/lsa`)).json();
     expect(after.task.counts_from.value).toBe("plan");
     await expectHealthy(page, problems, { label: `issued draft at ${width} px` });

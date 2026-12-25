@@ -51,7 +51,7 @@ import QuantityInput from "../components/ui/QuantityInput.jsx";
 import { prefixCurrency, workspaceCurrency } from "../money.js";
 import Panel from "../components/Panel.jsx";
 import { formatDecimals } from "../format.js";
-import Callout from "../components/ui/Callout.jsx";
+import Callout, { InlineError } from "../components/ui/Callout.jsx";
 import EmptyState from "../components/ui/EmptyState.jsx";
 import Button from "../components/ui/Button.jsx";
 import { RowActions } from "../components/LibRows.jsx";
@@ -124,7 +124,7 @@ export default function MaintenanceWorkOrder() {
         title={`#${wo.number} ${wo.title}`}
         badges={wo.priority || late ? <>{wo.priority && <PriorityChip priority={wo.priority} />}{late && <Chip tone="danger">{late}</Chip>}</> : null}
         meta={[wo.type, STATUS_LABELS[wo.status] || wo.status, `opened ${fmtDate(wo.opened)}`, wo.due && `due ${fmtDate(wo.due)}`,
-          wo.closed && `closed ${fmtDate(wo.closed)}`, wo.trade && `needs: ${wo.trade}`,
+          wo.closed && `closed ${fmtDate(wo.closed)}`, wo.trade && `trade: ${wo.trade}`,
           wo.external_id && `${wo.external_id} in the other system`,
           wo.location && `at ${wo.location.display}`].filter(Boolean).join(" · ")}
         id={wo.id}
@@ -148,6 +148,7 @@ export default function MaintenanceWorkOrder() {
       {modal === "copy" && <CopyJob wo={wo} onClose={() => setModal(null)} onDone={(made) => { setModal(null); navigate(workOrderPath(made.id)); }} />}
       {modal === "link" && <LinkJob wo={wo} onClose={() => setModal(null)} onDone={(d) => { setModal(null); if (d) setWo(d); else refresh(); }} />}
       {asking && <SayWhatFailed key={asking.action_id || "job"} wo={wo} about={asking} onClose={asked} onDone={(d) => { setWo(d); asked(); }} />}
+      {wo.status === "closed" && <FollowUps wo={wo} onChanged={setWo} canRaise={!viewOnly} />}
       {/* First: what must be in place before the work starts. */}
       <JobSafety wo={wo} />
       {wo.subject?.kind === "item" && (
@@ -261,7 +262,6 @@ export default function MaintenanceWorkOrder() {
           <OutOfDateSince wo={wo} />
           {wo.close_notes && <p className="maint-notes">{wo.close_notes}</p>}
           <JobRestarts wo={wo} />
-          <FollowUps wo={wo} onChanged={setWo} canRaise={!viewOnly} />
         </Panel.Section>
       ) : !viewOnly && (
         <WorkDoneForm wo={wo} onDone={setWo} readings={readingsToSend(readingRows(wo), values)}
@@ -297,26 +297,26 @@ function FollowUps({ wo, onChanged, canRaise }) {
     setBusy(null);
     return undefined;
   };
+  // At the top of the closed job: it's what to do next.
   return (
-    <div className="maint-followups" role="group" aria-label="Follow-up work">
+    <Callout tone={found.every((f) => f.work_order) ? "info" : "warning"} role={null} aria-label="Follow-up work" className="mt-4">
       {found.map((f) => (
-        <p key={f.key} className="maint-row" style={{ flexWrap: "wrap", gap: "0.5rem" }}>
+        <div key={f.key} className="maint-row mt-0">
           <span className="wrap-anywhere">{followUpText(f)}</span>
           {f.work_order ? (
             <span role="status">Raised: <Link to={workOrderPath(f.work_order.id)}>#{f.work_order.number}</Link></span>
           ) : (
-            <button type="button" className="sm" disabled={busy != null || !canRaise} onClick={() => raise(f)}>
+            <Button variant={found.length === 1 ? "primary" : "secondary"} size="sm" disabled={busy != null || !canRaise} onClick={() => raise(f)}>
               {busy === f.key ? "Raising…" : "Raise a corrective work order"}
-            </button>
+            </Button>
           )}
-        </p>
+        </div>
       ))}
-      {said && <p className="text-muted" role="status">{said}</p>}
-      {failed && <p className="field-error" role="alert">{failed}</p>}
-    </div>
+      {said && <p className="m-0" role="status">{said}</p>}
+      {failed && <InlineError>{failed}</InlineError>}
+    </Callout>
   );
 }
-
 
 
 // Cancel a work order (its reason optional): the work order page's ⋯ and an order row's ⋯ on Orders. Cancelling

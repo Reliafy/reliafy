@@ -467,7 +467,10 @@ test("at 400 px nothing scrolls sideways, on either tab; a mode opens as a sheet
   await expect(table(page)).toBeVisible();
   expect((await overflow(page)).side).toBe(0);
   await pickRow(page, `Failure mode: Bearing seizes No flow Pump water ${tag}`);
-  await expect(page.getByRole("complementary", { name: "Details" })).toBeVisible();
+  const sheet = page.getByRole("complementary", { name: "Details" });
+  await expect(sheet).toBeVisible();
+  // It takes the whole width, not a side panel's 340 px.
+  await expect.poll(() => sheet.evaluate((n) => { const b = n.getBoundingClientRect(); return [b.left, b.width]; })).toEqual([0, 400]);
   expect((await overflow(page)).side).toBe(0);
   await expect(page.getByRole("button", { name: "Full screen", exact: true })).toHaveCount(0);
   await expectHealthy(page, problems, { label: "rcm at 400 px", root: ".tx" });

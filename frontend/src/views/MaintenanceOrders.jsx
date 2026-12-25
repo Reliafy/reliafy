@@ -22,7 +22,7 @@ import { DueChip, LocationPicker, Proposals, flatten, fmtDate } from "../compone
 import { NewPositionModal, SubjectCell, TimeZoneNudge } from "./MaintenanceHome.jsx";
 import {
   DUE_HORIZON_KEY, ORDER_TABS, createDetail, createLabel, createPlan, doneText, dueDays, dueHorizon, dueHorizonParams,
-  dueSearchText, groupDue,
+  canRaise, dueSearchText, groupDue,
   inArea, isOpenOrder, linesText, orderCardMeta, orderKind, orderLateText, orderPackage, orderTab, ordersSummary, packagePath, splitOpen, undatedRows, workOrderPath,
 } from "../maintenanceOrders.js";
 import { lateBy, missedText, owedOf } from "../visitLate.js";
@@ -565,7 +565,8 @@ function DueTab({ rows, undated, horizon, days, onHorizon, locations, locationId
                   <span> · {g.tasks.length} {g.tasks.length === 1 ? "task" : "tasks"}</span>
                   {owed?.late && <> <Chip tone="danger">{lateBy(owed)} late</Chip></>}
                   {missedText(owed) && <span> · {missedText(owed)}</span>}
-                  {g.package && g.package.active !== false && !g.tasks.every((t) => t.open_work_order) && (
+                  {g.package?.open_work_order && <span> · <Link to={workOrderPath(g.package.open_work_order.id)}>#{g.package.open_work_order.number} is open</Link></span>}
+                  {canRaise(g) && (
                     <button type="button" className="secondary sm maint-group-btn" disabled={!!viewOnly || raising === g.package.id}
                             onClick={() => raise(g.package)}>
                       {raising === g.package.id ? "Raising…" : "Raise this visit"}

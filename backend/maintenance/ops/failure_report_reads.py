@@ -169,7 +169,7 @@ class FailureReportReadOps:
             "verification": r.get("verification"),
             "repeat_check": self._repeat_check(r, reports), "earlier_here": self._earlier_here(r, reports),
             "closed": r.get("closed"), "rejected": self._rejected_view(r), "no_fault_found": r.get("no_fault_found"),
-            "to_look_at": bool(r.get("to_look_at")), "with": r.get("with"), "notes": r.get("notes") or [],
+            "to_look_at": bool(r.get("to_look_at")), "with": self.report_given(r), "notes": r.get("notes") or [],
             "links": r.get("links") or [], "check": r.get("check"), "earlier_checks": r.get("earlier_checks") or [], "duplicates": self._duplicates_of(r),
             "fitted_since": self._fitted_since(r),
             "history": r.get("history") or [],

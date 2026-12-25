@@ -26,6 +26,7 @@ from __future__ import annotations
 import io
 
 import numpy as np
+from backend.maintenance import model_basis
 from backend.maintenance.core import errors as _errors
 
 DATA = ("position", "class", "both")
@@ -64,7 +65,8 @@ def _counts(rows: list[dict]) -> dict:
 
 
 def class_summary(m, position_id: str) -> dict | None:
-    """The class's pooled history in numbers: {name, positions, failures, suspensions}, or None."""
+    """The class's pooled history in numbers, as a fit counts it (an item fitted today has no life yet): {name,
+    positions, failures, suspensions}, or None."""
     p = m._get(position_id, "Position")
     key = m._class_key(p)
     if not key:
@@ -73,8 +75,9 @@ def class_summary(m, position_id: str) -> dict | None:
         data = m.class_life_data(key)
     except _errors.NotFound:
         return {"name": m._class_label(key), "class_key": key, "positions": 0, "failures": 0, "suspensions": 0}
+    failures, suspensions = model_basis.counts(data["rows"])
     return {"name": data["position_class"], "class_key": key, "positions": len({r["position_id"] for r in data["rows"]}),
-            "failures": data["failures"], "suspensions": data["suspensions"]}
+            "failures": failures, "suspensions": suspensions}
 
 
 def _rows(m, position_id: str, scope: str, texts: set, exclude, per: float) -> list[dict]:

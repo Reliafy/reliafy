@@ -276,7 +276,7 @@ export default function MaintenancePosition() {
               {p.failure_modes.map((m) => (
                 <tr key={m.id} {...(treeOnly ? {} : rowOpenProps(() => setModal({ mode: m })))}>
                   <td>{m.text}{m.ad_hoc && <> <span className="maint-badge" title={cmms ? "Recorded at a failure: confirm it or merge it into another" : "Recorded at a failure: confirm it"}>ad hoc</span></>}</td>
-                  <td className="text-muted sm">{m.failure || "—"}</td>
+                  <td className="text-muted sm">{m.functional_failure?.text || m.failure || "—"}</td>
                   <td className="text-muted sm">{m.consequence || "—"}</td>
                   {cmms && <td className="text-muted sm">{(m.outcomes?.length > 1 ? m.outcomes : [m.outcome]).map((o) => OUTCOME_LABELS[o]).filter(Boolean).join(" + ") || "—"}</td>}
                   <RowActions name={m.text} actions={[!treeOnly && { id: "edit", label: "Edit…", onSelect: () => setModal({ mode: m }) }]} />
@@ -419,7 +419,12 @@ function FailureModeModal({ p, mode, onClose, onDone }) {
       {mode.ad_hoc && <p className="text-muted">Recorded when something failed. Confirm it (edit the words if
         you like){cmms ? ", or merge it into the failure mode it really is" : ""}.</p>}
       <Field label="How it fails"><TextInput autoFocus value={f.text} placeholder="e.g. Bearing worn" onChange={set("text")} disabled={!!into} /></Field>
-      <Field label="Functional failure (optional)"><TextInput value={f.failure} placeholder="e.g. No flow" onChange={set("failure")} disabled={!!into} /></Field>
+      {mode.functional_failure ? (
+        <p className="text-muted m-0 wrap-anywhere">Under the functional failure “{mode.functional_failure.text}”: change that on the{" "}
+          <Link to={explorerPath("positions", { sel: p.id, tab: cmms ? "rcm" : "fmea" })}>{cmms ? "RCM" : "FME(C)A"} tab</Link>.</p>
+      ) : (
+        <Field label="Functional failure (optional)"><TextInput value={f.failure} placeholder="e.g. No flow" onChange={set("failure")} disabled={!!into} /></Field>
+      )}
       <Field label="Consequence (optional)"><TextInput value={f.consequence} placeholder="e.g. operational" onChange={set("consequence")} disabled={!!into} /></Field>
       {cmms && !adding && others.length > 0 && (
         <Field label="Or merge it into (its failures and tasks move across)">

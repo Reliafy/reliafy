@@ -3,7 +3,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {
-  NOWHERE, aheadFrom, aheadParams, amount, buyNote, buySentence, comingText, costOffer, elsewhereText, insteadOf, jobPartState, jobStoreText, levelsBody,
+  NOWHERE, aheadFrom, aheadParams, amount, buyNote, freeText, buySentence, comingText, costOffer, elsewhereText, insteadOf, jobPartState, jobStoreText, levelsBody,
   levelsMissing, moveMissing, orderBody, orderMissing, orderStatus, ordersSentence, placeStoreText, receiveBody, receiveMissing,
   runOutLeavesOut, runOutSentence, shortByVisit, shortKey, shortPartsText, shownOrders, shownStock, showsJobParts, stockChips, stockSentence, storeOptions,
   storeTab, storesPath, visitShortWhere, workLine,
@@ -37,6 +37,13 @@ test("a number says its unit unless the part is counted one by one", () => {
   assert.equal(amount(4, seal), "4");
   assert.equal(amount(2.5, oil), "2.5 L");
   assert.equal(amount(null, seal), "—");
+  assert.deepEqual([24, 1, 0].map((n) => amount(n, { ...oil, unit: "bottle" })), ["24 bottles", "1 bottle", "0 bottles"]);
+});
+
+test("what's free is never less than none: what the jobs need beyond it is said beside it", () => {
+  assert.deepEqual(freeText(row({ on_hand: 0, needed: 1, free: -1 })), { free: "0", more: "1 more needed" });
+  assert.deepEqual(freeText(row({ part: oil, free: 2 })), { free: "2 L", more: "" });
+  assert.deepEqual(freeText({ free: -2 }, { unit: "box" }), { free: "0 boxes", more: "2 boxes more needed" });
 });
 
 test("stock is narrowed by store, by what's wrong with it and by words", () => {

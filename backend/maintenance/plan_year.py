@@ -3,12 +3,17 @@ make, over any set of positions and places.
 
 The dates and costs are the forecast's (forecasting/): the same rows a position's Cost forecast counts,
 so a plan on one asset gives the same tasks, hours and planned cost as that asset's forecast with
-failures left out. A plan may be on a place, or leave a part out, which a position's forecast can't, so
+failures left out (but for the last day, below). A plan may be on a place, or leave a part out, which a position's forecast can't, so
 the rows are added up here over the ids given.
 
 A **visit** is one date a work package comes round; a **job** is what would be raised: one for each
 visit, and one each time a task in no package falls due. Nothing is made up for what can't be put on a
 date (waiting for its trigger, or by use with no hours to go by): those are listed, with why.
+
+**A year counts today's date once.** A forecast's twelve months end the day before today's date comes round,
+so work done today and due every 12 months is in none of them, and monthly work done today is in eleven. A plan
+says how often work is done in a year, so for a task with nothing due today the day a year on is counted too:
+once for the yearly one, 12 times for the monthly one. One due today is counted today, and not again a year on.
 
 **When a task is next due** has one answer, wherever a plan is shown: the task's own (``_task_view``),
 which is its open work order's date when it has one. The forecast counts from the schedule, so its first
@@ -23,6 +28,8 @@ from __future__ import annotations
 
 from datetime import date, timedelta
 from typing import NamedTuple
+
+from dateutil.relativedelta import relativedelta
 
 from backend.maintenance.core.errors import Invalid
 from backend.maintenance.core.measurements import _is_calendar, _on_event_only
@@ -89,7 +96,8 @@ def year_of(m, ids, months: int = MONTHS, most: int | None = None) -> dict:
     {id: {id, name, position, next, overdue, trade, labour, people, priority, uses, job, days, dates, count, hours_each,
     cost_each, materials_each}}, undated: {id: the same without the forecast's figures}, packages: {id: {id, name, next,
     job, dates, people, priority}}, not_on_dates: [{task, position, reason}], no_cost, no_hours}`` for the positions,
-    locations and items in ``ids``, from today. ``people``: who usually does it. ``next`` is when it's next due, as its own page says; ``dates`` are the
+    locations and items in ``ids``, from today. ``to`` is the last whole day; the day after it, a year on from today,
+    counts for a task with nothing due today (the module's text says why). ``people``: who usually does it. ``next`` is when it's next due, as its own page says; ``dates`` are the
     forecast's; ``days`` the two together (above); ``job`` its open work order. Refused past ``most`` tasks
     (MAX_TASKS, unless given)."""
     from backend.maintenance import position_forecast as pf
@@ -97,6 +105,7 @@ def year_of(m, ids, months: int = MONTHS, most: int | None = None) -> dict:
     from backend.maintenance.forecasting.windows import MAX_TASKS, horizon
 
     start, end = horizon(m.today(), "month", months)
+    again = start + relativedelta(months=months)  # today's date, come round
     most = MAX_TASKS if most is None else most
     roots = _roots(m)
     held: dict[str, _Held] = {}
@@ -110,18 +119,21 @@ def year_of(m, ids, months: int = MONTHS, most: int | None = None) -> dict:
             continue
         here = {"id": nid, "name": node.get("name", ""), "kind": node["label"].lower()}
         by_use = node["label"] == "Position" and any(_by_use(t) for t in on_it)
-        hours = pf._hours_map(m, node, None, start, end + timedelta(days=1)) if by_use else None
-        rows, skipped, _ = pf._task_rows(m, node, hours, start, end)
+        hours = pf._hours_map(m, node, None, start, again + timedelta(days=1)) if by_use else None
+        rows, skipped, _ = pf._task_rows(m, node, hours, start, again)
         not_on_dates += [{**s, "position": here} for s in skipped]
         if len(tasks) + len(rows) > most:
             raise Invalid(f"More than {most:,} tasks here: open a smaller part of it.")
         for lib, view, task, _basis, first, by_use in rows:
-            due = lib.due(start, end, usage=hours["usage"] if hours else None)
+            due = lib.due(start, again, usage=hours["usage"] if hours else None)
             dates = [d.isoformat() for d in due.done]
             moments = [x.strftime("%Y-%m-%dT%H:%M") if x else None for x in (due.moments or ())] if by_use else []
+            limits = list(due.limits) if by_use else []
             if first:
                 dates.insert(0, max(date.fromisoformat(first), start).isoformat())
-            held[task["id"]] = _Held(task, node, tuple(due.limits) if by_use else ())
+            if len(dates) > 1 and dates[0] == start.isoformat() and dates[-1] == again.isoformat():
+                dates, moments, limits = dates[:-1], moments[:-1], limits[:-1]  # counted today
+            held[task["id"]] = _Held(task, node, tuple(limits))
             tasks[task["id"]] = {
                 **_said(view, task), "position": here, "dates": dates, "count": len(dates),
                 "moments": moments if any(moments) else [], "hours_each": lib.duration, "cost_each": lib.cost,
@@ -212,7 +224,8 @@ def before_after(before: dict, after: dict) -> dict:
     """Two years side by side: the totals of each, and every task and package whose dates, hours or cost
     differ (``before`` None: it's new; ``after`` None: it has gone). A task that doesn't fall on dates has
     no count. ``dates_move``: its dates in the year differ, which its next one alone may not show (that visit's
-    job may be raised already)."""
+    job may be raised already). ``change`` {no_cost, no_hours}: how many of the tasks done more or less often have no
+    figure, so that total's difference isn't what the change costs or saves."""
     was, now = ({**side["tasks"], **side["undated"]} for side in (before, after))
     rows = []
     for tid in {*was, *now}:
@@ -230,10 +243,17 @@ def before_after(before: dict, after: dict) -> dict:
         packs.append({"id": pid, "name": (b or a)["name"], **{
             side: {"next": p["next"], "count": len(p["dates"])} if p else None
             for side, p in (("before", a), ("after", b))}})
+    def unknown(figure: str) -> int:
+        """The rows whose times a year change and whose figure for them isn't known."""
+        sides = [[(side or {}).get("count") or 0 for side in (r["before"], r["after"])] for r in rows]
+        return sum(1 for r, (a, b) in zip(rows, sides) if a != b and any(
+            n and side[figure] is None for n, side in ((a, r["before"]), (b, r["after"]))))
+
     keep = ("no_cost", "no_hours")
     return {"from": before["from"], "to": before["to"],
             "before": before["totals"] | {k: before[k] for k in keep},
             "after": after["totals"] | {k: after[k] for k in keep},
+            "change": {"no_cost": unknown("cost"), "no_hours": unknown("hours")},
             "tasks": sorted(rows, key=lambda r: (r["position"]["name"].lower(), r["name"].lower(), r["id"])),
             "packages": sorted(packs, key=lambda r: (r["name"].lower(), r["id"])),
             "not_on_dates": after["not_on_dates"]}

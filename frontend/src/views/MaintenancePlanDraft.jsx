@@ -22,7 +22,7 @@ import SegmentedControl from "../components/ui/SegmentedControl.jsx";
 import Toast from "../components/ui/Toast.jsx";
 import { PageTitle } from "../components/usePageTitle.js";
 import {
-  JOB_CHOICES, PACKAGE_STATES, PLANS_PATH, beforeAfterRows, changeWords, changedYearRows, conflictRows, draftMeta, draftStatus, jobLines, leavesOut, planPath, plural,
+  JOB_CHOICES, PACKAGE_STATES, PLANS_PATH, beforeAfterRows, changeWords, changedYearRows, conflictRows, draftMeta, draftStatus, jobLines, planPath, plural,
 } from "../maintenancePlans.js";
 import { approvalPath, requestLine } from "../approvals.js";
 import { workOrderPath } from "../maintenanceOrders.js";
@@ -282,17 +282,16 @@ function Moved({ pair }) {
 function Year({ year, workOrders }) {
   const tasks = changedYearRows(year.tasks);
   const packages = changedYearRows(year.packages, PACKAGE_STATES);
-  const note = leavesOut(year.after);
   return (
     <>
       <Panel.Section title="The next 12 months" headingLevel={2} page>
         <div className="maint-scroll"><table className="table table-numbers">
-          <thead><tr><th>{fmtDate(year.from)} to {fmtDate(year.to)}</th><th>Now</th><th>With this draft</th><th>Difference</th></tr></thead>
+          <thead><tr><th>From {fmtDate(year.from)}</th><th>Now</th><th>With this draft</th><th>Difference</th></tr></thead>
           <tbody>{beforeAfterRows(year, { workOrders }).map((r) => (
-            <tr key={r.label}><th scope="row">{r.label}</th><td>{r.before}</td><td>{r.after}</td><td>{r.change}</td></tr>
+            <tr key={r.label}><th scope="row">{r.label}</th>
+              {["before", "after", "change"].map((k) => <td key={k}>{r[k]}{r.notes[k] && <span className="cell-range text-muted sm">{r.notes[k]}</span>}</td>)}</tr>
           ))}</tbody>
         </table></div>
-        {note && <p className="text-muted sm mb-0">{note}</p>}
       </Panel.Section>
       <Panel.Section title="Tasks that move" count={tasks.length} headingLevel={2} page>
         {tasks.length === 0 ? <EmptyState inline>No task&apos;s dates, hours or cost change in the next 12 months.</EmptyState> : (
