@@ -19,7 +19,7 @@ from functools import partial
 from backend.maintenance.core.dates_costs import _currency
 from backend.maintenance.core.errors import Invalid, LimitReached
 from backend.maintenance.imports.cells import fold, split_path, squash
-from backend.maintenance.imports.places import Places, adopt
+from backend.maintenance.imports.places import Locations, Places, adopt
 from backend.maintenance.imports.problems import Said, refuse
 from backend.maintenance.imports.rehearsal import Rehearsal
 from backend.maintenance.imports.rows import Row as Cells
@@ -225,7 +225,7 @@ class _Run:
     def _stock(self, p: Part, pid: str) -> None:
         if p.on_hand is None and p.reorder_point is None and not p.shelf and p.keep_up_to is None:
             return
-        lid, made = self.stores.find(p.store)
+        lid, made = self.stores.store(p.store)
         self.report["stores_created"] += made
         held = self.r.s.node(self.r.org, stock_id(pid, lid))
         if held is not None:
@@ -267,23 +267,14 @@ class _Run:
         self.report["listed"] += 1
 
 
-class _Stores:
-    """The workspace's locations by path and by name; one a sheet names that isn't here is made."""
+class _Stores(Locations):
+    """The workspace's locations; one a sheet names that isn't here is made."""
 
     def __init__(self, r: Rehearsal):
+        super().__init__(r)
         self.r = r
-        self.kids: dict[tuple[str | None, str], str] = {}
-        self.named: dict[str, list[str]] = {}
-        above = dict(r.s.pairs(r.org, "PART_OF"))
-        for loc in r.s.nodes(r.org, "Location"):
-            if not loc.get("retired") and not r._location_realm(loc):
-                self._add(loc["id"], loc["name"], above.get(loc["id"]))
 
-    def _add(self, lid: str, name: str, parent_id: str | None) -> None:
-        self.kids.setdefault((parent_id, fold(name)), lid)
-        self.named.setdefault(fold(name), []).append(lid)
-
-    def find(self, text: str) -> tuple[str, int]:
+    def store(self, text: str) -> tuple[str, int]:
         """(the location, how many were made for it)."""
         levels = split_path(text)
         if len(levels) == 1:
@@ -298,7 +289,7 @@ class _Stores:
             found = self.kids.get((at or None, fold(name)))
             if found is None:
                 found = self.r.create_location(name, parent_id=at or None)["id"]
-                self._add(found, name, at or None)
+                self.add(found, name, at or None)
                 made += 1
             at = found
         return at, made

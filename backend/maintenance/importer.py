@@ -19,8 +19,8 @@ failure mode           how it failed (added to the position's failure modes)
 =====================  =========================================================
 
 The other kinds have their own modules in ``imports/``, and their fields in ``imports/kinds.py``:
-closed **work orders** (orders.py), the **parts** catalogue with its stock (parts.py) and the
-maintenance **plan** (plan.py).
+**work orders**, closed (orders.py) and still open (open_orders.py), the **parts** catalogue with
+its stock (parts.py) and the maintenance **plan** (plan.py).
 
 A sheet with other headings, codes or dates is read through a mapping: which column feeds
 which field, what the codes mean, how the dates are written (``imports/profiles.py``).

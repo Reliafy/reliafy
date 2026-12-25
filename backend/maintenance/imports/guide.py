@@ -19,11 +19,17 @@ statutory, other), last_done, next_due, counts_from (done: the day it was done, 
 the plan's dates), package, trade, instructions, reference, external_id. The next date follows \
 from last_done, or is next_due. Tasks of one package share its visits; one whose dates don't fit stays on its own, \
 and notes say so.
-  - work_orders: closed ones only (rows with no closing date are left out and counted): position or item, title, type, \
-opened, closed, done, failed, failure_mode, replaced, new_serial, hours, cost, external_id. A failure that was \
-replaced ends that item's life as a failure, and joins the removal already here if the history has it; one that wasn't \
-is a repair. They get the app's own numbers, link to no task and change no due date. Ask what the action codes mean, \
-so replaced is right: it decides the life data.
+  - work_orders: closed and still open ones on one sheet. position, item or place (a location), title, type, status, \
+opened, closed, done, notes, external_id. A row with a closing date is closed; status says how far along the others are \
+(open, planned, in_progress, waiting; cancelled ones are left out), and one with neither comes in open.
+    Closed: failed, failure_mode, replaced, new_serial, hours, cost. A failure that was replaced ends that item's life as a \
+failure, and joins the removal already here if the history has it; one that wasn't is a repair. They link to no task and \
+change no due date. Ask what the action codes mean, so replaced is right: it decides the life data.
+    Open: due, planned, priority, assignee (a member by name or email, a group by name, else kept as typed: notes name them), \
+trade, task (a planned task's id or name, or a package's name). One that names a task is linked to it, so generate raises no \
+second one; if its work order is open already, that one takes the old number (matched). A due date after the task's own isn't \
+taken: use visits.defer after. A package's becomes its next visit. Bring the plan in before the work orders.
+    All get the app's own numbers.
 - Headings in the app's own words need nothing. For others give a mapping (profile): columns {field: heading}, values \
 {field: {code: meaning}} for a column of codes, date_format. Example: {"columns": {"position": "Functional Loc.", \
 "fitted": "Start-up date", "failed": "Damage code"}, "values": {"failed": {"B01": "yes", "PM02": "no", "*": "no"}}, \
@@ -33,13 +39,15 @@ what it means rather than guess. A field set to "" isn't read; one left out goes
 profile = the name. maintenance list.import_profiles gives those saved and every field of each kind of sheet.
 - Dates are days in the workspace's time zone; a time with an offset is the day it was there. 03/04/2021 can be two \
 days, so it's refused unless date_format, or another date in the sheet, says which way round it is. A month or a \
-year alone keeps that precision. A date to come is refused.
+year alone keeps that precision. A date to come is refused, but for due and planned.
 - Ids: position_id and external_id are the other system's own ids. They're kept on the position and the item (get \
 and search show them) and find them again after a rename. Map them whenever the sheet has them.
 - Sending it again: a row whose id, or without one the same position, item and fitted date (work orders: position, \
-closing day and title; parts: number and maker; plan: position and name), is already here changes nothing \
-(already_there). One thing is news: an item still fitted here whose row now has a removed date is taken out \
-(removals), as a failure if the row says so. Nothing else here is written over: what the sheet says differently is in \
-notes, to correct by hand if the sheet is right.
+title and closing day, or opening day while open; parts: number and maker; plan: position and name), is already here \
+changes nothing (already_there). Two things are news. An item still fitted here whose row now has a removed date is \
+taken out (removals), as a failure if the row says so. A work order open here that the sheet has closed is closed on \
+that day (closed_here), unless work is recorded on it here, it's a package's visit, or closing needs approval: then \
+it's left open. Nothing else here is written over: what the sheet says differently is in notes, to correct by hand if \
+the sheet is right.
 - Dry run first (the default): show the user new, already_there, read_as (which heading fed which field, and the \
 ones not read) and notes. Any problem refuses the whole sheet, listed by row and column.""")

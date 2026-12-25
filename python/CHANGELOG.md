@@ -14,6 +14,11 @@ Needs a server on the same release.
   `work_orders`, `parts` and `plan` beside `history`. `workspace.save_import_profile`, `workspace.remove_import_profile`
   and `list.import_profiles` keep the mappings. A date that could be two days (03/04/2021) is now refused unless the
   mapping or another date in the sheet says which way round it is.
+- **Open work orders from another system** (Reliafy Maintenance, server change): sheet `work_orders` of `maintenance
+  workspace.import_history` takes the ones still open as well as the closed ones, with `status`, `due`, `planned`, `priority`,
+  `assignee`, `trade`, `task`, `notes` and `place`. Rows with no closing date used to be left out: they now come in as open
+  work orders. The answer counts `closed_orders` and `open_orders`, those that took the number of one already open here
+  (`matched`) and those closed since (`closed_here`); `left_out` counts the cancelled ones.
 
 - **The replacement interval in use now** (server change): `analyse optimal_replacement`, `change
   optimal_replacement_save` and `POST /api/v1/strategy/optimal-replacement` take `current_interval` (in the

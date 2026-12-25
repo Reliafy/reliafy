@@ -1108,7 +1108,7 @@ import.applied {id, kind, profile, rows, on, counts, events: [{type, payload}, â
   id another system knows the thing by; events without one mean what they always
   did. `external_id.set {id, external_id, on}` puts one on something already
   here that a row found another way (by path or serial number).
-- **Work orders** come in closed, as one new event each inside the import:
+- **Closed work orders** come in closed, as one new event each inside the import:
   `work_order.imported {id, number, external_id?, title, type, position_id |
   subject, opened, closed, notes, action, labour?, cost?, fitted?, failed?}`.
   It links to no task, so nothing falls due because of it. `action` has the
@@ -1118,6 +1118,16 @@ import.applied {id, kind, profile, rows, on, counts, events: [{type, payload}, â
   is what went in, and `failed` marks a removal already here as the failure it
   was. Numbers are taken from the app's own count in one block
   (`next_number(org, kind, count=â€¦)`), so none clash.
+- **Open work orders** are the app's own events (`open_orders.py`): `work_order.opened` on the day the
+  sheet gives, then `external_id.set` (its old number), `work_order.status` (with
+  the other system's word for it in the note), `.assigned`, `.priority_set` and
+  `.updated`. A row that names a planned task is raised for it, so the plan goes by
+  it; if the task's work order is open already, that one takes the old number. The
+  due date is never later than the visit's: that is a deferral, with its own event,
+  its reason and its approval. A row that names a package raises its next visit
+  (`work_order.package_opened`). One open here that a later sheet has closed goes
+  through `close_work_order`, as closing it by hand would, and is left open where a
+  rule asks for approval, work is recorded on it here, or it is a package's visit.
 - **Parts, stock and tasks** are the app's own events; `part.created` may also
   carry `external_id`, `currency` and `critical`, and `task.added` an
   `external_id`.
@@ -1126,9 +1136,10 @@ import.applied {id, kind, profile, rows, on, counts, events: [{type, payload}, â
   an `ImportProfile` node each.
 - **Found again.** By id; else by the same position, item (serial number, else
   name) and fitted date (a part: number and manufacturer; a task: position and
-  name; a work order: position, closing day and title). What's found is never
-  changed, but an item still fitted here whose row now has a removal date is
-  taken out (`item.removed`).
+  name; a work order: position, title and closing day, or opening day while open).
+  What's found is never changed, but for two things: an item still fitted here whose
+  row now has a removal date is taken out (`item.removed`), and an open work order
+  whose row now has a closing date is closed, as above.
 
 ## Products: design trees and the items built from them
 

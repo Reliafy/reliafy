@@ -125,6 +125,9 @@ class Mapping:
         if lacking:
             raise Invalid(f"No column is mapped to {_and(lacking)}, and a {kind.label.lower()} sheet needs "
                           f"{'it' if len(lacking) == 1 else 'them'}. The sheet has: {_some(self.header)}.")
+        if kind.one_of and not any(f in self.columns for f in kind.one_of):
+            raise Invalid(f"No column is mapped to {_either([kind.field(f).label for f in kind.one_of])}, and a "
+                          f"{kind.label.lower()} sheet needs one of them. The sheet has: {_some(self.header)}.")
 
     def _fit(self, asked: dict[str, str]) -> dict[str, str]:
         exact = {h: h for h in self.header}

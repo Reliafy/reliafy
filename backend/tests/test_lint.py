@@ -65,6 +65,7 @@ MYPY_MODULES = [
     "backend/maintenance/imports/fields.py",
     "backend/maintenance/imports/history.py",
     "backend/maintenance/imports/kinds.py",
+    "backend/maintenance/imports/open_orders.py",
     "backend/maintenance/imports/orders.py",
     "backend/maintenance/imports/parts.py",
     "backend/maintenance/imports/places.py",

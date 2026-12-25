@@ -39,7 +39,7 @@ def maintenance_workspace(action: _choice(WORKSPACE), ctx: Context,
                           sheet: Annotated[Literal["history", "work_orders", "parts", "plan", "tree", "failure_reports"]
                                            | None, Field(description=(
                               "What the sheet holds. import_history and save_import_profile: history (default), "
-                              "work_orders (closed ones), parts (and stock) or plan (tasks and how often); fields: "
+                              "work_orders (closed and open), parts (and stock) or plan (tasks and how often); fields: "
                               "list.import_profiles. import_history also: tree (the asset tree) or failure_reports "
                               "(past reports, one a row; columns: maintenance guide topic failures)."))] = None,
                           upload_id: Annotated[str | None, Field(description=(
