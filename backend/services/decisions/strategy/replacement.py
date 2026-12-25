@@ -80,6 +80,40 @@ def _replacement_point(model, cp: float, cu: float, lfp: bool) -> dict:
     }
 
 
+#: Ages the quick look tries, evenly spaced on a log scale, over this many decades below the age all but one in a
+#: million have failed by.
+_QUICK_AGES, _QUICK_DECADES = 2400, 8
+
+
+def _quick_age(model, cp: float, cu: float) -> float:
+    """About what age is best for ``model``, to well within a thousandth: inf where running to failure is, nan where it
+    can't tell. The cost rate is tried at many ages in one go, which takes a hundredth of the time of
+    :func:`_replacement_point`. It's for choosing which models are worth that, never an answer itself."""
+    try:
+        with np.errstate(all="ignore"):
+            last = _scalar(model.qf(1 - 1e-6))
+            ages = last * np.logspace(-_QUICK_DECADES, 0, _QUICK_AGES)
+            alive = np.asarray(model.sf(ages), dtype=float)
+            # The mean time to a replacement at each age: the area under the reliability, in steps.
+            time = ages[0] + np.concatenate([[0.0], np.cumsum(np.diff(ages) * (alive[1:] + alive[:-1]) / 2)])
+            rate = (cp * alive + cu * (1 - alive)) / time
+            i, to_failure = int(np.argmin(rate)), cu / time[-1]
+    except Exception:
+        left_out("strategy._quick_age")
+        return math.nan
+    saving = 1 - rate[i] / to_failure
+    if not np.all(np.isfinite(rate)) or abs(saving - _MIN_SAVING) < _MIN_SAVING / 10:
+        return math.nan  # too near to say whether it pays
+    if saving < _MIN_SAVING:
+        return math.inf
+    if not 0 < i < _QUICK_AGES - 1:
+        return math.nan
+    before, at, after = rate[i - 1:i + 2]  # the lowest point of the curve through the three
+    bend = before - 2 * at + after
+    step = math.log(ages[1] / ages[0])
+    return float(ages[i] * math.exp(step * (before - after) / (2 * bend))) if bend > 0 else float(ages[i])
+
+
 def _no_optimum_reason(distribution_id: str, params: list, extras: Optional[dict], point: dict) -> str:
     """Why no replacement age pays, as a short code:
 
@@ -324,7 +358,8 @@ def optimal_replacement(
     from backend.services import strategy_uncertainty
 
     interval = None if lfp else strategy_uncertainty.replacement_interval(
-        distribution_id, params, extras, covariance, lambda m: _replacement_point(m, cp, cu, False))
+        distribution_id, params, extras, covariance, lambda m: _replacement_point(m, cp, cu, False),
+        lambda m: _quick_age(m, cp, cu))
     interval_note = _interval_note(interval, unit_s)
     a_year = _positive_or_none(use_per_year, "The use a year")
     fleet = _positive_or_none(units, "The number of units")
