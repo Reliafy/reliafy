@@ -215,6 +215,21 @@ def test_a_stop_over_two_months_is_split_and_one_still_going_counts_to_now(m, to
     assert _figure(m, "downtime", start="2026-10-01")["is"] == {"unplanned": 9}
 
 
+def test_hours_are_said_to_the_minute_as_the_rows_give_them(m, today):
+    """A stop of 4 h 15 min was "4.3 h" in the tile, "4.2 h" in the sentence and "4.25 h" in the list."""
+    p = m.create_position("Pump")["id"]
+    today.set("2026-09-20")
+    _stop(m, p, "2026-09-10T08:00", "2026-09-10T12:15")
+    figure = _figure(m, "downtime")
+    assert figure["is"]["unplanned"] == 4.25
+    assert figure["answer"] == "4.25 h not planned and 0 h planned, from 1 stop."
+    wo = m.open_work_order(p, "Fix seal")["id"]
+    m.log_labour(wo, 11.25, who="Sam")
+    m.close_work_order(wo)
+    assert _figure(m, "people")["answer"] == "11.25 h logged on 1 work order by 1 person."
+    assert _figure(m, "repair")["answer"] == "Not enough yet: 1 repair, 11.25 h in all. An average is given from 5."
+
+
 def test_the_failure_rankings_downtime_is_left_alone_and_shown_beside(m, today):
     line = m.create_position("Line")["id"]
     p = m.create_position("Pump", parent_id=line)["id"]

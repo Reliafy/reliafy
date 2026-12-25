@@ -898,7 +898,7 @@ async function main() {
     // --- Maintainability prediction: a saved one (the fixture's pump skid) ---
     { file: "mp-01-result.png", url: `/maintainability/${fx.maintainabilityId}`, settle: 1500 },
     // --- Signal channels (a channel's own page): the spectrum, adding a snapshot from a file, editing a band.
-    { file: "signals-01-spectrum.png", url: `/asset-register/channels/${fx.signals?.channelId}`, settle: 2500,
+    { file: "signals-01-spectrum.png", maintenance: true, url: `/asset-register/channels/${fx.signals?.channelId}`, settle: 2500,
       skip: () => (fx.signals ? null : "Reliafy Maintenance is off on this server (MAINTENANCE_ENABLED); the existing image is kept. Re-capture it with ONLY=signals on a server that has it."),
       async act(page) {
         const spectrum = page.getByRole("region", { name: "Spectrum" });
@@ -908,7 +908,7 @@ async function main() {
         await page.getByRole("region", { name: "Level over time" }).locator(".js-plotly-plot").waitFor({ timeout: 20000 }); await wait(1500);
         await spectrum.evaluate((el) => el.scrollIntoView({ block: "start" })); await wait(600);
       } },
-    { file: "signals-02-add.png", url: `/asset-register/channels/${fx.signals?.channelId}`, settle: 2500,
+    { file: "signals-02-add.png", maintenance: true, url: `/asset-register/channels/${fx.signals?.channelId}`, settle: 2500,
       skip: () => (fx.signals ? null : "Reliafy Maintenance is off on this server (MAINTENANCE_ENABLED); the existing image is kept. Re-capture it with ONLY=signals on a server that has it."),
       async act(page) {
         await page.getByRole("button", { name: "Add a snapshot from a file" }).click();
@@ -919,7 +919,7 @@ async function main() {
         await form.getByLabel(/^Axis names/).fill("X");
         await form.getByLabel("Time taken: day").fill("30/10/2026"); await form.getByLabel("Time taken: time").fill("10:00"); await wait(800);
       } },
-    { file: "signals-03-edit-band.png", url: `/asset-register/channels/${fx.signals?.channelId}`, settle: 2500,
+    { file: "signals-03-edit-band.png", maintenance: true, url: `/asset-register/channels/${fx.signals?.channelId}`, settle: 2500,
       skip: () => (fx.signals ? null : "Reliafy Maintenance is off on this server (MAINTENANCE_ENABLED); the existing image is kept. Re-capture it with ONLY=signals on a server that has it."),
       async act(page) {
         const bands = page.getByRole("region", { name: "Watch bands" });
@@ -1150,10 +1150,19 @@ async function main() {
   const failed = [];
   const skipped = [];
 
-  // A shot of what an account without the asset tree sees answers the access
-  // check as such an account would get it (`noTree`).
-  const NO_TREE = "**/api/maintenance/access";
-  const noTree = (route) => route.fulfill({ json: { allowed: false } });
+  // The server has all of Reliafy Maintenance on, and its one user may use it. Most readers have the asset
+  // tree and RCM studies only (backend/maintenance/access.py), so each shot answers the access check as their
+  // account gets it: the menu and the pages in a guide are the ones its reader has. A guide to Maintenance
+  // itself marks its shots `maintenance`. When it opens to more accounts, this is the answer to change.
+  // The app reads it from its start-up call (api/core.js `shellRead`), and asks for it alone after a change.
+  const READER = { allowed: false, tree: true, edit_tree: true };
+  const ACCESS = /\/api\/(me\/bootstrap|maintenance\/access)(\?|$)/;
+  const asReader = async (route) => {
+    if (!route.request().url().includes("/api/me/bootstrap")) return route.fulfill({ json: READER });
+    const response = await route.fetch();
+    const json = await response.json();
+    return route.fulfill({ response, json: { ...json, parts: { ...json.parts, maintenance_access: READER } } });
+  };
 
   const shoot = async (list) => {
     for (const s of list) {
@@ -1168,14 +1177,17 @@ async function main() {
       try {
         // Every shot starts in the personal workspace (the team shot switches).
         if (page.url().startsWith(BASE)) await page.evaluate(() => localStorage.removeItem("reliafy.workspace"));
-        // A shot of what an account without the asset tree sees (`noTree`).
-        if (s.noTree) await page.route(NO_TREE, noTree);
+        if (!s.maintenance) await page.route(ACCESS, asReader);
         await page.goto(`${BASE}${s.url}`, { waitUntil: "networkidle" });
         await wait(s.settle || 500);
         await assertNotSignIn(page, s.url);
         if (s.act) await s.act(page);
         // A shot that drifted onto the sign-in page during its steps is no shot.
         await assertNotSignIn(page, s.url);
+        // Nor is one with a menu its reader doesn't have.
+        if (!s.maintenance && await page.locator('nav a[href="/products"]').count()) {
+          throw new Error("the menu shows all of Maintenance, which this guide's reader may not have");
+        }
         // Nor is one of an answer still being worked out.
         await page.waitForFunction(() => ![...document.querySelectorAll("button, [role=status]")]
           .some((el) => el.offsetParent && /^(Calculating|Fitting|Simulating|Comparing)[^.]*…$/.test(el.textContent.trim())), null, { timeout: 60000 });
@@ -1194,7 +1206,7 @@ async function main() {
         // A shot that saved something of its own removes it, so it can't show
         // up in a later shot's list.
         if (s.cleanup) await s.cleanup().catch(() => {});
-        if (s.noTree) await page.unroute(NO_TREE, noTree).catch(() => {});
+        if (!s.maintenance) await page.unroute(ACCESS, asReader).catch(() => {});
       }
     }
   };

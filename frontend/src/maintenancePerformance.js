@@ -2,7 +2,7 @@
 // everything or one asset or place. The server counts (backend/maintenance/performance/); this keeps what's
 // asked in the address, and puts its figures into tiles, bars and table cells. Pure, so tested on its own.
 import { formatChance, formatCount, formatDecimals } from "./format.js";
-import { hoursText } from "./assetStops.js";
+import { hoursText as hours } from "./assetStops.js";
 import { availabilityText } from "./maintainability.js";
 import { prefixCurrency } from "./money.js";
 import { COLORWAY, INK, SURFACE } from "./plotTheme.js";
@@ -97,7 +97,6 @@ export function placeOptions(locations, positions, current) {
 const count = (v) => formatDecimals(v, { max: 2 });
 export const money = (v) => prefixCurrency(Number.isInteger(v) ? formatCount(v) : formatDecimals(v, { min: 2, max: 2 }));
 const wholeMoney = (v) => prefixCurrency(formatDecimals(v, { max: 0 }));
-const hours = (v) => `${formatDecimals(v, { max: 2 })} h`; // to the minute, so a list adds up by eye
 const days = (v) => `${formatDecimals(v, { max: 1 })} ${v === 1 ? "day" : "days"}`;
 export const plural = (n, one, many = `${one}s`) => `${formatCount(n)} ${n === 1 ? one : many}`;
 
@@ -136,7 +135,7 @@ export function tiles(read) {
     { label: "Done on time", value: share(visits), hint: visits.of ? `${formatCount(visits.value)} of ${plural(visits.of, "visit")}` : "No visits due" },
     { label: "Overdue now", value: formatCount(overdue.count), hint: overdue.oldest ? `Oldest ${plural(overdue.oldest.days, "day")} late` : "As of today" },
     { label: "Planned work", value: share(work), hint: work.of ? `${formatCount(work.value)} of ${plural(work.of, "work order")}` : "No work orders closed" },
-    { label: "Stopped, not planned", value: hoursText(stopped), hint: downtime.unplanned_stops ? `From ${plural(downtime.unplanned_stops, "stop")}` : "None recorded" },
+    { label: "Stopped, not planned", value: hours(stopped), hint: downtime.unplanned_stops ? `From ${plural(downtime.unplanned_stops, "stop")}` : "None recorded" },
   ];
 }
 

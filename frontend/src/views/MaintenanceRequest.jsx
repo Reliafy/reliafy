@@ -21,7 +21,7 @@ import { PageTitle } from "../components/usePageTitle.js";
 import { useWorkManagementOn } from "../ConfigProvider.jsx";
 import { arrivingText, keepText, takenText } from "../fieldReports.js";
 import { workOrderPath } from "../maintenanceOrders.js";
-import { JOB_WAITS, REQUESTS_PATH, WAITS_ALREADY, answeredText, answersFor, goesNotice, insteadText, jobStep, jobWaiting, outcome, requestPath, requestState } from "../maintenanceRequests.js";
+import { JOB_WAITS, REQUESTS_PATH, WAITS_ALREADY, answeredText, answersFor, goesNotice, insteadText, jobStep, jobWaiting, outcome, requestPath, requestState, waitingText } from "../maintenanceRequests.js";
 import { subjectPath } from "../maintenanceSubjects.js";
 import { REQUESTS_LABEL } from "../navigation.js";
 import { requestsChanged } from "../useRequestCount.js";
@@ -203,7 +203,7 @@ function OpenThere({ request, canLink, onLink, busy }) {
   const others = (found?.waiting || []).filter((w) => w.id !== request.id);
   if (!found || (!found.jobs.length && !others.length)) return null;
   return (
-    <Panel.Section title={`Already open on ${request.on.name}`} headingLevel={2} page>
+    <Panel.Section title={`Already open on ${others.some((w) => w.where === "around") ? "or around " : ""}${request.on.name}`} headingLevel={2} page>
       <ul className="maint-cards">
         {workOrders && found.jobs.map((j) => (
           <li key={j.id} className="my-work-row cluster flex-nowrap gap-3">
@@ -218,7 +218,7 @@ function OpenThere({ request, canLink, onLink, busy }) {
           <li key={w.id}>
             <Link to={requestPath(w.id)} className="maint-card-row">
               <span className="maint-card-title">{w.title}</span>
-              <span className="maint-card-meta text-muted sm">reported {fmtDate(w.made_on)}{w.by_name ? ` by ${w.by_name}` : ""}, waiting too</span>
+              <span className="maint-card-meta text-muted sm">{waitingText(w, fmtDate)}, not answered yet either</span>
             </Link>
           </li>
         ))}

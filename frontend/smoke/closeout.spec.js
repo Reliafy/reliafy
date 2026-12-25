@@ -133,7 +133,7 @@ for (const width of [1280, 400]) {
     expect(await sideways(page)).toBeLessThanOrEqual(0);
     await form.getByRole("button", { name: "Add stop" }).click();
     await expect(form).toHaveCount(0);
-    await expect(section.getByText("4.7 h, not planned")).toBeVisible();
+    await expect(section.getByText("4.67 h, not planned")).toBeVisible();
     // Just the hours, of the set it's in.
     await section.getByRole("button", { name: "Add a stop" }).click();
     await choose(form.getByLabel("What stopped"), set.id);
@@ -179,13 +179,13 @@ for (const width of [1280, 400]) {
     // The pump's downtime over the last year, and on the set's row the pump's beside its own.
     await open(page, explorer(position.id, "&fview=downtime"));
     const downtime = page.locator(".fr-panel");
-    await expect(downtime.locator(".stats")).toContainText("6.7 h");
+    await expect(downtime.locator(".stats")).toContainText("6.67 h");
     await shot(page, `downtime-${width}`);
     await open(page, explorer(set.id, "&fview=downtime"));
     // On a phone the tree of what's selected comes first, and a row opens its panel.
     if (width === 400) await page.getByRole("treeitem", { name: new RegExp(`^${set.name}`) }).locator(".tp-nm").click();
     await expect(downtime.locator(".stats")).toContainText("3 h");
-    await expect(downtime.getByRole("row", { name: new RegExp(`Feed pump ${tag}`) })).toContainText("6.7 h");
+    await expect(downtime.getByRole("row", { name: new RegExp(`Feed pump ${tag}`) })).toContainText("6.67 h");
     await shot(page, `downtime-set-${width}`);
     // Taken off, after asking.
     await downtime.getByRole("button", { name: /^Actions for/ }).click();

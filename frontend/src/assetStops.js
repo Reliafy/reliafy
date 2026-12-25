@@ -7,7 +7,8 @@ import { formatDecimals } from "./format.js";
 export const PLANNED = [{ value: "no", label: "Not planned" }, { value: "yes", label: "Planned" }];
 export const HOW = [{ value: "times", label: "From and to" }, { value: "hours", label: "Just the hours" }];
 
-export const hoursText = (h) => `${formatDecimals(h || 0, { max: 1 })} h`;
+// To the minute (15 minutes is 0.25 h), as Performance gives them: a list adds up by eye.
+export const hoursText = (h) => `${formatDecimals(h || 0, { max: 2 })} h`;
 // The server gives a stop's times on the workspace's clock already ("2026-11-02T13:20").
 const moment = (local) => { const [day, time] = local.split("T"); return `${dayText(day)} ${time}`; };
 

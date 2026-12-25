@@ -1,14 +1,15 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { Link } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 import { getAlreadyReported, getMaintenanceTree, makeRequest, sendRequestPhoto } from "../api.js";
 import { placeOptions } from "../approvals.js";
 import { newRunToken } from "../jobCancel.js";
-import { PRIORITIES } from "../maintenancePeople.js";
-import { MAX_PHOTOS, anyAlready, jobStep, reportMissing, requestPath, sentText, withPhotos } from "../maintenanceRequests.js";
+import { MY_WORK_PATH, PRIORITIES } from "../maintenancePeople.js";
+import { MAX_PHOTOS, TELL_SOMEBODY, anyAlready, jobStep, reportMissing, requestPath, sentText, waitingText, withPhotos } from "../maintenanceRequests.js";
 import { LONG_TEXT, tooLong } from "../maintenanceText.js";
 import { workOrderPath } from "../maintenanceOrders.js";
 import { useWorkManagementOn } from "../ConfigProvider.jsx";
 import { useRoles } from "../RolesProvider.jsx";
+import { useWorkspace } from "../WorkspaceProvider.jsx";
 import usePhone from "../usePhone.js";
 import { requestsChanged } from "../useRequestCount.js";
 import { Field, fmtDate } from "./MaintenanceParts.jsx";
@@ -30,6 +31,8 @@ import "./ReportProblem.css";
 //   the rest  Button's own (variant, size, className)
 export default function ReportProblem({ on = null, onSent, desktop = false, variant = "secondary", ...button }) {
   const { access, has } = useRoles();
+  const team = useWorkspace().workspace !== "personal";
+  const navigate = useNavigate();
   const phone = usePhone();
   const [open, setOpen] = useState(false);
   const [sent, setSent] = useState(null);
@@ -44,7 +47,9 @@ export default function ReportProblem({ on = null, onSent, desktop = false, vari
     <>
       <Button variant={variant} disabled={!access.report} onClick={() => setOpen(true)} {...button}>Report a problem</Button>
       {open && <ReportProblemModal on={on} onClose={() => setOpen(false)} onDone={done} />}
-      {sent && <Toast key={sent.id} message={sent.said} onClose={() => setSent(null)} />}
+      {/* An urgent one stays until it's read: whoever sent it may be waiting for somebody to come. */}
+      {sent && <Toast key={sent.id} message={sent.said} duration={!team ? 8000 : sent.priority === "urgent" ? null : 15000} onClose={() => setSent(null)}
+                      action={team ? { label: "My work", onSelect: () => navigate(MY_WORK_PATH) } : null} />}
     </>
   );
 }
@@ -58,6 +63,7 @@ export function ReportProblemModal({ on = null, onClose, onDone }) {
   const [note, setNote] = useState("");
   const [made, setMade] = useState(null); // gone, with a photo that hasn't
   const places = usePlaces(!on);
+  const team = useWorkspace().workspace !== "personal";
   const missing = reportMissing(words, LONG_TEXT);
 
   const add = (files) => {
@@ -78,11 +84,11 @@ export function ReportProblemModal({ on = null, onClose, onDone }) {
         why = e;
       }
     }
-    if (!why) return onDone({ ...request, said: sentText(request.number, photos.length) });
+    if (!why) return onDone({ ...request, said: sentText(request.number, photos.length, { team, priority }) });
     setPhotos((all) => all.map((p) => ({ ...p, sent: gone.has(p.key) })));
     throw new Error(`Your report has been sent as request #${request.number}, without ${photos.length - gone.size === 1 ? "one of its photos" : "some of its photos"}: ${why.message} Try again, or take the photo off.`);
   };
-  const close = () => (made ? onDone({ ...made, said: sentText(made.number, photos.filter((p) => p.sent).length, photos.filter((p) => !p.sent).length) }) : onClose());
+  const close = () => (made ? onDone({ ...made, said: sentText(made.number, photos.filter((p) => p.sent).length, { failed: photos.filter((p) => !p.sent).length, team, priority }) }) : onClose());
 
   return (
     <FormModal title="Report a problem" submitLabel={made ? "Send the rest" : "Send"} pendingLabel="Sending…" canSubmit={!missing} missing={missing}
@@ -97,7 +103,7 @@ export function ReportProblemModal({ on = null, onClose, onDone }) {
                   aria-invalid={tooLong(words, LONG_TEXT) || undefined} />
       </Field>
       {about && <AlreadyReported onId={about} name={on?.name || places?.find((p) => p.value === about)?.name} />}
-      <Field label="How urgent is it?">
+      <Field label="How urgent is it?" help={team && priority === "urgent" ? TELL_SOMEBODY : null}>
         <ChoiceChips label="How urgent is it?" className="report-urgency" options={PRIORITIES} value={priority} onChange={setPriority} disabled={!!made} />
       </Field>
       <PhotosToSend photos={photos} note={note} onAdd={add} onRemove={(k) => { setPhotos((all) => all.filter((p) => p.key !== k)); setNote(""); }} />
@@ -130,7 +136,7 @@ function AlreadyReported({ onId, name }) {
   if (!anyAlready(found)) return null;
   return (
     <Callout tone="info" role="status">
-      <p className="m-0"><strong>Already open{name ? ` on ${name}` : ""}.</strong> If it&apos;s one of these, it doesn&apos;t need reporting again.</p>
+      <p className="m-0"><strong>Already open{name ? ` on ${found.waiting.some((r) => r.where === "around") ? "or around " : ""}${name}` : ""}.</strong> If it&apos;s one of these, it doesn&apos;t need reporting again.</p>
       <ul className="report-already">
         {found.jobs.map((j) => (
           <li key={j.id}>{workOrders ? <Link to={workOrderPath(j.id)} target="_blank">#{j.number} {j.title}</Link> : `#${j.number} ${j.title}`}
@@ -139,8 +145,9 @@ function AlreadyReported({ onId, name }) {
         {found.more_jobs > 0 && <li>{found.more_jobs} more</li>}
         {found.waiting.map((r) => (
           <li key={r.id}><Link to={requestPath(r.id)} target="_blank">{r.title}</Link>
-            {" "}<span className="sm">(reported {fmtDate(r.made_on)}{r.by_name ? ` by ${r.by_name}` : ""}, waiting)</span></li>
+            {" "}<span className="sm">({waitingText(r, fmtDate)}, not answered yet)</span></li>
         ))}
+        {found.more_waiting > 0 && <li>{found.more_waiting} more reported</li>}
       </ul>
     </Callout>
   );

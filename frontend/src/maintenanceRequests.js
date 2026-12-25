@@ -82,10 +82,21 @@ export function withPhotos(have, picked, max = MAX_PHOTOS) {
   return { files, note: over ? `A report holds ${max} photos, so ${over === 1 ? "1 was" : `${over} were`} left off.` : "" };
 }
 
-// What was sent, for the toast. `failed`: photos that didn't arrive.
-export function sentText(number, photos, failed = 0) {
-  const sent = `Request #${number} sent${photos ? ` with ${plural(photos, "photo")}` : ""}.`;
-  return failed ? `${sent} ${plural(failed, "photo")} couldn't be sent.` : sent;
+// What was sent, for the toast. `failed`: photos that didn't arrive. In a `team`, what happens next too: it waits on a
+// page, and nobody is messaged (if that changes, so do these words, and the guide's).
+export function sentText(number, photos, { failed = 0, team = false, priority = "normal" } = {}) {
+  const sent = `Request #${number} sent${photos ? ` with ${plural(photos, "photo")}` : ""}.${failed ? ` ${plural(failed, "photo")} couldn't be sent.` : ""}`;
+  if (!team) return sent;
+  return priority === "urgent" ? `${sent} ${TELL_SOMEBODY} My work shows what becomes of it.`
+    : `${sent} Nobody is messaged: it waits in Requests for an answer, and My work shows what becomes of it.`;
+}
+export const TELL_SOMEBODY = "Nobody is messaged, so tell somebody directly as well.";
+
+// Who reported one that's still waiting, when, and on what where that isn't the asset asked about (`where`: "here",
+// "inside" it, or "around": what it's part of, or the place it's in): "reported 25 Dec 2026 by Kim on Gearbox".
+export function waitingText(r, fmt) {
+  const on = r.where === "here" || !r.on ? "" : ` on ${r.on.name}${r.where === "around" ? ", which it's in" : ""}`;
+  return `reported ${fmt(r.made_on)}${r.by_name ? ` by ${r.by_name}` : ""}${on}`;
 }
 
 // "Somebody has reported this?": nothing open and nothing waiting says nothing.

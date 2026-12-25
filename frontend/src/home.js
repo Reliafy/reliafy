@@ -10,6 +10,7 @@ import { limitAttention } from "./packageLimits.js";
 
 import { partsPath, partsShown } from "./redirects.js";
 import { statusLabel, stillOpen } from "./failureReports.js";
+import { REQUESTS_PATH } from "./maintenanceRequests.js";
 import { ORDERS_PATH, PACKAGES_PATH, lateWorkText, orderLateText, ordersPath, workOrderPath } from "./maintenanceOrders.js";
 import { lateBy, missedText } from "./visitLate.js";
 
@@ -93,12 +94,12 @@ export const lateSummary = (maintenance) => lateWorkText(maintenance?.late);
 // What needs the user: fleet alerts that fired and RCM decisions whose
 // evidence now contradicts them (from GET /api/changes), tracked items due
 // for replacement (the tracked fleets' health), and — for Maintenance
-// operators — critical spares short today (sparesRows), readings past their
+// operators — the requests nobody has answered (requestRows), critical spares short today (sparesRows), readings past their
 // alarm limit (alarmRows), tasks due before their package visits them (limitAttention), every
 // open work order and the tasks due with no work order yet (maintenanceRows). For an account with
 // the asset tree alone, its open failure reports (reportRows). Worst first: danger, then warning, then the rest; within
 // each, in the order given (the maintenance rows oldest due first).
-export function attentionRows({ changes = null, tracked = [], maintenance = null, reports = [] } = {}) {
+export function attentionRows({ changes = null, tracked = [], maintenance = null, reports = [], requests = null } = {}) {
   const rows = [];
   for (const a of changes?.alerts || []) {
     rows.push({ key: `alert-${a.fleet_id}-${a.at}`, kind: "Fleet alert", tone: "warning", name: a.fleet,
@@ -118,13 +119,29 @@ export function attentionRows({ changes = null, tracked = [], maintenance = null
         url: `/risk/${f.id}`, detail: `${plural(t.plan, "item")} past the plan threshold`, at: null });
     }
   }
-  rows.push(...sparesRows(maintenance), ...alarmRows(maintenance), ...limitAttention(maintenance), ...maintenanceRows(maintenance),
+  rows.push(...requestRows(requests), ...sparesRows(maintenance), ...alarmRows(maintenance), ...limitAttention(maintenance), ...maintenanceRows(maintenance),
     ...reportRows(reports));
   const rank = { danger: 0, warning: 1 };
   return rows
     .map((r, i) => ({ r, i }))
     .sort((a, b) => (rank[a.r.tone] ?? 2) - (rank[b.r.tone] ?? 2) || a.i - b.i)
     .map(({ r }) => r);
+}
+
+// The problems people have reported that nobody has answered yet ({new, urgent, high}): one row for them all, in
+// warning colours when any of them is urgent or high priority.
+export function requestRows(requests) {
+  if (!requests?.new) return [];
+  const pressing = [["urgent", requests.urgent], ["high priority", requests.high]].filter(([, n]) => n);
+  return [{
+    key: "requests-new",
+    kind: "Requests",
+    tone: pressing.length ? "warning" : null,
+    name: plural(requests.new, "new request"),
+    url: REQUESTS_PATH,
+    detail: [...pressing.map(([word, n]) => `${formatCount(n)} ${word}`), "not answered yet"].join(" · "),
+    at: null,
+  }];
 }
 
 // Open failure reports (GET /api/home/summary open_reports), in warning colours once one is past its
@@ -181,8 +198,8 @@ export function attentionReady({ changes, tracked, access, maintenance } = {}) {
 // answered: then Home says it couldn't load what needs you, with Try again,
 // never "Nothing needs you" nor the new-account welcome (an empty answer that
 // would be a guess).
-export function attentionFailed({ changes, tracked, access, maintenance, reports } = {}) {
-  return changes === null || tracked === null || access === null || reports === null
+export function attentionFailed({ changes, tracked, access, maintenance, reports, requests } = {}) {
+  return changes === null || tracked === null || access === null || reports === null || requests === null
     || (access === true && maintenance === null);
 }
 
@@ -190,6 +207,7 @@ export function attentionFailed({ changes, tracked, access, maintenance, reports
 const ATTENTION_HOMES = [
   ["order-", { to: ORDERS_PATH, label: "Orders" }],
   ["due-", { to: ordersPath("due"), label: "Due soon" }],
+  ["requests-", { to: REQUESTS_PATH, label: "Requests" }],
   ["limit-", { to: PACKAGES_PATH, label: "Packages" }],
   ["track-", { to: "/risk", label: "Condition monitoring" }],
   ["alert-", { to: "/changes", label: "What changed" }],

@@ -3,6 +3,7 @@ endpoint answers on the same data; a part that fails is named in ``errors`` and 
 rest still come back; Maintenance's parts only for those who have it."""
 
 from backend.maintenance import runtime as maintenance_runtime
+from dataclasses import replace
 from datetime import date, timedelta
 
 import pytest
@@ -102,6 +103,29 @@ def test_each_part_is_what_its_own_endpoint_answers(client):
     # Real data, not empty lists compared with empty lists.
     assert any(d["name"] == "Pumps" for d in out["sections"]["datasets"]["datasets"])
     assert out["sections"]["maintenance_overview"]["late"]["work_orders_late"] == 1
+
+
+def test_new_requests_are_told_to_whoever_can_answer_them(client, monkeypatch):
+    """Home said "Nothing needs you right now" to a planner with new requests waiting."""
+    from backend.routers import home
+
+    said = lambda: client.get("/api/home/summary").json()["sections"].get("requests")  # noqa: E731
+    assert said() == {"new": 0, "urgent": 0, "high": 0}
+    ids = []
+    for n, priority in enumerate(("urgent", "high", "high", "low")):
+        r = client.post("/api/maintenance/requests", json={"key": f"home-request-key-{n}", "words": "Seal weeping", "priority": priority})
+        assert r.status_code == 200, r.text
+        ids.append(r.json()["id"])
+    assert said() == {"new": 4, "urgent": 1, "high": 2}
+    # As the menu's number, which goes down as each is answered.
+    r = client.post(f"/api/maintenance/requests/{ids[0]}/decline", json={"reason": "Fixed on the day"})
+    assert r.status_code == 200, r.text
+    assert said() == {"new": 3, "urgent": 0, "high": 2}
+    assert client.get("/api/maintenance/requests/count").json() == {"new": 3}
+    # Somebody who may only look at everything can't answer one: not told, as in the menu.
+    everything = home.access_of
+    monkeypatch.setattr(home, "access_of", lambda ctx: replace(everything(ctx), edit=False))
+    assert said() is None
 
 
 def test_a_part_that_fails_is_named_and_the_rest_still_come_back(client, monkeypatch):

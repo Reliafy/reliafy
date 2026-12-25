@@ -24,9 +24,16 @@ Say **what's wrong**: that's all it needs. You can also choose how urgent it is
 (it's Normal until you do), add up to 10 photos, and, when you didn't start from
 an asset, say which one it's on.
 
-If something is open on the same asset already, the form lists it: the jobs, and
-what others have reported that's still waiting. If yours is one of those, there's
-no need to send it.
+If something is open already, the form lists it: the jobs on the asset or on
+anything inside it, and what others have reported there that nobody has answered
+yet. It also lists reports on what the asset is part of and on the place it's in, so
+oil on the floor of the hall shows on the conveyor too. If yours is one of those,
+there's no need to send it. On a phone, the asset's page lists the same reports
+under **Reported, not answered yet**.
+
+**Nobody is messaged when you press Send.** The report waits in **Requests** until
+somebody opens it, however urgent you say it is. If it can't wait, tell somebody
+directly as well.
 
 A photo that doesn't arrive leaves the form open. Press **Send the rest** to try
 again: it's still one request.
@@ -78,7 +85,8 @@ Reports sent from the phone app, with their sound and photos, are in the same li
 ## Print QR labels
 
 Scan a label with a phone's camera and the asset's page opens, with **Report a
-problem**, its open jobs, and **Start** for work that's due.
+problem**, what's been reported and not answered yet, its open jobs, and **Start**
+for work that's due.
 
 1. Choose **Print labels…** on a branch of the Explorer (its **⋯** menu) for
    everything in it, or **Print a label…** on the page of an asset, an item or a

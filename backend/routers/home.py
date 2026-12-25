@@ -28,7 +28,7 @@ from concurrent.futures import ThreadPoolExecutor
 from fastapi import APIRouter, Depends, Response
 
 from backend.db import get_session
-from backend.maintenance.access import allowed, tree_allowed
+from backend.maintenance.access import access_of, allowed, tree_allowed
 from backend.maintenance.recent_work import open_reports, recent_assets, recent_work
 from backend.routers import alt, degradation, fleet, joint, maintainability, models, predictions, rbds, recurrent, reports, strategy
 from backend.routers import maintenance as maintenance_router
@@ -51,6 +51,7 @@ FAILED = {
     "maintenance_recent": "Couldn't load your recent maintenance work.",
     "approvals": "Couldn't load what waits for your approval.",
     "open_reports": "Couldn't load your open failure reports.",
+    "requests": "Couldn't load the new requests.",
 }
 
 
@@ -87,6 +88,9 @@ def _parts(session, ctx: AccessCtx, maintenance_on: bool, rcm=None, horizon_days
         # The requests waiting for this person's answer: "Waiting for me".
         parts["approvals"] = lambda: maintenance_router.maintenance(ctx).approvals_waiting_for_me()
         parts["open_reports"] = lambda: open_reports(maintenance_router.maintenance(ctx), me=ctx.user)
+        # The requests nobody has answered, for whoever can answer them (as the menu's number is).
+        if access_of(ctx).edit:
+            parts["requests"] = lambda: maintenance_router.maintenance(ctx).requests_waiting()
     elif tree_allowed(ctx.user):
         parts["maintenance_recent"] = lambda: recent_assets(maintenance_router.tree_maintenance(ctx), ctx.uid)
         parts["open_reports"] = lambda: open_reports(maintenance_router.tree_maintenance(ctx), me=ctx.user)
