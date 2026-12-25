@@ -238,7 +238,7 @@ class ConsumableOps:
         return {
             **{k: item.get(k, "") for k in self.ITEM_FIELDS}, "id": id, "external_id": item.get("external_id", ""),
             "nameplate": item.get("nameplate") or {},
-            "note_history": item.get("note_history") or [], "retired": bool(item.get("retired")),
+            "note_history": [self._shown(x) for x in item.get("note_history") or []], "retired": bool(item.get("retired")),
             "retired_on": item.get("retired_on") if item.get("retired") else None,
             "out_of_service": self._service_view(id),
             "created": item.get("created"), "coordinates": item.get("coordinates"),

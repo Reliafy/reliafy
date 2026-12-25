@@ -30,7 +30,7 @@ _KEEP = ("id", "number", "title", "type", "status", "opened", "due", "closed", "
          "subject", "position", "location", "item_at", "package", "visit_on", "visit", "is_visit", "overdue", "days_late", "by_meter",
          "people", "priority", "notes", "instructions", "checklist", "lines", "taken_off", "task", "needs", "warranty",
          "reading_points", "readings_by_task", "measurements", "related", "covered_visits", "waits_for", "cancel_reason",
-         "actions", "close_notes")
+         "actions", "close_notes", "closed_by_name", "corrections", "note_lines")
 
 
 class JobSheetOps:
@@ -70,6 +70,7 @@ class JobSheetOps:
         jobs.sort(key=lambda w: self._sheet_order(w, today))
         shown = jobs[:MAX_SHEETS]
         parts = self._sheet_parts(shown, today)
+        self.look_up_who(shown)  # the log is asked once for them all
         return {"today": today, **out, "more": len(jobs) - len(shown),
                 "sheets": [self._sheet(w, today) | {"parts": parts[w["id"]]} for w in shown]}
 

@@ -138,8 +138,8 @@ PROJECTORS = {
 # ---- a record's own fields: what a conflict is judged by --------------------------------
 
 #: Records of what happened, not of the plan: never part of a starting point.
-_HAPPENED = {"Reading", "Action", "Fitment", "Placement", "Stock", "LoggedEvent", "SyncOp", "PlanDraft", "Labour",
-             "PartUse", "Cost", "PartOrder", "DesignApply", "Import", "ApprovalRequest", "ApprovalInbox"}
+_HAPPENED = {"Reading", "Action", "StruckAction", "Fitment", "Placement", "Stock", "LoggedEvent", "SyncOp",
+             "PlanDraft", "Labour", "PartUse", "Cost", "PartOrder", "DesignApply", "Import", "ApprovalRequest", "ApprovalInbox"}
 #: Fields that move as work is done or one visit is put off, and those kept beside another that says it
 #: (``plan``, where the plan's dates began, beside ``counts_from``), by the label they're on ("": on any).
 _MOVES = {
@@ -434,6 +434,7 @@ class PlanDraftOps:
         copy.people = self.people and self.people.for_a_copy()
         copy._checked = True  # the caller's own limits were checked on the way in
         # Readings from feeds aren't in the graph: the copy reads the real ones.
+        copy.s.past = getattr(self.s, "past", self.s)  # what has happened, for one that reads the log (close_events.py)
         for shared in ("series", "snapshots"):
             if hasattr(self.s, shared):
                 setattr(copy.s, shared, getattr(self.s, shared))

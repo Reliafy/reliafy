@@ -686,6 +686,14 @@ it had been said at the close, and the job keeps what it said before. list.perfo
 unnamed is the repairs that named none. Ask the user which it was; never read it into the notes. Tell them what \
 what_failed.out_of_date then lists: a class's model is refitted by the daily run once it counts a failure more, no \
 other is refitted for them.
+- A wrong close: maintenance work_orders.correct_close (work_order_id, reason, and only what was wrong of on, actions, \
+notes, readings, not_done, as close takes them) undoes all the close did and closes it again; work_orders.reopen \
+(work_order_id, reason) opens a job that was closed by mistake. Fitted items, last done dates, due dates, restarts, \
+visits, stock and lives follow. Ask the user for the reason and what was really done. The answer's corrected says what \
+was put right, which later jobs were cancelled to be raised again on the right day and which were left, as somebody had \
+started on them: tell the user. Refused when something recorded since rests on it, naming it: a later job is opened \
+again first, the latest before the others. get.work_order corrections keeps every version. None of these are in the \
+tool's action list.
 - On paper: maintenance job_data.sheets (work_order_ids, or start and end) is what printed jobs show, up to 50 in the \
 order they'd be done; the app prints one at /maintenance/work-orders/<id>/print, several at \
 /maintenance/work-orders/print?ids=<id>,<id>. The Orders page's saved views: job_data.views, order_views.save (name, \

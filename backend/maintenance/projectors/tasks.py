@@ -10,8 +10,9 @@ from backend.maintenance.store import GraphStore
 from backend.maintenance.core import meter_life as _meter_life
 from backend.maintenance.core.dates_costs import add_interval
 from backend.maintenance.core.measurements import _renew_task, _reread_tasks, _subject
+from backend.maintenance.core.signed import signature
 from backend.maintenance.imports.events import external_of
-from backend.maintenance.projectors.notes import _flag, _note_entry
+from backend.maintenance.projectors.notes import _ended_by, _flag, _note_entry
 
 
 # A failure mode's RCM analysis, beyond what failure_mode.added carries.
@@ -198,13 +199,13 @@ def _work_order_opened(s: GraphStore, org: str, p: dict) -> None:
     s.put_node(org, p["id"], "WorkOrder", {
         "number": p["number"], "title": p["title"], "type": p["type"], "status": "open",
         "opened": p["on"], "due": p.get("due"), "closed": None, "notes": p.get("notes", ""),
-        "note_history": _note_entry([], p["on"], "set", p.get("notes", "")),
+        "note_history": _note_entry([], p["on"], "set", p.get("notes", ""), by=signature(p)),
         # A task's instructions and checklist travel with the work it raises.
         "instructions": (task or {}).get("instructions", ""),
         "checklist": with_asks(task, [{"text": t, "done": False} for t in (task or {}).get("checklist") or []])
         # A round (a location's work order): a line for each position there, to check in turn.
         + [{"text": r["text"], "done": False, "position_id": r["position_id"]} for r in p.get("round") or []],
-        "status_history": [{"status": "open", "on": p["on"]}],
+        "status_history": [{"status": "open", "on": p["on"]} | signature(p)],
     })
     # So does the trade the work needs, unless the work order names its own.
     trade = p.get("trade") or (task or {}).get("trade")
@@ -299,7 +300,8 @@ def _reading_corrected(s: GraphStore, org: str, p: dict) -> None:
 
 def _work_order_status(s: GraphStore, org: str, p: dict) -> None:
     wo = s.node(org, p["id"])
-    history = list(wo.get("status_history") or []) + [{"status": p["status"], "on": p["on"], "note": p.get("note", "")}]
+    history = list(wo.get("status_history") or []) + [{"status": p["status"], "on": p["on"], "note": p.get("note", "")}
+                                                      | signature(p)]
     s.patch_node(org, p["id"], {"status": p["status"], "status_history": history})
 
 
@@ -315,7 +317,12 @@ def _work_order_check(s: GraphStore, org: str, p: dict) -> None:
     wo = s.node(org, p["id"])
     checklist = [dict(c) for c in wo.get("checklist") or []]
     if 0 <= p["index"] < len(checklist):
-        checklist[p["index"]]["done"] = p["done"]
+        line = checklist[p["index"]]
+        line["done"] = p["done"]
+        for k in ("done_by", "done_by_name", "done_on"):
+            line.pop(k, None)
+        if p["done"]:  # who ticked it, and when: said from Dec 2026
+            line |= {f"done_{k}": v for k, v in (signature(p) | ({"on": p["on"]} if p.get("on") else {})).items()}
     s.patch_node(org, p["id"], {"checklist": checklist})
 
 
@@ -340,6 +347,6 @@ def _work_order_closed(s: GraphStore, org: str, p: dict) -> None:
     opened = min(wo["opened"], p["on"])
     # Closing notes are their own field: the notes from before stay.
     s.patch_node(org, p["id"], {"status": "closed", "closed": p["on"], "opened": opened,
-                                "close_notes": p.get("notes", "")})
+                                "close_notes": p.get("notes", "")} | _ended_by(p, wo))
     for task in s.out(org, p["id"], "FOR"):
         _renew_task(s, org, task, p["on"], (p.get("task_readings") or {}).get(task["id"]))

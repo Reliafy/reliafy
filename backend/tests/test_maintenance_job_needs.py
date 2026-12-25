@@ -118,7 +118,8 @@ def test_the_copy_is_its_own_event_right_after_the_job_opens(m):
     assert (opened["type"], copied["type"]) == ("work_order.opened", COPIED)
     assert copied["payload"]["id"] == opened["payload"]["id"]
     # Opening a work order says exactly what it always said.
-    assert set(opened["payload"]) == {"id", "number", "title", "type", "position_id", "task_id", "due", "notes", "on"}
+    assert set(opened["payload"]) == {"id", "number", "title", "type", "position_id", "task_id", "due", "notes", "on",
+                                      "by", "by_name"}
 
 
 def test_why_the_task_exists_goes_with_it(m):

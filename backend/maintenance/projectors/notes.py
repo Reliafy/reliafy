@@ -5,6 +5,7 @@ from __future__ import annotations
 from backend.maintenance.store import GraphStore
 from backend.maintenance.core.limits import NOTE_HISTORY
 from backend.maintenance.core.measurements import _renew_task
+from backend.maintenance.core.signed import signature
 
 
 # ---- notes: an item's or a work order's, replaced or added to -------------------
@@ -12,10 +13,10 @@ from backend.maintenance.core.measurements import _renew_task
 # replaced by mistake can be read back. Events logged before 13 Oct 2026 carry
 # no date on an edit: those versions have "on": None.
 
-def _note_entry(history: list, on, change: str, text: str, at: str | None = None) -> list:
+def _note_entry(history: list, on, change: str, text: str, at: str | None = None, by: dict | None = None) -> list:
     if change == "set" and not text and not history:
         return []
-    entry = {"on": on, "change": change, "text": text} | ({"at": at} if at else {})
+    entry = {"on": on, "change": change, "text": text} | ({"at": at} if at else {}) | (by or {})
     return (list(history) + [entry])[-NOTE_HISTORY:]
 
 
@@ -25,7 +26,7 @@ def _patch_noted(s: GraphStore, org: str, p: dict) -> None:
     if "notes" in p["changes"]:
         node = s.node(org, p["id"])
         s.patch_node(org, p["id"], {"note_history": _note_entry(node.get("note_history") or [], p.get("on"), "set",
-                                                                p["changes"]["notes"])})
+                                                                p["changes"]["notes"], by=signature(p))})
 
 
 def _note_appended(s: GraphStore, org: str, p: dict) -> None:
@@ -35,7 +36,7 @@ def _note_appended(s: GraphStore, org: str, p: dict) -> None:
     notes = node.get("notes") or ""
     s.patch_node(org, p["id"], {"notes": f"{notes}\n{line}" if notes else line,
                                 "note_history": _note_entry(node.get("note_history") or [], p["on"], "appended",
-                                                            p["text"], p.get("at"))})
+                                                            p["text"], p.get("at"), signature(p))})
 
 
 def _patch(s: GraphStore, org: str, p: dict) -> None:
@@ -96,13 +97,21 @@ def _fitment_corrected(s: GraphStore, org: str, p: dict) -> None:
     s.patch_node(org, p["id"], {k: p[k] for k in ("from", "to", "from_precision", "to_precision") if k in p})
 
 
+def _ended_by(p: dict, wo: dict | None = None) -> dict:
+    """Who closed or cancelled a job, where the event says (who_did.py). A close put right (close_corrections.py)
+    is still whoever's it was."""
+    corrections = (wo or {}).get("corrections")
+    first = corrections[-1]["was"] if p.get("corrects") and corrections else p
+    return {f"closed_{k}": v for k, v in signature(first).items()}
+
+
 def _work_order_cancelled(s: GraphStore, org: str, p: dict) -> None:
     # The reason is its own field: the notes (the diagnosis so far) stay as they were.
     wo = s.node(org, p["id"])
     history = list(wo.get("status_history") or []) + [{"status": "cancelled", "on": p["on"],
-                                                       "note": p.get("reason", "")}]
+                                                       "note": p.get("reason", "")} | signature(p)]
     s.patch_node(org, p["id"], {"status": "cancelled", "closed": p["on"], "cancel_reason": p.get("reason", ""),
-                                "status_history": history})
+                                "status_history": history} | _ended_by(p))
 
 
 def _item_placed(s: GraphStore, org: str, p: dict) -> None:

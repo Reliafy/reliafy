@@ -27,7 +27,7 @@ import time
 import zipfile
 from typing import IO, Any, Callable, Iterator, NamedTuple
 
-from backend.maintenance import failure_said, fmea, how_often, job_links, order_views, task_season
+from backend.maintenance import failure_said, fmea, how_often, job_links, order_views, task_season, who_did
 from backend.maintenance.checklist_answers import limits_text
 from backend.maintenance.core.measurements import _is_calendar, _on_event_only
 from backend.maintenance.core.errors import work_management_on
@@ -88,6 +88,10 @@ class Reader:
     def nodes(self, label: str) -> Iterator[dict]:
         """Every record of a kind, a batch at a time (never all in memory at once)."""
         return self.s.each(self.org, label)
+
+    def jobs(self, keep: Callable[[dict], bool] = lambda w: True) -> Iterator[dict]:
+        """Every job ``keep`` accepts, each with who did what on it (who_did.py)."""
+        return self.m.signed_jobs(lambda: (w for w in self.nodes("WorkOrder") if keep(w)))
 
     def _by(self, type: str, back: bool) -> dict[str, list[str]]:
         key = (type, back)
@@ -359,9 +363,7 @@ def work_order_rows(r: Reader, keep: Callable[[dict], bool] = lambda w: True, fe
             areas[on] = (node and r.m._wo_area(node) or {}).get("id")
         return areas.get(on) if kind == "item" else on if kind == "location" else None
 
-    for w in r.nodes("WorkOrder"):
-        if not keep(w):
-            continue
+    for w in r.jobs(keep):
         on, package = r.one(w["id"], "ON"), r.one(w["id"], "RAISED_FROM")
         location = area(on)
         if few:
@@ -376,18 +378,27 @@ def work_order_rows(r: Reader, keep: Callable[[dict], bool] = lambda w: True, fe
                "hours": round(hours, 2), "labour_cost": _money(labour), "parts_cost": _money(parts),
                "other_cost": _money(other), "total_cost": _money(labour + parts + other),
                "others": _names((w.get("people") or [])[1:]), "private_hours": round(private, 2) or None,
-               "copied_from_number": r.number(w["copied_from"]) if w.get("copied_from") else None}
+               "copied_from_number": r.number(w["copied_from"]) if w.get("copied_from") else None,
+               **_corrected(w["corrections"])}
+
+
+def _corrected(corrections: list[dict]) -> Row:
+    """The last time a close was put right (close_corrections.py)."""
+    last = corrections[-1] if corrections else {}
+    return {"corrected_on": last.get("on"), "corrected_by": last.get("by_name"), "corrected_reason": last.get("reason")}
 
 
 def _order_lines(r: Reader) -> Iterator[Row]:
-    for w in r.nodes("WorkOrder"):
+    for w in r.jobs():
         for n, c in enumerate(w.get("checklist") or [], start=1):
             mark = c.get("mark") or {}
             yield {"work_order_id": w["id"], "number": w["number"], "line": n, "text": c.get("text"),
                    "done": bool(c.get("done")), "step": bool(c.get("step")), "task_id": c.get("task_id"),
                    "position_id": c.get("position_id"), "position": r.path(c.get("position_id")),
                    "state": mark.get("state") or ("done" if c.get("done") else ""), "reason": mark.get("reason"),
-                   "finding": mark.get("finding"), **_line_answer(c)}
+                   "finding": mark.get("finding"), **_line_answer(c),
+                   "answered_on": (c.get("answer") or mark).get("on") or c.get("done_on"),
+                   "answered_by": (c.get("answer") or mark).get("by_name") or c.get("done_by_name")}
 
 
 def _line_answer(line: dict) -> Row:
@@ -396,7 +407,7 @@ def _line_answer(line: dict) -> Row:
     ok = answer.get("ok")
     return {"asks": ask.get("kind"), "value": answer.get("value"), "unit": ask.get("unit"),
             "should_be": limits_text(ask) or None, "all_right": ok if ask else None,
-            "note": answer.get("note"), "answered_on": answer.get("on"), "reading_id": answer.get("reading_id")}
+            "note": answer.get("note"), "reading_id": answer.get("reading_id")}
 
 
 def _actions(r: Reader) -> Iterator[Row]:
@@ -707,7 +718,15 @@ TABLES: tuple[Table, ...] = (
         ("Closing notes", "close_notes"), ("Cancelled because", "cancel_reason"),
         ("Priority", "priority"), ("Also assigned", "others"), ("Hours at a private rate (not in the costs)", "private_hours"),
         ("Parts chosen from", "store"), ("Parts chosen from id", "parts_store"),
-        ("Copied from", "copied_from_number"), ("Copied from id", "copied_from")), work_order_rows, True),
+        ("Copied from", "copied_from_number"), ("Copied from id", "copied_from"), ("Closed by", "closed_by_name"),
+        ("Corrected", "corrected_on"), ("Corrected by", "corrected_by"), ("Corrected because", "corrected_reason")),
+        work_order_rows, True),
+    Table("Work order notes", "work_order_notes", "Each note on a work order, as it was written, and who wrote it.", (
+        ("Work order id", "work_order_id"), ("Work order", "number"), ("On", "on"), ("By", "by_name"), ("How", "how"),
+        ("Note", "text")), who_did.note_rows, True),
+    Table("Work order statuses", "work_order_statuses", "Each status a work order has had, and who changed it.", (
+        ("Work order id", "work_order_id"), ("Work order", "number"), ("On", "on"), ("Status", "status"),
+        ("By", "by_name"), ("Note", "note")), who_did.status_rows, True),
     Table("Work order links", "work_order_links", "Work orders that have to do with each other: one waits for another, repairs "
           "what it found, or had the same cause.", (
               ("Work order id", "work_order_id"), ("Other id", "other_id"), ("Work order", "number"), ("How", "how"),
@@ -719,7 +738,8 @@ TABLES: tuple[Table, ...] = (
         ("Done", "done"), ("Answer", "state"), ("Reason", "reason"), ("Finding", "finding"),
         ("Step of the task above", "step"), ("Task id", "task_id"), *_POSITION, ("Asks for", "asks"),
         ("Value", "value"), ("Unit", "unit"), ("Should be", "should_be"), ("All right", "all_right"),
-        ("Note", "note"), ("Answered", "answered_on"), ("Reading id", "reading_id")), _order_lines, True),
+        ("Note", "note"), ("Answered", "answered_on"), ("Reading id", "reading_id"), ("Answered by", "answered_by")),
+        _order_lines, True),
     Table("Work done", "work_done", "What was done on each work order: replaced, repaired, inspected.", (
         _ID, *_ORDER, ("On", "on"), ("Done", "kind"), ("Finding", "finding"), ("Failure mode", "failure_mode"),
         ("Failure mode id", "failure_mode_id"), ("Cause", "cause"), ("Notes", "notes"), ("Fitment ended", "ended_fitment_id"),

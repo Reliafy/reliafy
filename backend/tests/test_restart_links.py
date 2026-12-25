@@ -708,7 +708,9 @@ def test_its_line_is_taken_off_a_visit_with_other_work(m, today):
     assert left["taken_off"] == [{"task_id": x["change"], "name": "Replace seal", "reason": why, "on": "2027-11-23",
                                   "by": "tester"}]
     assert "Seal leaking" in left["notes"]
-    assert _events(m, "work_order.line_taken_off") == [{"id": visit["id"], **left["taken_off"][0]}]
+    [said] = _events(m, "work_order.line_taken_off")
+    assert said.pop("close_id")  # part of the job's close (close_events.py)
+    assert said == {"id": visit["id"], **left["taken_off"][0]}
     view = _view(m, x["change"])
     assert view["next_due"] == "2028-11-23" and not m._owed(m._get(x["change"], "Task"))  # not owed: it was replaced
     m.check_item(visit["id"], 0, True)

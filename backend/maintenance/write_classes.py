@@ -76,7 +76,7 @@ ACTIONS: dict[str, str] = {"apply": EACH} | _by_name({
     "visits": {PLAN: "set_working_days set_non_working set_notice spread", WORK: "defer skip put_back"},
     "approvals": {FREE: "answer withdraw", EACH: "send"},
     "work_orders": {WORK: "open update status close cancel generate labour part_used cost remove_entry check mark "
-                          "raise_follow_up copy link unlink", RECORD: "what_failed", FREE: "close_preview"},
+                          "raise_follow_up copy link unlink correct_close reopen", RECORD: "what_failed", FREE: "close_preview"},
     # A page's address by name: nothing about the plant or the work.
     "order_views": {FREE: "save remove"},
     "stops": {WORK: "add update remove"},
@@ -140,10 +140,11 @@ WAIT = "wait"  # restart_links.CHOICES
 #: a sheet can hold a plan.
 PLAN_WHEN: dict[str, dict[str, Callable[[Any], bool]]] = {
     "positions.update": {"operating_plan": bool, "end_operating_plan": bool}, "failure_modes.remove_standard": {"cascade": bool},
-    "work_orders.close": {"count_from_done": bool, "restarts": _waits}, "workspace.import_history": {"sheet": _of_a_plan}}
+    **dict.fromkeys(("work_orders.close", "work_orders.correct_close"), {"count_from_done": bool, "restarts": _waits}),
+    "workspace.import_history": {"sheet": _of_a_plan}}
 #: The same of the app's routes, by what they're given: in the address, a form or the body.
 ROUTE_PLAN_WHEN: dict[str, dict[str, Callable[[Any], bool]]] = {
-    "close_work_order": PLAN_WHEN["work_orders.close"], "import_sheet": {"kind": _of_a_plan}}
+    **dict.fromkeys(("close_work_order", "correct_close"), PLAN_WHEN["work_orders.close"]), "import_sheet": {"kind": _of_a_plan}}
 
 
 def class_of_action(do: str, args: dict) -> str | None:
@@ -207,7 +208,7 @@ _ROUTES = _by_name({
     "work_orders": {WORK: "open_work_order generate_work_orders update_work_order record_work_order_readings "
                           "set_work_status log_labour add_part_used"},
     "work_order_lines": {WORK: "add_cost check_item remove_entry cancel_work_order close_work_order raise_follow_up "
-                               "mark_line"},
+                               "mark_line correct_close reopen_work_order"},
     "parts": {RECORD: "create_part set_part_levels import_bom add_component update_component remove_component "
                       "positions_from_structure set_part_level update_part adjust_stock count_stock count_stock_sheet "
                       "supersede_part mark_interchangeable", SETUP: "set_reorder_point"},
@@ -335,10 +336,10 @@ EVENTS: dict[str, str] = _by_name({
     "tree": {PLAN: "deleted restored"},
     "visit": {WORK: "covered deferred joined put_back skipped"},
     "work_order": {RECORD: "imported",
-                   WORK: "assigned cancelled check closed copied cost entry_removed follow_up_raised labour labour_by line_answered line_marked linked "
-                         "line_taken_off moved needs_copied opened package_lines_added package_opened part_issued part_planned "
-                         "part_returned part_used plan_changed priority_set status store_set task_released uncancelled unlinked updated "
-                         "visit_set"},
+                   WORK: "assigned cancelled check close_reworded closed copied cost entry_removed follow_up_raised labour "
+                         "labour_by line_answered line_marked linked line_taken_off moved needs_copied opened package_lines_added package_opened part_issued part_planned "
+                         "part_returned part_used plan_changed priority_set reopened status store_set task_released "
+                         "uncancelled unlinked updated visit_set"},
     "workspace": {PLAN: "working_days_cleared working_days_set"},
     "workspace_settings": {SETUP: "set"},
 })

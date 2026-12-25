@@ -39,6 +39,7 @@ class People:
         self.db, self.owner, self.user, self.keeps = db, owner, user, keeps
         self.is_team = is_team_owner(owner)
         self._members: list[dict] | None = None
+        self._once: dict[str, str | None] = {}
 
     def for_a_copy(self) -> "People":
         copy = People(self.db, self.owner, self.user, keeps=False)
@@ -62,6 +63,12 @@ class People:
         """A member's name now by their id; None for somebody who isn't in the team."""
         found = self.member(uid)
         return _name(found) or None if found else None
+
+    def once(self, uid) -> str | None:
+        """The name on an account that isn't in the team now, for what it did while it was."""
+        if uid not in self._once:
+            self._once[uid] = _name(self.db.users.find_one({"_id": uid}) or {}) or None
+        return self._once[uid]
 
     def person(self, name, uid=None) -> tuple[str, str | None]:
         """(name, uid) of a member by their id, or by the name or email typed, else the name as typed."""
