@@ -34,7 +34,8 @@ from backend.fitting import DISTRIBUTIONS, FitError, param_values, surpyval_extr
 from backend.optional import left_out
 
 LEVEL = 0.90
-DRAWS = 200  # each draw is a library optimisation (~13 ms): about 3 s in all
+DRAWS = 200
+QUICK_WITHIN = 1e-3  # how near a quick look's age is to the library's, as a share of it
 SEED = 20261206
 _Z = levels.Z  # the 95th percentile of the standard normal: 90% two-sided
 
@@ -124,10 +125,30 @@ def _build(distribution_id: str, values) -> object:
     return _entry(distribution_id)["dist"].from_params([float(v) for v in values])
 
 
+def _ages_that_matter(models: list, best: Callable[[object], float], quick: Callable[[object], float]) -> np.ndarray:
+    """Each model's best age, by the library for the ones that decide the interval's ends.
+
+    The library's optimisation takes up to 50 ms a model, so 200 of them took 10 seconds. Only two of the ages are
+    the answer: the ones at the 5th and 95th percentiles. So each is looked at quickly, and the library works out
+    every one near enough to either end to be it. Where the two disagree by more than they should, it does them all."""
+    ages = np.array([quick(m) for m in models])
+    exact = np.isnan(ages)
+    ages[exact] = [best(m) for m, yes in zip(models, exact) if yes]
+    looked = ages.copy()
+    ends = np.quantile(ages, [(1 - LEVEL) / 2, (1 + LEVEL) / 2], method="inverted_cdf")
+    for end in ends[np.isfinite(ends)]:
+        near = ~exact & (np.abs(looked - end) <= 3 * QUICK_WITHIN * end)
+        ages[near] = [best(m) for m, yes in zip(models, near) if yes]
+        exact |= near
+    off = exact & ~(np.abs(ages - looked) <= QUICK_WITHIN * looked) & ~(ages == looked)
+    return np.array([best(m) for m in models]) if off.any() else ages
+
+
 def replacement_interval(distribution_id: str, params: list, extras: Optional[dict], covariance,
-                         point_fn: Callable[[object], dict]) -> Optional[dict]:
+                         point_fn: Callable[[object], dict], quick: Callable[[object], float]) -> Optional[dict]:
     """The 90% two-sided interval on the best replacement age, or None without the means to work one
-    out. ``point_fn(model)`` is the answer's own calculation (``strategy._replacement_point``)."""
+    out. ``point_fn(model)`` is the answer's own calculation (``strategy._replacement_point``); ``quick(model)``
+    about what it gives, in a fraction of the time (``strategy._quick_age``)."""
     if not plain(extras) or _entry(distribution_id) is None:
         return None
 
@@ -150,16 +171,15 @@ def replacement_interval(distribution_id: str, params: list, extras: Optional[di
     theta, cov_t, back = _log_scale(distribution_id, values, cov)
     rng = np.random.default_rng(SEED)
     draws = back(rng.multivariate_normal(theta, cov_t, size=DRAWS, method="cholesky"))
-    ages = []
+    models: list = []
     for d in draws:
         try:
-            model = _build(distribution_id, d)
+            models.append(_build(distribution_id, d))
         except Exception:  # noqa: BLE001 - outside the distribution's support: no age
             left_out("strategy_uncertainty.replacement_interval")
-            ages.append(math.inf)
-            continue
-        ages.append(best(model))
-    ages = np.asarray(ages, dtype=float)
+            models.append(None)
+    ages = _ages_that_matter(models, lambda m: math.inf if m is None else best(m),
+                             lambda m: math.inf if m is None else quick(m))
     lo, hi = np.quantile(ages, [(1 - LEVEL) / 2, (1 + LEVEL) / 2], method="inverted_cdf")
     share = float(np.mean(~np.isfinite(ages)))
     return _shape(float(lo), float(hi), REPLACEMENT_METHOD, DRAWS, share)

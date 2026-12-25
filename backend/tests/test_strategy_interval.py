@@ -3,6 +3,7 @@ from the fitted model's parameter uncertainty (strategy_uncertainty.py), in plac
 Each interval is checked against a calculation written out here independently."""
 
 import math
+import time
 
 import numpy as np
 import pytest
@@ -10,6 +11,7 @@ import surpyval
 
 from backend.services import strategy as st
 from backend.services import strategy_uncertainty as su
+from backend.services.decisions.strategy import replacement
 from backend.tests.test_mcp import A, _call, _ok, env  # noqa: F401 - env is a fixture
 from backend.tests.test_mcp_findings import _fitted_weibull
 
@@ -56,6 +58,54 @@ def test_replacement_interval_reaches_run_to_failure_when_wear_out_is_weakly_sho
     ci = res["optimal_time_interval"]
     assert ci["upper"] is None and ci["upper_run_to_failure"] is True and ci["share_run_to_failure"] > 0.05
     assert "to run to failure" in res["optimal_time_interval_note"]
+
+
+def _drawn(dist, values, spread, n=40, seed=3):
+    rng = np.random.default_rng(seed)
+    return [dist.from_params(list(v)) for v in np.asarray(values) * np.exp(rng.normal(0, spread, (n, len(values))))]
+
+
+@pytest.mark.parametrize("dist, values", [
+    (surpyval.Weibull, (1000, 1.4)), (surpyval.Weibull, (1000, 4)), (surpyval.Normal, (1000, 150)),
+    (surpyval.Gamma, (3, 0.01)), (surpyval.LogLogistic, (1000, 3)), (surpyval.Gumbel, (1000, 120))])
+def test_the_quick_look_is_near_the_librarys_age(dist, values):
+    """It only chooses which ages the library works out, so it has to put them in the right order."""
+    for model in _drawn(dist, values, 0.15, n=8):
+        at, about = replacement._replacement_point(model, 100, 625, False), replacement._quick_age(model, 100, 625)
+        if not math.isnan(about):
+            assert about == (pytest.approx(at["optimal_time"], rel=su.QUICK_WITHIN) if at["beneficial"] else math.inf)
+
+
+def test_the_library_works_out_only_the_ages_that_decide_the_interval():
+    """A lognormal fit took two minutes: each of 200 ages by the library, where two of them are the answer."""
+    models, asked = _drawn(surpyval.Weibull, (1000, 2.5), 0.1), []
+
+    def best(model):
+        asked.append(model)
+        return float(replacement._replacement_point(model, 100, 1000, False)["optimal_time"])
+
+    every = np.array([best(m) for m in models])
+    asked.clear()
+    ages = su._ages_that_matter(models, best, lambda m: replacement._quick_age(m, 100, 1000))
+    ends = [0.05, 0.95]
+    assert list(np.quantile(ages, ends, method="inverted_cdf")) == list(np.quantile(every, ends, method="inverted_cdf"))
+    assert 2 <= len(asked) < 15 and len(set(map(id, asked))) == len(asked)
+    # A quick look that's wrong, or can't say, costs time and nothing else.
+    for quick in (lambda m: 1.01 * replacement._quick_age(m, 100, 1000), lambda m: math.nan):
+        assert list(su._ages_that_matter(models, best, quick)) == list(every)
+    # One that can't be built, or doesn't pay, is longer than any age, and isn't asked about.
+    asked.clear()
+    assert list(su._ages_that_matter([None] * 3, best, lambda m: math.inf)) == [math.inf] * 3 and not asked
+
+
+def test_a_wide_lognormal_fit_is_answered_in_time():
+    """Most of its draws are cheapest run to failure, where the library searches longest: 0.6 s each."""
+    model = surpyval.LogNormal.fit(np.random.default_rng(2).lognormal(6, 1.1, 25))
+    params = [{"name": "mu", "value": float(model.params[0])}, {"name": "sigma", "value": float(model.params[1])}]
+    started = time.process_time()
+    ci = st.optimal_replacement("lognormal", params, 4000, 25000, covariance=np.asarray(model.covariance()).tolist())[
+        "optimal_time_interval"]
+    assert ci["draws"] == su.DRAWS and time.process_time() - started < 20  # two minutes before; about two seconds now
 
 
 def test_no_interval_without_a_covariance_and_the_range_is_named_a_sensitivity_check():
