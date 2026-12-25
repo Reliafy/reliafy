@@ -11,7 +11,7 @@ import { limitAttention } from "./packageLimits.js";
 import { partsPath, partsShown } from "./redirects.js";
 import { statusLabel, stillOpen } from "./failureReports.js";
 import { REQUESTS_PATH } from "./maintenanceRequests.js";
-import { ORDERS_PATH, PACKAGES_PATH, lateWorkText, orderLateText, ordersPath, workOrderPath } from "./maintenanceOrders.js";
+import { ORDERS_PATH, PACKAGES_PATH, dueAhead, lateWorkText, orderLateText, ordersPath, workOrderPath } from "./maintenanceOrders.js";
 import { lateBy, missedText } from "./visitLate.js";
 
 // A saved diagram in the Recent list, named as the menu names them ("RBDs").
@@ -337,6 +337,17 @@ export function lateFigures(maintenance) {
   return [
     { label: "work orders late", n: late.work_orders_late || 0, to: ORDERS_PATH, alert: true },
     { label: "tasks overdue with no work order", n: late.tasks_overdue_without_work_order || 0, to: ordersPath("due"), alert: true },
+  ];
+}
+
+// What's due within the horizon the overview was read for, as Orders counts it (dueAhead). `to`: the due list.
+export function dueFigures(maintenance, within, to) {
+  const ahead = dueAhead({
+    open: maintenance?.open_work_orders, due: maintenance?.due, today: maintenance?.today, days: maintenance?.horizon_days,
+  });
+  return [
+    { label: `work orders due in ${within}`, n: ahead.orders, to: ORDERS_PATH },
+    { label: `tasks due in ${within} with no work order`, n: ahead.tasks, to },
   ];
 }
 

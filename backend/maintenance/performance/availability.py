@@ -231,7 +231,7 @@ def up_words(share: float) -> str:
 
 
 def mean_words(hours: float) -> str:
-    return f"{hours:,.0f}" if hours >= 100 else f"{hours:,.1f}".rstrip("0").rstrip(".")
+    return f"{hours:,.0f}" if hours >= 100 else f"{hours:,.2f}".rstrip("0").rstrip(".")
 
 
 def figure(rows: Rows, found: list[Row], plural: Any) -> dict[str, Any]:

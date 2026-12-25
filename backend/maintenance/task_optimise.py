@@ -156,13 +156,14 @@ def life_of(model_type: str, doc) -> dict:
 
 
 def _analysis_life(artifact) -> dict | None:
-    """A saved replacement or failure-finding analysis's own figures, when no model is linked."""
+    """A saved replacement or failure-finding analysis's own figures, when no model is linked. A failure-finding
+    one has two units: ``model_unit``, which its life is in, and ``unit``, which its answer is given in."""
     inputs = artifact.inputs or {}
     if artifact.kind not in ("optimal_replacement", "failure_finding_interval", "failure_finding") \
             or not inputs.get("distribution_id"):
         return None
     return {"type": None, "id": None, "name": artifact.name, "path": f"/strategy/analyses/{artifact.id}",
-            "family": "analysis", "usable": True, "unit": inputs.get("unit") or inputs.get("model_unit") or "",
+            "family": "analysis", "usable": True, "unit": inputs.get("model_unit") or inputs.get("unit") or "",
             "distribution_id": inputs["distribution_id"], "params": inputs.get("params") or [],
             "extras": inputs.get("extras") or None, "words": str(inputs["distribution_id"]).capitalize(),
             "note": f"No model is linked: these are the figures saved with “{artifact.name}”. Link the model "

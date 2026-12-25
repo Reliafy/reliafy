@@ -182,15 +182,32 @@ function worstLate(open, today) {
   return overdue.filter((w) => !byDate.includes(w)).sort((a, b) => b.by_meter.over - a.by_meter.over).map((w) => lateBy(w))[0] || "";
 }
 
+// What falls due within `days`, apart from what's late (lateWorkText says that): the open work orders, and the tasks
+// that have none yet. The due list (`due`) is of tasks, so it isn't a count of jobs: three checks in one weekly visit
+// are three rows of it and one work order, and a job raised by hand isn't in it.
+export function dueAhead({ open = [], due = [], today = null, days = null } = {}) {
+  const within = (w) => { const d = daysBetween(today, w.due); return d != null && d >= 0 && (days == null || d <= days); };
+  return {
+    orders: (open || []).filter((w) => !w.overdue && within(w)).length,
+    tasks: (due || []).filter((t) => !t.overdue && !t.open_work_order).length,
+  };
+}
+
 // The answer first, above the tabs: "38 open work orders. 27 work orders late (by
-// up to 33 days) · 5 tasks overdue with no work order. 54 due in the next 30 days."
-// `late`: the overview's late counts (lateWorkText).
+// up to 33 days) · 5 tasks overdue with no work order. 11 more due in the next 30
+// days, and 4 tasks with no work order yet." `late`: the overview's late counts (lateWorkText).
 export function ordersSummary({ open = [], due = null, horizon = DUE_DEFAULT, today = null, late = null } = {}) {
   let text = open.length ? `${plural(open.length, "open work order", "open work orders")}.` : "No open work orders.";
   const lateWork = lateWorkText(late, { worst: worstLate(open, today) });
   text += lateWork ? ` ${lateWork}.` : open.length ? " None late." : "";
-  if (due) text += ` ${due.length ? due.length : "Nothing"} due in the next ${typeof horizon === "number" ? horizonText({ value: horizon, unit: "days" }) : horizonText(horizon)}.`;
-  return text;
+  if (!due) return text;
+  const h = typeof horizon === "number" ? { value: horizon, unit: "days" } : horizon;
+  const next = `due in the next ${horizonText(h)}`;
+  const ahead = dueAhead({ open, due, today, days: wholeDays(h) });
+  const more = lateWork ? " more" : "";
+  if (ahead.orders) return `${text} ${ahead.orders}${more} ${next}${ahead.tasks ? `, and ${plural(ahead.tasks, "task", "tasks")} with no work order yet` : ""}.`;
+  if (ahead.tasks) return `${text} ${plural(ahead.tasks, `${more.trim()} task`.trim(), `${more.trim()} tasks`.trim())} ${next} with no work order yet.`;
+  return `${text} ${lateWork ? "Nothing else" : "Nothing"} ${next}.`;
 }
 
 // The tasks Due soon can't list, for want of a record to date them by (the overview's `undated`), at a
