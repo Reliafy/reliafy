@@ -1,9 +1,10 @@
-import { KINDS } from "../WorkDoneForm.jsx";
+import { KINDS } from "../WorkActions.jsx";
 import { actionKinds } from "../../maintenanceSubjects.js";
 import { formatDate } from "../../dates.js";
 import {
   assetText, beforeOf, factsOf, isRecord, jobAddress, needOf, partRows, photosText, readingsOf, relatedOnPaper, sheetName, workOf,
 } from "../../jobSheet.js";
+import { correctionLines, notesOf } from "../../jobRecord.js";
 import { qrPath } from "../../qr.js";
 import "./JobSheet.css";
 
@@ -39,7 +40,11 @@ export default function JobSheet({ sheet: s, printed, workspace }) {
             {s.status === "cancelled" && <p className="jsheet-say">Cancelled{s.cancel_reason ? `: ${s.cancel_reason}` : "."}</p>}
             {related.length > 0 && <p className="jsheet-say">{related.join(". ")}.</p>}
             <Before s={s} record={record} />
-            {s.notes && <section><h3>Notes</h3><p className="jsheet-words">{s.notes}</p></section>}
+            {s.notes && (
+              <section><h3>Notes</h3>{notesOf(s).map((n, i) => (
+                <p key={i} className="jsheet-words">{n.text}{n.by && <span className="text-muted sm"> · {n.by}</span>}</p>
+              ))}</section>
+            )}
             <Work work={work} record={record} />
             {needs.length > 0 && <section><h3>What it needs</h3><Rows rows={needs} /></section>}
             {(parts.length > 0 || !record) && <Parts parts={parts} record={record} />}
@@ -106,7 +111,7 @@ function Step({ line: c }) {
     <li className={c.step ? "step" : undefined}>
       {c.kind === "tick" ? <Box on={c.boxes[0].on} /> : <span className="jsheet-bullet" aria-hidden="true">•</span>}
       <span className="jsheet-step">
-        <span>{c.text}{c.note ? ` (${c.note})` : ""}</span>
+        <span>{c.text}{c.note ? ` (${c.note})` : ""}{c.by && <span className="text-muted sm"> · {c.by}</span>}</span>
         {c.kind === "number" ? (
           <span className="cluster inline-flex gap-3">{c.answer || <><Blank /> {c.unit}</>}{c.limits && <span> ({c.limits})</span>}</span>
         ) : c.kind !== "tick" && <span className="cluster inline-flex gap-3">{c.boxes.map((b) => <Box key={b.label} {...b} />)}</span>}
@@ -142,6 +147,7 @@ function Work({ work, record }) {
               {line.instructions && <p className="jsheet-words">{line.instructions}</p>}
               {line.own.map((r) => <p key={r.label}><strong>{r.label}:</strong> {r.text}</p>)}
               {line.steps.length > 0 && <ul className="jsheet-steps">{line.steps.map((c, i) => <Step key={i} line={c} />)}</ul>}
+              {line.by && <p className="text-muted sm">{line.by}</p>}
               {line.said ? <p>{line.said}</p> : !record && <p className="jsheet-fill"><span>What was wrong, or why not</span><Blank wide /></p>}
             </div>
           ))}
@@ -227,7 +233,8 @@ function ToFillIn({ s }) {
 // A finished job: what its page says was done.
 function Done({ s }) {
   const actions = s.actions || [];
-  if (s.status === "cancelled" || (!actions.length && !s.close_notes)) return null;
+  const put = correctionLines(s);
+  if (s.status === "cancelled" || (!actions.length && !s.close_notes && !put.length)) return null;
   const itemText = (x) => x.name + (x.serial ? ` (${x.serial})` : "");
   return (
     <section>
@@ -241,6 +248,7 @@ function Done({ s }) {
         ))}
       </ul>
       {s.close_notes && <p className="jsheet-words">{s.close_notes}</p>}
+      {put.map((text) => <p key={text} className="jsheet-words">{text}</p>)}
     </section>
   );
 }

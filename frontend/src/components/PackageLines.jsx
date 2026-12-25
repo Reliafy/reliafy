@@ -8,6 +8,7 @@ import {
   LINE_CHOICES, PROBLEM_FINDINGS, asksCause, asksMode, choiceAsks, draftOf, draftReady, groupLines, lineChoice, lineSaid, markBody, takenOffText,
 } from "../packageLines.js";
 import { needsOf } from "../jobNeeds.js";
+import { byText } from "../jobRecord.js";
 import { TextInput } from "./ui/Controls.jsx";
 import Chip from "./ui/Chip.jsx";
 import ClampLines from "./ui/ClampLines.jsx";
@@ -108,6 +109,7 @@ function Line({ wo, line, open, onChanged }) {
           </div>
         </form>
       ) : lineSaid(line) && <p className="text-muted pkg-said">{lineSaid(line)}</p>}
+      {!draft && saved && line.by_name && <span className="text-muted sm wrap-anywhere">{byText(line.by_name, line.on)}</span>}
       {error && <p className="field-error" role="alert">{error}</p>}
       <LineNeeds wo={wo} taskId={line.task_id} />
     </li>

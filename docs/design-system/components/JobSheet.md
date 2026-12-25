@@ -13,7 +13,7 @@ A job on paper: one sheet per job, and with several a page in front that lists t
 - **A tick box for each step,** Pass and Fail for a check, a blank with its unit and limits for a number, a box for each choice. What was answered already is ticked or written in.
 - **Room for a pen:** a line to write on is `--space-8` high (about 8 mm). Tables here are the shared `table table-compact` with a line round every cell.
 - **The code** is 26 mm wide, black on white (`qr.js`), and holds the job page's address alone. Nothing about the job is in it. A job with photos says so under the code ("2 photos: open the job to see them"): they aren't printed.
-- A closed or cancelled job prints as a record: what was done, and nothing to fill in.
+- A closed or cancelled job prints as a record: what was done, and nothing to fill in. It says who closed it, who did each line and who wrote each note, after a " · " in muted text, and each time its close was put right.
 
 ## Pages
 

@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { getMaintenancePosition, sayWhatFailed } from "../api.js";
 import { explorerPath } from "../assetTree.js";
-import { KINDS } from "./WorkDoneForm.jsx";
+import { KINDS } from "./WorkActions.jsx";
 import { changesText, modesToOffer, sayBlocker, startSaying, whatToSend } from "../whatFailed.js";
 import { FailureModePicker, Field, fmtDate } from "./MaintenanceParts.jsx";
 import Callout from "./ui/Callout.jsx";
