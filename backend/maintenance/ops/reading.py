@@ -11,6 +11,7 @@ from backend.maintenance.core.helpers import _PRODUCT_MARKS, _add_status, _blank
 from backend.maintenance.core.measurements import _is_calendar, _manual_readings, _on_event_only
 from backend.maintenance.core.terms import DONE_STATUSES, OPEN_REPORT_STATUSES, OPEN_STATUSES
 from backend.maintenance.projectors.tasks import _first_due, _rule_due
+from backend.maintenance.who_did import note_lines
 
 
 class ReadingOps:
@@ -876,6 +877,12 @@ class ReadingOps:
                     out.setdefault(a["work_order_id"], []).append((r, a))
         return out
 
+    @staticmethod
+    def _line_by(entry: dict) -> dict:
+        """Who answered a line, and the day: from its mark, else its tick."""
+        mark = entry.get("mark") or {"by_name": entry.get("done_by_name"), "on": entry.get("done_on")}
+        return {"by_name": mark.get("by_name") or "", "on": mark.get("on")}
+
     def _package_wo_view(self, w: dict) -> dict:
         """A work package's work order's lines, as the page groups them: each task's line
         (its checklist index and whether it's ticked), its steps' indices, where it is,
@@ -907,6 +914,7 @@ class ReadingOps:
             lines.append({**record, "index": index, "done": bool(entry.get("done")), "state": state,
                           **({"reason": mark.get("reason")} if state == "not_done" else {}),
                           **({"finding": mark.get("finding")} if state == "problem" else {}),
+                          **self._line_by(entry),
                           **(to_name(record)
                              if record.get("position_id") and w["status"] in OPEN_STATUSES else {}),
                           "steps": [i for i, c in enumerate(checklist) if c.get("task_id") == tid and c.get("step")],
@@ -986,7 +994,7 @@ class ReadingOps:
         fitted to now (none when it isn't fitted), its own measurements too, and where
         it is (whereabouts). On a location (a round): its checklist, with a line per
         position there when it lists them (each line's position_id)."""
-        w = self._get(id, "WorkOrder")
+        w = self.signed_job(self._get(id, "WorkOrder"))  # with who did each thing on it (who_did.py)
         subject = self.s.out(self.org, id, "ON")[0]
         position_id = self._work_position(subject)
         actions = []
@@ -1015,7 +1023,10 @@ class ReadingOps:
             warranty = self._item_warranty(subject, w["opened"]) if subject["label"] == "Item" else None
         out = {
             **self._wo_brief(w), "notes": w.get("notes", ""), "note_history": w.get("note_history") or [],
+            "note_lines": note_lines(w),
             "close_notes": w.get("close_notes", ""), "cancel_reason": w.get("cancel_reason", ""),
+            # Who closed it (or cancelled it), and each time that was put right since (close_corrections.py).
+            "closed_by_name": w.get("closed_by_name", ""), "corrections": self.corrections_of(w),
             "actions": actions,
             # Its kind (on_condition, fixed_interval, failure_finding...).
             "task": {"id": task[0]["id"], "name": task[0]["name"], "outcome": task[0].get("outcome")} if task else None,

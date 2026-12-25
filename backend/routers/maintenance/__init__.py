@@ -168,7 +168,7 @@ from backend.routers.maintenance.spares import (
 )
 from backend.routers.maintenance.work_order_lines import (
     add_cost, check_item, remove_entry, cancel_work_order, get_work_order, close_work_order, raise_follow_up,
-    mark_line,
+    mark_line, close_answers, correct_close, reopen_work_order, job_history,
 )
 from backend.routers.maintenance.stops import get_downtime, add_stop, update_stop, remove_stop
 from backend.routers.maintenance.performance import get_performance, get_performance_rows, export_performance

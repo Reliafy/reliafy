@@ -65,8 +65,8 @@ NO_DATE = frozenset(f"{area}.{name}" for area, names in {
     "document": "added removed restored updated uploaded", "photo": "added linked removed unlinked updated",
     "plan": "created issued retired updated", "plan_draft": "edited opened previewed returned sent withdrawn",
     # A copy is for no task (job_copy.py); a link says what jobs have to do with each other.
-    "work_order": "copied cost entry_removed labour labour_by line_answered linked needs_copied part_issued part_planned "
-                  "part_returned part_used store_set unlinked", "order_view": "removed saved",
+    "work_order": "close_reworded copied cost entry_removed labour labour_by line_answered linked needs_copied "
+                  "part_issued part_planned part_returned part_used store_set unlinked", "order_view": "removed saved",
     "stock": "adjusted counted kept moved reorder_set used_before_count", "location": "store_set",
     "part_order": "cancelled changed placed receipt_undone received", "part_levels": "set", "consumable": "used",
     "manufacturer": "created linked merged restored retired updated", "trade": "rate_set hours_set",
@@ -111,7 +111,8 @@ AFRESH = frozenset(f"{area}.{name}" for area, names in {
     "function": "moved", "functional_failure": "moved", "standard": "moved", "rcm": "deleted restored",
     "package": "non_working_set notice_set shutdown_set task_limit_accepted task_limit_reopened",
     "task": "basis_set linked moved on_replace_set restoration_set shutdown_age_set support_set trigger_set unlinked",
-    "work_order": "imported moved",
+    # A job opened again takes back what its close fitted, read and restarted.
+    "work_order": "imported moved reopened",
 }.items() for name in names.split())
 
 

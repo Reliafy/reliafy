@@ -316,6 +316,10 @@ POST /api/maintenance/work-entries/{entry_id}/remove
 POST /api/maintenance/work-orders/{work_order_id}/cancel
 GET /api/maintenance/work-orders/{work_order_id}
 POST /api/maintenance/work-orders/{work_order_id}/close
+GET /api/maintenance/work-orders/{work_order_id}/close-answers
+POST /api/maintenance/work-orders/{work_order_id}/correct-close
+POST /api/maintenance/work-orders/{work_order_id}/reopen
+GET /api/maintenance/work-orders/{work_order_id}/history
 GET /api/maintenance/work-orders/{work_order_id}/after-closing
 POST /api/maintenance/work-orders/{work_order_id}/follow-ups
 PUT /api/maintenance/work-orders/{work_order_id}/lines/{task_id}

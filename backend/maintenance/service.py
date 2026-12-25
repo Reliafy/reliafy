@@ -101,6 +101,9 @@ from backend.maintenance import package_overlap as _package_overlap
 from backend.maintenance import plan_dates as _plan_dates
 from backend.maintenance import visit_moves as _visit_moves
 from backend.maintenance import visits_meet as _visits_meet, visits_meet_work as _visits_meet_work
+from backend.maintenance import (
+    close_corrections as _close_corrections, close_events as _close_events, job_history as _job_history, who_did as _who_did,
+)
 from backend.maintenance import working_days as _working_days
 from backend.maintenance import service_return as _service_return
 from backend.maintenance import first_dates as _first_dates
@@ -298,6 +301,8 @@ class Maintenance(PositionOps, ItemOps, FailureModeOps, RcmOps, RcmTaskOps, Task
                   _workspace_settings.WorkspaceSettingsOps, ImportProfileOps, _decision_timing.DecisionTimingOps,
                   _job_lines.JobLineOps, _assigned.AssignedOps, _task_impact.TaskImpactOps, _report_plan.ReportPlanOps,
                   PlanDraftOps, PlanOps, CalendarOps, JobCopyOps, JobLinkOps, JobSheetOps, OrderViewOps, FailureSaidOps,
+                  _who_did.WhoDidOps, _close_events.CloseEventOps, _close_corrections.CloseCorrectionOps,
+                  _job_history.JobHistoryOps,
                   ApprovalOps):
     """One organisation's maintenance graph, acted on by one person."""
 
@@ -421,6 +426,8 @@ class Maintenance(PositionOps, ItemOps, FailureModeOps, RcmOps, RcmTaskOps, Task
             self._memo["overlap_index"] = links
         # An Apply to built items (design_apply.py) tags every event it writes with its apply_id.
         tag = getattr(self, "_event_tag", None)
+        if type in _who_did.SIGNED:  # who did it goes with it, for whoever reads the job (who_did.py)
+            payload = {**self._by_whom(), **payload}
         self.s.apply(self.org, type, {**payload, **tag} if tag else payload, self.actor)
 
     def _until_written(self, name: str, made_from: tuple[str, ...], work_out: Callable[[], Any]) -> Any:

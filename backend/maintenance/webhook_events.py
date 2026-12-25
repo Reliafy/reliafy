@@ -27,6 +27,7 @@ EVENT_TYPES = {
     "work_order.closed": "Work order closed",
     "work_order.cancelled": "Work order cancelled",
     "work_order.failure_said": "Failure mode set on a closed work order",
+    "work_order.reopened": "Closed work order opened again",
     "asset.stopped": "Asset stopped",
     "asset.running": "Asset running again",
     "work_order.assigned": "Work order assigned",
@@ -71,6 +72,8 @@ def _of_one(id: str, type: str, at: str, payload: dict) -> list[dict]:
         if payload.get("alarm_point_id"):
             out.append({"id": f"{id}-alarm", "type": "alarm.raised", "at": at, "payload": payload})
         return out
+    if type == "work_order.reopened" and payload["correcting"]:
+        return []  # closed again at once: that close says it was corrected
     if type == "stop.added":
         # One recorded after the fact is both at once.
         out = [{"id": id, "type": "asset.stopped", "at": at, "payload": payload}]
@@ -107,7 +110,8 @@ def label(event: dict) -> str:
 def body(m: Maintenance, workspace: dict, event: dict) -> dict:
     """The JSON a webhook event is sent as."""
     make = {"work_order.opened": _opened, "work_order.closed": _closed, "work_order.cancelled": _cancelled,
-            "work_order.failure_said": _failure_said, "work_order.assigned": _changed, "work_order.priority_set": _changed,
+            "work_order.failure_said": _failure_said, "work_order.reopened": _reopened,
+            "work_order.assigned": _changed, "work_order.priority_set": _changed,
             "asset.stopped": _stopped, "asset.running": _stopped,
             "alarm.raised": _alarm, "proposal.made": _proposal, "proposal.decided": _proposal,
             "request.made": _request, "request.answered": _request,
@@ -221,7 +225,15 @@ def _closed(m: Maintenance, p: dict) -> dict:
                for c in checklist if c.get("ask") and c.get("answer")]
     return {"work_order": _work_order(m, p["id"], {}) | {
         "status": "closed", "closed": p["on"], "close_notes": _clip(p.get("notes")), "actions": _done(m, p["id"]),
-        **({"answers": answers[:MAX_LINES]} if answers else {})}}
+        **({"answers": answers[:MAX_LINES]} if answers else {}),
+        **({"corrected": True} if p.get("corrects") else {})}}
+
+
+def _reopened(m: Maintenance, p: dict) -> dict:
+    """A closed work order opened again: its close was a mistake, and is undone."""
+    order = m.s.node(m.org, p["id"], "WorkOrder") or {}
+    return {"work_order": _work_order(m, p["id"], {}) | {"status": order.get("status"), "closed": None},
+            "reopened": {"on": p["on"], "by": p.get("by_name") or "", "reason": _clip(p["reason"])}}
 
 
 def _cancelled(m: Maintenance, p: dict) -> dict:

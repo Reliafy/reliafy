@@ -6,6 +6,7 @@ import { limitsText, answerText } from "./checklistAnswers.js";
 import { formatDate } from "./dates.js";
 import { formatNumber } from "./format.js";
 import { needsOf, needsRows, safetyOf, togetherRows } from "./jobNeeds.js";
+import { byText, lineBy } from "./jobRecord.js";
 import { isOpenOrder, orderLateText, workOrderPath, ORDERS_PATH } from "./maintenanceOrders.js";
 import { personName, priorityOf } from "./maintenancePeople.js";
 import { itemAtText } from "./maintenanceSubjects.js";
@@ -71,7 +72,7 @@ export function factsOf(s, today) {
     { label: "For", text: (s.people || []).map(personName).join(", ") || "Nobody yet" },
     { label: "Planned for", text: s.planned_for ? day(s.planned_for) : "" },
     { label: "Due", text: s.due ? day(s.due) + (late && ` (${late})`) : s.planned_for ? "" : "No date" },
-    { label: "Closed", text: s.closed && s.status === "closed" ? day(s.closed) : "" },
+    { label: "Closed", text: s.closed && s.status === "closed" ? day(s.closed) + (s.closed_by_name ? `, by ${s.closed_by_name}` : "") : "" },
     { label: "Trade", text: s.trade },
     { label: "Priority", text: s.priority ? priorityOf(s.priority)?.label : "" },
     { label: "Package", text: s.package?.name },
@@ -97,7 +98,7 @@ export function beforeOf(s) {
 export function lineOnPaper(c) {
   const ask = c.ask || {};
   const given = c.answer?.value;
-  const base = { text: c.text, step: !!c.step, note: c.answer?.note || "" };
+  const base = { text: c.text, step: !!c.step, note: c.answer?.note || "", by: lineBy(c) };
   if (ask.kind === "pass_fail") {
     return { ...base, kind: ask.kind, boxes: [{ label: "Pass", on: given === "pass" }, { label: "Fail", on: given === "fail" }] };
   }
@@ -124,6 +125,7 @@ export function workOf(s) {
         const need = needsOf(s, line.task_id);
         return {
           key: line.task_id, name: line.name, instructions: line.instructions || "", said: lineSaid(line) || "",
+          by: line.state && line.state !== "todo" ? byText(line.by_name, line.on) : "",
           boxes: [["done", "Done"], ["problem", "Done with a problem"], ["not_done", "Not done"]]
             .map(([state, label]) => ({ label, on: line.state === state })),
           permits: (need?.permits || []).join(", "), isolation: need?.isolation || "",

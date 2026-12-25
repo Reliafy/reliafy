@@ -110,8 +110,9 @@ CALLS = [("app", name) for name in APP] + [("api", name) for name in TOOL]
 
 
 def _same_words(events) -> list:
-    """Events as they're compared: ids by the order they're first met, without when and under which approval."""
-    text = json.dumps([[t, {k: v for k, v in p.items() if k not in ("draft_id", "approval", "at")}] for t, p in events],
+    """Events as they're compared: ids by the order they're first met, without when and under which approval, nor the
+    name of who made them (a request names its author; the tool's own calls here have only the account)."""
+    text = json.dumps([[t, {k: v for k, v in p.items() if k not in ("draft_id", "approval", "at", "by_name")}] for t, p in events],
                       sort_keys=True, default=str)
     text = re.sub(r'"\d{4}-\d\d-\d\dT[^"]+"', '"then"', text)
     seen: dict = {}

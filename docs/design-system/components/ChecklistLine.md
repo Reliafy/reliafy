@@ -20,6 +20,7 @@ A `Field` with a `TextArea`, one step per line, as it's always been. Under it a 
 A tick is a `Checkbox`. Any other line is its words with its limits beside them ("should be at most 4.5 mm/s") and its control at the end: `ChoiceChips` for pass or fail and for up to four choices, else a `Select`; a `QuantityInput` for a number. Each is saved as it's chosen, a number on Enter or on leaving the box, and choosing a chip again takes the answer back.
 
 - An answer that failed or is outside its limits says so in words under it, in `danger-text`. Then a box for what was wrong, never required, and **Raise a repair job** (`Button` secondary, `sm`). Nothing is raised until it's pressed; once raised, the button is the job's number.
+- Who ticked or answered it, and the day, is under it in muted `sm` text (`LineBy`, [JobRecord](JobRecord.md)). Nothing when the record doesn't say.
 - On a closed job, or for someone who may only read it, the answer is text.
 - A line with no answer never stops the job closing. The close form names the ones still blank.
 

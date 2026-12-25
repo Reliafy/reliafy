@@ -123,7 +123,8 @@ test("a long package's visit runs over pages and loses nothing", async ({ page, 
 test("several: the ticked rows, a week on the calendar and My work, with a page in front", async ({ page, request, problems }) => {
   const { tag, post, pump, motor } = await plant(request);
   const raise = (title, due, at = pump) => post("/work-orders", { position_id: at.id, title: `${title} ${tag}`, due });
-  const jobs = [await raise("Clean the strainer", day(3)), await raise("Grease the bearings", day(3), motor), await raise("Paint the guard", day(-4))];
+  // The late one was due the week before, whatever day it is today.
+  const jobs = [await raise("Clean the strainer", day(3)), await raise("Grease the bearings", day(3), motor), await raise("Paint the guard", day(-8))];
   await page.setViewportSize({ width: 1280, height: 900 });
   await open(page, `/maintenance/work-orders?q=${tag}`);
   await expect(page.getByText(/^3 of \d+ open$/)).toBeVisible();

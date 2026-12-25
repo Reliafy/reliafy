@@ -408,7 +408,7 @@ export function Proposals({ proposals, onDecided, showPosition = true }) {
 
 // Notes on an item or work order: read them, add a dated line without retyping
 // the rest (onAppend), and look back at every change (a replaced note included).
-export function NotesCard({ notes, history = [], onAppend, title = "Notes", canAppend = true }) {
+export function NotesCard({ notes, lines = null, history = [], onAppend, title = "Notes", canAppend = true }) {
   const [text, setText] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState(null);
@@ -421,7 +421,9 @@ export function NotesCard({ notes, history = [], onAppend, title = "Notes", canA
   return (
     <Panel.Section title={title} headingLevel={2} page>
       {error && <Callout tone="danger">{error}</Callout>}
-      {notes ? <p className="maint-notes">{notes}</p> : <EmptyState inline>No notes yet.</EmptyState>}
+      {notes && lines ? lines.map((n, i) => (
+        <div key={i}><p className="maint-notes m-0">{n.text}</p>{n.by && <span className="text-muted sm">{n.by}</span>}</div>
+      )) : notes ? <p className="maint-notes">{notes}</p> : <EmptyState inline>No notes yet.</EmptyState>}
       {canAppend && (
         <div className="maint-row">
           <TextArea rows={2} value={text} placeholder="Add a note (dated today; the rest is kept)"
@@ -434,7 +436,7 @@ export function NotesCard({ notes, history = [], onAppend, title = "Notes", canA
           <ul className="maint-list">
             {changes.map((h, i) => (
               <li key={i}>
-                <span className="text-muted">{h.on ? fmtDate(h.on) : "date not recorded"} · {h.change === "appended" ? "added" : "set to"}</span>
+                <span className="text-muted">{h.on ? fmtDate(h.on) : "date not recorded"}{h.by_name ? ` · ${h.by_name}` : ""} · {h.change === "appended" ? "added" : "set to"}</span>
                 <div className="maint-notes">{h.text || <em className="text-muted">(cleared)</em>}</div>
               </li>
             ))}

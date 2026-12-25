@@ -287,13 +287,14 @@ def test_a_copy_of_a_position_asks_the_same_without_the_measurement(m):
 
 
 def test_a_workspace_that_asks_for_ticks_only_is_as_it_was(m):
-    """No new event, no new key: a checklist of words reads, ticks and closes as before."""
+    """No new event: a checklist of words reads, ticks and closes as before. A tick has its day (who_did.py), and
+    nothing of an answer."""
     pump, task = _pump(m, ["Wipe it down", "Tighten the guard"])
     assert "checklist_answers" not in task
     job = _job(m, task, pump)
     assert job["checklist"] == [{"text": "Wipe it down", "done": False}, {"text": "Tighten the guard", "done": False}]
     wo = m.check_item(job["id"], 0)
-    assert wo["checklist"][0] == {"text": "Wipe it down", "done": True} and wo["follow_ups"] == []
+    assert wo["checklist"][0] == {"text": "Wipe it down", "done": True, "done_on": "2026-11-02"} and wo["follow_ups"] == []
     m.check_item(job["id"], 0, False)
     assert m.close_work_order(job["id"], [{"kind": "other"}])["status"] == "closed"
     assert not {"task.checklist_answers_set", "work_order.line_answered"} & {e["type"] for e in m.s.log.since(0)}

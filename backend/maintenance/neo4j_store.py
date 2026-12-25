@@ -632,6 +632,10 @@ class Neo4jGraphStore:
     def events(self, org: str, limit: int = 100, since: int | None = None, type: str | None = None) -> list[dict]:
         return self.log.recent(org, limit, since, type)
 
+    def events_about(self, org: str, ids: list[str]) -> list[dict]:
+        """See ``GraphStore.events_about``."""
+        return self.log.about(org, ids)
+
     def next_number(self, org: str, kind: str, floor: int = 0, count: int = 1) -> int:
         """The next number of a kind of record (``count`` in a row: the first of them),
         from the log's counter (see ``SqliteEventLog.next_number``)."""

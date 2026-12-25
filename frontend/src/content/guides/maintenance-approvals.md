@@ -78,7 +78,8 @@ is to close the job now, and change it on the task.
 
 With a rule on closing jobs, answers on the checklist and when the asset was
 stopped are saved as you give them. What was done, what failed and why wait with
-the close.
+the close. Correcting a close, or opening a closed job again, waits for the same
+people.
 
 A draft of plan changes works the same way. **Issue** it, and if a rule covers
 anything in it, the whole draft is sent.

@@ -134,6 +134,10 @@ def maintenance_work_orders(
     if action == "what_failed":
         m.signed_in_as = report_by(None, _caller(ctx))
         return run(m.say_what_failed, work_order_id, action_id, failure_mode_id, failure_mode_text, position_id, reason)
+    if action == "correct_close":
+        return run(m.correct_close, work_order_id, reason, on, actions, notes, readings, not_done, restarts, count_from_done)
+    if action == "reopen":
+        return run(m.reopen_work_order, work_order_id, reason)
     if action == "mark":
         return run(m.mark_line, work_order_id, task_id, state, reason, finding)
     return run(m.check_item, work_order_id, index, _d(done, True), value, note, on)

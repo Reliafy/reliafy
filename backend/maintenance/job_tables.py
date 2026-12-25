@@ -15,6 +15,14 @@ WORK_ORDERS: dict[str, tuple[str, str, str]] = {
         repair_from (this one repairs what the other found; one a job)."""),
     "unlink": ("work_order_id other_id how", "", """Take a link off, how as related says it (waited_for_by and repair are the
         same links from the other job). One raised from a finding stays."""),
+    "correct_close": ("work_order_id reason", "on actions notes readings not_done restarts count_from_done", """Put a wrong
+        close right: the day it was done, what was done, the closing notes. Give only what was wrong, as close takes it
+        (actions: the whole list as it should have been); the rest stays. What was fitted, last done, readings, restarts,
+        visits, parts and lives all follow, and get.work_order corrections keeps the first version. reason: why, asked of
+        the user. Refused, naming what stands in the way, when something recorded since rests on the close (the item it
+        fitted came out again, the next visit is done). What failed alone: what_failed."""),
+    "reopen": ("work_order_id reason", "", """Open a job again that was closed by mistake: all its close did is undone and
+        it's open as it was before. Refused as correct_close is. Close it again with close."""),
     "what_failed": ("work_order_id", "action_id failure_mode_id failure_mode_text position_id reason", """Say what failed on a
         closed job, or put it right: it counts as if it had been said at the close (failure ranking, Performance, life
         data), and the job keeps what it said before. failure_mode_id or failure_mode_text ("" when it isn't known after
@@ -44,5 +52,5 @@ GUIDE_ONLY = frozenset({*(f"work_orders.{name}" for name in WORK_ORDERS), *(f"or
                         *(f"job_data.{name}" for name in JOB_DATA)})
 #: Hidden and refused while a workspace uses no work orders (every work_orders action is already).
 WORK_MANAGEMENT = frozenset(x for x in GUIDE_ONLY if not x.startswith("work_orders."))
-#: These only read: nothing in them is a change for a batch.
-NOT_IN_A_BATCH = frozenset(f"job_data.{name}" for name in JOB_DATA)
+#: These only read, or are done on their own: each reads what the log has of the job since.
+NOT_IN_A_BATCH = frozenset({*(f"job_data.{name}" for name in JOB_DATA), "work_orders.correct_close", "work_orders.reopen"})

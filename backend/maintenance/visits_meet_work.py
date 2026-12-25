@@ -49,7 +49,7 @@ def _visit_covered(s: GraphStore, org: str, p: dict) -> None:
     node = s.node(org, p["package_id"])
     if node is None:
         return
-    entry = {k: v for k, v in p.items() if k != "package_id"}
+    entry = {k: v for k, v in p.items() if k not in ("package_id", "close_id")}
     s.patch_node(org, p["package_id"], {"visits_covered": [*(node.get("visits_covered") or []), entry]})
     job = s.node(org, p["covered_by"].get("work_order_id") or "")
     if job is not None:

@@ -143,9 +143,10 @@ class FailureSaidOps:
         can = [x for x in can if x["places"]]
         changes = [{k: x[k] for k in ("action_id", "on", "text", "reason", "was", "made")} | {"by": x["by_name"]}
                    for x in job.get("failure_changes") or []]
-        if not can and not changes:
+        if not can and not changes and not job.get("corrections"):
             return {}
-        return {"what_failed": {"can": can, **({"changes": changes, "out_of_date": self._now_out_of_date(job)} if changes else {})}}
+        return {"what_failed": {"can": can, **({"changes": changes} if changes else {}),
+                                **({"out_of_date": self._now_out_of_date(job)} if changes or job.get("corrections") else {})}}
 
     def _sayable(self, job: dict, action_id: str | None, places: list[dict], at: dict | None, ended: dict | None) -> dict:
         """One of ``can``: ``position_id`` is where it was, or most likely was; None when it's one of several."""
@@ -154,13 +155,15 @@ class FailureSaidOps:
                 "reason": ended and ended.get("end_reason")}
 
     def _now_out_of_date(self, job: dict) -> list[dict]:
-        """The models fitted to the lives a job's changes were about, where those differ from what they were fitted on:
-        [{name, model_id, model_type, text, position, class?, decisions: [{text, position}]}], the ``decisions`` that
+        """The models fitted to the lives a job's changes were about (a close put right: all it covers), where those
+        differ from what they were fitted on: [{name, model_id, model_type, text, position, class?, decisions: [{text, position}]}], the ``decisions`` that
         rest on each; ``class``: it's the model of the position's class."""
         from backend.maintenance.position_model_store import EVIDENCE_TYPE, stale
 
         found: dict[str, dict] = {}
-        for pid in dict.fromkeys(x["position_id"] for x in job["failure_changes"]):
+        about = [x["position_id"] for x in job.get("failure_changes") or []]
+        about += [x["id"] for x in self._job_places(job)] if job.get("corrections") else []
+        for pid in dict.fromkeys(about):
             at = self.s.node(self.org, pid, "Position")
             if at is None:
                 continue

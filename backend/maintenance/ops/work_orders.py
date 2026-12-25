@@ -351,8 +351,9 @@ class WorkOrderOps:
             for kind, _, finding, a, _, at in plans], restarts, preview=rehearse is not None)
 
         def write(_approval: str | None) -> dict:
-            return self._record_close(wo, day, position_id, plans, reading_plans, found_failed, released, notes, as_done,
-                                      restart_plan, rehearse)
+            with self._as_one_close():  # so a close put right later knows what was part of it (close_events.py)
+                return self._record_close(wo, day, position_id, plans, reading_plans, found_failed, released, notes,
+                                          as_done, restart_plan, rehearse)
 
         if wo["id"] in self.replacing:  # a replacement, recorded as a job opened and closed at once
             self.settled.add("close_job")
@@ -431,7 +432,8 @@ class WorkOrderOps:
                                                     "on": day, "visit_on": wo.get("visit_on") or day})
             task_readings.pop(task_id, None)
         self._emit("work_order.closed", {"id": work_order_id, "on": day, "notes": _text(notes, "notes"),
-                                         "task_readings": task_readings})
+                                         "task_readings": task_readings,
+                                         **({"corrects": True} if self.correcting == work_order_id else {})})
         self.note_done_for(planned, day)
         done = self._apply_restarts(restart_plan | {"was_due": planned}, rehearse)
         self.met_at_close(wo["id"])  # the visits of other packages it covered (visits_meet_work.py)

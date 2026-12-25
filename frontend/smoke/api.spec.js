@@ -47,6 +47,11 @@ const SIGNED_IN = [
   ["POST", "/api/maintenance/work-orders/none/copy"],
   ["POST", "/api/maintenance/work-orders/none/links"],
   ["POST", "/api/maintenance/work-orders/none/what-failed"],
+  // A wrong close put right, and what happened on a job.
+  ["GET", "/api/maintenance/work-orders/none/close-answers"],
+  ["POST", "/api/maintenance/work-orders/none/correct-close"],
+  ["POST", "/api/maintenance/work-orders/none/reopen"],
+  ["GET", "/api/maintenance/work-orders/none/history"],
   ["POST", "/api/maintenance/people/hand-over"],
   ["GET", "/api/maintenance/usual/none"],
   ["PUT", "/api/maintenance/usual/none"],

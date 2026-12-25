@@ -268,7 +268,24 @@ class SqliteEventLog:
         return [{"seq": r["seq"], "id": r["id"], "type": r["type"], "at": r["at"], "actor": r["actor"],
                  "payload": json.loads(r["payload"])} for r in rows]
 
+    def about(self, org: str, ids: list[str]) -> list[dict]:
+        """The organisation's events that name one of these jobs, newest first: its own, its costs' and readings',
+        and those inside a phone's change or a draft that was issued. One may only mention it."""
+        named = " OR ".join("instr(payload, ?) > 0" for _ in ids)
+        if not ids:
+            return []
+        with self._lock:
+            rows = self._conn.execute(
+                f"SELECT seq, id, type, at, actor, payload FROM events WHERE org = ? AND ({named}) ORDER BY seq DESC",
+                (org, *ids)).fetchall()
+        return [{"seq": r["seq"], "id": r["id"], "type": r["type"], "at": r["at"], "actor": r["actor"],
+                 "payload": json.loads(r["payload"])} for r in rows]
 
+
+#: Where an event names the job it's about, on its own and inside one that holds others (a draft that was issued
+#: may hold a sheet that was brought in).
+_NAMES_JOB = tuple(f"{inside}payload.{key}" for inside in ("", "payload.events.", "payload.events.payload.events.")
+                   for key in ("id", "work_order_id", "target_id"))
 OWN_KEPT = 1000  # a process's own appended events kept for its next read
 
 
@@ -377,6 +394,14 @@ class MongoEventLog:
         if type:
             query["type"] = type
         cursor = self._events.find(query).sort("seq", 1 if since is not None else -1).limit(limit)
+        return [{"seq": d["seq"], "id": d["_id"], "type": d["type"], "at": d["at"], "actor": d.get("actor"),
+                 "payload": d["payload"]} for d in cursor]
+
+    def about(self, org: str, ids: list[str]) -> list[dict]:
+        """See ``SqliteEventLog.about``."""
+        if not ids:
+            return []
+        cursor = self._events.find({"org": org, "$or": [{path: {"$in": list(ids)}} for path in _NAMES_JOB]}).sort("seq", -1)
         return [{"seq": d["seq"], "id": d["_id"], "type": d["type"], "at": d["at"], "actor": d.get("actor"),
                  "payload": d["payload"]} for d in cursor]
 
@@ -665,6 +690,10 @@ class GraphStore:
 
     def events(self, org: str, limit: int = 100, since: int | None = None, type: str | None = None) -> list[dict]:
         return self.log.recent(org, limit, since, type)
+
+    def events_about(self, org: str, ids: list[str]) -> list[dict]:
+        """The log's events that name one of these jobs, newest first (``SqliteEventLog.about``)."""
+        return self.log.about(org, ids)
 
     def next_number(self, org: str, kind: str, floor: int = 0, count: int = 1) -> int:
         """The next number of a kind of record (``count`` in a row: the first of them),

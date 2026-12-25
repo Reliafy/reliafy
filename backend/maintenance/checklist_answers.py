@@ -30,6 +30,7 @@ from backend.maintenance.core.errors import Invalid
 from backend.maintenance.core.helpers import _day, _list, _number, _text, shortened
 from backend.maintenance.core.limits import LONG_TEXT, MAX_AMOUNT
 from backend.maintenance.core.measurements import _manual_readings, _subject
+from backend.maintenance.core.signed import signature
 from backend.maintenance.store import GraphStore, new_id
 
 TICK, PASS_FAIL, NUMBER, CHOICE = "tick", "pass_fail", "number", "choice"
@@ -148,7 +149,7 @@ def _line_answered(s: GraphStore, org: str, p: dict) -> None:
     line["done"] = p["value"] is not None
     line.pop("answer", None)
     if p["value"] is not None:
-        line["answer"] = {k: p.get(k) for k in ("value", "ok", "note", "on", "reading_id")}
+        line["answer"] = {k: p.get(k) for k in ("value", "ok", "note", "on", "reading_id")} | signature(p)
     s.patch_node(org, p["id"], {"checklist": checklist})
 
 
@@ -282,7 +283,7 @@ class ChecklistAnswerOps:
                 raise Invalid(f"{what} is a tick: it takes no other answer.")
             if note not in (None, ""):
                 raise Invalid(f"{what} is a tick, so it has no note of its own: put it in the work order's notes.")
-            self._emit("work_order.check", {"id": work_order_id, "index": int(index), "done": bool(done)})
+            self._emit("work_order.check", {"id": work_order_id, "index": int(index), "done": bool(done), "on": day})
             return self.work_order(work_order_id)
         with self.s.exclusive():  # one at a time: two people answering a line at once would record two readings
             self._memo.clear()

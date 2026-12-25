@@ -116,6 +116,18 @@ test("a closed or cancelled job prints as a record", () => {
   assert.equal(isRecord({ ...job, status: "cancelled" }), true);
 });
 
+test("a finished job's record says who closed it and who did each line", () => {
+  const by = { done_by_name: "Sam Lee", done_on: "2026-11-20" };
+  const done = { ...job, status: "closed", closed: "2026-11-20", closed_by_name: "Sam Lee",
+    checklist: [{ text: "Isolate it", done: true, ...by }, { text: "Look", done: false }] };
+  assert.equal(fact(done, "Closed"), "Fri 20 Nov 2026, by Sam Lee");
+  assert.equal(fact({ ...done, closed_by_name: "" }, "Closed"), "Fri 20 Nov 2026");
+  assert.deepEqual(done.checklist.map((c) => lineOnPaper(c).by), ["Sam Lee, 20 Nov 2026", ""]);
+  const line = { task_id: "t", name: "Grease", subject: job.subject, position: job.subject, state: "done", by_name: "Sam Lee", on: "2026-11-20", steps: [] };
+  const lines = workOf({ ...job, package: { id: "k", name: "Weekly" }, needs: { tasks: [] }, lines: [line, { ...line, task_id: "u", state: "todo" }] }).groups.flatMap((g) => g.lines);
+  assert.deepEqual(lines.map((x) => x.by), ["Sam Lee, 20 Nov 2026", ""]);
+});
+
 test("the page in front lists the jobs by day: late first, no date last", () => {
   const s = (id, day, passed = false) => ({ id, day, passed });
   const groups = byDay([s("a", "2026-11-01", true), s("b", "2026-11-05", true), s("c", "2026-11-09"), s("d", "2026-11-09"), s("e", null)]);

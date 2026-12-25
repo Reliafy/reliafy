@@ -1899,6 +1899,45 @@ A job that has to do with another, what failed on one that has closed, and the O
 - **A view's `owner`** is a member's account id, and null for everyone's. Its filters are the words of the page's
   address, so opening one is going there.
 
+## A job's record: who did it, and a close put right
+
+Who did each thing on a job, its history, and a wrong close put right (`who_did.py`, `job_history.py`,
+`close_events.py`, `close_corrections.py`, Dec 2026).
+
+**Who did it.** From December 2026 the events in `who_did.SIGNED` say it themselves: `by` (the account) and `by_name`
+(what it was called then) are put in the payload as it's written, and the projectors keep them beside what they already
+kept. A job from before has none, and nothing on its node says so. When it's read, the log is asked for its events
+(`events_about`, on both logs), which have always had the account, and the names go in what's answered, never in the
+graph: the graph stays what the payloads say, so a rebuilt one equals the live one and no `PROJECTION_VERSION` changes.
+Where an old tick may have moved to another line since (a line was taken off), nobody is named. A member is shown by the
+name they have now, somebody who has left by the name in the log.
+
+**A close put right** is the job opened again and closed again, in one step. A close writes many events, and none says
+what was there before, so an undo written by hand for each would be a second set of rules to keep in step with the
+first. Instead the log is replayed up to the close on a throwaway graph, and every record and link the close wrote is
+noted as it was. Putting those back undoes it, and closing it again goes through `close_work_order`, the code of any
+other close.
+
+| Event | Payload | Projects |
+|---|---|---|
+| `work_order.reopened` | id, on, reason, by, by_name, correcting, was, back [[id, fields]], unlink [[type, from, to]], link [[type, from, to, props]], struck {actions, fitments, readings, parts, items}, stock, reread | `back`: each record as it was before the close. `struck`: an action becomes a `StruckAction` (nothing that counts work finds it), a fitment and a reading are `voided`, a part's line `removed`, an item it made that's used for nothing else retired. `stock`: parts back where they came from. `corrections` on the job gets an entry with the first version. `correcting`: it's closed again at once |
+| `work_order.close_reworded` | id, notes, reason, on, by, by_name, was | only the closing notes: `close_notes`, and an entry in `corrections` |
+
+- **`close_id`** is on every event a close writes, so which are its own is certain. In a close from before, they're the
+  events around its `work_order.closed` by the same account, each within two seconds of the next, that name the job or
+  what it recorded. When one of them could be anybody's, nothing is guessed: it's refused.
+- **What stands in the way** is a later event whose mark is still on something the close wrote: the item it fitted has
+  come out again, a task was done again, a visit was restarted. It's refused, naming each with its job. Opening that job
+  again takes its mark away. Stock and counters don't stand in the way: they're worked out again.
+- **`corrects`** on `work_order.closed` says it's the corrected one, so the job still says who closed it first.
+- **Jobs raised since** from the old answer: one nobody has started is cancelled when its date is no longer right, and
+  raised again on the right day; one that has been worked on is left, and said.
+- **Approvals.** All three events ask the rule on closing jobs, at what the job costs now or would, whichever is more.
+- It's worked out with nothing locked (`long_work.when_settled`), over at most 100,000 events, and tried whole on a copy
+  before the first event is written.
+- Refused too: a job that came in with an import, a cancelled one, and one closed inside a bigger change (an issued
+  draft's, a design change's).
+
 ## Work order numbers
 
 A work order's number comes from the event log's counter

@@ -8,6 +8,7 @@ import Button from "./ui/Button.jsx";
 import QuantityInput from "./ui/QuantityInput.jsx";
 import { Checkbox, Select, TextInput } from "./ui/Controls.jsx";
 import { InlineError } from "./ui/Callout.jsx";
+import { LineBy } from "./JobRecord.jsx";
 
 const PASS_FAIL = [{ value: "pass", label: "Pass" }, { value: "fail", label: "Fail" }];
 const CHIPS = 4; // more choices than this are a list
@@ -20,8 +21,11 @@ export default function ChecklistLine({ wo, index, open, onChanged, label = null
   if (!line) return null;
   if (!line.ask) {
     return (
-      <Checkbox className={`maint-row${className ? ` ${className}` : ""}`} checked={!!line.done} disabled={!open}
-                onChange={async (e) => onChanged(await checkWorkItem(wo.id, index, e.target.checked))} label={label || line.text} />
+      <div className={`maint-row${className ? ` ${className}` : ""}`}>
+        <Checkbox checked={!!line.done} disabled={!open}
+                  onChange={async (e) => onChanged(await checkWorkItem(wo.id, index, e.target.checked))} label={label || line.text} />
+        <LineBy line={line} />
+      </div>
     );
   }
   return <Asked wo={wo} index={index} line={line} open={open} onChanged={onChanged} />;
@@ -86,6 +90,7 @@ function Asked({ wo, index, line, open, onChanged }) {
         <TextInput aria-label={`${line.text}: what was wrong`} placeholder="What was wrong?" value={note} disabled={busy}
                    onChange={(e) => setNote(e.target.value)} onBlur={leaveNote} onKeyDown={enter} />
       ) : answer.note && <p className="text-muted m-0 wrap-anywhere">{answer.note}</p>)}
+      <LineBy line={line} />
       {repair?.job ? (
         <p className="m-0" role="status">Repair job: <Link to={workOrderPath(repair.job.id)}>#{repair.job.number} {repair.job.title}</Link></p>
       ) : repair && open && (

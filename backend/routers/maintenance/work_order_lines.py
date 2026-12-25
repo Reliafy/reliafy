@@ -5,6 +5,7 @@ from __future__ import annotations
 from fastapi import Body, Depends
 from fastapi.responses import JSONResponse
 
+from backend.maintenance import close_corrections
 from backend.maintenance.service import Maintenance
 from backend.routers.maintenance._base import maintenance, maintenance_write, router, _run, WORK_ORDERS
 
@@ -46,6 +47,33 @@ def close_work_order(work_order_id: str, body: dict = Body(...),
     return _run(m.close_work_order, work_order_id, body.get("actions") or [], body.get("on"), body.get("notes", ""),
                 body.get("readings") or [], body.get("not_done") or [], body.get("restarts"),
                 count_from_done=body.get("count_from_done") or [])
+
+
+@router.get("/work-orders/{work_order_id}/close-answers", dependencies=WORK_ORDERS)
+def close_answers(work_order_id: str, m: Maintenance = Depends(maintenance)) -> JSONResponse:
+    """What a closed job was closed with, for the form that puts it right: {can, in_the_way: [{text, work_order?}],
+    answers (as correct-close takes them), said (the same in words), names: {id: name}}. can false: only its closing notes can be."""
+    return _run(m.close_answers, work_order_id)
+
+
+@router.post("/work-orders/{work_order_id}/correct-close", dependencies=WORK_ORDERS)
+def correct_close(work_order_id: str, body: dict = Body(...), m: Maintenance = Depends(maintenance_write)) -> JSONResponse:
+    """{reason, on?, actions?, notes?, readings?, not_done?, restarts?, count_from_done?}: put a closed job's close right,
+    each as close takes it; one left out stays as it was. MCP and CLI: maintenance work_orders.correct_close."""
+    return _run(m.correct_close, work_order_id, body.get("reason"), *(body.get(k) for k in close_corrections.PARTS))
+
+
+@router.post("/work-orders/{work_order_id}/reopen", dependencies=WORK_ORDERS)
+def reopen_work_order(work_order_id: str, body: dict = Body(...), m: Maintenance = Depends(maintenance_write)) -> JSONResponse:
+    """{reason}: open a job again that was closed by mistake; all its close did is undone. MCP and CLI: maintenance
+    work_orders.reopen."""
+    return _run(m.reopen_work_order, work_order_id, body.get("reason"))
+
+
+@router.get("/work-orders/{work_order_id}/history", dependencies=WORK_ORDERS)
+def job_history(work_order_id: str, m: Maintenance = Depends(maintenance)) -> JSONResponse:
+    """What happened on a job, newest first: {rows: [{at, on, by_name, text, more: [lines]}]}."""
+    return _run(m.job_history, work_order_id)
 
 
 @router.get("/work-orders/{work_order_id}/after-closing", dependencies=WORK_ORDERS)

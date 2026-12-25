@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from backend.maintenance.checklist_answers import ask_steps
+from backend.maintenance.core.signed import signature
 from backend.maintenance.store import GraphStore
 from backend.maintenance.projectors.notes import _note_entry, _patch
 from backend.maintenance.projectors.tasks import _subject_id
@@ -185,9 +186,12 @@ def _work_order_line_marked(s: GraphStore, org: str, p: dict) -> None:
     for c in checklist:
         if c.get("task_id") == p["task_id"] and not c.get("step"):
             c["done"] = p["state"] in ("done", "problem")
-            c.pop("mark", None)
+            for k in ("mark", "done_by", "done_by_name", "done_on"):
+                c.pop(k, None)
             if p["state"] in ("not_done", "problem"):
                 c["mark"] = {"state": p["state"], "on": p.get("on"),
                              **({"reason": p["reason"]} if p.get("reason") else {}),
-                             **({"finding": p["finding"]} if p.get("finding") else {})}
+                             **({"finding": p["finding"]} if p.get("finding") else {}), **signature(p)}
+            elif p["state"] == "done":
+                c |= {f"done_{k}": v for k, v in (signature(p) | {"on": p.get("on")}).items() if signature(p)}
     s.patch_node(org, p["id"], {"checklist": checklist})
