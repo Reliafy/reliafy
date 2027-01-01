@@ -8,6 +8,7 @@ from typing import Callable, Optional
 
 import numpy as np
 
+from backend.services.repy_compat import OwnLife
 from backend.services import rbd_mission_clock, rbd_repeats
 from backend.services.rbd_analysis import AnalysisError
 from backend.warn_capture import ignore_warnings
@@ -18,7 +19,7 @@ from backend.services.rbd.phases.parse import parse_phases
 # ---------------------------------------------------------------------------
 # The mission
 # ---------------------------------------------------------------------------
-class _Aged:
+class _Aged(OwnLife):
     """A block's life from now, given it has already run ``age`` (As of now):
     R(t) = R₀(age + t) / R₀(age). The mission's clock starts at 0 for every
     block, so an aged block starts it part-worn."""

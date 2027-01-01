@@ -17,6 +17,15 @@ from __future__ import annotations
 from typing import Any, Optional
 
 
+class OwnLife:
+    """The base of a life of the app's own that a diagram or a mission takes (one on another clock, from an
+    age on, at a stress, ...). Most name the distribution they come from as ``dist``, and from 0.22 RePyability
+    asks a life with a ``dist`` for its ``params`` too, to find where its support ends. The app's lives have
+    none of their own (the ones within are on another scale), so it finds no ends and takes none."""
+
+    params: tuple = ()
+
+
 def node_actions(rbd, node, availability: float) -> tuple[float, float]:
     """A repairable component's corrective and preventive actions per unit
     time in the long run, ``availability`` being its long-run availability."""
@@ -117,18 +126,20 @@ def fault_tree_conditioned(tree, t):
     event's probability, and for each event the top event's probability given
     that it has occurred and given that it has not (arrays over the times).
 
-    0.14 put the probability the top event has not occurred first and the
-    events' probabilities after (7 values where 0.13 gave 5), so the app's
-    old unpacking failed and its importance was lost without a word. Any
-    other shape raises here.
+    The shape of RePyability's answer has changed twice (0.14, 0.22), and once the
+    app's old unpacking failed and its importance was lost without a word. Any
+    shape but 0.22's raises here.
     """
-    out = tree._conditioned(t)
-    if len(out) == 7:  # works, top, occurred, not_occurred, p, q, shape
-        _, top, occurred, not_occurred, _, _, _ = out
-    else:
-        raise TypeError(f"FaultTree._conditioned returned {len(out)} values; expected 5 or 7")
-    if not isinstance(occurred, dict) or not isinstance(not_occurred, dict):
+    import numpy as np
+
+    out = tree._conditioned(np.atleast_1d(np.asarray(t, dtype=float)))
+    if len(out) != 3 or not isinstance(out[2], dict):
         raise TypeError("FaultTree._conditioned: unexpected result")
+    _, top, given = out
+    # Each event: where it has not occurred, then where it has: (the chance of that, the top event's
+    # probabilities of not having occurred and of having, given it).
+    occurred = {e: np.atleast_1d(has[2]) for e, (_, has) in given.items()}
+    not_occurred = {e: np.atleast_1d(hasnt[2]) for e, (hasnt, _) in given.items()}
     return top, occurred, not_occurred
 
 
@@ -179,6 +190,27 @@ def native_usage_blocks() -> bool:
     return _USAGE_BLOCKS
 
 
+def replacement_rate(rbd, node, failures: float) -> float:
+    """How many of a component's ``failures`` per unit time replace it in the long run: every one, or,
+    repaired imperfectly, only those that reach its replacement (from RePyability 0.22 such a component
+    has exact long-run values)."""
+    if node not in rbd._imperfect:
+        return failures
+    from repyability.rbd._long_run import _minimal_cycle_terms
+
+    cycle = _minimal_cycle_terms(rbd, node)
+    return failures * cycle.replaced / cycle.failures if cycle.failures > 0.0 else 0.0
+
+
+def test_rate(rbd, node) -> float:
+    """A component's proof tests per unit time in the long run: one an interval, but for those that fall
+    in a repair, which aren't done."""
+    from repyability.rbd import _long_run, _requirements
+
+    unit = _requirements._tested_unit(_long_run._shocked(rbd, node), node)
+    return 1.0 / rbd._inspection[node].interval if unit is None else float(unit.long_run.inspections)
+
+
 def first_failure_is_series(rbd) -> bool:
     """Whether a repairable diagram's first system failure is worked out as a
     series structure (every component alone fails the system, so no repair
@@ -203,9 +235,27 @@ def first_failure_by_phases(rbd) -> bool:
     from repyability.rbd import _first_failure
 
     try:
-        return _first_failure._require_exact(rbd) == getattr(_first_failure, "AS_PHASES", "phases")
+        return _first_failure._require_exact(rbd) == _first_failure.AS_PHASES
     except NotImplementedError:
         return False
+
+
+def first_failure_by_dates(rbd) -> bool:
+    """Whether RePyability (0.23 on) would follow a repairable diagram's first system failure from one
+    date to the next: components tested, or replaced, at set times. The app doesn't take that route yet
+    either, for the same reasons, so such a diagram is simulated as before."""
+    from repyability.rbd import _first_failure
+
+    try:
+        return _first_failure._require_exact(rbd) == _first_failure.AS_DATES
+    except NotImplementedError:
+        return False
+
+
+def fault_tree_order(tree) -> list:
+    """A fault tree's gates and events below its top, each after its inputs. From RePyability 0.22 the
+    walk starts from the gate it is given."""
+    return tree._post_order(tree.top)
 
 
 def not_exponential(rbd) -> list:

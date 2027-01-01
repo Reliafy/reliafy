@@ -10,6 +10,7 @@ from typing import Optional
 
 import numpy as np
 
+from backend import fit_state
 from backend.fitting.common import _join_names
 from backend.fitting.censoring import CENSOR_CONVENTION, failure_count, few_failures_ways
 from backend.optional import left_out
@@ -316,7 +317,7 @@ def local_maximum_note(model, caught, name: str, unit: Optional[str] = None) -> 
 
     An additive hazards model has the same verdict and no warning: its likelihood often has no highest point,
     and SurPyval says that nothing is wrong with it. So does this."""
-    if getattr(model, "maximum", None) != LOCAL_MAXIMUM:
+    if fit_state.state(model) != LOCAL_MAXIMUM:
         return None
     text = next((str(w.message) for w in caught if str(w.message).startswith(_LOCAL_MAXIMUM_PREFIX)), None)
     if text is None:
@@ -386,7 +387,7 @@ def _fit_failure_hint(exc: Exception, kwargs: dict, distribution_name: str,
         return support_msg
     failures, total = failure_count(kwargs)
     # SurPyval prints the arrays it was given after its message: keep the message.
-    raw = re.split(r"\n\s*x:\s*\n", str(exc))[0].strip() or type(exc).__name__
+    raw = re.split(r"\n\s*x:\s*\n", fit_state.reason(exc))[0].strip() or type(exc).__name__
     if total and failures <= 1:
         return (
             f"Only {failures} of the {total} rows is {'marked as ' if codes else ''}a failure: too "

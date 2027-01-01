@@ -10,7 +10,7 @@ from pathlib import Path
 from typing import Optional
 
 _REPO_ROOT = Path(__file__).resolve().parents[4]
-_DEFAULT_VERSIONS = {"surpyval": "0.35", "repyability": "0.21"}
+_DEFAULT_VERSIONS = {"surpyval": "0.36", "repyability": "0.23"}
 _REPYABILITY_GIT = "https://github.com/derrynknife/RePyability.git"
 
 

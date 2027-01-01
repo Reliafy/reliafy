@@ -33,7 +33,7 @@ from typing import Optional
 
 import numpy as np
 
-from backend import levels as rule
+from backend import fit_state, levels as rule
 from backend.fitting import FitError, _json_safe, surpyval_unit
 from backend.units import canonical_unit
 from backend.numbers import finite_or_none as _num
@@ -220,7 +220,7 @@ def fit(df, mapping: dict, threshold, process: str, y0=None, unit: str = "", mea
         y0 = None
     x, y, i = build_inputs(df, mapping)
     model, p = fit_model(process, x, y, i, threshold, y0, unit)
-    if getattr(model, "maximum", "verified") not in (None, "verified"):
+    if not fit_state.passed(model):
         raise FitError("The fit didn't reach a verified maximum: the readings can't pin the process down "
                        "(a gauge coarser than the wear between readings, or too few readings).")
     params = parameters(model)

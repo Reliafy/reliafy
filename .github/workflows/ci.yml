@@ -38,8 +38,8 @@ jobs:
       # pillow-heif encodes the tests' HEIC photos; the app only decodes (pi-heif, in the lock).
       - run: pip install --require-hashes -r requirements.lock && pip install --no-deps "firebase-admin==7.7.0" && pip install pytest==9.1.1 pytest-xdist==3.8.0 pillow-heif==1.8.1 && pip install -r requirements-dev.txt
       # RePyability isn't in requirements.txt: like the Dockerfile, install the
-      # pinned commit (v0.21) --no-deps so it can't re-resolve surpyval from PyPI.
-      - run: pip install --no-deps "git+https://github.com/derrynknife/RePyability.git@daf420696614ce65193d2f6c4d06c7cf19680299"
+      # pinned commit (v0.23) --no-deps so it can't re-resolve surpyval from PyPI.
+      - run: pip install --no-deps "git+https://github.com/derrynknife/RePyability.git@fc1ca4753edb6debc21b2b0f6c80e38d07fc3991"
       # The slowest tests are listed, so a slower run says where the time went.
       - run: >-
           pytest $(find backend/tests -name 'test_*.py' | LC_ALL=C sort | awk 'NR % 3 == ${{ matrix.part }} % 3')
@@ -92,7 +92,7 @@ jobs:
           cache-dependency-path: requirements.lock
       # The backend job's packages, installed the same way.
       - run: pip install --require-hashes -r requirements.lock && pip install --no-deps "firebase-admin==7.7.0" && pip install pytest==9.1.1 pytest-xdist==3.8.0 pillow-heif==1.8.1 && pip install -r requirements-dev.txt
-      - run: pip install --no-deps "git+https://github.com/derrynknife/RePyability.git@daf420696614ce65193d2f6c4d06c7cf19680299"
+      - run: pip install --no-deps "git+https://github.com/derrynknife/RePyability.git@fc1ca4753edb6debc21b2b0f6c80e38d07fc3991"
       # Graph queries refuse to run while the database holds anything else, so their tests
       # need it to themselves: a worker beside them writes to the same Neo4j.
       - name: Graph query tests, with Neo4j to themselves
@@ -149,7 +149,7 @@ jobs:
           cache-dependency-path: requirements.lock
       # The backend's packages as the backend job (and the Dockerfile) install them.
       - run: pip install --require-hashes -r requirements.lock && pip install --no-deps "firebase-admin==7.7.0"
-      - run: pip install --no-deps "git+https://github.com/derrynknife/RePyability.git@daf420696614ce65193d2f6c4d06c7cf19680299"
+      - run: pip install --no-deps "git+https://github.com/derrynknife/RePyability.git@fc1ca4753edb6debc21b2b0f6c80e38d07fc3991"
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
         with:
           node-version: "22"

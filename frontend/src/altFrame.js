@@ -74,10 +74,10 @@ const withUnit = (v, unit) => `${formatNumber(v)}${unit ? ` ${unitInText(unit)}`
 export const BOLTZMANN_EV = 8.617333262e-5;
 
 // The activation energy of a thermal fit, in eV, with its two-sided interval:
-// { value, ci, level } or null. SurPyval's own (activation_energy(): Arrhenius
-// and Eyring), from the use-stress answer ``ev`` or the fit; SurPyval gives
-// none for the temperature–nonthermal model, whose ``a`` is still Ea / k
-// (life ∝ exp(a / T), T in kelvin), so that one is a × k here.
+// { value, ci, level } or null. SurPyval's own (activation_energy()),
+// from the use-stress answer ``ev`` or the fit. A temperature–nonthermal result
+// saved before SurPyval gave one has only its ``a``, which is Ea / k
+// (life ∝ exp(a / T), T in kelvin), so there it is a × k.
 export function activationEnergy(results, ev = null) {
   const own = ev?.activation_energy || results?.activation_energy;
   if (own && Number.isFinite(Number(own.value))) {

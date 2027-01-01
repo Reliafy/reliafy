@@ -136,7 +136,7 @@ def test_recurrent_fit_from_a_dataset_takes_the_reading_unit(env):
                                   "save": False}))
     assert out["unit"].lower() == "hours"
     # Fitting another column than the reading's time takes no unit from it.
-    other = _ok(_call(a, "change", {"action": "model_fit_recurrent", "name": "Compressors", "model": "crow_amsaa",
+    other = _ok(_call(a, "change", {"action": "model_fit_recurrent", "name": "Compressors", "model": "hpp",
                                     "dataset_id": ds["id"], "system_column": "compressor",
                                     "time_column": "test_end", "save": False}))
     assert not other["unit"]

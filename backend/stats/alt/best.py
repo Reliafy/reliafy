@@ -8,7 +8,6 @@ from typing import Optional
 
 import numpy as np
 import pandas as pd
-from surpyval import AcceleratedLife
 
 from backend.errors import client_message
 from backend.fitting import DISTRIBUTIONS, FitError, _json_safe, no_maximum_notice, reissue_deprecations
@@ -16,7 +15,7 @@ from backend.optional import left_out
 from backend.units import unit_in_text
 from backend.warn_capture import collect_warnings
 from backend.stats.alt.bounds import _quantiles
-from backend.stats.alt.fit_model import fit
+from backend.stats.alt.fit_model import fit, fit_surpyval
 from backend.stats.alt.inputs import build_inputs
 from backend.stats.alt.models import ALT_DISTRIBUTIONS, LIFE_MODELS, LIFE_MODEL_CHOICES
 from backend.stats.alt.stress import _kelvin_spec, _thermal_refusal, is_thermal, to_kelvin
@@ -145,7 +144,7 @@ def fit_best(
             continue
         try:
             with collect_warnings() as caught:
-                model = AcceleratedLife(DISTRIBUTIONS[dist_id]["dist"], entry["model"]).fit(**inputs)
+                model = fit_surpyval(DISTRIBUTIONS[dist_id]["dist"], entry["model"], **inputs)
             reissue_deprecations(caught)
         except Exception as exc:  # noqa: BLE001 - a candidate that won't fit is skipped, and listed
             left_out("alt.fit_best")

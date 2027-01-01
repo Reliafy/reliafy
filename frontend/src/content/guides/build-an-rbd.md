@@ -305,10 +305,11 @@ has block types for the common cases:
   differ** you can give any unit its own model: an older duty pump, or a
   smaller spare. Spares are switched in in the order listed.
 
-  The dialog also says how the block is worked out. Units with a constant
-  failure rate (exponential) are exact for any arrangement, and so are most
-  others, free. A few arrangements have no exact answer, for example warm
-  Weibull spares with two units running. The dialog says so in plain words
+  The dialog also says how the block is worked out. Nearly every arrangement
+  is worked out without simulating, free: cold, warm or hot spares, any number
+  running, and units that differ. The exception is a block with many units
+  that all differ, for example four running with six spares that each have
+  their own wear-out model. The dialog says so in plain words
   and offers **Simulate this block** (Pro). Calculate then estimates the
   block's reliability from 200,000 simulated lifetimes. The result says which
   blocks were simulated and how close the estimate is.
@@ -564,9 +565,9 @@ swap in a different SurPyval) and run the file. The script's header
 lists the exact commands for the versions Reliafy runs:
 
 ```
-pip install "surpyval==0.35"
+pip install "surpyval==0.36"
 pip install networkx tqdm
-pip install --no-deps "git+https://github.com/derrynknife/RePyability.git@v0.21"
+pip install --no-deps "git+https://github.com/derrynknife/RePyability.git@v0.23"
 python my_diagram.py
 ```
 

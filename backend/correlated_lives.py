@@ -38,7 +38,7 @@ import pandas as pd
 import surpyval as sp
 from surpyval.multivariate import Clayton, Frank, Gaussian, Gumbel, Joe, StudentT
 
-from backend import levels
+from backend import fit_state, levels
 from backend.warn_capture import collect_warnings, ignore_warnings
 from backend.numbers import finite_or_none as _f
 from backend.optional import left_out
@@ -353,7 +353,7 @@ def fit(df: pd.DataFrame, mapping: dict, raw_options: Any, unit: Optional[str] =
                 fits.append({"id": fam, "name": FAMILIES[fam]["name"], "aic": None, "error": str(exc)[:200]})
                 continue
             fits.append({"id": fam, "name": FAMILIES[fam]["name"], "aic": _aic(model), "model": model,
-                         "warnings": caught, "verified": getattr(model, "maximum", None) == "verified"})
+                         "warnings": caught, "verified": fit_state.passed(model)})
         ranked = [f for f in fits if f.get("verified") and f.get("aic") is not None]
         if not ranked:
             raise CorrelatedLivesError("No copula family reached a verified maximum on this data. Try a named "
@@ -623,7 +623,7 @@ def build_result(model, data: dict, margins: list, family: str, opts: dict, caug
                  comparison: Optional[list], unit: Optional[str]) -> dict:
     from backend import fitting
 
-    maximum = getattr(model, "maximum", None)
+    maximum = fit_state.state(model)
     lives = [_margin_block(model, k, data, margins[k]) for k in range(len(data["names"]))]
     cache_id = fitting._store_model(model, np.asarray([], dtype=float), [])
     ll = None
@@ -656,7 +656,7 @@ def build_result(model, data: dict, margins: list, family: str, opts: dict, caug
         "pairs": {**_pairs(data), "regions": _regions(model, data)},
         "gof": gof,
         "maximum": maximum,
-        "fit_ok": maximum == "verified",
+        "fit_ok": fit_state.passed(model),
         "ci_level": levels.LEVEL,
         "functions": {"model_id": cache_id},
         # Kept with a saved model so a refit makes the same fit (the family chosen, not "best").
@@ -670,7 +670,7 @@ def build_result(model, data: dict, margins: list, family: str, opts: dict, caug
                                      if every else "The copula chosen, beside each life's own fit with no copula.")
     if warnings:
         result["warnings"] = warnings
-    if maximum != "verified":
+    if not fit_state.passed(model):
         result["fit_warning"] = ("The copula fit did not reach a verified maximum; check the lives' columns before "
                                  "relying on it.")
     return result

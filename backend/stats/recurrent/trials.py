@@ -9,6 +9,7 @@ from __future__ import annotations
 import numpy as np
 import pandas as pd
 
+from backend import fit_state
 from backend.optional import left_out
 from backend.stats.recurrent.models import CI_LEVEL, MODELS
 from backend.units import canonical_unit
@@ -104,7 +105,7 @@ def _others(model_id: str, para, fit_other, starts, ends) -> list[dict]:
                 fitted = fit_other(other)
                 aic = float(fitted.aic())
                 values = _reliability(fitted, starts, ends)
-            if not np.isfinite(aic) or getattr(fitted, "maximum", "verified") != "verified":
+            if not np.isfinite(aic) or not fit_state.passed(fitted):
                 raise ValueError("no verified best fit")
             rows.append({**row, "aic": aic, "delta": aic - own, "fitted": [float(v) for v in values]})
         except Exception:  # noqa: BLE001 - one model failing never stops the fit it's shown beside

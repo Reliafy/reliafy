@@ -9,6 +9,7 @@ from __future__ import annotations
 
 import numpy as np
 
+from backend import fit_state
 from backend.optional import left_out
 from backend.stats.recurrent.models import CI_LEVEL, FAULT_SHARE, FINITE_FAULTS, MODELS, SOFTWARE_GROWTH
 from backend.units import canonical_unit
@@ -83,7 +84,7 @@ def other_growth(model_id: str, para, t_end: float, refit) -> list[dict]:
             with ignore_warnings(), np.errstate(all="ignore"):
                 model = refit(other)
                 aic = float(model.aic())
-                if not np.isfinite(aic) or getattr(model, "maximum", "verified") != "verified":
+                if not np.isfinite(aic) or not fit_state.passed(model):
                     # A curve can fit better and better without end (an inflection S on failures that only slow, as
                     # its detection rate falls to 0): there's no best one, so no number of faults to give for it.
                     failed.append({**row, "reason": "no best fit on this data"})

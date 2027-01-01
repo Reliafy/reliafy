@@ -329,8 +329,7 @@ def test_a_diagram_built_from_the_tree_reads_its_positions(monkeypatch):
 
 def test_a_cold_standby_pair_on_a_wear_out_life_has_an_exact_long_run_value():
     """A cold standby pair on a wear-out life: RePyability 0.21 works out its long-run values (it
-    refused them up to 0.20, when only a simulation gave them); over the period only the simulation
-    still gives it, and the answer says so, with no figure made up.
+    refused them up to 0.20, when only a simulation gave them), and 0.22 those over the period.
 
     By hand: the system is down only when the working unit fails while the other is in repair (both
     repaired at once, exponential, mean 10 h). A unit as new fails within an exponential repair time T
@@ -346,5 +345,5 @@ def test_a_cold_standby_pair_on_a_wear_out_life_has_an_exact_long_run_value():
     assert inherent["steady_state"] == pytest.approx(0.99999887, abs=1e-8)
     assert 1 - inherent["steady_state"] == pytest.approx(2e-4 * 5 / 886.2, rel=0.1)
     assert inherent["mean_down_time"] == pytest.approx(5.0, rel=1e-6)
-    assert inherent["period_availability"] is None and inherent["exact_status"] == "simulation_only"
-    assert "only the availability simulation gives it" in out["answer"]
+    # Over the period too from 0.22 (it was the simulation's alone), from new, so a little above the long run.
+    assert inherent["period_availability"] == pytest.approx(0.9999989, abs=1e-7)

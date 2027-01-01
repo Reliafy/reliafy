@@ -103,6 +103,20 @@ _EXACT_ROUTE_KEYS = (
 )
 _OVER_TIME_OK = ("exact", "numerical")
 
+#: Why a diagram with work at set times has no exact chance of no stoppage in the app (RePyability 0.23 can
+#: follow it from date to date, which the app doesn't take yet).
+DATES_HELD = ("The exact chance of no stoppage doesn't cover scheduled maintenance or tests (work at set times). "
+              "The simulation gives it.")
+
+
+def first_failure_held(rbd, labels: dict) -> Optional[str]:
+    """Why the app leaves a first failure to the simulation although RePyability could follow it (by
+    phases, or from date to date), or None where it takes RePyability's own."""
+    if repy_compat.first_failure_by_phases(rbd):
+        return phases_held(rbd, labels)
+    return DATES_HELD if repy_compat.first_failure_by_dates(rbd) else None
+
+
 def phases_held(rbd, labels: dict) -> str:
     """Why a diagram with a redundant part and a life or repair that isn't exponential has no exact
     first failure in the app, naming those blocks: RePyability 0.21 can follow it as phases, which the
@@ -271,8 +285,9 @@ def no_stoppage(rbd, window: float, labels: dict, node_states: Optional[dict] = 
         return {**base, "status": "simulation_only", "value": None, "method": None, "reason": NO_STOPPAGE_PINNED}
     route = rbd.analysis_routes().get("first_failure_sf")
     reason = _stoppage_reason(route_reason(route), labels) if route is not None else None
-    if route is not None and route.route in _OVER_TIME_OK and repy_compat.first_failure_by_phases(rbd):
-        return {**base, "status": "simulation_only", "value": None, "method": None, "reason": phases_held(rbd, labels)}
+    held = first_failure_held(rbd, labels) if route is not None and route.route in _OVER_TIME_OK else None
+    if held:
+        return {**base, "status": "simulation_only", "value": None, "method": None, "reason": held}
     if route is None or route.route not in _OVER_TIME_OK:
         return {**base, "status": "simulation_only", "value": None, "method": None,
                 "reason": reason or "RePyability has no exact route for it."}

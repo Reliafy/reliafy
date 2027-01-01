@@ -39,11 +39,11 @@ WORKDIR /code
 #
 # - Python packages come from requirements.lock: exact versions with hashes,
 #   generated from requirements.txt by tools/lock_requirements.sh.
-# - RePyability v0.21 is pinned by its tag's commit (tag v0.21 = daf42069).
+# - RePyability v0.23 is pinned by its tag's commit (tag v0.23 = fc1ca475).
 #   Keep "RePyability vX.Y" here in step with the commit below: Download as
 #   Python reads it to print the user's install line (rbd_export.detect_versions).
 # - RePyability is installed --no-deps, after the rest, so our pinned
-#   surpyval stays authoritative (it declares surpyval>=0.31, uncapped, and
+#   surpyval stays authoritative (it declares surpyval>=0.36, uncapped, and
 #   --no-deps stops pip re-resolving it to a newer one; see requirements.txt).
 # - firebase-admin is installed --no-deps with only what its auth module needs
 #   (google-auth, cachecontrol, pyjwt, requests, httpx, all in the lock): we only verify ID
@@ -56,7 +56,7 @@ RUN apt-get update \
     && apt-get install -y --no-install-recommends git build-essential \
     && python -m pip install --no-cache-dir --upgrade pip \
     && pip install --no-cache-dir --require-hashes -r requirements.lock \
-    && pip install --no-cache-dir --no-deps "git+https://github.com/derrynknife/RePyability.git@daf420696614ce65193d2f6c4d06c7cf19680299" \
+    && pip install --no-cache-dir --no-deps "git+https://github.com/derrynknife/RePyability.git@fc1ca4753edb6debc21b2b0f6c80e38d07fc3991" \
     && pip install --no-cache-dir --no-deps "firebase-admin==7.7.0" \
     && python -c "import firebase_admin, firebase_admin.auth, surpyval, repyability, access_parser, defusedxml, openpyxl" \
     && find /usr/local/lib/python3.11/site-packages -depth -type d \( -name tests -o -name test \) \

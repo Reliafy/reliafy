@@ -169,7 +169,7 @@ def mean_at_use(model, Zuse: np.ndarray, confidence: float = rule.LEVEL) -> Opti
 
 def activation_energy(model, confidence: float = rule.LEVEL) -> Optional[dict]:
     """SurPyval's activation energy of a thermally activated model
-    (``activation_energy()``: Arrhenius and Eyring), in eV with its
+    (``activation_energy()``), in eV with its
     two-sided Wald interval, and ``E_a / k_B`` in kelvin: ``{"value", "ci",
     "kelvin", "level", "method"}``. None for a life model SurPyval gives
     none for."""

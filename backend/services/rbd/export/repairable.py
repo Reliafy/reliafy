@@ -641,9 +641,13 @@ def no_stoppage_over_window(overrides):
     value = min(1.0, max(0.0, value))
     print(f"Chance of no stoppage over {WINDOW:,.6g}{unit} from {start} ({route.route}): {value:.6f}")
     # The calculator's Reliability view: the mean time to the first system failure, exact on the same route.
-    with np.errstate(all="ignore"):
-        mean = float(rbd.mean_time_to_first_failure(state=node_states()))
-    print(f"Mean time to the first system failure from {start} ({route.route}): {mean:,.6g}{unit}")
+    try:
+        with np.errstate(all="ignore"):
+            mean = float(rbd.mean_time_to_first_failure(state=node_states()))
+        print(f"Mean time to the first system failure from {start} ({route.route}): {mean:,.6g}{unit}")
+    except (NotImplementedError, ArithmeticError, RuntimeError, ValueError) as exc:
+        mean = None
+        print(f"No exact mean time to the first system failure: {exc}")
     return {"from": start, "window": WINDOW, "value": value, "method": route.route,
             "mean_time_to_first_failure": mean}
 

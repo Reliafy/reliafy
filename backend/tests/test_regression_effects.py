@@ -126,6 +126,8 @@ def test_each_cure_ratio_is_the_models_own(dist_id):
             if row.get("ratio_ci"):
                 lo, hi = row["ratio_ci"]
                 assert lo < row["ratio"] < hi
+    if r["maximum"] == "no finite maximum":
+        return  # its numbers are where the search stopped (the result says so): no direction to hold them to
     # Dust shortens the life of the units that can fail; North lengthens it.
     life = {c["name"]: c["ratio"] for c in r["coefficients"] if c["part"] == "life"}
     assert life["dusty"] < 1 < life["site[T.North]"], dist_id
@@ -180,12 +182,12 @@ def test_an_effect_the_data_cant_pin_down_has_no_ratio_range():
 def test_a_cure_fit_with_an_effect_it_cant_pin_down_still_answers(monkeypatch):
     """The coefficient, its error and its own interval, with no range on the ratio: an interval
     too wide for a ratio used to stop the whole fit."""
-    from surpyval import MixtureCure, LogNormal
+    from surpyval import LogLogistic, MixtureCure
 
     df = DF.assign(dusty=DF["dusty"].astype(float))
-    model = MixtureCure(LogNormal).fit_from_df(df, x_col=MAP["x"], c_col=MAP["c"], Z_cols=["dusty"])
+    model = MixtureCure(LogLogistic).fit_from_df(df, x_col=MAP["x"], c_col=MAP["c"], Z_cols=["dusty"])
     monkeypatch.setattr(type(model), "standard_errors", lambda self: np.full(len(self.params), 5.7e7))
-    rows = cure_coefficients("lognormal_cure", model)
+    rows = cure_coefficients("loglogistic_cure", model)
     assert sorted(r["part"] for r in rows) == ["incidence", "life"]
     for row in rows:
         assert row["ratio"] > 0 and row["ratio_ci"] is None

@@ -5,6 +5,7 @@ failed switch, which ends the arrangement (``switching_probability``), and left
 it out on warm and hot blocks.
 """
 
+import numpy as np
 import pytest
 import surpyval as sp
 from repyability.rbd.standby_node import StandbyModel
@@ -83,12 +84,18 @@ def test_exponential_cases_once_refused_are_now_exact(data):
     assert out["at"]["sf"][0] == pytest.approx(float(direct.sf(500.0)), rel=1e-6)
 
 
-@pytest.mark.parametrize("data, needle", [
-    ({"k": 2, "dormancy": 0.3, "model": W(1000, 2)}, "warm standby with 2 units running"),
-    ({"k": 3, "dormancy": 0, "cold": True, "model": W(1000, 2), "standbyModel": W(1500, 2)},
-     "units that differ"),
-    ({"k": 2, "dormancy": 1, "model": W(1000, 2), "startProb": 0.9}, "hot standby with 2 units running"),
+@pytest.mark.parametrize("data", [
+    {"k": 2, "dormancy": 0.3, "model": W(1000, 2)},
+    {"k": 3, "dormancy": 0, "cold": True, "model": W(1000, 2), "standbyModel": W(1500, 2)},
+    {"k": 2, "dormancy": 1, "model": W(1000, 2), "startProb": 0.9},
 ])
-def test_cases_the_library_still_refuses_are_said_plainly(data, needle):
-    errors = ra.validate_graph(_series(_standby(**data)))["errors"]
-    assert any(needle in e for e in errors), errors
+def test_wear_out_cases_once_refused_are_now_worked_out(data):
+    """Warm or hot with two running, and different cold spares with three: refused up to RePyability 0.21."""
+    g = _series(_standby(**data))
+    assert not ra.validate_graph(g)["errors"]
+    unit = sp.Weibull.from_params([1000, 2])
+    spare = sp.Weibull.from_params([1500, 2]) if data.get("standbyModel") else unit
+    k = data["k"]
+    lives = StandbyModel([unit] * k + [spare] * 2, k=k, dormancy_factor=data["dormancy"],
+                         start_probability=data.get("startProb", 1.0)).random(200_000, seed=7)
+    assert ra.analyze(g, at_times=[500.0])["at"]["sf"][0] == pytest.approx(float(np.mean(lives > 500.0)), abs=0.005)

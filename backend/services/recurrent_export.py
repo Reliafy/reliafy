@@ -278,7 +278,7 @@ _CROW_FIT = '''
 with warnings.catch_warnings():
     warnings.simplefilter("ignore", UserWarning)
     model = CrowAMSAA.fit(**data, unit=MODEL_UNIT)
-if getattr(model, "maximum", "verified") != "verified":
+if model.maximum not in ("verified", "not proven"):
     scale = float(np.max(data["x"])) if np.size(data["x"]) else 0.0
     if np.isfinite(scale) and scale > 0:
         scaled = dict(data, x=np.asarray(data["x"], dtype=float) / scale)
