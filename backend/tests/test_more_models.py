@@ -239,8 +239,11 @@ def test_royston_parmar_matches_surpyval():
     km = sp.KaplanMeier.fit(x=DF.t.to_numpy(float), c=DF.c.to_numpy(float))
     assert r["estimate"]["R"] == pytest.approx(list(km.R), rel=1e-9)
     assert r["spline"]["n_terms"] == 3
-    # SurPyval bounds its curve, not its quantiles: the life card says so.
-    assert r["life"]["bounds_note"].startswith("No bounds on the B-lives")
+    # From 0.36 SurPyval bounds its B-lives and mean life too, and the life card shows them.
+    lower = direct.quantile_cb([0.01, 0.05, 0.1, 0.5], alpha_ci=0.1, bound="lower")
+    assert [b["lower"] for b in r["life"]["b_lives"]] == pytest.approx(list(np.ravel(lower)), rel=1e-6)
+    assert all(b["lower"] < b["value"] for b in r["life"]["b_lives"]) and r["life"]["bounds_note"] is None
+    assert r["life"]["mttf"]["lower"] < r["life"]["mttf"]["value"]
 
 
 def test_royston_parmar_confidence_and_life_from_the_live_model():

@@ -47,7 +47,8 @@ def test_uc13_matches_repyability():
     ref = part.optimal_opportunity_policy(cal, method="dp")
     assert out["cost_rate"] == pytest.approx(ref.cost_rate, rel=1e-12)
     # The README's figures: 25.27 over ten years (3,640 days), 0.962 annual replacements and
-    # 0.078 failures a year (364 days), the annual shut replacing from 88 days.
+    # 0.078 failures a year (364 days), the annual shut replacing from 88 days (0.23 finds
+    # the threshold itself; it used to be rounded up to the grid, 88.375).
     assert out["cost_rate"] * 3640 == pytest.approx(25.27, abs=0.005)
     rows = {r["kind"]: r for r in out["by_kind"]}
     assert rows["annual shut"]["replacements_per_year"] * 364 / 365.25 == pytest.approx(0.962, abs=5e-4)
@@ -56,8 +57,8 @@ def test_uc13_matches_repyability():
     assert sum(r["cost_per_year"] for r in out["by_kind"]) == pytest.approx(out["cost_per_year"], rel=1e-9)
     assert out["method"] == "dp" and out["basis"] == "exact" and out["period"] == 364.0
     annual = next(ln for ln in out["rule"] if ln["kind"] == "annual shut")
-    assert annual["used"] and annual["threshold_min"] == pytest.approx(88.375)
-    assert "older than 88.4 days" in annual["text"]
+    assert annual["used"] and annual["threshold_min"] == pytest.approx(87.964, abs=1e-3)
+    assert "older than 88 days" in annual["text"]
     assert not next(ln for ln in out["rule"] if ln["kind"] == "weekly stop")["used"]
     # Simpler rules: every annual shut 25.48, age replacement on any day 50.41, run to failure 82.05.
     comp = {(c["policy"], c.get("kind")): c for c in out["comparisons"]}

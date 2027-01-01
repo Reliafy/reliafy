@@ -11,6 +11,7 @@ from typing import Any, Optional
 import numpy as np
 import pandas as pd
 
+from backend.services.repy_compat import OwnLife
 from backend.fitting import DISTRIBUTIONS, FitError, param_values, surpyval_extras
 from backend.services import model_units, rbd_one_shot, rbd_wear
 from backend.units import normalize_unit, singular_unit, unit_in_text
@@ -102,7 +103,7 @@ class _DistName:
         self.name = name
 
 
-class _ReducedModel:
+class _ReducedModel(OwnLife):
     """An equivalent reliability for a series or parallel arrangement of
     independent models.
 
@@ -156,7 +157,7 @@ class _ReducedModel:
         return float(self.random(mc_samples).mean())
 
 
-class _PHModel:
+class _PHModel(OwnLife):
     """Reliability of a node backed by a fitted proportional-hazards (or other
     covariate/regression) model, evaluated at a fixed set of covariate values.
 
@@ -244,7 +245,7 @@ def _ph_reliability(model: dict, where: str, resolve_model, cov_values):
         raise AnalysisError(f"{where}: {exc}") from exc
 
 
-class _ALTStress:
+class _ALTStress(OwnLife):
     """A block on a saved accelerated life model at one set of stresses (fixed at its position or
     set in the RBD): the model's reliability at that stress, closed form like a PH node."""
 
@@ -266,7 +267,7 @@ class _ALTStress:
         return conditional_survival(self, x, X)
 
 
-class _ALTSteps:
+class _ALTSteps(OwnLife):
     """A block on a saved accelerated life model whose stresses change at set times of the
     diagram's clock (a mission's phases, rbd_missions.py): RePyability's regression node along a
     SurPyval step schedule, so its life follows Nelson's cumulative exposure, the wear done at one
@@ -297,7 +298,7 @@ class _ALTSteps:
         return conditional_survival(self, x, X)
 
 
-class _PhaseRates:
+class _PhaseRates(OwnLife):
     """A constant failure rate that changes at set times of the diagram's clock (an NSWC-11
     covariate model under a mission's phases, rbd_missions.py): its cumulative hazard is the sum
     of each rate times the time spent at it, so R(t) = exp(-Σ λᵢ·Δtᵢ). The last rate holds on."""

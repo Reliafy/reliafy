@@ -113,6 +113,24 @@ Needs a server on the same release.
   - on rows only seen if they ended by a time (`tr`), a fit whose best estimate runs off to the edge says
     `"no finite maximum"` where some said `"verified"`. Where that is every distribution, Best fit is refused with
     what to do about it.
+- **SurPyval 0.36 and RePyability 0.23** (server change): the app runs the latest packages, and Download as Python
+  scripts ask for them. Intentional number changes:
+  - data with no finite best fit (`"no finite maximum"`) are now mostly refused, with the reason and what to do, where
+    they gave numbers with a warning. Examples: a share that never fails when every unit failed, or Crow-AMSAA when
+    every event is at the end of the record. Some data once refused are now fitted, such as one failure among units
+    still running;
+  - `maximum` has a new value, `"not proven"`: nothing is wrong with the fit, but the check can't prove that no better
+    one exists. It carries no warning;
+  - Royston-Parmar B-lives and mean life have bounds, so a requirement can be checked against one;
+  - additive hazards estimates move a little, and exponential cure models have much wider intervals on effects the
+    data can't pin down;
+  - expected events are worked out for more imperfect-repair models, in place of a simulated estimate;
+  - standby blocks that needed a simulation (warm or hot spares with two or more running, different cold spares with
+    three or more) are worked out, on every plan. Only a block with many units that differ still needs one;
+  - a block whose repairs don't renew it has exact long-run availability, failure frequency and costs, and more
+    repairable diagrams have exact figures over a period;
+  - an annual shut's replacement threshold is found itself, not rounded to a grid (87.96 days, not 88.375, in one
+    case, at the same cost).
 - **Next failure under Jelinski-Moranda** (server change): `analyse next_failure` (and the REST route) on a
   Jelinski-Moranda model answered with an error; it now gives the closed form from the faults left: exponential at
   the rate now, with 90% one-sided bounds from the fit's likelihood-ratio bounds. After the last fault (none left)

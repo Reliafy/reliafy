@@ -9,7 +9,7 @@ from typing import Optional
 import numpy as np
 import pandas as pd
 
-from backend import param_intervals
+from backend import fit_state, param_intervals
 from backend.units import unit_in_text
 from backend.formula_check import FormulaRejected, check_formula
 from backend.model_validation import validate_regression
@@ -231,7 +231,7 @@ def _fit_regression(
                 pd.to_numeric(df[c_col], errors="coerce").to_numpy(dtype=float)
                 if c_col in df.columns else None,
                 entry["name"], getattr(base, "support", (0.0, np.inf)))
-        raise FitError(msg or str(exc) or f"{type(exc).__name__}") from exc
+        raise FitError(msg or fit_state.reason(exc) or f"{type(exc).__name__}") from exc
 
     params_arr = np.asarray(model.params, dtype=float)
     k_dist = int(getattr(model, "k_dist", 0) or 0)
@@ -396,7 +396,7 @@ def _fit_regression(
         extra["options"] = {**extra.get("options", {}), more_models.FAMILY_KEY: frailty_family}
     return more_models.enrich_regression(distribution, model, {
         **extra,
-        "maximum": getattr(model, "maximum", None),
+        "maximum": fit_state.state(model),
         "distribution": entry["name"],
         "distribution_id": distribution,
         "kind": "regression",

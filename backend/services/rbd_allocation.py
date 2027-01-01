@@ -176,7 +176,7 @@ def _engine_error(exc: Exception, labels: dict, measure: str, target: float) -> 
                 "Lower the target, free more blocks or raise their limits.",
                 reach,
             )
-    if "minimum-effort algorithm applies to a series system" in text:
+    if "applies to a series system" in text:
         return AllocationError(
             "Minimum effort works on a series system only (every block on the one path). This diagram has "
             "redundancy: use cost-based or improvement allocation instead.")

@@ -222,7 +222,8 @@ def test_by_cause_matches_cause_specific_mcf_and_nhpp():
     valve = bc["causes"][0]
     assert valve["mcf"]["mcf"] == pytest.approx(list(mcf.models["valve"].mcf_hat))
     cb = mcf.mcf_cb(np.asarray(valve["mcf"]["x"]), "valve", alpha_ci=0.10)
-    assert valve["mcf"]["upper"] == pytest.approx(list(np.max(cb, axis=1)))
+    upper = [np.nan if v is None else v for v in valve["mcf"]["upper"]]  # none before the first failure
+    assert upper == pytest.approx(list(np.max(cb, axis=1)), nan_ok=True)
     assert valve["fit"]["beta"] == pytest.approx(float(para.models["valve"].params[1]), rel=1e-6)
     assert valve["fit"]["growth"] == "deteriorating"
     # The causes' likelihoods are separate: the joint AIC is the sum.

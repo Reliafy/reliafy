@@ -7,7 +7,7 @@ from collections import OrderedDict
 
 import numpy as np
 
-from backend import levels as rule
+from backend import fit_state, levels as rule
 from backend.fitting import failure_positions_mask
 from backend.optional import left_out
 from backend.method_labels import note_fit
@@ -84,7 +84,7 @@ def _own_fits(dist, inputs: dict, uniq: np.ndarray, failed: np.ndarray, distribu
         except Exception:  # noqa: BLE001 - a level too small or all censored
             left_out("alt._own_fits")
             continue
-        if getattr(fit, "maximum", "verified") not in (None, "verified"):
+        if not fit_state.passed(fit):
             continue
         params = np.asarray(fit.params, dtype=float)
         if not np.all(np.isfinite(params)):

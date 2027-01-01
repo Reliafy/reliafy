@@ -128,7 +128,7 @@ class _GivenState:
     its age (RePyability's condition-based node probabilities), failed blocks
     at 0 and the what-if pins applied. Exposes the ``sf`` / ``cs`` surface the
     analysis evaluates (``_conditional_sf``, ``_system_horizon``, ``_mttf``),
-    measured from now. With no pins it is ``rbd.sf_given_state``."""
+    measured from now."""
 
     def __init__(self, rbd, ages: dict, working: set, broken: set, labels: dict):
         from repyability import NodeState
@@ -141,31 +141,29 @@ class _GivenState:
                        if nid not in self.broken and nid not in self.working}
         # RePyability's own checks (common-cause groups, an unknown node, a
         # composite model) up front, as a message for the user.
-        self.node_probabilities(np.array([0.0]))
-
-    def node_probabilities(self, x) -> dict:
-        x = np.atleast_1d(np.asarray(x, dtype=float))
-        try:
-            probs = self.rbd._state_node_probabilities(x, self.states)
-        except NotImplementedError as exc:  # common-cause groups
-            raise AnalysisError(
-                "As of now isn't available for a diagram with common-cause groups yet: the blocks "
-                "of a group can't each be conditioned on their own age.") from exc
-        except (TypeError, ValueError) as exc:
-            raise AnalysisError(_with_labels(str(exc), self.labels)) from exc
-        for n in self.working:
-            probs[n] = np.ones_like(x)
-        for n in self.broken:
-            probs[n] = np.zeros_like(x)
-        return probs
+        self.sf(0.0)
 
     def sf(self, x, **_):
         scalar = np.ndim(x) == 0
-        out = np.asarray(self.rbd.system_probability(self.node_probabilities(x)), dtype=float)
+        try:
+            out = np.asarray(self.rbd.sf_given_state(
+                np.atleast_1d(np.asarray(x, dtype=float)), self.states,
+                working_nodes=self.working or None, broken_nodes=self.broken or None), dtype=float)
+        except NotImplementedError as exc:  # common-cause groups
+            raise AnalysisError(
+                "As of now takes a diagram with common-cause groups only where the blocks of each group are all "
+                "working at one age: a shared cause isn't known for blocks of different ages.") from exc
+        except (TypeError, ValueError) as exc:
+            raise AnalysisError(_with_labels(str(exc), self.labels)) from exc
         return float(out.reshape(-1)[0]) if scalar else out
 
     def cs(self, x, X):
         return conditional_survival(self, x, X)
+
+    def remaining_life(self, target: float) -> float:
+        """The time from now at which the reliability falls to ``target``. Raises ValueError if it never does."""
+        return float(self.rbd.remaining_life(target, self.states, working_nodes=self.working or None,
+                                             broken_nodes=self.broken or None))
 
 
 def _mean_residual_life(rbd, state: dict, working: set, broken: set,
@@ -235,10 +233,13 @@ def _design_life(rbd, system, target: float, s: float, overrides: dict, now: boo
         return out
     try:
         with np.errstate(all="ignore"):
-            if system is rbd and s <= 0:
-                t = rbd.time_to_reliability(target, **overrides)
+            if system is not rbd:
+                t = system.remaining_life(target)
+            elif s > 0:  # R(s + t) / R(s) = target
+                survived = float(np.ravel(_conditional_sf(rbd, np.array([float(s)]), 0.0, **overrides))[0])
+                t = max(rbd.time_to_reliability(target * survived, **overrides) - s, 0.0)
             else:
-                t = rbd._invert_reliability(sf_func, target)
+                t = rbd.time_to_reliability(target, **overrides)
     except ValueError:
         out["message"] = f"System reliability never falls to {_pct(target)}."
         return out

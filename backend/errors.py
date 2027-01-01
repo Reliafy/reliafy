@@ -40,7 +40,9 @@ def user_facing(exc: BaseException, also: tuple = ()) -> bool:
 
 def _text(exc: BaseException) -> str:
     """The message an exception was raised with ('' for none)."""
-    first = exc.args[0] if exc.args else ""
+    from backend import fit_state
+
+    first = fit_state.refusal(exc) or (exc.args[0] if exc.args else "")
     if not isinstance(first, str):
         return ""
     text = first.strip()

@@ -76,7 +76,7 @@ _LISTED_CUT_SETS = 100
 _MAX_GATES = 3000
 
 
-class _Share:
+class _Share(repy_compat.OwnLife):
     """A fixed share of a model's failure: the two halves of a beta-factor
     group member — its independent part and the shared cause — as FaultTree
     events (anything with ``sf``/``ff``).
@@ -684,7 +684,7 @@ def _most_likely_cut_sets(tree: FaultTree, q: dict, k: int) -> Optional[list]:
     if any(n > 1 for n in uses.values()):
         return None
     best: dict[Any, list] = {e: [(frozenset([e]), q[e])] for e in tree.events}
-    for g in tree._post_order():
+    for g in repy_compat.fault_tree_order(tree):
         if g not in gates:
             continue
         kind, inputs = gates[g][0], gates[g][-1]
@@ -719,7 +719,7 @@ def _module_fussell_vesely(tree: FaultTree, q: dict) -> dict:
     symmetric polynomial of them — and an event's share is ``q_e dS/dq_e``
     (every cut set holds it at most once), found in one backward pass."""
     gates = tree.gates
-    order = [x for x in tree._post_order() if x in gates]
+    order = [x for x in repy_compat.fault_tree_order(tree) if x in gates]
     total: dict[Any, float] = dict(q)
     for g in order:
         kind, inputs = gates[g][0], [total[x] for x in gates[g][-1]]

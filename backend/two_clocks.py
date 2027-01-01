@@ -38,7 +38,7 @@ import numpy as np
 import pandas as pd
 import surpyval as sp
 
-from backend import levels
+from backend import fit_state, levels
 from backend.units import singular_unit, unit_in_text
 from backend.warn_capture import collect_warnings, ignore_warnings
 from backend.numbers import finite_or_none as _f
@@ -473,7 +473,7 @@ def result(model, data: dict, distribution: str, unit: str = "") -> dict:
     if data.get("dropped"):
         warnings.append(f"{data['dropped']} row(s) without both {words['first_word']} and "
                         f"{words['second_word']} were left out.")
-    if getattr(model, "maximum", "verified") not in ("verified", None):
+    if not fit_state.passed(model):
         warnings.append(f"The fit's maximum is {model.maximum}: treat its numbers with care.")
     if test is not None and not test["matters"]:
         warnings.append(f"The data can't tell {words['second_word']} from no effect (p = {num(test['p_value'])}).")

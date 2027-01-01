@@ -526,7 +526,7 @@ def test_censoring_errors_name_the_c_invert_parameter(env):
     a = env.token[A]
     msg = _err(_call(a, "analyse", {"action": "fit", "data": [100, 200, 300], "censored": [1, 1, 1]}))
     assert "c_invert=true" in msg and "tick" not in msg and "0 = the unit failed" in msg
-    msg = _err(_call(a, "analyse", {"action": "fit", "data": [100, 200, 300], "censored": [0, 1, 1]}))
+    msg = _err(_call(a, "analyse", {"action": "fit", "data": [100, 200, 300], "censored": [1, 1, 0]}))
     assert "Only 1 of the 3" in msg and "c_invert=true" in msg and "tick" not in msg
     msg = _err(_call(a, "analyse", {"action": "fit", "data": [100, 200, 300], "censored": [0, 0, 0],
                                                "c_invert": True}))

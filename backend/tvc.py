@@ -35,7 +35,7 @@ from typing import Optional
 import numpy as np
 import pandas as pd
 
-from backend import param_intervals
+from backend import fit_state, param_intervals
 from backend.warn_capture import collect_warnings, ignore_warnings
 from backend.optional import left_out
 
@@ -322,7 +322,7 @@ def fit(distribution: str, df: pd.DataFrame, mapping: dict, covariates=None, for
     except fitting.FitError:
         raise
     except Exception as exc:
-        raise fitting.FitError(str(exc) or type(exc).__name__) from exc
+        raise fitting.FitError(fit_state.reason(exc) or type(exc).__name__) from exc
 
     effect = entry.get("effect", "hazard")
     ratio_label = fitting._RATIO_LABELS.get(effect)
@@ -378,7 +378,7 @@ def fit(distribution: str, df: pd.DataFrame, mapping: dict, covariates=None, for
     counts = _data_counts(df, mapping, layout)
     return {
         **extra,
-        "maximum": getattr(model, "maximum", None),
+        "maximum": fit_state.state(model),
         "distribution": entry["name"],
         "distribution_id": distribution,
         "kind": "regression",
@@ -542,7 +542,7 @@ def evaluate(model, fields: list, schedule, grid, *, on: str = "sf", alpha_ci: O
     except FitError:
         raise
     except Exception as exc:
-        raise FitError(str(exc) or type(exc).__name__) from exc
+        raise FitError(fit_state.reason(exc) or type(exc).__name__) from exc
     out = {"curves": {"x": grid.tolist(), "sf": _clean(sf), "ff": _clean(1.0 - sf), "Hf": _clean(Hf)},
            "schedule": normalised, "on": on}
     if given is not None:
@@ -699,7 +699,7 @@ def evaluate_points(model, fields: list, schedule, times, *, conditional_age: Op
     except FitError:
         raise
     except Exception as exc:
-        raise FitError(str(exc) or type(exc).__name__) from exc
+        raise FitError(fit_state.reason(exc) or type(exc).__name__) from exc
     points = []
     for k, tk in enumerate(t):
         p = {"t": float(tk), "reliability": _clean([sf[k]])[0], "failure": _clean([1.0 - sf[k]])[0],

@@ -28,6 +28,8 @@ from typing import Optional
 
 import numpy as np
 
+from backend.services.repy_compat import OwnLife
+
 STANDBY_MESSAGE = ("This mission counts a one-shot block's demands by phase, and a block on standby in a phase "
                    "can't be put on that clock yet: {names}. Leave the demands to the blocks' own counts (each "
                    "one-shot is then called on once at the mission's start), or set the standby blocks to "
@@ -41,7 +43,15 @@ class _Name:
         self.name = name
 
 
-class OnMissionClock:
+def _hazard(life, x: np.ndarray) -> np.ndarray:
+    """The cumulative hazard of ``life`` at the ages ``x``: its own where it has one, else -ln R."""
+    with np.errstate(all="ignore"):
+        if callable(getattr(life, "Hf", None)):
+            return np.asarray(life.Hf(x), dtype=float)
+        return -np.log(np.clip(np.asarray(life.sf(x), dtype=float), 0.0, 1.0))
+
+
+class OnMissionClock(OwnLife):
     """A block's life on the mission's clock (phase ``j`` from ``j`` to ``j + 1``): ``base`` (its
     life on its own measure) read at the measure used by then, ``exposure[j]`` of it over phase
     ``j``, evenly. Past the last phase it goes on at the last phase's pace (one unit a unit when
@@ -73,8 +83,6 @@ class OnMissionClock:
         return 1.0 - self.sf(x)
 
     def Hf(self, x, *args, **kwargs) -> np.ndarray:
-        from repyability.rbd._mission_settings import _hazard
-
         x = np.asarray(x, dtype=float)
         return np.reshape(_hazard(self.base, np.ravel(self.used(x))), x.shape)
 

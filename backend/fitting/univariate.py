@@ -9,7 +9,7 @@ from typing import Optional
 import numpy as np
 import pandas as pd
 
-from backend import gof_test, levels, np_life, param_intervals
+from backend import fit_state, gof_test, levels, np_life, param_intervals
 from backend.method_labels import note_fit
 from backend.errors import client_message
 from backend.warn_capture import collect_warnings
@@ -145,7 +145,7 @@ def _fit_distribution(
         if mpp_words(options):
             result["mpp"] = {"plotting_position": options.get("heuristic") or DEFAULT_MPP_POSITION,
                              "regression": options.get("rr") or DEFAULT_MPP_DIRECTION, "words": mpp_words(options)}
-    result["maximum"] = getattr(model, "maximum", None)
+    result["maximum"] = fit_state.state(model)
     if not no_max:
         # Does the distribution describe the data at all? (AIC only ranks.) The Anderson-Darling statistic only:
         # its p-value refits the model up to 200 times, so it is asked for separately, never inside a fit.

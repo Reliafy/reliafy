@@ -12,6 +12,7 @@ import numpy as np
 import pandas as pd
 from surpyval.recurrent import NonParametricCounting
 
+from backend import fit_state
 from backend.errors import client_message
 from backend.fitting import FitError, _json_safe, surpyval_unit
 from backend.optional import left_out
@@ -489,7 +490,7 @@ def _fit_nhpp(model_id: str, inputs: dict, unit: str | None = None):
     with ignore_warnings(UserWarning):
         # an unverified maximum is retried below
         para = fitter.fit(**inputs, unit=u)
-    if getattr(para, "maximum", "verified") == "verified":
+    if fit_state.passed(para):
         return para
     scale = float(np.max(inputs["x"])) if np.size(inputs["x"]) else 0.0
     if not np.isfinite(scale) or scale <= 0:

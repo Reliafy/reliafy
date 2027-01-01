@@ -176,7 +176,7 @@ function EffectsTab({ result, name }) {
     ratio: c.ratio, lo: c.ratio_ci?.[0] ?? null, hi: c.ratio_ci?.[1] ?? null, p: c.p_value, level: ciPct(result),
   }));
   const words = effectsByMode(reg, ciPct(result));
-  const failed = reg.maximum && reg.maximum !== "verified";
+  const failed = !fitPassed(reg);
   return (
     <PlotPanel
       plot={(
@@ -452,8 +452,13 @@ function GrayCheck({ gray, unit }) {
   );
 }
 
+// "not proven" passed every check of a maximum; only a proof is missing (backend/fit_state.py).
+function fitPassed(reg) {
+  return !reg.maximum || ["verified", "not proven", "not applicable"].includes(reg.maximum);
+}
+
 function RegressionCheck({ reg }) {
-  const ok = !reg.maximum || reg.maximum === "verified";
+  const ok = fitPassed(reg);
   const notes = reg.warnings || [];
   return (
     <CheckCard question="Did the regression fit?" term={reg.model === "Cox" ? "cause-specific Cox" : "Fine-Gray"}

@@ -28,6 +28,7 @@ import numpy as np
 import pandas as pd
 import surpyval
 
+from backend import fit_state
 from backend.fitting import FitError, _json_safe, surpyval_unit
 from backend.method_labels import note_fit
 from backend.numbers import exp_interval
@@ -615,7 +616,7 @@ def fit(df: pd.DataFrame, mapping: dict, model_id: str, unit: str = "", gof_test
         payload = plain_renewal_payload(np_model, live, gap_fit, inputs, opts, unit)
     else:
         payload = renewal_payload(np_model, live, inputs, model_id, opts, unit, gof_test)
-    if getattr(live, "maximum", "verified") not in ("verified", "not applicable"):
+    if not fit_state.passed(live):
         payload["fit_warning"] = ("The fit didn't reach a verified best fit (the likelihood may have no maximum, "
                                   "or the search stalled): treat these numbers with care, or try another model.")
     return payload, live

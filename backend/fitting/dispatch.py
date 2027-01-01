@@ -10,7 +10,7 @@ import numpy as np
 import pandas as pd
 from surpyval.univariate.information_criteria import ic_sample_size
 
-from backend import correlated_lives, exact_exponential, gof_test, levels, life_bounds, param_intervals
+from backend import correlated_lives, exact_exponential, fit_state, gof_test, levels, life_bounds, param_intervals
 from backend import two_clocks
 from backend.units import canonical_unit, unit_in_text
 from backend import regression_diagnostics
@@ -424,7 +424,7 @@ def _fit_best(df: pd.DataFrame, mapping: dict, options: Optional[dict] = None, *
         ad = gof_test.statistic(model)
         row = {"id": dist_id, "name": entry["name"], "k": _param_count(model, kwargs), **scores,
                **({"ad": ad} if ad is not None else {})}
-        (local if getattr(model, "maximum", None) == LOCAL_MAXIMUM else ranking).append(row)
+        (local if fit_state.state(model) == LOCAL_MAXIMUM else ranking).append(row)
 
     mixtures = {}  # candidate id -> (base id, fitted SurPyval mixture)
     mixture_ranking = []
@@ -442,7 +442,7 @@ def _fit_best(df: pd.DataFrame, mapping: dict, options: Optional[dict] = None, *
             failed.append({"id": cid, "name": label, "reason": _short_reason(
                 client_message(exc).splitlines() or [type(exc).__name__])})
             continue
-        if getattr(raw, "maximum", "verified") != "verified":
+        if not fit_state.passed(raw):
             # As SurPyval's fit_best sets it aside: a likelihood with no
             # maximum, or a search that stopped short, ranks nothing.
             failed.append({"id": cid, "name": label,

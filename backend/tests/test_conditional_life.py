@@ -113,7 +113,7 @@ def test_mean_remaining_life_of_an_exponential_is_its_mean_by_hand():
 
 def test_mean_remaining_life_is_refused_where_infinite_or_unknown():
     with pytest.raises(ValueError, match="infinite"):
-        cl.mean_remaining_life(Weibull.fit(X, C, lfp=True), 30)
+        cl.mean_remaining_life(Weibull.from_params([40, 2], lfp_p=0.8), 30)
     with pytest.raises(ValueError, match="non-parametric"):
         cl.mean_remaining_life(KaplanMeier.fit(X, C), 30)
     with pytest.raises(ValueError):

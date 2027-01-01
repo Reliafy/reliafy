@@ -28,6 +28,7 @@ from typing import Any, Optional
 import numpy as np
 import pandas as pd
 
+from backend import fit_state
 from backend.fitting import FitError
 from backend.joint_pieces import in_pieces
 from backend.units import DAYS_PER, canonical_unit, normalize_unit, singular_unit, unit_in_text
@@ -554,7 +555,7 @@ def fit_model(items: list[dict], covariates: list[str], path_model: str = DEFAUL
             with np.errstate(all="ignore"):
                 model = fitter(path_model, link).fit_from_df(df, **kwargs)
         except (ValueError, np.linalg.LinAlgError) as exc:
-            raise FitError(str(exc)) from exc
+            raise FitError(fit_state.reason(exc)) from exc
     _with_level(model, exposure)
     notes = []
     for w in caught:
@@ -1193,7 +1194,7 @@ def results_payload(model, items: list[dict], covariates: list[str], *, path_mod
     new_path = _lift_band(new_dict["marker"], level)
     all_notes = list(summary.get("notes") or []) if summary else []
     all_notes += list(notes or []) + risk_notes
-    if model.maximum != "verified":
+    if not fit_state.passed(model):
         all_notes.insert(0, "The fit didn't reach a verified maximum of the likelihood: treat these numbers with "
                             "care, and check the data (enough failures, enough readings per unit).")
     return {
@@ -1227,8 +1228,8 @@ def results_payload(model, items: list[dict], covariates: list[str], *, path_mod
         "n_readings": int(round(model.n_readings)),
         "n_running": len(inputs),
         "last_age": _f(max_age),
-        "maximum": model.maximum,
-        "fit_ok": model.maximum == "verified",
+        "maximum": fit_state.state(model),
+        "fit_ok": fit_state.passed(model),
         "log_likelihood": _f(-model.neg_ll()) if hasattr(model, "neg_ll") else None,
         "aic": _f(model.aic()) if hasattr(model, "aic") else None,
         "confidence": 1 - ALPHA_CI,

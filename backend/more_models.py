@@ -49,6 +49,7 @@ from surpyval import (
     Weibull,
     WeibullFrailty,
 )
+from backend import fit_state
 from backend.warn_capture import collect_warnings, ignore_warnings
 from backend.numbers import exp_interval, finite_or_none as _f
 from backend.optional import left_out
@@ -600,11 +601,11 @@ def fit_flexible(distribution: str, df: pd.DataFrame, mapping: dict) -> dict:
     except fitting.FitError:
         raise
     except Exception as exc:
-        raise fitting.FitError(str(exc) or type(exc).__name__) from exc
+        raise fitting.FitError(fit_state.reason(exc) or type(exc).__name__) from exc
 
     names = list(getattr(model, "parameter_names", None) or [f"gamma_{i}" for i in range(len(model.params))])
     params = fitting._params_with_uncertainty(model, names)
-    unverified = getattr(model, "maximum", "verified") != "verified"
+    unverified = not fit_state.passed(model)
     cache_id = fitting._store_model(model, np.asarray(curves["x"], dtype=float), [])
     result = {
         "distribution": entry["name"],
@@ -619,7 +620,7 @@ def fit_flexible(distribution: str, df: pd.DataFrame, mapping: dict) -> dict:
         "spline": {"knots": [float(k) for k in np.asarray(getattr(model, "knots", []), dtype=float)],
                    "scale": getattr(model, "scale", "hazard"),
                    "n_terms": max(len(params) - 1, 0)},
-        "maximum": getattr(model, "maximum", None),
+        "maximum": fit_state.state(model),
         "fit_ok": not unverified,
     }
     rows = summary_rows(model)

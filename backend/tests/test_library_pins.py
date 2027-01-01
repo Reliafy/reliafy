@@ -1,6 +1,5 @@
-"""The library pins Reliafy runs: SurPyval 0.35 with RePyability 0.21 (which
-targets 0.31). Normally SurPyval sits at RePyability's target (the pin rule);
-0.35 ahead of it is an exception.
+"""The library pins Reliafy runs: SurPyval 0.36 with RePyability 0.23,
+which targets it (the pin rule).
 
 Bump these with the pins (requirements.txt / the lock, the Dockerfile and its
 "RePyability vX.Y" comment, and the CI workflows' commit).
@@ -15,8 +14,8 @@ import surpyval as sp
 
 from backend.services import rbd_export
 
-SURPYVAL = "0.35"
-REPYABILITY = "0.21"
+SURPYVAL = "0.36"
+REPYABILITY = "0.23"
 _ROOT = Path(__file__).resolve().parents[2]
 
 
@@ -26,7 +25,7 @@ def test_the_installed_libraries_are_the_pins():
 
 
 def test_download_as_python_installs_the_pinned_tags():
-    """The install line users are given names the released tag (v0.21), not
+    """The install line users are given names the released tag (v0.23), not
     the commit the Dockerfile pins."""
     assert rbd_export.detect_versions() == {"surpyval": SURPYVAL, "repyability": REPYABILITY}
     assert rbd_export.install_commands()[-1].endswith(f'RePyability.git@v{REPYABILITY}"')

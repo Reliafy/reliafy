@@ -25,13 +25,14 @@ def in_pieces(pred: Any) -> Any:
 
 
 def _pieces(whole: Callable) -> Callable:
-    """``whole(ages)``, giving ``(log sf, log hf)`` at flat ages, asked for :data:`PIECE` at a time."""
+    """``whole(ages, hazard)``, giving ``(log sf, log hf)`` at flat ages, asked for :data:`PIECE` at a time.
+    ``hazard`` false (SurPyval 0.36): the second isn't worked out, which takes half the time."""
 
-    def log_sf_hf(x):
+    def log_sf_hf(x, hazard=True):
         x = np.asarray(x, dtype=float)
         if x.size <= PIECE:
-            return whole(x)
-        parts = [whole(x[i:i + PIECE]) for i in range(0, x.size, PIECE)]
+            return whole(x, hazard)
+        parts = [whole(x[i:i + PIECE], hazard) for i in range(0, x.size, PIECE)]
         return np.concatenate([p[0] for p in parts]), np.concatenate([p[1] for p in parts])
 
     return log_sf_hf

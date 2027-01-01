@@ -36,17 +36,13 @@ def _alt_test(draw):
 
 
 def test_an_alt_fit_with_every_failure_in_one_cell_says_so():
-    payload, cache_id = alt.fit(_alt_test(54), {"x": "t", "c": "c"}, ["T", "V"], "weibull", "dual_power")
-    assert payload["maximum"] == "no finite maximum"
-    notice = payload["no_finite_maximum"]
-    assert notice["parameters"] == ["c", "m", "n"]  # DualPower's coefficients, by name
-    assert notice["message"] == ("These data don't pin down the model: c, m and n run to the edge of their "
-                                 "allowed range, so there is no finite estimate. "
-                                 "The numbers below aren't estimates.")
-    assert notice["suggestion"].startswith("Spread the failures across more stress levels")
-    assert notice["detail"].startswith("No finite maximum")
-    # Its standard errors and bounds mean nothing: no intervals are shown.
-    assert all(c["ci"] is None for c in payload["coefficients"] + payload["params"])
+    """SurPyval 0.36 refuses it (it used to return the numbers with a warning): why, then what to do."""
+    with pytest.raises(fitting.FitError) as err:
+        alt.fit(_alt_test(54), {"x": "t", "c": "c"}, ["T", "V"], "weibull", "dual_power")
+    text = str(err.value)
+    assert text.startswith("No finite maximum: the likelihood keeps increasing as the life-model parameters")
+    assert text.endswith("Test until units fail at another stress, or choose a life model with fewer stress parameters.")
+    assert "fixed=" not in text
 
 
 def test_an_alt_fit_with_a_maximum_carries_no_notice():
@@ -55,18 +51,23 @@ def test_an_alt_fit_with_a_maximum_carries_no_notice():
     assert "no_finite_maximum" not in payload
 
 
-def test_the_use_level_evaluation_carries_the_warning(monkeypatch):
+def test_a_model_saved_before_the_refusal_says_why_it_cant_be_used(monkeypatch):
+    """A model saved with an older SurPyval, whose data it now refuses: the reason, never an error page."""
     from backend.services import alt as alt_service
     from backend.services import datasets as datasets_service
 
     db = mongomock.MongoClient()["nomax"]
-    df = _alt_test(54)
-    ds = datasets_service.create_dataset(db, "alt", df.to_csv(index=False).encode(), "u1")
-    doc = alt_service.save_model(db, "One cell", ds, {
-        "mapping": {"x": "t", "c": "c"}, "stress_cols": ["T", "V"],
-        "distribution_id": "weibull", "life_model_id": "dual_power"}, "u1")
-    out = alt_service.evaluate(db, doc.id, [330.0, 300.0], "u1")
-    assert out["no_finite_maximum"]["parameters"] == ["c", "m", "n"]
+    ds = datasets_service.create_dataset(db, "alt", _alt_test(54).to_csv(index=False).encode(), "u1")
+    good = alt.fit(_alt_test(4), {"x": "t", "c": "c"}, ["T", "V"], "weibull", "dual_power")
+    spec = {"mapping": {"x": "t", "c": "c"}, "stress_cols": ["T", "V"],
+            "distribution_id": "weibull", "life_model_id": "dual_power"}
+    with monkeypatch.context() as m:
+        m.setattr(alt_service.alt_fit, "fit", lambda *a, **k: good)
+        m.setattr(alt_service.alt_fit, "serialize_live", lambda cache_id: None)  # saved before models were kept whole
+        doc = alt_service.save_model(db, "One cell", ds, spec, "u1")
+    alt_service._LIVE.pop(doc.id)
+    with pytest.raises(fitting.FitError, match="Test until units fail at another stress"):
+        alt_service.evaluate(db, doc.id, [330.0, 300.0], "u1")
 
 
 def _separated(seed=3, n=60):
@@ -77,19 +78,35 @@ def _separated(seed=3, n=60):
     return pd.DataFrame({"t": t, "c": c, "grp": c, "age": rng.normal(size=n)})
 
 
-def test_a_regression_fit_names_the_covariate_that_runs_off():
-    r = fitting.fit("weibull_ph", _separated(), {"x": "t", "c": "c"}, ["grp", "age"])
-    assert r["maximum"] == "no finite maximum"
-    notice = r["no_finite_maximum"]
-    assert notice["parameters"] == ["grp"]
-    assert notice["message"].startswith(
-        "These data don't pin down the model: grp runs to the edge of its allowed range, so there is no finite estimate.")
-    assert "remove or coarsen it" in notice["suggestion"]
-    assert all(c["ci"] is None for c in r["coefficients"] + r["params"])
-    # An ordinary regression fit reports its verified maximum, and no notice.
-    ok = fitting.fit("weibull_ph", _separated().assign(grp=np.arange(60) % 2), {"x": "t", "c": "c"},
-                     ["grp", "age"])
-    assert ok["maximum"] == "verified" and "no_finite_maximum" not in ok
+@pytest.mark.parametrize("model", ["weibull_ph", "cox_ph", "lognormal_aft"])
+def test_a_regression_fit_names_the_covariate_that_runs_off(model):
+    with pytest.raises(fitting.FitError) as err:
+        fitting.fit(model, _separated(), {"x": "t", "c": "c"}, ["grp", "age"])
+    text = str(err.value)
+    assert "the coefficient of 'grp'" in text
+    assert text.endswith("Merge the group with no failures into another, or leave that covariate out.")
+    assert "penalizer" not in text and "CoxPH" not in text
+    # An ordinary regression fit reports its maximum, and no notice.
+    ok = fitting.fit(model, _separated().assign(grp=np.arange(60) % 2), {"x": "t", "c": "c"}, ["grp", "age"])
+    assert ok["maximum"] in ("verified", "not proven") and "no_finite_maximum" not in ok
+
+
+@pytest.mark.parametrize("text, words", [
+    ("The Weibull likelihood has no maximum on this data: a single failure time (10) is consistent with every "
+     "observation. Provide observations that disagree about when the failures happened, or fix beta with "
+     "`fixed={'beta': ...}`.",
+     "The Weibull likelihood has no maximum on this data: a single failure time (10) is consistent with every "
+     "observation. Provide observations that disagree about when the failures happened."),
+    ("No finite maximum: no unit failed, so every life grows. A fit needs a failure. Use surpyval.weibayes(x).",
+     "No finite maximum: no unit failed, so every life grows. A fit needs at least one failure."),
+])
+def test_a_refusals_advice_has_no_python_in_it(text, words):
+    from surpyval.utils.no_maximum import NoFiniteMaximumError
+
+    from backend import errors, fit_state
+
+    assert fit_state.refusal(NoFiniteMaximumError(text)) == errors.client_message(NoFiniteMaximumError(text)) == words
+    assert fit_state.refusal(ValueError(text)) is None and fit_state.reason(ValueError("as is")) == "as is"
 
 
 # SurPyval's #487 sample: the offset Weibull's likelihood rises all the way to
@@ -143,11 +160,11 @@ def test_best_fit_names_the_reason_in_its_failed_list():
 
 
 def test_mcp_leads_with_it_and_drops_the_metrics():
-    r = fitting.fit("weibull_ph", _separated(), {"x": "t", "c": "c"}, ["grp", "age"])
+    r = fitting.fit("weibull", pd.DataFrame({"t": RUN_ONTO_FIRST}), {"x": "t"}, options={"offset": True})
     out = _fit_summary(r)
     assert list(out)[:3] == ["fit_ok", "maximum", "warning"]
     assert out["fit_ok"] is False and out["maximum"] == "no finite maximum"
-    assert "grp runs to the edge of its allowed range" in out["warning"] and "Don't quote" in out["warning"]
+    assert "gamma runs to the edge of its allowed range" in out["warning"] and "Don't quote" in out["warning"]
     assert out["metrics"] is None and "no finite maximum" in out["metrics_omitted"]
     ok = _fit_summary(fitting.fit("weibull", pd.DataFrame({"t": [120, 340, 510, 700, 980]}), {"x": "t"}))
     assert ok["maximum"] == "verified" and "fit_ok" not in ok

@@ -10,8 +10,8 @@ too). This module only picks the row and shapes those numbers; it computes
 nothing itself.
 
 Cox PH is semi-parametric: its baseline is a step curve estimated from the
-failures, with no parameters to carry the uncertainty through, so SurPyval
-gives it no ``cb`` and Reliafy shows no band or B-lives for it (its ``qf`` is
+failures, with no parameters to carry the uncertainty through, so
+Reliafy shows no band or B-lives for it (its ``qf`` is
 an event time on a curve that often stops short of 0). The app says so in
 words rather than showing nothing.
 """
@@ -36,13 +36,13 @@ STRATIFIED_NOTE = (
     "No confidence band: each stratum of a stratified Cox model has its own step-curve baseline, with no "
     "parameters to carry the uncertainty through.")
 NO_MTTF_NOTE = "MTTF: none at these covariates — the model's reliability never falls to 0."
-# The regressions of #179 (semi-parametric, shared frailty): SurPyval bounds
-# neither their curves nor their quantiles.
+# The regressions of #179 (semi-parametric, shared frailty): the app shows
+# bounds on neither their curves nor their quantiles.
 NO_BOUNDS_NOTE = (
-    "No confidence band: SurPyval doesn't bound this model's curves (a semi-parametric or shared-frailty "
+    "No confidence band: Reliafy doesn't bound this model's curves (a semi-parametric or shared-frailty "
     "regression). Fit Weibull PH (or another parametric model) on the same covariates for a band.")
 NO_BOUNDS_LIFE_NOTE = (
-    "No B-lives with bounds: SurPyval doesn't bound this model's quantiles (a semi-parametric or "
+    "No B-lives with bounds: Reliafy doesn't bound this model's quantiles (a semi-parametric or "
     "shared-frailty regression). Fit Weibull PH (or another parametric model) on the same covariates for "
     "B-lives and a confidence band.")
 
@@ -140,9 +140,19 @@ def is_regression(entry: Optional[dict]) -> bool:
     return bool(entry and entry.get("fields"))
 
 
+#: The regressions the app shows no band or B-lives for (SurPyval's classes of Cox PH and of #179's).
+_NO_BANDS = frozenset({"SemiParametricRegressionModel", "AdditiveHazardsModel", "ProportionalOddsModel",
+                       "BuckleyJamesModel", "FrailtyModel", "CoxFrailtyModel"})
+
+
 def has_bands(model) -> bool:
     """Whether SurPyval bounds this regression model's curves: the
-    parametric families do; Cox PH (stratified or not) doesn't."""
+    parametric families do; Cox PH (stratified or not) doesn't.
+
+    From 0.36 SurPyval also bounds the semi-parametric and shared-frailty regressions. The app doesn't show
+    those yet (the model page, the calculator and the notes say why there is none), so they stay without."""
+    if type(model).__name__ in _NO_BANDS:
+        return False
     return model is not None and callable(getattr(model, "cb", None)) and callable(
         getattr(model, "quantile_cb", None))
 

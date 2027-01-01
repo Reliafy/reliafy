@@ -352,6 +352,12 @@ def test_fit_all_regression_models(dist_id):
         # A shared-frailty model needs its Group by column (#179).
         df = df.assign(site=[f"S{i % 8}" for i in range(len(df))])
         mapping["group"] = "site"
+    if REGRESSION_MODELS[dist_id].get("cure"):
+        # A share that never fails needs units that outlast the rest: one in three, watched well past the
+        # last failure (SurPyval 0.36 refuses one where every unit failed).
+        last = df["time"].max() * 3
+        never = np.arange(len(df)) % 3 == 0
+        df = df.assign(time=np.where(never, last, df["time"]), censored=never.astype(int))
     result = fit(dist_id, df, mapping, formula="age + sex")
     json.dumps(result, allow_nan=False)
     assert result["kind"] == "regression"
@@ -568,7 +574,7 @@ def test_a_plot_of_one_failure_among_units_run_hardly_further_keeps_its_axis():
     from backend.fitting import _shape_plot
 
     x, c = [500.0] * 30 + [501.0], [-1] + [1] * 30
-    plot = _shape_plot(surpyval.Weibull.fit(x, c), surpyval.Weibull, "Turnbull")
+    plot = _shape_plot(surpyval.Weibull.fit(x, c, fixed={"beta": 2.0}), surpyval.Weibull, "Turnbull")
     assert np.exp(plot["x_range"]) == pytest.approx([125, 1000])
     assert plot["x_ticks"]["labels"] == ["125", "250", "500", "1000"]
     assert plot["y_range"][0] < plot["line"]["y"][0] < plot["line"]["y"][-1] < plot["y_range"][1]
@@ -577,5 +583,5 @@ def test_a_plot_of_one_failure_among_units_run_hardly_further_keeps_its_axis():
     # Failures at two times, or units run well past the one: the data's own range.
     for more in ([500.0] * 30 + [900.0], [500.0] * 29 + [502.0, 501.0]):
         flags = c if more[-1] == 900 else [0] + [1] * 28 + [0, 1]
-        got = _shape_plot(surpyval.Weibull.fit(more, flags), surpyval.Weibull, "Turnbull")
+        got = _shape_plot(surpyval.Weibull.fit(more, flags, fixed={"beta": 2.0}), surpyval.Weibull, "Turnbull")
         assert np.exp(got["x_range"][0]) > 450

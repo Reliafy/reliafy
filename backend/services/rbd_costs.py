@@ -78,7 +78,7 @@ def exact_breakdown(rbd, overrides: dict) -> dict:
     """The exact long-run cost rate, by category and by block.
 
     ``expected_cost_rate`` gives the total; the split is its own terms
-    (RePyability's ``_node_cost_rate``): failures × (repair + replacement),
+    (RePyability's ``_node_cost_rate``): failures × repair, those that replace it × replacement,
     preventive replacements × their cost, one test per interval, the block's
     unavailability × its downtime rate, and the system's unavailability × the
     lost-production rate. Raises ``NotImplementedError`` where RePyability
@@ -110,9 +110,10 @@ def exact_breakdown(rbd, overrides: dict) -> dict:
             # Corrective and preventive actions per unit time (a standby
             # group's units' failures, or from the crews' chain).
             failures, maintained = repy_compat.node_actions(rbd, node, availability[node])
-            for key in ("repair", "replace"):
-                if f"{key}_cost" in costs:
-                    row[key] = _mean_cost(costs[f"{key}_cost"]) * failures
+            if "repair_cost" in costs:
+                row["repair"] = _mean_cost(costs["repair_cost"]) * failures
+            if "replace_cost" in costs:
+                row["replace"] = _mean_cost(costs["replace_cost"]) * repy_compat.replacement_rate(rbd, node, failures)
             if "preventive_cost" in costs:
                 row["preventive"] = _mean_cost(costs["preventive_cost"]) * maintained
             if "inspection_cost" in costs:
@@ -122,7 +123,7 @@ def exact_breakdown(rbd, overrides: dict) -> dict:
                     row["inspection"] = (_mean_cost(costs["inspection_cost"])
                                          * repy_compat.block_cycle(rbd, node).before / schedule.interval)
                 else:
-                    row["inspection"] = _mean_cost(costs["inspection_cost"]) / rbd._inspection[node].interval
+                    row["inspection"] = _mean_cost(costs["inspection_cost"]) * repy_compat.test_rate(rbd, node)
         if costs.get("downtime_cost"):
             row["component_downtime"] = costs["downtime_cost"] * (1.0 - availability[node])
         by_block[node] = row

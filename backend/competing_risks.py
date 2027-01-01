@@ -38,6 +38,7 @@ import numpy as np
 import pandas as pd
 from surpyval import CompetingRisks, CompetingRisksProportionalHazards, CoxPH, FineGray, KaplanMeier, gray_test
 
+from backend import fit_state
 from backend.services.compare_groups import FailureModeError, _label, _named, _p_text, statuses_from_modes
 from backend.services.strategy import fmt_num
 from backend.units import unit_in_text
@@ -469,7 +470,7 @@ def _gray(prep: dict, horizon: float, group_column: str, us: str) -> dict:
                         "significant": p is not None and p < SIGNIFICANCE})
         except Exception as exc:  # noqa: BLE001 - one mode failing shouldn't sink the rest
             left_out("competing_risks._gray#2")
-            row.update({"error": str(exc) or type(exc).__name__, "significant": False})
+            row.update({"error": fit_state.reason(exc) or type(exc).__name__, "significant": False})
         results.append(row)
     name = _named(group_column)
     hits = sorted((r for r in results if r.get("significant")), key=lambda r: r["p_value"])
@@ -548,7 +549,7 @@ def _regression(kind: str, prep: dict, df: pd.DataFrame, covariates: list) -> di
             model = CompetingRisksProportionalHazards.fit_from_df(
                 frame, x_col="x", e_col="e", Z_cols=list(covariates), c_col="c", n_col="n", model=kind)
         except Exception as exc:  # noqa: BLE001 - SurPyval's reason, as the fit's error
-            raise CompetingRisksError(str(exc) or type(exc).__name__) from exc
+            raise CompetingRisksError(fit_state.reason(exc) or type(exc).__name__) from exc
         causes_sorted = sorted(getattr(model, "event_idx_map", {}), key=lambda c: model.event_idx_map[c])
         k = len(covariates)
         betas = np.asarray(model.betas, dtype=float).reshape(len(causes_sorted), k)
@@ -576,7 +577,7 @@ def _regression(kind: str, prep: dict, df: pd.DataFrame, covariates: list) -> di
                 "p_value": ps[cause][j],
             })
     out = {"model": kind, "ratio_label": RATIO_LABELS[kind], "covariates": list(covariates),
-           "coefficients": coefficients, "maximum": getattr(model, "maximum", None)}
+           "coefficients": coefficients, "maximum": fit_state.state(model)}
     if kind == "Cox":
         try:
             out["aic"] = _num(model.aic())
@@ -605,7 +606,7 @@ def fit(distribution: str, df: pd.DataFrame, mapping: dict, covariates: Optional
         with np.errstate(all="ignore"):
             model = CompetingRisks.fit(x, e, c, n, how="Kaplan-Meier")
     except Exception as exc:  # noqa: BLE001 - SurPyval's reason, as the fit's error
-        raise CompetingRisksError(str(exc) or type(exc).__name__) from exc
+        raise CompetingRisksError(fit_state.reason(exc) or type(exc).__name__) from exc
 
     grid = _grid(x)
     causes = prep["causes"]

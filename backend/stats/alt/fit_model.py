@@ -8,9 +8,9 @@ from typing import Optional
 
 import numpy as np
 import pandas as pd
-from surpyval import AcceleratedLife
+from surpyval import AcceleratedLife, Exponential
 
-from backend import levels as rule
+from backend import fit_state, levels as rule
 from backend.fitting import (
     DISTRIBUTIONS,
     FitError,
@@ -60,6 +60,24 @@ def _without_unit(label: str) -> str:
 
 
 @hides_solver_names
+def fit_surpyval(dist, life_model, **inputs):
+    """SurPyval's accelerated-life fit. Where its own starting values give a unit no chance at all (0.36 does
+    so for some Weibull and Gamma tests with one early failure at a stress), it refuses; the search then
+    starts from the Exponential's life at each stress, which is this distribution with its parameters at 1."""
+    try:
+        return AcceleratedLife(dist, life_model).fit(**inputs)
+    except ValueError as exc:
+        if "not finite at the initial parameter values" not in str(exc) or dist is Exponential:
+            raise
+        try:
+            plain = AcceleratedLife(Exponential, life_model).fit(**inputs)
+            start = np.concatenate([np.ones(len(dist.parameter_names)), np.asarray(plain.params, dtype=float)[1:]])
+            return AcceleratedLife(dist, life_model).fit(**inputs, init=start)
+        except Exception:  # noqa: BLE001 - no start found: SurPyval's first refusal says why
+            left_out("alt.fit_surpyval")
+            raise exc from None
+
+
 def fit(
     df: pd.DataFrame,
     mapping: dict,
@@ -118,7 +136,7 @@ def fit(
     dist = DISTRIBUTIONS[distribution_id]["dist"]
     try:
         with collect_warnings() as caught:
-            model = note_fit(AcceleratedLife(dist, entry["model"]).fit(**inputs, unit=surpyval_unit(unit)))
+            model = note_fit(fit_surpyval(dist, entry["model"], **inputs, unit=surpyval_unit(unit)))
         reissue_deprecations(caught)
     except FitError:
         raise
@@ -131,7 +149,7 @@ def fit(
             pd.to_numeric(df[c_col], errors="coerce").fillna(0).to_numpy(float)
             if c_col in df.columns else None,
             DISTRIBUTIONS[distribution_id]["name"], getattr(dist, "support", (0.0, np.inf)))
-        raise FitError(msg or str(exc) or f"{type(exc).__name__}") from exc
+        raise FitError(msg or fit_state.reason(exc) or f"{type(exc).__name__}") from exc
 
     payload = _build_payload(
         model, inputs, distribution_id, life_model_id, unit, stress_cols, labels,
@@ -148,7 +166,7 @@ def fit(
     # levels; the use-level extrapolation of such a fit means nothing.
     pm = getattr(entry["model"], "phi_param_map", {}) or {}
     names = [n for n, _ in sorted(pm.items(), key=lambda kv: kv[1])]
-    payload["maximum"] = getattr(model, "maximum", None)
+    payload["maximum"] = fit_state.state(model)
     notice = no_maximum_notice(model, caught, names, kind="alt")
     if notice:
         payload["no_finite_maximum"] = notice
@@ -188,9 +206,9 @@ def refit(inputs: dict, distribution_id: str, life_model_id: str):
     dist = DISTRIBUTIONS[distribution_id]["dist"]
     try:
         with ignore_warnings():
-            return note_fit(AcceleratedLife(dist, LIFE_MODELS[life_model_id]["model"]).fit(**inputs))
+            return note_fit(fit_surpyval(dist, LIFE_MODELS[life_model_id]["model"], **inputs))
     except Exception as exc:  # noqa: BLE001 - surface SurPyval's message
-        raise FitError(str(exc) or type(exc).__name__) from exc
+        raise FitError(fit_state.reason(exc) or type(exc).__name__) from exc
 
 
 def _build_payload(

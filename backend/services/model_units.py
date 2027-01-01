@@ -39,6 +39,7 @@ from typing import Optional
 
 import numpy as np
 
+from backend.services.repy_compat import OwnLife
 from backend.units import canonical_unit, conversion_note, normalize_unit, singular_unit, unit_factor, unit_in_text
 
 # Per distribution, how each parameter converts: "mul" (× c), "div" (÷ c), "log" (+ ln c);
@@ -197,7 +198,7 @@ class _Name:
         self.name = name
 
 
-class TimeScaled:
+class TimeScaled(OwnLife):
     """A life read on a clock ``c`` times finer (``T = c·t``): every function of time at
     ``T / c``, densities and rates divided by ``c``, lives and draws multiplied by it."""
 
