@@ -58,6 +58,12 @@ a line saying what it was like: the model type, sizes as ranges (`100-999`
 rows), facts that apply (some units still running) and how it ended. Never a name
 or a value. `LOG_FACTS=false` turns these lines off.
 
+A refusal (a 4xx answer, or an agent's call turned down) says which check
+refused: its place in the code, and as much of the message as is word for word
+in the app's own code, stopping where anything of yours begins ("Provide a CSV
+file or a dataset_id."). Wherever the app carries on without something, or
+falls back to a default, a line says where.
+
 When something fails, the message a person sees carries a reference
 (`E-7F3K2`, or the request's id): search the logs for it. A background
 calculation's lines share a `job` id with the request that started it, and a

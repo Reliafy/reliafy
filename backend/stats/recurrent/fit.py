@@ -12,6 +12,7 @@ import numpy as np
 import pandas as pd
 from surpyval.recurrent import NonParametricCounting
 
+from backend import log_facts
 from backend import fit_state
 from backend.errors import client_message
 from backend.fitting import FitError, _json_safe, surpyval_unit
@@ -97,6 +98,7 @@ def _fit_panel(df: pd.DataFrame, mapping: dict, model_id: str, unit: str, gof_te
     return _json_safe(payload), store_live(para)
 
 
+@log_facts.logged("fit", log_facts.repairable_facts)
 @hides_solver_names
 def fit(df: pd.DataFrame, mapping: dict, model_id: str = "crow_amsaa", unit: str = "",
         gof_test: bool = True, options: dict | None = None, windows=None,

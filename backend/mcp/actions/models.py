@@ -9,6 +9,7 @@ from mcp.server.mcpserver import Context
 from mcp.server.mcpserver.exceptions import ToolError
 from pydantic import Field
 
+from backend.optional import noted
 from backend import competing_risks
 from backend import correlated_lives
 from backend import fitting
@@ -100,6 +101,7 @@ def get_model(
             try:
                 metrics = _live_metrics(models_service._live_cache_id(db, m.id, owners))
             except Exception:  # noqa: BLE001 - metrics are a convenience
+                noted("mcp.actions.models.get_model")
                 metrics = None
         out = {**_life_brief(m), "params": r.get("params", []), "gof": {g["id"]: g["value"] for g in r.get("gof") or []},
                "metrics": metrics}

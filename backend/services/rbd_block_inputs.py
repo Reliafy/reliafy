@@ -28,6 +28,7 @@ from typing import Optional
 import numpy as np
 from scipy.optimize import brentq
 
+from backend.optional import noted
 from backend.fitting import DISTRIBUTIONS
 from backend.warn_capture import ignore_warnings
 
@@ -155,6 +156,7 @@ def from_mean(distribution_id: str, mean: float, given: Optional[dict] = None) -
             with np.errstate(all="ignore"), ignore_warnings():
                 return _finite(model.mean())
         except Exception:  # noqa: BLE001 - outside the parameter's range
+            noted("services.rbd_block_inputs.mean_at")
             return None
 
     # The mean is monotone in the free parameter: solve on the log of the

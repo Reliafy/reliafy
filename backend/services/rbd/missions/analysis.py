@@ -6,6 +6,7 @@ from __future__ import annotations
 
 from typing import Any, Callable, Optional
 
+from backend import log_facts
 from backend.services import covariate_binding as cb
 from backend.services import model_units, rbd_phases, rbd_tvc
 from backend.services.rbd_analysis import AnalysisError
@@ -128,6 +129,7 @@ def needs_message(needs: list[dict]) -> str:
     return "Set the covariates these blocks need first: " + " · ".join(parts) + "."
 
 
+@log_facts.logged("calculation", log_facts.mission_facts)
 def analyze(db, owner_id, graph: dict, phases, covariates: Optional[dict] = None,
             inputs_for: Optional[Callable[[dict], list]] = None, weakest: bool = True,
             current_state: Optional[dict] = None, age_now: Optional[dict] = None) -> dict:

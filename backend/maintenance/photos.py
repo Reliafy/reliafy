@@ -29,6 +29,7 @@ from datetime import datetime, timedelta, timezone
 
 from PIL import Image, ImageCms, ImageOps
 from PIL import JpegImagePlugin, MpoImagePlugin, PngImagePlugin, WebPImagePlugin  # noqa: F401 - FORMATS
+from backend.optional import noted
 from backend.hashing import sha256_hex as _hash
 from backend.clock import utc_now as _now
 
@@ -100,6 +101,7 @@ def _gps(exif) -> dict | None:
             return None
         return {"lat": round(lat, 6), "lon": round(lon, 6)}
     except Exception:  # noqa: BLE001 - a malformed GPS block just means no location
+        noted("maintenance.photos._gps")
         return None
 
 
@@ -108,6 +110,7 @@ def _taken_on(exif) -> str | None:
         raw = exif.get_ifd(0x8769).get(36867) or exif.get(306)
         return datetime.strptime(str(raw).strip()[:19], "%Y:%m:%d %H:%M:%S").date().isoformat()
     except Exception:  # noqa: BLE001
+        noted("maintenance.photos._taken_on")
         return None
 
 
@@ -131,6 +134,7 @@ def _to_srgb(img: Image.Image, icc: bytes | None) -> Image.Image:
             if out is not None:
                 return out
         except Exception:  # noqa: BLE001 - a broken or mismatched profile: keep the pixels
+            noted("maintenance.photos._to_srgb")
             pass
     return img.convert("RGB")
 

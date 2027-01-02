@@ -44,6 +44,8 @@ from datetime import date, datetime, timedelta, timezone
 
 import numpy as np
 
+from backend import log_facts
+from backend.optional import noted
 from backend.maintenance import service as svc
 from backend.maintenance.service import Invalid, Maintenance, class_id
 from backend.services import running_clock, spares
@@ -236,6 +238,7 @@ def _since_reading(m: Maintenance, position_id: str, counter: dict, readings: li
     try:
         return max(0.0, float(mapped["usage"].at(today)[mapped["meter"]]) - float(readings[-1]["value"]))
     except Exception:  # noqa: BLE001 - a plan that can't be read here falls back to the rate
+        noted("maintenance.forecast._since_reading")
         return None
 
 
@@ -353,6 +356,7 @@ def _stocking_options(service_level, lead_time_days, review_days) -> dict:
         raise Invalid(str(exc)) from None
 
 
+@log_facts.logged("calculation", log_facts.only("class_forecast"))
 def class_forecast(m: Maintenance, position_class, period: str = "month", periods=12, service_level=None,
                    lead_time_days=None, review_days=None) -> dict:
     """The class's failure forecast: see the module docstring. Cached briefly.

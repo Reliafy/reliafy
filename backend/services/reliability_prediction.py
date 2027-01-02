@@ -52,6 +52,7 @@ import math
 import uuid
 from typing import Any
 
+from backend import log_facts
 from backend.db import from_doc, to_doc
 from backend.library import schema as library_schema
 from backend.library import record_covariates
@@ -498,6 +499,7 @@ def _pareto(rows: list[tuple[str, float, dict]], total: float) -> list[dict]:
     return out
 
 
+@log_facts.logged("calculation", log_facts.only("prediction"))
 def compute(lines: Any, environment: Any = DEFAULT_ENVIRONMENT, mission_time: Any = DEFAULT_MISSION_HOURS) -> dict:
     """The parts count for ``lines`` in ``environment`` (a handbook symbol
     such as GF) with reliability at ``mission_time`` hours. Lines without a

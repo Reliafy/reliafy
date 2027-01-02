@@ -37,20 +37,32 @@ logger = logging.getLogger("reliafy.step")
 
 _SIZE, _FLAG = "size", "flag"
 
-STEPS = frozenset({"fit", "calculation", "diagram", "upload"})
 _BLOCKS = frozenset({"component", "input", "output", "knode", "junction", "series", "parallel", "standby",
                      "loadshare", "subsystem"})
 _CALCULATIONS = frozenset({"availability", "sensitivity", "intervals", "alt_bounds", "measures", "calendar",
-                           "test_plan", "joint_fit"})
+                           "test_plan", "joint_fit",
+                           # fits beyond the life distributions
+                           "repairable", "degradation", "wear", "accelerated_life",
+                           # diagrams and trees
+                           "mission", "fault_tree", "repair_availability",
+                           # decisions
+                           "replacement", "replacement_options", "failure_finding", "demonstration_test",
+                           "compare", "prediction", "maintainability", "task_interval",
+                           # forecasts
+                           "quick_forecast", "fleet_forecast", "class_forecast", "position_forecast",
+                           "asset_forecast"})
+_SHEETS = frozenset({"history", "hierarchy", "parts", "item_classes", "conditions", "failure_reports", "rcm"})
 _FILES = frozenset({"csv", "tsv", "txt", "xlsx", "xlsm", "xls", "json", "xml", "mdb", "accdb"})
 
 #: Every fact that may be written, and its shape: a size, a yes/no, or the
 #: words it may be.
 FACTS: dict[str, Any] = {
-    "model": None,  # a distribution's id: see _models()
+    "model": None, "life_model": None,  # a model's id: see _models()
+    "sheet": _SHEETS,
     "calculation": _CALCULATIONS, "blocks_used": _BLOCKS, "file": _FILES,
     "rows": _SIZE, "columns": _SIZE, "covariates": _SIZE, "blocks": _SIZE, "links": _SIZE,
-    "simulations": _SIZE, "kilobytes": _SIZE,
+    "simulations": _SIZE, "kilobytes": _SIZE, "phases": _SIZE, "units": _SIZE, "periods": _SIZE,
+    "preview": _FLAG,
     "censored": _FLAG, "intervals": _FLAG, "truncated": _FLAG, "counts": _FLAG, "formula": _FLAG,
     "offset": _FLAG, "zero_inflated": _FLAG, "limited_failure": _FLAG, "fixed_parameters": _FLAG,
 }
@@ -81,17 +93,21 @@ def band(n: Any) -> str | None:
 @functools.lru_cache(maxsize=1)
 def _models() -> frozenset[str]:
     """The ids of the models the app ships (never a name a person gave one)."""
-    from backend import competing_risks, correlated_lives, two_clocks
+    from backend import (competing_risks, correlated_lives, degradation, joint, recurrent_models,
+                         two_clocks, wear_process)
     from backend.fitting import BEST_ID, DISCRETE, DISTRIBUTIONS
     from backend.fitting.distributions import NONPARAMETRIC, REGRESSION_MODELS
+    from backend.stats.alt.models import LIFE_MODELS
+    from backend.stats.recurrent.models import MODELS as RECURRENT
 
     return frozenset({BEST_ID, competing_risks.NONPARAMETRIC_ID}).union(
         DISTRIBUTIONS, DISCRETE, NONPARAMETRIC, REGRESSION_MODELS, competing_risks.CR_MODELS,
-        correlated_lives.FAMILIES, two_clocks.MODELS)
+        correlated_lives.FAMILIES, two_clocks.MODELS, RECURRENT, recurrent_models.EXTRA_MODELS, LIFE_MODELS,
+        degradation.PATH_MODELS, degradation.PROCESS_PATHS, wear_process.PROCESSES, joint.PATHS)
 
 
 def _word(key: str, value: Any) -> str:
-    words = _models() if key == "model" else FACTS[key]
+    words = _models() if FACTS[key] is None else FACTS[key]
     return value if isinstance(value, str) and value in words else "other"
 
 
@@ -149,7 +165,7 @@ def _write(name: str, facts: dict, seconds: float, failure: BaseException | None
         else:
             # Type and place only, never the message (structured_log).
             logger.info("Step failed: %s", type(failure).__name__, extra={**extra, "failure": failure})
-    except Exception:  # noqa: BLE001 - a log line never fails the work it describes
+    except Exception:  # noqa: BLE001 - quiet: logging's own code never fails or logs about itself
         pass
 
 
@@ -163,7 +179,7 @@ def logged(name: str, describe: Callable[..., dict]) -> Callable:
                 return fn(*args, **kwargs)
             try:
                 facts = describe(*args, **kwargs)
-            except Exception:  # noqa: BLE001 - the facts are optional
+            except Exception:  # noqa: BLE001 - quiet: logging's own code never fails or logs about itself
                 facts = {}
             with step(name, **facts):
                 return fn(*args, **kwargs)
@@ -188,6 +204,61 @@ def graph_facts(graph: Any, *_: Any, n_simulations: Any = None, **__: Any) -> di
     nodes = (graph or {}).get("nodes") or []
     return {"blocks": len(nodes), "links": len(graph.get("edges") or []),
             "blocks_used": [n.get("type") for n in nodes if isinstance(n, dict)], "simulations": n_simulations}
+
+
+def _table_fit(calculation: str, df: Any, mapping: Any, model: Any = None, life_model: Any = None) -> dict:
+    """Any other fit of a table: which kind, which model and how big."""
+    return {"calculation": calculation, **fit_facts(model, df, mapping), "life_model": life_model}
+
+
+# What each of these fits was asked to do: the first arguments are the fit's own.
+
+def repairable_facts(df: Any, mapping: dict, model_id: str = "crow_amsaa", *_: Any, **__: Any) -> dict:
+    return _table_fit("repairable", df, mapping, model_id)
+
+
+def degradation_facts(df: Any, mapping: dict, threshold: Any = None, path: str = "best", *_: Any, **__: Any) -> dict:
+    return _table_fit("degradation", df, mapping, path)
+
+
+def wear_facts(df: Any, mapping: dict, threshold: Any, process: str, *_: Any, **__: Any) -> dict:
+    return _table_fit("wear", df, mapping, process)
+
+
+def accelerated_facts(df: Any, mapping: dict, stress_cols: list, distribution_id: str = "weibull",
+                      life_model_id: str = "arrhenius", *_: Any, **__: Any) -> dict:
+    return {**_table_fit("accelerated_life", df, mapping, distribution_id, life_model_id),
+            "covariates": len(stress_cols or ())}
+
+
+def mission_facts(db: Any, owner_id: Any, graph: Any, phases: Any = None, *_: Any, **__: Any) -> dict:
+    return {"calculation": "mission", **graph_facts(graph), "phases": len(phases or ())}
+
+
+def intervals_facts(graph: Any, *_: Any, **__: Any) -> dict:
+    return {"calculation": "intervals", **graph_facts(graph)}
+
+
+def repair_availability_facts(graph: Any, *_: Any, **__: Any) -> dict:
+    return {"calculation": "repair_availability", **graph_facts(graph)}
+
+
+def only(calculation: str) -> Callable[..., dict]:
+    """``describe`` for a calculation whose arguments say nothing worth logging."""
+    return lambda *_, **__: {"calculation": calculation}
+
+
+def sheet(kind: str, at: int = 1, preview: bool = True) -> Callable[..., dict]:
+    """``describe`` for an import: which kind of sheet, how many rows (argument
+    number ``at``) and whether it was only checked (``dry_run``, ``preview``
+    when the caller doesn't say)."""
+    def describe(*args: Any, **kwargs: Any) -> dict:
+        rows: Any = args[at] if len(args) > at else kwargs.get("rows")
+        if isinstance(rows, dict):  # a workbook: every sheet's rows
+            rows = [r for part in rows.values() if isinstance(part, list) for r in part]
+        dry = args[at + 1] if len(args) > at + 1 and isinstance(args[at + 1], bool) else kwargs.get("dry_run", preview)
+        return {"sheet": kind, "rows": len(rows) if hasattr(rows, "__len__") else None, "preview": dry}
+    return describe
 
 
 def calculation_facts(kind: str, request: dict) -> dict:

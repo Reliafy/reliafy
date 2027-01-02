@@ -10,6 +10,7 @@ from mcp.server.mcpserver import Context
 from mcp.server.mcpserver.exceptions import ToolError
 from pydantic import BaseModel, ConfigDict, Field
 
+from backend.optional import noted
 from backend.services import access as access_service
 from backend.services import availability_answer
 from backend.services import rbd_network
@@ -206,6 +207,7 @@ def _structure_summary(graph: dict) -> str:
     try:
         line = rbd_structure.structure_line(graph)
     except Exception:  # noqa: BLE001 - a summary never fails the write
+        noted("mcp.actions.rbd_build._structure_summary")
         line = None
     if line:
         return line
@@ -494,6 +496,7 @@ def edit_rbd(
         known = {availability_answer.agent_text(w)
                  for w in rbds_service.validate_graph(db, rbd.graph or {}, owners).get("warnings") or []}
     except Exception:  # pragma: no cover - a malformed saved draft: report everything
+        noted("mcp.actions.rbd_build.edit_rbd")
         known = set()
     # A run of like blocks in series is one warning naming every block, so an
     # edit that renames or removes one block rewords it (or splits it in two).

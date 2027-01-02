@@ -12,6 +12,7 @@ analysis says so where it matters.
 
 from __future__ import annotations
 
+from backend.optional import noted
 from typing import Any, Callable, Optional
 
 #: Keys of a block's model that come from its saved model's fit.
@@ -114,6 +115,7 @@ def refresh_graph(graph: Any, lookup: Callable[[str], Any], wear_lookup: Optiona
             try:
                 seen[ref] = lookup(ref)
             except Exception:  # noqa: BLE001 - an unreadable model keeps the block's copy
+                noted("services.rbd_live_models.saved_of")
                 seen[ref] = None
         return seen[ref]
 
@@ -133,6 +135,7 @@ def refresh_graph(graph: Any, lookup: Callable[[str], Any], wear_lookup: Optiona
                     try:
                         seen[wref] = wear_lookup(wref.split(":", 1)[1])
                     except Exception:  # noqa: BLE001 - an unreadable model keeps the block's copy
+                        noted("services.rbd_live_models.refresh_graph")
                         seen[wref] = None
                 new = current_wear(model, seen[wref])
                 if new != model:

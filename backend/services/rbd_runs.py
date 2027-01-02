@@ -36,6 +36,7 @@ import time
 from datetime import datetime, timedelta
 from typing import Optional
 
+from backend.optional import noted
 from backend import config
 from backend.services import runtime_quote
 from backend.clock import utc_now as _now
@@ -186,6 +187,7 @@ def engines_here(result: Optional[dict] = None) -> dict:
 
         sv_version = getattr(surpyval, "__version__", None)
     except Exception:  # noqa: BLE001
+        noted("services.rbd_runs.engines_here")
         sv_version = None
     return {"repyability": (result or {}).get("repyability_version") or _repyability_version(),
             "surpyval": sv_version}
@@ -515,6 +517,7 @@ def _inputs(db, ctx, job: dict) -> dict:
                 changed = (rbds_service.canonical_analysis_graph(graph)
                            != rbds_service.canonical_analysis_graph(doc.get("graph") or {}))
             except Exception:  # noqa: BLE001
+                noted("services.rbd_runs._inputs")
                 changed = None
     return {
         "blocks": blocks,

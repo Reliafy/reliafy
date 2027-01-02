@@ -26,6 +26,7 @@ from __future__ import annotations
 import io
 
 import numpy as np
+from backend.optional import noted
 from backend.maintenance import model_basis
 from backend.maintenance.core import errors as _errors
 
@@ -289,6 +290,7 @@ def _class_prior(sp, distribution: str, class_rows: list[dict], trust: str, cls:
         mle = dist.fit(x=cx, c=cc, unit=surpyval_unit(unit))  # the class's lives, in the fit's unit
         params = dict(zip(dist.parameter_names, [float(v) for v in mle.params]))
     except Exception:  # noqa: BLE001 - without the class's own fit there's no centre for the wide priors
+        noted("maintenance.fit_life._class_prior")
         mle = None
     if (weight < 1 or force_wide) and params:
         wide = {}
@@ -322,6 +324,7 @@ def _sf_lower_at(live_id, t: float):
     try:
         lower = fitting.confidence_bounds(live_id, on="sf", bound="lower", at=[t]).get("lower")
     except Exception:  # noqa: BLE001 - the answer stands without its bound
+        noted("maintenance.fit_life._sf_lower_at")
         return None
     v = lower[0] if lower else None
     return float(v) if v is not None and np.isfinite(v) else None
@@ -361,6 +364,7 @@ def _mle(p, rows: list[dict], counts: dict, distribution: str, unit: str, data: 
         cb = fitting.confidence_bounds((res.get("functions") or {}).get("model_id"), on="sf")
         out_curves["sf_lower"], out_curves["sf_upper"] = cb.get("lower"), cb.get("upper")
     except Exception:  # noqa: BLE001 - the line stands without its band
+        noted("maintenance.fit_life._mle")
         pass
     from backend.services.bayes_life import num
 

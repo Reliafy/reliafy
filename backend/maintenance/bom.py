@@ -49,6 +49,7 @@ import csv
 import io
 import re
 
+from backend import log_facts
 from backend.maintenance import importer
 from backend.maintenance.service import (
     MAX_AMOUNT, MAX_COMPONENTS_EACH, MAX_PART_LEVELS, MAX_STRUCTURE_LEVELS, Invalid, Maintenance, _key, _number,
@@ -593,6 +594,7 @@ def plan(m: Maintenance, header: list[str], rows: list[dict], mapping: dict | No
             "parts": parts}
 
 
+@log_facts.logged("import", log_facts.sheet("parts", at=2))
 def run(m: Maintenance, header: list[str], rows: list[dict], dry_run: bool = True, mapping: dict | None = None,
         level_names: list[str] | None = None) -> dict:
     """Import a BOM (see plan). With any error, or dry_run, nothing is written.

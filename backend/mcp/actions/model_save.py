@@ -10,6 +10,7 @@ from mcp.server.mcpserver import Context
 from mcp.server.mcpserver.exceptions import ToolError
 from pydantic import Field
 
+from backend.optional import noted
 from backend import degradation as degradation_fit
 from backend import fitting
 from backend import two_clocks
@@ -214,6 +215,7 @@ def save_model(
         live = entry["dist"].from_params([given[n] for n in names], **fitting.surpyval_extras(extras))
         metrics = fitting._life_metrics(live)
     except Exception:  # noqa: BLE001 - metrics are a convenience
+        noted("mcp.actions.model_save.save_model")
         metrics = None
     r = model.results or {}
     out = {

@@ -6,6 +6,7 @@ from __future__ import annotations
 
 import io
 
+from backend.optional import noted
 from backend.maintenance import model_basis
 from backend.maintenance.core import errors as _errors
 from backend.maintenance.position_model_kinds import FIT_DISTRIBUTIONS, FIT_SCOPES, MODEL_TYPES
@@ -68,6 +69,7 @@ def model_uses(m, position_id: str) -> dict:
             try:
                 tops[pid] = m._top_of(pid)
             except Exception:  # noqa: BLE001 - a position whose tree can't be read is left out
+                noted("maintenance.position_model_links.model_uses")
                 tops[pid] = None
         t = tops[pid]
         if t is None:
@@ -93,6 +95,7 @@ def positions_using(m, model_id: str) -> list[dict]:
         try:
             top = m._top_of(pid) or {}
         except Exception:  # noqa: BLE001 - a position whose tree can't be read is named alone
+            noted("maintenance.position_model_links.positions_using")
             top = {}
         out.append({"model_id": model_id, "position_id": pid, "position_name": pos.get("name") or "",
                     "top_id": top.get("id"), "top_name": top.get("name") or ""})

@@ -8,6 +8,7 @@ from typing import Any, Optional
 
 import numpy as np
 
+from backend.optional import noted
 from backend.fitting import DISTRIBUTIONS
 from backend.services.rbd.export.text import _num, _one_line, _surpyval_attr
 
@@ -47,6 +48,7 @@ def _effective_spec(model: Optional[dict], resolve_model) -> Optional[dict]:
     try:
         saved = resolve_model(model_id)
     except Exception:  # noqa: BLE001 - treated as unresolvable
+        noted("services.rbd.export.models._effective_spec")
         saved = None
     if not saved:
         return {**model, "_unresolved": True} if not has_params else model
@@ -82,6 +84,7 @@ def bayes_recipe(model: Optional[dict], resolve_model) -> Optional[dict]:
     try:
         saved = resolve_model(model_id)
     except Exception:  # noqa: BLE001 - treated as unresolvable
+        noted("services.rbd.export.models.bayes_recipe")
         return None
     recipe = (saved or {}).get("bayes")
     if not recipe or not recipe.get("x") or recipe.get("priors") is None:

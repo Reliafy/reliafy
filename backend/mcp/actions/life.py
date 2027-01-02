@@ -12,6 +12,7 @@ from mcp.server.mcpserver import Context
 from mcp.server.mcpserver.exceptions import ToolError
 from pydantic import Field
 
+from backend.optional import noted
 from backend import correlated_lives
 from backend import fitting
 from backend import levels
@@ -98,6 +99,7 @@ def _reliability_bounds(db, m, ts: list[float], owners, ev: dict, confidence: fl
             f1 = [_finite(v) for v in np.ravel(np.asarray(live.cb(*args, on="ff", alpha_ci=alpha, bound="upper"),
                                                           dtype=float))]
     except Exception as exc:  # noqa: BLE001 - e.g. no covariance (singular fit), non-MLE fit
+        noted("mcp.actions.life._reliability_bounds")
         reason = str(exc).strip() or type(exc).__name__
         return None, None, None, f"No {level} bounds: SurPyval can't compute them for this fit ({reason})."
     note = (f"Quote reliability_lower (a {level} one-sided lower bound: at least this likely to survive) and "
@@ -443,6 +445,7 @@ def _regression_life(db, m, owners, covariates: Optional[dict], confidence: Opti
     try:
         entry = models_service.get_live_model(db, m.id, owners)
     except Exception:  # noqa: BLE001 - B-lives are a convenience here
+        noted("mcp.actions.life._regression_life")
         return None
     if not entry or entry.get("model") is None:
         return None

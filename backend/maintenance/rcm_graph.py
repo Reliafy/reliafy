@@ -8,6 +8,7 @@ read, never stored.
 
 from __future__ import annotations
 
+from backend.optional import noted
 from backend.maintenance import rcm_decisions
 from backend.services import running_clock
 from backend.units import HOURS_PER
@@ -124,6 +125,7 @@ def _rates(m, db, owner_id, hidden, rows) -> dict:
         try:
             out[p["id"]] = position_rates.position_rate(m, db, owner_id, p["id"], fetch)
         except Exception:  # noqa: BLE001 - a rate that can't be read leaves the typed ones as they are
+            noted("maintenance.rcm_graph._rates")
             out[p["id"]] = None
     return out
 
@@ -228,6 +230,7 @@ def mode_status(db, mode: dict, owner_id, hidden=frozenset(), m=None, position_i
         try:
             position_id = m._live_mode(mode["id"])[1]["id"]
         except Exception:  # noqa: BLE001 - a mode off any position: checked as off one
+            noted("maintenance.rcm_graph.mode_status")
             position_id = None
     clock = running_clock.for_position(m, position_id) if m is not None and position_id else None
     built = running_clock.for_built(m, position_id) if clock is not None else None

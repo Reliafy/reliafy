@@ -32,6 +32,7 @@ analyses. Sub-system graphs are read through the analysis's ``resolve_model`` as
 
 from __future__ import annotations
 
+from backend.optional import noted
 import copy
 from typing import Callable, Optional
 
@@ -181,6 +182,7 @@ def subsystem_resolver(resolve_model=None, resolve_subsystem=None) -> Optional[C
         try:
             entry = resolve_model(PREFIX + str(sub_id))
         except Exception:  # noqa: BLE001 - a resolver that doesn't know sub-systems
+            noted("services.rbd_repairable_expand.resolve")
             return None
         return entry.get("graph") if isinstance(entry, dict) else None
 

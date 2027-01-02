@@ -6,6 +6,7 @@ from mcp.server.mcpserver import Context
 from mcp.server.mcpserver.exceptions import ToolError
 from pydantic import Field
 
+from backend.optional import noted
 from backend.maintenance.mcp_helpers import _mode_clock, rcm_apply_interval
 from backend.maintenance.mcp_tables import RCM
 from backend.maintenance.mcp_tools.shared import m_for, run
@@ -81,6 +82,7 @@ def maintenance_rcm(action: _choice(RCM), ctx: Context, pf_interval: float | Non
         try:
             task_cost = m.task_cost(task_id)
         except Exception:  # noqa: BLE001 - an unknown task is refused where it's used, as before
+            noted("maintenance.mcp_tools.actions.rcm.maintenance_rcm")
             task_cost = None
         if task_cost and task_cost["amount"] is not None:
             if action == "pf_interval":

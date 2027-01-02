@@ -21,6 +21,7 @@ import sqlite3
 import threading
 from datetime import datetime, timedelta, timezone, tzinfo
 
+from backend.optional import noted
 from backend.maintenance.read_cache import note_series_read, series_recording
 from backend.services.time_zones import day_of
 
@@ -122,11 +123,13 @@ class MongoSeries:
                 db.create_collection(collection, timeseries={"timeField": "t", "metaField": "m",
                                                              "granularity": "minutes"})
             except Exception:  # noqa: BLE001 - an older server or the simulator: a plain collection does
+                noted("maintenance.series.__init__")
                 pass
         self._c = db[collection]
         try:
             self._c.create_index([("m.org", 1), ("m.point", 1), ("t", -1)])
         except Exception:  # noqa: BLE001
+            noted("maintenance.series.__init__")
             pass
 
     def append(self, org: str, point: str, rows: list[tuple[datetime, float]]) -> int:

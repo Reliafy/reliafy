@@ -44,6 +44,7 @@ Quantiles are values the demand can take (whole failures times parts per job).
 
 from __future__ import annotations
 
+from backend.optional import noted
 import math
 
 import numpy as np
@@ -404,6 +405,7 @@ def constant_hazard(dist) -> float | None:
         with np.errstate(all="ignore"):
             h = -np.log(np.asarray(dist.sf(x), dtype=float)) / x
     except Exception:  # noqa: BLE001 - a life that can't say
+        noted("services.spares.constant_hazard")
         return None
     if not np.all(np.isfinite(h)) or h[0] <= 0 or np.max(np.abs(h / h[0] - 1.0)) > 1e-9:
         return None

@@ -31,6 +31,7 @@ from typing import Any, Optional
 
 import numpy as np
 
+from backend.optional import noted
 from backend.services.strategy import (
     StrategyError,
     _blank,
@@ -629,6 +630,7 @@ def _acceleration_factor(model, values: list, use: float, stress: float) -> Opti
         at_use = float(np.ravel(model.phi(np.array([use]), *values))[0])
         at_stress = float(np.ravel(model.phi(np.array([stress]), *values))[0])
     except Exception:  # noqa: BLE001 - a stress the model can't take: no factor shown
+        noted("services.test_planning._acceleration_factor")
         return None
     factor = at_use / at_stress if at_stress else float("nan")
     return factor if np.isfinite(factor) and factor > 0 else None

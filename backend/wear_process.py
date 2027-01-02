@@ -33,6 +33,7 @@ from typing import Optional
 
 import numpy as np
 
+from backend import log_facts
 from backend import fit_state, levels as rule
 from backend.fitting import FitError, _json_safe, surpyval_unit
 from backend.units import canonical_unit
@@ -200,6 +201,7 @@ def wear_block(process: str, params: dict, threshold: float, y0: float, unit: st
     return block
 
 
+@log_facts.logged("fit", log_facts.wear_facts)
 def fit(df, mapping: dict, threshold, process: str, y0=None, unit: str = "", measurement_unit: str = ""):
     """Fit a wear process to the readings (``mapping``: i, x, y) and build the
     page's payload. Returns ``(payload, model)``."""

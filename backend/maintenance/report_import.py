@@ -42,6 +42,7 @@ from __future__ import annotations
 
 import re
 
+from backend import log_facts
 from backend.maintenance import hierarchy
 from backend.maintenance.core.errors import Invalid
 from backend.maintenance.core.helpers import _text, _utc_now
@@ -309,6 +310,7 @@ def _check(m, rows: list[dict]) -> tuple[list[dict], list[dict]]:
     return out, skipped
 
 
+@log_facts.logged("import", log_facts.sheet("failure_reports"))
 def run(m, rows: list[dict], dry_run: bool = True, by: str = "") -> dict:
     """Check the sheet, then (dry_run false) bring every report in: all or nothing."""
     parsed, skipped = _check(m, rows)

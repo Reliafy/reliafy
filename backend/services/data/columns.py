@@ -11,6 +11,7 @@ import re
 import numpy as np
 import pandas as pd
 
+from backend.optional import noted
 from backend.fitting import FitError
 
 
@@ -426,6 +427,7 @@ def _time_unit(times: list[str]) -> str | None:
                     if same_unit(word, unit):
                         return unit
                 except Exception:  # noqa: BLE001 - not a unit
+                    noted("services.data.columns._time_unit")
                     break
     return None
 

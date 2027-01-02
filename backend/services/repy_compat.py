@@ -14,6 +14,7 @@ the test covers those names too.
 """
 from __future__ import annotations
 
+from backend.optional import noted
 from typing import Any, Optional
 
 
@@ -89,6 +90,7 @@ def parametric_spec(model) -> Optional[Any]:
     try:
         return _spec(model)
     except Exception:  # noqa: BLE001 - not a model RePyability rebuilds
+        noted("services.repy_compat.parametric_spec")
         return None
 
 
@@ -269,6 +271,7 @@ def not_exponential(rbd) -> list:
                 if node not in rbd._standby
                 and (ff._constant_rate(c.reliability) is None or ff._repair_rate(c.time_to_replace) is None)]
     except Exception:  # noqa: BLE001 - only names for a sentence
+        noted("services.repy_compat.not_exponential")
         return []
 
 

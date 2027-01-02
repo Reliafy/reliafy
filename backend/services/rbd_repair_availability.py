@@ -37,6 +37,8 @@ import copy
 import math
 from typing import Any, Callable, Optional
 
+from backend import log_facts
+from backend.optional import noted
 from backend.services.rbd_analysis import AnalysisError
 from backend.units import normalize_unit, unit_factor, unit_in_text
 from backend.errors import client_message
@@ -126,6 +128,7 @@ def _spec_mean(spec: Any, resolve_model) -> Optional[float]:
         dist = _build_distribution(spec, "its repair time", resolve_model, None)
         mean = float(dist.mean())
     except Exception:  # noqa: BLE001 - an unreadable repair model: not a source
+        noted("services.rbd_repair_availability._spec_mean")
         return None
     return mean if math.isfinite(mean) and mean > 0 else None
 
@@ -400,6 +403,7 @@ def _public(fig: Optional[dict], graph: dict) -> Optional[dict]:
     return out
 
 
+@log_facts.logged("calculation", log_facts.repair_availability_facts)
 def analyse(graph: dict, rows: list[dict], resolve_model=None, *, period: Optional[float] = None,
             resolve_subsystem: Optional[Callable] = None, plan_graph: Optional[Callable] = None) -> dict:
     """The availability of ``graph`` (any block diagram) with each block repaired after it fails.

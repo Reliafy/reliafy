@@ -23,6 +23,7 @@ from typing import Optional
 from fastapi import APIRouter, Body, Depends, Header, Query, Request
 from fastapi.responses import JSONResponse
 
+from backend.optional import noted
 from backend.auth import get_current_user
 from backend.db import get_session
 from backend.errors import client_message
@@ -63,10 +64,12 @@ def optional_access(request: Request, authorization: str | None = Header(default
     try:
         user = who() if who is not get_current_user else get_current_user(authorization)
     except Exception:  # noqa: BLE001 - no or bad sign-in: a public read
+        noted("routers.library.optional_access")
         return None
     try:
         return get_access(user, session, x_workspace_id)
     except Exception:  # noqa: BLE001 - e.g. not a member of the workspace asked for
+        noted("routers.library.optional_access")
         return None
 
 

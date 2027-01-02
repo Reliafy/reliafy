@@ -39,6 +39,7 @@ from typing import Any, Callable, Optional
 
 import numpy as np
 
+from backend.optional import noted
 from backend.services import rbd_analysis, rbd_one_shot, repy_compat
 from backend.services.rbd_analysis import AnalysisError
 from backend.services.rbd_analysis.block_models import blocks_needing_models
@@ -195,6 +196,7 @@ def _model_mean(model) -> Optional[float]:
     try:
         value = float(np.ravel(model.mean())[0])
     except Exception:  # noqa: BLE001 - a model without a mean has none to show
+        noted("services.rbd_allocation._model_mean")
         return None
     return value if math.isfinite(value) else None
 

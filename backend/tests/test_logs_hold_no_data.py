@@ -15,7 +15,10 @@ import pytest
 from fastapi import HTTPException
 
 from backend import browser_errors, diagnostics, log_facts
+from backend import own_words
 from backend import structured_log as sl
+from backend.errors import log_refusal
+from backend.optional import left_out, noted
 
 NAMES = ["Wollongbar", "QZX-P101", "Ada Lovelace", "ada@client.example", "bearing_serial", "seized at night"]
 VALUES = ["1234.5", "8765.25", "417"]
@@ -71,7 +74,14 @@ def _break_everything() -> None:
     ours.error("client-error message=%s", SECRET, extra=browser_errors.describe(
         SECRET, f"TypeError: {SECRET}\n    at {SECRET} (https://h/assets/{SECRET}.js:1:2)\n    at draw "
         f"(https://h/assets/Page-a1.js:1:2345)\n{SECRET}", f"/models/{SECRET}", SECRET, SECRET, frozenset({"models"})))
-    with log_facts.step("fit", model=SECRET, rows=SECRET, columns=417, censored=SECRET, file=SECRET,
+    ours.info("request", extra={"reason": f"Provide a CSV file or a dataset_id. {SECRET}"})
+    ours.info("request", extra={"reason": SECRET})
+    try:
+        raise ValueError(f"Some fields were refused: {SECRET}")
+    except ValueError as caught:
+        log_refusal(caught)
+        noted("somewhere.it_fell_back")
+    with log_facts.step("fit", model=SECRET, life_model=SECRET, sheet=SECRET, rows=SECRET, columns=417, censored=SECRET, file=SECRET,
                         blocks_used=[SECRET], anything=SECRET):
         pass
 
@@ -209,3 +219,114 @@ def test_settings_show_switches_and_numbers_but_no_ones_words(monkeypatch):
 @pytest.mark.parametrize("model", ["weibull", "cox_ph", "kaplan_meier", "competing_risks"])
 def test_the_apps_own_models_are_named(model):
     assert log_facts.clean({"model": model}) == {"model": model}
+
+
+# ---- Why something was refused, and what was fallen back from ---------------------------
+
+def test_our_own_wording_is_kept_and_stops_where_data_begins():
+    import backend.main  # noqa: F401 - its texts
+
+    whole = "Provide a CSV file or a dataset_id."
+    assert own_words.of(whole) == whole
+    assert own_words.of(f"{whole}{SECRET}") == f"{whole} ..."
+    assert own_words.of(SECRET) is None and own_words.of(None) is None and own_words.of(5) is None
+
+
+def _client(monkeypatch):
+    from fastapi.testclient import TestClient
+
+    from backend import db, main
+
+    monkeypatch.setattr(db, "_db", mongomock.MongoClient()["refusals"])
+    monkeypatch.setattr(db, "_simulated", True)
+    return TestClient(sl.RequestLogMiddleware(main.app))
+
+
+def test_a_refused_request_says_which_check_refused_it(log, monkeypatch):
+    client = _client(monkeypatch)
+    r = client.post("/api/fit/weibull", data={"x": "bearing_serial"})
+    assert r.status_code == 422
+    line = [x for x in log() if x["logger"] == "reliafy.request"][-1]
+    assert line["status"] == 422 and line["reason"] == "Provide a CSV file or a dataset_id."
+
+
+def test_a_refused_fit_names_the_check_and_its_place_once(log, monkeypatch):
+    client = _client(monkeypatch)
+    rows = "bearing_serial,state\n" + "\n".join(f"{1234.5 + i},1" for i in range(150))
+    r = client.post("/api/fit/weibull", files={"file": ("Wollongbar.csv", rows, "text/csv")},
+                    data={"x": "bearing_serial", "c": "state"})
+    assert r.status_code == 422
+    refused = [x for x in log() if x["logger"] == "reliafy.errors"]
+    assert len(refused) == 1 and refused[0]["level"] == "INFO"
+    assert refused[0]["error_type"].endswith("FitError") and refused[0]["traceback"][-1]["file"].startswith("backend/")
+    _holds_none(json.dumps(log()))
+    text = _bundle()["summary.txt"]
+    section = text.split("What people were told")[1].split("\n\n")[0]
+    assert section.count("1 x") == 1 and "FitError at backend/" in section
+
+
+def test_fields_refused_by_the_api_say_which_checks_not_what_was_sent():
+    body = json.dumps({"detail": [{"type": "missing", "loc": ["body", SECRET], "msg": SECRET, "input": SECRET},
+                                  {"type": SECRET}]}).encode()
+    assert sl.refusal_reason(body) == "Some fields were refused: missing"
+    assert sl.refusal_reason(json.dumps({"detail": SECRET}).encode()) is None
+    assert sl.refusal_reason(b"not json") is None and sl.refusal_reason(b"{broken") is None
+
+
+def test_falling_back_is_logged_once_a_request_and_never_as_an_error(log):
+    def work():
+        for _ in range(100):
+            try:
+                raise TypeError(SECRET)
+            except TypeError:
+                noted("x.y")
+
+    for _ in range(2):  # two requests
+        token = sl._user_box.set({})
+        work()
+        sl._user_box.reset(token)
+    lines = [x for x in log() if x.get("where") == "x.y"]
+    assert [x["level"] for x in lines] == ["INFO", "INFO"] and lines[0]["error_type"] == "TypeError"
+    assert "2 x x.y: TypeError" in _bundle()["summary.txt"]
+
+
+def test_a_part_left_out_is_an_error_once_then_told_once_a_request(log):
+    for _ in range(3):
+        token = sl._user_box.set({})
+        for _ in range(5):
+            try:
+                raise TypeError(SECRET)
+            except TypeError:
+                left_out("x.only_here")
+        sl._user_box.reset(token)
+    levels = [x["level"] for x in log() if x.get("where") == "x.only_here" and x["level"] != "DEBUG"]
+    assert levels == ["ERROR", "INFO", "INFO"]
+
+
+def test_other_calculations_and_imports_say_what_they_were_like(log):
+    from backend.stats.recurrent.fit import fit
+    from backend.services.decisions.strategy.failure_finding import failure_finding
+
+    df = pd.DataFrame({"bearing_serial": [1, 1, 1, 2, 2, 2], "x": [10.0, 30, 70, 12, 41, 80]})
+    fit(df, {"x": "x", "i": "bearing_serial"}, "crow_amsaa")
+    with pytest.raises(Exception):
+        failure_finding(SECRET)
+    with log_facts.step("import", **log_facts.sheet("history", preview=False)(None, [{}] * 30)):
+        pass
+    steps = [x for x in log() if x.get("step")]
+    assert steps[0]["facts"]["calculation"] == "repairable" and steps[0]["facts"]["model"] == "crow_amsaa"
+    assert steps[1]["facts"] == {"calculation": "failure_finding"} and steps[1]["result"] == "failed"
+    assert steps[2]["facts"] == {"sheet": "history", "rows": "10-99"}
+    _holds_none(json.dumps(log()))
+
+
+def test_every_logged_calculation_has_a_word_the_log_keeps():
+    """A new kind left off the list would only ever show as "other"."""
+    import re
+    from pathlib import Path
+
+    root = Path(log_facts.__file__).parent
+    words = {"only": log_facts.FACTS["calculation"], "sheet": log_facts.FACTS["sheet"]}
+    used = [m for p in root.rglob("*.py") if "tests" not in p.parts
+            for m in re.findall(r'log_facts\.(only|sheet)\("(\w+)"', p.read_text(encoding="utf-8"))]
+    assert len(used) > 15 and all(word in words[kind] for kind, word in used)

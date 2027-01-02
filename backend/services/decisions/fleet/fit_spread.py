@@ -31,6 +31,7 @@ from collections import Counter
 
 import numpy as np
 
+from backend.optional import noted
 from backend.levels import Q_HIGH, Q_LOW
 from backend.services.strategy import StrategyError, _model_from_params
 from backend.services.decisions.fleet.methods import _cond_prob
@@ -118,6 +119,7 @@ def ratios(results: dict, point_dist, ages, rates, stop, windows, means, *, ever
     try:
         rate = _renewal_rate(point_dist, every) if others.any() else 1.0
     except Exception:  # noqa: BLE001 - no finite mean: the items' own failures only
+        noted("services.decisions.fleet.fit_spread.ratios")
         rate = None
     if rate is None:
         if constant_rate:

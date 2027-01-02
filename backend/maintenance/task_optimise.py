@@ -36,6 +36,8 @@ import math
 from datetime import date, datetime, timedelta
 from typing import Any, Optional
 
+from backend import log_facts
+from backend.optional import noted
 from backend.services import running_clock
 from backend.services.strategy import StrategyError, fmt_num
 from backend.units import normalize_unit, unit_in_text
@@ -176,6 +178,7 @@ def _links_for(m, position_id: str, mode_id: str) -> list[dict]:
     try:
         links = m.position_models(position_id)
     except Exception:  # noqa: BLE001 - a position that's gone has none
+        noted("maintenance.task_optimise._links_for")
         return []
     rank = lambda x: 0 if any(f["id"] == mode_id for f in x["failure_modes"]) else 1 if not x["failure_modes"] else 2  # noqa: E731
     return [x for x in sorted(links, key=rank) if rank(x) < 2 and x["model_type"] in LIFE_TYPES]
@@ -229,6 +232,7 @@ def _class_costs(m, position: dict) -> dict:
     try:
         cls = m.position_class(name)
     except Exception:  # noqa: BLE001 - a class that's gone gives nothing
+        noted("maintenance.task_optimise._class_costs")
         return {}
     return {**(cls.get("costs") or {}), "class": cls.get("position_class") or name}
 
@@ -616,6 +620,7 @@ def _moved(previous, life) -> bool:
                 and fingerprint(life) != ref["fingerprint"])
 
 
+@log_facts.logged("calculation", log_facts.only("task_interval"))
 def optimise(m, db, owners, hidden, task_id: str, *, failure_mode_id: str | None = None, model: dict | None = None,
              planned_cost=None, unplanned_cost=None, pf_interval=None, pf_unit=None, act_time=None,
              target_unavailability=None) -> dict:
@@ -844,6 +849,7 @@ def _still_evidence(m, analysis) -> dict | None:
     try:
         mode = m.rcm_mode(o.get("failure_mode_id"))
     except Exception:  # noqa: BLE001 - a mode that's gone
+        noted("maintenance.task_optimise._still_evidence")
         return None
     ev = _evidence_of(mode.get("decision"), o.get("task_id"))
     if ev.get("type") != "strategy_analysis" or ev.get("id") != analysis.id:
@@ -861,6 +867,7 @@ def _root_of(m, position_id):
     try:
         up = m._ancestor_ids(position_id)
     except Exception:  # noqa: BLE001 - a position that's gone
+        noted("maintenance.task_optimise._root_of")
         return None
     return up[-1] if up else position_id
 

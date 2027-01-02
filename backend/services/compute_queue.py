@@ -22,6 +22,7 @@ import threading
 from datetime import datetime, timezone
 from urllib.parse import urlsplit
 
+from backend.optional import noted
 from backend import config
 
 logger = logging.getLogger(__name__)
@@ -136,6 +137,7 @@ def _google_request():
 
             session = cachecontrol.CacheControl(requests.Session())
         except Exception:  # noqa: BLE001 - uncached still works
+            noted("services.compute_queue._google_request")
             session = requests.Session()
         _certs_request = google.auth.transport.requests.Request(session=session)
     return _certs_request

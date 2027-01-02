@@ -15,6 +15,7 @@ import uuid
 
 import pandas as pd
 
+from backend.optional import noted
 from backend import storage
 from backend.services import access
 from backend.db import from_doc, to_doc
@@ -72,6 +73,7 @@ def find_reusable(db, owner_id: str, digest: str, name: str, reading: dict | Non
         try:
             want = _without_guess(_checked_reading(reading, docs[0].get("columns") or []))
         except Exception:  # noqa: BLE001 - a reading that doesn't fit is refused when the dataset is made
+            noted("services.data.datasets.find_reusable")
             return None
     for doc in docs:
         saved = doc.get("reading")

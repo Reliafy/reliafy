@@ -30,6 +30,7 @@ from datetime import date, timedelta
 
 import numpy as np
 
+from backend import log_facts
 from backend.services import fleet as fleet_service
 from backend.services.fleet import FleetValidationError
 from backend.services.spares import MAX_LEAD_DAYS
@@ -485,6 +486,7 @@ def spares_in_periods(spares, period_label, days_each=None):
     return out
 
 
+@log_facts.logged("calculation", log_facts.only("quick_forecast"))
 def quick_forecast(body: dict) -> dict:
     """See ``_one``. Work that keeps the part on its life (effect supports) with an impact also gets its
     worth (the part's failures with the work dropped, against as planned) and, with a what-if (dropped

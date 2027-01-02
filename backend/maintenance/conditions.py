@@ -20,6 +20,7 @@ import csv
 import io
 import json
 
+from backend import log_facts
 from backend.maintenance.service import (
     MAX_CONDITION_DEPTH, MAX_CONDITIONS, Invalid, Maintenance, _key, _text, new_id,
 )
@@ -176,6 +177,7 @@ def plan(m: Maintenance, rows: list[dict]) -> dict:
     return {"errors": errors, "create": creates, "update": updates, "conflicts": conflicts, "unchanged": unchanged}
 
 
+@log_facts.logged("import", log_facts.sheet("conditions"))
 def run(m: Maintenance, rows: list[dict], dry_run: bool = True, source: str = "") -> dict:
     """Import conditions (see plan). With any error, or dry_run, nothing is written."""
     p = plan(m, rows)

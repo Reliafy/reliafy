@@ -11,6 +11,8 @@ from mcp.server.mcpserver import Context, MCPServer
 from mcp.server.mcpserver.exceptions import ToolError
 from mcp_types import ToolAnnotations
 
+from backend.errors import log_refusal
+from backend.optional import noted
 from backend import fitting
 from backend.fitting import FitError
 from backend.services import fleet as fleet_service
@@ -155,6 +157,7 @@ def _tool(name: str, annotations: ToolAnnotations, title: str,
         try:
             return call_key(kwargs)
         except Exception:  # noqa: BLE001 - a bad argument is the tool's to refuse
+            noted("mcp.server.key_of")
             return name
 
     def decorator(fn):
@@ -182,7 +185,8 @@ def _tool(name: str, annotations: ToolAnnotations, title: str,
                 if counted:  # refused calls don't count against the allowance
                     _refund(ctx)
                 raise
-            except ToolError:
+            except ToolError as exc:
+                log_refusal(exc, key)
                 raise
             except (models_service.ModelNotFound, recurrent_service.ModelNotFound, fitting.ModelNotFound):
                 raise ToolError("Model not found.") from None
@@ -191,6 +195,7 @@ def _tool(name: str, annotations: ToolAnnotations, title: str,
             except fleet_service.FleetNotFound:
                 raise ToolError("Fleet not found.") from None
             except _USER_ERRORS as exc:
+                log_refusal(exc, key)
                 raise ToolError(str(exc) or "Invalid input.") from exc
             finally:
                 _CALL.reset(token)

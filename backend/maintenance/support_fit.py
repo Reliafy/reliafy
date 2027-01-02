@@ -32,6 +32,7 @@ from datetime import date
 
 import numpy as np
 
+from backend.optional import noted
 from backend.numbers import exp_interval
 
 LEVEL = 0.90
@@ -112,6 +113,7 @@ def covariate_fit(units: list[dict]) -> dict | None:
             lo, hi = m.param_cb("coef_0", alpha_ci=1 - LEVEL)
         b = float(np.asarray(m.params, float)[2])
     except Exception:  # noqa: BLE001 - a fit that doesn't converge gives no number, said so
+        noted("maintenance.support_fit.covariate_fit")
         return None
     ratio_range = exp_interval([lo, hi])
     if not math.isfinite(b) or ratio_range is None:  # no finite range: the history can't say

@@ -27,6 +27,7 @@ from typing import Any, Optional
 import numpy as np
 from dateutil.relativedelta import relativedelta
 
+from backend.optional import noted
 from backend.maintenance.service import Invalid
 
 #: The window a task's value is worked out over, in months (default and limits).
@@ -208,6 +209,7 @@ def _value_of_mode(m, task_id: str, row: dict, start: date, end: date, period: s
         try:
             v = float(run(moved).total["value"])
         except Exception:  # noqa: BLE001 - a bound the model can't take is left out, never guessed
+            noted("maintenance.task_value._value_of_mode")
             continue
         cases.append({"param": name, "bound": which, "value": _num(value), "task_value": _num(v)})
     rng = None

@@ -37,6 +37,7 @@ import copy
 from dataclasses import dataclass, field
 from typing import Callable, Optional
 
+from backend.optional import noted
 from backend.services import rbd_graph
 from backend.services.rbd_graph import GraphError
 
@@ -274,6 +275,7 @@ class _Editor:
                     try:
                         beta = rbd_ccf_models.effective_beta(g)
                     except Exception:  # noqa: BLE001 - a broken group keeps its stored beta
+                        noted("services.rbd_edit.remove_node")
                         beta = g.get("beta")
                     for key in ("alpha", "testing"):
                         group.pop(key, None)

@@ -10,6 +10,7 @@ import numpy as np
 import pandas as pd
 from surpyval import AcceleratedLife, Exponential
 
+from backend import log_facts
 from backend import fit_state, levels as rule
 from backend.fitting import (
     DISTRIBUTIONS,
@@ -78,6 +79,7 @@ def fit_surpyval(dist, life_model, **inputs):
             raise exc from None
 
 
+@log_facts.logged("fit", log_facts.accelerated_facts)
 def fit(
     df: pd.DataFrame,
     mapping: dict,

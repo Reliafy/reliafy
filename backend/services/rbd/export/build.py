@@ -7,6 +7,7 @@ from datetime import datetime, timezone
 from typing import Callable, Optional
 
 import numpy as np
+from backend.optional import noted
 from backend.services.rbd.export.versions import detect_versions
 from backend.services.rbd.export.text import _one_line, filename
 from backend.services.rbd.export.script import _Script
@@ -124,6 +125,7 @@ def _expanded(graph: dict, resolve_model, resolve_subsystem) -> dict:
     try:
         return rbd_repairable_expand.expand(graph, resolve_model, resolve_subsystem)
     except Exception:  # noqa: BLE001 - the analysis's refusal; the script names the block
+        noted("services.rbd.export.build._expanded")
         return graph
 
 

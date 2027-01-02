@@ -35,6 +35,7 @@ from typing import Optional
 import numpy as np
 from dateutil.relativedelta import relativedelta
 
+from backend.optional import noted
 from backend.services import rbd_missions
 from backend.services.rbd_analysis import AnalysisError
 
@@ -262,6 +263,7 @@ def today_state(m, position_id: str, graph: dict, phases: Optional[list] = None,
 
         counted = rbd_mission_clock.counted_units(parse_phases(phases or []))
     except Exception:  # noqa: BLE001 - phases that can't be read are refused where they're worked out
+        noted("services.mission_answers.today_state")
         counted = {}
     state, new, zeroed, clocked, uncounted = {}, [], [], [], []
     rows = ages if ages is not None else []

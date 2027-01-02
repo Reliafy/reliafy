@@ -7,6 +7,8 @@ from __future__ import annotations
 import math
 from datetime import date
 
+from backend import log_facts
+from backend.optional import noted
 from backend.schema import Fleet
 from backend.services import models as models_service
 from backend.services.model_split import split_for_model
@@ -26,6 +28,7 @@ from backend.services.decisions.fleet.covariate import _compute_covariate
 from backend.services.decisions.fleet.repairable import _compute_recurrent
 
 
+@log_facts.logged("calculation", log_facts.only("fleet_forecast"))
 def compute(db, fleet: Fleet, owners, *, item_periods: bool = False, spares_opts: dict | None = None,
             today: date | None = None) -> dict:
     """The live forecast for a fleet (never stored), from its start date
@@ -104,6 +107,7 @@ def _fit_covariance(db, model, owners, k: int) -> list | None:
         live = (entry or {}).get("model")
         return fit_spread.covariance_of(live, k) if live is not None else None
     except Exception:  # noqa: BLE001 - no covariance: the ranges stay chance only
+        noted("services.decisions.fleet.forecast._fit_covariance")
         return None
 
 

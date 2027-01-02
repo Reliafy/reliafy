@@ -6,6 +6,7 @@ from __future__ import annotations
 import math
 from typing import Optional
 
+from backend import log_facts
 from backend.services.decisions.strategy.common import StrategyError, _model_from_params, fmt_num
 
 
@@ -24,6 +25,7 @@ def _num_in(value, label: str, *, positive: bool = False, minimum: Optional[floa
     return v
 
 
+@log_facts.logged("calculation", log_facts.only("replacement_options"))
 def replacement_options(
     distribution_id: str,
     params: list,

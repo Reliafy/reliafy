@@ -36,6 +36,7 @@ MYPY_MODULES = [
     "backend/levels.py",
     "backend/log_facts.py",
     "backend/log_summary.py",
+    "backend/own_words.py",
     "backend/log_redaction.py",
     "backend/codes.py",
     "backend/numbers.py",

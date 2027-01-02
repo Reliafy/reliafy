@@ -48,6 +48,7 @@ from typing import Any, Callable, Optional
 
 import numpy as np
 
+from backend.optional import noted
 from backend.services import rbd_analysis as ra
 from backend.services import repy_compat
 from backend.warn_capture import ignore_warnings
@@ -257,6 +258,7 @@ def _base(graph, state, resolve_subsystem, resolve_model, covariates, hi: float,
                           covariates=covariates, resolve_model=resolve_model,
                           current_state=_nonrepairable_state(state), evaluate_at=asked_at)
     except Exception:  # noqa: BLE001 - the answer stands without the blocks' own curves
+        noted("services.rbd_first_failure._base")
         return None
 
 

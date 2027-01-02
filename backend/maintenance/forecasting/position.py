@@ -8,6 +8,7 @@ from functools import partial
 
 import numpy as np
 
+from backend import log_facts
 from backend.maintenance import service as svc
 from backend.maintenance.decision_timing import words as timing_words
 from backend.maintenance.service import Invalid, Maintenance
@@ -36,6 +37,7 @@ def served_modes(m: Maintenance, task_ids) -> set:
     return out
 
 
+@log_facts.logged("calculation", log_facts.only("position_forecast"))
 def position_forecast(m: Maintenance, position_id: str, root: str | None = None, period="month", periods=12,
                       fetch=None, end=None, task_ids=None, strict: bool = False, whatif: dict | None = None,
                       start=None, working_at_start: bool = False) -> dict:

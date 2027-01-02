@@ -22,6 +22,7 @@ from datetime import datetime, timezone
 import numpy as np
 import pandas as pd
 
+from backend import log_facts
 from backend import levels
 from backend.fitting import DISTRIBUTIONS, FitError, _json_safe, surpyval_unit
 from backend.method_labels import hides_solver_names, note_fit
@@ -135,6 +136,7 @@ def without(df: pd.DataFrame, mapping: dict, left_out: list | None) -> pd.DataFr
     return df[keep]
 
 
+@log_facts.logged("fit", log_facts.degradation_facts)
 @hides_solver_names
 def fit(
     df: pd.DataFrame,

@@ -28,6 +28,7 @@ import re
 from datetime import datetime, timedelta, timezone
 from typing import Any
 
+from backend.optional import noted
 from backend.maintenance import calendar_tables, job_tables, plan_tables, request_tables, store_tables
 from backend.maintenance.write_classes import SCREEN_AREA
 
@@ -525,6 +526,7 @@ def run_pass(ops: list[dict], call, m, on_error: str, dry: bool) -> dict:
                 failed = failed or entry
                 continue
             except Exception as err:  # noqa: BLE001 - a refusal, said by the action itself
+                noted("maintenance.apply.run_pass")
                 entry.update(status="failed", error=f"{at}: {_message(err)}")
                 # A move that needs a choice (what its tasks count there): what to ask, so the
                 # caller can send the same batch again with the operation's measurement filled in.
@@ -596,6 +598,7 @@ def _keys(db):
     try:
         col.create_index("created_at", expireAfterSeconds=int(KEY_TTL.total_seconds()))
     except Exception:  # noqa: BLE001 - a simulator without TTL indexes: the check below still works
+        noted("maintenance.apply._keys")
         pass
     return col
 

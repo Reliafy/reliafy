@@ -49,6 +49,7 @@ from __future__ import annotations
 import re
 from typing import Any
 
+from backend.optional import noted
 from backend.services import datasets as datasets_service
 
 ROLES = ("x", "xl", "xr", "c", "n", "tl", "tr", "i", "m", "e", "s", "u", "x2")
@@ -817,6 +818,7 @@ def for_dataset(dataset, last_mapping: dict | None = None, preview: dict | None 
                 sub = guess_measurements(datasets_service.preview_measurements(dataset, distinct=True) or {},
                                          reading, dataset.columns)
             except Exception:  # noqa: BLE001 - a part that can't be read has no reading
+                noted("services.dataset_reading.for_dataset")
                 sub = None
         if sub:
             reading = {**reading, "measurements": sub}

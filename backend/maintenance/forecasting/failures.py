@@ -8,6 +8,7 @@ from datetime import date, datetime, timedelta
 
 import numpy as np
 
+from backend.optional import noted
 from backend.maintenance import service as svc
 from backend.maintenance.service import Maintenance
 from backend.maintenance.forecasting.counts import AtAges, by_windows
@@ -107,6 +108,7 @@ def _model_forecast(m: Maintenance, fetch, pos: dict, hours_map, start: date, en
         try:
             mean = float(np.atleast_1d(dist.mean())[0])
         except Exception:  # noqa: BLE001 - no finite mean: no "approximate" judgement
+            noted("maintenance.forecasting.failures._model_forecast")
             mean = None
         support_hr = support_whatif.life_ratio(m, supporting, pos["id"], mode_ids, whatif,
                                                lambda v, u: _in_life_unit(v, u, unit), mean)
@@ -285,6 +287,7 @@ def _model_forecast(m: Maintenance, fetch, pos: dict, hours_map, start: date, en
     try:
         mean_life = float(np.atleast_1d(dist.mean())[0])
     except Exception:  # noqa: BLE001 - a life with no finite mean says nothing here
+        noted("maintenance.forecasting.failures._model_forecast")
         mean_life = None
     quality = "typed in, not fitted from data" if placeholder else "fitted from data"
     if link.get("class_model"):

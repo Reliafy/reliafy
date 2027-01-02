@@ -11,6 +11,7 @@ from typing import Optional
 
 import numpy as np
 
+from backend.optional import noted
 from backend import two_clocks
 from backend.units import canonical_unit
 
@@ -97,6 +98,7 @@ def _residuals_payload(entry: dict) -> dict | None:
         source = "model" if diag is getattr(entry.get("model"), "inner", entry.get("model")) else "cox"
         return json.loads(json.dumps(regression_diagnostics.residuals(diag, source), default=_json_default))
     except Exception:  # noqa: BLE001 - the plots are optional
+        noted("fitting.store._residuals_payload")
         return None
 
 
@@ -161,6 +163,7 @@ def _serialize_entry(entry: dict | None) -> dict | None:
             "fields": entry.get("fields") or [],
         }
     except Exception:  # noqa: BLE001 - never block a save on serialisation
+        noted("fitting.store._serialize_entry")
         return None
 
 
@@ -207,6 +210,7 @@ def stamp_unit(model, unit) -> None:
         if getattr(target, "unit", None) is None:
             target.unit = label
     except Exception:  # noqa: BLE001 - a model that can't hold a unit keeps the app's
+        noted("fitting.store.stamp_unit")
         pass
 
 

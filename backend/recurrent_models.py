@@ -28,6 +28,7 @@ import numpy as np
 import pandas as pd
 import surpyval
 
+from backend import log_facts
 from backend import fit_state
 from backend.fitting import FitError, _json_safe, surpyval_unit
 from backend.method_labels import note_fit
@@ -581,6 +582,7 @@ def by_cause(inputs: dict, causes: np.ndarray, unit: str = "") -> dict | None:
 # Fitting
 # ---------------------------------------------------------------------------
 
+@log_facts.logged("fit", log_facts.repairable_facts)
 def fit(df: pd.DataFrame, mapping: dict, model_id: str, unit: str = "", gof_test: bool = True,
         options: dict | None = None, windows=None) -> tuple[dict, object]:
     """Fit a proportional-intensity or imperfect-repair model; returns

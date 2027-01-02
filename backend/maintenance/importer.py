@@ -37,6 +37,7 @@ import codecs
 import csv
 import io
 
+from backend import log_facts
 from backend.maintenance.imports import history, orders, parts, plan
 from backend.maintenance.imports.cells import Dates
 from backend.maintenance.imports.kinds import HISTORY
@@ -198,6 +199,7 @@ def rows_given(rows, first: int = 2) -> SheetRows:
 _READS = {"history": history, "work_orders": orders, "parts": parts, "plan": plan}
 
 
+@log_facts.logged("import", log_facts.sheet("history", preview=False))
 def run(m: Maintenance, rows, dry_run: bool = False, profile=None, kind: str = "history",
         ids_needed: bool = False) -> dict:
     """Import a sheet's rows, or (``dry_run``) say what it would do. ``profile``: how to read it, a saved

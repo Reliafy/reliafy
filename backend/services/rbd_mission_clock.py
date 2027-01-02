@@ -28,6 +28,7 @@ from typing import Optional
 
 import numpy as np
 
+from backend.optional import noted
 from backend.services.repy_compat import OwnLife
 
 STANDBY_MESSAGE = ("This mission counts a one-shot block's demands by phase, and a block on standby in a phase "
@@ -154,6 +155,7 @@ def counted_graph(graph: dict, phases) -> dict:
         parsed = parse_phases(phases)
         counted = counted_units(parsed)
     except Exception:  # noqa: BLE001 - phases that can't be read are refused where they are built
+        noted("services.rbd_mission_clock.counted_graph")
         return graph
     if not wanted(parsed):
         return graph

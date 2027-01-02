@@ -75,6 +75,7 @@ from typing import Optional
 
 from pymongo import ReturnDocument
 
+from backend.optional import noted
 from backend import config
 from backend.clock import utc_now as _now
 from backend.services.text_tables import as_text, delimiter_of
@@ -579,6 +580,7 @@ def _inspect_workbook(data: bytes, filename: str) -> dict:
         except ValueError as exc:  # a hint, not the import
             out["rbd_template"] = {"error": str(exc)}
         except Exception:  # noqa: BLE001
+            noted("services.uploads._inspect_workbook")
             out["rbd_template"] = {"error": "Couldn't read it as an RBD template."}
     return out
 
@@ -598,6 +600,7 @@ def _inspect_text(data: bytes) -> dict:
         df = pd.read_csv(io.StringIO(text), sep=delim, dtype=str, keep_default_na=False,
                          skipinitialspace=True, engine="python")
     except Exception as exc:  # noqa: BLE001
+        noted("services.uploads._inspect_text")
         from backend.fitting import csv_error_message
         return {"note": csv_error_message(exc, text)}
     return {

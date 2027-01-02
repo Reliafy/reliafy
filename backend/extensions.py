@@ -37,6 +37,7 @@ A broken extension is logged and skipped; it never stops the app starting.
 
 from __future__ import annotations
 
+from backend.optional import noted
 import logging
 import os
 import re
@@ -281,5 +282,6 @@ def status() -> dict[str, Any]:
             try:
                 out[name] = fn()
             except Exception:  # noqa: BLE001
+                noted("extensions.status")
                 out[name] = {"error": "unavailable"}
     return out

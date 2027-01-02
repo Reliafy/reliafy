@@ -11,6 +11,7 @@ import os
 from fastapi import APIRouter, Body, Depends, File, Form, Query, UploadFile
 from fastapi.responses import JSONResponse, Response
 
+from backend.optional import noted
 from backend.auth import get_current_user
 from backend.config import SAMPLE_OWNER
 from backend.db import get_session
@@ -95,12 +96,14 @@ def _position_nodes(ctx: AccessCtx):
             return lambda pid: None
         store = get_store()
     except Exception:  # noqa: BLE001 - the list never fails for want of a name
+        noted("routers.rbds._position_nodes")
         return lambda pid: None
 
     def node(pid: str):
         try:
             return store.node(ctx.write_owner, pid, "Position")
         except Exception:  # noqa: BLE001
+            noted("routers.rbds.node")
             return None
 
     return node

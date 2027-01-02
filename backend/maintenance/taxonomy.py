@@ -22,6 +22,7 @@ import io
 import json
 import re
 
+from backend import log_facts
 from backend.maintenance.service import (
     MAX_CLASS_DEPTH, MAX_ITEM_CLASSES, Invalid, Maintenance, _key, _text, new_id,
 )
@@ -252,6 +253,7 @@ def plan(m: Maintenance, rows: list[dict]) -> dict:
     return {"errors": errors, "create": creates, "update": updates, "conflicts": conflicts, "unchanged": unchanged}
 
 
+@log_facts.logged("import", log_facts.sheet("item_classes"))
 def run(m: Maintenance, rows: list[dict], dry_run: bool = True, source: str = "") -> dict:
     """Import classes (see plan). With any error, or dry_run, nothing is written."""
     p = plan(m, rows)

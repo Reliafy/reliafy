@@ -17,6 +17,7 @@ from datetime import datetime, timedelta, timezone
 
 import pandas as pd
 
+from backend.optional import noted
 from backend import fitting
 from backend.config import SAMPLE_OWNER
 from backend.schema import Fleet
@@ -302,10 +303,12 @@ def _unit_id_column(db, dataset, uid: str, existing: pd.DataFrame, rows_df: pd.D
     try:
         named.append(dataset_reading.for_dataset_db(db, dataset, [uid])[0].get("i"))
     except Exception:  # noqa: BLE001 - no saved reading
+        noted("services.ingest._unit_id_column")
         pass
     try:
         named.append(dataset_reading.guess_for_bytes(existing.to_csv(index=False).encode()).get("i"))
     except Exception:  # noqa: BLE001 - nothing guessed
+        noted("services.ingest._unit_id_column")
         pass
     for col in named:
         if col and col in existing.columns and col in rows_df.columns:

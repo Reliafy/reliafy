@@ -38,6 +38,7 @@ import json
 import math
 import re
 
+from backend.optional import noted
 from backend import config
 
 MAX_ROWS = 1000
@@ -393,6 +394,7 @@ def freshness(row: dict, mirror, store, org: str) -> dict:
         try:
             mirror.notify(org)
         except Exception:  # noqa: BLE001 - asking for a sync never fails the query
+            noted("maintenance.graph_cypher.freshness")
             pass
     return out
 

@@ -39,6 +39,7 @@ from typing import Optional
 
 import numpy as np
 
+from backend.optional import noted
 from backend.services.repy_compat import OwnLife
 from backend.units import canonical_unit, conversion_note, normalize_unit, singular_unit, unit_factor, unit_in_text
 
@@ -512,6 +513,7 @@ def subsystem_conversions(graph: dict, resolve_subsystem, unit=None, prefix: str
         try:
             sub = resolve_subsystem(sub_id)
         except Exception:  # noqa: BLE001 - the analysis reports a missing sub-system itself
+            noted("services.model_units.subsystem_conversions")
             sub = None
         if not isinstance(sub, dict):
             continue

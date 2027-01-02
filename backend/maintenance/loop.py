@@ -24,6 +24,7 @@ import re
 
 import pandas as pd
 
+from backend.optional import noted
 from backend.maintenance import model_basis
 from backend.maintenance import service as svc
 from backend.maintenance.service import Invalid, Maintenance, NotFound, class_id
@@ -241,6 +242,7 @@ def propose(m: Maintenance, position_class: str, refused: list | None = None) ->
                         model["distribution"], model["params"], node["planned_cost"], node["failure_cost"],
                         life_unit, model.get("extras"))
                 except Exception:  # noqa: BLE001 - a model the calculator can't use proposes nothing
+                    noted("maintenance.loop.propose")
                     continue
                 costs = f"Planned replacement {node['planned_cost']:,.0f}; failure {node['failure_cost']:,.0f}"
                 rtf = res.get("run_to_failure_cost_rate")
@@ -265,6 +267,7 @@ def propose(m: Maintenance, position_class: str, refused: list | None = None) ->
                                                            node["availability_target"], life_unit,
                                                            model.get("extras"))
                 except Exception:  # noqa: BLE001
+                    noted("maintenance.loop.propose")
                     continue
                 every = float(res.get("interval") or 0)
                 if every > 0:

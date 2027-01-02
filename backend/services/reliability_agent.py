@@ -25,6 +25,7 @@ import time
 from functools import lru_cache
 from datetime import datetime, timezone
 
+from backend.optional import noted
 from backend import config
 from backend.services import billing as billing_service
 
@@ -1181,6 +1182,7 @@ def stream_run(db, uid: str, message: str, file_id: str | None = None,
                     session_id, file_id=file_id, type="file", mount_path=_UPLOAD_MOUNT)
                 text = f"{message}\n\nThe uploaded CSV is at {_UPLOAD_MOUNT} in the sandbox."
             except Exception:  # noqa: BLE001 - non-fatal
+                noted("services.reliability_agent.stream_run")
                 pass
     else:
         agent_id, env_id = _ensure_agent(client)
@@ -1208,6 +1210,7 @@ def stream_run(db, uid: str, message: str, file_id: str | None = None,
     try:
         record_session_turn(db, uid, session_id, message)
     except Exception:  # noqa: BLE001
+        noted("services.reliability_agent.stream_run")
         pass
     halted = False
     try:

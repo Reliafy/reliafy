@@ -27,6 +27,7 @@ from concurrent.futures import ThreadPoolExecutor
 
 from fastapi import APIRouter, Depends, Response
 
+from backend.optional import noted
 from backend.db import get_session
 from backend.maintenance.access import access_of, allowed, tree_allowed
 from backend.maintenance.recent_work import open_reports, recent_assets, recent_work
@@ -105,6 +106,7 @@ def _shared(ctx: AccessCtx, rcm) -> dict | None:
     try:
         return {ctx.write_owner: rcm.result()}
     except Exception:
+        noted("routers.home._shared")
         return None
 
 

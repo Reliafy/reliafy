@@ -22,6 +22,7 @@ None of this touches a number: only labels and text.
 
 from __future__ import annotations
 
+from backend.optional import noted
 import functools
 import re
 from contextvars import ContextVar
@@ -69,6 +70,7 @@ def _with_parts(model: Any) -> Iterable[Any]:
             try:
                 fitted = item is not model and isinstance(getattr(item, "optimizer", None), str)
             except Exception:  # noqa: BLE001 - a property that raises: not a fitted model
+                noted("method_labels._with_parts")
                 fitted = False
             if fitted:
                 yield item
@@ -127,6 +129,7 @@ def engine_names(*extra: Any) -> list[str]:
 
         names.update(n for n in engines.registered() if isinstance(n, str))
     except Exception:  # noqa: BLE001 - no registry: only the names given
+        noted("method_labels.engine_names")
         pass
     return sorted((n for n in names if n.strip() and n.strip().lower() not in _ORDINARY_WORDS),
                   key=len, reverse=True)

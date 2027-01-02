@@ -6,6 +6,7 @@ from __future__ import annotations
 
 import logging
 
+from backend.optional import noted
 from backend.maintenance.core import errors as _errors
 from backend.maintenance.position_model_store import fetcher, _placeholders
 from backend.maintenance.position_rbd_rows import (
@@ -376,6 +377,7 @@ def _fresh_mission_graph(m, db, owners, hidden, graph: dict) -> dict | None:
     except (_errors.Invalid, _errors.NotFound):
         return None
     except Exception:  # noqa: BLE001 - a check that can't run never blocks the mission
+        noted("maintenance.position_mission_rbds._fresh_mission_graph")
         return None
     return fresh
 

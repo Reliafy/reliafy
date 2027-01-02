@@ -42,6 +42,7 @@ from dataclasses import dataclass
 from datetime import date, timedelta
 from typing import Optional
 
+from backend.optional import noted
 from backend.units import canonical_unit, normalize_unit, unit_in_text, with_unit
 
 #: Spellings of an hour of running (lower case, trimmed). Plain "hours" is one of them at a
@@ -290,6 +291,7 @@ def _clock_of(m, position_id: str, root: Optional[str]) -> Clock:
     try:
         duty = m.duty_of(position_id, root)
     except Exception:  # noqa: BLE001 - a position that's gone, or no plan to read: runs all the time
+        noted("services.running_clock._clock_of")
         duty = None
     if duty is None:
         clock = CONTINUOUS
@@ -547,6 +549,7 @@ def position_clock(ctx, position_id, unit) -> dict:
     try:
         m._any(str(position_id))
     except Exception:  # noqa: BLE001 - not a position the reader has: stand-alone
+        noted("services.running_clock.position_clock")
         return {}
     clock = for_position(m, str(position_id))
     rate = clock.per_day(unit)
