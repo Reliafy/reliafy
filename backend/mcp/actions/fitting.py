@@ -12,6 +12,7 @@ from mcp.server.mcpserver import Context
 from mcp.server.mcpserver.exceptions import ToolError
 from pydantic import BaseModel, Field
 
+from backend.optional import noted
 from backend import competing_risks
 from backend import correlated_lives
 from backend import fitting
@@ -306,6 +307,7 @@ def _reading_unit(db, dataset, uid: str, time_column: str | None = None) -> str:
     try:
         reading, _ = dataset_reading.for_dataset_db(db, dataset, _auth._owners(uid))
     except Exception:  # noqa: BLE001 - a reading that can't be made just gives no unit
+        noted("mcp.actions.fitting._reading_unit")
         return ""
     if time_column and time_column not in {reading.get(k) for k in ("x", "xl", "xr") if reading.get(k)}:
         return ""

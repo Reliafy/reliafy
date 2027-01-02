@@ -47,6 +47,7 @@ from __future__ import annotations
 import json
 from typing import Any, Callable, Optional
 
+from backend.optional import noted
 from backend.services import import_guard, rbd_capacity, rbd_export, rbd_repeats
 from backend.services import rbd_analysis as ra
 
@@ -141,6 +142,7 @@ class _Exporter:
             try:
                 return PosteriorPredictive(rbd_export.bayes_fit(recipe))
             except Exception:  # noqa: BLE001 - the block's own parameters below, as the analysis
+                noted("services.rbd_json.dist")
                 pass
         spec = self.spec(model)
         if not spec:
@@ -224,6 +226,7 @@ class _Exporter:
             try:
                 graph = self.resolve_subsystem(sub_id)
             except Exception:  # noqa: BLE001 - treated as unresolvable
+                noted("services.rbd_json.subsystem")
                 graph = None
         if not graph:
             raise _Missing(f"“{label}”: sub-system “{name}” couldn't be read")

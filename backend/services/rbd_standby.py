@@ -44,6 +44,7 @@ from typing import Any, Callable, Iterator, Optional
 
 import numpy as np
 
+from backend.optional import noted
 from backend.services.repy_compat import OwnLife
 from backend.services.rbd_analysis import AnalysisError
 
@@ -464,6 +465,7 @@ def limit_for(data: dict, label: str) -> Optional[str]:
         if model.is_simulated:
             return _refusal(data, label, model)
     except Exception:  # noqa: BLE001 - unreadable lives are reported where they're built
+        noted("services.rbd_standby.limit_for")
         return None
     return None
 

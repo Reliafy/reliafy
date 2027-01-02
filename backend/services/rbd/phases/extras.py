@@ -6,6 +6,7 @@ from __future__ import annotations
 
 from typing import Optional
 
+from backend.optional import noted
 from backend.services import rbd_repeats, rbd_tvc
 from backend.services.rbd_analysis import AnalysisError
 from backend.warn_capture import ignore_warnings
@@ -88,6 +89,7 @@ def _renewals(graph, resolve_subsystem, resolve_model, covariates, phases, raw_b
             with ignore_warnings():
                 r = float(mission.reliability())
         except Exception:  # noqa: BLE001 - a what-if that can't be worked out is left out
+            noted("services.rbd.phases.extras._renewals")
             continue
         out.append({"id": nid, "label": labels.get(nid, nid), "reliability": r,
                     "was": "failed" if state[nid].get("failed") else "aged"})

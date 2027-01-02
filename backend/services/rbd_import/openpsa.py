@@ -56,6 +56,7 @@ from typing import Optional
 from defusedxml import ElementTree as SafeET
 from defusedxml.common import DefusedXmlException
 
+from backend.optional import noted
 from backend.services import import_guard
 
 from . import fault_tree as ft
@@ -715,6 +716,7 @@ def _alpha_group(conv: _Converter, name: str, members: list, factors: list, used
     try:
         alpha = rbd_ccf_models.alphas({"alpha": values}, f"Common-cause group “{name}”")
     except Exception as exc:  # noqa: BLE001 - its own words
+        noted("services.rbd_import.openpsa._alpha_group")
         conv.warn(f"{exc} Skipped.")
         return None
     beta = rbd_ccf_models.implied_beta(alpha)

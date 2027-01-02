@@ -55,6 +55,7 @@ from __future__ import annotations
 import re
 from dataclasses import replace
 
+from backend import log_facts
 from backend.maintenance import fmea, plan_dates, rcm_decisions, rcm_sheet_places
 from backend.maintenance.service import (
     BASIS_TEXT, LONG_TEXT, MAX_AMOUNT, MAX_CAUSES, MAX_EVENTS, MAX_TASKS, SCHEDULED_OUTCOMES, SHORT_TEXT, Invalid, LimitReached,
@@ -856,6 +857,7 @@ def _plan_places(m: Maintenance, position_id: str, table, options: dict | None) 
         "outcome_source": ordered[0]["built"]["outcome_source"] if ordered else None}
 
 
+@log_facts.logged("import", log_facts.sheet("rcm", at=2))
 def run(m: Maintenance, position_id: str, table, options: dict | None, dry_run: bool = True) -> dict:
     """Add the sheet to the position's RCM, each row on the position its Position cell names
     (see :func:`plan`). With any error, or ``dry_run``, nothing is written. The answer is the

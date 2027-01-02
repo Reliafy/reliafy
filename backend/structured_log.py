@@ -20,7 +20,8 @@ What a line never carries: a log call's arguments (only its message template
 is written: the templates are code, the arguments are often data), any text a
 package logged (it may have put data in it: only where it was logged from),
 exception messages (they often quote data: ``ValueError: x contains 3.2``, our
-own refusals included) unless the exception says its text is safe
+own refusals included; ``reason`` keeps only the part that is word for word in
+our code, :mod:`backend.own_words`) unless the exception says its text is safe
 (``log_safe_message``), locals, request bodies or query strings, file contents,
 or any field not on :data:`ALLOWED_KEYS`.
 
@@ -51,6 +52,8 @@ import warnings
 from datetime import datetime, timezone
 from typing import Any
 
+from backend import own_words
+
 # ---- What may be written -------------------------------------------------------------
 
 #: The only keys a line may have. Anything else is dropped by :func:`redact`.
@@ -59,6 +62,7 @@ ALLOWED_KEYS = frozenset({
     "request_id", "route", "method", "status", "duration_ms", "user",
     "error_type", "error_code", "error_id", "error_message", "traceback", "caused_by",
     "where", "count", "at", "job", "step", "result", "facts", "failed_request",
+    "reason",
 })
 #: Keys whose value is a number (everything else is a string or a list of frames).
 _NUMERIC_KEYS = frozenset({"status", "duration_ms", "count"})
@@ -212,8 +216,22 @@ def note_user(uid: str | None) -> None:
         box = _user_box.get()
         if box is not None:
             box["user"] = user_hash(uid)
-    except Exception:  # noqa: BLE001
+    except Exception:  # noqa: BLE001 - quiet: logging's own code never fails or logs about itself
         pass
+
+
+_seen_outside: set = set()
+
+
+def first_in_request(key) -> bool:
+    """Whether ``key`` comes up for the first time in this request (outside
+    one: in this process), so a loop over thousands says a thing once."""
+    box = _user_box.get()
+    seen = _seen_outside if box is None else box.setdefault("seen", set())
+    if key in seen:
+        return False
+    seen.add(key)
+    return True
 
 
 def current_request_id() -> str | None:
@@ -306,6 +324,9 @@ def exception_fields(exc_info) -> dict:
                               "error_code": error_code(exc_type, frames)}
     if getattr(exc, "log_safe_message", False) and exc.args and isinstance(exc.args[0], str):
         fields["error_message"] = exc.args[0]
+    reason = own_words.of(exc.args[0]) if exc is not None and exc.args else None
+    if reason:
+        fields["reason"] = reason
     chain = []
     seen = exc
     while seen is not None and len(chain) < 5:
@@ -347,7 +368,7 @@ def app_version() -> str | None:
         from backend.build_id import current_build_id
 
         return current_build_id() or None
-    except Exception:  # noqa: BLE001
+    except Exception:  # noqa: BLE001 - quiet: logging's own code never fails or logs about itself
         return None
 
 
@@ -367,7 +388,7 @@ def performance_pack() -> bool | None:
                 value = fn()
                 _pack = bool(value.get("active") if isinstance(value, dict) else value)
                 return _pack
-    except Exception:  # noqa: BLE001
+    except Exception:  # noqa: BLE001 - quiet: logging's own code never fails or logs about itself
         return None
     return None
 
@@ -388,7 +409,7 @@ class JsonFormatter(logging.Formatter):
     def format(self, record: logging.LogRecord) -> str:  # noqa: A003
         try:
             line = self._fields(record)
-        except Exception:  # noqa: BLE001 - logging never fails
+        except Exception:  # noqa: BLE001 - quiet: logging's own code never fails or logs about itself
             line = {"ts": _ts(time.time()), "level": record.levelname, "logger": "logging",
                     "event": "log record could not be formatted"}
         line = redact(line)
@@ -418,6 +439,11 @@ class JsonFormatter(logging.Formatter):
         route = getattr(record, "route", None)
         if route:
             line["route"] = route
+        reason = getattr(record, "reason", None)
+        if not _FIELDS_REASON.match(str(reason)):
+            reason = own_words.of(reason)
+        if reason:
+            line["reason"] = reason
         if record.exc_info and record.exc_info[0] is not None:
             line.update(exception_fields(record.exc_info))
         elif "error_type" not in line:
@@ -466,6 +492,28 @@ def route_template(scope) -> str:
     return "unmatched"
 
 
+_CHECK = re.compile(r"^[a-z_]{1,40}$")
+
+
+def refusal_reason(body: bytes) -> str | None:
+    """Why a request was refused, from its answer: our own wording
+    (backend/own_words.py), or which checks its fields failed."""
+    if not body.startswith(b"{") or len(body) > 20_000:
+        return None
+    try:
+        detail = json.loads(body).get("detail")
+    except ValueError:
+        return None
+    if isinstance(detail, list):  # FastAPI's: each has a fixed type ("missing"), and may quote the input
+        kinds = {d["type"] for d in detail if isinstance(d, dict) and _CHECK.match(str(d.get("type")))}
+        return f"{FIELDS_REFUSED}{', '.join(sorted(kinds)[:5])}" if kinds else None
+    return own_words.of(detail)
+
+
+FIELDS_REFUSED = "Some fields were refused: "
+_FIELDS_REASON = re.compile(rf"^{FIELDS_REFUSED}[a-z_]{{1,40}}(, [a-z_]{{1,40}}){{0,4}}$")
+
+
 class RequestLogMiddleware:
     """Pure ASGI: gives each request an id (``X-Request-Id`` on the response)
     and writes one line when it's answered: route template, method, status,
@@ -483,8 +531,11 @@ class RequestLogMiddleware:
         t_user = _user_box.set({})
         started = time.perf_counter()
         status = {"code": 500}
+        reason: list[str | None] = [None]
 
         async def _send(message):
+            if message.get("type") == "http.response.body" and status["code"] >= 400 and reason[0] is None:
+                reason[0] = refusal_reason(message.get("body") or b"")
             if message.get("type") == "http.response.start":
                 status["code"] = message.get("status", 500)
                 headers = list(message.get("headers") or [])
@@ -503,7 +554,7 @@ class RequestLogMiddleware:
                     access_logger.info(
                         "request", extra={"method": scope.get("method"), "status": status["code"],
                                           "duration_ms": round((time.perf_counter() - started) * 1000, 1),
-                                          "route": template})
+                                          "route": template, "reason": reason[0]})
             _request_id.reset(t_rid)
             _route.reset(t_route)
             _user_box.reset(t_user)

@@ -24,6 +24,7 @@ certain lines are added to both ends. Built from ``position_forecast``'s answer;
 
 from __future__ import annotations
 
+from backend import log_facts
 import math
 from collections import defaultdict
 
@@ -863,6 +864,7 @@ def plan_whatif_side(m, out: dict, run, position_id: str, raw, root: str | None 
 
 
 
+@log_facts.logged("calculation", log_facts.only("asset_forecast"))
 def node_forecast(m, fetch, kind: str, node_id: str, root: str | None = None, months=12, whatif=None,
                   window=None, start=None, plan_whatif=None, working_at_start: bool = False) -> dict:
     """The forecast with its lines for an Explorer node (Open in ›): a position and everything

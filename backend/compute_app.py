@@ -38,6 +38,7 @@ from urllib.parse import urlsplit, urlunsplit
 from fastapi import Body, FastAPI
 from fastapi.responses import JSONResponse
 
+from backend.optional import noted
 from backend import config, structured_log
 from backend.services import compute_core
 from backend.services.rbd_analysis import AnalysisError, _repyability_version
@@ -114,6 +115,7 @@ def _id_token(audience: str) -> str:
     try:
         exp = float(jwt.decode(token, verify=False).get("exp") or 0)
     except Exception:  # noqa: BLE001 - unknown expiry: cache briefly
+        noted("compute_app._id_token")
         exp = now + _TOKEN_MARGIN_S + 60
     _token_cache[audience] = (token, exp)
     return token
@@ -185,6 +187,7 @@ def _surpyval_version():
 
         return getattr(surpyval, "__version__", None)
     except Exception:  # noqa: BLE001
+        noted("compute_app._surpyval_version")
         return None
 
 

@@ -7,6 +7,7 @@ from __future__ import annotations
 from fastapi import Body, Depends
 from fastapi.responses import JSONResponse
 
+from backend.optional import noted
 from backend.db import get_session
 from backend.maintenance.service import Maintenance
 from backend.services.access import AccessCtx, get_access
@@ -55,6 +56,7 @@ def _interval_clock(ctx: AccessCtx, body: dict, unit_key: str) -> dict:
             position_id = m._live_mode(str(mode_id))[1]["id"]
         m._any(str(position_id))
     except Exception:  # noqa: BLE001 - not one the reader has: stand-alone
+        noted("routers.maintenance.intervals._interval_clock")
         return body
     clock = running_clock.for_position(m, str(position_id))
     return {**body, "hours_per_day": clock.hours_per_day, "clock": clock.to_dict()}

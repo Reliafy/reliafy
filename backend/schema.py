@@ -16,6 +16,7 @@ from datetime import datetime, timezone
 from typing import Optional
 
 from pydantic import BaseModel, Field, field_validator, model_validator
+from backend.optional import noted
 from backend.clock import utc_now as _now
 
 
@@ -108,6 +109,7 @@ class Model(_DatedFigures):
         try:
             results = corrected_results(results)
         except Exception:  # noqa: BLE001 - never fail a read over the intervals
+            noted("schema._positive_intervals")
             pass
         return _canonical_unit(results)
 
@@ -217,6 +219,7 @@ class AltModelDoc(BaseModel):
 
             results = positive_coefficient_intervals(results)
         except Exception:  # noqa: BLE001 - never fail a read over the intervals
+            noted("schema._results_unit")
             pass
         return _canonical_unit(results)
 

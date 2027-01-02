@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import logging
 
+from backend.optional import noted
 from backend.maintenance import how_often, next_due as _next_due
 from backend.maintenance.rcm_decisions import norm_unit as _norm_unit
 from backend.maintenance.store import new_id
@@ -312,6 +313,7 @@ class PackageVisitOps:
                 try:
                     found = self._cadence(pkg).on_or_after(pause["until"])
                 except Exception:  # noqa: BLE001 - a cadence that can't be dated leaves it unsaid
+                    noted("maintenance.ops.package_visits._package_brief")
                     found = None
                 out["after_pause"] = found and found.isoformat()
         if status != "active":

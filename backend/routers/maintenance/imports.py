@@ -6,6 +6,7 @@ from fastapi import Body, Depends, File, Form, UploadFile
 from fastapi.responses import JSONResponse, Response
 from starlette.concurrency import run_in_threadpool
 
+from backend.optional import noted
 from backend.db import get_session
 from backend.maintenance import class_lives
 from backend.maintenance.imports.profiles import profile_given
@@ -108,6 +109,7 @@ async def import_hierarchy(file: UploadFile = File(...), dry_run: bool = Form(Tr
     except Invalid as err:
         return JSONResponse(status_code=422, content={"detail": client_message(err)})
     except Exception:  # noqa: BLE001 - an unreadable file
+        noted("routers.maintenance.imports.import_hierarchy")
         return JSONResponse(status_code=422, content={"detail": "That file couldn't be read as Excel or CSV."})
     return await run_in_threadpool(_run, hierarchy.run, m, sheets, dry_run)
 

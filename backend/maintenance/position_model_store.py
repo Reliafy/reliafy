@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import re
 
+from backend.optional import noted
 from backend.errors import client_message
 from backend.maintenance import model_basis
 from backend.maintenance.core import errors as _errors
@@ -121,6 +122,7 @@ def summary(model_type: str, doc) -> dict:
         try:
             out["adjustable"] = model_adjust.why_not(doc) is None
         except Exception:  # noqa: BLE001 - an odd old document: not offered
+            noted("maintenance.position_model_store.summary")
             out["adjustable"] = False
         split = r.get("split") or {}
         failed = split.get("failed")
@@ -353,6 +355,7 @@ def _alt_at_position(db, owners, doc, link: dict | None) -> tuple[dict, dict] | 
     try:
         return alt_service.evaluate(db, doc.id, at["stress"], owners), at
     except Exception:  # noqa: BLE001 - the row falls back to the model as fitted
+        noted("maintenance.position_model_store._alt_at_position")
         return None
 
 
@@ -522,12 +525,14 @@ def repairable_rate_now(m, link: dict, doc, model: dict) -> dict:
         try:
             age = _num(rbd_tree_plan.block_age(m, position, unit).get("age"))
         except Exception:  # noqa: BLE001 - no age: the stored figures, said where they're from
+            noted("maintenance.position_model_store.repairable_rate_now")
             age = None
     if age is not None and age > 0 and (r.get("model") or {}).get("id") and r.get("params"):
         try:
             live = recurrent_fit._as_cif_model({"model_id": r["model"]["id"], "params": r["params"]})
             rate, _ = recurrent_fit._rates_at(live, age)
         except Exception:  # noqa: BLE001 - a family with no closed-form intensity
+            noted("maintenance.position_model_store.repairable_rate_now")
             rate = None
     words = unit_in_text(unit) or unit.lower()
     if rate is not None and rate > 0:
@@ -909,6 +914,7 @@ def _curves(model_type: str, doc, db, owners, link: dict | None = None) -> dict 
             try:
                 ev = alt_service.evaluate(db, doc.id, list(ref["stress"]), owners)
             except Exception:  # noqa: BLE001 - no plot rather than a failed read
+                noted("maintenance.position_model_store._curves")
                 return None
             what = f"Reliability at its lowest tested stress ({ref['words']})"
         c = ev.get("curves") or {}
@@ -943,6 +949,7 @@ def _curves(model_type: str, doc, db, owners, link: dict | None = None) -> dict 
                 out["sf_upper"] = [bayes_life._f(v) for v in band[:, 1]]
                 out["band"] = {"kind": "credible", "level": level}
             except Exception:  # noqa: BLE001 - the line stands without its band
+                noted("maintenance.position_model_store._curves")
                 pass
         elif model_type == "model" and doc.kind in ("distribution", "discrete") and doc.dataset_id:
             from backend.services import models as models_service
@@ -953,6 +960,7 @@ def _curves(model_type: str, doc, db, owners, link: dict | None = None) -> dict 
                     out["sf_lower"], out["sf_upper"] = cb.get("lower"), cb.get("upper")
                     out["band"] = {"kind": "confidence", "level": round(1.0 - float(cb.get("alpha_ci") or 0.1), 6)}
             except Exception:  # noqa: BLE001 - the line stands without its bounds
+                noted("maintenance.position_model_store._curves")
                 pass
         return out
     if model_type == "degradation_model":
@@ -1100,6 +1108,7 @@ def two_clock_detail(m, db, owners, link: dict, doc) -> dict | None:
         out["at_rate"] = two_clocks.at_rate(live, rate["rate"], (doc.results or {}).get("unit") or "",
                                             {"kind": rate["source"], "text": rate["text"]})
     except Exception:  # noqa: BLE001 - the row still shows; the life waits for a working model
+        noted("maintenance.position_model_store.two_clock_detail")
         out["at_rate"] = None
     return out
 

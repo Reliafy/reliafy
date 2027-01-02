@@ -12,6 +12,7 @@ from typing import Optional
 import numpy as np
 import pandas as pd
 
+from backend.optional import noted
 from backend.fitting.common import FitError, _join_names, logger
 
 
@@ -194,6 +195,7 @@ def _na_text(file_bytes: bytes, df: pd.DataFrame, blank: pd.Series) -> dict:
         except UnicodeDecodeError:
             raw = read_csv_capped(io.BytesIO(file_bytes), dtype=str, keep_default_na=False, encoding="latin-1")
     except Exception:  # noqa: BLE001 - only the words of a refusal depend on it
+        noted("fitting.files._na_text")
         return {}
     if len(raw) != len(blank) or list(raw.columns) != list(df.columns):
         return {}

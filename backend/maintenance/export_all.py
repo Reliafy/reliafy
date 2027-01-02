@@ -27,6 +27,7 @@ import time
 import zipfile
 from typing import IO, Any, Callable, Iterator, NamedTuple
 
+from backend.optional import noted
 from backend.maintenance import failure_said, fmea, how_often, job_links, order_views, task_season, who_did
 from backend.maintenance.checklist_answers import limits_text
 from backend.maintenance.core.measurements import _is_calendar, _on_event_only
@@ -300,6 +301,7 @@ def _packages(r: Reader) -> Iterator[Row]:
         try:
             due = None if p.get("retired") or parent else m.package_day(p, m._package_state(p)["next_visit"])
         except Exception:  # noqa: BLE001 - one package that can't be dated still has its row
+            noted("maintenance.export_all._packages")
             due = None
         yield {**p, **r.subject(on), "timing_text": m._cadence_text(p), "parent_id": parent, "parent": r.name(parent),
                "season_text": m._season_text(p["season"]) if p.get("season") else "", "next_visit": due,

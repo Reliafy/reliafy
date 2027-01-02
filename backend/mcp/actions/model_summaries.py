@@ -7,6 +7,7 @@ backend/mcp_server.py re-exports every name here.
 import re
 from typing import Any
 
+from backend.optional import noted
 from backend import correlated_lives
 from backend import fitting
 from backend import life_bounds
@@ -226,6 +227,7 @@ def _live_metrics(cache_id: str | None) -> dict | None:
     try:
         return fitting._life_metrics(entry["model"])
     except Exception:  # noqa: BLE001 - regression models etc. have no plain metrics
+        noted("mcp.actions.model_summaries._live_metrics")
         return None
 
 
@@ -242,6 +244,7 @@ def _saved_life(db, m, results: dict, owners) -> dict | None:
     try:
         entry = fitting._MODEL_STORE.get(models_service._live_cache_id(db, m.id, owners)) or {}
     except Exception:  # noqa: BLE001 - B-lives are a convenience
+        noted("mcp.actions.model_summaries._saved_life")
         return None
     return life_bounds.life_for(entry.get("model"))
 

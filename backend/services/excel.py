@@ -46,6 +46,7 @@ from dataclasses import dataclass, field
 from datetime import date, datetime, time, timedelta
 from typing import Any, Iterator, Optional
 
+from backend.optional import noted
 from backend.services.text_tables import as_text
 
 # Same ceilings as the RBD importer (backend/services/rbd_import/types.py):
@@ -268,6 +269,7 @@ def _sheet_meta(ws) -> _SheetMeta:
     try:
         src = ws._get_source()
     except Exception:  # pragma: no cover - openpyxl internals moved
+        noted("services.excel._sheet_meta")
         return meta
     last = get_column_letter(MAX_COLS)
     limit = (len(last), last)
@@ -319,6 +321,7 @@ def _sheet_meta(ws) -> _SheetMeta:
     except import_guard.ImportBudgetExceeded:
         raise
     except Exception:
+        noted("services.excel._sheet_meta")
         # A sheet openpyxl can read but this pass can't: carry on without
         # merge fill / formula notes rather than refusing the file.
         pass

@@ -7,6 +7,7 @@ import logging
 from fastapi import APIRouter, Body, Depends
 from fastapi.responses import JSONResponse
 
+from backend.optional import noted
 from backend.auth import get_current_user
 from backend.db import get_session
 from backend.services import samples as samples_service
@@ -263,6 +264,7 @@ def _saved_bounds(session, model_id, ctx: AccessCtx) -> dict | None:
     try:
         out = models_service.life(session, str(model_id), {"confidence": 0.9}, ctx.read_owners)
     except Exception:  # noqa: BLE001 - the comparison doesn't depend on its bounds
+        noted("routers.strategy._saved_bounds")
         return None
     lives = {b.get("label"): b for b in out.get("b_lives") or []}
     if "B10" not in lives or "B50" not in lives:

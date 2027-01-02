@@ -13,6 +13,7 @@ import os
 from fastapi import APIRouter, Body, Depends, File, Form, UploadFile
 from fastapi.responses import JSONResponse, Response
 
+from backend.optional import noted
 from backend.db import get_session
 from backend.routers import excel as excel_router
 from backend.services import access as access_service
@@ -214,6 +215,7 @@ def import_fault_tree_file(
         elif galileo.sniff(data, file.filename or ""):
             fmt = "galileo"
     except Exception:  # noqa: BLE001 - untrusted input; refused below
+        noted("routers.fault_trees.import_fault_tree_file")
         fmt = None
     if fmt is None:
         return _err(422, "A fault tree imports from an Open-PSA XML file or a Galileo .dft file. Other formats "

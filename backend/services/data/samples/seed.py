@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import logging
 
+from backend.optional import noted
 from backend import config, fitting, storage
 from backend.db import from_doc, to_doc
 from backend.schema import Dataset, DegradationModelDoc, Model, Rbd, TrackedItem
@@ -85,6 +86,7 @@ def plain_sample_names(db) -> None:
     try:
         names = db.list_collection_names()
     except Exception:  # pragma: no cover - defensive; never block boot
+        noted("services.data.samples.seed.plain_sample_names")
         return
     for coll in names:
         try:

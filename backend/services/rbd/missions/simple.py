@@ -5,6 +5,7 @@ state, and the lower bound on its reliability.
 from __future__ import annotations
 
 from typing import Optional
+from backend.optional import noted
 from backend.services.rbd.missions.shape import LEGACY_ID, MissionError, mission_of
 from backend.services.rbd.missions.setup import SETUP_KEY, START_KEY, parse_start, setup_of
 
@@ -85,6 +86,7 @@ def _live(db, owner_id, model: dict):
     try:
         entry = models_service.get_live_model(db, mid, owner_id)
     except Exception:  # noqa: BLE001 - no fit to bound (said in the note)
+        noted("services.rbd.missions.simple._live")
         return None
     return (entry or {}).get("model")
 
@@ -102,6 +104,7 @@ def conditional_lower(live, age: float, length: float, level: float = SIMPLE_BOU
             got = np.ravel(live.cb(np.array([float(length)]), on="sf", alpha_ci=1.0 - level, bound="lower"))
             return float(got[0]) if np.isfinite(got[0]) else None
         except Exception:  # noqa: BLE001 - fall through to the delta method
+            noted("services.rbd.missions.simple.conditional_lower")
             pass
     params = getattr(live, "params", None)
     cov = getattr(live, "hess_inv", None)

@@ -6,6 +6,7 @@ from fastapi import Body, Depends, File, Form, UploadFile
 from fastapi.responses import JSONResponse, Response
 from starlette.concurrency import run_in_threadpool
 
+from backend.optional import noted
 from backend.db import get_session
 from backend.maintenance.service import Invalid, Maintenance, NotFound
 from backend.services.access import AccessCtx, get_access
@@ -72,6 +73,7 @@ async def import_bom(file: UploadFile = File(...), dry_run: bool = Form(True), s
     except (Invalid, excel.ExcelError) as err:
         return JSONResponse(status_code=422, content={"detail": client_message(err)})
     except Exception:  # noqa: BLE001 - an unreadable file
+        noted("routers.maintenance.parts.import_bom")
         return JSONResponse(status_code=422, content={"detail": "That file couldn't be read as CSV or Excel."})
     def go() -> JSONResponse:
         return _run(bom.run, m, header, rows, dry_run, cols, m.part_levels() if levels_by_depth else None)

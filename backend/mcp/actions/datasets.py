@@ -11,6 +11,7 @@ from mcp.server.mcpserver import Context
 from mcp.server.mcpserver.exceptions import ToolError
 from pydantic import Field
 
+from backend.optional import noted
 from backend import fitting
 from backend.fitting import FitError
 from backend.library import entries as lib_entries
@@ -338,6 +339,7 @@ def _upload_row_notes(ds, reading: dict) -> dict:
     try:
         df = datasets_service.load_dataframe(ds)
     except Exception:  # noqa: BLE001 - the upload is saved; these are notes
+        noted("mcp.actions.datasets._upload_row_notes")
         return {}
     out: dict[str, Any] = {}
     if df.attrs.get("blank_rows"):
@@ -564,6 +566,7 @@ def get_dataset(
         try:
             out["reading"] = _reading_out(*dataset_reading.for_dataset_db(db, ds, _auth._owners(user["uid"])))
         except Exception:  # noqa: BLE001 - the rows still answer
+            noted("mcp.actions.datasets.get_dataset")
             pass
     if ds.measurements is not None and part != "measurements":
         out["measurements"] = {"n_rows": ds.measurements.n_rows,

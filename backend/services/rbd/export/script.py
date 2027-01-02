@@ -8,6 +8,7 @@ from typing import Any, Optional
 
 import numpy as np
 
+from backend.optional import noted
 from backend.services import rbd_analysis, rbd_repeats
 from backend import units
 from backend.services.rbd.export.text import (_Names, _comment, _lit, _num, _one_line, _str_lines,
@@ -474,6 +475,7 @@ class _Script:
             try:
                 graph = self.resolve_subsystem(sub_id)
             except Exception:  # noqa: BLE001 - treated as unresolvable
+                noted("services.rbd.export.script._subsystem")
                 graph = None
         if not graph:
             return self.missing(var, (

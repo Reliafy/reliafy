@@ -11,6 +11,7 @@ for enough ages to draw the curve, reads the rest off it, and checks it against 
 
 from __future__ import annotations
 
+from backend.optional import noted
 from typing import Any
 
 import numpy as np
@@ -145,6 +146,7 @@ class AtAges:
         try:
             scale = float(np.atleast_1d(dist.mean())[0])
         except Exception:  # noqa: BLE001 - a life with no finite mean: every age in full
+            noted("maintenance.forecasting.counts.__init__")
             scale = 0.0
         self.width = 2.0 * scale / _AGE_BANDS if np.isfinite(scale) and scale > 0.0 else 0.0
         self._full: dict[int, list] = {}  # band: [(age, figures)] worked out in full

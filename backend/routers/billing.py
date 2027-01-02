@@ -14,6 +14,7 @@ import logging
 from fastapi import APIRouter, Body, Depends, Request
 from fastapi.responses import JSONResponse
 
+from backend.optional import noted
 from backend import config
 from backend.auth import get_current_user
 from backend.db import get_session
@@ -208,6 +209,7 @@ async def stripe_webhook(request: Request, session=Depends(get_session)) -> JSON
         try:
             event = json.loads(payload)
         except Exception:  # noqa: BLE001
+            noted("routers.billing.stripe_webhook")
             return JSONResponse(status_code=400, content={"detail": "Bad payload."})
 
     _handle_event(session, event)

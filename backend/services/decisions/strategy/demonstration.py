@@ -8,6 +8,7 @@ from typing import Optional
 
 import numpy as np
 
+from backend import log_facts
 from backend.units import unit_in_text, with_unit
 
 from backend.services.decisions.strategy.common import StrategyError, fmt_num
@@ -176,6 +177,7 @@ def _multiple_phrase(k: float) -> str:
     return f"{float(f'{k:.3g}'):g}×"
 
 
+@log_facts.logged("calculation", log_facts.only("demonstration_test"))
 def demonstration_test(
     reliability=None,
     confidence=0.90,

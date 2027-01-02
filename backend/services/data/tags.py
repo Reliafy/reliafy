@@ -10,6 +10,7 @@ import json
 import numpy as np
 import pandas as pd
 
+from backend.optional import noted
 from backend.fitting import FitError, _few_values, _value_totals, _whole_column
 from backend.fitting import read_dataframe
 from backend.schema import Dataset, DatasetPart
@@ -413,10 +414,12 @@ def dataset_tags(dataset: Dataset, last_mapping: dict | None = None) -> dict:
                     try:
                         readings = detect_tags(read_dataframe(bytes(part.data)))
                     except Exception:  # noqa: BLE001 - its time unit is only a suggestion
+                        noted("services.data.tags.dataset_tags")
                         readings = None
                 out = with_measurements(out, part, readings)
             _TAG_CACHE[key] = out
         except Exception:  # noqa: BLE001 - an unreadable file just has no tags
+            noted("services.data.tags.dataset_tags")
             _TAG_CACHE[key] = {"tags": [], "use_for": [], "summary": "", "time_unit": None}
         if len(_TAG_CACHE) > 5000:
             _TAG_CACHE.pop(next(iter(_TAG_CACHE)))

@@ -41,6 +41,7 @@ import time
 from dataclasses import dataclass
 from datetime import datetime, timedelta, timezone
 
+from backend.optional import noted
 from backend import config
 from backend.clock import utc_now as _now
 
@@ -249,6 +250,7 @@ def pro_features(db=None) -> dict:
     try:
         mcp = mcp_switch.enabled(db) if db is not None else True
     except Exception:  # noqa: BLE001 - leave MCP in rather than fail a send
+        noted("services.lifecycle_emails.pro_features")
         mcp = True
     return {"ai": ai, "agent": agent, "credits": max(0, int(credits or 0)), "mcp": bool(mcp)}
 

@@ -34,6 +34,7 @@ from typing import Optional
 import numpy as np
 from scipy.optimize import brentq, minimize_scalar
 
+from backend.optional import noted
 from backend.services.strategy import StrategyError, _model_from_params, fmt_num
 from backend.units import normalize_unit, unit_in_text
 
@@ -831,6 +832,7 @@ def _yearly_rate(model_in: dict) -> Optional[float]:
         model, _ = _model_from_params(model_in["distribution_id"], model_in["params"], model_in.get("extras"))
         mean = float(np.ravel(model.mean())[0])
     except Exception:
+        noted("services.rcm_intervals._yearly_rate")
         return None
     if not (math.isfinite(mean) and mean > 0):
         return None

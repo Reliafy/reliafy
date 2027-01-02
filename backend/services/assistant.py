@@ -15,6 +15,7 @@ import json
 
 import httpx
 
+from backend.optional import noted
 from backend import config
 
 
@@ -285,5 +286,6 @@ def _err(resp, label):
         body = resp.json()
         detail = body.get("error", {}).get("message") or body.get("message") or resp.text
     except Exception:  # noqa: BLE001
+        noted("services.assistant._err")
         detail = resp.text
     return f"{label} error ({resp.status_code}): {detail}"

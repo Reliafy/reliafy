@@ -58,6 +58,7 @@ from typing import Any, Callable, Optional
 
 import numpy as np
 
+from backend.optional import noted
 from backend.services import rbd_analysis as ra
 from backend.services import rbd_one_shot, repy_compat
 from backend.services.rbd_analysis import AnalysisError
@@ -832,6 +833,7 @@ def _payload(
         for e in tree.events:
             importance[e]["fussell_vesely"] = ra._f(float(np.atleast_1d(fv_exact[e])[0])) if top_p > 0 else None
     except Exception:  # noqa: BLE001
+        noted("services.rbd_fault_tree._payload")
         fv: dict[str, float] = {}
         if cuts["basis"] == "most_likely":  # no repeats: closed form without the list
             fv = _module_fussell_vesely(tree, q)

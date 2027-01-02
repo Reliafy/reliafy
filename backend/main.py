@@ -148,7 +148,7 @@ class _RedactUploadTokens(logging.Filter):
                 record.args = tuple(redact_secrets(a) if isinstance(a, str) else a for a in record.args)
             if isinstance(record.msg, str) and _has_secret(record.msg):
                 record.msg = redact_secrets(record.msg)
-        except Exception:  # noqa: BLE001 - a log filter must never fail a request
+        except Exception:  # noqa: BLE001 - quiet: a log filter
             pass
         return True
 

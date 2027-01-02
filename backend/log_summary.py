@@ -34,6 +34,9 @@ class Summary:
         self.failed_routes: Counter = Counter()
         self.failed_steps: Counter = Counter()
         self.slow: dict[str, float] = {}
+        self.refusals: Counter = Counter()
+        self._told: set = set()
+        self.carried_on: Counter = Counter()
 
     def add(self, line: dict) -> None:
         ts = str(line.get("ts") or "")
@@ -52,6 +55,14 @@ class Summary:
             facts = ", ".join(f"{k}={'+'.join(v) if isinstance(v, list) else v}"
                               for k, v in (line.get("facts") or {}).items())
             self.failed_steps[(line.get("step"), line.get("error_type") or "", facts)] += 1
+        if line.get("logger") == "reliafy.errors" and line.get("level") == "INFO":
+            self.refusals[(line.get("error_type") or "", _place(line), line.get("reason") or "")] += 1
+            self._told.add(line.get("request_id"))
+        elif line.get("logger") == "reliafy.request" and 400 <= (line.get("status") or 0) < 500 and line.get("reason") \
+                and line.get("request_id") not in self._told:  # its own line already said so
+            self.refusals[("", f"{line.get('method', '')} {line.get('route', '')}", line["reason"])] += 1
+        if line.get("logger") == "reliafy.optional":
+            self.carried_on[(line.get("where") or "", line.get("error_type") or "")] += 1
         if line.get("level") in ("ERROR", "CRITICAL"):
             self._problem(line, ts, version)
 
@@ -83,6 +94,11 @@ class Summary:
             for (_, kind, place), p in sorted(self.problems.items(), key=lambda kv: -kv[1]["count"])])
         self._section(out, "Requests the server failed", [
             f"{n} x {route} ({status})" for (route, status), n in self.failed_routes.most_common()])
+        self._section(out, "What people were told they couldn't do, and which check said so", [
+            f"{n} x {kind + ' at ' if kind else ''}{place}{': ' + reason if reason else ''}"
+            for (kind, place, reason), n in self.refusals.most_common()])
+        self._section(out, "Parts left out, and places that fell back to something else", [
+            f"{n} x {where}: {kind}" for (where, kind), n in self.carried_on.most_common()])
         self._section(out, "Calculations and uploads that didn't finish (a refusal of the data counts)", [
             f"{n} x {name} {kind}{': ' + facts if facts else ''}"
             for (name, kind, facts), n in self.failed_steps.most_common()])

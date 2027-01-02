@@ -166,7 +166,7 @@ def _noted(user: dict) -> dict:
         from backend import structured_log
 
         structured_log.note_user(user.get("uid"))
-    except Exception:  # noqa: BLE001
+    except Exception:  # noqa: BLE001 - quiet: a log field
         pass
     try:
         from backend.services import usage as usage_service

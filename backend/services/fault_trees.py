@@ -55,6 +55,7 @@ from xml.sax.saxutils import escape, quoteattr
 import numpy as np
 from pydantic import BaseModel, Field
 
+from backend import log_facts
 from backend.services import access, model_units
 from backend.services import rbd_analysis as ra
 from backend.services import rbd_fault_tree as rft
@@ -490,6 +491,7 @@ def _default_time(engine, t_max: Optional[float], sim: Optional[dict] = None) ->
     return float(grid[idx]), grid
 
 
+@log_facts.logged("calculation", log_facts.only("fault_tree"))
 def analyse(tree: dict, resolve_model=None, t: Optional[float] = None, t_max: Optional[float] = None,
             *, simulate: bool = False, seed: Optional[int] = None) -> dict:
     """The top event, gates, minimal cut sets and importance of a stored tree.

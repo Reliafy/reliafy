@@ -35,6 +35,7 @@ import math
 import uuid
 from typing import Any, Optional
 
+from backend.optional import noted
 from backend.db import from_doc, to_doc
 from backend.library import service as published
 from backend.library import user as user_lib
@@ -330,6 +331,7 @@ def _preview(blob: bytes) -> dict:
         p = datasets_service._preview(bytes(blob), PREVIEW_ROWS)
         return {"columns": p.get("columns") or [], "rows": p.get("preview") or []}
     except Exception:  # noqa: BLE001 - a preview never fails the read
+        noted("library.entries._preview")
         return {"columns": [], "rows": []}
 
 
@@ -513,6 +515,7 @@ def headline_of(db, model_id: str, owners, unit: str = "") -> Optional[dict]:
     try:
         life = models_service.life(db, model_id, {"confidence": HEADLINE_CONFIDENCE}, owners)
     except Exception:  # noqa: BLE001 - a model with no quantile has no headline
+        noted("library.entries.headline_of")
         return None
     b10 = next((b for b in life.get("b_lives") or [] if b.get("label") == "B10"), None)
     if not b10 or not _finite(b10.get("value")):
@@ -557,10 +560,12 @@ def _dataset_snapshot(db, dataset, owners, hidden=frozenset()) -> dict:
     try:
         reading, _source = dataset_reading.for_dataset_db(db, dataset, owners, hidden)
     except Exception:  # noqa: BLE001 - a dataset whose reading can't be told keeps none
+        noted("library.entries._dataset_snapshot")
         reading = dataset.reading
     try:
         tags = list(datasets_service.dataset_tags(dataset).get("tags") or [])
     except Exception:  # noqa: BLE001
+        noted("library.entries._dataset_snapshot")
         tags = []
     part = dataset.measurements
     return {

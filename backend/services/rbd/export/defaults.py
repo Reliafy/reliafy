@@ -6,6 +6,7 @@ from typing import Optional
 
 import numpy as np
 
+from backend.optional import noted
 from backend.services import rbd_analysis
 from backend.services.rbd.export.models import _effective_spec, bayes_fit, bayes_recipe
 
@@ -36,6 +37,7 @@ def _default_t_max(graph: dict, resolve_model, resolve_subsystem,
             try:
                 sub = resolve_subsystem(sub_id)
             except Exception:  # noqa: BLE001
+                noted("services.rbd.export.defaults._default_t_max")
                 sub = None
             if sub:
                 hi = _default_t_max(sub, resolve_model, resolve_subsystem,
@@ -52,6 +54,7 @@ def _default_t_max(graph: dict, resolve_model, resolve_subsystem,
                 try:
                     fits[model_id] = {"model": bayes_fit(recipe)}
                 except Exception:  # noqa: BLE001 - the block's own parameters below
+                    noted("services.rbd.export.defaults._default_t_max")
                     pass
             if data.get(key):
                 data[key] = model_units.convert_model(_effective_spec(data[key], resolve_model), unit)[0]
@@ -65,6 +68,7 @@ def _default_t_max(graph: dict, resolve_model, resolve_subsystem,
                 )
             hi = rbd_analysis._model_hi(model)
         except Exception:  # noqa: BLE001 - the script raises for this block
+            noted("services.rbd.export.defaults._default_t_max")
             continue
         if hi:
             his.append(float(hi))

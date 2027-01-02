@@ -8,6 +8,7 @@ from typing import Optional
 
 import numpy as np
 
+from backend import log_facts
 from backend.fitting import surpyval_extras
 from backend import levels
 from backend.units import singular_unit, unit_in_text
@@ -154,6 +155,7 @@ def _per_year(unit: Optional[str]) -> Optional[float]:
     return UNITS_PER_DAY[key] * 365.25 if key in UNITS_PER_DAY else None
 
 
+@log_facts.logged("calculation", log_facts.only("failure_finding"))
 def failure_finding(
     distribution_id: str,
     params: list,

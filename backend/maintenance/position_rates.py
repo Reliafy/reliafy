@@ -28,6 +28,7 @@ Reads only; nothing is stored.
 
 from __future__ import annotations
 
+from backend.optional import noted
 PER_MILLION = 1e6
 #: How far up the tree a parts count is looked for.
 MAX_UP = 12
@@ -115,6 +116,7 @@ def _model_rate(doc, clock, name: str, source: str, model: dict) -> dict | None:
         try:
             v = float(dist.Hf(float(t_hours) / hours))
         except Exception:  # noqa: BLE001 - a model that can't be evaluated there: no rate
+            noted("maintenance.position_rates.cum_hazard")
             return None
         return v if math.isfinite(v) and v >= 0 else None
 

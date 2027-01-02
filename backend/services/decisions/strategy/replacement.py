@@ -9,6 +9,7 @@ from typing import Optional
 
 import numpy as np
 
+from backend import log_facts
 from backend.fitting import param_values, surpyval_extras
 from backend.units import unit_in_text
 
@@ -209,6 +210,7 @@ def _replacement_range(
     }, note
 
 
+@log_facts.logged("calculation", log_facts.only("replacement"))
 def optimal_replacement(
     distribution_id: str,
     params: list,

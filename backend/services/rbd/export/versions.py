@@ -4,6 +4,7 @@ commands written into the script.
 
 from __future__ import annotations
 
+from backend.optional import noted
 import re
 from functools import lru_cache
 from pathlib import Path
@@ -31,6 +32,7 @@ def _installed(dist: str) -> Optional[str]:
 
         return version(dist)
     except Exception:  # noqa: BLE001 - not installed / no metadata
+        noted("services.rbd.export.versions._installed")
         return None
 
 

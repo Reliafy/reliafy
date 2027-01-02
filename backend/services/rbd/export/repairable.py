@@ -9,6 +9,7 @@ from typing import Any, Optional
 
 import numpy as np
 
+from backend.optional import noted
 from backend.services import (rbd_analysis, rbd_ccf, rbd_next_failure, rbd_repeats, rbd_sensitivity,
                               rbd_start_chance)
 from backend.units import unit_in_text
@@ -45,6 +46,7 @@ def _scheduled_life(script: _Script, data: dict, label: str, var: str) -> tuple[
     try:
         saved = json.loads(model.to_json())
     except Exception:  # noqa: BLE001 - a model surpyval can't write
+        noted("services.rbd.export.repairable._scheduled_life")
         return script.missing(life_var, (
             f"Block '{label}': its fitted covariate model can't be written out here. Fit it with SurPyval and "
             "give it with its StepSchedule as the component's 'covariates'."), label), None

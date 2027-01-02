@@ -8,6 +8,7 @@ from typing import Optional
 
 import numpy as np
 
+from backend import log_facts
 from backend.fitting import nonparametric_range_message
 from backend.services import model_units
 from backend.units import unit_in_text
@@ -126,6 +127,7 @@ def _eval_side(spec: dict, grid: np.ndarray, tau: Optional[float] = None) -> dic
     }
 
 
+@log_facts.logged("calculation", log_facts.only("compare"))
 def compare_two(spec_a: dict, spec_b: dict, unit: Optional[str] = None) -> dict:
     """Compare two models' reliability so an engineer can see which item is
     more reliable. Each side is a parametric model (distribution + params) or a

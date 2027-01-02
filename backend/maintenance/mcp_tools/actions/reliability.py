@@ -7,6 +7,7 @@ from mcp.server.mcpserver import Context
 from mcp.server.mcpserver.exceptions import ToolError
 from pydantic import Field
 
+from backend.optional import noted
 from backend.maintenance import loop
 from backend.maintenance.mcp_helpers import _d
 from backend.maintenance.mcp_tables import POSITION_MODELS, RELIABILITY
@@ -102,6 +103,7 @@ def position_mission(ctx, m, reader, position_id, spec):
     try:
         root = base_url(ctx)
     except Exception:  # noqa: BLE001 - no request (a batch, a test): the public address
+        noted("maintenance.mcp_tools.actions.reliability.position_mission")
         root = mcp_server._url("")
     out["url"] = (f"{root}/asset-register/explorer?root={position_id}&sel={position_id}&arrange=positions"
                   f"&tab=missions&mission={rid}%3Amission&on={position_id}")

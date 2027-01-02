@@ -12,6 +12,7 @@ the draft can copy them exactly.
 
 from __future__ import annotations
 
+from backend.optional import noted
 import math
 import re
 
@@ -247,6 +248,7 @@ def facts(collection: str, payload: dict | None) -> list[str]:
     try:
         return fn(payload) if fn else []
     except Exception:  # noqa: BLE001 - an odd payload drafts with fewer facts, not an error
+        noted("services.report_facts.facts")
         return []
 
 

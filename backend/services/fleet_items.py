@@ -17,6 +17,7 @@ import re
 import numpy as np
 import pandas as pd
 
+from backend.optional import noted
 from backend.schema import Fleet
 from backend.units import unit_in_text, with_unit
 from backend.services import datasets as datasets_service
@@ -92,6 +93,7 @@ def _life_units(db, model, owners) -> dict:
         try:
             entry = models_service.get_live_model(db, model.id, owners) or {}
         except Exception:  # noqa: BLE001 - dataset gone or refit failed: no covariates
+            noted("services.fleet_items._life_units")
             entry = {}
         covariate_cols = [f["name"] for f in entry.get("fields") or [] if f.get("name") in df.columns]
     items, skipped = [], []

@@ -9,6 +9,7 @@ import logging
 import json
 from typing import Callable, Optional
 
+from backend.optional import noted
 from backend.services import covariate_binding as cb
 from backend.services import rbd_phases
 from backend.services.rbd.missions.shape import mission_of
@@ -132,6 +133,7 @@ def position_missions(m, db, owners, hidden=frozenset(), position_ids=None) -> l
         try:
             out.update(tree_info(graph, x, gather(graph, inputs_for)["rows"]))
         except Exception:  # pragma: no cover - a diagram the tree can't read still lists its missions
+            noted("services.rbd.missions.views.with_tree")
             pass
         return out
 

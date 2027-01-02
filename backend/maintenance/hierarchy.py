@@ -57,6 +57,7 @@ import csv
 import io
 import re
 
+from backend import log_facts
 from backend.codes import code_key, near_name
 from backend.maintenance import item_readings
 from backend.maintenance.core import free_caps
@@ -1410,6 +1411,7 @@ def _join(xs: list[str]) -> str:
     return xs[0] if len(xs) == 1 else ", ".join(xs[:-1]) + " and " + xs[-1]
 
 
+@log_facts.logged("import", log_facts.sheet("hierarchy"))
 def run(m: Maintenance, sheets: dict, dry_run: bool = True) -> dict:
     """Check every row, then (not dry_run, and only with no problem) write it all.
     sheets: {hierarchy, built_items?, locations?, classes?} as read_file gives them."""

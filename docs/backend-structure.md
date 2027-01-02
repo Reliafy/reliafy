@@ -82,6 +82,10 @@ that replace that name stay as they are.
 | `backend/param_intervals.py` | Parameter intervals that stay inside the parameter's allowed range. |
 | `backend/warn_capture.py` | Collecting or silencing library warnings for one piece of work. |
 | `backend/errors.py` | What an error response may say (`client_message`). |
+| `backend/structured_log.py` | The logs an install's owner can pass on: nothing in them is anyone's data. Pass a log call a literal message and its arguments apart (`test_structured_log.py` checks). |
+| `backend/optional.py` | An `except Exception` that carries on: `left_out` when part of a result is missing, `noted` when it falls back to something else. One that logs nothing fails `test_no_silent_handlers.py`. |
+| `backend/log_facts.py` | What a calculation or an import was like (`@log_facts.logged`): rough sizes and words from fixed lists. A new calculation's entry point gets one. |
+| `backend/own_words.py` | As much of a message as is word for word in the app's code. |
 | `backend/http_limits.py` | Request-size limits, and `read_upload` for an uploaded file's bytes. |
 | `backend/fitting/` | `DISTRIBUTIONS`, `FitError`, `param_values`, `_json_safe`: the names other modules share. |
 | `backend/services/access.py` | Who may read and write what: `AccessCtx`, `owner_in`, `list_query`, the write denials. |

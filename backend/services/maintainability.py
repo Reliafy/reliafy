@@ -43,6 +43,8 @@ from __future__ import annotations
 import math
 import uuid
 
+from backend import log_facts
+from backend.optional import noted
 from backend.db import from_doc, to_doc
 from backend.schema import MaintainabilityPrediction
 from backend.services import access
@@ -333,6 +335,7 @@ def _rates_note(source: str, missing: list[str], prediction: dict | None, rate_u
     return own
 
 
+@log_facts.logged("calculation", log_facts.only("maintainability"))
 def compute(inputs: dict, prediction: dict | None = None) -> dict:
     """The results for ``inputs`` (see the module docstring). ``prediction``:
     the saved parts count for the same product, as :func:`prediction_rates`
@@ -568,6 +571,7 @@ def _reliability_docs(db, owners) -> list[dict]:
         return list(db["reliability_predictions"].find(
             {"owner_id": {"$in": list(owners)}}).sort("updated_at", -1).limit(100))
     except Exception:  # noqa: BLE001 - never block this feature on that one
+        noted("services.maintainability._reliability_docs")
         return []
 
 

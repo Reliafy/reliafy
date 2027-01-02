@@ -49,6 +49,7 @@ import json
 import math
 from typing import Any, Callable, Optional
 
+from backend.optional import noted
 from backend.services import import_guard
 
 from .types import ImportedDiagram, RbdImportError
@@ -158,6 +159,7 @@ class _Saved:
         except import_guard.ImportBudgetExceeded:
             raise
         except Exception:  # noqa: BLE001 - untrusted graph: no match
+            noted("services.rbd_import.repyability.matches")
             return False
         return rbd_json.comparable(expected) == rbd_json.comparable(core)
 
@@ -286,6 +288,7 @@ class _Saved:
         except import_guard.ImportBudgetExceeded:
             raise
         except Exception:  # noqa: BLE001 - can't compare: draw it in place
+            noted("services.rbd_import.repyability._same_saved_rbd")
             return False
         return rbd_json.comparable(now) == rbd_json.comparable(then)
 
@@ -320,6 +323,7 @@ def _same_saved_model(model: dict, saved_model) -> bool:
     except import_guard.ImportBudgetExceeded:
         raise
     except Exception:  # noqa: BLE001 - unreadable or not a non-repairable model
+        noted("services.rbd_import.repyability._same_saved_model")
         return False
     if current.get("distribution_id") != model.get("distribution_id"):
         return False

@@ -57,6 +57,8 @@ from typing import Any, Optional
 
 import numpy as np
 
+from backend import log_facts
+from backend.optional import noted
 from backend.services import rbd_analysis as ra
 from backend.services import rbd_maintenance as rm
 from backend.services import rbd_policies as rp
@@ -622,6 +624,7 @@ def _ccf_count(graph: dict) -> int:
     return sum(1 for g in graph.get("ccf_groups") or [] if len(g.get("members") or []) >= 2)
 
 
+@log_facts.logged("calculation", log_facts.intervals_facts)
 def optimise(graph: dict, resolve_model=None, **raw) -> dict:
     """Choose the intervals (see the module docstring). Returns the plan
     beside the diagram as drawn (and, staggering, the best with every test at
@@ -852,6 +855,7 @@ def _choose(drawn: dict, resolve_model, with_ccf: bool, schedule: str, ids: list
     try:
         basis = planned.analysis_routes()["mean_availability"].route
     except Exception:  # noqa: BLE001
+        noted("services.rbd_intervals._choose")
         basis = "exact"
     return {
         "intervals": intervals,

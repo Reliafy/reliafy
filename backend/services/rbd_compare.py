@@ -42,6 +42,7 @@ from typing import Optional
 
 import numpy as np
 
+from backend.optional import noted
 from backend.services import rbd_analysis as ra
 from backend.services import rbd_compare_output, repy_compat
 from backend.services.rbd_analysis import AnalysisError
@@ -142,6 +143,7 @@ def _long_run_split(graph: dict, rbd, overrides: dict, steady) -> Optional[dict]
     try:
         split = rm.downtime_split(graph, rbd, overrides, steady, None, 0.0)
     except Exception:  # noqa: BLE001 - the comparison stands without it
+        noted("services.rbd_compare._long_run_split")
         split = None
     per_year = rm.UNITS_PER_YEAR.get(normalize_unit(graph.get("unit")) or "")
     outages = any(rm._has_outage(d.get("preventive")) or rm._has_outage(d.get("inspection"))

@@ -70,7 +70,7 @@ def _is_expected(exc: BaseException) -> bool:
     if _EXPECTED_CACHE is None:
         try:
             _EXPECTED_CACHE = _expected_types()
-        except Exception:  # noqa: BLE001 - never let this break logging
+        except Exception:  # noqa: BLE001 - quiet: alerting is part of logging
             return False
     return isinstance(exc, _EXPECTED_CACHE)
 
@@ -177,7 +177,7 @@ class PushErrorHandler(logging.Handler):
             alert_error(record.name.replace("backend.", ""), exc,
                         # The message as written in the code, without what was put into it.
                         structured_log.own_text(record))
-        except Exception:  # noqa: BLE001 - alerting must never break logging
+        except Exception:  # noqa: BLE001 - quiet: alerting is part of logging
             pass
 
 

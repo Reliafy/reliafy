@@ -41,6 +41,7 @@ from datetime import date, timedelta
 from dateutil.relativedelta import relativedelta
 from scipy import stats
 
+from backend.optional import noted
 from backend.maintenance import service as svc
 from backend.maintenance.recorded_failures import SAME_FAILURE_DAYS, not_reported, recorded_failures
 from backend.maintenance.service import Invalid, Maintenance, _day, counts_as_failure
@@ -175,6 +176,7 @@ class _Hours:
         try:
             duty = self.m.duty_of(pid, self.root)
         except Exception:  # noqa: BLE001 - no plan to read now: the clock's rate, as before
+            noted("maintenance.failure_ranking.between")
             duty = None
         if not duty or not duty.get("records"):
             return self.hours(pid, days)

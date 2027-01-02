@@ -5,6 +5,7 @@ The area functions (backend/maintenance/mcp_tools/actions/) and what they share
 (mcp_tools/shared.py) use these; ``backend.maintenance.mcp_tools`` exposes every name here too.
 """
 
+from backend.optional import noted
 from backend.maintenance.approvals import gate
 
 
@@ -51,6 +52,7 @@ def _not_found(err: KeyError, m) -> str:
     try:
         node = m.s.node(m.org, rid) if m is not None else None
     except Exception:  # noqa: BLE001 - the hint is a nicety; the error stands without it
+        noted("maintenance.mcp_helpers._not_found")
         node = None
     if node is not None and node.get("label") in _LABELS:
         have, arg = _LABELS[node["label"]]
@@ -118,6 +120,7 @@ def _mode_clock(m, failure_mode_id, unit) -> dict:
     try:
         position_id = m._live_mode(str(failure_mode_id))[1]["id"]
     except Exception:  # noqa: BLE001 - an unknown mode is refused where it's used
+        noted("maintenance.mcp_helpers._mode_clock")
         return {}
     clock = running_clock.for_position(m, position_id)
     return {"hours_per_day": clock.hours_per_day, "clock": clock.to_dict()}

@@ -35,6 +35,7 @@ import uuid
 from datetime import datetime, timedelta, timezone
 from types import SimpleNamespace
 
+from backend.optional import noted
 from backend.config import SAMPLE_OWNER
 from backend.clock import utc_now as _now
 
@@ -592,6 +593,7 @@ def _alerts(db, fleet_docs: dict, since, until) -> list:
             title = fleet_alerts.render(fleets[fid], rule, ev.get("previous_value"), ev.get("baseline_value"),
                                         float(ev.get("new_value")), _aware(ev["created_at"]))["text"].split("\n")[0]
         except Exception:  # noqa: BLE001 - the firing stands without its sentence
+            noted("services.workspace_changes._alerts")
             title = f"An alert on {fleet_docs[fid].get('name')} fired"
         out.append({"fleet_id": fid, "fleet": fleet_docs[fid].get("name"), "url": COLLECTIONS["fleets"][1] + fid,
                     "kind": ev.get("kind"), "at": _iso(ev["created_at"]), "text": title,

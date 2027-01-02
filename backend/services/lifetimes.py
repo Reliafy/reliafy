@@ -29,6 +29,7 @@ from typing import Any
 import numpy as np
 import pandas as pd
 
+from backend.optional import noted
 from backend.codes import typed_two_ways, unit_key
 from backend.fitting import FitError
 
@@ -476,5 +477,6 @@ def for_dataset(dataset, reading: dict) -> dict:
     try:
         tags = datasets_service.detect_tags(df, reading).get("tags") or []
     except Exception:  # noqa: BLE001 - tags only choose the layout
+        noted("services.lifetimes.for_dataset")
         tags = []
     return for_frame(df, reading, repairable="Repairable" in tags)

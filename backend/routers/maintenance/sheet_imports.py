@@ -6,6 +6,7 @@ from __future__ import annotations
 from fastapi import Body, Depends, File, Form, UploadFile
 from fastapi.responses import JSONResponse
 
+from backend.optional import noted
 from backend.maintenance.imports.profiles import with_its_mapping
 from backend.maintenance.service import Invalid, Maintenance
 from backend.routers.maintenance import _gate
@@ -27,6 +28,7 @@ def sheet_rows(file: UploadFile):
     except Invalid as err:
         return JSONResponse(status_code=422, content={"detail": client_message(err)})
     except Exception:  # noqa: BLE001 - an unreadable file
+        noted("routers.maintenance.sheet_imports.sheet_rows")
         return JSONResponse(status_code=422, content={"detail": "That file couldn't be read as CSV or Excel."})
 
 

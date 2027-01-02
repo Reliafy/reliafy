@@ -41,6 +41,7 @@ from datetime import datetime, timezone
 
 import numpy as np
 
+from backend.optional import noted
 from backend.maintenance import derived
 from backend.maintenance.series import parse_time
 from backend.maintenance.core import errors as _errors
@@ -241,6 +242,7 @@ class MongoSnapshots:
         try:
             self._c.create_index([("org", 1), ("channel", 1), ("t_ms", 1)], unique=True)
         except Exception:  # noqa: BLE001 - the simulator may not
+            noted("maintenance.signals.__init__")
             pass
 
     def put(self, org: str, channel: str, t_ms: int, doc: dict) -> bool:
@@ -845,6 +847,7 @@ class SignalOps:
         try:
             src = self._get(speed_id, "SignalChannel")
         except Exception:  # noqa: BLE001 - the speed channel is gone
+            noted("maintenance.signals._nearest_speed")
             return None
         best = None
         for h in self.s.snapshots.heads(self.org, src["id"], t_ms - SPEED_WINDOW_MS, t_ms + SPEED_WINDOW_MS):

@@ -9,6 +9,7 @@ from mcp.server.mcpserver import Context
 from mcp.server.mcpserver.exceptions import ToolError
 from pydantic import BaseModel, Field
 
+from backend.optional import noted
 from backend.services import time_zones
 from backend.services import samples as samples_service
 from backend.services import maintainability as maintainability_service
@@ -162,6 +163,7 @@ def analyse_schedule(
         try:
             zone = time_zones.of_owner(_db(), _auth._caller(ctx)["uid"])
         except Exception:  # noqa: BLE001 - no stored zone: the server's
+            noted("mcp.actions.maintainability.analyse_schedule")
             zone = None
     try:
         return schedule_calc.compute(rule, plan, start, end, reading, read_at, period, due_at, zone)

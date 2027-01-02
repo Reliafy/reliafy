@@ -25,6 +25,7 @@ probabilities per demand with a beta) and handbook base rates. A record can be u
 """
 
 from __future__ import annotations
+from backend.optional import noted
 from backend.maintenance.core import errors as _errors
 
 DEFAULT_SHAPE = (0.5, 5.0)
@@ -264,6 +265,7 @@ def reattach_rate_uncertainty(results: dict, spec: dict | None) -> dict | None:
             return None
         return with_source(unc, brief(rec))
     except Exception:  # noqa: BLE001 - an unknown record or an odd old model: show it as it was
+        noted("maintenance.library_models.reattach_rate_uncertainty")
         return None
 
 
