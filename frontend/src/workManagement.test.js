@@ -23,6 +23,10 @@ test("with work management off, Maintenance's work-order addresses open on Packa
   const row = { path: "/maintenance", to: "/maintenance/work-orders" };
   assert.equal(movedTarget(row), "/maintenance/work-orders");
   assert.equal(movedTarget(row, { workOrders: false }), "/maintenance/packages");
+  // The asset tree and failure reports alone: RCM studies, as the menu opens it.
+  assert.equal(movedTarget(row, { workOrders: false, cmms: false }), "/maintenance/rcm");
+  assert.equal(movedTarget(row, { cmms: false }), "/maintenance/rcm");
   const rcm = { path: "/old", to: "/maintenance/rcm" };
   assert.equal(movedTarget(rcm, { workOrders: false }), rcm.to);
+  assert.equal(movedTarget(rcm, { cmms: false }), rcm.to);
 });

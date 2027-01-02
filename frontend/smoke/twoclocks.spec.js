@@ -42,12 +42,12 @@ for (const width of [1440, 400]) {
     await page.setViewportSize({ width, height: 900 });
     await open(page, `/models/new?dataset=${ds.id}`);
     const reading = page.locator('[data-wt="reading-summary"]');
-    await expect(reading).toContainText("second clock = landings");
+    await expect(reading).toContainText("Second clock = landings");
     // The second clock lives under "More columns", open because it's in use, its unit from the column's name.
     await reading.getByRole("button", { name: "Change" }).click();
     const change = page.getByRole("region", { name: "Change how the columns are read" });
-    const more = change.locator("details.rs-details", { hasText: "More columns" });
-    await expect(more).toHaveAttribute("open", "");
+    const more = change.locator(".rs-details", { hasText: "More columns" });
+    await expect(more.getByRole("button", { name: /^More columns/ })).toHaveAttribute("aria-expanded", "true");
     await expect(change.getByLabel("Unit of the second clock")).toHaveValue("landings");
     await change.getByLabel("Unit of the second clock").scrollIntoViewIfNeeded();
     await shot(page, `two-clocks-reading-${width}`, true);
@@ -57,7 +57,9 @@ for (const width of [1440, 400]) {
     await page.locator('[data-wt="fit-run"]').click();
     await expect(page.getByText(/One landing wears it as much as [\d.]+ hours/)).toBeVisible({ timeout: 30_000 });
     const summary = page.locator(".tc-life .result-summary");
-    await expect(summary).toContainText(/At 1 landing every [\d.]+ hours, its B10 life is [\d,]+ hours \(at least [\d,]+ hours, 90% one-sided\)/);
+    await expect(summary).toContainText("Usage rate: 1 landing every");
+    await expect(summary).toContainText(/B10 life[\d,]+ hours/);
+    await expect(summary).toContainText(/≥ [\d,]+ hours · 90% one-sided/);
     await shot(page, `two-clocks-fit-${width}`, true);
     await page.getByLabel("Landings per hour").fill("1/8");
     await page.getByRole("button", { name: "Use this rate" }).click();
@@ -104,6 +106,10 @@ for (const width of [1440, 400]) {
     await open(page, `/systems/b/${id}`);
     await page.getByText("Turbine", { exact: true }).first().dblclick();
     await expect(page.getByLabel("Starts per hour")).toHaveValue("0.125");
+    // Its mean and median are the life at that rate.
+    const facts = page.getByLabel(/^Mean( life)? and median$/);
+    await expect(facts).toContainText(/Mean life\s*[\d,]+ h/);
+    await expect(facts).toContainText(/Median\s*[\d,]+ h/);
     await shot(page, `two-clocks-rbd-block-${width}`, true);
     expect(await sideways(page)).toBeLessThanOrEqual(0);
     await expectHealthy(page, problems, { label: "two-clock RBD block" });

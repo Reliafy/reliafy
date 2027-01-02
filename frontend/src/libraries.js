@@ -3,7 +3,7 @@
 // handbooks. The words, the grouping and the filtering behind the pages (views/Libraries.jsx,
 // views/PublicLibraryPage.jsx and components/LibraryEntries.jsx).
 
-import { formatNumber } from "./format.js";
+import { formatBound, formatPlain } from "./format.js";
 
 export const LIBRARIES_PATH = "/libraries";
 export const libraryPath = (id) => `${LIBRARIES_PATH}/${encodeURIComponent(id)}`;
@@ -66,6 +66,23 @@ export function groupLibraries(cards = []) {
   return out;
 }
 
+// Which of your other workspaces a library was made in ("Client A pumps", "Personal"), or null for this
+// one's own and for someone else's. ``madeIn``: a card's made_in; ``workspace``: the active one's id.
+export function otherWorkspaceOf(madeIn, { workspace = "personal", teams = [] } = {}) {
+  if (!madeIn) return null;
+  const team = teams.find((t) => String(t.id) === String(madeIn));
+  if (team) return String(team.id) === String(workspace) ? null : team.name;
+  return workspace === "personal" ? null : "Personal";
+}
+
+// The libraries that aren't "yours", split: made in another of your workspaces, and shared with you by
+// somebody else. A client's library, its name and figures, isn't put on another client's page unasked.
+// ``madeIn``: where a card keeps it (an entry: on its library).
+export function splitShared(cards = [], here, madeIn = (c) => c.made_in) {
+  const elsewhere = cards.filter((c) => otherWorkspaceOf(madeIn(c), here));
+  return { elsewhere, shared: cards.filter((c) => !elsewhere.includes(c)) };
+}
+
 const norm = (s) => String(s ?? "").toLowerCase();
 
 // A card matches a search by its name, purpose, source or citation.
@@ -94,19 +111,34 @@ export function filterEntries(entries = [], { kind = "", tag = "", q = "" } = {}
     && (!t || entryText(e).includes(t)));
 }
 
-// A model entry's headline: its B-life with its bound, rounded and worded as the model's own page
-// says it ("B10 5,980 hours (≥ 4,830 at 90%)"), so a shared copy reads the same as its original;
-// else the server's sentence; else its distribution and unit.
+// A model entry's headline: its own quantity, unit and interval as stored, rounded and worded as the
+// model's own page says it. A B-life with its one-sided lower bound ("B10 5,980 hours (at least 4,830,
+// 90% one-sided)"); a rate with a two-sided interval ("Rate 0.196 per year (0.000772 to 0.754, 90%
+// two-sided)"), the side the entry states (``bound``: "lower", "upper" or "two-sided"); else the
+// server's sentence; else its distribution and unit. A rate's unit is per that unit of time.
+const SIDES = { lower: "lower", upper: "upper", "two-sided": "two", two: "two" };
+const isRate = (label) => /\brate\b/i.test(String(label || ""));
+const singular = (unit) => {
+  const u = String(unit).toLowerCase();
+  return u.length > 1 && u.endsWith("s") ? u.slice(0, -1) : u;
+};
+
 export function modelHeadline(model) {
   if (!model) return "";
   const h = model.headline;
   if (h && Number.isFinite(Number(h.value)) && h.label) {
-    const u = h.unit && h.unit !== "units" ? ` ${String(h.unit).toLowerCase()}` : "";
-    const level = Math.round(Number(h.confidence || 0.9) * 100);
-    const bound = h.lower != null && Number.isFinite(Number(h.lower))
-      ? ` (≥ ${formatNumber(h.lower)} at ${level}%)`
-      : " (no confidence bound: not fitted to data)";
-    return `${h.label} ${formatNumber(h.value)}${u}${bound}`;
+    const hasUnit = h.unit && h.unit !== "units";
+    const unit = !hasUnit ? "" : isRate(h.label) ? `per ${singular(h.unit)}` : String(h.unit).toLowerCase();
+    const side = SIDES[h.bound] || "lower";
+    const end = (v) => (v != null && Number.isFinite(Number(v)) ? Number(v) : null);
+    const lower = end(h.lower);
+    const upper = end(h.upper);
+    const bounded = side === "two" ? lower != null && upper != null : side === "upper" ? upper != null : lower != null;
+    if (bounded) {
+      return `${h.label} ${formatBound(h.value, { lower, upper }, { side, level: h.confidence || 0.9, unit, form: "sentence", fmt: formatPlain })}`;
+    }
+    if (side !== "lower" && h.text) return h.text;
+    return `${h.label} ${formatPlain(h.value)}${unit ? ` ${unit}` : ""} (no confidence bound: not fitted to data)`;
   }
   if (h?.text) return h.text;
   return [model.distribution, model.unit && `in ${model.unit}`].filter(Boolean).join(", ");
@@ -118,6 +150,16 @@ export function modelBasis(model) {
   if (!model) return null;
   if (model.fitted_on?.entry_id) return { fittedOn: model.fitted_on };
   return model.basis_text ? { text: model.basis_text } : null;
+}
+
+// Whether a copy of an entry brings failure times with it: a model fitted to data keeps them.
+export const carriesTimes = (entry) => entry?.type === "model" && (!!entry.model?.fitted_on?.entry_id || /^Fitted to/.test(entry.model?.basis_text || ""));
+
+// What its owner said it came from, unless the line above (modelBasis) says it already.
+export function entrySource(entry) {
+  if (!entry?.source) return null;
+  const said = entry.type === "model" ? modelBasis(entry.model)?.text : null;
+  return said?.includes(entry.source) ? null : entry.source;
 }
 
 // A data entry's line: its columns read as, and its size.
@@ -144,6 +186,16 @@ export function addWorkspaceId(list = [], id = "") {
   const t = String(id).trim();
   if (!t || list.includes(t)) return list;
   return [...list, t];
+}
+
+// A library's workspaces with the names of the ones that are the person's own teams, and those teams
+// not yet on the list (offered by name: nobody has to look up their own team's ID).
+export function namedWorkspaces(ids = [], teams = []) {
+  const names = new Map(teams.map((t) => [String(t.id), t.name]));
+  return {
+    shared: ids.map((id) => ({ id, name: names.get(String(id)) || null })),
+    teams: teams.filter((t) => !ids.includes(String(t.id))),
+  };
 }
 
 // The body PUT /api/libraries/:id/visibility takes for the panel's choice.

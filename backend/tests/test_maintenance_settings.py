@@ -3,6 +3,7 @@ chlorinator output, a pump timer's hours a day), kept as readings that hold unti
 the next change, and readings recorded from a work order (reading.added's new
 work_order_id and task_id) so the history says which work order set it."""
 
+from backend.maintenance import runtime as maintenance_runtime
 import pytest
 
 from backend.maintenance.service import PROJECTORS, Invalid, Maintenance
@@ -131,11 +132,10 @@ def test_the_app_routes_take_kind_range_and_work_order_readings(monkeypatch):
     from backend import config, db
     from backend.auth import get_current_user
     from backend.main import app
-    from backend.routers import maintenance as router
 
     monkeypatch.setattr(db, "_db", mongomock.MongoClient()["reliafy_test"])
     monkeypatch.setattr(db, "_simulated", True)
-    monkeypatch.setattr(router, "_store", GraphStore(":memory:", PROJECTORS))
+    monkeypatch.setattr(maintenance_runtime, "_store", GraphStore(":memory:", PROJECTORS))
     monkeypatch.setattr(config, "MAINTENANCE_ENABLED", True)
     monkeypatch.setattr(config, "MAINTENANCE_EMAILS", {"a@x.com"})
     client = TestClient(app)
@@ -161,3 +161,51 @@ def test_the_app_routes_take_kind_range_and_work_order_readings(monkeypatch):
         assert r.json()["changes"][0]["work_order"]["number"] == wo["number"]
     finally:
         app.dependency_overrides.clear()
+
+
+def test_a_point_read_by_a_task_says_how_often_it_is_read(m):
+    """Dec 2026: the next reading is due by the task that reads the point (its LSA tool line):
+    read_every says its interval and which task, the shortest with several. A point no task
+    reads has none (the page then shows an estimate from past gaps, labelled so)."""
+    gearbox = m.create_position("Gearbox")
+    vib = m.add_point(gearbox["id"], "Vibration", "condition", "mm/s")
+    lonely = m.add_point(gearbox["id"], "Oil temperature", "condition", "°C")
+    monthly = m.create_task(gearbox["id"], "Measure gearbox vibration", 30, "days")
+    m.set_task_resources(monthly["id"], {"tools": [{"name": "Vibration meter", "point_id": vib["id"]}]})
+    quarterly = m.create_task(gearbox["id"], "Gearbox survey", 3, "months")
+    m.set_task_resources(quarterly["id"], {"tools": [{"name": "Vibration meter", "point_id": vib["id"]}]})
+    got = m.point(vib["id"])["read_every"]
+    assert got == {"interval": 30, "unit": "days", "task": {"id": monthly["id"], "name": "Measure gearbox vibration"}}
+    assert "read_every" not in m.point(lonely["id"])
+
+
+def test_a_task_whose_reading_trigger_checks_a_point_on_its_interval_reads_it(m):
+    """A task with a reading trigger kept on its interval (with_interval) reads the point on that
+    round: read_every comes from it too. A trigger alone (no interval kept) reads nothing."""
+    gearbox = m.create_position("Gearbox")
+    vib = m.add_point(gearbox["id"], "Vibration", "condition", "mm/s")
+    temp = m.add_point(gearbox["id"], "Oil temperature", "condition", "°C")
+    checked = m.create_task(gearbox["id"], "Check gearbox vibration", 2, "weeks")
+    m.set_task_trigger(checked["id"], {"kind": "reading", "point_id": vib["id"], "above": 7.1, "with_interval": True})
+    raised = m.create_task(gearbox["id"], "Change gearbox oil", None, "months",
+                           trigger={"kind": "reading", "point_id": temp["id"], "above": 90})
+    assert raised["id"]
+    assert m.point(vib["id"])["read_every"] == {"interval": 2, "unit": "weeks",
+                                                "task": {"id": checked["id"], "name": "Check gearbox vibration"}}
+    assert "read_every" not in m.point(temp["id"])
+
+
+def test_the_same_reading_twice_is_refused(m):
+    """The same value at the same time on one point (a double save) is refused with what to do; the
+    same value at another time, or another value, is a reading of its own."""
+    gearbox = m.create_position("Gearbox")
+    vib = m.add_point(gearbox["id"], "Vibration", "condition", "mm/s")
+    m.record_reading(vib["id"], 7.4, at="2026-11-05T10:14")
+    with pytest.raises(Invalid, match=r"already has a reading of 7.4 mm/s at 2026-11-05 10:14.*correct it"):
+        m.record_reading(vib["id"], 7.4, at="2026-11-05T10:14")
+    m.record_reading(vib["id"], 7.4, at="2026-11-05T10:30")
+    m.record_reading(vib["id"], 7.5, at="2026-11-05T10:14")
+    m.record_reading(vib["id"], 3.1, on="2026-11-01")
+    with pytest.raises(Invalid, match="already has a reading of 3.1 mm/s at 2026-11-01"):
+        m.record_reading(vib["id"], 3.1, on="2026-11-01")
+    assert len(m.point(vib["id"])["readings"]) == 4

@@ -1,4 +1,4 @@
-import { createContext, useContext, useEffect, useState } from "react";
+import { createContext, useContext, useEffect, useMemo, useState } from "react";
 import { getAppConfig } from "./api.js";
 import { DEFAULT_CONFIG, settledConfig } from "./appConfig.js";
 import { workManagementOn } from "./workManagement.js";
@@ -32,7 +32,16 @@ export function useAppConfig() {
   return useContext(ConfigContext);
 }
 
-// Whether this deployment has work management (on unless turned off: workManagement.js).
+// Under it the config is the active workspace's: with its own work orders turned off (`on` false),
+// everything that asks useWorkManagementOn() reads them as off, as where the deployment has none.
+export function WorkspaceWorkOrders({ on, children }) {
+  const config = useContext(ConfigContext);
+  const here = useMemo(() => (on ? config : { ...config, work_management: false }), [config, on]);
+  return <ConfigContext.Provider value={here}>{children}</ConfigContext.Provider>;
+}
+
+// Whether work orders are used: this deployment has them (on unless turned off: workManagement.js)
+// and, inside the app, the active workspace does (RolesProvider).
 export function useWorkManagementOn() {
   return workManagementOn(useContext(ConfigContext));
 }

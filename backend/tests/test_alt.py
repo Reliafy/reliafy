@@ -14,7 +14,6 @@ from backend.fitting import FitError
 
 
 def _arrhenius_df(seed=11):
-    rng = np.random.default_rng(seed)
     rows = []
     for T in (320.0, 340.0, 360.0):
         life = np.exp(3600.0 / T)
@@ -24,7 +23,6 @@ def _arrhenius_df(seed=11):
 
 
 def _two_stress_df(seed=12):
-    rng = np.random.default_rng(seed)
     rows = []
     for T in (330.0, 350.0):
         for V in (10.0, 20.0):
@@ -96,6 +94,13 @@ def test_two_stress_power_exponential():
 def test_wrong_stress_count_raises():
     with pytest.raises(FitError, match="stress column"):
         alt.fit(_arrhenius_df(), {"x": "hours"}, ["tempK"], "weibull", "power_exponential")
+
+
+def test_units_all_tested_at_one_stress_are_told_what_to_do():
+    df = _arrhenius_df()
+    df = df[df.tempK == 340.0]
+    with pytest.raises(FitError, match=r"tested at one stress \(tempK 340\).*Adjust for other conditions"):
+        alt.fit(df, {"x": "hours", "c": "cens"}, ["tempK"], "weibull", "arrhenius", "hours")
 
 
 def test_unknown_ids_raise():

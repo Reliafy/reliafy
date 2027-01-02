@@ -198,7 +198,7 @@ test("a library record's binding at a position, and what's ticked", () => {
 
 test("a record's answer in words, the answer first", () => {
   const rate = recordAnswer({ failure_rate: 6.89e-8, clock: "calendar", bounds: { p05: 2.71e-10, p95: 2.65e-7 }, mean_time_to_failure: 14512000, assumptions: ["100 feet of pipe."] });
-  assert.match(rate.big, /^6\.89e−8 failures per calendar hour$/);
+  assert.match(rate.big, /^6\.89 × 10⁻⁸ failures per calendar hour$/);
   assert.ok(rate.sub.some((x) => /5–95% across plants/.test(x)) && rate.sub.includes("100 feet of pipe."));
   const pd = recordAnswer({ probability: 3.04e-4, failure_rate: 3.47e-7, clock: "calendar", covariates: { demands_per_year: 10 }, bounds_rate: { p05: 2.7e-7, p95: 4.3e-7 } });
   assert.match(pd.big, /per demand/);
@@ -218,4 +218,31 @@ test("a handbook line's own environment and grade", () => {
   assert.equal(handbookConditionsLabel({ record: {}, environment: "NS" }), "Environment (set)…");
   assert.deepEqual(linesForServer([{ name: "IC", quantity: 1, record_id: "mil:x", quality: "B", environment: "" }]),
     [{ name: "IC", quantity: 1, record_id: "mil:x", quality: "B" }]);
+});
+
+test("a temperature is typed with its unit and read in kelvin", async () => {
+  const { splitTemperature, joinTemperature, temperatureKelvin, temperatureProblem, limitProblem } = await import("./covariate.js");
+  assert.deepEqual(splitTemperature("40 °C"), { num: "40", unit: "°C" });
+  assert.deepEqual(splitTemperature("313.15"), { num: "313.15", unit: "K" });
+  assert.deepEqual(splitTemperature("", "°C"), { num: "", unit: "°C" });
+  assert.equal(joinTemperature("40", "°C"), "40 °C");
+  assert.equal(joinTemperature("313.15", "K"), "313.15");
+  assert.ok(Math.abs(temperatureKelvin("40 °C") - 313.15) < 1e-9);
+  assert.ok(Math.abs(temperatureKelvin("104 °F") - 313.15) < 1e-9);
+  assert.match(temperatureProblem("40").text, /°C/);
+  assert.match(temperatureProblem("-300 °C").text, /absolute zero/);
+  assert.equal(temperatureProblem("40 °C"), null);
+  // Limits (the tested stresses, in kelvin) read the converted value.
+  const inp = { temperature: true, unit: "K", limits: [{ min: 333.15, max: 373.15, severity: "warn" }] };
+  assert.equal(limitProblem(inp, "80 °C"), null);
+  assert.equal(limitProblem(inp, "20 °C").severity, "warn");
+});
+
+test("Try it starts with a value in the boxes a component has, and only those", async () => {
+  const { tryStart } = await import("./covariate.js");
+  const box = (key) => ({ key });
+  assert.deepEqual(tryStart([box("demands"), box("running_hours"), box("calendar_hours")]), { demands: "12", running_hours: "24" });
+  assert.deepEqual(tryStart([box("calendar_hours"), box("demands")]), { demands: "12" });
+  assert.deepEqual(tryStart([box("length_ft")]), {});
+  assert.deepEqual(tryStart(), {});
 });

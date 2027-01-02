@@ -6,14 +6,53 @@ This file doesn't repeat them: it says what isn't obvious from the code.
 
 ## Layout
 
-- `backend/` — FastAPI app (`backend/main.py`), Python 3.11.
-  - `routers/` — HTTP routes; `services/` — the logic behind them.
+- `backend/` — FastAPI app (`backend/main.py`), Python 3.11. Backend structure
+  and where new code goes: [docs/backend-structure.md](docs/backend-structure.md).
+  Read it before adding a module or a helper: it lists the shared helpers
+  (one home per job) and the ones that are separate on purpose.
+  - `*.py` directly under `backend/` — the statistics modules (`alt.py`,
+    `recurrent.py`, `joint.py`...) and small shared helpers (`numbers.py`,
+    `clock.py`, `levels.py`, `units.py`...); `fitting/` — life-data fitting, a
+    package (`from backend.fitting import ...` gives every name).
+  - `routers/` — HTTP routes; `services/` — the logic behind them
+    (`services/rbd_analysis/` is a package; its `__init__.py` gives every
+    name, and code inside reads the limits tests replace through
+    `common._package()`).
+    - `routers/maintenance/` — the Maintenance routes, a package: `_base.py`
+      has the two routers, the dependencies and `_run`; the other
+      modules declare the routes, and `__init__.py` imports them in order and
+      re-exports every name. Declaration order decides which route answers,
+      so add a route beside its neighbours
+      (`tests/test_maintenance_route_order.py` holds the order). Code inside
+      reads the two functions tests replace through `_package()`.
+    - Work the app's routes and the MCP actions both do (the RBD analyses'
+      `*_payload` functions, a mission's answers, the simulation quote) lives
+      in `services/` (`rbd_requests.py`, `mission_requests.py`): the route and
+      the action only translate inputs and errors.
   - `maintenance/` — Reliafy Maintenance (a CMMS): an event log and the graph
-    projected from it (`store.py`, `neo4j_store.py`, `service.py`), plus its
+    projected from it (`store.py`, `neo4j_store.py`, `service.py`); the
+    process's stores and `get_store()` are in `runtime.py` (tests set
+    `runtime._store`), plus its
     importer, scheduling, forecasts and its own MCP tools (`mcp_tools.py`,
+    with its action tables in `mcp_tables.py` and helpers in `mcp_helpers.py`;
     `mcp_guide.py`).
-  - `mcp_server.py` — the core MCP tools; `mcp_actions.py` — the per-action
-    tables shared by core and maintenance tools; `mcp_guide.py` — guide topics.
+    - `service.py` is where the domain is put together: it builds the
+      `Maintenance` class from the mixins and re-exports every shared name, so
+      `from backend.maintenance.service import ...` works for all of them.
+    - `ops/` — the class's methods, one mixin per area (`PositionOps`,
+      `WorkOrderOps`...); `core/` — the words, errors, limits and helpers they
+      share; `projectors/` — one module per area, and `registry.py` with
+      `PROJECTORS`. `ops/` and `projectors/` import from `core/`, never from
+      `service.py` at the top of a module.
+    - A limit a test replaces is read on its home module when it's used
+      (`_limits.MAX_ITEMS`, with `from backend.maintenance.core import limits
+      as _limits`), and the test replaces it there
+      (`monkeypatch.setattr("backend.maintenance.core.limits.MAX_ITEMS", 3)`).
+  - `mcp_server.py` — the way in to the core MCP tools: it re-exports every
+    name, and the code is in `mcp/` (the server, auth, plans and limits, the
+    action registry; `actions/` — the actions by family; `tools.py` — the one
+    table of every action). `mcp_actions.py` — the per-action tables shared by
+    core and maintenance tools; `mcp_guide.py` — guide topics.
   - `tests/` — pytest suite (`conftest.py` seeds samples from a snapshot).
 - `frontend/` — React + Vite.
   - `src/views/` — pages; `src/components/` — shared pieces; `src/*.js` — logic
@@ -22,7 +61,8 @@ This file doesn't repeat them: it says what isn't obvious from the code.
     (entries, roles) in `src/navigation.js`; earlier addresses and where they
     now go in `src/redirects.js`.
   - `smoke/` — Playwright browser smoke suite (`npm run smoke`).
-- `docs/` — API and maintenance design notes (graph, feeds, scheduling).
+- `docs/` — API and maintenance design notes (graph, feeds, scheduling), and
+  the backend structure (`backend-structure.md`).
 - `docs/design-system/` — the design system: `tokens.json` (every colour,
   size and space, light and dark), the rules (`README.md`) and one guideline
   per shared component (`components/`).
@@ -82,6 +122,29 @@ How-to guides (`frontend/src/content/guides/`):
 
 Add or extend tests for any behaviour you change.
 
+### Checks
+
+Two test files check the code itself. Both need `pip install -r requirements-dev.txt`
+(ruff and mypy); without it they fail rather than skip.
+
+- `backend/tests/test_lint.py` runs ruff over `backend/` and `python/` (pyflakes
+  rules, `ruff.toml`: unused imports and variables, undefined names) and mypy
+  over the modules in its `MYPY_MODULES` list (`mypy.ini`, not strict). Add new
+  shared modules, and modules split out of a larger one, to that list.
+  [docs/backend-structure.md](docs/backend-structure.md) says what both checks
+  enforce and how to split or move code safely.
+- `backend/tests/test_structure.py` holds two limits. No source file (backend
+  and client Python, frontend `.js`/`.jsx`/`.css`) is longer than 1,500 lines.
+  And the layers import one way: only the routers and entry points import
+  `backend.routers`; `backend/services` doesn't import the MCP layer; the
+  modules directly under `backend/` import neither `backend.maintenance` nor
+  the MCP server; nothing imports `backend.tests`.
+- What was already over either line is listed in
+  `backend/tests/structure_baseline.json`. A listed file may shrink, never
+  grow: lower its number when it shrinks and remove the entry at 1,500 or
+  under; remove an import pair when its import goes. A stale entry fails the
+  test. Don't add entries: split the file or move the code.
+
 ## Python and dependencies
 
 - Production and CI run Python 3.11. Don't use 3.12-only syntax — e.g. a
@@ -113,7 +176,8 @@ always be rebuilt. See [docs/maintenance-graph.md](docs/maintenance-graph.md).
   owner's request, `backend/maintenance/purge.py`.)
 - Projectors read only the event payload, never the clock, and write only
   through the store interface (`put_node`, `patch_node`, `put_edge`, `node`,
-  `nodes`, `out`, `inn`, ...). No SQL or Cypher in `service.py` or projectors.
+  `nodes`, `out`, `inn`, ...). No SQL or Cypher in `service.py`, `ops/`, `core/`
+  or the projectors.
   Why: the same code must run on both stores.
 - "Today" is `Maintenance.today()` — the workspace's time zone — never
   `date.today()` or `datetime.now()`. Why: the server's date is wrong for a
@@ -122,11 +186,16 @@ always be rebuilt. See [docs/maintenance-graph.md](docs/maintenance-graph.md).
   `dry_run=True` to preview; with any error nothing is written.
 - Tests that touch projection compare a rebuilt graph with the live one:
   `before = m.s.snapshot(); m.s.rebuild(); assert m.s.snapshot() == before`.
+  `MAINTENANCE_REBUILD_CHECK=1` does it for every graph a maintenance test
+  makes (`tests/rebuild_check.py`); mark a test that writes the graph without
+  the log on purpose `no_rebuild_check`.
 - The SQLite store (`GraphStore`) and the Neo4j store (`Neo4jGraphStore`) share
   one interface. Add a store method to both. The parity run
   (`MAINTENANCE_TEST_GRAPH=neo4j` with `NEO4J_TEST_URI`) runs the maintenance
   tests on Neo4j; without it those tests skip. Mark a test that is about SQLite
-  itself `sqlite_only`.
+  itself `sqlite_only`. `MONGO_TEST_URI` runs the event log's tests on a real
+  MongoDB (`tests/mongo_support.py`). The `maintenance-stores` CI job sets all
+  of these against service containers on the release PR.
 - Bump `PROJECTION_VERSION` (bottom of `service.py`, with a one-line note) only
   when an existing projection changes shape or meaning. It forces every stored
   graph to rebuild from the log; a new event type alone doesn't need it.
@@ -137,9 +206,16 @@ always be rebuilt. See [docs/maintenance-graph.md](docs/maintenance-graph.md).
   `args` object: `get` / `list` (reads), `analyse` (every calculation, saves
   nothing), `change` (every write), `guide`, `report_problem`; plus one
   operator-only `maintenance` tool (`<area>.<action>`,
-  `backend/maintenance/mcp_tools.py`). A new core action goes in the right
-  tool in `_A` (`mcp_server.py`, "The tools"): a plain function whose
-  signature and docstring are its schema and text.
+  `backend/maintenance/mcp_tools.py`). A new core action is a plain function
+  in its family module under `backend/mcp/actions/` (its signature and
+  docstring are its schema and text), then one line in the right tool in `_A`
+  (`backend/mcp/tools.py`). Its name goes in the import list in
+  `backend/mcp_server.py` only when something reads it from there (existing
+  tests reach the MCP layer through that module); new code imports it from its
+  family module. Code in `backend/mcp/` calls `_caller` and `_owners`
+  through their module (`from backend.mcp import auth as _auth`;
+  `_auth._caller(ctx)`), so a test replaces them on `backend.mcp.auth`; no
+  module there uses `from __future__ import annotations`.
 - `tools/list` carries only the action enum, an open `args` object and a
   one-line description with each action's required arguments (`ONE_OF` for
   "this or that"). Each action's own schema (`ACTION_SCHEMAS`) is what calls

@@ -41,10 +41,11 @@ import uuid
 from datetime import datetime, timedelta, timezone
 from typing import Optional
 
-from backend import config
+from backend import config, structured_log
 from backend.services import compute_core, compute_queue, free_sims
 from backend.services import rbds as rbds_service
-from backend.services.method_labels import generic_engine_fields
+from backend.method_labels import generic_engine_fields
+from backend.clock import utc_now as _now
 
 logger = logging.getLogger(__name__)
 
@@ -81,10 +82,6 @@ CANCELLED_NOTE = "Cancelled."
 QUEUE_UNAVAILABLE = "Couldn't start the calculation — try again in a moment."
 STALE_ERROR = "The calculation didn't finish. Please run it again."
 FAILED_ERROR = "The calculation failed. Check the diagram and try again."
-
-
-def _now() -> datetime:
-    return datetime.now(timezone.utc)
 
 
 def _aware(dt) -> Optional[datetime]:
@@ -137,6 +134,8 @@ def create(db, *, uid: str, kind: str, request: dict, cache_key: str, rbd_id: Op
     # Run history (#112) and the runtime quote (#286): see rbd_runs.
     job.update(extra or {})
     db.rbd_jobs.insert_one(job)
+    # Ties the request that asked for the job to the job's own log lines.
+    logger.info("Job %s queued", job["_id"], extra={"job": structured_log.job_ref(job["_id"])})
     return job
 
 

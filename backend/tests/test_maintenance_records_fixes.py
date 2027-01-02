@@ -356,15 +356,24 @@ def test_a_paused_package_raises_nothing(m):
 
 
 def test_a_report_filed_on_the_day_of_a_swap_is_the_outgoing_items_failure(m):
-    """Filed with no item on the day the motor was swapped, a report names the item fitted
-    that evening; the failure is the one that came out that day, not the new one on day 0."""
+    """Filed with no item on the day the motor was swapped, a report names the one that came out. Reports filed
+    before that rule name the item fitted that evening, and the log keeps them so: the failure is still the one
+    that came out that day, not the new one on day 0."""
     motor = m.create_position("Motor 1", position_class="Motor 2210")["id"]
     m.add_past_fitment(motor, "2026-01-01", "2026-07-15", reason="failure", failure_mode_text="Bearing seizure",
                        new_item={"name": "Motor", "serial": "M-a"})
     m.fit(motor, new_item={"name": "Motor", "serial": "M-b"}, on="2026-07-15")
-    r = m.file_failure_report(motor, "Motor 1 seized in hover", occurred_on="2026-07-15")
-    assert r["item"]["serial"] == "M-b"  # the snapshot as filed, unchanged
-    old, new = m.life_data(motor)
-    assert (old["c"], old["x"]) == (0, _days("2026-01-01", "2026-07-15"))
-    assert (new["c"], new["status"]) == (1, "still fitted")
-    assert m.class_life_data("Motor 2210")["failures"] == 1
+
+    def one_failure_on_the_old_motor():
+        old, new = m.life_data(motor)
+        assert (old["c"], old["x"]) == (0, _days("2026-01-01", "2026-07-15"))
+        assert (new["c"], new["status"]) == (1, "still fitted")
+        assert m.class_life_data("Motor 2210")["failures"] == 1
+
+    fitted = m.position(motor)["fitted"]["item"]["id"]
+    earlier = m.file_failure_report(motor, "Motor 1 seized in hover", occurred_on="2026-07-15", item_id=fitted)
+    assert earlier["item"]["serial"] == "M-b"  # the snapshot as filed, unchanged
+    one_failure_on_the_old_motor()
+    now = m.file_failure_report(motor, "Motor 1 seized in hover", occurred_on="2026-07-15")
+    assert now["item"]["serial"] == "M-a"
+    one_failure_on_the_old_motor()

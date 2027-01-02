@@ -8,6 +8,9 @@ import { PlusIcon, RowActions, RowLink, itemName, rowOpen } from "../components/
 import { SectionHeader, SectionList } from "../components/SectionPage.jsx";
 import { useConfirm } from "../components/ConfirmProvider.jsx";
 import { deleteOrRemoveConfirm } from "../confirm.js";
+import { keptInIssues } from "../issuesHolding.js";
+import { formatCount } from "../format.js";
+import Callout from "../components/ui/Callout.jsx";
 
 const JOINT_COLOR = CATEGORY.blue;
 const HELP = { guide: "condition-based-risk" };
@@ -28,7 +31,7 @@ export default function JointHome() {
 
   const confirm = useConfirm();
   const onDelete = async (m) => {
-    if (!(await confirm(deleteOrRemoveConfirm(m, "model", { name: itemName(m) })))) return;
+    if (!(await confirm(deleteOrRemoveConfirm(m, "model", { name: itemName(m), also: keptInIssues("models", m.id) })))) return;
     try {
       await deleteJointModel(m.id);
       refresh();
@@ -49,7 +52,7 @@ export default function JointHome() {
         help={HELP}
         primary={newModel}
       />
-      {error && <div className="card error">{error}</div>}
+      {error && <Callout tone="danger">{error}</Callout>}
       <SectionList
         loadError={loadError}
         onRetry={refresh}
@@ -71,7 +74,7 @@ export default function JointHome() {
           <th key="a"><span className="sr-only">Actions</span></th>,
         ]}
         render={(m) => (
-          <tr key={m.id} className="lib-row" onClick={rowOpen(navigate, pathOf(m.id))}>
+          <tr key={m.id} className="is-clickable" onClick={rowOpen(navigate, pathOf(m.id))}>
             <td>
               <div className="lib-name">
                 <RowLink to={pathOf(m.id)}>{itemName(m)}</RowLink>
@@ -81,9 +84,9 @@ export default function JointHome() {
             <td>
               <Chip dot={JOINT_COLOR}>{[m.marker, m.path_model && `${m.path_model} path`].filter(Boolean).join(" · ") || "—"}</Chip>
             </td>
-            <td className="lib-n lib-opt">{(m.n_items ?? 0).toLocaleString()}</td>
-            <td className="lib-n lib-opt">{(m.n_running ?? 0).toLocaleString()}</td>
-            <td className="lib-date lib-opt">{relativeTime(m.created_at)}</td>
+            <td className="lib-n lib-opt">{formatCount(m.n_items ?? 0)}</td>
+            <td className="lib-n lib-opt">{formatCount(m.n_running ?? 0)}</td>
+            <td className="text-muted sm lib-opt">{relativeTime(m.created_at)}</td>
             <RowActions item={m} to={pathOf(m.id)} onDelete={() => onDelete(m)} />
           </tr>
         )}

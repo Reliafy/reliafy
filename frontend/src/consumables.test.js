@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import {
-  byText, consumableState, lsaComparison, monthlyTotals, shortDay, stockText, totalSince, useText, yearTotal,
+  byText, consumableState, lsaComparison, monthlyTotals, shortDay, stockText, totalSince, consumedText, yearTotal,
 } from "./consumables.js";
 import { checkValue, rowMenu, savedText, searchRows, sortRows, tableRows } from "./measurementsTable.js";
 
@@ -32,7 +32,7 @@ test("monthly bars, a use in words, who added it, the stock it comes from", () =
   const m = monthlyTotals(salt().uses, TODAY, 6);
   assert.deepEqual(m.map((x) => [x.label, x.value]), [["Jun", 25], ["Jul", 0], ["Aug", 0], ["Sep", 90], ["Oct", 20], ["Nov", 20]]);
   assert.equal(monthlyTotals([], "2026-01-15", 3)[0].month, "2025-11");
-  assert.equal(useText(salt().uses[1], "kg"), "20 kg · 18 Oct 2026");
+  assert.equal(consumedText(salt().uses[1], "kg"), "20 kg · 18 Oct 2026");
   assert.equal(byText(salt().uses[1]), "WO 123");
   assert.equal(byText(salt().uses[0]), "by hand");
   assert.match(stockText(salt()), /40 kg at Pool shed/);

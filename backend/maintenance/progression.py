@@ -38,6 +38,7 @@ from datetime import datetime, timedelta, timezone
 
 import numpy as np
 
+from backend.optional import noted
 from backend.maintenance.series import parse_time
 from backend.warn_capture import collect_warnings, ignore_warnings
 
@@ -278,6 +279,7 @@ def time_to_limit(m, point_id, process="wiener", limit=None, since=None, confide
         with np.errstate(all="ignore"), ignore_warnings():
             bounds = np.asarray(model.cb(grid, on="ff", alpha_ci=0.1, y0=current), dtype=float)
     except Exception:  # noqa: BLE001 - the bounds are an extra; the answer stands without them
+        noted("maintenance.progression.time_to_limit")
         out["warnings"].append("The uncertainty in the rate could not be worked out, so only the spread of the "
                                "process is shown.")
     tail = (1.0 - confidence) / 2.0
@@ -294,7 +296,6 @@ def time_to_limit(m, point_id, process="wiener", limit=None, since=None, confide
     for h in HORIZONS_DAYS:
         if h > grid[-1]:
             continue
-        i = int(np.searchsorted(grid, h))
         entry = {"days": h, "chance": _sig(float(np.interp(h, grid, ff)))}
         if bounds is not None and np.isfinite(bounds).all() and bounds.shape == (len(grid), 2):
             entry["low"] = _sig(float(np.interp(h, grid, bounds[:, 0])))

@@ -168,7 +168,7 @@ def test_an_alt_model_fixed_at_a_position_is_a_constant_stress_model(m, db):
     from backend.services import alt as alt_service
 
     box, a, _ = _system(m)
-    link = cp.bind(m, db, ORG, OWNERS, a, {"source": "alt", "ref": ALT, "fixed": {"temp_C": 70, "load": 0.6}})
+    link = cp.bind(m, db, ORG, OWNERS, a, {"source": "alt", "ref": ALT, "fixed": {"temp_C": 343.15, "load": 0.6}})
     assert link["model_type"] == "alt_model" and "every covariate fixed here" in link["source"]["binding_words"]
     built = pm.build_rbd(m, db, OWNERS, set(), box, owner_id=ORG)
     graph = db.rbds.find_one({"_id": built["model_id"]})["graph"]
@@ -176,7 +176,7 @@ def test_an_alt_model_fixed_at_a_position_is_a_constant_stress_model(m, db):
     graph["edges"] = [{"source": "in", "target": n["id"]} for n in graph["nodes"] if n["type"] == "component"] + \
                      [{"source": n["id"], "target": "out"} for n in graph["nodes"] if n["type"] == "component"]
     out = _analyse(db, graph)
-    at = alt_service.evaluate(db, ALT, [70, 0.6], OWNERS, mission_time=500)
+    at = alt_service.evaluate(db, ALT, [343.15, 0.6], OWNERS, mission_time=500)
     t = out["time"]
     i = min(range(len(t)), key=lambda j: abs(t[j] - 500))
     assert out["system"]["sf"][i] == pytest.approx(at["metrics"]["mission_reliability"], abs=0.02)
@@ -190,11 +190,11 @@ def test_an_alt_model_left_variable_is_set_in_the_rbd(m, db):
                                         {"id": "s", "type": "component", "label": "Seal", **block}],
              "edges": [{"source": "in", "target": "s"}, {"source": "s", "target": "out"}]}
     graph = normalize_graph(graph)
-    with pytest.raises(rbd_analysis.AnalysisError, match=r"Seal needs Temperature \(°C\) \(Environment\)"):
+    with pytest.raises(rbd_analysis.AnalysisError, match=r"Seal needs Temperature \(Environment, K\)"):
         _analyse(db, graph)
-    graph["conditions"] = [{"name": "Temperature (°C)", "role": "environment", "unit": "", "value": 70}]
+    graph["conditions"] = [{"name": "Temperature", "role": "environment", "unit": "K", "value": 343.15}]
     cool = _analyse(db, graph)["mttf"]
-    graph["nodes"][-1]["data"]["covariate_values"] = {"temp_C": 95}  # this block runs hotter
+    graph["nodes"][-1]["data"]["covariate_values"] = {"temp_C": 368.15}  # this block runs hotter (95 °C)
     assert _analyse(db, graph)["mttf"] < cool
 
 

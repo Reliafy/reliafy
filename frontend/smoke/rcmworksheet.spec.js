@@ -73,12 +73,12 @@ test("the worksheet: levels, open and close, filter, chips and columns", async (
   await expect(fn.getByText("1 to decide")).toBeVisible();
   await expect(grid(page).getByRole("columnheader", { name: /Decision/ })).toBeVisible();
 
-  await page.getByRole("button", { name: "Open to level 1" }).click();
+  await page.getByRole("radio", { name: "Open to level 1" }).click();
   await expect(row(page, "No flow at all")).toHaveCount(0);
-  await page.getByRole("button", { name: "Open to level 2" }).click();
+  await page.getByRole("radio", { name: "Open to level 2" }).click();
   await expect(row(page, "No flow at all")).toBeVisible();
   await expect(row(page, "Impeller worn")).toHaveCount(0);
-  await page.getByRole("button", { name: "Open everything" }).click();
+  await page.getByRole("radio", { name: "Open everything" }).click();
   await expect(row(page, "Impeller worn")).toBeVisible();
 
   // The arrow keys close and open, and move to the parent.
@@ -161,8 +161,8 @@ test("editing from the worksheet: the panel, a cell in place, the decision dialo
   // "To decide" opens the decision dialog.
   await row(page, "Impeller worn").getByRole("button", { name: "To decide" }).click();
   const dialog = page.locator(".decision-modal");
-  await dialog.getByRole("button", { name: /^Run-to-failure/ }).click();
-  await dialog.getByRole("button", { name: /^Failures are random/ }).click();
+  await dialog.getByRole("radio", { name: /^Run-to-failure/ }).click();
+  await dialog.getByRole("radio", { name: /^Failures are random/ }).click();
   await dialog.getByRole("button", { name: "Apply" }).click();
   await expect(row(page, "Impeller worn").getByText("Run-to-failure (random)")).toBeVisible();
 
@@ -206,7 +206,7 @@ test("on a phone: two-line rows, the details as a sheet, nothing sideways", asyn
   await open(page, `/maintenance/rcm/${id}`);
   const r = row(page, "Pump motor bearing seizes");
   await expect(r).toBeVisible();
-  await expect(r.getByText("Operational · Fixed-interval · 3 years")).toBeVisible();
+  await expect(r.getByText("Operational · Replace at age · 3 years")).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(400);
   await r.click();
   const panel = page.getByRole("complementary", { name: "Details" });
@@ -215,7 +215,7 @@ test("on a phone: two-line rows, the details as a sheet, nothing sideways", asyn
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(400);
   await panel.getByRole("button", { name: "Close the details" }).click();
   await expect(panel).toHaveCount(0);
-  await row(page, "Circulate pool water").locator(".rsw-chev").click();
+  await row(page, "Circulate pool water").locator(".rw-chev").click();
   await expect(r).toHaveCount(0);
   await expectHealthy(page, problems, { label: "the RCM worksheet on a phone" });
 });
@@ -230,7 +230,7 @@ test("a study of about 2,000 rows opens quickly and draws only what's on screen"
   await expect(row(page, "Failure 1.1: line 1 stops")).toBeVisible();
   await expect(row(page, "Mode 1.1.1:")).toHaveCount(0);
   const before = await page.evaluate(() => performance.now());
-  await page.getByRole("button", { name: "Open everything" }).click();
+  await page.getByRole("radio", { name: "Open everything" }).click();
   await expect(row(page, "Mode 1.1.1:")).toBeVisible();
   const expandAll = await page.evaluate((t) => performance.now() - t, before);
   const drawn = await grid(page).locator('[role="row"][data-key]').count();
@@ -238,8 +238,8 @@ test("a study of about 2,000 rows opens quickly and draws only what's on screen"
   await expect(grid(page)).toHaveAttribute("aria-rowcount", "2021");
   // Scrolled far down, the rows it sits inside stay pinned at the top.
   await grid(page).evaluate((el) => { el.scrollTop = 41000; }); // inside function 12, failure 12.3
-  await expect(page.locator(".rsw-pins .rsw-row.rsw-fn")).toHaveText(/Function 12:/);
-  await expect(page.locator(".rsw-pins .rsw-row.rsw-fail")).toHaveText(/Failure 12.3:/);
+  await expect(page.locator(".rw-pins .rw-row.rw-fn")).toHaveText(/Function 12:/);
+  await expect(page.locator(".rw-pins .rw-row.rw-fail")).toHaveText(/Failure 12.3:/);
   test.info().annotations.push({ type: "timing", description: `first render ${firstRender} ms, open everything ${Math.round(expandAll)} ms, ${drawn} rows in the page` });
   console.log(`RCM worksheet, 2,020 rows: first render ${firstRender} ms, open everything ${Math.round(expandAll)} ms, ${drawn} rows drawn`);
   await expectHealthy(page, problems, { label: "a big RCM study" });

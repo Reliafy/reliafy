@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
-import Modal from "../components/Modal.jsx";
+import FormModal from "../components/ui/FormModal.jsx";
 import Select from "../components/Select.jsx";
 import { listTrackedFleets, createTrackedFleet, deleteTrackedFleet, listDegradationModels } from "../api.js";
 import { relativeTime } from "../instrument.js";
@@ -13,21 +13,21 @@ import { useConfirm } from "../components/ConfirmProvider.jsx";
 import { deleteOrRemoveConfirm } from "../confirm.js";
 import { useRoles } from "../RolesProvider.jsx";
 import WatchedBandsNote from "../components/WatchedBandsNote.jsx";
+import { formatWithUnit } from "../format.js";
+import Callout from "../components/ui/Callout.jsx";
+import Field from "../components/ui/Field.jsx";
+import { TextInput } from "../components/ui/Controls.jsx";
 
-
-const fmt = (v) =>
-  v === null || v === undefined ? "—" : Number(v).toLocaleString(undefined, { maximumFractionDigits: 0 });
-
-// Health-chip strip for one tracked fleet (mirrors the item badges).
+// State-chip strip for one tracked fleet (mirrors the item badges): counts by state.
 function HealthChips({ tracking }) {
-  if (!tracking) return <span className="lib-date">—</span>;
+  if (!tracking) return <span className="text-muted sm">—</span>;
   const parts = [
-    ["replace", tracking.replace, "danger", "replace now"],
-    ["plan", tracking.plan, "warning", "plan replacement"],
-    ["healthy", tracking.healthy, "success", "healthy"],
+    ["replace", tracking.replace, "danger", "past replace threshold"],
+    ["plan", tracking.plan, "warning", "past plan threshold"],
+    ["healthy", tracking.healthy, "success", "inside limits"],
     ["monitoring", tracking.monitoring, "neutral", "monitoring"],
   ].filter(([, n]) => n > 0);
-  if (!parts.length) return <span className="lib-date">No items yet</span>;
+  if (!parts.length) return <span className="text-muted sm">No items yet</span>;
   return (
     <span className="chip-row">
       {parts.map(([key, n, tone, label]) => (
@@ -51,8 +51,6 @@ export default function FleetTrackingHome() {
   const [modalOpen, setModalOpen] = useState(false);
   const [name, setName] = useState("");
   const [pickedId, setPickedId] = useState("");
-  const [creating, setCreating] = useState(false);
-  const [createError, setCreateError] = useState(null);
   // Opened from a model page's "Track items": that model ({id, name}), so the list shows only its
   // fleets and the new-fleet dialog says what tracking is (items in service, not the fitted units).
   const [fromModel, setFromModel] = useState(null);
@@ -74,7 +72,6 @@ export default function FleetTrackingHome() {
     setFromModel(fromPage && presetModel?.id ? presetModel : null);
     setName(presetModel?.name ? `${presetModel.name} — fleet` : "");
     setPickedId(presetModel?.id || "");
-    setCreateError(null);
     setModalOpen(true);
     try {
       const { models: all } = await listDegradationModels();
@@ -84,19 +81,11 @@ export default function FleetTrackingHome() {
     }
   };
 
+  // FormModal sends it once, says "Creating…" and shows a refusal.
   const startTracking = async () => {
-    if (!name.trim() || !pickedId) return;
-    setCreating(true);
-    setCreateError(null);
-    try {
-      const fleet = await createTrackedFleet(name.trim(), pickedId);
-      noteUse("risk");
-      navigate(`/risk/${fleet.id}`);
-    } catch (err) {
-      setCreateError(err.message);
-    } finally {
-      setCreating(false);
-    }
+    const fleet = await createTrackedFleet(name.trim(), pickedId);
+    noteUse("risk");
+    navigate(`/risk/${fleet.id}`);
   };
 
   const confirm = useConfirm();
@@ -139,12 +128,12 @@ export default function FleetTrackingHome() {
         primary={newTracked}
       />
 
-      {error && <div className="card error">{error}</div>}
+      {error && <Callout tone="danger">{error}</Callout>}
       <WatchedBandsNote />
       {fromModel && (
-        <p className="muted-line">
+        <p className="text-muted">
           Showing only the fleets tracked against{" "}
-          <Link to={`/models/degradation/${encodeURIComponent(fromModel.id)}`} className="evidence-link">
+          <Link to={`/models/degradation/${encodeURIComponent(fromModel.id)}`} className="link">
             {fromModel.name || "this model"}
           </Link>
           .{" "}
@@ -162,7 +151,7 @@ export default function FleetTrackingHome() {
         empty={{
           title: "Nothing tracked yet",
           body: <>Name a fleet, pick the degradation model it runs against, and register the items you have in
-            service — or <Link to="/models/degradation" className="evidence-link">fit a model</Link> first.</>,
+            service — or <Link to="/models/degradation" className="link">fit a model</Link> first.</>,
           action: newTracked,
         }}
         head={[
@@ -170,19 +159,19 @@ export default function FleetTrackingHome() {
           <th key="m" className="lib-opt" style={{ width: "20%" }}>Model</th>,
           <th key="i" className="lib-opt" style={{ width: 70 }}>Items</th>,
           <th key="h">Health</th>,
-          <th key="n" className="lib-opt" style={{ width: 160 }}>Next predicted failure</th>,
+          <th key="n" className="lib-opt" style={{ width: 160 }}>Next predicted crossing</th>,
           <th key="u" className="lib-opt">Updated</th>,
           <th key="a"><span className="sr-only">Actions</span></th>,
         ]}
         render={(f) => (
-          <tr key={f.id} className="lib-row" onClick={rowOpen(navigate, pathOf(f.id))}>
+          <tr key={f.id} className="is-clickable" onClick={rowOpen(navigate, pathOf(f.id))}>
             <td>
               <div className="lib-name">
                 <RowLink to={pathOf(f.id)}>{itemName(f)}</RowLink>
                 {f.shared_by && <Chip title={`Shared by ${f.shared_by}`}>Shared</Chip>}
               </div>
             </td>
-            <td className="lib-date lib-opt">
+            <td className="text-muted sm lib-opt">
               {f.model_name
                 ? itemName({ name: f.model_name, is_sample: f.is_sample || String(f.model_id).startsWith("sample-") })
                 : "—"}
@@ -190,76 +179,66 @@ export default function FleetTrackingHome() {
             <td className="lib-n lib-opt">{f.n_items}</td>
             <td><HealthChips tracking={f.tracking} /></td>
             <td className="lib-n lib-opt">
-              {f.tracking?.next_crossing != null
-                ? `${fmt(f.tracking.next_crossing)}${f.unit ? ` ${unitInText(f.unit)}` : ""}`
-                : "—"}
+              {/* As the fleet's own page writes it: 17.5 years there isn't "17 years" here. */}
+              {formatWithUnit(f.tracking?.next_crossing, f.unit ? unitInText(f.unit) : "")}
             </td>
-            <td className="lib-date lib-opt">{relativeTime(f.updated_at || f.created_at)}</td>
+            <td className="text-muted sm lib-opt">{relativeTime(f.updated_at || f.created_at)}</td>
             <RowActions item={f} to={pathOf(f.id)} onDelete={() => onDelete(f)} />
           </tr>
         )}
       />
       {modalOpen && (
-        <Modal
+        <FormModal
           title="New tracked fleet"
           className="modal-sm"
           onClose={() => setModalOpen(false)}
-          footer={
-            <>
-              <button className="secondary" onClick={() => setModalOpen(false)}>Cancel</button>
-              <button onClick={startTracking} disabled={creating || !name.trim() || !pickedId}>
-                {creating ? "Creating…" : "Start tracking"}
-              </button>
-            </>
-          }
+          submitLabel="Start tracking"
+          pendingLabel="Creating…"
+          canSubmit={!!name.trim() && !!pickedId}
+          missing={!name.trim() ? "Name the fleet to start tracking." : !pickedId ? "Choose the degradation model it runs against." : ""}
+          submitOnEnter
+          onSubmit={startTracking}
         >
-          {createError && <div className="card error">{createError}</div>}
-          <div className="rcm-form">
-            <label className="login-field">
-              <span>Fleet name</span>
-              <input
-                type="text"
-                autoFocus
-                value={name}
-                placeholder="e.g. Sydney trucks — brake pads"
-                onChange={(e) => setName(e.target.value)}
-                onKeyDown={(e) => e.key === "Enter" && startTracking()}
-              />
-            </label>
-            <label className="login-field">
-              <span>Degradation model</span>
-              <Select
-                value={pickedId}
-                onChange={setPickedId}
-                placeholder="Choose a model…"
-                options={models.map((m) => ({
-                  value: m.id,
-                  label: m.name,
-                  hint: `${m.path_model || ""} · threshold ${m.threshold}${m.measurement_unit ? " " + m.measurement_unit : ""}`,
-                }))}
-              />
-            </label>
-            {fromModel && (
-              <p className="muted-line">
-                Nothing is tracked against this model yet. A fleet holds the items in service now, with their
-                latest readings; the units the model was fitted on, each with the time it reaches the threshold,
-                are under Crossing times on{" "}
-                <Link to={`/models/degradation/${encodeURIComponent(fromModel.id)}?tab=data`} className="evidence-link"
-                      onClick={() => setModalOpen(false)}>
-                  the model's Data tab
-                </Link>
-                .
-              </p>
-            )}
-            <p className="muted-line">
-              One model can back any number of fleets. Don't have a model yet?{" "}
-              <Link to="/models/degradation" className="evidence-link" onClick={() => setModalOpen(false)}>
-                Fit a degradation model
-              </Link>{" "}
-              from your inspection history first.
+          <Field label="Fleet name">
+            <TextInput
+              autoFocus
+              value={name}
+              placeholder="e.g. Sydney trucks — brake pads"
+              onChange={(e) => setName(e.target.value)}
+            />
+          </Field>
+          <Field label="Degradation model">
+            <Select
+              value={pickedId}
+              onChange={setPickedId}
+              placeholder="Choose a model…"
+              options={models.map((m) => ({
+                value: m.id,
+                label: m.name,
+                hint: `${m.path_model || ""} · threshold ${m.threshold}${m.measurement_unit ? " " + m.measurement_unit : ""}`,
+              }))}
+            />
+          </Field>
+          {fromModel && (
+            <p className="text-muted m-0">
+              Nothing is tracked against this model yet. A fleet holds the items in service now, with their
+              latest readings; the units the model was fitted on, each with the time it reaches the threshold,
+              are under Crossing times on{" "}
+              <Link to={`/models/degradation/${encodeURIComponent(fromModel.id)}?tab=data`} className="link"
+                    onClick={() => setModalOpen(false)}>
+                the model's Data tab
+              </Link>
+              .
             </p>
-          </div>
-        </Modal>
+          )}
+          <p className="text-muted m-0">
+            One model can back any number of fleets. Don't have a model yet?{" "}
+            <Link to="/models/degradation" className="link" onClick={() => setModalOpen(false)}>
+              Fit a degradation model
+            </Link>{" "}
+            from your inspection history first.
+          </p>
+        </FormModal>
       )}
     </div>
   );

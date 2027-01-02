@@ -2,6 +2,7 @@
 // costs, warranties, document links) honestly, and reading them from forms.
 
 import { MONTHS } from "./dates.js";
+import { formatCount, formatDecimals, formatFixed } from "./format.js";
 
 export const PRECISIONS = [
   { id: "exact", label: "Exact day" },
@@ -20,6 +21,8 @@ export function datedText(day, precision, exact) {
   if (precision === "year") return day.slice(0, 4);
   if (precision === "month") return `${month} ${day.slice(0, 4)}`;
   if (precision === "estimated") return `~${month} ${day.slice(0, 4)}`;
+  // Fitted on or before the day it was recorded: nobody knows when.
+  if (precision === "unknown") return `Unknown (by ${Number(day.slice(8, 10))} ${month} ${day.slice(0, 4)})`;
   return exact ? exact(day) : `${Number(day.slice(8, 10))} ${month} ${day.slice(0, 4)}`;
 }
 
@@ -61,7 +64,7 @@ export function safeHref(url) {
 
 export function moneyText(cost) {
   if (!cost) return "—";
-  const amount = Number(cost.amount).toLocaleString(undefined, { minimumFractionDigits: 0, maximumFractionDigits: 2 });
+  const amount = formatDecimals(cost.amount, { max: 2 });
   return cost.currency ? `${cost.currency} ${amount}` : amount;
 }
 
@@ -91,7 +94,7 @@ export function documentFileProblem(file) {
   }
   if (!file.size) return "That file is empty. Choose the PDF again.";
   if (file.size > MAX_DOCUMENT_MB * 1024 * 1024) {
-    return `That PDF is ${(file.size / 1048576).toFixed(1)} MB; the most is ${MAX_DOCUMENT_MB} MB. `
+    return `That PDF is ${formatDecimals(file.size / 1048576, { min: 1, max: 1 })} MB; the most is ${MAX_DOCUMENT_MB} MB. `
       + "Save it again with a smaller size, or add a link instead.";
   }
   return null;
@@ -101,23 +104,34 @@ export function documentFileProblem(file) {
 export function fileSizeText(bytes) {
   if (!(bytes >= 0)) return "";
   if (bytes < 1024 * 1024) return `${Math.max(1, Math.round(bytes / 1024))} KB`;
-  return `${(bytes / 1048576).toFixed(1)} MB`;
+  return `${formatDecimals(bytes / 1048576, { min: 1, max: 1 })} MB`;
 }
 
 // A life-data row's outcome in words: how the failure is known when it's known another
 // way than a removal (a failure report, or a check that found it failed).
+// How long an item had been fitted when it failed: "after 846 days", "after 830 to 860 days" when
+// a date is known only roughly, "after at least 846 days" when it was fitted on an unknown day.
+export function lastedText(row) {
+  if (!row || row.x == null) return "";
+  const days = (n) => `${formatCount(n)} ${n === 1 ? "day" : "days"}`;
+  if (row.from_precision === "unknown") return `after at least ${days(row.x)}`;
+  if (row.xl != null && row.xr != null && row.xl !== row.xr) return `after ${formatCount(row.xl)} to ${days(row.xr)}`;
+  const years = row.x >= 730 ? ` (${formatFixed(row.x / 365.25, { decimals: 1 })} years)` : "";
+  return `after ${days(row.x)}${years}`;
+}
+
 export function lifeOutcomeText(row, fmt = (d) => d) {
   if (row?.found_failed) {
     const good = row.found_failed.last_good;
     return `found failed ${fmt(row.found_failed.on)}: failed ${good ? `after the good check of ${fmt(good)}` : "some time since it went in"}`;
   }
-  if (row?.report) return `failed ${fmt(row.failed_on)} (${row.report.label})`;
+  if (row?.report) return `failed ${fmt(row.failed_on)}`; // its report is linked beside it (LifeTable)
   return row?.status || "";
 }
 
 // What a row's days column means when it's a range.
 // A life counted by use (hours from a counter): a range when the failure fell between readings.
-export function useLifeTitle(row) {
+export function usageLifeTitle(row) {
   if (row?.xl != null && row.xl !== row.xr) return "Failed between two counter readings: the least and most use it can have had";
   if (row?.c === 1) return "The use it surely had, to the counter's last reading";
   return undefined;

@@ -79,3 +79,10 @@ test("a flow's own rule greys a dataset its tags would allow", () => {
   const rows = pickerGroups("degradation", list, "", narrow).groups[0].rows;
   assert.deepEqual(rows.map((r) => [r.dataset.id, r.reason]), [["wide", null], ["thin", "Needs an item id, a time and a measurement column."]]);
 });
+
+test("an accelerated fit on one stress level says so, not that there's no stress column", () => {
+  const one = ds("oven", ["Non-repairable"], { one_level: [{ name: "temp_C", value: 85 }] });
+  assert.equal(unsuitableReason("accelerated", one),
+    "Only one stress level (temp_C = 85): an accelerated-life fit needs at least two.");
+  assert.match(unsuitableReason("accelerated", ds("plain", ["Non-repairable"])), /No stress column/);
+});

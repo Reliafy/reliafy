@@ -44,7 +44,7 @@ export function frameOf(page) {
         title: r(q(".tp-title")),
         arrange: r(q(".tp-arrange")),
         menu: r(q(".tm-trigger")),
-        search: r(q(".tp-filter")),
+        search: r(q(".tp-search")),
         counts: r(q(".tp-status")),
         pinned: r(q(".tt-pinned")),
         column: r(q(".tt-head .tt-h-tree")),
@@ -132,7 +132,7 @@ export async function watchFrames(page, ms = 600) {
     };
     const tick = () => {
       window.__steady.push({
-        title: y(".tp-title"), search: y(".tp-filter"), tabs: y(".tt-tabslot"), tree: y(".tp-scroll"),
+        title: y(".tp-title"), search: y(".tp-search"), tabs: y(".tt-tabslot"), tree: y(".tp-scroll"),
         picked: y(".tp-body [aria-selected=true] .tp-nm"),
         blank: document.querySelectorAll(".tp-body > .tp-row").length === 0,
       });

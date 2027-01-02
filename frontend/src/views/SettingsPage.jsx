@@ -5,11 +5,15 @@ import { useAuth } from "../AuthProvider.jsx";
 import { useAppConfig } from "../ConfigProvider.jsx";
 import ApiAccessPanel from "../components/ApiAccessPanel.jsx";
 import ConnectedAppsPanel from "../components/ConnectedAppsPanel.jsx";
+import MaintenanceExport from "../components/MaintenanceExport.jsx";
+import WebhooksPanel from "../components/WebhooksPanel.jsx";
 import McpOnRequest from "../components/McpOnRequest.jsx";
 import TeamInvites from "../components/TeamInvites.jsx";
 import TimeZonePicker from "../components/TimeZonePicker.jsx";
 import { RolesCard } from "../components/RolePicker.jsx";
 import CurrencyPicker from "../components/CurrencyPicker.jsx";
+import WorkOrdersSetting from "../components/WorkOrdersSetting.jsx";
+import { WorkingDaysCard } from "../components/WorkingDays.jsx";
 import { useRoles } from "../RolesProvider.jsx";
 import { useWorkspace } from "../WorkspaceProvider.jsx";
 import { initials } from "../components/Sidebar.jsx";
@@ -24,16 +28,20 @@ import {
   getEmailPreferences,
   setEmailPreferences,
 } from "../api.js";
-import { AUTH_DISABLED } from "../firebase.js";
+import { SELF_HOSTED } from "../firebase.js";
 import Tabs from "../components/ui/Tabs.jsx";
 import { useConfirm } from "../components/ConfirmProvider.jsx";
 import Loading from "../components/ui/Loading.jsx";
 import { saveEditorPrefs, useEditorPrefs } from "../editorPrefs.js";
+import { formatCount } from "../format.js";
+import Callout from "../components/ui/Callout.jsx";
+import { ProLink } from "../components/ui/ProPrompt.jsx";
 
 const TABS = [
   { id: "general", label: "General" },
   { id: "api", label: "API access" },
   { id: "apps", label: "Connected apps" },
+  { id: "webhooks", label: "Webhooks", needs: "maintenance" },
 ];
 
 const PLAN_NAME = { free: "Free", agent: "Agent", pro: "Pro" };
@@ -42,7 +50,6 @@ const PLAN_NAME = { free: "Free", agent: "Agent", pro: "Pro" };
 // allowance (or, while the MCP connector is off, how to ask for it), and the
 // way up. Only where this deployment has plans.
 function PlanCard() {
-  const navigate = useNavigate();
   const { mcp: mcpOn } = useAppConfig();
   const [data, setData] = useState(null);
   const [error, setError] = useState("");
@@ -58,7 +65,7 @@ function PlanCard() {
 
   const plan = data?.plan || "free";
   const mcp = data?.mcp || {};
-  const n = (v) => (v ?? 0).toLocaleString();
+  const n = (v) => formatCount(v ?? 0);
   const quota = mcp.quota != null ? ` / ${n(mcp.quota)}` : "";
   return (
     <Card style={{ marginTop: "1rem" }}>
@@ -72,7 +79,7 @@ function PlanCard() {
         )}
       />
       {error ? (
-        <p className="muted-line">{error}</p>
+        <p className="text-muted">{error}</p>
       ) : !data ? (
         <Loading />
       ) : (
@@ -81,7 +88,7 @@ function PlanCard() {
             <ul className="bill-usage">
               <li>
                 <span>MCP calls {mcp.period === "day" ? "today" : "this month"}</span>
-                <span className="bill-usage-n">{n(mcp.calls_used)}{quota}</span>
+                <span className="bill-usage-n text-muted">{n(mcp.calls_used)}{quota}</span>
               </li>
             </ul>
           ) : (
@@ -89,9 +96,9 @@ function PlanCard() {
           )}
           <div className="row set-plan-acts">
             {plan !== "pro" && !data.admin && (
-              <Button onClick={() => navigate("/billing")}>Upgrade to Pro</Button>
+              <ProLink look="secondary" />
             )}
-            <Link className="evidence-link" to="/billing">Usage, limits and billing</Link>
+            <Link className="link quiet" to="/billing">Usage, limits and billing</Link>
           </div>
         </>
       )}
@@ -143,10 +150,10 @@ function EmailPreferences() {
           <b>Product update emails</b> — a short monthly note on what's new, and a couple of getting-started tips when you join.
         </span>}
       />
-      <p className="muted-line mb-0">
+      <p className="text-muted mb-0">
         Emails you trigger yourself, like team invites and shares, aren't affected.
       </p>
-      {error && <div className="error mb-0">{error}</div>}
+      {error && <Callout tone="danger" className="mb-0">{error}</Callout>}
     </Card>
   );
 }
@@ -170,10 +177,10 @@ function EditingPreferences() {
           <b>Autosave diagrams</b> — an RBD you've saved keeps each change a moment after you make it. Undo (Ctrl+Z) takes a change back.
         </span>}
       />
-      <p className="muted-line mb-0">
+      <p className="text-muted mb-0">
         Off: the builder shows Save and asks before you leave with changes not saved.
       </p>
-      {error && <div className="error mb-0">{error}</div>}
+      {error && <Callout tone="danger" className="mb-0">{error}</Callout>}
     </Card>
   );
 }
@@ -185,11 +192,13 @@ export default function SettingsPage() {
   const navigate = useNavigate();
   const { user } = useAuth();
   const { billing } = useAppConfig();
-  const { rolesOn } = useRoles();
+  const { rolesOn, has } = useRoles();
   const { personalTimeZone, savePersonalTimeZone, personalCurrency, savePersonalCurrency } = useWorkspace();
 
   const initial = new URLSearchParams(location.search).get("tab");
-  const [tab, setTab] = useState(TABS.some((t) => t.id === initial) ? initial : "general");
+  const [picked, setTab] = useState(TABS.some((t) => t.id === initial) ? initial : "general");
+  const tabs = TABS.filter((t) => !t.needs || has[t.needs]);
+  const tab = tabs.some((t) => t.id === picked) ? picked : "general";
 
   const [samplesBusy, setSamplesBusy] = useState("");
   const onRestore = async () => {
@@ -222,17 +231,17 @@ export default function SettingsPage() {
     <div className="app">
       <PageHeader title="Settings" />
 
-      <Tabs tabs={TABS} value={tab} onChange={selectTab} label="Settings sections" />
+      <Tabs tabs={tabs} value={tab} onChange={selectTab} label="Settings sections" />
 
       {tab === "general" && (
         <div className="set-section">
           <Card>
             <CardHeader title="Profile" />
-            <div className="set-profile">
+            <div className="set-profile cluster flex-nowrap gap-3">
               <span className="ava lg">{initials(user)}</span>
               <div>
                 <div className="set-name">{user?.displayName || "—"}</div>
-                <div className="muted-line">{user?.email || ""}</div>
+                <div className="text-muted">{user?.email || ""}</div>
               </div>
             </div>
           </Card>
@@ -244,7 +253,7 @@ export default function SettingsPage() {
           <Card style={{ marginTop: "1rem" }}>
             <CardHeader
               title="Time zone"
-              subtitle="Where your personal workspace is. Today, due dates and overdue follow its calendar; not set, they follow UTC. A team's is on its Team page."
+              subtitle={<>Where your personal workspace is. Today, due dates and overdue follow its calendar; not set, they follow UTC. A team's is on its <Link to="/team">Team page</Link>.</>}
             />
             <TimeZonePicker value={personalTimeZone} onSave={savePersonalTimeZone} />
           </Card>
@@ -252,10 +261,14 @@ export default function SettingsPage() {
           <Card style={{ marginTop: "1rem" }}>
             <CardHeader
               title="Currency"
-              subtitle="The symbol in front of costs in your personal workspace (replacement costs, the shutdown calendar, RBD costs, spares). It's only a label: nothing is converted. A team's is on its Team page."
+              subtitle={<>The symbol in front of costs in your personal workspace (replacement costs, the shutdown calendar, RBD costs, spares). It&apos;s only a label: nothing is converted. A team&apos;s is on its <Link to="/team">Team page</Link>.</>}
             />
             <CurrencyPicker value={personalCurrency} onSave={savePersonalCurrency} />
           </Card>
+
+          <WorkOrdersSetting className="mt-4" />
+
+          <WorkingDaysCard />
 
           <TeamInvites style={{ marginTop: "1rem" }} />
 
@@ -276,14 +289,17 @@ export default function SettingsPage() {
             </div>
           </Card>
 
+          {has.tree && <MaintenanceExport />}
+
           <EditingPreferences />
 
-          {!AUTH_DISABLED && <EmailPreferences />}
+          {!SELF_HOSTED && <EmailPreferences />}
         </div>
       )}
 
       {tab === "api" && <ApiAccessPanel />}
       {tab === "apps" && <ConnectedAppsPanel />}
+      {tab === "webhooks" && <WebhooksPanel />}
     </div>
   );
 }

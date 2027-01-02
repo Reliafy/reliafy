@@ -1,7 +1,8 @@
 import { useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { SectionHeader, ShowMe } from "./SectionPage.jsx";
-import ListSearch, { matches } from "./ListSearch.jsx";
+import { matches } from "./ListSearch.jsx";
+import SectionToolbar from "./SectionToolbar.jsx";
 import { RowActions } from "./LibRows.jsx";
 import MoreMenu from "./ui/MoreMenu.jsx";
 import { isEditable, panelRowMore } from "../contextMenu.js";
@@ -17,6 +18,8 @@ export function rowContextMenu(e) {
 import LoadFailed from "./LoadFailed.jsx";
 import "./RegisterList.css";
 import Loading from "./ui/Loading.jsx";
+import Callout from "./ui/Callout.jsx";
+import EmptyState from "./ui/EmptyState.jsx";
 
 // The landing page of a register: Assets (the places you look after) and
 // Products (what you design and build) share it, so the two look and work the
@@ -42,43 +45,46 @@ import Loading from "./ui/Loading.jsx";
 // `found(query, shown)`: what else the query finds, drawn under the list while
 // there's a query (Assets: the positions and items inside the assets); it then
 // says "nothing matches" itself, with `shown` the rows the list kept.
+// `note`: said under the header (why it can only be read, what Pro adds, Assets' Free-plan limit).
+// `filter`: a type filter beside the search (a ListFilter, the section pages'
+// "All types" drop-down), with `keep(row)` the rows it keeps.
 export default function RegisterList({
   title, purpose, help, primary, actions = null, menu, error, rows, noun, count, search, placeholder, columns, name, after = null, empty,
   className = "", onDelete = null, pane = null, rowMenu = null, loadError = null, onRetry = null, found = null,
+  filter = null, keep = null, note = null,
 }) {
   const navigate = useNavigate();
   const [query, setQuery] = useState("");
   const all = rows || [];
-  const visible = all.filter((r) => matches(query, ...search(r)));
+  const kept = keep ? all.filter(keep) : all;
+  const visible = kept.filter((r) => matches(query, ...search(r)));
   const [one, many] = noun;
   return (
     <div className={"app reg-page" + (className ? ` ${className}` : "")}>
       <SectionHeader title={title} purpose={purpose} help={help} primary={primary} actions={actions} menu={menu} />
       {pane}
-      {error && <div className="card error">{error}</div>}
+      {note}
+      {error && <Callout tone="danger">{error}</Callout>}
       {loadError ? (
         <LoadFailed what={`Couldn't load your ${many}.`} error={loadError} onRetry={onRetry} />
       ) : rows === null ? (
         !error && <Loading card />
       ) : all.length === 0 && !after ? (
-        <div className="card empty section-empty">
-          <h2>{empty.title}</h2>
-          <p>{empty.text}</p>
-          <div className="section-empty-action">{primary}{empty.sample}</div>
-          <p className="section-empty-more">
-            {empty.more}{empty.more && help ? " " : ""}
-            {help && <ShowMe help={help}>{empty.guide}</ShowMe>}
-          </p>
-        </div>
+        <EmptyState level={2} title={empty.title} body={empty.text} action={<>{primary}{empty.sample}</>}
+                    more={(empty.more || help) && <>
+                      {empty.more}{empty.more && help ? " " : ""}
+                      {help && <ShowMe help={help}>{empty.guide}</ShowMe>}
+                    </>} />
       ) : (
         <>
-          <div className="tablebar section-tablebar">
-            <span className="count">{query ? `${visible.length} of ${all.length} ${many}` : count}</span>
-            <span className="grow" />
-            <ListSearch value={query} onChange={setQuery} placeholder={placeholder || `Search ${many}…`} />
-          </div>
-          {!(found && query.trim() && !visible.length) && <div className="lib maint-scroll">
-            <table className="lib-table reg-table">
+          <SectionToolbar
+            count={query || kept.length !== all.length ? `${visible.length} of ${all.length} ${many}` : count}
+            search={{ value: query, onChange: setQuery, placeholder: placeholder || `Search ${many}…`, label: `Search ${many}` }}
+          >
+            {filter}
+          </SectionToolbar>
+          {!(found && query.trim() && !visible.length) && <div className="lib list-rows maint-scroll reg-list">
+            <table className="table">
               <colgroup>
                 <col className="reg-col-name" />
                 {columns.map((c) => <col key={c.key} className="reg-col" />)}
@@ -95,10 +101,10 @@ export default function RegisterList({
                 {visible.map((r) => {
                   const n = name(r);
                   return (
-                    <tr key={r.id} className="lib-row" onClick={() => navigate(n.to)}>
+                    <tr key={r.id} className="is-clickable" onClick={() => navigate(n.to)}>
                       <td>
                         <Link to={n.to} className="lib-name maint-node-name" onClick={(e) => e.stopPropagation()}>{n.label}</Link>
-                        {n.sub && <div className="lib-date reg-sub" title={typeof n.sub === "string" ? n.sub : undefined}>{n.sub}</div>}
+                        {n.sub && <div className="text-muted sm reg-sub" title={typeof n.sub === "string" ? n.sub : undefined}>{n.sub}</div>}
                       </td>
                       {columns.map((c) => (
                         <td key={c.key} className={c.num ? "num" : undefined} data-label={c.label}>{c.cell(r)}</td>
@@ -115,7 +121,7 @@ export default function RegisterList({
                 {!query && after}
               </tbody>
             </table>
-            {!visible.length && query && !found && <p className="section-nomatch">No {one} matches.</p>}
+            {!visible.length && (query || kept.length !== all.length) && !found && <EmptyState inline className="section-nomatch">No {one} matches.</EmptyState>}
           </div>}
           {query.trim() && found && found(query.trim(), visible.length)}
         </>
@@ -126,7 +132,7 @@ export default function RegisterList({
 
 // A count that links on when there's something to open, a quiet 0 when not.
 export function CountCell({ n, to, label }) {
-  if (!(n > 0)) return <span className="lib-date">0</span>;
+  if (!(n > 0)) return <span className="text-muted sm">0</span>;
   if (!to) return n;
   return <Link to={to} onClick={(e) => e.stopPropagation()} aria-label={label}>{n}</Link>;
 }

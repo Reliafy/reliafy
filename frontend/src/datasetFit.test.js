@@ -2,7 +2,7 @@
 // a dataset's two parts as its page shows them.
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { datasetActions, datasetMeta, datasetParts, fitOptions, splitText, usableDatasets, usableFor } from "./datasetFit.js";
+import { datasetActions, datasetMeta, datasetParts, fitOptions, splitText, usableDatasets, usableFor, sameItemsText } from "./datasetFit.js";
 
 test("each dataset offers the fits that take it alone", () => {
   assert.deepEqual(fitOptions({ id: "a", tags: ["Non-repairable", "Covariates"] }),
@@ -47,6 +47,8 @@ test("the dataset page's other actions are unchanged", () => {
   const t = (tags, kind, extra = {}) => datasetActions({ id: "x", tags, profile: kind ? { repeated_units: { column: "u", kind } } : {}, ...extra });
   assert.deepEqual(t(["Measurements"], "degradation"), { primary: { label: "Fit a degradation model", to: "/models/degradation/new?dataset=x" }, secondary: null });
   assert.deepEqual(t(["Repairable"], "recurrent").primary, { label: "Fit a repairable model", to: "/models/recurrent/new?dataset=x" });
+  // One system's failures, no item column: the reading says repairable, the rows repeat no id.
+  assert.deepEqual(t(["Repairable"], null).primary, { label: "Fit a repairable model", to: "/models/recurrent/new?dataset=x" });
   assert.deepEqual(t(["Non-repairable"], null).primary, { label: "Fit a model", to: "/models/new?dataset=x" });
   assert.equal(t(["Non-repairable", "Measurements"], null, { measurements: { columns: [] } }).primary.to, "/models/joint/new?dataset=x");
 });
@@ -105,4 +107,29 @@ test("the split notice says what goes where", () => {
     + "(pump, age, outcome, load) and Measurements (pump, age, vib)?");
   assert.match(splitText({ ...plan, n_without_outcome: 2 }), /2 units have no outcome flag/);
   assert.equal(splitText(null), "");
+});
+
+test("a degradation-looking profile still offers the non-repairable fit when the tags allow it", () => {
+  const ds = { id: "d1", tags: ["Non-repairable", "Covariates"], columns: [], profile: { repeated_units: { column: "ship_month", kind: "degradation" } } };
+  const out = datasetActions(ds);
+  assert.equal(out.primary.label, "Fit a degradation model");
+  assert.deepEqual(out.secondary, { label: "Fit a non-repairable model", to: "/models/new?dataset=d1" });
+  // Kept read as lives, with its status column: the life fit leads. A reading only guessed doesn't say so.
+  const register = { ...ds, reading: { x: "age", c: "Status from years", i: "position" } };
+  assert.deepEqual([datasetActions(register).primary.label, datasetActions(register).secondary.label],
+    ["Fit a non-repairable model", "Fit a degradation model"]);
+  assert.equal(datasetActions({ ...register, reading: { ...register.reading, guessed: true } }).primary.label, "Fit a degradation model");
+  // Readings alone: no life fit to offer.
+  const readings = { id: "d2", tags: ["Measurements"], columns: [], profile: { repeated_units: { column: "unit", kind: "degradation" } } };
+  assert.equal(datasetActions(readings).secondary, null);
+});
+
+test("rows about the same item, with times that don't run on, can go to a repairable fit and say what they are", () => {
+  const one = { tags: ["Non-repairable"], same_items: { column: "Item", items: 1, rows: 23, item: "K-101" } };
+  assert.equal(usableFor("repairable", one), true);
+  assert.equal(usableFor("life", one), true);
+  assert.equal(sameItemsText(one), "All 23 rows are K-101");
+  assert.equal(sameItemsText({ same_items: { column: "Item", items: 3, rows: 1200, item: null } }), "1,200 rows are about 3 items");
+  assert.equal(usableFor("repairable", { tags: ["Non-repairable"] }), false);
+  assert.equal(sameItemsText({ tags: [] }), null);
 });

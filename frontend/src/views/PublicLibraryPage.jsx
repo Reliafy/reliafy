@@ -2,13 +2,16 @@ import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import Logo from "../components/Logo.jsx";
 import { useAuth } from "../AuthProvider.jsx";
-import { AUTH_DISABLED } from "../firebase.js";
+import { SELF_HOSTED } from "../firebase.js";
 import { getLibrary } from "../api.js";
 import { EntryList, LibraryAbout, LibraryChips, useRobots } from "../components/LibraryEntries.jsx";
 import { countsText, libraryPath } from "../libraries.js";
 import "./PublicPage.css";
 import "./LibraryPages.css";
 import Loading from "../components/ui/Loading.jsx";
+import EmptyState from "../components/ui/EmptyState.jsx";
+import PageHeader from "../components/ui/PageHeader.jsx";
+import Card, { CardHeader } from "../components/ui/Card.jsx";
 
 // A public library as anyone sees it, signed out (and the owner's "Preview as public", ?as=public):
 // like a share page (/p/:token), a slim logo bar, "Create free account" when signed out, then the
@@ -42,42 +45,38 @@ export default function PublicLibraryPage({ id, preview = false }) {
           <span className="brand-name">Reliafy</span>
         </Link>
         {/* Only once auth has settled, so a signed-in viewer never sees it flash. */}
-        {!AUTH_DISABLED && !loading && !user && (
+        {!SELF_HOSTED && !loading && !user && (
           <Link className="cta cta-solid" to="/login?signup">Create free account</Link>
         )}
       </header>
       <main className="public-artifact">
         <div className="public-app app">
           {preview && user && (
-            <p className="card note lib-preview-note" role="status">
+            <Card as="p" className="note lib-preview-note" role="status">
               This is how the library looks to anyone signed out. <Link to={libraryPath(id)}>Back to the library</Link>
-            </p>
+            </Card>
           )}
           {error && (
-            <div className="card empty" style={{ margin: "3rem auto", maxWidth: 520 }}>
-              <h2>Library unavailable</h2>
-              <p>{error}</p>
-            </div>
+            <EmptyState level={2} title="Library unavailable" body={error} style={{ margin: "3rem auto", maxWidth: 520 }} />
           )}
           {!error && !lib && <div style={{ margin: "3rem auto", maxWidth: 520 }}><Loading card /></div>}
           {lib && (
             <>
-              <header className="page-header">
-                <div className="ph-main">
-                  <div className="title-row"><h1>{lib.name}</h1><LibraryChips lib={lib} /></div>
-                  <div className="ph-meta">{[lib.description, countsText(lib)].filter(Boolean).join(" · ")}</div>
-                </div>
-              </header>
+              <PageHeader
+                title={lib.name}
+                badges={<LibraryChips lib={lib} />}
+                meta={[lib.description, countsText(lib)].filter(Boolean).join(" · ")}
+              />
               <LibraryAbout lib={lib} />
-              <section className="card" aria-labelledby="lib-entries-h">
-                <h2 id="lib-entries-h" className="lib-h">Entries</h2>
+              <Card as="section" aria-labelledby="lib-entries-h">
+                <CardHeader id="lib-entries-h" title="Entries" />
                 {lib.builtin ? (
-                  <p className="lib-quiet">
+                  <p className="text-muted sm m-0">
                     {countsText(lib)}, each cited. <Link to={`/login?next=${encodeURIComponent(libraryPath(lib.id))}`}>Sign in</Link> to
                     browse them and use one as a model.
                   </p>
                 ) : <EntryList libraryId={lib.id} entries={lib.entries || []} signedIn={false} />}
-              </section>
+              </Card>
             </>
           )}
         </div>

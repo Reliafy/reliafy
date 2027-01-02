@@ -46,7 +46,7 @@ async function plant(request, tag) {
     data: { consequence: "operational", decision: { outcome: "rtf", rtf_basis: "random", evidence: { type: "model", id: "sample-model-bearings-weibull" } } },
   });
   expect(res.ok()).toBeTruthy();
-  await post(`${M}/positions/${pump.id}/fit`, { new_item: { name: `Rcm unit ${tag}`, serial: `RU-${tag}` } });
+  await post(`${M}/positions/${pump.id}/fit`, { new_item: { name: `Rcm unit ${tag}`, serial: `RU-${tag}` }, on: "2025-06-02" });
   return { top, pump, motor, fns, mode };
 }
 
@@ -108,7 +108,8 @@ test("RCM: the tree and the RCM are one table; Summary: the tree and the page; t
   // RCM is by position: Locations waits for Summary (the greyed switch says so).
   const sw = page.getByRole("radiogroup", { name: "Arrange by" });
   await expect(sw).toHaveAttribute("aria-disabled", "true");
-  await expect(sw).toHaveAttribute("title", /RCM is by position/);
+  // Why it's locked is said on the page (#1383), on the line under the tree's title (#1398).
+  await expect(page.locator(".tp-title-row .reason")).toHaveText(/RCM is by position/);
   await expect(sw.getByRole("radio", { name: "Positions" })).toHaveAttribute("aria-checked", "true");
   await sw.getByRole("radio", { name: "Locations" }).click({ force: true }); // greyed: nothing happens
   await expect(page).toHaveURL(/arrange=positions/);
@@ -132,7 +133,7 @@ test("RCM: the tree and the RCM are one table; Summary: the tree and the page; t
 // The dialog that asks for a new row's words, answered.
 async function ask(page, title, text) {
   const d = page.getByRole("dialog", { name: title });
-  await d.getByRole("textbox").fill(text);
+  await d.getByRole("textbox").first().fill(text); // Add a function has optional boxes after it
   await d.getByRole("button", { name: title.replace(/^Add an? /, "Add ") }).click();
 }
 // A row menu's Add … opens the row's details on that list's add row: a new
@@ -194,11 +195,13 @@ test("adding from each row's menu grows the tree: a function, its failures and m
   expect(sheet.positions[0].functions[0].failures[0].modes.map((m) => m.text)).toEqual([`Winding burnt ${tag}`, `Bearing worn ${tag}`]);
   // A failure mode's menu: decide, edit, delete; Delete asks first (the counted dialog), then offers Undo.
   await fromMenu(page, `^Failure mode: Bearing worn ${tag}`, `Failure mode: Bearing worn ${tag}`, "Delete…");
-  const delMode = page.getByRole("dialog", { name: `Delete “Bearing worn ${tag}”?` });
-  await expect(delMode.getByTestId("delete-counts")).toContainText("Nothing else is under it.");
+  const delMode = page.getByRole("alertdialog", { name: `Delete “Bearing worn ${tag}”?` });
+  await expect(delMode).toContainText("Nothing else is under it.");
+  // The mode's details have arrived: a read of it still on its way would find it gone.
+  await expect(page.locator(".mresp-links")).toBeVisible();
   await delMode.getByRole("button", { name: "Delete the failure mode" }).click();
   await expect(trow(page, `^Failure mode: Bearing worn ${tag}`)).toHaveCount(0);
-  await page.locator(".rcm-toast").getByRole("button", { name: "Undo" }).click();
+  await page.locator(".toast-screen").getByRole("button", { name: "Undo" }).click();
   await expect(trow(page, `^Failure mode: Bearing worn ${tag}`)).toHaveCount(1);
   await expectHealthy(page, problems, { label: "tree grows" });
 });
@@ -395,12 +398,13 @@ test("the RCM tab's heading is two slim rows: the way up and the name with the �
   // both control-md square like the tree pane's « and 8 px apart; nothing else.
   await expect(bar.getByRole("heading", { name: `Rcm motor ${tag}` })).toBeVisible();
   await expect(bar.getByRole("navigation", { name: "Breadcrumb" })).toContainText(`Rcm pump ${tag}`);
-  await expect(bar.locator(".tt-actions > *")).toHaveCount(2);
+  await expect(bar.locator(".tt-actions > *")).toHaveCount(3);
+  await expect(bar.getByRole("button", { name: `Export Rcm motor ${tag}` })).toBeVisible();
   await expect(bar.getByRole("button", { name: "More actions" })).toBeVisible();
   await expect(bar.getByRole("button", { name: "Full screen", exact: true })).toBeVisible();
   for (const name of ["Columns", "Add function", "Pin this branch"]) await expect(bar.getByRole("button", { name, exact: true })).toHaveCount(0);
   await expect(bar.getByRole("link", { name: "Open the full page" })).toHaveCount(0);
-  const boxes = await bar.locator(".tt-actions button.tp-icon-btn").evaluateAll((bs) => bs.map((b) => {
+  const boxes = await bar.locator(".tt-actions button.icon-btn").evaluateAll((bs) => bs.map((b) => {
     const r = b.getBoundingClientRect();
     return { w: Math.round(r.width), h: Math.round(r.height), left: Math.round(r.left), right: Math.round(r.right) };
   }));
@@ -410,7 +414,7 @@ test("the RCM tab's heading is two slim rows: the way up and the name with the �
   // The "…": the row's own menu (the menu standard) with the heading's Columns… and Open the full page.
   await bar.getByRole("button", { name: "More actions" }).click();
   expect(await menuLabels(page, page.getByRole("menu", { name: "More actions", exact: true })))
-    .toEqual(expect.arrayContaining(["Import worksheet…", "Export CSV", "Columns…", "Open the full page"]));
+    .toEqual(expect.arrayContaining([expect.stringMatching(/^Import worksheet…/), "Export CSV", "Columns…", "Open the full page"]));
   await page.keyboard.press("Escape");
   await expect(bar.locator(".ovm-menu")).toBeHidden();
   await expect(bar.getByRole("tab")).toHaveCount(0);
@@ -465,7 +469,10 @@ test("at 400 px nothing scrolls sideways, on either tab; a mode opens as a sheet
   await expect(table(page)).toBeVisible();
   expect((await overflow(page)).side).toBe(0);
   await pickRow(page, `Failure mode: Bearing seizes No flow Pump water ${tag}`);
-  await expect(page.getByRole("complementary", { name: "Details" })).toBeVisible();
+  const sheet = page.getByRole("complementary", { name: "Details" });
+  await expect(sheet).toBeVisible();
+  // It takes the whole width, not a side panel's 340 px.
+  await expect.poll(() => sheet.evaluate((n) => { const b = n.getBoundingClientRect(); return [b.left, b.width]; })).toEqual([0, 400]);
   expect((await overflow(page)).side).toBe(0);
   await expect(page.getByRole("button", { name: "Full screen", exact: true })).toHaveCount(0);
   await expectHealthy(page, problems, { label: "rcm at 400 px", root: ".tx" });
@@ -490,10 +497,14 @@ test("at 400 px the dialogs a sheet opens come up on top of it", async ({ page, 
     await sheet.getByRole("button", { name: "Close the details" }).click();
     await expect(sheet).toHaveCount(0);
   };
-  const check = async (button, label) => {
-    await sheet.getByRole("button", { name: button }).click();
+  // A button in the sheet, or with `menu` a choice in its ⋯. `loaded`: words the dialog shows once its
+  // list is in, and it's its full height.
+  const check = async (button, label, { menu = false, loaded = "" } = {}) => {
+    if (menu) await sheet.getByRole("button", { name: /^More/ }).click();
+    await (menu ? page.getByRole("menuitem", { name: button }) : sheet.getByRole("button", { name: button })).click();
     const dialog = page.getByRole("dialog").or(page.getByRole("alertdialog")).last();
     await expect(dialog).toBeVisible();
+    if (loaded) await expect(dialog).toContainText(loaded);
     expect(await onTop(dialog), `${label}: on top of the sheet`).toBe(true);
     await shot(page, `sheet-dialog-${label}-400`);
     await page.keyboard.press("Escape");
@@ -508,10 +519,13 @@ test("at 400 px the dialogs a sheet opens come up on top of it", async ({ page, 
   await which.getByRole("radio", { name: "No task is worth doing" }).click();
   await sheet.getByRole("radiogroup", { name: "What's done instead" }).getByRole("radio", { name: "Run to failure" }).click();
   await sheet.getByRole("radiogroup", { name: "Why run to failure?" }).getByRole("radio", { name: "Failures are random" }).click();
-  await expect(sheet.locator(".rw-chips-row")).toContainText("Run to failure");
+  await expect(sheet.locator(".pnl-status")).toContainText("Run to failure");
   expect((await overflow(page)).side).toBe(0);
-  await check("Link evidence…", "link-evidence");
-  await check(/^Delete this failure mode/, "delete");
+  // "Saved the decision." is still showing: the dialog goes over it too, so its buttons are clear.
+  await expect(page.locator(".toast-screen")).toContainText("Saved the decision.");
+  await check("Link evidence…", "link-evidence", { loaded: "On this position" });
+  await expect(sheet.getByRole("button", { name: /^Delete this/ })).toHaveCount(0); // not fixed under a thumb
+  await check(/^Delete this failure mode/, "delete", { menu: true });
   // A functional failure: Link to a cause… (the link picker, a sheet itself on a phone).
   await closeSheet();
   await pickRow(page, `Functional failure: No flow Pump water ${tag}`);
@@ -553,6 +567,18 @@ test("one search, and Show only in the tree's ⋯ menu: the RCM's text, Needs a 
   await expect(treeMenu(page).getByRole("menuitemcheckbox", { name: "Not analysed" })).toHaveAttribute("aria-checked", "true");
   await page.keyboard.press("Escape");
   await expectHealthy(page, problems, { label: "rcm chips" });
+});
+
+test("evidence against a decision says why under the failure mode's name; its rationale stays at the foot", async ({ page, request, problems }) => {
+  const tag = `w${Date.now()}`;
+  const p = await plant(request, tag);
+  await open(page, `/asset-register/explorer?arrange=positions&sel=${p.pump.id}&tab=rcm`);
+  await (await reveal(page, trow(page, `Coupling fails ${tag}`))).click();
+  const panel = page.locator("aside.rw-panel");
+  await expect(panel.getByRole("heading", { level: 2, name: `Coupling fails ${tag}` })).toBeVisible();
+  await expect(panel.locator(".pnl-answer")).toContainText(/β = [\d.]+ .* excludes 1/);
+  await expect(panel.getByRole("region", { name: "Rationale", exact: true })).toContainText("Based on:");
+  await expectHealthy(page, problems, { label: "a decision its evidence contradicts" });
 });
 
 test("full screen: F, a dialog on top, Esc, the row and tab kept", async ({ page, request, problems }) => {
@@ -738,7 +764,7 @@ test("adding, deleting and deciding go once: a double-click, three clicks at onc
   // Add function asks once; a double-click on the dialog's button adds once, saying so meanwhile.
   await add.click();
   await expect(dialog).toBeVisible();
-  await dialog.getByRole("textbox").fill(`Double ${tag}`);
+  await dialog.getByRole("textbox").first().fill(`Double ${tag}`);
   await dialog.getByRole("button", { name: "Add function" }).dblclick();
   await expect(dialog.getByRole("button", { name: "Adding…" })).toBeDisabled();
   await expect(dialog.getByRole("button", { name: "Cancel" })).toBeDisabled();
@@ -746,12 +772,12 @@ test("adding, deleting and deciding go once: a double-click, three clicks at onc
   await expect(trow(page, `^Function: Double ${tag}`)).toHaveCount(1);
   // Three clicks in one go.
   await add.click();
-  await dialog.getByRole("textbox").fill(`Triple ${tag}`);
+  await dialog.getByRole("textbox").first().fill(`Triple ${tag}`);
   await dialog.getByRole("button", { name: "Add function" }).evaluate((b) => { b.click(); b.click(); b.click(); });
   await expect(dialog).toHaveCount(0);
   // Enter twice.
   await add.click();
-  await dialog.getByRole("textbox").fill(`Enter ${tag}`);
+  await dialog.getByRole("textbox").first().fill(`Enter ${tag}`);
   await page.keyboard.press("Enter");
   await page.keyboard.press("Enter");
   await expect(dialog).toHaveCount(0);
@@ -808,7 +834,7 @@ test("adding, deleting and deciding go once: a double-click, three clicks at onc
   // Deleting: a double-click on the dialog's button deletes once (the count before it is a dry run).
   const deletes = sent(page, "DELETE", "");
   await fromMenu(page, `^Function: Triple ${tag}`, `Function: Triple ${tag}`, "Delete…");
-  const confirm = page.getByRole("dialog", { name: new RegExp(`^Delete “Triple ${tag}”`) });
+  const confirm = page.getByRole("alertdialog", { name: new RegExp(`^Delete “Triple ${tag}”`) });
   await confirm.getByRole("button", { name: "Delete the function" }).dblclick();
   await expect(confirm).toHaveCount(0);
   await expect(trow(page, `^Function: Triple ${tag}`)).toHaveCount(0);
@@ -823,7 +849,7 @@ test("the decision dialog says what's missing: the interval a schedule needs, wh
   await fromMenu(page, `Failure mode: Bearing seizes No flow Pump water ${tag}`, "Failure mode: Bearing seizes", "Decide…");
   const dialog = page.getByRole("dialog", { name: /^Decision/ });
   const apply = dialog.getByRole("button", { name: "Apply" });
-  const why = dialog.locator(".decision-why");
+  const why = dialog.locator(".modal-foot > [role=status]");
   await expect(apply).toBeDisabled();
   await expect(why).toHaveText("Choose a maintenance decision.");
   // Run to failure (behind "No task is worth doing"): Apply waits for the reason, and says so.
@@ -836,7 +862,7 @@ test("the decision dialog says what's missing: the interval a schedule needs, wh
   await shot(page, "decide-rtf-hint");
   await dialog.getByRole("radio", { name: "Failures are random" }).click();
   await expect(apply).toBeEnabled();
-  await expect(why).toHaveCount(0);
+  await expect(why).toHaveText("");
   // Fixed interval and failure finding: the interval is needed, marked and said.
   // Back to the tasks: "Task(s) worth doing" unselects "No task is worth doing", and the first
   // task's kind is chosen under it (step 3 is a yes or no, each task of its own kind). Failure
@@ -845,11 +871,11 @@ test("the decision dialog says what's missing: the interval a schedule needs, wh
   await dialog.getByRole("radio", { name: /Task\(s\) worth doing/ }).click();
   await expect(dialog.getByRole("radiogroup", { name: "Kind of task" })).toBeVisible();
   await expect(dialog.getByRole("radio", { name: /Run to failure/ })).toHaveCount(0);
-  await dialog.getByRole("button", { name: "Evident" }).click();
+  await dialog.getByRole("radio", { name: "Evident" }).click();
   await expect(dialog.getByRole("radio", { name: /Failure finding/ })).toHaveCount(0);
-  await dialog.getByRole("button", { name: "Hidden" }).click();
+  await dialog.getByRole("radio", { name: "Hidden" }).click();
   await expect(dialog.getByRole("radio", { name: /Failure finding/ })).toHaveCount(1);
-  for (const [tile, words] of [[/Fixed interval/, "how often it's replaced or restored"], [/Failure finding/, "how often the hidden function is checked"]]) {
+  for (const [tile, words] of [[/Replace at age/, "how often it's replaced or restored"], [/Failure finding/, "how often the hidden function is checked"]]) {
     await dialog.getByRole("radio", { name: tile }).click();
     const interval = dialog.getByRole("spinbutton", { name: "Interval (needed)" });
     await expect(interval).toHaveAttribute("aria-invalid", "true");
@@ -858,7 +884,7 @@ test("the decision dialog says what's missing: the interval a schedule needs, wh
     await expect(apply).toBeDisabled();
     await expect(why).toHaveText("Give the task's interval.");
   }
-  await dialog.getByRole("radio", { name: /Fixed interval/ }).click();
+  await dialog.getByRole("radio", { name: /Replace at age/ }).click();
   await shot(page, "decide-missing-interval");
   await dialog.getByRole("spinbutton", { name: "Interval (needed)" }).fill("0");
   await expect(dialog.getByText("The interval must be more than 0.")).toBeVisible();
@@ -969,7 +995,7 @@ test("one click on a function, failure or mode picks that row first time: with a
       else await hit.click();
       await expect(row, `${t.label}: ${name}`).toHaveAttribute("aria-selected", "true");
       await expect(page.getByRole("complementary", { name: "Details" }), `${t.label}: ${name}`).toBeVisible();
-      await expect(page.getByRole("complementary", { name: "Details" }).locator(".rw-panel-title")).toHaveText(name.replace(/^[^:]+: /, ""));
+      await expect(page.getByRole("complementary", { name: "Details" }).locator(".pnl-title")).toHaveText(name.replace(/^[^:]+: /, ""));
       await page.waitForTimeout(300); // nothing takes the pick away after
       await expect(row, `${t.label}: ${name}, a moment later`).toHaveAttribute("aria-selected", "true");
       await ctx.close();
@@ -990,3 +1016,87 @@ async function menuLabels(page, menu) {
   }
   return out;
 }
+
+test("a cause written from the picker takes the failure mode its position has under none", async ({ page, request, problems }) => {
+  const tag = `c${Date.now()}`;
+  const post = (path, data) => postOk(request, `${M}${path}`, data);
+  const pump = await post("/positions", { name: `Cause pump ${tag}` });
+  const seal = await post("/positions", { name: `Cause seal ${tag}`, parent_id: pump.id });
+  const bearing = await post("/positions", { name: `Cause bearing ${tag}`, tag: `CB-${tag}`, parent_id: pump.id });
+  const fn = await post(`/positions/${pump.id}/functions`, { text: `Pump water ${tag}` });
+  const ff = await post(`/functions/${fn.id}/failures`, { text: `Delivers less ${tag}` });
+  const worn = await post(`/positions/${seal.id}/failure-modes`, { text: `Seal faces worn ${tag}` }); // from its history
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await open(page, `/asset-register/explorer?arrange=positions&sel=${pump.id}&tab=rcm&fm=${ff.id}`);
+  const details = page.getByRole("complementary", { name: "Details" });
+  await details.getByRole("button", { name: "Link to a cause…" }).click();
+  const picker = page.getByRole("dialog", { name: /^Link a cause of/ });
+  await expect(picker).toContainText(`No functional failures yet; its failure mode “Seal faces worn ${tag}” isn't under one`);
+  // The foot's button starts where a failure mode waits, not on the pump itself.
+  await picker.getByRole("button", { name: "New functional failure…" }).click();
+  await expect(picker.getByRole("group", { name: `New functional failure on Cause seal ${tag}` })).toBeVisible();
+  await picker.getByRole("textbox", { name: "What must it do?" }).fill(`Keep the water in ${tag}`);
+  await picker.getByRole("textbox", { name: "How does it fail to do it?" }).fill(`Leaks ${tag}`);
+  await expect(picker.getByRole("checkbox", { name: `Put its failure mode “Seal faces worn ${tag}” under it` })).toBeChecked();
+  await picker.getByRole("button", { name: "Add to the list" }).click();
+  // The bearing, found by its tag though it has no failures yet; its row, pressed, takes a new one with its
+  // failure mode, and Link writes both causes, the one still being typed included.
+  await picker.getByRole("searchbox").or(picker.getByPlaceholder(/^Search the tree/)).last().fill(`CB-${tag}`);
+  await picker.getByRole("button", { name: new RegExp(`^Cause bearing ${tag}`) }).click();
+  await picker.getByRole("textbox", { name: "What must it do?" }).fill(`Carry the shaft ${tag}`);
+  await expect(picker.getByRole("button", { name: "Link 1 cause" })).toBeEnabled();
+  await picker.getByRole("textbox", { name: "How does it fail to do it?" }).fill(`Runs rough ${tag}`);
+  await picker.getByRole("textbox", { name: /^Failure mode/ }).fill(`Spalls ${tag}`);
+  await picker.getByRole("button", { name: "Link 2 causes" }).click();
+  await expect(picker).toHaveCount(0);
+  const rcm = async (id) => (await (await request.get(`${M}/positions/${id}/rcm?scope=this`)).json()).positions[0];
+  const there = await rcm(seal.id);
+  expect(there.functions[0].failures[0].modes.map((m) => m.id)).toEqual([worn.id]);
+  expect((await rcm(pump.id)).functions[0].failures[0].causes.map((c) => c.text).sort()).toEqual([`Leaks ${tag}`, `Runs rough ${tag}`]);
+  expect((await rcm(bearing.id)).functions[0].failures[0].modes.map((m) => m.text)).toEqual([`Spalls ${tag}`]);
+  await expectHealthy(page, problems, { label: "a cause that takes its mode" });
+});
+
+test("a pump written up from nothing: its function, standard and failure in one dialog, its parts' causes in one window", async ({ page, request, problems }) => {
+  const tag = `w${Date.now()}`;
+  const post = (path, data) => postOk(request, `${M}${path}`, data);
+  const pump = await post("/positions", { name: `Write pump ${tag}` });
+  const seal = await post("/positions", { name: `Write seal ${tag}`, parent_id: pump.id });
+  const bearing = await post("/positions", { name: `Write bearing ${tag}`, parent_id: pump.id });
+  await post(`/positions/${seal.id}/failure-modes`, { text: `Faces worn ${tag}` }); // from its history
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await open(page, `/asset-register/explorer?arrange=positions&sel=${pump.id}&tab=rcm`);
+  await trow(page, `^Write pump ${tag}`).locator(".tt-tree").click();
+  const details = page.getByRole("complementary", { name: "Details" });
+  await details.getByRole("button", { name: "Add function" }).click();
+  const dialog = page.getByRole("dialog", { name: "Add a function" });
+  await dialog.getByRole("textbox", { name: "What must this position do?" }).fill(`Deliver water ${tag}`);
+  await dialog.getByRole("textbox", { name: /^Performance standard/ }).fill(`180 L/s ${tag}`);
+  // A cause with no functional failure to go under is said, not dropped.
+  await dialog.getByRole("textbox", { name: /^What causes that/ }).fill("x");
+  await expect(dialog).toContainText("Say how it fails too, or leave out what causes it.");
+  await dialog.getByRole("textbox", { name: /^What causes that/ }).fill("");
+  await dialog.getByRole("textbox", { name: /^How does it fail to do it/ }).fill(`Delivers less ${tag}`);
+  await page.keyboard.press("Enter");
+  await expect(dialog).toHaveCount(0);
+  // The functional failure is open, its causes next.
+  await expect(details.getByRole("heading", { level: 2 })).toHaveText(`Delivers less ${tag}`);
+  await details.getByRole("button", { name: "Link to a cause…" }).click();
+  const picker = page.getByRole("dialog", { name: /^Link a cause of/ });
+  for (const [name, does, fails, mode] of [["seal", "Hold the water in", "Leaks", null], ["bearing", "Carry the shaft", "Runs rough", "Spalls"]]) {
+    await picker.getByRole("button", { name: new RegExp(`^Write ${name} ${tag}`) }).click();
+    await picker.getByRole("textbox", { name: "What must it do?" }).fill(`${does} ${tag}`);
+    await picker.getByRole("textbox", { name: "How does it fail to do it?" }).fill(`${fails} ${tag}`);
+    if (mode) await picker.getByRole("textbox", { name: /^Failure mode/ }).fill(`${mode} ${tag}`);
+    else await picker.getByRole("button", { name: "Add to the list" }).click();
+  }
+  await picker.getByRole("button", { name: "Link 2 causes" }).click();
+  await expect(picker).toHaveCount(0);
+  const read = async (id) => (await (await request.get(`${M}/positions/${id}/rcm?scope=this`)).json()).positions[0].functions[0];
+  const fn = await read(pump.id);
+  expect(fn.standards.map((x) => x.text)).toEqual([`180 L/s ${tag}`]);
+  expect(fn.failures[0].causes).toHaveLength(2);
+  expect((await read(seal.id)).failures[0].modes.map((m) => m.text)).toEqual([`Faces worn ${tag}`]);
+  expect((await read(bearing.id)).failures[0].modes.map((m) => m.text)).toEqual([`Spalls ${tag}`]);
+  await expectHealthy(page, problems, { label: "a pump written up" });
+});

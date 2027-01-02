@@ -554,6 +554,12 @@ def test_token_scopes_on_mcp_tools(client):
     assert client.db.rbds.count_documents({"owner_id": B}) == 0
     assert "write" in _err(_call(read, "change", {"action": "model_delete", "model_id": "nope"}))
     assert "write" in _err(_call(read, "change", {"action": "share_link", "kind": "model", "id": "nope"}))
+    # The refusal names the box to tick, as the token form does, and that a new token is needed.
+    said = _err(_call(read, "change", {"action": "model_delete", "model_id": "nope"}))
+    assert '"Write"' in said and "Settings > API access" in said
+    pushed = client.post("/api/ingest/datasets/nope/lives", json={"rows": [{"x": 1}]},
+                         headers={"Authorization": f"Bearer {write}"})
+    assert pushed.status_code == 403 and '"Push data"' in pushed.json()["detail"]
     # Read + write reaches the tool itself.
     assert "scope" not in _err(_call(write, "change", {"action": "model_delete", "model_id": "nope"}))
 

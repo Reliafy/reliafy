@@ -21,7 +21,7 @@ plausibly be from the estimate. A B10 of 582 hours means something quite
 different when the data can only promise 467.
 
 This guide reads both from the sample bearing model: a Weibull fit to 30
-bearing failure times, with shape β = 2.50 and scale α = 1,440 hours.
+bearing failure times, with shape β = 2.50 and scale η = 1,440 hours.
 
 ## Read a B-life
 
@@ -29,10 +29,10 @@ Open the model and choose the **Calculator** tab. In its inputs, choose **Time
 at reliability**. A B-life is the time by which reliability falls to a level:
 B10 is the time reliability falls to 90%, B1 to 99% and B50 to 50%. Type the
 reliability you want to keep, or click **B1**, **B5**, **B10** or **B50** under
-it. The answer is stated in words above the curve:
+it. The answer is above the curve, with its bound:
 
-> Time when reliability falls to 90% (the B10 life): **582 hours** — we're 90%
-> sure it's at least 467 hours
+> Time when reliability falls to 90% (the B10 life): **582 hours** — at least
+> 467 hours (90% one-sided)
 
 ![The calculator solving for the B10 life with a lower bound](/guides/img/blife-02-calculator.png)
 
@@ -109,7 +109,7 @@ estimate unless you have a lot of failures — or a test designed to show it.
 
 A reliability block diagram has B-lives too. In the RBD **Calculator**, the
 tiles show the system's **B10 life** and **B50 life**, and **Design life at
-R** gives the time the system keeps a reliability you choose: for the sample
+reliability** gives the time the system keeps a reliability you choose: for the sample
 pump station, R ≥ 90% until 318 hours, the system's B10. Turn on the
 **Confidence band** to carry the uncertainty of the blocks' fitted models (saved
 models, not typed-in parameters) through to the system's curve, MTTF and

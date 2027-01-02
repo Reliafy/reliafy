@@ -1,36 +1,47 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Link, useLocation } from "react-router-dom";
-import { getMeasurementPoint, listSignalChannels, updateMeasurementPoint } from "../api.js";
-import { isNotFound } from "./loadFailed.js";
+import { getMaintenancePosition, getMeasurementPoint, listSignalChannels, updateMaintenanceTask, updateMeasurementPoint } from "../api.js";
 import Chip from "./ui/Chip.jsx";
+import Panel from "./Panel.jsx";
 import Plot from "./Plot.jsx";
 import ReadingsTable from "./ReadingsTable.jsx";
-import { Field, FormModal, today as workspaceToday } from "./MaintenanceParts.jsx";
-import { editLabel, isSetting, pointMoveItem } from "../measurementsTab.js";
+import { Field, today as workspaceToday } from "./MaintenanceParts.jsx";
+import FormModal from "./ui/FormModal.jsx";
+import { editLabel, isSetting, pointMoveItem, readingTaskChoices, withReadingTool } from "../measurementsTab.js";
 import PointMoveModal from "./PointMoveModal.jsx";
 import { ChannelView } from "./SignalsPanel.jsx";
 import SignalStorage from "./SignalStorage.jsx";
 import { usePanelMenu } from "../panelMenu.js";
+import { everyText } from "../rcmWorksheet.js";
 import {
-  READINGS_INTRO, canEditReadings, chartData, dayText, numberText, pageState, pointDates, pointMeta, rangeFact, readingDate,
+  READINGS_INTRO, canEditReadings, chartData, dayText, numberText, pageState, readingValueText, pointDates, pointMeta, rangeFact, readingDate,
   settingChangeRows, settingSummary, trendText,
 } from "../measuringPoint.js";
 import { ACCENT, DANGER, MUTED } from "../plotTheme.js";
 import { PointReadingModal } from "../views/MaintenancePosition.jsx";
+import MeterReplacedDialog, { MeterHistory } from "./MeterReplaced.jsx";
+import { canReplaceMeter, meterReading } from "../restarts.js";
 import { useWorkManagementOn } from "../ConfigProvider.jsx";
 import "../views/Maintenance.css";
 import "./MeasurementViews.css";
 import Loading from "./ui/Loading.jsx";
 import { Select } from "./ui/Controls.jsx";
+import QuantityInput from "./ui/QuantityInput.jsx";
+import Callout from "./ui/Callout.jsx";
+import LoadFailed from "./LoadFailed.jsx";
+import EmptyState from "./ui/EmptyState.jsx";
+import { InlineError } from "./ui/Callout.jsx";
+import Button from "./ui/Button.jsx";
+import { useViewOnly } from "./MaintenanceDoor.jsx";
 
 // A measuring point, or a sensor channel, open in full inside the Explorer's
 // Measurements tab (?tab=measurements&point=<id> or &channel=<id>): the tree
-// stays on the left with its position picked, and the panel shows, under a
-// "← Measurements" link back to the list, what used to be the point's own page:
+// stays on the left with its position picked, and the row's Panel (MeasSide: its head names it and
+// gives the way back) shows what used to be the point's own page, as key-fact rows and sections:
 // its latest reading against its limits with one state chip, a chart of its
 // readings with the alarm limits, its rate or trend and the dates that follow,
-// then every recent reading with a ⋯ menu each (Correct…, Void). Add reading…,
-// Edit limits… and Move… are in the panel heading's "…" (`onMenu`), like
+// then every recent reading with a ⋯ menu each (Correct…, Void), and Record a reading…
+// (with its date) on the chart's heading; Edit limits… and Move… are in the panel heading's "…" (`onMenu`), like
 // every tab's actions; full screen works as for any tab. A channel shows its
 // spectrum, watch bands and settings (SignalsPanel's ChannelView).
 
@@ -58,7 +69,7 @@ export function LimitsModal({ point, onClose, onDone }) {
   };
   return (
     <FormModal title={`${kind === "condition" && point.kind === "condition" ? "Limits" : "Edit"}: ${point.name}`} submitLabel="Save"
-               canSubmit={!badAlarm && !badRange} onClose={onClose} onSubmit={submit}>
+               canSubmit={!badAlarm && !badRange} missing={badAlarm ? "Fix the alarm limits above to save." : badRange ? "Fix the allowed range above to save." : null} onClose={onClose} onSubmit={submit}>
       {!point.derived && (
         <Field label="What it is">
           <Select value={kind} onChange={(e) => setKind(e.target.value)} aria-label="Kind">
@@ -70,36 +81,32 @@ export function LimitsModal({ point, onClose, onDone }) {
       )}
       {kind === "setting" && (
         <>
-          <p className="lib-date">A value someone sets. It holds until the next change: no alarm, never due. The range only catches typing mistakes.</p>
-          <Field label={`Lowest allowed${u}`}><input type="number" inputMode="decimal" step="any" value={lo} onChange={(e) => setLo(e.target.value)} /></Field>
-          <Field label={`Highest allowed${u}`}><input type="number" inputMode="decimal" step="any" value={hi} onChange={(e) => setHi(e.target.value)} /></Field>
-          {badRange && <p className="lib-date" role="alert">The lowest allowed must not be above the highest.</p>}
+          <p className="text-muted">A value someone sets. It holds until the next change: no alarm, never due. The range only catches typing mistakes.</p>
+          <Field label={`Lowest allowed${u}`}><QuantityInput label={`Lowest allowed${u}`} suffix={point.unit || null} value={lo} onChange={setLo} /></Field>
+          <Field label={`Highest allowed${u}`}><QuantityInput label={`Highest allowed${u}`} suffix={point.unit || null} value={hi} onChange={setHi} /></Field>
+          {badRange && <InlineError>The lowest allowed must not be above the highest.</InlineError>}
         </>
       )}
       {kind === "condition" && (
         <>
-          <p className="lib-date">An alarm when a reading goes past either limit. Leave one blank for no limit on that side.</p>
-          <Field label={`Alarm above${u}`}><input type="number" inputMode="decimal" step="any" autoFocus value={above} onChange={(e) => setAbove(e.target.value)} /></Field>
-          <Field label={`Alarm below${u}`}><input type="number" inputMode="decimal" step="any" value={below} onChange={(e) => setBelow(e.target.value)} /></Field>
-          {badAlarm && <p className="lib-date" role="alert">The low alarm must be below the high alarm.</p>}
+          <p className="text-muted">An alarm when a reading goes past either limit. Leave one blank for no limit on that side.</p>
+          <Field label={`Alarm above${u}`}><QuantityInput label={`Alarm above${u}`} suffix={point.unit || null} autoFocus value={above} onChange={setAbove} /></Field>
+          <Field label={`Alarm below${u}`}><QuantityInput label={`Alarm below${u}`} suffix={point.unit || null} value={below} onChange={setBelow} /></Field>
+          {badAlarm && <InlineError>The low alarm must be below the high alarm.</InlineError>}
         </>
       )}
-      {kind === "counter" && <p className="lib-date">A counter counts use and only goes up. Pick another kind to change it.</p>}
+      {kind === "counter" && <p className="text-muted">A counter counts use and only goes up. Pick another kind to change it.</p>}
     </FormModal>
   );
 }
-
-const Back = ({ onBack }) => (
-  <button type="button" className="link mv-back" onClick={onBack}>← Measurements</button>
-);
 
 function ReadingsChart({ point }) {
   const { points, limits, step, range } = useMemo(() => chartData(point, workspaceToday()), [point]);
   if (points.length < 2) {
     return (
-      <p className="lib-date mp-chart-empty">
+      <EmptyState inline>
         {points.length ? "One reading so far: the chart starts with the second." : "No readings to chart yet."}
-      </p>
+      </EmptyState>
     );
   }
   const unit = point.unit ? ` ${point.unit}` : "";
@@ -130,52 +137,112 @@ function ReadingsChart({ point }) {
 }
 
 // What a point offers in the panel heading's "…".
-export function pointViewMenu(point, { onRead, onLimits, onMove }) {
+// Link a reading task…: a hand-read point no task reads gets its round from a task on its
+// position, picked here. The task gains a tool line that reads the point (its LSA panel's Tool
+// lines › Reads, where the link can be changed later), so the point's next reading follows it.
+export function canLinkReadingTask(point) {
+  return !!point && point.source === "manual" && !point.derived && !point.retired && !isSetting(point)
+    && !!point.position?.id && !point.read_every;
+}
+
+export function LinkReadingTaskModal({ point, onClose, onDone }) {
+  const [tasks, setTasks] = useState(null);
+  const [error, setError] = useState(null);
+  const [taskId, setTaskId] = useState("");
+  useEffect(() => {
+    getMaintenancePosition(point.position.id)
+      .then((p) => {
+        const choices = readingTaskChoices(p.tasks);
+        setTasks(choices);
+        const named = choices.find((t) => t.name.toLowerCase().includes(point.name.toLowerCase().split(" ")[0] || ""));
+        setTaskId((named || choices[0] || {}).id || "");
+      })
+      .catch((e) => setError(e.message));
+  }, [point]);
+  const submit = async () => {
+    const task = tasks.find((t) => t.id === taskId);
+    const tools = withReadingTool(task?.resources?.tools, point);
+    if (tools) await updateMaintenanceTask(task.id, { resources: { tools } });
+    onDone();
+  };
+  const none = tasks && !tasks.length;
+  return (
+    <FormModal title={`Link a reading task: ${point.name}`} submitLabel="Link" pendingLabel="Linking…"
+               canSubmit={!!taskId} onClose={onClose} onSubmit={submit}
+               missing={tasks == null || taskId ? null : "Pick the task that reads it."}>
+      {error && <Callout tone="danger">{error}</Callout>}
+      {tasks == null && !error && <Loading />}
+      {none && (
+        <p className="text-muted">
+          No task on {point.position.name} repeats on the calendar. Add one on its Maintenance tab, then link it here.
+        </p>
+      )}
+      {tasks?.length > 0 && (
+        <>
+          <p className="text-muted">
+            Its next reading then falls due on the task&apos;s round. The link is a tool line on the task (Tool lines ›
+            Reads, in its LSA), where it can be changed.
+          </p>
+          <Field label="Task that reads it">
+            <Select value={taskId} onChange={(e) => setTaskId(e.target.value)} aria-label="Task that reads it">
+              {tasks.map((t) => <option key={t.id} value={t.id}>{t.name} ({everyText(t)})</option>)}
+            </Select>
+          </Field>
+        </>
+      )}
+    </FormModal>
+  );
+}
+
+const recordLabel = (point) => (isSetting(point) ? "Record a change…" : "Record a reading…");
+
+export function pointViewMenu(point, { onRead, onLimits, onMove, onLinkTask, onMeter }) {
   if (!point) return [];
   const readable = canEditReadings(point) && !point.retired;
   const why = point.derived ? "Worked out from a signal channel" : point.source === "automated"
     ? `Read by a feed${point.tag ? ` (${point.tag})` : ""}` : point.retired ? "This point is retired" : "";
   const move = pointMoveItem(point);
   return [
-    { id: "point-read", label: isSetting(point) ? "Record a change…" : "Add reading…", onSelect: onRead, disabled: !readable, title: readable ? "" : why },
+    { id: "point-read", label: recordLabel(point), onSelect: onRead, disabled: !readable, title: readable ? "" : why },
+    onMeter && canReplaceMeter(point) && { id: "point-meter", label: "Meter replaced…", onSelect: onMeter },
     !point.retired && { id: "point-limits", label: editLabel(point), onSelect: onLimits },
     !point.retired && { id: "point-move", label: "Move…", onSelect: onMove, disabled: !!move.disabled, title: move.reason || "" },
+    onLinkTask && canLinkReadingTask(point) && { id: "point-link-task", label: "Link a reading task…", onSelect: onLinkTask },
   ].filter(Boolean);
 }
 
-export function PointView({ id, onBack, onMenu = null, onChanged }) {
+export function PointView({ id, onMenu = null, onChanged }) {
   // Work management off (workManagement.js): no alarm work order, no links to one.
   const workOrders = useWorkManagementOn();
   const [point, setPoint] = useState(null);
   const [error, setError] = useState(null);
-  const [modal, setModal] = useState(null); // "read" | "limits" | "move"
+  const [modal, setModal] = useState(null); // "read" | "limits" | "move" | "task" | "meter"
   const [moved, setMoved] = useState(null); // what the last Move… said
   const load = useCallback(() => {
     setError(null);
     return getMeasurementPoint(id).then(setPoint).catch((e) => setError(e.message));
   }, [id]);
   useEffect(() => { setPoint(null); load(); }, [load]);
-  usePanelMenu(onMenu, pointViewMenu(point, {
+  const viewOnly = useViewOnly();
+  usePanelMenu(onMenu, viewOnly ? [] : pointViewMenu(point, {
     onRead: () => setModal("read"), onLimits: () => setModal("limits"), onMove: () => setModal("move"),
+    onLinkTask: () => setModal("task"), onMeter: () => setModal("meter"),
   }));
 
   if (error && !point) {
     return (
       <div className="td-tab-page mv-view">
-        {onBack && <Back onBack={onBack} />}
-        <div className={"card load-failed" + (isNotFound(error) ? "" : " error")} role={isNotFound(error) ? "status" : "alert"}>
-          {isNotFound(error) ? "Measuring point not found. It may have been deleted, or the link may be mistyped." : `Couldn't load the point: ${error}`}
-        </div>
+        <LoadFailed what="Couldn't load the point." error={error} notFound="Measuring point not found. It may have been deleted, or the link may be mistyped." />
       </div>
     );
   }
-  if (!point) return <div className="td-tab-page mv-view">{onBack && <Back onBack={onBack} />}<Loading /></div>;
+  if (!point) return <div className="td-tab-page mv-view"><Loading /></div>;
 
   const today = workspaceToday();
   const state = pageState(point, today);
   const trend = trendText(point);
   const dates = pointDates(point);
-  const readable = canEditReadings(point) && !point.retired;
+  const readable = !viewOnly && canEditReadings(point) && !point.retired;
   const unit = point.unit ? ` ${point.unit}` : "";
   const latestWhen = point.read_at
     ? readingDate({ when: point.read_when, precision: point.read_precision, at: String(point.read_at) })
@@ -185,90 +252,45 @@ export function PointView({ id, onBack, onMenu = null, onChanged }) {
 
   return (
     <div className="td-tab-page mv-view">
-      {onBack && <Back onBack={onBack} />}
-      <h3 className="mv-name">{point.name}</h3>
-      <p className="lib-date mv-meta">{pointMeta(point)}</p>
-      {moved && <p className="lib-date" role="status">{moved}</p>}
-      {error && <div className="card error">{error}</div>}
+      
+      <p className="text-muted mv-meta">{pointMeta(point)}</p>
+      {moved && <p className="text-muted" role="status">{moved}</p>}
+      {error && <Callout tone="danger">{error}</Callout>}
 
-      <div className="mp-facts" role="group" aria-label="Latest reading and limits">
-        <div className="mp-fact">
-          <span className="mp-fact-label">{isSetting(point) ? "Set to" : "Latest"}</span>
-          <span className="mp-fact-value">{point.reading != null ? `${numberText(point.reading)}${unit}` : "No reading yet"}</span>
-          {latestWhen && <span className="lib-date">{latestWhen}</span>}
-        </div>
-        {isSetting(point) && (
-          <div className="mp-fact">
-            <span className="mp-fact-label">Allowed range</span>
-            <span className="mp-fact-value">{rangeFact(point).text}</span>
-            <span className="lib-date">{rangeFact(point).detail}</span>
-          </div>
-        )}
-        {point.kind === "condition" && (
-          <div className="mp-fact">
-            <span className="mp-fact-label">Alarm limits</span>
-            <span className="mp-fact-value">
-              {noLimits ? "None set" : (
-                <>
-                  {point.alarm_below != null ? numberText(point.alarm_below) : "—"}
-                  <span className="mp-range-sep"> to </span>
-                  {point.alarm_above != null ? numberText(point.alarm_above) : "—"}
-                  {unit}
-                </>
-              )}
-            </span>
-            <span className="lib-date">
-              {noLimits ? "Set limits to be warned"
-                : [point.alarm_below != null && "low", point.alarm_above != null && "high"].filter(Boolean).join(" and ") + " alarm"}
-            </span>
-          </div>
-        )}
-        <div className="mp-fact">
-          <span className="mp-fact-label">State</span>
-          <span className="mp-fact-value"><Chip tone={state.tone}>{state.label}</Chip></span>
-          <span className="lib-date">{state.title}</span>
-        </div>
-        {trend && (
-          <div className="mp-fact">
-            <span className="mp-fact-label">{trend.label}</span>
-            <span className="mp-fact-value">{trend.text}</span>
-            <span className="lib-date">{trend.detail}</span>
-          </div>
-        )}
-        {dates.reachesLimit && (
-          <div className="mp-fact">
-            <span className="mp-fact-label">Reaches its limit</span>
-            <span className="mp-fact-value">about {dayText(dates.reachesLimit)}</span>
-            <span className="lib-date">at its current trend</span>
-          </div>
-        )}
-        {dates.nextReading && (
-          <div className="mp-fact">
-            <span className="mp-fact-label">Next reading due</span>
-            <span className="mp-fact-value">{dayText(dates.nextReading)}</span>
-            <span className="lib-date">by its usual round</span>
-          </div>
-        )}
-        {workOrders && point.alarm_work_order && (
-          <div className="mp-fact">
-            <span className="mp-fact-label">Alarm work order</span>
-            <span className="mp-fact-value">
-              <Link to={`/maintenance/work-orders/${point.alarm_work_order.id}`}>#{point.alarm_work_order.number}</Link>
-            </span>
-            <span className="lib-date">open</span>
-          </div>
-        )}
-      </div>
+      {/* The figures as the Panel's key-fact rows (label left, value right over its line). */}
+      <Panel.Facts label="Latest reading and limits" facts={[
+        { key: "latest", label: isSetting(point) ? "Set to" : "Latest",
+          value: point.reading != null ? `${readingValueText(point.reading)}${unit}` : "No reading yet", bound: latestWhen || null },
+        point.meter && { key: "meter", label: "The meter shows", value: `${readingValueText(meterReading(point))}${unit}`, bound: `replaced ${dayText(point.meter.since)}` },
+        isSetting(point) && { key: "range", label: "Allowed range", value: rangeFact(point).text, bound: rangeFact(point).detail || null },
+        point.kind === "condition" && {
+          key: "limits", label: "Alarm limits",
+          value: noLimits ? "None set" : `${point.alarm_below != null ? numberText(point.alarm_below) : "—"} to ${point.alarm_above != null ? numberText(point.alarm_above) : "—"}${unit}`,
+          bound: noLimits ? "Set limits to be warned"
+            : [point.alarm_below != null && "low", point.alarm_above != null && "high"].filter(Boolean).join(" and ") + " alarm",
+        },
+        { key: "state", label: "State", value: <Chip tone={state.tone}>{state.label}</Chip>, bound: state.title || null },
+        trend && { key: "trend", label: trend.label, value: trend.text, bound: trend.detail || null },
+        dates.reachesLimit && { key: "limit", label: "Reaches its limit", value: `about ${dayText(dates.reachesLimit)}`, bound: dates.reachesLimitRange || "at its current trend" },
+        dates.nextReading && { key: "next", label: dates.nextReading.label, value: dayText(dates.nextReading.on),
+          bound: !viewOnly && canLinkReadingTask(point)
+            ? <>{dates.nextReading.bound} · <Button variant="link" size="sm" onClick={() => setModal("task")}>Link a reading task…</Button></>
+            : dates.nextReading.bound },
+        workOrders && point.alarm_work_order && {
+          key: "wo", label: "Alarm work order", bound: "open",
+          value: <Link to={`/maintenance/work-orders/${point.alarm_work_order.id}`}>#{point.alarm_work_order.number}</Link>,
+        },
+      ]} />
 
-      <section className="mv-section" aria-label={isSetting(point) ? "What it's been over time" : "Readings over time"}>
-        <h4>{isSetting(point) ? "What it's been over time" : "Readings over time"}</h4>
+      <Panel.Section className="mv-section" title={isSetting(point) ? "What it's been over time" : "Readings over time"}
+                     // With its date, in sight: the row's own Record box records now.
+                     action={readable && point.readings?.length > 0 ? { label: recordLabel(point), onClick: () => setModal("read") } : null}>
         {isSetting(point) && settingSummary(point) && <p className="mv-summary">{settingSummary(point)}</p>}
         <ReadingsChart point={point} />
-      </section>
+      </Panel.Section>
 
       {isSetting(point) && (
-        <section className="mv-section" aria-label="Changes">
-          <h4>Changes</h4>
+        <Panel.Section className="mv-section" title="Changes" count={point.changes?.length || null}>
           {point.changes?.length ? (
             <ul className="mv-changes">
               {settingChangeRows(point, today).map((c) => (
@@ -276,42 +298,44 @@ export function PointView({ id, onBack, onMenu = null, onChanged }) {
                   <span className="mv-change-text">{c.text}</span>
                   {c.workOrder && !workOrders ? null
                     : c.workOrder
-                    ? <> · <Link to={`/maintenance/work-orders/${c.workOrder.id}`}>WO {c.workOrder.number}</Link>{c.task && <span className="lib-date"> · {c.task.name}</span>}</>
-                    : <span className="lib-date"> · by hand</span>}
-                  {c.held && <span className="lib-date mv-held"> · {c.held}</span>}
+                    ? <> · <Link to={`/maintenance/work-orders/${c.workOrder.id}`}>WO {c.workOrder.number}</Link>{c.task && <span className="text-muted sm"> · {c.task.name}</span>}</>
+                    : <span className="text-muted sm"> · by hand</span>}
+                  {c.held && <span className="text-muted sm mv-held"> · {c.held}</span>}
                 </li>
               ))}
             </ul>
           ) : (
-            <p className="lib-date">
-              Not set yet. {readable ? <button type="button" className="crumb-link" onClick={() => setModal("read")}>Record the value it&apos;s set to</button> : "Record the value it's set to"}{workOrders ? ", or record it from the work order that sets it." : "."}
+            <p className="text-muted">
+              Not set yet. {readable ? <Button variant="link" size="sm" onClick={() => setModal("read")}>Record the value it&apos;s set to</Button> : "Record the value it's set to"}{workOrders ? ", or record it from the work order that sets it." : "."}
             </p>
           )}
-        </section>
+        </Panel.Section>
       )}
 
-      <section className="mv-section" aria-label="Readings">
-        <h4>{isSetting(point) ? "Every recorded value" : "Readings"}</h4>
+      <Panel.Section className="mv-section" title={isSetting(point) ? "Every recorded value" : "Readings"} count={point.readings?.length || null}>
         {point.readings?.length ? (
           <>
-            <p className="lib-date mp-intro">
+            <p className="text-muted mp-intro">
               {isSetting(point) ? "Each value as recorded, newest first. Correct or void one from its ⋯; a voided value stays listed, struck out."
                 : canEditReadings(point) ? READINGS_INTRO : "The latest readings from its feed, newest first."}
+              {!viewOnly && canReplaceMeter(point) && <> New meter? <Button variant="link" size="sm" onClick={() => setModal("meter")}>Meter replaced…</Button></>}
             </p>
             <ReadingsTable point={point} onChanged={(p) => { setPoint(p); onChanged?.(); }} />
           </>
         ) : (
-          <div className="card empty mp-empty">
-            {readable
-              ? <>No readings yet. <button type="button" className="crumb-link" onClick={() => setModal("read")}>Add the first one.</button></>
-              : point.source === "automated" ? `No readings yet: they arrive from its feed${point.tag ? ` (${point.tag})` : ""}.`
-                : "No readings yet."}
-          </div>
+          <EmptyState card={false}
+                      body={readable || point.source !== "automated" ? "No readings yet."
+                        : `No readings yet: they arrive from its feed${point.tag ? ` (${point.tag})` : ""}.`}
+                      actions={readable ? [{ id: "reading-add", label: recordLabel(point), primary: true, onSelect: () => setModal("read") }] : []} />
         )}
-      </section>
+      </Panel.Section>
 
+      <MeterHistory point={point} onChanged={(p) => { setPoint(p); onChanged?.(); }} />
+
+      {modal === "meter" && <MeterReplacedDialog point={point} onClose={() => setModal(null)} onDone={done} />}
       {modal === "read" && <PointReadingModal point={point} onClose={() => setModal(null)} onDone={done} />}
       {modal === "limits" && <LimitsModal point={point} onClose={() => setModal(null)} onDone={done} />}
+      {modal === "task" && <LinkReadingTaskModal point={point} onClose={() => setModal(null)} onDone={done} />}
       {modal === "move" && (
         <PointMoveModal point={point} onClose={() => setModal(null)}
                         onDone={(r) => {
@@ -325,7 +349,7 @@ export function PointView({ id, onBack, onMenu = null, onChanged }) {
 
 // A sensor channel in full: its spectrum and player, watch bands and levels
 // (#bands: a row's "Edit bands…"), level over time, and settings.
-export function ChannelPane({ id, onBack, onMenu = null }) {
+export function ChannelPane({ id, onMenu = null }) {
   const { hash } = useLocation();
   const [all, setAll] = useState(null);
   const [error, setError] = useState(null);
@@ -339,21 +363,18 @@ export function ChannelPane({ id, onBack, onMenu = null }) {
   if ((error && !all) || (all && !ch)) {
     return (
       <div className="td-tab-page mv-view">
-        {onBack && <Back onBack={onBack} />}
-        <div className={"card load-failed" + (error ? " error" : "")} role={error ? "alert" : "status"}>
-          {error ? `Couldn't load the channel: ${error}` : "Sensor channel not found. It may have been deleted, or the link may be mistyped."}
-        </div>
+        <LoadFailed what="Couldn't load the channel." error={error || "Not found"}
+                    notFound="Sensor channel not found. It may have been deleted, or the link may be mistyped." />
       </div>
     );
   }
-  if (!ch) return <div className="td-tab-page mv-view">{onBack && <Back onBack={onBack} />}<Loading /></div>;
+  if (!ch) return <div className="td-tab-page mv-view"><Loading /></div>;
   const meta = ["Sensor channel", ch.unit, ch.tag && `tag ${ch.tag}`, ch.axes?.length > 1 && `axes ${ch.axes.join(", ")}`]
     .filter(Boolean).join(" · ");
   return (
     <div className="td-tab-page mv-view">
-      {onBack && <Back onBack={onBack} />}
-      <h3 className="mv-name">{ch.name}</h3>
-      <p className="lib-date mv-meta">{meta}</p>
+      
+      <p className="text-muted mv-meta">{meta}</p>
       <div className="sg">
         <SignalStorage refresh={tick} />
         <ChannelView key={ch.id} summary={ch} all={all} focusBands={hash === "#bands"}

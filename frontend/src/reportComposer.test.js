@@ -3,10 +3,10 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
   MAX_SECTIONS, addSection, applyDraft, duplicateNames, isDuplicate, moveSection, pickerGroups, pickerKinds,
-  pickerRows, removeSection, renameItem, reportBody, setNote,
+  pickerRows, readAtHint, removeSection, renameItem, reportBody, setAt, setNote,
 } from "./reportComposer.js";
 import { parseAdd, reportHref } from "./reportComposer.js";
-import { printZoom } from "./printFit.js";
+import { boundsOf, diagramFit, printZoom } from "./printFit.js";
 
 const item = (id, extra = {}) => ({ collection: "models", artifact_id: id, name: `M${id}`, kind: "Non-repairable model", ...extra });
 
@@ -42,6 +42,17 @@ test("the API body carries only what the server takes", () => {
     sections: [{ collection: "models", artifact_id: "a", note: "n" }] });
 });
 
+test("a section's own time goes with it, and an empty one is left to the diagram", () => {
+  const s = setAt([item("a"), item("b")], 1, "2000");
+  assert.equal(s[0].at, undefined);
+  assert.equal(reportBody({ sections: s }).sections[1].at, 2000);
+  assert.equal("at" in reportBody({ sections: setAt(s, 1, "") }).sections[1], false);
+  assert.match(readAtHint({ unit: "Hours", t: 28430 }, "hours"), /28,430 hours/);
+  assert.match(readAtHint({ unit: "Years", t: null, network: true }, "years"), /about 90% likely to be connected/);
+  assert.match(readAtHint({ unit: "Years", t: 1, network: true }, "years"), /Blank: 1 year, /);
+  assert.match(readAtHint({ unit: "Hours", t: null }, "hours"), /hasn't been calculated at a time yet, so type the one your reader needs/);
+});
+
 test("the picker groups own items by kind, then samples, without chosen items", () => {
   const items = [item("a"), item("s", { is_sample: true }), { ...item("r"), collection: "rbds", kind: "Block diagram" }];
   const groups = pickerGroups(items, [item("a")]);
@@ -55,6 +66,30 @@ test("print zoom shrinks a drawing to its room and never enlarges it", () => {
   assert.equal(printZoom(0, 640), 1);
   assert.equal(printZoom(1000, 0), 1);
   assert.ok(printZoom(683, 655) * 683 <= 655);
+});
+
+test("a printed diagram takes a landscape page only when its text would be small and gain by it", () => {
+  const column = { width: 700, height: 760 };
+  const landscape = { width: 960, height: 500 };
+  const at = (width, height = 300, room = landscape) => diagramFit({ width, height }, column, room, 18);
+  // A few blocks: upright, and not blown up past an easy size.
+  assert.deepEqual(at(500), { scale: 0.75, wide: false });
+  assert.equal(at(1000).wide, false); // 8.9 pt as it is
+  const eight = at(1700);
+  assert.equal(eight.wide, true);
+  assert.ok(eight.scale * (1700 + 56) <= 960); // all of it, its margins too
+  // Tall as well as wide: turning the page would gain nothing.
+  assert.equal(at(1700, 1400).wide, false);
+  // A browser that can't turn one page alone keeps it upright, whole.
+  const upright = at(1700, 300, null);
+  assert.equal(upright.wide, false);
+  assert.ok(upright.scale * (1700 + 56) <= 700);
+});
+
+test("a diagram's bounds hold every block, wherever the screen has panned to", () => {
+  assert.deepEqual(boundsOf([{ left: -40, right: 100, top: 200, bottom: 240 }, { left: 60, right: 300, top: 210, bottom: 290 }]),
+    { left: -40, top: 200, width: 340, height: 90 });
+  assert.equal(boundsOf([]), null);
 });
 
 test("the picker finds items by words in their name or kind, of one kind, own first", () => {
@@ -85,6 +120,7 @@ test("the picker finds items by words in their name or kind, of one kind, own fi
 test("a report's address: view, edit, or a new one with an item in it", () => {
   assert.equal(reportHref({ open: "r1" }), "/reports?open=r1");
   assert.equal(reportHref({ open: "r1", edit: true }), "/reports?open=r1&edit=1");
+  assert.equal(reportHref({ open: "r1", issue: "i1" }), "/reports?open=r1&issue=i1");
   assert.equal(reportHref({ add: { collection: "models", artifact_id: "m1" } }), "/reports?new=1&add=models%3Am1");
   assert.equal(reportHref(), "/reports?new=1");
 });

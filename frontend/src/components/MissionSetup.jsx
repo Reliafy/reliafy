@@ -1,10 +1,12 @@
 import Field from "./ui/Field.jsx";
+import Fold from "./ui/Fold.jsx";
 import ChoiceChips from "./ui/ChoiceChips.jsx";
 import SegmentedControl from "./ui/SegmentedControl.jsx";
 import Section from "./ui/Section.jsx";
 import QuantityInput from "./ui/QuantityInput.jsx";
-import { TextInput } from "./ui/Controls.jsx";
+import { Checkbox, TextInput } from "./ui/Controls.jsx";
 import { CLOCKS, setupErrors, unitsFor, withClock } from "../missionSetup.js";
+import { formatNumber } from "../format.js";
 
 // A mission's setup (the Missions tab, 23 Nov 2026), the one set of fields for a new mission and an
 // open one: when it starts (now, or a date), its length (a new mission's: its first phase, in
@@ -23,6 +25,11 @@ import { CLOCKS, setupErrors, unitsFor, withClock } from "../missionSetup.js";
 //   conversion: the answers' words for the calendar's conversion ("12 months ≈ 2,087 operating hours at …")
 //   withFrom: show Starting state (a plain life model's mission has its own "Starts at")
 //   tried: show errors   disabled
+//   counts: {measures, values, onChange} (a new mission's form): a box for each measure besides time
+//     (landings, starts) its first phase counts, beside its length (usage counts are phase behaviour)
+//   blocks: startBlocks() rows (the open mission's aged blocks, as today): under Starting state, each
+//     block's "Renew before the mission" (a what-if: it starts new) and its stress so far (the values it
+//     ran at over its age, one box per covariate its phases set; blank is the first phase's), #906, #909
 //   sections: group the fields under two modest headings (a new mission's form): "Clock and length"
 //     (clock, length and what its hours are called, then its calendar) and "What it runs on"
 //     (starting state, then `runsOn`, the form's Runs on field). The open mission's Set-up is one
@@ -30,7 +37,7 @@ import { CLOCKS, setupErrors, unitsFor, withClock } from "../missionSetup.js";
 // Every number with a unit is the shared QuantityInput: one box, one focus ring, no spinners.
 
 export default function MissionSetup({ value, onChange, withLength = false, withFrom = true, tried = false, disabled = false, conversion = "",
-  sections = false, runsOn = null }) {
+  sections = false, runsOn = null, counts = null, blocks = null }) {
   const v = value;
   const set = (patch) => onChange({ ...v, ...patch });
   const errs = setupErrors(v, { withLength });
@@ -70,7 +77,8 @@ export default function MissionSetup({ value, onChange, withLength = false, with
     </Field>
   );
   const lengthHelp = calendar ? "Turned into operating hours by its calendar."
-    : lengthUnit === "hours" ? `In ${opWord}. Cycles or km need a rate per hour.` : `Needs models in ${lengthUnit}, or a rate per hour.`;
+    : lengthUnit === "hours" ? `In ${opWord}. Landings, starts or cycles are counted on each phase.`
+      : `Needs models in ${lengthUnit}, or count it on each phase.`;
   const clock = (
     <Field label="Clock" as="fieldset"
            help={calendar ? "Length in days to years, turned into operating hours by its calendar."
@@ -86,10 +94,21 @@ export default function MissionSetup({ value, onChange, withLength = false, with
         <Field label="Length" error={tried ? errs.length : null} help={lengthHelp}>
           <QuantityInput label="Length" placeholder={calendar ? "e.g. 12" : "e.g. 10"} disabled={disabled}
                          value={v.length?.value} onChange={(x) => set({ length: { ...(v.length || {}), value: x } })}
-                         units={unitsFor(v.clock).map((u) => ({ value: u, label: u === "hours" ? opWord : u }))} unitLabel="Length unit"
+                         units={unitsFor(v.clock).map((u) => ({ value: u, label: u === "hours" ? opWord : u }))} unitLabel="Measured in"
                          unit={lengthUnit} onUnitChange={(u) => set({ length: { ...(v.length || {}), unit: u } })} />
         </Field>
       )}
+      {withLength && (counts?.measures || []).map((k) => {
+        const raw = counts.values?.[k] ?? "";
+        const bad = String(raw).trim() !== "" && !(Number.isFinite(Number(raw)) && Number(raw) >= 0);
+        return (
+          <Field key={k} label={k} optional error={tried && bad ? "A count of 0 or more." : null}
+                 help={`Blocks that wear by ${k.toLowerCase()} use this count, not a rate.`}>
+            <QuantityInput label={`${k} in the mission`} suffix={k.toLowerCase()} min="0" placeholder="0" disabled={disabled}
+                           value={raw} onChange={(x) => counts.onChange({ ...(counts.values || {}), [k]: x })} />
+          </Field>
+        );
+      })}
       {!calendar && (
         <Field label="Its operating hours are called" optional help="Shown with every figure. Nothing is converted.">
           <TextInput value={v.label || ""} maxLength={40} placeholder="e.g. flight hours" disabled={disabled}
@@ -99,11 +118,10 @@ export default function MissionSetup({ value, onChange, withLength = false, with
     </div>
   );
   const calendarPart = calendar ? <>{startField}{calendarField}</> : (
-    <details className="mission-setup-cal" open={v.start !== "now" || !linked || undefined}>
-      <summary>On the calendar (optional)</summary>
+    <Fold className="mission-setup-cal" title="On the calendar (optional)" defaultOpen={v.start !== "now" || !linked}>
       {startField}
       {calendarField}
-    </details>
+    </Fold>
   );
   const from = withFrom && (
     <Field label="Starting state" as="fieldset"
@@ -111,6 +129,9 @@ export default function MissionSetup({ value, onChange, withLength = false, with
       <ChoiceChips label="Starting state" disabled={disabled} value={v.from || "new"} onChange={(x) => x && set({ from: x })}
                    options={[{ value: "new", label: "New" }, { value: "today", label: "As today" }]} />
     </Field>
+  );
+  const whatIfs = withFrom && v.from === "today" && blocks?.length > 0 && (
+    <BeforeTheMission blocks={blocks} value={v} disabled={disabled} onChange={set} />
   );
   if (sections) {
     return (
@@ -122,6 +143,7 @@ export default function MissionSetup({ value, onChange, withLength = false, with
         </Section>
         <Section title="What it runs on" className="mission-setup-sec">
           {from}
+          {whatIfs}
           {runsOn}
         </Section>
       </div>
@@ -133,7 +155,69 @@ export default function MissionSetup({ value, onChange, withLength = false, with
       {lengthRow}
       {calendarPart}
       {from}
+      {whatIfs}
       {runsOn}
     </div>
+  );
+}
+
+// Starting state's what-ifs, per aged block: renewed before the mission (it starts new; nothing is
+// recorded), and its stress so far (what it ran at over its age; blank takes the first phase's values).
+function BeforeTheMission({ blocks, value, disabled, onChange }) {
+  const renew = new Set(value.renew || []);
+  const past = value.stress_so_far || {};
+  const anyKeys = blocks.some((b) => b.keys.length);
+  const setRenew = (id, on) => onChange({ renew: on ? [...renew, id] : [...renew].filter((x) => x !== id) });
+  const setPast = (id, key, x) => onChange({ stress_so_far: { ...past, [id]: { ...(past[id] || {}), [key]: x } } });
+  return (
+    <Field label="Before the mission" as="fieldset" optional
+           help={anyKeys ? "Renew: a what-if, the part starts new. Stress so far: what it ran at over its age; blank takes the first phase's values. Type a temperature with its unit (45 °C)."
+             : "Renew: a what-if, the part starts new."}>
+      <div className="table-scroll">
+        <table className="table table-compact">
+          <thead>
+            <tr>
+              <th>Block</th>
+              <th className="num">Age today</th>
+              <th>Renew</th>
+              {anyKeys && <th>Stress so far</th>}
+            </tr>
+          </thead>
+          <tbody>
+            {blocks.map((b) => {
+              const renewed = renew.has(b.block);
+              return (
+                <tr key={b.block}>
+                  <td>{b.label}</td>
+                  <td className="num">{formatNumber(b.age)} {b.unit}</td>
+                  <td>
+                    <Checkbox checked={renewed} disabled={disabled} aria-label={`Renew ${b.label} before the mission`}
+                              onChange={(e) => setRenew(b.block, e.target.checked)} />
+                  </td>
+                  {anyKeys && (
+                    <td>
+                      {b.keys.length ? (
+                        <div className="cluster gap-2">
+                          {b.keys.map((k) => (
+                            <label key={k.key} className="cluster gap-1 items-center">
+                              <span className="text-muted xs">{k.name}</span>
+                              <TextInput size="compact" value={past[b.block]?.[k.key] ?? ""} disabled={disabled || renewed}
+                                         placeholder={k.temperature ? `e.g. 75 ${k.unit || "°C"}` : "as phase 1"}
+                                         aria-label={`${b.label}: ${k.name} so far`}
+                                         onChange={(e) => setPast(b.block, k.key, e.target.value)} />
+                              {!k.temperature && k.unit ? <span className="text-muted xs">{k.unit}</span> : null}
+                            </label>
+                          ))}
+                        </div>
+                      ) : <span className="text-muted sm">—</span>}
+                    </td>
+                  )}
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
+      </div>
+    </Field>
   );
 }

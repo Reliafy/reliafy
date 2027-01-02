@@ -19,7 +19,8 @@ export function oneLine(text) {
 }
 
 /** The tools in an OpenAPI spec from /api/v1/openapi.json, in the spec's order:
- * ``[{ name, scope, actions: [{ action, path, summary, required, optional, pro, heavy }] }]``.
+ * ``[{ name, scope, actions: [{ action, path, summary, text, required, optional, pro, heavy }] }]``:
+ * ``summary`` its first sentence in one line, ``text`` all it says.
  * ``action`` is null for a tool without actions (POST /api/v1/{tool}). The
  * API-only operations (tag ``rest_only``) and Maintenance tools are left out. */
 export function toolsFromSpec(spec) {
@@ -37,6 +38,7 @@ export function toolsFromSpec(spec) {
       action: op["x-reliafy-action"] || null,
       path,
       summary: oneLine(op.description || op.summary),
+      text: String(op.description || op.summary || "").replace(/\s+/g, " ").trim(),
       required,
       optional: args.filter((a) => !required.includes(a)),
       pro: Boolean(op["x-reliafy-pro-only"]),
@@ -49,4 +51,17 @@ export function toolsFromSpec(spec) {
 /** How many actions the list holds (a tool without actions counts as one). */
 export function countActions(tools) {
   return tools.reduce((n, t) => n + t.actions.length, 0);
+}
+
+/** The tools with only the actions that say every word of ``q`` (in their name, text or arguments), those
+ * named so first; a tool with none drops out. All of them, untouched, with nothing typed. */
+export function searchActions(tools, q) {
+  const words = String(q || "").toLowerCase().split(/\s+/).filter(Boolean);
+  if (!words.length) return tools;
+  const has = (text) => words.every((w) => text.toLowerCase().includes(w));
+  return tools.map((t) => {
+    const actions = t.actions.filter((a) => has([t.name, a.action || "", a.text, ...a.required, ...a.optional].join(" ")));
+    const named = (a) => (has(`${t.name}.${a.action || ""}`) ? 0 : 1);
+    return { ...t, actions: actions.map((a, i) => [a, i]).sort((x, y) => named(x[0]) - named(y[0]) || x[1] - y[1]).map(([a]) => a) };
+  }).filter((t) => t.actions.length);
 }

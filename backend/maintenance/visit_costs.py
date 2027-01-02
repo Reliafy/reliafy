@@ -1,10 +1,11 @@
 """What a visit costs, besides its tasks (Nov 2026): the call-out, travel, setting up and the crew
 standing by while the asset is out of use.
 
-A **package's** ``visit_cost`` is charged once for each of its visits. A task in no package can carry
-its own ``visit_cost``, charged each time it's done (it's a visit of its own). Visits to the same
-position at the same time (a 50 h and a 100 h service together) are one visit: the forecast charges
-the larger visit cost once (position_forecast.py).
+A **package's** ``visit_cost`` is charged once for each of its visits, however many positions its
+tasks are on (one visit, one work order). A task in no package can carry its own ``visit_cost``,
+charged each time it's done (it's a visit of its own). Visits to the same position at the same time
+(a 50 h and a 100 h service together) are one visit: the forecast and a plan's year charge the larger
+visit cost once (forecasting/costs.py).
 
 New events (older logs replay unchanged):
 

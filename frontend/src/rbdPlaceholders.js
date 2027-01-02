@@ -7,7 +7,8 @@
 // undercount. Why: a diagram of six sub-systems whose 27 blocks are all placeholders once said
 // "1 block uses placeholder parameters" (W2, 19 Nov 2026).
 
-const n = (count) => Number(count).toLocaleString("en-AU");
+import { formatCount } from "./format.js";
+
 
 export const hasSubsystems = (graph) => (graph?.nodes || []).some((x) => x.type === "subsystem" || x.data?.rbd?.id);
 
@@ -18,7 +19,7 @@ export function placeholderNote(graph, held = null) {
     const basic = Number(held.basic) || ph;
     const mostly = !!held.mostly || ph * 2 >= basic;
     const count = basic === 1 ? "Its one block has no real life model yet"
-      : `${n(ph)} of ${n(basic)} basic blocks ${ph === 1 ? "has" : "have"} no real life model yet`;
+      : `${formatCount(ph)} of ${formatCount(basic)} basic blocks ${ph === 1 ? "has" : "have"} no real life model yet`;
     return {
       mostly,
       text: `${count}: the results aren't real until each has one. Give each a model, or mark a block that never fails as Working under Status.`,
@@ -30,6 +31,6 @@ export function placeholderNote(graph, held = null) {
   const inside = hasSubsystems(graph) ? " (and maybe more inside its sub-systems)" : "";
   return {
     mostly: blocks > 0 && own * 2 >= blocks,
-    text: `${own === 1 ? "1 block has" : `${n(own)} blocks have`} only placeholder parameters${inside}: the results aren't real until each has a real model.`,
+    text: `${own === 1 ? "1 block has" : `${formatCount(own)} blocks have`} only placeholder parameters${inside}: the results aren't real until each has a real model.`,
   };
 }

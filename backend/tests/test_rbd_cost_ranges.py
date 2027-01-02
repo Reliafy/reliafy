@@ -16,7 +16,6 @@ import surpyval as sp  # noqa: E402
 
 from backend.services import rbd_analysis as ra  # noqa: E402
 from backend.services import rbd_costs, rbd_export  # noqa: E402
-from backend.services.rbd_analysis import AnalysisError  # noqa: E402
 from backend.services.rbds import availability_cache_key  # noqa: E402
 from backend.tests.test_rbd_costs import _exp, _ln, _node, _series, _w  # noqa: E402
 from backend.tests.test_rbd_export import WHEN, _run  # noqa: E402

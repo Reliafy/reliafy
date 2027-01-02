@@ -11,6 +11,9 @@ import {
   summaryText, timeRange,
 } from "../lifetimes.js";
 import "./LifetimesView.css";
+import { formatCount } from "../format.js";
+import Callout from "./ui/Callout.jsx";
+import SuspectReadingsNotice from "./SuspectReadingsNotice.jsx";
 
 // The chart's margins (px); the plot scrolls inside its card past 480 px (LifetimesView.css).
 const MARGIN = { l: 56, r: 24, t: 8, b: 44 };
@@ -29,13 +32,20 @@ const FIT_HEIGHT = 470;
 // ``data``: the payload itself, for data not saved yet (New dataset's Type it
 // in reads it with the text, POST /api/datasets/notation/read): drawn as it
 // is, nothing fetched, marked "not saved yet"; null while it's being read.
-export default function LifetimesView({ datasetId, draft = null, version = 0, onChange, name = "", data }) {
+// ``onLeaveOutRepeats``: rows that repeat an earlier row exactly (``repeated_rows``, NEW-J14) offer a
+// copy of the dataset without them (absent: named, nothing offered).
+export default function LifetimesView({ datasetId, draft = null, version = 0, onChange, name = "", data, onLeaveOutRepeats }) {
   const given = data !== undefined;
   const [fetched, setPayload] = useState(null);
   const [error, setError] = useState(null);
   const payload = given ? data : fetched;
   const [sort, setSort] = useState("time");
   const [showAll, setShowAll] = useState(false);
+  const [copying, setCopying] = useState(false);
+  const leaveOut = async () => {
+    setCopying(true);
+    try { await onLeaveOutRepeats(); } finally { setCopying(false); }
+  };
   const draftKey = draft ? JSON.stringify(draft) : "";
 
   useEffect(() => {
@@ -77,13 +87,13 @@ export default function LifetimesView({ datasetId, draft = null, version = 0, on
       autorange: false, range: [shown.length - 0.5, -0.5], showgrid: false, zeroline: false,
       tickmode: ids ? "array" : undefined, tickvals: ids ? shown.map((_, y) => y) : [],
       ticktext: ids ? shown.map((l) => lineName(l, mode)) : [], showticklabels: ids,
-      title: { text: ids ? "" : `${shown.length.toLocaleString()} ${noun}, top to bottom` },
+      title: { text: ids ? "" : `${formatCount(shown.length)} ${noun}, top to bottom` },
     },
   }), [height, ids, unit, shown, payload, mode, noun]);
 
   const hint = readingHint(payload);
   const aside = payload && !payload.error && options.length > 1 && (
-    <span className="lt-sort">
+    <span className="lt-sort cluster inline-flex flex-nowrap">
       <span className="lt-sort-label" id="lt-sort-label">Sort by</span>
       <Select options={options} value={chosen} onChange={setSort} ariaLabel="Sort the lifetimes by" />
     </span>
@@ -98,27 +108,38 @@ export default function LifetimesView({ datasetId, draft = null, version = 0, on
       ) : !payload ? (
         <Loading rows={2} label="Drawing the lifetimes…" />
       ) : payload.error ? (
-        <p className="calc-warn lt-msg" role="status">
-          ! These rows can't be read this way, so a fit would refuse them too: {payload.error}
-        </p>
+        <Callout tone="warning" className="lt-msg">
+          {payload.fit_refuses === false
+            ? <>These rows can&apos;t be drawn as lifetimes: {payload.error}</>
+            : <>These rows can&apos;t be read this way, so a fit would refuse them too: {payload.error}</>}
+        </Callout>
       ) : (
         <>
           <p className="lt-summary" data-testid="lifetimes-summary">
-            {draft && <span className="lt-draft">With your changes, not saved yet: </span>}
-            {given && <span className="lt-draft">Not saved yet: </span>}
+            {draft && <span className="text-muted">With your changes, not saved yet: </span>}
+            {given && <span className="text-muted">Not saved yet: </span>}
             <strong>{summaryText(payload)}</strong>
           </p>
-          {hint && <p className="calc-warn lt-msg" role="status">! {hint}</p>}
+          {hint && <Callout tone="warning" className="lt-msg">{hint}</Callout>}
+          {payload.typed_two_ways?.length > 0 && (
+            <Callout tone="warning" className="lt-msg">{payload.typed_two_ways.map((said) => <p key={said} className="m-0">{said}</p>)}</Callout>
+          )}
+          {payload.repeated_rows?.length > 0 && (
+            <SuspectReadingsNotice suspects={{ duplicates: payload.repeated_rows, scale: [] }} busy={copying}
+                                   onFix={onLeaveOutRepeats && !draft ? leaveOut : null}
+                                   duplicatesLabel="Save a copy without the repeated rows"
+                                   note="Each is drawn once here; a fit counts every row, repeats included." />
+          )}
           <div className="lt-scroll" tabIndex={0} aria-label={`Lifetimes chart, ${shown.length} ${noun}`}>
             <div className="lt-plot">
               <Plot data={traces} layout={layout} download={name ? `${name} — lifetimes` : "Lifetimes"} />
             </div>
           </div>
           {(sampled || (showAll && sorted.length > SAMPLE_LINES) || payload.sampled || payload.left_out > 0 || payload.notes?.length > 0) && (
-            <p className="muted-line lt-note">
+            <p className="text-muted lt-note">
               {sampled && (
                 <>
-                  Showing {shown.length.toLocaleString()} of {sorted.length.toLocaleString()} {noun}, an even sample
+                  Showing {formatCount(shown.length)} of {formatCount(sorted.length)} {noun}, an even sample
                   across the order; the counts above are of every one.{" "}
                   <button type="button" className="link" onClick={() => setShowAll(true)}>Show all</button>
                 </>
@@ -126,8 +147,8 @@ export default function LifetimesView({ datasetId, draft = null, version = 0, on
               {!sampled && showAll && sorted.length > SAMPLE_LINES && (
                 <button type="button" className="link" onClick={() => setShowAll(false)}>Show a sample</button>
               )}
-              {payload.sampled && ` The chart holds an even sample of ${sorted.length.toLocaleString()} of ${total.toLocaleString()} ${noun}.`}
-              {payload.left_out > 0 && ` ${payload.left_out.toLocaleString()} row${payload.left_out === 1 ? " has" : "s have"} no number in the time column and ${payload.left_out === 1 ? "isn't" : "aren't"} drawn.`}
+              {payload.sampled && ` The chart holds an even sample of ${formatCount(sorted.length)} of ${formatCount(total)} ${noun}.`}
+              {payload.left_out > 0 && ` ${formatCount(payload.left_out)} row${payload.left_out === 1 ? " has" : "s have"} no number in the time column and ${payload.left_out === 1 ? "isn't" : "aren't"} drawn.`}
               {(payload.notes || []).map((n) => ` ${n}`)}
             </p>
           )}

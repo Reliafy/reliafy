@@ -1,10 +1,15 @@
+import { useState } from "react";
 import Chip from "./ui/Chip.jsx";
-import { BLOCK_STATES, STATE_SHORT, blockState, withBlockState } from "../explorerMissions.js";
+import QuantityInput from "./ui/QuantityInput.jsx";
+import { BLOCK_STATES, STATE_SHORT, blockState, startPctOf, withBlockState, withStartChance } from "../explorerMissions.js";
 import { Select } from "./ui/Controls.jsx";
+import Section from "./ui/Section.jsx";
 
 // Each block's state in each phase of a mission (MissionPane.jsx): a grid with a row per block of
 // the mission's RBD and a column per phase, each cell Working (the default), Standby, Guaranteed
-// working or Not needed, changed in place (a warm standby's dormancy is set on its rule in the tree). Wide missions scroll inside the grid's own box, never the page.
+// working or Not needed, changed in place (a warm standby's dormancy is set on its rule in the tree).
+// A Standby cell has "Chance it starts" beside it (100% unless set), so the start chance the result
+// counts is never a hidden default. Wide missions scroll inside the grid's own box, never the page.
 //
 // A block with no model (a placeholder stands in) says so beside its name.
 //
@@ -16,13 +21,12 @@ import { Select } from "./ui/Controls.jsx";
 export default function MissionBlockGrid({ blocks = [], phases = [], readOnly = false, onChange, title = "Blocks in each phase" }) {
   if (!blocks.length) return null;
   return (
-    <section className="mission-grid" aria-labelledby="mission-grid-h">
-      <h3 className="mission-k" id="mission-grid-h">{title}</h3>
+    <Section className="mission-grid" id="mission-grid-h" title={title}>
       {phases.length === 0 ? (
-        <p className="rim-tquiet">Add a phase to set which blocks run, stand by, are guaranteed or aren't needed in it.</p>
+        <p className="text-muted sm wrap-anywhere m-0">Add a phase to set which blocks run, stand by, are guaranteed or aren't needed in it.</p>
       ) : (
         <div className="maint-scroll mission-grid-scroll">
-          <table className="mission-grid-table">
+          <table className="table">
             <thead>
               <tr>
                 <th scope="col">Block</th>
@@ -50,6 +54,11 @@ export default function MissionBlockGrid({ blocks = [], phases = [], readOnly = 
                                 onChange={(e) => onChange?.(p.key, withBlockState(p, b.id, e.target.value))}>
                           {BLOCK_STATES.map((s) => <option key={s.id} value={s.id}>{STATE_SHORT[s.id]}</option>)}
                         </Select>
+                        {state === "standby" && (
+                          <StartChance key={`${p.key}:${b.id}`} phase={p} id={b.id} disabled={readOnly}
+                                       label={`Chance ${b.label} starts in ${p.name || `phase ${i + 1}`} (%)`}
+                                       onChange={(patch) => onChange?.(p.key, patch)} />
+                        )}
                       </td>
                     );
                   })}
@@ -59,11 +68,29 @@ export default function MissionBlockGrid({ blocks = [], phases = [], readOnly = 
           </table>
         </div>
       )}
-      <dl className="mission-grid-key">
+      <dl className="mission-grid-key text-muted xs">
         {BLOCK_STATES.map((s) => (
           <div key={s.id}><dt>{s.label}</dt><dd>{s.title}.</dd></div>
         ))}
       </dl>
-    </section>
+    </Section>
+  );
+}
+
+// A standby cell's "Chance it starts": the percentage as typed, saved into the phase while it's
+// 0–100 (blank is 100%: a perfect start).
+function StartChance({ phase, id, label, disabled, onChange }) {
+  const [text, setText] = useState(() => startPctOf(phase, id));
+  const bad = withStartChance(phase, id, text) == null;
+  return (
+    <div className="mission-grid-start" title="How often it starts when called on. One that fails to start has failed for the rest of the mission.">
+      <span className="text-muted xs" aria-hidden="true">Chance it starts</span>
+      <QuantityInput label={label} suffix="%" chars={4} min="0" max="100" value={text} disabled={disabled} invalid={bad}
+                     onChange={(t) => {
+                       setText(t);
+                       const patch = withStartChance(phase, id, t);
+                       if (patch) onChange(patch);
+                     }} />
+    </div>
   );
 }

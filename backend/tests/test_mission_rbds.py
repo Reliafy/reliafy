@@ -7,6 +7,7 @@ is idle until the phase needs it, then runs (RePyability's true standby, A18); a
 lets the phase work without it while its clock keeps running. The
 figures are checked against hand-worked exponential cases."""
 
+from backend.maintenance import runtime as maintenance_runtime
 import math
 
 import mongomock
@@ -16,7 +17,9 @@ import pytest
 from backend.maintenance import position_models as pm
 from backend.maintenance.service import PROJECTORS, Invalid, Maintenance
 from backend.maintenance.store import GraphStore
+from backend.services import mission_answers as ma
 from backend.services import rbd_missions as rm
+from backend.services.rbd.missions import analysis as missions_analysis
 from backend.services import rbd_phases
 from backend.services.rbd_analysis import AnalysisError
 from backend.services.rbd_graph import normalize_graph
@@ -176,12 +179,12 @@ def test_a_block_whose_values_change_by_phase_can_t_also_stand_by():
         g = _parallel()
         rm_phases = _two({"standby": ["a"]})
         # Stand in for a block whose covariates change by phase: combine names it as varying.
-        orig = rm.combine
+        orig = missions_analysis.combine
         try:
-            rm.combine = lambda bound, covs, starts: (orig(bound, covs, starts)[0], {}, frozenset({"a"}))
+            missions_analysis.combine = lambda bound, covs, starts: (orig(bound, covs, starts)[0], {}, frozenset({"a"}))
             rm.analyze(None, OWNERS, g, rm_phases, inputs_for=lambda b: [])
         finally:
-            rm.combine = orig
+            missions_analysis.combine = orig
 
 
 def test_python_export_reproduces_a_standby_mission(tmp_path):
@@ -627,14 +630,13 @@ def client(monkeypatch):
     from backend import db as db_mod
     from backend.auth import get_current_user
     from backend.main import app
-    from backend.routers import maintenance as router
     from backend.services import samples
 
     d = mongomock.MongoClient()["mission_rbds_rest"]
     samples.seed_samples(d)
     monkeypatch.setattr(db_mod, "_db", d)
     monkeypatch.setattr(db_mod, "_simulated", True)
-    monkeypatch.setattr(router, "_store", GraphStore(":memory:", PROJECTORS))
+    monkeypatch.setattr(maintenance_runtime, "_store", GraphStore(":memory:", PROJECTORS))
     monkeypatch.setattr(config, "MAINTENANCE_ENABLED", True)
     monkeypatch.setattr(config, "MAINTENANCE_EMAILS", {"a@x.com"})
     app.dependency_overrides[get_current_user] = lambda: {
@@ -803,3 +805,167 @@ def test_rest_a_plain_mission_s_length_starting_age_and_bound(client):
     row = next(x for x in _ok(client.get("/api/maintenance/position-missions"))["links"] if x["rbd"] and x["rbd"]["id"] == rid)
     assert row["missions"][0]["result"]["reliability"] == pytest.approx(got["reliability"])
     assert row["missions"][0]["result"]["lower_bound"] == got["lower_bound"]
+
+
+# ---- usage counts are phase behaviour (Derryn, 1 Dec 2026) -------------------------------------
+
+def _typed_two_clock(db):
+    """Pump seal on hours + 20 x starts, Weibull 9,000 h, shape 1.5 (SYS-MIS-06), typed in."""
+    from backend.services import models as models_service
+
+    return models_service.save_two_clock_from_params(db, ORG, "Pump seal, hours and starts", "weibull_two_clock",
+                                                     {"alpha": 9000.0, "beta": 1.5, "k": 20.0}, "hours")
+
+
+def test_a_mission_on_two_clock_pumps_counts_starts_on_its_phases_with_no_rate(m, live_db):
+    """PS-2: two pumps on hours + 20 x starts, built from the tree with no usage rate anywhere: the new
+    mission form offers a Starts box, the first phase takes its count, and the mission is worked out from
+    the phases' starts. Both pumps in series, Peak 336 h with 84 starts: e^-2 (2,016 / 9,000)^1.5."""
+    doc = _typed_two_clock(live_db)
+    plant = m.create_position("PS-2 skid")["id"]
+    for name in ("Pump A", "Pump B"):
+        pos = m.create_position(name, parent_id=plant)["id"]
+        pm.link_saved(m, live_db, OWNERS, set(), pos, "model", doc.id)
+    assert pm.mission_measures(m, live_db, OWNERS, set(), plant, tree=True) == {"measures": ["Starts"]}
+    made = pm.build_mission_rbd(m, live_db, OWNERS, set(), plant, ORG, "Peak", None, True,
+                                {"clock": "operating"}, {"value": 336, "unit": "hours"}, None, {"Starts": 84})
+    graph = live_db.rbds.find_one({"_id": made["rbd"]["id"]})["graph"]
+    pumps = [n for n in graph["nodes"] if n["type"] == "component"]
+    assert len(pumps) == 2 and all(n["data"]["model"]["kind"] == "two_clock" for n in pumps)
+    assert not any(n["data"]["model"].get("usage_rate") for n in pumps)
+    assert graph["phases"] == [{"name": "Whole mission", "duration": 336.0, "usage": {"Starts": 84.0}}]
+    assert made["mission"]["measures"] == ["Starts"]
+    from backend.services import rbds as rbds_service
+
+    _, resolve_model = rbds_service.resolvers(live_db, ORG)
+    out = rbd_phases.analyze_phases(graph, resolve_model=resolve_model)
+    assert out["reliability"] == pytest.approx(math.exp(-2 * (2016 / 9000) ** 1.5), rel=1e-9)
+
+
+def test_the_explorer_lists_a_missions_one_shot_blocks_and_their_demands_by_phase():
+    g = _diagram([("input", "a"), ("a", "s"), ("s", "output")],
+                 {"a": _exp(), "s": {"kind": "per_demand", "reliability": 0.9998}})
+    g["missions"] = [{"id": "abcd1234", "name": "Deployment",
+                      "phases": [{"name": "Fly", "duration": 6}, {"name": "Land", "duration": 0, "demands": {"s": 1}}]}]
+    g = normalize_graph(g)
+    row = rm.summary(g, g["missions"][0])
+    assert row["one_shots"] == [{"id": "s", "label": "S"}]
+    assert row["phase_demands"] == [{}, {"s": 1}]
+
+
+def test_as_today_reads_a_two_clock_block_s_starts_counter_beside_its_hours(m, live_db):
+    """A pump on hours + 20 x starts with its run-hour counter at 1,200 h and its start
+    counter at 150 starts flies As today from 1,200 + 20 x 150 = 4,200 on its combined clock, with no usage
+    rate on the block. Peak: 336 h and 84 starts. With no start counter it says so in the assumed list."""
+    doc = _typed_two_clock(live_db)
+    plant = m.create_position("PS-3 skid")["id"]
+    pos = m.create_position("Pump A", parent_id=plant)["id"]
+    pm.link_saved(m, live_db, OWNERS, set(), pos, "model", doc.id)
+    m.fit(pos, new_item={"name": "PA-1"}, on="2025-01-06")
+    hours = m.add_point(pos, "Pump A hours", kind="counter", unit="hours")["id"]
+    m.record_reading(hours, 0, at="2025-01-06T00:00")
+    m.record_reading(hours, 1200, at=f"{m.today()}T00:00")
+    made = pm.build_mission_rbd(m, live_db, OWNERS, set(), plant, ORG, "Peak", None, True,
+                                {"clock": "operating", "from": "today"}, {"value": 336, "unit": "hours"}, None,
+                                {"Starts": 84})
+    graph = live_db.rbds.find_one({"_id": made["rbd"]["id"]})["graph"]
+    mission = rm.find(graph, rm.LEGACY_ID)
+
+    def sf(x):
+        return math.exp(-((x / 9000) ** 1.5))
+
+    with pytest.raises(AnalysisError, match="starts counter on its position"):
+        ma.answers(live_db, ORG, graph, mission, m=m, position_id=plant, today=m.today())
+    _, notes = ma.today_state(m, plant, graph, mission["phases"])
+    assert any("second clock" in n and "Pump A" in n for n in notes)
+
+    starts = m.add_point(pos, "Pump A starts", kind="counter", unit="starts")["id"]
+    m.record_reading(starts, 0, at="2025-01-06T00:00")
+    m.record_reading(starts, 150, at=f"{m.today()}T00:00")
+    out = ma.answers(live_db, ORG, graph, mission, m=m, position_id=plant, today=m.today())
+    age = 1200 + 20 * 150
+    assert out["chance"]["value"] == pytest.approx(sf(age + 336 + 20 * 84) / sf(age), rel=1e-9)
+    assert out["start_ages"][0]["count"]["value"] == 150 and out["start_ages"][0]["count"]["unit"] == "starts"
+
+
+def test_a_mission_on_a_life_in_cycles_takes_its_length_in_hours_when_it_counts_cycles(m, live_db):
+    """A landing-gear actuator whose lives are all in cycles. New mission,
+    45 flight hours with 60 cycles: the diagram goes on hours and the actuator wears by the 60 cycles,
+    e^-(60/800)^2. With no count, the hours are still refused in words."""
+    from backend.services import models as models_service
+    from backend.services import rbds as rbds_service
+
+    doc = models_service.import_model(live_db, ORG, "Actuator fatigue", "weibull", unit="Cycles",
+                                      params=[{"name": "alpha", "value": 800.0}, {"name": "beta", "value": 2.0}])
+    pos = m.create_position("Landing-gear actuator")["id"]
+    pm.link_saved(m, live_db, OWNERS, set(), pos, "model", doc.id)
+    with pytest.raises(Invalid, match="the Cycles box beside its length"):
+        pm.build_mission_rbd(m, live_db, OWNERS, set(), pos, ORG, "Week, no count", None, False,
+                             {"clock": "operating"}, {"value": 45, "unit": "hours"})
+    made = pm.build_mission_rbd(m, live_db, OWNERS, set(), pos, ORG, "Week", None, False,
+                                {"clock": "operating"}, {"value": 45, "unit": "hours"}, None, {"Cycles": 60})
+    graph = live_db.rbds.find_one({"_id": made["rbd"]["id"]})["graph"]
+    assert graph["unit"] == "Hours"
+    assert graph["phases"] == [{"name": "Whole mission", "duration": 45.0, "usage": {"Cycles": 60.0}}]
+    _, resolve_model = rbds_service.resolvers(live_db, ORG)
+    out = rbd_phases.analyze_phases(graph, resolve_model=resolve_model)
+    assert out["reliability"] == pytest.approx(math.exp(-((60 / 800) ** 2)), rel=1e-9)
+
+    # The same through the API's one call (save_position_mission), the count on its phase.
+    pos2 = m.create_position("Landing-gear actuator 2")["id"]
+    pm.link_saved(m, live_db, OWNERS, set(), pos2, "model", doc.id)
+    got = pm.save_position_mission(m, live_db, OWNERS, set(), pos2, ORG, name="Season",
+                                   setup={"clock": "operating"}, length={"value": 300, "unit": "hours"},
+                                   phases=[{"name": "Season", "duration": 300, "usage": {"Cycles": 400}}])
+    graph = live_db.rbds.find_one({"_id": got["rbd"]["id"]})["graph"]
+    assert graph["unit"] == "Hours" and graph["phases"][0]["duration"] == 300
+    out = rbd_phases.analyze_phases(graph, resolve_model=resolve_model)
+    assert out["reliability"] == pytest.approx(math.exp(-((400 / 800) ** 2)), rel=1e-9)
+
+
+def test_a_position_marked_never_failing_after_the_rbd_and_mission_were_made_is_working_in_both(m, db):
+    """Doesn't fail (always works) set on a frame after Make an RBD from this structure and a mission
+    copied from it: the structure RBD's frame block turns Working, and so does the mission's when it
+    is next opened, so the mission no longer says the frame needs a life model. Marked back as one
+    that can fail, both need a model for it again; a block given a model by hand is never touched."""
+    from backend.maintenance import rbd_derive
+
+    plant = _station(m, db)
+    frame = m.create_position("Base frame", parent_id=plant)["id"]
+    made = rbd_derive.save(m, db, plant, owners=OWNERS)
+    assert "Base frame" in made["placeholders"]
+    mission = pm.build_mission_rbd(m, db, OWNERS, set(), plant, ORG, "Summer")
+    assert mission["built_from"] == "copy"
+    mgraph = db.rbds.find_one({"_id": mission["rbd"]["id"]})["graph"]
+    g, _ = rm.save(mgraph, rm.LEGACY_ID, phases=[{"name": "Run", "duration": 100}])
+    with pytest.raises(AnalysisError, match="needs a life model.*Base frame"):
+        rm.analyze(db, OWNERS, g, g["phases"])
+
+    pm.set_never_fails(m, db, frame, True)
+    struct = db.rbds.find_one({"_id": made["rbd_id"]})["graph"]
+    fb = next(n for n in struct["nodes"] if (n.get("data") or {}).get("label") == "Base frame")
+    assert fb["data"]["state"] == "working" and fb["data"]["never_fails"] is True
+    wired, labels = pm.follow_never_fails(m, g)
+    assert labels == ["Base frame"]
+    got = rm.analyze(db, OWNERS, wired, wired["phases"])
+    # Only the two pumps in series can fail: the frame adds nothing.
+    other = pm.build_mission_rbd(m, db, OWNERS, set(), _station(m, db), ORG, "X")
+    og, _ = rm.save(db.rbds.find_one({"_id": other["rbd"]["id"]})["graph"], rm.LEGACY_ID,
+                    phases=[{"name": "Run", "duration": 100}])
+    alone = rm.analyze(db, OWNERS, og, og["phases"])
+    assert got["reliability"] == pytest.approx(alone["reliability"], rel=1e-9)
+    assert pm.follow_never_fails(m, wired) is None  # nothing more to change
+
+    # Marked back: the frame needs a model again, in the structure RBD and the mission.
+    pm.set_never_fails(m, db, frame, False)
+    struct = db.rbds.find_one({"_id": made["rbd_id"]})["graph"]
+    fb = next(n for n in struct["nodes"] if (n.get("data") or {}).get("label") == "Base frame")
+    assert "state" not in fb["data"]
+    back, _ = pm.follow_never_fails(m, wired)
+    with pytest.raises(AnalysisError, match="Base frame"):
+        rm.analyze(db, OWNERS, back, back["phases"])
+
+    # A block set Working by hand (no never-fails mark) is left alone.
+    hand = {**back, "nodes": [{**n, "data": {**(n.get("data") or {}), "state": "working"}}
+                              if (n.get("data") or {}).get("label") == "Base frame" else n for n in back["nodes"]]}
+    assert pm.follow_never_fails(m, hand) is None

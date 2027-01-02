@@ -15,6 +15,7 @@ from __future__ import annotations
 
 from collections import Counter
 
+from backend.optional import noted
 from backend.maintenance.rcm_decisions import norm_unit
 from backend.services import running_clock
 
@@ -85,6 +86,7 @@ def forecast_start(m, fetch, positions: list[str], tasks: list[dict], root: str 
                 cons = m.failure_consequence(m.s.node(m.org, using[0]))
                 out["failure_cost"] = cons.get("per_failure")
             except Exception:  # noqa: BLE001 - a figure we can't read is left for the analyst
+                noted("maintenance.forecast_start.forecast_start")
                 pass
     else:
         out["notes"].append("No non-repairable model on the positions here: pick one, or type its parameters.")

@@ -32,7 +32,9 @@ The lines table is the parts list: one row per thing that can fail.
 
 - With Reliafy Maintenance, **Start from a product** fills the rows from the
   product's parts list: every lowest-level part with its part number, how many
-  go into one product and the assembly it sits in. The times are yours to add.
+  go into one product and the assembly it sits in. When its parts have indenture
+  levels, a second list stops the lines at one of them: *Parts at LRU level* for
+  the units changed on site. The times are yours to add.
 - **Paste a parts list** takes rows from a spreadsheet: `part number, name,
   quantity`, or just names. A header row names the columns, so a sheet with
   `failure rate`, `MTTR` or the elements fills those too.
@@ -85,15 +87,15 @@ average, however long or short its repair.
 
 ## Read the answer
 
-Press **Compute**. The answer comes first, in one sentence, then the tiles:
-Mct, M_max, inherent availability and the MTBF behind it.
+Press **Calculate**. The figures come first, as tiles: Mct, M_max, inherent
+availability and the MTBF behind it.
 
 ![A saved prediction: Mct, M_max, availability and the lines that take the time](/guides/img/mp-01-result.png)
 
 Below it:
 
-- **Where the repair time goes**: each element's share of Mct across every
-  line. If most of it is *Access*, the design needs better access, not faster
+- **Where the repair time goes**, when at least one repair is split into its
+  elements: each element's share of Mct across every line. If most of it is *Access*, the design needs better access, not faster
   technicians.
 - **What takes the time**: the lines, largest share first, with the running
   total. The top few lines are where a shorter repair, or a more reliable part,

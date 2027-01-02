@@ -53,28 +53,15 @@ export function actionKinds(kinds, wo) {
   return wo?.can_replace === false ? kinds.filter((k) => k.id !== "replace") : kinds;
 }
 
-// Task kinds whose work is a check: it finds a problem, it doesn't replace anything.
-const CHECK_OUTCOMES = ["on_condition", "failure_finding"];
-
-// What a work order's close form starts at, from what the work is for. A round or an
-// inspection: "inspect". A check (an on-condition or failure-finding task, or a task
-// that asks for a reading): "checked" (sent as an inspection that found it OK). A
-// fixed-interval task: a replacement where one can be recorded. Otherwise as before:
-// a replacement at a position, a repair elsewhere. Only the form's starting point:
-// the user picks what was really done. A corrective work order (a breakdown) starts
-// at nothing: what was done after a breakdown varies too much to guess, and a
-// guessed "Replaced it" closed in a hurry records a failure and a new item that
-// never happened (the persona review, Nov 2026). The form waits for a choice.
+// What a work order's close form starts at, as the work order says (closes_as, worked out by the
+// server: a replacement only where the task replaces the item, a check "Checked, nothing done",
+// anything else "Other work", so a hurried close never starts a new item's life). Only the form's
+// starting point: the user picks what was really done. Nothing for a breakdown: what was done
+// after one varies too much to guess, and the form waits for a choice.
 export function defaultCloseKind(wo) {
-  const atPosition = wo?.can_replace !== false;
-  if (wo?.type === "corrective") return "";
-  if (wo?.type === "inspection" || wo?.subject?.kind === "location") return "inspect";
-  const tasks = wo?.tasks?.length ? wo.tasks : wo?.task ? [wo.task] : [];
-  const read = new Set((wo?.reading_points || [])
-    .filter((p) => p.task_id && (p.why || []).some((w) => w === "tool" || w === "trigger")).map((p) => p.task_id));
-  const isCheck = (t) => CHECK_OUTCOMES.includes(t.outcome) || (!t.outcome && read.has(t.id));
-  if (tasks.length && tasks.every(isCheck)) return "checked";
-  return atPosition ? "replace" : "repair";
+  const a = wo?.closes_as;
+  if (!a) return "";
+  return a.kind === "inspect" && a.finding === "ok" ? "checked" : a.kind;
 }
 
 // A close form's action as the API takes it: "checked" is an inspection that found it OK.
@@ -98,6 +85,13 @@ export function closeActionBlocker(action, { atPosition = true, modeReady = true
   if (action.kind === "replace" && atPosition && action.failed == null) return "Say whether it failed";
   if (!modeReady) return "Name the new failure mode";
   return "";
+}
+
+// Whether a close-form action asks why something failed: a repair, a replacement of what failed, or an
+// inspection that found it failed or degraded.
+export function causeAsked(action) {
+  const { kind, failed, finding } = action || {};
+  return kind === "repair" || (kind === "replace" && failed === true) || (kind === "inspect" && ["found_failed", "degraded"].includes(finding));
 }
 
 // A close form's replacement as the API takes it: why the old item came out, and its
@@ -143,12 +137,15 @@ export function closeTarget(wo, where) {
 }
 
 // A replacement's new item as the API takes it: sent whenever a name or a serial is typed,
-// so a serial typed with no name is kept (the server names the item after what it replaces).
-export function newItemBody(action) {
+// so a serial typed with no name is kept (the server names the item after what it replaces). Left blank, the
+// new item is what the form says it is: the part fitted, else named after what it replaces (`fitted`: what's
+// there now). Sent as nothing, the old item came out and the position was left empty.
+export function newItemBody(action, fitted = null) {
   if (action?.kind !== "replace") return null;
   const name = (action.new_name || "").trim();
   const serial = (action.new_serial || "").trim();
-  return name || serial ? { name, serial } : null;
+  if (name || serial) return { name, serial };
+  return !action.part_id && fitted?.item?.name ? { name: fitted.item.name, serial: "" } : null;
 }
 
 // What an inspection that found it failed records, in words, before closing.
@@ -160,32 +157,11 @@ export function foundFailedText(target) {
     "finding. Life fits count it as a failure in that interval.";
 }
 
-// A closed work order's findings that still need work: each inspection that found
-// something failed (or degraded) at a position where nothing was replaced or repaired on
-// the same order. Each gives the corrective work order to raise: on that position, its
-// title from the failure mode, the notes saying where it came from. [] when none.
-export function followUps(wo) {
-  if (!wo || wo.status !== "closed") return [];
-  const acts = wo.actions || [];
-  const posOf = (a) => a.position?.id || wo.position?.id || null;
-  const fixed = new Set(acts.filter((a) => a.kind === "replace" || a.kind === "repair").map(posOf));
-  const out = [];
-  const seen = new Set();
-  for (const a of acts) {
-    if (a.kind !== "inspect" || !["found_failed", "degraded"].includes(a.finding)) continue;
-    const pid = posOf(a);
-    if (!pid || fixed.has(pid) || seen.has(pid)) continue;
-    seen.add(pid);
-    const what = a.failure_mode?.text || (a.finding === "found_failed" ? "found failed" : "found degraded");
-    const name = a.position?.name || wo.position?.name || "";
-    out.push({
-      key: pid, position: { id: pid, name }, finding: a.finding,
-      body: {
-        position_id: pid, type: "corrective",
-        title: `Fix ${name ? `${name}: ` : ""}${what}`.slice(0, 200),
-        notes: `Raised from work order #${wo.number}, closed ${wo.closed || ""}: ${a.finding === "found_failed" ? "found failed" : "found degraded"}${a.notes ? `. ${a.notes}` : "."}`,
-      },
-    });
-  }
-  return out;
+// What a closed work order's finding (its follow_ups) says beside its button: "Found failed on Pump 1,
+// and nothing was fixed here.", "Problem on Pump 1 (Check the gauge: Cracked glass), and nothing was
+// fixed here."
+export function followUpText(f) {
+  const what = f.finding === "found_failed" ? "Found failed" : f.finding === "degraded" ? "Found degraded" : "Problem";
+  const about = f.line ? ` (${[f.line, f.notes].filter(Boolean).join(": ")})` : "";
+  return `${what}${f.subject?.name ? ` on ${f.subject.name}` : ""}${about}, and nothing was fixed here.`;
 }

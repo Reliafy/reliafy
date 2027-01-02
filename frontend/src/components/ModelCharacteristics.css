@@ -1,0 +1,3 @@
+/* The Model characteristics tab (ModelCharacteristics.jsx): its cards are compact inline Panels.
+   A non-parametric mean's horizon, typed in place under the mean's row. */
+.model-chars-card .model-chars-input { padding: var(--space-2) var(--space-4); border-bottom: 1px solid var(--border-subtle); }

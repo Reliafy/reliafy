@@ -9,7 +9,9 @@ import { useAskText, useConfirm } from "../components/ConfirmProvider.jsx";
 import { changedText, deleteOrRemoveConfirm, renamePrompt } from "../confirm.js";
 import { FAULT_TREES_PATH, FAULT_TREES_TITLE } from "../navigation.js";
 import { StorageCapNotice } from "../components/StorageCap.jsx";
+import Callout from "../components/ui/Callout.jsx";
 
+import Card from "../components/ui/Card.jsx";
 const HELP = { guide: "build-a-fault-tree" };
 
 const ImportIcon = () => (
@@ -99,11 +101,11 @@ export default function FaultTreeHome() {
         primary={newTree}
       />
 
-      {error && <div className="card error">{error}</div>}
-      <StorageCapNotice kind="fault_trees" one="saved fault tree" many="saved fault trees" refreshKey={trees} />
+      {error && <Callout tone="danger">{error}</Callout>}
+      <StorageCapNotice kind="fault_trees" one="saved fault tree" many="saved fault trees" rows={trees} />
 
       {imported && (
-        <div className="card">
+        <Card>
           <div style={{ display: "flex", alignItems: "baseline", gap: "0.75rem", flexWrap: "wrap" }}>
             <h2 className="m-0">Fault trees in {imported.file}</h2>
             <span style={{ flex: 1 }} />
@@ -111,19 +113,19 @@ export default function FaultTreeHome() {
           </div>
           <p>This file holds {imported.trees.length} top events. Pick one to open — it opens unsaved, so save it to keep it.</p>
           <div className="maint-scroll">
-            <table className="lib-table">
+            <table className="table">
               <tbody>
                 {imported.trees.map((t, i) => (
-                  <tr key={i} className={t.tree ? "lib-row" : undefined} onClick={t.tree ? () => openImported(t) : undefined}>
+                  <tr key={i} className={t.tree ? "is-clickable" : undefined} onClick={t.tree ? () => openImported(t) : undefined}>
                     <td><div className="lib-name">{t.name}</div></td>
                     <td className="lib-n">{t.tree ? `${t.n_gates} gates, ${t.n_events} events` : ""}</td>
-                    <td className="lib-date">{t.error || (t.notes?.length ? `${t.notes.length} note${t.notes.length > 1 ? "s" : ""}` : "")}</td>
+                    <td className="text-muted sm">{t.error || (t.notes?.length ? `${t.notes.length} note${t.notes.length > 1 ? "s" : ""}` : "")}</td>
                   </tr>
                 ))}
               </tbody>
             </table>
           </div>
-        </div>
+        </Card>
       )}
 
       <SectionList
@@ -137,7 +139,7 @@ export default function FaultTreeHome() {
           body: (
             <>
               Start from the top event (what must not happen) and add the gates and basic events beneath it, or import
-              one from Open-PSA or Galileo.
+              one from Open-PSA or Galileo. A block diagram draws its own tree: open the diagram and choose its Fault tree tab.
             </>
           ),
           action: newTree,
@@ -150,7 +152,7 @@ export default function FaultTreeHome() {
           <th key="a"><span className="sr-only">Actions</span></th>,
         ]}
         render={(t) => (
-          <tr key={t.id} className="lib-row" onClick={rowOpen(navigate, pathOf(t.id))}>
+          <tr key={t.id} className="is-clickable" onClick={rowOpen(navigate, pathOf(t.id))}>
             <td>
               <div className="lib-name">
                 <RowLink to={pathOf(t.id)}>{itemName(t)}</RowLink>
@@ -159,7 +161,7 @@ export default function FaultTreeHome() {
             </td>
             <td className="lib-n lib-opt">{t.n_gates}</td>
             <td className="lib-n lib-opt">{t.n_events}</td>
-            <td className="lib-date lib-opt">{relativeTime(t.updated_at || t.created_at)}</td>
+            <td className="text-muted sm lib-opt">{relativeTime(t.updated_at || t.created_at)}</td>
             <RowActions item={t} to={pathOf(t.id)} onDelete={() => onDelete(t)} actions={[
               !t.read_only && { id: "rename", label: "Rename…", onSelect: () => onRename(t) },
             ]} />

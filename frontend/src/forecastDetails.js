@@ -3,6 +3,9 @@
 // numbers are the server's (GET /api/maintenance/positions/{id}/forecast/details,
 // backend/maintenance/forecast_details.py, on RePyability): nothing here works out a date.
 import { dayText, failuresText, hoursText, moneyText, periodLabel, sig } from "./positionForecast.js";
+import { formatCount } from "./format.js";
+import { LEVEL_TEXT } from "./levels.js";
+import { sheetCsv } from "./csv.js";
 
 export const BASES = [
   { value: "calendar", label: "Calendar", title: "From today to a date, by day, week, month, quarter or year" },
@@ -28,8 +31,8 @@ export const GROUPS = [
   { value: "year", label: "Year" },
 ];
 
-export const HOURS_HORIZONS = [500, 1000, 2000, 5000, 10000].map((h) => ({ value: String(h), label: `${h.toLocaleString("en-GB")} h` }));
-export const EVERY = [50, 100, 250, 500, 1000].map((h) => ({ value: String(h), label: `${h.toLocaleString("en-GB")} h` }));
+export const HOURS_HORIZONS = [500, 1000, 2000, 5000, 10000].map((h) => ({ value: String(h), label: `${formatCount(h)} h` }));
+export const EVERY = [50, 100, 250, 500, 1000].map((h) => ({ value: String(h), label: `${formatCount(h)} h` }));
 
 export const PER_PAGE = 20;
 const MAX_ROWS = 400;
@@ -62,7 +65,7 @@ export function detailsQuery({ root = null, subject = {}, basis = null, months =
 // hours ("0 to 100 h").
 export function rowLabel(d, row, i) {
   if (d.basis === "hours") return `${sig(row.from_hours)} to ${sig(row.to_hours)} h`;
-  return periodLabel(row, d.period, i === 0);
+  return periodLabel(row, d.period, i === 0, i === (d.rows || []).length - 1);
 }
 
 // The meter reading a span of hours is at ("1,180 to 1,280 h on the meter").
@@ -87,17 +90,17 @@ const money0 = (v) => (v ? moneyText(v) : "—");
 export function columns(d) {
   const fails = d?.totals?.failures != null;
   const cols = [
-    { id: "tasks", label: d?.subject?.kind === "package" ? "Tasks done" : "Times done", title: "Each time a task is done (a package's visit counts each task on it)", cell: (r) => (r.tasks || 0).toLocaleString("en-GB"), csv: (r) => r.tasks || 0 },
+    { id: "tasks", label: d?.subject?.kind === "package" ? "Tasks done" : "Times done", title: "Each time a task is done (a package's visit counts each task on it)", cell: (r) => formatCount(r.tasks || 0), csv: (r) => r.tasks || 0 },
     { id: "labour_hours", label: "Labour", title: "Labour hours: each task's What it needs lines (people × hours)", cell: (r) => (r.labour_hours ? hoursText(r.labour_hours) : "—"), csv: (r) => r.labour_hours ?? "" },
     { id: "labour_cost", label: "Labour cost", title: "The labour at the trade rates", cell: (r) => money0(r.labour_cost), csv: (r) => r.labour_cost ?? "" },
     { id: "materials_cost", label: "Parts and consumables", title: "Each task's spares and consumables, at their cost", cell: (r) => money0(r.materials_cost), csv: (r) => r.materials_cost ?? "" },
-    { id: "visits_cost", label: "Visit cost", title: "Each visit's call-out and setup, once a visit (set on the package, or on a task in no package)", cell: (r) => money0(r.visits_cost), csv: (r) => r.visits_cost ?? "" },
+    { id: "visits_cost", label: "Visit cost", title: "Each visit's call-out and setup, once a visit (set on the package, or on a task in no package), and a shutdown's cost each shut", cell: (r) => money0(r.visits_cost), csv: (r) => r.visits_cost ?? "" },
     { id: "planned_cost", label: "Planned cost", title: "Labour, parts, visits and any typed cost the What it needs lines don't explain", cell: (r) => money0(r.planned_cost), csv: (r) => r.planned_cost ?? "" },
   ];
   if (fails) {
     cols.push(
-      { id: "failures", label: "Expected failures", title: "Expected failures of the failure modes forecast, with the 90% two-sided range (5th to 95th percentile)", cell: (r) => failuresText(r.failures, r.failures_range), csv: (r) => r.failures ?? "" },
-      { id: "failure_cost", label: "Failure cost", title: "Expected failures × what a failure costs, with the 90% two-sided range", cell: (r) => (r.failure_cost == null ? "—" : failureCostText(r)), csv: (r) => r.failure_cost ?? "" },
+      { id: "failures", label: "Expected failures", title: `Expected failures of the failure modes forecast, with the ${LEVEL_TEXT} two-sided range (5th to 95th percentile)`, cell: (r) => failuresText(r.failures, r.failures_range), csv: (r) => r.failures ?? "" },
+      { id: "failure_cost", label: "Failure cost", title: `Expected failures × what a failure costs, with the ${LEVEL_TEXT} two-sided range`, cell: (r) => (r.failure_cost == null ? "—" : failureCostText(r)), csv: (r) => r.failure_cost ?? "" },
     );
   }
   cols.push({ id: "total_cost", label: "Total", title: "Planned plus failure cost", cell: (r) => totalText(r, d?.totals), csv: (r) => r.total_cost ?? "" });
@@ -117,11 +120,6 @@ function failureCostText(r) {
     ? `${moneyText(r.failure_cost)} (${moneyText(range[0])} to ${moneyText(range[1])})` : moneyText(r.failure_cost);
 }
 
-const csvCell = (v) => {
-  const s = v == null ? "" : String(v);
-  return /[",\n]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
-};
-
 // The table as CSV: one line a row, then the totals; ranges in their own columns.
 export function detailsCsv(d) {
   const cols = columns(d);
@@ -135,7 +133,7 @@ export function detailsCsv(d) {
   const t = d.totals || {};
   out.push([...(d.basis === "hours" ? ["In all", "", "", ""] : ["In all", d.start, d.end]), ...cols.map((c) => c.csv(t)),
     ...(fails ? [t.failures_range?.[0] ?? "", t.failures_range?.[1] ?? "", t.cost_range?.[0] ?? "", t.cost_range?.[1] ?? ""] : [])]);
-  return out.map((line) => line.map(csvCell).join(",")).join("\n") + "\n";
+  return sheetCsv(out) + "\n";
 }
 
 // One page of When next: {items, page, pages, from, to, total} (page from 0, kept in range).
@@ -189,7 +187,7 @@ export function treeSummary(d, ids, { pkg = null } = {}) {
   const cost = priced.reduce((s, t) => s + Number(t.cost_each) * t.count, 0);
   return [
     next ? `${overdue ? "overdue, done first " : "next "}${dayText(next)}` : null,
-    `${n.toLocaleString("en-GB")} ${word} a year`,
+    `${formatCount(n)} ${word} a year`,
     priced.length ? `${moneyText(cost)} a year` : "cost not set",
     left.length ? `${left.length} not dated` : null,
   ].filter(Boolean).join(" · ");

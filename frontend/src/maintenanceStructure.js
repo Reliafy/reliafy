@@ -1,6 +1,7 @@
 // Product structure (Reliafy Maintenance, #435): parts made of parts. How a line's
 // quantity reads, the parts list as a forest of structures, and import and
 // "positions from structure" results in a sentence.
+import { roundSig } from "./format.js";
 
 const plural = (n, word, many = `${word}s`) => `${n} ${n === 1 ? word : many}`;
 
@@ -8,7 +9,7 @@ const plural = (n, word, many = `${word}s`) => `${n} ${n === 1 ? word : many}`;
 export function qtyNumber(q) {
   const n = Number(q);
   if (!Number.isFinite(n)) return "";
-  return String(Number.isInteger(n) ? n : Number(n.toPrecision(6)));
+  return String(Number.isInteger(n) ? n : roundSig(n, 6));
 }
 
 // "× 2" for a line's quantity (nothing for the top of a tree).
@@ -35,15 +36,6 @@ export function partsForest(parts = [], maxDepth = 20) {
   const roots = parts.filter((p) => (p.components || []).length > 0 && !inside.has(p.id) && !p.used_in);
   const loose = parts.filter((p) => !(p.components || []).length && !inside.has(p.id) && !p.used_in);
   return { roots: roots.map((p) => grow(p, null, 0, [])), loose };
-}
-
-// Every node's key in a tree (to expand them all).
-export function treeKeys(node, path = "", out = []) {
-  if (!node) return out;
-  const key = path ? `${path}/${node.id}` : node.id;
-  out.push(key);
-  for (const c of node.children || []) treeKeys(c, key, out);
-  return out;
 }
 
 // The indenture levels found in a structure tree, in the workspace list's order
@@ -99,4 +91,19 @@ export function positionsPlanSummary(result) {
   let text = bits.join(", ");
   if (c.skipped) text += `; ${plural(c.skipped, "line")} with part quantities (a consumable?) left off`;
   return `${text}.`;
+}
+
+// Where a part's stock to hold is worked out, for a part whose lead time, repair turnaround or service level has
+// been given: its own page has the settings and no figure. {text, links: [{to, label}]}, null for any other part.
+// used: GET /api/maintenance/parts/{id}/where-used.
+export function holdWay(part, used) {
+  if (part?.lead_time_days == null && part?.turnaround_days == null && part?.service_level == null) return null;
+  const at = [...new Map((used?.positions || []).map((p) => [p.position.id, p.position])).values()];
+  const fleet = { to: "/forecasts?new=1", label: "Size it for a fleet, from a saved life" };
+  if (!at.length) return { text: "Not worked out: it's on no position's parts list, and no item of it is fitted.", links: [fleet] };
+  return {
+    text: "Worked out in the Spares forecast of each position that uses it, from the life on it:",
+    links: [...at.slice(0, 3).map((p) => ({ to: `/forecasts/spares?from=${encodeURIComponent(`position:${p.id}`)}`,
+      label: [...(p.path || []), p.name].join(" \u203a ") })), ...(at.length > 3 ? [{ ...fleet, label: `Size all ${at.length} as a fleet` }] : [])],
+  };
 }

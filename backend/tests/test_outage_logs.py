@@ -92,6 +92,20 @@ def test_series_and_parallel_history_matches_the_hand_calculation():
     assert h["series"]["t"][:3] == [0, 100, 110] and h["series"]["up"][:3] == [1, 0, 1]
 
 
+def test_an_outage_ending_at_the_last_record_is_not_still_down():
+    """The last record sets the window's end: a block back up at that moment has been repaired."""
+    csv = "asset,down,up\nPump A,100,110\nValve B,200,230\n"
+    log = ol.parse_log(csv, GRAPH, window_start=0)
+    assert log["window"]["end"] == 230
+    h = ol.system_history(GRAPH, {**log, "_id": "log"})
+    assert h["outages"][-1]["end"] == 230 and h["outages"][-1]["ongoing"] is False
+    assert h["kpis"]["ongoing"] is False and not any(b["ongoing"] for b in h["bars"])
+    # Back up only after the window closed, it was still down then.
+    log = ol.parse_log(csv, GRAPH, window_start=0, window_end=220)
+    h = ol.system_history(GRAPH, {**log, "_id": "log"})
+    assert h["outages"][-1]["ongoing"] is True and h["bars"][-1]["ongoing"] is True
+
+
 def test_planned_outages_are_counted_apart():
     text = "asset,start,end,planned\nPump A,100,110,yes\nValve B,200,230,no\n"
     _, h = _history(text)
@@ -367,6 +381,28 @@ def test_fit_models_returns_block_models():
     assert pump["repair"]["distribution_id"] == "lognormal"
     valve = next(c for c in fit["components"] if c["node_id"] == "b")
     assert "at least 2" in valve["life"]["error"]
+    beta = next(p for p in pump["life"]["params"] if p["name"] == "beta")
+    assert beta["ci"][0] < beta["value"] < beta["ci"][1] and pump["life"]["ci_level"] == 0.9
+    assert "ci" not in str(pump["life"]["model"]["params"])  # the block takes the point values
+
+
+def test_a_block_with_few_failures_gets_an_exponential_and_a_warning():
+    """#1176 (ANL-J10): a heat exchanger down twice, a few hours apart in up time, then running. A Weibull
+    from 2 failures gave beta 254 with no warning. With fewer than 5 failures the block gets an exponential
+    (one parameter): its rate is failures / total up time, by hand 2 / (3,350 + 3,372 + 3,400) = 1.976e-4
+    an hour, with the warning saying why."""
+    lines = ["Pump A,3350,3360", "Pump A,6732,6742"]
+    parsed = ol.parse_log("asset,start,end\n" + "\n".join(lines), GRAPH, window_start=0, window_end=10142)
+    fit = ol.fit_models(GRAPH, {**parsed, "_id": "x"})
+    hx = next(c for c in fit["components"] if c["node_id"] == "a")
+    life = hx["life"]
+    assert (life["failures"], life["censored"]) == (2, 1)
+    assert life["distribution_id"] == "exponential"
+    [rate] = life["params"]
+    assert rate["value"] == pytest.approx(2 / (3350 + 3372 + 3400), rel=1e-6)
+    assert rate["ci"][0] < rate["value"] < rate["ci"][1]
+    assert "Only 2 failures" in life["warning"] and "exponential" in life["warning"]
+    assert hx["repair"]["distribution_id"] == "exponential" and "Only 2 completed repairs" in hx["repair"]["warning"]
 
 
 # ---- REST: owner-only, samples refused, the cap -------------------------------------------

@@ -52,7 +52,7 @@ export default function TriggerFields({ task, trig, setTrig, busy, onBack, backL
       )}
       <Checkbox className="rim-check" checked={trig.withInterval} disabled={busy} onChange={setT("withInterval")}
                 label="Keep the interval too (whichever comes first)" />
-      {!trig.withInterval && <p className="rw-fhelp">It waits for the event: never overdue, and each event raises one work order.</p>}
+      {!trig.withInterval && <p className="rw-fhelp text-muted xs">It waits for the event: never overdue, and each event raises one work order.</p>}
     </fieldset>
   );
 }

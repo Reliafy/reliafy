@@ -4,6 +4,7 @@ import { portalHost } from "../fullScreen.js";
 import { placeMenu } from "../menuPlace.js";
 import "./ColumnFilter.css";
 import { Checkbox } from "./ui/Controls.jsx";
+import { formatCount } from "../format.js";
 
 // A tree-table column's filter (docs/design-system/components/ColumnFilter.md): a small funnel in
 // the column's header that opens a list of the values in that column, each with how many rows
@@ -97,7 +98,7 @@ export default function ColumnFilter({ label, facets, chosen = {}, onChange, onC
                             checked={on} onChange={(e) => toggle(f, v.value, e.target.checked)}
                             label={<>
                               <span className="cf-lbl" title={v.label}>{v.label}</span>
-                              <span className="cf-n" aria-label={`${v.count} ${v.count === 1 ? "row" : "rows"}`}>{v.count.toLocaleString("en-AU")}</span>
+                              <span className="cf-n" aria-label={`${v.count} ${v.count === 1 ? "row" : "rows"}`}>{formatCount(v.count)}</span>
                             </>} />
                 );
               })}

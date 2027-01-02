@@ -84,6 +84,9 @@ test("parameters say the interval's level and that it is two-sided", () => {
 test("file names drop characters a file can't hold", () => {
   assert.equal(csvFileName('Pumps / "A"', "B-lives"), "Pumps A B-lives.csv");
   assert.equal(csvFileName("", ""), "download.csv");
+  // What's in it isn't said twice, and another kind of file is named the same way.
+  assert.equal(csvFileName("Pump forecast", "forecast"), "Pump forecast.csv");
+  assert.equal(csvFileName("Pump life", "probability plot", "png"), "Pump life probability plot.png");
 });
 
 test("each combination's own band fills its rows", () => {

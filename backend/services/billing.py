@@ -28,11 +28,7 @@ import math
 from datetime import datetime, timedelta, timezone
 
 from backend import config
-from backend.config import SAMPLE_OWNER
-
-
-def _now():
-    return datetime.now(timezone.utc)
+from backend.clock import utc_now as _now
 
 
 def _ledger(db, uid: str, kind: str, millicents: int, reason: str, ref: str = "") -> None:
@@ -451,13 +447,28 @@ MODEL_COLLECTIONS = ("models", "recurrent_models", "alt_models")
 
 def owned_count(db, uid: str, collection: str) -> int:
     """Count items the user actually owns (shared samples don't count). The
-    "models" kind is all three saved model kinds together."""
+    "models" kind is all three saved model kinds together. The tree's lines and
+    failure reports are counted in the user's own maintenance workspace."""
+    if collection in MAINTENANCE_KINDS:
+        count = _GRAPH_COUNTS.get(collection)
+        return count(uid) if count is not None and config.MAINTENANCE_ENABLED else 0
     names = MODEL_COLLECTIONS if collection == "models" else (collection,)
     return sum(db[name].count_documents({"owner_id": uid}) for name in names)
 
 
+# Kept in the maintenance graph, not a collection (backend/maintenance/core/free_caps.py):
+# counted by the function Maintenance registers (services never import it).
+MAINTENANCE_KINDS = ("tree_lines", "failure_reports")
+_GRAPH_COUNTS: dict = {}
+
+
+def register_graph_count(kind: str, count) -> None:
+    """How to count ``kind`` (one of MAINTENANCE_KINDS) for a user: ``count(uid) -> int``."""
+    _GRAPH_COUNTS[kind] = count
+
 CAPPED_KINDS = ("datasets", "models", "rbds", "degradation_models", "tracked_items", "rcm_studies", "fleets",
-                "outage_logs", "fault_trees", "reliability_predictions", "maintainability_predictions")
+                "outage_logs", "fault_trees", "reliability_predictions", "maintainability_predictions",
+                "tree_lines", "failure_reports")
 
 
 def plan_caps(plan: str) -> dict | None:
@@ -482,11 +493,13 @@ _CAP_NOUNS = {
     "degradation_models": ("degradation model", "degradation models"),
     "tracked_items": ("tracked item", "tracked items"),
     "rcm_studies": ("RCM study", "RCM studies"),
-    "fleets": ("failure forecast", "failure forecasts"),
+    "fleets": ("fleet forecast", "fleet forecasts"),
     "outage_logs": ("outage log", "outage logs"),
     "fault_trees": ("saved fault tree", "saved fault trees"),
     "reliability_predictions": ("saved reliability prediction", "saved reliability predictions"),
     "maintainability_predictions": ("saved maintainability prediction", "saved maintainability predictions"),
+    "tree_lines": ("line in the asset tree", "lines in the asset tree"),
+    "failure_reports": ("failure report", "failure reports"),
 }
 
 
@@ -499,8 +512,16 @@ def cap_message(db, uid: str, kind: str) -> str:
     which = "Agent plan" if plan == "agent" else "free-plan"
     return (
         f"You've reached the {which} limit of {cap} {one if cap == 1 else many}. "
-        f"Upgrade to Pro for unlimited {many.removeprefix('saved ')}."
+        f"Pro has unlimited {many.removeprefix('saved ')}, or {delete_to_add(owned_count(db, uid, kind), cap)}."
     )
+
+
+def delete_to_add(used: int, cap: int) -> str:
+    """What to delete to save another: one at the limit, more when an account that was on Pro is over
+    it. The page says the same (``overCapText`` in plan.js)."""
+    if used <= cap:
+        return "delete one you no longer need"
+    return f"delete {used - cap + 1} you no longer need to save another. You have {used}, and they all stay"
 
 
 def would_exceed_cap(db, uid: str, kind: str) -> bool:
@@ -540,7 +561,7 @@ def cap_room_message(db, uid: str, kind: str, wanted: int) -> str:
     return (
         f"This would save {wanted} {many.removeprefix('saved ')}, but your {which} allows {cap} "
         f"{one if cap == 1 else many} and only {room} more fit{'s' if room == 1 else ''}. Nothing was saved. "
-        f"Upgrade to Pro for unlimited {many.removeprefix('saved ')}, or delete some you no longer need."
+        f"Pro has unlimited {many.removeprefix('saved ')}, or delete some you no longer need."
     )
 
 
@@ -605,6 +626,22 @@ def libraries_allowed(db, user: dict) -> bool:
     same people as :func:`premium_compute_allowed` (operators, self-hosted
     installs, Pro and complimentary Pro). Reading and using public libraries
     needs no plan."""
+    return premium_compute_allowed(db, user)
+
+
+# Issues of a report: reports and links to them are free; keeping a copy that never changes is Pro.
+# One already made stays: it opens, its links open and it can be deleted on any plan.
+REPORT_ISSUES_PRO_MESSAGE = (
+    "Issuing a report is part of Reliafy Pro: keep a numbered, dated copy that never changes, and share it with "
+    "a link of its own. Reports and their live links stay free. Upgrade to Pro to issue this one."
+)
+REPORT_ISSUES_PRO_PAYLOAD = {"detail": REPORT_ISSUES_PRO_MESSAGE, "code": "pro_required", "upgrade": True,
+                             "feature": "report_issues"}
+
+
+def report_issues_allowed(db, user: dict) -> bool:
+    """Whether this user may issue a report: the same people as :func:`premium_compute_allowed`
+    (operators, self-hosted installs, Pro and complimentary Pro)."""
     return premium_compute_allowed(db, user)
 
 
@@ -760,6 +797,8 @@ def usage_summary(db, uid: str, admin: bool = False) -> dict:
     (operator accounts) reports MCP use without quotas, as they have none.
     ``mcp`` is the MCP tool-call quota: Free's monthly allowance or a
     grandfathered Agent subscriber's daily quota (``quota`` is None for Pro)."""
+    from backend.services import rbd_runs
+
     acct = account(db, uid)
     plan = acct["active_plan"]
     return {
@@ -778,6 +817,9 @@ def usage_summary(db, uid: str, admin: bool = False) -> dict:
         # Free's MCP allowance per UTC month, for the Free vs Pro comparison.
         "mcp_free_monthly_calls": config.MCP_FREE_MONTHLY_CALLS,
         "pro_monthly_credit_cents": config.PRO_MONTHLY_CREDIT_CENTS,
+        # Free's quick availability simulations a day, and how long each plan keeps finished runs.
+        "free_sims_per_day": config.FREE_SIMS_PER_DAY,
+        "run_days": {"free": rbd_runs.ttl_days(), "pro": rbd_runs.pro_ttl_days()},
         "usage": {kind: owned_count(db, uid, kind) for kind in CAPPED_KINDS},
         "packs": config.CREDIT_PACKS,
     }

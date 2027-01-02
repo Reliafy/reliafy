@@ -1,6 +1,7 @@
+import { RunButton } from "./ToolPage.jsx";
 import { useEffect, useRef, useState } from "react";
 import { ComputeWait } from "./StrategyTool.jsx";
-import { Link, useLocation } from "react-router-dom";
+import { useLocation } from "react-router-dom";
 import ModelPicker from "./ModelPicker.jsx";
 import Select from "./Select.jsx";
 import CalendarReplacementResult from "./CalendarReplacementResult.jsx";
@@ -9,20 +10,25 @@ import { analysisName } from "../modelNext.js";
 import { savedInputs } from "../analysisInputs.js";
 import { calendarNext, calendarReplacement, cancelRbdJob, getRbdJob } from "../api.js";
 import { CANCELLED_TEXT, createRunGuard } from "../jobCancel.js";
+import { pollJob } from "../jobPolling.js";
 import { modelFromSearch } from "../modelNext.js";
 import { formatNumber, formatPercent } from "../format.js";
 import { unitInText } from "./unitText.js";
 import { useCurrency } from "../WorkspaceProvider.jsx";
 import { costLabel, formatCost } from "../money.js";
 import {
-  EVERY_UNITS, METHODS, TIME_UNITS, buildRequest, formatDate, localToday, newShut, timeUnit,
+  EVERY_UNITS, METHODS, TIME_UNITS, buildRequest, calendarClock, formatDate, localToday, newShut, timeUnit,
 } from "../calendarReplacement.js";
 import "./CalendarReplacement.css";
 import { useProTags } from "./ProTag.jsx";
 import { DateInput } from "./ui/DateTimeInput.jsx";
+import Fold from "./ui/Fold.jsx";
+import Callout from "./ui/Callout.jsx";
+import Field from "./ui/Field.jsx";
+import { TextArea, TextInput } from "./ui/Controls.jsx";
+import { QuantityInput } from "./ui/QuantityInput.jsx";
+import ProPrompt from "./ui/ProPrompt.jsx";
 
-const POLL_FIRST_MS = 1500;
-const POLL_MAX_MS = 6000;
 
 // Strategy › Replacement, "Shutdown calendar": when replacing costs less at the
 // shuts than between them, the long-run best rule (replace at a shut if the
@@ -106,35 +112,19 @@ export default function CalendarReplacement({ modelId = null, failure = null, ex
   const jobId = job?.job_id;
   useEffect(() => {
     if (!jobId) return undefined;
-    let cancelled = false;
-    let timer = null;
-    let delay = POLL_FIRST_MS;
-    let failures = 0;
-    const poll = async () => {
-      try {
-        const view = await getRbdJob(jobId);
-        if (cancelled) return;
-        failures = 0;
-        if (view.status === "done") { setJob(null); setResult(view.result); setLoading(false); return; }
-        if (view.status === "failed") {
-          setJob(null); setLoading(false); setError(view.error || "The calculation failed.");
-          return;
-        }
-        if (view.status === "cancelled") { setJob(null); setLoading(false); setCancelNote(CANCELLED_TEXT); return; }
-        setJob((prev) => (prev && prev.job_id === jobId ? { ...prev, ...view } : prev));
-      } catch (err) {
-        if (cancelled) return;
-        if (err.status === 404 || ++failures >= 6) {
-          setJob(null); setLoading(false);
-          setError(err.status === 404 ? "The calculation was lost — run it again." : err.message);
-          return;
-        }
+    return pollJob(() => getRbdJob(jobId), (view) => {
+      if (view.status === "done") { setJob(null); setResult(view.result); setLoading(false); return true; }
+      if (view.status === "failed") {
+        setJob(null); setLoading(false); setError(view.error || "The calculation failed.");
+        return true;
       }
-      delay = Math.min(delay * 1.3, POLL_MAX_MS);
-      timer = setTimeout(poll, delay);
-    };
-    timer = setTimeout(poll, POLL_FIRST_MS);
-    return () => { cancelled = true; clearTimeout(timer); };
+      if (view.status === "cancelled") { setJob(null); setLoading(false); setCancelNote(CANCELLED_TEXT); return true; }
+      setJob((prev) => (prev && prev.job_id === jobId ? { ...prev, ...view } : prev));
+      return false;
+    }, (err) => {
+      setJob(null); setLoading(false);
+      setError(err.status === 404 ? "The calculation was lost — run it again." : err.message);
+    });
   }, [jobId]);
 
   return (
@@ -143,57 +133,46 @@ export default function CalendarReplacement({ modelId = null, failure = null, ex
         <ModelPicker key={wanted || ""} label="Life model (non-repairable or degradation)" value={model} onChange={pickModel} preferSaved degradationModels
                      wanted={wanted} />
         <div className="strategy-costs">
-          <label className="calc-t">
-            <span>Model time unit</span>
+          <Field label="Model time unit">
             <Select value={unit} onChange={setUnit} ariaLabel="Model time unit" placeholder="Choose…"
                     options={TIME_UNITS.map((t) => ({ value: t, label: t }))} />
-          </label>
-          <label className="calc-t">
-            <span>Today (time 0)</span>
+          </Field>
+          <Field label="Today (time 0)">
             <DateInput value={today} onChange={(e) => setToday(e.target.value || today0)} />
-          </label>
+          </Field>
         </div>
 
         <h3 className="cal-h">Shuts</h3>
-        <p className="muted-line">Times when replacing the part is cheaper: shutdowns, turnarounds, weekly stops.</p>
+        <p className="text-muted">Times when replacing the part is cheaper: shutdowns, turnarounds, weekly stops.</p>
         <div className="cal-shuts">
           {shuts.map((s, i) => (
             <fieldset key={i} className="cal-shut" aria-label={`Shut ${i + 1}`}>
-              <label className="calc-t">
-                <span>Name</span>
-                <input type="text" value={s.name} onChange={(e) => setShut(i, { name: e.target.value })} />
-              </label>
-              <label className="calc-t">
-                <span>{costLabel("Replacing at it costs", currency)}</span>
-                <input type="number" inputMode="decimal" min="0" step="any" value={s.cost}
-                       onChange={(e) => setShut(i, { cost: e.target.value })} />
-              </label>
-              <label className="calc-t">
-                <span>When</span>
+              <Field label="Name" className="cal-name">
+                <TextInput value={s.name} onChange={(e) => setShut(i, { name: e.target.value })} />
+              </Field>
+              <Field label={costLabel("Replacing at it costs", currency)} className="cal-cost">
+                <TextInput type="number" inputMode="decimal" min="0" step="any" value={s.cost}
+                           onChange={(e) => setShut(i, { cost: e.target.value })} />
+              </Field>
+              <Field label="When">
                 <Select value={s.how} onChange={(v) => setShut(i, { how: v })} ariaLabel={`When ${s.name} comes`}
                         options={[{ value: "every", label: "Repeats" }, { value: "dates", label: "On dates" }]} />
-              </label>
+              </Field>
               {s.how === "dates" ? (
-                <label className="calc-t cal-dates">
-                  <span>Dates (YYYY-MM-DD, one per line)</span>
-                  <textarea rows={3} value={s.dates} onChange={(e) => setShut(i, { dates: e.target.value })} />
-                </label>
+                <Field label="Dates (YYYY-MM-DD, one per line)" className="cal-dates">
+                  <TextArea rows={3} value={s.dates} onChange={(e) => setShut(i, { dates: e.target.value })} />
+                </Field>
               ) : (
                 <>
-                  <label className="calc-t cal-every">
-                    <span>Every</span>
-                    <span className="cal-every-row">
-                      <input type="number" inputMode="decimal" min="0" step="any" value={s.every}
-                             aria-label={`Every how many ${s.everyUnit}`}
-                             onChange={(e) => setShut(i, { every: e.target.value })} />
-                      <Select value={s.everyUnit} onChange={(v) => setShut(i, { everyUnit: v })}
-                              ariaLabel="Every unit" options={EVERY_UNITS.map((x) => ({ value: x, label: x }))} />
-                    </span>
-                  </label>
-                  <label className="calc-t">
-                    <span>Starting</span>
+                  <Field label="Every">
+                    <QuantityInput label={`Every how many ${s.everyUnit}`} value={s.every} min="0" chars={5}
+                                   onChange={(v) => setShut(i, { every: v })}
+                                   units={EVERY_UNITS} unit={s.everyUnit} unitLabel="Every unit"
+                                   onUnitChange={(v) => setShut(i, { everyUnit: v })} />
+                  </Field>
+                  <Field label="Starting">
                     <DateInput value={s.start} onChange={(e) => setShut(i, { start: e.target.value })} />
-                  </label>
+                  </Field>
                 </>
               )}
               {shuts.length > 1 && (
@@ -209,66 +188,56 @@ export default function CalendarReplacement({ modelId = null, failure = null, ex
         )}
 
         <div className="strategy-costs">
-          <label className="calc-t">
-            <span>{costLabel("Failure (unplanned) cost", currency)}</span>
-            <input type="number" inputMode="decimal" min="0" step="any" value={failureCost}
-                   onChange={(e) => setFailureCost(e.target.value)} />
-          </label>
-          <label className="calc-t">
-            <span>{costLabel("Replacing between shuts costs", currency)}</span>
-            <input type="number" inputMode="decimal" min="0" step="any" value={anytimeCost} placeholder="not allowed"
-                   onChange={(e) => setAnytimeCost(e.target.value)} />
-          </label>
+          <Field label={costLabel("Failure (unplanned) cost", currency)}>
+            <TextInput type="number" inputMode="decimal" min="0" step="any" value={failureCost}
+                       onChange={(e) => setFailureCost(e.target.value)} />
+          </Field>
+          <Field label={costLabel("Replacing between shuts costs", currency)}>
+            <TextInput type="number" inputMode="decimal" min="0" step="any" value={anytimeCost} placeholder="not allowed"
+                       onChange={(e) => setAnytimeCost(e.target.value)} />
+          </Field>
         </div>
-        <details className="cal-advanced">
-          <summary>Method and limits</summary>
+        <Fold className="cal-advanced" title="Method and limits"
+              summary={[METHODS.find((m) => m.value === method)?.label, maxAge !== "" && maxAge != null ? `oldest age ${maxAge}${u ? ` ${u}` : ""}` : null]
+                .filter(Boolean).join(" · ")}>
           <div className="strategy-costs">
-            <label className="calc-t">
-              <span>Method</span>
+            <Field label="Method">
               <Select value={method} onChange={setMethod} ariaLabel="Method"
                       options={METHODS.map((m) => ({ value: m.value, label: m.pro && proTags ? `${m.label} · Pro` : m.label, hint: m.hint }))} />
-            </label>
-            <label className="calc-t">
-              <span>Oldest age to consider{u ? ` (${u})` : ""}</span>
-              <input type="number" inputMode="decimal" min="0" step="any" value={maxAge} placeholder="automatic"
-                     onChange={(e) => setMaxAge(e.target.value)} />
-            </label>
+            </Field>
+            <Field label="Oldest age to consider">
+              <QuantityInput label="Oldest age to consider" value={maxAge} min="0" placeholder="automatic" chars={8}
+                             unit={u || undefined} onChange={setMaxAge} />
+            </Field>
           </div>
-        </details>
-        <p className="muted-line">
+        </Fold>
+        <p className="text-muted">
           {result?.clock ? result.convention : (
             <>
-              Today ({formatDate(today)}) is time 0. Dates become model time at 24 hours, 7 days, an average month
-              (365.25/12 days) or 365.25 days per unit.
-              {extraInputs?.position_id ? " A model in hours runs at this position's duty (all the time where it has none)." : ""}
+              Today ({formatDate(today)}) is time 0. {calendarClock(unit, !!extraInputs?.position_id)}
             </>
           )}
         </p>
-        <div className="strategy-costs">
-          <button onClick={run} disabled={loading}>{loading ? "Computing…" : "Compute"}</button>
+        <RunButton onClick={run} busy={loading}>
           {loading && <button type="button" className="secondary" onClick={cancel}>Cancel</button>}
-        </div>
+        </RunButton>
       </div>
 
       <ComputeWait running={loading && !job} doing="Working out the best rule over the calendar, exactly" />
-      {cancelNote && !loading && <p className="hint" role="status">{cancelNote}</p>}
+      {cancelNote && !loading && <p className="text-muted" role="status">{cancelNote}</p>}
       {loading && job && (
-        <p className="hint" role="status" aria-live="polite">
+        <p className="text-muted" role="status" aria-live="polite">
           {job.status === "running" ? "Sampling the calendar: this usually takes about a minute…"
             : job.queue_position ? `Queued for the calculation service (${job.queue_position} ahead)…`
               : "Queued for the calculation service…"}
         </p>
       )}
       {needsPro && (
-        <div className="card note" role="status">
-          <p className="m-0">
-            <b>Sampling is part of Pro.</b> It runs the calendar many times on Reliafy's calculation service. The
-            exact methods are free.
-          </p>
-          <div className="rbd-upgrade-actions"><Link className="cta cta-solid" to="/billing">Upgrade to Pro</Link></div>
-        </div>
+        <ProPrompt title="Sampling is part of Pro.">
+          It runs the calendar many times on Reliafy's calculation service. The exact methods are free.
+        </ProPrompt>
       )}
-      {error && <div className="error">{error}</div>}
+      {error && <Callout tone="danger">{error}</Callout>}
 
       {result && (
         <>
@@ -314,34 +283,35 @@ function UnitNow({ body, unit }) {
   return (
     <section className="cal-block cal-now cal-form" data-testid="calendar-unit-now">
       <h3>One unit now</h3>
-      <p className="muted-line">The unit in service: replace it now, at the next shut, the one after, or later?</p>
+      <p className="text-muted">The unit in service: replace it now, at the next shut, the one after, or later?</p>
       <div className="strategy-costs">
-        <label className="calc-t">
-          <span>Its age today ({u})</span>
-          <input type="number" inputMode="decimal" min="0" step="any" value={age}
-                 onChange={(e) => setAge(e.target.value)} />
-        </label>
-        <label className="calc-t">
-          <span>{costLabel("Replacing it now costs", currency)}</span>
-          <input type="number" inputMode="decimal" min="0" step="any" value={nowCost} placeholder="default"
-                 onChange={(e) => setNowCost(e.target.value)} />
-        </label>
+        <Field label="Its age today">
+          <QuantityInput label="Its age today" value={age} min="0" chars={8} unit={u || undefined} onChange={setAge} />
+        </Field>
+        <Field label={costLabel("Replacing it now costs", currency)}>
+          <TextInput type="number" inputMode="decimal" min="0" step="any" value={nowCost} placeholder="default"
+                     onChange={(e) => setNowCost(e.target.value)} />
+        </Field>
         <button className="secondary" onClick={check} disabled={busy}>{busy ? "Checking…" : "Check this unit"}</button>
       </div>
       <ComputeWait running={busy} doing="Pricing each choice for this unit" />
-      {error && <div className="error">{error}</div>}
+      {error && <Callout tone="danger">{error}</Callout>}
       {out && (
         <>
-          <p className="cal-now-answer"><b>{out.recommendation}</b></p>
+          {/* Labelled figures, not the server's recommendation sentence: the lowest-cost row is marked below. */}
+          <p className="cal-now-answer">
+            Lowest net cost: <b>{out.best?.label || "—"}</b>
+            {out.replace_from_age != null && <> · replace now once older than <b>{formatNumber(out.replace_from_age)}{u ? ` ${u}` : ""}</b></>}
+          </p>
           {/* Said before the table: a net cost below the price reads as an error otherwise. */}
-          <p className="muted-line" data-testid="cal-now-net-note">
+          <p className="text-muted" data-testid="cal-now-net-note">
             Net cost = the price (or the failure cost, if it fails first, weighted by that chance), less the value of
             the time the unit keeps serving, at the calendar's long-run rate of {formatCost(out.cost_per_year, currency)} a
             year. That credit for the time served is why a net cost can be below the price. Lower is better; compare
             the rows, not the price.
           </p>
           <div className="table-scroll">
-            <table className="mini-table">
+            <table className="table table-compact table-numbers">
               <thead><tr><th>Choice</th><th>Price</th><th>Chance it fails first</th><th>Net cost (against the long-run rate)</th><th>Replace now instead once older than</th></tr></thead>
               <tbody>
                 {out.choices.map((c, i) => (
@@ -356,7 +326,7 @@ function UnitNow({ body, unit }) {
               </tbody>
             </table>
           </div>
-          {out.policy_next && <p className="muted-line">{out.policy_next.text}</p>}
+          {out.policy_next && <p className="text-muted">{out.policy_next.text}</p>}
         </>
       )}
     </section>

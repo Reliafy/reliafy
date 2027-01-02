@@ -2,11 +2,15 @@ import { useEffect, useMemo, useState } from "react";
 import ModelPicker from "./ModelPicker.jsx";
 import SegmentedControl from "./ui/SegmentedControl.jsx";
 import ChoiceChips from "./ui/ChoiceChips.jsx";
-import { lifeLine } from "./rbdModelText.js";
+import Fold from "./ui/Fold.jsx";
+import { lifeLine, meanLifeName } from "./rbdModelText.js";
 import { standbyRoute } from "../api.js";
 import { describeStandby, MAX_OWN_UNITS, standbyUnits, tidyOwn } from "../standbyWords.js";
 import "./RbdBlockOptions.css";
-import { Checkbox } from "./ui/Controls.jsx";
+import { Checkbox, TextInput } from "./ui/Controls.jsx";
+import { formatCount } from "../format.js";
+import Field from "./ui/Field.jsx";
+import { InlineError } from "./ui/Callout.jsx";
 
 // The standby settings of a standby block (#84, #363: standby as plants run
 // it): how many units run (k), how many spares, how they wait (cold, warm at
@@ -44,7 +48,7 @@ function UnitRow({ unit, timeUnit, fallback, onChange, shared = false }) {
   const [own, setOwn] = useState(unit.own);
   return (
     <li className="standby-unit">
-      <div className="standby-unit-head">
+      <div className="cluster justify-between">
         <span className="standby-unit-name">{unit.label}</span>
         <ChoiceChips
           label={`${unit.label}: which model`}
@@ -60,21 +64,30 @@ function UnitRow({ unit, timeUnit, fallback, onChange, shared = false }) {
           ]}
         />
       </div>
-      {own ? (
+      {own && unit.model?.kind === "subsystem" ? (
+        // A whole saved diagram as the unit (built from the product structure): named, not picked.
+        <p className="text-muted sm standby-unit-model">{lifeLine(unit.model, timeUnit)}</p>
+      ) : own ? (
         <ModelPicker
           label={unit.role === "every" ? "Every spare's non-repairable model" : `${unit.label}'s non-repairable model`}
           value={unit.own ? unit.model : null}
           onChange={onChange}
           rbdBlock
           unit={timeUnit}
-          meanEntry="Mean life, MTBF"
+          meanEntry={`Mean life, ${meanLifeName(false)}`}
           autoPick={false}
         />
       ) : (
-        <p className="hint standby-unit-model">{fallback ? lifeLine(fallback, timeUnit) : "No model yet"}</p>
+        <p className="text-muted sm standby-unit-model">{fallback ? lifeLine(fallback, timeUnit) : "No model yet"}</p>
       )}
     </li>
   );
+}
+
+// Folded, what "Units that differ" holds: "2 with a model of their own"; "" when none has.
+function ownSummary(units, standbyModel) {
+  const own = units.filter((u) => u.own).length + (standbyModel ? 1 : 0);
+  return own ? `${own} with a model of ${own === 1 ? "its" : "their"} own` : "";
 }
 
 export default function StandbySettings({ initial, model, repairable = false, unit = "", label = "", onChange }) {
@@ -169,70 +182,66 @@ export default function StandbySettings({ initial, model, repairable = false, un
         <b>{words.charAt(0).toUpperCase() + words.slice(1)}.</b>
       </p>
       {!repairable && route && (
-        <div className={`standby-route${route.route === "simulated" ? " is-sim" : ""}`} role="status">
+        <div className={`standby-route stack${route.route === "simulated" ? " is-sim" : ""}`} role="status">
           {exact && route.route !== "error" && (
-            <p className="hint">
+            <p className="text-muted sm">
               Worked out {route.route === "exact" ? "exactly" : "numerically"} — free.
             </p>
           )}
-          {route.route === "error" && <p className="hint rbd-limit">{route.reason}</p>}
+          {route.route === "error" && <InlineError warning>{route.reason}</InlineError>}
           {route.route === "simulated" && (
             <>
-              <p className="rbd-limit">{route.reason}</p>
+              <InlineError warning>{route.reason}</InlineError>
               <Checkbox className="rbd-instant-repair" checked={simulate} onChange={(e) => setSimulate(e.target.checked)}
                 label={<span>
-                  Simulate this block <span className="muted">— Pro: its reliability is estimated from{" "}
-                  {Number(route.lives || 200000).toLocaleString("en-GB")} simulated lifetimes, the same every run</span>
+                  Simulate this block <span className="text-muted">— Pro: its reliability is estimated from{" "}
+                  {formatCount(route.lives || 200000)} simulated lifetimes, the same every run</span>
                 </span>} />
             </>
           )}
         </div>
       )}
       <div className="param-fields">
-        <label className="param-field" title="How many units must run at once: 2 running and 1 spare is a 2-of-3 duty/standby train.">
-          <span>Units running</span>
-          <input type="number" inputMode="numeric" min="1" step="1" value={running} onChange={(e) => setRunning(e.target.value)} />
-        </label>
-        <label className="param-field">
-          <span>Spares</span>
-          <input type="number" inputMode="numeric" min="1" step="1" value={spares} onChange={(e) => setSpares(e.target.value)} />
-        </label>
+        <Field label="Units running" title="How many units must run at once: 2 running and 1 spare is a 2-of-3 duty/standby train." size="compact">
+          <TextInput type="number" inputMode="numeric" min="1" step="1" value={running} onChange={(e) => setRunning(e.target.value)} />
+        </Field>
+        <Field label="Spares" size="compact" help="On standby, or on the shelf.">
+          <TextInput type="number" inputMode="numeric" min="1" step="1" value={spares} onChange={(e) => setSpares(e.target.value)} />
+        </Field>
         {kind === "warm" && (
-          <label className="param-field" title="How fast an idle spare ages relative to a running one: 0 is cold, 1 is hot. 0.3 ages a waiting spare at 30% of the running rate.">
-            <span>Dormancy factor</span>
-            <input type="number" inputMode="decimal" step="any" min="0" max="1" value={dormancy}
-                   onChange={(e) => setDormancy(e.target.value)} />
-          </label>
+          <Field label="Dormancy factor" title="How fast an idle spare ages relative to a running one: 0 is cold, 1 is hot. 0.3 ages a waiting spare at 30% of the running rate." size="compact">
+            <TextInput type="number" inputMode="decimal" step="any" min="0" max="1" value={dormancy}
+                       onChange={(e) => setDormancy(e.target.value)} />
+          </Field>
         )}
         {takesStart && (
-          <label className="param-field" title="The chance a spare starts when it's switched in. A spare that fails to start is skipped and the next one is tried. 1 means every spare starts; 0.99 is one failed start in 100.">
-            <span>Chance a spare starts</span>
-            <input type="number" inputMode="decimal" step="any" min="0" max="1" value={startProb}
-                   onChange={(e) => setStartProb(e.target.value)} />
-          </label>
+          <Field label="Chance a spare starts" title="The chance a spare starts when it's switched in. A spare that fails to start is skipped and the next one is tried. 1 means every spare starts; 0.99 is one failed start in 100." size="compact">
+            <TextInput type="number" inputMode="decimal" step="any" min="0" max="1" value={startProb}
+                       onChange={(e) => setStartProb(e.target.value)} />
+          </Field>
         )}
       </div>
-      {!validRunning && <p className="hint rbd-limit" role="alert">Units running must be a whole number, 1 or more.</p>}
-      {!validSpares && <p className="hint rbd-limit" role="alert">Spares must be a whole number, 1 or more.</p>}
-      {!validDorm && <p className="hint rbd-limit" role="alert">A warm spare's dormancy factor is between 0 and 1, e.g. 0.3.</p>}
-      {!validProb && <p className="hint rbd-limit" role="alert">The chance a spare starts is between 0 and 1, e.g. 0.97.</p>}
-      {takesStart && <p className="hint standby-start-hint">{COLD_START_HINT}</p>}
-      <div className="standby-kind">
+      {!validRunning && <InlineError>Units running must be a whole number, 1 or more.</InlineError>}
+      {!validSpares && <InlineError>Spares must be a whole number, 1 or more.</InlineError>}
+      {!validDorm && <InlineError>A warm spare's dormancy factor is between 0 and 1, e.g. 0.3.</InlineError>}
+      {!validProb && <InlineError>The chance a spare starts is between 0 and 1, e.g. 0.97.</InlineError>}
+      {takesStart && <p className="text-muted standby-start-hint">{COLD_START_HINT}</p>}
+      <div className="standby-kind stack gap-1-5">
         <SegmentedControl
           label="Standby type"
           value={kind}
           onChange={setKind}
           options={KINDS.map((k) => ({ value: k.id, label: k.label }))}
         />
-        <p className="hint">{KINDS.find((k) => k.id === kind).hint}</p>
+        <p className="text-muted sm">{KINDS.find((k) => k.id === kind).hint}</p>
       </div>
 
       {!repairable && (
-        <details className="standby-units" open={units.some((u) => u.own) || !!standbyModel}>
-          <summary>Units that differ</summary>
+        <Fold className="standby-units" title="Units that differ" defaultOpen={units.some((u) => u.own) || !!standbyModel}
+              summary={ownSummary(units, standbyModel)}>
           {ownAllowed ? (
             <>
-              <p className="hint">
+              <p className="text-muted sm">
                 Every unit fails by the block's model unless you give it its own: an older duty unit, a smaller
                 spare. Spares are switched in in this order.
               </p>
@@ -257,11 +266,11 @@ export default function StandbySettings({ initial, model, repairable = false, un
               </ul>
             </>
           ) : (
-            <p className="hint">
+            <p className="text-muted sm">
               Units take a model of their own when the block has at most {MAX_OWN_UNITS} units; this one has {total}.
             </p>
           )}
-        </details>
+        </Fold>
       )}
 
     </div>

@@ -1,0 +1,4 @@
+{
+ "note": "For each width, the share of characters drawn at a scale pair (fs-N with lh-N): the main pages and the API docs at 1280px, the main pages at 400px. When the 400px check came in (December 2026) it measured 99.2%, and 96.3% with the lists' line height a step out; its floor leaves room for what other tests add to the workspace. Raise one when a change lifts the share; never lower it.",
+ "floors": { "1280": 99.6, "400": 99 }
+}

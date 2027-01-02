@@ -4,10 +4,12 @@ import RcmTree from "../components/RcmTree.jsx";
 import RcmStudyWorksheet from "../components/RcmStudyWorksheet.jsx";
 import RcmStudyDecisionModal from "../components/RcmStudyDecisionModal.jsx";
 import { RollupBadges } from "../components/RcmStatusBadge.jsx";
-import { useAskText } from "../components/ConfirmProvider.jsx";
+import { useAskText, useConfirm } from "../components/ConfirmProvider.jsx";
+import { leaveConfirm } from "../confirm.js";
+import { useLeaveGuard } from "../useLeaveGuard.js";
 import { changedText, renamePrompt } from "../confirm.js";
 import { getRcmStudy, getRcmStudyOptions, putRcmTree, renameRcmStudy } from "../api.js";
-import { toCsv } from "../csv.js";
+import { csvFileName, downloadCsv } from "../csv.js";
 import Chip from "../components/ui/Chip.jsx";
 import PageHeader from "../components/ui/PageHeader.jsx";
 import Tabs from "../components/ui/Tabs.jsx";
@@ -17,17 +19,12 @@ import { itemName } from "../components/LibRows";
 import { useNavCrumbs } from "../RolesProvider.jsx";
 import LoadFailed from "../components/LoadFailed.jsx";
 import Loading from "../components/ui/Loading.jsx";
+import Callout from "../components/ui/Callout.jsx";
+
+import Card from "../components/ui/Card.jsx";
 
 function exportCsv(study, functions) {
-  const rows = worksheetCsvRows(functions);
-  const csv = toCsv(rows);
-  const blob = new Blob([csv], { type: "text/csv;charset=utf-8" });
-  const url = URL.createObjectURL(blob);
-  const a = document.createElement("a");
-  a.href = url;
-  a.download = `${study.name.replace(/[^\w\- ]+/g, "").trim() || "rcm-study"}.csv`;
-  a.click();
-  URL.revokeObjectURL(url);
+  downloadCsv(worksheetCsvRows(functions), csvFileName(study.name, "RCM worksheet"));
 }
 
 // The views of a study: the worksheet (an outline grid, the main view) and
@@ -58,6 +55,8 @@ export default function RcmStudyPage() {
   const [functions, setFunctions] = useState([]);
   const [options, setOptions] = useState(null);
   const [dirty, setDirty] = useState(false);
+  const confirm = useConfirm();
+  useLeaveGuard(() => dirty, () => confirm(leaveConfirm("study")));
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState(null);
   const [editTarget, setEditTarget] = useState(null); // { at: [fi, xi, mi], mode }
@@ -210,38 +209,38 @@ export default function RcmStudyPage() {
           </button>
         )}
         id={study.id}
-        menu={!readOnly && <button className="ovm-item" onClick={onRename}>Rename</button>}
+        menu={!readOnly && <button className="ovm-item" onClick={onRename}>Rename…</button>}
       >
         {study.rollup && <div className="ph-chips" data-wt="rcm-checks"><RollupBadges rollup={study.rollup} /></div>}
       </PageHeader>
 
       {error && (
-        <div className="card error">
+        <Callout tone="danger">
           {error}
           {conflict && (
             <div className="mt-2">
               <button className="secondary" onClick={onReload}>Reload latest version</button>
             </div>
           )}
-        </div>
+        </Callout>
       )}
       {readOnly && study.is_sample && (
-        <div className="card note">
+        <Card className="note">
           This is a shared sample — explore how decisions link to evidence
           (including the intentionally contradicted run-to-failure call), then
           create your own study to edit.
-        </div>
+        </Card>
       )}
       {readOnly && !study.is_sample && (
-        <div className="card note">
+        <Card className="note">
           This study is read-only in your current workspace.
-        </div>
+        </Card>
       )}
 
       <Tabs tabs={TABS} value={tab} onChange={setTab} label="Views of the study" idPrefix="rcm" />
       <div className="rcm-body" role="tabpanel" id="rcm-panel" aria-labelledby={`rcm-tab-${tab}`}>
         {tab === "worksheet" ? (
-          <div className="card rsw-card">
+          <Card className="rw-card">
             <RcmStudyWorksheet
               studyId={study.id}
               functions={functions}
@@ -252,16 +251,16 @@ export default function RcmStudyPage() {
               onUndo={onUndo}
               canUndo={history.current.length > 0}
             />
-          </div>
+          </Card>
         ) : (
-          <div className="card rcm-tree-card">
+          <Card className="rcm-tree-card">
             <RcmTree
               functions={functions}
               readOnly={readOnly}
               onChange={onTreeChange}
               onEditDecision={treeDecision}
             />
-          </div>
+          </Card>
         )}
       </div>
 

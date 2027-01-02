@@ -35,6 +35,11 @@ with only two you're fitting a line through two points and have no way of
 noticing it's the wrong line. Censored units are fine and common — tests get
 stopped before everything fails.
 
+**Only one temperature tested?** Then the data can't say how life changes with
+temperature, and you assume it instead: fit the lives as an ordinary life model and
+adjust it, as in [Shelf life from an accelerated ageing
+test](/guides/shelf-life-from-accelerated-ageing).
+
 You can also model **two stresses at once** (temperature and voltage, temperature
 and humidity), which needs a crossed design so the two aren't confounded.
 
@@ -51,10 +56,11 @@ dataset under **Saved data** (those with times to failure and a stress column co
 file under **Upload a file** (saved as a dataset first, where you say how its columns are read).
 
 The fit reads the life columns from the dataset's reading, shown in one line at
-the top of the **Model** step with **Change**: **x** (*the value when it failed
-or was removed*) with its unit or, for failures found at an inspection, a range
-**xl to xr**; **c**, **n**, **tl** and **tr**. This fit reads **c** as codes (0 =
-failed, 1 = still running): when the reading's c is words ("Failed",
+the top of the **Model** step with **Change**: **Time to failure (x)** with its unit or, for
+failures found at an inspection, a range (**Last seen working** to **Found failed**);
+**Failed or still running (c)**; and, if your data has them, **How many units (n)**,
+**Observed from (tl)** and **Observed up to (tr)**. This fit reads the status as codes (0 =
+failed, 1 = still running): when the reading's status is words ("Failed",
 "Suspended") and the dataset has a 0/1 column saying the same row for row, that
 column is used and the line says so; otherwise change the reading.
 
@@ -78,12 +84,43 @@ Match the relationship to the physics:
   power** for two stresses together.
 
 Then its fixed inputs: **Stress 1** (and **Stress 2** for a two-stress model),
-each picked from the reading's covariates (**Z**), with its **unit** (°C, K, °F, V, kV,
+each picked from the reading's **Covariates (Z)**, with its **unit** (°C, K, °F, V, kV,
 MPa, or type your own) and, if you know it, the **use stress** in that unit:
 the saved model opens at it. Reliafy picks the stress columns from their names
 to start with. Then fit.
 
+A temperature given in °C or °F is fitted in kelvin for **every** relationship
+(an inverse power law on a temperature too), so a fit on its own and its row
+in Best fit give the same answer. If a stress column's name reads like a
+temperature (`oven_C`, `temp`) and its unit is blank, the fit asks for the unit
+rather than guessing: 45 °C and 45 K give very different lives.
+
 ![Choosing a life distribution and a life-stress relationship](/guides/img/alt-01-new.png)
+
+### Not sure which? Let Best fit choose
+
+Pick **The best fit of these** as the distribution, the relationship
+(**· 1 stress** or **· 2 stresses**), or both. Reliafy then fits every
+candidate to the same data, ranks them by AIC and keeps the lowest, exactly as
+Best fit does for non-repairable data. The result says **Chosen by Best fit**,
+and its **Diagnostics** tab opens with the ranking: each candidate's number of
+parameters, AIC, its difference from the best (ΔAIC) and what that difference
+means. Under 2 apart, the data can't tell two models apart; above 10, the
+worse one has essentially no support.
+
+- **Give the temperature's unit** (°C, K or °F). The thermal relationships
+  (Arrhenius, Eyring and the dual models' temperature) need it; a temperature
+  in °C or °F is then fitted in kelvin for every candidate, so they all see
+  the same stresses. A stress that isn't a temperature leaves the thermal
+  relationships out, and the ranking lists them with the reason.
+- **Type a use stress before fitting** to add a **B10 at use** column: the
+  time by which 10% have failed at that stress for each candidate. Models
+  the data can't separate often disagree a lot once extrapolated, and the
+  result says by how much. When they do, choose on what you know about the
+  failure mechanism, not on the score.
+- Before saving, pick any row's name to fit that one instead. A saved model
+  keeps the winner and its ranking, and **Download as Python** reproduces the
+  ranking too.
 
 ## Reading the fit
 
@@ -124,7 +161,7 @@ than in the field.
 
 ![The probability plot: parallel straight lines mean a trustworthy fit](/guides/img/alt-03-probplot.png)
 
-**Diagnostics** puts the same questions as tests, each with a one-line answer:
+**Diagnostics** puts the same questions as tests, each with its result (the test's p-value, or the figures):
 is the failure mechanism the same at every stress, do the levels follow the life
 model, would another life model fit better, and how far is your use stress from
 the stresses you tested.
@@ -133,12 +170,12 @@ The first is what extrapolating rests on. An accelerated life model assumes one
 shape at every stress, so that stress moves only the life. The **common-shape
 test** fits each level on its own and compares that with one shape for all (a
 likelihood-ratio test, chi-squared on one degree of freedom fewer than the
-levels tested). A p-value above 0.05 reads "The shapes are consistent
-(p = 0.43)": the data show no sign of a different mechanism, and extrapolating to
-the use stress rests on that. Below 0.05 it reads "The shapes differ
-(p = 0.003)", which can mean a different failure mode at some stresses, so
-extrapolation is unreliable: look at the failures at the levels whose shape
-stands apart. The statistic, the degrees of freedom and each level's own shape
+levels tested), shown as "Common-shape test (one β at every tested stress):
+p = 0.43". A p-value above 0.05 shows no sign of a different mechanism, and
+extrapolating to the use stress rests on that. Below 0.05 (the card is marked to
+check) the shapes differ, which can mean a different failure mode at some
+stresses, so extrapolation is unreliable: look at the failures at the levels
+whose shape stands apart. The statistic, the degrees of freedom and each level's own shape
 are given under it. A level with fewer than two failures has no shape of its own,
 so it is left out of the test and named with its count. **Data** lists each tested level (its units, failures and
 fitted life), how the model was fitted and every parameter with its interval.
@@ -147,7 +184,7 @@ fitted life), how the model was fitted and every parameter with its interval.
 
 Save the model and open the **Calculator** tab. Enter the stress your
 equipment actually runs at — below your tested range, which is the whole point —
-and press **Compute at use level**: you get the extrapolated reliability curve,
+and press **Calculate at use level**: you get the extrapolated reliability curve,
 the characteristic life, mean life (MTTF, with its 90% two-sided range), and
 B-lives at that condition, with their bounds (Wald, likelihood ratio or, on Pro, bootstrap): the life's range is 90%
 two-sided, and the B-life and mission bounds are 90% one-sided lower bounds. The use stress is one for
@@ -182,14 +219,16 @@ extrapolated, and the less precise it is. The plan picks the lowest test stress
 and splits the units between the stresses so the life at use comes out as
 precisely as the test allows.
 
-Give the **Use stress** and press **Compute**. For the sample insulating-fluid
+Give the **Use stress** and press **Calculate**. For the sample insulating-fluid
 model (failures against voltage, in minutes), a use stress of **20 kV**, 40
 units and a 1,000-minute test give:
 
-> Test **34 at 23.6 kV**, **6 at 36 kV**, each for 1,000 minutes. Expect about
-> 16.9 failures in all. The test estimates B10 at the use stress (20 kV: 2,504
-> minutes on these planning values) to within a factor of 2.79 at 90%
-> confidence (two-sided).
+> **Lowest stress:** 23.63 kV · **Units:** 40 · **Expected failures:** 16.9 ·
+> **Within a factor of (90% two-sided):** 2.79
+
+The table splits the units: **34 at 23.63 kV** and **6 at 36 kV**, each tested for
+1,000 minutes. The factor is how closely the test pins down B10 at the use stress:
+within 2.79 times either way, at 90% confidence.
 
 ![The accelerated test plan, started from a fitted model](/guides/img/alt-05-plan.png)
 
@@ -198,12 +237,18 @@ fail, so it needs more of them. The highest stress needs only a few, because
 they fail quickly. **Stress levels** offers 3 or 4
 levels instead of 2: a little less precise, but the middle level shows whether
 the life-stress model really holds. **Check a test of my own** works out what a
-test you have already designed would give. When the factor is past 10, the
-answer says the range is too wide to quote and what would narrow it.
+test you have already designed would give. When the factor is past 10, a
+warning says the range is too wide to quote and what would narrow it.
 
 For an Arrhenius or Eyring plan, choose **Temperature in** K or °C: temperatures
 typed in °C are worked in kelvin (the note under the model says so, "40 °C is
-313.15 K") and the answer reads back in °C.
+313.15 K") and the answer reads back in °C. An Arrhenius plan takes the
+**Activation energy Ea (eV)** in place of a: a = Ea / k, with Boltzmann's
+constant k = 8.617×10⁻⁵ eV/K. The table's **Acceleration factor (vs use)** is
+the life at the use stress over the life at each test stress, on the planning
+values: for Ea 0.6 eV, 30 °C use and a 70 °C test it is 14.5, so 20,000 hours
+at use is about 1,375 hours in the oven. A **Check a test of my own** test needs
+at least as many different stresses as the model has parameters (two).
 
 Plans take one stress, a Weibull or lognormal distribution, and the Arrhenius,
 Eyring or inverse power law model. Without a fit, open the tab directly and type

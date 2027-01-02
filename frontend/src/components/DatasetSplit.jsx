@@ -6,10 +6,12 @@ import { getBilling, listDatasets } from "../api.js";
 import { useAppConfig } from "../ConfigProvider.jsx";
 import { addedToLibraryWords } from "../libraries.js";
 import { blankWarning, readSheet, splitPlan, splitRoom } from "../datasetSplit.js";
+import { formatCount } from "../format.js";
+import ProPrompt from "./ui/ProPrompt.jsx";
 
-// The Data section's upload (New dataset): "Split into datasets by [column]",
-// one sheet saved as several datasets, each value its own dataset named by the
-// value. Off by default; with it off, the upload is exactly as before.
+// The Data section's upload (New dataset): "Group by [column]",
+// one sheet saved as several datasets, each value its own dataset named
+// "<dataset name> – <value>". Off by default; with it off, the upload is exactly as before.
 // Every part keeps the one reading set on the upload screen (less the split
 // column), so the split itself only counts rows.
 //
@@ -19,8 +21,8 @@ import { blankWarning, readSheet, splitPlan, splitRoom } from "../datasetSplit.j
 //   after saving: split.savedList (links to each dataset), in place of the form.
 //
 // ``text``: the file as CSV text (an Excel sheet already converted); null
-// while it is being read. ``source``: the file's name without its extension,
-// added to a value's name when a dataset of that name exists.
+// while it is being read. ``source``: the dataset name typed (or the file's name
+// without its extension), each part's name's prefix.
 // ``save(upload)``: ``upload(column)`` sends the file with ``dataset_col``
 // (api.uploadSplitDatasets) and answers { datasets, left_out }.
 export function useDatasetSplit({ text, noHeader = false, source = "", enabled = true }) {
@@ -56,7 +58,7 @@ export function useDatasetSplit({ text, noHeader = false, source = "", enabled =
   const room = plan ? splitRoom(billing, n) : null;
   const canSave = active && n > 0 && !room && !saving;
   const saveLabel = saving ? "Saving…" : `Save ${n} dataset${n === 1 ? "" : "s"}`;
-  const waitingFor = !active ? null : n === 0 ? `Column “${column}” has no values to split by.` : room ? room.text : null;
+  const waitingFor = !active ? null : n === 0 ? `Column “${column}” has no values to group by.` : room ? room.text : null;
 
   const save = async (upload) => {
     if (!canSave) return;
@@ -75,12 +77,12 @@ export function useDatasetSplit({ text, noHeader = false, source = "", enabled =
   const picker = offered ? (
     <div className="ds-split">
       <div className="ds-split-pick">
-        <span>Split into datasets by</span>
-        <Select value={column} onChange={setColumn} ariaLabel="Split into datasets by"
-                options={[{ value: "", label: "— no split: one dataset —" }, ...columns]} />
+        <span>Group by</span>
+        <Select value={column} onChange={setColumn} ariaLabel="Group by"
+                options={[{ value: "", label: "— no grouping: one dataset —" }, ...columns]} />
       </div>
-      <span className="hint m-0">
-        Optional. Each value of the column becomes its own dataset, named by the value.
+      <span className="text-muted m-0">
+        Optional. Each group (a value of the column) becomes its own dataset, named by the value.
       </span>
     </div>
   ) : null;
@@ -89,26 +91,27 @@ export function useDatasetSplit({ text, noHeader = false, source = "", enabled =
     <section className="split-summary" aria-label="Datasets this file makes">
       <h3>This file makes {n} dataset{n === 1 ? "" : "s"}:</h3>
       <div className="maint-scroll split-scroll">
-        <table className="split-table">
+        <table className="table table-compact">
           <tbody>
             {plan.parts.map((p) => (
               <tr key={p.value}>
                 <th scope="row">{p.name}</th>
-                <td>{p.rows.toLocaleString()} row{p.rows === 1 ? "" : "s"}</td>
+                <td className="num">{formatCount(p.rows)} row{p.rows === 1 ? "" : "s"}</td>
               </tr>
             ))}
           </tbody>
         </table>
       </div>
       {warn && <p className="ds-header-note" role="status"><span>{warn}</span></p>}
-      <p className="muted-line m-0">
-        Each is saved on its own, without the “{column}” column, and every one is read as set below.
+      <p className="text-muted m-0">
+        Each is saved on its own, without the “{column}” column, and every one is read as set below. To see their repair
+        rates and trends side by side, leave this off and make “{column}” the Item: one repairable fit lists them all.
       </p>
       {room && (
-        <div className="card upgrade-nudge" role="status">
-          <p>{room.text} Nothing is saved until they all fit. <Link to="/billing">Upgrade to Pro</Link> for unlimited
-            datasets, or delete some you no longer need.</p>
-        </div>
+        <ProPrompt>
+          {room.text} Nothing is saved until they all fit. Pro has unlimited datasets, or delete some you no longer
+          need.
+        </ProPrompt>
       )}
       <ErrorNotice error={error} />
     </section>
@@ -118,18 +121,18 @@ export function useDatasetSplit({ text, noHeader = false, source = "", enabled =
     <section className="split-summary" aria-label="Saved datasets">
       <h3>Saved {saved.datasets.length} dataset{saved.datasets.length === 1 ? "" : "s"}:</h3>
       <div className="maint-scroll split-scroll">
-        <table className="split-table">
+        <table className="table table-compact">
           <tbody>
             {saved.datasets.map((d) => (
               <tr key={d.id}>
                 <th scope="row"><Link to={`/data/${d.id}`}>{d.name}</Link></th>
-                <td>{d.n_rows.toLocaleString()} row{d.n_rows === 1 ? "" : "s"}{d.reused ? " · already saved" : ""}</td>
+                <td className="num">{formatCount(d.n_rows)} row{d.n_rows === 1 ? "" : "s"}{d.reused ? " · already saved" : ""}</td>
               </tr>
             ))}
           </tbody>
         </table>
       </div>
-      <p className="muted-line m-0">
+      <p className="text-muted m-0">
         Open one to fit a model to it.
         {saved.left_out ? ` ${blankWarning(saved.left_out, column)}.` : ""}
       </p>

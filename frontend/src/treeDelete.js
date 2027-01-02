@@ -2,14 +2,15 @@
 // its toast, from the counts the server gives (a dry run of retire with
 // cascade). A delete takes everything below the thing and never refuses (a
 // product's design location keeps the positions placed there, unplaced); it
-// never deletes an item (fitted ones are taken out and kept, stored ones lose
-// their place); its history stays in the log, and Undo (restore with cascade)
+// retires the items fitted there (taken out first; one that can't be retired
+// is kept, unfitted), and stored ones lose their place; its history stays in the log, and Undo (restore with cascade)
 // brings the whole branch back. Pure functions, tested in treeDelete.test.js.
 
 // The tree's row types (treeRowMenu.js) to the server's kinds.
+import { formatCount } from "./format.js";
 export const DELETE_KIND = { pos: "position", loc: "location" };
 
-const n = (count, one, many = `${one}s`) => `${Number(count || 0).toLocaleString("en-AU")} ${count === 1 ? one : many}`;
+const n = (count, one, many = `${one}s`) => `${formatCount(count || 0)} ${count === 1 ? one : many}`;
 const quoted = (s) => `“${String(s || "it").slice(0, 80)}”`;
 
 // The positions to count in words: inside a position (not itself), or every
@@ -29,6 +30,12 @@ export function deleteLines(c) {
   if (c.locations_inside) out.push(`${n(c.locations_inside, "location")} inside it`);
   const pos = positionsTaken(c);
   if (pos) out.push(c.kind === "location" ? `${n(pos, "position")} there, with everything inside them` : `${n(pos, "position")} inside it`);
+  if (c.items_retired) {
+    const names = (c.retired_items || []).map((x) => x && x.name).filter(Boolean);
+    const shown = names.slice(0, 3).join(", ") + (names.length > 3 ? ` and ${names.length - 3} more` : "");
+    // "fitted item" unless the delete also retires items kept there that carry positions.
+    out.push(`Also retires ${n(c.items_retired, c.assemblies_retired ? "item" : "fitted item")}${shown ? `: ${shown}` : ""}`);
+  }
   if (c.items_unfitted) {
     out.push(`${n(c.items_unfitted, "fitted item")} kept, unfitted: ${c.items_unfitted === 1 ? "it stays" : "they stay"} on the Assets list`
       + (c.positions_on_unfitted_items ? ` (with the ${n(c.positions_on_unfitted_items, "position")} on ${c.items_unfitted === 1 ? "it" : "them"})` : ""));
@@ -44,6 +51,12 @@ export function deleteLines(c) {
   if (c.positions_unplaced) out.push(`${n(c.positions_unplaced, "position")} placed there kept, with no place in the layout`);
   if (c.items_placed) out.push(`${n(c.items_placed, "item")} stored there kept, with no place now: ${c.items_placed === 1 ? "it stays" : "they stay"} on the Assets list`);
   if (c.stock_lines) out.push(`Stock recorded there: kept`);
+  // Its missions (each with its own RBD) go with it, and come back with an undo.
+  const missions = (c.missions || []).filter((x) => x && x.name);
+  if (missions.length) {
+    out.push(`${n(missions.length, "mission")} with ${missions.length === 1 ? "its RBD" : "their RBDs"}: `
+      + missions.slice(0, 3).map((x) => `“${x.name}”`).join(", ") + (missions.length > 3 ? ` and ${missions.length - 3} more` : ""));
+  }
   return out;
 }
 

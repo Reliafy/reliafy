@@ -30,7 +30,6 @@ folder (a local install).
 
 from __future__ import annotations
 
-import hashlib
 import hmac
 import os
 import re
@@ -41,6 +40,8 @@ from datetime import datetime, timedelta, timezone
 from urllib.parse import quote
 
 from backend.maintenance.service import Invalid
+from backend.hashing import sha256_hex as _hash
+from backend.clock import utc_now as _now
 
 MAX_UPLOAD_BYTES = 20 * 1024 * 1024
 MAX_MB = MAX_UPLOAD_BYTES // (1024 * 1024)
@@ -166,14 +167,6 @@ class FileDocumentStore:
 
 
 # ---- download links ---------------------------------------------------------------------
-
-def _hash(token: str) -> str:
-    return hashlib.sha256(token.encode()).hexdigest()
-
-
-def _now() -> datetime:
-    return datetime.now(timezone.utc)
-
 
 def _aware(value: datetime) -> datetime:
     return value if value.tzinfo else value.replace(tzinfo=timezone.utc)

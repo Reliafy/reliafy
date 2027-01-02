@@ -6,73 +6,31 @@
   flex-wrap: wrap;
   align-items: center;
   gap: var(--space-1) var(--space-3);
-  font-size: var(--fs-13);
-  color: var(--text-secondary);
   font-variant-numeric: tabular-nums;
-}
-.rbd-run-quote a,
-.rbd-runs-history a {
-  color: var(--accent-text);
-  text-decoration: none;
-}
-.rbd-run-quote a:hover,
-.rbd-runs-history a:hover {
-  text-decoration: underline;
 }
 .rbd-runs-history {
   margin: var(--space-1) 0 0;
   font-size: var(--fs-13);
-}
-
-.rbd-runs-filter select, .rbd-runs-filter .sel-trigger {
-  min-height: 36px;
-  max-width: 100%;
-  font-size: var(--fs-14);
-}
-
-.rbd-runs-ci,
-.rbd-runs-via {
-  color: var(--text-secondary);
-  font-size: var(--fs-13);
+  line-height: var(--lh-13);
 }
 
 .rbd-runs-pick {
   width: 36px;
 }
-.rbd-runs-table td.rbd-runs-pick {
+.rbd-runs td.rbd-runs-pick {
   padding-right: 0;
 }
 
 .rbd-runs-note {
   margin: var(--space-2) 0 0;
-  color: var(--text-secondary);
-  font-size: var(--fs-13);
-}
-
-.rbd-runs-pending {
-  color: var(--text-secondary);
 }
 
 .rbd-runs .card + .card {
   margin-top: var(--space-4);
 }
 
-@media (max-width: 640px) {
-  .rbd-runs-ci {
-    display: block;
-  }
-  .rbd-runs-filter select, .rbd-runs-filter .sel-trigger {
-    min-height: 44px;
-    max-width: 60vw;
-  }
-}
 
 /* How long runs are kept: one quiet line under the list. */
 .rbd-runs-kept {
   margin: var(--space-3) 0 0;
-  font-size: var(--fs-13);
-  color: var(--text-secondary);
-}
-.rbd-runs-kept a {
-  color: var(--accent-text);
 }

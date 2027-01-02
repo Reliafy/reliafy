@@ -3,8 +3,10 @@ import { Link } from "react-router-dom";
 import {
   addPositionPart, createMaintenancePart, listMaintenanceParts, listMeasurementPoints, recordConsumableUse, removePositionPart,
 } from "../api.js";
-import { Field, FormModal, today as workspaceToday } from "./MaintenanceParts.jsx";
+import { Field, today as workspaceToday } from "./MaintenanceParts.jsx";
+import FormModal from "./ui/FormModal.jsx";
 import Plot from "./Plot.jsx";
+import Panel from "./Panel.jsx";
 import { useConfirm } from "./ConfirmProvider.jsx";
 import { usePanelMenu } from "../panelMenu.js";
 import {
@@ -17,13 +19,19 @@ import "./MeasurementViews.css";
 import { useWorkManagementOn } from "../ConfigProvider.jsx";
 import { DateInput } from "./ui/DateTimeInput.jsx";
 import Loading from "./ui/Loading.jsx";
-import { Select } from "./ui/Controls.jsx";
+import { Select, TextInput } from "./ui/Controls.jsx";
+import QuantityInput from "./ui/QuantityInput.jsx";
 
+import { formatDecimals } from "../format.js";
+import LoadFailed from "./LoadFailed.jsx";
+import EmptyState from "./ui/EmptyState.jsx";
+import Button from "./ui/Button.jsx";
+import { useViewOnly } from "./MaintenanceDoor.jsx";
 // Consumables (salt added to the pool; acid; a stabiliser): the Measurements
 // tab's monthly bars, the dialogs to record a use (Record use…: another date,
 // the cost, a note) and to add a consumable at a position (Add a consumable…:
 // a part from the register, or a new one by name and unit), and a consumable
-// in full in the tab (?consumable=<key>, with "← Measurements" back): "What's
+// in full beside the tab (?consumable=<key>, in the row's Panel): "What's
 // been added over time", monthly bars, every addition with its work order or
 // "by hand" and cost, the year's total, and the LSA's dose beside what was used.
 
@@ -31,7 +39,7 @@ import { Select } from "./ui/Controls.jsx";
 export function UseBars({ values = [], unit = "", name = "" }) {
   const W = 120, H = 28;
   const max = Math.max(0, ...values.map((v) => v.value));
-  if (!max) return <span className="lib-date ms-no-trend" title="Nothing added in these months">—</span>;
+  if (!max) return <span className="text-muted sm ms-no-trend" title="Nothing added in these months">—</span>;
   const w = W / values.length;
   return (
     <svg className="ms-trend" width={W} height={H} viewBox={`0 0 ${W} ${H}`} role="img"
@@ -53,22 +61,23 @@ export function ConsumableUseModal({ consumable: c, onClose, onDone }) {
   const [note, setNote] = useState("");
   const n = Number(String(qty).replace(",", "."));
   const unitCost = c.part?.unit_cost;
+  const missing = n > 0 ? null : "Say how much was added.";
   return (
-    <FormModal title={`Record use: ${c.name}`} submitLabel="Record" canSubmit={qty !== "" && n > 0} onClose={onClose}
+    <FormModal title={`Record use: ${c.name}`} submitLabel="Record" canSubmit={!missing} missing={missing} onClose={onClose}
                onSubmit={async () => onDone((await recordConsumableUse(c.position.id, {
                  qty: n, on, note, ...(cost !== "" ? { cost: Number(cost) } : {}),
                  ...(c.part ? { part_id: c.part.id } : { name: c.name, unit: c.unit }),
                })).consumable)}>
       <Field label={`How much${c.unit ? ` (${c.unit})` : ""}`}>
-        <input type="number" inputMode="decimal" step="any" min="0" autoFocus value={qty} onChange={(e) => setQty(e.target.value)} />
+        <QuantityInput label={`How much${c.unit ? ` (${c.unit})` : ""}`} suffix={c.unit || null} min="0" autoFocus value={qty} onChange={setQty} />
       </Field>
       <Field label="Added on"><DateInput value={on} max={workspaceToday()} onChange={(e) => setOn(e.target.value)} /></Field>
-      <Field label="Cost (optional)">
-        <input type="number" inputMode="decimal" step="any" min="0" value={cost} onChange={(e) => setCost(e.target.value)}
-               placeholder={unitCost != null && n > 0 ? `${(n * unitCost).toFixed(2)} at ${unitCost} each` : ""} />
+      <Field label="Cost" optional>
+        <TextInput type="number" inputMode="decimal" step="any" min="0" value={cost} onChange={(e) => setCost(e.target.value)}
+                   placeholder={unitCost != null && n > 0 ? `${formatDecimals(n * unitCost, { min: 2, max: 2 })} at ${unitCost} each` : ""} />
       </Field>
-      <Field label="Note (optional)" text={note}><input value={note} placeholder="e.g. after heavy rain" onChange={(e) => setNote(e.target.value)} /></Field>
-      <p className="lib-date">{stockText(c)}.</p>
+      <Field label="Note" optional text={note}><TextInput value={note} placeholder="e.g. after heavy rain" onChange={(e) => setNote(e.target.value)} /></Field>
+      <p className="text-muted">{stockText(c)}.</p>
     </FormModal>
   );
 }
@@ -89,7 +98,8 @@ export function AddConsumableModal({ position, onClose, onDone }) {
       if (!list.length) setMode("new");
     }).catch(() => { setParts([]); setMode("new"); });
   }, []);
-  const ok = mode === "pick" ? !!partId : !!name.trim();
+  const missing = mode === "new" ? (name.trim() ? null : "Name it to add it.")
+    : partId ? null : parts ? "Choose the part it is." : "Reading the parts register…";
   const submit = async () => {
     let id = partId;
     let label = parts?.find((p) => p.id === partId)?.name;
@@ -103,8 +113,8 @@ export function AddConsumableModal({ position, onClose, onDone }) {
     onDone(`${label} is a consumable at ${position.name}: type how much was added in its Record box.`);
   };
   return (
-    <FormModal title="Add a consumable" submitLabel="Add" canSubmit={ok} onClose={onClose} onSubmit={submit}>
-      <p className="lib-date">Something added at {position.name} that gets used up: salt, acid, a stabiliser. Each addition is kept, and comes out of stock where the part is held.</p>
+    <FormModal title="Add a consumable" submitLabel="Add" canSubmit={!missing} missing={missing} onClose={onClose} onSubmit={submit}>
+      <p className="text-muted">Something added at {position.name} that gets used up: salt, acid, a stabiliser. Each addition is kept, and comes out of stock where the part is held.</p>
       {parts && parts.length > 0 && (
         <Field label="It is">
           <Select value={mode} onChange={(e) => setMode(e.target.value)}>
@@ -123,18 +133,14 @@ export function AddConsumableModal({ position, onClose, onDone }) {
       )}
       {mode === "new" && (
         <>
-          <Field label="Name" text={name}><input value={name} autoFocus placeholder="e.g. Pool salt" onChange={(e) => setName(e.target.value)} /></Field>
-          <Field label="Counted in"><input value={unit} placeholder="kg, L, mL, bags" onChange={(e) => setUnit(e.target.value)} /></Field>
-          <Field label="Cost of one (optional)"><input type="number" inputMode="decimal" step="any" min="0" value={cost} onChange={(e) => setCost(e.target.value)} /></Field>
+          <Field label="Name" text={name}><TextInput value={name} autoFocus placeholder="e.g. Pool salt" onChange={(e) => setName(e.target.value)} /></Field>
+          <Field label="Counted in"><TextInput value={unit} placeholder="kg, L, mL, bags" onChange={(e) => setUnit(e.target.value)} /></Field>
+          <Field label="Cost of one" optional><TextInput type="number" inputMode="decimal" step="any" min="0" value={cost} onChange={(e) => setCost(e.target.value)} /></Field>
         </>
       )}
     </FormModal>
   );
 }
-
-const Back = ({ onBack }) => (
-  <button type="button" className="link mv-back" onClick={onBack}>← Measurements</button>
-);
 
 // A consumable in full: its key is "<position id>:part:<id>" or "<position id>:name:<name>".
 export function ConsumablePane({ id, today = workspaceToday(), onBack, onMenu = null }) {
@@ -148,56 +154,43 @@ export function ConsumablePane({ id, today = workspaceToday(), onBack, onMenu = 
     .catch((e) => setState({ row: null, error: e.message, loaded: true })), [id, positionId]);
   useEffect(() => { load(); }, [load]);
   const c = state.row;
-  usePanelMenu(onMenu, c ? [
+  const viewOnly = useViewOnly();
+  usePanelMenu(onMenu, c && !viewOnly ? [
     { id: "use", label: "Record use…", onSelect: () => setModal("use") },
     c.listing_id ? { id: "retire", label: "Retire…", onSelect: () => confirm({
       title: `Retire ${c.name} here?`, body: `It comes off ${c.position.name}'s parts list. What was added stays in its history.`,
       confirmLabel: "Retire", pendingLabel: "Retiring…", failedWhat: "retire it",
-      run: () => removePositionPart(c.listing_id).then(() => { onBack(); return true; }),
+      run: () => removePositionPart(c.listing_id).then(() => { onBack?.(); return true; }),
     }) } : null,
   ].filter(Boolean) : []);
   const months = useMemo(() => (c ? monthlyTotals(c.uses, today, 12) : []), [c, today]);
-  if (!state.loaded) return <div className="td-tab-page mv-view">{onBack && <Back onBack={onBack} />}<Loading /></div>;
+  if (!state.loaded) return <div className="td-tab-page mv-view"><Loading /></div>;
   if (!c) {
     return (
       <div className="td-tab-page mv-view">
-        {onBack && <Back onBack={onBack} />}
-        <div className={"card load-failed" + (state.error ? " error" : "")} role={state.error ? "alert" : "status"}>
-          {state.error ? `Couldn't load it: ${state.error}` : "Consumable not found here. It may have been retired."}
-        </div>
+        <LoadFailed what="Couldn't load it." error={state.error || "Not found"} notFound="Consumable not found here. It may have been retired." />
       </div>
     );
   }
   const last = c.uses[0];
   const st = consumableState(c, today);
   const lsa = lsaComparison(c, today);
+  const inStock = (c.part?.stock || []).filter((x) => x.on_hand > 0);
   return (
     <div className="td-tab-page mv-view">
-      {onBack && <Back onBack={onBack} />}
-      <h3 className="mv-name">{c.name}</h3>
-      <p className="lib-date mv-meta">{["Consumable", c.position.name, c.part?.part_number !== c.name && c.part?.part_number, c.unit].filter(Boolean).join(" · ")}</p>
-      <div className="mp-facts" role="group" aria-label="Latest addition and totals">
-        <div className="mp-fact">
-          <span className="mp-fact-label">Last added</span>
-          <span className="mp-fact-value">{last ? qtyText(last.qty, c.unit) : "Never"}</span>
-          {last && <span className="lib-date">{dayText(last.on)} · {byText(last)}</span>}
-        </div>
-        <div className="mp-fact">
-          <span className="mp-fact-label">Last 90 days</span>
-          <span className="mp-fact-value">{st.label}</span>
-          <span className="lib-date">{st.title}</span>
-        </div>
-        <div className="mp-fact">
-          <span className="mp-fact-label">Stock</span>
-          <span className="mp-fact-value">{c.part ? ((c.part.stock || []).filter((s) => s.on_hand > 0).map((s) => qtyText(s.on_hand, c.unit)).join(" + ") || "None") : "Not kept"}</span>
-          <span className="lib-date">{c.part ? (c.part.stock || []).filter((s) => s.on_hand > 0).map((s) => s.location.name).join(", ") || "a use takes no stock" : "not in the parts register"}</span>
-        </div>
-      </div>
+      
+      <p className="text-muted mv-meta">{["Consumable", c.position.name, c.part?.part_number !== c.name && c.part?.part_number, c.unit].filter(Boolean).join(" · ")}</p>
+      <Panel.Facts label="Latest addition and totals" facts={[
+        { key: "last", label: "Last added", value: last ? qtyText(last.qty, c.unit) : "Never", bound: last ? `${dayText(last.on)} · ${byText(last)}` : null },
+        { key: "90", label: "Last 90 days", value: st.label, bound: st.title || null },
+        { key: "stock", label: "Stock",
+          value: c.part ? (inStock.map((s) => qtyText(s.on_hand, c.unit)).join(" + ") || "None") : "Not kept",
+          bound: c.part ? inStock.map((s) => s.location.name).join(", ") || "a use takes no stock" : "not in the parts register" },
+      ]} />
 
-      <section className="mv-section" aria-label="What's been added over time">
-        <h4>What&apos;s been added over time</h4>
+      <Panel.Section className="mv-section" title="What's been added over time">
         <p className="mv-summary">{yearTotal(c, today)}</p>
-        {lsa.map((line) => <p key={line} className="lib-date mv-summary">{line}</p>)}
+        {lsa.map((line) => <p key={line} className="text-muted mv-summary">{line}</p>)}
         {c.uses.length > 0 && (
           <Plot data={[{ type: "bar", x: months.map((m) => m.month), y: months.map((m) => m.value), marker: { color: ACCENT },
             hovertemplate: `%{x|%b %Y}: %{y:.4g}${c.unit ? ` ${c.unit}` : ""}<extra></extra>` }]}
@@ -205,27 +198,26 @@ export function ConsumablePane({ id, today = workspaceToday(), onBack, onMenu = 
                   yaxis: { title: { text: c.unit || "" }, rangemode: "tozero" } }}
                 download={`${c.name} added by month`} />
         )}
-      </section>
+      </Panel.Section>
 
-      <section className="mv-section" aria-label="Additions">
-        <h4>Additions</h4>
+      <Panel.Section className="mv-section" title="Additions" count={c.uses.length || null}>
         {c.uses.length ? (
           <ul className="mv-changes">
             {c.uses.map((u) => (
               <li key={u.id}>
                 <span className="mv-change-text">{qtyText(u.qty, c.unit)} on {dayText(u.on)}</span>
                 {u.work_order && !workOrders ? null
-                  : u.work_order ? <> · <Link to={`/maintenance/work-orders/${u.work_order.id}`}>WO {u.work_order.number}</Link></> : <span className="lib-date"> · by hand</span>}
-                {u.cost != null && <span className="lib-date"> · cost {Number(u.cost).toFixed(2)}</span>}
-                {u.from_location && <span className="lib-date"> · from {u.from_location.name}</span>}
-                {u.note && <span className="lib-date"> · {u.note}</span>}
+                  : u.work_order ? <> · <Link to={`/maintenance/work-orders/${u.work_order.id}`}>WO {u.work_order.number}</Link></> : <span className="text-muted sm"> · by hand</span>}
+                {u.cost != null && <span className="text-muted sm"> · cost {formatDecimals(u.cost, { min: 2, max: 2 })}</span>}
+                {u.from_location && <span className="text-muted sm"> · from {u.from_location.name}</span>}
+                {u.note && <span className="text-muted sm"> · {u.note}</span>}
               </li>
             ))}
           </ul>
         ) : (
-          <p className="lib-date">Nothing added yet. <button type="button" className="crumb-link" onClick={() => setModal("use")}>Record the first addition</button>.</p>
+          <EmptyState inline>Nothing added yet. <Button variant="link" size="sm" onClick={() => setModal("use")}>Record the first addition</Button>.</EmptyState>
         )}
-      </section>
+      </Panel.Section>
       {modal === "use" && <ConsumableUseModal consumable={c} onClose={() => setModal(null)} onDone={(row) => { setState((s) => ({ ...s, row })); setModal(null); }} />}
     </div>
   );

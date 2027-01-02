@@ -28,7 +28,6 @@ from __future__ import annotations
 import base64
 import hashlib
 import hmac
-import ipaddress
 import json
 import logging
 import re
@@ -42,6 +41,9 @@ from urllib.parse import urlencode, urlsplit, urlunsplit
 
 from backend import config
 from backend.services import email_trust
+from backend.services.outbound import public_ip as _public_ip
+from backend.hashing import sha256_hex as _hash
+from backend.clock import utc_now as _now
 
 logger = logging.getLogger(__name__)
 
@@ -127,19 +129,11 @@ class OAuthError(Exception):
         return out
 
 
-def _now() -> datetime:
-    return datetime.now(timezone.utc)
-
-
 def _aware(dt):
     """Mongo returns naive UTC datetimes; make them comparable with _now()."""
     if isinstance(dt, datetime) and dt.tzinfo is None:
         return dt.replace(tzinfo=timezone.utc)
     return dt
-
-
-def _hash(raw: str) -> str:
-    return hashlib.sha256(raw.encode()).hexdigest()
 
 
 # ---- URLs ---------------------------------------------------------------------
@@ -186,7 +180,7 @@ def authorization_server_metadata() -> dict:
         "code_challenge_methods_supported": ["S256"],
         "token_endpoint_auth_methods_supported": ["none", "client_secret_post", "client_secret_basic"],
         "revocation_endpoint_auth_methods_supported": ["none", "client_secret_post", "client_secret_basic"],
-        "client_id_metadata_document_supported": True,
+        "client_id_metadata_document_supported": bool(config.OAUTH_CIMD),
         "authorization_response_iss_parameter_supported": True,
         "service_documentation": f"{base}/api-docs",
     }
@@ -292,14 +286,6 @@ _cimd_fetches = threading.BoundedSemaphore(CIMD_MAX_FETCHES)
 
 def is_cimd_client_id(client_id: str) -> bool:
     return isinstance(client_id, str) and client_id.startswith("https://")
-
-
-def _public_ip(ip: str) -> bool:
-    addr = ipaddress.ip_address(ip.split("%", 1)[0])
-    if isinstance(addr, ipaddress.IPv6Address) and addr.ipv4_mapped:
-        addr = addr.ipv4_mapped
-    return addr.is_global and not (addr.is_multicast or addr.is_reserved or addr.is_loopback
-                                   or addr.is_link_local or addr.is_private or addr.is_unspecified)
 
 
 def _resolve_public(host: str, port: int) -> str:
@@ -541,6 +527,9 @@ def get_client(db, client_id: str) -> dict:
     if client_id == NATIVE_CLIENT_ID:
         return dict(NATIVE_CLIENT)
     if is_cimd_client_id(client_id):
+        if not config.OAUTH_CIMD:
+            raise OAuthError("invalid_client", "This server doesn't fetch client metadata documents: "
+                             "register the client (dynamic client registration) or use an API token.", 401)
         return fetch_client_metadata(client_id)
     doc = db.oauth_clients.find_one({"_id": client_id})
     if doc is None:

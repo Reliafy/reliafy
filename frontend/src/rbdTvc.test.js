@@ -2,7 +2,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
-  blockSchedules, covariateWords, draftFromSpec, dutyCycle, exprNumber, initialTable, niceNumber,
+  blockSchedules, covariateWords, covariatesInUse, draftFromSpec, dutyCycle, exprNumber, initialTable, niceNumber,
   presetExpression, scheduleSpec, stairPoints, stairValueAt,
 } from "./rbdTvc.js";
 
@@ -62,4 +62,23 @@ test("a stair-step path holds each value until the next change", () => {
   assert.deepEqual(stairPoints([0], [5], 100), [[0, 5], [100, 5]]);
   assert.equal(stairValueAt([0, 10, 30], [1, 2, 3], 15), 2);
   assert.equal(stairValueAt([0, 10, 30], [1, 2, 3], 30), 3);
+});
+
+test("the covariates a calculation used are named, and a value nobody set says so (ANA-UNC-03)", () => {
+  const cov = [{ name: "high_load", type: "number", default: 0.5 }];
+  const nodes = [
+    { id: "a", label: "Motor, normal load", covariates: cov },
+    { id: "b", label: "Motor, high load", covariates: cov },
+  ];
+  // Nothing set: both run at the data's mean, 0.5, and say so.
+  const none = covariatesInUse(nodes, {});
+  assert.equal(none.defaults, 2);
+  assert.equal(none.text, "Covariates used: Motor, normal load: high_load=0.5 (not set: the data's mean) · "
+    + "Motor, high load: high_load=0.5 (not set: the data's mean)");
+  // One set to 0 (a real value, not missing), the other still the default.
+  const one = covariatesInUse(nodes, { a: { high_load: 0 } });
+  assert.equal(one.defaults, 1);
+  assert.ok(one.text.startsWith("Covariates used: Motor, normal load: high_load=0 · Motor, high load: high_load=0.5 (not set"));
+  assert.equal(covariatesInUse([], {}), null);
+  assert.equal(covariateWords("site", "B", null, "category"), "site=B (not set: the data's most common level)");
 });

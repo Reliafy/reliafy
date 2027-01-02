@@ -9,27 +9,41 @@ import {
   loadStarterItemClasses, matchManufacturer, mergeManufacturers, retireItemClass, setItemAttributes, setItemPart,
   updateItemClass, updateManufacturer,
 } from "../api.js";
-import { Field, FormModal } from "./MaintenanceParts.jsx";
+import { Field } from "./MaintenanceParts.jsx";
+import { useViewOnly } from "./MaintenanceDoor.jsx";
+import FormModal from "./ui/FormModal.jsx";
 import {
-  ATTRIBUTE_KINDS, attributeRows, attributeText, attributeValueText, attributesBody, flattenClasses, importSummary,
+  ATTRIBUTE_KINDS, attributeRows, attributeText, attributeValueText, attributesBody, importSummary,
   subtreeIds, viaText,
 } from "../maintenanceItemClasses.js";
-import { DESCRIPTION_HINT, tooLong } from "../maintenanceText.js";
-import { partsPath } from "../redirects.js";
+import { DESCRIPTION_HINT, nameMissing } from "../maintenanceText.js";
 import LoadFailed from "./LoadFailed.jsx";
 import Loading from "./ui/Loading.jsx";
-import { Select } from "./ui/Controls.jsx";
+import { Select, TextArea, TextInput } from "./ui/Controls.jsx";
+import QuantityInput from "./ui/QuantityInput.jsx";
+import Panel from "./Panel.jsx";
+import NestedList from "./ui/NestedList.jsx";
+import Callout from "./ui/Callout.jsx";
+import EmptyState from "./ui/EmptyState.jsx";
+import { RowActions, RowMore } from "./LibRows.jsx";
+import { useConfirm } from "./ConfirmProvider.jsx";
+import { retireBlocked, retireConfirm } from "../itemClassRetire.js";
+import { rowOpenProps } from "../rowLinks.js";
 
+import Card from "./ui/Card.jsx";
 // ---- pickers ---------------------------------------------------------------------------
 
 // A class from the flat list (getItemClasses().classes: each with its display path).
-export function ClassPicker({ classes, value, onChange, emptyLabel = "None", exclude }) {
+// `onNew`: the list ends with "New item class…", which calls it (to name one there and then).
+export const NEW_CLASS = "__new_class";
+export function ClassPicker({ classes, value, onChange, emptyLabel = "None", exclude, onNew = null }) {
   return (
-    <Select value={value || ""} onChange={(e) => onChange(e.target.value || null)}>
+    <Select value={value || ""} onChange={(e) => (e.target.value === NEW_CLASS ? onNew?.() : onChange(e.target.value || null))}>
       <option value="">{emptyLabel}</option>
       {(classes || []).filter((c) => !exclude?.has(c.id)).map((c) => (
         <option key={c.id} value={c.id}>{c.display}</option>
       ))}
+      {onNew && <option value={NEW_CLASS}>New item class…</option>}
     </Select>
   );
 }
@@ -84,43 +98,39 @@ export function useKinds() {
 // ---- the item page: what kind of thing it is -------------------------------------------------
 
 export function ItemKindCard({ item, kinds, onChanged }) {
+  const viewOnly = useViewOnly();
   const [modal, setModal] = useState(null);
-  const used = kinds.classes?.length || kinds.makers?.length || item.item_class || item.part || item.manufacturer_entry;
-  if (!used) return null;
+  // Always shown (#1011): an item's class can be made here, with no Classes page visit first.
   const other = Object.entries(item.other_attributes || {});
   return (
-    <section className="card">
-      <div className="maint-head">
-        <h2>What it is</h2>
-        <div className="maint-row mt-0">
-          <button className="secondary" onClick={() => setModal("kind")}>Class, model and maker</button>
-          {item.item_class && item.attributes.length > 0 && <button onClick={() => setModal("values")}>Fill in attributes</button>}
-        </div>
-      </div>
+    <Panel.Section title="What it is" headingLevel={2} page aside={<><div className="maint-row mt-0">
+          <button disabled={!!viewOnly} className="secondary" onClick={() => setModal("kind")}>Class, model and maker</button>
+          {item.item_class && item.attributes.length > 0 && <button disabled={!!viewOnly} onClick={() => setModal("values")}>Fill in attributes</button>}
+        </div></>}>
       <dl className="maint-plate">
         <dt>Item class</dt>
         <dd>{item.item_class ? <>{item.item_class.display}
-          {viaText(item.item_class.via) && <span className="lib-date"> ({viaText(item.item_class.via)})</span>}</> : "—"}</dd>
+          {viaText(item.item_class.via) && <span className="text-muted"> ({viaText(item.item_class.via)})</span>}</> : "—"}</dd>
         <dt>Model (part)</dt>
-        <dd>{item.part ? <Link to={partsPath()}>{item.part.part_number}</Link> : "—"}
-          {item.part && <span className="lib-date"> · {item.part.name}</span>}</dd>
+        <dd>{item.part ? <Link to={`/asset-register/parts/${item.part.id}`}>{item.part.part_number}</Link> : "—"}
+          {item.part && <span className="text-muted"> · {item.part.name}</span>}</dd>
         <dt>Manufacturer</dt>
         <dd>{item.manufacturer_entry ? <>{item.manufacturer_entry.name}
-          {viaText(item.manufacturer_entry.via) && <span className="lib-date"> ({viaText(item.manufacturer_entry.via)})</span>}</>
-          : <span className="lib-date">{item.manufacturer ? `“${item.manufacturer}”, not linked to the register` : "—"}</span>}</dd>
+          {viaText(item.manufacturer_entry.via) && <span className="text-muted"> ({viaText(item.manufacturer_entry.via)})</span>}</>
+          : <span className="text-muted">{item.manufacturer ? `“${item.manufacturer}”, not linked to the register` : "—"}</span>}</dd>
         {item.attributes.map((a) => (
           <Fragment key={a.name}><dt>{a.name}</dt><dd>{attributeValueText(a)}</dd></Fragment>
         ))}
         {other.map(([k, v]) => (
-          <Fragment key={k}><dt>{k}</dt><dd>{String(v)} <span className="lib-date">(not an attribute of its class now)</span></dd></Fragment>
+          <Fragment key={k}><dt>{k}</dt><dd>{String(v)} <span className="text-muted">(not an attribute of its class now)</span></dd></Fragment>
         ))}
       </dl>
-      {item.item_class && item.attributes.length === 0 && <p className="lib-date">Its class has no attributes yet.</p>}
+      {item.item_class && item.attributes.length === 0 && <EmptyState inline>Its class has no attributes yet.</EmptyState>}
       {modal === "kind" && <ItemKindModal item={item} kinds={kinds} onClose={() => setModal(null)}
                                           onDone={(d) => { setModal(null); onChanged(d); }} />}
       {modal === "values" && <AttributesModal item={item} onClose={() => setModal(null)}
                                               onDone={(d) => { setModal(null); onChanged(d); }} />}
-    </section>
+    </Panel.Section>
   );
 }
 
@@ -130,19 +140,31 @@ function ItemKindModal({ item, kinds, onClose, onDone }) {
   const [f, setF] = useState({ itemClassId: ownClass, partId: item.part?.id || null, makerId: ownMaker });
   const [parts, setParts] = useState(null);
   const [match, setMatch] = useState(null);
+  // New item class… (#1011): named here; Save makes it, at the top of the tree, then gives it to the item.
+  const [making, setMaking] = useState(null); // the name being typed, or null
+  const [made, setMade] = useState(null); // the class made here, until the page reads them again
   useEffect(() => {
     listMaintenanceParts().then((d) => setParts(d.parts)).catch(() => setParts([]));
     if (item.manufacturer && !ownMaker) matchManufacturer(item.manufacturer).then(setMatch).catch(() => {});
   }, [item.manufacturer, ownMaker]);
   const submit = async () => {
     let d = item;
+    let itemClassId = f.itemClassId;
+    if (making !== null) {
+      itemClassId = (await createItemClass({ name: making.trim() })).id;
+      // Made: a later step refused and Save pressed again doesn't make it twice.
+      setMade({ id: itemClassId, display: making.trim() });
+      setF((x) => ({ ...x, itemClassId }));
+      setMaking(null);
+    }
     if ((item.part?.id || null) !== f.partId) d = await setItemPart(item.id, f.partId);
-    if (ownClass !== f.itemClassId) d = await assignItemClass(item.id, f.itemClassId);
+    if (ownClass !== itemClassId) d = await assignItemClass(item.id, itemClassId);
     if (ownMaker !== f.makerId) d = await linkManufacturer(item.id, f.makerId);
     onDone(d);
   };
   return (
-    <FormModal title={`What ${item.name} is`} submitLabel="Save" onClose={onClose} onSubmit={submit}>
+    <FormModal title={`What ${item.name} is`} submitLabel="Save" onClose={onClose} onSubmit={submit} canSubmit={making === null || !!making.trim()}
+               missing={making !== null && !making.trim() ? "Name the new item class, or cancel it." : null}>
       <Field label="Model: the catalogue part it is (its class and maker come with it)">
         <Select value={f.partId || ""} onChange={(e) => setF({ ...f, partId: e.target.value || null })}>
           <option value="">{parts === null ? "Loading…" : "None"}</option>
@@ -150,13 +172,24 @@ function ItemKindModal({ item, kinds, onClose, onDone }) {
         </Select>
       </Field>
       <Field label="Its own item class (leave as None to take its part's)">
-        <ClassPicker classes={kinds.classes} value={f.itemClassId} onChange={(v) => setF({ ...f, itemClassId: v })} />
+        <ClassPicker classes={made ? [...(kinds.classes || []), made] : kinds.classes} value={making === null ? f.itemClassId : NEW_CLASS}
+                     onChange={(v) => { setMaking(null); setF({ ...f, itemClassId: v }); }} onNew={() => setMaking((m) => m ?? "")} />
       </Field>
+      {making !== null && (
+        <div className="maint-row">
+          <Field label="New item class">
+            <TextInput autoFocus value={making} maxLength={120} placeholder="e.g. Escalator handrail"
+                   onChange={(e) => setMaking(e.target.value)} />
+          </Field>
+          <button type="button" className="secondary" onClick={() => setMaking(null)}>Cancel the new class</button>
+        </div>
+      )}
+      <p className="text-muted">Failure and replacement costs are kept on its position&apos;s class: set them on the position, in the Explorer&apos;s Summary.</p>
       <Field label="Its own manufacturer link (None: its part's)">
         <MakerPicker makers={kinds.makers} value={f.makerId} onChange={(v) => setF({ ...f, makerId: v })} />
       </Field>
       {match?.match && !f.makerId && (
-        <p className="lib-date">“{item.manufacturer}” matches {match.match.name} in the register.{" "}
+        <p className="text-muted">“{item.manufacturer}” matches {match.match.name} in the register.{" "}
           <button className="secondary" onClick={() => setF({ ...f, makerId: match.match.id })}>Use it</button></p>
       )}
     </FormModal>
@@ -175,18 +208,20 @@ function AttributesModal({ item, onClose, onDone }) {
   };
   return (
     <FormModal title={`${item.name}: attributes`} submitLabel="Save" onClose={onClose} onSubmit={submit}>
-      <p className="lib-date">From its class, {item.item_class.display}. Numbers in the unit shown; anything else from the
+      <p className="text-muted">From its class, {item.item_class.display}. Numbers in the unit shown; anything else from the
         nameplate goes in its nameplate fields.</p>
       {item.attributes.map((a) => (
-        <Field key={a.name} label={`${a.name}${a.unit ? ` (${a.unit})` : ""}`}>
+        <Field key={a.name} label={a.kind === "number" ? a.name : `${a.name}${a.unit ? ` (${a.unit})` : ""}`}>
           {a.kind === "choice" ? (
             <Select value={values[a.name] ?? ""} onChange={(e) => setValues({ ...values, [a.name]: e.target.value })}>
               <option value="">—</option>
               {a.options.map((o) => <option key={o} value={o}>{o}</option>)}
             </Select>
+          ) : a.kind === "number" ? (
+            <QuantityInput label={a.name} value={values[a.name] ?? ""} suffix={a.unit || null}
+                           onChange={(v) => setValues({ ...values, [a.name]: v })} />
           ) : (
-            <input type={a.kind === "number" ? "number" : "text"} step="any" inputMode={a.kind === "number" ? "decimal" : undefined}
-                   value={values[a.name] ?? ""} onChange={(e) => setValues({ ...values, [a.name]: e.target.value })} />
+            <TextInput value={values[a.name] ?? ""} onChange={(e) => setValues({ ...values, [a.name]: e.target.value })} />
           )}
         </Field>
       ))}
@@ -204,7 +239,7 @@ export function PartKindModal({ part, kinds, onClose, onDone }) {
                  if ((part.manufacturer_entry?.id || null) !== f.makerId) await linkManufacturer(part.id, f.makerId);
                  onDone();
                }}>
-      <p className="lib-date">Items linked to this part (its make and model) take its class and maker unless they have their own.</p>
+      <p className="text-muted">Items linked to this part (its make and model) take its class and maker unless they have their own.</p>
       <Field label="Item class"><ClassPicker classes={kinds.classes} value={f.itemClassId}
                                              onChange={(v) => setF({ ...f, itemClassId: v })} /></Field>
       <Field label="Manufacturer"><MakerPicker makers={kinds.makers} value={f.makerId}
@@ -215,69 +250,68 @@ export function PartKindModal({ part, kinds, onClose, onDone }) {
 
 // ---- the Classes page: item classes ----------------------------------------------------------
 
-function ClassNode({ node, selected, onSelect }) {
-  return (
-    <li>
-      <div className="maint-node">
-        <button className="link maint-node-name" aria-current={selected === node.id ? "true" : undefined} onClick={() => onSelect(node.id)}>
-          {node.name}
-        </button>
-        {node.code && <span className="maint-badge">{node.code}</span>}
-        {node.level && <span className="lib-date">{node.level}</span>}
-        <span className="maint-node-item">
-          {node.all_items} item{node.all_items === 1 ? "" : "s"} · {node.all_parts} part{node.all_parts === 1 ? "" : "s"}
-        </span>
-      </div>
-      {node.children.length > 0 && (
-        <ul>{node.children.map((c) => <ClassNode key={c.id} node={c} selected={selected} onSelect={onSelect} />)}</ul>
-      )}
-    </li>
-  );
-}
+// A class's line in the tree: its name (picks it), code, level and counts.
+// A class's row: its name (opens it), code, level and counts, and its ⋯ (Open, then Retire…, greyed
+// with the reason while anything uses it; the server checks again).
+const classRow = (onSelect, onRetire) => (node, { primary }) => (
+  <>
+    <button {...primary} type="button" className="link quiet nl-name" onClick={() => onSelect(node.id)}>{node.name}</button>
+    {node.code && <span className="maint-badge">{node.code}</span>}
+    {node.level && <span className="text-muted">{node.level}</span>}
+    <span className="text-muted">
+      {node.all_items} item{node.all_items === 1 ? "" : "s"} · {node.all_parts} part{node.all_parts === 1 ? "" : "s"}
+    </span>
+    <RowMore name={node.name} actions={[{ id: "open", label: "Open", onSelect: () => onSelect(node.id) }]}
+             onDelete={onRetire ? () => onRetire(node) : null} deleteLabel="Retire…" deleteReason={retireBlocked(node)} />
+  </>
+);
 
 export function ItemClassesSection() {
+  const viewOnly = useViewOnly();
   const [data, setData] = useState(null);
   const [selected, setSelected] = useState(null);
   const [modal, setModal] = useState(null);
   const [error, setError] = useState(null);
+  const confirm = useConfirm();
   const load = useCallback(() => {
     getItemClasses().then(setData).catch((e) => setError(e.message));
   }, []);
   useEffect(() => load(), [load]);
+  const retire = async (node) => {
+    const ok = await confirm(retireConfirm(node.name, () => retireItemClass(node.id).then(() => true)));
+    if (!ok) return;
+    if (selected === node.id) setSelected(null);
+    load();
+  };
   const download = (format) => downloadItemClasses(format).catch((e) => setError(e.message));
   const empty = data && data.tree.length === 0;
   return (
     <>
-      <section className="card">
-        <div className="maint-head">
-          <h2>Item classes</h2>
-          <div className="maint-row mt-0">
-            <button className="secondary" onClick={() => setModal("starter")}>Starter taxonomy</button>
-            <button className="secondary" onClick={() => setModal("import")}>Import</button>
+      <Panel.Section title="Item classes" headingLevel={2} page aside={<><div className="maint-row mt-0">
+            <button disabled={!!viewOnly} className="secondary" onClick={() => setModal("starter")}>Starter taxonomy</button>
+            <button disabled={!!viewOnly} className="secondary" onClick={() => setModal("import")}>Import</button>
             {!empty && <button className="secondary" onClick={() => download("csv")}>Export CSV</button>}
             {!empty && <button className="secondary" onClick={() => download("json")}>Export JSON</button>}
-            <button onClick={() => setModal({ create: null })}>New class</button>
-          </div>
-        </div>
-        {error && <div className="card error">{error}</div>}
+            <button disabled={!!viewOnly} onClick={() => setModal({ create: null })}>New class</button>
+          </div></>}>
+        {error && <Callout tone="danger">{error}</Callout>}
         {data === null ? <Loading /> : empty ? (
-          <p className="lib-date">
+          <p className="text-muted">
             Optional. Say what kind of thing each item is (Rotating equipment › Pump › Centrifugal), with attributes to fill in
             from its nameplate. Not the same as a position's class, which is its duty. Start from Reliafy's starter
             taxonomy, import your own (CSV or JSON), or add classes one at a time.
           </p>
         ) : (
           <>
-            <p className="lib-date">
+            <p className="text-muted">
               {data.counts.items_classified} of {data.counts.items} items and {data.counts.parts_classified} of{" "}
               {data.counts.parts} parts have a class. Counts include the classes inside each.
             </p>
-            <ul className="maint-tree">
-              {data.tree.map((n) => <ClassNode key={n.id} node={n} selected={selected} onSelect={setSelected} />)}
-            </ul>
+            <NestedList nodes={data.tree} label="Item classes" selected={selected} onSelect={(n) => setSelected(n.id)}
+                        renderRow={classRow(setSelected, viewOnly ? null : retire)} />
           </>
         )}
-      </section>
+      </Panel.Section>
       {selected && data && (
         <ItemClassPanel key={selected} id={selected} data={data}
                         onChanged={load} onRetired={() => { setSelected(null); load(); }}
@@ -295,6 +329,7 @@ export function ItemClassesSection() {
 }
 
 function ItemClassPanel({ id, data, onChanged, onRetired, onAddChild }) {
+  const viewOnly = useViewOnly();
   const [c, setC] = useState(null);
   const [modal, setModal] = useState(null);
   const [error, setError] = useState(null);
@@ -303,24 +338,21 @@ function ItemClassPanel({ id, data, onChanged, onRetired, onAddChild }) {
   }, [id]);
   useEffect(() => load(), [load]);
   const changed = (d) => { setC(d); setModal(null); onChanged(); };
+  const confirm = useConfirm();
   const retire = async () => {
     setError(null);
-    try { await retireItemClass(id); onRetired(); } catch (e) { setError(e.message); }
+    if (await confirm(retireConfirm(c.name, () => retireItemClass(id).then(() => true)))) onRetired();
   };
-  if (!c) return error ? <LoadFailed what="Couldn't load the item class." error={error} onRetry={load} /> : <section className="card"><Loading /></section>;
+  if (!c) return error ? <LoadFailed what="Couldn't load the item class." error={error} onRetry={load} /> : <Card as="section"><Loading /></Card>;
   return (
-    <section className="card">
-      <div className="maint-head">
-        <h2>{c.display}</h2>
-        <div className="maint-row mt-0">
-          <button className="secondary" onClick={() => setModal("edit")}>Edit</button>
-          <button className="secondary" onClick={() => setModal("attributes")}>Attributes</button>
-          <button className="secondary" onClick={() => setModal("move")}>Move</button>
-          <button className="secondary" onClick={onAddChild}>Add a class inside</button>
-          <button className="secondary" onClick={retire}>Retire</button>
-        </div>
-      </div>
-      {error && <div className="card error">{error}</div>}
+    <Panel.Section title={c.display} headingLevel={2} page aside={<><div className="maint-row mt-0">
+          <button disabled={!!viewOnly} className="secondary" onClick={() => setModal("edit")}>Edit</button>
+          <button disabled={!!viewOnly} className="secondary" onClick={() => setModal("attributes")}>Attributes</button>
+          <button disabled={!!viewOnly} className="secondary" onClick={() => setModal("move")}>Move</button>
+          <button disabled={!!viewOnly} className="secondary" onClick={onAddChild}>Add a class inside</button>
+          <button disabled={!!viewOnly} className="secondary" onClick={retire}>Retire…</button>
+        </div></>}>
+      {error && <Callout tone="danger">{error}</Callout>}
       <dl className="maint-plate">
         {c.code && <><dt>Code</dt><dd>{c.code}</dd></>}
         {c.level && <><dt>Level</dt><dd>{c.level}</dd></>}
@@ -328,15 +360,15 @@ function ItemClassPanel({ id, data, onChanged, onRetired, onAddChild }) {
         {c.source && <><dt>From</dt><dd>{c.source}</dd></>}
       </dl>
       <h3>Attributes</h3>
-      {c.attributes.length === 0 ? <p className="lib-date">None yet: add the ratings items of this kind carry.</p> : (
-        <table className="lib-table">
+      {c.attributes.length === 0 ? <EmptyState inline>None yet: add the ratings items of this kind carry.</EmptyState> : (
+        <table className="table">
           <thead><tr><th>Attribute</th><th>Kind</th><th>From</th></tr></thead>
           <tbody>
             {c.attributes.map((a) => (
               <tr key={a.name}>
                 <td>{attributeText(a)}</td>
-                <td className="lib-date">{a.kind}</td>
-                <td className="lib-date">{a.from.id === c.id ? "this class" : a.from.name}</td>
+                <td className="text-muted sm">{a.kind}</td>
+                <td className="text-muted sm">{a.from.id === c.id ? "this class" : a.from.name}</td>
               </tr>
             ))}
           </tbody>
@@ -347,16 +379,16 @@ function ItemClassPanel({ id, data, onChanged, onRetired, onAddChild }) {
         <ul className="maint-list">
           {c.items.map((i) => (
             <li key={i.id}><Link to={`/asset-register/items/${i.id}`}>{i.name}</Link>
-              <span className="lib-date"> · {[i.manufacturer, i.model, i.serial].filter(Boolean).join(" ") || "—"}
+              <span className="text-muted"> · {[i.manufacturer, i.model, i.serial].filter(Boolean).join(" ") || "—"}
                 {i.item_class && i.item_class.id !== c.id ? ` · ${i.item_class.name}` : ""}</span></li>
           ))}
         </ul>
       )}
-      {c.parts.length > 0 && <p className="lib-date">Parts: {c.parts.map((pt) => pt.part_number).join(", ")}</p>}
+      {c.parts.length > 0 && <p className="text-muted">Parts: {c.parts.map((pt) => pt.part_number).join(", ")}</p>}
       {modal === "edit" && <EditClassModal c={c} onClose={() => setModal(null)} onDone={changed} />}
       {modal === "attributes" && <ClassAttributesModal c={c} onClose={() => setModal(null)} onDone={changed} />}
       {modal === "move" && <MoveClassModal c={c} data={data} onClose={() => setModal(null)} onDone={changed} />}
-    </section>
+    </Panel.Section>
   );
 }
 
@@ -364,14 +396,14 @@ function NewClassModal({ parentId, classes, onClose, onDone }) {
   const [f, setF] = useState({ name: "", parent_id: parentId, code: "", level: "", description: "" });
   const set = (k) => (e) => setF({ ...f, [k]: e.target.value });
   return (
-    <FormModal title="New item class" submitLabel="Create" canSubmit={!!f.name.trim() && !tooLong(f.name)} onClose={onClose}
+    <FormModal title="New item class" submitLabel="Create" canSubmit={!nameMissing(f.name)} missing={nameMissing(f.name, "the item class")} onClose={onClose}
                onSubmit={async () => onDone(await createItemClass(f))}>
-      <Field label="Name" text={f.name} hint={DESCRIPTION_HINT}><input autoFocus value={f.name} placeholder="e.g. Centrifugal pump" onChange={set("name")} /></Field>
+      <Field label="Name" text={f.name} hint={DESCRIPTION_HINT}><TextInput autoFocus value={f.name} placeholder="e.g. Centrifugal pump" onChange={set("name")} /></Field>
       <Field label="Inside"><ClassPicker classes={classes} value={f.parent_id} emptyLabel="Nothing (top level)"
                                          onChange={(v) => setF({ ...f, parent_id: v })} /></Field>
-      <Field label="Code (optional: your own, e.g. to map to a standard you hold)"><input value={f.code} onChange={set("code")} /></Field>
-      <Field label="Level (optional: e.g. class, type, subunit)"><input value={f.level} onChange={set("level")} /></Field>
-      <Field label="Description (optional)"><input value={f.description} onChange={set("description")} /></Field>
+      <Field label="Code" optional help="Your own, such as one that maps to a standard you hold."><TextInput value={f.code} onChange={set("code")} /></Field>
+      <Field label="Level" optional help="Such as class, type or subunit."><TextInput value={f.level} onChange={set("level")} /></Field>
+      <Field label="Description" optional><TextInput value={f.description} onChange={set("description")} /></Field>
     </FormModal>
   );
 }
@@ -380,12 +412,12 @@ function EditClassModal({ c, onClose, onDone }) {
   const [f, setF] = useState({ name: c.name, code: c.code, level: c.level, description: c.description });
   const set = (k) => (e) => setF({ ...f, [k]: e.target.value });
   return (
-    <FormModal title={`Edit ${c.name}`} submitLabel="Save" canSubmit={!!f.name.trim() && !tooLong(f.name)} onClose={onClose}
+    <FormModal title={`Edit ${c.name}`} submitLabel="Save" canSubmit={!nameMissing(f.name)} missing={nameMissing(f.name, "the item class", "save it")} onClose={onClose}
                onSubmit={async () => onDone(await updateItemClass(c.id, f))}>
-      <Field label="Name" text={f.name} hint={DESCRIPTION_HINT}><input value={f.name} onChange={set("name")} /></Field>
-      <Field label="Code"><input value={f.code} onChange={set("code")} /></Field>
-      <Field label="Level"><input value={f.level} onChange={set("level")} /></Field>
-      <Field label="Description"><input value={f.description} onChange={set("description")} /></Field>
+      <Field label="Name" text={f.name} hint={DESCRIPTION_HINT}><TextInput value={f.name} onChange={set("name")} /></Field>
+      <Field label="Code"><TextInput value={f.code} onChange={set("code")} /></Field>
+      <Field label="Level"><TextInput value={f.level} onChange={set("level")} /></Field>
+      <Field label="Description"><TextInput value={f.description} onChange={set("description")} /></Field>
     </FormModal>
   );
 }
@@ -398,22 +430,22 @@ function ClassAttributesModal({ c, onClose, onDone }) {
     <FormModal title={`${c.name}: attributes`} submitLabel="Save" onClose={onClose}
                onSubmit={async () => onDone(await updateItemClass(c.id, { attributes: attributesBody(rows) }))}>
       {inherited.length > 0 && (
-        <p className="lib-date">Inherited: {inherited.map((a) => `${attributeText(a)} (${a.from.name})`).join("; ")}.</p>
+        <p className="text-muted">Inherited: {inherited.map((a) => `${attributeText(a)} (${a.from.name})`).join("; ")}.</p>
       )}
       {rows.map((r, i) => (
         <div key={i} className="maint-row mt-1">
-          <input placeholder="e.g. Flow" value={r.name} onChange={setRow(i, "name")} />
-          <input placeholder="unit, e.g. m3/h" value={r.unit} style={{ width: "7rem" }} onChange={setRow(i, "unit")} />
-          <Select value={r.kind} onChange={setRow(i, "kind")}>
+          <TextInput aria-label={`Attribute ${i + 1}: name`} placeholder="e.g. Flow" value={r.name} onChange={setRow(i, "name")} />
+          <TextInput aria-label={`Attribute ${i + 1}: unit`} placeholder="unit, e.g. m3/h" value={r.unit} style={{ width: "7rem" }} onChange={setRow(i, "unit")} />
+          <Select aria-label={`Attribute ${i + 1}: kind`} value={r.kind} onChange={setRow(i, "kind")}>
             {ATTRIBUTE_KINDS.map((k) => <option key={k.id} value={k.id}>{k.label}</option>)}
           </Select>
-          {r.kind === "choice" && <input placeholder="options: a | b | c" value={r.options} onChange={setRow(i, "options")} />}
+          {r.kind === "choice" && <TextInput aria-label={`Attribute ${i + 1}: options`} placeholder="options: a | b | c" value={r.options} onChange={setRow(i, "options")} />}
           <button className="secondary" onClick={() => setRows(rows.filter((_, j) => j !== i))}>Remove</button>
         </div>
       ))}
       <button className="secondary mt-2"
               onClick={() => setRows([...rows, { name: "", unit: "", kind: "number", options: "" }])}>Add an attribute</button>
-      <p className="lib-date">Classes inside it inherit these. Values items already have for one you remove stay on them.</p>
+      <p className="text-muted">Classes inside it inherit these. Values items already have for one you remove stay on them.</p>
     </FormModal>
   );
 }
@@ -424,7 +456,7 @@ function MoveClassModal({ c, data, onClose, onDone }) {
   return (
     <FormModal title={`Move ${c.name}`} submitLabel="Move" onClose={onClose}
                onSubmit={async () => onDone(await updateItemClass(c.id, { parent_id: to }))}>
-      <p className="lib-date">The classes inside it, and its items and parts, go with it.</p>
+      <p className="text-muted">The classes inside it, and its items and parts, go with it.</p>
       <Field label="Inside"><ClassPicker classes={data.classes} value={to} exclude={exclude} emptyLabel="Nothing (top level)"
                                          onChange={setTo} /></Field>
     </FormModal>
@@ -441,7 +473,7 @@ function ImportResult({ result }) {
       )}
       {result.conflicts.length > 0 && (
         <ul className="maint-list">{result.conflicts.map((x, i) => (
-          <li key={i} className="lib-date">{x.path}{x.attribute ? `, ${x.attribute}` : x.field ? `, ${x.field}` : ""}: {x.why}</li>
+          <li key={i} className="text-muted">{x.path}{x.attribute ? `, ${x.attribute}` : x.field ? `, ${x.field}` : ""}: {x.why}</li>
         ))}</ul>
       )}
     </>
@@ -453,15 +485,16 @@ function StarterModal({ onClose, onDone }) {
   useEffect(() => { loadStarterItemClasses(true).then(setPreview).catch(() => {}); }, []);
   const adds = preview && preview.counts.create + preview.counts.update > 0;
   return (
-    <FormModal title="Reliafy starter taxonomy" submitLabel="Load it" canSubmit={!!adds} onClose={onClose}
+    <FormModal title="Reliafy starter taxonomy" submitLabel="Load it" canSubmit={!!adds}
+               missing={adds ? null : preview ? "Everything in it is here already." : "Checking what it would add…"} onClose={onClose}
                onSubmit={async () => { await loadStarterItemClasses(false); onDone(); }}>
-      <p className="lib-date">
+      <p className="text-muted">
         Reliafy's own short list of common equipment (pumps, motors, compressors, fans, valves, vessels, heat exchangers,
         conveyors, gearboxes, engines, generators, transformers, switchgear, instruments, HVAC and water heaters), with
         typical attributes. It isn't ISO 14224 or OREDA, and has no codes. Rename, extend or retire anything in it;
         loading it again adds only what's missing.
       </p>
-      {preview === null ? <p className="lib-date">Checking…</p> : <ImportResult result={preview} />}
+      {preview === null ? <Loading inline as="p" label="Checking…" /> : <ImportResult result={preview} />}
     </FormModal>
   );
 }
@@ -478,10 +511,10 @@ function ImportClassesModal({ onClose, onDone }) {
   const body = (dryRun) => ({ format, text, dryRun, source: file ? `Imported from ${file.name}` : "imported" });
   return (
     <FormModal title="Import item classes" submitLabel={preview?.ok ? "Import" : "Check it"} canSubmit={text !== null}
-               onClose={onClose}
+               missing={text === null ? "Choose the file with your classes." : null} onClose={onClose}
                onSubmit={async () => (preview?.ok ? (await importItemClasses(body(false)), onDone())
                  : setPreview(await importItemClasses(body(true))))}>
-      <p className="lib-date">
+      <p className="text-muted">
         Your own taxonomy (your company's, or a copy of a standard you hold a licence for) as CSV or JSON. CSV columns:
         path (Rotating equipment &gt; Pump &gt; Centrifugal), and optionally code, level, description and attributes
         (“Flow (m3/h); Stages [number]; Seal [choice: mechanical | packing]”). Classes already here are matched by path
@@ -496,6 +529,7 @@ function ImportClassesModal({ onClose, onDone }) {
 // ---- the Classes page: the manufacturer register ---------------------------------------------------
 
 export function ManufacturersCard() {
+  const viewOnly = useViewOnly();
   const [makers, setMakers] = useState(null);
   const [modal, setModal] = useState(null);
   const [error, setError] = useState(null);
@@ -505,31 +539,27 @@ export function ManufacturersCard() {
   useEffect(() => load(), [load]);
   const done = () => { setModal(null); load(); };
   return (
-    <section className="card">
-      <div className="maint-head">
-        <h2>Manufacturers</h2>
-        <div className="maint-row mt-0">
-          {makers?.length > 0 && <button className="secondary" onClick={() => setModal("link")}>Link by name</button>}
-          <button onClick={() => setModal("new")}>Add a manufacturer</button>
-        </div>
-      </div>
-      {error && <div className="card error">{error}</div>}
+    <Panel.Section title="Manufacturers" headingLevel={2} page aside={<><div className="maint-row mt-0">
+          {makers?.length > 0 && <button disabled={!!viewOnly} className="secondary" onClick={() => setModal("link")}>Link by name</button>}
+          <button disabled={!!viewOnly} onClick={() => setModal("new")}>Add a manufacturer</button>
+        </div></>}>
+      {error && <Callout tone="danger">{error}</Callout>}
       {makers === null ? <Loading /> : makers.length === 0 ? (
-        <p className="lib-date">Optional. A register of makers and the names they go by (KSB, K.S.B., KSB SE &amp; Co. KGaA), so
+        <p className="text-muted">Optional. A register of makers and the names they go by (KSB, K.S.B., KSB SE &amp; Co. KGaA), so
           items and parts typed in different ways count as one maker. Their typed manufacturer stays as it is.</p>
       ) : (
-        <table className="lib-table">
-          <thead><tr><th>Manufacturer</th><th>Also known as</th><th>Items</th><th>Parts</th><th /></tr></thead>
+        <table className="table">
+          <thead><tr><th>Manufacturer</th><th>Also known as</th><th>Items</th><th>Parts</th><th><span className="sr-only">Actions</span></th></tr></thead>
           <tbody>
             {makers.map((mk) => (
-              <tr key={mk.id}>
+              <tr key={mk.id} {...(viewOnly ? {} : rowOpenProps(() => setModal({ edit: mk })))}>
                 <td>{mk.name}</td>
-                <td className="lib-date">{mk.aliases.join(", ") || "—"}</td>
+                <td className="text-muted sm">{mk.aliases.join(", ") || "—"}</td>
                 <td>{mk.items}</td><td>{mk.parts}</td>
-                <td>
-                  <button className="secondary" onClick={() => setModal({ edit: mk })}>Edit</button>{" "}
-                  {makers.length > 1 && <button className="secondary" onClick={() => setModal({ merge: mk })}>Merge into…</button>}
-                </td>
+                <RowActions name={mk.name} actions={[
+                  { id: "edit", label: "Edit…", onSelect: () => setModal({ edit: mk }) },
+                  makers.length > 1 && { id: "merge", label: "Merge into…", onSelect: () => setModal({ merge: mk }) },
+                ]} />
               </tr>
             ))}
           </tbody>
@@ -539,7 +569,7 @@ export function ManufacturersCard() {
       {modal?.edit && <MakerModal maker={modal.edit} onClose={() => setModal(null)} onDone={done} />}
       {modal?.merge && <MergeMakerModal maker={modal.merge} makers={makers} onClose={() => setModal(null)} onDone={done} />}
       {modal === "link" && <LinkByNameModal onClose={() => setModal(null)} onDone={done} />}
-    </section>
+    </Panel.Section>
   );
 }
 
@@ -556,10 +586,10 @@ function MakerModal({ maker, onClose, onDone }) {
   };
   return (
     <FormModal title={maker ? `Edit ${maker.name}` : "Add a manufacturer"} submitLabel="Save" canSubmit={!!name.trim()}
-               onClose={onClose} onSubmit={submit}>
-      <Field label="Name"><input autoFocus value={name} placeholder="e.g. KSB" onChange={(e) => setName(e.target.value)} /></Field>
+               missing={name.trim() ? null : "Give the manufacturer a name to save it."} onClose={onClose} onSubmit={submit}>
+      <Field label="Name"><TextInput autoFocus value={name} placeholder="e.g. KSB" onChange={(e) => setName(e.target.value)} /></Field>
       <Field label="Also known as (one per line; case and punctuation don't matter)">
-        <textarea rows={4} value={aliases} placeholder={"KSB SE & Co. KGaA\nKSB Pumps"} onChange={(e) => setAliases(e.target.value)} />
+        <TextArea rows={4} value={aliases} placeholder={"KSB SE & Co. KGaA\nKSB Pumps"} onChange={(e) => setAliases(e.target.value)} />
       </Field>
     </FormModal>
   );
@@ -568,9 +598,9 @@ function MakerModal({ maker, onClose, onDone }) {
 function MergeMakerModal({ maker, makers, onClose, onDone }) {
   const [into, setInto] = useState(null);
   return (
-    <FormModal title={`Merge ${maker.name}`} submitLabel="Merge" canSubmit={!!into} onClose={onClose}
+    <FormModal title={`Merge ${maker.name}`} submitLabel="Merge" canSubmit={!!into} missing={into ? null : "Choose the manufacturer to merge it into."} onClose={onClose}
                onSubmit={async () => onDone(await mergeManufacturers(maker.id, into))}>
-      <p className="lib-date">For two entries that are the same maker: its items and parts move to the other, and its name and
+      <p className="text-muted">For two entries that are the same maker: its items and parts move to the other, and its name and
         aliases become the other's aliases.</p>
       <Field label="Into"><MakerPicker makers={makers} value={into} exclude={maker.id} emptyLabel="Choose…" onChange={setInto} /></Field>
     </FormModal>
@@ -580,20 +610,22 @@ function MergeMakerModal({ maker, makers, onClose, onDone }) {
 function LinkByNameModal({ onClose, onDone }) {
   const [preview, setPreview] = useState(null);
   useEffect(() => { linkManufacturersByName(true).then(setPreview).catch(() => {}); }, []);
+  const missing = !preview ? "Checking what matches…" : preview.links.length ? null
+    : preview.unmatched.length ? "Add these makers to the register first." : "Everything with a manufacturer is linked already.";
   return (
     <FormModal title="Link items and parts by their manufacturer" submitLabel={`Link ${preview?.links.length || 0}`}
-               canSubmit={!!preview?.links.length} onClose={onClose}
+               canSubmit={!!preview?.links.length} missing={missing} onClose={onClose}
                onSubmit={async () => { await linkManufacturersByName(false); onDone(); }}>
-      <p className="lib-date">Items and parts with a manufacturer typed in and no link yet, matched to the register by name or alias.</p>
-      {preview === null ? <p className="lib-date">Checking…</p> : (
+      <p className="text-muted">Items and parts with a manufacturer typed in and no link yet, matched to the register by name or alias.</p>
+      {preview === null ? <Loading inline as="p" label="Checking…" /> : (
         <>
           {preview.links.length === 0 ? <p>Nothing to link.</p> : (
             <ul className="maint-list">{preview.links.slice(0, 50).map((l) => (
-              <li key={l.target.id}>{l.target.name} <span className="lib-date">({l.target.kind}, “{l.text}”)</span> → {l.manufacturer.name}</li>
-            ))}{preview.links.length > 50 && <li className="lib-date">and {preview.links.length - 50} more</li>}</ul>
+              <li key={l.target.id}>{l.target.name} <span className="text-muted">({l.target.kind}, “{l.text}”)</span> → {l.manufacturer.name}</li>
+            ))}{preview.links.length > 50 && <li className="text-muted">and {preview.links.length - 50} more</li>}</ul>
           )}
           {preview.unmatched.length > 0 && (
-            <p className="lib-date">Not in the register: {preview.unmatched.slice(0, 20).map((u) => `${u.text} (${u.count})`).join(", ")}.
+            <p className="text-muted">Not in the register: {preview.unmatched.slice(0, 20).map((u) => `${u.text} (${u.count})`).join(", ")}.
               Add them, or as aliases, then link again.</p>
           )}
         </>

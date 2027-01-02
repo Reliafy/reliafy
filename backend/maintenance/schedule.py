@@ -161,6 +161,16 @@ class Cadence:
         if unit == "weeks" and self.weekday is not None:
             return Recurrence.weekly(self.weekday, every=n, anchor=anchor)
         if unit == "months" and (self.weekday is not None or self.day is not None):
+            # Every n months counts from the anchor's month. When the pattern's date in that month
+            # is already behind the anchor (the first Monday on the 1st, anchored on the 23rd), the
+            # months count from the next one: the first visit is the pattern's next date, never a
+            # whole cycle later (Dec 2026: a yearly package anchored 23 Nov 2027 visited first on
+            # 6 Nov 2028; now 6 Dec 2027).
+            first = anchor.replace(day=1)
+            own = Recurrence.monthly(day=self.day, weekday=self.weekday, nth=self.nth, every=1,
+                                     anchor=first).on_or_after(first)
+            if n > 1 and own is not None and own.year == anchor.year and own.month == anchor.month and own < anchor:
+                anchor = (first + timedelta(days=32)).replace(day=1)
             return Recurrence.monthly(day=self.day, weekday=self.weekday, nth=self.nth, every=n, anchor=anchor)
         return Recurrence.every(n, unit, anchor)
 
@@ -264,11 +274,18 @@ def duty_plan(plans: list[dict], time_zone: Optional[str] = None, outages=None) 
         # Use that isn't time (400 km a day): its own meter, spread evenly (operating_plan.py's meters).
         for rate in rec["plan"].get("meters") or []:
             back.append(Rate(rate["amount"], per=rate["per"], meter=rate["meter"], from_=start, until=end))
-        for sp in specific_parts(rec["plan"]):
-            a, b = sp.from_, sp.until
-            if b <= start or (end is not None and a >= end):
+        # A plan's specific runs count only while that plan applies: a plan ended (or cut short by a
+        # what-if) on a day hands its later runs to the next plan, which may list the same span
+        # itself. Without the clip the two layers overlapped and the hours collapsed (Dec 2026: a
+        # 7-on 7-off roster what-if that kept the set run showed 17.8 h a year for about 5,300 h).
+        for layer in rec["plan"].get("specific") or []:
+            a, b = max(_wall(layer["covers"][0]), start), _wall(layer["covers"][1])
+            if end is not None:
+                b = min(b, end)
+            if b <= a:
                 continue
-            spec.append(sp)
+            # The library counts only the runs inside the span (none left: nothing runs there).
+            spec.append(Runs([(_wall(x), _wall(y)) for x, y in layer["runs"]], from_=a, until=b))
     if not back and not spec:
         return None
     return DutyPlan(background=back or None, specific=spec or None, time_zone=time_zone, outages=outages or None)

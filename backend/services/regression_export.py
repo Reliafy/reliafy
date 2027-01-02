@@ -15,7 +15,6 @@ from __future__ import annotations
 
 from typing import Optional
 
-import numpy as np
 import pandas as pd
 
 from backend import fitting, more_models, regression_diagnostics, tvc, unit_column
@@ -177,6 +176,7 @@ def _effect_lines(entry: dict, distribution: str, results: dict) -> list[str]:
     ratio_label = fitting._RATIO_LABELS.get(effect)
     sign = fitting._RATIO_SIGN.get(effect, 1.0)
     no_max = bool(results.get("no_finite_maximum"))
+    late = bool(results.get("se_note"))  # late entry: the page withholds every SE (fitting.regression)
     lines = [
         "",
         "# ---- The numbers on the page ----",
@@ -187,6 +187,7 @@ def _effect_lines(entry: dict, distribution: str, results: dict) -> list[str]:
         "    ses = ses if ses.size == params.size else None",
         "except Exception:  # no standard errors (a Cox model may have none for its baseline)",
         "    ses = None",
+        *(["ses = None  # as on the page: with late entry SurPyval's covariance isn't right yet"] if late else []),
         "",
         "",
         "def interval(i, lower=None, upper=None):",
@@ -234,7 +235,7 @@ def _effect_lines(entry: dict, distribution: str, results: dict) -> list[str]:
             "# bootstrap resamples (with a fixed seed, so they repeat exactly).",
             "wald_cis = cis",
             "try:",
-            "    boot = np.asarray(model.bootstrap_ci(alpha_ci=0.10, n_boot=200, random_state=0), dtype=float)",
+            "    boot = np.asarray(model.param_cb(alpha_ci=0.10, n_boot=200, random_state=0), dtype=float)",
             "    if boot.shape == (len(features), 2):",
             "        cis = [list(b) for b in boot]",
             "except Exception:",
@@ -257,7 +258,9 @@ def _effect_lines(entry: dict, distribution: str, results: dict) -> list[str]:
         lines += [
             f"    # The {ratio_label}: {meaning}.",
             f"    ratio = math.exp({sign!r} * value)",
-            "    ends = sorted(math.exp(" + repr(sign) + " * v) for v in wald_cis[j]) if wald_cis[j] else (None, None)",
+            "    wide = wald_cis[j] and max(map(abs, wald_cis[j])) > 709  # no finite ratio: the data can't pin it down",
+            "    ends = (sorted(math.exp(" + repr(sign) + " * v) for v in wald_cis[j])",
+            "            if wald_cis[j] and not wide else (None, None))",
             f'    print_interval(f"{words} {{label(name)}}", ratio, *ends)',
         ]
     frailty = results.get("frailty")

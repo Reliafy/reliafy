@@ -140,3 +140,14 @@ def test_start_and_stop_rows_are_periods_not_readings():
     assert tags["use_for"] == ["Non-repairable model with time-varying covariates"]
     # Readings on a grid stay readings.
     assert ds_service.repeated_units(_csv(samples._BRAKE_WEAR_CSV))["kind"] == "degradation"
+
+
+def test_a_make_with_entry_and_exit_ages_is_a_group_not_one_unit_s_stretches():
+    # 40 drives of each model, each watched from its own entry age to its exit: they run side by side.
+    rows = "".join(f"{m},{i * 7 % 50},{60 + i * 11 % 90},{i % 3 == 0:d}\n" for m in ("HX-8", "KV-10", "TS-12") for i in range(40))
+    df = _csv(("model,entry_age_days,exit_age_days,failed\n" + rows).encode())
+    found = ds_service.repeated_units(df)
+    assert found is None or found["kind"] != "time_varying"
+    # One pump's stretches follow each other, a slip in the data and all.
+    pump = "".join(f"P{p},{s * 10},{s * 10 + 10},{s % 2},{int(s == 4)}\n" for p in range(6) for s in range(5)).replace("P2,20,", "P2,19,", 1)
+    assert ds_service.repeated_units(_csv(("pump,start_h,stop_h,load,failed\n" + pump).encode()))["kind"] == "time_varying"

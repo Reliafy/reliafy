@@ -3,6 +3,7 @@ import Chip from "../components/ui/Chip.jsx";
 import { useNavigate } from "react-router-dom";
 import { RowActions, RowLink, itemName, rowOpen } from "../components/LibRows.jsx";
 import { SectionList } from "../components/SectionPage.jsx";
+import { formatCount } from "../format.js";
 
 // Saved recurrent-event models, laid out like the life-data model list.
 // ``models`` is null while loading.
@@ -19,7 +20,7 @@ export default function RecurrentLibrary({ models, hrefFor, onDelete, help, empt
       empty={empty}
       head={[
         <th key="m" style={{ width: "36%" }}>Model</th>,
-        <th key="g">Model</th>,
+        <th key="g">Type</th>,
         <th key="s" className="lib-opt" style={{ width: 90 }}>Systems</th>,
         <th key="f" className="lib-opt" style={{ width: 90 }}>Failures</th>,
         <th key="d" className="lib-opt">Saved</th>,
@@ -27,7 +28,7 @@ export default function RecurrentLibrary({ models, hrefFor, onDelete, help, empt
       ]}
       render={(m) => {
         return (
-          <tr key={m.id} className="lib-row" onClick={rowOpen(navigate, hrefFor(m.id))}>
+          <tr key={m.id} className="is-clickable" onClick={rowOpen(navigate, hrefFor(m.id))}>
             <td>
               <div className="lib-name">
                 <RowLink to={hrefFor(m.id)}>{itemName(m)}</RowLink>
@@ -35,9 +36,9 @@ export default function RecurrentLibrary({ models, hrefFor, onDelete, help, empt
               </div>
             </td>
             <td>{m.model}</td>
-            <td className="lib-n lib-opt">{(m.n_systems ?? 0).toLocaleString()}</td>
-            <td className="lib-n lib-opt">{m.n_events != null ? m.n_events.toLocaleString() : "—"}</td>
-            <td className="lib-date lib-opt">{relativeTime(m.created_at)}</td>
+            <td className="lib-n lib-opt">{formatCount(m.n_systems ?? 0)}</td>
+            <td className="lib-n lib-opt">{m.n_events != null ? formatCount(m.n_events) : "—"}</td>
+            <td className="text-muted sm lib-opt">{relativeTime(m.created_at)}</td>
             <RowActions item={m} to={hrefFor(m.id)} onDelete={() => onDelete(m)} />
           </tr>
         );

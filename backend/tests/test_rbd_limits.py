@@ -145,7 +145,7 @@ def test_chosen_horizon_is_capped_relative_to_the_diagram():
 
 
 def test_availability_with_a_huge_window_is_bounded(monkeypatch):
-    monkeypatch.setattr(ra, "_AVAIL_SIMS", 40)
+    monkeypatch.setattr(ra.limits, "_AVAIL_SIMS", 40)
     graph = _repairable_series()
     out, seconds = _timed(ra.analyze_availability, graph, t_simulation=1e300)
     assert not isinstance(out, Exception), out
@@ -156,7 +156,7 @@ def test_availability_with_a_huge_window_is_bounded(monkeypatch):
 
 
 def test_a_chosen_window_far_over_budget_is_shortened(monkeypatch):
-    monkeypatch.setattr(ra, "_AVAIL_TIME_BUDGET", 10.0)
+    monkeypatch.setattr(ra.limits, "_AVAIL_TIME_BUDGET", 10.0)
     # Within the limit the chosen window stands; beyond, it is shortened to fit.
     assert ra._plan_simulation(1.0, 20_000, 50.0, True) == (100, 100, 50.0, False)
     batch, max_n, t, short = ra._plan_simulation(4.0, 20_000, 50.0, True)

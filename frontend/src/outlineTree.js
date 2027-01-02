@@ -19,6 +19,25 @@ export function levelSet(display, n, root = null) {
   return open;
 }
 
+// The rows a level opens under a filter: the ones it keeps, and those inside a match (they show too).
+export function levelUnder(display, n, filter = null) {
+  const open = levelSet(display, n);
+  if (!filter) return open;
+  return new Set([...open].filter((k) => filter.keep.has(k) || ancestorsOf(display, k).some((up) => filter.match.has(up))));
+}
+
+// Which of `levels` (then everything, Infinity) the open rows are opened to, or
+// null when they've been opened or closed by hand since: what the level buttons
+// show as chosen. `filter` limits each level's rows, as choosing a level under
+// one does (levelUnder).
+export function openLevel(display, open, levels, filter = null) {
+  const same = (a) => a.size === open.size && [...a].every((k) => open.has(k));
+  for (const n of [...levels, Infinity]) {
+    if (same(levelUnder(display, n, filter))) return n;
+  }
+  return null;
+}
+
 // A level chosen in the tree's ⋯ menu is kept, not a one-off: when rows arrive
 // later (the RCM read after the tree, a read again after a write), the rows the
 // level opens that aren't open yet are added. Rows open already stay open (a
@@ -66,6 +85,26 @@ export function filterRows(display, test) {
 export function filterOpen(filter) {
   if (filter.above) return new Set(filter.above);
   return new Set([...filter.keep].filter((k) => !filter.match.has(k)));
+}
+
+// The same filter read again (a save, rows that came later): the rows open stay as they were, and only
+// the way down to matches that weren't there before (`was`, the filter it replaces) opens too, so the
+// row being worked on isn't closed away.
+export function keepFilterOpen(open, was, filter) {
+  if (!open || !was) return filterOpen(filter);
+  const before = filterOpen(was);
+  const more = [...filterOpen(filter)].filter((k) => !before.has(k) && !open.has(k));
+  return more.length ? new Set([...open, ...more]) : open;
+}
+
+// The filter with these rows on show too, each with the way down to it, though they don't match: the
+// row being worked on (its words just changed) and rows just added. They aren't counted as matches.
+export function withShown(display, filter, keys) {
+  const extra = filter ? [...keys].filter((k) => display.rows.has(k) && !filter.keep.has(k)) : [];
+  if (!extra.length) return filter;
+  const keep = new Set(filter.keep);
+  for (const k of extra) for (const up of [k, ...ancestorsOf(display, k)]) keep.add(up);
+  return { ...filter, keep };
 }
 
 // The rows in the order they're drawn: [{key, depth, pos, size}] (pos and size:
@@ -168,4 +207,13 @@ export function visiblePick(display, shownIndex, key) {
 export function tailFor(overflow, rowHeight) {
   if (!(overflow > 0) || !(rowHeight > 0)) return 0;
   return (rowHeight - (Math.round(overflow) % rowHeight)) % rowHeight;
+}
+
+// A code without its dashes, spaces and capitals: "DP-1A" is dp1a.
+export const codeKey = (text) => String(text || "").toLowerCase().replace(/[^\p{L}\p{N}]/gu, "");
+// Whether a typed tag or serial matches one of `texts`, however its dashes and spaces are typed
+// ("hlp01" finds HLP-01): at least three letters or digits, one of them a digit.
+export function codeMatches(texts, q) {
+  const code = codeKey(q);
+  return code.length >= 3 && /\d/.test(code) && texts.some((t) => t && codeKey(t).includes(code));
 }

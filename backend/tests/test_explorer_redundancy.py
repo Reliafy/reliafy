@@ -7,6 +7,7 @@ and a discharge valve) is built from the tree, its sub-systems expanded, and its
 checked against the diagram the walkthrough wired by hand (the two trains in parallel, each running
 half the time)."""
 
+from backend.maintenance import runtime as maintenance_runtime
 import math
 
 import mongomock
@@ -18,6 +19,7 @@ from backend.maintenance.service import PROJECTORS, Invalid, Maintenance
 from backend.maintenance.store import GraphStore
 from backend.services import rbd_analysis as ra
 from backend.services import rbd_flatten
+from backend.services import rbd_repairable_expand
 from backend.services import rbd_missions as rm
 from backend.services.rbd_graph import normalize_graph
 
@@ -206,6 +208,11 @@ def test_w04_duty_and_standby_pump_sets_build_as_standby_and_match_the_hand_wire
     link = pm.build_rbd(m, db, OWNERS, set(), st, ORG)
     assert not any("in series" in n and "Nothing inside" in n and "redundancy set" not in n for n in link["notes"])
     graph = db.rbds.find_one({"_id": link["model_id"]})["graph"]
+    # One standby block whose units are the two sets, switched in whole (#1143)...
+    (block,) = [n for n in graph["nodes"] if n["type"] == "standby"]
+    assert block["data"]["model"]["kind"] == block["data"]["standbyModel"]["kind"] == "subsystem"
+    # ...which a repairable diagram works out as the sets taking turns.
+    graph = rbd_repairable_expand.standby_as_turns(graph)
     vote = next(n for n in graph["nodes"] if n["type"] == "knode")
     assert (vote["data"]["n"], vote["data"]["k"]) == (1, 2)
     sets = [n for n in graph["nodes"] if n["type"] == "subsystem"]
@@ -284,12 +291,11 @@ def client(monkeypatch):
     from backend import db as db_mod
     from backend.auth import get_current_user
     from backend.main import app
-    from backend.routers import maintenance as router
 
     d = mongomock.MongoClient()["redundancy_rest"]
     monkeypatch.setattr(db_mod, "_db", d)
     monkeypatch.setattr(db_mod, "_simulated", True)
-    monkeypatch.setattr(router, "_store", GraphStore(":memory:", PROJECTORS))
+    monkeypatch.setattr(maintenance_runtime, "_store", GraphStore(":memory:", PROJECTORS))
     monkeypatch.setattr(config, "MAINTENANCE_ENABLED", True)
     monkeypatch.setattr(config, "MAINTENANCE_EMAILS", {"a@x.com"})
     app.dependency_overrides[get_current_user] = lambda: {

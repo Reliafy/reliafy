@@ -12,3 +12,17 @@ test("a disabled Create model says the first thing missing", () => {
   assert.equal(whyCantCreate({ name: "Pump", missing: [], unit: "hours" }), null);
   assert.equal(whyCantCreate({ name: "Pump", missing: [], unit: UNITLESS }), null);
 });
+
+test("Enter parameters offers only models with parameters to type (no mixture)", async () => {
+  const { enterableDistributions } = await import("./newModelWhy.js");
+  const dists = [
+    { id: "best", params: [] },
+    { id: "mixture", mixture: true, params: [] },
+    { id: "weibull", params: ["alpha", "beta"] },
+    { id: "spline", flexible: true, params: [] },
+    { id: "weibull_2c", two_clock: true, params: ["a", "b"] },
+    { id: "poisson", discrete: true, params: ["mu"] },
+    { id: "cox", covariates: true, params: [] },
+  ];
+  assert.deepEqual(enterableDistributions(dists).map((d) => d.id), ["weibull"]);
+});

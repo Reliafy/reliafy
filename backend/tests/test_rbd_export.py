@@ -22,6 +22,7 @@ import pytest  # noqa: E402
 
 from backend.services import rbd_analysis as ra  # noqa: E402
 from backend.services import rbd_export  # noqa: E402
+from backend.services.rbd.export import versions as export_versions  # noqa: E402
 from backend.services import samples  # noqa: E402
 from backend.tests.test_library_pins import REPYABILITY, SURPYVAL  # noqa: E402
 from backend.tests.test_public_links import A, B, client  # noqa: E402,F401 - fixture
@@ -148,7 +149,9 @@ def test_pump_station_matches_app_including_importance(tmp_path):
 def test_instrument_air_availability_matches_app(tmp_path, monkeypatch):
     """Repairable: the steady-state availability, MUT, MDT and failure
     frequency are exact (no simulation), so they match to rounding."""
-    monkeypatch.setattr(ra, "_AVAIL_SIMS", 20)  # the app's sim isn't compared
+    monkeypatch.setattr(ra.limits, "_AVAIL_SIMS", 20)  # the app's sim isn't compared
+    # Modules outside the package still read this on the package (the runtime quote, Download as Python).
+    monkeypatch.setattr(ra, "_AVAIL_SIMS", 20)
     graph, name = _sample("sample-rbd-instrument-air-availability")
     app = ra.analyze_availability(graph)
     code = rbd_export.to_python(graph, name, exported_at=WHEN)
@@ -169,6 +172,14 @@ def test_instrument_air_availability_matches_app(tmp_path, monkeypatch):
         assert row["birnbaum"] == pytest.approx(app["importance"][node]["birnbaum"], rel=1e-9)
     assert "vote" not in res["blocks"] and "dvote" not in res["blocks"]
     assert "Steady-state availability: 0.999682" in proc.stdout
+    # The script's share of system downtime is the page's (DSC-J09): the
+    # failure-oriented criticality, not the split of summed block downtime.
+    for node, row in res["blocks"].items():
+        assert row["share_of_system_downtime"] == pytest.approx(
+            app["importance"][node]["unavailability_criticality"], rel=1e-9)
+    assert "downtime_share" not in next(iter(res["blocks"].values()))
+    assert "Share of system downtime" in proc.stdout
+    assert "Downtime share" not in proc.stdout
 
 
 def test_availability_precision_run_matches_app_exactly(tmp_path):
@@ -451,7 +462,7 @@ def test_a_commit_pin_is_not_read_as_a_version(tmp_path, monkeypatch):
     must fall back to the installed version, not become "1f7701c9..."."""
     (tmp_path / "Dockerfile").write_text('pip install "git+https://github.com/x/RePyability.git@1f7701c956eb"\n')
     (tmp_path / "requirements.txt").write_text("surpyval==9.8\n")
-    monkeypatch.setattr(rbd_export, "_REPO_ROOT", tmp_path)
+    monkeypatch.setattr(export_versions, "_REPO_ROOT", tmp_path)
     rbd_export.detect_versions.cache_clear()
     try:
         found = rbd_export.detect_versions()
@@ -469,7 +480,7 @@ def test_a_commit_pin_reads_the_tag_its_comment_names(tmp_path, monkeypatch):
         "# - RePyability v9.7 is pinned by its tag's commit\n"
         'pip install "git+https://github.com/x/RePyability.git@1f7701c956eb"\n')
     (tmp_path / "requirements.txt").write_text("surpyval==9.8\n")
-    monkeypatch.setattr(rbd_export, "_REPO_ROOT", tmp_path)
+    monkeypatch.setattr(export_versions, "_REPO_ROOT", tmp_path)
     rbd_export.detect_versions.cache_clear()
     try:
         found = rbd_export.detect_versions()

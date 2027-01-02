@@ -1,6 +1,8 @@
 import { useEffect } from "react";
 import { useLocation } from "react-router-dom";
+import { getWorkspace } from "../api/core.js";
 import { titleFor } from "../pageTitle.js";
+import { notePage } from "../recentOpened.js";
 
 // The record a detail page shows, so its tab title can lead with its name.
 // One at a time: the page on screen.
@@ -22,6 +24,8 @@ export default function usePageTitle(name) {
     const mine = { path: pathname, name: String(name) };
     named = mine;
     applyPageTitle(pathname);
+    // A shared page (/p/…) isn't the reader's own work.
+    if (!pathname.startsWith("/p/")) notePage(getWorkspace(), pathname, mine.name);
     return () => {
       if (named === mine) named = null;
     };

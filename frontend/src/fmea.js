@@ -10,9 +10,13 @@
 // being typed (the live preview in a failure mode's details) and for the
 // roll-ups and the matrix.
 
+import { formatNumber, roundSig } from "./format.js";
+
 export const AP_LABEL = { H: "High", M: "Medium", L: "Low" };
 export const AP_TONE = { H: "danger", M: "warning", L: "neutral" };
 export const STATUS_LABEL = { open: "Open", in_progress: "In progress", done: "Done" };
+// An action nobody has given a status is still to do: open, as the counts have it.
+export const statusText = (m) => STATUS_LABEL[m?.action_status] || (String(m?.action || "").trim() ? STATUS_LABEL.open : "");
 export const SOURCE_LABEL = { entered: "Entered", model: "From a model", data: "From own data" };
 export const CLASS_LABEL = { I: "I Catastrophic", II: "II Critical", III: "III Marginal", IV: "IV Minor" };
 export const CLASS_ORDER = ["IV", "III", "II", "I"]; // left low, right high, as the matrix's columns
@@ -153,7 +157,7 @@ export function fmt3(x) {
   const a = Math.abs(n);
   // Plain decimals as far as the language itself writes them (down to 1e-6), then "1.2e-7".
   if (a < 1e-6 || a >= 1e6) return n.toExponential(2).replace(/\.?0+e/, "e");
-  return String(Number(n.toPrecision(3)));
+  return String(roundSig(n, 3));
 }
 
 // The Cm line for a mode with the figures that make it (the details and the
@@ -192,7 +196,7 @@ export function criticalityOf(m) {
 // The cell's words: "0.0012 in 100 hours", or "–" when there's no Cm.
 export function criticalityText(m) {
   const c = criticalityOf(m);
-  return c.cm == null ? "–" : `${fmt3(c.cm)} in ${fmt3(c.t)} ${c.unit}`;
+  return c.cm == null ? "–" : `${fmt3(c.cm)} in ${formatNumber(c.t, { sig: 3 })} ${c.unit === "hours" ? "h" : c.unit}`;
 }
 
 // The cell's tooltip: the working, in words, or why there's no number.

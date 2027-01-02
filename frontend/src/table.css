@@ -1,0 +1,207 @@
+/* The one table look (docs/design-system/components/Table.md).
+
+   It is the Explorer's tree table (TreeTable): a grey header band in caption
+   type, 13px rows 30px tall with a hairline between them, a blue tint on hover
+   and on the selected row with a left accent bar. The tree table's own rules
+   (AssetExplorer.css, RcmWorksheet.css) read these same variables, so the two
+   can't drift apart: change the look here, once.
+
+   Every rule is written with :where() so it weighs one class: a table's own
+   class (one left for the next stage) can still adjust a column.
+
+   Classes:
+     .table            a record table: a list of things, names left
+     .table-numbers    a numbers table: the first column (the label) left,
+                       every other column right with tabular digits
+     .num              one column of figures (th and td): right, tabular digits
+     .lbl              a label column in a numbers table that isn't the first
+     .table-compact    the denser rows for a small table in a panel
+     .table-sticky     the header stays put while the rows scroll under it
+     .table-pin        the first column stays put while the rest scrolls sideways
+     .is-clickable     a row that opens something (tr): pointer, hover tint
+     .is-selected      the row picked (tr; aria-current="true" too)
+     .is-highlighted   the row the arrow keys are on in a picker (tr)
+     tfoot             a totals row: bold, a line over it
+     .th-unit          a column's unit on its own line under its heading
+     .cell-range       a figure's interval on its own line under it
+     .table-scroll     the wrapper a wide table scrolls inside (never the page) */
+
+:root {
+  --table-head-bg: var(--bg-subtle);
+  --table-head-text: var(--text-secondary);
+  --table-head-size: var(--fs-12);
+  --table-head-weight: 600;
+  --table-head-line: var(--border);
+  --table-text-size: var(--fs-13);
+  --table-row-line: var(--border-subtle);
+  --table-row-h: 30px;
+  --table-row-h-compact: 26px;
+  --table-cell-pad: var(--space-2);
+  --table-cell-pad-first: var(--space-3);
+  --table-hover: var(--accent-wash);
+  --table-selected: var(--accent-subtle);
+  --table-selected-bar: inset 3px 0 0 var(--accent);
+}
+
+.table {
+  /* The row height comes from the padding, never a fixed height: a table that
+     turns its rows into cards on a phone keeps cells as tall as their text.
+     30px = the padding, one 20px line and the 1px line under the row. */
+  --table-pad-y: calc((var(--table-row-h) - var(--lh-13) - 1px) / 2);
+  --table-head-pad-y: calc((var(--table-row-h) - var(--lh-12) - 1px) / 2);
+  width: 100%;
+  border-collapse: collapse;
+  font-size: var(--table-text-size);
+  line-height: var(--lh-13);
+}
+
+.table :where(th, td) {
+  padding: var(--table-pad-y) var(--table-cell-pad);
+  text-align: left;
+  vertical-align: middle;
+}
+
+.table :where(thead th) {
+  background: var(--table-head-bg);
+  color: var(--table-head-text);
+  font-size: var(--table-head-size);
+  font-weight: var(--table-head-weight);
+  line-height: var(--lh-12);
+  padding-block: var(--table-head-pad-y);
+  border-bottom: 1px solid var(--table-head-line);
+}
+
+/* A row heading in the body (th scope="row") reads as the row's label. */
+.table :where(tbody th) { font-weight: 500; }
+
+.table :where(tbody td, tbody th) { border-bottom: 1px solid var(--table-row-line); }
+.table :where(tbody tr:last-child > td, tbody tr:last-child > th) { border-bottom: 0; }
+
+/* A totals row (tfoot): bold, a line over it. */
+.table :where(tfoot td, tfoot th) { font-weight: 600; border-top: 1px solid var(--table-head-line); }
+
+.table :where(th:first-child, td:first-child) { padding-left: var(--table-cell-pad-first); }
+.table :where(th:last-child, td:last-child) { padding-right: var(--table-cell-pad-first); }
+
+/* Figures: right-aligned, every digit the same width so a column lines up. */
+.table .num {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.table-numbers { font-variant-numeric: tabular-nums; }
+/* A quiet cell or a cell's quiet sub-line (text-muted: a date, a count, "3 lines") keeps tabular digits,
+   as lib-date gave it, so the dates and counts down a column line up. Digits only: its colour and size
+   are text-muted's. */
+.table td.text-muted, .table td .text-muted { font-variant-numeric: tabular-nums; }
+.table-numbers :where(th:not(:first-child, .lbl), td:not(:first-child, .lbl)) { text-align: right; }
+.table-numbers :where(td:not(:first-child, .lbl)) { white-space: nowrap; }
+
+.table-compact {
+  --table-row-h: var(--table-row-h-compact);
+}
+
+.table-sticky thead th {
+  position: sticky;
+  top: 0;
+  z-index: var(--z-sticky-head);
+}
+
+/* The first column stays while the rest scrolls sideways under it (a month beside its figures, on a phone): it
+   keeps its own ground, a line down its edge once something is under it, and no fade over it. */
+.table-pin tr > :first-child { position: sticky; left: 0; z-index: var(--z-sticky); background: var(--bg-surface); }
+.table-pin thead tr > :first-child { background: var(--table-head-bg); }
+.scroll-cue.cue-start > .scroll-cue-body:has(> .table-pin) { --cue-l: 0px; }
+.scroll-cue.cue-start > .scroll-cue-body > .table-pin tr > :first-child { box-shadow: inset -1px 0 0 var(--border); }
+
+/* Rows that open something. The tint is the tree table's hover. */
+.table tr.is-clickable { cursor: pointer; }
+.table tr.is-clickable:hover > :is(td, th),
+.table tr.is-highlighted > :is(td, th) { background: var(--table-hover); }
+.table tr.is-clickable:focus-visible { outline: none; }
+.table tr.is-clickable:focus-visible > :is(td, th) { box-shadow: inset 0 2px 0 var(--accent), inset 0 -2px 0 var(--accent); }
+.table tr.is-clickable:focus-visible > :first-child { box-shadow: inset 2px 0 0 var(--accent), inset 0 2px 0 var(--accent), inset 0 -2px 0 var(--accent); }
+
+/* The row picked: the tree table's selected row, its accent bar on the left. */
+.table tr:is(.is-selected, [aria-current="true"]) > :is(td, th) { background: var(--table-selected); }
+.table tr:is(.is-selected, [aria-current="true"]) > :first-child { box-shadow: var(--table-selected-bar); }
+
+/* ---- List cells (a record table's own pieces) ---------------------------- */
+
+/* A row's name: the table's 13px at the row-label weight (a body th's), its
+   chips wrapping under it, flush left. */
+.lib-name {
+  font-weight: 500;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  column-gap: var(--space-2);
+  row-gap: var(--space-0-5);
+}
+span.lib-name, a.lib-name, button.lib-name { display: inline-flex; }
+/* A name that is itself the row's link (RowLink, keyboard reachable), or a button
+   that opens the row in place (`link quiet lib-name`): no link blue, the accent
+   and an underline on hover or focus. */
+a.lib-name, button.link.lib-name { color: inherit; text-decoration: none; text-align: left; }
+a.lib-name:hover, a.lib-name:focus-visible,
+button.link.lib-name:is(:hover, :focus-visible):not(:disabled) { color: var(--accent-text); text-decoration: underline; }
+
+/* A row's icon actions (Open, Delete), at the right: 28px squares that fit
+   the 30px row, the hover tint behind them (control-lg on a phone, index.css). */
+.lib-acts {
+  display: flex;
+  gap: var(--space-1);
+  justify-content: flex-end;
+  color: var(--text-secondary);
+}
+.lib-acts .act {
+  width: 28px;
+  height: var(--control-sm);
+  border-radius: var(--radius-md);
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+  background: transparent;
+  border: none;
+  color: inherit;
+  box-shadow: none;
+  padding: 0;
+}
+.lib-acts .act svg { width: 15px; height: 15px; }
+.lib-acts .act:hover { background: var(--table-hover); color: var(--accent-text); }
+
+/* A group heading inside the rows (one "Samples" over the shared samples,
+   after the user's own): the header band again, across the table. */
+.lib-group th {
+  background: var(--table-head-bg);
+  color: var(--table-head-text);
+  font-size: var(--table-head-size);
+  font-weight: var(--table-head-weight);
+  line-height: var(--lh-12);
+  padding-block: var(--table-head-pad-y);
+  text-align: left;
+  border-top: 1px solid var(--table-head-line);
+  border-bottom: 1px solid var(--table-head-line);
+}
+
+/* .lib-opt: a column a phone leaves out (its th and td); the row still opens
+   the record with everything in it (index.css, under 720px). */
+
+/* A column's unit on its own line under the heading ("Failure rate" / "per
+   million hours"), so a long unit never looks like a clipped heading. */
+.th-unit { display: block; font-weight: 400; white-space: nowrap; }
+.cell-range { display: block; font-weight: 400; }
+/* Designs side by side (DesignsSideBySide.jsx): two designs' figures fit a phone beside their names. On one
+   line an interval or a block's model was wider than the figures, and held them off the screen. */
+@media (max-width: 720px) {
+  .designs-box :is(th, td) { padding-inline: var(--space-1-5); }
+  .designs-box td { white-space: normal; }
+}
+
+/* A wide table scrolls inside its card on a phone, not the page. */
+.table-scroll { max-width: 100%; overflow-x: auto; -webkit-overflow-scrolling: touch; }
+/* The same under its older name, and positioned, so screen-reader-only labels (absolutely
+   positioned) stay inside it instead of widening the page. Here, not in Maintenance.css: the
+   model pages use it too, and don't load that sheet. */
+.maint-scroll { max-width: 100%; overflow-x: auto; position: relative; }

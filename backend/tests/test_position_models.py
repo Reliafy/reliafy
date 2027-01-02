@@ -4,6 +4,7 @@ the same graph, a position's own history (or its class's) is fitted and attached
 item inherits its design's links, the reads describe each model and what uses it, and the
 interval calculators start from them."""
 
+from backend.maintenance import runtime as maintenance_runtime
 from datetime import date, timedelta
 
 import mongomock
@@ -108,7 +109,8 @@ def test_fit_from_the_position_history_then_the_class(m, db):
     assert pm.source_text(pooled).startswith("Fitted from the class Slurry pump's pooled history")
     assert pm.stale(m, link) is None
     _history(m, pump, [200], start=date(2021, 1, 1))
-    assert pm.stale(m, link) == "1 failure since it was fitted: refit it"
+    assert pm.stale(m, link) == ("Out of date: fitted on 4 failures, 0 suspensions; records now 5 failures, "
+                                 "0 suspensions. Refit it")
     lonely = m.create_position("Odd pump")["id"]
     with pytest.raises(Invalid, match="has 0 failures"):
         pm.fit_position_model(m, db, lonely)
@@ -214,14 +216,13 @@ def client(monkeypatch):
     from backend import db as db_mod
     from backend.auth import get_current_user
     from backend.main import app
-    from backend.routers import maintenance as router
     from backend.services import samples
 
     d = mongomock.MongoClient()["position_models_rest"]
     samples.seed_samples(d)
     monkeypatch.setattr(db_mod, "_db", d)
     monkeypatch.setattr(db_mod, "_simulated", True)
-    monkeypatch.setattr(router, "_store", GraphStore(":memory:", PROJECTORS))
+    monkeypatch.setattr(maintenance_runtime, "_store", GraphStore(":memory:", PROJECTORS))
     monkeypatch.setattr(config, "MAINTENANCE_ENABLED", True)
     monkeypatch.setattr(config, "MAINTENANCE_EMAILS", {"a@x.com"})
     app.dependency_overrides[get_current_user] = lambda: {
@@ -237,6 +238,10 @@ def test_link_read_and_unlink_over_rest(client):
     link = r.json()
     listed = client.get("/api/maintenance/position-models", params={"position_ids": pump}).json()["links"]
     assert [x["id"] for x in listed] == [link["id"]] and listed[0]["model"]["kind"] == "Weibull"
+    # A model's own page asks only for the links to it (model_id): quick, and nothing else described.
+    mine = client.get("/api/maintenance/position-models", params={"model_id": SAMPLE}).json()["links"]
+    assert [x["id"] for x in mine] == [link["id"]]
+    assert client.get("/api/maintenance/position-models", params={"model_id": "not-linked"}).json()["links"] == []
     full = client.get(f"/api/maintenance/position-models/{link['id']}").json()
     assert full["curves"]["sf"] and full["source_text"].startswith("Assigned")
     bad = client.post(f"/api/maintenance/positions/{pump}/models", json={"fit": True})
@@ -245,6 +250,26 @@ def test_link_read_and_unlink_over_rest(client):
     assert nope.status_code == 422 and "no position class" in nope.json()["detail"]
     assert client.delete(f"/api/maintenance/position-models/{link['id']}").status_code == 200
     assert client.get("/api/maintenance/position-models").json()["links"] == []
+
+
+def test_a_typed_in_model_says_where_its_numbers_come_from(client):
+    """#1013: Add a life model's "Where the numbers come from" is kept with the model (its notes) and is
+    the Source the Models tab shows; one saved without says Assigned as before."""
+    pump = client.post("/api/maintenance/positions", json={"name": "Pump"}).json()["id"]
+    said = client.post("/api/models/from-params", json={
+        "name": "Pump", "distribution": "exponential", "params": [{"name": "failure_rate", "value": 1 / 5000}],
+        "unit": "hours", "notes": "Supplier's figure: data sheet DS-200"}).json()
+    plain = client.post("/api/models/from-params", json={
+        "name": "Pump plain", "distribution": "exponential", "params": [{"name": "failure_rate", "value": 1 / 5000}],
+        "unit": "hours"}).json()
+    for mid in (said["id"], plain["id"]):
+        assert client.post(f"/api/maintenance/positions/{pump}/models", json={"model_id": mid}).status_code == 200
+    rows = {x["model_id"]: x for x in client.get("/api/maintenance/position-models", params={"position_ids": pump}).json()["links"]}
+    assert rows[said["id"]]["source_text"] == "Supplier's figure: data sheet DS-200"
+    assert rows[plain["id"]]["source_text"] == "Assigned: Pump plain"
+    # Its "Data behind it" names the source chosen, not Assumed; Assumed stays for one with none.
+    assert rows[said["id"]]["model"]["quality"]["word"] == "Supplier's figure"
+    assert rows[plain["id"]]["model"]["quality"]["word"] == "Assumed"
 
 
 CAP = "mil-hdbk-217f-n2:10-1-cp-25"
@@ -484,7 +509,7 @@ def test_covariate_models_are_attached_as_they_are(m, db):
     assert a["source_text"] == ("Assigned: Valve seal — Weibull ALT on temp & load (accelerated life, "
                                 "stress: temperature, load)")
     ref = next(n for n in a["model"]["numbers"] if n["id"] == "reference")
-    assert ref["text"] == "its lowest tested stress (Temperature (°C) 60, Load 0.5)"
+    assert ref["text"] == "its lowest tested stress (Temperature 333.15 K, Load 0.5)"  # 60 °C, fitted in kelvin
     assert "covariates" not in a or a.get("covariates") is None
     p = rows[ph["id"]]
     assert p["source_text"].endswith("(covariate model, covariates: temp_C, load)")
@@ -654,3 +679,76 @@ def test_a_non_repairable_rbd_never_shows_an_infinite_mean_life(db, monkeypatch)
     assert "mtbf" not in nums
     assert nums["mean"]["value"] is None and nums["mean"]["text"] == "not finite (the system may never fail)"
     assert nums["b10"]["value"] == 441.0 and nums["b10"]["note"].startswith("no bounds")
+
+
+def test_a_class_model_is_out_of_date_whenever_its_records_differ(m, db):
+    """Dec 2026: a class model fitted on records that have since been corrected or struck out
+    (fewer failures, changed dates) is out of date, not only one with failures since; a
+    position using it as it is (From the class…) says so, and so does the class forecast."""
+    from backend.maintenance import forecast, loop
+
+    pumps = [m.create_position(f"Pump {i}", position_class="Duty pump")["id"] for i in range(2)]
+    _history(m, pumps[0], [300, 420, 380])
+    _history(m, pumps[1], [350, 410])
+    loop.fit_class_model(m, db, "Duty pump")
+    attached = pm.link_from_class(m, db, OWNERS, set(), pumps[0])
+    assert m.class_models()["Duty pump"]["out_of_date"] is None
+    assert pm.stale(m, attached) is None
+    assert forecast.class_forecast(m, "Duty pump")["model"]["out_of_date"] is None
+    # One failure struck out as a mistake: fewer failures than it was fitted on.
+    fitment = next(f for f in m._fitments_at(pumps[1]) if f.get("to"))
+    m.void_fitment(fitment["id"], "recorded twice")
+    cm = m.class_models()["Duty pump"]
+    assert cm["failures"] == 5 and cm["failures_now"] == 4
+    assert cm["out_of_date"]["text"] == "Fitted on 5 failures, 0 suspensions; records now 4 failures, 0 suspensions"
+    assert pm.stale(m, attached).startswith("Out of date: the class model is fitted on 5 failures")
+    fc = forecast.class_forecast(m, "Duty pump")
+    assert fc["model"]["out_of_date"]["failures"] == [5, 4]
+    assert any(n.startswith("Model out of date: fitted on 5 failures") for n in fc["notes"])
+    # Refit: in date again (never refitted for the user).
+    loop.fit_class_model(m, db, "Duty pump")
+    assert m.class_models()["Duty pump"]["out_of_date"] is None
+    # The same counts with a changed date: still out of date.
+    m.correct_fitment(m._fitments_at(pumps[0])[0]["id"], end="2018-10-01")
+    assert m.class_models()["Duty pump"]["out_of_date"]["dates_changed"] is True
+    _same_after_rebuild(m)
+
+
+def test_model_basis_change_counts_both_ways_and_ignores_running_ages():
+    from backend.maintenance import model_basis as mb
+
+    rows = [{"from": "2020-01-01", "to": "2021-01-01", "x": 366, "c": 0, "status": "failed"},
+            {"from": "2021-01-01", "to": None, "x": 400, "c": 1, "status": "still fitted"}]
+    then = {"failures": 1, "suspensions": 1, "records": mb.records_key(rows)}
+    assert mb.change(then, rows) is None
+    # A running item a day older: the same records.
+    older = [rows[0], {**rows[1], "x": 401}]
+    assert mb.change(then, older) is None
+    # A suspension gone (the running item struck out): out of date.
+    got = mb.change(then, rows[:1])
+    assert got["suspensions"] == [1, 0] and got["text"].endswith("records now 1 failure, 0 suspensions")
+    # An older fit kept no fingerprint: its counts alone.
+    assert mb.change({"failures": 1, "suspensions": 1}, [{**rows[0], "x": 300}, rows[1]]) is None
+
+
+
+def test_a_forecast_from_an_out_of_date_model_says_so(m, db):
+    """Dec 2026: a position's forecast (Explorer Forecast › Spares and the rest) names a life model
+    fitted on other records than today's beside its numbers; it isn't refitted."""
+    from backend.maintenance import loop
+    from backend.maintenance import position_forecast as pf
+
+    pumps = [m.create_position(f"Pump {i}", position_class="Duty pump")["id"] for i in range(2)]
+    _history(m, pumps[0], [300, 420, 380])
+    _history(m, pumps[1], [350, 410])
+    m.fit(pumps[0], new_item={"name": "Unit now"}, on="2025-01-01")
+    loop.fit_class_model(m, db, "Duty pump")
+    link = pm.link_from_class(m, db, OWNERS, set(), pumps[0])
+    fetch = pm.fetcher(db, OWNERS, set())
+    fc = pf.position_forecast(m, pumps[0], root=pumps[0], fetch=fetch)
+    assert not [s for s in fc["states"] if s["kind"] == "model_out_of_date"]
+    m.void_fitment(next(f for f in m._fitments_at(pumps[1]) if f.get("to"))["id"], "recorded twice")
+    fc = pf.position_forecast(m, pumps[0], root=pumps[0], fetch=fetch)
+    said = [s["text"] for s in fc["states"] if s["kind"] == "model_out_of_date"]
+    assert len(said) == 1 and "Out of date: the class model is fitted on 5 failures, 1 suspension" in said[0]
+    assert next(r for r in fc["models"] if r["link_id"] == link["id"])["out_of_date"]

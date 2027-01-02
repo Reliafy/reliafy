@@ -2,6 +2,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
+  pasteLeftOut,
   parsePastedValues, addMissingFlags, lineRanges, isUnitless, UNITLESS,
   columnFacts, guessMapping, unitIssue, unitSettled, UNIT_MISSING,
 } from "./lifeData.js";
@@ -51,7 +52,7 @@ test("plain pastes still work", () => {
   assert.equal(parsePastedValues("312\n420\n506").csv, "time\n312\n420\n506\n");
   assert.equal(parsePastedValues("120 0\n340 1").csv, "time,censored\n120,0\n340,1\n");
   assert.equal(parsePastedValues("1, 2, 3\n4, 5, 6").rows, 6);
-  assert.throws(() => parsePastedValues("120 0\n340 7"), /Line 2: censoring flag "7"/);
+  assert.throws(() => parsePastedValues("120 0\n340 7"), /Line 2: “7” should say whether it failed/);
   assert.throws(() => parsePastedValues(""), /Paste at least a few values/);
 });
 
@@ -81,4 +82,10 @@ test("a paste of plain times has no unit to guess, so the fit asks for one; no u
   assert.equal(unitSettled(UNITLESS), true);
   assert.equal(unitIssue(UNITLESS), null);
   assert.equal(unitIssue("Cycles"), null);
+});
+
+test("what a paste's other lines were: the heading and the blank lines", () => {
+  assert.equal(pasteLeftOut("Hours\n120\n\n340\n\n560\n"), "Not counted as values: line 1 (“Hours”) as the heading, and 2 blank lines.");
+  assert.equal(pasteLeftOut("120\n\n340"), "Not counted as values: 1 blank line.");
+  assert.equal(pasteLeftOut("120\n340\n\n"), null);
 });

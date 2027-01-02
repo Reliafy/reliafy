@@ -177,6 +177,43 @@ def team_invite_pending(to: str, inviter_name: str, team_name: str) -> None:
     )
 
 
+def team_offered(to: str, owner_name: str, team_name: str, *, read_only: bool = False) -> None:
+    """Ask a member to become the owner of the team they're in."""
+    owner_name, team_name = clean_text(owner_name), clean_text(team_name)
+    send(
+        to,
+        f"{owner_name} asks you to be the owner of {team_name} on Reliafy",
+        f"{owner_name} asks you to be the owner of the team \"{team_name}\" on Reliafy.\n\n"
+        f"The owner invites and removes people, changes the team's settings and can delete it. "
+        f"Everything in the team stays where it is, and {owner_name} stays as a member until they leave.\n\n"
+        + ("This team will be read-only until you have Pro.\n\n" if read_only else "")
+        + f"Sign in with this email address, then accept or decline on Home:\n\n{_app_url('/home')}\n\n"
+        f"Nothing changes unless you accept.\n\n"
+        f"— Reliafy",
+    )
+
+
+def team_offer_answered(to: str, member_name: str, team_name: str, *, accepted: bool,
+                        read_only: bool = False) -> None:
+    """Tell whoever offered a team what the member answered."""
+    member_name, team_name = clean_text(member_name), clean_text(team_name)
+    if accepted:
+        subject = f"{member_name} is now the owner of {team_name} on Reliafy"
+        body = (
+            f"{member_name} accepted, and now owns the team \"{team_name}\" on Reliafy. You're a member of it: "
+            f"everything in it is where it was.\n\n"
+            + (f"This team is read-only until {member_name} has Pro.\n\n" if read_only else "")
+            + f"If you've finished there, choose Leave team on the team's page:\n\n{_app_url('/team')}\n\n"
+        )
+    else:
+        subject = f"{member_name} declined to be the owner of {team_name} on Reliafy"
+        body = (
+            f"{member_name} declined, so you still own the team \"{team_name}\" on Reliafy and nothing has "
+            f"changed.\n\nYou can make another member the owner on the team's page:\n\n{_app_url('/team')}\n\n"
+        )
+    send(to, subject, body + "— Reliafy")
+
+
 def new_signup(new_email: str | None, new_name: str | None) -> None:
     """Tell the operators a new account signed up.
 

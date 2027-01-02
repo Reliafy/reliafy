@@ -2,7 +2,9 @@ import { useEffect, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { getAltModel, getDegradationModel, getJointModel, getModel, getRecurrentModel } from "../api.js";
 import { firstFound, modelPage, otherModelPage, otherPages } from "../modelRoute.js";
+import Callout from "./ui/Callout.jsx";
 
+import Card from "./ui/Card.jsx";
 const GETTERS = {
   life: getModel,
   recurrent: getRecurrentModel,
@@ -38,24 +40,24 @@ export default function ModelNotFound({ id, kind }) {
 
   const own = modelPage(kind);
   if (state === "looking") {
-    return <div className="mf-body mf-single"><p className="muted-line">Looking for this model…</p></div>;
+    return <div className="mf-body mf-single"><p className="text-muted">Looking for this model…</p></div>;
   }
   if (state !== "missing") {
     return (
       <div className="mf-body mf-single">
-        <div className="card">This is a {state.label} model. <Link to={state.to}>Open it</Link></div>
+        <Card>This is a {state.label} model. <Link to={state.to}>Open it</Link></Card>
       </div>
     );
   }
   return (
     <div className="mf-body mf-single">
-      <div className="card" role="alert">
+      <Card role="alert">
         <p className="mt-0">We couldn't find this model. It may have been deleted, or the link may be mistyped.</p>
         <p className="mb-0">
           {own && <><Link to={own.list}>See your {own.listLabel.toLowerCase()}</Link> · </>}
           <Link to="/models">All models</Link>
         </p>
-      </div>
+      </Card>
     </div>
   );
 }
@@ -66,13 +68,13 @@ export default function ModelNotFound({ id, kind }) {
 export function ModelDrawFailed() {
   return (
     <div className="mf-body mf-single">
-      <div className="card error" role="alert">
-        <p className="mt-0">This model's results couldn't be shown. The problem has been reported.</p>
-        <p className="mb-0">
+      <Callout tone="danger">
+        <p>This model's results couldn't be shown. The problem has been reported.</p>
+        <p>
           <button type="button" className="link" onClick={() => window.location.reload()}>Reload the page</button>
           {" "}· <Link to="/models">All models</Link>
         </p>
-      </div>
+      </Callout>
     </div>
   );
 }

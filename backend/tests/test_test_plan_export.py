@@ -2,6 +2,8 @@
 the same plan with SurPyval's test_planning, and every number it prints is
 the calculator's."""
 
+import math
+
 import mongomock
 import pytest
 
@@ -153,6 +155,11 @@ ARRHENIUS = {"a": 6694, "b": 2e-5}
      "levels": 3, "allocation": [2, 1, 1]},
     {"mode": "check", "life_params": ARRHENIUS, "shape": 2, "use_stress": 323, "stresses": [353, 373, 393],
      "units_at": [20, 10, 10], "censor_time": 1000},
+    # #1174: temperatures typed in °C. The script must work in kelvin like the app (it printed B10 8e34 h).
+    {"life_params": ARRHENIUS, "shape": 2, "use_stress": 50, "high_stress": 120, "units": 40, "censor_time": 1000,
+     "unit": "hours", "stress_unit": "°C"},
+    {"mode": "check", "life_params": ARRHENIUS, "shape": 2, "use_stress": 50, "stresses": [80, 100, 120],
+     "units_at": [20, 10, 10], "censor_time": 1000, "stress_unit": "°C"},
 ])
 def test_accelerated(client, tmp_path, body):
     api, out = _both(client, tmp_path, "accelerated", body)
@@ -185,6 +192,24 @@ def test_logrank(client, tmp_path, body):
     close(out["Power"]["value"], api["power"])
 
 
+@pytest.mark.parametrize("body", [
+    {"kind": "logrank", "solve_for": "sample_size", "hazard_ratio": 0.7, "event_probability": 0.5, "power": 0.9,
+     "confidence": 0.975, "one_sided": True, "looks": 3},
+    {"kind": "logrank", "solve_for": "sample_size", "hazard_ratio": 0.6, "event_probability": 0.4,
+     "allocation_ratio": 2, "one_sided": True, "looks": 4, "boundary": "pocock", "futility": True},
+])
+def test_group_sequential_logrank(client, tmp_path, body):
+    api, out = _both(client, tmp_path, "comparison", body)
+    gs = api["group_sequential"]
+    close(out["Most failures"]["value"], gs["max_events"])
+    close(out["Failures for a single analysis"]["value"], gs["fixed_events"])
+    close(out["New units"]["value"], api["units_new"])
+    close(out["Old units"]["value"], api["units_old"])
+    close(out["Power"]["value"], api["power"], rel=1e-3)
+    close(out["Expected failures at the stop, with the change"]["value"], gs["expected_events_with_change"], rel=1e-3)
+    close(out["Expected failures at the stop, without it"]["value"], gs["expected_events_no_change"], rel=1e-3)
+
+
 @pytest.mark.parametrize("body, key, label", [
     ({"kind": "rate_ratio", "solve_for": "exposure", "failures_before": 12, "exposure_before": 10000,
       "rate_ratio": 0.5, "power": 0.8, "confidence": 0.9, "unit": "hours"},
@@ -212,3 +237,19 @@ def test_bad_inputs_are_refused_in_the_calculators_words(client):
     assert client.post("/api/test-planning/nope/export.py", json={}).status_code == 404
     bad = client.post("/api/test-planning/demonstration/export.py", json={"method": "attribute"})
     assert bad.status_code == 422
+
+
+def test_accelerated_celsius_matches_the_same_plan_in_kelvin(client, tmp_path):
+    """#1174: 50 °C is 323.15 K. The °C plan's script prints the same B-life as the
+    kelvin plan (Arrhenius a=6694, b=2e-5, beta 2: eta(323.15 K) = 2e-5 * exp(6694 / 323.15)
+    ~ 20,000 h; B10 = eta * (-ln 0.9) ** (1 / 2) ~ 6,400 h), not 8e34 h."""
+    base = {"life_params": ARRHENIUS, "shape": 2, "units": 40, "censor_time": 1000, "unit": "hours"}
+    _, out_c = _both(client, tmp_path, "accelerated",
+                     {**base, "use_stress": 50, "high_stress": 120, "stress_unit": "°C"})
+    _, out_k = _both(client, tmp_path, "accelerated",
+                     {**base, "use_stress": 323.15, "high_stress": 393.15, "stress_unit": "K"})
+    key = next(k for k in out_c if k.startswith("Estimate (B"))
+    eta = 2e-5 * math.exp(6694 / 323.15)
+    assert 0.1 * eta < out_c[key]["value"] < 10 * eta
+    close(out_c[key]["value"], out_k[key]["value"])
+    close(out_c["Stress 1"]["value"] + 273.15, out_k["Stress 1"]["value"])

@@ -1,5 +1,7 @@
 import { useEffect, useRef, useState } from "react";
+import Fold from "./ui/Fold.jsx";
 import Field from "./ui/Field.jsx";
+import { TextArea } from "./ui/Controls.jsx";
 import Units from "./Units.jsx";
 import PreviewTable from "./PreviewTable.jsx";
 import Loading from "./ui/Loading.jsx";
@@ -33,29 +35,28 @@ export default function NotationEntry({ text, onText, unit, onUnit, view, disabl
   return (
     <div className="ds-notation">
       <Field label="Lives" help={NOTATION_HINT} error={view.state === "error" ? view.error : null}>
-        <textarea className="paste-area ds-notation-text" value={text} spellCheck={false} disabled={disabled}
+        <TextArea className="paste-area ds-notation-text" value={text} spellCheck={false} disabled={disabled}
                   placeholder={NOTATION_PLACEHOLDER} onChange={(e) => onText(e.target.value)} />
       </Field>
-      <details className="ds-more">
-        <summary>What can I type?</summary>
-        <div className="ds-more-body">
-          <p className="hint m-0">
+      <Fold className="ds-more" title="What can I type?">
+        <div className="stack">
+          <p className="text-muted m-0">
             Separate the lives with commas, or put each on its own line. Times are in the unit below.
           </p>
           <dl className="ds-notation-rules">
             {NOTATION_RULES.map((r) => (
               <div key={r.write} className="ds-notation-rule">
                 <dt><code>{r.write}</code></dt>
-                <dd>{r.means}</dd>
+                <dd className="text-muted">{r.means}</dd>
               </div>
             ))}
           </dl>
-          <p className="hint m-0">
+          <p className="text-muted m-0">
             For example <code>120, 310, [400, 450], 1000+</code> is four units: two failed, one between 400 and
             450, one still running at 1000.
           </p>
         </div>
-      </details>
+      </Fold>
       <Units value={unit} onChange={onUnit} listId="notation-units" />
       {view.state === "reading" && <Loading inline as="p" label="Reading…" />}
       {view.state === "ok" && (

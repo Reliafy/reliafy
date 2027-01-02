@@ -9,6 +9,7 @@
 // decisionCheck.test.js.
 
 // The decisions that can't do without an interval.
+import { formatCount } from "./format.js";
 export const NEEDS_INTERVAL = new Set(["fixed_interval", "failure_finding"]);
 
 // The longest interval the Explorer schedules: 100 years on the calendar, or
@@ -83,7 +84,7 @@ export function extraBody(x, expected) {
   // A task it had goes back by its id, so the server keeps that task (members are told apart by task).
   const out = { outcome: x.outcome, ...(x.taskId ? { task_id: x.taskId } : {}),
     ...(String(x.task || "").trim() ? { task: x.task.trim() } : {}),
-    interval: Number(x.interval), interval_unit: x.intervalUnit };
+    interval: Number(x.interval), interval_unit: x.intervalUnit, ...(x.counts && x.counts !== x.hadCounts ? { counts_from: x.counts } : {}) };
   const e = x.evidence;
   if (e?.type && e?.id && (e.type === "report" || e.type === "working" || e.type === expected || e === x.had)) {
     out.evidence = { type: e.type, id: e.id };
@@ -171,8 +172,8 @@ export function defaultAction(hidden, consequence) {
   const serious = SERIOUS.includes(consequence);
   if (!hidden && serious) return { outcome: "redesign", then: null, redesign: "compulsory", text: "If no task makes the risk tolerable, redesign is compulsory. It can't be run to failure." };
   if (!hidden) return { outcome: "rtf", then: null, redesign: "desirable", text: "If no task pays for itself, no scheduled maintenance (run to failure). A redesign may be worth it." };
-  if (serious) return { outcome: "failure_finding", then: "redesign", redesign: "compulsory", text: "If no on condition or fixed interval task makes the risk tolerable, a failure finding task that makes the multiple-failure risk tolerable; if none does, redesign is compulsory." };
-  return { outcome: "failure_finding", then: "rtf", redesign: "desirable", text: "If no on condition or fixed interval task pays, a failure finding task if it costs less than the multiple failures it prevents; otherwise no scheduled maintenance. A redesign may be worth it." };
+  if (serious) return { outcome: "failure_finding", then: "redesign", redesign: "compulsory", text: "If no on condition or replace at age task makes the risk tolerable, a failure finding task that makes the multiple-failure risk tolerable; if none does, redesign is compulsory." };
+  return { outcome: "failure_finding", then: "rtf", redesign: "desirable", text: "If no on condition or replace at age task pays, a failure finding task if it costs less than the multiple failures it prevents; otherwise no scheduled maintenance. A redesign may be worth it." };
 }
 
 // What's wrong with an interval as typed (null when nothing is).
@@ -181,7 +182,7 @@ function intervalProblem(raw, unit, limits) {
   if (!Number.isFinite(n)) return "The interval must be a number.";
   if (n <= 0) return "The interval must be more than 0.";
   if (limits && DAYS_PER[unit] && n * DAYS_PER[unit] > MAX_DAYS) return "The interval is at most 100 years.";
-  if (limits && !DAYS_PER[unit] && n > MAX_USE) return `The interval is at most ${MAX_USE.toLocaleString("en-AU")} ${unit}.`;
+  if (limits && !DAYS_PER[unit] && n > MAX_USE) return `The interval is at most ${formatCount(MAX_USE)} ${unit}.`;
   return null;
 }
 
@@ -223,7 +224,7 @@ export function checkDecision({ outcome, rtfBasis, task = "", interval = "", int
   }
   if (extraErrors.some(Boolean)) blockers.push("Give each task of the combination a valid interval.");
   if (limits && String(notes || "").trim().length > MAX_NOTES) {
-    blockers.push(`Shorten the notes to ${MAX_NOTES.toLocaleString("en-AU")} characters or fewer.`);
+    blockers.push(`Shorten the notes to ${formatCount(MAX_NOTES)} characters or fewer.`);
   }
   if (outcome === "on_condition" && asksInterval && raw === "" && !combined) {
     notice = String(task || "").trim()

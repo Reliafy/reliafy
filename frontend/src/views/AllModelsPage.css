@@ -1,0 +1,2 @@
+/* Models › Libraries: a Panel section (Panel.jsx) under the list, spaced as a card. */
+.pnl-sec.models-libraries { margin-top: var(--space-6); box-shadow: var(--shadow-sm); }

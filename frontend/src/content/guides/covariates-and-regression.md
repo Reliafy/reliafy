@@ -36,8 +36,8 @@ tested at 60, 80 and 100 °C and at two loads.
 ## Add the covariates
 
 The covariates are part of the dataset's reading: when you upload it under
-[Data](/data) → **New dataset**, every column that isn't x, c or another role
-is a covariate (**Z**), apart from ids, dates and free text, which start as
+[Data](/data) → **New dataset**, every column that isn't the time, the status or another role
+is one of its **Covariates (Z)**, apart from ids, dates and free text, which start as
 *not used* (one tap includes one). See
 [fit your first non-repairable model](/guides/fit-your-first-model).
 
@@ -61,7 +61,10 @@ distributions, in four families. They differ in *how* a covariate acts:
 - **Proportional hazards (PH)**: a covariate multiplies the failure rate. Each
   +1 °C makes failure, say, 15% more likely at every age. This is the usual
   starting point. **Cox PH (semi-parametric)** does the same without assuming
-  a distribution for the baseline.
+  a distribution for the baseline. It needs each failure's exact age. For failures found
+  at inspections (last seen working, found failed), use **Weibull PH** or another
+  regression with a distribution; to test two or more groups without one, open
+  the dataset and use **Compare groups**.
 - **Accelerated failure time (AFT)**: a covariate speeds up or slows down
   time. Each +1 °C makes the seal age as if 2.5% more hours had passed. This is
   the natural reading for a stress that wears a part out faster.
@@ -86,6 +89,38 @@ groups differ. **Frailty distribution** sets how that hidden risk varies:
 frail sites stand out without dragging the rest (Cox PH with frailty takes the
 gamma only).
 
+### When some units never fail: cure regression
+
+Sometimes a share of the units will never fail by the mode you're modelling:
+they don't have the defect, or the failure mode doesn't apply to them. Their
+reliability levels off instead of falling to zero, and many units are still
+running long after the others failed. Under **More models**, the **cure
+regression** models (**Weibull cure regression**, and the lognormal,
+log-logistic, exponential and gamma ones) fit that, with the covariates acting
+on two parts at once:
+
+- **Chance of ever failing**: each covariate's **odds ratio of ever failing**.
+  Above 1, units with more of it are likelier to be able to fail at all.
+- **Life of the units that can fail**: each covariate's **time ratio**, what
+  that life is multiplied by.
+
+The **Effects** tab draws one chart per part, each with its 90% two-sided
+intervals, and the side panel gives the baseline (every covariate at 0, with
+**Chance of ever failing p**) and the **Share that never fails** at the
+calculator's covariate values, with the **Share that can ever fail** there and
+its 90% two-sided interval (the delta method on its logit, from the fit's
+covariance). The **Calculator** gives the reliability at any
+covariates, with its bound as for the other parametric regressions; both
+settle at the share that never fails. The **Model characteristics** tab gives the B-lives with
+their 90% one-sided lower bounds; a B-life past the share that can ever fail
+shows none, and so does the MTTF. When almost every unit (or almost none) can
+fail, the fit can't work out its uncertainty: the Calculator and the B-lives
+then show no bound and say why. Without covariates, the
+same model is a plain distribution with **Limited failure population** ticked
+under **Advanced fit options**; its **Share that can ever fail, p** has a 90%
+two-sided interval too (on the logit scale), and so do its other parameters.
+The model reference has the formula.
+
 For **Cox PH**, **Advanced Cox options** set how **Tied failure times** are
 handled (Efron by default), a column to **Stratify by** (each level gets its
 own baseline, with shared covariate effects), and a column to **Cluster robust
@@ -101,9 +136,10 @@ in service.
 Fit the seal data with **Weibull PH** (the sample model *Valve seal life —
 Weibull PH on temp & load* is this fit). It opens on the **Effects** tab: a
 chart of each covariate's hazard ratio with its 90% interval (1 means no
-effect), each effect in words, and the baseline beside them. The chart draws
+effect), each effect as a labelled figure (*temp_C, per +1 °C: hazard ratio
+1.15 (1.11 to 1.19, 90% two-sided)*), and the baseline beside them. The chart draws
 each number across its data's range (temp_C from 60 to 100 °C, load from 0.5
-to 0.9), so the effects share one scale; the words give the effect per +1. The **Data** tab
+to 0.9), so the effects share one scale; the list gives the ratio per +1. The **Data** tab
 has every coefficient:
 
 | Covariate | β | 90% interval | Hazard ratio e^β |
@@ -111,7 +147,7 @@ has every coefficient:
 | temp_C | 0.138 | 0.101 to 0.176 | 1.148 |
 | load | 5.32 | 3.39 to 7.26 | 205 |
 
-![The Effects tab: each covariate's hazard ratio with its interval, and the effects in words](/guides/img/cov-02-coefficients.png)
+![The Effects tab: each covariate's hazard ratio with its interval, and each effect listed](/guides/img/cov-02-coefficients.png)
 
 Read the **hazard ratio** as "per +1 of the covariate, the failure rate is
 multiplied by this". So each extra degree multiplies it by 1.148, and 10 °C
@@ -124,10 +160,10 @@ the covariate clearly matters. Both do here. The **Data** tab also gives each
 coefficient's standard error and its p-value (the Wald test that it is 0).
 
 When the only covariate is a grouping (a text column such as a design or a
-supplier, or a 0/1 flag), the **Effects** tab adds **Do the groups really
-differ?**: the log-rank test on the data, in words ("the difference is
-unlikely to be chance: p = 0.018"), and each group's median life from its own
-data. The line under the model's name gives the same p-value.
+supplier, or a 0/1 flag), the **Effects** tab adds **Log-rank test by
+group**: the test's χ² and p-value on the data (p = 0.018 here), and each
+group's median life from its own data. A small p-value means a difference this
+big would rarely arise by chance if the groups had the same life. The line under the model's name gives the same p-value.
 
 A proportional-odds model reports an **odds ratio**: per +1 of the covariate,
 the odds that a unit has already failed are multiplied by this number, and the
@@ -148,8 +184,13 @@ The **Calculator** tab answers for the covariate values you type in the row
 above its chart: reliability at a time, or a time at a reliability, each with
 its bound. It starts with each number at its data mean and each text covariate
 at its base level, the one the Effects tab compares against, and says so under
-the row. With **Given survived to** set, the answer has no bound yet: clear it
-for the value from new with its bound. **+ Compare another** draws another set of values on the same chart,
+the row. With **Age now** set, the answer is the model's value with no bound,
+and the Calculator says why: clear it for the value from new with its bound.
+The answer card lists the covariate values it used ("At hours_aged 1,635"),
+and a number typed outside the range the data covered gets an extrapolation
+note naming that range ("past the data's range (0 to 1,000)"). The age is
+counted at the values typed for the whole time: a unit that ran at other
+conditions before is not the same age at these. **+ Compare another** draws another set of values on the same chart,
 such as the same seal at 60 °C and at 100 °C. With a text covariate, the new set
 starts at the next value not yet shown (design B beside design A), so comparing
 groups takes one click. The **Model characteristics** tab
@@ -172,15 +213,21 @@ predicted). **Test details and residuals** opens the per-covariate tests. If
 the assumption fails, try an AFT or PO model, or stratify a Cox model on the
 offending column.
 
+With one covariate that is a category (a supplier, a material) of two to six groups,
+*Does each group's curve follow its data?* draws the model's curve for each group
+over that group's own estimate, with no distribution assumed, and gives the largest
+gap between them. The same picture opens the **Effects** tab. It needs no exact
+failure ages, so failures found at inspections have it. They have no residual
+plots, which do need them, and the page says so.
+
 For the other families the card is **Do the model's own assumptions hold?**:
-a table of tests, each marked *Passes*, *Borderline* or *Fails*, with what to
-try under it. A proportional-odds or additive-hazards model is tested for an
+a table of tests, each with its statistic and p-value. A proportional-odds or additive-hazards model is tested for an
 effect that changes with age. An AFT or PO model is also checked for its
 baseline (does another distribution fit more than 2 AIC points better?), for
 each covariate acting in a straight line, and for predicted survival matching
 what happened. A frailty model is tested for whether the groups differ at all.
-A "Fails" is a reason to try another family or baseline, not a verdict on your
-data. Buckley-James has no such checks; judge it by its ranking score.
+SurPyval tests at the 5% level: a p-value under 0.05 says the data don't fit
+that assumption, and is a reason to try another family or baseline. Buckley-James has no such checks; judge it by its ranking score.
 
 **Predictive accuracy.** **Harrell's C** is how often the model ranks the unit
 that failed first as the riskier one (0.87 for the seals: strong). The
@@ -229,15 +276,19 @@ hours) = 36%, at least 26% at 90% confidence.
 
 ![A changing-load model's calculator: 60% load, then 90% from 4,800 hours](/guides/img/cov-03-schedule.png)
 
-Its **Effects** tab says it in words: *every +10% in load_pct multiplies
-the hazard by 1.74 (90% interval 1.26 to 2.4)*, and **Model characteristics**
+Its **Effects** tab lists each covariate's hazard ratio with its 90% interval,
+and **Model characteristics**
 gives the B-lives and the mean life along the Calculator's schedule.
 
 ## Use it elsewhere
 
 Save the model and it can drive a block in a
 [reliability block diagram](/guides/build-an-rbd). The block takes the covariate
-values to run at, or a schedule of them over time instead. In a non-repairable
+values to run at, or a schedule of them over time instead: set them with **Set
+covariates** on the diagram's Calculator. Until you do, a number runs at the
+data's mean and a category at its most common level. The result names the value
+each block used under **Covariates used**, and marks any you didn't set as
+"not set". In a non-repairable
 diagram the schedule is worked out exactly. In a repairable diagram it follows
 the plant's clock: a repaired or replaced unit carries on under the load in
 force at that time. Each unit's life then depends on when it starts, so those

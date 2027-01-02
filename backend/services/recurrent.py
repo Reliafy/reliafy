@@ -10,7 +10,6 @@ from __future__ import annotations
 
 import uuid
 from collections import OrderedDict
-from datetime import datetime, timezone
 
 import surpyval
 
@@ -21,6 +20,10 @@ from backend.fitting import FitError, stamp_unit
 from backend.schema import RecurrentModelDoc
 from backend.units import canonical_unit
 from backend.services import datasets as datasets_service
+from backend.services.access import list_query as _list_query
+from backend.clock import utc_now as _now
+from backend.optional import left_out
+from backend.recurrent_systems import only_systems
 
 _LIVE: "OrderedDict[str, str]" = OrderedDict()
 _LIVE_MAX = 64
@@ -30,17 +33,6 @@ class ModelNotFound(KeyError):
     """Raised when a recurrent model id is unknown / not visible."""
 
 
-def _now():
-    return datetime.now(timezone.utc)
-
-
-def _list_query(owner_id, shared=frozenset()):
-    query = {"owner_id": {"$in": access.owner_in(owner_id)}}
-    if shared:
-        return {"$or": [query, {"_id": {"$in": sorted(shared)}}]}
-    return query
-
-
 def save_model(db, name: str, dataset, spec: dict, owner_id: str) -> RecurrentModelDoc:
     """Fit and persist a recurrent model. Raises ``FitError`` on a bad fit."""
     from backend.services import dataset_reading
@@ -48,6 +40,15 @@ def save_model(db, name: str, dataset, spec: dict, owner_id: str) -> RecurrentMo
     spec = dataset_reading.with_reading(spec, dataset)
     df = datasets_service.load_dataframe(dataset)
     payload, cache_id = recurrent_fit.fit_spec(df, spec)
+    if spec.get("model_id") == recurrent_fit.BEST:
+        # Saved as the model Fit best chose, so a refit is that one fit; the
+        # ranking stays with the results.
+        win = (payload.get("selection") or {}).get("winner") or {}
+        spec = {k: v for k, v in spec.items() if k != "options"}
+        spec.update(model_id=win.get("model_id", payload["model"]["id"]),
+                    fit_best={"criterion": recurrent_fit.BEST_CRITERION})
+        if win.get("options"):
+            spec["options"] = dict(win["options"])
     doc = RecurrentModelDoc(
         id=uuid.uuid4().hex,
         name=name,
@@ -111,7 +112,9 @@ def last_mapping(db, dataset_id: str, owner_id, hidden=frozenset(), columns=None
             continue
         if names and not (set(mapping.values()) | set(z)) <= names:
             continue
-        return {"mapping": {**mapping, **({"z": z} if z else {})},
+        # What the status column's values mean, where they aren't the codes themselves.
+        meant = {k: raw[k] for k in ("c_map", "c_invert") if raw.get(k) and mapping.get("c")}
+        return {"mapping": {**mapping, **meant, **({"z": z} if z else {})},
                 "unit": spec.get("unit") or (d.get("results") or {}).get("unit") or "",
                 "model_name": d.get("name") or ""}
     return None
@@ -197,6 +200,7 @@ def get_live_model(db, model_id: str, owner_id):
                 _remember_live(doc.id, cid)
                 live = recurrent_fit.get_live(cid)
             except Exception:  # noqa: BLE001 - fall back to a fresh fit
+                left_out("recurrent.get_live_model")
                 live = None
         if live is not None and getattr(live, "data", None) is None and not (doc.spec or {}).get("params_only"):
             # A restored model carries its parameters, not its systems' histories: "From now
@@ -232,6 +236,7 @@ def shape_interval(db, doc: RecurrentModelDoc) -> dict | None:
         try:
             live = _refit(db, doc)
         except Exception:  # noqa: BLE001 - dataset gone or no longer fits: no interval
+            left_out("recurrent.shape_interval")
             return None
         cis = recurrent_fit.param_intervals("crow_amsaa", live)
         if "beta" not in cis:
@@ -263,6 +268,7 @@ def ensure_diagnostics(db, doc: RecurrentModelDoc) -> RecurrentModelDoc:
             return doc
         payload, cache_id = recurrent_fit.fit_spec(datasets_service.load_dataframe(dataset), spec)
     except Exception:  # noqa: BLE001 - the data no longer fits: leave the model as saved
+        left_out("recurrent.ensure_diagnostics")
         return doc
     fresh = {**results, **payload}
     db.recurrent_models.update_one({"_id": doc.id}, {"$set": {"results": fresh}})
@@ -286,9 +292,12 @@ def _stale_results(doc: RecurrentModelDoc) -> bool:
     results = doc.results or {}
     if spec.get("params_only") or not doc.dataset_id:
         return False
+    if results.get("n_events_basis") != "failures":  # counted end-of-record rows as failures
+        return True
     if results.get("ci_level") != recurrent_fit.CI_LEVEL:
         return True
-    return results.get("family") == "renewal" and "ci_method" not in (results.get("restoration") or {})
+    return (results.get("family") == "renewal" and (results.get("model") or {}).get("id") != "renewal"
+            and "ci_method" not in (results.get("restoration") or {}))
 
 
 def current_results(db, doc: RecurrentModelDoc) -> RecurrentModelDoc:
@@ -311,6 +320,7 @@ def current_results(db, doc: RecurrentModelDoc) -> RecurrentModelDoc:
             payload, cache_id = recurrent_fit.fit_spec(datasets_service.load_dataframe(dataset), doc.spec or {},
                                                        gof_test=False)
         except Exception:  # noqa: BLE001 - the data no longer fits: the stored numbers stand
+            left_out("recurrent.current_results")
             return doc
         stored = doc.results or {}
         fresh = {**stored, **payload, "gof_test": stored.get("gof_test", payload.get("gof_test")),
@@ -334,7 +344,14 @@ def _dataset_frame(db, doc: RecurrentModelDoc):
     dataset = datasets_service.get_dataset(db, doc.dataset_id, owner_id=doc.owner_id)
     if dataset is None:
         raise FitError("This model's dataset is gone, so there's no failure data to project from.")
-    return datasets_service.load_dataframe(dataset)
+    df = datasets_service.load_dataframe(dataset)
+    # The model's chosen systems ("Only some"), as its fit took them (ANA-REP-03): a projection
+    # of the whole dataset gave every model on it the fleet's figures.
+    spec = doc.spec or {}
+    if spec.get("systems"):
+        df, mapping = recurrent_fit.one_stream(df, spec.get("mapping") or {})
+        df, _ = only_systems(df, mapping, spec["systems"])
+    return df
 
 
 def _projection_mapping(doc: RecurrentModelDoc, mode_column: str | None) -> dict:
@@ -377,6 +394,8 @@ def run_projection(db, doc: RecurrentModelDoc, *, fef, bc=None, test_end=None,
                    mode_column: str | None = None) -> dict:
     df = _dataset_frame(db, doc)
     mapping = _projection_mapping(doc, mode_column)
+    if test_end is None:  # "from the data": the end of test the model was fitted to, typed or its dataset's
+        df, mapping = recurrent_fit.with_record_end(*recurrent_fit.one_stream(df, mapping), (doc.spec or {}).get("record_end"))
     unit = (doc.results or {}).get("unit") or (doc.spec or {}).get("unit", "")
     return recurrent_fit.growth_projection(df, mapping, fef, bc=bc, test_end=test_end, unit=unit,
                                            saved_model=saved_model_kind(doc))
@@ -395,11 +414,32 @@ def save_projection(db, doc: RecurrentModelDoc, payload: dict, mode_column: str 
     now = _now()
     db.recurrent_models.update_one(
         {"_id": doc.id, "owner_id": owner_id},
-        {"$set": {"spec.projection": settings, "results.projection": payload, "updated_at": now}},
+        {"$set": {"spec.projection": settings, "results.projection": payload, "updated_at": now,
+                  "figures_changed_at": now}},
     )
     doc.spec = {**(doc.spec or {}), "projection": settings}
     doc.results = {**(doc.results or {}), "projection": payload}
+    doc.updated_at = doc.figures_changed_at = now
+
+
+def prediction_check(db, doc: RecurrentModelDoc) -> dict:
+    """Run the prediction check on the model's data and keep the result with
+    the model (``results.prediction_check``)."""
+    from backend import recurrent_software as software
+
+    if (doc.spec or {}).get("params_only") or not doc.dataset_id:
+        raise FitError("The prediction check needs the failures the model was fitted to: this one was built from "
+                       "parameters.")
+    dataset = datasets_service.get_dataset(db, doc.dataset_id, owner_id=doc.owner_id)
+    if dataset is None:
+        raise FitError("This model's dataset is gone, so there are no failures to check against.")
+    result = software.prediction_check(software.spec_inputs(datasets_service.load_dataframe(dataset), doc.spec or {}))
+    now = _now()
+    db.recurrent_models.update_one({"_id": doc.id, "owner_id": doc.owner_id},
+                                   {"$set": {"results.prediction_check": result, "updated_at": now}})
+    doc.results = {**(doc.results or {}), "prediction_check": result}
     doc.updated_at = now
+    return result
 
 
 def _refit(db, doc: RecurrentModelDoc):

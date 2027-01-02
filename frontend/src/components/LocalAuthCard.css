@@ -1,0 +1,6 @@
+/* Local accounts' sign-in screens: the cloud sign-in card (.login-*) plus
+   these. */
+.login-form .local-auth-submit {
+  width: 100%;
+  justify-content: center;
+}

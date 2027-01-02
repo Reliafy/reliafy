@@ -11,7 +11,6 @@ import pytest
 
 from backend.services import mission_answers as ma
 from backend.services import rbd_missions as rm
-from backend.services import rbd_tvc
 from backend.services import running_clock
 from backend.services.rbd_graph import normalize_graph
 
@@ -63,6 +62,41 @@ def test_series_by_hand_one_phase(db):
     assert ma.PLAN_NOTE in got["assumed"]
 
 
+def test_share_with_a_failure_agrees_with_the_chance_in_series(db):
+    """FLT-J08: every part failure ends a series mission, so the share of missions with a failure is
+    exactly 1 minus the chance (it read 1.7% beside a 97.79% chance, from 2,000 simulated runs)."""
+    g, mission = _mission(_series(), [{"name": "Whole mission", "duration": 1}])
+    got = ma.answers(db, [OWNER], g, mission, simulate=True, today="2026-11-23")
+    chance = got["chance"]["value"]
+    rng = got["failures"]["range"]
+    assert (rng["lower"], rng["upper"]) == (0.0, 0.0)
+    assert rng["p_any_simulated"] is False
+    assert rng["p_any"] == pytest.approx(1 - chance, rel=1e-12)
+    assert rng["p_any"] == pytest.approx(1 - math.exp(-2 * RATE * 1), rel=1e-9)
+
+
+def test_share_with_a_part_failure_stays_simulated_with_redundancy(db):
+    """In parallel a part can fail and the mission still complete: the share is of part failures,
+    simulated, and marked so it's never shown as the chance's complement."""
+    g, mission = _mission(_parallel(), [{"name": "Whole mission", "duration": 1}])
+    got = ma.answers(db, [OWNER], g, mission, simulate=True, today="2026-11-23")
+    rng = got["failures"]["range"]
+    assert rng["p_any_simulated"] is True
+    assert 1 - got["chance"]["value"] < 0.001 < rng["p_any"]
+
+
+def test_share_from_chance_rules():
+    f = {"expected": 0.0221, "system": 0.0221, "method": "exact", "range": {"p_any": 0.017, "runs": 2000}}
+    ma._share_from_chance(f, 0.9779)
+    assert f["range"]["p_any"] == pytest.approx(0.0221) and f["range"]["p_any_simulated"] is False
+    f = {"expected": 0.03, "system": None, "method": "exact", "range": {"p_any": 0.017, "runs": 2000}}
+    ma._share_from_chance(f, 0.9779)
+    assert f["range"]["p_any"] == 0.017 and f["range"]["p_any_simulated"] is True
+    f = {"expected": 0.02, "system": 0.02, "method": "simulated", "range": {"p_any": 0.017, "runs": 2000}}
+    ma._share_from_chance(f, 0.98)
+    assert f["range"]["p_any_simulated"] is True
+
+
 def test_parallel_two_phases_counts_part_failures_and_says_no_bound(db):
     g, mission = _mission(_parallel(), [{"name": "Out", "duration": 10}, {"name": "Back", "duration": 20}])
     got = ma.answers(db, [OWNER], g, mission, simulate=False, today="2026-11-23")
@@ -73,11 +107,68 @@ def test_parallel_two_phases_counts_part_failures_and_says_no_bound(db):
     assert got["failures"]["range"] is None and got["failures"]["pro"]
 
 
-def test_a_phase_that_switches_a_block_off_has_no_failures_figure_yet(db):
+def test_a_phase_that_switches_a_block_off_still_counts_its_failures(db):
+    """A block not needed in a phase still runs, so it still fails there: both blocks run the whole
+    30 hours (exponentials: rate x time each). Which of them take the system down depends on the
+    phase, so that count isn't given, and the card says so."""
     g, mission = _mission(_parallel(), [{"name": "Out", "duration": 10, "not_needed": ["b"]}, {"name": "Back", "duration": 20}])
     got = ma.answers(db, [OWNER], g, mission, today="2026-11-23")
     assert got["chance"]["value"] is not None
-    assert got["failures"]["expected"] is None and "switch blocks off" in got["failures"]["note"]
+    assert got["failures"]["expected"] == pytest.approx(2 * RATE * 30, rel=1e-6)
+    assert got["failures"]["system"] is None
+    assert ma.PHASE_SYSTEM_NOTE in got["assumed"]
+
+
+def _renewal(alpha, beta, t, n=4000):
+    """A Weibull's renewal function at ``t`` by hand: M(t) = F(t) + integral of M(t - x) f(x) dx."""
+    h = t / n
+    x = np.arange(n + 1) * h
+    F = 1 - np.exp(-(x / alpha) ** beta)
+    M = np.zeros(n + 1)
+    for i in range(1, n + 1):
+        dF = np.diff(F[: i + 1])  # f(x) dx over each step
+        M[i] = F[i] + float(np.sum(M[i - 1::-1][:i] * dF))
+    return M[n]
+
+
+def test_a_cold_standby_block_counts_only_the_phases_it_runs(db, monkeypatch):
+    """By hand: a Weibull (alpha 100 h, beta 2) on standby (cold) for 10 h of a 30 h mission runs 20 h,
+    so with a failed block replaced at once its expected failures are its renewal function at 20 h; the
+    other runs all 30 h (the renewal function worked out by hand below, M = F + M * f)."""
+    from backend.services import rbd_standby
+
+    monkeypatch.setattr(rbd_standby, "simulation_allowed", lambda: True)  # the chance's standby route (Pro)
+    graph = _diagram([("input", "a"), ("input", "b"), ("a", "output"), ("b", "output")],
+                     {"a": _weib(100, 2), "b": _weib(100, 2)})
+    g, mission = _mission(graph, [{"name": "Out", "duration": 10, "standby": ["b"]}, {"name": "Back", "duration": 20}])
+    got = ma.answers(db, [OWNER], g, mission, simulate=False, today="2026-11-23")
+    f = got["failures"]
+    assert f["method"] == "exact"
+    assert f["expected"] == pytest.approx(_renewal(100, 2, 30) + _renewal(100, 2, 20), rel=1e-3)
+    # A warm spare ages at its dormancy while idle: 20 h + 0.5 x 10 h = 25 h.
+    g, mission = _mission(graph, [{"name": "Out", "duration": 10, "standby": ["b"], "dormancy": {"b": 0.5}},
+                                  {"name": "Back", "duration": 20}])
+    warm = ma.answers(db, [OWNER], g, mission, simulate=False, today="2026-11-23")["failures"]["expected"]
+    assert warm == pytest.approx(_renewal(100, 2, 30) + _renewal(100, 2, 25), rel=1e-3)
+    assert any("share of the mission it runs" in n and "B 66.7%" in n for n in got["assumed"])
+
+
+def test_a_vote_change_counts_part_failures_and_a_guaranteed_constant_rate_block_spends_nothing(db):
+    graph = _diagram([("input", "a"), ("a", "b"), ("b", "output")], {"a": _exp(), "b": _exp()})
+    g, mission = _mission(graph, [{"name": "Out", "duration": 10, "guaranteed": ["b"]}, {"name": "Back", "duration": 20}])
+    got = ma.answers(db, [OWNER], g, mission, simulate=False, today="2026-11-23")
+    assert got["failures"]["expected"] == pytest.approx(RATE * 30 + RATE * 20, rel=1e-6)
+
+
+def test_a_guaranteed_wearing_block_or_a_phase_model_has_no_figure_yet(db):
+    graph = _diagram([("input", "a"), ("a", "b"), ("b", "output")], {"a": _exp(), "b": _weib(100, 2)})
+    g, mission = _mission(graph, [{"name": "Out", "duration": 10, "guaranteed": ["b"]}, {"name": "Back", "duration": 20}])
+    got = ma.answers(db, [OWNER], g, mission, today="2026-11-23")
+    assert got["chance"]["value"] is not None
+    assert got["failures"]["expected"] is None and "B is guaranteed working" in got["failures"]["note"]
+    g, mission = _mission(graph, [{"name": "Out", "duration": 10, "models": {"a": _exp(0.02)}}, {"name": "Back", "duration": 20}])
+    got = ma.answers(db, [OWNER], g, mission, today="2026-11-23")
+    assert got["failures"]["expected"] is None and got["failures"]["note"] == ma.PHASE_MODELS_REFUSAL
 
 
 def test_a_block_with_no_model_stops_both_answers(db):
@@ -279,3 +370,72 @@ def test_the_clock_saved_before_the_choice_and_its_checks():
     with pytest.raises(ma.AnalysisError, match="rate per operating hour"):
         ma.running_length({"value": 100, "unit": "cycles"}, "hours", running_clock.CONTINUOUS)
     assert ma.running_length({"value": 1, "unit": "weeks"}, "hours", running_clock.CONTINUOUS) == pytest.approx(168)
+
+
+def test_the_cards_say_how_a_changing_load_is_applied(m, sdb):
+    """A proportional-hazards block whose covariate changes by phase: the answers say it's applied as
+    proportional hazards (the value then only; wear isn't carried into the next phase), in the RBD
+    Calculator's words (rbd_tvc.method_words); a plain block says nothing."""
+    from backend.maintenance import position_models as pm
+
+    owners = [OWNER, "__samples__"]
+    seal = m.create_position("Seal")["id"]
+    ph = pm.link_saved(m, sdb, owners, set(), seal, "model", "sample-model-seal-weibull-ph")
+    made = pm.build_mission_rbd(m, sdb, owners, set(), seal, OWNER, "Hot then cool", link_id=ph["id"])
+    graph = sdb.rbds.find_one({"_id": made["rbd"]["id"]})["graph"]
+    z1, z2 = {"temp_C": 95, "load": 0.85}, {"temp_C": 65, "load": 0.6}
+    g, mission = rm.save(graph, rm.LEGACY_ID, phases=[{"name": "Hot", "duration": 300, "values": z1},
+                                                      {"name": "Cool", "duration": 400, "values": z2}])
+    got = ma.answers(sdb, owners, g, mission, m=m, position_id=seal, today=m.today(), simulate=True)
+    [info] = got["covariate_schedules"]
+    assert info["method"].startswith("The changing ") and "proportional hazards" in info["method"]
+    assert "isn't carried into the next" in info["method"]
+    assert info["label"] == next(n["data"]["label"] for n in g["nodes"] if n.get("type") == "component")
+    # No phase-to-phase change: nothing to say.
+    one, plain = rm.save(graph, rm.LEGACY_ID, phases=[{"name": "Hot", "duration": 700, "values": z1}])
+    assert ma.answers(sdb, owners, one, plain, m=m, position_id=seal, today=m.today())["covariate_schedules"] == []
+
+
+def _weib(a, b, unit="hours"):
+    return {"distribution_id": "weibull", "params": [{"name": "alpha", "value": a}, {"name": "beta", "value": b}],
+            "unit": unit}
+
+
+def test_failures_to_expect_count_a_block_in_starts_from_the_phases_starts(db):
+    """The generator set's run (24 h, one start) with the starter on starts.
+    Failures to expect were "Not worked out: the starter has a model in starts" while the phase counted
+    its start. Now each counted block wears by the phase's starts spread over its hours, and a one-shot
+    start's misses are left to the chance of completing, said in words. From new over so short a run the
+    part failures are close to the sum of the cumulative hazards."""
+    models = {"start": {"kind": "per_demand", "reliability": 0.98, "demands_per": "Starts"},
+              "starter": _weib(1500, 2.5, "Starts"), "engine": _weib(6000, 1.6), "alt": _weib(20000, 1.2),
+              "pump": _exp(1 / 8000)}
+    chain = ["input", "start", "starter", "engine", "alt", "pump", "output"]
+    g = _diagram(list(zip(chain, chain[1:])), models)  # as saved from a position: each model keeps its unit
+    g, mission = _mission(g, [{"name": "Run", "duration": 24, "usage": {"Starts": 1}}])
+    got = ma.answers(db, [OWNER], g, mission, simulate=False, today="2026-12-01")
+    hazards = (1 / 1500) ** 2.5 + (24 / 6000) ** 1.6 + (24 / 20000) ** 1.2 + 24 / 8000
+    assert got["failures"]["expected"] == pytest.approx(hazards, rel=1e-3)
+    assert got["chance"]["value"] == pytest.approx(0.98 * math.exp(-hazards), rel=1e-9)
+    assert any("spread the starts" in n for n in got["assumed"])
+    assert any("one-shot" in n and "START" in n for n in got["assumed"])
+
+
+def test_a_standby_block_in_a_mission_still_gives_failures_to_expect(db, monkeypatch):
+    """SYS-RED-01: a mission (not a repairable diagram) with a standby dryer gave no failures to
+    expect ("repairable diagrams need a repair-time distribution"). With a failed unit replaced at
+    once no spare is switched in, so by hand on exponentials: the duty unit fails rate x 30 h; a cold
+    spare never ages (0); a warm one at dormancy 0.5 ages 15 h (rate x 15)."""
+    from backend.services import rbd_standby
+
+    monkeypatch.setattr(rbd_standby, "simulation_allowed", lambda: True)
+    for dormancy, spare_hours in ((0.0, 0.0), (0.5, 15.0), (1.0, 30.0)):
+        graph = _diagram([("input", "a"), ("a", "d"), ("d", "output")], {"a": _exp()})
+        graph["nodes"].append({"id": "d", "type": "standby",
+                               "data": {"label": "Dryer", "model": _exp(), "spares": 1, "dormancy": dormancy}})
+        g, mission = _mission(graph, [{"name": "Whole mission", "duration": 30}])
+        got = ma.answers(db, [OWNER], g, mission, simulate=False, today="2026-12-06")
+        f = got["failures"]
+        assert f["expected"] == pytest.approx(RATE * 30 + RATE * 30 + RATE * spare_hours, rel=1e-6), f
+        assert f["method"] == "exact"
+        assert any("standby block" in n and "Dryer" in n for n in got["assumed"])

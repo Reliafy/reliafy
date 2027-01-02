@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
+import Section from "./ui/Section.jsx";
 import {
   addPositionPart, getPositionParts, getPredictionEnvironments, linkPositionModel, previewPositionPrediction,
   removePositionPart, updatePositionPart,
@@ -7,7 +8,7 @@ import TablePane from "./TablePane.jsx";
 import RowMenu from "./RowMenu.jsx";
 import { MoreIcon, PlusIcon } from "./icons.jsx";
 import { NewPartModal, PartEntryModal } from "./PartForms.jsx";
-import { FormModal } from "./MaintenanceParts.jsx";
+import { useConfirm } from "./ConfirmProvider.jsx";
 import { ImportBomModal } from "./MaintenanceStructure.jsx";
 import { useKinds } from "./MaintenanceItemClasses.jsx";
 import Field from "./ui/Field.jsx";
@@ -21,8 +22,14 @@ import {
   adoptConditions, branchPositions, conditionsLabel, isCovariateLine, leftOutKeys, lineChange, lineFromPreview, lineKey, lineMenu, lineMode,
   mergeLines, noPartsText, predictionKey, predictionResult, predictionTitle, quantityTyped, removeQuestion, resultLines,
 } from "../predictionPane.js";
+import Toast from "./ui/Toast.jsx";
 import "./ModelTable.css";
 import "./PredictionPane.css";
+import Loading from "./ui/Loading.jsx";
+import EmptyState from "./ui/EmptyState.jsx";
+import Reason from "./ui/Reason.jsx";
+import ScrollCue from "./ui/ScrollCue.jsx";
+import ColumnTip from "./ui/ColumnTip.jsx";
 
 // "Add a prediction (parts count)…" on the Modelling tab, in the Explorer's table area (Derryn,
 // 9 Nov 2026: reliability prediction "by the parts/component method; this is the only place that
@@ -59,10 +66,11 @@ export default function PredictionPane({ position, link = null, phone = false, h
   const [saving, setSavingState] = useState(false);
   const [branch, setBranch] = useState([]); // the position and those inside it, for "On"
   const [menu, setMenu] = useState(null); // {i, at}
-  const [modal, setModal] = useState(null); // "new" | "existing" | "bom" | {remove: line} | {conditions: i}
+  const [modal, setModal] = useState(null); // "new" | "existing" | "bom" | {conditions: i}
   const [toast, setToast] = useState(null); // {text, undo?}
   const [reload, setReload] = useState(0); // read the parts lists again
   const [kinds] = useKinds();
+  const confirm = useConfirm();
   const merging = useRef(false);
   const focusKey = useRef(null);
   const setSaving = (v) => { setSavingState(v); onSaving?.(v); };
@@ -133,13 +141,9 @@ export default function PredictionPane({ position, link = null, phone = false, h
   // Read the parts lists again (a part added, removed or its quantity changed), keeping each
   // line's choices.
   const refresh = () => { merging.current = true; setReload((n) => n + 1); };
-  const say = (text, undo = null) => setToast({ text, undo });
-  // The note goes after a while (longer while it offers Undo).
-  useEffect(() => {
-    if (!toast) return undefined;
-    const t = setTimeout(() => setToast(null), toast.undo ? 15000 : 8000);
-    return () => clearTimeout(t);
-  }, [toast]);
+  // A note that goes after a while (longer while it offers Undo); `at` starts its clock again
+  // when the same words come twice.
+  const say = (text, undo = null) => setToast({ text, undo, at: Date.now() });
 
   const changed = opened.current != null && lines != null && predictionKey({ environment, mission, lines }) !== opened.current;
   useEffect(() => { onDirty?.(changed); }, [changed]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -180,7 +184,6 @@ export default function PredictionPane({ position, link = null, phone = false, h
     let was = null;
     try { was = (await getPositionParts(l.position.id)).parts_list.find((x) => x.id === l.listing_id) || null; } catch { was = null; }
     await removePositionPart(l.listing_id);
-    setModal(null);
     refresh();
     const back = was && {
       part_id: was.part.id, role: was.role, quantity: was.quantity, critical: was.critical, notes: was.notes,
@@ -201,7 +204,10 @@ export default function PredictionPane({ position, link = null, phone = false, h
     if (id === "quantity") setTimeout(() => { const el = document.getElementById(qtyId(i)); el?.focus(); el?.select?.(); }, 0);
     else if (id === "out") setLine(i, { left_out: true });
     else if (id === "back") setLine(i, { left_out: false });
-    else if (id === "remove") setModal({ remove: l });
+    else if (id === "remove") {
+      confirm({ title: "Remove from the parts list?", body: removeQuestion(l), confirmLabel: "Remove",
+                pendingLabel: "Removing…", failedWhat: "remove it", run: () => removeLine(l) });
+    }
   };
   const openMenu = (i, at) => setMenu({ i, at });
 
@@ -210,13 +216,13 @@ export default function PredictionPane({ position, link = null, phone = false, h
                className="pred-pane">
       <div className="pred2">
         <div className="pred2-in">
-          <p className="rw-fhelp pred2-help">
+          <p className="rw-fhelp text-muted xs pred2-help">
             A parts count predicts {position.name}’s failure rate from its parts, before there’s failure data: each
             electronic part’s handbook base rate (MIL-HDBK-217F), times factors for the environment and its quality, and
             each mechanical part’s NSWC-11 model under its conditions, added up as if every part were needed. It compares
             designs early; it doesn’t say how it will fail in service.
           </p>
-          <div className="ml-row pred2-set">
+          <div className="ml-row cluster items-stretch gap-3 pred2-set">
             <Field label="Environment" help="Where it works: one for the whole position.">
               <Select value={environment} onChange={(e) => setEnvironment(e.target.value)}>
                 {envs.map((e) => <option key={e.code} value={e.code}>{e.name} ({e.code})</option>)}
@@ -227,27 +233,25 @@ export default function PredictionPane({ position, link = null, phone = false, h
             </Field>
           </div>
           {error && <p className="field-error" role="alert">{error}</p>}
-          {lines === null && !error && <p className="rim-tquiet">Reading its parts list…</p>}
+          {lines === null && !error && <Loading inline as="p" label="Reading its parts list…" />}
           {lines?.length === 0 && (
-            <div className="pred2-empty">
-              <p className="rim-tquiet">{noPartsText(position.name)}</p>
-              <div className="maint-row">
-                <button type="button" className="sm" onClick={() => setModal("new")}><PlusIcon /> Add a part</button>
-                <button type="button" className="secondary sm" onClick={() => setModal("existing")}>Add an existing part…</button>
-                <button type="button" className="secondary sm" onClick={() => setModal("bom")}>Import a BOM</button>
-              </div>
-            </div>
+            <EmptyState card={false} body={noPartsText(position.name)}
+                        action={<>
+                          <button type="button" className="sm" onClick={() => setModal("new")}><PlusIcon /> Add a part</button>
+                          <button type="button" className="secondary sm" onClick={() => setModal("existing")}>Add an existing part…</button>
+                          <button type="button" className="secondary sm" onClick={() => setModal("bom")}>Import a BOM</button>
+                        </>} />
           )}
           {lines?.length > 0 && (
-            <div className="maint-scroll pred2-lines">
-              <table className="ml-params pred2-table">
+            <ScrollCue className="maint-scroll pred2-lines">
+              <table className="table">
                 <thead>
                   <tr>
                     <th>Part</th>
                     <th className="num">Qty</th>
                     <th>Handbook part type</th>
-                    <th className="num pred2-wrap" title="πQ: left blank, the part type's default grade (1, or the lowest grade for a parts-count type such as a commercial microcircuit). An NSWC-11 part takes its conditions instead.">Quality or conditions</th>
-                    <th className="pred2-c-ne pred2-wrap" title="Not an electronic part (an airframe, a propeller): the handbook has no rate for it, so it's left out of the total and the result says so.">Not electronic</th>
+                    <th className="num pred2-wrap">Quality or conditions <ColumnTip about="Quality or conditions">πQ: left blank, the part type's default grade (1, or the lowest grade for a parts-count type such as a commercial microcircuit). An NSWC-11 part takes its conditions instead.</ColumnTip></th>
+                    <th className="pred2-c-ne pred2-wrap">Not electronic <ColumnTip about="Not electronic">Not an electronic part (an airframe, a propeller): the handbook has no rate for it, so it's left out of the total and the result says so.</ColumnTip></th>
                     <th className="pred2-wrap">Your own rate</th>
                     <th className="num">λ per 10⁶ h</th>
                     <th className="pred2-c-more"><span className="sr-only">Actions</span></th>
@@ -267,7 +271,7 @@ export default function PredictionPane({ position, link = null, phone = false, h
                         <td className="pred2-c-part">
                           <span className="pred2-name">{l.name}</span>
                           {(l.reference || l.assembly?.length) ? (
-                            <span className="pred2-ref">{[l.reference, l.assembly?.length ? l.assembly.join(" › ") : null].filter(Boolean).join(" · ")}</span>
+                            <span className="pred2-ref text-muted xs">{[l.reference, l.assembly?.length ? l.assembly.join(" › ") : null].filter(Boolean).join(" · ")}</span>
                           ) : null}
                         </td>
                         <td className="num pred2-c-qty">
@@ -353,19 +357,16 @@ export default function PredictionPane({ position, link = null, phone = false, h
                   </tr>
                 </tfoot>
               </table>
-            </div>
+            </ScrollCue>
           )}
           {toast && (
-            <div className="pred2-toast" aria-live="polite">
-              <span>{toast.text}</span>
-              {toast.undo && <button type="button" className="secondary sm" onClick={() => { const u = toast.undo; setToast(null); u(); }}>Undo</button>}
-              <button type="button" className="ghost sm" aria-label="Dismiss" onClick={() => setToast(null)}>✕</button>
-            </div>
+            <Toast key={toast.at} placement="inline" message={toast.text} onClose={() => setToast(null)}
+                   duration={toast.undo ? 15000 : 8000}
+                   action={toast.undo ? { label: "Undo", onSelect: () => { const u = toast.undo; setToast(null); u(); } } : null} />
           )}
         </div>
-        <div className="pred2-out" role="region" aria-label="The prediction">
-          <h3 className="ml-h">The prediction{busy && lines ? <span className="rw-sum"> · updating…</span> : null}</h3>
-          {!out ? <p className="rim-tquiet">Working it out…</p> : (
+        <Section className="pred2-out" title="The prediction" aside={busy && lines ? <span className="rw-sum text-muted xs">· updating…</span> : null}>
+          {!out ? <p className="text-muted sm wrap-anywhere m-0">Calculating…</p> : (
             <div role="status" className="pred2-status">
               {out.rate ? (
                 <>
@@ -376,36 +377,36 @@ export default function PredictionPane({ position, link = null, phone = false, h
                   </dl>
                 </>
               ) : (
-                <p className="pred2-none">Give the parts their handbook part types to see the predicted failure rate:
-                  MIL-HDBK-217F for electronic parts, NSWC-11 (with its conditions) for mechanical ones.</p>
+                <EmptyState inline>Give the parts their handbook part types to see the predicted failure rate:
+                  MIL-HDBK-217F for electronic parts, NSWC-11 (with its conditions) for mechanical ones.</EmptyState>
               )}
-              {out.rate && !out.reliability && <p className="pred2-sub">Give a mission time to see the chance of getting through it with no failure.</p>}
-              <p className="pred2-sub">{out.counted}{out.environment ? ` · ${out.environment}` : ""}</p>
+              {out.rate && !out.reliability && <p className="pred2-sub text-muted xs">Give a mission time to see the chance of getting through it with no failure.</p>}
+              <p className="pred2-sub text-muted xs">{out.counted}{out.environment ? ` · ${out.environment}` : ""}</p>
               {out.notElectronic.length > 0 && (
-                <p className="pred2-sub"><b>Left out, not electronic:</b> {out.notElectronic.join(", ")}. The total is for the electronics.</p>
+                <p className="pred2-sub text-muted xs"><b>Left out, not electronic:</b> {out.notElectronic.join(", ")}. The total is for the electronics.</p>
               )}
               {out.needsConditions.length > 0 && (
-                <p className="pred2-sub"><b>Left out, needs its conditions:</b> {out.needsConditions.join(", ")}. Open Conditions… on the line.</p>
+                <p className="pred2-sub text-muted xs"><b>Left out, needs its conditions:</b> {out.needsConditions.join(", ")}. Open Conditions… on the line.</p>
               )}
-              {out.handbooks && <p className="pred2-sub"><b>Handbooks:</b> {out.handbooks}.</p>}
-              {out.disclaimer && <p className="pred2-sub pred2-disclaimer">NSWC-11: {out.disclaimer}</p>}
+              {out.handbooks && <p className="pred2-sub text-muted xs"><b>Handbooks:</b> {out.handbooks}.</p>}
+              {out.disclaimer && <p className="pred2-sub pred2-disclaimer text-muted xs">NSWC-11: {out.disclaimer}</p>}
               {out.noType.length > 0 && (
-                <p className="pred2-sub"><b>Left out, no part type yet:</b> {out.noType.join(", ")}.</p>
+                <p className="pred2-sub text-muted xs"><b>Left out, no part type yet:</b> {out.noType.join(", ")}.</p>
               )}
               {out.leftOut.length > 0 && (
-                <p className="pred2-sub"><b>Left out of this prediction:</b> {out.leftOut.join(", ")}. Still on the parts list.</p>
+                <p className="pred2-sub text-muted xs"><b>Left out of this prediction:</b> {out.leftOut.join(", ")}. Still on the parts list.</p>
               )}
             </div>
           )}
-          <p className="pred2-sub pred2-how">It updates as you change the parts. Saved, it’s an exponential model at this rate, on this position and the Reliability prediction page.</p>
+          <p className="pred2-sub pred2-how text-muted xs">It updates as you change the parts. Saved, it’s an exponential model at this rate, on this position and the Reliability prediction page.</p>
           <div className="pred2-foot">
+            {!out?.rate && <Reason>Give at least one part a handbook part type</Reason>}
             <button type="button" className="secondary" onClick={onClose} disabled={saving}>Cancel</button>
-            <button type="button" onClick={save} disabled={saving || !out?.rate} aria-busy={saving || undefined}
-                    title={!out?.rate ? "Give at least one part a handbook part type" : undefined}>
+            <button type="button" onClick={save} disabled={saving || !out?.rate} aria-busy={saving || undefined}>
               {saving ? "Saving…" : "Save as this position's model"}
             </button>
           </div>
-        </div>
+        </Section>
       </div>
       {menu && lines?.[menu.i] && (
         <RowMenu items={lineMenu(lines[menu.i])} at={menu.at} label={`Actions for ${lines[menu.i].name}`} anchorId={rowId(menu.i)}
@@ -433,12 +434,6 @@ export default function PredictionPane({ position, link = null, phone = false, h
       {modal?.conditions != null && lines?.[modal.conditions] && (
         <ConditionsModal line={lines[modal.conditions]} environment={environment || null} onClose={() => setModal(null)}
                          onDone={(c) => { setLine(modal.conditions, c); setModal(null); }} />
-      )}
-      {modal?.remove && (
-        <FormModal title="Remove from the parts list" submitLabel="Remove" pendingLabel="Removing…" danger
-                   onClose={() => setModal(null)} onSubmit={() => removeLine(modal.remove)}>
-          <p>{removeQuestion(modal.remove)}</p>
-        </FormModal>
       )}
     </TablePane>
   );

@@ -1,13 +1,19 @@
 import { useState } from "react";
 import { NavLink, useLocation, useNavigate } from "react-router-dom";
 import Logo from "./Logo.jsx";
-import Modal from "./Modal.jsx";
+import FormModal from "./ui/FormModal.jsx";
 import Select from "./Select.jsx";
-import HelpButton from "./HelpButton.jsx";
+import HelpButton, { openGuide } from "./HelpButton.jsx";
 import GlobalSearch from "./GlobalSearch.jsx";
 import { useWorkspace } from "../WorkspaceProvider.jsx";
+import { askToLeave } from "../useLeaveGuard.js";
+import { nameEnds, placeAfterSwitch } from "../workspaceSwitch.js";
+import { waitingChip } from "../teamOffers.js";
 import { createTeam } from "../api.js";
 import Chip from "./ui/Chip.jsx";
+import Field from "./ui/Field.jsx";
+import { TextInput } from "./ui/Controls.jsx";
+import { PRO_HREF, PRO_LINK_LABEL } from "./ui/ProPrompt.jsx";
 
 // Instrument top bar: cobalt mark + wordmark on the left, the workspace
 // (Personal/team) selector on the right. Section navigation lives in the
@@ -19,77 +25,58 @@ const GearIcon = () => (
   </svg>
 );
 
-// Modal to create a team. Pro-gating happens server-side: a 402 shows an
-// upgrade nudge instead of the generic error.
+// Modal to create a team. Pro-gating happens server-side: a 402 turns the
+// dialog into an upgrade nudge instead of the generic error.
 export function CreateTeamModal({ onClose, onCreated }) {
   const navigate = useNavigate();
   const [name, setName] = useState("");
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState(null);
   const [needsPro, setNeedsPro] = useState(false);
 
+  // Any other refusal shows in the dialog (FormModal), the name as typed.
   const onCreate = async () => {
-    if (!name.trim()) return;
-    setBusy(true);
-    setError(null);
     try {
-      const team = await createTeam(name.trim());
-      onCreated(team);
+      onCreated(await createTeam(name.trim()));
     } catch (err) {
-      if (err.code === "pro_required") setNeedsPro(true);
-      else setError(err.message);
-    } finally {
-      setBusy(false);
+      if (err.code !== "pro_required") throw err;
+      setNeedsPro(true);
     }
   };
+  const upgrade = async () => { onClose(); navigate(PRO_HREF); };
 
   return (
-    <Modal
-      title="New team"
-      className="modal-sm"
-      locked={busy}
-      onClose={onClose}
-      footer={
-        <div style={{ display: "flex", gap: "0.6rem", marginLeft: "auto" }}>
-          <button className="secondary" onClick={onClose} disabled={busy}>Cancel</button>
-          {needsPro ? (
-            <button onClick={() => { onClose(); navigate("/billing"); }}>Upgrade to Pro</button>
-          ) : (
-            <button onClick={onCreate} disabled={busy || !name.trim()}>
-              {busy ? "Creating…" : "Create team"}
-            </button>
-          )}
-        </div>
-      }
-    >
+    <FormModal title="New team" className="modal-sm" onClose={onClose} submitOnEnter
+               submitLabel={needsPro ? PRO_LINK_LABEL : "Create team"} pendingLabel="Creating…"
+               canSubmit={needsPro || !!name.trim()} missing={needsPro || name.trim() ? null : "Give the team a name to create it."}
+               onSubmit={needsPro ? upgrade : onCreate}>
       {needsPro ? (
-        <p className="muted-line m-0">
+        <p className="text-muted m-0">
           Teams are a Pro feature: creating a team and editing in its
           workspace need a Pro plan. Free accounts can join and view
           everything.
         </p>
       ) : (
         <>
-          <label className="login-field">
-            <span>Team name</span>
-            <input
-              type="text"
+          <Field label="Team name">
+            <TextInput
               autoFocus
               value={name}
               placeholder="e.g. Reliability squad"
               onChange={(e) => setName(e.target.value)}
-              onKeyDown={(e) => e.key === "Enter" && onCreate()}
             />
-          </label>
-          <p className="muted-line">
+          </Field>
+          <p className="text-muted m-0">
             Everyone you invite can view everything in the team workspace —
             editing needs their own Pro plan. Your personal workspace stays
             private.
           </p>
-          {error && <div className="error">{error}</div>}
+          <p className="text-muted m-0">
+            You&rsquo;ll be its owner. If your Pro plan ends, the team is read-only for everyone. You can hand it to
+            another member later, such as a client whose work it is.{" "}
+            <button type="button" className="link" onClick={() => openGuide("work-as-a-team", "hand-a-team-to-someone-else")}>Handing a team over</button>
+          </p>
         </>
       )}
-    </Modal>
+    </FormModal>
   );
 }
 
@@ -99,30 +86,39 @@ const MenuIcon = () => (
   </svg>
 );
 
+// A workspace's long name, cut in its middle where the bar has no room for it.
+const CutName = ({ start, end }) => <span className="nav-cut"><span className="nav-cut-start">{start}</span><span className="nav-cut-end">{end}</span></span>;
+
 export default function NavBar({ menuOpen = false, onMenu, menuButtonRef }) {
-  const { workspace, setWorkspaceId, teams, activeTeam, refreshTeams, invites } = useWorkspace();
+  const { workspace, setWorkspaceId, teams, activeTeam, refreshTeams, invites, offers } = useWorkspace();
+  const waiting = waitingChip(invites, offers);
   const navigate = useNavigate();
-  const { pathname } = useLocation();
+  const { pathname, search } = useLocation();
   const [creatingTeam, setCreatingTeam] = useState(false);
 
-  const onSwitch = (value) => {
+  const onSwitch = async (value) => {
+    if (value === workspace) return;
+    // Changing workspace takes the page down, with what's typed on it.
+    if (!(await askToLeave())) return;
     if (value === "__create__") {
       setCreatingTeam(true);
       return;
     }
+    const to = placeAfterSwitch(pathname, value);
+    // The other workspace's item isn't left behind this page's Back either.
+    if (to !== pathname || search) navigate(to, { replace: true });
     setWorkspaceId(value);
-    if (pathname === "/team" && value === "personal") navigate("/home");
   };
 
   return (
-    <nav className="navbar">
+    <nav className={"navbar" + (activeTeam || waiting ? " needs-room" : "") + (waiting ? " is-asked" : "")}>
       <div className="navbar-inner">
         {/* Phone only (CSS): opens the sidebar as an off-canvas drawer. */}
         {onMenu && (
           <button
             ref={menuButtonRef}
             type="button"
-            className="nav-menu-btn"
+            className="plain nav-menu-btn"
             onClick={onMenu}
             aria-label="Menu"
             aria-expanded={menuOpen}
@@ -139,20 +135,14 @@ export default function NavBar({ menuOpen = false, onMenu, menuButtonRef }) {
         <div className="nav-workspace">
           <GlobalSearch />
           <HelpButton />
-          {invites.length > 0 && (
-            <Chip
-              tone="accent"
-              onClick={() => navigate("/settings")}
-              title="Team invitations waiting for your answer: accept or decline them in Settings."
-            >
-              {invites.length === 1 ? "Team invitation" : `${invites.length} team invitations`}
-            </Chip>
-          )}
+          {waiting && <Chip tone="accent" onClick={() => navigate("/home")} title={waiting.title}>{waiting.label}</Chip>}
           {activeTeam && (activeTeam.frozen || activeTeam.can_edit === false) && (
             <Chip
               tone="warning"
+              className="nav-view-only"
+              onClick={() => navigate("/team")}
               title={activeTeam.frozen
-                ? "The team owner's Pro plan has lapsed — the workspace is read-only until it's renewed."
+                ? `This team is read-only until ${activeTeam.role === "owner" ? "you have" : "its owner has"} Pro.`
                 : "You can view everything in this team. Editing needs a Pro plan."}
             >
               View only
@@ -162,10 +152,10 @@ export default function NavBar({ menuOpen = false, onMenu, menuButtonRef }) {
             className="nav-workspace-select"
             value={workspace}
             onChange={onSwitch}
-            title="Active workspace"
+            title={`Workspace: ${activeTeam?.name || "Personal"}`}
             options={[
               { value: "personal", label: "Personal" },
-              ...teams.map((t) => ({ value: t.id, label: t.name })),
+              ...teams.map((t) => ({ value: t.id, label: t.name, shown: <CutName {...nameEnds(t.name)} /> })),
               { value: "__create__", label: "＋ New team…" },
             ]}
           />

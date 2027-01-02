@@ -6,20 +6,12 @@
   grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr);
   gap: var(--space-4);
   align-items: start;
+  margin-top: var(--space-6);
 }
 @media (max-width: 900px) {
   .ft-layout { grid-template-columns: minmax(0, 1fr); }
 }
-
-.ft-outline-head {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--space-3);
-  flex-wrap: wrap;
-}
-.ft-unit { display: inline-flex; align-items: center; gap: var(--space-2); font-size: var(--fs-13); color: var(--text-secondary); }
-.ft-unit input { width: 120px; }
+.ft-unit .ctl { width: 120px; }
 
 .ft-rows { list-style: none; margin: var(--space-2) 0 0; padding: 0; }
 .ft-row {
@@ -50,11 +42,8 @@
   align-items: center;
   gap: var(--space-2);
   padding: var(--space-2) var(--space-2);
-  min-height: 44px;
+  min-height: var(--control-touch);
   text-align: left;
-  background: transparent;
-  border: none;
-  box-shadow: none;
   color: var(--text);
   cursor: pointer;
 }
@@ -63,18 +52,16 @@
    phone-width outline never scrolls the page sideways. */
 .ft-row-main { white-space: normal; overflow-wrap: anywhere; }
 .ft-row-main .chip { flex: none; }
-@media (max-width: 480px) {
+@media (max-width: 720px) {
   /* Shallower indents on a phone: deep branches keep room for their names. */
   .ft-row { padding-left: calc(var(--depth) * 10px); }
   .ft-row::before { left: calc(var(--depth) * 10px - 6px); }
   .ft-row-main { gap: var(--space-1-5); padding: var(--space-1-5) var(--space-1); }
   .ft-mark { min-width: 30px; }
 }
-.ft-warn { color: var(--warning-text); margin: 0; }
 .ft-row-text { display: flex; flex-direction: column; min-width: 0; flex: 1; }
 .ft-row-label { font-weight: 600; overflow-wrap: anywhere; }
-.ft-row-top { font-weight: 400; color: var(--text-secondary); font-size: var(--fs-12); }
-.ft-row-sub { font-size: var(--fs-12); color: var(--text-secondary); overflow-wrap: anywhere; }
+.ft-row-sub { overflow-wrap: anywhere; }
 .ft-row-dots { min-width: var(--control-md); min-height: var(--control-md); padding: 0 var(--space-1-5); }
 @media (max-width: 720px) { .ft-row-dots { min-width: var(--control-lg); min-height: var(--control-lg); } }
 .ft-row-menu .ovm-menu { min-width: 210px; }
@@ -90,6 +77,7 @@
   padding: 0 var(--space-1-5);
   border-radius: var(--radius-full);
   font-size: var(--fs-12);
+  line-height: var(--lh-12);
   font-weight: 600;
   border: 1px solid var(--border);
   background: var(--bg-subtle);
@@ -97,6 +85,9 @@
 }
 .ft-mark-and { border-color: var(--accent); color: var(--accent-text); }
 .ft-mark-vote { border-style: dashed; }
+/* Dynamic gates (the order of failures matters): a double outline; a NOT gate: the text-secondary ring. */
+.ft-mark-pand, .ft-mark-spare, .ft-mark-seq { border: 3px double var(--text-secondary); }
+.ft-mark-not { border-color: var(--text-secondary); }
 .ft-mark-event { min-width: 14px; width: 14px; height: 14px; padding: 0; border-radius: var(--radius-full); border: 2px solid var(--text-secondary); background: transparent; margin: 0 var(--space-3); }
 .ft-issue {
   flex: none;
@@ -107,30 +98,29 @@
   align-items: center;
   justify-content: center;
   font-size: var(--fs-12);
+  line-height: var(--lh-12);
   font-weight: 600;
   color: var(--bg-surface);
   background: var(--warning);
 }
 
 .ft-panel { display: flex; flex-direction: column; gap: var(--space-3); }
-.ft-field { display: flex; flex-direction: column; gap: var(--space-1-5); }
-.ft-field > span:first-child { font-size: var(--fs-13); color: var(--text-secondary); }
-.ft-field .hint { margin: 0; }
-.ft-k { flex-direction: row; align-items: center; flex-wrap: wrap; gap: var(--space-2); }
-.ft-k > span:first-child { color: var(--text); }
-.ft-k input { width: 72px; }
-.ft-check { display: flex; gap: var(--space-2); align-items: flex-start; font-size: var(--fs-13); }
-.ft-panel-actions { display: flex; gap: var(--space-2); flex-wrap: wrap; }
+/* The node's mark in the Panel's kind line: no outline-row margin. */
+.ft-side .pnl-kind .ft-mark { margin: 0; }
+.ft-panel .text-muted { margin: 0; }
+.ft-k { display: flex; align-items: center; flex-wrap: wrap; gap: var(--space-2); font-size: var(--fs-13); line-height: var(--lh-13); }
+.ft-k .ctl { width: 72px; }
+.ft-check { display: flex; gap: var(--space-2); align-items: flex-start; font-size: var(--fs-13); line-height: var(--lh-13); }
 .ft-plain { border: none; margin: 0; padding: 0; min-width: 0; }
 
 .ft-notes ul, .ft-todo ul { margin: var(--space-1-5) 0 0; padding-left: var(--space-5); }
 .ft-head-note { margin: var(--space-1-5) 0 0; }
 .ft-results { margin-top: var(--space-5); }
 .ft-results > h2 { margin: 0 0 var(--space-2); }
+.ft-results > h2 + .card { margin-top: var(--space-6); }
 /* The time to evaluate at sits above the answer (the shared result summary). */
 .ft-results .ft-controls { margin: 0 0 var(--space-3); flex-wrap: wrap; }
-.ft-results .ft-controls .calc-t input { width: 8em; }
-.ft-stale { opacity: 0.6; transition: opacity 0.2s; }
+.ft-stale { opacity: 0.6; transition: opacity var(--duration-slow); }
 
 @media (min-width: 901px) {
   .ft-side { position: sticky; top: 16px; }

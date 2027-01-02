@@ -2,6 +2,7 @@
 (#407), on the fleet forecast's renewals engine: expected failures per period
 with P10–P90, positions at risk, spares demand against stock, and a budget."""
 
+from backend.maintenance import runtime as maintenance_runtime
 import math
 from datetime import date, timedelta
 
@@ -258,12 +259,11 @@ def test_the_rest_route(monkeypatch):
     from backend import config, db
     from backend.auth import get_current_user
     from backend.main import app
-    from backend.routers import maintenance as router
 
     monkeypatch.setattr(db, "_db", mongomock.MongoClient()["reliafy_forecast"])
     monkeypatch.setattr(db, "_simulated", True)
     store = GraphStore(":memory:", PROJECTORS)
-    monkeypatch.setattr(router, "_store", store)
+    monkeypatch.setattr(maintenance_runtime, "_store", store)
     monkeypatch.setattr(config, "MAINTENANCE_ENABLED", True)
     monkeypatch.setattr(config, "MAINTENANCE_EMAILS", {"a@x.com"})
     app.dependency_overrides[get_current_user] = lambda: {
@@ -283,3 +283,54 @@ def test_the_rest_route(monkeypatch):
         assert client.get(url, params={"position_class": "Nope"}).status_code == 404
     finally:
         app.dependency_overrides.pop(get_current_user, None)
+
+
+def test_no_class_model_names_the_routes_for_a_typed_model(m):
+    # SPC-J01: a data-sheet model typed in and attached to one bearing position isn't the class's
+    # model (the class forecast runs on the one fitted to its pooled history). The message says so
+    # and names where a typed model does forecast.
+    pids = _pumps(m)
+    with pytest.raises(Invalid) as plain:
+        forecast.class_forecast(m, "Pump")
+    assert "data-sheet model works in Fleet forecasts or the Spares forecast" in str(plain.value)
+    m.link_position_model(pids[0], "model", "typed-1", name="Bearing data sheet")
+    with pytest.raises(Invalid) as typed:
+        forecast.class_forecast(m, "Pump", "month", 10)
+    text = str(typed.value)
+    assert text.startswith("1 of the 3 Pump positions has a life model of its own: its failures, and how many spares to hold")
+    assert "the Spares forecast opened from the asset" in text and "Fit a life model" in text
+    for pid in pids[1:]:
+        m.link_position_model(pid, "model", "typed-1", name="Bearing data sheet")
+    with pytest.raises(Invalid, match="^All 3 Pump positions have a life model of their own: their failures"):
+        forecast.class_forecast(m, "Pump", "month", 10)
+
+
+def test_a_class_with_lives_on_its_positions_says_which_and_where_their_forecast_is(m):
+    # One data-sheet life attached to each of a fleet's door engines: the class has no model of its own, and the
+    # link to it said only that no class had one.
+    from backend.maintenance import class_lives
+
+    fleet = m.create_position("Class fleet")["id"]
+    engines = []
+    for k in range(3):
+        unit = m.create_position(f"Unit {k + 1}", parent_id=fleet)["id"]
+        engines.append(m.create_position(f"D{k + 1}", parent_id=unit, position_class="Door engine")["id"])
+    m.create_position("Spare hook", position_class="Hook")
+    plain = class_lives.with_own_lives(m, m.position_classes())
+    assert all("own_lives" not in c for c in plain)
+    for pid in engines[:2]:
+        m.link_position_model(pid, "model", "life-1", name="Door engine life")
+    m.link_position_model(engines[2], "model", "life-2", name="Door engine life, refit")
+    by = {c["position_class"]: c for c in class_lives.with_own_lives(m, m.position_classes())}
+    own = by["Door engine"]["own_lives"]
+    assert own["positions"] == 3 and [(x["name"], x["positions"]) for x in own["lives"]] == [
+        ("Door engine life", 2), ("Door engine life, refit", 1)]
+    assert own["from"] == own["root"] == {"id": fleet, "name": "Class fleet"}
+    assert "own_lives" not in by["Hook"]
+    # On two assets: no one place forecasts them all.
+    m.link_position_model(m.create_position("Loose", position_class="Door engine")["id"], "model", "life-1", name="x")
+    own = {c["position_class"]: c for c in class_lives.with_own_lives(m, m.position_classes())}["Door engine"]["own_lives"]
+    assert own["positions"] == 4 and own["from"] is None
+    # A class with a model fitted to its pooled history has its own forecast.
+    _model(m, "Door engine")
+    assert "own_lives" not in class_lives.with_own_lives(m, m.position_classes())[0]

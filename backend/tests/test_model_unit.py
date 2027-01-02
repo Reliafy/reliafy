@@ -216,6 +216,12 @@ def test_a_dataset_whose_columns_name_no_unit_shows_the_unit_typed_for_its_fit(c
     assert client.get(f"/api/datasets/{ds_id}").json()["time_unit"] == "hour"
     listed = next(d for d in client.get("/api/datasets").json()["datasets"] if d["id"] == ds_id)
     assert listed["time_unit"] == "hour"
+    # A reading saved without a unit (pasted values keep one from the start) hid the fit's on the list alone.
+    reading = {"x": "time", "c": "censored", "unit": None}
+    assert client.put(f"/api/datasets/{ds_id}/reading", json={"reading": reading}).status_code == 200
+    assert client.get(f"/api/datasets/{ds_id}").json()["time_unit"] == "hour"
+    listed = next(d for d in client.get("/api/datasets").json()["datasets"] if d["id"] == ds_id)
+    assert listed["time_unit"] == "hour"
     # "No unit" stays none; a unit that isn't time keeps its own word.
     assert typed_time_unit("units") is None and typed_time_unit("") is None
     assert typed_time_unit("Operating hours") == "hour" and typed_time_unit("Starts") == "start"

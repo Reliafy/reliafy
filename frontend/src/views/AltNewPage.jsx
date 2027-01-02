@@ -1,7 +1,10 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { DataSourceStep } from "../components/DatasetPicker.jsx";
-import { useNavigate } from "react-router-dom";
+import { useNavigate, useSearchParams } from "react-router-dom";
 import Select from "../components/Select.jsx";
+import Field from "../components/ui/Field.jsx";
+import { TextInput } from "../components/ui/Controls.jsx";
+import QuantityInput from "../components/ui/QuantityInput.jsx";
 import RefLink from "../components/RefLink.jsx";
 import { getEntry } from "../reference.js";
 import NewDatasetModal from "../components/NewDatasetModal.jsx";
@@ -13,14 +16,22 @@ import { altAnswerParts } from "../altFrame.js";
 import {
   getAltOptions, listDatasets, getDataset, fitAlt, saveAltModel, SPREADSHEET_ACCEPT,
 } from "../api.js";
-import { ErrorNotice } from "../components/StorageCap.jsx";
+import { ErrorNotice, LastPlaceNote, NewCapNotice, usePlaces } from "../components/StorageCap.jsx";
+import Button from "../components/ui/Button.jsx";
+import { capReason } from "../plan.js";
 import {
   altDataIssues, altMapping, altMappingFromReading, altStressFromReading, altStressIssues, altStressPool, isThermal,
   stressLevelsWarning, suggestLifeModelFromReading,
 } from "../altGuess.js";
 import { codedStatusNote } from "../readingCodes.js";
 import { fileStem } from "../datasetGuess.js";
+import { InlineError } from "../components/ui/Callout.jsx";
+import PageHeader from "../components/ui/PageHeader.jsx";
 
+import Card from "../components/ui/Card.jsx";
+import { useConfirm } from "../components/ConfirmProvider.jsx";
+import { FIT_LEAVE_CONFIRM, fitLeaveDirty } from "../fitLeave.js";
+import { useLeaveGuard } from "../useLeaveGuard.js";
 // A thermal model's temperature must be absolute: the unit is asked, and °C or
 // °F are converted to kelvin before the fit.
 const TEMPERATURE_OPTIONS = [
@@ -32,6 +43,9 @@ const STEPS = ["Source", "Model", "Result"];
 // stresses are picked from the reading's covariates (Z).
 const USES = ["x", "c", "n", "tl", "tr", "z"];
 // Stress units offered (any other can be typed).
+// Best fit over the life-stress relationships taking one or two stresses
+// (the form's choice; the API's "best" counts the stress columns posted).
+const BEST_LIFE_MODELS = { best1: 1, best2: 2 };
 const STRESS_UNITS = ["°C", "K", "°F", "V", "kV", "MPa", "kPa", "psi", "bar", "%RH", "A", "W", "g", "rpm", "N", "kN"];
 
 // New Accelerated Life model — a 3-step wizard like the life-data flow: a
@@ -42,6 +56,9 @@ const STRESS_UNITS = ["°C", "K", "°F", "V", "kV", "MPa", "kPa", "psi", "bar", 
 // unit and the use stress.
 export default function AltNewPage() {
   const navigate = useNavigate();
+  // ?dataset= (the Data list's Fit menu, a dataset's "Use this dataset") starts the flow on that dataset.
+  const [params] = useSearchParams();
+  const fromData = params.get("dataset");
   const [step, setStep] = useState(1);
 
   const [lifeModels, setLifeModels] = useState([]);
@@ -63,6 +80,9 @@ export default function AltNewPage() {
   const [stressTouched, setStressTouched] = useState(false);
 
   const [error, setError] = useState(null);
+  // The error a fit ended in, for ErrorNotice's Try again when it never got an answer ("Failed to
+  // fetch") or failed on the server (SWR-J08): offered only while that error is the one on screen.
+  const [retry, setRetry] = useState(null);
   const [loading, setLoading] = useState(false);
   const [dragging, setDragging] = useState(false);
   const inputRef = useRef(null);
@@ -70,6 +90,10 @@ export default function AltNewPage() {
   const [result, setResult] = useState(null);
   const [name, setName] = useState("");
   const [saving, setSaving] = useState(false);
+  const room = usePlaces("models"); // the Free plan's places
+  // A fit not saved: leaving asks first, as the life fit does.
+  const confirmLeave = useConfirm();
+  useLeaveGuard(() => fitLeaveDirty({ step: result ? 4 : 1, result, kept: null }), () => confirmLeave(FIT_LEAVE_CONFIRM));
 
   useEffect(() => {
     getAltOptions().then((o) => { setLifeModels(o.life_models || []); setDists(o.distributions || []); }).catch(() => {});
@@ -77,7 +101,11 @@ export default function AltNewPage() {
   }, []);
 
   const lm = useMemo(() => lifeModels.find((m) => m.id === lifeModel), [lifeModels, lifeModel]);
-  const nStress = lm?.n_stress || 1;
+  const bestLm = lifeModel in BEST_LIFE_MODELS;
+  const nStress = bestLm ? BEST_LIFE_MODELS[lifeModel] : (lm?.n_stress || 1);
+  // What's posted: Best fit's "best" for either choice.
+  const postLifeModel = bestLm ? "best" : lifeModel;
+  const isBest = bestLm || distribution === "best";
 
   // How the dataset's columns are read (kept with it): x with its range, c,
   // n, tl and tr come from there; the stresses are offered from its Z.
@@ -140,6 +168,10 @@ export default function AltNewPage() {
     } catch (err) { setError(err); } finally { setLoading(false); }
   };
 
+  useEffect(() => {
+    if (fromData) pickDataset({ id: fromData, name: "" });
+  }, [fromData]); // eslint-disable-line react-hooks/exhaustive-deps
+
   const onDrop = (e) => { e.preventDefault(); setDragging(false); pickFile(e.dataTransfer.files?.[0]); };
 
   // What's posted: the reading's life columns (x, its range, c, n, tl, tr).
@@ -151,37 +183,52 @@ export default function AltNewPage() {
   // The stress columns (not the life columns) and a thermal model's unit.
   const stressIssues = altStressIssues(stress, nStress, lifeModel, map);
   const mappingValid = dataValid && stressIssues.length === 0 && !rd.editing;
-  const useFor = (j) => (useStress[j] === "" || useStress[j] == null ? null : useStress[j]);
+  const stressAtUse = (j) => (useStress[j] === "" || useStress[j] == null ? null : useStress[j]);
 
   const setStressAt = (j, patch) =>
     setStress((cur) => cur.map((s, k) => (k === j ? { ...s, ...patch } : s)));
 
-  const onFit = async () => {
+  // Best fit with every use stress typed: each candidate's B10 there too.
+  const typedUse = () => {
+    const u = useStress.slice(0, nStress);
+    return u.every((v, j) => stressAtUse(j) != null && Number.isFinite(Number(v))) ? u : null;
+  };
+
+  // ``pick`` ({ distribution, lifeModel }): a row of Best fit's table, fitted instead.
+  const onFit = async (pick = null) => {
     if (!mappingValid) return;
     setLoading(true); setError(null);
+    const dist = pick?.distribution || distribution;
+    const lmId = pick?.lifeModel || postLifeModel;
+    const best = dist === "best" || lmId === "best";
     try {
       const opts = {
         datasetId, mapping, stress: stress.slice(0, nStress),
-        distribution, lifeModel, unit,
+        distribution: dist, lifeModel: lmId, unit,
+        ...(best && typedUse() ? { useStress: typedUse() } : {}),
       };
       const res = await fitAlt(null, opts);
       setResult(res);
+      if (pick) { setDistribution(pick.distribution); setLifeModel(pick.lifeModel); }
       const src = (sourceName || "dataset").replace(/\.csv$/i, "");
-      setName(`${dists.find((d) => d.id === distribution)?.name || "ALT"} — ${src}`);
+      const chosen = best ? `${res.results?.life_model} · ${res.results?.distribution}`
+        : dists.find((d) => d.id === dist)?.name || "ALT";
+      setName(`${chosen} — ${src}`);
       setStep(3);
-    } catch (err) { setError(err); } finally { setLoading(false); }
+    } catch (err) { setError(err); setRetry({ error: err, pick }); } finally { setLoading(false); }
   };
 
   const onSave = async () => {
     if (!name.trim()) return;
     setSaving(true); setError(null);
     try {
-      const typedUse = useStress.slice(0, nStress);
+      const use = typedUse();
       const saved = await saveAltModel(name.trim(), null, {
         datasetId: result.dataset_id || datasetId, mapping, stress: stress.slice(0, nStress),
-        distribution, lifeModel, unit,
+        // Best fit runs again on save (the same data give the same winner) and keeps its ranking.
+        distribution, lifeModel: postLifeModel, unit,
         // The use stress typed on the Model step goes with the model, so its page opens at it.
-        ...(typedUse.every((v, j) => useFor(j) != null && Number.isFinite(Number(v))) ? { useStress: typedUse } : {}),
+        ...(use ? { useStress: use } : {}),
       });
       navigate(`/models/alt/${saved.id}`);
     } catch (err) { setError(err); setSaving(false); }
@@ -206,18 +253,20 @@ export default function AltNewPage() {
   let nav;
   if (step === 1) {
     nav = (<><button className="secondary" onClick={goBack} disabled={loading}>Cancel</button>
-      <span className="hint m-0">Pick a saved dataset, or upload a CSV or Excel file, to continue</span></>);
+      <span className="text-muted m-0">Pick a saved dataset, or upload a CSV or Excel file, to continue</span></>);
   } else if (step === 2) {
     const why = !dataValid ? "First fix how the columns are read: Change the reading."
       : rd.editing ? "First save or cancel the change to the reading."
       : !mappingValid ? `First settle the note${new Set(stressIssues.map((i) => i.stress)).size === 1 ? "" : "s"} beside the stress${nStress > 1 ? "es" : ""}.`
       : null;
     nav = (<><button className="secondary" onClick={goBack} disabled={loading}>Back</button>
-      {why && <span className="hint ds-next-why m-0" role="status">{why}</span>}
-      <button onClick={onFit} disabled={!mappingValid || loading}>{loading ? "Fitting…" : "Fit model"}</button></>);
+      {why && <InlineError as="span" warning className="ds-next-why">{why}</InlineError>}
+      <button onClick={() => onFit()} disabled={!mappingValid || loading}>
+        {loading ? (isBest ? "Fitting every candidate…" : "Fitting…") : "Fit model"}
+      </button></>);
   } else {
     nav = (<><button className="secondary" onClick={goBack} disabled={saving}>Back</button>
-      <button onClick={onSave} disabled={!name.trim() || saving}>{saving ? "Saving…" : "Save model"}</button></>);
+      <Button onClick={onSave} disabled={!!room.hit || !name.trim() || saving} reason={capReason("models", room.hit) || null}>{saving ? "Saving…" : "Save model"}</Button></>);
   }
 
   // The stresses: the reading's Z (else the numeric columns with no role),
@@ -229,19 +278,14 @@ export default function AltNewPage() {
 
   return (
     <div className="app">
-      <header>
-        <div>
-          <div className="crumb">
-            <button className="crumb-link" onClick={() => navigate("/models")}>Model</button> /{" "}
-            <button className="crumb-link" onClick={() => navigate("/models/alt")}>Accelerated life</button> /{" "}
-            <b>New model</b>
-          </div>
-          <h1>New accelerated-life model</h1>
-          <p>Pick data, choose a distribution, a life-stress relationship and its stresses, then fit and save.</p>
-        </div>
-      </header>
+      <PageHeader
+        crumbs={[{ label: "Models", to: "/models" }, { label: "Accelerated life", to: "/models/alt" }]}
+        title="New accelerated-life model"
+        meta="Pick data, choose a distribution, a life-stress relationship and its stresses, then fit and save."
+      />
+      <NewCapNotice kind="models" can="fit one and see its results here" />
 
-      <div className="card fit-flow">
+      <Card className="fit-flow">
         <div className="fit-flow-head">{stepper}</div>
         {step === 1 && (
           <>
@@ -281,7 +325,7 @@ export default function AltNewPage() {
 
         {step === 2 && csv && rd.reading && (
           <div className="fit-step">
-            <ReadingSummary name={sourceName} reading={rd.reading} source={rd.source} use={USES}
+            <ReadingSummary name={sourceName} reading={rd.reading} source={rd.source} use={USES} kind={rd.kind}
                             note={codedStatusNote(derived?.status)}
                             onChange={rd.editing ? null : rd.startChange}
                             onConfirm={rd.confirm} confirming={rd.saving} readOnly={rd.readOnly} />
@@ -300,20 +344,36 @@ export default function AltNewPage() {
             )}
             {dataValid && !rd.editing && (
               <>
-            <div className="alt-model-pick">
-              <div className="dist-field" style={{ width: 260 }}>
-                <span className="dist-label">Life distribution</span>
-                <Select value={distribution} onChange={setDistribution} ariaLabel="Life distribution"
-                        options={dists.map((d) => ({ value: d.id, label: d.name }))} />
+            <div className="cluster items-stretch gap-4">
+              <div style={{ width: 260 }}>
+                <Field label="Life distribution">
+                  <Select value={distribution} onChange={setDistribution} ariaLabel="Life distribution"
+                          options={[...dists.map((d) => ({ value: d.id, label: d.name })),
+                                    { value: "best", label: "The best fit of these" }]} />
+                </Field>
               </div>
-              <div className="dist-field" style={{ width: 320 }}>
-                <span className="dist-label">Life-stress relationship</span>
-                <Select value={lifeModel} onChange={setLifeModel} ariaLabel="Life-stress relationship"
-                        options={lifeModels.map((m) => ({ value: m.id, label: `${m.name} · ${m.n_stress} stress${m.n_stress > 1 ? "es" : ""}` }))} />
+              <div style={{ width: 320 }}>
+                <Field label="Life-stress relationship">
+                  <Select value={lifeModel} onChange={setLifeModel} ariaLabel="Life-stress relationship"
+                          options={[
+                            ...lifeModels.map((m) => ({ value: m.id, label: `${m.name} · ${m.n_stress} stress${m.n_stress > 1 ? "es" : ""}` })),
+                            { value: "best1", label: "The best fit of these · 1 stress" },
+                            { value: "best2", label: "The best fit of these · 2 stresses" },
+                          ]} />
+                </Field>
               </div>
             </div>
+            {isBest && (
+              <p className="text-muted m-0">
+                Best fit fits every {distribution === "best" ? "distribution" : "chosen distribution"}
+                {bestLm ? ` with every ${nStress === 1 ? "one-stress" : "two-stress"} relationship` : ""} to the same
+                data and keeps the lowest AIC; the ranking is on the result's Diagnostics tab. Give a temperature's unit
+                (°C, K or °F) so the thermal relationships can take part, and a use stress to compare each
+                candidate's B10 there.
+              </p>
+            )}
             {lm?.desc && (
-              <p className="muted-line m-0">
+              <p className="text-muted m-0">
                 {lm.desc}{" "}
                 <RefLink text entryId={lifeModel} label={`About ${lm.name}`} />
                 {getEntry(lifeModel) && getEntry(distribution) ? " · " : ""}
@@ -329,35 +389,32 @@ export default function AltNewPage() {
                 return (
                   <div className="xcn-row" key={j}>
                     <span className="xcn-key">
-                      <code>Stress {j + 1}</code>
-                      <span className="xcn-words">{temperature ? "the temperature each unit was tested at" : "the stress each unit was tested at"}</span>
+                      <span className="xcn-name">Stress {j + 1}</span>
+                      <span className="text-muted sm">{temperature ? "the temperature each unit was tested at" : "the stress each unit was tested at"}</span>
                     </span>
-                    <div className="xcn-fields">
+                    <div className="xcn-fields alt-stress-fields">
                       <Select value={s.col} className="xcn-pick" ariaLabel={`Stress ${j + 1} column`}
                               onChange={(v) => { setStressTouched(true); setStressAt(j, { col: v }); }}
                               options={[{ value: "", label: "— pick a column —" }, ...stressOptions]} />
-                      <span className="xcn-unit">
-                        <span className="xcn-words">unit</span>
+                      <Field label="Unit">
                         {temperature ? (
                           <Select value={TEMPERATURE_OPTIONS.some((o) => o.value === s.unit) ? s.unit : ""}
                                   onChange={(v) => setStressAt(j, { unit: v })} options={TEMPERATURE_OPTIONS}
                                   placeholder="°C, K or °F" ariaLabel={`Stress ${j + 1} unit`} />
                         ) : (
                           <>
-                            <input className="units-input" type="text" list={`alt-units-${j}`} maxLength={24}
-                                   aria-label={`Stress ${j + 1} unit`} placeholder="V, kV, MPa…"
-                                   value={s.unit || ""} onChange={(e) => setStressAt(j, { unit: e.target.value })} />
+                            <TextInput list={`alt-units-${j}`} maxLength={24}
+                                       aria-label={`Stress ${j + 1} unit`} placeholder="V, kV, MPa…"
+                                       value={s.unit || ""} onChange={(e) => setStressAt(j, { unit: e.target.value })} />
                             <datalist id={`alt-units-${j}`}>{STRESS_UNITS.map((u) => <option value={u} key={u} />)}</datalist>
                           </>
                         )}
-                      </span>
-                      <label className="xcn-unit">
-                        <span className="xcn-words">use stress</span>
-                        <input className="units-input alt-use-in" type="number" step="any" inputMode="decimal"
-                               aria-label={`Stress ${j + 1} use stress`} value={useStress[j] ?? ""}
-                               onChange={(e) => setUseStress((u) => u.map((v, k) => (k === j ? e.target.value : v)))} />
-                        <span className="xcn-words">{s.unit ? `in ${s.unit}` : "in that unit"}</span>
-                      </label>
+                      </Field>
+                      <Field label="Use stress">
+                        <QuantityInput label={`Stress ${j + 1} use stress`} suffix={s.unit || null} chars={8}
+                                       value={useStress[j] ?? ""}
+                                       onChange={(text) => setUseStress((u) => u.map((v, k) => (k === j ? text : v)))} />
+                      </Field>
                     </div>
                     {(issues.length > 0 || many) && (
                       <div className="xcn-below">
@@ -376,28 +433,29 @@ export default function AltNewPage() {
 
         {step === 3 && result && (
           <div className="fit-step">
-            <label className="login-field">
-              <span>Model name</span>
-              <input type="text" autoFocus value={name} placeholder="e.g. Valve seal — Arrhenius"
-                     onChange={(e) => setName(e.target.value)} />
-            </label>
-            <p className="muted-line m-0">
+            <Field label="Model name">
+              <TextInput autoFocus value={name} placeholder="e.g. Valve seal — Arrhenius"
+                         onChange={(e) => setName(e.target.value)} />
+            </Field>
+            <p className="text-muted m-0">
               Review the fit below. Go <b>Back</b> to change anything and fit again, or save it: the Calculator and
               the Diagnostics tests run once it's saved.
             </p>
             {/* The model page's frame, inside the wizard: the answer line over the tabs. */}
             <ModelFrame embedded notice={<div className="mf-wizard-head"><AnswerLine parts={altAnswerParts(result.results)} /></div>}>
-              <AltResultView results={result.results} initialUse={useStress.slice(0, nStress).every((v, j) => useFor(j) != null) ? useStress.slice(0, nStress) : null} />
+              <AltResultView results={result.results} initialUse={useStress.slice(0, nStress).every((v, j) => stressAtUse(j) != null) ? useStress.slice(0, nStress) : null}
+                             onPick={loading ? null : (d, l) => onFit({ distribution: d, lifeModel: l })} />
             </ModelFrame>
           </div>
         )}
 
-        <ErrorNotice error={error} />
+        <ErrorNotice error={error} onRetry={retry?.error === error ? () => onFit(retry.pick) : null} busy={loading} />
 
+        {step === 3 && <LastPlaceNote last={room.last} />}
         <div className="fit-flow-foot">
           <div className="row m-0">{nav}</div>
         </div>
-      </div>
+      </Card>
     </div>
   );
 }

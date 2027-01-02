@@ -15,6 +15,7 @@ import { filterRows } from "./outlineTree.js";
 import { charCount } from "./maintenanceText.js";
 import { limitWords } from "./rcmStandards.js";
 import { doctrineRefusal, modeAnswers } from "./decisionCheck.js";
+import { formatCount, formatPlain } from "./format.js";
 
 // A function's text is a short statement (what it must do); the standard of
 // performance has its own field. Kept to 200 characters where it's typed (the
@@ -57,7 +58,8 @@ LEVEL_OF.task = { type: "task", label: "Task", plural: "Tasks", child: null, dep
 
 export const OUTCOME_LABEL = {
   on_condition: "On condition",
-  fixed_interval: "Fixed interval",
+  // One name for the kind everywhere (12 Nov 2026): the task panel, the tables and the RCM say "Replace at age".
+  fixed_interval: "Replace at age",
   rtf: "Run to failure",
   failure_finding: "Failure finding",
   redesign: "Redesign",
@@ -146,14 +148,18 @@ export const INTERVAL_OUTCOMES = new Set(["on_condition", "fixed_interval", "fai
 export const blank = () => ({
   modes: 0, undecided: 0, review: 0, tasks: 0, hidden: 0, safety: 0,
   supported: 0, contradicted: 0, unsure: 0, differs: 0, stale: 0, unlinked: 0,
+  // Functional failures with nothing under them, or explained by one that has nothing (explorerRcm.js graftRcm).
+  open: 0,
 });
 
 // Whether what's inside a row is decided, in words: "2 to decide", then (all decided, some
-// against the decision rules: the server's needs_review) "1 to review", else "all decided"
+// against the decision rules: the server's needs_review) "1 to review", then (every failure
+// mode decided, but a functional failure with none) "1 not finished", else "all decided"
 // ("All decided" with `cap`).
 export function decidedWords(s, { cap = false } = {}) {
-  if (s.undecided) return `${s.undecided.toLocaleString("en-AU")} to decide`;
-  if (s.review) return `${s.review.toLocaleString("en-AU")} to review`;
+  if (s.undecided) return `${formatCount(s.undecided)} to decide`;
+  if (s.review) return `${formatCount(s.review)} to review`;
+  if (s.open) return `${formatCount(s.open)} not finished`;
   return cap ? "All decided" : "all decided";
 }
 
@@ -219,7 +225,7 @@ export const taskTotal = (r) => (r.tk ? r.tk.ids.size + r.tk.named : r.sum?.task
 // The Task cell of a row with failure modes inside: "17 tasks"; for a linked cause's
 // chain, what it counts: "5 with a task".
 export function taskSumText(r) {
-  if (!r.tk) return r.sum?.tasks ? `${r.sum.tasks.toLocaleString("en-AU")} with a task` : "";
+  if (!r.tk) return r.sum?.tasks ? `${formatCount(r.sum.tasks)} with a task` : "";
   const n = taskTotal(r);
   return n ? plural(n, "task") : "";
 }
@@ -260,7 +266,7 @@ export function moreTasks(d) {
   return n > 0 ? `+${n} task${n === 1 ? "" : "s"}` : "";
 }
 
-// "Weekly pH check · every 1 week": one task's line, and the tooltip listing them all.
+// "Weekly pH check · every week": one task's line, and the tooltip listing them all.
 // A task raised by an event says so: "Re-dose · on event: 120 mm on POOL-RAIN".
 export const taskLine = (t) => [t.text || t.name, everyText(t) || null].filter(Boolean).join(" · ");
 export const tasksTip = (d) => tasksOf(d).map((t) => taskLine(t) + (t.shared_with ? ` (serves ${t.shared_with + 1} failure modes here)` : "")).join("\n");
@@ -336,17 +342,17 @@ export function failuresOn(display, positionId) {
 // interval_unit, task_id}], the first the decision's own), only on a combination.
 export const isCombination = (d) => Array.isArray(d?.outcomes) && d.outcomes.length > 1;
 
-// A combination's member as a line: "Fixed interval: Replace the bearing · every 24 months".
+// A combination's member as a line: "Replace at age: Replace the bearing · every 24 months".
 export function memberLine(o) {
   const label = OUTCOME_LABEL[o.outcome] || o.outcome;
   if (o.outcome === "redesign") return `${label} (until the change is made)`;
   if (!o.task_id && !o.task) return `${label}: no task now`;
-  return `${label}: ${[o.task, o.interval != null ? `every ${intervalText(o)}` : null].filter(Boolean).join(" · ")}`;
+  return `${label}: ${[o.task, o.interval != null ? everyText(o) || `every ${intervalText(o)}` : null].filter(Boolean).join(" · ")}`;
 }
 
 // A combination's member's evidence as a line (the worksheet's Evidence card):
-// "Fixed interval: Supported · Bearing replacement (the decision's)", or
-// "Fixed interval: none linked"; a redesign needs none.
+// "Replace at age: Supported · Bearing replacement (the decision's)", or
+// "Replace at age: none linked"; a redesign needs none.
 export function memberEvidenceLine(o) {
   return `${OUTCOME_LABEL[o.outcome] || o.outcome}: ${memberEvidenceText(o)}`;
 }
@@ -389,7 +395,7 @@ export function decisionRows(d, tasks) {
 
 // The decision card's lines (a failure mode's details, "Proactive task or default action"): the
 // decision in words with its task, one line per task: [{key, kind, name,
-// every, task, member}]. "On condition", "Weekly level check", "every 1 week".
+// every, task, member}]. "On condition", "Weekly level check", "every week".
 // A combination: one line per member (its task, or "no task now"; a redesign
 // "until the change is made"), then any other task linked to the mode. Run to
 // failure, redesign and accept: the decision and its action on failure, then
@@ -446,7 +452,7 @@ export const ROLE = {
 export const findsSomething = (outcome) => FINDS.has(outcome);
 // The first line of a text (an accept's or a redesign's card shows the notes' first line).
 export const firstLine = (text) => String(text || "").split("\n").map((l) => l.trim()).find(Boolean) || "";
-// A card's role line in words: "Check: Weekly level check · every 1 week"; "When it fails: Replace the pump".
+// A card's role line in words: "Check: Weekly level check · every week"; "When it fails: Replace the pump".
 // A redesign or accept reads the failure mode's notes (`notes`), where its rationale is written.
 export function roleLine(l, notes = "") {
   const role = ROLE[l.outcome];
@@ -461,7 +467,7 @@ export const roleLineText = (l, notes = "") => {
   return [[x.lead, x.name].filter(Boolean).join(" "), x.every].filter(Boolean).join(" · ");
 };
 
-// One card line in words: "On condition · Weekly level check · every 1 week".
+// One card line in words: "On condition · Weekly level check · every week".
 export const cardLineText = (l) => [l.kind, l.name, l.every].filter(Boolean).join(" · ");
 
 // The outcomes another task can add to a decision, as a combination of tasks
@@ -581,14 +587,21 @@ export function tasksDropped(d, tasks, outcome) {
   return live.filter((t) => t.id !== kept);
 }
 
+// A new task as typed: its name and all of its timing (rcmHowOften.js's decisionTiming: the interval, a calendar
+// rule, a second limit, a season, its first date), without what its decision says for it.
+function newTaskOf(member) {
+  const { outcome: _kind, task_id: _task, on_found: _found, ...task } = member;
+  return task;
+}
+
 // A scheduled decision with no task yet, given its task: a new one ({task,
-// interval, interval_unit}) or an existing one ({task_id}).
+// interval, interval_unit…}) or an existing one ({task_id}).
 export function decisionWithFirstTask(d, member) {
   const ev = evidenceRef(d?.evidence);
   const found = member.on_found ? { on_found: member.on_found } : {};
   const out = member.task_id
     ? { outcomes: [{ outcome: d.outcome, task_id: member.task_id, ...found }] }
-    : { outcome: d.outcome, task: member.task, interval: member.interval, interval_unit: member.interval_unit, ...found };
+    : { outcome: d.outcome, ...newTaskOf(member), ...found };
   if (ev) out.evidence = ev;
   return out;
 }
@@ -599,7 +612,7 @@ export function decisionWithFirstTask(d, member) {
 // outcomes are its tasks' kinds.
 
 // A decision's first task, of the kind it was made as (`member.outcome`): a new one
-// ({outcome, task, interval, interval_unit, on_found?}) or an existing one ({outcome,
+// ({outcome, task, interval, interval_unit…, on_found?}) or an existing one ({outcome,
 // task_id, on_found?}). It replaces a decision with no task (run to failure, accept,
 // redesign, or a scheduled one whose task has gone); a report or function notes linked as
 // evidence stay, and a model stays when the kind is the decision's.
@@ -608,7 +621,7 @@ export function decisionWithNewFirst(d, member) {
   const found = member.on_found ? { on_found: member.on_found } : {};
   const out = member.task_id
     ? { outcomes: [{ outcome: member.outcome, task_id: member.task_id, ...found }] }
-    : { outcome: member.outcome, task: member.task, interval: member.interval, interval_unit: member.interval_unit, ...found };
+    : { outcome: member.outcome, ...newTaskOf(member), ...found };
   if (ev && (LINKED_EVIDENCE.has(ev.type) || d?.outcome === member.outcome)) out.evidence = ev;
   return out;
 }
@@ -725,10 +738,40 @@ export function decisionBody(d, patch = {}) {
   return out;
 }
 
+// The evidence one task's interval rests on: a combination member's own; else the decision's, for a
+// plain decision or the decision's own (first) task. Records from before each task kept its own
+// working hold the first task's on the decision, so another member never reads it as its own
+// (rcm_decisions.task_evidence).
+export function taskEvidence(d, taskId) {
+  if (!d) return null;
+  const has = (e) => !!(e?.type && e?.id);
+  if (!isCombination(d) || !taskId) return has(d.evidence) ? d.evidence : null;
+  const mine = d.outcomes.find((o) => o.task_id === taskId);
+  if (!mine) return null;
+  if (has(mine.evidence)) return mine.evidence;
+  const own = d.task_id || d.outcomes[0]?.task_id;
+  return taskId === own && has(d.evidence) ? d.evidence : null;
+}
+
+// The decision body that makes `evidence` one task's own: a plain decision's, or the combination
+// member's whose task is `taskId`, every other member keeping its own (an older record's evidence on
+// the decision moves onto its own task's member). Never another task's working replaced.
+export function decisionWithTaskEvidence(d, taskId, evidence) {
+  if (!isCombination(d)) return decisionBody(d, { evidence });
+  const ref = (e) => (e?.type && e?.id ? { type: e.type, id: e.id, ...(e.window ? { window: e.window } : {}) } : null);
+  const body = decisionBody(d, { evidence: null });
+  body.outcomes = body.outcomes.map((o, i) => {
+    const ev = o.task_id === taskId ? evidence : ref(taskEvidence(d, d.outcomes[i].task_id));
+    const { evidence: _drop, ...rest } = o;
+    return ev ? { ...rest, evidence: ev } : rest;
+  });
+  return body;
+}
+
 // A row's text (the node's description).
 export const nameOf = (r) => r.ref.text || r.ref.name || "";
 
-const plural = (n, one, many = `${one}s`) => `${n.toLocaleString("en-AU")} ${n === 1 ? one : many}`;
+const plural = (n, one, many = `${one}s`) => `${formatCount(n)} ${n === 1 ? one : many}`;
 
 // "580 hours", "1 month": units are stored as typed (usually plural), so
 // singularise them for an interval of exactly 1.
@@ -736,7 +779,7 @@ export function intervalText(d) {
   if (!d || d.interval == null || d.interval === "") return "";
   const u = d.interval_unit || "";
   const unit = Number(d.interval) === 1 && /[a-z]s$/i.test(u) ? u.slice(0, -1) : u;
-  return `${Number(d.interval).toLocaleString("en-AU", { maximumSignificantDigits: 6 })} ${unit}`.trim();
+  return `${formatPlain(d.interval, { sig: 6 })} ${unit}`.trim();
 }
 
 // A task's trigger (the server's `trigger`, with its words in `text`): what
@@ -747,21 +790,32 @@ export function triggerText(trigger) {
 }
 // Raised only by its trigger: the interval is kept but doesn't run.
 export const onEventOnly = (x) => !!(x?.trigger && !x.trigger.with_interval);
+// The timing besides an event: the interval, or its calendar pattern in the server's words
+// (`rule_text`: "the first Monday of September every year"), then a second limit, then when in the
+// year it's done (`season_text`). `lead`: a word before a plain interval ("every "): an interval
+// of one then reads "every month", as the server's own words do.
+function timedText(x, lead, after = "") {
+  const every = x.interval != null && x.interval !== "" ? intervalText({ interval: x.interval, interval_unit: x.interval_unit ?? x.unit }) : "";
+  const first = x.rule_text || (every ? `${lead}${lead ? every.replace(/^1 /, "") : every}` : "");
+  if (!first) return "";
+  const also = Number(x.also_interval) > 0 ? `${x.rule_text ? ", or every" : " or"} ${intervalText({ interval: x.also_interval, interval_unit: x.also_unit })}${after}` : "";
+  return `${first}${also}${x.season_text ? `; ${x.season_text}` : ""}`;
+}
 // When a task (or a decision: interval_unit for unit) is done, as the
-// worksheet's Interval column says it: "6 months", "on event: 120 mm on
-// POOL-RAIN", or both ("6 months or on event: …").
+// worksheet's Interval column says it: "6 months", "the first Monday of September
+// every year", "500 hours or 6 months", "on event: 120 mm on POOL-RAIN", or both
+// ("6 months or on event: …").
 export function whenText(x) {
   if (!x) return "";
   if (onEventOnly(x)) return triggerText(x.trigger);
-  const every = intervalText({ interval: x.interval, interval_unit: x.interval_unit ?? x.unit });
-  return [every, triggerText(x.trigger)].filter(Boolean).join(" or ");
+  return [timedText(x, ""), triggerText(x.trigger)].filter(Boolean).join(" or ");
 }
-// The same with "every" before an interval: a task card's chip.
+// The same with "every" before an interval: a task card's chip. Two limits say how they work
+// together ("every 500 hours or 6 months, whichever comes first").
 export function everyText(x) {
   if (!x) return "";
   if (onEventOnly(x)) return triggerText(x.trigger);
-  const every = x.interval != null && (x.interval_unit ?? x.unit)
-    ? `every ${intervalText({ interval: x.interval, interval_unit: x.interval_unit ?? x.unit })}` : "";
+  const every = x.interval_unit ?? x.unit ? timedText(x, "every ", ", whichever comes first") : "";
   return [every, triggerText(x.trigger)].filter(Boolean).join(" or ");
 }
 
@@ -807,8 +861,15 @@ export function belowOf(r) {
 export function belowDecisionText(r) {
   const b = belowOf(r);
   if (!b) return "";
-  if (b.own) return b.undecided ? `${b.undecided.toLocaleString("en-AU")} to decide below` : b.unfinished ? "not finished below" : "explained below";
-  return `Explained below${b.undecided ? ` · ${b.undecided.toLocaleString("en-AU")} to decide` : b.unfinished ? " · not finished" : ""}`;
+  if (b.own) return b.undecided ? `${formatCount(b.undecided)} to decide below` : b.unfinished ? "not finished below" : "explained below";
+  return `Explained below${b.undecided ? ` · ${formatCount(b.undecided)} to decide` : b.unfinished ? " · not finished" : ""}`;
+}
+
+// The same in a cell of the table, short enough to read whole in it (the whole words are its tooltip).
+export function belowCellText(r) {
+  const b = belowOf(r);
+  if (!b) return "";
+  return b.undecided ? `${formatCount(b.undecided)} to decide` : b.unfinished ? "Not done below" : "Explained below";
 }
 
 // Does what's below still need work (the amber part of the cell)?
@@ -832,7 +893,7 @@ export function insideWords(r) {
   return [
     plural(s.modes, "failure mode"),
     decidedWords(s),
-    s.tasks ? `${s.tasks.toLocaleString("en-AU")} with a task` : null,
+    s.tasks ? `${formatCount(s.tasks)} with a task` : null,
   ].filter(Boolean).join(" · ");
 }
 
@@ -844,7 +905,7 @@ export function phoneLine(r) {
     const s = r.sum;
     const where = r.ref.inside === false ? `no longer inside ${r.ref.effect_position || "it"}` : null;
     return [`on ${r.ref.on}`, where, s.modes ? decidedWords(s) : "no failure modes yet",
-      s.tasks ? `${s.tasks.toLocaleString("en-AU")} with a task` : null].filter(Boolean).join(" · ");
+      s.tasks ? `${formatCount(s.tasks)} with a task` : null].filter(Boolean).join(" · ");
   }
   if (r.type === "fail" && belowOf(r)) {
     return belowOf(r).own ? `${insideWords(r)} · ${belowDecisionText(r)}` : belowDecisionText(r);
@@ -893,8 +954,8 @@ const d = (r) => r.ref.decision || null;
 export const taskKindText = (r) => OUTCOME_LABEL[r.ref.outcome] || "";
 // A task serving several failure modes (Derryn, 9 Nov 2026: "Serves N here", never "shared
 // with"): N counts every failure mode it serves, this one included.
-export const taskSharedText = (t) => (t?.shared_with ? `Serves ${(t.shared_with + 1).toLocaleString("en-AU")} here` : "");
-export const taskServesTip = (t) => (t?.shared_with ? `Serves ${(t.shared_with + 1).toLocaleString("en-AU")} failure modes on this position or inside it` : "");
+export const taskSharedText = (t) => (t?.shared_with ? `Serves ${formatCount(t.shared_with + 1)} here` : "");
+export const taskServesTip = (t) => (t?.shared_with ? `Serves ${formatCount(t.shared_with + 1)} failure modes on this position or inside it` : "");
 export function taskRowWords(r, { found = false } = {}) {
   const t = r.ref.task || {};
   const then = found && r.ref.on_found ? `${ROLE[r.ref.outcome]?.then || "Then, if found:"} ${r.ref.on_found}` : "";
@@ -907,7 +968,7 @@ export function taskRowWords(r, { found = false } = {}) {
 // Performance standard column just drops it (loadPrefs keeps known ids only).
 export const COLUMNS = [
   {
-    id: "effects", label: "Failure effects", width: 180, min: 112, on: true,
+    id: "effects", label: "Failure effects", width: 180, min: 100, on: true,
     title: "What happens when the failure mode occurs",
     text: (r) => (isMode(r) ? r.ref.effects || "" : ""),
     sort: (r) => (isMode(r) ? r.ref.effects || null : null),
@@ -928,22 +989,23 @@ export const COLUMNS = [
     sort: (r) => (isMode(r) ? (isHidden(r.ref) ? 0 : modeAnswers(r.ref).hidden === false ? 1 : null) : r.sum.hidden ? 0 : null),
   },
   {
-    id: "decision", label: "Decision", width: 150, min: 84, on: true,
+    id: "decision", label: "Decision", width: 150, min: 112, on: true,
     title: "The maintenance decision for the failure mode",
     text: (r) => (isTask(r) ? taskKindText(r) : isMode(r) ? (d(r) ? [decisionText(d(r)), r.ref.needs_review ? "Needs review" : ""].filter(Boolean).join(" · ") : "To decide")
       : [r.sum.modes ? decidedWords(r.sum, { cap: true }) : "", belowDecisionText(r)].filter(Boolean).join(" · ")),
     sort: (r) => (isTask(r) ? OUT_RANK[r.ref.outcome] ?? 9 : isMode(r) ? (d(r) ? OUT_RANK[d(r).outcome] ?? 9 : -1) : -r.sum.undecided),
   },
   {
-    id: "task", label: "Task", width: 190, min: 110, on: true,
+    id: "task", label: "Task", width: 190, min: 100, on: true,
     title: "What is done (the decision's own task, and how many more), and for run-to-failure the action on failure. Above a failure mode: the tasks, each counted once however many failure modes it serves",
     text: (r) => (isTask(r) ? taskRowWords(r) : isMode(r) ? [d(r)?.task || tasksOf(r.ref)[0]?.text || "", moreTasks(r.ref)].filter(Boolean).join(" · ")
-      : [taskSumText(r), belowOf(r)?.tasks ? `${belowOf(r).tasks.toLocaleString("en-AU")} with a task below` : ""].filter(Boolean).join(" · ")),
+      : [taskSumText(r), belowOf(r)?.tasks ? `${formatCount(belowOf(r).tasks)} with a task below` : ""].filter(Boolean).join(" · ")),
     sort: (r) => (isTask(r) ? null : isMode(r) ? d(r)?.task || null : taskTotal(r) || null),
     edit: "text", can: (r) => isMode(r) && TASK_OUTCOMES.has(d(r)?.outcome), field: "task", onDecision: true,
   },
   {
-    id: "interval", label: "Interval", width: 92, min: 72, on: true, align: "num",
+    id: "interval", label: "Interval", width: 92, min: 90, // "2,860 hours" whole
+    on: true, align: "num",
     title: "How often the task is done, in its unit",
     text: (r) => (isTask(r) ? whenText(r.ref.task) : isMode(r) ? whenText(d(r)) : ""),
     sort: (r) => (isMode(r) && d(r)?.interval && !onEventOnly(d(r)) ? Number(d(r).interval) : null),
@@ -951,7 +1013,7 @@ export const COLUMNS = [
     edit: "number", can: (r) => isMode(r) && INTERVAL_OUTCOMES.has(d(r)?.outcome) && !onEventOnly(d(r)), field: "interval", onDecision: true,
   },
   {
-    id: "check", label: "Evidence check", width: 126, min: 112, on: true,
+    id: "check", label: "Evidence check", width: 130, min: 124, on: true,
     title: "Whether the linked analysis backs the decision, checked each time the study opens (a linked report or working isn't checked)",
     text: (r) => (isMode(r) ? checkLabel(d(r)) : checkCounts(r).map((c) => `${c.n} ${c.label}`).join(", ")),
     sort: (r) => (isMode(r) ? STATUS_RANK[d(r)?.status] ?? null
@@ -1004,8 +1066,8 @@ export const DEFAULT_COLUMNS = COLUMNS.filter((c) => c.on).map((c) => c.id);
 // A parent row's consequences: the most serious kind inside it (all of them
 // in consequenceWords, for its title).
 function consequenceSum(r) {
-  if (r.sum.safety) return `${r.sum.safety.toLocaleString("en-AU")} safety or env.`;
-  return r.sum.hidden ? `${r.sum.hidden.toLocaleString("en-AU")} hidden` : "";
+  if (r.sum.safety) return `${formatCount(r.sum.safety)} safety or env.`;
+  return r.sum.hidden ? `${formatCount(r.sum.hidden)} hidden` : "";
 }
 export function consequenceWords(r) {
   return [r.sum.safety ? `${plural(r.sum.safety, "failure mode")} with a safety or environmental consequence` : null,

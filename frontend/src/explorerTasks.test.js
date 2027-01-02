@@ -204,6 +204,9 @@ test("a new package goes on the lowest position over all its tasks", () => {
   assert.equal(commonHolder(out, [mower[2]]).key, "m1");
   assert.equal(commonHolder(out, [mower[1], mower[3]]).key, "st");
   assert.equal(TASK_COLUMNS.find((c) => c.id === "package").label, "Packaged");
+  // "29 Nov 2026 · overdue" (13 px, bold) and the cell's padding: the word is never cut, however narrow the table.
+  assert.ok(TASK_COLUMNS.find((c) => c.id === "due").min >= 154);
+  assert.equal(TASK_COLUMNS.find((c) => c.id === "cost").head, "Cost each");
 });
 
 // ---- where a package lives (Derryn, 22 Nov 2026) ----
@@ -267,6 +270,14 @@ test("a package's row sits at the meeting point, one row with nothing under it; 
   assert.equal(out.rows.get("mw").tall.tasks, 3);
   assert.equal(rollupText(out.rows.get("mw")), "3 tasks at and below · 2 packages");
   assert.equal(packageCell(p, "package").text, "2 tasks");
+  // A visit costs its tasks, its call-out and its shutdown.
+  const costing = (pkg, ...amounts) => packageCell({ ref: { pkg, tasks: amounts.map((amount) => ({ cost: { amount } })) } }, "cost");
+  assert.equal(costing({}, 14, 14, 14).text, "$42");
+  assert.equal(costing({}, 14).title, "$14 a visit if every task is on it: its tasks' costs each time added up");
+  assert.equal(costing({ visit_cost: 240 }, 14, 14, 14).text, "$282");
+  assert.equal(costing({ visit_cost: 240 }, 14, null).title, "$254 a visit if every task is on it: its tasks $14, its call-out $240 (1 of its 2 tasks priced)");
+  assert.equal(costing({ shutdown: { cost: 18000 } }, null).text, "$18,000");
+  assert.equal(costing({ shutdown: { cost: null } }, null).blank, "Not set");
   assert.equal(packageCell(p, "interval").text, "Every 50 h");
   assert.equal(packageCell(p, "due").words, "10 Dec 2026");
   assert.match(packageCell(p, "due").title, /Due at 1,250 h/);
@@ -307,6 +318,7 @@ test("a Next due cell: a date, the reading alone, or blank saying why; never a d
   assert.equal(dueCell(dated).title, "Due at 1,250 h. Hours from the operating plan");
   const none = { on: null, at_reading: null, unit: null, basis: null, why: "No record of when this was last done", overdue: false };
   assert.deepEqual([dueCell(none).blank, dueCell(none).words, dueCell(none).title], [true, "", "No record of when this was last done"]);
+  assert.equal(dueCell({ ...none, counted: "2027-01-06" }).title, "No record of when this was last done. Counted from the day it was added: 6 Jan 2027");
   // A task row from before the server said: blank, never its old next_due counted from today.
   assert.equal(taskCell({ next_due: "2027-11-23", overdue: false }, "due").blank, true);
   // A paused package listed without one.
@@ -353,8 +365,34 @@ test("Open in › on a position, a task and a package opens the left-menu tools 
   assert.equal(openInLink(pos, "open-in-spares", "mw"), "/forecasts/spares?from=position%3Aen&root=mw");
   assert.equal(openInLink(t, "open-in-optimise"), "/strategy/replacement?from=task%3Aoil");
   assert.equal(openInLink(p, "open-in-costs"), "/forecasts/costs?from=package%3As50");
+  // It takes the tab it was opened from, for the way back.
+  assert.equal(openInLink(pos, "open-in-hours", "mw", { tab: "operations" }), "/forecasts/hours?from=position%3Aen&root=mw&tab=operations");
   // Not on a place, a reference or a product's design.
   assert.deepEqual(openInItem({ type: "loc", key: "l" }), []);
   assert.equal(openInSource(pos, { design: true }), null);
   assert.deepEqual(openInItem(out.rows.get(p.kids[0])), []);
+});
+
+import { forecastLinks } from "./explorerTasks.js";
+
+test("a position's visible Forecast › links: Cost, Spares, Hours, at the Open in addresses", () => {
+  const pos = { type: "pos", key: "p201", ref: { name: "P-201" } };
+  const links = forecastLinks(pos, "site");
+  assert.deepEqual(links.map((l) => l.label), ["Cost", "Spares", "Hours"]);
+  assert.deepEqual(links.map((l) => l.to), [
+    "/forecasts/costs?from=position%3Ap201&root=site",
+    "/forecasts/spares?from=position%3Ap201&root=site",
+    "/forecasts/hours?from=position%3Ap201&root=site",
+  ]);
+  // The same address the row menu's Open in › goes to.
+  assert.equal(links[0].to, openInLink(pos, "open-in-costs", "site"));
+  assert.equal(forecastLinks(pos)[1].to, "/forecasts/spares?from=position%3Ap201");
+});
+
+test("no Forecast › links on a design's rows or anything but a position", () => {
+  const pos = { type: "pos", key: "p201", ref: {} };
+  assert.deepEqual(forecastLinks(pos, null, { design: true }), []);
+  assert.deepEqual(forecastLinks({ type: "loc", key: "l1", ref: {} }), []);
+  assert.deepEqual(forecastLinks({ type: "item", key: "i1", ref: {} }), []);
+  assert.deepEqual(forecastLinks(null), []);
 });

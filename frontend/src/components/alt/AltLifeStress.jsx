@@ -12,18 +12,23 @@ import { useEffect, useState } from "react";
 import Plot from "../Plot.jsx";
 import ChartPair from "../model/ChartPair.jsx";
 import { PlotCard, PlotPanel, ScrollCard } from "../model/ModelLayouts.jsx";
-import { COLORWAY, DATA_INK, INK, SURFACE, WARNING, bandPair, fitLine, legendBg, token } from "../../plotTheme.js";
+import { COLORWAY, DATA_INK, INK, SURFACE, WARNING, bandPair, fitLine, legendBg, token, withAlpha, lineDash, seriesSymbol } from "../../plotTheme.js";
 import { formatNumber } from "../../format.js";
 import { evaluateAlt } from "../../api.js";
-import { CHART_LIVES, accelerationRows, activationEnergy, enteredUnit, fromKelvin, inputStressName, lifeLineFor, meanAtUse, plotInEnteredUnits, kelvinWords, levelWords, shapeParam, useForModel, useRangeWarning } from "../../altFrame.js";
+import { CHART_LIVES, accelerationRows, activationEnergy, enteredUnit, fromKelvin, inputStressName, lifeLineFor, meanAtUse, plotInEnteredUnits, kelvinWords, levelWords, shapeParam, stressAtUseFor, rangeWarningAtUse } from "../../altFrame.js";
 import ExtrapolationNote from "../ui/ExtrapolationNote.jsx";
 import SegmentedControl from "../ui/SegmentedControl.jsx";
 import { unitInText } from "../unitText.js";
-import { ciPct } from "../../levels.js";
+import { ciLevelOf } from "../../levels.js";
+import Panel from "../Panel.jsx";
+import { boundText } from "../panel.js";
+import { InlineError } from "../ui/Callout.jsx";
+import Field from "../ui/Field.jsx";
+import { TextInput } from "../ui/Controls.jsx";
 
 const SERIES = COLORWAY;
 // The use point and line: the warning colour (the token, read as the chart draws).
-const useMark = () => token("--warning", WARNING);
+const markColour = () => token("--warning", WARNING);
 
 // One life-stress chart: ``plot`` is a life_stress_plot from the fit (along
 // one stress); ``along`` the line through the use stress from the
@@ -42,7 +47,7 @@ export function LifeStressChart({ plot, unit, along = null, usePoint = null, oth
     if (!two && along) return;
     traces.push(fitLine({
       x: ln.stress, y: ln.life,
-      line: { color: SERIES[i % SERIES.length] },
+      line: { color: SERIES[i % SERIES.length], dash: lineDash(i) },
       name: two ? `${p.secondary_label} = ${formatNumber(ln.secondary, { sig: 4 })}` : "Fitted line",
       legendgroup: `g${i}`,
     }));
@@ -62,7 +67,7 @@ export function LifeStressChart({ plot, unit, along = null, usePoint = null, oth
     }
     traces.push(fitLine({
       x: along.stress, y: along.life,
-      line: two ? { color: useMark(), dash: "dash" } : { color: SERIES[0] },
+      line: two ? { color: markColour(), dash: "dash" } : { color: SERIES[0] },
       name: two ? `${p.secondary_label} = ${formatNumber(otherUse, { sig: 4 })} (use)` : "Fitted line",
       hovertemplate: `${p.x_label}: %{x:.4~g}<br>Life: %{y:.4~g}<extra></extra>`,
     }));
@@ -71,7 +76,7 @@ export function LifeStressChart({ plot, unit, along = null, usePoint = null, oth
     const idx = two ? Math.max(0, secLevels.indexOf(pt.secondary)) : 0;
     traces.push({
       x: [pt.stress], y: [pt.life], mode: "markers", type: "scatter",
-      marker: { color: two ? SERIES[idx % SERIES.length] : INK, size: 10, symbol: "diamond",
+      marker: { color: two ? SERIES[idx % SERIES.length] : INK, size: 10, symbol: two ? seriesSymbol(idx) : "diamond",
                 line: { color: SURFACE, width: 1.5 } },
       name: "Tested level", legendgroup: `g${idx}`, showlegend: false,
       hovertemplate: `${p.x_label}: %{x}<br>Life: %{y:.4~g}<extra>tested level</extra>`,
@@ -86,7 +91,7 @@ export function LifeStressChart({ plot, unit, along = null, usePoint = null, oth
     if (obs.n_ranges) {
       traces.push({
         x: obs.ranges.stress, y: times.map((t) => (t === 0 ? floor : t)), mode: "lines", type: "scatter",
-        line: { color: "rgba(20, 23, 28, 0.25)", width: 3 }, name: "Failed between inspections",
+        line: { color: withAlpha(INK, 0.25), width: 3 }, name: "Failed between inspections",
         hoverinfo: "skip",
       });
     }
@@ -101,7 +106,7 @@ export function LifeStressChart({ plot, unit, along = null, usePoint = null, oth
   if (usePoint && Number.isFinite(usePoint.x) && Number.isFinite(usePoint.y)) {
     traces.push({
       x: [usePoint.x], y: [usePoint.y], mode: "markers", type: "scatter",
-      marker: { color: useMark(), size: 13, symbol: "star", line: { color: SURFACE, width: 1 } },
+      marker: { color: markColour(), size: 13, symbol: "star", line: { color: SURFACE, width: 1 } },
       name: "Use stress",
       hovertemplate: `Use stress: %{x}<br>Life: %{y:.4~g}<extra></extra>`,
     });
@@ -151,14 +156,13 @@ function lifeRange(ev) {
 
 function UseInputs({ results, use, onUse }) {
   return (
-    <div className="alt-use-inputs">
+    <div className="stack">
       {(results.stresses || []).map((s, j) => (
-        <label key={s.key || j} className="alt-use-field">
-          <span>{inputStressName(s)}</span>
-          <input type="number" inputMode="decimal" step="any" value={use[j] ?? ""}
-                 aria-label={`Use stress: ${inputStressName(s)}`}
-                 onChange={(e) => onUse(use.map((v, k) => (k === j ? e.target.value : v)))} />
-        </label>
+        <Field key={s.key || j} size="compact" label={inputStressName(s)}>
+          <TextInput type="number" inputMode="decimal" step="any" value={use[j] ?? ""}
+                     aria-label={`Use stress: ${inputStressName(s)}`}
+                     onChange={(e) => onUse(use.map((v, k) => (k === j ? e.target.value : v)))} />
+        </Field>
       ))}
     </div>
   );
@@ -178,70 +182,42 @@ function Side({ results, modelId, use, onUse, edited, state }) {
   const rows = accelerationRows(r.levels, modelId ? lifeUse : null);
   return (
     <>
-      <section className="gof-card mf-flex-none" aria-labelledby="alt-use-h">
-        <div className="gofh life-card-head">
-          <h3 className="mf-card-title" id="alt-use-h">{modelId ? "At your use stress" : "The fit"}</h3>
-        </div>
+      <Panel mode="inline" compact className="mf-flex-none alt-use-card" title={modelId ? "At your use stress" : "The fit"}>
         {modelId && (
           <div className="alt-use-box">
             <UseInputs results={r} use={use} onUse={onUse} />
-            {!edited && <p className="alt-use-hint">The mildest tested level: enter your own.</p>}
-            {kelvinWords(r, use) && <p className="alt-use-hint">{kelvinWords(r, use)}, as the model reads it.</p>}
-            {state?.error && <p className="alt-use-hint error-text" role="alert">{state.error}</p>}
+            {!edited && <p className="alt-use-hint text-muted xs">The mildest tested level: enter your own.</p>}
+            {kelvinWords(r, use) && <p className="alt-use-hint text-muted xs">{kelvinWords(r, use)}, as the model reads it.</p>}
+            {state?.error && <InlineError>{state.error}</InlineError>}
           </div>
         )}
-        {modelId && <ExtrapolationNote words={useRangeWarning(r, useForModel(r, use), ev?.acceleration_factor)} />}
-        {modelId && (
-          <div className="gofr">
-            <span className="gk">Life at use stress</span>
-            <span className="gv" aria-live="polite">
-              {Number.isFinite(lifeUse) ? `${formatNumber(lifeUse)}${unit ? ` ${unit}` : ""}` : state?.busy ? "…" : "—"}
-              {range && (
-                <span className="gof-sub alt-ci">
-                  {" "}{formatNumber(range.lower)}–{formatNumber(range.upper)}
-                  {range.level == null ? " (two-sided)" : ` (${formatNumber(range.level * 100)}% two-sided)`}
-                </span>
-              )}
-            </span>
-          </div>
-        )}
-        {modelId && mean && (
-          <div className="gofr">
-            <span className="gk" title="The mean time to failure at the use stress, from the fitted model">Mean life (MTTF)</span>
-            <span className="gv">
-              {formatNumber(mean.value)}{unit ? ` ${unit}` : ""}
-              {mean.ci && (
-                <span className="gof-sub alt-ci">
-                  {" "}{formatNumber(mean.ci[0])}–{formatNumber(mean.ci[1])} ({formatNumber(mean.level * 100)}% two-sided)
-                </span>
-              )}
-            </span>
-          </div>
-        )}
-        {shape && (
-          <div className="gofr">
-            <span className="gk">{shape.label}</span>
-            <span className="gv">
-              {formatNumber(shape.value)}
-              {Array.isArray(shape.ci) && <span className="gof-sub alt-ci"> {formatNumber(shape.ci[0])}–{formatNumber(shape.ci[1])} ({ciPct(results, 0.9)} two-sided)</span>}
-            </span>
-          </div>
-        )}
-        {ea && (
-          <div className="gofr">
-            <span className="gk" title="The activation energy: the fitted temperature coefficient (in kelvin) × Boltzmann's constant">
-              Activation energy Ea
-            </span>
-            <span className="gv">
-              {formatNumber(ea.value, { sig: 3 })} eV
-              {ea.ci && <span className="gof-sub alt-ci"> {formatNumber(ea.ci[0], { sig: 3 })}–{formatNumber(ea.ci[1], { sig: 3 })} ({ea.level ? `${formatNumber(ea.level * 100)}%` : ciPct(results, 0.9)} two-sided)</span>}
-            </span>
-          </div>
-        )}
-      </section>
+        {modelId && <ExtrapolationNote words={rangeWarningAtUse(r, stressAtUseFor(r, use), ev?.acceleration_factor)} />}
+        {/* The figures under the use stress they're at: the Panel's ruled rows, flush in the card. */}
+        <Panel.Facts className="alt-use-facts" facts={[
+          modelId && {
+            key: "life", label: "Life at use stress",
+            value: <span aria-live="polite">{Number.isFinite(lifeUse) ? `${formatNumber(lifeUse)}${unit ? ` ${unit}` : ""}` : state?.busy ? "…" : "—"}</span>,
+            bound: range ? boundText({ lo: formatNumber(range.lower), hi: formatNumber(range.upper), level: range.level ?? ciLevelOf(results, 0.9) }) : null,
+          },
+          modelId && mean && {
+            key: "mean", value: `${formatNumber(mean.value)}${unit ? ` ${unit}` : ""}`,
+            label: <span title="The mean time to failure at the use stress, from the fitted model">Mean life (MTTF)</span>,
+            bound: mean.ci ? boundText({ lo: formatNumber(mean.ci[0]), hi: formatNumber(mean.ci[1]), level: mean.level }) : null,
+          },
+          shape && {
+            key: "shape", label: shape.label, value: formatNumber(shape.value),
+            bound: Array.isArray(shape.ci) ? boundText({ lo: formatNumber(shape.ci[0]), hi: formatNumber(shape.ci[1]), level: ciLevelOf(results, 0.9) }) : null,
+          },
+          ea && {
+            key: "ea", value: `${formatNumber(ea.value, { sig: 3 })} eV`,
+            label: <span title="The activation energy: the fitted temperature coefficient (in kelvin) × Boltzmann's constant">Activation energy Ea</span>,
+            bound: ea.ci ? boundText({ lo: formatNumber(ea.ci[0], { sig: 3 }), hi: formatNumber(ea.ci[1], { sig: 3 }), unit: "eV", level: ea.level || ciLevelOf(results, 0.9) }) : null,
+          },
+        ]} />
+      </Panel>
       <ScrollCard title={modelId ? "Acceleration factor" : "Life at each tested level"}
-                  sub={modelId ? "use ÷ each level" : null} id="alt-af-h">
-        <table className="mini-table">
+                  sub={modelId ? "use ÷ each level" : null}>
+        <table className="table table-compact">
           <thead>
             <tr>
               <th>Tested at</th>
@@ -260,7 +236,7 @@ function Side({ results, modelId, use, onUse, edited, state }) {
           </tbody>
         </table>
         {modelId && (
-          <p className="mf-note">How many times longer a unit lasts at the use stress than at each tested level.</p>
+          <p className="text-muted sm mf-pad">How many times longer a unit lasts at the use stress than at each tested level.</p>
         )}
       </ScrollCard>
     </>
@@ -275,7 +251,7 @@ export default function AltLifeStress({ results, modelId, name, use, onUse, edit
   const [which, setWhich] = useState("b50");
   // In the model's units (kelvin for a temperature given in °C): what the
   // model is asked at and where the chart (in kelvin) marks it.
-  const numeric = useForModel(r, use);
+  const numeric = stressAtUseFor(r, use);
   const state = useLifeAtUse(modelId, numeric);
   // Only an answer for the use stress now in the box (not one still on its way).
   const ev = state?.ev && !state.busy && state.key === JSON.stringify(numeric) ? state.ev : null;

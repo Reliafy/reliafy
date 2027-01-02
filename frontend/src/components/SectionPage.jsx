@@ -1,16 +1,20 @@
 import { useState } from "react";
 import { Link } from "react-router-dom";
-import ListSearch, { matches } from "./ListSearch.jsx";
+import { matches } from "./ListSearch.jsx";
+import SectionToolbar, { ListFilter, countText } from "./SectionToolbar.jsx";
 import PageHeader from "./ui/PageHeader.jsx";
 import LoadFailed from "./LoadFailed.jsx";
 import HelpLink from "./ui/HelpLink.jsx";
-import Select from "./Select.jsx";
 import { ShowMeHow } from "./Walkthrough.jsx";
 import { openGuide, usePageGuide } from "./HelpButton.jsx";
 import { getWalkthrough } from "../walkthroughs.js";
 import { SampleGroups } from "./LibRows.jsx";
 import { useNavCrumbs } from "../RolesProvider.jsx";
 import Loading from "./ui/Loading.jsx";
+import EmptyState, { SamplesHidden } from "./ui/EmptyState.jsx";
+import { useWorkspace } from "../WorkspaceProvider.jsx";
+
+export { SectionToolbar, ListFilter, countText };
 
 // One template for every section's landing page and its children's pages:
 //
@@ -29,15 +33,15 @@ import Loading from "./ui/Loading.jsx";
 // names what it does: "Take the tour" or "Read the guide", never "Show me how"
 // (design system, HelpLink). In a section header (``asHelp``) it is the quiet
 // help link (ui/HelpLink); in a sentence (an empty state) an inline text link.
-export function ShowMe({ help, children, asHelp = false }) {
+export function ShowMe({ help, children, asHelp = false, className = "" }) {
   if (!help) return null;
   if (help.walkthrough && getWalkthrough(help.walkthrough)) {
-    return <ShowMeHow id={help.walkthrough} asHelp={asHelp}>{children || "Take the tour"}</ShowMeHow>;
+    return <ShowMeHow id={help.walkthrough} asHelp={asHelp} className={className}>{children || "Take the tour"}</ShowMeHow>;
   }
   if (!help.guide) return null;
   if (asHelp) return <HelpLink kind="guide" onClick={() => openGuide(help.guide)} />;
   return (
-    <button type="button" className="link wt-launch" onClick={() => openGuide(help.guide)}>
+    <button type="button" className={"link wt-launch" + (className ? ` ${className}` : "")} onClick={() => openGuide(help.guide)}>
       {children || "Read the guide"}
     </button>
   );
@@ -79,13 +83,13 @@ export function SectionStarter({ icon, title, body, terms, to, state, onClick, c
       {icon && <span className="sif-card-ic">{icon}</span>}
       <div className="sif-card-body">
         <b>{title}</b>
-        <span>{body}</span>
-        {terms && <small className="sif-card-terms">{terms}</small>}
+        <span className="text-muted sm">{body}</span>
+        {terms && <small className="sif-card-terms text-muted xs">{terms}</small>}
       </div>
       {to ? (
-        <Link className="sif-card-cta" to={to} state={state} onClick={onClick}>{cta} →</Link>
+        <Link className="link quiet sm sif-card-cta" to={to} state={state} onClick={onClick}>{cta} →</Link>
       ) : (
-        <button type="button" className="link sif-card-cta" onClick={onClick}>{cta} →</button>
+        <button type="button" className="link quiet sm sif-card-cta" onClick={onClick}>{cta} →</button>
       )}
     </div>
   );
@@ -93,19 +97,11 @@ export function SectionStarter({ icon, title, body, terms, to, state, onClick, c
 
 // The empty list: what goes here, the section's main action, and the two ways
 // in for someone who hasn't made one yet: the samples (hidden ones come back
-// from Settings) and the guide.
+// from Settings) and the guide. A team's workspace has no samples: only the guide.
 export function SectionEmpty({ title, body, action, help }) {
-  return (
-    <div className="card empty section-empty">
-      <h2>{title}</h2>
-      {body && <p>{body}</p>}
-      {action && <div className="section-empty-action">{action}</div>}
-      <p className="section-empty-more">
-        Samples hidden? <Link to="/settings">Restore the sample data in Settings</Link>
-        {help && <> · <ShowMe help={help} /></>}
-      </p>
-    </div>
-  );
+  const { workspace } = useWorkspace();
+  const more = workspace === "personal" ? <SamplesHidden help={help} /> : help && <ShowMe help={help} />;
+  return <EmptyState level={2} title={title} body={body} action={action} more={more} />;
 }
 
 // The section's list.
@@ -133,7 +129,7 @@ export function SectionList({
   if (loadError) return <LoadFailed what={`Couldn't load your ${noun[1]}.`} error={loadError} onRetry={onRetry} />;
   if (rows === null || rows === undefined) return <Loading card />;
   if (!rows.length) return <SectionEmpty {...empty} help={help} />;
-  const [one, many] = noun;
+  const many = noun[1];
   const visible = rows.filter((r) =>
     (!type || typeOf(r) === type)
     && (!on.length || on.every((t) => (tagsOf(r) || []).includes(t)))
@@ -143,13 +139,9 @@ export function SectionList({
   const present = types ? types.filter((t) => rows.some((r) => typeOf(r) === t.value)) : [];
   return (
     <>
-      <div className="tablebar section-tablebar">
-        <span className="count">
-          {visible.length === rows.length
-            ? `${rows.length} ${rows.length === 1 ? one : many}`
-            : `${visible.length} of ${rows.length} ${many}`}
-        </span>
-        {allTags.length > 0 && (
+      <SectionToolbar
+        count={countText(visible.length, rows.length, noun)}
+        start={allTags.length > 0 && (
           <div className="section-tags" role="group" aria-label="Filter by what it holds">
             {allTags.map((t) => (
               <button key={t} type="button" aria-pressed={on.includes(t)}
@@ -158,30 +150,29 @@ export function SectionList({
                 {t}
               </button>
             ))}
-            {on.length > 0 && <button type="button" className="linkish" onClick={() => setOn([])}>Clear</button>}
+            {on.length > 0 && <button type="button" className="link" onClick={() => setOn([])}>Clear</button>}
           </div>
         )}
-        <span className="grow" />
+        search={{ value: query, onChange: setQuery, placeholder: placeholder || `Search ${many}…` }}
+      >
         {(present.length > 1 || type) && (
-          <Select
-            className="section-type-filter"
-            ariaLabel="Type"
+          <ListFilter
+            label="Type"
             value={type}
             onChange={setType}
             options={[{ value: "", label: "All types" }, ...(type && !present.some((t) => t.value === type)
               ? [...present, ...types.filter((t) => t.value === type)] : present)]}
           />
         )}
-        <ListSearch value={query} onChange={setQuery} placeholder={placeholder || `Search ${many}…`} />
-      </div>
-      <div className={"lib" + (className ? " " + className : "")}>
-        <table className="lib-table">
+      </SectionToolbar>
+      <div className={"lib list-rows" + (className ? " " + className : "")}>
+        <table className="table">
           <thead><tr>{head}</tr></thead>
           <tbody>
             <SampleGroups rows={visible} cols={Array.isArray(head) ? head.length : 5} render={render} />
           </tbody>
         </table>
-        {!visible.length && <p className="section-nomatch">Nothing matches.</p>}
+        {!visible.length && <EmptyState inline className="section-nomatch">Nothing matches.</EmptyState>}
       </div>
     </>
   );

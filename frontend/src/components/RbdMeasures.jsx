@@ -1,21 +1,29 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { Link } from "react-router-dom";
+import Fold from "./ui/Fold.jsx";
 import { getRbdJob, rbdMeasures } from "../api.js";
+import { pollJob } from "../jobPolling.js";
 import Plot from "./Plot.jsx";
-import { CATEGORY, COLORWAY, DATA_INK } from "../plotTheme.js";
+import { CATEGORY, COLORWAY, DATA_INK, lineDash } from "../plotTheme.js";
 import SegmentedControl from "./ui/SegmentedControl.jsx";
 import ResultSummary, { ResultDetails } from "./ui/ResultSummary.jsx";
-import { formatNumber } from "../format.js";
+import { pfdStats } from "../rbdAtTime.js";
+import { formatCount, formatDecimals, formatNumber, formatPercentDecimals } from "../format.js";
 import { unitInText } from "./unitText.js";
 import "./RbdMeasures.css";
 import ScrollCue from "./ui/ScrollCue.jsx";
 import ProTag from "./ProTag.jsx";
+import Callout from "./ui/Callout.jsx";
+import EmptyState from "./ui/EmptyState.jsx";
+import Field from "./ui/Field.jsx";
+import { TextInput } from "./ui/Controls.jsx";
+import ProPrompt from "./ui/ProPrompt.jsx";
 
+import Card from "./ui/Card.jsx";
 // What to improve's other measures (#225, #325), one tab each beside the
 // ranked steps: RePyability's importance over time, shares of a change, joint
 // importance, availability rate with Barlow–Proschan, and uncertainty
-// importance. Each tab asks one plain question and answers it first (the
-// backend's sentence, numbers in bold), then at most a few tiles and one chart;
+// importance. Each tab asks one plain question, then shows at most a few labelled
+// tiles and one chart (the backend's answer sentence isn't shown);
 // the rest is under Details. The heavy uncertainty runs (Sobol, the
 // availability over time over draws) are Pro and run on the calculation
 // service, polled here.
@@ -29,19 +37,10 @@ export const TABS = [
   { value: "uncertainty", label: "Uncertainty", question: "Whose uncertainty widens the answer?" },
 ];
 
-const POLL_FIRST_MS = 1500;
-const POLL_MAX_MS = 6000;
 const TOP = 6; // curves and bars shown
 
-const pct = (v, d = 1) => (v == null || !Number.isFinite(v) ? "—" : `${(v * 100).toFixed(d)}%`);
+const pct = (v, d = 1) => (v == null || !Number.isFinite(v) ? "—" : formatPercentDecimals(v, { decimals: d }));
 const unitWord = (unit) => (unit ? ` ${unitInText(unit)}` : "");
-
-// The backend's sentence with its numbers in bold.
-export function boldNumbers(text) {
-  if (!text) return null;
-  const parts = String(text).split(/([−+-]?\d[\d,]*(?:\.\d+)?(?:e[−+-]?\d+)?%?)/g);
-  return parts.map((p, i) => (i % 2 === 1 ? <b key={i}>{p}</b> : p));
-}
 
 // Decimals that tell two fractions apart, shown as percentages.
 function pctPair(lo, hi) {
@@ -62,7 +61,7 @@ function useBlockColors(graph) {
 
 function jobText(job) {
   if (!job) return "";
-  if (job.status === "running") return "Working it out on the calculation service…";
+  if (job.status === "running") return "Calculating on the calculation service…";
   const ahead = job.queue_position;
   return ahead == null || ahead <= 0 ? "Queued — you're next…" : `Queued — ${ahead} ahead of you…`;
 }
@@ -119,37 +118,21 @@ export default function RbdMeasure({ graph, rbdId = null, measure, windowLen = n
   const jobId = job?.job_id;
   useEffect(() => {
     if (!jobId) return undefined;
-    let cancelled = false;
-    let timer = null;
-    let delay = POLL_FIRST_MS;
-    let failures = 0;
-    const poll = async () => {
-      try {
-        const view = await getRbdJob(jobId);
-        if (cancelled) return;
-        failures = 0;
-        if (view.status === "done" || view.status === "failed") {
-          setJob(null);
-          if (view.status === "done") setData(view.result);
-          else setError(view.error || "The calculation failed.");
-          setBusy(false);
-          return;
-        }
-        setJob((prev) => (prev && prev.job_id === jobId ? { ...prev, ...view } : prev));
-      } catch (err) {
-        if (cancelled) return;
-        if (err.status === 404 || ++failures >= 6) {
-          setJob(null);
-          setError(err.status === 404 ? "The calculation was lost — run it again." : err.message);
-          setBusy(false);
-          return;
-        }
+    return pollJob(() => getRbdJob(jobId), (view) => {
+      if (view.status === "done" || view.status === "failed") {
+        setJob(null);
+        if (view.status === "done") setData(view.result);
+        else setError(view.error || "The calculation failed.");
+        setBusy(false);
+        return true;
       }
-      delay = Math.min(delay * 1.3, POLL_MAX_MS);
-      timer = setTimeout(poll, delay);
-    };
-    timer = setTimeout(poll, POLL_FIRST_MS);
-    return () => { cancelled = true; clearTimeout(timer); };
+      setJob((prev) => (prev && prev.job_id === jobId ? { ...prev, ...view } : prev));
+      return false;
+    }, (err) => {
+      setJob(null);
+      setError(err.status === 404 ? "The calculation was lost — run it again." : err.message);
+      setBusy(false);
+    });
   }, [jobId]);
 
   const shown = data && data.measure === measure ? data : null;
@@ -165,9 +148,9 @@ export default function RbdMeasure({ graph, rbdId = null, measure, windowLen = n
   return (
     <div className="rbd-measure">
       {controls && <div className="rbd-improve-controls">{controls}</div>}
-      {error && <div className="card error">{error}</div>}
-      {job && <p className="rbd-job-status" role="status" aria-live="polite">{jobText(job)}</p>}
-      {busy && !job && <p className="hint m-0" role="status">Working it out…</p>}
+      {error && <Callout tone="danger">{error}</Callout>}
+      {job && <p className="rbd-job-status text-muted sm" role="status" aria-live="polite">{jobText(job)}</p>}
+      {busy && !job && <p className="text-muted m-0" role="status">Calculating…</p>}
       {shown && !busy && <MeasureBody data={shown} unit={unit} colorOf={colorOf} onUseSteps={onUseSteps} />}
     </div>
   );
@@ -183,20 +166,17 @@ function UncertaintyControls({ method, setMethod, timesText, setTimesText, sentT
           { value: "delta", label: "Quick", title: "The delta method: each input's share from the slopes (free)" },
           { value: "sobol", label: <>Sobol<ProTag /></>, title: "Sobol indices from draws, counting interactions (Pro)" },
         ]} />
-      <details className="rbd-measure-adv">
-        <summary>Advanced</summary>
-        <div className="rbd-measure-adv-body">
-          <label className="param-field rbd-cost-field">
-            <span>Also at times</span>
-            <input type="text" value={timesText} placeholder="e.g. 730, 8760" onChange={(e) => setTimesText(e.target.value)} />
-            <small>{unit || "time"} · up to 6<ProTag /></small>
-          </label>
+      <Fold className="rbd-measure-adv" title="Advanced" summary={sentTimes?.length ? `Also at ${sentTimes.join(", ")} ${unit || "time"}` : ""}>
+        <div className="cluster items-end gap-3">
+          <Field label="Also at times" help={<>{unit || "time"} · up to 6<ProTag /></>} size="compact">
+            <TextInput type="text" value={timesText} placeholder="e.g. 730, 8760" onChange={(e) => setTimesText(e.target.value)} />
+          </Field>
           <button type="button" className="secondary" disabled={busy || (!valid && !sentTimes)}
                   onClick={() => setSentTimes(valid ? parsed : null)}>
-            {valid ? "Work out at these times" : "Clear times"}
+            {valid ? "Calculate at these times" : "Clear times"}
           </button>
         </div>
-      </details>
+      </Fold>
     </>
   );
 }
@@ -204,42 +184,30 @@ function UncertaintyControls({ method, setMethod, timesText, setTimesText, sentT
 function MeasureBody({ data, unit, colorOf, onUseSteps = null }) {
   if (data.status === "pro_required") {
     return (
-      <div className="card note" role="status">
-        <p className="m-0">{data.message}</p>
-        <div className="rbd-upgrade-actions"><Link className="cta cta-solid" to="/billing">Upgrade to Pro</Link></div>
-      </div>
+      <ProPrompt>{data.message}</ProPrompt>
     );
   }
   if (data.status === "refused" && data.needs_exact) {
     // No exact route (cold standby units with limited crews, say): say so
     // plainly and point at the view that works, the backend's reason folded.
     return (
-      <div className="card note rbd-measure-empty" role="status">
-        <p className="m-0">
-          <b>This view needs exact figures, and this diagram has none.</b> The ranked steps simulate
-          each change instead, so they still answer what to improve.
-        </p>
-        {onUseSteps && (
-          <div className="rbd-upgrade-actions">
-            <button type="button" onClick={onUseSteps}>Show the ranked steps</button>
-          </div>
-        )}
+      <EmptyState status title="This view needs exact figures, and this diagram has none"
+                  body="The ranked steps simulate each change instead, so they still answer what to improve."
+                  actions={onUseSteps ? [{ id: "use-steps", label: "Show the ranked steps", primary: true, onSelect: onUseSteps }] : []}>
         {data.message && (
-          <details className="rbd-measure-why">
-            <summary>Why</summary>
-            <p className="muted-line m-0">{data.message}</p>
-          </details>
+          <Fold className="rbd-measure-why" title="Why">
+            <p className="text-muted m-0">{data.message}</p>
+          </Fold>
         )}
         {data.fixed?.length > 0 && <FixedNote fixed={data.fixed} />}
-      </div>
+      </EmptyState>
     );
   }
   if (data.status !== "ok") {
     return (
-      <div className="rbd-measure-empty" role="status">
-        <p className="muted-line m-0">{data.message}</p>
+      <EmptyState status card={false} body={data.message}>
         {data.fixed?.length > 0 && <FixedNote fixed={data.fixed} />}
-      </div>
+      </EmptyState>
     );
   }
   const View = { over_time: OverTime, shares: Shares, joint: Joint, rate: Rate, uncertainty: Uncertainty }[data.measure];
@@ -249,9 +217,9 @@ function MeasureBody({ data, unit, colorOf, onUseSteps = null }) {
 const xTitle = (unit) => `Time from new${unit ? ` (${unit})` : ""}`;
 
 function lineChart({ x, series, colorOf, yTitle, unit, yRange, tickformat, name }) {
-  const traces = series.map((s) => ({
+  const traces = series.map((s, i) => ({
     x, y: s.values, mode: "lines", type: "scatter", name: s.label,
-    line: { color: colorOf(s.id), width: 2 },
+    line: { color: colorOf(s.id), width: 2, dash: lineDash(i) },
     hovertemplate: `${s.label}: %{y${tickformat ? `:${tickformat}` : ""}}<extra></extra>`,
   }));
   const layout = {
@@ -287,13 +255,13 @@ function OverTime({ data, unit, colorOf }) {
   }));
   return (
     <>
-      <ResultSummary sentence={boldNumbers(data.answer)} stats={stats} />
-      <div className="rbd-measure-chart">
+      <ResultSummary stats={stats} />
+      <Card size="inner" pad="sm" className="rbd-measure-chart">
         {lineChart({ x: data.time, series, colorOf, yTitle: "Chance it's critical", unit,
           tickformat: ".1%", name: "Importance over time" })}
-      </div>
+      </Card>
       <ResultDetails>
-        <p className="muted-line">
+        <p className="text-muted">
           Each block's Birnbaum importance at each time from new: the chance the system works only while that block
           does. {data.basis === "exact" ? "Exact" : "Numerical"} (RePyability {data.repyability_version}), no simulation.
           {(data.notes || []).map((n) => ` ${n}`)}
@@ -305,21 +273,23 @@ function OverTime({ data, unit, colorOf }) {
 
 function Shares({ data }) {
   const rows = (data.shares || []).map((r) => ({ label: r.group, value: r.share }));
+  const stats = (data.shares || []).slice(0, 3).map((r) => ({ label: r.group, value: pct(r.share, 0), hint: "share of the gain" }));
   return (
     <>
-      <ResultSummary sentence={boldNumbers(data.answer)} />
-      <div className="rbd-measure-chart">
+      {/* Nothing to share out (every block pinned): the backend's factual line, alone. */}
+      <ResultSummary stats={stats}>{stats.length ? null : data.answer}</ResultSummary>
+      <Card size="inner" pad="sm" className="rbd-measure-chart">
         {barChart({ rows, color: CATEGORY.blue, xTitle: "Share of the gain", name: "Shares of an all-round improvement" })}
-      </div>
+      </Card>
       <ResultDetails>
-        <p className="muted-line">
+        <p className="text-muted">
           Every lever (lives, repair times, intervals, coverage) improved by the same small fraction: each one's share of
           the total gain {data.window ? "over the window" : "in the long run"} (RePyability's differential importance).
           Counts such as one more crew take no part.{(data.notes || []).map((n) => ` ${n}`)}
         </p>
         {data.levers?.length > 0 && (
-          <ScrollCue className="rbd-avail-imp-scroll">
-            <table className="calc-table rbd-measure-table">
+          <ScrollCue className="rbd-avail-imp-scroll rbd-measure-scroll">
+            <table className="table table-numbers">
               <thead><tr><th>Lever</th><th>Share</th></tr></thead>
               <tbody>
                 {data.levers.map((r) => (
@@ -341,28 +311,31 @@ function Joint({ data }) {
   const rows = (data.pairs || []).map((r) => ({
     label: r.label, value: r.value, color: r.value >= 0 ? CATEGORY.blue : CATEGORY.pink,
   }));
+  const stats = (data.pairs || []).slice(0, 3).map((r) => ({
+    label: r.label, value: `${r.value >= 0 ? "+" : "−"}${formatDecimals(Math.abs(r.value), { min: 3, max: 3 })}`, hint: "joint importance",
+  }));
   return (
     <>
-      <ResultSummary sentence={boldNumbers(data.answer)} />
-      <div className="rbd-measure-chart">
+      <ResultSummary stats={stats}>{stats.length ? null : data.answer}</ResultSummary>
+      <Card size="inner" pad="sm" className="rbd-measure-chart">
         {barChart({ rows, xTitle: "Joint importance (+ complements, − substitutes)", name: "Joint importance",
           tickformat: ".2f" })}
-      </div>
+      </Card>
       <ResultDetails>
-        <p className="muted-line">
-          How much improving one block raises the other's importance: positive, they are complements (improve them
-          together); negative, substitutes (one covers for the other). {data.window ? "Over the window" : "In the long run"},
+        <p className="text-muted">
+          How much improving one block raises the other's importance: positive, they are complements;
+          negative, substitutes (one covers for the other). {data.window ? "Over the window" : "In the long run"},
           exact.
         </p>
-        <ScrollCue className="rbd-avail-imp-scroll">
-          <table className="calc-table rbd-measure-table">
-            <thead><tr><th>Pair</th><th>Joint importance</th><th>They are</th></tr></thead>
+        <ScrollCue className="rbd-avail-imp-scroll rbd-measure-scroll">
+          <table className="table table-numbers">
+            <thead><tr><th>Pair</th><th>Joint importance</th><th className="lbl">They are</th></tr></thead>
             <tbody>
               {(data.pairs || []).map((r) => (
                 <tr key={`${r.a}|${r.b}`}>
                   <td>{r.label}</td>
-                  <td>{r.value >= 0 ? "+" : "−"}{Math.abs(r.value).toFixed(3)}</td>
-                  <td>{r.kind}</td>
+                  <td>{r.value >= 0 ? "+" : "−"}{formatDecimals(Math.abs(r.value), { min: 3, max: 3 })}</td>
+                  <td className="lbl">{r.kind}</td>
                 </tr>
               ))}
             </tbody>
@@ -388,12 +361,12 @@ function Rate({ data, unit, colorOf }) {
   }));
   return (
     <>
-      <ResultSummary sentence={boldNumbers(data.answer)} stats={stats} />
-      <div className="rbd-measure-chart">
+      <ResultSummary stats={stats} />
+      <Card size="inner" pad="sm" className="rbd-measure-chart">
         {lineChart({ x: data.time, series, colorOf, yTitle, unit, name: "What's moving availability" })}
-      </div>
+      </Card>
       <ResultDetails>
-        <p className="muted-line">
+        <p className="text-muted">
           Each block's part in how fast the availability changes (negative pulls it down, positive lifts it as repairs
           finish): its Birnbaum importance times the rate its own availability changes, which add up to the system's
           rate. Numerical, no simulation.
@@ -401,8 +374,8 @@ function Rate({ data, unit, colorOf }) {
           {data.causes_note ? ` Shares of failures: ${data.causes_note}` : ""}
         </p>
         {data.causes?.length > 0 && (
-          <ScrollCue className="rbd-avail-imp-scroll">
-            <table className="calc-table rbd-measure-table">
+          <ScrollCue className="rbd-avail-imp-scroll rbd-measure-scroll">
+            <table className="table table-numbers">
               <thead><tr><th>Block</th><th>Share of system failures, long run</th>
                 {data.causes_window?.length > 0 && <th>Over the window</th>}</tr></thead>
               <tbody>
@@ -426,7 +399,7 @@ function Rate({ data, unit, colorOf }) {
 
 function FixedNote({ fixed }) {
   return (
-    <p className="muted-line m-0">
+    <p className="text-muted m-0">
       Kept fixed: {fixed.map((f) => `${f.label} (${f.reason})`).join(" · ")}.
     </p>
   );
@@ -439,21 +412,24 @@ function Uncertainty({ data, unit }) {
   const rows = (data.shares || []).map((r) => ({
     label: `${r.label} · ${r.what}`, value: Math.min(1, Math.max(0, r.first_order ?? 0)),
   }));
+  const level = `${Math.round((data.level || 0.95) * 100)}%`;
   const stats = [
-    { label: "Long-run availability", value: pct(a.nominal, d), hint: `${Math.round((data.level || 0.95) * 100)}%: ${lo} – ${hi}` },
+    // A safety function's answer is its PFDavg (the long-run unavailability) and the SIL each end falls in.
+    ...(data.pfd ? pfdStats(data.pfd, level) : [
+      { label: "Long-run availability", value: pct(a.nominal, d), hint: `${level}: ${lo} – ${hi}` }]),
     { label: "Uncertain inputs", value: String((data.shares || []).length), hint: "saved fitted models" },
   ];
   return (
     <>
-      <ResultSummary sentence={boldNumbers(data.answer)} stats={stats} />
-      <div className="rbd-measure-chart">
+      <ResultSummary stats={stats} />
+      <Card size="inner" pad="sm" className="rbd-measure-chart">
         {barChart({ rows, color: CATEGORY.blue, xTitle: sobol ? "First-order share of the variance" : "Share of the variance",
           name: "Uncertainty importance" })}
-      </div>
+      </Card>
       <ResultDetails>
         {data.at_times?.length > 0 && (
-          <ScrollCue className="rbd-avail-imp-scroll">
-            <table className="calc-table rbd-measure-table">
+          <ScrollCue className="rbd-avail-imp-scroll rbd-measure-scroll">
+            <table className="table table-numbers">
               <thead>
                 <tr><th>Time{unitWord(unit)}</th><th>Availability then</th><th>Mean availability to then</th></tr>
               </thead>
@@ -464,8 +440,8 @@ function Uncertainty({ data, unit }) {
                   return (
                     <tr key={r.t}>
                       <td>{formatNumber(r.t)}</td>
-                      <td>{pct(r.availability.nominal, pd)}<div className="muted rbd-improve-iv">{pl} – {ph}</div></td>
-                      <td>{pct(r.mean_availability.nominal, md)}<div className="muted rbd-improve-iv">{ml} – {mh}</div></td>
+                      <td>{pct(r.availability.nominal, pd)}<div className="text-muted xs rbd-improve-iv">{pl} – {ph}</div></td>
+                      <td>{pct(r.mean_availability.nominal, md)}<div className="text-muted xs rbd-improve-iv">{ml} – {mh}</div></td>
                     </tr>
                   );
                 })}
@@ -474,13 +450,13 @@ function Uncertainty({ data, unit }) {
           </ScrollCue>
         )}
         {sobol && (
-          <ScrollCue className="rbd-avail-imp-scroll">
-            <table className="calc-table rbd-measure-table">
+          <ScrollCue className="rbd-avail-imp-scroll rbd-measure-scroll">
+            <table className="table table-numbers">
               <thead><tr><th>Input</th><th>First-order</th><th>Total</th></tr></thead>
               <tbody>
                 {(data.shares || []).map((r) => (
                   <tr key={r.id}>
-                    <td><b>{r.label}</b> · {r.what}<div className="muted">{r.model}</div></td>
+                    <td><b>{r.label}</b> · {r.what}<div className="text-muted xs">{r.model}</div></td>
                     <td>{pct(Math.min(1, Math.max(0, r.first_order ?? 0)), 1)}</td>
                     <td>{pct(Math.min(1, Math.max(0, r.total ?? 0)), 1)}</td>
                   </tr>
@@ -489,12 +465,12 @@ function Uncertainty({ data, unit }) {
             </table>
           </ScrollCue>
         )}
-        <p className="muted-line">
-          {(data.n_draws || 0).toLocaleString()} draws of the fitted models' parameters (each fit's covariance); blocks
+        <p className="text-muted">
+          {formatCount(data.n_draws || 0)} draws of the fitted models' parameters (each fit's covariance; a constant rate's exact bounds); blocks
           sharing a saved model are drawn together. Shares: {sobol
-            ? `Sobol indices from ${(data.n_draws_sobol || 0).toLocaleString()} draws a set (the total counts interactions)`
+            ? `Sobol indices from ${formatCount(data.n_draws_sobol || 0)} draws a set (the total counts interactions)`
             : "the delta method (each input's slopes against its covariance)"}.
-          {data.at_times?.length ? ` Over time: ${(data.n_draws_over_time || 0).toLocaleString()} draws.` : ""}
+          {data.at_times?.length ? ` Over time: ${formatCount(data.n_draws_over_time || 0)} draws.` : ""}
         </p>
         {data.fixed?.length > 0 && <FixedNote fixed={data.fixed} />}
       </ResultDetails>

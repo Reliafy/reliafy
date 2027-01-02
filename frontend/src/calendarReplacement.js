@@ -5,6 +5,7 @@
 import * as dates from "./dates.js";
 import { csvNumber, toCsv } from "./csv.js";
 
+import { formatPercentDecimals } from "./format.js";
 export const TIME_UNITS = ["Hours", "Days", "Weeks", "Months", "Years"];
 export const EVERY_UNITS = ["days", "weeks", "months", "years"];
 
@@ -27,6 +28,17 @@ const ALIASES = {
 export function timeUnit(unit) {
   const key = String(unit || "").trim().toLowerCase().replace(/\.$/, "");
   return ALIASES[key] || "";
+}
+
+// How the shut dates become model time, said before Calculate. A model in hours is taken to run all day: that is
+// wrong for a unit that runs part of the year, so it says how to give the life of one.
+export function calendarClock(unit, onPosition = false) {
+  if (timeUnit(unit) !== "Hours") {
+    return "Dates become model time at 24 hours, 7 days, an average month (365.25/12 days) or 365.25 days per unit.";
+  }
+  if (onPosition) return "Dates become hours at this position's duty (24 hours a day where it has none).";
+  return "Dates become hours at 24 a day (8,766 a year). For a unit that runs fewer, give its life in years: Type "
+    + "parameters, with the life in hours divided by its hours a year, and Years as the model time unit.";
 }
 
 const pad = (n) => String(n).padStart(2, "0");
@@ -112,7 +124,7 @@ export function dearer(fraction) {
   if (fraction == null || !Number.isFinite(fraction)) return "—";
   if (Math.abs(fraction) < 0.0005) return "the same";
   const p = fraction * 100;
-  return `${p > 0 ? "+" : ""}${Math.abs(p) >= 10 ? Math.round(p) : p.toFixed(1)}%`;
+  return Math.abs(p) >= 10 ? `${p > 0 ? "+" : ""}${Math.round(p)}%` : formatPercentDecimals(fraction, { decimals: 1, signed: p > 0 });
 }
 
 // The calendar answer as CSV: the rule and its cost a year, what simpler

@@ -28,7 +28,7 @@ import { DEFAULT_OUTCOMES, TASK_ORDER, allowedChoices, defaultAction, worthLine 
 //   bare      the details' grid row: no labels over the chips, no help sentences
 
 const LABELS = {
-  on_condition: "On condition", fixed_interval: "Fixed interval", failure_finding: "Failure finding",
+  on_condition: "On condition", fixed_interval: "Replace at age", failure_finding: "Failure finding",
   rtf: "Run to failure", accept: "Accept", redesign: "Redesign",
 };
 const BASES = [
@@ -87,7 +87,7 @@ export default function TaskChoice({
     return (
       <div className={"task-choice bare" + (className ? ` ${className}` : "")}>
         {yesNo}
-        {locked && <p className="tc-line">{locked}</p>}
+        {locked && <p className="tc-line text-muted xs">{locked}</p>}
         {noTask && <div className="tc-sub"><span className="tc-sublabel" aria-hidden="true">Instead</span>{insteadChips}</div>}
         {outcome === "rtf" && <div className="tc-sub"><span className="tc-sublabel" aria-hidden="true">Why</span>{basisChips}</div>}
       </div>

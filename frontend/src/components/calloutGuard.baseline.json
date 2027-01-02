@@ -1,0 +1,9 @@
+{
+  "jsx": {
+    "views/RbdBuilder.jsx": 1
+  },
+  "css": [],
+  "reasons": {
+    "views/RbdBuilder.jsx": "The diagram page's own load failure: a neutral card with two ways on (your RBDs, start a new diagram), which LoadFailed's one link can't give yet."
+  }
+}

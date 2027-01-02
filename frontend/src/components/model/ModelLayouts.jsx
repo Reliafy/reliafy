@@ -10,11 +10,12 @@
 //
 // and the pieces inside them: PlotCard (a bordered chart box), ScrollCard (a
 // card whose body scrolls inside it) and CheckCard (one check: its question,
-// the technical name in brackets, a verdict and a chart or a short table).
+// the technical name in brackets, its test figure, what it found and a chart
+// or a short table).
+import cx from "../../cx.js";
 import Chip from "../ui/Chip.jsx";
-import { VERDICT } from "../../modelFrame.js";
-
-const cx = (...names) => names.filter(Boolean).join(" ");
+import Panel from "../Panel.jsx";
+import "./ModelLayouts.css";
 
 export function PlotPanel({ plot, below, side, className, sideClassName }) {
   return (
@@ -41,7 +42,7 @@ export function PlotCard({ title, children, controls, className }) {
 }
 
 // The checks grid of the Diagnostics tab: the checks (CheckCard) in a grid
-// that shares the height, and a side column (fit statistics, verdicts) that
+// that shares the height, and a side column (fit statistics, test figures) that
 // scrolls inside itself.
 export function ChecksGrid({ children, side, toolbar, className }) {
   return (
@@ -55,36 +56,32 @@ export function ChecksGrid({ children, side, toolbar, className }) {
   );
 }
 
-// A check's verdict as a chip (good / caveat / bad); nothing for a check to
-// read rather than a test.
-export function VerdictChip({ tone }) {
-  const v = VERDICT[tone];
-  if (!v) return null;
-  return (
-    <Chip tone={tone === "good" ? "success" : tone === "bad" ? "danger" : "warning"} className="mf-verdict">
-      <span aria-hidden="true">{v.icon}</span> {v.label}
-    </Chip>
-  );
+// A test's figure as a neutral chip: its statistic and p-value ("χ² 3.21 · p = 0.201"), from
+// checkFigure (modelChecks.js). Never a reading ("OK", "Check"): what the figure means is the
+// analyst's call. Nothing for a check with no test figure.
+export function CheckFigure({ figure }) {
+  if (!figure) return null;
+  return <Chip className="mf-check-figure">{figure}</Chip>;
 }
 
 // One check. ``question`` is its title ("Does the curve follow the data?"),
-// ``term`` the technical name shown in brackets after it, ``tone`` its
-// verdict (good / caveat / bad, or none for a check to read rather than a
-// test) and ``verdict`` the one line that says what it found. ``chart``:
-// the children are a filling chart; otherwise they scroll inside the card.
-export function CheckCard({ question, term, tone, verdict, children, chart = false, className, footer }) {
+// ``term`` the technical name shown in brackets after it, ``figure`` its test's
+// statistic and p-value (none for a check to read rather than a test) and
+// ``finding`` the one line of figures it found. ``chart``: the children are a
+// filling chart; otherwise they scroll inside the card.
+export function CheckCard({ question, term, figure, finding, children, chart = false, className, footer }) {
   return (
     <section className={cx("mf-check", chart && "mf-check-chart", className)} aria-label={question}>
       <div className="mf-check-head">
         <h3 className="mf-check-q">
           {question}
-          {term && <span className="mf-check-term"> ({term})</span>}
+          {term && <span className="text-muted"> ({term})</span>}
         </h3>
-        <VerdictChip tone={tone} />
+        <CheckFigure figure={figure} />
       </div>
-      {verdict && <p className="mf-check-verdict">{verdict}</p>}
+      {finding && <p className="mf-check-finding text-muted sm">{finding}</p>}
       <div className={chart ? "mf-check-plot" : "mf-check-body"}>{children}</div>
-      {footer && <div className="mf-check-foot">{footer}</div>}
+      {footer && <div className="mf-check-foot text-muted xs">{footer}</div>}
     </section>
   );
 }
@@ -102,22 +99,15 @@ export function NumbersSheet({ children, className }) {
   return <div className={cx("detail-panel mf-l6", className)}>{children}</div>;
 }
 
-// A card whose body scrolls inside it: a heading row, then the content.
-export function ScrollCard({ title, sub, actions, children, className, id }) {
+// A card whose body scrolls inside it: a compact inline Panel (its title, a quiet line under it,
+// an action at the right), then the content, which scrolls inside the card.
+export function ScrollCard({ title, sub, actions, children, className }) {
   return (
-    <section className={cx("gof-card mf-scroll-card", className)} aria-labelledby={id}>
-      {(title || actions) && (
-        <div className="gofh mf-card-head">
-          <span>
-            <h3 className="mf-card-title" id={id}>{title}</h3>
-            {sub && <span className="gof-sub">{sub}</span>}
-          </span>
-          {actions}
-        </div>
-      )}
+    <Panel mode="inline" compact className={cx("mf-scroll-card", className)} bodyClassName="mf-scroll-body"
+           title={title} sub={sub} aside={actions}>
       <div className="mf-scroll" tabIndex={0} role="region" aria-label={typeof title === "string" ? title : undefined}>
         {children}
       </div>
-    </section>
+    </Panel>
   );
 }

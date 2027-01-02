@@ -14,7 +14,7 @@
   background: none;
   color: var(--text-tertiary);
   cursor: pointer;
-  transition: background-color 150ms, color 150ms, border-color 150ms;
+  transition: background-color var(--duration-base), color var(--duration-base), border-color var(--duration-base);
 }
 .cf-btn:hover { background: var(--accent-wash); color: var(--text); }
 .cf-btn:focus-visible { outline-offset: -2px; }
@@ -62,7 +62,7 @@
   display: flex;
   align-items: center;
   gap: var(--space-2);
-  min-height: 28px;
+  min-height: var(--control-sm);
   padding: 0 var(--space-2);
   border-radius: var(--radius-md);
   font-size: var(--fs-13);
@@ -73,9 +73,9 @@
 .cf-item:hover { background: var(--accent-wash); }
 .cf-item > .check-label { display: flex; flex: 1 1 auto; align-items: center; gap: var(--space-2); min-width: 0; }
 .cf-lbl { flex: 1 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.cf-n { flex: none; color: var(--text-secondary); font-variant-numeric: tabular-nums; font-size: var(--fs-12); }
+.cf-n { flex: none; color: var(--text-secondary); font-variant-numeric: tabular-nums; font-size: var(--fs-12); line-height: var(--lh-12); }
 .cf-item.zero .cf-lbl, .cf-item.zero .cf-n { color: var(--text-tertiary); }
-.cf-none { margin: 0; padding: var(--space-1) var(--space-2); font-size: var(--fs-12); color: var(--text-tertiary); }
+.cf-none { margin: 0; padding: var(--space-1) var(--space-2); font-size: var(--fs-12); line-height: var(--lh-12); color: var(--text-tertiary); }
 .cf-foot {
   display: flex;
   align-items: center;
@@ -87,7 +87,7 @@
 .cf-note { font-size: var(--fs-12); line-height: var(--lh-12); color: var(--text-tertiary); }
 .cf-foot .link { font-size: var(--fs-13); }
 @media (max-width: 720px) {
-  .cf-item { min-height: 40px; }
+  .cf-item { min-height: var(--control-lg); }
   .cf-pop { width: calc(100vw - 32px); }
 }
 
@@ -127,5 +127,8 @@
 .tt-h-tree .tt-selected + .tt-filtered, .tt-h-tree .tt-focused + .tt-selected { margin-left: var(--space-1); }
 .tt-h-lbl { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 
-/* The hint over a table whose rows can be picked together: quiet, truncated, no pill. */
-.tt-select-hint { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--text-secondary); font-size: var(--fs-12); font-weight: normal; }
+/* The hint over a table whose rows can be picked together: quiet, truncated, no pill. After the
+   column's heading it is set apart by a gap and gives way first (the heading keeps its words). */
+.tt-select-hint { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.tt-h-tree > .tt-h-lbl { flex: 0 1 auto; white-space: nowrap; }
+.tt-h-tree > .tt-h-lbl + .tt-select-hint { flex: 0 1000 auto; margin-left: var(--space-3); font-weight: 400; }

@@ -10,11 +10,17 @@ import GuideBody from "./GuideBody.jsx";
 import ReferenceEntry from "./ReferenceEntry.jsx";
 import ListSearch from "./ListSearch.jsx";
 import { trapTab, useDialogFocus } from "./focusTrap.js";
+import EmptyState from "./ui/EmptyState.jsx";
+import IconButton from "./ui/IconButton.jsx";
+import { CloseIcon } from "./icons.jsx";
 
 // Open the Help drawer at a specific guide from anywhere (contextual
-// "How do I…?" links on features). No shared store needed — a window event.
-export function openGuide(slug) {
-  window.dispatchEvent(new CustomEvent("reliafy:help", { detail: { guide: slug } }));
+// "How do I…?" links on features), at a section of it when ``anchor`` names one (an id="…" in its
+// text). No shared store needed — a window event. A page with no drawer (a shared link) has nobody
+// listening: the public guide opens in a tab instead of nothing happening.
+export function openGuide(slug, anchor = null) {
+  const e = new CustomEvent("reliafy:help", { detail: { guide: slug, anchor }, cancelable: true });
+  if (window.dispatchEvent(e)) window.open(publicUrl(`/guides/${slug}${anchor ? `#${anchor}` : ""}`), "_blank", "noopener");
 }
 
 // The same drawer, opened at a model-reference entry — used by the "?" beside
@@ -56,6 +62,7 @@ export default function HelpButton({ openSlug = null }) {
   const [open, setOpen] = useState(false);
   const [slug, setSlug] = useState(openSlug);
   const [refId, setRefId] = useState(null);
+  const [anchor, setAnchor] = useState(null); // the section of the guide asked for
   const [query, setQuery] = useState("");
   const guide = slug ? getGuide(slug) : null;
   const entry = refId ? getEntry(refId) : null;
@@ -67,6 +74,8 @@ export default function HelpButton({ openSlug = null }) {
       const d = e.detail;
       // Older callers passed a bare slug string; keep that working.
       const next = typeof d === "string" ? { guide: d } : d || {};
+      e.preventDefault(); // this page has a drawer (openGuide)
+      setAnchor(next.anchor || null);
       setSlug(next.guide || null);
       setRefId(next.reference || null);
       setQuery("");
@@ -81,6 +90,19 @@ export default function HelpButton({ openSlug = null }) {
   const drawer = useRef(null);
   useDialogFocus(drawer, open);
 
+  // At the section asked for, and again as the pictures above it load, until the reader moves.
+  useEffect(() => {
+    const root = drawer.current;
+    const target = open && slug && anchor ? root?.querySelector(`[id="${CSS.escape(anchor)}"]`) : null;
+    if (!target) return undefined;
+    const show = () => target.scrollIntoView({ block: "start" });
+    const stop = () => root.removeEventListener("load", show, true);
+    show();
+    root.addEventListener("load", show, true);
+    ["wheel", "touchstart", "keydown", "pointerdown"].forEach((t) => root.addEventListener(t, stop, { once: true, passive: true }));
+    return stop;
+  }, [open, slug, anchor]);
+
   // Escape closes the drawer, as it does a modal (#302).
   useEffect(() => {
     if (!open) return undefined;
@@ -91,15 +113,15 @@ export default function HelpButton({ openSlug = null }) {
     return () => window.removeEventListener("keydown", onKey);
   }, [open]);
 
-  const back = () => { setSlug(null); setRefId(null); };
+  const back = () => { setSlug(null); setRefId(null); setAnchor(null); };
 
   return (
     <>
-      <button className="nav-help-btn" title="Guides & help" aria-label="Help"
+      <button className="plain nav-help-btn" title="Guides & help" aria-label="Help"
               onClick={() => {
                 // The guide for the page you're on ("← All guides" lists the rest); none: the list.
                 setSlug(openSlug || guideForPath(guides, pathname, search, pageGuide));
-                setRefId(null); setQuery(""); setOpen(true);
+                setRefId(null); setAnchor(null); setQuery(""); setOpen(true);
               }}>
         <QIcon />
       </button>
@@ -114,11 +136,11 @@ export default function HelpButton({ openSlug = null }) {
               ) : (
                 <strong>Guides</strong>
               )}
-              <button className="modal-close" onClick={() => setOpen(false)} aria-label="Close">×</button>
+              <IconButton className="modal-close" onClick={() => setOpen(false)} label="Close"><CloseIcon /></IconButton>
             </div>
             {/* Above the scrolling list, so it stays in reach. */}
             {listed && (
-              <div className="tablebar help-filter">
+              <div className="help-filter">
                 <ListSearch value={query} onChange={setQuery} placeholder="Filter guides…" />
               </div>
             )}
@@ -127,7 +149,7 @@ export default function HelpButton({ openSlug = null }) {
                 <>
                   <ReferenceEntry entry={entry} />
                   <p className="mt-4">
-                    <a className="guide-full-link"
+                    <a className="link quiet sm"
                        href={publicUrl(`/reference/${entry.family.id}#${entry.id}`)}
                        target="_blank" rel="noreferrer">
                       All {entry.family.title.toLowerCase()} ↗
@@ -138,16 +160,16 @@ export default function HelpButton({ openSlug = null }) {
                 <>
                   <GuideBody guide={guide} compact />
                   <p className="mt-4">
-                    <a className="guide-full-link" href={publicUrl(`/guides/${guide.slug}`)} target="_blank" rel="noreferrer">
+                    <a className="link quiet sm" href={publicUrl(`/guides/${guide.slug}`)} target="_blank" rel="noreferrer">
                       Open the full guide ↗
                     </a>
                   </p>
                 </>
               ) : groups.length === 0 ? (
-                <p className="help-none" role="status">
+                <EmptyState inline status className="help-nomatch">
                   No guide matches “{query.trim()}”.{" "}
                   <button type="button" className="link" onClick={() => setQuery("")}>Show all guides</button>
-                </p>
+                </EmptyState>
               ) : (
                 // Same grouping as the public /guides index, so the two read
                 // the same way round.
@@ -159,7 +181,7 @@ export default function HelpButton({ openSlug = null }) {
                         <li key={g.slug}>
                           <button onClick={() => setSlug(g.slug)}>
                             {g.title}
-                            <span className="help-item-task">{g.task}</span>
+                            <span className="help-item-task text-muted sm">{g.task}</span>
                           </button>
                         </li>
                       ))}

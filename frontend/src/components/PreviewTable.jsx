@@ -6,13 +6,13 @@ export default function PreviewTable({ columns, rows, types = null, className = 
   if (!rows?.length) return null;
   return (
     <div className={"preview-wrap" + (className ? " " + className : "")}>
-      <table className="preview-table">
+      <table className="table table-sticky">
         <thead>
           <tr>
             {columns.map((c) => (
               <th key={c}>
                 {c}
-                {types?.[c] && <span className="pv-type">{types[c]}</span>}
+                {types?.[c] && <span className="pv-type text-muted xs">{types[c]}</span>}
               </th>
             ))}
           </tr>

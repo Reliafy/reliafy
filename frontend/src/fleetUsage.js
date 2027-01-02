@@ -5,6 +5,7 @@
 // forecast's usage per period is 0, and with it an item that relies on it never
 // ages, so the forecast quietly answers "≈ 0 failures". The page asks for the
 // usage instead of saving that.
+import { roundSig } from "./format.js";
 
 const positive = (v) => v !== null && v !== undefined && v !== "" && Number(v) > 0;
 const blank = (v) => v === null || v === undefined || v === "";
@@ -57,7 +58,7 @@ function exactRatio(fromLabel, toLabel) {
 
 const scaled = (v, k, sig = 6) => {
   if (blank(v) || Number.isNaN(Number(v))) return v;
-  return Number((Number(v) * k).toPrecision(sig));
+  return roundSig(Number(v) * k, sig);
 };
 
 // "1 year", "5 months", "2 quarters": a count of periods with the label in
@@ -70,6 +71,18 @@ export function periodWord(n, label) {
 
 export function periodsText(n, label) {
   return `${n} ${periodWord(n, label)}`;
+}
+
+// The horizon box's check as you type (SPC-J01): the forecast is counted period
+// by period, so it's a whole number of them; a part period is a shorter Period.
+export function horizonCheck(text) {
+  const t = String(text ?? "").trim();
+  if (t === "") return null;
+  const n = Number(t);
+  if (!Number.isFinite(n)) return "Enter a number of periods.";
+  if (!Number.isInteger(n)) return "A whole number of periods. For part of one, pick a shorter Period, such as weeks or days.";
+  if (n < 1 || n > 120) return "Between 1 and 120 periods.";
+  return null;
 }
 
 // A whole number of periods from a converted count, or null when it isn't
@@ -123,4 +136,10 @@ export function convertPeriod(settings, items, fromLabel, toLabel) {
   }
   const nextItems = (items || []).map((it) => (blank(it.rate) ? it : { ...it, rate: scaled(it.rate, up) }));
   return { settings: next, items: nextItems };
+}
+
+// A fleet forecast's start date when it is after today (ISO days compare as text), else
+// null: unset or passed, the forecast starts today.
+export function laterStart(start, today) {
+  return typeof start === "string" && /^\d{4}-\d{2}-\d{2}$/.test(start) && start > today ? start : null;
 }

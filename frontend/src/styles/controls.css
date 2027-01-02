@@ -1,0 +1,187 @@
+/* Segmented control (#310; components/ui/SegmentedControl.jsx): sans,
+   sentence case; the chosen option is accent-tinted, not a second solid-blue
+   button competing with the primary action. */
+.seg {
+  display: inline-flex;
+  /* Sized to its options, even in a column or stretching parent. */
+  width: fit-content;
+  max-width: 100%;
+  border: 1px solid var(--border-control);
+  border-radius: var(--radius-md);
+  overflow: hidden;
+  background: var(--bg-surface);
+}
+
+.seg-btn {
+  background: var(--bg-surface);
+  color: var(--text-secondary);
+  border: none;
+  border-radius: 0;
+  border-right: 1px solid var(--border);
+  box-shadow: none;
+  min-height: calc(var(--control-md) - 2px);
+  padding: 0 var(--space-3);
+  font-family: inherit;
+  font-size: var(--fs-14);
+  line-height: var(--lh-14);
+  font-weight: 500;
+  cursor: pointer;
+}
+
+.seg-btn:last-child {
+  border-right: none;
+}
+/* Narrower than its options (a side panel, a phone): the segments shrink and their words wrap,
+   never clipped by the outline. */
+.seg > .seg-btn { flex: 0 1 auto; min-width: 0; white-space: normal; overflow-wrap: anywhere; }
+
+.seg .seg-btn:not(.active):hover:not(:disabled) {
+  background: var(--bg-subtle);
+  color: var(--text);
+}
+
+.seg-btn.active,
+.seg .seg-btn.active:hover:not(:disabled) {
+  background: var(--accent-subtle);
+  color: var(--accent-text);
+  outline: 1px solid var(--accent-border);
+  outline-offset: -1px;
+}
+
+/* The active segment's own outline would replace the focus ring: restate the
+   one ring (inset, as the segments are joined). */
+.seg-btn:focus-visible {
+  outline: 2px solid var(--focus-ink);
+  outline-offset: -2px;
+}
+
+.seg-sm .seg-btn {
+  min-height: calc(var(--control-sm) - 2px);
+  padding: 0 var(--space-3);
+  font-size: var(--fs-13);
+  line-height: var(--lh-13);
+}
+/* Touch: a segment is 40px on a phone, like every control (the touch block
+   above can't reach these sizes, set here). */
+@media (max-width: 720px) {
+  .seg-btn, .seg-sm .seg-btn { min-height: var(--control-lg); }
+}
+
+.seg-fill { display: flex; width: 100%; }
+.seg-fill .seg-btn { flex: 1 1 0; min-width: 0; }
+/* Stacked (`stack`): one option per row across its column, for a column too
+   narrow to hold the options on one line (the model Calculator's rail). The
+   words stay on one line each instead of wrapping inside a segment. */
+.seg.seg-stack { display: flex; flex-direction: column; width: 100%; }
+.seg.seg-stack > .seg-btn {
+  flex: none; justify-content: flex-start; text-align: left; white-space: nowrap; overflow-wrap: normal;
+  border-right: none; border-bottom: 1px solid var(--border);
+}
+.seg.seg-stack > .seg-btn:last-child { border-bottom: none; }
+
+/* A labelled control: the label sits above, like a form field's. */
+.seg-field {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-1-5);
+  max-width: 100%;
+}
+.seg-label {
+  font-size: var(--fs-13);
+  line-height: var(--lh-13);
+  font-weight: 500;
+  color: var(--text-secondary);
+}
+
+/* Icons (SegmentedControl's option `icon`): beside the label, or alone with
+   `iconOnly` (the label is then the option's name and tooltip). */
+.seg-btn.seg-has-ico { display: inline-flex; align-items: center; justify-content: center; gap: var(--space-1-5); }
+.seg-ico { display: inline-flex; flex: none; }
+.seg-icons .seg-btn { padding: 0 var(--space-2); }
+/* Locked (`disabled`): on show, greyed, the chosen option still marked; it says why. */
+.seg-locked { opacity: 0.55; }
+.seg-locked .seg-btn { cursor: default; }
+.seg.seg-locked .seg-btn:not(.active):hover { background: var(--bg-surface); color: var(--text-secondary); }
+
+/* ChoiceTile: one of a few large choices, each a title and a line saying what
+   it means. A grid: one column (a list) unless `columns`; one column on a phone. */
+.choice-tiles { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--space-2); min-width: 0; }
+.choice-tiles-cols-2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.choice-tiles-cols-3 { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.choice-tiles-cols-auto { grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr)); }
+@media (max-width: 720px) {
+  .choice-tiles-cols-2, .choice-tiles-cols-3, .choice-tiles-cols-auto { grid-template-columns: minmax(0, 1fr); }
+}
+.choice-tiles-head { grid-column: 1 / -1; margin: var(--space-1) 0 0; font-size: var(--fs-12); line-height: var(--lh-12); font-weight: 500; color: var(--text-secondary); }
+.choice-tiles-head:first-child { margin-top: 0; }
+button.choice-tile {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-2);
+  width: 100%;
+  min-width: 0;
+  min-height: 0;
+  height: auto;
+  margin: 0;
+  padding: var(--space-4);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  background: var(--bg-surface);
+  color: var(--text);
+  box-shadow: none;
+  font-family: inherit;
+  font-size: var(--fs-13);
+  font-weight: 400;
+  line-height: var(--lh-13);
+  text-align: left;
+  white-space: normal;
+  cursor: pointer;
+}
+button.choice-tile:hover:not(:disabled) { border-color: var(--accent); background: var(--accent-wash); color: var(--text); }
+button.choice-tile:focus-visible { outline: none; border-color: var(--accent); box-shadow: var(--focus-ring); }
+button.choice-tile.on,
+button.choice-tile.on:hover:not(:disabled) { border-color: var(--accent-border); background: var(--accent-subtle); box-shadow: inset 0 0 0 1px var(--accent); }
+button.choice-tile.on:focus-visible { box-shadow: inset 0 0 0 1px var(--accent), var(--focus-ring); }
+button.choice-tile:disabled { cursor: not-allowed; opacity: 0.55; }
+.choice-tile-text { flex: 1 1 auto; display: flex; flex-direction: column; gap: var(--space-1); min-width: 0; }
+.choice-tile-title { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-1-5); font-size: var(--fs-16); line-height: var(--lh-16); font-weight: 600; overflow-wrap: anywhere; }
+.choice-tile-body { color: var(--text-secondary); overflow-wrap: anywhere; }
+.choice-tile-tick { flex: none; width: 1em; font-weight: 600; color: var(--accent-text); text-align: center; }
+/* size "sm": a list's compact tiles, the title and its line side by side. */
+.choice-tiles-sm { gap: var(--space-1-5); }
+.choice-tiles-sm button.choice-tile { align-items: center; padding: var(--space-2) var(--space-3); }
+.choice-tiles-sm .choice-tile-text { flex-direction: row; flex-wrap: wrap; align-items: baseline; column-gap: var(--space-2); row-gap: 0; }
+.choice-tiles-sm .choice-tile-title { font-size: var(--fs-13); line-height: var(--lh-13); font-weight: 500; }
+.choice-tiles-sm .choice-tile-body { font-size: var(--fs-12); line-height: var(--lh-12); }
+@media (max-width: 720px) {
+  .choice-tiles-sm button.choice-tile { min-height: var(--control-touch); }
+}
+
+.calc-t {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  font-size: var(--fs-13);
+  line-height: var(--lh-13);
+  color: var(--text-secondary);
+}
+
+.calc-t input {
+  background: var(--bg-surface);
+  border: 1px solid var(--border-control);
+  border-radius: var(--radius-md);
+  color: var(--text);
+  padding: var(--space-2) var(--space-3);
+  font-size: var(--fs-14);
+  line-height: var(--lh-14);
+  font-family: inherit;
+  width: 160px;
+}
+
+.calc-t input:focus {
+  outline: none;
+  border-color: var(--accent);
+  box-shadow: var(--focus-ring);
+}
+

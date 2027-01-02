@@ -1,11 +1,12 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { listPositionMissions } from "../api.js";
 import Chip from "./ui/Chip.jsx";
-import { ShowMe } from "./SectionPage.jsx";
+import EmptyState from "./ui/EmptyState.jsx";
 import {
-  canAddMission, noMissionWhy, completesText, covStatus, feedsList, isCovRow, isPhaseRow, isRuleRow, latestOnly, lengthText, pct, phaseLengthText, phaseOfText, phasesText,
-  placeholderTitle, placeholderTone, ruleText,
+  AS_TODAY_TITLE, canAddMission, noMissionWhy, completesText, worksOutWhenOpened, modelsChangedText, covStatus, feedsList, isCovRow, isPhaseRow, isRuleRow, latestOnly, missionLengthText, pct, phaseLengthText, phaseOfText, phasesText,
+  placeholderTitle, placeholderTone, ruleText, newMissionLabel,
 } from "../explorerMissions.js";
+import { keptFigure } from "../missionFigures.js";
 
 // The Explorer's Models tab has each position's missions in its tree, as rows under the model each
 // is flown on (explorerMissions.js nestMissions): the read of every position's RBD missions, each
@@ -37,10 +38,12 @@ export function MissionRollup({ text, onAdd = null, label = "Add a mission" }) {
   const tail = " · Add a mission";
   if (!String(text || "").endsWith(tail)) return text || "";
   if (!onAdd) return text.slice(0, -tail.length);
-  // One inline span, so a flex parent (the heading's roll-up) keeps the space before the button.
+  // One span, so a flex parent (the heading's roll-up) keeps the space before the button; in the
+  // heading's one-line roll-up the words give way first, then the link, each cut with an ellipsis
+  // (AssetExplorer.css), never the link clipped away whole.
   return (
-    <span>
-      {text.slice(0, -tail.length)}{" · "}
+    <span className="mt-rollup-in">
+      <span className="mt-rollup-text">{text.slice(0, -tail.length)}{" · "}</span>
       <button type="button" className="link mt-add-mission" onClick={(e) => { e.stopPropagation(); onAdd(); }}>{label}</button>
     </span>
   );
@@ -52,22 +55,27 @@ export function MissionRollup({ text, onAdd = null, label = "Add a mission" }) {
 export function MissionsLanding({ row, onAdd = null }) {
   const can = canAddMission(row);
   return (
-    <section className="card missions-landing" aria-labelledby="missions-landing-h">
-      <h3 id="missions-landing-h">No missions here</h3>
-      <p>A mission is a saved what-if: this system run through phases over a stretch of time (a 10-hour sortie, a year of use), for the chance it completes and the failures to expect.</p>
-      <div className="missions-landing-actions">
-        {can && onAdd ? <button type="button" onClick={onAdd}>New mission…</button>
-          : !can ? <span className="rim-tquiet">None can be added here yet: {noMissionWhy(row, true)}.</span> : null}
-        <ShowMe help={{ guide: "missions" }}>Read the guide</ShowMe>
-      </div>
-    </section>
+    <EmptyState title="No missions here" guide="missions" className="missions-landing"
+                actions={can && onAdd ? [{ id: "mission-new", label: newMissionLabel(row?.ref?.name), primary: true, onSelect: onAdd }] : []}
+                none={!can ? `None can be added here yet: ${noMissionWhy(row, true)}.` : null}
+                body="A mission is a saved what-if: this system run through phases over a stretch of time (a 10-hour sortie, a year of use), for the chance it completes and the failures to expect." />
   );
+}
+
+// A mission open in the pane with changes not yet saved or calculated: its row and
+// its phases' rows say so, rather than showing the figure worked out before the changes, which
+// reads as final (a one-phase 74.1% with three phases being set up).
+export const UNSAVED_TITLE = "Changed in the mission and not saved: Save (or Calculate) there to work it out with your phases.";
+export const isUnsavedMission = (r, unsavedId) => !!unsavedId && !isCovRow(r) && !isRuleRow(r) && r?.ref?.mission?.id === unsavedId;
+export function UnsavedChip() {
+  return <Chip tone="warning" title={UNSAVED_TITLE}>Not yet worked out with your phases</Chip>;
 }
 
 // One cell of a mission row (r.ref: {mission, rbd}); a phase row (r.ref.phase: {index, of,
 // duration}) has its place in the mission under Phases and its own length under Length, in the
 // mission's unit (the mission's row has their total). A phase's own chance is in the mission, opened.
-export function MissionCell({ r, col }) {
+export function MissionCell({ r, col, unsaved = null }) {
+  if (col.id === "reliability" && isUnsavedMission(r, unsaved)) return <UnsavedChip />;
   // Under a phase: a covariate's value in it (flagged when unset), what it feeds; a rule's state.
   if (isCovRow(r)) {
     const st = covStatus(r.ref.cov);
@@ -92,18 +100,25 @@ export function MissionCell({ r, col }) {
     }
     if (col.id !== "duration") return null;
     const text = phaseLengthText(r.ref.phase, r.ref.mission.unit);
-    return text ? <span className="ml-num">{text}</span> : <span className="rw-blank">—</span>;
+    return text ? <span className="ml-num" title={text}>{text}</span> : <span className="rw-blank">—</span>;
   }
   const m = r.ref.mission;
   switch (col.id) {
     case "phases":
       return <span className="ml-src" title={phasesText(m)}>{phasesText(m)}</span>;
     case "duration":
-      return m.phases ? <span className="ml-num">{lengthText(m.duration, m.unit)}</span> : <span className="rw-blank">—</span>;
+      return m.phases ? <span className="ml-num" title={missionLengthText(m)}>{missionLengthText(m)}</span> : <span className="rw-blank">—</span>;
     case "reliability": {
       const text = completesText(m);
+      const seen = keptFigure(r.ref.rbd.id, m.id, pct);
+      // A design's mission: its items' own figures, over the design's from-new one.
+      if (seen?.items || (!m.result && worksOutWhenOpened(m))) {
+        return seen ? <span className="ml-num" title={seen.title}>{seen.text}</span> : <span className="ml-src" title={AS_TODAY_TITLE}>{text}</span>;
+      }
       if (!m.result) return <span className="rw-blank" title="Open it and Calculate">—</span>;
       if (m.result.reliability == null) return <Chip tone="warning" title={text}>Needs values</Chip>;
+      // A position's model in use changed since it was built: the old figure, said to be out of date.
+      if (m.out_of_date) return <Chip tone="warning" title={m.out_of_date.text}>{text} · out of date</Chip>;
       // Worked out on placeholders: the figure is shown as what it is, never alone.
       if (placeholderTone(m.result)) {
         return <Chip tone={placeholderTone(m.result)} title={placeholderTitle(m.result)}>{text} · placeholders</Chip>;
@@ -136,15 +151,16 @@ export function missionKindText(r) {
 // completes, then its length); Used by the RBD it's flown on (a covariate: the blocks it feeds).
 // The life-model columns (Mean life, B10, Confidence) have nothing for a mission.
 const AS_MISSION = { source: "phases", used: "rbd" };
-export function MissionModelCell({ r, col }) {
+export function MissionModelCell({ r, col, unsaved = null }) {
   if (col.id === "kind") return <span className="ml-kind">{missionKindText(r)}</span>;
   if (col.id === "numbers") {
     if (isCovRow(r) || isRuleRow(r)) return null;
+    if (isUnsavedMission(r, unsaved)) return <UnsavedChip />;
     // Not worked out yet (a mission never calculated, a phase with no result): its length alone.
     const worked = isPhaseRow(r) ? r.ref.result?.waiting || r.ref.result?.completes != null : !!r.ref.mission.result;
     const chance = worked ? MissionCell({ r, col: { id: "reliability" } }) : null;
     const length = isPhaseRow(r) ? phaseLengthText(r.ref.phase, r.ref.mission.unit)
-      : r.ref.mission.phases ? lengthText(r.ref.mission.duration, r.ref.mission.unit) : "";
+      : r.ref.mission.phases ? missionLengthText(r.ref.mission) : "";
     if (!chance && !length) return <span className="rw-blank" title="Open it and Calculate">—</span>;
     return <span className="ml-num">{chance}{chance && length ? " · " : null}{length}</span>;
   }
@@ -152,7 +168,12 @@ export function MissionModelCell({ r, col }) {
 }
 
 // A row's second line on a phone.
-export function missionPhoneRow(r, rollup) {
+export function missionPhoneRow(r, rollup, unsaved = null) {
+  if (isUnsavedMission(r, unsaved)) {
+    const line = isPhaseRow(r) ? [phaseOfText(r.ref.phase), phaseLengthText(r.ref.phase, r.ref.mission.unit)]
+      : [phasesText(r.ref.mission), r.ref.mission.phases ? missionLengthText(r.ref.mission) : null];
+    return { line: line.filter(Boolean).join(" · "), status: <UnsavedChip /> };
+  }
   if (isCovRow(r)) {
     const st = covStatus(r.ref.cov);
     return { line: st.flag ? "" : st.text, status: st.flag === "needs" ? <Chip tone="warning">Needs a value</Chip> : st.flag ? <Chip tone="neutral">Not set</Chip> : null };
@@ -169,10 +190,16 @@ export function missionPhoneRow(r, rollup) {
   if (r.type !== "mission") return { line: rollup || "", status: null };
   const m = r.ref.mission;
   const done = m.result?.reliability != null;
+  const kept = keptFigure(r.ref.rbd.id, m.id, pct);
+  const seen = kept?.items || worksOutWhenOpened(m) ? kept : null;
   return {
-    line: [phasesText(m), m.phases ? lengthText(m.duration, m.unit) : null].filter(Boolean).join(" · "),
-    status: done && placeholderTone(m.result) ? <Chip tone={placeholderTone(m.result)} title={placeholderTitle(m.result)}>{completesText(m)} · placeholders</Chip>
+    line: [phasesText(m), m.phases ? missionLengthText(m) : null].filter(Boolean).join(" · "),
+    status: seen?.items ? <Chip tone="neutral" title={seen.title}>{seen.text}</Chip>
+      : done && m.out_of_date ? <Chip tone="warning" title={m.out_of_date.text}>{completesText(m)} · out of date</Chip>
+      : done && m.result.models_changed ? <Chip tone="warning" title={modelsChangedText(m.result)}>{completesText(m)} · model edited</Chip>
+      : done && placeholderTone(m.result) ? <Chip tone={placeholderTone(m.result)} title={placeholderTitle(m.result)}>{completesText(m)} · placeholders</Chip>
       : done ? <Chip tone="neutral" title="The chance the mission completes">{completesText(m)}</Chip>
+      : seen ? <Chip tone="neutral" title={seen.title}>{seen.text}</Chip>
       : m.result ? <Chip tone="warning">Needs values</Chip> : null,
   };
 }

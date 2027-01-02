@@ -3,6 +3,7 @@ name or serial, each with its site), the items of products, and deleting an item
 (retired, so its history stays; a built item takes its tree; refusals say what to
 do; undo brings both back)."""
 
+from backend.maintenance import runtime as maintenance_runtime
 import mongomock
 import pytest
 
@@ -60,6 +61,14 @@ def test_search_finds_positions_by_tag_and_name_with_their_site(m):
     assert m.asset_search("  ") == {"q": "", "positions": [], "items": [], "positions_total": 0, "items_total": 0}
 
 
+def test_search_finds_a_tag_or_serial_however_it_is_typed(m):
+    ids = _plant(m)
+    for q in ("p101", "P 101", "P-101", "pump p101"):
+        assert [p["id"] for p in m.asset_search(q)["positions"]] == [ids["p1"]], q
+    assert [i["serial"] for i in m.asset_search("sn42")["items"]] == ["SN-42"]
+    assert m.asset_search("p103")["positions"] == []
+
+
 def test_search_finds_items_by_serial_with_where_they_are(m):
     _plant(m)
     item = m.asset_search("sn-42")["items"]
@@ -75,8 +84,11 @@ def test_items_of_products_include_one_whose_tree_was_deleted(m):
     listed = m.product_items_list()["items"]
     assert [i["serial"] for i in listed] == ["Q-7"]
     top = ids["built"]["top_position_id"]
+    item_id = m.current_fitment(top) and m.s.inn(m.org, m.current_fitment(top)["id"], "IN")[0]["id"]
     m.delete_tree("position", top)
-    # The item is still the product's (of its part), so it stays reachable.
+    # Deleting its tree retires the item fitted at the top (7 Dec 2026); undo brings it back, listed.
+    assert m.item(item_id)["retired"] and m.product_items_list()["items"] == []
+    m.restore_deletion(top)
     assert [i["serial"] for i in m.product_items_list()["items"]] == ["Q-7"]
 
 
@@ -125,12 +137,11 @@ def test_the_routes(monkeypatch):
     from backend import config, db
     from backend.auth import get_current_user
     from backend.main import app
-    from backend.routers import maintenance as router
 
     store = GraphStore(":memory:", PROJECTORS)
     monkeypatch.setattr(db, "_db", mongomock.MongoClient()["reliafy_asset_search"])
     monkeypatch.setattr(db, "_simulated", True)
-    monkeypatch.setattr(router, "_store", store)
+    monkeypatch.setattr(maintenance_runtime, "_store", store)
     monkeypatch.setattr(config, "MAINTENANCE_ENABLED", True)
     monkeypatch.setattr(config, "MAINTENANCE_EMAILS", {"s@x.com"})
     app.dependency_overrides[get_current_user] = lambda: {

@@ -1,11 +1,15 @@
 import { useState } from "react";
 import Select from "./Select.jsx";
 import { ResultDetails } from "./ui/ResultSummary.jsx";
-import { formatNumber } from "../format.js";
+import { formatBound, formatCount, formatNumber, formatPercentDecimals, roundSig } from "../format.js";
+import { levelPct } from "../levels.js";
 import { BAND_FILL } from "../plotTheme.js";
-import { lifeBoundText } from "../rbdCalcText.js";
+import { lifeBoundText, reliabilityBoundText, reliabilityIntervalText } from "../rbdCalcText.js";
 import ScrollCue from "./ui/ScrollCue.jsx";
-import { Checkbox } from "./ui/Controls.jsx";
+import { Checkbox, TextInput } from "./ui/Controls.jsx";
+import Field from "./ui/Field.jsx";
+import ColumnTip from "./ui/ColumnTip.jsx";
+import Callout from "./ui/Callout.jsx";
 
 // Confidence band on a non-repairable RBD's reliability (#103): the spread of
 // the system reliability, MTTF and B-lives over draws of the fitted blocks'
@@ -14,22 +18,21 @@ import { Checkbox } from "./ui/Controls.jsx";
 // uncertain, fixed } when asked with { band: { level } }.
 
 const LEVELS = [0.8, 0.9, 0.95, 0.99];
-const pct = (level) => `${Math.round(level * 100)}%`;
+const pct = levelPct;
 
 // What the band is, as RePyability says (band.kind): a confidence band from fits'
 // covariances, a credible band from Bayesian updates' posteriors, or both at once.
 export const bandWord = (band) =>
   band?.kind === "credible" ? "credible" : band?.kind === "mixed" ? "confidence and credible" : "confidence";
 
-const fmtLife = (v) =>
-  v == null ? "beyond the axis" : Math.abs(v) >= 1e-4 || v === 0 ? Number(v.toPrecision(4)).toLocaleString("en-US") : v.toExponential(2);
+// Interval ends at four figures, to tell close values apart.
+const four = (n) => formatNumber(n, { sig: 4 });
 
 // Toggle + level, shown with the calculator's other inputs.
 export function BandControls({ value, onChange }) {
   return (
-    <div className="calc-t rbd-band-controls">
-      <span>Confidence band</span>
-      <div className="rbd-band-row">
+    <Field as="fieldset" label="Confidence band" className="rbd-band-controls">
+      <div className="rbd-band-row cluster flex-nowrap">
         <Checkbox
           className="rbd-band-toggle"
           title="Carry the uncertainty in blocks' fitted models through to the system"
@@ -44,9 +47,10 @@ export function BandControls({ value, onChange }) {
           onChange={(level) => onChange({ ...value, level: Number(level) })}
           options={LEVELS.map((l) => ({ value: l, label: pct(l) }))}
           title="Confidence level"
+          ariaLabel="Confidence level"
         />
       </div>
-    </div>
+    </Field>
   );
 }
 
@@ -64,28 +68,33 @@ export function bandTraces(band, x, active) {
     {
       x, y: upper, mode: "lines", type: "scatter", line: { width: 0 },
       fill: "tonexty", fillcolor: BAND_FILL,
-      name: `${pct(band.level)} ${bandWord(band)} band`, hoverinfo: "skip",
+      // The band drawn is two-sided (the stated answers carry their one-sided bound), and says so.
+      name: `${pct(band.level)} ${bandWord(band)} band (two-sided)`, hoverinfo: "skip",
     },
   ];
 }
 
-// "90%: 115 – 168" under a headline figure; a life (``life``: the MTTF, a
-// B-life) its one-sided lower bound instead, "≥ 115 at 90%" (the app's rule).
-export function BandInterval({ band, interval, life = false }) {
+// The bound under a headline figure, in the design system's row form: a life
+// (``life``: the MTTF, a B-life) its one-sided lower bound, "≥ 1,880 hours ·
+// 90% one-sided" (the app's rule); anything else its two-sided interval,
+// "0.8763–0.9521 · 90% two-sided".
+export function BandInterval({ band, interval, life = false, unit = "" }) {
   if (!band || !interval || (interval.lower == null && interval.upper == null)) return null;
   if (life) {
-    const text = lifeBoundText(interval, band.level);
+    const text = lifeBoundText(interval, band.level, unit);
     return text ? (
-      <div className="rbd-band-iv" title="One-sided lower bound from the fitted models' uncertainty: at least this long, at this confidence">
+      <div className="rbd-band-iv text-muted xs" title="One-sided lower bound from the fitted models' uncertainty: at least this long, at this confidence">
         {text}
       </div>
     ) : null;
   }
-  return (
-    <div className="rbd-band-iv" title={`${pct(band.level)} confidence interval from the fitted models' uncertainty`}>
-      {pct(band.level)}: {fmtLife(interval.lower)} – {fmtLife(interval.upper)}
+  // An interval with an end beyond the axis isn't shown (its level would be wrong).
+  const text = formatBound(null, { lower: interval.lower, upper: interval.upper }, { level: band.level, fmt: four });
+  return text ? (
+    <div className="rbd-band-iv text-muted xs" title={`${pct(band.level)} two-sided interval from the fitted models' uncertainty`}>
+      {text}
     </div>
-  );
+  ) : null;
 }
 
 // Which blocks carried uncertainty, and which were treated as fixed (and why).
@@ -100,7 +109,7 @@ export function BandNote({ band }) {
     byModel.set(key, [...(byModel.get(key) || []), b.label]);
   }
   return (
-    <div className="rbd-band-note" role="status">
+    <Callout tone="info" role="status" className="rbd-band-note">
       {uncertain.length === 0 ? (
         <p>
           <b>No confidence band:</b> no block uses a saved model fitted by maximum likelihood,
@@ -109,11 +118,13 @@ export function BandNote({ band }) {
         </p>
       ) : (
         <p>
-          <b>Shaded: {pct(band.level)} {bandWord(band)} band</b> from {band.n_draws?.toLocaleString()} draws of
+          <b>Shaded: {pct(band.level)} two-sided {bandWord(band)} band</b> from {formatCount(band.n_draws)} draws of
           the fitted models' parameters ({band.kind === "credible" ? "from each Bayesian update's posterior"
             : band.kind === "mixed" ? "from each fit's covariance, and each Bayesian update's posterior"
             : "from each fit's covariance"}). Blocks using the same saved
-          model share each draw. Carrying uncertainty:{" "}
+          model share each draw. The stated reliability and lives take the band's cautious side instead: a one-sided
+          lower bound at {pct(band.level)} (at least this likely to survive, at least this long). The values shown are exact; each bound is read off the draws, each draw worked
+          out exactly (a constant rate from its model page's own exact bounds), so it can move a little from run to run with a different seed. Carrying uncertainty:{" "}
           {[...byModel].map(([model, labels]) => `${labels.join(", ")} (${model})`).join(" · ")}.
         </p>
       )}
@@ -124,19 +135,25 @@ export function BandNote({ band }) {
           fit's confidence.
         </p>
       )}
+      {uncertain.some((b) => b.from_counts) && (
+        <p>
+          One-shot blocks ({uncertain.filter((b) => b.from_counts).map((b) => b.label).join(", ")}) draw their chance per
+          demand from their test counts: each alone gets exactly its fit's one-sided (Clopper-Pearson) bound.
+        </p>
+      )}
       {fixed.length > 0 && (
         <p>
           Treated as fixed: {fixed.map((b) => `${b.label} — ${b.reason}`).join(" · ")}.
         </p>
       )}
-    </div>
+    </Callout>
   );
 }
 
 // Intervals at several targets from the same draws (#325): B-lives (B1, B10,
 // B50 by default) and the reliability at chosen times, each with its point
 // value; editable when ``onChange`` is given ({b_lives, times}).
-const listText = (xs) => (xs || []).map((v) => Number(v.toPrecision(6))).join(", ");
+const listText = (xs) => (xs || []).map((v) => roundSig(v, 6)).join(", ");
 const parseList = (text) => text.split(/[\s,;]+/).filter(Boolean).map(Number);
 
 export function BandTargets({ band, unit, onChange }) {
@@ -150,26 +167,27 @@ export function BandTargets({ band, unit, onChange }) {
   const u = unit ? ` ${unit.toLowerCase()}` : "";
   const rows = [
     ...(targets?.b_lives || []).map((r) => ({
-      key: `b${r.fraction}`, label: `B${Number((r.fraction * 100).toPrecision(3))} life`,
+      key: `b${r.fraction}`, label: `B${formatNumber(r.fraction * 100)} life`,
       value: r.value == null ? "—" : `${formatNumber(r.value)}${u}`,
       // A life: its one-sided lower bound (the app's rule), not a two-sided interval.
-      iv: lifeBoundText(r, band.level) || "—",
+      iv: lifeBoundText(r, band.level, unit) || "—",
     })),
     ...(targets?.reliability || []).map((r) => ({
       key: `t${r.t}`, label: `R(${formatNumber(r.t)}${u})`,
-      value: r.value == null ? "—" : `${(r.value * 100).toFixed(2)}%`,
-      iv: r.lower == null ? "—" : `${(r.lower * 100).toFixed(2)}% – ${(r.upper * 100).toFixed(2)}%`,
+      value: r.value == null ? "—" : formatPercentDecimals(r.value, { decimals: 2 }),
+      // A reliability: its one-sided lower bound by the rule; a result from before it, its two-sided interval.
+      iv: reliabilityBoundText(r.bound, band.level) || reliabilityIntervalText(r.lower, r.upper, band.level) || "—",
     })),
   ];
   return (
     <ResultDetails summary="B-lives and reliability with intervals">
       {rows.length > 0 && (
         <ScrollCue className="rbd-avail-imp-scroll">
-          <table className="calc-table rbd-band-targets">
-            <thead><tr><th>Target</th><th>Best estimate</th><th title="B-lives: the one-sided lower bound. Reliability: the two-sided interval.">{pct(band.level)} bound or interval</th></tr></thead>
+          <table className="table table-numbers">
+            <thead><tr><th>Target</th><th>Best estimate</th><th>{pct(band.level)} lower bound <ColumnTip about={pct(band.level)}>B-lives: at least this long. Reliability: at least this likely to survive. Both one-sided.</ColumnTip></th></tr></thead>
             <tbody>
               {rows.map((r) => (
-                <tr key={r.key}><td className="calc-row-label">{r.label}</td><td>{r.value}</td><td>{r.iv}</td></tr>
+                <tr key={r.key}><td>{r.label}</td><td>{r.value}</td><td>{r.iv}</td></tr>
               ))}
             </tbody>
           </table>
@@ -177,25 +195,21 @@ export function BandTargets({ band, unit, onChange }) {
       )}
       {onChange && (
         <div className="param-fields rbd-band-target-inputs">
-          <label className="param-field rbd-cost-field">
-            <span>B-lives (% failed)</span>
-            <input type="text" value={bText} onChange={(e) => setBText(e.target.value)} placeholder="1, 10, 50" />
-          </label>
-          <label className="param-field rbd-cost-field">
-            <span>Reliability at times</span>
-            <input type="text" value={tText} onChange={(e) => setTText(e.target.value)} placeholder="e.g. 500, 1000" />
-            <small>{unit || "time"} · up to 8</small>
-          </label>
+          <Field label="B-lives (% failed)" size="compact">
+            <TextInput type="text" value={bText} onChange={(e) => setBText(e.target.value)} placeholder="1, 10, 50" />
+          </Field>
+          <Field label="Reliability at times" help={`${unit || "time"} · up to 8`} size="compact">
+            <TextInput type="text" value={tText} onChange={(e) => setTText(e.target.value)} placeholder="e.g. 500, 1000" />
+          </Field>
           <button type="button" className="secondary" disabled={!ok} style={{ alignSelf: "flex-start", marginTop: 22 }}
                   onClick={() => onChange({ b_lives: b, times: ts })}>
             Update
           </button>
         </div>
       )}
-      <p className="muted-line m-0">
-        Every bound and interval comes from the same {band.n_draws?.toLocaleString()} draws of the fitted models, in
-        one run. A B-life gets a lower bound (at least this long, {pct(band.level)} sure); a reliability its
-        two-sided {pct(band.level)} interval.
+      <p className="text-muted m-0">
+        Every bound and interval comes from the same {formatCount(band.n_draws)} draws of the fitted models, in
+        one run. B-lives and reliabilities get a {pct(band.level)} one-sided lower bound.
       </p>
     </ResultDetails>
   );

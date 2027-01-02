@@ -266,9 +266,9 @@ def test_mcp_checks_a_requirement_on_kaplan_meier_and_royston_parmar(env):  # no
     """The life card of a non-parametric (#85) or Royston-Parmar (#63) fit
     carries the requirement check, so the tool takes those models too."""
     t, c = _model()
-    for dist, verdicts in (("kaplan_meier", {"meets", "does_not_meet"}), ("royston_parmar", {"unknown"})):
+    for dist in ("kaplan_meier", "royston_parmar"):  # both bounded: Royston-Parmar's B-lives since SurPyval 0.36
         saved = _ok(_call(env.token[MCP_USER], "change", {"action": "model_fit",
             "distribution": dist, "data": t.tolist(), "censored": c.tolist(), "unit": "cycles", "name": dist}))
         out = _ok(_call(env.token[MCP_USER], "analyse", {"action": "check_life_requirement",
             "model_id": saved["model_id"], "b_life": 10, "life": 1.0}))
-        assert out["verdict"] in verdicts and out["estimate"] > 0
+        assert out["verdict"] in {"meets", "does_not_meet"} and out["estimate"] > 0

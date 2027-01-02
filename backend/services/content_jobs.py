@@ -235,7 +235,7 @@ def _maintenance_graph_step(dry_run: bool) -> dict:
     Neo4j as the graph itself, just touch it. Never fails the job."""
     try:
         from backend.maintenance import mirror as maintenance_mirror
-        from backend.routers.maintenance import get_store
+        from backend.maintenance.runtime import get_store
 
         store = get_store()
         if getattr(store, "mirror", None) is not None:
@@ -271,7 +271,7 @@ def run(db, *, now: datetime | None = None, dry_run: bool = False, updates=None,
         # Reliafy Maintenance's daily run rides on this job (once a day).
         try:
             from backend.maintenance import daily as maintenance_daily
-            from backend.routers.maintenance import get_store
+            from backend.maintenance.runtime import get_store
 
             result["actions"].append(maintenance_daily.run(db, get_store(), today=local.date(), dry_run=dry_run))
         except Exception as exc:  # noqa: BLE001 - one step failing mustn't stop the content job

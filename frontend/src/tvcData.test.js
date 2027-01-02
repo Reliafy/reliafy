@@ -59,6 +59,18 @@ test("problems in plain words", () => {
   assert.match(tvcProblems({ ...ok, e: "mode" }, FACTS, "intervals", 1)[0], /failure-mode column can't/);
 });
 
+test("blank times in a numeric time column are counted, not thrown", () => {
+  const ok = { ...EMPTY, i: "pump", xl: "start_h", xr: "stop_h", c: "censored" };
+  const one = { ...FACTS, stop_h: { ...FACTS.stop_h, blanks: 1 } };
+  assert.deepEqual(tvcProblems(ok, one, "intervals", 1), [
+    "1 row has no time in “stop_h”. Fill them in or delete those rows.",
+  ]);
+  const many = { ...FACTS, start_h: { ...FACTS.start_h, blanks: 1234 } };
+  assert.deepEqual(tvcProblems({ ...EMPTY, i: "pump", x: "start_h", c: "censored" }, many, "timeline", 1), [
+    "1,234 rows have no time in “start_h”. Fill them in or delete those rows.",
+  ]);
+});
+
 test("summary counts items, rows and (interval rows) failures", () => {
   const ok = { ...EMPTY, i: "pump", xl: "start_h", xr: "stop_h", c: "censored" };
   assert.deepEqual(tvcSummaryParts(ok, FACTS, 96, "intervals"), ["30 items", "96 rows", "25 failures"]);

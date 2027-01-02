@@ -134,24 +134,23 @@ def test_the_script_dry_runs_then_applies(m, monkeypatch, capsys):
     assert m.s.node(ORG, keep["top"])["name"] == "Pump"
 
 
-def test_every_process_on_a_shared_mongo_log_rebuilds_after_a_purge():
+def test_every_process_on_a_shared_mongo_log_rebuilds_after_a_purge(shared_mongo):
     """Another Cloud Run instance, already caught up, drops what was erased on its
     next sync; a fresh one replays the tombstones straight through (no gap waits)."""
-    mongo = mongomock.MongoClient()["purge_log"]
-    a = Maintenance(GraphStore(":memory:", PROJECTORS, MongoEventLog(mongo)), ORG)
-    b = GraphStore(":memory:", PROJECTORS, MongoEventLog(mongo))
+    a = Maintenance(GraphStore(":memory:", PROJECTORS, MongoEventLog(shared_mongo())), ORG)
+    b = GraphStore(":memory:", PROJECTORS, MongoEventLog(shared_mongo()))
     keep, drop = _two_trees(a)
     b.sync()
     gone = purge.closure(a.s, ORG, [drop["top"]])
     plan = purge.plan(a.s, ORG, gone)
-    MongoEventLog(mongo).purge(ORG, plan["seqs"], "2026-11-13")
+    MongoEventLog(shared_mongo()).purge(ORG, plan["seqs"], "2026-11-13")
     assert b.node(ORG, drop["top"]) is not None  # not until it syncs
     b.sync()
     assert b.node(ORG, drop["top"]) is None and b.node(ORG, keep["top"])["name"] == "Pump"
     a.s.sync()
     assert a.s.snapshot() == b.snapshot()
     started = time.monotonic()
-    c = GraphStore(":memory:", PROJECTORS, MongoEventLog(mongo))
+    c = GraphStore(":memory:", PROJECTORS, MongoEventLog(shared_mongo()))
     c.sync()
     assert time.monotonic() - started < 5 and c.skipped() == []
     assert c.snapshot() == b.snapshot()

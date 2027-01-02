@@ -21,4 +21,4 @@ Both lines are cut with an ellipsis rather than wrapping, so rows keep one heigh
 - Put the node's own records first, then the rest in the table's order.
 - One cell per row, in a column named for what it is ("Position"). Never a link that leaves the tab: the tree beside it is how you go there (a button that picks the row in the tree is fine).
 
-Used by the Condition monitoring table on a node with positions below it (Monitoring › Life left).
+Used by the Condition monitoring table on a node with positions below it (Monitoring › Life left), and by the Summary's Measurements list, after the node's own counters, for the counters and readings on the parts below it (the roll-up's `points_below`), at the end of each row: cut to 14rem, under the name on a phone.

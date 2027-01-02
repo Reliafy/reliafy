@@ -5,6 +5,7 @@
 // failure rate × k), grace (% of its interval overdue before the impact applies) and where the
 // impact comes from (fitted from history: support_fit.py). Its impact counts in what-ifs and when its interval
 // runs past the reference (support_whatif.py). Pure functions, tested alone.
+import { formatBound, formatNumber } from "./format.js";
 
 export const SUPPORT_SOURCES = [
   ["assumed", "Assumed"],
@@ -19,7 +20,7 @@ export const SUPPORT_HELP = "It doesn't renew the part: it keeps it on the life 
 export const canSupport = (outcome) => !outcome || outcome === "fixed_interval";
 
 const text = (v) => (v == null ? "" : String(v));
-const sig = (k) => Number(Number(k).toPrecision(3)).toLocaleString("en-AU");
+
 
 // The form's fields from a task as read (its `support`, or none).
 export function supportForm(task) {
@@ -42,7 +43,9 @@ export function supportForm(task) {
 export function withFit(f, use) {
   if (!use) return f;
   const ev = use.evidence || {};
-  const range = ev.low != null && ev.high != null ? `, 90% two-sided ${sig(ev.low)} to ${sig(ev.high)}` : "";
+  const k = ev.k ?? use.impact?.k ?? null;
+  const range = ev.low != null && ev.high != null
+    ? `, ${k != null ? `impact ${formatBound(k, { lower: ev.low, upper: ev.high }, { form: "sentence" })}` : formatBound(null, { lower: ev.low, upper: ev.high })}` : "";
   return {
     ...f, supporting: true, k: use.impact?.k != null ? String(use.impact.k) : "", supportSource: "fitted",
     supportEvidence: ev,
@@ -96,7 +99,7 @@ export function supportBody(task, f, opts = {}) {
 
 // "Failure rate × 2 if not done", or "No modelled impact".
 export function impactWords(impact) {
-  return impact?.k != null ? `Failure rate × ${sig(impact.k)} if not done` : "No modelled impact";
+  return impact?.k != null ? `Failure rate × ${formatNumber(impact.k)} if not done` : "No modelled impact";
 }
 
 // The record in words, as the server's supporting.words gives them ("Keeps it on its life:

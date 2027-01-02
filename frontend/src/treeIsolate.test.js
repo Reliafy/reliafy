@@ -76,7 +76,6 @@ test("the words said", () => {
 });
 
 import { incompleteRows, isolateIncompleteOpen, isolateIncompleteItem } from "./treeIsolate.js";
-import { flatten as flat2 } from "./assetTree.js";
 
 test("isolate incomplete rows: the way to what's unfinished opens, the rest closes", () => {
   const rcm = { positions: [
@@ -102,7 +101,7 @@ test("isolate incomplete rows: the way to what's unfinished opens, the rest clos
 
 // ---- Focus here in a tab's tree-table, and Clear focus ---------------------------
 import { focusFrom, focusShown } from "./treeIsolate.js";
-import { filterTasks, graftTasks, taskKey } from "./explorerTasks.js";
+import { filterTasks, graftTasks } from "./explorerTasks.js";
 
 const tasks = [
   { id: "t1", name: "Grease the pump", subject: { id: "pumpA" }, interval: 3, unit: "months", trade: "Fitter" },

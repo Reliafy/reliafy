@@ -5,6 +5,17 @@ import {
   setMyCurrency, setMyTimeZone,
 } from "./api.js";
 import { setWorkspaceTimeZone } from "./workspaceDate.js";
+import { LOCAL_AUTH } from "./firebase.js";
+
+// Whether this browser has a workspace choice stored (api.js keeps it).
+function workspaceChosen() {
+  try {
+    return localStorage.getItem("reliafy.workspace") !== null;
+  } catch {
+    return false;
+  }
+}
+import { asIssued } from "./asIssued.js";
 import { setWorkspaceCurrency } from "./money.js";
 
 const WorkspaceContext = createContext({
@@ -14,6 +25,7 @@ const WorkspaceContext = createContext({
   activeTeam: null,
   refreshTeams: () => {},
   invites: [],
+  offers: [],
   refreshInvites: () => {},
   timeZone: null,
   timeZoneLoaded: false,
@@ -48,13 +60,14 @@ export function WorkspaceProvider({ children }) {
     refreshTeams();
   }, [refreshTeams]);
 
-  // Team invitations waiting for this user's answer (accept or decline).
-  const [invites, setInvites] = useState([]);
+  // Team invitations, and teams whose owner asks this user to be the owner,
+  // waiting for their answer (accept or decline).
+  const [{ invites, offers }, setWaiting] = useState({ invites: [], offers: [] });
   const refreshInvites = useCallback(() => {
     if (!user) return Promise.resolve();
     return shellRead("invites", listTeamInvites)
-      .then((d) => setInvites(d.invites || []))
-      .catch(() => setInvites([]));
+      .then((d) => setWaiting({ invites: d.invites || [], offers: d.offers || [] }))
+      .catch(() => setWaiting({ invites: [], offers: [] }));
   }, [user]);
   useEffect(() => {
     refreshInvites();
@@ -88,6 +101,17 @@ export function WorkspaceProvider({ children }) {
     [],
   );
 
+  // Local accounts: everyone works in the organisation's shared workspace, so
+  // it's where a person starts until they pick another one themselves.
+  useEffect(() => {
+    if (!LOCAL_AUTH || !user || teams === null || workspaceChosen()) return;
+    const org = teams.find((t) => t.organisation);
+    if (org && workspace !== org.id) {
+      persistWorkspace(org.id);
+      setWorkspaceState(org.id);
+    }
+  }, [user, teams, workspace]);
+
   // Drop a stored workspace the user no longer belongs to.
   useEffect(() => {
     if (!user || teams === null || workspace === "personal") return;
@@ -117,6 +141,7 @@ export function WorkspaceProvider({ children }) {
       activeTeam,
       refreshTeams,
       invites,
+      offers,
       refreshInvites,
       timeZone,
       timeZoneLoaded: workspace === "personal" ? personalTimeZone !== undefined : teams !== null,
@@ -126,7 +151,7 @@ export function WorkspaceProvider({ children }) {
       personalCurrency,
       savePersonalCurrency,
     };
-  }, [workspace, setWorkspaceId, teams, refreshTeams, invites, refreshInvites, personalTimeZone,
+  }, [workspace, setWorkspaceId, teams, refreshTeams, invites, offers, refreshInvites, personalTimeZone,
     savePersonalTimeZone, personalCurrency, savePersonalCurrency]);
 
   return <WorkspaceContext.Provider value={value}>{children}</WorkspaceContext.Provider>;
@@ -136,7 +161,8 @@ export function useWorkspace() {
   return useContext(WorkspaceContext);
 }
 
-// The active workspace's currency symbol, for labelling costs (money.js).
+// The active workspace's currency symbol, for labelling costs (money.js); in an issue of a report, the issue's.
 export function useCurrency() {
-  return useContext(WorkspaceContext).currency || "$";
+  const { currency } = useContext(WorkspaceContext);
+  return asIssued()?.currency || currency || "$";
 }

@@ -20,8 +20,9 @@ machine. The baseline becomes a prior with SurPyval's helpers:
 * a belief about a B-life: ``prior.on_quantities(Weibull, B10=around(...), beta=between(...))``.
 
 The results are credible intervals, never confidence bounds: the parameters' are 90%
-two-sided; the B10 and mean life carry a 90% one-sided lower bound ("we're 90% sure the
-B10 is at least ..."), as every life bound in the app does. A saved update keeps its recipe (the data and the prior) and is
+two-sided; the B10 and mean life carry a 90% one-sided lower bound ("Posterior B10: 5,590
+hours (≥ 4,340, 90% one-sided credible)"), as every life bound in the app does. The result's
+words are labelled numbers only, never a reading of them. A saved update keeps its recipe (the data and the prior) and is
 rebuilt by refitting (``rebuild``), about a third of a second, rather than storing the
 posterior grid (megabytes).
 """
@@ -30,15 +31,21 @@ from __future__ import annotations
 
 import io
 import math
+from statistics import NormalDist
 from typing import Any
 
 import numpy as np
 import pandas as pd
 import surpyval as sp
+from backend import exact_exponential
+from backend.numbers import finite_or_none as _f
+from backend.optional import left_out
+from backend.services import model_split
 
 METHOD = "bayesian_update"
 LEVEL = 0.90  # the credible level shown everywhere (alpha 0.10)
 ALPHA = 1 - LEVEL
+Z90 = NormalDist().inv_cdf(1 - ALPHA / 2)  # half a 90% two-sided range, in standard deviations
 GRID = 120  # points on the plotted curves
 
 #: How much to trust the baseline, in words, and the prior width each means.
@@ -56,27 +63,22 @@ LABELS = {"weibull": "Weibull", "exponential": "Exponential", "lognormal": "Logn
 WORDS = {"alpha": "characteristic life", "beta": "shape", "failure_rate": "failure rate", "mu": "log-scale (mu)",
          "sigma": "spread (sigma)"}
 
+#: The same without a symbol, for a list of numbers in brackets.
+SHORT = {**WORDS, "mu": "log-scale", "sigma": "spread"}
+
 
 class BayesError(ValueError):
     """A request the update can't do, said in words."""
 
 
-def _f(v) -> float | None:
-    try:
-        x = float(v)
-    except (TypeError, ValueError):
-        return None
-    return x if math.isfinite(x) else None
-
-
-def num(v) -> str:
-    """A number for a sentence: 3–4 significant figures, thousands separated."""
+def num(v, sig: int | None = None) -> str:
+    """A number for a sentence: 3–4 significant figures (``sig`` to fix it), thousands separated."""
     x = _f(v)
     if x is None:
         return "—"
     if x != 0 and (abs(x) < 0.001 or abs(x) >= 1e9):
         return f"{x:.3g}"
-    sig = 4 if abs(x) >= 1000 else 3
+    sig = sig or (4 if abs(x) >= 1000 else 3)
     r = float(f"{x:.{sig}g}")
     return f"{r:,.0f}" if r == int(r) and abs(r) >= 1 else f"{r:,}"
 
@@ -116,6 +118,7 @@ def baseline_from(db, owners, hidden, spec: dict) -> dict:
             try:
                 live = fitting._MODEL_STORE[models_service._live_cache_id(db, doc.id, owners)]["model"]
             except Exception:  # noqa: BLE001 - without its fit the baseline is its numbers
+                left_out("bayes_life.baseline_from")
                 live = None
         return {"source": "model", "name": doc.name, "distribution": dist, "unit": r.get("unit") or "",
                 "params": {p["name"]: float(p["value"]) for p in r.get("params") or []}, "model_id": doc.id,
@@ -150,7 +153,7 @@ def baseline_from(db, owners, hidden, spec: dict) -> dict:
     names = list(DISTS[dist].parameter_names)
     if any(given.get(n) is None for n in names):
         raise BayesError(f"A {LABELS[dist]} baseline takes {', '.join(names)}.")
-    return {"source": "params", "name": spec.get("name") or f"{LABELS[dist]} ({', '.join(f'{n} {num(given[n])}' for n in names)})",
+    return {"source": "params", "name": spec.get("name") or f"{LABELS[dist]} ({', '.join(f'{SHORT[n]} {num(given[n])}' for n in names)})",
             "distribution": dist, "unit": spec.get("unit") or "", "params": {n: given[n] for n in names}}
 
 
@@ -173,8 +176,11 @@ def about(value: float, low: float, high: float, positive: bool = True):
 
 
 def widened(low: float, high: float, built: tuple[float, float]) -> bool:
-    """Whether the range built (``about``) is wider than the one said, beyond rounding."""
-    return abs(built[0] - low) > 1e-3 * abs(low or 1) or abs(built[1] - high) > 1e-3 * abs(high or 1)
+    """Whether the range built (``about``) is wider than the one said by enough to say so: more than 1% of
+    the range on a side. Bounds rounded to a few figures (27,470 to 73,710 about 45,000 is built 27,472 to
+    73,711) are the range that was said."""
+    enough = 0.01 * abs(float(high) - float(low))
+    return max(abs(built[0] - low), abs(built[1] - high)) > enough
 
 
 def belief_note(base: dict) -> str:
@@ -208,32 +214,79 @@ def priors_for(base: dict, trust: str):
         try:
             return sp.prior.from_model(base["live"], weight=t["weight"])
         except Exception:  # noqa: BLE001 - a fit without a usable covariance: its numbers
+            left_out("bayes_life.priors_for")
             pass
     return sp.prior.from_params(dist, [base["params"][n] for n in dist.parameter_names], within=t["within"])
 
 
-def prior_table(dist_id: str, priors) -> list[dict]:
-    """What the prior says before any data: each parameter's, the B10's and the mean life's
-    median and 90% range. A prior on quantities (a library record's mean life with the shape
-    between two bounds; a B10 belief) is sampled: its quantities are independent beliefs, so
-    drawing each and mapping them to the parameters is the prior exactly, where SurPyval's grid
-    check can fail on the long tail the mean life implies. Everything else is SurPyval's prior
-    check."""
+#: The prior's life quantities: a 90% one-sided lower bound, as every life bound in the app.
+PRIOR_LIVES = ("B10", "mean")
+
+
+def _prior_view(dist_id: str, priors) -> tuple[dict, dict, Any]:
+    """The prior before any data: its table ({quantity: (median, lower, upper)}), its lives' lower bounds and
+    its reliability at an age, a function of the age averaged over the prior (as the fitted one is averaged
+    over the posterior). A prior on quantities (a library record's mean life with the shape between two
+    bounds; a B10 belief) is sampled: its quantities are independent beliefs, so drawing each and mapping
+    them to the parameters is the prior exactly, where SurPyval's grid check can fail on the long tail the
+    mean life implies. Everything else is SurPyval's prior check, read as a model."""
     from surpyval.bayes.prior import OnQuantities
 
     if isinstance(priors, OnQuantities):
-        table = _sampled_table(dist_id, priors)
-    else:
-        table = sp.prior.check(DISTS[dist_id], priors).table
+        draws = _prior_draws(dist_id, priors)
+        if draws is None:
+            return {}, {}, None
+        return *_sampled_table(dist_id, priors, draws), lambda age: np.nanmean(_reliability_of(dist_id, draws, age))
+    chk = sp.prior.check(DISTS[dist_id], priors)
+    return chk.table, _check_lives(chk.model), lambda age: np.ravel(chk.model.sf(float(age)))[0]
+
+
+def prior_table(dist_id: str, priors, view=None) -> list[dict]:
+    """What the prior says before any data: each parameter's median and 90% two-sided range,
+    and the B10's and the mean life's median and 90% one-sided lower bound (a lower bound on
+    life, the rule everywhere: backend/levels.py). ``view``: _prior_view's, when it's at hand."""
+    table, lives, _ = view or _prior_view(dist_id, priors)
     out = []
-    for key in [*DISTS[dist_id].parameter_names, "B10", "mean"]:
-        if key in table:
-            med, lo, hi = table[key]
-            out.append({"name": key, "label": WORDS.get(key, "B10 life" if key == "B10" else "mean life"),
-                        "median": _f(med), "lower": _f(lo), "upper": _f(hi)})
+    for key in [*DISTS[dist_id].parameter_names, *PRIOR_LIVES]:
+        if key not in table:
+            continue
+        med, lo, hi = table[key]
+        row = {"name": key, "label": WORDS.get(key, "B10 life" if key == "B10" else "mean life"),
+               "median": _f(med), "lower": _f(lo), "upper": _f(hi), "level": LEVEL}
+        if key in PRIOR_LIVES:
+            row.update(lower=_f(lives.get(key)), upper=None, bound="lower")
+        out.append(row)
     return out
 
 
+def _prior_at(view, age: float) -> float | None:
+    """The prior's own reliability at ``age``; None where it can't say (the fitted answer stands alone)."""
+    if view is None or view[2] is None:
+        return None
+    try:
+        return _f(view[2](float(age)))
+    except Exception:  # noqa: BLE001 - a prior SurPyval can't evaluate there
+        left_out("bayes_life._prior_at")
+        return None
+
+
+def _check_lives(model) -> dict:
+    """The prior's B10 and mean life 90% one-sided lower bounds, from the prior as a model."""
+    out = {}
+    try:
+        out["B10"] = float(np.ravel(model.quantile_cri(0.1, alpha_ci=ALPHA, bound="lower"))[0])
+    except Exception:  # noqa: BLE001 - a quantile the prior can't bound: shown without one
+        left_out("bayes_life._check_lives")
+        pass
+    try:
+        out["mean"] = float(np.ravel(model.mean_cri(alpha_ci=ALPHA, bound="lower"))[0])
+    except Exception:  # noqa: BLE001 - no mean (a discrete prior): shown without one
+        left_out("bayes_life._check_lives#2")
+        pass
+    return out
+
+
+PRIOR_SEED = 20261109
 PRIOR_DRAWS = 40_000  # samples of a prior on quantities (a few ms; the 5–95% to about 1%)
 
 
@@ -318,22 +371,40 @@ def _quantities_of(dist_id: str, params: dict) -> dict:
     return {"B10": -np.log(0.9) / r, "mean": 1 / r}
 
 
-def _sampled_table(dist_id: str, priors, n: int = PRIOR_DRAWS, seed: int = 20261109) -> dict:
-    """The prior check's table ({quantity: (median, lower, upper)}) from draws of a prior on
-    quantities; empty for a shape of statement not worked out here."""
-    rng = np.random.default_rng(seed)
-    params = _params_from_quantities(dist_id, _draw_quantities(dist_id, priors, n, rng))
+def _reliability_of(dist_id: str, params: dict, age: float) -> np.ndarray:
+    """The chance each parameter draw gives of surviving to ``age``."""
+    from scipy import stats
+
+    if dist_id == "weibull":
+        return np.exp(-(float(age) / params["alpha"]) ** params["beta"])
+    if dist_id == "lognormal":
+        return stats.norm.sf((math.log(float(age)) - params["mu"]) / params["sigma"])
+    return np.exp(-float(age) * params["failure_rate"])
+
+
+def _prior_draws(dist_id: str, priors) -> dict | None:
+    """The parameters of ``PRIOR_DRAWS`` draws of a prior on quantities (the same draws every time)."""
+    rng = np.random.default_rng(PRIOR_SEED)
+    return _params_from_quantities(dist_id, _draw_quantities(dist_id, priors, PRIOR_DRAWS, rng))
+
+
+def _sampled_table(dist_id: str, priors, draws: dict | None = None) -> tuple[dict, dict]:
+    """The prior check's table ({quantity: (median, lower, upper)}, 90% two-sided) and each
+    quantity's 90% one-sided lower bound ({quantity: lower}) from draws of a prior on
+    quantities; both empty for a shape of statement not worked out here."""
+    params = draws if draws is not None else _prior_draws(dist_id, priors)
     if params is None:
-        return {}
+        return {}, {}
     values = {**params, **_quantities_of(dist_id, params)}
-    table = {}
+    table, lower = {}, {}
     for key, v in values.items():
         v = np.asarray(v, dtype=float)
         v = v[np.isfinite(v)]
         if len(v):
-            med, lo, hi = np.quantile(v, [0.5, ALPHA / 2, 1 - ALPHA / 2])
+            med, lo, hi, one = np.quantile(v, [0.5, ALPHA / 2, 1 - ALPHA / 2, ALPHA])
             table[key] = (float(med), float(lo), float(hi))
-    return table
+            lower[key] = float(one)
+    return table, lower
 
 
 # ---- the data ---------------------------------------------------------------------------
@@ -380,18 +451,27 @@ def arrays(rows: list[dict]) -> tuple[np.ndarray, np.ndarray]:
 
 
 def given_rows(x, c) -> list[dict]:
-    """Rows from data given directly (x ages, c flags: 0 failed, 1 still running)."""
+    """Rows from data given directly: x ages (or ``(lower, upper)`` for a failure between two ages),
+    c flags: 0 failed, 1 still running, -1 found failed (some time before the age), 2 failed between two ages."""
     xs = list(x or [])
     cs = list(c or [0] * len(xs))
     if len(xs) != len(cs):
         raise BayesError("x and c must be the same length.")
     rows = []
     for xi, ci in zip(xs, cs):
-        if int(ci) not in (0, 1):
-            raise BayesError("c is 0 (failed) or 1 (still running) for each age.")
+        flag = int(ci)
+        if flag not in (0, 1, -1, 2):
+            raise BayesError("c is 0 (failed), 1 (still running) or -1 (found failed, some time before) for each age.")
+        if flag == 2:
+            pair = list(xi) if isinstance(xi, (list, tuple)) else []
+            lo, hi = (_f(v) for v in pair) if len(pair) == 2 else (None, None)
+            if lo is None or hi is None or not 0 <= lo < hi:
+                raise BayesError("A failure between two ages needs both: the lower first, neither below 0.")
+            rows.append({"x": hi, "xl": lo, "xr": hi, "c": 2, "used": True})
+            continue
         if _f(xi) is None or float(xi) <= 0:
             raise BayesError("Each age must be a number above 0.")
-        rows.append({"x": float(xi), "c": int(ci), "used": True})
+        rows.append({"x": float(xi), "c": flag, "used": True})
     return rows
 
 
@@ -462,39 +542,69 @@ def rebuild(spec: dict):
                 spec.get("unit"))
 
 
-def _moved(base: dict, post: list[dict], rows: list[dict], unit: str) -> str:
-    """What moved the baseline and how far, in words."""
+#: More failures than this are said by their first and last age, not one by one.
+MANY_AGES = 8
+
+
+def _fail_words(fails: list[dict], u: str) -> list[str]:
+    """The failures by how their times are known: "2 failures at 1,400 and 1,900 hours", "1 found failed at
+    6,000 hours (failed before then)", "1 failure between 300 and 600 hours"."""
+    us = f" {u}" if u else ""
+
+    def ages(rows):
+        xs = sorted(r["x"] for r in rows)
+        if len(xs) > MANY_AGES:
+            return f"{num(xs[0])} to {num(xs[-1])}{us}"
+        words = [num(x) for x in xs]
+        return ", ".join(words[:-1]) + (" and " if len(words) > 1 else "") + words[-1] + us
+
+    exact, found, between = ([r for r in fails if r["c"] == c] for c in (0, -1, 2))
+    out = []
+    if exact:
+        out.append(f"{len(exact)} failure{'s' if len(exact) != 1 else ''} at {ages(exact)}")
+    if found:
+        out.append(f"{len(found)} found failed at {ages(found)} (failed some time before)")
+    if between:
+        lo, hi = min(r["xl"] for r in between), max(r["xr"] for r in between)
+        out.append(f"{len(between)} failure{'s' if len(between) != 1 else ''} between two ages, "
+                   f"{num(lo)} to {num(hi)}{us}")
+    return out
+
+
+def _data_words(rows: list[dict], unit: str) -> str:
+    """The data used: "2 failures at 1,400 and 1,900 hours, 2 units still running"."""
     used = [r for r in rows if r.get("used", True)]
     fails = [r for r in used if r["c"] != 1]
+    running = len(used) - len(fails)
+    if not fails:
+        return f"{running} unit{'s' if running != 1 else ''} still running, 0 failures"
+    return "; ".join(_fail_words(fails, _unit_word(unit))) + (
+        f", {running} unit{'s' if running != 1 else ''} still running" if running else "")
+
+
+def _moved(base: dict, post: list[dict], rows: list[dict], unit: str) -> str:
+    """The data used and each parameter before and after, as labelled numbers (no reading of them):
+    "Data: 2 failures at 1,400 and 1,900 hours. Characteristic life: baseline 3,000 hours,
+    posterior 2,650 hours. Shape: baseline 2, posterior 2.03."."""
     u = _unit_word(unit)
-    if fails:
-        ages = sorted(r["x"] for r in fails)
-        at = ", ".join(num(a) for a in ages[:-1]) + (" and " if len(ages) > 1 else "") + num(ages[-1])
-        who = f"{len(fails)} failure{'s' if len(fails) != 1 else ''} at {at}{(' ' + u) if u else ''}"
-    else:
-        who = f"{len(used)} unit{'s' if len(used) != 1 else ''} still running and none failed"
+    text = f"Data: {_data_words(rows, unit)}."
+
+    def with_unit(name, v):
+        return f"{num(v)}{(' ' + u) if name == 'alpha' and u else ''}"
+
     if not base.get("params"):
-        said = [f"{WORDS.get(p['name'], p['name'])} about {num(p['median'])}" for p in post if p["median"] is not None]
-        return f"{who[0].upper()}{who[1:]} gave the belief its numbers: {', '.join(said)}." if said \
-            else f"{who[0].upper()}{who[1:]} gave the belief its numbers."
-    whose = "the prior's " if base.get("params_from") == "prior" else ""
-    parts, still = [], []
+        said = [f"{WORDS.get(p['name'], p['name'])} {with_unit(p['name'], p['median'])}" for p in post
+                if p["median"] is not None]
+        return text + (f" Posterior: {', '.join(said)}." if said else "")
+    before = "prior median" if base.get("params_from") == "prior" else "baseline"
     for p in post:
         b = base["params"].get(p["name"])
         if b is None or p["median"] is None:
             continue
-        change = (p["median"] - b) / b if b else 0
         word = WORDS.get(p["name"], p["name"])
-        if abs(change) < 0.05:
-            still.append(word)
-        else:
-            unit_txt = f" {u}" if p["name"] == "alpha" and u else ""
-            parts.append(f"{'pulled' if change < 0 else 'pushed'} the {word} from {whose}{num(b)}{unit_txt} to about "
-                         f"{num(p['median'])}{unit_txt}")
-    text = who + (" " + " and ".join(parts) if parts else " left the baseline about where it was")
-    if still and parts:
-        text += f"; the {' and the '.join(still)} barely moved"
-    return text + "."
+        text += (f" {word[0].upper()}{word[1:]}: {before} {with_unit(p['name'], b)}, "
+                 f"posterior {with_unit(p['name'], p['median'])}.")
+    return text
 
 
 def chance_at_least(model, p: float, life: float) -> float | None:
@@ -512,10 +622,12 @@ def chance_at_least(model, p: float, life: float) -> float | None:
         pts = np.asarray(post.points, dtype=float)
         w = np.asarray(post.weights, dtype=float) if post.weights is not None else np.ones(len(pts))
     except Exception:  # noqa: BLE001 - a posterior given as draws only
+        left_out("bayes_life.chance_at_least")
         try:
             pts = np.asarray(post.draws(k=20000, random_state=20261112), dtype=float)
             w = np.ones(len(pts))
         except Exception:  # noqa: BLE001 - no chance without either
+            left_out("bayes_life.chance_at_least#2")
             return None
     th = {name: pts[:, j] for j, name in enumerate(post.parameter_names)}
     with np.errstate(all="ignore"):
@@ -526,11 +638,39 @@ def chance_at_least(model, p: float, life: float) -> float | None:
     return _f(float((w[ok] * (vals[ok] >= float(life))).sum() / w[ok].sum()))
 
 
+def prior_failures(dist_id: str, prior: list[dict]) -> float | None:
+    """What an exponential's prior weighs, as the failures that would tell as much: a rate from ``n``
+    failures is uncertain by 1/√n on the log scale, so ``n`` is one over the prior's variance there.
+    None for a family with a shape, whose two parameters have no one count."""
+    row = next((p for p in prior if p["name"] == "failure_rate"), None) if dist_id == "exponential" else None
+    if not row or not (row.get("lower") or 0) > 0 or not (row.get("upper") or 0) > row["lower"]:
+        return None
+    from scipy.stats import norm
+
+    sd = math.log(row["upper"] / row["lower"]) / (2 * norm.ppf((1 + LEVEL) / 2))
+    return _f(1 / sd ** 2)
+
+
+def data_rate(dist_id: str, x, c) -> dict | None:
+    """An exponential's rate from the data alone, beside the prior's and the two together: the failures over the
+    running time, with its exact 90% two-sided interval (exact_exponential.py), as a plain fit gives. None for
+    another family, data with windows in it, or no failures."""
+    c = np.asarray(c)
+    if dist_id != "exponential" or not len(c) or not np.isin(c, (0, 1)).all():
+        return None
+    # ``arrays`` gives each row's age as [lower, upper], the same for an exact age.
+    failures, total = int(np.sum(c == 0)), float(np.sum(np.reshape(x, (len(c), -1))[:, 0]))
+    if not failures or not total > 0:
+        return None
+    ended = exact_exponential.TIME if (c == 1).any() else exact_exponential.FAILURE
+    lower, upper = exact_exponential.rate_interval(exact_exponential.experience(failures, total, ended), ALPHA)
+    return {"value": failures / total, "lower": _f(lower), "upper": _f(upper), "failures": failures, "total_time": total}
+
+
 def update(base: dict, trust: str, rows: list[dict], age: float | None = None,
-           priors=None, subject: str = "the position's best B10", need: float | None = None) -> tuple[Any, dict, Any]:
+           priors=None, need: float | None = None) -> tuple[Any, dict, Any]:
     """The update: (the SurPyval model or None with no data, the result for the reader, the prior).
     ``priors``: built by the caller (a power prior from the class's history: fit_life.py).
-    ``subject``: what the result's words call the B10 (a dataset's fit isn't a position's).
     ``need``: a required B10 (in the data's unit): ``result["need"]`` says the chance it is met."""
     dist_id = base["distribution"]
     if priors is not None:
@@ -544,9 +684,12 @@ def update(base: dict, trust: str, rows: list[dict], age: float | None = None,
     unit = base.get("unit") or ""
     dist = DISTS[dist_id]
     x, c = arrays(rows)
+    view = None
     try:
-        prior = prior_table(dist_id, priors)
+        view = _prior_view(dist_id, priors)
+        prior = prior_table(dist_id, priors, view)
     except Exception:  # noqa: BLE001 - a prior SurPyval can't summarise before data still fits
+        left_out("bayes_life.update")
         prior = []
     if not base.get("params"):
         medians = {p["name"]: p["median"] for p in prior if p["name"] in dist.parameter_names and p["median"] is not None}
@@ -555,23 +698,30 @@ def update(base: dict, trust: str, rows: list[dict], age: float | None = None,
             base = {**base, "params": medians, "params_from": "prior"}
     failures = int(np.sum(c != 1))
     suspensions = int(np.sum(c == 1))
+    found = {k: v for k, v in (("found", int(np.sum(c == -1))), ("between", int(np.sum(c == 2)))) if v}
     t = TRUST.get(trust, TRUST["guide"])
     result = {
         "method": METHOD, "level": LEVEL, "distribution": dist_id, "distribution_label": LABELS[dist_id], "unit": unit,
         "baseline": {k: base.get(k) for k in ("source", "name", "model_id", "params", "params_from")},
         "trust": {"id": trust, **t} if base["source"] != "update" else {"id": "kept", "label": "As the earlier update",
                                                                           "words": "the earlier update's prior"},
-        "counts": {"failures": failures, "suspensions": suspensions}, "prior": prior,
+        "counts": {"failures": failures, "suspensions": suspensions, **found}, "prior": prior,
+        # Where the data sit in time, so an answer past them can say so (as a plain fit's results do).
+        "data_range": model_split.range_of_inputs({"xl": x[:, 0], "xr": x[:, 1], "c": c}) if len(c) else None,
         "rows": rows, "label": label_for(base, failures, suspensions),
+        # What the prior weighs beside the data: the first thing a reviewer asks of an updated rate.
+        "prior_failures": prior_failures(dist_id, prior),
+        "data_rate": data_rate(dist_id, x, c),
     }
     if not len(c):
         # No history: the baseline stands as given (the prior is the answer).
         result.update(posterior=[{**p, "baseline": base["params"].get(p["name"])} for p in prior
                                  if p["name"] in dist.parameter_names],
-                      b10=next(({"point": p["median"], "lower": p["lower"], "upper": p["upper"]}
-                                for p in prior if p["name"] == "B10"), None),
-                      mean=next(({"point": p["median"], "lower": p["lower"], "upper": p["upper"]}
-                                 for p in prior if p["name"] == "mean"), None),
+                      # The prior's lives, with their 90% one-sided lower bounds (prior_table).
+                      b10=next(({"point": p["median"], "lower": p["lower"], "upper": None, "bound": "lower",
+                                 "level": LEVEL} for p in prior if p["name"] == "B10"), None),
+                      mean=next(({"point": p["median"], "lower": p["lower"], "upper": None, "bound": "lower",
+                                  "level": LEVEL} for p in prior if p["name"] == "mean"), None),
                       at_age=None, curves=None, can_save=False,
                       words=f"No history to update with yet: the baseline ({base['name']}) stands as given, with the "
                             "range the trust allows. Add failures or running units first.")
@@ -605,19 +755,32 @@ def update(base: dict, trust: str, rows: list[dict], age: float | None = None,
         # bound, as for a B-life.
         lo_hi = np.ravel(model.cri(float(age), alpha_ci=ALPHA, bound="lower"))
         result["at_age"] = {"age": float(age), "reliability": _f(np.ravel(model.sf(float(age)))[0]),
-                            "lower": _f(lo_hi[0]), "upper": None, "bound": "lower", "level": LEVEL}
+                            "lower": _f(lo_hi[0]), "upper": None, "bound": "lower", "level": LEVEL,
+                            # The prior's own answer at that age: how far the data moved it.
+                            "prior": _prior_at(view, float(age))}
     if need is not None and _f(need) and float(need) > 0:
         # The requirement question in one number: how likely B10 is at least the need.
         result["need"] = {"b": 10, "life": float(need), "chance": chance_at_least(model, 0.1, float(need))}
     result["moved"] = _moved(base, post, rows, unit)
+    result["data_words"] = _data_words(rows, unit)
     u = _unit_word(unit)
     b = result["b10"]
     how = ("its earlier prior" if base["source"] == "update" else "as stated" if base["source"] in ("around", "belief", "library")
            else t["label"].lower())
-    result["words"] = (f"{result['moved']} Starting from {base['name']} ({how}), "
-                       f"{subject} is about {num(b['point'])}{(' ' + u) if u else ''}: we're {LEVEL:.0%} sure "
-                       f"it's at least {num(b['lower'])}{(' ' + u) if u else ''} ({LEVEL:.0%} one-sided credible "
-                       "bound).")
+    prior_b10 = next((p["median"] for p in prior if p["name"] == "B10"), None)
+
+    def with_u(v):
+        return f"{num(v, 3)}{(' ' + u) if u else ''}"
+
+    shape = f". As given: {base['spreads']}" if base.get("spreads") else ""
+    result["prior_words"] = f"{base['name']} ({how}){shape}"
+    weighs = result["prior_failures"]
+    result["words"] = (f"{result['moved']} Prior: {result['prior_words']}."
+                       + (f" The prior weighs as much as about {num(weighs, 2)} failure{'' if weighs == 1 else 's'}; "
+                          f"the data has {failures}." if weighs else "")
+                       + (f" Prior B10: {with_u(prior_b10)}." if prior_b10 is not None else "")
+                       + f" Posterior B10: {with_u(b['point'])} (≥ {with_u(b['lower'])}, "
+                         f"{LEVEL:.0%} one-sided credible).")
     return model, result, priors
 
 
@@ -631,6 +794,7 @@ def curves(model, base: dict, dist_id: str, x_max: float | None = None) -> dict:
         try:
             v = float(np.ravel(model.qf(q))[0])
         except Exception:  # noqa: BLE001 - a quantile that doesn't converge: try a lower one
+            left_out("bayes_life.curves")
             continue
         if math.isfinite(v) and v > 0:
             hi = v
@@ -643,6 +807,7 @@ def curves(model, base: dict, dist_id: str, x_max: float | None = None) -> dict:
         try:
             hi = max(hi, float(np.ravel(base_model.qf(0.99))[0]))
         except Exception:  # noqa: BLE001
+            left_out("bayes_life.curves#2")
             pass
     grid = np.linspace(0, hi, GRID)
     band = np.asarray(model.cri(grid, alpha_ci=ALPHA))
@@ -670,7 +835,7 @@ def plot_for(model, dist_id: str, x, c) -> dict | None:
     dist = DISTS[dist_id]
     try:
         plain = dist.fit(x, c)
-        data = plain.get_plot_data(heuristic="Nelson-Aalen")
+        data = fitting.plot_data(plain, "Nelson-Aalen")
         shaped = fitting._shape_plot(plain, dist)
         params = list(np.ravel(model.params))
         grid = np.asarray(data["x_model"], dtype=float)
@@ -688,6 +853,7 @@ def plot_for(model, dist_id: str, x, c) -> dict | None:
         shaped["empirical"] = fitting._empirical_points(model, data, keep, "Nelson-Aalen")
         return shaped
     except Exception:  # noqa: BLE001 - a plot is a convenience, never a reason not to save
+        left_out("bayes_life.plot_for")
         return None
 
 
@@ -724,6 +890,8 @@ def save(db, owner_id: str, model, result: dict, priors, name: str | None = None
     dist_id = result["distribution"]
     rows = [r for r in result["rows"] if r.get("used", True)]
     xs, cs = arrays(rows)
+    # Found failed at a check, or between two: their times are only known to be before it (the page's "found failed").
+    found = result["counts"].get("found", 0) + result["counts"].get("between", 0)
     label = (name or result["label"]).strip()[:200]
     if dataset is None or not mapping:
         buf = io.StringIO()
@@ -751,10 +919,14 @@ def save(db, owner_id: str, model, result: dict, priors, name: str | None = None
         # mean carry their credible lower bounds (life_bounds knows a Bayesian fit).
         "options": {"how": HOW, **{k: v for k, v in (options or {}).items() if v}},
         "plot": plot_for(model, dist_id, xs, cs),
-        "split": {"failed": result["counts"]["failures"], "running": result["counts"]["suspensions"], "other": 0},
+        "split": {"failed": result["counts"]["failures"] - found, "running": result["counts"]["suspensions"], "other": found},
         "bayes": {"label": result["label"], "baseline": result["baseline"], "trust": result["trust"],
                   "prior": result["prior"], "b10": b10, "mean": mean, "words": result.get("words", "")},
     }
+    if result.get("data_range"):
+        results["data_range"] = result["data_range"]
+    if result.get("one_period") in models_service.ONE_PERIOD:
+        results["one_period"] = result["one_period"]
     if results["plot"] is None:
         results["plot_note"] = plot_note(result["counts"]["failures"])
     life = life_bounds.life_for(model)
@@ -779,6 +951,7 @@ def _sp_version() -> str | None:
     try:
         return version("surpyval")
     except Exception:  # noqa: BLE001
+        left_out("bayes_life._sp_version")
         return None
 
 
@@ -799,6 +972,7 @@ def _upper_time(model, dist_id: str | None) -> float:
         if np.isfinite(t) and t > 0:
             return t
     except Exception:  # noqa: BLE001 - fall back below
+        left_out("bayes_life._upper_time")
         pass
     dist = DISTS.get(dist_id) if dist_id else None
     if dist is None:

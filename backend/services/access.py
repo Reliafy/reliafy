@@ -25,6 +25,7 @@ from backend.config import SAMPLE_OWNER
 from backend.db import get_session
 from backend.schema import FLEET_MODEL_COLLECTIONS, fleet_model_kind
 from backend.services import time_zones
+from backend.clock import utc_now as _utcnow
 
 TEAM_PREFIX = "team:"
 PERSONAL = "personal"
@@ -60,10 +61,6 @@ def timestamps_match(stored, expected_iso: str) -> bool:
         return _to_ms(stored) == _to_ms(expected_iso)
     except (ValueError, TypeError):
         return False
-
-
-def _utcnow() -> datetime:
-    return datetime.now(timezone.utc)
 
 
 def next_updated_at(previous=None) -> datetime:
@@ -126,6 +123,15 @@ def owner_in(owner: str | list[str]) -> list[str]:
     raise TypeError(f"owner must be str or list, got {type(owner)!r}")
 
 
+def list_query(owner_id, shared=frozenset()):
+    """The query behind every list of saved things: what the owner(s) hold
+    (:func:`owner_in`), plus anything shared with the reader by id."""
+    query = {"owner_id": {"$in": owner_in(owner_id)}}
+    if shared:
+        return {"$or": [query, {"_id": {"$in": sorted(shared)}}]}
+    return query
+
+
 def user_teams(db, uid: str) -> list[dict]:
     """Teams the user belongs to (raw docs), newest first."""
     return list(db.teams.find({"members.uid": uid}).sort("created_at", -1))
@@ -142,7 +148,7 @@ class AccessCtx:
     read_owners: list[str]          # every principal the user may read as
     list_owners: str | list[str]    # what list endpoints scope to
     hidden: set[str] = field(default_factory=set)
-    frozen: bool = False            # team workspace whose owner's Pro lapsed
+    frozen: bool = False            # team workspace whose owner has no Pro
     member_view_only: bool = False  # team workspace, but this member isn't Pro
     # Whether get-by-id may fall back to artifacts shared with ``uid``. Off for
     # contexts that act for someone else's view (public links) or that are
@@ -176,8 +182,7 @@ def can_write(ctx: AccessCtx, owner_id: str | None) -> bool:
 
 
 FROZEN_MSG = (
-    "The team owner's Pro plan has lapsed — the team workspace is read-only "
-    "until it's renewed."
+    "This team is read-only until its owner has Pro. Nothing in it is lost."
 )
 
 MEMBER_PRO_MSG = (
@@ -563,7 +568,8 @@ def is_shared_with(db, uid: str, artifact_id: str) -> bool:
 
 
 def team_frozen(db, team: dict, billing_service) -> bool:
-    """A team freezes (read-only) when its owner's Pro lapses.
+    """A team is frozen (read-only) while its owner has no Pro: it lapsed, or
+    the team was handed to someone who hasn't got it.
 
     Admin owners never freeze; with billing disabled nothing freezes.
     """

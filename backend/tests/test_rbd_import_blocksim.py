@@ -647,6 +647,45 @@ def test_block_flags_multiblocks_and_paths_required():
     assert (vote["n"], vote["k"]) == (2, 3)
 
 
+def test_off_gate_and_off_node_cut_their_path_off_matching_the_hand_answer():
+    """A "set as failed" subdiagram or node in one of two parallel paths: the import answers what the
+    other path alone gives, R_b(t) = exp(-t / 1000) for the exponential (mean 1000 h) block b."""
+    t = 300.0
+    hand = math.exp(-t / 1000.0)
+    sub = _diagram(2, "Sub", {1: _blk("x", 2)}, [])
+    blocks = {1: _blk("Start"), 2: _blk("b", 1),
+              3: _blk("S", type_=bs.BT_SUBDIAGRAM, subdiagram=2, off=True), 4: _blk("End")}
+    (imp, _) = bs.convert_project(_project([_diagram(1, "Two", blocks, [(1, 2), (1, 3), (2, 4), (3, 4)]), sub]))
+    gate = next(n for n in imp.graph["nodes"] if n["type"] == "knode")
+    assert gate["data"] == {"state": "failed"}
+    assert _analyse(imp.graph, t) == pytest.approx(hand, rel=1e-9)
+    # The same subdiagram switched back on: both paths count, 1 - (1 - R_b)(1 - R_x), Weibull(500, 2) x.
+    blocks[3] = _blk("S", type_=bs.BT_SUBDIAGRAM, subdiagram=2)
+    (imp, _) = bs.convert_project(_project([_diagram(1, "Two", blocks, [(1, 2), (1, 3), (2, 4), (3, 4)]), sub]))
+    r_x = math.exp(-((t / 500.0) ** 2))
+    assert _analyse(imp.graph, t) == pytest.approx(1 - (1 - hand) * (1 - r_x), rel=1e-9)
+
+    # A node set as failed in front of x cuts x off the same way.
+    blocks = {1: _blk("Start"), 2: _blk("b", 1), 3: _blk("N", type_=bs.BT_NODE, off=True),
+              4: _blk("x", 2), 5: _blk("End")}
+    (imp,) = bs.convert_project(_project([_diagram(1, "Node", blocks, [(1, 2), (1, 3), (3, 4), (2, 5), (4, 5)])]))
+    node = next(n for n in imp.graph["nodes"] if n["type"] == "knode")
+    assert node["data"]["state"] == "failed"
+    assert _analyse(imp.graph, t) == pytest.approx(hand, rel=1e-9)
+
+
+def test_junction_takes_failed_only():
+    from backend.services.rbd_graph import GraphError, check_state
+
+    data = {"state": "failed"}
+    check_state("knode", data, "N")
+    assert data == {"state": "failed"}
+    with pytest.raises(GraphError, match="can only be failed"):
+        check_state("knode", {"state": "working"}, "N")
+    with pytest.raises(GraphError, match="take a state"):
+        check_state("subsystem", {"state": "failed"}, "S")
+
+
 def test_parse_rejects_non_databases_cleanly():
     with pytest.raises(RbdImportError, match="isn't a ReliaSoft project"):
         bs.parse(b"hello world", "x.rsr9")

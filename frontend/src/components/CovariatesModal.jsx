@@ -1,6 +1,8 @@
 import Select from "./Select.jsx";
 import { useEffect, useMemo, useState } from "react";
-import Modal from "./Modal.jsx";
+import FormModal from "./ui/FormModal.jsx";
+import Field from "./ui/Field.jsx";
+import { TextInput } from "./ui/Controls.jsx";
 import SegmentedControl from "./ui/SegmentedControl.jsx";
 import RbdCovariateSchedule, { RbdSchedulePreview } from "./RbdCovariateSchedule.jsx";
 import { withUnit } from "./stressName.js";
@@ -84,29 +86,16 @@ export default function CovariatesModal({
     onApply(draft, schedules);
   };
 
-  const footer = (
-    <>
-      <span className="hint">
-        {blocked ? "Fix the schedule above to apply." : "Constants feed the calculation; schedules are saved with the diagram."}
-      </span>
-      <div className="row m-0">
-        <button className="secondary" onClick={onClose}>
-          Cancel
-        </button>
-        <button onClick={apply} disabled={blocked}>
-          Apply
-        </button>
-      </div>
-    </>
-  );
-
   return (
-    <Modal title="Covariates" onClose={onClose} footer={footer} className="rbd-cov-modal">
-      <p className="hint mt-0">
+    <FormModal title="Covariates" onClose={onClose} className="rbd-cov-modal" submitLabel="Apply"
+               canSubmit={!blocked} missing={blocked ? "Fix the schedule above to apply." : null}
+               note="Constants feed the calculation; schedules are saved with the diagram."
+               onSubmit={apply}>
+      <p className="text-muted m-0">
         These blocks use covariate models. Set each covariate to a constant value, or a schedule over time.
       </p>
       {repairable && (
-        <p className="hint mt-0">
+        <p className="text-muted m-0">
           In this repairable diagram a schedule follows the plant&apos;s clock: a repaired or replaced unit carries on
           under the load in force at that time. Blocks on a schedule are simulated (Pro); the preview shows a first
           unit from new.
@@ -119,8 +108,8 @@ export default function CovariatesModal({
             const mode = modes[node.id]?.[c.name] || "constant";
             return (
               <div className="rbd-cov-row" key={c.name}>
-                <div className="rbd-cov-row-head">
-                  <span className="rbd-cov-name">{withUnit(c.name, c.unit)}</span>
+                <div className="cluster justify-between gap-3">
+                  <span className="text-muted sm">{withUnit(c.name, c.unit)}</span>
                   <SegmentedControl
                     size="sm"
                     label={`${c.name}: constant or schedule`}
@@ -134,19 +123,18 @@ export default function CovariatesModal({
                   />
                 </div>
                 {mode === "constant" ? (
-                  <label className="calc-cov rbd-cov-constant">
-                    <span className="sr-only">{withUnit(c.name, c.unit)}</span>
+                  <Field size="compact" className="rbd-cov-constant" label={withUnit(c.name, c.unit)} labelHidden>
                     {c.type === "category" ? (
                       <Select value={get(node, c)} onChange={(v) => set(node.id, c.name, v)} options={c.options || []} />
                     ) : (
-                      <input
+                      <TextInput
                         type="number"
                         step="any"
                         value={get(node, c)}
                         onChange={(e) => set(node.id, c.name, e.target.value)}
                       />
                     )}
-                  </label>
+                  </Field>
                 ) : (
                   <RbdCovariateSchedule
                     field={withRange(c, seen[node.id]?.ranges?.[c.name])}
@@ -173,7 +161,7 @@ export default function CovariatesModal({
           )}
         </div>
       ))}
-    </Modal>
+    </FormModal>
   );
 }
 

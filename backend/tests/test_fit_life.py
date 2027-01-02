@@ -98,6 +98,16 @@ def test_the_data_choices_and_the_labels(m, db):
         fit_life.fit(m, db, OWNERS, set(), new, method="bayes", distribution="best")
 
 
+def test_an_item_fitted_today_isnt_counted_in_the_class_until_it_has_a_life(m, db):
+    new = _plant(m)
+    spare = m.create_position("Pump D", position_class="Slurry pump")["id"]
+    m.fit(spare, new_item={"name": "Fitted just now"}, on=m.today())
+    got = fit_life.fit(m, db, OWNERS, set(), new, data="class")
+    assert (got["class_history"]["failures"], got["class_history"]["suspensions"]) == (8, 3)
+    assert got["counts"] == {"failures": 8, "suspensions": 3}  # the fit's own
+    assert [r["used"] for r in got["rows"] if r["position_id"] == spare] == [False]
+
+
 def test_both_with_no_class_history_refuses_in_words(m, db):
     lone = m.create_position("Odd pump")["id"]
     _history(m, lone, [200])
@@ -132,7 +142,14 @@ def test_a_refusal_still_carries_the_history(m, db):
     assert ctx["counts"] == {"failures": 1, "suspensions": 1} and len(ctx["rows"]) == 2 and ctx["method"] == "mle"
     plain = fit_life.fit(m, db, OWNERS, set(), new, data="class", method="mle", age=300)
     assert plain["plot"]["scatter"]["x"] and 0 < plain["at_age"]["reliability"] < 1
-    assert plain["at_age"]["lower"] < plain["at_age"]["reliability"] < plain["at_age"]["upper"]
+    # A chance of surviving: its 90% one-sided lower bound (the app's rule), at or above the plotted
+    # two-sided 90% band's lower end there, which is the 95% one-sided bound.
+    at = plain["at_age"]
+    assert at["bound"] == "lower" and at["upper"] is None and 0 < at["lower"] < at["reliability"]
+    import numpy as np
+
+    c = plain["curves"]
+    assert at["lower"] >= float(np.interp(300.0, c["x"], c["sf_lower"])) - 1e-3
 
 
 def test_a_prior_around_a_value_between_two_bounds(m, db):
@@ -192,3 +209,30 @@ def test_the_class_prior_centre_is_fitted_in_the_fit_unit(m, db, monkeypatch):
     new = _plant(m)
     fit_life.fit(m, db, OWNERS, set(), new, data="both", trust="guide")
     assert seen and set(seen) == {"Days"}
+
+
+def test_a_failure_counts_for_its_mode_wherever_the_mode_was_named(m, db):
+    """Three seals failed by the same mode: one named on the replacement, one in a failure report, one at an inspection;
+    and one by another mode. A fit for the mode takes the three as failures, and the fourth as still running then."""
+    pump = m.create_position("Pump", position_class="Slurry pump")["id"]
+    leaks = m.add_failure_mode(pump, "Seal leaks")["id"]
+    day = lambda n: (date(2020, 1, 1) + timedelta(days=n)).isoformat()  # noqa: E731
+    m.fit(pump, new_item={"name": "Seal 1"}, on=day(0))
+    m.remove(pump, on=day(300), reason="failure", failure_mode_id=leaks)
+    m.fit(pump, new_item={"name": "Seal 2"}, on=day(300))
+    m.file_failure_report(pump, "Leaking", occurred_on=day(700), failure_mode_text="Seal leaks")
+    m.remove(pump, on=day(710), reason="planned")
+    m.fit(pump, new_item={"name": "Seal 3"}, on=day(710))
+    wo = m.open_work_order(pump, "Look at the seal")["id"]
+    m.close_work_order(wo, on=day(1200), actions=[{"kind": "inspect", "finding": "found_failed", "failure_mode_id": leaks}])
+    m.remove(pump, on=day(1210), reason="planned")
+    m.fit(pump, new_item={"name": "Seal 4"}, on=day(1210))
+    m.remove(pump, on=day(1500), reason="failure", failure_mode_text="Shaft worn")
+
+    every = m.life_data(pump)
+    assert [(r["c"], r["failure_mode"]) for r in every] == [
+        (0, "Seal leaks"), (0, "Seal leaks"), (2, "Seal leaks"), (0, "Shaft worn")]
+    rows = pm._rows_for(m, every, {"seal leaks"})
+    assert [(r["c"], r["x"]) for r in rows] == [(0, 300), (0, 400), (2, every[2]["x"]), (1, 290)]
+    got = fit_life.fit(m, db, OWNERS, set(), pump, failure_mode_ids=[leaks], distribution="weibull")
+    assert (got["counts"]["failures"], got["counts"]["suspensions"]) == (3, 1)

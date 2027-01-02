@@ -18,6 +18,7 @@ failure data silently", and an undercount says less than the truth.
 
 from __future__ import annotations
 
+from backend.optional import noted
 from typing import Callable, Optional
 
 #: How deep sub-systems are followed (a guard: nesting this deep doesn't happen in practice).
@@ -83,6 +84,7 @@ def tally(graph: dict, resolve_subsystem: Optional[Callable[[str], Optional[dict
             try:
                 sub_graph = resolve_subsystem(sub)
             except Exception:  # noqa: BLE001 - a count never fails a read
+                noted("services.rbd_placeholders.tally")
                 sub_graph = None
             if sub_graph:
                 inner = tally(sub_graph, resolve_subsystem, _seen | {sub}, _depth + 1)

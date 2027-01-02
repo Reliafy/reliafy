@@ -1,5 +1,6 @@
 """Signal channels over the ingest API, the app's routes and the maintenance MCP tool."""
 
+from backend.maintenance import runtime as maintenance_runtime
 from datetime import datetime, timedelta, timezone
 
 import numpy as np
@@ -18,9 +19,8 @@ def _when(h):
 
 def _maintenance(org):
     from backend.maintenance.service import Maintenance
-    from backend.routers import maintenance as router
 
-    return Maintenance(router._store, org)
+    return Maintenance(maintenance_runtime._store, org)
 
 
 def test_the_ingest_api_stores_snapshots_and_reports_repeats(env):
@@ -152,7 +152,7 @@ def test_the_maintenance_tool_edits_bands_and_sets_the_storage_cap(env):
                              high=55, alarm_above=0.5))
         edited = _ok(await _do(client, "maintenance", "signals.update_band", point_id=band["point_id"],
                                warn_above=0.3, clear_limits=["alarm_above"]))
-        cap = _ok(await _do(client, "maintenance", "signals.set_storage_cap", cap_mb=10))
+        cap = _ok(await _do(client, "maintenance", "signals.storage_cap", cap_mb=10))
         storage = _ok(await _do(client, "maintenance", "signal_data.storage"))
         return edited, cap, storage
 

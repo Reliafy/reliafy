@@ -59,7 +59,7 @@ async function plant(request, tag) {
 
 const table = (page) => page.getByRole("treegrid", { name: /and their RCM/ });
 const trow = (page, name) => table(page).getByRole("row", { name: new RegExp(name) });
-const toast = (page) => page.locator(".rcm-toast");
+const toast = (page) => page.locator(".toast-screen");
 const ghost = (page) => page.locator(".rcm-ghost");
 const settled = async (page) => {
   await page.waitForLoadState("networkidle", { timeout: 5_000 }).catch(() => {});

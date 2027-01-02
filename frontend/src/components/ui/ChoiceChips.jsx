@@ -1,5 +1,5 @@
 import { useEffect, useRef } from "react";
-import { chipPick, chipStep, chipTabStop } from "../../choiceChips.js";
+import { chipPick, choiceStep, choiceTabStop } from "../../choiceChips.js";
 import { useField } from "./Field.jsx";
 
 // One choice from a few, as chips (#UI): the Decision dialog's tiles at a
@@ -7,7 +7,8 @@ import { useField } from "./Field.jsx";
 // alone). A radio group: ← → (and ↑ ↓) move and choose, Tab leaves. With
 // `clearable`, choosing the chosen one again clears it.
 //
-//   options   [{value, label, title?}] (title: the chip's tooltip)
+//   options   [{value, label, title?, disabled?}] (title: the chip's tooltip; disabled: greyed and passed over,
+//             with why said beside the chips)
 //   value     the chosen value ("" or null: none)
 //   onChange  (value | "") on a choice
 //   moveOnly  arrows move the focus only; Enter, Space or a click chooses (a
@@ -18,18 +19,18 @@ export default function ChoiceChips({
 }) {
   const box = useRef(null);
   const field = useField();
-  const at = chipTabStop(options, value);
+  const at = choiceTabStop(options, value);
   useEffect(() => {
     if (!autoFocus) return undefined;
     // A frame later: in a popover that is placed (and shown) after it mounts.
     const raf = requestAnimationFrame(() => box.current?.querySelectorAll("[role=radio]")[at]?.focus({ preventScroll: true }));
     return () => cancelAnimationFrame(raf);
   }, []); // eslint-disable-line react-hooks/exhaustive-deps
-  const pick = (v) => { if (!disabled) onChange(chipPick(v, value, clearable)); };
+  const pick = (o) => { if (!disabled && !o.disabled) onChange(chipPick(o.value, value, clearable)); };
   const keys = (e, i) => {
-    const j = chipStep(i, e.key, options.length);
+    const j = choiceStep(options, i, e.key);
     if (j == null) {
-      if (e.key === " " || e.key === "Enter") { e.preventDefault(); e.stopPropagation(); pick(options[i].value); return; }
+      if (e.key === " " || e.key === "Enter") { e.preventDefault(); e.stopPropagation(); pick(options[i]); return; }
       onKeyDown?.(e);
       return;
     }
@@ -45,10 +46,10 @@ export default function ChoiceChips({
         const on = o.value === value;
         return (
           <button key={o.value} type="button" role="radio" aria-checked={on} className={"choice-chip" + (on ? " on" : "")}
-                  tabIndex={i === at ? 0 : -1} disabled={disabled}
+                  tabIndex={i === at ? 0 : -1} disabled={disabled || o.disabled}
                   title={o.title ? `${o.title}${on && clearable ? " (choose it again to clear it)" : ""}`
                     : on && clearable ? "Chosen: choose it again to clear it" : undefined}
-                  onClick={() => pick(o.value)} onKeyDown={(e) => keys(e, i)}>
+                  onClick={() => pick(o)} onKeyDown={(e) => keys(e, i)}>
             {on && <span className="choice-tick" aria-hidden="true">✓</span>}
             {o.label}
           </button>

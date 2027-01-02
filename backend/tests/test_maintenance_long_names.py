@@ -14,6 +14,7 @@ refusal stopped the whole workspace's daily run. Now:
   RCM decision, a copy), it's shortened instead.
 """
 
+from backend.maintenance import runtime as maintenance_runtime
 import logging
 
 import mongomock
@@ -351,8 +352,8 @@ def test_an_import_checks_every_name_before_writing_anything(m):
     with pytest.raises(Invalid) as err:
         importer.run(m, rows)
     message = str(err.value)
-    assert "Row 3: The position's name is at most 200 characters; this one is 397." in message
-    assert "Row 4: The item's name is at most 200 characters; this one is 250." in message
+    assert "Row 3, position: The position's name is at most 200 characters; this one is 397." in message
+    assert "Row 4, item: The item's name is at most 200 characters; this one is 250." in message
     assert len(m.s.log.since(0)) == before  # all or nothing
 
 
@@ -366,7 +367,6 @@ def api(monkeypatch, tmp_path):
     from backend.auth import get_current_user
     from backend.main import app
     from backend.maintenance import photos
-    from backend.routers import maintenance as router
 
     monkeypatch.setattr(config, "AUTH_DISABLED", False)
     monkeypatch.setattr(config, "BILLING_ENABLED", False)
@@ -376,8 +376,8 @@ def api(monkeypatch, tmp_path):
     monkeypatch.setattr(db, "_db", test_db)
     monkeypatch.setattr(db, "_simulated", True)
     store = GraphStore(":memory:", PROJECTORS)
-    monkeypatch.setattr(router, "_store", store)
-    monkeypatch.setattr(router, "_photo_store", photos.FilePhotoStore(str(tmp_path)))
+    monkeypatch.setattr(maintenance_runtime, "_store", store)
+    monkeypatch.setattr(maintenance_runtime, "_photo_store", photos.FilePhotoStore(str(tmp_path)))
     user = {"uid": ORG, "email": "long@example.org", "name": "L", "email_verified": True}
     test_db.users.insert_one({"_id": ORG, "email": "long@example.org", "name": "L", "email_verified": True})
     app.dependency_overrides[get_current_user] = lambda: user

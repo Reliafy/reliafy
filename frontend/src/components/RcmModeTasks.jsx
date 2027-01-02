@@ -1,25 +1,25 @@
 import { useEffect, useId, useRef, useState } from "react";
 import { urlAsk } from "../urlAsks.js";
 import { Link, useLocation } from "react-router-dom";
-import { useConfirm } from "./ConfirmProvider.jsx";
-import { useWorkManagementOn } from "../ConfigProvider.jsx";
+import CounterCheck from "./CounterCheck.jsx";
+import { calculationReplaces, evidenceGone, goneLines, goneSaid, notesWith } from "../evidenceGone.js";
 import { saveErrorText } from "../confirm.js";
-import { DEFAULT_OUTCOMES, INTERVAL_UNITS, TASK_ORDER, allowedChoices, modeAnswers, startUnit, worthLine } from "../decisionCheck.js";
+import { DEFAULT_OUTCOMES, TASK_ORDER, allowedChoices, modeAnswers, startUnit, worthLine } from "../decisionCheck.js";
 import {
   FOUND_EMPTY, OUTCOME_LABEL, ROLE, addableOutcomes, decisionCardLines, decisionRows, decisionWithKind, decisionWithMember, decisionWithNewFirst, isMemberTask, decisionWithoutMember,
-  decisionBody, decisionWithOnFound, decisionWithOutcome, everyText, findsSomething, isCombination, onEventOnly, onlyOnEvent, roleLine, tasksDropped, tasksOf, taskServesTip, taskSharedText, triggerText,
+  decisionWithOnFound, decisionWithTaskEvidence, taskEvidence, decisionWithOutcome, everyText, findsSomething, isCombination, onEventOnly, onlyOnEvent, roleLine, tasksDropped, tasksOf, taskServesTip, taskSharedText, triggerText,
 } from "../rcmWorksheet.js";
 import { getFailureModeIntervalInputs, getStrategyAnalysis, getTaskLsa, saveStrategyAnalysis, updateMaintenanceTask } from "../api.js";
 import { basisAction, basisLine } from "../intervalBasis.js";
-import { appendNotes, calculatorFor, linksEvidence } from "../rcmIntervals.js";
+import { calculatorFor } from "../rcmIntervals.js";
 import IntervalCalculator from "./IntervalCalculator.jsx";
 import { asksInterval, triggerBody, triggerState, triggerWhy } from "../taskTrigger.js";
 import TriggerFields from "./TriggerFields.jsx";
-import { dueText, madeTask, startBody, startWhy, takesStart } from "../taskStart.js";
+import { madeTask, startBody, startWhy, takesStart } from "../taskStart.js";
 import { modeTaskRows, secondTaskHint, taskKey } from "../explorerRcm.js";
 import { explorerPath } from "../assetTree.js";
 import { explorerHere } from "../products.js";
-import { costChangedText, taskCostLine } from "../taskCosts.js";
+import { costChangedText, needsRate, taskCostLine } from "../taskCosts.js";
 import { money } from "../lsaTab.js";
 import { TaskMeasurementField } from "./TaskMeasurement.jsx";
 import TaskChoice from "./TaskChoice.jsx";
@@ -27,14 +27,25 @@ import Chip from "./ui/Chip.jsx";
 import ChoiceChips from "./ui/ChoiceChips.jsx";
 import Field, { SavedMark } from "./ui/Field.jsx";
 import InputGroup from "./ui/InputGroup.jsx";
-import QuantityInput from "./ui/QuantityInput.jsx";
 import { Select, TextArea, TextInput } from "./ui/Controls.jsx";
 import { PlusIcon } from "./icons.jsx";
+import { RowMore } from "./LibRows.jsx";
+import RcmTaskDue from "./RcmTaskDue.jsx";
+import CountsFrom from "./CountsFrom.jsx";
+import { countsExample } from "../countsFrom.js";
+import { PointModal } from "../views/MaintenancePosition.jsx";
 import TaskTwins from "./TaskTwins.jsx";
+import RcmHowOften, { RcmHowOftenFields } from "./RcmHowOften.jsx";
+import { decisionTiming, isCalculated, newRcmHow, rcmHowProblem, rcmTaskBody, takesFirstDate, withCalculated } from "../rcmHowOften.js";
+import { formFromTask, takesAlso } from "../howOften.js";
+import { workspaceToday } from "../workspaceDate.js";
 import { tabPlace } from "../explorerTabs.js";
 import { modeRestorationBody, modeRestorationForm, modeRestorationProblem, restorationWords } from "../taskRestoration.js";
 import { canSupport, COMBINE_HELP, SOURCE_WORD, impactWords, modeSupportBody, supportsMode } from "../taskSupport.js";
 import Switch from "./ui/Switch.jsx";
+import { formatCount } from "../format.js";
+import Loading from "./ui/Loading.jsx";
+import { InlineError } from "./ui/Callout.jsx";
 
 // Step 3 of a failure mode's details, "Proactive task or default action" (the
 // Explorer's RCM tab), edited in place like step 2 (Derryn, 9 Nov 2026: the
@@ -85,6 +96,7 @@ import Switch from "./ui/Switch.jsx";
 //   addStart  a value that, when it changes, opens "Add a task" (the row menu's Add a task…)
 //   onSaid    (text) a few words in the page's status line once something's done
 //   onPick    (key) picks a row in the tree (a task's row)
+//   onBegin   (on) the first task's form is open (true) or not, before anything is decided
 
 // A failure mode's steps as one two-column grid, "step | choice" (Derryn, 9 Nov 2026: "this
 // can be made a lot more dense. Let's try a table layout with step and choice"): one row per
@@ -98,10 +110,12 @@ export const StepLabel = ({ n = null, id, children, saved = 0 }) => (
 
 const SCHEDULED = ["on_condition", "fixed_interval", "failure_finding"];
 const FINDS_HERE = ["on_condition", "failure_finding"];
-const plural = (n, one, many = `${one}s`) => `${n.toLocaleString("en-AU")} ${n === 1 ? one : many}`;
+const plural = (n, one, many = `${one}s`) => `${formatCount(n)} ${n === 1 ? one : many}`;
 // "every 6 months", or "on event: 120 mm on POOL-RAIN" for a task raised by an event.
 const every = (t) => everyText(t);
 const KIND_LABEL = { ...OUTCOME_LABEL, redesign: "Redesign (until the change is made)" };
+// A task name of each kind, shown in the empty box.
+const NAME_EG = { on_condition: "e.g. Look for frayed strands", failure_finding: "e.g. Sound the alarm", fixed_interval: "e.g. Replace the lamp" };
 const LOCKED = "Answer step 2 first: what's worth doing depends on the consequence.";
 // "Task(s) worth doing" is on for a decision with tasks (a kind, or a combination; Derryn,
 // 9 Nov 2026). Tasks linked before any decision don't make it so: a tap adopts them.
@@ -120,16 +134,22 @@ function droppedWords(going) {
 // Takes a task off a failure mode, after asking: a combination's member comes off the
 // decision with its task (the others kept by their task); any other task is retired, or
 // unlinked when it serves other modes too. Resolves true once it's done.
-export async function removeTaskFromMode({ confirm, ops, mode, task, onSaid }) {
+export async function removeTaskFromMode({ ops, mode, task, onSaid }) {
   const d = mode.ref.decision || null;
   const without = d ? decisionWithoutMember(d, task.id) : null;
-  const ok = await confirm({
+  const ask = {
     title: "Remove this task?", body: droppedWords([task]), confirmLabel: task.shared_with ? "Remove from this failure mode" : "Retire the task",
     pendingLabel: "Removing…", failedWhat: "remove it",
-    run: () => (without ? ops.decide(mode, { consequence: mode.ref.consequence || null, decision: without }) : ops.removeTask(mode, task)).then(() => true),
-  });
-  if (ok) onSaid?.(task.shared_with ? "Removed the task from this failure mode." : "Retired the task.");
-  return !!ok;
+  };
+  // One question: this one, or, where the task is on an open work order, the same words with what to do about it.
+  try {
+    await (without ? ops.decide(mode, { consequence: mode.ref.consequence || null, decision: without }, { ask }) : ops.removeTask(mode, task, { ask }));
+  } catch (e) {
+    if (e?.cancelled) return false;
+    throw e;
+  }
+  onSaid?.(task.shared_with ? "Removed the task from this failure mode." : "Retired the task.");
+  return true;
 }
 
 // The interval calculator for a failure mode's tasks: `link(task, kind, fill)` is the
@@ -140,20 +160,26 @@ export async function removeTaskFromMode({ confirm, ops, mode, task, onSaid }) {
 // the calculation as a strategy analysis linked as its evidence.
 // Using a worked-out interval (the calculator's "Use N unit", in a dialog or in place): the interval
 // on the task (or into a form: `fill`), how it was worked out added to the failure mode's notes, and
-// the calculation saved as the decision's evidence when it has none, or when its evidence is an
-// earlier calculation (the new one replaces it: the calculation is kept with the task).
+// the calculation saved as this task's evidence when it has none, or when its evidence is an
+// earlier calculation (the new one replaces it: the calculation is kept with the task). Each task
+// keeps its own: a combination's other tasks keep theirs (decisionWithTaskEvidence).
 export async function applyInterval({ r, ops, task, fill = null, onSaid }, { value, unit, line, analysis }) {
   const d = r.ref.decision || null;
+  const mine = d ? taskEvidence(d, task?.id) : null;
+  const member = !isCombination(d) || d.outcomes.some((o) => o.task_id === task?.id);
   let linked = false;
-  if (d && (linksEvidence(d) || d.evidence?.type === "strategy_analysis")) {
+  let gone = [];
+  const keep = async () => {
+    if (!d || !member || (mine && mine.type !== "strategy_analysis")) return;
     const kept = await saveStrategyAnalysis(analysis.name, analysis.kind, analysis.inputs);
-    await ops.decide(r, { consequence: r.ref.consequence || null, decision: decisionBody(d, { evidence: { type: "strategy_analysis", id: kept.id } }) });
+    await ops.decide(r, { consequence: r.ref.consequence || null, decision: decisionWithTaskEvidence(d, task?.id, { type: "strategy_analysis", id: kept.id }) }, { noted: true });
+    gone = calculationReplaces(d, task?.id, analysis.name);
     linked = true;
-  }
-  if (fill) fill(value, unit);
-  else await ops.editTask(task.id, { interval: value, unit });
-  await ops.set(r, "notes", appendNotes(r.ref.notes, line));
-  onSaid?.(`${fill ? "Put the interval in the form" : "Saved the interval"} and added how it was worked out to the notes${linked ? ", with the calculation" : ""}.`);
+  };
+  // The calculation goes with the interval: kept once the interval's change is agreed, never without it.
+  if (fill) { await keep(); fill(value, unit); } else await ops.editTask(task.id, { interval: value, unit }, { first: keep, mode: r.ref.id });
+  await ops.set(r, "notes", notesWith(r.ref.notes, [...goneLines(gone), line]));
+  onSaid?.(`${fill ? "Put the interval in the form" : "Saved the interval"} and added how it was worked out to the notes${linked ? ", with the calculation" : ""}.${goneSaid(gone)}`);
 }
 
 function useIntervalCalc({ r, ops, can, busy = false, onSaid }) {
@@ -167,7 +193,7 @@ function useIntervalCalc({ r, ops, can, busy = false, onSaid }) {
   };
   const link = (t, kind, fill = null) => (t?.id && can && ops?.editTask && ops?.set && calculatorFor(kind) ? (
     <button type="button" className="link rim-calc" disabled={busy} aria-label={`Calculate how often to do “${t.name}”`}
-            title="Work out the interval from the failure's numbers" onClick={() => setCalc({ task: t, kind, fill })}>
+            title="Calculate the interval from the failure's numbers" onClick={() => setCalc({ task: t, kind, fill })}>
       Calculate…
     </button>
   ) : null);
@@ -176,9 +202,8 @@ function useIntervalCalc({ r, ops, can, busy = false, onSaid }) {
 }
 
 export default function RcmModeTasks({
-  r, ops = null, readOnly = false, addStart = null, onSaid, options = null, why = null, own = null, onPick = null, n = 3,
+  r, ops = null, readOnly = false, addStart = null, onSaid, options = null, own = null, onPick = null, n = 3, onBegin = null,
 }) {
-  const confirm = useConfirm();
   const d = r.ref.decision || null;
   const tasks = tasksOf(r.ref);
   const answers = modeAnswers(r.ref);
@@ -237,8 +262,10 @@ export default function RcmModeTasks({
   // picked on a mode with no task.
   const needsFirst = can && ((d && !isCombination(d) && SCHEDULED.includes(d.outcome) && !tasks.some((t) => t.id) && (!eventTask || scheduling))
     || (first && pick.yes && !scheduledDecision(d)));
+  // The first task's form is up, before there's any decision: the steps over it can give way.
+  useEffect(() => { onBegin?.(first); }, [first]); // eslint-disable-line react-hooks/exhaustive-deps
   const kindsHere = allowedChoices(TASK_ORDER, answers.hidden, answers.consequence);
-  const decide = (decision) => ops.decide(r, { consequence: r.ref.consequence || null, decision });
+  const decide = (decision, more) => ops.decide(r, { consequence: r.ref.consequence || null, decision }, more);
   const errorText = (e) => saveErrorText(e, { offline: navigator.onLine === false });
 
   // A tap in "Which task is worth doing?": saved when it makes a whole decision (run to failure
@@ -286,27 +313,22 @@ export default function RcmModeTasks({
     if (target === undefined) return;
     const decision = target ? decisionWithOutcome(d, tasks, target, next.rtfBasis) : null;
     const going = tasksDropped(d, tasks, target);
-    const said = target ? "Saved the decision." : "Cleared the decision.";
-    if (going.length) {
-      const ok = await confirm({
-        title: target ? "Change the decision?" : "Clear the decision?",
-        body: `${target ? "The new decision schedules no task for" : "With no decision, nothing is scheduled for"} ${going.length === 1 ? "this task" : "these tasks"}. ${droppedWords(going)}`,
-        confirmLabel: target ? "Change the decision" : "Clear the decision",
-        pendingLabel: "Saving…", failedWhat: "save it", run: () => decide(decision).then(() => true),
-      });
-      if (!alive.current) return;
-      if (!ok) { setPick(prev); return; }
-    } else {
-      setBusy(true);
-      try {
-        await decide(decision);
-      } catch (e) {
-        if (alive.current) { setBusy(false); setPick(prev); setFailed(errorText(e)); }
-        return;
-      }
-      if (!alive.current) return;
-      setBusy(false);
+    const said = (target ? "Saved the decision." : "Cleared the decision.") + goneSaid(evidenceGone(d, decision));
+    const ask = going.length ? {
+      title: target ? "Change the decision?" : "Clear the decision?",
+      body: `${target ? "The new decision schedules no task." : "With no decision, nothing is scheduled."} ${droppedWords(going)}`,
+      confirmLabel: target ? "Change the decision" : "Clear the decision",
+      pendingLabel: "Saving…", failedWhat: "save it",
+    } : null;
+    setBusy(true);
+    try {
+      await decide(decision, { ask });
+    } catch (e) {
+      if (alive.current) { setBusy(false); setPick(prev); setFailed(errorText(e)); }
+      return;
     }
+    if (!alive.current) return;
+    setBusy(false);
     setSaved((n) => n + 1);
     onSaid?.(said);
   };
@@ -319,7 +341,7 @@ export default function RcmModeTasks({
     setBusy(true);
     setFailed(null);
     try {
-      await ops.editTask(task.id, body);
+      await ops.editTask(task.id, body, { mode: r.ref.id });
       if (l.found && found !== undefined && found !== (l.found.text || "")) await saveFound(l, found);
       if (alive.current) { setBusy(false); setEditing(null); }
       onSaid?.("Saved the task.");
@@ -331,7 +353,7 @@ export default function RcmModeTasks({
   };
 
   const { link: calcLink, dialog: calcDialog } = useIntervalCalc({ r, ops, can, busy, onSaid });
-  const remove = (t) => removeTaskFromMode({ confirm, ops, mode: r, task: t, onSaid });
+  const remove = (t) => removeTaskFromMode({ ops, mode: r, task: t, onSaid });
 
   // The task rows under this failure mode in the tree: listed here as links to them.
   const rowTasks = new Set(rowsHere.map((x) => x.task.id));
@@ -371,13 +393,11 @@ export default function RcmModeTasks({
         : l.outcome === "rtf" ? "Say what's done when it fails" : null;
     const name = ownHere ? null : role.name;
     const acts = t?.id && can ? (
-      <>
-        <button type="button" className="link" disabled={busy} aria-label={`Edit “${t.name}”`}
-                onClick={() => { setFailed(null); setAdding(false); setEditing(t.id); }}>Edit</button>
-        <button type="button" className="link" disabled={busy}
-                aria-label={t.shared_with ? `Remove “${t.name}” from this failure mode` : `Remove “${t.name}”`}
-                onClick={() => remove(t)}>Remove</button>
-      </>
+      <RowMore name={t.name}
+               actions={[{ id: "edit", label: "Edit…", disabled: busy, reason: busy ? "Saving…" : undefined,
+                           onSelect: () => { setFailed(null); setAdding(false); setEditing(t.id); } }]}
+               deleteLabel={t.shared_with ? "Remove from this failure mode…" : "Remove…"}
+               deleteReason={busy ? "Saving…" : undefined} onDelete={() => remove(t)} />
     ) : null;
     const chips = t && (t.shared_with || t.package);
     const calcHere = role.every ? calcLink(t, l.outcome || t?.outcome || d?.outcome) : null;
@@ -517,8 +537,9 @@ function TaskCosts({ tasks, decision, positionId }) {
   return (
     <div className="rim-costs" role="group" aria-label="What the tasks cost">
       {shown.map((t) => (
-        <p key={t.id} className="lib-date rim-cost">
+        <p key={t.id} className="text-muted rim-cost">
           {taskCostLine(t, money)} <Link to={open(t)}>{t.cost.amount == null ? "Set it" : "Change"}</Link>
+          {needsRate(t.cost) && <> · <Link to={explorerHere(location.pathname, location.search, { sel: t.position_id || positionId, tab: "maintenance", rates: "1" })}>Trade rates…</Link></>}
         </p>
       ))}
       {changed.map((c) => (
@@ -557,26 +578,6 @@ function Row2({ lead, id, children, hideLabel = false }) {
   );
 }
 
-// "every [6] [months]" in row 1: where the card's "· every 6 months" is.
-function EveryInputs({ interval, unit, onInterval, onUnit, busy, invalid = false }) {
-  const units = INTERVAL_UNITS.includes(unit) ? INTERVAL_UNITS : [unit, ...INTERVAL_UNITS];
-  // One control, the number and its unit (QuantityInput), sized to the number and left-aligned.
-  return (
-    <span className="rim-every">
-      <span className="rim-every-word" aria-hidden="true">every</span>
-      <QuantityInput label="Interval" value={interval} onChange={onInterval} units={units} unit={unit} onUnitChange={onUnit}
-                     unitLabel="Interval unit" chars={5} placeholder="e.g. 6" disabled={busy} invalid={invalid} />
-    </span>
-  );
-}
-
-// The reason an interval can't be kept ("" when it can).
-function intervalWhy(raw) {
-  const n = Number(raw);
-  if (String(raw).trim() === "") return "Enter how often: an interval above 0.";
-  return Number.isFinite(n) && n > 0 ? "" : "Enter an interval above 0.";
-}
-
 // A task for the decision not made yet, in the card's shape: with `kinds` (another task
 // for a combination) its kind first as chips; then "New task · Existing task"; row 1 the
 // role and a new task's name and how often (Enter saves), or the picker of a task on
@@ -597,14 +598,19 @@ function NewTaskCard({ r, d, ops, kind: fixed = null, kinds = null, start = {}, 
   });
   const [use, setUse] = useState("new"); // "new" | "existing"
   const [name, setName] = useState(start.name || "");
-  const [interval, setInterval_] = useState(start.interval != null ? String(start.interval) : "");
-  const [unit, setUnit] = useState(() => startUnit(d || {}));
+  const [how, setHow] = useState(() => newRcmHow(d, start)); // how often (RcmHowOften.jsx)
+  const firstUnit = useRef(how.unit).current; // where the unit starts, before anybody chose one
   const [choices, setChoices] = useState(null);
   const [picked, setPicked] = useState("");
   const [found, setFound] = useState("");
   // "First due", folded behind a link: most tasks start one interval from today.
   const [dueOpen, setDueOpen] = useState(false);
   const [due, setDue] = useState("");
+  const [counts, setCounts] = useState("done"); // what the next one counts from (countsFrom.js)
+  // "Calculate…" before the task exists: the calculator beneath the form, its answer in the interval
+  // box; the calculation is kept as the task's evidence once it's saved with that interval.
+  const [calcOpen, setCalcOpen] = useState(false);
+  const [worked, setWorked] = useState(null);
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState(null);
   const [tried, setTried] = useState(false);
@@ -620,11 +626,13 @@ function NewTaskCard({ r, d, ops, kind: fixed = null, kinds = null, start = {}, 
       (e) => { if (on) { setChoices([]); setFailed(saveErrorText(e, { offline: navigator.onLine === false })); } });
     return () => { on = false; };
   }, [use, choices, ops, r]);
-  const n = Number(interval);
-  const asksDue = scheduled && use === "new" && takesStart({ unit });
+  const asksDue = scheduled && use === "new" && takesFirstDate(how);
+  const asksCounts = scheduled && use === "new" && takesAlso(how); // a pattern keeps its own dates
   const why = !kind ? "Choose the kind of task." : !scheduled ? null
     : use === "existing" ? (picked ? null : "Choose a task.")
-      : !name.trim() ? "Name the task." : intervalWhy(interval) || (asksDue && startWhy(due)) || null;
+      : !name.trim() ? "Name the task." : rcmHowProblem(how) || (asksDue && startWhy(due)) || null;
+  const canWork = scheduled && use === "new" && !!calculatorFor(kind) && !!ops?.set;
+  useEffect(() => { setCalcOpen(false); setWorked(null); }, [kind, use]);
   const hint = kinds && scheduled && use === "new" ? secondTaskHint(r) : null;
   const here = r.ref.position_id;
   const save = async (e) => {
@@ -634,32 +642,42 @@ function NewTaskCard({ r, d, ops, kind: fixed = null, kinds = null, start = {}, 
     const said = findsSomething(kind) && found.trim() ? { on_found: found.trim() } : {};
     const member = !scheduled ? { outcome: kind }
       : use === "existing" ? { outcome: kind, task_id: picked, ...said }
-        : { outcome: kind, task: name.trim(), interval: n, interval_unit: unit, ...said };
+        : { outcome: kind, task: name.trim(), ...decisionTiming(how, workspaceToday(), asksDue ? due.trim() : ""), ...said,
+          ...(asksCounts && counts === "plan" ? { counts_from: "plan" } : {}) };
     setBusy(true);
     setFailed(null);
     const before = [...(r.ref.tasks || []), ...(r.ref.decision?.tasks || [])].map((t) => t.id);
     try {
       const out = await onSave(member);
-      // A first due date: set on the task just made (the decision makes it; then its start).
-      const made = asksDue && due.trim() ? madeTask(before, out, member.task) : null;
-      if (made) await ops.editTask(made.id, startBody(due));
+      let done = use === "existing" && scheduled ? "Linked the task." : "Added the task.";
+      const gone = goneSaid(evidenceGone(d, out?.decision));
+      if (canWork && isCalculated(how, worked)) {
+        const task = madeTask(before, out, member.task);
+        // The task is made whatever happens here: what couldn't be kept is said, not refused.
+        done = await applyInterval({ r: { ...r, ref: { ...r.ref, ...out } }, ops, task, fill: () => {} }, worked)
+          .then(() => "Added the task, with how its interval was worked out.",
+            (err) => `Added the task. Its calculation wasn't kept: ${saveErrorText(err, { offline: navigator.onLine === false })}`);
+      }
       if (alive.current) setBusy(false);
-      onDone?.(use === "existing" && scheduled ? "Linked the task." : "Added the task.");
+      onDone?.(done + gone);
     } catch (err) {
       if (!alive.current) return;
       setBusy(false);
       setFailed(saveErrorText(err, { offline: navigator.onLine === false }));
     }
   };
+  const timed = scheduled && use === "new"; // its How often fields are beneath, so its buttons come last
   const acts = (
     <>
       {onCancel && <button type="button" className="secondary sm" onClick={onCancel} disabled={busy}>Cancel</button>}
-      <button type="submit" className="sm" disabled={busy} aria-busy={busy || undefined}>
+      {/* While the calculator is open, its Use is the one primary. */}
+      <button type="submit" className={calcOpen ? "secondary sm" : "sm"} disabled={busy} aria-busy={busy || undefined}>
         {busy ? "Saving…" : use === "existing" && scheduled ? "Link task" : "Save"}
       </button>
     </>
   );
   return (
+    <>
     <form className="rim-tform rim-addform rim-onecard" onSubmit={save}
           onKeyDown={(e) => {
             if (e.key !== "Escape" || !onCancel || busy) return;
@@ -681,19 +699,22 @@ function NewTaskCard({ r, d, ops, kind: fixed = null, kinds = null, start = {}, 
           )}
         </div>
       )}
-      <Row1 lead={ROLE[kind]?.lead} acts={acts}>
+      <Row1 lead={ROLE[kind]?.lead} acts={timed ? null : acts}>
         {!kind ? (
           <span className="rim-empty">Choose the kind of task first.</span>
         ) : !scheduled ? (
           <span className="rim-empty">the other task stands in until the change is made. Say what's to change in Notes and rationale, under the title.</span>
         ) : use === "new" ? (
           <>
-            <TextInput className="rim-in-name" value={name} readOnly={busy} placeholder="e.g. Replace the acid pump" aria-label="Task"
+            <TextInput className="rim-in-name" value={name} readOnly={busy} placeholder={NAME_EG[kind] || "e.g. Replace the lamp"} aria-label="Task"
                        aria-invalid={tried && !name.trim() ? "true" : undefined} onChange={(e) => setName(e.target.value)} />
-            <EveryInputs interval={interval} unit={unit} onInterval={setInterval_} onUnit={setUnit} busy={busy}
-                         invalid={tried && !!intervalWhy(interval)} />
+            {canWork && (
+              <button type="button" className="link" disabled={busy} aria-expanded={calcOpen} onClick={() => setCalcOpen((o) => !o)}>
+                {calcOpen ? "Close the calculator" : "Calculate…"}
+              </button>
+            )}
           </>
-        ) : choices === null ? <span className="rim-empty">Reading the tasks…</span> : choices.length === 0 ? (
+        ) : choices === null ? <Loading inline label="Reading the tasks…" /> : choices.length === 0 ? (
           <span className="rim-empty">No other task on this position or above it: choose New task.</span>
         ) : (
           <Select className="rim-in-name" value={picked} disabled={busy} onChange={(e) => setPicked(e.target.value)} aria-label="Existing task">
@@ -706,30 +727,56 @@ function NewTaskCard({ r, d, ops, kind: fixed = null, kinds = null, start = {}, 
           </Select>
         )}
       </Row1>
+      {timed && (
+        <RcmHowOftenFields value={how} onChange={setHow} first={asksDue ? due : ""} positionId={here} disabled={busy}
+                           problem={tried ? rcmHowProblem(how) : null} />
+      )}
       {scheduled && findsSomething(kind) && (
         <Row2 lead={ROLE[kind].then} id={foundId}>
           <TextInput id={foundId} value={found} readOnly={busy} placeholder={FOUND_EMPTY} maxLength={500} onChange={(e) => setFound(e.target.value)} />
         </Row2>
       )}
-      {asksDue && (dueOpen ? (
-        <Row2 lead="First due" id={dueId}>
-          <TextInput id={dueId} type="date" value={due} readOnly={busy} autoFocus
-                     aria-invalid={tried && startWhy(due) ? "true" : undefined} onChange={(e) => setDue(e.target.value)} />
-        </Row2>
+      {(asksDue || asksCounts) && (dueOpen ? (
+        <>
+          {asksDue && (
+            <Row2 lead="First due" id={dueId}>
+              <TextInput id={dueId} type="date" value={due} readOnly={busy} autoFocus
+                         aria-invalid={tried && startWhy(due) ? "true" : undefined} onChange={(e) => setDue(e.target.value)} />
+            </Row2>
+          )}
+          {asksCounts && (
+            <CountsFrom value={counts} onChange={setCounts} disabled={busy}
+                        example={countsExample({ value: counts, every: how.every, unit: how.unit,
+                          firstDue: asksDue && !startWhy(due) ? due : "", today: workspaceToday() })} />
+          )}
+        </>
       ) : (
         <button type="button" className="link rim-tquietlink" disabled={busy} onClick={() => setDueOpen(true)}>
-          Set when it's first due…
+          {!asksDue ? "Set what the next one counts from…" : asksCounts ? "Set when it's first due, or what the next one counts from…"
+            : "Set when it's first due…"}
         </button>
       ))}
-      {(hint || (use === "existing" && scheduled) || failed || (tried && why && !busy)) && (
+      {/* Only a unit of use. With a limit by the calendar beside it, it's due by date all the same. */}
+      {scheduled && use === "new" && !calcOpen && <CounterCheck positionId={here} unit={how.type === "hours" ? how.unit : null} byDate={takesFirstDate(how)} />}
+      {(hint || (use === "existing" && scheduled) || failed || (tried && why && !busy && why !== rcmHowProblem(how))) && (
         <div className="rim-r3">
-          {hint && <p className="rw-fhelp">{hint}</p>}
-          {use === "existing" && scheduled && <p className="rw-fhelp">It keeps its own interval for every failure mode it serves.</p>}
+          {hint && <p className="rw-fhelp text-muted xs">{hint}</p>}
+          {use === "existing" && scheduled && <p className="rw-fhelp text-muted xs">It keeps its own interval for every failure mode it serves.</p>}
           {failed && <p className="field-error" role="alert">{failed}</p>}
-          {tried && why && !busy && <p className="rim-why">{why}</p>}
+          {tried && why && !busy && why !== rcmHowProblem(how) && <p className="rim-why text-muted xs">{why}</p>}
         </div>
       )}
+      {timed && <div className="cluster justify-end">{acts}</div>}
     </form>
+    {canWork && calcOpen && (
+      <IntervalCalculator inline r={r} task={{ name, unit: start.interval || how.every !== "" || how.unit !== firstUnit ? how.unit : null }} kind={kind} onClose={() => setCalcOpen(false)}
+                          onUse={async (payload) => {
+                            setHow((h) => withCalculated(h, payload.value, payload.unit));
+                            setWorked(payload);
+                            setCalcOpen(false);
+                          }} />
+    )}
+    </>
   );
 }
 
@@ -743,8 +790,7 @@ function NewTaskCard({ r, d, ops, kind: fixed = null, kinds = null, start = {}, 
 function TaskEditCard({ r, task, lead, busy, failed, found = null, calculate = null, onCancel, onSubmit }) {
   const d = r.ref.decision;
   const [name, setName] = useState(task?.name || "");
-  const [interval, setInterval_] = useState(task?.interval != null ? String(task.interval) : "");
-  const [unit, setUnit] = useState(task?.unit || startUnit(d || {}));
+  const [how, setHow] = useState(() => formFromTask(task?.unit ? task : { ...task, unit: startUnit(d || {}) }));
   const [foundText, setFoundText] = useState(found?.text || "");
   // The kind of task is the decision's (the chip in step 3), never asked again here.
   const outcome = task?.outcome || (d && SCHEDULED.includes(d.outcome) ? d.outcome : "");
@@ -761,13 +807,11 @@ function TaskEditCard({ r, task, lead, busy, failed, found = null, calculate = n
     el?.focus();
     if (el) el.scrollLeft = 0;
   }, []);
-  const n = Number(interval);
   const timed = asksInterval(trig);
-  const intervalOk = !timed || (interval.trim() !== "" && Number.isFinite(n) && n > 0);
-  const can = !!name.trim() && intervalOk && !triggerWhy(trig) && !busy && !meas.error;
+  const howWhy = timed ? rcmHowProblem(how) : null;
+  const can = !!name.trim() && !howWhy && !triggerWhy(trig) && !busy && !meas.error;
   const why = busy ? null : !name.trim() ? "Name the task first."
-    : timed && interval.trim() === "" ? "Enter how often: an interval above 0."
-    : !intervalOk ? "Enter an interval above 0." : triggerWhy(trig) || (meas.error ? "Settle the measurement first." : null);
+    : howWhy || triggerWhy(trig) || (meas.error ? "Settle the measurement first." : null);
   const acts = (
     <>
       <button type="button" className="secondary sm" onClick={onCancel} disabled={busy}>Cancel</button>
@@ -778,21 +822,18 @@ function TaskEditCard({ r, task, lead, busy, failed, found = null, calculate = n
     <form className="rim-tform rim-onecard" aria-label={`Change “${task?.name || "the task"}”`} onSubmit={(e) => {
       e.preventDefault();
       if (!can) return;
-      onSubmit({ name: name.trim(), ...(timed ? { interval: n, unit } : {}), outcome: outcome || null,
+      onSubmit({ name: name.trim(), ...(timed ? rcmTaskBody(how, task, workspaceToday()) : {}), outcome: outcome || null,
         instructions: instructions.trim(), ...(timed ? meas.body || {} : {}), trigger: triggerBody(trig) },
       found ? foundText.trim() : undefined);
     }}>
-      <Row1 lead={lead} acts={acts}>
+      <Row1 lead={lead}>
         <TextInput ref={nameBox} className="rim-in-name" value={name} readOnly={busy} aria-label="Task"
                    placeholder="What to do, e.g. Replace the acid pump" onChange={(e) => setName(e.target.value)} />
         {timed ? (
-          <>
-            <EveryInputs interval={interval} unit={unit} onInterval={setInterval_} onUnit={setUnit} busy={busy}
-                         invalid={interval.trim() !== "" && !(Number.isFinite(n) && n > 0)} />
-            {calculate?.((value, u) => { setInterval_(String(value)); setUnit(u); })}
-          </>
+          calculate?.((value, u) => setHow((x) => withCalculated(x, value, u)))
         ) : <span className="rim-tevery">on an event (below)</span>}
       </Row1>
+      {timed && <RcmHowOftenFields value={how} onChange={setHow} task={task} positionId={task?.position_id || r.ref.position_id} disabled={busy} />}
       {found && (
         <Row2 lead={found.label} id={foundId}>
           <TextInput id={foundId} value={foundText} readOnly={busy} placeholder={FOUND_EMPTY} maxLength={500}
@@ -801,7 +842,7 @@ function TaskEditCard({ r, task, lead, busy, failed, found = null, calculate = n
       )}
       <div className="rim-r3">
         {task?.shared_with ? (
-          <p className="rw-fhelp">It also serves {plural(task.shared_with, "other failure mode")}: the change applies to all of them.</p>
+          <p className="rw-fhelp text-muted xs">It also serves {plural(task.shared_with, "other failure mode")}: the change applies to all of them.</p>
         ) : null}
         {/* What raises the task is the interval unless asked otherwise: a quiet link swaps
             to an event (a reading past a limit, or a logged event) and back (Derryn, 9 Nov 2026). */}
@@ -812,15 +853,16 @@ function TaskEditCard({ r, task, lead, busy, failed, found = null, calculate = n
                          onBack={() => setTrig((x) => ({ ...x, mode: "interval" }))} />
         )}
         {task?.id && timed && (
-          <TaskMeasurementField taskId={task.id} unit={unit} disabled={busy} onChange={(body, error) => setMeas({ body, error })} />
+          <TaskMeasurementField taskId={task.id} unit={how.unit} disabled={busy} onChange={(body, error) => setMeas({ body, error })} />
         )}
         {meas.error && <p className="field-error" role="alert">{meas.error}</p>}
         <Field label="Instructions" optional>
           <TextArea value={instructions} readOnly={busy} onChange={(e) => setInstructions(e.target.value)} />
         </Field>
         {failed && <p className="field-error" role="alert">{failed}</p>}
-        {why && <p className="rim-why">{why}</p>}
+        {why && <p className="rim-why text-muted xs">{why}</p>}
       </div>
+      <div className="cluster justify-end">{acts}</div>
     </form>
   );
 }
@@ -883,7 +925,7 @@ function Instructions({ text }) {
   }, [text, open]);
   return (
     <>
-      <span ref={box} className={"rim-tinst" + (open ? "" : " clamped one")}>{text}</span>
+      <span ref={box} className={"rim-tinst text-muted sm" + (open ? "" : " clamped one")}>{text}</span>
       {(long || open) && (
         <button type="button" className="link rim-tmore" aria-expanded={open} onClick={() => setOpen((o) => !o)}>
           {open ? "Show less" : "Show all"}
@@ -923,7 +965,7 @@ export function KindChip({ mode, task, kind, ops = null, can = false, onSaid = n
     try {
       if (decision) await ops.decide(mode, { consequence: mode.ref.consequence || null, decision });
       else await ops.editTask(task.id, { outcome: next });
-      onSaid?.(`Made “${task.name}” ${String(OUTCOME_LABEL[next] || next).toLowerCase()}.`);
+      onSaid?.(`Made “${task.name}” ${String(OUTCOME_LABEL[next] || next).toLowerCase()}.${decision ? goneSaid(evidenceGone(d, decision)) : ""}`);
     } catch (e) {
       setFailed(saveErrorText(e, { offline: navigator.onLine === false }));
     } finally {
@@ -966,7 +1008,7 @@ function TaskList({ r, lines, label, onPick, ops = null, can = false, onSaid = n
                 </button>
               ) : <span title={name}>{name}</span>}
             </span>
-            <span className="rim-tl-when">{when || ""}</span>
+            <span className="rim-tl-when text-muted sm">{when || ""}</span>
             <span className="rim-tl-chips">
               {t.shared_with ? <Chip title={taskServesTip(t)}>{taskSharedText(t)}</Chip> : null}
               {t.package && (
@@ -991,20 +1033,21 @@ function TaskList({ r, lines, label, onPick, ops = null, can = false, onSaid = n
 // (its instructions, labour, tools) is the LSA's, so no instructions here (Logistics links
 // there). These are its first rows, each kept as you go:
 // - Kind: the kind chip-select (only the kinds the decision diagram allows for the mode);
-// - Interval: "every [N] [unit]" edited in place (kept on Enter, leaving it or a new unit),
+// - Interval: how often in words, and Change… opens the How often control (RcmHowOften.jsx);
 //   Calculate…, and the quiet "Raise it on an event instead…" (the event's fields appear
 //   beneath only when chosen); a task by use says what it counts, changed beneath too;
 // - Then, if found (on condition; "Then, if failed" for failure finding): the response.
 // Based on, Serves and Logistics are the rows Details adds after them.
 //   r     the task's row; mode: its failure mode's row (the decision and the saves go through it)
 //   ops   the Explorer's ops (editTask, decide, set)
-export function RcmTaskSections({ r, mode, ops, readOnly = false, onSaid, basis = null }) {
+export function RcmTaskSections({ r, mode, ops, readOnly = false, onSaid, basis = null, rows = null, toolsAt = 0, onTools = null }) {
   const t = r.ref.task || {};
   const outcome = r.ref.outcome || null;
   const d = mode?.ref.decision || null;
   const can = !readOnly && !!ops?.editTask;
   const location = useLocation();
   const [twinCheck, setTwinCheck] = useState(null); // an interval just changed: the same task elsewhere
+  const [counted, setCounted] = useState(0); // counters added here: the due date is read again
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState(null);
   const [saved, setSaved] = useState({});
@@ -1016,7 +1059,7 @@ export function RcmTaskSections({ r, mode, ops, readOnly = false, onSaid, basis 
     setBusy(true);
     setFailed(null);
     try {
-      await ops.editTask(t.id, body);
+      await ops.editTask(t.id, body, { mode: mode?.ref.id });
       setBusy(false);
       if (mark) markSaved(mark);
       onSaid?.(said);
@@ -1046,26 +1089,34 @@ export function RcmTaskSections({ r, mode, ops, readOnly = false, onSaid, basis 
         <div className="rw-sc rim-tcell">
           <div className="rim-ivline">
             {can && !eventOnly ? (
-              <IntervalInline key={`${t.id}:${t.interval}:${t.unit}`} task={t} d={d} busy={busy}
-                              onSave={(interval, unit) => save({ interval, unit }, "Saved the interval.", "interval")
-                                .then((ok) => { if (ok) setTwinCheck({ taskId: t.id, name: t.name, interval, unit }); })} />
+              <RcmHowOften key={t.id} task={t} can={can} busy={busy} positionId={t.position_id || mode?.ref.position_id}
+                           onSave={(body) => save(body, "Saved how often it's done.", "interval").then((ok) => {
+                             // The same plain interval on identical positions, offered; a pattern stays this task's own.
+                             if (ok && !body.rule && (body.interval !== t.interval || body.unit !== t.unit)) {
+                               setTwinCheck({ taskId: t.id, name: t.name, interval: body.interval, unit: body.unit });
+                             }
+                             return ok;
+                           })} />
             ) : <span className="rim-tevery">{every(t) || "No interval yet"}</span>}
           </div>
-          {!eventOnly && takesStart(t) && (
-            <DueLine key={`${t.id}:${t.first_due || ""}:${t.next_due || ""}`} task={t} can={can} busy={busy}
-                     onSave={(value) => save(startBody(value), value ? "Saved when it's first due." : "Back to one interval from when it was last done.", "interval")} />
+          {/* By use too, once something counts it: its date is read, not set. */}
+          {!eventOnly && (
+            <RcmTaskDue key={`${t.id}:${counted}`} task={t} can={can} busy={busy} dates={takesStart(t)}
+                     onCounts={(value) => save({ counts_from: value }, "Saved what the next one counts from.", "interval")}
+                     onSave={(value) => save(startBody(value), value ? "Saved when it's first due." : "Cleared its first due date.", "interval")} />
           )}
           {/* What raises it besides its interval (a reading past a limit, an event someone logs) is
               the Maintenance tab's (Derryn, 23 Nov 2026): said here, changed there. */}
           {t.trigger && (
-            <p className="rim-tquiet">
+            <p className="text-muted sm wrap-anywhere m-0">
               {eventOnly ? "Only " : "Or "}{triggerText(t.trigger)}{eventOnly ? "" : ", whichever comes first"}.{" "}
               <Link className="rim-quietgo" to={explorerHere(location.pathname, location.search, { sel: t.position_id || mode?.ref.position_id, tab: "maintenance", mtask: t.id })}>
                 Change in Maintenance ›
               </Link>
             </p>
           )}
-          {can && !eventOnly && <CountsField task={t} busy={busy} onSave={(body) => save(body, "Saved what it counts.", "interval")} />}
+          {can && !eventOnly && <CountsField task={t} busy={busy} rows={rows} onSave={(body) => save(body, "Saved what it counts.", "interval")}
+                                             onCounter={(text) => { onSaid?.(text); setCounted((n) => n + 1); ops.reread?.(); }} />}
           {failed && <p className="field-error" role="alert">{failed}</p>}
           {twinCheck && twinCheck.taskId === t.id && (
             <TaskTwins key={`${twinCheck.interval}:${twinCheck.unit}`} {...twinCheck}
@@ -1093,7 +1144,7 @@ export function RcmTaskSections({ r, mode, ops, readOnly = false, onSaid, basis 
       {(outcome === "on_condition" || outcome === "failure_finding") && t.id && (
         <section className="rw-sg" aria-label="Outcome">
           <StepLabel>Outcome</StepLabel>
-          <div className="rw-sc rim-tcell"><TaskReading task={t} can={can} onSaid={onSaid} /></div>
+          <div className="rw-sc rim-tcell"><TaskReading task={t} can={can} onSaid={onSaid} toolsAt={toolsAt} onTools={onTools} /></div>
         </section>
       )}
       {canSupport(outcome) && t.id && mode?.ref.id && (
@@ -1122,11 +1173,13 @@ export function RcmTaskSections({ r, mode, ops, readOnly = false, onSaid, basis 
 // A check's outcome (Derryn, 23 Nov 2026): qualitative by default (pass or fail, found or not), or a
 // reading of a measuring point, an optional extra: "Add a measurement…" picks the point, then one
 // line, "Reads: Belt deflection, mm · Change…". Which instrument reads it is the LSA's (a tool line
-// naming the point, TaskNeeds), so this is the same record, set from here.
-function TaskReading({ task, can, onSaid }) {
+// naming the point, TaskNeeds), so this is the same record, set from here: `onTools` says it changed, and
+// `toolsAt` goes up when the tools were changed under Cost and needs.
+function TaskReading({ task, can, onSaid, toolsAt = 0, onTools = null }) {
   const [data, setData] = useState(null);
   const [open, setOpen] = useState(false);
   const [pick, setPick] = useState("");
+  const [adding, setAdding] = useState(false);
   const [busy, setBusy] = useState(false);
   const [failed, setFailed] = useState(null);
   const [tick, setTick] = useState(0);
@@ -1134,22 +1187,26 @@ function TaskReading({ task, can, onSaid }) {
     let on = true;
     getTaskLsa(task.id).then((d) => on && setData(d), () => on && setData({ failed: true }));
     return () => { on = false; };
-  }, [task.id, tick]);
-  if (!data) return <span className="rim-tquiet">Reading…</span>;
+  }, [task.id, tick, toolsAt]);
+  if (!data) return <Loading inline label="Reading…" />;
   if (data.failed) return null;
   const tools = data.task?.resources?.tools || [];
   const reading = tools.find((x) => x.point_id);
   const point = reading ? (data.points || []).find((p) => p.id === reading.point_id) : null;
-  const save = async (pointId) => {
+  // A new one goes on what the task is on, and this check reads it straight away.
+  const at = ["position", "item"].includes(data.task?.subject?.kind) ? data.task.subject : null;
+  const save = async (pointId, made = null) => {
     setBusy(true);
     setFailed(null);
     try {
-      const chosen = (data.points || []).find((p) => p.id === pointId);
-      const kept = tools.filter((x) => !x.point_id);
+      const chosen = made || (data.points || []).find((p) => p.id === pointId);
+      const now = (await getTaskLsa(task.id)).task?.resources?.tools || []; // a tool added since stays
+      const kept = now.filter((x) => !x.point_id);
       const next = chosen ? [...kept, { name: chosen.name, qty: 1, note: "", point_id: chosen.id }] : kept;
       await updateMaintenanceTask(task.id, { resources: { tools: next } });
       setOpen(false);
       setTick((n) => n + 1);
+      onTools?.();
       onSaid?.(chosen ? `It reads ${chosen.name}.` : "It's pass or fail again.");
     } catch (e) {
       setFailed(saveErrorText(e, { offline: navigator.onLine === false }));
@@ -1170,20 +1227,22 @@ function TaskReading({ task, can, onSaid }) {
         )}
       </p>
       {open && (
-        <div className="rw-reading-edit">
+        <div className="stack">
           <Field label="Measuring point it reads">
             <Select value={pick} disabled={busy} onChange={(e) => setPick(e.target.value)}>
               <option value="">{(data.points || []).length ? "None: pass or fail" : "No measuring points here yet"}</option>
               {(data.points || []).map((p) => <option key={p.id} value={p.id}>{p.name}{p.unit ? ` (${p.unit})` : ""}{p.on ? ` · ${p.on}` : ""}</option>)}
             </Select>
           </Field>
-          <div className="rim-ivacts">
+          {at && <p className="m-0"><button type="button" className="link" disabled={busy} onClick={() => setAdding(true)}>New measuring point on {at.name}…</button></p>}
+          <div className="cluster items-stretch justify-end">
             <button type="button" className="secondary sm" disabled={busy} onClick={() => setOpen(false)}>Cancel</button>
             <button type="button" className="sm" disabled={busy || pick === (reading?.point_id || "")} onClick={() => save(pick)}>{busy ? "Saving…" : "Save"}</button>
           </div>
         </div>
       )}
       {failed && <p className="field-error" role="alert">{failed}</p>}
+      {adding && <PointModal target={at} onClose={() => setAdding(false)} onDone={(p) => { setAdding(false); return save(p.id, p); }} />}
     </div>
   );
 }
@@ -1210,9 +1269,10 @@ export function IntervalBasis({ mode, task, kind, ops, can, status = null, saved
     if (!mode?.ref?.id || !task?.id) return undefined;
     getFailureModeIntervalInputs(mode.ref.id, task.id).then((x) => on && setGot(x), () => on && setGot({}));
     return () => { on = false; };
-  }, [mode?.ref?.id, task?.id, tick, mode?.ref?.decision?.evidence?.id]);
-  // A saved calculation's own answer ("Check every 60 hours"), read with it.
-  const analysisId = mode?.ref?.decision?.evidence?.type === "strategy_analysis" ? mode.ref.decision.evidence.id : null;
+  }, [mode?.ref?.id, task?.id, tick, taskEvidence(mode?.ref?.decision, task?.id)?.id]);
+  // This task's saved calculation's own answer ("Check every 60 hours"), read with it.
+  const own = taskEvidence(mode?.ref?.decision, task?.id);
+  const analysisId = own?.type === "strategy_analysis" ? own.id : null;
   const [headline, setHeadline] = useState(null);
   useEffect(() => {
     let on = true;
@@ -1220,7 +1280,7 @@ export function IntervalBasis({ mode, task, kind, ops, can, status = null, saved
     if (analysisId) getStrategyAnalysis(analysisId).then((a) => on && setHeadline(a?.headline || null), () => {});
     return () => { on = false; };
   }, [analysisId]);
-  const line = basisLine(task, got, evidence ? { ...evidence, headline } : null);
+  const line = basisLine(task, got, evidence ? { ...evidence, headline } : null, kind);
   const calc = calculatorFor(kind);
   const action = !can ? null : calc && ops?.editTask && ops?.set ? (
     <button type="button" className="link rw-basis-go" aria-expanded={open} onClick={() => setOpen((o) => !o)}
@@ -1241,7 +1301,7 @@ export function IntervalBasis({ mode, task, kind, ops, can, status = null, saved
                               setTick((n) => n + 1);
                             }} />
       )}
-      {saved && <p className="rim-tquiet rw-basis-saved">Saved as {saved}</p>}
+      {saved && <p className="text-muted xs rw-basis-saved wrap-anywhere m-0">Saved as {saved}</p>}
     </div>
   );
 }
@@ -1260,13 +1320,13 @@ function ModeSupport({ task, modeId, can, busy, onSave }) {
     onSave(body, next ? "Marked as keeping it on its life for this failure mode." : "No longer marked as supporting this failure mode.");
   };
   return (
-    <div className="rim-support">
+    <div className="rim-support stack items-start gap-1">
       {can ? (
         <Switch checked={on} disabled={busy} onChange={toggle} label={on ? "Supports this failure mode" : "No: it isn't servicing work for it"}
                 ariaLabel="Keeps the item on its life for this failure mode (servicing or lubrication)" />
       ) : <span className="rim-tevery">{on ? "Supports this failure mode" : "No"}</span>}
       {on && (
-        <p className="rw-fhelp">
+        <p className="rw-fhelp text-muted xs">
           {impactWords(s?.impact)}
           {s?.impact ? <> <Chip tone={(s.source || "assumed") === "assumed" ? "warning" : "neutral"}>{SOURCE_WORD[s.source] || "Assumed"}</Chip></> : null}
           {s?.reference ? ` · its life assumes every ${s.reference.value} ${s.reference.unit}` : ""}.
@@ -1274,7 +1334,7 @@ function ModeSupport({ task, modeId, can, busy, onSave }) {
           {" "}<Link to={where}>Set its impact on the task</Link>
         </p>
       )}
-      {!on && <p className="rw-fhelp">For servicing or lubrication: it keeps the part on its life rather than renewing it.</p>}
+      {!on && <p className="rw-fhelp text-muted xs">For servicing or lubrication: it keeps the part on its life rather than renewing it.</p>}
     </div>
   );
 }
@@ -1301,7 +1361,7 @@ function ModeRestoration({ task, modeId, can, busy, onSave }) {
     return <span className="rim-tevery">{mine ? restorationWords(mine) : `${taskWords} (as the task says)`}</span>;
   }
   return (
-    <form className="rim-restore" onSubmit={submit} aria-label="What the task leaves the item as, for this failure mode">
+    <form className="rim-restore cluster" onSubmit={submit} aria-label="What the task leaves the item as, for this failure mode">
       <Select value={f.kind} disabled={busy} aria-label="After the task, for this failure mode"
               onChange={(e) => setF((x) => ({ ...x, kind: e.target.value }))}>
         <option value="task">As the task says: {taskWords}</option>
@@ -1315,95 +1375,27 @@ function ModeRestoration({ task, modeId, can, busy, onSave }) {
                      className="interval-input" placeholder="e.g. 70" aria-label="Restores (% of the age)"
                      aria-invalid={tried && problem ? "true" : undefined}
                      onChange={(e) => setF((x) => ({ ...x, restores: e.target.value }))} />
-          <span className="rim-tquiet">% of the age</span>
+          <span className="text-muted sm wrap-anywhere">% of the age</span>
         </InputGroup>
       )}
       {changed && <button type="submit" className="sm" disabled={busy}>{busy ? "Saving…" : "Save"}</button>}
-      {tried && problem && <p className="rim-why" role="alert">{problem}</p>}
-      <p className="rw-fhelp">For this failure mode only. The task serves others too? Each can say its own; an RBD takes the least restoring.</p>
+      {tried && problem && <InlineError className="rim-why">{problem}</InlineError>}
+      <p className="rw-fhelp text-muted xs">For this failure mode only. The task serves others too? Each can say its own; an RBD takes the least restoring.</p>
     </form>
-  );
-}
-
-// "First due 1 Oct 2027 · Change…" (a date set for it) or "Next due 9 Nov 2027 · Change…": when
-// a calendar task falls due. Change… puts a date box in place (Save, Cancel; a date set can go
-// back to one interval from when it was last done). A summer task made in November can first
-// fall due in October, then every interval after.
-function DueLine({ task, can, busy, onSave }) {
-  const [open, setOpen] = useState(false);
-  const [value, setValue] = useState(task.first_due || task.next_due || "");
-  const [tried, setTried] = useState(false);
-  const why = startWhy(value);
-  // Work management off (workManagement.js): the plan's planned date, not a due date.
-  const plan = !useWorkManagementOn();
-  const text = dueText(task, { plan });
-  if (!open) {
-    if (!text && !can) return null;
-    return (
-      <p className="rim-tquiet rim-tdue">
-        {text ? text.charAt(0).toUpperCase() + text.slice(1) : plan ? "No planned date yet" : "No due date yet"}
-        {can && <> · <button type="button" className="link" disabled={busy} onClick={() => setOpen(true)}>Change…</button></>}
-      </p>
-    );
-  }
-  const submit = (e) => {
-    e?.preventDefault();
-    setTried(true);
-    if (why || !value || busy) return;
-    onSave(value).then((ok) => { if (ok) setOpen(false); });
-  };
-  return (
-    <form className="rim-tdue rim-tdueform" aria-label="When it's first due" onSubmit={submit}
-          onKeyDown={(e) => { if (e.key === "Escape") { e.preventDefault(); e.stopPropagation(); setOpen(false); } }}>
-      <label className="rim-trole" htmlFor={`due-${task.id}`}>First due</label>
-      <TextInput id={`due-${task.id}`} type="date" value={value} readOnly={busy} autoFocus
-                 aria-invalid={tried && why ? "true" : undefined} onChange={(e) => setValue(e.target.value)} />
-      <button type="submit" className="sm" disabled={busy || !value}>{busy ? "Saving…" : "Save"}</button>
-      <button type="button" className="secondary sm" disabled={busy} onClick={() => setOpen(false)}>Cancel</button>
-      {task.first_due && (
-        <button type="button" className="link" disabled={busy}
-                onClick={() => onSave("").then((ok) => { if (ok) setOpen(false); })}>
-          Count from last done instead
-        </button>
-      )}
-      {tried && why && <span className="rim-why" role="alert">{why}</span>}
-    </form>
-  );
-}
-
-// "every [N] [unit]", edited where it's shown: kept when Enter is pressed, the unit changes or
-// the focus leaves the two boxes; a value that can't be kept stays as typed with why.
-function IntervalInline({ task, d, busy, onSave }) {
-  const [interval, setInterval_] = useState(task?.interval != null ? String(task.interval) : "");
-  const [unit, setUnit] = useState(task?.unit || startUnit(d || {}));
-  const [why, setWhy] = useState(null);
-  const commit = (u = unit) => {
-    const same = String(interval) === String(task?.interval ?? "") && u === (task?.unit || u);
-    if (same || busy) return;
-    const bad = intervalWhy(interval);
-    setWhy(bad || null);
-    if (!bad) onSave(Number(interval), u);
-  };
-  return (
-    <span className="rim-ivinline" onBlur={(e) => { if (!e.currentTarget.contains(e.relatedTarget)) commit(); }}
-          onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); commit(); } }}>
-      <EveryInputs interval={interval} unit={unit} busy={busy} invalid={!!why}
-                   onInterval={(v) => { setInterval_(v); setWhy(null); }} onUnit={(u) => { setUnit(u); commit(u); }} />
-      {why && <span className="rim-why" role="alert">{why}</span>}
-    </span>
   );
 }
 
 // A task by use (hours, cycles, km): what it counts, and changing it (TaskMeasurement.jsx);
 // nothing for a calendar task. "Save what it counts" keeps a change.
-function CountsField({ task, busy, onSave }) {
+// With nothing to count it, it offers a counter there (`onCounter`; CounterOffer.jsx).
+function CountsField({ task, busy, onSave, onCounter, rows }) {
   const [meas, setMeas] = useState({ body: null, error: null });
   return (
     <div className="rim-counts">
-      <TaskMeasurementField compact taskId={task.id} unit={task.unit} disabled={busy} onChange={(body, error) => setMeas({ body, error })} />
+      <TaskMeasurementField compact taskId={task.id} unit={task.unit} disabled={busy} onCounter={onCounter} rows={rows} onChange={(body, error) => setMeas({ body, error })} />
       {meas.error && <p className="field-error" role="alert">{meas.error}</p>}
       {meas.body && !meas.error && (
-        <div className="rim-ivacts">
+        <div className="cluster items-stretch justify-end">
           <button type="button" className="sm" disabled={busy} onClick={() => onSave(meas.body)}>{busy ? "Saving…" : "Save what it counts"}</button>
         </div>
       )}

@@ -12,7 +12,6 @@ import hashlib
 import json
 import uuid
 from collections import OrderedDict
-from datetime import datetime, timezone
 
 import numpy as np
 import surpyval
@@ -25,6 +24,9 @@ from backend.db import from_doc, to_doc
 from backend.fitting import FitError, stamp_unit
 from backend.schema import AltModelDoc
 from backend.services import datasets as datasets_service
+from backend.services.access import list_query as _list_query
+from backend.clock import utc_now as _now
+from backend.optional import left_out
 
 _LIVE: "OrderedDict[str, str]" = OrderedDict()
 _LIVE_MAX = 64
@@ -32,17 +34,6 @@ _LIVE_MAX = 64
 
 class ModelNotFound(KeyError):
     """Raised when an ALT model id is unknown / not visible."""
-
-
-def _now():
-    return datetime.now(timezone.utc)
-
-
-def _list_query(owner_id, shared=frozenset()):
-    query = {"owner_id": {"$in": access.owner_in(owner_id)}}
-    if shared:
-        return {"$or": [query, {"_id": {"$in": sorted(shared)}}]}
-    return query
 
 
 def _with_evaluate_path(results: dict, model_id: str) -> dict:
@@ -54,26 +45,36 @@ def _with_evaluate_path(results: dict, model_id: str) -> dict:
     return results
 
 
-def save_model(db, name: str, dataset, spec: dict, owner_id: str) -> AltModelDoc:
-    """Fit and persist an ALT model. Raises ``FitError`` on a bad fit."""
+def save_model(db, name: str, dataset, spec: dict, owner_id: str, *, criterion: str | None = None) -> AltModelDoc:
+    """Fit and persist an ALT model. Raises ``FitError`` on a bad fit.
+    A spec whose distribution or life model is "best" runs Best fit
+    (ranked by ``criterion``, AIC unless given) and keeps the winner."""
     from backend.services import dataset_reading
 
     spec = dataset_reading.with_reading(spec, dataset)
-    df = datasets_service.load_dataframe(dataset)
-    # A temperature in °C or °F is fitted in kelvin (and a bare one that reads
-    # as °C refused): the spec keeps how, so every refit converts the same way.
-    spec = alt_fit.with_kelvin(spec, df)
-    payload, cache_id = alt_fit.fit(
-        df,
-        spec.get("mapping", {}),
-        spec.get("stress_cols", []),
-        distribution_id=spec.get("distribution_id", "weibull"),
-        life_model_id=spec.get("life_model_id", "arrhenius"),
-        unit=spec.get("unit", ""),
-        stress_labels=spec.get("stress_labels"),
-        stress_units=spec.get("stress_units"),
-        kelvin_from=spec.get("kelvin_from"),
-    )
+    df = alt_fit.with_status_codes(datasets_service.load_dataframe(dataset), spec)
+    if alt_fit.is_best(spec):
+        # Best fit: the model keeps the winner (and how its stresses were
+        # converted), so every refit is that one fit; the ranking stays in
+        # its results.
+        payload, cache_id, spec = alt_fit.fit_best(df, spec, criterion=criterion,
+                                                   use_stress=spec.get("use_stress"))
+    else:
+        # A temperature in °C or °F is fitted in kelvin (and a bare one that
+        # reads as °C refused): the spec keeps how, so every refit converts
+        # the same way.
+        spec = alt_fit.with_kelvin(spec, df)
+        payload, cache_id = alt_fit.fit(
+            df,
+            spec.get("mapping", {}),
+            spec.get("stress_cols", []),
+            distribution_id=spec.get("distribution_id", "weibull"),
+            life_model_id=spec.get("life_model_id", "arrhenius"),
+            unit=spec.get("unit", ""),
+            stress_labels=spec.get("stress_labels"),
+            stress_units=spec.get("stress_units"),
+            kelvin_from=spec.get("kelvin_from"),
+        )
     model_id = uuid.uuid4().hex
     doc = AltModelDoc(
         id=model_id,
@@ -200,8 +201,8 @@ def _fit_inputs(db, doc: AltModelDoc) -> dict:
     if dataset is None:
         raise FitError(DATASET_DELETED)
     spec = doc.spec or {}
-    return alt_fit.build_inputs(datasets_service.load_dataframe(dataset), spec.get("mapping", {}),
-                                spec.get("stress_cols", []), spec.get("kelvin_from"))
+    df = alt_fit.with_status_codes(datasets_service.load_dataframe(dataset), spec)
+    return alt_fit.build_inputs(df, spec.get("mapping", {}), spec.get("stress_cols", []), spec.get("kelvin_from"))
 
 
 def bounds(db, model_id: str, owner_id, *, uid: str, use_stress: list, method: str = "wald",
@@ -331,6 +332,7 @@ def get_live_model(db, model_id: str, owner_id):
                 _remember_live(doc.id, cid)
                 live = alt_fit.get_live(cid)
             except Exception:  # noqa: BLE001 - fall back to a fresh fit
+                left_out("alt.get_live_model")
                 live = None
         if live is None:
             live = _refit(db, doc)
@@ -344,8 +346,8 @@ def _refit(db, doc: AltModelDoc):
     if dataset is None:
         # The model exists; its data doesn't (#265) — say so, not "not found".
         raise FitError(DATASET_DELETED)
-    df = datasets_service.load_dataframe(dataset)
     spec = doc.spec or {}
+    df = alt_fit.with_status_codes(datasets_service.load_dataframe(dataset), spec)
     _, cache_id = alt_fit.fit(
         df,
         spec.get("mapping", {}),

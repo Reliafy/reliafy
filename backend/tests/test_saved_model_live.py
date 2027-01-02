@@ -8,7 +8,6 @@ took. The save's own fit is now the saved model's live one, and a model that
 does need bringing back is brought back once.
 """
 
-import io
 import threading
 
 import mongomock

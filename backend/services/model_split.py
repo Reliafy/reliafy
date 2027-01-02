@@ -11,6 +11,7 @@ For inspection (interval) data, every unit found failed counts as failed.
 
 from __future__ import annotations
 
+from backend.optional import noted
 from collections import OrderedDict
 
 import numpy as np
@@ -60,6 +61,7 @@ def data_split(df, mapping: dict) -> dict | None:
         return split_of_inputs(build_fit_inputs(df, {k: v for k, v in (mapping or {}).items()
                                                      if k in ("x", "c", "n", "xl", "xr")}))
     except Exception:
+        noted("services.model_split.data_split")
         return None
 
 
@@ -92,6 +94,7 @@ def split_for_model(db, model) -> dict | None:
                 df = fitting.invert_censor_column(df, c_col)
             split = data_split(df, mapping)
     except Exception:
+        noted("services.model_split.split_for_model")
         split = None
     _CACHE[key] = split
     while len(_CACHE) > _CACHE_MAX:
@@ -131,6 +134,7 @@ def range_of_inputs(kwargs: dict) -> dict | None:
             return None
         return {"first_failure": float(np.min(hi[failed])), "last_seen": float(np.max(seen[ok]))}
     except Exception:
+        noted("services.model_split.range_of_inputs")
         return None
 
 
@@ -142,4 +146,5 @@ def data_range(df, mapping: dict) -> dict | None:
         return range_of_inputs(build_fit_inputs(df, {k: v for k, v in (mapping or {}).items()
                                                      if k in ("x", "c", "n", "xl", "xr")}))
     except Exception:
+        noted("services.model_split.data_range")
         return None

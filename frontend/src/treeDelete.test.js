@@ -23,6 +23,26 @@ test("a position's dialog counts what goes, in plain words", () => {
   assert.equal(deletedText(propulsion), "Deleted Propulsion and 12 positions inside it.");
 });
 
+test("the dialog names the fitted items a delete retires", () => {
+  const motor = { kind: "position", name: "Mill motor", positions: 3, positions_inside: 2, items_retired: 2,
+    retired_items: [{ id: "a", name: "Pump P-101-A" }, { id: "b", name: "Motor M-7" }], items_unfitted: 1,
+    positions_on_unfitted_items: 1 };
+  assert.deepEqual(deleteLines(motor), [
+    "2 positions inside it",
+    "Also retires 2 fitted items: Pump P-101-A, Motor M-7",
+    "1 fitted item kept, unfitted: it stays on the Assets list (with the 1 position on it)",
+  ]);
+  const many = { kind: "position", name: "Line", positions: 1, items_retired: 5,
+    retired_items: ["A", "B", "C", "D", "E"].map((name) => ({ id: name, name })) };
+  assert.deepEqual(deleteLines(many), ["Also retires 5 fitted items: A, B, C and 2 more"]);
+});
+
+test("a location delete that retires an item kept there says items, not fitted items", () => {
+  const depot = { kind: "location", name: "Depot", locations: 1, positions: 1, items_retired: 2, assemblies_retired: 1,
+    retired_items: [{ id: "a", name: "Engine SN3" }, { id: "b", name: "Truck 7" }] };
+  assert.deepEqual(deleteLines(depot), ["1 position there, with everything inside them", "Also retires 2 items: Engine SN3, Truck 7"]);
+});
+
 test("a leaf says just itself", () => {
   const leaf = { kind: "position", name: "Bearing", positions: 1, positions_inside: 0 };
   assert.equal(deleteTitle(leaf), "Delete “Bearing”?");
@@ -87,4 +107,10 @@ test("rbdsNote: the RBDs that keep blocks for what's deleted, by name", async ()
   assert.equal(rbdsNote([{ name: "Station", blocks: 2 }]),
     "Used in 1 RBD: “Station”. It keeps the blocks for it: rebuild or edit the diagram to take them out.");
   assert.match(rbdsNote([{ name: "A" }, { name: "B" }, { name: "C" }, { name: "D" }]), /^Used in 4 RBDs: “A”, “B”, “C” and 1 more\. They keep/);
+});
+
+test("a product's missions are named in the delete, with their RBDs (SYS-RED-01)", () => {
+  const skid = { kind: "position", name: "CB-2", positions: 5, positions_inside: 4,
+    missions: [{ id: "r1", name: "2000 h mission" }] };
+  assert.deepEqual(deleteLines(skid), ["4 positions inside it", "1 mission with its RBD: “2000 h mission”"]);
 });

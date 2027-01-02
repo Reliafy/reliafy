@@ -76,8 +76,10 @@ def test_a_status_word_with_no_meaning_is_asked_about_in_words():
 
 
 def test_the_dataset_profile_names_the_status_column_and_its_values(monkeypatch):
+    from backend.services.data import tables
+
     df = _df(w.BEARINGS)
-    monkeypatch.setattr(datasets_service, "load_dataframe", lambda _ds: df)
+    monkeypatch.setattr(tables, "load_dataframe", lambda _ds: df)
     prof = datasets_service.profile(type("D", (), {"measurements": None})())
     assert prof["status_column"] == "Status"
     assert prof["values"]["Status"] == {"Failed": 35, "Removed, OK": 25}
@@ -162,6 +164,35 @@ def test_life_with_a_mode_eliminated_is_the_other_modes_weibull():
     assert no_install["lower"] == pytest.approx(3631, abs=3)
     # Wear eliminated: what a redesign alone can't get past (the walkthrough's 1,865 h, at least 1,092 h).
     assert elim["Wear"]["b_life"] == pytest.approx(1865, abs=2) and elim["Wear"]["lower"] == pytest.approx(1092, abs=3)
+    # #1156: each gain is on a Weibull "as now" fitted to every mode's failures (the same method),
+    # never on the curves' non-parametric B10.
+    failed = (df["Status"] == "Failed").to_numpy()
+    every = sp.Weibull.fit(df["Hours"].to_numpy(float), c=np.where(failed, 0, 1))
+    now = r["eliminated_now"]
+    assert now["b_life"] == pytest.approx(float(every.qf(0.1)), rel=1e-6)
+    for e in elim.values():
+        assert e["gain"] == pytest.approx(e["b_life"] - now["b_life"], rel=1e-9)
+        assert e["gain"] > 0  # taking a mode out never shortens life on a like-for-like basis here
+
+
+def test_each_modes_own_life_is_its_weibull_with_the_others_still_running():
+    df, _ = _seals()
+    r = _seal_fit()
+    own = {e["cause"]: e for e in r["own_lives"]}
+    assert set(own) == {"Wear", "Installation"}
+    for mode, row in own.items():
+        fit = sp.Weibull.fit(df["Hours"].to_numpy(float), c=np.where(df["Failure mode"] == mode, 0, 1))
+        assert [p["name"] for p in row["params"]] == ["alpha", "beta"]
+        assert [p["value"] for p in row["params"]] == pytest.approx(list(fit.params), rel=1e-6)
+        assert all(p["ci"][0] < p["value"] < p["ci"][1] for p in row["params"])
+        assert row["b_life"] == pytest.approx(float(fit.qf(0.1)), rel=1e-6) and row["lower"] < row["b_life"]
+    # Two modes: taking one out leaves the other alone, so the two readings are the same life.
+    elim = {e["cause"]: e for e in r["eliminated"]}
+    assert elim["Installation"]["b_life"] == pytest.approx(own["Wear"]["b_life"], rel=1e-9)
+    # One failure from a mode: said, not fitted.
+    prep = {"x": np.array([10.0, 20.0, 30.0]), "e": np.array(["A", "A", "B"], dtype=object), "c": np.zeros(3, int),
+            "n": np.ones(3), "causes": ["A", "B"], "failures": {"A": 2.0, "B": 1.0}}
+    assert "too few" in cr.own_lives(prep)[1]["reason"] and "b_life" not in cr.own_lives(prep)[1]
 
 
 def test_a_time_to_a_share_is_a_life_with_a_one_sided_bound():
@@ -330,9 +361,10 @@ def test_compare_two_says_whether_the_b10s_are_clearly_apart():
     res = strategy_service.compare_two(a, b, unit="hours")
     out = strategy_service.with_life_bounds(res, {"a": {"b10": 1055, "median": 3663}, "b": {"b10": 2557, "median": 5900}})
     assert out["b"]["lower"]["b10"] == 2557
-    assert out["b10_reading"].startswith("Supplier B's B10 is clearly longer: we're 90% sure it's at least 2,557")
+    assert out["b10_reading"].startswith("Supplier B's B10 lower bound (90% one-sided): 2,557")
+    assert "above Supplier A's B10 estimate" in out["b10_reading"] and "sure" not in out["b10_reading"]
     close = strategy_service.with_life_bounds(res, {"b": {"b10": 1000, "median": 5000}})
-    assert "not clearly" in close["b10_reading"]
+    assert "below Supplier A's B10 estimate" in close["b10_reading"]
 
 
 def test_mpp_and_friends_say_why_they_have_no_bound():
@@ -343,3 +375,28 @@ def test_mpp_and_friends_say_why_they_have_no_bound():
     b10 = next(b for b in res["life"]["b_lives"] if b["label"] == "B10")
     assert b10["value"] == pytest.approx(3030, abs=2) and b10["lower"] is None
     assert "maximum likelihood" in res["life"]["bounds_note"] and "MPP" in res["life"]["bounds_note"]
+    # #1151: no parameter intervals either. They came from the likelihood's Hessian at the MPP
+    # estimates, where the likelihood isn't at its maximum (β 1.45–3.07 "90% two-sided" before).
+    assert all(p["ci"] is None and p["se"] is None for p in res["params"])
+
+
+def test_a_saved_non_mle_fit_reads_without_its_old_intervals():
+    from backend import param_intervals
+
+    saved = {"kind": "distribution", "distribution_id": "weibull", "ci_level": 0.9, "options": {"how": "MSE"},
+             "params": [{"name": "alpha", "value": 6600.0, "se": 970.0, "ci": [5180.0, 8360.0]},
+                        {"name": "beta", "value": 1.6, "se": 0.2, "ci": [1.19, 2.28]}],
+             "ci_note": param_intervals.CI_NOTE}
+    out = param_intervals.corrected_results(saved)
+    assert all(p["ci"] is None and p["se"] is None for p in out["params"]) and "ci_note" not in out
+    mle = {**saved, "options": {}}
+    assert param_intervals.corrected_results(mle)["params"][0]["ci"] is not None
+
+
+def test_an_elimination_below_the_all_mode_weibull_gives_no_gain():
+    # ANA-NRP-12's shape: a mode's own Weibull B10 below the Weibull fitted to every mode's failures.
+    # Removing a mode can't shorten life, so that difference (−42 h there) isn't shown as a gain.
+    prep = {"x": np.arange(1.0, 21.0), "e": np.array(["A", "B"] * 10, dtype=object),
+            "c": np.zeros(20, dtype=int), "n": np.ones(20), "causes": ["A", "B"]}
+    out = cr.eliminated(prep, "A", {"b_life": 1e9})  # an all-mode B10 above any one mode's
+    assert "gain" not in out and out["gain_reason"] == cr.GAIN_REASON

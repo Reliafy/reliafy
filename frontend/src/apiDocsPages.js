@@ -34,10 +34,10 @@ export const API_DOCS_PAGES = [
     slug: "examples",
     label: "Examples",
     heading: "Worked examples",
-    blurb: "Fit a distribution, analyse an RBD and plan a test, in Python or curl.",
+    blurb: "Fit a distribution, refit a saved model as data arrives, analyse an RBD and plan a test, in Python or curl.",
     title: "API Examples — fit, analyse an RBD, plan a test | Reliafy",
     description:
-      "Worked Reliafy API examples in Python and curl: fit a Weibull to censored failure times, analyse a reliability block diagram, and plan a reliability demonstration test.",
+      "Worked Reliafy API examples in Python and curl: fit a Weibull to censored failure times, upload inspection data and refit its model each month, analyse a reliability block diagram, and plan a reliability demonstration test.",
   },
   {
     slug: "cli",

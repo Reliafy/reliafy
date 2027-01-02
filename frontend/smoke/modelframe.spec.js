@@ -70,3 +70,56 @@ test("model tabs: old links and the keyboard", async ({ page, problems }) => {
   await expect(page.getByRole("tabpanel")).toBeVisible();
   await expectHealthy(page, problems, { label: "model tabs", chart: true });
 });
+
+// A chart is read without a mouse: one stop for Tab, the arrow keys go from point to point, and its
+// numbers open as a table. The probability plot marks the units still running, which have no plotting
+// position, so nobody takes its points for the whole sample.
+test("a chart's points by keyboard, and its numbers as a table", async ({ page, problems }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await open(page, "/models/m/sample-model-pumps-weibull");
+  const chart = page.getByLabel(/probability plot: .*Still running \(7\)/);
+  await expect(chart).toBeVisible({ timeout: 30_000 });
+  await chart.focus();
+  await page.keyboard.press("ArrowRight");
+  const said = page.locator(".plot-frame [aria-live]").first();
+  await expect(said).toHaveText(/^Data \(Nelson-Aalen\)\. 4 months · 3\.92% failed$/i);
+  await page.keyboard.press("ArrowDown");
+  await expect(said).toHaveText(/36 months · 7 still running$/i);
+  await page.keyboard.press("Escape");
+  await expect(said).toHaveText("");
+  // The buttons at the chart's corner come next.
+  await page.keyboard.press("Tab");
+  const table = page.getByRole("button", { name: /probability plot as a table$/ });
+  await table.focus();
+  await page.keyboard.press("Enter");
+  const dialog = page.getByRole("dialog");
+  await expect(dialog.getByRole("columnheader")).toHaveText(["Time (Months)", "Data (Nelson-Aalen)fraction failed", "Time (Months)", "Still runningunits"]);
+  await expect(dialog.locator("tbody tr").first()).toHaveText(/^4\s*3\.921%$/);
+  await page.keyboard.press("Escape");
+  await expect(dialog).toHaveCount(0);
+  await expect(table).toBeFocused();
+  await expectHealthy(page, problems, { label: "a chart by keyboard" });
+});
+
+// Printed from its own page: the page alone, with the chart at the paper's width above what goes with it
+// (it was drawn over the parameters), and back on the screen as it was.
+test("a model's own page prints its chart above its parameters, without the menu", async ({ page, problems }) => {
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await open(page, "/models/m/sample-model-bearings-weibull");
+  const chart = page.locator(".mf-l1 .js-plotly-plot").first();
+  await expect(chart.locator(".main-svg").first()).toBeVisible();
+  const wide = (await chart.boundingBox()).width;
+  await page.emulateMedia({ media: "print" });
+  await expect(page.locator("html.print-layout")).toHaveCount(1);
+  await expect.poll(async () => {
+    const svg = await chart.locator(".main-svg").first().boundingBox();
+    const side = await page.locator(".mf-l1 .mf-side").first().boundingBox();
+    const frame = await page.locator(".model-frame").boundingBox();
+    return { over: svg.y + svg.height > side.y + 1, wide: svg.width > frame.width * 0.8, inside: svg.x + svg.width <= frame.x + frame.width + 1 };
+  }).toEqual({ over: false, wide: true, inside: true });
+  for (const gone of [".sidebar", ".navbar", ".model-frame .head-actions", ".model-frame .mf-tabs"]) await expect(page.locator(gone).first()).toBeHidden();
+  await page.emulateMedia({ media: "screen" });
+  await expect(page.locator("html.print-layout")).toHaveCount(0);
+  await expect.poll(async () => Math.abs((await chart.boundingBox()).width - wide)).toBeLessThanOrEqual(2);
+  await expectHealthy(page, problems, { label: "a model printed" });
+});

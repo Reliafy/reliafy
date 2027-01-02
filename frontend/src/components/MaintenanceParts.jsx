@@ -1,23 +1,39 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useId, useState } from "react";
+import { everyText as everyWords } from "../rcmWorksheet.js";
+import { taskEveryText } from "../taskEvery.js";
 import { useWorkManagementOn } from "../ConfigProvider.jsx";
 import { Link } from "react-router-dom";
+import { reportLink } from "../failureReports.js";
 import {
   addMaintenanceDocument, decideProposal, getMaintenanceDocumentBlob, removeMaintenanceDocument,
   uploadMaintenanceDocument,
 } from "../api.js";
 import {
-  DOCUMENT_KINDS, MAX_DOCUMENT_MB, PRECISIONS, datedText, daysText, daysTitle, useLifeTitle, documentFileProblem, fileSizeText, lifeOutcomeText,
+  DOCUMENT_KINDS, MAX_DOCUMENT_MB, PRECISIONS, datedText, daysText, daysTitle, usageLifeTitle, documentFileProblem, fileSizeText, lifeOutcomeText,
   roughDateInput, roughDateValue, safeHref,
 } from "../maintenanceFields.js";
 import { formatDate } from "../dates.js";
 import { locationOptions } from "../maintenanceLocations.js";
 import { SHORT_TEXT, lengthNote } from "../maintenanceText.js";
 import Modal from "./Modal.jsx";
+import { useConfirm } from "./ConfirmProvider.jsx";
+import { useTaskChange } from "./TaskChange.jsx";
 import Select from "./Select.jsx";
 import { positionOptions } from "../positionPicker.js";
 import { DateInput } from "./ui/DateTimeInput.jsx";
-import { Select as FormSelect } from "./ui/Controls.jsx";
+import { Select as FormSelect, TextArea, TextInput } from "./ui/Controls.jsx";
+import SharedField from "./ui/Field.jsx";
+import Panel from "./Panel.jsx";
+import Fold from "./ui/Fold.jsx";
+import Loading from "./ui/Loading.jsx";
+import Callout from "./ui/Callout.jsx";
+import EmptyState from "./ui/EmptyState.jsx";
+import Button from "./ui/Button.jsx";
+import { RowMore } from "./LibRows.jsx";
 
+import Card from "./ui/Card.jsx";
+import { saveUrl } from "../download.js";
+import { useViewOnly } from "./MaintenanceDoor.jsx";
 // Shared pieces for the Reliafy Maintenance pages.
 
 export function fmtDate(iso) {
@@ -43,17 +59,20 @@ export function flatten(tree, depth = 0, out = [], path = []) {
   return out;
 }
 
-// `text`: the input's value, for a field with a length limit (a name or a title):
-// a count shows as it nears `max`, and past it, what to do (`hint`).
-export function Field({ label, children, text, max = SHORT_TEXT, hint }) {
+// The maintenance forms' field: the shared <Field> (label above, the control, one line under it).
+// `text`: the input's value, for a field with a length limit (a name or a title): a count shows
+// under the box as it nears `max`, and past it, what to do (`hint`), as the field's error.
+// `help`: one line under the box saying what goes in it (an example lives here, never as a
+// placeholder that reads as a value already filled in). `as="fieldset"` for a group of controls
+// that each carry their own name; `size="compact"` in a dense panel.
+export function Field({ label, children, text, max = SHORT_TEXT, hint, help = null, as, size, optional, title, error = null }) {
   const note = text === undefined ? null : lengthNote(text, max, hint);
+  // `error`: the form's own reason the value isn't kept (a number that isn't one); a length over the limit wins.
   return (
-    <label className="login-field">
-      <span>{label}</span>
+    <SharedField label={label} as={as} size={size} optional={optional} title={title}
+                 error={note?.over ? note.text : error || null} help={note ? (note.over ? null : note.text) : help}>
       {children}
-      {note && <small className={note.over ? "maint-length maint-length-over" : "maint-length"}
-                      role={note.over ? "alert" : undefined}>{note.text}</small>}
-    </label>
+    </SharedField>
   );
 }
 
@@ -69,14 +88,15 @@ export function RoughDateField({ label, value, onChange, max }) {
     onChange({ text: keep, precision: next });
   };
   const input = precision === "year"
-    ? <input type="number" inputMode="numeric" min="1900" max="2199" placeholder="e.g. 2022" value={text}
+    ? <TextInput type="number" inputMode="numeric" min="1900" max="2199" placeholder="e.g. 2022" value={text} aria-label={label}
              onChange={(e) => onChange({ text: e.target.value, precision })} />
     : precision === "month"
-      ? <input type="month" placeholder="e.g. 2022-03" value={text} max={max ? max.slice(0, 7) : undefined}
+      ? <TextInput type="month" placeholder="e.g. 2022-03" value={text} max={max ? max.slice(0, 7) : undefined} aria-label={label}
                onChange={(e) => onChange({ text: e.target.value, precision })} />
-      : <DateInput value={text} max={max} onChange={(e) => onChange({ text: e.target.value, precision })} />;
+      : <DateInput value={text} max={max} aria-label={label} onChange={(e) => onChange({ text: e.target.value, precision })} />;
+  // A group: the precision and the date each carry their own name.
   return (
-    <Field label={label}>
+    <Field label={label} as="fieldset">
       <div className="maint-row mt-0">
         <FormSelect value={precision} aria-label={`${label}: how well it's known`} onChange={(e) => setPrecision(e.target.value)}>
           {PRECISIONS.map((p) => <option key={p.id} value={p.id}>{p.label}</option>)}
@@ -114,14 +134,7 @@ export function DocumentViewer({ doc, onClose }) {
     };
   }, [doc.id]);
   const name = doc.file_name || `${doc.title || "document"}.pdf`;
-  const download = () => {
-    const a = document.createElement("a");
-    a.href = url;
-    a.download = name;
-    document.body.appendChild(a);
-    a.click();
-    a.remove();
-  };
+  const download = () => saveUrl(url, name, { append: true });
   return (
     <Modal title={doc.title || "Document"} onClose={onClose} className="modal-xl maint-pdf-modal"
            footer={<>
@@ -131,14 +144,14 @@ export function DocumentViewer({ doc, onClose }) {
              <button className="secondary" disabled={!url} onClick={download}>Download</button>
              <button onClick={onClose}>Close</button>
            </>}>
-      <p className="lib-date maint-pdf-meta">
+      <p className="text-muted maint-pdf-meta">
         {[doc.kind, fileSizeText(doc.size), doc.added_on && `added ${fmtDate(doc.added_on)}`].filter(Boolean).join(" · ")}
       </p>
-      {error ? <div className="card error">{error}</div>
-        : !url ? <p className="lib-date" role="status">Loading the PDF…</p>
+      {error ? <Callout tone="danger">{error}</Callout>
+        : !url ? <Loading inline as="p" label="Loading the PDF…" />
           : <iframe className="maint-pdf-frame" src={url} title={`PDF: ${doc.title || name}`} />}
       {url && (
-        <p className="lib-date maint-pdf-phone">
+        <p className="text-muted maint-pdf-phone">
           On a phone, use Open in a new tab to read it in your phone's PDF viewer, or Download to keep a copy.
         </p>
       )}
@@ -150,13 +163,14 @@ export function DocumentViewer({ doc, onClose }) {
 // links to web addresses, and PDFs kept here (opened in the viewer). Only
 // http(s) links open; they open in a new tab with no referrer.
 export function DocumentsCard({ title = "Documents", documents, target, onChanged }) {
+  const viewOnly = useViewOnly();
   const blank = { url: "", title: "", kind: "manual", file: null };
   const [adding, setAdding] = useState(null); // "pdf" | "link" | null
   const [f, setF] = useState(blank);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState(null);
   const [viewing, setViewing] = useState(null);
-  const [confirming, setConfirming] = useState(null);
+  const confirm = useConfirm();
   const fileProblem = adding === "pdf" && f.file ? documentFileProblem(f.file) : null;
   const close = () => { setAdding(null); setF(blank); setError(null); };
   const add = async () => {
@@ -172,26 +186,29 @@ export function DocumentsCard({ title = "Documents", documents, target, onChange
       onChanged?.();
     } catch (e) { setError(e.message); } finally { setBusy(false); }
   };
-  const remove = async (id) => {
+  // Remove: the app's confirm says what goes (a kept PDF is deleted; a link only leaves the list).
+  const remove = async (d) => {
     setError(null);
-    setConfirming(null);
-    try { await removeMaintenanceDocument(id); onChanged?.(); } catch (e) { setError(e.message); }
+    await confirm({
+      title: d.stored ? "Remove this PDF?" : "Remove this link?",
+      body: d.stored ? `“${d.title}” is deleted from this workspace.` : `“${d.title}” leaves this list. The page it links to isn't touched.`,
+      confirmLabel: d.stored ? "Remove PDF" : "Remove link",
+      pendingLabel: "Removing…",
+      failedWhat: "remove it",
+      run: async () => { await removeMaintenanceDocument(d.id); onChanged?.(); },
+    });
   };
   const ready = adding === "pdf" ? !!f.file && !fileProblem : !!f.url.trim();
   return (
-    <section className="card">
-      <div className="maint-head">
-        <h2>{title}</h2>
-        {!adding && (
+    <Panel.Section title={title} headingLevel={2} page aside={<>{!adding && (
           <div className="maint-row mt-0">
-            <button className="secondary" onClick={() => setAdding("link")}>Add a link</button>
-            <button onClick={() => setAdding("pdf")}>Add a PDF</button>
+            <button disabled={!!viewOnly} className="secondary" onClick={() => setAdding("link")}>Add a link</button>
+            <button disabled={!!viewOnly} className="secondary" onClick={() => setAdding("pdf")}>Add a PDF</button>
           </div>
-        )}
-      </div>
-      {error && <div className="card error">{error}</div>}
+        )}</>}>
+      {error && <Callout tone="danger">{error}</Callout>}
       {adding && (
-        <div className="maint-action">
+        <Card size="inner" pad="sm" className="maint-action">
           <div className="rcm-form">
             {adding === "pdf" ? (
               <Field label={`PDF file (at most ${MAX_DOCUMENT_MB} MB)`}>
@@ -199,10 +216,10 @@ export function DocumentsCard({ title = "Documents", documents, target, onChange
                        onChange={(e) => setF({ ...f, file: e.target.files?.[0] || null })} />
               </Field>
             ) : (
-              <Field label="Link (https://…)"><input autoFocus type="url" value={f.url} placeholder="https://example.com/manual.pdf"
+              <Field label="Link (https://…)"><TextInput autoFocus type="url" value={f.url} placeholder="https://example.com/manual.pdf"
                      onChange={(e) => setF({ ...f, url: e.target.value })} /></Field>
             )}
-            <Field label="Title (optional)"><input value={f.title}
+            <Field label="Title" optional><TextInput value={f.title}
                    placeholder={adding === "pdf" ? "Default: the file name" : "e.g. Owner's manual"}
                    onChange={(e) => setF({ ...f, title: e.target.value })} /></Field>
             <Field label="Kind">
@@ -216,10 +233,10 @@ export function DocumentsCard({ title = "Documents", documents, target, onChange
             <button onClick={add} disabled={!ready || busy}>{busy ? "Uploading…" : adding === "pdf" ? "Upload" : "Add"}</button>
             <button className="secondary" onClick={close} disabled={busy}>Cancel</button>
           </div>
-        </div>
+        </Card>
       )}
       {(documents || []).length === 0 ? (
-        !adding && <p className="lib-date">No documents. Add the manual, datasheet or invoice: a PDF, or a link to one.</p>
+        !adding && <EmptyState inline>No documents. Add the manual, datasheet or invoice: a PDF, or a link to one.</EmptyState>
       ) : (
         <ul className="maint-list maint-docs">
           {documents.map((d) => {
@@ -229,38 +246,34 @@ export function DocumentsCard({ title = "Documents", documents, target, onChange
                 {d.stored
                   ? <button className="link maint-doc-title" onClick={() => setViewing(d)}>{d.title}</button>
                   : href ? <a href={href} target="_blank" rel="noopener noreferrer">{d.title}</a> : d.title}
-                <span className="lib-date">
+                <span className="text-muted">
                   {" "}· {d.kind}{d.stored ? ` · PDF, ${fileSizeText(d.size)}` : " · link"}
                 </span>{" "}
-                {confirming === d.id ? (
-                  <span className="maint-confirm" role="group" aria-label={`Remove ${d.title}?`}>
-                    <span>{d.stored ? "Remove it? The PDF is deleted." : "Remove this link?"}</span>
-                    <button className="sm danger secondary" autoFocus onClick={() => remove(d.id)}>Remove</button>
-                    <button className="sm secondary" onClick={() => setConfirming(null)}>Keep</button>
-                  </span>
-                ) : (
-                  <button className="crumb-link" onClick={() => setConfirming(d.id)}
-                          aria-label={`Remove ${d.title}`}>remove</button>
-                )}
+                <RowMore name={d.title} actions={[
+                  d.stored ? { id: "open", label: "Open", onSelect: () => setViewing(d) }
+                    : href && { id: "open", label: "Open", onSelect: () => window.open(href, "_blank", "noopener") },
+                ]} deleteLabel="Remove…" onDelete={viewOnly ? null : () => remove(d)} />
               </li>
             );
           })}
         </ul>
       )}
       {viewing && <DocumentViewer doc={viewing} onClose={() => setViewing(null)} />}
-    </section>
+    </Panel.Section>
   );
 }
 
 // One position from a tree, by typing (the shared Select with its search box): each
 // by name and tag, with the way down to it under the name (positionPicker.js), so a
 // tree of hundreds is found by a tag, a name or the system it's in. `positions`: from
-// flatten(). emptyLabel null: one must be chosen (no "None").
-export function PositionPicker({ positions, value, onChange, emptyLabel = "None (top level)", "aria-label": ariaLabel }) {
+// flatten(); null while they're being read (the box says so). emptyLabel null: one must be
+// chosen (no "None"). `current` ({id, name}): the one already chosen, shown by name meanwhile.
+export function PositionPicker({ positions, value, onChange, emptyLabel = "None (top level)", current = null, "aria-label": ariaLabel }) {
+  const loading = positions == null;
   return (
     <Select value={value || ""} onChange={(v) => onChange(v || null)} searchable ariaLabel={ariaLabel}
-            options={positionOptions(positions, emptyLabel)} placeholder={emptyLabel ?? "Choose a position…"}
-            className="position-picker" />
+            options={positionOptions(loading ? [] : positions, loading && !value ? "Loading positions…" : emptyLabel, current)}
+            placeholder={emptyLabel ?? "Choose a position…"} className="position-picker" />
   );
 }
 
@@ -274,75 +287,23 @@ export function LocationPicker({ locations, value, onChange, emptyLabel = "Choos
   );
 }
 
-// A form's send, wherever the form is drawn (a dialog, a panel beside the tree):
-// sent once while it's in flight, a refusal kept in the server's words (or what
-// to do when there was no answer at all). {busy, error, submit}.
-export function useSendOnce(onSubmit, canSubmit = true) {
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState(null);
-  const inFlight = useRef(false);
-  const submit = async () => {
-    if (inFlight.current || !canSubmit) return;
-    inFlight.current = true;
-    setBusy(true);
-    setError(null);
-    try {
-      await onSubmit();
-    } catch (err) {
-      const msg = err?.message || "";
-      setError(!msg || msg === "Failed to fetch" || /NetworkError|Load failed/i.test(msg)
-        ? "Couldn't save. Check your connection and try again." : msg);
-    }
-    // A step that keeps the form open (check, then import) needs the button back.
-    inFlight.current = false;
-    setBusy(false);
-  };
-  return { busy, error, submit };
-}
-
-// A modal with a form: `onSubmit` returns a promise; errors show in the modal.
-// Sent once: while it's in flight the button is disabled and says
-// `pendingLabel` (default "Saving…"), and a second click, double-click or
-// Enter sends nothing more (a ref, set before React draws again). A refusal
-// shows in the modal, in the server's words, or what to do when there was no
-// answer at all.
-export function FormModal({ title, submitLabel, pendingLabel = "Saving…", onClose, onSubmit, canSubmit = true, danger = false, children }) {
-  const { busy, error, submit } = useSendOnce(onSubmit, canSubmit);
-  return (
-    <Modal
-      title={title}
-      locked={busy}
-      onClose={onClose}
-      footer={
-        <>
-          <button className="secondary" onClick={onClose} disabled={busy}>Cancel</button>
-          <button className={danger ? "secondary danger" : undefined} onClick={submit} disabled={busy || !canSubmit} aria-busy={busy || undefined}>{busy ? pendingLabel : submitLabel}</button>
-        </>
-      }
-    >
-      {error && <div className="card error">{error}</div>}
-      <div className="rcm-form">{children}</div>
-    </Modal>
-  );
-}
-
 export function DueChip({ task }) {
   // Work management off (workManagement.js): a plan's next date, never a to-do that's overdue.
   const workManagement = useWorkManagementOn();
   // Raised by an event, not a date: it waits for it (never overdue).
   if (!task.next_due && task.on_event) {
-    return <span className="lib-date" title={task.trigger?.text ? `On event: ${task.trigger.text}` : undefined}>{task.status || "On event"}</span>;
+    return <span className="text-muted sm" title={task.trigger?.text ? `On event: ${task.trigger.text}` : undefined}>{task.status || "On event"}</span>;
   }
   if (!task.next_due) {
     const note = (task.limits || []).map((l) => l.note).find(Boolean);
-    return <span className="lib-date">{note || "—"}</span>;
+    return <span className="text-muted sm">{note || "—"}</span>;
   }
-  if (!workManagement) return <span className="lib-date">{fmtDate(task.next_due)}</span>;
+  if (!workManagement) return <span className="text-muted sm">{fmtDate(task.next_due)}</span>;
   return (
-    <span className={task.overdue ? "maint-overdue" : "lib-date"}
+    <span className={task.overdue ? "maint-overdue" : "text-muted sm"}
           title={task.overdue_before_package ? "Overdue before it went into its package: it stays overdue until it's done" : undefined}>
       {fmtDate(task.next_due)}{task.overdue ? " (overdue)" : ""}
-      {task.overdue_before_package && <span className="lib-date"> · late before it was packaged</span>}
+      {task.overdue_before_package && <span className="text-muted sm"> · late before it was packaged</span>}
     </span>
   );
 }
@@ -358,9 +319,10 @@ export const OUTCOME_LABELS = {
 
 // The Maintenance section's own tabs.
 // unit: what the lives are counted in (days, or a counter's unit such as hours).
-export function LifeTable({ rows, showPosition = false, onFix, unit = "days" }) {
+// `positionId`: whose rows these are, when they don't say (a class's rows name theirs).
+export function LifeTable({ rows, showPosition = false, positionId = null, onFix, unit = "days" }) {
   return (
-    <div className="maint-scroll"><table className="lib-table">
+    <div className="maint-scroll"><table className="table">
       <thead>
         <tr>
           {showPosition && <th>Position</th>}
@@ -373,12 +335,16 @@ export function LifeTable({ rows, showPosition = false, onFix, unit = "days" }) 
           <tr key={r.fitment_id || `${r.from}-${r.item}`}>
             {showPosition && <td>{r.position}</td>}
             <td>{r.item}</td>
-            <td className="lib-date">{fmtDated(r.from, r.from_precision)}</td>
-            <td className="lib-date">{fmtDated(r.to, r.to_precision)}</td>
-            <td title={unit === "days" ? daysTitle(r) : useLifeTitle(r)}>{daysText(r)}</td>
-            <td>{lifeOutcomeText(r, fmtDate)}</td>
-            <td className="lib-date">{r.failure_mode || "—"}</td>
-            {onFix && <td><button className="crumb-link" onClick={() => onFix(r)}>Fix</button></td>}
+            <td className="text-muted sm">{fmtDated(r.from, r.from_precision)}</td>
+            <td className="text-muted sm">{fmtDated(r.to, r.to_precision)}</td>
+            <td title={unit === "days" ? daysTitle(r) : usageLifeTitle(r)}>{daysText(r)}</td>
+            <td>
+              {lifeOutcomeText(r, fmtDate)}
+              {r.report && <> (<Link className="link" to={reportLink({ id: r.report.id, position_id: r.position_id || positionId })}
+                state={{ treeDetail: r.position_id || positionId }}>{r.report.label}</Link>)</>}
+            </td>
+            <td className="text-muted sm">{r.failure_mode || "—"}</td>
+            {onFix && <td><Button variant="link" size="sm" onClick={() => onFix(r)}>Fix</Button></td>}
           </tr>
         ))}
       </tbody>
@@ -386,61 +352,63 @@ export function LifeTable({ rows, showPosition = false, onFix, unit = "days" }) 
   );
 }
 
-export function everyText(t) {
-  // A task raised by an event says what it waits for, or both when its interval runs too.
-  const event = t.trigger?.text ? `on event: ${t.trigger.text}` : "";
-  if (event && !t.trigger.with_interval) return event;
-  // A pattern says itself: "the first Saturday of every month".
-  const first = t.rule_text || `${t.interval} ${t.unit}`;
-  const timed = t.also_interval ? `${first} or ${t.also_interval} ${t.also_unit}` : first;
-  return event ? `${timed} or ${event}` : timed;
+// The Every cell (taskEvery.js): "1 month", a pattern, an event.
+export const everyText = taskEveryText;
+
+// Where a proposal's task is: the last three steps of its position's path ("High-lift pump
+// station › HLP-01 › Mechanical seal"), so proposals on like positions are told apart.
+export function proposalWhere(position) {
+  const steps = String(position?.path || position?.name || "").split(" › ").filter(Boolean);
+  return steps.slice(-3).join(" › ");
 }
 
 // Proposed changes to the plan, each with its reason, to accept or reject.
 export function Proposals({ proposals, onDecided, showPosition = true }) {
+  const viewOnly = useViewOnly();
   const [busy, setBusy] = useState(null);
   const [error, setError] = useState(null);
+  const change = useTaskChange();
   if (!proposals?.length) return null;
   const decide = async (p, accept) => {
     setBusy(p.id);
     setError(null);
     try {
-      await decideProposal(p.id, accept);
+      // Accepted, it changes the task: its package and open work orders are asked about first.
+      await change({ change: accept ? { proposal_id: p.id } : null, run: () => decideProposal(p.id, accept) });
       onDecided?.();
     } catch (e) {
-      setError(e.message);
+      setError(e.cancelled ? null : e.message);
     } finally {
       setBusy(null);
     }
   };
   return (
-    <section className="card maint-proposals">
-      <div className="maint-head"><h2>Proposed changes</h2></div>
-      {error && <div className="card error">{error}</div>}
+    <Panel.Section title="Proposed changes" headingLevel={2} page className="maint-proposals">
+      {error && <Callout tone="danger">{error}</Callout>}
       {proposals.map((p) => (
         <div key={p.id} className="maint-proposal">
           <p>
             <strong>{p.task?.name}</strong>
-            {showPosition && p.position && <> on <Link to={`/asset-register/positions/${p.position.id}`}>{p.position.name}</Link></>}
+            {showPosition && p.position && <> on <Link to={`/asset-register/positions/${p.position.id}`} title={p.position.path || p.position.name}>{proposalWhere(p.position)}</Link></>}
             {": "}
             {p.kind === "interval"
-              ? <>every {p.current.interval} {p.current.unit} → <strong>every {p.proposed.interval} {p.proposed.unit}</strong></>
+              ? <>{p.task?.how_often || everyWords(p.current)} → <strong>{everyWords(p.proposed)}</strong></>
               : <strong>stop scheduling it (run to failure)</strong>}
           </p>
-          <p className="lib-date">{p.reason}</p>
+          <p className="text-muted">{p.reason}</p>
           <div className="maint-row mt-0">
-            <button disabled={busy === p.id} onClick={() => decide(p, true)}>Accept</button>
-            <button className="secondary" disabled={busy === p.id} onClick={() => decide(p, false)}>Reject</button>
+            <button disabled={!!viewOnly || busy === p.id} onClick={() => decide(p, true)}>Accept</button>
+            <button className="secondary" disabled={!!viewOnly || busy === p.id} onClick={() => decide(p, false)}>Reject</button>
           </div>
         </div>
       ))}
-    </section>
+    </Panel.Section>
   );
 }
 
 // Notes on an item or work order: read them, add a dated line without retyping
 // the rest (onAppend), and look back at every change (a replaced note included).
-export function NotesCard({ notes, history = [], onAppend, title = "Notes", canAppend = true }) {
+export function NotesCard({ notes, lines = null, history = [], onAppend, title = "Notes", canAppend = true }) {
   const [text, setText] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState(null);
@@ -451,31 +419,31 @@ export function NotesCard({ notes, history = [], onAppend, title = "Notes", canA
   };
   const changes = [...history].reverse();
   return (
-    <section className="card">
-      <div className="maint-head"><h2>{title}</h2></div>
-      {error && <div className="card error">{error}</div>}
-      {notes ? <p className="maint-notes">{notes}</p> : <p className="lib-date">No notes yet.</p>}
+    <Panel.Section title={title} headingLevel={2} page>
+      {error && <Callout tone="danger">{error}</Callout>}
+      {notes && lines ? lines.map((n, i) => (
+        <div key={i}><p className="maint-notes m-0">{n.text}</p>{n.by && <span className="text-muted sm">{n.by}</span>}</div>
+      )) : notes ? <p className="maint-notes">{notes}</p> : <EmptyState inline>No notes yet.</EmptyState>}
       {canAppend && (
         <div className="maint-row">
-          <textarea rows={2} value={text} placeholder="Add a note (dated today; the rest is kept)"
+          <TextArea rows={2} value={text} placeholder="Add a note (dated today; the rest is kept)"
                     aria-label="Add a note" onChange={(e) => setText(e.target.value)} style={{ flex: 1 }} />
           <button className="secondary" onClick={add} disabled={busy || !text.trim()}>{busy ? "Adding…" : "Add note"}</button>
         </div>
       )}
       {changes.length > 1 && (
-        <details className="maint-note-history">
-          <summary className="lib-date">Every change, newest first ({changes.length})</summary>
+        <Fold className="maint-note-history" title={`Every change, newest first (${changes.length})`}>
           <ul className="maint-list">
             {changes.map((h, i) => (
               <li key={i}>
-                <span className="lib-date">{h.on ? fmtDate(h.on) : "date not recorded"} · {h.change === "appended" ? "added" : "set to"}</span>
-                <div className="maint-notes">{h.text || <em className="lib-date">(cleared)</em>}</div>
+                <span className="text-muted">{h.on ? fmtDate(h.on) : "date not recorded"}{h.by_name ? ` · ${h.by_name}` : ""} · {h.change === "appended" ? "added" : "set to"}</span>
+                <div className="maint-notes">{h.text || <em className="text-muted">(cleared)</em>}</div>
               </li>
             ))}
           </ul>
-        </details>
+        </Fold>
       )}
-    </section>
+    </Panel.Section>
   );
 }
 
@@ -486,6 +454,8 @@ export function NotesCard({ notes, history = [], onAppend, title = "Notes", canA
 // maintenanceModes.js for turning it into request fields).
 export function FailureModePicker({ modes = [], aboveModes = [], classModes = [], value, onChange, noneLabel = "Not known" }) {
   const v = value || { choice: "", typed: "" };
+  // Its own id: inside a Field the drop-down takes the field's.
+  const typedId = `fm-typed-${useId()}`;
   return (
     <>
       <FormSelect value={v.choice} onChange={(e) => onChange({ ...v, choice: e.target.value })}>
@@ -508,8 +478,8 @@ export function FailureModePicker({ modes = [], aboveModes = [], classModes = []
         <option value="new">Something else (describe it)…</option>
       </FormSelect>
       {v.choice === "new" && (
-        <input autoFocus value={v.typed || ""} placeholder="e.g. Seal leaking" className="mt-1-5"
-               onChange={(e) => onChange({ ...v, typed: e.target.value })} />
+        <TextInput id={typedId} autoFocus value={v.typed || ""} placeholder="e.g. Belt snapped" className="mt-1-5"
+                   aria-label="Describe the failure mode" onChange={(e) => onChange({ ...v, typed: e.target.value })} />
       )}
     </>
   );

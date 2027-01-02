@@ -44,8 +44,8 @@ def me(user: dict = Depends(current_user_doc), session=Depends(get_session)) -> 
     """Return the signed-in user's profile (and upsert it on first login).
 
     Also grants the one-time free starter credit, claims shares waiting for
-    this (verified) address, lists team invitations awaiting this user's
-    answer, and attaches the plan/credit snapshot so the UI can show it
+    this (verified) address, lists team invitations and offers of a
+    team awaiting this user's answer, and attaches the plan/credit snapshot so the UI can show it
     immediately.
     """
     billing_service.ensure_starter_grant(session, user["uid"])
@@ -64,6 +64,7 @@ def me(user: dict = Depends(current_user_doc), session=Depends(get_session)) -> 
             for t in access_service.user_teams(session, user["uid"])
         ],
         "team_invites": teams_service.pending_invites(session, user),
+        "team_offers": teams_service.pending_offers(session, user, billing_service),
     }
 
 
@@ -78,7 +79,7 @@ def bootstrap(user: dict = Depends(current_user_doc), signed_in: dict = Depends(
     A part that fails is named in ``errors`` with the rest still answered; the
     app then reads it from its own route. Those routes stay for every other caller."""
     from backend import extensions
-    from backend.maintenance.access import allowed, graph_query_allowed
+    from backend.maintenance.access import access_payload
 
     parts: dict = {}
     errors: dict = {}
@@ -97,10 +98,12 @@ def bootstrap(user: dict = Depends(current_user_doc), signed_in: dict = Depends(
         parts["time_zone"] = {"time_zone": profile["time_zone"]}
         parts["currency"] = {"currency_symbol": profile["currency_symbol"]}
         parts["teams"] = {"teams": profile["teams"]}
-        parts["invites"] = {"invites": profile["team_invites"]}
+        parts["invites"] = {"invites": profile["team_invites"], "offers": profile["team_offers"]}
     part("roles", lambda: get_roles(user=user, session=session, x_workspace_id=x_workspace_id))
     part("extensions", lambda: {"mounts": extensions.visible_mounts(signed_in)})
-    part("maintenance_access", lambda: {"allowed": allowed(signed_in), "graph": graph_query_allowed(signed_in)})
+    # Of the workspace asked for, as its own route answers (a team's plan is its owner's).
+    part("maintenance_access", lambda: access_payload(
+        access_service.get_access(user=signed_in, session=session, x_workspace_id=x_workspace_id)))
     return {"parts": parts, "errors": errors}
 
 

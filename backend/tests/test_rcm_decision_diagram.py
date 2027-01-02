@@ -138,7 +138,7 @@ def test_the_vocabulary_has_two_questions_and_plain_labels():
     assert [c["id"] for c in options["consequences"]] == ["safety", "environmental", "operational",
                                                           "non_operational"]
     assert options["task_order"] == ["on_condition", "fixed_interval", "failure_finding"]
-    assert [o["label"] for o in options["outcomes"]] == ["On condition", "Fixed interval", "Run to failure",
+    assert [o["label"] for o in options["outcomes"]] == ["On condition", "Replace at age", "Run to failure",
                                                          "Failure finding", "Redesign", "Accept"]
     assert all(c["worth_doing"] for c in options["consequences"])
 

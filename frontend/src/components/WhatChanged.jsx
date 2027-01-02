@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { getWorkspaceChanges } from "../api.js";
-import { changeRows, sentenceParts } from "../changes.js";
+import { changeRows, homeChangeRows, leftOutText, sentenceParts } from "../changes.js";
 import { relativeTime } from "../instrument.js";
 import Chip from "./ui/Chip.jsx";
 import "./WhatChanged.css";
@@ -30,14 +30,14 @@ export function ChangeList({ rows }) {
       {rows.map((r) => (
         <li key={r.key}>
           <Link className="wc-row" to={r.url}>
-            <span className="wc-kind">
+            <span className="wc-kind text-muted sm">
               {r.tone ? <Chip tone={r.tone}>{r.kind}</Chip> : r.kind}
             </span>
             <span className="wc-body">
               <span className="wc-name">{r.name}</span>
-              {r.detail && <span className="wc-detail">{r.detail}</span>}
+              {r.detail && <span className="wc-detail text-muted sm">{r.detail}</span>}
             </span>
-            {r.at && <span className="wc-when">{relativeTime(r.at)}</span>}
+            {r.at && <span className="wc-when text-muted sm">{relativeTime(r.at)}</span>}
           </Link>
         </li>
       ))}
@@ -50,8 +50,8 @@ const PANEL_ROWS = 4;
 // Home's panel: the last 30 days in one sentence, then the few changes that
 // matter most, and a link to the full page. Hidden while the workspace has
 // nothing of its own. ``data`` (GET /api/changes), when the page already has
-// it; otherwise the panel fetches it.
-export default function WhatChangedPanel({ data: given }) {
+// it; otherwise the panel fetches it. ``listed``: the addresses Home's Recent shows.
+export default function WhatChangedPanel({ data: given, listed }) {
   const [fetched, setFetched] = useState(null);
   const [failed, setFailed] = useState(false);
   useEffect(() => {
@@ -67,16 +67,19 @@ export default function WhatChangedPanel({ data: given }) {
   const data = given !== undefined ? given : fetched;
   // Nothing saved in this workspace yet: "Start here" says what to do.
   if (failed || !data || !data.counts?.items) return null;
-  const rows = changeRows(data);
+  const all = changeRows(data);
+  const rows = homeChangeRows(all, listed);
+  const leftOut = leftOutText(data, all, rows, Math.min(rows.length, PANEL_ROWS));
   return (
     <section className="wc-panel" aria-labelledby="wc-title">
       <div className="recent-models-head">
         <h2 id="wc-title">What changed</h2>
-        <Link to="/changes">See all changes →</Link>
+        <Link className="link quiet sm" to="/changes">See all changes →</Link>
       </div>
       <div className="wc-card">
         <ChangesSentence sentence={data.sentence} />
         {rows.length > 0 && <ChangeList rows={rows.slice(0, PANEL_ROWS)} />}
+        {leftOut && <p className="text-muted sm wc-left-out">{leftOut}</p>}
       </div>
     </section>
   );

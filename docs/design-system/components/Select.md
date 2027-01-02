@@ -4,7 +4,8 @@ One value from a list, as a styled drop-down: a trigger button (`role="combobox"
 
 ## Props
 
-- `options`: `[{value, label, hint?, disabled?}]`, or plain strings. `{heading}` is a group title that can't be chosen. `hint` is a quiet second line under the label.
+- `options`: `[{value, label, hint?, disabled?, savedAt?}]`, or plain strings. `{heading}` is a group title that can't be chosen. `hint` is a quiet second line under the label. `shown` is what the closed control has in place of the label (the workspace switcher's long names, cut in the middle).
+  - `savedAt`: when a saved thing was saved. Pass it in every list of saved models: rows that would otherwise read the same (one name, one hint) then end their hint with the date, "Weibull · hours · saved 1 Dec 2026", with the time where the day is the same too. No other row changes.
 - Or the rows as `<option>` and `<optgroup>` children, written as for a native `<select>` (`selectOptions.js`). Then every value is a string, and when `value` matches no row the first row that isn't disabled shows, as a browser does.
 - `value`, `onChange(value)`: `onChange` runs only when the value changes.
 - `placeholder`: what the trigger says with nothing chosen.
@@ -12,12 +13,12 @@ One value from a list, as a styled drop-down: a trigger button (`role="combobox"
   - Typing a letter on the closed trigger opens it with that letter already in the box (type-ahead).
 - `ariaLabel` (or `aria-label`), `title`, `disabled`, `id`, `autoFocus`, `onBlur`, `className` (`sel-embedded`: borderless, inside a bordered parent).
 - `ref` reaches the trigger button (to focus it). `onKeyDown` gets the keys pressed while the list is shut, before Select's own (an in-cell editor's Escape); `preventDefault()` keeps Select from acting on one.
-- Inside a `<Field>` the trigger takes the field's id, help and error (`aria-invalid` draws it red), so the field's label names it.
+- Inside a `<Field>` the trigger takes the field's id, help and error (`aria-invalid` draws it red), so the field's label names it. In a `Field size="compact"` it takes the compact size too (`ctl-sm`: `control-sm`, 13/20 text); `ui/Controls`' Select also takes `size="compact"` on its own.
 - The trigger carries the chosen value as `data-value`, and each row its value, so a smoke test can read and pick them (`smoke/select.js`: `choose`, `expectChosen`, `optionLabels`).
 
 ## In a form: `ui/Controls`' Select
 
-`Select` from `components/ui/Controls.jsx` is this same component, written like a form control: `<option>` children, and `onChange` gets `{ target: { value, name } }`, so a form's handlers read the same as for `TextInput`. Its text is `fs-14` like the inputs beside it, and it joins an `InputGroup`. Use it in forms; use this one directly where `onChange(value)` and an `options` array read better. Never a native `<select>`: lint fails on one outside these two files.
+`Select` from `components/ui/Controls.jsx` is this same component, written like a form control: `<option>` children, and `onChange` gets `{ target: { value, name } }`, so a form's handlers read the same as for `TextInput`. It looks exactly the same as this one (one trigger, one size, one text size) and joins an `InputGroup`. The two differ only in how they're written: use `ui/Controls`' Select in a form whose other fields are `ui/Controls`' (`<option>` children, an event-like `onChange`); use this one directly where `onChange(value)` and an `options` array read better. Never a native `<select>`: lint fails on one outside these two files.
 
 ## Keyboard
 
@@ -37,4 +38,4 @@ One value from a list, as a styled drop-down: a trigger button (`role="combobox"
 
 ## Look
 
-The trigger is a control (`control-md`, `control-lg` on a phone) with `border-control`, `border-control-hover` on hover and the focus ring when open or focused; `fs-13` text at weight 400, like a text box (`fs-14` in a form). On a phone each row is `control-lg` tall and the search box takes 16px text, so iOS doesn't zoom. The open list is `bg-surface` with `radius-lg` and `shadow-lg`, at most 280px tall, and never wider than the screen less 32px. A hint is `fs-12` in `text-secondary`.
+The trigger is a control (`control-md`, `control-lg` on a phone) with `border-control`, `border-control-hover` on hover and the focus ring when open or focused; `fs-14` text at weight 400, like a text box, in both Selects. On a phone (720px and under) the trigger is `control-lg` from its own rule (`.sel-trigger`), because the README's touch rule has no weight and can't beat it, and its text is 16px, as `.ctl`'s, so iOS doesn't zoom. On a phone each row is `control-lg` tall and the search box takes 16px text, so iOS doesn't zoom. The open list is `bg-surface` with `radius-lg` and `shadow-lg`, at most 280px tall, and never wider than the screen less 32px. It opens at its control, moved left when it would run off the right of the screen (the workspace list). On a phone a long name or hint wraps, so two names alike at the start are told apart by their ends and a greyed row's reason is read whole. A hint is `fs-12` in `text-secondary`.

@@ -4,23 +4,18 @@
 .tree-sheet { padding: var(--space-3) var(--space-4) var(--space-4); display: flex; flex-direction: column; gap: var(--space-5); overflow: auto; min-width: 0; }
 .ts-part { display: flex; flex-direction: column; gap: var(--space-2); min-width: 0; max-width: 52rem; }
 .ts-part + .ts-part { border-top: 1px solid var(--border); padding-top: var(--space-4); }
-.ts-title { margin: 0; font-size: var(--fs-16); }
-.ts-sub { margin: var(--space-1-5) 0 0; font-size: var(--fs-14); }
+.ts-sub { margin: var(--space-1-5) 0 0; font-size: var(--fs-14); line-height: var(--lh-14); }
 .ts-intro { max-width: 46rem; }
-.ts-label { font-size: var(--fs-13); font-weight: 600; }
+.ts-label { font-size: var(--fs-13); line-height: var(--lh-13); font-weight: 600; }
 .ts-file { display: flex; flex-direction: column; gap: var(--space-1); min-width: 0; }
-.ts-file input { max-width: 100%; min-height: 36px; }
 .ts-preview, .ts-done { display: flex; flex-direction: column; gap: var(--space-2); min-width: 0; border: 1px solid var(--border);
   border-radius: var(--radius-md); padding: var(--space-2) var(--space-3); background: var(--bg-surface); }
 .ts-done p, .ts-summary { margin: 0; overflow-wrap: anywhere; }
 .ts-lines { margin: 0; padding-left: var(--space-5); display: flex; flex-direction: column; gap: var(--space-0-5); }
-.ts-moves summary, .ts-notes summary { cursor: pointer; min-height: 32px; display: flex; align-items: center; }
-.ts-moves ul, .ts-notes ul { margin: var(--space-1) 0 0; padding-left: var(--space-5); overflow-wrap: anywhere; font-size: var(--fs-13); }
-.ts-table { width: 100%; border-collapse: collapse; font-size: var(--fs-13); }
-.ts-table th, .ts-table td { text-align: left; padding: var(--space-1-5) var(--space-2); border-bottom: 1px solid var(--border); vertical-align: top; }
-.ts-table td { overflow-wrap: anywhere; }
+.ts-moves ul, .ts-notes ul { margin: var(--space-1) 0 0; padding-left: var(--space-5); overflow-wrap: anywhere; font-size: var(--fs-13); line-height: var(--lh-13); }
+/* The problems found in the file: the shared table (src/table.css); a long one wraps, read from the top. */
+.ts-problems td { overflow-wrap: anywhere; vertical-align: top; }
 .ts-where { white-space: nowrap; font-weight: 600; }
-.ts-actions { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-3); }
 .ts-actions button { min-height: 36px; }
 .ts-scope { border: 0; margin: 0; padding: 0; display: flex; flex-direction: column; gap: var(--space-1); min-width: 0; }
 .ts-choice { display: flex; align-items: center; gap: var(--space-2); min-height: 36px; overflow-wrap: anywhere; }

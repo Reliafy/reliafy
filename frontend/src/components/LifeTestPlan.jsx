@@ -1,15 +1,19 @@
 // Test planning › Life test: how precisely a test will pin down a B-life or
 // the mean life, or how many units (or how long) it takes to get there.
+import { RunButton } from "./ToolPage.jsx";
 import { useState } from "react";
 import Plot from "./Plot.jsx";
 import SegmentedControl from "./ui/SegmentedControl.jsx";
-import { Assumptions, Choice, ComputeButton, Field, PlanAnswer, SimulationCheck, usePlan } from "./TestPlanShared.jsx";
+import { Assumptions, Choice, Field, PlanAnswer, PlanAnswerFor, SimulationCheck, usePlan } from "./TestPlanShared.jsx";
 import { formatNumber, formatWithUnit } from "../format.js";
 import { optimumMarker, fitLine } from "../plotTheme.js";
 import { PLAN_DISTRIBUTIONS, logTicks, num } from "../testPlanning.js";
+import { samePlan } from "../savedPlans.js";
 import PercentField from "./PercentField.jsx";
 import { readPercents } from "../percentForms.js";
 import { unitInText } from "./unitText.js";
+import Callout from "./ui/Callout.jsx";
+import { CardHeader } from "./ui/Card.jsx";
 
 const PARAMS = { weibull: ["alpha", "beta"], lognormal: ["mu", "sigma"] };
 const PARAM_LABEL = {
@@ -32,8 +36,8 @@ function PrecisionCurve({ result }) {
   }
   return (
     <>
-      <h3 className="demo-h">More units, more precision</h3>
-      <p className="rs-note">
+      <CardHeader level={3} spaced title="More units, more precision" />
+      <p className="text-muted sm mt-1 mb-0">
         The precision factor against the units on test, with the test stopping the same way. Each doubling of the
         units narrows the interval less than the one before.
       </p>
@@ -66,7 +70,7 @@ export default function LifeTestPlan() {
     "confidence", ...(quantity === "b_life" ? ["bLife"] : []),
     ...(solveFor !== "length" && testEnd === "failures" ? ["share"] : []),
   ]);
-  const compute = () => {
+  const request = () => {
     const names = PARAMS[distribution];
     const body = {
       solve_for: solveFor,
@@ -82,8 +86,9 @@ export default function LifeTestPlan() {
     if (solveFor !== "precision") body.precision = num(precision);
     if (solveFor !== "length" && testEnd === "time") body.censor_time = num(censorTime);
     if (solveFor !== "length" && testEnd === "failures") body.failure_fraction = pcts.fractions.share;
-    run(body);
+    return body;
   };
+  const stale = !!result && !samePlan(request(), inputs);
 
   const u = result?.unit ? unitInText(result.unit) : "";
   const stats = result && [
@@ -100,14 +105,14 @@ export default function LifeTestPlan() {
 
   return (
     <div className="strategy-tool">
-      <p className="tp-explain">
+      <p className="tp-explain text-muted">
         A life test estimates how long the part lasts. With a handful of failures the answer is rough; with many it
         is tight. Give your best guess of the life distribution (the shape matters most: take it from a similar part
         or an earlier test) and see how tight the estimate will be, or how many units or how long a test it takes to
         reach the precision you need.
       </p>
       <div className="strategy-form">
-        <div className="demo-toggles">
+        <div className="demo-toggles stack gap-4">
           <SegmentedControl
             label="Solve for"
             showLabel
@@ -141,7 +146,8 @@ export default function LifeTestPlan() {
             />
           ))}
           {quantity === "b_life" && <PercentField label="B-life (% failed)" value={bLife} onChange={setBLife} check={pcts.checks.bLife} />}
-          <PercentField label="Confidence" value={confidence} onChange={setConfidence} check={pcts.checks.confidence} />
+          <PercentField label="Confidence" value={confidence} onChange={setConfidence} check={pcts.checks.confidence}
+                        hint="Two-sided: of the interval around the estimate" />
           <Field label="Unit" type="text" value={unit} onChange={setUnit} placeholder="e.g. hours" />
         </div>
         <div className="strategy-costs">
@@ -163,17 +169,17 @@ export default function LifeTestPlan() {
           {solveFor !== "length" && testEnd === "failures" && (
             <PercentField label="Share failed at the stop" value={share} onChange={setShare} check={pcts.checks.share} />
           )}
-          <ComputeButton loading={loading} onClick={compute} disabled={!pcts.ready} />
         </div>
-        <p className="hint">
+        <p className="text-muted">
           Precision here means the width of the confidence interval: ±30% means the interval runs from about the
           estimate ÷ 1.3 to the estimate × 1.3.
         </p>
+        <RunButton onClick={() => run(request())} busy={loading} stale={stale} disabled={!pcts.ready} />
       </div>
 
-      {error && <div className="error">{error}</div>}
+      {error && <Callout tone="danger">{error}</Callout>}
       {result && (
-        <>
+        <PlanAnswerFor stale={stale}>
           <PlanAnswer kind="life" inputs={inputs} result={result} stats={stats} />
           <PrecisionCurve result={result} />
           <SimulationCheck kind="life" inputs={inputs} />
@@ -185,7 +191,7 @@ export default function LifeTestPlan() {
               { label: "Precision factor", value: formatNumber(result.precision) },
             ]}
           />
-        </>
+        </PlanAnswerFor>
       )}
     </div>
   );

@@ -7,7 +7,6 @@ import matplotlib
 matplotlib.use("Agg")
 
 import inspect
-import io
 import logging
 import os
 import subprocess
@@ -337,7 +336,9 @@ def test_frontend_event_names_are_allowed():
 
     from backend.routers.telemetry import CLIENT_EVENTS
 
-    src = (REPO / "frontend" / "src" / "api.js").read_text()
+    # api.js gathers the files under src/api/, where the calls are.
+    api = REPO / "frontend" / "src"
+    src = "\n".join(f.read_text() for f in [api / "api.js", *sorted((api / "api").rglob("*.js"))])
     names = set()
     for m in re.finditer(r"(?<!function )withEvent\(", src):
         depth, i = 1, m.end()
@@ -474,7 +475,7 @@ def test_payment_and_ai_routes_keep_unexpected_exception_text_in_the_log():
 
 
 def test_billing_portal_failure_returns_a_generic_message(client, monkeypatch):
-    from backend.routers import billing as billing_router
+    from backend.services import subscriptions
     from backend.services import billing as billing_service
 
     class _Portal:
@@ -485,7 +486,7 @@ def test_billing_portal_failure_returns_a_generic_message(client, monkeypatch):
     class _Stripe:
         billing_portal = type("bp", (), {"Session": _Portal})
 
-    monkeypatch.setattr(billing_router, "_stripe", lambda: _Stripe)
+    monkeypatch.setattr(subscriptions, "_stripe", lambda: _Stripe)
     monkeypatch.setattr(billing_service, "account",
                         lambda session, uid: {"stripe_customer_id": "cus_123"})
     client.act_as(A)
@@ -503,7 +504,7 @@ def test_unexpected_alt_fit_errors_return_a_generic_message(client, monkeypatch)
     monkeypatch.setattr(alt_fit, "fit", boom)
     client.act_as(A)
     df = pd.DataFrame({"t": [10.0, 20, 30, 40, 50, 60], "temp": [300, 300, 350, 350, 400, 400]})
-    r = client.post("/api/alt/fit", data={"x": "t", "s1": "temp"},
+    r = client.post("/api/alt/fit", data={"x": "t", "s1": "temp", "s1_unit": "K"},
                     files={"file": ("a.csv", df.to_csv(index=False).encode(), "text/csv")})
     assert r.status_code == 500
     assert "internal detail" not in r.text

@@ -1,3 +1,4 @@
+import { formatCount } from "./format.js";
 // What a dataset can be fitted with, from its tags (#261), usual fit first:
 // the Data list's row menu. A dataset stands alone: every fit takes this one
 // dataset, condition and life included (its life data with its measurements,
@@ -46,8 +47,19 @@ export function datasetActions(ds, parts = datasetParts(ds)) {
     // as degradation: offered second.
     return { primary: life(`Fit a non-repairable model ${CHANGING}`), secondary: t.includes("Measurements") ? degradation : null };
   }
-  if (kind === "recurrent") return { primary: { label: "Fit a repairable model", to: `/models/recurrent/new?dataset=${id}` }, secondary: null };
-  if (kind === "degradation" || parts.readingsOnly) return { primary: degradation, secondary: null };
+  // By its reading too: one system's failures with no item column are repairable data, with no repeated ids to go by.
+  if (kind === "recurrent" || (t.includes("Repairable") && !parts.readingsOnly)) {
+    return { primary: { label: "Fit a repairable model", to: `/models/recurrent/new?dataset=${id}` }, secondary: null };
+  }
+  // Readings on a grid can also hold life data (a status column, a
+  // Non-repairable tag): the non-repairable fit is always offered then,
+  // and first where the dataset is kept read as lives (its status column chosen).
+  if (kind === "degradation" && ds.reading?.c && !ds.reading.guessed && !t.includes("Measurements")) {
+    return { primary: life("Fit a non-repairable model"), secondary: degradation };
+  }
+  if (kind === "degradation" || parts.readingsOnly) {
+    return { primary: degradation, secondary: t.includes("Non-repairable") ? life("Fit a non-repairable model") : null };
+  }
   return { primary: life("Fit a model"), secondary: null };
 }
 
@@ -61,7 +73,9 @@ export function datasetActions(ds, parts = datasetParts(ds)) {
 //               table holding both)
 const USABLE = {
   life: (t) => t.includes("Non-repairable"),
-  repairable: (t) => t.includes("Repairable"),
+  // Several rows for the same item, with times that don't run on (each since the one before): the
+  // repairable fit offers to add them up (recurrentMapping.looksLikeGaps).
+  repairable: (t, d) => t.includes("Repairable") || !!d.same_items,
   accelerated: (t) => t.includes("Non-repairable") && t.includes("Covariates"),
   degradation: (t) => t.includes("Measurements"),
   joint: (t) => t.includes("Measurements") && t.includes("Non-repairable"),
@@ -70,7 +84,7 @@ const USABLE = {
 export function usableFor(kind, d) {
   if (!Array.isArray(d?.tags)) return true;
   const rule = USABLE[kind];
-  return rule ? rule(d.tags) : true;
+  return rule ? rule(d.tags, d) : true;
 }
 
 export const usableDatasets = (kind, datasets) => (datasets || []).filter((d) => usableFor(kind, d));
@@ -89,7 +103,7 @@ export function datasetParts(d) {
   const table = {
     columns: d.preview_columns || (d.columns || []).map((c) => c.name),
     preview: d.preview || [], n_rows: d.n_rows ?? 0, n_columns: d.n_columns ?? (d.columns || []).length,
-    dtypes: d.dtypes, blanks: d.blanks, values: d.values, whole: d.whole, n_unique: d.n_unique,
+    dtypes: d.dtypes, blanks: d.blanks, values: d.values, whole: d.whole, years: d.years, n_unique: d.n_unique,
     types: Object.fromEntries((d.columns || []).map((c) => [c.name, c.dtype])),
   };
   if (d.measurements) {
@@ -99,7 +113,7 @@ export function datasetParts(d) {
       measurements: {
         columns: m.preview_columns || (m.columns || []).map((c) => c.name),
         preview: m.preview || [], n_rows: m.n_rows ?? 0, n_columns: m.n_columns ?? (m.columns || []).length,
-        dtypes: m.dtypes, blanks: m.blanks, values: m.values, whole: m.whole, n_unique: m.n_unique,
+        dtypes: m.dtypes, blanks: m.blanks, values: m.values, whole: m.whole, years: m.years, n_unique: m.n_unique,
         types: Object.fromEntries((m.columns || []).map((c) => [c.name, c.dtype])),
       },
       readingsOnly: false, combined: false,
@@ -113,7 +127,7 @@ export function datasetParts(d) {
 // The page's headline count: "40 rows · 4 columns · 314 readings".
 export function datasetMeta(d) {
   const parts = datasetParts(d);
-  const n = (x) => (x ?? 0).toLocaleString();
+  const n = (x) => formatCount(x ?? 0);
   const words = [];
   if (parts.life) words.push(`${n(parts.life.n_rows)} row${parts.life.n_rows === 1 ? "" : "s"} · ${n(parts.life.n_columns)} column${parts.life.n_columns === 1 ? "" : "s"}`);
   if (parts.measurements) words.push(`${n(parts.measurements.n_rows)} reading${parts.measurements.n_rows === 1 ? "" : "s"}`);
@@ -123,7 +137,7 @@ export function datasetMeta(d) {
 // The one sentence the split notice says about a combined table.
 export function splitText(plan) {
   if (!plan) return "";
-  const n = (x) => (x ?? 0).toLocaleString();
+  const n = (x) => formatCount(x ?? 0);
   let text = `This table holds life data and readings together: ${n(plan.n_units)} unit${plan.n_units === 1 ? "" : "s"}, `
     + `${n(plan.n_readings)} reading${plan.n_readings === 1 ? "" : "s"}. `
     + `Split it into Life data (${[plan.unit, plan.age, plan.censor, ...(plan.life_columns || [])].join(", ")}) `
@@ -132,4 +146,12 @@ export function splitText(plan) {
     text += ` ${n(plan.n_without_outcome)} unit${plan.n_without_outcome === 1 ? " has" : "s have"} no outcome flag and would be left out of the life data.`;
   }
   return text;
+}
+
+// A life fit from rows about the same item (the server's same_items): what the rows are, in a line,
+// or null. Each row is read as a unit of its own, which is right only when every repair is as new.
+export function sameItemsText(d) {
+  const s = d?.same_items;
+  if (!s) return null;
+  return s.item ? `All ${formatCount(s.rows)} rows are ${s.item}` : `${formatCount(s.rows)} rows are about ${formatCount(s.items)} items`;
 }

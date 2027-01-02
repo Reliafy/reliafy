@@ -78,6 +78,25 @@ def test_time_based_events_over_time():
     assert d["t"] == d["t_default"] and d["top_event_probability"] == pytest.approx(0.1, abs=0.01)
 
 
+def test_the_time_to_evaluate_at_is_saved_with_the_tree():
+    """The time typed in Running time is kept with the tree, and its analysis (no t given)
+    is at that time: UPS (MTBF 100,000 h) OR both channels (MTBF 20,000 h each) at 8,760 h is 0.199."""
+    nodes = [_gate("top", "or", ["ups", "both"]), _gate("both", "and", ["a", "b"]),
+             _ev("ups", rate=1e-5), _ev("a", rate=5e-5), _ev("b", rate=5e-5)]
+    tree = F.normalize_tree({"unit": "hours", "top": "top", "nodes": nodes, "evaluate_at": "8760"})
+    assert tree["evaluate_at"] == 8760.0
+    r = F.analyse(tree)
+    assert r["t"] == 8760.0 and r["t"] != r["t_default"]
+    ch = 1 - math.exp(-5e-5 * 8760)
+    assert r["top_event_probability"] == pytest.approx(1 - (1 - ch ** 2) * math.exp(-1e-5 * 8760), rel=1e-9)
+    assert round(r["top_event_probability"], 3) == 0.199
+    # A time given to the analysis wins; none saved, the default (about 10%).
+    assert F.analyse(tree, t=1000.0)["t"] == 1000.0
+    assert "evaluate_at" not in _tree(*nodes)
+    with pytest.raises(F.FaultTreeError, match="positive"):
+        F.normalize_tree({"unit": "hours", "top": "top", "nodes": nodes, "evaluate_at": 0})
+
+
 def test_placeholders_are_flagged_never_silent():
     r = F.analyse(_tree(_gate("top", "or", ["a", "b"]), _ev("a", 0.1, placeholder=True), _ev("b", 0.2)))
     assert r["placeholders"] == ["A"] and "Placeholder" in r["notes"][0]
@@ -92,9 +111,10 @@ def test_incomplete_tree_saves_but_does_not_analyse():
     assert "“Pump” has no failure data" in str(err.value) and "needs 2 of its inputs but has 1" in str(err.value)
 
 
-@pytest.mark.parametrize("kind", ["not", "xor", "inhibit", "pand", "spare"])
-def test_non_coherent_and_dynamic_gates_refused(kind):
-    with pytest.raises(F.FaultTreeError, match="AND, OR and k-of-n vote gates"):
+@pytest.mark.parametrize("kind", ["xor", "inhibit", "nand", "por", "fdep"])
+def test_gates_not_taken_are_refused(kind):
+    # NOT, PAND, SPARE and SEQ are taken: test_fault_tree_gates.py.
+    with pytest.raises(F.FaultTreeError, match="OR, AND, k-of-n vote and NOT gates"):
         _tree(_gate("top", kind, ["a"]), _ev("a", 0.1))
 
 
@@ -205,12 +225,52 @@ def test_openpsa_export_writes_other_models_as_their_probability():
     assert "<float value=" in xml and "“A” uses a model Open-PSA" in notes[0] and "<!--" in xml
 
 
-def test_galileo_spare_gate_refused_as_a_fault_tree():
+def _seal_in_days_tree():
+    # A saved seal model fitted in days (eta 230.33 d, beta 1.2821) in a tree that counts in hours,
+    # beside a fixed-probability event: the shape a linked saved model is stored in.
+    tree = _tree(_gate("top", "or", ["seal", "board"]), _ev("seal", weibull=(230.33, 1.2821)), _ev("board", 0.1))
+    seal = next(n for n in tree["nodes"] if n["id"] == "seal")
+    seal["model"].update(source="saved", modelId="m-seal", name="Seal life", unit="Days")
+    tree["unit"] = "Hours"
+    return tree
+
+
+def test_a_model_fitted_in_days_is_converted_to_the_trees_hours():
+    tree = _seal_in_days_tree()
+    r = F.analyse(tree, t=500.0)
+    # By hand: 500 h is 500/24 = 20.833 d, so the seal's F = 1 - exp(-(20.833/230.33)^1.2821) = 0.04488
+    # (read as hours it was 1 - exp(-(500/230.33)^1.2821) = 0.9329), and the top event of the OR
+    # with the 0.1 board is 1 - (1 - 0.04488)(1 - 0.1) = 0.14039 (it was 0.9396).
+    q = 1 - math.exp(-((500 / 24) / 230.33) ** 1.2821)
+    assert q == pytest.approx(0.04488, abs=1e-5)
+    assert r["top_event_probability"] == pytest.approx(1 - (1 - q) * 0.9, rel=1e-9)
+    assert r["top_event_probability"] == pytest.approx(0.14039, abs=1e-5)
+    [conv] = r["unit_conversions"]
+    assert conv["id"] == "seal" and conv["factor"] == 24.0 and "fitted in days, shown in hours" in conv["note"]
+    # The stored tree isn't changed by analysing it.
+    assert next(n for n in tree["nodes"] if n["id"] == "seal")["model"]["unit"] == "Days"
+    # The same unit throughout: nothing to convert, nothing listed.
+    same = _tree(_gate("top", "or", ["a"]), _ev("a", weibull=(5528.0, 1.2821)))
+    assert "unit_conversions" not in F.analyse(same, t=500.0)
+
+
+def test_openpsa_export_writes_a_days_model_in_the_trees_hours():
+    xml, notes = F.to_openpsa("Skid", _seal_in_days_tree())
+    # eta 230.33 d x 24 = 5527.92 h, under the file's "Time unit: Hours".
+    assert '<Weibull><float value="5527.92"/><float value="1.2821"/>' in xml
+    assert "230.33" not in xml.split("-->", 1)[1]
+    assert "Time unit: Hours." in xml and "fitted in days, shown in hours" in xml
+    assert notes == ["“SEAL”: fitted in days, shown in hours (1 day = 24 hours)."]
+
+
+def test_galileo_spare_gate_read_for_an_rbd_is_a_standby_block():
+    # Read for an RBD, a spare gate is a standby block, which a fault tree has no event for; read for a
+    # fault tree (as_fault_tree) it stays a SPARE gate (test_fault_tree_gates.py).
     from backend.services.rbd_import import galileo
 
     dft = b'toplevel "T";\n"T" or "S" "C";\n"S" csp "P" "Q";\n"P" lambda=0.001;\n"Q" lambda=0.001;\n"C" lambda=0.0001;\n'
     gate_tree, fixed, _ = galileo.parse(dft, "x.dft")[0].fault_tree
-    with pytest.raises(F.FaultTreeError, match="spare"):
+    with pytest.raises(F.FaultTreeError, match="standby block"):
         F.from_imported(gate_tree, fixed, "")
 
 

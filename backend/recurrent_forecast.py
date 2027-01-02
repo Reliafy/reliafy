@@ -30,6 +30,7 @@ import numpy as np
 from backend import levels
 from backend.warn_capture import ignore_warnings
 from backend.fitting import FitError, _json_safe
+from backend.optional import left_out
 
 DRAWS = 2000          # parameter draws for a minimal-repair range
 RENEWAL_ITEMS = 1000  # simulated futures of each system, imperfect repair
@@ -111,10 +112,13 @@ def constant_rate(model) -> dict | None:
         x, c, item = np.asarray(d.x, dtype=float), np.asarray(d.c), np.asarray(d.i)
         n = np.asarray(d.n, dtype=float) if d.n is not None else np.ones(x.size)
         tl = np.asarray(d.tl, dtype=float) if d.tl is not None else np.zeros(x.size)
-        ids = list(d.ids)
+        ids = list(d.item_ids)
     except Exception:  # noqa: BLE001 - built from parameters
+        left_out("recurrent_forecast.constant_rate")
         return None
-    failures = float(n[c == 0].sum())
+    # c = 2 is a count found at an inspection (the failures since the one
+    # before): failures too, as in backend.recurrent.failure_count.
+    failures = float(n[(c == 0) | (c == 2)].sum())
     starts = np.where(np.isfinite(tl), np.maximum(tl, 0.0), 0.0)
     exposure = float(sum(x[item == s].max() - starts[item == s].min() for s in ids))
     if not (exposure > 0):
@@ -133,11 +137,14 @@ def _is_regression(model) -> bool:
 
 
 def nhpp_id(model) -> str | None:
-    """``crow_amsaa``, ``duane``, ``hpp`` or ``cox_lewis`` for a Poisson-
-    process fit; None otherwise."""
+    """``crow_amsaa``, ``duane``, ``hpp``, ``cox_lewis`` or a software
+    growth model's id (``goel_okumoto``, ``yamada_delayed_s``,
+    ``inflection_s``, ``musa_okumoto``) for a Poisson-process fit; None
+    otherwise."""
     name = getattr(getattr(model, "dist", None), "name", None)
     return {"Crow-AMSAA": "crow_amsaa", "Duane": "duane", "Homogeneous Poisson Process": "hpp",
-            "Cox-Lewis": "cox_lewis"}.get(name)
+            "Cox-Lewis": "cox_lewis", "Goel-Okumoto": "goel_okumoto", "Yamada delayed S-shaped": "yamada_delayed_s",
+            "Inflection S-shaped": "inflection_s", "Musa-Okumoto": "musa_okumoto"}.get(name)
 
 
 def _same_curve(model):
@@ -163,10 +170,14 @@ def _rng(seed=SEED):
 
 def _log_scaled(model) -> np.ndarray:
     """Which parameters are drawn on the log scale: the positive ones, except
-    a Cox-Lewis model's (an intercept and a slope, either sign)."""
+    a Cox-Lewis model's (an intercept and a slope, either sign) and the
+    inflection S-shaped model's ``psi`` (above -1, either sign)."""
     p = np.asarray(model.params, dtype=float)
-    if nhpp_id(model) == "cox_lewis":
+    kind = nhpp_id(model)
+    if kind == "cox_lewis":
         return np.zeros(p.size, dtype=bool)
+    if kind == "inflection_s":
+        return np.array([True, True, False])[: p.size] & (p > 0)
     return p > 0
 
 
@@ -228,8 +239,9 @@ def unit_effects(model) -> dict | None:
         with ignore_warnings(), np.errstate(all="ignore"):
             res = np.asarray(model.residuals("martingale"), dtype=float)
         data = model.data
-        ids = list(data.ids)
+        ids = list(data.item_ids)
     except Exception:  # noqa: BLE001 - no data
+        left_out("recurrent_forecast.unit_effects")
         return None
     c = np.asarray(data.c)
     n_rows = np.asarray(data.n) if getattr(data, "n", None) is not None else np.ones(len(c))
@@ -408,6 +420,7 @@ def _renewal_clone(model, params):
     try:
         clone.data = model.data
     except Exception:  # noqa: BLE001 - from new only
+        left_out("recurrent_forecast._renewal_clone")
         pass
     return clone
 
@@ -512,8 +525,9 @@ def renewal_forecast(model, ages, rates, periods: int, names=None, year_groups=N
     k = ages.size
     names = list(names or [None] * k)
     try:
-        ids = [str(s) for s in model.data.ids]
+        ids = [str(s) for s in model.data.item_ids]
     except Exception:  # noqa: BLE001 - no data: every item from new
+        left_out("recurrent_forecast.renewal_forecast")
         ids = []
     by_key = {_key(s): j for j, s in enumerate(ids)}
     match = [by_key.get(_key(nm)) for nm in names]
@@ -541,6 +555,7 @@ def renewal_forecast(model, ages, rates, periods: int, names=None, year_groups=N
                                           SIGMA_ITEMS, SEED)
                     pair.append(m.sum(axis=0))
                 except Exception:  # noqa: BLE001 - a sigma point the model refuses: drop it
+                    left_out("recurrent_forecast.renewal_forecast#2")
                     pair = None
                     break
             if pair is None:
@@ -698,9 +713,20 @@ def calculate(model, results: dict, t: float, start: float | None = None, profil
                 r_ci = _pair(model.iif_cb(tt, Z, alpha_ci=alpha))
                 r_up = _first(model.iif_cb(tt, Z, alpha_ci=alpha, bound="upper"))
             except Exception:  # noqa: BLE001 - no likelihood
+                left_out("recurrent_forecast.calculate")
                 n_ci = r_ci = r_up = None
             n_s = _first(model.cif(np.array([start]), Z)) if start is not None else None
         out.update(_rates(n_t, n_ci, rocof, r_ci, r_up))
+        # The chosen values' curve against the fleet-average one the results carry: a constant
+        # ratio (proportional intensity), exp((z - z_avg)·γ), so the Calculator draws the chosen
+        # curve at any time, past the last failure too (ANA-RCE-10).
+        names = list(model.feature_names or [])
+        avg = dict((results or {}).get("average_profile") or {})
+        z_avg = np.array([float(avg.get(nm, 0.0)) for nm in names])[None, :]
+        with ignore_warnings(), np.errstate(all="ignore"):
+            n_avg = _first(model.cif(tt, z_avg))
+        if n_t is not None and n_avg is not None and n_avg > 0:
+            out["curve_ratio"] = n_t / n_avg
         if start is not None and n_t is not None and n_s is not None:
             out["window"] = {"expected": n_t - n_s, "ci": None,
                              "note": "No range on a window for a covariate model yet."}
@@ -720,11 +746,15 @@ def calculate(model, results: dict, t: float, start: float | None = None, profil
             r_ci = _pair(src.iif_cb(tt, alpha_ci=alpha))
             r_up = _first(src.iif_cb(tt, alpha_ci=alpha, bound="upper"))
         except Exception:  # noqa: BLE001 - built from parameters: no likelihood
+            left_out("recurrent_forecast.calculate#2")
             n_ci = r_ci = r_up = None
     out.update(_rates(n_t, n_ci, rocof, r_ci, r_up))
     if n_ci is None:
         out["bounds_note"] = "No bounds: this model was built from parameters, not fitted, so it has no uncertainty."
+    elif _exact_constant_rate(out, results, t) or _same_bounds_as_headline(out, results, t):
+        pass
     else:
+        out["bounds_method"] = "wald"
         out["bounds_note"] = "Wald (delta method) from the fit."
     if start is not None:
         with np.errstate(all="ignore"):
@@ -737,6 +767,9 @@ def calculate(model, results: dict, t: float, start: float | None = None, profil
             means = lam[:, 1] - lam[:, 0]
             lo, hi = _quantiles(means)
             win["mean_ci"] = [float(lo), float(hi)]
+            if out.get("bounds_method") == "chi_square" and out["rocof"].get("ci"):
+                # The span at the rate's own exact range, so one expected number never shows two.
+                win["mean_ci"] = [r * (t - start) for r in out["rocof"]["ci"]]
             pmf = _mixture_pmf(means)
             win["range_note"] = COUNT_NOTE
         else:  # built from parameters: chance only
@@ -766,6 +799,45 @@ def _with_constant_rate(win: dict, model, span: float, systems: int = 1) -> dict
     return win
 
 
+_METHOD_NAMES = {"crow": "Crow's exact method (MIL-HDBK-189C)", "chi_square": "the exact (chi-square) method"}
+
+
+def _exact_constant_rate(out: dict, results: dict, t: float) -> bool:
+    """A constant rate's exact (chi-square) range is the same at every time: the headline's rate and MTBF
+    bounds, and that rate times ``t`` for the expected failures. Returns True when it took them."""
+    dm = (results or {}).get("demonstrated_mtbf") or {}
+    rate, mtbf = (results or {}).get("rocof_ci"), (results or {}).get("mtbf_ci")
+    if (results or {}).get("bounds_method") != "chi_square" or not rate or not mtbf or dm.get("lower") is None:
+        return False
+    out["rocof"] = {**out["rocof"], "ci": list(rate)}
+    out["mtbf"] = {**out["mtbf"], "ci": list(mtbf), "lower": dm["lower"]}
+    out["expected"] = {**out["expected"], "ci": [r * t for r in rate]}
+    out["bounds_method"] = "chi_square"
+    out["bounds_note"] = "Exact (chi-square) bounds: the rate is constant, so its range is the same at every time."
+    return True
+
+
+def _same_bounds_as_headline(out: dict, results: dict, t: float) -> bool:
+    """At the end of observation the Calculator's MTBF and failure-rate bounds
+    are the headline's own (Crow's exact or chi-square where the page uses
+    them), so the same quantity never shows two "at least" figures. Returns
+    True when it took them, with ``bounds_note`` naming the method."""
+    dm = (results or {}).get("demonstrated_mtbf") or {}
+    method = dm.get("method")
+    at = dm.get("at")
+    if method not in _METHOD_NAMES or at is None or not np.isclose(t, float(at), rtol=1e-9, atol=1e-9):
+        return False
+    mtbf_ci, rocof_ci, lower = results.get("mtbf_ci"), results.get("rocof_ci"), dm.get("lower")
+    if lower is None or not mtbf_ci or not rocof_ci:
+        return False
+    out["mtbf"] = {**out["mtbf"], "ci": list(mtbf_ci), "lower": lower}
+    out["rocof"] = {**out["rocof"], "ci": list(rocof_ci)}
+    out["bounds_method"] = method
+    out["bounds_note"] = (f"Failure rate and MTBF bounds: {_METHOD_NAMES[method]}, as the model's headline (t is "
+                          "the end of the record). Expected failures: Wald (delta method) from the fit.")
+    return True
+
+
 def _rates(n_t, n_ci, rocof, r_ci, r_up) -> dict:
     mtbf = 1.0 / rocof if rocof and rocof > 0 else None
     mtbf_ci = [1.0 / r_ci[1], 1.0 / r_ci[0]] if r_ci and r_ci[0] > 0 else None
@@ -790,6 +862,7 @@ def _renewal_calc(model, t: float, start: float | None, level: float = DEFAULT_S
         try:
             spread.append((mcf(_renewal_clone(model, plus), 1000), mcf(_renewal_clone(model, minus), 1000)))
         except Exception:  # noqa: BLE001
+            left_out("recurrent_forecast._renewal_calc")
             continue
     ci = win_ci = None
     if spread:
@@ -825,14 +898,15 @@ def _renewal_calc(model, t: float, start: float | None, level: float = DEFAULT_S
     return out
 
 
-def from_now(model, horizon: float, service_level=None) -> dict:
+def from_now(model, horizon: float, service_level=None, results: dict | None = None) -> dict:
     """The fleet's failures over the next ``horizon`` from where each fitted
     system is now (the end of its record), with each system's share: the
     model's own systems run through the forecast. ``interval`` is the count's
     range (chance and the fit's uncertainty), ``mean_interval`` the expected
     number's; ``stock`` the smallest stock with at least ``service_level``
     (90% unless given) chance of not running out; ``constant_rate`` the
-    same stretch at the record's average rate."""
+    same stretch at the record's average rate. ``results`` are the model's saved ones: a constant rate's
+    exact range is the expected number's too."""
     try:
         h = float(horizon)
     except (TypeError, ValueError):
@@ -842,11 +916,11 @@ def from_now(model, horizon: float, service_level=None) -> dict:
     if _is_regression(model):
         raise FitError("From now on isn't available for a covariate model yet.")
     try:
-        ids = [str(s) for s in model.data.ids]
+        ids = [str(s) for s in model.data.item_ids]
         x, item = np.asarray(model.data.x, dtype=float), np.asarray(model.data.i)
     except Exception:  # noqa: BLE001
         raise FitError("This model has no event data to start from (built from parameters).")
-    ends = np.array([float(x[item == s].max()) for s in model.data.ids])
+    ends = np.array([float(x[item == s].max()) for s in model.data.item_ids])
     level = stock_level(service_level)
     rates = np.ones(len(ids))
     fc = (renewal_forecast if _is_renewal(model) else nhpp_forecast)(model, ends, rates * h, 1, names=ids,
@@ -858,7 +932,14 @@ def from_now(model, horizon: float, service_level=None) -> dict:
     out = {"horizon": h, "expected": fc["expected"], "interval": _count_range(fc["demand"]),
            "mean_interval": fc["mean_interval"], "range_kind": "count", "range_note": COUNT_NOTE,
            "stock": stock(fc["demand"], level), "level": levels.LEVEL,
-           "systems": systems[:50], "n_systems": len(ids), "note": fc["units"]["text"]}
+           "systems": systems[:50], "n_systems": len(ids),
+           # One system is no fleet (FLT-J06: one truck's final drive read "fleet rate").
+           "note": (f"One system ({ids[0]}), from where its record ends at {ends[0]:,.0f}." if len(ids) == 1
+                    else fc["units"]["text"])}
+    # One rate for every system: the expected number's range is that rate's own exact one, as over a window.
+    rate = (results or {}).get("rocof_ci") if (results or {}).get("bounds_method") == "chi_square" else None
+    if rate and all(r.get("rate_factor") == 1.0 for r in fc["per_item"]):
+        out["mean_interval"] = [r * h * len(ids) for r in rate]
     cr = constant_rate(model)
     if cr is not None:
         out["constant_rate"] = {**cr, "expected": cr["rate"] * h * len(ids)}
@@ -876,8 +957,11 @@ def overhaul_range(model, cost_repair: float, cost_overhaul: float) -> dict:
 
     model = _same_curve(model)
     model_id = nhpp_id(model)
-    if model_id in (None, "hpp"):
+    if model_id in (None, "hpp", "goel_okumoto", "inflection_s", "musa_okumoto"):
         return {"ci": None, "reason": "No range: this model's rate doesn't rise, so there's no optimum to bound."}
+    if model_id == "yamada_delayed_s":
+        return {"ci": None, "reason": "No range: this model's rate rises only at the start of testing, then falls, "
+                                      "so there's no optimum to bound."}
     P = param_draws(model)
     if P is None:
         return {"ci": None, "reason": "No range: this model was built from parameters, so it has no fit "

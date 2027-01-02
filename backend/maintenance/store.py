@@ -28,6 +28,10 @@ to one.
 
 from __future__ import annotations
 
+import contextlib
+import contextvars
+import hashlib
+import itertools
 import json
 import logging
 import os
@@ -36,7 +40,9 @@ import threading
 import time
 import uuid
 from datetime import datetime, timezone
-from typing import Callable
+from typing import Callable, Iterator
+
+from backend.maintenance.marks import Marks
 
 logger = logging.getLogger(__name__)
 
@@ -122,8 +128,23 @@ CREATE TABLE IF NOT EXISTS events_meta (
 PURGED = "event.purged"
 
 
+_ids: contextvars.ContextVar[Iterator[str] | None] = contextvars.ContextVar("maintenance_new_ids", default=None)
+
+
 def new_id() -> str:
-    return uuid.uuid4().hex
+    given = _ids.get()
+    return next(given) if given is not None else uuid.uuid4().hex
+
+
+@contextlib.contextmanager
+def ids_from(key: str | None):
+    """The same new ids each time what's inside runs, worked out from ``key`` (one never used for anything
+    else). For a change tried on a copy and made later: what it adds can be named before it's there."""
+    token = _ids.set(key and (hashlib.sha256(f"{key}:{n}".encode()).hexdigest()[:32] for n in itertools.count()))
+    try:
+        yield
+    finally:
+        _ids.reset(token)
 
 
 def open_sqlite(path: str) -> sqlite3.Connection:
@@ -170,6 +191,21 @@ class SqliteEventLog:
                  json.dumps(event["payload"])),
             )
             return int(cur.lastrowid)
+
+    def next_number(self, org: str, kind: str, floor: int = 0, count: int = 1) -> int:
+        """The next number of a kind of record in an organisation (FR-1, FR-2...), from
+        a counter kept with the log, so two processes sharing it never hand out the
+        same one. ``floor``: the highest number already in use (the graph's), which
+        seeds the counter on first use and never lowers it. Erasing events
+        (``purge``) leaves the counter alone, so a number never comes back.
+        ``count``: take that many in a row at once (an import's), answering the first."""
+        with self._lock:
+            row = self._conn.execute(
+                "INSERT INTO events_meta (key, value) VALUES (?, ?) ON CONFLICT(key) "
+                "DO UPDATE SET value = MAX(CAST(value AS INTEGER), ?) + ? RETURNING value",
+                (f"number:{org}:{kind}", str(int(floor) + int(count)), int(floor), int(count)),
+            ).fetchone()
+        return int(row[0]) - int(count) + 1
 
     def since(self, seq: int, limit: int | None = None) -> list[dict]:
         with self._lock:
@@ -232,7 +268,24 @@ class SqliteEventLog:
         return [{"seq": r["seq"], "id": r["id"], "type": r["type"], "at": r["at"], "actor": r["actor"],
                  "payload": json.loads(r["payload"])} for r in rows]
 
+    def about(self, org: str, ids: list[str]) -> list[dict]:
+        """The organisation's events that name one of these jobs, newest first: its own, its costs' and readings',
+        and those inside a phone's change or a draft that was issued. One may only mention it."""
+        named = " OR ".join("instr(payload, ?) > 0" for _ in ids)
+        if not ids:
+            return []
+        with self._lock:
+            rows = self._conn.execute(
+                f"SELECT seq, id, type, at, actor, payload FROM events WHERE org = ? AND ({named}) ORDER BY seq DESC",
+                (org, *ids)).fetchall()
+        return [{"seq": r["seq"], "id": r["id"], "type": r["type"], "at": r["at"], "actor": r["actor"],
+                 "payload": json.loads(r["payload"])} for r in rows]
 
+
+#: Where an event names the job it's about, on its own and inside one that holds others (a draft that was issued
+#: may hold a sheet that was brought in).
+_NAMES_JOB = tuple(f"{inside}payload.{key}" for inside in ("", "payload.events.", "payload.events.payload.events.")
+                   for key in ("id", "work_order_id", "target_id"))
 OWN_KEPT = 1000  # a process's own appended events kept for its next read
 
 
@@ -241,6 +294,7 @@ class MongoEventLog:
     process replays the events in the same order."""
 
     def __init__(self, db, collection: str = "maintenance_events"):
+        self._db = db
         self._events = db[collection]
         self._counters = db["maintenance_counters"]
         self._counter_id = collection
@@ -268,6 +322,18 @@ class MongoEventLog:
                 del self._own[old]
         return seq
 
+    def next_number(self, org: str, kind: str, floor: int = 0, count: int = 1) -> int:
+        """See ``SqliteEventLog.next_number``: a counter document per organisation and
+        kind beside the sequence counter, raised to ``floor`` and then counted up,
+        each step atomic."""
+        from pymongo import ReturnDocument
+
+        key = {"_id": f"{self._counter_id}:number:{org}:{kind}"}
+        self._counters.update_one(key, {"$max": {"n": int(floor)}}, upsert=True)
+        counter = self._counters.find_one_and_update(key, {"$inc": {"n": int(count)}},
+                                                     return_document=ReturnDocument.AFTER)
+        return int(counter["n"]) - int(count) + 1
+
     def since(self, seq: int, limit: int | None = None) -> list[dict]:
         # The counter says how far the log goes: nothing past seq, nothing to read;
         # only this process's own events past it, those from memory.
@@ -288,6 +354,13 @@ class MongoEventLog:
 
     def count(self, org: str) -> int:
         return int(self._events.count_documents({"org": org}))
+
+    def record_skip(self, **skip) -> None:
+        """Keep a lasting record of an event a graph passed over (``skip_log.py``):
+        the graph itself is in memory and forgets at every restart."""
+        from backend.maintenance import skip_log
+
+        skip_log.record(self._db, **skip)
 
     def purge_epoch(self) -> int:
         """See ``SqliteEventLog.purge_epoch`` (as of the last read of the log: a
@@ -324,6 +397,14 @@ class MongoEventLog:
         return [{"seq": d["seq"], "id": d["_id"], "type": d["type"], "at": d["at"], "actor": d.get("actor"),
                  "payload": d["payload"]} for d in cursor]
 
+    def about(self, org: str, ids: list[str]) -> list[dict]:
+        """See ``SqliteEventLog.about``."""
+        if not ids:
+            return []
+        cursor = self._events.find({"org": org, "$or": [{path: {"$in": list(ids)}} for path in _NAMES_JOB]}).sort("seq", -1)
+        return [{"seq": d["seq"], "id": d["_id"], "type": d["type"], "at": d["at"], "actor": d.get("actor"),
+                 "payload": d["payload"]} for d in cursor]
+
 
 # ---- the graph -------------------------------------------------------------------------
 
@@ -331,6 +412,9 @@ class GraphStore:
     """The graph projected from an event log, in SQLite (``":memory:"`` for a
     copy rebuilt from a shared log, or for tests). With no log given, the log
     lives in the same SQLite file."""
+
+    # Reads row by row: each query is in the process (Maintenance._read_in_bulk).
+    bulk_reads = False
 
     def __init__(self, path: str, projectors: dict[str, Projector], log=None, series=None, version: int = 1,
                  snapshots=None):
@@ -349,6 +433,7 @@ class GraphStore:
 
         self.read_cache = ReadCache()
         self._generation = 0
+        self.marks = Marks()  # what has been written, by label and edge type (marks.py)
         # Per-process counters the service keeps its write limits in.
         self.write_windows: dict = {}
         self.series_days: dict = {}
@@ -390,13 +475,21 @@ class GraphStore:
         rows = self._all("SELECT value FROM meta WHERE key = 'applied'", ())
         return int(rows[0]["value"]) if rows else 0
 
+    def applied(self) -> int:
+        """The last event of the log this graph holds (any organisation's): what's in the
+        log after it hasn't been read here yet."""
+        return self._applied()
+
     def _set_applied(self, seq: int) -> None:
         self._set_meta("applied", str(seq))
 
     def _set_meta(self, key: str, value: str) -> None:
         self._conn.execute("INSERT OR REPLACE INTO meta (key, value) VALUES (?, ?)", (key, value))
 
-    def _note_skipped(self, seq: int, why: str) -> None:
+    def _note_skipped(self, seq: int, why: str, type: str | None = None, org: str | None = None) -> None:
+        from backend.maintenance import skip_log
+
+        skip_log.record_from(self, seq, why, type, org)
         rows = self._all("SELECT value FROM meta WHERE key = 'skipped'", ())
         skipped = (json.loads(rows[0]["value"]) if rows else []) + [{"seq": seq, "why": why}]
         self._conn.execute("INSERT OR REPLACE INTO meta (key, value) VALUES ('skipped', ?)",
@@ -428,7 +521,7 @@ class GraphStore:
             self._conn.execute("ROLLBACK TO event")
             self._conn.execute("RELEASE event")
             logger.exception("maintenance event %s (%s) couldn't be projected; passed over", e["seq"], e["type"])
-            self._note_skipped(e["seq"], f"{type(err).__name__} in {e['type']}")
+            self._note_skipped(e["seq"], f"{type(err).__name__} in {e['type']}", e["type"], e["org"])
         else:
             self._conn.execute("RELEASE event")
         if e["org"] in self._event_counts:
@@ -466,6 +559,7 @@ class GraphStore:
             done = 0
             while True:
                 applied = self._applied()
+                self.marks.applied(applied)
                 events = self.log.since(applied, SYNC_BATCH)
                 if self._purged_since_built():
                     logger.warning("maintenance log: events were erased since this graph was built; rebuilding")
@@ -476,6 +570,7 @@ class GraphStore:
                 if not events:
                     return done
                 now_at = self._apply_run(applied, events)
+                self.marks.applied(now_at, own=True)
                 done += now_at - applied
                 if now_at == events[-1]["seq"]:
                     continue  # the whole batch: read on
@@ -490,11 +585,22 @@ class GraphStore:
                     self._note_skipped(missing, "missing from the log")
                     self._set_applied(missing)
                     self._conn.execute("COMMIT")
+                    self.marks.applied(missing, own=True)
                     self._gap = None
                     continue
                 if age >= GAP_WAIT:
                     return done
                 time.sleep(0.02)
+
+    @contextlib.contextmanager
+    def exclusive(self):
+        """One change at a time in this process: holds the graph's lock from a
+        change's checks to its events, on a graph caught up with the log. For a
+        change whose checks and events must not interleave with another's (two
+        people filing at once would take the same number)."""
+        with self._lock:
+            self.sync()
+            yield
 
     def apply(self, org: str, type: str, payload: dict, actor: str | None = None) -> dict:
         """Append an event and bring the graph up to date with it.
@@ -579,10 +685,20 @@ class GraphStore:
             self._conn.execute("COMMIT")
             self._gap = None
             self._event_counts.clear()
+            self.marks.wrote_everything()
             return self.sync()
 
     def events(self, org: str, limit: int = 100, since: int | None = None, type: str | None = None) -> list[dict]:
         return self.log.recent(org, limit, since, type)
+
+    def events_about(self, org: str, ids: list[str]) -> list[dict]:
+        """The log's events that name one of these jobs, newest first (``SqliteEventLog.about``)."""
+        return self.log.about(org, ids)
+
+    def next_number(self, org: str, kind: str, floor: int = 0, count: int = 1) -> int:
+        """The next number of a kind of record (``count`` in a row: the first of them),
+        from the log's counter (see ``SqliteEventLog.next_number``)."""
+        return self.log.next_number(org, kind, floor, count)
 
     def load_snapshot(self, nodes: list, edges: list) -> None:
         """Fill an empty graph with the rows of another store's :meth:`snapshot`
@@ -601,6 +717,7 @@ class GraphStore:
             except BaseException:
                 self._conn.execute("ROLLBACK")
                 raise
+            self.marks.wrote_everything()
 
     # ---- writing: the graph (projectors only) ---------------------------------------
 
@@ -616,6 +733,7 @@ class GraphStore:
             (id, org, label, json.dumps(props)),
         )
         self._changed(org, "node", id)
+        self.marks.wrote(label)
 
     def patch_node(self, org: str, id: str, changes: dict) -> None:
         node = self.node(org, id)
@@ -635,6 +753,7 @@ class GraphStore:
             (eid, org, type, src, dst, json.dumps(props or {})),
         )
         self._changed(org, "edge", eid, type, src, dst)
+        self.marks.wrote(type)
 
     def delete_edge(self, org: str, type: str, src: str, dst: str) -> None:
         gone = self._conn.execute(
@@ -646,6 +765,7 @@ class GraphStore:
         )
         for row in gone:
             self._changed(org, "edge", row["id"], type, src, dst)
+        self.marks.wrote(type)
 
     # ---- reading -------------------------------------------------------------------
 
@@ -673,6 +793,19 @@ class GraphStore:
         rows = self._all("SELECT id, label, props FROM nodes WHERE org = ? AND label = ?", (org, label))
         return [self._node(r) for r in rows]
 
+    def each(self, org: str, label: str, batch: int = 1000) -> Iterator[dict]:
+        """The label's nodes one at a time, read ``batch`` at a time, in the order ``nodes``
+        gives them: for a read of every one that's too many to hold at once (an export),
+        with room for other requests between the batches. The ids are those there when it
+        starts; each node is as it is when its batch is read."""
+        ids = [r["id"] for r in self._all("SELECT id FROM nodes WHERE org = ? AND label = ?", (org, label))]
+        for at in range(0, len(ids), batch):
+            part = ids[at:at + batch]
+            rows = self._all(f"SELECT id, label, props FROM nodes WHERE org = ? AND id IN ({', '.join('?' * len(part))})",
+                             (org, *part))
+            found = {r["id"]: r for r in rows}
+            yield from (self._node(found[id]) for id in part if id in found)
+
     def out(self, org: str, src: str, type: str) -> list[dict]:
         """Nodes at the end of ``src``'s outgoing ``type`` edges."""
         if not isinstance(src, str):
@@ -682,19 +815,27 @@ class GraphStore:
             "WHERE e.org = ? AND e.src = ? AND e.type = ?", (org, src, type))
         return [self._node(r) for r in rows]
 
-    def inn(self, org: str, dst: str, type: str) -> list[dict]:
-        """Nodes at the start of ``dst``'s incoming ``type`` edges."""
+    def inn(self, org: str, dst: str, type: str, label: str | None = None) -> list[dict]:
+        """Nodes at the start of ``dst``'s incoming ``type`` edges (``label``: only these: what's on
+        a position is mostly its past work orders, so asking for its tasks or meters says so)."""
         if not isinstance(dst, str):
             return []
+        only, args = (" AND n.label = ?", (label,)) if label else ("", ())
         rows = self._all(
             "SELECT n.id, n.label, n.props FROM edges e JOIN nodes n ON n.id = e.src AND n.org = e.org "
-            "WHERE e.org = ? AND e.dst = ? AND e.type = ?", (org, dst, type))
+            "WHERE e.org = ? AND e.dst = ? AND e.type = ?" + only, (org, dst, type, *args))
         return [self._node(r) for r in rows]
 
     def pairs(self, org: str, type: str) -> list[tuple[str, str]]:
         """(src, dst) for every ``type`` edge in the organisation: a whole tree's
         links in one read, rather than one ``out`` per node."""
         rows = self._all("SELECT src, dst FROM edges WHERE org = ? AND type = ?", (org, type))
+        return [(r["src"], r["dst"]) for r in rows]
+
+    def edges_written(self, org: str, type: str) -> list[tuple[str, str]]:
+        """(src, dst) for every ``type`` edge in the organisation, in the order they were
+        written: the order ``out`` and ``inn`` give one node's ends in (bulk_view.py)."""
+        rows = self._all("SELECT src, dst FROM edges WHERE org = ? AND type = ? ORDER BY rowid", (org, type))
         return [(r["src"], r["dst"]) for r in rows]
 
     def edge(self, org: str, type: str, src: str, dst: str) -> dict | None:
@@ -768,15 +909,42 @@ class GraphStore:
                     "gone": gone}
 
 
-def scratch_copy(store, org: str) -> GraphStore:
+class RehearsalStore(GraphStore):
+    """A scratch copy for one long rehearsal (an import of thousands of rows): ``project``
+    writes an event to the graph and nowhere else (there is no log to replay, so each event
+    is projected once), and ``step`` undoes everything written inside it when it fails."""
+
+    def project(self, org: str, type: str, payload: dict) -> None:
+        projector = self._projectors.get(type)
+        if projector is None:
+            raise UnknownEvent(type)
+        self._generation += 1  # reads kept for the graph as it was (read_cache.py) are stale
+        projector(self, org, payload)
+
+    @contextlib.contextmanager
+    def step(self):
+        with self._lock:
+            self._conn.execute("SAVEPOINT step")
+            try:
+                yield
+            except BaseException:
+                self._conn.execute("ROLLBACK TO step")
+                self._conn.execute("RELEASE step")
+                self.marks.wrote_everything()  # what was read inside the step was undone with it
+                raise
+            self._conn.execute("RELEASE step")
+
+
+def scratch_copy(store, org: str, kind: type[GraphStore] = GraphStore) -> GraphStore:
     """A throwaway in-memory copy of one organisation's graph, with the same
     projectors and an empty log of its own: changes made on it are checked
     and projected as on the real store, and never reach the real log. For a
     batch's dry run. Works from the SQLite graph and from Neo4j (both give the
-    same :meth:`GraphStore.snapshot` shape)."""
+    same :meth:`GraphStore.snapshot` shape). ``kind``: the store class to make."""
     nodes, edges = store.snapshot(org)
-    copy = GraphStore(":memory:", store._projectors, version=getattr(store, "version", 1))
+    copy = kind(":memory:", store._projectors, version=getattr(store, "version", 1))
     copy.load_snapshot(nodes, edges)
+    copy.scratch = True  # what's written on it is a trial (approvals/gate.py)
     return copy
 
 

@@ -1,0 +1,31 @@
+/* TreeAsk.jsx: the tree's question under a new look-alike position, in a gap TreePane leaves under
+   the row (its height a whole number of rows). It wraps inside its gap; nothing scrolls sideways. */
+.tp-ask {
+  position: absolute;
+  left: 0;
+  right: 0;
+  overflow: hidden;
+  background: var(--accent-wash);
+  border-bottom: 1px solid var(--table-row-line);
+}
+.tp-ask-in {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: var(--space-1);
+  height: 100%;
+  padding: var(--space-1) var(--space-8) var(--space-1) 0;
+  min-width: 0;
+}
+.tp-ask-q {
+  font-size: var(--fs-13);
+  line-height: var(--lh-13);
+  color: var(--text);
+  overflow-wrap: anywhere;
+}
+.tp-ask-btns { min-width: 0; }
+.tp-ask-x { position: absolute; top: var(--space-1); right: var(--space-1); }
+/* A position just added: marked until the tree is read for another reason or it's answered. */
+.tp-row.is-new { background: var(--accent-wash); }
+.tp-row.is-new.focus { background: var(--table-selected); }

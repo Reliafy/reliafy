@@ -2,7 +2,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
-import { answerFor, exactBound, exactKey, exactTimes, exactValues } from "./calcExact.js";
+import { answerFor, exactBound, exactKey, exactTimes, exactValues, timeAnswerFor } from "./calcExact.js";
 
 // The grid of a steep early curve (lognormal, B10 ≈ 226 h): straight lines
 // between its points read 95.6% at 100 h; the model says 96.3%.
@@ -64,4 +64,28 @@ test("the Calculator reads the grid only to draw, and for a model that can't be 
   // The definition, conditionalize's s (drawing), and answerOf's fallback for a model that can't be asked.
   assert.equal(calls, 4);
   assert.ok(!/interp\(band\./.test(src), "the bound is never read off the band's grid");
+});
+
+test("time at a reliability: 'working' while the model's answer is on its way, never the curve's crossing", () => {
+  // A saved Bayesian model: the drawn (posterior-predictive) curve crosses 90% at 5,410 h;
+  // the model's B10 (the posterior median) is 5,590 h.
+  const key = "90|90|lower|";
+  const pending = timeAnswerFor({ key: "50|90|lower|", data: { points: [{ time: 900 }] } }, key, 5410, { canAsk: true });
+  assert.deepEqual(pending, { value: null, state: "working" });
+  assert.deepEqual(timeAnswerFor({}, key, 5410, { canAsk: true }), { value: null, state: "working" });
+  const done = timeAnswerFor({ key, data: { points: [{ time: 5590, lower: 4340 }] } }, key, 5410, { canAsk: true });
+  assert.deepEqual(done, { value: 5590, state: "exact" });
+  // An answer with no single time (a "between" answer): nothing read off the curve either.
+  assert.deepEqual(timeAnswerFor({ key, data: { points: [{ time: null, between: [1, 2] }] } }, key, 5410, { canAsk: true }),
+    { value: null, state: "none" });
+  // The model can't be asked, or the route refused: the curve's crossing, marked approximate.
+  assert.deepEqual(timeAnswerFor(null, key, 5410, { canAsk: false }), { value: 5410, state: "approx" });
+  assert.deepEqual(timeAnswerFor({ key, error: "refused" }, key, 5410, { canAsk: true }), { value: 5410, state: "approx" });
+  assert.deepEqual(timeAnswerFor(null, key, null, { canAsk: false }), { value: null, state: "none" });
+});
+
+test("the Calculator takes the time at a reliability from timeAnswerFor, not from the curve while pending", () => {
+  const src = readFileSync(new URL("./components/Calculator.jsx", import.meta.url), "utf8");
+  assert.match(src, /timeAnswerFor\(/);
+  assert.doesNotMatch(src, /i === 0 && tarPoint && !multi \? tarPoint\.time/);
 });

@@ -1,7 +1,8 @@
 // The one level for every interval the app shows (backend/levels.py has the
 // same rule): life quantities (B-lives, mean or median life, life left, the
-// time to a limit) get a 90% one-sided lower bound; a chance of failing a 90%
-// one-sided upper bound; everything else (parameters, ratios, plot bands,
+// time to a limit) and a chance of surviving (R(t), the chance of no failure
+// or stoppage over a time) get a 90% one-sided lower bound; a chance of
+// failing a 90% one-sided upper bound; everything else (parameters, ratios, plot bands,
 // rates, forecast ranges, availability) a 90% two-sided interval. A page that
 // lets the user pick another level keeps the choice; this is its default.
 

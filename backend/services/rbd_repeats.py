@@ -30,6 +30,7 @@ from __future__ import annotations
 
 from typing import Optional
 
+from backend.optional import noted
 from backend.services import repy_compat
 
 REPEAT_KEY = "repeat_of"
@@ -139,6 +140,7 @@ def core_search_fits(edges, reliabilities: dict, repeats: dict, k: dict,
             return True
         core = reduction.core_graph()
     except Exception:  # noqa: BLE001 - the real build reports the problem
+        noted("services.rbd_repeats.core_search_fits")
         return True
     try:
         _BoundedSearch(core, CORE_SEARCH_BUDGET).paths(_SINK)

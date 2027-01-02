@@ -7,6 +7,12 @@
 // A fit and a prediction are for a position (?fit=<position id>); an RBD is a diagram linked to a
 // position (?rbd=<RBD id>&on=<position id>): `on` names the position whose row it opens beside.
 
+// Leaving a task's form (the Maintenance tab) with something typed and not saved.
+export const TASK_DISCARD = {
+  title: "Discard the changes to this task?", body: "What you've typed in it isn't saved.",
+  confirmLabel: "Discard the changes", cancelLabel: "Keep editing",
+};
+
 export const TABLE_PANES = {
   // A fit can start from a model row as its prior (&prior=<row>: fitDialog.priorFrom). `extra`:
   // what the pane calls it, and its key in the address. The key is the pane's own word, never a
@@ -35,6 +41,26 @@ export const TABLE_PANES = {
       confirmLabel: "Discard it", cancelLabel: "Keep editing",
     },
   },
+  // Add a backup… on a position's ⋯ menu (?backup=<position id>; the Summary tab): copies beside it
+  // and the redundancy set they make with it (BackupPane.jsx).
+  backup: {
+    param: "backup",
+    discard: {
+      title: "Leave without adding the backup?", body: "Nothing has been added yet.",
+      confirmLabel: "Leave it", cancelLabel: "Keep going",
+    },
+  },
+  // Apply to built items… and New revision… on a product's design row (?apply=<product id>; the
+  // Summary tab): the design's changes reaching the items built from it (DesignApplyPane.jsx).
+  // &applyitem=<a built item's top>: opened from that item's Behind the design; &applyrev=1: New revision….
+  apply: {
+    param: "apply",
+    extra: { item: "applyitem", revise: "applyrev" },
+    discard: {
+      title: "Leave without applying?", body: "Nothing has been applied yet.",
+      confirmLabel: "Leave it", cancelLabel: "Keep going",
+    },
+  },
   // A covariate model with some covariates fixed at a position (?bind=<source>:<ref>&on=<position>).
   bind: {
     param: "bind",
@@ -52,6 +78,16 @@ export const TABLE_PANES = {
     discard: {
       title: "Discard this adjustment?", body: "The adjusted model isn't saved.",
       confirmLabel: "Discard it", cancelLabel: "Keep adjusting",
+    },
+  },
+  // Use on several positions… on a life model's row (?useon=<model row's link id>&on=<position id>): the
+  // same saved model attached to the positions picked or matched by name (UseOnSeveralPane.jsx).
+  useon: {
+    param: "useon",
+    on: "on",
+    discard: {
+      title: "Leave without attaching?", body: "The positions you've picked aren't attached.",
+      confirmLabel: "Leave it", cancelLabel: "Keep picking",
     },
   },
   // How a position runs (?plan=<position id>; the Operations tab, where one opened from the Summary or Measurements moves): its operating plan.

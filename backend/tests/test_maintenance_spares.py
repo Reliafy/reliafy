@@ -1,6 +1,7 @@
 """Reliafy Maintenance: a position's parts list (its bill of materials), the
 spares it calls for, and the work orders that draw on it."""
 
+from backend.maintenance import runtime as maintenance_runtime
 from datetime import date
 
 import mongomock
@@ -101,7 +102,7 @@ def test_a_parts_list_is_checked_before_anything_is_written(m, plant):
 
 
 def test_a_parts_list_has_a_limit(m, plant, monkeypatch):
-    monkeypatch.setattr(service_mod, "MAX_PARTS_EACH", 1)
+    monkeypatch.setattr("backend.maintenance.core.limits.MAX_PARTS_EACH", 1)
     m.add_position_part(plant["pid"], plant["a"])
     with pytest.raises(LimitReached, match="at most 1 parts"):
         m.add_position_part(plant["pid"], plant["kit"])
@@ -141,8 +142,14 @@ def test_a_part_lists_where_its_used(m, plant):
     assert [(u["position"]["name"], u["quantity"], u["critical"]) for u in part["used_at"]] == [
         ("Pump A", 2, False), ("Pump B", 1, True)]
     assert part["critical_min"] == 3 and part["critical_short"]
+    # Dec 2026: the same labelled facts on the part, its parts list entry and in search (never "no stock kept").
+    said = "Critical spare · keep 3 · usable 0 · short 3"
+    assert part["critical_text"] == said and part["critical_usable"] == 0
+    assert next(e for e in m.position(other)["parts_list"] if e["critical"])["critical_text"] == said
+    assert said in m._search_hit("part", m.s.node(m.org, plant["kit"]), set())["context"]
     m.adjust_stock(plant["kit"], plant["store"], 3)
     assert not m.part(plant["kit"])["critical_short"]
+    assert m.part(plant["kit"])["critical_text"] == "Critical spare · keep 3 · usable 3"
     # A retired position is out of the plant: it uses nothing.
     m.retire_position(other)
     assert [u["position"]["name"] for u in m.part(plant["kit"])["used_at"]] == ["Pump A"]
@@ -247,11 +254,10 @@ def test_rest_routes(monkeypatch, plant, m):
     from backend import config, db
     from backend.auth import get_current_user
     from backend.main import app
-    from backend.routers import maintenance as router
 
     monkeypatch.setattr(db, "_db", mongomock.MongoClient()["reliafy_spares"])
     monkeypatch.setattr(db, "_simulated", True)
-    monkeypatch.setattr(router, "_store", m.s)
+    monkeypatch.setattr(maintenance_runtime, "_store", m.s)
     monkeypatch.setattr(config, "MAINTENANCE_ENABLED", True)
     monkeypatch.setattr(config, "MAINTENANCE_EMAILS", {"a@x.com"})
     client = TestClient(app)
@@ -271,9 +277,13 @@ def test_rest_routes(monkeypatch, plant, m):
         assert client.get(f"{api}/parts/{plant['a']}").json()["used_at"][0]["listing_id"] == lid
         overview = client.get(f"{api}/overview").json()
         assert overview["summary"]["critical_short"] == 1 and overview["critical_spares"][0]["id"] == lid
+        assert overview["critical_marked"] == 1
         cover = client.get(f"{api}/spares", params={"include_unlisted": True}).json()
         assert cover["no_spare"][0]["id"] == lid and cover["without_parts_list"] == []
         assert client.delete(f"{api}/position-parts/{lid}").json()["parts_list"] == []
+        # None marked is said apart from none short: both leave the list of short ones empty.
+        overview = client.get(f"{api}/overview").json()
+        assert (overview["critical_spares"], overview["critical_marked"]) == ([], 0)
         assert client.delete(f"{api}/position-parts/nope").status_code == 404
     finally:
         app.dependency_overrides.clear()

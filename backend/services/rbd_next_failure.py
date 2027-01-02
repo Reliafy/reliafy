@@ -31,6 +31,8 @@ from typing import Optional
 
 import numpy as np
 
+from backend import levels
+
 NEXT_FAILURE_SIMS = 2000  # the most histories (the time budget may give fewer)
 NEXT_FAILURE_MIN_SIMS = 100
 NEXT_FAILURE_PILOT = 20  # histories timed first, to size the run
@@ -39,7 +41,7 @@ NEXT_FAILURE_GROWTH = 4.0
 NEXT_FAILURE_MAX_GROWTH = 256.0  # the longest window, in availability windows
 NEXT_FAILURE_TIME_BUDGET = 10.0  # seconds; None (the script's default) for no limit
 NEXT_FAILURE_CONFIDENCE = 0.90  # two-sided, the app's rule (backend.levels)
-NEXT_FAILURE_Z = 1.6448536269514722  # the two-sided 90% normal quantile
+NEXT_FAILURE_Z = levels.Z  # the two-sided 90% normal quantile
 NEXT_FAILURE_CURVE_POINTS = 201
 NEXT_FAILURE_CURVE_END = 0.995  # the curve's end, as a share failed
 NEXT_FAILURE_SEED = 1  # the availability simulation's seed

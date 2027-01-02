@@ -32,10 +32,10 @@ test("a whole mean with its bound", () => {
   assert.equal(meanLifeAnswer({ kind: "distribution" }, { value: 10, lower: null }).lower, null);
 });
 
-test("a Weibull shape below 1 says the mean is far out", () => {
+test("a Weibull shape below 1 gets no reading of the mean", () => {
   const a = meanLifeAnswer({ kind: "distribution", distribution_id: "weibull", params: [{ name: "beta", value: 0.6 }] },
                            { value: 3000, lower: 2000 });
-  assert.match(a.caveat, /below 1/);
+  assert.equal(a.caveat, null);
 });
 
 test("no finite mean: none, and why — never Infinity", () => {
@@ -67,4 +67,13 @@ test("a bound a shared page can't fetch says why, in words", () => {
   const other = Object.assign(new Error("Bad horizon"), { status: 422 });
   assert.equal(boundUnavailable(other, 0.9), "Couldn't work out the mean life: Bad horizon.");
   assert.equal(boundUnavailable(null, 0.9), null);
+});
+
+test("a mean past the data's oldest age says so, with the age", () => {
+  const r = { kind: "distribution", unit: "Days", data_range: { first_failure: 12, last_seen: 2592 } };
+  const a = meanLifeAnswer(r, { value: 24160, lower: 19000 });
+  assert.equal(a.pastData, "2,590 days");
+  assert.match(a.caveat, /oldest age is 2,590 days/);
+  assert.equal(meanLifeAnswer(r, { value: 1200, lower: 1100 }).caveat, null);
+  assert.equal(meanLifeAnswer({ ...r, data_range: undefined }, { value: 24160 }).caveat, null);
 });

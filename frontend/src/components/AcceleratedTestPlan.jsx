@@ -2,21 +2,25 @@
 // at each, and how many failures to expect, to estimate the B-life at the use
 // stress as precisely as the test allows. ``modelId`` (from an ALT model's
 // "Plan the next test") starts it from that model's fit.
+import { RunButton } from "./ToolPage.jsx";
 import { useEffect, useState } from "react";
 import Plot from "./Plot.jsx";
 import SegmentedControl from "./ui/SegmentedControl.jsx";
-import { Assumptions, Choice, ComputeButton, Field, PlanAnswer, SimulationCheck, usePlan } from "./TestPlanShared.jsx";
+import { Assumptions, Choice, Field, PlanAnswer, PlanAnswerFor, SimulationCheck, usePlan } from "./TestPlanShared.jsx";
 import { getAltModel } from "../api.js";
-import { formatNumber, formatPercent, formatWithUnit } from "../format.js";
+import { formatNumber, formatPercent, formatWithUnit, roundSig } from "../format.js";
 import { ACCENT, COLORWAY } from "../plotTheme.js";
-import { PLAN_DISTRIBUTIONS, PLAN_LIFE_MODELS, altPrefill, num } from "../testPlanning.js";
+import { PLAN_DISTRIBUTIONS, PLAN_LIFE_MODELS, activationEnergy, altPrefill, arrheniusA, num } from "../testPlanning.js";
+import { samePlan } from "../savedPlans.js";
 import PercentField from "./PercentField.jsx";
 import { readPercents } from "../percentForms.js";
 import { unitInText } from "./unitText.js";
+import { levelPct } from "../levels.js";
+import Callout from "./ui/Callout.jsx";
 
 const MODEL_OPTIONS = Object.fromEntries(Object.entries(PLAN_LIFE_MODELS).map(([k, v]) => [k, v.label]));
 const MODEL_HINT = {
-  arrhenius: "Life = b·exp(a / T), T in kelvin (type temperatures in °C if you prefer: they're converted).",
+  arrhenius: "Life = b·exp(a / T) with a = Ea / k (k = 8.617×10⁻⁵ eV/K), T in kelvin (type temperatures in °C if you prefer: they're converted).",
   eyring: "A thermal model from reaction-rate theory, an alternative to Arrhenius. T in kelvin (or type °C).",
   inverse_power: "Life = 1 / (a·Vⁿ).",
 };
@@ -28,13 +32,13 @@ const isCelsius = (u) => ["°c", "c", "degc", "celsius"].includes(String(u || ""
 const moveTemp = (v, toC) => {
   const t = Number(v);
   if (String(v).trim() === "" || !Number.isFinite(t)) return v;
-  return String(Number((toC ? t - 273.15 : t + 273.15).toPrecision(8)));
+  return String(roundSig(toC ? t - 273.15 : t + 273.15, 8));
 };
 // "40 °C is 313.15 K, as the model reads it", for a use stress typed in °C.
 export function kelvinNote(useStress, stressUnit) {
   const t = Number(useStress);
   if (!isCelsius(stressUnit) || String(useStress).trim() === "" || !Number.isFinite(t)) return null;
-  return `${t} °C is ${Number((t + 273.15).toPrecision(8))} K, as the model reads it.`;
+  return `${t} °C is ${formatNumber(t + 273.15, { sig: 8 })} K, as the model reads it.`;
 }
 // A worked example: a part lasting about 6,500 hours (B10) at 50 °C, tested
 // up to 120 °C.
@@ -50,7 +54,7 @@ const EXAMPLE = {
 };
 
 // A carried use stress as the field shows it: 313.15, not 313.15000000000003.
-const planningUse = (v) => String(Number(Number(v).toPrecision(8)));
+const planningUse = (v) => String(roundSig(Number(v), 8));
 
 const list = (s) => String(s || "").split(/[,\s]+/).filter(Boolean).map(Number);
 
@@ -79,6 +83,12 @@ export default function AcceleratedTestPlan({ modelId = null, useStress: carried
   const [distribution, setDistribution] = useState(EXAMPLE.distribution);
   const [lifeModel, setLifeModel] = useState(EXAMPLE.lifeModel);
   const [params, setParams] = useState(EXAMPLE.params);
+  // Arrhenius's activation energy as typed; a (= Ea / k) is what's sent. Follows a when a is set from elsewhere
+  // (the example, or an ALT model's fit).
+  const [eaText, setEaText] = useState(() => activationEnergy(EXAMPLE.params.a));
+  useEffect(() => {
+    if (activationEnergy(arrheniusA(eaText)) !== activationEnergy(params.a)) setEaText(activationEnergy(params.a));
+  }, [params.a]); // eslint-disable-line react-hooks/exhaustive-deps
   const [shape, setShape] = useState(EXAMPLE.shape);
   const [useStress, setUseStress] = useState(EXAMPLE.useStress);
   const [highStress, setHighStress] = useState(EXAMPLE.highStress);
@@ -136,7 +146,7 @@ export default function AcceleratedTestPlan({ modelId = null, useStress: carried
     setStressUnit(next);
   };
   const pcts = readPercents("acceleratedTest", { confidence, bLife });
-  const compute = () => {
+  const request = () => {
     const body = {
       mode,
       distribution,
@@ -152,7 +162,7 @@ export default function AcceleratedTestPlan({ modelId = null, useStress: carried
     };
     if (mode === "plan") Object.assign(body, { high_stress: num(highStress), units: num(units), levels: num(levels) });
     else Object.assign(body, { stresses: list(stresses), units_at: list(unitsAt) });
-    run(body);
+    return body;
   };
 
   const u = result?.unit ? unitInText(result.unit) : "";
@@ -161,24 +171,25 @@ export default function AcceleratedTestPlan({ modelId = null, useStress: carried
     { label: "Lowest stress", value: `${formatNumber(result.rows[0].stress, { sig: 4 })}${su}` },
     { label: "Units", value: formatNumber(Math.round(result.rows.reduce((t, r) => t + r.units, 0)), { sig: 7 }) },
     { label: "Expected failures", value: formatNumber(result.total_expected_failures) },
-    { label: `Within a factor of (${formatPercent(result.confidence)} two-sided)`, value: formatNumber(result.precision) },
+    { label: `Within a factor of (${levelPct(result.confidence)} two-sided)`, value: formatNumber(result.precision) },
   ];
   const alt = result?.alternatives?.[0];
   // The answer on screen came from the other mode's form.
   const otherMode = !!(result && inputs && inputs.mode !== mode);
+  const stale = !!result && !samePlan(request(), inputs);
 
   return (
     <div className="strategy-tool">
-      <p className="tp-explain">
+      <p className="tp-explain text-muted">
         An accelerated test runs units hotter (or at a higher voltage or load) so they fail sooner, then reads the
         life at normal use off the life-stress model. Testing at the highest safe stress gives failures quickly, but
         the further it is from use, the further the answer is extrapolated. The plan picks the lowest stress and
         splits the units to estimate the B-life at use as precisely as the test allows.
       </p>
-      {from && <p className="hint">Starting from the fit of <b>{from}</b>: give the use stress.</p>}
-      {fromError && <div className="calc-warn">{fromError}</div>}
+      {from && <p className="text-muted">Starting from the fit of <b>{from}</b>: give the use stress.</p>}
+      {fromError && <Callout tone="warning">{fromError}</Callout>}
       <div className="strategy-form">
-        <div className="demo-toggles">
+        <div className="demo-toggles stack gap-4">
           <SegmentedControl
             label="Plan"
             showLabel
@@ -192,7 +203,16 @@ export default function AcceleratedTestPlan({ modelId = null, useStress: carried
         </div>
         <div className="strategy-costs">
           <Choice label="Life-stress model" value={lifeModel} onChange={setLifeModel} options={MODEL_OPTIONS} />
-          {names.map((name) => (
+          {/* Arrhenius takes the activation energy in eV, as engineers quote it; a = Ea / k is worked from it. */}
+          {lifeModel === "arrhenius" && (
+            <Field
+              label="Activation energy Ea (eV)"
+              value={eaText}
+              onChange={(v) => { setEaText(v); setParams((prev) => ({ ...prev, a: arrheniusA(v) || v })); }}
+              min="0"
+            />
+          )}
+          {names.filter((name) => !(lifeModel === "arrhenius" && name === "a")).map((name) => (
             <Field
               key={name}
               label={`Planning value of ${name}`}
@@ -203,8 +223,8 @@ export default function AcceleratedTestPlan({ modelId = null, useStress: carried
           <Choice label="Life distribution" value={distribution} onChange={setDistribution} options={PLAN_DISTRIBUTIONS} />
           <Field label={distribution === "weibull" ? "Shape β" : "σ (log-scale spread)"} value={shape} onChange={setShape} min="0" />
         </div>
-        <p className="hint">{MODEL_HINT[lifeModel]} Planning values are your best guess before the test: a similar part&apos;s accelerated life fit gives them.</p>
-        {thermal && kelvinNote(useStress, stressUnit) && <p className="hint">{kelvinNote(useStress, stressUnit)}</p>}
+        <p className="text-muted">{MODEL_HINT[lifeModel]} Planning values are your best guess before the test: a similar part&apos;s accelerated life fit gives them.</p>
+        {thermal && kelvinNote(useStress, stressUnit) && <p className="text-muted">{kelvinNote(useStress, stressUnit)}</p>}
         <div className="strategy-costs">
           <Field label="Use stress" value={useStress} onChange={setUseStress} />
           {mode === "plan" ? (
@@ -228,22 +248,23 @@ export default function AcceleratedTestPlan({ modelId = null, useStress: carried
           )}
           <Field label="Time unit" type="text" value={unit} onChange={setUnit} placeholder="e.g. hours" />
           <PercentField label="B-life (% failed)" value={bLife} onChange={setBLife} check={pcts.checks.bLife} />
-          <PercentField label="Confidence" value={confidence} onChange={setConfidence} check={pcts.checks.confidence} />
-          <ComputeButton loading={loading} onClick={compute} disabled={!pcts.ready} />
+          <PercentField label="Confidence" value={confidence} onChange={setConfidence} check={pcts.checks.confidence}
+                        hint="Two-sided: of the interval around the estimate" />
         </div>
+        <RunButton onClick={() => run(request())} busy={loading} stale={stale} disabled={!pcts.ready} />
       </div>
 
-      {error && <div className="error">{error}</div>}
+      {error && <Callout tone="danger">{error}</Callout>}
       {/* The answer belongs to the form it was worked out from: after a switch
-          between finding a test and checking one, Compute again. */}
+          between finding a test and checking one, Calculate again. */}
       {result && otherMode && (
-        <p className="hint" role="status">
+        <p className="text-muted" role="status">
           The last answer was for {inputs?.mode === "check" ? "checking your own test" : "the best test"}:
-          press Compute to {mode === "check" ? "check this test" : "find the best test"}.
+          press Calculate to {mode === "check" ? "check this test" : "find the best test"}.
         </p>
       )}
       {result && !otherMode && (
-        <>
+        <PlanAnswerFor stale={stale}>
           <PlanAnswer kind="accelerated" inputs={inputs}
             result={result}
             stats={stats}
@@ -251,18 +272,19 @@ export default function AcceleratedTestPlan({ modelId = null, useStress: carried
             note={result.warnings?.join(" ") || (alt && `With ${alt.levels} stress levels instead, the estimate would be within a factor of ${formatNumber(alt.precision)}${alt.levels > 2 ? ", and the middle level can show whether the model holds" : ""}.`)}
           />
           <AllocationChart result={result} />
-          <div className="demo-table-wrap">
-            <table className="calc-table strategy-table">
+          <div className="demo-table-wrap mt-4">
+            <table className="table table-numbers">
               <thead>
-                <tr><th>Stress</th><th>Units</th><th>Share</th><th>Expected failures</th></tr>
+                <tr><th>Stress</th><th>Units</th><th>Share</th><th>Expected failures</th><th>Acceleration factor (vs use)</th></tr>
               </thead>
               <tbody>
                 {result.rows.map((r) => (
                   <tr key={r.stress}>
-                    <td className="calc-row-label">{formatNumber(r.stress, { sig: 4 })}{su}</td>
+                    <td>{formatNumber(r.stress, { sig: 4 })}{su}</td>
                     <td>{formatNumber(Math.round(r.units), { sig: 7 })}</td>
                     <td>{formatPercent(r.share)}</td>
                     <td>{formatNumber(r.expected_failures)}</td>
+                    <td>{r.acceleration_factor == null ? "—" : `${formatNumber(r.acceleration_factor, { sig: 4 })}×`}</td>
                   </tr>
                 ))}
               </tbody>
@@ -276,7 +298,7 @@ export default function AcceleratedTestPlan({ modelId = null, useStress: carried
               { label: "Interval", value: `${formatWithUnit(result.interval[0], u)} to ${formatWithUnit(result.interval[1], u)}` },
             ]}
           />
-        </>
+        </PlanAnswerFor>
       )}
     </div>
   );

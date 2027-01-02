@@ -58,13 +58,30 @@ test("a hand-read point is due when never read, or when it's been longer than us
   assert.equal(readingDue(cond({ reading: null }), TODAY), true);
   assert.equal(readingDue(cond({ readings: weekly.slice(0, 2) }), TODAY), false); // too few to know the round
   assert.equal(readingDue(cond({ source: "automated", reading: null }), TODAY), false);
-  // Due again half as long again as its usual round after the last: 7 days → 10.5 → 11 days on.
-  assert.equal(nextReadingOn(cond({ readings: weekly })), "2026-11-02");
+  // Expected its usual gap after the last (an estimate: no task reads it); overdue only half as long again.
+  assert.equal(nextReadingOn(cond({ readings: weekly })), "2026-10-29");
   assert.equal(nextReadingOn(cond({ readings: weekly.slice(0, 2) })), null);
   assert.equal(nextReadingOn(cond({ kind: "setting", readings: weekly })), null); // a setting is never due
   assert.equal(nextReadingOn(cond({ source: "automated", readings: weekly })), null);
   assert.equal(needsAttention(cond({ readings: weekly }), TODAY), true);
   assert.equal(needsAttention(cond({ readings: weekly }), "2026-10-27"), false);
+});
+
+test("the next reading is the last plus its task's round, and a reading past alarm never moves it further", () => {
+  const monthly = trail([["2026-07-15", 5.1], ["2026-08-15", 5.2], ["2026-09-15", 5.3], ["2026-10-15", 5.4]]);
+  const every = { interval: 30, unit: "days", task: { id: "t", name: "Measure gearbox vibration" } };
+  const before = cond({ readings: monthly, read_at: "2026-10-15", read_every: every });
+  assert.equal(nextReadingOn(before), "2026-11-14");
+  assert.equal(readingDue(before, "2026-11-14"), false);
+  assert.equal(readingDue(before, "2026-11-15"), true);
+  // A reading past its alarm on 5 Dec: due 30 days on (4 Jan), not a round and a half (21 Jan).
+  const after = cond({ readings: trail([["2026-07-15", 5.1], ["2026-08-15", 5.2], ["2026-09-15", 5.3], ["2026-10-15", 5.4],
+    ["2026-12-05", 7.4]]), read_at: "2026-12-05", reading: 7.4, status: "high", read_every: every });
+  assert.equal(nextReadingOn(after), "2027-01-04");
+  // Months land on the same day, or the month's last.
+  assert.equal(nextReadingOn(cond({ readings: monthly, read_at: "2027-01-31", read_every: { interval: 1, unit: "months" } })), "2027-02-28");
+  // With no task: its usual gap after the last (31 days), not half as long again.
+  assert.equal(nextReadingOn(cond({ readings: monthly, read_at: "2026-10-15" })), "2026-11-15");
 });
 
 test("sortPoints: past alarm, near, due, OK, no limits, never read; then by place and name", () => {
@@ -262,7 +279,7 @@ test("a setting: a Setting chip with its value, never due, its range in words", 
   assert.equal(isSetting(setting), true);
   assert.equal(kindWord(setting), "setting");
   assert.deepEqual([pointChip(setting, TODAY).label, pointChip(setting, TODAY).tone], ["Setting", "accent"]);
-  assert.equal(pointChip(setting, TODAY).title, "Set to 60% since 2026-10-01. Allowed 0 to 100%");
+  assert.equal(pointChip(setting, TODAY).title, "Set to 60% since 1 Oct 2026. Allowed 0 to 100%");
   assert.equal(readingDue(setting, "2030-01-01"), false);
   assert.equal(needsAttention(setting, "2030-01-01"), false);
   assert.equal(pointChip(cond({ kind: "setting", reading: null }), TODAY).label, "Setting");
@@ -274,4 +291,21 @@ test("a setting: a Setting chip with its value, never due, its range in words", 
   assert.equal(pointSubline(setting), "setting · %");
   assert.equal(pointMenu({ ...setting, position: { id: "a" } })[1].label, "Record a change…");
   assert.equal(pointMenu({ ...setting, position: { id: "a" } }).find((i) => i.id === "limits").label, "Edit…");
+});
+
+test("link a reading task: calendar tasks only, and a tool line that reads the point added once", async () => {
+  const { readingTaskChoices, withReadingTool } = await import("./measurementsTab.js");
+  const tasks = [
+    { id: "b", name: "Measure gearbox vibration", interval: 30, unit: "days" },
+    { id: "a", name: "Change oil", interval: 250, unit: "hours" },
+    { id: "c", name: "Align", interval: 6, unit: "months", retired: true },
+    { id: "d", name: "Check guards", interval: 1, unit: "months" },
+  ];
+  assert.deepEqual(readingTaskChoices(tasks).map((t) => t.id), ["d", "b"]);
+  const point = { id: "v", name: "Gearbox vibration" };
+  assert.deepEqual(withReadingTool([{ name: "Torch", qty: 1 }], point), [
+    { name: "Torch", qty: 1, note: "", point_id: null },
+    { name: "Gearbox vibration", qty: null, note: "", point_id: "v" },
+  ]);
+  assert.equal(withReadingTool([{ name: "Meter", point_id: "v" }], point), null);
 });

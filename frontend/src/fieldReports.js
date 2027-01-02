@@ -1,10 +1,5 @@
-// Field reports (Maintenance › Field reports): the words and small sums the
-// page shows, kept apart from it so they can be tested.
-
-export const FIELD_REPORTS_PATH = "/maintenance/field-reports";
-
-export const STATUS_LABEL = { new: "New", parsed: "Read", done: "Done" };
-export const STATUS_CHIP = { new: "chip-accent", parsed: "chip-warning", done: "chip-success" };
+// What a request (or a report sent from the phone app) holds and how long it's kept: the words and small sums,
+// kept apart from the pages that show them (MaintenanceRequests.jsx, MaintenanceRequest.jsx) so they can be tested.
 
 // "0:07", "12:34", "1:02:03".
 export function clockLength(seconds) {
@@ -17,14 +12,10 @@ export function clockLength(seconds) {
 
 const plural = (n, one, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
 
-// "2 photos, 1 recording (0:12), 1 file"; "" when a report is only notes.
-export function contentsText(report) {
-  const c = report.counts || {};
-  const parts = [];
-  if (c.photo) parts.push(plural(c.photo, "photo"));
-  if (c.audio) parts.push(`${plural(c.audio, "recording")}${report.audio_seconds ? ` (${clockLength(report.audio_seconds)})` : ""}`);
-  if (c.file) parts.push(plural(c.file, "file"));
-  return parts.join(", ");
+// "2 photos, 1 recording, 1 file"; "" when a request is only words.
+export function contentsText({ photos = [], sounds = 0, files = 0 }) {
+  return [photos.length && plural(photos.length, "photo"), sounds && plural(sounds, "recording"), files && plural(files, "file")]
+    .filter(Boolean).join(", ");
 }
 
 // What is still on its way from the phone: "2 of 5 attachments have arrived".

@@ -1,0 +1,11 @@
+{
+  "login-field": {},
+  "input": {
+    "components/GlobalSearch.jsx": 1,
+    "components/ListSearch.jsx": 1
+  },
+  "textarea": {
+    "components/ChatPanel.jsx": 1,
+    "views/ReliabilityAgent.jsx": 1
+  }
+}

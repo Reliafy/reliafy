@@ -1,12 +1,17 @@
 import { useEffect, useState } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import { useAppConfig } from "../ConfigProvider.jsx";
-import { countActions, toolsFromSpec } from "../apiSpec.js";
+import { countActions, searchActions, toolsFromSpec } from "../apiSpec.js";
 import { API_DOCS_PAGES, apiDocsNeighbours, apiDocsPath, legacyApiDocsTarget } from "../apiDocsPages.js";
 import McpOnRequest from "./McpOnRequest.jsx";
 import Tabs from "./ui/Tabs.jsx";
 import { Select } from "./ui/Controls.jsx";
+import { LEVEL_TEXT } from "../levels.js";
+import Loading from "./ui/Loading.jsx";
+import ClampLines from "./ui/ClampLines.jsx";
+import ListSearch from "./ListSearch.jsx";
 
+import Card from "./ui/Card.jsx";
 // A copyable code block (monospace, with a copy button).
 function Code({ children }) {
   const [copied, setCopied] = useState(false);
@@ -29,16 +34,16 @@ function Code({ children }) {
 function Fields({ title, rows }) {
   if (!rows || !rows.length) return null;
   return (
-    <div className="api-fields">
+    <div className="api-fields api-params">
       <div className="api-fields-h">{title}</div>
-      <table className="api-params">
+      <table className="table table-compact">
         <tbody>
           {rows.map((r) => (
             <tr key={r.name}>
               <td><code>{r.name}</code></td>
-              <td className="api-ptype">{r.type}</td>
+              <td className="api-ptype text-muted xs">{r.type}</td>
               <td className={"api-preq " + (r.req ? "yes" : "no")}>{r.req ? "required" : "optional"}</td>
-              <td className="api-pdesc">{r.desc}</td>
+              <td className="api-pdesc text-muted sm">{r.desc}</td>
             </tr>
           ))}
         </tbody>
@@ -53,17 +58,17 @@ function Fields({ title, rows }) {
 function Fold({ fold, head, children }) {
   if (!fold) {
     return (
-      <div className="api-ep">
+      <Card size="inner" pad="sm" className="api-ep">
         {head}
         {children}
-      </div>
+      </Card>
     );
   }
   return (
-    <details className="api-ep api-fold">
+    <Card as="details" size="inner" pad="sm" className="api-ep api-fold">
       <summary>{head}</summary>
       {children}
-    </details>
+    </Card>
   );
 }
 
@@ -78,8 +83,8 @@ function Endpoint({ method, path, desc, request, example, returns, fold = false 
     </div>
   );
   return (
-    <Fold fold={fold} head={<>{head}{fold && desc && <p className="muted-line api-ep-desc">{desc}</p>}</>}>
-      {!fold && desc && <p className="muted-line api-ep-desc">{desc}</p>}
+    <Fold fold={fold} head={<>{head}{fold && desc && <p className="text-muted api-ep-desc">{desc}</p>}</>}>
+      {!fold && desc && <p className="text-muted api-ep-desc">{desc}</p>}
       <Fields title="Request" rows={request} />
       {example && <Code>{example}</Code>}
       {returns && (
@@ -98,12 +103,12 @@ function ClientFn({ sig, endpoint, desc, params, returns, fold = false }) {
   const head = (
     <div className="api-ep-head api-fn-head">
       <code className="api-path api-sig">{sig}</code>
-      {endpoint && <span className="api-maps">{endpoint}</span>}
+      {endpoint && <span className="api-maps text-muted xs">{endpoint}</span>}
     </div>
   );
   return (
-    <Fold fold={fold} head={<>{head}{fold && desc && <p className="muted-line api-ep-desc">{desc}</p>}</>}>
-      {!fold && desc && <p className="muted-line api-ep-desc">{desc}</p>}
+    <Fold fold={fold} head={<>{head}{fold && desc && <p className="text-muted api-ep-desc">{desc}</p>}</>}>
+      {!fold && desc && <p className="text-muted api-ep-desc">{desc}</p>}
       <Fields title="Parameters" rows={params} />
       {returns && (
         <div className="api-fields">
@@ -119,11 +124,11 @@ function ClientFn({ sig, endpoint, desc, params, returns, fold = false }) {
 function ClientDocs() {
   return (
     <div className="api-section">
-      <p className="muted-line">
+      <p className="text-muted">
         <code>reliafy-client</code> is the Python client for the API, and it installs the{" "}
         <code>reliafy</code> command line too. Pure standard library, no dependencies; you bring{" "}
-        <a className="evidence-link" href="https://github.com/derrynknife/SurPyval" target="_blank" rel="noreferrer">SurPyval</a>{" "}
-        (<a className="evidence-link" href="https://surpyval.readthedocs.io/en/latest/" target="_blank" rel="noreferrer">docs</a>)
+        <a className="link" href="https://github.com/derrynknife/SurPyval" target="_blank" rel="noreferrer">SurPyval</a>{" "}
+        (<a className="link" href="https://surpyval.readthedocs.io/en/latest/" target="_blank" rel="noreferrer">docs</a>)
         for your own fits.
       </p>
 
@@ -132,7 +137,7 @@ function ClientDocs() {
 
 from reliafy import Client
 rf = Client(token="rlf_...")      # or RELIAFY_TOKEN, or the token saved by \`reliafy login\``}</Code>
-      <ul className="api-list">
+      <ul className="api-list text-muted sm">
         <li>
           Version 0.3 needs a Reliafy server with the tools API: reliafy.com has it from this
           release; a self-hosted server needs a build where <code>GET /api/v1/tools</code> answers.
@@ -163,7 +168,7 @@ rf.call("analyse", "rbd", rbd_id="…", simulate=True, wait=True)
 
 rf.tools()     # the tools and actions you may call (GET /api/v1/tools)
 rf.spec()      # the OpenAPI spec`}</Code>
-      <ul className="api-list">
+      <ul className="api-list text-muted sm">
         <li>Shortcuts: <code>rf.list(kind)</code>, <code>rf.get(kind, id)</code>, <code>rf.fit(data, distribution=…, censored=…)</code>, <code>rf.reliability(model_id, times)</code>, <code>rf.guide(topic)</code>, <code>rf.wait(job_id)</code>.</li>
         <li><code>reliafy.call(tool, action, **args)</code> does the same with the configured token.</li>
         <li>A refused call raises <code>reliafy.ReliafyError</code> with <code>status</code> (the HTTP status) and <code>detail</code> (what Reliafy said).</li>
@@ -180,14 +185,15 @@ rf.add_document("manual.pdf", target_id="…")             # a PDF on an item or
 rf.push_usage(fleet_id, [{"name": "Truck 01", "current_use": 5230}])
 rf.push_measurements(tracked_fleet_id, file="readings.csv")
 rf.push_lives(dataset_id, file="new_failures.csv")      # appends, then refits its models`}</Code>
-      <p className="muted-line">
+      <p className="text-muted">
         Files are streamed from disk. The ingest helpers take rows, <code>csv=</code> text or{" "}
         <code>file=</code> a path, and are also on the module (<code>reliafy.push_usage(…)</code>).
-        Reliafy Maintenance users also have <code>push_readings</code> for meter and condition readings.
+        Reliafy Maintenance users also have <code>push_readings</code> for meter and condition readings, and{" "}
+        <code>push_history</code> for items fitted, removed and failed in another system.
       </p>
 
       <h3>The 0.2 functions (still supported)</h3>
-      <p className="muted-line">
+      <p className="text-muted">
         Everything from 0.2 works unchanged, on any server: <code>reliafy.configure(token=…)</code>,
         then the functions below. Each maps to one of the original routes; open one for its
         parameters and what it returns.
@@ -291,7 +297,7 @@ rf.push_lives(dataset_id, file="new_failures.csv")      # appends, then refits i
       <h3>reliafy.strategy</h3>
       <ClientFn
         fold
-        sig="strategy.optimal_replacement(distribution, params, planned_cost, unplanned_cost, *, unit=None)"
+        sig="strategy.optimal_replacement(distribution, params, planned_cost, unplanned_cost, *, unit=None, current_interval=None)"
         endpoint="POST /api/v1/strategy/optimal-replacement"
         desc="Cost-optimal preventive-replacement interval."
         params={[
@@ -300,6 +306,7 @@ rf.push_lives(dataset_id, file="new_failures.csv")      # appends, then refits i
           { name: "planned_cost", type: "number", req: true, desc: "Cost of a planned replacement." },
           { name: "unplanned_cost", type: "number", req: true, desc: "Cost of a failure." },
           { name: "unit", type: "str", req: false, desc: "Time unit." },
+          { name: "current_interval", type: "number", req: false, desc: "The replacement interval in use now: adds current." },
         ]}
         returns={`{ "optimal_time": 580.5, "optimal_cost_rate": 0.51, "beneficial": true, "mttf": 1272.4 }`}
       />
@@ -318,7 +325,7 @@ rf.push_lives(dataset_id, file="new_failures.csv")      # appends, then refits i
       />
       <ClientFn
         fold
-        sig="strategy.demonstration_test(reliability, *, confidence=0.95, mission_time=None, failures=0, test_multiple=1.0, shape=None, units=None, method='attribute', mtbf=None, design_reliability=None, design_mtbf=None, producer_risk=None, unit=None, b_life=None, shape_interval=None)"
+        sig="strategy.demonstration_test(reliability, *, confidence=0.95, mission_time=None, failures=0, test_multiple=1.0, shape=None, units=None, method='attribute', mtbf=None, design_reliability=None, design_mtbf=None, producer_risk=None, unit=None, b_life=None, shape_interval=None, finished=None, test_time=None)"
         endpoint="POST /api/v1/strategy/demonstration-test"
         desc="Plan a reliability demonstration test: units to test, test time per unit, allowed failures."
         params={[
@@ -332,6 +339,7 @@ rf.push_lives(dataset_id, file="new_failures.csv")      # appends, then refits i
           { name: "producer_risk", type: "number", req: false, desc: "With the good design: the most chance of failing it, e.g. 0.2. The plan keeps both risks and chooses the failures allowed." },
           { name: "b_life", type: "number", req: false, desc: "A B-life requirement instead of reliability: 10 for “B10 ≥ mission_time”." },
           { name: "shape_interval", type: "number[2]", req: false, desc: "β’s interval [lower, upper]: adds shape_sensitivity, warning when β is too poorly known for the plan." },
+          { name: "finished / test_time", type: "bool / number", req: false, desc: "finished=True reads a test that is over: failures among units (or in test_time, the total test time, with method='mtbf') give demonstrated_reliability or demonstrated_mtbf, best_estimate and confidence_in_target." },
         ]}
         returns={`{ "units": 128, "failures": 8, "consumer_risk": 0.097, "producer_risk": 0.192, "summary": "Test 128 units…", "oc_curve": {…}, "tradeoff": {…} }`}
       />
@@ -346,9 +354,9 @@ rf.push_lives(dataset_id, file="new_failures.csv")      # appends, then refits i
         returns={`{ "fleet": {id, name, model_id}, "forecast": {status, method, periods, expected_failures, …} }`}
       />
 
-      <ul className="api-list">
+      <ul className="api-list text-muted sm">
         <li>Errors raise <code>reliafy.ReliafyError</code>; reads/writes are scoped to your own data.</li>
-        <li>Full request and response field tables are on <Link className="evidence-link" to={apiDocsPath("v1-routes")}>Original routes and ingest</Link>.</li>
+        <li>Full request and response field tables are on <Link className="link" to={apiDocsPath("v1-routes")}>Original routes and ingest</Link>.</li>
       </ul>
     </div>
   );
@@ -358,12 +366,12 @@ rf.push_lives(dataset_id, file="new_failures.csv")      # appends, then refits i
 function HttpDocs({ base }) {
   return (
     <div className="api-section">
-      <p className="muted-line">
+      <p className="text-muted">
         <b>Still supported.</b> The nine original routes below and the ingest routes keep working
         exactly as before, with the same token and scopes. For anything new, use{" "}
-        <Link className="evidence-link" to={apiDocsPath("tools")}>the tools API</Link>: it covers all of these and much more.
+        <Link className="link" to={apiDocsPath("tools")}>the tools API</Link>: it covers all of these and much more.
       </p>
-      <ul className="api-list">
+      <ul className="api-list text-muted sm">
         <li>Bodies are JSON; the ingest routes also take raw CSV (<code>Content-Type: text/csv</code>).</li>
         <li>Open a route for its fields, an example and its response.</li>
         <li>Errors: <code>422</code> (bad input, with a message), <code>404</code> (unknown or someone else’s id), <code>401</code> (bad token), <code>403</code> (the token lacks the scope), <code>429</code> (over 120 requests a minute).</li>
@@ -501,6 +509,7 @@ function HttpDocs({ base }) {
           { name: "planned_cost", type: "number", req: true, desc: "Cost of a planned replacement." },
           { name: "unplanned_cost", type: "number", req: true, desc: "Cost of a failure." },
           { name: "unit", type: "string", req: false, desc: "Time unit for display." },
+          { name: "current_interval", type: "number", req: false, desc: "The replacement interval in use now, in the same unit: adds current, its cost_rate and above_minimum (the share above the lowest cost rate)." },
         ]}
         returns={`{ "distribution": "Weibull", "unit": "hours", "mttf": 1272.4,
   "beneficial": true, "optimal_time": 580.5, "optimal_cost_rate": 0.51,
@@ -537,6 +546,8 @@ function HttpDocs({ base }) {
           { name: "design_reliability", type: "number", req: false, desc: "A design's true reliability: its chance of passing." },
           { name: "b_life", type: "number", req: false, desc: "A B-life requirement instead of reliability: 10 for “B10 ≥ mission_time”." },
           { name: "shape_interval", type: "number[2]", req: false, desc: "β’s interval [lower, upper] (e.g. a fit’s 90% interval): adds shape_sensitivity, with a warning when β is too poorly known for the plan." },
+          { name: "finished", type: "boolean", req: false, desc: "true reads a test that is over: failures among units (or in test_time, for method=\"mtbf\") give demonstrated_reliability or demonstrated_mtbf, best_estimate and, with a target, confidence_in_target and met." },
+          { name: "test_time", type: "number", req: false, desc: "With finished and method=\"mtbf\": the total test time, every unit's added up." },
           { name: "unit", type: "string", req: false, desc: "Time unit for display." },
         ]}
         returns={`{ "method": "attribute", "solve_for": "units", "units": 59,
@@ -547,7 +558,7 @@ function HttpDocs({ base }) {
       />
 
       <h3>Push operational data (ingest)</h3>
-      <p className="muted-line">
+      <p className="text-muted">
         Append data to existing artifacts — JSON or raw CSV, idempotent, atomic
         (a bad row is a 422 with no changes applied).
       </p>
@@ -567,7 +578,7 @@ function HttpDocs({ base }) {
   --data-binary @meter_readings.csv          # name,current_use,read_at`}
         returns={`{ "fleet": "…", "updated_items": 8, "forecast": { … }, "alerts_fired": 0 }`}
       />
-      <ul className="api-list">
+      <ul className="api-list text-muted sm">
         <li>
           <b>Usage-rate estimate.</b> Each reading at least a day after the previous one updates the item's
           estimated usage per period: Δuse ÷ elapsed periods, smoothed (EWMA, α = 0.3). Elapsed time is
@@ -609,7 +620,36 @@ function HttpDocs({ base }) {
         ]}
         returns={`{ "appended": 12, "n_rows": 142, "refit": [ { "id": "…", "name": "…" } ] }`}
       />
-      <p className="muted-line">
+      <Endpoint
+        fold
+        method="POST"
+        path="/api/ingest/maintenance/history"
+        desc="Reliafy Maintenance: what another system did, as it happens. Items fitted, removed and failed."
+        request={[
+          { name: "rows", type: "object[]", req: true, desc: "One per item at a position: position (a path), external_id, item, serial, fitted, removed, failed, failure_mode (JSON), or CSV with those columns. At most 5,000." },
+          { name: "external_id", type: "string", req: true, desc: "In each row: the item’s own ID in the other system. A row without one is refused, as it’s how a row sent twice is known." },
+          { name: "profile", type: "string", req: false, desc: "A mapping saved in the app, by name, for rows with their own headings and codes. In the query for CSV." },
+          { name: "dry_run", type: "bool", req: false, desc: "Check every row and say what would be made. Default false. In the query for CSV." },
+        ]}
+        example={`curl -X POST ${base}/api/ingest/maintenance/history \\
+  -H "Authorization: Bearer rlf_..." -H "Content-Type: application/json" \\
+  -d '{"rows": [{"position": "Plant 1 > Feed pump", "external_id": "10004711",
+       "item": "KSB Etanorm 80", "fitted": "2018-04-03", "removed": "2026-11-09", "failed": true}]}'`}
+        returns={`{ "new": 1, "already_there": 0, "refused": 0, "dry_run": false,
+  "positions_created": 2, "items_created": 1, "fitments": 1, "failures": 1, "notes": [] }`}
+      />
+      <ul className="api-list text-muted sm">
+        <li>
+          <b>Send it again.</b> A row already taken in changes nothing and is counted in <code>already_there</code>, so
+          batches may overlap. When a fitted item comes out, send its row again with <code>removed</code> (and{" "}
+          <code>failed</code>): it’s taken out that day.
+        </li>
+        <li>
+          <b>All or nothing.</b> A row with a mistake is a 422 and nothing is written. <code>problems</code> lists what’s
+          wrong by row and column, and <code>refused</code> counts the rows.
+        </li>
+      </ul>
+      <p className="text-muted">
         Reliafy Maintenance users also have an ingest route for automated meter and condition
         readings; it’s described in the app.
       </p>
@@ -647,6 +687,36 @@ const EXAMPLES = [
         data=[120, 340, 510, 700, 980], censored=[0, 0, 1, 0, 0], unit="hours")`,
   },
   {
+    id: "refit",
+    label: "Upload a file, fit it, and refit as rows arrive",
+    note: "Failures found at inspections: one column for the last time each valve was seen working, one for when it was found failed (blank: still working). The last call adds next month’s rows and refits the saved model in place. The token needs Read, Write and Push data.",
+    curl: (base) => `# 1. Send the file: upload_create answers with url and upload_id
+curl -X POST ${base}/api/v1/change/upload_create \\
+  -H "Authorization: Bearer $RELIAFY_TOKEN" -H "Content-Type: application/json" \\
+  -d '{"purpose": "dataset", "filename": "valves.csv"}'
+curl -X PUT --data-binary @valves.csv "UPLOAD_URL"
+curl -X POST ${base}/api/v1/change/dataset_upload \\
+  -H "Authorization: Bearer $RELIAFY_TOKEN" -H "Content-Type: application/json" \\
+  -d '{"upload_id": "UPLOAD_ID", "name": "Valves", "unit": "hours",
+       "xl_col": "last_seen_working_h", "xr_col": "found_failed_h"}'
+
+# 2. Fit and save the model
+curl -X POST ${base}/api/v1/change/model_fit \\
+  -H "Authorization: Bearer $RELIAFY_TOKEN" -H "Content-Type: application/json" \\
+  -d '{"dataset_id": "DATASET_ID", "distribution": "weibull", "name": "Valve life"}'
+
+# 3. Next month: add the rows and refit
+curl -X POST ${base}/api/ingest/datasets/DATASET_ID/lives \\
+  -H "Authorization: Bearer $RELIAFY_TOKEN" -H "Content-Type: text/csv" \\
+  --data-binary @next_month.csv`,
+    python: `data = rf.upload_dataset("valves.csv", name="Valves", unit="hours",
+                         xl_col="last_seen_working_h", xr_col="found_failed_h")
+model = rf.fit(dataset_id=data["id"], distribution="weibull", save_as="Valve life")
+rf.reliability(model["model_id"], [1000])
+
+rf.push_lives(data["id"], file="next_month.csv")   # next month: adds the rows, refits`,
+  },
+  {
     id: "rbd",
     label: "Analyse an RBD",
     note: "System reliability, MTTF and importance for a saved diagram (list rbds gives the ids). With simulate, a long run answers with a job to poll.",
@@ -665,6 +735,31 @@ rf.call("analyse", "rbd", rbd_id="RBD_ID", simulate=True, wait=True)  # waits fo
   -d '{"reliability": 0.9, "confidence": 0.9, "mission_time": 1000, "unit": "hours"}'`,
     python: `rf.call("analyse", "plan_demonstration_test",
         reliability=0.9, confidence=0.9, mission_time=1000, unit="hours")`,
+  },
+  {
+    id: "needs",
+    label: "Every task on a product, and what each needs",
+    note: "Reliafy Maintenance users: one row for each trade, tool, spare and consumable a task needs (its LSA record), for the whole of a product or an asset. get position gives the tasks there with their resources, and the positions inside it. The Maintenance tab’s Export needs, one per row is the same table as a file.",
+    curl: (base) => `curl -X POST ${base}/api/v1/maintenance/list.products \\
+  -H "Authorization: Bearer $RELIAFY_TOKEN" -H "Content-Type: application/json" -d '{}'
+
+# tasks[].resources, and children[].id to go on with
+curl -X POST ${base}/api/v1/maintenance/get.position \\
+  -H "Authorization: Bearer $RELIAFY_TOKEN" -H "Content-Type: application/json" \\
+  -d '{"id": "PRODUCT_ID"}'`,
+    python: `def tasks_below(position_id):
+    here = rf.call("maintenance", "get.position", id=position_id)
+    yield from ((here["name"], task) for task in here["tasks"])
+    for child in here["children"]:
+        yield from tasks_below(child["id"])
+
+for where, task in tasks_below("PRODUCT_ID"):     # rf.call("maintenance", "list.products") gives the ids
+    needs = task["resources"]
+    for x in needs["labour"]:
+        print(where, task["name"], "labour", x["trade"], x["people"] * x["hours"], "h", sep=",")
+    for kind in ("tools", "spares", "consumables"):
+        for x in needs[kind]:
+            print(where, task["name"], kind, x["name"], x.get("qty", 1), x.get("unit", "each"), sep=",")`,
   },
 ];
 
@@ -705,21 +800,21 @@ function Overview({ base }) {
   return (
     <div className="api-section">
       <h2 id="quick-start">Quick start</h2>
-      <p className="muted-line">
+      <p className="text-muted">
         From a script, a scheduled job, the <code>reliafy</code> command line or the Python client.
         On Reliafy Cloud, API tokens are part of <b>Pro</b>; self-hosted servers have no plans and
         allow everything.
       </p>
 
       <h3>1. Create a token</h3>
-      <p className="muted-line">
+      <p className="text-muted">
         Sign in, open <b>Settings → API access</b> and create a personal token (<code>rlf_…</code>).
-        Send it on every request. Scopes, limits and errors: <Link className="evidence-link" to={apiDocsPath("authentication")}>Tokens and errors</Link>.
+        Send it on every request. Scopes, limits and errors: <Link className="link" to={apiDocsPath("authentication")}>Tokens and errors</Link>.
       </p>
       <Code>{`Authorization: Bearer rlf_your_token_here`}</Code>
 
       <h3>2. Make a call</h3>
-      <p className="muted-line">
+      <p className="text-muted">
         Base URL <code>{base}/api/v1</code>. Bodies and answers are JSON.
       </p>
       <Code>{`curl -X POST ${base}/api/v1/list/models \\
@@ -733,10 +828,10 @@ reliafy models list`}</Code>
       <h2 id="pages">In these docs</h2>
       <div className="api-docs-cards">
         {API_DOCS_PAGES.filter((p) => p.slug).map((p) => (
-          <Link key={p.slug} className="api-docs-card" to={apiDocsPath(p.slug)}>
+          <Card as={Link} size="inner" pad="sm" key={p.slug} className="api-docs-card" to={apiDocsPath(p.slug)}>
             <b>{p.label}</b>
-            <span>{p.slug === "tools" ? count : ""}{p.blurb}</span>
-          </Link>
+            <span className="text-muted sm">{p.slug === "tools" ? count : ""}{p.blurb}</span>
+          </Card>
         ))}
       </div>
     </div>
@@ -748,42 +843,42 @@ function Authentication({ base }) {
   return (
     <div className="api-section">
       <h2 id="tokens">Tokens and scopes</h2>
-      <p className="muted-line">
+      <p className="text-muted">
         Sign in, open <b>Settings → API access</b> and create a personal token (<code>rlf_…</code>).
         Choose its scopes when you create it; revoke it there any time. Send it on every request:
       </p>
       <Code>{`Authorization: Bearer rlf_your_token_here`}</Code>
-      <div className="table-scroll">
-        <table className="api-params">
+      <div className="table-scroll api-params">
+        <table className="table table-compact">
           <tbody>
             <tr>
               <td><code>read</code></td>
-              <td className="api-pdesc">Reads and calculations: the tools that change nothing (<code>guide</code>, <code>get</code>, <code>list</code>, the analysis tools, <code>strategy</code>, <code>upgrade_link</code>).</td>
+              <td className="api-pdesc text-muted sm">Reads and calculations: the tools that change nothing (<code>guide</code>, <code>get</code>, <code>list</code>, the analysis tools, <code>strategy</code>, <code>upgrade_link</code>).</td>
             </tr>
             <tr>
               <td><code>write</code></td>
-              <td className="api-pdesc">Everything that saves, changes, shares or deletes (<code>models</code>, <code>datasets</code>, <code>rbd</code>, <code>uploads</code>, <code>sharing</code>, <code>fleet</code>), and photo uploads.</td>
+              <td className="api-pdesc text-muted sm">Everything that saves, changes, shares or deletes (<code>models</code>, <code>datasets</code>, <code>rbd</code>, <code>uploads</code>, <code>sharing</code>, <code>fleet</code>), and photo uploads.</td>
             </tr>
             <tr>
               <td><code>ingest</code></td>
-              <td className="api-pdesc">Push data only (“Push data” in the app): the ingest routes and model import. An ingest-only token can never read your analyses.</td>
+              <td className="api-pdesc text-muted sm">Push data only (“Push data” in the app): the ingest routes and model import. An ingest-only token can never read your analyses.</td>
             </tr>
           </tbody>
         </table>
       </div>
-      <p className="muted-line">
+      <p className="text-muted">
         No token can reach your account, billing or tokens. Tokens made before scopes existed keep all three.
         The base URL is <code>{base}/api/v1</code>.
       </p>
 
       <h2 id="limits">Limits and errors</h2>
-      <ul className="api-list">
+      <ul className="api-list text-muted sm">
         <li><b>Rate limit:</b> 120 requests a minute per account. Ingest routes take at most 5,000 rows a request.</li>
         <li>Calls are gated exactly as over the Claude connector: Pro accounts get every tool with no monthly allowance, and a few heavy calculations can run at once per account.</li>
         <li>Every refusal is JSON, <code>{`{"detail": "…"}`}</code>, said plainly.</li>
       </ul>
-      <div className="table-scroll">
-        <table className="api-params">
+      <div className="table-scroll api-params">
+        <table className="table table-compact">
           <tbody>
             {[
               ["401", "No token, or a wrong, expired or revoked one."],
@@ -797,7 +892,7 @@ function Authentication({ base }) {
             ].map(([code, text]) => (
               <tr key={code}>
                 <td><code>{code}</code></td>
-                <td className="api-pdesc">{text}</td>
+                <td className="api-pdesc text-muted sm">{text}</td>
               </tr>
             ))}
           </tbody>
@@ -809,10 +904,11 @@ function Authentication({ base }) {
 
 // ---- The tools API ---------------------------------------------------------------
 function ToolsApi({ base }) {
+  const hasMaintenance = useLiveTools().tools.some((t) => t.name === "maintenance");
   const specUrl = `${base}/api/v1/openapi.json`;
   return (
     <div className="api-section">
-      <p className="muted-line">
+      <p className="text-muted">
         Every action of every tool in Reliafy’s Claude connector (MCP) is also a REST call, with
         the same arguments, the same checks and the same result. The REST calls are built from the
         connector’s tools, so a new tool or action is here as soon as it ships.
@@ -837,14 +933,18 @@ function ToolsApi({ base }) {
         path="/api/v1/openapi.json"
         desc="An OpenAPI 3.1 spec of every tool action with its full argument schema: the complete, always-current reference. Without a token it covers the core tools; with one, everything that account may call. Generate a client from it, or import it into Postman or similar."
       />
-      <p className="muted-line">
-        <a className="evidence-link" href={specUrl} target="_blank" rel="noreferrer">Open the OpenAPI spec</a>
+      <p className="text-muted">
+        <a className="link" href={specUrl} target="_blank" rel="noreferrer">Open the OpenAPI spec</a>
         {" · "}
-        <Link className="evidence-link" to={apiDocsPath("examples")}>Worked examples</Link>
+        <Link className="link" to={apiDocsPath("examples")}>Worked examples</Link>
+        {hasMaintenance && <>
+          {" · "}
+          <Link className="link" to={`${apiDocsPath("examples")}#needs`}>Read every task on a product, and what each needs</Link>
+        </>}
       </p>
 
       <h3 id="jobs">Long-running calculations</h3>
-      <p className="muted-line">
+      <p className="text-muted">
         A long simulation or search answers at once with a <code>job_id</code> and a{" "}
         <code>status</code> of <code>queued</code> or <code>running</code>. Poll it until{" "}
         <code>status</code> is <code>done</code> (with the result) or <code>failed</code>. The Python
@@ -863,56 +963,72 @@ function ToolsApi({ base }) {
 // The tools and actions, read from the live OpenAPI spec.
 function LiveToolList({ specUrl }) {
   const state = useLiveTools();
+  const [q, setQ] = useState("");
   const fallback = (
-    <p className="muted-line">
+    <p className="text-muted">
       The full list of tools, actions and arguments is in the{" "}
-      <a className="evidence-link" href={specUrl} target="_blank" rel="noreferrer">OpenAPI spec</a>,
+      <a className="link" href={specUrl} target="_blank" rel="noreferrer">OpenAPI spec</a>,
       and <code>GET /api/v1/tools</code> (or <code>reliafy tools</code>) lists what your token may call.
     </p>
   );
   if (state.status === "loading") {
-    return <>{<p className="muted-line">Loading the tool list…</p>}{fallback}</>;
+    return <><Loading inline as="p" label="Loading the tool list…" />{fallback}</>;
   }
   if (state.status === "error") {
-    return <>{<p className="muted-line">The tool list couldn’t be loaded just now.</p>}{fallback}</>;
+    return <>{<p className="text-muted">The tool list couldn’t be loaded just now.</p>}{fallback}</>;
   }
   const { tools } = state;
+  const found = searchActions(tools, q);
+  const searching = !!q.trim();
   return (
     <div className="api-tools">
-      <p className="muted-line">
+      <p className="text-muted">
         {tools.length} tools, {countActions(tools)} actions, read live from the spec. Open a tool for
         its actions and their arguments (<b>bold</b> ones are required); each action is{" "}
-        <code>POST /api/v1/{"{tool}"}/{"{action}"}</code>. Reliafy Maintenance users also
+        <code>POST /api/v1/{"{tool}"}/{"{action}"}</code>.
+        {!tools.some((t) => t.name === "maintenance") && <> Reliafy Maintenance users also
         have the Maintenance tools; they show in <code>/api/v1/tools</code> and the spec when you
-        call with your token.
+        call with your token.</>}
       </p>
-      {tools.map((t) => (
-        <details className="api-tool" key={t.name}>
-          <summary>
-            <code>{t.name}</code>
-            <span className="api-tool-meta">
-              {t.actions[0].action ? `${t.actions.length} action${t.actions.length === 1 ? "" : "s"}` : t.actions[0].summary}
-              {" · "}{t.scope}
-            </span>
-          </summary>
-          <ul className="api-list">
-            {t.actions.map((a) => (
-              <li key={a.path}>
-                <code className="api-path" title={`POST ${a.path}`}>{a.action ? <b>{a.action}</b> : `POST ${a.path}`}</code>
-                {a.pro && <span className="api-tag">Pro</span>}
-                {" "}— {a.summary}
-                {(a.required.length > 0 || a.optional.length > 0) && (
-                  <div className="api-args">
-                    {a.required.map((n) => <code key={n}><b>{n}</b></code>)}
-                    {a.optional.map((n) => <code key={n}>{n}</code>)}
-                  </div>
-                )}
-              </li>
-            ))}
-          </ul>
-        </details>
-      ))}
+      <ListSearch value={q} onChange={setQ} label="Search the actions" placeholder="What it does, or an argument: labour, spares, part_id…" />
+      {searching && (
+        <p className="text-muted sm" role="status">
+          {found.length ? `${countActions(found)} of ${countActions(tools)} actions` : `No action says “${q.trim()}”. Try one word of it.`}
+        </p>
+      )}
+      {found.map((t) => <ToolActions key={t.name} tool={t} searching={searching} />)}
     </div>
+  );
+}
+
+// One tool's actions, folded; open while a search is on, with each action's whole text.
+function ToolActions({ tool: t, searching }) {
+  const [open, setOpen] = useState(false);
+  return (
+    <details className="api-tool" open={searching || open} onToggle={(e) => !searching && setOpen(e.currentTarget.open)}>
+      <summary>
+        <code>{t.name}</code>
+        <span className="api-tool-meta text-muted xs">
+          {t.actions[0].action ? `${t.actions.length} action${t.actions.length === 1 ? "" : "s"}` : t.actions[0].summary}
+          {" · "}{t.scope}
+        </span>
+      </summary>
+      <ul className="api-list text-muted sm">
+        {(searching || open) && t.actions.map((a) => (
+          <li key={a.path}>
+            <code className="api-path" title={`POST ${a.path}`}>{a.action ? <b>{a.action}</b> : `POST ${a.path}`}</code>
+            {a.pro && <span className="api-tag">Pro</span>}
+            {searching ? <div>{a.text}</div> : <ClampLines text={a.text} lines={2} what={a.action || t.name} />}
+            {(a.required.length > 0 || a.optional.length > 0) && (
+              <div className="api-args cluster items-stretch">
+                {a.required.map((n) => <code key={n}><b>{n}</b></code>)}
+                {a.optional.map((n) => <code key={n}>{n}</code>)}
+              </div>
+            )}
+          </li>
+        ))}
+      </ul>
+    </details>
   );
 }
 
@@ -926,23 +1042,23 @@ function Examples({ base }) {
   const [lang, setLang] = useState("python");
   return (
     <div className="api-section">
-      <p className="muted-line">
-        Three calls from start to finish. Pick a language; every example switches with it.
+      <p className="text-muted">
+        Jobs from start to finish. Pick a language; every example switches with it.
       </p>
       <Tabs tabs={EXAMPLE_LANGS} value={lang} onChange={setLang} label="Example language" />
       {EXAMPLES.map((ex) => (
-        <div className="api-ep" key={ex.id}>
+        <Card size="inner" pad="sm" className="api-ep" key={ex.id} id={ex.id}>
           <div className="api-ep-head"><b>{ex.label}</b></div>
-          <p className="muted-line api-ep-desc">{ex.note}</p>
+          <p className="text-muted api-ep-desc">{ex.note}</p>
           <Code>{lang === "curl" ? ex.curl(base) : ex.python}</Code>
-        </div>
+        </Card>
       ))}
-      <p className="muted-line">
+      <p className="text-muted">
         The Python lines use <code>rf = Client()</code> from <code>reliafy-client</code> (see{" "}
-        <Link className="evidence-link" to={apiDocsPath("python")}>the Python client</Link>). The same calls from{" "}
-        <Link className="evidence-link" to={apiDocsPath("cli")}>the command line</Link>:{" "}
+        <Link className="link" to={apiDocsPath("python")}>the Python client</Link>). The same calls from{" "}
+        <Link className="link" to={apiDocsPath("cli")}>the command line</Link>:{" "}
         <code>reliafy analyse fit --distribution weibull …</code>. A long job, such as a
-        simulation, is polled as in <Link className="evidence-link" to={`${apiDocsPath("tools")}#jobs`}>long-running calculations</Link>.
+        simulation, is polled as in <Link className="link" to={`${apiDocsPath("tools")}#jobs`}>long-running calculations</Link>.
       </p>
     </div>
   );
@@ -952,7 +1068,7 @@ function Examples({ base }) {
 function Files({ base }) {
   return (
     <div className="api-section">
-      <p className="muted-line">
+      <p className="text-muted">
         The connector’s tool calls carry JSON, not files. These two take bytes, so they’re on the
         API, the Python client and the command line only:
       </p>
@@ -970,7 +1086,7 @@ reliafy import rbd plant.xml          # the same three steps
 reliafy upload bearings.xlsx --name Bearings
 reliafy upload --notation "120, 310, [400, 450], 1000+" --name Seals --unit hours   # a few lives typed in`}
       />
-      <ul className="api-list">
+      <ul className="api-list text-muted sm">
         <li><code>PUT /api/uploads/{"{upload_id}"}?t=…</code> (or <code>POST</code> with the raw body) — no sign-in: the link’s token is the credential. It works once and expires after 15 minutes. Answers <code>{`{ upload_id, size, sha256, detected_format }`}</code>.</li>
         <li>Errors: <code>404</code> (no such upload, or a wrong token), <code>409</code> (already used), <code>410</code> (expired), <code>413</code> (over the size limit — 30 MB at most), <code>429</code> (too many attempts).</li>
         <li>Uploads are private to you, are never served back, and are deleted once imported or after an hour.</li>
@@ -985,10 +1101,10 @@ reliafy photo link PHOTO_ID --to LOCATION_ID     # show it there too
 reliafy photo move PHOTO_ID --to POSITION_ID     # only there
 reliafy photo unlink PHOTO_ID --from LOCATION_ID`}
       />
-      <p className="muted-line">
+      <p className="text-muted">
         From Python: <code>rf.upload_dataset</code>, <code>rf.import_rbd</code>,{" "}
         <code>rf.import_excel</code>, <code>rf.add_photo</code> and <code>rf.add_document</code> (see{" "}
-        <Link className="evidence-link" to={`${apiDocsPath("python")}#files`}>the Python client</Link>).
+        <Link className="link" to={`${apiDocsPath("python")}#files`}>the Python client</Link>).
       </p>
     </div>
   );
@@ -998,7 +1114,7 @@ reliafy photo unlink PHOTO_ID --from LOCATION_ID`}
 function CliDocs() {
   return (
     <div className="api-section">
-      <p className="muted-line">
+      <p className="text-muted">
         <code>pip install reliafy-client</code> installs the <code>reliafy</code> command. It’s also
         installed as <code>reliafy-client</code>, the same command: if another program called{" "}
         <code>reliafy</code> is already on your path, use <code>reliafy-client</code> instead.
@@ -1009,7 +1125,7 @@ function CliDocs() {
 reliafy login                     # asks for your token and saves it
 reliafy whoami                    # your account and plan
 reliafy logout                    # forget the saved token`}</Code>
-      <ul className="api-list">
+      <ul className="api-list text-muted sm">
         <li>
           <code>reliafy login</code> saves the token in <code>~/.config/reliafy/config.json</code>{" "}
           (<code>%APPDATA%\reliafy</code> on Windows; set <code>RELIAFY_CONFIG_DIR</code> to choose),
@@ -1027,7 +1143,7 @@ reliafy analyse optimal_replacement --distribution-id weibull \\
     --planned-cost 200 --unplanned-cost 1500
 reliafy models list
 reliafy call get model --args '{"id": "MODEL_ID"}'`}</Code>
-      <ul className="api-list">
+      <ul className="api-list text-muted sm">
         <li>Values are read as their argument’s type: text, numbers, <code>true</code>/<code>false</code>, JSON for lists and objects (<code>--times 100,500,1000</code> works too). <code>@file</code> reads a file.</li>
         <li><code>--args '{"{…}"}'</code> gives every argument as one JSON object.</li>
         <li>Long jobs are waited for; <code>--no-wait</code> prints the <code>job_id</code> instead.</li>
@@ -1038,8 +1154,10 @@ reliafy call get model --args '{"id": "MODEL_ID"}'`}</Code>
       <Code>{`reliafy fit failures.csv --dist weibull --censor-column status --save "Pump bearings"
 reliafy push model.json                        # {distribution, params | data, name?, unit?}
 reliafy upload bearings.xlsx --name Bearings   # CSV or .xlsx as a dataset
-reliafy upload replacements.csv --x-col fleet_hours --one-stream --record-end 216000   # one stream of events
+reliafy upload failures.csv --x-col hours --i-col truck --tr-col record_end --unit hours   # failure history of several machines, each with its own end
+reliafy upload replacements.csv --x-col fleet_hours --one-stream --record-end 90000   # one stream of events
 reliafy import rbd plant.xml                   # BlockSim, Open-PSA, Galileo, RePyability, Excel
+reliafy import rbd tree.xml --as-fault-tree    # Open-PSA or Galileo top events as fault trees
 reliafy import excel fmea.xlsx --target rcm --position POSITION_ID
 reliafy import rcm fmea.csv --position POSITION_ID --dry-run    # CSV or .xlsx, previewed
 reliafy ingest usage meters.csv --fleet FLEET_ID
@@ -1050,9 +1168,9 @@ reliafy mission create --position POSITION_ID --name "10 flight-hour sortie" --l
   --hours-called "flight hours" --phase Take-off:0.2 --phase Transit:2 --phase Survey:5.6 \\
   --phase Return:2 --phase Landing:0.2       # a mission on a position (Reliafy Maintenance users)
 reliafy mission get RBD_ID                     # its chance of completing and the failures to expect`}</Code>
-      <ul className="api-list">
+      <ul className="api-list text-muted sm">
         <li><code>reliafy fit</code> never guesses what a flag column means: Reliafy reads 0 = failed, 1 = still running. If yours is 1 = failed, add <code>--c-invert</code>.</li>
-        <li>Reliafy Maintenance users also have <code>reliafy ingest readings</code>, <code>reliafy photo link|move|unlink</code>, and <code>reliafy document add FILE.pdf --to ID</code> / <code>reliafy document get ID -o FILE.pdf</code> for PDFs.</li>
+        <li>Reliafy Maintenance users also have <code>reliafy ingest readings</code>, <code>reliafy ingest history FILE.csv --profile NAME</code>, <code>reliafy photo link|move|unlink</code>, and <code>reliafy document add FILE.pdf --to ID</code> / <code>reliafy document get ID -o FILE.pdf</code> for PDFs.</li>
         <li><code>reliafy mission create</code> changes the mission already on the position with the same <code>--ref</code> (or, with no ref, the same name), so running it again never makes a second one. <code>reliafy mission list --position ID</code> lists them.</li>
         <li><code>reliafy photo add</code> and <code>reliafy document add</code> report each file and exit non-zero if any failed.</li>
       </ul>
@@ -1117,10 +1235,10 @@ const MCP_TOOLS = [
   ] },
   { name: "change", desc: "Every write to your workspace (Claude asks before running it): models, datasets, diagrams, files in, share links, fleet alerts.", actions: [
     ["model_fit", "The same fit as analyse fit, saved as a model; with demand_batches, a per-demand model. Pro."],
-    ["model_save", "Save a model from a distribution and parameters your agent fitted itself — e.g. locally with SurPyval."],
-    ["model_fit_alt", "Fit and save an accelerated life test model — failure times at several stress levels and a life-stress relationship, inspection data and delayed entry included. Pro."],
-    ["model_fit_degradation", "Fit and save a degradation model: readings that drift to a failure threshold (wear, crack length), each unit’s crossing time and the life they imply, with B-lives and their 90% one-sided lower bounds; dry_run reports without saving. Pro."],
-    ["model_fit_recurrent", "Fit and save a repairable model (recurrent events): Crow-AMSAA and the other minimal-repair models, proportional intensity, or imperfect repair (Kijima I/II, ARA, ARI, G1). Pro."],
+    ["model_save", "Save a model from parameters your agent fitted itself (e.g. locally with SurPyval) or that you know: a distribution, a life on two clocks (with k), a gamma or Wiener wear process (with its limit) or a Crow-AMSAA model (with a horizon). Params as {alpha: 5000, beta: 2} or [{name, value}]."],
+    ["model_fit_alt", "Fit and save an accelerated life test model — failure times at several stress levels and a life-stress relationship (or \"best\" to rank them all), inspection data and delayed entry included. Pro."],
+    ["model_fit_degradation", `Fit and save a degradation model: readings that drift to a failure threshold (wear, crack length), each unit’s crossing time and the life they imply, with B-lives and their ${LEVEL_TEXT} one-sided lower bounds; dry_run reports without saving. Pro.`],
+    ["model_fit_recurrent", "Fit and save a repairable model (recurrent events): Crow-AMSAA and the other minimal-repair models, the software reliability growth models (Goel-Okumoto, Yamada delayed S-shaped, inflection S-shaped, Musa-Okumoto: faults left, the testing to find 95% of them and the best release time), Jelinski-Moranda and Littlewood-Verrall, counts at inspections, proportional intensity, or imperfect repair (Kijima I/II, ARA, ARI, G1). Pro."],
     ["model_update / model_delete", "Rename or annotate your own models, or delete one (never shared samples; not one a fleet forecast runs on)."],
     ["dataset_upload", "Save CSV text, or a CSV or Excel file sent with change upload_create."],
     ["dataset_update / dataset_delete", "Rename or annotate your own datasets, or delete one (not one a model was fitted to)."],
@@ -1138,6 +1256,7 @@ const MCP_TOOLS = [
     ["share_link", "Publish one of your own items — a model, dataset, diagram, strategy analysis or fleet — optionally password-protected (a passphrase shown once, for you to send separately) and expiring."],
     ["share_report", "Several of your items on one print-ready page, with a title, an author line, an introduction and a note per item."],
     ["share_revoke", "End a link at once."],
+    ["fleet_create / fleet_update / fleet_delete", "Save a fleet of in-service items on one of your models (its id comes back as fleet_id), change its settings or items, or delete it with its alerts."],
     ["fleet_create_alert", "Email alerts on a fleet’s expected failures — checked each time usage arrives through the ingest API."],
     ["prediction_save / prediction_update / prediction_delete", "Save a reliability prediction (the parts count of analyse prediction) with its parts list, environment and mission time — the results are computed on save and kept as they were; change one of yours (computed again), or delete it."],
   ] },
@@ -1154,7 +1273,7 @@ function McpDocs({ tokenNote }) {
   return (
     <div className="api-section">
         {!mcpOn && <McpOnRequest className="api-mcp-off" />}
-        <p className="muted-line">
+        <p className="text-muted">
           Reliafy runs a remote <b>Model Context Protocol</b> server, so Claude — on the web, the
           desktop and mobile apps, or Claude Code — can work in your Reliafy account for you: fit
           distributions, read your models, build and analyse RBDs, and run the maintenance
@@ -1163,7 +1282,7 @@ function McpDocs({ tokenNote }) {
         </p>
 
         <h3>Free to try, unlimited on Pro</h3>
-        <p className="muted-line">
+        <p className="text-muted">
           On Reliafy Cloud, using Reliafy from AI agents (MCP) is part of <b>Pro</b> (US$19/month):
           every tool, no limit and unlimited storage. <b>Free</b> gives you 20 tool calls a month to
           try it — every tool except fitting, fleets and availability simulation, within the Free
@@ -1173,7 +1292,7 @@ function McpDocs({ tokenNote }) {
         </p>
 
         <h3>Claude on the web, desktop and mobile</h3>
-        <p className="muted-line">
+        <p className="text-muted">
           In Claude, open <b>Customize → Connectors</b> (<code>claude.ai/customize/connectors</code>), choose <b>Add custom connector</b>, enter{" "}
           <code>{url}</code>, then choose <b>Connect</b> and sign in to Reliafy. Reliafy asks you
           to approve the connection; you can disconnect it any time under Settings › Connected apps.
@@ -1182,13 +1301,13 @@ function McpDocs({ tokenNote }) {
 
         <h3>Claude Code</h3>
         <Code>{`claude mcp add --transport http reliafy ${url}`}</Code>
-        <p className="muted-line">
+        <p className="text-muted">
           Then run <code>/mcp</code> in Claude Code, pick <b>reliafy</b> and sign in — a browser
           window opens for you to approve access. After that, ask something like “fit a Weibull to
-          these bearing lives” or “build an RBD of my pump skid and tell me its MTTF”.{" "}
+          these bearing lives” or “build an RBD of my packing line and tell me its MTTF”.{" "}
           <code>claude mcp list</code> shows the connection.
         </p>
-        <p className="muted-line">
+        <p className="text-muted">
           Prefer a token (scripts, CI, headless machines)? A personal API token (<code>rlf_…</code>)
           still works — {tokenNote} Give it the <b>Read</b> scope for the reading and
           calculating tools, and <b>Write</b> too for the ones that save, change or delete.
@@ -1196,7 +1315,7 @@ function McpDocs({ tokenNote }) {
         <Code>{`claude mcp add --transport http reliafy ${url} --header "Authorization: Bearer rlf_YOUR_TOKEN"`}</Code>
 
         <h3>Other MCP clients</h3>
-        <p className="muted-line">
+        <p className="text-muted">
           Any client that supports Streamable HTTP can connect to <code>{url}</code> — with OAuth
           (discovered automatically from the server; dynamic client registration and client ID
           metadata documents are both supported), or with a token header:
@@ -1212,7 +1331,7 @@ function McpDocs({ tokenNote }) {
 }`}</Code>
 
         <h3>Sending files</h3>
-        <p className="muted-line">
+        <p className="text-muted">
           Files don’t need to go through the conversation. <code>uploads</code> (action <code>create</code>) returns a single-use
           upload URL; Claude sends the file there from its shell, then imports it by its{" "}
           <code>upload_id</code>:
@@ -1220,14 +1339,14 @@ function McpDocs({ tokenNote }) {
         <Code>{`curl -X PUT --data-binary @plant.rsgz \\
   -H "Content-Type: application/octet-stream" \\
   "${base}/api/uploads/UPLOAD_ID?t=TOKEN"`}</Code>
-        <ul className="api-list">
-          <li>The link works once, expires after 15 minutes and takes at most 30 MB. Its answer, errors and privacy: <Link className="evidence-link" to={apiDocsPath("files")}>Files and photos</Link>.</li>
+        <ul className="api-list text-muted sm">
+          <li>The link works once, expires after 15 minutes and takes at most 30 MB. Its answer, errors and privacy: <Link className="link" to={apiDocsPath("files")}>Files and photos</Link>.</li>
           <li>The upload URL points straight at Reliafy’s app service, which is fastest. Some sandboxes and corporate proxies refuse that host (for example <code>CONNECT tunnel failed, response 403</code>). For those, <code>change upload_create</code> also returns <code>url_fallback</code> (with a ready <code>curl_fallback</code>): the same link on reliafy.com. Send the same PUT there once. It’s slower for large files. A PUT that a proxy refused never reached Reliafy, so the link is still unused.</li>
           <li>If Claude’s environment can’t reach either URL (no network), small text files (up to 200 KB) can be pasted instead — CSV into <code>change dataset_upload</code> or <code>change rbd_upload_outage_log</code>, Open-PSA or Galileo text into <code>change import_rbd</code>. Other files of up to a few hundred KB (an Excel workbook, a BlockSim project) can go through the MCP connection itself with <code>change upload_send_part</code>: base64 parts into the same upload, checked against the file’s SHA-256. An FMEA / RCM worksheet goes onto a position’s RCM with <code>change import_excel</code> (target <code>rcm</code> and a <code>position_id</code>). Anything larger is uploaded in the app.</li>
         </ul>
 
         <h3>Tools</h3>
-        <p className="muted-line">
+        <p className="text-muted">
           Six tools: an agent picks the tool, then the action (or, for <code>get</code> and{" "}
           <code>list</code>, the kind), with the action’s arguments in <code>args</code>. Each tool lists its
           actions and what each needs; <code>guide</code> gives the agent how-tos by topic and any action’s
@@ -1238,9 +1357,9 @@ function McpDocs({ tokenNote }) {
             <details className="api-tool" key={name}>
               <summary>
                 <code>{name}</code>
-                <span className="api-tool-meta">{desc}</span>
+                <span className="api-tool-meta text-muted xs">{desc}</span>
               </summary>
-              <ul className="api-list">
+              <ul className="api-list text-muted sm">
                 {actions.map(([action, text]) => (
                   <li key={action}><code>{action}</code> — {text}</li>
                 ))}
@@ -1249,11 +1368,11 @@ function McpDocs({ tokenNote }) {
           ) : (
             <div className="api-tool api-tool-flat" key={name}>
               <code>{name}</code>
-              <span className="api-tool-meta">{desc}</span>
+              <span className="api-tool-meta text-muted xs">{desc}</span>
             </div>
           )))}
         </div>
-        <ul className="api-list">
+        <ul className="api-list text-muted sm">
           <li>Censoring follows Reliafy’s convention: <b>0 = failed</b>, <b>1 = still running</b>. Data coded the other way round can be fitted with the inverted-flags option.</li>
           <li>Reading and calculating tools (<code>guide</code>, <code>get</code>, <code>list</code> and <code>analyse</code>) are marked read-only; <code>change</code>, which saves, changes, shares or deletes in your workspace, is marked as a write, so Claude asks before running them, and deletes only what you ask it to, after confirming by name.</li>
           <li>Errors: <code>401</code> (not signed in, or a missing, expired or revoked token), <code>403</code> (an API token whose owner isn’t on Pro — tokens are Pro-only; a signed-in Claude connection without Pro connects, and each tool says it needs Pro), <code>429</code> (over 120 requests/minute), <code>503</code> (the MCP connector isn’t switched on — it’s available on request).</li>
@@ -1269,7 +1388,7 @@ function ApiDocsNav({ page }) {
   return (
     <nav className="api-docs-nav" aria-label="API docs pages">
       <label className="api-docs-select">
-        <span>Page</span>
+        <span className="text-muted sm">Page</span>
         <Select value={apiDocsPath(page)} onChange={(e) => navigate(e.target.value)}>
           {API_DOCS_PAGES.map((p) => (
             <option key={p.slug} value={apiDocsPath(p.slug)}>{p.label}</option>
@@ -1296,16 +1415,16 @@ function ApiDocsNav({ page }) {
 function PrevNext({ page }) {
   const { prev, next } = apiDocsNeighbours(page);
   return (
-    <div className="api-docs-pager">
+    <div className="api-docs-pager cluster flex-nowrap items-stretch justify-between gap-3">
       {prev ? (
         <Link className="api-docs-prev" to={apiDocsPath(prev.slug)}>
-          <span>Previous</span>
+          <span className="text-muted xs">Previous</span>
           <b>{prev.label}</b>
         </Link>
       ) : <span />}
       {next && (
         <Link className="api-docs-next" to={apiDocsPath(next.slug)}>
-          <span>Next</span>
+          <span className="text-muted xs">Next</span>
           <b>{next.label}</b>
         </Link>
       )}
@@ -1353,9 +1472,9 @@ export default function ApiDocs({ page = "", header, tokenNote }) {
       <ApiDocsNav page={page} />
       <div className="api-docs-main">
         {header}
-        <div className="card api-ref">
+        <Card className="api-ref">
           <PageBody page={page} base={base} tokenNote={tokenNote} />
-        </div>
+        </Card>
         <PrevNext page={page} />
       </div>
     </div>

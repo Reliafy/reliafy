@@ -487,7 +487,9 @@ def test_expanded_into_a_repairable_diagram_the_tasks_inside_reach_the_plan(api)
     graph = {**rbd["graph"], "repairable": True}
     assert {n["type"] for n in graph["nodes"]} >= {"subsystem"}
     check = api.post("/api/rbds/validate", json={"graph": graph}).json()
-    assert any("Expand it into its own blocks" in e for e in check.get("errors") or [])
+    # Its sub-systems are non-repairable diagrams: a repairable diagram says so, and offers the expansion.
+    assert any("non-repairable diagram as its sub-system" in e and "Expand sub-systems" in e
+               for e in check.get("errors") or [])
     got = api.post("/api/rbds/expand-subsystems", json={"graph": graph})
     assert got.status_code == 200, got.text
     flat = got.json()["graph"]
@@ -534,3 +536,26 @@ def test_the_rbds_holding_a_position_are_named_before_it_is_deleted(m, db):
     # The station itself: its own diagram isn't one above it, so nothing holds a block for it.
     assert tp.rbds_holding(m, db, OWNERS, set(), plant) == []
     assert tp.rbds_holding(m, db, OWNERS, set(), "no-such-position") == []
+
+
+def test_a_shared_page_shows_the_tree_plan_the_owner_calculated_with(m, db, monkeypatch):
+    """#1144: a tree-linked block's own stored plan (↻ 4,690 h) isn't used: its position has no task,
+    so it runs to failure. A share page or report section shows the plan the owner's calculation used
+    (and so matches the owner's saved result, which was keyed on it), not the stored one."""
+    from backend import config
+    from backend.maintenance import runtime
+
+    _, a, b, rbd = _station(m, db)
+    m.create_task(a, "Replace the seal", 6, "months", outcome="fixed_interval")
+    graph = _graph(db, rbd)
+    _block_of(graph, "Pump B")["data"]["preventive"] = {"policy": "age", "interval": 4690, "basis": "operating"}
+    db.users.insert_one({"_id": "owner-1", "email": "a@x.com", "email_verified": True})
+    monkeypatch.setattr(runtime, "_store", m.s)
+    monkeypatch.setattr(config, "MAINTENANCE_ENABLED", True)
+    monkeypatch.setattr(config, "MAINTENANCE_EMAILS", {"a@x.com"})
+    shown = tp.for_shared_rbd(db, "owner-1", ORG, rbd, graph)
+    assert "preventive" not in _block_of(shown, "Pump B")["data"]  # runs to failure, as calculated
+    assert _block_of(shown, "Pump A")["data"]["preventive"]["interval"] == 4383.0  # its task, every 6 months
+    # Someone the owner's calculation wouldn't read the tree for: as drawn.
+    monkeypatch.setattr(config, "MAINTENANCE_EMAILS", set())
+    assert tp.for_shared_rbd(db, "owner-1", ORG, rbd, graph) is graph

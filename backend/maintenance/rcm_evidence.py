@@ -24,6 +24,7 @@ fitment start dates (:func:`in_window`), so "lives fitted since 2022" can be fit
 
 from __future__ import annotations
 
+from backend.optional import noted
 from backend.maintenance import rcm_decisions
 
 #: The kinds of evidence the picker lists, in its filter's order.
@@ -68,6 +69,7 @@ def _history_rows(m, hid: str) -> tuple[list[dict], str, str] | None:
         try:
             got = m.class_life_data(key)
         except Exception:  # noqa: BLE001 - a class with no positions left: gone
+            noted("maintenance.rcm_evidence._history_rows")
             return None
         label = got.get("position_class") or key
         return got["rows"], f"{label} (class): pooled failure history", "/asset-register/explorer?arrange=classes"
@@ -220,6 +222,7 @@ def candidates(m, db, owners, hidden, position_id: str, mode_id: str | None = No
         try:
             pooled = m.class_life_data(key)
         except Exception:  # noqa: BLE001 - a class with no history
+            noted("maintenance.rcm_evidence.candidates")
             pooled = None
         if pooled and pooled.get("rows"):
             lives, failed = _counts(pooled["rows"])

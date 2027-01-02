@@ -7,4 +7,4 @@
   -webkit-line-clamp: var(--clamp-lines, 2); line-clamp: var(--clamp-lines, 2); overflow: hidden;
 }
 .clampl-text.open { display: block; -webkit-line-clamp: unset; line-clamp: none; overflow: visible; }
-.clampl button.clampl-more { font-size: var(--fs-13); min-height: 24px; padding: 0; }
+.clampl button.clampl-more { font-size: var(--fs-13); line-height: var(--lh-13); min-height: 24px; padding: 0; }

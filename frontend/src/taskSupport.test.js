@@ -56,7 +56,7 @@ test("a fit from history fills the fields, Fitted, with its evidence kept on sav
   const f = withFit(supportForm(task), { impact: { form: "hazard_ratio", k: 1.92 }, source: "fitted", evidence: ev });
   assert.equal(f.k, "1.92");
   assert.equal(f.supportSource, "fitted");
-  assert.match(f.supportNote, /^Fitted 2026-11-24: covariate fit, 60 failures, 90% two-sided 1\.25 to 2\.95\.$/);
+  assert.match(f.supportNote, /^Fitted 2026-11-24: covariate fit, 60 failures, impact 1\.92 \(1\.25 to 2\.95, 90% two-sided\)\.$/);
   const body = supportBody(task, f, { modes: [], unit: "hours" });
   assert.deepEqual(body.support.evidence, ev);
   assert.equal(body.support.impact.k, 1.92);

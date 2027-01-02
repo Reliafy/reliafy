@@ -84,10 +84,10 @@ test("the Needs attention chip and a search open the way down to the matches", (
   assert.deepEqual(openForMeasurements(d, "heater"), ["heater", "pool"]);
 });
 
-test("a position's adds on this tab: a measuring point, a setting, a consumable, a sensor channel", () => {
+test("a position's adds on this tab: a counter, a measuring point, a setting, a consumable, a sensor channel", () => {
   const pos = { key: "pool", type: "pos", ref: { name: "Pool" } };
   assert.deepEqual(measAddActions(pos).map((a) => a.label),
-    ["Add a measuring point…", "Add a setting…", "Add a consumable…", "Add a sensor channel…"]);
+    ["Add a counter…", "Add a measuring point…", "Add a setting…", "Add a consumable…", "Add a sensor channel…"]);
   assert.deepEqual(measAddActions(pos).map((a) => a.id), MEAS_ADDS.map((a) => a.id));
   // View only: greyed with the reason.
   assert.deepEqual(measAddActions(pos, { viewOnly: "View only." })[0], { ...MEAS_ADDS[0], disabled: true, reason: "View only." });

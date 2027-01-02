@@ -2,6 +2,7 @@
 they show; added from a phone through a link; the location offered, never kept
 on the photo; and over MCP, where Claude can look at them."""
 
+from backend.maintenance import runtime as maintenance_runtime
 import io
 
 import mongomock
@@ -65,7 +66,6 @@ def test_photos_attach_to_positions_items_and_coordinates(tmp_path):
 def app_env(monkeypatch, tmp_path):
     from backend import config, db
     from backend.routers import ingest as ingest_router
-    from backend.routers import maintenance as router
     from backend.services import tokens
 
     monkeypatch.setattr(config, "AUTH_DISABLED", False)
@@ -75,8 +75,8 @@ def app_env(monkeypatch, tmp_path):
     test_db = mongomock.MongoClient()["maint_photos"]
     monkeypatch.setattr(db, "_db", test_db)
     monkeypatch.setattr(db, "_simulated", True)
-    monkeypatch.setattr(router, "_store", GraphStore(":memory:", PROJECTORS))
-    monkeypatch.setattr(router, "_photo_store", photos.FilePhotoStore(str(tmp_path)))
+    monkeypatch.setattr(maintenance_runtime, "_store", GraphStore(":memory:", PROJECTORS))
+    monkeypatch.setattr(maintenance_runtime, "_photo_store", photos.FilePhotoStore(str(tmp_path)))
     ingest_router._hits.clear()
     test_db.users.insert_one({"_id": UID, "email": "p@example.org", "name": "P", "email_verified": True})
     return {"db": test_db, "token": tokens.create_token(test_db, UID, "mcp")["token"]}

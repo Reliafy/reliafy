@@ -153,17 +153,22 @@ def test_mixture_exports(tmp_path):
 KIJIMA = {"model": "kijima1", "q": 0.4, "replace_after": 3}
 
 
-def test_imperfect_repair_reaches_the_component_spec_and_is_simulated():
+def test_imperfect_repair_reaches_the_component_spec_and_has_exact_long_run_values():
     g = _series(_block("a", W(1000, 2.5), repair=LN, repair_quality=KIJIMA, costs={"repair": 100, "replace": 900}),
                 _block("b", W(3000, 2), repair=LN), repairable=True)
     rbd, *_ = ra._build_repairable_rbd(g)
     spec = rbd._init_args["components"]["a"]
     assert spec["repair"] == {"model": "kijima1", "q": 0.4} and spec["replace_after"] == 3
-    out = ra.analyze_availability(g, n_simulations=40)
-    # No exact long run (a repair doesn't renew it): the engine says why, and the simulation stands.
-    assert out["steady_state_availability"] is None and out["figures_basis"]["failure_frequency"] == "simulation"
-    assert "repaired imperfectly" in out["long_run_method"]["reason"] and "“A”" in out["long_run_method"]["reason"]
-    assert out["costs"]["cost_rate_basis"] == "simulation"
+    out = ra.analyze_availability(g, n_simulations=2000)
+    # From 0.22 RePyability works out the long run of a block its repairs don't renew (it was simulated).
+    assert out["figures_basis"]["failure_frequency"] == "exact"
+    assert out["failure_frequency"] == pytest.approx(out["simulated"]["failure_frequency"], rel=0.05)
+    costs = out["costs"]
+    assert costs["cost_rate_basis"] == "exact"
+    # Every failure is charged its repair; only the third, which replaces the block, its replacement.
+    split = costs["by_category"]
+    assert split["replace"] / 900 == pytest.approx(split["repair"] / 100 / 3, rel=1e-9)
+    assert sum(split.values()) == pytest.approx(costs["cost_rate"], rel=1e-9)
     # Structural importance still stands: it needs no exact long run.
     assert out["importance"]["a"]["structural"] == pytest.approx(rbd.structural_importance()["a"])
 
@@ -257,16 +262,18 @@ def test_cold_k_of_n_standby_with_spares_that_may_not_start():
         float(StandbyModel([w, w, w], k=2, start_probability=0.9).sf(80.0)), rel=1e-6)
 
 
-@pytest.mark.parametrize("data, needle", [
-    ({"dormancy": 0.5}, "warm standby with 2 units running"),
-    ({"dormancy": 0, "cold": True, "k": 3, "spares": 1, "standbyModel": W(150, 2)}, "units that differ"),
+@pytest.mark.parametrize("data, spare", [
+    ({"dormancy": 0.5}, 100),
+    ({"dormancy": 0, "cold": True, "k": 3, "spares": 1, "standbyModel": W(150, 2)}, 150),
 ])
-def test_k_of_n_standby_limits_are_said_plainly(data, needle):
-    errors = ra.validate_graph(_series(_standby(**data)))["errors"]
-    assert any(needle in e for e in errors), errors
-    # A repairable diagram's standby group isn't such an arrangement: no error there.
-    rep = _series(_standby(**{**data, "standbyModel": None}, repair=LN), repairable=True)
-    assert not any(needle in e for e in ra.validate_graph(rep)["errors"])
+def test_k_of_n_standby_once_refused_is_worked_out(data, spare):
+    """Warm with two running, and cold with three running and a different spare: refused up to RePyability 0.21."""
+    g = _series(_standby(**data))
+    assert not ra.validate_graph(g)["errors"]
+    k = data.get("k", 2)
+    units = [sp.Weibull.from_params([100, 2])] * k + [sp.Weibull.from_params([spare, 2])]
+    lives = StandbyModel(units, k=k, dormancy_factor=data["dormancy"]).random(200_000, seed=7)
+    assert ra.analyze(g, at_times=[60.0])["at"]["sf"][0] == pytest.approx(float((lives > 60.0).mean()), abs=0.005)
 
 
 def test_start_chance_on_warm_spares_is_used_not_warned_of():
@@ -468,3 +475,17 @@ def test_timed_tests_keep_the_group_in_every_figure(tmp_path):
     res, proc = _run(rbd_export.to_python(g, "SIF"), tmp_path, n_sims="20")
     assert res["steady_state_availability"] == pytest.approx(out["steady_state_availability"], rel=1e-12)
     assert "Failure frequency: nan" not in proc.stdout
+
+
+# ---- c1207 FSE-J09: a parameter out of range, refused in words and naming the block -------------
+
+@pytest.mark.parametrize("model, words", [
+    (E(-1e-6), "“A”: Failure rate must be above 0 (it's -1e-06)."),
+    (W(1000, 0), "Shape β must be above 0 (it's 0)."),
+    (W(-5, 2), "Scale α must be above 0 (it's -5)."),
+])
+def test_an_out_of_range_parameter_is_a_check_error_in_words(model, words):
+    v = ra.validate_graph(_series(_block("a", model), _block("b", E(1e-3))))
+    assert not v["valid"]
+    assert any(words.split("“A”: ")[-1] in e and "A" in e for e in v["errors"]), v["errors"]
+    assert not any("in bounds" in e for e in v["errors"]), v["errors"]

@@ -63,6 +63,10 @@ LEGACY: dict = {
 # them that are heavy (a compute slot) or whose results carry people's text (the
 # data notice). A PR that adds core actions adds them here, under its own comment.
 NEW_ACTIONS = {
+    # Repair again or replace, for a fleet, from a joint frailty model (Dec 2026).
+    ("analyse", "repair_or_replace"),
+    # n units ran their times with no failure: the zero-failure lower bound (Dec 2026).
+    ("analyse", "zero_failure"),
     # One search for everything the user can open, by name (Nov 2026).
     ("list", "search"),
     # The quick forecast as a sentence: work on a schedule and a part that fails (Nov 2026).
@@ -92,11 +96,19 @@ NEW_ACTIONS = {
     ("analyse", "rbd_mission"), ("change", "rbd_mission"),
     # Download as Python for every model kind, as the RBD's (Nov 2026).
     ("analyse", "model_export_python"),
+    # The Anderson-Darling p-value on asking, never inside a fit (Dec 2026).
+    ("analyse", "model_gof_test"),
+    # Stress-strength interference of two non-repairable models, as the Calculator's (Dec 2026).
+    ("analyse", "stress_strength"),
     # Things the app does that agents couldn't (Nov 2026): fit and save a degradation model, add an RCM worksheet
     # or task plan from CSV, save an optimal-replacement analysis.
     ("change", "model_fit_degradation"), ("change", "import_rcm"), ("change", "optimal_replacement_save"),
     # Adjust a model for conditions by a known hazard ratio (SurPyval 0.29's hr, Nov 2026).
     ("change", "model_adjust"),
+    # Create and edit fleets, not only read them (Dec 2026).
+    ("change", "fleet_create"), ("change", "fleet_update"),
+    # Delete a fleet, as the app can (Dec 2026); on every plan, like deleting a model.
+    ("change", "fleet_delete"),
 }
 NEW_HEAVY = {"analyse.fault_tree", "change.model_fit_degradation", "change.import_rcm"}
 NEW_TEXT = {"get.maintainability_prediction", "list.maintainability_predictions",
@@ -108,7 +120,9 @@ NEW_TEXT = {"get.maintainability_prediction", "list.maintainability_predictions"
             # A mission's and its phases' names, the blocks' labels.
             "analyse.rbd_mission",
             # Every kind's names (and a part's or a position's words) in one list.
-            "list.search"}
+            "list.search",
+            # The two models' names.
+            "analyse.stress_strength"}
 
 # The earlier tools' sets (to 1 Nov 2026), by their old keys: the new sets must be these, renamed.
 OLD_PRO_ONLY = {"life_data_analysis.fit", "models.fit", "models.fit_alt", "models.fit_recurrent", "list.fleets",
@@ -190,7 +204,8 @@ def test_gating_and_slots_are_the_earlier_ones_renamed():
     # And fitting a degradation model (Nov 2026), Pro like every fit.
     fits = {"analyse.bayes_update", "change.model_fit_degradation"}
     # The quick forecast (Nov 2026) runs the fleet engine: Pro like analyse fleet_forecast.
-    forecasts = {"analyse.forecast"}
+    # Creating and editing fleets (Dec 2026): Pro like every fleet action.
+    forecasts = {"analyse.forecast", "change.fleet_create", "change.fleet_update"}
     assert {_new_key(k) for k in OLD_PRO_ONLY} | fits | libraries | forecasts == mcp_server.PRO_ONLY_TOOLS
     assert {_new_key(k) for k in OLD_HEAVY} | NEW_HEAVY == mcp_server.HEAVY_TOOLS
     assert {_new_key(k) for k in OLD_UNGATED} == mcp_server.UNGATED_TOOLS
@@ -263,7 +278,13 @@ def test_the_listed_tools_are_small(env):
     list search, after shortening the get and list intros; 7,988 with change model_fit_degradation, import_rcm
     and optimal_replacement_save, after shortening the get, list, change and report_problem intros and three
     required lines; 7,987 with change model_adjust; 7,987 with analyse forecast, after shortening four one-of
-    lines to "model_id|params") and
+    lines to "model_id|params"); 7,996 with analyse zero_failure, after shortening three one-of lines; 7,990
+    with analyse model_gof_test, after writing every one-of line's "or" as "|"; 7,994 with analyse stress_strength,
+    after shortening the get and guide intros; 7,961 with change fleet_create and fleet_update, after five
+    analyse actions that take a model and more share one "model_id ..." line; 7,958 with next_replacement's
+    plan on fixed times, after shortening its one-of line; 7,979 with analyse repair_or_replace, its arguments
+    all optional in the schema and checked in the call; 7,992 with change fleet_delete, after analyse rbd_compare
+    and rbd_allocate_targets share one "rbd_id ..." line) and
     about 1,000 for the instructions (3,663 before)."""
     from backend import mcp_server
 
@@ -339,7 +360,6 @@ def test_null_means_left_out_and_defaults_are_each_actions(env):
     """Every argument defaults to null; a null one is as if not given, so the
     action's own default applies (confidence 0.9 for alt_use_level and
     check_life_requirement: the app's 90%)."""
-    from backend import mcp_server
 
     from backend.mcp_server import action_schema
 
@@ -497,10 +517,38 @@ def test_maintenance_adds_its_calls_to_the_same_sets():
         _, table = mcp_tools.TOOL_TABLES["maintenance"]
         expected = {f"{area[len('maintenance_'):]}.{verb}" for area, (_, t) in mcp_tools.TABLES.items() for verb in t}
         expected |= {"overview", "guide", "view_photo", "graph_schema", "graph_query", "apply"}
-        assert set(table) == expected and len(table) == 257  # + list.fracas (Nov 2026: the failure ranking); + get.support_fit (Nov 2026: a supporting task's fitted impact); + get.operations (Nov 2026: the Operations tab); + rcm.optimise (Nov 2026: Optimise… on a task); + list.rcm_evidence (Nov 2026); + get.spares_year, get.package_parts, parts.count (Nov 2026); + get.forecast (Nov 2026); + get.operating_plan (Nov 2026); - products.add_sample (Nov 2026); + list.tree (Nov 2026: the asset tree sheet); 189 + work packages (Nov 2026): 9 actions, 2 reads, work_orders.mark, out of service ×4; + signals ×9, signal_data ×3; progression ×2; + failure reports (Nov 2026): 7 actions, 2 reads; + FME(C)A: failure_modes.score (positions.add_sample_uav since removed: the sample quadcopter is products.add_sample); + products (Nov 2026): 4 actions, 2 gets, 3 lists; products.add_sample; - positions.add_sample_truck (Nov 2026: the sample product is the one sample); + failure_modes.undo_delete (Nov 2026); + positions.log_event (Nov 2026); + measurements.move_point (Nov 2026); + tasks.set_resources (Nov 2026: the LSA); + rcm.pf_interval, rcm.ff_interval (Nov 2026; first named interval_on_condition, interval_failure_finding); + models.link, models.unlink (Nov 2026: life models on positions)
+        assert set(table) == expected and len(table) == 372  # + work_orders.correct_close, reopen (Dec 2026: a wrong close put right; guide-only); + requests ×5, request_data ×4 (Dec 2026: a problem reported, and the job raised for it; guide-only); + work_orders.what_failed (Dec 2026; guide-only); + list.performance (Dec 2026; guide-only); + work_orders.copy, link, unlink, order_views ×2, job_data ×2 (Dec 2026: jobs on paper, copied and linked, saved views; guide-only); + calendar.show, work_ahead, trade_hours.set (Dec 2026; guide-only); + stops ×3, get.downtime (Dec 2026: when an asset was stopped; guide-only); + stores ×10, store_data ×7 (Dec 2026: stock between stores, parts on order, what to buy; guide-only); + people.take; + approvals.send, answer, withdraw, get.approval, list.approvals (Dec 2026: changes a rule holds; guide-only); + people ×6, people_data ×4 (Dec 2026: who does the work; guide-only); + plans ×9, plan_data ×5 (Dec 2026: plans and drafts; guide-only); + visits.* and get.visit, visit_history, service_return, working_days (Dec 2026; guide-only); + list.webhooks (Dec 2026; guide-only); + packages.accept_limit (Dec 2026; guide-only); + tasks.set_restarts, tasks.restart, work_orders.close_preview, measurements.meter_replaced (Dec 2026: restarts; guide-only); + failure_reports.propose_change, make_change, withdraw_change (Dec 2026; guide-only); + get.task_impact, tasks.settle (Dec 2026; guide-only); + list.import_profiles, workspace.save_import_profile, remove_import_profile (Dec 2026; guide-only); + workspace.work_orders (Dec 2026); + work_orders.raise_follow_up (Dec 2026: a finding's repair job, raised once; guide-only); + failure_reports.give, add_note, attach, detach, plan_check (Dec 2026: a report passed between people); + packages.set_overlap, get.package_strategy (Dec 2026; guide-only); + products.changes, apply, undo, revise, follow_design (Dec 2026: design changes reaching built items); + positions.add_many, fitments.fit_empty (Dec 2026, #1007); + list.fracas (Nov 2026: the failure ranking); + get.support_fit (Nov 2026: a supporting task's fitted impact); + get.operations (Nov 2026: the Operations tab); + rcm.optimise (Nov 2026: Optimise… on a task); + list.rcm_evidence (Nov 2026); + get.spares_year, get.package_parts, parts.count (Nov 2026); + get.forecast (Nov 2026); + get.operating_plan (Nov 2026); - products.add_sample (Nov 2026); + list.tree (Nov 2026: the asset tree sheet); 189 + work packages (Nov 2026): 9 actions, 2 reads, work_orders.mark, out of service ×4; + signals ×9, signal_data ×3; progression ×2; + failure reports (Nov 2026): 7 actions, 2 reads; + FME(C)A: failure_modes.score (positions.add_sample_uav since removed: the sample quadcopter is products.add_sample); + products (Nov 2026): 4 actions, 2 gets, 3 lists; products.add_sample; - positions.add_sample_truck (Nov 2026: the sample product is the one sample); + failure_modes.undo_delete (Nov 2026); + positions.log_event (Nov 2026); + measurements.move_point (Nov 2026); + tasks.set_resources (Nov 2026: the LSA); + rcm.pf_interval, rcm.ff_interval (Nov 2026; first named interval_on_condition, interval_failure_finding); + models.link, models.unlink (Nov 2026: life models on positions)
         # The whole list an operator loads on every connection, guarded (301,819 characters as 40 tools).
         listed = json.dumps([t.model_dump(mode="json", by_alias=True, exclude_none=True) for t in every])
         assert len(listed) < 22_000  # was 20,000 before the signal channel actions, 21,000 before failure reports
     finally:
         mcp_tools.unregister()
     assert len({t.name for t in anyio.run(mcp_server.mcp.list_tools)}) == 6
+
+
+def test_model_save_takes_a_constant_rate_as_failures_in_a_total_time(env):
+    """11 failures in 9.1 million hours: 1.209 per million, with its exact 90% interval."""
+    token = env.oauth[PRO]
+    asked = {"action": "model_save", "name": "PSU field", "distribution": "exponential", "unit": "hours",
+             "failures": 11, "total_time": 9.1e6}
+    saved = _ok(_call(token, "change", asked))
+    rate = saved["params"][0]
+    assert rate["value"] == pytest.approx(11 / 9.1e6)
+    assert rate["ci"] == pytest.approx([6.7793e-7, 2.00083e-6], rel=1e-3) and "chi-square" in saved["ci_note"]
+    ended = _ok(_call(token, "change", {**asked, "name": "Ended", "stopped_at_failure": True}))
+    assert ended["params"][0]["ci"][1] < rate["ci"][1]
+    assert "not both" in _err(_call(token, "change", {**asked, "params": {"failure_rate": 1e-6}}))
+    assert "together" in _err(_call(token, "change", {k: v for k, v in asked.items() if k != "total_time"}))
+    assert "exponential" in _err(_call(token, "change", {**asked, "distribution": "weibull"}))
+
+
+def test_model_save_takes_params_as_a_plain_object(env):
+    """DSC-J03: params as {name: value} saves the same model as [{name, value}]."""
+    token = env.oauth[PRO]
+    listed = _ok(_call(token, "change", {"action": "model_save", "name": "L", "distribution": "weibull",
+                                         "params": [{"name": "alpha", "value": 5000}, {"name": "beta", "value": 2}]}))
+    plain = _ok(_call(token, "change", {"action": "model_save", "name": "P", "distribution": "weibull",
+                                        "params": {"alpha": 5000, "beta": 2}}))
+    assert plain["params"] == listed["params"]
+    assert "at least one" in _err(_call(token, "change", {"action": "model_save", "name": "E",
+                                                          "distribution": "weibull", "params": {}}))

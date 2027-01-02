@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { describeStandby, hasOwnUnits, kindOf, standbyUnits, tidyOwn } from "./standbyWords.js";
+import { describeStandby, hasOwnUnits, kindOf, spareSteps, standbyCounts, standbyUnits, standbyWaiting, tidyOwn } from "./standbyWords.js";
 
 const W = (a, b) => ({ distribution_id: "weibull", params: [{ name: "alpha", value: a }, { name: "beta", value: b }] });
 
@@ -35,4 +35,21 @@ test("tidies a per-unit list to its count", () => {
   assert.deepEqual(tidyOwn([W(1, 1), null, null], 3), [W(1, 1)]);
   assert.equal(tidyOwn([null, null], 2), null);
   assert.deepEqual(tidyOwn([null, W(1, 1), W(2, 2)], 2), [null, W(1, 1)]);
+});
+
+test("a standby block's line leads with its counts when several run", () => {
+  assert.equal(standbyCounts({ k: 4, spares: 3, dormancy: 0 }), "4 running + 3 spares");
+  assert.equal(standbyCounts({ k: 2, spares: 1, dormancy: 0.3 }), "2 running + 1 spare");
+  assert.equal(standbyCounts({ spares: 2, dormancy: 1 }), "2 spares");
+  assert.equal(standbyCounts({ cold: true }), "1 spare");
+  assert.deepEqual([{ dormancy: 0 }, { dormancy: 0.3 }, { dormancy: 1 }, { cold: true }].map(standbyWaiting), ["cold", "warm (0.3)", "hot", "cold"]);
+});
+
+test("one more spare is counted in spares, not in the group's units", () => {
+  const nodes = [{ id: "sb1", data: { kind: "standby", k: 4, spares: 2 } }, { id: "sb2", data: { kind: "standby", spares: 1 } }];
+  const row = (block_id, from, lever = "standby.units") => ({ lever, block_id, shown_value: from, shown_to: from + 1 });
+  assert.deepEqual(spareSteps(row("sb1", 6), nodes), [2, 3]);
+  assert.deepEqual(spareSteps(row("sb2", 2), nodes), [1, 2]);
+  assert.equal(spareSteps(row("sb3", 2), nodes), null);
+  assert.equal(spareSteps(row("sb1", 1, "repair_crews"), nodes), null);
 });

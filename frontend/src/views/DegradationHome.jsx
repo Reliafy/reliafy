@@ -7,7 +7,9 @@ import { PlusIcon, RowActions, RowLink, itemName, rowOpen } from "../components/
 import { SectionHeader, SectionList } from "../components/SectionPage.jsx";
 import { useConfirm } from "../components/ConfirmProvider.jsx";
 import { deleteOrRemoveConfirm } from "../confirm.js";
+import { keptInIssues } from "../issuesHolding.js";
 import { StorageCapNotice } from "../components/StorageCap.jsx";
+import Callout from "../components/ui/Callout.jsx";
 
 const HELP = { guide: "degradation-modelling" };
 
@@ -34,7 +36,7 @@ export default function DegradationHome() {
 
   const confirm = useConfirm();
   const onDelete = async (m) => {
-    if (!(await confirm(deleteOrRemoveConfirm(m, "model", { name: itemName(m), extra: "with its tracked items" })))) return;
+    if (!(await confirm(deleteOrRemoveConfirm(m, "model", { name: itemName(m), extra: "with its tracked items", also: keptInIssues("degradation_models", m.id) })))) return;
     try {
       await deleteDegradationModel(m.id);
       refresh();
@@ -59,8 +61,8 @@ export default function DegradationHome() {
         primary={newModel}
       />
 
-      {error && <div className="card error">{error}</div>}
-      <StorageCapNotice kind="degradation_models" one="degradation model" many="degradation models" refreshKey={models} />
+      {error && <Callout tone="danger">{error}</Callout>}
+      <StorageCapNotice kind="degradation_models" one="degradation model" many="degradation models" rows={models} />
 
       <SectionList
         loadError={loadError}
@@ -84,7 +86,7 @@ export default function DegradationHome() {
           <th key="a"><span className="sr-only">Actions</span></th>,
         ]}
         render={(m) => (
-          <tr key={m.id} className="lib-row" onClick={rowOpen(navigate, pathOf(m.id))}>
+          <tr key={m.id} className="is-clickable" onClick={rowOpen(navigate, pathOf(m.id))}>
             <td>
               <div className="lib-name">
                 <RowLink to={pathOf(m.id)}>{itemName(m)}</RowLink>
@@ -95,7 +97,7 @@ export default function DegradationHome() {
             <td className="lib-n lib-opt">{m.threshold}{m.measurement_unit ? ` ${m.measurement_unit}` : ""}</td>
             <td className="lib-n lib-opt">{m.n_units}</td>
             <td className="lib-n lib-opt">{m.n_items}</td>
-            <td className="lib-date lib-opt">{relativeTime(m.updated_at || m.created_at)}</td>
+            <td className="text-muted sm lib-opt">{relativeTime(m.updated_at || m.created_at)}</td>
             <RowActions item={m} to={pathOf(m.id)} onDelete={() => onDelete(m)} />
           </tr>
         )}

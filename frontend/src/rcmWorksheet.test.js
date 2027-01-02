@@ -5,7 +5,7 @@ import {
   addableOutcomes, cardLineText, decisionCardLines, decisionRows, decisionWithMember, decisionWithoutMember, memberEvidenceText,
   COLUMN, COLUMNS, DEFAULT_COLUMNS, FUNCTION_MAX, NAME_COLUMN, functionCount, buildRcmDisplay, checkValue, chipCounts, computeFilter,
   insideWords, intervalText, loadPrefs, savePrefs, siblingOrder, decisionBody, decisionText, hasTask, isCombination, memberEvidenceLine, memberLine, modeCounts, moreTasks, rowText, tasksOf,
-  tasksTip, LEVEL_OF, decisionWithMemberEvidence, taskRowWords, taskKindText, checkLabel, checkCounts, TO_LOOK_AT } from "./rcmWorksheet.js";
+  tasksTip, LEVEL_OF, decisionWithMemberEvidence, taskRowWords, taskKindText, checkLabel, checkCounts, TO_LOOK_AT, taskEvidence, decisionWithTaskEvidence, everyText, whenText } from "./rcmWorksheet.js";
 
 // A house pool pump's RCM, as the server sends it back (decisions resolved).
 const RCM = [
@@ -175,15 +175,15 @@ const COMBO = {
 };
 
 test("a combination reads as its outcomes joined, one outcome as before", () => {
-  assert.equal(decisionText(COMBO), "On condition + Fixed interval");
-  assert.equal(decisionText({ outcome: "fixed_interval" }), "Fixed interval");
+  assert.equal(decisionText(COMBO), "On condition + Replace at age");
+  assert.equal(decisionText({ outcome: "fixed_interval" }), "Replace at age");
   assert.equal(decisionText({ outcome: "rtf", rtf_basis: "random" }), "Run to failure (random)");
   assert.equal(decisionText({ outcome: "on_condition", outcomes: [{ outcome: "on_condition" }] }), "On condition");
   assert.equal(isCombination(COMBO), true);
   assert.equal(isCombination({ outcome: "on_condition" }), false);
-  assert.equal(memberLine(COMBO.outcomes[1]), "Fixed interval: Replace the bearing · every 24 months");
+  assert.equal(memberLine(COMBO.outcomes[1]), "Replace at age: Replace the bearing · every 24 months");
   assert.equal(memberLine({ outcome: "redesign", task_id: null }), "Redesign (until the change is made)");
-  assert.equal(memberLine({ outcome: "fixed_interval", task_id: null }), "Fixed interval: no task now");
+  assert.equal(memberLine({ outcome: "fixed_interval", task_id: null }), "Replace at age: no task now");
 });
 
 test("a combination goes back whole, a cell's change on its first task", () => {
@@ -230,7 +230,7 @@ test("a decision's tasks: its own first, how many more, the tooltip, and an olde
   assert.equal(tasksOf(d).length, 2);
   assert.equal(moreTasks(d), "+1 task");
   assert.equal(moreTasks({ ...d, tasks: [...d.tasks, { id: "t3", name: "Look", interval: 1, unit: "months" }] }), "+2 tasks");
-  assert.equal(tasksTip(d), "Weekly pH check · every 1 week (serves 2 failure modes here)\nReplace the acid pump · every 24 months");
+  assert.equal(tasksTip(d), "Weekly pH check · every week (serves 2 failure modes here)\nReplace the acid pump · every 24 months");
   const old = { outcome: "on_condition", task: "Weekly pH check", interval: 1, interval_unit: "weeks" };
   assert.deepEqual(tasksOf(old), [{ id: null, name: "Weekly pH check", text: "Weekly pH check", interval: 1, unit: "weeks", shared_with: 0 }]);
   assert.equal(moreTasks(old), "");
@@ -247,10 +247,10 @@ test("a combination's evidence: each member's own goes back with it, and each re
   assert.deepEqual(decisionBody(withOwn).outcomes[1].evidence, { type: "strategy_analysis", id: "sa1" });
   assert.equal(decisionBody(withOwn).outcomes[0].evidence, undefined);
   assert.equal(memberEvidenceLine({ outcome: "fixed_interval", status: "supported", artifact_name: "Bearing replacement", evidence_from: "own" }),
-    "Fixed interval: Supported · Bearing replacement");
+    "Replace at age: Supported · Bearing replacement");
   assert.equal(memberEvidenceLine({ outcome: "on_condition", status: "linked", evidence_kind: "working", artifact_name: "Pump water", evidence_from: "decision" }),
     "On condition: Notes linked · Pump water (the decision's)");
-  assert.equal(memberEvidenceLine({ outcome: "fixed_interval", status: "unevidenced" }), "Fixed interval: none linked");
+  assert.equal(memberEvidenceLine({ outcome: "fixed_interval", status: "unevidenced" }), "Replace at age: none linked");
   assert.equal(memberEvidenceLine({ outcome: "redesign", status: null }), "Redesign: needs no evidence");
   // Partly evidenced counts with the decisions that still want evidence.
   assert.equal(modeCounts({ decision: { ...COMBO, status: "partly" } }).unlinked, 1);
@@ -276,20 +276,20 @@ test("the decision card's lines: the decision in words with its task, one line p
   const text = (d, tasks) => decisionCardLines(d, tasks).map(cardLineText);
   // One task (the Explorer's, with an id): its kind, name and how often.
   assert.deepEqual(text({ outcome: "on_condition", task_id: "t1" }, [{ id: "t1", name: "Weekly level check", interval: 1, unit: "weeks" }]),
-    ["On condition · Weekly level check · every 1 week"]);
+    ["On condition · Weekly level check · every week"]);
   // A combination: one line per member, a member with no task now said so, then any other task.
   const tasks = [{ id: "t1", name: "Vibration check", interval: 1, unit: "months" }, { id: "t3", name: "Grease", interval: 3, unit: "months" }];
   const combo = { outcomes: [{ outcome: "on_condition", task_id: "t1" }, { outcome: "fixed_interval", task_id: "gone" }, { outcome: "redesign" }] };
   assert.deepEqual(text(combo, tasks),
-    ["On condition · Vibration check · every 1 month", "Fixed interval · no task now", "Redesign · until the change is made", "Grease · every 3 months"]);
+    ["On condition · Vibration check · every month", "Replace at age · no task now", "Redesign · until the change is made", "Grease · every 3 months"]);
   // Run to failure: the decision and its action on failure.
   assert.deepEqual(text({ outcome: "rtf", task: "Replace on failure" }, []), ["Run to failure · Replace on failure"]);
   assert.deepEqual(text({ outcome: "accept" }, []), ["Accept"]);
   // No task ids (outside the Explorer): read from the decision itself.
   assert.deepEqual(text({ outcome: "fixed_interval", task: "Replace the seal", interval: 2, interval_unit: "years" }, tasksOf({ outcome: "fixed_interval", task: "Replace the seal", interval: 2 })),
-    ["Fixed interval · Replace the seal · every 2 years"]);
+    ["Replace at age · Replace the seal · every 2 years"]);
   assert.deepEqual(text({ outcomes: [{ outcome: "on_condition", task: "Listen", interval: 1, interval_unit: "weeks" }, { outcome: "redesign" }] }, []),
-    ["On condition · Listen · every 1 week", "Redesign · until the change is made"]);
+    ["On condition · Listen · every week", "Redesign · until the change is made"]);
   // A scheduled decision with no task yet: the decision alone.
   assert.deepEqual(text({ outcome: "failure_finding" }, []), ["Failure finding"]);
   assert.deepEqual(decisionCardLines(null, tasks), []);
@@ -370,7 +370,7 @@ test("each task card leads with what it's for, and a check says what's done when
   // On condition: "Check:" the task, and its on_found as "Then, if found:".
   const single = { outcome: "on_condition", task_id: "t1", on_found: "Replace within 2 weeks", evidence: { type: "report", id: "r1", name: "x" } };
   const [one] = decisionCardLines(single, [t1]);
-  assert.equal(roleLineText(one), "Check: Vibration check · every 1 month");
+  assert.equal(roleLineText(one), "Check: Vibration check · every month");
   assert.deepEqual(one.found, { at: 0, text: "Replace within 2 weeks" });
   assert.equal(ROLE.on_condition.then, "Then, if found:");
   assert.equal(ROLE.failure_finding.then, "Then, if failed:");
@@ -421,8 +421,8 @@ const POOL = {
 };
 
 test("two members of one kind: counted in the chip, a line and a row each, told apart by their task", () => {
-  assert.equal(decisionText(POOL), "2 fixed interval + On condition");
-  assert.equal(decisionText({ ...POOL, outcomes: [POOL.outcomes[2], POOL.outcomes[0], POOL.outcomes[1]] }), "On condition + 2 fixed interval");
+  assert.equal(decisionText(POOL), "2 replace at age + On condition");
+  assert.equal(decisionText({ ...POOL, outcomes: [POOL.outcomes[2], POOL.outcomes[0], POOL.outcomes[1]] }), "On condition + 2 replace at age");
   const tasks = [{ id: "w", name: "Acid top-up" }, { id: "a", name: "Deep clean" }, { id: "s", name: "Shop water test" }];
   const rows = decisionRows(POOL, tasks);
   assert.deepEqual(rows.map((r) => [r.key, r.outcome]), [["w", "fixed_interval"], ["a", "fixed_interval"], ["s", "on_condition"]]);
@@ -477,7 +477,7 @@ test("a combination's member gets its own evidence; the others and the decision'
 });
 
 test("step 3 as a yes/no: a first task of its own kind, and each task's kind changed on it", async () => {
-  const { decisionWithNewFirst, decisionWithKind, isMemberTask } = await import("./rcmWorksheet.js");
+  const { decisionWithFirstTask, decisionWithNewFirst, decisionWithKind, isMemberTask } = await import("./rcmWorksheet.js");
   // A first task replaces a decision with none, of the kind it was made as.
   assert.deepEqual(decisionWithNewFirst({ outcome: "rtf", rtf_basis: "random", evidence: { type: "model", id: "m1" } },
     { outcome: "fixed_interval", task: "Replace", interval: 24, interval_unit: "months" }),
@@ -487,6 +487,11 @@ test("step 3 as a yes/no: a first task of its own kind, and each task's kind cha
   { outcomes: [{ outcome: "on_condition", task_id: "t1", on_found: "Fix it" }], evidence: { type: "report", id: "r1" } });
   assert.deepEqual(decisionWithNewFirst(null, { outcome: "on_condition", task: "Look", interval: 1, interval_unit: "weeks" }),
     { outcome: "on_condition", task: "Look", interval: 1, interval_unit: "weeks" });
+  // All of its timing goes with it: a second limit, a calendar rule, a season, the date it's first due.
+  const timed = { task: "Look", interval: 500, interval_unit: "hours", also_interval: 6, also_unit: "months",
+    season: { from: "04-01", to: "10-31" }, start: "2027-06-07" };
+  assert.deepEqual(decisionWithNewFirst(null, { outcome: "on_condition", ...timed }), { outcome: "on_condition", ...timed });
+  assert.deepEqual(decisionWithFirstTask({ outcome: "on_condition" }, { outcome: "on_condition", ...timed }), { outcome: "on_condition", ...timed });
   // A plain decision's own task: its kind is the decision's outcome, the task kept by id.
   const plain = { outcome: "on_condition", task_id: "t1", evidence: { type: "degradation_model", id: "d1" } };
   assert.ok(isMemberTask(plain, "t1") && !isMemberTask(plain, "t9") && !isMemberTask(null, "t1"));
@@ -513,4 +518,37 @@ test("an interval far from its cost optimum reads amber words, not Contradicted"
   assert.equal(c.contradicted, 0);
   assert.deepEqual(checkCounts({ sum: { ...c, supported: 0 } }), [{ kind: "differs", n: 1, label: "interval differs" }]);
   assert.ok(TO_LOOK_AT.has("shorter_than_evidence") && TO_LOOK_AT.has("longer_than_evidence"));
+});
+
+// Each task keeps its own working: "Use" on one task of a combination never replaces another's.
+test("taskEvidence and decisionWithTaskEvidence keep each task's working its own", () => {
+  const pf = { type: "strategy_analysis", id: "pf1" };
+  const repl = { type: "strategy_analysis", id: "or1" };
+  // An older record: the check's P-F working on the decision, the replacement with none.
+  const d = { outcome: "on_condition", task_id: "tCheck", evidence: pf,
+    outcomes: [{ outcome: "on_condition", task_id: "tCheck" }, { outcome: "fixed_interval", task_id: "tChange" }] };
+  assert.deepEqual(taskEvidence(d, "tCheck"), pf);
+  assert.equal(taskEvidence(d, "tChange"), null); // never the check's
+  const body = decisionWithTaskEvidence(d, "tChange", repl);
+  assert.equal(body.evidence, undefined);
+  assert.deepEqual(body.outcomes.map((o) => [o.task_id, o.evidence?.id]), [["tCheck", "pf1"], ["tChange", "or1"]]);
+  // Again on the check, from the new shape: the replacement's stays.
+  const d2 = { ...d, evidence: null, outcomes: body.outcomes };
+  const again = decisionWithTaskEvidence(d2, "tCheck", { type: "strategy_analysis", id: "pf2" });
+  assert.deepEqual(again.outcomes.map((o) => o.evidence?.id), ["pf2", "or1"]);
+  // A plain decision: its one task's is the decision's.
+  assert.deepEqual(decisionWithTaskEvidence({ outcome: "on_condition", task_id: "t1", interval: 60, interval_unit: "hours" }, "t1", pf).evidence, pf);
+});
+
+test("a task's timing reads in full: a pattern, a second limit, a season", () => {
+  const monday = { interval: 1, unit: "years", rule_text: "the first Monday of September, every year" };
+  assert.equal(everyText(monday), "the first Monday of September, every year");
+  assert.equal(whenText({ ...monday, unit: undefined, interval_unit: "years" }), "the first Monday of September, every year");
+  const both = { interval: 500, unit: "hours", also_interval: 6, also_unit: "months" };
+  assert.equal(everyText(both), "every 500 hours or 6 months, whichever comes first");
+  assert.equal(whenText(both), "500 hours or 6 months");
+  assert.equal(everyText({ ...monday, also_interval: 500, also_unit: "hours" }),
+    "the first Monday of September, every year, or every 500 hours, whichever comes first");
+  assert.equal(whenText({ interval: 1, unit: "months", season_text: "June to August only" }), "1 month; June to August only");
+  assert.equal(everyText({ interval: 6, unit: "months" }), "every 6 months"); // a plain interval as it was
 });

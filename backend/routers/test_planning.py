@@ -40,7 +40,7 @@ _FIELDS = {
     "accelerated": tp_service._SIM_INPUTS["accelerated"],
     "comparison": ("kind", "solve_for", "hazard_ratio", "event_probability", "units_per_group", "allocation_ratio",
                    "power", "confidence", "one_sided", "failures_before", "exposure_before", "exposure_after",
-                   "rate_ratio", "unit"),
+                   "rate_ratio", "unit", "looks", "boundary", "futility"),
 }
 _RUN = {
     "sequential": tp_service.sequential_test,
@@ -146,7 +146,7 @@ def simulate(
 # The demonstration test's inputs (its calculator is /api/strategy/demonstration-test).
 _DEMONSTRATION_FIELDS = ("method", "reliability", "confidence", "mission_time", "failures", "test_multiple", "shape",
                          "units", "mtbf", "design_reliability", "design_mtbf", "unit", "producer_risk", "b_life",
-                         "shape_interval", "shape_model", "failure_terminated")
+                         "shape_interval", "shape_model", "failure_terminated", "finished", "test_time")
 
 
 @router.post("/{kind}/export.py")

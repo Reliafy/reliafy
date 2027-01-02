@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { InlineError } from "../ui/Callout.jsx";
 
 export const MODEL_PYTHON_TIP =
   "A script that refits this model with SurPyval from the data it was fitted to, and prints the numbers on this page";
@@ -27,7 +28,7 @@ export default function DownloadPythonItem({ download, onError, title = MODEL_PY
       <button type="button" className="ovm-item" onClick={onClick} disabled={busy} title={title}>
         {busy ? "Preparing…" : "Download as Python"}
       </button>
-      {error && <span className="ovm-item muted" role="alert">{error}</span>}
+      {error && <InlineError className="p-2">{error}</InlineError>}
     </>
   );
 }

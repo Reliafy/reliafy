@@ -3,7 +3,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
-  actionKinds, closeActionBlocker, closeActionKind, closeTarget, defaultCloseKind, defaultFailed, followUps, foundFailedText, itemAtText, newItemBody, replaceReason, replaceRecordText, subjectApiPath, subjectBadge, subjectPath, taskUnits, whileStoredText,
+  actionKinds, causeAsked, closeActionBlocker, closeActionKind, closeTarget, defaultCloseKind, defaultFailed, followUpText, foundFailedText, itemAtText, newItemBody, replaceReason, replaceRecordText, subjectApiPath, subjectBadge, subjectPath, taskUnits, whileStoredText,
 } from "./maintenanceSubjects.js";
 
 test("each subject has its own page and API path", () => {
@@ -52,25 +52,14 @@ test("a replacement is offered only where it can be recorded", () => {
   assert.deepEqual(actionKinds(kinds, {}), kinds);
 });
 
-test("a close form starts from what the work order's task is", () => {
-  const pos = { can_replace: true, subject: { kind: "position" } };
-  // A weekly pH check (on condition) or a failure-finding test: checked, nothing replaced.
-  assert.equal(defaultCloseKind({ ...pos, task: { id: "t", outcome: "on_condition" } }), "checked");
-  assert.equal(defaultCloseKind({ ...pos, task: { id: "t", outcome: "failure_finding" } }), "checked");
-  // A task that asks for a reading (its tool reads a point) is a check too.
-  assert.equal(defaultCloseKind({ ...pos, task: { id: "t" }, reading_points: [{ task_id: "t", why: ["tool"] }] }), "checked");
-  // A setting where it is doesn't make the task a check.
-  assert.equal(defaultCloseKind({ ...pos, task: { id: "t" }, reading_points: [{ task_id: "t", why: ["setting"] }] }), "replace");
-  // A fixed-interval replacement: replaced.
-  assert.equal(defaultCloseKind({ ...pos, task: { id: "t", outcome: "fixed_interval" } }), "replace");
-  // A package of checks only: checked; a replacement among them: replaced.
-  assert.equal(defaultCloseKind({ ...pos, tasks: [{ outcome: "on_condition" }, { outcome: "failure_finding" }] }), "checked");
-  assert.equal(defaultCloseKind({ ...pos, tasks: [{ outcome: "on_condition" }, { outcome: "fixed_interval" }] }), "replace");
-  // No task: as before (a replacement at a position, a repair elsewhere); rounds and inspections inspect.
-  assert.equal(defaultCloseKind(pos), "replace");
-  assert.equal(defaultCloseKind({ can_replace: false, subject: { kind: "item" } }), "repair");
-  assert.equal(defaultCloseKind({ subject: { kind: "location" }, can_replace: false }), "inspect");
-  assert.equal(defaultCloseKind({ ...pos, type: "inspection", task: { outcome: "fixed_interval" } }), "inspect");
+test("the close form starts at what the work order says it most likely records", () => {
+  const starts = (closes_as) => defaultCloseKind({ can_replace: true, closes_as });
+  assert.equal(starts({ kind: "inspect", finding: "ok" }), "checked"); // a check
+  assert.equal(starts({ kind: "inspect" }), "inspect"); // a round: its finding still to say
+  assert.equal(starts({ kind: "replace" }), "replace"); // a replacement
+  assert.equal(starts({ kind: "other" }), "other"); // an oil change: done, nothing replaced
+  assert.equal(starts(null), ""); // a breakdown, a package's visit
+  assert.equal(defaultCloseKind({ can_replace: true }), ""); // never guessed here
 });
 
 test("checked, nothing done is sent as an inspection that found it OK", () => {
@@ -83,7 +72,6 @@ test("a breakdown's close starts at nothing: the person says what was done and w
   const breakdown = { ...fitted, type: "corrective" };
   // No preset action and no preset answer: a hurried close can't record a failure nobody saw.
   assert.equal(defaultCloseKind(breakdown), "");
-  assert.equal(defaultCloseKind({ ...breakdown, task: { id: "t", outcome: "fixed_interval" } }), "");
   assert.equal(defaultFailed(breakdown), null);
   assert.match(replaceRecordText({ failed: null }, breakdown), /^Say whether it failed: a failure ends Pump P1's time at Pump 3 as failed/);
   // The Close button says what's missing, in order.
@@ -114,6 +102,14 @@ test("a serial typed with no name still goes as the new item", () => {
   assert.equal(newItemBody({ kind: "repair", new_serial: "X" }), null);
 });
 
+test("a replacement's new item left blank is named after what it replaces, or the part", () => {
+  const fitted = { item: { name: "Pump set", serial: "FP-1" } };
+  assert.deepEqual(newItemBody({ kind: "replace", failed: false }, fitted), { name: "Pump set", serial: "" }); // never the old one's serial
+  assert.equal(newItemBody({ kind: "replace", part_id: "p1" }, fitted), null); // the server names it after the part
+  assert.equal(newItemBody({ kind: "replace" }, null), null); // nothing fitted: the server asks what went in
+  assert.equal(newItemBody({ kind: "repair" }, fitted), null);
+});
+
 test("an action inside the work order's position uses that position's fitted item and modes", () => {
   const wo = {
     position: { id: "pump", name: "P-202" }, fitted: { item: { name: "Pump" } }, failure_modes: [{ id: "a", text: "Bearing" }],
@@ -132,23 +128,26 @@ test("an action inside the work order's position uses that position's fitted ite
   assert.match(foundFailedText(seal), /Seal 17 at Mechanical seal as failed some time between its last good check/);
 });
 
-test("followUps: a found-failed check with nothing fixed offers a corrective work order there", () => {
-  const wo = {
-    number: 12, status: "closed", closed: "2026-11-09", position: { id: "P", name: "Pump 3" },
-    actions: [
-      { kind: "inspect", finding: "found_failed", position: { id: "S", name: "Seal" }, failure_mode: { text: "Seal leaks" } },
-      { kind: "inspect", finding: "ok" },
-    ],
-  };
-  const out = followUps(wo);
-  assert.equal(out.length, 1);
-  assert.equal(out[0].body.position_id, "S");
-  assert.equal(out[0].body.type, "corrective");
-  assert.equal(out[0].body.title, "Fix Seal: Seal leaks");
-  assert.match(out[0].body.notes, /#12/);
-  // Replaced on the same order: nothing to follow up.
-  assert.deepEqual(followUps({ ...wo, actions: [...wo.actions, { kind: "replace", position: { id: "S" } }] }), []);
-  // Open orders and OK findings: none.
-  assert.deepEqual(followUps({ ...wo, status: "open" }), []);
-  assert.deepEqual(followUps({ ...wo, actions: [{ kind: "inspect", finding: "ok" }] }), []);
+test("followUpText: what was found and where, beside the button", () => {
+  const pump = { kind: "position", id: "P", name: "Pump" };
+  assert.deepEqual([
+    { finding: "found_failed", subject: pump, line: null, notes: "Dripping" },
+    { finding: "found_failed", subject: pump, line: "Check the seal", notes: "Dripping" },
+    { finding: "problem", subject: pump, line: "Check the gauge", notes: "Cracked glass" },
+    { finding: "degraded", subject: { ...pump, name: "Valve" }, line: "Work the valve", notes: "" },
+    { finding: "degraded", subject: { ...pump, name: "" }, line: null, notes: "" },
+  ].map(followUpText), [
+    "Found failed on Pump, and nothing was fixed here.",
+    "Found failed on Pump (Check the seal: Dripping), and nothing was fixed here.",
+    "Problem on Pump (Check the gauge: Cracked glass), and nothing was fixed here.",
+    "Found degraded on Valve (Work the valve), and nothing was fixed here.",
+    "Found degraded, and nothing was fixed here.",
+  ]);
+});
+
+test("a cause is asked for what failed, and for nothing else", () => {
+  for (const a of [{ kind: "repair" }, { kind: "replace", failed: true }, { kind: "inspect", finding: "found_failed" },
+    { kind: "inspect", finding: "degraded" }]) assert.equal(causeAsked(a), true, JSON.stringify(a));
+  for (const a of [null, { kind: "" }, { kind: "replace", failed: false }, { kind: "replace", failed: null }, { kind: "inspect", finding: "ok" },
+    { kind: "checked" }, { kind: "other" }]) assert.equal(causeAsked(a), false, JSON.stringify(a));
 });

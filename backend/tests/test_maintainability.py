@@ -3,6 +3,7 @@ availability, the Pareto and the roll-up from a parts list's repair times; the
 app's routes, the MCP actions with their REST twins, the sample, and a product's
 parts list as lines."""
 
+from backend.maintenance import runtime as maintenance_runtime
 import math
 
 import mongomock
@@ -319,7 +320,6 @@ def api(monkeypatch):
     from backend.main import app
     from backend.maintenance.service import PROJECTORS
     from backend.maintenance.store import GraphStore
-    from backend.routers import maintenance as router
     from backend.services import samples
 
     monkeypatch.setattr(config, "AUTH_DISABLED", False)
@@ -330,7 +330,7 @@ def api(monkeypatch):
     samples.seed_samples(test_db)
     monkeypatch.setattr(db, "_db", test_db)
     monkeypatch.setattr(db, "_simulated", True)
-    monkeypatch.setattr(router, "_store", GraphStore(":memory:", PROJECTORS))
+    monkeypatch.setattr(maintenance_runtime, "_store", GraphStore(":memory:", PROJECTORS))
     user = {"uid": A, "email": "a@example.org", "name": "A", "email_verified": True}
     test_db.users.insert_one({"_id": A, **{k: v for k, v in user.items() if k != "uid"}})
     app.dependency_overrides[get_current_user] = lambda: user
@@ -419,6 +419,28 @@ def test_a_products_parts_list_as_lines(api):
     out = api.get(f"/api/maintainability/products/{nested['id']}/lines").json()
     assert out["lines"] == [{"ref": "LEAF-1", "name": "Bearing", "assembly": "Drive assembly", "quantity": 6,
                              "level": ""}]
+
+
+def test_a_products_lines_stop_at_the_level_replaced_on_site(api):
+    """The lines were always the lowest parts (a seal, a bearing), when repairs are predicted for the units
+    changed on site: the levels are offered, and a branch with none at that level gives its lowest part."""
+    from backend.routers import maintenance as router
+    from backend.maintenance.service import Maintenance
+
+    m = Maintenance(router.get_store(), A, A)
+    ids = {n: m.create_part(n, n.title())["id"] for n in ("SKID", "SET", "PUMP", "SEAL", "MOTOR", "FILTER", "BOLT")}
+    for parent, child, qty in (("SKID", "SET", 2), ("SET", "PUMP", 1), ("PUMP", "SEAL", 1), ("SET", "MOTOR", 1),
+                               ("SKID", "FILTER", 1), ("SKID", "BOLT", 8)):
+        m.add_component(ids[parent], ids[child], quantity=qty)
+    for n, level in (("SET", "Subsystem"), ("PUMP", "LRU"), ("MOTOR", "LRU"), ("FILTER", "LRU"), ("SEAL", "SRU")):
+        m.set_part_level(ids[n], level)
+    url = f"/api/maintainability/products/{m.create_product('Skid', part_id=ids['SKID'])['id']}/lines"
+    low = api.get(url).json()
+    assert low["levels"] == ["Subsystem", "LRU", "SRU"]
+    assert {(ln["ref"], ln["quantity"]) for ln in low["lines"]} == {("SEAL", 2), ("MOTOR", 2), ("FILTER", 1), ("BOLT", 8)}
+    lru = api.get(url, params={"level": "lru"}).json()
+    assert {(ln["ref"], ln["quantity"], ln["assembly"]) for ln in lru["lines"]} == {
+        ("PUMP", 2, "Set"), ("MOTOR", 2, "Set"), ("FILTER", 1, ""), ("BOLT", 8, "")}
 
 
 def test_products_lines_need_maintenance(api, monkeypatch):

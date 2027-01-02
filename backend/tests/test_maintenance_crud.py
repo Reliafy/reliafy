@@ -99,10 +99,10 @@ def test_a_position_subtree_retires_with_cascade(m):
     m.fit(motor, new_item={"name": "M1"})
     with pytest.raises(Invalid, match="cascade true"):
         m.retire_position(plant)
-    # A cascade is a delete: it never refuses (what's fitted is taken out and kept;
+    # A cascade is a delete: it never refuses (what's fitted is taken out and retired;
     # test_maintenance_tree_delete.py has the rest).
     out = m.retire_position(plant, "demolished", cascade=True)
-    assert out["items_unfitted"] and m.current_fitment(motor) is None
+    assert out["items_retired"] and m.current_fitment(motor) is None
     assert out["also_retired"] == [motor, pump]
     assert all(m.position(p)["retired"] for p in (plant, pump, motor))
     with pytest.raises(Invalid, match="Plant \\(what it sits inside\\) is retired: restore that first"):
@@ -228,7 +228,7 @@ def test_a_part_retires_when_nothing_uses_it_and_a_wrong_link_unlinks(m):
     m.add_component(kit, old)
     with pytest.raises(Invalid, match="in stock \\(3 at Store\\).*parts list of Pump.*structure of KIT-1") as err:
         m.retire_part(old)
-    assert "remove_from_position" in str(err.value) and "remove_component" in str(err.value)
+    assert "remove_listing" in str(err.value) and "remove_component" in str(err.value)
     m.adjust_stock(old, store, -3)
     for entry in m.position_parts(pump)["parts_list"]:
         if entry["part"]["id"] == old:
@@ -460,3 +460,15 @@ def test_a_position_says_which_asset_it_is_in(m):
     skid = m.create_position("Dosing skid", parent_id=tree)["id"]
     valve = m.create_position("Valve", parent_id=skid)["id"]
     assert m.position(valve)["asset"] == tree and m.position(tree)["asset"] == tree
+
+
+def test_a_positions_failure_modes_say_which_functional_failure_theyre_under(m):
+    pump = m.create_position("Pump")["id"]
+    flow = m.add_functional_failure(m.add_function(pump, "Pump water")["id"], "No flow")["id"]
+    under = m.add_failure_mode(pump, "Seal worn", functional_failure_id=flow)["id"]
+    m.add_failure_mode(pump, "Trips", failure="Stops")
+    modes = {x["text"]: (x["functional_failure"], x["failure"]) for x in m.position(pump)["failure_modes"]}
+    # The one it's under in the RCM, and apart from it the words typed with the mode itself.
+    assert modes == {"Seal worn": ({"id": flow, "text": "No flow"}, ""), "Trips": (None, "Stops")}
+    m.assign_failure_mode(under, None)
+    assert [x["functional_failure"] for x in m.position(pump)["failure_modes"]] == [None, None]

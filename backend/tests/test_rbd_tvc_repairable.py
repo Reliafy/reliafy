@@ -1,4 +1,4 @@
-"""Covariate schedules on repairable blocks and within mission phases (planning #372).
+"""Covariate schedules on repairable blocks and within mission phases.
 
 * A repairable block on a schedule is RePyability's repairable ``"covariates"``: the schedule
   belongs to the plant (repairs reset age, never the schedule). Checked against RePyability called
@@ -162,7 +162,7 @@ def _pump_model(client):
     return r.json()["id"]
 
 
-def test_a_scheduled_repairable_diagram_is_pro_with_the_quick_run(client):
+def test_a_scheduled_repairable_diagram_is_simulated_on_pro_and_worked_out_on_free(client):
     def diagram():
         g = _graph({"load_pct": {"expression": "90 if t % 24 < 8 else 60"}})
         g["nodes"][1]["data"]["model"] = {"kind": "regression", "modelId": _pump_model(client),
@@ -176,7 +176,10 @@ def test_a_scheduled_repairable_diagram_is_pro_with_the_quick_run(client):
     assert body["covariate_schedule"]["note"] and body["has_simulation"]
     client.act_as(FREE)
     free = client.post("/api/rbds/analyze", json={"graph": diagram(), "t_max": 2000})
-    assert _paywall(free), free.text
+    # From RePyability 0.22 its figures over time need no simulation, so they're free; the simulation is Pro's.
+    assert free.status_code == 200, free.text
+    body = free.json()
+    assert body["exact"]["status"] == "ok" and not body["has_simulation"] and body["n_simulations"] == 0
 
 
 # ---- Within a mission phase ----------------------------------------------------------------------

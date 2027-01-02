@@ -9,7 +9,7 @@ order: 28
 hidden: true
 ---
 
-A **product** is something you design and build: a pump skid, a gearbox, a
+A **product** is something you design and build: a packing machine, a gearbox, a
 control panel. In Reliafy a product is its design: the **functional
 structure** (what each part of it does, with its FME(C)A and RCM) and the
 **part** it is, whose bill of materials is the product's parts list.
@@ -18,6 +18,17 @@ An **item** is one serial-numbered thing built from a product. Building an
 item copies the product's functional structure into the item's own tree and
 fits the item at its top, so each item keeps its own fitments, readings and
 failure reports.
+
+An item also gets its product's **life models**, **redundancy sets** (any 7
+of 8 motors, a standby pump) and **missions** (a spraying day, with the
+blocks each phase doesn't need). Each built item's mission starts **As
+today**, so it answers for that item at its own ages: open the mission on
+serial 0007 and you get 0007's chance of tomorrow, not the brochure figure.
+They follow the design: change a set or a mission on the product and every
+item gets the change, unless you've edited that set or mission on the item.
+Your edits on an item are never overwritten, and a mission you delete there
+stays deleted. A product's mission lists the items built from it, and each
+item's mission links back to the product's.
 
 ## Make a product
 
@@ -38,28 +49,69 @@ under **⋯** at the end of the row):
 - **Summary**: on the product's own row (the top of the tree), its facts
   (revision, part, positions, items built, open failure reports), then:
   - **Built items**: the items built from it, with **Build an item…**: give
-    the serial and revision, check the positions it will make, then build.
+    the serial, the revision and the day it was built (or tick **Date
+    unknown**; until you do, **Check** stays greyed and says so beside it),
+    check the positions it will make, then build. For several built on the
+    same day, give their serials one per line, or a run such as *0010 to
+    0015* (up to 50 at a time). The item is
+    fitted new on that day, so its age and its tasks count from it. The
+    list says **build date unknown** for one built with Date unknown, until
+    you correct the date on its tree.
+    A serial opens the item's own tree, with its hours and missions; **Its
+    details** opens its nameplate, notes and documents.
+    To fit its parts, open the built item and use **Fit every empty
+    position…** on its Summary: a new item in every empty position, on the
+    date they went in (the build date to start with).
+  - **Meters**: what each item counts, such as an hour meter on the whole
+    item or one on its engine. **Add a meter…** asks where it goes and what it
+    counts. Every item built from then on has it, with no reading yet. An item
+    built already gets the counter with the first reading you type for it below.
+    **Remove…** in a meter's **⋯** takes it off the design; the items built keep theirs.
+  - **Readings**: every built item's meters in one table, the items down and
+    the meters across. Type what each one reads and the day it was **Read on**,
+    or paste a block from a spreadsheet: each row goes by serial when its first
+    column has them, and each column by part when its first row names them, in
+    any order; otherwise it fills right and down from the box you paste in. **Save
+    readings** records them all, or none while one needs putting right. The
+    whole item's meter ages every part with no counter of its own.
   - **Failure reports on the built items**: every report on the items built
     from it, with the item and the place in the design. A report is filed on
     an item's own tree, not on the design.
   - **Bill of materials**: the parts list: the product's part and what it's
     made of, as designed, with the quantities rolled up (no stock: stock is
-    kept for assets). **Change it…** opens the part's page.
+    kept for assets). **Change it…** opens the part's page. **Export CSV**
+    gives every part with its level, how many go into one, its cost and what
+    the design's tasks use of it in a year: the start of a provisioning list.
   - **Analyses of this design**: the product's RBDs, **Make an RBD from this
     structure**, and a reliability prediction from its parts list. The RBD's
     blocks take each position's model in use (or its class's, or its
     parts-count rate; a part made of others becomes a sub-system). Where
     there's nothing to go on, the block has no model, and the diagram isn't
-    calculated until you give it one (no life is invented for it). Parts that look alike
-    (Pump set 1 and Pump set 2) and aren't marked as backing each other up are
+    calculated until you give it one (no life is invented for it). When a
+    position's model in use changes, **Make a new copy** and **Rebuild** take
+    the new one, inside sub-systems too. Parts that look alike
+    (names that differ only by a number or letter at the end, such as
+    Controller and Controller 2 or Pump set 1 and Pump set 2, the same class,
+    or the same part fitted) and aren't marked as backing each other up are
     asked about first: **Every one needed**, **Fewer will do** or **Duty and
-    standby**. The last two are saved on the tree as a redundancy set.
+    standby**. The same question comes before **Make a new copy** and
+    **Rebuild**. Every answer is saved on the tree as a redundancy set
+    (**Every one needed** as one where all are needed), so the tree and later
+    builds agree and you aren't asked again. To add a backup to a part, use
+    **Add a backup…** on its row menu: it copies the part beside it (with what's
+    inside it, its class and its life models) and saves the set in one go, with
+    **Undo**. A part added next to one that looks like it gets a line under its
+    row in the tree: **Backs up Controller?** with **Either will do**,
+    **Standby** or **No, both needed**.
 - **Maintenance**: the design's maintenance programme. **Tasks** lists every
   task in the design; **What it needs** shows what each one needs to be done
   (labour, tools, spares, consumables, method), added up. Its tasks are
   packaged into visits on the items built from it, not on the design, so a
   design has no **Packages** or **Forecast**. An item built later carries
-  copies of the tasks with what they need.
+  copies of the tasks with what they need. Changing a design task's interval
+  doesn't change the copies by itself: the page offers the new interval to
+  them, naming each built item ("Apply to Plate heat exchanger on HX-0451"),
+  or **Not now**.
 - **RCM** and **FME(C)A**: the design's maintenance programme and its failure
   modes, with everything the RCM on **Assets** has: functions, functional
   failures, failure modes, decisions and their tasks. The items built from it
@@ -69,7 +121,7 @@ under **⋯** at the end of the row):
 - **Field reports**: on the product's row or any position in its design, the
   reports raised on the items built from it at that position and below, open
   ones first, each with the item's serial. Pick one to open it beside the tree.
-  **Report a failure** asks which item (serial) it happened on, then files the
+  **New failure report** asks which item (serial) it happened on, then files the
   report on that item's tree. If no items have been built yet, build one first
   with **Build an item…** on the product's Summary.
 

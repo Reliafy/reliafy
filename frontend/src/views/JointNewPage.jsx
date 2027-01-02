@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
+import Fold from "../components/ui/Fold.jsx";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import Select from "../components/Select.jsx";
 import { datasetParts } from "../datasetFit.js";
@@ -13,17 +14,26 @@ import {
 import { CANCELLED_TEXT, createRunGuard } from "../jobCancel.js";
 import { columnFacts } from "../lifeData.js";
 import {
-  JOINT_LINKS, exposureLevel, exposureUnit, jointIssues, jointMappingsFromReading, jointRequest, linkIssue, timeWord,
+  JOINT_LINKS, elapsedWords, exposureLevel, exposureUnit, fitTimeWords, jointIssues, jointMappingsFromReading, jointRequest, linkIssue, timeWord,
 } from "../joint.js";
 import ChoiceChips from "../components/ui/ChoiceChips.jsx";
 import Field from "../components/ui/Field.jsx";
 import InputGroup, { Addon } from "../components/ui/InputGroup.jsx";
 import { Checkbox, TextInput } from "../components/ui/Controls.jsx";
-import { emptyReading } from "../datasetReading.js";
+import { emptyReading, withItem } from "../datasetReading.js";
+import { roleName } from "../roleNames.js";
 import { useDatasetReading } from "../useDatasetReading.js";
 import ReadingSummary, { ReadingChange } from "../components/ReadingSummary.jsx";
 import MeasurementsReadingChange from "../components/MeasurementsReadingChange.jsx";
 import ProTag from "../components/ProTag.jsx";
+import { formatCount } from "../format.js";
+import { InlineError } from "../components/ui/Callout.jsx";
+import { ErrorNotice, NewCapNotice, usePlaces } from "../components/StorageCap.jsx";
+import Button from "../components/ui/Button.jsx";
+import { capReason } from "../plan.js";
+import EmptyState from "../components/ui/EmptyState.jsx";
+import Card, { CardHeader } from "../components/ui/Card.jsx";
+import ProPrompt from "../components/ui/ProPrompt.jsx";
 
 const POLL_MS = 2000;
 
@@ -50,8 +60,31 @@ function UploadNew({ onPick }) {
 function describe(part) {
   if (!part) return null;
   const facts = columnFacts({ columns: part.columns, dtypes: part.dtypes, blanks: part.blanks, values: part.values,
-                              n_unique: part.n_unique, whole: part.whole, preview: part.preview });
+                              n_unique: part.n_unique, whole: part.whole, years: part.years, preview: part.preview });
   return { ...part, facts, described: part.columns.map((c) => ({ name: c, ...facts[c] })) };
+}
+
+// While a fit runs: where it is, how long one of this size takes, and how long this one has been going (a
+// minute with nothing moving reads as stuck). The clock is outside the status, so it isn't read out each second.
+function FitWait({ job, readings }) {
+  const [seconds, setSeconds] = useState(0);
+  useEffect(() => {
+    const began = Date.now();
+    const timer = setInterval(() => setSeconds((Date.now() - began) / 1000), 1000);
+    return () => clearInterval(timer);
+  }, []);
+  const usual = fitTimeWords(readings);
+  const where = !job ? "Fitting… " : job.status === "running" ? "Fitting on the calculation service… " : "Queued for the calculation service… ";
+  return (
+    <div className="stack gap-1">
+      <p className="text-muted m-0" role="status">
+        {where}{job?.queue_position ? `${job.queue_position} ahead. ` : ""}
+        {usual && `${formatCount(readings)} readings usually take ${usual}, and longer where the risk follows the rate of change or the path is quadratic. `}
+        The model opens when it's ready.
+      </p>
+      <p className="text-muted m-0">{job && job.status !== "running" ? "Waiting" : "Still working"}: {elapsedWords(seconds)} so far.</p>
+    </div>
+  );
 }
 
 // A new condition and life model: one dataset (its life data with its
@@ -61,6 +94,7 @@ function describe(part) {
 export default function JointNewPage() {
   const navigate = useNavigate();
   const [datasets, setDatasets] = useState(null); // null while the list loads
+  const room = usePlaces("models"); // the Free plan's places
   const [opts, setOpts] = useState(null);
   const [dataset, setDataset] = useState(null); // {id, name, life, reads, combined, missing}
   const [detail, setDetail] = useState(null); // the dataset's detail (getDataset)
@@ -73,7 +107,11 @@ export default function JointNewPage() {
   const [name, setName] = useState("");
   const [check, setCheck] = useState(null);
   const [error, setError] = useState(null);
+  // The error a fit ended in, for ErrorNotice's Try again when it never got an answer ("Failed to
+  // fetch") or failed on the server (SWR-J08): offered only while that error is the one on screen.
+  const [retry, setRetry] = useState(null);
   const [busy, setBusy] = useState(null); // null | "check" | "fit"
+  const [leaveLate, setLeaveLate] = useState(false); // fit without the readings after their unit's own age
   const [job, setJob] = useState(null);
   const [needsPro, setNeedsPro] = useState(null);
   const [addReadings, setAddReadings] = useState(false);
@@ -88,7 +126,7 @@ export default function JointNewPage() {
   }, []);
 
   const pick = async (id, refreshList = false) => {
-    setError(null); setCheck(null);
+    setError(null); setCheck(null); setLeaveLate(false);
     try {
       const full = await getDataset(id);
       if (refreshList) listDatasets().then((d) => setDatasets(d.datasets || [])).catch(() => {});
@@ -118,7 +156,9 @@ export default function JointNewPage() {
   // reading, the readings from its measurements part's (or the one table's).
   const rd = useDatasetReading(detail);
   const meas = rd.reading?.measurements || detail?.reading?.measurements || null;
-  const reading = rd.reading ? { ...rd.reading, ...(meas ? { measurements: meas } : {}) } : null;
+  // Saved without an item, beside readings of its units: its id column is read as the item.
+  const main = meas && dataset?.life ? withItem(rd.reading, dataset.life.facts, dataset.life.n_rows) : rd.reading;
+  const reading = main ? { ...main, ...(meas ? { measurements: meas } : {}) } : null;
   const derived = useMemo(
     () => (reading ? jointMappingsFromReading(reading, { combined: !!dataset?.combined, lifeFacts: dataset?.life?.facts || {} }) : null),
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -140,19 +180,26 @@ export default function JointNewPage() {
     ...jointIssues(map, rmap),
     ...(derived?.statusIssue ? [{ table: "life", row: "c", text: derived.statusIssue }] : []),
   ];
-  const body = useMemo(() => ({ dataset_id: dataset?.id, ...jointRequest(map, rmap, invert, covs) }),
+  const cMap = derived?.cMap || null;
+  const body = useMemo(() => ({ dataset_id: dataset?.id, ...jointRequest(map, rmap, invert, covs, cMap),
+                                ...(leaveLate ? { leave_out_late: true } : {}) }),
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [dataset?.id, JSON.stringify(map), JSON.stringify(rmap), invert, JSON.stringify(covs)]);
+    [leaveLate, dataset?.id, JSON.stringify(map), JSON.stringify(rmap), invert, JSON.stringify(covs), JSON.stringify(cMap)]);
 
   const ready = dataset && dataset.life && dataset.reads && !dataset.missing;
   const editing = rd.editing || measEditing;
   const mapped = ready && !editing && issues.length === 0;
 
-  const onCheck = async () => {
+  const onCheck = async (sent = body) => {
     setBusy("check"); setError(null);
-    try { setCheck(await checkJointData(body)); }
-    catch (err) { setCheck(null); setError(err.message); }
+    try { setCheck(await checkJointData(sent)); }
+    catch (err) { setCheck(null); setError(err); }
     finally { setBusy(null); }
+  };
+  // A unit with a reading after its own age stops the fit: it goes on without those readings if asked to.
+  const leaveOutLate = (out) => {
+    setLeaveLate(out);
+    onCheck({ ...body, leave_out_late: out });
   };
 
   // The fit in flight, so Cancel can stop it (jobCancel.js).
@@ -196,7 +243,7 @@ export default function JointNewPage() {
     } catch (err) {
       if (!runGuard.current.isCurrent(token)) return;
       if (err.status === 402) setNeedsPro(err.message);
-      else setError(err.message);
+      else { setError(err); setRetry({ error: err }); }
     } finally {
       // Only this fit's own state: a cancelled one leaves a newer fit alone.
       const mine = runGuard.current.isCurrent(token);
@@ -247,15 +294,16 @@ export default function JointNewPage() {
         title="New condition and life model"
         meta="Fits how a reading drifts on each unit and how the risk of failing rises with it, together."
       />
+      <NewCapNotice kind="models" hit={room.hit} />
 
-      <div className="card">
+      <Card>
         <h2>1. Your dataset</h2>
-        <p className="hint">
+        <p className="text-muted">
           One dataset holding both: the <strong>life data</strong> (one row per unit: its id, its age at failure or now,
           whether it failed, and any covariates) and its <strong>measurements</strong> (one row per reading: the unit's id,
           its age when read, and the value). Ages are since new, in one time unit, in both.
         </p>
-        <p className="hint" data-testid="joint-use-degradation">
+        <p className="text-muted" data-testid="joint-use-degradation">
           Only readings, no failures? Use <Link to="/models/degradation">Degradation</Link> instead: it projects each
           item's readings to a failure threshold.
         </p>
@@ -265,29 +313,24 @@ export default function JointNewPage() {
         {dataset && (
           <div className="joint-tables">
             <div className="joint-table-pick">
-              <div className="picker-label">Life data{dataset.life ? ` · ${dataset.life.n_rows.toLocaleString()} rows` : ""}</div>
+              <div className="picker-label">Life data{dataset.life ? ` · ${formatCount(dataset.life.n_rows)} rows` : ""}</div>
               {dataset.life?.preview?.length > 0 && (
                 <PreviewTable columns={dataset.life.columns} rows={dataset.life.preview.slice(0, 4)} />
               )}
-              {!dataset.life && <p className="hint">This dataset holds readings alone: add its life data under <Link to={`/data/${encodeURIComponent(dataset.id)}`}>Data</Link> first.</p>}
+              {!dataset.life && <p className="text-muted">This dataset holds readings alone: add its life data under <Link to={`/data/${encodeURIComponent(dataset.id)}`}>Data</Link> first.</p>}
             </div>
             <div className="joint-table-pick">
               <div className="picker-label">
-                Measurements{dataset.reads && !dataset.combined ? ` · ${dataset.reads.n_rows.toLocaleString()} readings` : dataset.combined ? " · in the same table" : ""}
+                Measurements{dataset.reads && !dataset.combined ? ` · ${formatCount(dataset.reads.n_rows)} readings` : dataset.combined ? " · in the same table" : ""}
               </div>
               {dataset.missing === "measurements" ? (
-                <div className="ds-part-empty">
-                  <p>No measurements yet: this dataset has its units' lives, but no readings taken on them.</p>
-                  {dataset.readOnly ? (
-                    <p className="muted-line">It is read-only; pick another, or upload your own.</p>
-                  ) : (
-                    <button type="button" onClick={() => setAddReadings(true)}>Add measurements</button>
-                  )}
-                </div>
+                <EmptyState title="No measurements yet" body="This dataset has its units' lives, but no readings taken on them."
+                            actions={dataset.readOnly ? [] : [{ id: "add-measurements", label: "Add measurements", primary: true, onSelect: () => setAddReadings(true) }]}
+                            none={dataset.readOnly ? "It is read-only; pick another, or upload your own." : null} />
               ) : dataset.reads?.preview?.length > 0 && !dataset.combined ? (
                 <PreviewTable columns={dataset.reads.columns} rows={dataset.reads.preview.slice(0, 4)} />
               ) : dataset.combined ? (
-                <p className="hint">
+                <p className="text-muted">
                   The readings are the rows of the one table; the rows with the censoring flag filled in are each unit's
                   outcome. Its page under <Link to={`/data/${encodeURIComponent(dataset.id)}`}>Data</Link> can split it
                   into the two parts.
@@ -297,16 +340,17 @@ export default function JointNewPage() {
           </div>
         )}
         </DatasetPicker>
-      </div>
+      </Card>
 
       {ready && (
-        <div className="card">
+        <Card>
           <h2>2. How the data is read</h2>
-          <h3 className="joint-h3">Life data</h3>
+          <CardHeader level={3} spaced title="Life data" />
           {!editing && (
             <ReadingSummary
               name={dataset.name}
               reading={rd.reading}
+              kind={rd.kind}
               source={rd.source}
               use={["i", "x", "c", "tl", "z"]}
               onChange={startChange}
@@ -316,13 +360,13 @@ export default function JointNewPage() {
             />
           )}
           {!editing && issueList(lifeIssues, startChange)}
-          <ReadingChange name={dataset.name} rd={rd} />
+          <ReadingChange name={dataset.name} rd={rd} need={["i"]} />
 
-          <h3 className="joint-h3">Measurements</h3>
-          <p className="muted-line m-0">m is what was measured on each item over time: readings, not covariates.</p>
+          <CardHeader level={3} spaced title="Measurements" />
+          <p className="text-muted m-0">The value measured on each item over time: readings, not covariates.</p>
           {!editing && (dataset.combined ? (
-            <p className="muted-line m-0">
-              From the same table: i = {rmap.id || "—"} · x = {rmap.age || "—"} · m = {rmap.value || "—"}
+            <p className="text-muted m-0">
+              From the same table: {roleName("i")} = {rmap.id || "—"} · {roleName("x", "readings")} = {rmap.age || "—"} · {roleName("m")} = {rmap.value || "—"}
             </p>
           ) : (
             <ReadingSummary
@@ -352,12 +396,12 @@ export default function JointNewPage() {
             />
           )}
 
-          <h3 className="joint-h3">Covariates (optional)</h3>
+          <CardHeader level={3} spaced title="Covariates (optional)" />
           {covs.length === 0 ? (
-            <p className="muted-line">No covariates: the reading's Z has no numeric columns. Change the reading to add some.</p>
+            <p className="text-muted">No covariates: the reading's Z has no numeric columns. Change the reading to add some.</p>
           ) : (
             <div className="maint-scroll">
-              <table className="calc-table joint-covs">
+              <table className="table">
                 <thead>
                   <tr><th>Column</th><th>Changes the risk</th><th>Changes the reading's path</th></tr>
                 </thead>
@@ -373,19 +417,18 @@ export default function JointNewPage() {
               </table>
             </div>
           )}
-          <p className="hint">
+          <p className="text-muted">
             A covariate in the risk changes the failure rate at the same reading (a harsher site, say); one in the
             path changes how the reading itself moves (a heavier load wearing faster). Numbers only (0/1 for yes/no).
           </p>
-        </div>
+        </Card>
       )}
 
       {ready && (
-        <div className="card">
+        <Card>
           <h2>3. Model</h2>
           <div className="joint-fields">
-            <label className="dist-field">
-              <span className="dist-label">Reading's path</span>
+            <Field label="Reading's path">
               <Select
                 value={path}
                 onChange={setPath}
@@ -393,13 +436,12 @@ export default function JointNewPage() {
                 options={(opts?.paths || [{ id: "linear", name: "Linear", formula: "a + b t" }])
                   .map((p) => ({ value: p.id, label: p.name, hint: p.formula }))}
               />
-            </label>
+            </Field>
           </div>
-          {pathOpt?.description && <p className="hint">{pathOpt.description}</p>}
-          <details className="deg-advanced joint-advanced">
-            <summary>Advanced (the defaults are fine)</summary>
-            <div className="dist-field">
-              <span className="dist-label">What the risk follows</span>
+          {pathOpt?.description && <p className="text-muted">{pathOpt.description}</p>}
+          <Fold className="deg-advanced joint-advanced" title="Advanced (the defaults are fine)"
+                summary={link !== "value" && linkOpt ? `The risk follows: ${linkOpt.label}` : ""}>
+            <Field id="joint-link" label="What the risk follows">
               <ChoiceChips
                 id="joint-link"
                 label="What the risk follows"
@@ -407,10 +449,10 @@ export default function JointNewPage() {
                 value={link}
                 onChange={(v) => setLink(v || "value")}
               />
-            </div>
+            </Field>
             {linkProblem
               ? <p className="xcn-issue" role="alert">{linkProblem}</p>
-              : <p className="hint">{linkOpt?.title} {link === "cumulative"
+              : <p className="text-muted">{linkOpt?.title} {link === "cumulative"
                 ? `Its effect is per 1 ${exposureUnit(markerUnit, unit)}: one ${timeWord(unit)} spent `
                   + `1 ${markerUnit || "unit of the reading"} higher.`
                 : link !== "value" && "Its effect is per unit of the reading per one of "
@@ -424,69 +466,71 @@ export default function JointNewPage() {
                 </InputGroup>
               </Field>
             )}
-          </details>
+          </Fold>
           <div className="joint-fields">
-            <label className="dist-field">
-              <span className="dist-label">What is read</span>
-              <input value={marker} onChange={(e) => setMarkerTyped(e.target.value)} placeholder="e.g. vibration" />
-            </label>
-            <label className="dist-field">
-              <span className="dist-label">Model name</span>
-              <input value={name} onChange={(e) => setName(e.target.value)} placeholder="e.g. Feed pumps" />
-            </label>
+            <Field label="What is read">
+              <TextInput value={marker} onChange={(e) => setMarkerTyped(e.target.value)} placeholder="e.g. vibration" />
+            </Field>
+            <Field label="Model name">
+              <TextInput value={name} onChange={(e) => setName(e.target.value)} placeholder="e.g. Feed pumps" />
+            </Field>
           </div>
-          <p className="hint">Ages and the risk horizons are in {unitWord}, counted from new.</p>
+          <p className="text-muted">Ages and the risk horizons are in {unitWord}, counted from new.</p>
 
-          <div className="joint-actions">
+          <div className="joint-actions actions items-stretch">
             {ready && editing && (
-              <span className="hint ds-next-why m-0" role="status">First save or cancel the change to the reading.</span>
+              <InlineError as="span" warning className="ds-next-why">First save or cancel the change to the reading.</InlineError>
             )}
             {ready && !editing && issues.length > 0 && (
-              <span className="hint ds-next-why m-0" role="status">
+              <InlineError as="span" warning className="ds-next-why">
                 {issues[0].text.replace(/\.\s*$/, "")} ({issues[0].table === "life" ? "life data" : "measurements"}: use its
                 Change the reading{issues.length > 1 ? `; ${issues.length - 1} more note${issues.length === 2 ? "" : "s"} above` : ""}).
-              </span>
+              </InlineError>
             )}
-            <button type="button" className="secondary" disabled={!mapped || !!busy} onClick={onCheck}>
+            <button type="button" className="secondary" disabled={!mapped || !!busy} onClick={() => onCheck()}>
               {busy === "check" ? "Checking…" : "Check data"}
             </button>
-            <button type="button" disabled={!mapped || !name.trim() || !!busy || !!linkProblem || !!exposure.error} onClick={onFit}>
+            {/* The fit is saved as it ends, so with no place left for it there's no fit either. */}
+            <Button disabled={!mapped || !!room.hit || !name.trim() || !!busy || !!linkProblem || !!exposure.error} onClick={onFit}
+                    reason={capReason("models", room.hit) || null}>
               {busy === "fit" ? "Fitting…" : <>Fit model<ProTag /></>}
-            </button>
+            </Button>
             {busy === "fit" && (
               <button type="button" className="secondary" onClick={cancelFit}>
                 Cancel
               </button>
             )}
           </div>
-          {cancelNote && !busy && <p className="hint" role="status">{cancelNote}</p>}
+          {cancelNote && !busy && <p className="text-muted" role="status">{cancelNote}</p>}
 
           {check && (
-            <div className="card note joint-check-out" role="status">
+            <Card className="note joint-check-out" role="status">
               <p className="m-0">
                 {check.n_units} units: {check.n_failed} failed, {check.n_running} still running.{" "}
                 {check.n_readings} readings on {check.n_with_readings} units.
               </p>
-              {(check.notes || []).map((n) => <p key={n} className="muted" style={{ margin: "4px 0 0" }}>{n}</p>)}
-            </div>
+              {(check.notes || []).map((n) => <p key={n} className="text-muted sm" style={{ margin: "4px 0 0" }}>{n}</p>)}
+              {check.n_late_left_out > 0 && (
+                <Button variant="link" size="sm" disabled={!!busy} onClick={() => leaveOutLate(false)}>Put them back</Button>
+              )}
+            </Card>
           )}
-          {job && busy === "fit" && (
-            <p className="hint" role="status">
-              {job.status === "running" ? "Fitting on the calculation service…" : "Queued for the calculation service…"}
-              {job.queue_position ? ` ${job.queue_position} ahead.` : ""} A fleet takes from a few seconds to about a
-              minute.
-            </p>
+          {busy === "fit" && (
+            <FitWait job={job} readings={check?.n_readings ?? dataset?.reads?.n_rows} />
           )}
           {needsPro && (
-            <div className="card note" role="status">
-              <p className="m-0">{needsPro}</p>
-              <div className="rbd-upgrade-actions"><Link className="cta cta-solid" to="/billing">Upgrade to Pro</Link></div>
+            <ProPrompt>{needsPro}</ProPrompt>
+          )}
+          <ErrorNotice error={error} onRetry={retry?.error === error ? onFit : null} busy={busy === "fit"} />
+          {error?.code === "late_readings" && !leaveLate && (
+            <div className="cluster gap-3">
+              <Button variant="secondary" size="sm" disabled={!!busy} onClick={() => leaveOutLate(true)}>Leave those readings out</Button>
+              <span className="text-muted sm">The dataset keeps them.</span>
             </div>
           )}
-          {error && <div className="card error" role="alert">{error}</div>}
-        </div>
+        </Card>
       )}
-      {!ready && error && <div className="card error" role="alert">{error}</div>}
+      {!ready && <ErrorNotice error={error} />}
       {addReadings && dataset && (
         <DatasetPartModal
           datasetId={dataset.id}

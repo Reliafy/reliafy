@@ -2,6 +2,9 @@
 // (backend/maintenance/rcm_evidence.py): searched and filtered here as the user types, and grouped
 // by where each comes from (this failure mode, this position, its class, the library).
 
+import { formatDay } from "./dates.js";
+import { formatCount } from "./format.js";
+
 export const SCOPE_ORDER = ["mode", "position", "class", "library"];
 
 // The candidates that hold every word typed (label or meta, any order and case) and are of `kind`
@@ -32,11 +35,7 @@ export function kindOptions(kinds) {
     ...(kinds || []).map((k) => ({ value: k.id, label: `${k.label} (${k.count})` }))];
 }
 
-const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
-const day = (iso) => {
-  const [y, m, d] = String(iso).slice(0, 10).split("-").map(Number);
-  return y && m && d ? `${d} ${MONTHS[m - 1]} ${y}` : String(iso);
-};
+const day = (iso) => formatDay(iso) || String(iso);
 
 // A window {since?, until?, lives?, failures?} in words, as the server says it:
 // "52 lives fitted since 1 Jan 2022 (2 failed)"; "" with none.
@@ -44,9 +43,9 @@ export function windowWords(w) {
   if (!w || (!w.since && !w.until)) return "";
   const span = w.since && w.until ? `between ${day(w.since)} and ${day(w.until)}`
     : w.since ? `since ${day(w.since)}` : `up to ${day(w.until)}`;
-  const head = w.lives != null ? `${w.lives.toLocaleString("en-AU")} li${w.lives === 1 ? "fe" : "ves"} fitted ${span}`
+  const head = w.lives != null ? `${formatCount(w.lives)} li${w.lives === 1 ? "fe" : "ves"} fitted ${span}`
     : `lives fitted ${span}`;
-  return w.failures != null ? `${head} (${w.failures.toLocaleString("en-AU")} failed)` : head;
+  return w.failures != null ? `${head} (${formatCount(w.failures)} failed)` : head;
 }
 
 // A window from two date fields ("" each: none), or null with neither.

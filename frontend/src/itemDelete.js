@@ -17,6 +17,8 @@ export function itemDeleteLines(plan) {
     out.push(`Its tree, ${t.name}${inside ? `, with the ${inside} in it` : ""}.`);
     if (t.open_work_orders) out.push(`${plural(t.open_work_orders, "open work order")} on the tree, cancelled.`);
   }
+  // Still fitted to a position that was deleted: the delete takes it out of that position first.
+  if (plan?.unfitted_from) out.push(`Taken out of ${plan.unfitted_from.name} (that position was deleted).`);
   if (plan?.tasks) out.push(`${plural(plan.tasks, "task")} of its own, retired with it.`);
   return out;
 }

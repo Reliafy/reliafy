@@ -8,6 +8,7 @@ import { TextInput } from "./ui/Controls.jsx";
 import { adjustRequest } from "../modelAdjust.js";
 import { LIBRARY_SOURCES, bindSummary, bindingToSave, initialFix, initialValues } from "../covariate.js";
 import "./CovariateCalculator.css";
+import Loading from "./ui/Loading.jsx";
 
 // A covariate model at a position, in the Explorer's table area (Derryn, 9 Nov 2026: "the user can
 // choose to fix some, all, or none of the covariates. These could be design parameters or they
@@ -70,20 +71,20 @@ export default function CovariateBindPane({ position, binding, name = "", link =
     <TablePane title="Fix covariates" subject={position.name} phone={phone} busy={saving} headingRef={headingRef} onClose={onClose}
                className="bind-pane">
       <div className="bind">
-        <p className="rw-fhelp">
+        <p className="rw-fhelp text-muted xs">
           {name || "The model"}, {words}, at {position.name}. Tick what’s fixed here (usually the design). What isn’t
           fixed is set where the model is used: on each block of an RBD built from the tree, or once for the whole
           diagram as its Use and Environment values.
         </p>
         {error && <p className="field-error" role="alert">{error}</p>}
-        {!inputs && !error && <p className="rim-tquiet">Reading its covariates…</p>}
+        {!inputs && !error && <Loading inline as="p" label="Reading its covariates…" />}
         {inputs && (
           <CovariateInputs inputs={shown} values={values} idPrefix="bind"
                            onChange={(v) => { setValues(v); touch(); }}
                            fix={{ fixed: fix, onFix: (k, on) => { setFix((f) => ({ ...f, [k]: on })); touch(); } }}
                            onRole={LIBRARY_SOURCES.includes(binding.source) ? null : (k, r) => { setRoles((x) => ({ ...x, [k]: r })); touch(); }} />
         )}
-        {inputs && inputs.length === 0 && <p className="rim-tquiet">It needs no covariates: it’s saved as a constant-rate model here.</p>}
+        {inputs && inputs.length === 0 && <p className="text-muted sm wrap-anywhere m-0">It needs no covariates: it’s saved as a constant-rate model here.</p>}
         {inputs && inputs.length > 0 && <p className="bind-sum" role="status">{bindSummary(binding.source, shown, fix, values)}</p>}
         {constant && (
           <Field label="Adjust for conditions here" optional error={hrAsk.error || null}
@@ -93,7 +94,7 @@ export default function CovariateBindPane({ position, binding, name = "", link =
         )}
         {out.missing.length > 0 && <p className="field-error">Give a value for {out.missing.join(", ")}, or untick it.</p>}
         {failed && <p className="field-error" role="alert">{failed}</p>}
-        <div className="bind-foot">
+        <div className="actions items-stretch justify-end">
           <button type="button" className="secondary" onClick={onClose} disabled={saving}>Cancel</button>
           <button type="button" onClick={save} disabled={saving || !inputs || out.missing.length > 0 || !!hrAsk.error} aria-busy={saving || undefined}>
             {saving ? "Saving…" : "Save at this position"}

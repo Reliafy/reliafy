@@ -70,6 +70,7 @@ def _connect():
     import mongomock
 
     _quiet_mongomock_clock(mongomock)
+    _own_mongomock_projections(mongomock)
     _db = mongomock.MongoClient()[config.MONGODB_DB]
     _simulated = True
     return _db
@@ -86,6 +87,25 @@ def _quiet_mongomock_clock(mongomock) -> None:
     from datetime import datetime, timezone
 
     mongomock.utcnow = lambda: datetime.now(timezone.utc).replace(tzinfo=None)
+
+
+def _own_mongomock_projections(mongomock) -> None:
+    """Give each read of the simulator its own copy of the fields it asks for.
+
+    mongomock takes ``_id`` out of the projection it's given and puts it back while it copies a
+    document. Several lists are read with one shared projection, so two requests at once made one
+    of them answer 500 ("dictionary changed size during iteration"). MongoDB's own driver leaves
+    the projection alone."""
+    collection = mongomock.collection.Collection
+    read = collection._copy_only_fields
+    if getattr(read, "_own_projection", False):
+        return
+
+    def copy_only_fields(self, doc, fields, container):
+        return read(self, doc, dict(fields) if isinstance(fields, dict) else fields, container)
+
+    copy_only_fields._own_projection = True
+    collection._copy_only_fields = copy_only_fields
 
 
 def get_db():
@@ -151,6 +171,10 @@ def init_db() -> None:
     db.public_links.create_index([("expires_at", 1)], expireAfterSeconds=0)
     db.public_link_attempts.create_index([("expires_at", 1)], expireAfterSeconds=0)
     db.reports.create_index([("owner_id", 1), ("updated_at", -1)])  # #30
+    # A report's issues, one of each number (the count is on the report: services/report_issues.py).
+    db.report_issues.create_index([("report_id", 1), ("number", 1)], unique=True)
+    db.report_issues.create_index([("owner_id", 1), ("created_at", -1)])
+    db.report_issues.create_index([("owner_id", 1), ("holds", 1)])
     # Fixed-window request limits (backend/services/rate_limit.py).
     db.rate_limits.create_index([("expires_at", 1)], expireAfterSeconds=0)
     db.api_tokens.create_index([("token_hash", 1)], unique=True)
@@ -189,12 +213,19 @@ def init_db() -> None:
     db.rbd_jobs.create_index([("uid", 1), ("rbd_id", 1), ("created_at", -1)])
     db.rbd_jobs.create_index([("uid", 1), ("cache_key", 1), ("created_at", -1)])
     db.rbd_jobs.create_index([("expires_at", 1)], expireAfterSeconds=0)
+    # Unsaved fits shared between worker processes (fitting.bind_owner): gone
+    # LIVE_FIT_HOURS after the fit.
+    db.live_fits.create_index([("expires_at", 1)], expireAfterSeconds=0)
     # Cancels of runs computing in the web process (rbd_jobs.cancel_token).
     db.rbd_job_cancels.create_index([("expires_at", 1)], expireAfterSeconds=0)
     # Run history (#112) by diagram, and the runtime quote's calibration log (#286).
     from backend.services import rbd_runs
 
     rbd_runs.ensure_indexes(db)
+    # Maintenance webhooks and their delivery log (TTL: 30 days after each is settled).
+    from backend.services import webhooks
+
+    webhooks.ensure_indexes(db)
     # Metered AI calls (backend/services/billing.py): credit holds, looked up
     # per user and by whether they're settled; per-user concurrency slots,
     # dropped by TTL if a holder never released one; and which user uploaded

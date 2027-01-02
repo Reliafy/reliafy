@@ -76,3 +76,63 @@ test("the ? opens the page's guide: its own first, else the longest related link
   assert.equal(guideForPath(guides, "/home", "", "rbds"), "rbds");
   assert.equal(guideForPath(guides, "/models/new", "", "gone"), "first");
 });
+
+test("a short word counts at a word's start, and whole words in the title lead", () => {
+  const group = { category: "", items: [
+    { slug: "products", title: "Products and improvements", task: "", body: "" },
+    { slug: "ends", title: "What you keep if your Pro plan ends", task: "", body: "" },
+    { slug: "improve", title: "Improve a design", task: "", body: "" },
+  ] };
+  assert.deepEqual(filterGuideGroups([group], "pro")[0].items.map((g) => g.slug), ["ends", "products"]);
+});
+
+test("a life model's page opens the guide about its kind of model", async () => {
+  const { lifeModelGuide } = await import("./guideFilter.js");
+  const { existsSync } = await import("node:fs");
+  for (const kind of ["distribution", "competing_risks", "regression", "per_demand", "joint", "two_clock", "alt", undefined]) {
+    const slug = lifeModelGuide({ kind });
+    assert.ok(existsSync(new URL(`./content/guides/${slug}.md`, import.meta.url)), `${kind}: ${slug}`);
+  }
+  assert.equal(lifeModelGuide({ kind: "regression" }), "covariates-and-regression");
+});
+
+test("the Explorer's help is about the tab you're on", async () => {
+  const { guideForPath } = await import("./guideFilter.js");
+  const { existsSync } = await import("node:fs");
+  const slugs = ["failure-reports-on-your-asset-tree", "rcm-on-your-asset-tree", "fmea-on-your-asset-tree"];
+  const guides = [{ slug: "tree", related: { href: "/asset-register" } }, ...slugs.map((slug) => ({ slug }))];
+  for (const slug of slugs) assert.ok(existsSync(new URL(`./content/guides/${slug}.md`, import.meta.url)), slug);
+  assert.equal(guideForPath(guides, "/asset-register", "?sel=p1&tab=reports&report=r1"), slugs[0]);
+  assert.equal(guideForPath(guides, "/asset-register/failure-reports/r1/print", ""), slugs[0]);
+  assert.equal(guideForPath(guides, "/asset-register", "?tab=rcm"), slugs[1]);
+  assert.equal(guideForPath(guides, "/asset-register", "?tab=fmea"), slugs[2]);
+  assert.equal(guideForPath(guides, "/asset-register", "?tab=summary"), "tree");
+  assert.equal(guideForPath(guides, "/asset-registers", "?tab=reports"), null);
+});
+
+test("the guide with the words together comes before those that only have both somewhere", () => {
+  const groups = [
+    { category: "Diagrams", items: [{ slug: "rbd", title: "Block diagrams", task: "", body: "Turn it off. A minus sign." }] },
+    { category: "Strategy", items: [
+      { slug: "spares", title: "Spares", task: "", body: "Switched off; sign here." },
+      { slug: "reports", title: "Record a failure", task: "", body: "Then sign-off by somebody else." }] },
+  ];
+  const got = filterGuideGroups(groups, "sign off");
+  assert.deepEqual(got.map((g) => g.category), ["Strategy", "Diagrams"]);
+  assert.deepEqual(got[0].items.map((g) => g.slug), ["reports", "spares"]);
+});
+
+test("the teams guide is first for who owns a team, and answers handing one over", async () => {
+  const { readdirSync, readFileSync } = await import("node:fs");
+  const dir = new URL("./content/guides/", import.meta.url);
+  const groups = new Map();
+  for (const file of readdirSync(dir).filter((f) => f.endsWith(".md"))) {
+    const [, head, body] = /^---\n([\s\S]*?)\n---\n([\s\S]*)$/.exec(readFileSync(new URL(file, dir), "utf8").replace(/\r/g, ""));
+    const meta = (key) => new RegExp(`^${key}: *"?(.*?)"?$`, "m").exec(head)?.[1] || "";
+    if (meta("hidden") === "true" || meta("unlisted") === "true") continue;
+    const category = meta("category");
+    groups.set(category, [...(groups.get(category) || []), { slug: file.replace(".md", ""), title: meta("title"), task: meta("task"), body }]);
+  }
+  const first = (typed) => filterGuideGroups([...groups].map(([category, items]) => ({ category, items })), typed)[0].items[0].slug;
+  for (const typed of ["owner", "change the owner", "hand over a team", "team"]) assert.equal(first(typed), "work-as-a-team", typed);
+});

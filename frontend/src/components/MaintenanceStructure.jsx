@@ -2,86 +2,83 @@
 // collapse, quantities, refs, indenture levels), the quantities rolled up, where a
 // part is used, and the modals that change a structure, the indenture level list,
 // import a BOM and make positions from a structure.
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Link } from "react-router-dom";
 import {
   addPartComponent, getMaintenanceOverview, getPartLevels, getPartStructure, importBom, isSpreadsheetFile,
-  listMaintenanceParts, positionsFromStructure, removePartComponent, setPartLevel, setPartLevels,
+  getTaskTable, listMaintenanceParts, positionsFromStructure, removePartComponent, setPartLevel, setPartLevels,
   updatePartComponent, SPREADSHEET_ACCEPT,
 } from "../api.js";
-import { Field, FormModal, PositionPicker, flatten } from "./MaintenanceParts.jsx";
+import { Field, PositionPicker, flatten } from "./MaintenanceParts.jsx";
+import { BLANK_PART, NEW_PART, NewPartFields, createNewPart, newPartMissing } from "./PartForms.jsx";
+import FormModal from "./ui/FormModal.jsx";
 import { useSpreadsheet } from "./ExcelSheetPicker.jsx";
 import {
-  bomFormatText, bomImportSummary, bomIsIndented, levelsIn, positionsPlanSummary, qtyNumber, qtyText, treeKeys,
+  bomFormatText, bomImportSummary, bomIsIndented, levelsIn, positionsPlanSummary, qtyNumber, qtyText,
 } from "../maintenanceStructure.js";
 import Loading from "./ui/Loading.jsx";
-import { Checkbox, Radio, Select } from "./ui/Controls.jsx";
+import { Checkbox, Radio, Select, TextInput } from "./ui/Controls.jsx";
+import Panel from "./Panel.jsx";
+import NestedList from "./ui/NestedList.jsx";
+import EmptyState from "./ui/EmptyState.jsx";
+import Button from "./ui/Button.jsx";
+import { RowMore } from "./LibRows.jsx";
+import Section from "./ui/Section.jsx";
+import { InlineError } from "./ui/Callout.jsx";
+import { explorerPath } from "../assetTree.js";
+import { partsPath, partsShown } from "../redirects.js";
+import { partsCsv } from "../lsaExports.js";
+import { exportFilename } from "../rcmImport.js";
+import { saveText } from "../sparesPlan.js";
+import { itemPagePath, productViewPath } from "../products.js";
 
 const partLink = (id) => `/asset-register/parts/${id}`;
+// A task on its Maintenance tab: the product's page for a design's, the Explorer for an asset's.
+const taskPath = (t) => (t.design ? productViewPath(t.design.id, "maintenance", { sel: t.on.id, mtask: t.id })
+  : t.on_kind === "item" ? itemPagePath(t.on.id)
+  : explorerPath(t.on_kind === "location" ? "locations" : "positions", { sel: t.on.id, tab: "maintenance", mtask: t.id }));
 
 // ---- the tree ------------------------------------------------------------------------
 
-function StructureNode({ node, path, parentId, open, toggle, onEdit, onRemove }) {
-  const key = path ? `${path}/${node.id}` : node.id;
-  const kids = node.children || [];
-  const isOpen = open.has(key);
-  const editable = parentId && (onEdit || onRemove);
-  return (
-    <li>
-      <div className="maint-node">
-        {kids.length > 0 ? (
-          <button className="link maint-toggle" aria-expanded={isOpen} onClick={() => toggle(key)}
-                  aria-label={`${isOpen ? "Collapse" : "Expand"} ${node.part_number}`}>{isOpen ? "▾" : "▸"}</button>
-        ) : <span className="maint-toggle" aria-hidden="true" />}
-        {node.qty != null && <span className="maint-qty">{qtyText(node.qty)}</span>}
-        <Link className="maint-node-name" to={partLink(node.id)}>{node.part_number}</Link>
-        <span>{node.name}</span>
-        {node.level && <span className="maint-badge">{node.level}</span>}
-        {node.ref && <span className="lib-date">{node.ref}</span>}
-        {node.total != null && node.qty != null && Number(node.total) !== Number(node.qty) && (
-          <span className="lib-date">{qtyNumber(node.total)} in all</span>
-        )}
-        {node.more && <span className="lib-date">(more not shown)</span>}
-        {editable && (
-          <span className="maint-chip-actions">
-            {onEdit && <button className="crumb-link" onClick={() => onEdit({ parentId, node })}>edit</button>}
-            {onRemove && <button className="crumb-link" onClick={() => onRemove({ parentId, node })}>remove</button>}
-          </span>
-        )}
-      </div>
-      {isOpen && kids.length > 0 && (
-        <ul>{kids.map((c) => (
-          <StructureNode key={`${key}/${c.id}`} node={c} path={key} parentId={node.id} open={open} toggle={toggle}
-                         onEdit={onEdit} onRemove={onRemove} />
-        ))}</ul>
-      )}
-    </li>
-  );
-}
-
-// A structure tree, opened two levels down to start with. With onEdit / onRemove,
-// each line (below the top) can be changed from here.
-export function StructureTree({ tree, onEdit, onRemove, showTop = true }) {
-  const all = useMemo(() => treeKeys(tree), [tree]);
-  const [open, setOpen] = useState(() => new Set(all.filter((k) => k.split("/").length <= 2)));
-  const toggle = (key) => setOpen((s) => { const n = new Set(s); n.has(key) ? n.delete(key) : n.add(key); return n; });
-  const nodes = showTop ? [tree] : tree.children || [];
-  const path = showTop ? "" : tree.id;
+// A line of the structure: quantity, part number (opens the part), name, level, ref, the total
+// when it differs, and (with onEdit / onRemove, below the top) its ⋯ menu: Edit…, Remove from structure….
+const structureRow = ({ onEdit, onRemove, parentOf }) => (node, { key, primary }) => {
+  const parentId = parentOf(key);
   return (
     <>
-      {all.length > 2 && (
-        <div className="maint-row mt-0 mb-2">
-          <button className="link" onClick={() => setOpen(new Set(all))}>Expand all</button>
-          <button className="link" onClick={() => setOpen(new Set(showTop ? [tree.id] : []))}>Collapse all</button>
-        </div>
+      {node.qty != null && <span className="maint-qty">{qtyText(node.qty)}</span>}
+      <Link {...primary} className="nl-name" to={partLink(node.id)}>{node.part_number}</Link>
+      <span>{node.name}</span>
+      {node.level && <span className="maint-badge">{node.level}</span>}
+      {node.ref && <span className="text-muted">{node.ref}</span>}
+      {node.total != null && node.qty != null && Number(node.total) !== Number(node.qty) && (
+        <span className="text-muted">{qtyNumber(node.total)} in all</span>
       )}
-      <ul className="maint-tree">
-        {nodes.map((n) => (
-          <StructureNode key={n.id} node={n} path={path} parentId={showTop ? null : tree.id} open={open}
-                         toggle={toggle} onEdit={onEdit} onRemove={onRemove} />
-        ))}
-      </ul>
+      {node.more && <span className="text-muted">(more not shown)</span>}
+      {parentId && (onEdit || onRemove) && (
+        <RowMore name={`${node.part_number} ${node.name || ""}`.trim()}
+                 actions={[onEdit && { id: "edit", label: "Edit…", onSelect: () => onEdit({ parentId, node }) }]}
+                 deleteLabel="Remove from structure…" onDelete={onRemove && (() => onRemove({ parentId, node }))} />
+      )}
     </>
+  );
+};
+
+// A structure tree, opened two levels down to start with (Expand all / Collapse all over it;
+// collapsed, the first level below the top still shows).
+// With onEdit / onRemove, each line (below the top) can be changed from here. A row's key is
+// its path of part ids, so a part used in two assemblies opens and closes in each.
+export function StructureTree({ tree, onEdit, onRemove, showTop = true }) {
+  const nodes = showTop ? [tree] : tree.children || [];
+  // The part a line sits in: the id before its own in its key (the tree's top when it isn't shown).
+  const parentOf = (key) => {
+    const ids = key.split("/");
+    return ids.length > 1 ? ids[ids.length - 2] : showTop ? null : tree.id;
+  };
+  return (
+    <NestedList nodes={nodes} label={`Structure of ${tree.part_number}`} getText={(n) => n.part_number}
+                defaultOpen={showTop ? 3 : 2} controls collapsedLevel={showTop ? 2 : 1}
+                renderRow={structureRow({ onEdit, onRemove, parentOf })} />
   );
 }
 
@@ -89,21 +86,31 @@ export function StructureTree({ tree, onEdit, onRemove, showTop = true }) {
 
 // On a product's design (`design`) it's the bill of materials only: how many go
 // into one, with no stock (on hand) and nothing installed (a design isn't operated).
-export function RollupCard({ structure, design = false }) {
+// design: a product's (its page has no stock), with `designId` its top position: the file then says
+// what its planned tasks use of each part in a year.
+export function RollupCard({ structure, design = false, designId = null, rev = "" }) {
   const [every, setEvery] = useState(false);
+  const [failed, setFailed] = useState(null);
+  const save = async () => {
+    setFailed(null);
+    try {
+      const tasks = designId ? (await getTaskTable({ position_id: designId })).tasks : null;
+      saveText(partsCsv(structure, tasks), exportFilename(structure.part.part_number, { what: "Parts list", rev }));
+    } catch (e) {
+      setFailed(e.message);
+    }
+  };
   const rows = (structure.rollup || []).filter((r) => every || r.lowest);
   const installed = !design && structure.items > 0;
   return (
-    <section className="card">
-      <div className="maint-head">
-        <h2>Quantities rolled up</h2>
-        <Checkbox className="lib-date" checked={every} onChange={(e) => setEvery(e.target.checked)} label="Every level" />
-      </div>
-      <p className="lib-date">
+    <Panel.Section title="Quantities rolled up" headingLevel={2} page aside={<><Checkbox className="text-muted" checked={every} onChange={(e) => setEvery(e.target.checked)} label="Every level" />
+      <button type="button" className="secondary sm" onClick={save}>Export CSV</button></>}>
+      {failed && <InlineError>{failed}</InlineError>}
+      <p className="text-muted">
         How many of each part go into one {structure.part.part_number}, multiplied down the tree (an SRU inside an LRU
         counts by both quantities). {every ? "Every part below it." : "The lowest level only: tick Every level for assemblies and replaceable units too."}
       </p>
-      <div className="maint-scroll"><table className="lib-table">
+      <div className="maint-scroll"><table className="table">
         <thead><tr><th>Part number</th><th>Part</th><th>Level</th><th>In one</th>
           {installed && <th>Installed ({structure.items} {structure.items === 1 ? "item" : "items"})</th>}
           {!design && <th>On hand</th>}</tr></thead>
@@ -112,117 +119,136 @@ export function RollupCard({ structure, design = false }) {
             <tr key={r.id}>
               <td><Link to={partLink(r.id)}>{r.part_number}</Link></td>
               <td>{r.name}</td>
-              <td className="lib-date">{r.level || "—"}</td>
+              <td className="text-muted sm">{r.level || "—"}</td>
               <td>{qtyNumber(r.total)} {r.unit && r.unit !== "each" ? r.unit : ""}</td>
               {installed && <td>{qtyNumber(r.installed)}</td>}
-              {!design && <td className="lib-date">{qtyNumber(r.on_hand)}</td>}
+              {!design && <td className="text-muted sm">{qtyNumber(r.on_hand)}</td>}
             </tr>
           ))}
         </tbody>
       </table></div>
-    </section>
+    </Panel.Section>
   );
 }
 
 // ---- where used --------------------------------------------------------------------------
 
 export function WhereUsedCard({ used }) {
-  const nothing = !used.parents.length && !used.positions.length && !used.items.length;
+  const tasks = used.tasks || [];
+  const nothing = !used.parents.length && !used.positions.length && !used.items.length && !tasks.length;
   return (
-    <section className="card">
-      <div className="maint-head"><h2>Where used</h2></div>
-      {nothing ? <p className="lib-date">Not in any other part's structure, on any position's parts list, or fitted anywhere.</p> : (
+    <Panel.Section title="Where used" headingLevel={2} page>
+      {nothing ? <EmptyState inline>Not in any other part's structure, on any position's parts list, in any task's spares, or fitted anywhere.</EmptyState> : (
         <>
           {used.parents.length > 0 && (
-            <>
-              <h3 className="maint-sub">In these parts</h3>
+            <Section className="ruled" title="In these parts">
               <ul className="maint-list">
                 {used.assemblies.map((a) => (
                   <li key={a.id}>
                     <Link to={partLink(a.id)}>{a.part_number}</Link> {a.name}
                     {a.level && <> <span className="maint-badge">{a.level}</span></>}
-                    <span className="lib-date"> · {qtyNumber(a.total)} in one{a.direct ? "" : " (further up)"}
+                    <span className="text-muted"> · {qtyNumber(a.total)} in one{a.direct ? "" : " (further up)"}
                       {a.direct && (used.parents.find((p) => p.id === a.id)?.ref) ? ` · ${used.parents.find((p) => p.id === a.id).ref}` : ""}</span>
                   </li>
                 ))}
               </ul>
-            </>
+            </Section>
+          )}
+          {tasks.length > 0 && (
+            <Section className="ruled" title="Tasks that use it" count={used.tasks_total}>
+              <ul className="maint-list">
+                {tasks.map((t) => (
+                  <li key={t.id}>
+                    <Link to={taskPath(t)}>{t.name}</Link>
+                    <span className="text-muted"> · {[...t.on.path, t.on.name].join(" › ")} · {qtyNumber(t.quantity)} each time
+                      {t.failure_modes.length > 0 && ` · for ${t.failure_modes.map((m) => m.text).join(", ")}`}</span>
+                  </li>
+                ))}
+              </ul>
+            </Section>
           )}
           {used.positions.length > 0 && (
-            <>
-              <h3 className="maint-sub">Positions</h3>
+            <Section className="ruled" title="Positions">
               <ul className="maint-list">
                 {used.positions.map((p, i) => (
                   <li key={`${p.position.id}-${p.how}-${i}`}>
                     <Link to={`/asset-register/positions/${p.position.id}`}>{p.position.name}</Link>
-                    {p.position.path.length > 0 && <span className="lib-date"> · {p.position.path.join(" › ")}</span>}
-                    <span className="lib-date"> · {p.how === "fitted"
+                    {p.position.path.length > 0 && <span className="text-muted"> · {p.position.path.join(" › ")}</span>}
+                    <span className="text-muted"> · {p.how === "fitted"
                       ? <>fitted: <Link to={`/asset-register/items/${p.item.id}`}>{p.item.name}{p.item.serial ? ` ${p.item.serial}` : ""}</Link></>
                       : `on its parts list (${p.role}, ${qtyNumber(p.quantity)} a job)`}</span>
                   </li>
                 ))}
               </ul>
-            </>
+            </Section>
           )}
           {used.items.length > 0 && (
-            <>
-              <h3 className="maint-sub">Items ({used.counts.items})</h3>
+            <Section className="ruled" title="Items" count={used.counts.items}>
               <ul className="maint-list">
                 {used.items.map((it) => (
                   <li key={it.id}>
                     <Link to={`/asset-register/items/${it.id}`}>{it.name}</Link>
-                    {it.serial && <span className="lib-date"> · {it.serial}</span>}
-                    <span className="lib-date"> · {it.fitted_to ? `fitted to ${it.fitted_to.name}` : it.location || "not fitted"}
+                    {it.serial && <span className="text-muted"> · {it.serial}</span>}
+                    <span className="text-muted"> · {it.fitted_to ? `fitted to ${it.fitted_to.name}` : it.location || "not fitted"}
                       {!it.linked && " · its part number typed in, not linked"}</span>
                   </li>
                 ))}
               </ul>
-            </>
+            </Section>
           )}
         </>
       )}
-    </section>
+    </Panel.Section>
   );
 }
 
 // ---- changing a structure ---------------------------------------------------------------
 
-// Add a line to a part's structure (line: null), or change one ({parentId, node}).
+// Add a line to a part's structure (line: null), or change one ({parentId, node}). A part the catalogue
+// hasn't got is made here, as on a position's parts list (PartForms.jsx).
 export function ComponentModal({ part, line, onClose, onDone }) {
   const [catalogue, setCatalogue] = useState(null);
   const [childId, setChildId] = useState("");
   const [qty, setQty] = useState(line ? qtyNumber(line.node.qty) : "1");
   const [ref, setRef] = useState(line?.node.ref || "");
+  const [fresh, setFresh] = useState(BLANK_PART);
+  const made = useRef(null); // the new part once it's in the catalogue, so a second try doesn't make it again
   useEffect(() => {
     if (!line) listMaintenanceParts().then((d) => setCatalogue(d.parts)).catch(() => setCatalogue([]));
   }, [line]);
   const options = (catalogue || []).filter((p) => p.id !== part.id && !(part.components || []).some((c) => c.id === p.id));
+  const making = !line && childId === NEW_PART;
+  const missing = (line ? null : making ? newPartMissing(fresh) : childId ? null : "Choose the part that goes in it.")
+    || (Number(qty) > 0 ? null : "Say how many, more than 0.");
   const submit = async () => {
     if (line) return onDone(await updatePartComponent(line.parentId, line.node.id, { quantity: qty, ref }));
-    return onDone(await addPartComponent(part.id, { childId, quantity: qty, ref }));
+    if (making) made.current = made.current || await createNewPart(fresh);
+    return onDone(await addPartComponent(part.id, { childId: making ? made.current.id : childId, quantity: qty, ref }));
   };
   return (
     <FormModal title={line ? `${line.node.part_number} in ${line.parentId === part.id ? part.part_number : "its assembly"}`
                              : `Add a part to ${part.part_number}`}
-               submitLabel={line ? "Save" : "Add"} canSubmit={(line || childId) && Number(qty) > 0} onClose={onClose}
+               submitLabel={line ? "Save" : "Add"} canSubmit={!missing} missing={missing} onClose={onClose}
                onSubmit={submit}>
       {!line && (
         <Field label="Part">
           {catalogue === null ? <Loading inline /> : (
             <Select autoFocus value={childId} onChange={(e) => setChildId(e.target.value)}>
               <option value="">Choose…</option>
+              <option value={NEW_PART}>New part…</option>
               {options.map((p) => <option key={p.id} value={p.id}>{p.part_number} {p.name}{p.level ? ` (${p.level})` : ""}</option>)}
             </Select>
           )}
         </Field>
       )}
+      {making && <NewPartFields part={fresh} onChange={setFresh} />}
       <Field label={`How many in one ${part.part_number}`}>
-        <input type="number" inputMode="decimal" min="0" step="any" value={qty} onChange={(e) => setQty(e.target.value)} />
+        <TextInput type="number" inputMode="decimal" min="0" step="any" value={qty} onChange={(e) => setQty(e.target.value)} />
       </Field>
-      <Field label="Reference (optional)">
-        <input value={ref} placeholder="e.g. B1, B2 (a designator or position in the assembly)" onChange={(e) => setRef(e.target.value)} />
+      <Field label="Reference" optional>
+        <TextInput value={ref} placeholder="e.g. B1, B2 (a designator or position in the assembly)" onChange={(e) => setRef(e.target.value)} />
       </Field>
-      {!line && <p className="lib-date">A part can't go inside one it's already inside: that would make a loop.</p>}
+      {!line && <p className="text-muted">A part can't go inside one it's already inside: that would make a loop.</p>}
     </FormModal>
   );
 }
@@ -247,8 +273,8 @@ export function LevelModal({ part, onClose, onDone }) {
           {(levels || []).map((l) => <option key={l.name} value={l.name}>{l.name}</option>)}
         </Select>
       </Field>
-      <p className="lib-date">Where it sits in a structure: a system, an assembly, a line-replaceable unit… The list is the
-        workspace's own: change it from the Parts page.</p>
+      <p className="text-muted">Where it sits in a structure: a system, an assembly, a line-replaceable unit… The list is the
+        workspace's own{partsShown() ? <>: change it from the <Link to={partsPath()}>Parts page</Link></> : ""}.</p>
     </FormModal>
   );
 }
@@ -274,18 +300,19 @@ export function LevelsModal({ onClose, onDone }) {
   };
   return (
     <FormModal title="Indenture levels" submitLabel="Save" canSubmit={!!rows?.some((r) => r.name.trim())}
+               missing={!rows ? "Reading the levels…" : rows.some((r) => r.name.trim()) ? null : "Name at least one level."}
                onClose={onClose} onSubmit={submit}>
-      <p className="lib-date">Top first. Rename a level and the parts at it follow. A level parts are at can't be removed.</p>
+      <p className="text-muted">Top first. Rename a level and the parts at it follow. A level parts are at can't be removed.</p>
       {rows === null ? <Loading /> : (
         <ol className="maint-levels">
           {rows.map((r, i) => (
             <li key={i}>
-              <input aria-label={`Level ${i + 1}`} value={r.name} maxLength={60} onChange={(e) => set(i, e.target.value)} />
-              <span className="lib-date">{r.parts ? `${r.parts} part${r.parts === 1 ? "" : "s"}` : ""}</span>
-              <button className="crumb-link" disabled={i === 0} onClick={() => move(i, -1)} aria-label="Move up">↑</button>
-              <button className="crumb-link" disabled={i === rows.length - 1} onClick={() => move(i, 1)} aria-label="Move down">↓</button>
-              <button className="crumb-link" disabled={r.parts > 0} aria-label={`Remove ${r.name || "this level"}`}
-                      title={r.parts > 0 ? "Parts are at this level" : "Remove"} onClick={() => setRows(rows.filter((_, j) => j !== i))}>×</button>
+              <TextInput aria-label={`Level ${i + 1}`} value={r.name} maxLength={60} onChange={(e) => set(i, e.target.value)} />
+              <span className="text-muted">{r.parts ? `${r.parts} part${r.parts === 1 ? "" : "s"}` : ""}</span>
+              <Button variant="link" size="sm" disabled={i === 0} onClick={() => move(i, -1)} aria-label="Move up">↑</Button>
+              <Button variant="link" size="sm" disabled={i === rows.length - 1} onClick={() => move(i, 1)} aria-label="Move down">↓</Button>
+              <Button variant="link" size="sm" disabled={r.parts > 0} aria-label={`Remove ${r.name || "this level"}`}
+                      title={r.parts > 0 ? "Parts are at this level" : "Remove"} onClick={() => setRows(rows.filter((_, j) => j !== i))}>×</Button>
             </li>
           ))}
         </ol>
@@ -326,9 +353,9 @@ export function ImportBomModal({ onClose, onDone }) {
   };
   return (
     <>
-      <FormModal title="Import a BOM" submitLabel={preview?.ok ? "Import" : "Check it"} canSubmit={!!file} onClose={onClose}
+      <FormModal title="Import a BOM" submitLabel={preview?.ok ? "Import" : "Check it"} canSubmit={!!file} missing={file ? null : "Choose the file with your bill of materials."} onClose={onClose}
                  onSubmit={async () => (preview?.ok ? onDone(await send(false)) : setPreview(await send(true)))}>
-        <p className="lib-date">
+        <p className="text-muted">
           A bill of materials as CSV or Excel, one row per line: the parent's part number (NHA), the part number that goes
           in it (PN), the quantity, and optionally nomenclature, indenture level, manufacturer and reference. An indented
           BOM works too: rows in tree order with a level instead of a parent (0/1/2, .1/..2, 1.1.2 or an LCN). Parts are
@@ -336,22 +363,22 @@ export function ImportBomModal({ onClose, onDone }) {
           imported. Running the same file again changes nothing.
         </p>
         <Field label="File"><input type="file" accept={`.csv,${SPREADSHEET_ACCEPT}`} onChange={(e) => pick(e.target.files[0] || null)} /></Field>
-        {sheet && <p className="lib-date">Sheet {sheet.sheet}{sheet.headerRow ? `, headers in row ${sheet.headerRow}` : ""}.</p>}
+        {sheet && <p className="text-muted">Sheet {sheet.sheet}{sheet.headerRow ? `, headers in row ${sheet.headerRow}` : ""}.</p>}
         {preview && (
           <>
             <p>{bomImportSummary(preview)}</p>
-            {preview.format && <p className="lib-date">Read as: {bomFormatText(preview)}</p>}
+            {preview.format && <p className="text-muted">Read as: {bomFormatText(preview)}</p>}
             {bomIsIndented(preview) && (
-              <Checkbox className="lib-date" checked={byDepth} onChange={(e) => nameByDepth(e.target.checked)}
+              <Checkbox className="text-muted" checked={byDepth} onChange={(e) => nameByDepth(e.target.checked)}
                         label={<>Name each part's indenture level by its depth, from this workspace's list (a part's own indenture
                           level column still wins)</>} />
             )}
-            <p className="lib-date">Columns: {Object.entries(preview.columns).map(([f, c]) => `${FIELD_NAMES[f] || f} = "${c}"`).join("; ")}.</p>
+            <p className="text-muted">Columns: {Object.entries(preview.columns).map(([f, c]) => `${FIELD_NAMES[f] || f} = "${c}"`).join("; ")}.</p>
             {preview.errors.length > 0 && (
               <ul className="maint-list">{preview.errors.map((e, i) => <li key={i} className="maint-overdue">{e.row ? `Row ${e.row}: ` : ""}{e.error}</li>)}</ul>
             )}
             {preview.conflicts.length > 0 && (
-              <ul className="maint-list">{preview.conflicts.map((x, i) => <li key={i} className="lib-date">{x.part_number}, {x.field}: {x.why}</li>)}</ul>
+              <ul className="maint-list">{preview.conflicts.map((x, i) => <li key={i} className="text-muted">{x.part_number}, {x.field}: {x.why}</li>)}</ul>
             )}
           </>
         )}
@@ -377,10 +404,10 @@ export function PositionsFromStructureModal({ structure, onClose, onDone }) {
   const flip = (l) => { const n = new Set(chosen); n.has(l) ? n.delete(l) : n.add(l); setChosen(n); setPreview(null); };
   return (
     <FormModal title={`Positions from ${structure.part.part_number}`} submitLabel={preview ? "Create positions" : "Check it"}
-               canSubmit={every || chosen.size > 0} onClose={onClose}
+               canSubmit={every || chosen.size > 0} missing={every || chosen.size ? null : "Tick at least one level."} onClose={onClose}
                onSubmit={async () => (preview ? onDone(await positionsFromStructure(structure.part.id, opts(false)))
                  : setPreview(await positionsFromStructure(structure.part.id, opts(true))))}>
-      <p className="lib-date">Turns the structure into positions: one for each part and each one of its quantity (Pump unit 1,
+      <p className="text-muted">Turns the structure into positions: one for each part and each one of its quantity (Pump unit 1,
         Pump unit 2), tagged with the line's references, each with its part as the replacement part. Positions already there
         with the same name are used again.</p>
       <Field label="Under">
@@ -400,18 +427,18 @@ export function PositionsFromStructureModal({ structure, onClose, onDone }) {
             ))}
           </div>
         )}
-        {!every && <p className="lib-date">A part at another level (or none) is passed through: what's inside it comes in under the position above.</p>}
+        {!every && <p className="text-muted">A part at another level (or none) is passed through: what's inside it comes in under the position above.</p>}
       </fieldset>
       {preview && (
         <>
           <p>{positionsPlanSummary(preview)}</p>
           <ul className="maint-list">
             {preview.positions.slice(0, 40).map((r, i) => (
-              <li key={i} className={r.new ? undefined : "lib-date"}>{r.path}{r.tag && <span className="lib-date"> · {r.tag}</span>}
+              <li key={i} className={r.new ? undefined : "text-muted"}>{r.path}{r.tag && <span className="text-muted"> · {r.tag}</span>}
                 {!r.new && " (already there)"}</li>
             ))}
           </ul>
-          {preview.positions.length > 40 && <p className="lib-date">and {preview.positions.length - 40} more.</p>}
+          {preview.positions.length > 40 && <p className="text-muted">and {preview.positions.length - 40} more.</p>}
         </>
       )}
     </FormModal>
@@ -428,13 +455,9 @@ export function ItemPartStructureCard({ part }) {
   }, [part?.id]);
   if (!structure || !(structure.tree.children || []).length) return null;
   return (
-    <section className="card">
-      <div className="maint-head">
-        <h2>What it's made of</h2>
-        <Link to={partLink(part.id)}>{part.part_number}'s structure</Link>
-      </div>
-      <p className="lib-date">As designed: the structure of its part, {part.part_number}. Change it on the part's page.</p>
+    <Panel.Section title="What it's made of" headingLevel={2} page aside={<><Link to={partLink(part.id)}>{part.part_number}'s structure</Link></>}>
+      <p className="text-muted">As designed: the structure of its part, {part.part_number}. Change it on the part's page.</p>
       <StructureTree tree={structure.tree} showTop={false} />
-    </section>
+    </Panel.Section>
   );
 }

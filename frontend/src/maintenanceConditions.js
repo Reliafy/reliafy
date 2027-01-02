@@ -2,13 +2,14 @@
 // are exposed to, and how a condition, its value and where it comes from read.
 
 // "Outdoor", "Ambient temperature: 45 °C".
+import { roundSig } from "./format.js";
 export function conditionText(entry) {
   if (!entry) return "";
   const c = entry.condition || entry;
   const value = entry.value;
   if (value === null || value === undefined || value === "") return c.display || c.name;
   const n = Number(value);
-  const shown = Number.isFinite(n) ? (Number.isInteger(n) ? n : Number(n.toPrecision(6))) : value;
+  const shown = Number.isFinite(n) ? (Number.isInteger(n) ? n : roundSig(n, 6)) : value;
   return `${c.display || c.name}: ${shown}${c.unit ? ` ${c.unit}` : ""}`;
 }
 

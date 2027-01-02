@@ -146,7 +146,7 @@ def test_on_condition_ffi_mismatch_unevidenced_stale(session):
          "target_availability": 0.99, "unit": "h"}, A)
     ff = {"outcome": "failure_finding", "evidence": {"type": "strategy_analysis", "id": ffi.id}}
     r = _status(session, A, ff)
-    assert r["status"] == "supported" and "Check every" in r["summary"]
+    assert r["status"] == "supported" and r["summary"].startswith("Check interval: ")
 
     # Type mismatch -> inconclusive.
     mm = {"outcome": "on_condition", "evidence": {"type": "strategy_analysis", "id": ffi.id}}
@@ -269,3 +269,37 @@ def test_fixed_interval_far_longer_than_its_cost_optimum_says_so(session):
     assert "about 4 times as long" in fixed(400)["summary"]
     assert fixed(200)["status"] == "supported"  # 1.98 times: within twice
     assert fixed(150)["status"] == "supported"
+
+
+def test_a_failure_finding_task_longer_than_the_analysis_interval_is_contradicted(session):
+    """The Strategy tool's failure-finding interval is the longest that meets the availability
+    target. Exponential at 0.001/h, target 99.5%: (1 - e^(-λT)) / (λT) = 0.995 gives T ≈ 10.0 h.
+    A proof test every 4,380 h misses the target (contradicted); every 8 h meets it. The target
+    reads 99.5%, not 100%."""
+    from backend.services import strategy_store
+
+    ffi = strategy_store.save_analysis(session, "ffi", "failure_finding",
+        {"distribution_id": "exponential", "params": [{"name": "failure_rate", "value": 0.001}],
+         "target_availability": 0.995, "unit": "h"}, A)
+    t = float(ffi.results["interval"])
+    assert t == pytest.approx(10.0, abs=0.1)
+    ev = {"type": "strategy_analysis", "id": ffi.id}
+    long = _status(session, A, {"outcome": "failure_finding", "evidence": ev, "interval": 4380, "interval_unit": "h"})
+    assert long["status"] == "contradicted"
+    assert "longer than the interval that meets the availability target" in long["summary"]
+    assert "target availability 99.5%" in long["summary"]
+    short = _status(session, A, {"outcome": "failure_finding", "evidence": ev, "interval": 8, "interval_unit": "h"})
+    assert short["status"] == "supported" and "target availability 99.5%)" in short["summary"]
+
+
+def test_the_evidence_says_its_interval_at_the_figures_its_own_page_does():
+    """The decision said 5,649 hours and the analysis' page and the task 5,650: one number, one reading."""
+    from types import SimpleNamespace
+
+    from backend.maintenance.rcm_decisions import _check_replacement
+
+    found = SimpleNamespace(kind="optimal_replacement", results={
+        "beneficial": True, "optimal_time": 5649.31, "savings": 0.72, "unit": "hours"})
+    said = _check_replacement(found, want_beneficial=True, conv={"factor": 1 / 730.5, "to": "months"})["summary"]
+    assert said == "Optimal interval ≈ 5,650 hours, about 7.73 months (72% saving vs run-to-failure)."
+    assert "~5,650 hours" in _check_replacement(found, want_beneficial=False)["summary"]

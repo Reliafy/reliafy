@@ -32,6 +32,9 @@ from datetime import date
 
 import numpy as np
 
+from backend.optional import noted
+from backend.numbers import exp_interval
+
 LEVEL = 0.90
 MIN_FAILURES = 5
 MIN_SHARE = 0.02  # less than 2% of the time overdue (or on time): service timing barely varies
@@ -110,11 +113,13 @@ def covariate_fit(units: list[dict]) -> dict | None:
             lo, hi = m.param_cb("coef_0", alpha_ci=1 - LEVEL)
         b = float(np.asarray(m.params, float)[2])
     except Exception:  # noqa: BLE001 - a fit that doesn't converge gives no number, said so
+        noted("maintenance.support_fit.covariate_fit")
         return None
-    if not all(math.isfinite(v) for v in (b, lo, hi)):
+    ratio_range = exp_interval([lo, hi])
+    if not math.isfinite(b) or ratio_range is None:  # no finite range: the history can't say
         return None
     alpha, shape = (float(v) for v in np.asarray(m.params, float)[:2])
-    return {"k": math.exp(b), "range": [math.exp(float(lo)), math.exp(float(hi))],
+    return {"k": math.exp(b), "range": ratio_range,
             "method": "covariate fit (SurPyval Weibull PH, overdue as a time-varying covariate)",
             "baseline": {"alpha": alpha, "beta": shape}}
 

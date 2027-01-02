@@ -1,16 +1,15 @@
 # PanelKind
 
-The compact title line at the top of a details panel in the Explorer: the row's kind icon and its kind in words, with where it is after a "·" when that helps. "Task · TR-48 mower" after a spanner, "Failure mode" after a bolt, "Function". The file is `frontend/src/components/PanelKind.jsx`; `LevelIcon` (same file) is the icon alone, used in the tree's rows and lists.
+`LevelIcon` (`frontend/src/components/PanelKind.jsx`) is a row's kind icon: a spanner for a task, a bolt for a failure mode, a play-box for a function, a scale for a performance standard, a warning for a functional failure, an arrow for a cause. It's used in the tree's rows and lists, and as `kindIcon` on the shared `Panel`'s kind line.
+
+The kind line itself (icon, kind, "· where", with the panel's Expand, ⋯ and Close) is now drawn by `Panel` (see `panel.md`); the old `PanelKind` component and the hand-copied `rw-panel-head` it sat in are gone.
 
 ## Props
 
-- `type` — the row's kind: `fn`, `std`, `fail`, `mode`, `cause`, `task`.
-- children — the kind in words ("Task", "New task", "Failure mode").
-- `where` — optional: the position or place it's on, after a "·" in `text-secondary` at 400.
-- `title` — optional tooltip (default: the whole line when `where` is given).
+- `type`: `fn`, `std`, `fail`, `mode`, `cause`, `task`.
+- `className` (default `rw-ic`).
 
 ## Rules
 
-- One component for a task's title line on the RCM tab and the Maintenance tab, so a task reads the same in both (Derryn, 23 Nov 2026). Don't draw a kind line by hand.
-- It sits in the panel's head (`rw-panel-head`) with the panel's own buttons (Expand, ⋯, Close) at the right; the row's name is the `h2` under it.
-- `label` weight (600 here, as the head's other kind lines), `text-secondary`, 13/20; the icon is `icon-sm` (14px) in `currentColor`.
+- One icon per kind, so a task reads the same on the RCM and Maintenance tabs. Don't draw a kind icon by hand.
+- `icon-sm` (14px), in `currentColor`.

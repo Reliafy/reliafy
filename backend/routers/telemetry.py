@@ -12,6 +12,7 @@ import logging
 from fastapi import APIRouter, Body, Depends, Header, Request
 from fastapi.responses import JSONResponse, Response
 
+from backend import browser_errors
 from backend.db import get_session
 from backend.log_redaction import redact_secrets
 from backend.ratelimit import SlidingWindowLimiter
@@ -49,6 +50,8 @@ CLIENT_EVENTS = frozenset({
     # Download as Python on the model pages and the test-planning calculators.
     "model_export_python",
     "test_plan_export_python",
+    "strategy_export_python",
+    "stress_strength_export_python",
     "alt_save",
     "degradation_save",
     "rcm_create",
@@ -88,14 +91,22 @@ def client_error(
     message: str = Body(default=""),
     stack: str = Body(default=""),
     path: str = Body(default=""),
+    ref: str = Body(default=""),
+    request_id: str = Body(default=""),
     user_agent: str | None = Header(default=None, alias="user-agent"),
 ):
-    """Record a browser-side error (unhandled exception / render crash)."""
+    """Record a browser-side error (unhandled exception / render crash).
+
+    ``ref``: the reference the page showed the person; ``request_id``: the last
+    request the server failed, if any. The safe logs keep only what is code
+    (backend/browser_errors.py)."""
+    from backend.main import SPA_ROOTS
     if not _ERROR_LIMIT.allow(client_ip(request)):
         return _too_many()
     logger.error(
         "client-error path=%s ua=%s message=%s stack=%s",
         _clip(path, 300), _clip(user_agent, 300), _clip(message, 1000), _clip(stack),
+        extra=browser_errors.describe(message, stack, path, ref, request_id, SPA_ROOTS),
     )
     return {"ok": True}
 

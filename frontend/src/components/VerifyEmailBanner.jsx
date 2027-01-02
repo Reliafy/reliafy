@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useAuth } from "../AuthProvider.jsx";
-import { AUTH_DISABLED } from "../firebase.js";
+import { SELF_HOSTED } from "../firebase.js";
 
 const DISMISS_KEY = "reliafy.verifyBannerDismissed";
 
@@ -20,7 +20,7 @@ export default function VerifyEmailBanner() {
   const [dismissed, setDismissed] = useState(wasDismissed);
   const [status, setStatus] = useState(null); // null | sending | sent | checking | still | error
 
-  if (AUTH_DISABLED || !user || user.emailVerified || dismissed || !user.email) return null;
+  if (SELF_HOSTED || !user || user.emailVerified || dismissed || !user.email) return null;
   const passwordAccount = (user.providerData || []).some((p) => p?.providerId === "password");
   if (!passwordAccount) return null;
 
@@ -63,7 +63,7 @@ export default function VerifyEmailBanner() {
         {status === "still" && <span className="verify-banner-note"> Not verified yet — open the link in the email, then try again.</span>}
         {status === "error" && <span className="verify-banner-note"> That didn't work — please try again in a minute.</span>}
       </div>
-      <div className="verify-banner-actions">
+      <div className="verify-banner-actions actions">
         <button type="button" className="secondary" disabled={busy} onClick={onResend}>
           {status === "sending" ? "Sending…" : "Resend email"}
         </button>

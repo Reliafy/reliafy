@@ -1,0 +1,4 @@
+{
+ "note": "One-off table classes left for stage 2 of the table consolidation (consolidation.md, role 3): the number of files each is used in. It may only shrink: move a table onto the shared classes (src/table.css) and lower its count.",
+ "classes": {}
+}

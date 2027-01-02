@@ -43,3 +43,16 @@ test("a repairable dataset draws one line per system with its failures", async (
   await expect(view.getByTestId("lifetimes-summary")).toHaveText("4 systems · 30 failures");
   await expectHealthy(page, problems, { label: "repairable lifetimes" });
 });
+
+test("a serial typed two ways is named where the units are counted, and nothing is left out", async ({ page, problems, request }) => {
+  const content = "Belt,Hours,Failed\nBT-09,6110,0\nbt-09,6110,0\nBT-10,7100,0\nBT-11,7720,1\n";
+  const { id } = await (await request.post("/api/datasets/paste", {
+    data: { name: "Lifetimes typed two ways", content, reading: { x: "Hours", c: "Failed", unit: "Hours", not_used: ["Belt"] } },
+  })).json();
+  await page.setViewportSize({ width: 400, height: 860 });
+  await open(page, `/data/${id}`);
+  const view = page.getByRole("region", { name: "Lifetimes" });
+  await expect(view.getByTestId("lifetimes-summary")).toHaveText("4 units: 3 failed, 1 still running");
+  await expect(view).toContainText("Counted as 2 lives: rows 1 and 2, the same but for “BT-09” and “bt-09”.");
+  await expectHealthy(page, problems, { label: "lifetimes, a serial typed two ways" });
+});

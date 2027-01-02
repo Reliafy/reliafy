@@ -12,7 +12,7 @@ test("a new model is named after its distribution and its data", () => {
 });
 
 test("pasted values have no name of their own: the day stands in", () => {
-  const today = new Date(2026, 10, 12);
+  const today = new Date(Date.UTC(2026, 10, 12, 12)); // 12 Nov on the workspace clock (UTC when unset)
   assert.equal(dataName({ fileName: PASTED_FILE, today }), "Pasted values, 12 Nov 2026");
   assert.equal(defaultFitName("Weibull", { fileName: PASTED_FILE, today }), "Weibull — pasted values, 12 Nov 2026");
 });

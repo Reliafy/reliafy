@@ -1,0 +1,123 @@
+/* A job on paper (JobSheet.jsx, JobSheets.jsx). The sheet is light in either theme (data-theme on it), and every
+   box and line on it is a border, which a browser prints with its backgrounds left out. */
+
+.jsheets { max-width: 210mm; }
+.jsheet {
+  min-width: 0;
+  padding: var(--space-6);
+  background: var(--bg-surface);
+  border: 1px solid var(--border);
+  color: var(--text);
+  font-size: var(--fs-13);
+  line-height: var(--lh-13);
+}
+.jsheet :is(h2, h3, h4, p, ul, dl, figure) { margin: 0; }
+.jsheet :is(h2, h3, h4) { font-weight: 600; break-after: avoid; }
+.jsheet-head h2 { font-size: var(--fs-20); line-height: var(--lh-20); margin-bottom: var(--space-2); overflow-wrap: anywhere; }
+.jsheet h3 { font-size: var(--fs-14); line-height: var(--lh-14); }
+.jsheet h4 { font-size: var(--fs-13); line-height: var(--lh-13); }
+.jsheet section { margin-top: var(--space-4); }
+.jsheet section > * + * { margin-top: var(--space-2); }
+
+/* The table that repeats the first row on each page: no lines of its own. */
+.jsheet > table { width: 100%; table-layout: fixed; border-collapse: collapse; }
+.jsheet > table > :is(thead, tbody) > tr > td { padding: 0; border: 0; background: none; text-align: left; vertical-align: top; }
+.jsheet-strip {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--space-4);
+  padding-bottom: var(--space-1);
+  margin-bottom: var(--space-3);
+  border-bottom: 1px solid var(--border-control);
+  font-size: var(--fs-12);
+  line-height: var(--lh-12);
+}
+.jsheet-strip > span { min-width: 0; overflow-wrap: anywhere; }
+.jsheet-strip > span:last-child { flex: none; max-width: 45%; text-align: right; }
+
+.jsheet-head > div { flex: 1 1 0; min-width: 0; }
+.jsheet-code { flex: none; width: 26mm; text-align: center; font-size: var(--fs-12); line-height: var(--lh-12); }
+.jsheet-code svg { display: block; width: 26mm; height: 26mm; }
+.jsheet-code figcaption > span { display: block; margin-top: var(--space-1); }
+.jsheet-say { margin-top: var(--space-2) !important; }
+.jsheet-words { white-space: pre-wrap; overflow-wrap: anywhere; }
+
+.jsheet-rows { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-1) var(--space-4); }
+.jsheet-rows > div { display: grid; grid-template-columns: 26mm minmax(0, 1fr); gap: var(--space-2); break-inside: avoid; }
+.jsheet-rows dd { margin: 0; overflow-wrap: anywhere; }
+
+/* What must be in place first: the one box with a heavy line, so it's seen before anything is opened. */
+.jsheet-first { padding: var(--space-3); border: 2px solid var(--text); break-inside: avoid; }
+.jsheet-first ul { padding: 0; list-style: none; }
+.jsheet-first li { display: flex; gap: var(--space-2); padding: var(--space-1) 0; }
+
+.jsheet-steps { padding: 0; list-style: none; }
+.jsheet-steps > li { display: flex; gap: var(--space-2); padding: var(--space-1) 0; break-inside: avoid; }
+.jsheet-steps > li.step { padding-left: var(--space-5); }
+.jsheet-step { flex: 1 1 0; min-width: 0; display: flex; flex-wrap: wrap; justify-content: space-between; gap: 0 var(--space-4); overflow-wrap: anywhere; }
+.jsheet-bullet { flex: none; width: var(--space-4); text-align: center; }
+.jsheet-box {
+  display: inline-block;
+  flex: none;
+  width: var(--space-4);
+  height: var(--space-4);
+  margin-top: var(--space-0-5);
+  border: 1px solid var(--text);
+  font-weight: 600;
+  line-height: 1;
+  text-align: center;
+}
+.jsheet-blank { display: inline-block; width: 24mm; border-bottom: 1px solid var(--text); }
+.jsheet-blank.wide { flex: 1 1 0; min-width: 16mm; width: auto; }
+/* Room for a pen: a line to write on is 32px tall, about 8 mm. */
+.jsheet-fill { display: flex; align-items: flex-end; gap: var(--space-2); min-height: var(--space-8); break-inside: avoid; }
+.jsheet-ruled > span { display: block; height: var(--space-8); border-bottom: 1px solid var(--border-control); }
+
+.jsheet-place > h4 { padding-bottom: var(--space-1); border-bottom: 1px solid var(--border-control); }
+/* A long one goes on over the page between its steps; its name and what must be in place stay with the first. */
+.jsheet-line { padding: var(--space-2) 0; border-bottom: 1px solid var(--border-control); }
+.jsheet-line > p { break-inside: avoid; }
+.jsheet-line > p:not(:last-child) { break-after: avoid; }
+.jsheet-line > .jsheet-fill { break-before: avoid; }
+.jsheet-line > * + * { margin-top: var(--space-1) !important; }
+
+/* The shared table with a line round every cell, for a pen. */
+.jsheet section .table :is(th, td) { border: 1px solid var(--border-control); vertical-align: top; overflow-wrap: anywhere; }
+.jsheet section .table th { background: none; color: var(--text); white-space: nowrap; }
+.jsheet section .table tr { break-inside: avoid; }
+.jsheet section .table .is-blank td { height: var(--space-8); }
+/* Every table of a kind has the same columns, however short what's in them: the page in front has one a day. */
+.jsheet section .table { table-layout: fixed; }
+.jsheet .jsheet-tick-col { width: 14mm; }
+.jsheet .jsheet-short-col { width: 24mm; }
+.jsheet .jsheet-name-col { width: 40mm; }
+.jsheet-fillin { break-inside: avoid; }
+
+/* On a phone's screen; paper has its own width, whatever printed it. */
+@media screen and (max-width: 720px) {
+  .jsheet section .table { table-layout: auto; }
+  .jsheet :is(.jsheet-tick-col, .jsheet-short-col, .jsheet-name-col) { width: auto; }
+  .jsheet section .table th { white-space: normal; overflow-wrap: normal; }
+  .jsheet-fill { flex-wrap: wrap; }
+  .jsheet { padding: var(--space-4) var(--space-3); }
+  .jsheet-rows { grid-template-columns: minmax(0, 1fr); }
+  .jsheet :is(.jsheet-head, .jsheet-strip) { flex-wrap: wrap; }
+  .jsheet-head > div { flex-basis: 100%; }
+  .jsheet-strip > span:last-child { max-width: none; text-align: left; }
+}
+
+/* A page of its own, named so its margins and page numbers never reach another page's print. */
+@page job-sheet {
+  margin: 12mm 12mm 14mm;
+  @bottom-right { content: "Page " counter(page) " of " counter(pages); font: 9pt sans-serif; }
+}
+@media print {
+  /* Only the paper: the app's menu, its bars and this page's own header stay on the screen. */
+  body:has(.jsheets-page) :is(.nav, .sidebar, header, nav, .nav-help-btn), .jsheets-say { display: none !important; }
+  .jsheets-page { page: job-sheet; padding: 0; max-width: none; }
+  .jsheets { display: block !important; max-width: none; }
+  .jsheet { padding: 0; border: 0; }
+  .jsheet + .jsheet { break-before: page; }
+  /* Quiet on the screen, black on paper. */
+  .jsheet .text-muted { color: inherit; }
+}

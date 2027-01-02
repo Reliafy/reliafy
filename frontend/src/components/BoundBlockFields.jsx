@@ -38,13 +38,13 @@ export default function BoundBlockFields({ node, conditions = [], onChange, idPr
   // What each value is when not typed here: the diagram's, or a default (typed ones are this block's).
   const sources = Object.fromEntries(Object.entries(got?.sources || {}).filter(([k, s]) => s.from !== "block" && k));
   return (
-    <div className="bound-block">
+    <div className="stack">
       {error && <p className="field-error" role="alert">{error}</p>}
       {fixed.length > 0 && (
-        <p className="rim-tquiet">Fixed at its position: {fixed.map(([k, v]) => `${k} ${typeof v === "number" ? fmtRate(v) : v}`).join(", ")}.</p>
+        <p className="text-muted sm wrap-anywhere m-0">Fixed at its position: {fixed.map(([k, v]) => `${k} ${typeof v === "number" ? fmtRate(v) : v}`).join(", ")}.</p>
       )}
       {got?.problem && <p className="field-error">{got.problem}</p>}
-      {got && !got.problem && got.inputs.length === 0 && <p className="rim-tquiet">Every covariate is fixed at its position.</p>}
+      {got && !got.problem && got.inputs.length === 0 && <p className="text-muted sm wrap-anywhere m-0">Every covariate is fixed at its position.</p>}
       {got && got.inputs.length > 0 && (
         <CovariateInputs inputs={got.inputs} values={values} idPrefix={idPrefix || `bb-${node.id}`} sources={sources}
                          conditions={conditions} map={map}

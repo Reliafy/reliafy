@@ -10,6 +10,7 @@ import { plainFirstLine } from "./basisMarkdown.js";
 // the small note mark on a table row use them.
 
 import { charCount } from "./maintenanceText.js";
+import { formatCount } from "./format.js";
 
 export const NOTES_LIMIT = 4000;
 export const FUNCTION_NOTES_LIMIT = 25000;
@@ -43,7 +44,7 @@ export function notesTip(r, max = 120) {
 export function checkNotes(raw, max = NOTES_LIMIT) {
   const value = String(raw ?? "").replace(/\r\n?/g, "\n").trim();
   const c = charCount(value, { max });
-  if (c.over) return { error: `Notes are at most ${max.toLocaleString("en-AU")} characters; these are ${c.n.toLocaleString("en-AU")}. Shorten them.` };
+  if (c.over) return { error: `Notes are at most ${formatCount(max)} characters; these are ${formatCount(c.n)}. Shorten them.` };
   return { value };
 }
 

@@ -12,11 +12,14 @@
 // the server's roll-up, Maintenance.subtree_ids, never another asset's). Pure functions, tested in
 // explorerTasks.test.js; the cells are drawn by TaskTreeTable.jsx.
 
+import { partUnit } from "./partUnits.js";
 import { counted } from "./menuStandard.js";
-import { cellText, costWhere, fromRcm, kindText, money } from "./lsaTab.js";
+import { cellText, costWhere, fromRcm, kindText, money, tradeText } from "./lsaTab.js";
+import { costCellText } from "./taskCosts.js";
 import { sig } from "./positionForecast.js";
-import { formatDate } from "./dates.js";
+import { formatDay } from "./dates.js";
 import { packageExtras, taskExtras } from "./taskExtras.js";
+import { formatCount, formatDecimals } from "./format.js";
 
 export const TASK_TYPE = "mtask";
 export const isTaskRow = (r) => r?.type === TASK_TYPE;
@@ -38,17 +41,19 @@ export const extraKey = (taskId, section, i = 0) => `MX:${taskId}:${section}:${i
 // Any of the Maintenance tab's own rows (a task, a package, a reference, a task's extra).
 export const isMaintRow = (r) => isTaskRow(r) || isPackageRow(r) || isPackageRef(r) || r?.type === EXTRA_TYPE;
 
-// Next due is the first column (a level's roll-up runs on after its soonest next due) and sorts.
+// Next due is the first column (a level's roll-up runs on after its soonest next due) and sorts. Each
+// column's least width holds its heading with its filter, and Next due's "30 Nov 2026 · overdue", so the
+// word is never cut to its "…"; `head`: the heading in the table, where the whole label is too long.
 export const TASK_COLUMNS = [
-  { id: "due", label: "Next due", width: 132, min: 112, sort: true, sortWords: ["soonest first", "latest first"],
+  { id: "due", label: "Next due", width: 162, min: 160, sort: true, sortWords: ["soonest first", "latest first"],
     title: "When it's next due, only when that's known: blank when there's no record to count from (overdue in red)" },
-  { id: "interval", label: "Interval", width: 140, min: 112, title: "How often it's done, or what raises it" },
-  { id: "cost", label: "Cost each time", width: 120, min: 112, num: true, title: "What it costs each time it's done: typed on the task, or from its LSA" },
+  { id: "interval", label: "Interval", width: 140, min: 100, title: "How often it's done, or what raises it" },
+  { id: "cost", label: "Cost each time", head: "Cost each", width: 120, min: 104, num: true, title: "What it costs each time it's done: typed on the task, or from its LSA" },
   { id: "trade", label: "Trade", width: 110, min: 90, title: "Who does it" },
   // Derryn, 22 Nov 2026: "There should be a 'packaged' column": the package it's in, a link to it.
-  { id: "package", label: "Packaged", width: 170, min: 116, title: "The work package it's in (click to open it), or blank when it's in none" },
-  { id: "from", label: "From", width: 210, min: 120, title: "Where it came from: an RCM decision, or added directly (and why)" },
-  { id: "kind", label: "Kind", width: 140, min: 100, title: "On condition, fixed interval or failure finding; a task raised by an event says which" },
+  { id: "package", label: "Packaged", width: 170, min: 108, title: "The work package it's in (click to open it), or blank when it's in none" },
+  { id: "from", label: "From", width: 210, min: 100, title: "Where it came from: an RCM decision, or added directly (and why)" },
+  { id: "kind", label: "Kind", width: 140, min: 96, title: "On condition, replace at age or failure finding; a task raised by an event says which" },
 ];
 export const TASK_TREE_HEAD = "Position, and its tasks";
 
@@ -91,7 +96,7 @@ export function graftTasks(display, tasks = [], { prune = false, packages = null
         key, type: TASK_TYPE, parent: pk, kids: extras.map((x) => x.key), depth: p.depth + 1, own: noStatus(), sum: noStatus(),
         ref: {
           name: t.name, task: t, position_id: pk,
-          search: [t.name, t.package?.name, t.trade, cellText(t, "from"), kindText(t)].filter(Boolean).join(" ").toLowerCase(),
+          search: [t.name, t.package?.name, tradeText(t), cellText(t, "from"), kindText(t)].filter(Boolean).join(" ").toLowerCase(),
         },
       });
       for (const x of extras) {
@@ -179,7 +184,7 @@ export function graftTasks(display, tasks = [], { prune = false, packages = null
   return out;
 }
 
-const count = (n, one, many = `${one}s`) => `${n.toLocaleString("en-AU")} ${n === 1 ? one : many}`;
+const count = (n, one, many = `${one}s`) => `${formatCount(n)} ${n === 1 ? one : many}`;
 
 // A level's roll-up: the tasks at and below it ("7 tasks at and below · 1 overdue"); open, its own
 // first ("2 here · 7 at and below"). "No tasks here or below" when there are none.
@@ -188,10 +193,10 @@ export function rollupText(r, open = false) {
   const own = r.tsum;
   const all = r.tall || own;
   if (!all.tasks) return "No tasks here or below";
-  const late = (all.overdue ? ` · ${all.overdue.toLocaleString("en-AU")} overdue` : "")
+  const late = (all.overdue ? ` · ${formatCount(all.overdue)} overdue` : "")
     + (all.packages ? ` · ${count(all.packages, "package")}` : "");
   if (all.tasks === own.tasks) return `${count(all.tasks, "task")} here${late}`;
-  if (open && own.tasks) return `${own.tasks.toLocaleString("en-AU")} here · ${count(all.tasks, "task")} at and below${late}`;
+  if (open && own.tasks) return `${formatCount(own.tasks)} here · ${count(all.tasks, "task")} at and below${late}`;
   return `${count(all.tasks, "task")} at and below${late}`;
 }
 
@@ -206,8 +211,8 @@ export function taskCell(t, col) {
     case "due": return dueCell(nextOf(t));
     case "cost": return t.cost?.amount == null
       ? { text: "", blank: "Not set", title: costWhere(t.cost) }
-      : { text: money(t.cost.amount), title: `${money(t.cost.amount)} each time. ${costWhere(t.cost)}` };
-    case "trade": return { text: t.trade || "" };
+      : { text: costCellText(t.cost, money), title: `${money(t.cost.amount)} each time. ${costWhere(t.cost)}` };
+    case "trade": return { text: tradeText(t) };
     case "package": return t.package ? { text: t.package.name, title: `In ${t.package.name}: click to open it` }
       : { text: "", blank: t.why_not ? "On its own" : "", title: t.why_not ? `Stays on its own: ${t.why_not}` : "" };
     case "from": return { text: cellText(t, "from") };
@@ -323,7 +328,7 @@ export const TASK_FACETS = [
   { id: "cost", col: "cost", label: "Cost each time",
     of: (t) => (t.cost?.amount != null ? { value: "set", label: "Cost set", order: 0 } : { value: "", label: "Not set", order: 1 }) },
   { id: "trade", col: "trade", label: "Trade",
-    of: (t) => (t.trade ? { value: t.trade, label: t.trade } : { value: "", label: "No trade", order: Infinity }) },
+    of: (t) => (tradeText(t) ? { value: tradeText(t), label: tradeText(t) } : { value: "", label: "No trade", order: Infinity }) },
   { id: "package", col: "package", label: "Packaged",
     of: (t) => (t.package ? { value: t.package.id, label: t.package.name }
       : t.why_not ? { value: "-", label: "Can't join a package", order: Infinity } : { value: "", label: "In no package", order: Infinity - 1 }) },
@@ -510,8 +515,8 @@ export function packageHomes(display, tasks = [], packages = []) {
 // A package's next visit (an ISO day), or null.
 export const nextVisit = (pkg) => (typeof pkg?.next_visit === "string" ? pkg.next_visit : pkg?.next_visit?.on || null);
 
-// What a package row says in the table's columns: how often, its next visit, what a visit costs
-// (its tasks' costs each time, added up), its trade, and how many tasks it holds.
+// What a package row says in the table's columns: how often, its next visit, what a visit costs (its
+// tasks' costs each time, its call-out and a shutdown's cost, added up), its trade, and how many tasks it holds.
 export function packageCell(r, col) {
   const p = r.ref.pkg;
   const tasks = r.ref.tasks || [];
@@ -520,15 +525,19 @@ export function packageCell(r, col) {
     case "due": return dueCell(packageNext(p));
     case "cost": {
       const priced = tasks.filter((t) => t.cost?.amount != null);
-      if (!priced.length) return { text: "", blank: "Not set", title: "None of its tasks has a cost each time yet" };
+      const own = [["its call-out", p.visit_cost], ["the shutdown", p.shutdown?.cost]].filter(([, v]) => v != null);
+      if (!priced.length && !own.length) return { text: "", blank: "Not set", title: "None of its tasks has a cost each time yet" };
       const sum = priced.reduce((n, t) => n + Number(t.cost.amount), 0);
+      const total = money(own.reduce((n, [, v]) => n + Number(v), sum));
       const part = priced.length < tasks.length ? ` (${priced.length} of its ${tasks.length} tasks priced)` : "";
-      return { text: money(sum), title: `${money(sum)} a visit if every task is on it: its tasks' costs each time added up${part}` };
+      const says = own.length ? `: ${[...(priced.length ? [`its tasks ${money(sum)}`] : []), ...own.map(([what, v]) => `${what} ${money(Number(v))}`)].join(", ")}`
+        : ": its tasks' costs each time added up";
+      return { text: total, title: `${total} a visit if every task is on it${says}${part}` };
     }
     case "trade": return { text: p.trade || "" };
     case "package": {
       const n = tasks.length;
-      const more = r.ref.outside ? ` · ${r.ref.outside.toLocaleString("en-AU")} on other assets` : "";
+      const more = r.ref.outside ? ` · ${formatCount(r.ref.outside)} on other assets` : "";
       return { text: `${count(n, "task")}${more}`, title: r.ref.outside
         ? `${count(n, "task")} on this asset; ${count(r.ref.outside, "more task")} on other assets, not shown here (the tree shows one asset)`
         : `${count(n, "task")}: open the package to see them` };
@@ -559,7 +568,7 @@ export function taskParts(task) {
 
 // "6 × Spin-on oil filter, 12 L Engine oil" (a count says ×; "each" is a count).
 const COUNTED = new Set(["", "each", "ea", "no", "pcs", "piece", "pieces"]);
-export const partsText = (parts) => parts.map((x) => `${sig(x.qty)}${COUNTED.has(String(x.unit).toLowerCase()) ? " ×" : ` ${x.unit}`} ${x.name}`).join(", ");
+export const partsText = (parts) => parts.map((x) => `${sig(x.qty)}${COUNTED.has(String(x.unit).toLowerCase()) ? " ×" : ` ${partUnit(x.qty, x.unit)}`} ${x.name}`).join(", ");
 
 // A package row's menu, and a reference's.
 export const PKG_OPEN = "mpkg-open";
@@ -593,11 +602,15 @@ export function packageNext(p) {
 }
 
 // "5 Dec 2026", the one date format (dates.js): a day as written, whatever the browser's language.
-export const dayWords = (iso) => (iso ? formatDate(String(iso).slice(0, 10)) : "");
+export const dayWords = (iso) => (iso ? formatDay(iso) : "");
 const UNIT_SHORT = { hours: "h", hour: "h", h: "h" };
 // "at 1,250 h" (a reading's unit as the counter says it).
 export const readingWords = (n) => (n?.at_reading == null ? ""
-  : `at ${Number(n.at_reading).toLocaleString("en-GB", { maximumFractionDigits: 1 })} ${UNIT_SHORT[String(n.unit || "").toLowerCase()] || n.unit || ""}`.trim());
+  : `at ${formatDecimals(n.at_reading, { max: 1 })} ${UNIT_SHORT[String(n.unit || "").toLowerCase()] || n.unit || ""}`.trim());
+
+// With no record of when it was last done, the date Orders, Home and the RCM count to: "Counted from
+// the day it was added: 6 Jan 2027" ("" when there's none).
+export const countedText = (n) => (n?.counted && !n.on ? `Counted from the day it was added: ${dayWords(n.counted)}` : "");
 
 // What a Next due cell says: {text, overdue, title, blank}. A date ("5 Dec 2026"), the reading
 // ("at 1,250 h"), or blank (—) with why in the tooltip.
@@ -608,7 +621,7 @@ export function dueCell(n) {
       title: [n.overdue ? "Overdue" : null, at ? `Due ${at}` : null, n.basis].filter(Boolean).join(". ") };
   }
   if (n?.at_reading != null) return { text: readingWords(n), words: readingWords(n), overdue: false, title: n.why || "" };
-  return { text: "", words: "", overdue: false, blank: true, title: n?.why || "Not known" };
+  return { text: "", words: "", overdue: false, blank: true, title: [n?.why || "Not known", countedText(n)].filter(Boolean).join(". ") };
 }
 
 // The sooner of two known next dues (a level's roll-up): a date beats none; `name` says whose.
@@ -692,6 +705,19 @@ export function openInItem(r, opts = {}) {
     items: OPEN_IN.map(({ id, label, title }) => ({ id, label, title })) }];
 }
 
+// The visible Forecast › links on a position's Summary and Operations tabs: the same Open in
+// addresses as the row menu's, Cost first (the question most asked), then Spares and Hours. The
+// tool stays in the left menu; this only makes the way there visible. [] for anything but a
+// position on an asset (a design's rows have no forecasts).
+const FORECAST_ORDER = ["open-in-costs", "open-in-spares", "open-in-hours"];
+export function forecastLinks(r, root = null, opts = {}) {
+  if (r?.type !== "pos" || !openInSource(r, opts)) return [];
+  return FORECAST_ORDER.map((id) => {
+    const it = OPEN_IN.find((x) => x.id === id);
+    return { id, label: it.label.replace(" forecast", ""), title: it.title, to: openInLink(r, id, root, opts) };
+  });
+}
+
 // Where an Open in item goes: the tool's address, filled in from the row (`root`: the asset opened).
 export function openInLink(r, id, root = null, opts = {}) {
   const src = openInSource(r, opts);
@@ -699,5 +725,7 @@ export function openInLink(r, id, root = null, opts = {}) {
   if (!src || !it) return null;
   const q = new URLSearchParams({ from: `${src.kind}:${src.id}` });
   if (root) q.set("root", root);
+  // The tab it was opened from, so the forecast's way back is to there.
+  if (it.view && opts.tab) q.set("tab", opts.tab);
   return `${it.view ? `/forecasts/${it.view}` : "/strategy/replacement"}?${q}`;
 }

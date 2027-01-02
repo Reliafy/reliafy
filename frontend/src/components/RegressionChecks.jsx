@@ -1,25 +1,25 @@
 import { useEffect, useState } from "react";
 import Modal from "./Modal.jsx";
+import Panel from "./Panel.jsx";
 import Plot from "./Plot.jsx";
 import Chip from "./ui/Chip.jsx";
 import SegmentedControl from "./ui/SegmentedControl.jsx";
 import { getModelDiagnostics, getResiduals } from "../api.js";
-import { formatNumber } from "../format.js";
+import { formatCount, formatNumber } from "../format.js";
 import { COLORWAY, referenceShape } from "../plotTheme.js";
 import { unitInText } from "./unitText.js";
 import "./RegressionChecks.css";
 import ScrollCue from "./ui/ScrollCue.jsx";
 import { levelPct } from "../levels.js";
+import { ownHazardsTest, pText } from "../modelChecks.js";
 
 // "Does the model hold?" (#61), beside "How good is this model?" in a
-// regression model's Validation tab: a plain verdict on each check first —
-// the proportional-hazards test, robust standard errors, ties and strata —
+// regression model's Validation tab: each check's result as numbers (no
+// reading of it) — the proportional-hazards test, robust standard errors, ties and strata —
 // with the test table, the residual plots and the robust intervals in a
 // dialog. Every number is SurPyval's (diagnose(), summary(robust=True),
 // compute_residuals); ``diagnostics`` is stored with the fit, or fetched for
 // a model saved before it (``modelId``).
-
-const TONE = { good: "success", caveat: "warning" };
 
 export const fmtP = (p) => (p == null ? "—" : p < 0.001 ? "< 0.001" : formatNumber(p, { sig: 2 }));
 
@@ -42,13 +42,17 @@ function useDiagnostics(diagnostics, modelId) {
   return { d: diagnostics || fetched, loading: needsFetch && !fetched && !error, error };
 }
 
-function Verdict({ check }) {
+// The proportional-hazards test's result at its level: which covariates have p below it.
+function PhResult({ ph }) {
+  const flagged = ph.flagged || [];
+  const below = ph.global?.p != null && ph.global.p < ph.alpha;
   return (
     <div className="checks-verdict">
       <span className="checks-title">
-        <Chip tone={TONE[check.tone] || "neutral"}>{check.title}</Chip>
+        <Chip tone={below || flagged.length ? "warning" : "neutral"}>
+          {flagged.length ? `p < ${ph.alpha}: ${flagged.join(", ")}` : `No covariate with p < ${ph.alpha}`}
+        </Chip>
       </span>
-      <p className="vread">{check.reading}</p>
     </div>
   );
 }
@@ -59,66 +63,70 @@ export default function RegressionChecks({ diagnostics, modelId, residualsPath, 
 
   let body;
   if (loading) {
-    body = <div className="vrow"><p className="vread">Running the checks…</p></div>;
+    body = <div className="vrow"><p className="vread text-muted sm">Running the checks…</p></div>;
   } else if (!d || error) {
     body = (
       <div className="vrow">
-        <p className="vread"><b>Not available.</b> {error ? "The checks couldn't be loaded." : "Not run for this model."}</p>
+        <p className="vread text-muted sm"><b>Not available.</b> {error ? "The checks couldn't be loaded." : "Not run for this model."}</p>
       </div>
     );
   } else {
     const ph = d.ph_test || {};
     const rob = d.robust;
+    // Inspection windows: the model's own test answers, as the table under this panel has it.
+    const own = ph.available ? null : ownHazardsTest(d.model_checks);
+    const said = own || ph;
     body = (
       <>
         <div className="vrow">
           <div className="vrow-head">
-            <span className="gk">
+            <span className="vkey">
               Proportional hazards
-              <span className="vterm">{!ph.available && rob && rob.reason === ph.reason ? "test and robust errors" : "Grambsch-Therneau test"}</span>
+              <span className="vterm text-muted xs">{own ? own.test : !ph.available && rob && rob.reason === ph.reason ? "test and robust errors" : "Grambsch-Therneau test"}</span>
             </span>
-            {ph.available && <span className="gv">p {ph.global.p < 0.001 ? "" : "= "}{fmtP(ph.global.p)}</span>}
+            {said.available && <span className="vval">{own ? pText(own.global.p) : <>p {ph.global.p < 0.001 ? "" : "= "}{fmtP(ph.global.p)}</>}</span>}
           </div>
-          {ph.available ? (
+          {said.available ? (
             <>
-              <Verdict check={ph} />
-              {ph.source_note && <div className="vsub">{ph.source_note}</div>}
+              <PhResult ph={said} />
+              {own && ph.reason && <div className="vsub text-muted xs">Grambsch-Therneau test: {ph.reason[0].toLowerCase() + ph.reason.slice(1)}</div>}
+              {ph.source_note && <div className="vsub text-muted xs">{ph.source_note}</div>}
             </>
           ) : (
-            <p className="vread">{(ph.reason || "Not available.").replace(/^Not available:\s*/, "")}</p>
+            <p className="vread text-muted sm">{(ph.reason || "Not available.").replace(/^Not available:\s*/, "")}</p>
           )}
         </div>
         {/* Said once: a stratified fit has neither, for the same reason. */}
-        {rob && !(!rob.available && rob.reason === ph.reason) && (
+        {rob && (own || rob.available || rob.reason !== ph.reason) && (
           <div className="vrow">
             <div className="vrow-head">
-              <span className="gk">
+              <span className="vkey">
                 Robust standard errors
-                <span className="vterm">{rob.cluster ? `clustered by ${rob.cluster}` : "sandwich"}</span>
+                <span className="vterm text-muted xs">{rob.cluster ? `clustered by ${rob.cluster}` : "sandwich"}</span>
               </span>
               {rob.available && rob.max_change != null && (
-                <span className="gv">{Math.abs(rob.max_change) < 0.005 ? "same" : `up to ${Math.round(Math.abs(rob.max_change) * 100)}% apart`}</span>
+                <span className="vval">{Math.abs(rob.max_change) < 0.005 ? "same" : `up to ${Math.round(Math.abs(rob.max_change) * 100)}% apart`}</span>
               )}
             </div>
-            {rob.available ? <Verdict check={rob} /> : <p className="vread">{rob.reason}</p>}
+            {!rob.available && <p className="vread text-muted sm">{rob.reason}</p>}
           </div>
         )}
         {d.strata && (
           <div className="vrow">
             <div className="vrow-head">
-              <span className="gk">Strata</span>
-              <span className="gv">{d.strata.column}</span>
+              <span className="vkey">Strata</span>
+              <span className="vval">{d.strata.column}</span>
             </div>
-            <p className="vread">{d.strata.reading}</p>
+            <p className="vread text-muted sm">{d.strata.reading}</p>
           </div>
         )}
         {d.ties && (
           <div className="vrow">
             <div className="vrow-head">
-              <span className="gk">Tied failure times</span>
-              <span className="gv">{d.ties.label}</span>
+              <span className="vkey">Tied failure times</span>
+              <span className="vval">{d.ties.label}</span>
             </div>
-            <p className="vread">{d.ties.reading}</p>
+            <p className="vread text-muted sm">Shared failure times: {formatCount(Number(d.ties.shared_times ?? 0))}</p>
           </div>
         )}
         {(ph.available || rob?.available) && (
@@ -133,20 +141,19 @@ export default function RegressionChecks({ diagnostics, modelId, residualsPath, 
   }
 
   return (
-    <div className="gof-metrics-card validation-card">
-      <div className="gofh">Does the model hold?</div>
+    <Panel mode="inline" compact className="validation-card" title="Does the model hold?">
       {body}
       {open && d && (
         <ChecksModal d={d} residualsPath={residualsPath} unit={unit} onClose={() => setOpen(false)} />
       )}
-    </div>
+    </Panel>
   );
 }
 
 function PhTable({ ph }) {
   return (
-    <ScrollCue className="rs-table-wrap">
-      <table className="mini-table checks-table">
+    <ScrollCue className="rs-table-wrap checks-wrap">
+      <table className="table table-compact table-numbers">
         <thead>
           <tr><th>Covariate</th><th>χ²</th><th>df</th><th>p</th></tr>
         </thead>
@@ -173,8 +180,8 @@ function PhTable({ ph }) {
 
 function RobustTable({ rob }) {
   return (
-    <ScrollCue className="rs-table-wrap">
-      <table className="mini-table checks-table">
+    <ScrollCue className="rs-table-wrap checks-wrap">
+      <table className="table table-compact table-numbers">
         <thead>
           <tr><th>Covariate</th><th>Hazard ratio</th><th>Std error</th><th>Robust</th><th>Robust {levelPct(rob.ci_level ?? 0.95)} interval</th><th>p (robust)</th></tr>
         </thead>
@@ -227,9 +234,9 @@ function ResidualPlots({ path, ph, unit }) {
     };
   }, [path]);
   if (!path) return null;
-  if (error) return <p className="hint">Couldn't load the residuals: {error}</p>;
-  if (!res) return <p className="muted-line">Computing the residuals…</p>;
-  if (!res.available) return <p className="muted-line">{res.reason}</p>;
+  if (error) return <p className="text-muted">Couldn't load the residuals: {error}</p>;
+  if (!res) return <p className="text-muted">Calculating the residuals…</p>;
+  if (!res.available) return <p className="text-muted">{res.reason}</p>;
 
   const u = unit ? ` (${unitInText(unit)})` : "";
   const pOf = Object.fromEntries((ph?.rows || []).map((r) => [r.covariate, r.p]));
@@ -240,7 +247,7 @@ function ResidualPlots({ path, ph, unit }) {
     <>
       <SegmentedControl label="Residuals" size="sm" className="resid-tabs" value={kind} onChange={setKind}
                         options={KINDS} />
-      <p className="muted-line" style={{ margin: "0 0 10px" }}>{KIND_TEXT[kind]}</p>
+      <p className="text-muted" style={{ margin: "0 0 10px" }}>{KIND_TEXT[kind]}</p>
       {kind === "schoenfeld" ? (
         <div className="resid-grid">
           {res.schoenfeld.map((s, i) => {
@@ -249,7 +256,7 @@ function ResidualPlots({ path, ph, unit }) {
             return (
               <div className="resid-panel" key={s.covariate}>
                 <p className="resid-name">{s.covariate}</p>
-                <p className="resid-p">
+                <p className="resid-p text-muted xs">
                   Coefficient {formatNumber(s.coef, { sig: 3 })}
                   {p != null && <> · test p {p < 0.001 ? "" : "= "}{fmtP(p)}</>}
                 </p>
@@ -278,9 +285,9 @@ function ResidualPlots({ path, ph, unit }) {
           download={`${kind === "martingale" ? "Martingale" : "Deviance"} residuals`}
         />
       )}
-      {res.source_note && <p className="muted-line">{res.source_note}</p>}
+      {res.source_note && <p className="text-muted">{res.source_note}</p>}
       {res.n > res.martingale.x.length && kind !== "schoenfeld" && (
-        <p className="muted-line">{res.martingale.x.length.toLocaleString()} of {res.n.toLocaleString()} units shown, spread evenly.</p>
+        <p className="text-muted">{formatCount(res.martingale.x.length)} of {formatCount(res.n)} units shown, spread evenly.</p>
       )}
     </>
   );
@@ -299,12 +306,12 @@ function ChecksModal({ d, residualsPath, unit, onClose }) {
       {ph.available && (
         <section className="checks-section">
           <h3>Proportional-hazards test</h3>
-          <Verdict check={ph} />
+          <PhResult ph={ph} />
           <PhTable ph={ph} />
-          <p className="muted-line">
-            Grambsch-Therneau test on the scaled Schoenfeld residuals, against the Kaplan-Meier time scale. A p
-            below {ph.alpha} says that covariate's effect changes over time; the GLOBAL row tests them all
-            together. {ph.source_note || ""}
+          <p className="text-muted">
+            Grambsch-Therneau test on the scaled Schoenfeld residuals, against the Kaplan-Meier time scale. Null
+            hypothesis: the covariate's effect is constant over time; p below {ph.alpha} is marked; the GLOBAL row
+            tests them all together. {ph.source_note || ""}
           </p>
         </section>
       )}
@@ -317,9 +324,8 @@ function ChecksModal({ d, residualsPath, unit, onClose }) {
       {rob?.available && (
         <section className="checks-section">
           <h3>Robust standard errors</h3>
-          <Verdict check={rob} />
           <RobustTable rob={rob} />
-          <p className="muted-line">
+          <p className="text-muted">
             Sandwich (Lin-Wei) standard errors{rob.cluster ? `, clustered by ${rob.cluster} (${rob.n_clusters} groups)` : ""}:
             they stay valid when rows aren't independent (several rows from one unit, units grouped by site).
           </p>

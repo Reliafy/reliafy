@@ -100,12 +100,13 @@ for (const [width, height] of [[1440, 900], [400, 860]]) {
     expect(await sideways(page)).toBeLessThanOrEqual(0);
 
     // Built items: on the product's Summary; Build an item checks first, then builds.
+    // Its own count is the first: Revisions, a section inside it, has one too.
     const built = page.getByRole("region", { name: "Built items", exact: true });
     // The count shows once the items have loaded. On a busy CI runner (four workers on one
     // server) that request has taken over 10 s, so wait for it to finish first.
     await expect(built.getByText("Loading…")).toHaveCount(0, { timeout: 45_000 });
-    await expect(built.locator(".psec-count")).toHaveText(/^\d+$/);
-    const before = Number(await built.locator(".psec-count").textContent());
+    await expect(built.locator(".psec-count").first()).toHaveText(/^\d+$/);
+    const before = Number(await built.locator(".psec-count").first().textContent());
     expect(before).toBeGreaterThanOrEqual(3);
     await built.scrollIntoViewIfNeeded();
     await shot(page, `${w}-product-items`);
@@ -114,17 +115,33 @@ for (const [width, height] of [[1440, 900], [400, 860]]) {
     await built.getByRole("button", { name: "Build an item…" }).click();
     const dialog = page.getByRole("dialog", { name: /Build an item/ });
     await dialog.getByLabel("Serial number").fill(serial);
+    // The day it was built (#1003): no default, so its parts don't count as new today.
+    await dialog.getByRole("textbox", { name: "Built on", exact: true }).fill("02/06/2025");
+    await dialog.getByRole("textbox", { name: "Built on", exact: true }).press("Tab");
     await dialog.getByRole("button", { name: "Check" }).click();
     await expect(dialog).toContainText(/\d+ positions/);
+    await expect(dialog).toContainText("fitted new at the top on 2 Jun 2025");
     await expect(dialog.locator(".pp-paths")).toContainText(`· ${serial} › Drive › Motor 1`);
     await shot(page, `${w}-build-dry-run`);
     await dialog.getByRole("button", { name: "Build item" }).click();
     await expect(dialog).toBeHidden({ timeout: 120000 }); // copies the design's tree: slow on a busy machine
-    await expect(built.locator(".psec-count")).toHaveText(String(before + 1), { timeout: 60000 });
+    await expect(built.locator(".psec-count").first()).toHaveText(String(before + 1), { timeout: 60000 });
     await expect(page.locator(".pp-said")).toContainText(`Built ${SMOKE_PRODUCT}`);
+    // Several at once: a run of serials, checked together and built one after another.
+    await built.getByRole("button", { name: "Build an item…" }).click();
+    await dialog.getByLabel("Serial number").fill(`${serial}-01 to ${serial}-03`);
+    await dialog.getByRole("checkbox", { name: "Date unknown" }).check();
+    await dialog.getByRole("button", { name: "Check" }).click();
+    await expect(dialog).toContainText(`3 items: ${serial}-01, ${serial}-02, ${serial}-03`, { timeout: 30000 });
+    await shot(page, `${w}-build-several`);
+    await dialog.getByRole("button", { name: "Build 3 items" }).click();
+    await expect(dialog).toBeHidden({ timeout: 120000 });
+    await expect(built.locator(".psec-count").first()).toHaveText(String(before + 4), { timeout: 60000 });
+    await expect(page.locator(".pp-said")).toContainText(`Built 3 items (${serial}-01, ${serial}-02 and ${serial}-03)`);
     // The same serial again: refused, in plain words.
     await built.getByRole("button", { name: "Build an item…" }).click();
     await dialog.getByLabel("Serial number").fill(serial);
+    await dialog.getByRole("checkbox", { name: "Date unknown" }).check();
     await dialog.getByRole("button", { name: "Check" }).click();
     await expect(dialog).toContainText(`Serial ${serial} is already used by an item of`);
     await dialog.getByRole("button", { name: "Cancel" }).click();
@@ -168,14 +185,17 @@ for (const [width, height] of [[1440, 900], [400, 860]]) {
     await shot(page, `${w}-product-parts`);
     expect(await sideways(page)).toBeLessThanOrEqual(0);
 
-    // The item's own page, from the product's Built items: under Items, with its product.
+    // An item built from it, from the product's Built items: its tree, with its hours and missions, and its own
+    // page (Its details) beside it: under Items, with its product.
     await open(page, `/products/${product.id}?tab=items`);
     await expect(page).not.toHaveURL(/tab=items/);
     if (phone) await page.getByRole("treeitem", { name: NAME }).first().click();
-    await page.getByRole("region", { name: "Built items", exact: true }).getByRole("link", { name: "0007", exact: true }).click();
+    const own = page.getByRole("region", { name: "Built items", exact: true }).getByRole("row", { name: /0007/ });
+    await expect(own.getByRole("link", { name: "0007", exact: true })).toHaveAttribute("href", /\/asset-register\/explorer\?arrange=positions&root=/);
+    await own.getByRole("link", { name: "Its details" }).click();
     await expect(page).toHaveURL(/\/asset-register\/items\//);
     await expect(page.getByRole("heading", { level: 1 })).toContainText("· 0007");
-    await expect(page.getByRole("link", { name: "Its tree" })).toBeVisible();
+    await expect(page.getByRole("link", { name: "Its tree", exact: true })).toBeVisible();
     await shot(page, `${w}-item-page`);
     expect(await sideways(page)).toBeLessThanOrEqual(0);
     await expectHealthy(page, problems, { label: `products ${w}` });
@@ -216,7 +236,7 @@ for (const [width, height] of [[1440, 900], [400, 860]]) {
     const menu = page.getByRole("menu", { name: new RegExp(`^Actions for ${SMOKE_PRODUCT}`) });
     // As on the Explorer's FME(C)A tab: the general section, Add function, Import worksheet… (Export CSV and
     // Print view under More ›), Delete… last.
-    await expect(menu.getByRole("menuitem")).toHaveText(["Open", /^Rename…/, /^Move to…/, "Focus", "Pin this branch", "Copy link", "Add function", "Import worksheet…", "More", "Delete…"]);
+    await expect(menu.getByRole("menuitem")).toHaveText(["Open", /^Rename…/, /^Move to…/, "Focus", "Pin this branch", "Copy link", "Add function", /^Import worksheet…/, "More", "Delete…"]);
     await page.keyboard.press("Escape");
     // The RCM tab: Focus on incomplete rows on the design (the winding mode has no decision, on purpose).
     await page.getByRole("tab", { name: "RCM" }).click();
@@ -231,7 +251,7 @@ for (const [width, height] of [[1440, 900], [400, 860]]) {
     await top.locator(".tt-tree").click({ button: "right" });
     await (await subItem(page, menu, "More", "Print view")).click();
     await expect(page).toHaveURL(new RegExp(`/asset-register/positions/${product.id}/fmea$`));
-    const sheet = page.locator("table.fm-sheet");
+    const sheet = page.locator(".fm-print table");
     await expect(sheet).toBeVisible();
     await expect(sheet.getByRole("row", { name: /Bearing seizure/ }).first()).toContainText("216");
     await shot(page, `${width}-product-fmea-print`);
@@ -279,7 +299,7 @@ test("Assets offers no ready-made product", async ({ page, problems }) => {
   for (const [width, height] of [[1440, 900], [400, 860]]) {
     await page.setViewportSize({ width, height });
     await open(page, "/asset-register");
-    const empty = page.locator(".section-empty");
+    const empty = page.locator(".empty-state");
     await expect(empty).toContainText("No assets yet");
     await expect(empty).not.toContainText(/quadcopter|sample/i);
     await expect(empty.getByRole("button", { name: "New asset" })).toBeVisible();
@@ -298,7 +318,7 @@ test("the Products empty state offers New product and the guide", async ({ page,
   for (const [width, height] of [[1440, 900], [400, 860]]) {
     await page.setViewportSize({ width, height });
     await open(page, "/products");
-    const empty = page.locator(".section-empty");
+    const empty = page.locator(".empty-state");
     await expect(empty).toContainText("No products yet");
     await expect(empty.getByRole("button", { name: "New product" })).toBeVisible();
     await expect(empty).not.toContainText(/quadcopter/i);
@@ -327,13 +347,13 @@ for (const [width, height] of [[1440, 900], [400, 860]]) {
       await expect(page.getByRole("button", { name: action }).first()).toBeVisible();
       await expect(page.getByRole("searchbox")).toHaveCount(1);
       await expect(page.locator(".section-tablebar .count")).toHaveText(/\d/);
-      await expect(page.locator("table.reg-table")).toHaveCount(1);
-      await expect(page.locator("table.reg-table thead th").first()).toHaveText(first);
-      await expect(page.locator("table.reg-table tbody tr.lib-row").first()).toBeVisible();
+      await expect(page.locator(".reg-list table")).toHaveCount(1);
+      await expect(page.locator(".reg-list table thead th").first()).toHaveText(first);
+      await expect(page.locator(".reg-list table tbody tr.is-clickable").first()).toBeVisible();
       // No links line under the header (Parts and stock and Classes are tabs of the tree, hidden for now).
       await expect(page.getByRole("navigation", { name: "The asset register" })).toHaveCount(0);
       shape[path] = await page.evaluate(() => {
-        const t = document.querySelector("table.reg-table");
+        const t = document.querySelector(".reg-list table");
         const nums = [...t.querySelectorAll("thead th")].slice(1).map((th) => Math.round(th.getBoundingClientRect().width));
         return { nums, headerAction: !!document.querySelector(".page-head button, header button") };
       });

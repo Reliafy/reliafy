@@ -51,7 +51,7 @@ import numpy as np
 
 from repyability import ComponentOption
 
-from backend.services import rbd_analysis, rbd_repeats
+from backend.services import rbd_analysis, rbd_repeats, repy_compat
 from backend.services.rbd_analysis import AnalysisError
 
 #: Resources a copy can use. Cost is always given; weight and volume are
@@ -193,12 +193,17 @@ def _parse_blocks(graph: dict, raw_blocks) -> list[dict]:
         if not data.get("model"):
             raise DesignError(f"“{label}” has no non-repairable model — set one to design it.")
         group = groups.get(bid)
-        if group is not None and ((graph.get("ccf_groups") or [])[group] or {}).get("mgl"):
-            # Its letters fix the group's size (#84): a copy can't join it.
+        if group is not None and (((graph.get("ccf_groups") or [])[group] or {}).get("mgl")
+                                  or ((graph.get("ccf_groups") or [])[group] or {}).get("alpha")
+                                  or ((graph.get("ccf_groups") or [])[group] or {}).get("shocks")):
+            # Its letters (#84) or alpha factors fix the group's size, and shocks are for the blocks drawn:
+            # a copy can't join it.
+            g_ = (graph.get("ccf_groups") or [])[group] or {}
+            kind = ("shocks at a rate" if g_.get("shocks") else "alpha factors" if g_.get("alpha")
+                    else "the multiple Greek letter model")
             raise DesignError(
-                f"“{label}” is in a common-cause group with the multiple Greek letter model, whose letters "
-                "fit the group's size, so it can't be given copies here. Use the beta factor for its group "
-                "to design it.")
+                f"“{label}” is in a common-cause group with {kind}, which fits the group as drawn, so it can't "
+                "be given copies here. Use the beta factor for its group to design it.")
         if group is not None and ntype != "component":
             # As drawn the whole block is one member; designed, each unit would
             # have to join the group, which changes what the group means.
@@ -206,6 +211,9 @@ def _parse_blocks(graph: dict, raw_blocks) -> list[dict]:
                 f"“{label}” is a parallel block in a common-cause group, so it can't be "
                 "given copies here. Draw its units as separate components in the group "
                 "to design it.")
+        if raw.get("max_copies") in (0, "0"):
+            raise DesignError(f"“{label}”: a designed block has at least 1 copy. To keep it as drawn, untick it "
+                              "(leave it out of the blocks designed).")
         max_copies = _integer(raw.get("max_copies", 3), f"“{label}”: the most copies", 1, MAX_COPIES)
         required = _integer(raw.get("required", 1), f"“{label}”: the copies that must work", 1, max_copies)
         strategy = raw.get("strategy") or "active"
@@ -326,12 +334,34 @@ def _pct(v: float) -> str:
     return f"{v * 100:.10g}%"
 
 
-def _unreachable_words(message: str, target: Optional[float]) -> Optional[str]:
+def _held_back(rbd, labels: dict, designed: set, singles: set, t: float, target: float) -> Optional[str]:
+    """What keeps a target out of reach however many copies are added: the blocks that stay as drawn, where
+    even with every designed block perfect the rest falls short. None where more copies could still do it."""
+    gates = set(repy_compat.voting_nodes(rbd))
+    now = {nid: 1.0 if nid in gates else float(np.ravel(v)[0]) for nid, v in rbd.node_sf(t).items()}
+    perfect = {nid: np.atleast_1d(1.0 if nid in designed else v) for nid, v in now.items()}
+    ceiling = float(np.ravel(rbd.system_probability(perfect))[0])
+    if not ceiling < target:
+        return None
+    most = f"which holds the system to {ceiling * 100:.4g}% at most, however many copies the others get"
+    alone = sorted((v, nid) for nid, v in now.items() if nid in labels and nid in singles and nid not in designed and v < 1.0)
+    if not alone:
+        return (f"the blocks that stay as drawn fall short on their own, {most}. Design them too, make them more "
+                "reliable, or lower the target.")
+    names = ", ".join(f"{labels[nid]} ({v * 100:.4g}%)" for v, nid in alone[:3])
+    more = f" and {len(alone) - 3} more" if len(alone) > 3 else ""
+    stay, it = ("stays", "it") if len(alone) == 1 else ("stay", "them")
+    return (f"{names}{more} {stay} as drawn, {most}. Design {it} too, make {it} more reliable, or lower the target.")
+
+
+def _unreachable_words(message: str, target: Optional[float], held: Optional[str] = None) -> Optional[str]:
     """An out-of-reach target in plain words: the target as asked, the best
-    reachable, and what to change."""
+    reachable, and what to change. ``held``: what keeps it there whatever the copies (_held_back)."""
     if target is None:
         return None
     m = _CEILING.search(message)
+    if m and held:
+        return f"A system reliability of {_pct(target)} can't be reached: {held}"
     if m:
         try:
             best = float(m.group("best"))
@@ -362,15 +392,15 @@ def _budget_words(message: str) -> Optional[str]:
     except ValueError:
         return None
     words = (f"The cost budget is the total cost of the design, and {m.group('what')} designed block already "
-             f"costs {_money(need)}. Enter a total above that")
+             f"costs {_money(need)}. Enter at least that")
     if got > 0:
         words += f": to spend {_money(got)} more, enter {_money(need + got)}"
     return words + "."
 
 
-def _friendly(message: str, blocks: list[dict], target: Optional[float] = None) -> str:
+def _friendly(message: str, blocks: list[dict], target: Optional[float] = None, held: Optional[str] = None) -> str:
     """A RePyability message in the panel's terms (block labels, not ids)."""
-    budget = _budget_words(message) or _unreachable_words(message, target)
+    budget = _budget_words(message) or _unreachable_words(message, target, held)
     if budget:
         return budget
     for b in blocks:
@@ -580,7 +610,10 @@ def design_redundancy(
                 costs, budget=limits or None, target=target, method=method, **options
             )
     except (ValueError, NotImplementedError) as exc:
-        raise DesignError(_friendly(str(exc), parsed, target)) from None
+        # A common-cause group ties blocks together, so its ceiling isn't the blocks' own figures multiplied.
+        held = (_held_back(rbd, labels, ids, singles, t, target)
+                if target is not None and _CEILING.search(str(exc)) and not graph.get("ccf_groups") else None)
+        raise DesignError(_friendly(str(exc), parsed, target, held)) from None
 
     # The trade-off around the answer, within any weight / volume limit and
     # the most copies — and up to twice what the answer, the budget or the
@@ -644,7 +677,7 @@ def _common_cause(graph: dict, rbd, labels: dict, reliabilities: dict, designed:
             continue
         out.append({
             "id": g.get("id") or f"group-{i + 1}",
-            "beta": float(g.get("beta")),
+            "beta": rbd_analysis._group_beta(g),
             "basis": rbd_analysis.ccf_basis(g),
             "members": [labels[m] for m in members],
             "designed": [labels[m] for m in members if m in designed],

@@ -1,6 +1,9 @@
 import { useState } from "react";
-import Modal from "./Modal.jsx";
-import { Checkbox, Select } from "./ui/Controls.jsx";
+import FormModal from "./ui/FormModal.jsx";
+import { Checkbox, Select, TextInput } from "./ui/Controls.jsx";
+import { InlineError } from "./ui/Callout.jsx";
+import Field from "./ui/Field.jsx";
+import ColumnTip from "./ui/ColumnTip.jsx";
 
 // A repairable diagram's repair crews, maintenance groups and safety function
 // (#156, #157). Stored on the graph as
@@ -39,7 +42,6 @@ export default function RbdCrewsModal({ initial = {}, groupNames = [], onClose, 
   const setGroup = (i, patch) => setGroups((gs) => gs.map((g, j) => (j === i ? { ...g, ...patch } : g)));
 
   const submit = () => {
-    if (!valid) return;
     const options = {};
     for (const g of groups) {
       if (isBlank(g.setup) && !g.down) continue;
@@ -59,39 +61,29 @@ export default function RbdCrewsModal({ initial = {}, groupNames = [], onClose, 
     onSubmit(section === "safety" ? { ...initial, ...safetyFields } : { ...initial, ...crewFields });
   };
 
-  const footer = (
-    <>
-      <span className="hint">
-        {section === "safety" ? "Proof tests: double-click a block." : "Block priorities and groups: double-click a block."}
-      </span>
-      <div className="row m-0">
-        <button className="secondary" onClick={onClose}>Cancel</button>
-        <button onClick={submit} disabled={!valid}>Set</button>
-      </div>
-    </>
-  );
-
   return (
-    <Modal title={section === "safety" ? "Safety function" : "Repair crews and groups"} onClose={onClose} footer={footer}>
+    <FormModal title={section === "safety" ? "Safety function" : "Repair crews and groups"} submitLabel="Set" canSubmit={valid}
+               missing={valid ? null : "Fix the numbers listed above to set them."}
+               note={section === "safety" ? "Proof tests: double-click a block." : "Block priorities and groups: double-click a block."}
+               onClose={onClose} onSubmit={submit}>
       {section === "safety" ? (
         <>
           <Checkbox className="rbd-instant-repair" title="A low-demand safety instrumented function: report the average probability of failure on demand (PFDavg) and the SIL band it falls in."
                     checked={safety} onChange={(e) => setSafety(e.target.checked)}
-                    label={<>This diagram is a safety function <span className="muted">— report PFDavg and its SIL</span></>} />
+                    label={<>This diagram is a safety function <span className="text-muted">— report PFDavg and its SIL</span></>} />
           {safety && !repairable && (
-            <p className="hint">A safety function is analysed as a repairable diagram: this switches the diagram to Repairable.</p>
+            <p className="text-muted">A safety function is analysed as a repairable diagram: this switches the diagram to Repairable.</p>
           )}
           {safety && (
             <>
               <div className="param-fields">
-                <label className="param-field rbd-cost-field">
-                  <span>Target SIL</span>
+                <Field label="Target SIL" size="compact">
                   <Select value={sil} onChange={(e) => setSil(e.target.value)} aria-label="Target SIL">
                     {SILS.map((s) => <option key={s} value={s}>{s ? `SIL ${s}` : "None"}</option>)}
                   </Select>
-                </label>
+                </Field>
               </div>
-              <p className="hint">
+              <p className="text-muted">
                 PFDavg is the long-run unavailability over the proof-test cycle. Stagger redundant channels' tests
                 (first test at) and set each test's coverage on the blocks; select 2+ identical channels to add a
                 common-cause group (β), which enters the PFDavg.
@@ -102,55 +94,56 @@ export default function RbdCrewsModal({ initial = {}, groupNames = [], onClose, 
       ) : (
         <>
           <div className="rbd-costs-h">Repair crews</div>
-          <p className="muted-line mt-0">
+          <p className="text-muted mt-0">
             How many repairs can run at once. With fewer crews than repair jobs, a failed block waits — down —
-            until a crew is free (highest priority first, then first come). Exponential lives and repairs give
-            exact long-run values (a Markov chain of the repair queue); anything else is simulated.
+            until a crew is free (highest priority first, then first come). A few blocks with exponential lives and
+            repairs give exact long-run values (a Markov chain of the repair queue); anything else is simulated.
           </p>
           <div className="param-fields">
-            <label className="param-field rbd-cost-field" title="Every block's repairs (and each failed unit of a standby group) share these crews. Blank: as many as are needed, so no repair ever waits.">
-              <span>Crews</span>
-              <input type="number" inputMode="numeric" min="1" step="1" value={crews} placeholder="unlimited" aria-label="Repair crews"
-                     onChange={(e) => setCrews(e.target.value)} />
-              <small>shared by every block · blank = unlimited</small>
-            </label>
+            <Field label="Crews" title="Every block's repairs (and each failed unit of a standby group) share these crews. Blank: as many as are needed, so no repair ever waits."
+                   help="shared by every block · blank = unlimited" size="compact">
+              <TextInput type="number" inputMode="numeric" min="1" step="1" value={crews} placeholder="unlimited" aria-label="Repair crews"
+                         onChange={(e) => setCrews(e.target.value)} />
+            </Field>
           </div>
           <div className="rbd-costs-h">Maintenance groups</div>
           {groups.length === 0 ? (
-            <p className="hint">
+            <p className="text-muted">
               No groups yet. Give blocks a maintenance group (double-click a block → Maintenance) to share a
               set-up cost — mobilisation, scaffolding, a shutdown — and renew members early when the group stops.
             </p>
           ) : (
-            <table className="calc-table rbd-groups-table">
-              <thead>
-                <tr><th>Group</th><th>Set-up cost per stop</th><th title="Every outage of the whole system is also a stop of this group">Stops with the system</th></tr>
-              </thead>
-              <tbody>
-                {groups.map((g, i) => (
-                  <tr key={g.name}>
-                    <td>{g.name}{!g.used && <span className="muted"> (no blocks)</span>}</td>
-                    <td>
-                      <input type="number" inputMode="decimal" min="0" step="any" value={g.setup} placeholder="—"
-                             aria-label={`Set-up cost of ${g.name}`} onChange={(e) => setGroup(i, { setup: e.target.value })} />
-                    </td>
-                    <td>
-                      <Checkbox checked={g.down} aria-label={`${g.name} stops with the system`}
-                                onChange={(e) => setGroup(i, { down: e.target.checked })} />
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
+            <div className="table-scroll rbd-groups mt-1 mb-2">
+              <table className="table table-numbers">
+                <thead>
+                  <tr><th>Group</th><th>Set-up cost per stop</th><th>Stops with the system <ColumnTip about="Stops with the system">Every outage of the whole system is also a stop of this group</ColumnTip></th></tr>
+                </thead>
+                <tbody>
+                  {groups.map((g, i) => (
+                    <tr key={g.name}>
+                      <td>{g.name}{!g.used && <span className="text-muted sm"> (no blocks)</span>}</td>
+                      <td>
+                        <TextInput size="compact" type="number" inputMode="decimal" min="0" step="any" value={g.setup} placeholder="—"
+                                   aria-label={`Set-up cost of ${g.name}`} onChange={(e) => setGroup(i, { setup: e.target.value })} />
+                      </td>
+                      <td>
+                        <Checkbox checked={g.down} aria-label={`${g.name} stops with the system`}
+                                  onChange={(e) => setGroup(i, { down: e.target.checked })} />
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
           )}
         </>
       )}
       {!valid && (
-        <ul className="rbd-costs-errors">
+        <InlineError as="ul">
           {!crewsOk && <li>The number of crews must be a whole number, 1 or more (blank for unlimited).</li>}
           {!setupOk && <li>A set-up cost must be a non-negative number (charged per stop, in your currency).</li>}
-        </ul>
+        </InlineError>
       )}
-    </Modal>
+    </FormModal>
   );
 }

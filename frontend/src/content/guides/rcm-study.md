@@ -101,7 +101,7 @@ that consequence. Each kind of decision expects its own kind of evidence:
 | Decision | Evidence it expects |
 |---|---|
 | On-condition task (monitoring) | A degradation model that shows the failure develops measurably |
-| Fixed-interval replacement | A saved optimal-replacement analysis with a worthwhile interval |
+| Replace at age | A saved optimal-replacement analysis with a worthwhile interval |
 | Run-to-failure, because failures are random | A Weibull fit whose β interval contains 1, or an exponential fit |
 | Run-to-failure, because prevention isn't economic | A saved optimal-replacement analysis that finds no worthwhile interval |
 | Failure-finding task | A saved failure-finding analysis |
@@ -110,8 +110,8 @@ that consequence. Each kind of decision expects its own kind of evidence:
 
 For a scheduled task, describe the task and give the interval and its
 unit. Use the same unit as the analysis you link. If the units disagree, the
-decision is marked inconclusive rather than converted. A fixed-interval
-replacement or a failure-finding task needs its interval. An on-condition
+decision is marked inconclusive rather than converted. A Replace at age
+task or a failure-finding task needs its interval. An on-condition
 decision can go without one, when another task already covers it: no task is
 made, so say in the notes what covers it. While **Apply** can't be pressed, the
 dialog says beside it what's missing.
@@ -121,7 +121,7 @@ expects: your non-repairable models with their β verdicts, your degradation mod
 your saved analyses of the right kind. Pick one and press **Apply**. Then press
 **Save study**.
 
-In the example, the gearbox bearing's *Fixed-interval replacement* every 580
+In the example, the gearbox bearing's *Replace at age* every 580
 hours links to the bearing replacement analysis. After saving, it reads
 **Supported**: *Optimal interval ≈ 580 hours (50% saving vs run-to-failure)*.
 

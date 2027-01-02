@@ -7,8 +7,8 @@
 .app.model-frame {
   display: flex;
   flex-direction: column;
-  /* The same side padding as every other page (.app), so titles line up. */
-  padding: var(--space-4) 38px var(--space-4);
+  /* The same top and side padding as every other page (.app), so titles line up. */
+  padding: var(--space-8) 38px var(--space-4);
   min-width: 0;
 }
 @media (min-width: 721px) {
@@ -19,32 +19,35 @@
   }
 }
 .model-frame > .page-header { flex: none; }
-.model-frame .mf-header .title-row h1 { font-size: var(--fs-24); }
-.model-frame .mf-header .crumb { margin-bottom: var(--space-0-5); }
-.mf-answer {
+.model-frame .mf-header .title-row h1 { font-size: var(--fs-24); line-height: var(--lh-24); }
+p.mf-answer {
   margin: var(--space-1) 0 0;
+  gap: var(--space-1) var(--space-5);
   max-width: none;
   font-size: var(--fs-14);
   line-height: var(--lh-14);
   color: var(--text);
   font-variant-numeric: tabular-nums;
 }
-.mf-answer .mf-sep { color: var(--text-disabled); }
-.mf-answer-part { white-space: nowrap; }
-@media (max-width: 720px) {
-  .mf-answer-part { white-space: normal; }
-}
+.mf-answer-part b { font-weight: 600; }
 
-.model-frame .card.mf-card {
+/* What the page holds under its header: the tab row on the page, then the
+   tab's body in its card (Tabs.md, "Where tabs go"). */
+.model-frame > .mf-content {
   flex: 1 1 auto;
   min-height: 0;
   display: flex;
   flex-direction: column;
   margin-top: var(--space-3);
-  padding: var(--space-0-5) var(--space-5) var(--space-4);
+}
+.card.mf-card {
+  flex: 1 1 auto;
+  min-height: 0;
+  padding: var(--space-4) var(--space-5);
 }
 /* A notice for every tab (a fit with no finite maximum), compact. */
-.model-frame > .mf-notice { flex: none; margin: var(--space-2) 0 0; }
+/* The frame's notes under the header: muted lines (mf-notice) and Callouts. */
+.model-frame > .mf-notice, .model-frame > .callout { flex: none; margin: var(--space-2) 0 0; }
 
 .mf-result {
   flex: 1 1 auto;
@@ -52,7 +55,7 @@
   display: flex;
   flex-direction: column;
 }
-.mf-result > .tabs-strip.mf-tabs { flex: none; margin: 0 0 var(--space-3); }
+.mf-result > .tabs-strip.mf-tabs { flex: none; margin: 0 0 var(--space-4); }
 .mf-result > .mf-before { flex: none; margin: 0 0 var(--space-2); }
 .mf-body {
   flex: 1 1 auto;
@@ -61,18 +64,21 @@
   flex-direction: column;
   position: relative;
 }
-.mf-body.mf-single { overflow: auto; padding-top: var(--space-3); }
+.mf-body.mf-single { overflow: auto; }
+/* A result with no tabs (a per-demand model): its card is as tall as what's in it, up to the frame
+   (then it scrolls inside), never stretched into a large empty card. */
+.card.mf-card.mf-single { flex: 0 1 auto; }
 .mf-body > * { min-height: 0; }
 
 /* The fit wizard's result: a frame inside a page, with a height of its own. */
 .app.model-frame.mf-embedded { padding: 0; }
 @media (min-width: 721px) {
-  .app.model-frame.mf-embedded .card.mf-card {
+  .app.model-frame.mf-embedded > .mf-content {
     height: clamp(540px, calc(100dvh - 200px), 820px);
     flex: none;
   }
 }
-.app.model-frame.mf-embedded .card.mf-card { margin-top: var(--space-2); }
+.app.model-frame.mf-embedded > .mf-content { margin-top: var(--space-2); }
 
 /* A chart that fills its box (Plot fill). */
 .plot-fill { position: relative; flex: 1 1 auto; min-height: 200px; min-width: 0; }
@@ -90,7 +96,7 @@
   border-radius: var(--radius-lg);
   padding: var(--space-2) var(--space-2) var(--space-1);
 }
-.mf-plot-title { margin: var(--space-0-5) var(--space-1) var(--space-1); font-size: var(--fs-14); font-weight: 600; color: var(--text); }
+.mf-plot-title { margin: var(--space-0-5) var(--space-1) var(--space-1); font-size: var(--fs-14); line-height: var(--lh-14); font-weight: 600; color: var(--text); }
 .mf-plot-controls { flex: none; display: flex; flex-wrap: wrap; gap: var(--space-2) var(--space-3); align-items: center; padding: var(--space-1-5) var(--space-1) var(--space-1); }
 .mf-plot-controls .plot-option-row { margin: 0; }
 
@@ -128,7 +134,7 @@
 }
 .mf-l3-main { min-height: 0; min-width: 0; display: flex; flex-direction: column; gap: var(--space-2); }
 .mf-l3-toolbar { flex: none; display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-3); }
-.mf-l3-toolbar .muted-line { margin: 0; }
+.mf-l3-toolbar .text-muted { margin: 0; }
 .mf-checks {
   flex: 1 1 auto;
   min-height: 0;
@@ -140,6 +146,11 @@
 .mf-checks:has(> .mf-check:only-child) { --mf-cols: 1; }
 .mf-checks:has(> .mf-check:nth-child(3)) { --mf-cols: 3; }
 .mf-checks:has(> .mf-check:nth-child(4)) { --mf-cols: 2; }
+/* A regression's: with each group's curve and the residual plots, five checks; with no residual plots, one
+   line says why, under the checks there are. */
+.rg-checks .mf-checks:has(> .mf-check:nth-child(5)) { --mf-cols: 3; }
+.rg-checks .mf-checks:has(> .rg-residuals) { grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); grid-template-rows: minmax(0, 1fr) auto; }
+.rg-checks .rg-residuals { order: 1; grid-column: 1 / -1; margin: 0; }
 .mf-l3-side {
   min-height: 0;
   overflow-y: auto;
@@ -162,15 +173,24 @@
 }
 .mf-check-head { flex: none; display: flex; align-items: flex-start; justify-content: space-between; gap: var(--space-2); }
 .mf-check-q { margin: 0; font-size: var(--fs-14); font-weight: 600; line-height: var(--lh-14); color: var(--text); }
-.mf-check-term { font-weight: 400; color: var(--text-secondary); }
-.mf-verdict { flex: none; }
-.mf-check-verdict { flex: none; margin: var(--space-1-5) 0 var(--space-1); font-size: var(--fs-13); line-height: var(--lh-13); color: var(--text-secondary); }
+.mf-check-figure { flex: none; font-variant-numeric: tabular-nums; }
+.mf-check-finding { flex: none; margin: var(--space-1-5) 0 var(--space-1); }
 .mf-check-plot { flex: 1 1 auto; min-height: 140px; display: flex; flex-direction: column; }
 .mf-check-plot .plot-fill { min-height: 130px; }
-.mf-check-body { flex: 1 1 auto; min-height: 0; overflow: auto; overscroll-behavior: contain; font-size: var(--fs-13); }
-.mf-check-foot { flex: none; padding-top: var(--space-1-5); font-size: var(--fs-12); color: var(--text-secondary); }
-.mf-check-foot .muted-line { margin: 0; }
-.mf-check .mini-table { width: 100%; }
+/* No overscroll containment: over a table that fits, the wheel must still scroll the page behind it. */
+.mf-check-body { flex: 1 1 auto; min-height: 0; overflow: auto; font-size: var(--fs-13); line-height: var(--lh-13); }
+/* In the side column the checks keep their own height and the column scrolls:
+   shrunk to share it, a card's body (the goodness-of-fit test's button) went
+   to nothing on a laptop screen. */
+.mf-l3-side > .mf-check { flex: none; }
+.mf-l3-side > .mf-check > .mf-check-body { flex: none; }
+/* Except the ranking of other models (a long table): its table scrolls inside the card. The card keeps the
+   room for about seven rows, and the column scrolls to the rest: shrunk to share a full column, it showed one
+   row in a strip. */
+.mf-l3-side > .mf-check.mf-check-compare { flex: none; max-height: 380px; }
+.mf-l3-side > .mf-check.mf-check-compare > .mf-check-body { flex: 1 1 auto; min-height: 0; }
+.mf-check-foot { flex: none; padding-top: var(--space-1-5); }
+.mf-check-foot .text-muted { margin: 0; }
 
 /* L5: a table that scrolls inside its card, a panel beside it. */
 .detail-panel.mf-l5 {
@@ -210,28 +230,13 @@
 .detail-panel.mf-l6 .model-chars-card { max-width: none; }
 
 /* A card whose body scrolls inside it (tables, long lists). */
-.detail-panel .gof-card.mf-scroll-card,
-.gof-card.mf-scroll-card {
-  display: flex;
-  flex-direction: column;
-  min-height: 0;
-  flex: 1 1 auto;
-}
-.mf-card-head { display: flex; align-items: center; justify-content: space-between; gap: var(--space-2); flex: none; }
-.mf-card-head > span { display: inline-flex; align-items: baseline; gap: var(--space-1-5); flex-wrap: wrap; min-width: 0; }
-.mf-card-title { margin: 0; font-size: inherit; font-weight: inherit; }
-.mf-scroll { flex: 1 1 auto; min-height: 0; overflow: auto; overscroll-behavior: contain; }
+.mf-scroll { flex: 1 1 auto; min-height: 0; min-width: 0; overflow: auto; overscroll-behavior: contain; }
 .mf-scroll:focus-visible { outline: none; box-shadow: var(--focus-ring-inset); }
-.mf-scroll .mini-table,
-.mf-scroll .calc-table { width: 100%; }
-.mf-scroll thead th { position: sticky; top: 0; z-index: var(--z-raised); background: var(--bg-surface); }
-.gof-card .mf-scroll .mini-table th:first-child,
-.gof-card .mf-scroll .mini-table td:first-child { padding-left: var(--space-4); }
-.gof-card .mf-scroll .mini-table th:last-child,
-.gof-card .mf-scroll .mini-table td:last-child { padding-right: var(--space-4); }
+.mf-scroll thead th { position: sticky; top: 0; z-index: var(--z-raised); background: var(--table-head-bg); }
 .mf-num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
-.mf-note { margin: 0; padding: var(--space-2) var(--space-4) var(--space-3); font-size: var(--fs-13); line-height: var(--lh-13); color: var(--text-secondary); }
-.mf-note + .mf-note { padding-top: 0; }
+/* A muted line's slot in a model frame panel (layout only; the words are text-muted sm). */
+.mf-pad { margin: 0; padding: var(--space-2) var(--space-4) var(--space-3); }
+.mf-pad + .mf-pad { padding-top: 0; }
 .mf-flex-none { flex: none; }
 
 /* The Calculator (L4) inside the frame: the chart fills the column. */
@@ -242,8 +247,12 @@
   .mf-body .calc-side-rail { flex: 0 0 290px; width: auto; }
 }
 .mf-body .calc-main { min-height: 0; display: flex; flex-direction: column; }
-.mf-body .calc-main > .calc-table { flex: none; }
+.mf-body .calc-main > .table { flex: none; }
 .mf-body .calc-side-rail { min-height: 0; overflow-y: auto; overscroll-behavior: contain; align-self: stretch; }
+/* Side cards keep their own height and the rail scrolls, so no card is cut
+   off mid-line on a laptop screen. */
+.mf-body .calc-side-rail > *,
+.detail-panel .aside.mf-side > * { flex: none; }
 .mf-body .tvc-calc .tvc-plot { flex: 1 1 auto; min-height: 0; display: flex; flex-direction: column; }
 
 /* The covariates as one compact row above the chart (regressions). */
@@ -259,54 +268,52 @@
   border-radius: var(--radius-md);
   background: var(--bg-subtle);
 }
-.calc-cov-row .calc-cov { display: flex; flex-direction: column; gap: var(--space-0-5); min-width: 0; }
-.calc-cov-row .calc-cov > span { font-size: var(--fs-12); color: var(--text-secondary); }
-.calc-cov-row .calc-cov input { width: 7.5em; padding: var(--space-1) var(--space-2); font-size: var(--fs-13); }
-.calc-cov-row .calc-cov .sel-trigger { padding: var(--space-1) var(--space-2); font-size: var(--fs-13); min-width: 7em; }
-.calc-cov-row .calc-cov-row-label { align-self: center; font-size: var(--fs-13); font-weight: 600; color: var(--text); }
+.calc-cov-row .calc-cov-row-label { align-self: center; font-size: var(--fs-13); line-height: var(--lh-13); font-weight: 600; color: var(--text); }
 .calc-cov-row .calc-cov-combos { display: inline-flex; flex-wrap: wrap; gap: var(--space-1-5); align-items: center; }
 .calc-cov-row .calc-cov-actions { display: inline-flex; gap: var(--space-1-5); align-items: center; margin-left: auto; }
-.calc-cov-row button.secondary.sm { padding: var(--space-1) var(--space-3); font-size: var(--fs-13); }
-.calc-cov-row .combo-err { flex-basis: 100%; }
-.calc-cov-row .calc-cov-note { flex-basis: 100%; font-size: var(--fs-12); line-height: var(--lh-12); color: var(--text-secondary); }
+.calc-cov-row button.secondary.sm { padding: var(--space-1) var(--space-3); font-size: var(--fs-13); line-height: var(--lh-13); }
+.calc-cov-row > .field-error { flex-basis: 100%; }
+.calc-cov-row .calc-cov-note { flex-basis: 100%; }
 
 /* Effects: the hazard-ratio chart and the effects in words. */
 .mf-effects-words { list-style: none; margin: 0; padding: 0; }
 .mf-effects-words li { padding: var(--space-2) var(--space-4); border-bottom: 1px solid var(--border-subtle); font-size: var(--fs-13); line-height: var(--lh-13); color: var(--text); }
 .mf-effects-words li:last-child { border-bottom: none; }
-.mf-effects-words .mf-effect-p { color: var(--text-secondary); }
-.mf-l1 .mf-effects-table { flex: 0 1 auto; max-height: 42%; }
+.mf-l1 .mf-effects-card { flex: 0 1 auto; max-height: 42%; }
+/* Under the groups' curves, the ratios take the height of their rows and the curves the rest. */
+.mf-plot-card.mf-forest { flex: none; }
+.mf-forest .plot-fill { flex: none; height: 132px; min-height: 0; }
+.mf-forest-tall .plot-fill { height: 210px; }
+@media (max-width: 720px) {
+  .mf-forest .plot-fill { height: 172px; } /* its axis title takes two lines */
+  .mf-forest-tall .plot-fill { height: 250px; }
+}
 
 /* Condition and life. Risk now: the risk table and the chosen unit in words
    across the top (the table scrolls inside its card), its two charts under
    them over the whole width. */
-.detail-panel.mf-joint-risk { flex: 1 1 auto; min-height: 0; margin-top: 0; display: flex; flex-direction: column; gap: var(--space-3); }
-.mf-joint-risk-top {
-  flex: 0 1 auto;
-  min-height: 150px;
-  max-height: 46%;
-  display: grid;
-  grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
-  grid-template-rows: minmax(0, 1fr);
-  gap: var(--space-4);
+/* The ranking has the whole height on the left, so ten units show and not two; the chosen unit is beside it. */
+.detail-panel.mf-joint-risk {
+  flex: 1 1 auto; min-height: 0; margin-top: 0; display: grid;
+  grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); grid-template-rows: minmax(0, 1fr); gap: var(--space-4);
 }
-/* No unit shown (none chosen, or a shared page): the table has the height. */
-.mf-joint-risk-table > .mf-joint-risk-top { flex: 1 1 auto; max-height: none; }
-.mf-joint-risk > .chart-pair { flex: 1 0 300px; }
+/* No unit shown (none chosen, or a shared page): the table gets the width too, so its last column (median
+   life left) isn't cut off on a share page; what's still too wide scrolls inside its card. */
+.detail-panel.mf-joint-risk-table { grid-template-columns: minmax(0, 1fr) minmax(0, 20rem); }
+.mf-joint-risk > .mf-scroll-card { min-width: 0; }
+.mf-joint-risk-unit { min-width: 0; min-height: 0; display: flex; flex-direction: column; gap: var(--space-3); }
+.mf-joint-risk-unit > .chart-pair { flex: 1 1 300px; }
+.mf-joint-risk-unit > .mf-joint-risk-words { flex: 0 1 auto; }
+.table th.joint-risk-h { white-space: normal; min-width: 6.5rem; }
+.table th.joint-life-h { white-space: normal; min-width: 5.5rem; }
 .mf-joint-risk-words { min-height: 0; min-width: 0; overflow-y: auto; overscroll-behavior: contain; display: flex; flex-direction: column; gap: var(--space-2); }
 .mf-joint-risk-words > * { flex: none; margin: 0; }
-.mf-joint-risk .joint-risk tr.is-selected td { background: var(--accent-subtle); }
-.mf-joint-risk .joint-risk tbody tr { cursor: pointer; }
-/* A unit's name and its figures stay on one line, so every row is one line high. */
-.mf-joint-risk .joint-risk tbody td { white-space: nowrap; }
 .mf-unit { display: flex; flex-direction: column; gap: var(--space-2); min-height: 0; flex: 1 1 auto; }
-.joint-unit-sum { flex: none; margin: 0; font-size: var(--fs-14); line-height: var(--lh-14); }
+.joint-unit-sum { flex: none; margin: 0; display: grid; gap: var(--space-2); font-size: var(--fs-14); line-height: var(--lh-14); }
 .detail-panel .model-chars-card .model-chars-blives { display: block; padding: 0 var(--space-4) var(--space-3); }
-.mf-check .mini-table th, .mf-check .mini-table td { padding-left: 0; }
 .mf-joint-calc { flex: 1 1 auto; min-height: 0; display: grid; grid-template-columns: 300px minmax(0, 1fr); gap: var(--space-4); }
 .mf-joint-calc .joint-enter { display: flex; flex-direction: column; gap: var(--space-2); }
-.mf-joint-calc .joint-enter .dist-field,
-.mf-joint-calc .joint-enter .joint-readings { flex: none !important; max-width: none !important; display: flex; flex-direction: column; gap: var(--space-1); }
+.mf-joint-calc .joint-enter > .field { flex: none !important; max-width: none !important; }
 .mf-joint-calc .joint-enter input,
 .mf-joint-calc .joint-enter textarea { width: 100%; box-sizing: border-box; }
 .mf-joint-calc-form { min-height: 0; overflow-y: auto; padding: 1px; }
@@ -314,9 +321,9 @@
 
 /* ---- Phone ---------------------------------------------------------------- */
 @media (max-width: 720px) {
-  .app.model-frame { padding: var(--space-4) var(--space-4) 40px; }
-  .model-frame .card.mf-card { padding: var(--space-0-5) var(--space-3) var(--space-3); }
-  .model-frame .mf-header .title-row h1 { font-size: var(--fs-20); }
+  .app.model-frame { padding: var(--space-5) var(--space-4) 40px; }
+  .card.mf-card { padding: var(--space-3); }
+  .model-frame .mf-header .title-row h1 { font-size: var(--fs-20); line-height: var(--lh-20); }
   .plot-fill { flex: none; height: 55vh; min-height: 300px; }
   .detail-panel.mf-l1 { flex-direction: column; }
   .detail-panel .aside.mf-side { width: auto; overflow: visible; }
@@ -325,25 +332,25 @@
   .mf-check-plot { flex: none; }
   .mf-check-plot .plot-fill { height: 260px; min-height: 260px; }
   .mf-check-body { max-height: 50vh; }
+  .mf-l3-side .mf-check-body { max-height: none; }
   .mf-l3-side, .mf-l5-side { overflow: visible; }
   .detail-panel.mf-l6 { display: flex; flex-direction: column; overflow: visible; }
-  .gof-card.mf-scroll-card { flex: none; }
-  .mf-scroll { max-height: 60vh; }
-  .mf-l1 .mf-effects-table { max-height: none; }
+  .mf-scroll { max-height: 60vh; overscroll-behavior: auto; }
+  .mf-l1 .mf-effects-card { max-height: none; }
   .mf-body .calc-side-rail { overflow: visible; }
-  .mf-joint-risk-top { display: flex; flex-direction: column; max-height: none; min-height: 0; }
-  .mf-joint-risk > .chart-pair { flex: none; }
+  .detail-panel.mf-joint-risk, .detail-panel.mf-joint-risk-table { display: flex; flex-direction: column; }
+  .mf-joint-risk-unit > .chart-pair { flex: none; }
+  .mf-joint-risk > .mf-scroll-card .table :is(th, td) { padding-inline: var(--space-2); }
   .mf-joint-risk-words { overflow: visible; }
   .mf-joint-calc { display: flex; flex-direction: column; }
   .mf-joint-calc-form { overflow: visible; }
-  .calc-cov-row .calc-cov input { width: 6.5em; min-height: 40px; }
   .calc-cov-row .calc-cov-actions { margin-left: 0; }
-  .calc-cov-row button.secondary.sm { min-height: 40px; }
+  .calc-cov-row button.secondary.sm { min-height: var(--control-lg); }
 }
 
 /* A check's headline figure (Harrell's C, the Brier score). */
-.mf-big-number { margin: var(--space-1-5) 0 var(--space-0-5); font-size: var(--fs-24); font-weight: 600; color: var(--text); font-variant-numeric: tabular-nums; }
-.mf-check-body .muted-line { margin: 0; }
+.mf-big-number { margin: var(--space-1-5) 0 var(--space-0-5); font-size: var(--fs-24); line-height: var(--lh-24); font-weight: 600; color: var(--text); font-variant-numeric: tabular-nums; }
+.mf-check-body .text-muted { margin: 0; }
 
 /* The fit wizard's result: the answer line and Use this model over the tabs. */
 .mf-wizard-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-2) var(--space-4); margin-top: var(--space-3); }
@@ -351,37 +358,89 @@
 /* The page's main action: "Use this model", top right. */
 button.use-model-primary { white-space: nowrap; }
 
-/* A model's tabs outside a page frame (an item of a shared report): a
-   height of their own. */
-.card.mf-card.mf-standalone { display: flex; flex-direction: column; padding: var(--space-0-5) var(--space-5) var(--space-4); }
+/* A model's tabs outside a page frame (an item of a shared report): the tabs
+   and their card, a height of their own. */
+.mf-standalone { display: flex; flex-direction: column; }
 @media (min-width: 721px) {
-  .card.mf-card.mf-standalone { height: clamp(540px, 80vh, 780px); }
+  .mf-standalone { height: clamp(540px, 80vh, 780px); }
 }
 
-/* Print (a share page): the open tab, whole, on paper. */
-@media print {
-  .app.model-frame, .app.model-frame:not(.mf-embedded) { height: auto !important; overflow: visible !important; }
-  .model-frame .card.mf-card, .mf-result, .mf-body, .mf-l1, .mf-l3, .mf-l5, .mf-l6 { height: auto !important; overflow: visible !important; }
-  .mf-scroll, .mf-side, .mf-l3-side, .mf-l5-side { overflow: visible !important; max-height: none !important; }
-  .plot-fill { height: 420px; flex: none; }
+/* ---- A narrow frame (721px and up) ----------------------------------------
+   Breakpoints measure the window, but the frame is what's left beside the
+   menu: 632px in a 768px window. Under 680px of its own width the tab body
+   stacks as on a phone (the chart, then the panel beside it under it), and
+   the card scrolls inside the frame, which keeps its height. A container
+   query, so it follows the frame, whether the menu is open or folded. */
+.mf-result { container: mfresult / inline-size; }
+@container mfresult (max-width: 680px) {
+  /* No overscroll containment: on a phone the card is as tall as what's in it, and a swipe that starts
+     on it has to scroll the page. */
+  .card.mf-body { overflow-y: auto; }
+  .card.mf-body > * { flex: 0 0 auto; }
+  .plot-fill { flex: none; height: 360px; min-height: 300px; }
+  .detail-panel.mf-l1 { flex-direction: column; }
+  .detail-panel .aside.mf-side { width: auto; overflow: visible; }
+  .detail-panel.mf-l3, .detail-panel.mf-l5, .detail-panel.mf-l5.mf-l5-wide { display: flex; flex-direction: column; }
+  .mf-checks { display: flex; flex-direction: column; }
+  .mf-check { flex: none; }
+  .mf-check-plot { flex: none; }
+  .mf-check-plot .plot-fill { height: 260px; min-height: 260px; }
+  .mf-check-body { max-height: 50vh; }
+  .mf-l3-side .mf-check-body { max-height: none; }
+  .mf-l3-side, .mf-l5-side { overflow: visible; }
+  .detail-panel.mf-l6 { display: flex; flex-direction: column; overflow: visible; }
+  .mf-scroll { max-height: 60vh; }
+  .mf-l1 .mf-effects-card { max-height: none; }
+  .mf-body .calc > .calc-body { flex-direction: column; }
+  .mf-body .calc-side-rail { flex: none; width: auto; overflow: visible; }
+  .detail-panel.mf-joint-risk, .detail-panel.mf-joint-risk-table { display: flex; flex-direction: column; }
+  .mf-joint-risk-unit > .chart-pair { flex: none; }
+  .mf-joint-risk-words { overflow: visible; }
+  .mf-joint-calc { display: flex; flex-direction: column; }
+  .mf-joint-calc-form { overflow: visible; }
 }
-html.print-layout .app.model-frame { height: auto !important; overflow: visible !important; }
 
 /* A visible focus on the model tabs (the arrow keys move between them). */
 .mf-tabs .tab:focus-visible { outline: none; box-shadow: var(--focus-ring-inset); border-radius: var(--radius-md) var(--radius-md) 0 0; }
 
 /* The model's own assumption checks: what to try, under the table. */
-.model-checks-advice { margin: 0; padding-left: var(--space-4); }
-.model-checks td:first-child { white-space: normal; }
-.model-checks td:last-child, .model-checks th:last-child { text-align: left; white-space: nowrap; }
 .compare-guidance { margin-top: var(--space-1-5); }
 
 /* A library model's failure rate and its spread across plants, in words first. */
-.mf-note.model-chars-spread { color: var(--text); font-size: var(--fs-14); }
+.model-chars-spread { color: var(--text); font-size: var(--fs-14); line-height: var(--lh-14); }
 .calc-spread-words { margin: calc(-1 * var(--space-1)) 0 var(--space-2); }
 
+/* The risk table (RiskTable.jsx): a unit's name and its figures stay on one
+   line, so every row is one line high; a row with no risk says why across it. */
+tr.risk-row > td { white-space: nowrap; }
+tr.risk-row > td.joint-risk-why { white-space: normal; min-width: 240px; }
 /* A chance's 90% upper bound under it in the risk table. */
-.joint-risk .joint-risk-up { display: block; font-size: var(--fs-12); color: var(--text-secondary); margin-top: var(--space-0-5); }
+.joint-risk-up { display: block; margin-top: var(--space-0-5); }
 /* ModelSetsInterval.jsx: the tasks whose interval rests on this model, a quiet line under the header. */
-.model-frame > .model-sets { color: var(--text-secondary); font-size: var(--fs-13); line-height: var(--lh-13); }
 .model-frame > .model-sets .model-sets-moved { color: var(--warning-text); }
+
+/* A pane beside the tabs (Edit fit, on the model page): the result keeps the
+   rest of the width and its height, the pane scrolls inside itself. On a
+   phone the pane is a sheet over the page instead. */
+.mf-split { flex: 1 1 auto; min-height: 0; display: flex; gap: var(--space-4); }
+.mf-split-main { flex: 1 1 auto; min-width: 0; min-height: 0; display: flex; flex-direction: column; }
+
+/* Print (a share page, a report): the open tab, whole, on paper, stacked as in a narrow frame
+   (above): side by side, a table of units lost its last columns. The printed column is a little
+   wider than the narrow frame's 680px, so the frame is held to it. */
+html.print-layout .mf-result { max-width: 680px; }
+html.print-layout .mf-result .plot-fill { min-height: 0; flex: none; }
+html.print-layout .app.model-frame { height: auto !important; overflow: visible !important; }
+/* The page signed in: the printed column's width, as the shared page's (PublicPage.css). */
+html.print-layout .content .app.model-frame { width: 186mm; padding: 0; }
+@media print {
+  body:has(.content .model-frame) :is(.navbar, .sidebar, .sidebar-backdrop, .skip-link, .chat-panel, .toast-region) { display: none !important; }
+  body:has(.content .model-frame) :is(.layout, .content) { display: block; margin: 0; padding: 0; }
+  .content .model-frame :is(.head-actions, .tabs-strip, .plot-dl, .modebar-container, .csv-btn, .life-help) { display: none !important; }
+  .content .model-frame :is(.plot-frame, .js-plotly-plot, tr) { break-inside: avoid; }
+  .app.model-frame, .app.model-frame:not(.mf-embedded) { height: auto !important; overflow: visible !important; }
+  .model-frame > .mf-content, .mf-result, .mf-body, .mf-l1, .mf-l3, .mf-l5, .mf-l6 { height: auto !important; overflow: visible !important; }
+  .mf-scroll, .mf-side, .mf-l3-side, .mf-l5-side { overflow: visible !important; max-height: none !important; }
+  .mf-standalone { height: auto !important; display: block; }
+  .detail-panel .aside { width: 100% !important; }
+}

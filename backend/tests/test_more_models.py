@@ -150,7 +150,7 @@ def test_additive_hazards_and_proportional_odds_report_wald_intervals_and_p_valu
 def test_buckley_james_has_bootstrap_intervals_and_no_hazard():
     r = fitting.fit("buckley_james", DF, MAP, covariates=["z", "temp"])
     direct = sp.BuckleyJames.fit_from_df(DF, x_col="t", Z_cols=["z", "temp"], c_col="c")
-    boot = direct.bootstrap_ci(alpha_ci=0.10, n_boot=200, random_state=0)  # 90%
+    boot = direct.param_cb(alpha_ci=0.10, n_boot=200, random_state=0)  # 90%
     for c, expect in zip(r["coefficients"], boot.tolist()):
         assert c["ci"] == pytest.approx(expect, rel=1e-9)
     assert r["ci_method"].startswith("bootstrap")
@@ -239,8 +239,11 @@ def test_royston_parmar_matches_surpyval():
     km = sp.KaplanMeier.fit(x=DF.t.to_numpy(float), c=DF.c.to_numpy(float))
     assert r["estimate"]["R"] == pytest.approx(list(km.R), rel=1e-9)
     assert r["spline"]["n_terms"] == 3
-    # SurPyval bounds its curve, not its quantiles: the life card says so.
-    assert r["life"]["bounds_note"].startswith("No bounds on the B-lives")
+    # From 0.36 SurPyval bounds its B-lives and mean life too, and the life card shows them.
+    lower = direct.quantile_cb([0.01, 0.05, 0.1, 0.5], alpha_ci=0.1, bound="lower")
+    assert [b["lower"] for b in r["life"]["b_lives"]] == pytest.approx(list(np.ravel(lower)), rel=1e-6)
+    assert all(b["lower"] < b["value"] for b in r["life"]["b_lives"]) and r["life"]["bounds_note"] is None
+    assert r["life"]["mttf"]["lower"] < r["life"]["mttf"]["value"]
 
 
 def test_royston_parmar_confidence_and_life_from_the_live_model():

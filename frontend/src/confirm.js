@@ -9,6 +9,14 @@
 // Words that don't say what the button does.
 const VAGUE = new Set(["ok", "okay", "yes", "confirm", "continue", "sure"]);
 
+// Leaving a page with changes not saved (useLeaveGuard). ``what``: "diagram", "fault tree"…
+export const leaveConfirm = (what) => ({
+  title: "Leave without saving?",
+  body: `Your changes to this ${what} aren't saved.`,
+  confirmLabel: "Leave without saving",
+  cancelLabel: "Stay",
+});
+
 // Fill in defaults and check a request. The confirm button names the action
 // ("Delete diagram"), never "OK".
 export function normaliseConfirm(opts = {}) {
@@ -18,18 +26,54 @@ export function normaliseConfirm(opts = {}) {
   if (!confirmLabel || VAGUE.has(confirmLabel.toLowerCase())) {
     throw new Error(`Label the confirm button with the action, not "${confirmLabel || "(blank)"}".`);
   }
+  const typed = opts.typeToConfirm && String(opts.typeToConfirm.value ?? "") !== "" ? {
+    label: String(opts.typeToConfirm.label || "").trim() || "Type the name to confirm",
+    value: String(opts.typeToConfirm.value),
+  } : null;
   return {
     title,
     body: opts.body ? String(opts.body) : "",
+    ...confirmDetails(opts),
     confirmLabel,
     cancelLabel: String(opts.cancelLabel || "Cancel"),
+    // A third way out ("Save…" beside "Leave without saving"): the dialog then answers with `value`.
+    ...(opts.other?.label ? { other: { label: String(opts.other.label), value: opts.other.value ?? "other" } } : {}),
     destructive: opts.destructive !== false,
+    // What goes is asked first (a dry run): `load()` resolves to the details
+    // ({title, body, lines, note, warning, confirmLabel, blocked}); meanwhile the
+    // dialog says `loadingLabel` and its button waits. A refusal shows in the
+    // dialog and the button stays greyed.
+    ...(typeof opts.load === "function"
+      ? { load: opts.load, loadingLabel: String(opts.loadingLabel || "").trim() || "Checking what goes with it…" } : {}),
+    // Something worth knowing that isn't needed to answer (an issue keeps a copy): `also()` resolves to the
+    // same details and is added when it comes. The button never waits for it, and with no answer nothing is said.
+    ...(typeof opts.also === "function" ? { also: opts.also } : {}),
+    // A big delete: the button waits until the name is typed exactly.
+    ...(typed ? { typeToConfirm: typed } : {}),
     // The dialog does the work itself (ConfirmProvider.jsx), its button saying
     // pendingLabel meanwhile.
     // `failedWhat`: what a refusal says couldn't be done ("Couldn't save. …").
     ...(typeof opts.run === "function"
       ? { run: opts.run, pendingLabel: String(opts.pendingLabel || "").trim() || "Saving…", failedWhat: String(opts.failedWhat || "save") } : {}),
   };
+}
+
+// The parts of a confirm under its sentence: what goes with it, a line each
+// (`lines`, counts in words), a quiet `note` (it can be undone, history kept)
+// and a `warning` (amber: worth reading first). `blocked`: why it can't go
+// (yet), in the server's words; the button stays greyed. A dry run's answer
+// (`load`) gives the same, plus `title`, `body` and `confirmLabel`.
+export function confirmDetails(opts = {}) {
+  const out = {};
+  if (opts.title != null && String(opts.title).trim()) out.title = String(opts.title).trim();
+  if (opts.body != null && opts.body !== "") out.body = String(opts.body);
+  if (Array.isArray(opts.lines)) out.lines = opts.lines.map(String).filter((l) => l.trim());
+  if (opts.note) out.note = String(opts.note);
+  if (opts.warning) out.warning = String(opts.warning);
+  if (opts.blocked) out.blocked = String(opts.blocked);
+  const label = String(opts.confirmLabel || "").trim();
+  if (label && !VAGUE.has(label.toLowerCase())) out.confirmLabel = label;
+  return out;
 }
 
 // Fill in defaults for a question with a text box (a rename). Resolves to the
@@ -66,15 +110,26 @@ export function renamePrompt({ kind, name }) {
   };
 }
 
+// After a rename: take the new name and the server's new save stamp, so the
+// next save isn't refused as someone else's edit.
+export function afterRename(record, updated) {
+  return {
+    ...record,
+    name: updated?.name ?? record?.name,
+    updated_at: updated?.updated_at ?? record?.updated_at,
+  };
+}
+
 const quoted = (name) => `“${name || "Untitled"}”`;
 
 // Deleting something you own: it's gone for good.
-export function deleteConfirm({ kind, name, extra }) {
+export function deleteConfirm({ kind, name, extra, also }) {
   return {
     title: `Delete this ${kind}?`,
     body: `${quoted(name)} will be deleted${extra ? `, ${extra}` : ""}. This can't be undone.`,
     confirmLabel: `Delete ${kind}`,
     destructive: true,
+    ...(also ? { also } : {}),
   };
 }
 
@@ -99,13 +154,24 @@ export function removeSharedConfirm({ name }) {
   };
 }
 
+// What a ⋯ menu's last entry says, and why it can't be used: {label, reason}. Your own is deleted; a
+// sample, or something shared with you, leaves your view. ``viewOnly``: why this team's workspace can't
+// be changed (treeRowMenu.js viewOnlyReason). There a team's own work reads as read-only too, but nobody
+// shared it, and the server refuses the delete: so it's Delete…, greyed. (It said "was shared with you" to
+// the team's owner.)
+export function deleteEntry(item, viewOnly = null) {
+  if (!item?.read_only) return { label: "Delete…", reason: null };
+  if (viewOnly && !item.is_sample) return { label: "Delete…", reason: viewOnly };
+  return { label: "Remove from my view", reason: null };
+}
+
 // The usual delete: a sample is removed (hidden), something shared with you is
-// hidden from your view, and your own is deleted.
-export function deleteOrRemoveConfirm(item, kind, { name, extra } = {}) {
+// hidden from your view, and your own is deleted. `also`: what to add to that last question alone (issuesHolding.js).
+export function deleteOrRemoveConfirm(item, kind, { name, extra, also } = {}) {
   const label = name ?? item.name;
   if (item.is_sample) return removeSampleConfirm({ name: label });
   if (item.read_only) return removeSharedConfirm({ name: label });
-  return deleteConfirm({ kind, name: label, extra });
+  return deleteConfirm({ kind, name: label, extra, also });
 }
 
 // ---- a change that didn't save, in plain words -------------------------------
@@ -118,6 +184,8 @@ const OFFLINE = /^(failed to fetch|load failed)$|networkerror|network request fa
 // that reason; else to try again in a moment. Never the raw "Failed to
 // fetch", "Request failed (500)" or "[object Object]".
 export function saveErrorText(err, { what = "save", offline = false } = {}) {
+  if (err?.cancelled) return ""; // the person closed the question themselves (taskImpact.js Cancelled)
+  if (err?.sentForApproval) return err.message; // not refused: it waits for somebody else (approvalAsk.js)
   const msg = String((typeof err === "string" ? err : err?.message) || "").trim();
   if (offline || !msg || OFFLINE.test(msg)) return `Couldn't ${what}. Check your connection and try again.`;
   // FastAPI's own refusals list what's wrong ([{msg, loc}]).

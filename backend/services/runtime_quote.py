@@ -37,6 +37,7 @@ from datetime import datetime, timedelta, timezone
 from functools import lru_cache
 from typing import Optional
 
+from backend.optional import noted
 from backend import config
 
 # Blocks that hold units the simulation fails and repairs.
@@ -72,6 +73,7 @@ def current_factor(db, machine: str) -> float:
         try:
             doc = db.runtime_quote_factors.find_one({"_id": machine})
         except Exception:  # noqa: BLE001 - a quote never fails on the store
+            noted("services.runtime_quote.current_factor")
             doc = None
         if doc and doc.get("factor"):
             return float(doc["factor"])
@@ -137,6 +139,7 @@ def features(graph: dict, options: Optional[dict] = None) -> dict:
     try:
         window, chosen = _window(graph, options)
     except Exception:  # noqa: BLE001 - the run itself reports a broken diagram
+        noted("services.runtime_quote.features")
         return {"available": False, "reason": UNAVAILABLE_MEAN}
     events = sum(_units(n) * window / mean for n, mean in means)
     return {"available": True, "blocks": len(blocks), "events_per_replication": float(events),

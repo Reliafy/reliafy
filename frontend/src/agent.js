@@ -36,6 +36,7 @@ import {
 import { changesForAssistant } from "./changes.js";
 import { getRbdCanvas, waitForRbdCanvas } from "./rbdBridge.js";
 import { normalizeRbdGraph, compactGraph } from "./rbdGraph.js";
+import { roundSig } from "./format.js";
 
 // Linear interpolation of a reliability curve y at time xq (mirrors the
 // calculator's read-off). null y points are gaps; returns null outside the
@@ -48,7 +49,7 @@ function interpCurve(x, y, xq) {
       if (y0 == null || y1 == null) return null;
       const x0 = x[i - 1], x1 = x[i];
       const v = x1 === x0 ? y0 : y0 + ((xq - x0) / (x1 - x0)) * (y1 - y0);
-      return v == null ? null : Number(v.toPrecision(5));
+      return v == null ? null : roundSig(v, 5);
     }
   }
   return null;
@@ -100,7 +101,7 @@ const ARTIFACTS = {
   rbds: ["RBD", getRbd],
   degradation_models: ["degradation model", getDegradationModel],
   strategy_analyses: ["strategy analysis", getStrategyAnalysis],
-  fleets: ["failure forecast", getFleet],
+  fleets: ["fleet forecast", getFleet],
   recurrent_models: ["repairable model", getRecurrentModel],
 };
 
@@ -255,7 +256,7 @@ export function makeExecutor({ navigate, onChange, confirm }) {
           const lo = xs[0], hi = xs[xs.length - 1];
           out.reference_points = [0.25, 0.5, 0.75].map((f) => {
             const t = lo + f * (hi - lo);
-            return { t: Number(t.toPrecision(4)), reliability: interpCurve(xs, curves.sf, t) };
+            return { t: roundSig(t, 4), reliability: interpCurve(xs, curves.sf, t) };
           });
         }
         return out;
@@ -308,7 +309,7 @@ export function makeExecutor({ navigate, onChange, confirm }) {
       case "optimal_replacement": {
         return await optimalReplacement(
           input.distribution_id, input.params,
-          input.planned_cost, input.unplanned_cost, input.unit
+          input.planned_cost, input.unplanned_cost, input.unit, null, { current_interval: input.current_interval }
         );
       }
       case "compare_two_models": {
@@ -403,7 +404,7 @@ export function makeExecutor({ navigate, onChange, confirm }) {
         if (!fleet) return { ok: false, error: `Failure forecast not found: ${input.fleet_id}` };
         const ok = await userConfirms(confirm, {
           title: "Replace a forecast's items?",
-          body: `The assistant wants to replace the settings and every item of the failure forecast “${fleet}” with ${plural((input.items || []).length, "item")}.`,
+          body: `The assistant wants to replace the settings and every item of the fleet forecast “${fleet}” with ${plural((input.items || []).length, "item")}.`,
           confirmLabel: "Replace",
         });
         if (!ok) return DECLINED;

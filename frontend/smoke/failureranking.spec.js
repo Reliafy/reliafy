@@ -43,17 +43,17 @@ test("Failure ranking: switch views, rank by unit and mode, open the reports beh
   const views = panel.getByRole("radiogroup", { name: "Failure reports or ranking" });
   await expect(views).toBeVisible();
   await views.getByRole("radio", { name: "Ranking" }).click();
-  const table = panel.locator(".fr-rank-table");
+  const table = panel.locator(".fr-rank-scroll table");
   await expect(table).toBeVisible();
-  // Unit A first: 7 failures; the sentence says what it means, never a verdict.
+  // Unit A first: 7 failures; its test against the pooled rate as a label, never a verdict.
   const first = table.locator("tbody").first();
   await expect(first).toContainText(`Rank unit A ${tag}`);
   await expect(first.locator("td").nth(2)).toHaveText("7");
-  await expect(first).toContainText("would be expected at the rate of everything here pooled");
+  await expect(first).toContainText("Poisson test against the pooled rate");
   // Nothing clipped at 1680 px: the table fits its card.
   expect(await table.evaluate((t) => t.scrollWidth <= t.parentElement.clientWidth + 1)).toBe(true);
   await expect(panel).not.toContainText(/bad actor|deteriorating/i);
-  await expect(panel.locator(".fr-rank-answer")).toContainText("8 failures in the last 12 months");
+  await expect(panel.locator(".fr-counts")).toContainText("8 failures");
   await expect(panel.getByRole("button", { name: "Export CSV" })).toBeVisible();
   await shot(page, "ranking-desktop");
 
@@ -85,7 +85,7 @@ test("Failure ranking: switch views, rank by unit and mode, open the reports beh
   const fleetRow = page.getByRole("treeitem", { name: new RegExp(`^Rank fleet ${tag}`) });
   if (!(await page.locator(".fr-panel").count())) await fleetRow.locator(".tp-nm").click();
   await page.locator(".fr-panel").first().getByRole("radio", { name: "Ranking" }).click();
-  await expect(page.locator(".fr-rank-table")).toBeVisible();
+  await expect(page.locator(".fr-rank-scroll table")).toBeVisible();
   const wide = await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
   expect(wide).toBeLessThanOrEqual(1);
   await shot(page, "ranking-phone");

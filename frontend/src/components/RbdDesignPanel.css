@@ -9,16 +9,22 @@
 
 .rbd-design-goal {
   justify-content: flex-start;
+  /* Labels in one line; the budget's help hangs under its box. */
+  align-items: flex-start;
 }
 
-.rbd-design-goal .calc-t input {
+/* Room between a table's last row and the button under it; on a phone the words take rows of their own. */
+:is(.rbd-design, .rbd-design-result) > .rbd-calc-actions { margin-top: var(--space-3); flex-wrap: wrap; }
+
+.rbd-design-goal > .field > .ctl {
   width: 9rem;
 }
 
 /* At phone width the goal's two options wrap inside the panel rather than
    push the page wide. */
 .rbd-design-goal .calc-t,
-.rbd-design-goal .calc-t > * {
+.rbd-design-goal .calc-t > *,
+.rbd-design-goal > .field {
   min-width: 0;
   max-width: 100%;
 }
@@ -37,6 +43,7 @@
   gap: var(--space-4);
   margin: 0 0 var(--space-3);
   font-size: var(--fs-14);
+  line-height: var(--lh-14);
   color: var(--text-secondary);
 }
 
@@ -51,22 +58,16 @@
   overflow-x: auto;
 }
 
-.rbd-design-table td,
-.rbd-design-table th {
-  vertical-align: middle;
+.rbd-design-grid :is(td, th) {
   white-space: nowrap;
 }
 
-.rbd-design-table tr.off td {
+.rbd-design-grid tr.off td {
   opacity: 0.55;
 }
 
-.rbd-design-table tr.off td.rbd-design-block {
+.rbd-design-grid tr.off td.rbd-design-block {
   opacity: 1;
-}
-
-.rbd-design-block {
-  text-align: left !important;
 }
 
 .rbd-design-block label {
@@ -80,31 +81,23 @@
   display: flex;
   flex-direction: column;
   white-space: normal;
+  /* The shared .check breaks anywhere (overflow-wrap: anywhere), which let the
+     table squeeze this column to one letter a line on a phone. Break at spaces,
+     and keep the name and its model line a readable width: the table scrolls
+     inside its card instead. */
+  overflow-wrap: break-word;
+  min-width: 10rem;
   max-width: 17rem;
 }
 
-.rbd-design-block small {
-  color: var(--text-secondary);
-  font-size: var(--fs-12);
-}
-
-.rbd-design-num {
+.ctl.rbd-design-num {
   width: 6rem;
-  background: var(--bg-surface);
-  border: 1px solid var(--border);
-  border-radius: var(--radius-md);
-  color: var(--text);
-  padding: var(--space-1) var(--space-2);
-  font-size: var(--fs-14);
   text-align: right;
+  font-variant-numeric: tabular-nums;
 }
 
-.rbd-design-num.sm {
+.ctl.rbd-design-num.sm {
   width: 3.8rem;
-}
-
-.rbd-design-num:disabled {
-  background: var(--bg-subtle);
 }
 
 .rbd-design-strategy {
@@ -120,6 +113,7 @@
   align-items: center;
   gap: var(--space-1);
   font-size: var(--fs-12);
+  line-height: var(--lh-12);
   color: var(--text-secondary);
 }
 
@@ -134,18 +128,11 @@
   padding-left: var(--space-5);
 }
 
-.rbd-design-type-name input {
+.rbd-design-type-name .ctl {
   width: 8rem;
-  background: var(--bg-surface);
-  border: 1px solid var(--border-control);
-  border-radius: var(--radius-md);
-  padding: var(--space-1) var(--space-2);
-  font-size: var(--fs-14);
 }
 
 .rbd-design-type-note {
-  color: var(--text-secondary);
-  font-size: var(--fs-13);
   text-align: left !important;
 }
 
@@ -158,34 +145,9 @@
 }
 
 .rbd-design-head {
-  display: flex;
-  align-items: baseline;
-  gap: var(--space-4);
   margin-top: var(--space-5);
-}
-
-.rbd-design-out tr.changed td {
-  font-weight: 600;
-}
-
-.rbd-design-applied {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--space-3);
 }
 
 .rbd-design-applied p {
   margin: 0;
-}
-
-.rbd-design-applied-actions {
-  display: flex;
-  gap: var(--space-2);
-}
-
-.rbd-design-table thead th:first-child,
-.rbd-design-out thead th:first-child {
-  text-align: left;
 }

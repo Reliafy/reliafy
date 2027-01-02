@@ -28,7 +28,11 @@ from typing import Any, Iterable, Optional
 import numpy as np
 import pandas as pd
 
+from backend import clock
 from backend.services import rbd_export
+
+# The script's own name in its run line, until the download knows it (:func:`with_name`).
+THIS_FILE = "this_file.py"
 
 # Every interval the app shows is at 90% (backend/levels.py).
 LEVEL_WORDS = "90%"
@@ -47,12 +51,23 @@ def filename(name: str, fallback: str) -> str:
     return f"{stem}.py"
 
 
+def with_name(source: str, name: str) -> str:
+    """A script whose run line names the file it's downloaded as."""
+    return source.replace(f"    python {THIS_FILE}\n", f"    python {name}\n", 1)
+
+
 def _one_line(text: Any) -> str:
     return " ".join(str(text or "").split())
 
 
 MODEL_LEAD = ("Exported from Reliafy. It refits the model the same way the app did, from",
               "the data embedded below, and prints the numbers the page shows.")
+
+
+def _in_docstring(text: Any) -> str:
+    """A person's own words (a model's name, where a factor comes from) as they can sit in the script's opening
+    docstring: no closing quotes, and a backslash that stays one."""
+    return str(text).replace("\\", "\\\\").replace('"""', "'''")
 
 
 def header(title: str, what: str, *, notes: Iterable[str] = (), unit: str = "",
@@ -64,18 +79,20 @@ def header(title: str, what: str, *, notes: Iterable[str] = (), unit: str = "",
     if needs_repyability:
         pins.append(f"repyability=={v['repyability']}")
     lines = [
-        '"""' + _one_line(title).replace('"""', "'''") + f": {what}",
+        '"""' + _in_docstring(_one_line(title)) + f": {what}",
         "",
         *lead,
     ]
     if unit:
         lines += ["", f"Times are in {unit}."]
     for note in notes:
-        lines += ["", *_wrap(note)]
+        lines += ["", *_wrap(_in_docstring(note))]
     lines += [
         "",
-        f"Made with SurPyval {v['surpyval']}" + (f" and RePyability {v['repyability']}" if needs_repyability else "")
-        + ". Other versions may give slightly different numbers.",
+        # Its date, so a filed copy says when its numbers were the page's.
+        f"Made on {clock.utc_now():%Y-%m-%d} (UTC) with SurPyval {v['surpyval']}" + (f" and RePyability {v['repyability']}" if needs_repyability else "")
+        + ".",
+        "Other versions may give slightly different numbers.",
         "",
         f"requirements: {' '.join(pins)}",
         "",
@@ -85,7 +102,7 @@ def header(title: str, what: str, *, notes: Iterable[str] = (), unit: str = "",
         lines += [f"    {c}" for c in rbd_export.install_commands(v)]
     else:
         lines.append(f'    pip install "surpyval=={v["surpyval"]}"')
-    lines += ["    python this_file.py", '"""', ""]
+    lines += [f"    python {THIS_FILE}", '"""', ""]
     return lines + version_check(needs_repyability=needs_repyability, versions=v)
 
 
@@ -104,6 +121,36 @@ def version_check(*, needs_repyability: bool = False, versions: Optional[dict] =
     if needs_repyability:
         needed["repyability"] = v["repyability"]
     pairs = ", ".join(f"{name!r}: {str(least)!r}" for name, least in needed.items())
+    if needs_repyability:
+        # The same commands as the header's "Install and run" (DSC-J02): RePyability from git, pinned by
+        # its tag, as the app runs it, since PyPI's release lags behind.
+        from backend.services import rbd_export
+
+        cmds = rbd_export.install_commands(v)
+        pieces = [f"    {c}" + ("\n" if k < len(cmds) - 1 else "") for k, c in enumerate(cmds)]
+        chunks = []
+        for piece in pieces:  # one literal per command; a long one split after a "/" (79 columns)
+            while len(piece) > 54 and "/" in piece[:54]:
+                cut = piece.rindex("/", 0, 54) + 1
+                chunks.append(repr(piece[:cut]))
+                piece = piece[cut:]
+            chunks.append(repr(piece))
+        install = [
+            "        sys.exit(\"This script needs \" + wanted",
+            "                 + \" (\" + \"; \".join(problems) + \").\\n\"",
+            "                 + \"Install with:\\n\"",
+            "                 + (" + chunks[0] + ("))" if len(chunks) == 1 else ""),
+            *(f"                    {c}" for c in chunks[1:-1]),
+            *([f"                    {chunks[-1]}))"] if len(chunks) > 1 else []),
+        ]
+    else:
+        install = [
+            "        command = \" \".join(",
+            "            '\"' + n + \">=\" + v + '\"' for n, v in needed.items())",
+            "        sys.exit(\"This script needs \" + wanted",
+            "                 + \" (\" + \"; \".join(problems) + \").\\n\"",
+            "                 + \"Install with:\\n    pip install \" + command)",
+        ]
     # Short lines: the scripts keep to 79 columns.
     return [
         "",
@@ -133,11 +180,7 @@ def version_check(*, needs_repyability: bool = False, versions: Optional[dict] =
         "    if problems:",
         "        wanted = \" and \".join(",
         "            n + \" \" + v + \" or later\" for n, v in needed.items())",
-        "        command = \" \".join(",
-        "            '\"' + n + \">=\" + v + '\"' for n, v in needed.items())",
-        "        sys.exit(\"This script needs \" + wanted",
-        "                 + \" (\" + \"; \".join(problems) + \").\\n\"",
-        "                 + \"Install with:\\n    pip install \" + command)",
+        *install,
         "",
         "",
         "_check_versions()",

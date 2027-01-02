@@ -20,6 +20,7 @@ from datetime import datetime, timedelta, timezone
 
 import pytest
 
+from backend import config
 from backend.tests.test_availability_paid import (  # noqa: F401 - fixtures
     ADMIN, FREE, PRO, client, _analyze, _save,
 )
@@ -85,7 +86,6 @@ def test_an_in_process_run_is_in_the_history_with_what_it_ran_on(client):
 
 
 def test_run_ttl_is_configurable(client, monkeypatch):
-    from backend import config
 
     monkeypatch.setattr(config, "RBD_RUN_PRO_TTL_DAYS", 30)
     client.act_as(PRO)
@@ -127,7 +127,6 @@ def test_a_queued_run_carries_its_quote_runtime_and_engines(client, queue):
 
 
 def test_jobs_ahead_give_a_wait_estimate(client, queue, monkeypatch):
-    from backend import config
     from backend.services import runtime_quote as rq
 
     monkeypatch.setattr(config, "COMPUTE_PARALLEL_JOBS", 1)
@@ -231,6 +230,24 @@ def test_rerun_runs_the_same_inputs_again(client):
     assert old["request"]["graph"] == new["request"]["graph"]
 
 
+def test_a_run_made_on_pro_after_pro_ends(client):
+    """It opens, says until when it's kept (the Pro time it was made with), and a re-run says why not."""
+    client.act_as(PRO)
+    graph = _graph()
+    rbd_id = _save(client, graph)
+    _analyze(client, graph, rbd_id)
+    row = _runs(client)["runs"][0]
+    made, kept = (datetime.fromisoformat(row[k]) for k in ("created_at", "kept_until"))
+    client.db.users.update_one({"_id": PRO}, {"$set": {"plan": "free"}})
+    after = client.get(f"/api/rbd-runs/{row['run_id']}")
+    assert after.status_code == 200 and after.json()["kept_until"] == row["kept_until"]
+    assert (kept - made).days in (config.RBD_RUN_PRO_TTL_DAYS - 1, config.RBD_RUN_PRO_TTL_DAYS)
+    r = client.post(f"/api/rbd-runs/{row['run_id']}/rerun")
+    assert r.status_code == 402 and r.json()["code"] == "pro_required"
+    assert "already keeps a full simulation" in r.json()["detail"]
+    assert len(_runs(client)["runs"]) == 1
+
+
 def test_rerun_through_the_queue_and_without_pro(client, queue):
     client.act_as(PRO)
     graph = _graph()
@@ -315,7 +332,6 @@ def test_mcp_quote_list_and_get_runs(env):
 
 
 def test_mcp_pending_job_carries_the_estimate(env, monkeypatch):
-    from backend import config
     from backend.tests.test_compute_service import _mcp_queue
 
     monkeypatch.setattr(config, "MCP_JOB_WAIT_S", 0.1)
@@ -332,3 +348,34 @@ def test_mcp_pending_job_carries_the_estimate(env, monkeypatch):
     dispatch()
     run = _ok(_call(token, "get", {"kind": "rbd_run", "id": sim["job_id"]}))
     assert run["status"] == "done" and run["via"] == "Claude (MCP)" and run["runtime_s"] >= 0
+
+
+def test_an_exact_point_outside_the_simulated_interval_is_labelled_apart():
+    """The window's exact figure sits beside the simulation's interval, which
+    surrounds the simulation's own mean: the list row and the CSV name each,
+    so the point isn't read as the centre of a range it can fall outside."""
+    from backend.services import rbd_runs
+
+    precision = {"window_availability": 0.913956, "lower": 0.913263, "upper": 0.913895, "confidence": 0.9,
+                 "window_availability_basis": "exact", "simulated_window_availability": 0.913579}
+    job = {"_id": "r1", "uid": "u", "status": "done", "request": {}, "result": {"precision": precision}}
+    a = rbd_runs.summary(job, "u")["availability"]
+    assert not a["lower"] <= a["value"] <= a["upper"]  # the case in point
+    assert a["basis"] == "exact" and a["simulated"] == 0.913579
+    assert a["lower"] <= a["simulated"] <= a["upper"]
+
+    view = {"result": {"precision": precision, "t_simulation": 9991}}
+    rows = list(csv.DictReader(io.StringIO(rbd_runs.export_csv(view))))
+    exact, sim = rows[0], rows[1]
+    assert exact["quantity"] == "window_availability" and float(exact["value"]) == 0.913956
+    assert exact["lower"] == exact["upper"] == ""
+    assert sim["quantity"] == "simulated_window_availability" and float(sim["value"]) == 0.913579
+    assert (float(sim["lower"]), float(sim["upper"])) == (0.913263, 0.913895)
+
+    # A simulated headline is its interval's centre: one row, no extra label.
+    plain = dict(precision, window_availability=0.913579, window_availability_basis="simulation")
+    a = rbd_runs.summary(dict(job, result={"precision": plain}), "u")["availability"]
+    assert a["basis"] == "simulation" and "simulated" not in a
+    rows = list(csv.DictReader(io.StringIO(rbd_runs.export_csv({"result": {"precision": plain}}))))
+    assert rows[0]["quantity"] == "window_availability" and rows[0]["lower"] != ""
+    assert all(r["quantity"] != "simulated_window_availability" for r in rows)

@@ -83,13 +83,18 @@ class Leaf:
 @dataclass
 class Gate:
     """``op`` is ``or``/``and``/``atleast``; ``k`` = failed children needed
-    to fail an ``atleast`` gate. ``children`` are names in the tree."""
+    to fail an ``atleast`` gate. ``children`` are names in the tree.
+
+    Read for a fault tree only (never converted to an RBD here), a Galileo
+    file's dynamic gates keep their kind: ``op`` ``pand``, ``seq`` or
+    ``spare`` (with its ``dormancy``, 0 cold to 1 hot)."""
 
     name: str
     op: str
     children: list[str] = field(default_factory=list)
     k: Optional[int] = None
     label: Optional[str] = None
+    dormancy: Optional[float] = None
 
 
 Node = Union[Leaf, Gate]
@@ -437,6 +442,14 @@ def to_graph(
                         "are in the diagram, so its letters don't fit; it was dropped.")
                     continue
                 group["mgl"] = [float(x) for x in g["mgl"]]
+            if g.get("alpha"):
+                # Alpha factors count events by how many members they failed: they fit only the whole group.
+                if len(g["alpha"]) != len(members):
+                    warnings.append(
+                        f"Common-cause group “{g.get('name') or '?'}” uses alpha factors, but not all its members "
+                        "are in the diagram, so its factors don't fit; it was dropped.")
+                    continue
+                group["alpha"] = [float(x) for x in g["alpha"]]
             out_groups.append(group)
         if out_groups:
             graph["ccf_groups"] = out_groups

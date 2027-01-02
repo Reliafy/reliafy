@@ -1,4 +1,4 @@
-"""Dataset tags (planning #261): what a dataset holds, detected from its columns."""
+"""Dataset tags: what a dataset holds, detected from its columns."""
 
 import pandas as pd
 
@@ -105,13 +105,13 @@ def test_summary_counts_failures_when_the_flag_means_1_failed():
         tags(rows, ["unit", "flight_hours", "failed"])["summary"]
         == "20 units · 14 failed"
     )
-    for name in ("Failure", "event", "status", "is_failed", "dead", "failed_flag"):
+    for name in ("Failure", "event", "is_failed", "dead", "failed_flag"):
         assert (
             tags(rows, ["unit", "flight_hours", name])["summary"]
             == "20 units · 14 failed"
         ), name
-    # Columns named the Reliafy way round stay 0 = failed.
-    for name in ("censored", "c", "suspended"):
+    # Columns named the Reliafy way round stay 0 = failed, as does a bare "status", which doesn't say.
+    for name in ("censored", "c", "suspended", "status"):
         assert (
             tags(rows, ["unit", "flight_hours", name])["summary"]
             == "20 units · 6 failed"
@@ -370,3 +370,67 @@ def test_start_stop_rows_with_late_entry_and_an_item_are_not_repairable():
     out = _saved(rows, cols, ranged, "reading-tvc-range")
     assert out["tags"] == ["Non-repairable", "Time-varying covariates"]
     assert out["summary"] == "3 motors · 2 failed"
+
+
+# A warranty table reshaped to one row per ship month and return
+# month (an interval and a count per row, survivors as exact ages). The
+# repeating ship month and the "from" column rising on a grid every month
+# shares looked like degradation readings, so the page offered only a
+# degradation fit.
+_SHIP_ROWS = []
+for _i, _m in enumerate(["2026-01", "2026-02", "2026-03", "2026-04", "2026-05", "2026-06"]):
+    _k = 6 - _i
+    _SHIP_ROWS += [[_m, None, a, a + 1, 0, 10 + a] for a in range(_k)]
+    _SHIP_ROWS.append([_m, _k, None, None, 1, 800])
+_SHIP_COLS = ["ship_month", "age", "age_from", "age_to", "status", "count"]
+
+
+def test_grouped_interval_life_table_is_life_data_not_readings():
+    from backend.services.datasets import life_table, repeated_units
+
+    df = pd.DataFrame(_SHIP_ROWS, columns=_SHIP_COLS)
+    assert life_table(df)
+    assert repeated_units(df) is None
+    out = detect_tags(df)
+    assert out["tags"] == ["Non-repairable", "Covariates"]
+    assert "Measurements" not in out["tags"] and "Time-varying covariates" not in out["tags"]
+    assert out["use_for"][0] == "Non-repairable model with covariates"
+    # The count weights the rows; it isn't a covariate.
+    assert detect_tags(df.drop(columns=["ship_month"]))["tags"] == ["Non-repairable"]
+
+
+def test_readings_on_a_shared_grid_are_still_degradation():
+    from backend.services.datasets import life_table, repeated_units
+
+    rows = [[f"U-{u}", t, 10 - 0.5 * t * (1 + u / 10)] for u in range(4) for t in range(0, 50, 10)]
+    df = pd.DataFrame(rows, columns=["unit", "hours", "wear_mm"])
+    assert not life_table(df)
+    assert repeated_units(df) == {"column": "unit", "kind": "degradation"}
+
+
+def test_a_stress_column_at_one_level_is_named_for_the_accelerated_fit():
+    # c1207 TQE-J07: every unit at 85 °C; the upload set temp_C aside ("not used: one value"), and the
+    # accelerated-life picker then said "No stress column found".
+    df = pd.DataFrame({"unit": list(range(1, 9)), "hours": [210, 340, 400, 520, 610, 700, 800, 800],
+                       "failed": [1, 1, 1, 1, 1, 1, 0, 0], "temp_C": [85] * 8})
+    out = detect_tags(df, {"x": "hours", "c": "failed", "i": "unit", "unit": "Hours"})
+    assert out["one_level"] == [{"name": "temp_C", "value": 85}]
+    assert "Covariates" not in out["tags"]
+    # A column the reading uses (here a constant count) is never offered; two levels aren't one level.
+    df2 = df.assign(n=1, temp_C=[85] * 4 + [105] * 4)
+    assert "one_level" not in detect_tags(df2, {"x": "hours", "c": "failed", "n": "n", "i": "unit"})
+
+
+def test_rows_about_the_same_item_that_do_not_run_on_are_named():
+    # One compressor's days between failures: a life fit reads 5 units, and the repairable picker refused it.
+    df = pd.DataFrame({"Item": ["K-101"] * 5, "days": [56, 145, 32, 85, 1]})
+    read = {"x": "days", "i": "Item", "all_failed": True}
+    out = detect_tags(df, read)
+    assert out["tags"] == ["Non-repairable"]
+    assert out["same_items"] == {"column": "Item", "items": 1, "rows": 5, "item": "K-101"}
+    # Its running days are a repairable log already; one row a unit, or a few repeats, says nothing.
+    assert "same_items" not in detect_tags(df.assign(days=df["days"].cumsum()), read)
+    assert "same_items" not in detect_tags(df.assign(Item=list("ABCDE")), read)
+    assert "same_items" not in detect_tags(df.assign(Item=list("AABCD")), read)
+    two = detect_tags(pd.concat([df, df.assign(Item="K-102")], ignore_index=True), read)
+    assert two["same_items"] == {"column": "Item", "items": 2, "rows": 10, "item": None}

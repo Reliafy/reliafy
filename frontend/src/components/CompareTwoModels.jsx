@@ -13,6 +13,10 @@ import { columnFacts, unitSettled } from "../lifeData.js";
 import Units from "./Units.jsx";
 import { unitInText } from "./unitText.js";
 import { parseColumn, sideUnit, statusReading } from "../compareData.js";
+import Callout from "./ui/Callout.jsx";
+import { TextInput } from "./ui/Controls.jsx";
+import Swatch from "./ui/Swatch.jsx";
+import { RunButton } from "./ToolPage.jsx";
 
 
 // Editor for one side of the comparison: a parametric non-repairable model, or a CSV of
@@ -47,11 +51,13 @@ function SideEditor({ tag, side, onChange, wanted = null }) {
   };
 
   return (
-    <div className="compare-side">
-      <div className="compare-side-head">
-        <span className="combo-dot" style={{ background: COLORS[tag] }} />
-        <input
+    <div className="compare-side stack gap-3">
+      <div className="cluster flex-nowrap">
+        <Swatch color={COLORS[tag]} />
+        <TextInput
+          size="compact"
           className="compare-label"
+          aria-label={tag === "a" ? "Name of item A" : "Name of item B"}
           value={side.label}
           placeholder={tag === "a" ? "Item A" : "Item B"}
           onChange={(e) => set({ label: e.target.value })}
@@ -80,7 +86,7 @@ function SideEditor({ tag, side, onChange, wanted = null }) {
           }}
         />
       ) : (
-        <div className="compare-data">
+        <div>
           <button className="secondary" onClick={() => inputRef.current?.click()}>
             {side.file ? side.file.name : "Upload CSV or Excel"}
           </button>
@@ -93,7 +99,7 @@ function SideEditor({ tag, side, onChange, wanted = null }) {
           />
           {sheetModal}
           {side.columns?.length > 0 && (
-            <div className="compare-cols">
+            <div className="compare-cols cluster items-stretch gap-4">
               <label className="calc-t">
                 <span>Time column</span>
                 <Select
@@ -103,7 +109,7 @@ function SideEditor({ tag, side, onChange, wanted = null }) {
                 />
               </label>
               <label className="calc-t">
-                <span>Failed or still running? (optional)</span>
+                <span>Failed or still running? <span className="field-opt">optional</span></span>
                 <Select
                   value={side.censorCol}
                   onChange={(v) => set({ censorCol: v })}
@@ -111,7 +117,7 @@ function SideEditor({ tag, side, onChange, wanted = null }) {
                 />
               </label>
               {side.censorCol && statusReading(side.facts?.[side.censorCol]?.values, side.censorCol) && (
-                <p className="hint" role="status">
+                <p className="text-muted" role="status">
                   Read as: {statusReading(side.facts[side.censorCol].values, side.censorCol)}.
                 </p>
               )}
@@ -173,6 +179,11 @@ export default function CompareTwoModels() {
   const [error, setError] = useState(null);
   const [loading, setLoading] = useState(false);
   const wanted = modelFromSearch(useLocation().search);
+  // What the answer on show was worked out from: a change to either side or the unit makes it stale.
+  const sideSig = (x) => [x.label, x.mode, x.model, x.file?.name, x.timeCol, x.censorCol];
+  const sig = JSON.stringify([sideSig(sideA), sideSig(sideB), unit]);
+  const [ranSig, setRanSig] = useState(null);
+  const stale = ranSig !== null && ranSig !== sig;
 
   const run = async () => {
     setLoading(true);
@@ -182,6 +193,7 @@ export default function CompareTwoModels() {
       const b = await buildSpec(sideB, "Item B");
       setResult(await compareTwoModels(a, b, unit));
       setInputs({ a, b, unit: unit || null });
+      setRanSig(sig);
     } catch (err) {
       setError(err.message);
       setResult(null);
@@ -198,26 +210,22 @@ export default function CompareTwoModels() {
         <SideEditor tag="b" side={sideB} onChange={setSideB} />
       </div>
 
-      <div className="strategy-actions">
-        {/* A saved model brings its unit: shown, not asked. Asked (required) only when neither side has one. */}
-        {modelUnit ? (
-          <div className="calc-t">
-            <span>Unit</span>
-            <span className="compare-unit-fixed">{unitInText(modelUnit)} (the {sideUnit(sideA) && sideUnit(sideB) ? "models'" : "model's"})</span>
-          </div>
-        ) : (
-          <Units value={typedUnit} onChange={setTypedUnit} listId="compare-units" />
-        )}
-        <button onClick={run} disabled={loading || !unitSettled(unit)}
-                title={unitSettled(unit) ? undefined : "Say the unit of the times, or tick no unit."}>
-          {loading ? "Comparing…" : "Compare"}
-        </button>
-      </div>
+      {/* A saved model brings its unit: shown, not asked. Asked (required) only when neither side has one. */}
+      {modelUnit ? (
+        <div className="calc-t">
+          <span>Unit</span>
+          <span className="compare-unit-fixed">{unitInText(modelUnit)} (the {sideUnit(sideA) && sideUnit(sideB) ? "models'" : "model's"})</span>
+        </div>
+      ) : (
+        <Units value={typedUnit} onChange={setTypedUnit} listId="compare-units" />
+      )}
+      <RunButton onClick={run} busy={loading} stale={!!result && stale}
+                 reason={unitSettled(unit) ? null : "Say the unit of the times, or tick no unit."} />
 
-      {error && <div className="error">{error}</div>}
+      {error && <Callout tone="danger">{error}</Callout>}
 
       {/* A side in another unit of the same kind, converted to the comparison's unit. */}
-      {(result?.unit_conversions || []).map((n) => <p className="muted-line" key={n}>{n}</p>)}
+      {(result?.unit_conversions || []).map((n) => <p className="text-muted" key={n}>{n}</p>)}
       {result && (
         <CompareResult
           result={result}

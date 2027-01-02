@@ -79,10 +79,12 @@ import numpy as np
 
 from backend.services import rbd_analysis as ra
 from backend.services import repy_compat
-from backend.services.method_labels import route_reason
+from backend.method_labels import route_reason
 from backend.services.rbd_analysis import AnalysisError
 from backend.units import unit_in_text
 from backend.warn_capture import ignore_warnings
+from backend.numbers import finite_or_none as _fin
+from backend.optional import left_out
 
 #: The default step: each lever moved 10% of its value (a 10% longer mean life).
 DEFAULT_STEP = 0.10
@@ -115,6 +117,10 @@ SIM_HARD_LIMIT_S = 240.0
 _SIM_PILOT = 20
 
 BASES = ("exact", "numerical", "simulation")
+#: An availability change no larger than this (1e-10 percentage points) is
+#: no change: a numerical derivative's round-off, never a gain to rank
+#: (MNE-STR-06: "+1.6e-8 pp" on a diagram already at 99.999999999996%).
+NO_EFFECT = 1e-12
 
 # ---------------------------------------------------------------------------
 # The levers, in plain words
@@ -133,6 +139,8 @@ MEAN_PARAMETERS = {
     ("Logistic", "mu"): "shift",
     ("Gumbel", "mu"): "shift",
     ("GumbelLEV", "mu"): "shift",
+    # A fixed duration (SurPyval's ExactEventTime): its time T is its mean (ANA-RBD-31).
+    ("ExactEventTime", "T"): "scale",
 }
 _GREEK = {"alpha": "α", "beta": "β", "mu": "μ", "sigma": "σ", "gamma": "γ", "failure_rate": "λ"}
 _DIST_NAMES = {"LogNormal": "lognormal", "LogLogistic": "log-logistic", "ExpoWeibull": "exponentiated Weibull",
@@ -159,7 +167,8 @@ _OPTIONS = {
     "inspection.offset": ("First proof test at", "first proof-test time", "time"),
     "standby.dormancy_factor": ("Standby dormancy factor", "dormancy factor", "factor"),
     "standby.switching_probability": ("Switch-over success", "switch-over success probability", "probability"),
-    "standby.units": ("Standby units", "standby unit", "count"),
+    # Its value counts every unit of the group, so its name does; a step adds a spare.
+    "standby.units": ("Units, running and spare", "spare", "count"),
     "repair.q": ("Repair effectiveness q", "repair effectiveness q", "probability"),
     "repair_crews": ("Repair crews", "repair crew", "count"),
 }
@@ -218,6 +227,9 @@ class _Lever:
                     self.mean_kind, self.mean = kind, mean
                     self.kind = "mean"
                     self.label, self.noun, _ = _MODELS[prefix]
+                    if dist == "ExactEventTime":  # a fixed time: no "mean", and never the internal name
+                        thing = _MODELS[prefix][2]
+                        self.label, self.noun = f"{thing[0].upper()}{thing[1:]} (fixed)", f"fixed {thing}"
                     return
                 thing = _MODELS[prefix][2]
                 symbol = _GREEK.get(param, param)
@@ -329,6 +341,19 @@ class _Lever:
         trial[self.index] = raw
         return _mean(self.spec, trial)
 
+    def means(self, raw: Optional[float]) -> Optional[list]:
+        """The mean life or repair time before and after a step of a shape or spread: the model's other
+        parameters are held, so its mean moves too (a lognormal σ from 1 to 0.9 takes a mean repair of
+        48 h to 43.7 h). None for any other lever, or a mean that stays put."""
+        if self.kind != "shape" or raw is None or self.spec is None or self.index is None or self.params is None:
+            return None
+        trial = list(self.params)
+        trial[self.index] = raw
+        before, after = _mean(self.spec, self.params), _mean(self.spec, trial)
+        if not before or not after or abs(after / before - 1.0) < 1e-6:
+            return None
+        return [before, after]
+
     def raw_per_shown(self) -> Optional[float]:
         """d(raw parameter) / d(shown value): turns RePyability's derivative
         into one per unit of the mean (per hour of mean repair time)."""
@@ -354,6 +379,103 @@ class _Lever:
         return f"a {pct} {word} {self.noun}"
 
 
+class _GroupLever(_Lever):
+    """The replacement intervals of a maintenance group's blocks on a shared
+    calendar, moved together (#1136): stepping one member alone splits the
+    group's stop, so the members would no longer come out together, which a
+    group never does. Each member keeps its ratio to the group's interval
+    (a pump every 6th visit stays every 6th); ``value`` is the shortest
+    member's interval, the group's visit."""
+
+    def __init__(self, rbd, levers: list, labels: dict, unit: str, group: str):
+        levers = sorted(levers, key=lambda lv: (float(lv.value), str(lv.key)))
+        super().__init__(rbd, levers[0], labels, unit)
+        self.members = levers
+        self.ratios = [float(lv.value) / self.value if self.value else 1.0 for lv in levers]
+        keys = [lv.key for lv in levers]
+        self.key = tuple(keys)
+        self.block_id = "+".join(map(str, keys))
+        self.block = " & ".join(labels.get(k, str(k)) for k in keys)
+        self.id = f"{self.block_id}|{self.name}"
+        self.group = group
+        self.label = f"Group “{group}” replacement interval"
+        self.noun = f"replacement interval of group “{group}”"
+
+    def moves(self, value: float) -> dict:
+        return {lv: value * r for lv, r in zip(self.members, self.ratios)}
+
+
+def _group_derivative(rbd, lv: "_Lever", quantities, overrides: dict, window) -> dict:
+    """d/d(group interval) of each quantity: a central difference of the
+    diagram rebuilt with every member moved together. Not the sum of the
+    members' own derivatives: each of those moves one member off the
+    shared calendar, where the long-run values jump. A proof-test interval a
+    common-cause group shares (one lever of the library's, with no derivative
+    of its own) is the same: its members are tested together."""
+    h = 1e-3 * lv.value
+    hi, lo = _rebuilt(rbd, lv, lv.value + h), _rebuilt(rbd, lv, lv.value - h)
+    try:
+        if hi is None or lo is None:
+            raise ValueError("the lever can't be moved both ways")
+        hi, lo = _values(hi, quantities, overrides, window), _values(lo, quantities, overrides, window)
+    except (ValueError, TypeError, NotImplementedError):
+        return {q: None for q in quantities}
+    out = {}
+    if "availability" in quantities:
+        out["availability"] = _fin(-(hi["unavailability"] - lo["unavailability"]) / (2 * h))
+    if "cost_rate" in quantities:
+        out["cost_rate"] = _fin((hi["cost_rate"] - lo["cost_rate"]) / (2 * h))
+    return out
+
+
+def _shared_test(lv: "_Lever") -> bool:
+    """Whether a lever is the proof-test interval of a common-cause group's blocks."""
+    return isinstance(lv.key, tuple) and lv.name == "inspection.interval" and lv.value > 0
+
+
+def _group_intervals(rbd, found: list, labels: dict, unit: str) -> list:
+    """``found`` with each maintenance group's calendar intervals merged into
+    one :class:`_GroupLever` (two or more members); the rest unchanged."""
+    components = dict(rbd._init_args["components"])
+    groups: dict = {}
+    for lv in found:
+        key = lv.key
+        spec = components.get(key) if not isinstance(key, tuple) else None
+        group = spec.get("group") if isinstance(spec, dict) else None
+        if lv.name == "preventive.interval" and group is not None and getattr(lv.raw, "calendar", False):
+            groups.setdefault(group, []).append(lv)
+    merged = {name: members for name, members in groups.items() if len(members) > 1}
+    if not merged:
+        return found
+    out, done = [], set()
+    for lv in found:
+        name = next((g for g, members in merged.items() if lv in members), None)
+        if name is None:
+            out.append(lv)
+        elif name not in done:
+            done.add(name)
+            out.append(_GroupLever(rbd, [m.raw for m in merged[name]], labels, unit, name))
+    return out
+
+
+def _helps_up(lv: _Lever) -> Optional[bool]:
+    """The way a lever helps on its own terms, where that is known before any
+    calculation (#1136): a longer mean life, a shorter repair or task time,
+    higher coverage or switch-over success, a lower dormancy factor or
+    common-cause β, one more unit or crew. None for an interval, a threshold
+    or a shape, where either way can help."""
+    if lv.discrete:
+        return True
+    prefix = lv.name.rpartition(".")[0]
+    if lv.kind == "mean":
+        return prefix == "reliability"
+    if lv.name in ("inspection.coverage", "standby.switching_probability"):
+        return True
+    if lv.name == "standby.dormancy_factor" or lv.name.startswith("ccf_"):
+        return False
+    return None
+
+
 def _mean(spec, params) -> Optional[float]:
     """The mean of ``spec``'s model with its parameters at ``params`` (in
     the spec's order, any limited-failure or zero-inflated share included)."""
@@ -361,6 +483,7 @@ def _mean(spec, params) -> Optional[float]:
         with np.errstate(all="ignore"), ignore_warnings(RuntimeWarning):
             m = float(spec.build(list(params)).mean())
     except Exception:  # noqa: BLE001
+        left_out("rbd_sensitivity._mean")
         return None
     return m if math.isfinite(m) else None
 
@@ -532,6 +655,7 @@ def _route(rbd, name: str) -> tuple[str, str]:
         r = rbd.analysis_routes()[name]
         return r.route, route_reason(r)
     except Exception:  # noqa: BLE001
+        left_out("rbd_sensitivity._route")
         return "refused", ""
 
 
@@ -541,6 +665,8 @@ def plan(graph: dict, resolve_model=None, window: Optional[float] = None) -> dic
     ``inline`` (in the request) or as a compute job, ``n_blocks`` and, for a
     refusal, ``too_large``. Raises :class:`AnalysisError` for a diagram the
     availability analysis can't build."""
+    from backend.services import rbd_repairable_expand
+    graph = rbd_repairable_expand.expand(graph, resolve_model)  # sub-system and n-identical blocks
     n_blocks = ra.count_blocks(graph)
     rbd, labels, *_ = ra._build_repairable_rbd(graph, resolve_model)
     value = "mission_availability" if window is not None else "mean_availability"
@@ -616,6 +742,8 @@ def _values(rbd, quantities, overrides: dict, window: Optional[float]) -> dict:
 
 def _rebuilt(rbd, lever: _Lever, value: float):
     try:
+        if isinstance(lever, _GroupLever):
+            return rbd.with_levers(lever.moves(value))
         return rbd.with_levers({lever.raw: value})
     except (ValueError, TypeError):
         return None
@@ -675,6 +803,8 @@ def analyze_sensitivity(
     ``limits`` ({lever id: {"min", "max"}}, in what a user reads) stops a
     lever's step at the user's limit, as RePyability's bounds stop it at the
     lever's range (#324)."""
+    from backend.services import rbd_repairable_expand, rbd_sensitivity_alike as alike
+    graph = rbd_repairable_expand.expand(graph, resolve_model)  # sub-system and n-identical blocks
     started = time.perf_counter()
     ra.require_blocks(graph)
     if not (graph or {}).get("repairable"):
@@ -693,14 +823,15 @@ def analyze_sensitivity(
     pinned = set(working) | set(broken)
     unit = (graph.get("unit") or "").strip()
     found = _levers(rbd, labels, unit, pinned, gate_ids)
-    _mark_running(found, graph)
-    unknown = sorted(set(costs) - {lv.id for lv in found})
+    together = alike.levers(rbd, graph, found, labels, unit)  # alike blocks moved all at once
+    _mark_running(found + together, graph)
+    unknown = sorted(set(costs) - {lv.id for lv in found + together})
     if unknown:
         raise AnalysisError(f"costs names {', '.join(unknown)}, which are not levers of this diagram.")
-    unknown = sorted(set(limits) - {lv.id for lv in found})
+    unknown = sorted(set(limits) - {lv.id for lv in found + together})
     if unknown:
         raise AnalysisError(f"limits names {', '.join(unknown)}, which are not levers of this diagram.")
-    for lv in found:
+    for lv in found + together:
         lv.limit = limits.get(lv.id, {})
 
     value = "mission_availability" if window is not None else "mean_availability"
@@ -743,6 +874,7 @@ def analyze_sensitivity(
             notes.append(ra.common_cause_left_out(n, common["reason"]))
     if deterministic:
         result = _deterministic(rbd, found, overrides, window, step, rank_by, quantities, route)
+        of_all = alike.rows(rbd, together, result["rows"], overrides, window, step, rank_by, quantities, route)
         result["basis_reason"] = ra._with_labels(reason or "", labels)
     else:
         why = ra._with_labels((reason if window is not None else sens_reason) or reason, labels)
@@ -751,6 +883,8 @@ def analyze_sensitivity(
                     "levers": [], "notes": notes, "compute_seconds": time.perf_counter() - started}
         result = _simulated(graph, rbd, found, overrides, window, step, rank_by, quantities,
                             n_simulations, seed)
+        of_all = alike.simulated_rows(graph, rbd, together, len(found), overrides, window, step, rank_by, quantities,
+                                      result["n_simulations"], seed, time.perf_counter() - started)
         result["basis_reason"] = why
         notes += result.pop("notes", [])
     rows = _rank(result.pop("rows"), rank_by, costs, order)
@@ -759,6 +893,7 @@ def analyze_sensitivity(
         "status": "ok",
         **result,
         "levers": rows,
+        **alike.finish(together, of_all, rank_by, costs, order),
         "costs": costs,
         "limits": limits,
         "notes": notes,
@@ -780,7 +915,8 @@ def _mark_running(found: list, graph: dict) -> None:
     data = {n.get("id"): n.get("data") or {} for n in (graph or {}).get("nodes") or []}
     for lv in found:
         key = _TASK_TIME_LEVERS.get(lv.name)
-        lv.running = bool(key and lv.block_id in data and rm.running_hours(data[lv.block_id], key))
+        bid = str(lv.members[0].key) if isinstance(lv, _GroupLever) else lv.block_id
+        lv.running = bool(key and bid in data and rm.running_hours(data[bid], key))
 
 
 def _levers(rbd, labels, unit, pinned, gate_ids) -> list:
@@ -791,7 +927,7 @@ def _levers(rbd, labels, unit, pinned, gate_ids) -> list:
         if key is not None and (members & pinned or members & set(gate_ids)):
             continue  # a pinned block's levers move nothing
         out.append(_Lever(rbd, lever, labels, unit))
-    return out
+    return _group_intervals(rbd, out, labels, unit)
 
 
 def _deterministic(rbd, found, overrides, window, step, rank_by, quantities, route) -> dict:
@@ -804,7 +940,11 @@ def _deterministic(rbd, found, overrides, window, step, rank_by, quantities, rou
                                          of=tuple(quantities), **kw)
     rows = []
     for lv in found:
-        derivative = {q: _fin(sens[q].get(lv.key, {}).get(lv.name)) for q in quantities}
+        together = isinstance(lv, _GroupLever) or _shared_test(lv)
+        if together:
+            derivative = _group_derivative(rbd, lv, quantities, overrides, window)
+        else:
+            derivative = {q: _fin(sens[q].get(lv.key, {}).get(lv.name)) for q in quantities}
         rank_q = "cost_rate" if rank_by == "cost" else "availability"
         d = derivative.get(rank_q)
         row = _row(lv, derivative, quantities)
@@ -820,15 +960,17 @@ def _deterministic(rbd, found, overrides, window, step, rank_by, quantities, rou
             rows.append(row)
             continue
         if d is None:
-            row["unranked"] = ("RePyability gives no derivative here (a value at its bound, or an interval "
-                               "a common-cause group shares).")
+            row["unranked"] = "The effect of a small change can't be worked out here (the value is at its bound)."
             rows.append(row)
             continue
         # The direction that improves what is ranked: availability up, cost down.
         dshown = lv.raw_per_shown()
         slope = d * (dshown if dshown is not None else 1.0)
         gain = slope if rank_q == "availability" else -slope
-        up = gain > 0 if gain != 0 else True
+        if gain == 0:
+            rows.append(_no_effect(row))
+            continue
+        up = gain > 0
         target = lv.stepped(step, up)
         if target is None:
             row["unranked"] = ("At zero: a step in proportion to it moves nothing." if lv.value == 0
@@ -838,7 +980,8 @@ def _deterministic(rbd, found, overrides, window, step, rank_by, quantities, rou
             row["direction"] = "increase" if up else "decrease"
             rows.append(row)
             continue
-        linear = window is not None or lv.raw.calendar
+        # A group's intervals move together, so its schedule keeps its shape: the rebuilt diagram.
+        linear = not together and (window is not None or lv.raw.calendar)
         effect = None
         basis = route
         if not linear:
@@ -858,6 +1001,10 @@ def _deterministic(rbd, found, overrides, window, step, rank_by, quantities, rou
             delta = target - lv.value
             effect = {q: (derivative[q] * delta if derivative.get(q) is not None else None) for q in quantities}
             basis = "linear"
+        effect = _bounded(effect, base)
+        if _benefit(effect, rank_by) in (None, 0.0) and effect.get(rank_q) is not None:
+            rows.append(_no_effect(row))
+            continue
         row.update(_with_step(lv, step, up, effect, basis, quantities, target))
         rows.append(row)
     return {
@@ -870,12 +1017,28 @@ def _deterministic(rbd, found, overrides, window, step, rank_by, quantities, rou
     }
 
 
-def _fin(v) -> Optional[float]:
-    try:
-        v = float(v)
-    except (TypeError, ValueError):
-        return None
-    return v if math.isfinite(v) else None
+def _bounded(effect: dict, base: dict) -> dict:
+    """An availability change within what is possible: no more gain than the
+    diagram's whole unavailability (availability never passes 100%), no
+    more loss than its availability; a change of :data:`NO_EFFECT` or less
+    is none (#1136)."""
+    a = effect.get("availability")
+    u = base.get("unavailability")
+    if a is None or not math.isfinite(a):
+        return effect
+    if u is not None and math.isfinite(u):
+        a = min(a, max(u, 0.0))
+        a = max(a, -max(1.0 - u, 0.0))
+    if abs(a) <= NO_EFFECT:
+        a = 0.0
+    return {**effect, "availability": a}
+
+
+def _no_effect(row: dict) -> dict:
+    """A lever whose step moves nothing ranked by: listed, never as a gain."""
+    row["unranked"] = "No effect: a step either way leaves it unchanged."
+    row["no_effect"] = True
+    return row
 
 
 def _row(lv: _Lever, derivative: dict, quantities) -> dict:
@@ -908,6 +1071,7 @@ def _with_step(lv: _Lever, step: float, up: bool, effect: dict, basis: str, quan
         **({"limited": lv.clamped} if lv.clamped else {}),
         "change": lv.change_words(step, up),
         "to": target,
+        **({"mean_moves": means} if (means := lv.means(target)) else {}),
         "shown_to": lv.shown(target),
         "effect": {q: _fin(effect.get(q)) for q in quantities},
         "effect_basis": basis,
@@ -937,6 +1101,8 @@ def _rank(rows: list, rank_by: str, costs: dict, order: str = "benefit") -> list
         b, bpc = row.get("benefit"), row.get("benefit_per_cost")
         if b is None:
             return (3, 0.0)
+        if row.get("distinguishable") is False:
+            return (2, -b)  # inside the simulation's noise: never above a gain it can tell
         if per_cost and bpc is not None:
             return (0, -bpc)
         if b > 0:
@@ -1039,7 +1205,22 @@ def _simulated(graph, rbd, found, overrides, window, step, rank_by, quantities, 
                 return -math.inf
             return v if rank_q == "availability" else -v
 
-        up = max(ways, key=lambda w: gain(ways[w]))
+        def told_apart(entry):
+            v, se = entry[1].get(rank_q, (None, None))
+            return v is not None and se is not None and gain(entry) - z * se > 0
+
+        # The way that helps (#1136): one whose gain the simulation can tell
+        # from no change; failing that, the way the lever helps on its own
+        # terms (a shorter repair, never a longer one), as noise can make
+        # either way look the better.
+        clear = [w for w in ways if told_apart(ways[w])]
+        prior = _helps_up(lv)
+        if clear:
+            up = max(clear, key=lambda w: gain(ways[w]))
+        elif prior is not None and prior in ways:
+            up = prior
+        else:
+            up = max(ways, key=lambda w: gain(ways[w]))
         target, eff = ways[up]
         lv.stepped(step, up)  # whether that way's step stopped at a limit, for its words
         effect = {q: eff[q][0] for q in quantities if q in eff}
@@ -1167,7 +1348,7 @@ def finish_rows(result: dict) -> dict:
     """Plain words with the diagram's unit (the rows are built before the
     unit-specific words are known)."""
     unit = result.get("unit") or ""
-    for row in result.get("levers") or []:
+    for row in (result.get("levers") or []) + (result.get("together") or []):
         row["unit_word"] = (" " + unit_in_text(unit)) if unit and row.get("kind") in ("mean", "time") else ""
         if row.get("running") and row["unit_word"]:
             row["unit_word"] = " running" + row["unit_word"]

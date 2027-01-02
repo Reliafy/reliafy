@@ -271,9 +271,9 @@ def test_ingest_dataset_lives_appends_and_refits(client):
 
 
 def test_ingest_rate_limit(client, monkeypatch):
-    from backend.routers import ingest as ingest_router
+    from backend.services import api_rate
 
-    monkeypatch.setattr(ingest_router, "_RATE_LIMIT", 3)
+    monkeypatch.setattr(api_rate, "_RATE_LIMIT", 3)
     client.act_as(A)
     raw = client.post("/api/tokens", json={"name": "t"}).json()["token"]
     client.act_as(None)
@@ -420,3 +420,40 @@ def test_rows_from_request_rejects_bodies_that_arent_rows(body):
 
     with pytest.raises(IngestError):
         rows_from_request("application/json", body, ("rows",))
+
+
+@pytest.mark.parametrize("id_col", ["Unit ID", "actuator"])  # a reading's unit id; an unnamed one
+def test_ingest_lives_replaces_a_unit_sent_again(client, id_col):
+    """#1172 (ANL-J08): a re-export of the whole fleet. 25 units (2 failed) are in the dataset; the
+    new export has the same 25 (older ones now older, one more failed) plus 5 new units, 30 rows with
+    3 failures. Each unit is one row, so the fleet is 30 units and 3 failures -- not 55 and 5."""
+    client.act_as(A)
+    first = pd.DataFrame({id_col: [f"U{i:02d}" for i in range(25)],
+                          "hours": [1000 + 40 * i for i in range(25)],
+                          "status": ["failed" if i in (3, 11) else "running" for i in range(25)]})
+    r = client.post("/api/models", data={"name": "Pumps", "distribution": "weibull", "x": "hours",
+                                         "c": "status", "unit": "hours"},
+                    files={"file": ("lives.csv", io.BytesIO(first.to_csv(index=False).encode()), "text/csv")})
+    assert r.status_code == 200, r.text
+    model = r.json()
+    raw = client.post("/api/tokens", json={"name": "cron"}).json()["token"]
+    client.act_as(None)
+
+    again = pd.DataFrame({id_col: [f"U{i:02d}" for i in range(30)],
+                          "hours": [1500 + 40 * i for i in range(30)],
+                          "status": ["failed" if i in (3, 11, 20) else "running" for i in range(30)]})
+    r = client.post(f"/api/ingest/datasets/{model['dataset_id']}/lives", content=again.to_csv(index=False),
+                    headers={"Authorization": f"Bearer {raw}", "Content-Type": "text/csv"})
+    assert r.status_code == 200, r.text
+    body = r.json()
+    assert (body["replaced"], body["appended"], body["n_rows"]) == (25, 5, 30)
+    client.act_as(A)
+    split = client.get(f"/api/models/{model['id']}").json()["results"]["split"]
+    assert (split["failed"], split["running"]) == (3, 27)
+
+    # The same unit twice in one send is refused, nothing applied.
+    client.act_as(None)
+    dup = pd.concat([again.head(2), again.head(1)])
+    r = client.post(f"/api/ingest/datasets/{model['dataset_id']}/lives", content=dup.to_csv(index=False),
+                    headers={"Authorization": f"Bearer {raw}", "Content-Type": "text/csv"})
+    assert r.status_code == 422 and "more than once: U00" in r.json()["detail"]

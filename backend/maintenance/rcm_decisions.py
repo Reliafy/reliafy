@@ -24,10 +24,10 @@ there is one copy.
 
 from __future__ import annotations
 
-import uuid
 from types import SimpleNamespace
 
 from backend.maintenance import fmea
+from backend.maintenance.store import new_id
 from backend.services import access
 from backend.services import reports as reports_service
 from backend.services import degradation as degradation_service
@@ -164,7 +164,7 @@ OUTCOME_OPTIONS = [
      "fields": ["task", "interval"],
      "hint": "Check for a sign the failure is on its way and act before it happens. Link the degradation model "
              "that shows the failure develops measurably."},
-    {"id": "fixed_interval", "label": "Fixed interval",
+    {"id": "fixed_interval", "label": "Replace at age",
      "expected_evidence": "strategy_analysis",
      "fields": ["task", "interval"],
      "hint": "Scheduled restoration or discard: restore or replace at a fixed age, whatever its condition. Link "
@@ -262,10 +262,10 @@ def default_action(hidden, consequence) -> dict | None:
                         "worth it."}
     if serious:
         return {"outcome": "failure_finding", "then": "redesign", "redesign": "compulsory",
-                "text": "If no on condition or fixed interval task makes the risk tolerable, a failure finding task "
+                "text": "If no on condition or replace at age task makes the risk tolerable, a failure finding task "
                         "that makes the multiple-failure risk tolerable; if none does, redesign is compulsory."}
     return {"outcome": "failure_finding", "then": "rtf", "redesign": "desirable",
-            "text": "If no on condition or fixed interval task pays, a failure finding task if it costs less than "
+            "text": "If no on condition or replace at age task pays, a failure finding task if it costs less than "
                     "the multiple failures it prevents; otherwise no scheduled maintenance. A redesign may be "
                     "worth it."}
 
@@ -314,7 +314,7 @@ def review(consequence, outcome, outcomes=None, hidden=..., tasks=0) -> tuple[st
         return f"{why} This decision is kept as it was saved; change it when you next review this failure mode.", True
     if len(members) == 1 and members[0] in _STANDS_ALONE and tasks:
         n = f"{tasks} task{'s' if tasks != 1 else ''} serve{'s' if tasks == 1 else ''}"
-        fix = ("make the decision the task it is (on condition, fixed interval or failure finding), or retire the "
+        fix = ("make the decision the task it is (on condition, replace at age or failure finding), or retire the "
                "task" if members[0] != "redesign" else
                "make the decision the redesign beside its task (a combination), or retire the task")
         return f"{_STANDS_ALONE[members[0]]}, yet {n} this failure mode: {fix}.", True
@@ -341,11 +341,13 @@ _UNIT_ALIASES = {
     "wk": "weeks", "wks": "weeks", "week": "weeks",
     "mo": "months", "month": "months",
     "y": "years", "yr": "years", "yrs": "years", "year": "years",
-    "cycle": "cycles", "cyc": "cycles",
+    "cycle": "cycles", "cyc": "cycles", "landing": "landings", "ldg": "landings", "start": "starts",
     "kilometre": "km", "kilometres": "km", "kilometer": "km", "kilometers": "km",
     "mile": "miles", "mi": "miles",
     "operating hours": "hours", "op hrs": "hours",
     "fh": "hours", "flight hours": "hours", "flight hour": "hours",
+    "running hours": "hours", "running hour": "hours", "run hours": "hours", "engine hours": "hours",
+    "operating hour": "hours",
 }
 
 
@@ -413,10 +415,11 @@ def _with_conversion(result: dict, decision: dict, evidence_unit, amount=None) -
     from backend.services import running_clock
 
     try:
-        amount = float(amount) if amount is not None else None
+        amount = _as_shown(amount) if amount is not None else None
     except (TypeError, ValueError):
         amount = None
-    note = running_clock.note(conv, amount if conv.get("clock") is not None else None, "task interval", "evidence")
+    note = (running_clock.built_note(evidence_unit, decision.get("interval_unit"), decision.get("_built_clock"), amount)
+            or running_clock.note(conv, amount if conv.get("clock") is not None else None, "task interval", "evidence"))
     out = {**result, "unit_conversion": note}
     if out.get("summary"):
         out["summary"] = f"{out['summary']} ({note[:1].upper()}{note[1:]}.)"
@@ -434,8 +437,9 @@ EXPECTED_EVIDENCE = {
 }
 
 
-def _clean_interval(given: dict, cleaned: dict) -> None:
-    """A task's interval (a positive number) and its unit, into ``cleaned``."""
+def _clean_interval(given: dict, cleaned: dict, timing: bool = False) -> None:
+    """A task's interval (a positive number) and its unit, into ``cleaned``. ``timing``: the rest of
+    its timing too (a pattern, a second limit...), as ``cleaned["timing"]`` (decision_timing.py)."""
     interval = given.get("interval")
     if interval is not None and interval != "":
         try:
@@ -448,6 +452,10 @@ def _clean_interval(given: dict, cleaned: dict) -> None:
         unit = str(given.get("interval_unit") or "").strip()
         if unit:
             cleaned["interval_unit"] = unit
+    if timing:
+        from backend.maintenance import decision_timing
+
+        decision_timing.clean_into(given, cleaned)
 
 
 def _clean_evidence(evidence) -> dict | None:
@@ -535,7 +543,7 @@ def _clean_on_found(value, outcome) -> str:
     return text
 
 
-def _clean_members(raw) -> list[dict]:
+def _clean_members(raw, timing: bool = False) -> list[dict]:
     """A combination's members ({outcome, task, interval, interval_unit,
     task_id, evidence}), checked against the combination rules, the scheduled
     ones first in the order given and a redesign last. One member is a plain
@@ -544,15 +552,18 @@ def _clean_members(raw) -> list[dict]:
     if not isinstance(raw, list) or not all(isinstance(x, dict) for x in raw):
         raise RcmValidationError("outcomes is a list of {outcome, task, interval, interval_unit, task_id, evidence}, "
                                  "one per task of the combination.")
+    from backend.maintenance import decision_timing
+
     members = []
     for given in raw:
         outcome = given.get("outcome")
         if outcome not in OUTCOMES:
             raise RcmValidationError(f"Each of outcomes needs its outcome, one of {', '.join(OUTCOMES)}"
                                      f"{f' (not {outcome!r})' if outcome else ''}.")
+        decision_timing.check_fields(given, outcome, on_tree=timing, member=True)
         member = {"outcome": outcome}
         if outcome in SCHEDULED:
-            _clean_interval(given, member)
+            _clean_interval(given, member, timing)
             task = str(given.get("task") or "").strip()
             if task:
                 member["task"] = task
@@ -585,12 +596,20 @@ def _clean_members(raw) -> list[dict]:
     return sorted(members, key=lambda m: m["outcome"] == "redesign")
 
 
-def _clean_decision(decision) -> dict | None:
+def _clean_decision(decision, timing: bool = False) -> dict | None:
+    """A decision checked and tidied. ``timing`` (the asset tree's): with the rest of its task's
+    timing, its own or each member's (``timing``), and any field it doesn't take refused."""
     if decision is None:
         return None
-    members = single_task = None
+    if not isinstance(decision, dict):
+        raise RcmValidationError("A decision is an object: {outcome, task, interval, interval_unit, ...}.")
+    from backend.maintenance import decision_timing
+
+    members = single = single_task = None
     if decision.get("outcomes") not in (None, []):
-        members = _clean_members(decision["outcomes"])
+        members = _clean_members(decision["outcomes"], timing)
+        if timing:
+            decision_timing.onto_first(decision, members[0])
         said = decision.get("outcome")
         if said and said not in [m["outcome"] for m in members]:
             raise RcmValidationError(f"outcome is the first of outcomes (or left out): {said} isn't one of them.")
@@ -601,7 +620,7 @@ def _clean_decision(decision) -> dict | None:
         if len(members) == 1:
             # One member is a plain decision; its task_id (if any) is the decision's, and
             # its evidence (and on_found) too when the decision gives none.
-            members, single_task = None, first.get("task_id")
+            members, single, single_task = None, first, first.get("task_id")
             if first.get("evidence") and not decision.get("evidence"):
                 decision["evidence"] = first["evidence"]
             if "on_found" in first and "on_found" not in decision:
@@ -620,6 +639,7 @@ def _clean_decision(decision) -> dict | None:
         )
     if outcome not in OUTCOMES:
         raise RcmValidationError(f"Unknown outcome '{outcome}': it's one of {', '.join(OUTCOMES)}.")
+    decision_timing.check_fields(decision, outcome, on_tree=timing)
     cleaned = {"outcome": outcome}
 
     if outcome == "rtf":
@@ -630,7 +650,9 @@ def _clean_decision(decision) -> dict | None:
             )
         cleaned["rtf_basis"] = basis
 
-    _clean_interval(decision, cleaned)
+    _clean_interval(decision, cleaned, timing and members is None and not single)
+    if single and single.get("timing"):
+        cleaned["timing"] = single["timing"]  # its one member's, as its interval is
 
     for key in ("task", "notes"):
         value = str(decision.get(key) or "").strip()
@@ -660,7 +682,7 @@ def _require_text(node: dict, what: str) -> str:
 
 def _node_id(node: dict) -> str:
     nid = node.get("id")
-    return nid if isinstance(nid, str) and nid.strip() else uuid.uuid4().hex
+    return nid if isinstance(nid, str) and nid.strip() else new_id()
 
 
 def clean_consequence(consequence, hidden=None) -> tuple[bool | None, str | None]:
@@ -829,14 +851,15 @@ def finish_rollup(rollup: dict) -> dict:
     return {**rollup, "undecided": max(0, rollup["modes"] - rollup["decided"]), "state": rollup_state(rollup)}
 
 
-def resolve_decision(decision: dict, fetch, clock=None) -> dict:
+def resolve_decision(decision: dict, fetch, clock=None, built=None) -> dict:
     """A decision's evidence status ({status, reason or summary, artifact_name,
     artifact_link_path, expected_evidence, evidence_kind}) against what
     ``fetch`` finds. A combination of tasks is checked member by member
     (_resolve_combination). ``clock``: the position's (running_clock.for_position),
-    so running hours meet a calendar interval at its duty; None off a position."""
+    so running hours meet a calendar interval at its duty; None off a position. ``built``:
+    on a design, the duty of the items built from it (running_clock.for_built), said beside it."""
     if clock is not None:
-        decision = {**decision, "_clock": clock}
+        decision = {**decision, "_clock": clock, "_built_clock": built}
     if len(decision.get("outcomes") or []) > 1:
         return _resolve_combination(decision, fetch)
     out = _resolve_decision(decision, fetch)
@@ -848,8 +871,8 @@ def resolve_decision(decision: dict, fetch, clock=None) -> dict:
     return out | {"evidence_kind": kind} if kind else out
 
 
-# A combination's members in words ("the fixed-interval task").
-_MEMBER_WORD = {"on_condition": "on condition", "fixed_interval": "fixed interval",
+# A combination's members in words ("the replace at age task").
+_MEMBER_WORD = {"on_condition": "on condition", "fixed_interval": "replace at age",
                 "failure_finding": "failure finding", "redesign": "redesign"}
 # The strategy analyses each scheduled outcome takes (their kinds): the interval
 # calculators on the task card save on_condition_interval and failure_finding_interval.
@@ -866,8 +889,8 @@ def _takes(outcome: str, etype: str) -> bool:
 
 
 def _member_words(m: dict, members: list[dict]) -> str:
-    """A member in words: its kind ("fixed interval"), with its task's name when
-    the combination has more than one of that kind ("fixed interval “Deep clean”")."""
+    """A member in words: its kind ("replace at age"), with its task's name when
+    the combination has more than one of that kind ("replace at age “Deep clean”")."""
     word = _MEMBER_WORD.get(m["outcome"], m["outcome"])
     same = sum(1 for x in members if x["outcome"] == m["outcome"])
     name = str(m.get("task") or "").strip()
@@ -875,8 +898,8 @@ def _member_words(m: dict, members: list[dict]) -> str:
 
 
 def _tasks_words(missing: list[dict], members: list[dict]) -> str:
-    """"the fixed interval task", "the on condition and fixed interval tasks",
-    "the fixed interval “Deep clean” task"."""
+    """"the replace at age task", "the on condition and replace at age tasks",
+    "the replace at age “Deep clean” task"."""
     words = [_member_words(m, members) for m in missing]
     if len(words) == 1:
         return f"the {words[0]} task"
@@ -899,6 +922,54 @@ def _fits(outcome: str, evidence: dict, fetch) -> bool:
     return True
 
 
+def task_evidence(decision: dict | None, task_id: str | None) -> dict:
+    """The evidence one task's interval rests on ({type, id, ...}, or {}): a combination member's
+    own; else the decision's, for a plain decision or the decision's own task (its first member).
+    Records from before each task kept its own working (Nov 2026) hold the first task's on the
+    decision, so another member of a combination never reads it as its own."""
+    if not decision:
+        return {}
+    shared = decision.get("evidence") or {}
+    members = [o for o in decision.get("outcomes") or [] if isinstance(o, dict)]
+    if not task_id or not members:
+        return shared
+    mine = next((o for o in members if o.get("task_id") == task_id), None)
+    if mine is None:
+        return {}
+    if (mine.get("evidence") or {}).get("id"):
+        return mine["evidence"]
+    own_task = decision.get("task_id") or members[0].get("task_id")
+    return shared if task_id == own_task else {}
+
+
+def with_task_evidence(decision: dict, task_id: str, evidence: dict) -> dict:
+    """The decision body (for decide) that makes ``evidence`` one combination member's own (the member
+    whose task is ``task_id``), every other member keeping its own. Evidence an older record holds on
+    the decision (its first task's, see task_evidence) moves onto that task's member, so linking one
+    task's working never takes away another's."""
+    members = decision.get("outcomes") or []
+    shared = decision.get("evidence") or None
+    own_task = decision.get("task_id") or (members[0].get("task_id") if members else None)
+
+    def ev(o):
+        if o.get("task_id") == task_id:
+            return evidence
+        if o.get("evidence"):
+            return {k: v for k, v in o["evidence"].items() if k in ("type", "id", "window")}
+        if shared and o.get("task_id") and o.get("task_id") == own_task:
+            return {k: v for k, v in shared.items() if k in ("type", "id", "window")}
+        return None
+
+    body = {"outcome": members[0]["outcome"], "evidence": None,
+            "outcomes": [{"outcome": o["outcome"]} | ({"task_id": o["task_id"]} if o.get("task_id") else {})
+                         | ({"evidence": ev(o)} if ev(o) else {})
+                         | ({"on_found": o["on_found"]} if o.get("on_found") else {})
+                         for o in members]}
+    if decision.get("rtf_basis"):
+        body["rtf_basis"] = decision["rtf_basis"]
+    return body
+
+
 def _resolve_member(member: dict, decision: dict, fetch) -> dict:
     """One member of a combination checked as a decision of its own: its own
     evidence, else the decision's (when it fits this member). A redesign is
@@ -915,7 +986,8 @@ def _resolve_member(member: dict, decision: dict, fetch) -> dict:
     if outcome == "redesign" and not (evidence and evidence["type"] in LINKED_TYPES):
         return {"status": None}
     as_one = {"outcome": outcome, "interval": member.get("interval"), "interval_unit": member.get("interval_unit"),
-              "evidence": evidence, "working": working, "linked": linked, "_clock": _clock(decision)}
+              "evidence": evidence, "working": working, "linked": linked, "_clock": _clock(decision),
+              "_built_clock": decision.get("_built_clock")}
     out = _resolve_decision(as_one, fetch)
     if evidence:
         out |= {"evidence_kind": evidence_kind(evidence["type"]), "evidence_from": source}
@@ -1056,6 +1128,10 @@ def _resolve_decision_core(decision: dict, fetch) -> dict:
 
     if outcome == "on_condition" and evidence["type"] == "strategy_analysis":
         base = {"artifact_name": artifact.name, "artifact_link_path": _link_path(evidence["type"], artifact.id)}
+        given = getattr(artifact, "inputs", None) or {}
+        if artifact.kind == "on_condition_interval" and given.get("pf_interval") not in (None, ""):
+            # What the interval was worked out from, as typed: the worksheet's own columns.
+            base["check_from"] = {k: given[k] for k in ("pf_interval", "pf_unit", "act_time") if given.get(k) not in (None, "")}
         return {**base, **_check_on_condition_interval(decision, artifact)}
 
     if evidence["type"] == "model" and expected == "strategy_analysis":
@@ -1089,7 +1165,12 @@ def _resolve_decision_core(decision: dict, fetch) -> dict:
         if mismatch:
             return {**base, **mismatch}
         conv = _unit_conversion(decision, (artifact.results or {}).get("unit"))
-        checked = _check_replacement(artifact, want_beneficial=True, conv=conv)
+        from backend.services import running_clock
+
+        # A design's hours meet the calendar at the duty its items run to, when they share one.
+        at_built = running_clock.built_conversion((artifact.results or {}).get("unit"), decision.get("interval_unit"),
+                                                  decision.get("_built_clock"))
+        checked = _check_replacement(artifact, want_beneficial=True, conv=at_built or conv)
         if checked.get("status") == "supported":
             r = artifact.results or {}
             # Far from the cost-optimal age is a fact about the interval, not a verdict on
@@ -1129,10 +1210,21 @@ def _resolve_decision_core(decision: dict, fetch) -> dict:
             return {**base, **_interval_summary(r, decision, longest, "the longest that meets the target")}
         interval = r.get("interval")
         if interval is not None:
+            from backend.services import running_clock
+
             unit = f" {unit_in_text(r['unit'])}" if r.get("unit") else ""
-            checked = _far_shorter({
-                "status": "supported",
-                "summary": f"Check every ~{fmt_num(interval)}{unit} for {r.get('target_availability', 0):.0%} availability."},
+            # The target as typed (99.5%, never rounded to 100%).
+            target = f"{float(r.get('target_availability') or 0) * 100:.6g}%"
+            found = f"Check interval: {fmt_num(interval)}{unit} (target availability {target})."
+            # The analysis's interval is the longest that meets the target: a task set longer misses it.
+            per = running_clock.days_in(r.get("unit"), _clock(decision))
+            days = _task_days(decision)
+            if per and days is not None and days > float(interval) * per * 1.0001:
+                return {**base, **_with_conversion({
+                    "status": "contradicted",
+                    "summary": f"The task's interval is longer than the interval that meets the availability "
+                               f"target. {found}"}, decision, r.get("unit"), interval)}
+            checked = _far_shorter({"status": "supported", "summary": found},
                 decision, interval, r.get("unit"), "the interval that meets the availability target")
             return {**base, **_with_conversion(checked, decision, r.get("unit"), interval)}
         return {**base, "status": "inconclusive", "reason": "The analysis has no computed interval."}
@@ -1299,6 +1391,12 @@ def _check_randomness(model) -> dict:
             "reason": "No confidence interval on β — re-save the model to compute it."}
 
 
+def _as_shown(value) -> float:
+    """An interval at the 3 figures the analysis' own page and the task show it at (5,650 h, not the
+    5,649 h of a whole number of hours beside them)."""
+    return float(f"{float(value):.3g}")
+
+
 def _check_replacement(analysis, want_beneficial: bool, conv: dict | None = None) -> dict:
     """Evidence check against a saved optimal-replacement analysis. ``conv``: the analysis's
     unit converted to the task's, so its interval is also given in the task's unit."""
@@ -1315,7 +1413,7 @@ def _check_replacement(analysis, want_beneficial: bool, conv: dict | None = None
         if conv is not None and t is not None:
             also = f", about {fmt_num(float(t) * conv['factor'])} {unit_in_text(conv['to'])}"
         return {"status": "supported",
-                "summary": f"Optimal interval ≈ {fmt_num(t)}{unit}{also} ({savings:.0%} saving vs run-to-failure)."}
+                "summary": f"Optimal interval ≈ {fmt_num(_as_shown(t))}{unit}{also} ({savings:.0%} saving vs run-to-failure)."}
     if not beneficial and not want_beneficial:
         return {"status": "supported",
                 "summary": "Preventive replacement shows no cost benefit — run-to-failure is optimal."}
@@ -1323,7 +1421,7 @@ def _check_replacement(analysis, want_beneficial: bool, conv: dict | None = None
         t = r.get("optimal_time")
         savings = r.get("savings") or 0
         return {"status": "contradicted",
-                "summary": f"The analysis finds replacement at ~{fmt_num(t)}{unit} saves {savings:.0%} — run-to-failure is uneconomic."}
+                "summary": f"The analysis finds replacement at ~{fmt_num(_as_shown(t))}{unit} saves {savings:.0%} — run-to-failure is uneconomic."}
     return {"status": "contradicted",
             "summary": "The analysis finds no beneficial interval — fixed-interval replacement isn't justified."}
 

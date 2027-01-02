@@ -1,16 +1,19 @@
-import { useId, useRef, useState } from "react";
+import { useRef, useState } from "react";
 import Select from "./Select.jsx";
 import { withUnit } from "./stressName.js";
 import { formatNumber } from "../format.js";
 import { unitInText } from "./unitText.js";
 import { PRESETS, presetExpression, stairPoints, stairValueAt } from "../rbdTvc.js";
+import Callout from "./ui/Callout.jsx";
+import Field from "./ui/Field.jsx";
+import { TextInput } from "./ui/Controls.jsx";
+import QuantityInput from "./ui/QuantityInput.jsx";
 
 // One covariate's schedule in the node covariate modal (#52): an expression
 // in t with presets that insert an editable template (numeric covariates),
 // or a phase table that can repeat (categorical ones).
 // `inPhase`: the schedule is over one mission phase (t from the phase's start).
 export default function RbdCovariateSchedule({ field, draft, onDraft, unit, tMax, value, inPhase = false, disabled = false }) {
-  const id = useId();
   if (field.type !== "number") {
     return <PhaseTable field={field} draft={draft} onDraft={onDraft} unit={unit} inPhase={inPhase} />;
   }
@@ -25,11 +28,9 @@ export default function RbdCovariateSchedule({ field, draft, onDraft, unit, tMax
           </button>
         ))}
       </div>
-      <label className="rbd-sched-expr" htmlFor={id}>
-        <span className="sr-only">{withUnit(field.name, field.unit)} as an expression in t</span>
-        <input
-          id={id}
-          type="text"
+      <Field label={`${withUnit(field.name, field.unit)} as an expression in t`} labelHidden size="compact">
+        <TextInput
+          className="rbd-sched-expr"
           spellCheck={false}
           autoComplete="off"
           maxLength={400}
@@ -38,8 +39,8 @@ export default function RbdCovariateSchedule({ field, draft, onDraft, unit, tMax
           placeholder="60 if t < 1000 else 90"
           onChange={(e) => onDraft({ expression: e.target.value })}
         />
-      </label>
-      <p className="hint rbd-sched-hint">
+      </Field>
+      <p className="text-muted xs rbd-sched-hint">
         In t ({unitWord(unit)}{inPhase ? " from the start of the phase" : ""}), changing in steps: floor(t / 500), t % 24 &lt; 8, or a comparison.
       </p>
     </div>
@@ -64,7 +65,7 @@ function PhaseTable({ field, draft, onDraft, unit, inPhase = false }) {
   const remove = (i) => onDraft({ ...draft, table: rows.filter((_, j) => j !== i) });
   return (
     <div className="rbd-sched">
-      <table className="rbd-sched-table">
+      <table className="table table-compact">
         <thead>
           <tr>
             <th scope="col">From t ({unitWord(unit)}{inPhase ? " into the phase" : ""})</th>
@@ -76,8 +77,8 @@ function PhaseTable({ field, draft, onDraft, unit, inPhase = false }) {
           {rows.map((r, i) => (
             <tr key={i}>
               <td>
-                <input
-                  type="number" inputMode="decimal"
+                <TextInput
+                  size="compact" className="rbd-sched-t" type="number" inputMode="decimal"
                   min="0"
                   step="any"
                   aria-label={`Phase ${i + 1} starts at`}
@@ -100,21 +101,19 @@ function PhaseTable({ field, draft, onDraft, unit, inPhase = false }) {
           ))}
         </tbody>
       </table>
-      <div className="rbd-sched-table-foot">
+      <div className="rbd-sched-table-foot actions justify-between gap-3">
         <button type="button" className="link" onClick={add}>
           Add phase
         </button>
-        <label className="rbd-sched-period">
-          <span>Repeat every ({unitWord(unit)})</span>
-          <input
-            type="number" inputMode="decimal"
+        <Field label="Repeat every" size="compact">
+          <QuantityInput
+            unit={unitWord(unit)} chars={9}
             min="0"
-            step="any"
             placeholder="No repeat"
             value={draft?.period ?? ""}
-            onChange={(e) => onDraft({ ...draft, period: e.target.value })}
+            onChange={(period) => onDraft({ ...draft, period })}
           />
-        </label>
+        </Field>
       </div>
     </div>
   );
@@ -125,13 +124,11 @@ function PhaseTable({ field, draft, onDraft, unit, inPhase = false }) {
 export function RbdSchedulePreview({ preview, error, loading, unit }) {
   if (error) {
     return (
-      <p className="rbd-sched-error" role="alert">
-        {error}
-      </p>
+      <Callout tone="danger">{error}</Callout>
     );
   }
   if (!preview) {
-    return <p className="hint rbd-sched-loading">{loading ? "Working out the preview…" : ""}</p>;
+    return <p className="text-muted rbd-sched-loading">{loading ? "Working out the preview…" : ""}</p>;
   }
   const xMax = preview.x[preview.x.length - 1];
   // A repeating path is drawn over its first three cycles: any more is a solid block.
@@ -162,12 +159,10 @@ export function RbdSchedulePreview({ preview, error, loading, unit }) {
         />
       </div>
       {preview.repeats_every ? (
-        <p className="hint rbd-sched-note">Repeats every {formatNumber(preview.repeats_every)} {unitWord(unit)}.</p>
+        <p className="text-muted xs rbd-sched-note">Repeats every {formatNumber(preview.repeats_every)} {unitWord(unit)}.</p>
       ) : null}
       {preview.warnings?.map((w) => (
-        <p key={w} className="rbd-sched-warn">
-          {w}
-        </p>
+        <Callout tone="warning" role={null} key={w}>{w}</Callout>
       ))}
     </div>
   );

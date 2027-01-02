@@ -24,6 +24,8 @@
 
 import { reliabilityPercent } from "./rbdMission.js";
 import { tabPlace } from "./explorerTabs.js";
+import { startChanceValue, startPctError } from "./rbdStartChance.js";
+import { formatCount, formatNumber, roundSig } from "./format.js";
 
 export const MISSION_TYPE = "mission";
 export const PHASE_TYPE = "phase";
@@ -70,22 +72,20 @@ export function parseMissionParam(value) {
 }
 
 export const MISSION_COLUMNS = [
-  { id: "phases", label: "Phases or setting", width: 230, title: "A mission's phases; a phase's place in it; under a phase, a covariate's value or a block's state in it" },
-  { id: "duration", label: "Length", width: 130, num: true, title: "A phase's own length; a mission's is every phase added up. In the RBD's unit" },
-  { id: "reliability", label: "Completes", width: 190, num: true, title: "The chance the mission completes, once worked out; a phase's, the chance of getting through it once started" },
+  { id: "phases", label: "Phases or setting", width: 320, title: "A mission's phases; a phase's place in it; under a phase, a covariate's value or a block's state in it" },
+  { id: "duration", label: "Length", width: 200, num: true, title: "A phase's own length; a mission's is every phase added up. In the RBD's unit" },
+  { id: "reliability", label: "Completes", width: 150, num: true, title: "The chance the mission completes, once worked out; a phase's, the chance of getting through it once started" },
   { id: "rbd", label: "Runs on", width: 200, title: "The diagram the mission runs on (its own RBD, built from a saved RBD or the tree)" },
 ];
 export const MISSION_TREE_HEAD = "Position, and its missions";
 
 const noStatus = () => ({ overdue: 0, open_work: 0, alarms: 0, next_due: null, not_analysed: 0, positions: 0, empty: 0 });
 
-// A number to 3–4 significant figures; "—" for none.
+// A number to 3 significant figures, 4 from a thousand up (formatNumber); "—" for none.
 export function fmt(v) {
   const x = Number(v);
   if (v == null || v === "" || !Number.isFinite(x)) return "—";
-  if (x !== 0 && (Math.abs(x) < 0.001 || Math.abs(x) >= 1e9)) return x.toPrecision(3);
-  const sig = Math.abs(x) >= 1000 ? 4 : 3;
-  return Number(x.toPrecision(sig)).toLocaleString("en-AU", { maximumFractionDigits: 6 });
+  return formatNumber(x, { sig: Math.abs(x) >= 1000 ? 4 : 3 });
 }
 export const unitWord = (unit) => String(unit || "").trim().toLowerCase();
 // "12.5 hours", "3 cycles"; a number alone with no unit.
@@ -106,9 +106,22 @@ export function pct(v) {
 }
 
 // A mission's "Completes" cell: its chance, once worked out ("—" before), or how far it got.
+// A kept result worked out before a saved model it uses was edited (a new version): said, so the
+// figure isn't taken for the new numbers' ("Worked out before Engine life was edited: …").
+export function modelsChangedText(result) {
+  const names = result?.models_changed || [];
+  if (!names.length) return "";
+  const list = names.length > 2 ? `${names.slice(0, 2).join(", ")} and ${names.length - 2} more` : names.join(" and ");
+  return `Worked out before ${list} ${names.length === 1 ? "was" : "were"} edited: this figure is from the earlier version. Calculate it again for the new one.`;
+}
+
+// A mission flown as today, with no figure kept: its ages move every day, so it's worked out each time it's opened.
+export const AS_TODAY_TITLE = "Starts as today: worked out from its ages now each time it's opened.";
+export const worksOutWhenOpened = (m) => m?.setup?.from === "today" && m?.result?.reliability == null;
+
 export function completesText(m) {
   const r = m?.result;
-  if (!r) return "—";
+  if (!r) return worksOutWhenOpened(m) ? "Open to work out" : "—";
   if (r.reliability != null) return pct(r.reliability);
   return r.through ? `Waiting · ${pct(r.through.reliability)} to ${r.through.phase}` : "Needs values";
 }
@@ -132,7 +145,7 @@ export function graftMissions(display, links = [], hasModel = [], otherModel = [
   const out = { ...display, rows, missions: true };
   for (const r of rows.values()) {
     if (r.type === "pos") {
-      Object.assign(r, { msum: { rbds: 0, missions: 0, done: 0, with: 0 }, mall: { rbds: 0, missions: 0, done: 0, with: 0 }, rbds: [], hasModel: withModel.has(r.key), otherModel: withOther.has(r.key) && !withModel.has(r.key) });
+      Object.assign(r, { msum: { rbds: 0, missions: 0, done: 0, today: 0, with: 0 }, mall: { rbds: 0, missions: 0, done: 0, today: 0, with: 0 }, rbds: [], hasModel: withModel.has(r.key), otherModel: withOther.has(r.key) && !withModel.has(r.key) });
       // Positions inside it (its kids may be model rows too, on the Models tab).
       r.inside = r.kids.some((k) => rows.get(k)?.type === "pos");
     }
@@ -169,7 +182,8 @@ export function graftMissions(display, links = [], hasModel = [], otherModel = [
           const set = (m.phase_settings || [])[i] || { covariates: [], rules: [] };
           const covs = (m.covariates || []).map((c) => ({ ...c, ...((set.covariates || []).find((x) => x.name === c.name) || {}) }));
           const under = [];
-          const phaseRef = { index: i, name, of: names.length, duration: lengths[i] ?? null };
+          const phaseRef = { index: i, name, of: names.length, duration: lengths[i] ?? null, usage: (m.phase_usage || [])[i] || null,
+            demands: (m.phase_demands || [])[i] || null };
           for (const c of covs) {
             const ck = covKey(link.rbd.id, m.id, i, c.name);
             under.push(ck);
@@ -199,6 +213,7 @@ export function graftMissions(display, links = [], hasModel = [], otherModel = [
         p.msum.missions += 1;
         // Worked out: its chance of completing is in (not one still waiting on a value).
         if (m.result?.reliability != null) p.msum.done += 1;
+        else if (worksOutWhenOpened(m)) p.msum.today += 1;
       }
     }
     p.kids = [...keys, ...p.kids];
@@ -215,6 +230,7 @@ export function graftMissions(display, links = [], hasModel = [], otherModel = [
         t.rbds += s.rbds;
         t.missions += s.missions;
         t.done += s.done;
+        t.today += s.today;
         t.with += s.with;
       }
     }
@@ -338,7 +354,7 @@ const bindingLike = (link) => !!link?.source?.binding || ["covariate_record", "a
 
 // Positions inside it to build an RBD from (a leaf has none: its own life model is what it has).
 const hasInside = (r) => (r?.inside != null ? r.inside : (r?.kids || []).some((k) => !/^(MS|L):/.test(String(k))));
-const count = (n, one, many = `${one}s`) => `${n.toLocaleString("en-AU")} ${n === 1 ? one : many}`;
+const count = (n, one, many = `${one}s`) => `${formatCount(n)} ${n === 1 ? one : many}`;
 
 // The position's own linked RBDs (not a mission's own) a mission can start from a copy of.
 const usableRbds = (r) => (r?.rbds || []).filter((l) => l.rbd && !l.rbd.mission_rbd && !l.rbd.repairable && !l.rbd.network);
@@ -363,22 +379,25 @@ export function noMissionWhy(r, short = false) {
     : `Give it a life model in ${tabPlace("models")}, or add positions inside it: a mission's RBD is built from them`;
 }
 
-// A position row's roll-up: its own ("2 missions", or "No missions yet · Add a mission" wherever
-// one can be added); closed, everything inside it too ("5 missions here and inside").
+// A position row's roll-up: its own ("2 missions · Add a mission", or "No missions yet · Add a
+// mission" wherever one can be added); closed, everything inside it too ("5 missions here and inside").
 export function rollupText(r, open = false) {
   if (!r?.msum) return "";
   const own = r.msum;
   const none = canAddMission(r) ? "No missions yet · Add a mission" : `No missions yet · ${noMissionWhy(r, true)}`;
-  if (open) return own.missions ? count(own.missions, "mission") : none;
+  // Another can always be added where one can (a summer and a winter mission on the same skid).
+  const more = canAddMission(r) ? " · Add a mission" : "";
+  if (open) return own.missions ? `${count(own.missions, "mission")}${more}` : none;
   const all = r.mall || own;
-  if (all.missions) return own.missions === all.missions ? count(all.missions, "mission") : `${count(all.missions, "mission")} here and inside`;
+  if (all.missions) return `${own.missions === all.missions ? count(all.missions, "mission") : `${count(all.missions, "mission")} here and inside`}${more}`;
   return none;
 }
 
 // The roll-up over the tab for the position picked (the Explorer aggregates downwards): its own
 // missions, kept as they are, then everything below it at any depth, and how many have their
 // chance worked out. "2 missions here · 5 on 3 positions below · 4 of 7 worked out"; with none of
-// its own where one can be added, it ends "· Add a mission" (MissionRollup's button).
+// its own where one can be added, it ends "· Add a mission" (MissionRollup's button). One flown as today
+// keeps no figure (its ages move), so it isn't counted as not worked out: "worked out as today when opened".
 export function headRollupText(r) {
   if (!r?.msum) return "";
   const own = r.msum;
@@ -388,10 +407,12 @@ export function headRollupText(r) {
   const parts = [own.missions ? `${count(own.missions, "mission")} here` : "No missions here"];
   if (below) {
     const on = all.with - (own.missions ? 1 : 0);
-    parts.push(`${below.toLocaleString("en-AU")} on ${count(on, "position")} below`);
+    parts.push(`${formatCount(below)} on ${count(on, "position")} below`);
   }
-  parts.push(`${all.done.toLocaleString("en-AU")} of ${all.missions.toLocaleString("en-AU")} worked out`);
-  if (!own.missions && canAddMission(r)) parts.push("Add a mission");
+  const kept = all.missions - (all.today || 0);
+  if (kept) parts.push(`${formatCount(all.done)} of ${formatCount(kept)} worked out`);
+  if (all.today) parts.push(`${kept ? `${formatCount(all.today)} ` : ""}worked out as today when opened`);
+  if (canAddMission(r)) parts.push("Add a mission");
   return parts.join(" · ");
 }
 
@@ -402,6 +423,15 @@ export function startText(m) {
   if (at.now) return s?.basis === "now" ? `From its age now (${lengthText(s.age, m.unit)})` : "From its age now";
   if (at.age != null) return `From ${lengthText(at.age, m.unit)}`;
   return "From new";
+}
+
+// The part behind most of the failures, with any others level with it (within a point of its share): one named
+// alone would say the next is far behind. [{label, share}], the first the weakest; at most three.
+export function weakestParts(row) {
+  const top = row?.weakest;
+  if (!top) return [];
+  const level = (row.drivers || []).filter((d, i) => i > 0 && top.share - d.share < 0.01);
+  return [top, ...level].slice(0, 3);
 }
 
 // The phases cell: "3 phases: Take-off, Survey, Landing".
@@ -416,7 +446,24 @@ export function phasesText(m) {
 // A phase row's cells and phone line: "Phase 2 of 3".
 export const phaseOfText = (p) => `Phase ${p.index + 1} of ${p.of}`;
 // A phase row's own length, in its mission's unit: "0.25 hours" ("" when the read has none).
-export const phaseLengthText = (p, unit) => (p?.duration == null ? "" : lengthText(p.duration, unit));
+// A phase that counts landings or starts adds them ("40 landings"; "0.5 hours · 40 landings"), and
+// one of landings only (no time) reads as its landings, not "0 flight hours".
+export function phaseLengthText(p, unit) {
+  const counts = Object.entries(p?.usage || {}).filter(([, v]) => v != null && v !== "" && Number.isFinite(Number(v)))
+    .map(([u, v]) => lengthText(Number(v), u));
+  if (p?.duration == null) return counts.join(" · ");
+  if (counts.length && !Number(p.duration)) return counts.join(" · ");
+  return [lengthText(p.duration, unit), ...counts].join(" · ");
+}
+
+// A mission's length: its phases' time added up, with what they count besides ("2 hours · 42 landings").
+export function missionLengthText(m) {
+  const total = {};
+  for (const u of m?.phase_usage || []) {
+    for (const [k, v] of Object.entries(u || {})) if (Number.isFinite(Number(v))) total[k] = (total[k] || 0) + Number(v);
+  }
+  return phaseLengthText({ duration: m?.duration ?? 0, usage: total }, m?.unit);
+}
 
 // A mission row's ⋯ (Add a phase, then Open, Show the RBD, Delete…), a phase row's (Open…, Move
 // earlier, Move later, Delete…) and a position's (Add a mission, Open the RBD, Build…).
@@ -518,6 +565,11 @@ export function editablePhase(p = {}) {
     votes: { ...(p.votes || {}) },
     values: { ...(p.values || {}) },
     block_values: Object.fromEntries(Object.entries(p.block_values || {}).map(([k, v]) => [k, { ...v }])),
+    // What the phase counts besides time ({Landings: 40}), a two-clock block's rate in it and a
+    // one-shot block's demands: kept through every save, whether or not this pane edits them.
+    usage: { ...(p.usage || {}) },
+    usage_rates: { ...(p.usage_rates || {}) },
+    demands: { ...(p.demands || {}) },
   };
 }
 // A new phase, named "Phase <n>" from the count (i), skipping a name the phases given already have.
@@ -593,8 +645,11 @@ export function cleanPhases(rows, { blocks = [], votes = [] } = {}) {
     if (!name) errors.push(`${where} needs a name.`);
     else if (seen.has(name.toLowerCase())) errors.push(`Two phases are named “${name}”.`);
     seen.add(name.toLowerCase());
-    const duration = Number(r.duration);
-    if (String(r.duration ?? "").trim() === "" || !Number.isFinite(duration) || duration < 0) errors.push(`${where} needs a duration of 0 or more.`);
+    // A phase that only counts a measure (50 landings) and has no duration typed takes none: 0.
+    const counts = Object.values(r.usage || {}).some((x) => String(x ?? "").trim() !== "" && Number(x) > 0);
+    const blank = String(r.duration ?? "").trim() === "";
+    const duration = blank && counts ? 0 : Number(r.duration);
+    if ((blank && !counts) || !Number.isFinite(duration) || duration < 0) errors.push(`${where} needs a duration of 0 or more.`);
     const out = { name, duration };
     const nn = (r.not_needed || []).filter((id) => ids.has(id));
     if (nn.length) out.not_needed = [...new Set(nn)];
@@ -643,6 +698,26 @@ export function cleanPhases(rows, { blocks = [], votes = [] } = {}) {
       if (Object.keys(one).length) bv[id] = one;
     }
     if (Object.keys(bv).length) out.block_values = bv;
+    // How much of a measure besides time the phase uses ({Landings: 40}): numbers of 0 or more.
+    const use = {};
+    for (const [u, x] of Object.entries(r.usage || {})) {
+      if (String(x ?? "").trim() === "") continue;
+      const num = Number(x);
+      if (!Number.isFinite(num) || num < 0) errors.push(`${where}: its ${String(u).toLowerCase()} must be a number of 0 or more.`);
+      else use[u] = num;
+    }
+    if (Object.keys(use).length) out.usage = use;
+    // A two-clock block's rate in the phase and a one-shot block's demands (set in the builder or
+    // through the API) ride along for blocks still in the RBD.
+    for (const key of ["usage_rates", "demands"]) {
+      const kept = {};
+      for (const [id, x] of Object.entries(r[key] || {})) {
+        if (!ids.has(id) || String(x ?? "").trim() === "") continue;
+        const num = Number(x);
+        if (Number.isFinite(num) && num >= 0) kept[id] = num;
+      }
+      if (Object.keys(kept).length) out[key] = kept;
+    }
     return out;
   });
   return { phases, errors };
@@ -670,8 +745,8 @@ export const BLOCK_STATES = [
   { id: "guaranteed", label: "Guaranteed working", title: "Running and ageing, but it can't fail in this phase (one that failed earlier stays failed)" },
   { id: "off", label: "Not needed", title: "The phase works without it; its clock keeps running, so a failure now is found by a later phase that needs it" },
 ];
-// Short words for a cell or a row.
-export const STATE_SHORT = { working: "Working", standby: "Standby", guaranteed: "Guaranteed", off: "Not needed" };
+// Words for a cell or a row: the same as the labels (one name per state, the guides' too).
+export const STATE_SHORT = { working: "Working", standby: "Standby", guaranteed: "Guaranteed working", off: "Not needed" };
 // A rule's state as the server names it (phase_rules: not_needed) and as the grid does (off).
 export const ruleState = (s) => (s === "not_needed" ? "off" : s);
 export function blockState(phase, id) {
@@ -700,6 +775,22 @@ export function withBlockState(phase, id, state, dormancy = null, start = null) 
   } else if (state === "guaranteed") guaranteed.push(id);
   else if (state === "off") notNeeded.push(id);
   return { standby, guaranteed, not_needed: notNeeded, dormancy: dorm, start_probability: starts };
+}
+// A standby block's chance of starting in a phase, as the grid shows it: a percentage ("98"),
+// "100" when none is set (a perfect start, said beside it).
+export function startPctOf(phase, id) {
+  const p = Number(phase?.start_probability?.[id]);
+  return Number.isFinite(p) && p >= 0 && p < 1 ? String(roundSig(p * 100, 6)) : "100";
+}
+// The phase with standby block `id`'s start chance set from a typed percentage: the patch, or null
+// while the text isn't a percentage from 0 to 100 (blank counts as 100%: a perfect start).
+export function withStartChance(phase, id, text) {
+  if (startPctError(text)) return null;
+  const starts = { ...(phase?.start_probability || {}) };
+  delete starts[id];
+  const v = startChanceValue(text);
+  if (v != null) starts[id] = v;
+  return { start_probability: starts };
 }
 // "Standby (warm, ages at 20%; starts 95%)", "Standby (cold)", "Guaranteed working", "Not needed".
 export function ruleText(rule) {
@@ -776,17 +867,23 @@ export function phaseCovariates(rows = [], phase = {}) {
   const values = phase.values || {};
   const bv = phase.block_values || {};
   return rows.map((row) => {
-    const hit = Object.keys(values).find((k) => norm(k) === norm(row.name));
-    const raw = hit != null ? values[hit] : null;
-    const value = String(raw ?? "").trim() === "" ? null : raw;
+    // Under the row's name, else any other name it's known by (a diagram value named for the input
+    // renames the row; the phase's value saved under the earlier name still counts).
+    const names = [row.name, ...(row.aliases || [])].map(norm);
+    let value = null;
+    for (const n of names) {
+      const hit = Object.keys(values).find((k) => norm(k) === n && String(values[k] ?? "").trim() !== "");
+      if (hit != null) { value = values[hit]; break; }
+    }
     const blocks = (row.blocks || []).map((b) => {
       const o = (bv[b.id] || {})[b.key];
       const override = String(o ?? "").trim() === "" ? null : o;
       let used = null;
       let source = null;
+      // The phase's value is set once for every block it feeds: it beats a block's own in the RBD.
       if (override != null) [used, source] = [override, "override"];
-      else if (b.own != null) [used, source] = [b.own, "own"];
       else if (value != null) [used, source] = [value, "phase"];
+      else if (b.own != null) [used, source] = [b.own, "own"];
       else if (row.diagram != null && row.diagram !== "") [used, source] = [row.diagram, "diagram"];
       else if (b.default != null) [used, source] = [b.default, "default"];
       return { ...b, override, used, source, missing: source == null };
@@ -873,7 +970,7 @@ export function placeholderWarning(result) {
   const mostly = held ? !!held.mostly || (basic ? guessed * 2 >= basic : false) : (of ? n * 2 >= of : false);
   let count;
   if (nested) {
-    count = `${guessed.toLocaleString("en-AU")} of ${basic.toLocaleString("en-AU")} basic blocks ${guessed === 1 ? "is a placeholder" : "are placeholders"}`;
+    count = `${formatCount(guessed)} of ${formatCount(basic)} basic blocks ${guessed === 1 ? "is a placeholder" : "are placeholders"}`;
   } else if (!n) {
     count = `${listed(partly)} ${partly.length === 1 ? "rests" : "rest"} partly on placeholders`;
   } else {
@@ -906,17 +1003,16 @@ export function leaveOut(rows, ids) {
   return rows.map((r) => ids.reduce((p, id) => ({ ...p, ...withBlockState(p, id, "off") }), r));
 }
 
-// The answer in words, first: "The mission completes with probability 98.2%. Survey is the
-// riskiest phase." Or, waiting on values: "Worked out to the end of Take-off (99.9%); Cruise needs
-// values first."
+// A mission result's note: whether the figure holds (placeholders), or what it still needs. The
+// figures themselves are tiles; nothing here reads the outcome. "" when there's nothing to say.
+// Waiting on values: "Worked out to the end of Take-off (99.9%); Cruise needs values first."
 export function answerText(result) {
   if (!result) return "";
   if (result.reliability != null) {
-    const risky = result.riskiest && (result.phases || []).length > 1 ? ` ${result.riskiest.name} is the riskiest phase.` : "";
     const ph = placeholderWarning(result);
-    if (ph && ph.mostly) return `Not a real figure: ${ph.count}, so most of this answer rests on invented lives. With placeholders standing in, the mission completes with probability ${pct(result.reliability)}.`;
-    if (ph) return `Not a real figure yet: ${ph.count}. With a placeholder standing in for ${ph.n === 1 ? "it" : "each"}, the mission completes with probability ${pct(result.reliability)}.`;
-    return `The mission completes with probability ${pct(result.reliability)}.${risky}`;
+    if (ph && ph.mostly) return `Not a real figure: ${ph.count}, so most of this answer rests on invented lives.`;
+    if (ph) return `Not a real figure yet: ${ph.count}; a placeholder stands in for ${ph.n === 1 ? "it" : "each"}.`;
+    return "";
   }
   const waiting = (result.phases || []).filter((p) => p.waiting).map((p) => p.name);
   const first = waiting[0];
@@ -928,4 +1024,21 @@ export function answerText(result) {
 export function phaseCompletes(row) {
   if (!row || row.waiting || row.conditional_failure == null) return null;
   return 1 - row.conditional_failure;
+}
+
+// Where a mission opens in the Explorer (its own RBD on a position, the tree isolated to its asset):
+// a built item's copy of its design's mission and the design's, linked both ways (#967, #994).
+export function missionHref({ top, position, rbdId }) {
+  if (!position || !rbdId) return null;
+  const q = new URLSearchParams({ root: top || position, sel: position, arrange: "positions", tab: "missions",
+    mission: `${rbdId}:mission`, on: position });
+  return `/asset-register/explorer?${q.toString()}`;
+}
+
+// The New mission button's words, saying which position it makes the mission on ("New mission on
+// Pump A…"): a tree shows one beside every position that can take one. Long names are cut.
+export function newMissionLabel(name) {
+  const n = String(name || "").trim();
+  if (!n) return "New mission…";
+  return `New mission on ${n.length > 32 ? n.slice(0, 32).trimEnd() : n}…`;
 }

@@ -92,6 +92,7 @@ import numpy as np
 
 from backend.errors import client_message
 from backend.services.rbd_analysis import AnalysisError
+from backend.optional import left_out
 
 #: Block cost fields -> RePyability component spec keys.
 COST_KEYS = {
@@ -120,9 +121,10 @@ EXTRA_KEYS = ("instant_repair", "costs", "preventive", "inspection", "maintenanc
 #: The default simulation window covers at least this many of the longest
 #: maintenance or test interval in the diagram.
 HORIZON_INTERVALS = 10
-#: Replications of the planned-outage-free twin used to split simulated
-#: downtime into failures and maintenance (paired with the main run's first).
+#: Simulations of each diagram (with the plan and without it) RePyability
+#: runs to split a simulated window's downtime into planned and unplanned.
 SPLIT_SIMS = 2000
+SPLIT_SEED = 1
 
 
 def _blank(value) -> bool:
@@ -220,7 +222,8 @@ def _probability(value, what: str, label: str) -> Optional[float]:
     """A probability in [0, 1], None when left blank."""
     x = _number(value, what, label)
     if x is not None and x > 1.0:
-        raise AnalysisError(f"“{label}”: the {what} must be a probability, from 0 to 1.")
+        raise AnalysisError(f"“{label}”: the {what} must be a probability, from 0 to 1 (0% to 100%); "
+                            f"it's {x * 100:g}%.")
     return x
 
 
@@ -557,9 +560,11 @@ def repairable_component(data: dict, label: str, reliability, resolve_model=None
     ``NonRepairable`` (life + repair), exactly as before, unless the block has
     costs, instant repair or maintenance — then a component spec dict."""
     from backend.services.rbd_analysis import NonRepairable, _repair_distribution
+    from backend.services.rbd_analysis.block_models import repairable_life
 
     from backend.services import rbd_repairable_blocks
 
+    reliability = repairable_life(reliability, label)
     repair = "instant" if data.get("instant_repair") else _repair_distribution(data, label, resolve_model)
     process = rbd_repairable_blocks.block_has(data)
     if not has_extras(data) and not process:
@@ -714,6 +719,7 @@ def validation_errors(graph: dict) -> list[str]:
         except AnalysisError as exc:
             errors.append(client_message(exc))
         except Exception:  # noqa: BLE001 - a duration model that won't build
+            left_out("rbd_maintenance.validation_errors")
             errors.append(f"“{label}”: a maintenance or test duration model can't be built.")
     return errors
 
@@ -753,18 +759,6 @@ def horizon_floor(graph: dict) -> float:
     return HORIZON_INTERVALS * longest if np.isfinite(longest) else 0.0
 
 
-def without_planned_outages(graph: dict) -> dict:
-    """The diagram with every maintenance and test taking no time — same
-    schedules, same failures: what's left of its downtime is the failures'."""
-    out = copy.deepcopy(graph)
-    for n in out.get("nodes") or []:
-        data = n.get("data") or {}
-        for key in ("preventive", "inspection"):
-            if isinstance(data.get(key), dict):
-                data[key] = {**data[key], "duration": None}
-    return out
-
-
 def estimated_unavailability(rbd, t_sim: float, overrides: dict) -> Optional[float]:
     """A quick simulated unavailability, to set the precision target when the
     exact long-run availability isn't known (limited repair crews for
@@ -775,23 +769,32 @@ def estimated_unavailability(rbd, t_sim: float, overrides: dict) -> Optional[flo
         res, _ = ra._simulate(rbd, t_sim, overrides, 5 * ra._AVAIL_PILOT_SIMS)
         window = float(res.system_uptime) / (res.n_simulations * t_sim)
     except Exception:  # noqa: BLE001
+        left_out("rbd_maintenance.estimated_unavailability")
         return None
     return 1.0 - window if np.isfinite(window) else None
 
 
-def downtime_split(graph: dict, resolve_model, overrides: dict, steady, res,
-                   t_sim: float) -> Optional[dict]:
-    """The system's downtime split into what failures cause and what the
-    planned outages (maintenance and test durations) add, for a diagram with
-    preventive maintenance or proof tests; None otherwise.
+def downtime_split(graph: dict, rbd, overrides: dict, steady, res, t_sim: float,
+                   state: Optional[dict] = None) -> Optional[dict]:
+    """The system's downtime split into what failures cause (unplanned) and
+    what the planned outages (maintenance and test durations) cause, for a
+    diagram with preventive maintenance or proof tests; None otherwise.
 
-    The failures' share is the unavailability of the same diagram with every
-    maintenance and test taking no time (same schedules); maintenance is the
-    rest. Exact when the long-run availabilities are; otherwise simulated,
-    pairing the first :data:`SPLIT_SIMS` histories of the main run with the
-    same histories of the outage-free twin (same seed and streams).
+    RePyability works the split out (``maintenance_effect``, through
+    :func:`repy_compat.maintenance_split`): the system is down unplanned when
+    it would still be down with every block in planned work counted as up,
+    and planned for the rest. Exact in the long run where RePyability has an
+    exact route; otherwise over the simulation window, where its shares are
+    applied to the main run's unavailability so the parts add up to the
+    figure the result shows.
+
+    (Until December 2026 Reliafy worked the failures' part out itself, as the
+    unavailability of a copy of the diagram whose planned work took no time.
+    That copy's cycles are shorter, so it put too much of the downtime on
+    failures: about 1% for short tasks and 8% or more for long ones.)
     """
-    from backend.services import rbd_analysis as ra
+    from backend.services import repy_compat
+    from backend.units import normalize_unit
 
     blocks = maintained_blocks(graph)
     if not blocks:
@@ -804,19 +807,22 @@ def downtime_split(graph: dict, resolve_model, overrides: dict, steady, res,
         "planned_outages_per_window": planned,
         "preventive_blocks": sum(1 for d in data if d.get("preventive")),
         "tested_blocks": sum(1 for d in data if d.get("inspection")),
+        "method": "repyability_maintenance_effect",
+        # So the shares can be said in time a year too, where the diagram's unit is a time (ANA-RBD-31).
+        "units_per_year": UNITS_PER_YEAR.get(normalize_unit(graph.get("unit")) or ""),
     }
     outages = any(_has_outage(d.get("preventive")) or _has_outage(d.get("inspection")) for d in data)
+    pins = {k: overrides.get(k) for k in ("working_nodes", "broken_nodes") if overrides.get(k)}
 
     if steady is not None:
         total = 1.0 - steady
         if not outages:
             return {**out, "basis": "exact", "total": total, "failures": total, "maintenance": 0.0}
         try:
-            twin = ra._build_repairable_rbd(without_planned_outages(graph), resolve_model)[0]
             with np.errstate(all="ignore"):
-                failures = 1.0 - float(twin.mean_availability(**overrides))
-            return {**out, "basis": "exact", "total": total, "failures": failures,
-                    "maintenance": max(total - failures, 0.0)}
+                split = repy_compat.maintenance_split(rbd, **pins)
+            return {**out, "basis": "exact", "total": split["total"],
+                    "failures": split["unplanned"], "maintenance": split["planned"]}
         except NotImplementedError:
             pass
 
@@ -826,17 +832,16 @@ def downtime_split(graph: dict, resolve_model, overrides: dict, steady, res,
     total = 1.0 - float(np.mean(uptimes)) / t_sim
     if not outages:
         return {**out, "basis": "simulation", "total": total, "failures": total, "maintenance": 0.0}
-    m = int(min(uptimes.size, SPLIT_SIMS))
-    m -= m % 2
-    if m < 2:
-        return None
-    twin = ra._build_repairable_rbd(without_planned_outages(graph), resolve_model)[0]
-    twin_res, _ = ra._simulate(twin, t_sim, overrides, m)
-    extra = (np.asarray(twin_res.uptimes, dtype=float)[:m] - uptimes[:m]) / t_sim
-    maintenance = max(float(np.mean(extra)), 0.0)
-    return {**out, "basis": "simulation", "total": total,
-            "failures": max(total - maintenance, 0.0), "maintenance": maintenance,
-            "paired_simulations": m}
+    kwargs: dict[str, Any] = {**pins, "mc_samples": SPLIT_SIMS, "seed": SPLIT_SEED}
+    if state:
+        kwargs["state"] = state
+    with np.errstate(all="ignore"):
+        split = repy_compat.maintenance_split(rbd, float(t_sim), **kwargs)
+    share = split["planned"] / split["total"] if split["total"] > 0 else 0.0
+    maintenance = max(total, 0.0) * share
+    return {**out, "basis": "simulation", "split_method": split["method"],
+            "total": total, "failures": max(total - maintenance, 0.0), "maintenance": maintenance,
+            "split_simulations": split.get("mc_samples")}
 
 
 # ---------------------------------------------------------------------------
@@ -857,12 +862,11 @@ def planned_unplanned(costs: Optional[dict], split: Optional[dict]) -> Optional[
     production is divided in the downtime split's proportions. None when
     there's neither.
 
-    The split is worked out by Reliafy, not by RePyability: the downtime from
-    a copy of the diagram whose planned work takes no time
-    (:func:`downtime_split`), so its basis is that split's."""
+    The downtime split is RePyability's (:func:`downtime_split`), so its
+    basis is that split's."""
     if not split and not (costs or {}).get("by_category"):
         return None
-    out: dict[str, Any] = {"method": "twin_without_planned_time"}
+    out: dict[str, Any] = {"method": "repyability_maintenance_effect"}
     if split:
         out["downtime"] = {"planned": split.get("maintenance"), "unplanned": split.get("failures"),
                            "total": split.get("total"), "basis": split.get("basis")}
@@ -943,6 +947,7 @@ def plan_effect(graph: dict, rbd, resolve_model, labels: dict, overrides: dict) 
                 "reason": "No exact long-run figures for this diagram with or without its scheduled "
                           "replacements, so what they buy isn't worked out" + (f" ({exc})" if str(exc) else "") + "."}
     except Exception:  # noqa: BLE001 - never lose the availability result
+        left_out("rbd_maintenance.plan_effect")
         return {"available": False, "reason": "What the plan buys couldn't be worked out for this diagram."}
 
     def ok(v):

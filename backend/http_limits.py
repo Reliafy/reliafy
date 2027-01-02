@@ -57,6 +57,8 @@ def body_limit(path: str) -> int:
         from backend.services.uploads import HARD_MAX_BYTES
 
         return HARD_MAX_BYTES + _MB
+    if path == "/api/excel/workbook":  # tables sent as JSON, not a file
+        return config.MAX_REQUEST_BYTES
     if path in _FILE_ROUTES or path.startswith(_FILE_PREFIXES) or _FILE_PATTERN.match(path):
         return _file_cap()
     if path in _CSV_ROUTES or path.startswith(_CSV_PREFIXES):

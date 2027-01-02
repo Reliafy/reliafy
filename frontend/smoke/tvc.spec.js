@@ -1,4 +1,4 @@
-// Covariate schedules in a repairable diagram (planning #372): the builder's Set covariates offers
+// Covariate schedules in a repairable diagram: the builder's Set covariates offers
 // Schedule on a repairable diagram's covariate block, says what it means (the plant's clock,
 // simulated with Pro), and the diagram is then worked out by simulation. Desktop and 400 px.
 import { test, expect, open, expectHealthy } from "./health.js";

@@ -9,6 +9,7 @@ import { PlusIcon, RowActions, RowLink, itemName, rowOpen } from "../components/
 import { useConfirm } from "../components/ConfirmProvider.jsx";
 import { deleteOrRemoveConfirm } from "../confirm.js";
 import { MAINTAINABILITY_GUIDE, MAINTAINABILITY_PATH, plainHeadline } from "../maintainability.js";
+import Callout from "../components/ui/Callout.jsx";
 
 const HELP = { guide: MAINTAINABILITY_GUIDE };
 
@@ -52,9 +53,9 @@ export default function MaintainabilityHome() {
         primary={newPrediction}
       />
 
-      {error && <div className="card error">{error}</div>}
+      {error && <Callout tone="danger">{error}</Callout>}
       <StorageCapNotice kind="maintainability_predictions" one="saved maintainability prediction"
-        many="saved maintainability predictions" refreshKey={rows} />
+        many="saved maintainability predictions" rows={rows} />
 
       <SectionList
         loadError={loadError}
@@ -77,17 +78,17 @@ export default function MaintainabilityHome() {
           <th key="a"><span className="sr-only">Actions</span></th>,
         ]}
         render={(p) => (
-          <tr key={p.id} className="lib-row" onClick={rowOpen(navigate, pathOf(p.id))}>
+          <tr key={p.id} className="is-clickable" onClick={rowOpen(navigate, pathOf(p.id))}>
             <td>
               <div className="lib-name">
                 <RowLink to={pathOf(p.id)}>{itemName(p)}</RowLink>
                 {p.shared_by && <Chip title={`Shared by ${p.shared_by}`}>Shared</Chip>}
               </div>
-              <div className="lib-date">{p.lines} {p.lines === 1 ? "line" : "lines"}</div>
+              <div className="text-muted sm">{p.lines} {p.lines === 1 ? "line" : "lines"}</div>
             </td>
-            <td className="lib-opt lib-date">{p.product?.name || "—"}</td>
-            <td className="lib-date">{plainHeadline(p.headline)}</td>
-            <td className="lib-date lib-opt">{relativeTime(p.updated_at || p.created_at)}</td>
+            <td className="lib-opt text-muted sm">{p.product?.name || "—"}</td>
+            <td className="text-muted sm">{plainHeadline(p.headline)}</td>
+            <td className="text-muted sm lib-opt">{relativeTime(p.updated_at || p.created_at)}</td>
             <RowActions item={p} to={pathOf(p.id)} onDelete={() => onDelete(p)} />
           </tr>
         )}

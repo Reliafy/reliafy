@@ -371,7 +371,7 @@ function WalkthroughCallout({ run, targetRef, onMove, onEnd, onShown }) {
         <p className="wt-text" id={textId}>
           {step.text}
         </p>
-        <div className="wt-actions">
+        <div className="wt-actions actions flex-nowrap">
           <button type="button" className="link wt-skip" onClick={() => onMove("skip")}>
             Skip
           </button>

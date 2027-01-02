@@ -19,7 +19,10 @@ has signal again it pushes them, up to :data:`MAX_OPS` at a time, and
     The server said no: what the device saw is no longer so, the command was
     refused, the thing is gone, or the device's clock is ahead. ``reason`` and
     ``message`` say which in plain words; nothing was recorded, and a person
-    chooses what to do with it.
+    chooses what to do with it. Reason ``approval``: a team's rule holds it until
+    somebody agrees (approvals/gate.py); ``needs_approval`` says who, and the same
+    op sent again with ``approval: {reason, now?}`` sends it to them, answered
+    ``applied`` with ``sent_for_approval``.
 ``retry``
     Not now (too many changes this minute, or the workspace changed under the
     op twice): send it again later, unchanged.
@@ -56,6 +59,8 @@ import uuid
 from datetime import datetime, timedelta, timezone
 
 from backend.errors import client_message
+from backend.maintenance import write_classes
+from backend.maintenance.approvals import gate
 from backend.maintenance.service import (CLOCK_TOLERANCE, OPEN_STATUSES, Invalid, Maintenance, NotFound, RateLimited,
                                          op_node_id, work_management_on)
 from backend.maintenance.store import new_id, scratch_copy
@@ -99,7 +104,7 @@ def _check(m: Maintenance, a: dict, op: dict) -> dict:
     index = a["index"]
     if isinstance(index, bool) or not isinstance(index, int):
         raise Invalid("index is the checklist line's number, from 0.")
-    return m.check_item(a["work_order_id"], index, bool(a.get("done", True)))
+    return m.check_item(a["work_order_id"], index, bool(a.get("done", True)), a.get("value"), a.get("note"))
 
 
 def _mark(m: Maintenance, a: dict, op: dict) -> dict:
@@ -113,12 +118,18 @@ def _labour(m: Maintenance, a: dict, op: dict) -> dict:
 def _part_used(m: Maintenance, a: dict, op: dict) -> dict:
     return m.add_part_used(a["work_order_id"], part=a.get("part"), quantity=a.get("quantity") or 1,
                            note=a.get("note") or "", part_id=a.get("part_id") or None,
-                           from_location_id=a.get("from_location_id") or None)
+                           from_location_id=a.get("from_location_id") or None, on=a.get("on"))
 
 
 def _close(m: Maintenance, a: dict, op: dict) -> dict:
     return m.close_work_order(a["work_order_id"], a.get("actions") or (), a.get("on"), a.get("notes") or "",
-                              a.get("readings") or (), a.get("not_done") or ())
+                              a.get("readings") or (), a.get("not_done") or (), a.get("restarts"),
+                              count_from_done=a.get("count_from_done") or ())
+
+
+def _stop(m: Maintenance, a: dict, op: dict) -> dict:
+    return m.add_stop(a.get("position_id"), a["work_order_id"], None, a.get("started"), a.get("ended"), a.get("on"),
+                      a.get("hours"), a.get("planned"), a.get("note") or "")
 
 
 def _reading(m: Maintenance, a: dict, op: dict) -> dict:
@@ -140,12 +151,14 @@ def _photo(m: Maintenance, a: dict, op: dict) -> dict:
 COMMANDS: dict[str, tuple[tuple[str, ...], tuple[str, ...], object]] = {
     "work_orders.status": (("work_order_id", "status"), ("note",), _status),
     "work_orders.update": (("work_order_id", "append_note"), ("at",), _note),
-    "work_orders.check": (("work_order_id", "index"), ("done",), _check),
+    "work_orders.check": (("work_order_id", "index"), ("done", "value", "note"), _check),
     "work_orders.mark": (("work_order_id", "task_id", "state"), ("reason", "finding"), _mark),
     "work_orders.labour": (("work_order_id", "hours"), ("who", "on", "note"), _labour),
-    "work_orders.part_used": (("work_order_id",), ("part", "part_id", "quantity", "note", "from_location_id"),
+    "work_orders.part_used": (("work_order_id",), ("part", "part_id", "quantity", "note", "from_location_id", "on"),
                               _part_used),
-    "work_orders.close": (("work_order_id",), ("actions", "on", "notes", "readings", "not_done"), _close),
+    "work_orders.close": (("work_order_id",), ("actions", "on", "notes", "readings", "not_done", "restarts",
+                                               "count_from_done"), _close),
+    "stops.add": (("work_order_id",), ("started", "ended", "hours", "on", "planned", "note", "position_id"), _stop),
     "measurements.record": (("point_id", "value"), ("work_order_id", "task_id", "on", "at", "precision", "note"),
                             _reading),
     # Only through the photo route: the image is the request's body.
@@ -203,10 +216,15 @@ def read_op(raw, photo: bool = False) -> dict:
     if offset is not None and (isinstance(offset, bool) or not isinstance(offset, (int, float))
                                or offset != offset or abs(offset) > 366 * 86400 * 1000):
         raise Malformed("clock_offset_ms is the server's clock minus the device's, in milliseconds, or null.")
+    approval = raw.get("approval")
+    if approval is not None and not (isinstance(approval, dict) and set(approval) <= {"reason", "now"}
+                                     and isinstance(approval.get("reason", ""), str)
+                                     and isinstance(approval.get("now", False), bool)):
+        raise Malformed("approval is {reason, now?}: why the change is wanted, and whether to make it now.")
     made = _parse_time(raw.get("device_time"))
     effective = made + timedelta(milliseconds=offset or 0)
     return {"op_id": op_id.lower(), "command": command, "args": args, "expects": expects, "device_seq": seq,
-            "depends_on": [d.lower() for d in depends], "clock_offset_ms": offset,
+            "depends_on": [d.lower() for d in depends], "clock_offset_ms": offset, "approval": approval,
             "device_time": made.strftime("%Y-%m-%dT%H:%M:%SZ"), "effective": effective,
             "at": effective.strftime("%Y-%m-%dT%H:%M:%SZ")}
 
@@ -242,6 +260,8 @@ class Push:
             for shared in ("series", "snapshots"):
                 if hasattr(self.m.s, shared):
                     setattr(self._copy, shared, getattr(self.m.s, shared))
+            # And numbers come from the workspace's counter, or two servers could give out the same one.
+            self._copy.next_number = self.m.s.next_number
             self._mark, self._events = 0, count
         return self._copy
 
@@ -324,13 +344,27 @@ class Push:
         day = time_zones.day_of(op["effective"], self.m.tz)
         on_copy = Maintenance(copy, self.m.org, self.m.actor, limited=self.m.limited, time_zone=self.m.time_zone,
                               as_of=day)
+        on_copy.people = self.m.people and self.m.people.for_a_copy()
         on_copy._checked = True  # counted once, on the workspace itself (above)
-        run = COMMANDS[op["command"]][2]
+        on_copy.for_real = True  # what it writes there goes into the log as it is, so the rules are asked there
+        run, sent = COMMANDS[op["command"]][2], None
+        # A plan change among them (a close that says what the next one counts from) is looked at first.
+        change = gate.Change(write_classes.class_of_action(op["command"], op["args"]) or write_classes.RECORD,
+                             lambda m: run(m, op["args"], op),
+                             lambda: [{"do": op["command"], "args": {**op["args"], "on": op["args"].get("on") or day}}])
+        asking = gate.ASKING.set(op["approval"] and gate.Asking(op["approval"].get("reason") or "",
+                                                                op["approval"].get("now") is True))
         try:
             failed = self._check_expects(on_copy, op)
             if failed:
                 return self._answer(op, "needs_decision", **failed)
-            run(on_copy, op["args"], op)
+            gate.through(on_copy, change)
+        except gate.Sent as err:
+            sent = err.request
+        except gate.Held as err:
+            self._drop_copy()
+            return self._answer(op, "needs_decision", reason="approval", message=client_message(err),
+                                needs_approval=err.answer)
         except NotFound:
             self._drop_copy()
             return self._answer(op, "needs_decision", reason="not_found",
@@ -348,6 +382,8 @@ class Push:
             elif wo == "cancelled":
                 reason = "cancelled"
             return self._answer(op, "needs_decision", reason=reason, message=text)
+        finally:
+            gate.ASKING.reset(asking)
         events = [{"type": e["type"], "payload": e["payload"]} for e in copy.log.since(self._mark)]
         self._mark += len(events)
         apply_id = new_id()
@@ -358,6 +394,7 @@ class Push:
                    "device_seq": op["device_seq"], "command": op["command"], "device_time": op["device_time"],
                    "device_tz": self.device_tz, "clock_offset_ms": op["clock_offset_ms"], "on": day, "ref": ref,
                    "events": events}
+        self.m.recording, self.m.settled = True, on_copy.settled
         try:
             self.m._emit("op.applied", payload)
         except Exception:  # noqa: BLE001 - the workspace isn't as the copy had it: nothing was written
@@ -371,7 +408,7 @@ class Push:
             # The same op, sent twice at once: the other send was first in the log.
             self._drop_copy()
             return self._duplicate(op)
-        return self._answer(op, "applied", ref=ref or None, applied_on=day)
+        return self._answer(op, "applied", ref=ref or None, applied_on=day, sent_for_approval=sent)
 
     def _node_status(self, op: dict) -> str | None:
         wo = op["args"].get("work_order_id")
@@ -528,7 +565,7 @@ def pack(m: Maintenance, body: dict | None = None) -> dict:
         return {"unchanged": True, **stamp}
     wanted = body.get("work_order_ids")
     # Work orders off: none goes to a device (those it holds come back as gone); the tree still does.
-    briefs = m.work_orders("open") if work_management_on() else []
+    briefs = m.work_orders("open") if work_management_on(m) else []
     more = False
     if wanted is not None:
         if not isinstance(wanted, list) or len(wanted) > MAX_PACK or any(not isinstance(w, str) for w in wanted):
@@ -540,7 +577,7 @@ def pack(m: Maintenance, body: dict | None = None) -> dict:
         ids = [b["id"] for b in briefs]
     full, gone = [], []
     for wo_id in ids:
-        if not work_management_on():
+        if not work_management_on(m):
             gone.append(wo_id)
             continue
         try:

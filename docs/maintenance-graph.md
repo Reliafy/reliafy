@@ -23,7 +23,17 @@ plain values (`name`, `retired`, `to`, ...) are on the node too, for Cypher.
 Edges are relationships of their type (`-[:PART_OF {id, props}]->`). `ns` is a
 namespace, so one database can hold several graphs. Constraints and indexes on
 `(ns, org, id)` and `(ns, org, label)` are made on first use. Needs Neo4j 5.26
-or later (AuraDB is).
+or later (AuraDB is), but not 5.26.0 itself: it gives every relationship in one
+write the first one's type (later 5.26 patches don't).
+
+An event a graph can't project (a projector error, or a type its version
+doesn't know, as during a rolling deploy) is rolled back, logged and passed
+over, and so is a gap in the log that stays open 30 seconds. With the Mongo
+log, each one is also recorded in the `maintenance_skips` collection (one row
+per projection version and sequence number, with how many times it was passed
+over: `backend/maintenance/skip_log.py`), since the in-memory graph forgets its
+own note at every restart. Operators read the count and the latest few at
+`GET /api/maintenance/skipped`.
 
 ## Latency: why Neo4j isn't on the request path
 
@@ -757,9 +767,15 @@ ordinary events and no new event type.
 
 It only adds. A function with the same text (case and spacing aside) is used
 as it is, and so is a functional failure with the same text under it; a
-failure mode already on the position is left as it is, wherever it is. So the
+failure mode already on the position is left as it is, wherever it is, except
+that one with no decision takes the sheet's, and one under nothing yet (from the
+failure history) goes under the functional failure its row names. So the
 same sheet imported twice adds nothing the second time, and the RCM tab's
-Export CSV (named as the import reads it) imports back adding nothing. Every
+Export CSV (named as the import reads it) imports back adding nothing. Its last
+columns say how each task is done (labour, trade, tools, spares, consumables,
+permits, downtime, the cost typed on it: `services/task_needs.py`), so a like
+position given the file gets the same tasks, done the same way; a task that has
+some of its own keeps them. Every
 row is checked first; a row in error (an interval over the task limits) means
 nothing is written. Limits: 5,000 rows read, 500 new failure modes per import
 (each is a few events); a failure mode over 200 characters gets a shortened
@@ -799,9 +815,17 @@ restore while what it needs is still retired (its parent, its subject, its
 failure mode), so the graph is consistent after either. `positions retire`
 and `locations retire` take `cascade`: a delete (`tree_delete.py`), which
 never refuses. The live subtree goes (a location's locations inside and the
-positions located at them, with everything inside those). It never retires an
-item: items fitted there are taken out (`item.removed`, reason `other`) and
-kept as loose items, and items stored at a deleted location lose their place
+positions located at them, with everything inside those). Items fitted to a
+position that goes are taken out (`item.removed`, reason `other`) and then
+retired (`item.retired`; since 7 Dec 2026, listed in the record's
+`items_retired`), unless they can't be retired on their own (positions on them
+in use, an open work order on the item): those are kept as loose items. Undo
+restores the retired items (`item.restored`) before refitting them. An item
+kept at a deleted location that carries positions (a truck at the depot) goes
+the same way as a position: its positions go, the items fitted to them retire,
+then it retires (`item.retired`, in `items_retired`; its placement stays in the
+history), unless it has an open work order. Other items
+stored at a deleted location lose their place
 (`placement.ended`; `placement.reinstated` on undo). Open work orders are
 cancelled; tasks and work packages are retired.
 It's built from those existing events, plus `tree.deleted` (a `Deletion` node
@@ -844,8 +868,9 @@ events as it always would; a batch isn't one event.
 ## Failure reports: from a failure to its closure
 
 A failure report (FRACAS: failure reporting, analysis and corrective action)
-is an event-sourced record like everything else: seven `failure_report.*`
-event types, one `FailureReport` node per report, and every change kept on
+is an event-sourced record like everything else: `failure_report.*` event
+types (the loop's in `projectors/failure_reports.py`, passing it between
+people in `projectors/report_handover.py`), one `FailureReport` node per report, and every change kept on
 the node with who and when (`history`), the way a work order keeps its notes.
 
 - `FailureReport` {number (shown as FR-n), position_id, title, description,
@@ -859,6 +884,22 @@ the node with who and when (`history`), the way a work order keeps its notes.
   rejected, history}.
 - `FailureReport REPORTED_AT Position` (the key: every read goes by the
   position), `INVOLVES Item` while the item exists, `FOUND FailureMode`.
+- An action can carry a change to the plan (`plan` {kind (interval, task,
+  decision), change, about, from, to, proposed, made}; `report_plan.py`):
+  `failure_report.plan_proposed` and `failure_report.plan_withdrawn` keep it or
+  take it back, and `failure_report.plan_made` {task_ids} records that the
+  change was made, after the change's own events. How those tasks stand now is
+  read, not stored.
+- What passing it on added, each with its own event type and absent on an
+  older report: `with` ({name, uid, note, due, on, at, by}: who has it now;
+  a read adds `answered` once they've done their part, `report_given`),
+  `notes`, `links` (the analyses behind it), `check` ({text, due, since}: what
+  will show the fix worked), `earlier_checks` (verifying again keeps the check
+  before it) and `to_look_at` (something noticed, counted as no failure until
+  `failure_report.confirmed`; every count asks `core/terms.py`
+  `counts_as_failure`).
+- Failures in the history that no report is about are worked out on read by
+  the ranking's own matching (`failure_ranking.unreported_failures`).
 - The repeat check (reports at the same position since the fix) is worked
   out on read, never stored. "This level and below" is one function,
   `Maintenance._report_scope`, which the list reads and the tree roll-up
@@ -894,14 +935,211 @@ their agent acts on it with the ordinary tools and marks it `parsed`, then
   report; an attachment goes up in pieces by offset and resumes from what the
   content store holds; the projector ignores a second `capture.media_added`
   for the same id.
+- **An id belongs to its workspace.** The content store records which workspace
+  first used each id (`maintenance_capture_ids`, or an `.org` file beside the
+  content), for good. Named from another workspace, it's answered as an id that
+  can't be used there.
 - **Retention.** `expires_on` is 90 days after the report was made, or 30
   days after it was marked done if sooner; none while `keep`. The daily run
   emits `capture.expired` and deletes the content. A photo that also shows
   somewhere else is taken off the report (`photo.unlinked`) and stays; the
-  rest are removed (`photo.removed`).
+  rest are removed (`photo.removed`). The day holds in every workspace, whether
+  or not its plan still runs; after a person's own plan ends they can still keep
+  a report or delete it.
 
 Events: `capture.created`, `capture.media_added`, `capture.status`,
 `capture.kept`, `capture.expired`.
+
+### Requests: what becomes of one
+
+Every field report is a request for work (`work_requests.py`), whichever way
+it was sent. New events add how urgent it is and what became of it to the
+`Capture`; one from before them is a request nobody has answered.
+
+- `Capture` also has `made`, `priority`, `answers` (how many it has had) and
+  `answer` {kind (raised, linked, declined), work_order_id or reason, by,
+  by_name, on}; none once it's opened again.
+- `WorkOrder ANSWERS Capture`: the job raised for it, or the open one it was
+  added to.
+- `request.made` {id, priority, on} follows the report's own
+  `capture.created`. `request.raised`, `request.linked`, `request.declined`
+  and `request.reopened` each carry `after`, how many answers there were: the
+  projector takes one only while that still holds. So of two people who
+  answer at once, on however many servers, the first in the log stands, and
+  the other opens no job.
+- `request.raised` is written just before its job's `work_order.opened`, with
+  the job's id. A claim whose job never opened, or was cancelled, doesn't
+  stand: the request can be answered again.
+- A job that waits for approval has no event of its own yet: the request for
+  approval is about the `Capture`, on its own or among a draft's changes.
+  While one waits, no second is raised from the same request, whatever it's
+  on. Linked, declined, marked done or raised another way meanwhile, it
+  closes by itself (`approval.overtaken`), whichever way that was done.
+- What it says is copied onto the job as it's raised (into the notes; the
+  photos by `photo.linked`), so the report's content can go on its day.
+- **The one thing somebody who may only view can write.** `Access.report` lets
+  them through to a `Maintenance` that still refuses every write, but for the
+  events `reporter_may` names: a report of their own, `request.made` for it,
+  and photos on it. The check is on the event as it's emitted, so it holds
+  whatever a route or a tool does.
+
+## Approvals: a team's own say on which changes wait
+
+Off until a team adds a rule. The code is `backend/maintenance/approvals/`
+(its `__init__` says what the rest of Maintenance calls); `projectors.py`
+lists the events and what each carries. All are new types, so an older log
+replays unchanged.
+
+- `ApprovalGroup` {name, people} and `ApprovalRule` {what, when, steps, own,
+  remind_days, then_ask, after}: patched `removed`, never deleted, so a
+  request can still name them. Both events carry the values before, for the
+  settings' history. `rev` counts saves: a save sent with an old one is
+  refused.
+- `ApprovalStandIn` {person, stand_in, from, to}: days in the workspace's zone.
+- `ApprovalRequest`: the change asked for (`kind`, `context`, `draft_id`), the
+  `steps` as they were when it was sent (a later change to a rule doesn't move
+  a request on its way), `authors`, `answers`, `reminders`, `status` and,
+  once approved, whether the change was made. `APPROVAL_FOR` goes to each
+  task, package, job or position it's about.
+- One `ApprovalInbox` per workspace, `WAITING_APPROVAL` to each request still
+  waiting: counting what waits reads those and nothing else.
+- Who may answer now is worked out on read from the groups, the team and the
+  stand-ins of the day, never stored: someone who leaves the team is no longer
+  asked. A step nobody can answer is reported to the owner and waits.
+  Silence is never a yes.
+- `approval.overtaken` {id, reason, by, on, at} closes a request because
+  something else settled what it asked for. Its status is `withdrawn`, and
+  `withdrawn.itself` tells it from one somebody took back: `by` settled the
+  other thing, and may have no right to take this back. A draft it holds goes
+  back to whoever made it; one opened only to hold that change is given up.
+- An event records who was signed in (`by`), taken from the session. An answer
+  from anything but a signed-in person is refused before it reaches the log.
+- The daily run works out who is due a reminder and records it
+  (`approval.reminded`), so each is given once. It sends nothing.
+- `backend/maintenance/write_classes.py` says what each write is for this:
+  a change to the plan, a record of what happened, work, set-up, or not
+  controlled. A test fails on a new action or event type that isn't in it.
+
+### Holding a change back
+
+Every way in goes through `approvals/gate.py` before it writes: a route
+(`routers/maintenance/_gate.py`), a tool's action (`mcp_tools/gate.py`), a
+batch, an import, a device's queued changes, a draft being issued.
+
+- With no rule for its class, a change is made as it always was: nothing is
+  copied and nothing more is read.
+- A plan change is made on a throwaway copy first; what it touched there is
+  what the rules are matched on. A match raises `Held` and writes nothing.
+- Deferring, skipping and closing know what they touch, so the method that
+  does it asks (`decide_one` in `approvals/gate_ops.py`), with no copy. A job raised
+  by hand for a date after its visit is a deferral: neither is written until the yes.
+- What an action is can depend on what it's given (`PLAN_WHEN`, `ROUTE_PLAN_WHEN` in
+  `write_classes.py`): closing a job is work, and with `count_from_done`, or a restart the plan
+  doesn't make by itself, a plan change. An import is what its sheet holds (`SHEETS`): one of tasks,
+  packages or dates is a plan change, one of what's there or what happened a record.
+- A failure mode with tasks that stops being a safety or environmental one is a plan change too, though its
+  tasks stay as they are: a rule on safety tasks would no longer hold them.
+- An import that waits keeps its file, packed (`approvals/files.py`), and its saved mapping
+  written out, as either can be gone by the last yes. A dry run of one, which writes nothing,
+  is tried for real on the copy to say what would be held (`Change.for_real`).
+- Taking a task's line off a visit's job, when the plan still has the task on that visit, skips
+  the visit for it: `settle_task` asks as a skip. Where the visit stays due, nobody is asked.
+- **Sent, a plan change is a draft** (`plan_draft.opened`, `.sent`) holding the
+  change as it was made: `{do, args}` of an action, or `{do: "app.<route
+  function>", args}` from a screen. The last yes issues it, as its author, in
+  the same step. A deferral, a skip or a close is kept on its request
+  (`context.change`) with what has to be the same still (`context.still`).
+- What a change asks for is worked out in one place, from everything it did on the copy
+  (`gate.asked_for`), so **sent again** it asks for as much as it would the first time: the
+  whole draft as it is by then, or all that the one change kept on the request does, under
+  every one of today's rules. If somebody saves the draft meanwhile, it's looked at again.
+- Underneath, an approved draft is issued only when its request asked about every kind of change
+  it holds that a rule covers. Otherwise none of it is made and the draft is open again, to be sent.
+- A change kept on its request that changes the plan too, sent when no rule was on that, isn't
+  made on the last yes if one has been added since: it says to make the change again.
+- One save on a screen that's several requests is gathered in one draft
+  (`approvals/gather.py`), so it's asked about and made whole. A new record's
+  id is worked out from a key kept with the change (`store.ids_from`): the one
+  the screen was given is the one it has.
+- Approved, but it can't be made (somebody changed the same thing): the
+  request is approved and says why (`approval.finished`, `ok` false), the draft
+  stays with its author, and making it again needs no new yes. Changing it
+  does.
+- Made now and approved after: `approval.requested` with `after`, the change's
+  own events, then `approval.finished`. A rejection only records.
+- Underneath, `_emit` on a workspace with rules refuses a covered event that
+  nobody looked at (`gate.check`): it is there to catch a way in added later.
+  The daily run, projections and imports of history aren't held.
+- A failure report's proposed change is asked about as the task or failure mode it changes. It
+  keeps the change as proposed, so one replaced meanwhile isn't made; notes added to the report
+  don't stop it.
+
+## A workspace's own settings: work orders on or off
+
+`workspace_settings.set {work_orders, on}` keeps one `WorkspaceSettings` node per
+workspace (`backend/maintenance/workspace_settings.py`); a workspace with none uses work
+orders. The deployment's `WORK_MANAGEMENT` is the ceiling: off there, no workspace has
+them. `work_management_on(m)` answers for the workspace of a `Maintenance`, read from
+its graph each time, so two requests, or two workspaces of one daily run, never share an
+answer. Off hides work orders and raises none; nothing is retired or cancelled, so
+turning them on again shows them as they were, and the next daily run raises what is due.
+
+## Another system's records: imports
+
+`backend/maintenance/importer.py` reads the file; `backend/maintenance/imports/`
+does the rest. One sheet is one import, and an import is **one event**:
+
+```
+import.applied {id, kind, profile, rows, on, counts, events: [{type, payload}, …]}
+```
+
+- **Rehearsed first.** The rows go through the app's own methods
+  (`create_position`, `fit`, `remove`, …) on an in-memory copy of the workspace
+  (`rehearsal.py`), so every rule holds and every problem is found. A dry run
+  stops there. For real, the events the rows came to are written together as
+  `import.applied`: a sheet is in whole or not at all, and 5,000 rows are one
+  write. If the workspace changed meanwhile, it is rehearsed again.
+- **Its projector** projects the events inside it, each by its own projector,
+  so the graph is the same as if they had been logged one by one, and keeps an
+  `Import` node (kind, profile, rows, counts). Code that looks for an event by
+  type reads the ones inside too (`core/helpers.py` `_flat_events`). `GET
+  /events` gives how many there are, not all of them.
+- **Ids.** `position.created` and `item.created` may carry `external_id`, the
+  id another system knows the thing by; events without one mean what they always
+  did. `external_id.set {id, external_id, on}` puts one on something already
+  here that a row found another way (by path or serial number).
+- **Closed work orders** come in closed, as one new event each inside the import:
+  `work_order.imported {id, number, external_id?, title, type, position_id |
+  subject, opened, closed, notes, action, labour?, cost?, fitted?, failed?}`.
+  It links to no task, so nothing falls due because of it. `action` has the
+  edges a work order closed in the app has (what it ended and started, the
+  failure mode found), so life data and the item's history count it the same
+  way. An item still fitted comes out by the app's own `item.removed`; `fitted`
+  is what went in, and `failed` marks a removal already here as the failure it
+  was. Numbers are taken from the app's own count in one block
+  (`next_number(org, kind, count=…)`), so none clash.
+- **Open work orders** are the app's own events (`open_orders.py`): `work_order.opened` on the day the
+  sheet gives, then `external_id.set` (its old number), `work_order.status` (with
+  the other system's word for it in the note), `.assigned`, `.priority_set` and
+  `.updated`. A row that names a planned task is raised for it, so the plan goes by
+  it; if the task's work order is open already, that one takes the old number. The
+  due date is never later than the visit's: that is a deferral, with its own event,
+  its reason and its approval. A row that names a package raises its next visit
+  (`work_order.package_opened`). One open here that a later sheet has closed goes
+  through `close_work_order`, as closing it by hand would, and is left open where a
+  rule asks for approval, work is recorded on it here, or it is a package's visit.
+- **Parts, stock and tasks** are the app's own events; `part.created` may also
+  carry `external_id`, `currency` and `critical`, and `task.added` an
+  `external_id`.
+- **Mappings** are `import_profile.saved {id, name, kind, columns, values,
+  date_format, on}` (the same id again: changed) and `import_profile.removed`,
+  an `ImportProfile` node each.
+- **Found again.** By id; else by the same position, item (serial number, else
+  name) and fitted date (a part: number and manufacturer; a task: position and
+  name; a work order: position, title and closing day, or opening day while open).
+  What's found is never changed, but for two things: an item still fitted here whose
+  row now has a removal date is taken out (`item.removed`), and an open work order
+  whose row now has a closing date is closed, as above.
 
 ## Products: design trees and the items built from them
 
@@ -925,12 +1163,46 @@ replay unchanged; no projection version bump):
   carries `item_id` and `serial` (`built_item_id`, `built_serial`): the item
   built into it, kept when that item is later swapped.
 
+The meters a design gives each item (Dec 2026, `design_meters.py`) are two more
+new types: `design.meter_added {id, position_id, name, unit, on}`, a node of its
+own (`DesignMeter`, `Position HAS_METER DesignMeter`), so nothing that reads
+measuring points meets one, and `design.meter_removed {id, on}`. A design isn't
+run, so it has no readings. A build puts a counter read by hand on the item's
+position for each (`point.added`), and so does a part a design change adds; it's
+the item's own from then on.
+
 Building (`Maintenance.build_item`) is `copy_position` to the top level, then
 `create_item` (the product's part, the serial), `fit` at the new top, then one
 `position.implements` per copied position. The provenance survives renames
 and moves inside the item's tree; a design position retired later reads as
 "gone" (`implements.gone` on a position, `design_gone` on a tree row), never
-unlinked. A design change never reaches a built item by itself.
+unlinked. Since Dec 2026 a built task records the design task it came from
+(`task.updated` setting `from_design {task_id, hash}`, `hash` the task as copied).
+
+**Design changes reaching built items** (`design_apply.py`, Dec 2026). Life
+models follow the design until relinked on the item (a design copy's
+`position.model_relinked` carries `own`, which sets `overridden`), like sets
+and missions. Positions and tasks go through Apply: `design_changes` works out,
+per built item, what the design gained or lost since (read only, through
+`position.implements` and `from_design`); `apply_design` with `dry_run` (the
+default) lists what would be added, changed or skipped and writes nothing. A
+copy edited on the item (its fingerprint isn't `hash`) is skipped. A built
+position whose design position is retired is never removed while it has
+fitments, readings, failure reports or work orders (`not_offered`); an empty
+one only when its change key is picked. Apply writes ordinary events
+(`position.created`, `position.implements`, `task.updated`, `task.added`,
+`task.retired`, `position.model_linked`...), each carrying the `apply_id`
+(`Maintenance._emit` adds it while `_event_tag` is set), then
+`design.applied {apply_id, design_position_id, items, rev, on, counts, record}`
+(a `DesignApply` node; `record` keeps each item's earlier values). It sets each
+item's revision (`position.implements` on the top with the new `design_rev`).
+`undo_apply` writes the reversing events under the same `apply_id` and then
+`design.apply_undone {apply_id, on}`; it's refused once anything is recorded
+on a position the Apply added. `design.revised {position_id, rev, on, note}`
+names a new revision (and keeps `design_revisions`); nothing else moves.
+`copy.follow_reset {kind, copy_id, design_id, on}` records "Follow the design
+again" on a set, model link, task or mission copy, beside the events that set
+it to the design's.
 
 Reads group built positions by the design position they implement
 (`design_rollup`: items, what's fitted there, pooled life rows in
@@ -1025,7 +1297,7 @@ Nodes and edges:
 
 - `WorkPackage` {name, timing (`fixed` or `from_last_visit`), every, unit,
   pattern ({weekday}, {weekday, nth} or {day}; or none), anchor, tolerance
-  ({amount, unit}: days, or hours kept but not yet enforced), trade, notes,
+  ({amount, unit}: days, or hours on a package by operating hours), trade, notes,
   created, members ([{task_id, visit_rule, every_nth?, suppresses?}]),
   paused, retired}.
 - `WorkPackage PLANNED_FOR Position` or `WorkPackage PLANNED_AT Location`: what
@@ -1038,8 +1310,9 @@ Nodes and edges:
   the position it was made on. A package on a location holds the tasks at it
   (positions located there, or the location itself).
 - `WorkPackage BUNDLES Task`, one per member. A task has at most one home
-  package that isn't retired. Items' tasks (they follow the serial number),
-  tasks by use and rounds (`include_positions`) stay on their own.
+  package that isn't retired. Items' tasks (they follow the serial number) and
+  rounds (`include_positions`) stay on their own; tasks by operating hours go
+  in a package by operating hours, calendar tasks in one by the calendar.
 - `WorkPackage LAYERED_ON WorkPackage`: a layer. It has no position or
   location of its own and visits on some of its parent's visits (the first
   Saturday of the month on a package every Saturday); its tasks go on the top
@@ -1067,11 +1340,55 @@ When things are due, worked out on read (nothing about visits is projected):
 
 - A fixed package visits on its cadence (`schedule.Cadence`: every N days,
   weeks, months or years from the anchor; a weekday every N weeks; the nth
-  weekday or a day of every N months). After its work order closes, the next
-  visit is the next date after the close; missed visits aren't made up, and a
-  visit already past its tolerance before anything was raised for it is
-  skipped. A `from_last_visit` package's next visit is the close date plus the
+  weekday or a day of every N months). The next visit is the first one after
+  the last dealt with, not the first from today on (`visits_owed.py`). Dealt
+  with: skipped, raised on a work order that's closed (with the visits that
+  passed while it was open), or every task due on it done since. A cancelled work
+  order deals with nothing. One deferred, or moved to the working day after, is
+  owed from the day it's held. So a visit nobody raised
+  (the daily run was down, a reading typed in days late) stays owed, late by
+  the package's window, and is raised as one work order that also covers any
+  passed since. Never owed: a visit before the package was made or restored or
+  its timing last changed, in a pause, out of season, or while its equipment
+  was out of service. By operating hours a visit is known by its reading: a job
+  done within a tenth of the interval before it has dealt with it. With work
+  orders switched off a visit past its tolerance is skipped, as nobody can deal
+  with it. A `from_last_visit` package's next visit is the close date plus the
   interval.
+- Where a package's visits **meet** those of a bigger one on its asset
+  (`overlap`: covers, joins, needs), each due date is worked out in turn, the
+  biggest package first (`visits_meet.py`, the one answer behind every read).
+  Its window is `early_days` before the date to its tolerance after it.
+  1. *Needs*: done at the last visit of a package it needs on or before the end
+     of the window; with none since it was last done, held on its own date and
+     marked `none_in_time`.
+  2. *Covered*: else, when a package that covers it is held in the window, this
+     visit isn't. Its tasks aren't done, and aren't overdue.
+  3. *Joined*: else it moves to the nearest visit in the window of a package it
+     joins.
+  4. *Held* on its own date.
+
+  Then its clock: `restart` counts the next one from the day it was covered or
+  done, `keep` takes the next date of its own pattern. Covered visits take a
+  number too, so "every 3rd visit" stays on its rhythm. A covered visit covers
+  nothing, and neither does one that was skipped, or whose package is paused or
+  retired: what it covered is due again. A cancelled job deals with nothing, so
+  its visit is raised again and still covers. A job nobody starts stops covering
+  when the smaller visit's window ends.
+- A covered visit is **held** all the same (`kept_for`) when leaving it out would
+  take a task past a limit of its own that has no room to spare: one set by law,
+  or that prevents a safety or environmental failure (`firm_limits.py`).
+- What a covered visit leaves on the log is `visit.covered`, written when the
+  covering job is finished, never before: until then nothing has to be taken back
+  when plans change. No work order is raised for it. An open one nobody has
+  touched is cancelled as covered once the bigger job is open; one somebody
+  started, put off or planned is left to be done.
+- A joined or needed visit is a work order of its own, due on the bigger visit's
+  day, raised with its job and following it while nobody has touched it
+  (`visit.joined`). Its lines don't go on the bigger job: the visit number, what a
+  job covers to, how late it is, what closing it restarts and who agrees to it
+  are each kept per job, for the one package it's `RAISED_FROM`. Linked packages
+  on one asset on one day count one call-out, the largest.
 - A member task is due on its package's visits by its visit rule (`every`, or
   `nth`: the first visit and every Nth after), not on its own interval, which
   stays for tasks outside a package and for a paused package's tasks. A task
@@ -1100,14 +1417,17 @@ When things are due, worked out on read (nothing about visits is projected):
   close's checks still run before anything is written, and a replacement is
   dated the day the work order closes.
 
-Events (all new; no existing event changed meaning or shape, and
-`PROJECTION_VERSION` stays):
+Events (all new; no existing event changed meaning or shape;
+`PROJECTION_VERSION` 7 is the package's `timing_changed` and `joined`, and 8 its
+`windows`, both kept from events that always carried them):
 
 | Event | Payload | Projects |
 |---|---|---|
 | `package.created` | id, name, timing, every, unit, pattern, anchor, tolerance?, season?, trade, notes, tasks, on; position_id, subject {kind: location, id} or parent_id | the node, its `PLANNED_FOR` / `PLANNED_AT` or `LAYERED_ON` edge, a `BUNDLES` per task |
-| `package.updated` | id, changes, on | a plain patch (members' visit rules as the whole `members` list) |
-| `package.task_added` / `package.task_removed` | id, task_id, visit_rule?, every_nth?, suppresses?, on | `BUNDLES` and `members` |
+| `package.updated` | id, changes, on | a plain patch (members' visit rules as the whole `members` list); `timing_changed` when its cadence, anchor, hours or season changed; a `windows` entry {until: on, tolerance, season} with the ones it had, when either changed |
+| `package.task_added` / `package.task_removed` | id, task_id, visit_rule?, every_nth?, suppresses?, on | `BUNDLES` and `members`; `joined` {task_id: on} |
+| `package.task_limit_accepted` | id, task_id, reason, basis, on, by? | the task's `limit_accepted` {package_id, reason, basis, on, by?} |
+| `package.task_limit_reopened` | id, task_id, on, by? | the task's `limit_accepted` cleared |
 | `package.paused` | id, on, reason, until?, full_visit, by? | `paused`, `paused_until`, a `pauses` entry |
 | `package.resumed` | id, on, full_visit?, by? | `paused` false, the last pause's `ended` |
 | `package.retired` / `package.restored` | id, on, reason? | `retired` (retiring a top package retires its layers) |
@@ -1116,10 +1436,69 @@ Events (all new; no existing event changed meaning or shape, and
 | `work_order.task_released` | id, task_id, reason, on, visit_on | `FOR` removed, `released`, the task's `owed_from` |
 | `service.stopped` | id (a position or an item), from, until?, reason, on, by? | `out_of_service`, a `service_history` entry |
 | `service.resumed` | id, on, by? | `out_of_service` cleared, the entry's `ended` |
+| `service.dates_set` | id, on, by, out {from, to}, tasks [{task_id, choice, was, due, work_order_id?, owed_from?}] | after a return: each task's `first_due` and `rescheduled_on` (as `task.rescheduled`), its open job's `due` and `visit`, or `owed_from`. Not written when every date is kept |
+| `visit.deferred` | task_id or package_id, basis, original_due, original_reading?, on_time_until, from, to, to_reading?, reason, number, on, by, work_order_id?, approval | an entry on `visit_changes`; the open job's `due` and `visit` |
+| `visit.skipped` | task_id or package_id, basis, original_due, original_reading?, through, through_reading?, missed, reason, on, by, work_order_id?, approval | an entry on `visit_changes`; the job's `visit.skipped` (its cancelling is `work_order.cancelled`, after) |
+| `visit.put_back` | task_id or package_id, basis, was, due, on, by, work_order_id? | an entry on `visit_changes`; the open job's `due` and `visit` back |
+| `package.overlap_set` | id, covers, joins, needs, early_days, when_covered, on | the package's `overlap` |
+| `visit.covered` | package_id, basis, original_due, original_reading?, number, day, clock, covered_by {package_id, work_order_id, visit_on}, on, by | an entry on the package's `visits_covered`, and on the covering job's `covered_visits`. With clock `restart`, a `schedule.restarted` (cause `covered`) comes before it |
+| `visit.joined` | id, package_id, due, visit {original_due, due, on_time_until, moved: "joined", clock, with {id, how, visit_on, work_order_id}} or null, on | the job's `due` and `visit`; null puts it back on its own date |
+| `work_order.visit_set` | id, visit {original_due, due, on_time_until, moved, deferrals, by_law?} | `visit`, on a job raised for a visit that had already moved |
+| `task.counts_from_set` | id, counts_from ("plan", or null: the day it was done), plan {on, date, first, reading, unit, point_id, first_due, rescheduled_on} | `counts_from` and `plan`, where the plan's dates and readings count from |
+| `task.done_for` | id, done, date, reading | `done_for`: done on `done`, ahead of the plan's date (or reading) its work order was for |
+| `workspace.working_days_set` / `workspace.working_days_cleared` | location_id (null: the workspace's), days, holidays, moves, on, by? | a `WorkingDays` node, or its `cleared` |
+| `task.non_working_set` / `package.non_working_set` | id, moves (null: as its place says) | `non_working` |
+| `task.notice_set` / `package.notice_set` | id, days (null: the usual 14) | `notice_days` |
+| `work_order.needs_copied` | id, on, tasks (see "What a job needs") | `needs` on the work order |
 | `work_order.line_marked` | id, task_id, state (todo, done, not_done, problem), reason?, finding?, on | the task line's `done` and `mark` {state, reason?, finding?, on} (replaced each time; todo and done clear it) |
+| `task.checklist_answers_set` | id, answers [{text, kind (pass_fail, number, choice), unit?, lowest?, highest?, choices?, point_id?}], on | `checklist_answers` on the task: what its lines ask for, by their words. A line not in it is a tick. New work orders copy it on to their lines (`ask`, `key`) |
+| `work_order.line_answered` | id, index, key, value (null clears it), ok, note, on, reading_id | the line's `done` and `answer`. `reading_id`: the reading the number was also recorded as |
+| `stop.added` | id, position_id, started, ended (UTC; null: still stopped) or day, hours, planned, note, work_order_id, report_id, on, by | a `Stop` node, `STOPPED` at its position and `DURING` its work order or failure report |
+| `stop.changed` | id, changes, ran_again, on, by | those on the `Stop`; `STOPPED` moved with `position_id`. `ran_again`: this ends one still going |
+| `stop.removed` | id, on, by | `removed` on the `Stop`: read nowhere |
+| `action.cause_set` | id, cause (a failure report's root cause list) | `cause` on the `Action` recorded just before it |
+| `work_order.line_taken_off` | id, task_id, name, reason, on, by | the task's line, its steps and its `FOR` edge removed from a work order that hasn't started (the plan changed); kept under `taken_off`. The task isn't owed, unlike `work_order.task_released`. A work order only for that task is `work_order.cancelled` instead |
 
 Projectors write only through `put_node`, `patch_node`, `put_edge` and
 `delete_edge`, so both stores stay in step; no store method was added.
+
+**A visit that moved.** `visit_changes` on a task or a top package lists every
+deferral, skip and undo. Each carries its `basis`: what the next visit counted
+from when it was made (last done, a date set, the last finished job and the
+cadence). A change stands only while that's still so: once the task is done, or
+its schedule is changed, the next visit is worked out as it always was. A
+deferral moves the visit's date and nothing else: lists, counts and lateness go
+by it, and the job's `visit` keeps the original date, every deferral and the end
+of the original window, which `visit_history` judges it by. A skip counts as held
+on its own date, for the next one's sake only (visits already past by then are
+missed with it; a fixed package's stay owed unless they're skipped too). Work
+raised by hand for a planned visit with a date after the visit's is a deferral,
+with its reason, its limit and its law (`raise_by_hand`).
+
+**What the next one counts from.** A task counts from the day it was done, or,
+with `counts_from` "plan", from the plan's dates: every interval from `plan.date`
+(its `reading` for a limit by use), each worked out from that first one, so they
+don't drift (31 Jan, 28 Feb, 31 Mar). Choosing it keeps the date the task has;
+a date set for it since (`task.rescheduled`) is where they go on from. The next
+is the first of them after the last visit dealt with: done, skipped, or done
+early for it (on its own work order in the half interval before, `done_for`;
+else in the last tenth, read from the dates). `restarted` is the one place the
+answer is put together, so every read of a due date has it; a task in an active
+package goes by the package's `timing` instead. Leaving the package (taken out, or
+the package retired) writes `task.counts_from_set` when the two differ, and
+`schedule.restarted` when the package's restart is later than anything the task
+has, so it goes on counting as its visits did (`count_as_packaged`). A visit
+that was skipped or deferred writes the same `visit.skipped` or `visit.deferred`
+on the task. `plan_dates.py`, `visit_moves.py`.
+
+Working days are worked out on read, so changing them moves only
+visits still to come: a job already raised keeps its date. One required by law (a
+`statutory` task's, or a package's with one on it that day) never moves later:
+"after" is the working day before for it. A visit brought forward stays on its
+own date when that day has gone, or already has the visit before it. A planned
+visit's `due` goes later only as a deferral: `update_work_order` refuses it.
+`visit_moves.py`,
+`working_days.py`, `service_return.py`.
 
 Pauses, seasons and equipment out of service (nothing about them runs on a
 clock: each is worked out on read from its dates and the workspace's today):
@@ -1131,7 +1510,7 @@ clock: each is worked out on read from its dates and the workspace's today):
   held: not raised on their own and not overdue. An open work order from it is
   frozen: still open, shown `paused`, and not late. Its late clock counts only
   days outside pauses (and seasons), so it carries on from the return.
-  Missed visits aren't made up. With `full_visit` (the default), the first work
+  Visits during it are never owed. With `full_visit` (the default), the first work
   order raised after the pause also carries every task due on a visit during
   it (a layer's day and an every-Nth task's turn included); without it the
   package carries on from its next visit.
@@ -1148,6 +1527,28 @@ clock: each is worked out on read from its dates and the workspace's today):
   off its visits and raises the rest. An item's mark covers the item's own
   tasks and positions inside the item, not the position it's fitted to.
 
+Lateness by the meter and of lines left off (`visit_lateness.py`; worked out on read,
+no event of their own):
+
+- **A tolerance in hours** on a package by operating hours is counted from its
+  counter's readings: the visit due at 500 h with 50 h is late once a reading is
+  past 550 h, whatever the date (hours run while it was paused aside). While no
+  reading or operating plan says where the meter is, it isn't called late:
+  `by_meter.known` is false and its `text` says to record the hours.
+- **A line not done** when its visit's work order closed keeps that visit as
+  its due date (`left_off`: the visit, the work order, the reason) and is
+  overdue once that visit's tolerance has passed. It still goes on the next
+  visit, and once that's raised it's counted as that work order, not again as a
+  task.
+
+A task's own limits against its package (`package_limits.py`): the package's
+dates are never moved. A read compares the task's interval and second limit with
+its visits, both how far apart they are and the next one, and gives `own_limit`
+when one comes later than the limit allows (10% past the limit is let go, and a
+few days for a weekday pattern). Accepting one is an event; `basis` is the
+task's and the package's intervals at the time, so the acceptance stops standing
+when either changes. `visited_often` is the other way round.
+
 Generating: `generate` first gives every active top package its turn (one work
 order for the next visit inside the horizon, with a line per task due that day,
 or lines added to the open one), then raises the other tasks one by one as
@@ -1160,7 +1561,11 @@ locations in no package, grouped by cadence bucket (within 10%: weekly,
 fortnightly, monthly, quarterly, 6-monthly, yearly, multi-year), area (the
 location, else the top of the position tree) and trade, each with a ready
 `create` and warnings (intervals mixed in one bucket, a task with its own open
-work order).
+work order, a first visit later than a task's own limit). A task on a calendar
+rule or with a season is grouped only with tasks that share it and keeps its
+dates; tasks by operating hours are grouped by their hours counter, the shortest
+interval setting the visits (`package_drafts.py`). What a package can't keep is
+in `left_out` with the reason.
 With `weekday`, the drafts visit on that day: in each area and trade the
 shortest cadence is a top package, and each longer one whose dates fall on its
 visits is a layer on it (checked with the same rule as a layer being made); one
@@ -1173,6 +1578,138 @@ uses both, and `packages(position_id | location_id)` for its list.
 Not built yet: tolerance in hours, packages by use, shutdown packages, review
 flags when a member changes after packaging, planned hours, and turning rounds
 into packages.
+
+## Restarts: one job makes other tasks count again
+
+Four things restart a schedule: a task is done and lists others
+(`restarts_on_done`), a component is replaced (tasks set to restart, on it and
+inside it), an unplanned job did a planned task ("This also did"), and by hand.
+One step only: a restart never sets off another. The code is
+`restart_links.py` (what restarts, and the preview), `restart_visits.py` (which
+visits it leaves) and `restart.py` (a task on its own, which restarts at its
+new item's fitting when it's read, with no event).
+
+- **A restarted task isn't done.** `schedule.restarted` sets `restart` on the
+  task (what it counts from now) and adds to `restarts` (its history).
+  `last_done` stays. It counts from the restart until it's done after it.
+- **A packaged task** counts from the restart on its package's visits: its limit
+  is the shorter of its own interval and its turn on the visits. It's left off
+  the visits that come too soon and goes on the visit nearest its limit that
+  isn't later than the package's tolerance allows. With none, `choice` says:
+  `wait` (the next visit after), `visit` (the last one before) or `own_job`, a
+  job raised on its limit, which is also what happens when nobody chose.
+- **A package** restarts from a day (or an hours reading) at a step of its
+  rhythm, and its layers with it. A visit from before then isn't owed, nor a
+  task left off one, and its tasks' own limits are checked from the restart. A
+  task required by law keeps both: it's still to do, and its limit still counts
+  from when it was last done.
+- **A task required by law** (`source: "statutory"`) isn't pushed later by work
+  that didn't do it. "Everything" on an asset or a position leaves it out, and
+  the whole package it's in, layers included; the answer lists both under
+  `kept`. Named in a link or restarted by hand it does restart, and the preview
+  says that doesn't record it as done. A replacement restarts it as any other
+  task (a new item comes with its own certificate), and "This also did" records
+  it as done.
+- **A copy keeps its links to itself.** Copying a branch, and building an item
+  from its design, gives each task's copy the links to the copies of the tasks
+  in the branch. Links to tasks outside it, and to packages (never copied), are
+  left out. Changing a design's links later doesn't reach items already built.
+- **Only a replacement from then on.** A packaged task set to restart follows
+  replacements recorded with their own event, so a log written before replays to
+  the same dates.
+- **The preview** runs the same close on a throwaway copy of the workspace.
+
+| Event | Payload | Projects |
+|---|---|---|
+| `restart.links_set` | id, links [{kind: task or package, id}], everything, on_problem, on_not_done, on | the task's `restarts_on_done` (none: null) |
+| `schedule.restarted` | kind (task, package), id, from, reading?, step?, reason, cause, on, by, choice?, package_id?, packages?, after_number? | `restart` and `restarts` on the task or top package; a package's and its layers' anchors; the job's `restarted` |
+| `task.credited` | id, work_order_id, on, reading?, by, cause, package_id?, choice? | the task done that day, a `credits` entry, `CREDITED` from the job; the job's `credited` |
+
+## A counter's meter replaced
+
+A `Reading` keeps what the meter showed. Once a counter's meter has been replaced
+(`meter_swap.py`), the point carries `swaps` and a later meter's readings their
+`meter` (1 for the second) and `offset`, what to add for the life of what it
+measures; `_readings` gives life, so everything by use goes on. An old meter at
+9,000 h and a new one reading 3 is 9,003 h (`offset` 9,000 less what the new meter
+read when it was fitted). A feed's readings stay in the time series as sent.
+
+| Event | Payload | Projects |
+|---|---|---|
+| `point.meter_replaced` | id, point_id, on, last_reading, first_reading, started_at, last_id?, first_id?, note, by | a `swaps` entry and the two readings |
+| `point.meter_replacement_corrected` | id, point_id, last_reading, first_reading, started_at, corrected_on, reason, by | the entry, its readings and the offsets after it |
+| `point.meter_replacement_undone` | id, point_id, on, reason, by | the entry gone, its readings struck out |
+## Plans, drafts and versions
+
+The maintenance plan of an asset or place is its tasks and packages: nothing
+copies them (`plans.py`, `plan_drafts.py`, Dec 2026). Four nodes sit beside them:
+
+- `Plan` {name, owner, reason, review_every, review_unit, next_review,
+  last_review, version, issued_on, retired}, `PLAN_FOR` one position or location.
+  It covers everything below, except a part with a plan of its own. A workspace
+  with no `Plan` works the same.
+- `PlanVersion` {version, on, by, note, draft, summary}, `VERSION_OF` its plan: a
+  mark in the log, from `plan.issued` or a draft's issue. `summary` is the plan
+  in short as it was then, so comparing two versions reads two nodes.
+  Why it was changed and who approved it aren't in the event: they're read from its
+  draft (`reason`) and the request it was issued on (`approval_id`), so a version
+  made before they were shown has them too.
+- `PlanWords` {plan_id, said}: an instruction, a list of steps or what a task needs,
+  as some version had it. Its id is the plan's and the text's fingerprint, which the
+  summaries hold, so a text is kept once however many versions it stays the same in.
+  A version whose summary or words weren't kept (an earlier shape, or too large) is
+  read by replaying the log up to its mark on a scratch store, for a log of up to
+  25,000 events; past that the comparison says it can't.
+- `PlanDraft` {number, title, reason, plan_id, changes, basis, jobs, status
+  (`open`, `sent`, `issued`, `withdrawn`)}, `DRAFT_OF` its plan if it has one.
+  `changes` is a list of the maintenance tool's own write actions; `basis` is the
+  records they write to as they were when it was last saved or previewed, which
+  is how a change made meanwhile is noticed.
+
+**Issuing is one event.** `plan_draft.issued` holds the events the changes came to
+(`events: [{type, payload}]`, each with the `draft_id`), as `op.applied` does for a
+device's change. One event is appended whole or not at all, so a restart can't
+leave half a draft written. Anything reading the log by event type must look
+inside both: `core/helpers.py` `_flat_events`.
+
+**Long work, short lock.** `GraphStore.exclusive()` holds one lock for the whole
+process: every workspace's writes, and its reads too, since each request first brings
+the graph up to date under it. Trying a draft's changes can take seconds, so
+`long_work.py` does it with nothing locked: it notes the last event the graph holds,
+works the change out, then takes the lock, and writes only if this workspace has had no
+event since. Otherwise it's worked out again, three times at most, and then refused
+(409). Use it for any change that takes long to work out.
+
+**Open work orders.** A change issued from a draft also emits
+`work_order.plan_changed` for each open job it touches: the lines added, changed
+and taken off with the reason, or, for a job that had been started and was left,
+only the note that the plan has changed (`plan_jobs.py`).
+
+## The calendar and the hours ahead
+
+`work_calendar.py` (Dec 2026) reads what's there and writes one thing.
+
+- **Dates** are the plan year's (`plan_year.py`: a task's `days` are when it's next
+  due, then the forecast's, each on the day it's held where the place has working
+  days). Nothing here works one out again. A job is on `planned_for`, else `due`; it
+  stands for the visit it was raised for, so that visit isn't shown beside it.
+- **A year has today's date in it once.** The day a year on counts for a task with
+  nothing due today, so work every 12 months is once a year whichever day you look.
+  A forecast is of a window instead, so its 12 months end the day before.
+- **The year is kept** between reads (`kept_year.py`): once per workspace and day in
+  each process, then brought up to date from the events written since. `NEAR` lists the
+  types that move only what's near the asset they're on, `NO_DATE` those that move
+  nothing, and `AFRESH` those the whole year is worked out again for. **Every new event
+  type goes in one of them**, or `test_maintenance_kept_year.py` fails. When in doubt it's
+  `AFRESH`: slower, never wrong. Put it in one of the other two only when a test shows
+  the kept year still equals a fresh one.
+- **Moving** is `defer_visit` for a visit and `update_work_order(planned_for)` for a
+  job. The calendar has no write of its own for either.
+- `trade.hours_set {id, trade, hours, on}` puts a `TradeHours` node: the hours a week
+  a trade has, for everyone in it together (`hours: null` clears it; its id is from the
+  trade's name, case and spacing aside). A week with days off has that much less.
+- A new way to narrow the calendar goes in `Wanted`, once, for the calendar and the
+  hours ahead alike.
 
 ## LSA: task resources
 
@@ -1209,6 +1746,226 @@ how. Each task carries its LSA record: what doing it needs.
 - **Copies.** Copying a position copies its tasks' records, less the tools'
   `point_id` (the copy has no points yet).
 
+### What a job needs: copied when it's raised
+
+The person doing the work reads the work order, not the task. So a work order
+keeps a copy of what its tasks need as they were when it was raised
+(`backend/maintenance/job_needs.py`, Dec 2026).
+
+- **One new event**, right after `work_order.opened` (from a task),
+  `work_order.package_opened` or `work_order.package_lines_added` (only the
+  lines added): `work_order.needs_copied {id, on, tasks}`. The events before it
+  keep their shape. Each of `tasks` is `{task_id, name, why, permits?,
+  isolation?, access_equipment?, downtime_hours?, labour?, tools?, spares?,
+  consumables?, trade?, method?, duration_hours?}`; a key left out is none.
+  `why` is `{source, reference, outcome, failure_modes: [{id, text, hidden,
+  consequence, consequence_text}]}`. The projector keeps them on the work order
+  as `needs`, a later entry for the same task replacing the one before.
+- **Changing the task later doesn't change the copy.** While the job is open,
+  a read adds `task_now {permits, isolation}` to an entry when the task's own
+  have changed since, so nobody works to an old permit without knowing.
+- **Read** as `work_order().needs`: `tasks` (one per task, in line order, with
+  `copied` and `copied_on`), `together` (the lot added up, as
+  `lsa_rollup`) and `copied` (true when every entry is a copy). `null` for a
+  job raised from no task.
+- **Older jobs** have no such event: the read gives the task as it is now,
+  with `copied: false`, open and finished ones alike.
+
+## Parts taken from stock on a job, and put back
+
+`work_order.part_used` doesn't say which store its parts came from (the stock
+goes down in a `stock.adjusted` of its own), so removing the line used to leave
+the stock down. Two events since Dec 2026 (`backend/maintenance/part_returns.py`):
+
+- `work_order.part_issued {id, work_order_id, part_id, location_id, quantity,
+  on}`, right after the `part_used` whose id it carries: the store the parts
+  came from (`issued_from` on the `PartUse`).
+- `work_order.part_returned {id, work_order_id, part_id, location_id, delta,
+  reason, on}`, in place of `work_order.entry_removed` for a line whose parts
+  came from stock: the line comes off and the parts go back, in one event. Its
+  projector does nothing for a line already removed, so two servers removing
+  the same line put the parts back once.
+
+Parts leave the store **on the day they were used**: a close's day, or the `on`
+of `add_part_used` (and of a use at a position). That may be before today, for a
+job closed late or a close somebody agreed to days after it was sent. If the
+shelf has been counted on a day since, the parts had already gone, and what the
+count found missing was them. `stock.used_before_count {part_id, location_id,
+delta, reason, on, work_order_id}` takes the place of `stock.adjusted` then: its
+move goes in on its day, the first count after it found that much less missing,
+and the number there now stays what the count left. So the store ends as it would
+have if the use had been recorded on its day, whoever had to agree and whenever
+they did. A count on the same day doesn't say which came first: the parts come
+off, as they do when it isn't counted.
+
+A line from before `part_issued` still finds its store when the stock's own
+moves, which name the work order, leave no doubt. Otherwise nothing is guessed:
+the line comes off, stock stays as it is, and `parts[].stock.text` on the work
+order says so. The same for a store or a part that has been retired.
+
+## The repair job a finding still needs, raised once
+
+A closed work order can hold a finding nobody fixed on it: an inspection that
+found something failed or degraded, or a problem on a package visit's line. Its
+read lists them as `follow_ups`, each with the repair job raised for it
+(`backend/maintenance/follow_ups.py`, Dec 2026).
+
+- **One new event**: `work_order.follow_up_raised {id, key, work_order_id,
+  replaces, on}`. `id` is the closed work order, `key` the finding (a line's
+  task, `line:<task id>`, or the position inspected), `work_order_id` the repair
+  job and `replaces` the job the finding had before (cancelled since, or never
+  opened), or null. It projects `follow_ups {key: {work_order_id, on}}` on the
+  closed work order and `WorkOrder FOLLOWS_UP WorkOrder`, from the repair job.
+- **It comes before the job's own `work_order.opened`, and claims the finding.**
+  The projector takes it only while the finding still has the job `replaces`
+  names. Every server applies the log in the same order, so when two people
+  raise one finding at once the first event wins everywhere, and only its job is
+  opened: the other gets that job back, and no number is used up.
+- **A claim whose job never opened** (the server stopped between the two events)
+  is passed over after a few seconds, by the next person to raise the finding.
+- **A cancelled repair job** doesn't count: the finding is offered again.
+- **Older repair jobs** have no such event, so nothing says which finding they
+  were for: the finding is still offered.
+
+## Who does the work: people, priorities and rates
+
+The people on a job, who usually does a task or a package, how urgent each is, and
+what an hour of somebody's costs (`backend/maintenance/assigned.py`,
+`backend/maintenance/people.py`, Dec 2026). All of it is optional.
+
+| Event | Payload | Projects |
+|---|---|---|
+| `work_order.assigned` | id, people (`[{uid, name, group?}]`, the lead first, at most ten; `[]` nobody), on | `people` on the work order, and `assignee`, the lead's name |
+| `work_order.priority_set` | id, priority (`urgent`, `high`, `normal`, `low` or null), on | `priority` |
+| `task.usual_set`, `package.usual_set` | id, people, priority, on | `usual_people` and `priority` on the task or package |
+| `work_order.labour_by` | id, work_order_id, hours, who, uid, rate, rate_private, on, note | a `Labour` node, as `work_order.labour`, with `uid` and `rate_private` |
+
+- **A person is a member's account id, or a typed name.** The id and the name as it
+  was are both kept; the name shown is the one they have now. A typed name is never
+  matched to a member. An id that isn't in the team any more reads `left: true`.
+- **The lead can be a group**, one of those approval rules ask (`ApprovalGroup`):
+  `group` is then `group_<its id>`, and `uid` is null. Who's in it is read when it's
+  asked, so the job is in the My work of everyone in it now, until one of them takes
+  or starts it (`work_order.assigned` again, with them as the lead). A group that's
+  gone, or that nobody is in any more, reads `left: true`. The id is never written
+  as it stands: it would tie every job the group has to one asset's history when an
+  operator erases that ("Erasing part of a workspace").
+- **`assignee` still works.** It's the lead's name, so what read one typed name
+  before reads the same. A job with an `assignee` and no `people` (every one from
+  before) has that typed name as its lead. Setting `assignee` on a job with people
+  picked for it changes its lead, as `work_order.assigned`.
+- **One event a record**, also when several jobs are ticked or a leaver's are handed
+  over: an operator erasing one asset's history couldn't take an event that names
+  another asset's job too ("Erasing part of a workspace").
+- **A job raised takes what its task or package says then**: `work_order.assigned`
+  and `work_order.priority_set` follow its opening, only where something is set. A
+  package's job takes the package's own, never its tasks'. A later change reaches
+  open jobs only when asked, and only those not started (`job_lines.py`).
+- **Rates aren't in the log or the graph.** Both are read by everyone in the
+  workspace, and by its exports and webhooks. A member's usual hourly rate is in
+  `maintenance_rates`, by the day it starts, and what each line of their hours cost
+  in `maintenance_line_rates`. The event says only `rate_private: true`, with `rate`
+  null. `with_rates` fills them in for whoever runs the workspace; for anyone else,
+  and where nobody is asking (an export's job, a webhook, the daily run), the line
+  has no rate and `totals.private_rates` counts the lines left out. Reading a
+  `Labour` node's rate anywhere else misses these lines: go through `with_rates`.
+  The one thing matched on them whoever asks is an approval rule that starts at a
+  cost (`approvals/facts.py`, `judged_cost`): it goes by the full cost, and that
+  figure is compared and dropped. A request's `facts` keep the cost without them,
+  and `cost_from`, the amounts its rules start at.
+
+## Jobs copied and linked, and saved views
+
+A job that has to do with another, what failed on one that has closed, and the Orders page's filters kept by name
+(`backend/maintenance/job_links.py`, `job_copy.py`, `failure_said.py`, `order_views.py`, Dec 2026). What a printed job shows is a read only (`job_sheets.py`).
+
+| Event | Payload | Projects |
+|---|---|---|
+| `work_order.linked` | id, how, other, on | `links` [`{how, other, on}`] on the job; `how` `repair_from`: `WorkOrder FOLLOWS_UP WorkOrder`, as a finding's repair job has |
+| `work_order.unlinked` | id, how, other, on | takes it off |
+| `work_order.copied` | id, from, instructions, checklist, needs, planned_parts, parts_store, on | what the copy says, and `copied_from` |
+| `action.failure_said` | id, work_order_id, position_id, failure_mode_id, text, was {failure_mode_id, text, reason}, on, by, by_name; for a replacement fitment_id, reason; for a job closed with nothing recorded made {kind, on, on_fitment} | `Action FOUND FailureMode` moves to the one named (none: null); the fitment's `end_reason` and `failure_mode_id`; `made`: the action itself; and `failure_changes` on the job, one entry each time |
+| `order_view.saved` | id, name, tab, filters, owner, on | an `OrderView` node: the whole view as it is now |
+| `order_view.removed` | id, on | `removed` on it |
+
+- **A link is an event for each of its two jobs**, and names the other as `job_<its id>`. The two can be on different
+  assets, and an operator erasing one asset's history couldn't take an event, or pass by a node, that holds an id of the
+  other's ("Erasing part of a workspace"). `how` on the other job is `waited_for_by` or `same_cause`.
+- **Waiting is a warning.** An open job's `waits_for` lists the open ones it waits for; nothing refuses to start it.
+- **A copy is for no task.** Its `work_order.opened` names none, so no `FOR` edge is made: closing it renews nothing and
+  the plan doesn't take it for a visit. `work_order.copied` then puts on it what its original said, from the original as
+  it was then: `needs` has a row for each task that said what it needs, with no `task_id` (`job_needs.py` reads those as
+  the job's own), and `checklist` its lines unanswered. People and priority follow as their own events.
+- **A view's `owner`** is a member's account id, and null for everyone's. Its filters are the words of the page's
+  address, so opening one is going there.
+
+## A job's record: who did it, and a close put right
+
+Who did each thing on a job, its history, and a wrong close put right (`who_did.py`, `job_history.py`,
+`close_events.py`, `close_corrections.py`, Dec 2026).
+
+**Who did it.** From December 2026 the events in `who_did.SIGNED` say it themselves: `by` (the account) and `by_name`
+(what it was called then) are put in the payload as it's written, and the projectors keep them beside what they already
+kept. A job from before has none, and nothing on its node says so. When it's read, the log is asked for its events
+(`events_about`, on both logs), which have always had the account, and the names go in what's answered, never in the
+graph: the graph stays what the payloads say, so a rebuilt one equals the live one and no `PROJECTION_VERSION` changes.
+Where an old tick may have moved to another line since (a line was taken off), nobody is named. A member is shown by the
+name they have now, somebody who has left by the name in the log.
+
+**A close put right** is the job opened again and closed again, in one step. A close writes many events, and none says
+what was there before, so an undo written by hand for each would be a second set of rules to keep in step with the
+first. Instead the log is replayed up to the close on a throwaway graph, and every record and link the close wrote is
+noted as it was. Putting those back undoes it, and closing it again goes through `close_work_order`, the code of any
+other close.
+
+| Event | Payload | Projects |
+|---|---|---|
+| `work_order.reopened` | id, on, reason, by, by_name, correcting, was, back [[id, fields]], unlink [[type, from, to]], link [[type, from, to, props]], struck {actions, fitments, readings, parts, items}, stock, reread | `back`: each record as it was before the close. `struck`: an action becomes a `StruckAction` (nothing that counts work finds it), a fitment and a reading are `voided`, a part's line `removed`, an item it made that's used for nothing else retired. `stock`: parts back where they came from. `corrections` on the job gets an entry with the first version. `correcting`: it's closed again at once |
+| `work_order.close_reworded` | id, notes, reason, on, by, by_name, was | only the closing notes: `close_notes`, and an entry in `corrections` |
+
+- **`close_id`** is on every event a close writes, so which are its own is certain. In a close from before, they're the
+  events around its `work_order.closed` by the same account, each within two seconds of the next, that name the job or
+  what it recorded. When one of them could be anybody's, nothing is guessed: it's refused.
+- **What stands in the way** is a later event whose mark is still on something the close wrote: the item it fitted has
+  come out again, a task was done again, a visit was restarted. It's refused, naming each with its job. Opening that job
+  again takes its mark away. Stock and counters don't stand in the way: they're worked out again.
+- **`corrects`** on `work_order.closed` says it's the corrected one, so the job still says who closed it first.
+- **Jobs raised since** from the old answer: one nobody has started is cancelled when its date is no longer right, and
+  raised again on the right day; one that has been worked on is left, and said.
+- **Approvals.** All three events ask the rule on closing jobs, at what the job costs now or would, whichever is more.
+- It's worked out with nothing locked (`long_work.when_settled`), over at most 100,000 events, and tried whole on a copy
+  before the first event is written.
+- Refused too: a job that came in with an import, a cancelled one, and one closed inside a bigger change (an issued
+  draft's, a design change's).
+
+## Work order numbers
+
+A work order's number comes from the event log's counter
+(`log.next_number(org, "WorkOrder", highest)`), as a failure report's does, so
+two server processes sharing one log never give out the same one. The counter
+starts from the highest number already there; no number given before changes.
+Numbers may skip: one given to a change that is then refused isn't used again. A
+device's change runs on a throwaway copy of the workspace, which takes its
+numbers from the workspace's counter too.
+
+### Raising thousands in one run
+
+What a `Maintenance` works out is forgotten at every event, because any event may change
+it. A run that raises 6,000 jobs writes 12,000 events, so a list over the whole workspace
+made for each job costs more the bigger the workspace is: 2,000 assets with three packages
+each didn't finish in 25 minutes.
+
+`Maintenance._until_written(name, made_from, work_out)` keeps such a list from one event to
+the next until a node or an edge it's made from is written. The store counts what it writes
+by label and edge type (`marks.py`), and counts everything at once when the graph may have
+changed in a way it didn't see: a rebuild, a rollback, another process's events. Kept this
+way: which package each task is in, the positions in products' designs, the failure
+reports' linked jobs and the hourly rates. The number counter is seeded from the graph once
+a run. The same 2,000 assets now take 23 seconds.
+
+`made_from` must name everything the list reads, and nobody may change the list they're
+given. A list that a job's own event changes (one over every work order) gains nothing here.
+
 ## Stock counts and spares for the year
 
 - **A dated count.** `stock.counted {part_id, location_id, counted, delta, on,
@@ -1224,11 +1981,53 @@ how. Each task carries its LSA record: what doing it needs.
   `backend/services/spares_year.py`): one row per part a failure or a task
   uses in a scope (a position and what's inside it, a location, a class, a
   product's items or a planned fleet, the workspace). Demand is the failures
-  (a renewal simulation from each item's age) plus the planned jobs falling
+  (from each item's age; over a lead time counted exactly by
+  `backend/services/renewal_counts.py`, over the year a renewal simulation
+  unless the rate is constant) plus the planned jobs falling
   due (package visits, a shutdown's `older_than` deciding each job on the
   item's age then; other tasks on RePyability's due dates), and a
   fixed-interval task renews the item. Reads only; nothing is stored. The
   class forecast's spares and its headline failures come from the same runs.
+
+## Stores: moves, shelves, parts on order, and what the work needs
+
+- **A store** is any location parts are kept at: one with stock, a reorder
+  point, a level or a shelf, one a place draws on, or one an order is coming to
+  (`stock_places.StoreFinder`). It's worked out, never marked.
+- **Moving stock** is one event, `stock.moved {id, part_id, from_id, to_id,
+  quantity, on, out_reason, in_reason}`: two would leave parts nowhere if the
+  second were lost. Both stores' moves carry `moved`, and the use over a year
+  leaves them out. The projector does nothing when the first store no longer
+  holds that many (two servers, one part), and the service then says so.
+- **`stock.kept {part_id, location_id, changes: {shelf?, keep_up_to?}}`** sits
+  on the stock node beside the reorder point.
+- **Which store a job draws on:** `work_order.store_set` on the job, else the
+  only store, else `(:Location)-[:DRAWS_ON]->(:Location)` (`location.store_set`)
+  on the nearest place at or above the work, else none.
+- **Parts on order:** `(:PartOrder)-[:ORDER_OF]->(:Part)` and
+  `-[:COMES_TO]->(:Location)`; not `OF` and `AT`, which readers of a part's
+  stock follow. `part_order.placed`, `.changed`, `.received`,
+  `.receipt_undone`, `.cancelled`. Receiving is one event that adds to the
+  stock and to the order. It carries `n`, which of the order's receipts it is,
+  and the projector takes only the next one: two people booking the same
+  delivery book it once. An order's status and whether it's late are worked
+  out when it's read. A price paid stays on its receipt; the part's
+  `unit_cost` changes only by a `part.updated` somebody asked for.
+- **What's needed** (`backend/maintenance/part_needs.py`) is never stored, so
+  nothing stays reserved by a job that was cancelled. Open jobs' parts come
+  from the needs copied when they were raised, or the job's own
+  `planned_parts` (`work_order.part_planned`), less what's recorded on them;
+  coming visits' from the kept plan's year (`kept_year.py`, "The calendar"), so
+  their dates are the plan's. Needs are met in date order from what's on hand
+  and what's due by that date. With 2,000 assets and 5,400 tasks, 3,600 of them
+  naming parts, "will I run out" in a month takes about 0.4 seconds after a
+  change; reads hold no lock. With more tasks than the kept year adds up, the
+  year is worked out a few hundred assets at a time instead, for those with parts.
+- **What's short** for one piece of work is that same answer everywhere: a job's
+  page, My work, a plan's visits, and `short_parts` on the calendar's entries for
+  the next 30 days (`work_short`, kept until the graph changes).
+- The spares for the year and a critical spare's `min_on_hand` keep their own
+  meaning: neither counts what's needed or on order.
 
 ## A task's cost each time
 
@@ -1241,11 +2040,14 @@ rather than asking for it again (`backend/maintenance/task_costs.py`).
   (a line with no trade takes the task's), plus spares at their part's
   `unit_cost` and consumables' `cost`. `trade.rate_set {id, trade, rate}` puts
   a `TradeRate` node (id from the trade's name, case and spacing aside, so a
-  trade has one rate; `rate: null` clears it). What can't be priced is listed
-  (`missing_rates`, `missing_prices`) and the figure is marked partial.
+  trade has one rate; `rate: null` clears it). The hours a week a trade has are a
+  record of their own (`trade.hours_set`, under The calendar). What can't be priced is listed
+  (`missing_rates`, `missing_prices`, and `unpriced_labour`: the hours of each
+  trade with no rate) and the figure is marked partial.
 - **Reads:** every task view and task-table row has `cost` {amount, source
   (`typed` | `lsa` | null), typed, lsa}. A failure mode's tasks in the RCM
-  reads carry `cost` {amount, source, complete}. A decision whose linked
+  reads carry `cost` {amount, source, complete}, with `unpriced_labour` and
+  `missing_prices` where the amount leaves something out. A decision whose linked
   saved calculation (on-condition, failure-finding, optimal replacement) used
   another figure for its task than the task has now gets `cost_changed`; the
   decision keeps its saved figures until it's calculated again.

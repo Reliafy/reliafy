@@ -12,6 +12,8 @@ import numpy as np
 import pandas as pd
 import pytest
 
+from backend import degradation
+
 
 @pytest.fixture()
 def session(monkeypatch):
@@ -180,7 +182,7 @@ def test_save_refit_and_track(session):
     assert svc.get_model(session, doc.id, B) is None
     assert svc.get_item(session, doc.id, item.id, B) is None
     with pytest.raises(svc.ModelNotFound):
-        svc.rename_model(session, doc.id, "hijack", B)
+        svc.update_model(session, doc.id, B, name="hijack")
 
     # Delete cascades tracked items.
     svc.delete_model(session, doc.id, A)
@@ -240,6 +242,24 @@ def test_api_flow_and_caps(monkeypatch):
         assert client.get(
             "/api/degradation/models/does-not-exist/reliability"
         ).status_code == 404
+
+        # The day its times count from, so they can be read as dates: kept with the model, no figure touched.
+        page = client.get(f"/api/degradation/models/{model_id}").json()
+        assert page["time_zero"] == ""
+        r = client.patch(f"/api/degradation/models/{model_id}", json={"time_zero": "2012-03-05"})
+        assert r.json()["time_zero"] == "2012-03-05" and r.json()["name"] == "Wear"
+        now = client.get(f"/api/degradation/models/{model_id}").json()
+        assert now["time_zero"] == "2012-03-05" and now["results"] == page["results"]
+        assert now["figures_changed_at"] == page["figures_changed_at"]
+        assert client.patch(f"/api/degradation/models/{model_id}", json={"time_zero": "soon"}).status_code == 422
+        assert client.patch(f"/api/degradation/models/{model_id}", json={}).status_code == 422
+        assert client.patch(f"/api/degradation/models/{model_id}", json={"name": "Wear"}).json()["time_zero"] == "2012-03-05"
+
+        # Each item's chance of having got there by a time.
+        got = client.get(f"/api/degradation/models/{model_id}/reached?by=1e9").json()
+        assert got["any"] == pytest.approx(1.0) and len(got["items"]) == 6
+        assert client.get(f"/api/degradation/models/{model_id}/reached?by=nan").status_code == 422
+        assert client.get("/api/degradation/models/does-not-exist/reached?by=5").status_code == 404
 
         r2 = client.post("/api/degradation/models", data={**form, "name": "Wear 2"},
                          files={"file": ("wear2.csv", _deg_csv(5), "text/csv")})
@@ -476,3 +496,282 @@ def test_induced_life_axis_stops_near_the_lives_not_at_the_slowest_path():
     assert end > out["median"]
     if "beyond" in out["curve"]:
         assert 0 < out["curve"]["beyond"] < 0.2
+
+
+def _curving_walls() -> pd.DataFrame:
+    """Walls thinning ever more slowly (12 − a·t + 0.09·t², readings from t = 0): a quadratic fits best
+    by AICc, but for the two slowest items its path turns back up before reaching 8 mm (CMA-J01)."""
+    rng = np.random.default_rng(3)
+    rows = []
+    for u in range(6):
+        a = 0.9 + 0.25 * u
+        for t in np.arange(0, 5.5, 0.5):
+            rows.append({"t": t, "y": 12 - a * t + 0.09 * t * t + rng.normal(0, 0.04), "i": f"S{u}"})
+    return pd.DataFrame(rows)
+
+
+def test_best_leaves_out_a_path_that_turns_back_and_names_unfitted_shapes():
+    """CMA-J01/J03/J06: Best picked a quadratic that turns back, so items "never" reach the limit; and the
+    shapes SurPyval couldn't fit (not defined at t = 0) came through as null and were ranked as 0."""
+    import warnings
+
+    from backend import degradation as d
+
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore")
+        p, _ = d.fit(_curving_walls(), {"x": "t", "y": "y", "i": "i"}, 8.0, path="best", unit="years")
+    sel = {r["id"]: r for r in p["path_selection"]}
+    assert sel["quadratic"]["aicc"] < sel["offset-exponential"]["aicc"]  # the quadratic is lowest by AICc …
+    choice = p["path_choice"]
+    assert [x["id"] for x in choice["left_out"]] == ["quadratic"]  # … but turns back, so it's left out
+    assert "S0" in choice["left_out"][0]["items"]
+    assert p["path_model"]["id"] == "offset-exponential"  # the next lowest that keeps heading to 8 mm
+    assert sel["power"]["aicc"] is None
+    assert sel["power"]["not_fitted"] == "not defined at time 0, and there are readings there"
+    # The check itself: the quadratic's slow items turn back; the shape used has none that do.
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore")
+        from surpyval.degradation import DegradationAnalysis
+        df = _curving_walls()
+        q = DegradationAnalysis.fit(df["t"].to_numpy(float), df["y"].to_numpy(float), df["i"].to_numpy(),
+                                    threshold=8.0, path="quadratic")
+    assert "S0" in d._turns_back(q)
+
+
+def _linear_wear(spread, noise, seed=3):
+    """Twelve items wearing from 12 towards 8 at 0.25 a year (each its own rate, ``spread`` apart),
+    read at 4, 8 and 12 years with gauge noise ``noise``."""
+    rng = np.random.default_rng(seed)
+    rows = []
+    for k in range(12):
+        b = 0.25 + spread * rng.standard_normal()
+        for t in (4, 8, 12):
+            rows.append((f"U{k}", t, 12 - b * t + noise * rng.standard_normal()))
+    return pd.DataFrame(rows, columns=["unit", "t", "y"])
+
+
+def test_the_chance_an_item_has_reached_the_threshold_by_a_time():
+    """From the same spread of paths as its best estimate and bound: a half at the first, a tenth at the second."""
+    m = {"i": "unit", "x": "t", "y": "y"}
+    payload, cid = degradation.fit(_linear_wear(0.05, 0.1), m, 8.0, path="linear")
+    model = degradation.get_live(cid)
+    first = payload["units"][0]
+    at = lambda by: {x["id"]: x["chance"] for x in degradation.reached_by(model, by)["items"]}  # noqa: E731
+    assert at(first["ahead"]["time"])[first["id"]] == pytest.approx(0.5, abs=0.02)
+    assert at(first["ahead"]["lower"])[first["id"]] == pytest.approx(0.1, abs=0.02)
+    out = degradation.reached_by(model, 14.0)
+    none = 1.0
+    for x in out["items"]:
+        none *= 1 - x["chance"]
+    assert out["any"] == pytest.approx(1 - none) and max(x["chance"] for x in out["items"]) <= out["any"] <= 1
+    # With one item alone in having any chance, that at least one has is its own, not a rounding error under it.
+    alone = degradation.reached_by(model, first["ahead"]["lower"] * 0.94)
+    assert alone["any"] >= max(x["chance"] for x in alone["items"])
+    # For a straight path the chance is known exactly: that its line at that time is past the threshold.
+    mask = model.i == first["id"]
+    pred = model.predict_rul(model.x[mask], model.y[mask], random_state=0)
+    by = first["ahead"]["lower"]
+    j = np.array([1.0, by])
+    z = (8.0 - j @ pred.posterior_mean) / np.sqrt(j @ pred.posterior_cov @ j)
+    from scipy.stats import norm
+
+    assert at(by)[first["id"]] == pytest.approx(norm.cdf(z), abs=0.01)
+    # Two readings each leave no scatter to work a chance from.
+    two = _linear_wear(0.05, 0.1)
+    _, cid = degradation.fit(two[two["t"] < 12], m, 8.0, path="linear")
+    none = degradation.reached_by(degradation.get_live(cid), 14.0)
+    assert none["any"] is None and all(x["chance"] is None for x in none["items"])
+
+
+@pytest.mark.parametrize("column, day", [
+    ("Years since 2012", "2012-01-01"), ("Days since 5 Mar 2012", "2012-03-05"), ("Years since 2012 (2)", "2012-01-01"),
+    ("Days since the failure before", ""), ("years_in_service", "")])
+def test_ages_worked_out_from_one_start_say_which_day_they_count_from(column, day):
+    from backend.schema import DegradationModelDoc
+    from backend.services import degradation as svc
+
+    doc = DegradationModelDoc(id="m", name="Walls", owner_id=A, dataset_id="d", spec={"mapping": {"x": column}})
+    assert svc.time_zero(doc) == day
+    doc.spec["time_zero"] = ""  # cleared by hand: it stays cleared
+    assert svc.time_zero(doc) == ""
+
+
+def test_covariance_on_its_boundary_marks_the_life_bounds_unreliable():
+    """CMA-J08: when the gauge noise swamps the between-item scatter, SurPyval clips the
+    between-unit covariance (moments) or finds it singular (REML) and warns that the bounds drawn
+    from it are unreliable. The results carry that caveat; a well-determined fit doesn't."""
+    mapping = {"i": "unit", "x": "t", "y": "y"}
+    clean, _ = degradation.fit(_linear_wear(0.05, 0.01), mapping, 8.0, path="linear")
+    assert "bounds_caveat" not in clean
+    for method in ("moments", "reml"):
+        noisy, _ = degradation.fit(_linear_wear(0.0, 0.3), mapping, 8.0, path="linear", population_method=method)
+        assert noisy["bounds_caveat"] == degradation.BOUNDS_CAVEAT
+        assert "unreliable" in noisy["bounds_caveat"]
+
+
+def test_readings_moving_against_the_wear_are_named():
+    """CMA-J08: a wall that reads thicker at a later survey (12.0 then 12.1) moves against the wear
+    towards 8; the items doing so are named. Rising wear (towards a limit above) is read the other way."""
+    rows = []
+    for k, (a, b, c) in enumerate([(12.0, 11.0, 10.0), (12.0, 12.1, 10.9), (11.9, 11.2, 10.4), (12.1, 11.0, 11.05)]):
+        rows += [(f"S{k}", 4, a), (f"S{k}", 8, b), (f"S{k}", 12, c)]
+    df = pd.DataFrame(rows, columns=["unit", "t", "y"])
+    payload, _ = degradation.fit(df, {"i": "unit", "x": "t", "y": "y"}, 8.0, path="linear")
+    assert payload["against_wear"] == ["S1", "S3"]
+    up = df.assign(y=24 - df["y"])  # the same readings mirrored: wear rising from 12 towards 16
+    payload, _ = degradation.fit(up, {"i": "unit", "x": "t", "y": "y"}, 16.0, path="linear")
+    assert payload["against_wear"] == ["S1", "S3"]
+
+
+def _walls() -> pd.DataFrame:
+    """Four walls thinning towards 8 mm; S1's and S3's second survey reads too thick."""
+    rows = []
+    for k, (a, b, c) in enumerate([(12.0, 11.0, 10.0), (12.0, 12.3, 10.1), (11.9, 11.2, 10.4), (12.1, 12.4, 10.2)]):
+        rows += [(4, f"S{k}", a), (8, f"S{k}", b), (12, f"S{k}", c)]
+    return pd.DataFrame(rows, columns=["t", "unit", "y"]).sort_values(["t", "unit"])
+
+
+def test_the_readings_say_which_way_they_go_and_which_move_away():
+    """Laid out a survey at a time, so the first rows are all one date: the direction is from every item's
+    first and last reading, not from the rows at the top."""
+    m = {"i": "unit", "x": "t", "y": "y"}
+    out = degradation.readings_check(_walls(), m)
+    assert out["direction"] == "falls" and out["n_items"] == 4 and out["n_readings"] == 12
+    assert out["moving_away"] == [
+        {"item": "S1", "time": 8.0, "value": 12.3, "near_time": 4.0, "near_value": 12.0},
+        {"item": "S3", "time": 8.0, "value": 12.4, "near_time": 4.0, "near_value": 12.1}]
+    up = degradation.readings_check(_walls().assign(y=lambda d: 24 - d["y"]), m)
+    assert up["direction"] == "rises" and [r["item"] for r in up["moving_away"]] == ["S1", "S3"]
+    # One bad first reading is the one named, not the three good ones after it.
+    odd = pd.DataFrame({"unit": ["A"] * 4, "t": [1, 2, 3, 4], "y": [9.0, 12.0, 11.0, 8.5]})
+    assert degradation.readings_check(odd, m)["moving_away"] == [
+        {"item": "A", "time": 1.0, "value": 9.0, "near_time": 2.0, "near_value": 12.0}]
+    # Level readings tell no direction; a gauge's scatter is counted, not listed.
+    assert degradation.readings_check(odd.assign(y=5.0), m) == {
+        "direction": None, "n_items": 1, "n_readings": 4, "n_moving_away": 0, "moving_away": []}
+    rng = np.random.default_rng(1)
+    noisy = pd.DataFrame({"unit": "A", "t": np.arange(400.0), "y": rng.normal(0, 1, 400) - np.arange(400) / 200})
+    noisy = degradation.readings_check(noisy, m)
+    assert noisy["n_moving_away"] > 60 and noisy["moving_away"] == []
+    # With two readings each, an item can't be fitted without the one that moves away: it's marked.
+    two = degradation.readings_check(_walls()[lambda d: d["t"] < 12], m, "falls")["moving_away"]
+    assert [(r["item"], r.get("needed")) for r in two] == [("S1", True), ("S3", True)]
+
+
+def test_a_fit_can_leave_readings_out_and_the_dataset_keeps_them(session):
+    from backend.services import datasets as datasets_service
+    from backend.services import degradation as service
+    from backend.services import degradation_export
+
+    df, m = _walls(), {"i": "unit", "x": "t", "y": "y"}
+    out = [{"item": r["item"], "time": r["time"], "value": r["value"]}
+           for r in degradation.readings_check(df, m)["moving_away"]]
+    payload, _ = degradation.fit(df, m, 8.0, path="linear", leave_out=out)
+    assert payload["n_measurements"] == 10 and payload["left_out"] == out and "against_wear" not in payload
+    # As though the two rows weren't in the file.
+    rows = df[~((df["t"] == 8) & df["unit"].isin(["S1", "S3"]))]
+    same, _ = degradation.fit(rows, m, 8.0, path="linear")
+    assert payload["life_model"] == same["life_model"] and payload["units"] == same["units"]
+    # Left with one reading, an item has no path: it's named.
+    with pytest.raises(degradation.FitError, match="With only one: S1."):
+        degradation.fit(df[df["t"] < 12], m, 8.0, leave_out=out[:1])
+    with pytest.raises(degradation.FitError, match="With only one: S1."):
+        degradation.fit(df[df["t"] < 12], m, 8.0, path="linear", leave_out=out[:1])
+    with pytest.raises(degradation.FitError, match="isn't in the data: S1 at 9"):
+        degradation.fit(df, m, 8.0, path="linear", leave_out=[{"item": "S1", "time": 9, "value": 12.3}])
+
+    ds = datasets_service.create_dataset(session, "walls.csv", df.to_csv(index=False).encode(), A)
+    doc = service.save_model(session, "Walls", ds, {"mapping": m, "threshold": 8.0, "path": "linear",
+                                                    "leave_out": out}, A)
+    assert doc.results["n_measurements"] == 10 and ds.n_rows == 12
+    # Fitted again from the dataset, and in the downloaded script, without them too.
+    assert len(service._refit(session, doc).x) == 10
+    assert len(degradation_export.readings(session, doc)) == 10
+
+
+def test_the_form_asks_for_the_readings_then_saves_without_some(monkeypatch):
+    from backend.auth import get_current_user
+
+    client, app = _client(monkeypatch, mongomock.MongoClient()["reliafy_test"])
+    try:
+        app.dependency_overrides[get_current_user] = lambda: {"uid": A, "email": "a@x.com", "name": "A",
+                                                              "email_verified": True}
+        r = client.post("/api/datasets", files={"file": ("walls.csv", _walls().to_csv(index=False), "text/csv")})
+        assert r.status_code == 200, r.text
+        ask = {"dataset_id": r.json()["id"], "i": "unit", "x": "t", "y": "y"}
+        look = client.get("/api/degradation/readings", params=ask).json()
+        assert look["direction"] == "falls" and [q["item"] for q in look["moving_away"]] == ["S1", "S3"]
+        other = client.get("/api/degradation/readings", params={**ask, "direction": "rises"}).json()
+        assert other["direction"] == "rises" and other["n_moving_away"] > 2
+        assert client.get("/api/degradation/readings", params={**ask, "y": "nope"}).status_code == 422
+        assert client.get("/api/degradation/readings", params={**ask, "dataset_id": "nope"}).status_code == 422
+        form = {**ask, "name": "Walls", "threshold": "8", "path": "linear"}
+        saved = client.post("/api/degradation/models", data={**form, "leave_out": json.dumps(look["moving_away"])}).json()
+        assert [q["item"] for q in saved["results"]["left_out"]] == ["S1", "S3"]
+        assert saved["results"]["n_measurements"] == 10
+        assert client.post("/api/degradation/models", data={**form, "leave_out": "S1"}).status_code == 422
+    finally:
+        app.dependency_overrides.clear()
+
+
+def test_two_readings_an_item_fall_back_to_a_straight_line():
+    """The default choice of path can't score any shape on two readings an item: it fits a straight line and says
+    why, and with no scatter to work from there is a point for each item and no range."""
+    df = _linear_wear(0.05, 0.1)
+    two = df[df.t < 12]
+    payload, _ = degradation.fit(two, {"i": "unit", "x": "t", "y": "y"}, 8.0)
+    assert payload["path_model"]["id"] == "linear" and payload["path_choice"]["too_few"] == 2
+    assert all(u["ahead"] is None for u in payload["units"])
+    with pytest.raises(degradation.FitError):  # one reading each: no path at all
+        degradation.fit(df[df.t < 8], {"i": "unit", "x": "t", "y": "y"}, 8.0)
+
+
+def test_each_fitted_item_has_its_own_crossing_with_a_lower_bound():
+    """The items the model was fitted to have what a tracked item has: the same prediction from their readings."""
+    df = _linear_wear(0.05, 0.05)
+    payload, cache_id = degradation.fit(df, {"i": "unit", "x": "t", "y": "y"}, 8.0, path="linear")
+    live = degradation.get_live(cache_id)
+    for u in payload["units"][:3]:
+        p = degradation.predict_item(live, u["scatter"]["x"], u["scatter"]["y"])
+        assert u["ahead"]["time"] == pytest.approx(p["failure_time"], rel=1e-9)
+        assert u["ahead"]["lower"] == pytest.approx(p["failure_time_interval"][0], rel=1e-9)
+        assert u["ahead"]["lower"] < u["ahead"]["time"] and u["ahead"]["level"] == pytest.approx(0.9)
+
+
+def test_every_fitted_item_is_tracked_in_one_step(monkeypatch):
+    """The items a model was fitted to, registered at once with their readings; asked again, only the new ones."""
+    from backend import config
+    from backend.auth import get_current_user
+
+    client, app = _client(monkeypatch, mongomock.MongoClient()["reliafy_test_track"])
+    app.dependency_overrides[get_current_user] = lambda: {"uid": "u-track", "email": "a@x.com", "name": "A",
+                                                          "email_verified": True}
+    try:
+        _track_every_item(client, monkeypatch, config)
+    finally:
+        app.dependency_overrides.clear()
+
+
+def _track_every_item(client, monkeypatch, config):
+    csv_text = _linear_wear(0.05, 0.05).to_csv(index=False)
+    model = client.post("/api/degradation/models", data={"name": "Wall loss", "i": "unit", "x": "t", "y": "y",
+                                                         "threshold": "8", "path": "linear", "unit": "Years"},
+                        files={"file": ("walls.csv", csv_text, "text/csv")}).json()
+    fleet = client.post("/api/fleet/tracked", json={"name": "Circuit 7", "model_id": model["id"]}).json()
+    url = f"/api/degradation/models/{model['id']}/items/from-readings"
+    first = client.post(f"/api/degradation/models/{model['id']}/items",
+                        json={"name": "U3", "measurements": [{"t": 4, "y": 11}], "fleet_id": fleet["id"]})
+    assert first.status_code == 200
+    assert client.post(url, json={"fleet_id": fleet["id"]}).json() == {"added": 11}
+    items = client.get(f"/api/fleet/tracked/{fleet['id']}").json()["items"]
+    assert sorted(i["name"] for i in items) == sorted(f"U{k}" for k in range(12))
+    assert next(i for i in items if i["name"] == "U5")["n_measurements"] == 3
+    assert client.post(url, json={"fleet_id": fleet["id"]}).json() == {"added": 0}
+    assert client.post(url, json={"fleet_id": "nope"}).status_code == 404
+    # On a plan with room for fewer, none are saved, and it says how many fit.
+    monkeypatch.setattr(config, "BILLING_ENABLED", True)
+    monkeypatch.setattr(config, "FREE_MAX_TRACKED_ITEMS", 15)
+    other = client.post("/api/fleet/tracked", json={"name": "Circuit 8", "model_id": model["id"]}).json()
+    full = client.post(url, json={"fleet_id": other["id"]})
+    assert full.status_code == 402 and "only 3 more fit" in full.json()["detail"]
+    assert client.get(f"/api/fleet/tracked/{other['id']}").json()["items"] == []

@@ -8,16 +8,13 @@ import Card, { CardHeader } from "./ui/Card.jsx";
 import ScrollCue from "./ui/ScrollCue.jsx";
 import { useConfirm } from "./ConfirmProvider.jsx";
 import Loading from "./ui/Loading.jsx";
-import { Checkbox } from "./ui/Controls.jsx";
-
-// What a token may do. Each token carries a subset; a token created before
-// scopes existed carries all three.
-const SCOPES = [
-  { id: "ingest", label: "Push data", hint: "the /api/ingest endpoints and model import: meter readings, measurements, failure data" },
-  { id: "read", label: "Read", hint: "read your models, datasets, diagrams and forecasts; run calculations" },
-  { id: "write", label: "Write", hint: "create, change and delete items, and create share links (API and MCP)" },
-];
-const SCOPE_LABEL = Object.fromEntries(SCOPES.map((s) => [s.id, s.label]));
+import { Checkbox, TextInput } from "./ui/Controls.jsx";
+import Field from "./ui/Field.jsx";
+import Callout from "./ui/Callout.jsx";
+import EmptyState from "./ui/EmptyState.jsx";
+import { RowActions } from "./LibRows.jsx";
+import ProPrompt from "./ui/ProPrompt.jsx";
+import { DEFAULT_SCOPES, SCOPE_LABEL, SCOPES } from "../apiTokenScopes.js";
 
 // A first request for a new token, matching what it may do: pushing usage
 // for a token that can push data, else listing models, else creating a
@@ -43,7 +40,7 @@ export default function ApiAccessPanel() {
   const [allowed, setAllowed] = useState(true);
   const [creating, setCreating] = useState(false);
   const [name, setName] = useState("");
-  const [scopes, setScopes] = useState(["ingest"]);
+  const [scopes, setScopes] = useState(DEFAULT_SCOPES);
   const [minted, setMinted] = useState(null); // {name, token, scopes} — show-once
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState(null);
@@ -94,23 +91,20 @@ export default function ApiAccessPanel() {
 
   return (
     <div className="set-section">
-      <p className="muted-line mt-0">
+      <p className="text-muted mt-0">
         Personal tokens for scripts, cron jobs and AI agents. Give each token only what it
         needs: a token that only pushes data can't read your analyses. The{" "}
-        <Link className="evidence-link" to="/api-docs">API reference</Link> has every
-        endpoint with copyable examples; <Link className="evidence-link" to="/api-docs/authentication">Tokens
+        <Link className="link" to="/api-docs">API reference</Link> has every
+        endpoint with copyable examples; <Link className="link" to="/api-docs/authentication">Tokens
         and errors</Link> explains the scopes.
       </p>
 
       {!allowed && (
-        <div className="card note">
-          <p>
-            <b>The programmatic API is a Pro feature.</b> Upgrade to create
-            tokens and push meter readings, measurements, and failure data to
-            Reliafy from your own scripts and cron jobs.
-          </p>
-          {billing && <Link className="cta cta-solid" to="/billing" style={{ marginTop: "0.8rem" }}>Upgrade to Pro</Link>}
-        </div>
+        <ProPrompt role={null} link={!!billing} title="The programmatic API is a Pro feature.">
+          With a token your own scripts and cron jobs can push meter readings, measurements and failure data to
+          Reliafy, and run the app's calculations.
+          {tokens?.length > 0 && " Your tokens are kept, but don't work until you have Pro again."}
+        </ProPrompt>
       )}
 
       {minted && (
@@ -121,8 +115,8 @@ export default function ApiAccessPanel() {
             actions={<Button variant="ghost" size="sm" onClick={() => setMinted(null)}>Done</Button>}
           />
           <div className="pl-link-url">
-            <input type="text" readOnly value={minted.token} aria-label="New token"
-                   onFocus={(e) => e.target.select()} />
+            <TextInput readOnly value={minted.token} aria-label="New token"
+                       onFocus={(e) => e.target.select()} />
             <button type="button" onClick={onCopy}>{copied ? "Copied ✓" : "Copy"}</button>
           </div>
           <pre className="token-curl"><code>{exampleCurl(origin, minted.token, minted.scopes || scopes)}</code></pre>
@@ -142,17 +136,15 @@ export default function ApiAccessPanel() {
 
         {creating && (
           <div className="token-form">
-            <label className="login-field">
-              <span>Token name</span>
-              <input
-                type="text"
+            <Field label="Token name" className="token-name">
+              <TextInput
                 autoFocus
                 value={name}
                 placeholder="e.g. CMMS nightly export"
                 onChange={(e) => setName(e.target.value)}
                 onKeyDown={(e) => e.key === "Enter" && scopes.length > 0 && onCreate()}
               />
-            </label>
+            </Field>
             <fieldset className="token-scopes">
               <legend>This token can</legend>
               {SCOPES.map((s) => (
@@ -168,7 +160,12 @@ export default function ApiAccessPanel() {
                   label={<><b>{s.label}</b> — {s.hint}</>}
                 />
               ))}
-              {scopes.length === 0 && <p className="muted-line">Pick at least one.</p>}
+              <p className="text-muted">It works in your personal workspace only, never in a team's.</p>
+              <p className="text-muted">
+                A script that uploads data and fits saved models needs Read and Write; one that adds rows to a
+                dataset already here needs Push data too. What a token can do can&apos;t be changed later.
+              </p>
+              {scopes.length === 0 && <p className="text-muted">Pick at least one.</p>}
             </fieldset>
             <div className="row token-form-acts">
               <Button onClick={onCreate} disabled={busy || scopes.length === 0}>
@@ -180,15 +177,15 @@ export default function ApiAccessPanel() {
             </div>
           </div>
         )}
-        {error && <div className="error mt-2">{error}</div>}
+        {error && <Callout tone="danger" className="mt-2">{error}</Callout>}
 
         {tokens === null ? (
           <Loading />
         ) : tokens.length === 0 ? (
-          !creating && <p className="muted-line">No tokens yet.</p>
+          !creating && <EmptyState inline>No tokens yet.</EmptyState>
         ) : (
           <ScrollCue className="usage-table-wrap">
-            <table className="lib-table">
+            <table className="table">
               <thead>
                 <tr>
                   <th>Name</th>
@@ -196,24 +193,20 @@ export default function ApiAccessPanel() {
                   <th style={{ width: 170 }}>Can</th>
                   <th style={{ width: 130 }}>Created</th>
                   <th style={{ width: 130 }}>Last used</th>
-                  <th style={{ width: 90 }} />
+                  <th style={{ width: 56 }}><span className="sr-only">Actions</span></th>
                 </tr>
               </thead>
               <tbody>
                 {tokens.map((t) => (
-                  <tr key={t.id} className="lib-row">
+                  <tr key={t.id}>
                     <td>{t.name}</td>
-                    <td className="lib-date"><code>{t.prefix}…</code></td>
-                    <td className="lib-date">
+                    <td className="text-muted sm"><code>{t.prefix}…</code></td>
+                    <td className="text-muted sm">
                       {(t.scopes || []).map((s) => SCOPE_LABEL[s] || s).join(", ")}
                     </td>
-                    <td className="lib-date">{relativeTime(t.created_at)}</td>
-                    <td className="lib-date">{t.last_used_at ? relativeTime(t.last_used_at) : "never"}</td>
-                    <td className="lib-actions">
-                      <Button variant="ghost" size="sm" title={`Revoke ${t.name}`} onClick={() => onRevoke(t)}>
-                        Revoke
-                      </Button>
-                    </td>
+                    <td className="text-muted sm">{relativeTime(t.created_at)}</td>
+                    <td className="text-muted sm">{t.last_used_at ? relativeTime(t.last_used_at) : "never"}</td>
+                    <RowActions name={t.name} deleteLabel="Revoke…" onDelete={() => onRevoke(t)} />
                   </tr>
                 ))}
               </tbody>

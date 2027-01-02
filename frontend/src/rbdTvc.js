@@ -3,6 +3,8 @@
 // Pure, so `node --test src/` covers it. The schedule itself is checked and
 // evaluated on the server (backend/services/rbd_tvc.py).
 
+import { roundSig } from "./format.js";
+
 export const PRESETS = [
   { id: "constant", label: "Constant", title: "One value throughout" },
   { id: "phases", label: "Phases", title: "A value for each mission phase, changing at set times" },
@@ -15,7 +17,7 @@ export const PRESETS = [
 export function niceNumber(v) {
   const x = Number(v);
   if (!Number.isFinite(x) || x <= 0) return 1;
-  return Number(x.toPrecision(1));
+  return roundSig(x, 1);
 }
 
 // A number as typed in an expression: up to 4 significant figures, no
@@ -24,7 +26,7 @@ export function exprNumber(v) {
   const x = Number(v);
   if (!Number.isFinite(x)) return "0";
   if (x === 0) return "0";
-  return String(Number(x.toPrecision(4)));
+  return String(roundSig(x, 4));
 }
 
 // The repeating cycle a duty-cycle preset starts from, in the diagram's unit:
@@ -121,8 +123,33 @@ export function blockSchedules(modes, drafts) {
 
 // The calculator bar's words for a covariate: its value, or that it follows
 // a schedule.
-export function covariateWords(name, value, spec) {
-  return spec ? `${name} follows a schedule` : `${name}=${value}`;
+// ``defaulted`` marks a value nobody set (ANA-UNC-03): the fitted data's mean
+// for a number, its most common level for a category.
+export function covariateWords(name, value, spec, defaulted = null) {
+  if (spec) return `${name} follows a schedule`;
+  if (!defaulted) return `${name}=${value}`;
+  return `${name}=${value} (not set: ${defaulted === "category" ? "the data's most common level" : "the data's mean"})`;
+}
+
+// The covariate values a calculation ran with, block by block, beside its
+// answer (ANA-UNC-03: a 0/1 flag silently ran at its data mean, 0.5).
+// ``nodes`` are the calculator's proportional-hazards blocks ({label,
+// covariates: [{name, type, default}], schedules}); ``values`` what the user
+// set ({nodeId: {name: value}}). Null when no block takes covariates.
+export function covariatesInUse(nodes, values) {
+  if (!nodes?.length) return null;
+  let defaults = 0;
+  const blocks = nodes.map((node) => {
+    const words = (node.covariates || []).map((c) => {
+      const set = values?.[node.id]?.[c.name];
+      const spec = node.schedules?.[c.name];
+      const defaulted = spec == null && set == null ? (c.type === "category" ? "category" : "number") : null;
+      if (defaulted) defaults += 1;
+      return covariateWords(c.name, set ?? c.default, spec, defaulted);
+    });
+    return `${node.label}: ${words.join(", ")}`;
+  });
+  return { text: `Covariates used: ${blocks.join(" · ")}`, defaults };
 }
 
 // A stair-step path through (times[i], values[i]) out to xMax: each value

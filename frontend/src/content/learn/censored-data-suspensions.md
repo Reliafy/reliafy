@@ -4,6 +4,7 @@ description: "Most reliability datasets are dominated by units that haven't fail
 cta_text: "Reliafy fits Weibull and other non-repairable models by maximum likelihood with right-, left-, and interval-censored data — upload a CSV, mark the suspensions, and read the plot. Free to start."
 cta_label: "Fit a model with your suspensions counted"
 cta_href: "/weibull-analysis-software"
+cta_start: "/models/new?mode=paste"
 ---
 
 Here's a quiet scandal of industrial data analysis: the most common way of

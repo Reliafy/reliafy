@@ -1,12 +1,15 @@
 import { useEffect, useRef, useState } from "react";
 import { rbdRepairableBlock } from "../api.js";
 import ChoiceChips from "./ui/ChoiceChips.jsx";
+import Panel from "./Panel.jsx";
 import Chip from "./ui/Chip.jsx";
 import Field from "./ui/Field.jsx";
 import { formatNumber } from "../format.js";
 import { unitAbbr } from "./rbdModelText.js";
 import { readRule } from "../rbdReplacement.js";
+import { paramLabel as recurrentParamLabel } from "../recurrentResults.js";
 import "./RbdBlockOptions.css";
+import { TextInput } from "./ui/Controls.jsx";
 
 // "Repairs and replacement" (#367): a block on a fitted repairable model — how the unit fails
 // between replacements — and when it's replaced with a new one. The server says whether the model
@@ -78,15 +81,15 @@ export default function RbdRepairsReplacement({ block, initial, unit = "", onCha
 
   const edit = (setter) => (e) => { setter(e.target.value); setSuggested(false); };
   const m = info?.model;
-  const params = (m?.params || []).map((p) => `${p.name} ${formatNumber(p.value, { sig: 4 })}`).join(" · ");
+  // Each parameter by its plain name and symbol (Scale α, Shape β), never SurPyval's own name.
+  const params = (m?.params || []).map((p) => `${recurrentParamLabel({ model: { id: m.form } }, p.name)} ${formatNumber(p.value, { sig: 4 })}`).join(" · ");
 
   return (
-    <section className="rbd-dlg-sec rbd-rr" aria-label="Repairs and replacement">
-      <h3>Repairs and replacement</h3>
+    <Panel.Section title="Repairs and replacement" fold={false} bodyClassName="rbd-rr">
       {error && <p className="rbd-rr-problem" role="alert">! {error}</p>}
       {m && (
         <p className="rbd-rr-model">
-          <b>{m.name}</b> <span className="muted">· {m.form_name}{params ? ` · ${params}` : ""}{u ? ` (${u})` : ""}</span>
+          <b>{m.name}</b> <span className="text-muted sm">· {m.form_name}{params ? ` · ${params}` : ""}{u ? ` (${u})` : ""}</span>
         </p>
       )}
       {info && (
@@ -95,7 +98,7 @@ export default function RbdRepairsReplacement({ block, initial, unit = "", onCha
         </p>
       )}
       {info && !info.rule_offered ? (
-        <p className="hint">A constant rate never wears out, so it needs no replacement rule.</p>
+        <p className="text-muted">A constant rate never wears out, so it needs no replacement rule.</p>
       ) : (
         <>
           <Field label="Replace it with a new one"
@@ -105,30 +108,26 @@ export default function RbdRepairsReplacement({ block, initial, unit = "", onCha
           </Field>
           {rule === "age" && (
             <div className="param-fields">
-              <label className="param-field">
-                <span>Replace at age{u ? ` (${u})` : ""}</span>
-                <input type="number" inputMode="decimal" step="any" min="0" value={age} aria-label="Replace at age"
-                       onChange={edit(setAge)} />
-              </label>
-              <label className="param-field">
-                <span>Replacement takes{u ? ` (${u})` : ""} <span className="muted">optional</span></span>
-                <input type="number" inputMode="decimal" step="any" min="0" value={duration} placeholder="0"
-                       aria-label="Planned replacement time" onChange={edit(setDuration)} />
-              </label>
-              <label className="param-field">
-                <span>Replacement costs <span className="muted">optional</span></span>
-                <input type="number" inputMode="decimal" step="any" min="0" value={cost}
-                       placeholder="From Costs" aria-label="Planned replacement cost" onChange={edit(setCost)} />
-              </label>
+              <Field label={`Replace at age${u ? ` (${u})` : ""}`} size="compact">
+                <TextInput type="number" inputMode="decimal" step="any" min="0" value={age} aria-label="Replace at age"
+                           onChange={edit(setAge)} />
+              </Field>
+              <Field label={`Replacement takes${u ? ` (${u})` : ""}`} optional size="compact">
+                <TextInput type="number" inputMode="decimal" step="any" min="0" value={duration} placeholder="0"
+                           aria-label="Planned replacement time" onChange={edit(setDuration)} />
+              </Field>
+              <Field label="Replacement costs" optional size="compact">
+                <TextInput type="number" inputMode="decimal" step="any" min="0" value={cost}
+                           placeholder="From Costs" aria-label="Planned replacement cost" onChange={edit(setCost)} />
+              </Field>
             </div>
           )}
           {rule === "repairs" && (
             <div className="param-fields">
-              <label className="param-field">
-                <span>Repairs before replacing</span>
-                <input type="number" inputMode="numeric" step="1" min="0" value={repairs} aria-label="Repairs before replacing"
-                       onChange={edit(setRepairs)} />
-              </label>
+              <Field label="Repairs before replacing" size="compact">
+                <TextInput type="number" inputMode="numeric" step="1" min="0" value={repairs} aria-label="Repairs before replacing"
+                           onChange={edit(setRepairs)} />
+              </Field>
             </div>
           )}
           {!read.valid && rule && <p className="rbd-rr-problem" role="alert">! {read.error}</p>}
@@ -136,7 +135,7 @@ export default function RbdRepairsReplacement({ block, initial, unit = "", onCha
             {suggested && <Chip tone="accent">Suggested</Chip>}
             {info?.suggestion?.available ? (
               <>
-                <span className="muted">
+                <span className="text-muted sm">
                   {suggested ? info.suggestion.words.replace(/^Suggested: /, "").replace(/^./, (c) => c.toUpperCase())
                     : info.suggestion.words}.
                 </span>
@@ -145,16 +144,16 @@ export default function RbdRepairsReplacement({ block, initial, unit = "", onCha
                 </button>
               </>
             ) : info?.suggestion?.reason && info.rule_required ? (
-              <span className="muted">{info.suggestion.reason}</span>
+              <span className="text-muted sm">{info.suggestion.reason}</span>
             ) : null}
           </div>
         </>
       )}
-      {info?.band_note && <p className="hint">{info.band_note}</p>}
+      {info?.band_note && <p className="text-muted">{info.band_note}</p>}
       {info?.route && (
         <p className="rbd-rr-route">
           <Chip tone={info.route.price === "pro" ? "warning" : "neutral"}>{info.route.words}</Chip>{" "}
-          <span className="muted">
+          <span className="text-muted sm">
             {info.route.price === "pro"
               ? "Its long-run availability is simulated: a repair doesn't make it as good as new."
               : "Its long-run availability is worked out without simulation."}
@@ -164,6 +163,6 @@ export default function RbdRepairsReplacement({ block, initial, unit = "", onCha
       {(info?.problems || []).filter((p) => !(missing && p.includes("replacement needed"))).map((p) => (
         <p key={p} className="rbd-rr-problem" role="alert">! {p}</p>
       ))}
-    </section>
+    </Panel.Section>
   );
 }

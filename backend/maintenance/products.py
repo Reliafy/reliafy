@@ -16,8 +16,11 @@ as "design node gone", never silently unlinked.
 
 Design-level answers are reads that group the built positions by the design
 position they implement: the roll-up (items, what's fitted, pooled life data,
-failure reports across items). A change to the design never reaches a built item
-by itself; applying one is a later, explicit step.
+failure reports across items). A change to the design's tree never reaches a built
+item by itself, except: its redundancy sets (copied at the build, each change reaching
+every copy not edited on the item), its missions (built_missions.py, the same rule) and,
+since Dec 2026, its life models (design_apply.py, the same rule). Positions and tasks reach
+built items through Apply (design_apply.py): a dry run, then the changes ticked.
 
 Events (new types only; older logs replay unchanged):
 
@@ -59,6 +62,10 @@ from __future__ import annotations
 import re
 
 from backend.maintenance.store import GraphStore
+from backend.maintenance import store as _store_mod
+from backend.maintenance.core import errors as _errors
+from backend.maintenance.core import limits as _limits
+from backend.maintenance.core import terms as _terms
 
 #: The sample product's key (templates.py adds the sample): a copy is marked with it
 #: when added (``from_template``). Copies added before Nov 2026 have no mark: they are
@@ -69,6 +76,9 @@ SAMPLE_KEY = "survey-quadcopter"
 
 MAX_ITEM_LIST = 500  # items in one page of the items overview
 SHOWN_PATHS = 200  # positions listed in a build's preview
+BUILD_DATE_NEEDED = ("Say when it was built: a date (2025-06-02), a month (2025-06) or a year (2025), or say the "
+                     "date is unknown (date_unknown: true). Without one the item and its positions would count "
+                     "as new today.")
 
 
 # ---- projectors ---------------------------------------------------------------------------
@@ -142,12 +152,6 @@ PROJECTORS = {
 }
 
 
-def _sv():
-    from backend.maintenance import service
-
-    return service
-
-
 # ---- the operations (a mixin of Maintenance) ----------------------------------------------
 
 class ProductOps:
@@ -175,7 +179,7 @@ class ProductOps:
     def _not_a_design(self, position_id: str) -> None:
         """Refuse fitting at a design's position: a design has no items."""
         if self._design_root_of(position_id):
-            raise _sv().Invalid("This is a product's design: fit items into an item built from it.")
+            raise _errors.Invalid("This is a product's design: fit items into an item built from it.")
 
     def _tree_positions(self, root_id: str) -> list[dict]:
         """Every position in a tree (retired ones too), the top first: positions
@@ -206,22 +210,22 @@ class ProductOps:
         """Every position in a product's design (memoised until the next change). A
         design's tasks are its maintenance programme, never due themselves: the items
         built from it carry copies that are."""
-        memo = self._memo.get("design_ids")
-        if memo is None:
-            memo = set()
+        def work_out() -> set[str]:
+            out: set[str] = set()
             for top in self.s.nodes(self.org, "Position"):
                 if top.get("design") and self._parent(top["id"]) is None:
-                    memo |= {p["id"] for p in self._tree_positions(top["id"])}
-            self._memo["design_ids"] = memo
-        return memo
+                    out |= {p["id"] for p in self._tree_positions(top["id"])}
+            return out
+
+        return self._until_written("design_ids", ("Position", "PART_OF"), work_out)
 
     def _live_design(self, product_id) -> dict:
         node = self._get(str(product_id or ""), "Position")
         if not node.get("design"):
-            raise _sv().Invalid(f"{node['name']} isn't a product: declare its tree as a design first, or pick a "
+            raise _errors.Invalid(f"{node['name']} isn't a product: declare its tree as a design first, or pick a "
                                 "product from the list.")
         if node.get("retired"):
-            raise _sv().Invalid(f"{node['name']} has been retired: restore it first.")
+            raise _errors.Invalid(f"{node['name']} has been retired: restore it first.")
         return node
 
     # -- design locations (a product's physical layout) and the copies a built unit carries
@@ -263,22 +267,21 @@ class ProductOps:
     def _check_place(self, realm: tuple[str, str] | None, loc: dict) -> None:
         """Refuse placing a position (in realm) at a location of another product or unit,
         a design's position at a place you look after, or an asset at a design location."""
-        sv = _sv()
         if self._place_ok(realm, loc):
             return
         own = self._location_realm(loc)
         if own is None:
-            raise sv.Invalid(f"{loc['name']} is a place you look after; a product's design is placed at its own "
+            raise _errors.Invalid(f"{loc['name']} is a place you look after; a product's design is placed at its own "
                              "design locations (its physical layout). Pick one of the product's locations.")
         owner = self.s.node(self.org, own[1]) or {}
         what = "the product" if own[0] == "design" else "the item built as"
-        raise sv.Invalid(f"{loc['name']} is one of {what} {owner.get('name') or 'another tree'}'s locations: only "
+        raise _errors.Invalid(f"{loc['name']} is one of {what} {owner.get('name') or 'another tree'}'s locations: only "
                          "its own positions can be placed there.")
 
     def _guard_design_location(self, loc: dict, what: str) -> None:
         """A design location holds no items, stock or work (a design is a template)."""
         if loc.get("design_of"):
-            raise _sv().Invalid(f"{loc['name']} is a product's design location: it has no {what}. Use a place "
+            raise _errors.Invalid(f"{loc['name']} is a product's design location: it has no {what}. Use a place "
                                 "you look after, or the location an item built from the product carries.")
 
     def _realm_of(self, owner_id) -> tuple[str, str]:
@@ -286,7 +289,7 @@ class ProductOps:
         node = self._get(str(owner_id or ""), "Position")
         realm = self._position_realm(node["id"])
         if realm is None or realm[1] != node["id"]:
-            raise _sv().Invalid(f"{node['name']} isn't a product or an item built from one: give the product's id "
+            raise _errors.Invalid(f"{node['name']} isn't a product or an item built from one: give the product's id "
                                 "(its design's top position) or a built item's top position.")
         return realm
 
@@ -301,11 +304,10 @@ class ProductOps:
     def _copy_design_locations(self, product_id: str, top_id: str) -> dict[str, str]:
         """Copy a product's design locations as the ones a new built unit carries
         (top_id: the unit's top position). Returns design location id -> its copy."""
-        sv = _sv()
         mapping: dict[str, str] = {}
         for loc in self._realm_locations(("design", product_id)):
             parent = self._parent(loc["id"])
-            new = sv.new_id()
+            new = _store_mod.new_id()
             self._emit("location.created", {"id": new, "name": loc["name"],
                                             "parent_id": mapping.get(parent["id"]) if parent else None,
                                             "description": loc.get("description", "")})
@@ -322,7 +324,7 @@ class ProductOps:
         part = self._live_part(part_id)
         for other in self.s.inn(self.org, part["id"], "DESIGN_OF"):
             if other["id"] != but and other.get("design") and not other.get("retired"):
-                raise _sv().Invalid(f"Part {part['part_number']} is already the product {other['name']}. A part is "
+                raise _errors.Invalid(f"Part {part['part_number']} is already the product {other['name']}. A part is "
                                     "one product; make a new part number for a variant.")
         return part
 
@@ -331,24 +333,24 @@ class ProductOps:
         label or part when it is one already). Refused for a position inside another,
         a tree with items fitted (now or before: that's a plant or an item, not a
         design), or a tree built from a design."""
-        sv = _sv()
+        from backend.maintenance.core import helpers as _helpers
         node = self._get(position_id, "Position")
         if node.get("retired"):
-            raise sv.Invalid(f"{node['name']} has been retired: restore it first.")
+            raise _errors.Invalid(f"{node['name']} has been retired: restore it first.")
         if self._parent(position_id) is not None:
-            raise sv.Invalid(f"{node['name']} sits inside another position. A product's design is a whole tree: "
+            raise _errors.Invalid(f"{node['name']} sits inside another position. A product's design is a whole tree: "
                              "declare its top-level position.")
         tree = self._tree_positions(position_id)
         if any(p.get("design_position_id") for p in tree):
-            raise sv.Invalid(f"{node['name']} was built from a product's design: it's an item's tree, not a design.")
+            raise _errors.Invalid(f"{node['name']} was built from a product's design: it's an item's tree, not a design.")
         fitted = next((p for p in tree if self._fitments_at(p["id"])), None)
         if fitted:
-            raise sv.Invalid(f"Items have been fitted in {node['name']} (at {fitted['name']}): it's a plant or an "
+            raise _errors.Invalid(f"Items have been fitted in {node['name']} (at {fitted['name']}): it's a plant or an "
                              "item, not a design. A design has no items; build items from it instead.")
         now = node.get("design") or {}
         # part_id: None keeps the part it has; "" or "none" takes it off.
         part = self._design_part(part_id, but=position_id) if part_id not in (None, "", "none") else None
-        rev_text = sv._text(now.get("rev", "") if rev is None else rev, "revision")[:sv.SHORT_TEXT]
+        rev_text = _helpers._text(now.get("rev", "") if rev is None else rev, "revision")[:_limits.SHORT_TEXT]
         part_ref = part["id"] if part else (now.get("part_id") if part_id is None else None)
         self._emit("design.declared", {"position_id": position_id, "part_id": part_ref, "rev": rev_text,
                                        "on": self.today()})
@@ -357,13 +359,12 @@ class ProductOps:
     def clear_design(self, product_id: str) -> dict:
         """The tree isn't a product's design any more (it becomes a plain tree). Refused
         while items built from it are in use: their provenance points at it."""
-        sv = _sv()
         node = self._get(product_id, "Position")
         if not node.get("design"):
-            raise sv.Invalid(f"{node['name']} isn't a product's design: nothing to clear.")
+            raise _errors.Invalid(f"{node['name']} isn't a product's design: nothing to clear.")
         built = [p for p in self._built_tops(product_id) if not p.get("retired")]
         if built:
-            raise sv.Invalid(f"{len(built)} item{'s were' if len(built) != 1 else ' was'} built from {node['name']}: "
+            raise _errors.Invalid(f"{len(built)} item{'s were' if len(built) != 1 else ' was'} built from {node['name']}: "
                              "it stays a product while they're in use (retire their trees first).")
         self._emit("design.cleared", {"position_id": product_id, "on": self.today()})
         return {"id": product_id, "name": node["name"], "design": None}
@@ -372,18 +373,18 @@ class ProductOps:
         """A new product: its design's top position and the part it is (a new part
         numbered part_number, or an existing part_id; neither: no part yet), declared
         together. Everything is checked before anything is written."""
-        sv = _sv()
-        name = sv._text(name, "product's name", required=True)
-        description = sv._text(description, "description")
-        rev = sv._text(rev, "revision")[:sv.SHORT_TEXT]
-        number = sv._text(part_number, "part number")[:120]
+        from backend.maintenance.core import helpers as _helpers
+        name = _helpers._text(name, "product's name", required=True)
+        description = _helpers._text(description, "description")
+        rev = _helpers._text(rev, "revision")[:_limits.SHORT_TEXT]
+        number = _helpers._text(part_number, "part number")[:120]
         if number and part_id:
-            raise sv.Invalid("Give part_number for a new part or part_id for one in the catalogue, not both.")
+            raise _errors.Invalid("Give part_number for a new part or part_id for one in the catalogue, not both.")
         part = self._design_part(part_id) if part_id else None
         if number and any(pt["part_number"].lower() == number.lower() for pt in self.s.nodes(self.org, "Part")):
-            raise sv.Invalid(f"Part number {number} is already in the catalogue: pass its part_id to make it this "
+            raise _errors.Invalid(f"Part number {number} is already in the catalogue: pass its part_id to make it this "
                              "product, or choose another number.")
-        self._quota("Position", sv.MAX_POSITIONS)
+        self._quota("Position", _limits.MAX_POSITIONS)
         if number:
             part = self.create_part(number, name)
         root = self.create_position(name, description=description)
@@ -407,22 +408,21 @@ class ProductOps:
         one). templates.make_sample_own does this and then renames what the add saved
         outside the graph (its RBD, its maintainability prediction) and its life-model
         links."""
-        sv = _sv()
         if product_id in (None, ""):
             copies = sorted((p for p in self.s.nodes(self.org, "Position") if is_sample(p) and not p.get("retired")
                              and self._parent(p["id"]) is None), key=lambda p: p["name"])
             if not copies:
-                raise sv.Invalid("No product in your workspace carries “(sample)” in its name, so there's "
+                raise _errors.Invalid("No product in your workspace carries “(sample)” in its name, so there's "
                                  "nothing to rename.")
             if len(copies) > 1:
-                raise sv.Invalid(f"{len(copies)} products carry “(sample)” in their names ("
+                raise _errors.Invalid(f"{len(copies)} products carry “(sample)” in their names ("
                                  + ", ".join(p["name"] for p in copies) + "): give product_id for the one to "
                                  "rename.")
             node = copies[0]
         else:
             node = self._live_design(product_id)
             if not is_sample(node):
-                raise sv.Invalid(f"{node['name']} doesn't carry “(sample)” in its name: it's your own already, "
+                raise _errors.Invalid(f"{node['name']} doesn't carry “(sample)” in its name: it's your own already, "
                                  "and there's nothing to rename.")
         old = node["name"]
         base = old[:old.rindex(" (sample")]
@@ -472,12 +472,23 @@ class ProductOps:
         item = self._top_item(top["id"])
         return (item or {}).get("serial") or top.get("built_serial") or ""
 
+    def _built_when(self, top: dict) -> dict:
+        """The day an item was built as far as anyone knows: {on, precision}, from the fitment that put its
+        serial in service there (precision "unknown": built with Date unknown, on or before that day), else
+        the day its tree was made."""
+        serial = _key(top.get("built_serial"))
+        for f in sorted(self._fitments_at(top["id"]), key=lambda f: f.get("from") or ""):
+            item = self.s.inn(self.org, f["id"], "IN")
+            if serial and item and _key(item[0].get("serial")) == serial:
+                return {"on": f.get("from"), "precision": f.get("from_precision") or "exact"}
+        return {"on": top.get("created"), "precision": "exact"}
+
     def _open_report_ids(self, top_id: str | None = None, item_id: str | None = None) -> set[str]:
         """The open failure reports anywhere in a built tree (top_id), and those
         involving an item (item_id)."""
         wanted = set(self._report_scope(top_id)) if top_id else set()
         return {r["id"] for r in self.s.nodes(self.org, "FailureReport")
-                if r["status"] in _sv().OPEN_REPORT_STATUSES
+                if r["status"] in _terms.OPEN_REPORT_STATUSES
                 and (r.get("position_id") in wanted or (item_id and r.get("item_id") == item_id))}
 
     def _open_reports_in(self, top_id: str) -> int:
@@ -486,9 +497,9 @@ class ProductOps:
     def _hours(self, item: dict | None, top_id: str) -> dict | None:
         """The item's hours: the latest reading of an hours counter on the item, else on
         its built tree's top position. None when neither has one (never guessed)."""
-        sv = _sv()
+        from backend.maintenance.core import measurements as _measurements
         for node_id in ([item["id"]] if item else []) + [top_id]:
-            counter = sv._counter_on(self.s, self.org, node_id, "hours")
+            counter = _measurements._counter_on(self.s, self.org, node_id, "hours")
             if counter:
                 return {"value": self._latest_value(counter), "unit": counter.get("unit") or "hours",
                         "point_id": counter["id"]}
@@ -530,16 +541,16 @@ class ProductOps:
         """One product: as in the list."""
         node = self._get(product_id, "Position")
         if not node.get("design"):
-            raise _sv().Invalid(f"{node['name']} isn't a product.")
+            raise _errors.Invalid(f"{node['name']} isn't a product.")
         return self._product_row(node)
 
     def product_items(self, product_id: str) -> dict:
         """The items built from a product, by serial: each with its revision, the day
-        it was built, where it is, its hours (when it has an hours counter), open
+        it was built (built: {on, precision}, precision "unknown" when nobody knows), where it is, its hours (when it has an hours counter), open
         failure reports in its tree, its tree's top position and the item."""
         design = self._get(product_id, "Position")
         if not design.get("design"):
-            raise _sv().Invalid(f"{design['name']} isn't a product.")
+            raise _errors.Invalid(f"{design['name']} isn't a product.")
         rows = []
         for top in self._built_tops(product_id):
             if top.get("retired"):
@@ -548,6 +559,7 @@ class ProductOps:
             where = self._location_view(top["id"])
             rows.append({
                 "serial": self._built_serial(top), "rev": top.get("design_rev", ""), "built_on": top.get("created"),
+                "built": self._built_when(top),
                 "item": {k: item.get(k) for k in ("id", "name", "serial")} if item else None,
                 "top_position_id": top["id"], "name": top["name"],
                 "location": where and {"id": where["id"], "name": where["name"], "display": where["display"]},
@@ -571,22 +583,34 @@ class ProductOps:
                 out |= {_key(i.get("serial")) for i in self.s.inn(self.org, f["id"], "IN")}
         return out - {""}
 
-    def build_item(self, product_id: str, serial, rev=None, name=None, dry_run: bool = True) -> dict:
+    def build_item(self, product_id: str, serial, rev=None, name=None, dry_run: bool = True, on=None,
+                   date_unknown: bool = False, require_date: bool = False, from_precision=None) -> dict:
         """Build an item from a product: copy the design's tree to the top level (named
         name, default "<product> · <serial>"), make the item (of the product's part,
         with this serial), fit it into the new tree's top and stamp every copied position
         with the design position it implements. rev: the revision it's built to (default
-        the design's). dry_run (the default) only says what it would make."""
-        sv = _sv()
+        the design's). dry_run (the default) only says what it would make.
+        on: the day it was built and fitted (rough if need be, "2025" or "2025-06"): the copied
+        positions start then and the item is fitted new then, so ages count from it (#1003).
+        from_precision: how well ``on`` is known (as for a fit). date_unknown: nobody knows (fitted as on or before today, never as new). require_date
+        (the API, the MCP tool and the Build dialog): refuse a build with neither."""
+        from backend.maintenance.core import dates_costs as _dates_costs
+        from backend.maintenance.core import helpers as _helpers
         design = self._live_design(product_id)
-        serial = sv._text(serial, "serial", required=True)
+        if not dry_run and require_date and not date_unknown and not str(on or "").strip():
+            raise _errors.Invalid(BUILD_DATE_NEEDED)
+        built_on = None if date_unknown or not str(on or "").strip() else \
+            _dates_costs.dated(on, from_precision, "build date", today=self.today())[0]
+        if built_on and built_on > self.today():
+            raise _errors.Invalid(f"The build date {built_on} is after today; give the day it was built.")
+        serial = _helpers._text(serial, "serial", required=True)
         if _key(serial) in self._product_serials(design):
-            raise sv.Invalid(f"Serial {serial} is already used by an item of {design['name']}.")
+            raise _errors.Invalid(f"Serial {serial} is already used by an item of {design['name']}.")
         info = design.get("design") or {}
-        rev_text = sv._text(info.get("rev", "") if rev is None else rev, "revision")[:sv.SHORT_TEXT]
-        top_name = sv._text(name or f"{design['name']} · {serial}", "item's name", required=True)
+        rev_text = _helpers._text(info.get("rev", "") if rev is None else rev, "revision")[:_limits.SHORT_TEXT]
+        top_name = _helpers._text(name or f"{design['name']} · {serial}", "item's name", required=True)
         part = self._live_part(info["part_id"]) if info.get("part_id") else None
-        new = sv.new_id()
+        new = _store_mod.new_id()
         plan = self._copy_read(design, new, top_name, None)
         names: dict[str, list[str]] = {}
         rows = []
@@ -598,31 +622,161 @@ class ProductOps:
                   "tasks": sum(len(x[5]) for x in plan), "parts_list": sum(len(x[6]) for x in plan),
                   "locations": len(self._realm_locations(("design", design["id"])))}
         out = {"dry_run": dry_run, "product": {"id": design["id"], "name": design["name"]}, "serial": serial,
-               "rev": rev_text, "name": top_name,
+               "rev": rev_text, "name": top_name, "built_on": built_on, "date_unknown": bool(date_unknown),
                "item": {"name": top_name, "serial": serial, "part": self._part_view(part and part["id"])},
-               "counts": counts, "positions": rows[:SHOWN_PATHS], "top_position_id": None}
+               "counts": counts, "meters": len(self.design_meters(design["id"])),
+               "positions": rows[:SHOWN_PATHS], "top_position_id": None}
         if dry_run:
             return out
-        self._quota("Item", sv.MAX_ITEMS)
-        self._quota("Position", sv.MAX_POSITIONS, adding=len(plan))
+        self._quota("Item", _limits.MAX_ITEMS)
+        self._quota("Position", _limits.MAX_POSITIONS, adding=len(plan))
         mapping = {src["id"]: pid for src, pid, *_ in plan}
         # The design's physical layout comes with it: the unit carries a copy of its
         # locations, and each copied position is placed at the copy of its design's.
         places = self._copy_design_locations(design["id"], new)
-        self._copy_write(plan, new, None, self.today(), place_map=places)
+        task_map: dict[str, str] = {}
+        self._copy_write(plan, new, None, built_on or self.today(), place_map=places, task_map=task_map)
         item = self.create_item(top_name, serial=serial, part_id=part["id"] if part else None)
-        self.fit(new, item_id=item["id"])
+        self.fit(new, item_id=item["id"], on=None if date_unknown else on,
+                 from_precision=None if date_unknown else from_precision, date_unknown=bool(date_unknown))
         for src_id, pid in mapping.items():
             self._emit("position.implements", {"position_id": pid, "design_position_id": src_id, "design_rev": rev_text}
                        | ({"item_id": item["id"], "serial": serial} if pid == new else {}))
-        # The design's life models come with it, as its RCM does (position_models.py).
+        # The design's life models come with it, as its RCM does (position_models.py), and its
+        # redundancy sets (7 of 8, standby), following the design's until edited on the item (#967).
+        # Its missions are copied by built_missions.sync (they're RBDs, outside the graph).
         self._copy_model_links(mapping)
+        self._copy_design_groups(mapping)
+        self._copy_design_meters(mapping)
+        # Each copied task knows the design task it came from (design_apply.py: Apply finds it by that).
+        self._stamp_task_copies(task_map)
         for row in rows:
             row["id"] = mapping[row["design_position_id"]]
         out |= {"positions": rows[:SHOWN_PATHS], "top_position_id": new,
                 "item": {"id": item["id"], "name": item["name"], "serial": item.get("serial", ""),
                          "part": self._part_view(part and part["id"])}}
         return out
+
+    # -- a design's redundancy sets on the items built from it
+    #
+    # A built item carries a copy of each of its design's redundancy sets (7 of 8 motors, a standby
+    # pump), its members the item's own positions. A copy follows the design's set: a change to the
+    # design's (k, standby, members, retired) reaches every copy not edited on the item; once a copy
+    # is edited there (``overridden``) it is the item's own and the design never changes it again.
+
+    def _unit_map(self, top_id: str) -> dict[str, str]:
+        """{design position id: built position id} across one built unit (live positions)."""
+        return {p["design_position_id"]: p["id"] for p in self._tree_positions(top_id)
+                if p.get("label") == "Position" and p.get("design_position_id") and not p.get("retired")}
+
+    def _group_copies(self, group_id: str) -> list[dict]:
+        return [g for g in self.s.nodes(self.org, "RedundancyGroup") if g.get("design_group_id") == group_id]
+
+    def _in_live_group(self, position_id: str) -> bool:
+        return any(g["label"] == "RedundancyGroup" and not g.get("retired")
+                   for g in self.s.out(self.org, position_id, "IN_GROUP"))
+
+    def _copy_group(self, g: dict, members: list[str]) -> str | None:
+        """Copy the design's set ``g`` onto ``members`` (the item's positions, mapped); None where
+        it can't stand (fewer than k + 1 of them, or one already in another set)."""
+        if len(members) < 2 or not 1 <= int(g.get("k") or 1) < len(members) \
+                or any(self._in_live_group(pid) for pid in members):
+            return None
+        gid = _store_mod.new_id()
+        self._emit("group.created", {"id": gid, "name": g["name"], "k": g["k"], "mode": g.get("mode") or "active",
+                                     "standby": g.get("standby") or "cold", "on": self.today(),
+                                     "design_group_id": g["id"]})
+        for pid in members:
+            self._emit("group.member_added", {"group_id": gid, "position_id": pid})
+        if g.get("start_probability") is not None or g.get("dormancy") is not None:
+            self._emit("group.standby_set", {"group_id": gid, "start_probability": g.get("start_probability"),
+                                             "dormancy": g.get("dormancy")})
+        if g.get("retired"):
+            self._emit("group.retired", {"id": gid, "on": self.today(), "reason": "Retired on the design."})
+        return gid
+
+    def _copy_design_groups(self, mapping: dict[str, str]) -> int:
+        """At a build: each live redundancy set wholly inside the design, copied onto the item."""
+        made, seen = 0, set()
+        for src in mapping:
+            for g in self.s.out(self.org, src, "IN_GROUP"):
+                if g["label"] != "RedundancyGroup" or g["id"] in seen or g.get("retired"):
+                    continue
+                seen.add(g["id"])
+                members = [m["id"] for m in self._members(g["id"])]
+                if all(m in mapping for m in members) and self._copy_group(g, [mapping[m] for m in members]):
+                    made += 1
+        return made
+
+    def _design_group_root(self, group_id: str) -> dict | None:
+        """The product a redundancy set belongs to (its members in a design), or None."""
+        members = self._members(group_id)
+        return self._design_root_of(members[0]["id"]) if members else None
+
+    def _flow_group_created(self, group_id: str) -> None:
+        """A new set on a design: each item built from it gets its copy (where every member was built)."""
+        root = self._design_group_root(group_id)
+        if root is None:
+            return
+        g = self._get(group_id, "RedundancyGroup")
+        members = [m["id"] for m in self._members(group_id)]
+        for top in self._built_tops(root["id"]):
+            if top.get("retired"):
+                continue
+            unit = self._unit_map(top["id"])
+            if all(m in unit for m in members):
+                self._copy_group(g, [unit[m] for m in members])
+
+    def _following_copies(self, group_id: str) -> list[dict]:
+        return [c for c in self._group_copies(group_id) if not c.get("overridden")]
+
+    def _flow_group_updated(self, group_id: str, changes: dict, added: list, removed: list,
+                            switching: dict) -> None:
+        """A design set's change, made on every copy still following it (never one edited on the item)."""
+        copies = self._following_copies(group_id)
+        if not copies:
+            return
+        for c in copies:
+            have = [m["id"] for m in self._members(c["id"])]
+            if not have:
+                continue
+            unit = self._unit_map(self._top_of(have[0])["id"])
+            add = [unit[pid] for pid in added if pid in unit and unit[pid] not in have
+                   and not self._in_live_group(unit[pid])]
+            drop = [unit[pid] for pid in removed if unit.get(pid) in have]
+            n = len(have) + len(add) - len(drop)
+            k = int(changes.get("k", c.get("k")) or 1)
+            if n < 2 or not 1 <= k < n:
+                continue  # it can't take the change and stay a set: left as it is
+            for pid in add:
+                self._emit("group.member_added", {"group_id": c["id"], "position_id": pid})
+            for pid in drop:
+                self._emit("group.member_removed", {"group_id": c["id"], "position_id": pid})
+            if changes:
+                self._emit("group.updated", {"id": c["id"], "changes": dict(changes)})
+            if switching:
+                self._emit("group.standby_set", {"group_id": c["id"], **switching})
+
+    def _flow_group_retired(self, group_id: str, retired: bool, reason: str = "") -> None:
+        for c in self._following_copies(group_id):
+            if bool(c.get("retired")) == retired:
+                continue
+            if retired:
+                self._emit("group.retired", {"id": c["id"], "on": self.today(),
+                                             "reason": reason or "Retired on the design."})
+            elif not any(m.get("retired") for m in self._members(c["id"])):
+                self._emit("group.restored", {"id": c["id"], "on": self.today()})
+
+    def _own_group_edit(self, g: dict) -> None:
+        """An item's copy of its design's set, edited on the item: its own from now on."""
+        if g.get("design_group_id") and not g.get("overridden"):
+            self._emit("group.updated", {"id": g["id"], "changes": {"overridden": True}})
+
+    def _group_design_view(self, g: dict) -> dict:
+        """A copy's link to its design's set: {design_group_id, follows_design}; {} for any other."""
+        if not g.get("design_group_id"):
+            return {}
+        return {"design_group_id": g["design_group_id"], "follows_design": not g.get("overridden")}
 
     # -- design positions as position classes (and design locations as location classes)
 
@@ -701,7 +855,7 @@ class ProductOps:
         if " › " in wanted:
             labelled = [d for d, v in designs.items() if _class_norm(v["label"]) == norm]
             if len(labelled) > 1:
-                raise _sv().Invalid(f"More than one design position is “{wanted}”: pass its class_key "
+                raise _errors.Invalid(f"More than one design position is “{wanted}”: pass its class_key "
                                     f"(e.g. {DESIGN_CLASS}{labelled[0]}) instead.")
             if labelled:
                 return DESIGN_CLASS + labelled[0]
@@ -800,11 +954,10 @@ class ProductOps:
         fitted there now), the life of everything fitted there pooled (the rows of
         class_life_data: x days, c 0 failed / 1 censored / 2 interval), and the failure
         reports there and below on each item."""
-        sv = _sv()
         node = self._get(position_id, "Position")
         root = self._design_root_of(position_id)
         if root is None:
-            raise sv.Invalid(f"{node['name']} isn't in a product's design. For one item's data read its own "
+            raise _errors.Invalid(f"{node['name']} isn't in a product's design. For one item's data read its own "
                              "position.")
         path = [a["name"] for a in self._position_path(position_id) if a["kind"] == "Position"] + [node["name"]]
         implementing = [p for p in self.s.inn(self.org, position_id, "IMPLEMENTS") if p["label"] == "Position"]
@@ -848,8 +1001,8 @@ class ProductOps:
                           "failures": sum(1 for r in life if r["c"] != 1),
                           "suspensions": sum(1 for r in life if r["c"] == 1),
                           "uncertain": sum(1 for r in life if "xl" in r)},
-            "reports": reports[:sv.MAX_REPORT_LIST], "reports_total": len(reports),
-            "open_reports": sum(1 for r in reports if r["status"] in sv.OPEN_REPORT_STATUSES),
+            "reports": reports[:_limits.MAX_REPORT_LIST], "reports_total": len(reports),
+            "open_reports": sum(1 for r in reports if r["status"] in _terms.OPEN_REPORT_STATUSES),
         }
 
     def _design_report_scope(self, position_id: str, implementing: list[dict] | None = None,
@@ -884,13 +1037,12 @@ class ProductOps:
         anywhere in its tree). product_id ('none': items of no product), item_class_id
         (that class or one inside it; 'none') and q (name, serial, part number, product)
         filter; limit (1 to 500) and offset page it."""
-        sv = _sv()
         try:
             limit, offset = int(limit), int(offset)
         except (TypeError, ValueError):
-            raise sv.Invalid("limit and offset are whole numbers.")
+            raise _errors.Invalid("limit and offset are whole numbers.")
         if not 1 <= limit <= MAX_ITEM_LIST or offset < 0:
-            raise sv.Invalid(f"limit is 1 to {MAX_ITEM_LIST}; offset is 0 or more.")
+            raise _errors.Invalid(f"limit is 1 to {MAX_ITEM_LIST}; offset is 0 or more.")
         if product_id not in (None, "", "none"):
             self._live_design(product_id)
         classes, _ = self._filter_ids(item_class_id, None)
@@ -931,7 +1083,7 @@ class ProductOps:
         rows.sort(key=lambda r: (r[0].get("name") or "").lower())
         open_by_item: dict[str, set] = {}
         for r in s.nodes(org, "FailureReport"):
-            if r["status"] in sv.OPEN_REPORT_STATUSES and r.get("item_id"):
+            if r["status"] in _terms.OPEN_REPORT_STATUSES and r.get("item_id"):
                 open_by_item.setdefault(r["item_id"], set()).add(r["id"])
         page = []
         for item, design, top_id in rows[offset:offset + limit]:

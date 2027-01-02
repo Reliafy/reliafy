@@ -1,5 +1,5 @@
 import "./IntervalCalculator.css";
-import { money, pct, withUnit } from "../rcmIntervals.js";
+import { leftToActLabel, money, pct, withUnit } from "../rcmIntervals.js";
 
 // A saved interval calculation from an RCM task card (on_condition_interval: the P-F
 // calculator; failure_finding_interval: the test interval), read-only from its stored
@@ -10,6 +10,7 @@ export default function IntervalAnalysisResult({ kind, result: r }) {
   const facts = pf ? [
     ["P-F interval", withUnit(r.pf_interval, r.pf_unit)],
     Number(r.act_time) > 0 && ["Time needed to act", withUnit(r.act_time, r.pf_unit)],
+    r.at_recommended?.left_to_act && [leftToActLabel(r.detection_probability), withUnit(r.at_recommended.left_to_act.value, r.at_recommended.left_to_act.unit)],
     r.onset_rate != null && ["Failures a year, if nothing is done", r.onset_rate],
     r.run_to_failure_cost_rate != null
       && ["Costs", `check ${money(r.inspection_cost)}, found ${money(r.found_cost)}, failure ${money(r.failure_cost)}`],

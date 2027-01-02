@@ -4,21 +4,25 @@ import { createPerDemandModel, getDataset, listDatasets } from "../api.js";
 import SegmentedControl from "./ui/SegmentedControl.jsx";
 import PercentField from "./PercentField.jsx";
 import { readPercents } from "../percentForms.js";
-import { Select } from "./ui/Controls.jsx";
+import { Select, TextInput } from "./ui/Controls.jsx";
+import Field from "./ui/Field.jsx";
+import Button from "./ui/Button.jsx";
 
+import { demandPct, successRunReliability } from "../perDemand.js";
+import Card from "./ui/Card.jsx";
 const isCount = (v, min) => v !== "" && Number.isInteger(Number(v)) && Number(v) >= min;
-const pct = (v) => `${(v * 100).toFixed(v > 0.99 || v < 0.01 ? 2 : 1)}%`;
+const pct = demandPct;
 
 // Per-demand (Binomial) reliability for one-shot and protective equipment,
 // where "reliability" is per demand, not over time. One count, or several
 // batches of demands (sites, lots of different sizes, test campaigns) pooled
 // into one failure probability with exact bounds (#233) -- entered here or
 // read from a dataset with one row per batch. Rendered as a page panel; calls
-// onCreated with the saved model.
-export default function PerDemandPanel({ onCreated, onBack }) {
+// onCreated with the saved model. `initial`: { demands, failures } to start from; `onCounts`: opens a rate per hour instead.
+export default function PerDemandPanel({ onCreated, onBack, initial = null, onCounts = null }) {
   const [name, setName] = useState("");
   const [source, setSource] = useState("enter"); // "enter" | "dataset"
-  const [rows, setRows] = useState([{ label: "", demands: "", failures: "" }]);
+  const [rows, setRows] = useState([{ label: "", demands: String(initial?.demands ?? ""), failures: String(initial?.failures ?? "") }]);
   const [conf, setConf] = useState("90"); // confidence % of the exact bounds (the app's 90%)
   const [datasets, setDatasets] = useState(null);
   const [datasetId, setDatasetId] = useState("");
@@ -82,21 +86,22 @@ export default function PerDemandPanel({ onCreated, onBack }) {
   };
 
   return (
-    <div className="card per-demand-new">
-      <p className="muted-line mt-0">
-        Per-demand reliability for one-shot or protective equipment (a valve
-        that must open, a device that must start). Enter how many times it was
-        demanded and how many times it failed — as one count, or one row per
-        batch (sites, lots, test campaigns), which are pooled into one failure
-        probability per demand. Bounds are <b>exact</b> at your confidence; with{" "}
+    <Card className="per-demand-new">
+      <p className="text-muted mt-0">
+        For a check that finds something or doesn&apos;t, and for one-shot or protective
+        equipment (a valve that must open, a device that must start). Enter how many
+        checks or demands there were and how many failed: as one count, or one row per
+        batch (sites, lots, test campaigns), which are pooled into one chance
+        per check or demand. Bounds are <b>exact</b> at your confidence; with{" "}
         <b>zero failures</b> the lower bound is the success-run demonstration.
+        {onCounts && <> For a failure rate per hour from tests a set time apart,{" "}
+          <Button variant="link" size="sm" onClick={onCounts}>count failures in a running time</Button> instead.</>}
       </p>
 
-      <label className="login-field">
-        <span>Model name</span>
-        <input type="text" autoFocus value={name} placeholder="e.g. Relief valve — open on demand"
-               onChange={(e) => setName(e.target.value)} />
-      </label>
+      <Field label="Model name">
+        <TextInput autoFocus value={name} placeholder="e.g. Relief valve — open on demand"
+                   onChange={(e) => setName(e.target.value)} />
+      </Field>
 
       <SegmentedControl
         label="Source"
@@ -110,21 +115,21 @@ export default function PerDemandPanel({ onCreated, onBack }) {
       />
 
       {source === "enter" ? (
-        <div className="pd-batches">
+        <div className="stack gap-1-5">
           <div className={"pd-batch pd-batch-head" + (rows.length > 1 ? " multi" : "")} aria-hidden="true">
             {rows.length > 1 && <span>Batch</span>}
-            <span>Demands</span><span>Failures</span>{rows.length > 1 && <span />}
+            <span>Checks or demands</span><span>Failures or findings</span>{rows.length > 1 && <span />}
           </div>
           {rows.map((r, i) => (
             <div className={"pd-batch" + (rows.length > 1 ? " multi" : "")} key={i}>
               {rows.length > 1 && (
-                <input type="text" aria-label={`Batch ${i + 1} name`} placeholder={`Batch ${i + 1}`}
-                       value={r.label} onChange={(e) => setRow(i, "label", e.target.value)} />
+                <TextInput aria-label={`Batch ${i + 1} name`} placeholder={`Batch ${i + 1}`}
+                           value={r.label} onChange={(e) => setRow(i, "label", e.target.value)} />
               )}
-              <input type="number" inputMode="numeric" min="1" step="1" aria-label="Demands" placeholder="Demands"
-                     value={r.demands} onChange={(e) => setRow(i, "demands", e.target.value)} />
-              <input type="number" inputMode="numeric" min="0" step="1" aria-label="Failures" placeholder="Failures"
-                     value={r.failures} onChange={(e) => setRow(i, "failures", e.target.value)} />
+              <TextInput type="number" inputMode="numeric" min="1" step="1" aria-label="Checks or demands" placeholder="Checks or demands"
+                         value={r.demands} onChange={(e) => setRow(i, "demands", e.target.value)} />
+              <TextInput type="number" inputMode="numeric" min="0" step="1" aria-label="Failures or findings" placeholder="Failures or findings"
+                         value={r.failures} onChange={(e) => setRow(i, "failures", e.target.value)} />
               {rows.length > 1 && (
                 <button className="secondary pd-remove" aria-label={`Remove batch ${i + 1}`}
                         onClick={() => setRows((rs) => rs.filter((_, j) => j !== i))}>×</button>
@@ -138,24 +143,24 @@ export default function PerDemandPanel({ onCreated, onBack }) {
         </div>
       ) : (
         <div className="pd-dataset">
-          <label className="login-field">
-            <span>Dataset (one row per batch)</span>
+          <Field label="Dataset (one row per batch)">
             <Select value={datasetId} onChange={(e) => pickDataset(e.target.value)}>
               <option value="">{datasets === null ? "Loading…" : "Choose a dataset"}</option>
               {(datasets || []).map((d) => <option key={d.id} value={d.id}>{d.name}</option>)}
             </Select>
-          </label>
+          </Field>
           {columns.length > 0 && (
             <div className="row" style={{ gap: "0.6rem", marginTop: "0.6rem", flexWrap: "wrap" }}>
-              {[["demands", "Demands column"], ["failures", "Failures column"], ["batch", "Batch name (optional)"]].map(
-                ([key, label]) => (
-                  <label className="login-field" key={key} style={{ flex: "1 1 160px" }}>
-                    <span>{label}</span>
-                    <Select value={cols[key]} onChange={(e) => setCols((c) => ({ ...c, [key]: e.target.value }))}>
-                      <option value="">—</option>
-                      {columns.map((c) => <option key={c} value={c}>{c}</option>)}
-                    </Select>
-                  </label>
+              {[["demands", "Checks or demands column"], ["failures", "Failures or findings column"], ["batch", "Batch name", true]].map(
+                ([key, label, optional]) => (
+                  <div key={key} style={{ flex: "1 1 160px" }}>
+                    <Field label={label} optional={!!optional}>
+                      <Select value={cols[key]} onChange={(e) => setCols((c) => ({ ...c, [key]: e.target.value }))}>
+                        <option value="">—</option>
+                        {columns.map((c) => <option key={c} value={c}>{c}</option>)}
+                      </Select>
+                    </Field>
+                  </div>
                 ))}
             </div>
           )}
@@ -163,18 +168,19 @@ export default function PerDemandPanel({ onCreated, onBack }) {
       )}
 
       <div className="mt-3">
-        <PercentField className="login-field" label="Confidence" value={conf} onChange={setConf} check={confCheck} />
+        <PercentField label="Confidence" value={conf} onChange={setConf} check={confCheck}
+                      hint="For both bounds given: the two-sided range and the one-sided bound." />
       </div>
 
       {entered && (rLower != null ? (
-        <p className="muted-line mb-0">
-          Success run — {N} demand{N === 1 ? "" : "s"}, zero failures demonstrates
-          reliability <b>≥ {pct(rLower)}</b> at {nc}% confidence.
+        <p className="text-muted mb-0">
+          Success run — {N} check{N === 1 ? "" : "s"} or demand{N === 1 ? "" : "s"}, zero failures: reliability{" "}
+          <b>{successRunReliability(rLower, nc)}</b>.
         </p>
       ) : (
-        <p className="muted-line mb-0">
-          {rows.length > 1 ? <>Pooled: {F} failure{F === 1 ? "" : "s"} in {N} demands — </> : null}
-          failure probability per demand <b>{pct(F / N)}</b>. Exact {confValid ? `${nc}%` : ""} bounds
+        <p className="text-muted mb-0">
+          {rows.length > 1 ? <>Pooled: {F} in {N} checks or demands — </> : null}
+          chance of a failure or finding per check or demand <b>{pct(F / N)}</b>. Exact {confValid ? `${nc}%` : ""} bounds
           come with the model.
         </p>
       ))}
@@ -187,6 +193,6 @@ export default function PerDemandPanel({ onCreated, onBack }) {
           <button onClick={onSave} disabled={!valid || busy}>{busy ? "Creating…" : "Create model"}</button>
         </div>
       </div>
-    </div>
+    </Card>
   );
 }

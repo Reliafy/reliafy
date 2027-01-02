@@ -19,7 +19,7 @@ from typing import Optional
 
 import numpy as np
 
-from backend.services import rbd_analysis as ra
+from backend.services import model_units, rbd_analysis as ra
 from backend.services.rbd_analysis import AnalysisError
 from backend.warn_capture import ignore_warnings
 
@@ -50,7 +50,10 @@ def check_mean(node: dict, resolve_model=None, unit: str = "",
     label = (node.get("data") or {}).get("label") or node.get("id") or "The block"
     if resolve_model is None and node.get("type") == "loadshare":
         raise AnalysisError(f"“{label}”: its load-life model can't be read here.")
-    model = _node_model(node, resolve_model)
+    # The block as its diagram reads it: a model fitted in another unit, on the diagram's clock.
+    graph, _ = model_units.convert_graph({"unit": unit, "nodes": [node]})
+    with ra.in_unit(unit):
+        model = _node_model(graph["nodes"][0], resolve_model)
     with ignore_warnings(), np.errstate(all="ignore"):
         try:
             exact = float(model.mean(method="exact"))

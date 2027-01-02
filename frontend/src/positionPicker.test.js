@@ -28,3 +28,9 @@ test("typing finds a position by its tag, its name or the system it's in", () =>
   assert.deepEqual(ids("pump 1 riverside"), ["q"]);
   assert.deepEqual(ids("filter"), ["p1"]);
 });
+
+test("the position already chosen stays a choice by name while the list is read", () => {
+  assert.deepEqual(positionOptions([], "None (top level)", { id: "r1", name: "Rig 1" }),
+    [{ value: "", label: "None (top level)" }, { value: "r1", label: "Rig 1" }]);
+  assert.equal(positionOptions(positions, null, { id: "s", name: "Pump station" }).length, 4);
+});

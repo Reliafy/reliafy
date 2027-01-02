@@ -1,0 +1,366 @@
+{
+  "note": "Muted-text consolidation (consolidation.md, role 7), done December 2026. `muted`: uses of the retired class (none allowed). `secondary-colour`: the component allow-list, the stylesheets whose own parts are grey (color: var(--text-secondary) or var(--text-tertiary)), each with its count and why. Grey words elsewhere use text-muted on the element. Counts may only shrink. The styles/ entries are index.css's 160, counted file by file since it was split by subject. What they cover: Shared components whose styles live here: sidebar and nav (items, labels, chevrons, sign-out), Field (label, optional mark, aside, help, placeholders, disabled and addon controls, DateTimeInput, InputGroup's reads-as), Select (trigger, placeholder, chevron, option hint, group, no-match row), tabs and Segmented, buttons (ghost, back link, more, modal close, HelpLink, icon buttons), chips and pills, Panel section count and tip, toolbar count, Stepper, drop zone, key figures, ChoiceTile, the card's note variant, the ⋯ row menu, ConfirmProvider's footer and the character count, ResultSummary, the RCM tree's chevron, placeholder and add, the RBD canvas nodes (scaled text) and RBD panel parts (result labels, rank column, fact keys, toolbar caret, save status, disabled states), chart parts (spark axis and caption, plot toolbar), rendered Markdown (blog, chat and guide blockquotes, captions, table heads), chat tool chips and typing status, price unit suffixes and billing table cells, site footer and landing nav links, reference-page chips, ids and fact keys, Excel import parts (row numbers, chips, unset state), reading and fleet off/unused states. Headings and crumbs (header p, page-header meta and description, card-sub, choice-tiles-head, api-fields-h, guide/help group heads, trk-readings-h, rbd-split-sub, blog-back, Markdown h4) are left for role 8.",
+  "muted": {},
+  "secondary-colour": {
+    "components/CalendarReplacement.css": {
+      "n": 1,
+      "why": "Calendar replacement list: an unused item's state."
+    },
+    "components/ColumnFilter.css": {
+      "n": 6,
+      "why": "ColumnFilter: filter button, menu header, option counts, zero-count state, no-values line, note."
+    },
+    "components/CompetingRisks.css": {
+      "n": 1,
+      "why": "Competing-risks table: the any-mode summary row."
+    },
+    "components/DatasetPicker.css": {
+      "n": 1,
+      "why": "Dataset picker: the sticky group header."
+    },
+    "components/Datasets.css": {
+      "n": 1,
+      "why": "Datasets: the row-number column of the all-rows table."
+    },
+    "components/FailureLinks.css": {
+      "n": 3,
+      "why": "Failure link picker: the linked-item state. lp-sec and lp-pos (2) are left for role 8."
+    },
+    "components/FailureReports.css": {
+      "n": 8,
+      "why": "Failure reports: mono report label, pill states, fieldset legends, done-action rows, filter labels."
+    },
+    "components/FitLifeModel.css": {
+      "n": 2,
+      "why": "Fit life model: struck history row, the about/between grid header."
+    },
+    "components/FmeaPanels.css": {
+      "n": 2,
+      "why": "FMEA risk matrix: headers and cells."
+    },
+    "components/GlobalSearch.css": {
+      "n": 7,
+      "why": "GlobalSearch: the trigger (rest, hover, phone icon form), the ⌘K key cap, the live box, group headers and counts."
+    },
+    "components/HowOften.css": {
+      "n": 1,
+      "why": "How often form: the optional mark beside a label."
+    },
+    "components/IntervalCalculator.css": {
+      "n": 1,
+      "why": "Interval calculator: its fact-list keys."
+    },
+    "components/LibraryRecordPicker.css": {
+      "n": 1,
+      "why": "Library record picker: the column-header row."
+    },
+    "components/LifetimesView.css": {
+      "n": 1,
+      "why": "Lifetimes view: the Sort by control label."
+    },
+    "components/ListSearch.css": {
+      "n": 1,
+      "why": "ListSearch: the box's icon and placeholder tint."
+    },
+    "components/LsaPanel.css": {
+      "n": 2,
+      "why": "LSA panel: rollup fact keys, the more disclosure."
+    },
+    "components/MeasurementTable.css": {
+      "n": 2,
+      "why": "Measurement table: input placeholder, row icon."
+    },
+    "components/MissionPane.css": {
+      "n": 3,
+      "why": "Mission pane: block grid phase numbers in the header, an off cell's select, phase result fact keys."
+    },
+    "components/ModelTable.css": {
+      "n": 1,
+      "why": "Model table: the ml-dl fact-list keys."
+    },
+    "components/OperatingPlanPane.css": {
+      "n": 1,
+      "why": "Operating plan form: field labels."
+    },
+    "components/Outline.css": {
+      "n": 3,
+      "why": "Outline (shared tree): levels label, chevrons, count pill."
+    },
+    "components/Panel.css": {
+      "n": 5,
+      "why": "Panel: kind label, toolbar and ⋯ buttons, fact key, section chevron, count badge (the section tip is the shared Tip, in index.css)."
+    },
+    "components/PositionForecast.css": {
+      "n": 1,
+      "why": "Position forecast chart: the axis head and foot."
+    },
+    "components/PredictionPane.css": {
+      "n": 3,
+      "why": "Prediction pane: struck name of a line that's off, the left-out row, its fact-list keys."
+    },
+    "components/RbdBlockOptions.css": {
+      "n": 1,
+      "why": "Mixture builder: the read-out's label."
+    },
+    "components/RbdDesignPanel.css": {
+      "n": 2,
+      "why": "RBD design panel: the checkbox toggle group and the spare-start switch label."
+    },
+    "components/RbdFaultTree.css": {
+      "n": 6,
+      "why": "Fault tree canvas: box sub-line and meta (scaled text), gate code, box tag badge, cut-set rank column, + separator."
+    },
+    "components/RbdIntervals.css": {
+      "n": 2,
+      "why": "RBD intervals: the block group label and fixed rows."
+    },
+    "components/RbdMission.css": {
+      "n": 2,
+      "why": "RBD mission: the struck off-phase state."
+    },
+    "components/RbdProduction.css": {
+      "n": 1,
+      "why": "RBD production: the capacity grid's column-header row."
+    },
+    "components/RcmWorksheet.css": {
+      "n": 18,
+      "why": "Both RCM worksheets (the Explorer's RCM tab and the RCM study page): toolbar icon button, chip count, column header, dimmed rows, row/task/list icons and the notes mark, close button, stale check, +N tasks, blank and empty placeholders, input placeholder, evidence label, the study panel's field label, Markdown blockquote, dropped input, chip-row sublabel. rw-sl is left for role 8 (the way up is ui/Breadcrumbs now)."
+    },
+    "components/ReadingsTable.css": {
+      "n": 3,
+      "why": "Readings table: struck reading, ⋯ button, unit in the narrow layout."
+    },
+    "components/RecurrentAside.css": {
+      "n": 1,
+      "why": "Recurrent causes list: a cause row's label in its off state."
+    },
+    "components/RedundancyPane.css": {
+      "n": 1,
+      "why": "Redundancy pane: the redundancy badge."
+    },
+    "components/RegisterList.css": {
+      "n": 2,
+      "why": "RegisterList: the phone cell label (td[data-label]::before) and the disclosure mark."
+    },
+    "components/RegressionChecks.css": {
+      "n": 1,
+      "why": "Validation card: the check key labels."
+    },
+    "components/SectionList.css": {
+      "n": 3,
+      "why": "A list's rows on a phone: the meta line under the name, its · separators and a number's label (data-label) are the list's own parts."
+    },
+    "components/SignalsPanel.css": {
+      "n": 1,
+      "why": "Signals panel: the × remove button."
+    },
+    "components/TablePane.css": {
+      "n": 1,
+      "why": "TablePane: the position beside the pane title."
+    },
+    "components/TaskMeasurement.css": {
+      "n": 2,
+      "why": "Task measurement form: fieldset legends and field labels."
+    },
+    "components/TaskTreeTable.css": {
+      "n": 1,
+      "why": "Task tree table: a package check that is off (disabled state)."
+    },
+    "components/TimeToLimit.css": {
+      "n": 1,
+      "why": "Time to limit: the answer's not-OK state."
+    },
+    "components/TreeSummary.css": {
+      "n": 2,
+      "why": "Tree summary: fact-list keys, row icons."
+    },
+    "components/Walkthrough.css": {
+      "n": 2,
+      "why": "Walkthrough: the skip link button. wt-head (1) is left for role 8."
+    },
+    "components/ui/Breadcrumbs.css": {
+      "n": 2,
+      "why": "Breadcrumbs: the steps' grey and the \"/\" separator (the breadcrumb's own parts; PageHeader and the panes draw it)."
+    },
+    "components/ui/EmptyState.css": {
+      "n": 5,
+      "why": "EmptyState: body, list, none line, more line and the inline form."
+    },
+    "components/ui/Fold.css": {
+      "n": 1,
+      "why": "Fold: the summary row."
+    },
+    "components/ui/IconButton.css": {
+      "n": 1,
+      "why": "IconButton: the icon's grey until hovered (the shared icon-only button's own part)."
+    },
+    "components/ui/Loading.css": {
+      "n": 1,
+      "why": "Loading: the inline wait line."
+    },
+    "components/ui/Swatch.css": {
+      "n": 1,
+      "why": "Legend: the key's small words (moved from the data model's own legend)."
+    },
+    "components/ui/WhereItLives.css": {
+      "n": 1,
+      "why": "WhereItLives: the component's note."
+    },
+    "styles/agent.css": {
+      "n": 4,
+      "why": "Shared styles, split out of index.css: the Reliability Agent's chat."
+    },
+    "styles/alt.css": {
+      "n": 7,
+      "why": "Shared styles, split out of index.css: accelerated life testing."
+    },
+    "styles/assistant.css": {
+      "n": 3,
+      "why": "Shared styles, split out of index.css: the assistant chat panel."
+    },
+    "styles/billing.css": {
+      "n": 5,
+      "why": "Shared styles, split out of index.css: the billing page and landing pricing."
+    },
+    "styles/blog.css": {
+      "n": 3,
+      "why": "Shared styles, split out of index.css: the public blog and its rendered Markdown."
+    },
+    "styles/buttons.css": {
+      "n": 1,
+      "why": "Shared styles, split out of index.css: buttons and their variants."
+    },
+    "styles/controls.css": {
+      "n": 6,
+      "why": "Shared styles, split out of index.css: SegmentedControl and ChoiceTile."
+    },
+    "styles/datasets-auth.css": {
+      "n": 3,
+      "why": "Shared styles, split out of index.css: datasets, the login screen and sign-out."
+    },
+    "styles/excel-import.css": {
+      "n": 5,
+      "why": "Shared styles, split out of index.css: the Excel import and Compare groups."
+    },
+    "styles/fit.css": {
+      "n": 2,
+      "why": "Shared styles, split out of index.css: covariates, the fit flow's steps, the column mapper and the Data step."
+    },
+    "styles/fleet.css": {
+      "n": 10,
+      "why": "Shared styles, split out of index.css: the fleet forecast."
+    },
+    "styles/forms.css": {
+      "n": 14,
+      "why": "Shared styles, split out of index.css: Field, the controls, checks, InputGroup, the date input, chips, Switch, Tip and the row menu."
+    },
+    "styles/guides.css": {
+      "n": 10,
+      "why": "Shared styles, split out of index.css: the guides, the model reference and OAuth consent."
+    },
+    "styles/home.css": {
+      "n": 1,
+      "why": "Shared styles, split out of index.css: Home."
+    },
+    "styles/landing-more.css": {
+      "n": 1,
+      "why": "Shared styles, split out of index.css: the landing page's nav links, spotlights and trio."
+    },
+    "styles/landing.css": {
+      "n": 7,
+      "why": "Shared styles, split out of index.css: the public landing page."
+    },
+    "styles/late.css": {
+      "n": 8,
+      "why": "Shared styles, split out of index.css: the RBD builder's usability rules, Use this model, a dataset's reading and the rules after them."
+    },
+    "styles/library.css": {
+      "n": 5,
+      "why": "Shared styles, split out of index.css: the stat strip, table toolbar, models table and a section's tools."
+    },
+    "styles/modal.css": {
+      "n": 7,
+      "why": "Shared styles, split out of index.css: the modal, the confirm dialog, Stepper and the drop zone."
+    },
+    "styles/model.css": {
+      "n": 4,
+      "why": "Shared styles, split out of index.css: the model page: parameters, detail panel, calculator, repairable tabs and fit statistics."
+    },
+    "styles/page.css": {
+      "n": 3,
+      "why": "Shared styles, split out of index.css: PageHeader, Card and CardHeader."
+    },
+    "styles/phone.css": {
+      "n": 2,
+      "why": "Shared styles, split out of index.css: the phone layout."
+    },
+    "styles/rbd-calculator.css": {
+      "n": 3,
+      "why": "Shared styles, split out of index.css: the RBD calculator tab, covariates, validation and the calculator layout."
+    },
+    "styles/rbd-canvas.css": {
+      "n": 9,
+      "why": "Shared styles, split out of index.css: the RBD builder's canvas, nodes, menus and hints."
+    },
+    "styles/rcm.css": {
+      "n": 5,
+      "why": "Shared styles, split out of index.css: the RCM study tree, decision flow and evidence."
+    },
+    "styles/results.css": {
+      "n": 2,
+      "why": "Shared styles, split out of index.css: Compare, ResultSummary, a tool's inputs and saved analyses."
+    },
+    "styles/select.css": {
+      "n": 6,
+      "why": "Shared styles, split out of index.css: the custom dropdown (Select)."
+    },
+    "styles/settings-model.css": {
+      "n": 6,
+      "why": "Shared styles, split out of index.css: the fit flow's page panel, the Settings page and the model page's header and overflow actions."
+    },
+    "styles/shell.css": {
+      "n": 11,
+      "why": "Shared styles, split out of index.css: the top bar, layout, sidebar and nav."
+    },
+    "styles/tabs.css": {
+      "n": 3,
+      "why": "Shared styles, split out of index.css: Tabs and the scroll cue."
+    },
+    "styles/workspace.css": {
+      "n": 3,
+      "why": "Shared styles, split out of index.css: the workspace switcher and sharing."
+    },
+    "table.css": {
+      "n": 1,
+      "why": "Table: the row-actions cell (lib-acts)."
+    },
+    "views/AssetExplorer.css": {
+      "n": 19,
+      "why": "Explorer tree: toolbar icon and add-row buttons, pin-gap marker, dimmed and no-standard rows, row icons, mini chips, ⋯ button, empty-cell hint, menu group label and counts, unpin button, drag grip and ghost, move dialog status (turns red when refused), here pill, move arrows."
+    },
+    "views/ForecastTool.css": {
+      "n": 1,
+      "why": "Forecast tool: the sub-row owner's state."
+    },
+    "views/LibraryPages.css": {
+      "n": 1,
+      "why": "Library about block: its fact-list keys."
+    },
+    "views/Maintainability.css": {
+      "n": 1,
+      "why": "Maintainability: the split checkbox label."
+    },
+    "views/Maintenance.css": {
+      "n": 5,
+      "why": "Maintenance: nameplate and record fact keys, excluded chip, structure-tree quantity, phone cell label, package rules legend."
+    },
+    "views/OrganisationPage.css": {
+      "n": 1,
+      "why": "Organisation: a deactivated member's state."
+    },
+    "views/Predictions.css": {
+      "n": 5,
+      "why": "Predictions: unassigned rows, a sub-row's first cell, the clear (×) button, the picker's group header, the Not electronic checkbox label."
+    }
+  }
+}

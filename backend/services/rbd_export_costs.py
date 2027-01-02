@@ -535,10 +535,7 @@ def pfd_over_time(overrides):
     the digits 1 - A(t) loses near 1. None without an exact route over time."""
     if rbd.analysis_routes()["point_availability"].route not in ("exact", "numerical"):
         return None
-    times = np.unique(np.concatenate([
-        np.linspace(0.0, WINDOW, EXACT_POINTS),
-        np.geomspace(WINDOW * 1e-4, WINDOW * 0.05, EXACT_EARLY_POINTS),
-    ]))
+    times = grid_times()
     try:
         with np.errstate(all="ignore"):
             down = rbd.point_unavailability(times, state=node_states(), **overrides)

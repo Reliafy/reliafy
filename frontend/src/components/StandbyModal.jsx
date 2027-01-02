@@ -1,5 +1,7 @@
 import { useContext, useState } from "react";
-import Modal from "./Modal.jsx";
+import FormModal from "./ui/FormModal.jsx";
+import Panel from "./Panel.jsx";
+import "./LifeModelModal.css";
 import RbdCapacityFold from "./RbdCapacityFields.jsx";
 import ModelPicker from "./ModelPicker.jsx";
 import { BlockCostSection } from "./RbdBlockCosts.jsx";
@@ -8,6 +10,8 @@ import SegmentedControl from "./ui/SegmentedControl.jsx";
 import StandbySettings from "./StandbySettings.jsx";
 import { BlockNameField, MeanEcho } from "./LifeModelModal.jsx";
 import RbdMeanCheck from "./RbdMeanCheck.jsx";
+import { lifeLine, meanLifeName } from "./rbdModelText.js";
+import ViewOnlyNote, { TRY_BLOCK, useViewOnly } from "./ViewOnlyNote.jsx";
 
 // In a repairable diagram (#156) the block is a standby group of identical
 // units: the duty unit and its spares each fail by the non-repairable model and are
@@ -24,8 +28,9 @@ export { COLD_START_DEFAULT, COLD_START_HINT } from "./StandbySettings.jsx";
 
 export default function StandbyModal({ initial, onClose, onSubmit, repairable = false, crews = false }) {
   const unit = useContext(RbdUnitContext) || "";
-  // "Standby" is the new block's own name: the field starts empty.
-  const [name, setName] = useState(initial?.label && initial.label !== "Standby" ? initial.label : "");
+  // "Standby" (a later one, "Standby 2") is the new block's own name: the field starts empty.
+  const named = initial?.label && !/^Standby( \d+)?$/.test(initial.label) ? initial.label : "";
+  const [name, setName] = useState(named);
   const [model, setModel] = useState(initial?.model ?? null);
   const [repair, setRepair] = useState(initial?.repair ?? null);
   const [oneAtATime, setOneAtATime] = useState(!!initial?.repair_one_at_a_time);
@@ -38,51 +43,50 @@ export default function StandbyModal({ initial, onClose, onSubmit, repairable = 
   const valid = !!s && standby.valid && (!repairable || (repair && extras.valid)) && cap.valid;
 
   const submit = () => {
-    if (!valid) return;
     const config = { label: name.trim() || initial?.label || "Standby", model, ...s, capacity: cap.value };
     if (repairable) {
       Object.assign(config, { repair, repair_one_at_a_time: oneAtATime || null, ...(extras.extras || {}) });
     }
     onSubmit(config);
   };
+  const viewOnly = useViewOnly();
   const runNum = s?.k || 1;
   const spares = s?.spares ?? initial?.spares ?? 1;
 
-  const footer = (
-    <>
-      <span className="hint">
-        {runNum > 1 ? `${runNum} running` : "One active unit"} with {spares} standby spare(s)
-        {repairable ? ", each repaired after it fails" : ""}.
-      </span>
-      <div className="row m-0">
-        <button className="secondary" onClick={onClose}>
-          Cancel
-        </button>
-        <button onClick={submit} disabled={!valid}>
-          Save block
-        </button>
-      </div>
-    </>
-  );
+  let missing = null;
+  if (!s || !standby.valid) missing = "Fix the standby settings to save the block.";
+  else if (repairable && !repair) missing = "Choose the repair-time distribution to save the block.";
+  else if (repairable && !extras.valid) missing = "Fix the costs to save the block.";
+  else if (!cap.valid) missing = "Fix the capacity to save the block.";
 
   return (
-    <Modal title={initial?.label && initial.label !== "Standby" ? initial.label : "Standby redundancy"} onClose={onClose} footer={footer}>
+    <FormModal title={named || "Standby redundancy"} submitLabel={viewOnly ? TRY_BLOCK : "Save block"}
+               className="rbd-block-dlg" canSubmit={valid} missing={missing}
+               note={`${runNum > 1 ? `${runNum} running` : "One active unit"} with ${spares} standby spare(s)${repairable ? ", each repaired after it fails" : ""}.`}
+               onClose={onClose} onSubmit={submit}>
+      <ViewOnlyNote reason={viewOnly} />
       <BlockNameField value={name} onChange={setName} placeholder="e.g. Cooling pumps (duty/standby)" />
-      <section className="rbd-dlg-sec">
-        <h3>Failure</h3>
-        <ModelPicker
-          label="Each unit's non-repairable model (unless it has its own)"
-          value={model}
-          onChange={setModel}
-          rbdBlock
-          unit={unit}
-          meanEntry="Mean life, MTBF"
-        />
-        <MeanEcho model={model} unit={unit} label="Mean life" />
-      </section>
+      <Panel.Section title="Failure" fold={false}>
+        {model?.kind === "subsystem" ? (
+          // Units that are whole saved diagrams (duty/standby sets from the product structure),
+          // each switched in whole: named here, edited in their own diagrams.
+          <p className="text-muted sm">Each unit is a whole diagram: {lifeLine(model, unit)}</p>
+        ) : (
+          <>
+            <ModelPicker
+              label="Each unit's non-repairable model (unless it has its own)"
+              value={model}
+              onChange={setModel}
+              rbdBlock
+              unit={unit}
+              meanEntry={`Mean life, ${meanLifeName(repairable)}`}
+            />
+            <MeanEcho model={model} unit={unit} label="Mean life" />
+          </>
+        )}
+      </Panel.Section>
 
-      <section className="rbd-dlg-sec">
-        <h3>Standby</h3>
+      <Panel.Section title="Standby" fold={false}>
         <StandbySettings
           initial={initial}
           model={model}
@@ -96,11 +100,10 @@ export default function StandbyModal({ initial, onClose, onSubmit, repairable = 
             type: "standby", data: { label: initial?.label, model, ...s },
           } : null} />
         )}
-      </section>
+      </Panel.Section>
 
       {repairable && (
-        <section className="rbd-dlg-sec">
-          <h3>Repair</h3>
+        <Panel.Section title="Repair" fold={false}>
           <ModelPicker
             label="Repair-time distribution (each failed unit)"
             value={initial?.repair}
@@ -122,20 +125,20 @@ export default function StandbyModal({ initial, onClose, onSubmit, repairable = 
                 { value: "own", label: "Its own repairer", title: "The group has its own repairer, who repairs one failed unit at a time." },
               ]}
             />
-            <p className="hint" style={{ margin: "4px 0 0" }}>
+            <p className="text-muted rbd-dlg-seg-hint">
               {oneAtATime
                 ? "One failed unit at a time, by the group's own repairer; the diagram's crews aren't used."
                 : crews ? "Each failed unit joins the queue for the diagram's repair crews."
                   : "Each failed unit is repaired at once (the diagram has no crew limit)."}
             </p>
           </div>
-        </section>
+        </Panel.Section>
       )}
       {repairable && (
         <BlockCostSection initial={initial} onChange={setExtras} unit={unit} crews={crews && !oneAtATime}
                           mode="standby" />
       )}
       <RbdCapacityFold initial={initial?.capacity} onChange={setCap} />
-    </Modal>
+    </FormModal>
   );
 }

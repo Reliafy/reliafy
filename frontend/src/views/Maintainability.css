@@ -1,8 +1,5 @@
 /* Maintainability prediction: the lines table, the results' bars. */
 
-/* A wide table scrolls on its own (as .maint-scroll in Maintenance.css, which these pages don't load). */
-.mp-lines.maint-scroll, .mp-result .maint-scroll { overflow-x: auto; position: relative; max-width: 100%; }
-
 .mp-settings {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
@@ -11,10 +8,6 @@
 }
 
 .mp-start {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-2) var(--space-3);
-  align-items: center;
   margin-bottom: var(--space-3);
 }
 .mp-start .sel-trigger,
@@ -26,6 +19,7 @@
   align-items: flex-start;
   margin: 0 0 var(--space-2);
   font-size: var(--fs-13);
+  line-height: var(--lh-13);
   color: var(--text-secondary);
 }
 .mp-split input { margin-top: var(--space-0-5); }
@@ -36,39 +30,28 @@
 .mp-lines table { min-width: 720px; }
 .mp-lines.is-split table { min-width: 1060px; }
 .mp-lines th { white-space: nowrap; }
-.mp-lines th.mp-el { font-weight: 500; color: var(--text-secondary); }
+.mp-lines th.mp-el { font-weight: 500; }
 .mp-lines td { padding: var(--space-1) var(--space-1-5); vertical-align: middle; }
-.mp-lines input[type="text"] {
-  width: 100%;
-  min-width: 0;
-  padding: var(--space-1-5) var(--space-2);
-  font-size: var(--fs-13);
-}
-.mp-lines td.mp-text input { min-width: 150px; }
-.mp-lines td.mp-cell input { width: 74px; text-align: right; font-variant-numeric: tabular-nums; }
-.mp-lines td.mp-cell.mp-qty input { width: 54px; }
-.mp-lines tr.mp-row-total td { color: var(--text-secondary); font-size: var(--fs-13); }
+/* The cell editors are compact TextInputs. */
+.mp-lines td .ctl { width: 100%; }
+.mp-lines td.mp-text .ctl { min-width: 150px; }
+/* A part number reads whole: its start alone is often the same on every line. */
+.mp-lines td.mp-ref .ctl { min-width: 11rem; }
+.mp-lines td.mp-cell .ctl { width: 74px; text-align: right; font-variant-numeric: tabular-nums; }
+.mp-lines td.mp-cell.mp-qty .ctl { width: 54px; }
 .mp-lines td.mp-sum { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
-.mp-lines .mp-remove { padding: var(--space-0-5) var(--space-1-5); line-height: 1; }
-.mp-add { margin-top: var(--space-2); display: flex; gap: var(--space-3); align-items: center; flex-wrap: wrap; }
-
-.mp-compute {
-  display: flex;
-  flex-wrap: wrap;
-  gap: var(--space-2) var(--space-3);
-  align-items: center;
-  margin-top: var(--space-4);
-}
-.mp-compute .compute-why { color: var(--text-secondary); font-size: var(--fs-13); }
+.mp-add { margin-top: var(--space-2); }
 
 .mp-result { margin-top: var(--space-4); }
 .mp-actions { display: flex; flex-wrap: wrap; gap: var(--space-2); margin: var(--space-3) 0 0; }
 .mp-section { margin-top: var(--space-6); }
-.mp-section h3 { margin: 0 0 var(--space-1); font-size: var(--fs-15); }
-.mp-section .muted-line { margin: 0 0 var(--space-2); }
+.mp-section h3 { margin: 0 0 var(--space-1); font-size: var(--fs-16); line-height: var(--lh-16); }
+.mp-section > .text-muted { margin: 0 0 var(--space-2); }
 
-.mp-table th.mp-num, .mp-table td.mp-num { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
-.mp-table th.mp-barcol, .mp-table td.mp-barcol { width: 28%; min-width: 120px; }
+/* A line's name and its part number read on two lines, not one word to a line: the bar gives way first. */
+.mp-result .mp-barcol { width: 28%; min-width: 64px; }
+.mp-result .mp-line { min-width: 11rem; }
+.mp-result .mp-narrow { display: none; }
 
 .mp-bar {
   display: block;
@@ -80,14 +63,20 @@
 .mp-bar-fill { display: block; height: 100%; background: var(--accent); border-radius: var(--radius-sm); }
 .mp-bar-muted .mp-bar-fill { background: var(--text-secondary); }
 
-.mp-paste textarea {
-  width: 100%;
+.mp-paste .ctl-area {
   min-height: 160px;
+  overflow: auto;
   font-family: var(--font-mono, ui-monospace, monospace);
   font-size: var(--fs-13);
+  line-height: var(--lh-13);
 }
 
 @media (max-width: 720px) {
   .mp-settings { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .mp-table th.mp-barcol, .mp-table td.mp-barcol { min-width: 80px; }
+  /* The share is in figures beside it: on a phone the numbers get the bars' room, and what the time and the
+     share come from is under the name. */
+  .mp-result :is(.mp-barcol, .mp-wide) { display: none; }
+  .mp-result .mp-narrow { display: block; }
+  .mp-result .table th { white-space: normal; }
+  .mp-result .mp-line { min-width: 0; }
 }

@@ -1,0 +1,51 @@
+/* ---- RBD builder: full screen ------------------------------------------- */
+/* The toolbar and canvas cover the screen: the browser's own full screen where
+   it has one, else fixed over the page (iPhone), with the page held still. */
+html.full-screen-lock, html.full-screen-lock body { overflow: hidden; overscroll-behavior: none; }
+.rbd-builder.is-full {
+  position: fixed;
+  inset: 0;
+  z-index: var(--z-fullscreen);
+  box-sizing: border-box;
+  width: 100%;
+  height: 100%;
+  margin: 0;
+  background: var(--bg-canvas);
+  padding: max(8px, env(safe-area-inset-top)) max(12px, env(safe-area-inset-right)) 0 max(12px, env(safe-area-inset-left));
+  display: flex;
+  flex-direction: column;
+  --wrap-pad: 12px;
+}
+/* A compact toolbar: the canvas gets the height. */
+.rbd-builder.is-full .rbd-toolbar { padding-bottom: var(--space-2); gap: 6px var(--space-2); }
+.rbd-builder.is-full .rbd-canvas,
+.rbd-builder.is-full .rbd-canvas .react-flow { border-radius: 0; }
+.rbd-builder.is-full .rbd-canvas {
+  flex: 1 1 auto;
+  height: auto;
+  min-height: 0;
+  margin: 0 calc(-1 * var(--wrap-pad));
+  padding-bottom: env(safe-area-inset-bottom);
+  background: var(--bg-surface);
+}
+.full-screen-btn { display: inline-flex; align-items: center; gap: var(--space-1-5); min-height: var(--control-md); white-space: nowrap; }
+.public-rbd-canvas-wrap > .full-screen-btn {
+  background: var(--bg-surface); box-shadow: var(--shadow-sm);
+}
+.full-screen-btn svg { flex: none; }
+@media (max-width: 720px) {
+  /* A phone: the corner button is the icon alone. */
+  .full-screen-word.is-compact { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+  .full-screen-btn:has(.is-compact) { min-width: 40px; min-height: var(--control-lg); justify-content: center; }
+  .rbd-full-name { display: none; }
+}
+/* The shared page's diagram: a Full screen button over its corner. */
+.public-rbd-canvas-wrap { position: relative; }
+.public-rbd-canvas-wrap > .full-screen-btn { position: absolute; top: 8px; right: 8px; z-index: calc(var(--z-sticky) + 3); }
+.public-rbd-canvas-wrap.is-full {
+  position: fixed; inset: 0; z-index: var(--z-fullscreen); box-sizing: border-box; width: 100%; height: 100%;
+  background: var(--bg-surface); padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+}
+.public-rbd-canvas-wrap.is-full > .rbd-canvas { height: 100%; min-height: 0; max-height: none; border: 0; border-radius: 0; }
+.public-rbd-canvas-wrap.is-full > .full-screen-btn { top: max(8px, env(safe-area-inset-top)); right: max(8px, env(safe-area-inset-right)); }
+

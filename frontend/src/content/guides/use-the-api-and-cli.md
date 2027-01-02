@@ -25,11 +25,19 @@ A script signs in with a personal API token. Open **Settings →**
 [API access](/settings?tab=api), give the token a name you'll recognise later
 ("Nightly meter export"), and choose what it can do:
 
-- **Read**: reads and calculations, the tools that change nothing.
-- **Write**: anything that saves, changes, shares or deletes.
-- **Push data**: the ingest routes only. A token that only pushes data can
-  never read your analyses, which makes it the safe choice for a job on a
-  shared server.
+- **Read** (ticked to start with): reads and calculations, the tools that
+  change nothing (`get`, `list`, `analyse`, including a fit that saves nothing).
+- **Write**: anything that saves, changes, shares or deletes (`change`):
+  uploading a dataset, fitting and saving a model. A script that uploads data
+  and fits saved models needs **Read** and **Write**.
+- **Push data**: the ingest routes: meter readings, measurements, and new rows
+  for a dataset already in Reliafy, whose models are then refitted. A token that
+  only pushes data can never read your analyses, which makes it the safe choice
+  for a job on a shared server.
+
+A script that does all three (uploads a file, fits a model, adds next month's
+rows) needs all three. What a token can do can't be changed later; make another
+and revoke the first.
 
 Press **Create token** and copy it: it starts `rlf_` and is shown only once.
 Revoke it on the same page at any time. Scopes, limits and error codes are on
@@ -89,6 +97,18 @@ upload`:
 reliafy upload bearings.csv --name "Bearings" --x-col hours --c-col censored --unit hours
 ```
 
+The answer names every row of the time column a fit can't take as it is, in
+`problem_rows` (row, column, value, and whether it's blank, not a number or
+below 0), with `problem_note` saying what to do. A fit of that dataset is
+refused naming the same rows, so a nightly script can log them.
+
+For a repairable model, name the column that says which machine each failure
+belongs to, and the one with the end of each machine's record:
+
+```
+reliafy upload failures.csv --x-col hours --i-col truck --tr-col record_end --unit hours
+```
+
 A handful of lives needs no file: type them in SurPyval's notation, the same
 text the app's **Type it in** reads (`1000+` is still running at 1000, `[400,
 450]` failed some time in that window):
@@ -101,6 +121,19 @@ It's saved as the CSV the same data would be, with its reading, and the
 answer's `read_as` says what was read (*4 units: 2 failed, 1 in a window
 400–450, 1 still running at 1,000*). Over MCP and REST it's `change
 dataset_upload` with `notation`.
+
+A warranty table (one row per shipment: its label, the units shipped, then its
+returns in each period, the app's **Warranty table**) goes in with `--layout
+warranty`, or `--layout warranty_age` when the columns are periods in service:
+
+```
+reliafy upload returns.csv --layout warranty --name "Returns" --unit months
+```
+
+It's saved as Non-repairable life data (returns interval censored in their
+period, units still in service right censored at their age), and `read_as`
+says what was read. Over MCP and REST it's `change dataset_upload` with
+`layout`.
 
 Columns you don't name are guessed, and the answer's `reading` says how
 (`source: guessed`): check it, and change it with
@@ -127,6 +160,22 @@ result = rf.fit(times, distribution="weibull", censored=flags, unit="Hours",
                 save_as="Bearing life")
 print(result["url"])
 ```
+
+Failures found at inspections go in as two columns, the last time each unit was
+seen working and the time it was found failed. This uploads such a file, fits
+it, and next month adds the new rows; the saved model is refitted in place, so
+its address and everything that uses it stay the same:
+
+```python
+data = rf.upload_dataset("valves.csv", name="Valves", unit="hours",
+                         xl_col="last_seen_working_h", xr_col="found_failed_h")
+model = rf.fit(dataset_id=data["id"], distribution="weibull", save_as="Valve life")
+print(rf.reliability(model["model_id"], [1000]))
+
+rf.push_lives(data["id"], file="next_month.csv")    # needs Push data on the token
+```
+
+A blank in the second column means still working when last seen.
 
 `rf.call(tool, action, ...)` reaches every tool, with the same arguments the
 command line takes:
@@ -160,6 +209,12 @@ From the command line it's the same action:
 reliafy change model_fit_degradation --name "Liner wear" --dataset-id DATASET_ID \
     --unit-id-column pump --age-column hours --value-column thickness_mm --threshold 10
 ```
+
+With Reliafy Maintenance, `rf.call("maintenance", "get.position", id=…)` reads a
+product's or an asset's tasks with the labour, tools, spares and consumables
+each one needs.
+[Every task on a product, and what each needs](/api-docs/examples#needs) is a
+short script that writes them one per row.
 
 A refused call raises `reliafy.ReliafyError` with Reliafy's reason in plain
 words. If you fit with [SurPyval](https://github.com/derrynknife/SurPyval) in
@@ -209,7 +264,9 @@ readings (`reliafy ingest measurements`) and new failures for a dataset
 `reliafy upload` sends a CSV or Excel file as a dataset, or, with
 `--measurements-for DATASET_ID`, as a dataset's measurements (readings on its
 units: unit id, age, value, for a condition and life model). `reliafy import rbd`
-brings in a diagram from BlockSim, Open-PSA, Galileo or RePyability JSON, and
+brings in a diagram from BlockSim, Open-PSA, Galileo or RePyability JSON (add
+`--as-fault-tree` to save an Open-PSA or Galileo file as fault trees, which keep
+NOT gates), and
 `reliafy import excel` reads an .xlsx workbook: a sheet as a dataset, or Reliafy's
 RBD template as a diagram. The details are on [Files and photos](/api-docs/files); to import
 from the app instead, see [import a diagram](/guides/import-a-diagram).
@@ -218,6 +275,8 @@ from the app instead, see [import a diagram](/guides/import-a-diagram).
 
 - The [tools API](/api-docs/tools) lists every tool and action, live, with the
   OpenAPI spec for generating your own client.
+- To have another system told when maintenance work changes, instead of asking,
+  add a [webhook](/settings?tab=webhooks).
 - To work through the same tools in conversation, connect
   [Claude (MCP)](/api-docs/mcp).
 - To pass a model to a colleague rather than a script, see

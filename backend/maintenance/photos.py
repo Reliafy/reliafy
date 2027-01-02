@@ -20,7 +20,6 @@ stored only as a hash, like upload links (backend/services/uploads.py).
 
 from __future__ import annotations
 
-import hashlib
 import hmac
 import io
 import os
@@ -30,6 +29,9 @@ from datetime import datetime, timedelta, timezone
 
 from PIL import Image, ImageCms, ImageOps
 from PIL import JpegImagePlugin, MpoImagePlugin, PngImagePlugin, WebPImagePlugin  # noqa: F401 - FORMATS
+from backend.optional import noted
+from backend.hashing import sha256_hex as _hash
+from backend.clock import utc_now as _now
 
 # HEIC/HEIF, an iPhone's default (and many Android phones'). pi-heif is the
 # decode-only build of pillow-heif: libheif and libde265 (LGPL), with no HEVC
@@ -99,6 +101,7 @@ def _gps(exif) -> dict | None:
             return None
         return {"lat": round(lat, 6), "lon": round(lon, 6)}
     except Exception:  # noqa: BLE001 - a malformed GPS block just means no location
+        noted("maintenance.photos._gps")
         return None
 
 
@@ -107,6 +110,7 @@ def _taken_on(exif) -> str | None:
         raw = exif.get_ifd(0x8769).get(36867) or exif.get(306)
         return datetime.strptime(str(raw).strip()[:19], "%Y:%m:%d %H:%M:%S").date().isoformat()
     except Exception:  # noqa: BLE001
+        noted("maintenance.photos._taken_on")
         return None
 
 
@@ -130,6 +134,7 @@ def _to_srgb(img: Image.Image, icc: bytes | None) -> Image.Image:
             if out is not None:
                 return out
         except Exception:  # noqa: BLE001 - a broken or mismatched profile: keep the pixels
+            noted("maintenance.photos._to_srgb")
             pass
     return img.convert("RGB")
 
@@ -256,14 +261,6 @@ class FilePhotoStore:
 
 
 # ---- photo links ------------------------------------------------------------------------
-
-def _hash(token: str) -> str:
-    return hashlib.sha256(token.encode()).hexdigest()
-
-
-def _now() -> datetime:
-    return datetime.now(timezone.utc)
-
 
 def _aware(value: datetime) -> datetime:
     return value if value.tzinfo else value.replace(tzinfo=timezone.utc)

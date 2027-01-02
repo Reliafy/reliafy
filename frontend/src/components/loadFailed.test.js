@@ -42,3 +42,28 @@ test("a sentence written for people is kept", () => {
   const e = new Error("Not authenticated"); e.status = 401;
   assert.equal(plainLoadError(e), "Not authenticated");
 });
+
+test("isRetryable: no answer or a server failure can be tried again; a refusal written for people can't (SWR-J08)", async () => {
+  const { isRetryable } = await import("./loadFailed.js");
+  assert.equal(isRetryable(new TypeError("Failed to fetch")), true);
+  assert.equal(isRetryable("Failed to fetch"), true);
+  assert.equal(isRetryable(Object.assign(new Error("Internal Server Error"), { status: 500 })), true);
+  assert.equal(isRetryable("Request failed (502)"), true);
+  const refusal = Object.assign(new Error("The data show no reliability growth for Goel-Okumoto (NHPP) to fit."), { status: 422 });
+  assert.equal(isRetryable(refusal), false);
+  assert.equal(isRetryable("Pick a dataset first."), false);
+});
+
+test("every fit page offers Try again on a fit that got no answer, in plainLoadError's words (SWR-J08)", async () => {
+  const { readFileSync } = await import("node:fs");
+  const read = (f) => readFileSync(new URL(f, import.meta.url), "utf8");
+  for (const f of ["./FitFlow.jsx", "../views/RecurrentNewPage.jsx", "../views/AltNewPage.jsx",
+    "../views/DegradationNewPage.jsx", "../views/JointNewPage.jsx"]) {
+    assert.match(read(f), /<ErrorNotice error=\{error\} onRetry=\{retry\?\.error === error \?/, f);
+    assert.match(read(f), /setRetry\(\{ error: err[ ,]/, f);
+  }
+  const notice = read("./StorageCap.jsx");
+  assert.match(notice, /onRetry && isRetryable\(error\)/);
+  assert.match(notice, /\{plainLoadError\(error\)\}/);
+  assert.match(notice, />Try again<\/Button>/);
+});

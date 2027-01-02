@@ -1,8 +1,10 @@
 import { useEffect, useState } from "react";
 import { getLibraryRecord } from "../api.js";
-import Modal from "./Modal.jsx";
+import FormModal from "./ui/FormModal.jsx";
 import CovariateCalculator from "./CovariateCalculator.jsx";
 import { modelWords } from "../covariate.js";
+import Loading from "./ui/Loading.jsx";
+import Callout from "./ui/Callout.jsx";
 
 // "Conditions…" for a parts-list line: the part type's covariates in the one calculator (the same
 // as the record page's Try it). An NSWC-11 part type (a covariate model): its inputs with their
@@ -28,24 +30,23 @@ export default function ConditionsModal({ line, environment = null, onDone, onCl
   // A handbook part's own covariates: its environment shows the prediction's when the line has none.
   const handbook = d && !cov ? (d.covariates || []).filter((i) => HANDBOOK_KEYS.includes(i.key))
     .map((i) => (i.key === "environment" && environment ? { ...i, default: environment, default_basis: "prediction" } : i)) : [];
-  const done = () => onDone(cov ? { conditions: values, cycles_per_hour: cycles }
-    : { environment: own.environment || "", quality: own.quality || "" });
+  const done = () => {
+    onDone(cov ? { conditions: values, cycles_per_hour: cycles }
+      : { environment: own.environment || "", quality: own.quality || "" });
+  };
+  let missing = null;
+  if (!d) missing = error ? "The part type couldn't be read, so there's nothing to set. Close and try again." : "Reading the part type…";
   return (
-    <Modal title={`${cov ? "Conditions" : "Environment and grade"}: ${line.name}`} onClose={onClose} className="cov-modal"
-           footer={(
-             <>
-               <button type="button" className="secondary" onClick={onClose}>Cancel</button>
-               <button type="button" onClick={done} disabled={!d}>Done</button>
-             </>
-           )}>
-      {error && <div className="card error" role="alert">{error}</div>}
-      {!d && !error && <p className="rim-tquiet">Reading the model…</p>}
+    <FormModal title={`${cov ? "Conditions" : "Environment and grade"}: ${line.name}`} submitLabel="Done" className="cov-modal"
+               canSubmit={!!d} missing={missing} onClose={onClose} onSubmit={done}>
+      {error && <Callout tone="danger">{error}</Callout>}
+      {!d && !error && <Loading inline as="p" label="Reading the model…" />}
       {d && cov && (
         <>
           <p className="cov-intro"><b>{d.record.name}</b> (NSWC-11 Eq. {cov.equation}). {modelWords(d.record)}</p>
           <CovariateCalculator recordId={recordId} inputs={cov.inputs} unit={cov.rate_unit} values={values} onChange={setValues}
                                cycles={cycles} onCycles={setCycles} idPrefix="cond" />
-          {d.disclaimer && <p className="rim-tquiet cov-note">{d.disclaimer}</p>}
+          {d.disclaimer && <p className="text-muted sm cov-note wrap-anywhere m-0">{d.disclaimer}</p>}
         </>
       )}
       {d && !cov && (handbook.length ? (
@@ -54,6 +55,6 @@ export default function ConditionsModal({ line, environment = null, onDone, onCl
           <CovariateCalculator recordId={recordId} inputs={handbook} values={own} onChange={setOwn} idPrefix="hb" />
         </>
       ) : <p>{d.record.label} has no environment or grade of its own to set.</p>)}
-    </Modal>
+    </FormModal>
   );
 }

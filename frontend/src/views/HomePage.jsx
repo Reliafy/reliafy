@@ -1,27 +1,36 @@
-import { Fragment, useEffect, useMemo, useState } from "react";
+import { Fragment, useEffect, useMemo, useRef, useState } from "react";
 import { Link } from "react-router-dom";
-import { getHomeSummary } from "../api.js";
+import { getHomeSummary, listDueTasks } from "../api.js";
 import { cardFailed, homeFromSummary } from "../homeSummary.js";
 import { SAMPLE_MODEL, useFirstRun } from "../firstRun.js";
 import { TYPE_LABEL } from "../modelRows.js";
 import {
-  ATTENTION_ROWS, RECENT_ROWS, attentionFailed, attentionReady, attentionRest, attentionRows, dueRows, fleetRows,
-  lateFigures, lateSummary, otherRecent, planFigures, recentFor, recentRows, sparesRows, startersPlace, waitingFigures,
-  workTodayRows,
+  ATTENTION_ROWS, RECENT_ROWS, attentionFailed, attentionReady, attentionRest, attentionRows, dueFigures, dueRows, fleetRows,
+  lateFigures, lateSummary, maintenanceRecent, otherRecent, planFigures, recentFor, recentRows, sparesFigure, sparesNoneShort, sparesRows,
+  startersPlace, waitingFigures, workTodayRows,
 } from "../home.js";
 import { PACKAGES_PATH } from "../maintenanceOrders.js";
-import { RBDS_LABEL, RBDS_PATH, homeCards } from "../navigation.js";
+import { APPROVALS_PATH, waitingRows } from "../approvals.js";
+import { APPROVALS_LABEL, RBDS_LABEL, RBDS_PATH, homeCards } from "../navigation.js";
 import { useWorkManagementOn } from "../ConfigProvider.jsx";
 import { useRoles } from "../RolesProvider.jsx";
+import { useWorkspace } from "../WorkspaceProvider.jsx";
+import { openedRecently, pagesOpened } from "../recentOpened.js";
 import { SectionHeader } from "../components/SectionPage.jsx";
 import { RolesCard } from "../components/RolePicker.jsx";
 import { StartHere, StartHereCompact, useActivation } from "../components/FirstRun.jsx";
 import WhatChangedPanel, { ChangeList } from "../components/WhatChanged.jsx";
 import UnsavedFitReminder from "../components/UnsavedFitReminder.jsx";
+import TeamInvites from "../components/TeamInvites.jsx";
 import Loading from "../components/ui/Loading.jsx";
 import LoadFailed from "../components/LoadFailed.jsx";
-import { partsPath } from "../redirects.js";
-import { ORDERS_PATH, ordersPath } from "../maintenanceOrders.js";
+import { partsPath, partsShown } from "../redirects.js";
+import {
+  DUE_HORIZON_KEY, ORDERS_PATH, dueDays, dueHorizonOf, dueHorizonParams, dueWithinText, ordersPath,
+} from "../maintenanceOrders.js";
+import { rememberHorizon, rememberedHorizon } from "../horizon.js";
+import DueHorizon from "../components/DueHorizon.jsx";
+import EmptyState from "../components/ui/EmptyState.jsx";
 
 const CARD_ROWS = 5;
 
@@ -40,15 +49,15 @@ function HomeList({ id, title, note, all, rows, empty, loading = false, failed =
     <section className="wc-panel home-list" aria-labelledby={id} data-card={id}>
       <div className="recent-models-head">
         <h2 id={id}>{title}</h2>
-        {note && <span className="home-note">{note}</span>}
-        {all && <Link to={all.to}>{all.label} →</Link>}
+        {note && <span className="home-note text-muted">{note}</span>}
+        {all && <Link className="link quiet sm" to={all.to}>{all.label} →</Link>}
       </div>
       {failed && !loading && <LoadFailed error={failed.text} onRetry={failed.onRetry} />}
       {(loading || !failed || rows.length > 0 || children) && (
         <div className="wc-card">
           {children}
           {loading ? <Loading label={`Loading ${title}…`} />
-            : rows.length > 0 ? <ChangeList rows={rows} /> : !failed && empty && <p className="home-none">{empty}</p>}
+            : rows.length > 0 ? <ChangeList rows={rows} /> : !failed && empty && <EmptyState inline className="home-note">{empty}</EmptyState>}
         </div>
       )}
     </section>
@@ -71,13 +80,19 @@ function HomeWaiting() {
   );
 }
 
-// "6 of 35", then where the other rows are listed.
-function AttentionNote({ rows }) {
+// "6 of 35 · Show all 35", then where the other rows are listed; shown all, "Show fewer". The rest
+// may have no page of their own (a critical spare with Parts and stock off, SPC-J07), so they open here.
+function AttentionNote({ rows, all, onAll }) {
   const pages = attentionRest(rows);
+  if (all) {
+    return <button type="button" className="link quiet" onClick={() => onAll(false)}>Show fewer</button>;
+  }
   return (
     <>
       {ATTENTION_ROWS} of {rows.length}
-      {pages.length > 0 && " · the rest are in "}
+      {" · "}
+      <button type="button" className="link quiet" onClick={() => onAll(true)}>Show all {rows.length}</button>
+      {pages.length > 0 && " · the rest are also in "}
       {pages.map((p, i) => (
         <Fragment key={p.to}>
           {i > 0 && (i === pages.length - 1 ? " and " : ", ")}
@@ -94,10 +109,18 @@ function Figures({ items }) {
     <ul className="home-figures">
       {items.map((f) => (
         <li key={f.label}>
-          <Link to={f.to} className={"home-figure" + (f.alert && f.n > 0 ? " alert" : "")}>
-            <span className="home-figure-n">{f.n}</span>
-            <span className="home-figure-label">{f.label}</span>
-          </Link>
+          {/* A figure with nowhere to show its rows (to null) is plain: never a link to a page that doesn't list them. */}
+          {f.to ? (
+            <Link to={f.to} className={"home-figure" + (f.alert && f.n > 0 ? " alert" : "")}>
+              <span className="home-figure-n">{f.n}</span>
+              <span className="home-figure-label">{f.label}</span>
+            </Link>
+          ) : (
+            <span className={"home-figure" + (f.alert && f.n > 0 ? " alert" : "")}>
+              <span className="home-figure-n">{f.n}</span>
+              <span className="home-figure-label">{f.label}</span>
+            </span>
+          )}
         </li>
       ))}
     </ul>
@@ -106,7 +129,7 @@ function Figures({ items }) {
 
 // A role's card (navigation.js ROLES `home`), from what Home loaded. Cards
 // that need Reliafy Maintenance draw nothing without it.
-function RoleCard({ card, recent, attention, maintenance, rcm, has, failedParts, onRetry }) {
+function RoleCard({ card, recent, attention, maintenance, rcm, has, failedParts, onRetry, horizon, onHorizon }) {
   // Maintenance's overview (or the check for it) failed: the one error state, with Try again.
   const overviewFailed = maintenance === null ? { text: "Couldn't load your maintenance work.", onRetry } : null;
   // A list it's drawn from couldn't be read: its error card, never "No models of your own yet".
@@ -136,20 +159,28 @@ function RoleCard({ card, recent, attention, maintenance, rcm, has, failedParts,
       return (
         <HomeList id={id} title="Your fleets" all={{ to: "/forecasts", label: "Forecasts" }}
                   rows={first(fleetRows(attention, recent))} failed={listFailed}
-                  empty={<>No fleets of your own yet. <Link to="/forecasts?new=1">Forecast one</Link>.</>} />
+                  empty={<>No fleet forecasts of your own yet. <Link to="/forecasts?new=1">Forecast one</Link>.</>} />
       );
     case "due": {
       if (!has.maintenance) return null;
       const due = dueRows(maintenance);
+      // The horizon this answer was read for, in words ("30 days", "6 weeks").
+      const within = dueWithinText(maintenance?.horizon_days, horizon);
+      const dueList = ordersPath("due", dueHorizonParams(horizon));
       return (
-        <HomeList id={id} title="Due and at risk" all={{ to: ordersPath("due"), label: "Maintenance" }}
+        <HomeList id={id} title="Due and at risk" all={{ to: dueList, label: "Maintenance" }}
                   rows={first(due)} loading={maintenance === undefined} failed={overviewFailed}
-                  empty={maintenance ? "No open work orders and nothing due in the next 30 days." : NO_OVERVIEW}>
+                  empty={maintenance ? `No open work orders and nothing due in the next ${within}.` : NO_OVERVIEW}>
+          {maintenance && (
+            <div className="home-horizon">
+              <DueHorizon value={horizon} onChange={onHorizon} />
+            </div>
+          )}
           {maintenance && (
             <Figures items={[
               ...lateFigures(maintenance),
-              { label: "due in 30 days", n: (maintenance.due || []).length, to: ordersPath("due") },
-              { label: "critical spares short", n: (maintenance.critical_spares || []).length, to: partsPath(), alert: true },
+              ...dueFigures(maintenance, within, dueList),
+              sparesFigure(maintenance, partsShown() ? partsPath() : null),
               { label: "changes proposed", n: (maintenance.proposals || []).length, to: ORDERS_PATH },
             ]} />
           )}
@@ -173,10 +204,10 @@ function RoleCard({ card, recent, attention, maintenance, rcm, has, failedParts,
       return (
         <HomeList id={id} title="Maintenance plan and risk" all={{ to: "/forecasts", label: "Forecasts" }}
                   rows={first(sparesRows(maintenance))} loading={maintenance === undefined} failed={overviewFailed}
-                  empty={maintenance ? "Every critical spare is stocked." : NO_OVERVIEW}>
+                  empty={maintenance ? sparesNoneShort(maintenance) : NO_OVERVIEW}>
           {maintenance && <Figures items={planFigures(maintenance)} />}
           {maintenance && (
-            <p className="home-none">
+            <p className="home-note text-muted">
               The plan is hypothetical: <Link to={PACKAGES_PATH}>its packages</Link> and tasks feed the forecasts.
             </p>
           )}
@@ -185,9 +216,9 @@ function RoleCard({ card, recent, attention, maintenance, rcm, has, failedParts,
     case "spares":
       if (!has.maintenance) return null;
       return (
-        <HomeList id={id} title="Critical spares short" all={{ to: partsPath(), label: "Parts and stock" }}
+        <HomeList id={id} title="Critical spares short" all={partsShown() ? { to: partsPath(), label: "Parts and stock" } : null}
                   rows={first(sparesRows(maintenance))} loading={maintenance === undefined} failed={overviewFailed}
-                  empty={maintenance ? "Every critical spare is stocked." : NO_OVERVIEW} />
+                  empty={maintenance ? sparesNoneShort(maintenance) : NO_OVERVIEW} />
       );
     case "waiting": {
       // The RCM on the asset tree and the maintenance overview: both are
@@ -227,16 +258,31 @@ export default function HomePage() {
   // (null when that couldn't be told: "Needs attention" then says it couldn't
   // load, with Try again). Without Maintenance its pieces stay undefined.
   const [summary, setSummary] = useState(undefined);
+  // "Needs attention" shown in full, in place ("Show all N").
+  const [allAttention, setAllAttention] = useState(false);
+  // How far ahead "Due and at risk" looks: this viewer's choice (the same one as Orders' Due
+  // soon and the Assets list), else 30 days. A new choice reads only what's due again.
+  const [horizon, setHorizon] = useState(() => dueHorizonOf(rememberedHorizon(DUE_HORIZON_KEY)));
+  const days = useRef(dueDays(horizon));
+  const [dueFor, setDueFor] = useState(null); // {days, due}: read for a choice made after Home loaded
+  const changeHorizon = (h) => {
+    setHorizon(h);
+    rememberHorizon(DUE_HORIZON_KEY, h);
+    const d = dueDays(h);
+    days.current = d;
+    listDueTasks(d).then((r) => days.current === d && setDueFor({ days: d, due: r.due || [] })).catch(() => {});
+  };
   // Try again: each press reads everything again.
   const [attempt, setAttempt] = useState(0);
   const retry = () => {
     setSummary(undefined);
+    setDueFor(null);
     setAttempt((n) => n + 1);
   };
 
   useEffect(() => {
     let live = true;
-    getHomeSummary().then((d) => live && setSummary(d)).catch(() => live && setSummary(null));
+    getHomeSummary(days.current).then((d) => live && setSummary(d)).catch(() => live && setSummary(null));
     return () => {
       live = false;
     };
@@ -246,14 +292,20 @@ export default function HomePage() {
   const lists = home ? home.lists : null;
   const changes = home ? home.changes : undefined;
   const access = home ? home.access : undefined;
-  const maintenance = home ? home.maintenance : undefined;
+  const loaded = home ? home.maintenance : undefined;
+  // What's due for a horizon chosen after Home loaded, in place of the summary's.
+  const maintenance = loaded && dueFor ? { ...loaded, due: dueFor.due, horizon_days: dueFor.days } : loaded;
   const rcm = home ? home.rcm : undefined;
   const failedParts = home ? home.failedParts : [];
 
   useActivation(lists?.models);
 
+  const { workspace } = useWorkspace() || {};
+  // Maintenance packages and tasks changed or opened lately; with the asset tree alone, the assets and reports changed.
+  const recentMaintenance = maintenanceRecent(home?.maintenanceRecent, access ? openedRecently(workspace) : []);
   const recent = lists
-    ? recentRows({ ...lists, models: lists.models.map((m) => ({ ...m, kind: TYPE_LABEL[m.type] })) })
+    ? recentRows({ ...lists, models: lists.models.map((m) => ({ ...m, kind: TYPE_LABEL[m.type] })), maintenance: recentMaintenance,
+        opened: pagesOpened(workspace) })
     : [];
   const ownCount = recent.length;
   // A list that failed makes the count a guess: no new-account welcome then.
@@ -263,19 +315,31 @@ export default function HomePage() {
   const lifeSamples = (lists?.models || []).filter((r) => r.is_sample && r.type === "life");
   const sampleModelId = (lifeSamples.find((r) => r.id === SAMPLE_MODEL) || lifeSamples[0])?.id || null;
   const tracked = lists ? (lists.trackedFailed ? null : lists.tracked) : undefined;
-  const attention = attentionRows({ changes, tracked, maintenance });
+  // A team's changes waiting for this person's yes; nothing for a team with no approvals.
+  const approvalRows = waitingRows(home?.approvals);
+  const reports = home?.openReports;
+  const attention = attentionRows({ changes, tracked, maintenance, reports, requests: home?.requests });
   const attentionIn = attentionReady({ changes, tracked, access, maintenance });
   // Something it reads failed (or the lists Home is built from): say so, with Try again.
-  const attentionError = attentionIn && (attentionFailed({ changes, tracked, access, maintenance }) || lists?.failed);
+  const attentionError = attentionIn && (attentionFailed({ changes, tracked, access, maintenance, reports, requests: home?.requests }) || lists?.failed);
   const late = maintenance ? lateSummary(maintenance) : "";
 
   // The roles' cards, and what they already show (left out of the lists below).
   const cards = homeCards(roles, { workManagement })
     .filter((c) => has.maintenance || !["due", "work-today", "spares", "waiting", "plan"].includes(c));
   const cardShows = (r) => (cards.includes("due") && (r.key.startsWith("due-") || r.key.startsWith("order-")))
-    || (cards.includes("fleets") && (r.key.startsWith("alert-") || r.key.startsWith("track-")));
-  const needs = attention.filter((r) => !cardShows(r));
+    || (cards.includes("fleets") && (r.key.startsWith("alert-") || r.key.startsWith("track-")))
+    || (cards.includes("spares") && r.key.startsWith("spare-"));
+  // What waits on this person by name (a report given to them, an action of theirs) leads the page.
+  const forYou = attention.filter((r) => r.mine);
+  const needs = attention.filter((r) => !r.mine && !cardShows(r));
   const rest = otherRecent(cards, recent);
+  const recentWork = rest.length > 0 && (
+    <HomeList id="home-recent" title={rest.length < recent.length ? "Other recent work" : "Recent"}
+              rows={rest.slice(0, RECENT_ROWS)}
+              failed={cardFailed("recent", failedParts) ? { text: "Couldn't load all of your work.", onRetry: retry } : null}
+              note="Your work, most recently opened or edited first" />
+  );
 
   return (
     <div className="app home">
@@ -287,6 +351,9 @@ export default function HomePage() {
             : "what changed, what needs you and where to start.")}
       />
 
+      {/* An invitation is answered here, where the bar's chip leads. */}
+      <TeamInvites className="home-slot" />
+
       {/* A fit left without saving, with its one-click save (#434). */}
       <UnsavedFitReminder />
 
@@ -294,6 +361,11 @@ export default function HomePage() {
         <HomeWaiting />
       ) : (
         <>
+          {forYou.length > 0 && <HomeList id="home-for-you" title="Waiting for you" rows={forYou} />}
+
+          {/* A few things saved already: they come before the ways to start another. */}
+          {place === "large" && ownCount > 0 && recentWork}
+
           {place === "large" && (firstRun === null
             ? <div className="wc-card home-start-wait"><Loading label="Loading the ways to start…" /></div>
             : <StartHere info={firstRun} sampleModelId={sampleModelId} />)}
@@ -308,6 +380,7 @@ export default function HomePage() {
           {cards.map((card) => (
             <div key={card} className="home-slot">
               <RoleCard card={card} recent={recent} attention={attention} maintenance={maintenance}
+                        horizon={horizon} onHorizon={changeHorizon}
                         rcm={rcm} has={has} failedParts={failedParts} onRetry={retry} />
             </div>
           ))}
@@ -319,24 +392,25 @@ export default function HomePage() {
             : changes === null
               ? <HomeList id="home-changes" title="What changed" rows={[]}
                           failed={{ text: "Couldn't load what changed.", onRetry: retry }} />
-              : <WhatChangedPanel data={changes} />}
+              : <WhatChangedPanel data={changes} listed={rest.slice(0, RECENT_ROWS).map((r) => r.url)} />}
 
+          {(approvalRows.length > 0 || failedParts.includes("approvals")) && (
+            <HomeList id="home-approvals" title="Waiting for me" rows={approvalRows}
+                      all={{ to: APPROVALS_PATH, label: APPROVALS_LABEL }}
+                      failed={failedParts.includes("approvals") ? { text: "Couldn't load what waits for your approval.", onRetry: retry } : null} />
+          )}
           {/* "Nothing" before every source has answered would be a guess. */}
-          <HomeList id="home-attention" title="Needs attention" rows={needs.slice(0, ATTENTION_ROWS)}
+          <HomeList id="home-attention" title="Needs attention" rows={allAttention ? needs : needs.slice(0, ATTENTION_ROWS)}
                     loading={!attentionIn}
                     failed={attentionError ? { text: "Couldn't load what needs you.", onRetry: retry } : null}
-                    note={attentionIn && needs.length > ATTENTION_ROWS ? <AttentionNote rows={needs} /> : null}
+                    note={attentionIn && needs.length > ATTENTION_ROWS
+                      ? <AttentionNote rows={needs} all={allAttention} onAll={setAllAttention} /> : null}
                     empty="Nothing needs you right now.">
             {/* The late work in the words Orders and Assets use. */}
-            {attentionIn && late && <p className="home-none home-late">{late}</p>}
+            {attentionIn && late && <p className="home-note home-late">{late}</p>}
           </HomeList>
 
-          {rest.length > 0 && (
-            <HomeList id="home-recent" title={rest.length < recent.length ? "Other recent work" : "Recent"}
-                      rows={rest.slice(0, RECENT_ROWS)}
-                      failed={cardFailed("recent", failedParts) ? { text: "Couldn't load all of your work.", onRetry: retry } : null}
-                      note="Your work, most recently saved or edited first" />
-          )}
+          {place !== "large" && recentWork}
 
           {place === "last" && <StartHereCompact sampleModelId={sampleModelId} />}
         </>

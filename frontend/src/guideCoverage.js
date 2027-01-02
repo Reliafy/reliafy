@@ -6,7 +6,8 @@
 // release adds or moves a main page, add it here; the test then says which
 // page needs a guide until one links to it. Keep it to pages a user would
 // look for help on, not every route (detail pages, settings tabs, redirects).
-// Maintenance is operators-only for now, so it stays off this list.
+// Most of Maintenance is operators-only for now and stays off this list; the
+// asset tree and its FME(C)A are open to every account (Dec 2026).
 //
 // `href` is a path the router knows (checked too); a query string on it must
 // appear on the guide's link (a mode such as ?mode=calendar).
@@ -43,12 +44,15 @@ export const GUIDE_COVERAGE = [
   { feature: "Test planning: life test precision", href: "/strategy/test-planning/life" },
   { feature: "Test planning: accelerated test", href: "/strategy/test-planning/accelerated" },
   { feature: "Test planning: comparison", href: "/strategy/test-planning/comparison" },
+  { feature: "Test planning: reliability growth", href: "/strategy/test-planning/growth" },
   // Fleets.
   { feature: "Fleet failure and spares forecasts", href: "/forecasts" },
   { feature: "Spares forecast (quick, not saved)", href: "/forecasts/spares" },
   { feature: "Hours forecast (quick, not saved)", href: "/forecasts/hours" },
   { feature: "Cost forecast (quick, not saved)", href: "/forecasts/costs" },
   { feature: "Condition monitoring (tracked items)", href: "/risk" },
+  // The asset tree and its FME(C)A.
+  { feature: "Assets (the asset tree, and FME(C)A on it)", href: "/asset-register" },
   // RCM.
   { feature: "RCM studies", href: "/maintenance/rcm" },
   // RCM is also on the Explorer's RCM tab (/asset-register/explorer?tab=rcm), a

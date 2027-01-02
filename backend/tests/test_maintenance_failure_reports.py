@@ -4,10 +4,12 @@ position and everything inside it (or a location, an item, a part), the status
 rules, corrective actions, the verification and the repeat check, the tree
 roll-up, photos, the routes and the MCP area."""
 
+from backend.maintenance import runtime as maintenance_runtime
 import mongomock
 import pytest
 
 from backend.maintenance import service as service_mod
+from backend.maintenance.projectors.failure_reports import _ACTION_FIELDS
 from backend.maintenance.service import PROJECTORS, Invalid, LimitReached, Maintenance, NotFound
 from backend.maintenance.store import GraphStore
 from backend.tests.test_maintenance_mcp import _do, _get, _list, _ok, _session
@@ -56,8 +58,8 @@ def test_filing_defaults_today_the_fitted_item_and_a_mode_in_words(m):
                              "path": [{"id": ids["plant"], "name": "Plant"}, {"id": ids["area"], "name": "Area"}]}
     assert r["history"] == [{"at": r["history"][0]["at"], "by": "Sam", "change": "Reported"}]
     assert r["history"][0]["at"].endswith("+00:00")
-    assert r["can"] == {"close": False, "reasons": ["No verification yet: record whether the corrective action "
-                                                     "worked."]}
+    assert r["can"] == {"close": False, "without_check": True,
+                        "reasons": ["Record a verification first: did the corrective action work?"]}
     assert r["open_actions"] == 0 and r["actions"] == [] and r["investigation"] is None
     # The same words name the same mode; the next report is FR-2, by the acting uid when nobody is named.
     again = _file(m, ids["pump"], "Leaking again", failure_mode_text="seal  worn")
@@ -93,6 +95,30 @@ def test_the_item_is_given_or_the_one_fitted_that_day_or_none(m):
         _file(m, ids["fan"], "Gone")
 
 
+def test_the_age_at_failure_is_on_the_report_the_item_and_the_position(m):
+    """The item stays fitted after its failure is reported: its page said "still fitted" and no
+    page said how long it had lasted."""
+    pump = m.create_position("Dosing pump A", tag="DP-1A")["id"]
+    m.fit(pump, new_item={"name": "Diaphragm pump", "serial": "GD41505"}, on="2024-08-19")
+    item = m.position(pump)["fitted"]["item"]["id"]
+    assert all("failed" not in h for h in m.item(item)["history"])
+    r = m.file_failure_report(pump, "Diaphragm split", occurred_on="2025-12-13")
+    assert r["life_data"]["life"] == {"x": 481, "from": "2024-08-19"}
+    (h,) = m.item(item)["history"]
+    assert h["to"] is None  # still fitted, and failed
+    assert h["failed"] == {"on": "2025-12-13", "x": 481, "from": "2024-08-19", "report": {"id": r["id"], "label": r["label"]}}
+    assert m.position(pump)["open_failure_reports"] == [
+        {"id": r["id"], "label": r["label"], "title": "Diaphragm split", "status": "reported", "occurred_on": "2025-12-13"}]
+    # How it failed, once the report says: what a replacement's form starts from.
+    m.update_failure_report(r["id"], failure_mode_text="Diaphragm split")
+    mode = m.position(pump)["open_failure_reports"][0]["failure_mode"]
+    assert mode["text"] == "Diaphragm split" and mode["id"] in [x["id"] for x in m.position(pump)["failure_modes"]]
+    # Not a failure after all: the item's page and the position say so.
+    m.set_failure_report_status(r["id"], "rejected", note="A blocked strainer")
+    assert "failed" not in m.item(item)["history"][0]
+    assert m.position(pump)["open_failure_reports"] == []
+
+
 def test_the_item_snapshot_survives_a_later_fitment_change(m):
     ids = _plant(m)
     part = m.create_part("P-1234", "Etanorm 50-200", manufacturer="KSB")["id"]
@@ -121,7 +147,7 @@ def test_the_item_snapshot_survives_a_later_fitment_change(m):
     new_item = m.position(ids["pump"])["fitted"]["item"]["id"]
     changed = m.update_failure_report(r["id"], item_id=new_item)
     assert changed["item"]["serial"] == "MU-8" and changed["item"]["part"] is None
-    assert changed["history"][-1]["change"] == "Changed the item"
+    assert changed["history"][-1]["change"] == "Changed the item: Pump unit 7 → Pump unit 8"
     assert [i["id"] for i in m.s.out(ORG, r["id"], "INVOLVES")] == [new_item]
     cleared = m.update_failure_report(r["id"], item_id=None)
     assert cleared["item"] is None and m.s.out(ORG, r["id"], "INVOLVES") == []
@@ -135,10 +161,16 @@ def test_updating_a_reports_own_fields(m):
     assert (out["title"], out["consequence"], out["occurred_on"], out["found_by"]) == (
         "Seal leaking badly", "safety", "2026-10-01", "Ana")
     assert out["history"][-1] == {"at": out["history"][-1]["at"], "by": "Ana",
-                                  "change": "Changed what happened, the details, when, who found it, the consequence"}
+                                  "change": f"Changed what happened: Seal leaking → Seal leaking badly; when: {m.today()} → 2026-10-01; "
+                                            "who found it: not said → Ana; the consequence: not said → safety; the details"}
+    # Written over: the words it had stay in the history. Added to: only what's new is.
+    out = m.update_failure_report(r["id"], description="Oil and water on the floor")
+    assert out["history"][-1]["change"] == "Changed the details, which were: Oil on the floor"
+    out = m.update_failure_report(r["id"], description="Oil and water on the floor. Stopped at 06:40")
+    assert out["history"][-1]["change"] == "Changed the details, adding: Stopped at 06:40"
     # The mode in other words: a new ad-hoc mode; '' clears it; the same value again changes nothing.
     other = m.update_failure_report(r["id"], failure_mode_text="Impeller cracked")
-    assert other["failure_mode"]["text"] == "Impeller cracked" and len(other["history"]) == 3
+    assert other["failure_mode"]["text"] == "Impeller cracked" and len(other["history"]) == 5
     assert [x["id"] for x in m.s.out(ORG, r["id"], "FOUND")] == [other["failure_mode"]["id"]]
     none = m.update_failure_report(r["id"], failure_mode_id=None)
     assert none["failure_mode"] is None and m.s.out(ORG, r["id"], "FOUND") == []
@@ -246,7 +278,8 @@ def test_filters_sort_pagination_and_counts(m):
             m.failure_reports(position_id=root, **bad)
     brief = every["reports"][0]
     assert set(brief) == {"id", "number", "label", "title", "status", "consequence", "occurred_on", "found_by",
-                          "position", "level", "failure_mode", "item", "part", "open_actions", "last_change"}
+                          "position", "level", "failure_mode", "item", "part", "open_actions", "last_change",
+                          "to_look_at", "filed_on", "failure", "closed_on", "with", "duplicate_of"}
     assert brief["last_change"]["change"] == "Investigating" and brief["failure_mode"] == {
         "id": b["failure_mode"]["id"], "text": "Bearing worn"}
 
@@ -264,14 +297,14 @@ def test_every_status_rule(m):
     assert m.set_failure_report_status(rid, "verifying")["status"] == "verifying"
     assert m.set_failure_report_status(rid, "reported", by="Ana")["history"][-1]["change"] == "Reported"
     assert len(m.set_failure_report_status(rid, "reported")["history"]) == 3
-    # Close only with a verification, and not one that says it didn't work.
+    # Close only on a verification that says it worked, or with why there isn't one.
     with pytest.raises(Invalid, match="Record a verification first"):
         m.set_failure_report_status(rid, "closed")
     m.verify_failure_report(rid, "not_worked", notes="Still leaking")
     with pytest.raises(Invalid, match="didn't work"):
         m.set_failure_report_status(rid, "closed")
     assert m.failure_report(rid)["can"]["close"] is False
-    m.verify_failure_report(rid, "unclear")
+    m.verify_failure_report(rid, "worked")
     assert m.failure_report(rid)["can"] == {"close": True}
     closed = m.set_failure_report_status(rid, "closed", note="Signed off", by="Ana")
     assert closed["status"] == "closed" and closed["closed"] == {"on": m.today(), "by": "Ana", "note": "Signed off"}
@@ -298,7 +331,8 @@ def test_every_status_rule(m):
     with pytest.raises(Invalid, match="goes with status rejected"):
         m.set_failure_report_status(rid, "investigating", duplicate_of=other)
     rejected = m.set_failure_report_status(rid, "rejected", note="Same as FR-2", duplicate_of=other)
-    assert rejected["rejected"] == {"on": m.today(), "by": "tester", "note": "Same as FR-2", "duplicate_of": other}
+    assert rejected["rejected"] == {"on": m.today(), "by": "tester", "note": "Same as FR-2", "duplicate_of": other,
+                                    "duplicate_report": m._report_ref(other)}
     with pytest.raises(Invalid, match="only move"):
         m.set_failure_report_status(rid, "closed")
     back = m.set_failure_report_status(rid, "reported")
@@ -336,7 +370,7 @@ def test_investigation_and_corrective_actions(m):
     [action] = r["actions"]
     assert action == {"id": action["id"], "what": "Fit a new seal", "owner": "Sam", "due": "2026-11-20",
                       "status": "open", "done_on": None, "work_order_id": wo["id"], "work_order_ref": "WO-77",
-                      "added": {"on": m.today(), "by": "Ana"},
+                      "added": {"on": m.today(), "by": "Ana"}, "ended": None,
                       # The linked work order, read for the page (Nov 2026).
                       "work_order": {"id": wo["id"], "number": wo["number"], "title": wo["title"], "status": "open"}}
     assert r["open_actions"] == 1 and r["history"][-1]["change"] == "Action added: Fit a new seal"
@@ -366,7 +400,7 @@ def test_verification_and_the_repeat_check(m):
     ids = _plant(m)
     r = _file(m, ids["pump"], "Seal leaking", occurred_on="2026-10-01", failure_mode_text="Seal worn")
     rid, mode = r["id"], r["failure_mode"]["id"]
-    assert r["repeat_check"] == {"since": "2026-10-01", "repeats": 0, "same_mode_repeats": 0, "latest": None}
+    assert r["repeat_check"] == {"since": "2026-10-01", "repeats": 0, "waiting": 0, "same_mode_repeats": 0, "latest": None}
     with pytest.raises(Invalid, match="result is one of"):
         m.verify_failure_report(rid, "yes")
     with pytest.raises(Invalid, match="future"):
@@ -387,8 +421,28 @@ def test_verification_and_the_repeat_check(m):
     rejected = _file(m, ids["pump"], "Not a failure", occurred_on="2026-10-15", failure_mode_id=mode)["id"]
     m.set_failure_report_status(rejected, "rejected", note="Planned stop")
     _file(m, ids["fan"], "Belt snapped", occurred_on="2026-10-20")
-    assert m.failure_report(rid)["repeat_check"] == {"since": "2026-10-04", "repeats": 2, "same_mode_repeats": 1,
+    assert m.failure_report(rid)["repeat_check"] == {"since": "2026-10-04", "repeats": 2, "waiting": 0, "same_mode_repeats": 1,
                                                      "latest": "2026-10-12"}
+
+
+def test_a_report_names_the_failures_reported_before_it_at_the_same_position(m):
+    ids = _plant(m)
+    first = _file(m, ids["pump"], "Seal leaking", occurred_on="2026-05-24")
+    assert first["earlier_here"] == {"count": 0, "latest": []}
+    for title, day in (("Leaking again", "2026-07-01"), ("Third leak", "2026-08-01"), ("Fourth leak", "2026-09-01")):
+        _file(m, ids["pump"], title, occurred_on=day)
+    # Not a failure, another position, and one after it: none of them came before it here.
+    rejected = _file(m, ids["pump"], "Not a failure", occurred_on="2026-09-02")["id"]
+    m.set_failure_report_status(rejected, "rejected", note="Planned stop")
+    _file(m, ids["fan"], "Belt snapped", occurred_on="2026-06-01")
+    last = _file(m, ids["pump"], "Fifth leak", occurred_on="2026-09-10")
+    _file(m, ids["pump"], "After it", occurred_on="2026-10-01")
+    earlier = m.failure_report(last["id"])["earlier_here"]
+    assert earlier["count"] == 4
+    assert [(x["title"], x["occurred_on"]) for x in earlier["latest"]] == [
+        ("Fourth leak", "2026-09-01"), ("Third leak", "2026-08-01"), ("Leaking again", "2026-07-01")]
+    assert earlier["latest"][0]["position_id"] == ids["pump"]
+    assert m.failure_report(first["id"])["earlier_here"]["count"] == 0
 
 
 def test_history_names_who_and_when_for_every_change(m):
@@ -402,7 +456,7 @@ def test_history_names_who_and_when_for_every_change(m):
     m.verify_failure_report(rid, "worked", by="Sam")
     r = m.set_failure_report_status(rid, "closed", by="Ana")
     assert [(h["by"], h["change"]) for h in r["history"]] == [
-        ("Sam", "Reported"), ("Ana", "Changed the consequence"), ("Ana", "Investigating: Looking"),
+        ("Sam", "Reported"), ("Ana", "Changed the consequence: not said → safety"), ("Ana", "Investigating: Looking"),
         ("Ana", "Investigated: wear"), ("Ana", "Action added: Fit seal"), ("Sam", "Action done: Fit seal"),
         ("Sam", "Verified: it worked"), ("Ana", "Closed")]
     assert all(h["at"] for h in r["history"])
@@ -484,7 +538,7 @@ def test_the_limits(m, monkeypatch):
         _file(m, ids["pump"], "x" * 201)
     with pytest.raises(Invalid, match="name of who found it"):
         _file(m, ids["pump"], "Leak", found_by="x" * 201)
-    monkeypatch.setattr(service_mod, "MAX_REPORTS", 2)
+    monkeypatch.setattr("backend.maintenance.core.limits.MAX_REPORTS", 2)
     _file(m, ids["pump"], "One")
     _file(m, ids["pump"], "Two")
     with pytest.raises(LimitReached, match="at most 2 failure reports"):
@@ -614,7 +668,6 @@ def api(monkeypatch):
     from backend import config, db
     from backend.auth import get_current_user
     from backend.main import app
-    from backend.routers import maintenance as router
 
     monkeypatch.setattr(config, "AUTH_DISABLED", False)
     monkeypatch.setattr(config, "BILLING_ENABLED", False)
@@ -623,7 +676,7 @@ def api(monkeypatch):
     test_db = mongomock.MongoClient()["maint_failure_reports_api"]
     monkeypatch.setattr(db, "_db", test_db)
     monkeypatch.setattr(db, "_simulated", True)
-    monkeypatch.setattr(router, "_store", GraphStore(":memory:", PROJECTORS))
+    monkeypatch.setattr(maintenance_runtime, "_store", GraphStore(":memory:", PROJECTORS))
     user = {"uid": UID, "email": "fr@example.org", "name": "Frances", "email_verified": True}
     test_db.users.insert_one({"_id": UID, "email": "fr@example.org", "name": "Frances", "email_verified": True})
     app.dependency_overrides[get_current_user] = lambda: user
@@ -640,7 +693,7 @@ def test_the_nine_routes(api):
     M = "/api/maintenance"
     plant = api.post(f"{M}/positions", json={"name": "Plant"}).json()
     pump = api.post(f"{M}/positions", json={"name": "Pump", "parent_id": plant["id"]}).json()
-    api.post(f"{M}/positions/{pump['id']}/fit", json={"new_item": {"name": "Pump unit 7", "serial": "MU-7"}})
+    api.post(f"{M}/positions/{pump['id']}/fit", json={"new_item": {"name": "Pump unit 7", "serial": "MU-7"}, "date_unknown": True})
     r = api.post(f"{M}/failure-reports", json={"position_id": pump["id"], "title": "Seal leaking",
                                                "failure_mode_text": "Seal worn", "consequence": "operational"})
     assert r.status_code == 200, r.text
@@ -649,7 +702,7 @@ def test_the_nine_routes(api):
     assert report["label"] == "FR-1" and report["item"]["serial"] == "MU-7"
     assert report["history"][0]["by"] == "Frances"  # the signed-in user's name by default
     named = api.post(f"{M}/failure-reports", json={"position_id": pump["id"], "title": "Second", "by": "Sam"}).json()
-    assert named["history"][0]["by"] == "Sam"
+    assert named["history"][0]["by"] == "Sam (recorded by Frances)"  # a name given is kept with who entered it
     assert api.post(f"{M}/failure-reports", json={"position_id": pump["id"]}).status_code == 422
     assert api.post(f"{M}/failure-reports", json={"position_id": "nope", "title": "x"}).status_code == 404
 
@@ -669,7 +722,8 @@ def test_the_nine_routes(api):
 
     patched = api.patch(f"{M}/failure-reports/{rid}", json={"title": "Seal leaking badly", "by": "Ana"})
     assert patched.status_code == 200 and patched.json()["history"][-1] == {
-        "at": patched.json()["history"][-1]["at"], "by": "Ana", "change": "Changed what happened"}
+        "at": patched.json()["history"][-1]["at"], "by": "Ana (recorded by Frances)",
+        "change": "Changed what happened: Seal leaking → Seal leaking badly"}
     assert api.patch(f"{M}/failure-reports/{rid}", json={"nope": 1}).status_code == 422
 
     inv = api.put(f"{M}/failure-reports/{rid}/investigation", json={"root_cause_category": "wear",
@@ -691,7 +745,7 @@ def test_the_nine_routes(api):
     assert refused.status_code == 422 and "verification" in refused.json()["detail"]
     ver = api.put(f"{M}/failure-reports/{rid}/verification", json={"result": "worked", "notes": "Dry"})
     assert ver.status_code == 200 and ver.json()["verification"]["result"] == "worked"
-    assert ver.json()["repeat_check"] == {"since": ver.json()["actions"][0]["done_on"], "repeats": 0,
+    assert ver.json()["repeat_check"] == {"since": ver.json()["actions"][0]["done_on"], "repeats": 0, "waiting": 0,
                                           "same_mode_repeats": 0, "latest": None}  # FR-2 is from the fix's day
     assert api.put(f"{M}/failure-reports/{rid}/verification", json={"result": "maybe"}).status_code == 422
     closed = api.post(f"{M}/failure-reports/{rid}/status", json={"status": "closed", "note": "Done"})
@@ -732,7 +786,7 @@ def test_failure_reports_over_mcp(env):  # noqa: F811
         plant = _ok(await _do(client, "maintenance", "positions.create", name="Plant"))
         pump = _ok(await _do(client, "maintenance", "positions.create", name="Pump", parent_id=plant["id"]))
         _ok(await _do(client, "maintenance", "fitments.fit", position_id=pump["id"], item_name="Pump unit 7",
-                      serial="MU-7"))
+                      serial="MU-7", date_unknown=True))
         filed = _ok(await _do(client, "maintenance", "failure_reports.file", position_id=pump["id"],
                               title="Seal leaking", failure_mode_text="Seal worn", consequence="operational"))
         missing = await _do(client, "maintenance", "failure_reports.file", position_id=pump["id"])
@@ -784,3 +838,464 @@ def test_failure_reports_over_mcp(env):  # noqa: F811
     assert batch["applied"] == 2 and after["label"] == "FR-2"
     assert after["investigation"]["root_cause"] == "Ran dry" and after["status"] == "reported"
     assert "repeat_check" in guide["guide"] and "failure_reports.file" in guide["guide"]
+
+
+# ---- several people at once --------------------------------------------------------------
+
+def _together(*jobs):
+    """Run the jobs at the same moment, each on its own thread; their results in order."""
+    import threading
+
+    gate, out = threading.Barrier(len(jobs)), [None] * len(jobs)
+
+    def go(i, job):
+        gate.wait()
+        try:
+            out[i] = job()
+        except Exception as err:  # noqa: BLE001 - handed back to the test
+            out[i] = err
+
+    threads = [threading.Thread(target=go, args=(i, job)) for i, job in enumerate(jobs)]
+    for t in threads:
+        t.start()
+    for t in threads:
+        t.join()
+    return out
+
+
+def test_reports_filed_at_the_same_moment_get_different_numbers(m):
+    ids = _plant(m)
+    people = [Maintenance(m.s, ORG, f"user-{i}") for i in range(6)]
+
+    def burst(who):
+        return [who.file_failure_report(ids["pump"], "Seal leaking", by=who.actor)["number"] for _ in range(5)]
+
+    numbers = sorted(n for got in _together(*[lambda who=who: burst(who) for who in people]) for n in got)
+    assert numbers == list(range(1, 31))
+    before = m.s.snapshot()
+    m.s.rebuild()
+    assert m.s.snapshot() == before
+
+
+def test_two_people_closing_at_once_sign_off_once(m):
+    ids = _plant(m)
+    for _ in range(5):
+        rid = _file(m, ids["pump"])["id"]
+        m.verify_failure_report(rid, "worked")
+        a, b = Maintenance(m.s, ORG, "ana"), Maintenance(m.s, ORG, "ben")
+        _together(lambda: a.set_failure_report_status(rid, "closed", "a", by="Ana"),
+                  lambda: b.set_failure_report_status(rid, "closed", "b", by="Ben"))
+        report = m.failure_report(rid)
+        closes = [h for h in report["history"] if h["change"].startswith("Closed")]
+        assert len(closes) == 1 and report["closed"]["by"] == closes[0]["by"]
+
+
+def test_a_name_given_is_kept_with_who_entered_it(api, monkeypatch):
+    from backend import config
+    from backend.maintenance.ops.failure_reports import report_by
+
+    frances = {"name": "Frances", "email": "fr@example.org"}
+    assert report_by(None, frances) == "Frances" and report_by(" Frances ", frances) == "Frances"
+    assert report_by("Sam", frances) == "Sam (recorded by Frances)"
+    assert report_by("Sam", {"email": "fr@example.org"}) == "Sam (recorded by fr@example.org)"
+    assert len(report_by("S" * 400, frances)) <= 200 and report_by("S" * 400, frances).endswith("(recorded by Frances)")
+    assert report_by("Sam", {}) == "Sam"
+    # A sign-off can't carry a name nobody signed in as.
+    M = "/api/maintenance"
+    pump = api.post(f"{M}/positions", json={"name": "Pump"}).json()
+    rid = api.post(f"{M}/failure-reports", json={"position_id": pump["id"], "title": "Leak"}).json()["id"]
+    api.put(f"{M}/failure-reports/{rid}/verification", json={"result": "worked"})
+    closed = api.post(f"{M}/failure-reports/{rid}/status", json={"status": "closed", "by": "The chief engineer"}).json()
+    assert closed["closed"]["by"] == "The chief engineer (recorded by Frances)"
+    # Sign-in off (one person): the name is taken as given.
+    monkeypatch.setattr(config, "AUTH_DISABLED", True)
+    assert report_by("Sam", frances) == "Sam"
+
+
+def test_two_people_investigating_dont_lose_each_others_words(api):
+    M = "/api/maintenance"
+    pump = api.post(f"{M}/positions", json={"name": "Pump"}).json()
+    rid = api.post(f"{M}/failure-reports", json={"position_id": pump["id"], "title": "Leak"}).json()["id"]
+    put = lambda body: api.put(f"{M}/failure-reports/{rid}/investigation", json=body)  # noqa: E731
+    # Both open the report with nothing investigated. Ana saves what she found...
+    assert put({"notes": "Winding burnt", "base": {"notes": ""}, "by": "Ana"}).status_code == 200
+    # ...then Ben, from his older copy, saves a root cause: both are kept.
+    merged = put({"root_cause_category": "design", "root_cause": "Undersized",
+                  "base": {"root_cause_category": "", "root_cause": ""}, "by": "Ben"})
+    assert merged.status_code == 200
+    inv = merged.json()["investigation"]
+    assert (inv["notes"], inv["root_cause_category"], inv["root_cause"]) == ("Winding burnt", "design", "Undersized")
+    # Cy, also from the first copy, writes other notes: refused, nothing saved, and it says whose are there.
+    clash = put({"notes": "Bearing seized", "base": {"notes": ""}, "by": "Cy"})
+    assert clash.status_code == 409 and clash.json()["detail"].startswith(
+        "What was found changed while you had this report open (the investigation was last saved by Ben (recorded")
+    after = api.get(f"{M}/failure-reports/{rid}").json()
+    assert after["investigation"]["notes"] == "Winding burnt" and len(after["history"]) == 3
+    # Sending the same words as are there, or from an up-to-date copy, is fine; so is no base at all.
+    assert put({"notes": "Winding burnt", "base": {"notes": ""}}).status_code == 200
+    assert put({"notes": "Winding burnt, bearing seized", "base": {"notes": "Winding burnt"}}).status_code == 200
+    assert put({"whys": ["No grease"], "base": {"whys": []}}).status_code == 200
+    assert put({"whys": ["Wrong part"], "base": {"whys": []}}).status_code == 409
+    assert put({"root_cause_category": "", "base": {"root_cause_category": "design"}}).json()["investigation"][
+        "root_cause_category"] is None
+    assert put({"notes": "Replaced"}).status_code == 200
+    assert put({"notes": "x", "base": "nope"}).status_code == 422
+
+
+# ---- closing needs every corrective action done or dropped (Dec 2026) --------------------
+
+def test_closing_needs_every_action_done_or_dropped(m):
+    ids = _plant(m)
+    rid = _file(m, ids["pump"])["id"]
+    seal = m.add_corrective_action(rid, "Fit a new seal")["actions"][0]["id"]
+    m.add_corrective_action(rid, "Train the operators")
+    m.verify_failure_report(rid, "worked")
+    words = ("2 corrective actions are still open (Fit a new seal and 1 more). Mark each done or dropped, "
+             "then close.")
+    assert m.failure_report(rid)["can"] == {"close": False, "reasons": [words]}
+    with pytest.raises(Invalid) as refused:
+        m.set_failure_report_status(rid, "closed", note="Signed off")
+    assert str(refused.value) == words
+    m.update_corrective_action(rid, seal, status="done")
+    one = m.failure_report(rid)["can"]["reasons"]
+    assert one == ["1 corrective action is still open (Train the operators). Mark each done or dropped, then close."]
+    trained = next(a["id"] for a in m.failure_report(rid)["actions"] if a["status"] == "open")
+    m.update_corrective_action(rid, trained, status="dropped")
+    assert m.failure_report(rid)["can"] == {"close": True}
+    assert m.set_failure_report_status(rid, "closed")["status"] == "closed"
+    # Rejecting and no fault found stay allowed with actions open.
+    other = _file(m, ids["pump"], "Noisy")["id"]
+    m.add_corrective_action(other, "Check the bearing")
+    assert m.set_failure_report_status(other, "rejected", note="Not a failure")["status"] == "rejected"
+    m.set_failure_report_status(other, "reported")
+    assert m.set_failure_report_status(other, "no_fault_found", note="Bench test passed")["status"] == "no_fault_found"
+
+
+def test_a_report_closed_before_the_rule_stays_closed(m):
+    ids = _plant(m)
+    rid = _file(m, ids["pump"])["id"]
+    m.add_corrective_action(rid, "Fit a new seal")
+    m.verify_failure_report(rid, "worked")
+    # As the log has it from before the rule: closed with an action still open. Nothing rewrites it.
+    m._emit("failure_report.status", {"id": rid, "status": "closed", "note": "Old sign-off", **m._report_stamp("Ana")})
+    old = m.failure_report(rid)
+    assert old["status"] == "closed" and old["open_actions"] == 1 and old["closed"]["by"] == "Ana"
+    before = m.s.snapshot()
+    m.s.rebuild()
+    assert m.s.snapshot() == before and m.failure_report(rid)["status"] == "closed"
+    # Reopened, the rule applies to closing again.
+    m.set_failure_report_status(rid, "verifying")
+    with pytest.raises(Invalid, match="1 corrective action is still open"):
+        m.set_failure_report_status(rid, "closed")
+
+
+def test_the_close_rule_over_the_route(api):
+    M = "/api/maintenance"
+    pump = api.post(f"{M}/positions", json={"name": "Pump"}).json()
+    rid = api.post(f"{M}/failure-reports", json={"position_id": pump["id"], "title": "Leak"}).json()["id"]
+    api.post(f"{M}/failure-reports/{rid}/actions", json={"what": "Fit a new seal"})
+    api.put(f"{M}/failure-reports/{rid}/verification", json={"result": "worked"})
+    refused = api.post(f"{M}/failure-reports/{rid}/status", json={"status": "closed"})
+    assert refused.status_code == 422 and "1 corrective action is still open (Fit a new seal)" in refused.text
+    assert api.get(f"{M}/failure-reports/{rid}").json()["status"] == "reported"
+
+
+def test_the_close_rule_over_mcp(env):  # noqa: F811
+    async def flow(client):
+        pos = _ok(await _do(client, "maintenance", "positions.create", name="Pump"))
+        r = _ok(await _do(client, "maintenance", "failure_reports.file", position_id=pos["id"], title="Leak"))
+        _ok(await _do(client, "maintenance", "failure_reports.add_action", report_id=r["id"], what="Fit seal"))
+        _ok(await _do(client, "maintenance", "failure_reports.verify", report_id=r["id"], result="worked"))
+        return await _do(client, "maintenance", "failure_reports.set_status", report_id=r["id"], status="closed")
+
+    out = _session(env["token"], flow)
+    assert out.is_error and "1 corrective action is still open (Fit seal)" in out.content[0].text
+
+
+# ---- numbers from the log's counter (Dec 2026) -------------------------------------------
+
+def test_two_processes_sharing_a_log_never_share_a_number(shared_mongo):
+    from backend.maintenance.store import MongoEventLog
+
+    a = Maintenance(GraphStore(":memory:", PROJECTORS, MongoEventLog(shared_mongo())), ORG, "ana")
+    b = Maintenance(GraphStore(":memory:", PROJECTORS, MongoEventLog(shared_mongo())), ORG, "ben")
+    pump = a.create_position("Pump")["id"]
+    b.s.sync()
+
+    def burst(who):
+        return [who.file_failure_report(pump, "Seal leaking")["number"] for _ in range(50)]
+
+    numbers = [n for got in _together(lambda: burst(a), lambda: burst(b)) for n in got]
+    assert len(numbers) == 100 and len(set(numbers)) == 100
+    a.s.sync()
+    b.s.sync()
+    assert a.s.snapshot() == b.s.snapshot()
+    before = a.s.snapshot()
+    a.s.rebuild()
+    assert a.s.snapshot() == before
+
+
+def test_the_shared_logs_counter_gives_each_number_once(shared_mongo, monkeypatch):
+    """The stand-in for MongoDB as well: each look at the counter waits a moment first, so another's
+    count between adding one and reading it back would give both the same number."""
+    import time
+
+    import mongomock
+
+    from backend.maintenance.store import MongoEventLog
+
+    look = mongomock.collection.Collection.find_one
+
+    def slowly(self, *args, **kwargs):
+        time.sleep(0.002)
+        return look(self, *args, **kwargs)
+
+    monkeypatch.setattr(mongomock.collection.Collection, "find_one", slowly)
+    logs = [MongoEventLog(shared_mongo()) for _ in range(3)]
+    taken = [n for got in _together(*[lambda log=log: [log.next_number(ORG, "failure_report", floor=0) for _ in range(10)]
+                                      for log in logs]) for n in got]
+    assert sorted(taken) == list(range(1, 31))
+
+
+def test_the_counter_starts_from_the_numbers_already_there_and_never_goes_back(m):
+    from backend.maintenance import purge
+
+    ids = _plant(m)
+    # Reports numbered before the counter existed (as the log has them): the counter carries on after them.
+    for n in (1, 2, 7):
+        m._emit("failure_report.filed", {"id": f"old-{n}", "number": n, "position_id": ids["fan"],
+                                         "title": f"Old {n}", "occurred_on": "2026-01-01", **m._report_stamp("Ana")})
+    assert _file(m, ids["pump"])["number"] == 8
+    events = len(m.s.events(ORG, limit=10_000))
+    # A branch erased with its history (purge.py) takes FR-9 with it; the next is still FR-10.
+    drone = m.create_position("Drone")["id"]
+    assert _file(m, drone, "Prop cracked")["number"] == 9
+    gone = purge.closure(m.s, ORG, [drone])
+    m.s.log.purge(ORG, purge.plan(m.s, ORG, gone)["seqs"], "2026-12-12")
+    m.s.sync()
+    assert max(r["number"] for r in m.s.nodes(ORG, "FailureReport")) == 8
+    assert _file(m, ids["pump"])["number"] == 10
+    assert len(m.s.events(ORG, limit=10_000)) == events + 3
+    # Numbers are per workspace.
+    other = Maintenance(m.s, "user-fr-other", "x")
+    assert _file(other, other.create_position("Pump")["id"])["number"] == 1
+    before = m.s.snapshot()
+    m.s.rebuild()
+    assert m.s.snapshot() == before
+
+
+def test_both_logs_count_from_the_floor_and_never_lower(shared_mongo):
+    from backend.maintenance.store import MongoEventLog
+
+    for log in (GraphStore(":memory:", PROJECTORS).log, MongoEventLog(shared_mongo())):
+        assert log.next_number(ORG, "FailureReport", 0) == 1
+        assert log.next_number(ORG, "FailureReport", 0) == 2
+        assert log.next_number(ORG, "FailureReport", 5) == 6  # raised to what's in use
+        assert log.next_number(ORG, "FailureReport", 3) == 7  # never lowered
+        assert log.next_number("another-org", "FailureReport", 0) == 1
+        assert log.next_number(ORG, "WorkOrder", 0) == 1
+
+
+# ---- who added each action, and who finished it (Dec 2026) -------------------------------
+
+def test_each_action_says_who_added_it_and_who_finished_it(m):
+    ids = _plant(m)
+    rid = _file(m, ids["pump"])["id"]
+    seal = m.add_corrective_action(rid, "Fit a new seal", by="Ana")["actions"][0]["id"]
+    train = m.add_corrective_action(rid, "Train the operators", by="Ana")["actions"][1]["id"]
+    m.update_corrective_action(rid, seal, owner="Sam", by="Cy")  # not a status change: nothing ended
+    assert m.failure_report(rid)["actions"][0]["ended"] is None
+    done = m.update_corrective_action(rid, seal, status="done", done_on="2026-11-01", by="Ben")["actions"][0]
+    assert done["added"] == {"on": m.today(), "by": "Ana"}
+    assert done["ended"] == {"on": m.today(), "by": "Ben", "status": "done"} and done["done_on"] == "2026-11-01"
+    dropped = m.update_corrective_action(rid, train, status="dropped", by="Cy")["actions"][1]
+    assert dropped["ended"] == {"on": m.today(), "by": "Cy", "status": "dropped"}
+    # Reopened: cleared; done again by someone else: theirs.
+    assert m.update_corrective_action(rid, seal, status="open", by="Ana")["actions"][0]["ended"] is None
+    again = m.update_corrective_action(rid, seal, status="done", by="Dee")["actions"][0]
+    assert again["ended"]["by"] == "Dee"
+    before = m.s.snapshot()
+    m.s.rebuild()
+    assert m.s.snapshot() == before
+
+
+def test_the_read_carries_who_finished_an_action(api):
+    M = "/api/maintenance"
+    pump = api.post(f"{M}/positions", json={"name": "Pump"}).json()
+    rid = api.post(f"{M}/failure-reports", json={"position_id": pump["id"], "title": "Leak"}).json()["id"]
+    aid = api.post(f"{M}/failure-reports/{rid}/actions", json={"what": "Fit seal"}).json()["actions"][0]["id"]
+    api.patch(f"{M}/failure-reports/{rid}/actions/{aid}", json={"status": "done"})
+    [action] = api.get(f"{M}/failure-reports/{rid}").json()["actions"]
+    assert action["added"]["by"] == "Frances" and action["ended"]["by"] == "Frances"
+    assert action["ended"]["status"] == "done"
+
+
+# ---- past reports from a sheet (Dec 2026) ------------------------------------------------
+
+def _sheet(ids):
+    return [
+        {"Position": "Plant > Area > Pump", "Title": "Seal leaking", "Occurred on": "2025-03-18",
+         "Reported on": "2025-03-19", "Found by": "Sam", "Consequence": "Operational", "Failure mode": "Seal worn",
+         "Reference": "OLD-7", "Status": "Closed", "Root cause category": "Wear", "Root cause": "Old seal",
+         "Investigation notes": "Faces scored", "Action 1 what": "Fit a new seal", "Action 1 owner": "Ben",
+         "Action 1 done on": "2025-03-20", "Action 2 what": "Add a flush check", "Action 2 status": "dropped",
+         "Closed on": "2025-04-01", "Closed by": "Ana", "Note": "Signed off at the review"},
+        {"position": ids["fan"], "title": "Belt snapped", "occurred_on": "2023-01-02", "reference": "OLD-3",
+         "status": "investigating", "action_1_what": "Order belts", "verification_result": "unclear",
+         "verified_on": "2023-02-01"},
+        {"position": "Plant > Area > Pump", "title": "Removed for test", "occurred_on": "2025-05-05",
+         "status": "No fault found", "closed_on": "2025-05-10", "note": "Bench test passed", "item_serial": "mu-7",
+         "reference": "OLD-9"},
+    ]
+
+
+def test_past_reports_come_in_with_their_history(m):
+    from backend.maintenance import report_import
+
+    ids = _plant(m)
+    _file(m, ids["fan"], "Filed here first")  # FR-1
+    rows = _sheet(ids)
+    dry = report_import.run(m, rows, dry_run=True)
+    assert dry == {"sheet": "failure_reports", "dry_run": True, "rows": 3, "reports": 3,
+                   "by_status": {"investigating": 1, "closed": 1, "no_fault_found": 1}, "skipped": []}
+    assert len(m.s.nodes(ORG, "FailureReport")) == 1  # a dry run writes nothing
+    done = report_import.run(m, rows, dry_run=False, by="Frances")
+    # The next numbers, in the order they occurred.
+    assert [(x["row"], x["label"]) for x in done["imported"]] == [(2, "FR-3"), (3, "FR-2"), (4, "FR-4")]
+    seal = m.failure_report(done["imported"][0]["id"])
+    assert seal["status"] == "closed" and seal["reference"] == "OLD-7" and seal["verification"] is None
+    assert seal["closed"] == {"on": "2025-04-01", "by": "Ana", "note": "Signed off at the review"}
+    assert (seal["occurred_on"], seal["filed_on"], seal["found_by"], seal["consequence"]) == (
+        "2025-03-18", "2025-03-19", "Sam", "operational")
+    assert seal["failure_mode"]["text"] == "Seal worn" and seal["item"]["serial"] == "MU-7"
+    assert seal["investigation"]["root_cause_category"] == "wear" and seal["investigation"]["notes"] == "Faces scored"
+    assert [(a["what"], a["status"], a["done_on"], a["owner"]) for a in seal["actions"]] == [
+        ("Fit a new seal", "done", "2025-03-20", "Ben"), ("Add a flush check", "dropped", None, "")]
+    assert seal["actions"][0]["ended"] == {"on": "2025-03-20", "by": "", "status": "done"}
+    assert [(h["at"][:10], h["by"], h["change"]) for h in seal["history"]] == [
+        ("2025-03-19", "", "Reported"), ("2025-04-01", "Ana", "Closed: Signed off at the review"),
+        (seal["history"][-1]["at"][:10], "Frances", "Imported: OLD-7")]
+    # It counts in the life data like any other report: the fitted item failed that day.
+    assert seal["life_data"]["counts"] is True and seal["life_data"]["on"] == "2025-03-18"
+    belt = m.failure_report(done["imported"][1]["id"])
+    assert belt["status"] == "investigating" and belt["verification"]["result"] == "unclear"
+    assert belt["item"] is None and belt["open_actions"] == 1
+    nff = m.failure_report(done["imported"][2]["id"])
+    assert nff["no_fault_found"]["note"] == "Bench test passed" and nff["life_data"]["counts"] is False
+    # Searchable by its old number.
+    assert [r["label"] for r in m.failure_reports(q="old-7")["reports"]] == ["FR-3"]
+    # Running the same file again skips every row, and says why.
+    again = report_import.run(m, rows, dry_run=False, by="Frances")
+    assert again["reports"] == 0 and [s["row"] for s in again["skipped"]] == [2, 3, 4]
+    assert again["skipped"][0]["why"] == "a report with this reference is already here (FR-3)"
+    assert len(m.s.nodes(ORG, "FailureReport")) == 4
+    # An imported report carries on as any other: reopened, closing needs a verification.
+    m.set_failure_report_status(seal["id"], "verifying")
+    with pytest.raises(Invalid, match="Record a verification first"):
+        m.set_failure_report_status(seal["id"], "closed")
+    before = m.s.snapshot()
+    m.s.rebuild()
+    assert m.s.snapshot() == before
+
+
+def test_every_row_is_checked_first_and_each_error_names_its_row_and_column(m):
+    from backend.maintenance import report_import
+
+    ids = _plant(m)
+    bad = [
+        {"position": "Plant > Nowhere", "title": "", "occurred_on": "someday"},
+        {"position": ids["pump"], "title": "Fine", "occurred_on": "2024-01-01", "status": "closed"},
+        {"position": ids["pump"], "title": "Odd", "occurred_on": "2024-01-01", "consequence": "terrible",
+         "action_1_owner": "Ben", "item_serial": "nope", "note": "x", "verified_on": "2024-02-01",
+         "reference": "R1"},
+        {"position": ids["pump"], "title": "Twin", "occurred_on": "2199-01-01", "reference": "r1"},
+    ]
+    with pytest.raises(Invalid) as err:
+        report_import.run(m, bad, dry_run=False)
+    text = str(err.value)
+    for part in ("Row 2, position: no position 'Plant > Nowhere'", "Row 2, title:", "Row 2, occurred_on:",
+                 "Row 3, closed_on: a closed report needs the date it ended", "Row 4, consequence:",
+                 "Row 4, action_1_what:", "Row 4, item_serial: no item", "Row 4, note: goes with status closed",
+                 "Row 4, verification_result:", "Row 5, reference: the same reference as row 4",
+                 "Row 5, occurred_on: 2199-01-01 is in the future"):
+        assert part in text, part
+    assert m.s.nodes(ORG, "FailureReport") == []  # nothing written
+    with pytest.raises(Invalid, match="Columns not in the failure_reports sheet: colour"):
+        report_import.run(m, [{"position": ids["pump"], "title": "x", "occurred_on": "2024-01-01", "colour": "red"}])
+
+
+def test_the_sheet_round_trips(m):
+    from backend.maintenance import report_import
+
+    ids = _plant(m)
+    done = report_import.run(m, _sheet(ids), dry_run=False, by="Frances")
+    rid = _file(m, ids["pump"], "Filed by hand", failure_mode_text="Bearing worn")["id"]
+    rows = report_import.export_rows(m, [x["id"] for x in done["imported"]] + [rid])
+    assert rows[0]["position"] == "Plant > Area > Pump" and rows[0]["reference"] == "OLD-7"
+    assert rows[0]["action_2_status"] == "dropped" and rows[0]["closed_by"] == "Ana"
+    assert rows[3]["id"] == rid and rows[3]["failure_mode"] == "Bearing worn"
+    # Back into the same workspace: every row is already here.
+    assert report_import.run(m, rows)["reports"] == 0
+    # Into another workspace with the same tree: the same reports, numbered there.
+    other = Maintenance(m.s, "user-fr-copy", "x")
+    _plant(other)
+    copied = report_import.run(other, rows, dry_run=False, by="Frances")
+    assert copied["reports"] == 4
+    back = report_import.export_rows(other, [x["id"] for x in copied["imported"]])
+    keep = [c for c in report_import.COLUMNS if c not in ("id", "item_serial", "reference")]
+    assert [{c: r[c] for c in keep} for r in back] == [{c: r[c] for c in keep} for r in rows]
+
+
+def test_import_and_export_over_mcp(env):  # noqa: F811
+    async def flow(client):
+        plant = _ok(await _do(client, "maintenance", "positions.create", name="Plant"))
+        _ok(await _do(client, "maintenance", "positions.create", name="Pump", parent_id=plant["id"]))
+        rows = [{"position": "Plant > Pump", "title": "Seal leaking", "occurred_on": "2024-03-18",
+                 "reference": "OLD-1", "closed_on": "2024-04-01", "note": "Done"}]
+        dry = _ok(await _do(client, "maintenance", "workspace.import_history", sheet="failure_reports", rows=rows))
+        done = _ok(await _do(client, "maintenance", "workspace.import_history", sheet="failure_reports", rows=rows,
+                             dry_run=False))
+        bad = await _do(client, "maintenance", "workspace.import_history", sheet="failure_reports",
+                        rows=[{"position": "Nowhere", "title": "x", "occurred_on": "2024-01-01"}])
+        sheet = _ok(await _list(client, "failure_reports", format="sheet"))
+        return dry, done, bad, sheet
+
+    dry, done, bad, sheet = _session(env["token"], flow)
+    assert dry["dry_run"] is True and dry["reports"] == 1
+    assert done["imported"][0]["label"] == "FR-1"
+    assert bad.is_error and "Row 2, position: no position 'Nowhere'" in bad.content[0].text
+    assert sheet["sheet"] == "failure_reports" and sheet["rows"][0]["reference"] == "OLD-1"
+    assert sheet["rows"][0]["status"] == "closed" and "data_notice" in sheet
+
+
+#: What a request may put in any field: each is taken, or refused with a reason.
+ODD_VALUES = (5, True, [], ["x"], {}, {"a": 1}, "nope", None)
+
+
+def test_a_field_a_change_doesnt_take_is_named(api):
+    """Whatever a request calls a field, the names the route itself uses included, the answer says
+    which one is wrong and nothing changes."""
+    M = "/api/maintenance"
+    pump = api.post(f"{M}/positions", json={"name": "Pump"}).json()
+    rid = api.post(f"{M}/failure-reports", json={"position_id": pump["id"], "title": "Seal leaking"}).json()["id"]
+    report = api.post(f"{M}/failure-reports/{rid}/actions", json={"what": "New seal"}).json()
+    paths = {f"{M}/failure-reports/{rid}": "title", f"{M}/failure-reports/{rid}/actions/{report['actions'][0]['id']}": "what"}
+    for path, known in paths.items():
+        for name in ("report_id", "action_id", "self", "fn", "args", "position_id", "nope"):
+            r = api.patch(path, json={known: "Changed", name: "x"})
+            assert r.status_code == 422 and name in r.json()["detail"], (path, name, r.text)
+    assert api.get(f"{M}/failure-reports/{rid}").json()["history"] == report["history"]
+
+
+def test_a_value_a_change_cant_use_is_refused(api):
+    M = "/api/maintenance"
+    pump = api.post(f"{M}/positions", json={"name": "Pump"}).json()
+    rid = api.post(f"{M}/failure-reports", json={"position_id": pump["id"], "title": "Seal leaking"}).json()["id"]
+    action = api.post(f"{M}/failure-reports/{rid}/actions", json={"what": "New seal"}).json()["actions"][0]["id"]
+    fields = {f"{M}/failure-reports/{rid}": Maintenance._REPORT_EDITS,
+              f"{M}/failure-reports/{rid}/actions/{action}": _ACTION_FIELDS}
+    for path, names in fields.items():
+        for name in (*names, "by"):
+            for value in ODD_VALUES:
+                r = api.patch(path, json={name: value})
+                assert r.status_code in (200, 404, 422), (path, name, value, r.text)

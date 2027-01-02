@@ -6,9 +6,14 @@
 // tasks done on one visit (each visit raises one work order). The logic here;
 // the page is components/LsaPanel.jsx, a task's LSA components/LsaTask.jsx (the Products LSA tab) and components/TaskNeeds.jsx (the Explorer task panel's What it needs section).
 
-import { toCsv } from "./csv.js";
-import { formatCost } from "./money.js";
-import { OUTCOME_LABEL, triggerText, whenText } from "./rcmWorksheet.js";
+import { partUnit } from "./partUnits.js";
+import { sheetCsv } from "./csv.js";
+import { exactCost, formatCost } from "./money.js";
+import { OUTCOME_LABEL, triggerText } from "./rcmWorksheet.js";
+import { formatDecimals } from "./format.js";
+import { lateBy, lateVisit } from "./visitLate.js";
+import { taskEveryText } from "./taskEvery.js";
+import { costLeftOut } from "./taskCosts.js";
 
 const DAY = 86400000;
 const toDay = (s) => Date.parse(`${String(s).slice(0, 10)}T00:00:00Z`);
@@ -20,7 +25,7 @@ export function packageScope(row) {
   return null;
 }
 
-// "Every Saturday", "The first Saturday of every month", "Every 4 weeks after the last visit".
+// "Every Saturday", "The first Saturday of every month", "Every 4 weeks, counted from the day it was done".
 export function cadenceWords(pkg) {
   const text = pkg?.cadence?.text || pkg?.cadence_text || "";
   return text ? text[0].toUpperCase() + text.slice(1) : "";
@@ -32,26 +37,41 @@ export function ordinal(n) {
   return `${k}${tail}`;
 }
 
-// A member's visit rule in words: "every visit", "every 4th visit".
+// Which visits an "every Nth visit" task goes on: it counts from the first visit, so every 3rd is
+// visits 1, 4, 7 (backend: (visit - 1) % N == 0). "Visits 1, 4, 7 and so on", or "" for no N.
+export function nthVisitsText(n) {
+  const k = Number(n);
+  if (!Number.isInteger(k) || k < 2) return "";
+  return `Visits ${[1, 1 + k, 1 + 2 * k].join(", ")} and so on: the first visit, then every ${ordinal(k)}.`;
+}
+
+// A member's visit rule in words: "every visit", "every 4th visit (1, 5, 9…)".
 export function visitRuleText(member) {
-  if (member?.visit_rule === "nth" && member.every_nth) return `every ${ordinal(member.every_nth)} visit`;
+  const k = Number(member?.every_nth);
+  if (member?.visit_rule === "nth" && Number.isInteger(k) && k >= 2) return `every ${ordinal(k)} visit (${1}, ${1 + k}, ${1 + 2 * k}…)`;
   return "every visit";
 }
 
 // How late a top package is, in days past its tolerance (0: on time). Its open
-// work order says (frozen while paused); with none raised yet, a next visit
-// already past the tolerance counts too.
+// work order says (frozen while paused), or the visit still to do with none raised
+// for it. With work orders off neither is there: a next visit past its tolerance counts.
 export function daysLate(pkg, today) {
-  const wo = pkg?.open_work_order;
-  if (wo) return wo.late ? Math.max(1, wo.days_late || 0) : 0;
+  const visit = pkg?.open_work_order || pkg?.owed_visit;
+  if (visit) return visit.late ? Math.max(1, visit.days_late || 0) : 0;
   if (!pkg?.next_visit || !today || pkg.pause) return 0;
+  // A window in hours is counted on the meter, not in days.
+  if (pkg.tolerance?.unit === "hours") return 0;
   const tol = pkg.tolerance?.enforced ? pkg.tolerance.amount || 0 : 0;
-  const over = Math.round((toDay(today) - toDay(pkg.next_visit)) / DAY) - tol;
+  // A visit that moved is on time to its new day, or to the end of its own window when that's later.
+  const until = Math.max(toDay(pkg.next_visit) + (pkg.visit ? 0 : tol * DAY), pkg.visit ? toDay(pkg.visit.original_due) + tol * DAY : 0);
+  const over = Math.round((toDay(today) - until) / DAY);
   return over > 0 ? over : 0;
 }
 
-export function lateText(days) {
-  return days > 0 ? `Late by ${days} day${days === 1 ? "" : "s"}` : "";
+// "3 days late", "10 h late" where its hour meter decides it, "" (on time).
+export function lateText(pkg, today) {
+  const by = lateBy(lateVisit(pkg), daysLate(pkg, today));
+  return by && `${by} late`;
 }
 
 // The Package the tasks… table: each draft a row, ticked, with the name it'll
@@ -98,11 +118,12 @@ export function proposalProblem(rows) {
   return null;
 }
 
-// The tasks that could join a package: those in a proposal's drafts (in no
-// package, on the calendar, not an item's or a round), A–Z.
-export function freeTasks(proposal) {
+// The tasks that could join a package: those in a proposal's drafts (in no package, not an item's
+// or a round), A–Z. `pkg`: only its kind, by operating hours or by the calendar (never both in one).
+export function freeTasks(proposal, pkg = null) {
   const seen = new Map();
-  for (const d of proposal?.drafts || []) for (const t of d.tasks || []) if (!seen.has(t.id)) seen.set(t.id, t);
+  const fits = (t) => !pkg || (t.unit === "hours") === (pkg.cadence?.unit === "hours");
+  for (const d of proposal?.drafts || []) for (const t of d.tasks || []) if (!seen.has(t.id) && fits(t)) seen.set(t.id, t);
   return [...seen.values()].sort((a, b) => a.name.localeCompare(b.name, "en", { sensitivity: "base", numeric: true }));
 }
 
@@ -182,14 +203,22 @@ export function kindText(t) {
 export function modeLine(m) {
   return m ? [m.function, m.failure].filter(Boolean).join(" › ") : "";
 }
+// Who does a task: its own trade or, with none typed on it, the trades its labour names.
+export function tradeText(t) {
+  if (t?.trade) return t.trade;
+  const seen = new Map();
+  for (const x of t?.resources?.labour || []) if (x.trade && !seen.has(x.trade.toLowerCase())) seen.set(x.trade.toLowerCase(), x.trade);
+  return [...seen.values()].join(", ");
+}
+
 export function cellText(t, col) {
   switch (col) {
     case "position": return t.subject?.name || "";
     case "mode": return t.modes?.[0]?.text || "";
     case "task": return t.name || "";
     case "kind": return kindText(t);
-    case "interval": return t.on_event ? "" : t.rule_text || whenText({ interval: t.interval, interval_unit: t.unit, trigger: t.trigger });
-    case "trade": return t.trade || "";
+    case "interval": return t.on_event ? "" : taskEveryText(t);
+    case "trade": return tradeText(t);
     case "due": return t.next_due || "";
     case "package": return t.package?.name || "";
     case "from": return fromText(t);
@@ -224,14 +253,14 @@ export function fromText(t) {
   return listed ? `${head} · prevents ${listed}` : head;
 }
 
-// Money as people read it, in the workspace's currency: "$1,250", "$124.5" (4 significant figures).
+// Money as people read it, in the workspace's currency, to the cent: "$1,250", "$142.50", "$12,345".
 export function money(v) {
-  return Number.isFinite(v) ? formatCost(v, undefined, { sig: 4 }) : "";
+  return Number.isFinite(v) ? exactCost(v) : "";
 }
 
 // Where a task's cost came from, in words, and what's missing from it.
 //   typed: "Typed on the task."; lsa: "From its LSA: labour $270, spares and consumables $124.50."
-//   (and "Partial: no rate for Electrician; no price for Gasket." when part of it couldn't be
+//   (and "Not counted: 1 h Electrician (no rate), Gasket (no price)." when part of it couldn't be
 //   priced); none: "Not set yet: …".
 export function costWhere(cost) {
   if (!cost || cost.amount == null) {
@@ -239,16 +268,15 @@ export function costWhere(cost) {
     return `Not set yet: type what it costs each time, or price its LSA.${missing}`;
   }
   if (cost.source === "typed") return "Typed on the task.";
+  // A scheduled replacement whose LSA prices no parts: what a planned replacement costs in its class.
+  if (cost.source === "class") return `A planned replacement in its class${cost.class ? `, ${cost.class}` : ""} (its LSA prices no parts). Type a cost to change it.`;
   const l = cost.lsa || {};
   const parts = [
     l.labour_cost != null && `labour ${money(l.labour_cost)}`,
     l.materials_cost != null && `spares and consumables ${money(l.materials_cost)}`,
   ].filter(Boolean);
-  const gaps = [
-    l.missing_rates?.length && `no rate for ${l.missing_rates.join(", ")}`,
-    l.missing_prices?.length && `no price for ${l.missing_prices.join(", ")}`,
-  ].filter(Boolean);
-  return `From its LSA: ${parts.join(", ")}.${gaps.length ? ` Partial: ${gaps.join("; ")}.` : ""}`;
+  const out = costLeftOut(cost);
+  return `From its LSA: ${parts.join(", ")}.${out.length ? ` Not counted: ${out.join(", ")}.` : ""}`;
 }
 
 // The Maintenance tab's foot: what the tasks shown cost each time, together, and how many have
@@ -297,8 +325,8 @@ export function num(v) {
 export function lineText(kind, x) {
   if (kind === "labour") return `${x.people || 1} × ${x.trade || "anyone"} for ${num(x.hours)} h`;
   if (kind === "tools") return `${x.qty ? `${num(x.qty)} × ` : ""}${x.name}${x.point ? ` (reads ${x.point.name})` : ""}`;
-  if (kind === "spares") return `${num(x.qty)} × ${x.part_number ? `${x.part_number} ` : ""}${x.name}`;
-  if (kind === "consumables") return `${num(x.qty)}${x.unit ? ` ${x.unit}` : ""} ${x.name}`;
+  if (kind === "spares") return `${num(x.qty)} × ${partLabel(x)}`;
+  if (kind === "consumables") return `${num(x.qty)}${x.unit ? ` ${partUnit(x.qty, x.unit)}` : ""} ${x.name}`;
   return "";
 }
 
@@ -552,6 +580,13 @@ export function rollupLines(rollup, labourLabel = "Labour") {
   return out;
 }
 
+// How many times a year a task is done: 365.25 ÷ its interval in days. null when nothing says: it's
+// raised by an event, or counted by use (run hours).
+export function yearlyCount(t) {
+  const days = !t.on_event && t.unit !== "hours" && DAYS[t.unit] && t.interval > 0 ? t.interval * DAYS[t.unit] : null;
+  return days ? 365.25 / days : null;
+}
+
 // A position's labour in a year, from its tasks' LSA and intervals: each
 // calendar task's labour hours × 365.25 ÷ its interval in days, added up.
 // Tasks raised by an event, or counted by use (run hours), have no yearly
@@ -587,10 +622,9 @@ export function labourYear(tasks = [], rates = []) {
   for (const t of tasks) {
     const lines = t.resources?.labour || [];
     if (!lines.length) continue;
-    const days = !t.on_event && t.unit !== "hours" && DAYS[t.unit] && t.interval > 0 ? t.interval * DAYS[t.unit] : null;
-    if (!days) { leftOut.push(t.name); continue; }
+    const perYear = yearlyCount(t);
+    if (!perYear) { leftOut.push(t.name); continue; }
     counted += 1;
-    const perYear = 365.25 / days;
     for (const x of lines) {
       const trade = x.trade || t.trade || "";
       const row = by.get(key(trade)) || { trade, hours: 0 };
@@ -615,12 +649,12 @@ export function labourYear(tasks = [], rates = []) {
 // rates. Left out, no fixed interval: Flow test." "" when nothing counts.
 export function labourYearText(y) {
   if (!y || (!y.counted && !y.leftOut.length)) return "";
-  const tenth = (v) => (Math.round(v * 10) / 10).toLocaleString("en-AU");
+  const tenth = (v) => formatDecimals(v, { max: 1 });
   const head = y.counted
     ? `${tenth(y.hours)} h${y.rows.length ? ` (${y.rows.map((x) => `${x.trade || "no trade set"} ${tenth(x.hours)} h`).join(", ")})` : ""}`
     : "none with a fixed interval";
   const cost = y.cost != null
-    ? `, about ${money(y.cost)} at trade rates${y.unpriced.length ? ` (no rate yet: ${y.unpriced.join(", ")})` : ""}`
+    ? `, about ${formatCost(y.cost, undefined, { sig: 4 })} at trade rates${y.unpriced.length ? ` (no rate yet: ${y.unpriced.join(", ")})` : ""}`
     : "";
   const left = y.leftOut.length ? `. Left out, no fixed interval: ${shortList(y.leftOut, 3)}` : "";
   return `${head}${cost}${left}.`;
@@ -635,20 +669,26 @@ export function annualText(a) {
 
 // The table as CSV: every column, with the tools, spares and consumables named
 // (not counted) and the labour lines in full.
-export function lsaCsv(tasks) {
+// Last, where the task is from the row exported down ("Skid › Pump set 1"): the RCM and FME(C)A sheet's
+// Position, so the files join on it. `where`: {paths: Map(position id → path)} (exportWhere.js); without
+// one, what the task's own place says it's in.
+export const PATH_COLUMN = "Position path";
+export const pathOf = (t, where) => where?.paths?.get(t.subject?.id) || [t.subject?.within, t.subject?.name].filter(Boolean).join(" › ");
+export function lsaRows(tasks, where = null) {
   const cols = TASK_COLUMNS.filter((c) => c.id !== "tools" && c.id !== "spares" && c.id !== "consumables");
-  const head = [...cols.map((c) => (c.id === "hours" ? "Labour (h)" : c.label)), "Labour", "Tools", "Spares", "Consumables", "Duration (h)", "Downtime (h)", "Permits", "Instructions"];
+  const head = [...cols.map((c) => (c.id === "hours" ? "Labour (h)" : c.label)), "Labour", "Tools", "Spares", "Consumables", "Duration (h)", "Downtime (h)", "Permits", "Instructions", PATH_COLUMN];
   const rows = tasks.map((t) => {
     const r = t.resources || {};
     const names = (kind) => (r[kind] || []).map((x) => lineText(kind, x)).join("; ");
     return [
       ...cols.map((c) => (c.id === "hours" ? r.labour_hours || "" : c.id === "cost" ? t.cost?.amount ?? "" : c.num ? (cellText(t, c.id) === "" ? "" : Number(cellText(t, c.id))) : cellText(t, c.id))),
       names("labour"), names("tools"), names("spares"), names("consumables"),
-      r.duration_hours ?? "", r.access?.downtime_hours ?? "", (r.access?.permits || []).join("; "), t.instructions || "",
+      r.duration_hours ?? "", r.access?.downtime_hours ?? "", (r.access?.permits || []).join("; "), t.instructions || "", pathOf(t, where),
     ];
   });
-  return toCsv([head, ...rows]);
+  return [head, ...rows];
 }
+export const lsaCsv = (tasks, _rates = null, where = null) => sheetCsv(lsaRows(tasks, where));
 
 // ---- a task's LSA, edited ---------------------------------------------------------------
 // Each section is edited as rows of text (what the inputs hold) and saved
@@ -657,6 +697,19 @@ export function lsaCsv(tasks) {
 
 const n = (v) => (v === "" || v == null ? null : Number(v));
 const filled = (o) => Object.fromEntries(Object.entries(o).filter(([, v]) => v !== "" && v != null));
+
+// A line of a task's needs begun and not ready to keep, where it's kept as you go: a trade with no hours
+// yet, which would go in as 0 h. What to do about it, in words, else null.
+export function needsUnfinished(draft) {
+  const x = (draft?.labour || []).find((l) => (l.trade || "").trim() && String(l.hours ?? "").trim() === "");
+  return x ? `Give the hours for ${x.trade.trim()} to save it.` : null;
+}
+
+// The labour typed on a new task's Labour boxes (hours and a trade, one person), as its LSA keeps
+// it, or null with no hours: saved with the task, never dropped (PLN-HND-01).
+export function typedLabour(hours, trade = "") {
+  return Number(hours) > 0 ? cleanSection("labour", [{ hours, trade, people: 1 }]) : null;
+}
 
 export function cleanSection(kind, value) {
   if (kind === "labour") {
@@ -705,6 +758,18 @@ export function sectionDraft(kind, resources = {}) {
   if (kind === "method") return resources.method || "";
   if (kind === "duration_hours") return s(resources.duration_hours);
   return "";
+}
+
+// A part in one line: "PK-7 Probe kit"; its name alone when the number is already in it.
+export function partLabel(p) {
+  const [number, name] = [String(p?.part_number || "").trim(), String(p?.name || "").trim()];
+  return !number || name.toLowerCase().includes(number.toLowerCase()) ? name : `${number} ${name}`.trim();
+}
+
+// A spare typed on a task, as a new part's fields: the code in it ("DK-40") as the part number.
+export function partStart(name) {
+  const text = String(name || "").trim();
+  return { part_number: text.split(/\s+/).find((w) => /\d/.test(w) && /[a-z]/i.test(w)) || text, name: text };
 }
 
 // A task with where it is, so six "Check the motor" tasks can be told apart:

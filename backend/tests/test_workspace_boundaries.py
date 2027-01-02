@@ -100,7 +100,7 @@ PREVIEWS = [
      {"i": "unit", "x": "t", "y": "y", "threshold": "5"}, _degradation_csv),
     ("/api/recurrent/fit", "/api/recurrent/models",
      {"i": "system", "x": "time", "t": "obs_end", "model": "crow_amsaa"}, _recurrent_csv),
-    ("/api/alt/fit", "/api/alt/models", {"x": "t", "s1": "temp"}, _alt_csv),
+    ("/api/alt/fit", "/api/alt/models", {"x": "t", "s1": "temp", "s1_unit": "K"}, _alt_csv),
 ]
 
 
@@ -288,7 +288,7 @@ def test_routers_pass_the_owner_only_for_the_saved_graph(client, monkeypatch, pa
 
 
 def test_rerun_passes_the_owner_only_for_the_saved_graph(client, monkeypatch):
-    from backend.routers import rbds as rbds_router
+    from backend.services import rbd_requests
 
     rbd, _ = _shared_diagram_and_private_model(client)
     seen = []
@@ -297,7 +297,7 @@ def test_rerun_passes_the_owner_only_for_the_saved_graph(client, monkeypatch):
         seen.append(list(owners))
         return 422, {"detail": "stop"}
 
-    monkeypatch.setattr(rbds_router, "availability_payload", capture)
+    monkeypatch.setattr(rbd_requests, "availability_payload", capture)
     when = datetime.now(timezone.utc)
     for jid, graph in (("same", rbd.graph), ("other", _series(_node("p", _exp(5e-3), _exp(0.1))))):
         client.db.rbd_jobs.insert_one({"_id": jid, "kind": "availability", "status": "done", "uid": OTHER,
@@ -311,7 +311,7 @@ def test_rerun_passes_the_owner_only_for_the_saved_graph(client, monkeypatch):
 
 def test_payload_scope_drops_the_owner_for_another_graph(client):
     """The shared payload builders narrow the scope themselves, whoever calls."""
-    from backend.routers import rbd_measures as measures_router
+    from backend.services.rbd_requests import measures_payload
     from backend.services import access
 
     rbd, model = _shared_diagram_and_private_model(client)
@@ -321,7 +321,7 @@ def test_payload_scope_drops_the_owner_for_another_graph(client):
                            read_owners=[OTHER], list_owners=OTHER)
     from backend.services.rbd_analysis import AnalysisError
     with pytest.raises(AnalysisError, match="saved model not found"):
-        measures_router.measures_payload(client.db, ctx, _series(_node("x", _exp(1e-3), ph)), rbd,
+        measures_payload(client.db, ctx, _series(_node("x", _exp(1e-3), ph)), rbd,
                                          [OTHER, OWNER], measure="rate")
 
 
@@ -341,6 +341,23 @@ def test_public_dataset_link_lists_no_models_of_the_grantor(client):
     art = client.get(f"/api/public/{token}").json()["artifact"]
     assert art["models"] == [] and art["other_models"] == [] and art["n_models"] == 0
     assert "Customer warranty model" not in str(art)
+    # EDU-J04: every row (up to PUBLIC_DATASET_ROWS), not the 8-row preview.
+    assert art["n_rows"] == 30 and len(art["preview"]) == 30 and art["preview_columns"] == ["t"]
+
+
+def test_a_large_public_dataset_says_how_many_rows_it_shows(client, monkeypatch):
+    from backend.routers import public
+
+    monkeypatch.setattr(public, "PUBLIC_DATASET_ROWS", 12)
+    client.act_as(OWNER)
+    data = _csv(pd.DataFrame({"t": np.arange(1, 41, dtype=float)}))
+    r = client.post("/api/models", data={"name": "M", "distribution": "weibull", "x": "t"},
+                    files={"file": ("d.csv", data, "text/csv")})
+    token = client.post("/api/public-links", json={"collection": "datasets",
+                                                   "artifact_id": r.json()["dataset_id"]}).json()["token"]
+    client.act_as(None)
+    art = client.get(f"/api/public/{token}").json()["artifact"]
+    assert art["n_rows"] == 40 and [row[0] for row in art["preview"]] == list(range(1, 13))
 
 
 # ---- Share requests ----------------------------------------------------------------------

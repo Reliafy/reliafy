@@ -1,7 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
-  TASK_COLUMNS, lsaColumns, cadenceFor, cadenceWords, cantJoin, cellText, daysLate, freeTasks, kindText, lateText, nextSort, nextVisit, ordinal, packageScope, parseSort, searchTasks, sortParam, sortTasks, tickAll, tickState, proposalBatch, proposalProblem, proposalRows, renameRow, toggleRow, visitRuleText, annualLsa, annualText, cleanSection, labourYear, labourYearText, countTitle, lsaCsv, lsaRollup, rollupLines, sectionDraft,
+  TASK_COLUMNS, lsaColumns, cadenceFor, cadenceWords, cantJoin, cellText, daysLate, freeTasks, kindText, lateText, nextSort, nextVisit, ordinal, packageScope, parseSort, searchTasks, sortParam, sortTasks, tickAll, tickState, proposalBatch, proposalProblem, proposalRows, renameRow, toggleRow, visitRuleText, nthVisitsText, annualLsa, annualText, cleanSection, labourYear, labourYearText, countTitle, lsaCsv, lsaRollup, rollupLines, sectionDraft, partLabel, partStart,
 } from "./lsaTab.js";
 
 const pkg = (over) => ({ id: "x", name: "X", status: "active", parent: null, task_count: 0, cadence: { text: "every Saturday" }, ...over });
@@ -14,19 +14,43 @@ test("scope, cadence and visit rules in words", () => {
   assert.equal(ordinal(1), "1st");
   assert.equal(ordinal(12), "12th");
   assert.equal(ordinal(22), "22nd");
-  assert.equal(visitRuleText({ visit_rule: "nth", every_nth: 4 }), "every 4th visit");
+  // PLN-SCH-02: it says which visits count (from the first: every 4th is 1, 5, 9).
+  assert.equal(visitRuleText({ visit_rule: "nth", every_nth: 4 }), "every 4th visit (1, 5, 9…)");
+  assert.equal(nthVisitsText(3), "Visits 1, 4, 7 and so on: the first visit, then every 3rd.");
+  assert.equal(nthVisitsText(""), "");
   assert.equal(visitRuleText({ visit_rule: "every" }), "every visit");
 });
 
-test("late: the open work order says; with none, a visit past its tolerance", () => {
+test("late: the open work order says, or the visit still to do; with neither, a visit past its tolerance", () => {
   assert.equal(daysLate(pkg({ open_work_order: { late: true, days_late: 3 } }), "2026-11-20"), 3);
   assert.equal(daysLate(pkg({ open_work_order: { late: false } }), "2026-11-20"), 0);
   const due = pkg({ next_visit: "2026-11-14", tolerance: { amount: 1, enforced: true } });
   assert.equal(daysLate(due, "2026-11-15"), 0);
   assert.equal(daysLate(due, "2026-11-18"), 3);
   assert.equal(daysLate({ ...due, pause: { until: null } }, "2026-11-18"), 0);
-  assert.equal(lateText(1), "Late by 1 day");
-  assert.equal(lateText(0), "");
+  // Deferred to 20 Nov: on time to then, or to the end of its own window when that's later.
+  const moved = { ...due, next_visit: "2026-11-20", visit: { original_due: due.next_visit, due: "2026-11-20" } };
+  assert.equal(daysLate(moved, "2026-11-20"), 0);
+  assert.equal(daysLate(moved, "2026-11-22"), 2);
+  assert.equal(daysLate({ ...moved, tolerance: { amount: 14, enforced: true } }, "2026-11-22"), 0);
+  assert.equal(lateText(due, "2026-11-16"), "1 day late");
+  assert.equal(lateText(due, "2026-11-15"), "");
+  // Its visit of 14 Nov passed with no work order raised for it.
+  const owed = pkg({ next_visit: "2026-11-14", owed_visit: { visit_on: "2026-11-14", late: true, days_late: 6, visits_missed: 1 } });
+  assert.equal(lateText(owed, "2026-11-20"), "6 days late");
+  assert.equal(daysLate({ ...owed, owed_visit: { ...owed.owed_visit, late: false, days_late: 0 } }, "2026-11-20"), 0);
+});
+
+test("late by its hour meter, it's said in hours", () => {
+  const by_meter = { due_at: 500, late_after: 550, over: 10, known: true };
+  assert.equal(lateText(pkg({ open_work_order: { late: true, days_late: 1, by_meter } }), "2026-11-20"), "10 h late");
+  assert.equal(lateText(pkg({ owed_visit: { late: true, days_late: 0, by_meter: { ...by_meter, over: 1250.5 } } }), "2026-11-20"), "1,250.5 h late");
+  assert.equal(lateText(pkg({ open_work_order: { late: false, by_meter: { ...by_meter, over: 0 } } }), "2026-11-20"), "");
+});
+
+test("the Interval cell has both limits, as the task reads", () => {
+  assert.equal(cellText({ interval: 1000, unit: "hours", also_interval: 6, also_unit: "months" }, "interval"), "1,000 hours or 6 months");
+  assert.equal(cellText({ interval: 1, unit: "months", rule_text: "the first Saturday of every month" }, "interval"), "the first Saturday of every month");
 });
 
 test("the proposal table: tick, rename, batch", () => {
@@ -47,6 +71,10 @@ test("the proposal table: tick, rename, batch", () => {
   assert.equal(batch[1].tolerance, undefined);
   assert.equal(proposalProblem(renameRow(rows, "p2", " ")), "Give every ticked package a name.");
   assert.deepEqual(freeTasks({ drafts }).map((t) => t.name), ["Clean cell", "Skim"]);
+  // Adding to one package: only its kind, by operating hours or by the calendar.
+  const both = [{ tasks: [{ id: "o", name: "Oil", unit: "hours" }, { id: "s", name: "Skim", unit: "weeks" }] }];
+  assert.deepEqual(freeTasks({ drafts: both }, pkg()).map((t) => t.name), ["Skim"]);
+  assert.deepEqual(freeTasks({ drafts: both }, pkg({ cadence: { unit: "hours" } })).map((t) => t.name), ["Oil"]);
 });
 
 test("the Summary's next visit", () => {
@@ -219,8 +247,8 @@ test("the CSV names the tools, spares and consumables and gives the labour in fu
 
 test("the CSV's Instructions column carries each task's instructions (the task-table rows have them)", () => {
   const csv = lsaCsv([{ ...clean1, subject: { name: "Chlorinator" }, modes: [], instructions: "Isolate, then lift the cell out." }]).split("\n");
-  assert.match(csv[0], /,Instructions$/);
-  assert.match(csv[1], /,"Isolate, then lift the cell out\."$/);
+  assert.match(csv[0], /,Instructions,Position path$/);
+  assert.match(csv[1], /,"Isolate, then lift the cell out\.",Chlorinator$/);
 });
 
 test("a design's LSA table leaves out Next due and Package: they belong to the built items", () => {
@@ -324,4 +352,33 @@ test("a new package's tasks: a whole multiple of its interval on every Nth visit
   assert.equal(packageNameFor(50, "hours"), "50 h service");
   assert.equal(packageNameFor(1, "months"), "Monthly service");
   assert.equal(packageNameFor(3, "months"), "3-monthly service");
+});
+
+// PLN-HND-01: labour typed on a new task is saved with it, as its LSA keeps labour.
+import { needsUnfinished, typedLabour } from "./lsaTab.js";
+test("labour typed on a new task becomes its LSA labour", () => {
+  assert.deepEqual(typedLabour("3.5", " Fitter "), [{ trade: "Fitter", people: 1, hours: 3.5 }]);
+  assert.deepEqual(typedLabour(3.5), [{ trade: "", people: 1, hours: 3.5 }]);
+  assert.equal(typedLabour(""), null);
+  assert.equal(typedLabour("0"), null);
+});
+
+test("a spare typed on a task starts a new part: its code as the part number, or its name", () => {
+  assert.deepEqual(partStart(" Diaphragm kit DK-40 "), { part_number: "DK-40", name: "Diaphragm kit DK-40" });
+  assert.deepEqual(partStart("O-ring 40 mm"), { part_number: "O-ring 40 mm", name: "O-ring 40 mm" });
+  assert.deepEqual(partStart(""), { part_number: "", name: "" });
+});
+
+test("a trade with no hours yet waits for them, where a task's needs are kept as you go; a blank line, or 0 hours typed, doesn't", () => {
+  assert.equal(needsUnfinished({ labour: [{ trade: "Fitter", people: "1", hours: "2" }, { trade: " Rigger ", people: "1", hours: "" }] }), "Give the hours for Rigger to save it.");
+  assert.equal(needsUnfinished({ labour: [{ trade: "", people: "1", hours: "" }] }), null);
+  assert.equal(needsUnfinished({ labour: [{ trade: "Fitter", people: "1", hours: "0" }] }), null);
+  assert.equal(needsUnfinished(null), null);
+});
+
+test("a part's label has its number once", () => {
+  assert.equal(partLabel({ part_number: "PK-7", name: "Probe kit" }), "PK-7 Probe kit");
+  assert.equal(partLabel({ part_number: "PK-7", name: "PK-7" }), "PK-7"); // named by its number
+  assert.equal(partLabel({ part_number: "PK-7", name: "Probe kit PK-7" }), "Probe kit PK-7");
+  assert.equal(partLabel({ part_number: "", name: "Probe kit" }), "Probe kit");
 });

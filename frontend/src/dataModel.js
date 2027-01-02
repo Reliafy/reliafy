@@ -3,6 +3,7 @@
 // three views of it ("What's built", "What's designed", "Both"), the table
 // rows, search, colours, and the Arrows (arrows.app) export. Pure functions,
 // no React, so node --test covers them.
+import { formatCount as formatCountText } from "./format.js";
 
 export const VIEWS = [
   { id: "built", label: "What's built" },
@@ -204,7 +205,7 @@ export function nodeSize(count, max) {
   return Math.round(44 + t * 66);
 }
 
-export const formatCount = (n) => (Number.isFinite(n) ? n.toLocaleString("en-GB") : "");
+export const formatCount = (n) => (Number.isFinite(n) ? formatCountText(n) : "");
 
 export function caption(node, showCounts) {
   return showCounts && Number.isFinite(node.count) ? `${node.label}\n${formatCount(node.count)}` : node.label;

@@ -14,7 +14,7 @@ from __future__ import annotations
 
 import os
 import uuid
-from datetime import datetime, timezone
+from backend.clock import utc_now as _now
 
 KINDS = ("error", "confusing_result", "missing_capability", "wrong_default", "docs", "other")
 STATUSES = ("new", "acknowledged", "fixed", "wont_fix", "duplicate")
@@ -25,10 +25,6 @@ COLLECTION = "agent_reports"
 
 class Invalid(ValueError):
     """A report or update the caller must fix."""
-
-
-def _now() -> datetime:
-    return datetime.now(timezone.utc)
 
 
 def _text(value, field: str, required: bool = False) -> str | None:

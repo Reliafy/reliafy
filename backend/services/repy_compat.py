@@ -14,7 +14,17 @@ the test covers those names too.
 """
 from __future__ import annotations
 
+from backend.optional import noted
 from typing import Any, Optional
+
+
+class OwnLife:
+    """The base of a life of the app's own that a diagram or a mission takes (one on another clock, from an
+    age on, at a stress, ...). Most name the distribution they come from as ``dist``, and from 0.22 RePyability
+    asks a life with a ``dist`` for its ``params`` too, to find where its support ends. The app's lives have
+    none of their own (the ones within are on another scale), so it finds no ends and takes none."""
+
+    params: tuple = ()
 
 
 def node_actions(rbd, node, availability: float) -> tuple[float, float]:
@@ -80,6 +90,7 @@ def parametric_spec(model) -> Optional[Any]:
     try:
         return _spec(model)
     except Exception:  # noqa: BLE001 - not a model RePyability rebuilds
+        noted("services.repy_compat.parametric_spec")
         return None
 
 
@@ -117,18 +128,20 @@ def fault_tree_conditioned(tree, t):
     event's probability, and for each event the top event's probability given
     that it has occurred and given that it has not (arrays over the times).
 
-    0.14 put the probability the top event has not occurred first and the
-    events' probabilities after (7 values where 0.13 gave 5), so the app's
-    old unpacking failed and its importance was lost without a word. Any
-    other shape raises here.
+    The shape of RePyability's answer has changed twice (0.14, 0.22), and once the
+    app's old unpacking failed and its importance was lost without a word. Any
+    shape but 0.22's raises here.
     """
-    out = tree._conditioned(t)
-    if len(out) == 7:  # works, top, occurred, not_occurred, p, q, shape
-        _, top, occurred, not_occurred, _, _, _ = out
-    else:
-        raise TypeError(f"FaultTree._conditioned returned {len(out)} values; expected 5 or 7")
-    if not isinstance(occurred, dict) or not isinstance(not_occurred, dict):
+    import numpy as np
+
+    out = tree._conditioned(np.atleast_1d(np.asarray(t, dtype=float)))
+    if len(out) != 3 or not isinstance(out[2], dict):
         raise TypeError("FaultTree._conditioned: unexpected result")
+    _, top, given = out
+    # Each event: where it has not occurred, then where it has: (the chance of that, the top event's
+    # probabilities of not having occurred and of having, given it).
+    occurred = {e: np.atleast_1d(has[2]) for e, (_, has) in given.items()}
+    not_occurred = {e: np.atleast_1d(hasnt[2]) for e, (hasnt, _) in given.items()}
     return top, occurred, not_occurred
 
 
@@ -177,3 +190,188 @@ def native_usage_blocks() -> bool:
         except ImportError:
             _USAGE_BLOCKS = False
     return _USAGE_BLOCKS
+
+
+def replacement_rate(rbd, node, failures: float) -> float:
+    """How many of a component's ``failures`` per unit time replace it in the long run: every one, or,
+    repaired imperfectly, only those that reach its replacement (from RePyability 0.22 such a component
+    has exact long-run values)."""
+    if node not in rbd._imperfect:
+        return failures
+    from repyability.rbd._long_run import _minimal_cycle_terms
+
+    cycle = _minimal_cycle_terms(rbd, node)
+    return failures * cycle.replaced / cycle.failures if cycle.failures > 0.0 else 0.0
+
+
+def test_rate(rbd, node) -> float:
+    """A component's proof tests per unit time in the long run: one an interval, but for those that fall
+    in a repair, which aren't done."""
+    from repyability.rbd import _long_run, _requirements
+
+    unit = _requirements._tested_unit(_long_run._shocked(rbd, node), node)
+    return 1.0 / rbd._inspection[node].interval if unit is None else float(unit.long_run.inspections)
+
+
+def first_failure_is_series(rbd) -> bool:
+    """Whether a repairable diagram's first system failure is worked out as a
+    series structure (every component alone fails the system, so no repair
+    comes before the first failure): the case where it equals the
+    non-repairable diagram's reliability. False where RePyability has no exact
+    route for it at all (it then refuses ``first_failure_sf``). From RePyability 0.21 the check
+    names its route ("series", "chain" or "phases") rather than saying whether it is a series."""
+    from repyability.rbd import _first_failure
+
+    try:
+        return _first_failure._require_exact(rbd) == _first_failure.AS_SERIES
+    except NotImplementedError:
+        return False
+
+
+def first_failure_by_phases(rbd) -> bool:
+    """Whether RePyability (0.21 on) would work out a repairable diagram's first system failure by
+    phases: a redundant part whose lives or repairs aren't exponential, followed as a chain of
+    phases to a tolerance (1e-3 by default), which may still refuse when the values are asked for.
+    The app doesn't take that route yet (its words, band and timing aren't built), so such a
+    diagram is simulated as before."""
+    from repyability.rbd import _first_failure
+
+    try:
+        return _first_failure._require_exact(rbd) == _first_failure.AS_PHASES
+    except NotImplementedError:
+        return False
+
+
+def first_failure_by_dates(rbd) -> bool:
+    """Whether RePyability (0.23 on) would follow a repairable diagram's first system failure from one
+    date to the next: components tested, or replaced, at set times. The app doesn't take that route yet
+    either, for the same reasons, so such a diagram is simulated as before."""
+    from repyability.rbd import _first_failure
+
+    try:
+        return _first_failure._require_exact(rbd) == _first_failure.AS_DATES
+    except NotImplementedError:
+        return False
+
+
+def fault_tree_order(tree) -> list:
+    """A fault tree's gates and events below its top, each after its inputs. From RePyability 0.22 the
+    walk starts from the gate it is given."""
+    return tree._post_order(tree.top)
+
+
+def not_exponential(rbd) -> list:
+    """The blocks of a repairable diagram whose life or repair isn't exponential (an instant repair
+    counts as exponential), as node ids: what keeps the first failure off the exact Markov chain. A
+    standby group has a chain of its own, so it isn't listed."""
+    from repyability.rbd import _first_failure as ff
+
+    try:
+        return [node for node, c in rbd.components.items()
+                if node not in rbd._standby
+                and (ff._constant_rate(c.reliability) is None or ff._repair_rate(c.time_to_replace) is None)]
+    except Exception:  # noqa: BLE001 - only names for a sentence
+        noted("services.repy_compat.not_exponential")
+        return []
+
+
+def maintenance_split(rbd, t: Optional[float] = None, **kwargs) -> dict:
+    """A repairable diagram's downtime split into planned and unplanned, as
+    RePyability works it out (``RepairableRBD.maintenance_effect``, 0.20).
+
+    The system is down *unplanned* when it would still be down with every
+    block in planned work counted as up; the rest of its downtime is
+    *planned*. In the long run (``t`` None) each value is a share of the
+    time; over a window ``[0, t)`` each is divided by ``t``, so it is a
+    share too. Returns ``{"total", "planned", "unplanned", "method",
+    "mc_samples"}``; raises ``NotImplementedError`` where RePyability
+    refuses (the long run with no exact route)."""
+    effect = rbd.maintenance_effect(t, **kwargs)
+    scale = 1.0 if t is None else 1.0 / float(t)
+    return {
+        "total": float(effect.system_downtime) * scale,
+        "planned": float(effect.system_planned_downtime) * scale,
+        "unplanned": float(effect.system_unplanned_downtime) * scale,
+        "method": str(effect.method),
+        "mc_samples": effect.mc_samples,
+    }
+
+
+def regression_draws(fitted, n: int, rng, label: str) -> list:
+    """``n`` draws of a fitted SurPyval regression model's parameters from its
+    covariance, each the regression rebuilt by SurPyval's ``with_params``, as
+    RePyability's ``"fit"`` uncertainty draws a regression node (0.17+).
+
+    RePyability draws a regression through its ``RegressionNode``; a raw
+    regression model would be taken for a plain distribution. So it is
+    wrapped at a placeholder operating point (the draws don't depend on it)
+    and each draw's regression is unwrapped: the caller evaluates it at its
+    own covariates. Raises ``ValueError`` (with RePyability's reason) where
+    the model can't be drawn: no covariance (a Cox model, say)."""
+    import numpy as np
+    from repyability import RegressionNode
+    from repyability.rbd.regression_node import _fitted_width
+    from repyability.rbd.uncertainty import draw_models
+
+    width = _fitted_width(fitted)
+    if width is None:
+        raise ValueError(f"{label}: its regression model's covariates couldn't be read")
+    node = None
+    for value in (0.0, 1.0):
+        try:
+            node = RegressionNode(fitted, covariates=np.full(int(width), value))
+            break
+        except ValueError:
+            continue
+    if node is None:
+        raise ValueError(f"{label}: its regression model couldn't be evaluated to draw it")
+    return [d.model for d in draw_models(node, "fit", n, rng, label)]
+
+
+def next_replacement_options(part, *, age: float, due_in: float, every: float, delay: Optional[float] = None) -> dict:
+    """One planned replacement of one unit (RePyability 0.20, ``NonRepairable`` with its costs set): the
+    options compared as expected costs to the following planned replacement (``compare_replacement_options``:
+    as planned, now, deferred by ``delay``, skipped), and with ``delay`` what the slip adds this time
+    (``delay_effect``) and on every replacement (``slack_effect``, age replacement at ``every``)."""
+    out = {"comparison": part.compare_replacement_options(age, due_in, every, defer_by=[delay] if delay else ())}
+    if delay:
+        out["delay"] = part.delay_effect(age, due_in, due_in + delay)
+        out["slack"] = part.slack_effect(every, delay)
+    return out
+
+
+def contract_payoff(availability, *, period: float, target: float, penalty_per_point: float,
+                    bonus_per_point: float = 0.0, cap: Optional[float] = None):
+    """Each period's payment under an availability contract (RePyability 0.20's
+    ``AvailabilityContract.payoff``): ``availability`` is each simulated period's share
+    up (0–1), ``target`` the contracted share (0–1); a point is one percentage point.
+    Negative is a penalty, positive a bonus."""
+    from repyability import AvailabilityContract
+
+    terms = AvailabilityContract(float(period), target=float(target), penalty_per_point=float(penalty_per_point),
+                                 bonus_per_point=float(bonus_per_point), cap=None if cap is None else float(cap))
+    return terms.payoff(availability)
+
+
+def repair_or_replace_policy(model, *, repair_cost: float, replacement_cost: float, failure_cost: float = 0.0,
+                             write_off_cost: Optional[float] = None, max_failures: int = 30,
+                             uncertainty: bool = True, seed: Optional[int] = None):
+    """A fleet's best rule for a new unit: keep repairing it, replace it at an age, or replace it at
+    its k-th failure (RePyability 0.20's ``RepairOrReplace(...).fleet_policy``), from a surpyval
+    joint frailty model of repeat failures and write-offs. Undiscounted."""
+    from repyability import RepairOrReplace
+
+    fleet = RepairOrReplace(model, repair_cost=float(repair_cost), replacement_cost=float(replacement_cost),
+                            failure_cost=float(failure_cost),
+                            write_off_cost=None if write_off_cost is None else float(write_off_cost))
+    return fleet.fleet_policy(max_failures=int(max_failures), uncertainty=uncertainty, seed=seed)
+
+
+def stress_strength_over_time(strength_at, stress, times, n_loads: int = 1):
+    """RePyability's interference of a strength that changes with age
+    (``strength_at``, a function of an age giving that age's model) against
+    a stress that doesn't, at each of ``times``: a ``StressStrengthCurve``
+    with ``reliability`` and ``failure_probability`` per age."""
+    import repyability
+
+    return repyability.stress_strength_over_time(strength_at, stress, times, n_loads=n_loads)

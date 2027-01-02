@@ -15,6 +15,8 @@
 // time", so running hours are calendar hours. Blocks saved before the basis kept a replacement's
 // running hours in operating_interval: withTaskBasis reads them as a running-hours task.
 import { hoursPerUnit, unitAbbr } from "./components/rbdModelText.js";
+import { ungroup } from "./typedNumber.js";
+import { formatNumber, roundSig } from "./format.js";
 
 // What the installed library takes, when the server doesn't say (a tree plan carries its own
 // `supports`, found by capability). Restoration and shutdowns saved in the tree before the library
@@ -33,9 +35,8 @@ export const TASKS = [
 const TASK_IDS = new Set(TASKS.map((t) => t.id));
 
 const isBlank = (v) => v == null || String(v).trim() === "";
-const num = (v) => (isBlank(v) ? null : Number(v));
 const finite = (v) => v != null && Number.isFinite(Number(v));
-export const fmt = (v) => (finite(v) ? Number(Number(v).toPrecision(4)).toLocaleString("en-GB") : "?");
+export const fmt = (v) => (finite(v) ? formatNumber(Number(v), { sig: 4 }) : "?");
 
 // The block's task, from its data.
 export function taskOf(data = {}) {
@@ -49,11 +50,24 @@ export const taskLabel = (id) => TASKS.find((t) => t.id === id)?.label || id;
 export const schedule = (data = {}) => data.inspection || data.preventive || null;
 
 // The blocks the plan lists: component blocks with their own model (a repeated block is the same
-// physical unit drawn again, so its plan is its original's). Standby groups take no planned work.
+// physical unit drawn again, so its plan is its original's), and Series / Parallel (n identical)
+// blocks, whose task is every unit's (the analysis draws them out as n components, each with the
+// block's task: rbd_repairable_expand.py; DES-J11). ``units`` is n for those. Standby groups take no
+// planned work.
+const N_IDENTICAL = new Set(["series", "parallel"]);
 export function planRows(nodes = []) {
   return nodes
-    .filter((n) => n.type === "component" && !n.data?.repeat_of)
-    .map((n) => ({ id: n.id, label: n.data?.label || n.id, data: n.data || {}, task: taskOf(n.data) }));
+    .filter((n) => (n.type === "component" || N_IDENTICAL.has(n.type)) && !n.data?.repeat_of)
+    .map((n) => ({
+      id: n.id, label: n.data?.label || n.id, data: n.data || {}, task: taskOf(n.data),
+      ...(N_IDENTICAL.has(n.type) ? { units: unitsOf(n.data) } : {}),
+    }));
+}
+
+// An n-identical block's number of units (2 when it isn't set, as the analysis reads it).
+export function unitsOf(data = {}) {
+  const n = Number(data?.n ?? 2);
+  return Number.isInteger(n) && n > 0 ? n : 2;
 }
 
 // The table's columns: the crew priority only when crews are limited, restoration always (it
@@ -74,9 +88,9 @@ export function parseDuty(text) {
   if (!Number.isFinite(x) || x <= 0 || x > 100) {
     return { value: null, error: "Runs is the share of the time it runs: more than 0% and at most 100%." };
   }
-  return { value: Number((x / 100).toPrecision(12)), error: null };
+  return { value: roundSig(x / 100, 12), error: null };
 }
-export const dutyText = (duty) => (finite(duty) ? String(Number((Number(duty) * 100).toPrecision(6))) : "");
+export const dutyText = (duty) => (finite(duty) ? String(roundSig(Number(duty) * 100, 6)) : "");
 export const hasDuty = (data = {}) => finite(data.duty) && Number(data.duty) > 0 && Number(data.duty) <= 1;
 
 // "Runs 25% of the time · about 6 h a day" (a day only makes sense on a calendar clock).
@@ -93,7 +107,7 @@ export const toCalendar = (operating, duty) => (finite(operating) && finite(duty
 export const toOperating = (calendar, duty) => (finite(calendar) && finite(duty) ? calendar * duty : null);
 // The times of a task that its basis applies to.
 export const TASK_TIMES = { preventive: ["interval", "opportunity"], inspection: ["interval", "offset", "full_test"] };
-const roundTime = (v) => Number(Number(v).toPrecision(12));
+const roundTime = (v) => roundSig(Number(v), 12);
 
 // The block's data with its task in the current shape: a replacement saved with operating_interval
 // (before tasks had a basis) as a running-hours task, its early-renewal age (then on the calendar)
@@ -132,7 +146,7 @@ export function calendarNote(value, data = {}, u = "") {
 // Costs: a number or a min–max range ("300–700"), drawn uniformly at each action
 // ---------------------------------------------------------------------------------------------
 export function parseCost(text) {
-  const t = String(text ?? "").trim().replace(/,/g, "");
+  const t = ungroup(String(text ?? "").trim());
   if (!t) return { value: null, error: null };
   const m = t.match(/^(\d*\.?\d+(?:e[+-]?\d+)?)\s*(?:-|–|—|to)\s*(\d*\.?\d+(?:e[+-]?\d+)?)$/i);
   if (m) {
@@ -159,13 +173,16 @@ export function parsePercent(text) {
   const t = String(text ?? "").trim().replace(/%$/, "").trim();
   if (!t) return { value: null, error: null };
   const x = Number(t);
-  if (!Number.isFinite(x) || x < 0 || x > 100) return { value: null, error: "Enter a percentage from 0 to 100." };
-  return { value: Number((x / 100).toPrecision(12)), error: null };
+  if (!Number.isFinite(x)) return { value: null, error: "Enter a percentage from 0 to 100." };
+  // Out of range: refused, but kept on the diagram (as `invalid`) so its check fails and stops the
+  // calculation, instead of the last good value quietly standing in for what was typed.
+  if (x < 0 || x > 100) return { value: null, invalid: roundSig(x / 100, 12), error: "Enter a percentage from 0 to 100." };
+  return { value: roundSig(x / 100, 12), error: null };
 }
-export const percentText = (v) => (finite(v) ? String(Number((Number(v) * 100).toPrecision(6))) : "");
+export const percentText = (v) => (finite(v) ? String(roundSig(Number(v) * 100, 6)) : "");
 
 export function parseNumber(text, { positive = false, max = null } = {}) {
-  const t = String(text ?? "").trim();
+  const t = ungroup(String(text ?? "").trim());
   if (!t) return { value: null, error: null };
   const x = Number(t);
   if (!Number.isFinite(x) || x < 0 || (positive && x === 0) || (max != null && x > max)) {
@@ -344,4 +361,19 @@ export function planCounts(rows) {
     withDuty: rows.filter((r) => hasDuty(r.data) && Number(r.data.duty) < 1).length,
     problems: rows.filter((r) => rowProblems(r.data).length > 0).length,
   };
+}
+
+// One proof-test interval for every block of a safety function: a tested block keeps its test's other
+// settings (its cover, its time), the rest get a test. A block whose task is read from the tree is left.
+//   nodes     the diagram's nodes; interval  in the diagram's unit; skip  ids to leave
+export function testEvery(nodes, interval, skip = []) {
+  const rows = new Set(planRows(nodes).map((r) => r.id).filter((id) => !skip.includes(id)));
+  return nodes.map((n) => (rows.has(n.id)
+    ? { ...n, data: setInterval(n.data?.inspection ? n.data : setTask(n.data || {}, "test"), interval, "calendar") } : n));
+}
+// The interval they all share now, or null.
+export function sharedTest(nodes, skip = []) {
+  const rows = planRows(nodes).filter((r) => !skip.includes(r.id));
+  const first = rows[0]?.data?.inspection?.interval ?? null;
+  return first != null && rows.every((r) => r.data?.inspection?.interval === first && intervalBasis(r.data) !== "operating") ? first : null;
 }

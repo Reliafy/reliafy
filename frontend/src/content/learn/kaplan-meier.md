@@ -4,6 +4,7 @@ description: "The Kaplan–Meier curve shows the fraction of units still running
 cta_text: "Reliafy fits Kaplan–Meier and the other non-parametric estimators to your life data, units still running counted, beside Weibull and the other distributions. Free to start."
 cta_label: "Plot your own data"
 cta_href: "/weibull-analysis-software"
+cta_start: "/models/new?mode=paste"
 ---
 
 **The Kaplan–Meier curve is the fraction of units still running at each age,

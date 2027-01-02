@@ -1,19 +1,23 @@
 // Test planning › Sequential test: test, count failures as they come, and
 // stop as soon as the evidence is clear either way (Wald's sequential test,
 // stopped at the fixed-length test with the same risks).
+import { RunButton } from "./ToolPage.jsx";
 import { useState } from "react";
 import Plot from "./Plot.jsx";
 import SegmentedControl from "./ui/SegmentedControl.jsx";
-import { Assumptions, ComputeButton, Field, PlanAnswer, TestPlanPythonButton, usePlan } from "./TestPlanShared.jsx";
+import { Assumptions, Field, PlanAnswer, PlanAnswerFor, TestPlanPythonButton, usePlan } from "./TestPlanShared.jsx";
 import SaveAnalysisButton from "./SaveAnalysisButton.jsx";
-import { formatNumber, formatWithUnit } from "../format.js";
+import { formatNumber, formatPercentDecimals, formatWithUnit } from "../format.js";
 import { DANGER, INK, SUCCESS, SURFACE, fitLine } from "../plotTheme.js";
 import { given, num } from "../testPlanning.js";
+import { samePlan, sequentialForm } from "../savedPlans.js";
 import PercentField from "./PercentField.jsx";
 import { readPercents } from "../percentForms.js";
 import { unitInText } from "./unitText.js";
+import Callout from "./ui/Callout.jsx";
+import { CardHeader } from "./ui/Card.jsx";
 
-const pct = (p) => (p == null ? "—" : `${(p * 100).toFixed(1).replace(/\.0$/, "")}%`);
+const pct = (p) => (p == null ? "—" : formatPercentDecimals(p, { decimals: 1, trim: true }));
 
 function BoundaryChart({ result }) {
   const b = result.boundaries;
@@ -74,8 +78,8 @@ function OcCharts({ result }) {
   const expectedAt = [result.expected.at_target, result.expected.at_good];
   return (
     <>
-      <h3 className="demo-h">Operating characteristic</h3>
-      <p className="rs-note">
+      <CardHeader level={3} spaced title="Operating characteristic" />
+      <p className="text-muted sm mt-1 mb-0">
         The chance a design passes, against how good it really is. At the target it is the consumer&apos;s risk; one
         minus it at the good design is the producer&apos;s risk.
       </p>
@@ -88,8 +92,8 @@ function OcCharts({ result }) {
         layout={{ height: 300, xaxis: { title: { text: xTitle } },
           yaxis: { title: { text: "Chance of passing" }, range: [0, 1.04], tickformat: ".0%" } }}
       />
-      <h3 className="demo-h">How long it runs</h3>
-      <p className="rs-note">
+      <CardHeader level={3} spaced title="How long it runs" />
+      <p className="text-muted sm mt-1 mb-0">
         The average {mtbf ? "test time" : "number of units"} before the test decides, against how good the design
         really is. Designs near the middle take longest; clearly good or clearly bad ones are decided quickly.
       </p>
@@ -151,24 +155,26 @@ export function SequentialResult({ result, actions = null }) {
   );
 }
 
-export default function SequentialTestPlan() {
-  const [method, setMethod] = useState("mtbf");
-  const [target, setTarget] = useState("1000");
-  const [good, setGood] = useState("2000");
-  const [rTarget, setRTarget] = useState("90");
-  const [rGood, setRGood] = useState("97");
-  const [confidence, setConfidence] = useState("90");
-  const [producerRisk, setProducerRisk] = useState("10");
-  const [unit, setUnit] = useState("hours");
-  const [failuresSeen, setFailuresSeen] = useState("");
-  const [seen, setSeen] = useState("");
-  const { result, inputs, error, loading, run } = usePlan("sequential");
+export default function SequentialTestPlan({ saved = null }) {
+  // A saved plan opened again (?saved=) starts the form with its own inputs.
+  const [start] = useState(() => (saved ? sequentialForm(saved.inputs) : {}));
+  const [method, setMethod] = useState(start.method ?? "mtbf");
+  const [target, setTarget] = useState(start.target ?? "1000");
+  const [good, setGood] = useState(start.good ?? "2000");
+  const [rTarget, setRTarget] = useState(start.rTarget ?? "90");
+  const [rGood, setRGood] = useState(start.rGood ?? "97");
+  const [confidence, setConfidence] = useState(start.confidence ?? "90");
+  const [producerRisk, setProducerRisk] = useState(start.producerRisk ?? "10");
+  const [unit, setUnit] = useState(start.unit ?? "hours");
+  const [failuresSeen, setFailuresSeen] = useState(start.failuresSeen ?? "");
+  const [seen, setSeen] = useState(start.seen ?? "");
+  const { result, inputs, error, loading, run } = usePlan("sequential", saved);
   const mtbf = method === "mtbf";
 
   const pcts = readPercents("sequential", { rTarget, rGood, confidence, producerRisk },
     ["confidence", "producerRisk", ...(mtbf ? [] : ["rTarget", "rGood"])]);
   const f = pcts.fractions;
-  const compute = () => {
+  const request = () => {
     const body = { method, confidence: f.confidence, producer_risk: f.producerRisk };
     if (mtbf) Object.assign(body, { mtbf: num(target), good_mtbf: num(good), unit: unit.trim() || null });
     else Object.assign(body, { reliability: f.rTarget, good_reliability: f.rGood });
@@ -177,19 +183,20 @@ export default function SequentialTestPlan() {
       if (mtbf) body.time_seen = num(seen);
       else body.units_seen = num(seen);
     }
-    run(body);
+    return body;
   };
+  const stale = !!result && !samePlan(request(), inputs);
 
   return (
     <div className="strategy-tool">
-      <p className="tp-explain">
+      <p className="tp-explain text-muted">
         A sequential test checks the evidence after every failure (and as test time builds up) and stops as soon
         as it is clear. Cross the green line and the design passes; cross the red line and it fails. On average
         it needs much less testing than a fixed-length test with the same risks, but you don&apos;t know the length
         in advance, so plan for the longest.
       </p>
       <div className="strategy-form">
-        <div className="demo-toggles">
+        <div className="demo-toggles stack gap-4">
           <SegmentedControl
             label="Test type"
             showLabel
@@ -214,11 +221,12 @@ export default function SequentialTestPlan() {
               <PercentField label="A good design's reliability" value={rGood} onChange={setRGood} check={pcts.checks.rGood} />
             </>
           )}
-          <PercentField label="Confidence" value={confidence} onChange={setConfidence} check={pcts.checks.confidence} />
+          <PercentField label="Confidence" value={confidence} onChange={setConfidence} check={pcts.checks.confidence}
+                        hint="One-sided: 100% − the consumer's risk" />
           <PercentField label="Producer's risk" value={producerRisk} onChange={setProducerRisk} check={pcts.checks.producerRisk} />
         </div>
         <div className="strategy-costs">
-          <Field label="Failures so far (optional)" value={failuresSeen} onChange={setFailuresSeen} min="0" step="1" />
+          <Field label="Failures so far" optional value={failuresSeen} onChange={setFailuresSeen} min="0" step="1" />
           <Field
             label={mtbf ? "Total test time so far" : "Units tested so far"}
             value={seen}
@@ -226,23 +234,25 @@ export default function SequentialTestPlan() {
             min="0"
             placeholder="optional"
           />
-          <ComputeButton loading={loading} onClick={compute} disabled={!pcts.ready} />
         </div>
-        <p className="hint">
+        <p className="text-muted">
           The consumer&apos;s risk (one minus the confidence) is the chance a design only as good as the target
           passes. The producer&apos;s risk is the chance a good design fails. The closer the good design is to the
           target, the longer any test must run to tell them apart.
         </p>
+        <RunButton onClick={() => run(request())} busy={loading} stale={stale} disabled={!pcts.ready} />
       </div>
 
-      {error && <div className="error">{error}</div>}
+      {error && <Callout tone="danger">{error}</Callout>}
       {result && (
-        <SequentialResult result={result} actions={inputs && (
-          <div className="row tp-actions">
-            <SaveAnalysisButton kind="sequential_test" inputs={inputs} defaultName={seqName(inputs)} />
-            <TestPlanPythonButton kind="sequential" inputs={inputs} />
-          </div>
-        )} />
+        <PlanAnswerFor stale={stale}>
+          <SequentialResult result={result} actions={inputs && (
+            <div className="row tp-actions">
+              <SaveAnalysisButton kind="sequential_test" inputs={inputs} defaultName={seqName(inputs)} />
+              <TestPlanPythonButton kind="sequential" inputs={inputs} />
+            </div>
+          )} />
+        </PlanAnswerFor>
       )}
     </div>
   );

@@ -87,7 +87,38 @@ def _u(result: dict) -> str:
 # Demonstration test
 # ---------------------------------------------------------------------------
 
+def _finished(result: dict) -> tuple[list[str], list[str]]:
+    """A finished test read back: what its units (or total time) and failures show."""
+    alpha = 1.0 - float(result["confidence"])
+    mtbf = result["method"] == "mtbf"
+    target = result["mtbf"] if mtbf else result["reliability"]
+    lines = [*px.comment("The finished test."), f"failures = {int(result['failures'])}"]
+    if mtbf:
+        ext = ", failure_terminated=True" if result.get("failure_terminated") else ""
+        lines += [f"total = {px.num(result['total_test_time'])}  # total test time, every unit's added up",
+                  f"ALPHA = {px.num(alpha)}  # 1 - confidence", f"UNIT = {_u(result)}", "",
+                  f"print_value('MTBF shown', tp.demonstrated_mtbf(total, failures, alpha_ci=ALPHA{ext}), UNIT)"]
+        if result["best_estimate"] is not None:
+            lines.append("print_value('Best estimate', total / failures, UNIT)")
+        passes = f"tp.mtbf_pass_probability(TARGET, total, failures{ext})"
+    else:
+        k, beta = float(result["test_multiple"]), result.get("shape")
+        ext = f", test_multiple={px.num(k)}, shape={px.num(beta)}" if k != 1.0 else ""
+        lines += [f"units = {int(result['units'])}", f"ALPHA = {px.num(alpha)}  # 1 - confidence", "",
+                  f"print_value('Reliability shown', tp.demonstrated_reliability(units, failures, alpha_ci=ALPHA{ext}))",
+                  "print_value('Best estimate', (1 - failures / units)"
+                  + (f" ** (1 / {px.num(k)} ** {px.num(beta)})" if k != 1.0 else "") + ")"]
+        passes = f"tp.demonstration_pass_probability(TARGET, units, failures{ext})"
+    if target is not None:
+        lines += [f"TARGET = {px.num(target)}",
+                  "# One minus the chance a design only at the target does this well.",
+                  f"print_value('Confidence in the target', 1 - {passes})"]
+    return ["It reads a test that is over: the failures seen, not the failures allowed."], lines
+
+
 def _demonstration(body: dict, result: dict) -> tuple[list[str], list[str]]:
+    if result.get("finished"):
+        return _finished(result)
     c = float(result["confidence"])
     alpha = 1.0 - c  # the demonstration engine's significance level
     r = int(result["failures"])
@@ -407,6 +438,14 @@ def _accelerated(body: dict, result: dict) -> tuple[list[str], list[str]]:
     d = result["distribution_id"]
     alpha = tp_service._alpha(body.get("confidence"))
     lm_key = result["life_model"]  # SurPyval's name for the life-stress model
+    # The answer's stresses are in the unit said (°C for a thermal model given °C);
+    # SurPyval's thermal models read kelvin, so the script works in kelvin and prints °C.
+    celsius = result.get("life_model_id") in tp_service._THERMAL and result.get("stress_unit") == "°C"
+    off = 273.15 if celsius else 0.0
+
+    def kelvin(v) -> str:
+        return px.num(float(v) + off)
+
     common = (f"use_stress=USE_STRESS, censor_time=TEST_LENGTH, p={px.num(result['p'])}, alpha_ci=ALPHA")
     lines = [
         _dist_line(d),
@@ -416,14 +455,16 @@ def _accelerated(body: dict, result: dict) -> tuple[list[str], list[str]]:
         f"LIFE_MODEL = accelerated_life.LIFE_MODELS[{lm_key!r}]",
         f"LIFE_PARAMS = {px.literal({k: float(v) for k, v in result['life_params'].items()})}",
         f"SHAPE = {px.num(result['shape'])}  # Weibull beta or lognormal sigma, the same at every stress",
-        f"USE_STRESS = {px.num(result['use_stress'])}  # where the life is estimated",
+        f"USE_STRESS = {kelvin(result['use_stress'])}  # where the life is estimated"
+        + (f" ({px.num(result['use_stress'])} °C in kelvin)" if celsius else ""),
+        *(["KELVIN = 273.15  # the stresses are temperatures in kelvin; printed back in °C"] if celsius else []),
         f"TEST_LENGTH = {px.num(result['censor_time'])}  # every unit runs this long",
         f"ALPHA = {px.num(alpha)}  # 1 - confidence",
         f"UNIT = {_u(result)}",
         "",
     ]
     if result["mode"] == "plan":
-        hi = tp_service._stress(body.get("high_stress"), "Highest stress")
+        hi = tp_service._stress(body.get("high_stress"), "Highest stress") + off
         n = _demo_count(body.get("units"), "Units on test", 2, 100_000)
         k = len(result["stresses"])
         alloc = body.get("allocation")
@@ -442,13 +483,13 @@ def _accelerated(body: dict, result: dict) -> tuple[list[str], list[str]]:
         lines += [
             *px.comment("The precision of the test you propose: these stresses, these units at each."),
             f"plan = tp.accelerated_test_precision(DIST, LIFE_MODEL, LIFE_PARAMS, SHAPE, "
-            f"stresses={px.literal([float(s) for s in result['stresses']])}, "
+            f"stresses={px.literal([float(s) + off for s in result['stresses']])}, "
             f"units={px.literal([int(u) for u in result['units']])}, {common})",
         ]
     lines += [
         "",
         "for i, (s, u, f) in enumerate(zip(plan.stresses, plan.units, plan.expected_failures), start=1):",
-        "    print_value(f'Stress {i}', s)",
+        "    print_value(f'Stress {i}', s - KELVIN)" if celsius else "    print_value(f'Stress {i}', s)",
         "    print_value(f'Units at stress {i}', u)",
         "    print_value(f'Expected failures at stress {i}', f)",
         "print_value('Expected failures in all', sum(plan.expected_failures))",
@@ -483,6 +524,36 @@ def _comparison(body: dict, result: dict) -> tuple[list[str], list[str]]:
         f"ALTERNATIVE = {alt!r}",
         "",
     ]
+    gs = result.get("group_sequential")
+    if gs:
+        spending = tp_service.GS_BOUNDARIES[gs["boundary"]][0]
+        lines += [
+            *px.comment("Two groups (new and old design) followed together; the new design's failure rate is "
+                        "HAZARD_RATIO times the old's. The failures are looked at LOOKS times as they come in, "
+                        "with stopping boundaries that keep the overall level."),
+            f"HAZARD_RATIO = {px.num(result['hazard_ratio'])}",
+            f"EVENT_PROBABILITY = {px.num(result['event_probability'])}  # chance a unit fails during the study",
+            f"RATIO = {px.num(result['allocation_ratio'])}  # new units per old unit",
+            f"LOOKS = {int(gs['looks'])}  # equally spaced looks at the failures",
+            f"BOUNDARY = {spending!r}",
+            f"FUTILITY = {spending!r}  # also stop early when the change is clearly not coming"
+            if gs["futility"] else "FUTILITY = None  # no futility stop",
+            "",
+            "design = tp.logrank_group_sequential(HAZARD_RATIO, LOOKS, POWER, alpha_ci=ALPHA, ratio=RATIO, "
+            "alternative=ALTERNATIVE, efficacy=BOUNDARY, futility=FUTILITY, event_probability=EVENT_PROBABILITY)",
+            "n_new, n_old = design.n",
+            "",
+            "print(design)  # the boundaries at each look",
+            "print()",
+            "print_value('Most failures', design.max_events)",
+            "print_value('Failures for a single analysis', int(np.ceil(design.fixed_events - 1e-9)))",
+            "print_value('New units', n_new)",
+            "print_value('Old units', n_old)",
+            "print_value('Power', design.power)",
+            "print_value('Expected failures at the stop, with the change', design.expected_events['alternative'])",
+            "print_value('Expected failures at the stop, without it', design.expected_events['null'])",
+        ]
+        return ["A group-sequential log-rank test of two groups, old and new, run side by side."], lines
     if result["kind"] == "logrank":
         lines += [
             *px.comment("Two groups (new and old design) followed together; the new design's failure rate is "

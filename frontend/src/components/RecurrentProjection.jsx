@@ -4,19 +4,28 @@ import { getRecurrentProjection, runRecurrentProjection } from "../api.js";
 import { unitInText } from "./unitText.js";
 import ResultSummary, { ResultDetails } from "./ui/ResultSummary.jsx";
 import { ScrollCard, TablePanel } from "./model/ModelLayouts.jsx";
+import Panel from "./Panel.jsx";
+import Field from "./ui/Field.jsx";
+import QuantityInput from "./ui/QuantityInput.jsx";
+import { TextInput } from "./ui/Controls.jsx";
 import Loading from "./ui/Loading.jsx";
+import { formatNumber, formatPlain } from "../format.js";
+import { projectionStats } from "../recurrentResults.js";
+import Callout, { InlineError } from "./ui/Callout.jsx";
+import EmptyState from "./ui/EmptyState.jsx";
+import ColumnTip from "./ui/ColumnTip.jsx";
 
 const fmt = (v, d = 4) =>
   v == null || !Number.isFinite(v)
     ? "—"
     : Math.abs(v) >= 1e-6 || v === 0
-    ? Number(v).toLocaleString(undefined, { maximumSignificantDigits: d })
-    : Number(v).toExponential(2);
+    ? formatPlain(v, { sig: d })
+    : formatNumber(v, { sig: 3 });
 
 const KIND_OPTIONS = [
-  { value: "A", label: "A — not fixed" },
-  { value: "BD", label: "BD — fixed after the test" },
-  { value: "BC", label: "BC — fixed during the test" },
+  { value: "A", label: "Not fixed (A)" },
+  { value: "BD", label: "Fixed after the test (BD)" },
+  { value: "BC", label: "Fixed during the test (BC)" },
 ];
 
 // Rows of the mode table from the data's modes and any saved settings.
@@ -41,7 +50,8 @@ function initialRows(modes, settings, defaultFef) {
 // quick; saved with the model when the viewer can edit it. Laid out for the
 // model frame's Plan ahead tab: the inputs and the modes on the left (the
 // table scrolls inside its card), the answer on the right.
-export default function RecurrentProjection({ modelId, unit: rawUnit }) {
+// ``fitted``: the model's own MTBF now (the page's heading), when it is a Crow-AMSAA fit.
+export default function RecurrentProjection({ modelId, unit: rawUnit, fitted = null }) {
   const unit = rawUnit ? String(rawUnit).toLowerCase() : rawUnit;
   const [view, setView] = useState(null);
   const [modeColumn, setModeColumn] = useState("");
@@ -73,7 +83,7 @@ export default function RecurrentProjection({ modelId, unit: rawUnit }) {
   useEffect(() => { load(null); }, [modelId]); // eslint-disable-line react-hooks/exhaustive-deps
 
   if (!view) {
-    return error ? <div className="error" role="alert">{error}</div> : <Loading />;
+    return error ? <Callout tone="danger">{error}</Callout> : <Loading />;
   }
 
   const setRow = (idx, key, value) => setRows((rs) => rs.map((r, i) => (i === idx ? { ...r, [key]: value } : r)));
@@ -103,14 +113,14 @@ export default function RecurrentProjection({ modelId, unit: rawUnit }) {
 
   const table = rows.length > 0 && (
     <ScrollCard title="Failure modes" sub="mark how each is fixed" className="gp-card">
-      <table className="lib-table gp-table">
+      <table className="table">
         <thead>
           <tr>
             <th>Mode</th>
             <th className="num">Failures</th>
             <th className="num">First{unit ? ` (${String(unit).toLowerCase()})` : ""}</th>
             <th>Fix</th>
-            <th className="num" title="Fix-effectiveness factor: the share of a BD mode's failures the fix removes">FEF</th>
+            <th className="num">FEF <ColumnTip about="FEF">Fix-effectiveness factor: the share of a BD mode's failures the fix removes</ColumnTip></th>
             {result && <th className="num">Intensity</th>}
             {result && <th className="num">After fix</th>}
           </tr>
@@ -128,11 +138,11 @@ export default function RecurrentProjection({ modelId, unit: rawUnit }) {
                           onChange={(v) => setRow(idx, "kind", v)} />
                 </td>
                 <td className="num">
-                  <input className="cell-input gp-fef" type="number" inputMode="decimal" min="0" max="1" step="0.05"
-                         aria-label={`Fix effectiveness for ${r.label}`}
-                         value={r.kind === "BD" ? r.fef : ""} disabled={r.kind !== "BD"}
-                         placeholder={r.kind === "BD" ? "0.7" : "—"}
-                         onChange={(e) => setRow(idx, "fef", e.target.value)} />
+                  <TextInput size="compact" className="gp-fef" type="number" inputMode="decimal" min="0" max="1" step="0.05"
+                             aria-label={`Fix effectiveness for ${r.label}`}
+                             value={r.kind === "BD" ? r.fef : ""} disabled={r.kind !== "BD"}
+                             placeholder={r.kind === "BD" ? "0.7" : "—"}
+                             onChange={(e) => setRow(idx, "fef", e.target.value)} />
                 </td>
                 {result && <td className="num">{m ? fmt(m.intensity, 3) : "—"}</td>}
                 {result && (
@@ -153,80 +163,63 @@ export default function RecurrentProjection({ modelId, unit: rawUnit }) {
       className="rec-plan-panel growth-projection"
       main={
         <>
-          <section className="gof-card mf-flex-none rec-plan-form" aria-labelledby="gp-title">
-            <div className="gofh mf-card-head">
-              <h3 className="mf-card-title" id="gp-title">Reliability growth projection</h3>
-              <span className="gof-sub">AMSAA-Crow, MIL-HDBK-189C</span>
-            </div>
-            <p className="mf-note">
-              The MTBF once the fixes found in the test are in. Mark each failure mode A (not fixed), BD (fixed after
-              the test) or BC (fixed during it).
+          <Panel mode="inline" compact className="mf-flex-none rec-plan-form" title="Reliability growth projection"
+                 sub="AMSAA-Crow, MIL-HDBK-189C">
+            <p className="text-muted sm mf-pad">
+              The MTBF once the fixes found in the test are in. Say how each failure mode is fixed: each starts as not
+              fixed.
             </p>
             {view.available && (
               <div className="strategy-costs rec-plan-inputs">
-                <label className="calc-t">
-                  <span>Failure-mode column</span>
+                <Field size="compact" label="Failure-mode column">
                   <Select
                     value={modeColumn}
                     onChange={(v) => { setModeColumn(v); setResult(null); load(v); }}
                     placeholder="Choose a column…"
                     options={(view.columns || []).map((c) => ({ value: c, label: c }))}
                   />
-                </label>
-                <label className="calc-t" title="Every system is counted from 0 to the same time T. Blank: each system's own end of record when they all match, else the earliest one. Systems whose record stops before T are left out; failures after it too.">
-                  <span>End of test, T{u ? ` (${unit})` : ""}</span>
-                  <input type="number" inputMode="decimal" min="0" step="any" value={testEnd} placeholder="from the data"
-                         onChange={(e) => setTestEnd(e.target.value)} />
-                </label>
+                </Field>
+                <Field size="compact" label="End of test, T" title="Every system is counted from 0 to the same time T. Blank: each system's own end of record when they all match, else the earliest one. Systems whose record stops before T are left out; failures after it too.">
+                  <QuantityInput min="0" value={testEnd} placeholder="from the data" chars={12} suffix={unit || null}
+                                 onChange={setTestEnd} />
+                </Field>
                 <button onClick={run} disabled={loading || !rows.length || badFef || !!unlabelled}>
                   {loading ? "Projecting…" : "Project MTBF"}
                 </button>
               </div>
             )}
-            {!view.available && <p className="mf-note">{view.reason}</p>}
-            {view.available && view.reason && <p className="mf-note">{view.reason}</p>}
+            {!view.available && <p className="text-muted sm mf-pad">{view.reason}</p>}
+            {view.available && view.reason && <p className="text-muted sm mf-pad">{view.reason}</p>}
             {unlabelled && (
-              <p className="mf-note fleet-alert-warn">
+              <InlineError warning role={null} className="mf-pad">
                 {unlabelled.failures} failure{unlabelled.failures === 1 ? " has" : "s have"} no mode: every failure
                 needs one to project growth.
-              </p>
+              </InlineError>
             )}
             {(badFef || saved != null) && (
-              <p className="mf-note" role="status">
+              <p className="text-muted sm mf-pad" role="status">
                 {badFef ? "Each fix-effectiveness factor is from 0 to 1. " : ""}
                 {saved === true ? "Saved with the model." : saved === false ? "Not saved: you can view this model but not edit it." : ""}
               </p>
             )}
-          </section>
+          </Panel>
           {table}
         </>
       }
       side={
         <>
-          {error && <div className="error" role="alert">{error}</div>}
+          {error && <Callout tone="danger">{error}</Callout>}
           {result ? (
             <>
+              {result.limit?.text && <Callout tone="warning" role={null}>{result.limit.text}</Callout>}
               <ResultSummary
-                tone={result.basis_note || view.basis_note ? "caveat" : "neutral"}
-                sentence={
-                  <>
-                    With these fixes in, MTBF reaches about <b>{fmt(result.projected?.mtbf)}{ut && ` ${ut}`}</b>.
-                  </>
-                }
-                stats={[
-                  {
-                    label: `Average over the test${u && ` (${unit})`}`,
-                    value: fmt(result.demonstrated?.mtbf),
-                    hint: "Test time ÷ failures",
-                  },
-                  { label: `Projected MTBF${u && ` (${unit})`}`, value: fmt(result.projected?.mtbf) },
-                  { label: `Growth potential${u && ` (${unit})`}`, value: fmt(result.growth_potential?.mtbf) },
-                ]}
+                tone={result.basis_note || view.basis_note || result.limit ? "caveat" : "neutral"}
+                stats={projectionStats(result, u ? unit : "", fmt, fitted)}
               >
                 {[result.basis_note || view.basis_note, result.common_end?.text].filter(Boolean).join(" ") || null}
               </ResultSummary>
               <ResultDetails>
-                <p className="rs-note">
+                <p className="text-muted sm mt-1 mb-0">
                   {result.systems} system{result.systems === 1 ? "" : "s"} to T = {fmt(result.T)}{u && ` ${ut}`}:{" "}
                   {result.failures?.A ?? 0} A, {result.failures?.BC ?? 0} BC and {result.failures?.BD ?? 0} BD
                   failures ({result.n_bd_modes} BD mode{result.n_bd_modes === 1 ? "" : "s"}, mean FEF{" "}
@@ -234,7 +227,7 @@ export default function RecurrentProjection({ modelId, unit: rawUnit }) {
                   {fmt(result.new_mode_intensity, 3)}{perUnit}; the projection allows for the ones not seen yet,
                   which these fixes don’t reach.
                 </p>
-                <p className="rs-note">
+                <p className="text-muted sm mt-1 mb-0">
                   Projected intensity {fmt(result.projected?.intensity, 3)} = {fmt(result.components?.unfixed, 3)} not
                   fixed (A{result.failures?.BC ? " and BC" : ""}) + {fmt(result.components?.bd_residual, 3)} left by the
                   BD fixes + {fmt(result.components?.unseen_bd, 3)} from BD modes not yet seen.
@@ -245,9 +238,7 @@ export default function RecurrentProjection({ modelId, unit: rawUnit }) {
               </ResultDetails>
             </>
           ) : view.available ? (
-            <div className="rec-plan-empty">
-              <p className="muted-line">Mark how each failure mode is fixed, then press <b>Project MTBF</b> to see the MTBF the fixes reach.</p>
-            </div>
+            <EmptyState className="rec-plan-before" body={<>Mark how each failure mode is fixed, then press <b>Project MTBF</b> to see the MTBF the fixes reach.</>} />
           ) : null}
         </>
       }

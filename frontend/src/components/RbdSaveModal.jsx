@@ -1,55 +1,61 @@
 import { useState } from "react";
-import Modal from "./Modal.jsx";
-import { ErrorNotice } from "./StorageCap.jsx";
+import FormModal from "./ui/FormModal.jsx";
+import Button from "./ui/Button.jsx";
+import { CapDialog, ErrorNotice, LastPlaceNote, NewCapNotice, usePlaces } from "./StorageCap.jsx";
+import { isCapRefusal } from "../plan.js";
+import { RBD_PICTURE_EVENT } from "../rbdBuilderOps.js";
+import { RBDS_PATH } from "../navigation.js";
+import Field from "./ui/Field.jsx";
+import { TextInput } from "./ui/Controls.jsx";
 
 // Name and save the current RBD — or (``asNew``) a copy of it under a new id.
+// ``toShare``: saved because Share was pressed: a link needs something kept to point at.
 // ``initialError``: why a straight save of a named diagram failed (#303) — the
 // Error itself, so a save refused at the Free limit shows the upgrade card.
-export default function RbdSaveModal({ initialName, onClose, onSubmit, asNew = false, initialError = null }) {
+// A refusal at the Free limit (now or on this save) shows that card; any other
+// refusal shows in FormModal's one error place.
+export default function RbdSaveModal({ initialName, onClose, onSubmit, asNew = false, toShare = false, initialError = null }) {
   const [name, setName] = useState(initialName || "");
-  const [saving, setSaving] = useState(false);
-  const [error, setError] = useState(initialError);
+  const [cap, setCap] = useState(initialError && isCapRefusal(initialError) ? initialError : null);
+  const [earlier, setEarlier] = useState(initialError && !isCapRefusal(initialError) ? initialError : null);
+
+  // No place left for it, or the Free plan's last one, said before it's taken.
+  const { hit: full, last } = usePlaces("rbds");
 
   const submit = async () => {
-    if (!name.trim()) return;
-    setSaving(true);
-    setError(null);
+    setCap(null);
+    setEarlier(null);
     try {
       await onSubmit(name.trim());
     } catch (e) {
-      setError(e);
-      setSaving(false);
+      if (isCapRefusal(e)) { setCap(e); return; }
+      throw e;
     }
   };
 
-  const footer = (
-    <>
-      <span className="hint">
-        {asNew ? "A separate copy: this diagram stays as it was last saved." : "Saved RBDs can be embedded as sub-systems."}
-      </span>
-      <div className="row m-0">
-        <button className="secondary" onClick={onClose} disabled={saving}>
-          Cancel
-        </button>
-        <button onClick={submit} disabled={saving || !name.trim()}>
-          {saving ? "Saving…" : asNew ? "Save as new" : "Save RBD"}
-        </button>
-      </div>
-    </>
-  );
-
+  const title = asNew ? "Save as new RBD" : toShare ? "Save the RBD to share it" : "Save RBD";
+  if (full) {
+    // The picture needs no saving, and is drawn from the canvas behind this.
+    const picture = () => { onClose(); window.dispatchEvent(new CustomEvent(RBD_PICTURE_EVENT, { detail: "png" })); };
+    return (
+      <CapDialog title={title} onClose={onClose} closeLabel="Keep working"
+                 list={full.viewOnly ? null : { to: RBDS_PATH, label: "Open your RBDs to delete one" }}
+                 actions={<Button variant="secondary" onClick={picture}>Download picture</Button>}>
+        <NewCapNotice kind="rbds" hit={full} can="draw one and calculate it here" />
+      </CapDialog>
+    );
+  }
   return (
-    <Modal title={asNew ? "Save as new RBD" : "Save RBD"} onClose={onClose} locked={saving} footer={footer}>
-      <ErrorNotice error={error} />
-      <input
-        className="save-name"
-        type="text"
-        autoFocus
-        placeholder="RBD name"
-        value={name}
-        onChange={(e) => setName(e.target.value)}
-        onKeyDown={(e) => e.key === "Enter" && submit()}
-      />
-    </Modal>
+    <FormModal title={title} className="modal-sm" submitLabel={asNew ? "Save as new" : toShare ? "Save and share" : "Save RBD"} submitOnEnter
+               canSubmit={!!name.trim()} missing={name.trim() ? null : "Give the RBD a name to save it."}
+               note={asNew ? "A separate copy: this diagram stays as it was last saved." : toShare ? "Next: make the link." : "Saved RBDs can be embedded as sub-systems."}
+               onClose={onClose} onSubmit={submit}>
+      {!cap && <NewCapNotice kind="rbds" hit={null} />}
+      {!cap && <LastPlaceNote last={last} />}
+      <ErrorNotice error={cap || earlier} />
+      <Field label="Name">
+        <TextInput autoFocus value={name} onChange={(e) => setName(e.target.value)} />
+      </Field>
+    </FormModal>
   );
 }

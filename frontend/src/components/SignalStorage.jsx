@@ -1,7 +1,11 @@
 import { useEffect, useState } from "react";
 import { getSignalStorage, setSignalStorageCap } from "../api.js";
 import { fmtMB } from "../signals.js";
+import { formatCount } from "../format.js";
+import Field from "./ui/Field.jsx";
+import { TextInput } from "./ui/Controls.jsx";
 
+import Card from "./ui/Card.jsx";
 // What the workspace's snapshots take up, with an optional warning level.
 // It only warns: nothing is ever deleted. Shown once there is something stored.
 
@@ -28,9 +32,9 @@ export default function SignalStorage({ refresh }) {
     }
   };
   return (
-    <div className={`sg-storage${st.over_cap ? " sg-over" : ""}`} role={st.over_cap ? "alert" : "status"}>
+    <Card size="inner" pad="sm" className={`sg-storage text-muted sm${st.over_cap ? " sg-over" : ""}`} role={st.over_cap ? "alert" : "status"}>
       <span>
-        Snapshots in this workspace: <strong>{st.snapshots.toLocaleString("en-GB")}</strong> using <strong>{fmtMB(st.bytes)}</strong>
+        Snapshots in this workspace: <strong>{formatCount(st.snapshots)}</strong> using <strong>{fmtMB(st.bytes)}</strong>
         {st.cap_mb ? <> of the {st.cap_mb} MB warning level</> : null}.
       </span>
       {st.over_cap && <strong> Over the level you set. Nothing is deleted: this is a reminder to decide what to keep.</strong>}
@@ -39,16 +43,16 @@ export default function SignalStorage({ refresh }) {
           {st.cap_mb ? "Change the warning level" : "Warn me at a size"}
         </button>
       ) : (
-        <form className="sg-inline-row" onSubmit={(e) => { e.preventDefault(); save(cap === "" ? null : Number(cap)); }}>
-          <label className="sg-field">Warn above (MB)
-            <input type="number" inputMode="decimal" min="1" step="any" value={cap} onChange={(e) => setCap(e.target.value)} placeholder="no warning" />
-          </label>
+        <form className="cluster items-end" onSubmit={(e) => { e.preventDefault(); save(cap === "" ? null : Number(cap)); }}>
+          <Field label="Warn above (MB)" size="compact">
+            <TextInput type="number" inputMode="decimal" min="1" step="any" value={cap} onChange={(e) => setCap(e.target.value)} placeholder="no warning" />
+          </Field>
           <button type="submit" className="sm">Save</button>
           {st.cap_mb && <button type="button" className="secondary sm" onClick={() => save(null)}>Turn off</button>}
           <button type="button" className="ghost sm" onClick={() => setEditing(false)}>Cancel</button>
         </form>
       )}
       {err && <span className="sg-bad" role="alert"> {err}</span>}
-    </div>
+    </Card>
   );
 }

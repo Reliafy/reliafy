@@ -18,14 +18,11 @@ in in order. Up to :data:`MAX_OWN_UNITS` units take a model of their own.
 (0.17): a spare that fails to start is skipped and the next one is tried, on
 cold, warm and hot standby alike.
 
-What RePyability (0.18 and 0.19) works out, and so what Reliafy offers free: exactly or
-numerically every arrangement of exponential units (a Markov chain), cold
-standby of identical units or with at most 2 running, warm or hot standby
-with one running, and hot standby whose spares always start. Where it has no
-exact reliability (warm standby with ``k >= 2`` of other lives, cold standby
-of different units with ``k >= 3``, hot standby with ``k >= 2`` and spares
-that may fail to start) the library's own ``is_simulated`` says so, and the
-block is refused in its words, with the offer to simulate it: a block with
+What RePyability (0.23) works out, and so what Reliafy offers free: exactly or
+numerically, every arrangement but one of many units that differ (four
+running and more than about five different spares, say). There the library's
+own ``is_simulated`` says so, and the
+block is refused in plain words, with the offer to simulate it: a block with
 ``"simulate": true`` is then simulated (:class:`SimulatedStandby`, from
 ``StandbyModel.random``) where the caller allows it (:func:`simulation`;
 the builder's Calculate and ``analyse rbd`` do for Pro), and refused
@@ -47,6 +44,8 @@ from typing import Any, Callable, Iterator, Optional
 
 import numpy as np
 
+from backend.optional import noted
+from backend.services.repy_compat import OwnLife
 from backend.services.rbd_analysis import AnalysisError
 
 MAX_UNITS = 1000
@@ -307,27 +306,13 @@ def describe(data: dict, label: str = "") -> str:
 # ---------------------------------------------------------------------------
 # Exact, numerical, or simulated
 # ---------------------------------------------------------------------------
-def limit_message(label: str, k: int, dormancy: float, different: bool, start: float = 1.0,
-                  why: str = "") -> str:
+def limit_message(label: str, why: str = "") -> str:
     """Why a non-repairable standby block has no exact reliability, for an
     arrangement RePyability only simulates (``StandbyModel.is_simulated``),
-    in plain words (``why``, the library's own reason, is for logs only)."""
-    if 0.0 < dormancy < 1.0 and k >= 2:
-        text = (f"“{label}”: warm standby with {_plural(k, 'unit')} running can be worked out exactly only when "
-                "every unit has a constant failure rate (exponential). Make the spares cold, run one unit at a "
-                "time, or use exponential lives.")
-    elif dormancy >= 1.0 and k >= 2 and start < 1.0:
-        text = (f"“{label}”: hot standby with {_plural(k, 'unit')} running and spares that may fail to start can "
-                "be worked out exactly only when every unit has a constant failure rate (exponential). Set the "
-                "chance a spare starts to 100%, run one unit at a time, or use exponential lives.")
-    elif dormancy == 0.0 and different and k >= 3:
-        text = (f"“{label}”: cold standby with {_plural(k, 'unit')} running and units that differ can be worked "
-                "out exactly only when every unit has a constant failure rate (exponential). Give every unit "
-                "one model, or run at most 2 units.")
-    else:
-        text = (f"“{label}”: this standby arrangement has too many different units to work out exactly. Give "
-                "more of its units one model, or use fewer spares.")
-    return text
+    in plain words (``why``, the library's own reason, is for logs only).
+    From 0.23 that is only a block with many units that differ."""
+    return (f"“{label}”: this standby arrangement has too many different units to work out exactly. Give "
+            "more of its units one model, or use fewer spares.")
 
 
 def standby_model(data: dict, label: str, units: list, dormancy: float, start: Optional[float] = None):
@@ -341,10 +326,7 @@ def standby_model(data: dict, label: str, units: list, dormancy: float, start: O
 
 
 def _refusal(data: dict, label: str, model) -> str:
-    k = operating(data, label)
-    different = len({_spec_key(s) for s in unit_specs(data, label)}) > 1
-    return limit_message(label, k, model.dormancy_factor, different, start_probability(data),
-                         getattr(model, "_why", "") or "")
+    return limit_message(label, getattr(model, "_why", "") or "")
 
 
 def nonrepairable_model(data: dict, label: str, units: list, dormancy: float, start: Optional[float] = None):
@@ -403,7 +385,7 @@ def dkw_half_width(n: int, confidence: float = SIM_CONFIDENCE) -> float:
     return math.sqrt(math.log(2.0 / (1.0 - confidence)) / (2.0 * n))
 
 
-class SimulatedStandby:
+class SimulatedStandby(OwnLife):
     """A standby block RePyability has no exact or numerical reliability
     for, its reliability the share of ``lives`` simulated lifetimes still
     running (``StandbyModel.random``, seeded): every point of the curve is
@@ -483,6 +465,7 @@ def limit_for(data: dict, label: str) -> Optional[str]:
         if model.is_simulated:
             return _refusal(data, label, model)
     except Exception:  # noqa: BLE001 - unreadable lives are reported where they're built
+        noted("services.rbd_standby.limit_for")
         return None
     return None
 

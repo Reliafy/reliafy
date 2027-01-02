@@ -44,11 +44,13 @@ import uuid
 from datetime import datetime, timedelta, timezone
 from typing import Any, Optional
 
-import numpy as np
 import pandas as pd
 
 from backend.services import access, time_zones
+from backend.services.text_tables import delimiter_of
 from backend.units import unit_in_text
+from backend.numbers import finite_or_none as _f
+from backend.clock import utc_now as _now
 
 # Row cap per log: far beyond any real plant log of one diagram, and keeps a
 # document well inside MongoDB's 16 MB.
@@ -138,7 +140,7 @@ def read_table(text: str) -> pd.DataFrame:
     if not text:
         raise OutageLogError("The outage log is empty — give a header row and at least one outage.")
     header = next((ln for ln in text.splitlines() if ln.strip()), "")
-    delim = max("\t,;|", key=lambda d: header.count(d))
+    delim = delimiter_of(header)
     if header.count(delim) == 0:
         raise OutageLogError(
             "Only one column was found. An outage log needs at least an asset and a start column, separated "
@@ -780,10 +782,6 @@ def parse_log(
 # Persistence (owner-only; never on a sample)
 # ---------------------------------------------------------------------------
 
-def _now():
-    return datetime.now(timezone.utc)
-
-
 def create_log(db, rbd, parsed: dict, owner_id: str, name: str = "") -> dict:
     """Save a parsed log against ``rbd`` (which ``owner_id`` must own)."""
     if rbd.owner_id != owner_id:
@@ -991,6 +989,7 @@ def node_outages(log: dict, units: Optional[dict] = None) -> tuple[dict, dict]:
     units = units or {}
     per: dict[str, list] = {}
     outside = unmapped = 0
+    still_down: set[str] = set()
     for i, r in enumerate(log.get("rows") or []):
         nid = amap.get(r["asset"])
         if not nid:
@@ -1002,6 +1001,10 @@ def node_outages(log: dict, units: Optional[dict] = None) -> tuple[dict, dict]:
             outside += 1
             continue
         start = max(start, 0.0)
+        # Down when the window closes: no end on record, or one after it. An end on the closing
+        # moment itself (the last record of a log, which sets the window) is a repair.
+        if end is None or end > length:
+            still_down.add(nid)
         if end is not None and end >= length:
             end = None  # runs to the window end
         per.setdefault(nid, []).append({"start": start, "end": end, "planned": bool(r.get("planned")),
@@ -1018,7 +1021,8 @@ def node_outages(log: dict, units: Optional[dict] = None) -> tuple[dict, dict]:
             merged_nodes += len(merges)
             out += [{**m, "unit": unit} for m in merged]
         per[nid] = sorted(out, key=lambda o: (o["start"], math.inf if o["end"] is None else o["end"]))
-    return per, {"length": length, "outside": outside, "unmapped": unmapped, "merged": merged_nodes}
+    return per, {"length": length, "outside": outside, "unmapped": unmapped, "merged": merged_nodes,
+                 "still_down": still_down}
 
 
 def _outage_timeline(items: list, length: float, name):
@@ -1085,14 +1089,6 @@ def _timelines(graph: dict, log: dict):
     return system, timelines, blocks, gates, per, info
 
 
-def _f(v) -> Optional[float]:
-    try:
-        v = float(v)
-    except (TypeError, ValueError):
-        return None
-    return v if math.isfinite(v) else None
-
-
 def _round(v, digits: int = 6):
     v = _f(v)
     return None if v is None else float(f"{v:.{digits}g}")
@@ -1130,7 +1126,7 @@ def system_history(graph: dict, log: dict) -> dict:
             "start": _round(start + w0, 10),
             "end": _round(end + w0, 10),
             "duration": _round(end - start, 10),
-            "ongoing": not restored,
+            "ongoing": not restored and bool(info["still_down"]),
             "planned": bool(planned[i]),
             "cause": cause,
             "cause_label": blocks.get(cause, {}).get("label", cause),
@@ -1218,12 +1214,12 @@ def system_history(graph: dict, log: dict) -> dict:
             flags = tl.planned.tolist()
             for j, (a, b) in enumerate(tl.down_intervals.tolist()):
                 bars.append({"node_id": nid, "start": a + w0, "end": b + w0, "planned": bool(flags[2 * j]),
-                             "ongoing": 2 * j + 1 >= len(flags)})
+                             "ongoing": 2 * j + 1 >= len(flags) and nid in info["still_down"]})
             continue
         for o in items:
             end = length if o["end"] is None else o["end"]
             bars.append({"node_id": nid, "start": o["start"] + w0, "end": end + w0, "planned": o["planned"],
-                         "ongoing": o["end"] is None})
+                         "ongoing": o["end"] is None and nid in info["still_down"]})
 
     notes = list(log.get("notes") or [])
     notes += [n for n in _unit_notes(log.get("asset_map") or {}, log.get("asset_units"), blocks) if n not in notes]
@@ -1354,13 +1350,20 @@ def _change_index(changes: list, t: float, down: bool) -> Optional[int]:
     return None
 
 
+#: Fewer failures (or repairs) than this and a two-parameter fit's shape is pinned down by almost nothing
+#: (2 failures a few hours apart gave a Weibull beta of 254): the block gets a one-parameter exponential.
+MIN_SHAPE_FAILURES = 5
+
+
 def fit_models(graph: dict, log: dict, distribution: str = "weibull",
                repair_distribution: str = "lognormal") -> dict:
     """Fit a non-repairable model (times between failures) and a repair model (repair
     durations) per block with Reliafy's fitting, from the log. Blocks with
     fewer than two failures (or repairs) aren't fitted and say why. Each
     fitted model comes back in the builder's block-model shape, ready to put
-    on the block."""
+    on the block, with its parameters' 90% two-sided bounds. With fewer than
+    ``MIN_SHAPE_FAILURES`` the block gets an exponential (one parameter) in
+    place of the two-parameter model asked for, and a warning says so."""
     from backend import fitting
     from backend.services import rbd_graph
 
@@ -1380,6 +1383,13 @@ def fit_models(graph: dict, log: dict, distribution: str = "weibull",
                 info["error"] = f"{failures} {what} in the window — at least 2 are needed to fit."
                 entry[key] = info
                 continue
+            warnings = []
+            if failures < MIN_SHAPE_FAILURES and dist != "exponential":
+                what = "failures" if key == "life" else "completed repairs"
+                warnings.append(f"Only {failures} {what}: too few to estimate a {dist} shape, so this is an "
+                                f"exponential (a constant rate). It needs {MIN_SHAPE_FAILURES} or more for a "
+                                f"{dist}.")
+                dist = "exponential"
             try:
                 result = fitting.fit(dist, pd.DataFrame({"x": x, "c": c}), {"x": "x", "c": "c"}, unit=unit)
             except fitting.FitError as exc:
@@ -1389,10 +1399,16 @@ def fit_models(graph: dict, log: dict, distribution: str = "weibull",
             params = [{"name": p.get("name"), "value": p.get("value")} for p in result.get("params") or []]
             model = rbd_graph.normalize_model({"distribution_id": result.get("distribution_id") or dist,
                                                "params": params}, d["label"])
+            # The bounds go with the numbers shown; the block takes the point values.
+            shown = [{**p, **({"ci": list(q["ci"])} if q.get("ci") else {})}
+                     for p, q in zip(params, result.get("params") or [])]
             info.update(distribution=result.get("distribution"), distribution_id=result.get("distribution_id"),
-                        params=params, model=model, fit_ok=result.get("fit_ok", True))
+                        params=shown, model=model, fit_ok=result.get("fit_ok", True),
+                        ci_level=float(result.get("ci_level") or 0.9))
             if result.get("fit_warning"):
-                info["warning"] = result["fit_warning"]
+                warnings.append(result["fit_warning"])
+            if warnings:
+                info["warning"] = " ".join(warnings)
             entry[key] = info
         results.append(entry)
     return {

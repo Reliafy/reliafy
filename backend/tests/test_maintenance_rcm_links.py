@@ -11,7 +11,6 @@ tree, drops the link (and says so) rather than being refused."""
 
 import pytest
 
-from backend.maintenance import service
 from backend.maintenance.service import PROJECTORS, Invalid, Maintenance, NotFound
 from backend.maintenance.store import GraphStore, new_id
 
@@ -171,7 +170,7 @@ def test_every_refusal_says_what_to_do(m):
 
 def test_at_most_max_causes(m, monkeypatch):
     p = _pool(m)
-    monkeypatch.setattr(service, "MAX_CAUSES", 2)
+    monkeypatch.setattr("backend.maintenance.core.limits.MAX_CAUSES", 2)
     m.link_cause(p["pool_ff"]["id"], p["circ_ff"]["id"])
     m.link_cause(p["pool_ff"]["id"], p["salt_ff"]["id"])
     with pytest.raises(Invalid, match="at most 2 causes: unlink one first"):

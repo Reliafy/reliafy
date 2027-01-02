@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { countActions, oneLine, toolsFromSpec } from "./apiSpec.js";
+import { countActions, oneLine, searchActions, toolsFromSpec } from "./apiSpec.js";
 
 const op = (tool, action, summary, schema, extra = {}) => ({
   post: {
@@ -38,7 +38,7 @@ test("tools are grouped with their actions, in the spec's order", () => {
 test("each action has a one-line summary, its path and its arguments", () => {
   const [guide, lda, models] = toolsFromSpec(SPEC);
   assert.deepEqual(guide.actions[0], {
-    action: null, path: "/api/v1/guide", summary: "Short how-tos.", required: [], optional: ["topic"],
+    action: null, path: "/api/v1/guide", summary: "Short how-tos.", text: "Short how-tos. Read one first.", required: [], optional: ["topic"],
     pro: false, heavy: false,
   });
   const fit = lda.actions[0];
@@ -76,4 +76,18 @@ test("a one-line summary is the first sentence, cut short at a word", () => {
 test("the summary comes from the full description, not the spec's clipped summary", () => {
   const spec = { paths: { "/api/v1/x/y": op("x", "y", "Clipped (c", {}, { description: "Clipped (complete). Rest." }) } };
   assert.equal(toolsFromSpec(spec)[0].actions[0].summary, "Clipped (complete).");
+});
+
+test("actions are searched by what they do, their name and their arguments", () => {
+  const tools = toolsFromSpec(SPEC);
+  assert.equal(searchActions(tools, "  "), tools);
+  assert.deepEqual(searchActions(tools, "censored").map((t) => [t.name, t.actions.map((a) => a.action)]), [["life_data_analysis", ["fit"]]]);
+  // All of an action's text, not only the first sentence the list used to stop at.
+  assert.equal(tools[1].actions[0].summary, "Fit a life distribution.");
+  assert.equal(tools[1].actions[0].text, "Fit a life distribution. More detail");
+  assert.equal(countActions(searchActions(tools, "MORE detail")), 1);
+  // One named so comes before one that only mentions it.
+  const both = [{ name: "m", actions: [{ action: "add", text: "Save it", required: [], optional: [] }, { action: "save", text: "Keep it", required: [], optional: [] }] }];
+  assert.deepEqual(searchActions(both, "save")[0].actions.map((a) => a.action), ["save", "add"]);
+  assert.deepEqual(searchActions(tools, "nothing like it"), []);
 });

@@ -2,6 +2,7 @@
 calls, gating and results as over MCP, an OpenAPI spec of them, and the
 parity check that keeps MCP, REST, the spec and the CLI in step."""
 
+from backend.maintenance import runtime as maintenance_runtime
 import matplotlib
 
 matplotlib.use("Agg")
@@ -41,6 +42,8 @@ def env(monkeypatch):
     monkeypatch.setattr(config, "AUTH_DISABLED", False)
     monkeypatch.setattr(config, "BILLING_ENABLED", False)
     monkeypatch.setattr(config, "ADMIN_EMAILS", set())
+    monkeypatch.setattr(rbd_analysis.limits, "_AVAIL_SIMS", 20)
+    # Modules outside the package still read this on the package (the runtime quote, Download as Python).
     monkeypatch.setattr(rbd_analysis, "_AVAIL_SIMS", 20)
     test_db = mongomock.MongoClient()["reliafy_api_tools"]
     monkeypatch.setattr(db, "_db", test_db)
@@ -260,12 +263,11 @@ def maint(env, monkeypatch, tmp_path):
     from backend.maintenance import mcp_tools, photos
     from backend.maintenance.service import PROJECTORS
     from backend.maintenance.store import GraphStore
-    from backend.routers import maintenance as router
 
     monkeypatch.setattr(config, "MAINTENANCE_ENABLED", True)
     monkeypatch.setattr(config, "MAINTENANCE_EMAILS", {"a@example.org"})
-    monkeypatch.setattr(router, "_store", GraphStore(":memory:", PROJECTORS))
-    monkeypatch.setattr(router, "_photo_store", photos.FilePhotoStore(str(tmp_path)))
+    monkeypatch.setattr(maintenance_runtime, "_store", GraphStore(":memory:", PROJECTORS))
+    monkeypatch.setattr(maintenance_runtime, "_photo_store", photos.FilePhotoStore(str(tmp_path)))
     mcp_tools.register()
     yield env
     mcp_tools.unregister()
@@ -296,6 +298,25 @@ def test_maintenance_redundancy_set_with_its_switching_over_rest(maint):
     assert g["start_probability"] == 0.97
     g = maint.post("/api/v1/maintenance/topology.update_group", {"group_id": g["id"], "start_probability": -1}).json()
     assert g["start_probability"] is None
+
+
+def test_design_changes_reach_built_items_over_rest(maint):
+    """products.changes / revise / apply / undo answer over REST (not in the MCP listing: GUIDE_ONLY)."""
+    root = maint.post("/api/v1/maintenance/products.create", {"name": "P-200", "part_number": "P-200", "rev": "B"}).json()
+    pid = root["id"]
+    drive = maint.post("/api/v1/maintenance/positions.create", {"name": "Drive end", "parent_id": pid}).json()["id"]
+    built = maint.post("/api/v1/maintenance/products.build", {"product_id": pid, "serial": "SN-1", "on": "2026-01-05",
+                                                               "dry_run": False})
+    assert built.status_code == 200, built.text
+    maint.post("/api/v1/maintenance/positions.create", {"name": "Vibration sensor", "parent_id": drive})
+    assert maint.post("/api/v1/maintenance/products.revise", {"product_id": pid, "rev": "C"}).status_code == 200
+    changes = maint.post("/api/v1/maintenance/products.changes", {"product_id": pid}).json()
+    assert [c["kind"] for c in changes["changes"]] == ["position_added"] and changes["items"][0]["behind"] == 1
+    dry = maint.post("/api/v1/maintenance/products.apply", {"product_id": pid}).json()
+    assert dry["dry_run"] and dry["rev"] == "C" and dry["counts"]["positions_added"] == 1
+    done = maint.post("/api/v1/maintenance/products.apply", {"product_id": pid, "dry_run": False}).json()
+    back = maint.post("/api/v1/maintenance/products.undo", {"apply_id": done["apply_id"]})
+    assert back.status_code == 200 and back.json()["undone"]
 
 
 def test_maintenance_names_over_the_limit_say_what_to_do(maint):
@@ -464,9 +485,10 @@ def test_parity_every_mcp_action_has_rest_openapi_and_cli(maint, monkeypatch):
     # REST/CLI-only capabilities are an explicit allow-list, in the spec and the listing.
     rest_only = {op["operationId"] for item in spec["paths"].values() for op in item.values()
                  if op.get("x-reliafy-rest-only")}
-    from backend.routers import field_reports, maintenance_sync
+    from backend.routers import field_reports, maintenance_exports, maintenance_sync
 
-    expected = set(api_tools.REST_ONLY) | set(field_reports.REST_ONLY) | set(maintenance_sync.REST_ONLY)
+    expected = set(api_tools.REST_ONLY) | set(field_reports.REST_ONLY) | set(maintenance_sync.REST_ONLY) \
+        | set(maintenance_exports.REST_ONLY)
     assert rest_only == expected
     assert {r["name"] for r in listing["rest_only"]} == expected
     for name, entry in field_reports.REST_ONLY.items():
@@ -604,7 +626,7 @@ def test_bayes_update_over_rest(maint):
     assert r.status_code == 200, r.text
     out = r.json()
     assert out["method"] == "bayesian_update" and out["counts"] == {"failures": 2, "suspensions": 1}
-    assert "pulled the characteristic life" in out["moved"] and "data_notice" in out
+    assert "Characteristic life: baseline 3,000 hours, posterior " in out["moved"] and "data_notice" in out
     pos = maint.post("/api/v1/maintenance/positions.create", {"name": "Pump B"}).json()
     maint.post("/api/v1/maintenance/fitments.fit", {"position_id": pos["id"], "item_name": "U1", "on": "2024-01-01"})
     maint.post("/api/v1/maintenance/fitments.remove", {"position_id": pos["id"], "on": "2024-03-01", "reason": "failure"})

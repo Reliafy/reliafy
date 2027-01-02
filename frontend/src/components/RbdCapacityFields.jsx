@@ -1,7 +1,12 @@
 import { useEffect, useState } from "react";
 import SegmentedControl from "./ui/SegmentedControl.jsx";
+import Panel from "./Panel.jsx";
 import "./RbdProduction.css";
 import { capacityFromRows, capacityRows, capacitySummary } from "../rbdCapacity.js";
+import { InlineError } from "./ui/Callout.jsx";
+import Field from "./ui/Field.jsx";
+import { TextInput } from "./ui/Controls.jsx";
+import QuantityInput from "./ui/QuantityInput.jsx";
 
 // A block's capacity (#122), its own folded section of the block dialog: the
 // throughput while it works — one value, or levels it works at with the share
@@ -10,7 +15,9 @@ import { capacityFromRows, capacityRows, capacitySummary } from "../rbdCapacity.
 //
 // ``onChange({ value, valid })``: ``value`` is null (no capacity), a number,
 // or ``[{ value, probability }]`` (probabilities adding up to 1).
-export default function RbdCapacityFold({ initial, onChange }) {
+//
+// ``each``: a block of identical units, where it's each unit's own.
+export default function RbdCapacityFold({ initial, onChange, each = false }) {
   const start = capacityRows(initial);
   const [mode, setMode] = useState(start.length > 1 ? "levels" : "one");
   const [rows, setRows] = useState(start.length ? start : [{ value: "", share: "100" }]);
@@ -28,13 +35,10 @@ export default function RbdCapacityFold({ initial, onChange }) {
   };
 
   return (
-    <details className="rbd-dlg-fold" open={open} onToggle={(e) => setOpen(e.currentTarget.open)}>
-      <summary>
-        Capacity <span className="muted"> · {capacitySummary(parsed.valid ? parsed.value : null)}</span>
-      </summary>
-      <div className="rbd-dlg-fold-body rbd-capacity">
-        <p className="hint">
-          What it delivers while it works, for the production availability. Blocks in series pass the least of
+    <Panel.Section title={each ? "Capacity of each unit" : "Capacity"} summary={each && parsed.valid && parsed.value == null ? "none: the block counts as up or down, not by how much" : capacitySummary(parsed.valid ? parsed.value : null)} open={open} onToggle={setOpen}
+                   bodyClassName="rbd-capacity">
+        <p className="text-muted">
+          What {each ? "each unit" : "it"} delivers while it works, for the production availability. Blocks in series pass the least of
           their capacities; blocks in parallel add up. Leave it empty for a block that limits nothing.
         </p>
         <SegmentedControl
@@ -48,28 +52,27 @@ export default function RbdCapacityFold({ initial, onChange }) {
           ]}
         />
         {mode === "one" ? (
-          <label className="param-field rbd-capacity-one">
-            <span>Capacity while it works</span>
-            <input
+          <Field label="Capacity while it works" size="compact">
+            <TextInput
               type="number" inputMode="decimal" min="0" step="any" placeholder="none" aria-label="Capacity while it works"
               value={rows[0].value} onChange={(e) => set(0, { value: e.target.value })}
             />
-          </label>
+          </Field>
         ) : (
-          <div className="rbd-capacity-levels">
+          <div className="stack items-start gap-1-5">
             <div className="rbd-capacity-head" aria-hidden="true">
               <span>Capacity</span>
-              <span>Share of up time (%)</span>
+              <span>Share of up time</span>
             </div>
             {rows.map((r, i) => (
               <div className="rbd-capacity-row" key={i}>
-                <input
-                  type="number" inputMode="decimal" min="0" step="any" aria-label={`Level ${i + 1} capacity`}
+                <TextInput
+                  size="compact" type="number" inputMode="decimal" min="0" step="any" aria-label={`Level ${i + 1} capacity`}
                   value={r.value} onChange={(e) => set(i, { value: e.target.value })}
                 />
-                <input
-                  type="number" inputMode="decimal" min="0" max="100" step="any" aria-label={`Level ${i + 1} share of up time (%)`}
-                  value={r.share} onChange={(e) => set(i, { share: e.target.value })}
+                <QuantityInput
+                  size="compact" unit="%" chars={5} min="0" max="100" label={`Level ${i + 1} share of up time (%)`}
+                  value={r.share} onChange={(share) => set(i, { share })}
                 />
                 <button
                   type="button" className="ghost sm" aria-label={`Remove level ${i + 1}`}
@@ -87,8 +90,7 @@ export default function RbdCapacityFold({ initial, onChange }) {
             </button>
           </div>
         )}
-        {!parsed.valid && <p className="rbd-capacity-error" role="alert">{parsed.error}</p>}
-      </div>
-    </details>
+        {!parsed.valid && <InlineError>{parsed.error}</InlineError>}
+    </Panel.Section>
   );
 }

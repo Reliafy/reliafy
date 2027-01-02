@@ -9,7 +9,7 @@ export function isEditable(target) {
 
 // The ⋯ of the row a right-click landed in, in a panel or a list (a table row, a list item, a
 // row of cards): the row's menu opens from it. null when the row has none.
-const ROWS = "tr, [role='row'], li, .rfs-row, .lib-row, .reg-row, .rw-row, .pk-row, .lsa-row, .mt-row, .rcm-ws-row";
+const ROWS = "tr, [role='row'], li, .rfs-row, .is-clickable, .reg-row, .rw-row, .pk-row, .lsa-row, .mt-row, .rcm-ws-row";
 export function panelRowMore(target) {
   const row = target?.closest?.(ROWS);
   if (!row) return null;

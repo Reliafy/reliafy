@@ -301,3 +301,90 @@ def test_confidence_band_draws_a_repeated_block_once():
     sf = np.asarray(res["system"]["sf"])
     mid = len(sf) // 3
     assert lower[mid] <= sf[mid] <= upper[mid] and upper[mid] - lower[mid] > 1e-3
+
+
+def _copied_psu():
+    """The shared supply copied, not repeated: "Power supply 2" has its own (identical) model, so
+    the system counts two supplies that fail on their own."""
+    graph = _shared_psu()
+    graph["nodes"] = [n if n["id"] != "psu2" else _node("psu2", "component", "Power supply 2", model=_exp(LAM["psu"]))
+                      for n in graph["nodes"]]
+    return graph
+
+
+def test_a_shared_part_copied_onto_parallel_paths_is_questioned():
+    graph = _copied_psu()
+    copies = ra.parallel_copies(graph)
+    assert [c["ids"] for c in copies] == [["psu", "psu2"]]
+    msg = copies[0]["message"]
+    assert "“Power supply” and “Power supply 2”" in msg and "same part" in msg and "Repeat block" in msg
+    check = ra.validate_graph(graph)
+    assert msg in check["warnings"]
+    assert check["parallel_copies"] == copies
+    # Made a repeat, the question goes and the supply counts once (the exact answer).
+    assert not ra.parallel_copies(_shared_psu())
+    assert "parallel_copies" not in ra.validate_graph(_shared_psu())
+
+
+def test_plain_redundancy_and_unlike_blocks_are_not_questioned():
+    # Two like pumps side by side (same feeds, same outlet): ordinary redundancy, never asked.
+    pair = {"unit": "hours", "nodes": [*_io(),
+            _node("p1", "component", "Pump", model=_exp(1e-3)),
+            _node("p2", "component", "Pump 2", model=_exp(1e-3))],
+            "edges": [{"source": "input", "target": "p1"}, {"source": "input", "target": "p2"},
+                      {"source": "p1", "target": "output"}, {"source": "p2", "target": "output"}]}
+    assert not ra.parallel_copies(pair)
+    # A different model, or a repairable diagram (which can't take repeats), isn't asked either.
+    graph = _copied_psu()
+    graph["nodes"] = [n if n["id"] != "psu2" else _node("psu2", "component", "Power supply 2", model=_exp(1e-3))
+                      for n in graph["nodes"]]
+    assert not ra.parallel_copies(graph)
+    assert not ra.parallel_copies({**_copied_psu(), "repairable": True})
+
+
+def _pumps_through_a_repeat(label_a="Pump A", label_b="Pump B"):
+    """Two real pumps with the same model, one fed by the supply and one by its repeat (one supply
+    drawn once in each train): the ANA-RBD-16 diagram."""
+    return {
+        "unit": "hours",
+        "nodes": [*_io(),
+                  _node("psu", "component", "Power supply", model=_exp(5e-5)),
+                  _node("psu2", "component", "Power supply", repeat_of="psu"),
+                  _node("a", "component", label_a, model=_exp(1.25e-4)),
+                  _node("b", "component", label_b, model=_exp(1.25e-4))],
+        "edges": [{"source": "input", "target": "psu"}, {"source": "psu", "target": "a"},
+                  {"source": "a", "target": "output"}, {"source": "input", "target": "psu2"},
+                  {"source": "psu2", "target": "b"}, {"source": "b", "target": "output"}],
+    }
+
+
+def test_identical_pumps_fed_through_a_repeat_are_not_questioned():
+    # Pump A and Pump B are two units by name, and fed by one supply (the repeat is its original).
+    assert not ra.parallel_copies(_pumps_through_a_repeat())
+    # Even named alike, the repeat counts as its original, so they're a plain side-by-side pair.
+    assert not ra.parallel_copies(_pumps_through_a_repeat("Pump", "Pump"))
+    assert not ra.parallel_copies(_pumps_through_a_repeat("Pump", "Pump 2"))
+    # The answer is the supply once with two pumps after it.
+    res = ra.analyze(_pumps_through_a_repeat(), at_times=[4000.0])
+    rp = np.exp(-1.25e-4 * 4000.0)
+    assert res["at"]["sf"][0] == pytest.approx(np.exp(-5e-5 * 4000.0) * (1 - (1 - rp) ** 2), rel=1e-9)
+
+
+def test_unit_suffixes_name_separate_units():
+    graph = _copied_psu()
+    for la, lb in (("Supply A", "Supply B"), ("Supply 1", "Supply 2"), ("Left supply", "Right supply")):
+        relabelled = {**graph, "nodes": [
+            {**n, "data": {**n["data"], "label": {"psu": la, "psu2": lb}[n["id"]]}} if n["id"] in ("psu", "psu2")
+            else n for n in graph["nodes"]]}
+        assert not ra.parallel_copies(relabelled), (la, lb)
+
+
+def test_separate_units_dismisses_the_question():
+    graph = _copied_psu()
+    assert ra.parallel_copies(graph)
+    graph["nodes"] = [{**n, "data": {**n["data"], "separate_from": ["psu"]}} if n["id"] == "psu2" else n
+                      for n in graph["nodes"]]
+    assert not ra.parallel_copies(graph)
+    assert "parallel_copies" not in ra.validate_graph(graph)
+    msg_free = ra.parallel_copies(_copied_psu())[0]["message"]
+    assert "more reliable than it is" not in msg_free

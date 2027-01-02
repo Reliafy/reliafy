@@ -3,6 +3,7 @@ position's location, set or inherited; a fitted item is where its position is;
 placements only for items that aren't fitted; a location's view of the positions
 and items there; work orders by area."""
 
+from backend.maintenance import runtime as maintenance_runtime
 from datetime import date, timedelta
 
 import mongomock
@@ -248,7 +249,7 @@ def test_a_location_shows_its_positions_by_system_rolled_up_and_its_loose_items(
 
 
 def test_a_location_lists_at_most_so_many_positions_but_counts_them_all(m, monkeypatch):
-    monkeypatch.setattr(service, "MAX_LOCATION_POSITIONS", 3)
+    monkeypatch.setattr("backend.maintenance.core.limits.MAX_LOCATION_POSITIONS", 3)
     shed = m.create_location("Shed")["id"]
     top = m.create_position("System", location_id=shed)["id"]
     for i in range(5):
@@ -312,7 +313,6 @@ def api(monkeypatch, tmp_path):
     from backend import config, db
     from backend.auth import get_current_user
     from backend.main import app
-    from backend.routers import maintenance as router
 
     monkeypatch.setattr(config, "AUTH_DISABLED", False)
     monkeypatch.setattr(config, "BILLING_ENABLED", False)
@@ -321,7 +321,7 @@ def api(monkeypatch, tmp_path):
     test_db = mongomock.MongoClient()["maint_locations_api"]
     monkeypatch.setattr(db, "_db", test_db)
     monkeypatch.setattr(db, "_simulated", True)
-    monkeypatch.setattr(router, "_store", GraphStore(":memory:", PROJECTORS))
+    monkeypatch.setattr(maintenance_runtime, "_store", GraphStore(":memory:", PROJECTORS))
     user = {"uid": "user-l", "email": "l@example.org", "name": "L", "email_verified": True}
     test_db.users.insert_one({"_id": "user-l", "email": "l@example.org", "name": "L", "email_verified": True})
     app.dependency_overrides[get_current_user] = lambda: user
@@ -352,7 +352,7 @@ def test_locations_through_the_api(api):
     assert listed["tree"][1]["all_positions"] == 2  # Elsewhere, then Site
 
     # A fitted item can't be placed; clearing the location leaves the position unset.
-    item = api.post(f"{base}/positions/{feeder}/fit", json={"new_item": {"name": "Breaker"}}).json()["fitted"]["item"]
+    item = api.post(f"{base}/positions/{feeder}/fit", json={"new_item": {"name": "Breaker"}, "date_unknown": True}).json()["fitted"]["item"]
     refused = api.post(f"{base}/items/{item['id']}/place", json={"location_id": other})
     assert refused.status_code == 422 and "position's location" in refused.json()["detail"]
     assert api.get(f"{base}/items/{item['id']}").json()["location"]["how"] == "fitted"
@@ -449,10 +449,36 @@ def test_the_assets_route_says_today_so_a_past_date_is_never_shown_as_next(monke
     from backend.routers import maintenance as router
 
     stub = Maintenance(GraphStore(":memory:", PROJECTORS), ORG, "tester")
-    app.dependency_overrides[router.maintenance] = lambda: stub
+    app.dependency_overrides[router.tree_maintenance] = lambda: stub
     try:
         body = TestClient(app).get("/api/maintenance/places").json()
     finally:
-        app.dependency_overrides.pop(router.maintenance, None)
+        app.dependency_overrides.pop(router.tree_maintenance, None)
     assert body["today"] == stub.today()
     assert body["places"] == [] and body["horizon_days"] == 30
+
+
+def test_the_assets_due_column_looks_as_far_ahead_as_asked(monkeypatch):
+    """The Assets list's Due column follows the viewer's Horizon (horizon_days on the route,
+    at most 366); the answer says the horizon it used."""
+    from fastapi.testclient import TestClient
+
+    from backend.main import app
+    from backend.routers import maintenance as router
+
+    stub = Maintenance(GraphStore(":memory:", PROJECTORS), ORG, "tester")
+    site = stub.create_location("Plant")["id"]
+    pump = stub.create_position("Pump", location_id=site)["id"]
+    start = (date.fromisoformat(stub.today()) + timedelta(days=60)).isoformat()
+    stub.create_task(pump, "Overhaul", 1, "years", start=start)
+    app.dependency_overrides[router.tree_maintenance] = lambda: stub
+    try:
+        client = TestClient(app)
+        month = client.get("/api/maintenance/places").json()
+        quarter = client.get("/api/maintenance/places", params={"horizon_days": 90}).json()
+        most = client.get("/api/maintenance/places", params={"horizon_days": 9999}).json()
+    finally:
+        app.dependency_overrides.pop(router.tree_maintenance, None)
+    assert month["horizon_days"] == 30 and month["places"][0]["due"] == 0
+    assert quarter["horizon_days"] == 90 and quarter["places"][0]["due"] == 1
+    assert most["horizon_days"] == 366

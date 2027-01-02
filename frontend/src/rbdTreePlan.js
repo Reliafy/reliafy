@@ -60,6 +60,17 @@ export function applyTreePlan(nodes = [], plans) {
   return nodes.map((n) => (rows[n.id] ? { ...n, data: mergeTreeData(n.data || {}, rows[n.id]) } : n));
 }
 
+// {block id: the data it's calculated with} for each block whose calculation data differs from
+// what's drawn (a tree-linked block: its position's plan, applyTreePlan). Its chips show these, so
+// the block never shows a plan of its own the Calculator doesn't use.
+export function calcDataById(nodes = [], calcNodes = []) {
+  if (calcNodes === nodes) return {};
+  const drawn = new Map(nodes.map((n) => [n.id, n.data]));
+  const out = {};
+  for (const n of calcNodes) if (drawn.has(n.id) && drawn.get(n.id) !== n.data) out[n.id] = n.data;
+  return out;
+}
+
 // The block's tree row (or null): only for a repairable diagram linked to a position.
 export const treeRow = (plans, id) => plans?.blocks?.[id] || null;
 

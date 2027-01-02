@@ -108,4 +108,4 @@ cycles. `α` is the shape and `β` the rate, as for the gamma.
 **A log-logistic on the counts 1, 2, 3, …** — the continuous log-logistic
 rounded up to whole cycles, with `α` the scale and `β` the shape.
 
-**Use it for** counts with a heavier tail than the discretized lognormal.
+**Use it for** counts with a heavier tail than the discretised lognormal.

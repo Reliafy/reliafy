@@ -3,8 +3,8 @@ import assert from "node:assert/strict";
 import { readFileSync, readdirSync, statSync } from "node:fs";
 import { join } from "node:path";
 import {
-  normaliseConfirm, deleteConfirm, removeSampleConfirm, removeSharedConfirm, deleteOrRemoveConfirm,
-  normalisePrompt, renamePrompt, changedText, saveErrorText,
+  normaliseConfirm, deleteConfirm, deleteEntry, removeSampleConfirm, removeSharedConfirm, deleteOrRemoveConfirm,
+  normalisePrompt, renamePrompt, changedText, saveErrorText, confirmDetails, afterRename,
 } from "./confirm.js";
 
 test("normaliseConfirm fills defaults", () => {
@@ -43,6 +43,21 @@ test("deleteOrRemoveConfirm picks by is_sample", () => {
   assert.equal(deleteOrRemoveConfirm({ name: "a" }, "model", { name: "B" }).body.startsWith("“B”"), true);
   assert.equal(removeSharedConfirm({ name: "a" }).confirmLabel, "Remove from view");
   assert.equal(deleteOrRemoveConfirm({ name: "a", read_only: true }, "model").confirmLabel, "Remove from view");
+});
+
+test("in a team to view only, its own work is a greyed Delete… with why, never 'shared with you'", () => {
+  const why = "View only: this team is read-only until you have Pro.";
+  assert.deepEqual(deleteEntry({ name: "Skid", read_only: true }, why), { label: "Delete…", reason: why });
+  // A sample is still hidden from there, and outside a team something shared with you still leaves your view.
+  assert.deepEqual(deleteEntry({ read_only: true, is_sample: true }, why), { label: "Remove from my view", reason: null });
+  assert.deepEqual(deleteEntry({ read_only: true }), { label: "Remove from my view", reason: null });
+  assert.deepEqual(deleteEntry({ name: "Mine" }), { label: "Delete…", reason: null });
+  // The lists' rows and the pages' menus both take it from here.
+  const read = (p) => readFileSync(new URL(p, import.meta.url), "utf8");
+  assert.match(read("./components/LibRows.jsx"), /deleteEntry\(item, useViewOnly\(\)\)/);
+  const pages = readdirSync(new URL("./views/", import.meta.url)).filter((f) => f.endsWith(".jsx"));
+  assert.deepEqual(pages.filter((f) => /Remove from my (view|list)|"Remove from view"/.test(read(`./views/${f}`))), []);
+  assert.ok(pages.filter((f) => read(`./views/${f}`).includes("<DeleteMenuItem ")).length >= 11);
 });
 
 test("renamePrompt starts on the current name and names the action", () => {
@@ -128,6 +143,9 @@ test("a save that didn't go through says so in plain words, never the raw error"
     assert.equal(saveErrorText(new TypeError(m)), offline, String(m));
   }
   assert.equal(saveErrorText(null), offline);
+  // Waiting for somebody's approval isn't a save that failed.
+  const sent = Object.assign(new Error("Sent for approval. Nothing has been changed yet."), { sentForApproval: true });
+  assert.equal(saveErrorText(sent), "Sent for approval. Nothing has been changed yet.");
   assert.equal(saveErrorText(new Error("anything"), { offline: true }), offline);
   // The server's plain reason, as it said it.
   const refusal = Object.assign(new Error("Every function needs a description"), { status: 422 });
@@ -144,4 +162,49 @@ test("a save that didn't go through says so in plain words, never the raw error"
   assert.equal(saveErrorText(new Error("Couldn't save the decision")), "Couldn't save the decision.");
   // A delete says so.
   assert.equal(saveErrorText(new Error("Failed to fetch"), { what: "delete it" }), "Couldn't delete it. Check your connection and try again.");
+});
+
+test("a confirm can list what goes with it, a note and a warning", () => {
+  const c = normaliseConfirm({ title: "Delete it?", confirmLabel: "Delete", lines: ["2 positions inside it", ""], note: "You can undo it.", warning: "Used in 1 RBD." });
+  assert.deepEqual(c.lines, ["2 positions inside it"]);
+  assert.equal(c.note, "You can undo it.");
+  assert.equal(c.warning, "Used in 1 RBD.");
+  assert.equal(normaliseConfirm({ title: "t", confirmLabel: "Delete" }).lines, undefined);
+});
+
+test("a dry run first: `load` and its words, the answer's details kept to the known fields", () => {
+  const load = async () => ({});
+  const c = normaliseConfirm({ title: "Delete it?", confirmLabel: "Delete", load });
+  assert.equal(c.load, load);
+  assert.equal(c.loadingLabel, "Checking what goes with it…");
+  assert.equal(normaliseConfirm({ title: "t", confirmLabel: "Delete", load, loadingLabel: "Counting…" }).loadingLabel, "Counting…");
+  assert.deepEqual(confirmDetails({ title: " Delete “A” and everything inside it? ", lines: ["1 task"], confirmLabel: "Delete 3 positions", blocked: "", junk: 1 }),
+    { title: "Delete “A” and everything inside it?", lines: ["1 task"], confirmLabel: "Delete 3 positions" });
+  // A vague label from a dry run is dropped (the one asked with stays).
+  assert.equal(confirmDetails({ confirmLabel: "OK" }).confirmLabel, undefined);
+  assert.equal(confirmDetails({ blocked: "It's fitted elsewhere." }).blocked, "It's fitted elsewhere.");
+});
+
+test("a big delete waits for the name, typed", () => {
+  const c = normaliseConfirm({ title: "Delete team?", confirmLabel: "Delete everything", typeToConfirm: { label: "Type the team name to confirm", value: "Ops" } });
+  assert.deepEqual(c.typeToConfirm, { label: "Type the team name to confirm", value: "Ops" });
+  assert.equal(normaliseConfirm({ title: "t", confirmLabel: "Delete", typeToConfirm: { value: "" } }).typeToConfirm, undefined);
+});
+
+test("afterRename keeps the server's new save stamp so the next save isn't a false conflict", () => {
+  const before = { id: "f1", name: "Old", updated_at: "2026-12-05T01:00:00", items: [1] };
+  const after = afterRename(before, { id: "f1", name: "New", updated_at: "2026-12-05T01:00:01" });
+  assert.equal(after.name, "New");
+  assert.equal(after.updated_at, "2026-12-05T01:00:01");
+  assert.deepEqual(after.items, [1]);
+  // A response without a stamp keeps the one we had.
+  assert.equal(afterRename(before, { name: "New" }).updated_at, "2026-12-05T01:00:00");
+});
+
+test("what an issue keeps is added to a delete, never to leaving a sample or somebody's shared item", () => {
+  const also = async () => ({ note: "Issue 1 keeps its own copy." });
+  assert.equal(normaliseConfirm(deleteOrRemoveConfirm({ name: "Fans" }, "model", { also })).also, also);
+  assert.equal(deleteOrRemoveConfirm({ name: "Fans", is_sample: true }, "model", { also }).also, undefined);
+  assert.equal(deleteOrRemoveConfirm({ name: "Fans", read_only: true }, "model", { also }).also, undefined);
+  assert.equal("also" in normaliseConfirm(deleteOrRemoveConfirm({ name: "Fans" }, "model")), false);
 });

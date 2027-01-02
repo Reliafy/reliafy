@@ -14,15 +14,16 @@ import logging
 from fastapi import APIRouter, Body, Depends
 from fastapi.responses import JSONResponse
 
+from backend import exact_exponential, levels
 from backend.db import get_session
 from backend.schema import ReliabilityPrediction
 from backend.services import access as access_service
-from backend.services import billing as billing_service
 from backend.services import reliability_prediction as prediction_service
 from backend.services import samples as samples_service
 from backend.services.access import AccessCtx, get_access
 from backend.services.reliability_prediction import PredictionError, PredictionNotFound
 from backend.errors import client_message
+from backend.services.save_requests import creation_denied as _creation_denied
 
 logger = logging.getLogger(__name__)
 router = APIRouter(prefix="/api/predictions")
@@ -70,6 +71,23 @@ def prediction_environments() -> JSONResponse:
     })
 
 
+@router.get("/field-rate")
+def field_rate(failures: float, hours: float, stopped: bool = False,
+               ctx: AccessCtx = Depends(get_access)) -> JSONResponse:
+    """What the field shows, to set beside a prediction: the constant rate of ``failures`` in ``hours`` of running
+    time per million hours, with its exact 90% two-sided interval (chi-square; ``stopped``: the test ended at its
+    last failure). Nothing saved."""
+    try:
+        info = exact_exponential.experience(failures, hours, exact_exponential.FAILURE if stopped and failures else
+                                            exact_exponential.TIME, none_ok=True)
+    except ValueError as exc:
+        return JSONResponse(status_code=422, content={"detail": client_message(exc)})
+    lower, upper = exact_exponential.rate_interval(info, 1 - levels.LEVEL)
+    return JSONResponse(content={
+        "failures": int(info["r"]), "hours": info["T"], "terminated": info["terminated"], "level": levels.LEVEL,
+        "rate_per_million_hours": info["r"] / info["T"] * 1e6, "lower": lower * 1e6, "upper": upper * 1e6})
+
+
 @router.get("/from-product/{product_id}")
 def lines_from_product(product_id: str, ctx: AccessCtx = Depends(get_access)) -> JSONResponse:
     """A product's parts list (its part's bill of materials) as prediction
@@ -96,15 +114,9 @@ def save_prediction(
 ) -> JSONResponse:
     """Save a prediction. The results are computed here from the inputs;
     clients never supply them."""
-    denied = access_service.workspace_write_denial(ctx)
+    denied = _creation_denied(session, ctx, prediction_service.COLLECTION)
     if denied is not None:
-        status, payload = denied
-        return JSONResponse(status_code=status, content=payload)
-    if (ctx.is_personal and not billing_service.is_admin_user(ctx.user)
-            and billing_service.would_exceed_cap(session, ctx.uid, prediction_service.COLLECTION)):
-        return JSONResponse(status_code=402, content={
-            "detail": billing_service.cap_message(session, ctx.uid, prediction_service.COLLECTION),
-            "code": "cap", "upgrade": True})
+        return denied
     try:
         doc = prediction_service.save_prediction(session, name, inputs, ctx.write_owner)
         access_service.stamp_editor(session, prediction_service.COLLECTION, doc.id, ctx)

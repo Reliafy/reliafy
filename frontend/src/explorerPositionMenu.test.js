@@ -105,14 +105,20 @@ test("Import maintenance plan… is a position's only: a location has no tasks o
 });
 
 test("the Maintenance tab opens the shared import in plan mode, and says how many tasks it added", () => {
-  const src = readFileSync(new URL("./views/AssetExplorer.jsx", import.meta.url), "utf8");
+  const part = (f) => readFileSync(new URL(`./features/explorer/${f}`, import.meta.url), "utf8");
+  const src = ["rowMenu.js", "side.jsx", "detailsAcross.js", "table.jsx"].map(part).join("\n");
   assert.match(src, /id === "maint-import-plan"\) return setSheetFor\(\{ id: r\.key, name: r\.ref\.name, mode: "plan" \}\)/);
-  assert.match(src, /<RcmImportModal position=\{sheetFor\} mode=\{sheetFor\.mode \|\| "rcm"\}/);
+  assert.match(src, /<RcmImportPane[^>]*position=\{sheetFor\} mode=\{sheetFor\.mode \|\| "rcm"\}/);
   assert.match(src, /pos\.mode === "plan"\) \{\s*ptasks\.load\(\);\s*say\(planImportedText\(/);
   // The RCM tab keeps Import worksheet… (the FMEA / RCM worksheet), in the RCM mode.
-  assert.match(src, /id: "import-sheet", label: "Import worksheet…", onSelect: \(\) => setSheetFor\(\{ id: posRow\.key, name: posRow\.ref\.name \}\)/);
-  const modal = readFileSync(new URL("./components/RcmImportModal.jsx", import.meta.url), "utf8");
-  assert.match(modal, /Import maintenance plan onto/);
+  assert.match(src, /\.\.\.IMPORT_SHEET, onSelect: \(\) => setSheetFor\(\{ id: posRow\.key, name: posRow\.ref\.name \}\)/);
+  const modal = readFileSync(new URL("./components/RcmImportPane.jsx", import.meta.url), "utf8");
+  assert.match(modal, /"Import a maintenance plan"/);
+  // It opens in the table area, the tree beside it (a pane, not a dialog), on the tab it belongs to.
+  assert.match(src, /const importOn = !!sheetFor && \(sheetFor\.mode === "plan" \? tasksOn : rcmOn\)/);
+  assert.match(src, /missionsLanding \|\| importOn\) && !phone/);
+  assert.doesNotMatch(modal, /<FormModal|<Modal\b/);
+  assert.match(modal, /<ImportPane title=\{plan \? "Import a maintenance plan" : "Import a worksheet"\} subject=\{position\.name\}/);
   // A plan maps a task's columns only, with no consequence or decision values to map.
   assert.match(modal, /plan \? planFields\(table\?\.fields\)/);
   assert.match(modal, /\{preview && !plan && \(\s*<>\s*<ValueMap/);
@@ -125,8 +131,8 @@ test("a position above the place opened: Move to… greyed with why (its other b
   assert.ok(enabled(menuOn("summary", d.rows.get("ac")), "Move to…"));
 });
 
-test("a pure heading row (No class, No home yet) has no menu, not a list of greyed items", () => {
-  const g = { key: "G:noclass", type: "group", ref: { name: "No class" }, kids: ["a"] };
+test("a pure heading row (No item class, No home yet) has no menu, not a list of greyed items", () => {
+  const g = { key: "G:noclass", type: "group", ref: { name: "No item class" }, kids: ["a"] };
   assert.deepEqual(explorerRowMenu(g, [{ id: "pin", label: "Pin this branch" }]), []);
 });
 
@@ -169,13 +175,14 @@ test("focusKinds: the tab's kinds inside the row; isolateKindOpen opens the way 
 
 test("a double-click on a work package opens its details across the table, with Back to table", () => {
   assert.equal(opensWide({ type: "mpkg" }), true);
-  const src = readFileSync(new URL("./views/AssetExplorer.jsx", import.meta.url), "utf8");
+  const src = readFileSync(new URL("./features/explorer/tasks.jsx", import.meta.url), "utf8");
   assert.match(src, /if \(isPackageRow\(r\)( \|\| isPackageExtra\(r\))?\) return openPackageView\(r\.ref\.pkg, \{ wide: true \}\)/);
   assert.match(src, /<PackageSide [^>]*\n\s*expanded=\{wideDetails\} onExpand=\{expandDetails\} onCollapse=\{collapseDetails\}/);
   const side = readFileSync(new URL("./components/TaskTreeTable.jsx", import.meta.url), "utf8");
   const pkg = side.slice(side.indexOf("export function PackageSide"));
-  assert.match(pkg, /expanded && onCollapse\) onCollapse\(\); else onClose\(\)/);
-  assert.match(pkg, /aria-label="Back to table"/);
+  // The shared Panel: Expand / Back to table on its kind line, Esc collapsing before it closes (panel.test.js).
+  assert.match(pkg, /<Panel mode=\{panelMode\(\{ phone, expanded \}\)\}/);
+  assert.match(pkg, /onCollapse=\{onExpand && onCollapse \? onCollapse : null\}/);
   // TreePane asks the one rule, not its own list of kinds.
   assert.match(readFileSync(new URL("./components/TreePane.jsx", import.meta.url), "utf8"), /onDoubleClick: table && !phone && table\.onOpen && opensWide\(r\)/);
 });

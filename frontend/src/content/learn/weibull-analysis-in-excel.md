@@ -4,6 +4,7 @@ description: "A complete, honest walkthrough of Weibull analysis in Excel using 
 cta_text: "When your data has suspensions — and real maintenance data always does — Excel runs out of road. Reliafy fits Weibull models by maximum likelihood with censored data, confidence bounds, and B-lives, free to start."
 cta_label: "Try Weibull analysis in Reliafy"
 cta_href: "/weibull-analysis-software"
+cta_start: "/models/new?mode=paste"
 ---
 
 You can do a legitimate [Weibull analysis](/learn/weibull-analysis) in

@@ -1,6 +1,8 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { guessRecurrentMapping, numericColumns, recordEndIssue, recurrentIssues } from "./recurrentMapping.js";
+import {
+  eventFreeIssue, guessRecurrentMapping, numericColumns, ownRecordEnds, recordEndIssue, recurrentFields, recurrentIssues,
+} from "./recurrentMapping.js";
 
 test("the end of record is guessed, not offered as a covariate", () => {
   const g = guessRecurrentMapping(["truck", "pump_failure_hours", "observed_to_hours"],
@@ -56,6 +58,18 @@ test("a typed end of test stands in for the end of record", () => {
   assert.equal(recordEndIssue("abc"), "Enter the time the test stopped, above 0.");
 });
 
+test("each system's own end, the systems with no failures, and ids typed two ways", () => {
+  assert.deepEqual(ownRecordEnds({ pump: "61300", radar: " 30650 " }, ["pump", "radar"]), { ends: { pump: 61300, radar: 30650 } });
+  assert.match(ownRecordEnds({ pump: "61300" }, ["pump", "radar"]).issue, /Still empty: radar\.$/);
+  assert.match(ownRecordEnds({}, ["a", "b", "c", "d", "e"]).issue, /a, b, c and 2 more/);
+  assert.match(ownRecordEnds({ pump: "-1" }, ["pump"]).issue, /^pump: /);
+  assert.deepEqual([eventFreeIssue(""), eventFreeIssue("34"), eventFreeIssue("0")], [null, null, null]);
+  for (const bad of ["1.5", "-2", "many", "2001"]) assert.match(eventFreeIssue(bad), /whole number/);
+  const sent = recurrentFields({ i: "serial", x: "fh", same_ids: true, event_free: 34 });
+  assert.deepEqual(sent.slice(2), [["same_ids", "true"], ["event_free", "34"]]);
+  assert.deepEqual(recurrentFields({ i: "serial", x: "fh" }), [["i", "serial"], ["x", "fh"]]);
+});
+
 test("a reading with every row as one stream fits as one system", async () => {
   const { recurrentFields, recurrentMappingFromReading } = await import("./recurrentMapping.js");
   const r = { x: "fleet_hours", i: "", c: "", all_failed: true, one_stream: true, unit: "hours" };
@@ -70,4 +84,17 @@ test("a dataset's own end of record stands in for a typed one", () => {
   const map = { i: "", one_stream: true, x: "fleet_hours" };
   assert.equal(recurrentIssues(map, "", "").some((i) => i.row === "tr"), true);
   assert.equal(recurrentIssues(map, "", "", 216000).some((i) => i.row === "tr"), false);
+});
+
+test("a model fitted to one stream of events is refitted as one stream, with no item column asked for", async () => {
+  const { savedRecurrentMapping, readingWithRecurrentMapping, recurrentMappingFromReading } = await import("./recurrentMapping.js");
+  const { emptyReading } = await import("./datasetReading.js");
+  const kept = savedRecurrentMapping({ mapping: { i: "", x: "hours", one_stream: true }, unit: "Hours" }, ["defect", "hours"]);
+  assert.equal(kept.mapping.one_stream, true);
+  const reading = readingWithRecurrentMapping({ ...emptyReading(), x: "hours", i: "defect" }, kept);
+  assert.equal(reading.one_stream, true);
+  assert.equal(reading.i, "");
+  const derived = recurrentMappingFromReading(reading, {}, 10);
+  assert.equal(derived.mapping.one_stream, true);
+  assert.equal(savedRecurrentMapping({ mapping: { i: "", x: "hours" } }, ["hours"]), null); // neither: nothing to go by
 });

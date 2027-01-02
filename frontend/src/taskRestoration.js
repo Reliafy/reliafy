@@ -3,6 +3,7 @@
 // gained since the last task; Kijima II: a share of its whole age), every Nth task a full
 // replacement; whether its interval counts running hours; its age limit at a shutdown. The form
 // says "restores X%"; the server stores q = 1 − X/100. Pure functions, tested on their own.
+import { roundSig } from "./format.js";
 
 export const RESTORE_CHOICES = [
   ["as_new", "As new (replaced, or fully restored)"],
@@ -11,7 +12,7 @@ export const RESTORE_CHOICES = [
 ];
 
 const text = (v) => (v == null ? "" : String(v));
-const pct = (q) => (q == null ? "" : String(Number(((1 - Number(q)) * 100).toPrecision(6))));
+const pct = (q) => (q == null ? "" : String(roundSig((1 - Number(q)) * 100, 6)));
 
 // The form's fields from a task as read (its own restoration, not one a decision set for a mode).
 // A task with none set that's servicing work (greasing, cleaning) is taken to restore none of its
@@ -51,7 +52,7 @@ export function restorationProblem(f) {
 // The restoration the fields say (null: as new).
 export function restorationOf(f) {
   if (f.restoreKind === "as_new") return null;
-  const out = { kind: f.restoreKind, q: Number((1 - Number(f.restores) / 100).toPrecision(6)) };
+  const out = { kind: f.restoreKind, q: roundSig(1 - Number(f.restores) / 100, 6) };
   if (f.replaceEvery !== "") out.replace_every = Number(f.replaceEvery);
   if (f.replaceEvery !== "" && f.replacementCost !== "") out.replacement_cost = Number(f.replacementCost);
   return out;
@@ -91,7 +92,7 @@ export function restorationBody(task, f) {
 // Words for a stored restoration, as the server's restoration.words gives them.
 export function restorationWords(r) {
   if (!r || r.kind === "as_new") return "As new";
-  const pctTaken = Number(((1 - Number(r.q || 0)) * 100).toPrecision(4));
+  const pctTaken = roundSig((1 - Number(r.q || 0)) * 100, 4);
   const what = r.kind === "kijima1" ? "of the age gained since the last task" : "of its age";
   let out = `Restores ${pctTaken}% ${what}`;
   if (r.replace_every) out += ` · every ${r.replace_every}th task a full replacement`.replace(/ 2th/, " 2nd").replace(/ 3th/, " 3rd");
@@ -119,7 +120,7 @@ export function modeRestorationProblem(f) {
 export function modeRestorationBody(task, modeId, f) {
   if (f.kind === "task") return { restoration: { failure_mode_id: modeId } };
   if (f.kind === "as_new") return { restoration: { kind: "as_new", failure_mode_id: modeId } };
-  const out = { kind: f.kind, q: Number((1 - Number(f.restores) / 100).toPrecision(6)), failure_mode_id: modeId };
+  const out = { kind: f.kind, q: roundSig(1 - Number(f.restores) / 100, 6), failure_mode_id: modeId };
   const own = task?.restoration;
   if (own?.replace_every && Number(f.restores) < 100) {
     out.replace_every = own.replace_every;

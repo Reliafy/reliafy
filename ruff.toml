@@ -1,0 +1,14 @@
+# Lint for the Python code: pyflakes rules only (unused imports and variables,
+# undefined names, f-strings with nothing to fill in). Run by
+# backend/tests/test_lint.py; install with `pip install -r requirements-dev.txt`.
+target-version = "py311"
+include = ["backend/**/*.py", "python/**/*.py"]
+
+[lint]
+select = ["F"]
+
+[lint.per-file-ignores]
+# pytest fixtures are imported and then named as test arguments, which pyflakes
+# reads as a redefinition. A fixture import that is only named as an argument
+# carries its own `# noqa: F401`.
+"backend/tests/*" = ["F811"]

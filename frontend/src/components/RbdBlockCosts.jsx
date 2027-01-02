@@ -1,8 +1,13 @@
 import { useState } from "react";
 import { unitInText } from "./unitText.js";
+import Panel from "./Panel.jsx";
 import { unitAbbr } from "./rbdModelText.js";
 import { costLabel, workspaceCurrency } from "../money.js";
 import { intervalBasis, withTaskBasis } from "../rbdMaintenancePlan.js";
+import { formatChanceSig, formatNumber } from "../format.js";
+import { InlineError } from "./ui/Callout.jsx";
+import Field from "./ui/Field.jsx";
+import { TextInput } from "./ui/Controls.jsx";
 
 // A repairable block's costs and maintenance (#99, #100, #156, #157). The block
 // dialog edits its costs and crew priority here; its planned work (schedule,
@@ -31,7 +36,7 @@ const COSTS = [
   { key: "repair", label: "Repair cost", per: "per failure", ranged: true, help: "Labour, call-out: charged at every failure." },
   { key: "replace", label: "Parts cost", per: "per failure", ranged: true, help: "The spare part or replacement unit, charged at every failure." },
   { key: "downtime", label: "Block downtime", per: "per {u}", help: "Charged while this block is down, even if the system is up (a degraded-mode penalty). System-wide lost production is set on the diagram." },
-  { key: "acquisition", label: "Purchase price", per: "once", help: "Buying the unit: counted in the total cost of ownership and the cheapest design, not the running cost." },
+  { key: "acquisition", label: "Purchase price", per: "once", perGroup: "once, for all its units", help: "Buying the unit: counted in the total cost of ownership and the cheapest design, not the running cost." },
 ];
 
 const str = (v) => (v == null ? "" : String(v));
@@ -39,7 +44,6 @@ const isBlank = (v) => v == null || String(v).trim() === "";
 const nonNeg = (v) => isBlank(v) || (Number.isFinite(Number(v)) && Number(v) >= 0);
 const positive = (v) => !isBlank(v) && Number.isFinite(Number(v)) && Number(v) > 0;
 const numOrNull = (v) => (isBlank(v) ? null : Number(v));
-const fmt = (v) => (Number.isFinite(Number(v)) ? Number(Number(v).toPrecision(4)).toLocaleString() : "?");
 
 // A cost's editing state: a single value, or a min–max range.
 const isRange = (v) => v != null && typeof v === "object";
@@ -193,46 +197,45 @@ export function applyBlockExtras(data, extras) {
   return out;
 }
 
-function Field({ label, hint, value, onChange, title, min = "0", max }) {
+function NumberField({ label, hint, value, onChange, title, min = "0", max }) {
   return (
-    <label className="param-field rbd-cost-field" title={title}>
-      <span>{label}</span>
-      <input type="number" step="any" min={min} max={max} value={value} placeholder="—" aria-label={label}
-             onChange={(e) => onChange(e.target.value)} />
-      {hint && <small>{hint}</small>}
-    </label>
+    <Field label={label} title={title} help={hint || null} size="compact">
+      <TextInput type="number" step="any" min={min} max={max} value={value} placeholder="—" aria-label={label}
+                 onChange={(e) => onChange(e.target.value)} />
+    </Field>
   );
 }
 
-// A cost that may be a single value or a min–max range (drawn uniformly).
+// A cost that may be a single value or a min–max range (drawn uniformly). A group: the
+// legend carries the single/range switch, and each box names itself.
 function CostField({ label, hint, cost, onChange, title }) {
   const mean = cost.range && !costProblem(cost, label) && !costBlank(cost)
     ? (Number(cost.min) + Number(cost.max)) / 2 : null;
+  const help = [hint, mean != null ? `uniform, mean ${formatNumber(mean, { sig: 4 })}` : null].filter(Boolean).join(" · ");
   return (
-    <div className="param-field rbd-cost-field" title={title}>
-      <span className="rbd-cost-label">
-        {label}
-        <button type="button" className="rbd-range-toggle" onClick={() => onChange(toggleRange(cost))}
-                title={cost.range ? "Enter a single amount" : "Enter a range (min–max): drawn uniformly at each action"}>
-          {cost.range ? "single" : "range"}
-        </button>
-      </span>
+    <Field as="fieldset" title={title} size="compact" help={help || null}
+           label={(
+             <span className="cluster flex-nowrap items-baseline gap-1-5">
+               {label}
+               <button type="button" className="plain rbd-range-toggle" onClick={() => onChange(toggleRange(cost))}
+                       title={cost.range ? "Enter a single amount" : "Enter a range (min–max): drawn uniformly at each action"}>
+                 {cost.range ? "single" : "range"}
+               </button>
+             </span>
+           )}>
       {cost.range ? (
-        <span className="rbd-range-inputs">
-          <input type="number" inputMode="decimal" step="any" min="0" value={cost.min} placeholder="min" aria-label={`${label} minimum`}
-                 onChange={(e) => onChange({ ...cost, min: e.target.value })} />
-          <span aria-hidden="true">–</span>
-          <input type="number" inputMode="decimal" step="any" min="0" value={cost.max} placeholder="max" aria-label={`${label} maximum`}
-                 onChange={(e) => onChange({ ...cost, max: e.target.value })} />
+        <span className="rbd-range-inputs cluster flex-nowrap gap-1">
+          <TextInput type="number" inputMode="decimal" step="any" min="0" value={cost.min} placeholder="min" aria-label={`${label} minimum`}
+                     onChange={(e) => onChange({ ...cost, min: e.target.value })} />
+          <span className="text-muted" aria-hidden="true">–</span>
+          <TextInput type="number" inputMode="decimal" step="any" min="0" value={cost.max} placeholder="max" aria-label={`${label} maximum`}
+                     onChange={(e) => onChange({ ...cost, max: e.target.value })} />
         </span>
       ) : (
-        <input type="number" inputMode="decimal" step="any" min="0" value={cost.value} placeholder="—" aria-label={label}
-               onChange={(e) => onChange({ ...cost, value: e.target.value })} />
+        <TextInput type="number" inputMode="decimal" step="any" min="0" value={cost.value} placeholder="—" aria-label={label}
+                   onChange={(e) => onChange({ ...cost, value: e.target.value })} />
       )}
-      {(hint || mean != null) && (
-        <small>{[hint, mean != null ? `uniform, mean ${fmt(mean)}` : null].filter(Boolean).join(" · ")}</small>
-      )}
-    </div>
+    </Field>
   );
 }
 
@@ -263,14 +266,14 @@ export function CostFields({ ctl, unit = "" }) {
   const setCost = (key, v) => update({ costs: { ...s.costs, [key]: v } });
   return (
     <>
-      <p className="hint">In {workspaceCurrency()} (Settings › Currency), all optional. A per-failure cost can be a range.</p>
+      <p className="text-muted">In {workspaceCurrency()} (Settings › Currency), all optional. A per-failure cost can be a range.</p>
       <div className="param-fields">
         {COSTS.map((c) =>
           c.ranged ? (
             <CostField key={c.key} label={costLabel(c.label, workspaceCurrency())} hint={c.per} title={c.help}
                        cost={s.costs[c.key]} onChange={(v) => setCost(c.key, v)} />
           ) : (
-            <Field key={c.key} label={costLabel(c.label, workspaceCurrency())} hint={c.per.replace("{u}", u)} title={c.help}
+            <NumberField key={c.key} label={costLabel(c.label, workspaceCurrency())} hint={(ctl.mode === "standby" && c.perGroup) || c.per.replace("{u}", u)} title={c.help}
                    value={s.costs[c.key].value} onChange={(v) => setCost(c.key, { ...s.costs[c.key], value: v })} />
           )
         )}
@@ -284,7 +287,7 @@ export function PriorityField({ ctl }) {
   const { s, update } = ctl;
   return (
     <div className="param-fields">
-      <Field label="Repair-crew priority" hint="higher is repaired first · blank = 0" min={undefined}
+      <NumberField label="Repair-crew priority" hint="higher is repaired first · blank = 0" min={undefined}
              title="When every repair crew is busy, waiting jobs are taken highest priority first, then in the order they fell due."
              value={s.priority} onChange={(v) => update({ priority: v })} />
     </div>
@@ -294,9 +297,9 @@ export function PriorityField({ ctl }) {
 export function ExtrasErrors({ ctl }) {
   if (!ctl.errs.length) return null;
   return (
-    <ul className="rbd-costs-errors">
+    <InlineError as="ul">
       {ctl.errs.map((e) => <li key={e}>{e}</li>)}
-    </ul>
+    </InlineError>
   );
 }
 
@@ -308,16 +311,11 @@ export function BlockCostSection({ initial, onChange, unit = "", crews = false, 
     () => !!(Object.keys(initial?.costs || {}).length || initial?.crew_priority != null)
   );
   return (
-    <details className="rbd-dlg-fold" open={open} onToggle={(e) => setOpen(e.currentTarget.open)}>
-      <summary>
-        Costs <span className="muted"> · {costsSummary(ctl)}</span>
-      </summary>
-      <div className="rbd-dlg-fold-body">
-        <CostFields ctl={ctl} unit={unit} />
-        {crews && <PriorityField ctl={ctl} />}
-        <ExtrasErrors ctl={ctl} />
-      </div>
-    </details>
+    <Panel.Section title="Costs" summary={costsSummary(ctl)} open={open} onToggle={setOpen}>
+      <CostFields ctl={ctl} unit={unit} />
+      {crews && <PriorityField ctl={ctl} />}
+      <ExtrasErrors ctl={ctl} />
+    </Panel.Section>
   );
 }
 
@@ -335,31 +333,39 @@ export function maintenanceChips(raw, unit) {
   if (pm) {
     out.push({
       key: "pm",
-      text: `${cbm ? "◎" : "↻"} ${fmt(pm.interval)}${u}`,
+      text: `${cbm ? "◎" : "↻"} ${formatNumber(pm.interval, { sig: 4 })}${u}`,
       title: cbm
-        ? `Inspected every ${fmt(pm.interval)}${u}, replaced when P(failing before the next inspection) > ${pm.threshold}`
-        : `Scheduled ${pm.policy === "block" ? "block" : "age"} replacement every ${fmt(pm.interval)}${u}`
-          + (pm.opportunity != null ? `, renewed early from age ${fmt(pm.opportunity)}${u} at a group stop` : ""),
+        ? `Inspected every ${formatNumber(pm.interval, { sig: 4 })}${u}, replaced when P(failing before the next inspection) > ${pm.threshold}`
+        : `Scheduled ${pm.policy === "block" ? "block" : "age"} replacement every ${formatNumber(pm.interval, { sig: 4 })}${u}`
+          + (pm.opportunity != null ? `, renewed early from age ${formatNumber(pm.opportunity, { sig: 4 })}${u} at a group stop` : ""),
     });
   }
   if (test) {
     const notes = [
-      test.offset ? `first test at ${fmt(test.offset)}${u}` : null,
+      test.offset ? `first test at ${formatNumber(test.offset, { sig: 4 })}${u}` : null,
       test.coverage != null && Number(test.coverage) < 1
-        ? `${Math.round(Number(test.coverage) * 100)}% coverage, full test every ${fmt(test.full_test)}${u}` : null,
+        ? `${Math.round(Number(test.coverage) * 100)}% coverage, full test every ${formatNumber(test.full_test, { sig: 4 })}${u}` : null,
     ].filter(Boolean);
     out.push({
       key: "test",
-      text: `⏱ ${fmt(test.interval)}${u}${notes.length ? " *" : ""}`,
-      title: `Hidden failures, proof-tested every ${fmt(test.interval)}${u}${notes.length ? ` (${notes.join("; ")})` : ""}`,
+      text: `⏱ ${formatNumber(test.interval, { sig: 4 })}${u}${notes.length ? " *" : ""}`,
+      title: `Hidden failures, proof-tested every ${formatNumber(test.interval, { sig: 4 })}${u}${notes.length ? ` (${notes.join("; ")})` : ""}`,
     });
   }
   if (data.duty != null && Number(data.duty) > 0 && Number(data.duty) < 1) {
-    const pct = Number((Number(data.duty) * 100).toPrecision(3));
+    const pct = formatChanceSig(Number(data.duty));
     out.push({
       key: "duty",
-      text: `▷ ${pct}%`,
-      title: `Duty: runs ${pct}% of the time. Its life is in running time, stretched onto the calendar.`,
+      text: `▷ ${pct}`,
+      title: `Duty: runs ${pct} of the time. Its life is in running time, stretched onto the calendar.`,
+    });
+  }
+  if (data.start_chance != null && Number(data.start_chance) >= 0 && Number(data.start_chance) < 1) {
+    const pct = formatChanceSig(Number(data.start_chance), { sig: 4 });
+    out.push({
+      key: "start",
+      text: `⏻ ${pct}`,
+      title: `Starts on demand ${pct} of the time: counted once, at the start of the window. After a repair it's taken to start.`,
     });
   }
   if (data.maintenance_group) {

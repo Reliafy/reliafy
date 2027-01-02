@@ -57,7 +57,16 @@ def test_fit_proposes_an_interval_and_accepting_applies_it(setup):
     assert len(out["proposals"]) == 3
     pr = out["proposals"][0]
     assert pr["kind"] == "interval" and pr["proposed"]["unit"] == "months"
-    assert pr["proposed"]["interval"] < 24 and "wear-out" in pr["reason"]
+    assert pr["proposed"]["interval"] < 24
+    # Labelled values only (no "wear-out", no "% below running to failure" sentence).
+    assert "shape β" in pr["reason"] and "wear-out" not in pr["reason"]
+    assert "Cost rate at that age:" in pr["reason"] and "run to failure:" in pr["reason"]
+    assert "per day" in pr["reason"] and "difference: −" in pr["reason"]
+    assert "below running to failure" not in pr["reason"]
+    # Each names the position it's on, with the way down to it.
+    listed = m.proposals("pending")
+    assert all(p["position"]["path"].endswith(p["position"]["name"]) for p in listed)
+    assert len({p["position"]["path"] for p in listed}) == 3
     assert loop.propose(m, "Centrifugal pump") == []  # nothing new to propose
     accepted = m.decide_proposal(pr["id"], accept=True)
     assert accepted["status"] == "accepted"
@@ -134,3 +143,18 @@ def test_a_class_model_is_a_saved_model_in_days_for_the_strategy_tools(setup):
     params = [{"name": p["name"], "value": p["value"]} for p in model.results["params"]]
     res = strategy_service.optimal_replacement(model.distribution_id, params, 400, 4000, unit=unit)
     assert res["beneficial"] and " days" in res["recommendation"] and "hours" not in res["recommendation"]
+
+
+def test_an_older_proposals_interpretation_sentences_are_read_without_them():
+    """Proposals made before Dec 2026 carried verdicts; they're shown as labelled values only."""
+    old = ("Weibull fit to 13 fitments (8 failures, 5 removed or still in service): shape β 2.76 (wear-out), "
+           "characteristic life 581 days. With a planned replacement at 400 and a failure at 4,000, replacing "
+           "every 228 days has the lowest long-run cost, 62% below running to failure.")
+    got = loop.plain_reason(old)
+    assert "(wear-out)" not in got and "below running to failure" not in got
+    assert got.endswith("replacing every 228 days has the lowest long-run cost.")
+    retire = ("Weibull fit to 4 fitments: shape β 0.90 (random failures), characteristic life 100 days. With these "
+              "costs no replacement age beats replacing on failure: there's no wear-out to get ahead of. "
+              "Consider running to failure.")
+    got = loop.plain_reason(retire)
+    assert "Consider" not in got and "wear-out" not in got and got.endswith("replacing on failure.")

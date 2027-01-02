@@ -2,6 +2,8 @@ import { useEffect, useState } from "react";
 import { getDatasetRows } from "../api.js";
 import { ROWS_PAGE, nextWindow, numberedRows } from "../datasetRows.js";
 import PreviewTable from "./PreviewTable.jsx";
+import { formatCount } from "../format.js";
+import Callout from "./ui/Callout.jsx";
 
 // Every row of a dataset's table, a window at a time, numbered from 1 so a row
 // can be named ("row 7"). The dataset page shows the first few rows; this is
@@ -46,14 +48,14 @@ export default function DatasetAllRows({ datasetId, part, nRows, types, onClose 
       {numbered && (
         <PreviewTable columns={numbered.columns} rows={numbered.rows} types={types} className="ds-allrows" />
       )}
-      {error && <p className="error" role="alert">{error}</p>}
+      {error && <Callout tone="danger">{error}</Callout>}
       <div className="ds-allrows-foot">
-        <span className="muted" role="status">
-          {loading && !rows.length ? "Loading the rows…" : `Showing 1–${rows.length.toLocaleString()} of ${nRows.toLocaleString()} rows`}
+        <span className="text-muted sm" role="status">
+          {loading && !rows.length ? "Loading the rows…" : `Showing 1–${formatCount(rows.length)} of ${formatCount(nRows)} rows`}
         </span>
         {more > 0 && (
           <button type="button" className="secondary" onClick={() => load(rows.length)} disabled={loading}>
-            {loading ? "Loading…" : `Show ${more.toLocaleString()} more`}
+            {loading ? "Loading…" : `Show ${formatCount(more)} more`}
           </button>
         )}
         <button type="button" className="link" onClick={onClose}>Show fewer rows</button>

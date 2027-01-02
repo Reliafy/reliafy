@@ -39,6 +39,7 @@ sampling over one period only.
 
 from __future__ import annotations
 
+from backend.optional import noted
 import ast
 import math
 from typing import Optional
@@ -262,6 +263,7 @@ def _step_valued(tree: ast.Expression, text: str) -> bool:
         except StepValuedError as exc:
             return "not step-valued" not in str(exc)
         except Exception:  # noqa: BLE001 - a function the engine's own evaluator lacks
+            noted("services.tvc_expression._step_valued")
             return True
         return True
     return not _varies_continuously(tree.body)

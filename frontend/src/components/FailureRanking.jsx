@@ -1,10 +1,11 @@
 import { useEffect, useMemo, useRef, useState } from "react";
+import { useLocation, useNavigate } from "react-router-dom";
 import { getFailureRanking } from "../api.js";
-import { csvFileName, downloadCsv } from "../csv.js";
+import { csvFileName, downloadCsv, sheetCsv } from "../csv.js";
 import {
-  rankingAsked,
+  rankingAddress, rankingAsked,
   GROUP_BY, METRIC_AXIS, RANK_BY, WINDOWS, downtimeText, groupHeading, hoursText, moneyText,
-  paretoSeries, rangeText, rankingCsv, rankingParams, rateText, reportsFilter, shareText, totalsLine,
+  paretoSeries, rangeText, rankTest, rankingCsv, rankingParams, rateText, reportsFilter, shareText, totalsLine,
 } from "../failureRanking.js";
 import { ACCENT, INK } from "../plotTheme.js";
 import { RowActions } from "./LibRows.jsx";
@@ -14,6 +15,8 @@ import { Fold } from "./ui/Fold.jsx";
 import LoadFailed from "./LoadFailed.jsx";
 import Loading from "./ui/Loading.jsx";
 import { Select } from "./ui/Controls.jsx";
+import { formatCount, formatNumber } from "../format.js";
+import EmptyState from "./ui/EmptyState.jsx";
 
 // The History tab's Ranking view (FRACAS): the groups below the row (the position opened
 // and everything inside it; a product's design: the items built from it), ranked by
@@ -60,6 +63,14 @@ export default function FailureRanking({ positionId, version, onOpenReports, onS
   const seq = useRef(0);
   const set = (k, v) => setOpts((o) => ({ ...o, [k]: v }));
   const params = useMemo(() => rankingParams(positionId, opts), [positionId, opts]);
+  const navigate = useNavigate();
+  const location = useLocation();
+  // The choices are in the address: coming back, or a link, opens on them.
+  useEffect(() => {
+    const now = window.location.search.replace(/^\?/, "");
+    const q = rankingAddress(now, opts).toString();
+    if (q !== new URLSearchParams(now).toString()) navigate({ pathname: location.pathname, search: `?${q}`, hash: location.hash }, { replace: true, state: location.state });
+  }, [opts]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const load = () => {
     const n = ++seq.current;
@@ -74,7 +85,7 @@ export default function FailureRanking({ positionId, version, onOpenReports, onS
 
   const heading = groupHeading(opts.group_by, data?.scope?.kind);
   const controls = (
-    <div className="fr-controls fr-rank-controls">
+    <div className="fr-controls cluster gap-1-5 fr-rank-controls">
       <label className="fr-date"><span>Rank by</span>
         <Select value={opts.rank_by} aria-label="Rank by" onChange={(e) => set("rank_by", e.target.value)}>
           {RANK_BY.map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
@@ -95,7 +106,7 @@ export default function FailureRanking({ positionId, version, onOpenReports, onS
         </>
       )}
       {data?.rows?.length > 0 && (
-        <button type="button" className="secondary sm" onClick={() => downloadCsv(rankingCsv(data), csvFileName(data.scope?.name || "Failures", "failure ranking"))}>
+        <button type="button" className="secondary sm" onClick={() => downloadCsv(rankingCsv(data), csvFileName(data.scope?.name || "Failures", ["failure ranking", data.window?.since && `from ${data.window.since}`, data.window?.until && `to ${data.window.until}`].filter(Boolean).join(" ")), sheetCsv)}>
           Export CSV
         </button>
       )}
@@ -107,36 +118,33 @@ export default function FailureRanking({ positionId, version, onOpenReports, onS
   else if (!data) body = <Loading />;
   else if (!data.totals.failures) {
     body = (
-      <div className="fr-empty">
-        <p>No failures recorded in this window.</p>
-        {onAdd && <p><button type="button" className="link" onClick={onAdd}>Add a failure report</button></p>}
-      </div>
+      <EmptyState card={false} body="No failures recorded in this window."
+                  action={onAdd && <button type="button" className="link" onClick={onAdd}>Add a failure report</button>} />
     );
   } else {
     const rows = data.rows;
     body = (
       <>
-        <p className="fr-rank-answer">{data.sentence}</p>
-        <p className="fr-counts">{totalsLine(data.totals)}</p>
+        <p className="fr-counts text-muted sm">{totalsLine(data.totals)}</p>
         <Pareto data={data} />
         <div className="maint-scroll fr-rank-scroll">
-          <table className="fr-rank-table" aria-busy={loading || undefined}>
+          <table className="table" aria-busy={loading || undefined}>
             <thead>
               <tr>
-                <th scope="col">Rank</th>
+                <th scope="col" className="num">Rank</th>
                 <th scope="col">{heading}</th>
                 <th scope="col" className="num">Failures</th>
                 <th scope="col" className="num">Operating hours</th>
-                <th scope="col" className="num">Rate per 1,000 h<span className="fr-rank-sub">90% two-sided range</span></th>
-                <th scope="col" className="num">Expected<span className="fr-rank-sub">at the pooled rate</span></th>
+                <th scope="col" className="num">Rate per 1,000 h</th>
+                <th scope="col" className="num">Expected<span className="th-unit">at the pooled rate</span></th>
                 <th scope="col" className="num">Downtime</th>
                 <th scope="col" className="num">Cost</th>
-                <th scope="col" className="num">Share<span className="fr-rank-sub">cumulative</span></th>
+                <th scope="col" className="num">Share<span className="th-unit">cumulative</span></th>
                 <th scope="col"><span className="sr-only">Actions</span></th>
               </tr>
             </thead>
-            {/* One tbody a group: its numbers, then what they mean on a line under them (so the table
-                fits a wide screen without its widest cell, and the sentence wraps). */}
+            {/* One tbody a group: its numbers, then its test against the pooled rate on a line under them
+                (so the table fits a wide screen without its widest cell, and the line wraps). */}
               {rows.map((r) => {
                 const filter = reportsFilter(r, data.window);
                 const pos = r.link?.kind === "position" ? r.link.id : null;
@@ -153,20 +161,20 @@ export default function FailureRanking({ positionId, version, onOpenReports, onS
                       {pos && pos !== positionId && onSelect
                         ? <button type="button" className="link" onClick={() => onSelect(pos)}>{r.name}</button>
                         : r.name}
-                      {r.no_fault_found > 0 && <span className="fr-rank-sub">{r.no_fault_found} no fault found (not counted)</span>}
+                      {r.no_fault_found > 0 && <span className="fr-rank-sub text-muted xs">{r.no_fault_found} no fault found (not counted)</span>}
                     </td>
-                    <td className="num">{r.failures.toLocaleString("en-AU")}</td>
+                    <td className="num">{formatCount(r.failures)}</td>
                     <td className="num">{hoursText(r.hours)}</td>
-                    <td className="num">{rateText(r.rate_per_1000h)}<span className="fr-rank-sub">{rangeText(r.rate_per_1000h)}</span></td>
-                    <td className="num">{r.expected == null ? "—" : r.expected.toLocaleString("en-AU", { maximumSignificantDigits: 3 })}</td>
-                    <td className="num">{downtimeText(r.downtime_hours)}{r.downtime_missing > 0 && r.failures > 0 && <span className="fr-rank-sub">{r.downtime_missing} not set</span>}</td>
-                    <td className="num">{moneyText(r.cost)}{r.cost_missing > 0 && r.failures > 0 && <span className="fr-rank-sub">{r.cost_missing} not set</span>}</td>
-                    <td className="num">{shareText(r.share)}<span className="fr-rank-sub">{shareText(r.cumulative_share)}</span></td>
+                    <td className="num">{rateText(r.rate_per_1000h)}<span className="fr-rank-sub text-muted xs">{rangeText(r.rate_per_1000h)}</span></td>
+                    <td className="num">{formatNumber(r.expected)}</td>
+                    <td className="num">{downtimeText(r.downtime_hours)}{r.downtime_missing > 0 && r.failures > 0 && <span className="fr-rank-sub text-muted xs">{r.downtime_missing} not set</span>}</td>
+                    <td className="num">{moneyText(r.cost)}{r.cost_missing > 0 && r.failures > 0 && <span className="fr-rank-sub text-muted xs">{r.cost_missing} not set</span>}</td>
+                    <td className="num">{shareText(r.share)}<span className="fr-rank-sub text-muted xs">{shareText(r.cumulative_share)}</span></td>
                     {actions.length ? <RowActions item={{ name: r.name }} actions={actions} /> : <td />}
                   </tr>
                   <tr className="fr-rank-means-row">
                     <td />
-                    <td colSpan={9} className="fr-rank-means">{r.sentence}</td>
+                    <td colSpan={9} className="fr-rank-means text-muted sm">{rankTest(r)}</td>
                   </tr>
                   </tbody>
                 );
@@ -174,7 +182,7 @@ export default function FailureRanking({ positionId, version, onOpenReports, onS
           </table>
         </div>
         <Fold title="How this is counted">
-          <ul className="fr-rank-notes">
+          <ul className="fr-rank-notes text-muted sm">
             {data.notes.map((n) => <li key={n}>{n}</li>)}
           </ul>
         </Fold>
@@ -182,7 +190,7 @@ export default function FailureRanking({ positionId, version, onOpenReports, onS
     );
   }
   return (
-    <div className="fr-panel fr-rank">
+    <div className="fr-panel stack fr-rank">
       {controls}
       {body}
     </div>

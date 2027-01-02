@@ -11,7 +11,7 @@ import { columnFacts } from "./lifeData.js";
 import { emptyReading, guessReading } from "./datasetReading.js";
 import {
   guessRecurrentMapping, readingWithRecurrentMapping, recurrentFields, recurrentIssues, recurrentMappingFromReading,
-  recurrentWithCovariates,
+  recurrentWithCovariates, savedRecurrentMapping,
 } from "./recurrentMapping.js";
 import {
   altDataIssues, altFields, altMapping, altMappingFromReading, altStressFromReading, altStressIssues, altStressPool,
@@ -57,7 +57,7 @@ test("repairable: the reading's covariates go only to the covariate models", () 
 test("repairable: no i in the reading says so plainly instead of fitting", () => {
   const { sheet, facts, guessed } = read("w16");
   const d = recurrentMappingFromReading({ ...guessed, i: "" }, facts, sheet.n_rows);
-  assert.match(d.missing, /needs i: the column that says which system/);
+  assert.match(d.missing, /needs Item \(i\): the column that says which system/);
   assert.equal(d.mapping.i, "");
   // A per-row unit column can't be read by this fit either.
   assert.match(recurrentMappingFromReading({ ...guessed, u: "unit_col" }, facts, sheet.n_rows).missing, /one unit/);
@@ -88,8 +88,8 @@ test("accelerated life from the reading: the same request as the flow's own gues
     assert.equal(d.missing, null, how);
     // The reading's c is "status" (words); this fit reads 0/1 codes, so the
     // "censored" column, which says the same row for row, stands in.
-    assert.deepEqual(d.status, { c: "censored", from: "status", problem: null }, how);
-    assert.match(codedStatusNote(d.status), /uses “censored” for c/);
+    assert.deepEqual(d.status, { c: "censored", from: "status" }, how);
+    assert.match(codedStatusNote(d.status), /uses “censored” for Failed or still running \(c\)/);
     const stress = altStressFromReading(sheet, r, { nStress: 1, lifeModel: "arrhenius", c: d.status.c });
     assert.deepEqual(altFields(altMapping(d.map), stress), before, how);
     assert.deepEqual(altDataIssues(d.map), [], how);
@@ -107,23 +107,52 @@ test("accelerated life: stresses offered from Z, else the numeric columns with n
   const two = altStressFromReading(sheet, guessed, { nStress: 2, lifeModel: "arrhenius", c: "censored" });
   assert.equal(two[0].col, "temp_K");
   // No x: said plainly.
-  assert.match(altMappingFromReading({ ...guessed, x: "" }, facts, sheet.n_rows).missing, /no x/);
+  assert.match(altMappingFromReading({ ...guessed, x: "" }, facts, sheet.n_rows).missing, /has no Time to failure \(x\)/);
 });
 
-test("a status in words or 1 = failed, with no 0/1 column saying the same, stops the fit with the fix", () => {
+test("accelerated life: with no 0/1 column, the words or the 1 = failed column goes with what its values mean", () => {
   const { sheet, facts, guessed } = read("w18");
-  const noTwin = { ...guessed, not_used: [] };
-  const s = codedStatus(noTwin, facts, sheet.n_rows);
-  assert.equal(s.c, "status");
-  assert.match(s.problem, /holds words\. Change the reading/);
+  const words = altMappingFromReading({ ...guessed, not_used: [] }, facts, sheet.n_rows);
+  assert.equal(words.missing, null);
+  assert.deepEqual(words.status, { c: "status", from: null });
+  const stress = [{ col: "temp_K", unit: "K" }];
+  const sent = Object.fromEntries(altFields(altMapping(words.map), stress));
+  assert.equal(sent.c, "status");
+  assert.deepEqual(JSON.parse(sent.c_map), guessed.c_map);
+  assert.deepEqual(altStressIssues(stress, 1, "arrhenius", words.map), []);
+  const flipped = altMappingFromReading({ ...guessed, c: "censored", c_map: null, c_invert: true, not_used: [] }, facts, sheet.n_rows);
+  assert.equal(flipped.missing, null);
+  assert.deepEqual(Object.fromEntries(altFields(altMapping(flipped.map), stress)),
+    { x: guessed.x, c: "censored", c_invert: "true", s1: "temp_K", s1_unit: "K" });
+});
+
+test("a 0/1 column stands in for words or 1 = failed only where it says the same", () => {
+  const { sheet, facts, guessed } = read("w18");
+  const none = { from: null, words: null, flipped: false };
+  assert.deepEqual(codedStatus({ ...guessed, not_used: [] }, facts, sheet.n_rows), { c: "status", from: null, words: guessed.c_map, flipped: false });
   // A 0/1 column whose counts don't match the words isn't used in their place.
   const odd = { ...facts, censored: { ...facts.censored, values: { 0: 30, 1: 30 } } };
-  assert.match(codedStatus(guessed, odd, sheet.n_rows).problem, /holds words/);
+  assert.equal(codedStatus(guessed, odd, sheet.n_rows).c, "status");
   // 1 = failed: flipped counts would have to match.
   const inv = { ...guessed, c: "censored", c_map: null, c_invert: true, not_used: [] };
-  assert.match(codedStatus(inv, facts, sheet.n_rows).problem, /uses 1 for a failure/);
+  assert.deepEqual(codedStatus(inv, facts, sheet.n_rows), { c: "censored", from: null, words: null, flipped: true });
   // Codes as they are: nothing to say.
-  assert.deepEqual(codedStatus({ ...guessed, c: "censored", c_map: null }, facts, sheet.n_rows),
-    { c: "censored", from: null, problem: null });
+  assert.deepEqual(codedStatus({ ...guessed, c: "censored", c_map: null }, facts, sheet.n_rows), { c: "censored", ...none });
   assert.equal(codedStatusNote({ c: "censored", from: null }), null);
+});
+
+test("a repairable log that says failure and end of record goes with what its words mean, and a refit starts there", () => {
+  const r = { ...emptyReading(), i: "pump", x: "hours", c: "event", c_map: { failure: 0, "end of record": 1 } };
+  const facts = { event: { name: "event", values: { failure: 24, "end of record": 3 }, distinct: 2 } };
+  const d = recurrentMappingFromReading(r, facts, 27);
+  assert.equal(d.missing, null);
+  const sent = Object.fromEntries(recurrentFields(d.mapping));
+  assert.equal(sent.c, "event");
+  assert.deepEqual(JSON.parse(sent.c_map), r.c_map);
+  const kept = savedRecurrentMapping({ mapping: { ...d.mapping, c_map: r.c_map }, unit: "hours" }, ["pump", "hours", "event"]);
+  assert.deepEqual(kept.mapping.c_map, r.c_map);
+  assert.deepEqual(readingWithRecurrentMapping({ ...emptyReading(), i: "pump", x: "hours", c: "event" }, kept, facts, 27).c_map, r.c_map);
+  // 1 = a failure.
+  const flip = recurrentMappingFromReading({ ...r, c_map: null, c_invert: true }, {}, 27);
+  assert.equal(Object.fromEntries(recurrentFields(flip.mapping)).c_invert, "true");
 });

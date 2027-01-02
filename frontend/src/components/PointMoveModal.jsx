@@ -2,10 +2,15 @@ import { useEffect, useMemo, useState } from "react";
 import { useLocation } from "react-router-dom";
 import { getMaintenanceTree, moveMeasurementPoint } from "../api.js";
 import { pointMoveChoices } from "../measuringPoint.js";
-import { Field, FormModal } from "./MaintenanceParts.jsx";
+import FormModal from "./ui/FormModal.jsx";
 import { EXPLORER_PATH } from "../navigation.js";
 import "../views/AssetExplorer.css";
 import { Checkbox } from "./ui/Controls.jsx";
+import Loading from "./ui/Loading.jsx";
+import ListSearch from "./ListSearch.jsx";
+import UiField from "./ui/Field.jsx";
+import Callout from "./ui/Callout.jsx";
+import EmptyState from "./ui/EmptyState.jsx";
 
 // "Move…" for a measuring point (the Measurements tab's ⋯ menu and the
 // point's own page): pick another position from the tree, searchable, and
@@ -36,19 +41,18 @@ export default function PointMoveModal({ point, onClose, onDone }) {
     <FormModal title={`Move ${point.name}`} submitLabel="Move" pendingLabel="Moving…" onClose={onClose}
                canSubmit={!!to && to !== here}
                onSubmit={async () => onDone(await moveMeasurementPoint(point.id, to))}>
-      <p className="lib-date">
+      <p className="text-muted">
         To another position, with its readings. Tasks that count it keep counting it; an open alarm work order goes with it.
       </p>
-      <Field label="Find a position">
-        <input type="search" value={query} onChange={(e) => setQuery(e.target.value)} placeholder="Name, tag or a position above it"
-               aria-label="Find a position" autoFocus />
-      </Field>
+      <UiField label="Find a position">
+        <ListSearch value={query} onChange={setQuery} placeholder="Name, tag or a position above it" autoFocus />
+      </UiField>
       {within && (
         <Checkbox className="maint-place-any" checked={anyAsset} onChange={(e) => { setAnyAsset(e.target.checked); setTo(""); }}
-                  label={<>Any asset <span className="lib-date">(not only the one open)</span></>} />
+                  label={<>Any asset <span className="text-muted">(not only the one open)</span></>} />
       )}
-      {error && <div className="card error">{error}</div>}
-      {positions === null && !error ? <p className="lib-date">Loading the tree…</p> : (
+      {error && <Callout tone="danger">{error}</Callout>}
+      {positions === null && !error ? <Loading inline as="p" label="Loading the tree…" /> : (
         <ul className="rcm-move-tree" role="listbox" aria-label="Positions">
           {rows.map((r) => (
             <li key={r.id} role="option" aria-selected={r.id === to} aria-disabled={r.here || undefined}
@@ -58,16 +62,16 @@ export default function PointMoveModal({ point, onClose, onDone }) {
                 onClick={() => !r.here && setTo(r.id)}
                 onKeyDown={(e) => { if ((e.key === "Enter" || e.key === " ") && !r.here) { e.preventDefault(); setTo(r.id); } }}>
               <span className="rcm-mt-name">
-                {query.trim() && r.path.length ? <span className="lib-date">{r.path.join(" › ")} › </span> : null}
-                {r.name}{r.tag ? <span className="lib-date"> · {r.tag}</span> : null}
+                {query.trim() && r.path.length ? <span className="text-muted sm">{r.path.join(" › ")} › </span> : null}
+                {r.name}{r.tag ? <span className="text-muted sm"> · {r.tag}</span> : null}
               </span>
               {r.here && <span className="rcm-mt-here">here now</span>}
             </li>
           ))}
         </ul>
       )}
-      {positions && !rows.length && <p className="lib-date">{query.trim() ? "Nothing matches that." : "There are no positions yet."}</p>}
-      {more && <p className="lib-date">Showing the first {rows.length}: type to narrow the list.</p>}
+      {positions && !rows.length && <EmptyState inline>{query.trim() ? "Nothing matches that." : "There are no positions yet."}</EmptyState>}
+      {more && <p className="text-muted">Showing the first {rows.length}: type to narrow the list.</p>}
       <p className="rcm-move-say" role="status" aria-live="polite">
         {picked ? `${point.name} moves to ${picked.name}.` : "Pick the position it goes on."}
       </p>

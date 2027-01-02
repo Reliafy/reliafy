@@ -33,12 +33,13 @@ from __future__ import annotations
 
 import math
 import uuid
-from datetime import datetime, timezone
 from typing import Any, Optional
 
+from backend.optional import noted
 from backend.db import from_doc, to_doc
 from backend.library import service as published
 from backend.library import user as user_lib
+from backend.clock import utc_now as _now
 
 COLLECTION = user_lib.COLLECTION
 RECORDS = user_lib.RECORDS
@@ -70,10 +71,6 @@ LibraryNotFound = user_lib.LibraryNotFound
 
 class NotAllowed(PermissionError):
     """The caller may read the library but not change it."""
-
-
-def _now() -> datetime:
-    return datetime.now(timezone.utc)
 
 
 _iso = user_lib._iso
@@ -109,9 +106,36 @@ def relation(lib: dict, write_owner: Optional[str], principals) -> str:
     return "public"
 
 
+def made_in(lib: dict, principals) -> Optional[str]:
+    """The workspace that has the library, when it's one of the reader's own; None for someone else's.
+    One made in a client's team was listed in the next client's under "Yours" with nothing to say so."""
+    return display_workspace(lib["owner_id"]) if lib.get("owner_id") in list(principals or []) else None
+
+
 def get_visible(db, library_id: str, principals) -> Optional[dict]:
     q = visible_query(principals)
     return db[COLLECTION].find_one({"$and": [{"_id": str(library_id or "")}, q]})
+
+
+def came_from(db, kept: Optional[dict], ctx) -> dict:
+    """What an item's own page says of the library it was copied from (``kept``: its ``from_library``), for
+    this reader: ``{"from_library", "library_open"}``, ``library_open`` being whether they can open it.
+    ``{}`` for one that isn't a copy.
+
+    A copy in a team often comes from one member's private library, whose name can be another client's. Only
+    who can open the library is told which it is: anyone else gets ``{"private": True}``, or ``{"deleted":
+    True}`` once it's gone and nobody can say who might have seen it. A public link's reader is told of public
+    ones alone. Lists and saves say nothing of a library: this is the one way out."""
+    from backend.services import access
+
+    library_id = (kept or {}).get("library_id")
+    if not library_id:
+        return {}
+    principals = [] if access.is_public_link(ctx) else ctx.read_owners
+    if library_id in builtin_ids() or get_visible(db, library_id, principals) is not None:
+        return {"from_library": kept, "library_open": library_id not in ctx.hidden}
+    gone = db[COLLECTION].find_one({"_id": library_id}, {"_id": 1}) is None
+    return {"from_library": {"deleted": True} if gone else {"private": True}, "library_open": False}
 
 
 def visibility_of(lib: dict) -> str:
@@ -177,7 +201,8 @@ def list_cards(db, principals, write_owner: Optional[str], can_write=None, hidde
     rows = []
     for d in docs:
         rel = relation(d, write_owner, principals)
-        rows.append(card(d, counts.get(d["_id"]), rel, bool(can_write and can_write(d.get("owner_id")))))
+        rows.append({**card(d, counts.get(d["_id"]), rel, bool(can_write and can_write(d.get("owner_id")))),
+                     "made_in": made_in(d, principals)})
     rows.sort(key=lambda r: order[r["relation"]])
     return rows + builtin_cards()
 
@@ -306,6 +331,7 @@ def _preview(blob: bytes) -> dict:
         p = datasets_service._preview(bytes(blob), PREVIEW_ROWS)
         return {"columns": p.get("columns") or [], "rows": p.get("preview") or []}
     except Exception:  # noqa: BLE001 - a preview never fails the read
+        noted("library.entries._preview")
         return {"columns": [], "rows": []}
 
 
@@ -333,7 +359,7 @@ def all_entries(db, principals, write_owner, entry_type: str, query: str = "", h
         if words and not all(w in hay for w in words):
             continue
         e["library"] = {"id": lib["_id"], "name": lib.get("name") or "", "builtin": False,
-                        "relation": relation(lib, write_owner, principals)}
+                        "relation": relation(lib, write_owner, principals), "made_in": made_in(lib, principals)}
         out.append(e)
     return out
 
@@ -452,7 +478,10 @@ def _and(words: list[str]) -> str:
 # ---- snapshots ---------------------------------------------------------------------------------
 
 def basis_text(collection: str, mdoc: dict, entry_source: str = "") -> str:
-    """Where a model came from, in plain words (never a gap: a model needn't be fitted to data)."""
+    """Where a model came from, in plain words (never a gap: a model needn't be fitted to data).
+    ``entry_source``: what its owner said when adding it; one fitted to data says both."""
+    if entry_source and mdoc.get("dataset_id"):
+        return f"{basis_text(collection, mdoc)}: {entry_source}"
     if entry_source:
         return f"From a published source: {entry_source}"
     r = mdoc.get("results") or {}
@@ -463,6 +492,8 @@ def basis_text(collection: str, mdoc: dict, entry_source: str = "") -> str:
         return f"From {src}" if src else "From a published library"
     if method == "bayesian_update":
         return "A Bayesian update of a prior with data" if mdoc.get("dataset_id") else "A Bayesian update of a prior"
+    if r.get("rate_evidence"):
+        return f"From {r['rate_evidence']['r']:,.0f} failures in a total time of {r['rate_evidence']['T']:,.6g}"
     if r.get("params_only") or spec.get("params_only") or method == "params":
         return "From parameters"
     if r.get("per_demand") or mdoc.get("kind") == "per_demand":
@@ -484,6 +515,7 @@ def headline_of(db, model_id: str, owners, unit: str = "") -> Optional[dict]:
     try:
         life = models_service.life(db, model_id, {"confidence": HEADLINE_CONFIDENCE}, owners)
     except Exception:  # noqa: BLE001 - a model with no quantile has no headline
+        noted("library.entries.headline_of")
         return None
     b10 = next((b for b in life.get("b_lives") or [] if b.get("label") == "B10"), None)
     if not b10 or not _finite(b10.get("value")):
@@ -528,10 +560,12 @@ def _dataset_snapshot(db, dataset, owners, hidden=frozenset()) -> dict:
     try:
         reading, _source = dataset_reading.for_dataset_db(db, dataset, owners, hidden)
     except Exception:  # noqa: BLE001 - a dataset whose reading can't be told keeps none
+        noted("library.entries._dataset_snapshot")
         reading = dataset.reading
     try:
         tags = list(datasets_service.dataset_tags(dataset).get("tags") or [])
     except Exception:  # noqa: BLE001
+        noted("library.entries._dataset_snapshot")
         tags = []
     part = dataset.measurements
     return {
@@ -751,7 +785,7 @@ def copy_model(db, lib: dict, doc: dict, owner_id: str, name: Optional[str] = No
                            "(Use as a model…).")
     now = _now()
     body = {**snap["doc"], "id": uuid.uuid4().hex, "owner_id": owner_id, "dataset_id": dataset_id or "",
-            "created_at": now, "updated_at": now, "from_library": provenance(lib, doc)}
+            "created_at": now, "updated_at": now, "figures_changed_at": now, "from_library": provenance(lib, doc)}
     if name:
         body["name"] = _text(name, "a name", user_lib.MAX_NAME, required=True)
     model = _model_cls(coll)(**{k: v for k, v in body.items() if k != "_id"})

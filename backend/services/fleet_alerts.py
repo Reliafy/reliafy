@@ -36,6 +36,7 @@ from backend.schema import Fleet
 from backend.services import email as email_service
 from backend.services import email_trust
 from backend.services import fleet as fleet_service
+from backend.clock import utc_iso, utc_now as _now
 
 logger = logging.getLogger(__name__)
 
@@ -57,12 +58,8 @@ class AlertNotFound(KeyError):
     """Unknown rule id for this fleet."""
 
 
-def _now():
-    return datetime.now(timezone.utc)
-
-
 def _iso(value):
-    return value.isoformat() if hasattr(value, "isoformat") else value
+    return utc_iso(value) if isinstance(value, datetime) else value
 
 
 # ---- Metrics ---------------------------------------------------------------------

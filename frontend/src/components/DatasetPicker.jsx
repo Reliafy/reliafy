@@ -6,6 +6,13 @@ import PreviewTable from "./PreviewTable.jsx";
 import { getDataset } from "../api.js";
 import { pickerGroups, rowsWords, shortDate, shownName } from "../datasetPicker.js";
 import "./DatasetPicker.css";
+import { formatCount } from "../format.js";
+import Loading from "./ui/Loading.jsx";
+import ListSearch from "./ListSearch.jsx";
+import Callout from "./ui/Callout.jsx";
+import Card from "./ui/Card.jsx";
+import EmptyState from "./ui/EmptyState.jsx";
+import { UploadCapNotice } from "./StorageCap.jsx";
 
 // Pick one saved dataset for a fit: a searchable list (yours, then samples),
 // each row its name, rows, tags and the date it was added, beside a pane for
@@ -39,23 +46,22 @@ export default function DatasetPicker({ kind, datasets, value, onPick, children,
     <div className="dsp-c">
     <div className={"dsp" + (value ? " dsp-has-pick" : "")}>
       <div className="dsp-list">
-        <input
-          type="search"
-          className="ctl dsp-search"
+        <ListSearch
+          className="dsp-search"
           placeholder="Search your datasets and samples"
-          aria-label="Search datasets"
+          label="Search datasets"
           value={query}
-          onChange={(e) => setQuery(e.target.value)}
+          onChange={setQuery}
           disabled={loading}
         />
         {loading ? (
-          <p className="dsp-quiet" role="status">Loading your datasets…</p>
+          <Loading inline as="p" label="Loading your datasets…" />
         ) : out.total === 0 ? (
-          <p className="dsp-quiet">
-            No saved data yet. Paste values or upload a file instead, or add a dataset under <Link to="/data">Data</Link>.
-          </p>
+          <EmptyState inline>
+            No saved data yet. Add a dataset under <Link to="/data">Data</Link>: upload a file, or paste or type the values.
+          </EmptyState>
         ) : out.shown === 0 ? (
-          <p className="dsp-quiet">Nothing matches “{query.trim()}”.</p>
+          <EmptyState inline>Nothing matches “{query.trim()}”.</EmptyState>
         ) : (
           <div className="dsp-scroll" role="radiogroup" aria-label="Saved datasets">
             {out.groups.map((g) => (
@@ -71,18 +77,17 @@ export default function DatasetPicker({ kind, datasets, value, onPick, children,
                       type="button"
                       role="radio"
                       aria-checked={on}
-                      className={"dsp-row" + (on ? " on" : "") + (reason ? " off" : "")}
+                      className={"plain dsp-row" + (on ? " on" : "") + (reason ? " off" : "")}
                       disabled={disabled || !!reason}
-                      title={reason || undefined}
                       onClick={() => onPick(d)}
                     >
                       <span className="dsp-name">{shownName(d)}</span>
-                      <span className="dsp-rows">{rowsWords(d.n_rows)}</span>
+                      <span className="dsp-rows text-muted sm">{rowsWords(d.n_rows)}</span>
                       <span className="dsp-tags">
                         {(d.tags || []).map((t) => <Chip key={t}>{t}</Chip>)}
                       </span>
-                      <span className="dsp-date">{shortDate(d.created_at) && `Added ${shortDate(d.created_at)}`}</span>
-                      {reason && <span className="dsp-why">{reason}</span>}
+                      <span className="dsp-date text-muted xs">{shortDate(d.created_at) && `Added ${shortDate(d.created_at)}`}</span>
+                      {reason && <span className="dsp-why text-muted xs">{reason}</span>}
                     </button>
                   );
                 })}
@@ -91,13 +96,13 @@ export default function DatasetPicker({ kind, datasets, value, onPick, children,
           </div>
         )}
       </div>
-      <div className="dsp-pane" aria-live="polite" ref={pane}>
+      <Card size="inner" pad="sm" className="dsp-pane" aria-live="polite" ref={pane}>
         {children || (
-          <p className="dsp-quiet dsp-pane-empty">
+          <EmptyState inline className="dsp-pane-note">
             {out.usable > 0 ? empty || "Pick a dataset to see its first rows and how its columns will be read." : null}
-          </p>
+          </EmptyState>
         )}
-      </div>
+      </Card>
     </div>
     </div>
   );
@@ -107,16 +112,16 @@ export default function DatasetPicker({ kind, datasets, value, onPick, children,
 //   detail  the dataset's detail (/api/datasets/:id), or null while it loads
 //   part    "measurements": show its readings (its measurements part, when it has one)
 export function DatasetGlance({ summary, detail, error, rows = 5, part = null, children }) {
-  if (error) return <p className="error" role="alert">{error}</p>;
-  if (!detail) return <p className="dsp-quiet" role="status">Reading {shownName(summary)}…</p>;
+  if (error) return <Callout tone="danger">{error}</Callout>;
+  if (!detail) return <Loading inline as="p" label={`Reading ${shownName(summary)}…`} />;
   const table = part === "measurements" && detail.measurements ? detail.measurements : detail;
   const cols = table.preview_columns || [];
   return (
     <div className="dsp-glance">
-      <div className="dsp-glance-h">
+      <div className="dsp-glance-h stack gap-0-5">
         <b>{shownName(detail)}</b>
-        <span className="dsp-quiet-inline">
-          {table !== detail ? `${(table.n_rows ?? 0).toLocaleString("en-GB")} readings` : rowsWords(detail.n_rows)} · {cols.length} column{cols.length === 1 ? "" : "s"}
+        <span className="text-muted sm">
+          {table !== detail ? `${formatCount(table.n_rows ?? 0)} readings` : rowsWords(detail.n_rows)} · {cols.length} column{cols.length === 1 ? "" : "s"}
           {detail.summary ? ` · ${detail.summary}` : ""}
         </span>
       </div>
@@ -167,7 +172,12 @@ export function DataSourceStep({ kind, datasets, onUse, upload, extra = null, pa
             </DatasetGlance>
           )}
         </DatasetPicker>
-      ) : upload}
+      ) : (
+        <>
+          <UploadCapNotice fit />
+          {upload}
+        </>
+      )}
     </>
   );
 }

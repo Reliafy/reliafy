@@ -6,23 +6,25 @@
 // readings (a hand-read point's newest first, struck-out ones included and
 // marked; a feed's oldest first, values only).
 
-import { formatDate, formatMonth } from "./dates.js";
+import { dayOf, formatDateTime, formatDay, formatMonth } from "./dates.js";
+import { formatDecimals, formatNumber } from "./format.js";
 import { isStruck, liveReadings, readingStatusText } from "./maintenanceReadings.js";
-import { isSetting, needsAttention, nextReadingOn, pointChip, pointState, rangeText, STATES, withUnit } from "./measurementsTab.js";
+import { isSetting, needsAttention, nextReadingFact, pointChip, pointState, rangeText, STATES, withUnit } from "./measurementsTab.js";
 
 // The line over the readings, in plain words.
 export const READINGS_INTRO =
   "The latest readings. A voided reading stays listed and struck out, and is left out of rates, due dates and alarms.";
 
-// "2026-10-18" → "18 Oct 2026" (the day as written: no time zone shift).
+// "2026-10-18" → "18 Oct 2026": a day (or a local "2026-10-18 10:14") as
+// written; an instant on the workspace's clock (dates.js dayOf).
 export function dayText(iso) {
-  return formatDate(String(iso || "").slice(0, 10));
+  return formatDay(iso);
 }
 
 // When a reading was taken, on one line, to the precision it's known:
 // "18 Oct 2026", "18 Oct 2026, 10:14", "Oct 2026", "2026". The server's
 // `when` is the reading's local time ("2026-10-18 10:14"); a feed's reading
-// has only `at` (an instant, shown as its day and time in UTC).
+// has only `at` (an instant, shown as its day and time on the workspace's clock).
 export function readingDate(r) {
   if (!r) return "";
   const when = r.when || "";
@@ -33,21 +35,43 @@ export function readingDate(r) {
   }
   const clock = (text) => (/[ T](\d{2}:\d{2})/.exec(text) || [])[1];
   if (when.length > 10) return `${dayText(when)}, ${clock(when)}`;
-  const day = r.on || (r.at || "").slice(0, 10);
+  const day = r.on || dayOf(r.at);
   const at = r.at || "";
   if (!r.on && !r.when && at.length > 10) {
-    const t = clock(at);
-    return t && t !== "00:00" ? `${dayText(day)}, ${t}` : dayText(day);
+    const text = formatDateTime(at);
+    return text && !text.endsWith(", 00:00") ? text : dayText(day);
   }
   return dayText(day);
 }
 
-// A value to four significant figures at most ("7.123", "1250", "0.0042").
+// A value to four significant figures at most, in the shared number format
+// ("7.123", "1,250", "3,088", "0.0042").
 export function numberText(v) {
   if (v == null || v === "") return "—";
   const n = Number(v);
   if (!Number.isFinite(n)) return String(v);
-  return String(Number(n.toPrecision(4)));
+  return formatNumber(n, { sig: 4 });
+}
+
+// A recorded value (a reading, a setting, a quantity used) as it was entered:
+// in full with thousands separators, never rounded to significant figures
+// (an hour meter's 100,243.5 stays "100,243.5", not "100,200"). Recorded data
+// isn't a computed result, so every digit typed is kept (up to 6 decimals, so a
+// feed's float noise doesn't run on).
+export function readingValueText(v) {
+  if (v == null || v === "") return "—";
+  const n = Number(v);
+  if (!Number.isFinite(n)) return String(v);
+  return formatDecimals(n, { max: 6 });
+}
+
+// A value a sensor or a feed sent, in a table's cell: its size, not every digit the sensor worked out. Four figures
+// ("0.41157" → "0.4116"), or every whole digit and one place past the point for a longer one (a meter's
+// "100,243.56" → "100,243.6"). The point's own page and the CSV keep the value as it came.
+export function fedValueText(v) {
+  const n = Number(v);
+  if (v == null || v === "" || !Number.isFinite(n) || Math.abs(n) < 1000) return numberText(v);
+  return formatDecimals(n, { max: 1 });
 }
 
 // The readings table's header for the value column: the unit lives here only.
@@ -67,6 +91,13 @@ export function readingChip(r) {
 // nor one worked out from a signal channel).
 export const canEditReadings = (point) => point?.source === "manual" && !point?.derived;
 
+// Once a counter's meter has been replaced, a reading is as its own meter showed it: which side of the
+// replacement it is, and what a later one comes to in all.
+const meterText = (r, unit) => [
+  r.meter_replaced === "last" ? "The old meter's last reading" : r.meter_replaced === "first" ? "The new meter's first reading" : "",
+  r.life != null ? `${readingValueText(r.life)}${unit ? ` ${unit}` : ""} in all` : "",
+].filter(Boolean).join(": ");
+
 // The rows of the readings table, newest first: the date on one line, the
 // value, the note and what happened to it (a muted line under the note),
 // whether it's struck out, and its chip.
@@ -75,9 +106,9 @@ export function readingRows(point) {
     id: r.id || `r${i}`,
     reading: r,
     date: readingDate(r),
-    value: numberText(r.value),
+    value: readingValueText(r.value),
     note: (r.note || "").trim(),
-    detail: readingStatusText(r, dayText),
+    detail: readingStatusText(r, dayText) || meterText(r, point.unit),
     struck: isStruck(r),
     chip: readingChip(r),
     sortAt: r.at || r.on || "",
@@ -90,6 +121,13 @@ export function readingRows(point) {
 // A reading's ⋯ menu (RowMenu items). A struck-out reading keeps the menu,
 // greyed with the reason, so the row lines up and the reason can be read.
 export function readingMenu(r) {
+  if (!isStruck(r) && r.meter_replaced) {
+    const reason = "Part of a meter replacement: correct or undo that, under Meters replaced";
+    return [
+      { id: "correct", label: "Correct…", disabled: true, reason },
+      { id: "void", label: "Void", disabled: true, reason },
+    ];
+  }
   if (isStruck(r)) {
     const reason = r.status === "replaced" ? "Corrected already: change the reading that replaced it" : "Voided already";
     return [
@@ -134,12 +172,24 @@ export function trendText(point) {
   return null;
 }
 
+// The alarm date's range in words: "10–90%: 3 Jan 2027 to 12 Mar 2027", the late end open
+// when the trend could be flat ("… or later"), from its readings.
+export function limitRangeText(range) {
+  if (!range?.early) return null;
+  const pct = `${Math.round((0.5 - range.level / 2) * 100)}–${Math.round((0.5 + range.level / 2) * 100)}%`;
+  const ends = range.late ? (range.late === range.early ? dayText(range.early) : `${dayText(range.early)} to ${dayText(range.late)}`)
+    : `${dayText(range.early)} or later`;
+  return `${pct}: ${ends} · straight-line trend of the last ${range.readings} readings`;
+}
+
 // The dates the page shows, if the point has them: when its trend reaches a
 // limit (condition) and when its next hand reading falls due.
 export function pointDates(point) {
   return {
     reachesLimit: point?.projected_alarm || null,
-    nextReading: point && point.reading != null ? nextReadingOn(point) : null,
+    reachesLimitRange: point?.projected_alarm ? limitRangeText(point.projected_alarm_range) : null,
+    // {label, on, bound}: due by the task that reads it, or expected from past gaps (said so).
+    nextReading: point && point.reading != null ? nextReadingFact(point) : null,
   };
 }
 
@@ -158,7 +208,7 @@ export function chartTime(r) {
 // on to `today`, with its allowed range (`range`) in place of alarm limits.
 export function chartData(point, today = null) {
   const live = liveReadings(point?.readings).filter((r) => r.value != null && (r.at || r.on));
-  const pts = live.map((r) => ({ x: chartTime(r), y: Number(r.value), label: readingDate(r) }))
+  const pts = live.map((r) => ({ x: chartTime(r), y: Number(r.life ?? r.value), label: readingDate(r) }))
     .sort((a, b) => (a.x < b.x ? -1 : a.x > b.x ? 1 : 0));
   const limits = [
     point?.alarm_above != null && { value: Number(point.alarm_above), label: `Alarm above ${numberText(point.alarm_above)}` },
@@ -187,7 +237,7 @@ export function settingChangeRows(point, today = null) {
     const days = until && day(c) ? Math.round((Date.parse(`${until}T00:00:00Z`) - Date.parse(`${day(c)}T00:00:00Z`)) / 86400000) : null;
     return {
       key: c.reading_id || `c${i}`,
-      text: `Set to ${withUnit(numberText(c.value), u)} on ${readingDate(c)}${c.from != null ? ` (from ${withUnit(numberText(c.from), u)})` : ""}`,
+      text: `Set to ${withUnit(readingValueText(c.value), u)} on ${readingDate(c)}${c.from != null ? ` (from ${withUnit(readingValueText(c.from), u)})` : ""}`,
       workOrder: c.work_order || null,
       task: c.task || null,
       byHand: !c.work_order,
@@ -213,9 +263,9 @@ export function settingSummary(point) {
   const values = changes.map((c) => Number(c.value)).filter(Number.isFinite);
   const lo = Math.min(...values), hi = Math.max(...values);
   const first = changes[changes.length - 1], last = changes[0];
-  const span = lo === hi ? `always ${withUnit(numberText(lo), u)}` : `between ${withUnit(numberText(lo), u)} and ${withUnit(numberText(hi), u)}`;
+  const span = lo === hi ? `always ${withUnit(readingValueText(lo), u)}` : `between ${withUnit(readingValueText(lo), u)} and ${withUnit(readingValueText(hi), u)}`;
   const times = changes.length === 1 ? "Set once" : `Set ${changes.length} times`;
-  return `${times} since ${readingDate(first)}, ${span}. ${withUnit(numberText(last.value), u)} now, since ${readingDate(last)}.`;
+  return `${times} since ${readingDate(first)}, ${span}. ${withUnit(readingValueText(last.value), u)} now, since ${readingDate(last)}.`;
 }
 
 // The setting's allowed range as the page's fact: {text, detail}.

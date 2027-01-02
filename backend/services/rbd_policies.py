@@ -36,6 +36,7 @@ costs still stay out of the diagram's, so it takes none.
 
 from __future__ import annotations
 
+import math
 from typing import Any, Optional
 
 import numpy as np
@@ -43,8 +44,9 @@ import numpy as np
 from backend.errors import client_message
 from backend.services import rbd_maintenance as rm
 from backend.services import repy_compat
-from backend.services.method_labels import route_reason
+from backend.method_labels import route_reason
 from backend.services.rbd_analysis import AnalysisError, _f
+from backend.optional import left_out
 
 #: The most repair crews a diagram can name (more than any block count we draw).
 MAX_CREWS = 1000
@@ -239,6 +241,7 @@ def _route_basis(rbd) -> tuple[str, str]:
         route = rbd.analysis_routes()["mean_unavailability"]
         return route.route, route_reason(route)
     except Exception:  # noqa: BLE001
+        left_out("rbd_policies._route_basis")
         return "exact", ""
 
 
@@ -315,6 +318,7 @@ def safety_summary(graph: dict, rbd, resolve_model, overrides: dict, steady, res
     try:
         hft = rbd_hft.fault_tolerance(rbd, graph)
     except Exception:  # noqa: BLE001 - never lose the PFDavg
+        left_out("rbd_policies.safety_summary")
         hft = None
     if hft:
         out["fault_tolerance"] = hft
@@ -325,6 +329,7 @@ def safety_summary(graph: dict, rbd, resolve_model, overrides: dict, steady, res
         try:
             shares = rbd_safety_shares.pfd_shares(source, graph, overrides)
         except Exception:  # noqa: BLE001 - never lose the PFDavg
+            left_out("rbd_policies.safety_summary#2")
             shares = None
         if shares:
             out["shares"] = shares
@@ -346,6 +351,28 @@ def proof_tested_labels(graph: dict) -> list[str]:
             if isinstance((n.get("data") or {}).get("inspection"), dict)]
 
 
+def untested_labels(graph: dict) -> list[str]:
+    """The labels of a safety function's blocks that add nothing to its PFDavg: no proof test, and
+    repaired instantly, so a failure on one is never down. (A block that never fails is meant to add
+    nothing, and one with a repair time adds that.)"""
+    return [(n.get("data") or {}).get("label") or n.get("id") for n in (graph or {}).get("nodes") or []
+            if n.get("type") in ("component", "series", "parallel") and _adds_nothing(n.get("data") or {})]
+
+
+def _adds_nothing(data: dict) -> bool:
+    return bool(data.get("instant_repair")) and not isinstance(data.get("inspection"), dict) \
+        and not data.get("state") and not data.get("repeat_of")
+
+
+def untested_message(labels: list[str]) -> str:
+    """What a PFDavg leaves out when only some of its blocks are proof-tested, naming them."""
+    names = ", ".join(f"“{x}”" for x in labels[:6]) + (f" and {len(labels) - 6} more" if len(labels) > 6 else "")
+    one = len(labels) == 1
+    return (f"{names} {'has' if one else 'have'} no proof test and {'is' if one else 'are'} repaired instantly, so "
+            f"the PFDavg counts nothing for {'it' if one else 'them'}. Add a proof test, or a repair time if "
+            f"{'its' if one else 'their'} failures show at once.")
+
+
 def proof_test_note(graph: dict) -> Optional[str]:
     """One line on why A(t) saw-tooths (#265): it falls between proof tests as
     hidden failures build up and recovers at each test."""
@@ -364,6 +391,8 @@ def safety_notes(graph: dict, payload: dict) -> dict:
     * no block proof-tested: ``NO_PROOF_TESTS`` in ``warnings`` and in
       ``safety.warning``, with ``safety.proof_tests: "none"`` and, when a
       band is given, ``safety.sil_optimistic`` and its note;
+    * some blocks proof-tested and others neither tested nor ever down: ``untested_message`` in the
+      same two places, with ``safety.untested`` (their labels) and the band flagged as above;
     * common-cause groups: ``safety.common_cause_included`` at the top of the
       safety summary;
     * any proof-tested block: ``proof_test_note`` (A(t) oscillates).
@@ -386,6 +415,16 @@ def safety_notes(graph: dict, payload: dict) -> dict:
         warnings = list(out.get("warnings") or [])
         if NO_PROOF_TESTS not in warnings:
             out["warnings"] = [NO_PROOF_TESTS, *warnings]
+    elif untested_labels(graph):
+        said = untested_message(untested_labels(graph))
+        safety["untested"] = untested_labels(graph)
+        safety["warning"] = said
+        if safety.get("sil") is not None:
+            safety["sil_optimistic"] = True
+            safety["sil_note"] = "The SIL band is optimistic: " + said
+        warnings = list(out.get("warnings") or [])
+        if said not in warnings:
+            out["warnings"] = [said, *warnings]
     common = safety.get("common_cause")
     if isinstance(common, dict):
         # Lead the summary with it: is the PFDavg (and SIL) with common cause?
@@ -449,6 +488,19 @@ def common_cause_note(graph: dict, result: dict) -> Optional[dict]:
 # ---------------------------------------------------------------------------
 # How the long-run values are found, and the crews' share of the work
 # ---------------------------------------------------------------------------
+def averaged_over(rbd) -> Optional[str]:
+    """What the exact long-run values are averaged over, where a block's chance of being up follows a calendar:
+    ``"tests"`` with proof-tested blocks (RePyability works the diagram out at each moment of the test cycle and
+    averages that: blocks tested together are down together more often than their own averages say),
+    ``"calendar"`` with replacements at set times or on condition. None where each block's long-run availability
+    is one number, and the diagram is worked out from those."""
+    if rbd._inspection:
+        return "tests"
+    if any(schedule.policy in ("block", "condition") for schedule in rbd._preventive.values()):
+        return "calendar"
+    return None
+
+
 def long_run_method(rbd, labels: dict) -> Optional[dict]:
     """How RePyability finds the long-run values (``analysis_routes``):
     exactly, numerically, by simulation or not at all, why, and the blocks
@@ -456,6 +508,7 @@ def long_run_method(rbd, labels: dict) -> Optional[dict]:
     try:
         route = rbd.analysis_routes()["mean_availability"]
     except Exception:  # noqa: BLE001
+        left_out("rbd_policies.long_run_method")
         return None
     return {"route": route.route, "reason": _named(route_reason(route), labels),
             "blocks": [labels.get(n, str(n)) for n in route.nodes or ()]}
@@ -479,7 +532,29 @@ def crews_summary(rbd, graph: dict, labels: dict, gate_ids: set) -> Optional[dic
     own = [labels.get(n["id"], n["id"]) for n in graph.get("nodes") or []
            if n.get("type") == "standby" and (n.get("data") or {}).get("repair_one_at_a_time")]
     return {"crews": crews, "jobs": len(jobs), "blocks": len(owners),
-            "limited": crews < len(jobs), "priorities": priority, "own_repairer": own}
+            "limited": crews < len(jobs), "priorities": priority, "own_repairer": own,
+            **(_repair_work(rbd, jobs) if crews < len(jobs) else {})}
+
+
+def _repair_work(rbd, jobs: list) -> dict:
+    """The repair work that comes in with every block running: ``failures`` a time unit, and ``work``,
+    the crews it would keep busy (each block's mean repair over its mean life, added up). More work than
+    crews and the queue only empties because failed blocks can't fail again. {} when a mean isn't known,
+    or for a standby group, whose spares don't all run."""
+    failures = work = 0.0
+    try:
+        for key in jobs:
+            if key not in rbd.components or key in rbd._standby:
+                return {}
+            part = rbd.components[key]
+            life, repair = float(part.reliability.mean()), float(part.time_to_replace.mean())
+            if not (life > 0 and repair >= 0 and math.isfinite(life + repair)):
+                return {}
+            failures += 1 / life
+            work += repair / life
+    except (AttributeError, NotImplementedError, TypeError, ValueError):
+        return {}
+    return {"failures": failures, "work": work}
 
 
 def result_extras(rbd, graph: dict, resolve_model, labels: dict, gate_ids: set, overrides: dict,
@@ -490,6 +565,8 @@ def result_extras(rbd, graph: dict, resolve_model, labels: dict, gate_ids: set, 
     method = long_run_method(rbd, labels)
     if method is not None:
         out["long_run_method"] = method
+        if method["route"] != "refused" and (over := averaged_over(rbd)):
+            method["averaged_over"] = over
     crews = crews_summary(rbd, graph, labels, gate_ids)
     if crews is not None:
         out["repair_crews"] = crews
@@ -545,4 +622,6 @@ def validation_warnings(graph: dict) -> list[str]:
     # (rbd_analysis.common_cause_left_out).
     if graph.get("safety_function") and graph.get("repairable") and not proof_tested_labels(graph):
         warnings.append(NO_PROOF_TESTS)
+    elif graph.get("safety_function") and graph.get("repairable") and untested_labels(graph):
+        warnings.append(untested_message(untested_labels(graph)))
     return warnings

@@ -136,14 +136,14 @@ def _count(m, ids):
 # ---- the seal kit ------------------------------------------------------------------------
 
 def test_the_seal_kit_on_four_seals_failures_only(m):
-    ids = _plant(m)
+    _plant(m)
     m.as_of = TODAY
     out = sy.spares_year(m, {"position_class": "Mechanical seal"}, fetch=fetch)
     r = _row(out, "SK-75")
     # Hand check: year mean 3.435 (P10-P90 2-5); over 42 days each seal's chance of failing 0.071, 0.076,
     # 0.033, 0.184: P(<= 1) = 0.961, so hold 1; with 1 usable, a 3.9% chance of running out.
     assert r["demand"]["mean"] == pytest.approx(3.435, abs=0.15)
-    assert (r["demand"]["p10"], r["demand"]["p90"]) == (2, 5) and r["demand"]["planned"] == 0
+    assert (r["demand"]["low"], r["demand"]["high"]) == (2, 5) and r["demand"]["planned"] == 0
     assert r["hold"] == 1 and r["usable_now"] == 1 and r["lead_time_days"] == 42
     assert r["risk_at_stock"] == pytest.approx(0.039, abs=0.012)
     assert r["positions"]["failures"] == ["HLP-01 seal", "HLP-02 seal", "HLP-03 seal", "HLP-04 seal"]
@@ -161,7 +161,7 @@ def test_six_seals_and_a_longer_lead_time(m):
     out = sy.spares_year(m, {"position_class": "Mechanical seal"}, fetch=fetch)
     r = _row(out, "SK-75")
     # Six seals: 5.120 (3-7); over 42 days P(<= 2) = 0.990: hold 2.
-    assert r["demand"]["mean"] == pytest.approx(5.12, abs=0.15) and (r["demand"]["p10"], r["demand"]["p90"]) == (3, 7)
+    assert r["demand"]["mean"] == pytest.approx(5.12, abs=0.15) and (r["demand"]["low"], r["demand"]["high"]) == (3, 7)
     assert r["hold"] == 2 and r["usable_now"] == 2
     m.update_part(ids["sk"], lead_time_days=112)
     r = _row(sy.spares_year(m, {"position_class": "Mechanical seal"}, fetch=fetch), "SK-75")
@@ -179,11 +179,11 @@ def test_the_shutdowns_seal_changes_are_in_the_demand_and_the_hold(m):
     out = sy.spares_year(m, {"position_class": "Mechanical seal"}, fetch=fetch)
     r = _row(out, "SK-75")
     # 12 Dec changes HLP-01 (221 d), HLP-02 (234 d) and HLP-04 (493 d); HLP-03 (118 d) is too young.
-    # Year: 3.658 failures + 2.852 planned = 6.511 (5-8); over 112 days 2 for failures + 3 planned: hold 5.
+    # Year: 3.658 failures + 2.852 planned = 6.511 (4-9, 90% two-sided); over 112 days 2 for failures + 3 planned: hold 5.
     assert r["demand"]["planned"] == pytest.approx(2.852, abs=0.05)
     assert r["demand"]["failures"] == pytest.approx(3.658, abs=0.15)
     assert r["demand"]["mean"] == pytest.approx(6.511, abs=0.15)
-    assert (r["demand"]["p10"], r["demand"]["p90"]) == (5, 8)
+    assert (r["demand"]["low"], r["demand"]["high"]) == (4, 9)
     assert r["hold"] == 5
     shut = {j["unit"]: j["chance"] for j in r["jobs"] if j["date"] == "2026-12-12"}
     assert shut["HLP-03 seal"] == 0 and shut["HLP-04 seal"] == pytest.approx(0.92, abs=0.03)  # too young: skipped in every run
@@ -194,6 +194,10 @@ def test_the_shutdowns_seal_changes_are_in_the_demand_and_the_hold(m):
     assert fc["spares"][0]["stocking"]["hold"] == 5
     assert fc["spares"][0]["planned_expected"] == pytest.approx(2.852, abs=0.05)
 
+    # A visit needs only its tasks' own parts: with none in their LSA, no kit on the visit.
+    assert sy.package_parts(m, pkg, fetch=fetch)["parts"] == []
+    for tid in tasks.values():
+        m.set_task_resources(tid, {"spares": [{"name": "Seal kit", "part_id": ids["sk"], "qty": 1}]})
     # The shutdown's parts: three kits needed, two usable, and an order today lands 15 Mar.
     parts = sy.package_parts(m, pkg, fetch=fetch)
     p = next(x for x in parts["parts"] if x["part"]["part_number"] == "SK-75")
@@ -227,12 +231,12 @@ def test_the_seal_kit_answer_with_one_change_at_the_shut(m):
     _pkg, _tasks = _shutdown(m, ids, seals=("HLP-04",))
     m.as_of = TODAY
     r = _row(sy.spares_year(m, {}, fetch=fetch), "SK-75")
-    # 4.483 failures + 0.914 planned = 5.397 (4-7); hold 3 + 1 planned = 4; order 4 - 2 = 2. Buy: the demand
+    # 4.483 failures + 0.914 planned = 5.397 (3-8, 90% two-sided); hold 3 + 1 planned = 4; order 4 - 2 = 2. Buy: the demand
     # 5.397 already holds the planned change, so the stock to end on is the hold less it (4 - 0.914):
     # 5.397 + 3.086 - 2 = 6.48, so 7 (adding the whole hold, 6 + 4 - 2 = 8, bought the planned kit twice).
     assert r["demand"]["mean"] == pytest.approx(5.397, abs=0.15)
     assert r["demand"]["planned"] == pytest.approx(0.914, abs=0.05)
-    assert (r["demand"]["p10"], r["demand"]["p90"]) == (4, 7)
+    assert (r["demand"]["low"], r["demand"]["high"]) == (3, 8)
     assert (r["hold"], r["order_now"], r["buy_for_year"]) == (4, 2, 7)
     assert r["counted_on"] == "2026-11-13"
 
@@ -254,7 +258,7 @@ def test_a_part_only_a_task_uses_is_in_the_answer_once_the_task_can_be_dated(m):
     # change, renewed at each); hold 0 over 14 days; 2 usable cover March and July; order by 25 Oct.
     assert [j["date"] for j in r["jobs"]] == ["2027-03-15", "2027-07-12", "2027-11-08"]
     assert r["demand"]["planned"] == 3 and r["demand"]["failures"] == pytest.approx(0.137, abs=0.03)
-    assert r["demand"]["p90"] == 4 and r["hold"] == 0 and r["usable_now"] == 2
+    assert r["demand"]["high"] == 4 and r["hold"] == 0 and r["usable_now"] == 2
     assert r["order_by"] == [{"qty": 1.0, "by": "2027-10-25", "for": "2027-11-08", "job": "Replace the diaphragm",
                               "unit": "Chlorine dosing pump CD-201"}]
     assert r["buy_for_year"] == 2
@@ -269,8 +273,9 @@ def test_the_bearings_from_a_saved_model_and_the_change_at_the_shut(m):
     _count(m, ids)
     m.as_of = TODAY
     r = _row(sy.spares_year(m, {"position_id": ids["hl"]}, fetch=fetch), "6316-C3")
-    # Four bearings at 844 days: 1.720 failures (0-3); over 5 days P(0) = 0.976: hold 0.
-    assert r["demand"]["mean"] == pytest.approx(1.72, abs=0.15) and (r["demand"]["p10"], r["demand"]["p90"]) == (0, 3)
+    # Four bearings at 844 days: 1.720 failures (0-3 or 4, 90% two-sided); over 5 days P(0) = 0.976: hold 0.
+    assert r["demand"]["mean"] == pytest.approx(1.72, abs=0.15) and r["demand"]["low"] == 0
+    assert r["demand"]["high"] in (3, 4)  # the 95th percentile sits on P(<= 3) = 0.95: either, by the runs
     assert r["hold"] == 0 and r["risk_at_stock"] < 0.01
     _shutdown(m, ids, seals=("HLP-04",), bearing=True)
     m.as_of = TODAY
@@ -278,7 +283,7 @@ def test_the_bearings_from_a_saved_model_and_the_change_at_the_shut(m):
     r = _row(out, "6316-C3")
     # With HLP-03's change at the shut: 1.402 + 1 = 2.402 (1-4); buy 3 + 0 - 2 = 1.
     assert r["demand"]["planned"] == 1 and r["demand"]["mean"] == pytest.approx(2.402, abs=0.15)
-    assert (r["demand"]["p10"], r["demand"]["p90"]) == (1, 4) and r["buy_for_year"] == 1
+    assert (r["demand"]["low"], r["demand"]["high"]) == (1, 4) and r["buy_for_year"] == 1
 
 
 def test_one_table_across_parts_with_its_csv(m):
@@ -288,9 +293,9 @@ def test_one_table_across_parts_with_its_csv(m):
     m.set_operating_plan(ids["cd"], {"background": {"kind": "continuous"}}, from_="2026-11-16")
     m.as_of = TODAY
     out = sy.spares_year(m, {}, fetch=fetch)
-    got = {r["part"]["part_number"]: (round(r["demand"]["mean"], 1), r["demand"]["p90"], r["hold"], r["usable_now"],
+    got = {r["part"]["part_number"]: (round(r["demand"]["mean"], 1), r["demand"]["high"], r["hold"], r["usable_now"],
                                       r["order_now"], r["buy_for_year"]) for r in out["parts"]}
-    assert got["SK-75"][2:] == (4, 2, 2, 7) and got["SK-75"][1] == 7
+    assert got["SK-75"][2:] == (4, 2, 2, 7) and got["SK-75"][1] == 8
     assert got["DK-40"][1:] == (4, 0, 2, 0, 2)
     assert got["6316-C3"][1:] == (4, 0, 2, 0, 1)
     assert out["rule"] == engine.RULE and out["months"] == 12
@@ -398,3 +403,54 @@ def test_a_parts_count_rate_sizes_the_spares_when_there_is_no_life_model():
     units = [u for u in out["units"] if u["position"]["id"] == esc]
     assert len(units) == 10
     assert units[0]["model"].startswith("Constant rate from the prediction: 60.4 per million hours")
+
+
+def test_the_high_case_never_buys_less_than_the_base_case():
+    # SPC-J02: a rare part (three units, constant rate, MTBF 200 years): about 0.015 a year, so the
+    # 95th percentile is 0 and buying on it gave a high case below the base case.
+    import surpyval
+    from datetime import date
+    dist = surpyval.Exponential.from_params([1 / (200 * 365.25)])
+    units = [{"dist": dist, "age": 0.0, "per_day": 1.0, "fail_parts": {"GX": 1}} for _ in range(3)]
+    events = engine.simulate(units, engine.YEAR_DAYS)
+    r = engine.answer_part(events, units, "GX", horizon_days=engine.YEAR_DAYS, lead_days=182.0, level=0.95,
+                           usable=0.0, today=date(2026, 12, 7))
+    assert r["demand"]["high"] == 0 < r["demand"]["mean"]
+    assert r["buy_high_case"] == r["buy_for_year"] >= 1
+
+
+def _fresh():
+    out = Maintenance(GraphStore(":memory:", PROJECTORS), "user-spy", "tester")
+    out.as_of = "2024-07-01"
+    return out
+
+
+def test_the_same_plant_gives_the_same_numbers_every_run():
+    """The simulation's streams come from where each position is, not its random id: the same plant
+    built twice (new ids each time) and asked twice gives the same numbers to the last digit."""
+    answers = []
+    for _ in range(2):
+        m = _fresh()
+        ids = _plant(m, raw_water_on_list=True)
+        _shutdown(m, ids)
+        m.as_of = TODAY
+        for scope in ({"position_class": "Mechanical seal"}, {"position_id": ids["hl"]}, {}):
+            out = sy.spares_year(m, scope, fetch=fetch)
+            answers.append([(r["part"]["part_number"], r["demand"], r["hold"], r.get("buy_for_year"),
+                             r.get("risk_at_stock")) for r in out["parts"]])
+    assert answers[:3] == answers[3:]
+    m = _fresh()
+    _plant(m)
+    m.as_of = TODAY
+    once = sy.spares_year(m, {"position_class": "Mechanical seal"}, fetch=fetch)["parts"]
+    again = sy.spares_year(m, {"position_class": "Mechanical seal"}, fetch=fetch)["parts"]
+    assert once == again
+
+
+def test_two_positions_alike_in_place_and_name_draw_their_own_failures(m):
+    pump = m.create_position("Pump")["id"]
+    a = m.create_position("Seal", parent_id=pump)
+    b = m.create_position("Seal", parent_id=pump)
+    seen = {}
+    assert sy._seed(m, a, seen) != sy._seed(m, b, seen)
+    assert sy._seed(m, a) == sy._seed(m, b)  # read alone, the place is all there is

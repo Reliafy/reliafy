@@ -96,7 +96,7 @@ alarm limits, trends and projected alarm dates work unchanged.
   hour, else the channel's fixed rpm. A speed reading that arrives later is not applied
   to a snapshot already stored.
 * `GET /api/maintenance/signals/storage` (or `signal_data.storage`) gives the MB and
-  number of snapshots stored; `signals.set_storage_cap` sets a level at which the
+  number of snapshots stored; `signals.storage_cap` sets a level at which the
   Signals tab warns. Nothing is deleted.
 
 ## Limits

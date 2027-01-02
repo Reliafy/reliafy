@@ -15,6 +15,7 @@ from backend.schema import Model
 from backend.services import access as access_service
 from backend.services import models as models_service
 from backend.services import regression_diagnostics as checks_service
+from backend.services.group_curves import group_curves
 from backend.services.access import AccessCtx, get_access
 from backend.errors import client_message
 
@@ -56,6 +57,18 @@ def model_residuals(model_id: str, session=Depends(get_session), ctx: AccessCtx 
         return JSONResponse(status_code=422, content={"detail": client_message(exc)})
 
 
+@router.get("/models/{model_id}/group-curves")
+def model_group_curves(model_id: str, session=Depends(get_session), ctx: AccessCtx = Depends(get_access)):
+    """A model with one category, over its data: each group's curve beside the group's own estimate."""
+    model, error = _regression(model_id, session, ctx)
+    if error is not None:
+        return error
+    try:
+        return JSONResponse(content=group_curves(session, model, [*ctx.read_owners, model.owner_id]))
+    except (models_service.ModelNotFound, fitting.ModelNotFound):
+        return JSONResponse(content=rd.unavailable("The data this model was fitted to is no longer in Reliafy."))
+
+
 @router.get("/residuals/{cache_id}")
 def fit_residuals(cache_id: str, user: dict = Depends(get_current_user)):
     """The residuals of a fit not yet saved, served only to the account that
@@ -65,6 +78,9 @@ def fit_residuals(cache_id: str, user: dict = Depends(get_current_user)):
     except fitting.ModelNotFound:
         return JSONResponse(status_code=404, content={"detail": "Model not found — re-fit to see residuals."})
     diag = entry.get("diag")
+    if diag is None and entry.get("residuals") is not None:
+        # The fit came from another worker: its plots were worked out when it was fitted.
+        return JSONResponse(content=entry["residuals"])
     if diag is None:
         return JSONResponse(content=rd.unavailable("No residuals for this model."))
     source = "model" if diag is getattr(entry.get("model"), "inner", entry.get("model")) else "cox"

@@ -42,6 +42,7 @@ from typing import Any, Optional
 from backend.errors import client_message
 from backend.maintenance import fmea
 from backend.maintenance import rcm_decisions as rcm
+from backend.services import task_needs
 from backend.services.excel import has_words as _has
 from backend.services.excel import norm
 
@@ -55,6 +56,10 @@ IMPORTED = "Imported"
 # Column-mapping targets, with header synonyms for the auto-guess (see
 # backend.services.excel.guess_mapping).
 FIELDS = [
+    {"id": "position", "label": "Position",
+     "help": "Optional: which position each row is on, inside the one you import onto: its name, its tag, or its "
+             "path (“Escalator 3 › Drive unit › Step chain”). Blank cells carry down.",
+     "synonyms": ["position", "position path"]},
     {"id": "function", "label": "Function",
      "help": "What the asset must do. Blank cells carry down from the row above.",
      "synonyms": ["function", "function description", "primary function", "functions", "system function"]},
@@ -151,7 +156,7 @@ FIELDS = [
      "help": "Safety / environmental / operational / non-operational / hidden — values are mapped below.",
      "synonyms": ["consequence", "consequences", "consequence category", "failure consequence", "consequence type", "consequence class", "category"]},
     {"id": "outcome", "label": "Decision / task type",
-     "help": "On-condition, fixed-interval, run-to-failure… — values are mapped below.",
+     "help": "On-condition, replace at age, run-to-failure… — values are mapped below.",
      "synonyms": ["task type", "decision", "maintenance strategy", "strategy", "task category", "maintenance type", "policy", "maintenance policy", "action type", "task class", "decision outcome"]},
     {"id": "rtf_basis", "label": "Run-to-failure basis",
      "help": "Optional: why a run-to-failure row runs to failure: random (failures come at random) or uneconomic "
@@ -166,17 +171,15 @@ FIELDS = [
     {"id": "interval_unit", "label": "Interval unit",
      "help": "Hours, days, months, cycles…",
      "synonyms": ["interval unit", "unit", "units", "frequency unit", "interval units"]},
+    {"id": "counts_from", "label": "Next one counts from",
+     "help": "Optional: “The day it was done” (also when blank) or “The plan's dates”.",
+     "synonyms": ["next one counts from", "the next one counts from", "counts from", "count from"]},
     {"id": "task_ref", "label": "Task ID",
      "help": "Optional: the task's number in your maintenance system (“PM-104”). It goes on the task as its reference.",
      "synonyms": ["task id", "task no", "task number", "task ref", "task reference", "task code", "pm id",
                   "pm number", "pm no", "job id", "job number", "maintenance task id"]},
-    {"id": "labour_hours", "label": "Labour hours",
-     "help": "Optional: the hours one person takes to do the task. It goes on the task's labour (LSA), with the trade.",
-     "synonyms": ["labour hours", "labor hours", "man hours", "manhours", "person hours", "labour hrs",
-                  "labor hrs", "work hours", "craft hours", "hours per person"]},
-    {"id": "trade", "label": "Trade",
-     "help": "Optional: who does the task (“Mechanic”, “Electrician”). It goes on the task and its labour.",
-     "synonyms": ["trade", "craft", "labour trade", "labor trade", "skill", "work centre", "work center"]},
+    *task_needs.FIELDS,  # labour hours, trade, tools, spares, consumables, permits, downtime, cost each time
+    *task_needs.CHECK_FIELDS,  # the measuring point a check reads, its P-F interval and time to act
     {"id": "on_found", "label": "On found",
      "help": "What's done when an on-condition or failure-finding check finds it (“Then, if found”).",
      "synonyms": ["on found", "then if found", "if found", "then if failed", "action if found", "when found",
@@ -270,7 +273,7 @@ def category_beside_hidden(raw: Any) -> Optional[str]:
 _OUTCOME_WORDS = {
     "on_condition": ["on condition", "oncondition", "condition based", "condition based maintenance",
                      "condition monitoring", "cbm", "predictive", "predictive maintenance", "pdm"],
-    "fixed_interval": ["fixed interval", "fixed time", "time based", "time based maintenance", "tbm",
+    "fixed_interval": ["fixed interval", "replace at age", "replacement at age", "age replacement", "fixed time", "time based", "time based maintenance", "tbm",
                        "scheduled restoration", "scheduled discard", "scheduled replacement",
                        "hard time", "hard life", "preventive replacement", "periodic replacement",
                        "age based replacement", "block replacement", "scheduled overhaul"],
@@ -385,31 +388,44 @@ def guess_rtf_basis(raw: Any) -> Optional[str]:
     return None
 
 
-MAX_LABOUR_HOURS = 10000  # a labour line's hours per person (the service's limit)
 # Decisions that schedule a task (the service's SCHEDULED_OUTCOMES).
 SCHEDULED = ("on_condition", "fixed_interval", "failure_finding")
 
 
-def _hours(raw: str) -> Optional[float]:
-    """Labour hours from a cell ("0.4", "1.5 h", "2 hours"), or None when it isn't one."""
-    m = re.fullmatch(r"\s*([0-9]+(?:[.,][0-9]+)?|[.,][0-9]+)\s*(?:h|hr|hrs|hour|hours)?\.?\s*", raw, re.I)
-    if not m:
-        return None
-    value = float(m.group(1).replace(",", "."))
-    return value if 0 <= value <= MAX_LABOUR_HOURS else None
+def _needs(cell, mapping: dict, clip, rnum: int, errors: list[str]) -> dict:
+    """A row's Task ID and what its task takes (task_needs.read): they go on the task the row makes
+    (its reference, its trade, its LSA record and its cost). A cell that can't be read is a row error."""
+    found, problems = task_needs.read(lambda f: cell(f) if f in mapping else "", mapping, clip)
+    errors.extend(f"Row {rnum}, {why}" for why in problems)
+    return ({"reference": clip(cell("task_ref"))} if cell("task_ref") else {}) | found
 
 
-def _lsa_words(lsa: dict, mapping: dict) -> str:
-    """A row's Task ID, trade and labour hours in words, for the notes when there's no task to put them on."""
-    named = [("reference", "task_ref"), ("trade", "trade"), ("hours", "labour_hours")]
-    return " · ".join(f"{mapping.get(field, field)}: {f'{lsa[key]:g}' if key == 'hours' else lsa[key]}"
-                      for key, field in named if key in lsa)
+def _worked_words(cell, interval, unit: str) -> str:
+    """How a check's interval was worked out, from the row's P-F interval and Time to act, as a calculation
+    writes it in the notes (frontend/src/rcmIntervals.js rationale); "" when the row doesn't say."""
+    pf, act = cell("pf_interval"), cell("act_time")
+    return (f"Interval from the worksheet: P-F {pf}{f', time to act {act}' if act else ''} "
+            f"→ {task_needs.amount_words(interval, unit or 'days')}.") if pf else ""
+
+
+def says_working(notes: str, worked: str) -> bool:
+    """Whether notes hold a check's working already: the same P-F interval and time to act, from a
+    calculation or an earlier import."""
+    given = worked.removeprefix("Interval from the worksheet: ").split(" → ")[0]
+    return any(p.startswith("Interval from the ") and given in p for p in notes.splitlines())
+
+
+def _needs_words(cell, mapping: dict) -> str:
+    """Those cells as written, for the notes when there's no task to put them on."""
+    named = ["task_ref", "trade", "labour_hours", *(f for f in task_needs.IDS if f not in ("trade", "labour_hours"))]
+    return " · ".join(f"{mapping[f]}: {cell(f)}" for f in named if f in mapping and cell(f))
 
 
 def _plain_task(r, rnum, cell, col, mapping, outcome_map, outcome_col, clip,
                 errors: list[str], no_interval: list[int]) -> Optional[dict]:
     """A row with a task and no failure mode, as a plain task: ``{row, name, interval, unit,
-    outcome, reference, trade, hours}`` (outcome: its task type when the row says one, else None).
+    outcome, counts_from, ...}`` (outcome: its task type when the row says one, else None) with what it takes
+    (:func:`_needs`).
     None (and the row listed in ``no_interval``) when it has no interval."""
     raw_interval = r[col["interval"]] if col["interval"] is not None else None
     interval, text_unit = parse_interval(raw_interval)
@@ -422,17 +438,9 @@ def _plain_task(r, rnum, cell, col, mapping, outcome_map, outcome_col, clip,
     task = {"row": rnum, "name": clip(cell(r, "task")), "interval": interval,
             "unit": cell(r, "interval_unit") or text_unit or "",
             "outcome": outcome if outcome in SCHEDULED else None}
-    if cell(r, "task_ref"):
-        task["reference"] = clip(cell(r, "task_ref"))
-    if cell(r, "trade"):
-        task["trade"] = clip(cell(r, "trade"))
-    if cell(r, "labour_hours"):
-        hours = _hours(cell(r, "labour_hours"))
-        if hours is None:
-            errors.append(f"Row {rnum}, {mapping['labour_hours']} “{cell(r, 'labour_hours')[:40]}”: labour hours "
-                          f"are a number of hours, 0 to {MAX_LABOUR_HOURS:,}.")
-        else:
-            task["hours"] = hours
+    if cell(r, "counts_from"):
+        task["counts_from"] = clip(cell(r, "counts_from"))
+    task |= _needs(lambda f: cell(r, f), mapping, clip, rnum, errors)
     return task
 
 
@@ -466,7 +474,7 @@ def _values(rows: list[list], col: Optional[int], guess, choices) -> list[dict]:
 
 
 def build_tree(header: list[str], rows: list[list], options: dict,
-               row_numbers: Optional[list[int]] = None, keep_rows: bool = False) -> dict:
+               row_numbers: Optional[list[int]] = None, keep_rows: bool = False, allow_empty: bool = False) -> dict:
     """The worksheet tree a table maps to, plus what the UI shows about it::
 
         {"functions": [...],             # clean_tree-valid
@@ -479,7 +487,9 @@ def build_tree(header: list[str], rows: list[list], options: dict,
     ``outcome_map`` (cell text -> category, ``""`` = leave unset; unlisted
     values use the guess), ``extra_columns`` (column names appended to the
     mode's notes). ``keep_rows``: each mode also says the sheet ``row`` it came
-    from (for row-level messages, as the import onto a position gives).
+    from (for row-level messages, as the import onto a position gives). ``allow_empty``:
+    a table with nothing to add answers with nothing instead of refusing (one position's
+    rows of a sheet that covers several).
     """
     options = options or {}
     mapping = {k: v for k, v in (options.get("mapping") or {}).items() if v}
@@ -510,6 +520,8 @@ def build_tree(header: list[str], rows: list[list], options: dict,
     outcome_source = "outcome" if col["outcome"] is not None else "task" if col["task"] is not None else None
     outcome_col = col["outcome"] if col["outcome"] is not None else col["task"]
     numbers = row_numbers or list(range(2, len(rows) + 2))
+    # The export's Evidence column names what's linked; an import links nothing (it says what it left).
+    evidence_col = next((i for i, h in enumerate(header) if norm(h) == "evidence" and h not in mapping.values()), None)
 
     def cell(r, f):
         c = col[f]
@@ -589,7 +601,7 @@ def build_tree(header: list[str], rows: list[list], options: dict,
                 plain_tasks.pop()
             continue
         if not mode_text and not cause_text:
-            structural = {"function", "standard", "standard_basis", "failure", "causes", "function_notes",
+            structural = {"position", "function", "standard", "standard_basis", "failure", "causes", "function_notes",
                           "standard_notes", "failure_notes"}
             if any(cell(r, f) for f in FIELD_IDS if f not in structural) or any(_text(r[index[c]]) for c in extra):
                 skipped.append(rnum)
@@ -687,20 +699,8 @@ def build_tree(header: list[str], rows: list[list], options: dict,
                 and needs_choice(r[outcome_col]) and guess_rtf_basis(cell(r, "rtf_basis")):
             # Run to failure with its basis in its own column (as the export writes it).
             outcome = "rtf:" + guess_rtf_basis(cell(r, "rtf_basis"))
-        # The task's Task ID, labour hours and trade: they go on the task the row makes (its
-        # reference, trade and LSA labour). Labour hours that aren't a number of hours are a row error.
-        task_lsa: dict = {}
-        if cell(r, "task_ref"):
-            task_lsa["reference"] = clip(cell(r, "task_ref"))
-        if cell(r, "trade"):
-            task_lsa["trade"] = clip(cell(r, "trade"))
-        if cell(r, "labour_hours"):
-            hours = _hours(cell(r, "labour_hours"))
-            if hours is None:
-                errors.append(f"Row {rnum}, {mapping['labour_hours']} “{cell(r, 'labour_hours')[:40]}”: labour hours "
-                              f"are a number of hours, 0 to {MAX_LABOUR_HOURS:,}.")
-            else:
-                task_lsa["hours"] = hours
+        # The task's Task ID, trade, labour, tools, parts, permits and cost: they go on the task the row makes.
+        task_lsa = _needs(lambda f: cell(r, f), mapping, clip, rnum, errors)
         if outcome:
             decision: dict = {"outcome": outcome, "evidence": None}
             if outcome.startswith("rtf:"):
@@ -718,12 +718,22 @@ def build_tree(header: list[str], rows: list[list], options: dict,
                 decision["on_found"] = clip(found)
             elif found:  # only a check finds something: kept in the notes
                 notes.append(f"On found: {found}")
+            if cell(r, "counts_from") and decision["outcome"] in SCHEDULED and interval is not None:
+                mode["counts_from"] = clip(cell(r, "counts_from"))
             mode["decision"] = decision
             n_decisions += 1
+            check = decision["outcome"] == "on_condition" and interval is not None
+            worked = _worked_words(lambda f: cell(r, f), interval, unit) if check else ""
+            if worked and not says_working(cell(r, "notes"), worked):
+                notes.append(worked)
+            # What the row says and the import leaves: the point its check reads, and its evidence.
+            mode["left"] = {k: v for k, v in (
+                ("worked", worked), ("point", task_needs.read_point(lambda f: cell(r, f), clip)),
+                ("evidence", _text(r[evidence_col]) if evidence_col is not None else "")) if v}
             if task_lsa and decision["outcome"] in SCHEDULED and decision.get("task"):
                 mode["task_lsa"] = task_lsa
             elif task_lsa:  # no task to put them on: kept in the notes, as a task with no decision type is
-                notes.append(_lsa_words(task_lsa, mapping))
+                notes.append(_needs_words(lambda f: cell(r, f), mapping))
         else:
             kept = []
             if task:
@@ -734,7 +744,7 @@ def build_tree(header: list[str], rows: list[list], options: dict,
             if col["outcome"] is not None and _text(r[col["outcome"]]):
                 kept.append(f"{mapping['outcome']}: {_text(r[col['outcome']])}")
             if task_lsa:
-                kept.append(_lsa_words(task_lsa, mapping))
+                kept.append(_needs_words(lambda f: cell(r, f), mapping))
             if kept:
                 notes.append(" · ".join(kept))
                 stashed_tasks += 1
@@ -763,7 +773,7 @@ def build_tree(header: list[str], rows: list[list], options: dict,
                     if named and named.lower() in [x.lower() for x in listed]:
                         failure["breaches"] = clip(named)
 
-    if n_modes == 0 and not n_links and not plain_tasks and not no_interval:
+    if n_modes == 0 and not n_links and not plain_tasks and not no_interval and not allow_empty:
         if "mode" not in mapping and "causes" not in mapping and "task" in mapping:
             # A plain plan (the Maintenance tab's import: only a task's columns mapped).
             raise RcmImportError(
@@ -824,15 +834,14 @@ def build_tree(header: list[str], rows: list[list], options: dict,
                 cfn["standard_basis"] = fn["standard_basis"]
             for mode, cmode in zip(fn.get("modes") or [], cfn.get("modes") or []):
                 cmode["row"] = mode["_row"]
-                if mode.get("task_lsa"):  # its task's Task ID, trade and labour hours
-                    cmode["task_lsa"] = mode["task_lsa"]
+                # What its task takes, what its next one counts from, and what's left.
+                cmode |= {k: mode[k] for k in ("task_lsa", "counts_from", "left") if mode.get(k)}
             for failure, cfailure in zip(fn["failures"], cfn["failures"]):
                 if failure.get("causes"):  # the lower failures named in "Caused by (below)", by row
                     cfailure["causes"] = failure["causes"]
                 for mode, cmode in zip(failure["modes"], cfailure["modes"]):
                     cmode["row"] = mode["_row"]
-                    if mode.get("task_lsa"):
-                        cmode["task_lsa"] = mode["task_lsa"]
+                    cmode |= {k: mode[k] for k in ("task_lsa", "counts_from", "left") if mode.get(k)}
 
     values = {
         "consequence": _values(rows, col["consequence"], guess_consequence, CONSEQUENCE_CHOICES),

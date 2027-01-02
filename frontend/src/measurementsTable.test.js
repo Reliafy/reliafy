@@ -2,7 +2,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {
   checkValue, kindLabel, measurementsCsv, parseSort, rowMenu, rowState, savedText, searchRows,
-  sortRows, tableRows,
+  cellText, sortRows, tableRows, valueText,
 } from "./measurementsTable.js";
 
 const TODAY = "2026-11-09";
@@ -34,6 +34,22 @@ test("state: Needs attention, Due, No reading, OK; a setting says when it was se
   assert.equal(rowState({ kind: "channel", bands: [{ name: "1x", status: "high" }], latest: { value: 1 } }, TODAY).label, "Needs attention");
 });
 
+test("the latest value: a fed one to four figures (whole in its tooltip), a typed one as typed", () => {
+  const [typed, fed, meter] = tableRows([
+    pt({ reading: 120.4375 }),
+    pt({ id: "f", source: "automated", tag: "vib", unit: "g", reading: 0.410121 }),
+    pt({ id: "h", source: "automated", tag: "hours", kind: "counter", unit: "h", reading: 100243.56 }),
+  ], [], TODAY);
+  assert.equal(valueText(typed), "120.4375 kPa");
+  assert.equal(valueText(fed), "0.4101 g");
+  assert.equal(valueText(fed, { whole: true }), "0.410121 g");
+  assert.equal(valueText(meter), "100,243.6 h");
+  assert.equal(cellText(fed, "latest"), "0.4101 g 8 Nov 2026");
+  const [channel] = tableRows([], [{ id: "c", name: "Drive end", unit: "g", bands: [], latest: { value: 0.41157, t: "2026-11-08" } }], TODAY);
+  assert.equal(valueText(channel), "0.4116 g");
+  assert.equal(valueText({ value: null, kind: "Fed", unit: "g" }), "");
+});
+
 test("rows from points and channels: place, value, sparkline, next due, whether it can be recorded here", () => {
   const weekly = trail([["2026-10-01", 120], ["2026-10-08", 121], ["2026-10-15", 119], ["2026-10-22", 120]]);
   const rows = tableRows([
@@ -44,7 +60,8 @@ test("rows from points and channels: place, value, sparkline, next due, whether 
   ], [{ id: "c1", name: "Plug", unit: "W", tag: "smoke.plug", position: { id: "pos2", name: "Pump" }, latest: { t: "2026-11-08T10:00:00Z", value: 400 }, recent: [{ t: "2026-11-07T10:00:00Z", value: 390 }, { t: "2026-11-08T10:00:00Z", value: 400 }], bands: [] }],
   TODAY, new Map([["it1", "Bay 2"]]));
   const by = Object.fromEntries(rows.map((r) => [r.key, r]));
-  assert.equal(by.p.due, "2026-11-02");
+  assert.equal(by.p.due, "2026-10-29"); // its usual 7-day gap after the last: an estimate, marked so
+  assert.equal(by.p.dueEstimate, true);
   assert.deepEqual(by.p.values.map((v) => v.value), [120, 121, 119, 120]);
   assert.equal(by.s.step, true);
   assert.equal(by.s.due, null);
@@ -72,9 +89,12 @@ test("search over every column, sort worst first by default or by a column, blan
 });
 
 test("a value typed in place: a number, inside a setting's range, a counter only up", () => {
-  assert.deepEqual(checkValue("12,5", pt()), { value: 12.5 });
+  assert.deepEqual(checkValue("12.5", pt()), { value: 12.5 });
+  // A comma groups thousands (2,900 was once read as 2.9); one anywhere else isn't a number.
+  for (const t of ["2,900", "2900", "2 900"]) assert.deepEqual(checkValue(t, pt()), { value: 2900 });
+  assert.match(checkValue("12,5", pt()).error, /^Not a number/);
   assert.equal(checkValue("", pt()).error, "Type a value");
-  assert.equal(checkValue("abc", pt()).error, "Not a number");
+  assert.match(checkValue("abc", pt()).error, /^Not a number/);
   const heater = pt({ kind: "setting", unit: "°C", range_min: 10, range_max: 40 });
   assert.equal(checkValue("45", heater).error, "Highest allowed is 40 °C");
   assert.equal(checkValue("5", heater).error, "Lowest allowed is 10 °C");

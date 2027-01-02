@@ -43,6 +43,7 @@ from backend.config import SAMPLE_OWNER
 from backend.services import access
 from backend.services import passphrase
 from backend.services import samples as samples_service
+from backend.clock import utc_now as _now
 
 # Artifact types with a public renderer at /p/:token.
 PUBLIC_COLLECTIONS = {
@@ -54,11 +55,12 @@ PUBLIC_COLLECTIONS = {
     "rbds",
     "recurrent_models",
     "reports",  # several of the above on one page (services/reports.py)
+    "report_issues",  # one issue of a report, as it was (services/report_issues.py)
 }
 
 # Fields stripped (recursively) from public payloads: identities and
 # account-relative flags that mean nothing to an anonymous viewer.
-PRIVATE_KEYS = {"owner_id", "updated_by", "shared_by", "read_only", "recipient_email"}
+PRIVATE_KEYS = {"owner_id", "updated_by", "edited_by", "shared_by", "read_only", "recipient_email"}
 
 # ---- limits ------------------------------------------------------------------
 
@@ -86,10 +88,6 @@ class PublicLinkError(ValueError):
     def __init__(self, message: str, status: int = 400):
         super().__init__(message)
         self.status = status
-
-
-def _now():
-    return datetime.now(timezone.utc)
 
 
 def _aware(dt):
@@ -248,6 +246,12 @@ def update_link(
     if phrase:
         link = {**link, "passphrase": phrase}
     return link
+
+
+def expires_iso(link: dict) -> str | None:
+    """When the link stops opening, as an ISO time in UTC, or None (it doesn't expire)."""
+    expires_at = _aware(link.get("expires_at"))
+    return expires_at.isoformat() if isinstance(expires_at, datetime) else None
 
 
 def _expired(link: dict, now: datetime | None = None) -> bool:
@@ -414,6 +418,37 @@ def sanitize(value):
     if isinstance(value, list):
         return [sanitize(v) for v in value]
     return value
+
+
+def without_prices(collection: str, payload):
+    """A fleet forecast as its link gives it: what the page shows, without the prices kept with the forecast
+    (as a diagram's Design prices stay with the diagram). Any other item is given as it is."""
+    def drop(value):
+        if isinstance(value, dict):
+            return {k: drop(v) for k, v in value.items() if not (k in ("cost", "costs") or str(k).endswith("_cost"))}
+        return [drop(v) for v in value] if isinstance(value, list) else value
+
+    return drop(payload) if collection == "fleets" else payload
+
+
+def report_page(page: dict, *, shared: bool) -> dict:
+    """A report's page (:func:`backend.routers.report_view.build`) by the rules on what its reader may
+    see: no identities, no ids of saved work, and through a link (``shared``) no prices. A live report
+    and an issue of one both go out through here as they're opened, so a rule added later holds for the
+    issues already made."""
+    from backend.services import rbds as rbds_service
+
+    sections = []
+    for section in page.get("sections") or []:
+        artifact = sanitize(section.get("artifact"))
+        if section.get("collection") == "rbds" and isinstance((artifact or {}).get("graph"), dict):
+            artifact = {**artifact, "graph": rbds_service.public_graph(artifact["graph"])}
+        section = {**section, "artifact": artifact}
+        if shared:
+            section["artifact"] = without_prices(section.get("collection"), artifact)
+            section.pop("item_id", None)
+        sections.append(section)
+    return {**page, "sections": sections}
 
 
 def _iso(value):

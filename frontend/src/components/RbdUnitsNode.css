@@ -1,0 +1,19 @@
+/* Identical units drawn as one block: two more cards showing above the first, narrower as they go back. */
+.rbd-units { position: relative; }
+.rbd-units-back {
+  position: absolute;
+  top: calc(-1 * var(--space-1-5));
+  left: var(--space-2);
+  right: var(--space-2);
+  height: var(--space-6);
+  box-sizing: border-box;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  background: var(--bg-surface);
+}
+.rbd-units-back.is-far {
+  top: calc(-1 * var(--space-3));
+  left: var(--space-4);
+  right: var(--space-4);
+}
+.react-flow__node.selected .rbd-units-back { border-color: var(--accent); }

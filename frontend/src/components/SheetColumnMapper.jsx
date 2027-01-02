@@ -32,7 +32,7 @@ export default function SheetColumnMapper({
   const colIndex = Object.fromEntries(columns.map((c, i) => [c, i]));
 
   return (
-    <div className="xl-mapper">
+    <div className="stack gap-3">
       {groups.map((g) => {
         const folded = collapsed.includes(g.title) && !opened.includes(g.title)
           && !g.fields.some((f) => mapping[f.id]);
@@ -67,7 +67,7 @@ export default function SheetColumnMapper({
                     onChange={(v) => set(f.id, v)}
                     options={[{ value: "", label: "— none —" }, ...columns]}
                   />
-                  {f.help && <span className="xl-map-help">{f.help}</span>}
+                  {f.help && <span className="text-muted xs">{f.help}</span>}
                 </label>
               );
             })}
@@ -100,7 +100,7 @@ export default function SheetColumnMapper({
         <div>
           <div className="ds-section-h">Mapped preview · first {Math.min(previewRows, rows.length)} rows</div>
           <div className="preview-wrap mb-0">
-            <table className="preview-table">
+            <table className="table table-sticky">
               <thead>
                 <tr>{mapped.map((f) => <th key={f.id}>{f.label}</th>)}</tr>
               </thead>

@@ -16,12 +16,12 @@ from backend import config
 from backend.db import get_session
 from backend.schema import MaintainabilityPrediction
 from backend.services import access as access_service
-from backend.services import billing as billing_service
 from backend.services import maintainability as service
 from backend.services import samples as samples_service
 from backend.services.access import AccessCtx, get_access
 from backend.services.maintainability import MaintainabilityError, PredictionNotFound
 from backend.errors import client_message
+from backend.services.save_requests import creation_denied as _creation_denied
 
 logger = logging.getLogger(__name__)
 router = APIRouter(prefix="/api/maintainability")
@@ -67,13 +67,16 @@ def analyse(inputs: dict = Body(default={}), session=Depends(get_session), ctx: 
 
 
 @router.get("/products/{product_id}/lines")
-def product_lines(product_id: str, session=Depends(get_session), ctx: AccessCtx = Depends(get_access)) -> JSONResponse:
+def product_lines(product_id: str, level: str | None = None, session=Depends(get_session),
+                  ctx: AccessCtx = Depends(get_access)) -> JSONResponse:
     """A product's parts list as lines to fill in (Reliafy Maintenance), and
     the product's saved parts count (a reliability prediction), if any: each
     line's ``parts_count_rate`` is the rate of one part there, matched by part
     number. The lines' own ``failure_rate`` is left blank, so a prediction made
     from them takes the parts count's rates and follows it; ``rates.by_ref``
-    has every part number's rate for lines typed or pasted later."""
+    has every part number's rate for lines typed or pasted later. ``level``:
+    stop at an indenture level (one of the answer's ``levels``) instead of at
+    the lowest parts."""
     if not config.MAINTENANCE_ENABLED:
         return JSONResponse(status_code=404, content={"detail": "Products need Reliafy Maintenance."})
     from backend.maintenance.service import Invalid, NotFound
@@ -81,7 +84,7 @@ def product_lines(product_id: str, session=Depends(get_session), ctx: AccessCtx 
 
     try:
         m = maintenance(ctx)
-        out = service.product_lines(m, product_id)
+        out = service.product_lines(m, product_id, level)
     except NotFound:
         return JSONResponse(status_code=404, content={"detail": "Product not found."})
     except Invalid as exc:
@@ -103,14 +106,9 @@ def product_lines(product_id: str, session=Depends(get_session), ctx: AccessCtx 
 def save_prediction(name: str = Body(...), inputs: dict = Body(default={}), session=Depends(get_session),
                     ctx: AccessCtx = Depends(get_access)) -> JSONResponse:
     """Save a prediction. Its results are computed on the server from the inputs."""
-    denied = access_service.workspace_write_denial(ctx)
+    denied = _creation_denied(session, ctx, COLLECTION)
     if denied is not None:
-        status, payload = denied
-        return JSONResponse(status_code=status, content=payload)
-    if (ctx.is_personal and not billing_service.is_admin_user(ctx.user)
-            and billing_service.would_exceed_cap(session, ctx.uid, COLLECTION)):
-        return JSONResponse(status_code=402, content={
-            "detail": billing_service.cap_message(session, ctx.uid, COLLECTION), "code": "cap", "upgrade": True})
+        return denied
     try:
         doc = service.save_prediction(session, name, inputs, ctx.write_owner, _rates_for(session, ctx, inputs))
         access_service.stamp_editor(session, COLLECTION, doc.id, ctx)

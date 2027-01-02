@@ -47,3 +47,12 @@ test("no page uses the browser's own date or time field", () => {
   walk(new URL(".", import.meta.url).pathname);
   assert.deepEqual(found, []);
 });
+
+test("digits only, day first (#1013): 02032026, and 020326 once the field is left", () => {
+  assert.equal(parseDayText("02032026"), "2026-03-02");
+  assert.equal(parseDayText("020326"), null);
+  assert.equal(parseDayText("020326", { loose: true }), "2026-03-02");
+  assert.equal(parseDayText("2-3-2026"), "2026-03-02");
+  assert.equal(parseDayText("2 Mar 2026"), "2026-03-02");
+  assert.equal(parseDayText("20260302"), null); // never read as the 20th of month 26
+});

@@ -6,7 +6,9 @@ import { PlusIcon, itemName } from "../components/LibRows.jsx";
 import { SectionHeader } from "../components/SectionPage.jsx";
 import { useConfirm } from "../components/ConfirmProvider.jsx";
 import { deleteOrRemoveConfirm } from "../confirm.js";
+import { keptInIssues } from "../issuesHolding.js";
 import { StorageCapNotice } from "../components/StorageCap.jsx";
+import Callout from "../components/ui/Callout.jsx";
 
 const HELP = { guide: "recurrent-events" };
 
@@ -26,7 +28,7 @@ export default function RecurrentHome() {
 
   const confirm = useConfirm();
   const onDelete = async (m) => {
-    if (!(await confirm(deleteOrRemoveConfirm(m, "model", { name: itemName(m) })))) return;
+    if (!(await confirm(deleteOrRemoveConfirm(m, "model", { name: itemName(m), also: keptInIssues("recurrent_models", m.id) })))) return;
     try {
       await deleteRecurrentModel(m.id);
       refresh();
@@ -46,8 +48,8 @@ export default function RecurrentHome() {
         primary={newModel}
       />
 
-      {error && <div className="card error">{error}</div>}
-      <StorageCapNotice kind="models" one="saved model" many="saved models" refreshKey={models} />
+      {error && <Callout tone="danger">{error}</Callout>}
+      <StorageCapNotice kind="models" one="saved model" many="saved models" rows={models} />
 
       <RecurrentLibrary
         loadError={loadError}

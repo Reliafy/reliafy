@@ -70,11 +70,18 @@ def _reduce(graph: dict):
     vote: dict[str, int] = {}
     edges: list[list] = []  # [u, v, expr]
 
+    # The diagram's ends by their type, whatever their ids ("in" / "out" from the API's graph
+    # form): the reduction ends at the vertices "input" and "output" (DSC-J09: a diagram with
+    # ids "in" and "out" was called "Not series-parallel").
+    def end(nid):
+        t = nodes[nid]["type"]
+        return t if t in ("input", "output") else nid
+
     def vin(nid):
-        return nid if nodes[nid]["type"] in ("knode", "input", "output") else f"{nid}:in"
+        return end(nid) if nodes[nid]["type"] in ("knode", "input", "output") else f"{nid}:in"
 
     def vout(nid):
-        return nid if nodes[nid]["type"] in ("knode", "input", "output") else f"{nid}:out"
+        return end(nid) if nodes[nid]["type"] in ("knode", "input", "output") else f"{nid}:out"
 
     for nid, n in nodes.items():
         if n["type"] == "knode":

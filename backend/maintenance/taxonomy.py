@@ -22,9 +22,11 @@ import io
 import json
 import re
 
+from backend import log_facts
 from backend.maintenance.service import (
     MAX_CLASS_DEPTH, MAX_ITEM_CLASSES, Invalid, Maintenance, _key, _text, new_id,
 )
+from backend.services.excel import download_cell, entered_cell
 
 STARTER_SOURCE = "Reliafy starter taxonomy"
 MAX_TEXT = 2 * 1024 * 1024  # characters of CSV or JSON in one import
@@ -143,7 +145,7 @@ def rows_from_csv(text) -> list[dict]:
     for n, row in enumerate(reader, start=2):
         if not any(c.strip() for c in row):
             continue
-        get = lambda f: row[cols[f]].strip() if f in cols and cols[f] < len(row) else ""  # noqa: E731
+        get = lambda f: entered_cell(row[cols[f]]).strip() if f in cols and cols[f] < len(row) else ""  # noqa: E731
         entries.append({"path": get("path"), "name": get("name"), "parent": get("parent"), "code": get("code"),
                         "level": get("level"), "description": get("description"), "_row": n,
                         "attributes": get("attributes")})
@@ -251,6 +253,7 @@ def plan(m: Maintenance, rows: list[dict]) -> dict:
     return {"errors": errors, "create": creates, "update": updates, "conflicts": conflicts, "unchanged": unchanged}
 
 
+@log_facts.logged("import", log_facts.sheet("item_classes"))
 def run(m: Maintenance, rows: list[dict], dry_run: bool = True, source: str = "") -> dict:
     """Import classes (see plan). With any error, or dry_run, nothing is written."""
     p = plan(m, rows)
@@ -309,7 +312,8 @@ def export_csv(m: Maintenance) -> str:
     w = csv.writer(buf)
     w.writerow(["path", "code", "level", "description", "attributes"])
     for r in export_rows(m):
-        w.writerow([r["path"], r["code"], r["level"], r["description"], attributes_text(r["attributes"])])
+        w.writerow([download_cell(v) for v in (r["path"], r["code"], r["level"], r["description"],
+                                               attributes_text(r["attributes"]))])
     return buf.getvalue()
 
 

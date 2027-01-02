@@ -44,6 +44,34 @@ def test_a_column_that_isnt_consistently_a_number_is_left_as_text(text):
     assert p["dtypes"][1] == "str" and p["number_notes"] == []
 
 
+def test_the_cells_that_keep_a_number_column_from_reading_are_named():
+    # The workshop's file: "l0,740" (a letter l for a 1) in a column of thousands-separated hours.
+    rows = ["SP-101,\"14,010\",Running", "SP-102,\"8,240\",Failed", "SP-103,\"l0,740\",Failed",
+            "SP-104,\"11,190\",Failed", ",,", "SP-105,\"6,410\",Running", "SP-106,\"6,620\",Failed"]
+    p = _read("Pump tag,Run hrs,Status\n" + "\n".join(rows) + "\n")
+    # Not read as numbers behind the user's back: the bad cell is named, by row (from 1 under the
+    # header, blank rows skipped) and value, so it can be corrected or its row left out.
+    assert p["dtypes"][1] == "str" and p["number_notes"] == []
+    assert p["bad_numbers"] == {"Run hrs": {"n": 1, "cells": [{"row": 3, "value": "l0,740"}], "values": ["l0,740"]}}
+    # A text column (tags, statuses) is never called a number column with bad cells.
+    assert "Pump tag" not in p["bad_numbers"] and "Status" not in p["bad_numbers"]
+    # Without the bad row the column reads as numbers.
+    fixed = _read("Pump tag,Run hrs,Status\n" + "\n".join(r for r in rows if "l0" not in r) + "\n")
+    assert fixed["dtypes"][1] == "float64" and fixed["bad_numbers"] == {}
+
+
+def test_a_fit_on_a_column_with_bad_cells_names_them():
+    df = fitting.read_dataframe(b'Tag,Hrs,Status\nA,"14,010",F\nB,"l0,740",F\nC,"8,240",S\nD,"9,100",F\n')
+    with pytest.raises(fitting.FitError, match="One cell in “Hrs” isn't a number: row 2 “l0,740”"):
+        fitting.build_fit_inputs(df, {"x": "Hrs"})
+
+
+def test_a_column_of_mostly_text_has_no_bad_numbers():
+    # Half or more not numbers: a text column, not numbers with typos.
+    p = _read("Unit,Note\nA,12\nB,worn\nC,seal\nD,40\n")
+    assert p["bad_numbers"] == {}
+
+
 def test_last_checked_ok_and_found_are_the_interval_not_x():
     p = _read("Pump,Last checked OK (month),Found split (month)\nDP-01,4,5\nDP-02,11,12\nDP-03,10,11\n")
     g = dataset_reading.guess(p)

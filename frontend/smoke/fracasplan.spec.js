@@ -18,7 +18,7 @@ test("FRACAS: report, analyse, change the plan, verify and close", async ({ page
   const off = (await (await request.get("/api/config")).json()).work_management === false;
   const tag = `f${Date.now()}`;
   const pump = await postOk(request, `${M}/positions`, { name: `FRACAS pump ${tag}` });
-  await postOk(request, `${M}/positions/${pump.id}/fit`, { new_item: { name: `FRACAS unit ${tag}`, serial: `FU-${tag}` } });
+  await postOk(request, `${M}/positions/${pump.id}/fit`, { new_item: { name: `FRACAS unit ${tag}`, serial: `FU-${tag}` }, on: "2025-06-02" });
   const mode = await postOk(request, `${M}/positions/${pump.id}/failure-modes`, { text: "Bearing seized" });
   const task = await postOk(request, `${M}/positions/${pump.id}/tasks`, {
     name: "Grease bearings", interval: 6, unit: "months", failure_mode_id: mode.id });
@@ -48,8 +48,8 @@ test("FRACAS: report, analyse, change the plan, verify and close", async ({ page
   await page.setViewportSize({ width: 1280, height: 800 });
   await open(page, `/asset-register/explorer?arrange=positions&sel=${pump.id}&tab=reports&report=${report.id}`);
   const detail = page.locator(".fr-detail");
-  await expect(detail.locator(".fr-h2 .td-pill")).toHaveText("Closed");
-  await detail.getByRole("button", { name: "Corrective actions" }).click();
+  await expect(page.locator(".fr-detail .pnl-status .td-pill")).toHaveText("Closed");
+  await detail.getByRole("button", { name: "Corrective actions", exact: true }).click();
   await expect(detail).toContainText("Grease every 3 months");
   if (off) await expect(detail).not.toContainText(/work order/i);
   await expectHealthy(page, problems, { label: "FRACAS report" });

@@ -2,10 +2,12 @@ import { useMemo, useState } from "react";
 import Plot from "./Plot.jsx";
 import { ACCENT, DATA_INK, SURFACE, fitLine, optimumMarker, referenceShape } from "../plotTheme.js";
 import { applyRbdDesign, designRbd } from "../api.js";
-import { formatNumber } from "../format.js";
+import { formatDecimals, formatNumber, formatPercent, roundSig } from "../format.js";
 import RbdCheapestDesign from "./RbdCheapestDesign.jsx";
-import RbdIntervals, { maintainedBlocks } from "./RbdIntervals.jsx";
-import RbdEmptyState, { TabEmptyState } from "./RbdEmptyState.jsx";
+import RbdIntervals from "./RbdIntervals.jsx";
+import { designLeavesOut, designNeeds, maintainedBlocks, unplannedBlocks } from "../rbdIntervals.js";
+import RbdEmptyState from "./RbdEmptyState.jsx";
+import EmptyState from "./ui/EmptyState.jsx";
 import { diagramGap } from "../rbdReadiness.js";
 import LifeModelModal from "./LifeModelModal.jsx";
 import Select from "./Select.jsx";
@@ -14,11 +16,22 @@ import { lifeLine } from "./rbdModelText.js";
 import { graphSignature } from "./RbdValidation.jsx";
 import "./RbdDesignPanel.css";
 import { unitInText } from "./unitText.js";
-import { formatPercent } from "../format.js";
 import SegmentedControl from "./ui/SegmentedControl.jsx";
 import ScrollCue from "./ui/ScrollCue.jsx";
-import { Checkbox } from "./ui/Controls.jsx";
+import { Checkbox, TextInput } from "./ui/Controls.jsx";
+import Field from "./ui/Field.jsx";
+import QuantityInput from "./ui/QuantityInput.jsx";
+import Callout from "./ui/Callout.jsx";
+import ColumnTip from "./ui/ColumnTip.jsx";
+import PercentField from "./PercentField.jsx";
+import { readPercents } from "../percentForms.js";
+import { sameAtAnyTime } from "../oneShot.js";
+import { decimalsBelow, keepTab, tabSettings } from "../tabSettings.js";
+import { pctNear1 } from "../rbdCapacity.js";
+import { NOT_BLOCKS } from "../rbdGraph.js";
 
+import Card from "./ui/Card.jsx";
+import Reason from "./ui/Reason.jsx";
 // "Design for a target" (redundancy allocation, #98): how many copies of each
 // block a non-repairable diagram needs — the most reliable design within a
 // budget, or the cheapest that reaches a target reliability at a mission time
@@ -30,8 +43,9 @@ import { Checkbox } from "./ui/Controls.jsx";
 const DESIGNABLE = new Set(["component", "parallel"]);
 const MAX_COPIES = 8;
 const MAX_TYPES = 3; // alternatives next to the block's own model
+// A block's name, for its table inputs' accessible names.
+const blockName = (n) => n.data?.label || n.id;
 const KIND_NAMES = {
-  knode: "k-out-of-n",
   standby: "standby",
   loadshare: "load-sharing",
   series: "series",
@@ -47,24 +61,13 @@ const STRATEGIES = [
 // (1 − R) carries the detail rather than six decimals.
 const fmtR = (v) =>
   v == null || !Number.isFinite(v) ? "—"
-    : v >= 0.999 && v < 1 ? `${v.toFixed(4)} (1 − R = ${formatNumber(1 - v, { sig: 2 })})` : v.toFixed(4);
-const fmtN = (v) =>
-  v == null || !Number.isFinite(v) ? "—" : Number(v.toPrecision(6)).toLocaleString(undefined, { maximumFractionDigits: 4 });
+    : v >= 0.999 && v < 1 ? `${formatDecimals(v, { min: 4, max: 4 })} (1 − R = ${formatNumber(1 - v, { sig: 2 })})` : formatDecimals(v, { min: 4, max: 4 });
+// A figure short of its target never rounds up to it.
+const fmtAgainst = (v, target) => {
+  const d = target == null ? 4 : decimalsBelow(v, target);
+  return d > 4 ? formatDecimals(v, { min: d, max: d }) : fmtR(v);
+};
 const num = (v) => (v === "" || v == null ? null : Number(v));
-
-// A starting mission time: a quarter of the shortest characteristic life
-// among the designable blocks (Weibull alpha, exponential 1/rate).
-function suggestTime(blocks) {
-  const lives = [];
-  for (const n of blocks) {
-    const m = n.data?.model;
-    const p = Object.fromEntries((m?.params || []).map((x) => [x.name, Number(x.value)]));
-    if (m?.distribution_id === "weibull" && p.alpha > 0) lives.push(p.alpha);
-    else if (m?.distribution_id === "exponential" && p.failure_rate > 0) lives.push(1 / p.failure_rate);
-  }
-  if (!lives.length) return "";
-  return String(Number((Math.min(...lives) / 4).toPrecision(2)));
-}
 
 function defaults(node) {
   const current = node.type === "parallel" ? Math.max(Number(node.data?.n) || 1, 1) : 1;
@@ -81,6 +84,12 @@ function defaults(node) {
   };
 }
 
+// "Valve and Skid"; "Valve, Skid, Controller and 2 more"
+const namesInShort = (names, most = 3) => {
+  const list = names.length > most ? [...names.slice(0, most), `${names.length - most} more`] : names;
+  return list.length < 2 ? list.join("") : `${list.slice(0, -1).join(", ")} and ${list[list.length - 1]}`;
+};
+
 // How a design builds one block, in words.
 function arrangement(b) {
   if (b.copies === 1) return "1 unit";
@@ -96,7 +105,7 @@ function arrangement(b) {
 // Under the budget: what the blocks as drawn cost (one of each designed block
 // at its unit cost) and what the budget leaves to spend on top of that.
 export function spendWords(current, budget) {
-  const n = (v) => Number(Number(v).toPrecision(6)).toLocaleString("en-US");
+  const n = (v) => formatNumber(v, { sig: 6 });
   if (!(current > 0)) return "The whole design's cost, copies included.";
   if (!Number.isFinite(budget)) return `As drawn: ${n(current)}.`;
   const extra = budget - current;
@@ -105,7 +114,12 @@ export function spendWords(current, budget) {
     : `As drawn: ${n(current)} — the total must be at least that.`;
 }
 
-export default function RbdDesignPanel({ graph, onApply, onView, onBuild, readOnly = false, onSaveCopy = null }) {
+// ``kept`` and ``onKeep``: the tab's settings as the diagram keeps them (tabSettings.js), and what
+// changes them; without ``onKeep`` they last as long as the tab. ``askedTime``: the time typed in the Calculator.
+// ``needsLife``: the blocks with no life yet ([{id, label}], the builder's own check): a design can't be scored
+// until they have one, so the button waits and says which.
+export default function RbdDesignPanel({ graph, onApply, onView, onBuild, onCalc = null, readOnly = false, onSaveCopy = null,
+                                         kept = null, onKeep = null, askedTime = null, onCosts = null, needsLife = [] }) {
   const nodes = graph.nodes || [];
   // A component drawn in several places (a repeated block, #102) — the copy
   // or its original — can't be given copies; it stays as drawn.
@@ -117,31 +131,31 @@ export default function RbdDesignPanel({ graph, onApply, onView, onBuild, readOn
   const canDesign = (n) => DESIGNABLE.has(n.type) && n.data?.model && !repeated.has(n.id);
   const designable = useMemo(() => nodes.filter(canDesign), [nodes, repeated]); // eslint-disable-line react-hooks/exhaustive-deps
   const fixed = useMemo(
-    () => nodes.filter((n) => n.type !== "input" && n.type !== "output" && !canDesign(n)),
+    () => nodes.filter((n) => !NOT_BLOCKS.has(n.type) && !canDesign(n)), // a vote is where paths join, no block
     [nodes, repeated] // eslint-disable-line react-hooks/exhaustive-deps
   );
-  const [settings, setSettings] = useState({}); // {nodeId: row settings}
-  const [t, setT] = useState(null); // null = not yet touched (use the suggestion)
-  const [goal, setGoal] = useState("budget"); // budget | target
-  const [budget, setBudget] = useState({ cost: "", weight: "", volume: "" });
-  const [target, setTarget] = useState("0.99");
-  const [useWeight, setUseWeight] = useState(false);
-  const [useVolume, setUseVolume] = useState(false);
-  const [mixing, setMixing] = useState(true);
+  const [own, setOwn] = useState(null);
+  const keep = onKeep || setOwn;
+  const { t, goal, budget, target, weight: useWeight, volume: useVolume, mixing, blocks: settings } =
+    tabSettings(onKeep ? kept : own, "design", askedTime);
+  const set = (patch) => keep((k) => keepTab(k, "design", patch, null, askedTime));
+  const setLimit = (key, v) => keep((k) => keepTab(k, "design", { budget: { ...tabSettings(k, "design").budget, [key]: v } }, null, askedTime));
   const [phase, setPhase] = useState("idle"); // idle | working
-  const [error, setError] = useState(null);
-  const [run, setRun] = useState(null); // { result, blocks, sig }
+  const [failed, setFailed] = useState(null); // { message, of }
+  const [run, setRun] = useState(null); // { result, blocks, drawn, asked }
   const [picked, setPicked] = useState(null); // index into result.front, or null = the answer
   const [applied, setApplied] = useState(null); // { prev, reliability, sig }
   const [modelFor, setModelFor] = useState(null); // { id, index } of a type being edited
 
-  const sig = graphSignature(graph);
-  const tValue = t ?? suggestTime(designable);
+  const timeless = sameAtAnyTime(nodes);
+  const tValue = timeless ? "1" : t;
   const row = (n) => settings[n.id] || defaults(n);
   const update = (id, patch) =>
-    setSettings((s) => {
+    keep((k) => {
+      const rows = tabSettings(k, "design").blocks;
       const node = nodes.find((n) => n.id === id);
-      return { ...s, [id]: { ...(s[id] || defaults(node)), ...patch } };
+      return keepTab(k, "design", { blocks: { ...rows, [id]: { ...(rows[id] || defaults(node)), ...patch } } },
+                        new Set(nodes.map((n) => n.id)), askedTime);
     });
   const updateType = (id, index, patch) => {
     const node = nodes.find((n) => n.id === id);
@@ -155,7 +169,24 @@ export default function RbdDesignPanel({ graph, onApply, onView, onBuild, readOn
     (sum, n) => sum + (Number(row(n).cost) || 0) * (n.type === "parallel" ? Math.max(Number(n.data?.n) || 1, 1) : 1),
     0
   );
-  const budgetCost = budget.cost === "" ? String(Number((2 * currentCost).toPrecision(4))) : budget.cost;
+  // Nobody has typed a price yet: each unit counts as 1.
+  const unpriced = included.length > 0 && included.every((n) => row(n).cost === "1" && !row(n).types.length);
+  const budgetCost = budget.cost === "" ? String(roundSig(2 * currentCost, 4)) : budget.cost;
+
+  const targetCheck = readPercents("rbdDesign", { target });
+  // What an answer is for: the diagram and every setting. Change one and the answer goes, with its
+  // Apply (Dec 2026: a design for the question before was still on offer).
+  const drawn = graphSignature(graph);
+  const asked = JSON.stringify([tValue, goal, goal === "budget" ? budgetCost : target, useWeight && budget.weight,
+    useVolume && budget.volume, mixing, included.map((n) => [n.id, row(n)])]);
+  // So does a refusal: it was about the question before.
+  const question = drawn + asked;
+  const error = failed?.of === question ? failed.message : null;
+  const setError = (message) => setFailed(message ? { message, of: question } : null);
+  const needsTime = !timeless && !(Number(tValue) > 0);
+  // The cost is the designed blocks' alone: say which blocks it leaves out.
+  const notCosted = [...new Set([...fixed, ...designable.filter((n) => !row(n).include)].map(blockName))];
+  const leavesOut = notCosted.length ? `Leaves out ${namesInShort(notCosted)}, which ${notCosted.length === 1 ? "stays" : "stay"} as drawn.` : "";
 
   // Nothing to design yet (#271) — nor, on a repairable diagram, any
   // intervals to choose: one next step for the whole tab.
@@ -171,30 +202,32 @@ export default function RbdDesignPanel({ graph, onApply, onView, onBuild, readOn
   }
 
   if (graph.repairable) {
-    // Nothing to design with yet — no purchase price, no scheduled
-    // maintenance: one line on what the tab does, one on what it needs, and
-    // the way there (a sample is read-only: a copy of it can be edited).
+    // Nothing to design with yet — no purchase price, no scheduled maintenance and no
+    // block with a life and a repair to plan for: one line on what the tab does, one on what it
+    // needs, and the way there (a sample is read-only: a copy of it can be edited).
     const maintained = maintainedBlocks(graph);
-    const priced = (graph.nodes || []).some((n) => n.type === "component" && Number(n.data?.costs?.acquisition) > 0);
-    if (!priced && !maintained.replacement.length && !maintained.proof_test.length) {
+    const priced = (graph.nodes || []).some((n) => ["component", "series", "parallel"].includes(n.type) && Number(n.data?.costs?.acquisition) > 0);
+    if (!priced && !maintained.replacement.length && !maintained.proof_test.length && !unplannedBlocks(graph).length) {
+      const need = designNeeds(graph);
       return (
-        <TabEmptyState
-          title="Design: the cheapest copies of each block, and the best maintenance intervals"
-          need="It needs a purchase price, age replacement or proof tests on a block (double-click it → Maintenance or Costs)."
-          action={readOnly
-            ? onSaveCopy && { label: "Save a copy to edit", onClick: onSaveCopy }
-            : onBuild && { label: "Go to the Builder", onClick: onBuild }}
-        />
+        <EmptyState status className="rbd-gap" title={need.title} body={need.body}
+          actions={[
+            ...(need.calc && onCalc ? [{ id: "rbd-calc", label: "Go to the Calculator", onSelect: onCalc }] : []),
+            ...(readOnly
+              ? (onSaveCopy ? [{ id: "save-copy", label: "Save a copy to edit", onSelect: onSaveCopy }] : [])
+              : (onBuild ? [{ id: "rbd-builder", label: "Go to the Builder", onSelect: onBuild }] : [])),
+          ]} />
       );
     }
     // Repairable diagrams: the copies with the lowest total cost of ownership
     // (#99), and the maintenance and proof-test intervals chosen together (#228).
-    return (
-      <>
-        <RbdCheapestDesign graph={graph} onApply={onApply} onView={onView} />
-        <RbdIntervals graph={graph} onApply={onApply} onView={onView} />
-      </>
-    );
+    // The one that has something to work on comes first.
+    const parts = [
+      <RbdCheapestDesign key="copies" graph={graph} onApply={onApply} onView={onView} onCosts={onCosts} />,
+      <RbdIntervals key="intervals" graph={graph} onApply={onApply} onView={onView} />,
+    ];
+    const left = designLeavesOut(graph);
+    return <>{left && <p className="text-muted">{left.line}</p>}{priced ? parts : parts.reverse()}</>;
   }
 
   const payloadBlocks = () =>
@@ -218,6 +251,7 @@ export default function RbdDesignPanel({ graph, onApply, onView, onBuild, readOn
     });
 
   const find = async () => {
+    if (goal === "target" && !targetCheck.ready) return;
     setPhase("working");
     setError(null);
     const blocks = payloadBlocks();
@@ -232,12 +266,13 @@ export default function RbdDesignPanel({ graph, onApply, onView, onBuild, readOn
         t: num(tValue),
         blocks,
         budget: Object.keys(limits).length ? limits : null,
-        target: goal === "target" ? num(target) : null,
+        target: goal === "target" ? targetCheck.fractions.target : null,
         mixing,
       });
-      setRun({ result, blocks, sig });
+      setRun({ result, blocks, drawn, asked });
       setPicked(null);
     } catch (e) {
+      setRun(null); // the design before was for another question
       setError(e.message);
     } finally {
       setPhase("idle");
@@ -245,7 +280,7 @@ export default function RbdDesignPanel({ graph, onApply, onView, onBuild, readOn
   };
 
   const result = run?.result;
-  const stale = run != null && run.sig !== sig;
+  const stale = run != null && (run.drawn !== drawn || run.asked !== asked);
   const shown = result ? (picked == null ? result.design : result.front[picked]) : null;
   const unit = graph.unit ? ` ${graph.unit}` : "";
   const hasTypes = included.some((n) => row(n).types.length > 0);
@@ -276,26 +311,28 @@ export default function RbdDesignPanel({ graph, onApply, onView, onBuild, readOn
     onApply(applied.prev);
     setApplied(null);
   };
-  const appliedCurrent = applied && applied.sig === sig;
+  const appliedCurrent = applied && applied.sig === drawn;
 
   return (
     <div className="rbd-design">
-      <p className="muted-line rbd-design-intro">
+      <p className="text-muted rbd-design-intro">
         Choose how many copies of each block to fit: the most reliable design within a budget, or
         the cheapest one that reaches a target reliability at the mission time. Exact, and free.
       </p>
 
       <div className="calc-controls rbd-design-goal">
-        <label className="calc-t">
-          <span>Mission time t{graph.unit ? ` (${graph.unit})` : ""}</span>
-          <input type="number" inputMode="decimal" min="0" step="any" value={tValue} onChange={(e) => setT(e.target.value)} />
-        </label>
+        {!timeless && (
+          <Field label="Mission time">
+            <QuantityInput label={`Mission time${graph.unit ? ` (${graph.unit})` : ""}`} unit={graph.unit ? unitInText(graph.unit) : null} chars={8}
+                           min="0" value={tValue} onChange={(v) => set({ t: v })} />
+          </Field>
+        )}
         <div className="calc-t">
           <span>Goal</span>
           <SegmentedControl
             label="Goal"
             value={goal}
-            onChange={setGoal}
+            onChange={(v) => set({ goal: v })}
             options={[
               { value: "budget", label: "Most reliable within a budget" },
               { value: "target", label: "Cheapest to reach a target" },
@@ -303,65 +340,59 @@ export default function RbdDesignPanel({ graph, onApply, onView, onBuild, readOn
           />
         </div>
         {goal === "budget" ? (
-          <label className="calc-t">
-            <span title="What the whole design may cost: the blocks as drawn plus any copies added">Total cost of the design</span>
-            <input
+          <Field label={notCosted.length ? "Total cost of the designed blocks" : "Total cost of the design"} title="What the designed blocks may cost in all: as drawn, plus any copies added"
+                 help={[spendWords(currentCost, Number(budgetCost)), leavesOut].filter(Boolean).join(" ")}>
+            <TextInput
               type="number" inputMode="decimal" min="0" step="any" value={budgetCost}
-              onChange={(e) => setBudget((b) => ({ ...b, cost: e.target.value }))}
+              onChange={(e) => setLimit("cost", e.target.value)}
             />
-            <small className="hint">{spendWords(currentCost, Number(budgetCost))}</small>
-          </label>
+          </Field>
         ) : (
-          <label className="calc-t">
-            <span>Target R(t)</span>
-            <input type="number" inputMode="decimal" min="0" max="1" step="any" value={target} onChange={(e) => setTarget(e.target.value)} />
-          </label>
+          <PercentField label="Target reliability" value={target} onChange={(v) => set({ target: v })} check={targetCheck.checks.target} />
         )}
         {useWeight && (
-          <label className="calc-t">
-            <span>Weight limit</span>
-            <input
+          <Field label="Weight limit">
+            <TextInput
               type="number" inputMode="decimal" min="0" step="any" placeholder="none" value={budget.weight}
-              onChange={(e) => setBudget((b) => ({ ...b, weight: e.target.value }))}
+              onChange={(e) => setLimit("weight", e.target.value)}
             />
-          </label>
+          </Field>
         )}
         {useVolume && (
-          <label className="calc-t">
-            <span>Volume limit</span>
-            <input
+          <Field label="Volume limit">
+            <TextInput
               type="number" inputMode="decimal" min="0" step="any" placeholder="none" value={budget.volume}
-              onChange={(e) => setBudget((b) => ({ ...b, volume: e.target.value }))}
+              onChange={(e) => setLimit("volume", e.target.value)}
             />
-          </label>
+          </Field>
         )}
       </div>
 
       <div className="rbd-design-toggles">
-        <Checkbox checked={useWeight} onChange={(e) => setUseWeight(e.target.checked)} label="Weight" />
-        <Checkbox checked={useVolume} onChange={(e) => setUseVolume(e.target.checked)} label="Volume" />
+        <Checkbox checked={useWeight} onChange={(e) => set({ weight: e.target.checked })} label="Weight" />
+        <Checkbox checked={useVolume} onChange={(e) => set({ volume: e.target.checked })} label="Volume" />
         <Checkbox title="With alternative types, a block's copies may be of different types"
-                  checked={mixing} onChange={(e) => setMixing(e.target.checked)} label="Mix types within a block" />
+                  checked={mixing} onChange={(e) => set({ mixing: e.target.checked })} label="Mix types within a block" />
       </div>
 
       {designable.length === 0 ? (
-        <p className="hint">
+        <p className="text-muted">
           Add components with non-repairable models on the Builder tab — each one can then be given copies.
         </p>
       ) : (
-        <ScrollCue className="rbd-design-scroll">
-          <table className="calc-table rbd-design-table">
+        <ScrollCue className="rbd-design-scroll rbd-design-grid">
+          <table className="table table-numbers">
             <thead>
               <tr>
                 <th>Block</th>
-                <th title="Copies as drawn">Now</th>
+                <th>Now <ColumnTip about="Now">Copies as drawn</ColumnTip></th>
                 <th>Unit cost</th>
                 {useWeight && <th>Weight</th>}
                 {useVolume && <th>Volume</th>}
-                <th title="The most copies of this block">Max copies</th>
-                <th title="How many copies must work (k-out-of-n)">Must work</th>
-                <th>Redundancy</th>
-                <th>Types</th>
+                <th>Max copies <ColumnTip about="Max copies">The most copies of this block. To leave a block as it&rsquo;s drawn, untick it.</ColumnTip></th>
+                <th>Must work <ColumnTip about="Must work">How many copies must work (k-out-of-n)</ColumnTip></th>
+                <th className="lbl">Redundancy</th>
+                <th className="lbl">Types</th>
               </tr>
             </thead>
             <tbody>
@@ -375,28 +406,28 @@ export default function RbdDesignPanel({ graph, onApply, onView, onBuild, readOn
                                 checked={r.include} onChange={(e) => update(n.id, { include: e.target.checked })}
                                 label={<span>
                                   <b>{n.data.label || n.id}</b>
-                                  <small title={modelSummary(n.data.model)}>{lifeLine(n.data.model, graph.unit)}</small>
+                                  <small className="text-muted xs" title={modelSummary(n.data.model)}>{lifeLine(n.data.model, graph.unit)}</small>
                                 </span>} />
                     </td>
                     <td>{n.type === "parallel" ? Math.max(Number(n.data.n) || 1, 1) : 1}</td>
-                    <td><input className="rbd-design-num" type="number" inputMode="decimal" min="0" step="any" disabled={off} value={r.cost} onChange={(e) => update(n.id, { cost: e.target.value })} /></td>
+                    <td><TextInput size="compact" className="rbd-design-num" aria-label={`${blockName(n)}: unit cost`} type="number" inputMode="decimal" min="0" step="any" disabled={off} value={r.cost} onChange={(e) => update(n.id, { cost: e.target.value })} /></td>
                     {useWeight && (
-                      <td><input className="rbd-design-num" type="number" inputMode="decimal" min="0" step="any" disabled={off} placeholder="0" value={r.weight} onChange={(e) => update(n.id, { weight: e.target.value })} /></td>
+                      <td><TextInput size="compact" className="rbd-design-num" aria-label={`${blockName(n)}: weight`} type="number" inputMode="decimal" min="0" step="any" disabled={off} placeholder="0" value={r.weight} onChange={(e) => update(n.id, { weight: e.target.value })} /></td>
                     )}
                     {useVolume && (
-                      <td><input className="rbd-design-num" type="number" inputMode="decimal" min="0" step="any" disabled={off} placeholder="0" value={r.volume} onChange={(e) => update(n.id, { volume: e.target.value })} /></td>
+                      <td><TextInput size="compact" className="rbd-design-num" aria-label={`${blockName(n)}: volume`} type="number" inputMode="decimal" min="0" step="any" disabled={off} placeholder="0" value={r.volume} onChange={(e) => update(n.id, { volume: e.target.value })} /></td>
                     )}
-                    <td><input className="rbd-design-num sm" type="number" inputMode="numeric" min="1" max={MAX_COPIES} step="1" disabled={off} value={r.max} onChange={(e) => update(n.id, { max: e.target.value })} /></td>
+                    <td><TextInput size="compact" className="rbd-design-num sm" aria-label={`${blockName(n)}: max copies`} type="number" inputMode="numeric" min="1" max={MAX_COPIES} step="1" disabled={off} value={r.max} onChange={(e) => update(n.id, { max: e.target.value })} /></td>
                     <td>
-                      <input
-                        className="rbd-design-num sm" type="number" inputMode="numeric" min="1" step="1"
+                      <TextInput
+                        size="compact" className="rbd-design-num sm" aria-label={`${blockName(n)}: copies that must work`} type="number" inputMode="numeric" min="1" step="1"
                         disabled={off || r.strategy !== "active"}
                         title={r.strategy !== "active" ? "Standby spares run one unit at a time" : undefined}
                         value={r.strategy !== "active" ? "1" : r.required}
                         onChange={(e) => update(n.id, { required: e.target.value })}
                       />
                     </td>
-                    <td>
+                    <td className="lbl">
                       <div className="rbd-design-strategy">
                         <Select
                           value={r.strategy}
@@ -407,12 +438,12 @@ export default function RbdDesignPanel({ graph, onApply, onView, onBuild, readOn
                         {r.strategy !== "active" && (
                           <label className="rbd-design-switch" title="Chance a spare starts when called (one that fails to start is skipped and the next tried), as on a standby block">
                             <span>starts</span>
-                            <input className="rbd-design-num sm" type="number" inputMode="decimal" min="0" max="1" step="any" disabled={off} value={r.switching} onChange={(e) => update(n.id, { switching: e.target.value })} />
+                            <TextInput size="compact" className="rbd-design-num sm" aria-label={`${blockName(n)}: chance a spare starts`} type="number" inputMode="decimal" min="0" max="1" step="any" disabled={off} value={r.switching} onChange={(e) => update(n.id, { switching: e.target.value })} />
                           </label>
                         )}
                       </div>
                     </td>
-                    <td>
+                    <td className="lbl">
                       <button
                         type="button"
                         className="link"
@@ -432,27 +463,28 @@ export default function RbdDesignPanel({ graph, onApply, onView, onBuild, readOn
                     <tr key={`${n.id}-t${i}`} className={"rbd-design-type" + (off ? " off" : "")}>
                       <td className="rbd-design-block">
                         <span className="rbd-design-type-name">
-                          <input value={ty.name} disabled={off} onChange={(e) => updateType(n.id, i, { name: e.target.value })} aria-label="Type name" />
+                          <TextInput size="compact" value={ty.name} disabled={off} onChange={(e) => updateType(n.id, i, { name: e.target.value })} aria-label="Type name" />
                           <button type="button" className="link" disabled={off} onClick={() => setModelFor({ id: n.id, index: i })}>
                             {ty.model ? lifeLine(ty.model, graph.unit) : "Set non-repairable model"}
                           </button>
                         </span>
                       </td>
                       <td />
-                      <td><input className="rbd-design-num" type="number" inputMode="decimal" min="0" step="any" disabled={off} value={ty.cost} onChange={(e) => updateType(n.id, i, { cost: e.target.value })} /></td>
+                      <td><TextInput size="compact" className="rbd-design-num" aria-label={`${ty.name || `Type ${i + 2}`}: unit cost`} type="number" inputMode="decimal" min="0" step="any" disabled={off} value={ty.cost} onChange={(e) => updateType(n.id, i, { cost: e.target.value })} /></td>
                       {useWeight && (
-                        <td><input className="rbd-design-num" type="number" inputMode="decimal" min="0" step="any" disabled={off} placeholder="0" value={ty.weight} onChange={(e) => updateType(n.id, i, { weight: e.target.value })} /></td>
+                        <td><TextInput size="compact" className="rbd-design-num" aria-label={`${ty.name || `Type ${i + 2}`}: weight`} type="number" inputMode="decimal" min="0" step="any" disabled={off} placeholder="0" value={ty.weight} onChange={(e) => updateType(n.id, i, { weight: e.target.value })} /></td>
                       )}
                       {useVolume && (
-                        <td><input className="rbd-design-num" type="number" inputMode="decimal" min="0" step="any" disabled={off} placeholder="0" value={ty.volume} onChange={(e) => updateType(n.id, i, { volume: e.target.value })} /></td>
+                        <td><TextInput size="compact" className="rbd-design-num" aria-label={`${ty.name || `Type ${i + 2}`}: volume`} type="number" inputMode="decimal" min="0" step="any" disabled={off} placeholder="0" value={ty.volume} onChange={(e) => updateType(n.id, i, { volume: e.target.value })} /></td>
                       )}
-                      <td colSpan={3} className="rbd-design-type-note">alternative type</td>
-                      <td>
+                      <td colSpan={3} className="lbl rbd-design-type-note text-muted sm">alternative type</td>
+                      <td className="lbl">
                         <button
-                          type="button" className="link" disabled={off}
+                          type="button" className="ghost sm" disabled={off} title="Remove"
+                          aria-label={`Remove ${ty.name || `type ${i + 2}`}`}
                           onClick={() => update(n.id, { types: r.types.filter((_, j) => j !== i) })}
                         >
-                          Remove
+                          ×
                         </button>
                       </td>
                     </tr>
@@ -464,12 +496,12 @@ export default function RbdDesignPanel({ graph, onApply, onView, onBuild, readOn
         </ScrollCue>
       )}
       {fixed.length > 0 && (
-        <p className="hint rbd-design-fixed">
+        <p className="text-muted rbd-design-fixed">
           Stay as drawn —{" "}
           {Object.entries(
             fixed.reduce((groups, n) => {
               const kind = repeated.has(n.id) ? "repeated block"
-                : DESIGNABLE.has(n.type) ? "no non-repairable model" : KIND_NAMES[n.type] || n.type;
+                : DESIGNABLE.has(n.type) ? "no life yet" : KIND_NAMES[n.type] || n.type;
               return { ...groups, [kind]: [...(groups[kind] || []), n.data?.label || n.id] };
             }, {})
           )
@@ -480,26 +512,34 @@ export default function RbdDesignPanel({ graph, onApply, onView, onBuild, readOn
       )}
 
       <div className="rbd-calc-actions">
-        <button type="button" onClick={find} disabled={phase === "working" || included.length === 0}>
+        <button type="button" onClick={find} disabled={phase === "working" || included.length === 0 || needsLife.length > 0 || needsTime || (goal === "target" && !targetCheck.ready)}>
           {phase === "working" ? "Finding design…" : result && !stale ? "Find again" : "Find design"}
         </button>
-        {stale && !appliedCurrent && <span className="hint">The diagram has changed — find the design again.</span>}
+        {needsLife.length > 0 ? (
+          <Reason>
+            {namesInShort(needsLife.map((b) => b.label))} {needsLife.length === 1 ? "has" : "have"} no life yet, so no design can be worked out.
+            {onBuild && !readOnly && <> <button type="button" className="link" onClick={onBuild}>Give {needsLife.length === 1 ? "it" : "them"} one on the Builder tab</button></>}
+          </Reason>
+        ) : needsTime && <Reason>Type a mission time first</Reason>}
+        {stale && !appliedCurrent && (
+          <span className="text-muted">{run.drawn !== drawn ? "The diagram has changed" : "The settings have changed"}: find the design again.</span>
+        )}
+        {unpriced && <span className="text-muted sm">Every unit costs 1 until you type its Unit cost, so the cost here counts units.</span>}
       </div>
 
-      {error && <div className="card error">{error}</div>}
+      {error && <Callout tone="danger">{error}</Callout>}
 
       {appliedCurrent && (
-        <div className="card note rbd-design-applied" role="status">
+        <Card className="note rbd-design-applied cluster justify-between gap-3" role="status">
           <p>
-            <b>Drawn on the diagram — not saved.</b> Its reliability at t = {fmtN(result.t)}
-            {unit && ` ${unitInText(unit)}`} is {fmtR(applied.reliability)}. Review it on the Builder tab, then Save RBD to keep it.
+            <b>Drawn on the diagram — not saved.</b> Its reliability{!timeless && ` at t = ${formatNumber(result.t, { sig: 6 })}${unit && ` ${unitInText(unit)}`}`} is {fmtR(applied.reliability)}. Review it on the Builder tab, then Save RBD to keep it.
           </p>
           {applied.notes.map((note) => <p key={note}>{note}</p>)}
-          <div className="rbd-design-applied-actions">
+          <div className="actions flex-nowrap items-stretch">
             <button type="button" onClick={onView}>View the diagram</button>
             <button type="button" className="secondary" onClick={undo}>Undo</button>
           </div>
-        </div>
+        </Card>
       )}
 
       {result && !stale && (
@@ -509,8 +549,10 @@ export default function RbdDesignPanel({ graph, onApply, onView, onBuild, readOn
           picked={picked}
           onPick={setPicked}
           unit={unit}
+          timeless={timeless}
           hasTypes={hasTypes}
           designable={designable}
+          leavesOut={leavesOut}
           onApply={apply}
         />
       )}
@@ -535,12 +577,16 @@ export default function RbdDesignPanel({ graph, onApply, onView, onBuild, readOn
   );
 }
 
-function DesignResult({ result, shown, picked, onPick, unit, hasTypes, designable, onApply }) {
+function DesignResult({ result, shown, picked, onPick, unit, timeless = false, hasTypes, designable, leavesOut, onApply }) {
   const extra = result.resources.filter((r) => r !== "cost");
   const nowCopies = Object.fromEntries(
     designable.map((n) => [n.id, n.type === "parallel" ? Math.max(Number(n.data.n) || 1, 1) : 1])
   );
   const front = result.front || [];
+  const target = result.mode === "target" ? result.target : null;
+  const falls = (d) => target != null && d.reliability < target;
+  // No time to say where every block is one-shot.
+  const R = timeless ? "Reliability" : `R(t = ${formatNumber(result.t, { sig: 6 })}${unit})`;
   const traces = [
     fitLine({
       x: front.map((d) => d.cost),
@@ -551,6 +597,17 @@ function DesignResult({ result, shown, picked, onPick, unit, hasTypes, designabl
       name: "Best design for its cost",
       hovertemplate: "Cost %{x:,}<br>R(t) %{y:.6f}<extra>click to inspect</extra>",
     }),
+    // Short of the target: hollow, as every point read as one that would do. Drawn over the curve's own
+    // points, which take the click.
+    front.some(falls) && {
+      x: front.filter(falls).map((d) => d.cost),
+      y: front.filter(falls).map((d) => d.reliability),
+      type: "scatter",
+      mode: "markers",
+      marker: { color: SURFACE, size: 8, line: { color: ACCENT, width: 2 } },
+      name: "Short of the target",
+      hoverinfo: "skip",
+    },
     {
       x: [result.current.cost],
       y: [result.current.reliability],
@@ -569,7 +626,7 @@ function DesignResult({ result, shown, picked, onPick, unit, hasTypes, designabl
       showlegend: true,
       hovertemplate: "Cost %{x:,}<br>R(t) %{y:.6f}<extra></extra>",
     }),
-  ];
+  ].filter(Boolean);
   const shapes = [];
   if (result.mode === "budget" && result.budget.cost != null) shapes.push(referenceShape({ x: result.budget.cost }));
   if (result.mode === "target") shapes.push(referenceShape({ y: result.target }));
@@ -577,49 +634,52 @@ function DesignResult({ result, shown, picked, onPick, unit, hasTypes, designabl
     <div className="rbd-design-result">
       <div className="params">
         <div className="stat">
-          <div className="value">{fmtR(result.current.reliability)} → {fmtR(shown.reliability)}</div>
-          <div className="name">R(t = {fmtN(result.t)}{unit}), as drawn → design</div>
+          <div className="value">{fmtAgainst(result.current.reliability, target)} → {fmtAgainst(shown.reliability, target)}</div>
+          <div className="name">
+            {R}, as drawn → design{target != null && ` (target ${formatNumber(target, { sig: 6 })}${shown.reliability < target ? ", not reached" : ""})`}
+          </div>
         </div>
         <div className="stat">
-          <div className="value">{fmtN(result.current.cost)} → {fmtN(shown.cost)}</div>
+          <div className="value">{formatNumber(result.current.cost, { sig: 6 })} → {formatNumber(shown.cost, { sig: 6 })}</div>
           <div className="name">
-            Cost{result.mode === "budget" && result.budget.cost != null ? ` (budget ${fmtN(result.budget.cost)})` : ""}
+            Cost{result.mode === "budget" && result.budget.cost != null ? ` (budget ${formatNumber(result.budget.cost, { sig: 6 })})` : ""}
             {shown.cost != null && result.current.cost != null && shown.cost !== result.current.cost
-              ? ` · ${shown.cost > result.current.cost ? "+" : "−"}${fmtN(Math.abs(shown.cost - result.current.cost))} on the design as drawn`
+              ? ` · ${shown.cost > result.current.cost ? "+" : "−"}${formatNumber(Math.abs(shown.cost - result.current.cost), { sig: 6 })} on the design as drawn`
               : ""}
+            {leavesOut && `. ${leavesOut.replace(/\.$/, "")}`}
           </div>
         </div>
         {extra.map((r) => (
           <div className="stat" key={r}>
-            <div className="value">{fmtN(result.current.resources[r])} → {fmtN(shown.resources[r])}</div>
+            <div className="value">{formatNumber(result.current.resources[r], { sig: 6 })} → {formatNumber(shown.resources[r], { sig: 6 })}</div>
             <div className="name">
               {r[0].toUpperCase() + r.slice(1)}
-              {result.budget[r] != null ? ` (limit ${fmtN(result.budget[r])})` : ""}
+              {result.budget[r] != null ? ` (limit ${formatNumber(result.budget[r], { sig: 6 })})` : ""}
             </div>
           </div>
         ))}
       </div>
       {(result.common_cause || []).map((g) => (
-        <p className="hint" key={g.id}>
+        <p className="text-muted" key={g.id}>
           Common-cause group {g.members.join(" · ")} (β = {formatPercent(g.beta)}{g.basis === "probability" ? ", probability basis" : ""}) is included
           {g.designed.length
-            ? ": extra copies share the group, so redundancy pays off less than with independent failures."
+            ? ": extra copies are in the group, and the reliabilities count its common-cause failures."
             : " in every design's reliability."}
         </p>
       ))}
       {result.method === "greedy" && (
-        <p className="hint">
+        <p className="text-muted">
           Too many combinations for a proven optimum in reasonable time, so this is the library's
           fast greedy search: usually optimal, not guaranteed. Fewer max copies or blocks gives an
           exact answer.
         </p>
       )}
 
-      <div className="rbd-design-head">
+      <div className="rbd-design-head cluster flex-nowrap items-baseline gap-4">
         <div className="rbd-section-head">
           {picked == null
             ? result.mode === "target"
-              ? `Cheapest design reaching R(t) ≥ ${result.target}`
+              ? `Cheapest design reaching ${pctNear1(result.target)}`
               : "Most reliable design within the budget"
             : "Selected from the trade-off curve"}
         </div>
@@ -629,46 +689,49 @@ function DesignResult({ result, shown, picked, onPick, unit, hasTypes, designabl
           </button>
         )}
       </div>
-      <table className="calc-table rbd-design-out">
-        <thead>
-          <tr>
-            <th>Block</th>
-            <th>Now</th>
-            <th>Design</th>
-            {hasTypes && <th>Types</th>}
-            <th>Cost</th>
-            {extra.map((r) => <th key={r}>{r[0].toUpperCase() + r.slice(1)}</th>)}
-          </tr>
-        </thead>
-        <tbody>
-          {shown.blocks.map((b) => (
-            <tr key={b.id} className={b.copies !== nowCopies[b.id] ? "changed" : ""}>
-              <td className="calc-row-label">{b.label}</td>
-              <td>{nowCopies[b.id] ?? "—"}</td>
-              <td>{arrangement(b)}</td>
-              {hasTypes && <td>{b.mix.map((m) => `${m.copies}× ${m.name}`).join(", ")}</td>}
-              <td>{fmtN(b.resources.cost)}</td>
-              {extra.map((r) => <td key={r}>{fmtN(b.resources[r])}</td>)}
+      <div className="table-scroll">
+        <table className="table table-numbers">
+          <thead>
+            <tr>
+              <th>Block</th>
+              <th>Now</th>
+              <th className="lbl">Design</th>
+              {hasTypes && <th className="lbl">Types</th>}
+              <th>Cost</th>
+              {extra.map((r) => <th key={r}>{r[0].toUpperCase() + r.slice(1)}</th>)}
             </tr>
-          ))}
-        </tbody>
-      </table>
+          </thead>
+          <tbody>
+            {shown.blocks.map((b) => (
+              <tr key={b.id} className={b.copies !== nowCopies[b.id] ? "changed" : ""}>
+                <td>{b.label}</td>
+                <td>{nowCopies[b.id] ?? "—"}</td>
+                <td className="lbl">{arrangement(b)}</td>
+                {hasTypes && <td className="lbl">{b.mix.map((m) => `${m.copies}× ${m.name}`).join(", ")}</td>}
+                <td>{formatNumber(b.resources.cost, { sig: 6 })}</td>
+                {extra.map((r) => <td key={r}>{formatNumber(b.resources[r], { sig: 6 })}</td>)}
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
       <div className="rbd-calc-actions">
-        <button type="button" onClick={onApply} title="Draw this design on the canvas — nothing is saved">
+        <button type="button" onClick={onApply} title="Draw this design on the canvas — nothing is saved until you save">
           Apply to diagram
         </button>
-        <span className="hint">Draws the design on the canvas for you to review; nothing is saved.</span>
+        <span className="text-muted">Draws the design on the canvas for you to review; nothing is saved until you press Save (or Save as new, to keep this diagram as it is).</span>
       </div>
 
       {front.length > 1 && (
         <>
           <div className="rbd-section-head">Cost–reliability trade-off</div>
           <Plot
+            download="Cost and reliability trade-off"
             data={traces}
             layout={{
               height: 380,
               xaxis: { title: { text: "Cost" } },
-              yaxis: { title: { text: `R(t = ${fmtN(result.t)}${unit})` } },
+              yaxis: { title: { text: R } },
               shapes,
               hovermode: "closest",
             }}
@@ -677,15 +740,15 @@ function DesignResult({ result, shown, picked, onPick, unit, hasTypes, designabl
               if (p && p.curveNumber === 0) onPick(p.pointIndex);
             }}
           />
-          <p className="muted-line m-0">
+          <p className="text-muted m-0">
             Each point is the most reliable design for its cost
-            {extra.length ? ` within the ${extra.join(" and ")} limits` : ""}. Click one to inspect it
-            and apply it instead.
+            {extra.length ? ` within the ${extra.join(" and ")} limits` : ""}. Click one to
+            inspect it and apply it instead.
             {result.front_note ? ` ${result.front_note}` : ""}
           </p>
         </>
       )}
-      {front.length <= 1 && result.front_note && <p className="muted-line">{result.front_note}</p>}
+      {front.length <= 1 && result.front_note && <p className="text-muted">{result.front_note}</p>}
     </div>
   );
 }

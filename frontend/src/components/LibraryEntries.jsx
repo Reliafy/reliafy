@@ -2,23 +2,31 @@ import { useEffect, useMemo, useState } from "react";
 import { Link } from "react-router-dom";
 import { getLibraryEntry, refreshLibraryEntry, removeLibraryEntry, copyLibraryEntry } from "../api.js";
 import { useConfirm } from "./ConfirmProvider.jsx";
+import { useWorkspace } from "../WorkspaceProvider.jsx";
 import Chip from "./ui/Chip.jsx";
-import { Checkbox, Select, TextInput } from "./ui/Controls.jsx";
+import { Checkbox, Select } from "./ui/Controls.jsx";
 import PreviewTable from "./PreviewTable.jsx";
 import { ErrorNotice } from "./StorageCap.jsx";
 import { isCapRefusal } from "../plan.js";
 import { sig } from "../libraryModels.js";
 import {
-  VISIBILITY_LABEL, countsText, dataLine, entryAnchor, entryTags, filterEntries, modelBasis, modelHeadline, previewRowsText,
+  VISIBILITY_LABEL, carriesTimes, countsText, dataLine, entryAnchor, entryTags, filterEntries, entrySource, modelBasis, modelHeadline, previewRowsText,
   usedLinks,
 } from "../libraries.js";
 import "../views/LibraryPages.css";
+import "./LibraryEntries.css";
 import Loading from "./ui/Loading.jsx";
+import Panel from "./Panel.jsx";
+import { boundText } from "./panel.js";
+import { PARAMS, paramLabel } from "../paramLabels.js";
+import ListSearch from "./ListSearch.jsx";
+import EmptyState from "./ui/EmptyState.jsx";
+import Card, { CardHeader } from "./ui/Card.jsx";
 
 // A library's shared pieces, in the app (views/Libraries.jsx) and on the public page
 // (views/PublicLibraryPage.jsx): what the library is (purpose, source, licence, citation) and its
-// entries, each opening in place to its detail, with Use this data / Use this model and, for the
-// owner, Update from the original and Remove.
+// entries, each opening in place to its detail (a compact inline Panel), with Use this data / Use
+// this model and, in the detail's footer for the owner, Update from the original and Remove.
 
 // The library's visibility and licence, as chips.
 export function LibraryChips({ lib }) {
@@ -32,16 +40,18 @@ export function LibraryChips({ lib }) {
 }
 
 // A library's card on the lists: name, purpose, counts, visibility and licence.
-export function LibraryCard({ lib, to }) {
+// ``from``: which of your other workspaces it was made in (otherWorkspaceOf).
+export function LibraryCard({ lib, to, from = null }) {
   return (
-    <Link to={to} className="card lib-source">
-      <h3 className="lib-h">{lib.name}</h3>
-      {lib.description && <p className="lib-card-purpose">{lib.description}</p>}
+    <Card as={Link} to={to} className="lib-source">
+      <CardHeader level={3} title={lib.name} />
+      {lib.description && <p className="lib-card-purpose text-muted">{lib.description}</p>}
       <p className="lib-facts">
         <Chip>{countsText(lib)}</Chip>
         <LibraryChips lib={lib} />
+        {from && <Chip>In {from}</Chip>}
       </p>
-    </Link>
+    </Card>
   );
 }
 
@@ -54,40 +64,38 @@ export function LibraryAbout({ lib }) {
   ].filter(([, v]) => v);
   if (!rows.length && !lib.notes) return null;
   return (
-    <section className="card lib-about" aria-label="About this library">
+    <Card as="section" className="stack" aria-label="About this library">
       {rows.length > 0 && (
         <dl className="lib-dl">
           {rows.map(([k, v]) => <div key={k}><dt>{k}</dt><dd>{v}</dd></div>)}
         </dl>
       )}
       {lib.notes && <p className="lib-notes">{lib.notes}</p>}
-    </section>
+    </Card>
   );
 }
 
-// A model's parameters, rounded, each with its bounds when it has them.
-function ParamsTable({ params }) {
-  if (!params?.length) return null;
-  return (
-    <div className="maint-scroll lib-scroll">
-      <table className="lib-table">
-        <thead><tr><th>Parameter</th><th className="num">Value</th><th className="num">90% bounds</th></tr></thead>
-        <tbody>
-          {params.map((p) => (
-            <tr key={p.name}>
-              <td>{p.name}</td>
-              <td className="num">{sig(p.value)}</td>
-              <td className="num">{Array.isArray(p.ci) && p.ci.length === 2 ? `${sig(p.ci[0])} – ${sig(p.ci[1])}` : "—"}</td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
-    </div>
-  );
+// A library model's distribution as the shared parameter labels know it ("Weibull" → weibull).
+function distKey(distribution) {
+  const name = String(distribution || "").toLowerCase();
+  return Object.keys(PARAMS).find((k) => name === k || name.replace(/[^a-z]/g, "") === k) || null;
 }
 
-// An entry's detail, opened in place: a data preview (first rows) or a model's parameters.
-function EntryDetail({ libraryId, entry }) {
+// A model's parameters as key-fact rows: the plain label (Scale η, Shape β), the value rounded,
+// its bound under it in the Panel's one wording.
+export function paramFacts(m) {
+  const dist = distKey(m?.distribution);
+  return (m?.params || []).map((p) => ({
+    key: p.name,
+    label: paramLabel(dist, p.name, m.unit),
+    value: sig(p.value),
+    bound: Array.isArray(p.ci) && p.ci.length === 2 ? boundText({ lo: sig(p.ci[0]), hi: sig(p.ci[1]) }) : null,
+  }));
+}
+
+// An entry's detail, opened in place: a compact inline Panel. Data shows its first rows; a model its
+// parameters as ruled rows. The owner's actions sit in its footer, Remove last.
+function EntryDetail({ libraryId, entry, id, canEdit, onChanged, onRemoved }) {
   const [d, setD] = useState(null);
   const [error, setError] = useState(null);
   useEffect(() => {
@@ -95,30 +103,27 @@ function EntryDetail({ libraryId, entry }) {
     getLibraryEntry(libraryId, entry.id).then((x) => live && setD(x), (e) => live && setError(e.message));
     return () => { live = false; };
   }, [libraryId, entry.id, entry.version]);
-  if (error) return <p className="field-error" role="alert">{error}</p>;
-  if (!d) return <Loading />;
-  if (d.type === "data") {
-    const preview = d.data?.preview;
-    return (
-      <div className="lib-detail">
-        {preview?.rows?.length ? (
-          <>
-            <div className="maint-scroll lib-scroll"><PreviewTable columns={preview.columns} rows={preview.rows} /></div>
-            <p className="lib-quiet">
-              {previewRowsText(preview.rows.length, d.data.n_rows)}
-            </p>
-          </>
-        ) : <p className="lib-quiet">No rows to show.</p>}
-      </div>
-    );
-  }
-  const m = d.model || {};
+  const isData = entry.type === "data";
+  const m = d?.model || {};
+  const preview = d?.data?.preview;
+  const footer = canEdit ? <OwnerActions libraryId={libraryId} entry={entry} onChanged={onChanged} onRemoved={onRemoved} /> : null;
+  const facts = !isData && d && m.params?.length ? paramFacts(m) : null;
+  const sub = !d ? null : isData
+    ? (preview?.rows?.length ? previewRowsText(preview.rows.length, d.data.n_rows) : null)
+    : [m.kind_label, m.distribution, m.unit && `times in ${m.unit}`].filter(Boolean).join(" · ") || null;
   return (
-    <div className="lib-detail">
-      <p className="lib-detail-line">
-        {[m.kind_label, m.distribution, m.unit && `times in ${m.unit}`].filter(Boolean).join(" · ")}
-      </p>
-      {m.params?.length ? <ParamsTable params={m.params} /> : <p className="lib-quiet">No parameters to show.</p>}
+    <div id={id} className="lib-detail">
+      <Panel mode="inline" compact className="lib-detail-panel" headingLevel={4}
+             title={isData ? "First rows" : "Parameters"} ariaLabel={`${entry.name}: details`}
+             sub={sub} facts={facts} footer={footer} busy={!d && !error}>
+        {error ? <p className="field-error lib-detail-note" role="alert">{error}</p>
+          : !d ? <div className="lib-detail-note"><Loading /></div>
+          : isData ? (
+            preview?.rows?.length
+              ? <div className="maint-scroll lib-scroll"><PreviewTable columns={preview.columns} rows={preview.rows} /></div>
+              : <EmptyState inline className="lib-detail-note">No rows to show.</EmptyState>
+          ) : !facts ? <EmptyState inline className="lib-detail-note">No parameters to show.</EmptyState> : null}
+      </Panel>
     </div>
   );
 }
@@ -130,6 +135,11 @@ function UseEntry({ libraryId, entry, signedIn }) {
   const [busy, setBusy] = useState(false);
   const [made, setMade] = useState(null);
   const [failed, setFailed] = useState(null);
+  // Where the copy goes, said before it's made in a team: work for one client copied into another's.
+  // A published library's own page is outside any workspace.
+  const ws = useWorkspace();
+  const team = ws?.activeTeam?.name;
+  const into = team || (ws ? "your Personal workspace" : "your workspace");
   const label = entry.type === "data" ? "Use this data" : "Use this model";
   if (!signedIn) {
     const next = typeof window === "undefined" ? "" : `?next=${encodeURIComponent(window.location.pathname)}`;
@@ -158,9 +168,12 @@ function UseEntry({ libraryId, entry, signedIn }) {
         <Checkbox className="lib-tick" checked={withData} onChange={(e) => setWithData(e.target.checked)}
                   label="Also copy the dataset it was fitted on" />
       )}
+      {team && !made && (
+        <p className="text-muted sm m-0">Goes into {team}{carriesTimes(entry) ? ", with the failure times it was fitted to" : ""}.</p>
+      )}
       {links.length > 0 && (
         <p className="lib-made" role="status">
-          Copied to your workspace:{" "}
+          Copied to {into}:{" "}
           {links.map((l, i) => (
             <span key={l.what}>
               {i > 0 && " and "}
@@ -169,12 +182,13 @@ function UseEntry({ libraryId, entry, signedIn }) {
           ))}.
         </p>
       )}
-      <ErrorNotice error={failed} className="field-error" role="alert" />
+      <ErrorNotice error={failed} inline />
     </div>
   );
 }
 
-// The owner's actions on an entry: where its original is, Update from the original, Remove.
+// The owner's actions on an entry, in its detail Panel's footer: where its original is, Update from
+// the original, and Remove last, in outline.
 function OwnerActions({ libraryId, entry, onChanged, onRemoved }) {
   const confirm = useConfirm();
   const [busy, setBusy] = useState(null);
@@ -212,22 +226,19 @@ function OwnerActions({ libraryId, entry, onChanged, onRemoved }) {
     }
   };
   return (
-    <div className="lib-owner">
-      <span className="lib-quiet">
+    <Panel.Footer className="lib-owner" danger={{ label: "Remove…", onClick: remove, disabled: !!busy }}>
+      <span className="text-muted sm">
         {origin?.exists && origin.url ? <>Original: <Link to={origin.url}>open it</Link></> : origin ? "The original was deleted." : null}
         {origin && " · "}Version {entry.version}
       </span>
-      <span className="lib-actions">
-        {origin?.exists && (
-          <button type="button" className="secondary sm" onClick={refresh} disabled={!!busy} aria-busy={busy === "refresh" || undefined}>
-            {busy === "refresh" ? "Updating…" : "Update from the original"}
-          </button>
-        )}
-        <button type="button" className="secondary sm danger" onClick={remove} disabled={!!busy}>Remove…</button>
-      </span>
+      {origin?.exists && (
+        <button type="button" className="secondary sm" onClick={refresh} disabled={!!busy} aria-busy={busy === "refresh" || undefined}>
+          {busy === "refresh" ? "Updating…" : "Update from the original"}
+        </button>
+      )}
       {note && <p className="lib-made" role="status">{note}</p>}
       {failed && <p className="field-error" role="alert">{failed}</p>}
-    </div>
+    </Panel.Footer>
   );
 }
 
@@ -239,7 +250,7 @@ function EntryRow({ libraryId, entry, open, onToggle, onJump, signedIn, canEdit,
   const detailId = `${entryAnchor(entry.id)}-detail`;
   return (
     <li id={entryAnchor(entry.id)} className={"lib-entry" + (open ? " open" : "")}>
-      <div className="lib-entry-head">
+      <div className="cluster">
         <button type="button" className="link lib-entry-name" aria-expanded={open} aria-controls={detailId} onClick={onToggle}>
           <span aria-hidden="true" className="lib-caret">{open ? "▾" : "▸"}</span> {entry.name}
         </button>
@@ -255,22 +266,25 @@ function EntryRow({ libraryId, entry, open, onToggle, onJump, signedIn, canEdit,
         <>
           <p className="lib-entry-line lib-headline">{modelHeadline(entry.model)}</p>
           {basis?.fittedOn ? (
-            <p className="lib-entry-line lib-quiet">
+            <p className="lib-entry-line text-muted sm">
               Fitted on{" "}
               <a href={`#${entryAnchor(basis.fittedOn.entry_id)}`} onClick={(e) => { if (onJump) { e.preventDefault(); onJump(basis.fittedOn.entry_id); } }}>
                 <span aria-hidden="true">↑ </span>{basis.fittedOn.name}
               </a>
             </p>
-          ) : basis?.text ? <p className="lib-entry-line lib-quiet">{basis.text}</p> : null}
+          ) : basis?.text ? <p className="lib-entry-line text-muted sm">{basis.text}</p> : null}
         </>
       ) : (
         <p className="lib-entry-line">{dataLine(entry.data)}</p>
       )}
+      {entrySource(entry) && <p className="lib-entry-line text-muted sm">From: {entrySource(entry)}</p>}
       <div className="lib-entry-actions">
         <UseEntry libraryId={entry.library_id || libraryId} entry={entry} signedIn={signedIn} />
       </div>
-      {canEdit && <OwnerActions libraryId={libraryId} entry={entry} onChanged={onChanged} onRemoved={onRemoved} />}
-      {open && <div id={detailId}><EntryDetail libraryId={entry.library_id || libraryId} entry={entry} /></div>}
+      {open && (
+        <EntryDetail id={detailId} libraryId={entry.library_id || libraryId} entry={entry}
+                     canEdit={canEdit} onChanged={onChanged} onRemoved={onRemoved} />
+      )}
     </li>
   );
 }
@@ -313,11 +327,11 @@ export function EntryList({
     const hit = hash && entries.find((e) => entryAnchor(e.id) === hash);
     if (hit) jump(hit.id);
   }, [entries?.length]);
-  if (!entries?.length) return <p className="lib-quiet">{emptyText}</p>;
+  if (!entries?.length) return <EmptyState inline>{emptyText}</EmptyState>;
   return (
     <>
-      <div className="lib-filters">
-        <TextInput type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Name, tag or column" aria-label="Search the entries" />
+      <div className="lib-filters cluster items-stretch">
+        <ListSearch value={q} onChange={setQ} placeholder="Name, tag or column" label="Search the entries" />
         {showKind && (
           <Select aria-label="Kind" value={kind} onChange={(e) => setKind(e.target.value)}>
             <option value="">All</option><option value="data">Data</option><option value="model">Models</option>
@@ -329,7 +343,7 @@ export function EntryList({
           </Select>
         )}
       </div>
-      {shown.length === 0 ? <p className="lib-quiet">Nothing matches.</p> : (
+      {shown.length === 0 ? <EmptyState inline>Nothing matches.</EmptyState> : (
         <ul className="lib-entries" aria-label="Entries">
           {shown.map((e) => (
             <EntryRow key={e.id} libraryId={e.library_id || libraryId} entry={e} open={open.has(e.id)} onToggle={() => toggle(e.id)}
@@ -338,7 +352,7 @@ export function EntryList({
           ))}
         </ul>
       )}
-      <p className="lib-quiet">{shown.length} of {entries.length}.</p>
+      <p className="text-muted sm m-0">{shown.length} of {entries.length}.</p>
     </>
   );
 }

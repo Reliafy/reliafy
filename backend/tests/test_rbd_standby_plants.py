@@ -112,24 +112,36 @@ def test_repairable_groups_refuse_units_that_differ():
 
 
 # ---------------------------------------------------------------------------
-# What the library can't do: refused plainly, simulated when asked (Pro)
+# What the library can't do: refused plainly, simulated when asked (Pro). From RePyability 0.23 that is
+# only a block with many units that differ: four running and six spares, each with its own model, here.
 # ---------------------------------------------------------------------------
-WARM_WEIBULL = dict(model=W(1000, 2), k=2, spares=1, dormancy=0.3)
+OWN = [(900 + 50 * i, 1.5 + 0.1 * i) for i in range(6)]
+MANY_OWN = dict(model=W(1000, 2), k=4, spares=6, dormancy=0.3, spareModels=[W(a, b) for a, b in OWN])
 
 
-def test_warm_weibull_with_two_running_is_refused_with_the_offer():
-    v = ra.validate_graph(_graph(**WARM_WEIBULL))
+def test_warm_weibull_with_two_running_is_worked_out():
+    """It was refused up to RePyability 0.21, and only simulated."""
+    g = _graph(model=W(1000, 2), k=2, spares=1, dormancy=0.3)
+    assert ra.validate_graph(g)["valid"]
+    lives = np.sort(StandbyModel([sp.Weibull.from_params([1000, 2])] * 3, k=2, dormancy_factor=0.3)
+                    .random(200_000, seed=7))
+    empirical = 1.0 - np.searchsorted(lives, TIMES, side="right") / lives.size
+    assert ra.analyze(g, at_times=TIMES)["at"]["sf"] == pytest.approx(list(empirical), abs=0.005)
+
+
+def test_many_units_that_differ_are_refused_with_the_offer():
+    v = ra.validate_graph(_graph(**MANY_OWN))
     assert not v["valid"]
     msg = v["errors"][0]
-    assert "warm standby with 2 units running can be worked out exactly only when every unit has a constant" in msg
+    assert "too many different units to work out exactly" in msg
     assert "Simulate this block" in msg and "Pro" in msg
-    route = rbd_standby.route_of({"type": "standby", "data": _data(_graph(**WARM_WEIBULL))})
+    route = rbd_standby.route_of({"type": "standby", "data": _data(_graph(**MANY_OWN))})
     assert route["route"] == "simulated" and route["pro"] is True
     assert "RePyability" not in route["reason"]  # plain words, not the library's internals
 
 
 def test_a_block_set_to_be_simulated_validates_and_needs_the_leave_to_run():
-    g = _graph(simulate=True, **WARM_WEIBULL)
+    g = _graph(simulate=True, **MANY_OWN)
     v = ra.validate_graph(g)
     assert v["valid"] and v["simulated_blocks"] == ["Pumps"]
     assert v["analytic"] is False and "simulated" in v["non_analytic_nodes"]["Pumps"]
@@ -142,8 +154,8 @@ def test_a_block_set_to_be_simulated_validates_and_needs_the_leave_to_run():
     assert sim["blocks"][0]["half_width"] == pytest.approx(rbd_standby.dkw_half_width(rbd_standby.SIM_LIVES), abs=1e-4)
     assert any("simulated" in w for w in out["warnings"])
     # The library's own simulation of the same arrangement agrees within the band.
-    units = [sp.Weibull.from_params([1000, 2])] * 3
-    model = StandbyModel(units, k=2, dormancy_factor=0.3)
+    units = [sp.Weibull.from_params([1000, 2])] * 4 + [sp.Weibull.from_params(list(own)) for own in OWN]
+    model = StandbyModel(units, k=4, dormancy_factor=0.3)
     lives = np.sort(model.random(200_000, seed=7))
     emp = 1.0 - np.searchsorted(lives, TIMES, side="right") / lives.size
     assert out["at"]["sf"] == pytest.approx(list(emp), abs=0.01)
@@ -155,19 +167,19 @@ def test_a_block_set_to_be_simulated_validates_and_needs_the_leave_to_run():
 
 def test_simulated_blocks_skip_the_parameter_band():
     with rbd_standby.simulation("run"):
-        out = ra.analyze(_graph(simulate=True, **WARM_WEIBULL), band={"level": 0.9})
+        out = ra.analyze(_graph(simulate=True, **MANY_OWN), band={"level": 0.9})
     assert "band" not in out
     assert any("confidence band" in w for w in out["warnings"])
 
 
 def test_the_route_asks_pro_to_simulate(client):  # noqa: F811
-    graph = _graph(simulate=True, **WARM_WEIBULL)
+    graph = _graph(simulate=True, **MANY_OWN)
     client.act_as(FREE)
     r = client.post("/api/rbds/analyze", json={"graph": graph})
     assert r.status_code == 402, r.text
     body = r.json()
     assert body["code"] == "pro_required" and body["upgrade"] is True and body["simulated_block"] is True
-    assert body["detail"].startswith("“Pumps”: warm standby with 2 units running")
+    assert body["detail"].startswith("“Pumps”: this standby arrangement has too many different units")
     assert "part of Pro" in body["detail"]
     client.act_as(PRO)
     r = client.post("/api/rbds/analyze", json={"graph": graph})
@@ -236,7 +248,7 @@ def _run_script(source: str, tmp_path) -> dict:
 @pytest.mark.parametrize("data", [
     dict(model=W(1000, 2), spares=2, dormancy=0, cold=True, spareModels=[W(500, 1.5), None]),
     dict(model=E(1e-3), k=2, spares=1, dormancy=0.3, runningModels=[E(2e-3)], startProb=0.95),
-    dict(simulate=True, **WARM_WEIBULL),
+    dict(simulate=True, **MANY_OWN),
 ], ids=["differing-cold", "exact-warm-k2", "simulated"])
 def test_download_as_python_runs_and_matches(data, tmp_path):
     from backend.services import rbd_export
@@ -271,13 +283,13 @@ def test_json_round_trip_carries_the_units(plain):
 def test_simulated_block_exports_to_json_as_the_library_takes_it():
     from backend.services import rbd_json
 
-    doc = rbd_json.to_document(_graph(simulate=True, **WARM_WEIBULL), "Standby")
+    doc = rbd_json.to_document(_graph(simulate=True, **MANY_OWN), "Standby")
     core = json.loads(rbd_json.to_json(doc))
     block = next(r["model"] for r in core["reliabilities"] if r["node"] == "s")
-    assert block["kind"] == "standby" and len(block["reliabilities"]) == 3
+    assert block["kind"] == "standby" and len(block["reliabilities"]) == 10
     # Not set to be simulated: refused, with the offer, as the analysis refuses it.
     with pytest.raises(rbd_json.ExportError, match="Simulate this block"):
-        rbd_json.to_document(_graph(**WARM_WEIBULL), "Standby")
+        rbd_json.to_document(_graph(**MANY_OWN), "Standby")
 
 
 def test_excel_import_reads_running_and_spare_model():

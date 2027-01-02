@@ -1,29 +1,39 @@
 import { useEffect, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import LoadFailed from "../components/LoadFailed.jsx";
-import { cancelRbdJob, downloadRbdRun, getRbdRun, rerunRbdRun } from "../api.js";
+import { cancelRbdJob, downloadRbdRun, getRbdRun, listRbdRuns, rerunRbdRun } from "../api.js";
 import PageHeader from "../components/ui/PageHeader.jsx";
 import Chip from "../components/ui/Chip.jsx";
 import { ResultDetails } from "../components/ui/ResultSummary.jsx";
+import RunsKept from "../components/RunsKept.jsx";
+import { isNotFound } from "../components/loadFailed.js";
 import { AvailabilityView } from "../components/RbdCalculator.jsx";
+import { hoursPerUnit } from "../components/rbdModelText.js";
+import { windowLabelOf } from "../features/rbd/calculator/calcInputs.js";
 import { pctDigits } from "../components/availabilityPrecision.js";
 import { unitInText } from "../components/unitText.js";
-import { formatNumber } from "../format.js";
-import { formatDateTime } from "../dates.js";
+import { formatCount, formatDecimals, formatNumber } from "../format.js";
+import { formatDate, formatDateTime } from "../dates.js";
+import { levelPct } from "../levels.js";
 import { byText, jobStatusLine, runsPath, runtimeVsQuote, statusChip, viaText } from "../rbdRuns.js";
 import "../components/RbdRuns.css";
 import { RBDS_PATH, SYSTEM_MODELS_LABEL } from "../navigation.js";
 import { PageTitle } from "../components/usePageTitle.js";
 import Loading from "../components/ui/Loading.jsx";
+import Callout from "../components/ui/Callout.jsx";
+import ProPrompt from "../components/ui/ProPrompt.jsx";
+import ProTag from "../components/ProTag.jsx";
+import { errorText } from "../plan.js";
 
+import Card from "../components/ui/Card.jsx";
 const when = (iso) =>
-  iso ? formatDateTime(new Date(iso)) : "—";
+  iso ? formatDateTime(iso) : "—";
 
 // "±0.012 points, within the target" / "not reached within the time budget".
 function precisionText(p) {
   if (!p || p.half_width == null) return "—";
   const d = pctDigits(p.half_width);
-  const half = `±${(p.half_width * 100).toFixed(d)} points (${Math.round((p.confidence || 0.95) * 100)}% two-sided)`;
+  const half = `±${formatDecimals(Math.abs(p.half_width * 100), { min: d, max: d })} points (${levelPct(p.confidence || 0.95)} two-sided)`;
   if (p.mode === "fixed") return `${half}, from a fixed number of replications`;
   if (p.mode === "quick") return `${half}, a quick estimate`;
   return p.reached ? `${half}, within the precision target` : `${half}; the target wasn't reached within the time budget`;
@@ -37,6 +47,7 @@ export default function RbdRunsDetail() {
   const [run, setRun] = useState(null);
   const [error, setError] = useState(null);
   const [busy, setBusy] = useState(false);
+  const [gone, setGone] = useState(null); // no such run: how long runs are kept (GET /api/rbd-runs)
 
   const [attempt, setAttempt] = useState(0);
   useEffect(() => {
@@ -44,6 +55,7 @@ export default function RbdRunsDetail() {
     let timer = null;
     setRun(null);
     setError(null);
+    setGone(null);
     const load = () =>
       getRbdRun(runId)
         .then((r) => {
@@ -52,7 +64,11 @@ export default function RbdRunsDetail() {
           // Still queued or running: look again shortly.
           if (r.status === "queued" || r.status === "running") timer = setTimeout(load, 3000);
         })
-        .catch((err) => live && setError(err.status === 404 ? "This run isn't there any more, or isn't yours." : err.message));
+        .catch((err) => {
+          if (!live) return;
+          setError(err);
+          if (isNotFound(err)) listRbdRuns({ limit: 1 }).then((d) => live && setGone({ retention: d.retention })).catch(() => {});
+        });
     load();
     return () => {
       live = false;
@@ -82,7 +98,7 @@ export default function RbdRunsDetail() {
       const out = await rerunRbdRun(runId);
       navigate(`/systems/runs/${out.run_id}`);
     } catch (err) {
-      setError(err.message);
+      setError(err);
     } finally {
       setBusy(false);
     }
@@ -93,7 +109,11 @@ export default function RbdRunsDetail() {
     return (
       <div className="app rbd-runs">
         <PageHeader crumbs={[{ label: SYSTEM_MODELS_LABEL, to: RBDS_PATH }, { label: "Simulation runs", to: runsPath() }]} title="Simulation run" />
-        {error ? <LoadFailed onRetry={() => setAttempt((n) => n + 1)} error={error} to={runsPath()} label="See all simulation runs" /> : <Loading card />}
+        {error ? (
+          <LoadFailed onRetry={() => setAttempt((n) => n + 1)} error={error} to={runsPath()} label="See all simulation runs"
+                      notFound="This run isn't there any more, or isn't yours. Runs are deleted once they've been kept their time." />
+        ) : <Loading card />}
+        <RunsKept data={gone} />
       </div>
     );
   }
@@ -113,12 +133,13 @@ export default function RbdRunsDetail() {
     { label: "Runtime", value: runtimeVsQuote(run) },
     { label: "Method", value: run.method.label },
     { label: "Window", value: inputs.window != null ? `${formatNumber(inputs.window)}${u}${inputs.window_chosen ? "" : " (automatic)"}${inputs.window_shortened ? ", shortened to keep it quick" : ""}` : "—" },
-    { label: "Replications", value: inputs.replications != null ? inputs.replications.toLocaleString() : "—" },
+    { label: "Replications", value: formatCount(inputs.replications) },
     { label: "Precision", value: precisionText(run.precision) },
     { label: "Seed", value: inputs.seed ?? "—" },
     inputs.time_budget_s ? { label: "Time limit", value: `${formatNumber(inputs.time_budget_s)} s` } : null,
     { label: "Started from", value: inputs.current_state ? "The blocks' states then (as of now)" : "Every block new" },
-    { label: "Diagram", value: `${inputs.blocks} blocks${inputs.diagram_changed_since ? ", changed since this run" : ""}` },
+    { label: "Diagram", value: `${inputs.blocks} ${inputs.blocks === 1 ? "block" : "blocks"}${inputs.diagram_changed_since ? ", changed since this run" : ""}` },
+    run.kept_until ? { label: "Kept until", value: formatDate(run.kept_until) } : null,
     { label: "Engines", value: engines || "Not recorded" },
   ];
 
@@ -138,7 +159,7 @@ export default function RbdRunsDetail() {
         primary={
           <button type="button" onClick={rerun} disabled={busy}
                   title="Run the same inputs again: the diagram as it was then, its window and seed">
-            {busy ? "Starting…" : "Re-run"}
+            {busy ? "Starting…" : <>Re-run{run.method.key !== "quick" && <ProTag />}</>}
           </button>
         }
         actions={run.rbd_id ? (
@@ -155,36 +176,38 @@ export default function RbdRunsDetail() {
         id={run.run_id}
       >
         {inputs.diagram_changed_since && (
-          <p className="rbd-runs-note">The diagram has changed since this run. Re-run uses it as it was then.</p>
+          <p className="rbd-runs-note text-muted sm">The diagram has changed since this run. Re-run uses it as it was then.</p>
         )}
       </PageHeader>
 
-      {error && <div className="card error">{error}</div>}
+      {error?.code === "pro_required" ? <ProPrompt role="alert">{error.message}</ProPrompt>
+        : error && <Callout tone="danger">{errorText(error)}</Callout>}
 
       {(run.status === "queued" || run.status === "running") && (
-        <div className="card rbd-runs-pending" role="status" aria-live="polite">
+        <Card className="text-muted" role="status" aria-live="polite">
           {jobStatusLine(run)}
           {run.by?.you && (
             <div className="rbd-upgrade-actions">
               <button type="button" className="secondary" onClick={cancel} disabled={busy}>Cancel this run</button>
             </div>
           )}
-        </div>
+        </Card>
       )}
       {run.status === "cancelled" && (
-        <div className="card note" role="status">This run was cancelled before it finished, so it has no results.</div>
+        <Card className="note" role="status">This run was cancelled before it finished, so it has no results.</Card>
       )}
-      {run.status === "failed" && <div className="card error">{run.error || "The calculation failed."}</div>}
+      {run.status === "failed" && <Callout tone="danger">{run.error || "The calculation failed."}</Callout>}
 
       {done && run.result ? (
-        <div className="card">
-          <AvailabilityView result={run.result} unit={unit} />
+        <Card>
+          <AvailabilityView result={run.result} unit={unit}
+                            windowLabel={inputs.window_chosen ? windowLabelOf(inputs.window, hoursPerUnit(unit), unit) : null} />
           <ResultDetails summary="This run" rows={rows} />
-        </div>
+        </Card>
       ) : (
-        <div className="card">
+        <Card>
           <ResultDetails summary="This run" rows={rows} open />
-        </div>
+        </Card>
       )}
     </div>
   );

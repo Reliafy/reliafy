@@ -1,0 +1,27 @@
+/* What can be done with a list's ticked rows (docs/design-system/components/PickBar.md). */
+.pick-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: var(--space-2);
+  margin: 0 0 var(--space-2);
+  padding: var(--space-2) var(--space-3);
+  border-radius: var(--radius-md);
+  background: var(--accent-subtle);
+  font-size: var(--fs-14);
+  line-height: var(--lh-14);
+}
+
+.pick-bar > :is(strong, span) { align-self: center; }
+.pick-bar .field { margin: 0; }
+
+/* Under a long list: over the rows, so its ground is solid. */
+.pick-bar-foot {
+  position: sticky;
+  bottom: var(--space-2);
+  z-index: var(--z-sticky);
+  margin: var(--space-2) 0;
+  border: 1px solid var(--accent-border);
+  background: linear-gradient(var(--accent-subtle), var(--accent-subtle)) var(--bg-surface);
+  box-shadow: var(--shadow-md);
+}

@@ -140,3 +140,17 @@ test("blocks whose positions have gone are named", async () => {
   assert.match(goneText([{ id: "p1", label: "Pump 3" }], "Station"), /“Pump 3” stands for a position no longer inside Station/);
   assert.match(goneText([{ label: "A" }, { label: "B" }], "S"), /They're kept in the diagram/);
 });
+
+test("a tree-linked block's chips show the plan it's calculated with, not its own unused one (#1144)", async () => {
+  const { calcDataById } = await import("./rbdTreePlan.js");
+  // Seal: its own stored plan says replace every 4,690 running h; its position has no task, so it
+  // runs to failure in every calculation (SYS-J21).
+  const seal = { id: "seal", data: { label: "Seal", preventive: { policy: "age", interval: 4690, basis: "operating" } } };
+  const pump = { id: "pump", data: { label: "Pump", preventive: { policy: "age", interval: 2000 } } };
+  const nodes = [seal, pump];
+  const calcNodes = applyTreePlan(nodes, { blocks: { seal: { position: { id: "p-seal" }, used: null, plan: null } } });
+  const shown = calcDataById(nodes, calcNodes);
+  assert.deepEqual(Object.keys(shown), ["seal"]);
+  assert.equal(shown.seal.preventive, undefined); // run to failure, as calculated
+  assert.equal(calcDataById(nodes, nodes).seal, undefined); // not tree-linked: as drawn
+});

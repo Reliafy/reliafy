@@ -35,7 +35,7 @@ test("the library's three levels, then a record used as a model", async ({ page,
   await page.getByRole("link", { name: /^NRC\/INL 2020/ }).click();
   await expect(page).toHaveURL(/\/libraries\/nrc-inl-2020$/);
   await page.getByRole("searchbox", { name: "Search this library" }).fill("Motor-operated valve");
-  const table = page.locator(".lib-table");
+  const table = page.locator("table.table");
   // A per-demand record is a model too, with its demands a year (a covariate of the record).
   const perDemand = table.locator("tr", { hasText: "Motor-operated valve: fails to open" }).first();
   await expect(perDemand.getByRole("button", { name: "Use as a model…" })).toBeEnabled();
@@ -100,6 +100,7 @@ test("attach a library record to a position, then fit with a library prior", asy
 
   // Life model › From the data library…: "Pick a library record" opens over the dialog at once, on the
   // first library with usable records; the records as a table.
+  const asked = page.waitForResponse((r) => new URL(r.url()).pathname === "/api/library/sources");
   await headPick(page, "Life model", "From the data library…");
   const attach = page.getByRole("dialog", { name: "From the data library" });
   const picker = page.getByRole("dialog", { name: "Pick a library record" });
@@ -107,8 +108,9 @@ test("attach a library record to a position, then fit with a library prior", asy
   const search = picker.getByRole("combobox", { name: "Search the data library" });
   await expect(search).toBeFocused();
   // The first library with usable records: a library of the user's own (made by another test on this
-  // shared backend) may come before the published ones, so read the list rather than assume one.
-  const { sources } = await (await request.get("/api/library/sources")).json();
+  // shared backend) may come before the published ones, so read the list the picker was given: one
+  // asked for afterwards may already hold a library another test has just made.
+  const { sources } = await (await asked).json();
   const first = sources.find((s) => s.basis !== "prediction_model" && (s.kinds?.rate || s.kinds?.life));
   await expectChosen(picker.getByRole("combobox", { name: "Library", exact: true }), first.id);
   await choose(picker.getByRole("combobox", { name: "Library", exact: true }), "");
@@ -174,7 +176,7 @@ test("attach a library record to a position, then fit with a library prior", asy
   await expect(fit.getByRole("button", { name: "Change the library record" })).toBeFocused();
   await expect(fit.getByRole("listbox")).toHaveCount(0); // no list inside the dialog any more
   await choose(fit.getByRole("combobox", { name: "Distribution" }), "exponential");
-  await expect(fit.locator("p.ml-lead[role=status]")).toContainText("conjugate", { timeout: 30_000 });
+  await expect(fit.locator(".fit2-how")).toContainText("conjugate", { timeout: 30_000 });
   // Change… opens the picker again on the record picked; Escape leaves the pick as it was.
   await fit.getByRole("button", { name: "Change the library record" }).click();
   await expect(picker.getByRole("listbox").getByRole("option", { selected: true })).toContainText("(chosen)");
@@ -185,16 +187,16 @@ test("attach a library record to a position, then fit with a library prior", asy
   await expect(picked).toContainText(SOP);
   // The prior shows beside the fit: its mean life and B10 as numbers, not "—".
   const numbers = fit.locator(".fit2-numbers");
-  await expect(numbers.locator("tr", { hasText: "Mean life" }).locator("td").nth(1)).toContainText(/\d/);
-  await expect(numbers.locator("tr", { hasText: "B10 life" }).locator("td").nth(1)).toContainText(/\d/);
+  await expect(numbers.locator("tr", { hasText: "Mean life" }).locator("td").nth(2)).toContainText(/\d/);
+  await expect(numbers.locator("tr", { hasText: "B10 life" }).locator("td").nth(2)).toContainText(/\d/);
   // On a Weibull the record is a prior on the mean life with the shape between bounds: the prior still shows.
   await choose(fit.getByRole("combobox", { name: "Distribution" }), "weibull");
-  await expect(fit.locator("p.ml-lead[role=status]")).toContainText("prior on the mean life", { timeout: 60_000 });
-  await expect(numbers.locator("tr", { hasText: "Mean life" }).locator("td").nth(1)).toContainText(/\d/);
-  await expect(numbers.locator("tr", { hasText: "Shape" }).locator("td").nth(1)).toContainText(/\d/);
-  await expect(fit.locator("p.ml-lead[role=status]")).not.toContainText("gave the belief its numbers.");
+  await expect(fit.locator(".fit2-how")).toContainText("prior on the mean life", { timeout: 60_000 });
+  await expect(numbers.locator("tr", { hasText: "Mean life" }).locator("td").nth(2)).toContainText(/\d/);
+  await expect(numbers.locator("tr", { hasText: "Shape" }).locator("td").nth(2)).toContainText(/\d/);
+  await expect(fit.locator(".fit2-how")).not.toContainText("gave the belief its numbers.");
   await choose(fit.getByRole("combobox", { name: "Distribution" }), "exponential");
-  await expect(fit.locator("p.ml-lead[role=status]")).toContainText("conjugate", { timeout: 30_000 });
+  await expect(fit.locator(".fit2-how")).toContainText("conjugate", { timeout: 30_000 });
   const fitted = page.waitForResponse((r) => r.url().includes(`${M}/positions/${valve.id}/models`) && r.request().method() === "POST",
     { timeout: 60_000 });
   await fit.getByRole("button", { name: "Save as this position's model" }).click();
@@ -243,7 +245,7 @@ test("build a library: data and a model added, used, shared and published", asyn
 
   // Use this model: a copy, which says where it came from.
   await entry.getByRole("button", { name: "Use this model" }).click();
-  await expect(entry.getByRole("status")).toContainText("Copied to your workspace");
+  await expect(entry.getByRole("status")).toContainText("Copied to your Personal workspace");
   await entry.getByRole("status").getByRole("link").first().click();
   await expect(page).toHaveURL(/\/models\/m\//);
   await expect(page.locator(".from-library")).toContainText(`Site gearboxes ${tag}`);
@@ -269,6 +271,40 @@ test("build a library: data and a model added, used, shared and published", asyn
   await expectHealthy(page, problems, { label: "a library of the user's own" });
 });
 
+test("in a client's team, the libraries of your other workspaces stay folded", async ({ page, request, problems }) => {
+  const stamp = `${process.pid}-${Date.now()}`;
+  const team = await postOk(request, "/api/teams", { name: `Long client name, ${stamp.slice(-6)} South` });
+  const model = await postOk(request, "/api/models/from-params", {
+    name: `Pump ${stamp}`, distribution: "weibull", params: [{ name: "alpha", value: 2400 }, { name: "beta", value: 2.1 }], unit: "hours",
+  });
+  const lib = await postOk(request, "/api/libraries", { name: `Other client ${stamp}` });
+  await postOk(request, `/api/libraries/${lib.id}/entries`, { model_id: model.id });
+  try {
+    await page.setViewportSize({ width: 400, height: 850 });
+    await open(page, "/home");
+    await page.locator(".nav-workspace-select").click();
+    await page.getByRole("option", { name: team.name }).click();
+    // A long name is cut in its middle: its last word is on the bar.
+    const end = await page.locator(".nav-cut-end").boundingBox();
+    const bar = await page.locator(".nav-workspace-select").boundingBox();
+    expect(end.x + end.width).toBeLessThanOrEqual(bar.x + bar.width);
+    await expect(page.locator(".nav-workspace-select")).toContainText(team.name);
+    for (const at of ["/libraries", "/libraries/models"]) {
+      await open(page, at);
+      const fold = page.getByRole("button", { name: /From your other workspaces/ });
+      await expect(fold).toHaveAttribute("aria-expanded", "false");
+      await expect(page.getByText(`Other client ${stamp}`)).toHaveCount(0);
+      await fold.click();
+      await expect(page.getByText(`Other client ${stamp}`).first()).toBeVisible();
+      await expectHealthy(page, problems, { label: `${at} in a team` });
+    }
+  } finally {
+    await page.evaluate(() => localStorage.removeItem("reliafy.workspace"));
+    await request.delete(`/api/teams/${team.id}`);
+    await request.delete(`/api/libraries/${lib.id}`);
+  }
+});
+
 // Bulk import into a library (Derryn, 13 Nov 2026): New dataset's "Also add to library", split by a
 // column, puts every dataset it makes into the library; and a library's own Add… › Upload data….
 test("an upload split into datasets goes into a library, from Data and from the library", async ({ page, request, problems }) => {
@@ -280,7 +316,7 @@ test("an upload split into datasets goes into a library, from Data and from the 
   await page.getByRole("button", { name: "New dataset" }).first().click();
   const dialog = page.getByRole("dialog");
   await dialog.locator('input[type="file"]').setInputFiles({ name: `sites ${tag}.csv`, mimeType: "text/csv", buffer: Buffer.from(sheet) });
-  await dialog.getByRole("combobox", { name: "Split into datasets by" }).click();
+  await dialog.getByRole("combobox", { name: "Group by" }).click();
   await page.getByRole("option", { name: "Site", exact: true }).click();
   await choose(dialog.getByRole("combobox", { name: "Also add to library" }), "new");
   await dialog.getByRole("textbox", { name: "New library's name" }).fill(`Sites ${tag}`);
@@ -288,7 +324,7 @@ test("an upload split into datasets goes into a library, from Data and from the 
   const saved = dialog.getByRole("region", { name: "Saved datasets" });
   await expect(saved.getByText("Saved 3 datasets:")).toBeVisible({ timeout: 30_000 });
   await expect(saved.getByRole("status").filter({ hasText: "Added all 3 to" })).toBeVisible();
-  await saved.getByRole("link", { name: `Sites ${tag}` }).click();
+  await saved.getByRole("link", { name: `Sites ${tag}`, exact: true }).click();
   await expect(page).toHaveURL(/\/libraries\/[0-9a-f]{32}$/);
   await expect(page.getByText("3 datasets · 0 models").first()).toBeVisible();
   await expectHealthy(page, problems, { label: "a library filled by a split upload" });
@@ -329,4 +365,26 @@ test("an upload split into datasets goes into a library, from Data and from the 
   await expect(page.getByText("4 datasets · 0 models").first()).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0);
   await expectHealthy(page, problems, { label: "a library after Upload data…" });
+});
+
+// Try it on a component starts with an answer: a chance of failing over the period, or what it still
+// needs, named as its box on the page is. The page used to send every component the same starting
+// values, and a component without one of those boxes refused, whatever was filled in.
+test("every handbook component's Try it gives an answer, or names a box that's on the page", async ({ page, request }) => {
+  test.setTimeout(600_000);
+  const { components } = await (await request.get("/api/library/components?source=nrc-inl-2020")).json();
+  expect(components.length).toBeGreaterThan(50);
+  const stuck = [];
+  let answered = 0;
+  for (const c of components) {
+    await page.goto(`/libraries/${c.source}/components/${c.id.split(":").pop()}`, { waitUntil: "commit" });
+    const answer = page.locator(".cov-out");
+    await expect(answer.locator(".cov-big, .cov-problems, .field-error").first(), `${c.label}: no answer`).toBeVisible({ timeout: 30_000 });
+    if (await answer.locator(".cov-big").count()) { answered += 1; continue; }
+    const boxes = (await page.locator(".cov-inputs label").allInnerTexts()).map((t) => t.trim()).filter(Boolean);
+    const needs = await answer.locator("li, .field-error").allInnerTexts();
+    if (!needs.length || needs.some((n) => !boxes.some((b) => n.includes(b)))) stuck.push(`${c.label}: "${needs.join("; ")}" (its boxes: ${boxes.join(", ")})`);
+  }
+  expect(stuck, "Try it asks only for boxes the page has").toEqual([]);
+  expect(answered, "most components have defaults enough to answer at once").toBeGreaterThan(components.length / 2);
 });

@@ -3,26 +3,26 @@
 // initialFit, bodyOf, problem), so both places ask for a prior the same way; the class's history
 // is a prior only on a position, so it isn't offered here.
 import { PRIOR_CHOICES, bodyOf, problem } from "./fitDialog.js";
+import { roleName } from "./roleNames.js";
 
 export const DATASET_PRIOR_CHOICES = PRIOR_CHOICES.filter((p) => p.value !== "class");
 
-// Why the data can't be fitted with a prior (null when it can): a fit with a prior takes one time
-// column and a status column, as the Explorer's does.
+// Why the data can't be fitted with a prior (null when it can): a fit with a prior takes the times (one
+// column, a last-seen-working / found-failed pair, or both) and a status column.
 export function priorBlocked(mapping = {}, { hasCovariates = false, tvc = null } = {}) {
   if (tvc || hasCovariates) return "A fit with a prior takes no covariates: choose “Life model, no covariates” to use one.";
   if (mapping.e) return "A fit with a prior takes no failure-mode column: change the reading (no failure mode) to use one.";
-  if (mapping.xl || mapping.xr) return "A fit with a prior takes one time column, not the earliest and latest possible failure times.";
   if (mapping.n) return "A fit with a prior takes one row per unit, not a count column.";
   if (mapping.tl || mapping.tr) return "A fit with a prior doesn't take truncation (observed from / until) yet.";
   if (mapping.u) return "A fit with a prior reads every time in one unit and can't convert each row's unit yet: fit without a prior, or put the times in one unit in your sheet.";
-  if (!mapping.x) return "Change the reading: it has no x (the time column).";
+  if (!mapping.x && !(mapping.xl && mapping.xr)) return `Change the reading: it has no ${roleName("x")}.`;
   return null;
 }
 
 // What stops the fit with a prior asking yet (null once it can): the data's unit, then the prior's.
 export function priorProblem(state, unit) {
   if (!String(unit || "").trim()) return "Give the data's unit first (Change on the reading): the prior is read in it.";
-  return problem({ ...state, method: "bayes", data: "position" });
+  return problem({ ...state, method: "bayes", data: "position", unit: String(unit).toLowerCase() });
 }
 
 // The request: the data (a saved dataset, or the table's CSV text), its columns, and the prior.
@@ -31,7 +31,9 @@ export function priorRequest(state, mapping, unit, source, extra = {}) {
   const body = bodyOf({ ...state, method: "bayes", data: "position", unit: String(unit || "").toLowerCase() });
   return {
     ...(source.datasetId ? { dataset_id: source.datasetId } : { content: source.content }),
-    time_column: mapping.x,
+    time_column: mapping.x || "",
+    // Found at an inspection: last seen working and found failed, read where the time is blank.
+    ...(mapping.xl && mapping.xr ? { xl_column: mapping.xl, xr_column: mapping.xr } : {}),
     censor_column: mapping.c || null,
     ...(mapping.c && mapping.c_map ? { c_map: mapping.c_map } : {}),
     ...(mapping.c && mapping.c_invert ? { c_invert: true } : {}),

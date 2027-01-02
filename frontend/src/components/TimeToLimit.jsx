@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import Plot from "./Plot.jsx";
 import Modal from "./Modal.jsx";
@@ -9,7 +9,12 @@ import { ACCENT, DANGER, REFERENCE } from "../plotTheme.js";
 import { PROCESSES, dateText, datasetName, daysText, measurementsOf, percent, usefulHorizons } from "../timeToLimit.js";
 import "./TimeToLimit.css";
 import { DateInput } from "./ui/DateTimeInput.jsx";
-import { Select } from "./ui/Controls.jsx";
+import Fold from "./ui/Fold.jsx";
+import { Select, TextInput } from "./ui/Controls.jsx";
+import Field from "./ui/Field.jsx";
+import Loading from "./ui/Loading.jsx";
+import { InlineError } from "./ui/Callout.jsx";
+import Card, { CardHeader } from "./ui/Card.jsx";
 
 const GUIDE = "/guides/signal-channels#time-to-the-limit";
 
@@ -28,7 +33,9 @@ export default function TimeToLimit({ bands, channelName, selectedId }) {
   const [error, setError] = useState(null);
   const [busy, setBusy] = useState(false);
   const [note, setNote] = useState(null);
-  const [fleets, setFleets] = useState(null); // null: modal closed
+  const [watching, setWatching] = useState(false); // the "Watch in Risk" dialog
+  const [fleets, setFleets] = useState(null); // null: still being looked up
+  const lookup = useRef(0); // the latest lookup: an earlier one's answer is dropped
 
   useEffect(() => {
     if (selectedId && live.some((b) => b.point_id === selectedId)) setPointId(selectedId);
@@ -93,14 +100,23 @@ export default function TimeToLimit({ bands, channelName, selectedId }) {
     }
   };
 
+  const closeWatch = () => {
+    lookup.current += 1;
+    setWatching(false);
+  };
+  // The dialog opens at once and the fleets follow. Closing it first drops their answer.
   const openWatch = async () => {
+    lookup.current += 1;
+    const mine = lookup.current;
     setNote(null);
-    setFleets([]);
+    setFleets(null);
+    setWatching(true);
     try {
       const d = await listTrackedFleets();
-      setFleets((d.fleets || []).filter((f) => !f.is_sample && !f.shared_by));
+      if (mine === lookup.current) setFleets((d.fleets || []).filter((f) => !f.is_sample && !f.shared_by));
     } catch (e) {
-      setFleets(null);
+      if (mine !== lookup.current) return;
+      setWatching(false);
       setNote({ error: true, text: e.message });
     }
   };
@@ -113,7 +129,7 @@ export default function TimeToLimit({ bands, channelName, selectedId }) {
         name: `${channelName} - ${band.name}`, fleetId: fleet.id, measurements: measurementsOf(s.rows),
         meta: { source: "signal band", unit: s.level_unit },
       });
-      setFleets(null);
+      closeWatch();
       setNote({ text: `Added "${item.name}" to ${fleet.name}. It is a copy of the readings as of today.`, to: `/risk/${fleet.id}` });
     } catch (e) {
       setNote({ error: true, text: e.message });
@@ -123,33 +139,32 @@ export default function TimeToLimit({ bands, channelName, selectedId }) {
   };
 
   return (
-    <section className="card sg-card ttl" aria-label="Time to the limit">
-      <div className="sg-bar">
-        <h3 className="sg-h">Time to the limit</h3>
+    <Card as="section" className="sg-card ttl" aria-label="Time to the limit">
+      <CardHeader level={3} title="Time to the limit" actions={<>
         <Link className="sg-help" to={GUIDE}>How this works</Link>
-      </div>
-      <div className="sg-bar">
-        <label className="sg-field">Band
+      </>} />
+      <div className="sg-bar cluster items-end gap-3">
+        <Field label="Band" size="compact">
           <Select value={band.point_id} onChange={(e) => setPointId(e.target.value)}>
             {live.map((b) => <option key={b.point_id} value={b.point_id}>{b.name}</option>)}
           </Select>
-        </label>
-        <label className="sg-field">Model
+        </Field>
+        <Field label="Model" size="compact">
           <Select value={process} onChange={(e) => setProcess(e.target.value)} title={PROCESSES.find((p) => p.id === process).hint}>
             {PROCESSES.map((p) => <option key={p.id} value={p.id}>{p.label}</option>)}
           </Select>
-        </label>
-        <label className="sg-field">Limit ({band.unit})
-          <input type="number" step="any" value={limit} onChange={(e) => setLimit(e.target.value)}
-                 placeholder={band.alarm_above ?? band.alarm_below ?? "needed"} />
-        </label>
-        <label className="sg-field">Readings from
+        </Field>
+        <Field label={`Limit (${band.unit})`} size="compact">
+          <TextInput type="number" step="any" value={limit} onChange={(e) => setLimit(e.target.value)}
+                     placeholder={band.alarm_above ?? band.alarm_below ?? "needed"} />
+        </Field>
+        <Field label="Readings from" size="compact">
           <DateInput value={since} onChange={(e) => setSince(e.target.value)} />
-        </label>
+        </Field>
       </div>
 
-      {error && <p className="sg-note sg-bad" role="alert">{error}</p>}
-      {!result && !error && <p className="sg-note">Working it out…</p>}
+      {error && <InlineError className="sg-note">{error}</InlineError>}
+      {!result && !error && <Loading inline as="p" className="sg-note" label="Calculating…" />}
       {result && (
         <>
           <p className={ok ? "ttl-answer" : "ttl-answer ttl-plain"} role="status" data-status={result.status}>{result.message}</p>
@@ -157,7 +172,7 @@ export default function TimeToLimit({ bands, channelName, selectedId }) {
             <progress className="ttl-progress" max={result.minimum_readings} value={Math.min(result.n_readings, result.minimum_readings)}
                       aria-label={`${result.n_readings} of ${result.minimum_readings} readings`} />
           )}
-          {(result.warnings || []).map((w) => <p key={w} className="sg-note ttl-warn">{w}</p>)}
+          {(result.warnings || []).map((w) => <InlineError key={w} warning className="sg-note">{w}</InlineError>)}
           {result.trend && (
             <Plot data={traces}
                   layout={{ height: 270, showlegend: true, legend: { orientation: "h", y: -0.32 }, hovermode: "closest",
@@ -167,13 +182,13 @@ export default function TimeToLimit({ bands, channelName, selectedId }) {
           )}
           {ok && (
             <>
-              <p className="sg-meta">
+              <p className="sg-meta text-muted sm">
                 Average drift {result.trend.drift_per_day > 0 ? "up" : "down"} {Math.abs(result.trend.drift_per_day)} {band.unit} a day
                 {result.trend.wobble_per_sqrt_day ? `, wobble ${result.trend.wobble_per_sqrt_day} ${band.unit} per square-root day` : ""}
                 , from {result.n_readings} readings over {Math.round(result.span_days)} days.
               </p>
               <div className="maint-scroll">
-                <table className="sg-table ttl-table">
+                <table className="table table-numbers">
                   <thead>
                     <tr><th>Chance of reaching the limit within</th><th>Chance</th><th>Allowing for the fit</th></tr>
                   </thead>
@@ -187,18 +202,17 @@ export default function TimeToLimit({ bands, channelName, selectedId }) {
                   </tbody>
                 </table>
               </div>
-              <p className="sg-hint">
+              <p className="sg-hint text-muted xs">
                 Spread of the process alone (rate known exactly): {daysText(ttl.range.early_days)} to {daysText(ttl.range.late_days)}
                 {wide.early_at && wide.late_at ? `. Allowing for the fit: ${dateText(wide.early_at)} to ${dateText(wide.late_at)}.` : "."}
               </p>
             </>
           )}
-          <details className="ttl-assume">
-            <summary>What this assumes</summary>
-            <p>{result.assumption}</p>
-            <p>This is the time to the limit you chose, not to failure. If the part was renewed or the load changed, start the
+          <Fold className="ttl-assume" title="What this assumes">
+            <p className="text-muted sm">{result.assumption}</p>
+            <p className="text-muted sm">This is the time to the limit you chose, not to failure. If the part was renewed or the load changed, start the
               readings after that with "Readings from".</p>
-          </details>
+          </Fold>
         </>
       )}
 
@@ -207,14 +221,14 @@ export default function TimeToLimit({ bands, channelName, selectedId }) {
         <button type="button" className="secondary" onClick={openWatch} disabled={busy}>Watch in Risk</button>
       </div>
       {note && (
-        <p className={note.error ? "sg-note sg-bad" : "sg-note"} role="status">
+        <p className={note.error ? "sg-note field-error" : "sg-note text-muted sm"} role="status">
           {note.text} {note.to && <Link to={note.to}>Open it</Link>}
         </p>
       )}
-      {fleets && (
-        <Modal title="Watch in Risk" className="modal-sm" onClose={() => setFleets(null)} locked={busy}
-               footer={<button className="secondary" onClick={() => setFleets(null)}>Cancel</button>}>
-          {fleets.length === 0 ? (
+      {watching && (
+        <Modal title="Watch in Risk" className="modal-sm" onClose={closeWatch} locked={busy}
+               footer={<button className="secondary" onClick={closeWatch}>Cancel</button>}>
+          {fleets === null ? <Loading inline as="p" label="Looking for your tracked fleets…" /> : fleets.length === 0 ? (
             <p>There is no tracked fleet to add it to yet. A tracked fleet runs against a degradation model: use this band's
               trend in a degradation model first, then start a fleet in <Link to="/risk">Condition monitoring</Link>.</p>
           ) : (
@@ -223,13 +237,13 @@ export default function TimeToLimit({ bands, channelName, selectedId }) {
               <ul className="ttl-fleets">
                 {fleets.map((f) => (
                   <li key={f.id}><button type="button" className="secondary" disabled={busy} onClick={() => watch(f)}>{f.name}</button>
-                    <span className="sg-meta"> {f.model_name}</span></li>
+                    <span className="sg-meta text-muted sm"> {f.model_name}</span></li>
                 ))}
               </ul>
             </>
           )}
         </Modal>
       )}
-    </section>
+    </Card>
   );
 }

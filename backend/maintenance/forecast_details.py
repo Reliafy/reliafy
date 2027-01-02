@@ -34,6 +34,7 @@ from dateutil.relativedelta import relativedelta
 
 from backend.maintenance import position_forecast as pf
 from backend.maintenance import service as svc
+from backend.maintenance.decision_timing import words as timing_words
 from backend.maintenance.service import Invalid, Maintenance
 
 BASES = ("calendar", "hours")
@@ -136,7 +137,7 @@ def _not_placed(fc_not_on_dates: list[dict], m: Maintenance, root, basis: str) -
     """The tasks left out, each with why and (for a missing duty) where to set one."""
     out = []
     for x in fc_not_on_dates:
-        task = m.s.node(m.org, x["task"]["id"]) or {}
+        m.s.node(m.org, x["task"]["id"])  # result not used; the read is kept as it was
         reason, link = x["reason"], None
         if "no operating plan" in reason or "no hours reading" in reason:
             link = _plan_link(x["position"]["id"], root)
@@ -184,7 +185,7 @@ def _map_for(m: Maintenance, node: dict, root, today: date, far: date, reading):
             if hm["basis"].get("reading") is None:  # a duty, no reading: count from 0 h today
                 hm = {**hm, "basis": {**hm["basis"], "reading": {"value": 0.0, "on": today.isoformat()}}}
             return hm, duty is not None
-    counter = svc._counter_on(m.s, m.org, node["id"], "hours")
+    counter = m._use_counter(node["id"], "hours")  # its own, else the nearest above (as ages)
     readings = svc._readings(m.s, m.org, counter, m.tz) if counter else []
     value = float(reading or 0.0)
     rate = svc._rate(readings) if len(readings) >= 2 else None
@@ -275,7 +276,7 @@ def _hours(m: Maintenance, position_id: str, root, horizon, every, reading, only
             hours_at[task["id"]] = [pf._num(at[k], 6) for k in keep]
             tasks_out.append({
                 "id": task["id"], "name": task["name"], "position": here,
-                "how_often": view["limits"][0]["limit"] if view.get("limits") else "",
+                "how_often": timing_words(view),
                 "by_use": by_use, "dates": dates, "moments": mos if any(mos) else [],
                 "hours": hours_at[task["id"]], "overdue": overdue and bool(keep) and keep[0] == 0, "count": len(keep),
                 "cost_each": cost_each, "labour_each": lib.duration, "labour_cost_each": pf._money(lab_each),
@@ -290,6 +291,10 @@ def _hours(m: Maintenance, position_id: str, root, horizon, every, reading, only
             def windows(life_unit, use, _usage=usage):
                 if life_unit == "hours":
                     return edges
+                if life_unit not in svc.CALENDAR_UNITS:
+                    # Use that isn't hours (km): what it adds up to by the moment each window's hours are run.
+                    ends = [_usage.moment(float(e)) or datetime(far.year, far.month, far.day) for e in edges]
+                    return np.atleast_1d(use.model_time(ends, unit=life_unit))
                 per = svc._DAYS_PER.get(life_unit, 1.0)
                 out = []
                 for e in edges:
@@ -299,7 +304,7 @@ def _hours(m: Maintenance, position_id: str, root, horizon, every, reading, only
 
             for link, mode_ids in lives:
                 found, why = pf._model_forecast(m, fetch, node, hm, today, far + timedelta(days=1), "month", link,
-                                                mode_ids, windows=windows)
+                                                mode_ids, windows=windows, root=root)
                 if why:
                     not_forecast.append({**why, "position": here})
                 if found:
@@ -311,10 +316,9 @@ def _hours(m: Maintenance, position_id: str, root, horizon, every, reading, only
                     models.append(found["row"])
 
     # Visits: a package's visit cost once each time its tasks are done together.
-    keyed = [{**t, "dates": t["_keys"], "moments": []} for t in tasks_out]
     visit_cost, visit_count = z(), z()
     by_key = {(t["position"]["id"], key): h for t in tasks_out for key, h in zip(t["_keys"], t["hours"])}
-    for (pid, key), (cost, _day) in pf.visit_list(m, keyed).items():
+    for (pid, key), (cost, _day) in pf.visit_list(m, tasks_out).items():
         h = by_key.get((pid, key), 0.0)
         i = min(n - 1, int(np.searchsorted(edges, h - 1e-9, side="left")))
         visit_cost[i] += cost

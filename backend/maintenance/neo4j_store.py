@@ -27,13 +27,16 @@ Needs Neo4j 5.26 or later (dynamic labels and relationship types).
 
 from __future__ import annotations
 
+import contextlib
 import json
 import logging
 import math
 import threading
 import time
+from typing import Iterator
 
 from backend.maintenance import store as _store
+from backend.maintenance.marks import Marks
 from backend.maintenance.store import Projector, SqliteEventLog, UnknownEvent, _notify, _now, new_id, open_sqlite
 
 logger = logging.getLogger(__name__)
@@ -267,11 +270,20 @@ _NODES = """
 MATCH (n:Node {ns: $ns, org: $org, label: $label})
 RETURN n.id AS id, n.label AS label, n.props AS props ORDER BY n._w
 """
+_NODE_IDS = """
+MATCH (n:Node {ns: $ns, org: $org, label: $label})
+RETURN n.id AS id ORDER BY n._w
+"""
+_NODES_BY_ID = """
+UNWIND $ids AS id
+MATCH (n:Node {ns: $ns, org: $org, id: id}) WHERE n.label IS NOT NULL
+RETURN n.id AS id, n.label AS label, n.props AS props
+"""
 # The ends of a node's edges of one type, in the order they were written, and
 # (for a projection's own edges not written yet) a few more nodes by id.
 _ENDS = """
 OPTIONAL MATCH (:Node {{ns: $ns, org: $org, id: $id}}){arrow}(n:Node)
-WHERE type(r) = $type AND n.label IS NOT NULL
+WHERE type(r) = $type AND n.label IS NOT NULL AND ($label IS NULL OR n.label = $label)
 WITH r, n ORDER BY r._w
 WITH collect(CASE WHEN n IS NULL THEN NULL ELSE {{id: n.id, label: n.label, props: n.props}} END) AS ends
 OPTIONAL MATCH (x:Node {{ns: $ns, org: $org}}) WHERE x.id IN $extra AND x.label IS NOT NULL
@@ -284,6 +296,12 @@ _PAIRS = """
 MATCH (a:Node {ns: $ns, org: $org})-[r]->(b:Node {ns: $ns, org: $org})
 WHERE type(r) = $type
 RETURN a.id AS src, b.id AS dst
+"""
+# The same, in the order the edges were written (as _ENDS gives one node's).
+_PAIRS_WRITTEN = """
+MATCH (a:Node {ns: $ns, org: $org})-[r]->(b:Node {ns: $ns, org: $org})
+WHERE type(r) = $type AND a.label IS NOT NULL AND b.label IS NOT NULL
+RETURN a.id AS src, b.id AS dst ORDER BY r._w
 """
 # One edge's properties, found by its ends.
 _EDGE = """
@@ -344,6 +362,9 @@ class Neo4jGraphStore:
     their results are those of ``store.GraphStore``; with no log given, the log
     (and the time series) live in an in-memory SQLite database (for tests)."""
 
+    # Every query is a round trip: whole-register reads go in bulk (Maintenance._read_in_bulk).
+    bulk_reads = True
+
     def __init__(self, conn: Neo4jConnection, projectors: dict[str, Projector], log=None, series=None,
                  version: int = 1, namespace: str = "", snapshots=None):
         self.conn = conn
@@ -355,6 +376,7 @@ class Neo4jGraphStore:
         self._local = threading.local()  # the event being projected, per thread
         self._gap: tuple[int, float] | None = None
         self._event_counts: dict[str, int] = {}
+        self.marks = Marks()  # what has been written, by label and edge type (marks.py)
         self._epoch_ok: int | None = None  # the log's purge count this graph was last found built at
         self.write_windows: dict = {}
         self.series_days: dict = {}
@@ -396,6 +418,10 @@ class Neo4jGraphStore:
     def _applied(self) -> int:
         return self._meta()[0]
 
+    def applied(self) -> int:
+        """See ``GraphStore.applied``."""
+        return self._applied()
+
     def skipped(self) -> list[dict]:
         rows = self.conn.run("MATCH (m:MaintenanceGraph {ns: $ns}) RETURN m.skipped AS skipped", {"ns": self.ns})
         return [json.loads(x) for x in (rows[0]["skipped"] or [])] if rows else []
@@ -418,7 +444,15 @@ class Neo4jGraphStore:
         except TransientError:  # a deadlock with another writer: try again from the top
             logger.info("maintenance event %s: transient Neo4j error; retrying", seq, exc_info=True)
             return False
-        return bool(rows and rows[0]["ok"])
+        ok = bool(rows and rows[0]["ok"])
+        if ok:
+            self._mark(pending)
+        return ok
+
+    def _mark(self, pending: _Pending) -> None:
+        """Count what was written, once it's in the graph: a list read before that shows as changed."""
+        for name in {n["label"] for n in pending.nodes.values()} | {type for _, type, _, _ in pending.edges}:
+            self.marks.wrote(name)
 
     def _rows(self, pending: _Pending) -> tuple[list, list, list]:
         nodes = [node_row(self.ns, org, id, n["label"], json.dumps(n["props"]), n["props"], n["w"])
@@ -449,6 +483,10 @@ class Neo4jGraphStore:
             logger.exception("maintenance event %s (%s) couldn't be projected; passed over", e["seq"], e["type"])
             ok = self._commit(_Pending(e["seq"]), prev, e["seq"],
                               {"seq": e["seq"], "why": f"{type(err).__name__} in {e['type']}"})
+            if ok:
+                from backend.maintenance import skip_log
+
+                skip_log.record_from(self, e["seq"], f"{type(err).__name__} in {e['type']}", e["type"], e["org"])
         else:
             self._local.pending = None
             ok = self._commit(pending, prev, e["seq"])
@@ -466,6 +504,7 @@ class Neo4jGraphStore:
             done = 0
             while True:
                 applied = self._known = self._meta()[0]
+                self.marks.applied(applied)
                 events = self.log.since(applied, _store.SYNC_BATCH)
                 if self._purged_since_built(applied):
                     logger.warning("maintenance log: events were erased since this graph was built; rebuilding")
@@ -480,6 +519,7 @@ class Neo4jGraphStore:
                         raced = True
                         break
                     applied = self._known = e["seq"]
+                    self.marks.applied(applied, own=True)
                     done += 1
                 if raced:
                     self._event_counts.clear()  # counted again from the log
@@ -493,12 +533,25 @@ class Neo4jGraphStore:
                 age = now - self._gap[1]
                 if age >= _store.GAP_TIMEOUT:
                     logger.warning("maintenance event %s never reached the log; passed over", missing)
-                    self._commit(_Pending(missing), applied, missing, {"seq": missing, "why": "missing from the log"})
+                    if self._commit(_Pending(missing), applied, missing, {"seq": missing, "why": "missing from the log"}):
+                        from backend.maintenance import skip_log
+
+                        skip_log.record_from(self, missing, "missing from the log")
                     self._gap = None
                     continue
                 if age >= _store.GAP_WAIT:
                     return done
                 time.sleep(0.02)
+
+    @contextlib.contextmanager
+    def exclusive(self):
+        """One change at a time in this process: holds the graph's lock (see GraphStore.exclusive) from a
+        change's checks to its events, on a graph caught up with the log. For a
+        change whose checks and events must not interleave with another's (two
+        people filing at once would take the same number)."""
+        with self._lock:
+            self.sync()
+            yield
 
     def apply(self, org: str, type: str, payload: dict, actor: str | None = None) -> dict:
         """Append an event and bring the graph up to date with it, after a dry run
@@ -572,16 +625,28 @@ class Neo4jGraphStore:
             self._known = 0
             self._gap = None
             self._event_counts.clear()
-            return self.sync()
+            done = self.sync()
+            self.marks.wrote_everything()
+            return done
 
     def events(self, org: str, limit: int = 100, since: int | None = None, type: str | None = None) -> list[dict]:
         return self.log.recent(org, limit, since, type)
+
+    def events_about(self, org: str, ids: list[str]) -> list[dict]:
+        """See ``GraphStore.events_about``."""
+        return self.log.about(org, ids)
+
+    def next_number(self, org: str, kind: str, floor: int = 0, count: int = 1) -> int:
+        """The next number of a kind of record (``count`` in a row: the first of them),
+        from the log's counter (see ``SqliteEventLog.next_number``)."""
+        return self.log.next_number(org, kind, floor, count)
 
     # ---- writing: the graph (projectors only) -----------------------------------------
 
     def _write_now(self, pending: _Pending) -> None:
         """A write outside an event (tests): applied at once."""
         self.conn.run(UNCHECKED, write_params(self.ns, *self._rows(pending)), write=True)
+        self._mark(pending)
 
     def _target(self) -> tuple[_Pending, bool]:
         pending = self._pending()
@@ -644,7 +709,15 @@ class Neo4jGraphStore:
         return rows + [{"id": id, "label": n["label"], **n["props"]}
                        for id, n in sorted(held.items(), key=lambda kv: kv[1]["w"]) if n["label"] == label]
 
-    def _ends(self, org: str, at: str, type: str, outgoing: bool) -> list[dict]:
+    def each(self, org: str, label: str, batch: int = 1000) -> Iterator[dict]:
+        """As GraphStore.each: for a read outside a change, so nothing is pending."""
+        ids = [r["id"] for r in self.conn.run(_NODE_IDS, {"ns": self.ns, "org": org, "label": label})]
+        for at in range(0, len(ids), batch):
+            part = ids[at:at + batch]
+            found = {r["id"]: r for r in self.conn.run(_NODES_BY_ID, {"ns": self.ns, "org": org, "ids": part})}
+            yield from (_node(found[id]) for id in part if id in found)
+
+    def _ends(self, org: str, at: str, type: str, outgoing: bool, label: str | None = None) -> list[dict]:
         if not isinstance(at, str):
             return []
         pending = self._pending()
@@ -655,7 +728,7 @@ class Neo4jGraphStore:
         extra = [key[3 if outgoing else 2] for key, e in mine
                  if e["op"] == "put" and (org, key[3 if outgoing else 2]) not in pending.nodes]
         rows = self.conn.run(_OUT if outgoing else _INN,
-                             {"ns": self.ns, "org": org, "id": at, "type": type, "extra": extra})
+                             {"ns": self.ns, "org": org, "id": at, "type": type, "extra": extra, "label": label})
         ends = [_node(r) for r in rows[0]["ends"]] if rows else []
         if pending is None:
             return ends
@@ -669,16 +742,17 @@ class Neo4jGraphStore:
             if node is not None:
                 out.append(node)
         # Nodes this event wrote read as written.
-        return [({"id": n["id"], "label": pending.nodes[(org, n["id"])]["label"],
-                  **pending.nodes[(org, n["id"])]["props"]} if (org, n["id"]) in pending.nodes else n) for n in out]
+        out = [({"id": n["id"], "label": pending.nodes[(org, n["id"])]["label"],
+                 **pending.nodes[(org, n["id"])]["props"]} if (org, n["id"]) in pending.nodes else n) for n in out]
+        return [n for n in out if n["label"] == label] if label else out
 
     def out(self, org: str, src: str, type: str) -> list[dict]:
         """Nodes at the end of ``src``'s outgoing ``type`` edges."""
         return self._ends(org, src, type, True)
 
-    def inn(self, org: str, dst: str, type: str) -> list[dict]:
-        """Nodes at the start of ``dst``'s incoming ``type`` edges."""
-        return self._ends(org, dst, type, False)
+    def inn(self, org: str, dst: str, type: str, label: str | None = None) -> list[dict]:
+        """Nodes at the start of ``dst``'s incoming ``type`` edges (``label``: only these)."""
+        return self._ends(org, dst, type, False, label)
 
     def pairs(self, org: str, type: str) -> list[tuple[str, str]]:
         """(src, dst) for every ``type`` edge in the organisation: a whole tree's
@@ -689,6 +763,18 @@ class Neo4jGraphStore:
             return found
         mine = {(k[2], k[3]): e["op"] for k, e in pending.edges.items() if k[0] == org and k[1] == type}
         return [p for p in found if p not in mine] + [p for p, op in mine.items() if op == "put"]
+
+    def edges_written(self, org: str, type: str) -> list[tuple[str, str]]:
+        """(src, dst) for every ``type`` edge in the organisation, in the order they were
+        written: the order ``out`` and ``inn`` give one node's ends in (bulk_view.py)."""
+        found = [(r["src"], r["dst"]) for r in self.conn.run(_PAIRS_WRITTEN, {"ns": self.ns, "org": org, "type": type})]
+        pending = self._pending()
+        if pending is None or not pending.edges:
+            return found
+        mine = sorted(((k, e) for k, e in pending.edges.items() if k[0] == org and k[1] == type),
+                      key=lambda kv: kv[1].get("w", 0))
+        written = {(k[2], k[3]) for k, _ in mine}
+        return [p for p in found if p not in written] + [(k[2], k[3]) for k, e in mine if e["op"] == "put"]
 
     def edge(self, org: str, type: str, src: str, dst: str) -> dict | None:
         """The properties of the ``type`` edge from ``src`` to ``dst`` (None: there's none)."""

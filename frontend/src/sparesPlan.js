@@ -1,27 +1,39 @@
 // Spares stock levels (#31): how the hold, reorder point and stock-out risk read,
 // the risk at a stock the user types (from the answer's risk curve), and the
 // stocking plan as CSV, for a position class's spares and a fleet's part.
-import { formatNumber, formatPercent } from "./format.js";
-import { csvNumber, toCsv } from "./csv.js";
+import { formatNumber, formatPercent, formatPercentDecimals } from "./format.js";
+import { csvNumber, sheetCsv, toCsv } from "./csv.js";
+import { saveBlob as save } from "./download.js";
+import { levelPct } from "./levels.js";
+import { formatCost } from "./money.js";
+import { periodStart } from "./fleetPeriods.js";
 
 export const SERVICE_LEVELS = [0.8, 0.9, 0.95, 0.98, 0.99, 0.995, 0.999];
 
 // "95%", "99.5%".
 export function levelText(level) {
   if (level == null) return "";
-  return `${Number((level * 100).toFixed(1))}%`;
+  return formatPercentDecimals(level, { decimals: 1, trim: true });
 }
 
-// A chance of running out: "31%", or "under 1%" (a simulation's 0 is a small
-// chance, not none).
+// A chance of running out: "31%", "1.2%", "0.15%", or "under 0.1%" (a simulation's 0 is a small
+// chance, not none). Small ones are shown: they are what tells one more spare from the next.
 export function riskText(p) {
   if (p == null) return "—";
-  return p < 0.005 ? "under 1%" : formatPercent(p);
+  return p < 0.001 ? "under 0.1%" : formatPercent(p);
+}
+
+// The what-if's answer after its field: the number held said again in the words (SPC-J02: read
+// without the field's value, "If we hold , the chance…" had no number). "" before a number is typed.
+export function whatIfText(stock, p, over, unit = null) {
+  if (p == null || stock === "" || stock == null) return "";
+  const held = `${formatNumber(Number(stock), { sig: 6 })}${unit && unit !== "each" ? ` ${unit}` : ""}`;
+  return `: with ${held} held, the chance of running out over ${over} is `;
 }
 
 // Expected use over the window, as the card shows it: "≈ 1.3", "≈ 0.25", or
 // "< 0.01" for a tiny value (never "2.5e-4"), "0" for none.
-export function useText(v) {
+export function demandText(v) {
   if (v == null || v === "" || !Number.isFinite(Number(v))) return "—";
   const n = Number(v);
   if (n === 0) return "0";
@@ -53,6 +65,12 @@ export function leadTimeHint(value, periodLabel) {
   return `${formatNumber(n, { sig: 6 })} ${n === 1 ? key.replace(/s$/, "") : plural} ≈ ${shown} ${word}${shown === "1" ? "" : "s"}`;
 }
 
+// The quick tool's lengths of time (lead time, review, repair turnaround) each have a unit of their own, kept
+// beside the number as `<key>_unit` whatever the forecast's window is counted in: 26 weeks stays 26 weeks,
+// and "20" is never read as months. The server converts them (quick_forecast.spares_in_periods).
+export const LENGTH_UNITS = ["days", "weeks", "months"];
+export const lengthUnit = (sp, key) => sp?.[`${key}_unit`] || sp?.time_unit || (key === "turnaround" ? "days" : "weeks");
+
 // The chance a stock runs out, read off a risk curve ([[stock, chance], ...],
 // ascending): the level at or below it. Past the curve's end it's under 0.1%.
 export function riskAt(curve, stock) {
@@ -65,6 +83,20 @@ export function riskAt(curve, stock) {
     p = chance;
   }
   return p;
+}
+
+// The risk curve as a chart shows it: [{stock, risk}] from the last stock that's all but sure to run out (0 for
+// a small part) to the first with under a 0.1% chance, one level past the stock to hold where there is one,
+// and always the stock in hand.
+export function riskBars(curve, { hold = null, stock = null } = {}) {
+  const at = (curve || []).filter(([s]) => Number.isInteger(s)).map(([s, risk]) => ({ stock: s, risk }));
+  if (!at.length) return [];
+  const sure = at.filter((b) => b.risk > 0.995).length;
+  const first = at.length <= 14 ? 0 : Math.max(0, sure - 1);
+  const small = at.findIndex((b) => b.risk < 0.001);
+  const held = at.findIndex((b) => b.stock >= (hold ?? 0));
+  const last = Math.max(small < 0 ? at.length - 1 : small, Math.min(at.length - 1, held + 1));
+  return at.filter((b, i) => (i >= first && i <= last) || b.stock === stock);
 }
 
 // "60 days", "30 days (assumed)", "1 day".
@@ -109,8 +141,22 @@ export function stockingCsv(spares = [], { positionClass = "", period = "month" 
         st.unit_cost != null ? csvNumber(p.hold * st.unit_cost) : ""]);
     });
   }
-  return toCsv(rows);
+  return sheetCsv(rows);
 }
+
+// When to reorder, as the tile and the table by period say it: "one for one" where the stock is reordered as
+// each is used (a reorder level equal to the hold would read as always ordering), else the level. "—" unknown.
+export function reorderText(hold, reorderAt, review) {
+  if (reorderAt == null) return "—";
+  return !review && hold > 0 && reorderAt >= hold ? "one for one" : formatNumber(reorderAt);
+}
+// The same as a rule beside the number, in the plan's file.
+const reorderRule = (p, sp) => (sp.repairable ? "each failed one goes for repair" : p.reorder_at == null || !(p.hold > 0) ? ""
+  : reorderText(p.hold, p.reorder_at, sp.review) === "one for one" ? "one for one: order each as it's used" : "order when stock falls to reorder_at");
+
+// The periods where the stock to hold or when to reorder changes, the first always: five years by month is
+// sixty rows, most the same as the one above.
+export const stockSteps = (rows = []) => rows.filter((p, i) => !i || p.hold !== rows[i - 1].hold || p.reorder_at !== rows[i - 1].reorder_at);
 
 // The fleet's headline hold: "2", or "2 → 3" when a later period needs more
 // (the server's hold_rising), so the card agrees with the table by period.
@@ -118,6 +164,28 @@ export function holdText(sp) {
   if (!sp || sp.hold == null) return "—";
   const now = formatNumber(sp.hold);
   return sp.hold_rising ? `${now} → ${formatNumber(sp.hold_rising.hold)}` : now;
+}
+
+// What a shared answer was worked out for, as nobody there can see the settings: "Lead time 1 month",
+// "Repaired and returned in 2 months", with the review, the parts a failure takes and the price each.
+export function sparesTermsText(sp, periodLabel = "periods") {
+  const word = String(periodLabel || "periods").replace(/s$/i, "");
+  const span = (v) => `${formatNumber(v, { sig: 6 })} ${word}${Number(v) === 1 ? "" : "s"}`;
+  return [
+    sp.repairable ? (sp.turnaround != null ? `Failed ones are repaired and come back in ${span(sp.turnaround)}` : "Failed ones are repaired and come back")
+      : sp.lead_time != null ? `Lead time ${span(sp.lead_time)}` : null,
+    sp.review > 0 ? `stock reviewed every ${span(sp.review)}` : null,
+    sp.per_failure > 1 ? `${formatNumber(sp.per_failure)} parts a failure` : null,
+    sp.unit_cost != null ? `${formatCost(sp.unit_cost, undefined, { sig: 6 })} each` : null,
+  ].filter(Boolean).join(" · ");
+}
+
+// What the hold costs, at the cost each: "$840", or "$0 → $1,680" when a later period needs more
+// (beside "0 → 4", "$0" alone read as the price of the four).
+export function holdCostText(sp) {
+  if (sp?.unit_cost == null || sp.hold == null) return "";
+  const cost = (n) => formatCost(n * sp.unit_cost, undefined, { sig: 6 });
+  return sp.hold_rising ? `${cost(sp.hold)} → ${cost(sp.hold_rising.hold)}` : cost(sp.hold);
 }
 
 // Under the hold: "3 from quarter 2" (one step up) or "3 by quarter 5" (more
@@ -132,32 +200,37 @@ export function risingText(sp, periodLabel = "periods") {
 
 // A fleet's replacement-part plan: one row per period, and on the first the
 // answer for the whole forecast (its demand, what to order now and to buy).
-export function fleetSparesCsv(sp, { fleet = "", periodLabel = "periods" } = {}) {
+// today (ISO): each period's first day, last, for a plan to be read by date.
+export function fleetSparesCsv(sp, { fleet = "", periodLabel = "periods", today = "" } = {}) {
   if (!sp || sp.status !== "ok") return "";
   const y = sp.year || {};
   const rows = [["fleet", "period", "hold", "reorder_at", "expected_demand", "service_level",
     `lead_time_${periodLabel}`, `review_${periodLabel}`, "per_failure", "repairable", `turnaround_${periodLabel}`,
-    "unit_cost", "hold_cost", "horizon_demand_mean", "horizon_demand_p90", "horizon_planned", "order_now",
-    "buy_for_horizon", "buy_high_case"]];
+    "unit_cost", "hold_cost", "horizon_demand_mean", "horizon_demand_p95", "horizon_planned", "order_now",
+    "buy_for_horizon", "buy_high_case", "period_start", "reorder_rule"]];
   (sp.per_period || []).forEach((p, i) => {
     const first = i === 0;
     rows.push([fleet, p.period, p.hold, p.reorder_at ?? "", csvNumber(p.expected_demand), sp.service_level,
       sp.lead_time ?? "", sp.review ?? "", sp.per_failure, sp.repairable ? "yes" : "no", sp.turnaround ?? "",
       sp.unit_cost ?? "", sp.unit_cost != null ? csvNumber(p.hold * sp.unit_cost) : "",
-      first ? csvNumber(y.mean) ?? "" : "", first ? y.p90 ?? "" : "", first ? csvNumber(y.planned) ?? "" : "",
-      first ? y.order_now ?? "" : "", first ? y.buy ?? "" : "", first ? y.buy_high_case ?? "" : ""]);
+      first ? csvNumber(y.mean) ?? "" : "", first ? y.high ?? y.p90 ?? "" : "", first ? csvNumber(y.planned) ?? "" : "",
+      first ? y.order_now ?? "" : "", first ? y.buy ?? "" : "", first ? y.buy_high_case ?? "" : "",
+      periodStart(today, periodLabel, i)?.toISOString().slice(0, 10) ?? "", reorderRule(p, sp)]);
   });
   return toCsv(rows);
 }
 
-// The demand over the whole forecast in words: "about 2.4 over 12 months
-// (likely 1–4): 1.4 failures + 1 planned".
-export function yearText(y) {
-  if (!y || y.mean == null) return "";
-  const span = `${y.periods} ${String(y.period_label || "periods").replace(/s$/i, "")}${y.periods === 1 ? "" : "s"}`;
-  let text = `${useText(y.mean).replace("≈", "about")} over ${span} (likely ${formatNumber(y.p10)}–${formatNumber(y.p90)})`;
-  if (y.planned > 0) text += `: ${formatNumber(y.failures, { sig: 3 })} failures + ${formatNumber(y.planned, { sig: 3 })} planned`;
-  return text;
+// The demand over the whole forecast, as a figure and what goes under it: "≈ 2.4", and "over 12
+// months · 1–4 · 90% two-sided · 1.4 failures + 1 planned". The range is the 5th to the 95th
+// percentile, its level said beside it like every other range. chanceOnly: said when the forecast's
+// own range allows for the fit too, so two 90% ranges on one page aren't taken for the same one.
+// fromToday: the forecast starts later and this counts from today, so its 98 isn't the forecast's 98.7.
+export function yearParts(y, { chanceOnly = false, fromToday = false } = {}) {
+  if (!y || y.mean == null) return { value: "—", detail: "" };
+  const span = `over ${y.periods} ${String(y.period_label || "periods").replace(/s$/i, "")}${y.periods === 1 ? "" : "s"}${fromToday ? " from today" : ""}`;
+  const range = `${formatNumber(y.low ?? y.p10)}–${formatNumber(y.high ?? y.p90)} · ${y.low != null ? levelPct(y.level) : "80%"} two-sided${chanceOnly ? ", chance only" : ""}`;
+  const split = y.planned > 0 ? `${formatNumber(y.failures, { sig: 3 })} failures + ${formatNumber(y.planned, { sig: 3 })} planned` : null;
+  return { value: demandText(y.mean), detail: [span, range, split].filter(Boolean).join(" · ") };
 }
 
 // Save text as a file (CSV exports).
@@ -166,10 +239,5 @@ export function saveText(text, filename, type = "text/csv;charset=utf-8") {
 }
 // Save a blob the server sent as a file (an Excel export).
 export function saveBlob(blob, filename) {
-  const url = URL.createObjectURL(blob);
-  const a = document.createElement("a");
-  a.href = url;
-  a.download = filename;
-  a.click();
-  URL.revokeObjectURL(url);
+  save(blob, filename, { append: false, revokeAfterMs: null });
 }

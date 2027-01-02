@@ -82,9 +82,12 @@ def test_fewer_crews_lower_availability_with_the_exact_markov_value():
     # The method is surfaced: RePyability's Markov chain of the repair queue.
     assert one["long_run_method"]["route"] == "exact"
     assert "Markov chain" in one["long_run_method"]["reason"]
+    # Two pumps failing every 100 h and repaired in 10 h: 0.02 failures an hour, 0.2 of a crew's time.
     assert one["repair_crews"] == {"crews": 1, "jobs": 2, "blocks": 2, "limited": True,
-                                   "priorities": {}, "own_repairer": []}
+                                   "priorities": {}, "own_repairer": [],
+                                   "failures": pytest.approx(0.02), "work": pytest.approx(0.2)}
     assert out[2]["repair_crews"]["limited"] is False
+    assert "work" not in out[2]["repair_crews"]  # no repair waits
     assert "repair_crews" not in out[None]
 
 
@@ -453,7 +456,7 @@ def test_sil_bands(pfd, sil):
 @pytest.mark.parametrize("test, needle", [
     ({"coverage": 0.9}, "set the full-test interval"),
     ({"coverage": 0.9, "full_test": 250}, "whole multiple"),
-    ({"coverage": 1.2}, "must be a probability"),
+    ({"coverage": 1.2}, "must be a probability, from 0 to 1 (0% to 100%); it's 120%"),
     ({"offset": TAU}, "within the first interval"),
 ])
 def test_proof_test_errors(test, needle):
@@ -587,8 +590,9 @@ def test_mcp_edit_rbd_sets_and_clears_the_new_fields(env):
 def test_mcp_edit_rbd_errors(env):
     rid = _ok(_call(env.token[A], "change", {"action": "rbd_create", "name": "SIF", "unit": "Hours", "repairable": True,
                                                  **_mcp_graph()}))["id"]
-    assert "only component nodes" in _err(_edit(env, rid, {"op": "update_node", "id": "bank",
-                                                           "preventive": {"interval": 10}}))
+    # A component takes planned work, and so does a block of identical units; a standby group doesn't.
+    assert "only component, series, parallel nodes do" in _err(_edit(env, rid, {"op": "update_node", "id": "bank",
+                                                                                "preventive": {"interval": 10}}))
     assert "set safety_function true" in _err(_edit(env, rid, {"op": "set", "target_sil": 2}))
     # A setting RePyability would refuse fails validation, and nothing is saved.
     msg = _err(_edit(env, rid, {"op": "update_node", "id": "a", "maintenance_group": "north"}))

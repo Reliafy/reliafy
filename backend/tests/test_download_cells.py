@@ -1,6 +1,7 @@
 """CSV files people download keep text as text in a spreadsheet: a cell that
 starts like a formula gets a leading ', while numbers, plain text and the
-CSV the app reads back itself are unchanged."""
+CSV the app reads back itself are unchanged. A file imported again gives each
+cell as it was entered."""
 
 import csv
 import io
@@ -20,6 +21,30 @@ def test_text_starting_like_a_formula_gets_a_quote(text):
                                    -2.5, 0, 3, None, True])
 def test_numbers_and_ordinary_text_are_unchanged(value):
     assert excel.download_cell(value) == value
+
+
+@pytest.mark.parametrize("value", ["=SUM(A1:A2)", "+2+3", "-2+3", "@SUM(1+1)", "\t=1", "\r=1", "-", "+",
+                                   "Pump A", "", "a=b", "-2.5", "+1e3", "'A' pump", "'-2.5", "'", "''", -2.5, 0, None, True])
+def test_a_cell_written_to_a_file_comes_back_as_it_was(value):
+    assert excel.entered_cell(excel.download_cell(value)) == value
+
+
+def test_one_apostrophe_is_the_files_own_and_a_second_stays():
+    assert excel.entered_cell("'=1+1 pump") == "=1+1 pump"  # what a file holds for "=1+1 pump"
+    assert excel.entered_cell("''=1") == "''=1"  # one apostrophe only
+
+
+def test_a_workbooks_text_cells_are_kept_as_text_and_its_numbers_as_numbers():
+    from openpyxl import Workbook, load_workbook
+
+    wb = Workbook()
+    wb.active.append(["=1+1 pump", "Pump A", -5, -2.5, None, True, "-5"])
+    excel.text_cells(wb.active)
+    out = io.BytesIO()
+    wb.save(out)
+    cells = load_workbook(io.BytesIO(out.getvalue())).active[1]
+    assert [(c.value, c.data_type) for c in cells] == [
+        ("=1+1 pump", "s"), ("Pump A", "s"), (-5, "n"), (-2.5, "n"), (None, "n"), (True, "b"), ("-5", "s")]
 
 
 def _run_view(labels):

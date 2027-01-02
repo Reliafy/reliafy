@@ -1,16 +1,18 @@
 import { useState } from "react";
 import Plot from "./Plot.jsx";
-import { COLORWAY, GRID, SURFACE, legendBg } from "../plotTheme.js";
+import { COLORWAY, GRID, SURFACE, lineDash, percentTicks, seriesSymbol } from "../plotTheme.js";
 import AltCalculator, { initAltCalc } from "./AltCalculator.jsx";
 import NoMaximumNotice from "./NoMaximumNotice.jsx";
 import { ModelTabs } from "./model/ModelFrame.jsx";
 import { PlotCard, PlotPanel } from "./model/ModelLayouts.jsx";
+import Panel from "./Panel.jsx";
 import AltLifeStress from "./alt/AltLifeStress.jsx";
 import AltDiagnostics from "./alt/AltDiagnostics.jsx";
 import AltData from "./alt/AltData.jsx";
-import { altTabs, defaultUse, resolveAltTab, seriesLabel, shapeParam, useForModel } from "../altFrame.js";
+import { altTabs, defaultUse, levelKey, resolveAltTab, seriesLabel, shapeParam, stressAtUseFor } from "../altFrame.js";
 import { formatNumber } from "../format.js";
 import "./alt/AltFrame.css";
+import Callout from "./ui/Callout.jsx";
 
 // A fitted accelerated life model in the model frame's tabs:
 //   Life-stress       life against stress, to the use stress (two charts for
@@ -31,7 +33,7 @@ import "./alt/AltFrame.css";
 // one kept with the saved model), as typed.
 export default function AltResultView({ results, modelId = null, name = null, datasetId = null,
                                         tab: wanted = undefined, onTab = null, onUseStress = null,
-                                        initialUse = null, onUseTyped = null }) {
+                                        initialUse = null, onUseTyped = null, onPick = null }) {
   const r = results || {};
   const tabs = altTabs(r, { saved: !!modelId });
   const [own, setOwn] = useState(() => resolveAltTab(tabs, wanted));
@@ -45,7 +47,7 @@ export default function AltResultView({ results, modelId = null, name = null, da
   const [edited, setEdited] = useState(!!initialUse);
   const setUse = (next) => {
     setUseRaw(next); setEdited(true);
-    onUseStress?.(useForModel(r, next));
+    onUseStress?.(stressAtUseFor(r, next));
     onUseTyped?.(next);
   };
   const [calc, setCalc] = useState(() => initAltCalc(r));
@@ -66,13 +68,21 @@ export default function AltResultView({ results, modelId = null, name = null, da
   } else if (tab === "calc") {
     body = <AltCalculator modelId={modelId} results={r} use={use} onUse={setUse} state={calc} setState={setCalc} />;
   } else if (tab === "diag") {
-    body = <AltDiagnostics results={r} modelId={modelId} name={name} use={edited ? useForModel(r, use) : null} />;
+    body = <AltDiagnostics results={r} modelId={modelId} name={name} use={edited ? stressAtUseFor(r, use) : null}
+                           onPick={onPick} />;
   } else if (tab === "data") {
     body = <AltData results={r} datasetId={datasetId} />;
   }
 
+  const ranked = (r.selection?.candidates?.length || 0) > 1;
   const notices = [
-    ...[...(r.unit_warnings || []), ...(r.fit_warnings || [])].map((w) => <div className="detail-note warn" key={w}>⚠ {w}</div>),
+    ranked && tab !== "diag" && (
+      <Callout tone="info" role={null} className="m-0" key="best">
+        Chosen by Best fit: <b>{r.life_model} · {r.distribution}</b> scored lowest of {r.selection.candidates.length}.{" "}
+        <button type="button" className="link" onClick={() => setTab("diag")}>See the ranking</button>
+      </Callout>
+    ),
+    ...[...(r.unit_warnings || []), ...(r.fit_warnings || [])].map((w) => <Callout tone="warning" role={null} className="m-0" key={w}>{w}</Callout>),
     r.no_finite_maximum && <NoMaximumNotice key="nfm" notice={r.no_finite_maximum} style={{ margin: 0 }} />,
   ].filter(Boolean);
   return (
@@ -80,7 +90,7 @@ export default function AltResultView({ results, modelId = null, name = null, da
       tabs={tabs}
       value={tab}
       onChange={setTab}
-      before={notices.length > 0 && <div className="mf-before alt-notices">{notices}</div>}
+      before={notices.length > 0 && <div className="mf-before alt-notices stack gap-1-5">{notices}</div>}
     >
       {body}
     </ModelTabs>
@@ -93,27 +103,29 @@ function ProbabilityTab({ results, name }) {
   const r = results;
   const prob = r.probability_plot || {};
   const traces = [];
+  // The legend in the user's units ("Temperature (°C)" over "114"), not kelvin.
+  const full = (prob.series || []).map((raw) => seriesLabel(raw, r.stresses));
+  const key = levelKey(full);
   (prob.series || []).forEach((raw, i) => {
-    // The legend in the user's units ("Temperature (°C)=114"), not kelvin.
-    const s = { ...raw, label: seriesLabel(raw, r.stresses) };
+    const s = { ...raw, label: key.labels[i] };
     const color = COLORWAY[i % COLORWAY.length];
     if (s.line) {
       traces.push({
         x: s.line.x, y: s.line.y, mode: "lines", type: "scatter",
-        line: { color, width: 2 }, name: s.label, legendgroup: `p${i}`, hoverinfo: "skip",
+        line: { color, width: 2, dash: lineDash(i) }, name: s.label, legendgroup: `p${i}`, hoverinfo: "skip",
       });
     }
     if (s.scatter) {
       traces.push({
         x: s.scatter.x, y: s.scatter.y, mode: "markers", type: "scatter",
-        marker: { color, size: 6, line: { color: SURFACE, width: 0.5 } },
+        marker: { color, size: 7, symbol: seriesSymbol(i), line: { color: SURFACE, width: 0.5 } },
         name: s.label, legendgroup: `p${i}`, showlegend: !s.line,
-        hovertemplate: `${s.label}<extra></extra>`,
+        hovertemplate: `${full[i]}<extra></extra>`,
       });
     }
   });
   const layout = {
-    margin: { t: 8, r: 12, b: 44, l: 58 },
+    margin: { r: 12, b: 44, l: 58 },
     xaxis: {
       title: { text: r.unit ? `Time (${r.unit})` : "Time" },
       tickvals: prob.x_ticks?.vals, ticktext: prob.x_ticks?.labels,
@@ -121,33 +133,27 @@ function ProbabilityTab({ results, name }) {
     },
     yaxis: {
       title: { text: "Unreliability, F(t)" },
-      tickvals: prob.y_ticks?.vals, ticktext: prob.y_ticks?.labels,
+      tickvals: prob.y_ticks?.vals, ticktext: percentTicks(prob.y_ticks?.labels),
     },
     showlegend: true,
-    legend: { x: 0, xanchor: "left", y: 1, yanchor: "top", bgcolor: legendBg() },
+    ...(key.title ? { legend: { title: { text: key.title, side: "top" } } } : {}),
   };
   const shape = shapeParam(r);
   return (
     <PlotPanel
       plot={<PlotCard><Plot fill data={traces} layout={layout} download={`${name || "Model"} — probability plot`} /></PlotCard>}
       side={(
-        <section className="gof-card mf-flex-none" aria-labelledby="alt-prob-h">
-          <div className="gofh life-card-head"><h3 className="mf-card-title" id="alt-prob-h">Reading it</h3></div>
-          <p className="mf-note">
-            Each colour is a tested level on {prob.distribution || r.distribution} paper: the points are its failures,
+        <Panel mode="inline" compact className="mf-flex-none" title="Reading it"
+               facts={[shape && { key: "shape", label: shape.label, value: formatNumber(shape.value) }]}>
+          <p className="text-muted sm mf-pad">
+            Each line is a tested level on {prob.distribution || r.distribution} paper: the points are its failures,
             the line the model's fit for it.
           </p>
-          <p className="mf-note">
+          <p className="text-muted sm mf-pad">
             <b>Parallel lines</b> mean one shape at every stress. <b>Points along their line</b> mean the
             distribution fits. Diagnostics tests both.
           </p>
-          {shape && (
-            <div className="gofr">
-              <span className="gk">{shape.label}</span>
-              <span className="gv">{formatNumber(shape.value)}</span>
-            </div>
-          )}
-        </section>
+        </Panel>
       )}
     />
   );

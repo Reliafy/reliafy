@@ -3,14 +3,19 @@ import Chip from "./ui/Chip.jsx";
 import ChoiceChips from "./ui/ChoiceChips.jsx";
 import Field from "./ui/Field.jsx";
 import Section from "./ui/Section.jsx";
-import { CloseIcon, ExpandIcon, ShrinkIcon } from "./icons.jsx";
+import Panel from "./Panel.jsx";
+import { panelMode } from "./panel.js";
 import { PanelField } from "./PanelField.jsx";
-import { Field as FormField, FormModal } from "./MaintenanceParts.jsx";
+import { Field as FormField } from "./MaintenanceParts.jsx";
+import FormModal from "./ui/FormModal.jsx";
 import {
   AP_LABEL, AP_TONE, CLASS_LABEL, RATE_FROM_LABEL, SCORES, SCORE_ENDS, SOURCE_LABEL, STATUS_LABEL, apOf, bandOf, bandWords, cmOf, cmWords, fmt3, rateOf, rateWords, rpnOf,
 } from "../fmea.js";
 import "./FmeaPanels.css";
+import { explorerCmms } from "../explorerTabs.js";
 import { Select } from "./ui/Controls.jsx";
+import EmptyState from "./ui/EmptyState.jsx";
+import Legend from "./ui/Legend.jsx";
 
 // The FME(C)A's parts of the Explorer's details panel (RcmWorksheet.jsx
 // Details draws them on a failure mode; AssetExplorer draws the position's):
@@ -56,12 +61,7 @@ export function FmeaGroup({ r, opts, readOnly, saved = {}, onCommit, consequence
   return (
     <Section title="FME(C)A" label="FME(C)A" className="rw-fmea">
       <div className="rw-fields">
-        {text("Cause", "cause", { area: true })}
-        {text("Local effect", "effect_local", { area: true })}
-        {text("Next higher effect", "effect_next", { area: true })}
-        {text("End effect", "effects", { area: true, help: "The RCM tab's Failure effects: the same field" })}
-        {consequence}
-        {text("Detection method", "detection_method", { area: true, help: "The current controls: how the failure or its cause would be noticed first" })}
+        {/* The scores first: they rank the row, and on a phone they were under five boxes of words. */}
         <div className="fm-scores">
           {SCORES.map((k) => (
             <PanelField key={`${r.key}:${k}`} label={SCORE_LABEL[k]} type="number" range={SCORE_RANGE} value={m[k] ?? ""} readOnly={readOnly}
@@ -73,9 +73,15 @@ export function FmeaGroup({ r, opts, readOnly, saved = {}, onCommit, consequence
         <p className="fm-preview" role="status" aria-live="polite">
           <span>RPN <b>{rpn ?? "—"}</b></span>
           <span>Action priority {ap ? <Chip tone={AP_TONE[ap]} className="rw-ap">{AP_LABEL[ap]}</Chip> : <b>—</b>}</span>
-          {bands && <span className="rw-fhelp">({bands})</span>}
-          {rpn == null && <span className="rw-fhelp">Score all three to get them.</span>}
+          {bands && <span className="rw-fhelp text-muted xs">Looked up at {bands}</span>}
+          {rpn == null && <span className="rw-fhelp text-muted xs">Score all three to get them.</span>}
         </p>
+        {text("Cause", "cause", { area: true })}
+        {text("Local effect", "effect_local", { area: true })}
+        {text("Next higher effect", "effect_next", { area: true })}
+        {text("End effect", "effects", { area: true, help: explorerCmms() ? "The RCM tab's Failure effects: the same field" : "What happens to the whole system or mission" })}
+        {consequence}
+        {text("Detection method", "detection_method", { area: true, help: "The current controls: how the failure or its cause would be noticed first" })}
         {text("Recommended action", "action", { area: true })}
         {text("Owner", "action_owner")}
         <PanelField key={`${r.key}:action_due`} label="Due" type="date" value={m.action_due ?? ""} readOnly={readOnly} optional
@@ -126,7 +132,7 @@ export function CriticalityGroup({ r, readOnly, saved = {}, onCommit }) {
         <div className="field">
           <span className="field-label">Mode criticality (Cm)</span>
           <span className="rw-fval"><b>{cm != null ? fmt3(cm) : "—"}</b></span>
-          <p className="rw-fhelp">{cm != null ? cmWords(m) : "Needs the failure rate, mode ratio, loss probability and operating time."}</p>
+          <p className="rw-fhelp text-muted xs">{cm != null ? cmWords(m) : "Needs the failure rate, mode ratio, loss probability and operating time."}</p>
         </div>
         <Field label="Severity class" saved={saved.severity_class} optional>
           {readOnly ? <span className="rw-fval">{CLASS_LABEL[m.severity_class] || "—"}</span> : (
@@ -147,6 +153,15 @@ const RANK_COLS = [
   ["operating_time", "t", "Operating time"], ["cm", "Cm", "Mode criticality"],
 ];
 
+// How many of a position's failure modes its details list, highest first, before "Show all".
+const FIRST_SHOWN = 10;
+
+// A matrix cell's failure modes by name, for its tooltip: three, then how many more.
+const namesIn = (modes) => {
+  const names = modes.map((m) => m.text || "(no description)");
+  return names.length > 4 ? `${names.slice(0, 3).join("; ")}; and ${names.length - 3} more` : names.join("; ");
+};
+
 // A position picked on the FME(C)A tab: its criticality matrix (severity
 // across, occurrence down; each cell the count of failure modes there, toned
 // by the worst action priority among them, which the tooltip says too), the
@@ -155,42 +170,28 @@ const RANK_COLS = [
 export function FmeaPositionPanel({ row, summary, phone, headingRef, onClose, onSelect, expanded = false, onExpand = null, onCollapse = null }) {
   const canExpand = !phone && onExpand && onCollapse;
   const name = row.ref.name || "(no name)";
-  const { matrix, ranked, counts, own, cr, inside } = summary;
+  const { matrix, first, ranked, counts, own, cr, inside } = summary;
+  const [allFirst, setAllFirst] = useState(false);
   const where = inside ? "here and in the positions inside" : "here";
   return (
-    <aside className={"rw-panel fm-pos" + (phone ? " sheet" : "") + (expanded ? " is-expanded" : "")} aria-label="Details"
-           onKeyDown={(e) => {
-             if (e.key !== "Escape" || e.defaultPrevented) return;
-             e.stopPropagation();
-             if (expanded && canExpand) onCollapse();
-             else onClose();
-           }}>
-      <div className="rw-panel-top">
-        <div className="rw-panel-head">
-          <div className="rw-panel-kind">Position · FME(C)A</div>
-          <div className="rw-panel-btns">
-            {canExpand && (expanded ? (
-              <button type="button" className="ghost sm rw-x" onClick={onCollapse} title="Show the table again, with these details beside it (Esc)"
-                      aria-label="Back to table"><ShrinkIcon /></button>
-            ) : (
-              <button type="button" className="ghost sm rw-x" onClick={onExpand} title="Show these details across the table, the tree kept beside them"
-                      aria-label="Expand the details"><ExpandIcon /></button>
-            ))}
-            <button type="button" className="ghost sm rw-x" onClick={onClose} aria-label="Close the details" title="Close (Esc)"><CloseIcon /></button>
-          </div>
-        </div>
-        <h2 className="rw-panel-title" tabIndex={-1} ref={headingRef}>{name}</h2>
-        <div className="rw-chips-row">
-          <Chip tone={counts.modes && counts.scored === counts.modes ? "success" : counts.modes ? "warning" : "neutral"}>
-            {counts.modes ? `${counts.scored} of ${counts.modes} scored` : "No failure modes yet"}
-          </Chip>
-          {counts.high > 0 && <Chip tone="danger">{counts.high} high</Chip>}
-          {counts.medium > 0 && <Chip tone="warning">{counts.medium} medium</Chip>}
-          {counts.low > 0 && <Chip tone="neutral">{counts.low} low</Chip>}
-        </div>
-      </div>
-      <div className="rw-pbody">
-        <Section title="Criticality matrix" label="Criticality matrix"
+    <Panel mode={panelMode({ phone, expanded })} className="fm-pos" ariaLabel="Details" escIgnore=""
+           kind="Position · FME(C)A" title={name} headingRef={headingRef}
+           onExpand={canExpand ? onExpand : null} onCollapse={canExpand ? onCollapse : null} onClose={onClose}
+           status={<>
+             <Chip tone={counts.modes && counts.scored === counts.modes ? "success" : counts.modes ? "warning" : "neutral"}>
+               {counts.modes ? `${counts.scored} of ${counts.modes} scored` : "No failure modes yet"}
+             </Chip>
+             {counts.high > 0 && <Chip tone="danger">{counts.high} high</Chip>}
+             {counts.medium > 0 && <Chip tone="warning">{counts.medium} medium</Chip>}
+             {counts.low > 0 && <Chip tone="neutral">{counts.low} low</Chip>}
+           </>}>
+        {!counts.modes && !explorerCmms() && (
+          <p className="text-muted m-0">
+            Add a function from the position's ⋯, then its failure modes under it. A worksheet can't be imported here; cells
+            copied from one of its rows paste across a failure mode's row.
+          </p>
+        )}
+        <Panel.Section title="Criticality matrix" label="Criticality matrix"
                  tip={`Severity across, low to high (the severity classes when every scored mode has one); occurrence down, high at the top. Each cell counts the failure modes ${where}, toned by the worst action priority among them.`}>
           {matrix.scored ? (
             <div className="maint-scroll">
@@ -207,7 +208,7 @@ export function FmeaPositionPanel({ row, summary, phone, headingRef, onClose, on
                       <th scope="row" title={o.title}>{o.label}</th>
                       {matrix.cols.map((c, j) => {
                         const cell = matrix.cells[i][j];
-                        const words = cell.n ? `${cell.n} failure mode${cell.n === 1 ? "" : "s"}: ${c.title.toLowerCase()}, ${o.title.toLowerCase()}${cell.worst ? `; worst action priority ${AP_LABEL[cell.worst]}` : ""}` : "";
+                        const words = cell.n ? `${cell.n} failure mode${cell.n === 1 ? "" : "s"}: ${c.title.toLowerCase()}, ${o.title.toLowerCase()}${cell.worst ? `; worst action priority ${AP_LABEL[cell.worst]}` : ""}. ${namesIn(cell.modes)}` : "";
                         return (
                           <td key={c.id} className={"fm-cell" + (cell.worst ? ` ap-${cell.worst}` : "") + (cell.n ? " has" : "")} title={words || undefined}>
                             {cell.n ? <span>{cell.n}<span className="sr-only">, {words}</span></span> : ""}
@@ -220,29 +221,53 @@ export function FmeaPositionPanel({ row, summary, phone, headingRef, onClose, on
               </table>
             </div>
           ) : (
-            <p className="rw-fhelp">No failure mode {where} has both a severity and an occurrence score yet.</p>
+            <p className="rw-fhelp text-muted xs">No failure mode {where} has both a severity and an occurrence score yet.</p>
           )}
-          <p className="fm-legend rw-fhelp" aria-hidden="true">
-            {/* Each swatch stays with its word when the line wraps. */}
-            <span className="fm-key"><span className="fm-swatch ap-H" /> High</span>
-            <span className="fm-key"><span className="fm-swatch ap-M" /> Medium</span>
-            <span className="fm-key"><span className="fm-swatch ap-L" /> Low</span>
-            {matrix.byClass && <span className="fm-key-note">Columns are severity classes.</span>}
-          </p>
-        </Section>
-        <Section title="Item criticality (Cr)" label="Item criticality">
-          <dl className="rw-card rw-dcard">
-            <div><dt>This position</dt><dd><b>{own.cr != null ? fmt3(own.cr) : "—"}</b>{own.modes ? <span className="rw-fhelp"> · {own.scored} of {own.modes} scored</span> : null}</dd></div>
-            {inside && <div><dt>With what's inside</dt><dd><b>{cr ? fmt3(cr.cr) : "—"}</b></dd></div>}
-            {cr && Object.keys(cr.byClass).length > 0 && (
-              <div><dt>By class</dt><dd>{["I", "II", "III", "IV"].filter((c) => cr.byClass[c] != null).map((c) => `${c} ${fmt3(cr.byClass[c])}`).join(" · ")}</dd></div>
-            )}
-          </dl>
-          {ranked.length ? (
+          {/* The cells' tones, the same tokens as .fm-matrix td.ap-*. Hidden: each cell says its tone in words. */}
+          <Legend className="fm-legend" aria-hidden="true" items={[
+            { label: "High", shape: "square", size: "lg", color: "var(--danger-bg)", border: "var(--danger)" },
+            { label: "Medium", shape: "square", size: "lg", color: "var(--warning-bg)", border: "var(--warning-border)" },
+            { label: "Low", shape: "square", size: "lg", color: "var(--bg-surface)", border: "var(--border)" },
+          ]} note={matrix.byClass ? "Columns are severity classes." : null} />
+        </Panel.Section>
+        {first.length > 1 && (
+          <Panel.Section title="Highest first" label="Failure modes, highest first" tip={`The scored failure modes ${where}, by action priority, then RPN (S × O × D). Action priority goes by severity first, then occurrence, then detection, so a High can have a lower RPN than a Medium.`}>
             <div className="maint-scroll">
+              <table className="table table-numbers table-compact" aria-label="Failure modes by action priority, then RPN">
+                <thead><tr><th scope="col">Failure mode</th><th scope="col" className="num" abbr="Risk priority number">RPN</th><th scope="col">Priority</th></tr></thead>
+                <tbody>
+                  {(allFirst ? first : first.slice(0, FIRST_SHOWN)).map((m) => (
+                    <tr key={m.id}>
+                      <td>
+                        {onSelect ? <button type="button" className="link fm-first-nm" onClick={() => onSelect(m.id)}>{m.text || "(no description)"}</button> : m.text}
+                        <span className="text-muted xs td-sub">{[m.at, `S ${m.severity} · O ${m.occurrence} · D ${m.detection}`].filter(Boolean).join(" · ")}</span>
+                      </td>
+                      <td className="num">{m.rpn}</td>
+                      <td>{m.ap ? <Chip tone={AP_TONE[m.ap]}>{AP_LABEL[m.ap]}</Chip> : "—"}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+            {first.length > FIRST_SHOWN && !allFirst && (
+              <button type="button" className="link sm" onClick={() => setAllFirst(true)}>Show all {first.length}</button>
+            )}
+          </Panel.Section>
+        )}
+        <Panel.Section title="Item criticality (Cr)" label="Item criticality">
+          <Panel.Facts label="Item criticality" className="fm-cr" facts={[
+            { label: "This position", value: own.cr != null ? fmt3(own.cr) : "—", bound: own.modes ? `${own.scored} of ${own.modes} scored` : null },
+            own.ratioTotal != null && { label: "Mode ratios (α), total", value: fmt3(own.ratioTotal), bound: own.ratioNote },
+            inside && { label: "With what's inside", value: cr ? fmt3(cr.cr) : "—" },
+            cr && Object.keys(cr.byClass).length > 0 && {
+              label: "By class", value: ["I", "II", "III", "IV"].filter((c) => cr.byClass[c] != null).map((c) => `${c} ${fmt3(cr.byClass[c])}`).join(" · "),
+            },
+          ]} />
+          {ranked.length ? (
+            <div className="maint-scroll fm-rank-box">
               {/* Two lines a failure mode, its name over its figures: seven columns side by side
                   left the name a few characters a line in the panel beside the table. */}
-              <table className="fm-rank" aria-label="Failure modes by criticality, highest first">
+              <table className="table table-numbers table-compact" aria-label="Failure modes by criticality, highest first">
                 <thead>
                   <tr>
                     <th scope="col">Class</th>
@@ -264,10 +289,9 @@ export function FmeaPositionPanel({ row, summary, phone, headingRef, onClose, on
                 ))}
               </table>
             </div>
-          ) : <p className="rw-fhelp">No failure mode {where} has the four criticality figures (λ, α, β, t) yet.</p>}
-        </Section>
-      </div>
-    </aside>
+          ) : <p className="rw-fhelp text-muted xs">No failure mode {where} has the four criticality figures (λ, α, β, t) yet.</p>}
+        </Panel.Section>
+    </Panel>
   );
 }
 
@@ -282,9 +306,9 @@ export function AssignFailureModal({ row, failures, onClose, onAssign }) {
   useEffect(() => { first.current?.focus(); }, []);
   return (
     <FormModal title="Assign to a functional failure" submitLabel="Assign" pendingLabel="Assigning…" onClose={onClose}
-               canSubmit={!!to}
+               canSubmit={!!to} missing={to ? null : failures.length ? "Pick the functional failure they go under." : "Add a functional failure to this function first."}
                onSubmit={async () => { await onAssign(to); }}>
-      <p className="lib-date">
+      <p className="text-muted">
         {n === 1 ? "The failure mode" : `The ${n} failure modes`} under “{row.ref.function_text || "this function"}” with no functional failure yet
         {n === 1 ? " goes" : " go"} under the one you choose. Scores, effects and decisions stay with {n === 1 ? "it" : "them"}.
       </p>
@@ -295,7 +319,7 @@ export function AssignFailureModal({ row, failures, onClose, onAssign }) {
           </Select>
         </FormField>
       ) : (
-        <p className="lib-date">This function has no functional failure yet. Add one first (the row's menu: Add a functional failure…).</p>
+        <EmptyState inline>This function has no functional failure yet. Add one first (the row's menu: Add a functional failure…).</EmptyState>
       )}
     </FormModal>
   );

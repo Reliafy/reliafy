@@ -31,6 +31,8 @@ Grouped by area:
     # ingest
     reliafy.push_usage(fleet_id, [{"name": "Truck 07", "current_use": 12500}])
     reliafy.push_readings([{"tag": "PT-101", "value": 4.2}])
+    reliafy.push_history([{"position": "Plant 1 > Feed pump", "external_id": "10004711",
+                           "item": "KSB Etanorm 80", "fitted": "2026-11-03"}])
     reliafy.push_snapshot({"tag": "pump.vib", "time": "2026-11-03T10:00:00Z",
                            "sample_rate": 3200, "axes": {"X": [0.01, -0.03]}})
 
@@ -50,8 +52,8 @@ from reliafy import config as _saved
 
 __version__ = "0.12.7"
 __all__ = ["configure", "default_client", "call", "Client", "models", "data", "strategy", "fleet", "ReliafyError",
-           "ServerTooOld", "push", "push_params", "push_usage", "push_readings", "push_snapshot", "push_lives",
-           "push_measurements"]
+           "ServerTooOld", "push", "push_params", "push_usage", "push_readings", "push_history",
+           "push_snapshot", "push_lives", "push_measurements"]
 
 _DEFAULT_BASE = "https://reliafy.com"
 
@@ -152,6 +154,12 @@ def push_usage(fleet_id: str, rows=None, *, csv: str | None = None, file: str | 
 def push_readings(rows=None, *, csv: str | None = None, file: str | None = None) -> dict:
     """Readings for Reliafy Maintenance's measurement points: rows of {tag, value, time?}."""
     return default_client().push_readings(rows, csv=csv, file=file)
+
+
+def push_history(rows=None, *, csv: str | None = None, file: str | None = None, profile=None,
+                 dry_run: bool = False) -> dict:
+    """History for Reliafy Maintenance from another system: see Client.push_history."""
+    return default_client().push_history(rows, csv=csv, file=file, profile=profile, dry_run=dry_run)
 
 
 def push_snapshot(snapshot=None, *, file: str | None = None, snapshots=None) -> dict:
@@ -308,11 +316,16 @@ def fleet_forecast(fleet_id: str) -> dict:
 
 
 def optimal_replacement(distribution: str, params, planned_cost: float,
-                        unplanned_cost: float, *, unit: str | None = None) -> dict:
-    """Cost-optimal preventive-replacement interval from a distribution + params."""
+                        unplanned_cost: float, *, unit: str | None = None,
+                        current_interval: float | None = None) -> dict:
+    """Cost-optimal preventive-replacement interval from a distribution + params.
+
+    ``current_interval``: the replacement age in use now, in the same unit; ``current`` then
+    gives its cost rate and how far that is above the lowest one."""
     return _request("POST", "/api/v1/strategy/optimal-replacement", {
         "distribution_id": distribution, "params": list(params),
         "planned_cost": planned_cost, "unplanned_cost": unplanned_cost, "unit": unit,
+        **({} if current_interval is None else {"current_interval": current_interval}),
     })
 
 
@@ -332,7 +345,8 @@ def demonstration_test(reliability: float | None = None, *, confidence: float = 
                        mtbf: float | None = None, design_reliability: float | None = None,
                        design_mtbf: float | None = None, producer_risk: float | None = None,
                        unit: str | None = None, b_life: float | None = None,
-                       shape_interval: list[float] | None = None) -> dict:
+                       shape_interval: list[float] | None = None, finished: bool | None = None,
+                       test_time: float | None = None) -> dict:
     """Plan a reliability demonstration test: the units to test (or, given
     ``units``, the test time per unit) to show ``reliability`` over a mission
     at ``confidence`` with at most ``failures`` failures. ``test_multiple``
@@ -343,12 +357,17 @@ def demonstration_test(reliability: float | None = None, *, confidence: float = 
     chooses the failures allowed itself. ``b_life`` (10 for B10) with
     ``mission_time`` plans for "B10 ≥ mission_time" instead of
     ``reliability``; ``shape_interval`` ([lower, upper], β's interval) adds
-    ``shape_sensitivity``, with a warning when β is too poorly known."""
+    ``shape_sensitivity``, with a warning when β is too poorly known.
+
+    ``finished=True`` reads a test that is over instead: ``failures`` among
+    ``units`` (or, with ``method="mtbf"``, in ``test_time`` of total test
+    time) give the reliability or MTBF shown at ``confidence``, the best
+    estimate and, with a target, the confidence in it."""
     body = {"reliability": reliability, "confidence": confidence, "mission_time": mission_time,
             "failures": failures, "test_multiple": test_multiple, "shape": shape,
             "units": units, "method": method, "mtbf": mtbf, "design_reliability": design_reliability,
             "design_mtbf": design_mtbf, "producer_risk": producer_risk, "unit": unit,
-            "b_life": b_life, "shape_interval": shape_interval}
+            "b_life": b_life, "shape_interval": shape_interval, "finished": finished, "test_time": test_time}
     return _request("POST", "/api/v1/strategy/demonstration-test",
                     {k: v for k, v in body.items() if v is not None})
 

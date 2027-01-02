@@ -43,7 +43,7 @@ def replay():
     from backend.db import get_db
     from backend.maintenance.service import PROJECTION_VERSION, PROJECTORS
     from backend.maintenance.store import GraphStore, MongoEventLog, SqliteEventLog, open_sqlite
-    from backend.routers.maintenance import _use_mongo
+    from backend.maintenance.runtime import _use_mongo
 
     log = MongoEventLog(get_db()) if _use_mongo() else SqliteEventLog(open_sqlite(config.MAINTENANCE_DB_PATH))
     store = GraphStore(":memory:", PROJECTORS, log, version=PROJECTION_VERSION)

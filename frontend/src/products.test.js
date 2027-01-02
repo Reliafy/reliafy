@@ -1,8 +1,8 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
-  buildProblem, designActions, explorerHere, hoursText, isDesignScope, itemTreePath, productViewPath, productPath,
-  itemsBuiltText, productRbds, productTab, productTreeIds, scopeTree,
+  buildItems, buildProblem, builtText, designActions, explorerHere, hoursText, isDesignScope, itemTreePath, productViewPath, productPath,
+  itemsBuiltText, productRbds, productTab, productTreeIds, scopeTree, serialsOf, serialsText,
 } from "./products.js";
 
 // A plant, a product's design (d…) and an item's tree built from it (b…).
@@ -44,6 +44,22 @@ test("designs and built trees are left out of the whole Explorer, and shown alon
   assert.equal(scopeTree(null), null);
 });
 
+test("a build takes one serial, several one per line, or a run with its zeros kept", () => {
+  assert.deepEqual(serialsOf(" 0010 "), ["0010"]);
+  assert.deepEqual(serialsOf("ET4-001 to ET4-004"), ["ET4-001", "ET4-002", "ET4-003", "ET4-004"]);
+  assert.deepEqual(serialsOf("ET4-098 to 101"), ["ET4-098", "ET4-099", "ET4-100", "ET4-101"]);
+  assert.deepEqual(serialsOf("A1\nB2, A1;C3\n"), ["A1", "B2", "C3"]);
+  // Not a run: another prefix, or backwards. It's one serial, as typed.
+  assert.deepEqual(serialsOf("AB-1 to CD-4"), ["AB-1 to CD-4"]);
+  assert.deepEqual(serialsOf("0015 to 0010"), ["0015 to 0010"]);
+  assert.equal(buildProblem("1 to 51"), "At most 50 at a time.");
+  assert.equal(buildProblem("1 to 50"), null);
+  const counts = { positions: 4 };
+  assert.equal(builtText({ name: "Tug · 1", serial: "1", serials: ["1"], counts }), "Built Tug · 1: 4 positions, with the item (serial 1) fitted at the top.");
+  assert.equal(builtText({ serials: ["T1", "T2", "T3"], counts }), "Built 3 items (T1, T2 and T3): 4 positions each, with the item fitted at the top.");
+  assert.equal(serialsText(serialsOf("1 to 9")), "1, 2, … and 9");
+});
+
 test("on a design no failure report is filed", () => {
   assert.equal(isDesignScope(scopeTree(data, "d"), "d"), true);
   assert.equal(isDesignScope(scopeTree(data, "b"), "b"), false);
@@ -57,12 +73,16 @@ test("the product's own row offers Build an item…, first; the rows inside don'
   const actions = [{ id: "tree-new" }, { id: "report-new" }, { id: "tree-rename" }];
   const product = { type: "pos", key: "d", ref: { design: true } };
   const inside = { type: "pos", key: "d1", ref: { in_design: true } };
-  assert.deepEqual(designActions(actions, true, { row: product }).map((a) => a.id), ["build-item", "tree-new", "tree-rename"]);
+  assert.deepEqual(designActions(actions, true, { row: product }).map((a) => a.id), ["build-item", "design-apply", "design-revise", "tree-new", "tree-rename"]);
   assert.equal(designActions(actions, true, { row: product })[0].label, "Build an item…");
   assert.deepEqual(designActions(actions, true, { row: inside }).map((a) => a.id), ["tree-new", "tree-rename"]);
   // View only: there, greyed with the reason.
   const greyed = designActions(actions, true, { row: product, viewOnly: "View only." })[0];
   assert.deepEqual([greyed.id, greyed.disabled, greyed.reason], ["build-item", true, "View only."]);
+  // The tabs with a short menu of their own offer it alone.
+  assert.deepEqual(buildItems(true, { row: product }).map((a) => a.id), ["build-item"]);
+  assert.deepEqual(buildItems(true, { row: product, viewOnly: "View only." })[0].reason, "View only.");
+  assert.deepEqual([buildItems(true, { row: inside }), buildItems(false, { row: product })], [[], []]);
   // Not a design (an item's tree): never.
   assert.equal(designActions(actions, false, { row: product }), actions);
 });
@@ -78,6 +98,10 @@ test("words: hours with their unit, a serial needed", () => {
   assert.equal(hoursText(null), "—");
   assert.equal(buildProblem("  "), "Give the item's serial number.");
   assert.equal(buildProblem("0010"), null);
+  // FLT-J02: Check is greyed until a date is set or Date unknown ticked, and now says so beside it.
+  assert.equal(buildProblem("0010", { dated: false }), "Say when it was built, or tick Date unknown.");
+  assert.equal(buildProblem("", { dated: false }), "Give the item's serial number, and say when it was built or tick Date unknown.");
+  assert.equal(buildProblem("0010", { dated: true }), null);
 });
 
 test("a product's RBDs: made from its structure, or named after it", () => {
@@ -115,8 +139,8 @@ test("a product's own row offers Build an item… first, greyed when view only; 
   // A copy of the withdrawn sample still flagged (sample) reads like any other product.
   const flagged = { type: "pos", key: "d", ref: { name: "Survey rig (sample)", design: { rev: "C", sample: true } } };
   const own = { type: "pos", key: "d", ref: { name: "Survey rig", design: { rev: "C" } } };
-  assert.deepEqual(designActions(actions, true, { row: flagged }).map((a) => a.id), ["build-item", "tree-new"]);
-  assert.deepEqual(designActions(actions, true, { row: own }).map((a) => a.id), ["build-item", "tree-new"]);
+  assert.deepEqual(designActions(actions, true, { row: flagged }).map((a) => a.id), ["build-item", "design-apply", "design-revise", "tree-new"]);
+  assert.deepEqual(designActions(actions, true, { row: own }).map((a) => a.id), ["build-item", "design-apply", "design-revise", "tree-new"]);
   // Inside the design (not the product's own row): never.
   assert.deepEqual(designActions(actions, true, { row: { type: "pos", ref: { in_design: true } } }).map((a) => a.id), ["tree-new"]);
   const greyed = designActions(actions, true, { row: own, viewOnly: "View only" })[0];
@@ -141,4 +165,11 @@ test("Items built says how many of the part weren't built from the design", () =
   assert.equal(itemsBuiltText(3, 3), "3 items");
   assert.equal(itemsBuiltText(0, 4), "0 built from this design · 4 more items of its part");
   assert.equal(itemsBuiltText(1, 3), "1 built from this design · 2 more items of its part");
+});
+
+test("FLT-J02: Build an item's greyed Check names its reason in the footer", async () => {
+  const { readFileSync } = await import("node:fs");
+  const src = readFileSync(new URL("./components/ProductPanels.jsx", import.meta.url), "utf8");
+  assert.match(src, /const problem = buildProblem\(serial, \{ dated: unknown \|\| !!onText \}\);/);
+  assert.match(src, /canSubmit=\{!problem\} missing=\{problem\}/);
 });

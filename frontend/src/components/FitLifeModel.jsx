@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { fitClassModel, getLibraryRecord, getLibrarySources, linkPositionModel, listModels, previewPositionFit } from "../api.js";
 import ChoiceChips from "./ui/ChoiceChips.jsx";
-import { Checkbox, Select, TextInput } from "./ui/Controls.jsx";
+import { Checkbox, Select } from "./ui/Controls.jsx";
 import { useModes } from "./ModelTable.jsx";
 import { saveErrorText } from "../confirm.js";
 import {
@@ -16,6 +16,8 @@ import { rowFromDetail } from "../libraryPicker.js";
 import "./RcmWorksheet.css";
 import "./FitLifeModel.css";
 import { classKey, classLabel } from "../positionClass.js";
+import ListSearch from "./ListSearch.jsx";
+import EmptyState from "./ui/EmptyState.jsx";
 
 // "Fit a life model…" (Life model ›) fills the Explorer's table area, the tree kept beside it
 // (Derryn, 9 Nov 2026: "It shouldn't be a modal itself, only the select life model from the
@@ -55,14 +57,14 @@ function ForPicker({ modes, value, onChange }) {
       </button>
       {open && (
         <div className="fit2-for-list" role="group" aria-label="Failure modes it's for">
-          <TextInput type="search" value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search failure modes" aria-label="Search failure modes" />
+          <ListSearch value={q} onChange={setQ} placeholder="Search failure modes" />
           <Checkbox className="ml-mode" checked={!value.length} onChange={() => onChange([])} label="All failures of this position" />
           {shown.map((m) => (
             <Checkbox key={m.id} className="ml-mode" checked={value.includes(m.id)}
                       onChange={(e) => onChange(e.target.checked ? [...value, m.id] : value.filter((x) => x !== m.id))}
                       label={m.text} />
           ))}
-          {modes?.length === 0 && <p className="rim-tquiet">No failure modes yet.</p>}
+          {modes?.length === 0 && <EmptyState inline>No failure modes yet.</EmptyState>}
         </div>
       )}
     </div>
@@ -120,7 +122,7 @@ export default function FitLifeModel({ position, start = {}, link = null, onClos
     setState((s) => ({ ...s, libCov: libCov.toSave, libMissing: libCov.missing.map((i) => i.label) }));
   }, [libSig]); // eslint-disable-line react-hooks/exhaustive-deps
   const [preview, setPreview] = useState({ data: null, refused: null, busy: false });
-  const [chart, setChart] = useState("sf");
+  const [chart, setChart] = useState(null);
   const [saving, setSaving] = useState(false);
   const [failed, setFailed] = useState(null);
   const seq = useRef(0);
@@ -149,7 +151,7 @@ export default function FitLifeModel({ position, start = {}, link = null, onClos
     return () => clearTimeout(t);
   }, [key, position.id]); // eslint-disable-line react-hooks/exhaustive-deps
   // A plain fit opens on its probability plot; one with a prior on the reliability curve.
-  useEffect(() => setChart(eff.method === "mle" ? "paper" : "sf"), [eff.method]);
+  useEffect(() => setChart(eff.method === "mle" ? "paper" : null), [eff.method]);
 
   useEffect(() => { onSaving?.(saving); }, [saving]); // eslint-disable-line react-hooks/exhaustive-deps
   const save = async () => {
@@ -207,23 +209,23 @@ export default function FitLifeModel({ position, start = {}, link = null, onClos
                 {dataOptions({ positionCounts, cls: ctx?.class_history, hasClass: !!classKey(position) })
                   .map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}
               </Select>
-              <p className="fit2-sum">
+              <p className="fit2-sum text-muted xs">
                 {state.data === "class" && cls ? `${cls.positions} positions of ${cls.name}: ${countsWords(cls)}`
                   : ctx?.counts ? countsWords(ctx.counts) : "…"}
                 {state.data === "both" && cls ? ` · prior: the class ${cls.name}'s other positions` : ""}
               </p>
               {rows.length > 0 && (
                 <div className="fit2-hist maint-scroll">
-                  <table className="ml-params">
+                  <table className="table">
                     <thead><tr><th>When</th><th>What happened</th><th className="num">Age</th><th>Counts as</th><th><span className="sr-only">Use</span></th></tr></thead>
                     <tbody>
                       {rows.map((r, i) => {
                         const h = historyRow(r, ctx.unit);
                         return (
-                          <tr key={r.fitment_id || i} className={state.exclude.has(r.fitment_id) ? "off" : undefined}>
+                          <tr key={r.fitment_id || i} className={h.none || state.exclude.has(r.fitment_id) ? "off" : undefined}>
                             <td>{h.when}</td><td>{h.what}</td><td className="num">{h.age}</td><td>{h.kind}</td>
-                            <td><Checkbox aria-label={`Use ${h.what} ${h.when}`} checked={!state.exclude.has(r.fitment_id)}
-                                          disabled={!r.fitment_id} onChange={() => toggle(r.fitment_id)} /></td>
+                            <td><Checkbox aria-label={`Use ${h.what} ${h.when}`} checked={!h.none && !state.exclude.has(r.fitment_id)}
+                                          disabled={h.none || !r.fitment_id} onChange={() => toggle(r.fitment_id)} /></td>
                           </tr>
                         );
                       })}
@@ -268,9 +270,9 @@ export default function FitLifeModel({ position, start = {}, link = null, onClos
           </div>
         </section>
         <section className="fit2-out" aria-label="The fit" aria-busy={preview.busy || undefined}>
-          <p className="fit2-sub">{METHOD_LINE[eff.method]}</p>
-          {preview.busy && <p className="rim-tquiet">Working it out…</p>}
-          {!preview.busy && wanting && <p className="rim-tquiet">{wanting}</p>}
+          <p className="fit2-sub text-muted sm">{METHOD_LINE[eff.method]}</p>
+          {preview.busy && <p className="text-muted sm wrap-anywhere m-0">Calculating…</p>}
+          {!preview.busy && wanting && <p className="text-muted sm wrap-anywhere m-0">{wanting}</p>}
           {!preview.busy && preview.refused && (
             <p className="field-error" role="alert">
               {refusalWords(preview.refused.refused)}

@@ -2,6 +2,7 @@
 roughly (and life data that treats them as ranges), replacement costs,
 warranties, document links, and the trade a task or work order needs."""
 
+from backend.maintenance import runtime as maintenance_runtime
 from datetime import date, timedelta
 
 import mongomock
@@ -287,9 +288,8 @@ def test_only_web_links_are_kept(m, url):
 
 
 def test_documents_per_target_are_limited(m, monkeypatch):
-    from backend.maintenance import service
 
-    monkeypatch.setattr(service, "MAX_DOCUMENTS_EACH", 2)
+    monkeypatch.setattr("backend.maintenance.core.dates_costs.MAX_DOCUMENTS_EACH", 2)
     pid = m.create_position("P")["id"]
     m.add_document("https://example.com/1", target_id=pid)
     m.add_document("https://example.com/2", target_id=pid)
@@ -329,7 +329,6 @@ def api(monkeypatch, tmp_path):
     from backend.auth import get_current_user
     from backend.main import app
     from backend.maintenance import photos
-    from backend.routers import maintenance as router
 
     monkeypatch.setattr(config, "AUTH_DISABLED", False)
     monkeypatch.setattr(config, "BILLING_ENABLED", False)
@@ -338,8 +337,8 @@ def api(monkeypatch, tmp_path):
     test_db = mongomock.MongoClient()["maint_fields_api"]
     monkeypatch.setattr(db, "_db", test_db)
     monkeypatch.setattr(db, "_simulated", True)
-    monkeypatch.setattr(router, "_store", GraphStore(":memory:", PROJECTORS))
-    monkeypatch.setattr(router, "_photo_store", photos.FilePhotoStore(str(tmp_path)))
+    monkeypatch.setattr(maintenance_runtime, "_store", GraphStore(":memory:", PROJECTORS))
+    monkeypatch.setattr(maintenance_runtime, "_photo_store", photos.FilePhotoStore(str(tmp_path)))
     user = {"uid": "user-f", "email": "f@example.org", "name": "F", "email_verified": True}
     test_db.users.insert_one({"_id": "user-f", "email": "f@example.org", "name": "F", "email_verified": True})
     app.dependency_overrides[get_current_user] = lambda: user

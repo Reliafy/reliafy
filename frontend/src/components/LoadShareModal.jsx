@@ -1,6 +1,8 @@
 import { useContext, useEffect, useState } from "react";
-import Modal from "./Modal.jsx";
+import FormModal from "./ui/FormModal.jsx";
 import Select from "./Select.jsx";
+import Field from "./ui/Field.jsx";
+import { TextInput } from "./ui/Controls.jsx";
 import { listModels } from "../api.js";
 import RbdMeanCheck from "./RbdMeanCheck.jsx";
 import { RbdUnitContext } from "./RbdNodes.jsx";
@@ -28,62 +30,54 @@ export default function LoadShareModal({ initial, onClose, onSubmit }) {
   const loadNum = Number(load);
   const valid = modelId && Number.isFinite(loadNum) && loadNum > 0 && kk <= nUnits;
 
-  const footer = (
-    <>
-      <span className="hint">The units share the load; survivors carry more and fail faster.</span>
-      <div className="row m-0">
-        <button className="secondary" onClick={onClose}>Cancel</button>
-        <button
-          onClick={() => valid && onSubmit({
-            model: { source: "saved", modelId }, load: loadNum, units: nUnits, k: kk,
-          })}
-          disabled={!valid}
-        >
-          Set load-sharing
-        </button>
-      </div>
-    </>
-  );
+  // With its name and unit, as every block keeps them: a model in days is converted on a diagram in hours.
+  const picked = models.find((m) => m.id === modelId);
+  const model = { source: "saved", modelId, name: picked?.name || initial?.model?.name || "",
+    unit: picked ? picked.unit || "" : initial?.model?.unit || "" };
+
+  let missing = null;
+  if (!modelId) missing = "Pick the load-life model to set load-sharing.";
+  else if (!(Number.isFinite(loadNum) && loadNum > 0)) missing = "Enter the total shared load, more than 0.";
+  else if (kk > nUnits) missing = "Units required (k) can't exceed the number of units.";
 
   return (
-    <Modal title="Load-sharing node" onClose={onClose} footer={footer}>
-      <div className="dist-field">
-        <span className="dist-label">Load-life model</span>
+    <FormModal title="Load-sharing node" submitLabel="Set load-sharing" canSubmit={!!valid} missing={missing}
+               note="The units share the load; survivors carry more and fail faster."
+               onClose={onClose}
+               onSubmit={() => { onSubmit({ model, load: loadNum, units: nUnits, k: kk }); }}>
+      <Field label="Load-life model" size="compact">
         <Select
           value={modelId}
           onChange={setModelId}
-          options={models.map((m) => ({ value: m.id, label: `${m.name} · ${m.distribution}` }))}
+          options={models.map((m) => ({ value: m.id, label: `${m.name} · ${m.distribution}`, savedAt: m.created_at }))}
           placeholder={models.length ? "Pick a saved model…" : "No saved covariate models"}
         />
-      </div>
-      <p className="hint mt-1-5">
+      </Field>
+      <p className="text-muted mt-1-5">
         Must be an <strong>accelerated-failure-time</strong> model with the{" "}
         <strong>load as its single covariate</strong> (e.g. a Weibull AFT fitted
         against a load column). Fit one under Life data → New model if you don't
         have it yet.
       </p>
-      <div className="ls-fields">
-        <label className="login-field">
-          <span>Total shared load</span>
-          <input type="number" inputMode="decimal" min="0" step="any" value={load}
-                 onChange={(e) => setLoad(e.target.value)} placeholder="e.g. 3" />
-        </label>
-        <label className="login-field">
-          <span>Number of units</span>
-          <input type="number" inputMode="numeric" min="2" step="1" value={units}
-                 onChange={(e) => setUnits(e.target.value)} />
-        </label>
-        <label className="login-field">
-          <span>Units required (k)</span>
-          <input type="number" inputMode="numeric" min="1" max={nUnits} step="1" value={k}
-                 onChange={(e) => setK(e.target.value)} />
-        </label>
+      <div className="ls-fields cluster flex-nowrap items-stretch gap-3">
+        <Field label="Total shared load" size="compact">
+          <TextInput type="number" inputMode="decimal" min="0" step="any" value={load}
+                     onChange={(e) => setLoad(e.target.value)} placeholder="e.g. 3" />
+        </Field>
+        <Field label="Number of units" size="compact">
+          <TextInput type="number" inputMode="numeric" min="2" step="1" value={units}
+                     onChange={(e) => setUnits(e.target.value)} />
+        </Field>
+        <Field label="Units required (k)" size="compact">
+          <TextInput type="number" inputMode="numeric" min="1" max={nUnits} step="1" value={k}
+                     onChange={(e) => setK(e.target.value)} />
+        </Field>
       </div>
-      {kk > nUnits && <p className="hint">k can't exceed the number of units.</p>}
+      {kk > nUnits && <p className="text-muted">k can't exceed the number of units.</p>}
       <RbdMeanCheck unit={unit} node={valid ? {
         type: "loadshare",
-        data: { label: initial?.label, model: { source: "saved", modelId }, load: loadNum, units: nUnits, k: kk },
+        data: { label: initial?.label, model, load: loadNum, units: nUnits, k: kk },
       } : null} />
-    </Modal>
+    </FormModal>
   );
 }

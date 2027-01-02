@@ -37,8 +37,10 @@ from datetime import date, timedelta
 
 from backend.maintenance import service as svc
 from backend.maintenance.service import Invalid, Maintenance
+from backend.maintenance.stock_places import StoreFinder
 from backend.services import running_clock, spares
 from backend.services import spares_year as engine
+from backend.services.excel import download_cell
 
 MAX_POSITIONS = 2000
 MAX_MONTHS = 60
@@ -47,9 +49,19 @@ DEFAULT_LEAD_DAYS = 30  # as the class forecast assumes, and says so
 SCOPES = ("position", "location", "class", "product", "workspace")
 
 
-def _seed(position_id: str) -> int:
-    """A stream per position, the same whatever the scope it's read in."""
-    return zlib.crc32(position_id.encode())
+def _seed(m: Maintenance, pos: dict, seen: dict | None = None, suffix: str = "") -> int:
+    """A stream per position, the same whatever the scope it's read in and on every run.
+
+    It hashes the position's place (the names on the way down to it, and its own), never its id:
+    ids are random, so a workspace built again (a copy, an import, tst reseeded) would draw other
+    failures and the ends of each range would move. Two positions at the same place with the same
+    name take the order they're read in (``seen`` counts them)."""
+    names = [a.get("name") or "" for a in m._position_path(pos["id"])] + [pos.get("name") or ""]
+    key = "\x1f".join(names) + suffix
+    if seen is not None:
+        seen[key] = seen.get(key, 0) + 1
+        key = f"{key}\x1e{seen[key]}"
+    return zlib.crc32(key.encode("utf-8"))
 
 
 # ---- what's in scope ------------------------------------------------------------------------
@@ -295,6 +307,7 @@ def _units(m: Maintenance, positions: list[dict], *, root, horizon_days: float, 
     end_iso = end.isoformat()
     index = m._package_index()
     units, not_forecast, not_dated = [], [], []
+    seen: dict = {}
     for pos in positions[:MAX_POSITIONS]:
         brief = {"id": pos["id"], "name": pos.get("name", "")}
         tasks = [t for t in m._tasks_on(pos["id"]) if not svc._on_event_only(t)]
@@ -302,7 +315,7 @@ def _units(m: Maintenance, positions: list[dict], *, root, horizon_days: float, 
         jobs_wanted = [t for t in tasks if _task_parts(t) or (t.get("outcome") == "fixed_interval")]
         if not fail_parts and not jobs_wanted and not include_all:
             continue
-        unit = {"id": pos["id"], "label": pos.get("name", ""), "position": brief, "seed": _seed(pos["id"]),
+        unit = {"id": pos["id"], "label": pos.get("name", ""), "position": brief, "seed": _seed(m, pos, seen),
                 "dist": None, "age": 0.0, "per_day": 0.0, "fail_parts": fail_parts, "planned": []}
         life_unit = "days"
         fitment = m.current_fitment(pos["id"])
@@ -325,7 +338,8 @@ def _units(m: Maintenance, positions: list[dict], *, root, horizon_days: float, 
             if why is None:
                 age, renewed = _renewed_age(m, pos, fitment, life_unit, per_day, age, tasks)
                 unit.update(dist=dist, age=age, per_day=per_day, model=label, unit=life_unit, rate_basis=basis,
-                            age_from=renewed)
+                            age_from=renewed,
+                            fitted_date_unknown=not renewed and fitment.get("from_precision") == svc.UNKNOWN)
             elif fail_parts or include_all:
                 not_forecast.append({"position": brief, "reason": why})
         dated, skipped = _dated_tasks(m, pos, root, start, end) if jobs_wanted else ({}, [])
@@ -368,6 +382,7 @@ def _fleet_units(m: Maintenance, top: dict, size: int, hours_per_day, horizon_da
     life by use ages ``hours_per_day``; a fixed-interval task in the design falls due every interval
     from new (by use at that rate)."""
     units, not_forecast = [], []
+    seen: dict = {}
     for pos in m._tree_positions(top["id"]):
         if pos.get("retired"):
             continue
@@ -415,9 +430,10 @@ def _fleet_units(m: Maintenance, top: dict, size: int, hours_per_day, horizon_da
                                 "label": task["name"], "task": {"id": task["id"], "name": task["name"]},
                                 "position": brief})
                 k += 1
+        seeds = [_seed(m, pos, seen, f"#{n + 1}") for n in range(size)]
         for n in range(size):
             units.append({"id": f"{pos['id']}#{n + 1}", "label": f"{pos.get('name', '')} (unit {n + 1})",
-                          "position": brief, "seed": _seed(f"{pos['id']}#{n + 1}"), "dist": dist, "age": 0.0,
+                          "position": brief, "seed": seeds[n], "dist": dist, "age": 0.0,
                           "per_day": per_day, "fail_parts": fail_parts,
                           "planned": [dict(p) for p in planned], "model": label, "unit": life_unit,
                           **({"clock": clock.to_dict()} if clock is not None and life_unit not in svc.CALENDAR_UNITS else {})})
@@ -426,8 +442,8 @@ def _fleet_units(m: Maintenance, top: dict, size: int, hours_per_day, horizon_da
 
 # ---- the parts ---------------------------------------------------------------------------------
 
-def _usable(m: Maintenance, pt: dict) -> float:
-    """Usable stock of a part: it, what supersedes it and what's interchangeable, in every store."""
+def _usable_as(m: Maintenance, pt: dict) -> list[dict]:
+    """The parts that will do for a part: it, what supersedes it and what's interchangeable."""
     chain = m._successors(pt)
     skip = {pt["id"]} | {c["id"] for c in chain}
     alts = {}
@@ -435,7 +451,37 @@ def _usable(m: Maintenance, pt: dict) -> float:
         for a in m.s.out(m.org, src["id"], "INTERCHANGEABLE"):
             if a["id"] not in skip:
                 alts[a["id"]] = a
-    return sum(m._part_brief(x)["on_hand"] for x in [pt, *chain, *alts.values()])
+    return [pt, *chain, *alts.values()]
+
+
+def _usable(m: Maintenance, pt: dict) -> float:
+    """Usable stock of a part (_usable_as), in every store."""
+    return sum(m._part_brief(x)["on_hand"] for x in _usable_as(m, pt))
+
+
+def _visit_stores(m: Maintenance, root: dict, position_ids) -> tuple[int, dict]:
+    """The stores a package's next visit takes its parts from: (how many stores there are, {position id: the
+    store's id, or None where none is set}). Its job's own choice first, when the job is raised."""
+    finder = StoreFinder(m)
+    job = m._package_state(root)["open"]
+    subjects = {pid: m.s.node(m.org, pid) for pid in position_ids if pid}
+    if job:
+        on = m.s.out(m.org, job["id"], "ON")
+        store = finder.of_job(job, on[0] if on else None)[0]
+        return len(finder.stores), dict.fromkeys(subjects, store)
+    return len(finder.stores), {pid: finder.at(node)[0] for pid, node in subjects.items()}
+
+
+def _held_at(m: Maintenance, pt: dict, store_ids) -> list[dict]:
+    """How much of a part, or of one that will do for it, each of these stores holds: [{location, quantity}]."""
+    held = dict.fromkeys(sorted(store_ids), 0.0)
+    for x in _usable_as(m, pt):
+        for st in m._stocks(x["id"]):
+            at = m.s.out(m.org, st["id"], "AT")[0]["id"]
+            if at in held:
+                held[at] += float(st.get("quantity") or 0)
+    rows = [{"location": {"id": i, "name": (m.s.node(m.org, i) or {}).get("name", "")}, "quantity": q} for i, q in held.items()]
+    return sorted(rows, key=lambda r: r["location"]["name"].lower())
 
 
 def _counted(m: Maintenance, pt: dict) -> dict:
@@ -584,7 +630,13 @@ def spares_year(m: Maintenance, scope: dict | None = None, *, months=12, service
     opts = options(service_level, lead_time_days, review_days, months)
     horizon = opts["months"] * 30.4375
     ctx = build(m, scope or {}, horizon_days=horizon, fetch=fetch, leave_out=leave_out)
-    rows = part_rows(m, ctx, opts)
+    # A lead time longer than the horizon: the stock to hold covers all of it, not just the horizon.
+    parts = [pt for pt in (m.s.node(m.org, pid, "Part") for pid in _part_ids(ctx["units"])) if pt is not None]
+    longest = max([_settings(pt, opts["service_level"], opts["lead_time_days"])["lead_time_days"] for pt in parts]
+                  + [0.0]) + opts["review_days"]
+    if longest > horizon:
+        ctx = build(m, scope or {}, horizon_days=longest, fetch=fetch, leave_out=leave_out)
+    rows = part_rows(m, {**ctx, "horizon_days": horizon}, opts)
     if not curves:
         for r in rows:
             r.pop("risk_curve", None)
@@ -597,6 +649,9 @@ def spares_year(m: Maintenance, scope: dict | None = None, *, months=12, service
         notes.append(f"No items are built from it yet: a planned fleet of {ctx['fleet_size']}, each new today.")
     if any(u.get("age_from") for u in ctx["units"]):
         notes.append("An item renewed by a fixed-interval task counts its age from its last replacement.")
+    unknown_note = svc.unknown_fit_note([u["label"] for u in ctx["units"] if u.get("fitted_date_unknown")])
+    if unknown_note:
+        notes.append(unknown_note)
     clocked = [u for u in ctx["units"] if u.get("clock")]
     if clocked:
         cont = sum(1 for u in clocked if u["clock"]["basis"] == "continuous")
@@ -624,7 +679,7 @@ def _unit_brief(u: dict) -> dict:
                         for p in u["planned"][:20]]}
 
 
-CSV_COLUMNS = ("part_number", "name", "critical", "demand_mean", "demand_p10", "demand_p90", "failures_mean",
+CSV_COLUMNS = ("part_number", "name", "critical", "demand_mean", "demand_p5", "demand_p95", "failures_mean",
                "planned_mean", "service_level", "lead_time_days", "hold", "reorder_at", "usable_now", "counted_on",
                "order_now", "next_order_qty", "next_order_by", "buy_for_year", "buy_high_case")
 
@@ -640,11 +695,12 @@ def csv_text(out: dict) -> str:
     for r in out["parts"]:
         nxt = r["order_by"][0] if r["order_by"] else {}
         d = r["demand"]
-        w.writerow([r["part"]["part_number"], r["part"]["name"], int(bool(r["critical"])), _r(d["mean"]),
-                    _r(d["p10"]), _r(d["p90"]), _r(d["failures"]), _r(d["planned"]), r["service_level"],
-                    _r(r["lead_time_days"]), _r(r["hold"]), "" if r["reorder_at"] is None else _r(r["reorder_at"]),
-                    _r(r["usable_now"]), r["counted_on"] or "", _r(r["order_now"]), _r(nxt.get("qty", "")),
-                    nxt.get("by", ""), _r(r["buy_for_year"]), _r(r["buy_high_case"])])
+        cells = [r["part"]["part_number"], r["part"]["name"], int(bool(r["critical"])), _r(d["mean"]),
+                 _r(d["low"]), _r(d["high"]), _r(d["failures"]), _r(d["planned"]), r["service_level"],
+                 _r(r["lead_time_days"]), _r(r["hold"]), "" if r["reorder_at"] is None else _r(r["reorder_at"]),
+                 _r(r["usable_now"]), r["counted_on"] or "", _r(r["order_now"]), _r(nxt.get("qty", "")),
+                 nxt.get("by", ""), _r(r["buy_for_year"]), _r(r["buy_high_case"])]
+        w.writerow([download_cell(v) for v in cells])
     return buf.getvalue()
 
 
@@ -749,13 +805,15 @@ def class_spares(m: Maintenance, name: str, positions: list[dict], periods: int,
             "short": cumulative[-1]["p90"] > have + 1e-9, "summary": words,
         }
         level = inp["service_level"]
-        protect = [spares.Demand.from_samples(engine.window(events, w, k * days, k * days + inp["window_days"]))
+        protect = [engine.count(events, w, units, pid, k * days + inp["window_days"], k * days)
+                   .with_waiting(engine.waiting(events, w, units, pid, k * days, k * days + inp["window_days"],
+                                                inp["repairable"]))
                    for k in range(periods)]
         lead = None if inp["repairable"] else [
-            spares.Demand.from_samples(engine.window(events, w, k * days, k * days + inp["lead_time_days"]))
+            engine.count(events, w, units, pid, k * days + inp["lead_time_days"], k * days)
             for k in range(periods)]
         now = spares.answer(protect[0], lead[0] if lead else None, have, level, pt.get("unit_cost"))
-        plan = [{"start": starts[k], "hold": protect[k].quantile(level),
+        plan = [{"start": starts[k], "hold": protect[k].hold(level, inp["repairable"]),
                  "reorder_at": lead[k].quantile(level) if lead else None, "expected_demand": protect[k].mean}
                 for k in range(periods)]
         if inp["repairable"]:
@@ -783,11 +841,13 @@ def class_spares(m: Maintenance, name: str, positions: list[dict], periods: int,
 # ---- a work package's next visit: its parts against stock and lead time -----------------------
 
 def package_parts(m: Maintenance, package_id: str, *, fetch=None, leave_out=(), service_level=None) -> dict:
-    """The parts the package's next visit needs (its tasks' LSA spares, and what a replacement there
-    uses), against usable stock, and when an order placed today arrives: before the visit or after,
+    """The parts the package's next visit needs (its tasks' own LSA spares and consumables, as its
+    rollup lists them), against usable stock, and when an order placed today arrives: before the visit or after,
     and the chance that what's wanted before it lands (the visit's jobs and failures everywhere the
     part is used) is more than the stock usable now. ``leave_out``: tasks taken off this visit (a
-    what-if)."""
+    what-if). ``draws_on`` on each part: what the store this visit takes its parts from holds of it (more
+    than one, where its positions draw on different stores; empty, where none is set); ``stores``: how many
+    stores there are. ``usable_now`` counts them all."""
     pkg = m._live_package(package_id)
     root = m._package_chain(pkg)[-1]
     visits = m._package_next_visits(root, 1)
@@ -805,8 +865,10 @@ def package_parts(m: Maintenance, package_id: str, *, fetch=None, leave_out=(), 
         if task is None:
             continue
         subject = svc._subject(m.s, m.org, task) or {}
-        fail = _fail_parts(m, subject["id"]) if subject.get("label") == "Position" else {}
-        parts = _task_parts(task) or (dict(fail) if task.get("outcome") == "fixed_interval" else {})
+        # Only the task's own parts (its LSA's spares and consumables), as the package's rollup lists
+        # them: a task with none needs none on this visit, never its position's parts (Dec 2026: a
+        # monthly coolant check was given the engine's oil filter, a component there).
+        parts = _task_parts(task)
         for pid, qty in parts.items():
             lines.setdefault(pid, []).append({
                 "task": {"id": tid, "name": task["name"]}, "position": {"id": subject.get("id"),
@@ -821,6 +883,8 @@ def package_parts(m: Maintenance, package_id: str, *, fetch=None, leave_out=(), 
     found = {pid: pt for pid, pt in found.items() if pt is not None}
     longest = max([_settings(pt, level, None)["lead_time_days"] for pt in found.values()] + [0.0])
     ctx = build(m, {}, horizon_days=max(longest, day + 1.0) + 1.0, fetch=fetch, leave_out=leave) if found else None
+    n_stores, store_of = _visit_stores(m, root, {j["position"]["id"] for jobs in lines.values() for j in jobs}) \
+        if found else (0, {})
     rows = []
     for pid, jobs in sorted(lines.items(), key=lambda kv: (found.get(kv[0]) or {}).get("part_number", "")):
         pt = found.get(pid)
@@ -849,7 +913,8 @@ def package_parts(m: Maintenance, package_id: str, *, fetch=None, leave_out=(), 
                      "needed": needed, "needed_most": most, "usable_now": usable, "short": most > usable + 1e-9,
                      "left_after": usable - needed, **st, "order_today_arrives": arrives,
                      "arrives_before_visit": arrives <= visit["on"],
-                     "chance_short_before_arrival": risk, **_counted(m, pt)})
+                     "chance_short_before_arrival": risk, **_counted(m, pt),
+                     "draws_on": _held_at(m, pt, {store_of.get(j["position"]["id"]) for j in jobs} - {None})})
     words = f"Next visit {engine._short(visit['on'])}: {len(rows)} part{'s' if len(rows) != 1 else ''}."
     short = [r for r in rows if r["short"]]
     if short:
@@ -857,6 +922,6 @@ def package_parts(m: Maintenance, package_id: str, *, fetch=None, leave_out=(), 
                                          f"{r['usable_now']:g} usable)" for r in short) + "."
     return {"package": {"id": root["id"], "name": root["name"], "shutdown": bool(root.get("shutdown"))},
             "visit": {"on": visit["on"], "tasks": len(visit["task_ids"])}, "today": today,
-            "leave_out": sorted(leave), "parts": rows, "summary": words,
+            "leave_out": sorted(leave), "parts": rows, "stores": n_stores, "summary": words,
             "rule": ("The chance of running out counts every use of the part before an order placed today lands "
                      "(this visit's jobs and failures wherever the part is used) against the stock usable now.")}

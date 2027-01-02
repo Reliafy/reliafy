@@ -47,6 +47,7 @@ from __future__ import annotations
 import json
 from typing import Any, Callable, Optional
 
+from backend.optional import noted
 from backend.services import import_guard, rbd_capacity, rbd_export, rbd_repeats
 from backend.services import rbd_analysis as ra
 
@@ -141,6 +142,7 @@ class _Exporter:
             try:
                 return PosteriorPredictive(rbd_export.bayes_fit(recipe))
             except Exception:  # noqa: BLE001 - the block's own parameters below, as the analysis
+                noted("services.rbd_json.dist")
                 pass
         spec = self.spec(model)
         if not spec:
@@ -224,6 +226,7 @@ class _Exporter:
             try:
                 graph = self.resolve_subsystem(sub_id)
             except Exception:  # noqa: BLE001 - treated as unresolvable
+                noted("services.rbd_json.subsystem")
                 graph = None
         if not graph:
             raise _Missing(f"“{label}”: sub-system “{name}” couldn't be read")
@@ -267,11 +270,12 @@ class _Exporter:
         ccf = []
         for group in graph.get("ccf_groups") or []:
             members = list(dict.fromkeys(m for m in (group.get("members") or []) if m in present))
-            try:
-                beta = float(group.get("beta"))
-            except (TypeError, ValueError):
+            from backend.services import rbd_ccf_models
+
+            beta = ra._group_beta(group)
+            if beta is None and not rbd_ccf_models.is_shocks(group):
                 continue
-            if len(members) >= 2 and 0.0 < beta < 1.0:
+            if len(members) >= 2 and (rbd_ccf_models.is_shocks(group) or 0.0 < beta < 1.0):
                 # As the analysis builds it (#210): the rate basis unless the
                 # group says probability, written as rbd_to_dict writes it
                 # (the basis only when it isn't RePyability's default).
@@ -374,6 +378,7 @@ def core(graph: dict, resolve_model: Optional[Callable] = None,
 
 
 def _core(graph: dict, resolve_model, resolve_subsystem) -> tuple[dict, dict, "_Exporter"]:
+    graph = rbd_capacity.with_units(graph)  # identical units with a capacity each: drawn out, as calculated
     ex = _Exporter(resolve_model, resolve_subsystem, (graph or {}).get("unit"))
     from backend.services import rbd_network
 

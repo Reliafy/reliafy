@@ -14,7 +14,7 @@ export default function Switch({ checked, onChange, label, ariaLabel, disabled, 
       aria-label={ariaLabel}
       title={title}
       disabled={disabled}
-      className={"switch" + (className ? " " + className : "")}
+      className={"plain switch" + (className ? " " + className : "")}
       onClick={() => onChange(!checked)}
     >
       <span className="switch-track" aria-hidden="true"><span className="switch-knob" /></span>

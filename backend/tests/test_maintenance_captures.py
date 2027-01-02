@@ -5,6 +5,7 @@ photos are cleaned, sound is kept as it came with its length; content is
 deleted at the end of its keep time while the record stays; a rebuilt graph
 equals the live one."""
 
+from backend.maintenance import runtime as maintenance_runtime
 import matplotlib
 
 matplotlib.use("Agg")
@@ -22,6 +23,7 @@ from PIL import Image
 from backend.maintenance import captures, photos
 from backend.maintenance.service import PROJECTORS, Invalid, LimitReached, Maintenance, NotFound
 from backend.maintenance.store import GraphStore
+from backend.tests import mongo_support
 from backend.tests.test_api_tools import A, B, _auth, env, maint  # noqa: F401 - fixtures
 from backend.tests.test_maintenance_documents import pdf
 
@@ -165,7 +167,7 @@ def test_a_photo_is_cleaned_and_shown_on_the_report(world):
     kept = Image.open(io.BytesIO(data))
     assert mime == "image/jpeg" and len(kept.getexif()) == 0 and kept.size == (1600, 1067)
     assert max(Image.open(io.BytesIO(c.served(cid, mid, "thumb")[0])).size) == photos.THUMB_PX
-    assert c.files.read(mid) is None  # the original, with its metadata, isn't kept
+    assert c.files.read(mid, UID) is None  # the original, with its metadata, isn't kept
     report = c.get(cid)
     assert report["counts"] == {"photo": 1, "audio": 0, "file": 0} and report["location"] is None
     # It is an ordinary photo: it can be shown on the pump it is of.
@@ -197,7 +199,7 @@ def test_sound_is_kept_as_it_came_with_its_length(world):
             send(c, cid, bid, bad, "audio")
         with pytest.raises(Invalid, match=words):  # asked again: the same answer, nothing to resend
             c.declare(cid, bid, kind="audio", size=len(bad), sha256=sha(bad))
-        assert c.files.read(bid) is None
+        assert c.files.read(bid, UID) is None
     assert c.get(cid)["counts"]["audio"] == 2
 
 
@@ -259,7 +261,7 @@ def test_bytes_that_all_arrived_but_were_never_recorded_are_recorded_on_the_next
     monkeypatch.setattr(photos, "clean", busy)
     with pytest.raises(photos.Busy):
         c.append(cid, mid, 0, raw)
-    assert c.files.size(mid) == len(raw) and c.get(cid)["counts"]["photo"] == 0  # kept, not recorded
+    assert c.files.size(mid, UID) == len(raw) and c.get(cid)["counts"]["photo"] == 0  # kept, not recorded
     monkeypatch.undo()
     assert c.declare(cid, mid, kind="photo", size=len(raw), sha256=sha(raw))["complete"]
     assert c.get(cid)["counts"]["photo"] == 1
@@ -272,7 +274,7 @@ def test_damaged_bytes_start_again_and_an_unreadable_photo_is_refused_for_good(w
     c.declare(cid, mid, kind="audio", size=len(raw), sha256=sha(raw))
     with pytest.raises(captures.OffsetConflict) as damaged:
         c.append(cid, mid, 0, raw[:1000] + bytes(1000))
-    assert damaged.value.received == 0 and c.files.size(mid) == 0
+    assert damaged.value.received == 0 and c.files.size(mid, UID) == 0
     assert c.append(cid, mid, 0, raw)["complete"]
 
     bad = new_id()
@@ -352,7 +354,7 @@ def test_status_keep_and_retention(world, monkeypatch):
     gone = c.get(cid)
     assert gone["expired"] and gone["notes"] == "" and gone["location"] is None and gone["media"] == []
     assert gone["status"] == "done" and gone["number"] == 1  # the record that it existed stays
-    assert c.files.content(cid) is None and c.files.read(sound) is None
+    assert c.files.content(cid, UID) is None and c.files.read(sound, UID) is None
     assert c.served(cid, sound) is None and c.served(cid, loose) is None
     assert c.photos.get(loose, "full") is None and m.photo(loose)["removed"] is True
     # The photo someone linked to the pump is still there, and only there.
@@ -371,12 +373,10 @@ def test_status_keep_and_retention(world, monkeypatch):
 
 def test_the_daily_run_expires_reports(world, monkeypatch, tmp_path):
     from backend.maintenance import daily
-    from backend.routers import field_reports
-    from backend.routers import maintenance as router
 
     m, c = world
-    monkeypatch.setattr(field_reports, "_capture_store", c.files)
-    monkeypatch.setattr(router, "_photo_store", c.photos)
+    monkeypatch.setattr(maintenance_runtime, "_capture_store", c.files)
+    monkeypatch.setattr(maintenance_runtime, "_photo_store", c.photos)
     cid = c.create(new_id(), notes="old")["id"]
     send(c, cid, new_id(), m4a(), "audio")
     fresh = c.create(new_id(), notes="new")["id"]
@@ -420,21 +420,40 @@ def test_the_stores_keep_pieces_in_order(tmp_path, make):
     store = (captures.FileCaptureStore(str(tmp_path)) if make == "file"
              else captures.MongoCaptureStore(mongomock.MongoClient()["capture_store"]))
     mid, cid = new_id(), new_id()
-    assert store.size(mid) == 0 and store.read(mid) is None
-    store.append(mid, 0, b"abc")
-    store.append(mid, 3, b"defg")
-    store.append(mid, 3, b"defg")  # the same piece again
-    assert store.size(mid) == 7 and store.read(mid) == b"abcdefg"
-    store.delete(mid)
-    assert store.size(mid) == 0 and store.read(mid) is None
-    store.put_content(cid, "org", {"notes": "n", "location": None})
-    assert store.content(cid) == {"notes": "n", "location": None}
-    assert store.contents([cid, new_id()]) == {cid: {"notes": "n", "location": None}}
-    store.delete_content(cid)
-    assert store.content(cid) is None
+    assert store.size(mid, UID) == 0 and store.read(mid, UID) is None
+    store.append(mid, UID, 0, b"abc")
+    store.append(mid, UID, 3, b"defg")
+    store.append(mid, UID, 3, b"defg")  # the same piece again
+    assert store.size(mid, UID) == 7 and store.read(mid, UID) == b"abcdefg"
+    store.delete(mid, UID)
+    assert store.size(mid, UID) == 0 and store.read(mid, UID) is None
+    store.put_content(cid, UID, {"notes": "n", "location": None})
+    assert store.content(cid, UID) == {"notes": "n", "location": None}
+    assert store.contents([cid, new_id()], UID) == {cid: {"notes": "n", "location": None}}
+    store.delete_content(cid, UID)
+    assert store.content(cid, UID) is None
     if make == "file":
         with pytest.raises(KeyError):
-            store.append("../../etc/passwd", 0, b"x")
+            store.append("../../etc/passwd", UID, 0, b"x")
+
+
+@mongo_support.needs_mongo
+def test_an_attachments_pieces_are_found_without_reading_the_others():
+    name = mongo_support.database_name()
+    db = mongo_support.client()[name]
+    try:
+        store, mid = captures.MongoCaptureStore(db), new_id()
+        for media in [new_id() for _ in range(20)] + [mid]:
+            store.append(media, UID, 0, b"abc")
+            store.append(media, UID, 3, b"defg")
+        captures.MongoCaptureStore(db)  # another process starts: the index is there already
+        read = db["maintenance_capture_files"].find(store._of(mid, UID), {"data": 0}).explain()["executionStats"]
+        assert (read["nReturned"], read["totalDocsExamined"]) == (2, 2)
+        assert store.size(mid, UID) == 7 and store.read(mid, UID) == b"abcdefg"
+        store.delete(mid, UID)
+        assert db["maintenance_capture_files"].count_documents({}) == 40
+    finally:
+        mongo_support.drop(name)
 
 
 def test_sniffing():
@@ -451,9 +470,7 @@ def test_sniffing():
 
 @pytest.fixture()
 def http(maint, monkeypatch, tmp_path):
-    from backend.routers import field_reports
-
-    monkeypatch.setattr(field_reports, "_capture_store", captures.FileCaptureStore(str(tmp_path / "captures")))
+    monkeypatch.setattr(maintenance_runtime, "_capture_store", captures.FileCaptureStore(str(tmp_path / "captures")))
     return maint
 
 
@@ -569,3 +586,23 @@ def test_the_web_inbox(http):
         assert c.get("/api/maintenance/captures").json()["reports"] == []
     finally:
         app.dependency_overrides.pop(get_current_user, None)
+
+
+def test_every_operation_in_the_app_schema_has_its_own_id():
+    """PUT and POST on /api/v1/maintenance/captures/{id} were one route with two methods, and FastAPI
+    gave both the same operation id (a duplicate in the schema, and a warning on every build)."""
+    import warnings
+    from collections import Counter
+
+    from fastapi.openapi.utils import get_openapi
+
+    from backend.main import app
+
+    with warnings.catch_warnings():
+        warnings.simplefilter("error")
+        spec = get_openapi(title="t", version="0", routes=app.routes)
+    ids = Counter(op["operationId"] for item in spec["paths"].values() for op in item.values()
+                  if isinstance(op, dict) and "operationId" in op)
+    assert [k for k, n in ids.items() if n > 1] == []
+    both = spec["paths"]["/api/v1/maintenance/captures/{capture_id}"]
+    assert {"put", "post"} <= set(both)

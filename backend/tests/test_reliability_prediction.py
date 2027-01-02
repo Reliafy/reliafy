@@ -3,6 +3,7 @@ rates (backend/services/reliability_prediction.py). The maths by hand, the
 roll-up over assemblies, a product's parts list as lines, the app's routes,
 the MCP actions (and so REST and the CLI), and the shared sample."""
 
+from backend.maintenance import runtime as maintenance_runtime
 import math
 
 import mongomock
@@ -294,7 +295,6 @@ def test_a_products_parts_list_over_the_app(monkeypatch):
     from backend.main import app
     from backend.maintenance.service import PROJECTORS, Maintenance
     from backend.maintenance.store import GraphStore
-    from backend.routers import maintenance as router
 
     monkeypatch.setattr(config, "AUTH_DISABLED", False)
     monkeypatch.setattr(config, "BILLING_ENABLED", False)
@@ -304,7 +304,7 @@ def test_a_products_parts_list_over_the_app(monkeypatch):
     monkeypatch.setattr(db, "_db", test_db)
     monkeypatch.setattr(db, "_simulated", True)
     store = GraphStore(":memory:", PROJECTORS)
-    monkeypatch.setattr(router, "_store", store)
+    monkeypatch.setattr(maintenance_runtime, "_store", store)
     test_db.users.insert_one({"_id": OWNER, "email": "a@example.com", "name": "A", "email_verified": True})
     app.dependency_overrides[get_current_user] = lambda: {"uid": OWNER, "email": "a@example.com", "name": "A",
                                                           "email_verified": True}
@@ -498,3 +498,18 @@ def test_a_quadcopter_parts_list_computes_end_to_end():
     assert {"Microcircuits (integrated circuits, memories, SAW devices)", "Motors, synchros and resolvers",
             "Printed circuit boards", "Rates you gave"} <= categories
     assert out["left_out_note"].startswith("Left out as not electronic parts (2 lines): Airframe, Propeller (×4).")
+
+
+def test_the_field_s_rate_to_set_beside_a_prediction(client):
+    from scipy.stats import chi2
+
+    got = client.get("/api/predictions/field-rate?failures=11&hours=9100000").json()
+    # 1,209 FIT, 90% two-sided 678 to 2,001: chi-square, watched for a set time.
+    assert got["rate_per_million_hours"] * 1000 == pytest.approx(1208.79, abs=0.01)
+    assert [got["lower"] * 1000, got["upper"] * 1000] == pytest.approx([chi2.ppf(0.05, 22) / 18.2e-3, chi2.ppf(0.95, 24) / 18.2e-3])
+    none = client.get("/api/predictions/field-rate?failures=0&hours=1000000").json()
+    assert none["rate_per_million_hours"] == 0 and none["lower"] == 0 and none["upper"] == pytest.approx(chi2.ppf(0.95, 2) / 2)
+    ended = client.get("/api/predictions/field-rate?failures=5&hours=1000&stopped=true").json()
+    assert ended["upper"] == pytest.approx(chi2.ppf(0.95, 10) / 2000 * 1e6)
+    for q in ("failures=1.5&hours=10", "failures=1&hours=0", "failures=-1&hours=10"):
+        assert client.get(f"/api/predictions/field-rate?{q}").status_code == 422

@@ -44,7 +44,7 @@ The notes are the part to read carefully. Two are common:
 
 - **No time unit.** Galileo and Open-PSA files often don't say what their rates
   are per. The diagram's **Unit** is then left blank. Rates in these formats are
-  usually per hour: type *Hours* in the toolbar's **Unit** box, or whatever the
+  usually per hour: press **No unit** in the toolbar and type *Hours* under **Time unit**, or whatever the
   source model used. Reliafy never rescales the parameters, so the unit only
   labels them; it has to match.
 - **A block with no non-repairable model.** A basic event with only a fixed failure
@@ -108,14 +108,23 @@ can't import honestly.
 Open-PSA and Galileo files can also come in as **fault trees** rather than
 block diagrams: press **Import** on the [Fault trees](/systems/fault-trees)
 page instead. Each top event becomes a tree, gates and basic events as they are
-in the file; a fixed probability stays a probability there. Spare gates can't
-come in as a fault tree (they're dynamic): import those files as an RBD. See
-[Build a fault tree](/guides/build-a-fault-tree).
+in the file; a fixed probability stays a probability there. An Open-PSA `not`
+comes in as a NOT gate (XOR, NAND, NOR, IFF and IMPLY are still refused). A
+Galileo file's
+spare gates come in as SPARE gates (cold, warm or hot), and its `pand` and `seq`
+gates as PAND and SEQ, so a file the RBD import refuses for those gates can come
+in as a fault tree. FDEP, PDEP, POR and MUTEX gates are refused there too, and
+repair rates are left out. See [Build a fault tree](/guides/build-a-fault-tree).
 
 **RePyability JSON**
 
 - A file you downloaded from Reliafy comes back exactly as it was: labels,
-  positions, unit, costs, safety settings and links to your saved models.
+  positions, unit, costs, safety settings and links to the workspace's saved
+  models.
+- In another workspace, a block whose saved model isn't there is linked to that
+  workspace's model of the same name, when its parameters are the same too (one
+  you copied across). With none, it keeps its parameters without a link. The
+  import notes name the blocks either way.
 - A file written by RePyability in Python comes across block by block:
   parametric life and repair models, repeated and standby nodes, common-cause
   groups, and the maintenance settings of a repairable diagram. Models Reliafy
@@ -147,14 +156,22 @@ feeding nothing connect to its output. So a plain list with no connections at
 all imports as a series system, with a note saying so.
 
 Give every block an **MTTR** (or a repair distribution) and the diagram imports
-as **Repairable**, ready for availability. Leave it out and it imports as
-non-repairable.
+as **Repairable**, ready for availability: standby, series and parallel blocks
+too. Leave it out and it imports as non-repairable. With an MTTR on only some, the
+times given are kept: switch to **Repairable** in the builder and set the rest.
+
+**A network**, whose lines work both ways (pipes, feeders, links), takes one sheet and no Connections: one row
+per line, with its **Name**, **From**, **To** (the points it joins, by any name) and its distribution. The points
+are made from those names, and a ring is fine. It opens asking whether every point stays connected; call one end
+*Input* and another *Output* to ask about those two instead. See
+[model a network](/guides/network-reliability).
 
 Your own workbook doesn't have to follow the template. If Reliafy doesn't
-recognise the layout, it asks you to map it: choose the **Blocks sheet** and its
-header row, then **Next: map columns** to say which column is which. For the
-wiring, pick a **Connections sheet**, or choose *None* to use **Feeds** /
-**Fed by** columns on the blocks sheet. Then **Import diagram**.
+recognise the layout, it asks you to map it, in place of the list of diagrams:
+choose the **Blocks sheet** and its header row, then **Next: map columns** to
+say which column is which. For the wiring, pick a **Connections sheet**, or
+choose *None* to use **Feeds** / **Fed by** columns on the blocks sheet. Then
+**Import diagram**. **Cancel**, × or Esc goes back to the list.
 
 ## Take it back out
 
@@ -162,8 +179,8 @@ Once a diagram is saved, the builder's **Save** menu offers two downloads:
 
 - **Download as RePyability JSON**: the diagram in RePyability's format. Load
   it in Python with `rbd_from_json`, or import it back into Reliafy later
-  exactly as it was. (Links to saved models come back only for someone who can
-  open those models; anyone else gets the blocks with their parameters.)
+  exactly as it was. (Links to saved models come back only in a workspace that
+  has those models; anywhere else the blocks keep their parameters.)
 - **Download as Python**: a standalone script that rebuilds and runs the
   diagram (see [build a reliability block diagram](/guides/build-an-rbd)).
 

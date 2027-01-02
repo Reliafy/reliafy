@@ -6,6 +6,8 @@
 // WorkspaceProvider sets the zone when the workspace (or its zone) changes;
 // everything else just calls workspaceToday().
 
+import { asIssued } from "./asIssued.js";
+
 let current = null;
 
 export function setWorkspaceTimeZone(zone) {
@@ -13,7 +15,8 @@ export function setWorkspaceTimeZone(zone) {
 }
 
 export function workspaceTimeZone() {
-  return current;
+  const issued = asIssued();
+  return issued ? issued.timeZone : current;
 }
 
 // The browser's own zone ("Australia/Brisbane"), offered as the suggestion.
@@ -36,6 +39,29 @@ export function isTimeZone(zone) {
   }
 }
 
+// The calendar parts of instant `d` (a Date) on `zone`'s clock: { year, month
+// (0-11), day, weekday (0 Sun-6 Sat), hour, minute }. dates.js shows instants
+// with these, so a timestamp reads on the workspace's clock.
+const PART_FORMATS = new Map();
+const WEEKDAY_INDEX = { Sun: 0, Mon: 1, Tue: 2, Wed: 3, Thu: 4, Fri: 5, Sat: 6 };
+export function partsIn(zone, d) {
+  const timeZone = isTimeZone(zone) ? zone : "UTC";
+  let f = PART_FORMATS.get(timeZone);
+  if (!f) {
+    f = new Intl.DateTimeFormat("en-US", {
+      timeZone, year: "numeric", month: "numeric", day: "numeric", weekday: "short",
+      hour: "2-digit", minute: "2-digit", hourCycle: "h23",
+    });
+    PART_FORMATS.set(timeZone, f);
+  }
+  const got = {};
+  for (const p of f.formatToParts(d)) got[p.type] = p.value;
+  return {
+    year: Number(got.year), month: Number(got.month) - 1, day: Number(got.day), weekday: WEEKDAY_INDEX[got.weekday],
+    hour: Number(got.hour) % 24, minute: Number(got.minute),
+  };
+}
+
 // The ISO day ("2026-10-15") it is in `zone` (UTC when unset or unknown) at `now`.
 export function todayIn(zone, now = new Date()) {
   const timeZone = isTimeZone(zone) ? zone : "UTC";
@@ -46,9 +72,9 @@ export function todayIn(zone, now = new Date()) {
   return `${get("year")}-${get("month")}-${get("day")}`;
 }
 
-// Today in the active workspace.
-export function workspaceToday(now = new Date()) {
-  return todayIn(current, now);
+// Today in the active workspace; in an issue of a report, the day it was issued.
+export function workspaceToday(now = null) {
+  return (now == null && asIssued()?.today) || todayIn(current, now || new Date());
 }
 
 // The clock time ("14:05", 24-hour) it is in `zone` (UTC when unset) at `now`.

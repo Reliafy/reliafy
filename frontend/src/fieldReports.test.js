@@ -7,9 +7,9 @@ test("lengths read as a clock", () => {
 });
 
 test("what a report holds, in words", () => {
-  assert.equal(contentsText({ counts: { photo: 2, audio: 1, file: 0 }, audio_seconds: 12.4 }), "2 photos, 1 recording (0:12)");
-  assert.equal(contentsText({ counts: { photo: 1, audio: 0, file: 2 } }), "1 photo, 2 files");
-  assert.equal(contentsText({ counts: { photo: 0, audio: 0, file: 0 } }), "");
+  assert.equal(contentsText({ photos: ["a", "b"], sounds: 1, files: 0 }), "2 photos, 1 recording");
+  assert.equal(contentsText({ photos: ["a"], sounds: 0, files: 2 }), "1 photo, 2 files");
+  assert.equal(contentsText({ photos: [], sounds: 0, files: 0 }), "");
 });
 
 test("attachments still on the phone are said plainly", () => {

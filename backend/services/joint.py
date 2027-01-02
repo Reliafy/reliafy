@@ -39,6 +39,7 @@ from backend.schema import Model
 from backend.services import compute_core, compute_queue
 from backend.services import datasets as datasets_service
 from backend.services import rbd_jobs as rbd_jobs_service
+from backend.optional import left_out
 
 logger = logging.getLogger(__name__)
 
@@ -105,6 +106,8 @@ def spec_from(body: dict) -> dict:
         "hazard_covariates": body.get("hazard_covariates"),
         "path_covariates": body.get("path_covariates"),
         "c_invert": bool(body.get("c_invert")),
+        **({"c_map": _status_words(body.get("c_map"))} if body.get("c_map") else {}),
+        **({"leave_out_late": True} if body.get("leave_out_late") else {}),
         "path_model": path,
         "link": link,
         "exposure_above": level,
@@ -112,6 +115,18 @@ def spec_from(body: dict) -> dict:
         "marker": (body.get("marker") or "").strip() or (body.get("readings_mapping") or {}).get("value") or "",
         "marker_unit": (body.get("marker_unit") or "").strip(),
     }
+
+
+def _status_words(value) -> dict:
+    """A status read by words: ``{word: 0 | 1}`` (0 failed, 1 still running)."""
+    if not isinstance(value, dict):
+        raise FitError("c_map gives each status word its code: {\"failed\": 0, \"running\": 1}.")
+    out = {}
+    for word, code in value.items():
+        if code not in (0, 1, "0", "1"):
+            raise FitError(f"'{word}' must mean failed (0) or still running (1).")
+        out[str(word)] = int(code)
+    return out
 
 
 def _outcome_rows(table, mapping: dict):
@@ -144,7 +159,8 @@ def items_for(db, spec: dict, owners) -> tuple[list, dict]:
     """The units of a spec's dataset, grouped (:func:`joint.build_items`)."""
     life, readings = frames_for(db, spec, owners)
     return joint.build_items(life, readings, spec.get("mapping") or {}, spec.get("readings_mapping") or {},
-                             spec.get("covariates") or [], bool(spec.get("c_invert")))
+                             spec.get("covariates") or [], bool(spec.get("c_invert")), spec.get("c_map"),
+                             leave_out_late=bool(spec.get("leave_out_late")))
 
 
 def check(db, body: dict, owners) -> dict:
@@ -316,6 +332,7 @@ def live(model: Model):
         try:
             jm.unit = str(model.results["unit"]).strip()
         except Exception:  # noqa: BLE001 - a label only
+            left_out("joint.live")
             pass
     _LIVE[model.id] = (fp, jm)
     while len(_LIVE) > _LIVE_MAX:
@@ -344,28 +361,49 @@ def unit_inputs(model: Model, unit_id: str) -> dict:
     return inp
 
 
-def unit_view(model: Model, unit_id: str) -> dict:
+def _horizons(model: Model, live_model, within=None, only: bool = False) -> dict:
+    """The model's horizons, led by the reader's own stretch when one is given (``joint.with_own``)."""
+    r = model.results or {}
+    h = r.get("horizons") or joint.horizons(
+        r.get("unit") or "", float(live_model.params[live_model.parameter_names.index("alpha")]))
+    return joint.with_own(h, within, r.get("unit") or "", only=only)
+
+
+def risk_within(model: Model, within) -> dict:
+    """The running units' risk over a stretch the reader gives, highest first, as Risk now lists it:
+    ``{horizons, risk}``."""
+    jm = live(model)
+    h = _horizons(model, jm, within, only=True)
+    rows = (model.results or {}).get("risk") or []
+    return {"horizons": h, "risk": joint.risk_over(jm, (model.serialized or {}).get("units") or {}, rows, h["values"])}
+
+
+def unit_view(model: Model, unit_id: str, within=None) -> dict:
     """A fitted running unit's updating prediction (``joint.unit_view``)."""
     inp = unit_inputs(model, unit_id)
-    out = joint.unit_view(live(model), inp.get("covariates"), inp.get("markers"), inp.get("age"),
-                          (model.results or {}).get("unit") or "", (model.results or {}).get("horizons"),
+    jm = live(model)
+    out = joint.unit_view(jm, inp.get("covariates"), inp.get("markers"), inp.get("age"),
+                          (model.results or {}).get("unit") or "", _horizons(model, jm, within),
                           life_bound=True)
     return {"unit_id": str(unit_id), "source": "fitted", **out}
 
 
 def predict(model: Model, body: dict) -> dict:
     """The prediction of a unit given by its values: ``{"age", "markers":
-    [[age, value], ...], "covariates": {name: value}}``."""
+    [[age, value], ...], "covariates": {name: value}, "within"?: a stretch of its own to look ahead}``.
+    ``fitted_to`` in the answer: the last age in the data the model was fitted to, so a prediction from an earlier
+    age can say the model knows what came after it."""
     body = body or {}
     age = body.get("age")
     try:
         age = None if age is None or age == "" else float(age)
     except (TypeError, ValueError) as exc:
         raise FitError("The unit's age must be a number (since new).") from exc
-    out = joint.unit_view(live(model), body.get("covariates") or {}, body.get("markers") or [], age,
-                          (model.results or {}).get("unit") or "", (model.results or {}).get("horizons"),
+    jm = live(model)
+    out = joint.unit_view(jm, body.get("covariates") or {}, body.get("markers") or [], age,
+                          (model.results or {}).get("unit") or "", _horizons(model, jm, body.get("within")),
                           life_bound=True)
-    return {"unit_id": None, "source": "entered", **out}
+    return {"unit_id": None, "source": "entered", "fitted_to": joint.last_age(model.results), **out}
 
 
 def export_python(db, model: Model, owners) -> tuple[str, str]:

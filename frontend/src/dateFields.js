@@ -39,6 +39,12 @@ export function parseDayText(text, { loose = false, year = null } = {}) {
     if (y.length === 2 && loose) return 2000 + Number(y);
     return null;
   };
+  // Digits only, day first (#1013): 02032026 (ddmmyyyy), or 020326 (ddmmyy) once it's left.
+  m = /^(\d{2})(\d{2})(\d{4})$/.exec(s) || (loose ? /^(\d{2})(\d{2})(\d{2})$/.exec(s) : null);
+  if (m) {
+    const y = yearOf(m[3]);
+    return y == null ? null : isoOf(y, Number(m[2]), Number(m[1]));
+  }
   m = /^(\d{1,2})[/.\- ](\d{1,2})(?:[/.\- ](\d{2}|\d{4}))?$/.exec(s);
   if (m) {
     const y = yearOf(m[3]);

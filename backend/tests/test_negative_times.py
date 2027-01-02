@@ -109,6 +109,7 @@ def test_preview_names_the_rows_below_0_and_at_0():
     assert out["low_rows"][1]["negative"] == 0
     text = fitting.preview(b"name,hours\na,1\nb,2\n", distinct=True)
     assert text["low_rows"][0] is None
+    assert text["totals"] == [None, 3.0]  # what each column's rows add up to
 
 
 # ---- every other Kaplan-Meier path: the same refusal, rows named -----------------------

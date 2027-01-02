@@ -6,6 +6,7 @@ import { useAppConfig } from "../ConfigProvider.jsx";
 import { decideOAuthRequest, getOAuthRequest } from "../api.js";
 import { MCP_CONTACT } from "../appConfig.js";
 import Loading from "../components/ui/Loading.jsx";
+import Callout from "../components/ui/Callout.jsx";
 
 // OAuth consent: an app (Claude on the web/desktop/mobile, Claude Code, or
 // another MCP client) asks to use Reliafy on the user's behalf. The backend
@@ -68,7 +69,7 @@ export default function OAuthConsent() {
 
   const next = encodeURIComponent(pathname + search);
   const brand = (
-    <div className="login-brand">
+    <div className="login-brand cluster flex-nowrap gap-3">
       <Logo size={34} />
       <span className="brand-name">Reliafy</span>
     </div>
@@ -82,7 +83,7 @@ export default function OAuthConsent() {
         <div className="login-card">
           {brand}
           <h1 className="login-h1">Reliafy's MCP connector isn't switched on</h1>
-          <p className="login-sub">
+          <p className="login-sub text-muted">
             The MCP connector is available on request: email{" "}
             <a href={`mailto:${MCP_CONTACT}`}>{MCP_CONTACT}</a>.
           </p>
@@ -98,7 +99,7 @@ export default function OAuthConsent() {
         <div className="login-card">
           {brand}
           <h1 className="login-h1">This request has expired</h1>
-          <p className="login-sub">
+          <p className="login-sub text-muted">
             Connection requests are valid for 10 minutes and can be used once.
             Go back to the app you were connecting (for example Claude) and
             start again.
@@ -129,13 +130,13 @@ export default function OAuthConsent() {
         <div className={"consent-redirect consent-redirect-top" + (info.loopback ? " warn" : "")}>
           {firstParty ? (
             <>
-              <div className="consent-redirect-label">After you approve, you'll be sent back to</div>
+              <div className="text-muted xs">After you approve, you'll be sent back to</div>
               <div className="consent-redirect-host">the Reliafy app on this phone</div>
               <p>Only approve if you just pressed Sign in in the Reliafy app.</p>
             </>
           ) : info.loopback ? (
             <>
-              <div className="consent-redirect-label">You'll be sent back to an app on this computer</div>
+              <div className="text-muted xs">You'll be sent back to an app on this computer</div>
               <div className="consent-redirect-host">{info.redirect_host}</div>
               <p>
                 Only approve if you just started this from Claude Code (or
@@ -145,7 +146,7 @@ export default function OAuthConsent() {
             </>
           ) : (
             <>
-              <div className="consent-redirect-label">After you decide, you'll be sent back to</div>
+              <div className="text-muted xs">After you decide, you'll be sent back to</div>
               <div className="consent-redirect-host">{hostLabel}</div>
               {info.hosted_claude && info.redirect_host && info.redirect_host !== hostLabel && (
                 <p>Address: <code>{info.redirect_host}</code></p>
@@ -154,7 +155,7 @@ export default function OAuthConsent() {
           )}
         </div>
 
-        <p className="login-sub">
+        <p className="login-sub text-muted">
           {firstParty ? (
             <>This is Reliafy's own app. It uses your account the way the web app does.</>
           ) : info.client_kind === "cimd" && info.client_host ? (
@@ -173,7 +174,7 @@ export default function OAuthConsent() {
             <li>create, edit and delete models, datasets and RBDs in your workspace</li>
             <li>create read-only share links to your items</li>
           </ul>
-          <p className="muted-line">
+          <p className="text-muted sm">
             It can't see your password or change your plan or billing.
             Disconnect it any time in Settings → Connected apps.
           </p>
@@ -181,18 +182,18 @@ export default function OAuthConsent() {
 
         {user ? (
           <>
-            <p className="consent-who">
+            <p className="consent-who text-muted sm">
               Signed in as <b>{user.email || user.displayName}</b>
               {" · "}
-              <button type="button" className="consent-link" onClick={() => signOut()}>
+              <button type="button" className="plain consent-link" onClick={() => signOut()}>
                 Not you?
               </button>
             </p>
-            {error && <div className="error mt-0">{error}</div>}
-            <p className="consent-who">
+            {error && <Callout tone="danger" className="mt-0">{error}</Callout>}
+            <p className="consent-who text-muted sm">
               Approving sends you to <b className="consent-host-inline">{info.loopback ? info.redirect_host : hostLabel}</b>.
             </p>
-            <div className="consent-actions">
+            <div className="consent-actions actions items-stretch">
               <button type="button" className="secondary" disabled={busy} onClick={() => decide(false)}>
                 Deny
               </button>
@@ -203,15 +204,15 @@ export default function OAuthConsent() {
           </>
         ) : (
           <>
-            <p className="consent-who">Sign in to Reliafy to continue.</p>
-            <div className="consent-actions">
+            <p className="consent-who text-muted sm">Sign in to Reliafy to continue.</p>
+            <div className="consent-actions actions items-stretch">
               <Link className="cta cta-solid" to={`/login?next=${next}`}>Sign in</Link>
               <Link className="cta cta-ghost" to={`/login?signup&next=${next}`}>Create an account</Link>
             </div>
           </>
         )}
 
-        <p className="login-legal">
+        <p className="login-legal text-muted xs">
           See how Reliafy handles your data in the <Link to="/privacy">Privacy Policy</Link>.
         </p>
       </div>

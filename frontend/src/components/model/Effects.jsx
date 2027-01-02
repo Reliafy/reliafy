@@ -1,16 +1,20 @@
 // The Effects tab (regressions, covariates that change over time, condition
 // and life): what changes the life. A chart of each covariate's ratio with
-// its 90% interval (a "forest" chart: 1 means no effect), each effect in
-// words, and a panel with the baseline the ratios multiply.
+// its 90% interval (a "forest" chart, with a reference line at 1), each effect
+// as a labelled figure, and a panel with the baseline the ratios multiply.
+import { Link } from "react-router-dom";
+import cx from "../../cx.js";
 import Plot from "../Plot.jsx";
 import CiNote from "../CiNote.jsx";
 import { paramView } from "../LifeSummary.jsx";
 import { PlotCard, PlotPanel, ScrollCard } from "./ModelLayouts.jsx";
+import Panel from "../Panel.jsx";
+import { GroupCurvesCard, hasGroupCurves } from "./GroupCurves.jsx";
 import { ACCENT, DATA_INK, logTicks, referenceShape } from "../../plotTheme.js";
-import { formatNumber } from "../../format.js";
-import { SHARED_SHAPE_NOTE, chartRow, dataWords, effectText, forestRows } from "../../modelFrame.js";
+import { formatBound, formatCount, formatNumber, formatPercent } from "../../format.js";
+import { SHARED_SHAPE_NOTE, bothWaysRows, chartRow, dataWords, effectText, forestRows } from "../../modelFrame.js";
 import { fmtP } from "../RegressionChecks.jsx";
-import { LEVEL_TEXT, ciPct, levelPct } from "../../levels.js";
+import { LEVEL_TEXT, ciLevelOf, ciPct } from "../../levels.js";
 import { unitInText } from "../unitText.js";
 
 const sentence = (s) => (s ? s[0].toUpperCase() + s.slice(1) : s);
@@ -19,6 +23,7 @@ const sentence = (s) => (s ? s[0].toUpperCase() + s.slice(1) : s);
 // ratio, a lower failure rate for a hazard ratio.
 const AXIS_TITLE = {
   "time ratio": "Time ratio: the life ×",
+  "odds ratio of ever failing": "Odds ratio of ever failing ×",
   "odds ratio": "Odds ratio: the odds of having failed ×",
   "hazard ratio": "Hazard ratio: the failure rate ×",
 };
@@ -26,7 +31,7 @@ const AXIS_TITLE = {
 export function ForestChart({ rows, ratioLabel, name, download }) {
   const additive = rows.some((r) => r.additive);
   const shown = rows.map(chartRow).filter((r) => (additive ? r.value != null : r.ratio != null && r.ratio > 0));
-  if (!shown.length) return <p className="muted-line">No covariate effects to chart.</p>;
+  if (!shown.length) return <p className="text-muted">No covariate effects to chart.</p>;
   const across = shown.some((r) => r.across);
   const label = (r) => (r.across ? r.label : r.unit ? `${r.label || r.name} (per ${r.unit})` : r.label || r.name);
   const point = (r) => (additive ? r.value : r.ratio);
@@ -70,27 +75,25 @@ export function ForestChart({ rows, ratioLabel, name, download }) {
     <>
       <Plot fill data={[trace]} layout={layout} download={download || `${name || "Model"} — effects`} />
       {across && (
-        <p className="mf-note">
+        <p className="text-muted sm mf-pad">
           Each number is drawn across its data's range, lowest to highest value, so the effects share one scale.
-          The effect per +1 is in words below.
+          The ratio per +1 is listed below.
         </p>
       )}
     </>
   );
 }
 
-// The effects in words, with the p-value where the fit gives one.
-function EffectWords({ rows, ratioLabel, readings }) {
-  const items = readings?.length
-    ? readings.map((r) => ({ key: r.name, text: r.text }))
-    : rows.map((r) => ({ key: r.name, text: effectText(r, ratioLabel), p: r.p }));
-  if (!items.length) return <p className="mf-note">This model has no covariates.</p>;
+// Each effect as a labelled figure, with the p-value where the fit gives one.
+function EffectWords({ rows, ratioLabel }) {
+  const items = rows.map((r) => ({ key: r.name, text: effectText(r, ratioLabel), p: r.p }));
+  if (!items.length) return <p className="text-muted sm mf-pad">This model has no covariates.</p>;
   return (
     <ul className="mf-effects-words">
       {items.map((it) => (
         <li key={it.key}>
           {it.text}
-          {it.p != null && <span className="mf-effect-p"> p {it.p < 0.001 ? "" : "= "}{fmtP(it.p)}.</span>}
+          {it.p != null && <span className="text-muted sm"> · p {it.p < 0.001 ? "" : "= "}{fmtP(it.p)}</span>}
         </li>
       ))}
     </ul>
@@ -103,28 +106,29 @@ const hasStandardErrors = (result) =>
 
 // Where the only covariate splits the data into groups: are they really
 // different? The log-rank test on the data, and each group's median life.
-export function GroupTest({ test, unit }) {
+export function GroupTest({ test, unit, datasetId = null }) {
   if (!test) return null;
   const u = unitInText(unit);
   return (
-    <section className="gof-card mf-flex-none" aria-labelledby="mf-group-test">
-      <div className="gofh"><h3 className="mf-card-title" id="mf-group-test">Do the groups really differ?</h3></div>
-      <p className="mf-note">{test.text}</p>
-      <div className="gofr">
-        <span className="gk">Log-rank test</span>
-        <span className="gv">χ² {formatNumber(test.statistic, { sig: 3 })}, {test.dof} d.f., p {test.p_value < 0.001 ? "" : "= "}{fmtP(test.p_value)}</span>
-      </div>
-      {(test.groups || []).map((g) => (
-        <div className="gofr" key={g.group}>
-          <span className="gk">{test.column} {g.group}</span>
-          <span className="gv-col">
-            <span className="gv">median {g.median != null ? `${formatNumber(g.median)}${u ? ` ${u}` : ""}` : "not reached"}</span>
-            <span className="param-ci">{g.failures} of {g.units} failed</span>
-          </span>
-        </div>
-      ))}
-      <p className="mf-note">{test.method}</p>
-    </section>
+    <Panel mode="inline" compact className="mf-flex-none" title="Log-rank test by group"
+           facts={[
+             { key: "logrank", label: "Log-rank test",
+               value: <>χ² {formatNumber(test.statistic, { sig: 3 })}, {test.dof} d.f., p {test.p_value < 0.001 ? "" : "= "}{fmtP(test.p_value)}</> },
+             ...(test.groups || []).map((g) => ({
+               key: `g-${g.group}`, label: `${test.column} ${g.group}`,
+               value: `median ${g.median != null ? `${formatNumber(g.median)}${u ? ` ${u}` : ""}` : "not reached"}`,
+               bound: `${g.failures} of ${g.units} failed`,
+             })),
+           ]}>
+      {datasetId && (
+        <p className="sm mf-pad">
+          <Link to={`/data/${datasetId}?compare=${encodeURIComponent(test.column)}&run=1`}>
+            See each group's share failed by an age, and a Weibull of its own
+          </Link>
+        </p>
+      )}
+      {test.method && <p className="text-muted sm mf-pad">{test.method}</p>}
+    </Panel>
   );
 }
 
@@ -134,83 +138,121 @@ const baseOf = (result) => ({
 
 // The panel beside the chart: the baseline the ratios multiply, the data,
 // a frailty model's spread between groups.
-function EffectsPanel({ result, split }) {
+function EffectsPanel({ result, split, datasetId }) {
   const params = result.params || [];
   const base = baseOf(result);
   const data = result.tvc
-    ? `${result.tvc.items?.toLocaleString()} items over ${result.tvc.rows?.toLocaleString()} rows`
-      + (result.tvc.failures != null ? `, ${result.tvc.failures.toLocaleString()} failures` : "")
+    ? `${formatCount(result.tvc.items)} items over ${formatCount(result.tvc.rows)} rows`
+      + (result.tvc.failures != null ? `, ${formatCount(result.tvc.failures)} failures` : "")
     : dataWords(result, split);
   const f = result.frailty;
   return (
     <>
-      <GroupTest test={result.group_test} unit={result.unit} />
-      <div className="gof-card">
-        <div className="gofh">{params.length ? "Baseline (every covariate at 0)" : "Model"}</div>
-        {params.map((p) => {
-          const v = paramView(base, p);
-          return (
-            <div className="gofr" key={p.name}>
-              <span className="gk">{v.label}</span>
-              <span className="gv-col">
-                <span className="gv">{v.value}</span>
-                {v.ci && <span className="param-ci">{ciPct(result)} {v.ci}</span>}
-              </span>
-            </div>
-          );
-        })}
-        {!params.length && (
-          <div className="gofr"><span className="gk">Baseline</span><span className="gv">none (semi-parametric)</span></div>
-        )}
-        {data && <div className="gofr"><span className="gk">Data</span><span className="gv">{data}</span></div>}
-      </div>
-      {f && (
-        <div className="gof-card">
-          <div className="gofh">Group effect</div>
-          <div className="gofr"><span className="gk">Grouped by</span><span className="gv">{f.group_column} · {f.n_groups} groups</span></div>
-          <div className="gofr">
-            <span className="gk" title="How much the groups' hidden multipliers vary">Spread θ</span>
-            <span className="gv-col">
-              <span className="gv">{formatNumber(f.theta)}</span>
-              {f.theta_ci && <span className="param-ci">{levelPct(f.theta_ci_level ?? 0.95)} {formatNumber(f.theta_ci[0])}–{formatNumber(f.theta_ci[1])}</span>}
-            </span>
-          </div>
-          {f.reading && <p className="mf-note">{f.reading}</p>}
-        </div>
+      <GroupTest test={result.group_test} unit={result.unit} datasetId={datasetId} />
+      <Panel mode="inline" compact title={params.length ? "Baseline (every covariate at 0)" : "Model"}
+             facts={[
+               ...params.map((p) => {
+                 const v = paramView(base, p);
+                 return { key: p.name, label: v.label, value: v.value, bound: formatBound(null, { lower: p.ci?.[0], upper: p.ci?.[1] }, { level: ciLevelOf(result) }) || null };
+               }),
+               !params.length && { key: "baseline", label: "Baseline", value: "none (semi-parametric)" },
+               data && { key: "data", label: "Data", value: data },
+             ]} />
+      {result.cure?.cured_at_defaults != null && (
+        <Panel mode="inline" compact title="Share that never fails"
+               facts={[
+                 { key: "cured", label: "At the covariate defaults", value: formatPercent(result.cure.cured_at_defaults) },
+                 result.cure.susceptible_at_defaults != null && {
+                   key: "susceptible", label: "Share that can ever fail", value: formatPercent(result.cure.susceptible_at_defaults),
+                   bound: result.cure.susceptible_ci
+                     ? formatBound(null, { lower: result.cure.susceptible_ci[0], upper: result.cure.susceptible_ci[1] },
+                       { level: result.cure.susceptible_ci_level ?? 0.9, fmt: (v) => formatPercent(v) }) || null
+                     : null,
+                 },
+                 ...(result.cure.covariates || []).map((c) => ({ key: `cov-${c.name}`, label: c.name, value: formatNumber(c.value) })),
+               ]} />
       )}
+      {f && (
+        <Panel mode="inline" compact title="Group effect"
+               facts={[
+                 { key: "by", label: "Grouped by", value: `${f.group_column} · ${f.n_groups} groups` },
+                 { key: "theta", label: <span title="How much the groups' hidden multipliers vary">Spread θ</span>, value: formatNumber(f.theta),
+                   bound: f.theta_ci ? formatBound(null, { lower: f.theta_ci[0], upper: f.theta_ci[1] }, { level: f.theta_ci_level ?? 0.95 }) || null : null },
+               ]}>
+        </Panel>
+      )}
+      {result.se_note && <p className="life-method text-muted xs">{result.se_note}</p>}
       <CiNote params={params} note={result.ci_note} level={ciPct(result)} />
-      <p className="life-method">
-        {result.effect === "aft" || result.ratio_label === "time ratio"
-          ? "A time ratio of 2 doubles the life; 0.5 halves it (the item ages twice as fast)."
-          : result.ratio_label === "odds ratio"
-          ? "An odds ratio of 2 doubles the odds of having failed by any age; 0.5 halves them."
-          : result.ratio_label
-          ? "A hazard ratio of 2 doubles the failure rate at any moment; 0.5 halves it."
-          : "Additive effects: each coefficient adds to the failure rate."}
-        {" "}{hasStandardErrors(result)
+      <p className="life-method text-muted xs">
+        {hasStandardErrors(result)
           ? "Every coefficient, with its standard error and p-value, is in the Data tab."
           : "Every coefficient, with its interval, is in the Data tab."}
       </p>
-      {params.length > 1 && !result.tvc && <p className="life-method">{SHARED_SHAPE_NOTE}</p>}
+      {params.length > 1 && !result.tvc && <p className="life-method text-muted xs">{SHARED_SHAPE_NOTE}</p>}
     </>
   );
 }
 
-export default function Effects({ result, name, split }) {
+// A cure regression: each covariate acts on two parts, each with its own ratio, so each part
+// gets its own chart and its own list (the chance of ever failing; the life of the units that can).
+const CURE_PARTS = [
+  ["incidence", "Chance of ever failing"],
+  ["life", "Life of the units that can fail"],
+];
+
+function CureEffects({ result, name, split, datasetId }) {
   const rows = forestRows(result);
+  const labels = result.ratio_labels || {};
+  const parts = CURE_PARTS.map(([id, title]) => [id, title, rows.filter((r) => r.part === id)]).filter(([, , r]) => r.length);
   return (
     <PlotPanel
       plot={
-        <PlotCard title={result.ratio_label ? `Each covariate's ${result.ratio_label}, with its ${ciPct(result)} interval` : `Each covariate's effect, with its ${ciPct(result)} interval`}>
-          <ForestChart rows={rows} ratioLabel={result.ratio_label} name={name || result.distribution} />
-        </PlotCard>
+        <>
+          {parts.map(([id, title, partRows]) => (
+            <PlotCard key={id} title={`${title}: each covariate's ${labels[id]}, with its ${ciPct(result)} interval`}>
+              <ForestChart rows={partRows} ratioLabel={labels[id]} name={`${name || result.distribution} — ${title.toLowerCase()}`} />
+            </PlotCard>
+          ))}
+        </>
       }
       below={
-        <ScrollCard title="In words" className="mf-effects-table">
-          <EffectWords rows={rows} ratioLabel={result.ratio_label} readings={result.tvc?.readings} />
+        <ScrollCard title="Each effect" className="mf-effects-card">
+          {parts.map(([id, title, partRows]) => (
+            <div key={id}>
+              <p className="text-muted sm mf-pad">{title}</p>
+              <EffectWords rows={partRows} ratioLabel={labels[id]} />
+            </div>
+          ))}
         </ScrollCard>
       }
-      side={<EffectsPanel result={result} split={split} />}
+      side={<EffectsPanel result={result} split={split} datasetId={datasetId} />}
+    />
+  );
+}
+
+export default function Effects({ result, name, split, datasetId = null, modelId = null }) {
+  if (result.cure) return <CureEffects result={result} name={name} split={split} datasetId={datasetId} />;
+  const rows = bothWaysRows(forestRows(result));
+  // One category: its groups' curves first, and the few ratios in the height they need.
+  const curves = hasGroupCurves(result, modelId);
+  const inWords = (
+    <ScrollCard title="Each effect" className="mf-effects-card">
+      <EffectWords rows={rows} ratioLabel={result.ratio_label} />
+    </ScrollCard>
+  );
+  return (
+    <PlotPanel
+      plot={
+        <>
+          {curves && <GroupCurvesCard result={result} name={name} modelId={modelId} />}
+          <PlotCard className={curves ? cx("mf-forest", rows.length > 3 && "mf-forest-tall") : undefined}
+                    title={result.ratio_label ? `Each covariate's ${result.ratio_label}, with its ${ciPct(result)} interval` : `Each covariate's effect, with its ${ciPct(result)} interval`}>
+            <ForestChart rows={rows} ratioLabel={result.ratio_label} name={name || result.distribution} />
+          </PlotCard>
+        </>
+      }
+      below={curves ? null : inWords}
+      side={<><EffectsPanel result={result} split={split} datasetId={datasetId} />{curves && inWords}</>}
     />
   );
 }
@@ -227,23 +269,23 @@ export function JointEffects({ results, name }) {
         </PlotCard>
       }
       below={
-        <ScrollCard title="In words" className="mf-effects-table">
+        <ScrollCard title="Each effect" className="mf-effects-card">
           {rows.length ? (
-            <ul className="mf-effects-words">{rows.map((r) => <li key={r.name}>{r.text}</li>)}</ul>
-          ) : <p className="mf-note">No risk coefficients.</p>}
+            <ul className="mf-effects-words">{rows.map((r) => <li key={r.name}>{effectText(r, "hazard ratio")}</li>)}</ul>
+          ) : <p className="text-muted sm mf-pad">No risk coefficients.</p>}
         </ScrollCard>
       }
       side={
         <>
-          <div className="gof-card">
-            <div className="gofh">The risk part</div>
-            <div className="gofr"><span className="gk">Reading</span><span className="gv">{results.marker || "reading"}{results.marker_unit ? ` (${results.marker_unit})` : ""}</span></div>
-            <div className="gofr"><span className="gk">Covariates</span><span className="gv">{(results.hazard_covariates || results.covariates || []).join(", ") || "none"}</span></div>
-            <div className="gofr"><span className="gk">Baseline</span><span className="gv">Weibull</span></div>
-          </div>
-          <p className="life-method">
-            A hazard ratio of 2 doubles the failure rate at any moment; 0.5 halves it. The reading's ratio is per
-            unit of the reading; a covariate's is at the same reading. Every parameter is in the Data tab.
+          <Panel mode="inline" compact title="The risk part"
+                 facts={[
+                   { key: "reading", label: "Reading", value: `${results.marker || "reading"}${results.marker_unit ? ` (${results.marker_unit})` : ""}` },
+                   { key: "covariates", label: "Covariates", value: (results.hazard_covariates || results.covariates || []).join(", ") || "none" },
+                   { key: "baseline", label: "Baseline", value: "Weibull" },
+                 ]} />
+          <p className="life-method text-muted xs">
+            The reading's ratio is per unit of the reading; a covariate's is at the same reading. Every parameter is
+            in the Data tab.
           </p>
         </>
       }

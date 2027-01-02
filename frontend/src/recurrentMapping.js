@@ -12,6 +12,9 @@
 import { guessUnit } from "./datasetGuess.js";
 import { ROLES, missingFor, withZ } from "./datasetReading.js";
 import { codedStatus, unitColumnProblem } from "./readingCodes.js";
+import { roundSig } from "./format.js";
+import { pickValue } from "./lifeData.js";
+import { roleName, roleNames } from "./roleNames.js";
 
 const words = (name) => String(name ?? "").replace(/([a-z])([A-Z])/g, "$1 $2").replace(/[_\-.()/#:]+/g, " ")
   .replace(/\s+/g, " ").trim().toLowerCase();
@@ -50,24 +53,24 @@ export function guessRecurrentMapping(columns, { dtypes = null, preview = [] } =
 
 // The warning the Data step shows while no end of record is mapped.
 export const NO_RECORD_END = "No end of record is given, so each system's record will be taken to end at its "
-  + "last failure (failure-terminated), which makes failures look closer together at the end than they were if "
-  + "the test ran on. Enter when the test ended below, or map tr, the column that says how far each item's "
-  + "record goes, or add a row for each item's end of record, flagged 1 in c.";
+  + "last failure, which makes failures look closer together at the end than they were if it ran on. Enter when "
+  + "the record ended below, or pick the column that says how far each item's record goes (tr).";
 
 // A dataset's ``last_recurrent_mapping`` (how its newest repairable model read
 // the columns) as { mapping, unit, from }, or null when it doesn't fit these
 // columns: a refit from a saved dataset starts there, not from a fresh guess.
 export function savedRecurrentMapping(saved, columns) {
   const m = saved?.mapping;
-  if (!m || !m.i || !m.x) return null;
+  if (!m || !m.x || !(m.i || m.one_stream)) return null;
   const have = new Set(columns || []);
   const keys = ["i", "x", "c", "n", "tl", "tr", "mode", "ws", "we"];
   const fields = keys.filter((k) => typeof m[k] === "string" && m[k]);
   const z = Array.isArray(m.z) ? m.z.filter(Boolean) : [];
   if ([...fields.map((k) => m[k]), ...z].some((c) => !have.has(c))) return null;
+  const meant = m.c && m.c_map ? { c_map: m.c_map } : m.c && m.c_invert ? { c_invert: true } : {};
   return {
     mapping: { i: "", x: "", c: "", n: "", tl: "", tr: "", mode: "", ...Object.fromEntries(fields.map((k) => [k, m[k]])),
-               ...(z.length ? { z } : {}) },
+               ...meant, ...(!m.i ? { one_stream: true } : {}), ...(z.length ? { z } : {}) },
     unit: saved.unit || "",
     from: saved.model_name || "",
   };
@@ -97,9 +100,15 @@ export const RECURRENT_NONE = {
 // [{ row, text, note? }] (``note``: said, but doesn't stop Next).
 export function recurrentIssues(map, windows = "", recordEnd = "", datasetEnd = null) {
   const out = [];
-  if (!map.i && !map.one_stream) out.push({ row: "i", text: "Pick i: the column saying which item each row belongs to." });
-  if (!map.x) out.push({ row: "x", text: "Pick x: the column with the value at each failure." });
-  if (map.i && map.x && map.i === map.x) out.push({ row: "x", text: "x and i are the same column: pick a different one for each." });
+  if (!map.i && !map.one_stream) out.push({ row: "i", text: `Pick a column for ${roleName("i")}: which item each row belongs to.` });
+  if (!map.x) out.push({ row: "x", text: pickValue("events") });
+  if (map.i && map.x && map.i === map.x) out.push({ row: "x", text: `${roleNames(["x", "i"], "events")} are the same column: pick a different one for each.` });
+  // Counts at inspections: x is each inspection's time, n the failures it found; no status or record ends.
+  if (map.panel) {
+    if (!map.n) out.push({ row: "n", text: `Pick a column for ${roleName("n", "events")}: the failures each inspection found since the one before.` });
+    if (map.c || map.tr || map.tl) out.push({ row: map.c ? "c" : map.tr ? "tr" : "tl", text: "Counts at inspections take no status, start or end of record: each system is watched to its last inspection. Leave them out of the reading." });
+    return out;
+  }
   if (out.length === 0 && !map.tr && !map.c && !(map.ws && map.we) && !String(windows || "").trim()
       && !String(recordEnd ?? "").trim() && !(datasetEnd > 0)) {
     out.push({ row: "tr", text: NO_RECORD_END, note: true });
@@ -115,12 +124,43 @@ export function recordEndIssue(value) {
   return Number.isFinite(n) && n > 0 ? null : "Enter the time the test stopped, above 0.";
 }
 
+// Each system's own end of record as it's typed ({ system: text }): { ends } ({ system: number }) once every one is
+// there, else { issue } in words.
+export function ownRecordEnds(typed, systems) {
+  const ends = {};
+  const without = [];
+  for (const sid of systems || []) {
+    const v = String(typed?.[sid] ?? "").trim();
+    if (!v) without.push(sid);
+    else if (recordEndIssue(v)) return { issue: `${sid}: enter the time its record ran to, above 0.` };
+    else ends[sid] = Number(v);
+  }
+  if (!without.length) return { ends };
+  const named = without.length > 3 ? `${without.slice(0, 3).join(", ")} and ${without.length - 3} more` : without.join(", ");
+  return { issue: `Give every system the time its record ran to. Still empty: ${named}.` };
+}
+
+// How many systems had no failures, as typed: a whole number, or blank for none. What's wrong with it, or null.
+export function eventFreeIssue(value) {
+  const v = String(value ?? "").trim();
+  if (!v) return null;
+  const n = Number(v);
+  return Number.isInteger(n) && n >= 0 && n <= 2000 ? null : "Enter a whole number, up to 2,000.";
+}
+
 // The column fields a repairable fit is sent as (api.js recurrentForm):
 // [[field, value]], in order: i, x, the optional modifiers, the covariates.
 export function recurrentFields(mapping) {
   const out = [["i", mapping.i], ["x", mapping.x]];
   if (!mapping.i && mapping.one_stream) out.push(["one_stream", "true"]);
-  ["c", "n", "tl", "tr", "t", "mode", "ws", "we", "downtime", "cost"].forEach((k) => { if (mapping[k]) out.push([k, mapping[k]]); });
+  if (mapping.panel) out.push(["panel", "true"]);
+  // Ids typed two ways read as one system, and how many systems had no failures (so have no row).
+  if (mapping.i && mapping.same_ids) out.push(["same_ids", "true"]);
+  if (Number(mapping.event_free) > 0) out.push(["event_free", String(mapping.event_free)]);
+  ["c", "n", "tl", "tr", "t", "mode", "ws", "we", "downtime", "cost", "block"].forEach((k) => { if (mapping[k]) out.push([k, mapping[k]]); });
+  // What the status column's values mean, where they aren't the codes themselves.
+  if (mapping.c && mapping.c_map) out.push(["c_map", JSON.stringify(mapping.c_map)]);
+  else if (mapping.c && mapping.c_invert) out.push(["c_invert", "true"]);
   (mapping.z || []).forEach((col) => out.push(["z", col]));
   return out;
 }
@@ -131,20 +171,24 @@ export function recurrentFields(mapping) {
 //   - i, x, c, n, tl, tr and the failure mode e (sent as ``mode``); the
 //     covariates (the reading's Z) only for the covariate models
 //     (recurrentWithCovariates), so the other models' requests are as before;
-//   - ``status``: readingCodes.codedStatus (this fit reads c as 0/1 codes);
+//   - ``c_map`` or ``c_invert``: what c's values mean, where they're words or
+//     1 = a failure ("end of record" and the like the server reads itself);
+//   - ``status``: readingCodes.codedStatus (a 0/1 column that says the same is
+//     used in their place);
 //   - ``missing``: what the reading lacks for this model, in words (no i: a
-//     repairable model follows each system), or a status or unit column this
-//     fit can't read; null when it can be fitted.
+//     repairable model follows each system), or a unit column this fit can't
+//     read; null when it can be fitted.
 export function recurrentMappingFromReading(r, facts = {}, nRows = 0) {
   if (!r) return null;
-  const status = codedStatus(r, facts, nRows, "0 = a failure, 1 = the end of the record");
+  const { words, flipped, ...status } = codedStatus(r, facts, nRows);
   const mapping = {
     i: r.i || "", x: r.x || "", c: status.c, n: r.n || "", tl: r.tl || "", tr: r.tr || "", mode: r.e || "",
+    ...(words ? { c_map: words } : flipped ? { c_invert: true } : {}),
     // No item column, every row one stream (one fleet, one system): the fit reads it as one system.
     ...(!r.i && r.one_stream ? { one_stream: true } : {}),
   };
   const unit = r.unit || guessUnit(mapping.x) || guessUnit(mapping.tr);
-  const missing = missingFor("repairable", r) || unitColumnProblem(r) || status.problem;
+  const missing = missingFor("repairable", r) || unitColumnProblem(r);
   return { mapping, unit, status, missing };
 }
 
@@ -156,8 +200,8 @@ export function recurrentWithCovariates(mapping, r) {
 
 // A dataset saved before readings, whose newest repairable model read its
 // columns (savedRecurrentMapping): the guessed reading with that model's
-// roles laid over it, so a refit starts where the last one did. The kept c
-// was read as 0/1 codes, so it carries no word meanings or flip.
+// roles laid over it, and what its status values mean, so a refit starts where
+// the last one did.
 export function readingWithRecurrentMapping(r, kept, facts = {}, nRows = 0) {
   if (!r || !kept?.mapping) return r;
   const m = kept.mapping;
@@ -166,8 +210,9 @@ export function readingWithRecurrentMapping(r, kept, facts = {}, nRows = 0) {
   const next = { ...r };
   for (const k of ROLES) if (next[k] && cols.has(next[k])) next[k] = "";
   Object.assign(next, Object.fromEntries(Object.entries(roles).map(([k, v]) => [k, v || ""])));
-  next.c_invert = false;
-  next.c_map = null;
+  next.c_invert = !!m.c_invert;
+  next.c_map = m.c_map || null;
+  next.one_stream = !m.i && !!m.one_stream;
   next.unit = kept.unit || r.unit || "";
   const out = withZ(next, r, facts, nRows);
   if (m.z?.length) {
@@ -178,4 +223,93 @@ export function readingWithRecurrentMapping(r, kept, facts = {}, nRows = 0) {
     out.z = z;
   }
   return out;
+}
+
+// A column named like the times between failures (gap, interval, between, TBF).
+export const GAP_WORDS = /gap|interval|between|tbf|inter.?arrival|since.?(the.?)?(last|prev|one.before|failure.before)/i;
+
+const cellOf = (row, k, col) => (Array.isArray(row) ? row[k] : row?.[col]);
+
+// SWR-J04: does x look like the times between failures? Its name says so and,
+// in row order, its values fall within a system (``i``; none: one stream).
+// Read as failure times, gaps give a confident wrong answer. ``known``: the whole table's times are
+// known not to run on (the dataset's same_items), so the name needn't say so.
+export function looksLikeGaps(x, i, columns, rows, known = false) {
+  if (!x || !(known || GAP_WORDS.test(String(x)))) return false;
+  const cols = columns || [];
+  const kx = cols.indexOf(x);
+  const ki = i ? cols.indexOf(i) : -1;
+  if (kx < 0) return false;
+  const last = new Map();
+  for (const row of rows || []) {
+    const v = Number(cellOf(row, kx, x));
+    const raw = cellOf(row, kx, x);
+    if (raw == null || String(raw).trim() === "" || !Number.isFinite(v)) continue;
+    const sys = ki >= 0 ? String(cellOf(row, ki, i) ?? "") : "";
+    if (last.has(sys) && v < last.get(sys)) return true;
+    last.set(sys, v);
+  }
+  return false;
+}
+
+// The gaps are the app's own, made from dates when the data was saved (datesToDays.js: "Days since the failure
+// before"), so there's nothing to ask about them.
+export const madeGaps = (x) => /\bsince the failure before( \(\d+\))?$/.test(String(x || ""));
+
+// Those gaps added up: each time counts from the first failure on file, which is day 0 and not one of the rows.
+export const fromFirstFailure = (x) => /\bsince the failure before( \(\d+\))? summed( \d+)?$/.test(String(x || ""));
+
+// The rows with a column of the gaps summed within each system, in row order:
+// { columns, rows, column } (``column``: the new column's name, "<x> summed",
+// made unique). A blank gap stays blank and adds nothing.
+export function withSummedGaps(columns, rows, x, i) {
+  const cols = columns || [];
+  const kx = cols.indexOf(x);
+  const ki = i ? cols.indexOf(i) : -1;
+  let column = `${x} summed`;
+  for (let n = 2; cols.includes(column); n += 1) column = `${x} summed ${n}`;
+  const total = new Map();
+  const out = (rows || []).map((row) => {
+    const cells = Array.isArray(row) ? [...row] : cols.map((c) => row?.[c]);
+    const raw = cells[kx];
+    const v = Number(raw);
+    if (raw == null || String(raw).trim() === "" || !Number.isFinite(v)) return [...cells, ""];
+    const sys = ki >= 0 ? String(cells[ki] ?? "") : "";
+    const sum = (total.get(sys) || 0) + v;
+    total.set(sys, sum);
+    // Rounded to 12 significant figures, so 0.1 + 0.2 reads 0.3.
+    return [...cells, roundSig(sum, 12)];
+  });
+  return { columns: [...cols, column], rows: out, column };
+}
+
+// SWR-J06 / SWR-J07: is the mapped data counts at inspections? A count column
+// (n) and no status, start or end of record, with a 0 count (an inspection
+// that found nothing, which only counts at inspections have) or a count
+// column named like counts found per period.
+const COUNT_WORDS = /since|per (week|day|month|period|interval|inspection|upload)|defects|crashes|found|failures|faults|misfires|count/i;
+export function looksLikeCounts(mapping, facts = {}) {
+  const m = mapping || {};
+  if (!m.n || m.c || m.tr || m.tl || m.ws || m.we) return false;
+  const f = facts?.[m.n] || {};
+  const zeros = (f.lowRows?.zero ?? 0) > 0 || (f.nonpositive ?? 0) > 0;
+  return zeros || COUNT_WORDS.test(String(m.n));
+}
+
+// The rows with the gaps summed (withSummedGaps) as CSV text, every cell as
+// it was (quoted only where it holds a comma, quote or line break).
+export function summedGapsCsv(columns, rows, x, i) {
+  const out = withSummedGaps(columns, rows, x, i);
+  const cell = (v) => {
+    const t = String(v ?? "");
+    return /[",\n\r]/.test(t) ? `"${t.replaceAll('"', '""')}"` : t;
+  };
+  const text = [out.columns, ...out.rows].map((r) => r.map(cell).join(",")).join("\n");
+  return { text, column: out.column };
+}
+
+// The same as a File to upload as a new dataset: { file, column }.
+export function summedGapsFile(columns, rows, x, i, name = "gaps summed.csv") {
+  const { text, column } = summedGapsCsv(columns, rows, x, i);
+  return { file: new File([text], name, { type: "text/csv" }), column };
 }

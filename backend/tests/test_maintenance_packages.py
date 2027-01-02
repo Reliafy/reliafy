@@ -195,9 +195,9 @@ def test_weekly_package_raises_one_work_order_and_layers_join_it(m, today):
 
 
 def test_missed_visit_keeps_one_work_order_and_adds_lines(m, today):
+    today.set("2026-12-14")  # Monday after the first Saturday
     plant = _plant(m)
     weekly, monthly, _ = _packages(m, plant)
-    today.set("2026-12-14")  # Monday after the first Saturday
     [wo] = _package_wos(m.generate(14))
     assert wo["visit_on"] == "2026-12-19"
     today.set("2026-12-19")
@@ -249,10 +249,15 @@ def test_missed_visit_keeps_one_work_order_and_adds_lines(m, today):
     done = m._task_view(m.s.node(m.org, plant["monthly"][0]))
     assert done["last_done"] == "2027-01-03"
     owed = m._task_view(m.s.node(m.org, skipped_monthly))
-    assert owed["last_done"] is None and owed["next_due"] == "2027-01-09"
+    # Each stays due from its own visit, though it goes on the next one (9 Jan): the monthly line from
+    # Sat 2 Jan, with Sunday still fine; the weekly one from 26 Dec, late since.
+    assert owed["last_done"] is None and owed["next_due"] == "2027-01-02" and owed["overdue"] is False
+    assert owed["scheduled_due"] == "2027-01-09"
+    weekly_owed = m._task_view(m.s.node(m.org, skipped_weekly))
+    assert weekly_owed["next_due"] == "2026-12-26" and weekly_owed["overdue"] is True
     _same_after_rebuild(m)
 
-    # The next visit is the next Saturday after the close (the missed one isn't made up).
+    # The next visit is the next Saturday after the close: the one that came while it was open is done.
     [nxt] = _package_wos(m.generate(14))
     assert nxt["visit_on"] == "2027-01-09"
     on = {line["task_id"] for line in nxt["lines"]}
@@ -544,6 +549,10 @@ def test_a_season_raises_only_in_season_and_is_never_late_outside_it(m, today):
     assert view["next_due"] == "2026-12-05" and not view["overdue"]
     _same_after_rebuild(m)
     today.set("2027-02-22")
+    [wo] = _package_wos(m.generate(14))
+    assert wo["visit_on"] == "2026-12-05"  # nothing was raised since: still to do, once for them all
+    _tick_all(m, wo["id"])
+    m.close_work_order(wo["id"])
     [wo] = _package_wos(m.generate(14))
     assert wo["visit_on"] == "2027-02-27"
     today.set("2027-03-10")
@@ -865,3 +874,127 @@ def test_a_task_on_another_asset_is_refused_with_the_reason(m):
         m.add_package_task(pkg["id"], elsewhere)
     with pytest.raises(Invalid, match="another asset"):
         m.create_package("Across", position_id=w["top"], every=1, unit="weeks", tasks=[elsewhere])
+
+
+def test_packaged_tasks_first_visit_is_never_a_whole_cycle_late(m, today):
+    """Dec 2026: tasks first due on the 23rd, packaged into visits on the first Monday of every
+    1, 3, 6 and 12 months. Each first visit is the pattern's first date on or after the tasks'
+    due date (the yearly one 6 Dec 2027), never a cycle later (it was 6 Nov 2028)."""
+    today.set("2026-11-23")
+    gen = m.create_position("Generator set")["id"]
+    for name, every in (("Check coolant", 1), ("Change oil", 3), ("Check belt", 6), ("Change air filter", 12)):
+        m.create_task(gen, name, every, "months", trade="Mechanic")
+    drafts = m.propose_packages(position_id=gen, weekday="monday")["drafts"]
+    made = m.create_packages([{**d["create"], "ref": d["ref"]} for d in drafts])
+    visits = sorted(m.package(p["id"])["next_visit"] for p in made["created"])
+    assert visits == ["2027-01-04", "2027-03-01", "2027-06-07", "2027-12-06"]
+    # A month-pattern cadence anchored after its date in the anchor's month starts the next month.
+    assert Cadence(12, "months", "2027-11-23", weekday="Monday", nth=1).on_or_after("2027-11-23").isoformat() \
+        == "2027-12-06"
+    assert Cadence(12, "months", "2027-11-01", weekday="Monday", nth=1).on_or_after("2027-11-01").isoformat() \
+        == "2027-11-01"
+    _same_after_rebuild(m)
+
+
+def test_a_paused_package_says_its_first_visit_once_back(m, today):
+    """PLN-RET-01: "None while it's paused" beside its task's next planned date. A package paused until a
+    day says the first visit from that day: visits inside the pause are skipped."""
+    plant = _plant(m)
+    pkg = m.create_package("Fence walk", position_id=plant["pids"]["Fence"], every=2, unit="weeks",
+                           weekday="Saturday", tasks=plant["weekly"][12:14])
+    before = m.package(pkg["id"])["next_visit"]
+    paused = m.pause_package(pkg["id"], "fence contractor on site", until="2026-12-01")
+    assert paused["status"] == "paused" and paused["next_visit"] is None
+    after = paused["after_pause"]
+    assert after >= "2026-12-01" and after >= before
+    assert date.fromisoformat(after).strftime("%A") == "Saturday"
+    # No return date: nothing to say.
+    m.resume_package(pkg["id"])
+    assert m.pause_package(pkg["id"], "open-ended").get("after_pause") is None
+
+
+def test_a_paused_fixed_date_package_lists_its_first_visit_back(m, today):
+    """PLN-RET-01: the Packages list said "—" for a paused package's next visit while its page said
+    21 Dec. A fixed-date package (the 21st of each month) paused across one of its dates: the visit
+    inside the pause is skipped and the dates after it are kept, and the list row carries the same
+    first visit back as the package page."""
+    today.set("2026-11-09")
+    plant = _plant(m)
+    pkg = m.create_package("Gate service", position_id=plant["pids"]["Gate"], every=1, unit="months", day=21,
+                           anchor="2026-10-21", tasks=plant["weekly"][15:16])
+    assert m.package(pkg["id"])["next_visit"] == "2026-11-21"
+    m.pause_package(pkg["id"], "gate replaced", until="2026-12-01")
+    page = m.package(pkg["id"])
+    assert page["next_visit"] is None and page["after_pause"] == "2026-12-21"  # 21 Nov skipped, 21 Dec kept
+    assert page["pause"]["until"] == "2026-12-01" and page["pause"]["on"]
+    [row] = [r for r in m.packages()["packages"] if r["id"] == pkg["id"]]
+    assert row["status"] == "paused" and row["next_visit"] is None and row["after_pause"] == page["after_pause"]
+
+
+# ---- a problem found on a line, coded for life data (Dec 2026) ---------------------------------
+
+def test_a_line_found_failed_ends_that_items_life_in_an_interval(m, today):
+    """A line marked found failed (or degraded) on the visit is an inspection's finding at its own position:
+    the seal's life ends between its last good check and the visit, by the mode named."""
+    plant = m.create_position("Basin")["id"]
+    pump = m.create_position("Pump", parent_id=plant, position_class="Pump")["id"]
+    valve = m.create_position("Valve", parent_id=plant, position_class="Valve")["id"]
+    m.fit(pump, new_item={"name": "Pump A"}, on="2026-01-10")
+    m.fit(valve, new_item={"name": "Valve A"}, on="2026-01-10")
+    leaks = m.add_failure_mode(pump, "Seal leaks")["id"]
+    tasks = [m.create_task(pump, "Check the seal", 1, "weeks")["id"],
+             m.create_task(valve, "Check the valve", 1, "weeks")["id"],
+             m.create_task(valve, "Check the gauge", 1, "weeks")["id"]]
+    pkg = m.create_package("Weekly", position_id=plant, every=1, unit="weeks", weekday="Saturday",
+                           anchor="2026-11-02", tasks=tasks)
+    first = m.raise_package_visit(pkg["id"])["work_order"]
+    lines = {line["task_id"]: line for line in first["lines"]}
+    # What a finding there can name comes with the line.
+    assert lines[tasks[0]]["failure_modes"] == [{"id": leaks, "text": "Seal leaks"}]
+    assert lines[tasks[1]]["failure_modes"] == []
+    # The one its task is for, where it's for just one: a problem starts on that.
+    assert "failure_mode_id" not in lines[tasks[0]]
+    m.link_task(tasks[0], leaks)
+    assert [x.get("failure_mode_id") for x in m.work_order(first["id"])["lines"]] == [leaks, None, None]
+    m.link_task(tasks[0], m.add_failure_mode(pump, "Seizes")["id"])
+    assert "failure_mode_id" not in m.work_order(first["id"])["lines"][0]
+    for tid in tasks:
+        m.mark_line(first["id"], tid, "done")
+    today.set("2026-11-14")
+    m.close_work_order(first["id"])
+    second = m.raise_package_visit(pkg["id"])["work_order"]
+    m.mark_line(second["id"], tasks[0], "problem", finding={
+        "kind": "inspect", "finding": "found_failed", "failure_mode_id": leaks, "notes": "Dripping"})
+    m.mark_line(second["id"], tasks[1], "problem", finding={"kind": "inspect", "finding": "degraded", "notes": "Stiff"})
+    # A problem saved the old way (words only) still closes as it did.
+    m.mark_line(second["id"], tasks[2], "problem", finding={"kind": "other", "notes": "Cracked glass"})
+    today.set("2026-11-21")
+    closed = m.close_work_order(second["id"])
+    found = {(a["position"]["id"], a["kind"], a["finding"], a["notes"]) for a in closed["actions"]}
+    assert found == {(pump, "inspect", "found_failed", "Dripping"), (valve, "inspect", "degraded", "Stiff"),
+                     (valve, "other", None, "Cracked glass")}
+    assert next(a for a in closed["actions"] if a["finding"] == "found_failed")["failure_mode"]["id"] == leaks
+    assert "failure_modes" not in closed["lines"][0]  # only while there's something to answer
+    [row] = m.class_life_data("Pump")["rows"]
+    # In service 10 Jan 2026; last good on 14 Nov (308 days), found failed on 21 Nov (315 days).
+    assert row["c"] == 2 and (row["xl"], row["xr"]) == (308, 315)
+    [other] = m.class_life_data("Valve")["rows"]
+    assert other["c"] == 1  # wear isn't a failure
+    _same_after_rebuild(m)
+
+
+def test_a_task_due_says_its_package_has_a_work_order_open(m, today):
+    """What's to come next on a package whose visit is open and late says so: that visit is the one to do."""
+    pump = m.create_position("Compressor")["id"]
+    oil, belt = (m.create_task(pump, name, 1, "months")["id"] for name in ("Check the oil", "Check the belt"))
+    pkg = m.create_package("Monthly service", position_id=pump, every=1, unit="months", anchor="2026-11-05",
+                           tasks=[{"task_id": oil}, {"task_id": belt, "visit_rule": "nth", "every_nth": 2}])["id"]
+    job = m.raise_package_visit(pkg)["work_order"]
+    today.set("2026-12-20")
+    rows = {t["id"]: t for t in m.due_tasks(60)}
+    assert rows[oil]["overdue"] and rows[oil]["open_work_order"]["id"] == job["id"]
+    assert rows[belt]["open_work_order"] is None and not rows[belt]["overdue"]
+    assert {t["package"]["open_work_order"]["number"] for t in rows.values()} == {job["number"]}
+    assert m.raise_package_visit(pkg)["raised"] is False  # there's nothing to raise until it's closed
+    m.close_work_order(job["id"], not_done=[{"task_id": oil, "reason": "The plant was running"}])
+    assert all("open_work_order" not in t["package"] for t in m.due_tasks(60))

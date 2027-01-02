@@ -12,6 +12,10 @@ test("kinds read in words and link to their pages", () => {
   assert.equal(placePath({ id: "w1", kind: "WorkOrder" }), "/maintenance/work-orders/w1");
   assert.equal(placePath({ id: "l1", kind: "location" }), "/asset-register/locations/l1");
   assert.equal(placePath({ id: "x", kind: "Document" }), null);
+  // What somebody reported: a request everywhere in the app, though it isn't a place to move a photo to.
+  assert.equal(placeKindWord("Capture"), "request");
+  assert.equal(placePath({ id: "r1", kind: "Capture" }), "/maintenance/inbox/r1");
+  assert.equal(normaliseKind("Capture"), null);
 });
 
 test("also-on text names the first other place and counts the rest", () => {

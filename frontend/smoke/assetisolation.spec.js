@@ -29,7 +29,7 @@ async function twoAssets(request, tag) {
   const elem = await post("/positions", { name: `Element ${tag}`, parent_id: hws.id });
   const bore = await post("/positions", { name: `Bore pump ${tag}`, location_id: farm.id });
   for (const [pos, name] of [[elem, `Element unit ${tag}`], [bore, `Bore unit ${tag}`]]) {
-    const fit = await post(`/positions/${pos.id}/fit`, { new_item: { name, serial: `${name.slice(0, 4)}-${tag}` } });
+    const fit = await post(`/positions/${pos.id}/fit`, { new_item: { name, serial: `${name.slice(0, 4)}-${tag}` }, on: "2025-06-02" });
     await post("/item-classes/assign", { target_id: fit.fitted.item.id, item_class_id: cls.id });
   }
   const spareA = await post("/items", { name: `House spare ${tag}`, serial: `HS-${tag}` });
@@ -72,7 +72,11 @@ for (const width of [1440, 400]) {
     if (width > 600) {
       await sw.getByRole("radio", { name: "Positions" }).click();
       await expect(page).toHaveURL(new RegExp(`root=${a.house.id}`));
-      await expect(row(page, `Hot water ${tag}`)).toBeVisible();
+      await expect(row(page, `Hot water ${tag}`)).toHaveAttribute("aria-level", "1");
+      // It stays by Positions: the place it opened on isn't a row here, and once didn't send it back.
+      await expect(page).toHaveURL(/arrange=positions/);
+      await expect(row(page, `Kitchen ${tag}`)).toHaveCount(0);
+      await expect(sw.getByRole("radio", { name: "Positions" })).toBeChecked();
       await noFarm(page, tag, "by Positions");
       await sw.getByRole("radio", { name: "Classes" }).click();
       await expect(page).toHaveURL(new RegExp(`root=${a.house.id}`));
@@ -125,7 +129,7 @@ for (const width of [1440, 400]) {
     await open(page, "/asset-register/explorer?arrange=positions&tab=rcm");
     await expect(page).toHaveURL(/\/asset-register$/);
     await expect(page.getByRole("heading", { name: "Assets", level: 1 })).toBeVisible();
-    await expect(page.getByText("Pick an asset to open it in the Explorer.")).toBeVisible();
+    await expect(page.getByText("Pick an asset to open it in the Explorer, on its RCM tab.")).toBeVisible();
     await shot(page, `one-asset-landing-${width}`);
     expect(await sideways(page)).toBeLessThanOrEqual(1);
     await page.getByRole("link", { name: `Farm ${tag}` }).click();
@@ -173,7 +177,7 @@ test("links that name a row inside an asset land on that asset alone; anything e
   // An asset that isn't there (deleted, an old link): said so, with the way to the Assets list
   // (the 404 behind it is the browser's console line, so after the health check).
   await open(page, "/asset-register/explorer?arrange=locations&root=no-such-asset");
-  await expect(page.getByRole("heading", { name: "That asset isn't here" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: /^That asset isn['’]t here$/ })).toBeVisible();
   await expect(page.getByRole("link", { name: "See the assets" }).first()).toBeVisible();
 });
 
@@ -211,3 +215,17 @@ for (const width of [1440, 400]) {
     await expectHealthy(page, problems);
   });
 }
+
+// A place asset asked for by Positions with itself picked: it's the tree's heading there, not a row,
+// so its first position was shown in its place (#1012). It opens by Locations, the place picked.
+test("a place asset picked by Positions opens by Locations, the place itself picked", async ({ page, request, problems }) => {
+  const tag = `ispl${Date.now()}`;
+  const a = await twoAssets(request, tag);
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await open(page, `/asset-register/explorer?arrange=positions&root=${a.farm.id}&sel=${a.farm.id}`);
+  await expect(page).toHaveURL(/arrange=locations/);
+  await expect(row(page, `Farm ${tag}`)).toHaveAttribute("aria-selected", "true");
+  // The switch names every choice on screen, Classes included, at the pane's default width.
+  await expect(arrangeSwitch(page).getByText("Classes", { exact: true })).toBeVisible();
+  await expectHealthy(page, problems, { label: "a place asset by Positions" });
+});

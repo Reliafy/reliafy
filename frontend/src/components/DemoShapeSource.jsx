@@ -4,19 +4,20 @@ import SegmentedControl from "./ui/SegmentedControl.jsx";
 import { getAltModel, getModel, listAltModels, listModels } from "../api.js";
 import { betaSource } from "../requirement.js";
 import "./Requirement.css";
+import { formatBound, formatNumber } from "../format.js";
+import Callout from "./ui/Callout.jsx";
 
 // "Use β from a saved model" in the demonstration test (#295): pick a saved
 // Weibull model (non-repairable, or an accelerated life fit, whose shape is
-// the same at every stress), see its β and 90% interval, and plan with the estimate or
+// the same at every stress), see its β and its interval, and plan with the estimate or
 // the conservative lower bound. ``source`` is { name, estimate, lower,
 // upper, modelId? } or null; ``onSource(source, unit)`` sets it (null clears
 // it); ``bound`` is "estimate" | "lower".
 
 // β with three figures, keeping a decimal: 1.0, 2.08, 5.1.
 export function fmtBeta(v) {
-  if (v == null || !Number.isFinite(Number(v))) return "—";
-  const s = Number(Number(v).toPrecision(3)).toString();
-  return s.includes(".") || s.includes("e") ? s : `${s}.0`;
+  const s = formatNumber(v);
+  return s === "—" || /[.,e]/.test(s) ? s : `${s}.0`;
 }
 
 const isWeibull = (m) => m.kind === "distribution" && /^weibull$/i.test(String(m.distribution || "").trim());
@@ -57,10 +58,12 @@ export default function DemoShapeSource({ source, onSource, bound, onBound }) {
   if (source) {
     const hasCi = source.lower != null && source.upper != null;
     return (
-      <div className="demo-beta">
-        <p className="demo-beta-line">
-          β from <b>{source.name}</b>: {fmtBeta(source.estimate)}
-          {hasCi ? <>, 90% interval {fmtBeta(source.lower)}–{fmtBeta(source.upper)}</> : " (no interval)"}
+      <div className="demo-beta stack items-start">
+        <p className="demo-beta-line text-muted">
+          β from <b>{source.name}</b>:{" "}
+          {hasCi
+            ? formatBound(source.estimate, { lower: source.lower, upper: source.upper }, { form: "sentence", fmt: fmtBeta })
+            : `${fmtBeta(source.estimate)} (no interval)`}
           <button type="button" className="link demo-beta-clear" onClick={() => onSource(null)}>Don't use</button>
         </p>
         {hasCi && (
@@ -82,24 +85,24 @@ export default function DemoShapeSource({ source, onSource, bound, onBound }) {
 
   if (!picking) {
     return (
-      <div className="demo-beta">
-        <button type="button" className="link" onClick={() => setPicking(true)}>Use β from a saved model</button>
+      <div className="demo-beta stack items-start">
+        <button type="button" className="link quiet" onClick={() => setPicking(true)}>Use β from a saved model</button>
       </div>
     );
   }
   return (
-    <div className="demo-beta">
-      <div className="demo-beta-pick">
+    <div className="demo-beta stack items-start">
+      <div className="demo-beta-pick cluster gap-3">
         <Select
           value=""
           onChange={pick}
           placeholder={models == null ? "Loading…" : models.length ? "Choose a Weibull model" : "No saved Weibull models"}
           disabled={!models?.length}
-          options={(models || []).map((m) => ({ value: m.id, label: m.name }))}
+          options={(models || []).map((m) => ({ value: m.id, label: m.name, savedAt: m.created_at }))}
         />
         <button type="button" className="link" onClick={() => setPicking(false)}>Cancel</button>
       </div>
-      {error && <p className="error">{error}</p>}
+      {error && <Callout tone="danger">{error}</Callout>}
     </div>
   );
 }

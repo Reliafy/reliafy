@@ -3,6 +3,7 @@ the review period), the reorder point, the risk at a given stock and a repairabl
 part's pool, read off a forecast's own demand distribution, for a position
 class's spares (Maintenance) and a fleet's replacement part."""
 
+from backend.maintenance import runtime as maintenance_runtime
 import math
 
 import mongomock
@@ -64,6 +65,36 @@ def test_quantiles_are_values_the_demand_takes():
     assert curve[0] == [0.0, pytest.approx(1 - math.exp(-1.8), abs=1e-6)] and curve[-1][1] < 0.001
 
 
+def _read(curve, stock):
+    """A stock's chance as the pages read it: the last level at or below it (``riskAt`` in sparesPlan.js)."""
+    return [risk for level, risk in curve if level <= stock + 1e-9][-1]
+
+
+def test_a_large_stocks_curve_gives_every_stock_its_own_chance():
+    # It had every second level past 60, and read 60's chance at 61.
+    demand = spares.Demand.from_pmf(spares.poisson_pmf(49.8))
+    out = spares.answer(demand, demand, None, 0.95)
+    assert out["hold"] == poisson.ppf(0.95, 49.8) == 62
+    assert _read(out["risk_curve"], 62) == pytest.approx(poisson.sf(62, 49.8), abs=1e-6) and _read(out["risk_curve"], 62) < 0.05
+    for stock in (0, 20, 45, 60, 61, 61.5, 63, 70):
+        assert _read(out["risk_curve"], stock) == pytest.approx(poisson.sf(math.floor(stock), 49.8), abs=0.0011), stock
+    # Parts that go two and a half at a time, and a simulated demand with gaps in it.
+    kits = spares.Demand.from_pmf(spares.poisson_pmf(10.0), per=2.5)
+    assert all(_read(kits.curve(), 2.5 * k) == pytest.approx(poisson.sf(k, 10.0), abs=1e-6) for k in range(20))
+    runs = spares.Demand.from_samples(np.random.default_rng(3).poisson(80.0, 2000))
+    assert all(_read(runs.curve(), k) == pytest.approx(runs.prob_short(k), abs=0.0011) for k in range(140))
+
+
+def test_a_very_large_stocks_curve_is_thinned_but_not_at_the_stocks_the_page_names():
+    demand = spares.Demand.from_pmf(spares.poisson_pmf(40_000.0))
+    out = spares.answer(demand, demand, 39_800.0, 0.95)
+    curve = out["risk_curve"]
+    assert len(curve) < 500 and curve[0] == [0.0, 1.0] and curve[-1][1] < 0.0011
+    for stock in (out["hold"] - 1, out["hold"], out["hold"] + 1, 39_801):
+        assert _read(curve, stock) == pytest.approx(demand.prob_short(stock), abs=1e-6)
+    assert _read(curve, 39_800) == pytest.approx(out["risk_at_stock"], abs=1e-6)
+
+
 def test_a_poisson_binomial_count_is_exact():
     p = [0.1, 0.5, 0.9]
     pmf = spares.bernoulli_sum_pmfs([p])[0]
@@ -77,7 +108,8 @@ def test_nothing_to_hold_says_so_plainly():
     words = spares.sentence(none, 0.95, "the lead time (60 days)")
     assert none["hold"] == 0 and not none["below_reorder"]
     assert words == ("Hold 0: a 95% chance of no stock-out over the lead time (60 days). With 2 usable now, the "
-                     "chance of running out is under 1%.")
+                     "chance of running out is under 0.1%.")
+    assert [spares.pct(p) for p in (0.31, 0.0125, 0.00147, 0.0004, 0)] == ["31%", "1.2%", "0.15%", "under 0.1%", "under 0.1%"]
 
 
 def test_service_levels_and_durations_are_checked():
@@ -102,7 +134,11 @@ def test_hold_matches_a_hand_computed_poisson_case(m):
     assert st["hold"] == poisson.ppf(0.95, mu) == 4 and st["reorder_at"] == 4  # no review: one for one
     assert st["expected_demand"] == pytest.approx(mu, rel=0.05)
     assert st["risk_at_stock"] == pytest.approx(poisson.sf(1, mu), abs=0.03)
-    assert st["expected_short"] == pytest.approx(sum((k - 1) * poisson.pmf(k, mu) for k in range(2, 40)), abs=0.06)
+    # Short, a unit waiting for a spare failing no more: 0.778 by the closed form (it was 0.965, the
+    # demand going on as if every waiting pump had been fixed), counted run by run in the simulation.
+    assert st["expected_short"] == pytest.approx(spares.poisson_short(mu, 3, 1), abs=0.04)
+    assert st["expected_short"] < sum((k - 1) * poisson.pmf(k, mu) for k in range(2, 40)) - 0.1
+    assert st["waiting"]["units"] == 3 and st["waiting"]["exact"]
     assert st["to_order"] == 3 and st["below_reorder"]
     assert st["hold_cost"] == 3600 and st["to_order_cost"] == 2700
     assert st["summary"].startswith("Hold 4: a 95% chance of no stock-out over the lead time (60 days).")
@@ -178,7 +214,7 @@ def test_a_repairable_pool_covers_the_turnaround(m):
     assert st["repairable"] and st["turnaround_days"] == 20 and st["window_days"] == 20
     assert st["hold"] == poisson.ppf(0.95, mu) and st["reorder_at"] is None
     assert st["summary"].startswith("Keep a pool of 2: a 95% chance of no shortage over the repair turnaround "
-                                    "(20 days)") and "one site" in st["summary"]
+                                    "(20 days)") and "one site, counting every unit sent as coming back" in st["summary"]
     # Repairable without a turnaround: bought like any other part.
     m.update_part(m.s.nodes(m.org, "Part")[0]["id"], turnaround_days=None)
     assert not _stocking(m)["repairable"] and _stocking(m)["window_days"] == 60
@@ -250,12 +286,11 @@ def test_the_rest_routes(monkeypatch):
     from backend import config, db
     from backend.auth import get_current_user
     from backend.main import app
-    from backend.routers import maintenance as router
 
     monkeypatch.setattr(db, "_db", mongomock.MongoClient()["reliafy_spares"])
     monkeypatch.setattr(db, "_simulated", True)
     store = GraphStore(":memory:", PROJECTORS)
-    monkeypatch.setattr(router, "_store", store)
+    monkeypatch.setattr(maintenance_runtime, "_store", store)
     monkeypatch.setattr(config, "MAINTENANCE_ENABLED", True)
     monkeypatch.setattr(config, "MAINTENANCE_EMAILS", {"a@x.com"})
     app.dependency_overrides[get_current_user] = lambda: {
@@ -290,9 +325,11 @@ def test_a_renewals_fleet_matches_poisson():
                                       ages, rates, 12, "months")
     mu = 2.4
     assert out["status"] == "ok" and out["hold"] == poisson.ppf(0.95, mu) and out["reorder_at"] == out["hold"]
-    assert out["risk_at_stock"] == pytest.approx(poisson.sf(2, mu), abs=0.03)
+    # Exact now (SPC-J02): a constant rate's count is Poisson, not read off simulated runs.
+    assert out["risk_at_stock"] == pytest.approx(poisson.sf(2, mu), rel=1e-9)
+    assert out["expected_demand"] == pytest.approx(mu, rel=1e-9)
     assert out["hold_cost"] == 100 * out["hold"] and len(out["per_period"]) == 12
-    assert "lead time (2 months)" in out["summary"] and "simulated" in out["basis"]
+    assert "lead time (2 months)" in out["summary"] and out["basis"].startswith("Exact")
     one = fleet_service.spares_answer({"lead_time": 1, "per_failure": 2}, "renewals", _exponential(), ages, rates,
                                       3, "months")
     assert one["hold"] == 2 * poisson.ppf(0.95, 1.2) and "lead time (1 month)" in one["summary"]
@@ -326,7 +363,10 @@ def test_a_repairable_fleet_is_poisson():
     assert "lead time and review period (3 months)" in out["summary"]
     pool = fleet_service.spares_answer({"repairable": True, "turnaround": 1}, "repairable", Hpp(), ages, rates, 4,
                                        "months")
-    assert pool["hold"] == poisson.ppf(0.95, 2) and pool["reorder_at"] is None and "pool" in pool["summary"]
+    # Two units waiting for a pool unit can't fail again: a pool of 4 now covers 95% (it was 5, Poisson(2)'s
+    # quantile, the demand going on while units waited; test_spares_waiting checks the chain).
+    assert pool["hold"] == 4 < poisson.ppf(0.95, 2) and pool["reorder_at"] is None and "pool" in pool["summary"]
+    assert pool["waiting"] == {"units": 2, "exact": True, "note": spares.WAITING_EXACT}
     assert fleet_service.spares_answer({}, "repairable", Hpp(), ages, rates, 4, "months")["status"] == \
         "needs_lead_time"
 
@@ -412,21 +452,21 @@ def test_the_years_buy_counts_planned_replacements_once():
     year = out["year"]
     assert out["hold"] == 71 and year["order_now"] == 67
     assert year["planned"] == pytest.approx(110.5, abs=1) and year["mean"] == pytest.approx(115.6, abs=1)
-    assert year["buy"] == 113 and year["buy_high_case"] == 115
+    assert year["buy"] == 113 and year["buy_high_case"] == 116  # the 95th percentile (was the 90th: 115)
     assert year["buy"] < year["mean"]  # well short of mean + hold - stock
 
 
 def test_a_fleet_answer_for_the_year():
     # Four drive-end bearings 844 days old (Weibull 1,173 days, shape 1.955), 30.4375 days of use a
     # month, 12 months; a 5-day lead time and 2 in stock. Hand check: about 1.72 failures in the year
-    # (P10-P90 0-3); over 5 days each bearing's chance of failing is 0.006, so hold 0; buy
+    # (90% two-sided 0-3); over 5 days each bearing's chance of failing is 0.006, so hold 0; buy
     # ceil(1.72) + 0 - 2 = 0.
     dist = surpyval.Weibull.from_params([1172.9, 1.955])
     ages, rates = np.full(4, 844.0), np.full(4, 30.4375)
     lead = 5 / 30.4375
     out = fleet_service.spares_answer({"lead_time": lead, "stock": 2}, "renewals", dist, ages, rates, 12, "months")
     year = out["year"]
-    assert year["mean"] == pytest.approx(1.72, abs=0.15) and (year["p10"], year["p90"]) == (0, 3)
+    assert year["mean"] == pytest.approx(1.72, abs=0.15) and (year["low"], year["high"], year["level"]) == (0, 3, 0.9)
     assert out["hold"] == 0 and (year["order_now"], year["buy"]) == (0, 0) and year["buy_high_case"] == 1
     assert year["rule"].startswith("Demand = planned replacements") and year["periods"] == 12
     # A constant hazard: the year's demand is Poisson with the fleet's whole use.
@@ -442,3 +482,34 @@ def test_a_fleet_answer_for_the_year():
     pool = fleet_service.spares_answer({"repairable": True, "turnaround": 1, "stock": 1}, "renewals", dist, ages,
                                        rates, 12, "months")
     assert "buy" not in pool["year"]
+
+
+def test_the_years_range_is_90_percent_and_the_high_case_never_below_the_base():
+    # SPC-J02: three gearboxes, constant rate, MTBF 15 years, 5 years old, 6 months ahead, 6-month
+    # lead time, none in stock. Expected use 3 x 0.5 / 15 = 0.1 (Poisson); the hold at 95% is 1.
+    # The range was the 10th-90th percentile (0-0, labelled 80%) and the high case bought on the
+    # 90th percentile (0): "buy 2 (high case 1)". Now the range is the 5th-95th (0-1, 90% two-sided)
+    # and the high case is 2, never below the base case.
+    dist = surpyval.Exponential.from_params([1 / 15])
+    out = fleet_service.spares_answer({"lead_time": 6, "stock": 0}, "renewals", dist, np.full(3, 5.0),
+                                      np.full(3, 1 / 12), 6, "months")
+    year = out["year"]
+    assert out["hold"] == 1 and year["mean"] == pytest.approx(0.1, rel=1e-9)
+    # The run-out chance with none in stock is exact: 1 - e^-0.1 = 9.52% (it was simulated: 9.2%).
+    assert out["risk_at_stock"] == pytest.approx(1 - math.exp(-0.1), rel=1e-9)
+    assert (year["low"], year["high"], year["level"]) == (0, 1, 0.9)
+    assert (year["buy"], year["buy_high_case"]) == (2, 2)
+    # A rarer part: the 95th percentile is 0, under the mean, so the high case takes the base case.
+    rare = fleet_service.spares_answer({"lead_time": 6, "stock": 0}, "renewals",
+                                       surpyval.Exponential.from_params([1 / 500]), np.full(3, 5.0),
+                                       np.full(3, 1 / 12), 6, "months")["year"]
+    assert rare["high"] == 0 < rare["mean"]
+    assert rare["buy_high_case"] == rare["buy"] >= 1
+
+
+def test_a_repairable_part_is_asked_for_its_turnaround_not_a_lead_time():
+    from backend.services.decisions.fleet.stock import spares_answer
+
+    said = [spares_answer(o, "renewals", None, [0], [1], 12, "months")["summary"] for o in ({"repairable": True}, {})]
+    assert said == ["Set how long a repair takes (the turnaround) to see how many to hold.",
+                    "Set the replacement part's lead time to see how many to hold."]

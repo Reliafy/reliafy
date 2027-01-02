@@ -117,8 +117,8 @@ def test_the_task_cards_route_and_the_mcp_action_take_the_failure_modes_position
 
 def test_mcp_analyse_calculators_take_a_position(env, monkeypatch):
     """analyse optimal_replacement and failure_finding_interval with position_id: the answer on the
-    calendar at its duty (the route's resolution, routers.strategy._position_clock)."""
-    from backend.routers import strategy as strategy_router
+    calendar at its duty (the route's resolution, services.running_clock.position_clock)."""
+    from backend.services import running_clock as running_clock_mod
 
     seen = []
 
@@ -126,7 +126,7 @@ def test_mcp_analyse_calculators_take_a_position(env, monkeypatch):
         seen.append((position_id, unit))
         return {"hours_per_day": 8.0, "clock": EIGHT} if rc.is_running_hours(unit) else {}
 
-    monkeypatch.setattr(strategy_router, "_position_clock", clock)
+    monkeypatch.setattr(running_clock_mod, "position_clock", clock)
     token = env.token[A]
     params = [{"name": "alpha", "value": 8000.0}, {"name": "beta", "value": 3.0}]
     out = _ok(_call(token, "analyse", {"action": "optimal_replacement", "distribution_id": "weibull", "params": params,
@@ -316,9 +316,9 @@ def test_task_card_calculators_in_km():
 
 
 def test_mcp_analyse_in_km_says_why_with_no_km_duty(env, monkeypatch):
-    from backend.routers import strategy as strategy_router
+    from backend.services import running_clock as running_clock_mod
 
-    monkeypatch.setattr(strategy_router, "_position_clock", lambda ctx, pid, unit: {"clock": rc.CONTINUOUS.to_dict()})
+    monkeypatch.setattr(running_clock_mod, "position_clock", lambda ctx, pid, unit: {"clock": rc.CONTINUOUS.to_dict()})
     out = _ok(_call(env.token[A], "analyse", {"action": "optimal_replacement", "distribution_id": "weibull",
                                               "params": WEIB_KM, "unit": "km", "planned_cost": 400,
                                               "unplanned_cost": 4000, "position_id": "pos-1"}))

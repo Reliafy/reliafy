@@ -56,6 +56,7 @@ import json
 import math
 from typing import Any, Callable, Optional
 
+from backend import log_facts
 from backend.services import rbd_analysis, rbd_intervals, rbd_measures, rbd_sensitivity
 
 # Node-data keys holding a life/repair model spec.
@@ -476,6 +477,7 @@ def to_wire(result: dict) -> dict:
     return json.loads(json.dumps(result, default=float))
 
 
+@log_facts.logged("calculation", log_facts.calculation_facts)
 def run(kind: str, request: dict) -> dict:
     """Run one compute request of ``kind`` and return its JSON-able result."""
     runner = RUNNERS.get(kind)

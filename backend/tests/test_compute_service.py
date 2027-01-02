@@ -374,7 +374,7 @@ def test_quick_run_on_compute_is_the_in_process_quick_run(monkeypatch):
 
     def fake_clock():
         ticks = iter(range(10_000))
-        monkeypatch.setattr(rbd_analysis, "_clock", lambda: next(ticks))
+        monkeypatch.setattr(rbd_analysis.limits, "_clock", lambda: next(ticks))
 
     graph = _graph()
     fake_clock()
@@ -402,7 +402,7 @@ def test_next_failure_from_now_on_compute_is_the_in_process_one(monkeypatch):
 
     def fake_clock():
         ticks = iter(range(10_000))
-        monkeypatch.setattr(rbd_analysis, "_clock", lambda: next(ticks))
+        monkeypatch.setattr(rbd_analysis.limits, "_clock", lambda: next(ticks))
 
     options = {"time_budget_s": 4.0, "max_replications": 2000, "state": state}
     fake_clock()
@@ -748,7 +748,7 @@ def _ticking(monkeypatch):
     from backend.services import rbd_analysis
 
     ticks = iter(range(10_000))
-    monkeypatch.setattr(rbd_analysis, "_clock", lambda: next(ticks))
+    monkeypatch.setattr(rbd_analysis.limits, "_clock", lambda: next(ticks))
 
 
 def test_free_user_runs_a_quick_simulation_in_process(client, monkeypatch):
@@ -829,7 +829,7 @@ def test_quick_runs_are_time_capped_reproducible_and_the_fixed_run_of_their_coun
     assert run(1)["replications"] == rbd_analysis._QUICK_BLOCK  # the pilot alone
 
     # A real (tiny) budget: the pilot block alone.
-    monkeypatch.setattr(rbd_analysis, "_clock", __import__("time").perf_counter)
+    monkeypatch.setattr(rbd_analysis.limits, "_clock", __import__("time").perf_counter)
     tiny = rbd_analysis.analyze_availability(graph, time_budget_s=1e-6)
     assert tiny["batches"] == 1 and tiny["replications"] == rbd_analysis._QUICK_BLOCK
 

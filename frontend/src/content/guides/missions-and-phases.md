@@ -21,9 +21,9 @@ phase by phase.
 ## Where missions live
 
 Each mission is flown on an RBD of its own, so it belongs to the **position**
-it was added on. Open **Assets → Explorer** (or a product's page) and choose
-the **Missions** tab: every mission here and below, each under its position,
-with its start, calendar and two answers (the Missions guide).
+it was added on. Open the Explorer (from **Assets**) or a product's page and
+choose the **Missions** tab: every mission here and below, each under its
+position, with its start, calendar and two answers (the Missions guide).
 The **Models** tab shows them too, under the model each is flown on, then
 each mission's phases, then each phase's covariates and node status rules:
 
@@ -75,12 +75,16 @@ at its position, and a position with none gets a block with no model, never a
 made-up figure. Positions marked as backing each other up (the position's
 **Redundancy inside…**) are wired as redundancy. Where nothing says how the blocks are wired (no
 connections and no redundancy sets), they go in series, and the mission says so
-(**Check the wiring**) until you mark the sets or wire its RBD otherwise. It's saved once, named after the
+under its answers until you mark the sets or wire its RBD otherwise. Look-alikes
+marked **No, both needed** (every one needed) are an answer too: they go in series
+and the mission doesn't ask again. It's saved once, named after the
 position and the mission ("Pump station — Summer peak"), and renamed with the mission. A position with nothing
 inside and no RBD is a single block: the position's own model in use. A
 position with nothing inside and no model can't have a mission yet: its row says
 why ("needs a life model or positions inside"). Give it a life model on the
-**Models** tab first; a condition-and-life model can't be a block, so its menu says that instead.
+**Models** tab first. A condition-and-life model can't be a position's mission block on this tab yet,
+so its menu says that instead; in an RBD you build yourself, a block can be one unit of one (see
+[condition-based risk](/guides/condition-based-risk)).
 
 A covariate model (a proportional-hazards model, an accelerated life model or
 an NSWC-11 record, however it was fitted: one fitted from readings that change
@@ -112,9 +116,13 @@ row under the model with its chance of completing.
 
 ### Condition-and-life models
 
-A mission on a condition-and-life (joint) model would be the chance a unit
-lasts the length given its readings so far and how they're expected to go.
-That isn't built yet.
+A mission on a position's condition-and-life (joint) model, flown from the
+readings on its measuring points, isn't built yet on this tab. In an RBD you
+build, a block can be one unit of such a model, given its readings, and a
+phased mission or the Calculator then runs it from its age now: see
+[condition-based risk](/guides/condition-based-risk). A part whose wear is
+measured (a liner's thickness) can be a **Wear** block instead, started from
+today's reading.
 
 ## The mission tree and its details
 
@@ -146,7 +154,9 @@ Under each phase are two kinds of rows:
   details), pick the block and its state: **Standby**, **Guaranteed working**
   or **Not needed**. A standby block can be warm: **Ages while idle** sets how
   fast it wears while idle, from 0% (cold) to 100% (as if running). **Chance it
-  starts** is how often it starts when called on (100% unless you set it). Blocks
+  starts** is how often it starts when called on (100% unless you set it). The
+  mission's phase table has the same **Chance it starts** beside each Standby
+  cell, and the result says the start chance it counted. Blocks
   with no rule are working. Edit or delete a rule in its details or its menu.
 
 These are the very values the mission's RBD keeps: the RBD builder's **Phased
@@ -192,7 +202,11 @@ does in that phase:
   A block on standby with nothing to back up (in series) is needed at once, so
   it runs.
 - **Not needed**: the phase works without it. Its clock keeps running, so if it
-  fails then, a later phase that needs it finds it failed.
+  fails then, a later phase that needs it finds it failed. An input of a vote
+  node that's Not needed is out of the vote for the phase: with Cooler 2 Not
+  needed in a 1-of-2 vote, the vote counts Cooler 1 alone. On parallel paths
+  that don't meet at a vote node, a Not needed path is taken as working, and
+  the result's notes say so.
 
 Change a cell in place; **Calculate** works the mission out with what's on
 screen, and **Save** keeps it. Two pumps in parallel, one running by day with
@@ -203,6 +217,9 @@ Each mission's phases are rows under it in the tree, in order, each with its
 place (**Phase 2 of 3**) and its own length. A mission's row
 menu (right-click it, or press its **⋯**) starts with **Add a phase**: it adds
 one at the end and opens the mission on it, ready for its name and duration. A
+phase that only counts landings (or starts) can leave its duration blank: it
+takes no time. Changes aren't kept until you press **Save**; going to another
+tab or page first asks whether to discard them. A
 phase's row menu has **Add node status rule…**, **Open in the mission
 editor…** (on that phase), **Move earlier**, **Move later** and **Delete…**.
 
@@ -215,8 +232,10 @@ blocks take is listed here, grouped **Use** and **Environment**, each with its
 unit. These come from blocks on covariate models (an NSWC-11 record, an
 accelerated life model or a proportional-hazards model) whose design covariates
 were fixed at the position, and from blocks on a saved regression model put
-straight in the RBD. Under each covariate you
-see which blocks it feeds.
+straight in the RBD. An accelerated life model reaches a mission only through
+a position: assign it on the **Models** tab (**Assign a saved model…**), since
+the RBD builder's block **Saved model** doesn't offer accelerated life models.
+Under each covariate you see which blocks it feeds.
 
 - Type a value once for the phase: every block using that covariate takes it.
 - Or choose **Schedule** to have it change during the phase: an expression in
@@ -224,8 +243,8 @@ see which blocks it feeds.
   night, `100 if t % 24 < 16 else 40`), or a table of values from set times.
   The mission follows every change, and each block carries its wear from one
   step to the next, exactly as if you had split the phase into shorter phases.
-- **Set its own** gives one block its own value for this phase; the row then
-  shows the block's value as its own.
+- **Set a block's own…** gives one block its own value for this phase; the row
+  then shows the block's value as its own.
 - A block with no value says **needs a value**. That phase's result waits until
   it has one: the mission is worked out up to the phase before, and no further.
   Reliafy never guesses a missing value.
@@ -273,7 +292,9 @@ hot climb stays with a motor for the rest of the flight (except while a spare
 is idle on standby). The result's notes say what **Standby** and **Not needed** mean. When a block's
 covariates change between phases, its life carries on from where the last phase
 left it (for an accelerated life model, by cumulative exposure: the wear done
-at one stress counts at the next).
+at one stress counts at the next). A block that starts the mission at an age
+(**As today**) takes its past at the first phase's values, unless the
+mission's **Before the mission** gives its **Stress so far** (the Missions guide).
 
 ## In the tools
 
@@ -281,7 +302,9 @@ The same is in the API, the CLI and the Claude connector: `analyse
 rbd_mission` works a mission out (or every mission on an RBD) and lists the
 covariates its phases can set; `change rbd_mission` adds, changes and deletes
 one (a mission on a plain life model starts at its saved starting age;
-`current_state` overrides it), with a phase's `standby`, `guaranteed` and `not_needed` blocks (and a
+`current_state` overrides it, and a block's `stress_so_far` beside its `age`
+gives its past), with a phase's `standby`, `guaranteed` and `not_needed` blocks (and a
 standby block's `dormancy` and `start_probability`), and `models`: a block's
-life model for one phase, its age carried in and out. See also [Model a mission in phases](/guides/phased-missions) for the RBD
+life model for one phase, its age carried in and out (set only through the
+tools: the mission editor has no control for it). See also [Model a mission in phases](/guides/phased-missions) for the RBD
 builder's own phased mission.

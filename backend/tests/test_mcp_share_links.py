@@ -42,14 +42,33 @@ def test_share_tools_are_on_every_plan_and_counted():
 
 def test_every_public_collection_is_a_share_kind():
     """#89: change share_link offers every kind the app can publish (recurrent
-    models were missing), and its Literal matches the map."""
+    models were missing) but an issue of a report, which only the app makes, and
+    its Literal matches the map."""
     from typing import get_args
 
+    from backend.mcp.actions.sharing import _LISTED_KINDS
     from backend.mcp_server import _SHARE_KINDS, _ShareKind
     from backend.services.public_links import PUBLIC_COLLECTIONS
 
-    assert set(_SHARE_KINDS.values()) == PUBLIC_COLLECTIONS
+    assert _LISTED_KINDS == {"report_issue": "report_issues"}
+    assert set(_SHARE_KINDS.values()) | set(_LISTED_KINDS.values()) == PUBLIC_COLLECTIONS
     assert set(get_args(_ShareKind)) == set(_SHARE_KINDS)
+
+
+def test_a_link_to_an_issue_of_a_report_is_listed_as_one_and_can_be_revoked(env):
+    from datetime import date
+
+    from backend.services import public_links, report_issues
+
+    env.db.reports.insert_one({"_id": "rep", "owner_id": A, "name": "Fan review", "sections": []})
+    issue = report_issues.make(env.db, A, env.db.reports.find_one({"_id": "rep"}), {"name": "Fan review", "sections": []},
+                               {"sections": []}, "For the site", date(2026, 12, 23), None)
+    link = public_links.create_link(env.db, "report_issues", issue["_id"], {"uid": A})
+    listed = _ok(_call(env.token[A], "list", {"kind": "share_links"}))["links"]
+    assert [(x["kind"], x["name"], x["issue"]) for x in listed] == [("report_issue", "Fan review", 1)]
+    gone = _ok(_call(env.token[A], "change", {"action": "share_revoke", "token": link["_id"]}))
+    assert gone["kind"] == "report_issue" and gone["id"] == issue["_id"]
+    assert _ok(_call(env.token[A], "list", {"kind": "share_links"}))["count"] == 0
 
 
 def test_assistant_can_share_every_sharable_collection():

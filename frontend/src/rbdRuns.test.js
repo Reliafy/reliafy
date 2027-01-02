@@ -4,6 +4,7 @@ import assert from "node:assert/strict";
 import {
   availabilityText, byText, compareSummary, jobStatusLine, keptLine, runsPath, runtimeText, runtimeVsQuote, statusChip, viaText,
 } from "./rbdRuns.js";
+import { lastRunText } from "./rbdRuns.js";
 
 test("runtimes read in seconds, then minutes", () => {
   assert.equal(runtimeText(0.42), "0.4 s");
@@ -31,25 +32,38 @@ test("status colour carries meaning only", () => {
 
 test("a window availability with its interval, to its precision", () => {
   const a = { value: 0.9512, lower: 0.9480, upper: 0.9544 };
-  assert.deepEqual(availabilityText(a), { value: "95.12%", interval: "90% two-sided 94.80–95.44%" });
+  assert.deepEqual(availabilityText(a), { value: "95.12%", interval: "94.80–95.44% · 90% two-sided" });
   // The level comes with the run (its precision's confidence).
-  assert.equal(availabilityText({ ...a, confidence: 0.95 }).interval, "95% two-sided 94.80–95.44%");
+  assert.equal(availabilityText({ ...a, confidence: 0.95 }).interval, "94.80–95.44% · 95% two-sided");
   assert.deepEqual(availabilityText(null), { value: "—", interval: null });
   assert.deepEqual(availabilityText({ value: 0.95 }), { value: "95.00%", interval: null });
+});
+
+test("an exact window figure outside the simulation's interval: each figure is named", () => {
+  // Run 2768e91e: the exact 91.40% beside the 500-run simulation's 91.33–91.39%.
+  const a = { value: 0.913956, lower: 0.913263, upper: 0.913895, confidence: 0.9, basis: "exact", simulated: 0.913579 };
+  assert.deepEqual(availabilityText(a),
+    { value: "Exact 91.40%", interval: "Simulated 91.36% (91.33 to 91.39%, 90% two-sided)" });
+  assert.equal(availabilityText({ ...a, basis: "numerical" }).value, "Numerical 91.40%");
+  // A simulated headline is the interval's own centre: no labels.
+  assert.deepEqual(availabilityText({ ...a, value: 0.913579, basis: "simulation", simulated: undefined }),
+    { value: "91.36%", interval: "91.33–91.39% · 90% two-sided" });
+  const high = { value: 0.99969, lower: 0.99966, upper: 0.99972, confidence: 0.9, basis: "exact", simulated: 0.99969 };
+  assert.match(availabilityText(high).interval, /^Simulated down /);
 });
 
 test("above 99.9% a run's availability is quoted with its downtime, not seven figures", () => {
   // The review's "99.96858% 99.96768–99.96894%".
   const a = { value: 0.9996858, lower: 0.9996768, upper: 0.9996894 };
   assert.deepEqual(availabilityText({ ...a, confidence: 0.9 }),
-    { value: "99.97%", interval: "down 0.0314% (90% two-sided 0.0311–0.0323%)" });
+    { value: "99.97%", interval: "down 0.0314% (0.0311 to 0.0323%, 90% two-sided)" });
 });
 
 test("the downtime range is the unavailability's, the availability's ends flipped", () => {
   // The run list's "99.90% down 0.0987% (0.0941–0.103%)": 1 − upper to 1 − lower, so the
   // figures are downtime (unavailability) and right; the range now says its level and sides.
   const a = { value: 0.999013, lower: 0.998970, upper: 0.999059, confidence: 0.9 };
-  assert.equal(availabilityText(a).interval, "down 0.0987% (90% two-sided 0.0941–0.103%)");
+  assert.equal(availabilityText(a).interval, "down 0.0987% (0.0941 to 0.103%, 90% two-sided)");
 });
 
 test("runtime beside its quote", () => {
@@ -100,6 +114,19 @@ test("how long runs are kept: free with an upgrade link, Pro plainly", () => {
   );
   assert.deepEqual(keptLine({ retention: { plan: "pro", text: "Runs are kept for 90 days." } }),
     { text: "Runs are kept for 90 days.", upgrade: false });
+  // Pro ended: its runs keep their own date, which the list shows.
+  const free = { plan: "free", days: 7, text: "Runs are kept for 7 days on the free plan. Pro keeps them for 90 days." };
+  const run = (until) => ({ created_at: "2026-12-23T00:00:00Z", kept_until: until });
+  assert.equal(keptLine({ retention: free, runs: [run("2027-03-23T00:00:00Z")] }).text, `${free.text} Runs made on Pro keep the date shown.`);
+  assert.equal(keptLine({ retention: free, runs: [run("2026-12-30T00:00:00Z")] }).text, free.text);
   // An older server: the days alone.
   assert.deepEqual(keptLine({ kept_days: 7 }), { text: "Runs are kept for 7 days.", upgrade: false });
+});
+
+test("a diagram's last run: when and over what, no figure (the diagram may have changed)", () => {
+  const run = { status: "done", created_at: new Date().toISOString() };
+  assert.equal(lastRunText(run, "1 year"), "Last simulation: just now, over 1 year.");
+  assert.equal(lastRunText({ ...run, status: "running" }), "A simulation of this diagram is running.");
+  assert.equal(lastRunText({ ...run, status: "failed" }), null);
+  assert.equal(lastRunText(null), null);
 });

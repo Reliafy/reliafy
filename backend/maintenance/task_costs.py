@@ -73,12 +73,13 @@ def cost_of(task: dict, resources: dict, rates: dict) -> dict:
 
     Returns {amount, source ('typed' | 'lsa' | None), typed, lsa: {amount,
     labour_cost, labour_hours, materials_cost, complete, missing_rates,
-    missing_prices}}. ``amount`` is the typed cost when there is one, else the
+    missing_prices, unpriced_labour}}. ``amount`` is the typed cost when there is one, else the
     LSA's figure when it prices anything (``complete`` false when part of it
     couldn't be), else None: no cost yet."""
     labour_cost = 0.0
     priced_labour = False
     missing_rates: list[str] = []
+    unpriced: dict[str, float] = {}  # the hours of each trade with no rate, which the amount leaves out
     for line in resources.get("labour") or []:
         trade = line.get("trade") or task.get("trade") or ""
         hours = (line.get("people") or 1) * (line.get("hours") or 0)
@@ -89,6 +90,7 @@ def cost_of(task: dict, resources: dict, rates: dict) -> dict:
             name = trade or "no trade"
             if name not in missing_rates:
                 missing_rates.append(name)
+            unpriced[trade] = unpriced.get(trade, 0) + hours
             continue
         labour_cost += hours * rate["rate"]
         priced_labour = True
@@ -115,6 +117,7 @@ def cost_of(task: dict, resources: dict, rates: dict) -> dict:
         "materials_cost": _tidy(materials) if priced_materials else None,
         "complete": priced and not missing_rates and not missing_prices,
         "missing_rates": missing_rates, "missing_prices": missing_prices,
+        "unpriced_labour": [{"trade": trade, "hours": round(hours, 4)} for trade, hours in unpriced.items()],
     }
     typed = task.get("cost")
     if typed is not None:

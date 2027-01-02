@@ -1,18 +1,27 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { reportHref } from "../reportComposer.js";
 import Modal from "./Modal.jsx";
+import Button from "./ui/Button.jsx";
 import { useWorkspace } from "../WorkspaceProvider.jsx";
 import {
   createShare, listShares, revokeShare,
-  createPublicLink, listPublicLinks, updatePublicLink, revokePublicLink,
+  createPublicLink, listPublicLinks, updatePublicLink, revokePublicLink, getRbd, getRbdCalc, setRbdCalc,
 } from "../api.js";
 import Chip from "./ui/Chip.jsx";
+import { reportTimeText } from "../features/rbd/calculator/calcInputs.js";
+import { sharedChanged } from "../sharedChanged.js";
+import { unitInText } from "./unitText.js";
+import QuantityInput from "./ui/QuantityInput.jsx";
 import { formatDate } from "../dates.js";
+import { issueName } from "../reportIssues.js";
+import { sameAtAnyTime } from "../oneShot.js";
 import { useConfirm } from "./ConfirmProvider.jsx";
-import { Checkbox, Select } from "./ui/Controls.jsx";
-
-
+import { RowMore } from "./LibRows.jsx";
+import { Checkbox, Select, TextInput } from "./ui/Controls.jsx";
+import Field from "./ui/Field.jsx";
+import Callout from "./ui/Callout.jsx";
+import Card from "./ui/Card.jsx";
 // Collections with a public read-only renderer at /p/:token.
 const PUBLIC_LINKABLE = new Set([
   "models", "datasets", "degradation_models", "strategy_analyses", "fleets", "rbds",
@@ -29,12 +38,6 @@ const EXPIRY_OPTIONS = [
   ["365", "1 year"],
 ];
 
-const TrashIcon = () => (
-  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-    <path d="M4 7h16M9 7V5h6v2M7 7l1 13h8l1-13" />
-  </svg>
-);
-
 const LockIcon = () => (
   <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
     <rect x="5" y="11" width="14" height="9" rx="2" />
@@ -42,7 +45,7 @@ const LockIcon = () => (
   </svg>
 );
 
-const fmtDate = (iso) => formatDate(new Date(iso));
+const fmtDate = (iso) => formatDate(iso);
 
 async function copyText(text) {
   try {
@@ -58,7 +61,7 @@ function PassphraseNote({ phrase, onDismiss }) {
   const [copied, setCopied] = useState(false);
   return (
     <div className="pl-phrase" role="status">
-      <div className="pl-phrase-row">
+      <div className="pl-phrase-row cluster">
         <code>{phrase}</code>
         <button
           type="button"
@@ -68,7 +71,7 @@ function PassphraseNote({ phrase, onDismiss }) {
           {copied ? "Copied ✓" : "Copy"}
         </button>
       </div>
-      <p>
+      <p className="text-muted sm">
         Shown only now. Send the password separately from the link (say, the
         link by email and the password by message).{" "}
         <button type="button" className="link" onClick={onDismiss}>Done</button>
@@ -77,65 +80,131 @@ function PassphraseNote({ phrase, onDismiss }) {
   );
 }
 
+// What of the data itself a page shows besides the result, said before a link is made: a result is easy to share
+// without thinking of the records under it. Each is what the page has (views/PublicArtifact.jsx).
+const DATA_SHOWN = {
+  models: "the failure times it was fitted to (for a condition and life model, each unit by name)",
+  recurrent_models: "each system by name with its failures",
+  alt_models: "the test results it was fitted to",
+  degradation_models: "each item by name with its readings",
+  datasets: "the data's own rows (up to the first 1,000)",
+  fleets: "each item by name with its use so far",
+  reports: "the data behind its items (a life model's failure times, a dataset's rows, a forecast's items by name)",
+};
+
+// That, in the words about a link: "the failure times it was fitted to and ". An issue shows what its report does.
+export function SharedData({ collection }) {
+  if (!DATA_SHOWN[collection]) return null;
+  return <><span data-testid="share-page-data">{DATA_SHOWN[collection]}</span> and </>;
+}
+
 // One existing public link: its URL, label, expiry and password state, with
-// copy, password changes and revoke.
-function LinkRow({ link, phrase, busy, onCopy, copied, onChange, onRevoke, onDismissPhrase, openable }) {
+// copy, password changes and revoke. ``of``: what it opens, where that isn't the item alone ("Live report", "Issue 2").
+function LinkRow({ link, of = null, phrase, busy, onCopy, copied, onChange, onRevoke, onDismissPhrase, openable }) {
   const url = `${window.location.origin}${link.path}`;
   return (
-    <div className="pl-link">
+    <Card size="inner" pad="sm" className="pl-link">
       <div className="pl-link-head">
         <span className="pl-link-label">{link.label || "Public link"}</span>
+        {of && <Chip>{of}</Chip>}
         {link.protected && (
           <Chip tone="accent" title="Viewers need the password">
             <LockIcon /> Password
           </Chip>
         )}
         <Chip>{link.expires_at ? `Expires ${fmtDate(link.expires_at)}` : "No expiry"}</Chip>
-        <button
-          type="button"
-          className="pl-revoke"
-          title="Revoke this link"
-          aria-label="Revoke this link"
-          disabled={busy}
-          onClick={() => onRevoke(link)}
-        >
-          <TrashIcon />
-        </button>
+        <RowMore
+          name={link.label || "public link"}
+          actions={[
+            openable && { id: "open", label: "Open page", onSelect: () => window.open(link.path, "_blank", "noopener") },
+            ...(link.protected
+              ? [{ id: "newpw", label: "New password", disabled: busy, onSelect: () => onChange(link, { generate_password: true }) },
+                 { id: "nopw", label: "Remove password", disabled: busy, onSelect: () => onChange(link, { remove_password: true }) }]
+              : [{ id: "addpw", label: "Add a password", disabled: busy, onSelect: () => onChange(link, { generate_password: true }) }]),
+          ]}
+          deleteLabel="Revoke…"
+          onDelete={() => onRevoke(link)}
+        />
       </div>
       <div className="pl-link-url">
-        <input type="text" readOnly value={url} onFocus={(e) => e.target.select()} aria-label="Link URL" />
+        <TextInput readOnly value={url} onFocus={(e) => e.target.select()} aria-label="Link URL" />
         <button type="button" onClick={() => onCopy(link, url)}>{copied ? "Copied ✓" : "Copy"}</button>
       </div>
-      <div className="pl-link-acts">
-        {openable && <a className="link" href={link.path} target="_blank" rel="noopener noreferrer">Open page</a>}
-        {link.protected ? (
-          <>
-            <button type="button" className="link" disabled={busy}
-              onClick={() => onChange(link, { generate_password: true })}>
-              New password
-            </button>
-            <button type="button" className="link" disabled={busy}
-              onClick={() => onChange(link, { remove_password: true })}>
-              Remove password
-            </button>
-          </>
-        ) : (
-          <button type="button" className="link" disabled={busy}
-            onClick={() => onChange(link, { generate_password: true })}>
-            Add a password
-          </button>
-        )}
-      </div>
       {phrase && <PassphraseNote phrase={phrase} onDismiss={onDismissPhrase} />}
-    </div>
+    </Card>
+  );
+}
+
+// A diagram's shared page reads its reliability at one time (features/rbd/calculator/ReportTime.jsx keeps
+// it): which one, before the link is sent, and changed here too. A link showed 1,000 hours, the last time
+// tried, when the question was a year. An availability diagram has none: its page shows the
+// figures last calculated for it, so with none that match it as it is now, that's said here too.
+const NO_FIGURES = {
+  none: "The page shows the diagram without results: its availability hasn't been calculated yet.",
+  changed: "The page shows the diagram without results: it has changed since its availability was last calculated.",
+};
+function DiagramTime({ rbdId, saveRef }) {
+  const [found, setFound] = useState(null); // { graph, kept }
+  const [typed, setTyped] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState(null);
+  useEffect(() => {
+    let live = true;
+    Promise.all([getRbd(rbdId), getRbdCalc(rbdId)]).then(([rbd, kept]) => {
+      const graph = rbd.graph || {};
+      if (!live || (!graph.repairable && sameAtAnyTime(graph.nodes))) return; // one figure, whatever the time
+      setFound({ graph, kept });
+      setTyped(kept.evaluate_at ? String(kept.evaluate_at) : "");
+    }).catch(() => {});
+    return () => { live = false; };
+  }, [rbdId]);
+  if (!found) return null;
+  const { graph, kept } = found;
+  if (graph.repairable) {
+    return NO_FIGURES[kept.availability]
+      && <p className="text-muted">{NO_FIGURES[kept.availability]} Press Calculate on the Calculator tab and the page shows them.</p>;
+  }
+  const said = reportTimeText(kept, graph.unit, formatDate, !!graph.network);
+  // A network's is the time typed on its Calculator, saved with it.
+  if (graph.network) return <p className="text-muted">{said} To change it, type another time on the Calculator tab and save.</p>;
+  const t = Number(typed);
+  const ok = typed.trim() !== "" && Number.isFinite(t) && t > 0;
+  // Whether the page shows what's in the box: false when it couldn't be kept.
+  const use = async () => {
+    if (typed.trim() === "" || t === kept.evaluate_at) return true;
+    if (!ok) { setError("Type a time above 0."); return false; }
+    setBusy(true);
+    setError(null);
+    try {
+      setFound({ graph, kept: await setRbdCalc(rbdId, t, kept.band) });
+      sharedChanged();
+      return true;
+    } catch (err) {
+      setError(err.message);
+      return false;
+    } finally {
+      setBusy(false);
+    }
+  };
+  saveRef.current = use;
+  return (
+    <Field label="Running time on the shared page" help={said} error={error}>
+      <div className="cluster">
+        <QuantityInput unit={unitInText(graph.unit || "") || null} min="0" chars={8} value={typed} onChange={(v) => { setTyped(v); setError(null); }}
+                       invalid={typed.trim() !== "" && !ok} onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); use(); } }} />
+        <Button variant="secondary" onClick={use} disabled={!ok || busy || t === kept.evaluate_at}>Show this time</Button>
+      </div>
+    </Field>
   );
 }
 
 // Public links: anyone with the URL can view, no account needed. An
 // artifact can have several (one per recipient), each with an optional
-// label, expiry and password, each revocable on its own. The report
-// composer uses it too (`openable` adds an "Open page" link to each).
-export function PublicLinks({ collection, artifactId, onError, openable = false }) {
+// label, expiry and password, each revocable on its own. A report's Share
+// uses it too (`openable` adds an "Open page" link to each). `onReport`: put it in a report instead, where it
+// can have a title and a note. `about`: what's said about the links in place of the usual words, and `of`, what each
+// one opens (a report's are to the live report; an issue's to that issue). `below`: what goes under those words.
+export function PublicLinks({ collection, artifactId, onError, onReport = null, openable = false, about = null, of = null, below = null }) {
   const [links, setLinks] = useState(null);
   const [busy, setBusy] = useState(false);
   const [copied, setCopied] = useState(null); // token
@@ -144,6 +213,7 @@ export function PublicLinks({ collection, artifactId, onError, openable = false 
   const [expires, setExpires] = useState("");
   const [requirePassword, setRequirePassword] = useState(false);
   const [ownPassword, setOwnPassword] = useState("");
+  const saveTime = useRef(null);
 
   const refresh = useCallback(() => {
     listPublicLinks(collection, artifactId).then((d) => setLinks(d.links || [])).catch(() => setLinks([]));
@@ -164,6 +234,8 @@ export function PublicLinks({ collection, artifactId, onError, openable = false 
 
   const onCreate = () =>
     run(async () => {
+      // A running time typed but not pressed goes with the link it was typed for.
+      if (saveTime.current && !(await saveTime.current())) return;
       const typed = ownPassword.trim();
       const link = await createPublicLink(collection, artifactId, {
         label: label.trim() || null,
@@ -176,6 +248,7 @@ export function PublicLinks({ collection, artifactId, onError, openable = false 
       setRequirePassword(false);
       setOwnPassword("");
       refresh();
+      sharedChanged();
     });
 
   const onChange = (link, changes) =>
@@ -185,12 +258,16 @@ export function PublicLinks({ collection, artifactId, onError, openable = false 
       refresh();
     });
 
-  const onRevoke = (link) =>
-    run(async () => {
+  const confirm = useConfirm();
+  const onRevoke = async (link) => {
+    if (!(await confirm({ title: "Revoke this link?", body: `Anyone holding ${link.label ? `“${link.label}”` : `the link ending ${link.token.slice(-5)}`} can't open it any more. You can make a new link later.`, confirmLabel: "Revoke link" }))) return;
+    await run(async () => {
       await revokePublicLink(link.token);
       if (phrase?.token === link.token) setPhrase(null);
       refresh();
+      sharedChanged();
     });
+  };
 
   const onCopy = async (link, url) => {
     if (await copyText(url)) {
@@ -204,15 +281,20 @@ export function PublicLinks({ collection, artifactId, onError, openable = false 
   return (
     <div className="pl-section">
       <label className="field-label">Public links</label>
-      <p className="muted-line" style={{ margin: "0.2rem 0 0.5rem" }}>
-        Anyone with a link can view it — no account needed. Read-only,
-        revocable, and it includes the linked analyses this one relies on.
+      <p className="text-muted" style={{ margin: "0.2rem 0 0.5rem" }}>
+        {about || <>
+        Anyone with a link can view it, no account needed, and can't change it. It shows{" "}
+        <SharedData collection={collection} />the analyses it relies on too, always as they
+        are now: your later changes appear on it. You can revoke a link at any time.</>}
       </p>
+      {below}
+      {collection === "rbds" && <DiagramTime rbdId={artifactId} saveRef={saveTime} />}
 
       {(links || []).map((link) => (
         <LinkRow
           key={link.token}
           link={link}
+          of={of}
           busy={busy}
           copied={copied === link.token}
           phrase={phrase?.token === link.token ? phrase.passphrase : null}
@@ -224,24 +306,21 @@ export function PublicLinks({ collection, artifactId, onError, openable = false 
         />
       ))}
 
-      <div className="pl-new">
+      <div className="pl-new stack items-start">
         <div className="pl-new-row">
-          <label className="login-field pl-new-label">
-            <span>{links?.length ? "New link · label" : "Label (optional)"}</span>
-            <input
-              type="text"
+          <Field label={links?.length ? "New link · label" : "Label"} optional className="pl-new-label">
+            <TextInput
               value={label}
               maxLength={80}
               placeholder="e.g. for the client"
               onChange={(e) => setLabel(e.target.value)}
             />
-          </label>
-          <label className="login-field pl-new-expiry">
-            <span>Expires</span>
+          </Field>
+          <Field label="Expires" className="pl-new-expiry">
             <Select value={expires} onChange={(e) => setExpires(e.target.value)}>
               {EXPIRY_OPTIONS.map(([v, text]) => <option key={v} value={v}>{text}</option>)}
             </Select>
-          </label>
+          </Field>
         </div>
         <Checkbox
           className="pl-check"
@@ -250,21 +329,24 @@ export function PublicLinks({ collection, artifactId, onError, openable = false 
           label="Require password"
         />
         {requirePassword && (
-          <label className="login-field">
-            <span>Password</span>
-            <input
-              type="text"
+          <Field label="Password">
+            <TextInput
               value={ownPassword}
               autoComplete="off"
               placeholder="Leave blank to generate one"
               onChange={(e) => setOwnPassword(e.target.value)}
             />
-          </label>
+          </Field>
         )}
-        {tooShort && <p className="muted-line pl-hint">Use at least 8 characters, or leave it blank.</p>}
-        <button type="button" className="secondary" onClick={onCreate} disabled={busy || tooShort}>
-          {busy ? "Working…" : links?.length ? "Create another link" : "Create public link"}
-        </button>
+        {tooShort && <p className="text-muted xs pl-hint">Use at least 8 characters, or leave it blank.</p>}
+        <div className="cluster gap-3">
+          <button type="button" className="secondary" onClick={onCreate} disabled={busy || tooShort}>
+            {busy ? "Working…" : links?.length ? "Create another link" : "Create public link"}
+          </button>
+          {/* Beside the link, before one is made: a link with a sentence on it is a report's, and finding that out
+              after making the first left two. */}
+          {onReport && <Button variant="link" onClick={onReport}>Send it with a note, in a report…</Button>}
+        </div>
       </div>
     </div>
   );
@@ -273,7 +355,8 @@ export function PublicLinks({ collection, artifactId, onError, openable = false 
 // Share an artifact (view-only) with any registered user by email, and manage
 // existing shares. Linked evidence/datasets are readable for recipients too,
 // resolved live server-side.
-export default function ShareDialog({ collection, artifactId, name, onClose }) {
+// ``notice``: what on the page isn't in what's shared (a comparison open over its dataset).
+export default function ShareDialog({ collection, artifactId, name, notice, onClose }) {
   const [shares, setShares] = useState(null);
   const [email, setEmail] = useState("");
   const [busy, setBusy] = useState(false);
@@ -325,65 +408,80 @@ export default function ShareDialog({ collection, artifactId, name, onClose }) {
       onClose={onClose}
       footer={
         <>
-          {linkable ? (
-            // "Add to a report…" opens Reports with a new report holding this item (#30).
-            <button type="button" className="link"
-              onClick={() => { onClose(); navigate(reportHref({ add: { collection, artifact_id: artifactId } })); }}
-              title="Put this and other items on one page, with a title and notes, ready to print">
-              Add to a report…
-            </button>
-          ) : <span />}
-          <button className="secondary" onClick={onClose}>Done</button>
+          <span />
+          <Button variant="secondary" onClick={onClose}>Done</Button>
         </>
       }
     >
-      <p className="muted-line mt-0">
-        Recipients get a read-only view — including any linked analyses this
-        one relies on. They need a Reliafy account. You can revoke at any time.
-      </p>
-      <div className="row" style={{ gap: "0.6rem", alignItems: "flex-end" }}>
-        <label className="login-field" style={{ flex: 1 }}>
-          <span>Share with (email)</span>
-          <input
-            type="email"
-            autoFocus
-            value={email}
-            placeholder="colleague@company.com"
-            onChange={(e) => setEmail(e.target.value)}
-            onKeyDown={(e) => e.key === "Enter" && onShare()}
-          />
-        </label>
-        <button onClick={onShare} disabled={busy || !email.trim()}>
-          {busy ? "Sharing…" : "Share"}
-        </button>
-      </div>
-      {error && <div className="error mt-2">{error}</div>}
-      {note && <p className="muted-line mb-0">{note}</p>}
-
-      {shares && shares.length > 0 && (
-        <div className="mt-3">
-          <label className="field-label">Shared with</label>
-          {shares.map((s) => (
-            <div key={s.id} className="share-row">
-              <span>{s.email}</span>
-              <button className="act del" title="Revoke" onClick={() => onRevoke(s)}>
-                <TrashIcon />
-              </button>
-            </div>
-          ))}
-        </div>
+      {notice && <Callout tone="info">{notice}</Callout>}
+      {/* The link first: it needs no account, and is what most people come for. */}
+      {error && <Callout tone="danger" className="mt-2">{error}</Callout>}
+      {linkable && (
+        // Opens Reports with a new report holding this item (#30).
+        <PublicLinks collection={collection} artifactId={artifactId} onError={setError}
+                     onReport={() => { onClose(); navigate(reportHref({ add: { collection, artifact_id: artifactId } })); }} />
       )}
+      <div className="pl-section">
+        <label className="field-label">By email</label>
+        <p className="text-muted mt-0">
+          Someone with a Reliafy account sees it in their own lists, read-only, with any linked
+          analyses this one relies on. You can stop at any time.
+        </p>
+        <div className="row" style={{ gap: "0.6rem", alignItems: "flex-end" }}>
+          <div style={{ flex: 1, minWidth: 0 }}>
+            <Field label="Share with (email)">
+              <TextInput
+                type="email"
+                value={email}
+                placeholder="colleague@company.com"
+                onChange={(e) => setEmail(e.target.value)}
+                onKeyDown={(e) => e.key === "Enter" && onShare()}
+              />
+            </Field>
+          </div>
+          <Button onClick={onShare} disabled={busy || !email.trim()} aria-busy={busy || undefined}>
+            {busy ? "Sharing…" : "Share"}
+          </Button>
+        </div>
+        {note && <p className="text-muted mb-0">{note}</p>}
 
-      {linkable && <PublicLinks collection={collection} artifactId={artifactId} onError={setError} />}
+        {shares && shares.length > 0 && (
+          <div className="mt-3">
+            <label className="field-label">Shared with</label>
+            {shares.map((s) => (
+              <div key={s.id} className="share-row">
+                <span>{s.email}</span>
+                <RowMore name={s.email} deleteLabel="Stop sharing…" onDelete={() => onRevoke(s)} />
+              </div>
+            ))}
+          </div>
+        )}
+      </div>
+    </Modal>
+  );
+}
+
+// An issue's own links, on its page and in its row on the report: `issue` is { id, number, date, title }.
+export function IssueShareDialog({ issue, onClose }) {
+  const [error, setError] = useState(null);
+  const name = issueName(issue);
+  return (
+    <Modal title={`Share — ${issue.title || "Untitled report"}, issue ${issue.number}`} className="modal-sm share-modal" onClose={onClose}
+           footer={<><span /><Button variant="secondary" onClick={onClose}>Done</Button></>}>
+      {error && <Callout tone="danger" className="mt-2">{error}</Callout>}
+      <PublicLinks collection="report_issues" artifactId={issue.id} onError={setError} openable of={name} about={<>
+        These links open issue {issue.number}, as it was on {formatDate(issue.date)}: later changes to the report don't appear on it. Anyone with a
+        link can view it, no account needed, and can't change it. It shows <SharedData collection="reports" />the analyses it relies
+        on too, as they were then. You can revoke a link at any time, and deleting the issue ends them all.</>} />
     </Modal>
   );
 }
 
 // The share button that opens the dialog — render on detail pages when the
 // artifact is the user's own (not read-only, personal workspace).
-export function ShareButton({ collection, artifactId, name, readOnly, className = "secondary" }) {
+export function ShareButton({ collection, artifactId, name, readOnly, notice, startOpen = false, className = "secondary" }) {
   const { workspace } = useWorkspace();
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useState(startOpen);
   // Only your own personal artifacts are sharable (team artifacts are already
   // shared with the team; read-only means it isn't yours).
   if (readOnly || workspace !== "personal") return null;
@@ -395,6 +493,7 @@ export function ShareButton({ collection, artifactId, name, readOnly, className 
           collection={collection}
           artifactId={artifactId}
           name={name}
+          notice={notice}
           onClose={() => setOpen(false)}
         />
       )}

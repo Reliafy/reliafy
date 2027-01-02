@@ -36,6 +36,7 @@ from backend.maintenance.rcm_decisions import (  # noqa: F401  (re-exported for 
     evidence_fetcher,
     resolve_decision,
 )
+from backend.services.access import list_query as _list_query
 
 
 def _study_decision(decision):
@@ -58,13 +59,6 @@ def _study_decision(decision):
 # data, so a study's stored "hidden" is left exactly as it is.)
 STUDY_CONSEQUENCES = (*CONSEQUENCES, "hidden")
 
-
-def _list_query(owner_id, shared=frozenset()):
-    """Owner-scoped filter, optionally unioned with directly-shared ids."""
-    query = {"owner_id": {"$in": access.owner_in(owner_id)}}
-    if shared:
-        return {"$or": [query, {"_id": {"$in": sorted(shared)}}]}
-    return query
 
 class StudyNotFound(KeyError):
     """Raised when a study id is unknown / not visible."""

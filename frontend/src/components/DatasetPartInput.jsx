@@ -1,12 +1,16 @@
 import { useMemo, useRef, useState } from "react";
 import SegmentedControl from "./ui/SegmentedControl.jsx";
-import Modal from "./Modal.jsx";
+import FormModal from "./ui/FormModal.jsx";
 import PreviewTable from "./PreviewTable.jsx";
 import { useSpreadsheet } from "./ExcelSheetPicker.jsx";
 import { SPREADSHEET_ACCEPT, isSpreadsheetFile, pasteDatasetPart, uploadDatasetPart } from "../api.js";
 import { firstRowIsData, parsePreview } from "../datasetGuess.js";
 import "./Datasets.css";
-import { Checkbox } from "./ui/Controls.jsx";
+import { Checkbox, TextArea } from "./ui/Controls.jsx";
+import Field from "./ui/Field.jsx";
+import { formatCount } from "../format.js";
+import SuspectReadingsNotice from "./SuspectReadingsNotice.jsx";
+import { inchesToMm, partRoles, suspectReadings, withoutRows } from "../readingChecks.js";
 
 // One table for a dataset's part (its measurements, or life data for a
 // dataset of readings alone): a file dropped or chosen (CSV or an Excel
@@ -26,7 +30,7 @@ export function submitPart(datasetId, part, value) {
   return pasteDatasetPart(datasetId, part, value.text, noHeader);
 }
 
-export default function DatasetPartInput({ value, onChange, placeholder, label = "readings", disabled = false }) {
+export default function DatasetPartInput({ value, onChange, placeholder, label = "readings", disabled = false, check = label === "readings" }) {
   const [mode, setMode] = useState(value?.text ? "paste" : "file"); // file | paste
   const [dragging, setDragging] = useState(false);
   const fileRef = useRef(null);
@@ -42,8 +46,25 @@ export default function DatasetPartInput({ value, onChange, placeholder, label =
     [shownText, noHeader]
   );
 
+  // Readings that look wrong (CMA-J06): repeated rows and readings far out of scale, offered to fix.
+  const roles = useMemo(() => (check && shownText?.trim() ? partRoles(shownText, noHeader) : null), [check, shownText, noHeader]);
+  const suspects = useMemo(() => (roles?.m ? suspectReadings(shownText, { noHeader, ...roles }) : null),
+    [roles, shownText, noHeader]);
+  const [fixed, setFixed] = useState(null);
+  const applyFix = (kind) => {
+    const out = kind === "inches"
+      ? inchesToMm(shownText, suspects.scale.map((x) => x.row), roles.m, noHeader)
+      : withoutRows(shownText, kind === "duplicates" ? suspects.duplicates : suspects.scale.map((x) => x.row), noHeader);
+    const n = out.left ?? out.changed;
+    if (mode === "paste") set({ text: out.text, headerChoice: false });
+    else set({ file: new File([out.text], v.file.name.replace(/\.\w+$/, "") + ".csv", { type: "text/csv" }), excel: null, fileText: out.text, headerChoice: false });
+    setFixed(kind === "inches" ? `Converted ${n === 1 ? "1 reading" : `${formatCount(n)} readings`} from inches (× 25.4).`
+      : `Left out ${n === 1 ? "1 row" : `${formatCount(n)} rows`}.`);
+  };
+
   const onFile = async (file) => {
     if (!file) return;
+    setFixed(null);
     if (isSpreadsheetFile(file)) {
       const excel = await chooseSheet(file);
       if (!excel) return;
@@ -56,7 +77,7 @@ export default function DatasetPartInput({ value, onChange, placeholder, label =
   };
 
   return (
-    <div className="ds-part-input">
+    <div className="stack gap-3">
       <SegmentedControl size="sm" label={`How to give the ${label}`} value={mode} onChange={setMode}
                         options={[{ value: "file", label: "File", disabled }, { value: "paste", label: "Paste", disabled }]} />
       {mode === "file" ? (
@@ -78,9 +99,9 @@ export default function DatasetPartInput({ value, onChange, placeholder, label =
           <div className="ds-file-line">
             <span className="ds-file-name">{v.file.name}</span>
             {preview && (
-              <span className="muted">{preview.nRows.toLocaleString()} row{preview.nRows === 1 ? "" : "s"} · {preview.nCols} column{preview.nCols === 1 ? "" : "s"}</span>
+              <span className="text-muted">{formatCount(preview.nRows)} row{preview.nRows === 1 ? "" : "s"} · {preview.nCols} column{preview.nCols === 1 ? "" : "s"}</span>
             )}
-            {v.excel?.sheet && <span className="muted">Sheet “{v.excel.sheet}”</span>}
+            {v.excel?.sheet && <span className="text-muted">Sheet “{v.excel.sheet}”</span>}
             <button type="button" className="link" disabled={disabled}
               onClick={() => set({ file: null, excel: null, fileText: null, headerChoice: null })}>
               Choose another file
@@ -88,14 +109,15 @@ export default function DatasetPartInput({ value, onChange, placeholder, label =
           </div>
         )
       ) : (
-        <label className="login-field">
-          <span>{label[0].toUpperCase() + label.slice(1)}</span>
-          <textarea className="paste-area" value={v.text} spellCheck={false} disabled={disabled}
+        <Field label={label[0].toUpperCase() + label.slice(1)}>
+          <TextArea className="paste-area" value={v.text} spellCheck={false} disabled={disabled}
                     placeholder={placeholder || "unit,age,value\nP1,0,2.1\nP1,10,2.4"}
                     onChange={(e) => set({ text: e.target.value, file: null, excel: null, fileText: null })} />
-        </label>
+        </Field>
       )}
       {preview && <PreviewTable columns={preview.columns} rows={preview.preview} />}
+      <SuspectReadingsNotice suspects={suspects} m={roles?.m} busy={disabled} onFix={applyFix} />
+      {fixed && <p className="text-muted" role="status">✓ {fixed}</p>}
       {shownText != null && shownText.trim() && (
         <>
           {v.headerChoice === null && guessedNoHeader && (
@@ -109,6 +131,7 @@ export default function DatasetPartInput({ value, onChange, placeholder, label =
         </>
       )}
       <input ref={fileRef} type="file" accept={`.csv,text/csv,${SPREADSHEET_ACCEPT}`} hidden
+             aria-label={`The file of ${label}`}
              onChange={(e) => { onFile(e.target.files?.[0]); e.target.value = ""; }} />
       {sheetModal}
     </div>
@@ -137,25 +160,18 @@ export const PART_WORDS = {
 export function DatasetPartModal({ datasetId, part = "measurements", replacing = false, onClose, onDone }) {
   const words = PART_WORDS[part];
   const [value, setValue] = useState(EMPTY_PART);
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState(null);
-  const run = async () => {
-    setBusy(true); setError(null);
-    try { onDone(await submitPart(datasetId, part, value)); }
-    catch (e) { setError(e.message); } finally { setBusy(false); }
-  };
-  const footer = (
-    <button className="ds-foot-primary" onClick={run} disabled={!partHasData(value) || busy}>
-      {busy ? "Adding…" : replacing ? "Replace" : "Add"}
-    </button>
-  );
+  const ready = partHasData(value);
   return (
-    <Modal title={replacing ? words.replace : words.title} className="ds-new" onClose={onClose} locked={busy} footer={footer}>
-      <div className="fit-step">
-        <p className="hint mt-0">{words.hint}</p>
-        <DatasetPartInput value={value} onChange={setValue} label={words.label} placeholder={words.placeholder} disabled={busy} />
-        {error && <div className="error">{error}</div>}
-      </div>
-    </Modal>
+    <FormModal title={replacing ? words.replace : words.title} className="ds-new" onClose={onClose}
+               submitLabel={replacing ? "Replace" : "Add"} pendingLabel={replacing ? "Replacing…" : "Adding…"}
+               canSubmit={ready} missing={ready ? null : `Choose a file or paste the ${words.label} first.`}
+               onSubmit={async () => onDone(await submitPart(datasetId, part, value))}>
+      {({ busy }) => (
+        <div className="fit-step">
+          <p className="text-muted m-0">{words.hint}</p>
+          <DatasetPartInput value={value} onChange={setValue} label={words.label} placeholder={words.placeholder} disabled={busy} />
+        </div>
+      )}
+    </FormModal>
   );
 }

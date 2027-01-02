@@ -4,18 +4,25 @@ import Select from "./Select.jsx";
 import { withUnit } from "./stressName.js";
 import { unitInText } from "./unitText.js";
 import { evaluateAt } from "../api.js";
-import { COLORWAY, bandPair, pointMarker, referenceShape } from "../plotTheme.js";
-import { formatNumber, formatPercent } from "../format.js";
+import { COLORWAY, MUTED, bandPair, pointMarker, referenceShape, legendBg } from "../plotTheme.js";
+import { formatDecimals, formatNumber, formatPercent, roundSig } from "../format.js";
 import { boundWords, timeAtValue } from "../lifeResults.js";
 import { AUTO_BOUND, boundOptions, effectiveBound } from "../levels.js";
 import SegmentedControl from "./ui/SegmentedControl.jsx";
 import Chip from "./ui/Chip.jsx";
 import { initialSchedule, scheduleBody, scheduleXMax, tvcPath } from "../tvcData.js";
 import "./Tvc.css";
+import Panel from "./Panel.jsx";
+import "./CalcRail.css";
 import ScrollCue from "./ui/ScrollCue.jsx";
 import PercentField from "./PercentField.jsx";
 import { readPercents } from "../percentForms.js";
+import Callout from "./ui/Callout.jsx";
+import Field from "./ui/Field.jsx";
+import QuantityInput from "./ui/QuantityInput.jsx";
+import { TextInput } from "./ui/Controls.jsx";
 
+import Card from "./ui/Card.jsx";
 // A regression model whose covariates change over time (#60): the
 // coefficients with a plain reading each, and a calculator that follows a
 // covariate schedule the user enters — reliability (or failure probability,
@@ -61,7 +68,7 @@ export function initTvcState(result) {
     rows,
     nextId: rows.length,
     active: "sf",
-    t: last > 0 ? Number((last * 1.25).toPrecision(2)) : Number((xEnd / 2).toPrecision(2)),
+    t: last > 0 ? roundSig(last * 1.25, 2) : roundSig(xEnd / 2, 2),
     // The safe side by default: lower on reliability and lives, upper on a
     // chance of failing and the cumulative hazard.
     bound: result.tvc?.bounds ? AUTO_BOUND : "none",
@@ -86,7 +93,6 @@ export function useTvcEvaluation(result, state, { on, given = null, at = null, r
   const hasBounds = !!result.tvc?.bounds;
   const body = useMemo(() => scheduleBody(rows, fields), [rows, fields]);
   const levelCheck = readPercents("tvc", { level: String(level ?? "") }).checks.level;
-  const levelNum = levelCheck.state === "ok" ? levelCheck.percent : Number(level);
   const alpha = hasBounds && bound !== "none" && levelCheck.state === "ok" ? 1 - levelCheck.fraction : null;
   // The side asked for (the calculator's), else the rule's for the function.
   const sent = side || effectiveBound(bound, active);
@@ -95,7 +101,7 @@ export function useTvcEvaluation(result, state, { on, given = null, at = null, r
   // The axis reaches the age asked about.
   const reach = Math.max(a ?? 0, g ?? 0);
   const xMax0 = scheduleXMax(rows, xEnd);
-  const xMax = reach > (xMax0 ?? xEnd) ? Number((reach * 1.15).toPrecision(3)) : xMax0;
+  const xMax = reach > (xMax0 ?? xEnd) ? roundSig(reach * 1.15, 3) : xMax0;
   const key = JSON.stringify([body.schedule, active, alpha, sent, xMax, g, a, reliability]);
   const [data, setData] = useState({ key: null, res: null, error: null });
   useEffect(() => {
@@ -156,7 +162,7 @@ export function TvcCalculator({ result, state, setState, name = null, fill = fal
     ? boundWords(levelNum, life.bound, life.lower, life.upper, fmtTime) : "";
   const b10 = curves && !hasGiven ? timeAtValue(curves.x, curves.sf, 0.9) : null;
   const median = curves && !hasGiven ? timeAtValue(curves.x, curves.sf, 0.5) : null;
-  const ageWords = (v) => `${Number.isFinite(v) ? v.toLocaleString(undefined, { maximumFractionDigits: 6 }) : "—"}${unitWord}`;
+  const ageWords = (v) => `${formatDecimals(v, { max: 6 })}${unitWord}`;
   // [new unit, given survived to an age, the word before the later age].
   const QUESTION = {
     sf: ["Reliability R(t) at", "Chance of surviving from", "to"],
@@ -169,7 +175,7 @@ export function TvcCalculator({ result, state, setState, name = null, fill = fal
   const setValue = (id, name, v) => setRow(id, { values: { ...rows.find((r) => r.id === id).values, [name]: v } });
   const addRow = () => {
     const last = rows[rows.length - 1];
-    const step = Number((xEnd / 4).toPrecision(1));
+    const step = roundSig(xEnd / 4, 1);
     set({ rows: [...rows, { id: state.nextId, t: (Number(last.t) || 0) + step, values: { ...last.values } }],
           nextId: state.nextId + 1 });
   };
@@ -199,7 +205,10 @@ export function TvcCalculator({ result, state, setState, name = null, fill = fal
   const schedule = body.schedule || [];
   const layout = {
     height: 440,
-    showlegend: false,
+    // With a band or a bound drawn, a key names it, in the corner the curve leaves empty.
+    showlegend: traces.some((tr) => tr.name && tr.name !== FUNCTIONS[on].axis),
+    legend: { orientation: "v", x: on === "sf" ? 0.985 : 0.015, xanchor: on === "sf" ? "right" : "left",
+              y: 0.985, yanchor: "top", bgcolor: legendBg() },
     margin: { t: 26, r: 12 },
     xaxis: { title: { text: `t${unit ? ` (${unit})` : ""}` }, ...(xMax ? { range: [0, xMax], autorange: false } : {}) },
     yaxis: { title: { text: hasGiven ? `${FUNCTIONS[on].axis}, from ${ageWords(gNum)}` : FUNCTIONS[on].axis } },
@@ -210,7 +219,7 @@ export function TvcCalculator({ result, state, setState, name = null, fill = fal
     ],
     annotations: fields.length <= 2 ? schedule.map((r) => ({
       x: r.t, xanchor: "left", y: 1, yref: "paper", yanchor: "bottom", showarrow: false,
-      text: label(r.values), font: { size: 12, color: "#5f5e57" },
+      text: label(r.values), font: { size: 12, color: MUTED },
     })) : [],
   };
 
@@ -219,48 +228,47 @@ export function TvcCalculator({ result, state, setState, name = null, fill = fal
       <div className="calc-body">
         <div className="calc-main">
           {timeMode ? (
-            <div className="calc-answer">
+            <Card size="inner" pad="sm" className="calc-answer">
               <span>
                 Age when {hasGiven ? <>the chance of surviving from <b>{ageWords(gNum)}</b></> : "reliability"} falls to{" "}
-                <b>{rOk ? `${rCheck.percent.toLocaleString(undefined, { maximumFractionDigits: 6 })}%` : "—"}</b>
+                <b>{rOk ? `${formatDecimals(rCheck.percent, { max: 6 })}%` : "—"}</b>
                 {rOk && !hasGiven && Number.isInteger(Math.round((100 - rCheck.percent) * 1e6) / 1e6) ? ` (the B${100 - rCheck.percent} life)` : ""} on this schedule:
               </span>
               <span className="calc-answer-value">
-                <b aria-live="polite">{life?.time != null ? fmtTime(life.time) : res && data.key === key ? "it doesn't fall that far on this schedule" : "—"}</b>
-                {life?.further != null && <span className="calc-answer-ci"> (a further {fmtTime(life.further)})</span>}
-                {lifeWords && <span className="calc-answer-ci"> — {lifeWords}</span>}
+                <b aria-live="polite">{life?.time != null ? fmtTime(life.time) : res && data.key === key ? "not reached on this schedule" : "—"}</b>
+                {life?.further != null && <span className="calc-answer-ci text-muted"> (a further {fmtTime(life.further)})</span>}
+                {lifeWords && <span className="calc-answer-ci text-muted"> — {lifeWords}</span>}
               </span>
-            </div>
+            </Card>
           ) : (
-            <div className="calc-answer">
+            <Card size="inner" pad="sm" className="calc-answer">
               <span>
                 {hasGiven ? <>{QUESTION[active][1]} <b>{ageWords(gNum)}</b> {QUESTION[active][2]}</> : QUESTION[active][0]}{" "}
                 <b>{ageWords(tNum)}</b> on this schedule:
               </span>
               <span className="calc-answer-value">
                 <b aria-live="polite">{fmtFn(active, value)}</b>
-                {words && <span className="calc-answer-ci"> — {words}</span>}
+                {words && <span className="calc-answer-ci text-muted"> — {words}</span>}
               </span>
-            </div>
+            </Card>
           )}
-          {givenBad && <p className="hint tvc-msg">The age it has survived to must be 0 or more.</p>}
-          {tBad && <p className="hint tvc-msg">Evaluate at an age after the {ageWords(gNum)} it has survived to.</p>}
+          {givenBad && <p className="text-muted tvc-msg">The age it has survived to must be 0 or more.</p>}
+          {tBad && <p className="text-muted tvc-msg">Evaluate at an age after the {ageWords(gNum)} it has survived to.</p>}
           {timeMode && life && alpha != null && life.bound && life.time != null && !lifeWords && (
-            <p className="muted-line tvc-msg">No bound on this age: the reliability's own bound doesn't fall to it.</p>
+            <p className="text-muted tvc-msg">No bound on this age: the reliability's own bound doesn't fall to it.</p>
           )}
-          {res?.warning && <p className="calc-warn">⚠ {res.warning}</p>}
-          {body.error && <p className="hint tvc-msg">{body.error}</p>}
-          {!body.error && data.key === key && data.error && <p className="hint tvc-msg">Couldn't evaluate the schedule: {data.error}</p>}
-          {!path && <p className="muted-line tvc-msg">Open the model in Reliafy to change the schedule.</p>}
-          {alpha != null && res && !res.bounds && res.bounds_note && <p className="muted-line tvc-msg">{res.bounds_note}</p>}
+          {res?.warning && <Callout tone="warning">{res.warning}</Callout>}
+          {body.error && <p className="text-muted tvc-msg">{body.error}</p>}
+          {!body.error && data.key === key && data.error && <p className="text-muted tvc-msg">Couldn't evaluate the schedule: {data.error}</p>}
+          {!path && <p className="text-muted tvc-msg">Open the model in Reliafy to change the schedule.</p>}
+          {alpha != null && res && !res.bounds && res.bounds_note && <p className="text-muted tvc-msg">{res.bounds_note}</p>}
           <div className="tvc-plot">
             <Plot fill={fill} data={traces} layout={layout} download={`${name || result.distribution} — ${FUNCTIONS[active].axis} on a schedule`} />
           </div>
         </div>
 
         <div className="calc-side-rail">
-          <div className="calc-rail-card calc-eval-card">
-            <div className="gofh">Inputs</div>
+          <Panel mode="inline" compact className="calc-rail-panel" title="Inputs">
             <div className="calc-eval-body">
               <SegmentedControl
                 label="What to calculate" size="sm" className="calc-mode"
@@ -272,7 +280,7 @@ export function TvcCalculator({ result, state, setState, name = null, fill = fal
               />
               {timeMode ? (
                 <>
-                  <PercentField label="Reliability" value={String(state.rTarget ?? "")} onChange={(v) => set({ rTarget: v })} check={rCheck} />
+                  <PercentField size="compact" label="Reliability" value={String(state.rTarget ?? "")} onChange={(v) => set({ rTarget: v })} check={rCheck} />
                   <div className="chip-row calc-blives" role="group" aria-label="B-lives">
                     {B_LIVES.map(([r, b]) => (
                       <Chip key={b} tone={rOk && rCheck.percent === r ? "accent" : "neutral"} onClick={() => set({ rTarget: r })}
@@ -284,26 +292,23 @@ export function TvcCalculator({ result, state, setState, name = null, fill = fal
                 </>
               ) : (
                 <div className="tvc-pair">
-                <label className="calc-t">
-                  <span>Function</span>
+                <Field size="compact" label="Function">
                   <Select value={active} onChange={(v) => set({ active: v })}
                           options={Object.entries(FUNCTIONS).map(([id, f]) => ({ value: id, label: f.label }))} />
-                </label>
-                <label className="calc-t">
-                  <span>At age{unit ? ` (${unitInText(unit)})` : ""}</span>
-                  <input type="number" inputMode="decimal" min={0} step="any" value={t} onChange={(e) => set({ t: e.target.value })} />
-                </label>
+                </Field>
+                <Field size="compact" label="At age">
+                  <QuantityInput min={0} suffix={unit ? unitInText(unit) : null} value={t} onChange={(v) => set({ t: v })} />
+                </Field>
                 </div>
               )}
-              <label className="calc-t">
-                <span>Given survived to age{unit ? ` (${unitInText(unit)})` : ""}</span>
-                <input type="number" inputMode="decimal" min={0} step="any" placeholder="0 (a new unit)" value={given}
-                       aria-invalid={givenBad || undefined} onChange={(e) => set({ given: e.target.value })} />
-              </label>
-              <div className="tvc-schedule" role="group" aria-label="Covariate schedule">
-                <span className="tvc-schedule-h">Covariate schedule <span className="tvc-schedule-sub">· each row holds until the next</span></span>
+              <Field size="compact" label="Given survived to age">
+                <QuantityInput min={0} placeholder="0 (a new unit)" chars={13} suffix={unit ? unitInText(unit) : null} value={given}
+                               invalid={givenBad || undefined} onChange={(v) => set({ given: v })} />
+              </Field>
+              <div className="stack gap-1-5" role="group" aria-label="Covariate schedule">
+                <span className="tvc-schedule-h">Covariate schedule <span className="text-muted sm">· each row holds until the next</span></span>
                 <ScrollCue className="tvc-table-wrap">
-                  <table className="tvc-table">
+                  <table className="table table-compact">
                     <thead>
                       <tr>
                         <th>From{unit ? ` (${unitInText(unit)})` : ""}</th>
@@ -315,9 +320,9 @@ export function TvcCalculator({ result, state, setState, name = null, fill = fal
                       {rows.map((r, k) => (
                         <tr key={r.id}>
                           <td>
-                            {k === 0 ? <span className="tvc-zero">0</span> : (
-                              <input type="number" inputMode="decimal" min={0} step="any" aria-label={`Row ${k + 1} starts at`}
-                                     value={r.t} onChange={(e) => setRow(r.id, { t: e.target.value })} />
+                            {k === 0 ? <span className="tvc-zero text-muted">0</span> : (
+                              <TextInput size="compact" type="number" inputMode="decimal" min={0} step="any" aria-label={`Row ${k + 1} starts at`}
+                                         value={r.t} onChange={(e) => setRow(r.id, { t: e.target.value })} />
                             )}
                           </td>
                           {fields.map((f) => (
@@ -325,8 +330,8 @@ export function TvcCalculator({ result, state, setState, name = null, fill = fal
                               {f.type === "category" ? (
                                 <Select value={r.values[f.name]} onChange={(v) => setValue(r.id, f.name, v)} options={f.options || []} />
                               ) : (
-                                <input type="number" step="any" aria-label={`${f.name} from row ${k + 1}`}
-                                       value={r.values[f.name] ?? ""} onChange={(e) => setValue(r.id, f.name, e.target.value)} />
+                                <TextInput size="compact" type="number" step="any" aria-label={`${f.name} from row ${k + 1}`}
+                                           value={r.values[f.name] ?? ""} onChange={(e) => setValue(r.id, f.name, e.target.value)} />
                               )}
                             </td>
                           ))}
@@ -347,23 +352,25 @@ export function TvcCalculator({ result, state, setState, name = null, fill = fal
               </div>
               {hasBounds && (
                 <div className="tvc-pair">
-                  <label className="calc-t">
-                    <span>Confidence bound</span>
+                  <Field size="compact" label="Confidence bound">
                     <Select value={bound} onChange={(v) => set({ bound: v })} options={boundOptions(timeMode ? "time" : active)} />
-                  </label>
+                  </Field>
                   {bound !== "none" && (
-                    <PercentField label="Level" value={String(level ?? "")} onChange={(v) => set({ level: v })} check={levelCheck} />
+                    <PercentField size="compact" label="Level" value={String(level ?? "")} onChange={(v) => set({ level: v })} check={levelCheck} />
                   )}
                 </div>
               )}
             </div>
-          </div>
-          {!fill && !hasGiven && <div className="calc-rail-card calc-rail-params">
-            <div className="gofh">Life on this schedule</div>
-            <div className="gofr"><span className="gk">10% failed by (B10)</span><span className="gv">{fmtTime(b10)}</span></div>
-            <div className="gofr"><span className="gk">Half failed by</span><span className="gv">{median != null ? fmtTime(median) : curves ? `after ${fmtTime(curves.x[curves.x.length - 1])}` : "—"}</span></div>
-            {result.tvc?.mean && <div className="gofr"><span className="gk">Mean life</span><span className="gv">{fmtTime(res?.mean)}</span></div>}
-          </div>}
+          </Panel>
+          {!fill && !hasGiven && (
+            <Panel mode="inline" compact className="calc-rail-panel" title="Life on this schedule"
+                   facts={[
+                     { key: "b10", label: "10% failed by (B10)", value: fmtTime(b10) },
+                     { key: "median", label: "Half failed by",
+                       value: median != null ? fmtTime(median) : curves ? `after ${fmtTime(curves.x[curves.x.length - 1])}` : "—" },
+                     result.tvc?.mean && { key: "mean", label: "Mean life", value: fmtTime(res?.mean) },
+                   ]} />
+          )}
         </div>
       </div>
     </div>

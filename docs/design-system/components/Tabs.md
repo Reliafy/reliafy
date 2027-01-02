@@ -9,6 +9,13 @@ Every tab row is this component: never hand-roll `role="tab"` or `role="tablist"
 
 Follows the ARIA tab pattern: only the active tab is in the Tab order (roving tabindex); arrow keys, Home and End move to and open the next tab.
 
+## Where tabs go
+
+- **A page's tabs go on the page, under its header** (Derryn's default, 4 Dec 2026): the `PageHeader`, then the tab row across the content's width, then the selected tab's panel. Settings, Orders, the model pages and the RBD page do this; on the model and RBD pages the selected tab's body is one card under the row (`ModelTabs` draws it).
+- The tabs belong to the page, not to a card: never put a page's tab row inside a card, and never stack a second header between the page header and the tabs.
+- Inside a panel (the Explorer's detail panel, a pane in its table area, the RBD in the Explorer) the tab row sits at the top of the panel, under its head: there the panel is the page.
+- **Never a `<Tabs>` inside a tab panel.** A few views of one thing inside a tab are a `SegmentedControl` under the tab row (see "Inner views"), never a second row of tabs. `guardTabs.test.js` lists every file that renders `<Tabs>` with where its row sits (a page or a panel) and fails on a new one until it's checked against this rule.
+
 ## Props
 
 - `tabs` — `[{id, label, title?, wt?}]`, ordered by use. Leave out a tab a thing doesn't have; never grey it out. The order never changes.
@@ -22,6 +29,8 @@ Follows the ARIA tab pattern: only the active tab is in the Tab order (roving ta
 
 Tabs are `text-secondary` 14px at 500; the active tab is `accent-text` at 600 with a 2px `accent` underline over the row's 1px `border` baseline. Keyboard focus shows `focus-ring-inset`.
 
+**One height:** every tab is `control-lg` (40px), its underline inside it, on a page and in the Explorer alike (`index.css`, the `.tab` rule). A row doesn't set its own tab height or vertical padding.
+
 "⋯ N" looks like any other tab (`text-secondary`, `text` while its list is open) and is never the active one. Its list is the `ContextMenu` look (`RowMenu`), opened under it, one item per folded tab.
 
 ## With overflow: how it fits
@@ -33,7 +42,7 @@ Tabs are `text-secondary` 14px at 500; the active tab is `accent-text` at 600 wi
 
 ## Inner views
 
-A tab whose panel has a few views of one thing (Maintenance: Tasks · What it needs · Packages · Forecast) shows them as a `SegmentedControl` (size "sm") under the tab row: views, not more tabs. Labels are short enough to sit on one line at 400px; put the detail in the hover text. On a phone (560px and below) the options share the width in equal parts.
+A tab whose panel has a few views of one thing (the RBD Calculator's What to improve: Ranked steps · Over time · Shares · Pairs · Right now · Uncertainty; a fleet's History: Reports · Ranking) shows them as a `SegmentedControl` (size "sm") under the tab row: views, not more tabs. Labels are short words; what a view answers goes in a visible line under the control (What to improve's question, "Which change gains most?"), never only in hover text, which a phone and a keyboard never see (README, Tooltips). When the options don't fit their column, follow `SegmentedControl.md`, "When the options don't fit".
 
 ## Keyboard
 

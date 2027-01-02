@@ -2,6 +2,9 @@ import { useState } from "react";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
 import Logo from "../components/Logo.jsx";
 import { useAuth } from "../AuthProvider.jsx";
+import Callout from "../components/ui/Callout.jsx";
+import Field from "../components/ui/Field.jsx";
+import { TextInput } from "../components/ui/Controls.jsx";
 
 // Friendly messages for the common Firebase auth error codes.
 const MESSAGES = {
@@ -76,14 +79,14 @@ export default function Login() {
   return (
     <div className="login-wrap">
       <div className="login-card">
-        <div className="login-brand">
+        <div className="login-brand cluster flex-nowrap gap-3">
           <Logo size={34} />
           <span className="brand-name">Reliafy</span>
         </div>
         <h1 className="login-h1">
           {mode === "signin" ? "Sign in" : mode === "signup" ? "Create your account" : "Reset your password"}
         </h1>
-        <p className="login-sub">
+        <p className="login-sub text-muted">
           {mode === "reset"
             ? "Enter your account email and we'll send you a reset link."
             : "Fit reliability models and build RBDs — your work, private to you."}
@@ -103,45 +106,43 @@ export default function Login() {
 
         {mode !== "reset" && <div className="login-or"><span>or</span></div>}
 
-        <form onSubmit={onSubmit} className="login-form">
-          <label className="login-field">
-            <span>Email</span>
-            <input type="email" value={email} autoComplete="email" required
+        <form onSubmit={onSubmit} className="login-form stack gap-3">
+          <Field label="Email">
+            <TextInput type="email" value={email} autoComplete="email" required
               onChange={(e) => setEmail(e.target.value)} placeholder="you@company.com" />
-          </label>
+          </Field>
           {mode !== "reset" && (
-            <label className="login-field">
-              <span>Password</span>
-              <input type="password" value={password}
+            <Field label="Password">
+              <TextInput type="password" value={password}
                 autoComplete={mode === "signin" ? "current-password" : "new-password"} required
                 onChange={(e) => setPassword(e.target.value)} placeholder="••••••••" />
-            </label>
+            </Field>
           )}
           {mode === "signin" && (
             <div className="login-forgot">
-              <button type="button" onClick={() => switchMode("reset")}>Forgot password?</button>
+              <button type="button" className="plain" onClick={() => switchMode("reset")}>Forgot password?</button>
             </div>
           )}
-          {error && <div className="error mt-0">{error}</div>}
+          {error && <Callout tone="danger" className="mt-0">{error}</Callout>}
           {notice && <div className="login-notice">{notice}</div>}
           <button type="submit" disabled={busy} style={{ width: "100%", justifyContent: "center" }}>
             {busy ? "Please wait…" : mode === "signin" ? "Sign in" : mode === "signup" ? "Create account" : "Send reset link"}
           </button>
         </form>
 
-        <div className="login-toggle">
+        <div className="login-toggle text-muted sm">
           {mode === "signin" ? (
             <>New to Reliafy?{" "}
-              <button type="button" onClick={() => switchMode("signup")}>Create an account</button>
+              <button type="button" className="plain" onClick={() => switchMode("signup")}>Create an account</button>
             </>
           ) : (
             <>Already have an account?{" "}
-              <button type="button" onClick={() => switchMode("signin")}>Sign in</button>
+              <button type="button" className="plain" onClick={() => switchMode("signin")}>Sign in</button>
             </>
           )}
         </div>
 
-        <p className="login-legal">
+        <p className="login-legal text-muted xs">
           By continuing you agree to the <Link to="/terms">Terms of Service</Link> and{" "}
           <Link to="/privacy">Privacy Policy</Link>.
         </p>

@@ -1147,7 +1147,7 @@ class _Converter:
                 why = ("it has events under more than one gate, drawn as repeated blocks, which "
                        "Reliafy's availability analysis doesn't support yet")
             elif not only_simple:
-                why = "it has blocks Reliafy's availability analysis doesn't support (standby, multi-blocks)"
+                why = "it has standby containers or multi-blocks, whose repairs aren't read from BlockSim files"
             else:
                 missing = [n["label"] for n in failing if not (n.get("model") and n.get("_repair"))]
                 why = f"not every block has a usable failure and repair model ({_names(missing)})"

@@ -57,6 +57,32 @@ def fmt_shape(v: float) -> str:
     return s if ("." in s or "e" in s) else f"{s}.0"
 
 
+#: The shapes the plan is read at beside its own, as shares of it: 2 is read at 1.5 and 2.5 too.
+_OTHER_SHAPES = (0.75, 1.0, 1.25)
+
+
+def at_other_shapes(demo, *, R: float, c: float, r: int, k: float, n: int, beta: Optional[float], solve_for: str,
+                    t: Optional[float]) -> Optional[list[dict]]:
+    """The plan if the true shape is a quarter lower or higher than assumed: the reliability the planned
+    test then shows, and the units (or test time per unit) it would need. None where β changes nothing (a
+    test one mission long) or isn't given."""
+    if k == 1.0 or beta is None:
+        return None
+    rows = []
+    for share in _OTHER_SHAPES:
+        b = beta * share
+        ext = {"test_multiple": k, "shape": b}
+        row = {"shape": b, "assumed": share == 1.0,
+               "demonstrated": float(demo.demonstrated_reliability(n, c, r, **ext))}
+        if solve_for == "units":
+            row["units"] = int(demo.demonstration_sample_size(R, c, r, **ext))
+        else:
+            m = float(demo.demonstration_test_multiple(R, n, c, r, shape=b))
+            row["test_time"] = m * t if t is not None else m
+        rows.append(row)
+    return rows
+
+
 def shape_sensitivity(demo, *, R: float, c: float, r: int, k: float, n: int, beta: float,
                       interval: tuple[float, float], solve_for: str, t: Optional[float],
                       unit: str, fmt, time_phrase) -> dict:

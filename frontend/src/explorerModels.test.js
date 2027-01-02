@@ -6,7 +6,7 @@ import {
   MODEL_CHIPS, rangeBound, MODEL_POSITION_ITEMS, MODEL_USUAL, attachGroups, attachedFor, b10Text, boundsLabel, countsText, forText, inUseWords, fmt, graftModels, headline, isModelRow, meanText, modelKey,
   openForModels, predictionAssign, predictionWords, rollupText, rowActions, usedText, withBounds,
   isLifeModelLink, lifeModelOf, builtRbdLink,
-  opensInPane, enteredParams, enteredStart, exponentialLabel, implausibleExponential,
+  opensInPane, enteredParams, enteredStart, exponentialLabel, implausibleExponential, assignGroups,
 } from "./explorerModels.js";
 
 const DATA = {
@@ -64,32 +64,34 @@ test("a position rolls up its own models open, and everything inside it closed",
 });
 
 test("the cells: headline with bounds, mean, B10, counts, used by", () => {
-  assert.equal(headline(WEIBULL), "Life 1,435 hours (1,234–1,669) · shape 2.5 (1.88–3.32)");
-  assert.equal(meanText(WEIBULL), "1,273 hours (≥ 1,150)");
-  assert.equal(b10Text(WEIBULL), "582 hours (≥ 467)");
+  assert.equal(headline(WEIBULL), "Scale η 1,440 hours (1,230 to 1,670, 90% two-sided) · shape β 2.5 (1.88 to 3.32, 90% two-sided)");
+  assert.equal(meanText(WEIBULL), "1,270 hours (at least 1,150, 90% one-sided)");
+  assert.equal(b10Text(WEIBULL), "582 hours (at least 467, 90% one-sided)");
   assert.equal(countsText(WEIBULL), "30 failures, 0 suspensions");
   const exp = { numbers: [{ id: "mtbf", value: 2000, lower: 1500, upper: 2800, unit: "Hours" }] };
-  assert.equal(headline(exp), "MTBF 2,000 hours (1,500–2,800)");
+  assert.equal(headline(exp), "MTBF 2,000 hours (1,500 to 2,800, 90% two-sided)");
   assert.equal(meanText(exp), "—");
   const rec = { trend: "Getting worse", numbers: [{ id: "rate", value: 0.0030919, lower: 0.00173, upper: 0.00512, unit: "per hour" },
     { id: "mtbf", value: 323.4, unit: "Hours" }] };
-  assert.equal(headline(rec), "Rate 0.00309 per hour (0.00173–0.00512) · Getting worse");
+  assert.equal(headline(rec), "Rate 0.00309 per hour (0.00173 to 0.00512, 90% two-sided) · Getting worse");
   assert.equal(headline({ numbers: [{ id: "threshold", label: "Fails at", text: "8 mm · linear path" }] }), "Fails at 8 mm · linear path");
   assert.equal(countsText({ counts: { units: 6 } }), "6 units measured");
   assert.equal(usedText({ used_by: { decisions: [{}, {}], rbds: [{}] } }), "2 decisions · 1 RBD");
   assert.equal(usedText({ used_by: { decisions: [], rbds: [] } }), "");
   assert.equal(usedText({ used_by: { decisions: [{}], rbds: [], tasks: [{}] } }), "1 decision · 1 task interval");
   assert.equal(fmt(null), "—");
-  assert.equal(fmt(1234567), "1,235,000");
+  assert.equal(fmt(1234567), "1,230,000");
   assert.equal(withBounds({ value: 5, unit: "" }), "5");
 });
 
 test("the row's actions: Refit only for a fitted model, Open in Models only when it's there", () => {
   const g = graftModels(buildDisplay(DATA, "positions"), LINKS);
   assert.deepEqual(rowActions(g.rows.get(modelKey("a"))).map((a) => a.id),
-    ["model-open", "model-page", "model-bayes", "model-to-library", "model-strategy-add", "model-replace", "model-unlink"]);
+    ["model-open", "model-page", "model-bayes", "model-to-library", "model-use-on", "model-strategy-add", "model-replace", "model-unlink"]);
   assert.deepEqual(rowActions(g.rows.get(modelKey("b"))).map((a) => a.id),
-    ["model-open", "model-page", "model-use", "model-refit", "model-bayes", "model-to-library", "model-strategy-add", "model-replace", "model-unlink"]);
+    ["model-open", "model-page", "model-use", "model-refit", "model-bayes", "model-to-library", "model-use-on", "model-strategy-add", "model-replace", "model-unlink"]);
+  // One saved life on many like positions (#1011): offered on a life model's row, never on a missing one.
+  assert.equal(rowActions(g.rows.get(modelKey("a"))).find((a) => a.id === "model-use-on").label, "Use on several positions…");
   const bayes = graftModels(buildDisplay(DATA, "positions"), [link("q", "pump", { role: "bayesian", model: { ...WEIBULL, kind: "Weibull (Bayesian)" } })]);
   assert.equal(rowActions(bayes.rows.get(modelKey("q"))).find((a) => a.id === "model-bayes").label, "Update with new failures…");
   assert.deepEqual(rowActions(g.rows.get(modelKey("c"))).map((a) => a.id), ["model-open", "model-replace", "model-unlink"]);
@@ -135,8 +137,8 @@ test("a Bayesian update's numbers are credible intervals at its level, never bou
       { id: "mean", value: 3.68, lower: 2.9, upper: 4.6, unit: "Years", bound: "credible" },
     ],
   };
-  assert.equal(headline(bayes), "Life 4.15 years, 90% credible 3.23–5.35 · shape 2.03, 90% credible 1.5–2.74");
-  assert.equal(meanText(bayes), "3.68 years, 90% credible 2.9–4.6");
+  assert.equal(headline(bayes), "Scale η 4.15 years (3.23 to 5.35, 90% two-sided credible) · shape β 2.03 (1.5 to 2.74, 90% two-sided credible)");
+  assert.equal(meanText(bayes), "3.68 years (2.9 to 4.6, 90% two-sided credible)");
   assert.equal(boundsLabel(bayes), "90% credible interval");
   assert.equal(boundsLabel({ ...bayes, credible_level: 0.95 }), "95% credible interval");
   assert.equal(boundsLabel(WEIBULL), "90% bounds");
@@ -159,7 +161,7 @@ test("a prediction's part types as the server takes them, and its numbers in wor
     "G-1": { record_id: null }, p9: { record_id: "rec-x" },
     "BAT-1": { rate_per_million_hours: 12.5 }, "AF-1": { excluded: true },
   });
-  assert.equal(predictionWords({ rate_per_million_hours: 12.34, mtbf_hours: 81037 }), "12.3 failures per million hours · MTBF 81,040 hours");
+  assert.equal(predictionWords({ rate_per_million_hours: 12.34, mtbf_hours: 81037 }), "12.3 failures per million hours · MTBF 81,000 hours");
   assert.equal(predictionWords({}), "No part types chosen yet");
 });
 
@@ -168,7 +170,7 @@ test("a covariate model's headline names the level it's read at", () => {
     { id: "char_life", value: 2121.8, lower: 1788.5, upper: 2478, unit: "Hours" },
     { id: "reference", label: "at", text: "its lowest tested stress (Temperature (°C) 60, Load 0.5)" },
   ] };
-  assert.equal(headline(alt), "Life 2,122 hours (1,789–2,478) · at its lowest tested stress (Temperature (°C) 60, Load 0.5)");
+  assert.equal(headline(alt), "Characteristic life 2,120 hours (1,790 to 2,480, 90% two-sided) · at its lowest tested stress (Temperature (°C) 60, Load 0.5)");
 });
 
 test("one model in use per position: its chip, its actions, the roll-up and the evidence order", () => {
@@ -258,11 +260,11 @@ test("a non-repairable RBD's headline is its mean life, never an MTBF; B10 says 
 });
 
 // 12 Nov review: a fit with a prior gave the B10 as "3,506–6,994" (90% two-sided)
-// while the saved page said "≥ 3,810 at 90% credible". B-lives are one-sided now.
+// while the saved page said "≥ 3,810 at 90% credible, one-sided". B-lives are one-sided now.
 test("a fitted B-life with a prior reads as a one-sided credible bound", () => {
-  assert.equal(rangeBound({ point: 5029.8, lower: 3813.5, upper: null, bound: "lower", level: 0.9 }), "≥ 3,814 at 90% credible");
+  assert.equal(rangeBound({ point: 5029.8, lower: 3813.5, upper: null, bound: "lower", level: 0.9 }), "≥ 3,810 · 90% one-sided credible");
   assert.equal(rangeBound({ point: 582.37, lower: 467.25, upper: null, bound: "lower" }), "≥ 467");
-  assert.equal(rangeBound({ median: 13140, lower: 9239, upper: 24970 }), "9,239–24,970");
+  assert.equal(rangeBound({ median: 13140, lower: 9239, upper: 24970 }), "9,240–25,000 · 90% two-sided");
   assert.equal(rangeBound({ median: 1 }), null);
 });
 
@@ -275,7 +277,10 @@ test("an exponential is entered as an MTBF or a rate; an MTBF typed as a rate is
   assert.match(implausibleExponential("rate", "90000", "hours"), /90,000 failures every hour is an MTBF of 0\.0000111 hours/);
   assert.equal(implausibleExponential("rate", "0.0000111", "hours"), null);
   assert.equal(implausibleExponential("mtbf", "90000", "hours"), null);
-  assert.match(implausibleExponential("mtbf", "0.5", "days"), /under one day/);
+  // Under about an hour, in the unit's own hours (#1010): half a day is 12 h, fine; 0.02 days is not.
+  assert.equal(implausibleExponential("mtbf", "0.5", "days"), null);
+  assert.match(implausibleExponential("mtbf", "0.02", "days"), /An MTBF of 0\.02 days \(about 0\.48 hours\) means it fails more than once an hour/);
+  assert.equal(implausibleExponential("rate", "2", "days"), null);
   assert.equal(exponentialLabel("rate", "hours"), "Failure rate (failures per hour)");
   assert.equal(exponentialLabel("mtbf", "hours"), "MTBF (mean hours between failures)");
   // Edit parameters…: an exponential starts as its MTBF.
@@ -283,30 +288,43 @@ test("an exponential is entered as an MTBF or a rate; an MTBF typed as a rate is
   assert.deepEqual(enteredStart({ distribution: "weibull", params: { alpha: 60000, beta: 1.5 } }), { alpha: "60000", beta: "1.5" });
 });
 
-test("a typed-in model's row offers Edit parameters…", () => {
+test("a typed-in model's row offers Edit unit and parameters…, near the top", () => {
   const r = (model) => ({ ref: { link: { id: "l", model_type: "model", role: "assigned", in_use: true, model } } });
   const ids = (x) => rowActions(x).map((a) => a.id);
   assert.ok(ids(r({ kind: "Exponential", entered: { distribution: "exponential", params: {} } })).includes("model-params-edit"));
   assert.ok(!ids(r({ kind: "Weibull" })).includes("model-params-edit"));
+  // Right after Open in Models, so the menu's More doesn't fold it away.
+  const got = ids(r({ kind: "Weibull", path: "/models/m/x", entered: { distribution: "weibull", params: {} } }));
+  assert.deepEqual(got.slice(0, 3), ["model-open", "model-page", "model-params-edit"]);
 });
 
 test("classModelHint: a position with no model whose class has one says so, and how many failures since", async () => {
   const { classModelHint } = await import("./explorerModels.js");
   const r = { type: "pos", ref: { position_class: "Seal" }, lsum: { n: 0 } };
   const cms = { Seal: { failures: 14, failures_now: 15 } };
-  assert.match(classModelHint(r, cms), /Its class \(Seal\) has one: Life model › From the class… \(fitted before 1 new failure: refit it\)/);
-  assert.equal(classModelHint(r, cms, { short: true }), "class model · 1 new failure since");
+  assert.match(classModelHint(r, cms), /Its class \(Seal\) has one: Life model › From the class… \(out of date: 1 new failure since it was fitted: refit it\)/);
+  assert.equal(classModelHint(r, cms, { short: true }), "class model · out of date");
   assert.equal(classModelHint(r, { Seal: { failures: 14, failures_now: 14 } }, { short: true }), "class model to attach");
   assert.equal(classModelHint({ ...r, lsum: { n: 1 } }, cms), "");
   assert.equal(classModelHint({ ...r, ref: { position_class: "Pump" } }, cms), "");
   assert.equal(classModelHint(r, null), "");
 });
 
+test("classModelHint: a class model fitted on other records than today's is out of date, fewer failures too", async () => {
+  const { classModelHint } = await import("./explorerModels.js");
+  const r = { type: "pos", ref: { position_class: "Bearing" }, lsum: { n: 0 } };
+  // Fewer failures now than it was fitted on (records corrected or deleted): failures_now - failures < 0.
+  const cms = { Bearing: { failures: 8, failures_now: 5, suspensions: 5, suspensions_now: 4,
+    out_of_date: { text: "Fitted on 8 failures, 5 suspensions; records now 5 failures, 4 suspensions" } } };
+  assert.match(classModelHint(r, cms), /\(out of date: fitted on 8 failures, 5 suspensions; records now 5 failures, 4 suspensions: refit it\)/);
+  assert.equal(classModelHint(r, cms, { short: true }), "class model · out of date");
+});
+
 test("Strategy is optional: a model row has a Strategy item only once one is saved for it", () => {
   const none = graftModels(buildDisplay(DATA, "positions"), LINKS);
   assert.ok(![...none.rows.keys()].some((k) => k.startsWith("S:")));
   assert.equal(rowActions(none.rows.get(modelKey("a"))).find((a) => a.id === "model-strategy-add").label, "Add a strategy…");
-  const saved = { a: [{ id: "s1", kind: "optimal_replacement", name: "Pump plan", headline: "Replace at ~2,000 hours" }] };
+  const saved = { a: [{ id: "s1", kind: "optimal_replacement", name: "Pump plan", headline: "Optimal replacement age: 2,000 hours" }] };
   const g = graftModels(buildDisplay(DATA, "positions"), LINKS, saved);
   const row = g.rows.get("S:a");
   assert.ok(row && row.ref.strategy && row.parent === modelKey("a") && row.ref.position_id === "pump");
@@ -341,4 +359,99 @@ test("enteredOfModel: only a model saved from parameters can have them edited on
   assert.equal(enteredOfModel({ ...typed, read_only: true }), null);
   assert.equal(enteredOfModel({ ...typed, spec: { ...typed.spec, per_demand: true } }), null);
   assert.equal(enteredOfModel({ ...typed, distribution_id: "loglogistic" }), null);
+});
+
+test("the Explorer's figures use the shared number format, as the model's own page does", async () => {
+  const { formatNumber } = await import("./format.js");
+  // The impeller's mean life: 5,320 h on its page and here, never 5,324 beside it.
+  for (const v of [5323.7, 2439.4, 0.58371, 81037, 12]) assert.equal(fmt(v), formatNumber(v));
+  assert.equal(fmt(5323.7), "5,320");
+});
+
+test("an exponential shows the other figure under the one typed (#1005)", async () => {
+  const { exponentialOther } = await import("./explorerModels.js");
+  assert.equal(exponentialOther("mtbf", "8000", "hours"), "Failure rate 0.000125 per hour");
+  assert.equal(exponentialOther("rate", "0.0005", "flight hours"), "MTBF 2,000 flight hours");
+  assert.equal(exponentialOther("mtbf", "", "hours"), "");
+  assert.equal(exponentialOther("mtbf", "0", "hours"), "");
+});
+
+test("an MTBF typed as a rate is warned, in hours where the unit is time (#1010)", async () => {
+  const { implausibleExponential, exponentialRate, hoursIn, exponentialOther } = await import("./explorerModels.js");
+  // MNE-BLD-01: 2,500 (the MTBF) typed as a failure rate: a mean life of 0.0004 h.
+  assert.match(implausibleExponential("rate", "2500", "flight hours"),
+    /2,500 failures every flight hour is an MTBF of 0\.0004 flight hours: it fails more than once an hour/);
+  assert.equal(implausibleExponential("mtbf", "2500", "flight hours"), null);
+  assert.equal(implausibleExponential("rate", "0.0004", "flight hours"), null);
+  // A unit of use: under one of it.
+  assert.match(implausibleExponential("rate", "3", "landings"), /more than once every landing/);
+  assert.equal(implausibleExponential("rate", "0.5", "landings"), null);
+  // Minutes: 30 minutes is half an hour.
+  assert.match(implausibleExponential("mtbf", "30", "minutes"), /about 0\.5 hours/);
+  assert.equal(hoursIn("Hours"), 1);
+  assert.equal(hoursIn("cycles"), null);
+  assert.equal(exponentialRate("mtbf", "2500"), 0.0004);
+  assert.equal(exponentialRate("rate", "0.0004"), 0.0004);
+  assert.ok(Number.isNaN(exponentialRate("mtbf", "")));
+  assert.ok(Number.isNaN(exponentialRate("mtbf", "0")));
+  assert.equal(exponentialOther("rate", "0.0005", ""), "MTBF 2,000");
+});
+
+test("an exponential's figure takes its own words: FIT, per million hours, years", async () => {
+  const { exponentialRate, exponentialOther, implausibleExponential } = await import("./explorerModels.js");
+  const near = (got, want) => assert.ok(Math.abs(got / want - 1) < 1e-9, `${got} for ${want}`);
+  near(exponentialRate("rate", "412 FIT", "hours"), 4.12e-7);
+  near(exponentialRate("rate", "35 per million hours", "hours"), 3.5e-5);
+  near(exponentialRate("mtbf", "2 years", "hours"), 1 / (2 * 8766));
+  assert.equal(exponentialOther("rate", "412 FIT", "hours"), "MTBF 2,427,000 hours");
+  assert.equal(implausibleExponential("rate", "412 FIT", "hours"), null);
+  near(enteredParams("exponential", [["failure_rate", "Failure rate"]], { failure_rate: "412 FIT" }, "rate", "hours")[0].value, 4.12e-7);
+});
+
+test("Assign a saved model groups by where each model is used: this tree's first, then elsewhere, unused, samples", async () => {
+  const { assignGroups, sameNamed, ASSIGN_KINDS } = await import("./explorerModels.js");
+  const list = [
+    { id: "m1", name: "Engine maker life" }, { id: "m2", name: "Gear life" }, { id: "m3", name: "Spare idea" },
+    { id: "s1", name: "Bearing sample", is_sample: true }, { id: "m4", name: "Liner wear" },
+  ];
+  const uses = [
+    { model_type: "model", model_id: "m1", position_name: "Motor 1", top_name: "Drone X", here: true },
+    { model_type: "model", model_id: "m1", position_name: "Motor 2", top_name: "Drone X", here: true },
+    { model_type: "model", model_id: "m2", position_name: "Gearbox", top_name: "Haul truck 7", here: false },
+    { model_type: "degradation_model", model_id: "m4", position_name: "Liner", top_name: "Drone X", here: true },
+  ];
+  const groups = assignGroups(list, { uses, top: { name: "Drone X" }, type: "model" });
+  assert.deepEqual(groups.map(([t, g]) => [t, g.map((m) => m.id)]),
+    [["On Drone X", ["m1"]], ["Used elsewhere", ["m2"]], ["Not on any position yet", ["m3", "m4"]], ["Samples", ["s1"]]]);
+  assert.equal(groups[0][1][0].where, "on Motor 1 and Motor 2");
+  assert.equal(groups[1][1][0].where, "on Gearbox (Haul truck 7)");
+  // Nothing is labelled "Yours": every group says where its models are.
+  assert.ok(groups.every(([t]) => t !== "Yours"));
+  // A condition-and-life model is listed as its own kind and links as a saved model.
+  assert.deepEqual(ASSIGN_KINDS.find((k) => k.value === "joint"), { value: "joint", type: "model", label: "Condition and life" });
+  // A name already in Models (case and spaces ignored) is found; samples and blanks aren't.
+  assert.equal(sameNamed(list, "  engine   MAKER life ")?.id, "m1");
+  assert.equal(sameNamed(list, "Bearing sample"), null);
+  assert.equal(sameNamed(list, ""), null);
+});
+
+test("Assign: until the uses are read, no model is said to be on no position", () => {
+  const list = [{ id: "a", name: "Pump life" }, { id: "s", name: "Sample", is_sample: true }];
+  assert.deepEqual(assignGroups(list, { uses: null }).map(([h, g]) => [h, g.map((m) => m.id)]), [["Your models", ["a"]], ["Samples", ["s"]]]);
+  const read = assignGroups(list, { uses: [{ model_id: "a", model_type: "model", position_name: "Pump A", here: true }], top: { name: "PS-2" } });
+  assert.deepEqual(read.map(([h]) => h), ["On PS-2", "Samples"]);
+});
+
+test("a stale model says what changed, with the button that puts it right", async () => {
+  const { staleSaid } = await import("./explorerModels.js");
+  const stale = "Out of date: fitted on 8 failures, 4 suspensions; records now 9 failures, 3 suspensions. Refit it";
+  assert.deepEqual(staleSaid({ role: "fitted", stale }), {
+    text: "Out of date: fitted on 8 failures, 4 suspensions; records now 9 failures, 3 suspensions", action: { id: "model-refit", label: "Refit it…" } });
+  assert.deepEqual(staleSaid({ role: "bayesian", stale: "2 failures since it was updated: update it with them" }),
+    { text: "2 failures since it was updated", action: { id: "model-bayes", label: "Update it…" } });
+  // The class's model is refitted on the class; and with no button, the words say what to do.
+  const cls = "Out of date: the class model is fitted on 8 failures; records now 9 failures. Refit the class's model";
+  assert.deepEqual(staleSaid({ role: "class", stale: cls }), { text: cls, action: null });
+  assert.deepEqual(staleSaid({ role: "fitted", stale }, { canEdit: false }), { text: stale, action: null });
+  assert.equal(staleSaid({ role: "fitted", stale: null }), null);
 });

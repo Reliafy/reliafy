@@ -1,26 +1,39 @@
 import { useEffect, useMemo, useRef, useState } from "react";
+import Fold from "../components/ui/Fold.jsx";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { DataSourceStep } from "../components/DatasetPicker.jsx";
-import { ErrorNotice } from "../components/StorageCap.jsx";
+import { ErrorNotice, LastPlaceNote, NewCapNotice, usePlaces } from "../components/StorageCap.jsx";
+import Button from "../components/ui/Button.jsx";
+import { capReason } from "../plan.js";
 import {
   getDataset,
   getDegradationOptions,
+  getDegradationReadings,
   listDatasets,
   saveDegradationModel,
   SPREADSHEET_ACCEPT,
 } from "../api.js";
 import {
-  degradationIssues, degradationMappingFromReading, guessDirection, thresholdProblem, usableForDegradation,
+  degradationIssues, degradationMappingFromReading, guessDirection, readingsFor, thresholdProblem, usableForDegradation,
 } from "../degradation.js";
 import { emptyReading } from "../datasetReading.js";
 import { useDatasetReading } from "../useDatasetReading.js";
 import { columnFacts } from "../lifeData.js";
 import ReadingSummary, { ReadingChange } from "../components/ReadingSummary.jsx";
 import MeasurementsReadingChange from "../components/MeasurementsReadingChange.jsx";
+import ReadingsToLeaveOut from "../components/ReadingsToLeaveOut.jsx";
+import { unitInText } from "../components/unitText.js";
 import NewDatasetModal from "../components/NewDatasetModal.jsx";
 import SegmentedControl from "../components/ui/SegmentedControl.jsx";
 import Select from "../components/Select.jsx";
+import Field from "../components/ui/Field.jsx";
+import QuantityInput from "../components/ui/QuantityInput.jsx";
+import { TextInput } from "../components/ui/Controls.jsx";
+import { formatCount } from "../format.js";
+import { InlineError } from "../components/ui/Callout.jsx";
+import PageHeader from "../components/ui/PageHeader.jsx";
 
+import Card from "../components/ui/Card.jsx";
 // New degradation model (/models/degradation/new) — a two-step page: (1) pick
 // a saved dataset, or upload a file (saved first as a dataset, with how its
 // columns are read, through the Data library's own dialog); (2) the model: the
@@ -44,6 +57,7 @@ export default function DegradationNewPage() {
   const [params] = useSearchParams();
   const fromData = params.get("dataset");
   const [step, setStep] = useState(1);
+  const room = usePlaces("degradation_models"); // the Free plan's places
   // A file to save as a dataset first (the upload screen), then fit from.
   const [pending, setPending] = useState(null);
   const [datasetId, setDatasetId] = useState(null);
@@ -52,14 +66,22 @@ export default function DegradationNewPage() {
   const [threshold, setThreshold] = useState("");
   // Which way m goes to failure: a check on the threshold (the fit reads each item's path).
   const [direction, setDirection] = useState(null);
+  // The server's look at every reading (which way they go, which move away), and the ones ticked to leave out.
+  const [check, setCheck] = useState(null);
+  const [leftOut, setLeftOut] = useState([]);
   const [nameTyped, setNameTyped] = useState(null);
   const [measEditing, setMeasEditing] = useState(false);
   const [options, setOptions] = useState({ paths: [], distributions: [], population_methods: [] });
   const [path, setPath] = useState("best");
+  // A wear process (gamma or Wiener): a new part's reading, where every item starts at time 0.
+  const [y0, setY0] = useState("");
   const [distribution, setDistribution] = useState("weibull");
   const [populationMethod, setPopulationMethod] = useState("moments");
   const [datasets, setDatasets] = useState(null); // null while the list loads
   const [error, setError] = useState(null);
+  // The error a fit ended in, for ErrorNotice's Try again when it never got an answer ("Failed to
+  // fetch") or failed on the server (SWR-J08): offered only while that error is the one on screen.
+  const [retry, setRetry] = useState(null);
   const [loading, setLoading] = useState(false);
   const [dragging, setDragging] = useState(false);
   const inputRef = useRef(null);
@@ -86,16 +108,32 @@ export default function DegradationNewPage() {
     if (!table) return null;
     return { columns: table.preview_columns || [], preview: table.preview || [], n_rows: table.n_rows,
              n_unique: table.n_unique, dtypes: table.dtypes, values: table.values, blanks: table.blanks,
-             whole: table.whole };
+             whole: table.whole, years: table.years };
   }, [detail]);
   const measFacts = useMemo(() => (hasPart && csv ? columnFacts(csv) : {}), [hasPart, csv]);
-  const pathName = (options.paths || []).find((p) => p.id === path)?.name;
+  const processes = options.processes || [];
+  const isProcess = processes.some((p) => p.id === path);
+  const pathName = [...(options.paths || []), ...processes].find((p) => p.id === path)?.name;
   const name = nameTyped ?? `${baseName(sourceName) || "Degradation"} — ${
-    path !== "best" && pathName ? `${pathName.toLowerCase()} degradation` : "degradation"}`;
+    isProcess ? pathName.split(" (")[0].replace("process", "wear").toLowerCase()
+      : path !== "best" && pathName ? `${pathName.toLowerCase()} degradation` : "degradation"}`;
 
   // What stops the Data step, beside its selector (at least 2 items, each read twice).
   const dataIssues = derived?.missing ? [] : csv ? degradationIssues(csv, mapping) : [];
-  const way = direction ?? guessDirection(csv, mapping);
+  const readable = !!datasetId && !!csv && !!mapping.i && !!mapping.x && !!mapping.y && !dataIssues.length;
+  const checkOf = readable ? JSON.stringify([datasetId, mapping, direction]) : null;
+  useEffect(() => {
+    if (!checkOf) return undefined;
+    let live = true;
+    const [id, columns, chosen] = JSON.parse(checkOf);
+    setCheck((was) => (was?.of === JSON.stringify([id, columns]) ? was : null));
+    setLeftOut([]);
+    getDegradationReadings(id, columns, chosen)
+      .then((d) => { if (live) setCheck({ ...d, of: JSON.stringify([id, columns]) }); })
+      .catch(() => { if (live) setCheck(null); }); // the fit says what's wrong with the readings
+    return () => { live = false; };
+  }, [checkOf]);
+  const way = direction ?? check?.direction ?? guessDirection(csv, mapping);
 
   // A file is saved as a dataset first (with how its columns are read), then used.
   const pickFile = (picked) => {
@@ -150,14 +188,15 @@ export default function DegradationNewPage() {
         mapping,
         threshold: Number(threshold),
         path,
-        distribution,
-        populationMethod,
+        ...(isProcess ? { y0: y0.trim() } : { distribution, populationMethod }),
         unit: unit.trim(),
         measurementUnit: measurementUnit.trim(),
+        leaveOut: readingsFor(check, leftOut),
       });
       navigate(`/models/degradation/${saved.id}`);
     } catch (err) {
       setError(err);
+      setRetry({ error: err });
       setLoading(false);
     }
   };
@@ -189,28 +228,34 @@ export default function DegradationNewPage() {
   let nav;
   if (step === 1) {
     nav = (<><button className="secondary" onClick={goBack} disabled={loading}>Cancel</button>
-      <span className="hint m-0">Pick a dataset and press <b>Use this dataset</b>, or upload a CSV or Excel file</span></>);
+      <span className="text-muted m-0">Pick a dataset and press <b>Use this dataset</b>, or upload a CSV or Excel file</span></>);
   } else {
     const editing = rd.editing || measEditing;
     const why = editing ? "First save or cancel the change to the reading."
       : !mappingValid ? "First settle what the reading lacks (above)."
         : thresholdBlocks ? "First enter the failure threshold." : null;
     nav = (<><button className="secondary" onClick={goBack} disabled={loading}>Back</button>
-      {why && <span className="hint ds-next-why m-0" role="status">{why}</span>}
-      <button onClick={onFit} disabled={loading || !name.trim() || !!why}>
+      {why && <InlineError as="span" warning className="ds-next-why">{why}</InlineError>}
+      <Button onClick={onFit} disabled={loading || !!room.hit || !name.trim() || !!why} reason={capReason("degradation_models", room.hit) || null}>
         {loading ? "Fitting…" : "Fit and save"}
-      </button></>);
+      </Button></>);
   }
 
+  // Folded, Advanced says what was changed from its defaults (Weibull, method of moments).
+  const advancedSummary = [
+    distribution !== "weibull" && (options.distributions.find((o) => o.id === distribution)?.name || distribution),
+    populationMethod !== "moments" && (options.population_methods.find((o) => o.id === populationMethod)?.name || populationMethod),
+  ].filter(Boolean).join(" · ");
   const select = (label, value, onChange, opts, disabledIds = []) => (
-    <label className="login-field" style={{ flex: 1 }}>
-      <span>{label}</span>
-      <Select
-        value={value}
-        onChange={onChange}
-        options={opts.map((o) => ({ value: o.id, label: o.name, disabled: disabledIds.includes(o.id) }))}
-      />
-    </label>
+    <div style={{ flex: 1 }}>
+      <Field label={label}>
+        <Select
+          value={value}
+          onChange={onChange}
+          options={opts.map((o) => ({ value: o.id, label: o.name, disabled: disabledIds.includes(o.id) }))}
+        />
+      </Field>
+    </div>
   );
 
   // Change: the main reading (one table), or the measurements part's own.
@@ -224,18 +269,14 @@ export default function DegradationNewPage() {
 
   return (
     <div className="app">
-      <header>
-        <div>
-          <div className="crumb">
-            <button className="crumb-link" onClick={() => navigate("/models")}>Model</button> /{" "}
-            <button className="crumb-link" onClick={() => navigate("/models/degradation")}>Degradation</button> /{" "}
-            <b>New model</b>
-          </div>
-          <h1>Fit a degradation model</h1>
-        </div>
-      </header>
+      <PageHeader
+        crumbs={[{ label: "Models", to: "/models" }, { label: "Degradation", to: "/models/degradation" }]}
+        title="Fit a degradation model"
+        meta="Pick readings taken over time, say the level that counts as a failure, then fit and save."
+      />
+      <NewCapNotice kind="degradation_models" hit={room.hit} />
 
-      <div className="card fit-flow">
+      <Card className="fit-flow">
         <div className="fit-flow-head">{stepper}</div>
         {step === 1 && (
           <>
@@ -280,8 +321,8 @@ export default function DegradationNewPage() {
 
         {step === 2 && detail && (
           <>
-            <p className="muted-line mt-0">
-              {sourceName} · {(csv?.n_rows ?? 0).toLocaleString()} {hasPart ? "readings (its measurements)" : "rows"}
+            <p className="text-muted mt-0">
+              {sourceName} · {formatCount(csv?.n_rows ?? 0)} {hasPart ? "readings (its measurements)" : "rows"}
             </p>
             {!rd.editing && !measEditing && (
               <ReadingSummary
@@ -321,59 +362,82 @@ export default function DegradationNewPage() {
 
         {step === 2 && detail && !rd.editing && !measEditing && (
           <>
-            <label className="login-field">
-              <span>Model name</span>
-              <input type="text" value={name} onChange={(e) => setNameTyped(e.target.value)} />
-            </label>
+            <Field label="Model name">
+              <TextInput value={name} onChange={(e) => setNameTyped(e.target.value)} />
+            </Field>
             {/* The model's own inputs: when an item counts as failed, and the path's shape. */}
             <div className="xcn">
               <div className="xcn-row">
-                <span className="xcn-key"><code>Fixed inputs</code><span className="xcn-words">when an item counts as failed</span></span>
+                <span className="xcn-key"><span className="xcn-name">Fixed inputs</span><span className="text-muted sm">when an item counts as failed</span></span>
                 <div className="xcn-fields">
-                  <span className="xcn-words">Fails when <code>m</code></span>
-                  <SegmentedControl size="sm" label="Which way m goes to failure" value={way} onChange={setDirection}
+                  <span className="text-muted sm">Fails when the reading</span>
+                  <SegmentedControl size="sm" label="Which way the reading goes to failure" value={way} onChange={setDirection}
                                     options={[{ value: "falls", label: "falls to" }, { value: "rises", label: "rises to" }]} />
-                  <input className="units-input deg-threshold" type="number" step="any" value={threshold}
-                         aria-label="Failure threshold" placeholder="e.g. 3"
-                         onChange={(e) => setThreshold(e.target.value)} />
-                  <span className="xcn-words">{measurementUnit ? `(in ${measurementUnit})` : "(in m's unit)"}</span>
+                  <QuantityInput label="Failure threshold" placeholder="e.g. 3" suffix={measurementUnit || null}
+                                 value={threshold} onChange={setThreshold} />
+                  {!measurementUnit && <span className="text-muted sm">(in the reading's unit)</span>}
                 </div>
                 {thresholdWhy && <div className="xcn-below"><p className="xcn-issue" role="status">{thresholdWhy}</p></div>}
               </div>
+              <ReadingsToLeaveOut check={check} out={leftOut} onChange={setLeftOut}
+                                  units={{ time: unit ? unitInText(unit) : "", value: measurementUnit }} />
               <div className="xcn-row">
-                <span className="xcn-key"><code>Path</code><span className="xcn-words">the shape a reading follows on each item</span></span>
+                <span className="xcn-key"><span className="xcn-name">Path</span><span className="text-muted sm">the shape a reading follows on each item</span></span>
                 <div className="xcn-fields">
                   <Select value={path} onChange={setPath} ariaLabel="Degradation path" className="xcn-pick"
-                          options={(options.paths || []).map((o) => ({ value: o.id, label: o.name }))} />
+                          options={[...(options.paths || []), ...processes].map((o) => ({ value: o.id, label: o.name }))} />
                 </div>
+                {isProcess && (
+                  <div className="xcn-below">
+                    <p className="xcn-note-line text-muted sm">
+                      A wear process doesn’t fit a path per item: the whole population shares two numbers, read off
+                      the steps between each item’s readings, and an item fails the first time its wear reaches the
+                      threshold. Its saved model plugs straight into an RBD wear block.
+                    </p>
+                  </div>
+                )}
               </div>
+              {isProcess && (
+                <div className="xcn-row">
+                  <span className="xcn-key"><span className="xcn-name">New part</span><span className="text-muted sm">its reading when new (optional)</span></span>
+                  <div className="xcn-fields">
+                    <QuantityInput label="A new part's reading" placeholder="e.g. 0" suffix={measurementUnit || null}
+                                   value={y0} onChange={setY0} />
+                    <span className="text-muted sm">
+                      {measurementUnit ? "Every" : "(in the reading's unit): every"} item then starts there at
+                      time 0, so that first step counts too. Blank: estimated from the readings.
+                    </span>
+                  </div>
+                </div>
+              )}
             </div>
-            <details className="deg-advanced mt-3">
-              <summary>Advanced (the defaults are fine)</summary>
+            {!isProcess && <Fold className="deg-advanced mt-3" title="Advanced (the defaults are fine)" summary={advancedSummary}>
               <div className="row gap-3">
                 {select("Life distribution", distribution, setDistribution, options.distributions)}
                 {select("Population method", populationMethod, setPopulationMethod, options.population_methods)}
               </div>
-              <ul className="hint deg-advanced-notes">
+              <ul className="text-muted deg-advanced-notes">
                 <li><b>Life distribution</b>: the shape of the spread in when items reach the threshold.</li>
                 <li><b>Population method</b>: how the items' paths are pooled into one model for the whole population.</li>
               </ul>
-            </details>
+            </Fold>}
           </>
         )}
 
-        <ErrorNotice error={error} />
+        <ErrorNotice error={error} onRetry={retry?.error === error ? onFit : null} busy={loading} />
 
+        {step === 2 && <LastPlaceNote last={room.last} />}
         <div className="fit-flow-foot">
           <div className="row m-0">{nav}</div>
         </div>
-      </div>
+      </Card>
       {pending && (
         <NewDatasetModal
           initialFile={pending}
           initialName={baseName(pending.name)}
           title="Save the readings as a dataset"
           withMeasurements={false}
+          readings
           onClose={() => setPending(null)}
           onCreated={(ds) => {
             setPending(null);

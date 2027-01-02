@@ -58,7 +58,9 @@ def client(monkeypatch):
     monkeypatch.setattr(config, "AUTH_DISABLED", False)
     monkeypatch.setattr(config, "BILLING_ENABLED", True)
     monkeypatch.setattr(config, "ADMIN_EMAILS", {"admin@example.org"})
-    monkeypatch.setattr(rbd_analysis, "_AVAIL_SIMS", 20)  # keep the suite quick
+    monkeypatch.setattr(rbd_analysis.limits, "_AVAIL_SIMS", 20)  # keep the suite quick
+    # Modules outside the package still read this on the package (the runtime quote, Download as Python).
+    monkeypatch.setattr(rbd_analysis, "_AVAIL_SIMS", 20)
     test_db = mongomock.MongoClient()["reliafy_test"]
     monkeypatch.setattr(db, "_db", test_db)
     monkeypatch.setattr(db, "_simulated", True)
@@ -352,7 +354,7 @@ def test_public_link_never_simulates(client, monkeypatch):
     client.act_as(None)
     a = client.get(f"/api/public/{token}").json()["artifact"]
     assert a["analysis"] is None and a["analysis_error"] is None
-    assert a["analysis_note"] == "The owner hasn't run the availability simulation for this diagram yet."
+    assert a["analysis_note"] == "The owner hasn't calculated this diagram's availability yet."
 
     key = rbds_service.availability_cache_key(graph)
     rbds_service.store_availability(
@@ -410,13 +412,13 @@ def test_refitting_a_referenced_model_makes_the_saved_result_stale(client, monke
     proportional-hazards one) carries only the id, so the model's fit is part
     of the availability and exact keys (with the window and state as before):
     a refit invalidates the saved results, a rename doesn't."""
-    from backend.routers import rbds as rbds_routes
     from backend.services import models as models_service
+    from backend.services import rbd_requests
     from backend.services import rbds as rbds_service
 
     # The exact figures aren't computed here (the saved ones are what free
     # viewers and public links rely on): stub them for the app's endpoint.
-    monkeypatch.setattr(rbds_routes, "exact_payload", lambda *a, **k: {
+    monkeypatch.setattr(rbd_requests, "exact_payload", lambda *a, **k: {
         "steady_state_availability": 0.9, "exact": {"status": "ok"}})
 
     db = client.db
@@ -502,11 +504,12 @@ def test_public_link_non_repairable_unchanged(client):
 @pytest.mark.real_seed  # counts the simulations a real seed runs
 def test_sample_is_seeded_with_a_result_and_served_to_free_users(client):
     from backend.services import samples
+    from backend.services.data.samples import rbds as sample_rbds
 
     samples.seed_samples(client.db)
     assert client.sims["n"] == 1
     entry = client.db.rbds.find_one({"_id": SAMPLE_ID})["availability_cache"]
-    assert entry["result"]["n_simulations"] == samples.SAMPLE_AVAIL_SIMS
+    assert entry["result"]["n_simulations"] == sample_rbds.SAMPLE_AVAIL_SIMS
     samples.seed_samples(client.db)  # idempotent: key matches, no recompute
     assert client.sims["n"] == 1
 

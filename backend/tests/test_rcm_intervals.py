@@ -72,7 +72,8 @@ def test_on_condition_with_costs_adds_the_cost_optimal_interval():
     assert r["run_to_failure_cost_rate"] == pytest.approx(ONSET_400_DAYS * 5000)
     assert r["at_recommended"]["cost_rate"] == pytest.approx(20 / 14 * 365.25 + ONSET_400_DAYS * 300, rel=1e-6)
     assert "half P-F interval, 15 days" in r["rule_of_thumb"]["text"]
-    assert "the check pays for itself" in r["summary"] and "The cheapest interval is 4 weeks" in r["summary"]
+    assert "a year letting it fail." in r["summary"] and "The cheapest interval is 4 weeks" in r["summary"]
+    assert "pays for itself" not in r["summary"]
 
 
 def test_on_condition_matches_repyability_called_directly():
@@ -105,7 +106,7 @@ def test_on_condition_current_interval_and_an_unworthy_check():
     # Checks dearer than the failures they prevent: the interval still stands, it just doesn't pay.
     never = ri.on_condition_interval(1, "days", 0.01, 500, 10, 20)
     assert never["recommended"] and never["worth_it"] is False and never["cost_optimal"] is None
-    assert "costs more than the failures it prevents" in never["summary"]
+    assert "a year letting it fail." in never["summary"] and "costs more than" not in never["summary"]
 
 
 @pytest.mark.parametrize("kwargs, words", [
@@ -267,7 +268,7 @@ def test_a_saved_calculation_evidences_the_decision_and_the_notes_keep_the_ratio
     api.patch(f"{M}/tasks/{decision['task_id']}", json={"interval": rec["value"], "unit": rec["unit"]})
     saved = api.post("/api/strategy/analyses", json={"name": "Seal leaks: check interval", "kind": "on_condition_interval",
                                                      "inputs": {**inputs, "unit": rec["unit"]}}).json()
-    assert saved["headline"] == "Check every 5 weeks"
+    assert saved["headline"] == "Check interval: 5 weeks"
     assert saved["results"]["recommended"] == rec  # recomputed on the server, never the client's
     mode = api.get(f"{M}/positions/{_position_of(api, mode_id)}/rcm?scope=this").json()
     current = _decision_in(mode, mode_id)
@@ -374,3 +375,52 @@ def test_failure_finding_in_a_unit_of_use():
     with pytest.raises(IntervalError, match="give a target unavailability"):
         ri.failure_finding_interval(distribution_id="weibull", params=weibull, model_unit="cycles", test_cost=5,
                                     consequence_cost=100, demand_rate=1)
+
+
+def test_cheapest_on_condition_interval_leaves_time_to_act():
+    """MNE-J03: P-F 7.02 months with 1.5 months to act. A warning is found in time only in the first
+    7.02 - 1.5 = 5.52 months (the net P-F interval), so the cheapest interval can't be longer than
+    that: it once offered 7 months (7.02, on the whole P-F interval), past the net P-F.
+    By hand, with every check finding the warning (p = 1) and 0.352 failures a year: up to 5.52 months
+    every warning is caught, so the cost a year is 120 * 12 / tau + 0.352 * 3,200, least at the longest
+    such tau = 5.52 months; at 5 months: 288 + 1,126.4 = $1,414.40 a year."""
+    r = ri.on_condition_interval(7.02, "months", act_time=1.5, onset_rate=0.352, inspection_cost=120,
+                                 found_cost=3200, failure_cost=28000)
+    c = r["cost_optimal"]
+    assert c["interval"] == pytest.approx(5.52, abs=1e-6)
+    assert c["recommended"] == {"value": 5, "unit": "months"}
+    assert c["at_recommended"]["cost_rate"] == pytest.approx(1414.40, abs=0.01)
+    assert c["at_recommended"]["detection_probability"] == pytest.approx(1.0)
+    # Nothing to act on: the whole P-F interval is the window, as before.
+    assert ri.on_condition_interval(7.02, "months", onset_rate=0.352, inspection_cost=120, found_cost=3200,
+                                    failure_cost=28000)["cost_optimal"]["interval"] == pytest.approx(7.02, abs=1e-6)
+
+
+def test_found_in_time_is_within_the_net_pf_interval():
+    """With checks that find 80% of warnings and 4 of a 10-week P-F interval to act, a warning is
+    found in time only within the 6-week net P-F interval. Checks every 3 weeks get two tries there:
+    missed by both with chance 0.2 ** 2 = 0.04, so found in time 96% (on the whole 10 weeks it read
+    1 - 0.2 ** 3 * (1 - 0.8 / 3) = 99.4%)."""
+    r = ri.on_condition_interval(10, "weeks", act_time=4, detection_probability=0.8, current_interval=3,
+                                 current_unit="weeks")
+    assert r["current"]["detection_probability"] == pytest.approx(0.96)
+    u = ri.on_condition_interval(10, "flight hours", act_time=4, detection_probability=0.8, current_interval=3,
+                                 current_unit="flight hours")
+    assert u["current"]["detection_probability"] == pytest.approx(0.96)
+
+
+def test_the_time_left_to_act_is_said_beside_the_check_interval():
+    # 30 days from first sign to failure, checked every 2 weeks: found 14 days in at the latest, so 16 are left.
+    r = ri.on_condition_interval(30, "days", act_time=7)
+    assert r["recommended"] == {"value": 2, "unit": "weeks"}
+    assert r["at_recommended"]["left_to_act"] == {"value": pytest.approx(16), "unit": "days"}
+    # The net P-F interval sets it: exactly the time needed is left.
+    net = ri.on_condition_interval(10, "weeks", act_time=8)
+    assert net["at_recommended"]["left_to_act"]["value"] == pytest.approx(8)
+    use = ri.on_condition_interval(500, "flight hours", act_time=300)
+    assert use["at_recommended"]["left_to_act"] == {"value": pytest.approx(300), "unit": "flight hours"}
+    # The cheapest interval has its own.
+    priced = ri.on_condition_interval(10, "weeks", onset_rate=0.5, inspection_cost=20, found_cost=200, failure_cost=2000)
+    cheap = priced["cost_optimal"]
+    days = cheap["recommended"]["value"] * {"weeks": 7, "months": 365.25 / 12, "days": 1}[cheap["recommended"]["unit"]]
+    assert cheap["at_recommended"]["left_to_act"]["value"] == pytest.approx((70 - days) / 7)

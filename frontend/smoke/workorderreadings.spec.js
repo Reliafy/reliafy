@@ -34,7 +34,7 @@ test("a work order records a reading now and a new setting when it closes", asyn
   await section.getByLabel(new RegExp(`^Salt ${tag}`)).fill("3200");
   await section.getByRole("button", { name: "Record", exact: true }).click();
   await expect(section.getByText("Readings: 1 of 2 recorded")).toBeVisible();
-  await expect(section.locator(".maint-list li")).toContainText([`Salt ${tag} 3200 ppm`]);
+  await expect(section.locator(".maint-list li")).toContainText([`Salt ${tag} 3,200 ppm`]);
   // The new setting goes in with the close.
   await setting.fill("60");
   // Ticking a checklist line or a Record reloads the work order: a value being typed stays.

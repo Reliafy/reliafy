@@ -16,3 +16,8 @@ test("a plausible rate, a blank and other parameters pass", () => {
   assert.equal(rateLooksLikeMean("exponential", "failure_rate", "", "hours"), null);
   assert.equal(rateLooksLikeMean("weibull", "alpha", "4000", "hours"), null);
 });
+
+test("a repair time names the MTTR (NET-J07)", () => {
+  const r = rateLooksLikeMean("exponential", "failure_rate", "72", "hours", "MTTR");
+  assert.equal(r.text, "This looks like an MTTR of 72 hours; did you mean a rate of 0.0139 per hour?");
+});
